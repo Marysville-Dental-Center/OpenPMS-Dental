@@ -7,6 +7,7 @@ using CodeBase;
 using OpenPmsDental.VendorDirect;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>Setup > Program Links > USPS address validation. Stores the Consumer Key, the Consumer Secret (osd1$, masked, high security; changed only
@@ -139,25 +140,35 @@ namespace OpenPmsDental {
 			else if(_secretReadResult.NeedsReEncrypt && _canEditSecret) {
 				secretToWrite=_secretReadResult.PlainText;
 			}
-			if(secretToWrite!=null) {
-				if(!_canEditSecret) {
-					MsgBox.Show(this,"You need the permission to manage high security program properties to change the secret.");
-					return;
-				}
-				if(!VendorCredentials.WriteSecret(_program.ProgramNum,UspsAddresses.PropConsumerSecret,0,secretToWrite)) {
-					MsgBox.Show(this,"The secret could not be encrypted, so nothing was saved.");
-					return;
-				}
-				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,
-					_program.ProgDesc+"'s "+UspsAddresses.PropConsumerSecret+" was altered.",_program.ProgramNum,DateTime.Now);
+			if(secretToWrite!=null && !_canEditSecret) {
+				MsgBox.Show(this,"You need the permission to manage high security program properties to change the secret.");
+				return;
 			}
-			VendorCredentials.WriteSetting(_program.ProgramNum,UspsAddresses.PropConsumerKey,0,consumerKey);
-			VendorCredentials.WriteSetting(_program.ProgramNum,UspsAddresses.PropEnvironment,0,GetSelectedEnvironment().ToString());
-			if(_program.Enabled!=checkEnabled.Checked) {
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program);
+			bool isEncrypted=true;
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				if(secretToWrite!=null) {
+					if(!VendorCredentials.WriteSecret(_program.ProgramNum,UspsAddresses.PropConsumerSecret,0,secretToWrite)) {
+						isEncrypted=false;
+						return;
+					}
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,
+						_program.ProgDesc+"'s "+UspsAddresses.PropConsumerSecret+" was altered.",_program.ProgramNum,DateTime.Now),isWrittenByApi:true);
+				}
+				VendorCredentials.WriteSetting(_program.ProgramNum,UspsAddresses.PropConsumerKey,0,consumerKey);
+				VendorCredentials.WriteSetting(_program.ProgramNum,UspsAddresses.PropEnvironment,0,GetSelectedEnvironment().ToString());
+				if(_program.Enabled!=checkEnabled.Checked) {
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program);
+				}
+			});
+			if(!isEncrypted) {
+				MsgBox.Show(this,"The secret could not be encrypted, so nothing was saved.");
+				return;
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			if(!isSaved) {
+				return;
+			}
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			//New settings: forget cached tokens, earlier rejections and the quota pause in this process.
 			UspsApiClient.Default.ResetAll();
 			UspsAddresses.ClearQuotaCooldown();

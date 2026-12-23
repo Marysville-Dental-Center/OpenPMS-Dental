@@ -36,19 +36,25 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Please enter a title first."));
 				return;
 			}
+			UserQuery userQueryOld=SetupListsL.Copy(UserQueryCur);
 			UserQueryCur.Description=textTitle.Text;
 			UserQueryCur.QueryText=textQuery.Text;
 			UserQueryCur.FileName=textFileName.Text;
 			UserQueryCur.IsReleased=checkReleased.Checked;
 			UserQueryCur.IsPromptSetup=checkIsPromptSetup.Checked;
 			UserQueryCur.DefaultFormatRaw=radioRaw.Checked;
-			if(UserQueryCur.IsNew){
-				UserQueries.Insert(UserQueryCur);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(UserQueryCur.IsNew){
+					UserQueries.Insert(UserQueryCur);
+				}
+				else{
+					UserQueries.Update(UserQueryCur,userQueryOld);
+				}
+			},UserQueryCur,userQueryOld);
+			if(!isSaved) {
+				return;
 			}
-			else{
-				UserQueries.Update(UserQueryCur);
-			}
-			DataValid.SetInvalid(InvalidType.UserQueries);
+			SetupListsL.SetInvalid(InvalidType.UserQueries);
 			DialogResult=DialogResult.OK;
 		}
 

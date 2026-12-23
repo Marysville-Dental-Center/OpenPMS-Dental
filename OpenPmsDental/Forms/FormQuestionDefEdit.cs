@@ -11,6 +11,7 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private QuestionDef _questionDef;
+		private QuestionDef _questionDefOld;
 
 		///<summary></summary>
 		public FormQuestionDefEdit(QuestionDef questionDef)
@@ -22,6 +23,7 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			Lan.F(this);
 			_questionDef=questionDef;
+			_questionDefOld=SetupListsL.Copy(questionDef);
 		}
 
 		private void FormQuestionDefEdit_Load(object sender, System.EventArgs e) {
@@ -35,18 +37,25 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			QuestionDefs.Delete(_questionDef);
+			if(!SetupListsL.TrySave(() => QuestionDefs.Delete(_questionDef))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
 			_questionDef.QuestType=listType.GetSelected<QuestionType>();
 			_questionDef.Description=textQuestion.Text;
-			if(IsNew){
-				QuestionDefs.Insert(_questionDef);
-			}
-			else{
-				QuestionDefs.Update(_questionDef);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(IsNew){
+					QuestionDefs.Insert(_questionDef);
+				}
+				else{
+					QuestionDefs.Update(_questionDef,_questionDefOld);
+				}
+			},_questionDef,_questionDefOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

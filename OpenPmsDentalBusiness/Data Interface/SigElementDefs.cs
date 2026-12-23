@@ -68,9 +68,13 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		///<summary></summary>
-		public static void Update(SigElementDef sigElementDef) {
+		public static void Update(SigElementDef sigElementDef,SigElementDef sigElementDefOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),sigElementDef);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),sigElementDef,sigElementDefOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(sigElementDef,sigElementDefOld);
 				return;
 			}
 			Crud.SigElementDefCrud.Update(sigElementDef);
@@ -82,6 +86,9 @@ namespace OpenPmsDentalBusiness {
 				sigElementDef.SigElementDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sigElementDef);
 				return sigElementDef.SigElementDefNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(sigElementDef);
+			}
 			return Crud.SigElementDefCrud.Insert(sigElementDef);
 		}
 
@@ -89,6 +96,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(SigElementDef sigElementDef) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sigElementDef);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(sigElementDef);
 				return;
 			}
 			string command="DELETE FROM sigelementdef WHERE SigElementDefNum ="+POut.Long(sigElementDef.SigElementDefNum);
@@ -113,6 +124,11 @@ namespace OpenPmsDentalBusiness {
 			if(selected>listSigElementDefsSub.Count-1){
 				throw new ApplicationException(Lans.g("SigElementDefs","Invalid selection."));
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.Reorder(Api.ApiOperations.ReorderSigElementDefs,"SigElementDefNum","ItemOrder",Api.SetupLists.SetupListsApi.Moved(listSigElementDefsSub,selected,isUp:true),
+					x => x.SigElementDefNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
+				return;
+			}
 			SetOrder(selected-1,listSigElementDefsSub[selected].ItemOrder,listSigElementDefsSub);
 			SetOrder(selected,listSigElementDefsSub[selected].ItemOrder-1,listSigElementDefsSub);
 			//Selected-=1;
@@ -130,6 +146,11 @@ namespace OpenPmsDentalBusiness {
 			if(selected>listSigElementDefsSub.Count-1) {
 				throw new ApplicationException(Lans.g("SigElementDefs","Invalid selection."));
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.Reorder(Api.ApiOperations.ReorderSigElementDefs,"SigElementDefNum","ItemOrder",Api.SetupLists.SetupListsApi.Moved(listSigElementDefsSub,selected,isUp:false),
+					x => x.SigElementDefNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
+				return;
+			}
 			SetOrder(selected+1,listSigElementDefsSub[selected].ItemOrder,listSigElementDefsSub);
 			SetOrder(selected,listSigElementDefsSub[selected].ItemOrder+1,listSigElementDefsSub);
 			//selected+=1;
@@ -140,7 +161,7 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			SigElementDef sigElementDef=listSigElementDefsSub[mySelNum];
 			sigElementDef.ItemOrder=myItemOrder;
-			Update(sigElementDef);
+			Update(sigElementDef,sigElementDef);
 		}
 
 		///<summary>Returns the SigElementDef with the specified num from the cache.</summary>

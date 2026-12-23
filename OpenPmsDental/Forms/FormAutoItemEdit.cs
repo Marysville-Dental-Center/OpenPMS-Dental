@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -14,6 +15,8 @@ namespace OpenPmsDental{
     public bool IsNew;
 		///<summary>Set this value externally before opening this form, even if IsNew.</summary>
 		public AutoCodeItem AutoCodeItemCur;
+		///<summary>The auto code the item belongs to, being edited. Set this externally before opening this form.</summary>
+		public AutoCodeEdit AutoCodeEditCur;
 
 		///<summary></summary>
 		public FormAutoItemEdit(){
@@ -39,7 +42,8 @@ namespace OpenPmsDental{
 			for(int i=0;i<Enum.GetNames(typeof(AutoCondition)).Length;i++) {
 				listConditions.Items.Add(Lan.g("enumAutoConditions",Enum.GetNames(typeof(AutoCondition))[i]));
 			}
-			List<AutoCodeCond> listAutoCodeConds=AutoCodeConds.GetWhere(x => x.AutoCodeItemNum==AutoCodeItemCur.AutoCodeItemNum);
+			List<AutoCodeCond> listAutoCodeConds=AutoCodeEditCur.IsInMemory ? AutoCodeItemCur.ListConditions??new List<AutoCodeCond>()
+				: AutoCodeConds.GetWhere(x => x.AutoCodeItemNum==AutoCodeItemCur.AutoCodeItemNum);
 			for(int i=0;i<listAutoCodeConds.Count;i++) {
 				listConditions.SetSelected((int)listAutoCodeConds[i].Cond,true);
 			}
@@ -53,19 +57,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			AutoCodeItemCur.CodeNum=ProcedureCodes.GetCodeNum(textADA.Text);
-			if(IsNew) {
-				AutoCodeItems.Insert(AutoCodeItemCur);
-			}
-			else {
-				AutoCodeItems.Update(AutoCodeItemCur);
-			}
-			AutoCodeConds.DeleteForItemNum(AutoCodeItemCur.AutoCodeItemNum);
+			List<AutoCondition> listAutoConditions=new List<AutoCondition>();
 			for(int i=0;i<listConditions.SelectedIndices.Count;i++) {
-				AutoCodeCond autoCodeCond=new AutoCodeCond();
-				autoCodeCond.AutoCodeItemNum=AutoCodeItemCur.AutoCodeItemNum;
-				autoCodeCond.Cond=(AutoCondition)listConditions.SelectedIndices[i];
-				AutoCodeConds.Insert(autoCodeCond);
+				listAutoConditions.Add((AutoCondition)listConditions.SelectedIndices[i]);
 			}
+			AutoCodeEditCur.SaveItem(AutoCodeItemCur,listAutoConditions);
 			DialogResult=DialogResult.OK;
 		}
 
@@ -77,18 +73,9 @@ namespace OpenPmsDental{
 				textADA.Text=ProcedureCodes.GetStringProcCode(AutoCodeItemCur.CodeNum);
 				return;
 			}
-			if(AutoCodeItems.GetContainsKey(formProcCodes.CodeNumSelected)
-				&& AutoCodeItems.GetOne(formProcCodes.CodeNumSelected).AutoCodeNum != AutoCodeItemCur.AutoCodeNum) 
-			{
-				//This section is a fix for an old bug that did not cause items to get deleted properly
-				if(AutoCodes.GetContainsKey(AutoCodeItems.GetOne(formProcCodes.CodeNumSelected).AutoCodeNum)) {
-					MessageBox.Show(Lan.g(this,"That procedure code is already in use in a different Auto Code.  Not allowed to use it here."));
-					textADA.Text=ProcedureCodes.GetStringProcCode(AutoCodeItemCur.CodeNum);
-				}
-				else {
-					AutoCodeItems.Delete(AutoCodeItems.GetOne(formProcCodes.CodeNumSelected));
-					textADA.Text=ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected);
-				}
+			if(AutoCodeEditCur.IsCodeInOtherAutoCode(formProcCodes.CodeNumSelected)) {
+				MessageBox.Show(Lan.g(this,"That procedure code is already in use in a different Auto Code.  Not allowed to use it here."));
+				textADA.Text=ProcedureCodes.GetStringProcCode(AutoCodeItemCur.CodeNum);
 			}
 			else {
 				textADA.Text=ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected);

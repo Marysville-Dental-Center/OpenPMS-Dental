@@ -8,6 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -15,6 +16,10 @@ namespace OpenPmsDental {
 		public HL7DefMessage HL7DefMessageCur;
 		public bool IsHL7DefInternal;
 		public HL7InternalType HL7InternalType_;
+		///<summary>Through the OpenPMS API: the message was deleted in this window. FormHL7DefEdit takes it out of the definition and saves that.</summary>
+		public bool IsDeleted;
+		///<summary>Whether the message is part of a definition kept in memory, which FormHL7DefEdit saves whole through the OpenPMS API.</summary>
+		private readonly bool _isInMemory=SetupListsApi.IsOn();
 
 		///<summary></summary>
 		public FormHL7DefMessageEdit() {
@@ -55,7 +60,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			if(!IsHL7DefInternal && !HL7DefMessageCur.IsNew) {
+			if(!IsHL7DefInternal && !HL7DefMessageCur.IsNew && !_isInMemory) {
 				HL7DefMessageCur.ListHL7DefSegments=HL7DefSegments.GetDeepFromDb(HL7DefMessageCur.HL7DefMessageNum);
 			}
 			gridMain.BeginUpdate();
@@ -91,7 +96,23 @@ namespace OpenPmsDental {
 			formHL7DefSegmentEdit.IsHL7DefInternal=IsHL7DefInternal;
 			formHL7DefSegmentEdit.HL7InternalType_=HL7InternalType_;
 			formHL7DefSegmentEdit.ShowDialog();
+			TakeSegment(formHL7DefSegmentEdit);
 			FillGrid();
+		}
+
+		///<summary>Through the OpenPMS API: puts the segment in the message, or takes a deleted one out.</summary>
+		private void TakeSegment(FormHL7DefSegmentEdit formHL7DefSegmentEdit) {
+			if(!_isInMemory || IsHL7DefInternal || formHL7DefSegmentEdit.DialogResult!=DialogResult.OK) {
+				return;
+			}
+			if(HL7DefMessageCur.ListHL7DefSegments==null) {
+				HL7DefMessageCur.ListHL7DefSegments=new List<HL7DefSegment>();
+			}
+			if(formHL7DefSegmentEdit.IsDeleted) {
+				HL7DefMessageCur.ListHL7DefSegments.Remove(formHL7DefSegmentEdit.HL7DefSegmentCur);
+				return;
+			}
+			HL7DefEdit.PutInOrder(HL7DefMessageCur.ListHL7DefSegments,formHL7DefSegmentEdit.HL7DefSegmentCur,x => x.ItemOrder);
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
@@ -100,6 +121,11 @@ namespace OpenPmsDental {
 			}
 			if(HL7DefMessageCur.IsNew) {//nothing was saved yet
 				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			if(_isInMemory) {
+				IsDeleted=true;
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			for(int s=0;s<HL7DefMessageCur.ListHL7DefSegments.Count;s++) {
@@ -113,7 +139,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
-			if(HL7DefMessageCur.IsNew) {
+			if(HL7DefMessageCur.IsNew && !_isInMemory) {
 				HL7DefMessages.Insert(HL7DefMessageCur);
 				HL7DefMessageCur.IsNew=false;
 			}
@@ -124,6 +150,7 @@ namespace OpenPmsDental {
 			formHL7DefSegmentEdit.IsHL7DefInternal=false;
 			formHL7DefSegmentEdit.HL7InternalType_=HL7InternalType_;
 			formHL7DefSegmentEdit.ShowDialog();
+			TakeSegment(formHL7DefSegmentEdit);
 			FillGrid();
 		}
 
@@ -147,7 +174,10 @@ namespace OpenPmsDental {
 			}
 			HL7DefMessageCur.ItemOrder=PIn.Int(textItemOrder.Text);
 			HL7DefMessageCur.Note=textNote.Text;
-			if(HL7DefMessageCur.IsNew) {
+			if(_isInMemory) {
+				HL7DefMessageCur.IsNew=false;
+			}
+			else if(HL7DefMessageCur.IsNew) {
 				HL7DefMessages.Insert(HL7DefMessageCur);
 			}
 			else {

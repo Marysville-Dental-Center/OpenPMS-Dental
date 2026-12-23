@@ -16,6 +16,7 @@ namespace OpenPmsDental{
 		private SigElementDef[] _arraySigElementDefExtras;
 		private SigElementDef[] _arraySigElementDefMessages;
 		private SigButDef _sigButDef;
+		private SigButDef _sigButDefOld;
 
 		public FormSigButDefEdit(SigButDef sigButDef)
 		{
@@ -26,6 +27,7 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			Lan.F(this);
 			_sigButDef=sigButDef;
+			_sigButDefOld=SetupListsL.Copy(sigButDef);
 		}
 
 		private void FormSigButDefEdit_Load(object sender,EventArgs e) {
@@ -78,7 +80,9 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 					return;
 				}
-				SigButDefs.Delete(_sigButDef);//also deletes elements
+				if(!SetupListsL.TrySave(() => SigButDefs.Delete(_sigButDef))) {//also deletes elements
+					return;
+				}
 				DialogResult=DialogResult.OK;
 			}
 		}
@@ -95,6 +99,7 @@ namespace OpenPmsDental{
 			if(textSynchIcon.Text=="") {
 				textSynchIcon.Text="0";
 			}
+
 			_sigButDef.ButtonText=textButtonText.Text;
 			_sigButDef.SynchIcon=PIn.Byte(textSynchIcon.Text);
 			_sigButDef.SigElementDefNumUser=0;
@@ -109,17 +114,22 @@ namespace OpenPmsDental{
 			if(comboMessage.SelectedIndex>0){
 				_sigButDef.SigElementDefNumMsg=_arraySigElementDefMessages[comboMessage.SelectedIndex-1].SigElementDefNum;
 			}
-			if(IsNew) {
-				SigButDefs.Insert(_sigButDef);
-			}
-			else{
-				SigButDefs.Update(_sigButDef);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(IsNew) {
+					SigButDefs.Insert(_sigButDef);
+				}
+				else{
+					SigButDefs.Update(_sigButDef,_sigButDefOld);
+				}
+			},_sigButDef,_sigButDefOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}
 
 		private void FormSigButDefEdit_FormClosing(object sender,FormClosingEventArgs e) {
-			DataValid.SetInvalid(InvalidType.SigMessages);
+			SetupListsL.SetInvalid(InvalidType.SigMessages);
 		}
 
 	}

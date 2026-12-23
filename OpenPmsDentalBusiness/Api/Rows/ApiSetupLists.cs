@@ -17,12 +17,15 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public static IReadOnlyList<Type> TypesRouted { get; }=new[] { typeof(ZipCode),
 			//MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, 6.2)
 			typeof(Contact),typeof(StateAbbr),typeof(Letter),typeof(Site),typeof(County),typeof(DictCustom),typeof(Equipment),typeof(LanguageForeign),typeof(CertEmployee),
-			typeof(Cert),typeof(AutoNoteControl) };
+			typeof(Cert),typeof(AutoNoteControl),
+			//MA-ROUTE-2 (docs/port-notes/MA-ROUTE-2.md): part 2
+			typeof(ProcApptColor),typeof(QuestionDef),typeof(SigElementDef),typeof(SigButDef),typeof(ProcButtonQuick),typeof(ImageAdjustPreset),
+			typeof(ImagingDevice),typeof(UserQuery),typeof(ApptFieldDef),
+		};
 
 		///<summary>The operations the routed tables use, from their descriptions, and those of the saves that are more than a row; the server must list them all.
 		///</summary>
 		public static IReadOnlyList<string> OperationIds => TypesRouted.SelectMany(x => ApiRowTables.Get(x).GetOperations()).Select(x => x.OperationId)
-			.Concat(SetupLists.SetupListOperations.OperationIds)
-			.ToArray();
+			.Concat(SetupLists.SetupListOperations.OperationIds).Concat(SetupLists.SetupLists2Operations.OperationIds).Distinct().ToArray();
 	}
 }

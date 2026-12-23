@@ -13,6 +13,7 @@ using OpenPmsDental.VendorDirect;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>Setup for Global Payments V2: enabled (all clinics), the sandbox switch (all clinics), and per clinic the office's Global Payments API app
@@ -386,48 +387,58 @@ namespace OpenPmsDental {
 			}
 			//Headquarters first, so a clinic's rows are compared against what Headquarters has now.
 			ClinicSettings clinicSettingsHq=GetClinicSettings(0);
-			foreach(long clinicNum in _dictClinicSettings.Keys.OrderBy(x => x)) {
-				ClinicSettings clinicSettings=_dictClinicSettings[clinicNum];
-				string secretToWrite=null;
-				if(clinicSettings.AppKeyEntered!="") {
-					secretToWrite=clinicSettings.AppKeyEntered;
-				}
-				else if(clinicSettings.AppKeySaved.NeedsReEncrypt && _canEditSecret) {
-					secretToWrite=clinicSettings.AppKeySaved.PlainText;//A plain-text key typed into the generic property editor is encrypted now.
-				}
-				if(secretToWrite!=null) {
-					if(!VendorCredentials.WriteSecret(_program.ProgramNum,GlobalPaymentsV2.PropAppKey,clinicNum,secretToWrite)) {
-						MsgBox.Show(this,"The App Key could not be encrypted, so it was not saved.");
-						return;
+			bool isEncrypted=true;
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				foreach(long clinicNum in _dictClinicSettings.Keys.OrderBy(x => x)) {
+					ClinicSettings clinicSettings=_dictClinicSettings[clinicNum];
+					string secretToWrite=null;
+					if(clinicSettings.AppKeyEntered!="") {
+						secretToWrite=clinicSettings.AppKeyEntered;
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s "+GlobalPaymentsV2.PropAppKey
-						+" "+Lan.g(this,"was altered for")+" "+((clinicNum==0) ? Lan.g(this,"Headquarters") : Clinics.GetAbbr(clinicNum))+".",
-						_program.ProgramNum,DateTime.Now);
+					else if(clinicSettings.AppKeySaved.NeedsReEncrypt && _canEditSecret) {
+						secretToWrite=clinicSettings.AppKeySaved.PlainText;//A plain-text key typed into the generic property editor is encrypted now.
+					}
+					if(secretToWrite!=null) {
+						if(!VendorCredentials.WriteSecret(_program.ProgramNum,GlobalPaymentsV2.PropAppKey,clinicNum,secretToWrite)) {
+							isEncrypted=false;
+							return;
+						}
+						ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s "+GlobalPaymentsV2.PropAppKey
+							+" "+Lan.g(this,"was altered for")+" "+((clinicNum==0) ? Lan.g(this,"Headquarters") : Clinics.GetAbbr(clinicNum))+".",
+							_program.ProgramNum,DateTime.Now),isWrittenByApi:true);
+					}
+					if(clinicNum==0 || HasOwnRow(GlobalPaymentsV2.PropAppId,clinicNum) || clinicSettings.AppId!="") {
+						VendorCredentials.WriteSetting(_program.ProgramNum,GlobalPaymentsV2.PropAppId,clinicNum,clinicSettings.AppId);
+					}
+					if(clinicNum==0 || HasOwnRow(GlobalPaymentsV2.PropAccountName,clinicNum) || clinicSettings.AccountName!="") {
+						VendorCredentials.WriteSetting(_program.ProgramNum,GlobalPaymentsV2.PropAccountName,clinicNum,clinicSettings.AccountName);
+					}
+					WriteClinicSetting(clinicNum,GlobalPaymentsV2.PropPaymentType,(clinicSettings.PaymentTypeDefNum==0) ? "" : POut.Long(clinicSettings.PaymentTypeDefNum),
+						(clinicSettingsHq.PaymentTypeDefNum==0) ? "" : POut.Long(clinicSettingsHq.PaymentTypeDefNum));
+					WriteClinicSetting(clinicNum,GlobalPaymentsV2.PropPrintReceipt,POut.Bool(clinicSettings.PrintReceipt),POut.Bool(clinicSettingsHq.PrintReceipt));
+					WriteClinicSetting(clinicNum,GlobalPaymentsV2.PropPreventSavingNewCC,POut.Bool(clinicSettings.PreventSavingNewCC),
+						POut.Bool(clinicSettingsHq.PreventSavingNewCC));
+					WriteClinicSetting(clinicNum,GlobalPaymentsV2.PropForceRecurringCharge,POut.Bool(clinicSettings.ForceDuplicates),
+						POut.Bool(clinicSettingsHq.ForceDuplicates));
 				}
-				if(clinicNum==0 || HasOwnRow(GlobalPaymentsV2.PropAppId,clinicNum) || clinicSettings.AppId!="") {
-					VendorCredentials.WriteSetting(_program.ProgramNum,GlobalPaymentsV2.PropAppId,clinicNum,clinicSettings.AppId);
+				if(checkUseSandbox.Enabled) {
+					VendorCredentials.WriteSetting(_program.ProgramNum,GlobalPaymentsV2.PropUseSandbox,0,POut.Bool(checkUseSandbox.Checked));
 				}
-				if(clinicNum==0 || HasOwnRow(GlobalPaymentsV2.PropAccountName,clinicNum) || clinicSettings.AccountName!="") {
-					VendorCredentials.WriteSetting(_program.ProgramNum,GlobalPaymentsV2.PropAccountName,clinicNum,clinicSettings.AccountName);
+				if(_program.Enabled!=checkEnabled.Checked) {
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program);
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GlobalPaymentsV2.DisplayName+" "
+						+(checkEnabled.Checked ? Lan.g(this,"program link enabled.") : Lan.g(this,"program link disabled."))),isWrittenByApi:false);
 				}
-				WriteClinicSetting(clinicNum,GlobalPaymentsV2.PropPaymentType,(clinicSettings.PaymentTypeDefNum==0) ? "" : POut.Long(clinicSettings.PaymentTypeDefNum),
-					(clinicSettingsHq.PaymentTypeDefNum==0) ? "" : POut.Long(clinicSettingsHq.PaymentTypeDefNum));
-				WriteClinicSetting(clinicNum,GlobalPaymentsV2.PropPrintReceipt,POut.Bool(clinicSettings.PrintReceipt),POut.Bool(clinicSettingsHq.PrintReceipt));
-				WriteClinicSetting(clinicNum,GlobalPaymentsV2.PropPreventSavingNewCC,POut.Bool(clinicSettings.PreventSavingNewCC),
-					POut.Bool(clinicSettingsHq.PreventSavingNewCC));
-				WriteClinicSetting(clinicNum,GlobalPaymentsV2.PropForceRecurringCharge,POut.Bool(clinicSettings.ForceDuplicates),
-					POut.Bool(clinicSettingsHq.ForceDuplicates));
+			});
+			if(!isEncrypted) {
+				MsgBox.Show(this,"The App Key could not be encrypted, so it was not saved.");
+				return;
 			}
-			if(checkUseSandbox.Enabled) {
-				VendorCredentials.WriteSetting(_program.ProgramNum,GlobalPaymentsV2.PropUseSandbox,0,POut.Bool(checkUseSandbox.Checked));
+			if(!isSaved) {
+				return;
 			}
-			if(_program.Enabled!=checkEnabled.Checked) {
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GlobalPaymentsV2.DisplayName+" "
-					+(checkEnabled.Checked ? Lan.g(this,"program link enabled.") : Lan.g(this,"program link disabled.")));
-			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			//New settings: forget cached tokens and earlier rejections in this process.
 			GlobalPaymentsV2.GetClient().ResetAll();
 			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges, gets the changes.

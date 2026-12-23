@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -349,6 +350,22 @@ namespace OpenPmsDental{
 
 		#endregion
 
+		///<summary>The SFTP folder's program link: its four settings, saved together. False when the OpenPMS API refused it, which was shown.</summary>
+		private bool TrySaveSftp(ref bool isChanged) {
+			bool isAnyChanged=false;
+			bool isSaved=SetupListsL.TrySave(() => ProgramLinkSave.Run(_programPropertySftpPathAtoZ.ProgramNum,() => {
+				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpPathAtoZ,textSftpAtoZ.Text);
+				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpHostname,textSftpHostname.Text);
+				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpUsername,textSftpUsername.Text);
+				string encryptedText=Secrets.EncryptSftp(textSftpPassword.Text);
+				if(encryptedText!="") { 
+					isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpPassword,encryptedText);
+				}
+			}));
+			isChanged|=isAnyChanged;
+			return isSaved;
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e){
 			//remember that user might be using a website or a linux box to store images, therefore must allow forward slashes.
 			if(radioUseFolder.Checked){
@@ -400,15 +417,11 @@ namespace OpenPmsDental{
 			}
 			bool isChanged=false;
 			if(radioSftp.Checked){
-				isChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpPathAtoZ,textSftpAtoZ.Text);
-				isChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpHostname,textSftpHostname.Text);
-				isChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpUsername,textSftpUsername.Text);
-				string encryptedText=Secrets.EncryptSftp(textSftpPassword.Text);
-				if(encryptedText!="") { 
-					isChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpPassword,encryptedText);
+				if(!TrySaveSftp(ref isChanged)) {
+					return;
 				}
 				if (isChanged) { 
-					DataValid.SetInvalid(InvalidType.Programs);
+					SetupListsL.SetInvalid(InvalidType.Programs);
 				}
 			}
 			isChanged=false;

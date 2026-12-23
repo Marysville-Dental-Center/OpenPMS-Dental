@@ -105,6 +105,7 @@ namespace OpenPmsDentalBusiness{
 				hL7DefMessage.HL7DefMessageNum=Meth.GetLong(MethodBase.GetCurrentMethod(),hL7DefMessage);
 				return hL7DefMessage.HL7DefMessageNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("hl7defmessage");
 			return Crud.HL7DefMessageCrud.Insert(hL7DefMessage);
 		}
 
@@ -114,6 +115,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),hL7DefMessage);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("hl7defmessage");
 			Crud.HL7DefMessageCrud.Update(hL7DefMessage);
 		}
 
@@ -123,6 +125,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),hL7DefMessageNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("hl7defmessage");
 			string command= "DELETE FROM hl7defmessage WHERE HL7DefMessageNum = "+POut.Long(hL7DefMessageNum);
 			Db.NonQ(command);
 		}

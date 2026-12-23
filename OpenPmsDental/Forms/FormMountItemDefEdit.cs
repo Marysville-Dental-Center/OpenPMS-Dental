@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormMountItemDefEdit:FormODBase {
@@ -13,6 +14,8 @@ namespace OpenPmsDental {
 		///<summary>FB-1: the type of the whole mount, chosen on the mount (FormMountDefEdit). An X-ray mount's slots are radiographs, so
 		///there is no kind to pick; a photo mount's slot is an intraoral or an extraoral photo. A mount can no longer mix the two.</summary>
 		public bool IsPhotoMount;
+		///<summary>The layout the slot belongs to, being edited. Set before opening this form.</summary>
+		public MountDefEdit MountDefEditCur;
 
 		public FormMountItemDefEdit() {
 			InitializeComponent();
@@ -41,7 +44,7 @@ namespace OpenPmsDental {
 			comboSlotKind.Items.Add(Lan.g(this,"Extraoral photo"));
 			MountItemDefGuide mountItemDefGuide=null;
 			if(!MountItemDefCur.IsNew) {
-				mountItemDefGuide=MountItemDefGuides.GetForMountItemDef(MountItemDefCur.MountItemDefNum);
+				mountItemDefGuide=MountDefEditCur.GetGuide(MountItemDefCur.MountItemDefNum);
 			}
 			textGuideLabel.Text=mountItemDefGuide?.GuideLabel??"";
 			checkMirror.Checked=IsPhotoMount && (mountItemDefGuide?.IsMirror??false);
@@ -61,10 +64,10 @@ namespace OpenPmsDental {
 			bool isMirror=IsPhotoMount && checkMirror.Checked;
 			string guideLabel=textGuideLabel.Text.Trim();
 			if(mountSlotKind==MountSlotKind.Radiograph && guideLabel=="" && !isMirror) {
-				MountItemDefGuides.DeleteForMountItemDef(MountItemDefCur.MountItemDefNum);
+				MountDefEditCur.DeleteGuide(MountItemDefCur.MountItemDefNum);
 				return;
 			}
-			MountItemDefGuides.Upsert(new MountItemDefGuide { MountItemDefNum=MountItemDefCur.MountItemDefNum,GuideLabel=guideLabel,
+			MountDefEditCur.UpsertGuide(new MountItemDefGuide { MountItemDefNum=MountItemDefCur.MountItemDefNum,GuideLabel=guideLabel,
 				IsMirror=isMirror,SlotKind=mountSlotKind });
 		}
 
@@ -90,7 +93,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")){
 				return;
 			}
-			MountItemDefs.Delete(MountItemDefCur.MountItemDefNum);
+			MountDefEditCur.DeleteItem(MountItemDefCur);
 			DialogResult=DialogResult.OK;
 		}
 
@@ -128,10 +131,10 @@ namespace OpenPmsDental {
 			MountItemDefCur.TextShowing=textTextShowing.Text;
 			MountItemDefCur.FontSize=(float)textFontSize.Value;
 			if(MountItemDefCur.IsNew){//but not currenly used
-				MountItemDefs.Insert(MountItemDefCur);
+				MountDefEditCur.InsertItem(MountItemDefCur);
 			}
 			else{
-				MountItemDefs.Update(MountItemDefCur);
+				MountDefEditCur.UpdateItem(MountItemDefCur);
 			}
 			SaveGuide();
 			DialogResult=DialogResult.OK;

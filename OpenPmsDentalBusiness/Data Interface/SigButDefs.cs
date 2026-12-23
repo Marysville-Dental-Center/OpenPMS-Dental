@@ -69,9 +69,13 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		///<summary></summary>
-		public static void Update(SigButDef sigButDef) {
+		public static void Update(SigButDef sigButDef,SigButDef sigButDefOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),sigButDef);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),sigButDef,sigButDefOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(sigButDef,sigButDefOld);
 				return;
 			}
 			Crud.SigButDefCrud.Update(sigButDef);
@@ -83,6 +87,9 @@ namespace OpenPmsDentalBusiness {
 				sigButDef.SigButDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sigButDef);
 				return sigButDef.SigButDefNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(sigButDef);
+			}
 			return Crud.SigButDefCrud.Insert(sigButDef);
 		}
 
@@ -90,6 +97,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(SigButDef sigButDef) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sigButDef);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(sigButDef);
 				return;
 			}
 			string command="DELETE FROM sigbutdef WHERE SigButDefNum ="+POut.Long(sigButDef.SigButDefNum);
@@ -101,6 +112,16 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			bool hasChanges=false;
 			List<SigButDef> listSigButDefs=GetDeepCopy(false);
+			if(Api.SetupLists.SetupListsApi.IsOn()) {//without asking the API when nothing moved
+				List<SigButDef> listMoved=sigButDefArray.Where(x => listSigButDefs.Any(y => y.SigButDefNum==x.SigButDefNum && y.ButtonIndex!=x.ButtonIndex)).ToList();
+				if(listMoved.Count==0) {
+					return false;
+				}
+				Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists);//refuses when the API cannot be used
+				Api.SetupLists.SetupListsApi.SetPlaces(Api.ApiOperations.ReorderSigButDefs,nameof(SigButDef.SigButDefNum),nameof(SigButDef.ButtonIndex),
+					listMoved.ConvertAll(x => (x.SigButDefNum,x.ButtonIndex)));
+				return true;
+			}
 			for(int i=0;i<listSigButDefs.Count;i++) {
 				for(int j=0;j<sigButDefArray.Length;j++) {
 					if(listSigButDefs[i].SigButDefNum!=sigButDefArray[j].SigButDefNum) {
@@ -109,7 +130,7 @@ namespace OpenPmsDentalBusiness {
 					//This is the same SigButDef
 					if(listSigButDefs[i].ButtonIndex!=sigButDefArray[j].ButtonIndex) {
 						hasChanges=true;
-						Update(sigButDefArray[j]);//Update the database with the new button index.
+						Update(sigButDefArray[j],listSigButDefs[i]);//Update the database with the new button index.
 					}
 				}
 			}

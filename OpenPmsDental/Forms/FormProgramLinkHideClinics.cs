@@ -9,6 +9,8 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDental {
 	public partial class FormProgramLinkHideClinics:FormODBase {
@@ -61,6 +63,10 @@ namespace OpenPmsDental {
 			// A list of ProgramProperties populated by the listboxHiddenClinics listbox
 			List<ProgramProperty> listProgramPropertiesHiddenClinics= new List<ProgramProperty>();
 			List<Clinic> listClinics=listboxHiddenClinics.Items.GetAll<Clinic>();
+			if(ApiRouting.IsRouted(ApiArea.SetupLists)) {
+				ProgramLinkSave.SaveHiddenClinics(_programNum,listClinics.ConvertAll(x => x.ClinicNum));
+				return;
+			}
 			for(int i=0;i<listClinics.Count;i++){
 				ProgramProperty programProperty=new ProgramProperty();
 				programProperty.ProgramNum=_programNum;

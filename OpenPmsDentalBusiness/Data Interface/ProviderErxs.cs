@@ -83,6 +83,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),providerErxNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("providererx");
 			Crud.ProviderErxCrud.Delete(providerErxNum);
 		}
 

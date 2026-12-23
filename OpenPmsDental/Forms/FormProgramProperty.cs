@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary>/// </summary>
@@ -47,6 +48,7 @@ namespace OpenPmsDental{
 
 		private void butSave_Click(object sender, System.EventArgs e) {
 			string progName=Programs.GetProgram(ProgramPopertyCur.ProgramNum).ProgName;
+			ProgramProperty programPropertyOld=ProgramPopertyCur.Copy();
 			if(_isPassword) {
 				string encryptedText;
 				if(!Secrets.Encrypt(textValue.Text,out encryptedText)) {
@@ -58,14 +60,16 @@ namespace OpenPmsDental{
 			else {
 				ProgramPopertyCur.PropertyValue=textValue.Text;
 			}
-			if(ProgramPopertyCur.IsHighSecurity!=checkIsHighSecurity.Checked) {
+			if(ProgramPopertyCur.IsHighSecurity!=checkIsHighSecurity.Checked && !SetupListsApi.IsOn()) {//else the OpenPMS API writes both lines
 				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,$"Security level for {progName}'s {ProgramPopertyCur.PropertyDesc} was altered.",ProgramPopertyCur.ProgramNum,DateTime.Now);
 			}
-			if(checkIsHighSecurity.Checked && ProgramPopertyCur.TagOD.ToString()!=textValue.Text) {
+			if(!SetupListsApi.IsOn() && checkIsHighSecurity.Checked && ProgramPopertyCur.TagOD.ToString()!=textValue.Text) {
 				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,$"Value for {progName}'s {ProgramPopertyCur.PropertyDesc} was altered.",ProgramPopertyCur.ProgramNum,DateTime.Now);
 			}
 			ProgramPopertyCur.IsHighSecurity=checkIsHighSecurity.Checked;
-			ProgramProperties.Update(ProgramPopertyCur);
+			if(!SetupListsL.TrySave(() => ProgramProperties.Update(ProgramPopertyCur),ProgramPopertyCur,programPropertyOld)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 

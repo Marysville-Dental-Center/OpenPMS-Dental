@@ -22,7 +22,7 @@ namespace OpenPmsDental {
 
 		private void FormMicrosoft365Setup_Load(object sender,EventArgs e) {
 			if(Microsoft365Program.EnsureProgram()) {
-				DataValid.SetInvalid(InvalidType.Programs);
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			_program=Programs.GetCur(ProgramName.Microsoft365Email);
 			if(_program==null) {
@@ -88,11 +88,16 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			Program programOld=_program.Copy();
-			_program.Enabled=checkEnabled.Checked;
-			Programs.Update(_program,programOld);
-			Microsoft365Program.SaveConfig(config);
-			DataValid.SetInvalid(InvalidType.Programs);
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				Program programOld=_program.Copy();
+				_program.Enabled=checkEnabled.Checked;
+				Programs.Update(_program,programOld);
+				Microsoft365Program.SaveConfig(config);
+			});
+			if(!isSaved) {
+				return;
+			}
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			//A new client ID or tenant means new sessions; drop the old ones so nothing keeps using the previous registration.
 			Microsoft365Session.ForgetAll();
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Microsoft 365 email setup saved. Enabled: "+(checkEnabled.Checked ? "yes" : "no")+".");

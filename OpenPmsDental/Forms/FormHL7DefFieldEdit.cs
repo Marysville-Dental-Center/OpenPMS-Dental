@@ -7,6 +7,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -14,6 +15,8 @@ namespace OpenPmsDental {
 		public HL7DefField HL7DefFieldCur;
 		private List<FieldNameAndType> _listFieldNameAndTypes;
 		public bool IsHL7DefInternal;
+		///<summary>Through the OpenPMS API: the field was deleted in this window. FormHL7DefSegmentEdit takes it out of its segment.</summary>
+		public bool IsDeleted;
 
 		///<summary></summary>
 		public FormHL7DefFieldEdit() {
@@ -70,6 +73,11 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Field?")) {
 				return;
 			}
+			if(SetupListsApi.IsOn()) {//part of a definition kept in memory, which FormHL7DefEdit saves whole
+				IsDeleted=true;
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			HL7DefFields.Delete(HL7DefFieldCur.HL7DefFieldNum);
 			DialogResult=DialogResult.OK;
 		}
@@ -91,7 +99,10 @@ namespace OpenPmsDental {
 				HL7DefFieldCur.FieldName="";
 				HL7DefFieldCur.FixedText=textFixedText.Text;
 			}
-			if(HL7DefFieldCur.IsNew) {
+			if(SetupListsApi.IsOn()) {
+				HL7DefFieldCur.IsNew=false;
+			}
+			else if(HL7DefFieldCur.IsNew) {
 				HL7DefFields.Insert(HL7DefFieldCur);
 			}
 			else {

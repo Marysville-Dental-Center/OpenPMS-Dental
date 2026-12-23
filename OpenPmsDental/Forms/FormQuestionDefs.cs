@@ -67,7 +67,9 @@ namespace OpenPmsDental{
 		private void butUp_Click(object sender,EventArgs e) {
 			int selected=gridMain.GetSelectedIndex();
 			try{
-				QuestionDefs.MoveUp(selected,_questionDefArray);
+				if(!SetupListsL.TrySave(() => QuestionDefs.MoveUp(selected,_questionDefArray))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
@@ -85,7 +87,9 @@ namespace OpenPmsDental{
 		private void butDown_Click(object sender,EventArgs e) {
 			int selected=gridMain.GetSelectedIndex();
 			try {
-				QuestionDefs.MoveDown(selected,_questionDefArray);
+				if(!SetupListsL.TrySave(() => QuestionDefs.MoveDown(selected,_questionDefArray))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);

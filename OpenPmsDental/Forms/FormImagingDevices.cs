@@ -85,12 +85,9 @@ namespace OpenDentalImaging {
 			if(idxSelected==0) {//at top
 				return;
 			}
-			ImagingDevice imagingDevice=_listImagingDevices[idxSelected];
-			imagingDevice.ItemOrder--;
-			ImagingDevices.Update(imagingDevice);
-			ImagingDevice imagingDeviceAbove=_listImagingDevices[idxSelected-1];
-			imagingDeviceAbove.ItemOrder++;
-			ImagingDevices.Update(imagingDeviceAbove);
+			if(!SetupListsL.TrySave(() => ImagingDevices.Move(_listImagingDevices,idxSelected,isUp:true))) {
+				return;
+			}
 			ImagingDevices.RefreshCache();
 			FillGrid();
 			gridMain.SetSelected(idxSelected-1);
@@ -106,12 +103,9 @@ namespace OpenDentalImaging {
 			if(idxSelected==_listImagingDevices.Count-1) {//at bottom
 				return;
 			}
-			ImagingDevice imagingDevice=_listImagingDevices[idxSelected];
-			imagingDevice.ItemOrder++;
-			ImagingDevices.Update(imagingDevice);
-			ImagingDevice imagingDeviceBelow=_listImagingDevices[idxSelected+1];
-			imagingDeviceBelow.ItemOrder--;
-			ImagingDevices.Update(imagingDeviceBelow);
+			if(!SetupListsL.TrySave(() => ImagingDevices.Move(_listImagingDevices,idxSelected,isUp:false))) {
+				return;
+			}
 			ImagingDevices.RefreshCache();
 			FillGrid();
 			gridMain.SetSelected(idxSelected+1);
@@ -133,7 +127,7 @@ namespace OpenDentalImaging {
 
 		private void FormImagingDevices_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_changed){
-				DataValid.SetInvalid(InvalidType.ToolButsAndMounts);
+				SetupListsL.SetInvalid(InvalidType.ToolButsAndMounts);
 			}
 		}
 

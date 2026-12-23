@@ -224,30 +224,34 @@ namespace OpenPmsDental{
 						msgText+=Lan.g(this,"Any procedure buttons associated with the current auto codes will be dissociated and will need to be reassociated manually.")+"\r\n";
 					}
 					msgText+=Lan.g(this,"Continue?");
-					if(MsgBox.Show(this,MsgBoxButtons.YesNo,msgText)) {
-						AutoCodes.SetToDefault();
+					if(MsgBox.Show(this,MsgBoxButtons.YesNo,msgText) && SetupListsL.TrySave(AutoCodes.SetToDefault)) {
 						Changed=true;
-						DataValid.SetInvalid(InvalidType.AutoCodes);
+						SetupListsL.SetInvalid(InvalidType.AutoCodes);
 					}
 					else {
 						checkAutocodes.Checked=false; //if the user hits no on the popup, uncheck and continue 
 					}
 				}
 				//If there are no autocodes then add the defaults
-				else {
-					AutoCodes.SetToDefault();
+				else if(SetupListsL.TrySave(AutoCodes.SetToDefault)) {
 					Changed=true;
-					DataValid.SetInvalid(InvalidType.AutoCodes);
+					SetupListsL.SetInvalid(InvalidType.AutoCodes);
+				}
+				else {
+					checkAutocodes.Checked=false;//refused by the OpenPMS API, and said
 				}
 			}
 			#endregion
 			#region Proc Buttons
 			if(checkProcButtons.Checked) {
-					if(MsgBox.Show(this,MsgBoxButtons.YesNo,"This tool will delete all current Procedure Buttons and Quick Buttons from the Chart Module and add in the defaults. Continue?")) {
-						ProcButtons.SetToDefault();
-						ProcButtonQuicks.SetToDefault();
+					if(MsgBox.Show(this,MsgBoxButtons.YesNo,"This tool will delete all current Procedure Buttons and Quick Buttons from the Chart Module and add in the defaults. Continue?")
+						&& SetupListsL.TrySave(() => {
+							ProcButtons.SetToDefault();
+							ProcButtonQuicks.SetToDefault();
+						}))
+					{
 						Changed=true;
-						DataValid.SetInvalid(InvalidType.ProcButtons,InvalidType.Defs);
+						SetupListsL.SetInvalid(InvalidType.ProcButtons,InvalidType.Defs);
 					}
 					else {
 						checkProcButtons.Checked=false;//continue and uncheck if user hits no on the popup

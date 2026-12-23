@@ -6,18 +6,21 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormRxAlertEdit:FormODBase {
 		private RxAlert _rxAlert;
 		private RxDef _rxDef;
+		private RxDefEdit _rxDefEdit;
 
-		public FormRxAlertEdit(RxAlert rxAlert,RxDef rxDef) {
+		public FormRxAlertEdit(RxAlert rxAlert,RxDef rxDef,RxDefEdit rxDefEdit) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
 			_rxAlert=rxAlert;
 			_rxDef=rxDef;
+			_rxDefEdit=rxDefEdit;
 		}
 
 		private void FormRxAlertEdit_Load(object sender,EventArgs e) {
@@ -41,12 +44,12 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender,EventArgs e) {
 			_rxAlert.NotificationMsg=PIn.String(textMessage.Text);
 			_rxAlert.IsHighSignificance=checkIsHighSignificance.Checked;
-			RxAlerts.Update(_rxAlert);
+			_rxDefEdit.UpdateAlert(_rxAlert);
 			DialogResult=DialogResult.OK;
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
-			RxAlerts.Delete(_rxAlert);
+			_rxDefEdit.DeleteAlert(_rxAlert);
 			DialogResult=DialogResult.OK;
 		}
 

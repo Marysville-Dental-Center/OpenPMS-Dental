@@ -27,6 +27,9 @@ namespace OpenPmsDentalBusiness{
 				scheduledProcess.ScheduledProcessNum=Meth.GetLong(MethodBase.GetCurrentMethod(),scheduledProcess);
 				return scheduledProcess.ScheduledProcessNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ApiScheduledProcesses.Insert(scheduledProcess);
+			}
 			return Crud.ScheduledProcessCrud.Insert(scheduledProcess);
 		}
 		#endregion Insert
@@ -38,6 +41,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),scheduledProcess,scheduledProcessOld);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiScheduledProcesses.Update(scheduledProcess,scheduledProcessOld);
+				return;
+			}
 			Crud.ScheduledProcessCrud.Update(scheduledProcess,scheduledProcessOld);
 		}
 		#endregion Update
@@ -47,6 +54,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long scheduledProcessNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),scheduledProcessNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiScheduledProcesses.Delete(scheduledProcessNum);
 				return;
 			}
 			Crud.ScheduledProcessCrud.Delete(scheduledProcessNum);

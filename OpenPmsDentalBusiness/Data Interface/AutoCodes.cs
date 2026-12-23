@@ -96,6 +96,7 @@ namespace OpenPmsDentalBusiness{
 				autoCode.AutoCodeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),autoCode);
 				return autoCode.AutoCodeNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("autocode");//AutoCodeEdit
 			return Crud.AutoCodeCrud.Insert(autoCode);
 		}
 
@@ -105,6 +106,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoCode);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("autocode");//AutoCodeEdit
 			Crud.AutoCodeCrud.Update(autoCode);
 		}
 
@@ -134,6 +136,16 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(strInUse!="") {
 				throw new ApplicationException(Lans.g("AutoCodes","Not allowed to delete autocode because it is in use.  Procedure buttons using this autocode include ")+strInUse);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				try {
+					Api.SetupLists.SetupListsApi.DeleteWhole(Api.SetupLists.AutoCodeEdit.Whole,autoCode.AutoCodeNum);
+				}
+				catch(Api.ApiInUseException ex) {//by a button added since this computer read them
+					throw new ApplicationException(Lans.g("AutoCodes","Not allowed to delete autocode because it is in use.  Procedure buttons using this autocode include ")
+						+string.Join("; ",ex.UsedBy.Select(x => string.IsNullOrEmpty(x.Name) ? x.Kind+" "+x.Num : x.Name)));
+				}
+				return;
 			}
 			List<AutoCodeItem> listAutoCodeItems=AutoCodeItems.GetListForCode(autoCode.AutoCodeNum);
 			for(int i=0;i<listAutoCodeItems.Count;i++) {
@@ -203,6 +215,11 @@ namespace OpenPmsDentalBusiness{
 		public static void SetToDefault() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.GetSession().Send<Api.ApiEmpty>(new Api.ApiCall(Api.ApiOperations.ResetAutoCodes) {
+					Body=new Api.ResetAutoCodesRequest { CodeSystem=Api.SetupLists.SetupListsApi.GetCodeSystem() } });
 				return;
 			}
 			string command="DELETE FROM autocode";

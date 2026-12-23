@@ -77,6 +77,7 @@ namespace OpenPmsDentalBusiness{
 				but.ProcButtonNum=Meth.GetLong(MethodBase.GetCurrentMethod(),but);
 				return but.ProcButtonNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("procbutton");//ProcButtonEdit
 			return Crud.ProcButtonCrud.Insert(but);
 		}
 
@@ -86,6 +87,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),but);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("procbutton");//ProcButtonEdit, Move
 			Crud.ProcButtonCrud.Update(but);
 		}
 
@@ -95,6 +97,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),but);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.DeleteWhole(Api.SetupLists.ProcButtonEdit.Whole,but.ProcButtonNum);
+				return;
+			}
 			ProcButtonItemVisits.DeleteForButton(but.ProcButtonNum);//FB-3e: the items' visits, in the fork table
 			string command="DELETE FROM procbuttonitem WHERE ProcButtonNum = '"
 				+POut.Long(but.ProcButtonNum)+"'";
@@ -102,6 +108,23 @@ namespace OpenPmsDentalBusiness{
 			command="DELETE FROM procbutton WHERE ProcButtonNum = '"
 				+POut.Long(but.ProcButtonNum)+"'";
 			Db.NonQ(command);
+		}
+
+		///<summary>Moves the button at index up or down by one among the buttons of its category, given in their order.</summary>
+		public static void Move(IReadOnlyList<ProcButton> listProcButtons,int index,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.Reorder(Api.ApiOperations.ReorderProcButtons,nameof(ProcButton.ProcButtonNum),nameof(ProcButton.ItemOrder),
+					Api.SetupLists.SetupListsApi.Moved(listProcButtons,index,isUp),x => x.ProcButtonNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
+				return;
+			}
+			int step=isUp ? -1 : 1;
+			ProcButton procButton=listProcButtons[index].Copy();
+			procButton.ItemOrder+=step;
+			Update(procButton);
+			procButton=listProcButtons[index+step].Copy();
+			procButton.ItemOrder-=step;
+			Update(procButton);
 		}
 
 		///<summary></summary>
@@ -124,6 +147,11 @@ namespace OpenPmsDentalBusiness{
 		public static void SetToDefault() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//The quick buttons with them (ProcButtonQuicks.SetToDefault), and the buttons' categories.
+				Api.SetupLists.SetupListsApi.GetSession().Send<Api.ApiEmpty>(new Api.ApiCall(Api.ApiOperations.ResetProcButtons) {
+					Body=new Api.ResetProcButtonsRequest { CodeSystem=Api.SetupLists.SetupListsApi.GetCodeSystem() } });
 				return;
 			}
 			string command="DELETE FROM procbutton";

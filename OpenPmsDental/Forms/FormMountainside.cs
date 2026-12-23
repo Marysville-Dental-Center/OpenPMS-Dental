@@ -58,11 +58,17 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"HL7 out folder may not be blank.");
 				return false;
 			}
-			ProgramCur.ProgDesc=textProgDesc.Text;
-			ProgramCur.Enabled=checkEnabled.Checked;
-			Programs.Update(ProgramCur);
+			bool isSaved=SetupListsL.TrySaveProgramLink(ProgramCur,() => {
+				ProgramCur.ProgDesc=textProgDesc.Text;
+				ProgramCur.Enabled=checkEnabled.Checked;
+				Programs.Update(ProgramCur);
+			});
+			if(!isSaved) {
+				return false;
+			}
 			Prefs.UpdateString(PrefName.HL7FolderOut,textHL7FolderOut.Text);
-			DataValid.SetInvalid(InvalidType.Programs,InvalidType.Prefs);
+			DataValid.SetInvalid(InvalidType.Prefs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			return true;
 		}
 

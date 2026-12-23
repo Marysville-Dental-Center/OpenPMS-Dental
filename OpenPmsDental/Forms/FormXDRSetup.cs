@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.Bridges;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormXDRSetup:FormODBase {
@@ -249,9 +250,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			SaveProgram();
-			if(_hasProgramPropertyChanged) {
-				DataValid.SetInvalid(InvalidType.Programs,InvalidType.ToolButsAndMounts);
+			if(!SetupListsL.TrySaveProgramLink(_program,SaveProgram)) {
+				return;
+			}
+			if(_hasProgramPropertyChanged || SetupListsApi.IsOn()) {
+				SetupListsL.SetInvalid(InvalidType.Programs,InvalidType.ToolButsAndMounts);
 			}
 			DialogResult=DialogResult.OK;
 		}

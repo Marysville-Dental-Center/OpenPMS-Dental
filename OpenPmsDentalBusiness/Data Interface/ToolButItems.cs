@@ -70,6 +70,10 @@ namespace OpenPmsDentalBusiness{
 				toolButItem.ToolButItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),toolButItem);
 				return toolButItem.ToolButItemNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.AddToolButItem(toolButItem);
+				return 0;//The link is saved with its buttons; they are read again.
+			}
 			return Crud.ToolButItemCrud.Insert(toolButItem);
 		}
 
@@ -88,6 +92,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),tootlButItem);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.DeleteToolButItem(tootlButItem);
+				return;
+			}
 			string command = "DELETE from toolbutitem WHERE ToolButItemNum = '"
 				+POut.Long(tootlButItem.ToolButItemNum)+"'";
 			Db.NonQ(command);
@@ -97,6 +105,10 @@ namespace OpenPmsDentalBusiness{
 		public static void DeleteAllForProgram(long programNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),programNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.ClearToolButItems(programNum);
 				return;
 			}
 			string command = "DELETE from toolbutitem WHERE ProgramNum = '"

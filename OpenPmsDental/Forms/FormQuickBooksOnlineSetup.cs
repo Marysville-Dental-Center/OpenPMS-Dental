@@ -47,7 +47,7 @@ namespace OpenPmsDental {
 
 		private void FormQuickBooksOnlineSetup_Load(object sender,EventArgs e) {
 			if(QboSettings.EnsurePropertyRows()) {
-				DataValid.SetInvalid(InvalidType.Programs);
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			_progCur=Programs.GetCur(ProgramName.QuickBooksOnline);
 			_progOld=_progCur.Copy();
@@ -336,7 +336,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The client secret could not be encrypted, so the settings were not saved.");
 				return false;
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			_qboSettings=QboSettings.Load();
 			FillConnectionFields();
 			return true;
@@ -417,7 +417,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The connection could not be saved because encryption failed.");
 				return;
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"QuickBooks Online connected");
 			_qboSettings=QboSettings.Load();
 			if(qboPendingConnection.IsDifferentCompany) {
@@ -464,7 +464,7 @@ namespace OpenPmsDental {
 				//S3a-1c: not "Could not disconnect" after the user cancelled. The clearing is one unit (QuickBooksOnline.Disconnect), so the
 				//connection is either still there or fully cleared; when it was cleared before or within the wait, the setup change is logged as
 				//after a disconnect that was not cancelled (lead fix at the merge). The cache is refreshed either way.
-				DataValid.SetInvalid(InvalidType.Programs);
+				SetupListsL.SetInvalid(InvalidType.Programs);
 				bool isCleared=false;
 				try {
 					QboSettings qboSettings=QboSettings.Load();
@@ -481,7 +481,7 @@ namespace OpenPmsDental {
 			if(exDisconnect!=null) {
 				ShowError(exDisconnect,Lan.g(this,"Could not disconnect."));
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"QuickBooks Online disconnected");
 		}
 
@@ -568,11 +568,16 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			_progCur.Enabled=checkEnabled.Checked;
-			Programs.Update(_progCur,_progOld);
-			QboSettings.SaveEntityLists(QuickBooksOnlineAccount.ListAccountsToString(_listDepositAccountsInOD),
-				QuickBooksOnlineAccount.ListAccountsToString(_listIncomeAccountsInOD),QuickBooksOnlineClassRef.ListClassRefsToString(_listClassRefsInOD));
-			DataValid.SetInvalid(InvalidType.Programs);
+			bool isSaved=SetupListsL.TrySaveProgramLink(_progCur,() => {
+				_progCur.Enabled=checkEnabled.Checked;
+				Programs.Update(_progCur,_progOld);
+				QboSettings.SaveEntityLists(QuickBooksOnlineAccount.ListAccountsToString(_listDepositAccountsInOD),
+					QuickBooksOnlineAccount.ListAccountsToString(_listIncomeAccountsInOD),QuickBooksOnlineClassRef.ListClassRefsToString(_listClassRefsInOD));
+			});
+			if(!isSaved) {
+				return;
+			}
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			if(!_progOld.Enabled && _progCur.Enabled
 				&& MsgBox.Show(MsgBoxButtons.YesNo,"You have enabled QuickBooks Online. Would you like to set it as your Deposit Software?"))
 			{

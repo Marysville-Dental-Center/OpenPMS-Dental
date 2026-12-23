@@ -226,12 +226,36 @@ namespace OpenPmsDentalBusiness{
 			Insert(hl7Def);
 		}
 
+		///<summary>Adds a definition with its messages, their segments and those segments' fields: a copy of another one, whose keys do not count.
+		///</summary>
+		public static long InsertDeep(HL7Def hL7Def) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.HL7DefEdit.SaveNew(hL7Def);
+			}
+			long hL7DefNum=Insert(hL7Def);
+			for(int m=0;m<hL7Def.hl7DefMessages.Count;m++) {
+				hL7Def.hl7DefMessages[m].HL7DefNum=hL7DefNum;
+				long hL7DefMessageNum=HL7DefMessages.Insert(hL7Def.hl7DefMessages[m]);
+				for(int s=0;s<hL7Def.hl7DefMessages[m].ListHL7DefSegments.Count;s++) {
+					hL7Def.hl7DefMessages[m].ListHL7DefSegments[s].HL7DefMessageNum=hL7DefMessageNum;
+					long hL7DefSegmentNum=HL7DefSegments.Insert(hL7Def.hl7DefMessages[m].ListHL7DefSegments[s]);
+					for(int f=0;f<hL7Def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields.Count;f++) {
+						hL7Def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields[f].HL7DefSegmentNum=hL7DefSegmentNum;
+						HL7DefFields.Insert(hL7Def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields[f]);
+					}
+				}
+			}
+			return hL7DefNum;
+		}
+
 		///<summary></summary>
 		public static long Insert(HL7Def hL7Def) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				hL7Def.HL7DefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),hL7Def);
 				return hL7Def.HL7DefNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("hl7def");//HL7DefEdit
 			return Crud.HL7DefCrud.Insert(hL7Def);
 		}
 
@@ -241,6 +265,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),hL7Def);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("hl7def");//HL7DefEdit
 			Crud.HL7DefCrud.Update(hL7Def);
 		}
 
@@ -248,6 +273,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long hL7DefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),hL7DefNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//with its messages, segments and fields
+				Api.SetupLists.SetupListsApi.DeleteWhole(Api.SetupLists.HL7DefEdit.Whole,hL7DefNum);
 				return;
 			}
 			string command= "DELETE FROM hl7def WHERE HL7DefNum = "+POut.Long(hL7DefNum);

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -107,7 +108,9 @@ namespace OpenPmsDental{
 
 		private void butAdd_Click(object sender, System.EventArgs e) {
 			RxDef rxDef=new RxDef();
-			RxDefs.Insert(rxDef);//It gets deleted if user clicks cancel
+			if(!SetupListsApi.IsOn()) {//else it is saved with its alerts
+				RxDefs.Insert(rxDef);//It gets deleted if user clicks cancel
+			}
 			using FormRxDefEdit formRxDefEdit=new FormRxDefEdit(rxDef);
 			formRxDefEdit.IsNew=true;
 			formRxDefEdit.ShowDialog();
@@ -120,7 +123,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			RxDef rxDef=gridMain.SelectedTag<RxDef>().Copy();
-			RxDefs.Insert(rxDef);//Now it has a new id.  It gets deleted if user clicks cancel. Alerts not copied.
+			if(SetupListsApi.IsOn()) {
+				rxDef.RxDefNum=0;//Saved with its alerts. Alerts not copied.
+			}
+			else {
+				RxDefs.Insert(rxDef);//Now it has a new id.  It gets deleted if user clicks cancel. Alerts not copied.
+			}
 			using FormRxDefEdit formRxDefEdit=new FormRxDefEdit(rxDef);
 			formRxDefEdit.IsNew=true;
 			formRxDefEdit.ShowDialog();
@@ -162,14 +170,17 @@ namespace OpenPmsDental{
 				listRxDefNames.Add(listRxDefs[i].Drug);
 			}
 			try {
-				RxDefs.Combine(listRxDefs.Select(x => x.RxDefNum).ToList(),rxDef.RxDefNum);
+				if(!SetupListsL.TrySave(() => RxDefs.Combine(listRxDefs.Select(x => x.RxDefNum).ToList(),rxDef.RxDefNum))) {
+					FillGrid();
+					return;
+				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
 				return;
 			}
 			//Prescriptions were combined successfully. Loop through and make a securitylog entry for each one that was changed.
-			for(int i=0;i<listRxDefNames.Count;i++) {
+			for(int i=0;i<listRxDefNames.Count && !SetupListsApi.IsOn();i++) {//the OpenPMS API writes them itself
 				SecurityLogs.MakeLogEntry(EnumPermType.RxMerge,0,Lan.g(this,"Prescription with name")+" "+listRxDefNames[i]+" "
 					+Lan.g(this,"was merged with")+" "+rxDefTo);
 			}

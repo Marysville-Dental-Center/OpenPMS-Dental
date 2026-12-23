@@ -694,12 +694,17 @@ namespace OpenPmsDental {
 			_listProgramProperties.FindAll(x => x.PropertyDesc==ProgramProperties.PropertyDescs.CareCredit.CareCreditOAuthToken)
 				.ForEach(x => x.PropertyValue="");
 			#region Save
-			//Only update the program if the IsEnabled flag has changed
-			if(_program.Enabled!=checkEnabled.Checked) {
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program);
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				//Only update the program if the IsEnabled flag has changed
+				if(_program.Enabled!=checkEnabled.Checked) {
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program);
+				}
+				ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
+			});
+			if(!isSaved) {
+				return;
 			}
-			ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
 			#endregion
 			if(listDestinationChanges.Count>0) {
 				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s connection settings were altered. "
@@ -710,7 +715,7 @@ namespace OpenPmsDental {
 			if(isPrefChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			bool hasCareCreditQSBatchEnabled=_listProgramProperties.Any(x => x.PropertyDesc==ProgramProperties.PropertyDescs.CareCredit.CareCreditQSBatchEnabled
 				&& PIn.Enum<EnumCareCreditBatch>(x.PropertyValue)!=EnumCareCreditBatch.Off);
 			if(checkEnabled.Checked && hasCareCreditQSBatchEnabled && !_hasCareCreditPatFieldDefNum) {

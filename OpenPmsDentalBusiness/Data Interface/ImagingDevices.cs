@@ -68,9 +68,13 @@ namespace OpenPmsDentalBusiness{
 		#endregion
 
 		///<summary></summary>
-		public static void Update(ImagingDevice imagingDevice) {
+		public static void Update(ImagingDevice imagingDevice,ImagingDevice imagingDeviceOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),imagingDevice);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),imagingDevice,imagingDeviceOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(imagingDevice,imagingDeviceOld);
 				return;
 			}
 			Crud.ImagingDeviceCrud.Update(imagingDevice);
@@ -82,13 +86,37 @@ namespace OpenPmsDentalBusiness{
 				imagingDevice.ImagingDeviceNum=Meth.GetLong(MethodBase.GetCurrentMethod(),imagingDevice);
 				return imagingDevice.ImagingDeviceNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(imagingDevice);
+			}
 			return Crud.ImagingDeviceCrud.Insert(imagingDevice);
+		}
+
+		///<summary>Moves the device at index up or down by one in the whole list, given in its order.</summary>
+		public static void Move(List<ImagingDevice> listImagingDevices,int index,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.Reorder(Api.ApiOperations.ReorderImagingDevices,nameof(ImagingDevice.ImagingDeviceNum),nameof(ImagingDevice.ItemOrder),
+					Api.SetupLists.SetupListsApi.Moved(listImagingDevices,index,isUp),x => x.ImagingDeviceNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
+				return;
+			}
+			int step=isUp ? -1 : 1;
+			ImagingDevice imagingDevice=listImagingDevices[index];
+			imagingDevice.ItemOrder+=step;
+			Update(imagingDevice,imagingDevice);
+			ImagingDevice imagingDeviceOther=listImagingDevices[index+step];
+			imagingDeviceOther.ItemOrder-=step;
+			Update(imagingDeviceOther,imagingDeviceOther);
 		}
 
 		///<summary>No need to surround with try/catch, because all deletions are allowed.</summary>
 		public static void Delete(long imagingDeviceNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),imagingDeviceNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(new ImagingDevice { ImagingDeviceNum=imagingDeviceNum });
 				return;
 			}
 			string command="DELETE FROM imagingdevice WHERE ImagingDeviceNum="+POut.Long(imagingDeviceNum);

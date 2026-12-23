@@ -96,7 +96,9 @@ namespace OpenPmsDental {
 			if(!_scheduledProcessOld.IsNew && MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will delete the currently selected Scheduled Process. Continue?",
 				"Delete Scheduled Process."))
 			{
-				ScheduledProcesses.Delete(_scheduledProcessOld.ScheduledProcessNum);
+				if(!SetupListsL.TrySave(() => ScheduledProcesses.Delete(_scheduledProcessOld.ScheduledProcessNum))) {
+					return;
+				}
 			}
 			DialogResult=DialogResult.OK;
 		}
@@ -113,11 +115,16 @@ namespace OpenPmsDental {
 				MessageBox.Show("There is an identical Action already scheduled for that time and frequency.");
 				return;
 			}
-			if(_scheduledProcess.IsNew) {
-				ScheduledProcesses.Insert(_scheduledProcess);
-			}
-			else {
-				ScheduledProcesses.Update(_scheduledProcess,_scheduledProcessOld);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(_scheduledProcess.IsNew) {
+					ScheduledProcesses.Insert(_scheduledProcess);
+				}
+				else {
+					ScheduledProcesses.Update(_scheduledProcess,_scheduledProcessOld);
+				}
+			},_scheduledProcess,_scheduledProcessOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

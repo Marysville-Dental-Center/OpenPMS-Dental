@@ -53,20 +53,25 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			//Program
-			_program.Enabled=checkEnable.Checked.Value;
-			_program.ProgDesc=textProgDesc.Text;
-			_program.Path=textPath.Text;
-			Programs.Update(_program);
-			//Toolbar button
-			ToolButItems.DeleteAllForProgram(_program.ProgramNum);
-			List<EnumToolBar> listToolBarsAvails=listToolBars.GetListSelected<EnumToolBar>();
-			for(int i=0;i<listToolBarsAvails.Count;++i) {
-				ToolButItem newBut=new ToolButItem();
-				newBut.ProgramNum=_program.ProgramNum;
-				newBut.ToolBar=listToolBarsAvails[i];
-				newBut.ButtonText=textButText.Text;
-				ToolButItems.Insert(newBut);
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				//Program
+				_program.Enabled=checkEnable.Checked.Value;
+				_program.ProgDesc=textProgDesc.Text;
+				_program.Path=textPath.Text;
+				Programs.Update(_program);
+				//Toolbar button
+				ToolButItems.DeleteAllForProgram(_program.ProgramNum);
+				List<EnumToolBar> listToolBarsAvails=listToolBars.GetListSelected<EnumToolBar>();
+				for(int i=0;i<listToolBarsAvails.Count;++i) {
+					ToolButItem newBut=new ToolButItem();
+					newBut.ProgramNum=_program.ProgramNum;
+					newBut.ToolBar=listToolBarsAvails[i];
+					newBut.ButtonText=textButText.Text;
+					ToolButItems.Insert(newBut);
+				}
+			});
+			if(!isSaved) {
+				return;
 			}
 			MsgBox.Show(this,"You will need to restart Open PMS - Dental for these changes to take effect.");
 			IsDialogOK=true;

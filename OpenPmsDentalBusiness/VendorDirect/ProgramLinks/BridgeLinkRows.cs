@@ -33,6 +33,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 		///InvalidType.Programs.</summary>
 		public static bool EnsureProgram(BridgeLinkDefinition definition) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.SetupListsApi.IsOn()) {//The API has the definitions too.
+				return EnsureThroughApi(definition.ProgName);
+			}
 			bool isInserted=Programs.InsertIfMissing(definition.ProgName,definition.ProgDesc);
 			if(isInserted || Programs.GetCur(definition.ProgName)==null) {
 				Programs.RefreshCache();
@@ -67,6 +70,15 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 				isInserted=true;
 			}
 			return isInserted;
+		}
+
+		///<summary>The link's rows and what has to change in them, by the OpenPMS API. Returns true when anything was added or changed.</summary>
+		internal static bool EnsureThroughApi(ProgramName programName) {
+			bool isChanged=Api.SetupLists.ProgramLinkSave.Ensure(programName);
+			if(isChanged) {
+				Programs.RefreshCache();
+			}
+			return isChanged;
 		}
 
 		///<summary>For the Program Links edit window: why "Path of file to open" can't be saved for this program link, or "" if it can. The web

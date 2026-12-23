@@ -83,6 +83,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patFieldDef);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("patfielddef");//PatFieldDefEdit, Move
 			Crud.PatFieldDefCrud.Update(patFieldDef);
 		}
 
@@ -92,7 +93,23 @@ namespace OpenPmsDentalBusiness {
 				patFieldDef.PatFieldDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),patFieldDef);
 				return patFieldDef.PatFieldDefNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("patfielddef");//PatFieldDefEdit
 			return Crud.PatFieldDefCrud.Insert(patFieldDef);
+		}
+
+		///<summary>Moves the field at index up or down by one in the whole list, given in its order.</summary>
+		public static void Move(List<PatFieldDef> listPatFieldDefs,int index,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.Reorder(Api.ApiOperations.ReorderPatFieldDefs,nameof(PatFieldDef.PatFieldDefNum),nameof(PatFieldDef.ItemOrder),
+					Api.SetupLists.SetupListsApi.Moved(listPatFieldDefs,index,isUp),x => x.PatFieldDefNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
+				return;
+			}
+			int step=isUp ? -1 : 1;
+			listPatFieldDefs[index].ItemOrder+=step;
+			listPatFieldDefs[index+step].ItemOrder-=step;
+			Update(listPatFieldDefs[index]);
+			Update(listPatFieldDefs[index+step]);
 		}
 
 		///<summary>Why a patient field cannot have this name, or "". patFieldDefNum is the field's own number. Names are compared without case, as the
@@ -119,6 +136,16 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(PatFieldDef patFieldDef) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patFieldDef);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				try {//with its pick list and its fielddeflink rows
+					Api.SetupLists.SetupListsApi.DeleteWhole(Api.SetupLists.PatFieldDefEdit.Whole,patFieldDef.PatFieldDefNum);
+				}
+				catch(Api.ApiInUseException ex) {
+					throw new ApplicationException(Lans.g("PatFieldDef","Not allowed to delete. Already in use by ")+ex.Count.ToString()
+						+" "+Lans.g("PatFieldDef","patients, including")+" \r\n"+Api.SetupLists.SetupListsApi.GetNames(ex,6));
+				}
 				return;
 			}
 			string command="SELECT LName,FName FROM patient,patfield WHERE "

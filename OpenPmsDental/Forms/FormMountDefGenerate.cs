@@ -5,10 +5,13 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormMountDefGenerate:FormODBase {
 		public MountDef MountDefCur;
+		///<summary>The layout being edited, which gets the slots. Set before opening this form.</summary>
+		public MountDefEdit MountDefEditCur;
 		///<summary>FB-1: the type the mount has now (from FormMountDefEdit), or null for a new mount (then it follows the layout picked).
 		///After OK: the type the generated mount got.</summary>
 		public bool? IsPhotoMount;
@@ -70,7 +73,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			MountItemDefs.DeleteForMount(MountDefCur.MountDefNum);
+			MountDefEditCur.DeleteAllItems();
 			if(listType.SelectedIndex==0){//FMX horiz BW
 				if(MountDefCur.IsNew){
 					MountDefCur.Description="FMX";
@@ -218,7 +221,7 @@ namespace OpenPmsDental {
 				}
 			}
 			IsPhotoMount=comboMountType.SelectedIndex==1;
-			MountItemDefGuides.SetMountType(MountDefCur.MountDefNum,IsPhotoMount.Value);
+			MountDefEditCur.SetMountType(IsPhotoMount.Value);
 			DialogResult=DialogResult.OK;
 		}
 
@@ -232,7 +235,7 @@ namespace OpenPmsDental {
 			mountItemDef.Height=h;
 			mountItemDef.RotateOnAcquire=rotate;
 			mountItemDef.ToothNumbers=teeth;
-			MountItemDefs.Insert(mountItemDef);
+			MountDefEditCur.InsertItem(mountItemDef);
 		}
 
 		private void AddText(int x,int y,int w,int h){
@@ -248,7 +251,7 @@ Date: [MountDate]
 Provider: [MountProv]
 ";
 			mountItemDef.FontSize=80;
-			MountItemDefs.Insert(mountItemDef);
+			MountDefEditCur.InsertItem(mountItemDef);
 		}
 
 	}

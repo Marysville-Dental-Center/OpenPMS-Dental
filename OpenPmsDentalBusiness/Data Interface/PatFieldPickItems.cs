@@ -118,6 +118,7 @@ namespace OpenPmsDentalBusiness {
 				patFieldPickItem.PatFieldPickItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),patFieldPickItem);
 				return patFieldPickItem.PatFieldPickItemNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("patfieldpickitem");//PatFieldDefEdit
 			return Crud.PatFieldPickItemCrud.Insert(patFieldPickItem);
 		}
 
@@ -127,6 +128,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patFieldPickItem);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("patfieldpickitem");//PatFieldDefEdit
 			Crud.PatFieldPickItemCrud.Update(patFieldPickItem);
 		}
 
@@ -136,6 +138,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patFieldPickItemNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("patfieldpickitem");//PatFieldDefEdit
 			Crud.PatFieldPickItemCrud.Delete(patFieldPickItemNum);
 		}
 

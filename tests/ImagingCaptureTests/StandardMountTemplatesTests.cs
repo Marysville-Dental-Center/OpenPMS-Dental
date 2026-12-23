@@ -13,6 +13,10 @@ using OpenPmsDentalBusiness;
 namespace ImagingCapture.Tests {
 	///<summary>Mount definitions and the security log for "Add standard templates"; ThrowOn names calls that fail.</summary>
 	internal sealed class FakeStandardTemplateStore:IStandardTemplateStore {
+		public bool TryAddWhole(MountDef mountDef,List<MountItemDef> listMountItemDefs,List<MountItemDefGuide> listGuides,bool isPhotoMount) {
+			return false;
+		}
+
 		public bool IsAuthorizedResult=true;
 		public HashSet<long> HashSetCategories=new HashSet<long> { 20 };
 		public readonly List<MountDef> ListMountDefs=new List<MountDef>();

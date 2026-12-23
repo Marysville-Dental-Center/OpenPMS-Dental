@@ -241,6 +241,9 @@ namespace OpenPmsDentalBusiness{
 				userQuery.QueryNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userQuery);
 				return userQuery.QueryNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(userQuery);
+			}
 			return Crud.UserQueryCrud.Insert(userQuery);
 		}
 		
@@ -250,14 +253,22 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userQuery);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(userQuery);
+				return;
+			}
 			string command = "DELETE from userquery WHERE querynum = '"+POut.Long(userQuery.QueryNum)+"'";
 			Db.NonQ(command);
 		}
 
 		///<summary></summary>
-		public static void Update(UserQuery userQuery){
+		public static void Update(UserQuery userQuery,UserQuery userQueryOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),userQuery);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userQuery,userQueryOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(userQuery,userQueryOld);
 				return;
 			}
 			Crud.UserQueryCrud.Update(userQuery);

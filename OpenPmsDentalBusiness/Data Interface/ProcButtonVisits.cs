@@ -120,6 +120,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listVisits);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("procbuttonitemvisit");
 			foreach(ProcButtonItemVisit visit in listVisits) {
 				if(visit.ProcButtonItemNum<=0 || visit.Visit<1 || visit.Visit>ProcButtonVisits.VISIT_MAXIMUM) {
 					continue;

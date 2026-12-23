@@ -12,6 +12,7 @@ using System.Linq;
 using OpenPmsDental.Bridges;
 using CodeBase.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary> </summary>
@@ -392,7 +393,12 @@ namespace OpenPmsDental{
 			if(_isPdmp && programProperty.PropertyDesc.EndsWith("Url") && !string.IsNullOrWhiteSpace(programProperty.PropertyValue)) {
 				VendorUrlProblem problem=VendorUrlPolicy.Check(programProperty.PropertyValue);
 				if(problem!=VendorUrlProblem.None) {
-					ProgramProperties.Update(programPropertyOld,programProperty.Copy());//Put the previous value back.
+					SetupListsL.TrySave(() => {
+						if(SetupListsApi.IsOn()) {//compared with what was just saved
+							ProgramProperties.RefreshCache();
+						}
+						ProgramProperties.Update(programPropertyOld,programProperty.Copy());//Put the previous value back.
+					});
 					MsgBox.Show(Lan.g(this,"The address was not saved.")+"\r\n"+VendorUrlPolicy.Describe(problem));
 				}
 			}
@@ -413,7 +419,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			programProperty.PropertyValue=listValuesForDb[inputBox.SelectedIndex];
-			ProgramProperties.Update(programProperty,programPropertyOld);
+			if(!SetupListsL.TrySave(() => ProgramProperties.Update(programProperty,programPropertyOld),programProperty,programPropertyOld)) {
+				return;
+			}
 			ProgramProperties.RefreshCache();
 			FillGrid();
 		}
@@ -427,8 +435,8 @@ namespace OpenPmsDental{
 				!=DialogResult.OK){
 				return;
 			}
-			if(!IsNew){
-				Programs.Delete(ProgramCur);
+			if(!IsNew && !SetupListsL.TrySave(() => Programs.Delete(ProgramCur))){
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}
@@ -444,7 +452,7 @@ namespace OpenPmsDental{
 			using FormProgramLinkHideClinics formProgramLinkHideClinics=new FormProgramLinkHideClinics(ProgramCur,listProgramPropertiesForUser,listClinics);
 			if(formProgramLinkHideClinics.ShowDialog()==DialogResult.OK) {
 				//Ensure other WS update their "hidden by clinic" properties.
-				DataValid.SetInvalid(InvalidType.Programs,InvalidType.ToolButsAndMounts);
+				SetupListsL.SetInvalid(InvalidType.Programs,InvalidType.ToolButsAndMounts);
 			}
 			ShowPLButHiddenLabel();//Set the "Hide Button for Clinics" button based on the updated list.
 		}
@@ -472,36 +480,41 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,pathProblem));
 				return;
 			}
-			ProgramCur.ProgName=textProgName.Text;
-			ProgramCur.ProgDesc=textProgDesc.Text;
-			ProgramCur.Enabled=checkEnabled.Checked;
-			if(ProgramLinksDiscontinued.IsDiscontinued(ProgramCur)) {
-				ProgramCur.Enabled=false;
-			}
-			ProgramCur.Path=textPath.Text;
-			ProgramCur.CommandLine=textCommandLine.Text;
-			ProgramCur.PluginDllName=textPluginDllName.Text;
-			ProgramCur.Note=textNote.Text;
-			ProgramCur.ButtonImage=POut.Bitmap((Bitmap)pictureBox.Image,System.Drawing.Imaging.ImageFormat.Png);
-			if(IsNew){
-				Programs.Insert(ProgramCur);
-			}
-			else{
-				Programs.Update(ProgramCur);
-			}
-			if(_pathOverrideOld!=textOverride.Text) {//after a new link is inserted: its path override needs its number
-				ProgramProperties.InsertOrUpdateLocalOverridePath(ProgramCur.ProgramNum,textOverride.Text);
-				ProgramProperties.RefreshCache();
-			}
-			ToolButItems.DeleteAllForProgram(ProgramCur.ProgramNum);
-			//then add one toolButItem for each highlighted row in listbox
-			List<EnumToolBar> listToolBarsAvails=listToolBars.GetListSelected<EnumToolBar>();
-			for(int i=0;i<listToolBarsAvails.Count;i++){
-				ToolButItem toolButItem=new ToolButItem();
-				toolButItem.ProgramNum=ProgramCur.ProgramNum;
-				toolButItem.ButtonText=textButtonText.Text;
-				toolButItem.ToolBar=listToolBarsAvails[i];
-				ToolButItems.Insert(toolButItem);
+			bool isSaved=SetupListsL.TrySaveProgramLink(ProgramCur,() => {
+				ProgramCur.ProgName=textProgName.Text;
+				ProgramCur.ProgDesc=textProgDesc.Text;
+				ProgramCur.Enabled=checkEnabled.Checked;
+				if(ProgramLinksDiscontinued.IsDiscontinued(ProgramCur)) {
+					ProgramCur.Enabled=false;
+				}
+				ProgramCur.Path=textPath.Text;
+				ProgramCur.CommandLine=textCommandLine.Text;
+				ProgramCur.PluginDllName=textPluginDllName.Text;
+				ProgramCur.Note=textNote.Text;
+				ProgramCur.ButtonImage=POut.Bitmap((Bitmap)pictureBox.Image,System.Drawing.Imaging.ImageFormat.Png);
+				if(IsNew){
+					Programs.Insert(ProgramCur);
+				}
+				else{
+					Programs.Update(ProgramCur);
+				}
+				if(_pathOverrideOld!=textOverride.Text) {//after a new link is inserted: its path override needs its number
+					ProgramProperties.InsertOrUpdateLocalOverridePath(ProgramCur.ProgramNum,textOverride.Text);
+					ProgramProperties.RefreshCache();
+				}
+				ToolButItems.DeleteAllForProgram(ProgramCur.ProgramNum);
+				//then add one toolButItem for each highlighted row in listbox
+				List<EnumToolBar> listToolBarsAvails=listToolBars.GetListSelected<EnumToolBar>();
+				for(int i=0;i<listToolBarsAvails.Count;i++){
+					ToolButItem toolButItem=new ToolButItem();
+					toolButItem.ProgramNum=ProgramCur.ProgramNum;
+					toolButItem.ButtonText=textButtonText.Text;
+					toolButItem.ToolBar=listToolBarsAvails[i];
+					ToolButItems.Insert(toolButItem);
+				}
+			});
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

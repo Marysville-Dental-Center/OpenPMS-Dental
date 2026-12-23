@@ -25,6 +25,14 @@ namespace OpenPmsDental{
 			//FormOpenDental.S_DataValid_BecomeInvalid();
 		}
 
+		///<summary>MA-ROUTE-2: refreshes these types on this computer alone: what changed was saved through the OpenPMS API, which signals the others.
+		///</summary>
+		public static void SetInvalidNoSignal(params InvalidType[] arrayITypes) {
+			ValidEventArgs e=new ValidEventArgs(DateTime.MinValue,arrayITypes,false,0);
+			e.IsSignalSent=true;
+			EventInvalid?.Invoke(null,e);
+		}
+
 	}
 
 	///<summary></summary>
@@ -33,6 +41,8 @@ namespace OpenPmsDental{
 		public InvalidType[] ITypes;
 		public bool OnlyLocal;
 		public long TaskNum;
+		///<summary>True when the other computers are told already (the OpenPMS API's own signal): only this computer refreshes.</summary>
+		public bool IsSignalSent;
 		
 		///<summary></summary>
 		public ValidEventArgs(DateTime dateViewing,InvalidType[] itypes,bool onlyLocal,long taskNum){

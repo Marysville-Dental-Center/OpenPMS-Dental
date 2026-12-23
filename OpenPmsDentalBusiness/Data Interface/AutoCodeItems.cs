@@ -87,6 +87,7 @@ namespace OpenPmsDentalBusiness{
 				autoCodeItem.AutoCodeItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),autoCodeItem);
 				return autoCodeItem.AutoCodeItemNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("autocodeitem");
 			return Crud.AutoCodeItemCrud.Insert(autoCodeItem);
 		}
 
@@ -96,6 +97,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoCodeItem);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("autocodeitem");
 			Crud.AutoCodeItemCrud.Update(autoCodeItem);
 		}
 
@@ -105,6 +107,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoCodeItem);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("autocodeitem");
 			string command= "DELETE FROM autocodeitem WHERE AutoCodeItemNum = '"
 				+POut.Long(autoCodeItem.AutoCodeItemNum)+"'";
 			Db.NonQ(command);

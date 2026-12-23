@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -29,7 +30,7 @@ namespace OpenPmsDental {
 			listBoxMain.Items.Clear();
 			_listMountDefs=MountDefs.GetDeepCopy();
 			for(int i=0;i<_listMountDefs.Count;i++){
-				if(_listMountDefs[i].ItemOrder!=i){
+				if(_listMountDefs[i].ItemOrder!=i && !SetupListsApi.IsOn()){//through the API nothing is saved while the list is only read
 					_listMountDefs[i].ItemOrder=i;
 					MountDefs.Update(_listMountDefs[i]);
 					_isChanged=true;
@@ -47,7 +48,9 @@ namespace OpenPmsDental {
 			if(_listMountDefs.Count>0){
 				mountDef.ItemOrder=_listMountDefs.Count;
 			}
-			MountDefs.Insert(mountDef);//Insert mount here instead of inside edit window so that we have an object to add items to
+			if(!SetupListsApi.IsOn()){//else it is saved with its slots
+				MountDefs.Insert(mountDef);//Insert mount here instead of inside edit window so that we have an object to add items to
+			}
 			using FormMountDefEdit formMountDefEdit=new FormMountDefEdit();
 			formMountDefEdit.MountDefCur=mountDef;
 			formMountDefEdit.ShowDialog();
@@ -74,12 +77,9 @@ namespace OpenPmsDental {
 			if(selectedIdx==0) {//at top
 				return;
 			}
-			MountDef mountDef=_listMountDefs[selectedIdx];
-			mountDef.ItemOrder--;
-			MountDefs.Update(mountDef);
-			MountDef mountDefAbove=_listMountDefs[selectedIdx-1];
-			mountDefAbove.ItemOrder++;
-			MountDefs.Update(mountDefAbove);
+			if(!SetupListsL.TrySave(() => MountDefs.Move(_listMountDefs,selectedIdx,isUp:true))) {
+				return;
+			}
 			FillList();
 			listBoxMain.SelectedIndex=selectedIdx-1;
 			_isChanged=true;
@@ -93,12 +93,9 @@ namespace OpenPmsDental {
 			if(selectedIdx==_listMountDefs.Count-1) {//at bottom
 				return;
 			}
-			MountDef mountDef=_listMountDefs[selectedIdx];
-			mountDef.ItemOrder++;
-			MountDefs.Update(mountDef);
-			MountDef mountDefBelow=_listMountDefs[selectedIdx+1];
-			mountDefBelow.ItemOrder--;
-			MountDefs.Update(mountDefBelow);
+			if(!SetupListsL.TrySave(() => MountDefs.Move(_listMountDefs,selectedIdx,isUp:false))) {
+				return;
+			}
 			FillList();
 			listBoxMain.SelectedIndex=selectedIdx+1;
 			_isChanged=true;
@@ -106,7 +103,7 @@ namespace OpenPmsDental {
 
 		private void FormMounts_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_isChanged) {
-				DataValid.SetInvalid(InvalidType.ToolButsAndMounts);
+				SetupListsL.SetInvalid(InvalidType.ToolButsAndMounts);
 			}
 		}
 

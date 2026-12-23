@@ -73,8 +73,8 @@ namespace OpenPmsDental {
 
 		private void listComputers_Click(object sender,EventArgs e) {
 			//Cache needs to be saved to the database.
-			if(SigButDefs.UpdateButtonIndexIfChanged(_sigButDefArray)) {
-				DataValid.SetInvalid(InvalidType.SigMessages);
+			if(!SaveButtonIndexes()) {
+				return;
 			}
 			if(listComputers.SelectedIndex==0) {
 				_sigButDefArray=SigButDefs.GetByComputer("");
@@ -86,15 +86,31 @@ namespace OpenPmsDental {
 			FillList();
 		}
 
+		///<summary>Saves the places the buttons were moved to. Refused by the OpenPMS API: said, the buttons shown where they are stored, and false.
+		///</summary>
+		private bool SaveButtonIndexes() {
+			bool isChanged=false;
+			if(!SetupListsL.TrySave(() => isChanged=SigButDefs.UpdateButtonIndexIfChanged(_sigButDefArray))) {
+				string computerName=listComputers.SelectedIndex>0 ? _listComputers[listComputers.SelectedIndex-1].CompName : "";
+				_sigButDefArray=SigButDefs.GetByComputer(computerName);
+				FillList();
+				return false;
+			}
+			if(isChanged) {
+				SetupListsL.SetInvalid(InvalidType.SigMessages);
+			}
+			return true;
+		}
+
 		private void listButtons_DoubleClick(object sender,EventArgs e) {
 			if(listButtons.SelectedIndex==-1) {//should never happen
 				return;
 			}
 			//Save any changes to the cache because the item order could have changed.
-			if(SigButDefs.UpdateButtonIndexIfChanged(_sigButDefArray)) {
-				DataValid.SetInvalid(InvalidType.SigMessages);
-			}
 			int selected=listButtons.SelectedIndex;
+			if(!SaveButtonIndexes()) {
+				return;
+			}
 			SigButDef sigButDef=SigButDefs.GetByIndex(selected,_sigButDefArray);
 			//Keep track of the currently selected computer name so we know what computer buttons to refresh after making changes.
 			string computerNameSelected=(listComputers.SelectedIndex > 0) ? _listComputers[listComputers.SelectedIndex-1].CompName : "";
@@ -171,8 +187,14 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMessagingButSetup_FormClosing(object sender,FormClosingEventArgs e) {
-			SigButDefs.UpdateButtonIndexIfChanged(_sigButDefArray);
-			DataValid.SetInvalid(InvalidType.SigMessages);
+			if(!SetupListsL.TrySave(() => SigButDefs.UpdateButtonIndexIfChanged(_sigButDefArray))) {
+				string computerName=listComputers.SelectedIndex>0 ? _listComputers[listComputers.SelectedIndex-1].CompName : "";
+				_sigButDefArray=SigButDefs.GetByComputer(computerName);//Shown as stored; closing again closes.
+				FillList();
+				e.Cancel=true;
+				return;
+			}
+			SetupListsL.SetInvalid(InvalidType.SigMessages);
 		}
 
 	}

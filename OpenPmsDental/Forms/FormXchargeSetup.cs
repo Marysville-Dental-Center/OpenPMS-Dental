@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -554,26 +555,31 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"The Auth Key could not be encrypted, so nothing was saved. Try again.");
 				return;
 			}
-			if(_program.Enabled!=checkEnabled.Checked || _program.Path!=textPath.Text.Trim()) {//update the program if the IsEnabled flag or Path has changed
-				_program.Enabled=checkEnabled.Checked;
-				_program.Path=textPath.Text.Trim();
-				Programs.Update(_program);
-			}
-			if(ProgramProperties.GetLocalPathOverrideForProgram(_program.ProgramNum)!=textOverride.Text.Trim()) {
-				ProgramProperties.InsertOrUpdateLocalOverridePath(_program.ProgramNum,textOverride.Text.Trim());
-			}
-			ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
-			//Find all clinics that have Xcharge online payments enabled
-			List<ProgramProperty> listProgramPropertyOnlinePayments=_listProgramProperties.FindAll(x => x.PropertyDesc=="IsOnlinePaymentsEnabled" &&
-				PIn.Bool(x.PropertyValue));
-			for(int i=0;i < listProgramPropertyOnlinePayments.Count;i++) {
-				//Find all online payment enabled program properties that we saved in this session. Only clinics that have changes will have an 
-				//IsOnlinePaymentsEnabled property in memory. This is needed to ensure that we don't disable other processors if someone
-				//checks to use Xcharge online payments and then decides to keep it disabled during the same session.
-				ProgramProperty programPropertyWebPay=_listProgramPropertiesWebPay.FirstOrDefault(y => y.ClinicNum==listProgramPropertyOnlinePayments[i].ClinicNum);
-				if(programPropertyWebPay!=null) {
-					ProgramProperties.UpdateProgramPropertyWithValue(programPropertyWebPay,POut.Bool(false));
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				if(_program.Enabled!=checkEnabled.Checked || _program.Path!=textPath.Text.Trim()) {//update the program if the IsEnabled flag or Path has changed
+					_program.Enabled=checkEnabled.Checked;
+					_program.Path=textPath.Text.Trim();
+					Programs.Update(_program);
 				}
+				if(ProgramProperties.GetLocalPathOverrideForProgram(_program.ProgramNum)!=textOverride.Text.Trim()) {
+					ProgramProperties.InsertOrUpdateLocalOverridePath(_program.ProgramNum,textOverride.Text.Trim());
+				}
+				ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
+				//Find all clinics that have Xcharge online payments enabled
+				List<ProgramProperty> listProgramPropertyOnlinePayments=_listProgramProperties.FindAll(x => x.PropertyDesc=="IsOnlinePaymentsEnabled" &&
+					PIn.Bool(x.PropertyValue));
+				for(int i=0;i < listProgramPropertyOnlinePayments.Count;i++) {
+					//Find all online payment enabled program properties that we saved in this session. Only clinics that have changes will have an 
+					//IsOnlinePaymentsEnabled property in memory. This is needed to ensure that we don't disable other processors if someone
+					//checks to use Xcharge online payments and then decides to keep it disabled during the same session.
+					ProgramProperty programPropertyWebPay=_listProgramPropertiesWebPay.FirstOrDefault(y => y.ClinicNum==listProgramPropertyOnlinePayments[i].ClinicNum);
+					if(programPropertyWebPay!=null) {
+						ProgramProperties.UpdateProgramPropertyWithValue(programPropertyWebPay,POut.Bool(false));
+					}
+				}
+			});
+			if(!isSaved) {
+				return;
 			}
 			#endregion Save
 			for(int i=0;i<listProgramPropertiesAltered.Count;i++) {
@@ -588,9 +594,9 @@ namespace OpenPmsDental{
 					}
 				}
 				stringBuilderLogText.Append(" was altered.");
-				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now);
+				ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now),isWrittenByApi:true);
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges (through X-Web),
 			//gets the changes.
 			BillingChargesL.SendCredentialChanges(ProgramName.Xcharge,_program.ProgramNum,dictCredentialsBefore);

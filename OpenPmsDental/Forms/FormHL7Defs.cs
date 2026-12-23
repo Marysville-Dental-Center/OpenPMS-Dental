@@ -121,20 +121,11 @@ namespace OpenPmsDental{
 			}
 			HL7Def hL7def=_listHL7DefsCustom[grid2.GetSelectedIndex()].Clone();
 			hL7def.IsEnabled=false;
-			long hL7DefNum=HL7Defs.Insert(hL7def);
-			for(int m=0;m<hL7def.hl7DefMessages.Count;m++) {
-				hL7def.hl7DefMessages[m].HL7DefNum=hL7DefNum;
-				long hL7DefMessageNum=HL7DefMessages.Insert(hL7def.hl7DefMessages[m]);
-				for(int s=0;s<hL7def.hl7DefMessages[m].ListHL7DefSegments.Count;s++) {
-					hL7def.hl7DefMessages[m].ListHL7DefSegments[s].HL7DefMessageNum=hL7DefMessageNum;
-					long hL7DefSegmentNum=HL7DefSegments.Insert(hL7def.hl7DefMessages[m].ListHL7DefSegments[s]);
-					for(int f=0;f<hL7def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields.Count;f++) {
-						hL7def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields[f].HL7DefSegmentNum=hL7DefSegmentNum;
-						HL7DefFields.Insert(hL7def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields[f]);
-					}
-				}
+			if(!SetupListsL.TrySave(() => HL7Defs.InsertDeep(hL7def))) {
+				FillGrid2();//the copy shares its messages with the row it was made from
+				return;
 			}
-			DataValid.SetInvalid(InvalidType.HL7Defs);
+			SetupListsL.SetInvalid(InvalidType.HL7Defs);
 			FillGrid2();
 			grid2.SetAll(false);
 		}
@@ -147,20 +138,10 @@ namespace OpenPmsDental{
 			HL7Def hl7def=_listHL7DefsInternal[grid1.GetSelectedIndex()].Clone();
 			hl7def.IsInternal=false;
 			hl7def.IsEnabled=false;
-			long hL7DefNum=HL7Defs.Insert(hl7def);
-			for(int m=0;m<hl7def.hl7DefMessages.Count;m++) {
-				hl7def.hl7DefMessages[m].HL7DefNum=hL7DefNum;
-				long hL7DefMessageNum=HL7DefMessages.Insert(hl7def.hl7DefMessages[m]);
-				for(int s=0;s<hl7def.hl7DefMessages[m].ListHL7DefSegments.Count;s++) {
-					hl7def.hl7DefMessages[m].ListHL7DefSegments[s].HL7DefMessageNum=hL7DefMessageNum;
-					long hL7DefSegmentNum=HL7DefSegments.Insert(hl7def.hl7DefMessages[m].ListHL7DefSegments[s]);
-					for(int f=0;f<hl7def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields.Count;f++) {
-						hl7def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields[f].HL7DefSegmentNum=hL7DefSegmentNum;
-						HL7DefFields.Insert(hl7def.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields[f]);
-					}
-				}
+			if(!SetupListsL.TrySave(() => HL7Defs.InsertDeep(hl7def))) {
+				return;
 			}
-			DataValid.SetInvalid(InvalidType.HL7Defs);
+			SetupListsL.SetInvalid(InvalidType.HL7Defs);
 			FillGrid2();
 			grid1.SetAll(false);
 		}
@@ -203,9 +184,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormHL7Defs_FormClosing(object sender,FormClosingEventArgs e) {
-			DataValid.SetInvalid(InvalidType.HL7Defs);
-			DataValid.SetInvalid(InvalidType.Prefs);
-			DataValid.SetInvalid(InvalidType.ToolButsAndMounts);
+			SetupListsL.SetInvalid(InvalidType.HL7Defs);
+			SetupListsL.SetInvalid(InvalidType.Prefs);
+			SetupListsL.SetInvalid(InvalidType.ToolButsAndMounts);
 		}
 
 	}

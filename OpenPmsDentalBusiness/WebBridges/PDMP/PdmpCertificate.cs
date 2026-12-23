@@ -253,12 +253,14 @@ namespace OpenPmsDentalBusiness {
 			using(X509Certificate2 certificate=Import(arrayPfxBytes,password,DateTime.UtcNow)) {
 				description=Describe(certificate);
 			}
-			if(!VendorCredentials.WriteSecret(programNum,PdmpProperty.BambooAuthToken,clinicNum,Convert.ToBase64String(arrayPfxBytes))
-				|| !VendorCredentials.WriteSecret(programNum,PdmpProperty.BambooAuthPassword,clinicNum,password??""))
-			{
-				throw new PdmpException(PdmpErrorKind.NotConfigured,Lans.g("PDMP","The certificate could not be encrypted for storage. Nothing was saved."));
-			}
-			VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,"");
+			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+				if(!VendorCredentials.WriteSecret(programNum,PdmpProperty.BambooAuthToken,clinicNum,Convert.ToBase64String(arrayPfxBytes))
+					|| !VendorCredentials.WriteSecret(programNum,PdmpProperty.BambooAuthPassword,clinicNum,password??""))
+				{
+					throw new PdmpException(PdmpErrorKind.NotConfigured,Lans.g("PDMP","The certificate could not be encrypted for storage. Nothing was saved."));
+				}
+				VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,"");
+			});
 			MakeLog(programNum,clinicNum,"Client certificate imported: "+description);
 			return description;
 		}
@@ -267,16 +269,20 @@ namespace OpenPmsDentalBusiness {
 		public static void SaveThumbprint(long programNum,long clinicNum,string thumbprint) {
 			Meth.NoCheckMiddleTierRole();
 			string thumbprintNormal=NormalizeThumbprint(thumbprint);
-			VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,thumbprintNormal);
-			ClearImported(programNum,clinicNum);
+			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+				VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,thumbprintNormal);
+				ClearImported(programNum,clinicNum);
+			});
 			MakeLog(programNum,clinicNum,"Client certificate set to the Windows store certificate "+thumbprintNormal+".");
 		}
 
 		///<summary>Clears the imported file, its password and the thumbprint for the program and clinic. Writes a security log entry.</summary>
 		public static void Remove(long programNum,long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
-			ClearImported(programNum,clinicNum);
-			VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,"");
+			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+				ClearImported(programNum,clinicNum);
+				VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,"");
+			});
 			MakeLog(programNum,clinicNum,"Client certificate removed.");
 		}
 

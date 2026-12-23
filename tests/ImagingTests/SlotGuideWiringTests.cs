@@ -45,14 +45,20 @@ namespace ImagingTests {
 		public void SlotWindow_ReadsTheGuideOnLoad_SavesItAfterTheSlot() {
 			string source=Read("OpenPmsDental","Forms","FormMountItemDefEdit.cs");
 			StringAssert.Contains(MethodBody(source,"private void FormMountItemDefEdit_Load("),"FillGuide();");
-			StringAssert.Contains(MethodBody(source,"private void FillGuide("),"MountItemDefGuides.GetForMountItemDef(");
+			StringAssert.Contains(MethodBody(source,"private void FillGuide("),"MountDefEditCur.GetGuide(");
+			//The layout's editor (MA-ROUTE-2) writes the rows at once while the setup lists go to the database.
+			string editor=Read("OpenPmsDentalBusiness","Api","SetupLists","MountDefEdit.cs");
+			StringAssert.Contains(MethodBody(editor,"public DbMountItemDefGuide? GetGuide("),"MountItemDefGuides.GetForMountItemDef(");
+			StringAssert.Contains(MethodBody(editor,"public void UpdateItem("),"MountItemDefs.Update(");
+			StringAssert.Contains(MethodBody(editor,"public void DeleteGuide("),"MountItemDefGuides.DeleteForMountItemDef(");
+			StringAssert.Contains(MethodBody(editor,"public void UpsertGuide("),"MountItemDefGuides.Upsert(");
 			string save=MethodBody(source,"private void butSave_Click(");
-			int idxUpdate=save.IndexOf("MountItemDefs.Update(MountItemDefCur);");
+			int idxUpdate=save.IndexOf("MountDefEditCur.UpdateItem(MountItemDefCur);");
 			int idxGuide=save.IndexOf("SaveGuide();");
 			Assert.IsTrue(idxUpdate>0 && idxGuide>idxUpdate,"The guide is saved after the slot, so a new slot has its key.");
 			string saveGuide=MethodBody(source,"private void SaveGuide(");
-			StringAssert.Contains(saveGuide,"MountItemDefGuides.DeleteForMountItemDef(","A plain radiograph slot keeps no row.");
-			StringAssert.Contains(saveGuide,"MountItemDefGuides.Upsert(");
+			StringAssert.Contains(saveGuide,"MountDefEditCur.DeleteGuide(","A plain radiograph slot keeps no row.");
+			StringAssert.Contains(saveGuide,"MountDefEditCur.UpsertGuide(");
 		}
 	}
 }

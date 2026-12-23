@@ -13,6 +13,7 @@ namespace OpenPmsDental{
 	public partial class FormProcApptColorEdit:FormODBase {
 		public ProcApptColor ProcApptColorCur;
 		public ApptViewItem ApptViewItemCur;
+		private ProcApptColor _procApptColorOld;
 
 		///<summary></summary>
 		public FormProcApptColorEdit() {
@@ -22,6 +23,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormProcApptColorEdit_Load(object sender,System.EventArgs e) {
+			_procApptColorOld=SetupListsL.Copy(ProcApptColorCur);
 			checkPrevDate.Checked=ProcApptColorCur.ShowPreviousDate;
 			textCodeRange.Text=ProcApptColorCur.CodeRange;
 			if(!ProcApptColorCur.IsNew) {
@@ -52,7 +54,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			try {
-				ProcApptColors.Delete(ProcApptColorCur.ProcApptColorNum);
+				if(!SetupListsL.TrySave(() => ProcApptColors.Delete(ProcApptColorCur.ProcApptColorNum))) {
+					return;
+				}
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);
@@ -70,11 +74,16 @@ namespace OpenPmsDental{
 			ProcApptColorCur.CodeRange=textCodeRange.Text;
 			ProcApptColorCur.ShowPreviousDate=checkPrevDate.Checked;
 			try {
-				if(ProcApptColorCur.IsNew) {
-					ProcApptColors.Insert(ProcApptColorCur);
-				}
-				else {
-					ProcApptColors.Update(ProcApptColorCur);
+				bool isSaved=SetupListsL.TrySave(() => {
+					if(ProcApptColorCur.IsNew) {
+						ProcApptColors.Insert(ProcApptColorCur);
+					}
+					else {
+						ProcApptColors.Update(ProcApptColorCur,_procApptColorOld);
+					}
+				},ProcApptColorCur,_procApptColorOld);
+				if(!isSaved) {
+					return;
 				}
 			}
 			catch(Exception ex) {

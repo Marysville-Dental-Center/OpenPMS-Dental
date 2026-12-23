@@ -71,6 +71,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountDef);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("mountdef");//MountDefEdit, Move
 			Crud.MountDefCrud.Update(mountDef);
 		}
 
@@ -80,6 +81,7 @@ namespace OpenPmsDentalBusiness {
 				mountDef.MountDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),mountDef);
 				return mountDef.MountDefNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("mountdef");//MountDefEdit
 			return Crud.MountDefCrud.Insert(mountDef);
 		}
 
@@ -89,11 +91,32 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountDefNum);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.DeleteWhole(Api.SetupLists.MountDefEdit.Whole,mountDefNum);
+				return;
+			}
 			string command="DELETE FROM mountdef WHERE MountDefNum="+POut.Long(mountDefNum);
 			Db.NonQ(command);
 			MountItemDefGuides.DeleteForMountDef(mountDefNum);//the slots' camera guides, before the slots they are found through
 			command="DELETE FROM mountitemdef WHERE MountDefNum ="+POut.Long(mountDefNum);
 			Db.NonQ(command);
+		}
+
+		///<summary>Moves the layout at index up or down by one in the whole list, given in its order.</summary>
+		public static void Move(List<MountDef> listMountDefs,int index,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.Reorder(Api.ApiOperations.ReorderMountDefs,nameof(MountDef.MountDefNum),nameof(MountDef.ItemOrder),
+					Api.SetupLists.SetupListsApi.Moved(listMountDefs,index,isUp),x => x.MountDefNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
+				return;
+			}
+			int step=isUp ? -1 : 1;
+			MountDef mountDef=listMountDefs[index];
+			mountDef.ItemOrder+=step;
+			Update(mountDef);
+			MountDef mountDefOther=listMountDefs[index+step];
+			mountDefOther.ItemOrder-=step;
+			Update(mountDefOther);
 		}
 
 		public static string SetScale(float scale,int decimals,string units){

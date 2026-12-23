@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.PostcardMania;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>Setup for the PostcardMania program link: the office's own API key and secret per clinic (or the default), the sending defaults, and
@@ -27,7 +28,7 @@ namespace OpenPmsDental {
 
 		private void FormAdvertisingPostcardsSetup_Load(object sender,EventArgs e) {
 			if(PostcardManiaProgram.EnsureProgram()) {
-				DataValid.SetInvalid(InvalidType.Programs);
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			_program=Programs.GetCur(ProgramName.PostcardMania);
 			if(_program==null) {
@@ -265,42 +266,52 @@ namespace OpenPmsDental {
 				}
 			}
 			bool wasBaaOnFile=PostcardManiaProgram.IsBaaOnFile();
-			for(int i=0;i<listAccountEdits.Count;i++) {
-				AccountEdit accountEdit=listAccountEdits[i];
-				if(!accountEdit.IsChanged()) {
-					continue;
+			bool isEncrypted=true;
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				for(int i=0;i<listAccountEdits.Count;i++) {
+					AccountEdit accountEdit=listAccountEdits[i];
+					if(!accountEdit.IsChanged()) {
+						continue;
+					}
+					if(accountEdit.ClinicNum!=0 && accountEdit.IsUseDefault) {
+						PostcardManiaProgram.ClearClinicAccount(accountEdit.ClinicNum);
+						continue;
+					}
+					if(!PostcardManiaProgram.SaveAccount(accountEdit.ClinicNum,accountEdit.ApiKey,accountEdit.SecretNew,accountEdit.Environment,accountEdit.ChildRefNbr)) {
+						isEncrypted=false;
+						return;
+					}
+					if(accountEdit.SecretNew!=null) {
+						ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,
+							"PostcardMania API secret changed for "+(accountEdit.ClinicNum==0 ? "the default account" : ("clinic "+Clinics.GetAbbr(accountEdit.ClinicNum)))+".",
+							_program.ProgramNum,DateTime.Now),isWrittenByApi:true);
+					}
 				}
-				if(accountEdit.ClinicNum!=0 && accountEdit.IsUseDefault) {
-					PostcardManiaProgram.ClearClinicAccount(accountEdit.ClinicNum);
-					continue;
+				PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.DefaultMailClass,comboMailClass.GetSelected<string>()??PcmMailClass.FirstClass);
+				PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.UsePreferredName,checkUsePreferredName.Checked ? "1" : "0");
+				PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.SendPatientReference,checkSendPatientReference.Checked ? "1" : "0");
+				if(checkBaaOnFile.Checked!=wasBaaOnFile) {
+					PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.BaaOnFile,checkBaaOnFile.Checked ? "1" : "0");
+					string confirmed=checkBaaOnFile.Checked ? (Security.CurUser.UserName+", "+DateTime.Now.ToString()) : "";
+					PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.BaaConfirmed,confirmed);
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"PostcardMania: business associate agreement "
+						+(checkBaaOnFile.Checked ? "recorded as on file." : "no longer recorded as on file.")),isWrittenByApi:false);
 				}
-				if(!PostcardManiaProgram.SaveAccount(accountEdit.ClinicNum,accountEdit.ApiKey,accountEdit.SecretNew,accountEdit.Environment,accountEdit.ChildRefNbr)) {
-					MsgBox.Show(this,"The API secret could not be encrypted, so nothing was saved for this account.");
-					return;
+				if(checkEnabled.Checked!=_program.Enabled) {
+					Program programOld=_program.Copy();
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program,programOld);
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"PostcardMania program link "+(_program.Enabled ? "enabled." : "disabled.")),isWrittenByApi:false);
 				}
-				if(accountEdit.SecretNew!=null) {
-					SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,
-						"PostcardMania API secret changed for "+(accountEdit.ClinicNum==0 ? "the default account" : ("clinic "+Clinics.GetAbbr(accountEdit.ClinicNum)))+".",
-						_program.ProgramNum,DateTime.Now);
-				}
+			});
+			if(!isEncrypted) {
+				MsgBox.Show(this,"The API secret could not be encrypted, so nothing was saved for this account.");
+				return;
 			}
-			PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.DefaultMailClass,comboMailClass.GetSelected<string>()??PcmMailClass.FirstClass);
-			PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.UsePreferredName,checkUsePreferredName.Checked ? "1" : "0");
-			PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.SendPatientReference,checkSendPatientReference.Checked ? "1" : "0");
-			if(checkBaaOnFile.Checked!=wasBaaOnFile) {
-				PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.BaaOnFile,checkBaaOnFile.Checked ? "1" : "0");
-				string confirmed=checkBaaOnFile.Checked ? (Security.CurUser.UserName+", "+DateTime.Now.ToString()) : "";
-				PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.BaaConfirmed,confirmed);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"PostcardMania: business associate agreement "
-					+(checkBaaOnFile.Checked ? "recorded as on file." : "no longer recorded as on file."));
+			if(!isSaved) {
+				return;
 			}
-			if(checkEnabled.Checked!=_program.Enabled) {
-				Program programOld=_program.Copy();
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program,programOld);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"PostcardMania program link "+(_program.Enabled ? "enabled." : "disabled."));
-			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			DialogResult=DialogResult.OK;
 			Close();
 		}

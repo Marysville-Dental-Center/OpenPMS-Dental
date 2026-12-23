@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the OpenPMS API sends the invitations. The integration name Podium issued the
@@ -59,7 +60,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(Podium.EnsureIntegrationNameRow(_program.ProgramNum)) {
-				DataValid.SetInvalid(InvalidType.Programs);
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			List<long> listUserClinicNums;
 			long clinicNum=0;
@@ -335,9 +336,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,problem);
 				return;
 			}
-			SaveProgram();
-			if(_hasProgramPropertyChanged) {
-				DataValid.SetInvalid(InvalidType.Programs);
+			if(!SetupListsL.TrySaveProgramLink(_program,SaveProgram)) {
+				return;
+			}
+			if(_hasProgramPropertyChanged || SetupListsApi.IsOn()) {
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			//OS-VENDOR: a typed token goes to the API, never into the database. On a refusal the window stays open with the token typed.
 			if(textAPIToken.Text!="") {

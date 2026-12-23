@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -16,7 +17,8 @@ namespace OpenPmsDental{
 		///<summary>Set this before opening the form.</summary>
 		public AutoCode AutoCodeCur;
 		private List<AutoCodeItem> _listAutoCodeItems;
-		private List<AutoCodeCond> _listAutoCodeConds;
+		///<summary>The auto code with its items: saved row by row while the window is open, or, through the OpenPMS API, whole by Save.</summary>
+		private AutoCodeEdit _autoCodeEdit;
 
 		///<summary></summary>
 		public FormAutoCodeEdit(){
@@ -35,15 +37,12 @@ namespace OpenPmsDental{
         checkHidden.Checked=AutoCodeCur.IsHidden;
 				checkLessIntrusive.Checked=AutoCodeCur.LessIntrusive;
       }
+			_autoCodeEdit=new AutoCodeEdit(AutoCodeCur);
 			FillGrid();
 		}
 
 		private void FillGrid() {
-			int count=0;
-			AutoCodeItems.RefreshCache();
-			AutoCodeConds.RefreshCache();
-			_listAutoCodeConds=AutoCodeConds.GetDeepCopy();
-			_listAutoCodeItems=AutoCodeItems.GetListForCode(AutoCodeCur.AutoCodeNum);
+			_listAutoCodeItems=_autoCodeEdit.GetItems();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -59,18 +58,7 @@ namespace OpenPmsDental{
 				row=new GridRow();
 				row.Cells.Add(ProcedureCodes.GetProcCode(_listAutoCodeItems[i].CodeNum).ProcCode);
 				row.Cells.Add(ProcedureCodes.GetProcCode(_listAutoCodeItems[i].CodeNum).Descript);
-				string conditions="";
-				count=0;
-				for(int j=0;j<_listAutoCodeConds.Count;j++)	{
-					if(_listAutoCodeConds[j].AutoCodeItemNum==_listAutoCodeItems[i].AutoCodeItemNum) {
-						if(count!=0)	{
-							conditions+=", ";
-						}
-						conditions+=_listAutoCodeConds[j].Cond.ToString();
-						count++;
-					}
-				}
-				row.Cells.Add(conditions);
+				row.Cells.Add(string.Join(", ",_listAutoCodeItems[i].ListConditions.ConvertAll(x => x.Cond.ToString())));
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
@@ -80,6 +68,7 @@ namespace OpenPmsDental{
 			AutoCodeItem autoCodeItem=_listAutoCodeItems[e.Row];
 			using FormAutoItemEdit formAutoItemEdit=new FormAutoItemEdit();
 			formAutoItemEdit.AutoCodeItemCur=autoCodeItem;
+			formAutoItemEdit.AutoCodeEditCur=_autoCodeEdit;
 			formAutoItemEdit.ShowDialog();
 			FillGrid();
 		}
@@ -89,6 +78,7 @@ namespace OpenPmsDental{
 			formAutoItemEdit.IsNew=true;
 			formAutoItemEdit.AutoCodeItemCur=new AutoCodeItem();
 			formAutoItemEdit.AutoCodeItemCur.AutoCodeNum=AutoCodeCur.AutoCodeNum;
+			formAutoItemEdit.AutoCodeEditCur=_autoCodeEdit;
 			formAutoItemEdit.ShowDialog();
 			FillGrid();
 		}
@@ -99,9 +89,7 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Please select an item first."));
         return;
 			}
-			AutoCodeItem autoCodeItem=_listAutoCodeItems[selectedRow];
-      AutoCodeConds.DeleteForItemNum(autoCodeItem.AutoCodeItemNum);
-      AutoCodeItems.Delete(autoCodeItem);
+			_autoCodeEdit.DeleteItem(_listAutoCodeItems[selectedRow]);
 			FillGrid();
 		}  
 
@@ -115,14 +103,27 @@ namespace OpenPmsDental{
 				//This is not actually rigorous enough since items will already be deleted.
 				return;
 			}
+			if(_autoCodeEdit.IsInMemory) {//Else the items are stored already, and checked as the window closes.
+				string problem=AutoCodeEdit.GetProblem(_listAutoCodeItems);
+				if(problem!="") {
+					MessageBox.Show(problem);
+					return;
+				}
+			}
+			AutoCode autoCodeOld=AutoCodeCur.Copy();
       AutoCodeCur.Description=textDescript.Text;
       AutoCodeCur.IsHidden=checkHidden.Checked;
 			AutoCodeCur.LessIntrusive=checkLessIntrusive.Checked;
-			AutoCodes.Update(AutoCodeCur);
+			if(!SetupListsL.TrySave(_autoCodeEdit.Save,AutoCodeCur,autoCodeOld)) {
+				return;
+			}
       DialogResult=DialogResult.OK;
 		}
 
 		private void FormAutoCodeEdit_FormClosing(object sender,FormClosingEventArgs e) {
+			if(_autoCodeEdit.IsInMemory) {
+				return;//Saved whole and checked, or nothing changed.
+			}
 			if(DialogResult!=DialogResult.OK) {
 				if(IsNew) {
 					try {
@@ -142,182 +143,10 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			AutoCodeItems.RefreshCache();
-			AutoCodeConds.RefreshCache();
-			for(int i=0;i<_listAutoCodeItems.Count;i++) {//Attach the conditions to the items for better organization
-				_listAutoCodeItems[i].ListConditions=new List<AutoCodeCond>();
-        for(int j=0;j<_listAutoCodeConds.Count;j++){//Fill conditions for this AutoCodeItem
-          if(_listAutoCodeConds[j].AutoCodeItemNum==_listAutoCodeItems[i].AutoCodeItemNum){
-						_listAutoCodeItems[i].ListConditions.Add(_listAutoCodeConds[j]);
-          }
-        }
-			}
-			//Must have same number of conditions for each AutoCodeItem.----------------------------------------------------------------------------------
-			for(int i=1;i<_listAutoCodeItems.Count;i++) {//start at 1 and compare to the 0 index.
-				if(_listAutoCodeItems[i].ListConditions.Count!=_listAutoCodeItems[0].ListConditions.Count) {
-					MsgBox.Show(this,"All AutoCode items must have the same number of conditions.");
-					e.Cancel=true;
-					return;
-				}
-			}
-			if(_listAutoCodeItems[0].ListConditions.Count==0) {//Rest of the checks assume at least one condition.
-				return;
-			}
-			//Check for duplicate AutoCodeItem condition lists.-------------------------------------------------------------------------------------------
-			for(int i=1;i<_listAutoCodeItems.Count;i++) {//start at 1
-				for(int j=0;j<i;j++) {//loop through the lower-indexed entries
-					int matches=0;
-					for(int k=0;k<_listAutoCodeItems[i].ListConditions.Count;k++) {//For each condition in i, check for matches with conditions in j
-						if(_listAutoCodeItems[i].ListConditions[k].Cond==_listAutoCodeItems[j].ListConditions[k].Cond) {//if the same condition is in both rows.
-							matches++;
-						}
-					}
-					if(matches==_listAutoCodeItems[i].ListConditions.Count) {//If the number of matches equals the number of conditions on this row
-						MsgBox.Show(this,"Cannot have two AutoCode Items with duplicate conditions.");
-						e.Cancel=true;
-						return;
-					}
-				}
-			}		
-			//Decide which categories are involved.------------------------------------------------------------------------------------------------------
-			bool isAnt=false;//Not a category, could be isAntPost or isAntPreMol
-			bool isAntPost=false;
-			bool isAntPreMol=false;//Anterior/premolar/molar
-			bool isNumSurf=false;
-			bool isFirstEachAdd=false;
-			bool isMaxMand=false;
-			bool isPriPerm=false;
-			bool isPontRet=false;
-			for(int i=0;i<_listAutoCodeItems.Count;i++) {
-				//If the item matches the category, set the boolean to true.
-				for(int j=0;j<_listAutoCodeItems[i].ListConditions.Count;j++) {
-					if(_listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Anterior) {
-						isAnt=true;
-						//We want to also set either isAntPost or isAntPreMol, but we don't have enough information yet to set that.
-						continue;
-					}
-					if(_listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Posterior) {
-						isAntPost=true;
-						continue;
-					}
-					if(_listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Premolar
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Molar
-						) {
-						isAntPreMol=true;
-						continue;
-					}
-					if(_listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.One_Surf
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Two_Surf
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Three_Surf
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Four_Surf
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Five_Surf
-						) {
-						isNumSurf=true;
-						continue;
-					}
-					if(_listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.First
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.EachAdditional
-						) {
-						isFirstEachAdd=true;
-						continue;
-					}
-					if(_listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Maxillary
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Mandibular
-						) {
-						isMaxMand=true;
-						continue;
-					}
-					if(_listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Primary
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Permanent
-						) {
-						isPriPerm=true;
-						continue;
-					}
-					if(_listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Pontic
-						|| _listAutoCodeItems[i].ListConditions[j].Cond==AutoCondition.Retainer
-						) {
-						isPontRet=true;
-						continue;
-					}
-				}
-			}
-			//After the loop, you had better have exactly the same number of booleans true as number of conditions on each item.--------------------
-			if(isAntPost && isAntPreMol) {
-				MsgBox.Show(this,"Cannot have both Posterior and Premolar/Molar categories.");
+			string problemStored=AutoCodeEdit.GetProblem(_autoCodeEdit.GetItems());
+			if(problemStored!="") {
+				MessageBox.Show(problemStored);
 				e.Cancel=true;
-				return;
-			}
-			if(isAnt) {//This is the only purpose of the isAnt bool.  We won't use it anymore.
-				if(!isAntPost && !isAntPreMol) {
-					MsgBox.Show(this,"Anterior condition is present without any corresponding posterior or premolar/molar condition.");
-					e.Cancel=true;
-					return;
-				}
-			}
-			//Count how many categories were hit.
-			int numCategories=0;
-			if(isAntPost) {
-				numCategories++;
-			}
-			if(isAntPreMol) {
-				numCategories++;
-			}
-			if(isNumSurf) {
-				numCategories++;
-			}
-			if(isFirstEachAdd) {
-				numCategories++;
-			}
-			if(isMaxMand) {
-				numCategories++;
-			}
-			if(isPriPerm) {
-				numCategories++;
-			}
-			if(isPontRet) {
-				numCategories++;
-			}
-			if(numCategories!=_listAutoCodeItems[0].ListConditions.Count) {//Every row has to have the same number of conditions
-				MessageBox.Show(Lan.g(this,"When using ")+_listAutoCodeItems[0].ListConditions.Count+Lan.g(this," condition(s), you must use conditions from ")											
-					+_listAutoCodeItems[0].ListConditions.Count+Lan.g(this," logical categories. You are using conditions from ")+numCategories+Lan.g(this," logical categories."));
-				e.Cancel=true;
-				return;
-			}
-			//Make sure that the number of AutoCodeItems is right. For example, if isAntPost and isNumSurf are the only true one, there should be 10 items.----------------------------------------
-			int reqNumAutoCodeItems=1;
-			if(isAntPost) {
-				reqNumAutoCodeItems=reqNumAutoCodeItems*2;
-			}
-			if(isAntPreMol) {
-				if(isPriPerm) {
-					reqNumAutoCodeItems=reqNumAutoCodeItems*5;//normally this would be 2*3 but primary molars don't exist, so we have 2*3-1=5
-				}
-				else {
-					reqNumAutoCodeItems=reqNumAutoCodeItems*3;
-				}
-			}
-			else {
-				if(isPriPerm) {
-					reqNumAutoCodeItems=reqNumAutoCodeItems*2;
-				}
-			}
-			if(isNumSurf) {
-				reqNumAutoCodeItems=reqNumAutoCodeItems*5;
-			}
-			if(isFirstEachAdd) {
-				reqNumAutoCodeItems=reqNumAutoCodeItems*2;
-			}
-			if(isMaxMand) {
-				reqNumAutoCodeItems=reqNumAutoCodeItems*2;
-			}
-			if(isPontRet) {
-				reqNumAutoCodeItems=reqNumAutoCodeItems*2;
-			}
-			if(_listAutoCodeItems.Count!=reqNumAutoCodeItems) {
-				MessageBox.Show(Lan.g(this,"For the condition categories you are using, you should have ")
-					+reqNumAutoCodeItems+Lan.g(this," entries in your list. You have ")+_listAutoCodeItems.Count+".");
-				e.Cancel=true;
-				return;
 			}
 		}
 

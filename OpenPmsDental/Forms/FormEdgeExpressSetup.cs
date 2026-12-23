@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
 using EdgeExpressProps=OpenPmsDentalBusiness.ProgramProperties.PropertyDescs.EdgeExpress;
 using EdgeExpressPropsDirect=OpenPmsDentalBusiness.EdgeExpress.PropertyDescs;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormEdgeExpressSetup:FormODBase {
@@ -367,26 +368,31 @@ namespace OpenPmsDental {
 			if(checkUseTestGateway.Enabled) {
 				UpdateProperty(0,EdgeExpressPropsDirect.UseTestGateway,checkUseTestGateway.Checked ? "1" : "0");
 			}
-			if(_program.Enabled!=checkEnabled.Checked) {
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program);
-			}
-			ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
-			LogAuthKeyChanges();
-			string strEdgeExpressOnlinePaymentsEnabled=EdgeExpressProps.IsOnlinePaymentsEnabled;
-			//Find all clinics that have EdgeExpress online payments enabled
-			List<ProgramProperty> listEdgeExpressOnlinePayments=_listProgramProperties.FindAll(x => x.PropertyDesc==strEdgeExpressOnlinePaymentsEnabled &&
-				PIn.Bool(x.PropertyValue));
-			for(int i=0;i < listEdgeExpressOnlinePayments.Count;i++) {
-				//Find all online payment enabled program properties that we saved in this session. Only clinics that have changes will have an
-				//IsOnlinePaymentsEnabled property in memory. This is needed to ensure that we don't disable other processors if someone
-				//checks to use EdgeExpress online payments and then decides to keep it disabled during the same session.
-				ProgramProperty programProperty=_listProgramPropertiesWebPay.FirstOrDefault(y => y.ClinicNum==listEdgeExpressOnlinePayments[i].ClinicNum);
-				if(programProperty!=null) {
-					ProgramProperties.UpdateProgramPropertyWithValue(programProperty,POut.Bool(false));
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				if(_program.Enabled!=checkEnabled.Checked) {
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program);
 				}
+				ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
+				string strEdgeExpressOnlinePaymentsEnabled=EdgeExpressProps.IsOnlinePaymentsEnabled;
+				//Find all clinics that have EdgeExpress online payments enabled
+				List<ProgramProperty> listEdgeExpressOnlinePayments=_listProgramProperties.FindAll(x => x.PropertyDesc==strEdgeExpressOnlinePaymentsEnabled &&
+					PIn.Bool(x.PropertyValue));
+				for(int i=0;i < listEdgeExpressOnlinePayments.Count;i++) {
+					//Find all online payment enabled program properties that we saved in this session. Only clinics that have changes will have an
+					//IsOnlinePaymentsEnabled property in memory. This is needed to ensure that we don't disable other processors if someone
+					//checks to use EdgeExpress online payments and then decides to keep it disabled during the same session.
+					ProgramProperty programProperty=_listProgramPropertiesWebPay.FirstOrDefault(y => y.ClinicNum==listEdgeExpressOnlinePayments[i].ClinicNum);
+					if(programProperty!=null) {
+						ProgramProperties.UpdateProgramPropertyWithValue(programProperty,POut.Bool(false));
+					}
+				}
+			});
+			if(!isSaved) {
+				return;
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			LogAuthKeyChanges();
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges and the pay page
 			//sessions' reconciliation, gets the changes.
 			BillingChargesL.SendCredentialChanges(ProgramName.EdgeExpress,_program.ProgramNum,dictCredentialsBefore);
@@ -415,7 +421,7 @@ namespace OpenPmsDental {
 					}
 				}
 				logText+=" was altered.";
-				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,logText,_program.ProgramNum,DateTime.Now);
+				ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,logText,_program.ProgramNum,DateTime.Now),isWrittenByApi:true);
 			}
 		}
 

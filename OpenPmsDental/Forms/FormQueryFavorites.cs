@@ -108,9 +108,12 @@ namespace OpenPmsDental{
 		private void gridMain_CellClick(object sender,ODGridClickEventArgs e) {
 			if(e.Col==1) {//Released Column
 				UserQuery userQuery=gridMain.SelectedTag<UserQuery>();
+				UserQuery userQueryOld=SetupListsL.Copy(userQuery);
 				userQuery.IsReleased=(!userQuery.IsReleased);
-				UserQueries.Update(userQuery);
-				DataValid.SetInvalid(InvalidType.UserQueries);
+				if(!SetupListsL.TrySave(() => UserQueries.Update(userQuery,userQueryOld),userQuery,userQueryOld)) {
+					return;
+				}
+				SetupListsL.SetInvalid(InvalidType.UserQueries);
 				FillGrid(true,false);//Results in RefreshQueryCur()
 				return;
 			}
@@ -194,8 +197,10 @@ namespace OpenPmsDental{
 			if(MessageBox.Show(Lan.g(this,"Delete Item?"),"",MessageBoxButtons.OKCancel)!=DialogResult.OK){
 				return;
 			}
-			UserQueries.Delete(UserQueryCur);
-			DataValid.SetInvalid(InvalidType.UserQueries);
+			if(!SetupListsL.TrySave(() => UserQueries.Delete(UserQueryCur))) {
+				return;
+			}
+			SetupListsL.SetInvalid(InvalidType.UserQueries);
 			gridMain.SetAll(false);
 			UserQueryCur=null;
 			FillGrid();

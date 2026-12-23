@@ -9,6 +9,7 @@ using OpenPmsDental.VendorDirect;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>Setup > Program Links > Clerri. The fields of the public setup page: Clinic (only with clinics on), Enabled, Show Toolbar Button (not
@@ -186,21 +187,31 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			foreach(KeyValuePair<long,string> keyValuePair in dictKeysToWrite) {
-				if(!VendorCredentials.WriteSecret(_program.ProgramNum,ClerriProgram.PropClientKey,keyValuePair.Key,keyValuePair.Value)) {
-					MsgBox.Show(this,"The Client Key could not be encrypted, so it was not saved.");
-					return;
+			bool isEncrypted=true;
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				foreach(KeyValuePair<long,string> keyValuePair in dictKeysToWrite) {
+					if(!VendorCredentials.WriteSecret(_program.ProgramNum,ClerriProgram.PropClientKey,keyValuePair.Key,keyValuePair.Value)) {
+						isEncrypted=false;
+						return;
+					}
 				}
+				if(_dictKeysTyped.Count>0 || _hashSetKeysCleared.Count>0) {
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,
+						_program.ProgDesc+"'s "+ClerriProgram.PropClientKey+" was altered.",_program.ProgramNum,DateTime.Now),isWrittenByApi:true);
+				}
+				VendorCredentials.WriteSetting(_program.ProgramNum,ClerriProgram.PropDashboardAddress,0,dashboardAddress);
+				//Show Toolbar Button is saved whenever the link was saved as disabled, even if Enabled was checked afterwards (which locks the box but
+				//keeps the value shown), and before Enabled is saved. So what the window shows is what is saved.
+				ClerriProgram.SaveToolbarButtonAndEnabled(_program,checkShowToolbarButton.Checked,checkEnabled.Checked);
+			});
+			if(!isEncrypted) {
+				MsgBox.Show(this,"The Client Key could not be encrypted, so it was not saved.");
+				return;
 			}
-			if(_dictKeysTyped.Count>0 || _hashSetKeysCleared.Count>0) {
-				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,
-					_program.ProgDesc+"'s "+ClerriProgram.PropClientKey+" was altered.",_program.ProgramNum,DateTime.Now);
+			if(!isSaved) {
+				return;
 			}
-			VendorCredentials.WriteSetting(_program.ProgramNum,ClerriProgram.PropDashboardAddress,0,dashboardAddress);
-			//Show Toolbar Button is saved whenever the link was saved as disabled, even if Enabled was checked afterwards (which locks the box but
-			//keeps the value shown), and before Enabled is saved. So what the window shows is what is saved.
-			ClerriProgram.SaveToolbarButtonAndEnabled(_program,checkShowToolbarButton.Checked,checkEnabled.Checked);
-			DataValid.SetInvalid(InvalidType.Programs,InvalidType.ToolButsAndMounts);
+			SetupListsL.SetInvalid(InvalidType.Programs,InvalidType.ToolButsAndMounts);
 			DialogResult=DialogResult.OK;
 		}
 	}

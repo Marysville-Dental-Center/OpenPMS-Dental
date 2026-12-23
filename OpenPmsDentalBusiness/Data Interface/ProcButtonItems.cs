@@ -71,6 +71,7 @@ namespace OpenPmsDentalBusiness{
 				item.ProcButtonItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),item);
 				return item.ProcButtonItemNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("procbuttonitem");
 			return Crud.ProcButtonItemCrud.Insert(item);
 		}
 
@@ -118,6 +119,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procButtonNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("procbuttonitem");
 			ProcButtonItemVisits.DeleteForButton(procButtonNum);//FB-3e: their visits, in the fork table
 			string command= "DELETE from procbuttonitem WHERE procbuttonnum = '"+POut.Long(procButtonNum)+"'";
 			Db.NonQ(command);

@@ -2953,6 +2953,9 @@ namespace OpenPmsDental{
 				}
 				return;//All task signals should already be sent. Sending more Task signals here would cause unnecessary refreshes.
 			}
+			if(e.IsSignalSent) {//MA-ROUTE-2: the OpenPMS API signals what it saved.
+				return;
+			}
 			ODEvent.Fire(ODEventType.Cache,suffix+Lan.g(nameof(Cache),"Inserting Signals"));
 			for(int i=0;i<e.ITypes.Length;i++) {
 				if(OpenPmsDentalBusiness.Api.SetupLists.SetupListSignals.IsSentByApi(e.ITypes[i])) {//MA-ROUTE-1: this computer alone reads the list again

@@ -8,6 +8,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -36,6 +37,8 @@ namespace OpenPmsDental{
 		private int _selectedIndex=-1;
 		///<summary>FB-1: what the whole mount holds, X-rays or photos. Every slot follows it; a mount cannot mix the two.</summary>
 		private bool _isPhotoMount;
+		///<summary>The layout with its slots and guides: saved row by row while the window is open, or, through the OpenPMS API, whole by Save.</summary>
+		private MountDefEdit _mountDefEdit;
 		#endregion Fields - Private
 
 		#region Constructor
@@ -58,12 +61,16 @@ namespace OpenPmsDental{
 					e.Cancel=true;
 					return;
 				}
+				if(_mountDefEdit.IsInMemory){
+					return;//nothing was saved
+				}
 				MountItemDefs.DeleteForMount(MountDefCur.MountDefNum);
 				MountDefs.Delete(MountDefCur.MountDefNum);
 			}
 		}
 
 		private void FormMountDefEdit_Load(object sender, System.EventArgs e) {
+			_mountDefEdit=new MountDefEdit(MountDefCur);
 			CalcRatio();
 			textDescription.Text=MountDefCur.Description;
 			comboDefaultCat.Items.AddDefNone();
@@ -89,7 +96,7 @@ namespace OpenPmsDental{
 			comboMountType.Items.Add(Lan.g(this,"Photos"));
 			FillMountType();
 			if(!MountDefCur.IsNew){
-				if(MountItemDefGuides.IsMixedMountDef(MountDefCur.MountDefNum)){
+				if(_mountDefEdit.IsMixedMount()){
 					//FB-1: a template from before mixes X-ray and photo slots. The capture code already used it as a photo mount.
 					MsgBox.Show(this,"This mount mixes X-ray slots and photo slots. A mount now holds one or the other. "
 						+"It is shown as Photos; pick what it holds in 'Mount holds', and every slot is set to that when you click Save.");
@@ -98,9 +105,12 @@ namespace OpenPmsDental{
 			}
 			using FormMountDefGenerate formMountDefGenerate=new FormMountDefGenerate();
 			formMountDefGenerate.MountDefCur=MountDefCur;
+			formMountDefGenerate.MountDefEditCur=_mountDefEdit;
 			formMountDefGenerate.ShowDialog();
 			if(formMountDefGenerate.DialogResult!=DialogResult.OK){
-				MountDefs.Delete(MountDefCur.MountDefNum);
+				if(!_mountDefEdit.IsInMemory){
+					MountDefs.Delete(MountDefCur.MountDefNum);
+				}
 				DialogResult=DialogResult.OK;//to avoid triggering the msgbox in FormClosing
 				return;
 			}
@@ -120,7 +130,7 @@ namespace OpenPmsDental{
 
 		///<summary>FB-1: the type from the slots' guides (a template that mixes them counts as photos, as the capture code treats it).</summary>
 		private void FillMountType(){
-			_isPhotoMount=MountItemDefGuides.IsPhotoMountDef(MountDefCur.MountDefNum);
+			_isPhotoMount=_mountDefEdit.IsPhotoMount();
 			comboMountType.SelectedIndex=_isPhotoMount ? 1 : 0;
 		}
 
@@ -137,7 +147,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			_isPhotoMount=isPhotoMount;
-			MountItemDefGuides.SetMountType(MountDefCur.MountDefNum,_isPhotoMount);//saved now, like the slots
+			_mountDefEdit.SetMountType(_isPhotoMount);//saved now, like the slots
 		}
 
 		private void FormMountDefEdit_SizeChanged(object sender, EventArgs e){
@@ -162,10 +172,10 @@ namespace OpenPmsDental{
 				mountItemDef.Height=_listMountItemDefs[_listMountItemDefs.Count-1].Height;
 				mountItemDef.ItemOrder=_listMountItemDefs.Count+1;
 			}
-			MountItemDefs.Insert(mountItemDef);//don't bother showing the edit window?
+			_mountDefEdit.InsertItem(mountItemDef);//don't bother showing the edit window?
 			if(_isPhotoMount){
 				//FB-1: a new slot takes the mount's type
-				MountItemDefGuides.Upsert(new MountItemDefGuide { MountItemDefNum=mountItemDef.MountItemDefNum,GuideLabel="",IsMirror=false,SlotKind=MountSlotKind.Intraoral });
+				_mountDefEdit.UpsertGuide(new MountItemDefGuide { MountItemDefNum=mountItemDef.MountItemDefNum,GuideLabel="",IsMirror=false,SlotKind=MountSlotKind.Intraoral });
 			}
 			FillItems();
 		}
@@ -213,6 +223,7 @@ namespace OpenPmsDental{
 			using FormMountDefGenerate formMountDefGenerate=new FormMountDefGenerate();
 			formMountDefGenerate.MountDefCur=MountDefCur;
 			formMountDefGenerate.IsPhotoMount=_isPhotoMount;
+			formMountDefGenerate.MountDefEditCur=_mountDefEdit;
 			formMountDefGenerate.ShowDialog();
 			if(formMountDefGenerate.DialogResult!=DialogResult.OK){
 				return;
@@ -237,10 +248,10 @@ namespace OpenPmsDental{
 			}
 			MountItemDef mountItemDef=_listMountItemDefs[selectedIdx];
 			mountItemDef.ItemOrder++;
-			MountItemDefs.Update(mountItemDef);
+			_mountDefEdit.UpdateItem(mountItemDef);
 			MountItemDef mountItemDefBelow=_listMountItemDefs[selectedIdx+1];
 			mountItemDefBelow.ItemOrder--;
-			MountItemDefs.Update(mountItemDefBelow);
+			_mountDefEdit.UpdateItem(mountItemDefBelow);
 			FillItems();
 			_selectedIndex=selectedIdx+1;//visually, this is just the same item as before without moving
 		}
@@ -260,7 +271,7 @@ namespace OpenPmsDental{
 			_selectedIndex=-1;
 			for(int i=0;i<_listMountItemDefs.Count;i++){
 				_listMountItemDefs[i].ItemOrder=0;
-				MountItemDefs.Update(_listMountItemDefs[i]);
+				_mountDefEdit.UpdateItem(_listMountItemDefs[i]);
 			}
 			controlDrawing.Invalidate();
 			_isReordering=true;
@@ -280,10 +291,10 @@ namespace OpenPmsDental{
 			}
 			MountItemDef mountItemDef=_listMountItemDefs[selectedIdx];
 			mountItemDef.ItemOrder--;
-			MountItemDefs.Update(mountItemDef);
+			_mountDefEdit.UpdateItem(mountItemDef);
 			MountItemDef mountItemDefAbove=_listMountItemDefs[selectedIdx-1];
 			mountItemDefAbove.ItemOrder++;
-			MountItemDefs.Update(mountItemDefAbove);
+			_mountDefEdit.UpdateItem(mountItemDefAbove);
 			FillItems();
 			_selectedIndex=selectedIdx-1;//visually, this is just the same item as before without moving
 		}
@@ -301,22 +312,22 @@ namespace OpenPmsDental{
 			//Each keypress hits the database, but it's a rare setup window and a light hit.
 			if(e.KeyCode==Keys.Left){
 				_listMountItemDefs[_selectedIndex].Xpos--;
-				MountItemDefs.Update(_listMountItemDefs[_selectedIndex]);
+				_mountDefEdit.UpdateItem(_listMountItemDefs[_selectedIndex]);
 				FillItems();
 			}
 			if(e.KeyCode==Keys.Right){
 				_listMountItemDefs[_selectedIndex].Xpos++;
-				MountItemDefs.Update(_listMountItemDefs[_selectedIndex]);
+				_mountDefEdit.UpdateItem(_listMountItemDefs[_selectedIndex]);
 				FillItems();
 			}
 			if(e.KeyCode==Keys.Up){
 				_listMountItemDefs[_selectedIndex].Ypos--;
-				MountItemDefs.Update(_listMountItemDefs[_selectedIndex]);
+				_mountDefEdit.UpdateItem(_listMountItemDefs[_selectedIndex]);
 				FillItems();
 			}
 			if(e.KeyCode==Keys.Down){
 				_listMountItemDefs[_selectedIndex].Ypos++;
-				MountItemDefs.Update(_listMountItemDefs[_selectedIndex]);
+				_mountDefEdit.UpdateItem(_listMountItemDefs[_selectedIndex]);
 				FillItems();
 			}
 		}
@@ -443,7 +454,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				_listMountItemDefs[idxClicked].ItemOrder=_reorderIndex;
-				MountItemDefs.Update(_listMountItemDefs[idxClicked]);
+				_mountDefEdit.UpdateItem(_listMountItemDefs[idxClicked]);
 				_reorderIndex++;
 				controlDrawing.Invalidate();
 				int countNumbered=_listMountItemDefs.Count(x=>x.TextShowing=="");
@@ -505,7 +516,7 @@ namespace OpenPmsDental{
 			}
 			if(_isMouseDown && _selectedIndex!=-1){
 				//save any movement
-				MountItemDefs.Update(_listMountItemDefs[_selectedIndex]);//this technically saves even on simple clicks, but that's harmless.
+				_mountDefEdit.UpdateItem(_listMountItemDefs[_selectedIndex]);//this technically saves even on simple clicks, but that's harmless.
 				FillItems();
 				//_selectedIndex remains same
 			}
@@ -523,6 +534,7 @@ namespace OpenPmsDental{
 			using FormMountItemDefEdit formMountItemDefEdit=new FormMountItemDefEdit();
 			formMountItemDefEdit.MountItemDefCur=_listMountItemDefs[_selectedIndex];
 			formMountItemDefEdit.IsPhotoMount=_isPhotoMount;
+			formMountItemDefEdit.MountDefEditCur=_mountDefEdit;
 			formMountItemDefEdit.ShowDialog();
 			FillItems();
 			//If the last item in the array was deleted, we need to update the selectedIndex variable
@@ -539,8 +551,13 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			MountItemDefs.DeleteForMount(MountDefCur.MountDefNum);
-			MountDefs.Delete(MountDefCur.MountDefNum);
+			if(!_mountDefEdit.IsInMemory){
+				MountItemDefs.DeleteForMount(MountDefCur.MountDefNum);
+				MountDefs.Delete(MountDefCur.MountDefNum);
+			}
+			else if(!MountDefCur.IsNew && !SetupListsL.TrySave(() => MountDefs.Delete(MountDefCur.MountDefNum))){
+				return;
+			}
 			if(MountDefCur.IsNew){
 				DialogResult=DialogResult.Cancel;
 			}
@@ -591,8 +608,9 @@ namespace OpenPmsDental{
 			//Color color=Color.FromArgb(0);
 			Color color=System.Drawing.Color.Transparent;
 			try{
-				MountDefs.Update(MountDefCur);//whether new or not
-				MountItemDefGuides.SetMountType(MountDefCur.MountDefNum,_isPhotoMount);//FB-1: no mixed mount is left behind
+				if(!SetupListsL.TrySave(() => _mountDefEdit.Save(_isPhotoMount))){//whether new or not
+					return;
+				}
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
@@ -625,7 +643,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FillItems(){
-			_listMountItemDefs=MountItemDefs.GetForMountDef(MountDefCur.MountDefNum);
+			_listMountItemDefs=_mountDefEdit.GetItems();
 			int idx=1;//1-based
 			bool isChanged=false;
 			//Fix ItemOrders. They get messed up quite a bit, like when a user deletes an item.
@@ -634,14 +652,14 @@ namespace OpenPmsDental{
 					if(_listMountItemDefs[i].ItemOrder!=0){
 						_listMountItemDefs[i].ItemOrder=0;
 						isChanged=true;
-						MountItemDefs.Update(_listMountItemDefs[i]);
+						_mountDefEdit.UpdateItem(_listMountItemDefs[i]);
 					}
 					continue;
 				}
 				if(_listMountItemDefs[i].ItemOrder!=idx){
 					_listMountItemDefs[i].ItemOrder=idx;
 					isChanged=true;
-					MountItemDefs.Update(_listMountItemDefs[i]);
+					_mountDefEdit.UpdateItem(_listMountItemDefs[i]);
 				}
 				idx++;
 				//string s="#"+_listMountItemDefs[i].ItemOrder.ToString()+": X:"+_listMountItemDefs[i].Xpos.ToString()+", Y:"+_listMountItemDefs[i].Ypos.ToString()

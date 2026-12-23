@@ -110,8 +110,10 @@ namespace ImagingTests {
 			foreach(string signature in new[] { "private void butSavePreset_Click(","private void DeletePreset(","private void RenamePreset(","private void UpdatePreset(" }) {
 				string body=MethodBody(window,signature);
 				StringAssert.Contains(body,"if(!Security.IsAuthorized(EnumPermType.ImageAdjustPresets)){",signature);
-				StringAssert.Contains(body,"SecurityLogs.MakeLogEntry(EnumPermType.ImageAdjustPresets,0,",signature);
+				StringAssert.Contains(body,"LogPreset(\"Image adjust preset ",signature);
 			}
+			StringAssert.Contains(MethodBody(window,"private static void LogPreset("),"SecurityLogs.MakeLogEntry(EnumPermType.ImageAdjustPresets,0,text);",
+				"Written here until the OpenPMS API saves the presets (MA-ROUTE-2).");
 			StringAssert.Contains(MethodBody(window,"private void butPreset_MouseUp("),"if(imageAdjustPreset.ImageAdjustPresetNum==0){","Supplied presets stay.");
 		}
 

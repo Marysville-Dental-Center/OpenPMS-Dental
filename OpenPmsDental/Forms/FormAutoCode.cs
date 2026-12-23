@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -42,7 +43,9 @@ namespace OpenPmsDental{
 			using FormAutoCodeEdit formAutoCodeEdit=new FormAutoCodeEdit();
 			formAutoCodeEdit.IsNew=true;
 			formAutoCodeEdit.AutoCodeCur=new AutoCode();
-			AutoCodes.Insert(formAutoCodeEdit.AutoCodeCur);
+			if(!SetupListsApi.IsOn()) {//else it is saved with its items
+				AutoCodes.Insert(formAutoCodeEdit.AutoCodeCur);
+			}
 			formAutoCodeEdit.ShowDialog();
 			if(formAutoCodeEdit.DialogResult!=DialogResult.OK) {
 				return;
@@ -73,7 +76,9 @@ namespace OpenPmsDental{
 			}
 			AutoCode autoCode=_listAutoCodes[listAutoCodes.SelectedIndex];
 			try {
-				AutoCodes.Delete(autoCode);
+				if(!SetupListsL.TrySave(() => AutoCodes.Delete(autoCode))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
@@ -85,7 +90,7 @@ namespace OpenPmsDental{
 
 		private void FormAutoCode_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(_changed){
-				DataValid.SetInvalid(InvalidType.AutoCodes);
+				SetupListsL.SetInvalid(InvalidType.AutoCodes);
 			}
 			DialogResult=DialogResult.OK;
 		}

@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 
 		private void FormGmailApiSetup_Load(object sender,EventArgs e) {
 			if(GoogleOAuthSettings.EnsureProgram()) {
-				DataValid.SetInvalid(InvalidType.Programs);
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			_program=Programs.GetCur(ProgramName.GmailApi);
 			if(_program==null) {
@@ -92,13 +92,18 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			GoogleOAuthSettings.SetClientId(clientId);
-			if(_program.Enabled!=checkEnabled.Checked) {
-				Program programOld=_program.Copy();
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program,programOld);
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				GoogleOAuthSettings.SetClientId(clientId);
+				if(_program.Enabled!=checkEnabled.Checked) {
+					Program programOld=_program.Copy();
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program,programOld);
+				}
+			});
+			if(!isSaved) {
+				return;
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			DialogResult=DialogResult.OK;
 		}
 	}

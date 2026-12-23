@@ -54,29 +54,43 @@ namespace OpenPmsDentalBusiness {
 			List<MountItemDefGuide> listMountItemDefGuides=GetForMountItemDefs(listMountItemDefs.Select(x => x.MountItemDefNum).ToList());
 			foreach(MountItemDef mountItemDef in listMountItemDefs) {
 				MountItemDefGuide mountItemDefGuide=listMountItemDefGuides.Find(x => x.MountItemDefNum==mountItemDef.MountItemDefNum);
-				if(isPhotoMount) {
-					if(mountItemDefGuide==null) {
-						Upsert(new MountItemDefGuide { MountItemDefNum=mountItemDef.MountItemDefNum,GuideLabel="",IsMirror=false,SlotKind=MountSlotKind.Intraoral });
-					}
-					else if(mountItemDefGuide.SlotKind==MountSlotKind.Radiograph) {
-						mountItemDefGuide.SlotKind=MountSlotKind.Intraoral;
-						Upsert(mountItemDefGuide);
-					}
+				MountItemDefGuide mountItemDefGuideNew=GetForType(mountItemDef.MountItemDefNum,mountItemDefGuide,isPhotoMount);
+				if(mountItemDefGuideNew==mountItemDefGuide) {
 					continue;
 				}
-				if(mountItemDefGuide==null) {
+				if(mountItemDefGuideNew==null) {
+					DeleteForMountItemDef(mountItemDef.MountItemDefNum);
 					continue;
 				}
-				if(mountItemDefGuide.GuideLabel.Trim()=="") {
-					DeleteForMountItemDef(mountItemDef.MountItemDefNum);//an X-ray slot with no guide keeps no row
-					continue;
-				}
-				if(mountItemDefGuide.SlotKind!=MountSlotKind.Radiograph || mountItemDefGuide.IsMirror) {
-					mountItemDefGuide.SlotKind=MountSlotKind.Radiograph;
-					mountItemDefGuide.IsMirror=false;//a mirror shot is a photo thing
-					Upsert(mountItemDefGuide);
-				}
+				Upsert(mountItemDefGuideNew);
 			}
+		}
+
+		///<summary>FB-1: the guide a slot gets when its mount has this type: the one it has when that fits (the same object), a changed copy, or null
+		///for none (SetMountType).</summary>
+		public static MountItemDefGuide GetForType(long mountItemDefNum,MountItemDefGuide mountItemDefGuide,bool isPhotoMount) {
+			Meth.NoCheckMiddleTierRole();
+			if(isPhotoMount) {
+				if(mountItemDefGuide==null) {
+					return new MountItemDefGuide { MountItemDefNum=mountItemDefNum,GuideLabel="",IsMirror=false,SlotKind=MountSlotKind.Intraoral };
+				}
+				if(mountItemDefGuide.SlotKind!=MountSlotKind.Radiograph) {
+					return mountItemDefGuide;
+				}
+				MountItemDefGuide mountItemDefGuidePhoto=mountItemDefGuide.Copy();
+				mountItemDefGuidePhoto.SlotKind=MountSlotKind.Intraoral;
+				return mountItemDefGuidePhoto;
+			}
+			if(mountItemDefGuide==null || mountItemDefGuide.GuideLabel.Trim()=="") {
+				return null;//an X-ray slot with no guide keeps no row
+			}
+			if(mountItemDefGuide.SlotKind==MountSlotKind.Radiograph && !mountItemDefGuide.IsMirror) {
+				return mountItemDefGuide;
+			}
+			MountItemDefGuide mountItemDefGuideXray=mountItemDefGuide.Copy();
+			mountItemDefGuideXray.SlotKind=MountSlotKind.Radiograph;
+			mountItemDefGuideXray.IsMirror=false;//a mirror shot is a photo thing
+			return mountItemDefGuideXray;
 		}
 		#endregion Mount type
 
@@ -87,6 +101,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItemDefGuide);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("mountitemdefguide");
 			MountItemDefGuide mountItemDefGuideOld=GetForMountItemDef(mountItemDefGuide.MountItemDefNum);
 			if(mountItemDefGuideOld==null) {
 				mountItemDefGuide.MountItemDefGuideNum=0;
@@ -112,6 +127,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItemDefNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("mountitemdefguide");
 			DataCore.NonQ("DELETE FROM mountitemdefguide WHERE MountItemDefNum="+POut.Long(mountItemDefNum));
 		}
 
@@ -121,6 +137,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountDefNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("mountitemdefguide");
 			DataCore.NonQ("DELETE mountitemdefguide FROM mountitemdefguide INNER JOIN mountitemdef ON mountitemdef.MountItemDefNum=mountitemdefguide.MountItemDefNum WHERE mountitemdef.MountDefNum="+POut.Long(mountDefNum));
 		}
 		#endregion Modification Methods

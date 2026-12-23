@@ -9,6 +9,7 @@ using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
 using System.Data;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 
@@ -20,6 +21,8 @@ namespace OpenPmsDental {
 		private string _fieldNameOld;
 		private List<PatFieldType> _listPatFieldTypesCareCredit=PatFieldDefs.GetListPatFieldTypesCareCredit();
 		private List<PatFieldPickItem> _listPatFieldPickItems=new List<PatFieldPickItem>();
+		///<summary>The field with its pick list: saved row by row while the window is open, or, through the OpenPMS API, whole by Save.</summary>
+		private PatFieldDefEdit _patFieldDefEdit;
 
 		///<summary></summary>
 		public FormPatFieldDefEdit() {
@@ -30,6 +33,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPatFieldDefEdit_Load(object sender, EventArgs e) {
+			_patFieldDefEdit=new PatFieldDefEdit(PatFieldDefCur);
 			textName.Text=PatFieldDefCur.FieldName;
 			TogglePickList(makeVisible:false);
 			textName.ReadOnly=false;
@@ -95,14 +99,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				PatFieldDefs.Delete(PatFieldDefCur);//Throws exception if in use
+				if(!SetupListsL.TrySave(() => PatFieldDefs.Delete(PatFieldDefCur))) {//Throws exception if in use
+					return;
+				}
 				HasChanged=true;
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			FieldDefLinks.DeleteForFieldDefNum(PatFieldDefCur.PatFieldDefNum,FieldDefTypes.Patient);//Delete any FieldDefLinks to this PatFieldDef
+			if(!SetupListsApi.IsOn()) {//else the API deleted them with the field
+				FieldDefLinks.DeleteForFieldDefNum(PatFieldDefCur.PatFieldDefNum,FieldDefTypes.Patient);//Delete any FieldDefLinks to this PatFieldDef
+			}
 			PatFieldDefCur=null;
 			DialogResult=DialogResult.OK;
 		}
@@ -127,22 +135,22 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"List cannot be blank.");
 				return;
 			}
+			PatFieldDef patFieldDefOld=PatFieldDefCur.Copy();
 			PatFieldDefCur.FieldName=textName.Text;
 			PatFieldDefCur.IsHidden=checkHidden.Checked;
 			PatFieldDefCur.FieldType=comboFieldType.GetSelected<PatFieldType>();
-			PatFieldDefs.Update(PatFieldDefCur);
+			if(!SetupListsL.TrySave(() => _patFieldDefEdit.Save(IsNew ? null : _fieldNameOld),PatFieldDefCur,patFieldDefOld)) {
+				return;
+			}
 			HasChanged=true;
-			if(!IsNew && PatFieldDefCur.FieldName!=_fieldNameOld) {
-				PatFields.UpdateFieldName(PatFieldDefCur.FieldName,_fieldNameOld);
-				if(DisplayFields.RenamePatField(PatFieldDefCur.FieldName,_fieldNameOld)) {
-					DataValid.SetInvalid(InvalidType.DisplayFields);
-				}
+			if(_patFieldDefEdit.IsDisplayFieldRenamed) {
+				SetupListsL.SetInvalid(InvalidType.DisplayFields);
 			}
 			DialogResult=DialogResult.OK;
 		}
 
 		private void FillGrid() {
-			_listPatFieldPickItems=PatFieldPickItems.GetWhere(x=>x.PatFieldDefNum==PatFieldDefCur.PatFieldDefNum).OrderBy(x=>x.ItemOrder).ToList();
+			_listPatFieldPickItems=_patFieldDefEdit.GetItems();
 			gridPickListItems.BeginUpdate();
 			gridPickListItems.Columns.Clear();
 			GridColumn gridColumn;
@@ -174,6 +182,7 @@ namespace OpenPmsDental {
 			PatFieldPickItem patFieldPickItem=(PatFieldPickItem)gridPickListItems.ListGridRows[e.Row].Tag;
 			FrmPatFieldPickItem frmPatFieldPickItem=new FrmPatFieldPickItem();
 			frmPatFieldPickItem.PatFieldPickItemCur=patFieldPickItem;
+			frmPatFieldPickItem.PatFieldDefEditCur=_patFieldDefEdit;
 			frmPatFieldPickItem.ShowDialog();
 			if(frmPatFieldPickItem.IsDialogCancel) {
 				return;
@@ -190,6 +199,7 @@ namespace OpenPmsDental {
 			patFieldPickItem.PatFieldDefNum=PatFieldDefCur.PatFieldDefNum;
 			FrmPatFieldPickItem frmPatFieldPickItem=new FrmPatFieldPickItem();
 			frmPatFieldPickItem.PatFieldPickItemCur=patFieldPickItem;
+			frmPatFieldPickItem.PatFieldDefEditCur=_patFieldDefEdit;
 			frmPatFieldPickItem.ShowDialog();
 			if(frmPatFieldPickItem.IsDialogCancel) {
 				return;
@@ -212,7 +222,7 @@ namespace OpenPmsDental {
 				_listPatFieldPickItems.Reverse(listSelectedIncides[i]-1,2);
 			}
 			HasChanged=true;
-			UpdateItemOrder(_listPatFieldPickItems); //Does PatFieldPickItems.RefreshCache(); in method
+			_patFieldDefEdit.SetOrder(_listPatFieldPickItems); //Does PatFieldPickItems.RefreshCache(); in method
 			FillGrid();
 			for(int i=0;i<listSelectedIncides.Count;i++) {
 				gridPickListItems.SetSelected(listSelectedIncides[i]-1,true);
@@ -232,29 +242,13 @@ namespace OpenPmsDental {
 				_listPatFieldPickItems.Reverse(listSelectedIncides[i],2);
 			}
 			HasChanged=true;
-			UpdateItemOrder(_listPatFieldPickItems); //Does PatFieldPickItems.RefreshCache(); in method
+			_patFieldDefEdit.SetOrder(_listPatFieldPickItems); //Does PatFieldPickItems.RefreshCache(); in method
 			FillGrid();
 			for(int i=0;i<listSelectedIncides.Count;i++) {
 				gridPickListItems.SetSelected(listSelectedIncides[i]+1,true);
 			}
 		}
 
-		///<summary>Updates ItemOrder for all PatFieldPickListItems in the list and updates db entry for every item in the list.
-		///Uses the list's order to set ItemOrder. Refreshes cache when done.</summary>
-		private void UpdateItemOrder(List<PatFieldPickItem> listPatFieldPickItems) {
-			bool hasChanged=false;
-			for(int i=0;i<listPatFieldPickItems.Count;i++) {
-				if(listPatFieldPickItems[i].ItemOrder==i) {
-					continue;
-				}
-				listPatFieldPickItems[i].ItemOrder=i;
-				PatFieldPickItems.Update(listPatFieldPickItems[i]);
-				hasChanged=true;
-			}
-			if(hasChanged) {
-				PatFieldPickItems.RefreshCache();
-			}
-		}
 
 		private void TogglePickList(bool? makeVisible=null) {
 			if(makeVisible==true) {
@@ -285,18 +279,19 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select exactly 2 items to merge together.");
 				return;
 			}
+			PatFieldPickItem patFieldPickItemA=_listPatFieldPickItems[gridPickListItems.SelectedIndices[0]];
+			PatFieldPickItem patFieldPickItemB=_listPatFieldPickItems[gridPickListItems.SelectedIndices[1]];
+			string mergeProblem=_patFieldDefEdit.GetMergeProblem(patFieldPickItemA,patFieldPickItemB);
+			if(mergeProblem!="") {
+				MsgBox.Show(this,mergeProblem);
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Once items have been merged, it is not possible to unmerge them.  Continue?")) {
 				return;
 			}
-			PatFieldPickItem patFieldPickItemA=_listPatFieldPickItems[gridPickListItems.SelectedIndices[0]];
-			PatFieldPickItem patFieldPickItemB=_listPatFieldPickItems[gridPickListItems.SelectedIndices[1]];
-			string nameNew=patFieldPickItemA.Name+"/"+patFieldPickItemB.Name;
-			string patFieldName=PatFieldDefs.GetFieldName(PatFieldDefCur.PatFieldDefNum);
-			PatFields.UpdatePatFieldValues(patFieldName,nameNew,patFieldPickItemA.Name);
-			PatFields.UpdatePatFieldValues(patFieldName,nameNew,patFieldPickItemB.Name);
-			patFieldPickItemA.Name=nameNew;
-			PatFieldPickItems.Update(patFieldPickItemA);
-			PatFieldPickItems.Delete(patFieldPickItemB.PatFieldPickItemNum);
+			if(!SetupListsL.TrySave(() => _patFieldDefEdit.Merge(patFieldPickItemA,patFieldPickItemB))) {
+				return;
+			}
 			PatFieldPickItems.RefreshCache();
 			FillGrid();
 		}

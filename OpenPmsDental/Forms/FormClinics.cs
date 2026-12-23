@@ -437,12 +437,15 @@ namespace OpenPmsDental {
 			long payConnectProgNum=Programs.GetProgramNum(ProgramName.PayConnect);
 			long xChargeProgNum=Programs.GetProgramNum(ProgramName.Xcharge);
 			//Don't need to do this for PaySimple, because these will get generated as needed in FormPaySimpleSetup
-			bool hasProgramChanges=ProgramProperties.InsertForClinic(payConnectProgNum,
-				ListClinics.Select(x => x.ClinicNum).Where(x => ProgramProperties.GetListForProgramAndClinic(payConnectProgNum,x).Count==0).ToList());
-			hasProgramChanges|=ProgramProperties.InsertForClinic(xChargeProgNum,
-				ListClinics.Select(x => x.ClinicNum).Where(x => ProgramProperties.GetListForProgramAndClinic(xChargeProgNum,x).Count==0).ToList());
+			bool hasProgramChanges=false;
+			SetupListsL.TrySave(() => {
+				hasProgramChanges=ProgramProperties.InsertForClinic(payConnectProgNum,
+					ListClinics.Select(x => x.ClinicNum).Where(x => ProgramProperties.GetListForProgramAndClinic(payConnectProgNum,x).Count==0).ToList());
+				hasProgramChanges|=ProgramProperties.InsertForClinic(xChargeProgNum,
+					ListClinics.Select(x => x.ClinicNum).Where(x => ProgramProperties.GetListForProgramAndClinic(xChargeProgNum,x).Count==0).ToList());
+			});
 			if(hasProgramChanges) {
-				DataValid.SetInvalid(InvalidType.Programs);
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			if(_clinicChanged) {
 				DataValid.SetInvalid(InvalidType.Providers);

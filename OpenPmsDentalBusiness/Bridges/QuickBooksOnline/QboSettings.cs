@@ -229,14 +229,17 @@ namespace OpenPmsDentalBusiness.Qbo {
 			if(clientSecretNew!=null && !SecretValue.Protect(clientSecretNew.Trim(),out storedSecret)) {
 				return false;
 			}
-			VendorCredentials.WriteSetting(programNum,PropEnvironment,0,environment.ToString());
-			VendorCredentials.WriteSetting(programNum,PropClientId,0,(clientId??"").Trim());
-			VendorCredentials.WriteSetting(programNum,PropRedirectUri,0,(redirectUri??"").Trim());
-			VendorCredentials.WriteSetting(programNum,PropRelayPort,0,(relayPort>0) ? relayPort.ToString(CultureInfo.InvariantCulture) : "");
-			if(clientSecretNew!=null) {
-				return VendorCredentials.WriteSecret(programNum,PropClientSecret,0,clientSecretNew.Trim());
-			}
-			return true;
+			bool isEncrypted=true;
+			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+				VendorCredentials.WriteSetting(programNum,PropEnvironment,0,environment.ToString());
+				VendorCredentials.WriteSetting(programNum,PropClientId,0,(clientId??"").Trim());
+				VendorCredentials.WriteSetting(programNum,PropRedirectUri,0,(redirectUri??"").Trim());
+				VendorCredentials.WriteSetting(programNum,PropRelayPort,0,(relayPort>0) ? relayPort.ToString(CultureInfo.InvariantCulture) : "");
+				if(clientSecretNew!=null) {
+					isEncrypted=VendorCredentials.WriteSecret(programNum,PropClientSecret,0,clientSecretNew.Trim());
+				}
+			});
+			return isEncrypted;
 		}
 
 		///<summary>Saves a new connection: the encrypted refresh token and realm ID, the refresh token expiry and the company name. clearEntityLists blanks
@@ -249,36 +252,44 @@ namespace OpenPmsDentalBusiness.Qbo {
 				return false;
 			}
 			long programNum=Programs.GetProgramNum(ProgramName.QuickBooksOnline);
-			if(!VendorCredentials.WriteSecret(programNum,PropRefreshToken,0,refreshToken)
-				|| !VendorCredentials.WriteSecret(programNum,PropRealmId,0,realmId))
-			{
-				return false;
-			}
-			VendorCredentials.WriteSetting(programNum,PropRefreshTokenExpires,0,refreshTokenExpiresUtc.HasValue ? FormatUtc(refreshTokenExpiresUtc.Value) : "");
-			VendorCredentials.WriteSetting(programNum,PropCompanyName,0,companyName??"");
-			if(clearEntityLists) {
-				SaveEntityLists("","","");
-			}
-			return true;
+			bool isEncrypted=true;
+			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+				if(!VendorCredentials.WriteSecret(programNum,PropRefreshToken,0,refreshToken)
+					|| !VendorCredentials.WriteSecret(programNum,PropRealmId,0,realmId))
+				{
+					isEncrypted=false;
+					return;
+				}
+				VendorCredentials.WriteSetting(programNum,PropRefreshTokenExpires,0,refreshTokenExpiresUtc.HasValue ? FormatUtc(refreshTokenExpiresUtc.Value) : "");
+				VendorCredentials.WriteSetting(programNum,PropCompanyName,0,companyName??"");
+				if(clearEntityLists) {
+					SaveEntityLists("","","");
+				}
+			});
+			return isEncrypted;
 		}
 
 		///<summary>Blanks the refresh token, realm ID, expiry and company name. The account and class lists stay. The caller signals InvalidType.Programs.</summary>
 		public static void ClearConnection() {
 			Meth.NoCheckMiddleTierRole();
 			long programNum=Programs.GetProgramNum(ProgramName.QuickBooksOnline);
-			VendorCredentials.WriteSecret(programNum,PropRefreshToken,0,"");
-			VendorCredentials.WriteSecret(programNum,PropRealmId,0,"");
-			VendorCredentials.WriteSetting(programNum,PropRefreshTokenExpires,0,"");
-			VendorCredentials.WriteSetting(programNum,PropCompanyName,0,"");
+			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+				VendorCredentials.WriteSecret(programNum,PropRefreshToken,0,"");
+				VendorCredentials.WriteSecret(programNum,PropRealmId,0,"");
+				VendorCredentials.WriteSetting(programNum,PropRefreshTokenExpires,0,"");
+				VendorCredentials.WriteSetting(programNum,PropCompanyName,0,"");
+			});
 		}
 
 		///<summary>Saves the three "Name,Id|Name,Id" lists. The caller signals InvalidType.Programs.</summary>
 		public static void SaveEntityLists(string depositAccounts,string incomeAccounts,string classRefs) {
 			Meth.NoCheckMiddleTierRole();
 			long programNum=Programs.GetProgramNum(ProgramName.QuickBooksOnline);
-			VendorCredentials.WriteSetting(programNum,PropDepositAccounts,0,depositAccounts??"");
-			VendorCredentials.WriteSetting(programNum,PropIncomeAccounts,0,incomeAccounts??"");
-			VendorCredentials.WriteSetting(programNum,PropClassRefs,0,classRefs??"");
+			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+				VendorCredentials.WriteSetting(programNum,PropDepositAccounts,0,depositAccounts??"");
+				VendorCredentials.WriteSetting(programNum,PropIncomeAccounts,0,incomeAccounts??"");
+				VendorCredentials.WriteSetting(programNum,PropClassRefs,0,classRefs??"");
+			});
 		}
 		#endregion
 	}

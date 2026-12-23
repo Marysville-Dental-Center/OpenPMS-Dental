@@ -29,6 +29,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),rxAlert);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("rxalert");
 			Crud.RxAlertCrud.Update(rxAlert);
 		}
 
@@ -38,6 +39,7 @@ namespace OpenPmsDentalBusiness {
 				rxAlert.RxAlertNum=Meth.GetLong(MethodBase.GetCurrentMethod(),rxAlert);
 				return rxAlert.RxAlertNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("rxalert");
 			return Crud.RxAlertCrud.Insert(rxAlert);
 		}
 
@@ -47,6 +49,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),rxAlert);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("rxalert");
 			string command="DELETE FROM rxalert WHERE RxAlertNum ="+POut.Long(rxAlert.RxAlertNum);
 			Db.NonQ(command);
 		}

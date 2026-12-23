@@ -87,8 +87,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				string description=PdmpCertificate.SaveImported(_program.ProgramNum,_clinicNum,_arrayFileBytes,textPassword.Text);
-				DataValid.SetInvalid(InvalidType.Programs);
+				string description="";
+				if(!SetupListsL.TrySave(() => description=PdmpCertificate.SaveImported(_program.ProgramNum,_clinicNum,_arrayFileBytes,textPassword.Text))) {
+					return;
+				}
+				SetupListsL.SetInvalid(InvalidType.Programs);
 				MsgBox.Show(Lan.g(this,"Certificate imported.")+"\r\n"+description);
 			}
 			catch(PdmpException ex) {
@@ -119,8 +122,10 @@ namespace OpenPmsDental {
 				if(inputBox.IsDialogCancel || inputBox.SelectedIndex<0) {
 					return;
 				}
-				PdmpCertificate.SaveThumbprint(_program.ProgramNum,_clinicNum,listCertificates[inputBox.SelectedIndex].Thumbprint);
-				DataValid.SetInvalid(InvalidType.Programs);
+				if(!SetupListsL.TrySave(() => PdmpCertificate.SaveThumbprint(_program.ProgramNum,_clinicNum,listCertificates[inputBox.SelectedIndex].Thumbprint))) {
+					return;
+				}
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			finally {
 				listCertificates.ForEach(x => x.Dispose());
@@ -135,8 +140,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Remove the client certificate? The integration can't be used until a certificate is set again.")) {
 				return;
 			}
-			PdmpCertificate.Remove(_program.ProgramNum,_clinicNum);
-			DataValid.SetInvalid(InvalidType.Programs);
+			if(!SetupListsL.TrySave(() => PdmpCertificate.Remove(_program.ProgramNum,_clinicNum))) {
+				return;
+			}
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			FillCurrent();
 		}
 

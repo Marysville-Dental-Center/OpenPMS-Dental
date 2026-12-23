@@ -22,6 +22,9 @@ namespace ImagingCapture.Templates {
 		long InsertMountItemDef(MountItemDef mountItemDef);
 		///<summary>MountItemDefGuides.Upsert: a photo slot's guide (IMG-P4a). Throws on failure.</summary>
 		void InsertMountItemDefGuide(MountItemDefGuide mountItemDefGuide);
+		///<summary>MA-ROUTE-2: once the setup lists are saved through the OpenPMS API, adds the layout whole (its slots without keys yet, the guides by
+		///their slot's place, null for none), sets its MountDefNum and returns true. False: the caller adds it row by row. Throws on failure.</summary>
+		bool TryAddWhole(MountDef mountDef,List<MountItemDef> listMountItemDefs,List<MountItemDefGuide> listGuides,bool isPhotoMount);
 		///<summary>MountDefs.Delete, which deletes its items too. Throws on failure.</summary>
 		void DeleteMountDef(long mountDefNum);
 		///<summary>SecurityLogs.MakeLogEntry(permType,patNum,logText,fKey,DateTime.MinValue). Throws on failure.</summary>
@@ -58,6 +61,20 @@ namespace ImagingCapture.Templates {
 			MountItemDefGuides.Upsert(mountItemDefGuide);
 		}
 
+		public bool TryAddWhole(MountDef mountDef,List<MountItemDef> listMountItemDefs,List<MountItemDefGuide> listGuides,bool isPhotoMount) {
+			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListsApi.IsOn()) {
+				return false;
+			}
+			for(int i=0;i<listMountItemDefs.Count;i++) {
+				listMountItemDefs[i].MountItemDefNum=-1-i;//what tells the slots apart until they are saved
+				if(listGuides[i]!=null) {
+					listGuides[i].MountItemDefNum=-1-i;
+				}
+			}
+			OpenPmsDentalBusiness.Api.SetupLists.MountDefEdit.SaveNew(mountDef,listMountItemDefs,listGuides.FindAll(x => x!=null),isPhotoMount);
+			return true;
+		}
+
 		public void DeleteMountDef(long mountDefNum) {
 			MountDefs.Delete(mountDefNum);
 		}
@@ -67,7 +84,7 @@ namespace ImagingCapture.Templates {
 		}
 
 		public void SignalMountDefsChanged() {
-			OpenPmsDental.DataValid.SetInvalid(InvalidType.ToolButsAndMounts);
+			OpenPmsDental.SetupListsL.SetInvalid(InvalidType.ToolButsAndMounts);
 		}
 	}
 
@@ -278,11 +295,27 @@ namespace ImagingCapture.Templates {
 			return result;
 		}
 
+		///<summary>IMG-P4a: the guide, for the camera session, of the item at index: a photo slot's; null for an X-ray slot and the text item. The slots
+		///come first, in ListSlots' order (BuildMountItemDefs), then the text item.</summary>
+		private static MountItemDefGuide GetGuide(StandardTemplate template,int index,long mountItemDefNum) {
+			StandardTemplateSlot slot=index<template.ListSlots.Count ? template.ListSlots[index] : null;
+			if(slot==null || slot.SlotKind==MountSlotKind.Radiograph) {
+				return null;
+			}
+			return new MountItemDefGuide { MountItemDefNum=mountItemDefNum,GuideLabel=slot.GuideLabel,IsMirror=slot.IsMirror,SlotKind=slot.SlotKind };
+		}
+
 		///<summary>Inserts the mount definition and its items; deletes it again when an item fails. Null with error on failure.</summary>
 		private MountDef Add(StandardTemplate template,long categoryDefNum,int itemOrder,out string error) {
 			error="";
 			MountDef mountDef=StandardTemplatePlanner.BuildMountDef(template,categoryDefNum,itemOrder);
 			try {
+				List<MountItemDef> listMountItemDefsWhole=StandardTemplatePlanner.BuildMountItemDefs(template,0);
+				List<MountItemDefGuide> listGuides=listMountItemDefsWhole.Select((x,i) => GetGuide(template,i,0)).ToList();
+				if(_store.TryAddWhole(mountDef,listMountItemDefsWhole,listGuides,template.IsPhoto)) {
+					mountDef.IsNew=false;
+					return mountDef;
+				}
 				mountDef.MountDefNum=_store.InsertMountDef(mountDef);
 				mountDef.IsNew=false;
 			}
@@ -294,12 +327,9 @@ namespace ImagingCapture.Templates {
 				List<MountItemDef> listMountItemDefs=StandardTemplatePlanner.BuildMountItemDefs(template,mountDef.MountDefNum);
 				for(int i=0;i<listMountItemDefs.Count;i++) {
 					long mountItemDefNum=_store.InsertMountItemDef(listMountItemDefs[i]);
-					//the slots come first, in ListSlots' order (BuildMountItemDefs), then the text item
-					StandardTemplateSlot slot=i<template.ListSlots.Count ? template.ListSlots[i] : null;
-					if(slot!=null && slot.SlotKind!=MountSlotKind.Radiograph) {
-						//IMG-P4a: the photo slot's guide for the camera session
-						_store.InsertMountItemDefGuide(new MountItemDefGuide { MountItemDefNum=mountItemDefNum,GuideLabel=slot.GuideLabel,IsMirror=slot.IsMirror,
-							SlotKind=slot.SlotKind });
+					MountItemDefGuide mountItemDefGuide=GetGuide(template,i,mountItemDefNum);
+					if(mountItemDefGuide!=null) {
+						_store.InsertMountItemDefGuide(mountItemDefGuide);
 					}
 				}
 			}

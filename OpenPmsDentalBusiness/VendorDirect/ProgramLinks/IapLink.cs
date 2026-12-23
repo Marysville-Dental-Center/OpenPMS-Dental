@@ -45,6 +45,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 		///changes nothing once the path is blank or a web address. Returns true if anything changed.</summary>
 		public static bool EnsureProgram() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.SetupListsApi.IsOn()) {//It turns off a link that still has a desktop path too.
+				return BridgeLinkRows.EnsureThroughApi(ProgramName.IAP);
+			}
 			bool isChanged=BridgeLinkRows.EnsureProgram(GetDefinition());
 			Program program=Programs.GetCur(ProgramName.IAP);
 			if(program==null || !IsLegacyDesktopPath(program.Path)) {

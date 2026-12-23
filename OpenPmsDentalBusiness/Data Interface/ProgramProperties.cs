@@ -111,6 +111,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),programProp);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.SaveProperty(programProp);
+				return;
+			}
 			Crud.ProgramPropertyCrud.Update(programProp);
 		}
 
@@ -118,6 +122,10 @@ namespace OpenPmsDentalBusiness {
 		public static bool Update(ProgramProperty programProp,ProgramProperty programPropOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),programProp,programPropOld);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.SaveProperty(programProp);
+				return true;
 			}
 			return Crud.ProgramPropertyCrud.Update(programProp,programPropOld);
 		}
@@ -141,6 +149,10 @@ namespace OpenPmsDentalBusiness {
 				programProp.ProgramPropertyNum=Meth.GetLong(MethodBase.GetCurrentMethod(),programProp);
 				return programProp.ProgramPropertyNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.SaveProperty(programProp);
+				return 0;//The API names a setting by the link, its description and the clinic, not by a key.
+			}
 			return Crud.ProgramPropertyCrud.Insert(programProp);
 		}
 
@@ -150,6 +162,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listProgramProps);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("programproperty");
 			Crud.ProgramPropertyCrud.InsertMany(listProgramProps);
 		}
 
@@ -162,6 +175,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(listClinicNums==null || listClinicNums.Count==0) {
 				return false;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//PayConnect's and X-Charge's together, each for the clinics that have none of it
+				return Api.SetupLists.ProgramLinkSave.CopyToClinics(listClinicNums);
 			}
 			string whereSkip="";
 			List<string> listDescsSkip=GetPracticeWideDescs(Programs.GetProgram(programNum)?.ProgName);
@@ -297,6 +313,9 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrEmpty(desc)) {
 				throw new ArgumentException("A property description is required.",nameof(desc));
 			}
+			if(Api.SetupLists.SetupListsApi.IsOn()) {
+				return GetOrEnsure(programNum,desc,clinicNum,defaultValue??"",isMasked,isHighSecurity);
+			}
 			ProgramProperty programProperty=GetOneFromDb(programNum,desc,clinicNum);
 			if(programProperty==null) {
 				programProperty=new ProgramProperty();
@@ -334,6 +353,23 @@ namespace OpenPmsDentalBusiness {
 			return programProperty;
 		}
 
+		///<summary>InsertIfMissing through the OpenPMS API, which adds what a link misses for the practice (ProgramLinkSave.Ensure). A clinic's own row is not
+		///added before it holds something: the row returned is then not stored yet, and Update stores it.</summary>
+		private static ProgramProperty GetOrEnsure(long programNum,string desc,long clinicNum,string defaultValue,bool isMasked,bool isHighSecurity) {
+			if(Api.SetupLists.ProgramLinkSave.IsCollecting) {
+				return Api.SetupLists.ProgramLinkSave.GetOrMake(programNum,desc,clinicNum,defaultValue,isMasked,isHighSecurity);
+			}
+			ProgramProperty programProperty=GetOneFromDb(programNum,desc,clinicNum);
+			bool isComplete=programProperty!=null && (programProperty.IsMasked || !isMasked) && (programProperty.IsHighSecurity || !isHighSecurity);
+			if(!isComplete && clinicNum==0 && Enum.TryParse(Programs.GetProgram(programNum)?.ProgName,out ProgramName programName)
+				&& Api.SetupLists.ProgramLinkSave.Ensure(programName))
+			{
+				programProperty=GetOneFromDb(programNum,desc,clinicNum);
+			}
+			return programProperty??new ProgramProperty { ProgramNum=programNum,PropertyDesc=desc,PropertyValue=defaultValue,ComputerName="",ClinicNum=clinicNum,
+				IsMasked=isMasked,IsHighSecurity=isHighSecurity };
+		}
+
 		///<summary>Compare-and-swap: sets PropertyValue to newValue only if it still equals oldValue (exact, case-sensitive). Returns true if the row
 		///now holds newValue because of this call; false if another workstation changed it first or the row is gone. Works on osd1$ ciphertexts
 		///because they are deterministic. Used for rotating refresh tokens and job leases. Does not refresh the cache.</summary>
@@ -341,6 +377,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),programPropertyNum,oldValue,newValue);
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("programproperty");//ProgramPropertyRefreshTokenStore asks the API itself
 			oldValue=oldValue??"";
 			newValue=newValue??"";
 			if(oldValue==newValue) {
@@ -370,6 +407,9 @@ namespace OpenPmsDentalBusiness {
 		public static long SetProperty(long programNum,string desc,string propval) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),programNum,desc,propval);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ProgramLinkSave.SaveForEveryClinic(programNum,desc,propval??"");
 			}
 			string command=$@"UPDATE programproperty SET PropertyValue='{POut.String(propval)}'
 				WHERE ProgramNum={POut.Long(programNum)}
@@ -541,6 +581,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			//prevents delete of program properties for clinics added while editing program properties.
 			List<long> listClinicNums = listProgPropsNew.Select(x => x.ClinicNum).Distinct().ToList();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ProgramLinkSave.SaveList(listProgPropsNew,programNum,listClinicNums);
+			}
 			List<ProgramProperty> listProgPropsDb=ProgramProperties.GetWhere(x => x.ProgramNum==programNum
 				&& x.PropertyDesc!=""
 				&& listClinicNums.Contains(x.ClinicNum));
@@ -554,6 +597,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Sync(List<ProgramProperty> listProgPropsNew,long programNum,List<long> listClinicNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listProgPropsNew,programNum,listClinicNums);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.SaveList(listProgPropsNew,programNum,listClinicNums);
 				return;
 			}
 			List<ProgramProperty> listProgPropsDb=GetWhere(x => x.ProgramNum==programNum && x.PropertyDesc!="" && listClinicNums.Contains(x.ClinicNum));
@@ -636,7 +683,8 @@ namespace OpenPmsDentalBusiness {
 			}
 			//Validate the online token, since it is requiored for PayConnect online payments to work.
 			List<OpenPmsDentalBusiness.ProgramProperty> listPayConnectProperties=OpenPmsDentalBusiness.ProgramProperties.GetListForProgramAndClinic(programPayConnect.ProgramNum,clinicNum);
-			payConnectProps.Token=OpenPmsDentalBusiness.ProgramProperties.GetPropValFromList(listPayConnectProperties,PayConnect.ProgramProperties.PatientPortalPaymentsToken,clinicNum);
+			payConnectProps.Token=Secrets.TryDecrypt(
+				OpenPmsDentalBusiness.ProgramProperties.GetPropValFromList(listPayConnectProperties,PayConnect.ProgramProperties.PatientPortalPaymentsToken,clinicNum));
 			payConnectProps.ProgramVersion=PIn.Int(OpenPmsDentalBusiness.ProgramProperties.GetPropValFromList(listPayConnectProperties,PayConnect.ProgramProperties.ProgramVersion,clinicNum));
 			if(payConnectProps.ProgramVersion==1 && string.IsNullOrEmpty(payConnectProps.Token)) {
 				//PayConnect version 1 uses the Token property.
@@ -777,6 +825,7 @@ namespace OpenPmsDentalBusiness {
 			if(!GetDeletablePropertyDescriptions().Contains(prop.PropertyDesc)) {
 				throw new Exception("Not allowed to delete the ProgramProperty with a description of: "+prop.PropertyDesc);
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("programproperty");//ProgramLinkSave.SaveHiddenClinics
 			string command="DELETE FROM programproperty WHERE ProgramPropertyNum="+POut.Long(prop.ProgramPropertyNum);
 			Db.NonQ(command);
 		}

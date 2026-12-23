@@ -5,6 +5,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.Collections.Generic;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -22,8 +23,16 @@ namespace OpenPmsDental {
 			Lan.F(this);
 		}
 
+		///<summary>Through the OpenPMS API: the definition with its tree, kept in memory while the window is open and saved whole by Save. Null
+		///when it is saved row by row.</summary>
+		private HL7DefEdit _hL7DefEdit;
+		private string _sftpPasswordLoaded;
+
 		private void FormHL7DefEdit_Load(object sender,EventArgs e) {
 			FillGrid();
+			if(SetupListsApi.IsOn()) {
+				_hL7DefEdit=new HL7DefEdit(HL7DefCur);
+			}
 			textDescription.Text=HL7DefCur.Description;
 			checkInternal.Checked=HL7DefCur.IsInternal;
 			checkEnabled.Checked=HL7DefCur.IsEnabled;
@@ -45,6 +54,7 @@ namespace OpenPmsDental {
 			checkProcsAppt.Checked=HL7DefCur.IsProcApptEnforced;
 			textSftpUsername.Text=HL7DefCur.SftpUsername;
 			textSftpPassword.Text=Secrets.TryDecrypt(HL7DefCur.SftpPassword);
+			_sftpPasswordLoaded=textSftpPassword.Text;
 			for(int i=0;i<Enum.GetNames(typeof(ModeTxHL7)).Length;i++) {
 				comboModeTx.Items.Add(Lan.g("enumModeTxHL7",Enum.GetName(typeof(ModeTxHL7),i).ToString()));
 				if((int)HL7DefCur.ModeTx==i){
@@ -221,7 +231,7 @@ namespace OpenPmsDental {
 
 		private void FillGrid() {
 			//Our strategy in this window and all sub windows is to get all data directly from the database.
-			if(!HL7DefCur.IsInternal && !HL7DefCur.IsNew) {
+			if(!HL7DefCur.IsInternal && !HL7DefCur.IsNew && _hL7DefEdit==null) {
 				HL7DefCur.hl7DefMessages=HL7DefMessages.GetDeepFromDb(HL7DefCur.HL7DefNum);
 			}
 			gridMain.BeginUpdate();
@@ -299,7 +309,20 @@ namespace OpenPmsDental {
 			formHL7DefMessageEdit.IsHL7DefInternal=HL7DefCur.IsInternal;
 			formHL7DefMessageEdit.HL7InternalType_=HL7DefCur.InternalType;
 			formHL7DefMessageEdit.ShowDialog();
+			TakeMessage(formHL7DefMessageEdit);
 			FillGrid();
+		}
+
+		///<summary>Through the OpenPMS API: puts the message in the definition, or takes a deleted one out; Save saves it.</summary>
+		private void TakeMessage(FormHL7DefMessageEdit formHL7DefMessageEdit) {
+			if(_hL7DefEdit==null || HL7DefCur.IsInternal || formHL7DefMessageEdit.DialogResult!=DialogResult.OK) {
+				return;
+			}
+			if(formHL7DefMessageEdit.IsDeleted) {
+				HL7DefCur.hl7DefMessages.Remove(formHL7DefMessageEdit.HL7DefMessageCur);
+				return;
+			}
+			HL7DefEdit.PutInOrder(HL7DefCur.hl7DefMessages,formHL7DefMessageEdit.HL7DefMessageCur,x => x.ItemOrder);
 		}
 
 		private void gridMain_CellClick(object sender,ODGridClickEventArgs e) {
@@ -342,7 +365,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete entire HL7Def?")) {
 				return;
 			}
-			for(int m=0;m<HL7DefCur.hl7DefMessages.Count;m++) {
+			for(int m=0;m<HL7DefCur.hl7DefMessages.Count && _hL7DefEdit==null;m++) {
 				for(int s=0;s<HL7DefCur.hl7DefMessages[m].ListHL7DefSegments.Count;s++) {
 					for(int f=0;f<HL7DefCur.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields.Count;f++) {
 						HL7DefFields.Delete(HL7DefCur.hl7DefMessages[m].ListHL7DefSegments[s].hl7DefFields[f].HL7DefFieldNum);
@@ -351,8 +374,10 @@ namespace OpenPmsDental {
 				}
 				HL7DefMessages.Delete(HL7DefCur.hl7DefMessages[m].HL7DefMessageNum);
 			}
-			HL7Defs.Delete(HL7DefCur.HL7DefNum);
-			DataValid.SetInvalid(InvalidType.HL7Defs);
+			if(!SetupListsL.TrySave(() => HL7Defs.Delete(HL7DefCur.HL7DefNum))) {
+				return;
+			}
+			SetupListsL.SetInvalid(InvalidType.HL7Defs);
 			DialogResult=DialogResult.OK;			
 		}
 
@@ -365,6 +390,7 @@ namespace OpenPmsDental {
 			formHL7DefMessageEdit.IsHL7DefInternal=false;
 			formHL7DefMessageEdit.HL7InternalType_=HL7DefCur.InternalType;
 			formHL7DefMessageEdit.ShowDialog();
+			TakeMessage(formHL7DefMessageEdit);
 			FillGrid();
 		}
 
@@ -512,6 +538,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			#region Set Values
+			HL7Def hL7DefOld=HL7DefCur.Clone();
 			HL7DefCur.HL7Server=textHL7Server.Text;
 			HL7DefCur.HL7ServiceName=textHL7ServiceName.Text;
 			HL7DefCur.IsInternal=checkInternal.Checked;
@@ -570,7 +597,12 @@ namespace OpenPmsDental {
 			}
 			#endregion Set Values
 			#region Save
-			if(checkEnabled.Checked) {
+			if(_hL7DefEdit!=null) {
+				if(!SaveThroughApi(hL7DefOld)) {
+					return;
+				}
+			}
+			else if(checkEnabled.Checked) {
 				HL7DefCur.IsEnabled=true;
 				if(checkInternal.Checked){
 					if(HL7Defs.GetInternalFromDb(HL7DefCur.InternalType)==null){ //it's not in the database.
@@ -609,6 +641,23 @@ namespace OpenPmsDental {
 			}
 			#endregion Save
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Saves the definition with its tree in one request, with the questions the window asks for a built-in one. False: the window stays
+		///open, and HL7DefCur is as it was.</summary>
+		private bool SaveThroughApi(HL7Def hL7DefOld) {
+			if(!checkEnabled.Checked && HL7DefCur.IsInternal) {
+				if(!HL7DefCur.IsEnabled) {//was disabled and is still disabled: nothing is stored
+					return MsgBox.Show(this,MsgBoxButtons.OKCancel,"Changes made will be lost.  Continue?");
+				}
+				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Disable HL7Def?  Changes made will be lost.  Continue?")) {
+					return false;
+				}
+			}
+			HL7DefCur.IsEnabled=checkEnabled.Checked;
+			//The stored password stays unless another was typed; the ways that use none clear it.
+			string password=HL7DefCur.ModeTx==ModeTxHL7.Sftp ? textSftpPassword.Text.Trim() : "";
+			return SetupListsL.TrySave(() => _hL7DefEdit.Save(password==_sftpPasswordLoaded ? null : password),HL7DefCur,hL7DefOld);
 		}
 
 	}

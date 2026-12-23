@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -103,10 +104,9 @@ namespace OpenPmsDental{
 			if(idx==0) { //Can't go up anymore
 				return;
 			}
-			_listPatFieldDefs[idx].ItemOrder--;
-			_listPatFieldDefs[idx-1].ItemOrder++;
-			PatFieldDefs.Update(_listPatFieldDefs[idx]);
-			PatFieldDefs.Update(_listPatFieldDefs[idx-1]);
+			if(!SetupListsL.TrySave(() => PatFieldDefs.Move(_listPatFieldDefs,idx,isUp:true))) {
+				return;
+			}
 			PatFieldDefs.RefreshCache();
 			_hasChanged=true;
 			FillGrid();
@@ -122,10 +122,9 @@ namespace OpenPmsDental{
 			if(idx>=_listPatFieldDefs.Count-1) { //Can't go down anymore
 				return;
 			}
-			_listPatFieldDefs[idx].ItemOrder++;
-			_listPatFieldDefs[idx+1].ItemOrder--;
-			PatFieldDefs.Update(_listPatFieldDefs[idx]);
-			PatFieldDefs.Update(_listPatFieldDefs[idx+1]);
+			if(!SetupListsL.TrySave(() => PatFieldDefs.Move(_listPatFieldDefs,idx,isUp:false))) {
+				return;
+			}
 			PatFieldDefs.RefreshCache();
 			_hasChanged=true;
 			FillGrid();
@@ -135,13 +134,17 @@ namespace OpenPmsDental{
 		private void butAdd_Click(object sender, EventArgs e) {
 			PatFieldDef patFieldDef = new PatFieldDef();
 			patFieldDef.ItemOrder=_listPatFieldDefs.Count;
-			PatFieldDefs.Insert(patFieldDef);//because the patFieldDef will have child objects and we need a valid FK
+			if(!SetupListsApi.IsOn()) {//else it is saved with its pick list
+				PatFieldDefs.Insert(patFieldDef);//because the patFieldDef will have child objects and we need a valid FK
+			}
 			using FormPatFieldDefEdit formPatFieldDefEdit = new FormPatFieldDefEdit();
 			formPatFieldDefEdit.PatFieldDefCur=patFieldDef;
 			formPatFieldDefEdit.IsNew=true;
 			formPatFieldDefEdit.ShowDialog();
 			if(formPatFieldDefEdit.DialogResult!=DialogResult.OK) {
-				PatFieldDefs.Delete(formPatFieldDefEdit.PatFieldDefCur);
+				if(!SetupListsApi.IsOn()) {
+					PatFieldDefs.Delete(formPatFieldDefEdit.PatFieldDefCur);
+				}
 				return;
 			}
 			PatFieldDefs.RefreshCache();
@@ -155,7 +158,7 @@ namespace OpenPmsDental{
 			}
 			//Fix the item order just in case there was a duplicate.
 			for(int i=0;i<_listPatFieldDefs.Count;i++) {
-				if(_listPatFieldDefs[i].ItemOrder!=i) {
+				if(_listPatFieldDefs[i].ItemOrder!=i && !SetupListsApi.IsOn()) {//through the API a move numbers the whole list
 					_listPatFieldDefs[i].ItemOrder=i;
 					PatFieldDefs.Update(_listPatFieldDefs[i]);
 					PatFieldDefs.RefreshCache();
@@ -163,7 +166,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(_hasChanged) {
-				DataValid.SetInvalid(InvalidType.PatFields);
+				SetupListsL.SetInvalid(InvalidType.PatFields);
 			}
 		}
 	}

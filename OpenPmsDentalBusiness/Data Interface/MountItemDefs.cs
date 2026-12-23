@@ -32,6 +32,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItemDef);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//Always rotate this slot; Edit Mount saves its slots with the layout (MountDefEdit).
+				Api.SetupLists.MountDefEdit.SaveItem(mountItemDef);
+				return;
+			}
 			Crud.MountItemDefCrud.Update(mountItemDef);
 		}
 
@@ -41,6 +45,7 @@ namespace OpenPmsDentalBusiness {
 				mountItemDef.MountItemDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),mountItemDef);
 				return mountItemDef.MountItemDefNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("mountitemdef");
 			return Crud.MountItemDefCrud.Insert(mountItemDef);
 		}
 
@@ -50,6 +55,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItemDefNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("mountitemdef");
 			string command="DELETE FROM mountitemdef WHERE MountItemDefNum="+POut.Long(mountItemDefNum);
 			Db.NonQ(command);
 			MountItemDefGuides.DeleteForMountItemDef(mountItemDefNum);//the slot's camera guide
@@ -61,6 +67,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountDefNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("mountitemdef");
 			MountItemDefGuides.DeleteForMountDef(mountDefNum);//the slots' camera guides, before the slots they are found through
 			string command="DELETE FROM mountitemdef WHERE MountDefNum="+POut.Long(mountDefNum);
 			Db.NonQ(command);

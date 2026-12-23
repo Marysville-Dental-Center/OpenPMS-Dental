@@ -235,82 +235,94 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			ProgramCur.ProgDesc=textProgDesc.Text;
-			ProgramCur.Enabled=checkEnabled.Checked;
-			Programs.Update(ProgramCur);
-			Prefs.UpdateString(PrefName.HL7FolderOut,textHL7FolderOut.Text);
-			ProgramProperties.SetProperty(ProgramCur.ProgramNum,"HL7Server",textHL7Server.Text);//this property will not exist if using Oracle, eCW will never use Oracle
-			ProgramProperties.SetProperty(ProgramCur.ProgramNum,"HL7ServiceName",textHL7ServiceName.Text);//this property will not exist if using Oracle, eCW will never use Oracle
-			ProgramProperties.SetProperty(ProgramCur.ProgramNum,"MedicalPanelUrl",textMedPanelURL.Text);//this property will not exist if using Oracle, eCW will never use Oracle
-			if(checkLBSessionId.Checked) {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"IsLBSessionIdExcluded","1");
-			}
-			else {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"IsLBSessionIdExcluded","0");
-			}
-			if(checkQuadAsToothNum.Checked) {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"IsQuadAsToothNum","1");//this property will not exist if using Oracle, eCW will never use Oracle
-			}
-			else {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"IsQuadAsToothNum","0");//this property will not exist if using Oracle, eCW will never use Oracle
-			}
-			if(checkHideButChartRx.Checked) {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"HideChartRxButtons","1");//this property will not exist if using Oracle, eCW will never use Oracle
-			}
-			else {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"HideChartRxButtons","0");//this property will not exist if using Oracle, eCW will never use Oracle
-			}
-			if(checkProcRequireSignature.Checked) {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ProcRequireSignature","1");
-			}
-			else {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ProcRequireSignature","0");
-			}
-			if(checkProcNotesNoIncomplete.Checked) {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ProcNotesNoIncomplete","1");
-			}
-			else {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ProcNotesNoIncomplete","0");
-			}
-			if(radioModeTight.Checked || radioModeFull.Checked) {
-				if(radioModeTight.Checked) {
-					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eClinicalWorksMode","0");//Tight
+			bool isSaved=SetupListsL.TrySaveProgramLink(ProgramCur,() => {
+				ProgramCur.ProgDesc=textProgDesc.Text;
+				ProgramCur.Enabled=checkEnabled.Checked;
+				Programs.Update(ProgramCur);
+				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"HL7Server",textHL7Server.Text);//this property will not exist if using Oracle, eCW will never use Oracle
+				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"HL7ServiceName",textHL7ServiceName.Text);//this property will not exist if using Oracle, eCW will never use Oracle
+				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"MedicalPanelUrl",textMedPanelURL.Text);//this property will not exist if using Oracle, eCW will never use Oracle
+				if(checkLBSessionId.Checked) {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"IsLBSessionIdExcluded","1");
 				}
 				else {
-					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eClinicalWorksMode","2");//Full
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"IsLBSessionIdExcluded","0");
 				}
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eCWServer",textECWServer.Text);//this property will not exist if using Oracle, eCW will never use Oracle
-				Prefs.UpdateString(PrefName.HL7FolderIn,textHL7FolderIn.Text);
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"DefaultUserGroup",
-					_listUserGroups[comboDefaultUserGroup.SelectedIndex].UserGroupNum.ToString());
-				if(checkShowImages.Checked) {
+				if(checkQuadAsToothNum.Checked) {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"IsQuadAsToothNum","1");//this property will not exist if using Oracle, eCW will never use Oracle
+				}
+				else {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"IsQuadAsToothNum","0");//this property will not exist if using Oracle, eCW will never use Oracle
+				}
+				if(checkHideButChartRx.Checked) {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"HideChartRxButtons","1");//this property will not exist if using Oracle, eCW will never use Oracle
+				}
+				else {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"HideChartRxButtons","0");//this property will not exist if using Oracle, eCW will never use Oracle
+				}
+				if(checkProcRequireSignature.Checked) {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ProcRequireSignature","1");
+				}
+				else {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ProcRequireSignature","0");
+				}
+				if(checkProcNotesNoIncomplete.Checked) {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ProcNotesNoIncomplete","1");
+				}
+				else {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ProcNotesNoIncomplete","0");
+				}
+				if(radioModeTight.Checked || radioModeFull.Checked) {
+					if(radioModeTight.Checked) {
+						ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eClinicalWorksMode","0");//Tight
+					}
+					else {
+						ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eClinicalWorksMode","2");//Full
+					}
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eCWServer",textECWServer.Text);//this property will not exist if using Oracle, eCW will never use Oracle
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"DefaultUserGroup",
+						_listUserGroups[comboDefaultUserGroup.SelectedIndex].UserGroupNum.ToString());
+					if(checkShowImages.Checked) {
+						ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ShowImagesModule","1");
+					}
+					else {
+						ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ShowImagesModule","0");
+					}
+					if(this.checkFeeSchedules.Checked) {
+						ProgramProperties.SetProperty(ProgramCur.ProgramNum,"FeeSchedulesSetManually","1");
+					}
+					else {
+						ProgramProperties.SetProperty(ProgramCur.ProgramNum,"FeeSchedulesSetManually","0");
+					}
+				}
+				else if(radioModeStandalone.Checked) {
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eClinicalWorksMode","1");
+					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"DefaultUserGroup","0");
 					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ShowImagesModule","1");
-				}
-				else {
-					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ShowImagesModule","0");
-				}
-				if(this.checkFeeSchedules.Checked) {
-					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"FeeSchedulesSetManually","1");
-				}
-				else {
 					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"FeeSchedulesSetManually","0");
 				}
+			});
+			if(!isSaved) {
+				return false;
+			}
+			Prefs.UpdateString(PrefName.HL7FolderOut,textHL7FolderOut.Text);
+			if(radioModeTight.Checked || radioModeFull.Checked) {
+				Prefs.UpdateString(PrefName.HL7FolderIn,textHL7FolderIn.Text);
 			}
 			else if(radioModeStandalone.Checked) {
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eClinicalWorksMode","1");
 				Prefs.UpdateString(PrefName.HL7FolderIn,"");
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"DefaultUserGroup","0");
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ShowImagesModule","1");
-				ProgramProperties.SetProperty(ProgramCur.ProgramNum,"FeeSchedulesSetManually","0");
 			}
-			DataValid.SetInvalid(InvalidType.Programs,InvalidType.Prefs);
+			DataValid.SetInvalid(InvalidType.Prefs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			return true;
 		}
 
 		private void butDiagnostic_Click(object sender,EventArgs e) {
 			//no need to validate all the other fields on the page.
-			ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eCWServer",textECWServer.Text);//this property will not exist if using Oracle, eCW will never use Oracle
-			DataValid.SetInvalid(InvalidType.Programs);
+			if(!SetupListsL.TrySave(() => ProgramProperties.SetProperty(ProgramCur.ProgramNum,"eCWServer",textECWServer.Text))) {//this property will not exist if using Oracle, eCW will never use Oracle
+				return;
+			}
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			using FormEcwDiag formEcwDiag=new FormEcwDiag();
 			formEcwDiag.ShowDialog();
 		}

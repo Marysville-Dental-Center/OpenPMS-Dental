@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -76,8 +77,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			try{
-				ApptFieldDefs.Delete(ApptFieldDef);//Throws if in use.
-				FieldDefLinks.DeleteForFieldDefNum(ApptFieldDef.ApptFieldDefNum,FieldDefTypes.Appointment);//Delete any FieldDefLinks to this ApptFieldDef
+				if(!SetupListsL.TrySave(() => ApptFieldDefs.Delete(ApptFieldDef))) {//Throws if in use.
+					return;
+				}
+				if(!SetupListsApi.IsOn()) {//else the API deleted them with the field
+					FieldDefLinks.DeleteForFieldDefNum(ApptFieldDef.ApptFieldDefNum,FieldDefTypes.Appointment);//Delete any FieldDefLinks to this ApptFieldDef
+				}
 				ApptFieldDef=null;
 				ApptFieldDefs.RefreshCache();
 				IsDialogOK=true;
@@ -110,11 +115,16 @@ namespace OpenPmsDental {
 			  apptFieldDef.PickList=textPickList.Text;
 			}
 			try {
-				if(IsNew) {
-				  ApptFieldDefs.Insert(apptFieldDef);
-				}
-				else {
-				  ApptFieldDefs.Update(apptFieldDef,_fieldNameOld);
+				bool isSaved=SetupListsL.TrySave(() => {
+					if(IsNew) {
+						ApptFieldDefs.Insert(apptFieldDef);
+					}
+					else {
+						ApptFieldDefs.Update(apptFieldDef,ApptFieldDef);
+					}
+				});
+				if(!isSaved) {
+					return;
 				}
 			}
 			catch(ApplicationException ex) {//another field has the name in the database, where case makes no difference

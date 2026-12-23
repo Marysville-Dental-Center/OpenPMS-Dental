@@ -8,6 +8,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect;
 using static OpenPmsDentalBusiness.PayConnect2;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -461,23 +462,28 @@ namespace OpenPmsDental{
 			}
 			#endregion Validation
 			#region Save
-			if(_program.Enabled!=checkEnabled.Checked) {//only update the program if the IsEnabled flag has changed
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program);
-			}
-			ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
-			//Find all clinics that have PayConnect online payments enabled
-			string strPayConnectOnlinePaymentsEnabled=PayConnect.ProgramProperties.PatientPortalPaymentsEnabled;
-			List<ProgramProperty> listProgramPropertiesPayConnectOnlinePayments=_listProgramProperties.FindAll(x => x.PropertyDesc==strPayConnectOnlinePaymentsEnabled &&
-				PIn.Bool(x.PropertyValue));
-			for(int i=0;i < listProgramPropertiesPayConnectOnlinePayments.Count;i++) {
-				//Find all online payment enabled program properties that we saved in this session. Only clinics that have changes will have an 
-				//IsOnlinePaymentsEnabled property in memory. This is needed to ensure that we don't disable other processors if someone
-				//checks to use PayConnect online payments and then decides to keep it disabled during the same session.
-				ProgramProperty programPropertyWebOnlinePayments=_listProgramPropertiesXWebWebPay.FirstOrDefault(y => y.ClinicNum==listProgramPropertiesPayConnectOnlinePayments[i].ClinicNum);
-				if(programPropertyWebOnlinePayments!=null) {
-					ProgramProperties.UpdateProgramPropertyWithValue(programPropertyWebOnlinePayments,POut.Bool(false));
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				if(_program.Enabled!=checkEnabled.Checked) {//only update the program if the IsEnabled flag has changed
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program);
 				}
+				ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
+				//Find all clinics that have PayConnect online payments enabled
+				string strPayConnectOnlinePaymentsEnabled=PayConnect.ProgramProperties.PatientPortalPaymentsEnabled;
+				List<ProgramProperty> listProgramPropertiesPayConnectOnlinePayments=_listProgramProperties.FindAll(x => x.PropertyDesc==strPayConnectOnlinePaymentsEnabled &&
+					PIn.Bool(x.PropertyValue));
+				for(int i=0;i < listProgramPropertiesPayConnectOnlinePayments.Count;i++) {
+					//Find all online payment enabled program properties that we saved in this session. Only clinics that have changes will have an 
+					//IsOnlinePaymentsEnabled property in memory. This is needed to ensure that we don't disable other processors if someone
+					//checks to use PayConnect online payments and then decides to keep it disabled during the same session.
+					ProgramProperty programPropertyWebOnlinePayments=_listProgramPropertiesXWebWebPay.FirstOrDefault(y => y.ClinicNum==listProgramPropertiesPayConnectOnlinePayments[i].ClinicNum);
+					if(programPropertyWebOnlinePayments!=null) {
+						ProgramProperties.UpdateProgramPropertyWithValue(programPropertyWebOnlinePayments,POut.Bool(false));
+					}
+				}
+			});
+			if(!isSaved) {
+				return;
 			}
 			#endregion Save
 			for(int i=0;i<_listProgramProperties.Count;i++) {
@@ -494,10 +500,10 @@ namespace OpenPmsDental{
 						}
 					}
 					stringBuilderLogText.Append(" was altered.");
-					SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now);
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now),isWrittenByApi:true);
 				}
 			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges, gets the changes.
 			BillingChargesL.SendCredentialChanges(ProgramName.PayConnect,_program.ProgramNum,dictCredentialsBefore);
 			DialogResult=DialogResult.OK;

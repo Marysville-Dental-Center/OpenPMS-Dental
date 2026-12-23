@@ -60,7 +60,7 @@ namespace OpenPmsDental{
 			//The Gmail API program link is inserted at runtime (Enabled=0) the first time it is needed. No Google call is made here.
 			try {
 				if(GoogleOAuthSettings.EnsureProgram()) {
-					DataValid.SetInvalid(InvalidType.Programs);
+					SetupListsL.SetInvalid(InvalidType.Programs);
 				}
 			}
 			catch(Exception ex) {
@@ -809,4 +809,4 @@ namespace OpenPmsDental{
 		}
 
 	}
-}
+}

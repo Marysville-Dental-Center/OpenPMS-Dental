@@ -493,18 +493,27 @@ namespace OpenPmsDental {
 			SetListValue(NewCropConfig.PropSiteId,newCropConfig.SiteId=="" ? NewCropConfig.DefaultSiteId : newCropConfig.SiteId);
 			SetListValue(NewCropConfig.PropProductName,newCropConfig.ProductName=="" ? CodeBase.VendorDirect.ProductIdentity.ProductName : newCropConfig.ProductName);
 			ErxOptionPP.PropertyValue=POut.Int((int)_erxOption);
-			_program.Enabled=checkEnabled.Checked;
-			Programs.Update(_program);
-			ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				_program.Enabled=checkEnabled.Checked;
+				Programs.Update(_program);
+				ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
+			});
+			if(!isSaved) {
+				return;
+			}
 			BlankPlainTextClinicErxKeys();
 			foreach(KeyValuePair<string,bool> pair in _dictNewCropEnabled) {
 				if(_dictNewCropEnabledLoaded.TryGetValue(pair.Key,out bool isEnabledLoaded) && isEnabledLoaded==pair.Value) {
 					continue;
 				}
-				NewCropConfig.SetProviderEnabled(pair.Key,pair.Value);
+				if(!SetupListsL.TrySave(() => NewCropConfig.SetProviderEnabled(pair.Key,pair.Value))) {
+					SetupListsL.SetInvalid(InvalidType.Programs);//the link itself is saved
+					return;
+				}
+				_dictNewCropEnabledLoaded[pair.Key]=pair.Value;
 			}
 			DoseSpotApiClient.Default.ResetAll();//Changed settings are tried again at once, not after a restart.
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			DialogResult=DialogResult.OK;
 		}
 

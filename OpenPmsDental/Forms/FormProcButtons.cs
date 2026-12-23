@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Collections.Generic;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -125,7 +126,7 @@ namespace OpenPmsDental{
 			_procButtonArray=ProcButtons.GetForCat(_catSelected);
 			//first check and fix any order problems
 			for(int i=0;i<_procButtonArray.Length;i++) {
-				if(_procButtonArray[i].ItemOrder!=i) {
+				if(_procButtonArray[i].ItemOrder!=i && !SetupListsApi.IsOn()) {//through the API nothing is saved while the list is only read
 					_procButtonArray[i].ItemOrder=i;
 					ProcButtons.Update(_procButtonArray[i]);
 				}
@@ -182,21 +183,15 @@ namespace OpenPmsDental{
 		}
 
 		private void butDown_Click(object sender, System.EventArgs e) {
-			int selected=0;
 			if(listViewButtons.SelectedIndices.Count==0){
 				return;
 			}
-			else if(listViewButtons.SelectedIndices[0]==listViewButtons.Items.Count-1){
+			if(listViewButtons.SelectedIndices[0]==listViewButtons.Items.Count-1){
 				return;
 			}
-			else{
-				ProcButton procButton=_procButtonArray[listViewButtons.SelectedIndices[0]].Copy();
-				procButton.ItemOrder++;
-				ProcButtons.Update(procButton);
-				selected=procButton.ItemOrder;
-				procButton=_procButtonArray[listViewButtons.SelectedIndices[0]+1].Copy();
-				procButton.ItemOrder--;
-				ProcButtons.Update(procButton);
+			int selected=listViewButtons.SelectedIndices[0]+1;
+			if(!SetupListsL.TrySave(() => ProcButtons.Move(_procButtonArray,selected-1,isUp:false))) {
+				return;
 			}
 			FillButtons();
 			_isChanged=true;
@@ -205,22 +200,16 @@ namespace OpenPmsDental{
 		}
 
 		private void butUp_Click(object sender, System.EventArgs e) {
-			int selected=0;
 			if(listViewButtons.SelectedIndices.Count==0){
 				return;
 			}
-			else if(listViewButtons.SelectedIndices[0]==0){
+			if(listViewButtons.SelectedIndices[0]==0){
 				return; 
 			}
-			else{
-				ProcButton procButton=_procButtonArray[listViewButtons.SelectedIndices[0]].Copy();
-				procButton.ItemOrder--;
-				ProcButtons.Update(procButton);
-				selected=procButton.ItemOrder;
-				procButton=_procButtonArray[listViewButtons.SelectedIndices[0]-1].Copy();
-				procButton.ItemOrder++;
-				ProcButtons.Update(procButton);
-			}	
+			int selected=listViewButtons.SelectedIndices[0]-1;
+			if(!SetupListsL.TrySave(() => ProcButtons.Move(_procButtonArray,selected+1,isUp:true))) {
+				return;
+			}
 			FillButtons();
 			_isChanged=true;
 			listViewButtons.SelectedIndices.Clear();
@@ -246,14 +235,16 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Please select an item first."));
 				return;
 			}
-			ProcButtons.Delete(_procButtonArray[listViewButtons.SelectedIndices[0]]);
+			if(!SetupListsL.TrySave(() => ProcButtons.Delete(_procButtonArray[listViewButtons.SelectedIndices[0]]))) {
+				return;
+			}
 			_isChanged=true;
 			FillButtons();
 		}
 
 		private void FormProcButtons_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(_isChanged){
-				DataValid.SetInvalid(InvalidType.ProcButtons);
+				SetupListsL.SetInvalid(InvalidType.ProcButtons);
 			}
 		}
 

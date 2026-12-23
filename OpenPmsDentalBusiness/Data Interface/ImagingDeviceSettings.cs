@@ -84,6 +84,10 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException(Lans.g("ImagingDeviceSettings","Only a user with Setup can save the capture settings of an imaging device."));
 			}
 			List<ImagingDeviceSetting> listNew=Validate(imagingDeviceNum,listSettings,logText);
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ImagingDeviceSettingsSave.Save(imagingDeviceNum,signatureLoaded??"",listNew,logText);
+				return;
+			}
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				string lockName=GetLockName(imagingDeviceNum);
 				object? lockResult=ExecuteScalar(mySqlConnection,"SELECT GET_LOCK(@lockName,@timeout)",
@@ -106,6 +110,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),imagingDeviceNum);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("imagingdevicesetting");
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				ExecuteNonQuery(mySqlConnection,"DELETE FROM imagingdevicesetting WHERE ImagingDeviceNum=@imagingDeviceNum",
 					new MySqlParameter("@imagingDeviceNum",imagingDeviceNum));

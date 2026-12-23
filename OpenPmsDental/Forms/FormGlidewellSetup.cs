@@ -10,6 +10,7 @@ using OpenPmsDental.UI;
 using OpenPmsDental.VendorDirect;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect.Glidewell;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>The Glidewell lab cases program link: the Enabled box and the office's Glidewell accounts. Accounts are saved as soon as their own
@@ -98,21 +99,26 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Add a Glidewell account with its account number and API key before enabling.");
 				return;
 			}
-			if(_program.Enabled!=checkEnabled.Checked) {
-				Program programOld=_program.Copy();
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program,programOld);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,_program.ProgDesc+" "+(_program.Enabled ? "enabled." : "disabled."));
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				if(_program.Enabled!=checkEnabled.Checked) {
+					Program programOld=_program.Copy();
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program,programOld);
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,_program.ProgDesc+" "+(_program.Enabled ? "enabled." : "disabled.")),isWrittenByApi:false);
+				}
+				//Owner decision of 2026-11-07: no patient data goes to Glidewell until this is recorded (the postcard service's rule).
+				if(checkBaaOnFile.Checked!=GlidewellProgram.IsBaaOnFile()) {
+					GlidewellProgram.SaveSetting(GlidewellProgram.PropertyDescs.BaaOnFile,checkBaaOnFile.Checked ? "1" : "0");
+					string confirmed=checkBaaOnFile.Checked ? (Security.CurUser.UserName+", "+DateTime.Now.ToString()) : "";
+					GlidewellProgram.SaveSetting(GlidewellProgram.PropertyDescs.BaaConfirmed,confirmed);
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Glidewell lab cases: business associate agreement "
+						+(checkBaaOnFile.Checked ? "recorded as on file." : "no longer recorded as on file.")),isWrittenByApi:false);
+				}
+			});
+			if(!isSaved) {
+				return;
 			}
-			//Owner decision of 2026-11-07: no patient data goes to Glidewell until this is recorded (the postcard service's rule).
-			if(checkBaaOnFile.Checked!=GlidewellProgram.IsBaaOnFile()) {
-				GlidewellProgram.SaveSetting(GlidewellProgram.PropertyDescs.BaaOnFile,checkBaaOnFile.Checked ? "1" : "0");
-				string confirmed=checkBaaOnFile.Checked ? (Security.CurUser.UserName+", "+DateTime.Now.ToString()) : "";
-				GlidewellProgram.SaveSetting(GlidewellProgram.PropertyDescs.BaaConfirmed,confirmed);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Glidewell lab cases: business associate agreement "
-					+(checkBaaOnFile.Checked ? "recorded as on file." : "no longer recorded as on file."));
-			}
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			DialogResult=DialogResult.OK;
 		}
 

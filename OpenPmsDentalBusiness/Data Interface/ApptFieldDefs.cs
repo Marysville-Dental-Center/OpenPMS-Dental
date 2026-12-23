@@ -72,10 +72,14 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		///<summary>Must supply the old field name so that the apptFields attached to appointments can be updated.  Will throw exception if new FieldName is already in use.</summary>
-		public static void Update(ApptFieldDef apptFieldDef,string fieldNameOld) {
+		///<summary>Must supply the field as it was loaded so that the apptFields attached to appointments can be updated.  Will throw exception if new FieldName is already in use.</summary>
+		public static void Update(ApptFieldDef apptFieldDef,ApptFieldDef apptFieldDefOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptFieldDef,fieldNameOld);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptFieldDef,apptFieldDefOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(apptFieldDef,apptFieldDefOld);//The API renames the appointments' values too, and refuses a name that is taken.
 				return;
 			}
 			string command="SELECT COUNT(*) FROM apptfielddef WHERE FieldName='"+POut.String(apptFieldDef.FieldName)+"' "
@@ -85,7 +89,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			Crud.ApptFieldDefCrud.Update(apptFieldDef);
 			command="UPDATE apptfield SET FieldName='"+POut.String(apptFieldDef.FieldName)+"' "
-				+"WHERE FieldName='"+POut.String(fieldNameOld)+"'";
+				+"WHERE FieldName='"+POut.String(apptFieldDefOld.FieldName)+"'";
 			Db.NonQ(command);
 		}
 
@@ -94,6 +98,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				apptFieldDef.ApptFieldDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),apptFieldDef);
 				return apptFieldDef.ApptFieldDefNum;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(apptFieldDef);
 			}
 			string command="SELECT COUNT(*) FROM apptfielddef WHERE FieldName='"+POut.String(apptFieldDef.FieldName)+"'";
 			if(Db.GetCount(command)!="0") {
@@ -106,6 +113,16 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(ApptFieldDef apptFieldDef) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptFieldDef);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				try {
+					Api.Rows.ApiRows.Delete(apptFieldDef);//The API deletes its fielddeflink rows too.
+				}
+				catch(Api.ApiInUseException ex) {
+					throw new ApplicationException(Lans.g("FormApptFieldDefEdit","Not allowed to delete. Already in use by ")+ex.Count.ToString()
+						+" "+Lans.g("FormApptFieldDefEdit","appointments, including")+" \r\n"+Api.SetupLists.SetupListsApi.GetNames(ex,6));
+				}
 				return;
 			}
 			string command="SELECT LName,FName,AptDateTime "
@@ -131,12 +148,21 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>Through the OpenPMS API only: moves the field at index up or down by one in the whole list, given in its order, in one request.</summary>
+		public static void Move(List<ApptFieldDef> listApptFieldDefs,int index,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists);//refuses when the API cannot be used
+			Api.SetupLists.SetupListsApi.Reorder(Api.ApiOperations.ReorderApptFieldDefs,nameof(ApptFieldDef.ApptFieldDefNum),nameof(ApptFieldDef.ItemOrder),
+				Api.SetupLists.SetupListsApi.Moved(listApptFieldDefs,index,isUp),x => x.ApptFieldDefNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
+		}
+
 		///<summary>Saves the order of the fields in the list, and nothing else: each field is added, changed and deleted by its own window, so a list read
 		///earlier never undoes what another computer did meanwhile. Returns true if any changed.</summary>
 		public static bool UpdateItemOrders(List<ApptFieldDef> listApptFieldDefs) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listApptFieldDefs);
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("The order of apptfielddef");//Move
 			bool isChanged=false;
 			for(int i=0;i<listApptFieldDefs.Count;i++) {
 				string command="UPDATE apptfielddef SET ItemOrder="+POut.Int(listApptFieldDefs[i].ItemOrder)

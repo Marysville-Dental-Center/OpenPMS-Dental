@@ -36,6 +36,10 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			if(!SecretValue.Protect(plainText,out stored)) {
 				return false;
 			}
+			if(Api.SetupLists.SetupListsApi.IsOn() && !Api.SetupLists.ProgramLinkSave.IsCollecting) {//a save of its own, in one request
+				Api.SetupLists.ProgramLinkSave.Run(programNum,() => WriteSecret(programNum,desc,clinicNum,plainText));
+				return true;
+			}
 			ProgramProperty programProperty=EnsureSecret(programNum,desc,clinicNum);
 			if(programProperty.PropertyValue==stored) {
 				return true;
@@ -49,6 +53,10 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///<summary>Stores a plain setting, inserting the row if needed. Does not refresh the cache.</summary>
 		public static void WriteSetting(long programNum,string desc,long clinicNum,string value) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.SetupListsApi.IsOn() && !Api.SetupLists.ProgramLinkSave.IsCollecting) {//a save of its own, in one request
+				Api.SetupLists.ProgramLinkSave.Run(programNum,() => WriteSetting(programNum,desc,clinicNum,value));
+				return;
+			}
 			ProgramProperty programProperty=EnsureSetting(programNum,desc,clinicNum);
 			if(programProperty.PropertyValue==(value??"")) {
 				return;
@@ -97,6 +105,9 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		}
 
 		public bool TryReplace(string expectedCurrent,string newValue) {
+			if(Api.SetupLists.SetupListsApi.IsOn()) {
+				return Api.SetupLists.ProgramLinkSave.RotateSecret(_programNum,_desc,expectedCurrent??"",newValue);
+			}
 			ProgramProperty programProperty=ProgramProperties.GetOneFromDb(_programNum,_desc,_clinicNum);
 			if(programProperty==null) {
 				return false;

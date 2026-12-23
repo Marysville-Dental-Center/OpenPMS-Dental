@@ -66,13 +66,20 @@ namespace OpenPmsDentalBusiness{
 				procApptColor.ProcApptColorNum=Meth.GetLong(MethodBase.GetCurrentMethod(),procApptColor);
 				return procApptColor.ProcApptColorNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(procApptColor);
+			}
 			return Crud.ProcApptColorCrud.Insert(procApptColor);
 		}
 
 		///<summary></summary>
-		public static void Update(ProcApptColor procApptColor){
+		public static void Update(ProcApptColor procApptColor,ProcApptColor procApptColorOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),procApptColor);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),procApptColor,procApptColorOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(procApptColor,procApptColorOld);
 				return;
 			}
 			Crud.ProcApptColorCrud.Update(procApptColor);
@@ -82,6 +89,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long procApptColorNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procApptColorNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(new ProcApptColor { ProcApptColorNum=procApptColorNum });
 				return;
 			}
 			string command= "DELETE FROM procapptcolor WHERE ProcApptColorNum = "+POut.Long(procApptColorNum);

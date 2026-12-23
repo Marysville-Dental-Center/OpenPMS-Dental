@@ -111,13 +111,20 @@ namespace OpenPmsDentalBusiness{
 				procButtonQuick.ProcButtonQuickNum=Meth.GetLong(MethodBase.GetCurrentMethod(),procButtonQuick);
 				return procButtonQuick.ProcButtonQuickNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(procButtonQuick);
+			}
 			return Crud.ProcButtonQuickCrud.Insert(procButtonQuick);
 		}
 
 		///<summary></summary>
-		public static void Update(ProcButtonQuick procButtonQuick){
+		public static void Update(ProcButtonQuick procButtonQuick,ProcButtonQuick procButtonQuickOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),procButtonQuick);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),procButtonQuick,procButtonQuickOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(procButtonQuick,procButtonQuickOld);
 				return;
 			}
 			Crud.ProcButtonQuickCrud.Update(procButtonQuick);
@@ -127,6 +134,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return;//ProcButtons.SetToDefault, which is always run before this, resets them in the same request.
 			}
 			string command="DELETE FROM procbuttonquick";
 			Db.NonQ(command);
@@ -409,6 +419,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long procButtonQuickNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procButtonQuickNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(new ProcButtonQuick { ProcButtonQuickNum=procButtonQuickNum });
 				return;
 			}
 			string command= "DELETE FROM procbuttonquick WHERE ProcButtonQuickNum = "+POut.Long(procButtonQuickNum);

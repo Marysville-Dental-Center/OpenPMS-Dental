@@ -715,7 +715,7 @@ namespace OpenPmsDental {
 					using FormProgramLinkEdit formProgramLinkEdit=new FormProgramLinkEdit();
 					formProgramLinkEdit.ProgramCur=Programs.GetCur(ProgramName.Divvy);
 					formProgramLinkEdit.ShowDialog();
-					DataValid.SetInvalid(InvalidType.Programs);
+					SetupListsL.SetInvalid(InvalidType.Programs);
 				}
 				if(!Programs.IsEnabled(ProgramName.Divvy)) {
 					return;
@@ -832,8 +832,8 @@ namespace OpenPmsDental {
 			practice.Phone=TelephoneNumbers.ReFormat(phone);
 			DivvyConnect.PostcardServiceClient postcardServiceClient=new DivvyConnect.PostcardServiceClient();
 			Cursor=Cursors.WaitCursor;
-			string password=Secrets.TryDecrypt(ProgramProperties.GetPropVal(ProgramName.Divvy,"Password"));
-			Guid guid=Guid.Parse(ProgramProperties.GetPropVal(ProgramName.Divvy,"API Key"));
+			string password=OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetDivvyPassword();
+			Guid guid=Guid.Parse(OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetDivvyApiKey());
 			string username=ProgramProperties.GetPropVal(ProgramName.Divvy,"Username");
 			//An exception or no answer comes back as a Failure answer, so nothing below records the rows as mailed (the default answer of
 			//before was CompletedSucessfully). The .NET 10 build answers Failure with the O-10 message (DivvyPostcardService.cs).

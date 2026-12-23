@@ -1401,6 +1401,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(dbmMode==DbmMode.Fix && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(AutoCodesDeleteWithNoItems),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -6296,6 +6299,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(dbmMode==DbmMode.Fix && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(MessageButtonDuplicateButtonIndex),verbose);
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
@@ -8165,6 +8171,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(dbmMode==DbmMode.Fix && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(ProcButtonItemsDeleteWithInvalidAutoCode),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -9414,6 +9423,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(dbmMode==DbmMode.Fix && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(ProgramPropertiesDuplicateLocalPath),verbose);
+			}
 			//Min may not be the oldest when using random primary keys, but we have to pick one.  In most all cases theyre identical anyway.
 			string command="SELECT MIN(ProgramPropertyNum) ProgramPropertyNum,COUNT(*) CountDup "
 					+"FROM programproperty "
@@ -9452,6 +9464,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(dbmMode==DbmMode.Fix && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(ProgramPropertiesDuplicatesForHQ),verbose);
+			}
 			string strProgNum=POut.Long(Programs.GetProgramNum(ProgramName.Xcharge))+","+POut.Long(Programs.GetProgramNum(ProgramName.PayConnect));
 			//Min may not be the oldest when using random primary keys, but we have to pick one.  In most all cases theyre identical anyway.
 			string command="SELECT MIN(ProgramPropertyNum) ProgramPropertyNum,COUNT(*) Count "
@@ -9486,6 +9501,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProgramPropertiesMissingForClinic(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(dbmMode==DbmMode.Fix && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(ProgramPropertiesMissingForClinic),verbose);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");

@@ -323,7 +323,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 
 		///<summary>Someone else changed what the window loaded: refused as the API's own 412 is, with nothing sent.</summary>
-		private static ApiPreconditionFailedException MakeChangedElsewhere(ApiOperation apiOperation,string what) {
+		internal static ApiPreconditionFailedException MakeChangedElsewhere(ApiOperation apiOperation,string what) {
 			ApiPreconditionFailedException apiPreconditionFailedException=new ApiPreconditionFailedException(apiOperation.OperationId,"changed_elsewhere","",what);
 			ApiLog.Write(apiPreconditionFailedException.ToLogLine());
 			return apiPreconditionFailedException;
@@ -360,7 +360,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return jsonObject;
 		}
 
-		private static ApiResponse<JsonObject> SendKept(ApiSession apiSession,object saved,ApiKeptSave apiKeptSave,ApiCall apiCall) {
+		internal static ApiResponse<JsonObject> SendKept(ApiSession apiSession,object saved,ApiKeptSave apiKeptSave,ApiCall apiCall) {
 			return ApiKeptSaves.Send<JsonObject>(apiSession,saved,apiKeptSave,apiCall);
 		}
 

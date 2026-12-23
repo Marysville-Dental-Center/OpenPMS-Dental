@@ -222,6 +222,11 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrWhiteSpace(logPrefix) && listNew.Any(x => ForkSettingKeys.Find(x.SettingKey)==null)) {
 				throw new ApplicationException("A save of the program's settings needs its security-log text.");
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//The API checks each setting, writes the log line and signals the other computers.
+				List<string> listKeysSaved=Api.SetupLists.ProgramSettingsSave.Save(listNew,x => GetCachedOrDefault(x,null));
+				UpdateCache(listNew,listKeysSaved);
+				return listKeysSaved;
+			}
 			List<ForkSettingChange> listChanges;
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				Dictionary<string,ForkSetting> dictOld=new Dictionary<string,ForkSetting>(StringComparer.OrdinalIgnoreCase);
@@ -263,6 +268,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(problem!="") {
 				throw new ApplicationException(problem);
+			}
+			if(Api.SetupLists.ProgramSettingsSave.IsOwnSetting(key)) {
+				return Api.SetupLists.ProgramSettingsSave.SaveOwn(key,valueOld,valueNew);
 			}
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				if(valueOld==null) {

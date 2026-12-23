@@ -29,6 +29,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),rxDef);
 				return;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("rxdef");//RxDefEdit
 			Crud.RxDefCrud.Update(rxDef);
 		}
 
@@ -38,6 +39,7 @@ namespace OpenPmsDentalBusiness{
 				rxDef.RxDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),rxDef);
 				return rxDef.RxDefNum;
 			}
+			Api.SetupLists.SetupListsApi.CheckNotRouted("rxdef");//RxDefEdit
 			return Crud.RxDefCrud.Insert(rxDef);
 		}
 
@@ -53,6 +55,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),rxDef);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListsApi.DeleteWhole(Api.SetupLists.RxDefEdit.Whole,rxDef.RxDefNum);
+				return;
+			}
 			string command="DELETE FROM rxalert WHERE RxDefNum="+POut.Long(rxDef.RxDefNum);
 			Db.NonQ(command);
 			command= "DELETE FROM rxdef WHERE RxDefNum = "+POut.Long(rxDef.RxDefNum);
@@ -66,6 +72,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listRxDefNums,rxDefNumPicked);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.RxDefEdit.Merge(listRxDefNums,rxDefNumPicked);
 				return;
 			}
 			for(int i=0;i<listRxDefNums.Count;i++) {

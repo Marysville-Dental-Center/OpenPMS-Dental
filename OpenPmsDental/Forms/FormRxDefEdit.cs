@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -21,7 +22,11 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			Lan.F(this);
 			_rxDef=rxDefCur.Copy();
+			_rxDefEdit=new RxDefEdit(_rxDef);
 		}
+
+		///<summary>The template with its alerts: saved row by row while the window is open, or, through the OpenPMS API, whole by Save.</summary>
+		private readonly RxDefEdit _rxDefEdit;
 
 		private void FormRxDefEdit_Load(object sender, System.EventArgs e) {
 			textDrug.Text=_rxDef.Drug;
@@ -55,7 +60,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FillAlerts(){
-			_listRxAlerts=RxAlerts.Refresh(_rxDef.RxDefNum);
+			_listRxAlerts=_rxDefEdit.GetAlerts();
 			listAlerts.Items.Clear();
 			for(int i=0;i<_listRxAlerts.Count;i++) {
 				if(_listRxAlerts[i].DiseaseDefNum>0) {
@@ -82,7 +87,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Select at least one Alert.");
 				return;
 			}
-			using FormRxAlertEdit formRxAlertEdit=new FormRxAlertEdit(_listRxAlerts[listAlerts.SelectedIndex],_rxDef);
+			using FormRxAlertEdit formRxAlertEdit=new FormRxAlertEdit(_listRxAlerts[listAlerts.SelectedIndex],_rxDef,_rxDefEdit);
 			formRxAlertEdit.ShowDialog();
 			FillAlerts();
 		}
@@ -98,8 +103,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<formDiseaseDefs.ListDiseaseDefsSelected.Count;i++) {
 				RxAlert rxAlert=new RxAlert();
 				rxAlert.DiseaseDefNum=formDiseaseDefs.ListDiseaseDefsSelected[i].DiseaseDefNum;
-				rxAlert.RxDefNum=_rxDef.RxDefNum;
-				RxAlerts.Insert(rxAlert);
+				_rxDefEdit.InsertAlert(rxAlert);
 			}
 			FillAlerts();
 		}
@@ -113,8 +117,7 @@ namespace OpenPmsDental{
 			}
 			RxAlert rxAlert=new RxAlert();
 			rxAlert.MedicationNum=formMedications.SelectedMedicationNum;
-			rxAlert.RxDefNum=_rxDef.RxDefNum;
-			RxAlerts.Insert(rxAlert);
+			_rxDefEdit.InsertAlert(rxAlert);
 			FillAlerts();
 		}
 
@@ -127,8 +130,7 @@ namespace OpenPmsDental{
 			}
 			RxAlert rxAlert=new RxAlert();
 			rxAlert.AllergyDefNum=formAllergySetup.AllergyDefNumSelected;
-			rxAlert.RxDefNum=_rxDef.RxDefNum;
-			RxAlerts.Insert(rxAlert);
+			_rxDefEdit.InsertAlert(rxAlert);
 			FillAlerts();
 		}
 
@@ -148,7 +150,9 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this prescription template?")){
 				return;
 			}
-			RxDefs.Delete(_rxDef);
+			if(_rxDef.RxDefNum!=0 && !SetupListsL.TrySave(() => RxDefs.Delete(_rxDef))) {//0: a new one that nothing has saved
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -171,7 +175,9 @@ namespace OpenPmsDental{
 			_rxDef.IsControlled=checkControlled.Checked;
 			_rxDef.IsProcRequired=checkProcRequired.Checked;
 			_rxDef.PatientInstruction=textPatInstruction.Text;
-			RxDefs.Update(_rxDef);
+			if(!SetupListsL.TrySave(_rxDefEdit.Save)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -179,7 +185,7 @@ namespace OpenPmsDental{
 			if(DialogResult==DialogResult.OK){
 				return;//close as normal
 			}
-			if(IsNew){
+			if(IsNew && !_rxDefEdit.IsInMemory){
 				RxDefs.Delete(_rxDef);
 			}
 		}

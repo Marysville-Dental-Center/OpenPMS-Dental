@@ -108,6 +108,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),cur,old);
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.SaveProgram(cur);
+				return true;
+			}
 			if(old is null) {
 				Crud.ProgramCrud.Update(cur);
 				isRefreshNeeded=true;
@@ -124,6 +128,10 @@ namespace OpenPmsDentalBusiness {
 				Cur.ProgramNum=Meth.GetLong(MethodBase.GetCurrentMethod(),Cur);
 				return Cur.ProgramNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ProgramLinkSave.SaveProgram(Cur);
+				return Cur.ProgramNum;//0 while a save is collected; its answer puts the key into the row.
+			}
 			return Crud.ProgramCrud.Insert(Cur);
 		}
 
@@ -134,6 +142,9 @@ namespace OpenPmsDentalBusiness {
 		public static bool InsertIfMissing(ProgramName programName,string progDesc) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),programName,progDesc);
+			}
+			if(Api.SetupLists.SetupListsApi.IsOn()) {
+				return Api.SetupLists.ProgramLinkSave.Ensure(programName);//with its settings and buttons
 			}
 			string command="SELECT ProgramNum FROM program WHERE ProgName='"+POut.String(programName.ToString())+"' ORDER BY ProgramNum";
 			if(Db.GetListLong(command).Count>0) {
@@ -167,6 +178,12 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(Program prog){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),prog);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				if(prog.ProgramNum!=0) {//0: a new one that nothing has saved
+					Api.SetupLists.ProgramLinkSave.Delete(prog.ProgramNum);//with its settings
+				}
 				return;
 			}
 			string command = "DELETE from toolbutitem WHERE ProgramNum = "+POut.Long(prog.ProgramNum);

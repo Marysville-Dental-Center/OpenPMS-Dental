@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Collections.Generic;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -16,6 +17,7 @@ namespace OpenPmsDental{
 		///<summary>Required to be set before opening this form.</summary>
 		public SigElementDef SigElementDefCur;
 		public bool IsNew;
+		private SigElementDef _sigElementDefOld;
 
 		///<summary></summary>
 		public FormSigElementDefEdit()
@@ -29,6 +31,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormSigElementDefEdit_Load(object sender,EventArgs e) {
+			_sigElementDefOld=SetupListsL.Copy(SigElementDefCur);
 			listType.Items.Clear();
 			listType.Items.AddEnums<SignalElementType>();
 			listType.SetSelectedEnum(SigElementDefCur.SigElementType);
@@ -151,7 +154,9 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 					return;
 				}
-				SigElementDefs.Delete(SigElementDefCur);
+				if(!SetupListsL.TrySave(() => SigElementDefs.Delete(SigElementDefCur))) {
+					return;
+				}
 				DialogResult=DialogResult.OK;
 			}
 		}
@@ -177,11 +182,19 @@ namespace OpenPmsDental{
 			SigElementDefCur.SigText=textSigText.Text;
 			SigElementDefCur.LightRow=PIn.Byte(textLightRow.Text);
 			SigElementDefCur.LightColor=butColor.BackColor;
-			if(IsNew){
-				SigElementDefs.Insert(SigElementDefCur);
-			}
-			else{
-				SigElementDefs.Update(SigElementDefCur);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(IsNew){
+					if(SetupListsApi.IsOn()) {//One request: the place FormMessagingSetup gives it in a second save.
+						SigElementDefCur.ItemOrder=SigElementDefs.GetSubList(SigElementDefCur.SigElementType).Length;
+					}
+					SigElementDefs.Insert(SigElementDefCur);
+				}
+				else{
+					SigElementDefs.Update(SigElementDefCur,_sigElementDefOld);
+				}
+			},SigElementDefCur,_sigElementDefOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

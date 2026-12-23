@@ -10,11 +10,14 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary>Allows user to edit account. Form can be found at Manage->Accounting->Click on any Account->Edit</summary>
 	public partial class FrmPatFieldPickItem : FrmODBase {
 		public PatFieldPickItem PatFieldPickItemCur;
+		///<summary>The field the item belongs to, being edited. Set before opening this window.</summary>
+		public PatFieldDefEdit PatFieldDefEditCur;
 
 		public FrmPatFieldPickItem() {
 			InitializeComponent();
@@ -44,8 +47,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//if List item is currently in-use on any patients, block deletion.
-			string PatFieldName=PatFieldDefs.GetFieldName(PatFieldPickItemCur.PatFieldDefNum);
-			List<long> listPatNumsUsingPickItem=PatFields.GetPatNumsUsingPickItem(PatFieldPickItemCur.Name,PatFieldName);
+			List<long> listPatNumsUsingPickItem=PatFieldDefEditCur.GetPatNumsUsing(PatFieldPickItemCur);
 			if(listPatNumsUsingPickItem.Count>0) {
 				string message=Lang.g(this,"Cannot delete this item because it's currently associated with the following patients:");
 				List<Patient> listPatients=Patients.GetLimForPats(listPatNumsUsingPickItem);
@@ -58,7 +60,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This item is not currently associated with any patients. Delete this item?")) {
 				return;
 			}
-			PatFieldPickItems.Delete(PatFieldPickItemCur.PatFieldPickItemNum);
+			PatFieldDefEditCur.DeleteItem(PatFieldPickItemCur);
 			IsDialogOK=true;
 		}
 
@@ -71,7 +73,7 @@ namespace OpenPmsDental {
 				IsDialogOK=false;
 				return;
 			}
-			List<PatFieldPickItem> listPatFieldPickItems=PatFieldPickItems.GetWhere(x=>x.PatFieldDefNum==PatFieldPickItemCur.PatFieldDefNum);
+			List<PatFieldPickItem> listPatFieldPickItems=PatFieldDefEditCur.GetItems();
 			if(PatFieldPickItemCur.Name!=textName.Text && listPatFieldPickItems.Exists(x=>x.Name==textName.Text)) {
 				MsgBox.Show(this,"That name already exists in this picklist, please choose a different name.");
 				return;
@@ -80,19 +82,8 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"That abbreviation already exists in this picklist, please choose a different abbreviation.");
 				return;
 			}
-			if(!PatFieldPickItemCur.IsNew && PatFieldPickItemCur.Name!=textName.Text) {
-				string patFieldName=PatFieldDefs.GetFieldName(PatFieldPickItemCur.PatFieldDefNum);
-				PatFields.UpdatePatFieldValues(patFieldName,textName.Text,PatFieldPickItemCur.Name);
-			}
-			PatFieldPickItemCur.Name=textName.Text;
-			PatFieldPickItemCur.Abbreviation=textAbbreviation.Text;
-			PatFieldPickItemCur.IsHidden=checkHidden.Checked==true;
-			if(PatFieldPickItemCur.IsNew) {
-				PatFieldPickItems.Insert(PatFieldPickItemCur);
-			}
-			else {
-				PatFieldPickItems.Update(PatFieldPickItemCur);
-			}
+			PatFieldDefEditCur.SaveItem(PatFieldPickItemCur,textName.Text,textAbbreviation.Text,checkHidden.Checked==true);
+			PatFieldPickItemCur.IsNew=false;//In memory the same row is opened again.
 			IsDialogOK=true;
 		}
 	}

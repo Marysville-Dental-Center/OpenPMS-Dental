@@ -1,0 +1,367 @@
+// MA-ROUTE-2 (docs/specs/api-setup-lists-2.md, sections 3.14 and 3.15): a program link's setup window saved as one request (ProgramLinkSave), its
+// credentials apart from its settings, the rows a link needs, the program's own settings, and the credentials the program reads in both ways they can be
+// stored. The rows are the caches', filled here; no database exists in this suite. Every credential is a made-up word, and none may reach the log.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CodeBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ProgramLinkSaveTests {
+		private const long NUM_PAYCONNECT=10;
+		private const long NUM_XCHARGE=11;
+		private const long NUM_OWN=12;
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private readonly List<string> _listLog=new List<string>();
+		private readonly List<string> _listShown=new List<string>();
+		private List<ProgramProperty> _listProperties=null!;
+		private JsonObject _jsonObjectWhole=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_server=ApiTestKit.StartServer();
+			_transport=ApiTestKit.CreateTransport(_server.Address,_listLog);
+			ApiSession apiSession=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiRows.FuncGetSessionOverride=() => apiSession;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
+			SetupListsL.ActionShowOverride=_listShown.Add;
+			_server.SetupWholes=new FakeSetupWholesApi { FuncAnswerOther=AnswerPrograms };
+			_listProperties=new List<ProgramProperty> {
+				MakeProperty(1,NUM_PAYCONNECT,"Program Version","2",0),
+				MakeProperty(2,NUM_PAYCONNECT,"API Secret",Protect("alpha"),0,isSecret:true),
+				MakeProperty(3,NUM_PAYCONNECT,"Program Version","1",5),
+				MakeProperty(4,NUM_PAYCONNECT,"API Secret",Protect("beta"),5,isSecret:true),
+				MakeProperty(5,NUM_PAYCONNECT,"IsOnlinePaymentsEnabled","0",0),
+				MakeProperty(6,NUM_XCHARGE,"IsOnlinePaymentsEnabled","1",0),
+				MakeProperty(7,NUM_XCHARGE,"Password",MiscUtils.Encrypt("gamma"),0,isSecret:true),
+			};
+			FillCaches();
+			_server.ClearRequests();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiRows.FuncGetSessionOverride=null;
+			SetupListsL.ActionShowOverride=null;
+			_transport.Dispose();
+			_server.Dispose();
+			foreach(string secret in new[] { "alpha","beta","gamma","delta","osd1$" }) {
+				Assert.IsFalse(_listLog.Any(x => x.Contains(secret)),"A credential in the log.");
+			}
+		}
+
+		#region The rows
+		private static ProgramProperty MakeProperty(long key,long programNum,string desc,string value,long clinicNum,bool isSecret=false) {
+			return new ProgramProperty { ProgramPropertyNum=key,ProgramNum=programNum,PropertyDesc=desc,PropertyValue=value,ComputerName="",ClinicNum=clinicNum,
+				IsMasked=isSecret,IsHighSecurity=isSecret };
+		}
+
+		private static string Protect(string plain) {
+			Assert.IsTrue(Secrets.Encrypt(plain,out string stored));
+			return stored;
+		}
+
+		private void FillCaches() {
+			Programs.FillCacheFromTable(B.Crud.ProgramCrud.ListToTable(new List<B.Program> {
+				new B.Program { ProgramNum=NUM_PAYCONNECT,ProgName=ProgramName.PayConnect.ToString(),ProgDesc="PayConnect",Path="",CommandLine="",Note="",PluginDllName="",
+					ButtonImage="",FileTemplate="",FilePath="",CustErr="" },
+				new B.Program { ProgramNum=NUM_XCHARGE,ProgName=ProgramName.Xcharge.ToString(),ProgDesc="X-Charge",Enabled=true },
+				new B.Program { ProgramNum=NUM_OWN,ProgName="",ProgDesc="Viewer",Path="viewer.exe" } },"Program"));
+			ProgramProperties.FillCacheFromTable(B.Crud.ProgramPropertyCrud.ListToTable(_listProperties,"ProgramProperty"));
+			ToolButItems.FillCacheFromTable(B.Crud.ToolButItemCrud.ListToTable(new List<ToolButItem> {
+				new ToolButItem { ToolButItemNum=1,ProgramNum=NUM_OWN,ToolBar=EnumToolBar.ChartModule,ButtonText="View" } },"ToolButItem"));
+			_jsonObjectWhole=new JsonObject { ["ProgramNum"]=NUM_PAYCONNECT,["ProgDesc"]="PayConnect",["Enabled"]=false,["Path"]="",["Note"]=null,
+				["Properties"]=new JsonArray(_listProperties.Where(x => x.ProgramNum==NUM_PAYCONNECT).Select(x => (JsonNode?)new JsonObject { ["PropertyDesc"]=x.PropertyDesc,
+					["ClinicNum"]=x.ClinicNum,["Value"]=x.IsMasked ? null : x.PropertyValue,["IsSet"]=true,["IsMasked"]=x.IsMasked,["IsHighSecurity"]=x.IsHighSecurity }).ToArray()) };
+		}
+
+		///<summary>The fake API's program links: their read, and what every other operation of theirs answers.</summary>
+		private (int status,JsonObject? jsonObject)? AnswerPrograms(string method,string path) {
+			switch(method+" "+path) {
+				case "GET /programs/10/Whole":
+					return (200,_jsonObjectWhole);
+				case "GET /programs/12/Whole":
+					return (200,new JsonObject { ["ProgramNum"]=NUM_OWN,["ProgDesc"]="Viewer",["Path"]="viewer.exe",["Enabled"]=false,["Properties"]=new JsonArray() });
+				case "POST /programs/Save":
+					return (200,new JsonObject { ["ProgramNum"]=31 });
+				case "DELETE /programs/12":
+				case "POST /programs/12/SetHiddenClinics":
+				case "POST /programs/10/RotateSecret":
+					return (204,null);
+				case "POST /programs/Ensure":
+				case "POST /programs/CopyToClinics":
+					return (200,new JsonObject { ["Changed"]=new JsonArray("PayConnect") });
+				case "POST /programs/MaintenanceCheck":
+					return (200,new JsonObject { ["Check"]="AutoCodesDeleteWithNoItems",["Mode"]="Fix",["NumberFound"]=2,["Log"]="Autocodes deleted due to no items: 2" });
+				case "POST /preferences/UpdateProgramSettings":
+				case "POST /preferences/UpdateUserProgramSetting":
+					return (200,new JsonObject { ["Changed"]=new JsonArray("CrmRefreshSeconds") });
+				case "POST /providererxs/SetEnabled":
+					return (200,new JsonObject { ["ProviderErxNum"]=1 });
+				default:
+					return null;
+			}
+		}
+
+		private List<string> TakeRequests() {
+			List<string> listRequests=_server.GetRequests().Select(x => x.Method+" "+x.PathAndQuery.Substring("/api/v1".Length)).ToList();
+			_server.ClearRequests();
+			return listRequests;
+		}
+
+		private JsonObject GetBodySent() {
+			return JsonNode.Parse(_server.GetRequests().Last(x => x.Method!="GET").Body)!.AsObject();
+		}
+
+		private static B.Program GetProgram(long programNum) {
+			return Programs.GetFirstOrDefault(x => x.ProgramNum==programNum);
+		}
+		#endregion The rows
+
+		#region One save
+		[TestMethod]
+		public void AWindowsWrites_AreOneRequest_WithOnlyWhatChanged_CredentialsApart() {
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			List<ProgramProperty> listProperties=ProgramProperties.GetForProgram(NUM_PAYCONNECT);
+			ProgramProperty programPropertyXCharge=ProgramProperties.GetWhere(x => x.ProgramNum==NUM_XCHARGE && x.PropertyDesc=="IsOnlinePaymentsEnabled")[0];
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,() => {
+				program.Enabled=true;
+				Programs.Update(program);
+				listProperties.Find(x => x.ClinicNum==5 && x.PropertyDesc=="API Secret").PropertyValue=Protect("delta");
+				listProperties.Find(x => x.PropertyDesc=="IsOnlinePaymentsEnabled").PropertyValue="1";
+				listProperties.Add(new ProgramProperty { ProgramNum=NUM_PAYCONNECT,PropertyDesc="PaymentType",PropertyValue="44",ClinicNum=5,ComputerName="" });
+				ProgramProperties.Sync(listProperties,NUM_PAYCONNECT);
+				ProgramProperties.UpdateProgramPropertyWithValue(programPropertyXCharge,"0");
+			}));
+			JsonObject jsonObject=GetBodySent();
+			Assert.AreEqual("{\"Enabled\":true,\"Properties\":[{\"PropertyDesc\":\"IsOnlinePaymentsEnabled\",\"ClinicNum\":0,\"Value\":\"1\"},"
+				+"{\"PropertyDesc\":\"PaymentType\",\"ClinicNum\":5,\"Value\":\"44\"}],\"Secrets\":[{\"PropertyDesc\":\"API Secret\",\"ClinicNum\":5,\"Value\":\"delta\"}],"
+				+"\"TurnOffOnlinePayments\":[{\"ProgramNum\":11,\"ClinicNum\":0}],\"ProgramNum\":10}",jsonObject.ToJsonString());
+			Assert.AreNotEqual("",_server.GetRequests().Last().GetHeader("If-Match"));
+			CollectionAssert.AreEqual(new[] { "GET /programs/10/Whole","POST /programs/Save" },TakeRequests());
+		}
+
+		[TestMethod]
+		public void TheSameValues_AlsoACredentialEncryptedAgain_SendNothing() {
+			ProgramProperty programProperty=ProgramProperties.GetWhere(x => x.ProgramPropertyNum==2)[0];
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			ProgramLinkSave.Run(program,() => {
+				Programs.Update(program);
+				VendorCredentials.WriteSecret(NUM_PAYCONNECT,"API Secret",0,"alpha");
+				VendorCredentials.WriteSetting(NUM_PAYCONNECT,"Program Version",0,"2");
+				ProgramProperties.Update(programProperty);
+			});
+			CollectionAssert.AreEqual(new[] { "GET /programs/10/Whole" },TakeRequests());
+		}
+
+		[TestMethod]
+		public void AClinicWithoutRows_FollowsThePractice_AndPartOfAClinicIsRefused() {
+			List<ProgramProperty> listProperties=ProgramProperties.GetForProgram(NUM_PAYCONNECT);
+			ProgramProperties.Sync(listProperties.FindAll(x => x.ClinicNum==0),NUM_PAYCONNECT,new List<long> { 0,5 });
+			Assert.AreEqual("{\"RemoveClinicNums\":[5],\"ProgramNum\":10}",GetBodySent().ToJsonString());
+			TakeRequests();
+			Assert.ThrowsExactly<InvalidOperationException>(() => ProgramProperties.Sync(listProperties.FindAll(x => x.ProgramPropertyNum!=3),NUM_PAYCONNECT));
+			Assert.AreEqual(0,TakeRequests().Count);
+		}
+
+		[TestMethod]
+		public void Refused_TheWindowsRowsAreAsTheyWere_SoSaveCanBePressedAgain() {
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			ProgramProperty programProperty=ProgramProperties.GetWhere(x => x.ProgramPropertyNum==1)[0];
+			int countLogged=0;
+			Action actionWrites=() => {
+				program.Enabled=true;
+				Programs.Update(program);
+				ProgramProperties.UpdateProgramPropertyWithValue(programProperty,"3");
+				ProgramLinkSave.Log(() => countLogged++,isWrittenByApi:false);
+				ProgramLinkSave.Log(() => countLogged+=100,isWrittenByApi:true);
+			};
+			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(403,"forbidden","Not allowed.");
+			Assert.IsFalse(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			Assert.IsFalse(program.Enabled);
+			Assert.AreEqual("2",programProperty.PropertyValue);
+			Assert.AreEqual(1,_listShown.Count);
+			Assert.AreEqual(0,countLogged,"Nothing was saved, so nothing is logged.");
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			Assert.AreEqual("3",(string)GetBodySent()["Properties"]![0]!["Value"]!);
+			Assert.AreEqual(1,countLogged,"The API writes the lines of credentials itself.");
+		}
+
+		[TestMethod]
+		public void ChangedElsewhere_IsRefused_ButNotAnotherSettingsChange() {
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			_jsonObjectWhole["Properties"]![0]!["Value"]="9";
+			ProgramLinkSave.Run(program,() => {
+				program.Note="Call the vendor first.";
+				Programs.Update(program);
+			});
+			Assert.AreEqual("{\"Note\":\"Call the vendor first.\",\"ProgramNum\":10}",GetBodySent().ToJsonString());
+			TakeRequests();
+			ApiPreconditionFailedException ex=Assert.ThrowsExactly<ApiPreconditionFailedException>(() => ProgramProperties.SetProperty(NUM_PAYCONNECT,"Program Version","3"));
+			StringAssert.StartsWith(ex.Message,"This program link was changed on another computer.");
+			CollectionAssert.AreEqual(new[] { "GET /programs/10/Whole" },TakeRequests());
+		}
+
+		[TestMethod]
+		public void OneWriteAlone_IsASaveOfItsOwn_ForEveryClinic_AndAPathOverride() {
+			Assert.AreEqual(2,ProgramProperties.SetProperty(NUM_PAYCONNECT,"Program Version","3"));
+			Assert.AreEqual(2,GetBodySent()["Properties"]!.AsArray().Count);
+			Assert.IsTrue(VendorCredentials.WriteSecret(NUM_PAYCONNECT,"API Secret",7,"delta"),"A clinic that had no row of its own.");
+			Assert.AreEqual("[{\"PropertyDesc\":\"API Secret\",\"ClinicNum\":7,\"Value\":\"delta\"}]",GetBodySent()["Secrets"]!.ToJsonString());
+			ProgramProperties.InsertOrUpdateLocalOverridePath(NUM_OWN,@"D:\Viewer\viewer.exe");
+			JsonObject jsonObject=GetBodySent()["PathOverride"]!.AsObject();
+			Assert.AreEqual(ODEnvironment.MachineName.ToUpper(),(string)jsonObject["ComputerName"]!);
+			Assert.AreEqual(@"D:\Viewer\viewer.exe",(string)jsonObject["Path"]!);
+			CollectionAssert.AreEqual(Enumerable.Repeat(new[] { "GET /programs/10/Whole","POST /programs/Save" },2).SelectMany(x => x)
+				.Concat(new[] { "GET /programs/12/Whole","POST /programs/Save" }).ToArray(),TakeRequests());
+		}
+
+		[TestMethod]
+		public void ALinkOfThePracticesOwn_AddedWithItsButtonsAndPath_ThenChangedAndDeleted() {
+			B.Program program=new B.Program { ProgName="",ProgDesc="Planner",Path="planner.exe" };
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,() => {
+				Programs.Insert(program);
+				ProgramProperties.InsertOrUpdateLocalOverridePath(program.ProgramNum,"other.exe");
+				ToolButItems.DeleteAllForProgram(program.ProgramNum);
+				ToolButItems.Insert(new ToolButItem { ProgramNum=program.ProgramNum,ButtonText="Plan",ToolBar=EnumToolBar.TreatmentPlanModule });
+			}));
+			Assert.AreEqual(31,program.ProgramNum,"The new key is put into the row.");
+			JsonObject jsonObject=GetBodySent();
+			Assert.IsNull(jsonObject["ProgramNum"]);
+			Assert.AreEqual("planner.exe other.exe Plan [\"TreatmentPlanModule\"]",jsonObject["Path"]+" "+jsonObject["PathOverride"]!["Path"]+" "+jsonObject["ButtonText"]+" "
+				+jsonObject["ToolBars"]!.ToJsonString());
+			CollectionAssert.AreEqual(new[] { "POST /programs/Save" },TakeRequests());
+			//The same buttons made again are no change.
+			ProgramLinkSave.Run(NUM_OWN,() => {
+				ToolButItems.DeleteAllForProgram(NUM_OWN);
+				ToolButItems.Insert(new ToolButItem { ProgramNum=NUM_OWN,ButtonText="View",ToolBar=EnumToolBar.ChartModule });
+			});
+			CollectionAssert.AreEqual(new[] { "GET /programs/12/Whole" },TakeRequests());
+			Programs.Delete(GetProgram(NUM_OWN));
+			Programs.Delete(new B.Program());//a new one that nothing has saved
+			CollectionAssert.AreEqual(new[] { "GET /programs/12/Whole","DELETE /programs/12" },TakeRequests());
+		}
+
+		[TestMethod]
+		public void XChargesPassword_WhichIsEncryptedInAnotherWay_IsReadAsItWasTyped() {
+			ProgramProperty programProperty=ProgramProperties.GetWhere(x => x.ProgramPropertyNum==7)[0];
+			_server.SetupWholes!.FuncAnswerOther=(method,path) => path=="/programs/11/Whole" ? (200,new JsonObject { ["ProgramNum"]=NUM_XCHARGE,
+				["Properties"]=new JsonArray(new JsonObject { ["PropertyDesc"]="Password",["ClinicNum"]=0,["Value"]=null,["IsSet"]=true,["IsMasked"]=true }) })
+				: AnswerPrograms(method,path);
+			programProperty.PropertyValue=MiscUtils.Encrypt("delta");
+			ProgramProperties.Update(programProperty);
+			Assert.AreEqual("[{\"PropertyDesc\":\"Password\",\"ClinicNum\":0,\"Value\":\"delta\"}]",GetBodySent()["Secrets"]!.ToJsonString());
+		}
+		#endregion One save
+
+		#region The other operations
+		[TestMethod]
+		public void EnsuredRows_HiddenClinics_Copies_Rotation_ErxAndTheChecksFix() {
+			Assert.IsTrue(Programs.InsertIfMissing(ProgramName.PostcardMania,"PostcardMania"));
+			Assert.AreEqual("{\"ProgNames\":[\"PostcardMania\"]}",GetBodySent().ToJsonString());
+			Assert.IsTrue(ProgramLinkSave.Ensure(null));
+			ProgramLinkSave.SaveHiddenClinics(NUM_OWN,new List<long> { 0,5 });
+			Assert.AreEqual("{\"ClinicNums\":[0,5]}",GetBodySent().ToJsonString());
+			Assert.IsTrue(ProgramProperties.InsertForClinic(NUM_PAYCONNECT,new List<long> { 8 }));
+			Assert.IsFalse(ProgramProperties.InsertForClinic(NUM_PAYCONNECT,new List<long>()),"Nothing is asked for no clinic.");
+			ProgramPropertyRefreshTokenStore programPropertyRefreshTokenStore=new ProgramPropertyRefreshTokenStore(NUM_PAYCONNECT,"Refresh Token");
+			Assert.IsTrue(programPropertyRefreshTokenStore.TryReplace("alpha","beta"));
+			Assert.AreEqual("beta",(string)GetBodySent()["ValueNew"]!,"As it is: the API encrypts it.");
+			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"changed_elsewhere","Another computer was first.");
+			Assert.IsFalse(programPropertyRefreshTokenStore.TryReplace("alpha","beta"));
+			Assert.AreEqual("Autocodes deleted due to no items: 2\r\n",DatabaseMaintenances.AutoCodesDeleteWithNoItems(false,DbmMode.Fix));
+			CollectionAssert.AreEqual(new[] { "POST /programs/Ensure","POST /programs/Ensure","POST /programs/12/SetHiddenClinics","POST /programs/CopyToClinics",
+				"POST /programs/10/RotateSecret","POST /programs/10/RotateSecret","POST /programs/MaintenanceCheck" },TakeRequests());
+		}
+
+		[TestMethod]
+		public void Ensure_WhenTheApiCannotBeUsed_StopsNothing() {
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
+			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(500,"internal","Stopped.");
+			Assert.IsFalse(Programs.InsertIfMissing(ProgramName.PostcardMania,"PostcardMania"));
+			Assert.IsTrue(_listLog.Count>0);
+		}
+
+		[TestMethod]
+		public void ProgramSettings_WithTheValueRead_AndTheApisWordsWhenRefused() {
+			ForkSettings.FillCacheFromTable(B.Crud.ForkSettingCrud.ListToTable(new List<ForkSetting> { new ForkSetting { SettingKey="CrmRefreshSeconds",SettingValue="30" } },
+				"ForkSetting"));
+			List<ForkSetting> listSettings=new List<ForkSetting> { new ForkSetting { SettingKey="CrmRefreshSeconds",SettingValue="60" } };
+			RunAsSetupUser(() => {
+				CollectionAssert.AreEqual(new[] { "CrmRefreshSeconds" },ForkSettings.Save(listSettings,EnumPermType.Setup,"CRM settings"));
+				Assert.AreEqual("{\"Items\":[{\"SettingKey\":\"CrmRefreshSeconds\",\"SettingValue\":\"60\",\"ValueOld\":\"30\"}]}",GetBodySent().ToJsonString());
+				Assert.AreEqual("60",ForkSettings.GetCachedOrDefault("CrmRefreshSeconds",null),"This computer reads the new value.");
+				_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"use_other_operation","This setting is changed elsewhere.");
+				Assert.AreEqual("This setting is changed elsewhere.",
+					Assert.ThrowsExactly<ApplicationException>(() => ForkSettings.Save(listSettings,EnumPermType.Setup,"CRM settings")).Message);
+				//A user's own setting, compared and set.
+				string key="DictationShowFirst"+Security.CurUser.UserNum;
+				Assert.IsTrue(ForkSettings.UpdateValueIfUnchanged(key,null,"Text"));
+				Assert.AreEqual("{\"Setting\":\"DictationShowFirst\",\"SettingValue\":\"Text\",\"ValueOld\":null}",GetBodySent().ToJsonString());
+				_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"changed_elsewhere","Changed.");
+				Assert.IsFalse(ForkSettings.UpdateValueIfUnchanged(key,"Text","Note"));
+			});
+		}
+
+		///<summary>With a made-up user who has Setup, from the caches.</summary>
+		private static void RunAsSetupUser(Action action) {
+			Userod userodWas=Security.CurUser;
+			UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<UserGroupAttach> {
+				new UserGroupAttach { UserGroupAttachNum=1,UserNum=77,UserGroupNum=3 } },"UserGroupAttach"));
+			GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new List<GroupPermission> {
+				new GroupPermission { GroupPermNum=1,UserGroupNum=3,PermType=EnumPermType.Setup } },"GroupPermission"));
+			try {
+				Security.CurUser=new Userod { UserNum=77,UserName="Synthetic" };
+				action();
+			}
+			finally {
+				Security.CurUser=userodWas;
+				ForkSettings.ClearCache();
+			}
+		}
+		#endregion The other operations
+
+		#region Credentials read in both ways they can be stored
+		[TestMethod]
+		public void CredentialsStoredAsTyped_AreReadEncryptedToo() {
+			(ProgramName programName,string desc,Func<string> funcRead)[] arrayReaders=new (ProgramName,string,Func<string>)[] {
+				(ProgramName.CallFire,"Key From CallFire",ProgramLinkSecrets.GetCallFireKey),
+				(ProgramName.DemandForce,"Enter your DemandForce license key (required)",ProgramLinkSecrets.GetDemandForceLicenseKey),
+				(ProgramName.DentalTekSmartOfficePhone,"Enter your API Token",ProgramLinkSecrets.GetDentalTekApiToken),
+				(ProgramName.Divvy,"API Key",ProgramLinkSecrets.GetDivvyApiKey),
+				(ProgramName.Divvy,"Password",ProgramLinkSecrets.GetDivvyPassword),
+				(ProgramName.Pearl,"Client Secret",ProgramLinkSecrets.GetPearlClientSecret),
+				(ProgramName.PayConnect,"Patient Portal Payments Token",() => {
+					ProgramProperties.GetPayConnectPatPortalCreds(0,out PayConnect.WebPaymentProperties webPaymentProperties);
+					return webPaymentProperties.Token;
+				}),
+			};
+			foreach((ProgramName programName,string desc,Func<string> funcRead) in arrayReaders) {
+				foreach(string stored in new[] { "alpha",Protect("alpha"),"" }) {
+					Programs.FillCacheFromTable(B.Crud.ProgramCrud.ListToTable(new List<B.Program> {
+						new B.Program { ProgramNum=1,ProgName=programName.ToString(),Enabled=true } },"Program"));
+					ProgramProperties.FillCacheFromTable(B.Crud.ProgramPropertyCrud.ListToTable(new List<ProgramProperty> { MakeProperty(1,1,desc,stored,0) },"ProgramProperty"));
+					Assert.AreEqual(stored=="" ? "" : "alpha",funcRead(),programName+", "+desc);
+				}
+			}
+			Assert.AreEqual(0,TakeRequests().Count);
+		}
+		#endregion Credentials read in both ways they can be stored
+	}
+}

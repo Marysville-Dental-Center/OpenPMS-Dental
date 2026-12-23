@@ -176,7 +176,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//The list of enabled programs is no longer sent to Open Dental HQ.
-			DataValid.SetInvalid(InvalidType.Programs, InvalidType.ToolButsAndMounts);
+			SetupListsL.SetInvalid(InvalidType.Programs, InvalidType.ToolButsAndMounts);
 		}
 
 	}

@@ -458,8 +458,12 @@ namespace OpenPmsDentalBusiness {
 				throw new ODException(Lans.g("DoseSpot","DoseSpot registered the clinic, but its key could not be encrypted, so it was not saved.")+" "
 					+Lans.g("DoseSpot","Clinic ID:")+" "+clinicIdNew);
 			}
-			VendorCredentials.WriteSetting(programNumErx,Erx.PropertyDescs.ClinicID,clinicNum,clinicIdNew);
-			VendorCredentials.WriteSecret(programNumErx,Erx.PropertyDescs.ClinicKey,clinicNum,clinicKeyNew);
+			string clinicIdToSave=clinicIdNew;//a lambda cannot use an out parameter
+			string clinicKeyToSave=clinicKeyNew;
+			Api.SetupLists.ProgramLinkSave.RunTogether(programNumErx,() => {
+				VendorCredentials.WriteSetting(programNumErx,Erx.PropertyDescs.ClinicID,clinicNum,clinicIdToSave);
+				VendorCredentials.WriteSecret(programNumErx,Erx.PropertyDescs.ClinicKey,clinicNum,clinicKeyToSave);
+			});
 			//Ensure cache is not stale after setting the values.
 			Cache.Refresh(InvalidType.Programs);
 		}

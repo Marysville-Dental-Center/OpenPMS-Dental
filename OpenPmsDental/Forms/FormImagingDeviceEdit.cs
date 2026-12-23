@@ -86,7 +86,9 @@ namespace OpenDentalImaging {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")){
 				return;
 			}
-			ImagingDevices.Delete(ImagingDeviceCur.ImagingDeviceNum);
+			if(!SetupListsL.TrySave(() => ImagingDevices.Delete(ImagingDeviceCur.ImagingDeviceNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -95,6 +97,7 @@ namespace OpenDentalImaging {
 				MsgBox.Show(this,"Please enter a description.");
 				return;
 			}
+			ImagingDevice imagingDeviceOld=SetupListsL.Copy(ImagingDeviceCur);//Nothing else in this window changes it.
 			ImagingDeviceCur.Description=textDescription.Text;
 			ImagingDeviceCur.ComputerName=textComputerName.Text;
 			ImagingDeviceCur.DeviceType=EnumImgDeviceType.TwainRadiograph;
@@ -103,11 +106,16 @@ namespace OpenDentalImaging {
 			}
 			ImagingDeviceCur.TwainName=comboTwainName.Text;
 			ImagingDeviceCur.ShowTwainUI=checkShowTwainUI.Checked;
-			if(ImagingDeviceCur.IsNew){
-				ImagingDevices.Insert(ImagingDeviceCur);
-			}
-			else{
-				ImagingDevices.Update(ImagingDeviceCur);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(ImagingDeviceCur.IsNew){
+					ImagingDevices.Insert(ImagingDeviceCur);
+				}
+				else{
+					ImagingDevices.Update(ImagingDeviceCur,imagingDeviceOld);
+				}
+			},ImagingDeviceCur,imagingDeviceOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

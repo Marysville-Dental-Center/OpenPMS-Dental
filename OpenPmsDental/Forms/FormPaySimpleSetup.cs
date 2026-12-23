@@ -12,6 +12,7 @@ using OpenPmsDental.UI;
 using System.Linq;
 using System.Diagnostics;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>PaySimple settings per clinic: the office's own merchant API user name and key (the key is stored as osd1$), payment types and the
@@ -53,7 +54,7 @@ namespace OpenPmsDental {
 			//Rows that older databases lack (environment, hourly ACH check), and masking of the key rows. Before the list is loaded, so Sync keeps them.
 			if(PaySimple.EnsureProperties()) {
 				ProgramProperties.RefreshCache();
-				DataValid.SetInvalid(InvalidType.Programs);
+				SetupListsL.SetInvalid(InvalidType.Programs);
 			}
 			checkEnabled.Checked=_program.Enabled;
 			//The Payment Portal is an eService, which this build doesn't have. The setting is kept for schema compatibility and saved as off.
@@ -474,7 +475,7 @@ namespace OpenPmsDental {
 					}
 				}
 				stringBuilderLogText.Append(" was altered.");
-				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now);
+				ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now),isWrittenByApi:true);
 			}
 		}
 
@@ -543,14 +544,19 @@ namespace OpenPmsDental {
 				.ForEach(x => x.PropertyValue=POut.Bool(checkAchStatusCheck.Checked));
 			#endregion Validation
 			#region Save
-			if(_program.Enabled!=checkEnabled.Checked) {//only update the program if the IsEnabled flag has changed
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program);
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				if(_program.Enabled!=checkEnabled.Checked) {//only update the program if the IsEnabled flag has changed
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program);
+				}
+				ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
+			});
+			if(!isSaved) {
+				return;
 			}
-			ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
-			LogHighSecurityChanges();
 			#endregion Save
-			DataValid.SetInvalid(InvalidType.Programs);
+			LogHighSecurityChanges();
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			//OS-VENDOR: a changed user name or key also goes to the OpenPMS API for that clinic. On a refusal the window stays open; Save sends it again.
 			if(!SendChangedCredentials()) {
 				return;
@@ -574,6 +580,9 @@ namespace OpenPmsDental {
 		///<summary>Sends the OpenPMS API each clinic's user name and key that changed since the window opened (a blank one clears it there). True when
 		///there was nothing to send or all of it was taken; false after telling the user.</summary>
 		private bool SendChangedCredentials() {
+			if(SetupListsApi.IsOn()) {//saveProgramLink stored both copies
+				return true;
+			}
 			List<long> listClinicNumsChanged=new List<long>();
 			for(int i=0;i<_listUserClinicNums.Count;i++) {
 				long clinicNum=_listUserClinicNums[i];

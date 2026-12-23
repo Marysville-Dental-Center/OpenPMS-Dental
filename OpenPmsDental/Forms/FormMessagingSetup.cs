@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -65,17 +66,20 @@ namespace OpenPmsDental {
 			}
 			//set the order
 			SigElementDef sigElementDef=formSigElementDefEdit.SigElementDefCur.Copy();
-			if(sigElementDef.SigElementType==SignalElementType.User){
+			if(SetupListsApi.IsOn()) {
+				//FormSigElementDefEdit saved it with its place.
+			}
+			else if(sigElementDef.SigElementType==SignalElementType.User){
 				sigElementDef.ItemOrder=listToFrom.Items.Count;
-				SigElementDefs.Update(sigElementDef);
+				SigElementDefs.Update(sigElementDef,formSigElementDefEdit.SigElementDefCur);
 			}
 			else if(sigElementDef.SigElementType==SignalElementType.Extra) {
 				sigElementDef.ItemOrder=listExtras.Items.Count;
-				SigElementDefs.Update(sigElementDef);
+				SigElementDefs.Update(sigElementDef,formSigElementDefEdit.SigElementDefCur);
 			}
 			else if(sigElementDef.SigElementType==SignalElementType.Message) {
 				sigElementDef.ItemOrder=listMessages.Items.Count;
-				SigElementDefs.Update(sigElementDef);
+				SigElementDefs.Update(sigElementDef,formSigElementDefEdit.SigElementDefCur);
 			}
 			FillLists();
 			//Select the item
@@ -150,7 +154,9 @@ namespace OpenPmsDental {
 				if(selected==0) {
 					return;
 				}
-				SigElementDefs.MoveUp(selected,listToFrom.Items.GetAll<SigElementDef>());
+				if(!SetupListsL.TrySave(() => SigElementDefs.MoveUp(selected,listToFrom.Items.GetAll<SigElementDef>()))) {
+					return;
+				}
 				FillLists();
 				listToFrom.SelectedIndex=selected-1;
 			}
@@ -159,7 +165,9 @@ namespace OpenPmsDental {
 				if(selected==0) {
 					return;
 				}
-				SigElementDefs.MoveUp(selected,listExtras.Items.GetAll<SigElementDef>());
+				if(!SetupListsL.TrySave(() => SigElementDefs.MoveUp(selected,listExtras.Items.GetAll<SigElementDef>()))) {
+					return;
+				}
 				FillLists();
 				listExtras.SelectedIndex=selected-1;
 			}
@@ -168,7 +176,9 @@ namespace OpenPmsDental {
 				if(selected==0) {
 					return;
 				}
-				SigElementDefs.MoveUp(selected,listMessages.Items.GetAll<SigElementDef>());
+				if(!SetupListsL.TrySave(() => SigElementDefs.MoveUp(selected,listMessages.Items.GetAll<SigElementDef>()))) {
+					return;
+				}
 				FillLists();
 				listMessages.SelectedIndex=selected-1;
 			}
@@ -187,7 +197,9 @@ namespace OpenPmsDental {
 				if(selected==listToFrom.Items.Count-1) {
 					return;
 				}
-				SigElementDefs.MoveDown(selected,listToFrom.Items.GetAll<SigElementDef>());
+				if(!SetupListsL.TrySave(() => SigElementDefs.MoveDown(selected,listToFrom.Items.GetAll<SigElementDef>()))) {
+					return;
+				}
 				FillLists();
 				listToFrom.SelectedIndex=selected+1;
 			}
@@ -196,7 +208,9 @@ namespace OpenPmsDental {
 				if(selected==listExtras.Items.Count-1) {
 					return;
 				}
-				SigElementDefs.MoveDown(selected,listExtras.Items.GetAll<SigElementDef>());
+				if(!SetupListsL.TrySave(() => SigElementDefs.MoveDown(selected,listExtras.Items.GetAll<SigElementDef>()))) {
+					return;
+				}
 				FillLists();
 				listExtras.SelectedIndex=selected+1;
 			}
@@ -205,14 +219,16 @@ namespace OpenPmsDental {
 				if(selected==listMessages.Items.Count-1) {
 					return;
 				}
-				SigElementDefs.MoveDown(selected,listMessages.Items.GetAll<SigElementDef>());
+				if(!SetupListsL.TrySave(() => SigElementDefs.MoveDown(selected,listMessages.Items.GetAll<SigElementDef>()))) {
+					return;
+				}
 				FillLists();
 				listMessages.SelectedIndex=selected+1;
 			}
 		}
 
 		private void FormMessagingSetup_FormClosing(object sender,FormClosingEventArgs e) {
-			DataValid.SetInvalid(InvalidType.SigMessages);
+			SetupListsL.SetInvalid(InvalidType.SigMessages);
 		}
 
 	}

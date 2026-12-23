@@ -18,7 +18,10 @@ namespace OpenPmsDental {
 			Lan.F(this);
 		}
 
+		private ProcButtonQuick _procButtonQuickOld;
+
 		private void FormProcButtonQuickEdit_Load(object sender,EventArgs e) {
+			_procButtonQuickOld=SetupListsL.Copy(ProcButtonQuickCur);
 			textDescript.Text=ProcButtonQuickCur.Description;
 			textProcedureCode.Text=ProcButtonQuickCur.CodeValue;
 			textSurfaces.Text=ProcButtonQuickCur.Surf;
@@ -51,7 +54,9 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			ProcButtonQuicks.Delete(ProcButtonQuickCur.ProcButtonQuickNum);
+			if(!SetupListsL.TrySave(() => ProcButtonQuicks.Delete(ProcButtonQuickCur.ProcButtonQuickNum))) {
+				return;
+			}
 			ProcButtonQuickCur=null;
 			DialogResult=DialogResult.OK;
 		}
@@ -62,11 +67,16 @@ namespace OpenPmsDental {
 			ProcButtonQuickCur.Surf=textSurfaces.Text;
 			ProcButtonQuickCur.IsLabel=checkIsLabel.Checked;
 			//TODO: Validation, if we need any.
-			if(IsNew) {
-				ProcButtonQuicks.Insert(ProcButtonQuickCur);
-			}
-			else {
-				ProcButtonQuicks.Update(ProcButtonQuickCur);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(IsNew) {
+					ProcButtonQuicks.Insert(ProcButtonQuickCur);
+				}
+				else {
+					ProcButtonQuicks.Update(ProcButtonQuickCur,_procButtonQuickOld);
+				}
+			},ProcButtonQuickCur,_procButtonQuickOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

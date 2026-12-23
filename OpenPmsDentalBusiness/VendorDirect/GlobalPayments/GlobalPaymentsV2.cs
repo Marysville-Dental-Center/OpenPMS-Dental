@@ -615,6 +615,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 			if(program==null || program.ProgDesc!=ProgDescOld) {
 				return false;
 			}
+			if(Api.SetupLists.SetupListsApi.IsOn()) {//its old default description becomes the new one there
+				return Api.SetupLists.ProgramLinkSave.Ensure(ProgramName.EdgeExpress);
+			}
 			program.ProgDesc=ProgDesc;
 			Programs.Update(program);
 			return true;

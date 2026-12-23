@@ -25,13 +25,20 @@ namespace OpenPmsDentalBusiness {
 				imageAdjustPreset.ImageAdjustPresetNum=Meth.GetLong(MethodBase.GetCurrentMethod(),imageAdjustPreset);
 				return imageAdjustPreset.ImageAdjustPresetNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(imageAdjustPreset);
+			}
 			return Crud.ImageAdjustPresetCrud.Insert(imageAdjustPreset);
 		}
 
 		///<summary></summary>
-		public static void Update(ImageAdjustPreset imageAdjustPreset) {
+		public static void Update(ImageAdjustPreset imageAdjustPreset,ImageAdjustPreset imageAdjustPresetOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),imageAdjustPreset);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),imageAdjustPreset,imageAdjustPresetOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(imageAdjustPreset,imageAdjustPresetOld);
 				return;
 			}
 			Crud.ImageAdjustPresetCrud.Update(imageAdjustPreset);
@@ -41,6 +48,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(long imageAdjustPresetNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),imageAdjustPresetNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(new ImageAdjustPreset { ImageAdjustPresetNum=imageAdjustPresetNum });
 				return;
 			}
 			Crud.ImageAdjustPresetCrud.Delete(imageAdjustPresetNum);

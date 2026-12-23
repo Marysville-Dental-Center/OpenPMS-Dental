@@ -128,6 +128,9 @@ namespace OpenPmsDental {
 		///<summary>After the setup window saved the program's copy: sends what changed to the OpenPMS API, behind a progress window. Says so when it
 		///could not be sent; says nothing when nothing changed or the API takes no card processor credentials yet (logged).</summary>
 		public static void SendCredentialChanges(ProgramName programName,long programNum,Dictionary<(long clinicNum,string name),string> dictBefore) {
+			if(OpenPmsDentalBusiness.Api.SetupLists.SetupListsApi.IsOn()) {//MA-ROUTE-2: saveProgramLink stored both copies.
+				return;
+			}
 			ProgramProperties.RefreshCache();//The Save's rows, whether or not the window's invalidation refreshed the cache yet.
 			List<BillingCredentialChange> listChanges=BillingCredentials.GetChanges(dictBefore,ReadCredentials(programName));
 			if(listChanges.Count==0) {

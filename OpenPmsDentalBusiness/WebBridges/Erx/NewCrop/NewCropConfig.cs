@@ -330,6 +330,9 @@ namespace OpenPmsDentalBusiness {
 			providerErx.ErxType=ErxOption.NewCrop;
 			providerErx.UserId="";
 			providerErx.AccountId="";
+			if(Api.SetupLists.SetupListsApi.IsOn()) {//The API adds it when the provider is enabled (SetProviderEnabled); a missing one counts as disabled.
+				return providerErx;
+			}
 			ProviderErxs.Insert(providerErx);
 			Signalods.SetInvalid(InvalidType.ProviderErxs);
 			ProviderErxs.RefreshCache();
@@ -346,6 +349,14 @@ namespace OpenPmsDentalBusiness {
 			}
 			ProviderErx providerErxOld=providerErx.Clone();
 			providerErx.IsEnabled=isEnabled ? ErxStatus.Enabled : ErxStatus.Disabled;
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				if(providerErx.IsEnabled==providerErxOld.IsEnabled) {
+					return false;
+				}
+				Api.SetupLists.ProgramLinkSave.SetProviderErxEnabled(providerErx.NationalProviderID,isEnabled,ErxOption.NewCrop);
+				ProviderErxs.RefreshCache();
+				return true;
+			}
 			if(!ProviderErxs.Update(providerErx,providerErxOld)) {
 				return false;
 			}

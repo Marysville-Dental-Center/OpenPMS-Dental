@@ -445,12 +445,17 @@ namespace OpenPmsDental {
 				}
 				_dictPasswordsTyped.Clear();
 			}
-			if(_program.Enabled!=checkEnabled.Checked) {//only update the program if the IsEnabled flag has changed
-				_program.Enabled=checkEnabled.Checked;
-				Programs.Update(_program);
+			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
+				if(_program.Enabled!=checkEnabled.Checked) {//only update the program if the IsEnabled flag has changed
+					_program.Enabled=checkEnabled.Checked;
+					Programs.Update(_program);
+				}
+				ProgramProperties.Sync(_dictionaryClinicListProgProps.Where(x => _listClinicNumsUser.Contains(x.Key)).SelectMany(x => x.Value).ToList(),_program.ProgramNum,_listClinicNumsUser);
+			});
+			if(!isSaved) {
+				return;
 			}
-			ProgramProperties.Sync(_dictionaryClinicListProgProps.Where(x => _listClinicNumsUser.Contains(x.Key)).SelectMany(x => x.Value).ToList(),_program.ProgramNum,_listClinicNumsUser);
-			DataValid.SetInvalid(InvalidType.Programs);
+			SetupListsL.SetInvalid(InvalidType.Programs);
 			string updateFreq=numericSendFrequency.Value+" "+(FrequencyUnit)comboSendFrequencyUnits.SelectedIndex;
 			bool hasChanged=false;
 			if(Prefs.UpdateString(PrefName.TransworldServiceTimeDue,accountUpdatesRuntime==DateTime.MinValue?"":POut.Time(accountUpdatesRuntime.TimeOfDay,false))

@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>The Enhance controls (imaging design section 2, IMG-P3b): brightness, contrast, gamma, sharpen, smooth, auto contrast and invert
@@ -278,8 +279,10 @@ namespace OpenPmsDental {
 			imageAdjustPreset.Description=inputBox.StringResult.Trim();
 			imageAdjustPreset.ItemOrder=listPresets.Count==0 ? 0 : listPresets.Max(x => x.ItemOrder)+1;
 			CopyCurrentInto(imageAdjustPreset);
-			ImageAdjustPresets.Insert(imageAdjustPreset);
-			SecurityLogs.MakeLogEntry(EnumPermType.ImageAdjustPresets,0,"Image adjust preset added: "+imageAdjustPreset.Description);
+			if(!SetupListsL.TrySave(() => ImageAdjustPresets.Insert(imageAdjustPreset))){
+				return;
+			}
+			LogPreset("Image adjust preset added: "+imageAdjustPreset.Description);
 			FillPresets();
 		}
 
@@ -498,9 +501,19 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,Lan.g(this,"Delete the preset")+" "+imageAdjustPreset.Description+"?")){
 				return;
 			}
-			ImageAdjustPresets.Delete(imageAdjustPreset.ImageAdjustPresetNum);
-			SecurityLogs.MakeLogEntry(EnumPermType.ImageAdjustPresets,0,"Image adjust preset deleted: "+imageAdjustPreset.Description);
+			if(!SetupListsL.TrySave(() => ImageAdjustPresets.Delete(imageAdjustPreset.ImageAdjustPresetNum))){
+				return;
+			}
+			LogPreset("Image adjust preset deleted: "+imageAdjustPreset.Description);
 			FillPresets();
+		}
+
+		///<summary>The security log's line of a preset's change, which the OpenPMS API writes itself once it saves the presets.</summary>
+		private static void LogPreset(string text){
+			if(SetupListsApi.IsOn()){
+				return;
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageAdjustPresets,0,text);
 		}
 
 		private void EnableControls(){
@@ -613,10 +626,12 @@ namespace OpenPmsDental {
 			if(inputBox.IsDialogCancel || string.IsNullOrWhiteSpace(inputBox.StringResult)){
 				return;
 			}
-			string descriptionOld=imageAdjustPreset.Description;
+			ImageAdjustPreset imageAdjustPresetOld=SetupListsL.Copy(imageAdjustPreset);
 			imageAdjustPreset.Description=inputBox.StringResult.Trim();
-			ImageAdjustPresets.Update(imageAdjustPreset);
-			SecurityLogs.MakeLogEntry(EnumPermType.ImageAdjustPresets,0,"Image adjust preset renamed: "+descriptionOld+" to "+imageAdjustPreset.Description);
+			if(!SetupListsL.TrySave(() => ImageAdjustPresets.Update(imageAdjustPreset,imageAdjustPresetOld),imageAdjustPreset,imageAdjustPresetOld)){
+				return;
+			}
+			LogPreset("Image adjust preset renamed: "+imageAdjustPresetOld.Description+" to "+imageAdjustPreset.Description);
 			FillPresets();
 		}
 
@@ -738,9 +753,12 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ImageAdjustPresets)){
 				return;
 			}
+			ImageAdjustPreset imageAdjustPresetOld=SetupListsL.Copy(imageAdjustPreset);
 			CopyCurrentInto(imageAdjustPreset);
-			ImageAdjustPresets.Update(imageAdjustPreset);
-			SecurityLogs.MakeLogEntry(EnumPermType.ImageAdjustPresets,0,"Image adjust preset changed: "+imageAdjustPreset.Description+" ("
+			if(!SetupListsL.TrySave(() => ImageAdjustPresets.Update(imageAdjustPreset,imageAdjustPresetOld),imageAdjustPreset,imageAdjustPresetOld)){
+				return;
+			}
+			LogPreset("Image adjust preset changed: "+imageAdjustPreset.Description+" ("
 				+ImageEnhance.Describe(imageAdjustPreset.ToSettings())+")");
 			FillPresets();
 		}

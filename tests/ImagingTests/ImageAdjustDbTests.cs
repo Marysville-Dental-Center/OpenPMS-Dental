@@ -136,7 +136,7 @@ namespace ImagingTests {
 			presetRead.IsHidden=true;
 			presetRead.ItemOrder=0;
 			presetRead.Description="B renamed";
-			ImageAdjustPresets.Update(presetRead);
+			ImageAdjustPresets.Update(presetRead,presetRead);
 			listPresets=ImageAdjustPresets.GetAll();
 			CollectionAssert.AreEqual(new[] { numB,numA },listPresets.Select(x => x.ImageAdjustPresetNum).ToList());
 			Assert.AreEqual("B renamed",listPresets[0].Description);

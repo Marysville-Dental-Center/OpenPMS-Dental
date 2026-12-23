@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness;
 using System.Collections.Generic;
 using CodeBase;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -27,6 +28,8 @@ namespace OpenPmsDental{
 			Lan.F(this);
 			_procButton=procButton;
 		}
+
+		private ProcButtonEdit _procButtonEdit;
 
 		private void FormChartProcedureEntryEdit_Load(object sender, System.EventArgs e) {
 			AutoCodes.RefreshCache();
@@ -53,6 +56,7 @@ namespace OpenPmsDental{
 			long[] longArrayAuto=ProcButtonItems.GetAutoListForButton(_procButton.ProcButtonNum).ToArray();
 			//FB-3e: the codes with their abbreviations and visits (docs/specs/fb3-revisions.md, section 6.1)
 			_listCodeVisits=IsNew ? new List<ProcButtonCodeVisit>() : ProcButtonItemVisits.GetCodeVisitsForButton(_procButton.ProcButtonNum);
+			_procButtonEdit=new ProcButtonEdit(_procButton,_listCodeVisits,longArrayAuto);
 			comboVisitOfSelected.Items.Add("");
 			for(int i=1;i<=ProcButtonVisits.VISIT_OF_SELECTED_MAXIMUM;i++) {
 				comboVisitOfSelected.Items.Add(i.ToString());
@@ -226,41 +230,15 @@ namespace OpenPmsDental{
 			}
 			//Point of no return.
 			_procButton.Description=textDescript.Text;
-			if(_procButton.Category != _listDefsProcButtonCat[comboCategory.SelectedIndex].DefNum){
-				//This will put it at the end of the order in the new category
-				_procButton.ItemOrder
-					=ProcButtons.GetForCat(_listDefsProcButtonCat[comboCategory.SelectedIndex].DefNum).Length;
-			}
 			_procButton.Category=_listDefsProcButtonCat[comboCategory.SelectedIndex].DefNum;
 			_procButton.ButtonImage=POut.Bitmap((Bitmap)pictureBox.Image,System.Drawing.Imaging.ImageFormat.Png);
 			_procButton.IsMultiVisit=checkMultiVisit.Checked;
-			if(IsNew){
-				_procButton.ItemOrder=ProcButtons.GetCount();
-				ProcButtons.Insert(_procButton);
-			}
-			else{
-				ProcButtons.Update(_procButton);
-			}
-			ProcButtonItems.DeleteAllForButton(_procButton.ProcButtonNum);
-			ProcButtonItem procButtonItem;
-			List<ProcButtonItemVisit> listVisits=new List<ProcButtonItemVisit>();//FB-3e
-			for(int i=0;i<_listCodeVisits.Count;i++){
-				procButtonItem=new ProcButtonItem();
-				procButtonItem.ProcButtonNum=_procButton.ProcButtonNum;
-				procButtonItem.CodeNum=_listCodeVisits[i].CodeNum;
-				procButtonItem.ItemOrder=i+1;//not i++, that would mess up the itteration.
-				ProcButtonItems.Insert(procButtonItem);
-				if(_listCodeVisits[i].Visit>0) {
-					listVisits.Add(new ProcButtonItemVisit { ProcButtonItemNum=procButtonItem.ProcButtonItemNum,Visit=_listCodeVisits[i].Visit });
-				}
-			}
-			ProcButtonItemVisits.InsertMany(listVisits);
+			List<long> listAutoCodeNums=new List<long>();
 			for(int i=0;i<listAutoCodes.SelectedIndices.Count;i++){
-				procButtonItem=new ProcButtonItem();
-				procButtonItem.ProcButtonNum=_procButton.ProcButtonNum;
-				procButtonItem.AutoCodeNum=_listAutoCodesShortDeep[listAutoCodes.SelectedIndices[i]].AutoCodeNum;
-				procButtonItem.ItemOrder=i+1;//not i++, that would mess up the itteration.
-				ProcButtonItems.Insert(procButtonItem);
+				listAutoCodeNums.Add(_listAutoCodesShortDeep[listAutoCodes.SelectedIndices[i]].AutoCodeNum);
+			}
+			if(!SetupListsL.TrySave(() => _procButtonEdit.Save(_listCodeVisits,listAutoCodeNums))) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}
