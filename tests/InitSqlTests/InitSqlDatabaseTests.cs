@@ -157,6 +157,11 @@ namespace InitSqlTests {
 		}
 
 		[TestMethod]
+		public void Badge_AsksForThePasswordToo() {
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT ValueString FROM preference WHERE PrefName='SecurityBadgesRequirePassword'"));
+		}
+
+		[TestMethod]
 		public void Admin_HasBlankPasswordThatMustBeSetAtFirstLogon() {
 			DataTable table=DataCore.GetTable("SELECT UserNum,Password,IsPasswordResetRequired,IsHidden FROM userod WHERE UserName='Admin'");
 			Assert.AreEqual(1,table.Rows.Count);

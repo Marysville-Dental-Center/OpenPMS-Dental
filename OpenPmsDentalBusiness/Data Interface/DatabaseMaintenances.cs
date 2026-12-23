@@ -11335,6 +11335,32 @@ namespace OpenPmsDentalBusiness {
 		//	return log;
 		//}
 
+		///<summary>Names the shown users without a password: a blank one signs nobody in but the first administrator of a database in which nobody has a password yet
+		///(Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache). Not the users of a Windows account while domain login is on. Nothing is changed: an administrator gives
+		///each a password.</summary>
+		[DbmMethodAttr]
+		public static string UserodWithoutPassword(bool verbose,DbmMode dbmMode) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			string log="";
+			long userNumFirstAdmin=Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache();
+			bool isDomainLoginOn=DomainLogin.IsEnabled();
+			DataTable table=Db.GetTable("SELECT UserNum,UserName,Password,DomainUser FROM userod WHERE IsHidden=0 ORDER BY UserName");
+			List<string> listUserNames=table.Select()
+				.Where(x => Authentication.IsNoPassword(x["Password"].ToString()) && PIn.Long(x["UserNum"].ToString())!=userNumFirstAdmin
+					&& !(isDomainLoginOn && x["DomainUser"].ToString()!=""))
+				.Select(x => x["UserName"].ToString()).ToList();
+			if(listUserNames.Count>0) {
+				log+=Lans.g("FormDatabaseMaintenance","Users who cannot log on because they have no password. In Setup, Security, give each one")+": "
+					+string.Join(", ",listUserNames)+"\r\n";
+			}
+			else if(verbose) {
+				log+=Lans.g("FormDatabaseMaintenance","Users without a password")+": 0\r\n";
+			}
+			return log;
+		}
+
 		///<summary>The first shown clinic a user is restricted to, for a query on userod. NULL when they have none.</summary>
 		private const string COMMAND_CLINIC_OF_USER="(SELECT MIN(clinic.ClinicNum) FROM userclinic INNER JOIN clinic ON clinic.ClinicNum=userclinic.ClinicNum "
 			+"WHERE userclinic.UserNum=userod.UserNum AND clinic.IsHidden=0)";

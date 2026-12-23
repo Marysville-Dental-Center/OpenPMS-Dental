@@ -164,8 +164,12 @@ namespace CentralManager {
 			UserCur.ProvNum=0;
 			UserCur.ClinicNum=0;
 			UserCur.ClinicIsRestricted=false;
+			string startPassword=null;
 			try{
 				if(UserCur.IsNew){
+					if(string.IsNullOrEmpty(_passwordTyped)) {
+						startPassword=StartPasswords.GiveTo(UserCur);
+					}
 					//also updates the user's UserNumCEMT to be the user's usernum.
 					long userNum=Userods.Insert(UserCur,listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList(),true);
 				}
@@ -190,6 +194,12 @@ namespace CentralManager {
 				return;
 			}
 			Cache.Refresh(InvalidType.Security);
+			if(startPassword!=null) {
+				using CodeBase.MsgBoxCopyPaste msgBoxCopyPaste=new CodeBase.MsgBoxCopyPaste(
+					StartPasswords.GetText(new List<(string,string)> { (UserCur.UserName,startPassword) }));
+				msgBoxCopyPaste.Text="Start Password";
+				msgBoxCopyPaste.ShowDialog();
+			}
 			DialogResult=DialogResult.OK;
 		}
 

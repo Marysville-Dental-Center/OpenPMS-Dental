@@ -51,7 +51,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>True when the stored text says that there is no password: nothing at all, or what PasswordContainer writes for a blank one.</summary>
-		private static bool IsNoPassword(string dbPassString) {
+		public static bool IsNoPassword(string dbPassString) {
+			Meth.NoCheckMiddleTierRole();
 			return string.IsNullOrEmpty(dbPassString) || dbPassString==new PasswordContainer(HashTypes.None,"","").ToString();
 		}
 

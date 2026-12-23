@@ -564,6 +564,7 @@ namespace OpenPmsDental{
 			if(!ReleaseDefaults_Save()) {//SREL-2: the provider's online scheduling defaults, sent before anything of the provider is saved
 				return;
 			}
+			string startPassword=null;
 			if(IsNew) {
 				long provNum=Providers.Insert(ProviderCur);
 				//Set the providerclinics to the new provider's ProvNum that was just retreived from the database.
@@ -571,7 +572,13 @@ namespace OpenPmsDental{
 				if(ProviderCur.IsInstructor) {
 					Userod userod=new Userod();
 					userod.UserName=textUserName.Text;
-					userod.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
+					if(textPassword.Text=="") {
+						startPassword=StartPasswords.GiveTo(userod);
+					}
+					else {
+						userod.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
+						userod.PasswordIsStrong=Userods.IsPasswordStrong(textPassword.Text)=="";
+					}
 					userod.ProvNum=provNum;
 					try {
 						Userods.Insert(userod,new List<long> { PrefC.GetLong(PrefName.SecurityGroupForInstructors) });
@@ -666,6 +673,9 @@ namespace OpenPmsDental{
 				if(ProviderClinicLinks.Sync(listProviderClinicLinksNew,_listProviderClinicLinks)) {
 					DataValid.SetInvalid(InvalidType.ProviderClinicLink);
 				}
+			}
+			if(startPassword!=null) {
+				StartPasswordL.Show(textUserName.Text,startPassword);
 			}
 			DialogResult = DialogResult.OK;
 		}

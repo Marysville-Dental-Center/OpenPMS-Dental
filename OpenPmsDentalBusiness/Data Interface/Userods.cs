@@ -21,16 +21,17 @@ namespace OpenPmsDentalBusiness {
 	public class Userods {
 		#region Get Methods
 
-		///<summary>Returns the UserNum of the first non-hidden admin user if they have no password set.
+		///<summary>The one user a blank password signs in: the UserNum of the first non-hidden admin user if they have no password set and no other
+		///non-hidden user has one either, as in a new database.
 		///It is very important to order by UserName in order to preserve old behavior of only considering the first Admin user we come across.
 		///This method does not simply return the first admin user with no password.  It is explicit in only considering the FIRST admin user.
-		///Returns 0 if there are no admin users or the first admin user found has a password set.</summary>
+		///Returns 0 if there are no admin users, the first admin user found has a password set, or another user has one.</summary>
 		public static long GetFirstSecurityAdminUserNumNoPasswordNoCache() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
 			}
 			//The query will order by UserName in order to preserve old behavior (mimics the cache).
-			string command=@"SELECT userod.UserNum,CASE WHEN COALESCE(userod.Password,'')='' THEN 0 ELSE 1 END HasPassword 
+			string command=@"SELECT userod.UserNum,userod.Password 
 				FROM userod
 				INNER JOIN usergroupattach ON userod.UserNum=usergroupattach.UserNum
 				INNER JOIN grouppermission ON usergroupattach.UserGroupNum=grouppermission.UserGroupNum 
@@ -41,7 +42,9 @@ namespace OpenPmsDentalBusiness {
 				LIMIT 1";
 			DataTable table=Db.GetTable(command);
 			long userNumAdminNoPass=0;
-			if(table!=null && table.Rows.Count > 0 && table.Rows[0]["HasPassword"].ToString()=="0") {
+			if(table!=null && table.Rows.Count > 0 && Authentication.IsNoPassword(table.Rows[0]["Password"].ToString())
+				&& Db.GetListString("SELECT Password FROM userod WHERE IsHidden=0").TrueForAll(x => Authentication.IsNoPassword(x)))
+			{
 				//The first admin user in the database does NOT have a password set.  Return their UserNum.
 				userNumAdminNoPass=PIn.Long(table.Rows[0]["UserNum"].ToString());
 			}
@@ -371,15 +374,29 @@ namespace OpenPmsDentalBusiness {
 			return GetFirstOrDefault(x => x.EmployeeNum==employeeNum);
 		}
 
-		///<summary>Gets the users who are not hidden and have the badgeId passed in. Expecting int with 4 digits or less. More than one means that the badge
-		///says nothing about who holds it.  UserLogOn.CheckBadge decides who signs in.  "0" is no badge.</summary>
+		///<summary>Gets the users who are not hidden and have the badge number passed in, the whole number but for leading zeros (UserLogOn.GetBadgeCompared). More
+		///than one means that the badge says nothing about who holds it.  UserLogOn.CheckBadge decides who signs in.</summary>
 		public static List<Userod> GetUsersByBadgeId(string badgeId) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Userod>>(MethodBase.GetCurrentMethod(),badgeId);
 			}
-			string command="SELECT * FROM userod WHERE IsHidden=0 AND BadgeId NOT IN ('','0') AND BadgeId = RIGHT('"+POut.String(badgeId)+"', LENGTH(BadgeId))";
-			//Example BadgeId in db="123". Select compares "123" with RIGHT('00000123',3)
-			return Crud.UserodCrud.TableToList(Db.GetTable(command));
+			string badgeCompared=UserLogOn.GetBadgeCompared(badgeId);
+			if(badgeCompared=="") {
+				return new List<Userod>();
+			}
+			string command="SELECT * FROM userod WHERE IsHidden=0 AND BadgeId!=''";
+			return Crud.UserodCrud.TableToList(Db.GetTable(command)).FindAll(x => UserLogOn.GetBadgeCompared(x.BadgeId)==badgeCompared);
+		}
+
+		///<summary>True when a user who is not hidden has only the last digits of the badge number passed in, so that the log on window can say what to correct.
+		///</summary>
+		public static bool HasUserWithEndOfBadgeId(string badgeId) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),badgeId);
+			}
+			string badgeCompared=UserLogOn.GetBadgeCompared(badgeId);
+			return Db.GetListString("SELECT BadgeId FROM userod WHERE IsHidden=0 AND BadgeId!=''").Select(x => UserLogOn.GetBadgeCompared(x))
+				.Any(x => x!="" && x!=badgeCompared && badgeCompared.EndsWith(x,StringComparison.Ordinal));
 		}
 
 		///<summary>Returns all users that are associated to the employee passed in.  Returns empty list if no matches found.</summary>
@@ -516,6 +533,12 @@ namespace OpenPmsDentalBusiness {
 				return null;
 			}
 			bool isPasswordValid=Authentication.CheckPassword(userodDb,plaintext,isEcw);
+			if(isPasswordValid && Authentication.IsNoPassword(userodDb.Password) && !IsBlankPasswordAccepted(userodDb)) {
+				if(hasExceptions) {
+					throw new ApplicationException(Lans.g("Userods","This user has no password yet and cannot log on with a blank one. Ask your security admin for a password."));
+				}
+				return null;
+			}
 			Userod userodNew=userodDb.Copy();
 			ApplyLogOnAttempt(userodNew,isPasswordValid,dateTimeNowDb);
 			//Synchronize the database with the results of the log in attempt above
@@ -535,6 +558,12 @@ namespace OpenPmsDentalBusiness {
 				throw new ODException(Lans.g("Userods","Invalid username or password."),ODException.ErrorCodes.CheckUserAndPasswordFailed);
 			}
 			return null;
+		}
+
+		///<summary>A blank password signs in the first administrator of a database in which nobody has a password yet, so that a new database can be opened; never
+		///over the Middle Tier.</summary>
+		private static bool IsBlankPasswordAccepted(Userod userod) {
+			return RemotingClient.MiddleTierRole!=MiddleTierRole.ServerMT && GetFirstSecurityAdminUserNumNoPasswordNoCache()==userod.UserNum;
 		}
 
 		///<summary>True when the user has failed to log on 5 or more times and the last failure was less than 5 minutes before dateTimeNow.
@@ -860,6 +889,8 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			UserodCrud.UpdateCemt(userod);
+			//Goes with the password: who must change it in the Central Manager cannot log on here with the old one meanwhile (UserLogOn.ResetPasswordIfRequired).
+			Db.NonQ("UPDATE userod SET IsPasswordResetRequired="+POut.Bool(userod.IsPasswordResetRequired)+" WHERE UserNumCEMT="+POut.Long(userod.UserNumCEMT));
 		}
 
 		///<summary>DEPRICATED DO NOT USE. Use OpenPmsDentalBusiness.Authentication class instead.  For middle tier backward-compatability only.</summary>
@@ -875,6 +906,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,passwordContainer,isPasswordStrong,includeCEMT,isResetDone);
 				return;
+			}
+			if(Authentication.IsNoPassword(passwordContainer.ToString())) {
+				throw new ApplicationException(Lans.g("Userods","Password may not be blank."));
 			}
 			List<UserGroup> listUserGroups=userod.GetGroups(includeCEMT);
 			if(listUserGroups.Count < 1) {
@@ -1065,7 +1099,9 @@ namespace OpenPmsDentalBusiness {
 		/// <param name="userName"></param>
 		/// <param name="isForCemt">When true newly inserted user.UserNumCEMT will be set to the user.UserNum</param>
 		/// <returns></returns>
-		public static Userod CopyUser(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,string userName=null,bool isForCemt=false) {
+		public static Userod CopyUser(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,string userName=null,bool isForCemt=false,
+			bool isPasswordResetRequired=false)
+		{
 			if(!TryGetUniqueUsername(userName??(userod.UserName+"(Copy)"),0,false,isForCemt,out string uniqueUserName)) {
 					return null;
 			}
@@ -1074,6 +1110,7 @@ namespace OpenPmsDentalBusiness {
 			userodCopy.UserName=uniqueUserName;
 			userodCopy.SetPassword(passwordContainer);
 			userodCopy.PasswordIsStrong=isPasswordStrong;
+			userodCopy.IsPasswordResetRequired=isPasswordResetRequired;
 			userodCopy.ClinicIsRestricted=userod.ClinicIsRestricted;
 			userodCopy.ClinicNum=userod.ClinicNum;
 			//Insert also validates the user.

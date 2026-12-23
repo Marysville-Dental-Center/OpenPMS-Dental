@@ -224,8 +224,14 @@ namespace CentralManager{
 					return;
 				}
 				Userods.SetIsCacheAllowed(true);
+				Userod userodBefore=Security.CurUser;
 				Security.CurUser=selectedUser.Copy();
 				Security.PasswordTyped=textPassword.Text;
+				if(!CentralPasswordReset.Run()) {
+					Security.CurUser=userodBefore;
+					Userods.SetIsCacheAllowed(false);
+					return;
+				}
 			}
 			//if(RemotingClient.RemotingRole==RemotingRole.ClientWeb){//Not sure we need this when connecting to CEMT, but not sure enough to delete.
 			//	string password=textPassword.Text;

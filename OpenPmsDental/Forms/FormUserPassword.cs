@@ -13,6 +13,8 @@ namespace OpenPmsDental{
 		public bool IsPasswordStrong;
 		public string PasswordTyped;
 		public PasswordContainer PasswordContainer_;
+		///<summary>In the security windows: no password was typed, and the user shall get a start password (StartPasswords). The caller makes it.</summary>
+		public bool IsStartPassword;
 		private bool _isPasswordReset;
 		private bool _isCopiedUser;
 
@@ -69,6 +71,17 @@ namespace OpenPmsDental{
 				&& !Authentication.CheckPassword(Security.CurUser,textCurrent.Text))
 			{
 				MsgBox.Show(this,"Current password incorrect.");
+				return;
+			}
+			if(string.IsNullOrWhiteSpace(textPassword.Text)) {
+				if(!IsInSecurityWindow) {
+					MsgBox.Show(this,"Password may not be blank.");
+					return;
+				}
+				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"No password was typed. Make a start password for this user? It is shown once, and the user must change it at the first log on.")) {
+					IsStartPassword=true;
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			string explanation=Userods.IsPasswordStrong(textPassword.Text);

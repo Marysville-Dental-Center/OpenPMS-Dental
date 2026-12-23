@@ -23,6 +23,10 @@ namespace OpenPmsDental{
 		private List<Clinic> _listClinics;
 		///<summary>The password that was entered in FormUserPassword.</summary>
 		private string _passwordTyped;
+		///<summary>Save gives the user a start password: chosen with the password button, or a new user without a typed one.</summary>
+		private bool _isStartPassword;
+		///<summary>Fills the badge box when a card is swiped in it.</summary>
+		private readonly BadgeSwipe _badgeSwipe=new BadgeSwipe();
 		///<summary>The alert categories that are available to be selected. Some alert types will not be displayed if this is not OD HQ.</summary>
 		private List<AlertCategory> _listAlertCategories;
 		///<summary>The UserOdPref for DoseSpot User ID.</summary>
@@ -46,6 +50,17 @@ namespace OpenPmsDental{
 			_userodOld=userod.Copy();
 			_isFromAddUser=isFromAddUser;
 			_isFromCentralUserEdit=isFromCentralUserEdit;
+			textBadgeId.KeyPress+=textBadgeId_KeyPress;
+		}
+
+		private void textBadgeId_KeyPress(object sender,KeyPressEventArgs e) {
+			string number=_badgeSwipe.Add(e.KeyChar);
+			if(number==null) {
+				return;
+			}
+			textBadgeId.Text=number;//in place of what was in the box
+			textBadgeId.SelectionStart=number.Length;
+			e.Handled=true;
 		}
 
 		private void FormUserEdit_Load(object sender, System.EventArgs e) {
@@ -271,6 +286,12 @@ namespace OpenPmsDental{
 			if(formUserPassword.DialogResult==DialogResult.Cancel){
 				return;
 			}
+			_isStartPassword=formUserPassword.IsStartPassword;
+			if(_isStartPassword) {
+				checkRequireReset.Checked=true;
+				butPassword.Text=Lan.g(this,"Change Password");
+				return;
+			}
 			UserodCur.SetPassword(formUserPassword.PasswordContainer_);
 			UserodCur.PasswordIsStrong=formUserPassword.IsPasswordStrong;
 			_passwordTyped=formUserPassword.PasswordTyped;
@@ -347,10 +368,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"User Name cannot end with white space.");
 				return;
 			}
-			if(!_isFromAddUser && IsNew && PrefC.GetBool(PrefName.PasswordsMustBeStrong) && string.IsNullOrWhiteSpace(_passwordTyped)) {
-				MsgBox.Show(this,"Password may not be blank when the strong password feature is turned on.");
-				return;
-			}
+
 			if(PrefC.HasClinicsEnabled && listClinic.SelectedIndex==-1) {
 				MsgBox.Show(this,"This user does not have a User Default Clinic set.  Please choose one to continue.");
 				return;
@@ -434,6 +452,10 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 					return;
 				}
 			}
+			string startPassword=null;
+			if(_isStartPassword || (IsNew && _passwordTyped==null)) {
+				startPassword=StartPasswords.GiveTo(UserodCur);//must be changed at the first log on, whatever the box says
+			}
 			if(IsNew) {
 				try {
 					Userods.Insert(UserodCur,listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList());
@@ -476,7 +498,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 				if(UserodCur.IsHidden!=_userodOld.IsHidden) {
 					AccessLog.UserHiddenOrShown(UserodCur.UserName,UserodCur.IsHidden);
 				}
-				if(_passwordTyped!=null) {
+				if(_passwordTyped!=null || startPassword!=null) {
 					AccessLog.PasswordChanged(UserodCur.UserName);
 				}
 				//Log changes to the User's UserGroups.
@@ -566,6 +588,9 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			isUserOdPrefCacheInvalid|=UserOdPrefs.Sync(_listUserOdPrefsDoseSpotNew,_listUserOdPrefsDoseSpotOld);
 			if(isUserOdPrefCacheInvalid) {
 				DataValid.SetInvalid(InvalidType.UserOdPrefs);
+			}
+			if(startPassword!=null) {
+				StartPasswordL.Show(UserodCur.UserName,startPassword);
 			}
 			DialogResult=DialogResult.OK;
 		}

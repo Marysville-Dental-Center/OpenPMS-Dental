@@ -76,9 +76,17 @@ namespace OpenPmsDental {
 			if(formUserPassword.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			Userod userodNew=Userods.CopyUser(userod,formUserPassword.PasswordContainer_,formUserPassword.IsPasswordStrong,newUserName);
+			string startPassword=null;
+			if(formUserPassword.IsStartPassword) {
+				startPassword=StartPasswords.Create();
+			}
+			Userod userodNew=Userods.CopyUser(userod,startPassword==null ? formUserPassword.PasswordContainer_ : StartPasswords.GetContainer(startPassword),
+				formUserPassword.IsPasswordStrong || startPassword!=null,newUserName,isPasswordResetRequired:startPassword!=null);
 			if(userodNew!=null) {
 				AccessLog.UserCopied(userodNew.UserName,userod.UserName);
+				if(startPassword!=null) {
+					StartPasswordL.Show(userodNew.UserName,startPassword);
+				}
 			}
 			DataValid.SetInvalid(InvalidType.Security,InvalidType.UserClinics);//Must be called after Userods.CopyUser(...)
 			userControlSecurityUserGroup.FillGridUsers();

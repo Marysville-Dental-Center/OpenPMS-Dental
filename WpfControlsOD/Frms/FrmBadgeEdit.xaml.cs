@@ -21,11 +21,27 @@ namespace OpenPmsDental {
 	public partial class FrmBadgeEdit:FrmODBase {
 		///<summary></summary>
 		public Userod UserodCur;
+		///<summary>Fills the box when a card is swiped in it.</summary>
+		private readonly BadgeSwipe _badgeSwipe=new BadgeSwipe();
 
 		///<summary></summary>
 		public FrmBadgeEdit() {
 			InitializeComponent();
 			Load+=FrmBadgeEdit_Load;
+			textBadgeID.PreviewTextInput+=textBadgeID_PreviewTextInput;
+		}
+
+		private void textBadgeID_PreviewTextInput(object sender,TextCompositionEventArgs e) {
+			string number=null;
+			for(int i=0;i<e.Text.Length;i++) {
+				number=_badgeSwipe.Add(e.Text[i]);
+			}
+			if(number==null) {
+				return;
+			}
+			textBadgeID.Text=number;//in place of what was in the box
+			textBadgeID.Select(number.Length,0);
+			e.Handled=true;
 		}
 
 		private void FrmBadgeEdit_Load(object sender,EventArgs e) {

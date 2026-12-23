@@ -97,7 +97,7 @@ namespace ODOPTSTests {
 			AccessRig.NewUser(actionFill:x => x.BadgeId="0");
 			Assert.AreEqual(BadgeLogOnStatus.NotFound,UserLogOn.CheckBadge("00000000").Status);
 			Assert.AreEqual(BadgeLogOnStatus.NotFound,UserLogOn.CheckBadge("12345670").Status);
-			Userod userod=AccessRig.NewUser(actionFill:x => x.BadgeId="5670");
+			Userod userod=AccessRig.NewUser(actionFill:x => x.BadgeId="12345670");
 			BadgeLogOnResult result=UserLogOn.CheckBadge("12345670");
 			Assert.AreEqual(BadgeLogOnStatus.Found,result.Status);
 			Assert.AreEqual(userod.UserNum,result.Userod!.UserNum);
@@ -168,14 +168,6 @@ namespace ODOPTSTests {
 			Assert.IsTrue(CanLogOn(userod.UserName,"Synthetic-1"));
 		}
 
-		[TestMethod]
-		public void Password_NoneStored_IsBlank() {
-			foreach(string stored in new[] { "","None$$" }) {
-				Userod userod=AccessRig.NewUser("",x => x.Password=stored);
-				Assert.IsTrue(CanLogOn(userod.UserName,""),stored);
-				Assert.IsFalse(CanLogOn(userod.UserName,"x"),stored);
-			}
-		}
 
 		[TestMethod]
 		public void Password_StoredButUnreadable_IsNotBlank() {

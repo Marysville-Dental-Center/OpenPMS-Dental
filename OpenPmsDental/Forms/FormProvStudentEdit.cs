@@ -118,6 +118,16 @@ namespace OpenPmsDental {
 			ProviderStudent.Abbr=textAbbr.Text;
 			ProviderStudent.SchoolClassNum=_listSchoolClasses[comboClass.SelectedIndex].SchoolClassNum;
 			Userod userodNew=new Userod();
+			string startPassword=null;
+			if(ProviderStudent.IsNew) {
+				if(textPassword.Text=="") {
+					startPassword=StartPasswords.GiveTo(userodNew);
+				}
+				else {
+					userodNew.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
+					userodNew.PasswordIsStrong=Userods.IsPasswordStrong(textPassword.Text)=="";
+				}
+			}
 			bool isAutoUserName=true;
 			if(!ProviderStudent.IsNew || _autoUserName.ToString()!=textUserName.Text) {
 				isAutoUserName=false;
@@ -139,9 +149,11 @@ namespace OpenPmsDental {
 					return;
 				}
 				userodNew.UserName=_autoUserName.ToString();
-				userodNew.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
 				userodNew.ProvNum=provNum;
 				Userods.Insert(userodNew,new List<long> { PrefC.GetLong(PrefName.SecurityGroupForStudents) });
+				if(startPassword!=null) {
+					StartPasswordL.Show(userodNew.UserName,startPassword);
+				}
 				DialogResult=DialogResult.OK;
 				return;
 			}
@@ -152,7 +164,6 @@ namespace OpenPmsDental {
 				}
 				long provNum=Providers.Insert(ProviderStudent);
 				userodNew.UserName=textUserName.Text;
-				userodNew.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
 				userodNew.ProvNum=provNum;
 				try{
 					Userods.Insert(userodNew,new List<long> { PrefC.GetLong(PrefName.SecurityGroupForStudents) });//Performs validation
@@ -163,6 +174,9 @@ namespace OpenPmsDental {
 					}
 					MessageBox.Show(ex.Message);
 					return;
+				}
+				if(startPassword!=null) {
+					StartPasswordL.Show(userodNew.UserName,startPassword);
 				}
 				DialogResult=DialogResult.OK;
 				return;

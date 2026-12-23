@@ -225,7 +225,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			Userods.SetIsCacheAllowed(true);
-			return true;
+			return CentralPasswordReset.Run();
 		}
 
 		private void butOK_Click(object sender,System.EventArgs e) {

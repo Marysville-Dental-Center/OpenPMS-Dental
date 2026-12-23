@@ -708,6 +708,19 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select at least one User Group first.");
 				return;
 			}
+			List<(string userName,string password)> listPasswords=new List<(string,string)>();
+			try {
+				CreateUsers(listPasswords);
+			}
+			finally {//also for those made before one failed: nobody else knows their passwords
+				_hasChanged=true;
+				StartPasswordL.Show(listPasswords);
+			}
+			FillGrid();
+		}
+
+		///<summary>Makes a user with a start password for each selected provider, and stops at one that cannot be made. Those made are in listPasswords.</summary>
+		private void CreateUsers(List<(string userName,string password)> listPasswords) {
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
 				Provider provider=(Provider)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag;
 				Userod userod=new Userod();
@@ -715,21 +728,18 @@ namespace OpenPmsDental{
 				userod.UserName=GetUniqueUserName(provider.LName,provider.FName);
 				if(userod.UserName.TrimEnd()!=userod.UserName) {
 					MsgBox.Show(this,"User Name cannot end with white space.");
-					_hasChanged=true;
 					return;
 				}
-				userod.SetPassword(Authentication.GenerateLoginDetailsSHA512(userod.UserName));
+				string startPassword=StartPasswords.GiveTo(userod);
 				try{
 					Userods.Insert(userod,comboUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList());
 				}
 				catch(ApplicationException ex){
 					MessageBox.Show(ex.Message);
-					_hasChanged=true;
 					return;
 				}
+				listPasswords.Add((userod.UserName,startPassword));
 			}
-			_hasChanged=true;
-			FillGrid();
 		}
 
 		private string GetUniqueUserName(string lname,string fname){

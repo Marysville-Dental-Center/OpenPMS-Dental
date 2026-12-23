@@ -1144,7 +1144,7 @@ namespace OpenPmsDental{
 						}
 					}
 					//Can't use Userods.CheckPassword, because we only have the hashed password.
-					if(passHash!=userod.PasswordHash || !Programs.UsingEcwTightOrFullMode()) {//password not accepted or not using eCW
+					if(passHash=="" || passHash!=userod.PasswordHash || !Programs.UsingEcwTightOrFullMode()) {//password not accepted, none passed in, or not using eCW
 						//So present logon screen
 						ShowLogOn();
 						if(Security.CurUser==null) {
@@ -6807,6 +6807,9 @@ namespace OpenPmsDental{
 					Application.Exit();
 					return;
 				}
+				if(!CheckForPasswordReset()) {
+					return;
+				}
 				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on via command line."));
 			}
 			#endregion
@@ -6941,7 +6944,10 @@ namespace OpenPmsDental{
 				passwordTyped=newPassword?.Typed;
 				return newPassword;
 			},out string message);
-			if(passwordResetStatus==PasswordResetStatus.Cancelled) {
+			if(passwordResetStatus==PasswordResetStatus.ChangeInCentralManager) {
+				MessageBox.Show(message);
+			}
+			if(passwordResetStatus==PasswordResetStatus.Cancelled || passwordResetStatus==PasswordResetStatus.ChangeInCentralManager) {
 				CloseOpenForms(isForceClose:true);//as when the log on window is cancelled, so that no other window can keep the program open
 				Security.CurUser=null;
 				Security.IsUserLoggedIn=false;

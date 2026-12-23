@@ -126,7 +126,7 @@ namespace OpenPmsDental {
 			this.labelBadgeInstruction.Name = "labelBadgeInstruction";
 			this.labelBadgeInstruction.Size = new System.Drawing.Size(88, 23);
 			this.labelBadgeInstruction.TabIndex = 270;
-			this.labelBadgeInstruction.Text = "8 digits or less";
+			this.labelBadgeInstruction.Text = "Swipe the card";
 			this.labelBadgeInstruction.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// textBadgeId
