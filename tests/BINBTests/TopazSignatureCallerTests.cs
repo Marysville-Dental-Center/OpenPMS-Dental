@@ -134,10 +134,10 @@ namespace BINBTests {
 			}
 			Assert.AreEqual(5,countCalls,"Five calls (update this test if that changed).");
 			//SaveToDb reads the signature before it writes; every caller catches its failure or put the signature in first.
-			string textSaveToDb=GetMethodText(source,"private void SaveToDb(bool isSignatureInDict=false){");
-			AssertBefore(textSaveToDb,"SaveSignatureToDict(gridMain.SelectedCell.Y);",new[] { "OrthoCharts.Sync(","OrthoChartRows.Sync(" },"FormOrthoChart.SaveToDb");
+			string textSaveToDb=GetMethodText(source,"private void SaveToDb(bool isSignatureInDict=false,bool isTakenOver=false){");
+			AssertBefore(textSaveToDb,"SaveSignatureToDict(gridMain.SelectedCell.Y);",new[] { "OrthoSaves.SaveChart(","OrthoCharts.Sync(","OrthoChartRows.Sync(" },"FormOrthoChart.SaveToDb");
 			int countSaves=0;
-			foreach(Match match in Regex.Matches(source,@"\n\t+SaveToDb\([^)]*\);")) {
+			foreach(Match match in Regex.Matches(source,@"\n\t+(?:if\(!ClinicalL\.TrySave\(\(\) => )?SaveToDb\([^)]*\)")) {
 				countSaves++;
 				if(match.Value.Contains("isSignatureInDict:true")) {
 					continue;
@@ -147,7 +147,7 @@ namespace BINBTests {
 			Assert.AreEqual(3,countSaves,"The lock timer, OK and FormClosing (update this test if that changed).");
 			string textOk=GetMethodText(source,"private void butSave_Click(object sender,EventArgs e) {");
 			AssertInHelperTry(textOk,"SaveSignatureToDict(gridMain.SelectedCell.Y);","return;","FormOrthoChart.butSave_Click");
-			AssertBefore(textOk,"SaveSignatureToDict(gridMain.SelectedCell.Y);",new[] { "FreeLock();","SaveToDb(isSignatureInDict:true);" },
+			AssertBefore(textOk,"SaveSignatureToDict(gridMain.SelectedCell.Y);",new[] { "FreeLock();","SaveToDb(isSignatureInDict:true)" },
 				"FormOrthoChart.butSave_Click");
 		}
 

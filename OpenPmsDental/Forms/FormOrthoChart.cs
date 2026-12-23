@@ -293,13 +293,13 @@ namespace OpenPmsDental {
 			try {
 				SaveToDb(isTakenOver:true);//so that other user can see our changes.
 			}
-			catch(ApiException ex) {//MA-ROUTE-CHART: refused, or the API is away
-				errorTopaz=SetupListsL.GetText(ex);
-			}
 			catch(Helper32Exception ex) {
 				//S3a-14g: a Topaz signature the 32-bit helper lost: nothing was written (SaveToDb reads the signature first). Told below, once the
 				//window shows the other user's data, so that the next tick does not run into the same message while it is open.
 				errorTopaz=ex.Message;
+			}
+			catch(ApiException ex) {//MA-ROUTE-CHART: refused, or the API is away
+				errorTopaz=SetupListsL.GetText(ex);
 			}
 			//Remember that the above changes can happen up to 4 seconds after the other user took control
 			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);

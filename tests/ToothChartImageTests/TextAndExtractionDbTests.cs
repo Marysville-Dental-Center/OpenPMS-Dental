@@ -310,7 +310,8 @@ namespace ToothChartImageTests {
 			StringAssert.Contains(handler,
 				"ToothInitial toothInitial=Pd.ListToothInitials.Find(x => x.ToothInitialNum==e.ToothInitialNum && x.InitialType==ToothInitialType.Text);");
 			StringAssert.Contains(handler,"ToothChartRelay.MoveTextLabel(toothInitial,e.Location);");
-			StringAssert.Contains(handler,"ToothInitials.Update(toothInitial);");
+			StringAssert.Contains(handler,"ToothInitial toothInitialOld=toothInitial.Copy();");
+			StringAssert.Contains(handler,"ToothInitials.Update(toothInitial,toothInitialOld)");
 			StringAssert.Contains(handler,"FillToothChart(retainSelection:true);");
 			Assert.IsTrue(handler.IndexOf("ToothChartRelay.MoveTextLabel(")<handler.IndexOf("ToothInitials.Update(")
 				&& handler.IndexOf("ToothInitials.Update(")<handler.IndexOf("FillToothChart("),"Move, save, then refill, as the copy does.");
@@ -361,8 +362,9 @@ namespace ToothChartImageTests {
 					relay.TextMoved+=(sender,e) => {
 						ToothInitial toothInitial=listToothInitials.Find(x => x.ToothInitialNum==e.ToothInitialNum && x.InitialType==ToothInitialType.Text);
 						Assert.IsNotNull(toothInitial);
+						ToothInitial toothInitialOld=toothInitial.Copy();
 						ToothChartRelay.MoveTextLabel(toothInitial,e.Location);
-						ToothInitials.Update(toothInitial);
+						ToothInitials.Update(toothInitial,toothInitialOld);
 						actionRefill();
 					};
 					actionRefill();

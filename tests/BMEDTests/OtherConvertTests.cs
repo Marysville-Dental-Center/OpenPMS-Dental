@@ -307,7 +307,7 @@ namespace BMEDTests {
 			string designer=BMedDb.ReadRepoFile("OpenPmsDental","Forms","FormAllergyEdit.designer.cs");
 			StringAssert.Contains(source,"if(OtherEntryConverts.IsOtherAllergy(AllergyCur)) {");
 			StringAssert.Contains(source,"OtherEntryConverts.GetPatientEnteredText(_textOtherEntered)");
-			StringAssert.Contains(source,"OtherEntryConvertL.ConvertOtherAllergy(allergy,_textOtherEntered,checkKeepOtherText.Checked)");
+			StringAssert.Contains(source,"OtherEntryConvertL.ConvertOtherAllergy(allergy,_textOtherEntered,checkKeepOtherText.Checked,AllergyCur)");
 			StringAssert.Contains(designer,"this.checkKeepOtherText.Text = \"Keep entered text as reaction\";");
 			Assert.IsFalse(designer.Contains("this.checkKeepOtherText.Checked = true"),"Cleared by default.");
 		}
@@ -317,7 +317,7 @@ namespace BMEDTests {
 			string source=BMedDb.ReadRepoFile("WpfControlsOD","Frms","FrmDiseaseEdit.xaml.cs");
 			string xaml=BMedDb.ReadRepoFile("WpfControlsOD","Frms","FrmDiseaseEdit.xaml");
 			StringAssert.Contains(source,"if(!IsNew && OtherEntryConverts.IsOtherProblem(_disease)) {");
-			StringAssert.Contains(source,"OtherEntryConvertL.ConvertOtherProblem(disease,_textOtherEntered,checkKeepOtherText.Checked==true)");
+			StringAssert.Contains(source,"OtherEntryConvertL.ConvertOtherProblem(disease,_textOtherEntered,checkKeepOtherText.Checked==true,_disease)");
 			StringAssert.Contains(xaml,"x:Name=\"butConvertOther\"");
 			StringAssert.Contains(xaml,"Click=\"butConvertOther_Click\"");
 		}
