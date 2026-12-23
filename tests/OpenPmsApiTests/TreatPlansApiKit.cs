@@ -79,7 +79,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public void Store(B.TreatPlan treatPlan) {
-			Api.Documents[PathOf(treatPlan.TreatPlanNum)]=ApiRowValues.ToJson(TreatPlanTables.TreatPlan,treatPlan);
+			Api.Documents[PathOf(treatPlan.TreatPlanNum)]=ApiRowValues.ToJson(ApiRowTables.Get<B.TreatPlan>(),treatPlan);
 		}
 
 		public void Change(string column,JsonNode? value) {
@@ -87,7 +87,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public B.TreatPlan GetStored(long treatPlanNum=PLAN) {
-			return TreatPlanCalls.ToPlan(Api.Documents[PathOf(treatPlanNum)],TreatPlanTables.TreatPlan.Get!);
+			return TreatPlanCalls.ToPlan(Api.Documents[PathOf(treatPlanNum)],ApiRowTables.Get<B.TreatPlan>().Get!);
 		}
 
 		///<summary>Serves an operation on a plan: the columns sent are stored, and what action does beside them.</summary>
@@ -109,7 +109,7 @@ namespace OpenPmsApi.Tests {
 		public void ServeNewPlan(ApiOperation apiOperation,B.TreatPlanStatus treatPlanStatus,Action<FakeSetupListsApi.Call,JsonObject> action) {
 			Api.Serve(apiOperation,call => {
 				long key=Api.NextKey();
-				JsonObject jsonObject=ApiRowValues.ToJson(TreatPlanTables.TreatPlan,MakePlan(treatPlanStatus,x => x.TreatPlanNum=key));
+				JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<B.TreatPlan>(),MakePlan(treatPlanStatus,x => x.TreatPlanNum=key));
 				action(call,jsonObject);
 				Api.Documents[PathOf(key)]=jsonObject;
 				return jsonObject.DeepClone();
@@ -125,12 +125,16 @@ namespace OpenPmsApi.Tests {
 		///<summary>What the patient's choice and the copy left undone in the next signing.</summary>
 		public string? ChoiceProblem { get; set; }
 		public string? ArchiveProblem { get; set; }
+		///<summary>The two signers' headers of each signing.</summary>
+		public List<(string signer,string signer2)> ListSignersSeen { get; }=new List<(string,string)>();
 		public static readonly DateTime DateSignedNow=new DateTime(2026,12,23,9,30,0);
 
 		public void ServeSign() {
 			ServePlan(ApiOperations.SignTreatPlan,(call,jsonObject) => {
 				B.TreatPlan treatPlan=TreatPlanCalls.ToPlan(jsonObject,ApiOperations.SignTreatPlan);
 				string keyDataOld=KeyData(treatPlan,ListRows);
+				RecordedRequest recordedRequest=Server.GetRequests().Last();
+				ListSignersSeen.Add((recordedRequest.GetHeader("Openpms-Signer"),recordedRequest.GetHeader("Openpms-Signer2")));
 				if(call.Body["ExpectedKeyText"] is JsonNode jsonNodeKey && (string?)jsonNodeKey!=Convert.ToBase64String(CipherKey(keyDataOld))) {
 					throw new FakeSetupListsApi.Refusal(409,"plan_changed","The plan is not as it was read",
 						x => x["detail"]="This treatment plan was changed by someone else while it was open here, so it was not signed.");
@@ -162,7 +166,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static void SetDate(JsonObject jsonObject,string column,JsonObject? box,string signature) {
-			if(box!=null && (box["Strokes"]!=null || box["Digital"]!=null || box["Topaz"]!=null || box["Clear"]!=null)) {
+			if(box!=null && (box["Strokes"]!=null || box["Digital"]!=null || (box["Topaz"]!=null && box["Topaz"]!["StoredAgain"]==null) || box["Clear"]!=null)) {
 				jsonObject[column]=signature=="" ? null
 					: JsonValue.Create(OpenPmsDentalBusiness.Api.Email.ApiEmail.ToDateTimeOffset(DateSignedNow)!.Value.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture));
 			}
@@ -173,13 +177,17 @@ namespace OpenPmsApi.Tests {
 				return "";
 			}
 			if(box?["Topaz"] is JsonObject jsonObjectTopaz) {
+				if(jsonObjectTopaz["StoredAgain"]!=null && !SignatureBoxWrapper.IsTopazShaped(stored)) {
+					throw new FakeSetupListsApi.Refusal(400,"validation_failed","The box has no signature of a signature pad");
+				}
 				if((string?)jsonObjectTopaz["KeyText"]!=Convert.ToBase64String(CipherKey(keyDataNew))) {
 					throw new FakeSetupListsApi.Refusal(409,"plan_changed","The plan is not as it was read");
 				}
 				return (string)jsonObjectTopaz["Signature"]!;
 			}
 			if(box?["Digital"]!=null) {
-				return Encrypt(CipherKey(keyDataNew),Electronic("Digitally Signed by Example (UserNum:7)\r\nDate Signed: 12/23/2026 9:30:00 AM"));
+				return Encrypt(CipherKey(keyDataNew),Electronic("Digitally Signed by Example (UserNum:7)\r\nDate Signed: "
+					+box["DigitalAt"]!.GetValue<string>()));
 			}
 			if(box?["Strokes"] is JsonArray jsonArray) {
 				return Encrypt(CipherKey(keyDataNew),Points(jsonArray,(double)box["BoxWidth"]!,(double)box["BoxHeight"]!));

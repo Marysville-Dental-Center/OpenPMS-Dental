@@ -91,10 +91,15 @@ namespace OpenPmsDental{
 
 		private void butDelete_Click(object sender, System.EventArgs e) {
 			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API writes the log line
-				if(TreatPlansL.TrySave(this,() => ProcTPs.Delete(ProcTPCur))) {
-					ProcTPCur=null;
-					DialogResult=DialogResult.OK;
+				bool isSent=false;
+				if(!TreatPlansL.TrySave(this,() => isSent=TreatPlanSaves.DeleteRow(ProcTPCur))) {
+					return;
 				}
+				if(!isSent) {//gone already: logged all the same, as below
+					SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,ProcTPCur.PatNum,"Delete tp proc: "+ProcTPCur.Descript);
+				}
+				ProcTPCur=null;
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			ProcTPs.Delete(ProcTPCur);
@@ -139,9 +144,14 @@ namespace OpenPmsDental{
 				ProcTPCur.FeeAllowed=PIn.Double(textFeeAllowed.Text);
 			}
 			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API writes the log lines
-				if(TreatPlansL.TrySave(this,() => TreatPlanSaves.SaveRow(ProcTPCur,_procTPOld))) {
-					DialogResult=DialogResult.OK;
+				bool isSent=false;
+				if(!TreatPlansL.TrySave(this,() => isSent=TreatPlanSaves.SaveRow(ProcTPCur,_procTPOld))) {
+					return;
 				}
+				if(!isSent) {//nothing changed: Save is logged all the same, as below
+					SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,ProcTPCur.PatNum,"Edit proc: "+ProcTPCur.Descript);
+				}
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			ProcTPs.InsertOrUpdate(ProcTPCur,false);//IsNew not applicable here

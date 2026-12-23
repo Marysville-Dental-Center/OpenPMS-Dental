@@ -67,6 +67,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private static readonly ApiRowEnum _enumSignalElementType=new ApiRowEnum("SignalElementType",("User",0),("Extra",1),("Message",2));
 		private static readonly ApiRowEnum _enumSubstitutionCondition=new ApiRowEnum("SubstitutionCondition",("Always",0),("Molar",1),("SecondMolar",2),("Never",3),("Posterior",4));
 		private static readonly ApiRowEnum _enumToothPaintingType=new ApiRowEnum("ToothPaintingType",("None",0),("Extraction",1),("Implant",2),("RCT",3),("PostBU",4),("FillingDark",5),("FillingLight",6),("CrownDark",7),("CrownLight",8),("BridgeDark",9),("BridgeLight",10),("DentureDark",11),("DentureLight",12),("Sealant",13),("Veneer",14),("Text",15),("RetainedRoot",16),("SpaceMaintainer",17),("TextBelow",18));
+		private static readonly ApiRowEnum _enumTreatPlanStatus=new ApiRowEnum("TreatPlanStatus",("Saved",0),("Active",1),("Inactive",2));
+		private static readonly ApiRowEnum _enumTreatPlanType=new ApiRowEnum("TreatPlanType",("Insurance",0),("Discount",1));
 		private static readonly ApiRowEnum _enumTreatmentArea=new ApiRowEnum("TreatmentArea",("None",0),("Surf",1),("Tooth",2),("Mouth",3),("Quad",4),("Sextant",5),("Arch",6),("ToothRange",7));
 		private static readonly ApiRowEnum _enumTreatmentUrgency=new ApiRowEnum("TreatmentUrgency",("Unknown",0),("NoProblems",1),("NeedsCare",2),("Urgent",3));
 		private static readonly ApiRowEnum _enumTrustedEtransTypes=new ApiRowEnum("TrustedEtransTypes",("None",0),("RealTimeEligibility",1));
@@ -1559,6 +1561,66 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				},
 					get:new ApiOperation("getClaimForm","GET","/claimforms/{ClaimFormNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteClaimForm","DELETE","/claimforms/{ClaimFormNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null)),
+				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.TreatPlan),"treatplan","/treatplans","TreatPlanNum",new[] {
+					new ApiRowColumn("TreatPlanNum",ApiRowKind.Key,ApiRowUse.None),
+					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
+					new ApiRowColumn("DateTP",ApiRowKind.Date,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
+					new ApiRowColumn("Heading",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("Note",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("Signature",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("SigIsTopaz",ApiRowKind.YesNo,ApiRowUse.None),
+					new ApiRowColumn("ResponsParty",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
+					new ApiRowColumn("DocNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
+					new ApiRowColumn("TPStatus",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumTreatPlanStatus),
+					new ApiRowColumn("SecUserNumEntry",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("SecDateEntry",ApiRowKind.Date,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("SecDateTEdit",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("UserNumPresenter",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
+					new ApiRowColumn("TPType",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumTreatPlanType),
+					new ApiRowColumn("SignaturePractice",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("DateTSigned",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("DateTPracticeSigned",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("SignatureText",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("SignaturePracticeText",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("MobileAppDeviceNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+				},
+					get:new ApiOperation("getTreatPlan","GET","/treatplans/{TreatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"TPModule,ChartModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					create:new ApiOperation("createTreatPlan","POST","/treatplans","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"TPModule,ChartModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					update:new ApiOperation("updateTreatPlan","PUT","/treatplans/{TreatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TPModule,ChartModule,TreatPlanEdit,TreatPlanSign",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					delete:new ApiOperation("deleteTreatPlan","DELETE","/treatplans/{TreatPlanNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TPModule,ChartModule,TreatPlanEdit",typeRequest:null,typeResponse:null)),
+				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ProcTP),"proctp","/proctps","ProcTPNum",new[] {
+					new ApiRowColumn("ProcTPNum",ApiRowKind.Key,ApiRowUse.None),
+					new ApiRowColumn("TreatPlanNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
+					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
+					new ApiRowColumn("ProcNumOrig",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("ItemOrder",ApiRowKind.Whole,ApiRowUse.None),
+					new ApiRowColumn("Priority",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
+					new ApiRowColumn("ToothNumTP",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("Surf",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ProcCode",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("Descript",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("FeeAmt",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("PriInsAmt",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("SecInsAmt",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("PatAmt",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("Discount",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("Prognosis",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("Dx",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ProcAbbr",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("SecUserNumEntry",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("SecDateEntry",ApiRowKind.Date,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("SecDateTEdit",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("FeeAllowed",ApiRowKind.Money,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("TaxAmt",ApiRowKind.Money,ApiRowUse.None),
+					new ApiRowColumn("ProvNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("DateTP",ApiRowKind.Date,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("ClinicNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("CatPercUCR",ApiRowKind.Number,ApiRowUse.None),
+				},
+					get:new ApiOperation("getProcTP","GET","/proctps/{ProcTPNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"TPModule",typeRequest:null,typeResponse:typeof(JsonObject)),
+					create:new ApiOperation("createProcTP","POST","/proctps","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"TreatPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					update:new ApiOperation("updateProcTP","PUT","/proctps/{ProcTPNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TreatPlanEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					delete:new ApiOperation("deleteProcTP","DELETE","/proctps/{ProcTPNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"TreatPlanEdit",typeRequest:null,typeResponse:null)),
 			};
 		}
 	}

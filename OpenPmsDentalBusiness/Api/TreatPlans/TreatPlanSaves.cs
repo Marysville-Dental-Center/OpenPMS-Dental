@@ -100,6 +100,12 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			ProcedureSaves.RefreshMultiVisits();//planned and inactive planned procedures can have changed places
 		}
 
+		///<summary>The procedures of a plan to save, from those the window has and the patient's planned ones as they are now. The program saved the window's, and its next audit
+		///took off what is no longer planned and put on the active plan what is on an appointment by now; the API refuses such a list, so it is done first.</summary>
+		public static List<Procedure> GetProceduresToSave(List<Procedure> listProceduresWindow,List<Procedure> listProceduresPlannedNow,bool isActive) {
+			return listProceduresPlannedNow.FindAll(x => listProceduresWindow.Any(y => y.ProcNum==x.ProcNum) || (isActive && (x.AptNum>0 || x.PlannedAptNum>0)));
+		}
+
 		private static bool IsOneOf<T>(T valueStored,T valueNew,T valueOld) {
 			return Equals(valueStored,valueOld) || Equals(valueStored,valueNew);
 		}
@@ -196,21 +202,26 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		private static TreatPlanRowShown ToRowShown(ProcTP procTP) {
 			return new TreatPlanRowShown {
 				ProcNum=procTP.ProcNumOrig,Descript=procTP.Descript??"",FeeAmt=(decimal)procTP.FeeAmt,PriInsAmt=(decimal)procTP.PriInsAmt,SecInsAmt=(decimal)procTP.SecInsAmt,
-				Discount=(decimal)procTP.Discount,PatAmt=(decimal)procTP.PatAmt,Prognosis=procTP.Prognosis??"",Dx=procTP.Dx??"",ProcAbbr=procTP.ProcAbbr??"",
+				Discount=(decimal)procTP.Discount,PatAmt=(decimal)procTP.PatAmt,Prognosis=procTP.Prognosis??"",Dx=procTP.Dx??"",ProcAbbr=Cut(procTP.ProcAbbr,50),
 				FeeAllowed=(decimal)procTP.FeeAllowed,TaxAmt=(decimal)procTP.TaxAmt,ProvNum=procTP.ProvNum,DateTP=DateOnly.FromDateTime(procTP.DateTP),
 				ClinicNum=procTP.ClinicNum,CatPercUCR=(decimal)procTP.CatPercUCR,
 			};
 		}
 
-		///<summary>Edit Treatment Plan's Save of a saved plan: what the user changed, and the signatures cleared when the user cleared them. Nothing is sent when
-		///nothing changed. Throws ApiException, with the program's message when the plan was deleted, signed or cleared since the window read it.</summary>
-		public static void SaveSaved(TreatPlan treatPlan,TreatPlan treatPlanOld) {
+		///<summary>A text as the database stores it: cut at its column's length, which the API refuses instead.</summary>
+		private static string Cut(string? text,int length) {
+			return (text??"").Length<=length ? text??"" : text!.Substring(0,length);
+		}
+
+		///<summary>Edit Treatment Plan's Save of a saved plan: what the user changed, and the signatures cleared when the user cleared them. Returns false when nothing
+		///changed: nothing is sent, and the log line of the Save, which the program writes all the same, is the caller's. Throws ApiException, with the program's message when the plan was deleted, signed or cleared since the window read it.</summary>
+		public static bool SaveSaved(TreatPlan treatPlan,TreatPlan treatPlanOld) {
 			ApiOperation apiOperation=ApiOperations.UpdateTreatPlan;
-			List<ApiRowField> listChanged=TreatPlanTables.TreatPlan.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Update)
+			List<ApiRowField> listChanged=ApiRowTables.Get<TreatPlan>().Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Update)
 				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,treatPlan),ApiRowValues.FromField(x,treatPlanOld))).ToList();
 			bool isCleared=HasSignature(treatPlanOld) && !HasSignature(treatPlan);
 			if(listChanged.Count==0 && !isCleared) {
-				return;
+				return false;
 			}
 			TreatPlan treatPlanStored;
 			string eTag;
@@ -221,7 +232,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				throw TreatPlanCalls.MakeRefused(apiOperation,"not_found",TreatPlans.GetTextDeleted());
 			}
 			if(IsSameSignatures(treatPlanStored,treatPlan) && listChanged.All(x => IsStored(x,treatPlanStored,treatPlan))) {
-				return;//saved already: the answer of the try before was lost
+				return true;//saved already: the answer of the try before was lost
 			}
 			if(!IsSameSignatures(treatPlanStored,treatPlanOld)) {
 				throw TreatPlanCalls.MakeRefused(apiOperation,"signature_changed",TreatPlans.GetTextSignaturesChanged());
@@ -231,12 +242,13 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			}
 			JsonObject body=new JsonObject();
 			foreach(ApiRowField apiRowField in listChanged) {
-				body[apiRowField.Column.Name]=ApiRowValues.ToSend(TreatPlanTables.TreatPlan,apiRowField,treatPlan);
+				body[apiRowField.Column.Name]=ApiRowValues.ToSend(ApiRowTables.Get<TreatPlan>(),apiRowField,treatPlan);
 			}
 			if(isCleared) {
 				body["ClearSignatures"]=true;
 			}
 			TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,body,treatPlanOld.TreatPlanNum,() => eTag);
+			return true;
 		}
 
 		private static bool IsStored(ApiRowField apiRowField,TreatPlan treatPlanStored,TreatPlan treatPlan) {
@@ -254,23 +266,32 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				&& (treatPlan1.SignaturePractice??"")==(treatPlan2.SignaturePractice??"") && (treatPlan1.SignaturePracticeText??"")==(treatPlan2.SignaturePracticeText??"");
 		}
 
-		///<summary>A row of a saved plan, as its window has it and as it was read. The API refuses it once the plan is signed.</summary>
-		public static void SaveRow(ProcTP procTP,ProcTP procTPOld) {
-			GetRowAdapter().Update(procTP,procTPOld);
+		///<summary>A row of a saved plan, as its window has it and as it was read. The API refuses it once the plan is signed. Returns false when nothing changed: nothing is
+		///sent, and the log line of the Save is the caller's.</summary>
+		public static bool SaveRow(ProcTP procTP,ProcTP procTPOld) {
+			ProcTP procTPSent=procTP.Copy();
+			procTPSent.ToothNumTP=Cut(procTP.ToothNumTP,255);
+			procTPSent.Surf=Cut(procTP.Surf,255);
+			procTPSent.ProcCode=Cut(procTP.ProcCode,15);
+			procTPSent.Prognosis=Cut(procTP.Prognosis,255);
+			procTPSent.Dx=Cut(procTP.Dx,255);
+			procTPSent.ProcAbbr=Cut(procTP.ProcAbbr,50);
+			return GetRowAdapter().Update(procTPSent,procTPOld);
 		}
 
-		///<summary>One that is gone already is no failure.</summary>
-		public static void DeleteRow(ProcTP procTP) {
+		///<summary>Returns false when it is gone already, which is no failure: the log line is then the caller's.</summary>
+		public static bool DeleteRow(ProcTP procTP) {
 			try {
 				GetRowAdapter().Delete(procTP);
+				return true;
 			}
 			catch(ApiException ex) when(ex.Status==404) {
-				return;
+				return false;
 			}
 		}
 
 		private static ApiRowAdapter<ProcTP> GetRowAdapter() {
-			return new ApiRowAdapter<ProcTP>(TreatPlanTables.ProcTP,TreatPlanCalls.GetSession);
+			return new ApiRowAdapter<ProcTP>(ApiRowTables.Get<ProcTP>(),TreatPlanCalls.GetSession);
 		}
 
 		internal static void TakeStored(TreatPlan treatPlan,TreatPlan treatPlanStored) {
@@ -289,9 +310,8 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		///<summary>runTreatPlansMaintenanceCheck in Fix mode: the program's log text as the API answers it, or, when the API cannot run it, a line that says so.</summary>
 		public static string RunMaintenance(string checkName,bool verbose) {
 			try {
-				JsonObject jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(new object(),TreatPlanOperations.RunTreatPlansMaintenanceCheck,
-					new JsonObject { ["Check"]=checkName,["Mode"]=nameof(DbmMode.Fix),["Verbose"]=verbose },timeout:_timeoutMany).Value!;
-				return (string?)jsonObjectAnswer["Log"]??"";
+				return TreatPlanCalls.Save<RunTreatPlansMaintenanceCheckResponse>(new object(),ApiOperations.RunTreatPlansMaintenanceCheck,
+					new JsonObject { ["Check"]=checkName,["Mode"]=nameof(DbmMode.Fix),["Verbose"]=verbose },timeout:_timeoutMany).Value!.Log;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-TP: "+checkName+" refused: "+ex.ToLogLine());

@@ -76,7 +76,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private TreatPlanSignAnswer Sign(TreatPlan treatPlan,TreatPlanSignBox? patient=null,TreatPlanSignBox? practice=null,Func<byte[]?>? funcMakePdf=null) {
-			return TreatPlanSignCalls.Sign(treatPlan,_kit.ListRows,patient??Box(),practice??Box(),funcMakePdf??(() => null));
+			return TreatPlanSignCalls.Sign(treatPlan,_kit.ListRows,patient??Box(),practice??Box(),3,funcMakePdf??(() => null));
 		}
 
 		private void AssertValid(TreatPlan treatPlan,string signature) {
@@ -106,8 +106,9 @@ namespace OpenPmsApi.Tests {
 			TreatPlan treatPlan=OpenPlan();
 			TreatPlanSignAnswer treatPlanSignAnswer=Sign(treatPlan,Drawn("Jane Sample"),funcMakePdf:() => Encoding.ASCII.GetBytes("%PDF-1.7 synthetic"));
 			JsonObject body=_kit.GetBody();
-			CollectionAssert.AreEquivalent(new[] { "Patient","ExpectedKeyText","Pdf" },body.Select(x => x.Key).ToList(),"The practice's box was not touched.");
+			CollectionAssert.AreEquivalent(new[] { "Patient","ExpectedKeyText","ClinicNum","Pdf" },body.Select(x => x.Key).ToList(),"The practice's box was not touched.");
 			ProceduresApiKit.AssertJson("[[[20,20],[80,60]],[[160,30]]]",body["Patient"]!["Strokes"]);
+			Assert.AreEqual(3L,(long)body["ClinicNum"]!,"The clinic the user works in, whose sheet the window shows.");
 			_kit.AssertRequests("GET /treatplans/61","POST /treatplans/61/Sign");
 			TreatPlan treatPlanStored=_kit.GetStored();
 			AssertValid(treatPlanStored,treatPlanStored.Signature);
@@ -147,10 +148,15 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ElectronicSignature_IsWrittenByTheApi_AndValidInTheProgram() {
+		public void ElectronicSignature_IsWrittenByTheApi_WithTheTimeOfTheClick_AndValidInTheProgram() {
 			TreatPlan treatPlan=OpenPlan();
-			Sign(treatPlan,Box((x,signatureBox) => signatureBox.SetDigitalSig("Digitally Signed by Example (UserNum:7)")));
-			ProceduresApiKit.AssertJson("{'Digital':true}",_kit.GetBody()["Patient"]);
+			TreatPlanSignBox treatPlanSignBox=Box((x,signatureBox) => signatureBox.SetDigitalSig("Digitally Signed by Example (UserNum:7)"));
+			DateTime dateTimeClick=new DateTime(2026,12,23,9,28,41);
+			treatPlanSignBox.FuncGetDateTimeDigital=() => dateTimeClick;
+			Sign(treatPlan,treatPlanSignBox);
+			JsonObject patient=_kit.GetBody()["Patient"]!.AsObject();
+			CollectionAssert.AreEquivalent(new[] { "Digital","DigitalAt" },patient.Select(x => x.Key).ToList());
+			Assert.AreEqual(dateTimeClick,DateTimeOffset.Parse((string)patient["DigitalAt"]!,CultureInfo.InvariantCulture).DateTime);
 			AssertValid(_kit.GetStored(),_kit.GetStored().Signature);
 		}
 
@@ -170,6 +176,85 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(TreatPlans.GetKeyDataForSignatureSaving(treatPlanStored,_kit.ListRows),keyTextPad,"The key a window checks the pad's signature with later.");
 		}
 
+		///<summary>The API cannot open a pad's signature: the program makes a stored one again under the new name's key, the other box's too, and it is no new signature.
+		///</summary>
+		[TestMethod]
+		public void SignaturePad_StoredBefore_FollowsAChangedName_AndKeepsItsDate() {
+			TreatPlan treatPlan=_kit.Open(TreatPlanStatus.Saved,x => {
+				x.Signature="AA11";
+				x.SigIsTopaz=true;
+				x.DateTSigned=_dateSignedBefore;
+			}).treatPlan;
+			string keyTextPad="";
+			TreatPlanSignBox treatPlanSignBoxPatient=new TreatPlanSignBox { FuncGetIsTopaz=() => true,FuncIsReadable=() => true,FuncGetSignature=x => {
+				keyTextPad=x;
+				return "BB22";
+			} };
+			Sign(treatPlan,treatPlanSignBoxPatient,Drawn("Dr. Example"));
+			JsonObject patient=_kit.GetBody()["Patient"]!.AsObject();
+			CollectionAssert.AreEqual(new[] { "Topaz" },patient.Select(x => x.Key).ToList());
+			Assert.IsTrue((bool)patient["Topaz"]!["StoredAgain"]!);
+			TreatPlan treatPlanStored=_kit.GetStored();
+			Assert.AreEqual("BB22",treatPlanStored.Signature);
+			Assert.AreEqual(_dateSignedBefore,treatPlanStored.DateTSigned);
+			Assert.AreEqual(TreatPlans.GetKeyDataForSignatureSaving(treatPlanStored,_kit.ListRows),keyTextPad);
+			Assert.AreEqual(0,_kit.CountMultiVisitsRefreshed,"The patient chose nothing now.");
+			//The same key: nothing to make again.
+			keyTextPad="";
+			Sign(_kit.GetStored(),treatPlanSignBoxPatient,Drawn());
+			Assert.IsNull(_kit.GetBody()["Patient"]);
+			Assert.AreEqual("",keyTextPad);
+		}
+
+		///<summary>Change User: each box's person in a header of their own, with what they sign and nothing else; signed out with the window.</summary>
+		[TestMethod]
+		public void ChangeUser_EachBoxsSigner_GoesInTheHeaderAlone() {
+			TreatPlan treatPlan=OpenPlan();
+			using ApiSigners apiSigners=new ApiSigners();
+			apiSigners.Change(1,8,isDomainAuthenticated:true);
+			apiSigners.Change(2,9,isDomainAuthenticated:false);
+			TreatPlanSignBox treatPlanSignBoxPatient=Drawn();
+			treatPlanSignBoxPatient.IsSignerChanged=true;
+			treatPlanSignBoxPatient.Signer=apiSigners.Get(1);
+			treatPlanSignBoxPatient.IsSignerByDomain=true;
+			TreatPlanSignBox treatPlanSignBoxPractice=Box();
+			treatPlanSignBoxPractice.IsSignerChanged=true;
+			treatPlanSignBoxPractice.Signer=apiSigners.Get(2);
+			_kit.TakeRequests();
+			Sign(treatPlan,treatPlanSignBoxPatient,treatPlanSignBoxPractice);
+			(string signer,string signer2)=_kit.ListSignersSeen[0];
+			StringAssert.StartsWith(signer,"Bearer ");
+			Assert.AreEqual("",signer2,"Nothing was done in the practice's box.");
+			Assert.IsTrue((bool)_kit.GetBody()["Patient"]!["SignerByDomain"]!);
+			string token=signer.Substring("Bearer ".Length);
+			RecordedRequest recordedRequest=_kit.Server.GetRequests().Last();
+			Assert.AreNotEqual(signer,recordedRequest.GetHeader("Authorization"),"The signed-in user saves it.");
+			Assert.IsFalse((recordedRequest.PathAndQuery+recordedRequest.Body).Contains(token));
+			Assert.AreEqual("",_kit.Server.GetRequests()[0].GetHeader("Openpms-Signer"),"Not with the read.");
+			//Both at once.
+			treatPlanSignBoxPractice=Drawn();
+			treatPlanSignBoxPractice.IsSignerChanged=true;
+			treatPlanSignBoxPractice.Signer=apiSigners.Get(2);
+			Sign(_kit.GetStored(),treatPlanSignBoxPatient,treatPlanSignBoxPractice);
+			Assert.AreEqual(signer,_kit.ListSignersSeen[1].signer);
+			StringAssert.StartsWith(_kit.ListSignersSeen[1].signer2,"Bearer ");
+			Assert.AreNotEqual(signer,_kit.ListSignersSeen[1].signer2);
+			Assert.IsNull(_kit.GetBody()["Practice"]!["SignerByDomain"]);
+			Assert.IsFalse(_kit.ListLog.Any(x => x.Contains(token,StringComparison.Ordinal) || x.Contains("Bearer",StringComparison.Ordinal)));
+			apiSigners.Dispose();
+			Assert.AreEqual(2,_kit.Server.CountSignOuts);
+		}
+
+		///<summary>Change User to the signed-in user: the log line still says that the user was changed, as the program's does.</summary>
+		[TestMethod]
+		public void ChangeUser_ToTheSignedInUser_IsTheirOwnSession() {
+			TreatPlanSignBox treatPlanSignBox=Drawn();
+			treatPlanSignBox.IsSignerChanged=true;
+			Sign(OpenPlan(),treatPlanSignBox);
+			RecordedRequest recordedRequest=_kit.Server.GetRequests().Last();
+			Assert.AreEqual(recordedRequest.GetHeader("Authorization"),recordedRequest.GetHeader("Openpms-Signer"));
+		}
+
 		[TestMethod]
 		public void Cleared_IsCleared_WithItsDate() {
 			TreatPlan treatPlan=OpenPlan(namePatient:"");
@@ -186,7 +271,7 @@ namespace OpenPmsApi.Tests {
 			List<ProcTP> listRowsWindow=_kit.ListRows;
 			_kit.ListRows=listRowsWindow.Select(x => x.Copy()).ToList();
 			_kit.ListRows[0].PatAmt=900;
-			ApiException ex=Assert.ThrowsExactly<ApiException>(() => TreatPlanSignCalls.Sign(treatPlan,listRowsWindow,Drawn(),Box(),() => null));
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => TreatPlanSignCalls.Sign(treatPlan,listRowsWindow,Drawn(),Box(),0,() => null));
 			StringAssert.StartsWith(TreatPlanCalls.GetUserText(ex),"This treatment plan was changed by someone else while it was open here, so it was not signed.");
 			Assert.AreEqual("",_kit.GetStored().Signature);
 		}

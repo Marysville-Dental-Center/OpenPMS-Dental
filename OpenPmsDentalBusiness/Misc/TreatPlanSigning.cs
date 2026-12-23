@@ -27,6 +27,13 @@ namespace OpenPmsDentalBusiness {
 		///<summary>What was drawn in the program's own box, a list of points for each stroke, and the box's size: for the OpenPMS API, which encrypts it itself. Null for
 		///an electronic signature, which is no drawing.</summary>
 		public Func<(List<List<PointF>>? listStrokes,SizeF sizeBox)> FuncGetStrokes=() => (new List<List<PointF>>(),SizeF.Empty);
+		///<summary>When the electronic signature was made (the E button), by the practice's clock.</summary>
+		public Func<DateTime> FuncGetDateTimeDigital=() => DateTime.MinValue;
+		///<summary>Change User was used for the box. Signer: who signs since then, for the OpenPMS API; null for the signed-in user.</summary>
+		public bool IsSignerChanged;
+		public Api.ApiSigner? Signer;
+		///<summary>They signed in with a domain account.</summary>
+		public bool IsSignerByDomain;
 	}
 
 	public static class TreatPlanSigning {

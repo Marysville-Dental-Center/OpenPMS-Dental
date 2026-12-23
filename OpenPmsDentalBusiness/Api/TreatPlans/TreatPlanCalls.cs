@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 
 		///<summary>The plan as it is stored now, with its ETag.</summary>
 		public static (TreatPlan treatPlan,string eTag) Read(long treatPlanNum) {
-			ApiOperation apiOperation=TreatPlanTables.TreatPlan.Get!;
+			ApiOperation apiOperation=ApiRowTables.Get<TreatPlan>().Get!;
 			ApiResponse<JsonObject> apiResponse=GetSession().Send<JsonObject>(new ApiCall(apiOperation) { PathValues=SetupListCalls.Path("TreatPlanNum",treatPlanNum) });
 			if(apiResponse.ETag=="") {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"its ETag");
@@ -55,18 +55,20 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		}
 
 		public static TreatPlan ToPlan(JsonObject jsonObject,ApiOperation apiOperation) {
-			return (TreatPlan)ApiRowValues.FromJson(TreatPlanTables.TreatPlan,jsonObject,apiOperation.OperationId);
+			return (TreatPlan)ApiRowValues.FromJson(ApiRowTables.Get<TreatPlan>(),jsonObject,apiOperation.OperationId);
 		}
 
 		///<summary>One save. saved: what the program saves (a window's plan), with which the save's Idempotency-Key is kept while no answer came, so that Save pressed
 		///again does nothing twice. treatPlanNum: the plan in the path, 0 for none. funcReadETag: reads the ETag of what is saved, and throws when someone else
 		///changed it since; called unless the same save is sent again. isCreating: a new record: the key of a try without an answer goes with it, also when it was
-		///changed since. actionComplete: puts into the body what is made anew each time (a PDF), so that it does not make the same save another one.</summary>
+		///changed since. actionComplete: puts into the body what is made anew each time (a PDF), so that it does not make the same save another one. apiSigner, apiSigner2: who signs, when it
+		///is not the signed-in user.</summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject body,long treatPlanNum=0,Func<string>? funcReadETag=null,bool isCreating=false,
-			Action<JsonObject>? actionComplete=null,TimeSpan? timeout=null) where T:class
+			Action<JsonObject>? actionComplete=null,TimeSpan? timeout=null,ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
-			string signature=apiOperation.OperationId+" "+ProcedureCalls.ToText(treatPlanNum)+" "+body.ToJsonString();
+			string signature=apiOperation.OperationId+" "+ProcedureCalls.ToText(treatPlanNum)+" "+body.ToJsonString()
+				+(apiSigner==null && apiSigner2==null ? "" : " "+ProcedureCalls.ToText(apiSigner?.UserNum??0)+" "+ProcedureCalls.ToText(apiSigner2?.UserNum??0));
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				string eTag=funcReadETag?.Invoke()??"";
@@ -80,6 +82,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			if(timeout!=null) {
 				apiCall.Timeout=timeout;
 			}
+			ApiSigner.Put(apiCall,apiSigner,apiSigner2);
 			try {
 				ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
 				apiSession.KeptSaves.Forget(saved);
@@ -105,10 +108,6 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				//The API names the procedure by its number, which says nothing to staff.
 				return Lans.g("FormTreatPlanCurEdit","A procedure on this plan was completed or deleted while the plan was open here, so nothing was saved. Close this window and "
 					+"open the plan again.");
-			}
-			if(apiException.OperationId==ApiOperations.SaveTreatPlan.OperationId && apiException.FieldErrors.Any(x => x.Code=="not_found")) {
-				//The same for a procedure of Save TP: the API answers its place in the list.
-				return Lans.g("ControlTreat","A procedure of this plan was deleted meanwhile, so the plan was not saved. It is shown now as it is: save it again.");
 			}
 			return ProcedureCalls.GetUserText(apiException);
 		}

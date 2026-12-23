@@ -309,7 +309,9 @@ namespace OpenPmsDental {
 			TreatPlanCur.UserNumPresenter=0;
 			TreatPlanCur.TPType=(TreatPlanType)comboPlanType.SelectedIndex;
 			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the plan, its procedures and Make Active in one save
-				if(TreatPlansL.TrySave(this,() => TreatPlanSaves.SaveCurrent(TreatPlanCur,_treatPlanOld,_makeActive,_listProcedures))) {
+				List<Procedure> listProceduresPlannedNow=Procedures.GetProcsByStatusForPat(TreatPlanCur.PatNum,new[] { ProcStat.TP,ProcStat.TPi });
+				List<Procedure> listProceduresToSave=TreatPlanSaves.GetProceduresToSave(_listProcedures,listProceduresPlannedNow,TreatPlanCur.TPStatus==TreatPlanStatus.Active);
+				if(TreatPlansL.TrySave(this,() => TreatPlanSaves.SaveCurrent(TreatPlanCur,_treatPlanOld,_makeActive,listProceduresToSave))) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

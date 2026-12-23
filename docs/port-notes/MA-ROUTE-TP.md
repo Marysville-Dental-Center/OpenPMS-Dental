@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-TP, treatment plans through the OpenPMS API, switched off
 
 Design: [api-treatment-plans.md](../specs/api-treatment-plans.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md), the saves of
-procedures through [MA-ROUTE-PROC](MA-ROUTE-PROC.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `720d4db`, compared with the service at `5b826db`.
+procedures through [MA-ROUTE-PROC](MA-ROUTE-PROC.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `831d0d4`, compared with the service at `c591d7e`.
 **The program is unchanged:** `ApiArea.TreatmentPlans` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and appointments.
 The one change with the area off: a computer that writes a decimal comma shows signatures made on the website or a tablet as valid (`TreatPlanSigning.FillSignature`).
 
@@ -36,7 +36,11 @@ Four tables are the program's to write: `treatplan`, `proctp`, `treatplanattach`
 - **Signing.** The program sends what was drawn, not a signature: the API encrypts it under the plan's note, date, names and rows as the program does. The program also sends the 16 characters of the key of the plan it showed
   (`ExpectedKeyText`), so nothing is signed that was not on the screen. A pad's signature goes as the pad made it, with its key.
 - **A signature is asked for once.** Save again after a lost answer sends the same request, with the PDF made the first time. `ArchiveProblem` and `ChoiceProblem` are shown and the window closes.
-- `TreatPlanTables` describes `treatplan` and `proctp` as the generator does; they belong in `tools/api-client/rows.txt`, and `runTreatPlansMaintenanceCheck` in `operations.txt`.
+- **Change User** (`ApiSigners`, `SignerL`, as in the procedure windows): the other person signs in to the API too, for this window. Their session goes in a header, `Openpms-Signer` for the patient's box and `Openpms-Signer2` for the
+  practice's, with what was done in that box and with nothing else, and ends when the window closes, however it closes. Like the procedure windows it does not ask the capabilities by itself: the area is served only when its
+  feature is listed.
+- The descriptions of `treatplan` and `proctp` and `runTreatPlansMaintenanceCheck` are generated now. Compared column by column before the hand-written ones went: all 21 and 27 columns the same, but `proctp.CatPercUCR`, which the
+  specification calls a number, not money; no save sends it.
 
 ## Mixed saves
 
@@ -46,41 +50,74 @@ Four tables are the program's to write: `treatplan`, `proctp`, `treatplanattach`
 | the default note | the preferences of the window | the notes are replaced; the window's Save is pressed again |
 | insurance or a discount plan added or dropped (insurance setup) | before it: that save; then the plans' type | the refusal is shown; the type is set at the next change |
 
-## What a person notices once it is on
+## Every difference from the program
 
-- After the patient signs at the desk, the other open options are declined and the plan it was saved from is the active one, as on the tablet and the website (owner, 2026-12-22).
-- Changes of active and inactive plans are in the Audit Trail (owner, 2026-12-22).
-- When the API cannot be used, the list of plans says that it is not up to date, and changes are refused with the reason. A note that could not be saved is shown in the message, and the plan is not signed without it.
-- A plan changed elsewhere since its window opened is not overwritten.
-- Save with nothing changed, of a saved plan or a row, leaves no line in the Audit Trail (it left "Edit TP").
-- Change User in Sign TP is refused: another user logs on first.
-- A signed plan whose PDF is missing: the PDF is made again without a question when something is signed; the question comes only when nothing else is saved.
+The owner wants the routed area to do what the program does, unless that is a bug of the program. Each difference is therefore one of three: a **bug** the move fixes (its number in section 9 of the
+[design](../specs/api-treatment-plans.md#9-bugs-found)), a **decision** of the owner, or **to close**, here by the API (its number in the list below). The program has nothing left to close.
 
-## Gaps in the specification or the service
+| What | The program | Routed | Verdict |
+|---|---|---|---|
+| The patient signs at the desk | the plan is signed | the other open options are declined too, and the plan it was saved from becomes the active one; what of it failed is shown | decision ([2026-12-22](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)) |
+| Creating, changing, activating, deleting an active or inactive plan, its note, the default note on many plans | no log line | one under Treatment Plan Edit | decision (the same) |
+| Someone else changed the same text, a signature, or a row of the plan since the window opened | the last save wins, but for signatures | refused, with a message | decision ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| The API does not answer | (the database is there) | the plans show as stored, their list says "not up to date", a change is refused; a note not saved is shown in the message and stays in its box; the plan is not signed without it | decision ("Unavailable until back", the same day) |
+| Two computers open a patient without an active plan | two active plans can come of it | one | bug 21 |
+| An inactive plan is deleted | its links to procedures stay | they go, and a procedure left on no plan goes to "Unassigned" | bug 9 |
+| An inactive plan is deleted that was made active elsewhere | the active plan is deleted | "Cannot delete active treatment plan." | bug 22 |
+| Make Active, with a completed procedure of a multi-visit group on another plan | the completed one is marked as inactive planned in the group | left as it is | bug 23 |
+| A Canadian lab fee without a plan | goes to its procedure's plan only on a computer set to Canada | always | bug 24 |
+| The presenter is taken away | not logged | logged | bug 18 |
+| Save TP after the note, the type or the responsible party was changed elsewhere | saves the old one the module had read | saves what is stored | bug 5 |
+| The PDF cannot be made after signing | an error; the signature is stored, and "Sign TP" is not logged | signed and logged; the API files its own drawing of the plan | bug 25 |
+| Database Maintenance: rows of plan number 0 | a new plan under another number at every run | left | bug 26 |
+| "Cannot find saved copy of signed PDF, would you like to resave the document?" | asked after the signature is stored; No files nothing | asked before; No, when something was signed, still files the API's own drawing | to close, 1 |
+| The PDF filed after signing | logged, "Document Created: ..." under Image Create, for each category | not logged | to close, 2 |
+| Audit Trail, every line of the area | the computer's name | the name of the client, which is one for all computers | to close, 3 |
+| The same lines | source None; words and dates in the computer's language | source API; English, month/day/year | to close, 3 |
+| An electronic signature | in the computer's language and date form; any time | English, month/day/year; refused when the box was signed on an earlier day, more than an hour ago | to close, 4 |
+| Images kept in the database or in cloud storage | the PDF is filed there | the API files on its disk only | to close, 5 |
+| A PDF over 11 MB | filed | the API files its own drawing | to close, 5 |
+| Save TP, a lingual Class V | `L5` | as the other lingual surfaces | to close, 6 |
+| Save TP, the plan's date | the workstation's day | the server's | to close, 7 |
+| A plan with more than 1,000 procedures | saved | refused | to close, 8 |
+| Another computer that shows the patient's plans | sees a change at its next refresh | refreshes at once (the `TPModule` signal) | to close, 9 |
 
-1. `signTreatPlan` with `Digital` writes its own time, so the electronic signature stored and the one on the PDF, which the program draws before, can differ by the time between the click and the save: take the text's time in the
-   request, or answer it first.
-2. `signTreatPlan` finds the sheet's rules (electronic, providers only, a practice's box) by the patient's clinic; the program shows the sheet of the clinic the user works in (`SheetDefs.GetSheetsDefault(TreatmentPlan, Clinics.ClinicNum)`).
-3. `signTreatPlan` files no new copy when only a typed name changed and the plan has one; the program files one with the name.
-4. `signTreatPlan` files a new copy when one of two signatures is cleared; the program does not.
-5. `signTreatPlan`: a signature pad's signature that the program's computer can read cannot follow a changed typed name (409 `other_signature_topaz`); the program made it again under the new key and kept its date.
-6. A second signer (Change User) waits for the header `Openpms-Signer`.
-7. `saveTreatPlan` trims `Heading`; the program stores it as typed.
-8. `saveTreatPlan` shows a lingual Class V (`proclingualclassv`) as the other lingual surfaces; the program saves `L5`.
-9. `saveTreatPlan` refuses a procedure deleted meanwhile and a procedure that is twice in `Rows`, which a double link gives; the program saves both. It does not hold the patient's lock.
-10. `getTreatPlan` and `listTreatPlans` need `TPModule`, while `saveTreatPlanEdit`, `updateTreatPlan`, `deleteTreatPlan` and `createTreatPlan` take `ChartModule`: a user of the Chart alone cannot get the `ETag`.
-11. `updateTreatPlan` for `TPType` needs `TPModule` or `ChartModule`: a user who drops a discount plan in the Family module may have neither. The insurance operations should set the type themselves in every such save.
-12. The headings "Active Treatment Plan", "Inactive Treatment Plan" and "Unassigned" are compared in English; a program with translated texts stores its own.
-13. A Canadian lab fee is put on its procedure's plan whatever the culture (the program: only in a Canadian culture).
-14. The program marks a multi-visit entry TPi also for a procedure on another plan that is no longer planned; the service leaves it, which is right.
-15. The capabilities do not name the area's feature yet: the program expects `TreatmentPlansArea` on `/treatplans`.
+Everything else was compared and is the same: rows, order, amounts and rounding of Save TP ([field by field](../specs/api-treatment-plans.md#71-as-built-switched-off-ma-route-tp-2026-12-23)), headings, dates of signatures, permissions
+and their date limits, the refusals' words, the log lines of saved plans, their rows and signing, and the audit's result. Three things are done another way for that:
+
+- **A save that changes nothing** of a saved plan or a row, or Sign TP closed with Save and nothing done, sends nothing, and the program writes the line it always wrote ("Edit TP", "Edit proc", "Sign TP").
+- **A procedure completed or put on an appointment while Edit Treatment Plan is open** is taken off or put on before the plan is saved; the program left that to its next audit, and the API refuses such a list.
+- **Texts longer than their column** are cut before they are sent, as the database cuts what the program writes.
+
+## To close by the API
+
+1. `signTreatPlan`: a way to file no copy (the user's No), also when the plan's file is gone. The program could then ask after the signature is stored, as it does, and file the copy with a second call.
+2. `signTreatPlan`: for each copy filed the line `Document Created: <file> with description <description> with category <category>`, `ImageCreate`, `FKey` the document (`ImageStore.LogDocument`).
+3. The security log, in every area: `CompName` is the client's name, and all workstations share one client certificate; the session's `SessionName` is the computer, which the Audit Trail showed. `LogSource` is API where the program writes
+   None. Words and dates are English and month/day/year.
+4. `signTreatPlan`: `DigitalAt` takes only today or the last hour, and the text is English with month/day/year: take the text the person saw, or its words and date form.
+5. `signTreatPlan`: file the PDF where the practice keeps its images (the database, cloud storage; with the images area), and take one over 11 MB.
+6. `saveTreatPlan`: `L5` from `proclingualclassv`.
+7. `saveTreatPlan`: `DateTP`, as the workstation has it, or the owner's word that the server's day counts.
+8. `saveTreatPlan`, `saveTreatPlanEdit`, `createTreatPlan`, `setTreatPlanPriorities`: the limit of 1,000.
+9. The `TPModule` signal: leave it out, or the owner's word to keep it.
+10. The capabilities do not name the area's feature yet: the program expects `TreatmentPlansArea` on `/treatplans`.
+
+Closed since the first round (specification `831d0d4`): the time of an electronic signature, the clinic whose sheet counts, when a copy is filed, a pad's signature under a changed name, Change User, the heading's spaces, procedures
+deleted or listed twice, reading a plan with the Chart's permission, the plans' type, translated headings.
 
 ## Before the area is switched on
 
 - It goes on with insurance setup or after it: the API sets the plans' type with the coverage or the discount plan, and the program then does not (`TreatPlans.UpdateTreatmentPlanType`).
-- To try besides: a plan signed on the tablet with other options open (they are declined, and its plan becomes the active one).
-- Gaps 1, 2, 7, 8, 10 and 11, and what [the design](../specs/api-treatment-plans.md#71-as-built-switched-off-ma-route-tp-2026-12-23) says is to be tried against the real service.
-- `DirectWriters.tsv`: these tables become `routed`.
+- The list above, and `DirectWriters.tsv`: these tables become `routed`.
+- **To try against the real service**; the tests' stand-in seals as the service's source does, but it is not the service:
+  1. A signature of a Topaz pad stored through the API, opened by the pad's software; then a changed typed name, and it is opened again.
+  2. An electronic signature shown by the program's box, with the time the PDF shows.
+  3. A plan signed on the website, opened in Sign TP and signed by the practice with a typed name: both are valid.
+  4. Change User in both boxes, once with a domain account: the log line, and that both people are signed out afterwards.
+  5. The PDF in the patient's images, its categories, and the document's columns beside one the program filed.
+  6. A plan signed on the tablet with other options open: they are declined, and its plan becomes the active one.
+  7. Save TP of one plan by the program and by the API, compared column by column.
 
 ## Tests
 

@@ -133,3 +133,9 @@ InsVerify
 InsVerify.SecurityHash the hash is no longer checked; no window changes it
 ClaimFormItem
 ClaimForm
+# MA-ROUTE-TP: treatment plans and the rows of the saved ones (docs/specs/api-treatment-plans.md, section 6). A plan is never saved as a plain row.
+TreatPlan
+TreatPlan+MakeActive the new plan becomes the active one
+TreatPlan+ProcNums its procedures
+TreatPlan+ClearSignatures takes both signatures away
+ProcTP

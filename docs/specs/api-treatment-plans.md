@@ -2,7 +2,7 @@
 
 Status (2026-12-23): built and **switched off** ([port note MA-ROUTE-TP](../port-notes/MA-ROUTE-TP.md); section 7.1 says what was built and where it differs from the design): `ApiArea.TreatmentPlans` is in no
 release, so the program works as before. The bugs of section 9 are fixed in the program, or in the API as their line says; the questions of section 10 are answered (owner, 2026-12-22): as recommended.
-Sections 1 to 4 were read from the program's code at `45d630055` (line numbers are of that day); section 5 is as the specification `720d4db` and the service `5b826db` serve it.
+Sections 1 to 4 were read from the program's code at `45d630055` (line numbers are of that day); section 5 is as the specification `831d0d4` and the service `c591d7e` serve it.
 Paths: `Business/` is `OpenPmsDentalBusiness/`, `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `Forms/` is `OpenPmsDental/Forms/`, `Modules/` is `OpenPmsDental/Main Modules/`.
 
 ## 1. Summary
@@ -503,10 +503,11 @@ that call must stay **after** the audit.
 The code is in `OpenPmsDentalBusiness/Api/TreatPlans`; every table, save, method and test is in the [port note](../port-notes/MA-ROUTE-TP.md). Different from the design above:
 
 - **The audit** never throws. When it fails, the list of plans says so in its title ("not up to date, changes are not available now") and the module shows the plans as they are stored.
-- **`UpdateTreatmentPlanType`** calls `updateTreatPlan` for each plan of the other type, since `synchronizeTreatPlans` has no `SetType`.
+- **`UpdateTreatmentPlanType`** does nothing when insurance setup is routed too: the API sets the type with the coverage. Else it calls `updateTreatPlan` for each plan of the other type.
 - **`FormTreatPlanCurEdit`, `FormTreatPlanEdit`, `FormProcTPEdit` and `FormTPsign`** keep their direct code; the routed save is one call beside it.
 - **A computer with a decimal comma**: signatures of the API are bound to amounts with a point. `TreatPlanSigning.FillSignature` tries the computer's own form first, then the API's; it is used wherever a plan's signature is
   shown or printed, also with the area off, since the website and the tablet sign that way already.
+- **Change User in Sign TP** signs the other person in to the API for the window, as the procedure windows do; the log line and the box's rules go by them.
 - **What someone else changed**: a save compares only what it writes, and the signatures, with what its window read. The plan's procedures are saved as a whole list, as before: one that was put on the plan elsewhere meanwhile
   comes off.
 
@@ -514,27 +515,23 @@ The code is in `OpenPmsDentalBusiness/Api/TreatPlans`; every table, save, method
 
 | Column | The program | The API |
 |---|---|---|
-| `Heading` | as typed | **without the spaces at its ends** |
+| `Heading` | as typed | the same |
 | `DateTP`, `SecDateEntry` | today, by the workstation; by the database | today, by the practice's clock on the server |
 | `Note`, `TPType` | the plan's, as the module shows it | the plan's, as stored now (the note box is saved before) |
 | `ResponsParty` | the patient's, as the module read it | the patient's, as stored now |
 | `UserNumPresenter`, `SecUserNumEntry` | the user | the same |
-| rows | the selected ones in the grid's order, `ItemOrder` from 0, subtotals left out | the same; at most 1,000, each procedure once |
+| rows | the selected ones in the grid's order, `ItemOrder` from 0, subtotals left out | the same; **at most 1,000** |
 | `ProcNumOrig`, `ProcCode`, `ToothNumTP` | of the procedure as it is now | the same |
 | `Surf` | the same, a lingual Class V as `L5` | the same but for a **lingual Class V, which shows as the other lingual surfaces** until the service reads `proclingualclassv` |
 | `Priority` | of the plan's link, read just before; 0 when it is gone | the same, read in the save |
-| `Descript`, `Prognosis`, `Dx`, `ProcAbbr` | as shown, cut at the column's length | the same; **a `ProcAbbr` over 50 characters is refused** (the code's own is no longer) |
+| `Descript`, `Prognosis`, `Dx`, `ProcAbbr` | as shown, cut at the column's length | the same; the program cuts a `ProcAbbr` before it sends it |
 | `FeeAmt`, `PriInsAmt`, `SecInsAmt`, `Discount`, `PatAmt`, `FeeAllowed`, `TaxAmt`, `CatPercUCR` | as shown, stored to the cent, half away from zero | the same |
 | `ProvNum`, `DateTP`, `ClinicNum` | as shown | the same |
-| a procedure **deleted** since the module was read | saved | refused, and the module is read again |
+| a procedure deleted since the module was read, or linked twice | saved | the same |
 
-**Gaps** (for the API's session; each is also in the port note's list): the electronic signature's time is that of the save, not of the click, and the PDF, drawn before, has the click's; the sheet that decides which box may sign
-electronically is the patient's clinic's, while the program shows the sheet of the clinic it works in; a plan whose typed name alone changed keeps its old copy; clearing one of two signatures files a new copy; a signature of a
-pad that this computer can read cannot follow a changed typed name; the plan "Unassigned" and the program's own headings are known in English only; reading a plan needs `TPModule`, also for a user of the Chart alone.
-
-**To be tried against the real service before the area is switched on** (the tests' stand-in seals as the service's source does, but it is not the service): a signature of a Topaz pad stored through the API and opened by the
-pad's software; an electronic signature shown by the program's box; a plan signed on the website, opened in Sign TP and signed by the practice with a typed name; the PDF in the patient's images; and Save TP of one plan by the
-program and by the API, compared column by column.
+**Every difference from the program**, each with its verdict (a bug of section 9, a decision of the owner, or to close by the API), what the API still has to close, and what is to be tried against the real service before the area
+is switched on are in the port note: [differences](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program), [to close](../port-notes/MA-ROUTE-TP.md#to-close-by-the-api),
+[to try](../port-notes/MA-ROUTE-TP.md#before-the-area-is-switched-on).
 
 ## 8. Ties to other areas
 
@@ -619,11 +616,23 @@ bugs twice, but they do need to be fixed in the end").
 20. **A translated program misses its own plans** (`Forms/FormTreatPlanCurEdit.cs:66, 273, 278`, `Modules/ControlTreat.cs:451, 1710, 1732`, `Modules/ControlChart.cs:373`; found by the API's builder): the audit
     names the Unassigned, Active and Inactive plans in the words of class `TreatPlans`; the windows looked them up under `TreatPlan` or `ControlTreat`, and New TP stored English. **Fixed**: one place (`TreatPlans.GetHeading`,
     `IsHeading`, `IsUnassigned`); the translation is stored, and both it and the English words are recognised.
+21. **Two active plans** (`TreatPlans.AuditPlans`): two computers that open a patient without an active plan at the same moment each make one; so with "Unassigned". **Fixed in the API**, not in the program: the audit holds
+    the patient's lock.
+22. **An active plan can be deleted** (`TreatPlans.Delete`): Edit Treatment Plan looks at the plan as it opened it. Made active elsewhere meanwhile, it is deleted all the same. **Fixed in the API**, not in the program: the plan
+    as it is now decides.
+23. **Make Active marks completed visits** (`TreatPlans.SyncTreatPlanStatusWithProcs`): every procedure linked to another plan is marked inactive planned in its multi-visit group, also one completed since the last audit.
+    **Fixed in the API**, not in the program: only planned procedures' entries follow.
+24. **A Canadian lab fee's plan depends on the computer** (`TreatPlans.AuditPlans`): only a computer set to Canada puts it on its procedure's plan; on another it goes to "Unassigned". **Fixed in the API**, not in the program:
+    always its procedure's plan.
+25. **A PDF that cannot be made ends Sign TP with an error** (`FormTPsign.butSave_Click`): the signature is stored by then, but "Sign TP" is not logged and nothing says that the copy is missing. **Fixed in the routed save**: the
+    plan is signed and logged, and the API files a copy of its own.
+26. **Orphaned rows of plan number 0** (`DatabaseMaintenances.TreatPlanOrphanedProcTps`): the fix inserts a plan with the number 0, which the database replaces by a new one, so every run makes another. **Fixed in the API**, not in
+    the program: such rows are left.
 
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).
 
-9 and 18 are the API's; the others are fixed.
+9, 18 and 21 to 26 are the move's; the others are fixed in the program.
 
 ## 10. Questions for the owner
 

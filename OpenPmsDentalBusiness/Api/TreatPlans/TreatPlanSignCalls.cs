@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
+using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
@@ -31,12 +32,13 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		///<summary>The largest PDF the API takes. A larger one is not sent, and the API then files its own copy.</summary>
 		public const int PDF_BYTES_MAX=11*1024*1024;
 
-		///<summary>Saves what the user did in the two boxes of Sign TP. treatPlanOld, listProcTPs: the plan and its rows as the window read them, which the signature
+		///<summary>Saves what was done in the two boxes of Sign TP, each by the signed-in user or by who signed in with Change User. clinicNum: the clinic the user
+		///works in, whose sheet the window shows. treatPlanOld, listProcTPs: the plan and its rows as the window read them, which the signature
 		///is made over: when they changed since, the API refuses. funcMakePdf: the practice's own PDF of the plan as it is signed, null for none; not called again
 		///when the same save is sent again after a lost answer. Throws ApiException: nothing is stored then, unless the answer was lost, and the window stays open
 		///with the signature.</summary>
 		public static TreatPlanSignAnswer Sign(TreatPlan treatPlanOld,List<ProcTP> listProcTPs,TreatPlanSignBox signBoxPatient,TreatPlanSignBox signBoxPractice,
-			Func<byte[]?> funcMakePdf)
+			long clinicNum,Func<byte[]?> funcMakePdf)
 		{
 			TreatPlan treatPlanNamed=treatPlanOld.Copy();
 			if(signBoxPatient.IsNameChanged) {
@@ -46,13 +48,14 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				treatPlanNamed.SignaturePracticeText=signBoxPractice.TypedName;
 			}
 			string keyText=GetKeyText(treatPlanNamed,listProcTPs);
-			ApiTreatPlanSignBox? signBoxPatientSent=ToSent(signBoxPatient,keyText);
-			ApiTreatPlanSignBox? signBoxPracticeSent=ToSent(signBoxPractice,keyText);
+			string keyTextOld=GetKeyText(treatPlanOld,listProcTPs);
+			ApiTreatPlanSignBox? signBoxPatientSent=ToSent(signBoxPatient,treatPlanOld.Signature,keyTextOld,keyText);
+			ApiTreatPlanSignBox? signBoxPracticeSent=ToSent(signBoxPractice,treatPlanOld.SignaturePractice,keyTextOld,keyText);
 			if(signBoxPatientSent==null && signBoxPracticeSent==null) {
 				signBoxPatientSent=new ApiTreatPlanSignBox();//nothing was signed: only a missing copy is filed again
 			}
 			TreatPlanSignature treatPlanSignature=new TreatPlanSignature { Patient=signBoxPatientSent,Practice=signBoxPracticeSent,
-				ExpectedKeyText=ToBase64(GetKeyText(treatPlanOld,listProcTPs)) };
+				ExpectedKeyText=ToBase64(keyTextOld),ClinicNum=clinicNum };
 			ApiOperation apiOperation=ApiOperations.SignTreatPlan;
 			JsonObject jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlanOld,apiOperation,ProcedureCalls.ToBody(treatPlanSignature),treatPlanOld.TreatPlanNum,
 				funcReadETag:() => ReadETag(treatPlanOld),
@@ -61,7 +64,8 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 					if(arrayPdf!=null && arrayPdf.Length>0 && arrayPdf.Length<=PDF_BYTES_MAX) {
 						body["Pdf"]=Convert.ToBase64String(arrayPdf);
 					}
-				}).Value!;
+				},
+				apiSigner:GetSigner(signBoxPatient),apiSigner2:GetSigner(signBoxPractice)).Value!;
 			TreatPlan treatPlanStored=TreatPlanCalls.ToPlan(jsonObjectAnswer,apiOperation);
 			if(signBoxPatient.IsBoxChanged) {
 				ProcedureSaves.RefreshMultiVisits();//the chosen plan can have become the active one
@@ -97,12 +101,35 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			return Convert.ToBase64String(Encoding.ASCII.GetBytes(keyText));
 		}
 
-		///<summary>What the user did in one box, as the API takes it; null when it was not touched.</summary>
-		private static ApiTreatPlanSignBox? ToSent(TreatPlanSignBox signBox,string keyText) {
-			if(!signBox.IsBoxChanged && !signBox.IsNameChanged) {
+		private static bool IsTouched(TreatPlanSignBox signBox) {
+			return signBox.IsBoxChanged || signBox.IsNameChanged;
+		}
+
+		///<summary>Who did what is sent of the box, null for the signed-in user. After a Change User to the signed-in user it is their own session: the log line then says
+		///"after a change of user", as the program's.</summary>
+		private static ApiSigner? GetSigner(TreatPlanSignBox signBox) {
+			if(!IsTouched(signBox)) {
 				return null;
 			}
-			ApiTreatPlanSignBox apiTreatPlanSignBox=new ApiTreatPlanSignBox { SignatureText=signBox.IsNameChanged ? signBox.TypedName : null };
+			return signBox.Signer??(signBox.IsSignerChanged ? new ApiSigner(TreatPlanCalls.GetSession()) : null);
+		}
+
+		///<summary>What was done in one box, as the API takes it; null when there is nothing. A stored signature of a signature pad that this computer can read is
+		///made again under the key a changed typed name gives (either one: the key holds both), which the API cannot do itself; it keeps its date.</summary>
+		private static ApiTreatPlanSignBox? ToSent(TreatPlanSignBox signBox,string signatureStored,string keyTextOld,string keyText) {
+			bool isPadAgain=!signBox.IsBoxChanged && keyText!=keyTextOld && SignatureBoxWrapper.IsTopazShaped(signatureStored) && signBox.FuncIsReadable();
+			if(!IsTouched(signBox) && !isPadAgain) {
+				return null;
+			}
+			ApiTreatPlanSignBox apiTreatPlanSignBox=new ApiTreatPlanSignBox { SignatureText=signBox.IsNameChanged ? signBox.TypedName : null,
+				SignerByDomain=IsTouched(signBox) && signBox.IsSignerChanged && signBox.IsSignerByDomain ? true : (bool?)null };
+			if(isPadAgain) {
+				string signatureAgain=signBox.FuncGetSignature(keyText);
+				if(signatureAgain!="") {
+					apiTreatPlanSignBox.Topaz=new ApiTreatPlanSignBoxTopaz { Signature=signatureAgain,KeyText=ToBase64(keyText),StoredAgain=true };
+				}
+				return apiTreatPlanSignBox;
+			}
 			if(!signBox.IsBoxChanged) {
 				return apiTreatPlanSignBox;
 			}
@@ -118,7 +145,8 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			}
 			(List<List<PointF>>? listStrokes,SizeF sizeBox)=signBox.FuncGetStrokes();
 			if(listStrokes==null) {
-				apiTreatPlanSignBox.Digital=true;//the E button's text: the API writes who signed and when
+				apiTreatPlanSignBox.Digital=true;//the E button's text: the API writes it again, with the same time, which the PDF shows
+				apiTreatPlanSignBox.DigitalAt=Email.ApiEmail.ToDateTimeOffset(signBox.FuncGetDateTimeDigital());
 			}
 			else if(listStrokes.Count==0) {
 				apiTreatPlanSignBox.Clear=true;

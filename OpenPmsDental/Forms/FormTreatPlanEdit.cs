@@ -244,9 +244,14 @@ namespace OpenPmsDental{
 				_treatPlan.UserNumPresenter=0;
 			}
 			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API writes the log lines
-				if(TreatPlansL.TrySave(this,() => TreatPlanSaves.SaveSaved(_treatPlan,_treatPlanOld))) {
-					DialogResult=DialogResult.OK;
+				bool isSent=false;
+				if(!TreatPlansL.TrySave(this,() => isSent=TreatPlanSaves.SaveSaved(_treatPlan,_treatPlanOld))) {
+					return;
 				}
+				if(!isSent) {//nothing changed: Save is logged all the same, as below
+					SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,_treatPlan.PatNum,"Edit TP: "+_treatPlan.DateTP.ToShortDateString());
+				}
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			//PlanCur.SecUserNumEntry is updated automatically by MySQL.

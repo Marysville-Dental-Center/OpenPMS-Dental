@@ -835,6 +835,7 @@ In FormClosing:
 		///<summary>If this is called externally, then the event SignatureChanged will also fire.</summary>
 		public void ClearSignature(bool clearTopazTablet=true){
 			ForgetFilledTopazSignature();
+			DateTimeDigital=DateTime.MinValue;
 			signatureBox.Enabled=true;
 			signatureBox.ClearTablet();
 			signatureBox.Visible=true;
@@ -875,6 +876,9 @@ In FormClosing:
 			}
 		}
 
+		///<summary>When the E button made the electronic signature in the box, the time its text has; DateTime.MinValue without one made here.</summary>
+		public DateTime DateTimeDigital { get; private set; }
+
 		private void butESign_Click(object sender,EventArgs e) {
 			Userod curUser=_userSig??Security.CurUser;
 			Provider provCur=null;
@@ -892,7 +896,9 @@ In FormClosing:
 				//should never happen
 				digitalSignature= Lans.g(this,"Digitally signed by unknown user.");
 			}
-			digitalSignature+="\r\n"+Lans.g(this,"Date Signed")+": "+MiscData.GetNowDateTime().ToString();
+			DateTime dateTimeNow=MiscData.GetNowDateTime();
+			digitalSignature+="\r\n"+Lans.g(this,"Date Signed")+": "+dateTimeNow.ToString();
+			DateTimeDigital=dateTimeNow;
 			signatureBox.SetDigitalSig(digitalSignature);
 			OnSignatureChanged();
 			signatureBox.Enabled=false;

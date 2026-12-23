@@ -18,6 +18,9 @@ namespace OpenPmsDental {
 		///<summary>Makes the PDF of the plan as it is signed, from the sheet: ControlTreat.MakeTreatPlanPdf. The API files it.</summary>
 		public Func<Sheet?,byte[]>? FuncMakePdf { get; set; }
 
+		///<summary>Who signed in with Change User: 1 the patient's box, 2 the practice's. Signed out when the window closes.</summary>
+		private readonly ApiSigners _apiSigners;
+
 		///<summary>Saves and closes the window, or shows why nothing was saved.</summary>
 		private void SaveRouted(TreatPlanSignBox treatPlanSignBoxPatient,TreatPlanSignBox treatPlanSignBoxPractice) {
 			bool isChanged=treatPlanSignBoxPatient.IsBoxChanged || treatPlanSignBoxPatient.IsNameChanged || treatPlanSignBoxPractice.IsBoxChanged
@@ -25,16 +28,18 @@ namespace OpenPmsDental {
 			TreatPlanSignAnswer treatPlanSignAnswer;
 			try {
 				SaveSignature();//into TreatPlanCur and the sheet, for the PDF
-				bool isPdfWanted=IsPdfWanted(isChanged);
+				bool isPdfWanted=IsPdfWanted(treatPlanSignBoxPatient,treatPlanSignBoxPractice);
 				if(!isChanged && !isPdfWanted) {
-					DialogResult=DialogResult.OK;//nothing to save
+					SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,TreatPlanCur.PatNum,"Sign TP");//as before; the API is sent nothing, so it writes none
+					DialogResult=DialogResult.OK;
 					return;
 				}
 				TreatPlanCur.ListProcTPs=_listProcTPs;
 				if(DoPrintUsingSheets) {
 					SheetParameter.SetParameter(SheetTP,"TreatPlan",TreatPlanCur);
 				}
-				treatPlanSignAnswer=TreatPlanSignCalls.Sign(_treatPlanOld,_listProcTPs,treatPlanSignBoxPatient,treatPlanSignBoxPractice,() => isPdfWanted ? MakePdf() : null);
+				treatPlanSignAnswer=TreatPlanSignCalls.Sign(_treatPlanOld,_listProcTPs,treatPlanSignBoxPatient,treatPlanSignBoxPractice,Clinics.ClinicNum,
+					() => isPdfWanted ? MakePdf() : null);
 			}
 			catch(Helper32Exception ex) {
 				MessageBox.Show(this,ex.Message);
@@ -58,19 +63,21 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 
-		///<summary>Whether the API is to file the practice's PDF: the practice keeps signed plans, a signature is there, and the plan was signed now or has no copy. A
-		///copy whose file is gone is offered to be made again, as before, when nothing else is saved.</summary>
-		private bool IsPdfWanted(bool isChanged) {
-			if(!PrefC.GetBool(PrefName.TreatPlanSaveSignedToPdf) || FuncMakePdf==null
-				|| (string.IsNullOrEmpty(TreatPlanCur.Signature) && string.IsNullOrEmpty(TreatPlanCur.SignaturePractice)))
-			{
+		///<summary>Whether the practice's PDF is to be filed, by the rule and with the question of the direct save (butSave_Click): a box was signed or given another name, or
+		///the plan has no copy, and the box has a signature; or the user wants a copy whose file is gone to be made again.</summary>
+		private bool IsPdfWanted(TreatPlanSignBox treatPlanSignBoxPatient,TreatPlanSignBox treatPlanSignBoxPractice) {
+			if(!PrefC.GetBool(PrefName.TreatPlanSaveSignedToPdf)) {
 				return false;
 			}
-			if(isChanged || TreatPlanCur.DocNum==0) {
-				return true;
+			bool hasPatient=!string.IsNullOrEmpty(TreatPlanCur.Signature);
+			bool hasPractice=!string.IsNullOrEmpty(TreatPlanCur.SignaturePractice);
+			bool isPatient=treatPlanSignBoxPatient.IsBoxChanged || treatPlanSignBoxPatient.IsNameChanged || TreatPlanCur.DocNum==0;
+			bool isPractice=treatPlanSignBoxPractice.IsBoxChanged || treatPlanSignBoxPractice.IsNameChanged || TreatPlanCur.DocNum==0;
+			if(TreatPlanCur.DocNum>0 && !Documents.DocExists(TreatPlanCur.DocNum)) {
+				isPatient=MsgBox.Show(this,MsgBoxButtons.YesNo,"Cannot find saved copy of signed PDF, would you like to resave the document?");
+				isPractice=isPatient;
 			}
-			return !Documents.DocExists(TreatPlanCur.DocNum)
-				&& MsgBox.Show(this,MsgBoxButtons.YesNo,"Cannot find saved copy of signed PDF, would you like to resave the document?");
+			return FuncMakePdf!=null && ((isPatient && hasPatient) || (isPractice && hasPractice));
 		}
 
 		///<summary>Null when it cannot be made: the plan is signed all the same, and the API files a copy of its own.</summary>
@@ -84,15 +91,6 @@ namespace OpenPmsDental {
 				ApiLog.Write("MA-ROUTE-TP: the PDF of treatment plan "+TreatPlanCur.TreatPlanNum+" could not be made ("+ex.GetType().Name+"); it is signed without it.");
 				return null;
 			}
-		}
-
-		///<summary>False, after saying so, when another user than the one logged on would sign: the API stores a signature as the logged-on user's.</summary>
-		private bool IsSignerAllowed(Userod userod) {
-			if(!TreatPlanCalls.IsOn() || userod.UserNum==Security.CurUser.UserNum) {
-				return true;
-			}
-			MsgBox.Show(this,"Only the user logged on to the program can sign here. Another user logs on first.");
-			return false;
 		}
 	}
 }

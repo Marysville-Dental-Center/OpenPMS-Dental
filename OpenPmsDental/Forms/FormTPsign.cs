@@ -52,6 +52,7 @@ namespace OpenPmsDental{
 			InitializeComponent();//Required for Windows Form Designer support
 			ToolBarMain.SetImageListIcons(ArrayIconsImageList);//UI-9b-4: the list of icons
 			InitializeLayoutManager();
+			_apiSigners=SignerL.Open(this);
 		}
 
 		private void FormTPsign_Load(object sender, System.EventArgs e) {
@@ -221,7 +222,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			Userod userod=formLogOn.UserodSimpleSwitch;
-			if(!IsSignerAllowed(userod)) {
+			if(!SignerL.TryChange(this,_apiSigners,signatureBoxWrapper==signatureBoxWrapperPractice ? 2 : 1,signatureBoxWrapper.UserSig??Security.CurUser,userod,
+				formLogOn.IsDomainAuthenticated,apiArea:OpenPmsDentalBusiness.Api.ApiArea.TreatmentPlans))
+			{
 				return;
 			}
 			signatureBoxWrapper.ClearSignature();
@@ -434,6 +437,10 @@ namespace OpenPmsDental{
 				List<List<PointF>> listStrokes=signatureBoxWrapper.GetStrokes(out SizeF sizeBox);
 				return (listStrokes,sizeBox);
 			};
+			treatPlanSignBox.FuncGetDateTimeDigital=() => signatureBoxWrapper.DateTimeDigital;
+			treatPlanSignBox.IsSignerChanged=signatureBoxWrapper.UserSig!=null;
+			treatPlanSignBox.Signer=_apiSigners.Get(signatureBoxWrapper==signatureBoxWrapperPractice ? 2 : 1);
+			treatPlanSignBox.IsSignerByDomain=_dictSigBoxDomainAuth.TryGetValue(signatureBoxWrapper,out bool isDomainAuth) && isDomainAuth;
 			return treatPlanSignBox;
 		}
 

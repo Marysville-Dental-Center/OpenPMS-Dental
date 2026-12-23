@@ -944,3 +944,5 @@ markElectIDsMedicaid
 getInsPlanMoveRun
 getClaimFormWhole
 getClearinghouseEdit
+# Treatment plans: Database Maintenance's checks (docs/port-notes/MA-ROUTE-TP.md).
+runTreatPlansMaintenanceCheck

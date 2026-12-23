@@ -52,14 +52,6 @@ namespace OpenPmsApi.Tests {
 				ApiRouting.GetOperationIds(ApiArea.TreatmentPlans).ToList());
 		}
 
-		///<summary>Every column of both classes is described, so that a change of one is never dropped in silence.</summary>
-		[TestMethod]
-		public void TheRows_HaveEveryColumnOfTheirClass() {
-			foreach(ApiRowTable apiRowTable in new[] { TreatPlanTables.TreatPlan,TreatPlanTables.ProcTP }) {
-				CollectionAssert.AreEquivalent(ApiRowTable.GetDbFields(apiRowTable.TypeRow).Select(x => x.Name).ToList(),apiRowTable.Fields.Select(x => x.Column.Name).ToList());
-			}
-		}
-
 		[TestMethod]
 		public void WithTheAreaOff_TheProgramWritesItself_AndNeverAsksTheApi() {
 			ApiRouting.FuncIsRoutedOverride=null;//as in the program: the area is not in AreasInThisBuild
@@ -152,9 +144,9 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void PlanType_EveryCurrentPlanOfTheOtherType_NoSavedOne() {
 			(B.TreatPlan treatPlan,B.TreatPlan _)=_kit.Open(B.TreatPlanStatus.Active);
-			JsonArray jsonArray=new JsonArray(ApiRowValues.ToJson(TreatPlanTables.TreatPlan,treatPlan),
-				ApiRowValues.ToJson(TreatPlanTables.TreatPlan,MakePlan(B.TreatPlanStatus.Inactive,x => { x.TreatPlanNum=62; x.TPType=B.TreatPlanType.Discount; })),
-				ApiRowValues.ToJson(TreatPlanTables.TreatPlan,MakePlan(B.TreatPlanStatus.Saved,x => x.TreatPlanNum=63)));
+			JsonArray jsonArray=new JsonArray(ApiRowValues.ToJson(ApiRowTables.Get<B.TreatPlan>(),treatPlan),
+				ApiRowValues.ToJson(ApiRowTables.Get<B.TreatPlan>(),MakePlan(B.TreatPlanStatus.Inactive,x => { x.TreatPlanNum=62; x.TPType=B.TreatPlanType.Discount; })),
+				ApiRowValues.ToJson(ApiRowTables.Get<B.TreatPlan>(),MakePlan(B.TreatPlanStatus.Saved,x => x.TreatPlanNum=63)));
 			_kit.Api.Documents["/treatplans"]=new JsonObject { ["Items"]=jsonArray,["Next"]=null,["ServerDateTime"]="2026-12-23T09:00:00-08:00" };
 			_kit.ServePlan(ApiOperations.UpdateTreatPlan);
 			TreatPlanSaves.SetTypes(5,B.TreatPlanType.Discount);
@@ -226,6 +218,15 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(TreatPlanCalls.GetUserText(ex),"This treatment plan was changed on another computer.");
 			_kit.AssertRequests("GET /treatplans/61","GET /treatplans/61");
 			Assert.AreEqual("Mine.",treatPlan.Note,"The window keeps what was typed.");
+		}
+
+		///<summary>What the program's save and its next audit leave: a procedure completed meanwhile is off the plan, one on an appointment by now is on the active plan.</summary>
+		[TestMethod]
+		public void EditPlan_TheProceduresAreThoseStillPlanned() {
+			List<B.Procedure> listNow=Procs(41,43,44);
+			listNow[1].AptNum=9;
+			CollectionAssert.AreEqual(new[] { 41L,43L },TreatPlanSaves.GetProceduresToSave(Procs(41,42),listNow,isActive:true).Select(x => x.ProcNum).ToList());
+			CollectionAssert.AreEqual(new[] { 41L },TreatPlanSaves.GetProceduresToSave(Procs(41,42),listNow,isActive:false).Select(x => x.ProcNum).ToList());
 		}
 
 		///<summary>The API names the procedure by its number, which says nothing to staff.</summary>
@@ -341,10 +342,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void SavedPlan_SendsWhatChanged_NothingWhenNothingDid() {
+		public void SavedPlan_SendsWhatChanged_NothingWhenNothingDid_WhichTheWindowLogs() {
 			(B.TreatPlan treatPlan,B.TreatPlan treatPlanOld)=_kit.Open(B.TreatPlanStatus.Saved,x => x.DocNum=9);
 			_kit.ServePlan(ApiOperations.UpdateTreatPlan);
-			TreatPlanSaves.SaveSaved(treatPlan,treatPlanOld);
+			Assert.IsFalse(TreatPlanSaves.SaveSaved(treatPlan,treatPlanOld));
 			_kit.AssertRequests();
 			treatPlan.DateTP=new DateTime(2026,12,5);
 			treatPlan.DocNum=0;
@@ -353,7 +354,7 @@ namespace OpenPmsApi.Tests {
 			TreatPlanSaves.SaveSaved(treatPlan,treatPlanOld);
 			AssertJson("{'DateTP':'2026-12-05','ResponsParty':6,'DocNum':null,'UserNumPresenter':null}",_kit.GetBody());
 			_kit.AssertRequests("GET /treatplans/61","PUT /treatplans/61");
-			TreatPlanSaves.SaveSaved(treatPlan,treatPlanOld);//Save again after a lost answer: stored already
+			Assert.IsTrue(TreatPlanSaves.SaveSaved(treatPlan,treatPlanOld));//Save again after a lost answer: stored already
 			_kit.AssertRequests("GET /treatplans/61");
 		}
 
@@ -389,15 +390,18 @@ namespace OpenPmsApi.Tests {
 		public void SavedRow_SendsWhatChanged_AndIsDeleted() {
 			B.ProcTP procTPOld=new B.ProcTP { ProcTPNum=71,TreatPlanNum=PLAN,PatNum=5,ProcNumOrig=41,ToothNumTP="3",Surf="MO",ProcCode="Z0001",Descript="Filling",FeeAmt=100,PatAmt=40,
 				Prognosis="",Dx="",ProcAbbr="",FeeAllowed=-1 };
-			_kit.Api.Documents["/proctps/71"]=ApiRowValues.ToJson(TreatPlanTables.ProcTP,procTPOld);
-			_kit.Api.Serve(TreatPlanTables.ProcTP.Update!,call => _kit.Api.Documents["/proctps/71"].DeepClone(),call => "/proctps/71");
-			_kit.Api.Serve(TreatPlanTables.ProcTP.Delete!,call => null,call => "/proctps/71");
+			_kit.Api.Documents["/proctps/71"]=ApiRowValues.ToJson(ApiRowTables.Get<B.ProcTP>(),procTPOld);
+			_kit.Api.Serve(ApiRowTables.Get<B.ProcTP>().Update!,call => _kit.Api.Documents["/proctps/71"].DeepClone(),call => "/proctps/71");
+			_kit.Api.Serve(ApiRowTables.Get<B.ProcTP>().Delete!,call => null,call => "/proctps/71");
 			B.ProcTP procTP=procTPOld.Copy();
 			procTP.FeeAmt=110.25;
 			procTP.FeeAllowed=90;
 			procTP.Priority=88;
-			TreatPlanSaves.SaveRow(procTP,procTPOld);
-			AssertJson("{'Priority':88,'FeeAmt':110.25,'FeeAllowed':90}",_kit.GetBody());
+			Assert.IsFalse(TreatPlanSaves.SaveRow(procTPOld.Copy(),procTPOld));
+			_kit.AssertRequests();
+			procTP.ProcCode="D0123456789012345678";//longer than its column: cut, as the database cuts what the program writes
+			Assert.IsTrue(TreatPlanSaves.SaveRow(procTP,procTPOld));
+			AssertJson("{'Priority':88,'ProcCode':'D01234567890123','FeeAmt':110.25,'FeeAllowed':90}",_kit.GetBody());
 			_kit.AssertRequests("GET /proctps/71","PUT /proctps/71");
 			_kit.Api.RefusalNext=Refused(409,"plan_signed","Clear the signature first.");
 			Assert.AreEqual("Clear the signature first.",TreatPlanCalls.GetUserText(Assert.ThrowsExactly<ApiException>(() => TreatPlanSaves.SaveRow(procTP,procTPOld))));
@@ -405,7 +409,7 @@ namespace OpenPmsApi.Tests {
 			B.ProcTPs.Delete(procTPOld);
 			_kit.AssertRequests("GET /proctps/71","DELETE /proctps/71");
 			_kit.Api.Documents.Clear();
-			B.ProcTPs.Delete(procTPOld);//gone already
+			Assert.IsFalse(TreatPlanSaves.DeleteRow(procTPOld),"Gone already.");
 			_kit.AssertRequests("GET /proctps/71");
 		}
 		#endregion Saved plans
@@ -413,7 +417,7 @@ namespace OpenPmsApi.Tests {
 		#region Database maintenance
 		[TestMethod]
 		public void Maintenance_TheFixes_RunInTheApi() {
-			_kit.Api.Serve(TreatPlanOperations.RunTreatPlansMaintenanceCheck,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["NumberFound"]=2,
+			_kit.Api.Serve(ApiOperations.RunTreatPlansMaintenanceCheck,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["NumberFound"]=2,
 				["Log"]="Fixed: 2\r\n" });
 			Assert.AreEqual("Fixed: 2\r\n",B.DatabaseMaintenances.TreatPlansInvalid(false,B.DbmMode.Fix));
 			AssertJson("{'Check':'TreatPlansInvalid','Mode':'Fix','Verbose':false}",_kit.GetBody());
