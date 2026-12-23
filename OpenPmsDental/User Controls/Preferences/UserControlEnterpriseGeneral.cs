@@ -27,6 +27,7 @@ namespace OpenPmsDental {
 		public UserControlEnterpriseGeneral() {
 			InitializeComponent();
 			Font=LayoutManagerForms.FontInitial;
+			checkPasswordsMustBeStrong.Click+=checkPasswordsMustBeStrong_Click;
 		}
 		#endregion Constructors
 
@@ -39,7 +40,22 @@ namespace OpenPmsDental {
 			textEnterpriseExactMatchPhoneNumDigits.Enabled=checkEnterpriseExactMatchPhone.Checked;
 		}
 
+		private void checkPasswordsMustBeStrong_Click(object sender,EventArgs e) {
+			if(checkPasswordsMustBeStrong.Checked) {
+				return;
+			}
+			//The same question as in FormGlobalSecurity.
+			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Warning.  If this box is unchecked, the strong password flag on all users will be reset.  "
+				+"If strong passwords are again turned on later, then each user will have to edit their password in order to cause the strong password flag to be set again."))
+			{
+				checkPasswordsMustBeStrong.Checked=true;
+			}
+		}
+
 		private void butChange_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {//as for FormGlobalSecurity, the other way to this window
+				return;
+			}
 			//Copied from FormGlobalSecurity.
 			using FormSecurityLock formSecurityLock=new FormSecurityLock();
 			formSecurityLock.ShowDialog();//prefs are set invalid within that form if needed.
@@ -242,6 +258,15 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				ex.DoNothing();//Suppress unhandled exceptions from hidden preferences, since they are read only.
 			}
+			//The settings Global Security has too can be changed here by the same users only.
+			bool canEditSecurity=SecuritySettings.IsAuthorized();
+			checkPasswordsMustBeStrong.Enabled=canEditSecurity;
+			checkPasswordsStrongIncludeSpecial.Enabled=canEditSecurity;
+			checkPasswordsWeakChangeToStrong.Enabled=canEditSecurity;
+			checkSecurityLockIncludesAdmin.Enabled=canEditSecurity;
+			textSecurityLogOffAfterMinutes.Enabled=canEditSecurity;
+			checkUserNameManualEntry.Enabled=canEditSecurity;
+			butChange.Enabled=butChange.Enabled && canEditSecurity;
 			checkPasswordsMustBeStrong.Checked=PrefC.GetBool(PrefName.PasswordsMustBeStrong);
 			checkPasswordsStrongIncludeSpecial.Checked=PrefC.GetBool(PrefName.PasswordsStrongIncludeSpecial);
 			checkPasswordsWeakChangeToStrong.Checked=PrefC.GetBool(PrefName.PasswordsWeakChangeToStrong);
@@ -278,12 +303,14 @@ namespace OpenPmsDental {
 			if(!ValidateEntries()) {
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PasswordsStrongIncludeSpecial,checkPasswordsStrongIncludeSpecial.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PasswordsWeakChangeToStrong,checkPasswordsWeakChangeToStrong.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkSecurityLockIncludesAdmin.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.SecurityLogOffAfterMinutes,PIn.Int(textSecurityLogOffAfterMinutes.Text));
-			Changed|=Prefs.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked);
+			if(SecuritySettings.IsAuthorized()) {
+				Changed|=SecuritySettings.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked,SecuritySettings.LABEL_MUST_BE_STRONG);
+				Changed|=SecuritySettings.UpdateBool(PrefName.PasswordsStrongIncludeSpecial,checkPasswordsStrongIncludeSpecial.Checked,SecuritySettings.LABEL_STRONG_SPECIAL);
+				Changed|=SecuritySettings.UpdateBool(PrefName.PasswordsWeakChangeToStrong,checkPasswordsWeakChangeToStrong.Checked,SecuritySettings.LABEL_WEAK_TO_STRONG);
+				Changed|=SecuritySettings.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkSecurityLockIncludesAdmin.Checked,"Lock includes administrators");
+				Changed|=SecuritySettings.UpdateInt(PrefName.SecurityLogOffAfterMinutes,PIn.Int(textSecurityLogOffAfterMinutes.Text),SecuritySettings.LABEL_LOG_OFF_MINUTES);
+				Changed|=SecuritySettings.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked,SecuritySettings.LABEL_MANUAL_ENTRY);
+			}
 			//(synced) Changed|=Prefs.UpdateLong(PrefName.SignalInactiveMinutes,PIn.Long(textSignalInactiveMinutes.Text));
 			//(synced) Changed|=Prefs.UpdateLong(PrefName.ProcessSigsIntervalInSecs,PIn.Long(textProcessSigsIntervalInSecs.Text));
 			Changed|=Prefs.UpdateInt(PrefName.PatientSelectSearchMinChars,PIn.Int(textPatientSelectSearchMinChars.Text));

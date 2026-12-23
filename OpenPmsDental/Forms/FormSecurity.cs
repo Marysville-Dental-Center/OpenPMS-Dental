@@ -77,6 +77,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			Userod userodNew=Userods.CopyUser(userod,formUserPassword.PasswordContainer_,formUserPassword.IsPasswordStrong,newUserName);
+			if(userodNew!=null) {
+				AccessLog.UserCopied(userodNew.UserName,userod.UserName);
+			}
 			DataValid.SetInvalid(InvalidType.Security,InvalidType.UserClinics);//Must be called after Userods.CopyUser(...)
 			userControlSecurityUserGroup.FillGridUsers();
 			userControlSecurityUserGroup.SelectedUser=userodNew;

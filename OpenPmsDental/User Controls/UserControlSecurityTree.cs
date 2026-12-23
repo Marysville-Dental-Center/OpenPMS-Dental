@@ -760,6 +760,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
+			AccessLog.AllPermissionsSet(userGroupNum,isGranted:true);
 			FillTreePerm();
 		}
 
@@ -797,6 +798,7 @@ namespace OpenPmsDental {
 					GroupPermissions.Insert(groupPermission);
 				}
 			}
+			AccessLog.AllPermissionsSet(userGroupNum,isGranted:false);
 			FillTreePerm();
 		}
 

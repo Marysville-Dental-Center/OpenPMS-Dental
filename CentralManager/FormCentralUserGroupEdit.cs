@@ -29,6 +29,7 @@ namespace CentralManager {
 			}
 			try {
 				UserGroups.Delete(_groupCur);
+				AccessLog.UserGroupDeleted(_groupCur.Description);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);
@@ -43,15 +44,18 @@ namespace CentralManager {
 				MessageBox.Show(this,"Please enter a description.");
 				return;
 			}
+			string descriptionOld=_groupCur.Description;
 			_groupCur.Description=textDescription.Text;
 			try {
 				if(_groupCur.IsNew) {
 					long userGroupNum=UserGroups.Insert(_groupCur);
 					_groupCur.UserGroupNumCEMT=userGroupNum;
 					UserGroups.Update(_groupCur);//Doing this so we don't have to make another version of Insert
+					AccessLog.UserGroupAdded(_groupCur.Description);
 				}
 				else {
 					UserGroups.Update(_groupCur);
+					AccessLog.UserGroupRenamed(_groupCur.Description,descriptionOld);
 				}
 			}
 			catch(Exception ex) {

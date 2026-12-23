@@ -14,6 +14,8 @@ namespace OpenPmsDental {
 	///office network running Tools > Kiosk. Open Dental's hosted eClipboard devices were removed.</summary>
 	public partial class FormTerminalManager:FormODBase {
 		private bool _isSetupMode;
+		///<summary>The user may see and change the password that closes a kiosk. Everything else in the window is for all.</summary>
+		private bool _canEditPassword;
 
 		///<summary></summary>
 		public FormTerminalManager(bool isSetupMode=false) {
@@ -21,18 +23,31 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			Lan.F(this);
 			_isSetupMode=isSetupMode;
-			groupBoxPassword.Visible=_isSetupMode;
+			_canEditPassword=_isSetupMode && Security.IsAuthorized(EnumPermType.Setup,true);
+			groupBoxPassword.Visible=_canEditPassword;
 		}
 
 		private void FormTerminalManager_Load(object sender,EventArgs e) {
 			ODEvent.Fired+=PatientChangedEvent_Fired;
-			textPassword.Text=PrefC.GetString(PrefName.TerminalClosePassword);
+			FillPassword();
 			FillGrid();
+		}
+
+		private void FillPassword() {
+			if(_canEditPassword) {
+				textPassword.Text=PrefC.GetString(PrefName.TerminalClosePassword);
+			}
+		}
+
+		private void SavePassword() {
+			if(_canEditPassword && Prefs.UpdateString(PrefName.TerminalClosePassword,textPassword.Text)) {
+				Signalods.SetInvalid(InvalidType.Prefs);
+			}
 		}
 
 		public override void ProcessSignalODs(List<Signalod> listSignalods) {
 			if(listSignalods.Any(x => x.IType==InvalidType.Prefs)) {
-				textPassword.Text=PrefC.GetString(PrefName.TerminalClosePassword);
+				FillPassword();
 			}
 			int processIdCur=Process.GetCurrentProcess().Id;
 			if(listSignalods.All(x => x.IType!=InvalidType.Kiosk || (x.FKeyType==KeyType.ProcessId && x.FKey==processIdCur))) {
@@ -208,17 +223,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateString(PrefName.TerminalClosePassword,textPassword.Text)){
-				Signalods.SetInvalid(InvalidType.Prefs);
-			}
+			SavePassword();
 			MsgBox.Show(this,"Done.");
 		}
 
 		private void FormTerminalManager_FormClosing(object sender,FormClosingEventArgs e) {
 			ODEvent.Fired-=PatientChangedEvent_Fired;
-			if(Prefs.UpdateString(PrefName.TerminalClosePassword,textPassword.Text)){
-				Signalods.SetInvalid(InvalidType.Prefs);
-			}
+			SavePassword();
 		}
 
 		#endregion EventHandlers

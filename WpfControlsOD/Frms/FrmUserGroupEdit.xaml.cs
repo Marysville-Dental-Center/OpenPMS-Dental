@@ -43,7 +43,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			try{
+				string descriptionStored=UserGroups.GetGroup(_userGroup.UserGroupNum)?.Description??_userGroup.Description;
 				UserGroups.Delete(_userGroup);
+				AccessLog.UserGroupDeleted(descriptionStored);
 				DataValid.SetInvalid(InvalidType.Security);
 				IsDialogOK=true;
 			}
@@ -63,13 +65,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a description.");
 				return;
 			}
+			string descriptionOld=_userGroup.Description;
 			_userGroup.Description=textDescription.Text;
 			try{
 				if(IsNew){
 					UserGroups.Insert(_userGroup);
+					AccessLog.UserGroupAdded(_userGroup.Description);
 				}
 				else{
 					UserGroups.Update(_userGroup);
+					AccessLog.UserGroupRenamed(_userGroup.Description,descriptionOld);
 				}
 			}
 			catch(Exception ex){

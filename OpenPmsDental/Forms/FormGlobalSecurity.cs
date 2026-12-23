@@ -13,6 +13,8 @@ namespace OpenPmsDental {
 	public partial class FormGlobalSecurity:FormODBase {
 		///<summary>The ObjectGuid for the domain path entered.</summary>
 		private string _domainObjectGuid;
+		///<summary>The box as the window opened. The reminder's date is written only when the box is changed.</summary>
+		private bool _isBackupReminderDisabledOld;
 
 		public FormGlobalSecurity() {
 			InitializeComponent();
@@ -47,6 +49,7 @@ namespace OpenPmsDental {
 			if(PrefC.GetDate(PrefName.BackupReminderLastDateRun).ToShortDateString()==DateTime.MaxValue.AddMonths(-1).ToShortDateString()) {
 				checkDisableBackupReminder.Checked=true;
 			}
+			_isBackupReminderDisabledOld=checkDisableBackupReminder.Checked;
 			if(PrefC.GetInt(PrefName.SecurityLockDays)>0) {
 				textDaysLock.Text=PrefC.GetInt(PrefName.SecurityLockDays).ToString();
 			}
@@ -191,19 +194,19 @@ namespace OpenPmsDental {
 			}
 			DataValid.SetInvalid(InvalidType.Security);
 			bool doInvalidatePrefs=false;
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.TimecardSecurityEnabled,checkTimecardSecurityEnabled.Checked);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.TimecardUsersCantEditPastPayPeriods,checkCannotEditPastPayPeriods.Checked);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.TimecardUsersDontEditOwnCard,checkCannotEditOwn.Checked);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.SecurityLogOffWithWindows,checkLogOffWindows.Checked);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.SecurityBadgesRequirePassword,checkBadgeLogIn.Checked);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.PasswordsStrongIncludeSpecial,checkPasswordsStrongIncludeSpecial.Checked);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.PasswordsWeakChangeToStrong,checkPasswordForceWeakToStrong.Checked);
-			doInvalidatePrefs |=Prefs.UpdateInt(PrefName.SecurityLogOffAfterMinutes,PIn.Int(textLogOffAfterMinutes.Text));
-			doInvalidatePrefs |=Prefs.UpdateString(PrefName.DomainLoginPath,PIn.String(textDomainLoginPath.Text));
-			doInvalidatePrefs |=Prefs.UpdateString(PrefName.DomainLoginPath,textDomainLoginPath.Text);
-			doInvalidatePrefs |=Prefs.UpdateString(PrefName.DomainLoginPath,textDomainLoginPath.Text);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.DomainLoginEnabled,checkDomainLoginEnabled.Checked);
+			//BUGS-ACCESS: each change is logged with the old and the new value (SecuritySettings).
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.TimecardSecurityEnabled,checkTimecardSecurityEnabled.Checked,"Time card security enabled");
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.TimecardUsersCantEditPastPayPeriods,checkCannotEditPastPayPeriods.Checked,
+				"Users cannot edit their own time card except current pay period");
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.TimecardUsersDontEditOwnCard,checkCannotEditOwn.Checked,"Users cannot edit their own time card");
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.SecurityLogOffWithWindows,checkLogOffWindows.Checked,"Log off user on Windows lock");
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked,SecuritySettings.LABEL_MANUAL_ENTRY);
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.SecurityBadgesRequirePassword,checkBadgeLogIn.Checked,"When logging in with a badge, require a password");
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.PasswordsStrongIncludeSpecial,checkPasswordsStrongIncludeSpecial.Checked,SecuritySettings.LABEL_STRONG_SPECIAL);
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.PasswordsWeakChangeToStrong,checkPasswordForceWeakToStrong.Checked,SecuritySettings.LABEL_WEAK_TO_STRONG);
+			doInvalidatePrefs |=SecuritySettings.UpdateInt(PrefName.SecurityLogOffAfterMinutes,logOffMinutes,SecuritySettings.LABEL_LOG_OFF_MINUTES);
+			doInvalidatePrefs |=SecuritySettings.UpdateString(PrefName.DomainLoginPath,textDomainLoginPath.Text,"Domain Path");
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.DomainLoginEnabled,checkDomainLoginEnabled.Checked,"Domain Login Enabled");
 			doInvalidatePrefs |=(_domainObjectGuid!=null && Prefs.UpdateString(PrefName.DomainObjectGuid,_domainObjectGuid));
 			bool isForSigBoxesOld=DomainLogin.IsForSigBoxesSettingOn();
 			if(DomainLogin.SetForSigBoxesSetting(checkDomainLoginForSigBoxes.Checked)) {//ODOPTS
@@ -212,25 +215,25 @@ namespace OpenPmsDental {
 					OdOptions.GetOnOff(isForSigBoxesOld),OdOptions.GetOnOff(checkDomainLoginForSigBoxes.Checked));
 			}
 			if(comboGroups.SelectedIndex==-1) {
-				doInvalidatePrefs |=Prefs.UpdateLong(PrefName.DefaultUserGroup,newValue:0);
+				doInvalidatePrefs |=SecuritySettings.UpdateUserGroup(PrefName.DefaultUserGroup,0,"Default User Group");
 			}
 			else {
-				doInvalidatePrefs |=Prefs.UpdateLong(PrefName.DefaultUserGroup,comboGroups.GetSelected<UserGroup>().UserGroupNum);
+				doInvalidatePrefs |=SecuritySettings.UpdateUserGroup(PrefName.DefaultUserGroup,comboGroups.GetSelected<UserGroup>().UserGroupNum,"Default User Group");
 			}
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.SecurityLogOffAllowUserOverride,checkAllowLogoffOverride.Checked);
-			doInvalidatePrefs |=Prefs.UpdateBool(PrefName.PatientMaintainedOnUserChange,checkMaintainPatient.Checked);
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.SecurityLogOffAllowUserOverride,checkAllowLogoffOverride.Checked,"Allow user override for automatic logoff");
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.PatientMaintainedOnUserChange,checkMaintainPatient.Checked,"Maintain selected patient when changing users");
 			//The program's setting: ForkSettings.Save writes the security-log entry and the preference signal.
 			PatientSelectedAudit.SetEnabled(checkAuditPatientSelected.Checked);
-			//if PasswordsMustBeStrong was unchecked, then reset the strong password flags.
-			if(Prefs.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked) && !checkPasswordsMustBeStrong.Checked) {
-				doInvalidatePrefs=true;
-				Userods.ResetStrongPasswordFlags();
-			}
-			if(checkDisableBackupReminder.Checked) {
-				doInvalidatePrefs|=Prefs.UpdateDateT(PrefName.BackupReminderLastDateRun,DateTime.MaxValue.AddMonths(-1)); //if MaxValue, gives error on startup.
-			}
-			else {
-				doInvalidatePrefs|=Prefs.UpdateDateT(PrefName.BackupReminderLastDateRun,DateTime.Today);
+			//Unchecked, it also resets the users' strong password flags.
+			doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked,SecuritySettings.LABEL_MUST_BE_STRONG);
+			if(checkDisableBackupReminder.Checked!=_isBackupReminderDisabledOld) {//otherwise every save here would put off the monthly reminder
+				DateTime dateTimeReminder=DateTime.Today;
+				if(checkDisableBackupReminder.Checked) {
+					dateTimeReminder=DateTime.MaxValue.AddMonths(-1); //if MaxValue, gives error on startup.
+				}
+				doInvalidatePrefs|=Prefs.UpdateDateT(PrefName.BackupReminderLastDateRun,dateTimeReminder);
+				OdOptions.LogChange(EnumPermType.SecurityAdmin,"Disable monthly backup reminder",PrefName.BackupReminderLastDateRun.ToString(),
+					OdOptions.GetOnOff(_isBackupReminderDisabledOld),OdOptions.GetOnOff(checkDisableBackupReminder.Checked));
 			}
 			if(doInvalidatePrefs) {
 				DataValid.SetInvalid(InvalidType.Prefs);
