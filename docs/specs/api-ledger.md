@@ -110,7 +110,7 @@ Validation in the windows: 4.10, 4.11. Delete checks: a split, a plan link. Afte
 | `Insert` 286 | the pre-made row: ControlAccount 2857 (Payment, Prepay, Allocate Unearned, a payment from collections), ClaimL 412 (allocate unearned to a new claim), FormClaimEdit 2593 (provider transfer) | sets `SecUserNumEntry`; the row, `DepositNum` included. No log until Save |
 | `Insert(payment, splits)` 308 | transfers, refund | writes nothing and answers 0 when there are no splits; `IsSplit`; splits get `PayNum` |
 | `MakeNegativePaymentsRefund` 535 | ControlAccount 1169 (Refund) | a payment dated today of −amount, same type, clinic and patient, and a negative copy of every split |
-| `InsertVoidPayment` 505 | X-Charge, Global Payments V1 and V2, PayConnect, PaySimple | copy of the original with −amount, receipt, note, `IsCcCompleted`; negative copies of the splits. **Keeps the original's date and deposit** (bug 7, question 1) |
+| `InsertVoidPayment` 505 | X-Charge, Global Payments V1 and V2, PayConnect, PaySimple | copy of the original with −amount, receipt, note, `IsCcCompleted`; negative copies of the splits. The day of the void, on no deposit (bug 7, question 1) |
 | `InsertReturnXWebPayment` 461 | FormPayment 3578, FormXWebTransactions 319 | the same dated now; a partial return cuts the splits in their order |
 | `InsertFromXWeb` 336 | EdgeExpress.cs:1239, XWebs.cs:489, 546 | payment for an answer without a window; splits by `ProcessPaymentForWeb` 1097; log `PaymentCreate` |
 | `Update(pay, excludeDepositNum)` 570 | FormPayment (2), FormDepositEdit 661 | "Payment Date must not be a future date.", "Invalid Payment Date"; the whole row, then `DepositNum` unless excluded |
@@ -185,7 +185,7 @@ FormClaimPayEdit 621, 671; ClaimPayments 279; Etranss 1566 (claims). Permission 
 ### 3.9 `installmentplan` (`F/FormInstallmentPlanEdit.cs` 38, 61, 64)
 
 One per family: "Family already has an installment plan." (`MM/ControlAccount.cs:2768`). "Please enter valid dates.", "Please enter a valid monthly payment.", "Please enter a
-valid annual percentage rate (APR)."; "Are you sure you would like to delete this installment plan?". No permission, no log, no signal. Used by finance charges (its APR instead
+valid annual percentage rate (APR)."; "Are you sure you would like to delete this installment plan?". No permission, no signal; a `PayPlanEdit` line (question 4). Used by finance charges (its APR instead
 of the run's) and statements.
 
 ### 3.10 `creditcard` (`DI/CreditCards.cs`)
@@ -354,7 +354,7 @@ the answer is missing):
 | Nothing left | "Please create payment splits." (zero splits of a new payment are dropped first) |
 
 Without splits, by Rigorous Accounting: auto split; or "Apply part of payment to other family members?"; or one split, asking for the plan. An income transfer without splits
-deletes the payment (2998, bug 20). A declined card saves amount 0 and splits of 0. Per split (`F/FormPaySplitEdit.cs:676`): "Treatment planned unearned cannot be applied to
+deletes the payment (2998, bug 20). A declined card is not saved (4.2). Per split (`F/FormPaySplitEdit.cs:676`): "Treatment planned unearned cannot be applied to
 payment plans."; "A payment plan prepayment cannot also be attached to a procedure or an adjustment."; "Hidden split is no longer attached to a procedure. Change unearned type
 to default?"; "Cannot have an unallocated split that also has an attached procedure."; "Cannot have a paysplit with both a procedure and an adjustment."; "Remaining amount is
 negative.  Continue?"; "You must attach a procedure, adjustment, or payment plan to this payment."; "Please select an unearned type or a provider."; "Having a provider of
@@ -398,8 +398,9 @@ for a person.
 |---|---|---|
 | Before the charge is sent | a payment of 0 without splits | attempt `Prepared`: never sent; the API ends it by itself |
 | Sent, no answer yet | **card charged; a payment of 0, and nothing that says so** (Global Payments V1's page: a pending row). Only an answer that is lost while the program runs is logged | `Sent`: looked up where the processor can, else `InDoubt` with an alert naming patient, amount, processor and time |
-| Answered, before Save | **the same** (PayConnect, PaySimple: a payment with a note and no splits) | the payment and its splits are written with the answer |
-| Window closed with Cancel | asks "This will void the transaction that has just been completed. Are you sure you want to continue?"; saves the payment, voids, writes a negative one. The void not made: the payment stays, a message | the payment exists already; the void is an attempt of its own |
+| Answered, before Save | the payment with its amount, type, note and splits, written by the program as soon as it reads the answer; only a stop in the moment between the two leaves the line above | the payment and its splits are written with the answer |
+| Declined | a line in the Audit Trail (`CreditCardTerminal`: processor, transaction, amount, reference); no payment once the window is closed | the attempt `Declined`, in the list; no payment |
+| Window closed with Cancel | asks "This will void the transaction that has just been completed. Are you sure you want to continue?"; saves the payment, voids, writes a negative one. The void's day is today. The void not made: the payment stays, a message | the payment exists already; the void is an attempt of its own, dated today |
 | Voided at the processor, before the negative payment | **money given back, the account still shows it paid** | the void's attempt writes the negative payment with its answer |
 
 **The operations** (feature `CardTransactions`; the model is `legacy-claims-sending.md` section 6 for claims and the service's `api_recurring_charge_attempt`):
@@ -408,7 +409,7 @@ for a person.
 |---|---|
 | **`startCardTransaction`** | *Request:* `Kind` (`Sale`, `Authorize`, `Force`, `DebitSale`, `Refund`, `Void`, `SaveCard`), `ProcessorName`, `ClinicNum`, `Amount`, `TerminalID` (stored on it), `CreditCardNum`, `ComputerName`; `Payment`: the payment as it would be saved, **with its splits** (as `savePayment`), or `PayNum` of a stored one, or `ClaimPaymentCarrier` for an insurer's card; for `Void` and `Refund` the `OriginalTransactionNum` or `PayNum`. *Checks:* everything `savePayment` checks, now, before money moves; `PaymentCreate` today; no attempt of the same patient, processor and amount `Sent` or `InDoubt` (409 `card_transaction_open`, with the one there is); the same amount charged today already: question `same_amount_today` (Global Payments V2's rule, for all). *Answer:* `CardTransactionNum`, and `Reference`, the number the program gives the processor (`OrderId`, `InvoiceNumber`, reference: at most 20 characters). State `Prepared` |
 | **`sendCardTransaction`** | just before the request goes out: `Prepared` → `Sent`, once (409 otherwise). The program sends nothing without this answer |
-| **`recordCardTransactionResult`** | *Request:* `Result` `Approved`, `Declined`, `NotSent`, `Unknown`; approved amount, surcharge, transaction ID, authorisation code, masked number, brand, receipt, note, card token to keep. *Approved:* the `payment` row (note, `PaymentSource`, `ExternalId`, `Receipt`, `IsCcCompleted`, `MerchantFee`, ACH status) and its splits, the `creditcard` row, `xwebresponse` for the two X-Web kinds, the log line, aging. *Less approved than asked:* the splits are cut from the last one, and the answer says so. *Void, refund:* the negative payment and splits. *Declined:* the attempt only; no payment of 0 (question 3). *Unknown:* `InDoubt`, an alert. The same answer sent again gives the payment that was made |
+| **`recordCardTransactionResult`** | *Request:* `Result` `Approved`, `Declined`, `NotSent`, `Unknown`; approved amount, surcharge, transaction ID, authorisation code, masked number, brand, receipt, note, card token to keep. *Approved:* the `payment` row (note, `PaymentSource`, `ExternalId`, `Receipt`, `IsCcCompleted`, `MerchantFee`, ACH status) and its splits, the `creditcard` row, `xwebresponse` for the two X-Web kinds, the log line, aging. *Less approved than asked:* the splits are cut from the last one, and the answer says so. *Void, refund:* the negative payment and splits, dated today (the practice's day), on no deposit, whatever the original's date; it is allowed when that date is locked, and the original doesn't change. *Declined:* the attempt only; no payment (question 3). *Unknown:* `InDoubt`, an alert. The same answer sent again gives the payment that was made |
 | **`listCardTransactions`**, **`getCardTransaction`** | by state, patient, payment. Never a token |
 | **`settleCardTransaction`** | a person, after looking at the processor's portal: `Charged` with the transaction ID and amount (writes as `Approved`), or `NotCharged`. `PaymentCreate`. A result that arrives later wins over `NotCharged` and raises an alert |
 
@@ -419,7 +420,23 @@ none, a person decides. The API may do it itself for the processors whose creden
 `payment.ExternalId` or the attempt, never from the note's text (bug 6); the old reading of the note stays for payments made before. (5) An answer kept by the API has every
 token and any number longer than four digits removed. (6) The reconcile job of Global Payments V1 writes the payment itself once its request came from an attempt, instead of
 only alerting.
-**CareCredit:** `openCareCreditPage` gets the same `Payment` draft instead of a stored `PayNum` (an added, optional field; today's `payNum` stays accepted), and the API writes
+**What the program does since ANS-LEDGER** ([port note](../port-notes/ANS-LEDGER.md)), and the API must do the same: an approved sale, force, refund or V2 transaction is stored at once with the
+amount approved, the window's date, the type selected (else the processor's setup's), the note, source, receipt, completed mark and the window's splits, or one split for the whole payment when there
+are none; a stored payment on a deposit or with an accounting entry keeps its amount until Save. An authorization moves no money and is stored with Save only, as before. After a decline Save
+stores nothing: a new payment's row goes, a stored one stays as it was, and another payment type chosen afterwards is saved with its amount when staff say so. Never deleted: a payment with an
+approved charge, or with one whose result is not known.
+**Never charged first and refused afterwards** (2026-12-23). (a) `startCardTransaction` checks everything that can refuse the payment for its date or its account before it answers, with
+`savePayment`'s words: the lock date and the date limit of `PaymentCreate` (of `PaymentEdit` for a stored payment), a future date, and, when the payment's type has an account linked, the accounting
+lock ("Locked by Administrator.") and the rules of an existing transaction (reconciled, more than 48 hours old). (b) `recordCardTransactionResult` with `Approved` is refused for none of them: if the
+day was locked meanwhile, the payment is written with its day and without the accounting transaction, the answer says so (`AccountingTransactionSkipped`), and an alert tells staff to enter it by
+hand. So is a `savePayment` that follows and leaves the day as it was recorded; with another day it is checked as any other. (c) A void isn't checked at all: it has today's day, and it is written
+also when today is locked, then without an accounting transaction, as in (b). The program does the same for its seven card buttons (`IsTransactionAllowed`, `IsCardSettled`); in the insurance
+payment's window an insurer's card is run only when that window's date could be saved (`InsPayCreate`, `InsPayEdit`).
+**What the program can show of a declined try:** all of them in the Audit Trail (Global Payments V2 by its own window's line); X-Web and Global Payments V1's web page also in X-Web Transactions, type
+"Declined"; X-Charge in its own report. A list of every try, by patient and day, is `listCardTransactions`.
+**CareCredit:** stays for the API. Until `openCareCreditPage` takes a draft, the program must store the whole payment before the page opens, and it can't take it away when the purchase was sent to
+the patient: whether the API makes a payment for one finished later is not part of today's operations. The rule for the API: no payment row before `Completed`; the job writes it when it reads that
+answer, with the draft's splits, dated the day CareCredit completed it. `openCareCreditPage` gets the same `Payment` draft instead of a stored `PayNum` (an added, optional field; today's `payNum` stays accepted), and the API writes
 the payment when the purchase is `Completed`, in the window or by its job. A page the patient never finishes leaves no payment.
 **The existing `/payments/Intents` part** of the specification (patient-facing payments) isn't this: it charges at the API. Its sentence that ledger writes stay in the client is
 out of date with this track.
@@ -629,6 +646,7 @@ line number (today an exception ends half-way).
 
 ### 4.28 Delete Pending recurring charge → `deletePendingRecurringCharge`
 
+`PaymentCreate` today; `CreditCardEdit` line "Pending recurring charge <n> of <C> on credit card <n> deleted." (the program does both since ANS-LEDGER).
 Only `NotYetCharged` rows without an attempt of the API's; under the card's lock, so "Another user or service may be processing this card right now" is no longer possible.
 
 ## 5. Operations needed
@@ -870,13 +888,31 @@ Found while fixing (BUGS-LEDGER), and fixed with them:
 37. `B/Reports/RpDPPOvercharged.cs`: one dynamic plan with a procedure or an adjustment that is no longer in the database stopped the Overcharged Payment Plans report with an error, for
     everyone. **Fixed**: the report runs; such an item is not listed.
 
+Found with ANS-LEDGER (2026-12-23), and fixed with it:
+38. `F/FormPayment.cs`: a card charged and then voided in the same window (Void in the processor's window) left only the payment; its void was not written, so the account showed money that had
+    gone back. **Fixed**: the payment, and its void.
+39. `F/FormPayment.cs`: a PayConnect refund got the amount as PayConnect answers it, without a sign: +$50.00 for money given back. **Fixed**: always negative, as the other processors'.
+40. `F/FormPayment.cs`, Global Payments V1's terminal: a void it refused was recorded all the same. **Fixed**: nothing is recorded; a line and a message.
+41. `F/FormPayment.cs` (2917): Save after a declined card stored $0 also when the patient then paid another way in the same window, and turned an existing payment of $50.00 into one of $0.
+    **Fixed**: 4.2.
+42. `F/FormPayment.cs`, Global Payments V1: a second try that was declined, after an approved one in the same window, made Save store $0, and Cancel delete the payment without voiding the card.
+    **Fixed**: an approved charge stays.
+43. `F/FormPayment.cs`: the void on Cancel of a PayConnect payment with a surcharge had the surcharge with the payment's sign, so the merchant fees of the Daily Payments report counted it twice.
+    **Fixed**: the opposite.
+44. `F/FormPayment.cs`, Global Payments V1's terminal without its settings: nothing was sent, and staff were told that the payment may have gone through. **Fixed**: "No charge was made."
+45. `F/FormPayment.cs`: the window keeps in its payment what the splits leave over (`PE` 89), which is $0 for a stored payment. So the void of a stored payment by X-Charge, Global Payments V1 and V2
+    and PaySimple was a payment of $0, its splits -$50.00 (after BUGS-LEDGER $0 too), Global Payments V2 offered no void for one, and a declined or doubtful card run from a stored payment
+    wrote $0 into it at once. **Fixed**: the void has the payment's whole amount; a stored payment gets at most a note.
+
 Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charges (2.1); the spelling "Amout" (a message, for the texts' own pass).
 
 ## 10. Questions for the owner
 
-All are answered, each as recommended (owner, 2026-12-23; [owner-questions.md](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)).
+All are answered, each as recommended, and built in the program ([ANS-LEDGER](../port-notes/ANS-LEDGER.md)) as far as it goes without the attempts (owner, 2026-12-23; [owner-questions.md](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)).
 
-1. **The date of a void.** A card payment voided on a later day gets a negative payment with the **original's** date for X-Charge, Global Payments, PayConnect and PaySimple, and
+1. **The date of a void.** (What follows: aging and reports of past days don't change any more; today's aging is the same with either day, as it doesn't look at a payment's day; the void is among the
+   payments of today's deposit; it can be made when the payment's day is locked. A void makes no accounting transaction, as before: the one of the payment stays, and the books need the void by
+   hand.) A card payment voided on a later day gets a negative payment with the **original's** date for X-Charge, Global Payments, PayConnect and PaySimple, and
    today's for X-Web. The original's date changes a month that may be closed and skips the lock date. *Recommendation:* today, for all.
 2. **An approved card is recorded at once,** as soon as the processor answers, and not when staff press OK; Cancel then voids it as an entry of its own. CareCredit payments
    appear when CareCredit says they are complete, not before. *Recommendation:* yes: it is what closes the gap in 4.2.
