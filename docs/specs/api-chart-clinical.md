@@ -20,7 +20,7 @@ Short names: `DI/` = `OpenPmsDentalBusiness/Data Interface/`, `B/` = `OpenPmsDen
    (5.2).
 6. Permissions of the specification that would lock staff out: `PatFamilyHealthEdit` (only a log type, not in the security tree) and `AppointmentEdit` for the school's
    requirements (5.1).
-7. 38 bugs (section 9); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
+7. 57 bugs (section 9, from 39 on found while routing); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
    stopped every medication without an RxNorm code.
 
 ## 2. Tables
@@ -612,6 +612,25 @@ deleted while filling; `ehrmeasureevent` on opening a patient list and closing D
 `SummaryOfCaresWithoutReferralsAttached` (10458) sets `ehrmeasureevent.FKey`; `EduResourceInvalidDiseaseDefNum` (4407) gives education resources without a problem the first one
 there is.
 
+### 7.1 As built, switched off (MA-ROUTE-CHART, 2026-12-23)
+
+G1 to G4 and the maintenance checks are routed; the code is in `OpenPmsDentalBusiness/Api/Clinical`, and every table, save, method, operation and test is in the [port note](../port-notes/MA-ROUTE-CHART.md). **G5, G6 and
+G7 are not served yet**, so nothing of them is routed. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
+
+- **The windows keep their direct code**, with the routed save as one call beside it, instead of one business method for both. A click on the tooth chart is the exception: `ToothSaves.Run` gathers what the program's own loops
+  write into one `setToothMarks`.
+- **Perio** keeps no ETag: the window compares the exam's `DateTMeasureEdit`, as it always did, then saves with the ETag of the exam it just read. A changed note or provider alone makes no new exam.
+- **The orthodontic lock** was built with the patients area; the chart's save says `TakenOver` when another user took the chart, which is how the readings of the one who lost it are kept.
+- **The tooth chart** reads its marks again after a click, as before, instead of taking them from the answer.
+- **Problems and Tabs**: a list changed elsewhere is refused with a message and the window stays open; it is not loaded again over what was entered.
+- **A row that did not change** is not sent; the window writes its `... edited` line itself, so the Audit Trail is as before (5.2 had taken that for a difference).
+- **Vital signs, "not performed"**: its own window has no operation; the reason is taken off with `saveVitalsign`.
+- **`ehrmeasureevent`**: only the events that belong to a routed save are the API's. The plain ones wait for G5, which also changes and deletes them.
+
+**Every difference from the program**, each with its verdict, what the API still has to close, and what is to be tried against the real service before the area is switched on are in the port note:
+[differences](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program), [to close](../port-notes/MA-ROUTE-CHART.md#to-close-by-the-api),
+[to try](../port-notes/MA-ROUTE-CHART.md#before-the-area-is-switched-on).
+
 ## 8. Ties to other areas
 
 | Save | Also writes | Until that area has moved |
@@ -723,6 +742,32 @@ What the program does now, and the files and tests: [port note BUGS-CHART](../po
    the one its birth date gives. **Fixed.**
 37. **W** `F/FormEhrAmendmentEdit.cs:68`: after Scan, a new amendment counts as saved: Cancel leaves it, empty. Rule: new until Save. **Fixed.**
 38. **W** `DI/EhrLabs.cs:753`: the order number of an incoming lab message goes into the SQL as it came. Rule: a value. **Fixed.**
+
+Found while routing (MA-ROUTE-CHART); the ones marked S are right in the API and stay in the program's direct code until the area is switched on:
+
+39. **W** `F/FormOrthoChart.cs`, `OrthoSignature`: a stored signature's first character is compared with the number 1, not with the digit, so a signature made on a Topaz pad is never read as one
+   and shows as invalid. Rule: `1:` is a Topaz signature. **Fixed** (`ClinicalOrthoTests.ATopazSignature_IsReadAsOne`).
+40. **S** `F/FormDiseaseDefs.cs`: Add while a problem is being picked writes no `<name> added.` line. Rule: as in the list's own window.
+41. **S** `F/FormMedications.cs`: the RxNorm column takes a code another medication has. Rule: refused, as in the medication's window.
+42. **S** `F/FormReconcileAllergy.cs`: an allergy without a medication always gets a new definition, also when one of the same name is there. Rule: the one of that name.
+43. **S** `F/FormReconcileMedication.cs`: a medication without a code is matched with the first medication that has none either. Rule: by its name, else a new one.
+44. **S** `F/FormSheetImport.cs`: an allergy, problem or medication the patient already has is added again. Rule: left as it is.
+45. **S** `F/FormVitalsignEdit2014.cs`: ticking Pregnant adds the default definition to the problem list, also when the exam is then cancelled. Rule: with Save only.
+46. **S** `F/FormRxEdit.cs`: a template's prescription stored by Print or Print Patient Instructions and then cancelled has no medication entry and is not counted. Rule: both are written with the prescription.
+47. **S** `B/WebBridges/Erx/DoseSpot.cs`: a prescription deleted at DoseSpot is deleted, then its medication entry is made again. Rule: both are gone.
+48. **S** `B/WebBridges/Erx/NewCrop.cs`: a prescription without a prescriber's number goes to the first provider without an NPI. Rule: the unknown provider (ERX UNKNOWN).
+49. **S** `DI/OIDExternals.cs`: a second DoseSpot number of a patient is stored beside the first. Rule: it replaces it.
+50. **S** `F/FormOrthoChart.cs`: a date added, then Cancel, leaves an empty row. Rule: rows are stored by Save.
+51. **S** `DI/DiseaseDefs.cs`, `F/FormOrthoHardwareSpecs.cs`, `F/FormOrthoRxSetup.cs`: opening a list with gaps in its order writes the order. Rule: opening writes nothing.
+52. **S** `DI/DiseaseDefs.cs`: a definition made on the way (reconcile, import, Other) gets place 0. Rule: the last place.
+53. **S** `DI/DiseaseDefs.cs`: the default pregnancy definition is made without a code when the code's system has no column. Rule: not made.
+54. **W** `F/FormOrthoChart.cs`, `CanEditRow`: whether a row may be changed is asked once for a date and time, of the first row the grid shows for it, and the answer is kept until the window closes. A user with
+   Ortho Chart Edit (same user, signed) alone could so change a row that **another person signed** when the first row of that time was their own or unsigned; after Change User, the rows the first user had signed.
+   Rule: the row itself is asked each time, for the user who signs now. **Fixed** (`BPROCTests`, `ClinicalBugsDbTests.OrthoChart_ARowAnotherPersonSigned_IsNotChanged_WhateverTheFirstRowOfTheDayIs`,
+   `..._AfterChangeUser_ARowTheFirstUserSigned_IsNotChanged`).
+55. **S** `F/FormDisplayFieldsOrthoChart.cs`: a column deleted from one tab is deleted though another tab shows it. Rule: it stays there.
+56. **S** `MM/ControlChart.cs`, Ortho, Rx: a wire or elastic prescription without teeth charts hardware on no tooth. Rule: nothing.
+57. **S** `DI/DatabaseMaintenances.cs`, `EduResourceInvalidDiseaseDefNum`: takes the first definition, also a hidden one. Rule: the first that is not hidden.
 
 ## 10. Questions for the owner
 
