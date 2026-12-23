@@ -3686,3 +3686,11 @@ Asked as cards after the inventories of chart and clinical, images and forms, an
   wiki is not moved to the API as it is; a new one is designed, which also holds a practice's documents.
 - **Images in Dropbox or on an SFTP server**, asked whether that should keep working although the API cannot reach them: **"Have API integrate with Dropbox and SFTP"**.
 - **Central Manager's patient transfer** between offices, which cannot be finished in the receiving program: **"redesign it and make it fully functional"**.
+
+## The new wiki: first answers (2026-12-22)
+
+- **What is in it:** **"How-to pages and policies, Office files, Licenses and contracts"** (the last with an expiry date and a reminder). Patient documents were offered and not chosen: they stay in the Imaging
+  module.
+- **Who reads what:** **"By folder"**: everyone reads most of it; some folders are only for the user groups the practice chooses.
+- **Where:** **"Only in a browser"**: a web page that Open PMS links to, not a window of the program.
+- **What is wrong with the present one:** all four of the reasons offered: hard to write in, hard to find things, can't hold files well, looks outdated.
