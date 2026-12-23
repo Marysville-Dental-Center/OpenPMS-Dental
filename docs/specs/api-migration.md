@@ -79,7 +79,7 @@ Each row is one track: one design, one area feature, one subagent in its own wor
 | 4 | M-L | **Accounting, time clock and supplies** | accounts, transactions, reconciling, employees, clock events, pay periods, time cards, inventory | pay periods and rounding as today |
 
 Inventories and designs, as each is ready: setup lists, [part 1](api-setup-lists-1.md) and [part 2](api-setup-lists-2.md) (M-A); [procedures](api-procedures.md) (M-B); [patients and family](api-patients.md) (M-C);
-[appointments and schedule](api-appointments.md) (M-D); [treatment plans](api-treatment-plans.md) (M-E); [insurance setup and fees](api-insurance-setup.md) (M-F).
+[appointments and schedule](api-appointments.md) (M-D); [treatment plans](api-treatment-plans.md) (M-E); [insurance setup and fees](api-insurance-setup.md) (M-F); [chart and clinical](api-chart-clinical.md) (M-G); [images, sheets and forms](api-images-forms.md) (M-H); [tasks, commlog and alerts](api-tasks-commlog.md) (M-I).
 
 **What the inventories changed:** M-B, M-D and M-E write each other's rows in ordinary use (reading the Treatment Plan module brings the plans in step with the procedures; moving an appointment re-dates its procedures), and cloning
 or adding a whole family writes coverage. So M-B, M-D and M-E are switched on in one release, and M-C with M-F in one. They are still built and reviewed one by one.

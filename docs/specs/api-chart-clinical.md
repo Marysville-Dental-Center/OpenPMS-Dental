@@ -1,0 +1,701 @@
+# Chart and clinical onto the OpenPMS API (API-MIGRATE, track M-G)
+
+Problems, allergies, medications, prescriptions, vital signs, perio, tooth chart marks, the orthodontic chart, the EHR tables, medical labs, public health screening and the
+dental school. Read from the program's source at `617fed054`, the specification at `8e375d1` and the service of the same day. Plan and rules:
+[api-migration.md](api-migration.md).
+
+Short names: `DI/` = `OpenPmsDentalBusiness/Data Interface/`, `B/` = `OpenPmsDentalBusiness/`, `F/` = `OpenPmsDental/Forms/`, `W/` = `WpfControlsOD/Frms/`, `MM/` =
+`OpenPmsDental/Main Modules/`, `UC/` = `OpenPmsDental/User Controls/`. "Signal X" = `InvalidType.X`. "Log" = a security log line. S served, N specified but not served, X missing.
+
+## 1. Summary
+
+1. 88 tables: 76 kept, 10 with no writer left in the program (nine code lists and `ehrmeasure`), 2 of other areas (`hiequeue`, `clinicerx`). The EHR is **not** dead: Show
+   Features, EHR opens it (`F/FormShowFeatures.cs:170`).
+2. Nine parts, each complete in itself (2.2). **First on: perio (G3)**: two tables, one window, no other area writes them. Then the dental school (G7a) and the orthodontic chart
+   (G4b). The tooth marks (G4a) wait for procedures (M-B): completing an extraction writes them.
+3. Perio readings are **not** saved per keystroke: the window keeps them and saves a batch at named moments (3.6). `savePerioExam`, one call per batch, keeps that.
+4. Hard: the history lists have six kinds of writers besides their windows (sheets, eForms, HL7, reconcile, eRx, a file bridge) with different log lines; eRx results are matched
+   by five kinds of `ErxGuid`; the orthodontic chart is saved whole under a lock.
+5. 28 operations of the area are served, 12 of them writes. `updateAllergy`, `updateDisease`, `createDiseaseDef` and `createMedicationPat` do not yet do what the program does
+   (5.2).
+6. Permissions of the specification that would lock staff out: `PatFamilyHealthEdit` (only a log type, not in the security tree) and `AppointmentEdit` for the school's
+   requirements (5.1).
+7. 29 bugs (section 9). The worst: editing an allergy whose definition was hidden turns it into another allergy; reconciling stops every medication without an RxNorm code.
+
+## 2. Tables
+
+### 2.1 Verdicts
+
+| Table | Verdict | Note |
+|---|---|---|
+| `allergy`, `allergydef`, `disease`, `diseasedef`, `medication`, `medicationpat`, `familyhealth`, `vitalsign` | kept, G1 | `diseasedef` and `medication` are cached; `allergydef` is not |
+| `rxpat`, `erxlog`, `oidexternal` | kept, G2 | `oidexternal` is also written by the HL7 service: patients, appointments, procedures, problems |
+| `perioexam`, `periomeasure` | kept, G3 | |
+| `toothinitial` | kept, G4a | also written by M-B's saves |
+| `orthochart`, `orthochartrow`, `orthocharttab`, `orthocharttablink`, `orthohardware`, `orthohardwarespec`, `orthorx` | kept, G4b | |
+| `orthochartlog` | kept, internal, G4b | the program's debugging trace, only while `OrthoChartLoggingOn` is on (3.8) |
+| `ehramendment`, `ehraptobs`, `ehrcareplan`, `ehrnotperformed`, `ehrmeasureevent`, `ehrsummaryccd`, `encounter`, `intervention`, `vaccinepat`, `vaccineobs` | kept, G5 | `ehrsummaryccd` rows from e-mail are the API's already (e-mail area); the import from a file is the program's |
+| `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic` | kept, G5 (setup) | |
+| `cpt`, `codesystem`, `ehrcode` | kept, G5 (imports) | CPT from the office's own file; the measures' value sets |
+| `icd9` | kept, G5, one writer | only the maintenance check `Icd9InvalidCodes` deletes rows (`DI/DatabaseMaintenances.cs:4889`); `ICD9s.Insert`, `Update`, `Delete` have no caller |
+| `ehrlab`, `ehrlabnote`, `ehrlabresult`, `ehrlabresultscopyto`, `ehrlabclinicalinfo`, `ehrlabspecimen`, `ehrlabspecimencondition`, `ehrlabspecimenrejectreason`, `ehrlabimage` | kept, G6 | one object: written only by `EhrLabs.SaveToDB`, `EhrLabs.Delete` and the images window |
+| `labpanel`, `labresult`, `medicalorder` | kept, G6 | the older lab windows (EHR window, 2011 Labs); orders can only be changed and deleted (2.3) |
+| `medlab`, `medlabresult`, `medlabspecimen`, `medlabfacility`, `medlabfacattach` | kept, G6 | filled by the HL7 service (`B/HL7/MessageParserMedLab.cs`) |
+| `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | kept, G7a | shown unless `EasyHideDentalSchools` |
+| `screen`, `screengroup`, `screenpat` | kept, G7b | shown unless `EasyHidePublicHealth` |
+| `cdcrec`, `cvx`, `hcpcs`, `icd10`, `loinc`, `rxnorm`, `snomed`, `sop`, `ucum` | **no writer** | lists loaded into the database from outside. Their `Insert`, `Update`, `Delete`, `DeleteAll` have no caller; the importer takes only CPT, else `Unsupported Code System` (`F/FormCodeSystemsImport.cs:560-567`) |
+| `ehrmeasure` | **no writer** | `EhrMeasures.Update` (`DI/EhrMeasures.cs:667`) has no caller and no window edits the thresholds; the measure report only makes temporary tables |
+| `hiequeue` | other areas | one insert inside appointment, patient and chart saves (M-B, M-C, M-D); the API's job `HieExport` empties it. `HieQueues.ProcessQueues`, `Update`, `Delete`: no reachable caller |
+| `clinicerx` | program links (M-A) | only `BlankPlainTextClinicErxKeys` (`F/FormErxSetup.cs:513`) writes; in [setup lists, part 2](api-setup-lists-2.md). `Insert`, `Delete`: no caller |
+
+What the rough count hides: `CodeSystems.cs` writes `cpt` (`DI/CodeSystems.cs:98,107`), and `ehrcode` is replaced by renaming a table (`DI/EhrCodes.cs:2637-2657`).
+
+### 2.2 The parts, in the order to build and switch on
+
+Each part is one `ApiArea` and one area feature, switched on when it is served and reviewed. No part waits for a later one.
+
+| Order | Part | Tables | Waits for |
+|---|---|---|---|
+| 1 | G3 Perio | 2 | nothing |
+| 2 | G7a Dental school | 10 | nothing: the appointment window's Requirements saves by itself |
+| 3 | G4b Orthodontic chart and hardware | 8 | the lock (`getOrthoChartLock`, `setOrthoChartLock`, M-C); the columns' setup also writes `displayfield` (M-A) |
+| 4 | G1 History lists and vital signs | 8 | nothing; the sheet and eForm import (M-H) calls the new import operation |
+| 5 | G2 Prescriptions | 3 | G1 (`medicationpat`); `pharmclinic` (M-A) |
+| 6 | G4a Tooth chart marks | 1 | the release of M-B, M-D and M-E |
+| 7 | G5 EHR records and setup | 24 | G1: two saves create a medication |
+| 8 | G6 Labs | 17 | G5 (`ehrmeasureevent`); documents (M-H) for the medical labs' files |
+| 9 | G7b Screening | 3 | sheets (M-H) and procedures (M-B): a screening sheet makes procedures |
+
+**One writer:** when a part is on, the HL7 service and the bridges write its tables through the same business methods, so they are routed with it. The HL7 service then needs the
+API's address and a certificate, as a workstation does.
+
+### 2.3 Dead writers of kept tables (no caller: remove, do not move)
+
+`Diseases.DeleteAllForPt` (159); `PerioExams.CreateNewExam` (79) with `GetSkippedTeethForExam`; `PerioMeasures.Sync` (79); `MedicationPats.UpdateMedicationNumForMany` (314);
+`RxPats.ClearFkey` (146, 156); `EhrMeasureEvents.InsertMany` (13); `EvaluationCriterions.Delete` (46; see bug 15); `ReqNeededs.Update`, `Insert`, `Delete` (30-48: only `Sync` is
+used); `EhrLabResults.Insert` (22); `EhrLabSpecimenConditions` and `EhrLabSpecimenRejectReasons.DeleteForLabSpecimen` (30); `VaccineObses.Delete` (38);
+`LabPanels.ResetTimeStamps` (109); `MedLabResults.DeleteAll` (165); `CodeSystems.Update` (46). Windows no code opens: `F/FormEhrPatientSmoking.cs` (its work is the Medical
+window's Tobacco Use tab) and `F/FormEhrLabPanelImport.cs`. `MedicalOrders.Insert` cannot be reached: `F/FormEhrMedicalOrders.cs` has no Add and nothing sets `IsNew` in the two
+order windows.
+
+## 3. Writers
+
+### 3.1 A patient's allergies, problems and medications (G1)
+
+Opened from the Chart module (`MM/ControlChart.cs:625`) and the EHR window. Opening the Medical window logs MedicalInfoViewed `Patient medical information viewed`
+(`F/FormMedical.cs:83`); `getChartHealthHistory` writes the same line, so the program calls it only once it stops writing its own. No signal. No date limit.
+
+| Table | Permission, also the log's type | Log | Window |
+|---|---|---|---|
+| `allergy` | PatAllergyListEdit | `<definition> added`, `<definition> edited`, `<definition> deleted` | `F/FormAllergyEdit.cs:117,148,152` |
+| `disease` | PatProblemListEdit | `<problem> added`, `edited`, `deleted` | `W/FrmDiseaseEdit.xaml.cs:163,182,193` |
+| `medicationpat` | PatMedicationListEdit | `<name> added`, `edited`, `deleted` | `F/FormMedPat.cs:181,217,226` |
+
+The line has the patient and no key. A medication's name is `medication.MedName`, or `MedDescript` when `MedicationNum` is 0. "Edited" is written on every Save, also with nothing
+changed. A problem's delete is logged before the delete, the other two after.
+
+- **Allergy.** The date is optional: `Please input a valid date.` The definition may be **changed** on an existing row; the log then names the new one. `Delete?`
+- **Problem.** The definition is fixed. New ones come from Medical, Add (`F/FormMedical.cs:534-551`): several definitions, one row each, status Active and no dates, inserted
+  before a decision support warning and deleted again (without a line) when staff cancel it. `Please fix date.` Also `SnomedProblemType` (seven codes, `DI/Diseases.cs:294`).
+  - Update refused (`VerifyCanUpdate`, `DI/Diseases.cs:260`) when a vital sign linked by `vitalsign.PregDiseaseNum` would fall outside the dates:
+    `This problem is attached to 1 or more vital sign exams as a pregnancy diagnosis with dates:`, for each CRLF and its short date, then CRLF
+    `Not allowed to change the active dates of the diagnosis to be outside the dates of the exam(s).  You must first remove the diagnosis from the vital sign exam(s).`
+  - Delete refused (`VerifyCanDelete`, 241): `Not allowed to delete this problem. It is attached to <n> vital sign exams with dates including: `, CRLF and short date for at most
+    6, `.`
+- **Medication.** `MedicationNum` or only a description (eRx, imports). `RxCui` is copied from the list when added. Active while `DateStop` is empty, today or later
+  (`IsMedActive`, `DI/MedicationPats.cs:272`). `Please fix data entry errors first.` `Remove this medication from this patient?  Patient notes will be lost.`
+- **"Other" entries** (`DI/OtherEntryConverts.cs:94,174`; asked in `WpfControlsOD/Logic/OtherEntryConvertL.cs`): a saved row whose definition is named Other (any case) gets a
+  listed definition; the typed text stays as reaction (note) or is cleared; with "merge" the row is set inactive and the patient's active row of that definition stays. Checks:
+  `Only a saved allergy can be converted.`, `Pick an allergy from the list.`, `Pick an allergy other than Other.` (and for "problem"); a problem also `VerifyCanUpdate`. Log:
+  `Allergy 'Other: <typed text>' converted to '<definition>'`, with merge `, merged with the patient's active allergy of that name (the converted entry was set inactive)`, then
+  `.` A problem: the same with `Problem` and `problem`.
+
+**Writers other than the windows** skip the window's checks and lines:
+
+| Writer | What it does | Log |
+|---|---|---|
+| Sheet import, medical history (`F/FormSheetImport.cs:3218-3341`) | Y: reactivates the row there is, or adds one for the definition of that name. N: allergy inactive; problem Inactive **without** a stop date; medication `DateStop` **today**. Nothing is added for N | the import's one SheetEdit line, all rows changed |
+| eForm import window (3343-3498) | adds by name (any case), else as Other with the text in `Reaction` or `PatNote` unless it is there; removed: allergy inactive, problem Inactive with `DateStop` yesterday, medication `DateStop` yesterday; a medication's strength into `PatNote`; a medication not in the list: `MedDescript` | the same line |
+| eForm auto import (`B/EForms/EFormImport.cs:315-561`) | the same for allergies and problems; `allergiesNone` and `problemsNone` set all inactive | one line per list, `Auto import from <source>:` CRLF and the changes: `Allergy added: <name>`, `Allergy added: Other (<text>)`, `Allergy set inactive: <name>`, `Problem ...` |
+| HL7 (`B/HL7/MessageParser.cs`) | AL1: an active allergy unless there is one (785). OBX: an active medication unless there is one, provider = the patient's (1381). PRB: problems not in the message set Inactive, the message's one inserted or updated; a new one gets an `oidexternal` row (2030-2065) | none; Windows event log when verbose |
+| Reconcile (4.3) | whole lists | none |
+| Paperless Technology (`WpfControlsOD/Bridges/PaperlessTechnology.cs:335-361`) | adds a problem, or adds to its note | none |
+| Vital signs (3.4), eRx (3.5) | a pregnancy problem; medications | none; 3.5 |
+
+`ResetTimeStamps` (three classes) only refreshes `DateTStamp` after a reconcile. Maintenance: `AllergyWithInvalidAllergyDef` and `DiseaseWithInvalidDiseaseDef` attach rows
+without a definition to `UNKNOWN ALLERGY` and `UNKNOWN PROBLEM`, made when missing (`DI/AllergyDefs.cs:362`, `DI/DatabaseMaintenances.cs:4194`); `MedicationPatWithInvalidMedNum`
+makes the missing medications again **with their old numbers** (6205); `MedicationWithInvalidGenericNum` makes such a one its own generic (6249).
+
+### 3.2 The practice's lists of allergies, problems and medications (G1)
+
+**`allergydef`** (`F/FormAllergyDefEdit.cs`; permission AllergyDefEdit; no log, no signal). Checks in order: `Description cannot be blank.`; a UNII code and a medication together
+`Only one code is allowed per allergy def.`; `UNII code has invalid characters: <them>` (allowed A-Z, 0-9); `UNII code must be 10 characters in length.` Names may repeat. Delete
+(`DefIsInUse`, `DI/AllergyDefs.cs:115`) refused, `Cannot delete allergies in use.`, while `allergy`, `rxalert` or the preference `AllergiesIndicateNone` has it.
+**Merge** (274; permission AllergyMerge; the first selected is kept) moves `allergy`, `reminderrule.CriterionFK` (criterion Allergy), `rxalert`, and the number inside
+`ehrtrigger.AllergyDefNumList` (each number between spaces), then deletes. Log AllergyMerge, patient 0: `Allergy with name <merged> was merged with <kept>`.
+
+**`diseasedef`** (`F/FormDiseaseDefs.cs`, `F/FormDiseaseDefEdit.cs`; permission ProblemDefEdit; signal Diseases). The Problems window saves the **whole list** (`Crud.Sync`) when
+it closes, also by its X, if anything changed; in selection mode its Add inserts at once. Then one ProblemDefEdit line per edit, patient 0: `<name> added.`, `<name> deleted.`, or
+only `<name>` for a change; none for a new order. `ItemOrder` is renumbered from 0 when the window opens and after a save (`FixItemOrders`, `DI/DiseaseDefs.cs:102`). Checks:
+`Not allowed to create a Disease Definition without a description.`; a code another problem has, when picked: `Snomed code already exists in the problems list.`,
+`ICD-9 code already exists in the problems list.`, `ICD-10 code already exists in the problems list.` Names may repeat. Delete refused,
+`This problem def is currently in use and cannot be deleted.`, while the preference `ProblemsIndicateNone`, `disease`, `eduresource` or `familyhealth` has it (209).
+**Merge** (517): `Choose two different problems to merge.`; `One of the problems no longer exists. Open the Problems window again and retry.` Moves `disease`, `rxalert`,
+`eduresource`, `familyhealth`, `reminderrule` (criterion Problem), `ehrtrigger.ProblemDefNumList` (a number once), the preference `ProblemsIndicateNone` (signal Prefs), deletes,
+and renumbers. Answers the counts of `DiseaseDefMergeResult`. Log ProblemDefEdit: `Problem "<discarded>" (#<n>) merged into "<kept>" (#<n>). Patient problems moved: <n>.` Other
+writers: `F/FormSnomeds.cs:176` fills SNOMED CT codes from ICD-9 (one ProblemDefEdit line, also for 0:
+`Map to ICD9 (SNOMED CT window): SNOMED CT codes added to <n> problem definitions from their ICD-9 codes.`); `F/FormSheetFieldCheckBox.cs:352` (`<name> added.`); the default
+pregnancy problem (`DI/DiseaseDefs.cs:444`, `Pregnant added.`); the imports, which add by name with `ItemOrder` 0 and no line.
+
+**`medication`** (`F/FormMedications.cs`, `F/FormMedicationEdit.cs`; permission MedicationDefEdit for Add, Import and Export; signal Medications). Add inserts a blank row before
+the window opens; Cancel deletes it. A generic is its own `GenericNum`; a brand names a generic and keeps no notes. Checks:
+`Not allowed to save a medication without a Drug Name.`; in a US culture an RxNorm another medication has:
+`A medication in the medication list is already using the selected RxNorm.` CRLF `Please select a different RxNorm or use the other medication instead.` No RxNorm, and hiding a
+generic with visible brands, are the window's questions. Save writes the row, then `medicationpat.RxCui` of every patient's row of it (`DI/MedicationPats.cs:263`), and logs only
+a change of Hidden, MedicationDefEdit: `Medication '<name>' hidden.` or `unhidden.` Clicking the list's RxNorm cell saves the code the same way without the duplicate check
+(`F/FormMedications.cs:290`). Delete (`IsInUse`, `DI/Medications.cs:291`), the first that holds: `You can not delete a medication that has brand names attached.`;
+`Not allowed to delete medication because it is in use by a patient`; `... by an allergy`; `... by an education resource`; `... by an Rx alert`; the preference
+`MedicationsIndicateNone`: `... by a medication`. No log.
+**Merge** (573; `F/FormMedicationMerge.cs`; permission MedicationMerge): not from a generic that has brands
+(`The medication you are merging from is a generic medication associated with other brands. Select a different medication to merge from instead..`). Moves `allergydef`,
+`eduresource`, `medication.GenericNum`, `medicationpat`, `rxalert`; sets `medicationpat.RxCui` to the kept one's; `ehrtrigger.MedicationNumList`; deletes. Log MedicationMerge:
+`Medications merged: <from> merged into <into>.` CRLF `Rows changed: <n>` (the rows of those five tables). Import from a file (`OpenPmsDental/Logic/MedicationL.cs:41`): generics
+first, duplicates skipped; log Setup `Imported <n> medications.` It is inherited: kept, not extended. Rows made by themselves from an RxNorm code: an intervention
+(`F/FormMedical.cs:1305`, `F/FormInterventionEdit.cs:206`), a reconcile (4.3), a received summary's allergies (`B/Misc/EhrCCD.cs:3388`): name from RxNorm, own generic, no log and
+**no signal**.
+
+### 3.3 Family health history (G1)
+
+`F/FormFamilyHealthEdit.cs` (Medical, with EHR on). **No permission is checked**: `PatFamilyHealthEdit` is only the log's type ("There is no user interface in the security window
+for this permission", `B/TableTypes/GroupPermission.cs:262`). Checks: `Relationship required.`, `Name required.`, `Problem required.` Log: `<PersonName> <Relationship> added`,
+`edited`, `deleted`; the relationship by its code name.
+
+### 3.4 Vital signs (G1)
+
+`F/FormVitalsignEdit2014.cs:731`, `DI/Vitalsigns.cs`. No permission, log or signal. Checks in order: `Please enter a date.`; `Please fix date first.`;
+`Exam date cannot be before the patient's birthdate.`; `Please fix height first.`; `Please fix weight first.`; `Please fix BP first.`; `Please fix Pulse first.` (each also when
+negative); `Please select Height code first.`; `Please select Weight code first.` The save is 4.2. Codes are stored only when the code list has them: `WeightCode` 238131007
+(above normal) or 248342006 (below); `BMIExamCode` 59576-9 with a percentile, which is -1 when none applies (`DI/Vitalsigns.cs:760-795`). Delete (`Delete?`): the exam's
+`ehrnotperformed` row, then the exam; the pregnancy problem stays. An eForm adds an exam unless one with the same date and values is there (`B/EForms/EFormVitalSigns.cs:354`);
+log EFormImport: `Vital signs added from <source>, taken <date>: <field> <value>, ...`
+
+### 3.5 Prescriptions (G2)
+
+`rxpat.RxType` is Rx, or a row that only says who opened a prescription monitoring report (LogicoyAccess, BambooAccess).
+
+- **New:** RxCreate, checked by the Chart and Manage Rx, not by the window. From a template or blank (`F/FormRxSelect.cs:92-198`; no blank ones with EHR on).
+- **Save** (`F/FormRxEdit.cs:233`): `Please fix data entry errors first.`; `Please select a provider.`; past the term date:
+  `The provider selected has a Term Date prior to today. Please select another provider.`; a plug-in may refuse. Then the row, its log, and a `pharmclinic` row when the pharmacy
+  and the clinic have none. Without RxEdit an existing one is read only. With `RxHasProc` off, `IsProcRequired`, `ProcNum` and `DaysOfSupply` are not touched.
+- **Log**, key `RxNum`. RxCreate `CREATED(<date>,<drug>,<provider>,Disp:<disp>,Refills:<refills>)`. RxEdit, previous date `DateTStamp`, only when the row differs:
+  `FROM(<date>,<drug>,<provider>,<disp>,<refills>)` CRLF `TO(<the same>)`; for a changed status also `Send Status of Rx <drug> changed from <old> to <new>`. `<provider>` is
+  `RecordReferenceText.Of(Provider)`. New from Manage Rx also logs RxCreate `Created prescription.` (`F/FormRxManage.cs:165`).
+- **From a template only**, not a blank one: a `medicationpat` row, and an `ehrmeasureevent` CPOE_MedOrdered whose `FKey` is it (4.4).
+- **Print:** `SendStatus` Printed (unless queued or sent electronically), saved, printed, then RxEdit `Printed as: <date>,<drug>,<provider>,Disp:<disp>,Refills:<refills>`
+  (`F/FormRxEdit.cs:326`; several at once in `F/FormRxManage.cs:94-147`).
+- **Delete:** RxEdit; `Delete Prescription?`; log `FROM(...)` CRLF `TO('deleted')`, before the delete; also from the progress notes (`MM/ControlChart.cs:8703`). The
+  `medicationpat` stays.
+- **Monitoring report** (`DI/RxPats.cs:165`, from `WpfControlsOD/Logic/VendorDirect/PdmpLaunch.cs:73`): patient, user, the user's provider, clinic, today, type; no log.
+- The automation trigger RxCreate runs afterwards, in the program.
+
+**What stays the program's:** the calls to the eRx service (NewCrop, DoseSpot), its windows, consent, notification counts and credentials, and the timing (`ErxPollThrottle`):
+when a patient is selected in the Chart, when the eRx window closes, and the menu's Refresh; DoseSpot on a thread. **What moves** is what the program writes from the service's
+answer:
+
+| Writer | Writes |
+|---|---|
+| Opening eRx (`MM/ControlChart.cs:7697, 7825`) | `erxlog`: patient, provider, user, the request without its credentials (`Erx.RedactForLog`); log RxCreate `eRx DoseSpot entry made for provider <abbr>` or `eRx entry made for provider <abbr>` |
+| A prescription received (`B/WebBridges/Erx/Erx.cs:46`, from `NewCrop.cs:317`, `DoseSpot.cs:280`) | found by `ErxGuid` and patient: inserted (RxCreate `eRx automatically created: <drug>`) or updated (a changed status logs type None `ERX changed Send Status of Rx <drug> from <a> to <b>`); then its `medicationpat`, below |
+| DoseSpot deleted one (`DoseSpot.cs:144-173`) | deletes `rxpat` and its `medicationpat`; two lines, user 0, source eRx: RxEdit `FROM(<date>,<drug>,<ProvNum>,<disp>,<refills>)` CRLF `TO 'deleted' change made by DoseSpot eRx.`; PatMedicationListEdit `<name> deleted by DoseSpot` CRLF `Pat note: <note>` |
+| No longer active at the service | `medicationpat.DateStop`. DoseSpot: its date, else yesterday, PatMedicationListEdit `<name> DoseSpot set inactive`, source eRx (`DoseSpot.cs:292-327`). NewCrop: yesterday, no log (`NewCrop.cs:323`) |
+| Medications sent to DoseSpot (336) | the `ErxGuid` of the `medicationpat`, and of the `rxpat` that had `Unsent<n>`, becomes `OD_SelfReported<id>` |
+| DoseSpot's patient number (`DoseSpot.cs:29-61`) | `oidexternal`: the root once, one row per patient |
+| An unknown NewCrop prescriber (`NewCrop.cs:298-309`) | a hidden provider `UNK`, "ERX UNKNOWN" (M-K's table) |
+
+`InsertOrUpdateMedOrderForRx` (`DI/MedicationPats.cs:89`) finds the patient's row by `ErxGuid`. It sets `DateStart` to the prescription's date and `DateStop` to that plus
+`MedDefaultStopDays` when not 0 (neither for a self-reported one), `MedDescript` = drug, `PatNote` = sig, `RxCui`, `MedicationNum` = the first medication with that RxCui, and the
+provider and `IsCpoe` when a provider ordered. For a prescription made by hand a new row gets `ErxGuid` `Unsent<MedicationPatNum>`, written to both rows. `ErxGuid` tells the
+origin: a whole number DoseSpot, a GUID NewCrop, `OD_SelfReported` sent by the program, `DS_PatientReported` reported there, `Unsent` made here, empty by hand.
+
+### 3.6 Perio (G3)
+
+`F/FormPerio.cs` with `UC/ContrPerio.cs`; the exam's own window `F/FormPerioEdit.cs`. Permission **PerioEdit with the exam's date** (its date limits apply; for a new exam: now).
+`PerioEditCopy` only shows the Copy Previous button (`F/FormPerio.cs:632`).
+
+**When rows are written.** Typing, clicking, the older voice commands and voice charting change only the chart in memory (`ListPerioMeasureItemsChanged`).
+`ContrPerio.SaveCurExam` (703) writes, only when something changed, at: closing the window; selecting another exam; double-clicking an exam; Add; Copy Previous; Default;
+Graphical; Save Image; the Show Previous boxes; a tooth skipped by a voice command; voice charting adding or finding today's exam (`F/FormPerio.VoiceCharting.cs:204`). At once
+are written only: a new exam; skipped teeth (`ToggleSkip`, 924, and by voice); the exam's note, when its box is left; a delete. A computer that stops loses the readings since the
+last of these moments (question 2).
+
+**`SaveCurExam`** reads the exam. If it is gone, or its `DateTMeasureEdit` is not the one loaded:
+`This perio exam has been altered by another user.  A new exam has been created and saved.`, and a new exam gets the changed rows only (bug 11). Else `DateTMeasureEdit` = now and
+the exam is updated. Then for each changed (kind, tooth), and `BleedSupPlaqCalc` of each changed probing tooth: insert, update, or for a mobility of -1 delete. The update also
+deletes other rows of the same exam, kind and tooth (`DI/PerioMeasures.cs:26`). Kinds CAL and AttGing are computed and never stored. Not measured is -1; a gingival margin below
+zero is stored as 100 plus the amount (104 is -4).
+
+**What a call per keystroke would cost.** A full probing exam is 192 numbers; with margins and bleeding 200 to 400 entries: as many calls, each with its permission check, ETag,
+lock and two statements, and a wait after each number at the speed of speech. Today: nothing while charting, then one read, one update and about 64 row writes. **Proposed:**
+`savePerioExam` with the changed rows, at the same moments (4.5): one call instead of about 66 statements.
+
+| Action | Writes | Log PerioEdit, the patient, no key |
+|---|---|---|
+| Add (`F/FormPerio.cs:75, 935`) | `perioexam`: today; provider = the user's, else the patient's secondary, else primary. Then SkipTooth rows | `Perio exam created` |
+| Copy Previous (1052) | as Add, then every measure of the **last** exam listed, not the selected one; the note is not copied. Asks `A copy will be made of the previous exam.  Continue?` | `Perio exam copied.` |
+| Default (1087) | as Add, then `PerioDefaultProbeDepths` (192 characters) as probing rows of the teeth not skipped | `Default perio exam created` |
+| Edit (`F/FormPerioEdit.cs:44`) | date, note, provider | none |
+| Delete (1108) | the exam, then its measures. `Delete Exam?` | `Perio exam deleted` |
+
+*Skipped teeth of a new exam* (`F/FormPerio.cs:277`): those of the last exam; and, for a first exam or with `PerioSkipMissingTeeth`, the missing and hidden permanent teeth, but
+not implants with `PerioTreatImplantsAsNotMissing`. `SetSkipped` (`DI/PerioMeasures.cs:90`) brings the SkipTooth rows (`ToothValue` 1, sites -1) in step with a list.
+
+No signal: other computers see an exam when they open the window. Closing it also writes three user preferences (`userodpref`, M-K); Save Image makes a document (M-H).
+Maintenance: `PerioMeasureDuplicateMissingTeeth` (7828), `PerioMeasureWithInvalidIntTooth` (7865).
+
+### 3.7 Tooth chart marks (G4a)
+
+`toothinitial.InitialType`: Missing, Hidden, Primary, ShiftM, ShiftO, ShiftB, Rotate, TipM, TipB (one row per tooth and type), Drawing and Text (any number). Chart module; **no
+permission beyond the module's, no log, no signal**. Each button writes many rows, one or two statements each:
+
+| Button (`MM/ControlChart.cs`) | Effect |
+|---|---|
+| Edentulous (2481) | all Missing rows deleted; 1 to 32 set Missing |
+| Missing, Hidden, Not Missing, Unhide (2490-2533) | that type set or cleared for the selected teeth. `Please select teeth first.` |
+| All Primary, All Permanent, Mixed (2746-2770) | Primary rows deleted; then 1 to 32; none; or 1 2 4 5 6 11 12 13 15 16 17 18 20 21 22 27 28 29 31 32 |
+| Primary, Permanent (2772-2800) | Primary set; or cleared, a primary letter first turned into its permanent number |
+| Apply movements (2538) | each filled box, each selected tooth: that movement set; 0 clears it. `Please fix errors first.` |
+| Plus and minus (2600-2742) | added to the present movement (`AddMovement`, `DI/ToothInitials.cs:84`); a sum of 0 deletes the row |
+| Clear all, Clear selected (2573-2598) | the six movement types of the patient, or of the selected teeth |
+| Pen, eraser, colour changer (3489) | a Drawing inserted; the row with that segment deleted, or recoloured |
+| Text: add, edit, move, recolour, delete (3271-3323, 3547-3573) | one Text row |
+
+Other writers: an extraction completed or entered as existing sets the tooth Missing (`DI/Procedures.cs:2348, 4469`, `B/Db Multi Table/ChartModules.cs:2296`: inside M-B's
+operations); HL7 (`B/HL7/MessageParser.cs:1902`); a dictated exam (section 7). Maintenance: `ToothChartInvalidDrawingSegments` (10732, also for one patient),
+`ToothChartInvalidInitialTypes` (10775).
+
+### 3.8 Orthodontic chart (G4b)
+
+**The chart** (`F/FormOrthoChart.cs`; opened beside the program from Chart and Appointments). Permission OrthoChartEditFull or OrthoChartEditUser, both with the row's date. With
+only the second and a signature column, a row another user entered is read only (`CanEditRow`, 842). One user holds a patient's chart: `patientnote.UserNumOrthoLocked` (M-C). A
+4-second timer notices that someone took it, and saves at once.
+
+- Opening with the lock inserts today's row when none has a value in the shown columns (101-112); leaving without values deletes today's empty rows (`DeleteRowsIfEmpty`, 1327).
+- **Save** (`SaveToDb`, 1306): `OrthoCharts.Sync` (`DI/OrthoCharts.cs:126`), then `OrthoChartRows.Sync` (`DI/OrthoChartRows.cs:79`), both against the database as it is now. Only
+  cells of columns that are display fields now. A new blank value is not stored; a value made blank deletes its cell; rows without any value are deleted. A new row's `UserNum` 0
+  becomes the user.
+- **Log**, OrthoChartEditFull, for a changed or blanked cell: `Ortho chart field edited. Field name: <field>` CRLF
+  `Old value: "<old>"  New value: "<new>" OrthoChartRowNum: "<n>" <yyyyMMdd>`. For a signature: `Signature modified. <yyyyMMdd>` or `Signature deleted. <yyyyMMdd>`.
+  **The last 8 characters must be the row's date**: the audit window reads them (`GetOrthoDateFromLog`, 239). A new value and a deleted row write no line (bug 28).
+- **Signature:** `<0 or 1>:<text>`, over the date (with the time when there is one), then each cell's name and value ordered by name (`GetKeyDataForSignatureHash`, 306). The API
+  seals it when signatures move (owner, 2026-12-22).
+- `orthochartlog` traces lost values. When the API saves the chart it writes that trace itself; the window's own lines (load, lock, timer) go to the program's log file. No
+  operation.
+- Maintenance: `OrthoChartFieldsWithoutValues` (6366), `OrthoChartDeleteDuplicates` (11274).
+
+**Tabs and columns** (Setup, by the menu). `orthocharttab`: `F/FormOrthoChartSetup.cs:95`, whole list, `At least one tab must not be hidden.`, signal OrthoChartTabs.
+`orthocharttablink`: the orthodontic chart's Display Fields (`F/FormDisplayFieldsOrthoChart.cs:436`; 4.6).
+
+**Hardware** (`orthohardware`; Chart, Ortho tab; no permission, log or signal). Add (`MM/ControlChart.cs:9854`), for each kind picked: a bracket makes one row per selected tooth;
+a wire one row for the upper and one for the lower teeth, `<first>-<last>`, each only with two or more teeth; an elastic one row, the teeth joined by **commas**. From a
+prescription (10056): the same from its `ToothRange`. Copy to today (9944): the selected, or all shown, rows inserted again with today's date. Hide, Unhide and Delete: the
+selected rows. Edit (`F/FormOrthoHardwareEdit.cs:54`): `Please enter a tooth.`, `Please enter teeth.`, `Invalid tooth number.`
+
+**Kinds and prescriptions** (Preferences, Ortho; signal OrthoChartTabs when the window closes changed). `orthohardwarespec`: `Please enter a description.`; delete refused
+`Already in use by patients. Hide instead of Deleting.` (`orthohardware`) or
+`Already in use by Ortho Prescription. Hide instead of Deleting or unlink this Hardware Spec from Ortho Prescriptions.` (`orthorx`). `orthorx`:
+`Please enter a description first.`, `Please select a hardware spec first.`; delete free. Up and Down write two rows; filling the list renumbers it (kinds: within a type).
+
+### 3.9 EHR records and their setup (G5)
+
+Shown only with EHR on (`ShowFeatureEhr`), except the vital signs and Setup, Chart, EHR. The EHR window (`F/FormEHR.cs`) opens from the Chart. **None of the patient's EHR windows
+checks a permission or writes a log line**, except where the table says so. No signal, unless named.
+
+| Table | Written from | Checks, exact messages | Delete |
+|---|---|---|---|
+| `ehrmeasureevent` | about 30 places, always a plain insert of a counted thing (below) | none | plain, by the lists of the EHR windows, no question, no log; in Measure Events (`F/FormEhrMeasureEventEdit.cs`; permission EhrMeasureEventEdit, checked at `F/FormEHR.cs:604`): `Delete?` and a log line |
+| `ehrnotperformed` | `F/FormEhrNotPerformedEdit.cs:261` | `Please enter a date.`; `Please fix date first.`; no reason is a question | `Delete?`; linked to a vital sign: `Deleting this will remove it from the vitalsign exam it refers to.` CRLF `Delete anyway?`, then that exam's link is set to 0 |
+| `ehrcareplan` | `F/FormEhrCarePlanEdit.cs:50` | `Date invalid`; `Missing SNOMED CT goal` | free, no question |
+| `encounter` | `F/FormEncounterEdit.cs:157`; the tool (below); `InsertDefaultEncounter` inside M-B's saves (`DI/Encounters.cs:28`) | `You must enter a valid date`; `You must select a code`; `You must select a provider` | `Delete?` |
+| `intervention` | `F/FormInterventionEdit.cs:180`, `F/FormMedical.cs:1341` | `Please enter a date.`; `Please fix date first.`; `You must select a code for this intervention.` An RxNorm code not declined makes a medication instead (4.9) | `Delete?` |
+| `ehramendment` | `F/FormEhrAmendmentEdit.cs:97`; inserted before the window opens (`F/FormEhrAmendments.cs:75`), deleted on Cancel; `FileName` by the scan (`B/Imaging/ImageStore.cs`, M-H) | `The date entered does not match the required format.`; `Please select an amendment source.`; `Please input a source name.`; `Please input an amendment description.` | `Delete Amendment?`; its file first |
+| `ehraptobs` | `F/FormEhrAptObses.cs:91,103`, from the appointment | `Value type Address must be used with question TreatFacilityLocation.`; `Missing value code.`; `Missing value.` | free |
+| `vaccinepat`, `vaccineobs` | `F/FormEhrVaccinePatEdit.cs:319` (4.8) | `Please fix data entry errors first.`; `Please select a vaccine.`; when not administered `Please enter documentation in the note.` | `Delete?`; the vaccine, then its observations |
+| `ehrsummaryccd` | a file (`F/FormEhrSummaryOfCare.cs:451`); e-mail: the API | none | none |
+| `ehrtrigger` | `F/FormCdsTriggerEdit.cs:508-535`; needs `cdspermission.SetupCDS` or SecurityAdmin (`F/FormCdsTriggers.cs:31`) | `Description cannot be blank.` | free, **no question** |
+| `cdspermission` | `F/FormCDSSetup.cs:160`, opened with the same permission, one row a user; the missing rows are **inserted while the list is read** (`DI/CDSPermissions.cs:35`) | none | never |
+| `reminderrule` | `F/FormReminderRuleEdit.cs:167` | `Please select a valid <criterion>.`; `Please input male or female for gender value.`; `Please input a valid lab result.`; four for an age (lines 199-215); `Reminder message must be shorter than 255 characters.` | free, no question |
+| `eduresource` | `F/FormEduResourceEdit.cs:139` | `Please Select a valid problem, medication, or lab result.`; four for a lab result (149-164); `Please input a valid recource URL.` | `Delete this educational resource?` |
+| `ehrprovkey` | `DI/EhrProvKeys.cs:138` `SaveChecked`, 175 `DeleteChecked`; permission **Setup, checked in the method** | `Please enter the provider's last name and first name.`; `Invalid year, must be two digits.`; `No provider has the last name '<l>' and the first name '<f>'. Enter the names exactly as they are in the provider's record, or add the provider first.` | `Delete?`; the last row turns `IsAlertRadiologyProcsEnabled` off, as the first one turns it on (signal Prefs) |
+| `oidinternal` | `F/FormOIDRegistryInternal.cs:145`, all rows; the missing kinds are **inserted while reading** (`DI/OIDInternals.cs:159`) | `Not a valid OID.  Use numbers separated by periods, such as 1.3.6.1.4.1.99999.1, with no leading zeros.` | never |
+| `vaccinedef` | `F/FormVaccineDefEdit.cs:63` | `Blank fields are not allowed.`; `Please select a manufacturer.`; new only: `CVX Code already exists for the chosen manufacturer.` | `Cannot delete: VaccineDef is in use by VaccinePat.` |
+| `drugmanufacturer` | `W/FrmDrugManufacturerEdit.xaml.cs:54` | `Bank fields are not allowed.`; new only: `Manufacturer with this code already exists.` | `Cannot delete: DrugManufacturer is in use by VaccineDef.` |
+| `drugunit` | `W/FrmDrugUnitEdit.xaml.cs:54` | the same; `Unit with this identifier already exists.` | `Cannot delete: DrugUnit is in use by VaccinePat.` |
+| `hieclinic` | `F/FormHieSetup.cs:186`, whole list against the database (`DI/HieClinics.cs:66`); permission Setup, by the menu | `<label of the folder box> cannot be blank.`; a folder the API cannot reach is a question | with the list |
+
+- Setup, Chart, EHR opens without a permission and hides its buttons without Setup (`F/FormEhrSetup.cs:31-48`); the menu logs Setup `EHR`, or `HIE`, whether or not anything
+  changed.
+- **`ehrmeasureevent` inserts:** CurrentMedsDocumented and TobaccoUseAssessed (`F/FormMedical.cs:1146, 1290, 1386`), CPOE_MedOrdered (`F/FormRxSelect.cs:180`), CPOE_LabOrdered
+  and CPOE_RadOrdered (`F/FormEhrLabOrders.cs:150`), MedicationReconcile (`F/FormMedicationReconcile.cs:205`, `F/FormReconcileMedication.cs:404`), EducationProvided,
+  ElectronicCopyRequested and ElectronicCopyProvidedToPt, ClinicalSummaryProvidedToPt, SummaryOfCareProvidedToDr and ...DrElectronic, ReminderSent, PatientList (on opening the
+  list), ClinicalInterventionRules (on **closing** Decision Support). Recall reminders and the HIE export are the API's already. `FKey` names the record (a `refattach`, a lab, a
+  medication).
+- **Measure event, edit.** Checks `Please enter a valid date time.`, `Please fix data entry errors first.` Log EhrMeasureEventEdit, only when the text or date changed:
+  `EHR Measure Event was edited.  More Info was changed.  Date was changed from: <a> to: <b>.` Delete: `Ehr Measure Event was deleted.  Date: <d>  Type: <type>  Patient: <name>`
+  (bug 22).
+- **Decision support permissions.** Only changed rows. Log SecurityAdmin, patient 0: `CDSPermChanged,U:<UserNum>,` and T or F for SetupCDS, ShowCDS, ShowInfobutton,
+  EditBibliography, ProblemCDS, MedicationCDS, AllergyCDS, DemographicCDS, LabTestCDS, VitalCDS.
+- **Provider rows.** Log Setup: `EHR reporting row added: <names, year>.`, `... deleted: ...`, `... changed from <a> to <b>.`, or `... saved, names and year unchanged: ...`; the
+  preference's change is named in the same line (`GetLogText`, `DI/EhrProvKeys.cs:205`).
+- **Encounter tool** (`F/FormEncounterTool.cs:143`; permission SecurityAdmin, by EHR Settings): one INSERT ... SELECT, an encounter for each patient, provider and day with a
+  completed procedure in the range, unless that code is there; note `Encounter auto-generated by Open PMS - Dental based on completed procedure information.`
+  (`DI/Encounters.cs:57`).
+- **CPT import** (`DI/CodeSystems.cs:69`; Setup; on a thread): a new code inserted, an existing one's text and versions updated; then `codesystem.VersionCur`; signal EhrCodes.
+- **Value sets** (`DI/EhrCodes.cs:2602`; Setup): the release's three files, checked as a whole; the codes go into a new table that is **renamed** over `ehrcode`, so readers see
+  the old set or the new one; then `forksetting` with the release and a long Setup line (`GetLogText`, 2788). Signals EhrCodes and Prefs. It needs CREATE, DROP and RENAME rights.
+
+### 3.10 Labs (G6)
+
+- **`ehrlab` and its eight tables.** `EhrLabs.SaveToDB` (`DI/EhrLabs.cs:661`): finds the lab by placer number and universal ID, else by filler number and ID, and takes its key;
+  inserts, or updates and deletes all its notes, results, copies, clinical information and specimens (with their conditions and reject reasons); inserts them again. Called by Lab
+  Orders: Add, Edit and Import (`F/FormEhrLabOrderEdit2014.cs:618`, `F/FormEhrLabOrders.cs:119,151`) and the e-mail preview's import (`F/FormEhrLabOrderImport.cs:182`). Refusals
+  of the edit window begin `Unable to save current Lab Order for the following reasons:` (lines 425-470). Delete:
+  `This will delete the entire lab order and all attached lab results.  This cannot be undone.  Would you like to continue?` An import marks the lab `IsCpoe` when the user is a
+  provider with an `ehrprovkey` row.
+- **`ehrlabimage`** (`F/FormEhrLabImageEdit.cs:174`): all rows of the lab deleted, then one with `DocNum` -1 when waiting, or one per document.
+  `'Waiting for Images' is only allowed if there are no images currently attached.` and more.
+- **`labpanel`, `labresult`** (`F/FormEhrLabPanelEdit.cs`, `F/FormEhrLabResultEdit.cs`): `If specimen code is entered, then specimen location must be entered.` and the reverse;
+  results only on a saved panel; `Please input a valid date.` Deleting a panel deletes its results. **`medicalorder`**: `Please enter a description.`; delete refused
+  `Not allowed to delete a lab order that has attached lab panels.`; Attach and Remove write `labpanel.MedicalOrderNum`.
+- **`medlab`** and its four tables: the HL7 service (`B/HL7/MessageParserMedLab.cs:35`), one message at a time: finds the patient (and keeps their lab number in `oidexternal`),
+  facilities added when new (`DI/MedLabFacilities.cs:11`), order, results, specimens, attachments, and a document for each file inside the message (M-H); then the archived
+  message's path (`OpenPmsDentalHL7/ServiceHL7.cs:451`). In the window (`F/FormMedLabEdit.cs`): the patient of all orders of the specimen, moving their files and documents
+  (431-527; no log line); the ordering provider of all (294); Delete (`DI/MedLabs.cs:213`): attachments, specimens, results, orders, then the documents and files. Once in a
+  database's life, Medical Labs reads old messages again (`F/FormMedLabs.cs:44`, `MedLabReconcileDone`).
+
+### 3.11 Dental school (G7a)
+
+| Table | Writers | Permission | Checks and delete |
+|---|---|---|---|
+| `schoolclass` | `F/FormSchoolClassEdit.cs:53` | Setup, menu; logs `Dental School Classes` | `Please fix data entry errors first.`; `Please enter a graduation year.`; delete refused `Class already in use by providers.`, `Class already in use by 'requirements needed' table.` Signal DentalSchools |
+| `schoolcourse` | `F/FormSchoolCourseEdit.cs:52` | Setup, menu; `Dental School Courses` | none; `Course already in use by 'requirements needed' table.`, `Course already in use by 'student requirements' table.` Signal DentalSchools |
+| `reqneeded` | `F/FormReqNeededs.cs:211`, whole list (`Crud.Sync`) | Setup, menu; `Requirements Needed` | `Please enter a description first.`; the same description, class and course: `Requirement already exist.` A delete is allowed while students completed it: `Requirement is already in use by student(s) with grade point(s) attached.` is a question |
+| `reqstudent` | `F/FormReqAppt.cs:228` (4.12); `F/FormReqStudentEdit.cs:120` | none | an instructor changes only unassigned ones or their own; a student only their own, and not date or instructor (`Students may only edit their own requirements.`); `Date is invalid.`; delete: bug 17 |
+| `gradingscale`, `gradingscaleitem` | `F/FormGradingScaleEdit.cs:140`; inserted before the window opens | Setup, by the window that opens it | `Please input a description.`; `The selected grading scale description is already used by another grading scale.  Please input a unique description.`; items deleted unless it is a pick list; read only while an evaluation uses it. Delete: `Grading scale is in use by: <EvaluationDef, EvaluationCriterionDef, Evaluation, EvaluationCriterion>`. An item: `Grade Number is a required field and cannot be empty.`, `Grade Number is not in a valid format. Please type in a number.` |
+| `evaluationdef`, `evaluationcriteriondef` | `F/FormEvaluationDefEdit.cs:229` (4.13) | the same | `A school course must be selected for this evaluation def before it can be saved.`; `A grading scale must be selected ...`; a criterion: `Description cannot be blank.`, a number for points |
+| `evaluation`, `evaluationcriterion` | `F/FormEvaluationDefs.cs:108`, `F/FormEvaluationEdit.cs:347` (4.13) | an instructor, or AdminDentalEvaluations (`MM/FormOpenDental.cs:6149`) | `Please fix data entry errors first.`; `Please enter a date.`; `Please attach a student to this evaluation.`; the override must be a number |
+
+Only the menu's log lines exist; no line for a row.
+
+### 3.12 Public health screening (G7b)
+
+`F/FormScreenGroups.cs`, `F/FormScreenGroupEdit.cs`, `F/FormScreenEdit.cs`. No permission, log or signal (opening a patient from the group needs PatientEdit).
+
+- **`screengroup`**: inserted when the window opens; Cancel deletes it with its screenings. `Description field cannot be blank.`, `Date invalid`. The list deletes only an empty
+  one: `Not allowed to delete a screening group with items in it.`; the group's own Delete takes the screenings and their sheets (`DI/ScreenGroups.cs:52`).
+- **`screenpat`**: Add inserts at once (`Cannot add patient already in screen group.`); the rest of the list, also removed patients, on Save (`Crud.Sync`).
+- **`screen`**: one at a time, by the plain window or, with `ScreeningsUseSheets`, from a sheet (`DI/Screens.cs:35`, which fields are read and how). **Filling the grid deletes**
+  screenings whose sheet is gone (`F/FormScreenGroupEdit.cs:189`). Deleting a screening sheet deletes its row (`F/FormSheetFillEdit.cs:2696`). Editing a patient rewrites the
+  birth date, age, gender and grade of their screenings (629-637).
+- A sheet's chart makes and completes procedures (`Screens.ProcessScreenChart`), with their own lines (`... set complete during screening.`): M-B's.
+
+## 4. Saves
+
+Order of each operation: checks of everything, then linked rows, then the parent, then log, signal, event. Nothing rolls back; "stop" says what a failure part-way leaves. Every
+update and replace takes If-Match, every create and batch an Idempotency-Key.
+
+**4.1 Medical, Save** (`F/FormMedical.cs:1352`) → **`saveMedicalHistory`** `{SmokingSnoMed, Premed, MedUrgNote, Note{Medical, Service, MedicalComp}, MedsDocumented}`: 1 `patient`
+(three columns); 2 `patientnote`; 3 Yes: an `ehrmeasureevent` CurrentMedsDocumented unless today has one (its code from the value sets; without them
+`Current medications documented was not recorded: ...`); No: the "not performed" row was saved in its own window, and today's event is deleted. The three lists are saved row by
+row before. Until M-C is on, 1 and 2 go through M-C's `updatePatient` and `updatePatientNote` when served, else directly.
+
+**4.2 Vital signs, Save** (`F/FormVitalsignEdit2014.cs:825`) → **`saveVitalsign`** `{Exam, IsPregnant, DiseaseDefNum, NotPerformed}`: 1 pregnant and no link: a problem of that
+definition, active from the exam's date; with a link: the date must lie in it, else `This exam is not within the active dates of the attached pregnancy problem.`; no definition:
+`This exam must point to a valid pregnancy diagnosis.`; 2 "not performed" unticked: that row deleted; 3 the exam. Stop: a problem without an exam. The "not performed" row and
+interventions are still saved in their own windows; a new exam that is cancelled leaves them, as today.
+
+**4.3 Reconcile** (`F/FormReconcileMedication.cs:347`, `F/FormReconcileAllergy.cs:462`, `F/FormReconcileProblem.cs:446`; from a received summary) →
+**`reconcilePatientMedications`**, **`reconcilePatientAllergies`**, **`reconcilePatientProblems`** `{Keep[], New[]}`: 1 every active row not in the list is stopped (medication
+`DateStop` now; allergy inactive; problem Inactive); 2 `DateTStamp` of the active rows; 3 a missing definition or medication (by RxNorm, SNOMED CT) is made; 4 the new rows, a
+medication's provider 0; 5 medications: an `ehrmeasureevent` MedicationReconcile; problems: signal Diseases. An empty list is allowed only with `StopAll: true`. No log today; the
+API writes the lists' usual lines (question 1). Kept means by row number (bug 2).
+
+**4.4 New prescription** (`F/FormRxSelect.cs:148-181`, `F/FormRxEdit.cs:281-304`) → **`createRxPat`**, extended: 1 `rxpat`; 2 `pharmclinic` when missing; 3 log; with `RxDefNum`:
+4 `medicationpat` (`IsCpoe` and provider when the user is a provider), its `ErxGuid` into both rows; 5 the event CPOE_MedOrdered. Stop: a prescription without its medication; the
+retry finishes it. **`updateRxPat`**: row, `pharmclinic`, lines. **`printRxPats`** `{RxNums}`: status and lines, after the printer took them.
+
+**4.5 Perio** → **`savePerioExam`** `PUT /perioexams/{n}/Measures` `{Measures: [{SequenceType, IntTooth, values}], Note}` with If-Match on the exam (its ETag covers
+`DateTMeasureEdit`): 1 checks (kinds not CAL or AttGing, teeth 1 to 32, no kind and tooth twice, PerioEdit by the exam's date); 2 rows: replaced, inserted, a mobility of -1
+deleted; 3 `DateTMeasureEdit`, `Note`. Answers the exam and ETag. 412: the program saves a new exam with **all** its readings (bug 11). Stop: some teeth saved; the same call
+finishes it, as rows are set, not added.
+**`createPerioExam`** `{PatNum, SkippedTeeth, Measures | CopyFrom}` serves Add, Default and Copy Previous, with their three lines by `Kind`. **`setPerioExamSkippedTeeth`**.
+
+**4.6 Orthodontic chart, Save** → **`saveOrthoChart`** `PUT /patients/{n}/OrthoChart` `{Rows: [{key, date, provider, user, signature, Cells}], FieldNames, ReleaseLock}`: refused
+(409 `not_locked_by_you`) unless the user holds the lock; permission by each changed row's date; then cells, rows, log lines (3.8), empty rows, and last the lock (bug 28).
+`FieldNames` are the shown columns: cells of others are never deleted. Stop: some cells; the call can be sent again.
+**`replaceOrthoChartTabs`**. **`saveOrthoChartColumns`** `{DisplayFields, Tabs: [{key, Fields}], DeletedFields}` (`F/FormDisplayFieldsOrthoChart.cs:436`): `displayfield` rows
+inserted or updated, those in no tab deleted, then the links; one signature field at most (`Only one display field can be a signature field. ...`); links of hidden tabs stay;
+signals OrthoChartTabs, DisplayFields.
+
+**4.7 Tooth marks** → **`setToothMarks`** `POST /patients/{n}/ToothMarks` `{ClearTypes[], Changes: [{ToothNum, InitialType, Set | Add | Clear, Movement}]}`: one call a button.
+`Set` replaces that tooth's row of the type (0 movement clears it), `Add` adds on the server. Drawings and texts: the plain operations. The eraser and recolour name the row.
+
+**4.8 Vaccine, Save** → **`saveVaccinePat`** `{Vaccine, Observations: [{..., Group}]}`: the vaccine; its observations deleted and inserted; then `VaccineObsNumGroup` = the key of
+the first of its group. Also the patient's `VacShareOk` from the vaccines window (M-C).
+
+**4.9 A code that is a medication** (`F/FormMedical.cs:1302`, `F/FormInterventionEdit.cs:204`) → **`findOrCreateMedication`** `{RxCui}`: finds it, or makes one named by RxNorm;
+signal Medications. Then the medication window's own create.
+
+**4.10 Results of the eRx service** → **`syncErxPrescriptions`** `{PatNum, Service, Prescriptions[], Deleted[], Stopped[], SelfReported[]}`: the program asks the service and maps
+users to providers; the API does the matching, rows and lines of 3.5 in one call and answers the new prescriptions (for the automation) and whether anything changed.
+**`setErxGuids`** after sending. **`recordErxOpened`**, **`recordPdmpAccess`**: one row and line each. **`setOidExternal`** `{IDType, IDInternal, IDExternal, rootExternal}`:
+insert or update, one per root and number.
+
+**4.11 Lab order, Save** → **`saveEhrLab`**: the whole object (3.10), with `Event` Lab or Rad for a new one (`F/FormEhrLabOrders.cs:140`, by the LOINC class). 409 `newer_result`
+when the stored one is newer (bug 19). **`setEhrLabImages`**. Medical labs: **`importMedLabMessage`** (the HL7 service hands over the message; or the parser stays there and sends
+rows: the service's design decides), **`moveMedLabsToPatient`**, **`setMedLabProvider`**, **`deleteMedLabReport`**.
+
+**4.12 Requirements of an appointment, Save** (`DI/ReqStudents.cs:170`) → **`saveAppointmentRequirements`** `{AptNum, Items[]}`: removed rows deleted; all of the appointment
+detached; the listed ones inserted or updated.
+
+**4.13 Evaluations** → **`saveEvaluationDef`** (form and rows, order 0..n; the rows are saved one by one today, in their own window), **`copyEvaluationDef`** (title + `-copy`),
+**`startEvaluation`** `{EvaluationDefNum}` (copies the form: today, the user as instructor), **`saveEvaluation`** (rows, then the evaluation with the grades the window computed
+and the overrides), **`deleteEvaluation`** with its rows. **`saveGradingScale`** (scale and items). A new form, scale or evaluation is no longer inserted before its window:
+Cancel writes nothing.
+
+**4.14 Screening** → **`saveScreenGroup`** `{Group, Patients[]}`; **`saveScreenFromSheet`** `{SheetNum}`; **`deleteScreenGroup`** with patients, screenings and sheets. The
+clean-up while filling the grid becomes part of deleting the sheet, in the API.
+
+**4.15 Lists saved whole:** `replaceDiseaseDefs`, `replaceReqNeededs`, `replaceHieClinics`, `replaceCdsPermissions` (changed rows only), `replaceOidInternals`,
+`replaceOrthoChartTabs`.
+
+**4.16 An import's history part** → **`importHealthHistory`** `{PatNum, Source, Allergies[], Problems[], Medications[], Vitals}`, each item
+`{Do: Add | Stop | Reactivate | SetNote, Key, DefNum, Name, Text}`: used by sheets, eForms (both ways), HL7 and the file bridge. The API finds or makes the definition by name
+(any case) or "Other", skips what is there, and writes the lines of 3.1 for its `Source`. It does not check the pregnancy dates, as today. M-H's import calls it once.
+
+**4.17 Merges, tools:** `mergeAllergyDefs`, `mergeDiseaseDefs`, `mergeMedications`, `fillDiseaseDefSnomedCodes`, `importMedications` `{Rows}`, `importCpts` `{Version, Rows}` and
+`importEhrValueSets` (files, a job with progress), `createEncountersFromProcedures` `{DateFrom, DateTo, Code}`. Order in a merge: preference, linked rows, definition last;
+stopped, it can be run again.
+
+## 5. Operations
+
+### 5.1 Permissions that do not fit
+
+| Operations | Specification | The program | Use |
+|---|---|---|---|
+| `familyhealths` writes | PatFamilyHealthEdit | checks nothing; the type cannot be given in the Security window | ChartModule |
+| `reqstudents` writes | AppointmentEdit; the sign-off AdminDentalInstructors | checks nothing but student and instructor (3.11) | `[]`, with the rules of 3.11 |
+| `evaluations`, `evaluationcriterions` | AdminDentalEvaluations | instructors too | instructor (provider `IsInstructor`), who alone may add one, or AdminDentalEvaluations |
+| `ehrtriggers` | Setup | `SetupCDS` or SecurityAdmin | the same |
+| `screenpats` | PatientEdit | none | `[]`, as the other two |
+| `rxpats` update | RxEdit | RxCreate is enough while the new prescription's window is open (it saves, prints, saves again) | RxEdit, or RxCreate for a row the same user made today |
+| `orthocharts`, `orthochartrows`; `perioexams`; `periomeasures` | the names only | the date limit of the row's, or exam's, date | say so; `deleteOrthoChartRow`: Full with the row's date |
+| `ehrmeasureevents` delete | EhrMeasureEventEdit | the EHR windows' lists delete without it | ChartModule there; the log line only from Measure Events |
+| `medicationpats`, `allergies`, `diseases` through 4.16, 4.10 | the list permissions | imports and eRx check none of them | the import's own permission; RxCreate for eRx |
+| `cdspermissions` | SecurityAdmin | Decision Support, Settings: `SetupCDS` is enough (`F/FormCdsTriggers.cs:31,90`) | `SetupCDS` or SecurityAdmin |
+
+### 5.2 What is served and differs
+
+| Operation | The service (`routes/core/health.rs`) | The program | Change |
+|---|---|---|---|
+| `updateAllergy` | `AllergyDefNum` is read only; the log names the old definition | may be changed; the log names the new one | make it writable |
+| `updateDisease` | the refusal has no dates | 3.1 | add the exams' count and dates to the 409 `pregnancy_exams`; the program words it |
+| `deleteDisease` | the same | the same | the same |
+| `updateAllergy`, `updateDisease`, `updateMedicationPat` | no line when nothing changed | always a line | keep the service's: a recorded deviation |
+| `createMedicationPat` | either number or text, never both | rows from eRx have both | allow both when `ErxGuid` is set (only 4.10 sets it) |
+| `createDiseaseDef` | a name used already is refused (409); no log | names may repeat; `<name> added.` | `AllowSameName`; write the line; `ItemOrder` last is right |
+| `createAllergyDef` | only the name is checked | also UNII and medication | the checks of 3.2, but the caller's input must not get stricter: only when a UNII code is sent |
+| `createEhrMeasureEvent` | right | | none |
+| `createRxPat` (N) | adds a medication always | only from a template | as 4.4 |
+
+The specification's words to correct too: `deleteDisease` also through maintenance; `orthohardwares`: an elastic is teeth joined by commas, not a dash; `reqneededs` delete is not
+refused; `ehrlabs` delete "with images": bug 20.
+
+### 5.3 The list
+
+| Group | Operations | State |
+|---|---|---|
+| Lists and gets | of `allergies`, `allergydefs`, `diseases`, `diseasedefs`, `medications`, `medicationpats`, `toothinitials`, `ehrmeasureevents` | S (16) |
+| History writes | create, update, delete of `allergies`, `diseases`, `medicationpats`; `createAllergyDef`, `createDiseaseDef`, `createEhrMeasureEvent` | S (12), see 5.2 |
+| Plain writes of section 6 | create, update, delete of every other resource of this area | N |
+| `createRxPat`, `updateRxPat`, `deleteRxPat`, `createPerioExam`, `copyPerioExam`, `updatePerioExam`, `deletePerioExam`, `clearToothMovements`, `moveMedLabsToPatient` | 4.4, 4.5, 4.7, 4.11 | N, not enough |
+| `periomeasures` create, update, delete; `vaccineobses`; the eight parts of `ehrlabs`; `orthocharts`, `orthochartrows`; `evaluationcriterion(def)s`; `gradingscaleitems` writes | one row at a time: the program does not use them once the saves of section 4 exist | N, not needed first |
+| History | `saveMedicalHistory`, `saveVitalsign`, `importHealthHistory`, three `reconcilePatient...`, `convertPatientAllergy`, `convertPatientProblem`, `findOrCreateMedication` | X (9) |
+| Practice's lists | `replaceDiseaseDefs`, `mergeAllergyDefs`, `mergeDiseaseDefs`, `mergeMedications`, `fillDiseaseDefSnomedCodes`, `importMedications` | X (6) |
+| Prescriptions | `printRxPats`, `syncErxPrescriptions`, `setErxGuids`, `recordErxOpened`, `recordPdmpAccess`, `setOidExternal` | X (6) |
+| Perio, teeth | `savePerioExam`, `setPerioExamSkippedTeeth`, `setToothMarks` | X (3) |
+| Orthodontics | `saveOrthoChart`, `startOrthoChartDay` (today's row; empty rows removed), `replaceOrthoChartTabs`, `saveOrthoChartColumns`, `addOrthoHardwares`, `setOrthoHardwaresHidden`, `deleteOrthoHardwares`, `reorderOrthoHardwareSpecs`, `reorderOrthoRxs` | X (9) |
+| EHR | `saveVaccinePat`, `replaceCdsPermissions`, `replaceOidInternals`, `replaceHieClinics`, `importCpts`, `importEhrValueSets`, `createEncountersFromProcedures` | X (7) |
+| Labs | `saveEhrLab`, `setEhrLabImages`, `importMedLabMessage`, `setMedLabProvider`, `deleteMedLabReport`, `reconcileMedLabs` | X (6) |
+| School, screening | `replaceReqNeededs`, `saveAppointmentRequirements`, `saveEvaluationDef`, `copyEvaluationDef`, `startEvaluation`, `saveEvaluation`, `saveGradingScale`, `saveScreenGroup`, `saveScreenFromSheet` | X (9) |
+| Maintenance | `runClinicalMaintenanceCheck` `{Check, Fix, PatNum}` for the 13 checks named in sections 2, 3 and 7 | X (1) |
+
+Specified for this area: 360 operations, 28 served, 332 not. Missing: 56. `erxlog`, `oidexternal`, `orthochartlog` stay out of the catalog as resources, as today: only the
+operations above write them.
+
+## 6. Generic or by hand
+
+Plain rows for the generic layer. "Log" none and signal none unless named; the program's own menu lines stay the program's (setup lists, part 2, 3.1).
+
+| Table | Permission | Required | In use (delete) | Signal, log |
+|---|---|---|---|---|
+| `allergydef` | AllergyDefEdit | `Description` | `allergy`, `rxalert`, `AllergiesIndicateNone` | |
+| `medication` | MedicationDefEdit | `MedName`; RxNorm unique (US, not 0) | 3.2 | Medications; Hidden line; `after`: `medicationpat.RxCui` |
+| `familyhealth` | ChartModule | `Relationship`, `PersonName`, `DiseaseDefNum` | | log 3.3 |
+| `perioexam` update | PerioEdit by date | `ExamDate` | | |
+| `toothinitial` (Drawing, Text) | ChartModule | | | |
+| `orthohardware` | ChartModule | `ToothRange` by kind | | |
+| `orthohardwarespec` | Setup | `Description` | `orthohardware`, `orthorx` | OrthoChartTabs |
+| `orthorx` | Setup | `Description`, `OrthoHardwareSpecNum` | | OrthoChartTabs |
+| `ehrcareplan`, `encounter`, `intervention`, `ehraptobs`, `ehramendment`, `ehrsummaryccd` (create) | ChartModule | 3.9 | | |
+| `ehrnotperformed` | ChartModule | `DateEntry`, `CodeValue`, `CodeSystem` | linked: `vitalsign.EhrNotPerformedNum` set to 0 first | |
+| `ehrmeasureevent` | 5.1 | `DateTEvent` | | log 3.9 |
+| `ehrtrigger` | 5.1 | `Description` | | |
+| `reminderrule`, `eduresource` | Setup | 3.9 | | |
+| `ehrprovkey` | Setup | 3.9 | | log; `after`: the preference and signal Prefs |
+| `vaccinedef`, `drugmanufacturer`, `drugunit` | Setup | 3.9, unique on create | `vaccinepat`; `vaccinedef`; `vaccinepat` | |
+| `labpanel` (delete with `labresult`), `labresult`, `medicalorder` (`labpanel`) | ChartModule | 3.10 | see left | |
+| `schoolclass`, `schoolcourse` | Setup | `GradYear`; none | 3.11 | DentalSchools |
+| `reqstudent` | 3.11 | | | |
+| `screen` | `[]` | | | |
+
+Replace the list: `diseasedef` (with its per-edit lines), `reqneeded`, `hieclinic`, `orthocharttab`, `oidinternal`, `cdspermission`. Code by hand: the rest of section 4, and
+`medicationpat`, `rxpat`, `disease`.
+
+## 7. Program side
+
+**Where the routing goes.** In the business classes, first thing in each writer, as in [api-rows.md](api-rows.md). These saves must first become one business method, because
+today the window calls several: `FormMedical.butSave`, `FormVitalsignEdit2014.butSave`, the three reconcile windows, `FormRxSelect.RxSelected` with `FormRxEdit.SaveRx`,
+`ContrPerio.SaveCurExam` and `FormPerio.CreateNewPerioChart`, the Chart's Missing, Primary, Movements and Ortho tabs, `FormOrthoChart.SaveToDb`, `FormEhrVaccinePatEdit.butSave`,
+`FormEvaluation...`, `FormGradingScaleEdit`, `FormScreenGroupEdit`, `NewCrop.RefreshPrescriptions` and the two `DoseSpot.Sync...`.
+
+**Windows that must change:**
+- *Perio*: keeps the exam's ETag; on closing, when the save fails or the API is away, the window **stays open with its readings** and says so. Voice charting treats a failed save
+  as its present `ExamNotAdded`.
+- *Orthodontic chart*: the lock's reads every 4 seconds and `SetUserNumOrthoLocked` (M-C's operations); the save the timer sets off must not block the window while it waits.
+- *Tooth chart*: one call per button; the marks shown come from the answer. While the API is away the buttons say so.
+- *Problems, HIE, Requirements, Tabs*: one replace with If-Match; a 412 reloads.
+- *Medication, Amendment, Screening group, Evaluation, Grading scale*: no insert before the window opens; `IsNew` until Save.
+- *eRx*: DoseSpot's sync runs on a thread: the call goes there; the module is refreshed as today.
+
+**Voice charting** writes these tables only through the modules' own methods, so it moves with them:
+
+| Place | Method | Table, part |
+|---|---|---|
+| Observations tab, a missing tooth (`B/Speech/Charting/ObservationSaver.cs:145`) and "mark missing too" (188, with its own ProcEdit line `<place>, marked missing, entered from dictation.`) | `ToothInitials.SetValue` | `toothinitial`, G4a |
+| Observations tab, conditions, plans and completed work (149-153, 133) | `ProcedureEntry.Add`, Set Complete | M-B; an extraction then sets the tooth missing |
+| Perio tab and window (`UC/ContrPerio.Voice.cs:197`, `F/FormPerio.VoiceCharting.cs:188-223`) | `PerioMeasures.SetSkipped`, `FormPerio.AddExam`, `ContrPerio.SaveCurExam` | G3 |
+| Older voice commands (`F/FormPerioVoice.cs`) | the window's buttons, `SkipTooth` | G3 |
+| Medical history, dictated (`F/FormMedical.Dictated.cs`) | none: shows the words beside the lists, staff enter them | |
+| Orders, dictated (`MM/ControlChart.DictatedLists.cs:314`) | opens the Medical window | |
+
+**Caches and signals.** Cached: `diseasedef`, `medication`, `orthocharttab`, `orthocharttablink`, `orthohardwarespec`, `orthorx`, `schoolclass`, `schoolcourse`, `ehrcode`,
+`clinicerx`, and, without any signal, `vaccinedef`, `drugmanufacturer`, `drugunit`, `evaluationdef`: other computers keep the old list until a restart, so follow the API's events
+there. Patients' rows have none: windows read again when opened.
+
+**Writes at start, on a timer or while reading:** the orthodontic lock timer; today's orthodontic row on opening; missing `cdspermission` and `oidinternal` rows while reading
+(the API makes them, the reads stop writing); `ItemOrder` renumbering of problems, hardware kinds and orthodontic prescriptions while filling a list; screenings without a sheet
+deleted while filling; `ehrmeasureevent` on opening a patient list and closing Decision Support; the eRx polls. The HL7 service writes from its own process.
+
+**Raw SQL outside a table's class:** `reminderrule`, `rxalert`, `ehrtrigger`, `eduresource`, `familyhealth` in the three merges; `medicationpat` in `Medications.Merge`;
+`disease`, `eduresource`, `icd9`, `orthochart`, `periomeasure`, `toothinitial` in `DI/DatabaseMaintenances.cs` (4227, 4424, 4903, 6380, 11297, 7853, 7880, 10755, 10792).
+`SummaryOfCaresWithoutReferralsAttached` (10458) sets `ehrmeasureevent.FKey`; `EduResourceInvalidDiseaseDefNum` (4407) gives education resources without a problem the first one
+there is.
+
+## 8. Ties to other areas
+
+| Save | Also writes | Until that area has moved |
+|---|---|---|
+| Medical, Save | `patient`, `patientnote` (M-C) | the clinical call first, then the program's own two updates; what failed is said |
+| Prescription | `pharmclinic` (M-A) | the API writes it: one insert that nothing else depends on |
+| Completing an extraction, a visit | `toothinitial`, `encounter` from M-B's saves | G4a is switched on with M-B. `encounter`'s default row is written by M-B's operations; G5 comes later: until then the program still writes the other encounters, and the two never touch one row |
+| Merges of definitions | `rxalert`, preferences (M-A), `eduresource`, `reminderrule`, `ehrtrigger` (G5) | the merge operation writes them all from the first day: rows named by number only |
+| Orthodontic columns | `displayfield` (M-A) | G4b's operation writes both |
+| Orthodontic lock | `patientnote.UserNumOrthoLocked` (M-C) | build the two lock operations with G4b if M-C is not on yet |
+| Sheet and eForm import | M-C, M-F, M-H | `importHealthHistory` is one of its calls (M-C, 4.9) |
+| Medical labs, amendments, perio image | `document` and files (M-H) | G6 waits; the amendment's scan stays M-H's |
+| Screening sheets | `sheet` (M-H), procedures (M-B) | G7b waits |
+| eRx | a new provider (M-K); credentials, `providererx` (M-A) | the unknown provider is made by `syncErxPrescriptions` |
+| Value sets | `forksetting` (M-A) | the job writes both |
+| Appointment window | `reqstudent`, `ehraptobs` in their own windows | nothing: they save by themselves, for a saved appointment |
+
+`hiequeue` and recall reminders' `ehrmeasureevent` are written inside other areas' operations; nothing here changes them.
+
+## 9. Bugs found
+
+W: in a window or calculation, fixed in the program. S: only in saving code the API replaces, fixed in the API.
+
+1. **W** `F/FormAllergyEdit.cs:26-49,140`: the list has no hidden definitions, so an allergy whose definition was hidden shows the **first** one, and Save changes the patient's
+   allergy to it. Rule: the row's own definition is always listed, marked hidden.
+2. **W** `F/FormReconcileMedication.cs:360`: a current medication is kept only when it has an RxNorm code; one without is stopped although it is in the reconciled list. Rule:
+   kept by its row; else by RxNorm and medication.
+3. **W** `F/FormDiseaseDefEdit.cs:49-53`: Delete is switched off without ProblemDefEdit, then on again by the next line, so anyone who can open the list deletes definitions.
+   Rule: both conditions.
+4. **W** `F/FormDiseaseDefEdit.cs:67,86,105`: a picked code goes straight into the list's row; Cancel keeps it, and the list's next save stores it. Rule: the window works on a
+   copy.
+5. **S** `DI/Medications.cs:573`: the merge leaves `reminderrule` (criterion Medication) and the preference `MedicationsIndicateNone` on the deleted number;
+   `DI/AllergyDefs.cs:274` leaves `AllergiesIndicateNone`; two maintenance checks (`DI/DatabaseMaintenances.cs:7929, 8021`) then find the preferences wrong. The problem merge
+   moves all. Rule: the same here.
+6. **W** `F/FormDiseaseDefs.cs:417`: OK tests the SNOMED CT code of the wrong problem when the list is filtered (index into the whole list). Rule: the row's own tag.
+7. **S** `F/FormPerio.cs:1069-1075`: Copy Previous writes the skipped teeth of the last exam twice (once by the new exam, once by the copy); a maintenance check removes such
+   duplicates. Rule: one row per exam, kind and tooth.
+8. **W** `F/FormPerio.cs:564-567, 1573-1577`: an exam's note is saved without PerioEdit or its date limit; only the chart is read only. Rule: read only too, and the API refuses.
+9. **W** `F/FormPerio.cs:1859-1866`: the voice command "skip" on an older exam gives it the skipped teeth of the **last** exam. Rule: those of the exam shown.
+10. **W** `F/FormPerioEdit.cs:32-41,51`: an exam of a hidden provider shows the first provider, and Save changes it. Rule: keep the exam's provider in the list.
+11. **W** `UC/ContrPerio.cs:708-717, 739`: when another user changed the exam, the new exam gets only the rows changed since the last save, no skipped teeth, and no log line.
+    Rule: all readings shown, the skipped teeth, `Perio exam created`.
+12. **W** `F/FormScreenEdit.cs:205`: Delete in a **new** screening deletes the previous one: the new object is, or is a copy of, the last saved row with its number
+    (`F/FormScreenGroupEdit.cs:234, 336`). Rule: nothing to delete.
+13. **S** `DI/ScreenGroups.cs:52`: deleting a group leaves its `screenpat` rows. Rule: delete them.
+14. **W** `F/FormEvaluationEdit.cs:369,378`: the typed override of the grade number is overwritten by the computed one, so it is never saved. Rule: the override wins, as for the
+    shown grade.
+15. **S** `DI/Evaluations.cs:115`: deleting an evaluation leaves its criteria; its grading scale can then never be deleted (`... in use by: EvaluationCriterion`). Rule: delete
+    them; the API's scale check ignores rows without an evaluation.
+16. **W** `F/FormEvaluationDefs.cs:116-131`: cancelling a new evaluation leaves it in the list, without a student. Rule: nothing is stored before Save (4.13).
+17. **S** `DI/ReqStudents.cs:56-59`: the test is the wrong way round: a student's requirement can be deleted while the requirement exists, and never when it is gone
+    (`Cannot delete requirement.  Delete the requirement needed instead.`). Rule: both can be deleted.
+18. **W** `WpfControlsOD/Bridges/PaperlessTechnology.cs:342-351`: an unknown problem name is put in the note, and a problem with definition 0 is added as well. Rule: only the
+    note.
+19. **W** `F/FormEhrLabOrderImport.cs:168`: the comparison is reversed: a **newer** result is refused as older, an older one overwrites. Rule: refuse the older.
+20. **S** `DI/EhrLabs.cs:922`: deleting a lab order leaves its `ehrlabimage` rows. Rule: delete them; the documents stay.
+21. **W** `F/FormEhrAmendmentEdit.cs:135-156`: the request and accept dates filled in by themselves are overwritten with none. Rule: keep them.
+22. **W** `F/FormEhrMeasureEventEdit.cs:103`: the log line holds the patient's name. Rule: the line's patient number is enough.
+23. **W** `F/FormSheetImport.cs:3284`, `F/FormReconcileMedication.cs:366`: a stopped medication gets today as its stop date and so stays active today (`IsMedActive`). Rule:
+    yesterday, as the eForm import and eRx do.
+24. **W** `F/FormSheetImport.cs:1722-1733, 2079-2089`: only opening the import window adds missing allergy and problem definitions, also when it is then cancelled. Rule: with the
+    import (4.16).
+25. **W** `F/FormRxEdit.cs:290-299`: after printing the patient instructions of a new prescription, Save compares with the empty row and logs `FROM(1/1/0001,,...`. Rule: the old
+    row is the one last saved.
+26. **S** `DI/VaccineDefs.cs:105` (`VaccinePat`) and `DI/CDSPermissions.cs:37` (`cdsPermission`): table names with capitals fail on a database server that tells case apart. Rule:
+    lower case.
+27. **S** `DI/MedicationPats.cs:241`: "only active" is `DateStop > 1880 OR DateStop <= CURDATE()`, which every row passes. Rule: active rows.
+28. **S** `F/FormOrthoChart.cs:1290`: Save frees the lock before it writes, so another user can load the old chart; and deleting a row, or a new value, writes no log line. Rule:
+    free it last; lines `Ortho chart row deleted. OrthoChartRowNum: "<n>" <yyyyMMdd>`.
+29. **W** `OpenPmsDental/Logic/MedicationL.cs:62-84`: an imported medication counts as a duplicate when its name, generic and RxNorm are each found, on **different** rows, and is
+    skipped. Rule: one row must match.
+
+## 10. Questions for the owner
+
+**Answered (owner, 2026-12-22)** ([decision](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)): both as recommended.
+
+1. **Traces of clinical changes.** Vital signs, vaccines, lab orders, medical labs, amendments, tooth marks, orthodontic hardware and reconciled lists are changed and deleted
+   without any security log line. Recommended: from the move on the API writes one line for each **delete**, and the usual added and edited lines for reconciled lists; tooth
+   marks stay without.
+2. **Perio readings while charting.** They are kept only on the screen until the exam is left. Recommended: `savePerioExam` also every 60 seconds while something changed (a
+   setting, 0 = off), so a computer that stops loses a minute, not an exam.
+
+Decided here: the parts are switched on one by one; family history and the school's requirements need no new permission; same names of problem definitions stay allowed;
+`orthochartlog` gets no operation.
+
+## 11. Tests to keep or add
+
+- Per part: with the area on, any direct write of its tables fails (the write guard); every column maps both ways.
+- Perio: the moments of 3.6 each make one call; nothing changed makes none; a 412 and an API that is away keep the readings; a margin of -4; a mobility cleared; Copy Previous
+  without duplicates; date limits.
+- History: each refusal of 3.1 and 3.2 word for word; log lines per source of 4.16; merges with all references, run twice; "Other" conversion with and without merge; bugs 1 and 2
+  with a hidden definition and no RxNorm.
+- Prescriptions: template against blank; `ErxGuid` of each origin; a sync repeated changes nothing; status lines; nothing secret in `erxlog`.
+- Tooth marks: each button's rows against today's; an extraction completed (with M-B); a dictated missing tooth.
+- Orthodontic chart: the lock taken by another; cells of hidden columns kept; the log's last 8 characters; the signature's text.
+- EHR: `saveEhrLab` by placer and by filler number; the value sets' swap seen as old or new, never half; vaccine groups.
+- School and screening: bugs 12 to 17; a student and an instructor; a group with sheets.
+- Maintenance: each check in check mode and in fix mode.

@@ -11,6 +11,16 @@ Status on 2026-12-20.
 Not scheduled yet; the owner sets the order. The designs of work that is already built (the CRM, PREDET, SREL) are under "Built from
 these designs", below.
 
+### A new wiki that holds the practice's documents
+
+Owner, 2026-12-22: "Completely revamp wiki actually. OD's wiki is not very good. We also want to have all of the clinic's documents in the wiki." The present wiki stays as it is until the new one is designed with
+the owner and built; it is not moved to the OpenPMS API ([decision](decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)).
+
+### A patient transfer between practices that works
+
+Owner, 2026-12-22: "redesign it and make it fully functional". Central Manager's transfer writes sheets into the other practice's database, and nothing there can finish it. The new one goes from one practice's
+OpenPMS API to the other's, as a design of its own.
+
 ### Scribing: dictation, structured drafts and ambient notes
 
 Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local model"; redesigned 2026-11-30.

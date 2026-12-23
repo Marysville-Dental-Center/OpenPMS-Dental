@@ -3669,3 +3669,20 @@ and the rest of the claims work, which since 2026-12-16 stayed in the program wi
 - **A status set again** that the appointment already has, such as Arrived a second time: **"The first time"** is kept ([RULES-A](../port-notes/RULES-A.md)).
 - **The four tools that import procedure codes from a file** (CDT, CDA, other codes, XML), asked by themselves after they had been among the smaller recommendations: **"Keep them"**. So they are not removed when
   procedures move to the API, which builds the operation they need. They are not extended (the common rule on importers).
+
+## The questions of wave 3, the wiki and image storage (2026-12-22)
+
+Asked as cards after the inventories of chart and clinical, images and forms, and tasks and commlogs.
+
+- **Tasks:** a changed description marks the task unread and pops up as a new note does: **"Yes"**. A read-only task is finished only by its author, the person whose inbox holds it, or with Edit Read Only Tasks,
+  everywhere: **"Yes"**.
+- **Commlogs:** the earlier text of a changed commlog is kept: **"Yes"**.
+- **Treatment plans:** the "Signed" column marks only the patient's signature: **"No, patient only"**.
+- **X-rays while the API is away:** **"Keep taking them"**: each image waits on that computer and is saved by itself when the API is back.
+- **Drawings** on an image need Image Edit, and Signed Image Edit on a signed image: **"Yes"**.
+- **Perio readings** are also saved every 60 seconds while charting, a setting (0 is off): **"Yes"**.
+- **Audit Trail:** each delete of vital signs, vaccines, lab orders, amendments and orthodontic hardware leaves a line: **"Yes"**.
+- **The wiki**, asked whether the API may create wiki lists' tables: **"Completely revamp wiki actually. OD's wiki is not very good. We also want to have all of the clinic's documents in the wiki."** So the present
+  wiki is not moved to the API as it is; a new one is designed, which also holds a practice's documents.
+- **Images in Dropbox or on an SFTP server**, asked whether that should keep working although the API cannot reach them: **"Have API integrate with Dropbox and SFTP"**.
+- **Central Manager's patient transfer** between offices, which cannot be finished in the receiving program: **"redesign it and make it fully functional"**.

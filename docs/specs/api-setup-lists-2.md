@@ -743,6 +743,9 @@ All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16
 
 ## 10. Questions for the owner
 
+**The wiki is not moved as it is** (owner, 2026-12-22: "Completely revamp wiki actually"): what this document says of wiki pages and wiki lists describes today's wiki; it stays direct until the new one is
+designed and built ([decision](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)).
+
 **Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
 
 1. **Cancel undoes everything?** In Edit Auto Code, Mount, Prescription Template, Patient Field (pick list) and HL7 Definition, inner rows are saved as you work, so Cancel keeps them. With one save, Cancel discards all

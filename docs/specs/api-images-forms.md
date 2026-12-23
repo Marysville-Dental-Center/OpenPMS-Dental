@@ -1,0 +1,699 @@
+# Images, sheets and forms onto the OpenPMS API (API-MIGRATE, track M-H)
+
+Status (2026-12-22): inventory and design from the code, nothing built. Section 9 lists the bugs found, section 10 the owner's questions and answers.
+
+Read against the program at `617fed054`, the specification at `8e375d1` and the service at `653ad02`. Paths: `B/` is `OpenPmsDentalBusiness/`, `DI/` is `B/Data Interface/`, `IS`
+is `B/Imaging/ImageStore.cs`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `CID` is `OpenPmsDental/User Controls/ControlImageDisplay.cs`, `CI` is
+`MM/ControlImages.cs`, `Frm/` is `WpfControlsOD/Frms/`, `IC/` is `ImagingCapture/`. A bare number in brackets is a line of the file just named.
+
+## 1. Summary
+
+1. 19 tables: 17 to move, 1 dead (`eformimportrule`), 1 of another area (`documentmisc`, the program's own releases). `documentadjust` was left to this track by the setup lists.
+2. The rule for a file and its row exists (owner, 2026-11-29) and is served: the API gives the name, **the client writes the file, then the API checks it and writes the row**.
+   This design keeps it for every document, and adds what is missing: a retry that is safe, the program's log line, and what happens to a file whose row never came (4.1).
+3. Hard: (a) a capture is one to three rows, one or two files and a mount position, and must survive the API being away (4.2); (b) images, mounts and drawings are written from
+   about 250 call sites, many of them "import, then update" (3.2); (c) the signed sheet and eForm: their protection is only in the window (3.9, 3.11).
+4. The served `updateDocument` and `createDocument` write no `ImageEdit` and no `ImageCreate` line: with them as they are, the Audit Trail of an image would stop (5.2).
+5. The specification's plain writes for `sheetfields` and `eformfields` would let any caller change a signed form's answer. They must not be served: a sheet and an eForm are each
+   saved whole.
+6. Moving images to another patient copies them and deletes the originals, and loses teeth, type, provider, note, signature, drawings (bug 1). The API moves the row and the file.
+7. Nothing in this area sends a refresh signal except the kiosk (`Kiosk`) and the layouts (`Sheets`). Events are a gain, not a replacement.
+8. Order: (a) documents with their log lines, drawings, adjustments; (b) mounts; (c) capture and its waiting folder; (d) sheets, then eForms; (e) layouts; (f) chart letters,
+   EOBs, tools.
+
+## 2. Tables
+
+| Table | Verdict | Notes |
+|---|---|---|
+| `document` | kept | a row and a file; chart letters are rows of it (`ChartLetterStatus`>0, `DocCategory` 0) |
+| `documentpair` | kept | a 16-bit original and its display image; both columns unique; written with its own connection (`DI/DocumentPairs.cs`) |
+| `documentadjust` | kept | from [api-setup-lists-2.md](api-setup-lists-2.md): display filters of an image, trim of a video; `DocNum` unique |
+| `imagedraw` | kept | on a `DocNum` **or** a `MountNum`; an AI vendor's drawing in a mount has both |
+| `mount`, `mountitem`, `mountitemguide` | kept | made from the layout; `mountitemguide` has one row per slot at most |
+| `pearlrequest` | kept | polling state of one imaging-analysis program link. Excluded from the specification as internal: it needs one operation, or it has two writers (5.4) |
+| `eobattach` | kept here | the file follows this area's rule; the claims area already deletes rows of it with a pre-authorization (`crates/core/src/claims/edit.rs:671`) |
+| `sheet`, `sheetfield` | kept | parameters are rows of `sheetfield` (`FieldType` Parameter) |
+| `eform`, `eformfield` | kept | the service writes both for the website and the tablet (`crates/core/src/eforms.rs:258`) |
+| `sheetdef`, `sheetfielddef` | kept | cached; `InvalidType.Sheets` |
+| `eformdef`, `eformfielddef` | kept | cached; same signal; translations are `languagepat` rows (M-A) by `EFormFieldDefNum` |
+| `eformimportrule` | **dead** | its window `Frm/FrmEFormImportRules.xaml.cs` is opened only from a comment (`F/FormPatientForms.cs:335-343`), and no import reads the rules: the only other users are the cache (`B/Cache/Cache.cs:349, 697, 1153`) and the two windows. No API. The specification has five operations for it: remove them |
+| `documentmisc` | **other area** | only the program's release files (`DocMiscType` 100 to 103, `DI/DocumentMiscs.cs:82, 131`) and adoption (156): [fork-rows.md](fork-rows.md) moves them to their own table and stops writing this one. Excluded from the specification. Stays direct until then |
+
+`mountdef`, `mountitemdef`, `mountitemdefguide`, `imagingdevice`, `imagingdevicesetting`, `imageadjustpreset` are in the setup lists. `ehramendment` (its file is stored by `IS`
+942-1011) and `medlab*` are M-G's; `terminalactive` M-K's; `patient.ImageFolder` has two writers, both named in 7.5.
+
+### 2.1 Dead writers of kept tables (no caller: remove, do not move)
+
+`Documents.CreateAndSavePaymentPlanPDF` (`DI/Documents.cs:1090`), `CreateAndSaveTreatmentPlanPDF` (1170), `CreateAndSaveTreatmentPlanPdfForApi` (1323), `ResetTimeStamps` (934),
+`ClearFkey` (1048, 1058), `GetMultDocuments` (895); `IS.ImportImageToMount` (790), `ImportImage` (1015); `Sheets.GetTransferSheets` (87), `GetUnmatchedWebFormSheets` (735),
+`CreateExamSheet` (958), `CreatePdfForXamarin` (944); `SheetFields.SetDrawings` (117); `SheetDefs.Update` (177); `SheetFieldDefs.Insert`, `Update` (240, 249: tests only);
+`EForms.SaveNewEForms` (76); `EFormFieldDefs.Sync` (141: tests only); `DocumentMiscs.Insert`, `GetByType`, `DeleteMany`; `PearlApiClientMock` and the `Simulate` methods of
+`Pearl.cs` (debug builds). `F/FormPerio.cs:1361-1384` is in a comment.
+
+**Central Manager's patient transfer** (`CentralManager/FormCentralPatientTransfer.cs:187-199`) opens the database of **another practice's or site's** installation and inserts
+sheets with `PatNum` 0 there (`Sheets.SaveNewSheetList`). No window reads them any more (bug 27, question 4). It can never go through one practice's API as it is.
+
+## 3. Writers
+
+### 3.1 `document`: how a file and its row are written today
+
+Where the file is, by preference `AtoZfolderUsed`:
+
+| Store | File | Row |
+|---|---|---|
+| `LocalAtoZ` (1) | `<DocPath>\<first letter of ImageFolder, upper case>\<ImageFolder>\<FileName>`; thumbnails in `Thumbnails\` below it; EOBs in `<DocPath>\EOBs` | `RawBase64` empty |
+| `InDatabase` (0) | none | the bytes in `RawBase64` |
+| `DropboxAtoZ` (2), `SftpAtoZ` (3) | the same path in the cloud store, with `/` | as with folders; the archive PDFs also put the bytes in `RawBase64` |
+
+`patient.ImageFolder`, when empty, is made on first use: letters of last and first name + `PatNum` (`IS` 26-82).
+
+| Path | Order of writes | What a failure, or a stop, between them leaves |
+|---|---|---|
+| `IS.Import` of a file (552), a bitmap (642), bytes (701); `ImportForm` (753) | row with only the extension, name put into the row (`<letters of LName+FName><DocNum><ext>`, `x` before it while another of the patient's documents has it), **then the file**, then (database store) the row again with the bytes, then the log line | a failed file: the row is deleted, the message shown. A stopped program or computer: a row without a file, shown as "Thumbnail not available" |
+| The archive PDFs (3.2, group C) | an **empty row** (`PatNum` 0, no name), the file, the row filled | a failed copy or a cancelled upload leaves the empty row, for no patient (bug 6) |
+| Chart letter (`DI/ChartLetters.cs:296`) | row, file, row | a current letter without a file (bug 7) |
+| `WpfControlsOD/Bridges/TigerView.cs:299-300` | file moved in, then the row, no log line | the file; Imaging adopts it later |
+| Files put into the folder by anything else (`Documents.InsertMissing`, `DI/Documents.cs:545`, from `IS.AddMissingFilesToDatabase`, 180) | the file is there; each time Imaging opens for the patient (`CI` 3873-3879), a row for each file no row names | nothing |
+| EOB (`IS` 827, 880; `DI/EobAttaches.cs:167`) | as `Import`: name `yyyyMMdd_HHmmss_<EobAttachNum><ext>` | as `Import` |
+| Unassigned lab result PDF (`B/HL7/MessageParserMedLab.cs:905-986`) | file in `MedLabEmbeddedFiles`, then a row with `PatNum` 0 | see bug 26 |
+
+**`InsertMissing`** skips hidden files, names ending in `thumbs.db`, and names beginning with a dot. A name `_<number>_rest` goes into image category `<number>` when it exists,
+and the file is renamed without the prefix; else the first category. `.dcm`: Radiograph, heading printed, window computed from the image. `DateCreated` now, `Description` = file
+name. Log `ImageEdit`: `Document Created: A file, <name>, placed into the patient's AtoZ images folder from outside of the program was detected and a record automatically
+inserted into the first image category, <category>`. The statement's CSV reaches the chart this way (`DI/Statements.cs:1005`).
+
+**A race that matters for the API:** a workstation that opens the patient's Images after a file is written and before its row exists **adopts the file**, and the same image is
+there twice. Today's order (row first) avoids it for `Import`, not for group C. With the file first, the API must do the adopting itself (4.1).
+
+What `Import` decides from the file, all on the client: a file without an extension that opens as a picture is `.jpg`, else `.txt`; `DateCreated` = the file's **last write time**
+(bitmaps and bytes: now); JPEG Exif orientation 6, 3, 8 gives `DegreesRotated` 90, 180, 270; picture extensions are Photo, `.dcm` Radiograph with the window computed, all else
+Document. JPEG quality 100 for radiographs, photos and attachments, else this computer's scan quality.
+
+Log line of a new document (`IS.LogDocument`, 1604), `FKey` the document: `<ImgType> Created: <FileName> with description <first 50 characters> with category <category>` under
+`ImageCreate` (the description part only when there is one; at this moment there is none).
+
+### 3.2 `document`: who imports
+
+Group A sets nothing more. Group B imports, then updates fields: **two saves that must become one**. Group C writes the empty row itself.
+
+| Group | Caller | Category; what is set after | Permission checked |
+|---|---|---|---|
+| A | Import, one file; folder drop (`CI` 1241); forms menu (1749); scan (2810); multi-page scan (2915); video photo (1729); auto import folder (1629) | the one selected; then Item Info opens for all but drop, video photo and auto import, and Cancel there deletes it | `ImageCreate`; **folder drop: none** (bug 11) |
+| A | Chart, tooth chart picture (`MM/ControlChart.cs:954`); perio chart (`F/FormPerio.cs:1353`, `F/FormPerioGraphical.cs:331`) | usage `T` | in their modules |
+| A | texted picture (`MM/Crm/CrmTextPictureSave.cs:35`); dictated letter (`OpenPmsDental/Dictation/DocumentWindows.cs:293`, sets `Description`) | picked | `ImageCreate` |
+| A | eForm Save Image (`Frm/FrmEFormFillEdit.xaml.cs:221`) | the form's `SaveImageCategory` | none |
+| A | referral letter with a chart or grid (`F/FormSheetFillEdit.cs:2295`) | category named "Letters", else the first | the sheet's |
+| B | into a mount: capture without a session (`CI` 4299), auto import (1629), paste, import (`CID` 2759, 2798, 3448, 6101) | `MountItemNum`, `ToothNumbers`; captures also `IsFlipped` (set, never cleared), `DegreesRotated` | `ImageCreate` |
+| B | capture session (`IC/Save/RadiographImport.cs`), camera session (`IC/Photo/PhotoStore.cs:150`), video frame (`OpenPmsDental/User Controls/ControlVideoPlayer.cs:411`) | 4.2; frame: `Description`, teeth | `ImageCreate` |
+| B | claim attachments kept (`F/FormClaimAttachment.cs:827-843`, `F/FormClaimAttachPasteDXC.cs:336`, `FormClaimAttachSnipDXC.cs:395`, `FormImagePickerDXC.cs:371`, `FormImageSelectClaimAttach.cs:443, 464`) | usage `C`, else the first; `Description` | the claim's window |
+| B | Canadian claim response (`F/FormCCDPrint.cs:634`), lab result PDF (`F/FormMedLabEdit.cs:349`: `Description` "MedLab Result", date now), payment plan (`F/FormSheetFillEdit.cs:2598`: usage `A`, `PPArchive<DocNum>_<date>`), task attachment (`F/FormTaskAttachmentEdit.cs:120, 218`: preference `TaskAttachmentCategory`) | as said | their windows |
+| B | copy and paste (`CID` 2930, 2942, 3011), move to patient (`CI` 2529), pair partner (`DI/DocumentPairs.cs:258`), note with a file (`CID` 4945), database maintenance (`DI/DatabaseMaintenances.Base64Documents.cs:119`) | 3.4 | |
+| C | `F/FormSheetFillEdit.cs:2641` `SaveAsDocument` (`U` `PatientForm<DocNum>`, `B` `LabSlipArchive<DocNum>`), `MM/ControlTreat.cs:2461` (`R` `TPArchive<DocNum>`), `F/FormLetterMerges.cs:482` (the letter's folder), `OpenPmsDental/Forms Reports/FormRpServiceDateView.cs:124` (`S`) | once **per** category marked with the letter; a layout with its own `AutoCheckSaveImageDocCategory` uses only that. Name = description, `x` added at the end while the file exists. **No log line** | none |
+| routed | statements and receipts (`MM/ControlAccount.cs:4542`, `DI/Statements.cs:600, 982`, `DI/Documents.cs:1272`, `F/FormStatementOptions.cs:696`) | the API's `createStatementDocument` since the statements area moved; the direct code stays for its tests | |
+
+### 3.3 `document`: changes of a row
+
+`Documents.Update(new, old)` writes changed columns; `Documents.Update(document)` (197) the **whole row** as the window read it, from `CI` 2140, 2143, 2225, 2231, 3007, `CID`
+2956, 3022, `Frm/FrmDocSign.xaml.cs:111`, `B/Imaging/ImageHelper.cs:236-332` and others: it puts back what another computer changed. The API's per-field update ends that.
+
+"Signed" is `Signature` not empty on a row that is no chart letter (`B/Imaging/ImageSignaturePermissions.cs:32`). `Edit` below = `ImageEdit` for the document's `DateCreated`, and
+`SignedImageEdit` too when it is signed. `P` is `Document Edited: <FileName> with category <category>`, in a mount `Document Edited: <FileName> within mount <mount> with category
+<category>`. A signed one also gets, under `SignedImageEdit`: `Signed image edited (<what>): <FileName> with description <50> with category <category>` ("S" with its words).
+
+| Change (file:line) | How often it saves | Permission | Log `ImageEdit` |
+|---|---|---|---|
+| Item Info, Save (`Frm/FrmDocInfo.xaml.cs:276-335`) | Save | Edit | `Document Edited: <FileName> with description ... with category ...`, only when a column changed; S "Item Info" |
+| Flip (`CID` 2586), Rotate left, right, 180 (3030, 3091, 3147) | each click | Edit | P + ` flipped horizontally`, ` rotated left 90 degrees`, ` rotated right 90 degrees`, ` rotated 180 degrees`; S the same words |
+| Crop (`CID` 4587-4641) | after "Crop to Rectangle?" | Edit | P + ` was changed using the Crop button` |
+| Size (`CID` 3204; `Frm/FrmDocumentSize.xaml.cs`, `FrmDocumentSizeMount.xaml.cs`) | each button of the window | Edit | P + ` was adjusted using the Size button` |
+| Adjust: drag within a slot (`CID` 4439-4579) | mouse up | `ImageEdit` for the **mount's** date; `SignedImageEdit` | P + ` was moved using the Adjust button`. Moving to another slot without a crop, and a swap: **none** |
+| Drag between slots (`CID` 5479) | mouse up | the same | **none** |
+| Teeth (`CID` 2047-2085) | picker's OK | Edit | `Document Edited: <FileName> teeth changed from '<a>' to '<b>'`; the slot too: `Mount Edited: <mount>, slot <n> teeth changed from '<a>' to '<b>'` |
+| Brightness and contrast slider (`CI` 2223) | when let go | **none** | **none** (bug 9) |
+| Enhance (`B/Imaging/ImageEnhance.cs:53`) | about 300 ms after the last change (`_timerFilter`), and before the image changes; "All in mount": each image | Edit, again before the write; without: silently nothing | `Document Edited: <FileName> enhanced: window <a>-<b> to <c>-<d>, filters '<old>' to '<new>'`; S "enhanced" |
+| Video trim (`ControlVideoPlayer.cs:341`) | each button | Edit | `Video trimmed: <FileName> plays <trim>` or `... trim cleared`, `FKey` the document |
+| Dragged to a category (`CI` 1252) | drop | only `SignedImageEdit` when signed (bug 10) | `Document moved: <FileName> with description ... from category <a> to category <b>`; S "moved to category <b>" |
+| Sign (`Frm/FrmDocSign.xaml.cs:95`) | Save | `ImageSignatureCreate`; signed: `SignedImageEdit` | under that permission: `Signature added: `, `Signature changed: `, `Signature removed: `, `Note changed: ` + the document line; none when nothing changed |
+| Old crop converted (`ImageHelper.ConvertCropIfNeeded`) | the first time an image from before version 21.4 is **drawn** | none | none |
+| No valid category (`DI/Documents.cs:646-671`; mounts 696-712) | each time the image list is **read** | none | none |
+
+Item Info's checks, in order: "Please fix data entry errors first."; "Please enter a date."; "Please enter a time."; "Please enter a valid time."; a date **later** than the
+present one needs `ImageDelete` for the present date, or "Not allowed to future date this image from: ..." (else a locked image could be dated out of its lock and deleted); the
+teeth's own message. Rotation with an off-centre crop: "Remove crop before attempting to change rotation." After each display change the file `Thumbnails\<FileName>` is deleted,
+and made again when shown.
+
+**The signature of an image:** key text = MD5 of (file bytes + the note's UTF-8 bytes), read as ASCII; without the file's bytes for signatures of old versions
+(`IS.GetHashString`, 211; both are tried). The note box clears the signature when it is typed in. Changing the picture's display does not touch it.
+
+### 3.4 Copies, moves, deletes
+
+**Paste of an image or a mount of this program** (`CID` 2909): imports the file again and copies `Crop*`, `DegreesRotated`, `IsFlipped`, `Description`, `WindowingMin/Max`; a
+mount also its row, items and guides. Not copied: bug 1. `ImageCreate`.
+
+**Move to another patient** (`CI` 2446-2569): `ImageDelete` for the date (mount: the mount's), `SignedImageEdit`; each pair partner the same; "Move selected item to the other
+patient?"; the paste above into the other chart, in the same category; partners copied and linked again (`DocumentPairs.CopyPairsToPatient`, 218); then the originals deleted. A
+partner's failure: "The other images of the X-rays could not be moved, so the originals were not deleted: ...".
+
+**Delete** (`CID` 393-475; `IS.DeleteDocuments`, 1311). Checks: Delete permission (`ImageDelete` for the date, `SignedImageEdit`); attached to a task: "This document is attached
+to <task>. Detach document from this task before deleting the document."; to a lab order: "This image is attached to a lab order for this patient on <date>. Detach image from
+this lab order before deleting the image."; the other image of a pair goes too, after the same checks ("The other image of this X-ray (<category>, <date>) may not be deleted by
+you (Image Delete for its date), so neither image was deleted.", "... is attached to <task>. Detach it first; neither image was deleted.", "... is attached to a lab order. ...").
+Then the question; statements let go of it (`detachStatementDocument`, already the API's). Per document: shown on a sheet (a patient image field with this `DocNum`, or a referral
+letter's `DocNum`; not deleted sheets): "Cannot delete image, it is referenced by sheets with the following dates:" and each date; the file, "Could not delete file.  It may be in
+use by another program, flagged as read-only, or you might not have sufficient permissions."; log `ImageDelete` `Document Deleted: ...` **only when a file was there in a folder
+store**; the thumbnail; rows `document`, `documentadjust`, `documentpair`, `imagedraw`, `pearlrequest` by `DocNum`; `SignedImageEdit` `Signed image deleted: ...`. A stop leaves a
+row without a file.
+
+Other callers of `DeleteDocuments`: statements (routed or its own area), the unmounted bars (`OpenPmsDental/UI/ImagesModule/UnmountedBar.cs:210` and the WPF one, 170, then the
+item), chart sheets (`MM/ControlChart.cs:8678`: the PDF of a referral letter deleted in the Chart, after the sheet), labs replaced (`DI/MedLabs.cs:238`), capture undo.
+
+**Reattached labs** (`F/FormMedLabEdit.cs:431-527`): the only place that **moves** a file: copied to the new patient's folder, the old one deleted, row's `PatNum` and `FileName`
+updated.
+
+### 3.5 Mounts
+
+| Writer | Rule, permission | Log |
+|---|---|---|
+| `Mounts.CreateMountFromDef` (`DI/Mounts.cs:66`) from Mount/Acquire (`CI` 4127), camera (`PhotoStore.cs:132`), Group into Mount | mount, items, guides, and an `imagedraw` of type ScaleValue when the layout has a scale. Category: the layout's `DefaultCat`, else the selected. `ImageCreate` | `ImageCreate` `Mount Created: <name> with category <category>` |
+| Mount Info, Save (`Frm/FrmMountEdit.xaml.cs:102`) | category ("Please select a category."), date, provider, description, note, colours, flip and adjust flags; then **each document's** category (`UpdateDocCategoryForMountItems`). **No permission** (bug 12) | **none** |
+| Layout (`Frm/FrmMountLayoutEdit.xaml.cs`) | writes **at once**: add, up, down, reorder (every item to 0, then one per click), each arrow key, each drag, delete of an item; opening it renumbers the items (476). Save writes only the mount's size | none |
+| Item (`Frm/FrmMountItemEdit.xaml.cs:80`) | "Rotate value invalid." (0, 90, 180, 270), "Please enter a font size."; delete: "Not allowed to delete a MountItem that has an attached image." (`DI/MountItems.cs:36`) | none |
+| Dragged to a category (`CI` 1286) | `SignedImageEdit` when it holds a signed image | `ImageEdit` `Mount moved from <a> to <b>`; S per signed image |
+| Unmount (`CI` 2987), Remount (2060, with the AI drawings moved to the slot's coordinates) | a copy of the item with `ItemOrder` -1 inserted, the document pointed to it. **No permission** | none |
+| Retake in a capture session, camera retake (`PhotoStore.cs:166`) | the same; `Description` `Retake: <slot>` | `ImageEdit`: the session's texts; `Camera session retake: ...` |
+| Save as Single Image, Split, Group into Mount, Drop into a mount (`B/Imaging/MountRegroup.cs:330, 375, 449, 629`) | each image's Edit (Group: `ImageCreate` too). **Re-reads first** and refuses as a whole when `DateTStamp` or `MountItemNum` differ: "An image was changed on another computer. The list has been refreshed; nothing was changed." | texts in `MountRegroup.cs:360, 413, 494, 539, 667, 686` |
+| Delete (`CID` 2356-2412) | "This mount is currently open on another workstation.  Please refresh the Imaging Module and try again." when it holds a document not on screen; not empty: Delete permission for the mount's date, partners, question; the documents, then the mount, guides, items, thumbnail | `ImageDelete` `Mount Deleted: <name> with category <category>` |
+| Empty mount after a session (`MM/ControlImages.Acquire.cs:75`, `CI` 3300) | drawings, mount | `ImageCreate` `Mount Deleted: ..., the capture session saved no image` / `Mount removed again: <name>, the camera session ended without a photo` |
+
+Every mount delete but the first of the last row and Split leaves the mount's `imagedraw` rows (bug 4).
+
+### 3.6 `imagedraw`
+
+Saved **as you work, one statement per stroke**: a pen stroke or polygon on mouse up (`CID` 4356); a line on its second click or at the end of a drag (3705, 4378), extended
+(3702, 4375); a point dragged or removed (4394, 3781, 3774); text on OK of its window (`Frm/FrmImageDrawEdit.xaml.cs:117`: "Text is required.") and after a drag (4337); erase,
+one per hit (5388-5420, never an AI drawing); colour, one per hit (4739-4776); scale (3893, 6034, 5975). On average a few per minute while drawing, never on mouse move. **No
+permission, no log line, no signal**, also on a signed image. AI results are inserted one by one when they come (`B/Bridges/Pearl/Pearl.cs:394-508`) and deleted by vendor with
+the request (`CI` 2009-2015, "Delete annotations for the currently selected document?").
+
+### 3.7 `pearlrequest`
+
+One row per image sent; the program's own thread sends, then polls every 2 s for a minute, then every 30 s up to 10 minutes (`Pearl.cs:164-232`). Insert `Uploading`
+(`PearlApiClient.cs:74`), `Polling` with `DateTSent`, then `Received`, `NoResults`, `Error`, `ErrorProcessing`, `ErrorUploading`, `TimedOut`. When the program ends while polling,
+the row stays `Polling` for good (bug 28).
+
+### 3.8 `eobattach`
+
+Scan, import, paste in the EOB window (`F/FormImages.cs:387, 477, 623, 734`): one owner exactly ("An EOB must belong to exactly one insurance payment or one preauthorization.").
+Pre-authorization EOBs log `ImageCreate` / `ImageDelete` `Preauth EOB attached: <file>` / `Preauth EOB deleted: <file>`; a payment's log nothing. The window checks no permission;
+its openers are Insurance Payment, Edit Claim and Enter Estimates. Delete: "Delete EOB?", file (a locked file is passed over silently), row. Deleting a pre-authorization deletes
+its EOBs with `ImageDelete` for the oldest one's date (`DI/EobAttaches.cs:157`).
+
+### 3.9 `sheet`, `sheetfield`: who writes, in groups
+
+| Group | Writers | Rows |
+|---|---|---|
+| **Fill Sheet** (`F/FormSheetFillEdit.cs:2132` `TryToSaveData`) | OK, Save (exam sheet), Print, PDF, E-mail, Print/E-mail, To Kiosk, Restore; the kiosk (`F/FormTerminal.cs:222, 242`); automation, lab slips, prescriptions, routing and referral slips, consent, screening, dictated letters all open this window | the sheet and all its fields |
+| **Sent to the kiosk** without opening (`F/FormPatientForms.cs:371-376`) | one `SaveNewSheet` + `SaveParameters` per chosen layout | whole new sheets |
+| **Batch letters** (`Forms Reports/FormRpTreatmentFinder.cs:212`) after "Would you like to save the sheets for the selected patients?" | `SaveNewSheetList` | whole new sheets |
+| **Kiosk queue** | Done and closing the kiosk (`FormTerminal.cs:251, 321`): `ShowInTerminal` 0 for all of the patient's sheets | column |
+| **At once from Fill Sheet** | a double-click on a patient image field: update or delete of that field (826, 830) | one field (bug 17) |
+| **Delete** | Fill Sheet (2698), Chart's Delete (`MM/ControlChart.cs:8671`), a screening group (`DI/ScreenGroups.cs:60`): `IsDeleted` 1, `ShowInTerminal` 0; with patient and queue number, the later ones of the queue move up | column |
+| **Lists kept by other areas** | image category merge: `sheetfield.FieldName` of patient images (`DI/Defs.cs:735`) | many |
+| **Maintenance** | deposit slip sheets and blank web forms deleted for good; empty field colours to black (`DI/DatabaseMaintenances.cs:10212-10302`) | many |
+
+Not writers: printing, statements, payment plans and treatment plans (their sheets are made in memory; only the PDF is kept), autofill (`SheetFiller`, before the save), and **web
+forms**: the retrieval window is gone, so sheets with `IsWebForm` are only old rows. The website's and the tablet's forms are eForms, written by the service.
+
+**The save, in order** (2132-2325): nothing when OK is disabled; "Please fix data entry errors first."; Topaz pads reachable; submitted date; the signatures read with the key the
+sheet will have; new: `sheet`, then its **parameters as fields**, else the sheet's row; every field but signature boxes by comparison with the database (`SheetFields.Sync`, 240);
+then the signature boxes. New referral letter with a chart or a grid: the fields but the signatures are not kept; its PDF is imported and `DocNum` set. Signal `Kiosk` when it is
+queued. A copy to Images when the layout has it on and something changed (`B/SheetFramework/SheetAutoSaveImages.cs`). Log, by OK and To Kiosk only: `SheetEdit` `<Description>
+from <date>`; PDF: `... pdf was created`; a box signed by another user: `Sheet #<n> (<Description>): signature box <field> signed by <user> after a change of user`; moved: `Sheet
+#<n> moved to patient #<m>` and `... moved from ...` (**when the patient is picked, before any save**).
+
+**Checks:** `SheetEdit` for `DateTimeSheet` (a layout with `BypassGlobalLock` always passes the lock date); delete `SheetDelete`; required fields ("Signature required", "You must
+enter a value for <field> before continuing.", "You must check the required checkbox.", "You must select a value for radio button group '<g>'. "); the state's two letters;
+changed meanwhile (`DateTSheetEdited`): "There have been changes to this sheet since it was loaded.  If you continue those changes will be overwritten.  Continue anyway?". **Only
+OK and Save run the last two groups** (bug 20).
+
+**The key of a sheet's signature** (`B/UI/SigBox.cs:28`): the `FieldValue` of every field that is not empty and not a signature box, joined without separator, **in the order of
+`SheetFieldNum`**, parameters included (first, as they are inserted first). AES key = MD5 of its UTF-8 bytes (all 16 bytes, not the ASCII form of treatment plans,
+`B/UI/SignatureBox.cs:106`); cipher and the text of an electronic signature as [api-treatment-plans.md](api-treatment-plans.md) 3.6. Stored as `0` or `1` (Topaz) + the signature.
+Checked with three line-end forms. So a field may never be deleted and inserted again: its number is part of the signature.
+
+### 3.10 A signed sheet: what protects it, and every way around it
+
+What protects it, all in the window: a signature box with more than one character disables the form's panel and shows Unlock (753-785); without `SheetEdit` the panel and OK are
+off (746-752); after Unlock any changed answer clears the signatures (`ClearSigs`, 1566); a changed value makes the signature show as invalid. An image shown on a sheet cannot be
+deleted (3.4).
+
+| Way around | Today | In the API |
+|---|---|---|
+| Unlock | no permission beyond `SheetEdit`, no log line; shown in the kiosk too (bug 19) | `SheetEdit`; the save says `ClearSignatures: true`, else 409 `signed` |
+| A patient image's own window | writes the field at once, before the save, signature kept (bug 17) | only in the save |
+| Add Field | works on a locked sheet and clears its signatures (bug 18) | 409 `signed` |
+| Description, date, note, submitted date, kiosk number, Reduce Font, Change Patient, Restore | allowed while locked: they are not in the key | allowed as today, each a field of the save; the signature stays |
+| Print, PDF, E-mail | save again; `DateTSheetEdited` moves although nothing changed | a save without a change writes nothing |
+| `Defs.MergeImageCatDefNums`, maintenance colours | change no `FieldValue` | the same |
+| The shown image itself (crop, drawings, window, move to another patient) | the sheet then shows it changed; the key has only its number | as today; a move is refused while a sheet shows it |
+| Delete by a screening group; Chart's Delete | no permission of its own / the Chart's rule | as today, with the log line |
+| `createSheetField`, `updateSheetField`, `deleteSheetField` in the specification | "changing a field invalidates signatures" | **not served**: removed |
+
+### 3.11 `eform`, `eformfield`
+
+| Writer | Rule |
+|---|---|
+| Save, Save Image (`Frm/FrmEFormFillEdit.xaml.cs:292`) | `EFormEdit` for `DateTimeShown` unless new; hidden minor fields emptied; required fields ("<label> is a required field", "Medication List is a required field"); `EForms.Validate` (159-252: allergies and problems "None" contradictions, "The State field must be exactly two characters in length.", "Please fix the format on the entered phone number", "Patient's Social Security Number is invalid.", patient field and vital sign rules); dates. Nothing when unchanged. New: form, fields. **Always then: all fields deleted and inserted again** (400-405). Log `EFormEdit` `EForm: <Description> from <date>`. New forms then import their Auto Import fields (M-C, M-G; [api-patients.md](api-patients.md) 3.12) |
+| Delete (102) | `EFormDelete` for the date (not for a form without patient); "Delete entire form?"; fields, form, **for good, signed or not**; log `EFormDelete` `eForm <Description> dated <date time> (eForm #<n>) deleted, submitted <...>` |
+| Change Patient (148) | logged at once, saved with the form, and only when something else changed (bug 13) |
+| The service | `startForm`, `saveForm`, `signForm`: a filled copy with its fields (`crates/core/src/eforms.rs`), its signatures and its PDF |
+| `EFormPatFields.UpdateDbLinksForRename` (`B/EForms/EFormPatFields.cs:402`) | a patient field renamed: `DbLink` of layouts and of filled forms; signal `Sheets` |
+| Category merge (`DI/Defs.cs:715, 719`) | `SaveImageCategory` |
+
+**Key of an eForm's signature** (`DI/EForms.cs:374`): every `ValueString` but signature boxes, empty ones too (they add nothing), in `ItemOrder`; the rest as a sheet's. Row
+numbers do not matter, so replacing rows is safe for the key.
+
+**What protects a signed eForm:** opened read only behind a blocker (76-87); Unlock, no further permission, no log line; a changed field clears signatures **made before this
+opening** (`CtrlEFormFill.xaml.cs:2879`): one signed in this session is sealed again over the changed answers at the save. **Around it:** description, date, submitted date, image
+category, Change Patient and Delete work while locked; the phone and SSN rewrite after signing (bug 14); the emptying of minor fields after the signature was read (308; only when
+the patient or the minor rule changed in the window); `updateEFormField` in the specification (**not served**: removed).
+
+### 3.12 Layouts
+
+**Sheet layouts** (`SheetDefs.InsertOrUpdate`, `DI/SheetDefs.cs:189`): the row, then every field by comparison with the database. From the designer (`F/FormSheetDefEdit.cs:406`),
+Copy, Duplicate (`F/FormSheetDefs.cs:146, 160`), Import (`F/FormSheetTools.cs:115`), dashboards (`F/FormDashboardWidgetSetup.cs:288, 306`). `Setup`. `DateTCreated` = the
+database's time, except a copy of one without (it keeps the empty date, which shifts text by 5 pixels in PDFs). `RevID` + 1 when fields were added or removed or a static text
+changed. `ValidateInOK` (2803-2940) has nine refusals; they are the designer's and stay in the window. No log line but for delete.
+
+**Delete** (211; log `Setup` `SheetDef <Description> was deleted.`), refused, first that applies: `referral.Slip` "SheetDef is already in use by referrals. Not allowed to delete.
+<first last, ...>"; `automation.SheetDefNum` "SheetDef is in use by automation. Not allowed to delete."; `laboratory.Slip` "SheetDef is in use by laboratories. Not allowed to
+delete." + names; the seven default preferences "SheetDef is in use as a default sheet. Not allowed to delete."; `clinicpref` of three of them "SheetDef is in use by clinics.
+..." + abbreviations; `eclipboardsheetdef` "SheetDef is in use by eClipboard. ...". The designer first refuses the Chart's default: "This is the current Chart module default
+layout.\r\nPlease select a new default in Sheet Def Defaults first." Then `grouppermission` rows (`DashboardWidget`, `FKey`), fields, `payplan` and `payplantemplate.SheetDefNum`
+to 0, the row. Also `F/FormAutoNoteEdit.cs:144`: deleting an auto note deletes the layout fields that name it. And at sign-in: an old per-user dashboard layout is deleted and the
+user's preference pointed at its first widget (`MM/FormOpenDental.cs:6513-6534`).
+
+**eForm layouts** (`Frm/FrmEFormDefs.xaml.cs`, `FrmEFormDefEdit.xaml.cs`): `Setup` where the window opens. The designer **writes while you work**: Add form inserts the form and
+its fields before the designer opens (312-316); each Add button, each paste and each child field inserts an empty `eformfielddef` to have a number for its translations; deletes
+of a field added in this session at once, of older ones at Save (`ListEFormFieldDefNumsToDelete`). Save, in the parent window: the form, each field, then the marked ones with
+their `languagepat` rows. "Description is required"; "Cannot have two page breaks back to back." Cancel of a new form deletes it. Import: one form per file
+(`B/EForms/EFormDefImport.cs`), log `EFormEdit` `eForm <Description> imported from file <file>`. **On opening the window with no eForm in the database, all built-in forms are
+inserted** (`EForms.InsertInternalToDb`, 448). Signal `Sheets` when the window closes. `RevID` of eForms never changes.
+
+### 3.13 Chart letters (`DI/ChartLetters.cs`)
+
+Rows of `document` that are never changed in place: every saved edit is a new row and file, the old one stays as `Superseded`.
+
+| Writer | Permission (`B/.../ChartLetterL.cs`) | Checks | Log (`FKey` the document; all begin `Chart Letter: `, end `, <description, 50> (<FileName>)`) |
+|---|---|---|---|
+| `CreateLetter` (172) | `ProcComplCreate`, today | "The chart letter has no content."; "A chart letter cannot be dated in the future." | `ImageCreate` `Chart letter created` |
+| `SaveNewVersion` (204), each save in the word processor | `ProcCompleteNote`, the letter's date | same bytes (MD5): nothing; "This chart letter was changed or deleted by another user. Your edits were not saved as a new version." | `ImageEdit` `Chart letter edited, new version image #<n> replaces image #<m>` |
+| `UpdateProperties` (261): date, description, provider, note, signature | the same, for the old and the new date | nothing changed: nothing. The file must match its hash to be signed | `ImageEdit` `Chart letter properties changed`; `Chart letter signed` or `Chart letter signature removed` |
+| `Delete` (242): flag only | the same | | `ImageDelete` `Chart letter deleted` |
+| `RecoverOrphanedEdit` (332), `LogHashMismatch` (289) | both permissions | the edit goes in as a new version, or as a separate letter `... (recovered edit)` | their texts, 348, 377, 291 |
+
+Signature key: the hash itself (32 characters); an older form is tried too (87).
+
+### 3.14 Maintenance
+
+`DocumentWithInvalidDate` (0001-01-01 to 0001-01-02), `DocumentWithNoCategory` (the first; not chart letters), `SheetDepositSlips`, `SheetFieldsWithEmptyItemColor`,
+`SheetsWithNoSheetFields` (`DI/DatabaseMaintenances.cs:4236, 4267, 10212, 10250, 10283`), and Create Documents From Base64 Notes (`DatabaseMaintenances.Base64Documents.cs:92`).
+They become `runImagesMaintenanceCheck`, as the claims' check.
+
+## 4. Saves
+
+### 4.1 A file and its row: the one rule
+
+**Who writes the file:** the client, into the practice's store, as the owner decided (2026-11-29) and as the program does today. The API writes the
+files it makes itself (statements, forms, archives, patients' uploads). It moves, renames and deletes files, because only it can do that together with the row. Why not send the
+bytes through the API: a mount of full-size sensor images would pass twice over the network for nothing, and the image must reach the store also when the API cannot take it.
+
+1. `allocateDocument` `{PatNum, Extension, Label, Count}`: the folder, and the name nobody has. Nothing recorded for anyone else to see.
+2. The client writes `.<FileName>.part` in the folder (a name beginning with a dot is ignored by `InsertMissing`), then renames it to `<FileName>`.
+3. `createDocument` with `Sha256`: the API reads the file, compares, writes the row **with every field at once** (no update after), then the log line and the event.
+
+**The row is the only commit point.** What a stop leaves, and who mends it:
+
+| Stop after | Left | Mended by |
+|---|---|---|
+| 1 | nothing | the name expires unused |
+| 2 | a file without a row | the client's retry: the same name, the same `Sha256`. If it never comes: a job of the API's workflow, 24 hours after the allocation, records the file as `InsertMissing` does (first category, its log line), so **no image is thrown away** |
+| 3, answer lost | file and row | the same request again: 200 with the document (today 409 `name_taken`: must change, 5.2) |
+
+**Deleting** keeps the program's order, file before row, but all checks for all documents come first; a file that cannot be deleted is 409 `file_in_use` and nothing of that
+document is written; a stop leaves a row whose file is gone, and the same call again finishes it. **Moving** to another patient (as the service's patient merge does,
+`crates/api/src/patient_merge.rs:1191-1250`): copy under a free name, row (`PatNum`, `FileName`), delete the old file; a stop leaves an extra copy, never a missing image.
+
+**Adopting files** moves into the API: `adoptPatientFiles`, called when Images opens for a patient, does `InsertMissing`'s work beside the store and **leaves out names it
+allocated in the last 24 hours**. It answers the new documents; for a `.dcm` the program computes the window and sends it with `updateDocument` (`Reason: ImportWindow`, no log
+line), because the API reads no pixels.
+
+**Stores without folders.** In the database: the bytes go in `createDocument` (`FileBase64`, no allocation), so row and file cannot come apart. Cloud stores: question 1.
+
+**Thumbnails** are files made from the image, no data: the program goes on writing them; the API deletes the stale one with each change, as it does.
+
+**One rule per table, with what the service writes already:**
+
+| Writer in the service | Table | File and row | Change needed |
+|---|---|---|---|
+| `createDocument` (`routes/core/documents.rs:266`) | `document` | client's file, then row | 5.2 |
+| `deleteDocument`, `renameDocument`, `updateDocument` | the same, `documentadjust`, `imagedraw`, `pearlrequest`, `documentpair` | API | 5.2 |
+| statements (`statements/documents.rs:96`) | `document` | row, file, name; row taken back | its log words are the program's already (`Document Created: ...`) |
+| signed treatment plan (`routes/core/tp_archive.rs:32`) | `document` | row without a name, file, name | none; the program's `SaveTPAsDocument` becomes this one (M-E) |
+| forms from the website and the tablet (`routes/forms/mod.rs:1791`), patients' photos and cards (`routes/patient/mod.rs:440`) | `document`, `eform`, `eformfield` | file, then row; file taken back | **no log line**: decide, they should write `ImageCreate` as the program does for a new document (their own audit record stays) |
+| claim attachments (`routes/core/claims_create.rs:436`), e-mail attachments | none of ours | **read** the patient's file and keep a copy of their own | none: claims never write `document`; what the clearinghouse windows keep in Images goes through `createDocument` |
+| patient merge | all | copy, row, delete | none |
+
+After the switch the API is the only writer of `document` rows; there is one insert function, with the log line in it, and every row above calls it.
+
+### 4.2 A captured X-ray
+
+**Today.** (1) The TWAIN library writes a copy of every transferred image to `%ProgramData%\OpenPMS-Dental\Imaging\Capture\journal` **before** anyone else sees it (newest 200
+kept, `ImagingDeviceManager/Journal/CaptureJournal.cs`), with a sidecar. (2) The session saves it at once (`IC/Save/RadiographImport.cs:85`): category valid ("Image category
+missing; choose a category."); 8-bit: PNG; 16-bit: DICOM; with a display image, a **pair**. Writes for a single image: `Import` (row, name, file, log); a new unmounted item when
+it is an extra; the document's date, provider, heading, window, type, description, `MountItemNum`, `IsFlipped`, `DegreesRotated`, `ToothNumbers`; the capture line in the log; the
+mount's provider. A pair (233-371): the original in its own category with no mount item, the display image as above, the link, the line. Any failure undoes what was written. (3)
+A failed save goes to `Capture\quarantine\<session>\` with the slot, teeth, category, provider and device in the sidecar; the session **pauses** with a red strip, and staff file
+it later (Unassigned captures, Assign). The camera session does the same in `Imaging\Photos\unsaved` (`IC/Photo/PhotoQuarantine.cs`); photos of the plain Video window are lost
+when their save fails (`CI` 1728-1733).
+
+**With the API as the writer.** One call per image, `fileCapture`, after the file or files are in the store:
+
+| Field | Meaning |
+|---|---|
+| `CaptureKey` | a GUID made when the image arrives; kept as the idempotency key **for good** (`document.ExternalGUID` stays free; the API keeps it with the allocation) |
+| `PatNum`, `MountNum`, `MountItemNum` | the target: a slot, or 0 with `Extra: true` (the API makes the unmounted item), or neither for a single image |
+| `Images` | one, or two for a pair (`Role` Original or Display, `Rendering`, `Adjustments`): name, `Sha256`, category, window, and the shared `DateCreated`, `ProvNum`, `ImgType`, `PrintHeading`, `ToothNumbers`, `DegreesRotated`, `IsFlipped`, `Description` |
+| `ImagingDeviceNum`, `CaptureId`, `LogText` | the capture's line, as the program words it today |
+
+Checks before the first write: `ImageCreate`; the patient; the mount is this patient's ("The target mount belongs to another patient ..."), the item is this mount's; the
+categories; each file there and matching; **the slot still empty**, else 409 `slot_taken` and the program files it as an extra. Order: original, display, pair, mount item, log,
+mount's provider. A stop part-way: the same call finishes what is missing (it finds its rows by `CaptureKey`), so nothing is ever undone and nothing doubled.
+
+**When the API is away it waits on the computer that took it.** The quarantine's folder and sidecar are already the right home; what is added is one more state, **Waiting**, in
+`Capture\waiting\<session>\`:
+
+- every image is written there **first**, finished form (PNG or DICOM, with its `fileCapture` request as JSON), and removed only after the API's answer names the document. So a
+  crash of the program, the computer or the network loses nothing, also in the seconds of a normal save;
+- when the API does not answer (no connection, 502 to 504, time-out), or the store cannot be written, the slot shows the picture with "Waiting to be saved", the session **goes
+  on** (question 2), and no staff task is made;
+- a sender in the program tries again every 30 seconds while anything waits, and at start-up; it sends with the user who took the image as `Actor` when that user is no longer
+  signed in (the client's certificate vouches, as for every call). It files into the slot, or as an extra described "Recovered: <slot>" when the slot was taken, as Assign does
+  today;
+- a mount made while the API is away gets its number later: the request carries `MountKey` (a GUID) and `MountDefNum`, and `createMountFromDef` with the same `MountKey` answers
+  the same mount;
+- a refusal with a reason (wrong category, patient deleted) moves it to the quarantine, where staff decide, as today. The quarantine keeps its meaning: a person must act;
+- images waiting more than 15 minutes are named to staff: in Images for that patient ("2 X-rays are on computer <name>, waiting to be saved"), and in the line about unassigned
+  captures that the capture windows show already. The computer's name is shown to staff only, not logged with the patient's name.
+
+The same folder takes camera photos and videos (instead of `Photos\unsaved`), photos of the Video window, scans, and the plain TWAIN loop (`CI` 4293), which today drops the
+bitmap after its message. Rights on the folder are those of the quarantine (Users modify, no Everyone). Files are patient images on a workstation: they are there only while
+waiting; the journal's rotation stays as it is.
+
+### 4.3 The other saves
+
+| Save today | Its writes, in order | One operation |
+|---|---|---|
+| Import into a slot, paste, import several | `Import`, then an update for slot and teeth, per file | `createDocument` with `MountItemNum`, one call per file; 409 `slot_taken` |
+| Scan or import, then Item Info | `Import`; Item Info's update; Cancel deletes the file and row again | `createDocument`, then `updateDocument`; Cancel `deleteDocument` with `Reason: Cancelled` (no permission `ImageDelete` needed for a document its own user made in the last hour, as today; its log line as today) |
+| Item Info | the row | `updateDocument` `Reason: ItemInfo` |
+| Display changes | the row, thumbnail, log | `updateDocument` `Reason` one of Flip, RotateLeft, RotateRight, Rotate180, Crop, Size, Adjust, Teeth, Category |
+| Slider, Enhance, All in mount | `document` window, `documentadjust`, log, per image | `saveImageAdjustments` `{Items: [{DocNum, WindowingMin, WindowingMax, Adjust}]}` |
+| Slot moved, swapped, unmounted, remounted | one or two documents, an item | `placeMountImages` `{Items: [{DocNum, MountItemNum or Unmounted, ResetCrop, ToothNumbers}]}`: the whole outcome of the gesture |
+| Save as Single, Split, Group, Drop | `MountRegroup`'s, with drawings | `takeImageOutOfMount`, `splitMount`, `groupImagesIntoMount`, `dropImageIntoMount`. The program sends the moved AI drawings (it knows the pixel sizes); the API checks and writes |
+| Mount Info with Layout | mount, items at once, each document's category | `saveMount` `{Mount, Items: [...] whole list}`; Cancel then really cancels |
+| Delete a mount | each document, mount, guides, items | `deleteMount` `{WithImages: true}`: all checks for all images first |
+| Move to another patient | copies, pair links, deletes | `moveImagesToPatient` `{DocNums or MountNum, PatNum}`: rows keep their numbers and everything on them; category and date stay |
+| Paste a copy | `Import`, update; mount: row, items, guides, each document | `copyImages` `{DocNum or MountNum, PatNum, DocCategory, MountItemNum}`; the API copies the file; the signature is **not** copied, all else is |
+| Sign | row, log | `signDocument` `{Note, Signature or Clear}`: the API reads the file and seals it |
+| AI results | each drawing, the request | `saveImageAnalysis` `{DocNum, RequestId, Status, Drawings: whole list of this vendor}` |
+| Fill Sheet | 3.9 | `saveSheet` (4.4) |
+| Kiosk: several layouts sent | per sheet: row, blank fields, each field, parameters | `createSheets` `{Sheets: [...]}`, also for batch letters |
+| Fill eForm | form, fields twice, log, imports | `saveEForm` (4.5) |
+| Sheet designer; eForm designer | 3.12 | `saveSheetDef`, `saveEFormDef` (4.6) |
+| Chart letter saved | new row, file, row, old row, log | `createChartLetter`, `saveChartLetterVersion` (file written by the client as in 4.1) |
+| EOB | row, file, row, log | `allocateEobFile`, `createEobAttach`; `deleteEobAttach` deletes the file too |
+
+### 4.4 `saveSheet`
+
+Request: `Sheet` (its own fields), `Fields` (**the whole list** in order, each with `SheetFieldNum` or none when new; parameters only for a new sheet, before the others),
+`Signatures` (one per box: `Keep`, `Clear`, or a new one as in [api-treatment-plans.md](api-treatment-plans.md) 5: points, electronic, or a Topaz text), `SignedBy` for a box
+signed after a change of user, `ClearSignatures`, `RequiredSkipped`, `Reason` (Save, Print, Pdf, Email, Kiosk, Restore, MovePatient). `Fields` missing or empty for a sheet that
+has some: 422, nothing deleted.
+
+Checks, all before the first write: `SheetEdit` for the **stored** date with the layout's bypass, for a new date too; If-Match; not deleted (`Restore` excepted); the patient;
+required fields, in the program's words, unless `RequiredSkipped` (Print, PDF, E-mail may skip them, and the log says so); a stored signature exists and a `FieldValue` differs, a
+field was added or removed, and `ClearSignatures` is not true: 409 `signed`, "This form is signed. Unlock it first; its signatures are then cleared."; a patient image field names
+an image of this patient; a restricted box's signer has a provider.
+
+Order: `sheet`; new fields inserted in the order sent, changed fields updated, left-out ones deleted (never the parameters); then the key from the stored rows, and the signature
+boxes; signal `Kiosk` when it is or was queued; the log line; the event `sheet.updated`. **A stop leaves** a sheet whose signature does not match, so the boxes are emptied
+**first** when any value changes; a stop then leaves an unsigned form, never a false signature. Nothing changed: nothing written. Answer: the sheet and its fields with their
+numbers. A referral letter with a chart or grid: the PDF is filed first (4.1) and its `DocNum` sent; the fields are not. The copy to Images is made by the program and filed by
+`createDocument`, from the kiosk too.
+
+`deleteSheet` `{Reason}`: `SheetDelete` for the date; the queue closes up; a screening's `screen` row with it (M-G); log as today. `clearKioskSheets` `{PatNum}`.
+
+### 4.5 `saveEForm`
+
+`{EForm, Fields: whole list with ItemOrder, Signatures, ClearSignatures, PatNum, ImportAuto}`. Checks: `EFormEdit` for the stored date unless new; the program's validation
+messages of 3.11 (the API has the form's definition and the forms part's rules already); the phone and SSN in their final form **before** the key is made; signed as for a sheet.
+The fields are **updated in place by `ItemOrder`**, never deleted and inserted: a stop leaves a form with old and new answers and no signature, not one without answers. A changed
+patient is a change (`MovedFrom`: its two log lines then). `DateTimeSig` the server's time for a new signature. Auto import stays a call of its own after it, by
+`importPatientForm` (M-C), idempotent by the form. The two writers, this and the forms part's `saveForm`, share one function: a form started on the tablet and finished at the
+desk is the same row. `deleteEForm` as 3.11.
+
+### 4.6 Layouts, saved whole
+
+`saveSheetDef` (`PUT /sheetdefs/{n}`, `POST` for new) `{SheetDef, Fields: [...] whole, all languages}`; `saveEFormDef` `{EFormDef, Fields: [...] whole, each with its
+Translations}`. If-Match on the layout with its fields. `Setup`. A missing or empty `Fields` for a layout that has some is refused. New rows, changed rows, then deleted rows with
+their translations. The API sets `RevID` (3.12's rule), `DateTCreated` and `ItemOrder`. **Deviation:** the eForm designer keeps new fields in memory with a temporary number; the
+empty rows, and what a cancelled or stopped designer leaves, end. Signal `Sheets` with each save, not when the window closes. Copy, duplicate, import and "the built-in eForms on
+first opening" are `saveSheetDef` / `createEFormDefs` with rows from the program's resources. Delete: `deleteSheetDef` with all of 3.12's checks and words; `deleteEFormDef`: no
+in-use check today; the forms' due rules (`/forms/rules`) name a layout: 409 `in_use` with them, new.
+
+### 4.7 Drawings and image settings: how to save as you work
+
+A stroke is lost work when it is not saved, and a wait is felt when it is. So: the program draws at once, puts the save in a queue in memory for that image, and sends it in the
+background, **one call at a time per image, in order**. `imagedraws` stay plain rows (create, update, delete), because each is one gesture; a line moved three times while a call
+runs is sent once, with its last state. A temporary number stands for a drawing whose create has not been answered. Before the image, the patient or the window is left, the queue
+is emptied, with a message if it cannot be ("The drawing could not be saved: ..."; Try Again, Discard). The slider sends when let go, Enhance 300 ms after the last change: both
+as today, through `saveImageAdjustments`, last one wins for the same image. The ETag of a **document** covers its own columns; a slider save checks only that the image was not
+signed, replaced or deleted meanwhile, not that nobody else moved the same slider (as today).
+
+## 5. Operations needed
+
+S served, N specified but not served, X missing. The program is right where the specification differs, unless a bug is named.
+
+### 5.1 Permissions that do not fit
+
+- `imagedraws` create, update, delete: `ImageEdit` in the specification; the program checks **nothing**. Decided: `ImagingModule`, until question 3 is answered; an AI drawing's
+  by `saveImageAnalysis`.
+- `mountitems` writes and `updateMount`: `ImageEdit` with the mount's date; the program checks nothing in Mount Info (bug 12). The specification is right.
+- `eobattaches`: `InsPayEdit`; the program's window checks nothing, and is also opened with `ClaimView` for a pre-authorization. Use `InsPayEdit` **or** `ClaimView` for a
+  pre-authorization's, `InsPayEdit` or `InsPayCreate` for a payment's (`InsPayCreate`: not verified which each opener asks).
+- `eformdefs`, `eformfielddefs`: `EFormEdit` or `Setup` in the specification; the program: `Setup` alone. Use `Setup`.
+- `deleteDocument`: `saved_treatment_plan` (409) has no counterpart in the program, which deletes the PDF of a saved plan and leaves `treatplan.DocNum`. M-E keeps the PDF as the
+  signed plan: keep the refusal, a deviation to record; the program shows its reason.
+- chart letters: `ProcComplCreate`, `ProcCompleteNote` with the letter's date; `updateDocument` must refuse them (409 `chart_letter`), as it changes them today with `ImageEdit`.
+
+### 5.2 The served document operations
+
+| # | The service | The program | Change |
+|---|---|---|---|
+| 1 | `createDocument` writes no security log | `<ImgType> Created: ...` under `ImageCreate` (group C: none, bug 6) | write it, also in every other insert (4.1) |
+| 2 | the same allocated name twice: 409 `name_taken` | - | same `Sha256` and patient: 200 with the document |
+| 3 | `updateDocument` logs `ImageEdit` nothing, a signed image `Signed image edited (<columns> changed)` | 3.3's words | `Reason`, from which the API words both lines; without one (other callers): `Document Edited: <FileName> ...` |
+| 4 | no rule for a later date | Item Info's `ImageDelete` rule | 403 `not_granted` with it |
+| 5 | an image in a mount: category refused; `MountItemNum` "left to the program" | - | `placeMountImages`, `saveMount` |
+| 6 | the stale thumbnail stays on an update | deleted | delete it |
+| 7 | signature "kept as sent" | sealed with the file's bytes | not writable here: `signDocument`; while installed programs send it, still taken |
+| 8 | windowing with `ImageEdit` | the slider: nothing | bug 9: `ImageEdit` |
+| 9 | `createDocument` takes `MountItemNum` unchecked: a slot already filled, or of another patient's mount | an empty slot only | 409 `slot_taken`; the mount is this patient's |
+| 10 | delete: checks each, then writes each | sheet check inside the loop (bug 5) | the service is right |
+| 11 | delete: the log line only when a file existed | the same (bug 5) | always |
+| 12 | a new name is `<Label>_<time>_<random>` | `<LName><FName><DocNum>` | keep the API's: no patient's name in a file name's log line. Deviation, to record |
+| 13 | store must be a folder: 409 `store_not_folder` | three more kinds | database: `FileBase64`; cloud: question 1 |
+| 14 | `ExternalSource`, `OcrResponseData`, `ImageCaptureType` not written | nothing in the program writes them either | none |
+
+### 5.3 Specified
+
+| Operation | State | Notes |
+|---|---|---|
+| `listDocuments`, `getDocument`, `getDocumentStore`, `getDocumentLocation`, `renameDocument`, `listEFormDefs`, `getEFormDef` | S | |
+| `allocateDocument` | S, short | `Count`; the 24-hour job |
+| `createDocument`, `updateDocument`, `deleteDocument` | S, wrong | 5.2 |
+| `importDocument`, `getDocumentImport`, `listDocumentImports`, `completeDocumentImport`, `releaseDocumentImport`, `discardDocumentImport` | N | for imaging programs outside; no writer in the program |
+| `list`/`getMount`, `list`/`getMountItem`, `list`/`getMountItemGuide`, `list`/`getImageDraw`, `list`/`getDocumentAdjust` | N | reads |
+| `createMountFromDef` | N, short | guides, the scale drawing, `MountKey`, log |
+| `createMount`, `createMountItem`, `updateMountItem`, `deleteMountItem` | N | not needed by the program: `saveMount` |
+| `updateMount` | N | becomes `saveMount` |
+| `deleteMount` | N, wrong | "the documents in it stay": the program deletes them after a question, and refuses otherwise. `WithImages`; else 409 `mount_has_images`; drawings too |
+| `createImageDraw`, `updateImageDraw`, `deleteImageDraw` | N | plain; the four vendor columns stay out |
+| `createDocumentAdjust`, `updateDocumentAdjust`, `deleteDocumentAdjust` | N | not needed: `saveImageAdjustments` (neutral settings delete the row) |
+| `list`/`getEobAttach`, `createEobAttach`, `deleteEobAttach` | N, short | 4.3; "the client removes the file": the API must |
+| `list`/`getSheet`, `list`/`getSheetField`, `list`/`getEForm`, `list`/`getEFormField` | N | reads |
+| `createSheet`, `updateSheet` | N | become `saveSheet` |
+| `deleteSheet` | N, short | queue, reason, log |
+| `createSheetFromDef` | N | fills on the server: for other clients. The program fills itself (`SheetFiller`) until reads move |
+| `createSheetField`, `updateSheetField`, `deleteSheetField`, `createEFormField`, `updateEFormField`, `deleteEFormField` | N | **remove**: 3.10, 3.11 |
+| `createEForm`, `updateEForm` | N | become `saveEForm` |
+| `deleteEForm` | N | log text |
+| `list`/`getSheetDef`, `list`/`getSheetFieldDef`, `list`/`getEFormFieldDef` | N | reads, cached |
+| `createSheetDef`, `updateSheetDef`, `createEFormDef`, `updateEFormDef` | N, short | with `Fields` whole |
+| `deleteSheetDef`, `deleteEFormDef` | N, short | 3.12's texts; `grouppermission`, `payplan`, `payplantemplate` |
+| `createSheetFieldDef`, `updateSheetFieldDef`, `deleteSheetFieldDef`, and the three of `eformfielddefs` | N | not needed; `deleteAutoNote` (M-A) deletes fields through this area's function |
+| the five of `eformimportrules` | N | remove (dead) |
+
+Specified for the area: 88. Served: 11 (3 wrong, 1 short). Not served: 77, of which 11 to remove and 13 not needed by the program.
+
+### 5.4 Missing (31)
+
+| Operation | Request; checks beyond the common ones |
+|---|---|
+| `fileCapture` | 4.2 |
+| `adoptPatientFiles` | `{PatNum}`; answers the new documents. `ImagingModule` |
+| `saveImageAdjustments` | 4.3; Edit per image; answers those refused, the others saved, as today |
+| `signDocument` | `ImageSignatureCreate` or `SignedImageEdit`; `Signature` as the treatment plan's; 409 `file_missing` |
+| `moveImagesToPatient` | `ImageDelete` for each date, `SignedImageEdit`; 409 as a delete's (task, lab order, sheet, statement, saved plan); pairs together |
+| `copyImages` | `ImageCreate` |
+| `saveMount`, `placeMountImages`, `takeImageOutOfMount`, `splitMount`, `groupImagesIntoMount`, `dropImageIntoMount`, `retakeMountImage` | 3.5, 4.3; If-Match of the mount and of each image (`Items[n].ETag`): 412 with the program's "An image was changed on another computer. ..." |
+| `saveImageAnalysis` | the vendor's request and its whole list of drawings; `ImagingModule`; no event per drawing, one for the image |
+| `convertDocumentNote` | a document whose note holds a file (`_rawBase64_:`, `_download_:`): the client supplies the file; the row stays and gets it (today a new row and the old one deleted) |
+| `allocateEobFile` | a name in `EOBs` |
+| `saveSheet`, `createSheets`, `clearKioskSheets` | 4.4 |
+| `saveEForm` | 4.5 |
+| `createEFormDefs` | several with their fields (built-in ones, import); unique description with " (2)" |
+| `createChartLetter`, `saveChartLetterVersion`, `updateChartLetter`, `deleteChartLetter`, `recoverChartLetterEdit`, `logChartLetterMismatch` | 3.13; the hash is computed by the API from the file; the older version and the newer change under one lock |
+| `assignLabDocuments` | with M-G's `medlab` reassignment |
+| `reassignImageCategory` | called by M-A's merge: the seven tables here; answers counts |
+| `runImagesMaintenanceCheck` | 3.14 |
+| `convertUserDashboard` | the sign-in step of 3.12; a user's own |
+
+## 6. Generic or by hand
+
+| Table | Permission | Required | In-use check | Log | Signal | Notes |
+|---|---|---|---|---|---|---|
+| `imagedraw` | `ImagingModule` | one of `DocNum`, `MountNum`; `DrawType` | none | none | none | hook: one ScaleValue per image or mount; `DrawText` must keep its point |
+| `documentadjust`, `mountitemguide`, `documentpair` | - | - | - | - | - | read only in the generic layer; written inside their saves |
+
+By hand: everything else. No list of this area is a plain "replace the list": each is saved with its parent (`saveMount`, `saveSheet`, `saveEForm`, `saveSheetDef`,
+`saveEFormDef`), and shares one function `replace_children(parent, rows, key order, frozen rows)`.
+
+## 7. Program side
+
+1. **Business methods.** `ImageStore` is the seam: `Import` (four), `DeleteDocuments`, `ImportEobAttach`, `DeleteEobAttach`, `AddMissingFilesToDatabase`, `SaveChartLetterFile`
+   route inside. `Import` gets one optional argument, `DocumentFields` (slot, teeth, date, provider, description, type, heading, window, orientation), so that group B becomes one
+   call; a test fails when `Documents.Update` follows an `Import` in the same method. Group C uses `Import` too.
+2. **Windows that must change:** Fill Sheet and Fill eForm (one request, signatures as points; the key no longer read back between writes), both designers, Mount Info with
+   Layout, move and paste, Mount/Acquire, `RadiographImport` (its undo goes, the store seam `IRadiographStore` becomes one `File` method), the camera store, Sign, chart letters.
+3. **Reads that write** (3.3's last two rows, `InsertMissing`, first eForm, mount renumbering): with the area on, the list shows a document without a valid category in the first
+   one, without writing; the old crop is converted in memory and saved with the next display change.
+4. **Caches:** `sheetdef`, `sheetfielddef`, `eformdef`, `eformfielddef` follow `sheetdef.*`, `eformdef.*` events as `InvalidType.Sheets` does. An open image, mount or form that
+   another computer changed: `document.updated`, `mount.updated`; the module reloads when nothing is being drawn.
+5. **`patient.ImageFolder`** is written by `IS` 67 and by the service (`documents.rs:125`), also for reads of the folder: with the area on, only the API makes it (M-C lists the
+   column).
+6. **On a timer or at start-up:** Enhance (300 ms), the kiosk's 4 s check (a read), auto import folder (a file watcher: it stops with a message when an import fails; the file
+   stays in its folder, so nothing is lost), the analysis poll (3.7), the capture sender (new), orphaned chart letter edits (when the Chart opens).
+7. **SQL outside its class:** `DI/Defs.cs:688-745`, `DI/DatabaseMaintenances.cs`, `B/EForms/EFormPatFields.cs:411-413`, conversions. `DirectWriters.tsv` needs the area for
+   `documentadjust` (M-H).
+8. **When the API is away:** images and forms can be read; captures wait (4.2); a form being filled stays open with "The form could not be saved. ... Try again." and its answers;
+   the kiosk keeps the patient's answers on screen, as closing would lose them; signing, moving and deleting are refused with the usual words.
+
+## 8. Ties to other areas
+
+| Save | Other area | Until it has moved |
+|---|---|---|
+| Signed treatment plan's PDF; payment plan's PDF and signature (`FormSheetFillEdit.cs:2540`) | M-E, M-J | the file goes through `createDocument` from day one; the plan's own row is written by the program after it |
+| eForm and sheet import into the chart (`F/FormSheetImport.cs`, `B/EForms/EFormImport.cs`) | M-C, M-F, M-G | reads this area only; its two log lines name the form. `importPatientForm` is M-C's |
+| Image category merge, delete of an auto note, `languagepat` | M-A | M-A's operations call this area's functions inside the API; while M-A is not on, the program calls `reassignImageCategory` after its own writes |
+| Patient field renamed | M-C | the API's rename updates `eformfielddef`, `eformfield` |
+| Statement documents | moved | none |
+| Claim attachments, EOBs of claim payments and pre-authorizations | moved (claims) | `eobattach` has two writers until this area is on; the service already only deletes |
+| Task and lab order attachments (delete checks), lab PDFs, screening sheets, amendments | M-I, M-G | read by the API today; `assignLabDocuments` waits for M-G |
+| Layout delete: `grouppermission`, `payplan`, `payplantemplate`; checks on `referral`, `automation`, `laboratory`, `clinicpref`, `preference` | M-K, M-J, M-A, M-C, M-D | the API writes the three tables itself in this operation |
+| Lab slip, prescription, referral slip sheets | M-D, M-G, M-C | independent saves |
+
+## 9. Bugs found
+
+Each verified in the code. "Program": fixed in the program, with a test. "API": only in saving code the API replaces.
+
+1. `CID` 2944-2956, 3012-3022 (paste; Move to Patient through `CI` 2529): only crop, rotation, flip, description and window are copied. Lost: teeth, provider, type (a PNG or TIFF
+   X-ray becomes a Photo, `IS` 575), heading, note, signature, filters, drawings; the date becomes the file's. A move deletes the original, so they are gone. **API**
+   (`moveImagesToPatient` moves the row); **program** for paste: copy the fields, not the signature.
+2. `CI` 2542-2568: Move to Patient deletes the originals without Delete's checks: a task attachment, lab order or statement keeps the number of a deleted image. And "Mount
+   Deleted" is logged on the **new** patient (`_patient` has changed by then, 2567). **API**.
+3. `CID` 4993-5001: opening a document whose note holds a file deletes the old row before the new one has its description, date and category. **API**.
+4. `DI/Mounts.cs:41`: the mount's own drawings and scale stay when it is deleted (`CID` 2405, `CI` 2562, 3310). **API**.
+5. `IS` 1311-1352: the "referenced by sheets" check runs inside the loop, so deleting a mount can stop with half its images gone. The `ImageDelete` line is written only when a
+   file was found in a folder store: none in database or cloud stores, or for a missing file. **API**.
+6. `F/FormSheetFillEdit.cs:2641-2667`, `MM/ControlTreat.cs:2461-2489`, `F/FormLetterMerges.cs:482-492`, `Forms Reports/FormRpServiceDateView.cs:124-138`: an empty document row
+   (patient 0) stays when the copy fails or the upload is cancelled; no `ImageCreate` line. **Program**: use `ImageStore.Import`.
+7. `DI/ChartLetters.cs:296`: a file that cannot be written leaves a current letter without a file; in `SaveNewVersion` two current versions. **API**.
+8. `IS` 225-231: with images in the database the signature's key never contains the file's bytes (they are written to a temporary file and not read), so a changed file keeps a
+   valid signature. **API** (`signDocument` reads the bytes; the old form is still tried when checking).
+9. `CI` 2223-2240: the brightness and contrast slider saves without `ImageEdit` and `SignedImageEdit`, without a log line, and writes the whole row. Enhance does the same change
+   with all three. **Program**: `ImageEnhance.Save`.
+10. `CI` 1252-1284: dragging an image to another category checks only a signed one; Item Info needs `ImageEdit` for the date. The same for a mount (1286). **Program**.
+11. `CI` 1233: files dropped on the image list are imported without `ImageCreate`, which every other import asks. **Program**.
+12. `Frm/FrmMountEdit.xaml.cs:102`: no `ImageEdit`, no signed check though it changes the images' category, no log line; a later date can be typed, which takes the mount out of
+    the lock (Item Info refuses that since an old security bug). **Program**. The Layout window's changes stay after Cancel. **API**.
+13. `Frm/FrmEFormFillEdit.xaml.cs:148, 349-369`: Change Patient alone is not saved ("unchanged"), but both charts' Audit Trails say it moved. Also in Fill Sheet
+    (`F/FormSheetFillEdit.cs:137`) the lines are written before the save and stay after Cancel. **Program**: log at the save; the patient counts as a change.
+14. `Frm/FrmEFormFillEdit.xaml.cs:300, 322` with `DI/EForms.cs:220, 354`: the signature is sealed over the phone or SSN as typed, then the save rewrites it ("(555)555-0100"), so
+    a form signed in that session opens with "Invalid Signature". **Program**: format before the signature is read.
+15. The same file, 400-405: every save deletes all answers and inserts them again; a stop between leaves a form, perhaps a signed one, without answers. **API**.
+16. `Frm/FrmEFormDefEdit.xaml.cs:785-810`: a field cut in the designer is not marked for deletion: after Save it comes back (pasted elsewhere, it is there twice).
+    `FrmEFormDefs.xaml.cs:349-371`: Duplicate loses every translation. **Program** (cut), **API** (duplicate).
+17. `F/FormSheetFillEdit.cs:825-831`: changing or removing a patient image on a sheet writes at once, and stays after Cancel. On a sheet that was unlocked, the stored signature
+    then no longer matches. **Program**: with the save.
+18. `F/FormSheetFillEdit.cs:122-135`: Add Field works on a locked, signed sheet and clears its signatures without Unlock. **Program**.
+19. `F/FormSheetFillEdit.cs:603-621, 782-785`: the kiosk shows Unlock, so a patient can unlock and change a form that is signed. **Program**: hide it in the kiosk.
+20. `F/FormSheetFillEdit.cs:151, 231, 286, 338, 519`: E-mail, PDF, Print, Print/E-mail and To Kiosk save without the required fields' check and without asking when another
+    computer changed the sheet meanwhile, so they overwrite it silently. **Program** (the question); required fields as `RequiredSkipped`.
+21. `F/FormSheetFillEdit.cs:502-516`: Save on an exam sheet, and Print and E-mail on any sheet, change the sheet without a `SheetEdit` line. **API**.
+22. `F/FormSheetDefs.cs:146-176, 215-221`: a layout copied, duplicated or imported sends no signal (`_isChanged` stays false): other computers do not see it until they refresh.
+    **API**.
+23. `CID` 2757-2772: a bitmap that cannot be pasted into a mount shows its message, then fails on a null document. **Program**.
+24. `F/FormClaimEdit.cs:2551-2554`: cancelling a new payment deletes the rows of its EOBs, and leaves the scanned files in the EOBs folder. **API** (`deleteEobAttach`).
+25. `CI` 1728-1733 and 4298-4305: a photo of the Video window, and an image of the plain TWAIN loop, are dropped when their save fails (the second has its journal copy).
+    **Program**, with 4.2's folder.
+26. `B/HL7/MessageParserMedLab.cs:952-957`: with image folders, once `MedLabEmbeddedFiles` exists the PDF of an unassigned lab is written to the computer's **temporary** folder
+    (the `else` meant for cloud storage), and Edit MedLab then looks for it in `MedLabEmbeddedFiles`. **Program**, by M-G.
+27. `CentralManager/FormCentralPatientTransfer.cs:182`: says "retrieve Webforms to finish the transfer process"; no window does that any more, and the sheets stay in the other
+    database with patient 0. Question 4.
+28. `B/Bridges/Pearl/Pearl.cs:208-231`, `DI/PearlRequests.cs:144-157`: a request left at `Polling` or `Uploading` when the program ended is never polled again, and the image
+    cannot be sent again ("This image is still being processed by Pearl.") until its annotations are deleted. **API**: such a status older than 10 minutes answers as `TimedOut`,
+    which can be polled again.
+
+## 10. Questions for the owner
+
+**Answered (owner, 2026-12-22)** ([decision](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)): 2 and 3 as recommended. **1: no: the API itself works with Dropbox and SFTP**, so it writes and checks the file there as in the practice's own folders, and the
+program writes no file and no row directly. **4: no: the transfer between offices is redesigned and made to work**, a design of its own; the present one is not moved.
+
+1. **Images in Dropbox or on an SFTP server.** The API reaches only the practice's own folders (or the database). Recommendation: keep them working: the program goes on writing
+   the file there, the API writes the row without checking the file, and says so.
+2. **An X-ray series while the API is away.** Recommendation: the session goes on; each image waits on that computer and is saved by itself when the API is back. The alternative
+   is today's pause after each failed save.
+3. **Drawings on an image** need no permission today, on a signed image neither. Recommendation: Image Edit, and Signed Image Edit for a signed image, as for every other change;
+   no log line per stroke.
+4. **Central Manager's patient transfer** can no longer be finished in the receiving program and writes into another site's database. Recommendation: remove it; a transfer
+   between sites would be a new design between two APIs.
+
+Decided, not asked: Unlock of a signed sheet or eForm needs what editing it needs, and the API logs it with the save (`Signatures cleared: <Description> from <date>`); deleting a
+signed eForm stays possible with eForm Delete, and stays logged.
+
+## 11. Tests to keep or add
+
+- Keep: `tests/ImagingCaptureTests`, `ImagingDeviceManagerTests` (journal, quarantine, launcher, retake), `ImagingTests`, `BIMGTests`, `M2IMGTests`, `SheetTests`,
+  `M2SHEETSTests`, `EFormTests`, `ChartLetterTests`, `SignatureTests`, `BDBMTests` (Base64), `VPEARL1Tests`, `S0FTests` (thumbnails, EOB files).
+- **File and row:** stop after each step of 4.1 and 4.2 (allocated, part written, renamed, recorded, answer lost), then retry and run the 24-hour job: always one row and one
+  file. Two computers: Images opened between file and row adopts nothing.
+- **Capture with the API away** (stand-in answering nothing, 503, slow): a series of 18, the program killed in the middle; after the restart all 18 in their slots, none twice,
+  none in the quarantine; a slot filled meanwhile gives an extra.
+- **Signed forms:** for each way of 3.10 and 3.11 one test that the API refuses or clears; a sheet and an eForm signed by the present program open valid after a save through the
+  API, and the other way round, with parameters, all three line ends, an electronic and a Topaz text (`tests/TopazStandIn`).
+- **Golden log lines:** every row of 3.3, 3.5, 3.9, 3.13 word for word, program against API.
+- **Whole lists:** a missing or empty `Fields` or `Items` is refused; field numbers of a sheet never change; deleted fields take their translations.
+- **Move:** an X-ray with teeth, note, signature, filters, drawings and a pair partner arrives complete, with the same number.
+- `DirectWriterTests` for the 17 tables with the area on; no `Documents.Update` after `Import`.
