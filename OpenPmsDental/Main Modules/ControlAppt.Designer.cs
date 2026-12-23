@@ -401,6 +401,7 @@
 			this.menuReminderEdit.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.menuItemReminderDone,
             this.menuItemReminderGoto});
+			this.menuReminderEdit.Opening += new System.ComponentModel.CancelEventHandler(this.menuReminderEdit_Opening);
 			// 
 			// menuItemReminderDone
 			// 

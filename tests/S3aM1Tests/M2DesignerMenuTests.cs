@@ -71,7 +71,8 @@ namespace S3aM1Tests {
 				new ExpectedMenu("menuOrthoChart","menuOrthoChart_Popup"),
 			} },
 			{ @"Main Modules\ControlAppt.Designer.cs",new[] {
-				new ExpectedMenu("menuReminderEdit",null,"Done (affects all users) ->menuItemReminderDone_Click","Go To ->menuItemReminderGoto_Click"),
+				//BUGS-TASKS (owner, 2026-12-22): Done is off for a read-only task that is not the user's to finish.
+				new ExpectedMenu("menuReminderEdit","menuReminderEdit_Opening","Done (affects all users) ->menuItemReminderDone_Click","Go To ->menuItemReminderGoto_Click"),
 				new ExpectedMenu("menuRecall",null),
 			} },
 			{ @"Main Modules\ControlFamily.designer.cs",new[] {

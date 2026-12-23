@@ -75,7 +75,6 @@ namespace OpenPmsDental {
 			PayerHistoryInitialize();//PAYER-FREQ: the payer history marks, in ControlAppt.PayerHistory.cs
 			Font=LayoutManagerForms.FontInitial;
 			gridReminders.ContextMenuStrip=menuReminderEdit;
-			menuReminderEdit.Opening+=(sender,e) => menuItemReminderDone.Enabled=gridReminders.SelectedTag<Task>() is Task taskSelected && Tasks.IsFinishAllowed(taskSelected);
 			toolBarMain.SetImageListIcons(ArrayIconsImageList);//UI-9b-1: the list of icons (program links and plug-ins add to it)
 			Disposed+=(sender,e) => _imageListTasks?.Dispose();
 			gridReminders.DoAddGridItemsToContextMenuStrip=true;//Copy Cell Text, Copy Rows and the links after the menu's items, as before
@@ -1971,6 +1970,12 @@ namespace OpenPmsDental {
 					UserControlTasks.RefillLocalTaskGrids(taskReminder,TaskNotes.GetForTask(taskReminder.TaskNum),new List<long>() { signalNum });
 				}
 			}
+		}
+
+		///<summary>Done is off for a read-only task that is not this user's to finish, as in the task lists.</summary>
+		private void menuReminderEdit_Opening(object sender,System.ComponentModel.CancelEventArgs e) {
+			Task task=gridReminders.SelectedTag<Task>();
+			menuItemReminderDone.Enabled=task!=null && Tasks.IsFinishAllowed(task);
 		}
 
 		///<summary>Logic mimics UserControlTasks.DoneClicked(). Code copied from version 19.2 ContrAppt.cs.</summary>

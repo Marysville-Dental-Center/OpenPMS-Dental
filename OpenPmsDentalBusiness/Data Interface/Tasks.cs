@@ -1296,7 +1296,7 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>The highest day of the month among a reminder group's tasks, 0 when there are none.</summary>
-		private static int GetReminderGroupDayMax(string reminderGroupId) {
+		public static int GetReminderGroupDayMax(string reminderGroupId) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),reminderGroupId);
 			}
