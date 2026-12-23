@@ -561,6 +561,7 @@ namespace OpenPmsDentalBusiness{
 					if(prefChanged) {
 						Prefs.UpdateBool(PrefName.ClaimProcsAllowedToBackdate,true);//set back to original value if changed.
 					}
+					Appointments.UpdateInsPlansForPat(patNum);//api-insurance-setup.md, bug 48
 				}
 			}
 			InsPlan insPlanFrom=InsPlans.RefreshOne(insPlanNumFrom);

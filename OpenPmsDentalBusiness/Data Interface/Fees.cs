@@ -970,8 +970,7 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Deletes the fees with the exact specified FeeSchedule, ClinicNum, and ProvNum combination that start on or after dateFrom. A dateFrom
-		///before 1880 deletes every row of the combination, like DeleteFees. Used by Copy To with an effective date: rows that start before the copied
-		///fees (the current fees and their history) are kept.</summary>
+		///before 1880 deletes every row of the combination, like DeleteFees. Without a caller since a copy writes its fees before it deletes any (FeeScheds.CopyFeeSchedule).</summary>
 		public static void DeleteFeesOnOrAfter(long feeSched,long clinicNum,long provNum,DateTime dateFrom) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSched,clinicNum,provNum,dateFrom);

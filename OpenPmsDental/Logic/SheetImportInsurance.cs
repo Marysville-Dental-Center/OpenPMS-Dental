@@ -78,6 +78,19 @@ namespace OpenPmsDental {
 			return InsSubs.Insert(GetNewInsSub(planNum));
 		}
 
+		///<summary>After the patient's coverage changed: the estimates, HasIns and the plans of the appointments.</summary>
+		public static void UpdateForNewCoverage(Patient patient,Family family) {
+			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(patient.PatNum);
+			List<Procedure> listProcedures=Procedures.Refresh(patient.PatNum);
+			List<PatPlan> listPatPlans=PatPlans.Refresh(patient.PatNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
+			Procedures.ComputeEstimatesForAll(patient.PatNum,listClaimProcs,listProcedures,listInsPlans,listPatPlans,listBenefits,patient.Age,listInsSubs);
+			Patients.SetHasIns(patient.PatNum);
+			AppointmentL.TrySave(null,() => Appointments.UpdateInsPlansForPat(patient.PatNum));//api-insurance-setup.md, bug 48
+		}
+
 		///<summary>MA-ROUTE-INS: the same through the OpenPMS API, with the coverage it makes, in one request: the subscription found, else a new one; a new plan with
 		///the sheet's values. patPlanNumReplaced: the patient's coverage at that position, 0 for none.</summary>
 		public CoverRequest GetRequest(long patNum,Relat relationship,int ordinal,long patPlanNumReplaced) {

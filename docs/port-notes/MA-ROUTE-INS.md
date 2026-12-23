@@ -104,6 +104,7 @@ owner, or **To close**. The area is not switched on while a row says To close.
 | 7 | Sheet import with a new plan (`coverPatients`) | asks no permission of its own | asks Insurance Plan Edit | API |
 | 8 | Blank Plan, then a carrier typed that shares the name or the electronic ID with the plan's old one (`saveInsPlanEdit`) | the new carrier takes nothing from another | takes the old carrier's other fields | API |
 | 9 | Combine plans, Combine Carriers | the log entries come in the order of the selection | by number | API |
+| 10 | Copy fees (`startFeeToolRun`, `Copy`) | a fee that is there already, with the same amount and start date, has no log entry | it is logged as copied | API |
 
 ### Bugs of the program that the move fixes
 
@@ -114,16 +115,11 @@ owner, or **To close**. The area is not switched on while a row says To close.
 | Combine Insurance Plans | the API's lock instead of `InsPlanMergeInProgress`, which a killed program leaves behind | 16 |
 | Edit Electronic ID, a copied claim form, Reset, the sorted schedules, a carrier of the plan window | the other computers are told | 20 |
 | The Procedure Codes grid | a new fee's entry names the fee (14); entries only for the amounts saved, once for a fee typed twice, none for one changed back (45) | 14, 45 |
-| Copy fees | what is there is changed, not deleted first and written again: a stopped copy leaves no empty schedule, and a fee keeps its number | 43 |
 | The fee tools, cancelled | the tool stops between two fees, each with its entries; as before it says nothing | 44 |
-| Edit Fee, a new fee | made at OK; no fee of 0 stays when the window is closed or may not open | 46 |
-| Global Update Fees | a procedure completed while the tool runs keeps its fee; the fees follow the right benefits and clinics | 41, 42, 47 |
-| Sheet import, Add Family, converted pending insurance, super family | the appointments of the patients covered get their plans | 48 |
 | Move Subscribers, run again after it stopped | no second subscription on the plan | 49 |
 | The practice's coordination rule on every plan | the edit log names the rule | 50 |
 | A claim form's fields | saved with the form: Cancel undoes them; a new form is made at Save | 51 |
 | Two fee tools on one schedule | the second is refused while the first runs | 52 |
-| Trojan's dropped plans | the plan's Trojan ID is cleared last, so a drop that stopped is found at the next try | 53 |
 | Benefits twice in a plan, fees twice (Database Maintenance) | only true duplicates go | 39, 40 |
 
 ### Decisions of the owner
@@ -137,6 +133,9 @@ owner, or **To close**. The area is not switched on while a row says To close.
 | No hash of the entry (`securityloghash`) | ["Remove it for API"](../decisions/owner-questions.md#the-openpms-api-and-other-answers-2026-11-28) |
 
 ### Closed in the program
+
+Bugs 41, 42, 43, 47, 48 and 53 of the design are fixed in the program too ([BUGS-INSURANCE](BUGS-INSURANCE.md), [BUGS-INSURANCE-2](BUGS-INSURANCE-2.md)), so both do the same. Edit Fee makes a new fee at Save instead of before the window opens; what is stored is the
+same, since the program deletes it when the window closes without Save.
 
 Differences found by this comparison and removed: the program's own refusals before a request (carriers, fees, plans, subscriptions, moved subscribers, pending insurance, code ranges, a new plan that is not deleted at Cancel); one pair of log entries for a fee typed
 with a fee schedule group; Global Update Fees and Update Write-offs clinic by clinic in their own window, with Pause, the progress texts and the clinic to go on from; no message for a cancelled tool, no progress window for Clear; the names in the notes of a converted

@@ -336,6 +336,19 @@ namespace M2INSPLANTests {
 			Assert.AreEqual(1,Count("securitylog WHERE PermType="+(int)EnumPermType.InsPlanDropPat+" AND PatNum="+patient.PatNum+" AND FKey="+plan.PlanNum));
 		}
 
+		///<summary>Bug 48.</summary>
+		[TestMethod]
+		public void Import834_TheAppointmentsGetThePlan_AndLoseItWithADrop() {
+			Patient patient=NewPatient();
+			long aptNum=NewAppt(patient.PatNum,0).AptNum;
+			string carrierName="Import Dental "+Next();
+			string subscriberId="IMP"+Next();
+			Import(Get834(patient,carrierName,subscriberId,"G1"),patient);
+			Assert.AreEqual(InsPlans.GetByCarrierName(carrierName).Single().PlanNum,Appointments.GetOneApt(aptNum).InsPlan1);
+			Import(Get834(patient,carrierName,subscriberId,"G1",maintenance:"002"),patient);
+			Assert.AreEqual(0,Appointments.GetOneApt(aptNum).InsPlan1);
+		}
+
 		[TestMethod]
 		public void Import834_RelationshipChange_LogsTheOldOneAndTheNewOne() {
 			Patient patient=NewPatient();

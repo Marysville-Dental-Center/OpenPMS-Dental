@@ -2989,14 +2989,7 @@ namespace OpenPmsDental {
 			patplan.Relationship=((Relat)sheetImportRowRelation.ImpValObj);
 			PatPlans.Insert(patplan);
 			//After new plan has been imported, recompute all estimates for this patient because their coverage is now different.  Also set patient.HasIns to the correct value.
-			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
-			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum);
-			List<PatPlan> listPatPlans=PatPlans.Refresh(_patient.PatNum);
-			List<InsSub> listInsSubs=InsSubs.RefreshForFam(_family);
-			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
-			List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
-			Procedures.ComputeEstimatesForAll(_patient.PatNum,listClaimProcs,listProcedures,listInsPlans,listPatPlans,listBenefits,_patient.Age,listInsSubs);
-			Patients.SetHasIns(_patient.PatNum);
+			SheetImportInsurance.UpdateForNewCoverage(_patient,_family);
 			return true;
 		}
 

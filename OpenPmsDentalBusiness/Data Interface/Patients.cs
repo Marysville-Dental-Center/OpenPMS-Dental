@@ -1230,6 +1230,7 @@ namespace OpenPmsDentalBusiness {
 				listBenefits=Benefits.Refresh(listPatPlansForSynch,listInsSubs);
 				Procedures.ComputeEstimatesForAll(patientSynch.PatNum,claimProcs,procs,listInsPlans,listPatPlansForSynch,listBenefits,patientSynch.Age,listInsSubs);
 				Patients.SetHasIns(patientSynch.PatNum);
+				Appointments.UpdateInsPlansForPat(patientSynch.PatNum);//api-insurance-setup.md, bug 48
 			}
 			#endregion Synch Clone Data - PatPlans
 			return patientClonePatPlanChanges;

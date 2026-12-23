@@ -490,6 +490,7 @@ namespace OpenPmsDentalBusiness {
 			List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
 			Procedures.ComputeEstimatesForAll(patNum,listClaimProcs,listProcedures,listInsPlans,listPatPlans,listBenefits,patient.Age,listInsSubs);
 			Patients.SetHasIns(patNum);
+			Appointments.UpdateInsPlansForPat(patNum);//api-insurance-setup.md, bug 48
 		}
 
 		///<summary>The coinsurance percentages of the coverage categories and zero deductibles for diagnostic and preventive, the same defaults the sheet

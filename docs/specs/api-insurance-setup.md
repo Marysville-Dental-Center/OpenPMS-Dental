@@ -1,6 +1,6 @@
 # Insurance setup and fees onto the OpenPMS API (API-MIGRATE, track M-F)
 
-Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: nine are still to close, all in the API). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
+Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: ten are still to close, all in the API). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
 
 Inventory and design, 2026-12-22, read from the program's source; section 7 says what was built. Part of [the plan](api-migration.md). Short names: **BIZ**
 `OpenPmsDentalBusiness/Data Interface`, **FRM** `OpenPmsDental/Forms`, **FRW** `WpfControlsOD/Frms`, **MOD** `OpenPmsDental/Main Modules`. `plan #81` in a log text is the
@@ -938,19 +938,25 @@ Found while fixing these:
     lists filled the query failed. **Fixed**. The API: the right benefits.
 42. **Global Update Fees leaves out a clinic with inactive planned procedures only** (Procedures.cs:3010): the batches were counted from `TP`, though they read `TPi` too. **Fixed**. The API: the same.
 
-Found while comparing the program with the API for parity ([port note](../port-notes/MA-ROUTE-INS.md#every-difference-with-its-verdict)). All are **fixed in the API**, or by saving through it; the program keeps them until the area is switched on:
+Found while comparing the program with the API for parity ([port note](../port-notes/MA-ROUTE-INS.md#every-difference-with-its-verdict)). All are **fixed in the API**, or by saving through it. Those that lose or falsify data (43, 47, 48, and 53 with them) are fixed in the program too ([port note](../port-notes/BUGS-INSURANCE-2.md)); it keeps the others until the area is switched on:
 
-43. **Copying a fee schedule deletes the target's fees first**: a copy that stops leaves it empty, and a fee that stays the same gets a new number, which its log entries do not have. The API changes, adds and deletes what differs.
+43. **Copying a fee schedule deletes the target's fees first**: a copy that stops leaves it empty, and a fee that stays the same gets a new number, which its log entries do not have. The API changes and adds, then deletes what has no counterpart.
+    **Fixed** in the program too: every copied fee is written with its log entry before anything is deleted. A fee that is there already, with the same amount and start date, keeps its number and has no entry.
 44. A fee tool that is cancelled can stop between a fee and its log entries. The API stops between two fees.
 45. Procedure Codes logs each amount typed: a fee typed twice has two pairs of entries, the first for an amount never saved, and one changed back has entries though nothing was. The API logs what is saved.
-46. Edit Fee from a claim procedure stores a fee of 0 before the window opens; it stays when the window may not open. The routed window makes the fee at OK.
+46. Not a bug (looked at again on 2026-12-23): Edit Fee stores a fee of 0 before the window opens, but the window deletes it however it closes without Save, also when it may not open. The routed window makes the fee at Save.
 47. Global Update Fees writes the fee of a procedure that was completed after the tool read it, so the ledger changes. The API writes planned procedures only.
-48. Appointments keep their old plans after insurance comes from a sheet, Add Family, a converted pending insurance or the super family, until something else updates them. The API updates them with the coverage.
+    **Fixed** in the program too: the status is a condition of the write, and only what was written is counted. Update Write-offs, which read every procedure and estimate of a clinic before the first patient, reads each patient's again when their
+    turn comes, and leaves out what is not treatment planned any more; the discount plan amounts have the condition too.
+48. Appointments keep their old plans, or none, after a patient's coverage is changed by a sheet import, a converted pending insurance, an 834 import (added or dropped), the sync of a clone, Move Subscribers or Trojan's dropped plans, until something
+    else updates them. (Not after the super family's insurance, which did it already, nor Add Family, whose patients are new.) The API updates them with the coverage.
+    **Fixed** in the program too.
 49. Move Subscribers, run again after it stopped, adds a second subscription for a subscriber already moved. The API uses the one that is there.
 50. The coordination rule set on every plan is logged by its number. The API writes the name (8.2).
 51. A claim form's fields are saved while the form is open, so Cancel does not undo them (S25).
 52. Two fee tools can run on one schedule at once and undo each other's work. The API refuses the second.
 53. A Trojan plan that was dropped loses its Trojan ID before its coverage is dropped: when that stops, no later file finds it again. The API clears the ID last.
+    **Fixed** in the program too.
 
 ## 10. Questions for the owner
 

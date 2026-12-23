@@ -56,6 +56,20 @@ namespace OpenPmsDentalBusiness {
 			return Crud.ProcedureCrud.SelectMany(command);
 		}
 
+		///<summary>The procedures as they are in the database now, without their notes, in the order given; those that are not treatment planned any more are left out.</summary>
+		public static List<Procedure> GetStillPlanned(List<Procedure> listProcedures) {
+			if(listProcedures.IsNullOrEmpty()) {
+				return new List<Procedure>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),listProcedures);
+			}
+			string command="SELECT * FROM procedurelog WHERE ProcStatus="+POut.Int((int)ProcStat.TP)
+				+" AND ProcNum IN ("+string.Join(",",listProcedures.Select(x => POut.Long(x.ProcNum)))+")";
+			Dictionary<long,Procedure> dictProcedures=Crud.ProcedureCrud.SelectMany(command).ToDictionary(x => x.ProcNum);
+			return listProcedures.FindAll(x => dictProcedures.ContainsKey(x.ProcNum)).Select(x => dictProcedures[x.ProcNum]).ToList();
+		}
+
 		///<summary>Gets a list of all tp'd procedures for a specified clinic.  Uses a MySqlDataReader to get the by converting one
 		///row to a procedure object at a time to reduce memory load.  Only used in the global update writeoff estimates fee .</summary>
 		public static List<Procedure> GetAllTp(long clinicNum=-1) {
@@ -2193,17 +2207,22 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary></summary>
-		public static void UpdateDiscountPlanAmt(long procNum,double newDiscountPlanAmt) {
+		///<summary>isPlannedOnly: only while the procedure is treatment planned, so one completed since it was read keeps its amount.</summary>
+		public static void UpdateDiscountPlanAmt(long procNum,double newDiscountPlanAmt,bool isPlannedOnly=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNum,newDiscountPlanAmt);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNum,newDiscountPlanAmt,isPlannedOnly);
 				return;
 			}
 			ProceduresArea.CheckDirect("Procedures.UpdateDiscountPlanAmt");
 			string command="UPDATE procedurelog SET DiscountPlanAmt = "+POut.Double(newDiscountPlanAmt)
 				+" WHERE ProcNum = "+POut.Long(procNum);
+			if(isPlannedOnly) {
+				command+=" AND ProcStatus="+POut.Int((int)ProcStat.TP);
+			}
 			Db.NonQ(command);
 		}
 
+		///<summary>The discounts of treatment planned procedures (DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts).</summary>
 		public static void UpdateDiscountPlanAmts(List<Procedure> listProcs) {
 			Meth.NoCheckMiddleTierRole();
 			UpdateDiscountPlanAmts(listProcs.Select(x => new DiscountPlanProc(x)).ToList());
@@ -2214,7 +2233,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listProcs);
 				return;
 			}
-			listProcs.ForEach(x=>UpdateDiscountPlanAmt(x.ProcNum,x.DiscountPlanAmt));
+			listProcs.ForEach(x=>UpdateDiscountPlanAmt(x.ProcNum,x.DiscountPlanAmt,isPlannedOnly:true));
 		}
 		#endregion
 
@@ -3282,17 +3301,19 @@ namespace OpenPmsDentalBusiness {
 					"Updating fees...",progressBarEventType:ProgBarEventType.TextMsg));
 				#region Create List of Actions			
 				List<Action> listActions=dictFeeListCodes.SelectMany(x => x.Value.Select(y => new Action(() => {
-					string command="UPDATE procedurelog SET ProcFee="+POut.Double(x.Key)+" WHERE ProcNum IN ("+string.Join(",",y)+")";
+					//Not one that was completed since it was read: its fee is on the patient's ledger (api-insurance-setup.md, bug 47).
+					string command="UPDATE procedurelog SET ProcFee="+POut.Double(x.Key)+" WHERE ProcNum IN ("+string.Join(",",y)+")"
+						+" AND ProcStatus IN ("+POut.Int((int)ProcStat.TP)+","+POut.Int((int)ProcStat.TPi)+")";
 					Stopwatch s1=new Stopwatch();
 					if(ODBuild.IsDebug()) {
 						s1.Start();
 					}
-					Db.NonQ(command);
+					long countUpdated=Db.NonQ(command);
 					if(ODBuild.IsDebug()) {
 						s1.Stop();
-						Console.WriteLine("Updated "+y.Count+" procedures, runtime: "+s1.Elapsed.TotalSeconds.ToStringNetFx()+" sec");
+						Console.WriteLine("Updated "+countUpdated+" procedures, runtime: "+s1.Elapsed.TotalSeconds.ToStringNetFx()+" sec");
 					}
-					procFeesUpdatedCount+=y.Count;
+					Interlocked.Add(ref procFeesUpdatedCount,(int)countUpdated);//the blocks are written on several threads
 				}))).ToList();
 				#endregion Create List of Actions
 				ODThread.RunParallel(listActions,TimeSpan.FromMinutes(30)

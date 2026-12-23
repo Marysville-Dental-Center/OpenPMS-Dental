@@ -88,7 +88,7 @@ namespace OpenPmsDentalBusiness{
 		#region Misc Methods
 		///<summary>Copies one fee schedule to one or more fee schedules.  clinicNumFrom, provNumFrom, and toProvNum can be zero.  Set listClinicNumsTo to copy to multiple clinic overrides.  If this list is null or empty, clinicNum 0 will be used.
 		///The fees in effect today in the "from" schedule are copied, and every copied fee gets dateEffective as its start date (before 1880 means
-		///always in effect). Rows of the "to" combination that start on or after dateEffective are replaced; rows that start earlier are kept, so
+		///always in effect). Rows of the "to" combination that start on or after dateEffective are replaced, the new ones written before the others go; rows that start earlier are kept, so
 		///copying next year's fees in with a future date does not touch the current fees. With no date every row of the "to" combination is replaced,
 		///as before effective dates existed.</summary>
 		public static void CopyFeeSchedule(FeeSched feeSchedFrom,long clinicNumFrom,long provNumFrom,FeeSched feeSchedTo,List<long> listClinicNumsTo,long provNumTo,
@@ -106,71 +106,86 @@ namespace OpenPmsDentalBusiness{
 				listClinicNumsTo.Add(0);
 			}
 			dateEffective=(dateEffective.Year<1880 ? Fees.DateEffectiveAlways : dateEffective.Date);
-			//Store a local copy of the fees from the old FeeSched that are about to be replaced.
-			List<Fee> listFeesLocalCopy=new List<Fee>();
+			//api-insurance-setup.md, bug 43: the tables have no transactions, so the copied fees are written first, each with its log entry, and only then are the fees deleted
+			//that have none in their place. A copy that stops (cancel, error, lost connection) leaves the "to" combination with every fee it had, or its new one.
+			List<Fee> listFeesOld=new List<Fee>();//as they were before the copy, of every clinic: a fee schedule group writes its other clinics with the first
 			for(int i=0;i<listClinicNumsTo.Count;i++){
-				listFeesLocalCopy.AddRange(Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,listClinicNumsTo[i],provNumTo)
+				listFeesOld.AddRange(Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,listClinicNumsTo[i],provNumTo)
 					.FindAll(x => x.DateEffective.Date>=dateEffective));
 			}
-			//Delete the fees that exactly match setting in "To" combo selections and start on or after the new date.
-			for(int i=0;i<listClinicNumsTo.Count;i++){
-				Fees.DeleteFeesOnOrAfter(feeSchedTo.FeeSchedNum,listClinicNumsTo[i],provNumTo,dateEffective);
-			}
-			//Copy:
 			List<Fee> listFeesNew=Fees.GetListExact(feeSchedFrom.FeeSchedNum,clinicNumFrom,provNumFrom);
 			int blockValue=0;
 			int blockMax=(listFeesNew.Count * listClinicNumsTo.Count);
-			List<Action> listActions=new List<Action>();
 			for(int i=0;i<listClinicNumsTo.Count;i++) {
-				string securityLogText="";
 				if(listFeesNew.IsNullOrEmpty()) {
-					securityLogText="Fee Schedule \""+feeSchedFrom.Description+"\" copied to Fee Schedule \""+feeSchedTo.Description+"\".\r\n";
-					securityLogText+="  Note: Fee Schedule \""+feeSchedFrom.Description+"\" was empty and has overwritten Fee Schedule \""+feeSchedTo.Description+"\".";
-					SecurityLogs.MakeLogEntry(EnumPermType.FeeSchedEdit,0,securityLogText);
+					string logTextEmpty="Fee Schedule \""+feeSchedFrom.Description+"\" copied to Fee Schedule \""+feeSchedTo.Description+"\".\r\n";
+					logTextEmpty+="  Note: Fee Schedule \""+feeSchedFrom.Description+"\" was empty and has overwritten Fee Schedule \""+feeSchedTo.Description+"\".";
+					SecurityLogs.MakeLogEntry(EnumPermType.FeeSchedEdit,0,logTextEmpty);
 				}
 				for(int j=0;j<listFeesNew.Count;j++) {
-					bool isReplacementFee=false;
 					Fee feeNew=listFeesNew[j].Copy();
 					feeNew.FeeNum=0;
 					feeNew.ProvNum=provNumTo;
 					feeNew.ClinicNum=listClinicNumsTo[i];
 					feeNew.FeeSched=feeSchedTo.FeeSchedNum;
 					feeNew.DateEffective=dateEffective;
-					//When copying to a fee schedule group, inserting the fee for one clinic already wrote it for the other clinics of the group.
-					Fee feeExisting=Fees.GetFeeFromDb(feeNew.CodeNum,feeNew.FeeSched,feeNew.ClinicNum,feeNew.ProvNum,doGetExactMatch:true,dateAsOf:dateEffective);
-					if(feeExisting!=null && feeExisting.DateEffective.Date==dateEffective) {
-						feeExisting.Amount=feeNew.Amount;
-						Fees.Update(feeExisting);
-					}
-					else {
-						Fees.Insert(feeNew);
-					}
-					//Check to see if this replaced an old fee with the same fee details
-					Fee feeOld=listFeesLocalCopy.Where(x => x.ProvNum==feeNew.ProvNum)
-						.Where(x => x.ClinicNum==feeNew.ClinicNum)
-						.Where(x => x.CodeNum==feeNew.CodeNum)
-						.Where(x => x.FeeSched==feeNew.FeeSched)
-						.OrderBy(x => x.DateEffective)
-						.FirstOrDefault();
-					if(feeOld!=null)	{ 
-						isReplacementFee=true;
-					}
-					ProcedureCode procedureCode=ProcedureCodes.GetProcCode(listFeesNew[j].CodeNum);
-					securityLogText="Fee Schedule \""+feeSchedFrom.Description+"\" copied to Fee Schedule \""+feeSchedTo.Description+"\", ";
-					if(listClinicNumsTo[i]!=0){
-						securityLogText+="To Clinic \""+Clinics.GetDesc(listClinicNumsTo[i])+"\", ";
-					}
-					securityLogText+="Proc Code \""+procedureCode.ProcCode+"\", Fee \""+listFeesNew[j].Amount.ToStringNetFx()+"\""+Fees.GetDateEffectiveLogText(dateEffective)+", ";
-					if(isReplacementFee) { 
-						securityLogText+="Replacing Previous Fee \""+feeOld.Amount.ToStringNetFx()+"\"";
-					}
-					SecurityLogs.MakeLogEntry(EnumPermType.FeeSchedEdit,0,securityLogText);
+					ODCancellation.ThrowIfCancellationRequested();//The user cancelled: no further fee.
+					ODCancellation.RunUncancellable(() => CopyFee(feeNew,feeSchedFrom,feeSchedTo,listFeesOld));
 					ODEvent.Fire(ODEventType.ProgressBar,
 						new ProgressBarHelper(Lans.g("FormFeeSchedTools","Copying fees, please wait")+"...",blockValue:blockValue,blockMax:blockMax,
 						progressStyle:ProgBarStyle.Blocks));
 					blockValue++;
 				}
+				ODCancellation.ThrowIfCancellationRequested();
+				ODCancellation.RunUncancellable(() => DeleteFeesNotCopied(feeSchedTo.FeeSchedNum,listClinicNumsTo[i],provNumTo,dateEffective,listFeesNew));
 			}
+		}
+
+		///<summary>Writes one fee of a copy at its place, with the log entry. A fee that is there already, with the same amount and start date, keeps its number and has no entry.
+		///listFeesOld: what the places had before the copy.</summary>
+		private static void CopyFee(Fee feeNew,FeeSched feeSchedFrom,FeeSched feeSchedTo,List<Fee> listFeesOld) {
+			//Ordered by start date: the one the entry names as replaced.
+			List<Fee> listFeesOldOfCode=listFeesOld.FindAll(x => x.ClinicNum==feeNew.ClinicNum && x.CodeNum==feeNew.CodeNum).OrderBy(x => x.DateEffective).ToList();
+			//When copying to a fee schedule group, inserting the fee for one clinic already wrote it for the other clinics of the group.
+			Fee feeExisting=Fees.GetFeeFromDb(feeNew.CodeNum,feeNew.FeeSched,feeNew.ClinicNum,feeNew.ProvNum,doGetExactMatch:true,dateAsOf:feeNew.DateEffective);
+			if(feeExisting!=null && feeExisting.DateEffective.Date!=feeNew.DateEffective.Date) {
+				feeExisting=null;//an earlier fee, which stays
+			}
+			if(feeExisting==null) {
+				Fees.Insert(feeNew);
+			}
+			else if(!CompareDouble.IsEqual(feeExisting.Amount,feeNew.Amount)) {
+				feeExisting.Amount=feeNew.Amount;
+				Fees.Update(feeExisting);
+			}
+			else if(listFeesOldOfCode.Exists(x => x.FeeNum==feeExisting.FeeNum && CompareDouble.IsEqual(x.Amount,feeNew.Amount))) {
+				return;//as it was before the copy
+			}
+			string logText="Fee Schedule \""+feeSchedFrom.Description+"\" copied to Fee Schedule \""+feeSchedTo.Description+"\", ";
+			if(feeNew.ClinicNum!=0){
+				logText+="To Clinic \""+Clinics.GetDesc(feeNew.ClinicNum)+"\", ";
+			}
+			logText+="Proc Code \""+ProcedureCodes.GetProcCode(feeNew.CodeNum).ProcCode+"\", Fee \""+feeNew.Amount.ToStringNetFx()+"\""+Fees.GetDateEffectiveLogText(feeNew.DateEffective)+", ";
+			if(listFeesOldOfCode.Count>0) {
+				logText+="Replacing Previous Fee \""+listFeesOldOfCode[0].Amount.ToStringNetFx()+"\"";
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.FeeSchedEdit,0,logText);
+		}
+
+		///<summary>The end of a copy to one clinic: the fees there that start on or after dateEffective and are none of the copied ones go, and the second of two rows for one code
+		///and date.</summary>
+		private static void DeleteFeesNotCopied(long feeSchedNum,long clinicNum,long provNum,DateTime dateEffective,List<Fee> listFeesCopied) {
+			Dictionary<long,double> dictAmounts=listFeesCopied.GroupBy(x => x.CodeNum).ToDictionary(x => x.Key,x => x.Last().Amount);
+			List<long> listFeeNums=new List<long>();
+			foreach(IGrouping<long,Fee> grouping in Fees.GetListExactAllDates(feeSchedNum,clinicNum,provNum).FindAll(x => x.DateEffective.Date>=dateEffective).GroupBy(x => x.CodeNum)) {
+				List<Fee> listFeesAtDate=grouping.Where(x => x.DateEffective.Date==dateEffective).ToList();
+				Fee feeCopied=null;
+				if(dictAmounts.TryGetValue(grouping.Key,out double amount)) {
+					feeCopied=listFeesAtDate.Find(x => CompareDouble.IsEqual(x.Amount,amount))??listFeesAtDate.FirstOrDefault();
+				}
+				listFeeNums.AddRange(grouping.Where(x => x!=feeCopied).Select(x => x.FeeNum));
+			}
+			Fees.DeleteMany(listFeeNums,doCheckFeeSchedGroups:false);//the other clinics of a group are copied to themselves
 		}
 
 		///<summary>Exports a fee schedule.  Called only in FormFeeSchedTools. Fires FeeSchedEvents for a progress bar.
@@ -321,7 +336,6 @@ namespace OpenPmsDentalBusiness{
 			List<Fee> listFeesHQ=Fees.GetByClinicNum(0);//All HQ fees
 			Dictionary<long,List<Procedure>> dictPatProcs;
 			List<FamProc> listFamProcs;
-			Dictionary<long,List<ClaimProc>> dictClaimProcs;
 			List<Fee> listFeesHQandClinic;
 			Lookup<FeeKey2,Fee> lookupFeesByCodeAndSched;
 			List<InsSub> listInsSubs;
@@ -342,6 +356,7 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<listClinicNumsWriteoff.Count;i++) {
 				progressExtended.Fire(ODEventType.FeeSched,new ProgressBarHelper(Clinics.GetAbbr(listClinicNumsWriteoff[i]),"0%",0,100,ProgBarStyle.Blocks,"WriteoffProgress"));
 				long rowCurIndex = 0; //reset for each clinic.
+				long countNotPlanned=0;//of these, not treatment planned any more when their patient's turn came
 				object lockObj=new object();//used to lock rowCurIndex so the threads will correctly increment the count
 				progressExtended.Fire(ODEventType.FeeSched,new ProgressBarHelper(Lans.g("FeeSchedEvent","Getting list to update writeoffs..."),
 						progressBarEventType: ProgBarEventType.TextMsg));
@@ -408,24 +423,6 @@ namespace OpenPmsDentalBusiness{
 					break;
 				}
 				#endregion Has Paused or Cancelled
-				//dictionary of key=PatNum, value=list of claimprocs, i.e. a dictionary linking each PatNum to a list of claimprocs for the given procs
-				dictClaimProcs=ClaimProcs.GetForProcs(dictPatProcs.SelectMany(x => x.Value.Select(y => y.ProcNum)).ToList(),useDataReader:true)
-					.GroupBy(x => x.PatNum)
-					.ToDictionary(x => x.Key,x => x.ToList());
-				#region Has Paused or Cancelled
-				while(true) {
-					if(!progressExtended.IsPaused) {
-						break;
-					}
-					progressExtended.AllowResume();
-					if(progressExtended.IsCanceled) {
-						break;
-					}
-				}
-				if(progressExtended.IsCanceled) {
-					break;
-				}
-				#endregion Has Paused or Cancelled
 				progressExtended.Fire(ODEventType.FeeSched,new ProgressBarHelper(Lans.g("FeeSchedEvent","Updating write-off estimates for patients..."),
 						progressBarEventType: ProgBarEventType.TextMsg));
 				listActions=listFamProcs.Select(x => new Action(() => {
@@ -455,11 +452,19 @@ namespace OpenPmsDentalBusiness{
 						listBenefitsCur=listBenefits
 							.FindAll(y => listInsPlanNumsCur.Contains(y.PlanNum) || listPatPlanNumsCur.Contains(y.PatPlanNum));
 						listBenefitsCur.Sort();
-						if(!dictClaimProcs.TryGetValue(listPatProcs[j].PatNum,out List<ClaimProc> listClaimProcsCur)) {
-							listClaimProcsCur=new List<ClaimProc>();
+						//api-insurance-setup.md, bug 47: the clinic's procedures were read before the first patient, which can be hours ago. As they are now: one that was completed,
+						//or put on a claim, since then keeps its estimate.
+						List<Procedure> listProcedures=Procedures.GetStillPlanned(listPatProcs[j].ListProcs);
+						int countGone=listPatProcs[j].ListProcs.Count-listProcedures.Count;
+						lock(lockObj) {
+							rowCurIndex+=countGone;//looked at, for the progress and the clinic to go on from
+							countNotPlanned+=countGone;
 						}
-						BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(listInsPlansCur,listInsSubsCur,listPatPlansCur,listPatProcs[j].ListProcs,listSubstitutionLinks);
-						List<Procedure> listProcedures=listPatProcs[j].ListProcs;
+						if(listProcedures.Count==0) {
+							continue;
+						}
+						List<ClaimProc> listClaimProcsCur=ClaimProcs.GetForProcs(listProcedures.Select(y => y.ProcNum).ToList());
+						BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(listInsPlansCur,listInsSubsCur,listPatPlansCur,listProcedures,listSubstitutionLinks);
 						for(int k=0;k<listProcedures.Count;k++) {//foreach proc for this patient
 							OrthoCases.FillOrthoCaseObjectsForProc(listProcedures[k].ProcNum,ref orthoProcLink,ref orthoCase,ref orthoSchedule
 								,ref listOrthoProcLinksForOrthoCase,dictOrthoProcLinksAll,dictOrthoCases,dictOrthoSchedules,listOrthoProcLinksAll);
@@ -485,10 +490,10 @@ namespace OpenPmsDentalBusiness{
 				);
 				if(listClinicNumsWriteoff.Count>1) {//only show if more than one clinic
 					progressExtended.Fire(ODEventType.FeeSched,
-						new ProgressBarHelper(rowCurIndex+" "+Lans.g("FeeSchedTools","procedures processed from")+" "+Clinics.GetAbbr(listClinicNumsWriteoff[i]),
+						new ProgressBarHelper((rowCurIndex-countNotPlanned)+" "+Lans.g("FeeSchedTools","procedures processed from")+" "+Clinics.GetAbbr(listClinicNumsWriteoff[i]),
 							progressBarEventType:ProgBarEventType.TextMsg));
 				}
-				totalWriteoffsUpdated+=rowCurIndex;
+				totalWriteoffsUpdated+=rowCurIndex-countNotPlanned;
 				if(doUpdatePrevClinicPref && rowCurIndex==procCount) {
 					//if storing previously completed clinic and we actually completed this clinic's procs, update the pref
 					if(listClinicNumsWriteoff.Last()==listClinicNumsWriteoff[i]) {

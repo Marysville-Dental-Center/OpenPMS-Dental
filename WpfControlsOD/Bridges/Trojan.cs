@@ -122,6 +122,23 @@ namespace OpenPmsDental.Bridges {
 			}
 		}
 
+		///<summary>Drops every coverage of the plans with this Trojan ID. The ID is cleared last, so that a drop that stopped finds the plan again when the file is read the next
+		///time (api-insurance-setup.md, bug 53); the patients' appointments get the plans they have left (bug 48).</summary>
+		public static void DropPlans(string trojanID) {
+			InsPlan[] insPlanArray=InsPlans.GetByTrojanID(trojanID);
+			for(int i=0;i<insPlanArray.Length;i++) {
+				PatPlan[] patPlanArray=PatPlans.GetByPlanNum(insPlanArray[i].PlanNum);
+				for(int j=0;j<patPlanArray.Length;j++) {
+					PatPlans.Delete(patPlanArray[j].PatPlanNum);
+					Appointments.UpdateInsPlansForPat(patPlanArray[j].PatNum);
+				}
+				InsPlan insPlanOld=insPlanArray[i].Copy();
+				insPlanArray[i].PlanNote="PLAN DROPPED BY TROJAN"+Environment.NewLine+insPlanArray[i].PlanNote;
+				insPlanArray[i].TrojanID="";
+				InsPlans.Update(insPlanArray[i],insPlanOld);
+			}
+		}
+
 		///<summary>Process the deletion of existing insurance plans.</summary>
 		private static void ProcessDeletedPlans(string file){
 			if(!File.Exists(file)) {
@@ -179,17 +196,7 @@ namespace OpenPmsDental.Bridges {
 				}
 				if(records[i][1]=="F") {
 					try {
-						InsPlan[] insplans=InsPlans.GetByTrojanID(records[i][0]);
-						for(int j=0;j<insplans.Length;j++) {
-							InsPlan planOld = insplans[j].Copy();
-							insplans[j].PlanNote="PLAN DROPPED BY TROJAN"+Environment.NewLine+insplans[j].PlanNote;
-							insplans[j].TrojanID="";
-							InsPlans.Update(insplans[j],planOld);
-							PatPlan[] patplans=PatPlans.GetByPlanNum(insplans[j].PlanNum);
-							for(int k=0;k<patplans.Length;k++) {
-								PatPlans.Delete(patplans[k].PatPlanNum);
-							}
-						}
+						DropPlans(records[i][0]);
 					} 
 					catch(ApplicationException ex) {
 						MessageBox.Show(ex.Message);

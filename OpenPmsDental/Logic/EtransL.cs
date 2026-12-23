@@ -614,6 +614,7 @@ namespace OpenPmsDental {
 					if(isMemberImported) {
 						//A list of pat plans that should be removed. Only after going through the list of health coverages do we actually drop the plans.
 						//Fill this list once and mark all plans to be removed. As the plans appear in the 834, they will be removed from the list.
+						bool isCoverageChanged=false;//added or dropped: the patient's appointments get their plans
 						List<PatPlan> listPatPlansNumsToRemove=(doDropExistingInsurance ? PatPlans.Refresh(hx834_Member.Pat.PatNum) : new List<PatPlan>());
 						//Import insurance changes for patient.
 						for(int k = 0;k<hx834_Member.ListHealthCoverage.Count;k++) {
@@ -676,6 +677,7 @@ namespace OpenPmsDental {
 								}
 								//The plan the patient is on. insPlanMatch can be another one, or null.
 								DropPlan(patPlanMatch,insPlanOfSub,insSubMatch,listCarriers[0]);
+								isCoverageChanged=true;
 								importInsurancePlansReturnData.droppedPatPlanCount++;
 							}
 							else {//Not dropping plan per 834. Update or Insert the plan.
@@ -699,6 +701,7 @@ namespace OpenPmsDental {
 								}
 								bool isPatPlanUpdate=patPlanMatch!=null;//PatPlan actually exists, so the pat plan itself is just updating.
 								patPlanMatch=InsertOrUpdatePatPlan(patPlanMatch,insSubMatch,insPlanMatch,hx834_Member,listCarriers[0],listPatPlans);
+								isCoverageChanged|=!isPatPlanUpdate;
 								if(isPatPlanUpdate && !listPatPlansUpdated.Contains(patPlanMatch)) {
 									listPatPlansUpdated.Add(patPlanMatch);
 									importInsurancePlansReturnData.updatedPatPlanCount++;
@@ -721,8 +724,12 @@ namespace OpenPmsDental {
 								InsPlan insPlan=listInsPlansForLog.FirstOrDefault(x => x.PlanNum==insSub.PlanNum);
 								Carrier carrier=Carriers.GetFirstOrDefault(x => x.CarrierNum==insPlan.CarrierNum);
 								DropPlan(listPatPlansNumsToRemove[p],insPlan,insSub,carrier);
+								isCoverageChanged=true;
 								importInsurancePlansReturnData.droppedPatPlanCount++;
 							}
+						}
+						if(isCoverageChanged) {//api-insurance-setup.md, bug 48
+							AppointmentL.TrySave(null,() => Appointments.UpdateInsPlansForPat(hx834_Member.Pat.PatNum));
 						}
 						//Remove the member from the X834.
 						listImportedSegments.AddRange(GetSegments834(x834,hx834_Tran,j));
