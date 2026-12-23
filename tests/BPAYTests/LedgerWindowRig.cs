@@ -1,0 +1,119 @@
+// Drives a payment window without showing it (BUGS-LEDGER), as tests/BPROCTests/WindowRig.cs, but a message box gets the answer the test wants and a dialog the
+// window opens can be worked (a card window's Save button). A box or a dialog the test says nothing about is closed as its X does.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using System.Threading;
+using System.Windows.Forms;
+using CodeBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace BPAYTests {
+	public static class LedgerWindowRig {
+		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+
+		///<summary>Runs the action on its own STA thread. funcAnswer gets each message box's text, null closes it; funcDialog gets each other modal window once,
+		///true when the test worked it itself. Returns the texts of the message boxes, in order.</summary>
+		public static List<string> Run(Action action,Func<string,DialogResult?>? funcAnswer=null,Func<Form,bool>? funcDialog=null) {
+			ExceptionDispatchInfo? exceptionDispatchInfo=null;
+			List<string> listMessages=new List<string>();
+			HashSet<Form> hashSetForms=new HashSet<Form>();
+			bool isUnitTestWas=ODBuild.IsUnitTest;
+			ODBuild.IsUnitTest=false;//message boxes are shown, and answered below
+			Thread thread=new Thread(() => {
+				Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
+				Thread.CurrentThread.CurrentUICulture=new CultureInfo("en-US");
+				using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=30 };
+				timer.Tick+=(sender,e) => {
+					foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible).ToList()) {
+						bool isMessage=form.GetType().Name=="FormUiMessageBox";
+						if(!hashSetForms.Add(form)) {
+							if(isMessage) {
+								form.Close();
+							}
+							continue;
+						}
+						try {
+							if(isMessage) {
+								string text=string.Join(" ",form.Controls.Cast<Control>().Select(x => x.Text));
+								listMessages.Add(text);
+								DialogResult dialogResult=funcAnswer?.Invoke(text)??(text.Contains("&Yes") ? DialogResult.No : text.Contains("Cancel") ? DialogResult.Cancel : DialogResult.OK);
+								form.GetType().GetMethod("Answer",FLAGS)!.Invoke(form,new object[] { dialogResult });
+								continue;
+							}
+							if(funcDialog!=null && funcDialog(form)) {
+								continue;
+							}
+							form.Close();
+						}
+						catch(Exception ex) {
+							exceptionDispatchInfo??=ExceptionDispatchInfo.Capture(ex);
+							form.Close();
+						}
+					}
+				};
+				timer.Start();
+				try {
+					action();
+				}
+				catch(Exception ex) {
+					exceptionDispatchInfo??=ExceptionDispatchInfo.Capture(ex is TargetInvocationException && ex.InnerException!=null ? ex.InnerException : ex);
+				}
+			});
+			thread.SetApartmentState(ApartmentState.STA);
+			thread.IsBackground=true;
+			thread.Start();
+			thread.Join();
+			ODBuild.IsUnitTest=isUnitTestWas;
+			exceptionDispatchInfo?.Throw();
+			return listMessages;
+		}
+
+		///<summary>Calls a window's method: without arguments, with the ones given, or an event handler with null and EventArgs.Empty.</summary>
+		public static object? Call(object window,string method,params object?[] arrayArgs) {
+			MethodInfo? methodInfo=window.GetType().GetMethod(method,FLAGS);
+			Assert.IsNotNull(methodInfo,"No method "+method);
+			ParameterInfo[] arrayParameters=methodInfo!.GetParameters();
+			if(arrayArgs.Length==0 && arrayParameters.Length==2 && typeof(EventArgs).IsAssignableFrom(arrayParameters[1].ParameterType)) {
+				arrayArgs=new object?[] { null,arrayParameters[1].ParameterType==typeof(MouseEventArgs) ? new MouseEventArgs(MouseButtons.Left,1,1,1,0) : EventArgs.Empty };
+			}
+			if(arrayArgs.Length<arrayParameters.Length) {
+				arrayArgs=arrayArgs.Concat(arrayParameters.Skip(arrayArgs.Length).Select(x => x.DefaultValue)).ToArray();
+			}
+			return methodInfo.Invoke(window,arrayArgs);
+		}
+
+		public static T Get<T>(object window,string field) {
+			FieldInfo? fieldInfo=window.GetType().GetField(field,FLAGS);
+			Assert.IsNotNull(fieldInfo,"No field "+field);
+			return (T)fieldInfo!.GetValue(window)!;
+		}
+
+		public static void Set(object window,string field,object? value) {
+			FieldInfo? fieldInfo=window.GetType().GetField(field,FLAGS);
+			Assert.IsNotNull(fieldInfo,"No field "+field);
+			fieldInfo!.SetValue(window,value);
+		}
+
+		///<summary>Shows the window where nobody sees it, runs the action with it open, and closes it if the action has not.</summary>
+		public static void WithOpen(Form form,Action action) {
+			form.ShowInTaskbar=false;
+			form.Opacity=0;
+			form.Show();
+			Application.DoEvents();
+			try {
+				action();
+			}
+			finally {
+				if(!form.IsDisposed) {
+					form.Dispose();
+				}
+			}
+		}
+	}
+}

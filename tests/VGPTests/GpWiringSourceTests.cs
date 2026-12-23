@@ -41,7 +41,7 @@ namespace VGPTests {
 			StringAssert.Contains(formPayment,"FillGlobalPaymentsV2Button();");
 			StringAssert.Contains(formPayment,"DisableGlobalPaymentsV2Button();");
 			StringAssert.Contains(formPayment,"if(VoidGlobalPaymentsV2OnClosing()) {");
-			Assert.IsTrue(formPayment.IndexOf("if(VoidGlobalPaymentsV2OnClosing())")<formPayment.IndexOf("if(refNum!=\"\") {//Void the PayConnect"),
+			Assert.IsTrue(formPayment.IndexOf("if(VoidGlobalPaymentsV2OnClosing())")<formPayment.IndexOf("if(cardTransactionToVoid.RefNum!=\"\") {//Void the PayConnect"),
 				"The V2 void runs before the note is read for other processors' voids.");
 			string partial=RepoFiles.Read(@"OpenPmsDental\Forms\FormPayment.GlobalPaymentsV2.cs");
 			StringAssert.Contains(partial,"GlobalPaymentsV2.ShowButton(");

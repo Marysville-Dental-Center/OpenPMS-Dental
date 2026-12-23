@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
 
 namespace OpenPmsDental {
@@ -31,6 +32,8 @@ namespace OpenPmsDental {
 		private bool _isRunning;
 		///<summary>The approved transaction, when the window closes with OK.</summary>
 		public GlobalPaymentsV2Result ResultOut;
+		///<summary>BUGS-LEDGER: the last transaction run here whose result is not known, or null.</summary>
+		public CardChargeDoubt ChargeDoubtOut;
 		///<summary>The receipt text of ResultOut.</summary>
 		public string ReceiptOut="";
 		///<summary>True if the user asked to save the card (and was allowed to).</summary>
@@ -192,6 +195,9 @@ namespace OpenPmsDental {
 			if(transType==GpV2TransType.Sale && _patient!=null && !ConfirmNotDuplicate(amount)) {
 				return;
 			}
+			if(ChargeDoubtOut!=null && MessageBox.Show(this,ChargeDoubtOut.GetAskAgainText(),GlobalPaymentsV2.DisplayName,MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+				return;
+			}
 			if(transType==GpV2TransType.Void
 				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"Void this Global Payments V2 transaction? The whole amount goes back to the card."))
 			{
@@ -307,6 +313,9 @@ namespace OpenPmsDental {
 			}
 			labelStatus.Text=text;
 			if(result.IsInDoubt) {
+				ChargeDoubtOut=new CardChargeDoubt(GlobalPaymentsV2.DisplayName,result.TransType.ToString().ToLowerInvariant(),result.Amount,
+					result.TerminalName!="" ? result.TerminalName : result.TerminalId,result.DeviceCommandId!="" ? "terminal command "+result.DeviceCommandId
+					: result.TransactionId!="" ? "transaction "+result.TransactionId : "",result.Message);
 				MessageBox.Show(this,text+"\r\n\r\n"+Lan.g(this,"Check the terminal and the Global Payments merchant portal before trying again, so the card isn't "
 					+"charged twice.")+(result.DeviceCommandId=="" ? "" : "\r\n"+Lan.g(this,"Terminal command")+": "+result.DeviceCommandId),
 					GlobalPaymentsV2.DisplayName,MessageBoxButtons.OK,MessageBoxIcon.Warning);

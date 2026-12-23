@@ -1171,7 +1171,7 @@ namespace OpenPmsDental {
 			using FormPayment formPayment=new FormPayment(_patient,_family,paymentRefund,false);
 			formPayment.IsNew=true;
 			if(formPayment.ShowDialog()!=DialogResult.OK) {	//if the user clicks cancel or x, undo any changes to the database.
-				ODException.SwallowAnyException(() => Payments.Delete(paymentRefund));
+				//The window has deleted the refund itself, unless a card was refunded and that was voided again: then both payments stay, and cancel each other out.
 				for(int i = 0;i<listAdjustmentsAdded.Count;i++) {
 					Adjustments.Delete(listAdjustmentsAdded[i]);
 				}

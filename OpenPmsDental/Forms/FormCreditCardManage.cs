@@ -395,8 +395,7 @@ namespace OpenPmsDental {
 					}
 					if(insertCard && xChargeToken!="") {//Might not be necessary but we've had successful charges with no tokens returned before.
 						creditCard=CreditCards.CreateNewOpenEdgeCard(_patient.PatNum,Clinics.ClinicNum,xChargeToken,exp.Substring(0,2),exp.Substring(2,2),
-							accountMasked,CreditCardSource.XServer);
-						SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,_patient.PatNum,"Credit Card Added");
+							accountMasked,CreditCardSource.XServer);//writes the Audit Trail
 					}
 				}
 				catch(Exception ex) {

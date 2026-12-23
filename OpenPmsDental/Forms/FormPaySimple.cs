@@ -10,6 +10,7 @@ using System.Linq;
 using System.IO;
 using CodeBase;
 using MigraDoc.DocumentObjectModel;
+using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDental {
 	public partial class FormPaySimple:FormODBase {
@@ -22,6 +23,8 @@ namespace OpenPmsDental {
 		///This is because FormPayment didn't know if a transaction was attempted or not, and was assuming it was.
 		///This can cause the payment amount to be reset to $0. So, this bool indicates if we have actually attempted a transaction.</summary>
 		public bool WasPaymentAttempted=false;
+		///<summary>BUGS-LEDGER: the transaction of this window whose result is not known, or null.</summary>
+		public CardChargeDoubt ChargeDoubtOut;
 
 		private Patient _patient;
 		private MagstripCardParser _magstripCardParser=null;
@@ -562,6 +565,13 @@ namespace OpenPmsDental {
 		///<summary>A charge timed out and PaySimple didn't show it when asked by its order ID. It may still have gone through, so the user must check
 		///PaySimple's web portal before charging again. The message is copyable so the order ID can be searched for.</summary>
 		private void ShowResultUnknown(PaySimpleResultUnknownException ex) {
+			if(!_isAddingCard) {//The payment window tells the user, keeps the amount and writes the Audit Trail.
+				bool isAch=tabControl.SelectedTab!=tabCredit;
+				string transaction=isAch ? "ACH sale" : _transType==PaySimple.TransType.RETURN ? "refund" : _transType==PaySimple.TransType.VOID ? "void" : "sale";
+				ChargeDoubtOut=new CardChargeDoubt("PaySimple",transaction,PIn.Decimal(isAch ? textAmountACH.Text : textAmount.Text),"",
+					string.IsNullOrEmpty(ex.OrderId) ? (textRefNumber.Text=="" ? "" : "reference number "+textRefNumber.Text) : "order number "+ex.OrderId,ex.Message);
+				return;
+			}
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(ex.Message);
 			msgBoxCopyPaste.ShowDialog();
 		}

@@ -163,6 +163,9 @@ namespace OpenPmsDentalBusiness {
 			///</summary>
 			private const string _edgeExpressRCMURL="https://localsystem.paygateway.com:21113/RcmService.svc/Initialize";
 
+			///<summary>Tests only: answers in place of the terminal program on this computer.</summary>
+			public static Func<string,string> FuncDownloadForTests;
+
 			///<summary>Checks the process list of the local machine to see if there is a program called "RCM" currently running.</summary>
 			public static bool IsRCMRunning {
 				get {
@@ -188,8 +191,13 @@ namespace OpenPmsDentalBusiness {
 					cashBackAmt,expDate);
 				string url=$"{_edgeExpressRCMURL}?xl2Parameters={strBldXml}";
 				string response;
-				using WebClient client=new WebClient();
-				response=client.DownloadString(url);
+				if(FuncDownloadForTests!=null) {
+					response=FuncDownloadForTests(url);
+				}
+				else {
+					using WebClient client=new WebClient();
+					response=client.DownloadString(url);
+				}
 				//Response will look like: 
 				//{"Description":"OK","IsSuccessful":true,"RcmResponse":"{\"RESPONSE\":{\"RESPONSE\":\"3\",\"RESULTMSG\":\"Transaction Cancelled\"}}","XmlRcmResponse":null}
 				var jsonResponse=new {

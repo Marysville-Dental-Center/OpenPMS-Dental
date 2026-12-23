@@ -69,6 +69,9 @@ namespace OpenPmsDental {
 			if(transactionIdVoid=="" && !ShowOverridePrompt()) {
 				return;
 			}
+			if(!AskCardAgain()) {
+				return;
+			}
 			if(transactionIdVoid=="" && _listPaySplits.Count>0 && PIn.Double(textAmount.Text)!=PIn.Double(textSplitTotal.Text)) {
 				MsgBox.Show(this,"Split totals must equal payment amount before running a credit card transaction.");
 				return;
@@ -77,6 +80,9 @@ namespace OpenPmsDental {
 			using FormGlobalPaymentsV2 formGlobalPaymentsV2=new FormGlobalPaymentsV2(_patient,_payment.ClinicNum,amount,creditCardV2,canUseNewCard,
 				transactionIdVoid,(decimal)_payment.PayAmt);
 			if(formGlobalPaymentsV2.ShowDialog()!=DialogResult.OK || formGlobalPaymentsV2.ResultOut==null || !formGlobalPaymentsV2.ResultOut.IsApproved) {
+				if(formGlobalPaymentsV2.ChargeDoubtOut!=null) {//the window has told the user and written the Audit Trail
+					TakeCardChargeDoubt(formGlobalPaymentsV2.ChargeDoubtOut,isShown:true,isLogged:true);
+				}
 				return;
 			}
 			ApplyGlobalPaymentsV2Result(formGlobalPaymentsV2.ResultOut,formGlobalPaymentsV2.ReceiptOut,formGlobalPaymentsV2.DoSaveCard,config);

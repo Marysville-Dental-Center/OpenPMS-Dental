@@ -1,0 +1,140 @@
+// A card transaction that was sent and whose result is not known (BUGS-LEDGER; docs/specs/api-ledger.md, 4.2): it is neither a payment nor a decline until a person has looked at the
+// processor. What the Audit Trail, the payment's note and staff are told is made here, the same for every processor. Never a card number, a token or a processor's own message in the log.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using CodeBase;
+
+namespace OpenPmsDentalBusiness.VendorDirect {
+	///<summary>A card transaction without a known result.</summary>
+	public sealed class CardChargeDoubt {
+		///<summary>As staff know it: PayConnect, PaySimple, X-Charge, Global Payments V1.</summary>
+		public string Processor { get; }
+		///<summary>What was asked: sale, authorization, refund, void.</summary>
+		public string Transaction { get; }
+		public decimal Amount { get; }
+		///<summary>The terminal, or the computer it is on; "" without one.</summary>
+		public string Terminal { get; }
+		///<summary>What the processor can find it by, with its kind: "invoice number OPMS-1"; "" when there is nothing.</summary>
+		public string Reference { get; }
+		///<summary>The words the processor's window has for it, for staff only; may be "".</summary>
+		public string Message { get; }
+
+		public CardChargeDoubt(string processor,string transaction,decimal amount,string? terminal,string? reference,string? message) {
+			Processor=processor;
+			Transaction=transaction;
+			Amount=amount;
+			Terminal=terminal??"";
+			Reference=reference??"";
+			Message=message??"";
+		}
+
+		///<summary>For the Audit Trail and the payment's note: processor, amount, terminal and reference.</summary>
+		public string GetLogText() {
+			List<string> listParts=new List<string> { Processor+" gave no result for a card "+Transaction+" of "+Amount.ToString("c") };
+			if(Terminal!="") {
+				listParts.Add("terminal "+Terminal);
+			}
+			if(Reference!="") {
+				listParts.Add(Reference);
+			}
+			return string.Join(", ",listParts)+". It may or may not have gone through.";
+		}
+
+		///<summary>What staff read when it happens.</summary>
+		public string GetUserText() {
+			string text=Message=="" ? GetLogText() : Message;
+			return text+"\r\n\r\n"+Lans.g("CardChargeDoubt","Check with")+" "+Processor+" "+Lans.g("CardChargeDoubt","before you run the card again. If it went through, save this payment. "
+				+"If it did not, close this window without saving.");
+		}
+
+		///<summary>The question before another card transaction in the same window.</summary>
+		public string GetAskAgainText() {
+			return GetLogText()+"\r\n\r\n"+Lans.g("CardChargeDoubt","The card may be charged twice. Did you check with")+" "+Processor
+				+", "+Lans.g("CardChargeDoubt","and do you want to run a card again?");
+		}
+	}
+
+	///<summary>What PayConnect charged: its answer to the charge, and its status read afterwards when that could be read.</summary>
+	public sealed class PayConnect2Charge {
+		public string CardLast4 { get; private set; }="";
+		public decimal Amount { get; private set; }
+		public decimal AmountSurcharged { get; private set; }
+
+		///<summary>From the status when there is one, else from an approved answer: an approval stays one when only the status that follows it cannot be read. Null when neither says
+		///what happened.</summary>
+		public static PayConnect2Charge? Get(PayConnectResponse payConnectResponse,PayConnect2.PayConnect2Response? payConnect2ResponseStatus) {
+			PayConnect2.GetStatusResponse? getStatusResponse=payConnect2ResponseStatus==null || payConnect2ResponseStatus.ResponseType==PayConnect2.ResponseType.Error
+				? null : payConnect2ResponseStatus.GetStatusResponse;
+			if(getStatusResponse!=null) {
+				return new PayConnect2Charge {
+					CardLast4=getStatusResponse.PaymentMethod?.CardPaymentMethod?.CardLast4Digits??"",
+					Amount=(decimal)getStatusResponse.Amount/100,
+					AmountSurcharged=(decimal)getStatusResponse.AmountSurcharged/100,
+				};
+			}
+			if(payConnectResponse.StatusCode!="0") {
+				return null;
+			}
+			return new PayConnect2Charge { CardLast4=payConnectResponse.CardNumber??"",Amount=payConnectResponse.Amount,AmountSurcharged=payConnectResponse.AmountSurcharged };
+		}
+	}
+
+	///<summary>The transaction to void when the payment window closes after a charge, read from what the processor answered.</summary>
+	public sealed class CardTransactionToVoid {
+		///<summary>PayConnect's reference number.</summary>
+		public string RefNum { get; private set; }="";
+		///<summary>X-Charge's or Global Payments V1's transaction number.</summary>
+		public string TransactionId { get; private set; }="";
+		public string PaySimplePaymentId { get; private set; }="";
+		public string Amount { get; private set; }="";
+		public bool IsDebit { get; private set; }
+		public bool IsEdgeExpress { get; private set; }
+
+		///<summary>answer is the note the processor's answer makes, before staff can edit it. labelPaySimple is its line's label in the user's language.</summary>
+		public static CardTransactionToVoid Parse(string? answer,string labelPaySimple) {
+			CardTransactionToVoid cardTransactionToVoid=new CardTransactionToVoid();
+			foreach(string line in (answer??"").Replace("\r\n","\n").Replace("\r","\n").Split('\n',StringSplitOptions.RemoveEmptyEntries)) {
+				if(line.StartsWith("Amount: ",StringComparison.Ordinal)) {
+					cardTransactionToVoid.Amount=line.Substring(8);
+				}
+				if(line.StartsWith("Ref Number: ",StringComparison.Ordinal)) {
+					cardTransactionToVoid.RefNum=line.Substring(12);
+				}
+				if(line.StartsWith("XCTRANSACTIONID=",StringComparison.Ordinal)) {
+					cardTransactionToVoid.TransactionId=line.Substring(16);
+				}
+				foreach(string label in new[] { "TRANSACTIONID: ","Transaction ID: " }) {//Global Payments V1: the terminal's, the web page's
+					if(line.StartsWith(label,StringComparison.Ordinal)) {
+						cardTransactionToVoid.TransactionId=line.Substring(label.Length);
+						cardTransactionToVoid.IsEdgeExpress=true;
+					}
+				}
+				if(line.StartsWith("APPROVEDAMOUNT=",StringComparison.Ordinal)) {
+					cardTransactionToVoid.Amount=line.Substring(15);
+				}
+				if(line=="TYPE=Debit Purchase") {
+					cardTransactionToVoid.IsDebit=true;
+				}
+				if(line.StartsWith(labelPaySimple,StringComparison.Ordinal) && line.Contains(':')) {
+					cardTransactionToVoid.PaySimplePaymentId=line.Split(':')[1].Trim();
+				}
+			}
+			return cardTransactionToVoid;
+		}
+	}
+
+	///<summary>What X-Charge says about a card it was asked to forget or a transaction it was asked to void.</summary>
+	public static class XChargeAnswer {
+		///<summary>True when the lines of a result file say the card is gone from X-Charge: done, or never there. No clear answer is not one.</summary>
+		public static bool IsAliasGone(IEnumerable<string> listLines) {
+			foreach(string line in listLines) {
+				if(line=="RESULT=SUCCESS" || (line.StartsWith("DESCRIPTION",StringComparison.Ordinal) && line.Contains("Alias does not exist"))) {
+					return true;
+				}
+			}
+			return false;
+		}
+	}
+}

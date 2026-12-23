@@ -460,6 +460,7 @@ namespace OpenPmsDentalBusiness{
 		/// <summary>Inserts and returns a Payment object that returns the payment passed in specifically for XWeb. Optionally set a credit card processing company needs specific values for returning payments.</summary>
 		public static Payment InsertReturnXWebPayment(Payment payment,string payNote,double payAmt,ProcessStat processStat=ProcessStat.OfficeProcessed) {
 			Payment paymentReturn=payment.Clone();
+			paymentReturn.DepositNum=0;//The original's deposit is made already; this one goes on one of its own.
 			bool isPartial=false;
 			if(payAmt!=0) {
 				isPartial=!CompareDouble.IsEqual(Math.Abs(paymentReturn.PayAmt),Math.Abs(payAmt));
@@ -504,12 +505,10 @@ namespace OpenPmsDentalBusiness{
 		/// <summary>Inserts and returns a Payment object that voids the payment passed in. Optionally set a custom payAmt when the credit card processing company needs specific values for voiding payments.</summary>
 		public static Payment InsertVoidPayment(Payment payment,List<PaySplit> listPaySplits,string receipt,string payNote,CreditCardSource creditCardSource,ProcessStat processStat=ProcessStat.OfficeProcessed,double payAmt=0) {
 			Payment paymentVoid=payment.Clone();
-			if(payAmt!=0) {
-				paymentVoid.PayAmt=payAmt;
-			}
-			if(paymentVoid.PayAmt>0) {//User passed us original amount, negate. Voids are always negative.
-				paymentVoid.PayAmt*=-1;//The negated amount of the original payment
-			}
+			paymentVoid.DepositNum=0;//The original's deposit is made already; this one goes on one of its own.
+			//The opposite of the original, so that the two add up to what was not voided: a voided refund (a negative payment) is positive.
+			double amtVoided=Math.Abs(payAmt!=0 ? payAmt : payment.PayAmt);
+			paymentVoid.PayAmt=payment.PayAmt<0 ? amtVoided : -amtVoided;
 			paymentVoid.Receipt=receipt;
 			paymentVoid.PayNote=payNote;
 			if(paymentVoid.PayNote!="") {
@@ -519,16 +518,40 @@ namespace OpenPmsDentalBusiness{
 			paymentVoid.ProcessStatus=processStat;
 			paymentVoid.IsCcCompleted=true;
 			paymentVoid.PayNum=Payments.Insert(paymentVoid);
-			List<PaySplit> listClonedPaySplits=new List<PaySplit>();
-			foreach(PaySplit paySplit in listPaySplits) {
-				PaySplit paySplitCopy=paySplit.Copy();
-				paySplitCopy.SplitAmt*=-1;
-				paySplitCopy.PayNum=paymentVoid.PayNum;
-				paySplitCopy.DatePay=paymentVoid.PayDate;
-				listClonedPaySplits.Add(paySplitCopy);
+			List<PaySplit> listClonedPaySplits=GetSplitsForVoid(listPaySplits,paymentVoid.PayAmt);
+			for(int i=0;i<listClonedPaySplits.Count;i++) {
+				listClonedPaySplits[i].PayNum=paymentVoid.PayNum;
+				listClonedPaySplits[i].DatePay=paymentVoid.PayDate;
 			}
 			PaySplits.InsertMany(listClonedPaySplits);
 			return paymentVoid;
+		}
+
+		///<summary>BUGS-LEDGER: the splits of a void: the original's with the opposite sign, adding up to amtVoid. A void of part takes the splits in their order until it is used up, as a
+		///return does; when that cannot be (splits of both signs, or more voided than the splits hold), the last split takes the difference.</summary>
+		public static List<PaySplit> GetSplitsForVoid(List<PaySplit> listPaySplits,double amtVoid) {
+			Meth.NoCheckMiddleTierRole();
+			List<PaySplit> listPaySplitsVoid=new List<PaySplit>();
+			bool isPart=CompareDouble.IsLessThan(Math.Abs(amtVoid),Math.Abs(listPaySplits.Sum(x => x.SplitAmt))) && !listPaySplits.Any(x => x.SplitAmt*amtVoid>0);
+			double amtRemaining=Math.Abs(amtVoid);
+			for(int i=0;i<listPaySplits.Count;i++) {
+				if(isPart && CompareDouble.IsLessThanOrEqualToZero(amtRemaining)) {
+					break;
+				}
+				PaySplit paySplit=listPaySplits[i].Copy();
+				paySplit.SplitAmt*=-1;
+				if(isPart) {
+					double amtSplit=Math.Min(Math.Abs(paySplit.SplitAmt),amtRemaining);
+					paySplit.SplitAmt=amtVoid<0 ? -amtSplit : amtSplit;
+					amtRemaining=Math.Round(amtRemaining-amtSplit,2);
+				}
+				listPaySplitsVoid.Add(paySplit);
+			}
+			double amtDifference=Math.Round(amtVoid-listPaySplitsVoid.Sum(x => x.SplitAmt),2);
+			if(listPaySplitsVoid.Count>0 && !CompareDouble.IsZero(amtDifference)) {
+				listPaySplitsVoid[listPaySplitsVoid.Count-1].SplitAmt+=amtDifference;
+			}
+			return listPaySplitsVoid;
 		}
 
 		/// <summary>Populates a new payment with a negative paysplit for each paysplit in the payment passed in. Returns a list of negative paysplits and updates paymentRefund. Used to make refunds.</summary>
@@ -595,6 +618,19 @@ namespace OpenPmsDentalBusiness{
 				string command="UPDATE payment SET DepositNum="+POut.Long(pay.DepositNum)+" WHERE PayNum = "+POut.Long(pay.PayNum);
 				Db.NonQ(command);
 			}
+		}
+
+		///<summary>BUGS-LEDGER: puts the payments on the deposit, and writes nothing else of them. One that is on another deposit by now stays there.</summary>
+		public static void AttachToDeposit(List<long> listPayNums,long depositNum) {
+			if(listPayNums.IsNullOrEmpty()) {
+				return;
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayNums,depositNum);
+				return;
+			}
+			Db.NonQ("UPDATE payment SET DepositNum="+POut.Long(depositNum)+" WHERE DepositNum IN(0,"+POut.Long(depositNum)+") AND PayNum IN("
+				+string.Join(",",listPayNums.Select(x => POut.Long(x)))+")");
 		}
 
 		///<summary>Updates a payment based upon the comparison of an old one versus a new one, ensuring less modification.</summary>
@@ -1010,7 +1046,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			string clinicAbbrNew=Clinics.GetAbbr(paymentNew.ClinicNum);
 			if(isNew) {
-				secLogText=$"Payment created for {Patients.GetLim(paymentNew.PatNum).GetNameLF()} with payment type '"+
+				secLogText=$"Payment created for {RecordReferenceText.Of(RecordKind.Patient,paymentNew.PatNum)} with payment type '"+
 					GetPaymentTypeDesc(paymentNew,listPayTypes)+"'";
 				if(!string.IsNullOrEmpty(clinicAbbrNew)) {
 					secLogText+=$", clinic '{clinicAbbrNew}'";
@@ -1018,7 +1054,7 @@ namespace OpenPmsDentalBusiness{
 				secLogText+=$", amount '{paymentNew.PayAmt.ToStringNetFx("c")}'";
 			}
 			else {
-				secLogText=$"Payment edited for {Patients.GetLim(paymentNew.PatNum).GetNameLF()}";
+				secLogText=$"Payment edited for {RecordReferenceText.Of(RecordKind.Patient,paymentNew.PatNum)}";
 				secLogText+=SecurityLogEntryTextHelper(paymentNew.PayAmt.ToStringNetFx("c"),paymentOld.PayAmt.ToStringNetFx("c"),"amount");
 				secLogText+=SecurityLogEntryTextHelper(clinicAbbrNew,Clinics.GetAbbr(paymentOld.ClinicNum),"clinic");
 				secLogText+=SecurityLogEntryTextHelper(paymentNew.PayDate.ToShortDateString(),paymentOld.PayDate.ToShortDateString(),"payment date");

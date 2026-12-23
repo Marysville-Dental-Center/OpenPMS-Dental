@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDental {
 	public partial class FormCreditCardEdit:FormODBase {
@@ -519,6 +520,7 @@ namespace OpenPmsDental {
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(CreditCardCur.IsNew) {
 				DialogResult=DialogResult.Cancel;
+				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to delete this credit card?")) {
 				return;
@@ -568,7 +570,9 @@ namespace OpenPmsDental {
 					}
 				}
 				else {
-					DeleteXChargeAlias();
+					if(!DeleteXChargeAlias()) {
+						return;
+					}
 				}				
 			}
 			#endregion
@@ -579,19 +583,21 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 		
-		private void DeleteXChargeAlias() {
+		///<summary>Deletes the card from X-Charge. Returns false when X-Charge refused or gave no clear answer: the card then stays here too. Where X-Charge is not set up any more, or not
+		///on this computer, the user is told and the card can still be deleted here.</summary>
+		private bool DeleteXChargeAlias() {
 			Program program=Programs.GetCur(ProgramName.Xcharge);
 			string path=Programs.GetProgramPath(program);
 			if(program==null) {
 				MsgBox.Show(this,"X-Charge entry is missing from the database.");//should never happen
-				return;
+				return true;
 			}
 			if(!program.Enabled) {
 				if(Security.IsAuthorized(EnumPermType.Setup)) {
 					using FormXchargeSetup formXchargeSetup=new FormXchargeSetup();
 					formXchargeSetup.ShowDialog();
 				}
-				return;
+				return true;
 			}
 			if(!File.Exists(path)) {
 				MsgBox.Show(this,"Path is not valid.");
@@ -599,7 +605,7 @@ namespace OpenPmsDental {
 					using FormXchargeSetup formXchargeSetup=new FormXchargeSetup();
 					formXchargeSetup.ShowDialog();
 				}
-				return;
+				return true;
 			}
 			ProcessStartInfo processStartInfo=new ProcessStartInfo(path);
 			processStartInfo.UseShellExecute=true;//Through the shell, the .NET Framework default (the .NET default is false).
@@ -610,7 +616,7 @@ namespace OpenPmsDental {
 			catch {
 				MsgBox.Show(this,"Could not delete XResult.txt file.  It may be in use by another program, flagged as read-only, or you might not have "
 					+"sufficient permissions.");
-				return;
+				return true;
 			}
 			string xUsername=ProgramProperties.GetPropVal(program.ProgramNum,"Username",Clinics.ClinicNum);
 			string xPassword=CodeBase.MiscUtils.Decrypt(ProgramProperties.GetPropVal(program.ProgramNum,"Password",Clinics.ClinicNum));
@@ -629,26 +635,20 @@ namespace OpenPmsDental {
 			process.WaitForExit();
 			Thread.Sleep(200);//Wait 2/10 second to give time for file to be created.
 			Cursor=Cursors.Default;
-			string line="";
-			using TextReader textReader = new StreamReader(resultFile);
+			List<string> listLines;
 			try {
-				line=textReader.ReadLine();
+				listLines=File.ReadAllLines(resultFile).ToList();
 			}
-			catch {
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
 				MsgBox.Show(this,"Could not read XResult.txt file.  It may be in use by another program, flagged as read-only, or you might not have "
 					+"sufficient permissions.");
-				return;
+				return false;
 			}
-			while(line!=null) {
-				if(line=="RESULT=SUCCESS") {
-					break;
-				}
-				if(line.StartsWith("DESCRIPTION") && !line.Contains("Alias does not exist")) {//If token doesn't exist in X-Charge, still delete from OD
-					MsgBox.Show(this,"There was a problem deleting this card within X-Charge.  Please try again.");
-					return;//Don't delete the card from OD
-				}
-				line=textReader.ReadLine(); //We've already read the file once, so subsequent ReadLines shouldn't cause issues.
+			if(!XChargeAnswer.IsAliasGone(listLines)) {
+				MsgBox.Show(this,"There was a problem deleting this card within X-Charge.  Please try again.");
+				return false;
 			}
+			return true;
 		}
 
 		///<summary>Deletes the PaySimple token if there is one. Returns false if deleting the token failed.</summary>

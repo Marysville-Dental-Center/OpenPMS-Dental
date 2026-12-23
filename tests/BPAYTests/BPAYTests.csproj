@@ -19,6 +19,10 @@
     <Compile Include="..\ForkMigrationTests\TestDb.cs">
       <Link>TestDb.cs</Link>
     </Compile>
+    <!-- BUGS-LEDGER: answers the card processors' requests from a script; nothing reaches the network. -->
+    <Compile Include="..\VendorDirectTests\Shared\FakeHttpHandler.cs">
+      <Link>FakeHttpHandler.cs</Link>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

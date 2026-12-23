@@ -165,7 +165,7 @@ namespace OpenPmsDentalBusiness{
 				stringBuilder.AppendLine($"Zip changed from: {creditCardOld.Zip} to {creditCardNew.Zip}.");
 			}
 			if(creditCardNew.XChargeToken != creditCardOld.XChargeToken) {
-				stringBuilder.AppendLine($"XChargeToken changed from: {creditCardOld.XChargeToken} to {creditCardNew.XChargeToken}.");
+				stringBuilder.AppendLine("XChargeToken changed.");//never the token itself: it charges the card
 			}
 			if(creditCardNew.CCNumberMasked != creditCardOld.CCNumberMasked) {
 				stringBuilder.AppendLine($"CCNumberMasked changed from: {creditCardOld.CCNumberMasked} to {creditCardNew.CCNumberMasked}.");
@@ -192,7 +192,7 @@ namespace OpenPmsDentalBusiness{
 				stringBuilder.AppendLine($"PayPlanNum changed from: {creditCardOld.PayPlanNum} to {creditCardNew.PayPlanNum}.");
 			}
 			if(creditCardNew.PayConnectToken != creditCardOld.PayConnectToken) {
-				stringBuilder.AppendLine($"PayConnectToken changed from: {creditCardOld.PayConnectToken} to {creditCardNew.PayConnectToken}.");
+				stringBuilder.AppendLine("PayConnectToken changed.");
 			}
 			if(creditCardNew.PayConnectTokenExp.Date != creditCardOld.PayConnectTokenExp.Date) {
 				stringBuilder.AppendLine($"PayConnectTokenExp changed from: {creditCardOld.PayConnectTokenExp.Date} to {creditCardNew.PayConnectTokenExp.Date}");
@@ -210,7 +210,7 @@ namespace OpenPmsDentalBusiness{
 				stringBuilder.AppendLine($"ExcludeProcSync changed from: {creditCardOld.ExcludeProcSync} to {creditCardNew.ExcludeProcSync}.");
 			}
 			if(creditCardNew.PaySimpleToken != creditCardOld.PaySimpleToken) { 
-				stringBuilder.AppendLine($"PaySimpleToken changed from: {creditCardOld.PaySimpleToken} to {creditCardNew.PaySimpleToken}.");
+				stringBuilder.AppendLine("PaySimpleToken changed.");
 			}
 			if(creditCardNew.ChargeFrequency != creditCardOld.ChargeFrequency) {
 				string oldFrequency=GetHumanReadableFrequency(creditCardOld.ChargeFrequency);
@@ -780,7 +780,7 @@ namespace OpenPmsDentalBusiness{
 			//This is considered valid and we only want to catch duplicates for different CC numbers
 			//CCNumberMasked only stores 4 digits, so adding the extra data to the select "grouping" allows a more reliable count.
 			int countSameCard=listCreditCards
-				.Select(x => x.CCNumberMasked.Substring(x.CCNumberMasked.Length-4)+x.CCExpiration.ToString("MMYYYYY")+x.CCSource.ToString())
+				.Select(x => x.CCNumberMasked.Substring(x.CCNumberMasked.Length-4)+x.CCExpiration.ToString("MMyyyy",System.Globalization.CultureInfo.InvariantCulture)+x.CCSource.ToString())
 				.Distinct()
 				.Count();
 			return countSameCard;

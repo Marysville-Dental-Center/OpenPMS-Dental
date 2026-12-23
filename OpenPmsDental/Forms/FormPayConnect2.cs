@@ -13,6 +13,7 @@ using Newtonsoft.Json;
 using OpenPmsDental.Bridges;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.PayConnectService;
+using OpenPmsDentalBusiness.VendorDirect;
 using static OpenPmsDentalBusiness.PayConnect2;
 using PayConnectService=OpenPmsDentalBusiness.PayConnectService;
 
@@ -46,6 +47,9 @@ namespace OpenPmsDental {
 		///<summary>True once the current transaction charged the saved card's token. Its response only echoes the cardholder name this program sent,
 		///so it is never saved on the card; any other card (hosted page, terminal) was entered by the cardholder.</summary>
 		private bool _didChargeSavedToken;
+
+		///<summary>BUGS-LEDGER: the transaction of this window whose result is not known, or null. The payment window tells the user and writes the Audit Trail.</summary>
+		public CardChargeDoubt ChargeDoubtOut;
 
 		public FormPayConnect2(long clinicNum,Patient patient,CreditCard creditCard,decimal amount,bool isAddingCard=false) {
 			_clinicNum=clinicNum;
@@ -216,9 +220,8 @@ namespace OpenPmsDental {
 					catch(Exception ex){
 						PayConnect2.LogException("terminal "+PayConnect2.GetOperationName(request.TransType,request.Frequency),_clinicNum,GetPatNumForLog(),
 							request.Amount,request.InvoiceNumber,ex);
-						SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,GetPatNumForLog(),"No response received. PayConnect invoice number: "+request.InvoiceNumber);
-						MessageBox.Show(Lan.g(this,"A payment was initiated but no response was received. The payment may or may not have processed."
-							+" Verify payment with your Credit Card merchant.")+" "+Lan.g(this,"Invoice number")+": "+request.InvoiceNumber,ex.Message);
+						SetChargeDoubt("invoice number "+request.InvoiceNumber,Lan.g(this,"A payment was initiated but no response was received. The payment may or may not have processed."
+							+" Verify payment with your Credit Card merchant.")+" "+Lan.g(this,"Invoice number")+": "+request.InvoiceNumber);
 						return false;
 					}
 					if(progressOD.IsCancelled){
@@ -413,15 +416,11 @@ namespace OpenPmsDental {
 			if(payConnect2Response.Outcome==PayConnectRequestOutcome.SentNoResponse
 				|| payConnect2Response.Outcome==PayConnectRequestOutcome.ResponseUnreadable)
 			{
-				string logText="PayConnect did not answer.";
-				if(payConnect2Response.Outcome==PayConnectRequestOutcome.ResponseUnreadable) {
-					logText="PayConnect answered, but its answer could not be read.";
+				string reference="invoice number "+correlationId;
+				if(string.IsNullOrEmpty(correlationId)) {//a refund or a void
+					reference=textRefNumber.Text=="" ? "" : "reference number "+textRefNumber.Text;
 				}
-				if(!string.IsNullOrEmpty(correlationId)) {
-					logText+=" The transaction was not found in its transaction list. PayConnect invoice number: "+correlationId;
-				}
-				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,GetPatNumForLog(),logText);
-				MsgBox.Show(payConnect2Response.ErrorResponse?.Message??Lan.g(this,"PayConnect did not answer. The payment may or may not have processed."));
+				SetChargeDoubt(reference,payConnect2Response.ErrorResponse?.Message??Lan.g(this,"PayConnect did not answer. The payment may or may not have processed."));
 			}
 			return true;
 		}
@@ -430,15 +429,29 @@ namespace OpenPmsDental {
 		///details are known. Writes the order ID to the security log and warns that the card may have been charged, as CheckOutcome does for a lost
 		///answer.</summary>
 		private void WarnHostedSaleNotFound() {
-			string logText="The PayConnect payment form reported success, but the transaction's status could not be read.";
 			string message=Lan.g(this,"The payment form reported success, but PayConnect's record of the payment could not be read. The card may have been "
 				+"charged. Verify the payment in the PayConnect portal before trying again.");
 			if(!string.IsNullOrEmpty(_embedOrderId)) {
-				logText+=" PayConnect order ID: "+_embedOrderId;
 				message+=" "+Lan.g(this,"Order ID")+": "+_embedOrderId;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,GetPatNumForLog(),logText);
-			MsgBox.Show(message);
+			SetChargeDoubt(string.IsNullOrEmpty(_embedOrderId) ? "" : "order ID "+_embedOrderId,message);
+		}
+
+		///<summary>The payment form charges the card by itself; Save here reads the result. The window doesn't close before that, or the charge would be on no payment.</summary>
+		protected override void OnFormClosing(FormClosingEventArgs e) {
+			if(e.CloseReason==CloseReason.UserClosing && DialogResult!=DialogResult.OK && _didHostedFormSucceed && !_isAddingCard && ChargeDoubtOut==null) {
+				e.Cancel=true;
+				DialogResult=DialogResult.None;
+				MsgBox.Show(this,"The payment form has charged the card. Click Save to put it on the payment.");
+				return;
+			}
+			base.OnFormClosing(e);
+		}
+
+		private void SetChargeDoubt(string reference,string message) {
+			string transaction=radioRefund.Checked ? "refund" : radioVoid.Checked ? "void" : radioAuthorization.Checked ? "authorization" : "sale";
+			string terminal=radioTerminal.Checked && comboTerminal.SelectedItem!=null ? ((PayTerminal)comboTerminal.SelectedItem).TerminalID : "";
+			ChargeDoubtOut=new CardChargeDoubt("PayConnect",transaction,(decimal)textAmount.Value,terminal,reference,message);
 		}
 
 		private long GetPatNumForLog() {
@@ -730,6 +743,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!ProcessTransaction()) {
+				if(ChargeDoubtOut!=null) {
+					DialogResult=DialogResult.OK;//the payment window goes on with it
+				}
 				return;
 			}
 			if(TransType==transType.SALE || TransType==transType.AUTH) {

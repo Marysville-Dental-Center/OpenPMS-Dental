@@ -523,7 +523,7 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		public static string GetSecurityLogMsgDelete(PaySplit paySplit,Payment payment=null) {
-			return $"Paysplit deleted for: {Patients.GetLim(paySplit.PatNum).GetNameLF()}, {paySplit.SplitAmt.ToStringNetFx("c")}, with payment type "
+			return $"Paysplit deleted for: {RecordReferenceText.Of(RecordKind.Patient,paySplit.PatNum)}, {paySplit.SplitAmt.ToStringNetFx("c")}, with payment type "
 				+$"'{Payments.GetPaymentTypeDesc(payment??Payments.GetPayment(paySplit.PayNum))}'";
 		}
 
