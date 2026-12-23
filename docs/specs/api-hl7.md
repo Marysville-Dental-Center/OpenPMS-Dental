@@ -192,7 +192,7 @@ The verdicts are those of [api-migration.md](api-migration.md#8-checks): a bug o
 | 1 | A message that failed is read again; the program takes the second copy for one it had | BUG 1 |
 | 2 | A message is taken whole or not at all | BUG 2 |
 | 3 | What could not be taken is told to staff; the program writes it to the Windows log | BUG 3 |
-| 4 | An empty field leaves what is stored | OWNER 1 (bug 4) |
+| 4 | An empty field leaves what is stored | the owner's: "Keep ours" (section 10, 1; bug 4) |
 | 5 | Escapes, accents, several messages in one block, a message without a time, a segment before the appointment's: read right | BUGS 5, 6, 7, 8, 9 |
 | 6 | A user in the Audit Trail and in the appointment's history, where there was none | same rows, now with a user (4.3) |
 | 7 | An appointment is written once, with all segments, not once for each: one history row | same result; accepted in [api-appointments.md](api-appointments.md) (one row for each operation) |
@@ -201,7 +201,7 @@ The verdicts are those of [api-migration.md](api-migration.md#8-checks): a bug o
 | 10 | Changes made on the website, the tablet and by jobs are sent too | to close by the API (step 2): the program has no such writers |
 | 11 | Procedure codes of any CDT year | BUG 11 |
 | 12 | The older eClinicalWorks messages get a row in HL7 Messages | same records; staff can see them |
-| 13 | A lab result whose name or birth date is not that of the patient with its number | OWNER 2 |
+| 13 | A lab result whose name or birth date is not that of the patient with its number | no difference: into the chart of the patient with the number, as the program (the owner's, section 10, 2) |
 | 14 | Guarantors, the provider's log line, short segments, tooth ranges and surfaces, length under five minutes, future dates, a PR1's estimate | decided in the areas' designs: [patients](api-patients.md) bugs 35, 36, 41; [procedures](api-procedures.md) 10, 23, 28, 29; [appointments](api-appointments.md) 33 |
 
 Kept on purpose: an SIU without a provider sets the patient's primary one; no overlap or double booking check; a cancelled appointment keeps its procedures; the practice's default provider and billing type for new
@@ -209,7 +209,7 @@ patients; how a patient is found; races and marital states by the same words; no
 
 ## 8. Bugs found
 
-All read in the code. **All are fixed in the API** and not in the program, whose readers and writers are replaced and in no release. **D** marks those that lose or falsify data.
+All read in the code. **All are fixed in the API** and, but for 8, not in the program, whose readers and writers are replaced and in no release. **D** marks those that lose or falsify data.
 
 1. **D** Parser:30-36 with `DI/HL7Msgs.cs:164`: a message counts as "already in the db" also when the stored one **failed** (`GetOneExisting` asks for the text alone). So the next try, five seconds later in a folder,
    returns without doing anything; `S/ServiceHL7.cs:538` then deletes the file, and over TCP the sender gets "accepted" (801). Any passing error, such as a database restart, loses the message for good.
@@ -218,14 +218,14 @@ All read in the code. **All are fixed in the API** and not in the program, whose
 3. **D** Parser:747-775, 1349-1375, 1731-1863, 1990-2030: an allergy, medication, procedure or problem that is not taken is written to the Windows log of the service's computer, while the message is stored as
    processed without a note. Nobody at the practice learns that clinical information is missing.
 4. **D** Parser:1417-1575 and `B/HL7old/EcwSegmentPID.cs:29-58`: a field the message leaves empty clears the stored one (address, birth date, gender, SSN, work phone, fee schedule). In HL7 an empty field means
-   "not said", and `""` means "delete"; `""` is stored as two quotation marks. Question 1.
+   "not said", and `""` means "delete"; `""` is stored as two quotation marks. Rule: an empty field keeps what is stored, `""` clears it (section 10, 1).
 5. **D** `B/HL7/ComponentHL7.cs:25`: the escapes of HL7 are read as letters: `Smith \T\ Sons` (an ampersand) becomes `Smith T Sons`; the same for `\F\`, `\S\`, `\R\`, `\E\`. Outgoing (`B/HL7/FieldConstructor.cs:812`,
    `gConcat`) nothing is escaped but line ends, so a `|`, `^`, `&` or `~` in a name or note moves everything after it into other fields.
 6. **D** `S/ServiceHL7.cs:700-703`: TCP text is decoded in blocks of 256 bytes. An accented letter adds a NUL character for each extra byte and is broken when it lies across two blocks; in the last block the end mark is not found, and
    the message is never complete. Outgoing TCP is sent as ASCII (970): accented letters become `?`.
 7. **D** `S/ServiceHL7.cs:713-735`: two messages that arrive in one block are read as one. The second is not stored, and its allergies, procedures and problems (repeating segments, Parser:433) go to the first
    message's patient.
-8. **D** Parser:2286 and `B/HL7old/EcwSIU.cs:59`: a message whose start time is missing or not readable sets the appointment to the year 1; it disappears from the schedule. `importHl7Appointment` keeps the time already.
+8. **D** Parser:2286 and `B/HL7old/EcwSIU.cs:59`: a message whose start time is missing or not readable sets the appointment to the year 1; it disappears from the schedule. `importHl7Appointment` keeps the time already. **Fixed in the program too** ([MA-ROUTE-APPT](../port-notes/MA-ROUTE-APPT.md)): the appointment keeps its time, and a new one without a time is refused.
 9. Parser:342-347: the appointment's number is looked for in the segment at the definition's **position**, not in the one named SCH or ARQ. With another segment before it the appointment is not found, the reader
    inserts it again with its number, the database refuses, and the change is lost (bug 1).
 10. **D** `S/ServiceHL7.cs:502`: files are taken in the order the folder lists them, not by time, so an older state can overwrite a newer one. Outgoing: `HL7Msgs.GetOnePending` has no order (16), and the files' names
@@ -260,12 +260,10 @@ Synthetic messages only: fictional patients, 555-01xx phones, example.com addres
 
 ## 10. Questions for the owner
 
-1. **When the other program leaves something empty.** If its message has no address or no birth date for a patient, Open PMS empties ours today. *Recommended:* keep what we have, and clear it only when the message says
-   "delete". The price: a phone number removed over there by sending it empty stays here until someone removes it.
-2. **Lab results under the wrong number.** A lab sends our patient number back with each result. If name or birth date do not match that patient, the result goes into their chart today without a word. *Recommended:* leave
-   it unassigned in Medical Labs and tell staff, so a person picks the patient.
-3. **Practices with HL7 wait.** Until the API exchanges messages itself, a practice that uses HL7 stays on the version before patients and appointments move; the update stops by itself and says why. Everyone else goes ahead.
-   *Recommended:* yes.
-4. **The separate HL7 program goes** once the API does all of its work, older eClinicalWorks and lab results included. *Recommended:* yes; no setup installs it now, and one part less has to be kept running.
+**Answered (owner, 2026-12-23)** ([decision](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)):
+
+1. **When the other program leaves something empty: "Keep ours".** It is cleared only when the message says "delete" (`""`).
+2. **Lab results whose name or birth date do not match the patient with the number: "Into the chart anyway"**, as the program does. Recommended was to leave them for staff to assign.
+3. **The API takes over, and the separate HL7 program goes** once the API does all of its work: **"Yes"**. A practice that exchanges HL7 messages stays on the version before the areas move until then; everyone else goes ahead.
 
 Decided here: one hidden user for the interface; folders on a shared folder; TCP senders named; alerts to everyone, as all of the workflow's (owner, 2026-11-29); limits and intervals are settings with today's values.

@@ -780,7 +780,7 @@ Found while routing (MA-ROUTE-CHART); the ones marked S are right in the API and
    setting, 0 = off), so a computer that stops loses a minute, not an exam.
 
 Decided here: the parts are switched on one by one; family history and the school's requirements need no new permission; same names of problem definitions stay allowed;
-`orthochartlog` gets no operation.
+`orthochartlog` gets no operation (owner, 2026-12-23: "Yes, let it go").
 
 ## 11. Tests to keep or add
 

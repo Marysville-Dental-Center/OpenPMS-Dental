@@ -111,7 +111,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | The import window's line in the Audit Trail | `<field>` with its old and its new value | `Allergy added: <name>` and so on, in a line of its own | to close, 5 |
 | More than 200 allergies, problems or medications in one import; 5,000 medications in one file | imported | refused | to close, 6 |
 | A template's prescription changed again before its window closes (after printing the instructions) | the medication has the last values | the first ones | to close, 7 |
-| `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | decided in the [design](../specs/api-chart-clinical.md#10-questions-for-the-owner) (`orthochartlog` gets no operation) |
+| `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
 | Taking a "not performed" reason off an exam | the link alone changes | the exam's percentile and codes are worked out again too | to close, 8 |
 | Several prescriptions printed at once | `Printed as`, then the changed status | the other way round, in the same second | to close, 9 |
 | Audit Trail, every line | the computer's name; words and dates in the computer's language | the name of the client; English, month/day/year | to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |

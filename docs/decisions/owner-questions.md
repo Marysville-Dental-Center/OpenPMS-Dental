@@ -3754,3 +3754,13 @@ goes on storing it; C, people sign in with their domain (Active Directory) accou
 
 **"We want pairty for area move to API, unless it's a bug in the program"**. It confirms the common rule "A move keeps the program's logic" and makes it a condition: each difference between the routed area and the
 program is a bug of the program, a decision of the owner, or closed before the area is switched on ([api-migration.md](../specs/api-migration.md)).
+
+## HL7 messages, and the orthodontic chart's trace (2026-12-23)
+
+Asked as cards after the design of HL7 messages through the API ([api-hl7.md](../specs/api-hl7.md)) and the routing of the chart ([MA-ROUTE-CHART](../port-notes/MA-ROUTE-CHART.md)).
+
+- **An empty field in another program's message** about a patient: **"Keep ours"**. What Open PMS has is cleared only when the message says "delete".
+- **A lab result whose name or birth date does not match** the patient with the number it names: **"Into the chart anyway"**, as the program does. (Recommended was to leave it unassigned and tell staff.)
+- **The separate HL7 program**, which no setup installs: **"Yes"**, the API takes over its job, and the program is removed once the API does all of it. Practices that exchange such messages stay on the older version until
+  then; all others go ahead.
+- **The Ortho Chart window's own trace** (`OrthoChartLoggingOn`): **"Yes, let it go"** when the chart is saved through the API, which records what it saves. Lines already written stay.
