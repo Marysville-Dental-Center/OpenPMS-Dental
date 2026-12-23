@@ -153,6 +153,19 @@ namespace OpenPmsDentalBusiness{
 			Crud.CommlogCrud.Delete(commlog.CommlogNum);
 		}
 
+		///<summary>The same entry for another patient (the recall list's Commlog button with several patients selected). It is not signed: the signature was
+		///made for the first patient's entry, and would stay valid on the others, since its key does not hold the patient.</summary>
+		public static Commlog GetCopyForPatient(Commlog commlog,long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			Commlog commlogCopy=commlog.Copy();
+			commlogCopy.CommlogNum=0;
+			commlogCopy.IsNew=true;
+			commlogCopy.PatNum=patNum;
+			commlogCopy.Signature="";
+			commlogCopy.SigIsTopaz=false;
+			return commlogCopy;
+		}
+
 		///<summary>Used when printing or emailing recall to make a commlog entry without any display.</summary>
 		public static void InsertForRecallOrReactivation(long patNum,CommItemMode commItemMode,int numberOfReminders,long defNumNewStatus,CommItemTypeAuto commonItemTypeAuto=CommItemTypeAuto.RECALL) {
 			Meth.NoCheckMiddleTierRole();

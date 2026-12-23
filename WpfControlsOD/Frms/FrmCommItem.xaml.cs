@@ -39,6 +39,9 @@ namespace OpenPmsDental {
 		private bool _isStartingUp;
 		private List<Def> _listDefsCommlogTypes;
 		private bool _isUserClosing=true;
+		///<summary>True once Delete in this window deleted the commlog. IsDialogOK is then true, as after a save: a caller that goes on with the commlog
+		///looks here first.</summary>
+		public bool IsDeletedHere { get; private set; }
 		private DispatcherTimer _dispatcherTimerAutoSave;
 
 		public FrmCommItem(Commlog commlog) {
@@ -150,7 +153,9 @@ namespace OpenPmsDental {
 			_commlog.CommDateTime=PIn.DateT(textDateTime.Text);
 			//there may not be a commtype selected.
 			if(listType.SelectedIndex==-1) {
-				_commlog.CommType=0;
+				//A type that is hidden now is not in the list: the entry keeps it.
+				bool isTypeShown=_listDefsCommlogTypes.Exists(x => x.DefNum==_commlogOld.CommType);
+				_commlog.CommType=isTypeShown ? 0 : _commlogOld.CommType;
 			}
 			else {
 				_commlog.CommType=_listDefsCommlogTypes[listType.SelectedIndex].DefNum;
@@ -429,11 +434,19 @@ namespace OpenPmsDental {
 			if(e.EventType!=ODEventType.CommItemSave) {
 				return;
 			}
-			if(e.Tag!=null && e.Tag is string && e.Tag.ToString()=="ShutdownAllWorkstations") {
+			bool isShutdown=e.Tag!=null && e.Tag is string && e.Tag.ToString()=="ShutdownAllWorkstations";
+			if(isShutdown) {
 				_isUserClosing=false;
 			}
-			//save comm item
-			SaveCommItem(false);
+			if(!IsSavedOnClose(isShutdown)) {
+				return;
+			}
+			try {
+				SaveCommItem(false);
+			}
+			catch(Exception ex) {//must not stop the other windows from saving, or the program from closing
+				Logger.WriteError("Commlog "+_commlog.CommlogNum+" was not saved when the program closed: "+ex.GetType().Name,"Commlog");
+			}
 		}
 
 		///<summary>Shows the saved manually label for 1.5 seconds.</summary>
@@ -474,6 +487,7 @@ namespace OpenPmsDental {
 			}
 			try {
 				DeleteCommlog(_commlog);
+				IsDeletedHere=true;
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);//Tell the user what went wrong with deleting the commlog.

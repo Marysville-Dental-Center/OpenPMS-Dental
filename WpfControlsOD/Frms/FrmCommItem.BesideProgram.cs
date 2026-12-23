@@ -38,6 +38,19 @@ namespace OpenPmsDental {
 			return !_commlogShownAtLoad.Compare(commlogShown) || _commlogShownAtLoad.DateTimeEnd!=commlogShown.DateTimeEnd;
 		}
 
+		///<summary>Whether this commlog saves itself when the program closes or logs off. The window that always stays open does (SaveCommItem leaves out a
+		///blank note). Any other only when the program closes without asking (isShutdown: all workstations shut down, or an automatic log off), and only
+		///with unsaved edits that the user may save, or new with a note, typed or not; otherwise it asks for itself as it closes.</summary>
+		public bool IsSavedOnClose(bool isShutdown) {
+			if(!_isLoaded || IsHistoric || !butSave.IsEnabled) {
+				return false;
+			}
+			if(IsPersistent) {
+				return true;
+			}
+			return isShutdown && (HasUnsavedChanges() || (_isNewAtOpen && !string.IsNullOrWhiteSpace(textNote.Text)));
+		}
+
 		///<summary>The Save button: every check it makes, then closes. False when a check refused (the window stays open, its message shown).</summary>
 		public bool SaveAndClose() {
 			if(!butSave.IsEnabled || IsPersistent) {

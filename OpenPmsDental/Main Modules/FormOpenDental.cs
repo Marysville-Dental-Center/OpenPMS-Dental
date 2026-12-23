@@ -7003,12 +7003,13 @@ namespace OpenPmsDental{
 				}
 			}
 			ODEvent.Fire(ODEventType.Shutdown,isForceClose);//just for CC recurring charges
+			if(listFormsOpen.Exists(x => x.Name=="FormCommItem")) {//the name a WPF window's frame gets from FrmCommItem
+				//Once: every open commlog hears it and saves itself when it should (FrmCommItem.IsSavedOnClose).
+				ODEvent.Fire(ODEventType.CommItemSave,isForceClose ? "ShutdownAllWorkstations" : null);
+			}
 			for(int i=0;i<listFormsOpen.Count;i++) {
 				if(listFormsOpen[i].Name=="FormWikiEdit") {
 					ODEvent.Fire(ODEventType.WikiSave);
-				}
-				if(listFormsOpen[i].Name=="FormCommItem") {
-					ODEvent.Fire(ODEventType.CommItemSave, "ShutdownAllWorkstations");
 				}
 				if(listFormsOpen[i].Name=="FormEmailMessageEdit") {
 					ODEvent.Fire(ODEventType.EmailSave);

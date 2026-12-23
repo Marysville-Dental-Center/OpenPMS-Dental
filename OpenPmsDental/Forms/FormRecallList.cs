@@ -1425,13 +1425,12 @@ namespace OpenPmsDental {
 			commlog.IsNew=true;
 			FrmCommItem frmCommItem=new FrmCommItem(commlog);
 			frmCommItem.ShowDialog();
-			if(!frmCommItem.IsDialogOK) {
+			if(!frmCommItem.IsDialogOK || frmCommItem.IsDeletedHere) {//deleted: nothing to repeat for the other patients
 				FillCurGrid();
 				return;
 			}
-			for(int i=1;i<_grid.SelectedIndices.Length;i++) {
-				commlog.PatNum=listPatNums[i];
-				Commlogs.Insert(commlog);
+			for(int i=1;i<listPatNums.Count;i++) {
+				Commlogs.Insert(Commlogs.GetCopyForPatient(commlog,listPatNums[i]));
 			}
 			FillCurGrid();
 		}
