@@ -7,28 +7,32 @@ using System.Text.RegularExpressions;
 using System.Xml.Serialization;
 using OpenPmsDentalBusiness;
 using CodeBase;
-using System.Windows;
 
 namespace OpenPmsDentalBusiness.Eclaims {
 	public class Ramq {
-		///<summary></summary>
-		public static string ErrorMessage="";
-
 		public Ramq() {
 		}
 
-		///<summary>Called from Eclaims and includes multiple claims.</summary>
-		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum) {
+		///<summary>Called from Eclaims and includes multiple claims. LEGACY-SEND: makes the batch's file and returns what to tell staff. It sends nothing:
+		///the upload to RAMQ was never written, and until this release its claims were marked sent all the same. The claims stay as they are. Each gets
+		///its transaction as before, for the sequence numbers in the file and the copy of its text, with a note that says it was not sent.</summary>
+		public static string MakeBatchFile(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum) {
+			string textNotSent=Lans.g("Ramq","These claims were not sent: Open PMS cannot upload claims to RAMQ.")+"\r\n";
+			if(!Directory.Exists(clearinghouseClin.ExportPath)) {
+				return textNotSent+Lans.g("Ramq","Their file could not be saved either. There is no folder")+" "+clearinghouseClin.ExportPath+"\r\n"
+					+Lans.g("Ramq","Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
+			}
 			//STEP 1 - Build XML output.
 			List <DP_RACINDP> listDps=new List<DP_RACINDP>();
 			List <ProcedureCode> listProcCodes=ProcedureCodes.GetAllCodes();
 			List <Etrans> listEtrans=new List<Etrans>();
 			foreach(ClaimSendQueueItem queueItem in queueItems) {
-				Etrans etrans=Etranss.SetClaimSentOrPrinted(queueItem.ClaimNum,queueItem.ClaimStatus,queueItem.PatNum,
-					clearinghouseClin.HqClearinghouseNum,EtransType.Claim_Ramq,batchNum,Security.CurUser.UserNum);
+				Etrans etrans=Etranss.CreateEtransForClaim(queueItem.ClaimNum,queueItem.PatNum,clearinghouseClin.HqClearinghouseNum,EtransType.Claim_Ramq,batchNum,
+					Security.CurUser.UserNum);
+				etrans=Etranss.SetCanadianEtransFields(etrans);//the sequence numbers below: each claim's row is there before the next one's is made
+				Etranss.Insert(etrans);
+				etrans=Etranss.GetEtrans(etrans.EtransNum);//Since the DateTimeTrans is set upon insert, we need to read the record again in order to get the date.
 				listEtrans.Add(etrans);
-				//Now we need to update our cache of claims to reflect the change that took place in the database above in Etranss.SetClaimSentOrPrinted()
-				queueItem.ClaimStatus="S";
 				Claim claim=Claims.GetClaim(queueItem.ClaimNum);
 				Provider provClaimTreat=Providers.GetProv(claim.ProvTreat);
 				DP_RACINDP dp=new DP_RACINDP();
@@ -80,7 +84,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				List <PatPlan> listPatPlans=PatPlans.Refresh(claim.PatNum);
 				PatPlan patPlan=PatPlans.GetByInsSubNum(listPatPlans,insSub.InsSubNum);
-				dp.PERS_ASSU.CAM=patPlan.PatID;
+				dp.PERS_ASSU.CAM=patPlan?.PatID;//LEGACY-SEND: null when the plan was dropped from the patient since; it stopped the batch halfway
 				if(insSub.DateTerm.Year > 1880) {
 					dp.PERS_ASSU.EXPIR_CAM=insSub.DateTerm.ToString("yyMM");
 				}
@@ -158,34 +162,31 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			EtransMessageText etransMsgText=new EtransMessageText();
 			etransMsgText.MessageText=xml;
 			EtransMessageTexts.Insert(etransMsgText);
-			foreach(Etrans etrans in listEtrans) {
-				etrans.EtransMessageTextNum=etransMsgText.EtransMessageTextNum;
-				Etranss.Update(etrans);
-			}
-			if(!Directory.Exists(clearinghouseClin.ExportPath)) { 
-				MessageBox.Show(Lans.g("Ramq","Could not create directory ")+clearinghouseClin.ExportPath+"\r\n"+Lans.g("Ramq","Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
-				return "";
-			}
 			//Step 2 - ZIP XML and save to report path.  The zip file name and file name within the zip file do not matter.
+			string errorFile="";
 			string zipFilePath=CodeBase.ODFileUtils.CreateRandomFile(clearinghouseClin.ExportPath,".zip","claims");
 			try {
 				//The text is stored in the system's default code page, as DotNetZip stored a string entry. DotNetZip was also told to always write
-				//Zip64 headers; System.IO.Compression writes them only when needed, which unzip programs accept. The upload to RAMQ was never written.
+				//Zip64 headers; System.IO.Compression writes them only when needed, which unzip programs accept.
 				ODZip.CreateArchiveFile(zipFilePath,new[] { new KeyValuePair<string,byte[]>("claims"+DateTime.Now.ToString("yyyyMMddHHmmss")+".xml",
 					ODZip.GetDefaultEncodingBytes(xml)) });
 			}
 			catch(Exception ex) {
-				ex.ToString();
+				errorFile=ex.Message;
 				if(File.Exists(zipFilePath)) {
-					try {
-						File.Delete(zipFilePath);
-					}
-					catch(Exception ex2) {
-						ex2.ToString();
-					}
+					ClaimExportFolder.TryDelete(zipFilePath);
 				}
 			}
-			return xml;
+			foreach(Etrans etrans in listEtrans) {
+				etrans.EtransMessageTextNum=etransMsgText.EtransMessageTextNum;
+				etrans.Note="Not sent: Open PMS cannot upload claims to RAMQ. "+(errorFile=="" ? "File: "+Path.GetFileName(zipFilePath) : "No file was saved.");
+				Etranss.Update(etrans);
+			}
+			if(errorFile!="") {
+				return textNotSent+Lans.g("Ramq","Their file could not be saved either:")+" "+errorFile;
+			}
+			return textNotSent+Lans.g("Ramq","Their file was saved, for you to upload:")+" "+zipFilePath+"\r\n"
+				+Lans.g("Ramq","Once it is uploaded, open each claim and set Claim Status to Sent. Until then they stay Waiting to Send.");
 		}
 
 		private static string TidyStr(string str,int maxwidth){
@@ -205,15 +206,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>A procedure or lab amount (MNT): two decimals without the period, padded to 6 digits. 125.5 gives "012550".</summary>
 		public static string GetAmountDigits(double amount) {
 			return ODNumberText.ToStringNoNegativeZero(amount,"F",CultureInfo.InvariantCulture).Replace(".","").PadLeft(6,'0');
-		}
-
-		///<summary>Returns true if the communications were successful, and false if they failed.</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum) {
-			ErrorMessage="Not implemented.";
-			//TODO: Part 2 - Send ZIP file to RAMQ web service.  Upload the ZIP file to
-			//https://www4.prod.ramq.gouv.qc.ca/RFP/RFP_ServSysRemuAct/NM/NMA_RecvrDem/NMA5_GereEchgElctrB2B_svc/ServGereEchgElctrB2B.svc
-			//using HTTPS.  See ClaimConnect.cs for an example.
-			return true;
 		}
 
 		///<summary>Sets the MissingData and Warnings fields on the queueItem as appropriate.</summary>

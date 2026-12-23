@@ -13,6 +13,8 @@ namespace OpenPmsDentalBusiness.Eclaims{
 		private static IFormClaimFormItemEdit FormCFI;
 		private static string[][] DisplayStrings;
 		private static Clearinghouse _clearinghouseClin;
+		///<summary>LEGACY-SEND: why SendBatch returned "", for staff.</summary>
+		public static string ErrorMessage="";
 
 		public delegate string[][] FillRenaissanceDelegate(long claimNum,long patNum,List<ClaimFormItem> listItems);
 
@@ -22,12 +24,25 @@ namespace OpenPmsDentalBusiness.Eclaims{
 		}
 
 		///<summary>Called from Eclaims and includes multiple claims.</summary>
+		///LEGACY-SEND: "" (nothing marked sent) when a claim's file could not be saved, with ErrorMessage; that used to show a message and count as sent. The
+		///batch's files already saved are removed; one that Renaissance's program took meanwhile makes it unknown what went (claimLaunchReport).
 		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,IFormClaimFormItemEdit formCFI,
-			FillRenaissanceDelegate fillRenaissance) 
+			FillRenaissanceDelegate fillRenaissance,ClaimLaunchReport claimLaunchReport=null) 
 		{
+			ErrorMessage="";
+			List<string> listFilesSaved=new List<string>();
 			for(int i=0;i<queueItems.Count;i++) {
 				_clearinghouseClin=clearinghouseClin;
-				if(!CreateClaim(queueItems[i].PatNum,queueItems[i].ClaimNum,batchNum,formCFI,fillRenaissance)) {
+				if(!CreateClaim(queueItems[i].PatNum,queueItems[i].ClaimNum,batchNum,formCFI,fillRenaissance,listFilesSaved)) {
+					bool isAnyTaken=listFilesSaved.Exists(x => !File.Exists(x));
+					listFilesSaved.FindAll(x => File.Exists(x)).ForEach(x => {
+						if(!ClaimExportFolder.TryDelete(x)) {
+							claimLaunchReport?.AddNotice(Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+x);
+						}
+					});
+					if(claimLaunchReport!=null) {
+						claimLaunchReport.IsUnconfirmed=isAnyTaken;
+					}
 					return "";
 				}
 			}
@@ -35,7 +50,10 @@ namespace OpenPmsDentalBusiness.Eclaims{
 		}
 
 		///<summary>Called once for each claim to be created.  For claims with a lot of procedures, this may actually create multiple claims.</summary>
-		public static bool CreateClaim(long patNum,long claimNum,int batchNum,IFormClaimFormItemEdit formCFI,FillRenaissanceDelegate fillRenaissance) {
+		///False when a file could not be saved (ErrorMessage). listFilesSaved gets the files it saved.
+		public static bool CreateClaim(long patNum,long claimNum,int batchNum,IFormClaimFormItemEdit formCFI,FillRenaissanceDelegate fillRenaissance,
+			List<string> listFilesSaved)
+		{
 			//this can be eliminated later after error checking complete:
 			FormCFI=formCFI;
 			FormCFI.FillFieldNames();
@@ -290,8 +308,7 @@ namespace OpenPmsDentalBusiness.Eclaims{
 			Fill(239,"TreatingDentistST");//State Where Procedure Performed - Will accept any text string
 			Fill(240,"TreatingDentistZip");//Zip Code Where Procedure Performed - Expecting 5 digit
 			DisplayStrings=fillRenaissance(claimNum,patNum,items.ToList());
-			SaveFile(batchNum);
-			return true;
+			return SaveFile(batchNum,listFilesSaved);
 		}
 
 		private static void Fill(int index,string fieldName,string formatString){
@@ -315,17 +332,17 @@ namespace OpenPmsDentalBusiness.Eclaims{
 			Fill(index,fieldName,"");
 		}
 
-		private static void SaveFile(int batchNum){
+		private static bool SaveFile(int batchNum,List<string> listFilesSaved){
 			//this actually gets the current batch number since it was already incremented
 			//int batchNum=PIn.PInt(((Pref)PrefC.HList["RenaissanceLastBatchNumber"]).ValueString);
 			for(int i=0;i<DisplayStrings.GetLength(0);i++){//usually 1, but sometimes 2 or 3
 				string uploadPath=_clearinghouseClin.ExportPath;//@"C:\Program Files\Renaissance\dotr\upload\";
 				if(!Directory.Exists(uploadPath)){
-					MessageBox.Show("Error. "+uploadPath+" is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
-					return;
+					ErrorMessage="Error. "+uploadPath+" is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.";
+					return false;
 				}
 				int fileEnd=1;
-				string fileName;
+				string fileName="";
 				try {
 					do{//loop to find the next available filename
 						fileName="C"+batchNum.ToString().PadLeft(3,'0')
@@ -338,11 +355,17 @@ namespace OpenPmsDentalBusiness.Eclaims{
 							sw.WriteLine(ii.ToString().PadLeft(3,'0')+":"+DisplayStrings[i][ii]);
 						}
 					}
+					listFilesSaved.Add(uploadPath+fileName);
 				}
 				catch (Exception ex) {
-					MessageBox.Show(Lans.g("Renaissance","An error occurred while saving this document:")+"\n"+ex.Message);
+					ErrorMessage=Lans.g("Renaissance","An error occurred while saving this document:")+"\n"+ex.Message;
+					if(File.Exists(uploadPath+fileName)) {//cut short: it goes with the batch's others
+						listFilesSaved.Add(uploadPath+fileName);
+					}
+					return false;
 				}
 			}
+			return true;
 		}
 
 		///<summary>Returns a string describing all missing data on this claim.  Claim will not be allowed to be sent electronically unless this string comes back empty.</summary>

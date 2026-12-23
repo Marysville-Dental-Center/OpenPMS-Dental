@@ -489,6 +489,7 @@ namespace OpenPmsDentalBusiness{
 				claimSendQueueItem.SecDateTEdit       =PIn.Date(x.Value["SecDateTEdit"].ToString());
 				return claimSendQueueItem;
 			}).ToArray();
+			Eclaims.UnconfirmedSends.AddWarnings(claimSendQueueItemArray);//LEGACY-SEND: a claim that may have gone out is no ordinary waiting claim
 			return claimSendQueueItemArray;
 		}
 
@@ -545,6 +546,22 @@ namespace OpenPmsDentalBusiness{
 				+"DateSentOrig=(CASE WHEN DateSentOrig='0001-01-01' THEN "+POut.Date(dateT)+" ELSE DateSentOrig END) "
 				+"WHERE ClaimNum = "+POut.Long(claimNum);
 			Db.NonQ(command);
+		}
+
+		///<summary>LEGACY-SEND: the dates of a claim sent again from Edit Claim, once it went: DateSent today, whatever its status, and DateResent when it went as
+		///the original. The window used to save them before the send, so they stayed when it failed.</summary>
+		public static void SetDatesResent(long claimNum,bool isOriginal) {
+			Meth.NoCheckMiddleTierRole();
+			Claim claim=GetClaim(claimNum);
+			if(claim==null) {
+				return;
+			}
+			Claim claimOld=claim.Copy();
+			claim.DateSent=MiscData.GetNowDateTime().Date;
+			if(isOriginal) {
+				claim.DateResent=claim.DateSent;
+			}
+			Update(claim,claimOld);
 		}
 
 		///<summary>Used by the API. Sets the claim status to Sent and updates date fields. </summary>

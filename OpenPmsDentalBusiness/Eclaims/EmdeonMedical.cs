@@ -17,7 +17,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Returns true if the communications were successful, and false if they failed. If they failed, a rollback will happen automatically by deleting the previously created X12 file. The batchnum is supplied for the possible rollback.  Also used for mail retrieval.</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,EnumClaimMedType medType){ //called from Eclaims.cs. Clinic-level clearinghouse passed in.
+		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,EnumClaimMedType medType,ClaimLaunchReport claimLaunchReport=null){ //called from Eclaims.cs. Clinic-level clearinghouse passed in.
+			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
+			ErrorMessage="";
 			string batchFile="";
 			try {
 				if(!Directory.Exists(clearinghouseClin.ExportPath)) {
@@ -41,7 +43,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				ItsSoapClient itsws=new ItsSoapClient();//S3a-6: SoapCaller in place of the generated ITSWS proxy
 				itsws.Url=(isTest?emdeonITSUrlTest:emdeonITSUrl);
-				EmdeonITS.ItsReturn response=itsws.PutFileExt(clearinghouseClin.LoginID,clearinghouseClin.Password,messageType,Path.GetFileName(batchFile),zipFileBytesBase64);
+				EmdeonITS.ItsReturn response;
+				try {
+					response=itsws.PutFileExt(clearinghouseClin.LoginID,clearinghouseClin.Password,messageType,Path.GetFileName(batchFile),zipFileBytesBase64);
+				}
+				catch(Exception ex) {
+					//LEGACY-SEND: a SOAP fault is a refusal. An answer that was lost or could not be read says nothing: Emdeon may have the batch.
+					claimLaunchReport.IsUnconfirmed=!(ex is SoapFaultException) && !ClaimHandOver.IsNotReached(ex);
+					throw;
+				}
 				if(response.ErrorCode!=0) { //Batch submission successful.
 					throw new ODException("Emdeon rejected all claims in the current batch file "+batchFile+". Error number from Emdeon: "+response.ErrorCode+". Error message from Emdeon: "+response.Response);
 				}

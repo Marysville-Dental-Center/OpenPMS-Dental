@@ -650,7 +650,12 @@ namespace OpenPmsDentalBusiness {
 				return "";
 			}
 			if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD) {
-				if(!WebMD.Launch(clearinghouseClin,0,isAutomaticMode,odProgressExtended)) {
+				Eclaims.ClaimLaunchReport claimLaunchReport=new Eclaims.ClaimLaunchReport();
+				bool isRetrieved=WebMD.Launch(clearinghouseClin,0,isAutomaticMode,odProgressExtended,claimLaunchReport);
+				if(claimLaunchReport.Notice!="") {
+					odProgressExtended.UpdateProgress(claimLaunchReport.Notice);
+				}
+				if(!isRetrieved) {
 					return Lans.g("FormClaimReports","Error retrieving.")+"\r\n"+WebMD.ErrorMessage;
 				}
 			}

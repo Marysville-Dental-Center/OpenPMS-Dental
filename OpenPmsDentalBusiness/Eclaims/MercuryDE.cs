@@ -36,34 +36,41 @@ namespace OpenPmsDentalBusiness.Eclaims
 		}
 
 		///<summary>Returns true if the communications were successful, and false if they failed. Both sends and retrieves.</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,IODProgressExtended progress=null) {//called from Eclaims and FormClaimReports.cs. Clinic-level clearinghouse passed in.
+		///LEGACY-SEND: a send uploads this batch's file only. Files of earlier batches are moved aside: their claims stayed Waiting to Send, so uploading
+		///them too sent those claims twice. A failed send's file is removed. claimLaunchReport says when it is not known whether the batch arrived.
+		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,IODProgressExtended progress=null,ClaimLaunchReport claimLaunchReport=null) {//called from Eclaims and FormClaimReports.cs. Clinic-level clearinghouse passed in.
 			progress=progress??new ODProgressExtendedNull();
+			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
 			_clearinghouseClin=clearinghouseClin;
+			ErrorMessage="";
 			//Before this function is called, the X12 file for the current batch has already been generated in
-			//the clearinghouse export folder. The export folder will also contain batch files which have failed
-			//to upload from previous attempts and we must attempt to upload these older batch files again if
-			//there are any.
+			//the clearinghouse export folder.
 			//Step 1: Retrieve reports regarding the existing pending claim statuses.
 			//Step 2: Send new claims in a new batch.
 			bool success=true;
 			//Connect to the MDE SFTP server.
-			SftpSession sftpSession=null;
+			ISftpSession sftpSession=null;
 			progress.UpdateProgress(Lans.g(progress.LanThis,"Contacting web server"),"reports","17%",17);
 			if(progress.IsPauseOrCancel()) {
 				progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
+				ClaimExportFolder.RemoveFailed(clearinghouseClin.ExportPath,batchNum,claimLaunchReport);
 				return false;
 			}
 			try{
-				sftpSession=new SftpSession(remoteHost,22,_clearinghouseClin.LoginID,_clearinghouseClin.Password,SshHostKeys.Store);
+				sftpSession=ClaimHandOver.FuncSftpForTests!=null ? ClaimHandOver.FuncSftpForTests(remoteHost,22)
+					: new SftpSession(remoteHost,22,_clearinghouseClin.LoginID,_clearinghouseClin.Password,SshHostKeys.Store);
 				sftpSession.Connect();
 			}
 			catch(Exception ex){
 				progress.UpdateProgress(Lans.g(progress.LanThis,"Connection Failed"));
 				ErrorMessage=Lans.g("MercuryDE","Connection Failed")+": "+ex.Message;
 				sftpSession?.Dispose();
+				ClaimExportFolder.RemoveFailed(clearinghouseClin.ExportPath,batchNum,claimLaunchReport);
 				return false;
 			}
 			progress.UpdateProgress(Lans.g(progress.LanThis,"Web server contact successful."));
+			bool isRenamed=false;
+			bool isHandedOver=false;//LEGACY-SEND: this batch's file is where the server takes it from, or may be
 			try{
 				//At this point we are connected to the MDE SFTP server.
 				if(batchNum==0){
@@ -105,6 +112,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 						catch(Exception ex) {
 							ErrorMessage=ex.Message;
 							success=false;
+							continue;//LEGACY-SEND: not downloaded, so it stays where it is and is fetched next time. It was moved to the archive all the same.
 						}
 						string archiveFilePath=retrievePath+"Archive/"+getFileName;
 						try{
@@ -120,46 +128,35 @@ namespace OpenPmsDentalBusiness.Eclaims
 					if(!Directory.Exists(clearinghouseClin.ExportPath)){
 							throw new Exception(Lans.g(progress.LanThis,"Clearinghouse export path is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
 					}
+					string pathBatch=Path.Combine(clearinghouseClin.ExportPath,ClaimExportFolder.GetFileName(batchNum));
+					ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,Path.GetFileName(pathBatch),false,claimLaunchReport,DateTime.Now);
+					if(!File.Exists(pathBatch)) {
+						throw new Exception(Lans.g(progress.LanThis,"The file of this batch is not in the export folder:")+" "+pathBatch);
+					}
 					//First upload the batch to the temporary directory.
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Uploading files to temp directory"),"reports","33%",33);
-					if(progress.IsPauseOrCancel()) {
-						progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
-						return false;
-					}
-					string[] files=Directory.GetFiles(clearinghouseClin.ExportPath);
-					for(int i=0;i<files.Length;i++){
-						int percent=(i/files.Length)*100;
-						//We re-use the bar again for importing later, hence the tag.
-						progress.UpdateProgress(Lans.g(progress.LanThis,"Uploading file:")+i+" / "+files.Length,"import",percent+"%",percent);
-						if(progress.IsPauseOrCancel()) {
-							progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
-							return false;
-						}
-						string accountNumber=_clearinghouseClin.ISA08;
-						string dateTimeStr=DateTime.Now.ToString("yyyyMMddhhmmss");
-						string remoteFileName=accountNumber+dateTimeStr+i.ToString().PadLeft(3,'0')+".837D.txt";
-						string remoteTempFilePath="/"+rootFolderName+"/In/837D/Temp/"+remoteFileName;
-						sftpSession.UploadFile(files[i],remoteTempFilePath);
-						//Read, Write and Execute permissions for everyone (octal 777). This appears to cause no effect.
-						sftpSession.ChangePermissions(remoteTempFilePath,777);
-						string remoteFilePath="/"+rootFolderName+"/In/837D/"+remoteFileName;
-						sftpSession.RenameFile(remoteTempFilePath,remoteFilePath);
-						File.Delete(files[i]);//Remove the processed file.
-						float overallpercent=33+(i/files.Length)*17;//33 is starting point. 17 is the amount of bar space we have before our next major spot (50%)
-						progress.UpdateProgress(Lans.g(progress.LanThis,"Uploading files"),"reports",overallpercent.ToStringNetFx()+"%",(int)overallpercent);
-						if(progress.IsPauseOrCancel()) {
-							progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
-							return false;
-						}
-					}
+					string accountNumber=_clearinghouseClin.ISA08;
+					string dateTimeStr=DateTime.Now.ToString("yyyyMMddhhmmss");
+					string remoteFileName=accountNumber+dateTimeStr+"000"+".837D.txt";
+					string remoteTempFilePath="/"+rootFolderName+"/In/837D/Temp/"+remoteFileName;
+					sftpSession.UploadFile(pathBatch,remoteTempFilePath);
+					//Read, Write and Execute permissions for everyone (octal 777). This appears to cause no effect.
+					sftpSession.ChangePermissions(remoteTempFilePath,777);
+					string remoteFilePath="/"+rootFolderName+"/In/837D/"+remoteFileName;
+					isHandedOver=true;//A rename whose answer is lost may have been done.
+					sftpSession.RenameFile(remoteTempFilePath,remoteFilePath);
+					isRenamed=true;
+					ClaimExportFolder.TryDelete(pathBatch);//Remove the processed file. One that stays is moved aside by a later send.
+					progress.UpdateProgress(Lans.g(progress.LanThis,"Uploading files"),"reports","50%",50);
 				}
 			}
 			catch (Exception ex){
-				if(ErrorMessage!="") {
-					ErrorMessage+="\r\n";
-				}
 				ErrorMessage=ex.Message;
-				success=false;
+				success=isRenamed;//the server has the batch, whatever failed after it
+				if(batchNum!=0 && !isRenamed) {
+					claimLaunchReport.IsUnconfirmed=isHandedOver;
+					ClaimExportFolder.RemoveFailed(clearinghouseClin.ExportPath,batchNum,claimLaunchReport);
+				}
 			}
 			finally {
 				//Disconnect from the MDE SFTP server.

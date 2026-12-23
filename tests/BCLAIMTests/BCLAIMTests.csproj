@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalStorage\OpenPmsDentalStorage.csproj" />
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
   </ItemGroup>
 </Project>

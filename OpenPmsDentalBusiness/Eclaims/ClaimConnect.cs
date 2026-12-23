@@ -40,16 +40,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Returns true if the communications were successful, and false if they failed. If they failed, a rollback will happen automatically by deleting the previously created X12 file. The batchnum is supplied for the possible rollback.</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum) {//called from Eclaims.cs. Clinic-level clearinghouse passed in.
+		///LEGACY-SEND: only an upload that DentalXChange confirms (status 0) is a sent one, and nothing that fails after it makes it look unsent. When the
+		///upload's answer is lost or cannot be read, claimLaunchReport says that it is not known. Files of earlier batches in the computer's folder are
+		///moved aside instead of deleted, and no longer stop the batch.
+		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,ClaimLaunchReport claimLaunchReport=null) {//called from Eclaims.cs. Clinic-level clearinghouse passed in.
+			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
+			ErrorMessage="";
+			string filePath=ODFileUtils.CombinePaths(clearinghouseClin.ExportPath??"",ODEnvironment.MachineName);//this computer's upload folder
 			try {
 				//The uploader name is the office's own DentalXChange partner name. Nothing is sent until the office has entered it.
 				DxcPartnerIdentity dxcPartnerIdentity=DxcPartnerIdentity.GetConfiguredOrThrow();
 				//Step 1: Post authentication request:
 				//The version DentalXChange sees is the Open Dental compatibility version (24.3.63), not the release version ("0.0").
 				Version myVersion=ForkVersions.CompatVersion;
-				HttpWebRequest webReq;
-				WebResponse response;
-				StreamReader readStream;
 				string str;
 				string[] responseParams;
 				string status="";
@@ -68,7 +71,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					//Production
 				serverName=Introspection.GetOverride(Introspection.IntrospectionEntity.DentalXChangeDciURL,"https://claimconnect.dentalxchange.com/dci/upload.svl");
 				}
-				webReq=(HttpWebRequest)WebRequest.Create(serverName);
 				string postData=
 					"Function=Auth"//CONSTANT; signifies that this is an authentication request
 					+"&Source=EDI"//CONSTANT; file format
@@ -76,20 +78,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					+"&Password="+HttpUtility.UrlEncode(clearinghouseClin.Password)
 					+"&UploaderName="+HttpUtility.UrlEncode(dxcPartnerIdentity.Client)//The partner name DentalXChange issued to the office
 					+"&UploaderVersion="+myVersion.Major.ToString()+"."+myVersion.Minor.ToString()+"."+Math.Max(myVersion.Build,0).ToString();//eg 24.3.63
-				webReq.KeepAlive=false;
-				webReq.Method="POST";
-				webReq.ContentType="application/x-www-form-urlencoded";
-				webReq.ContentLength=postData.Length;
 				ASCIIEncoding encoding=new ASCIIEncoding();
 				byte[] bytes=encoding.GetBytes(postData);
-				Stream streamOut=webReq.GetRequestStream();
-				streamOut.Write(bytes,0,bytes.Length);
-				streamOut.Close();
-				response=webReq.GetResponse();
+				str=ClaimHandOver.Post(serverName,"application/x-www-form-urlencoded",bytes,isLengthSet:true);
 				//Process the authentication response:
-				readStream=new StreamReader(response.GetResponseStream(),Encoding.ASCII);
-				str=readStream.ReadToEnd();
-				readStream.Close();
 				//MessageBox.Show(str);
 				responseParams=str.Split('&');
 				for(int i = 0;i<responseParams.Length;i++) {
@@ -140,16 +132,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						throw new Exception("No customer contract. "+errormsg);
 				}
 				//Step 2: Post upload request:
-				string filePath = ODFileUtils.CombinePaths(clearinghouseClin.ExportPath, ODEnvironment.MachineName);
-				string[] fileNames=Directory.GetFiles(filePath);
-				if(fileNames.Length>1) {
-					for(int f = 0;f<fileNames.Length;f++) {
-						File.Delete(fileNames[f]);
-					}
-					Directory.Delete(filePath);
-					throw new ApplicationException("A previous batch submission was found in an incomplete state.  You will need to resubmit your most recent batch as well as this batch.  Also check reports to be certain that all expected claims went through.");
+				string fileName=ODFileUtils.CombinePaths(filePath,ClaimExportFolder.GetFileName(batchNum));
+				if(Directory.Exists(filePath)) {
+					ClaimExportFolder.SetAsideEarlier(filePath,Path.GetFileName(fileName),true,claimLaunchReport,DateTime.Now);
 				}
-				string fileName=fileNames[0];
+				if(!File.Exists(fileName)) {
+					throw new ApplicationException(Lans.g("ClaimConnect","The file of this batch is not in the export folder:")+" "+fileName);
+				}
 				string boundary="------------7d13e425b00d0";
 				postData=
 					"--"+boundary+"\r\n"
@@ -175,20 +164,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				//Debug.Write(postData);
 				//MessageBox.Show(postData);
-				webReq=(HttpWebRequest)WebRequest.Create(serverName);
-				webReq.KeepAlive=false;
-				webReq.Method="POST";
-				webReq.ContentType="multipart/form-data; boundary="+boundary;
-				webReq.ContentLength=postData.Length;
 				bytes=encoding.GetBytes(postData);
-				streamOut=webReq.GetRequestStream();
-				streamOut.Write(bytes,0,bytes.Length);
-				streamOut.Close();
-				response=webReq.GetResponse();
+				try {
+					str=ClaimHandOver.Post(serverName,"multipart/form-data; boundary="+boundary,bytes,isLengthSet:true);
+				}
+				catch(Exception ex) {
+					claimLaunchReport.IsUnconfirmed=!ClaimHandOver.IsNotReached(ex);
+					throw;
+				}
+				claimLaunchReport.IsUnconfirmed=true;//It took the upload; what became of it is in the answer.
 				//Process the response
-				readStream=new StreamReader(response.GetResponseStream(),Encoding.ASCII);
-				str=readStream.ReadToEnd();
-				readStream.Close();
 				errormsg="";
 				status="";
 				str=str.Replace("\r\n","");
@@ -217,24 +202,42 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				switch(status) {
 					case "0":
+						claimLaunchReport.IsUnconfirmed=false;
 						break;
 					case "1":
+						claimLaunchReport.IsUnconfirmed=false;
 						throw new Exception("Authentication failure.  Please verify your login ID and password by visiting\r\n"
 							+"Setup | Family/Insurance | Clearinghouses | ClaimConnect.  "
 							+"These values are probably the same as your dentalxchange log in.  Error message: "+errormsg);
 					case "2":
+						claimLaunchReport.IsUnconfirmed=false;
 						throw new Exception("Cannot upload at this time. "+errormsg);
+					default://An empty status counted as sent.
+						throw new Exception("The answer to the upload does not say whether it was taken. "+errormsg);
 				}
 				//delete the uploaded claim and machine specific upload folder.
-				File.Delete(fileName);
-				Directory.Delete(filePath);
+				DeleteUploadFile(filePath,batchNum);
 			}
 			catch(Exception e) {
 				ErrorMessage=e.Message;
-				x837Controller.Rollback(clearinghouseClin,batchNum);
+				ClaimExportFolder.RemoveFailed(filePath,batchNum,claimLaunchReport);
 				return false;
 			}
 			return true;
+		}
+
+		///<summary>After an upload: the batch's file and, when nothing else is in it, the computer's folder. A file that stays is moved aside by a later
+		///send, never sent with it, so nothing that fails here makes the batch look unsent.</summary>
+		private static void DeleteUploadFile(string filePath,int batchNum) {
+			ClaimExportFolder.TryDelete(Path.Combine(filePath,ClaimExportFolder.GetFileName(batchNum)));
+			try {
+				if(!Directory.EnumerateFileSystemEntries(filePath).Any()) {
+					Directory.Delete(filePath);
+				}
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				Logger.WriteLine("ClaimConnect: the upload folder stays: "+ex.GetType().Name,"Eclaims");
+			}
 		}
 
 		private static string GetParam(string paramAndValue) {
@@ -870,13 +873,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(ODBuild.IsDebug()) {
 				service.Url="https://prelive2.dentalxchange.com/dws/DwsService";
 			}
-			List<string> listEraStrings=new List<string>();
+			string path=clearinghouse.ResponsePath;
 			try {
 				Dentalxchange2016.UnProcessedEraResponse response;
 				do {
 					response=service.getUnProcessedEra(cred,request);
-					if(response.Status.code==0 && response.ClaimPaymentAdvice.EdiContent!=null) {
-						listEraStrings.Add(response.ClaimPaymentAdvice.EdiContent);//X12 835 ERA raw content
+					if(response.Status.code==0 && response.ClaimPaymentAdvice?.EdiContent!=null) {//LEGACY-SEND: no payment advice is no error
+						//X12 835 ERA raw content. LEGACY-SEND: written before the next one is asked for. They were all kept in memory until the last one had come,
+						//so a request that failed, or a cancel, lost those already fetched.
+						File.WriteAllText(ODFileUtils.CreateRandomFile(path,".txt"),response.ClaimPaymentAdvice.EdiContent);
 					}
 				} while(response.Status.code==0 && response.ClaimPaymentAdvice!=null && response.ClaimPaymentAdvice.AdditionalEraExists);
 				if(response.Status.code!=0) {//!=Approved
@@ -915,14 +920,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return false;
 			}
 			progress.UpdateProgress(Lans.g(progress.LanThis,"Web server contact successful."));
-			string path=clearinghouse.ResponsePath;
-			progress.UpdateProgress(Lans.g(progress.LanThis,"Writing files"),"reports","40%",40);
-			if(progress.IsPauseOrCancel()) {
-				progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
-				return false;
-			}
-			//write each message to a distinct file in the export path.	
-			listEraStrings.ForEach(x => File.WriteAllText(ODFileUtils.CreateRandomFile(path,".txt"),x));
 			progress.UpdateProgress(Lans.g(progress.LanThis,"Files written successfully."));
 			progress.UpdateProgress(Lans.g(progress.LanThis,"Finalizing"),"reports","50%",50);
 			if(progress.IsPauseOrCancel()) {

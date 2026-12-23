@@ -69,7 +69,7 @@ namespace BINBTests {
 			Assert.AreEqual(2,listMethodInfos.Count);
 			Assert.IsFalse(listMethodInfos.Any(x => x.GetParameters().Any(y => y.ParameterType.Name.Contains("Terminal"))),"SendBatch no longer takes a terminal.");
 			string source=TestPaths.ReadSource("OpenPmsDentalBusiness","Eclaims","Eclaims.cs");
-			int indexSendBatch=source.IndexOf("public static void SendBatch(");
+			int indexSendBatch=source.IndexOf("public static bool SendBatch(");//LEGACY-SEND: it says whether the claims went
 			int indexRefuse=source.IndexOf("if(clearinghouseClin.CommBridge==EclaimsCommBridge.BCBSGA) {",indexSendBatch);
 			int indexSender=source.IndexOf("x837Controller.CanMakeSender(",indexSendBatch);
 			int indexBatchNumber=source.IndexOf("Clearinghouses.GetNextBatchNumber(clearinghouseClin)",indexSendBatch);

@@ -215,6 +215,12 @@ namespace OpenPmsDentalBusiness {
 			if(claim.ClaimStatus!="W") {
 				return PredetCheck.None;//Sent already (another computer, or by hand).
 			}
+			if(!Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()
+				&& Eclaims.UnconfirmedSends.GetForClaims(new List<long> { claimNum }).TryGetValue(claimNum,out DateTime dateTimeTried))
+			{
+				//LEGACY-SEND: nobody knows whether it went. Only a person sends it again.
+				return new PredetCheck(PredetReasons.SEND_FAILED,Eclaims.UnconfirmedSends.GetWarning(dateTimeTried));
+			}
 			long clinicNum=PrefC.HasClinicsEnabled ? claim.ClinicNum : 0;
 			ClaimSendQueueItem? claimSendQueueItem=Claims.GetQueueList(claimNum,0,0).FirstOrDefault();
 			if(claimSendQueueItem==null) {

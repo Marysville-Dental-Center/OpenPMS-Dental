@@ -92,14 +92,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return retVal;
 		}
 
-		public static bool Launch(Clearinghouse clearinghouseClin,string x837message) {
+		public static bool Launch(Clearinghouse clearinghouseClin,string x837message,ClaimLaunchReport claimLaunchReport=null) {
+			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
 			try {
-				HttpWebRequest webReq;
-				WebResponse webResponseXml;
-				webReq=(HttpWebRequest)WebRequest.Create("https://web2.edsedi.com/eds/Transmit_Request");
-				webReq.KeepAlive=false;
-				webReq.Method="POST";
-				webReq.ContentType="text/xml";
 				string postDataXml="<?xml version=\"1.0\" encoding=\"us-ascii\"?>"
 					+"<content>"
 						+"<header>"
@@ -116,19 +111,22 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					+"</content>";
 				ASCIIEncoding encoding=new ASCIIEncoding();
 				byte[] arrayXmlBytes=encoding.GetBytes(postDataXml);
-				Stream streamOut=webReq.GetRequestStream();
-				streamOut.Write(arrayXmlBytes,0,arrayXmlBytes.Length);
-				streamOut.Close();
-				webResponseXml=webReq.GetResponse();
+				string responseXml;
+				try {
+					responseXml=ClaimHandOver.Post("https://web2.edsedi.com/eds/Transmit_Request","text/xml",arrayXmlBytes,isLengthSet:false);
+				}
+				catch(Exception ex) {
+					claimLaunchReport.IsUnconfirmed=!ClaimHandOver.IsNotReached(ex);//LEGACY-SEND: EDS may have taken the claims before the answer was lost
+					throw;
+				}
+				claimLaunchReport.IsUnconfirmed=true;//EDS took the message; what became of it is in the answer
 				//Process the response
-				StreamReader readStream=new StreamReader(webResponseXml.GetResponseStream(),Encoding.ASCII);
-				string responseXml=readStream.ReadToEnd();
-				readStream.Close();
 				XmlDocument xmlDoc=new XmlDocument();
 				xmlDoc.LoadXml(responseXml);
 				XmlNode nodeErrorCode=xmlDoc.SelectSingleNode(@"content/error");
+				claimLaunchReport.IsUnconfirmed=false;
 				if(nodeErrorCode!=null) {
-					ErrorMessage="Error Code: "+nodeErrorCode.SelectSingleNode("code").InnerText+" - "+nodeErrorCode.SelectSingleNode("description").InnerText;
+					ErrorMessage="Error Code: "+nodeErrorCode.SelectSingleNode("code")?.InnerText+" - "+nodeErrorCode.SelectSingleNode("description")?.InnerText;
 					return false;
 				}
 			}

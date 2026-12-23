@@ -7,10 +7,21 @@ using Renci.SshNet;
 using Renci.SshNet.Sftp;
 
 namespace OpenPmsDentalStorage {
+	///<summary>What the clearinghouse transfers use of an SFTP connection (SftpSession), so their tests can stand in a folder for the server.</summary>
+	public interface ISftpSession:IDisposable {
+		void Connect();
+		List<SftpEntry> ListDirectory(string path);
+		byte[] DownloadFile(string remotePath);
+		void UploadFile(string localPath,string remotePath);
+		void RenameFile(string oldPath,string newPath);
+		void DeleteFile(string remotePath);
+		void ChangePermissions(string remotePath,short mode);
+	}
+
 	///<summary>One SFTP connection with a user name and password (SSH.NET), for the clearinghouse transfers (Denti-Cal, Mercury) and the HL7 SFTP
 	///mode, which used SharpSSH before. The host key is checked against the store by SshHostKeyCheck. Synchronous: callers run on a background
 	///thread or a progress window's worker. Dispose disconnects.</summary>
-	public class SftpSession:IDisposable {
+	public class SftpSession:ISftpSession {
 		private readonly SftpClient _sftpClient;
 
 		///<summary>store: the host keys the server's key is checked against (in the program, SshHostKeys.Store). connectTimeout: for connecting and

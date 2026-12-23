@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -17,10 +18,18 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Used for both sending claims and receiving reports.  Set isSilent to true to hide the cmd window popup.
 		///Returns true if the communications were successful, and false if they failed.  If they failed, a rollback will happen automatically by 
 		///deleting the previously created X12 file.  The batchnum is supplied for the possible rollback.  Also used for mail retrieval.</summary>
-		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,bool isSilent=false,IODProgressExtended progress=null) {
+		///LEGACY-SEND: its program uploads every file of the export folder, so files of earlier batches are moved aside first, for a retrieval too. Its
+		///exit code is read: anything but 0 says that it did not finish as it should, and then it is not known whether the batch arrived
+		///(claimLaunchReport). What fails after a good end (cleaning up) no longer makes a sent batch look unsent.
+		public static bool Launch(Clearinghouse clearinghouseClin,int batchNum,bool isSilent=false,IODProgressExtended progress=null,
+			ClaimLaunchReport claimLaunchReport=null)
+		{
 			//called from Eclaims and FormClaimReports.cs. Clinic-level clearinghouse passed in.
 			progress=progress??new ODProgressExtendedNull();
+			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
+			ErrorMessage="";
 			string arguments="";
+			bool isSent=false;//this batch, by the program's own account
 			try {
 				if(!File.Exists(clearinghouseClin.ClientProgram)) {
 					throw new Exception(Lans.g(progress.LanThis,"The ChangeHealthcare program (WebMD) is not installed at the expected path. Go to Setup, Family/Insurance, Clearinghouses, and double-click ") + clearinghouseClin.Description + Lans.g("Eclaims"," to confirm the Launch Client Program path."));
@@ -38,8 +47,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 								 //because there is only one vendor number for OD for now.
 					+clearinghouseClin.LoginID+" "
 					+clearinghouseClin.Password;
+				string nameBatch=(batchNum==0 ? "" : ClaimExportFolder.GetFileName(batchNum));
+				List<string> listNamesLeft=ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,nameBatch,true,claimLaunchReport,DateTime.Now);
+				if(listNamesLeft.Count>0) {
+					throw new Exception(Lans.g(progress.LanThis,"The export folder holds another batch, which would be sent too. If another computer is sending "
+						+"claims, try again when it is done; otherwise move the file away:")+" "+string.Join(", ",listNamesLeft));
+				}
+				if(batchNum!=0 && !File.Exists(Path.Combine(clearinghouseClin.ExportPath,nameBatch))) {
+					throw new Exception(Lans.g(progress.LanThis,"The file of this batch is not in the export folder:")+" "+Path.Combine(clearinghouseClin.ExportPath,nameBatch));
+				}
 				//call the WebMD client program
-				Process process=new Process();
+				using Process process=new Process();
 				process.EnableRaisingEvents=true;
 				if(isSilent) {
 					process.StartInfo.UseShellExecute=false;//Required to redirect standard input on the next line.
@@ -55,43 +73,39 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				progress.UpdateProgress(Lans.g(progress.LanThis,"Contacting web server and downloading reports"),"reports","17%",17);
 				if(progress.IsPauseOrCancel()) {
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
+					ClaimExportFolder.RemoveFailed(clearinghouseClin.ExportPath,batchNum,claimLaunchReport);
 					return false;
 				}
-				process.Start();
-				if(isSilent) {
-					//If the LoginID or password are incorrect, then the WebMD client program will show an error message and wait for the user to click enter.
-					//Above we redirected standard input so that we could send a newline into the input.
-					//This way if the LoginID or password are incorrect, then the WebMD client will still exit.
-					//Write an excessive amount of newlines in case the WebMD client asks multiple questions.
-					//If we send the input before the WebMD client is ready, then the input is queued until it is needed.
-					//If no input is needed, then the input will be ignored.
-					for(int i = 0;i<10;i++) {
-						process.StandardInput.WriteLine();
-					}
+				if(FuncRunForTests==null) {
+					process.Start();
 				}
-				process.WaitForExit();
+				claimLaunchReport.IsUnconfirmed=(batchNum!=0);//From here on it has the file, until it says that it ended well.
+				int exitCode=FuncRunForTests!=null ? FuncRunForTests(process.StartInfo) : WaitForEnd(process,isSilent);
+				if(batchNum!=0 && exitCode!=0) {
+					throw new Exception(Lans.g(progress.LanThis,"The ChangeHealthcare program (WebMD) ended with the code")+" "
+						+exitCode.ToString(CultureInfo.InvariantCulture)+" "+Lans.g(progress.LanThis,"instead of 0."));
+				}
+				claimLaunchReport.IsUnconfirmed=false;
+				isSent=(batchNum!=0);
 				//delete the uploaded claims
 				progress.UpdateProgress(Lans.g(progress.LanThis,"Contacting web server sucessful."));
 				progress.UpdateProgress(Lans.g(progress.LanThis,"Deleting uploaded claims"),"reports","33%",33);
-				if(progress.IsPauseOrCancel()) {
+				if(progress.IsPauseOrCancel() && !isSent) {
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
 					return false;
 				}
-				string[] files=Directory.GetFiles(clearinghouseClin.ExportPath);
-				for(int i=0;i<files.Length;i++) {
-					float overallpercent=33+(i/files.Length)*11;//33 is starting point. 11 is the amount of bar space we have before our next major spot (44%)
-					progress.UpdateProgress(Lans.g(progress.LanThis,"Getting files"),"reports",overallpercent.ToStringNetFx()+"%",(int)overallpercent);
-					//string t=files[i];
-					File.Delete(files[i]);
+				if(isSent && !ClaimExportFolder.TryDelete(Path.Combine(clearinghouseClin.ExportPath,nameBatch))) {
+					claimLaunchReport.AddNotice(Lans.g("Eclaims","The claims were sent, but this file could not be removed. Delete it, so it is not sent again:")+" "
+						+Path.Combine(clearinghouseClin.ExportPath,nameBatch));
 				}
 				//rename the downloaded mail files to end with txt
 				progress.UpdateProgress(Lans.g(progress.LanThis,"Deleteing uploaded claims successful."));
 				progress.UpdateProgress("Renaming downloaded files","reports","44%",44);
-				if(progress.IsPauseOrCancel()) {
+				if(progress.IsPauseOrCancel() && !isSent) {
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
 					return false;
 				}
-				files=Directory.GetFiles(clearinghouseClin.ResponsePath);
+				string[] files=Directory.GetFiles(clearinghouseClin.ResponsePath);
 				for(int i=0;i<files.Length;i++) {
 					float overallpercent=44+(i/files.Length)*11;//44 is starting point. 11 is the amount of bar space we have before our next major spot (55%)
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Getting files"),"reports",overallpercent.ToStringNetFx()+"%",(int)overallpercent);
@@ -105,10 +119,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			catch(Exception e) {
 				ErrorMessage=e.Message;
 				progress.UpdateProgress(Lans.g(progress.LanThis,"Error encountered:")+"\r\n"+ErrorMessage);
+				if(isSent) {//the batch went; a report that could not be renamed is found the next time
+					Logger.WriteLine("WebMD: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" was sent; cleaning up failed: "+e.GetType().Name,"Eclaims");
+					return true;
+				}
 				if(batchNum!=0) {
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Rolling back batch."));
 					progress.UpdateProgressDetailed(Lans.g(progress.LanThis,"Rolling back batch"),tagString:"reports",marqSpeed:20,progStyle:ProgBarStyle.Marquee);
-					x837Controller.Rollback(clearinghouseClin,batchNum);
+					ClaimExportFolder.RemoveFailed(clearinghouseClin.ExportPath,batchNum,claimLaunchReport);
 					progress.UpdateProgressDetailed(Lans.g(progress.LanThis,"Done rolling back"),tagString:"reports",marqSpeed:20,progStyle:ProgBarStyle.Marquee);
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Rolling back batch complete."));		
 				}
@@ -117,6 +135,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return true;
 		}
 
+		///<summary>Tests only: stands in for ChangeHealthcare's program and returns its exit code. Null in the program.</summary>
+		internal static Func<ProcessStartInfo,int> FuncRunForTests;
+
+		///<summary>Waits for ChangeHealthcare's program, started, to end and returns its exit code.</summary>
+		private static int WaitForEnd(Process process,bool isSilent) {
+			if(isSilent) {
+				//If the LoginID or password are incorrect, then the WebMD client program will show an error message and wait for the user to click enter.
+				//Above we redirected standard input so that we could send a newline into the input.
+				//This way if the LoginID or password are incorrect, then the WebMD client will still exit.
+				//Write an excessive amount of newlines in case the WebMD client asks multiple questions.
+				//If we send the input before the WebMD client is ready, then the input is queued until it is needed.
+				//If no input is needed, then the input will be ignored.
+				for(int i = 0;i<10;i++) {
+					process.StandardInput.WriteLine();
+				}
+			}
+			process.WaitForExit();
+			return process.ExitCode;
+		}
 
 		private const string vendorId="";//TODO: Get from Emdeon!
 		private const string testMode="true";//TODO: Set to 'false' on release.

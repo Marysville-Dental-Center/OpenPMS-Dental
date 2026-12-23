@@ -30,6 +30,8 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("EhrTests")]
 // The N64-A tests reach Word's test seams (a fake Word object; Word is never started) (CLEAN-1).
 [assembly: InternalsVisibleTo("N64ATests")]
+// The claim tests reach the claim connections' transport seams (ClaimHandOver, WebMD, Canadian): no vendor is ever contacted (LEGACY-SEND).
+[assembly: InternalsVisibleTo("BCLAIMTests")]
 
 // Version information for an assembly consists of the following four values:
 //
