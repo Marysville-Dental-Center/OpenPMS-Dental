@@ -121,6 +121,9 @@ namespace OpenPmsDental{
 				_perioExam=contrPerio.ListPerioExams[gridODExam.GetSelectedIndex()];
 				textExamNotes.ReadOnly=!contrPerio.AllowPerioEdit;
 			}
+			if(_perioExam==null || _perioExam.PerioExamNum!=_perioExamNumSavedAsNew) {
+				labelSavedAsNew.Visible=false;
+			}
 			contrPerio.IdxExamSelected=gridODExam.GetSelectedIndex();
 			contrPerio.SetShowPrevious(checkShowPreviousExams.Checked,checkShowPreviousProbing.Checked);
 			contrPerio.LoadData(selectCell);
@@ -398,11 +401,19 @@ namespace OpenPmsDental{
 
 		///<summary>After this method runs, the selected index is usually set.</summary>
 		private void RefreshListExams(bool skipRefreshMeasures=false) {
-			//most recent date at the bottom
-			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);
+			if(!skipRefreshMeasures || !_isExamListKept) {//the chart is not loaded again when the measures are not, so the list keeps the order that goes with it
+				_isExamListKept=false;
+				//most recent date at the bottom
+				contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);
+			}
 			if(!skipRefreshMeasures) {
 				contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
 			}
+			FillListExams();
+		}
+
+		///<summary>Fills the exam list from the chart's exams.</summary>
+		private void FillListExams() {
 			gridODExam.BeginUpdate();
 			gridODExam.Columns.Clear();
 			gridODExam.ListGridRows.Clear();
@@ -1509,6 +1520,7 @@ namespace OpenPmsDental{
 		}
 
 		private void gridODExam_CellClick(object sender,UI.ODGridClickEventArgs e) {
+			labelSavedAsNew.Visible=false;
 			if(gridODExam.GetSelectedIndex()==contrPerio.IdxExamSelected) { 
 				return;
 			}

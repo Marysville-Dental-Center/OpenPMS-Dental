@@ -99,6 +99,8 @@ namespace OpenPmsDental
 		private bool _isMouseDown;
 		///<summary>A save is running, or its message is open.</summary>
 		private bool _isSaving;
+		///<summary>A new exam of SaveAsNewExam that could not be finished; it is deleted before the next try. 0 for none.</summary>
+		private long _perioExamNumUnfinished;
 		///<summary>Since it's complex to compute Y coordinate of each cell, the values are stored in this array.  Used by GetBounds and mouse clicking.</summary>
 		private float[] _rowPosArray;
 		///<summary>Constant 6. Rows of probing depths.</summary> 
@@ -725,7 +727,7 @@ namespace OpenPmsDental
 					SaveChangedReadings(perioExam);
 					return false;
 				}
-				SaveAsNewExam(perioExam);
+				SaveAsNewExam(perioExam,isChartKept:false);
 				MsgBox.Show(this,"This perio exam has been altered by another user. A new exam has been created and saved.");
 				return true;
 			}
@@ -734,18 +736,22 @@ namespace OpenPmsDental
 			}
 		}
 
-		///<summary>The save while charting (PerioAutoSave): the same, without a word.  When another user changed or deleted the exam it does nothing and returns false: SaveCurExam, at the next of the window's own moments, says so and makes the new exam.</summary>
-		public bool AutoSaveCurExam(PerioExam perioExam) {
+		///<summary>The save while charting (PerioAutoSave): the same, without a message, and nothing on the chart changes.  When another user changed or deleted the exam, the new exam takes its place in ListPerioExams and theirs comes after it, so that the chart keeps its rows, cell and direction until it is loaded again.  isNewExamAllowed false: the user is in the middle of something; nothing is saved then, and Waiting is returned.</summary>
+		public PerioAutoSaveResult AutoSaveCurExam(PerioExam perioExam,bool isNewExamAllowed) {
 			if(!HasUnsavedReadings || _isSaving) {//_isSaving: a message of SaveCurExam is open
-				return false;
+				return PerioAutoSaveResult.None;
 			}
 			_isSaving=true;
 			try {
-				if(IsAlteredByAnother(perioExam)) {
-					return false;
+				if(!IsAlteredByAnother(perioExam)) {
+					SaveChangedReadings(perioExam);
+					return PerioAutoSaveResult.Saved;
 				}
-				SaveChangedReadings(perioExam);
-				return true;
+				if(!isNewExamAllowed) {
+					return PerioAutoSaveResult.Waiting;
+				}
+				SaveAsNewExam(perioExam,isChartKept:true);
+				return PerioAutoSaveResult.SavedAsNew;
 			}
 			finally {
 				_isSaving=false;
@@ -810,19 +816,47 @@ namespace OpenPmsDental
 			ListPerioMeasureItemsChanged=new List<PerioMeasureItem>();
 		}
 
-		///<summary>Makes a new exam of perioExam's date, provider and note with everything the chart shows for the exam selected.  Then perioExam is that exam.</summary>
-		private void SaveAsNewExam(PerioExam perioExam) {
+		///<summary>Makes a new exam of perioExam's date, provider and note with everything the chart shows for the exam selected.  Then perioExam is that exam.  isChartKept: see AutoSaveCurExam; otherwise the lists are read again, and the caller loads the chart.</summary>
+		private void SaveAsNewExam(PerioExam perioExam,bool isChartKept) {
+			if(_perioExamNumUnfinished!=0) {
+				PerioExams.Delete(new PerioExam { PerioExamNum=_perioExamNumUnfinished });
+				_perioExamNumUnfinished=0;
+			}
 			PerioExam perioExamNew=perioExam.Copy();
 			perioExamNew.PerioExamNum=0;
-			PerioExams.Insert(perioExamNew);
-			PerioMeasures.InsertMany(GetReadingsShown(perioExamNew.PerioExamNum));
-			PerioMeasures.SetSkipped(perioExamNew.PerioExamNum,GetSkippedTeeth());
-			SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,perioExam.PatNum,"Perio exam created");
+			List<PerioExam> listPerioExams;
+			List<PerioMeasure> listPerioMeasures;
+			try {
+				PerioExams.Insert(perioExamNew);
+				PerioMeasures.InsertMany(GetReadingsShown(perioExamNew.PerioExamNum));
+				PerioMeasures.SetSkipped(perioExamNew.PerioExamNum,GetSkippedTeeth());
+				perioExamNew=PerioExams.GetOnePerioExam(perioExamNew.PerioExamNum);//the insert sets the server's time
+				if(isChartKept) {
+					listPerioExams=ListPerioExams.ToList();
+					listPerioExams[_idxExamSelected]=perioExam;
+					listPerioMeasures=ListPerioMeasures.FindAll(x => x.PerioExamNum!=perioExam.PerioExamNum);
+					listPerioMeasures.AddRange(PerioMeasures.GetAllForExam(perioExamNew.PerioExamNum));
+					PerioExam perioExamTheirs=PerioExams.GetOnePerioExam(perioExam.PerioExamNum);
+					if(perioExamTheirs!=null) {
+						listPerioExams.Insert(_idxExamSelected+1,perioExamTheirs);
+						listPerioMeasures.AddRange(PerioMeasures.GetAllForExam(perioExamTheirs.PerioExamNum));
+					}
+				}
+				else {
+					listPerioExams=PerioExams.Refresh(perioExam.PatNum);
+					listPerioMeasures=PerioMeasures.GetForPatient(perioExam.PatNum);
+				}
+				SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,perioExam.PatNum,"Perio exam created");
+			}
+			catch {
+				_perioExamNumUnfinished=perioExamNew==null ? 0 : perioExamNew.PerioExamNum;
+				throw;
+			}
 			perioExam.PerioExamNum=perioExamNew.PerioExamNum;
+			perioExam.DateTMeasureEdit=perioExamNew.DateTMeasureEdit;
 			ListPerioMeasureItemsChanged=new List<PerioMeasureItem>();
-			ListPerioExams=PerioExams.Refresh(perioExam.PatNum);
-			ListPerioMeasures=PerioMeasures.GetForPatient(perioExam.PatNum);
-			perioExam.DateTMeasureEdit=ListPerioExams.Find(x => x.PerioExamNum==perioExam.PerioExamNum).DateTMeasureEdit;//the insert sets the server's time
+			ListPerioExams=listPerioExams;
+			ListPerioMeasures=listPerioMeasures;
 		}
 
 		///<summary>Rows for the given exam with every reading and flag the chart shows for the exam selected.  None for a tooth without any.</summary>
@@ -3103,6 +3137,17 @@ namespace OpenPmsDental
 	}
 
 	#region Enums
+	///<summary>What the save while charting did.</summary>
+	public enum PerioAutoSaveResult {
+		///<summary>Nothing to save.</summary>
+		None,
+		Saved,
+		///<summary>Another user changed the exam: everything shown is in a new exam now.</summary>
+		SavedAsNew,
+		///<summary>The same, but the new exam waits until the user has finished what they are doing.</summary>
+		Waiting,
+	}
+
 	///<summary>Mesial, Middle, Distal. So one of the 3 surfaces on either facial or lingual of a tooth.</summary>
 	public enum EnumPerioMMidD {
 		///<summary>The surface of the tooth facing the front center of the mouth.</summary>

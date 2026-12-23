@@ -89,6 +89,19 @@ namespace OpenPmsDental {
 		}
 		#endregion What the operator does
 
+		///<summary>Shows the exam at this index of ListPerioExams, with the cell selected and the direction as they were: the rows of the chart move when an exam is added before it.</summary>
+		public void MoveToExam(int idxExam) {
+			PerioSite? perioSite=GetSiteSelected();
+			EnumCurrentDirection enumCurrentDirection=EnumCurrentDirection_;
+			IdxExamSelected=idxExam;
+			LoadData();
+			ColRow? colRow=perioSite==null ? null : GetColRowOfSite(perioSite.Value);
+			if(colRow!=null) {
+				SetNewCell(colRow.Col,colRow.Row);
+				SetDirectionIfChanged(enumCurrentDirection);
+			}
+		}
+
 		#region Marks
 		///<summary>Marks the cells the last phrase changed, and those the operator is to look at.</summary>
 		public void SetVoiceMarks(IEnumerable<PerioSite> listSitesLast,IEnumerable<PerioSite> listSitesToCheck) {

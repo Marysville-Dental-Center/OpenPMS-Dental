@@ -24,7 +24,7 @@ namespace OpenPmsDentalBusiness {
 			_timeProvider=timeProvider;
 		}
 
-		///<summary>True when readings have waited the setting's seconds. Then the time starts again, so a save that did not work is tried again after as long.</summary>
+		///<summary>True when readings have waited the setting's seconds, and every time it is asked after that until Restart.</summary>
 		public bool IsDue(bool hasUnsavedReadings,int seconds) {
 			if(seconds<=0 || !hasUnsavedReadings) {
 				_timestampChanged=null;
@@ -34,11 +34,12 @@ namespace OpenPmsDentalBusiness {
 				_timestampChanged=_timeProvider.GetTimestamp();
 				return false;
 			}
-			if(_timeProvider.GetElapsedTime(_timestampChanged.Value)<TimeSpan.FromSeconds(seconds)) {
-				return false;
-			}
+			return _timeProvider.GetElapsedTime(_timestampChanged.Value)>=TimeSpan.FromSeconds(seconds);
+		}
+
+		///<summary>After a save, also one that failed: readings not saved wait as long again.</summary>
+		public void Restart() {
 			_timestampChanged=_timeProvider.GetTimestamp();
-			return true;
 		}
 
 		#region The setting

@@ -44,7 +44,8 @@ namespace FB2Tests {
 				}
 			}
 			Directory.CreateDirectory(folder!);
-			foreach((Size size,string suffix) in new[] { (new Size(1920,1040),"1920x1040"),(new Size(1366,728),"1366x728") }) {
+			//The last one with the note of a save that made a new exam (BUGS-CHART), which is not there otherwise.
+			foreach((Size size,string suffix) in new[] { (new Size(1920,1040),"1920x1040"),(new Size(1366,728),"1366x728"),(new Size(1366,728),"1366x728-saved-as-new") }) {
 				FormOpenDental.PatNumCur=patient.PatNum;
 				using FormPerio formPerio=new FormPerio(patient,new List<Procedure>());
 				formPerio.StartPosition=FormStartPosition.Manual;
@@ -52,6 +53,9 @@ namespace FB2Tests {
 				formPerio.Opacity=0;//shown so its own Load runs and its handles exist, but never seen
 				formPerio.Show();
 				Application.DoEvents();
+				if(suffix.EndsWith("saved-as-new",StringComparison.Ordinal)) {
+					((Control)typeof(FormPerio).GetField("labelSavedAsNew",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(formPerio)!).Visible=true;
+				}
 				formPerio.WindowState=FormWindowState.Normal;//drawn at the size a maximised window has
 				formPerio.Size=size;
 				formPerio.PerformLayout();

@@ -36,10 +36,15 @@ what the program does now, or what the API must do. The owner, 2026-12-22: "fix 
 Once a reading has waited the setting's seconds, the window saves by itself what was changed, with the same code as its other saves; what it does and does not do is in
 [api-chart-clinical.md](../specs/api-chart-clinical.md#36-perio-g3), 3.6. `PerioAutoSave` counts, from a `TimeProvider`, and holds the setting (`PerioAutoSaveSeconds` in `forksetting`: 60,
 10 to 3600, 0 is off); `FormPerio.AutoSave.cs` asks it once a second. `ContrPerio` now knows after each save which rows are in the database, so a second save updates them. Perio Setup has
-one box more, **Save readings every**, and is one row taller (554 x 294). Pictures at 100% and 150%: `PerioSetupGallery` (opt-in, `OPMS_PERIO_SETUP_GALLERY`).
+one box more, **Save readings every**, and is one row taller (554 x 294). Pictures at 100% and 150%: `PerioSetupGallery` (opt-in, `OPMS_PERIO_SETUP_GALLERY`), gallery G-PERIO-AUTOSAVE,
+approved by the owner (2026-12-22); its two after pictures are rows of `approved.tsv`.
 
-When another user changed the exam, the save while charting writes nothing and says nothing, since a message would stop typing and voice charting; the readings then wait on the screen for
-the window's next own save, which makes the new exam and says so.
+When another user changed or deleted the exam meanwhile, the owner's answer (2026-12-22): "Save as a new exam". The save while charting then makes the new exam that the window's own saves
+make, with everything shown, flags and skipped teeth, and no message. Nothing on the chart is loaded again: in the chart's list the new exam takes the place of the old one and the other
+user's comes after it, so the rows, the cell, the direction, a "10+" waiting for its number and voice charting stay as they were; when the chart is next loaded the list has its own order
+again. Only the exam list is filled again, where it was scrolled to. A label in the gap beside the Show previous boxes, not there otherwise, says "Another user changed this exam. Your
+readings were saved as a new exam." until an exam is selected or the window closes. The new exam waits while a mouse button is down or a message or window is open over the chart, and is
+tried every second. One that the database refused halfway is deleted before the next try.
 
 ## Fixed in the API, not in the program
 
@@ -66,11 +71,15 @@ The gate (full build with analyzers, 30 assemblies, 2026-12-22): 5,827 tests, 5,
 other tests of FB2Tests leave a switch on that makes message boxes throw (the tests now set it themselves), and `Cancel_RunParallelPool_StartsNoFurtherAction_...` of M2MISCTests, which
 this package does not touch; FB2Tests, M2MISCTests, BPROCTests, ProjectFileTests and NoHqTests were run again on a new full build, and all passed.
 
+The new exam made while charting came after that: `PerioSaveTests` has 23 tests now, 9 of them for it. The gate again (full build, 10 assemblies, 2026-12-22): 2,807 tests, 2,636 passed,
+171 skipped, 0 failed.
+
 ## Release notes (proposed)
 
 - Allergies: editing an allergy whose definition was hidden no longer changes it to another allergy.
 - Reconcile Medications no longer stops medications that stay in the list, opens for patients with medications from eRx, and a medication it stops is no longer active the same day.
-- Perio Chart: readings are also saved every minute while charting (Perio Setup, Save readings every; 0 is off).
+- Perio Chart: readings are also saved every minute while charting (Perio Setup, Save readings every; 0 is off). If another user changed the exam meanwhile, they are saved as a new exam,
+  and a line beside the exam list says so.
 - Perio Chart: when another user changed the exam meanwhile, the new exam has all readings, flags and skipped teeth, not only the last ones.
 - Perio Chart: the note and the skipped teeth of an exam you may not edit are read only, and an exam keeps a provider who was hidden.
 - Perio Chart: "skip" by voice on an older exam keeps that exam's skipped teeth.

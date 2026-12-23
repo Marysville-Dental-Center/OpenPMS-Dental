@@ -231,6 +231,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			RaiseChanged();
 		}
 
+		///<summary>The exam has another number now: what is charted in it was saved as a new exam, because another user changed it. Nothing on the chart changed, so everything goes on
+		///as it was.</summary>
+		public void ExamSavedAsNew() {
+			if(_hashSetExamsLeft.Contains(_examNum)) {
+				_hashSetExamsLeft.Add(_chart.ExamNum);
+			}
+			_examNum=_chart.ExamNum;
+		}
+
 		private static string GetProblemNow(string problem) {
 			return problem==PerioVoiceTexts.NoExam ? PerioVoiceTexts.ExamGone : problem==PerioVoiceTexts.ReadOnlyExam ? PerioVoiceTexts.ExamNowReadOnly : problem;
 		}

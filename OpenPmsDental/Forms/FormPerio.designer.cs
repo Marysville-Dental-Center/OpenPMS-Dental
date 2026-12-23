@@ -121,6 +121,7 @@ namespace OpenPmsDental {
 			this.butListen = new OpenPmsDental.UI.Button();
 			this.labelListening = new System.Windows.Forms.Label();
 			this.labelNotes = new System.Windows.Forms.Label();
+			this.labelSavedAsNew = new System.Windows.Forms.Label();
 			this.butCopyNote = new OpenPmsDental.UI.Button();
 			this.butDefault = new OpenPmsDental.UI.Button();
 			this.menuMain = new OpenPmsDental.UI.MenuOD();
@@ -985,6 +986,15 @@ namespace OpenPmsDental {
 			this.labelNotes.TabIndex = 87;
 			this.labelNotes.Text = "Exam Notes";
 			// 
+			// labelSavedAsNew
+			// 
+			this.labelSavedAsNew.Location = new System.Drawing.Point(188, 267);
+			this.labelSavedAsNew.Name = "labelSavedAsNew";
+			this.labelSavedAsNew.Size = new System.Drawing.Size(172, 59);
+			this.labelSavedAsNew.TabIndex = 143;
+			this.labelSavedAsNew.Text = "Another user changed this exam. Your readings were saved as a new exam.";
+			this.labelSavedAsNew.Visible = false;
+			// 
 			// butCopyNote
 			// 
 			this.butCopyNote.Icon = OpenPmsDental.UI.EnumIcons.Add;
@@ -1177,6 +1187,7 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.butCopyNote);
 			this.Controls.Add(this.textExamNotes);
 			this.Controls.Add(this.labelNotes);
+			this.Controls.Add(this.labelSavedAsNew);
 			this.Controls.Add(this.gridODExam);
 			this.Controls.Add(this.labelListening);
 			this.Controls.Add(this.butListen);
@@ -1335,6 +1346,7 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkShowPreviousProbing;
 		private UI.GridOD gridODExam;
 		private Label labelNotes;
+		private Label labelSavedAsNew;
 		private ODtextBox textExamNotes;
 		private UI.Button butCopyNote;
 		private OpenPmsDental.ContrPerio contrPerio;

@@ -14,9 +14,17 @@ namespace OpenPmsDental {
 		private PerioAutoSave? _perioAutoSave;
 		private Timer? _timerAutoSave;
 		private bool _isAutoSaveFailed;
+		///<summary>A mouse button is down (a drag over cells, the exam list's scroll bar), or a message or window is open over the chart, which can be about the exam selected: no new
+		///exam then.</summary>
+		public Func<bool>? FuncIsUserBusy;
+		///<summary>The exam list still has the order AutoSaveCurExam gave it, the new exam before the other user's: until the chart is loaded again.</summary>
+		private bool _isExamListKept;
+		///<summary>The exam that labelSavedAsNew is about.</summary>
+		private long _perioExamNumSavedAsNew;
 
 		private void LoadAutoSave() {
 			_perioAutoSave=new PerioAutoSave(TimeProviderAutoSave);
+			FuncIsUserBusy??=() => MouseButtons!=MouseButtons.None || !NativeMethods.IsWindowEnabled(Handle);
 			_timerAutoSave=new Timer { Interval=1000 };
 			_timerAutoSave.Tick+=(sender,e) => AutoSaveTick();
 			FormClosed+=(sender,e) => EndAutoSave();
@@ -29,22 +37,53 @@ namespace OpenPmsDental {
 			_timerAutoSave=null;
 		}
 
-		///<summary>Saves what was charted when it has waited long enough. Nothing on the screen changes, so typing and voice charting go on. When another user changed the
-		///exam, nothing is saved here: the next of the window's own saves says so and makes the new exam.</summary>
+		///<summary>Saves what was charted when it has waited long enough. Nothing on the chart changes, so typing and voice charting go on. When another user changed the exam, the
+		///readings become a new exam (owner, 2026-12-22), which the list then shows, and a label says so; while the user is busy that is tried again every second.</summary>
 		private void AutoSaveTick() {
 			bool hasUnsavedReadings=_perioExam!=null && contrPerio.HasUnsavedReadings;
 			if(_timerAutoSave==null || !_perioAutoSave!.IsDue(hasUnsavedReadings,PerioAutoSave.GetSeconds())) {
 				return;
 			}
+			long perioExamNumBefore=_perioExam!.PerioExamNum;
 			try {
-				contrPerio.AutoSaveCurExam(_perioExam);
+				PerioAutoSaveResult perioAutoSaveResult=contrPerio.AutoSaveCurExam(_perioExam,!FuncIsUserBusy!());
 				_isAutoSaveFailed=false;
+				if(perioAutoSaveResult==PerioAutoSaveResult.Waiting) {
+					return;
+				}
+				_perioAutoSave.Restart();
+				if(perioAutoSaveResult==PerioAutoSaveResult.SavedAsNew) {
+					ShowSavedAsNew(perioExamNumBefore);
+				}
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				_perioAutoSave.Restart();
 				if(!_isAutoSaveFailed) {//once, not every minute
 					ApiLog.Write("Perio Chart: the readings could not be saved while charting: "+ex.GetType().Name);//a database message can quote values
 				}
 				_isAutoSaveFailed=true;//the readings stay on the screen, to be saved the next time
+			}
+		}
+
+		///<summary>After a save while charting made a new exam: only the exam list is filled again, where it was scrolled to, and the label is shown.</summary>
+		private void ShowSavedAsNew(long perioExamNumBefore) {
+			ReplaceExamNumForVoice(perioExamNumBefore);
+			if(_perioExamNumShown==perioExamNumBefore) {
+				_perioExamNumShown=_perioExam.PerioExamNum;//for voice charting it is the same exam
+			}
+			_perioVoiceSession?.ExamSavedAsNew();
+			_isExamListKept=true;
+			int scrollValue=gridODExam.ScrollValue;
+			FillListExams();
+			gridODExam.SetSelected(contrPerio.IdxExamSelected,true);
+			gridODExam.ScrollValue=scrollValue;
+			_perioExamNumSavedAsNew=_perioExam.PerioExamNum;
+			labelSavedAsNew.Visible=true;
+		}
+
+		private void ReplaceExamNumForVoice(long perioExamNumBefore) {
+			if(_perioExamNumAccepted==perioExamNumBefore) {
+				_perioExamNumAccepted=_perioExam.PerioExamNum;//SCRIBE-5b: the same readings
 			}
 		}
 
@@ -57,18 +96,21 @@ namespace OpenPmsDental {
 			int idxSelected=gridODExam.GetSelectedIndex();
 			long perioExamNumSelected=idxSelected>=0 && idxSelected<contrPerio.ListPerioExams.Count ? contrPerio.ListPerioExams[idxSelected].PerioExamNum : 0;
 			long perioExamNumBefore=_perioExam.PerioExamNum;
-			if(!contrPerio.SaveCurExam(_perioExam)) {
+			if(!contrPerio.SaveCurExam(_perioExam) && !_isExamListKept) {
 				return;
 			}
-			if(_perioExamNumAccepted==perioExamNumBefore) {
-				_perioExamNumAccepted=_perioExam.PerioExamNum;//SCRIBE-5b: the same readings
-			}
-			RefreshListExams();
-			contrPerio.IdxExamSelected=contrPerio.ListPerioExams.FindIndex(x => x.PerioExamNum==_perioExam.PerioExamNum);
-			if(perioExamNumSelected==perioExamNumBefore || !contrPerio.ListPerioExams.Exists(x => x.PerioExamNum==perioExamNumSelected)) {
-				perioExamNumSelected=_perioExam.PerioExamNum;
-			}
-			gridODExam.SetSelected(contrPerio.ListPerioExams.FindIndex(x => x.PerioExamNum==perioExamNumSelected),true);
+			ReplaceExamNumForVoice(perioExamNumBefore);
+			RefreshListExams();//in its own order again
+			int idxShown=GetIdxExamOrLast(_perioExam.PerioExamNum);
+			contrPerio.MoveToExam(idxShown);
+			bool isAnotherSelected=perioExamNumSelected!=perioExamNumBefore && contrPerio.ListPerioExams.Exists(x => x.PerioExamNum==perioExamNumSelected);
+			gridODExam.SetSelected(isAnotherSelected ? GetIdxExamOrLast(perioExamNumSelected) : idxShown,true);
+		}
+
+		///<summary>The last one when another user has deleted it; -1 without exams.</summary>
+		private int GetIdxExamOrLast(long perioExamNum) {
+			int idx=contrPerio.ListPerioExams.FindIndex(x => x.PerioExamNum==perioExamNum);
+			return idx==-1 ? contrPerio.ListPerioExams.Count-1 : idx;
 		}
 
 		///<summary>Saves the exam's note when it was changed. The box is read only with the chart. True when it changed.</summary>

@@ -237,26 +237,228 @@ namespace FB2Tests {
 			});
 		}
 
+		///<summary>What the user has on the chart and in their hands: the cells, the cell selected, the direction, a "10+" that waits for its number, the box with the focus.</summary>
+		private static string GetState(Chart chart) {
+			ContrPerio contrPerio=chart.Grid;
+			List<string> listTexts=(List<string>)typeof(ContrPerio).GetMethod("GetCellTexts",FLAGS)!.Invoke(contrPerio,null)!;
+			return string.Join(",",listTexts)+"|"+string.Join(",",contrPerio.ListColRowsSelected.Select(x => x.Col+"."+x.Row))+"|"+contrPerio.EnumCurrentDirection_
+				+"|"+WindowRig.Get<bool>(chart.Window,"_isTenDown")+"|"+chart.Window.ActiveControl?.Name+"|"+string.Join(",",contrPerio.GetSkippedTeeth());
+		}
+
+		private static bool IsNoteShown(Chart chart) {
+			return WindowRig.Get<Label>(chart.Window,"labelSavedAsNew").Visible;
+		}
+
+		private static void Wait(Chart chart) {
+			chart.Tick();
+			chart.Clock.Add(60);
+			chart.Tick();
+		}
+
+		///<summary>An exam of a month ago and one of today, shown with the rows of the older one; another user changes today's while the user charts; then a minute passes.</summary>
+		private static long ClashWhileCharting(Chart chart) {
+			chart.AddExam(30,1);
+			long perioExamNum=AddFullExam(chart,0);
+			chart.Open();
+			chart.Type(3,2,3);
+			ChangedByAnother(perioExamNum);
+			Wait(chart);
+			return perioExamNum;
+		}
+
+		///<summary>The owner, 2026-12-22: "Save as a new exam". Everything goes on as it was, with the new exam.</summary>
 		[TestMethod]
-		public void WhileCharting_AnotherUsersChangeIsNotWrittenOver() {
+		public void WhileCharting_AnotherUserChangedTheExam_TheReadingsBecomeANewExam_Quietly() {
+			List<string> listMessages=Run(chart => {
+				chart.AddExam(30,1);
+				long perioExamNumTheirs=AddFullExam(chart,0);
+				chart.Open();
+				Assert.IsFalse(IsNoteShown(chart));
+				chart.Type(3,2,3);
+				WindowRig.Call(chart.Window,"but10_Click");
+				ChangedByAnother(perioExamNumTheirs);
+				string theirs=Saved(perioExamNumTheirs);
+				string state=GetState(chart);
+				StringAssert.Contains(state,"|True|");
+				Wait(chart);
+				Assert.AreEqual(state,GetState(chart));
+				Assert.IsTrue(IsNoteShown(chart));
+				List<PerioExam> listPerioExams=chart.Stored;
+				Assert.AreEqual(3,listPerioExams.Count);
+				long perioExamNumOurs=listPerioExams[2].PerioExamNum;
+				Assert.AreEqual(SAVED_ALL,Saved(perioExamNumOurs));
+				Assert.AreEqual("Ours",listPerioExams[2].Note);
+				Assert.AreEqual(3,chart.Exams.ListGridRows.Count);
+				Assert.AreEqual(perioExamNumOurs,chart.Grid.ListPerioExams[chart.Exams.GetSelectedIndex()].PerioExamNum);
+				Assert.AreEqual(chart.Grid.IdxExamSelected,chart.Exams.GetSelectedIndex());
+				WindowRig.Call(chart.Window,"but3_Click");//10+3
+				for(int i=0;i<3;i++) {
+					Wait(chart);
+					chart.Type(5);
+				}
+				chart.Window.Close();
+				Assert.AreEqual(3,chart.Stored.Count,"One new exam only.");
+				Assert.AreEqual(SAVED_ALL.Replace("Probing 3: 4-4-4","Probing 3: 13-5-5; Probing 4: 5--1--1"),Saved(perioExamNumOurs));
+				Assert.AreEqual(theirs,Saved(perioExamNumTheirs));
+				Assert.AreEqual("Theirs",PerioExams.GetOnePerioExam(perioExamNumTheirs).Note);
+				Assert.AreEqual(1,CountCreatedLines(chart.PatNum));
+			});
+			Assert.AreEqual(0,listMessages.Count);
+		}
+
+		///<summary>The other user's exam is in the list too; the note goes when an exam is selected.</summary>
+		[TestMethod]
+		public void AfterTheNewExam_EachExamOpensFromTheList_AndTheNoteGoes() {
+			Run(chart => {
+				long perioExamNumTheirs=ClashWhileCharting(chart);
+				long perioExamNumOurs=chart.Stored[2].PerioExamNum;
+				Assert.IsTrue(IsNoteShown(chart));
+				foreach(long perioExamNum in new[] { perioExamNumTheirs,perioExamNumOurs,chart.Stored[0].PerioExamNum }) {
+					chart.ClickExam(chart.Grid.ListPerioExams.FindIndex(x => x.PerioExamNum==perioExamNum));
+					Assert.IsFalse(IsNoteShown(chart));
+					Assert.AreEqual(perioExamNum,WindowRig.Get<PerioExam>(chart.Window,"_perioExam").PerioExamNum);
+					Assert.AreEqual(perioExamNum,chart.Grid.ListPerioExams[chart.Exams.GetSelectedIndex()].PerioExamNum);
+					Assert.AreEqual(perioExamNum,chart.Grid.ListPerioExams[chart.Grid.IdxExamSelected].PerioExamNum);
+				}
+				CollectionAssert.AreEqual(chart.Stored.Select(x => x.PerioExamNum).ToList(),chart.Grid.ListPerioExams.Select(x => x.PerioExamNum).ToList());
+				Assert.AreEqual(SAVED_ALL,Saved(perioExamNumOurs));
+			});
+		}
+
+		///<summary>The list stays where the user scrolled it to.</summary>
+		[TestMethod]
+		public void AfterTheNewExam_TheExamListIsWhereItWas() {
+			Run(chart => {
+				for(int i=0;i<20;i++) {
+					chart.AddExam(400-i,1);
+				}
+				long perioExamNum=chart.AddExam(0,1);
+				chart.Open();
+				chart.Exams.ScrollValue=35;
+				Assert.AreEqual(35,chart.Exams.ScrollValue,"The list is long enough to scroll.");
+				chart.Type(3,2,3);
+				ChangedByAnother(perioExamNum);
+				Wait(chart);
+				Assert.IsTrue(IsNoteShown(chart));
+				Assert.AreEqual(22,chart.Exams.ListGridRows.Count);
+				Assert.AreEqual(35,chart.Exams.ScrollValue);
+			});
+		}
+
+		///<summary>What the user does next with the new exam, before its chart is loaded again: its note, and an option that loads it.</summary>
+		[TestMethod]
+		public void AfterTheNewExam_ItsNoteAndItsOptions_AreItsOwn() {
+			Run(chart => {
+				long perioExamNumTheirs=ClashWhileCharting(chart);
+				long perioExamNumOurs=chart.Stored[2].PerioExamNum;
+				string state=GetState(chart);
+				WindowRig.Get<TextBoxBase>(chart.Window,"textExamNotes").Text="Changed";
+				WindowRig.Call(chart.Window,"textExamNotes_Leave");
+				Assert.AreEqual(state,GetState(chart));
+				Assert.AreEqual(perioExamNumOurs,chart.Grid.ListPerioExams[chart.Exams.GetSelectedIndex()].PerioExamNum);
+				Assert.AreEqual("Changed",PerioExams.GetOnePerioExam(perioExamNumOurs).Note);
+				Assert.AreEqual("Theirs",PerioExams.GetOnePerioExam(perioExamNumTheirs).Note);
+				chart.Type(5);
+				WindowRig.Call(chart.Window,"checkShowPreviousProbing_Click");
+				Assert.IsTrue(IsNoteShown(chart),"The same exam.");
+				Assert.AreEqual(perioExamNumOurs,chart.Grid.ListPerioExams[chart.Exams.GetSelectedIndex()].PerioExamNum);
+				chart.Window.Close();
+				Assert.AreEqual(SAVED_ALL.Replace("Probing 3: 4-4-4","Probing 3: 5-4-4"),Saved(perioExamNumOurs));
+				Assert.AreEqual(3,chart.Stored.Count);
+			});
+		}
+
+		[TestMethod]
+		public void WhileCharting_AnotherUserDeletedTheExam_TheReadingsBecomeANewExam() {
 			List<string> listMessages=Run(chart => {
 				long perioExamNum=AddFullExam(chart,0);
 				chart.Open();
 				chart.Type(3,2,3);
-				ChangedByAnother(perioExamNum);
-				string theirs=Saved(perioExamNum);
-				for(int i=0;i<3;i++) {
-					chart.Tick();
-					chart.Clock.Add(60);
-				}
-				Assert.AreEqual(theirs,Saved(perioExamNum));
-				Assert.AreEqual(1,chart.Stored.Count);
-				Assert.IsTrue(chart.Grid.HasUnsavedReadings);
-				chart.Window.Close();
-				Assert.AreEqual(theirs,Saved(perioExamNum));
-				Assert.AreEqual(SAVED_ALL,Saved(chart.Stored[1].PerioExamNum));
+				PerioExams.Delete(PerioExams.GetOnePerioExam(perioExamNum));
+				Wait(chart);
+				Assert.AreEqual(SAVED_ALL,Saved(chart.Stored.Single().PerioExamNum));
+				Assert.AreEqual(1,chart.Exams.ListGridRows.Count);
+				Assert.IsTrue(IsNoteShown(chart));
 			});
-			Assert.AreEqual(1,listMessages.Count,"One message, from the window's own save.");
+			Assert.AreEqual(0,listMessages.Count);
+		}
+
+		///<summary>A drag, or a message open over the chart: the new exam is made in the first second after it.</summary>
+		[TestMethod]
+		public void WhileCharting_TheNewExamWaits_WhileTheUserIsBusy() {
+			Run(chart => {
+				bool isBusy=true;
+				AddFullExam(chart,0);
+				chart.Open();
+				chart.Window.FuncIsUserBusy=() => isBusy;
+				chart.Type(3,2,3);
+				ChangedByAnother(chart.Stored[0].PerioExamNum);
+				Wait(chart);
+				chart.Tick();
+				Assert.AreEqual(1,chart.Stored.Count);
+				Assert.IsFalse(IsNoteShown(chart));
+				isBusy=false;
+				chart.Tick();
+				Assert.AreEqual(SAVED_ALL,Saved(chart.Stored[1].PerioExamNum));
+				Assert.IsTrue(IsNoteShown(chart));
+			});
+		}
+
+		///<summary>The database refuses in the middle of the new exam: the next try begins it anew, and none is left behind.</summary>
+		[TestMethod]
+		public void WhileCharting_ANewExamThatFailed_IsMadeOnce() {
+			Run(chart => {
+				long perioExamNum=AddFullExam(chart,0);
+				chart.Open();
+				chart.Type(3,2,3);
+				ChangedByAnother(perioExamNum);
+				DataCore.NonQ("CREATE TRIGGER perio_refuse BEFORE INSERT ON periomeasure FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused'");
+				try {
+					Wait(chart);
+				}
+				finally {
+					DataCore.NonQ("DROP TRIGGER perio_refuse");
+				}
+				Assert.IsTrue(chart.Grid.HasUnsavedReadings);
+				Assert.IsFalse(IsNoteShown(chart));
+				chart.Clock.Add(60);
+				chart.Tick();
+				Assert.AreEqual(2,chart.Stored.Count);
+				Assert.AreEqual(SAVED_ALL,Saved(chart.Stored[1].PerioExamNum));
+				Assert.AreEqual(1,CountCreatedLines(chart.PatNum));
+			});
+		}
+
+		///<summary>Voice charting goes on with the next words, in the new exam; also in an exam of another day the operator said to chart in.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void WhileCharting_AnotherUserChangedTheExam_VoiceChartingGoesOn(bool isExamOfToday) {
+			PerioVoiceWindowTests.Run(() => {
+				using PerioVoiceWindowTests.Room room=new PerioVoiceWindowTests.Room(hasExamToday:isExamOfToday);
+				Clock clock=new Clock();
+				WindowRig.Set(room.FormPerio,"_perioAutoSave",new PerioAutoSave(clock));
+				long perioExamNumTheirs=isExamOfToday ? room.ExamNumToday : room.ExamNumBefore;
+				WindowRig.Set(room.FormPerio,"_perioExamNumAccepted",perioExamNumTheirs);
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"3 2 3");
+				string position=room.Session.Position.ToString()!;
+				ChangedByAnother(perioExamNumTheirs);
+				WindowRig.Call(room.FormPerio,"AutoSaveTick");
+				clock.Add(60);
+				WindowRig.Call(room.FormPerio,"AutoSaveTick");
+				Assert.IsTrue(room.Session.IsOn);
+				Assert.AreEqual(position,room.Session.Position.ToString());
+				room.Stage.Say(room.FormPerio,"4 3 4");
+				Assert.AreEqual("2F 3-2-3; 3F 4-3-4",room.Values);
+				Assert.IsTrue(room.Session.IsOn);
+				room.Stage.Host.StopPerio(room.FormPerio);
+				room.Stage.Pump(() => !room.Session.IsOn);
+				room.FormPerio.Close();
+				PerioExam perioExamOurs=PerioExams.Refresh(room.PatNum).Single(x => x.PerioExamNum!=room.ExamNumBefore && x.PerioExamNum!=room.ExamNumToday);
+				Assert.AreEqual("Probing 2: 3-2-3; Probing 3: 4-3-4; SkipTooth 1: 1",Saved(perioExamOurs.PerioExamNum));
+				Assert.AreEqual("SkipTooth 1: 1",Saved(perioExamNumTheirs));
+			});
 		}
 
 		///<summary>The window's own timer does it, and stops with the window.</summary>

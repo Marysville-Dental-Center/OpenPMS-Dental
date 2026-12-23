@@ -19,7 +19,8 @@ microphone button beside the number pad starts this computer's own speech recogn
    ![The Perio Chart listening: the next tooth and side in large, the last readings blue](../screenshots/howto-perio-voice-listening.png)
 
 3. Press **Stop Voice Charting**, or say "stop". The exam is saved as always, when you close the window or choose another exam,
-   and every minute while you chart. **Setup** in the Perio Chart's menu changes how often (**Save readings every**; 0 is off).
+   and every minute while you chart. **Setup** in the Perio Chart's menu changes how often (**Save readings every**; 0 is off). If another user changed the exam meanwhile,
+   your readings are saved as a new exam, which is selected in the list, and you go on charting.
 
 With a worn microphone, press your **Perio** button: the selected patient's Perio Chart opens and listens, with a rising tone. When there is no
 exam of today yet, it adds one, as **Add** does: three rising notes instead of two, and the panel says "Today's exam was added." Press the

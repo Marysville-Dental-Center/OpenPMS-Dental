@@ -231,10 +231,15 @@ last save.
 
 **Every 60 seconds** while charting (owner, 2026-12-22), once a reading has waited that long, the same save runs by itself (`ContrPerio.AutoSaveCurExam`,
 `PerioAutoSave`; `F/FormPerio.AutoSave.cs`). The setting is in Perio Setup, `Save readings every`: 60 by default, 10 to 3600, 0 is off; `forksetting` key `PerioAutoSaveSeconds`,
-permission Setup, one log line when it changes. The cell, the direction and voice charting stay as they are; no log line. When another user changed the exam it saves nothing: the
-next of the moments above says so and makes the new exam. A save that fails is tried again after as long, and the readings stay on the screen. It ends with the window.
+permission Setup, one log line when it changes. The cell, the direction and voice charting stay as they are; no log line. A save that fails is tried again after as long, and the
+readings stay on the screen. It ends with the window.
 
-**`SaveCurExam`** reads the exam. If it is gone, or its `DateTMeasureEdit` is not the one loaded:
+When another user changed or deleted the exam meanwhile, this save makes the new exam of `SaveCurExam` below, with its line `Perio exam created`, but without the message (owner,
+2026-12-22: "Save as a new exam"). The chart and what the user is doing stay as they are, the list shows both exams with the new one selected, and a label under the list says
+`Another user changed this exam. Your readings were saved as a new exam.` until an exam is selected or the window closes. While a mouse button is down, or a message or window is open
+over the chart, the new exam waits, and is tried every second.
+
+**`SaveCurExam`** (at the window's own moments) reads the exam. If it is gone, or its `DateTMeasureEdit` is not the one loaded:
 `This perio exam has been altered by another user.  A new exam has been created and saved.`, and a new exam gets everything shown (bug 11). Else `DateTMeasureEdit` = now and
 the exam is updated. Then for each changed (kind, tooth), and `BleedSupPlaqCalc` of each changed probing tooth: insert, update, or for a mobility of -1 delete. The update also
 deletes other rows of the same exam, kind and tooth (`DI/PerioMeasures.cs:26`). Kinds CAL and AttGing are computed and never stored. Not measured is -1; a gingival margin below
@@ -658,8 +663,8 @@ What the program does now, and the files and tests: [port note BUGS-CHART](../po
    exam's hidden provider is last in the list, marked `(hidden)`. An exam without a provider shows none, and Save keeps it so. Only changed columns are written.
 11. **W** `UC/ContrPerio.cs:708-717, 739`: when another user changed the exam, the new exam gets only the rows changed since the last save, no skipped teeth, and no log line.
    Rule: all readings shown, the skipped teeth, `Perio exam created`. **Fixed.** The new exam has the date, provider and note of the one shown, every reading and flag shown, its
-   skipped teeth, and the line `Perio exam created`. The list then shows it, and it is the exam selected; when the user had just clicked another exam, that one opens. The save
-   while charting (3.6) makes no new exam.
+   skipped teeth, and the line `Perio exam created`. The list then shows it, and it is the exam selected; when the user had just clicked another exam, that one opens. The save while
+   charting (3.6) makes the same new exam, without the message.
 12. **W** `F/FormScreenEdit.cs:205`: Delete in a **new** screening deletes the previous one: the new object is, or is a copy of, the last saved row with its number
    (`F/FormScreenGroupEdit.cs:234, 336`). Rule: nothing to delete. **Fixed**: Delete in a new screening only closes it, and a new screening is a copy with no number, so the last
    row is not changed in the list either.
