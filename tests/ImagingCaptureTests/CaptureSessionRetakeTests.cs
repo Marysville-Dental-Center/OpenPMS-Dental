@@ -149,6 +149,57 @@ namespace ImagingCapture.Tests {
 			Assert.IsFalse(harnessSingle.Execute(CaptureSessionAction.Retake));
 		}
 
+		///<summary>Owner, 2026-12-22: Retake needs what Unmount needs. Refused while the sensor is open for the next slot: that X-ray is not lost.</summary>
+		[TestMethod]
+		public void Retake_WithoutThePermission_NothingMoves_TheRunningEnablesImageIsKept() {
+			_harness.Started();
+			_harness.Expose();
+			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:true);
+			_harness.Store.RetakeRefusal="Not authorized for Image Edit.";
+			Assert.IsFalse(_harness.Execute(CaptureSessionAction.Retake));
+			Assert.AreEqual("Could not retake Slot 1 (teeth 1,2,3): Not authorized for Image Edit.",Controller.RedStripText);
+			Assert.AreEqual(0,_harness.RadiographStore.ListMountItemsInserted.Count);
+			Assert.AreEqual(1000,DocumentInSlot(1).DocNum,"Still in its slot.");
+			Assert.AreEqual(0,Controller.CountRetakes);
+			Assert.AreEqual(0,_harness.Store.GetLogs(EnumPermType.ImageEdit).Count);
+			Assert.AreEqual(2,Controller.MountSlots.Target.ItemOrder);
+			Assert.AreEqual(0,_harness.Twain.ListDisables.Count);
+			Assert.AreEqual(2,_harness.Twain.ListEnables.Count,"Nothing is enabled for the slot.");
+			_harness.Image();
+			Assert.AreEqual(1001,DocumentInSlot(2).DocNum);
+		}
+
+		[TestMethod]
+		public void Retake_WithThePermission_IsAskedOnce_AndTheNewImageIsSavedWithoutAQuestion() {
+			_harness.Started();
+			_harness.Expose();
+			Assert.AreEqual(0,_harness.Store.CountRetakeAsked,"Taking an X-ray asks nothing.");
+			Assert.IsTrue(_harness.Execute(CaptureSessionAction.Retake));
+			Assert.AreEqual(1,_harness.Store.CountRetakeAsked);
+			_harness.Store.RetakeRefusal="Not authorized for Image Edit.";//taken away after the old image moved: the new one is kept all the same
+			_harness.Image();
+			_harness.Ended(TwainCaptureEndReason.Completed);
+			_harness.Expose();
+			Assert.AreEqual(1002,DocumentInSlot(1).DocNum);
+			Assert.AreEqual(1,_harness.Store.CountRetakeAsked);
+		}
+
+		[TestMethod]
+		public void RetakeAtStart_WithoutThePermission_TheSourceIsNotOpened() {
+			_harness.Setup.MountSlots=new MountSlots(_harness.Setup.Mount,CaptureControllerHarness.Slots(3),
+				new[] { null,new Document { DocNum=90,MountItemNum=101,Description="" },null,null });
+			_harness.Setup.RetakeMountItemNum=101;
+			_harness.Store.RetakeRefusal="Not authorized for Image Edit.";
+			_harness.BeginArmed();
+			_harness.Start();
+			StringAssert.Contains(Controller.RedStripText,"Not authorized for Image Edit.");
+			Assert.AreEqual(0,_harness.ListSessions.Sum(x => x.CountOpen+x.ListEnables.Count),"No sensor is waiting for an exposure.");
+			Assert.AreEqual(90,DocumentInSlot(1).DocNum);
+			_harness.Store.RetakeRefusal="";
+			Assert.IsTrue(_harness.Start());
+			Assert.AreEqual(101,_harness.LastRecord.MountItemTarget.MountItemNum,"Allowed: taken again.");
+		}
+
 		[TestMethod]
 		public void Retake_ADatabaseWriteFails_NothingMoves() {
 			_harness.Started();

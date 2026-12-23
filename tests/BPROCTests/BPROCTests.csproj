@@ -31,5 +31,7 @@
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
     <!-- BUGS-CHART: the file bridge of PaperlessTechnology. -->
     <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
+    <!-- BUGS-IMAGES: the store and the model of the camera session. -->
+    <ProjectReference Include="..\..\ImagingCapture\xImagingCapture.csproj" />
   </ItemGroup>
 </Project>

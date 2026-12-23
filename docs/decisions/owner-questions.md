@@ -3688,6 +3688,8 @@ Asked as cards after the inventories of chart and clinical, images and forms, an
 - **X-rays while the API is away:** **"Keep taking them"**: each image waits on that computer and is saved by itself when the API is back.
 - **Drawings** on an image need Image Edit, and Signed Image Edit on a signed image: **"Yes"**.
 - **Unmount and Remount** need Image Edit too, as dragging an image between slots does: **"Yes"**.
+- **Retake** of an X-ray in a mount, asked whether it should follow the same rule as Unmount (Image Edit within the date limit, and Signed Image Edit for a signed X-ray): **"Yes, same rule"**. It is asked before
+  the capture starts ([BUGS-IMAGES](../port-notes/BUGS-IMAGES.md)).
 - **A form the practice signed first** can only be signed in the kiosk; its answers can no longer be changed or filled in there: **"Yes"**.
 - **Perio readings** are also saved every 60 seconds while charting, a setting (0 is off): **"Yes"**. Its box in Perio Setup (G-PERIO-AUTOSAVE): **"Approve"**. When another
   user changed the same exam meanwhile: **"Save as a new exam"**, within the setting's time and with a quiet note in the window.

@@ -13,6 +13,9 @@ namespace ImagingCapture.Session {
 	public interface ICaptureSessionStore {
 		///<summary>Security.IsAuthorized(permType,suppressMessage:true): the caller shows the refusal itself.</summary>
 		bool IsAuthorized(EnumPermType permType);
+		///<summary>Why this user may not take document out of its slot of mount for a Retake (ImageSignaturePermissions.GetEditMountRefusal: Image Edit
+		///for the mount's date, Signed Image Edit for a signed image), "" when allowed. No message is shown and the database is not read.</summary>
+		string GetRetakeRefusal(Mount mount,Document document);
 		///<summary>Defs.GetDef(DefCat.ImageCats,defNum) is not null (design 7.12 "Invalid category").</summary>
 		bool IsCategoryValid(long defNum);
 		///<summary>MountItems.GetItemsForMount: ordered by ItemOrder.</summary>
@@ -41,6 +44,10 @@ namespace ImagingCapture.Session {
 	public sealed class OdCaptureSessionStore:ICaptureSessionStore {
 		public bool IsAuthorized(EnumPermType permType) {
 			return Security.IsAuthorized(permType,suppressMessage:true);
+		}
+
+		public string GetRetakeRefusal(Mount mount,Document document) {
+			return ImageSignaturePermissions.GetEditMountRefusal(mount,new[] { document });
 		}
 
 		public bool IsCategoryValid(long defNum) {

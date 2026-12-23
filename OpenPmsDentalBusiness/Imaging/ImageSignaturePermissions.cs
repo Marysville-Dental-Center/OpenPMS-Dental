@@ -176,6 +176,19 @@ namespace OpenPmsDentalBusiness {
 			return IsAuthorizedForSigned(documents,suppressMessage);
 		}
 
+		///<summary>IsAuthorizedToEditMount for a window that shows the refusal itself, on one line: "" when it is allowed.</summary>
+		public static string GetEditMountRefusal(Mount mount,IEnumerable<Document> documents) {
+			if(IsAuthorizedToEditMount(mount,documents,suppressMessage:true)) {
+				return "";
+			}
+			string notAuthorizedFor=Lans.g("Security","Not authorized for")+" ";
+			if(mount!=null && Security.IsAuthorized(EnumPermType.ImageEdit,mount.DateCreated,suppressMessage:true)) {
+				return Lans.g("ContrImages","This image is signed.")+" "+notAuthorizedFor+GroupPermissions.GetDesc(EnumPermType.SignedImageEdit)+".";
+			}
+			bool isDateLimit=mount!=null && Security.CurUser!=null && Security.IsAuthorized(EnumPermType.ImageEdit,DateTime.Now,suppressMessage:true);
+			return notAuthorizedFor+GroupPermissions.GetDesc(EnumPermType.ImageEdit)+(isDateLimit ? " ("+Lans.g("Security","Date limitation")+")" : "")+".";
+		}
+
 		///<summary>A later date would take an image or a mount out of the date lock of its delete, so it needs ImageDelete for the present date
 		///(Item Info, Mount Info).</summary>
 		public static bool IsDateChangeAllowed(DateTime dateTimeOld,DateTime dateTimeNew) {

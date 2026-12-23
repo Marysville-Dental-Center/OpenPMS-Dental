@@ -1208,7 +1208,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Retake (design section 2; as the X-ray session's Retake, design 7.11): the photo moves out of its slot to an unmounted item
-		///"Retake: slot", nothing is deleted, and the slot is the next one. Needs Image Delete, as the design says for Retake and Delete.</summary>
+		///"Retake: slot", nothing is deleted, and the slot is the next one. Needs Image Delete, as the design says for Retake and Delete, and what
+		///Unmount needs (owner, 2026-12-22): Image Edit for the mount's date, and Signed Image Edit for a signed photo.</summary>
 		private void Retake(PhotoShot shot) {
 			if(!Security.IsAuthorized(EnumPermType.ImageDelete,suppressMessage:true)) {
 				ShowInfo(Lan.g(this,"Retake needs the Image Delete permission."));
@@ -1216,6 +1217,9 @@ namespace OpenPmsDental {
 			}
 			Document document=_store.GetDocument(shot.DocNum);
 			string slotLabel=shot.IdxSlot>=0 && shot.IdxSlot<_model.ListSlots.Count ? _model.ListSlots[shot.IdxSlot].GetLabel() : shot.GuideLabel;
+			if(document!=null && !ImageSignaturePermissions.IsAuthorizedToEditMount(_mount,new[] { document })) {
+				return;//the message was shown; the photo stays in its slot
+			}
 			if(document!=null) {
 				try {
 					_store.MoveToRetake(document,_mount.MountNum,slotLabel,_patient.PatNum);

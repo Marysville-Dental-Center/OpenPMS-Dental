@@ -273,6 +273,23 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
+		public void RetakeNotAuthorized_Refused_BeforeAnythingOpens() {
+			_store.DictDocumentsByMountItem[101]=new Document { DocNum=1010,MountItemNum=101 };
+			CaptureSessionLaunchRequest request=Request(isMountCreatedHere:false);
+			request.RetakeMountItemNum=101;
+			_store.RetakeRefusal="Not authorized for Image Edit.";
+			CaptureSessionLaunchResult result=Launcher().Run(request);
+			Assert.AreEqual(CaptureSessionLaunchKind.Refused,result.Kind);
+			Assert.AreEqual("Retake: Not authorized for Image Edit.",result.Reason);
+			Assert.IsFalse(result.IsEmptyMountToDelete);
+			Assert.AreEqual(0,_windowRunner.CountShown);
+			Assert.AreEqual(0,_listSessions.Count);
+			_store.RetakeRefusal="";
+			Assert.AreEqual(CaptureSessionLaunchKind.Completed,Launcher().Run(request).Kind);
+			Assert.AreEqual(1,_windowRunner.CountShown);
+		}
+
+		[TestMethod]
 		public void InvalidCategory_Refused_BeforeAnythingOpens() {
 			CaptureSessionLaunchRequest request=Request();
 			request.CategoryDefNum=21;

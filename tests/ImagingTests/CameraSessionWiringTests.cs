@@ -106,7 +106,9 @@ namespace ImagingTests {
 			int idxEscape=keys.IndexOf("case Keys.Escape:");
 			Assert.IsTrue(keys.IndexOf("Unfreeze();",idxEscape)<keys.IndexOf("End();",idxEscape),"Esc goes back to live before it ends the session.");
 			StringAssert.Contains(MethodBody(session,"private void Retake("),"Security.IsAuthorized(EnumPermType.ImageDelete,suppressMessage:true)");
-			StringAssert.Contains(MethodBody(session,"private void Retake("),"_store.MoveToRetake(");
+			string retake=MethodBody(session,"private void Retake(");
+			int idxEditMount=retake.IndexOf("!ImageSignaturePermissions.IsAuthorizedToEditMount(_mount,");
+			Assert.IsTrue(idxEditMount>0 && idxEditMount<retake.IndexOf("_store.MoveToRetake("),"Asked before the photo moves (RetakePermissionDbTests of BPROCTests).");
 			StringAssert.Contains(MethodBody(session,"private void DeleteShot("),"ImageSignaturePermissions.IsAuthorizedToDelete(document)");
 			StringAssert.Contains(MethodBody(session,"private void EditTeethShot("),"ImageSignaturePermissions.IsAuthorizedToEdit(document)");
 			StringAssert.Contains(MethodBody(session,"private void RotateShot("),"ImageSignaturePermissions.IsAuthorizedToEdit(document)");

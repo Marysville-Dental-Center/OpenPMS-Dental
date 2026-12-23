@@ -339,11 +339,19 @@ namespace ImagingCapture.Session {
 				List<MountItem> listMountItems=_services.Store.GetMountItems(request.Mount.MountNum)??new List<MountItem>();
 				List<Document> listDocuments=_services.Store.GetDocumentsForMountItems(listMountItems)??new List<Document>();
 				mountSlots=new MountSlots(request.Mount,listMountItems,listDocuments);
-				bool isRetakeSlotFilled=request.RetakeMountItemNum!=0 && Enumerable.Range(0,listMountItems.Count)
-					.Any(i => listMountItems[i].MountItemNum==request.RetakeMountItemNum && MountPlacement.IsSlot(listMountItems[i]) && listDocuments[i]!=null);
+				Document documentRetake=request.RetakeMountItemNum==0 ? null : Enumerable.Range(0,listMountItems.Count)
+					.Where(i => listMountItems[i].MountItemNum==request.RetakeMountItemNum && MountPlacement.IsSlot(listMountItems[i]))
+					.Select(i => listDocuments[i]).FirstOrDefault();
+				bool isRetakeSlotFilled=documentRetake!=null;
 				if(request.RetakeMountItemNum!=0 && !isRetakeSlotFilled) {
 					return CaptureSessionLaunchResult.Refused("The image to retake is no longer in its slot of the mount '"+(request.Mount.Description??"")
 						+"'. Select it again.",false);
+				}
+				if(isRetakeSlotFilled) {//owner, 2026-12-22: asked before anything opens, on the image as it is stored now
+					string refusal=_services.Store.GetRetakeRefusal(request.Mount,documentRetake);
+					if(refusal!="") {
+						return CaptureSessionLaunchResult.Refused("Retake: "+refusal,false);
+					}
 				}
 				if(mountSlots.Target==null && !isRetakeSlotFilled) {//a full mount can still take a retake (FB-1)
 					bool hasSlots=listMountItems.Any(x => MountPlacement.IsSlot(x));

@@ -320,6 +320,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Pasting an image or mount copies everything on it but the signature, drawings too (not after Copy without drawings), and also works with images stored in the database.
 - Drawing on an image needs Image Edit, and Signed Image Edit on a signed image.
 - Unmount and Remount need Image Edit, and Signed Image Edit for a signed image; Remount no longer shifts the drawings made on the image itself.
+- Retake of an image in a mount needs Image Edit for the mount's date, and Signed Image Edit for a signed image; it is asked before anything is captured.
 - The brightness and contrast slider, dragging an image or mount to another category, and Mount Info need Image Edit and are in the Audit Trail; dropping files on the image list needs Image Create.
 - A photo of the Video window or an X-ray that cannot be saved is kept on the computer: file it from Camera, Unsaved photos, or from Unassigned captures in Setup, Imaging Devices.
 - eForms: a form signed after a phone number or SSN was typed no longer opens with "Invalid Signature", and saving a form signed earlier leaves its answers and signature exactly as they are.

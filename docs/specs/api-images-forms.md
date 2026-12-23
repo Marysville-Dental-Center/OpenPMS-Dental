@@ -179,7 +179,7 @@ updated.
 | Item (`Frm/FrmMountItemEdit.xaml.cs:80`) | "Rotate value invalid." (0, 90, 180, 270), "Please enter a font size."; delete: "Not allowed to delete a MountItem that has an attached image." (`DI/MountItems.cs:36`) | none |
 | Dragged to a category (`CI` 1286) | `ImageEdit` for the mount's date, `SignedImageEdit` when it holds a signed image | `ImageEdit` `Mount moved from <a> to <b>`; S per signed image |
 | Unmount (`CI` 2987), Remount (2060, with the AI drawings moved to the slot's coordinates) | a copy of the item with `ItemOrder` -1 inserted, the document pointed to it. `ImageEdit` for the mount's date, `SignedImageEdit` when an image that moves is signed (owner, 2026-12-22; `B/Imaging/MountRegroup.cs` `Unmount`, `Remount`) | none |
-| Retake in a capture session, camera retake (`PhotoStore.cs:166`) | the same; `Description` `Retake: <slot>` | `ImageEdit`: the session's texts; `Camera session retake: ...` |
+| Retake in a capture session, camera retake (`PhotoStore.cs:166`) | the same; `Description` `Retake: <slot>`. The same permissions, asked before the capture starts (owner, 2026-12-22); besides them `ImageCreate` for the X-ray session, `ImageDelete` in the camera session, as before | `ImageEdit`: the session's texts; `Camera session retake: ...` |
 | Save as Single Image, Split, Group into Mount, Drop into a mount (`B/Imaging/MountRegroup.cs:330, 375, 449, 629`) | each image's Edit (Group: `ImageCreate` too). **Re-reads first** and refuses as a whole when `DateTStamp` or `MountItemNum` differ: "An image was changed on another computer. The list has been refreshed; nothing was changed." | texts in `MountRegroup.cs:360, 413, 494, 539, 667, 686` |
 | Delete (`CID` 2356-2412) | "This mount is currently open on another workstation.  Please refresh the Imaging Module and try again." when it holds a document not on screen; not empty: Delete permission for the mount's date, partners, question; the documents, then the mount, guides, items, thumbnail | `ImageDelete` `Mount Deleted: <name> with category <category>` |
 | Empty mount after a session (`MM/ControlImages.Acquire.cs:75`, `CI` 3300) | drawings, mount | `ImageCreate` `Mount Deleted: ..., the capture session saved no image` / `Mount removed again: <name>, the camera session ended without a photo` |
@@ -724,6 +724,10 @@ Found while fixing (2026-12-22):
 - **Unmount and Remount** need Image Edit too, as dragging an image between slots does (answer: "Yes"): Image Edit for the mount's date, and Signed Image Edit when an image that moves is signed, for Remount also
   the one it takes the slot of. Without them the usual message, and nothing changes. The toolbar's button and the unmounted bar's are the only ways besides the drags, Save as Single Image, Split, Group and Drop,
   which asked already.
+- **Retake** in a mount follows the same rule (answer: "Yes, same rule"): beside Image Create, Image Edit for the mount's date, and Signed Image Edit when the image taken out of its slot is signed.
+  It is asked before the capture starts, never after an exposure: in the module (the unmounted bar's button and "Retake X-ray..."), again on the stored image before the capture session opens, and at Retake in a
+  running X-ray or camera session. Without them nothing is opened, enabled or moved, and an exposure already on its way goes into its own slot. The new image is saved without a further question
+  (`retakeMountImage` checks the image that leaves the slot; saving the new one needs Image Create alone). The plain Mount/Acquire loop fills empty slots only; its Retake button is the module's.
 - A sheet that is signed, by the practice for example, can only be signed in the kiosk, not filled in or changed (answer: "Yes"; bug 19).
 
 ## 10. Questions for the owner

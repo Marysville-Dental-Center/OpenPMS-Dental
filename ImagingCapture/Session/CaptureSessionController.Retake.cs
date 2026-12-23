@@ -13,7 +13,9 @@ namespace ImagingCapture.Session {
 	///- Retake works on the image the window shows (LastSavedDocument, while it is still in its slot): the document moves to a new unmounted
 	///  item of the mount (ItemOrder -1, 100x100, as ControlImages does when no slot is free), labelled "Retake: &lt;slot&gt;" in its
 	///  Description, with an ImageEdit entry (FKey=DocNum), and the same slot becomes the target again through ChangeTarget, which never moves
-	///  the image of the enable that runs. Exposures are never deleted here.
+	///  the image of the enable that runs. Exposures are never deleted here. It needs what Unmount needs (owner, 2026-12-22): Image Edit for the
+	///  mount's date, and Signed Image Edit for a signed image. It is asked before anything moves and before the source is enabled for the slot;
+	///  the new X-ray is saved without a further question.
 	///- Rotate turns the shown image 90 degrees clockwise: Document.DegreesRotated, the display transform the Imaging module uses (stored
 	///  pixels never change), saved as ControlImages' Rotate Right does.
 	///- "Always rotate this slot", after a Rotate, writes the shown image's rotation to MountItemDef.RotateOnAcquire, found by MountDefNum and
@@ -250,16 +252,20 @@ namespace ImagingCapture.Session {
 		}
 
 		///<summary>Retake (design 7.11): the shown image moves to a new unmounted item labelled "Retake: &lt;slot&gt;", with its ImageEdit entry, and
-		///its slot is the target again. A failed database write changes nothing and says so in the red strip.</summary>
+		///its slot is the target again. Without the permission, or when a database write fails, nothing changes and the red strip says why.</summary>
 		private bool Retake() {
 			int idx=GetRetakeIdx();
 			if(idx==-1 || Phase==CaptureSessionPhase.Finished) {
 				return false;
 			}
-			ClearStopWarning();
 			Document document=_mountSlots.ListDocuments[idx];
 			MountItem mountItemSlot=_mountSlots.ListMountItems[idx];
 			string slotLabel=MountPlacement.GetSlotLabel(mountItemSlot);
+			string refusal=_services.Store==null ? "the permission could not be checked." : _services.Store.GetRetakeRefusal(_setup.Mount,document);
+			if(refusal!="") {
+				return FailRetake(slotLabel,refusal);//the slot, the target and an enable that runs stay as they are
+			}
+			ClearStopWarning();
 			MountItem mountItemUnmounted=MountPlacement.CreateUnmountedItem(_setup.Mount.MountNum);
 			try {
 				_radiographStore.InsertMountItem(mountItemUnmounted);

@@ -136,6 +136,15 @@ namespace ImagingCapture.Tests {
 		public List<string> ListLogTexts=new List<string>();
 		public bool IsThrowOnMountItems;
 
+		///<summary>What GetRetakeRefusal answers ("": allowed), and how often it was asked.</summary>
+		public string RetakeRefusal="";
+		public int CountRetakeAsked;
+
+		public string GetRetakeRefusal(Mount mount,Document document) {
+			CountRetakeAsked++;
+			return RetakeRefusal;
+		}
+
 		public bool IsAuthorized(EnumPermType permType) {
 			PermTypeChecked=permType;
 			return IsAuthorizedResult && !HashSetPermsDenied.Contains(permType);

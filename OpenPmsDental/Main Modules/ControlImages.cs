@@ -2132,12 +2132,16 @@ namespace OpenPmsDental{
 			if(_patient==null || controlImageDisplay==null || controlImageDisplay.IsDisposed || !controlImageDisplay.IsMountShowing()){
 				return;
 			}
-			if(!Security.IsAuthorized(EnumPermType.ImageCreate) || !Security.IsAuthorized(EnumPermType.ImageEdit)){
+			if(!Security.IsAuthorized(EnumPermType.ImageCreate)){
 				return;
 			}
 			List<MountItem> listMountItems=controlImageDisplay.GetListMountItems();
 			if(idx<0 || idx>=listMountItems.Count || listMountItems[idx].ItemOrder<=0 || controlImageDisplay.GetDocumentShowing(idx)==null){
 				MsgBox.Show(this,"Select the X-ray to retake in the mount first.");
+				return;
+			}
+			//As Unmount: Image Edit for the mount's date, and Signed Image Edit for a signed X-ray. Asked before anything opens.
+			if(!ImageSignaturePermissions.IsAuthorizedToEditMount(controlImageDisplay.GetMountShowing(),new[]{ controlImageDisplay.GetDocumentShowing(idx) })){
 				return;
 			}
 			MountItem mountItem=listMountItems[idx];

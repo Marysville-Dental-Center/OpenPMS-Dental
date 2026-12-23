@@ -43,6 +43,24 @@ message the other tools show. The drawing toolbar still opens (it also filters t
 image that moves is signed. Without them the usual message, and nothing changes. The drags between slots and into the mount, Save as Single Image, Split and Group asked already; there is no menu item or key for either.
 With it, bug 38. `ImageBugsDbTests` (`UnmountAndRemount_...`), which fails with the check taken out, and `WiringTests`.
 
+## Retake needs the same
+
+The module's Retake asked Image Create and Image Edit, but not Signed Image Edit, and without the mount's date, so a user whose Image Edit has a date limit was refused for every mount, today's too. In a running
+X-ray session it asked nothing, and the camera session's asked Image Delete only. Each now asks `ImageSignaturePermissions.IsAuthorizedToEditMount`, before anything is captured:
+
+- `ControlImages.RetakeInMount` (the unmounted bar's button and "Retake X-ray..."), with the usual message, before a device is chosen;
+- `CaptureSessionLauncher`, on the image as it is stored then, before the session's window opens;
+- `CaptureSessionController.Retake` (a slot chosen in the running session, the X-ray just taken, and the Start of a session opened for a retake), with the reason in the red strip. The sensor is not
+  enabled for the slot, and an X-ray of the enable that runs goes into its own slot. No query and no question: the user's permissions are in memory;
+- the camera session's Retake (right-click and Ctrl+Z), which still needs Image Delete too.
+
+Saving the new image asks nothing more, so it cannot be refused after the exposure; a save that fails keeps the X-ray as before. An X-ray just taken into a mount past the date limit cannot be retaken without the
+permission either: the rule goes by the mount's date.
+
+Tests: `RetakePermissionDbTests` of `ImagingCaptureTests` (the X-ray session, 5) and of `BPROCTests` (the module and the camera session, 4), three in `CaptureSessionRetakeTests`, one in `CaptureSessionLauncherTests`.
+With the checks taken out 11 of the 13 fail; the other two are the allowed retake of the X-ray session and that it is asked once. Targeted gate (full build; `ImagingTests` 220, `ImagingCaptureTests` 1,037,
+`BIMGTests` 28, `ImagingDeviceManagerTests` 637, `BPROCTests` 114, `ProjectFileTests` 172, `NoHqTests` 147): 2,355 tests, 2,344 passed, 11 skipped, none failed.
+
 ## Fixed in the API, not in the program
 
 3, 4, 5, 7, 8, 12 (the Layout window), 15, 16 (Duplicate's translations), 21, 22, 24, 28.
@@ -52,12 +70,12 @@ With it, bug 38. `ImageBugsDbTests` (`UnmountAndRemount_...`), which fails with 
 - 27: the owner wants a new design of the transfer between offices.
 - 26: PDFs already written to a temporary folder are not brought back; with cloud storage an unassigned lab's PDF still stays there until that store comes with the API.
 - 20: Print, PDF, E-mail and To Kiosk still save without the required fields, as before.
-- Retake moves the old X-ray out of its slot too. In a mount it asks Image Create and Image Edit, without the mount's date or Signed Image Edit; it belongs to capture and is unchanged.
 - `DocumentPairs.CopyPairsToPatient` is removed, and a paste brings drawings along: [IMG-DISP-2](IMG-DISP-2.md) and [B-IMG](B-IMG.md) describe the program before this.
 
 ## Answered by the owner (2026-12-22)
 
 - Unmount and Remount need Image Edit: "Yes", built (above).
+- Retake of an X-ray in a mount: "Yes, same rule", built (above).
 - A sheet the practice signed can only be signed in the kiosk, its open answers not filled in: "Yes", as built.
 
 ## Tests
