@@ -109,7 +109,7 @@ M-C	reactivation	3	1
 M-C	refattach	2	5
 M-C	referral	3	1
 M-C	referralcliniclink	1	2
-M-D	appointment	3	24
+M-D	appointment	3	22
 M-D	appointmentrule	2	1
 M-D	appointmenttype	3	1
 M-D	apptfield	2	5

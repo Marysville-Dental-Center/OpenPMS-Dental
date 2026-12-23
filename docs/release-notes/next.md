@@ -190,6 +190,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-SETUP.md))
 
+- Opening a setup list or the Chart no longer saves the order of its rows, or a NewCrop provider record; only moving a row does.
 - XDR setup: a clinic without a location ID of its own is no longer saved with a blank one, and Save no longer puts back IDs changed on another computer.
 - Deleting an auto note no longer deletes the form fields of other auto notes.
 - PaySimple: a card of an insurance company that is only authorized, without a patient, is no longer put under the customer of the payment before it.
@@ -212,6 +213,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-PROCS.md))
 
+- The Audit Trail's line of a changed procedure names every tooth of a tooth range, not only one.
+- Manual, on a repeating charge for an orthodontic code, links the procedure to the patient's ortho case, with the case's fee.
 - Procedure Codes, Import (XML): a code the file lists twice is added once.
 - Treatment plans: opening Sign TP and saving no longer invalidates or erases a signature, and signing for the practice no longer invalidates the patient's.
 - Treatment plans: a note or a change made at the desk no longer erases a signature the patient made on a tablet or the website meanwhile; the program says when a plan was signed while it was open.
