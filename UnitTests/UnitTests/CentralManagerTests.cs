@@ -50,6 +50,43 @@ namespace UnitTests.CentralManager_Tests {
 				CentralSyncHelper.GetSchemaLevelRefusal(null,"2026121242"));
 		}
 
+		///<summary>BUGS-TASKS (docs/specs/api-tasks-commlog.md, bug 24): the sync of users deleted, in the practice's database, the alert subscriptions of
+		///the users whose numbers are the central users', and wrote rows without a category, which nothing reads. This run's database stands for both.</summary>
+		[TestMethod]
+		public void CentralSyncHelper_PushUsers_LeavesThePracticesAlertSubscriptions() {
+			UserGroup userGroup=new UserGroup { Description="Synthetic CEMT group" };
+			UserGroups.Insert(userGroup);
+			userGroup.UserGroupNumCEMT=userGroup.UserGroupNum;
+			UserGroups.Update(userGroup);
+			Userod userod=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroup.UserGroupNum });
+			DataCore.NonQ("UPDATE userod SET UserNumCEMT=UserNum WHERE UserNum="+userod.UserNum);
+			AlertSub alertSub=new AlertSub(userod.UserNum,0,1);
+			AlertSubs.Insert(alertSub);
+			Cache.Refresh(InvalidType.Security);
+			try {
+				CentralConnection centralConnection=new CentralConnection();
+				centralConnection.ServerName=TestServer;//as the Central Manager connects: it takes no certificate authority
+				centralConnection.DatabaseName=UnitTestDbName;
+				centralConnection.MySqlUser="root";
+				centralConnection.MySqlPassword="";
+				string result=CentralSyncHelper.PushUsers(new List<CentralConnection> { centralConnection });
+				if(result.Contains("Failed Connections:")) {
+					Assert.Inconclusive("The test server does not take a connection without its certificate authority.");
+				}
+				Assert.AreEqual("Done",result);
+				AlertSub alertSubDb=AlertSubs.GetAllForUser(userod.UserNum).Single();
+				Assert.AreEqual(alertSub.AlertSubNum,alertSubDb.AlertSubNum);
+				Assert.AreEqual(1,alertSubDb.AlertCategoryNum);
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM alertsub WHERE UserNum="+userod.UserNum);
+				DataCore.NonQ("DELETE FROM usergroupattach WHERE UserNum="+userod.UserNum);
+				DataCore.NonQ("DELETE FROM userod WHERE UserNum="+userod.UserNum);
+				DataCore.NonQ("DELETE FROM usergroup WHERE UserGroupNum="+userGroup.UserGroupNum);
+				Cache.Refresh(InvalidType.Security);
+			}
+		}
+
 		[TestMethod]
 		public void CentralSyncHelper_SyncDisplayReportFKeysCEMT_OnlySyncKnownInternalReports() {
 			#region Add DisplayReports to listDisplayReportsRemote

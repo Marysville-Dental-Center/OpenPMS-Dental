@@ -11,7 +11,6 @@ using OpenPmsDentalBusiness;
 namespace CentralManager {
 	public partial class FormCentralUserEdit:Form {
 		public Userod UserCur;
-		private List<AlertSub> _listAlertSubsOld;
 		private bool _isFillingList;
 		///<summary>The password that was entered in FormCentralUserPasswordEdit.</summary>
 		private string _passwordTyped;
@@ -43,15 +42,17 @@ namespace CentralManager {
 			if(UserCur.PasswordHash==""){
 				butPassword.Text="Create Password";
 			}
-			_listAlertSubsOld=AlertSubs.GetAllForUser(Security.CurUser.UserNum);
 			listAlertSubMulti.Items.Clear();
 			//Every defined value, not 0..count-1: this program's own values count down from 127 (docs/port-notes/FORK-ENUMS.md).
 			List<AlertType> listAlertTypes=Enum.GetValues(typeof(AlertType)).Cast<AlertType>().ToList();
 			for(int i=0;i<listAlertTypes.Count;i++){
 				AlertType alertType=listAlertTypes[i];
 				listAlertSubMulti.Items.Add(alertType.ToString());
-				listAlertSubMulti.SetSelected(i,_listAlertSubsOld.Exists(x => x.Type==alertType));
 			}
+			//The list is not saved here (docs/specs/api-tasks-commlog.md, bug 24): nothing reads subscriptions in this database, and the sync leaves those of each
+			//practice alone.
+			listAlertSubMulti.Enabled=false;
+			label7.Text="Set in each practice's Edit User";
 			if(UserCur.IsNew) {
 				butUnlock.Visible=false;
 			}
@@ -151,16 +152,6 @@ namespace CentralManager {
 				OpenPmsDental.MessageBox.Show(this,"Every user must be associated to at least one User Group.");
 				return;
 			}
-			List<AlertSub> listAlertSubsCur=new List<AlertSub>();
-			List<AlertType> listAlertTypes=Enum.GetValues(typeof(AlertType)).Cast<AlertType>().ToList();//The order the list was filled in.
-			foreach(int index in listAlertSubMulti.SelectedIndices) {
-				AlertSub alertSub=new AlertSub();
-				alertSub.ClinicNum=0;
-				alertSub.UserNum=Security.CurUser.UserNum;
-				alertSub.Type=listAlertTypes[index];
-				listAlertSubsCur.Add(alertSub);
-			}
-			AlertSubs.Sync(listAlertSubsCur,_listAlertSubsOld);
 			UserCur.IsHidden=checkIsHidden.Checked;
 			UserCur.UserName=textUserName.Text;
 			if(UserCur.UserNum==Security.CurUser.UserNum) {

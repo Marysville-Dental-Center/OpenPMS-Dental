@@ -18,7 +18,6 @@ namespace CentralManager {
 		private static bool _securityLockAdmin;
 		private static bool _securityCentralLock;
 		private static string _syncCode;
-		private static List<AlertSub> _listAlertSubs;
 		private static List<DisplayReport> _listDisplayReports;
 
 		///<summary>Why a remote database is not synced (FORK-ROWS, docs/specs/fork-rows.md, section 2.3), or "" when it is at this database's fork
@@ -69,7 +68,6 @@ namespace CentralManager {
 			_securityLockAdmin=PrefC.GetBool(PrefName.SecurityLockIncludesAdmin);
 			_securityCentralLock=PrefC.GetBool(PrefName.CentralManagerSecurityLock);
 			_syncCode=PrefC.GetString(PrefName.CentralManagerSyncCode);
-			_listAlertSubs=AlertSubs.GetAll();
 			_listDisplayReports=DisplayReports.GetAll(true);
 			List<CentralUserData> listCentralUserData=new List<CentralUserData>();
 			List<UserGroup> listUserGroups = UserGroups.GetCEMTGroups();
@@ -256,7 +254,7 @@ namespace CentralManager {
 			Prefs.UpdateBoolNoCache(PrefName.CentralManagerSecurityLock,_securityCentralLock);
 			Signalods.SetInvalidNoCache(InvalidType.Prefs);
 			SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"Enterprise Management Tool updated security settings");
-			//Get remote users, usergroups, associated permissions, and alertsubs
+			//Get remote users, usergroups and associated permissions
 			List<Userod> listRemoteUsers=Userods.GetUsersNoCache();
 			#region Detect Conflicts
 			//User conflicts
@@ -278,7 +276,6 @@ namespace CentralManager {
 			#endregion Detect Conflicts
 			List<UserGroup> listRemoteCEMTUserGroups=UserGroups.GetCEMTGroupsNoCache();
 			List<UserGroup> listCEMTUserGroups=new List<UserGroup>();
-			List<Clinic> listRemoteClinics=Clinics.GetClinicsNoCache();
 			for(int i=0;i<listCentralUserData.Count;i++) {
 				listCEMTUserGroups.Add(listCentralUserData[i].UserGroup.Copy());
 			}
@@ -291,11 +288,7 @@ namespace CentralManager {
 			for(int j=0;j<listRemoteCEMTUserGroupsForDeletion.Count;j++) {
 				UserGroups.DeleteNoCache(listRemoteCEMTUserGroupsForDeletion[j]);
 			}
-			if(_listAlertSubs.Count>0) {
-				listRemoteUsers=Userods.GetUsersNoCache();//Refresh users so we can do alertsubs.
-			}
-			List<AlertSub> listAlertSubsToInsert=GetMissingAlertSubsForRemoteUsers(_listAlertSubs,_listCEMTUsers,listRemoteUsers,listRemoteClinics);
-			AlertSubs.DeleteAndInsertForSuperUsers(_listCEMTUsers,listAlertSubsToInsert);
+			//Alert subscriptions are each practice's own (Edit User, Alert Subs): the sync neither reads nor writes them.
 			//Refresh server's cache of userods
 			Signalods.SetInvalidNoCache(InvalidType.Security);
 			SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"Enterprise Management Tool synced users.");
@@ -327,7 +320,7 @@ namespace CentralManager {
 				odThread.Tag=new List<string>() { "","","",serverName+": "+refusalLevel+"\r\n" };
 				return;
 			}
-			//Get remote users, usergroups, associated permissions, and alertsubs
+			//Get remote users, usergroups and associated permissions
 			List<Userod> listRemoteUsers=Userods.GetUsersNoCache();
 			#region Detect Conflicts
 			//User conflicts
@@ -349,7 +342,6 @@ namespace CentralManager {
 			#endregion Detect Conflicts
 			List<UserGroup> listRemoteCEMTUserGroups=UserGroups.GetCEMTGroupsNoCache();
 			List<UserGroup> listCEMTUserGroups=new List<UserGroup>();
-			List<Clinic> listRemoteClinics=Clinics.GetClinicsNoCache();
 			for(int i=0;i<listCentralUserData.Count;i++) {
 				listCEMTUserGroups.Add(listCentralUserData[i].UserGroup.Copy());
 			}
@@ -362,11 +354,7 @@ namespace CentralManager {
 			for(int j=0;j<listRemoteCEMTUserGroupsForDeletion.Count;j++) {
 				UserGroups.DeleteNoCache(listRemoteCEMTUserGroupsForDeletion[j]);
 			}
-			if(_listAlertSubs.Count>0) {
-				listRemoteUsers=Userods.GetUsersNoCache();//Refresh users so we can do alertsubs.
-			}
-			List<AlertSub> listAlertSubsToInsert=GetMissingAlertSubsForRemoteUsers(_listAlertSubs,_listCEMTUsers,listRemoteUsers,listRemoteClinics);
-			AlertSubs.DeleteAndInsertForSuperUsers(_listCEMTUsers,listAlertSubsToInsert);
+			//Alert subscriptions are each practice's own (Edit User, Alert Subs): the sync neither reads nor writes them.
 			//Refresh server's cache of userods
 			Signalods.SetInvalidNoCache(InvalidType.Security);
 			SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"Enterprise Management Tool synced users.");
@@ -405,32 +393,6 @@ namespace CentralManager {
 			Signalods.SetInvalidNoCache(InvalidType.Prefs);
 			SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"Enterprise Management Tool updated security settings");
 			odThread.Tag=new List<string>() { "","","" };//No errors.
-		}
-
-		///<summary>Returns a list of alert subs that exists in the CEMT list and not in the remote list.</summary>
-		private static List<AlertSub> GetMissingAlertSubsForRemoteUsers(List<AlertSub> listCEMTAlertSubs,List<Userod> listCEMTUsers,
-			List<Userod> listRemoteUsers,List<Clinic> listRemoteClinics) 
-		{
-			List<AlertSub> listAlertSubsToInsert=new List<AlertSub>();
-			//For each AlertSub, make a copy of that AlertSub for each Clinic.
-			foreach(AlertSub alertSub in listCEMTAlertSubs) {
-				Userod userodCEMT=listCEMTUsers.Find(x => x.UserNum==alertSub.UserNum);
-				if(userodCEMT==null) {
-					continue;//no alert to enter for CEMT user
-				}
-				foreach(Clinic clinic in listRemoteClinics) {
-					Userod userodRemote=listRemoteUsers.Find(x => x.UserName==userodCEMT.UserName);
-					if(userodRemote==null) {
-						continue;//no alert to enter for remote user
-					}
-					AlertSub alert=new AlertSub();
-					alert.ClinicNum=clinic.ClinicNum;
-					alert.Type=alertSub.Type;
-					alert.UserNum=userodRemote.UserNum;
-					listAlertSubsToInsert.Add(alert);
-				}
-			}
-			return listAlertSubsToInsert;
 		}
 
 		private static string GetServerNameDisplay(CentralConnection connection) {

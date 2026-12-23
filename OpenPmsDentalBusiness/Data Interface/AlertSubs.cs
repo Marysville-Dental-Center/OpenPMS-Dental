@@ -8,22 +8,6 @@ using System.Text;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class AlertSubs{
-		public static void DeleteAndInsertForSuperUsers(List<Userod> listUserods,List<AlertSub> listAlertSubs) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listUserods,listAlertSubs);
-				return;
-			}
-			if(listUserods==null || listUserods.Count < 1) {
-				return;
-			}
-			string command="DELETE FROM alertsub WHERE UserNum IN("+string.Join(",",listUserods.Select(x => x.UserNum).ToList())+")";
-			Db.NonQ(command);
-			for(int i=0;i<listAlertSubs.Count();i++){
-				command="INSERT INTO alertsub (UserNum,ClinicNum,Type) VALUES("+listAlertSubs[i].UserNum.ToString()+","+listAlertSubs[i].ClinicNum.ToString()+","+((int)listAlertSubs[i].Type).ToString()+")";
-				Db.NonQ(command);
-			}
-		}
-
 		#region Get Methods
 		public static List<AlertSub> GetAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
