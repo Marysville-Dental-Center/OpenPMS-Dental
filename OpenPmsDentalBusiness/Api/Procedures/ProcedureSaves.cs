@@ -6,6 +6,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json.Nodes;
@@ -56,6 +57,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 	///<summary>createProcedures' and changeProcedureStatuses' Source: who enters them, with which the API writes that place's own log line and follows its own rules.
 	///</summary>
 	public static class ProcedureSources {
+		///<summary>The quick add of Edit Appointment, and an appointment type's.</summary>
+		public const string Appointment="Appointment";
 		public const string TreatmentPlan="TreatmentPlan";
 		public const string Dictation="Dictation";
 		public const string QuickCharge="QuickCharge";
@@ -233,9 +236,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		#region Chart entry
 		///<summary>Adds procedures as one click of the chart or of the Treatment Plan module's Add Procedures does. Each row holds what was entered and the
 		///program's defaults (its provider, fee, place of service, ...), its Note the first note; its ProcNum and columns are set to what is stored.
-		///listMultiVisitGroups: groups of places in listProcedures. source: who enters them (ProcedureSources), null for the chart.</summary>
+		///listMultiVisitGroups: groups of places in listProcedures. source: who enters them (ProcedureSources), null for the chart.
+		///dateAppt: with ProcedureSources.Appointment, the day of the appointment.</summary>
 		public static void Add(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,List<List<int>>? listMultiVisitGroups,string? source,
-			Func<ApiQuestion,string?>? funcAsk)
+			Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt=default(DateTime))
 		{
 			if(listProcedures.Count==0) {
 				return;
@@ -251,6 +255,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			JsonObject body=new JsonObject { ["PatNum"]=patNum,["Entries"]=jsonArrayEntries };
 			if(source!=null) {
 				body["Source"]=source;
+			}
+			if(dateAppt.Year>1880) {
+				body["AptDate"]=dateAppt.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
 			}
 			if(listTreatPlanNums!=null && listTreatPlanNums.Count>0) {
 				body["TreatPlanNums"]=ToArray(listTreatPlanNums);

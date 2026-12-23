@@ -22,8 +22,10 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		UnscheduledList,
 		///<summary>The Chart's planned appointments.</summary>
 		Chart,
-		///<summary>One that never had a date: cleared from the pinboard, or left on it when the program closes.</summary>
+		///<summary>Left on the pinboard when the program closes, one of the unscheduled list that never had a date.</summary>
 		Pinboard,
+		///<summary>The pinboard's Clear button: one without a date, a patient note too; a planned one, or one that has a date by now, is left alone.</summary>
+		PinboardClear,
 		PatientDeceased,
 	}
 
@@ -48,9 +50,14 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public const string PlacementShortened="Shortened";
 		public const string PlacementUnscheduled="Unscheduled";
 		public const string PlacementDeleted="Deleted";
+		public const string ReasonBlockout="Blockout";
+		public const string ReasonStartTaken="StartTaken";
+		public const string ReasonTooLong="TooLong";
 		///<summary>As stored; null when it was deleted instead.</summary>
 		public Appointment? Appointment { get; internal set; }
 		public string Placement { get; internal set; }=PlacementKept;
+		///<summary>Why fitting it into its place changed it: ReasonBlockout, ReasonStartTaken or ReasonTooLong; "" when it did not.</summary>
+		public string PlacementReason { get; internal set; }="";
 		public List<long> DeletedAptNums { get; internal set; }=new List<long>();
 		public List<long> ProcNumsCompleted { get; internal set; }=new List<long>();
 		public List<long> ProcNumsScheduled { get; internal set; }=new List<long>();
@@ -58,6 +65,13 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public List<long> ProcNumsElsewhere { get; internal set; }=new List<long>();
 		///<summary>What was left undone and why, for the user.</summary>
 		public List<string> Warnings { get; internal set; }=new List<string>();
+	}
+
+	///<summary>What deleteAppointments did.</summary>
+	public sealed class AppointmentsDeleted {
+		public List<long> AptNums { get; }=new List<long>();
+		///<summary>The procedures charted for those that were broken first.</summary>
+		public List<long> ProcNumsCompleted { get; }=new List<long>();
 	}
 
 	public static class AppointmentSaves {
@@ -196,12 +210,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				() => ReadETag(appointment,ColumnsOfPlace,apiOperation),appointment);
 		}
 
-		///<summary>Deletes appointments: their procedures and lab cases are detached. All are checked before the first goes. One already gone is passed over. Returns
-		///those deleted.</summary>
-		public static List<long> Delete(IReadOnlyCollection<long> listAptNums,AppointmentDeletePlace appointmentDeletePlace,bool isNoteKept=false,
+		///<summary>Deletes appointments: their procedures and lab cases are detached. All are checked before the first goes. One already gone is passed over.</summary>
+		public static AppointmentsDeleted Delete(IReadOnlyCollection<long> listAptNums,AppointmentDeletePlace appointmentDeletePlace,bool isNoteKept=false,
 			AppointmentBroken? appointmentBroken=null)
 		{
-			List<long> listDeleted=new List<long>();
+			AppointmentsDeleted appointmentsDeleted=new AppointmentsDeleted();
 			foreach(long[] arrayAptNums in listAptNums.Where(x => x>0).Distinct().Chunk(APPOINTMENTS_MAX)) {
 				JsonObject body=new JsonObject { ["AptNums"]=AppointmentCalls.ToArray(arrayAptNums),["Source"]=appointmentDeletePlace.ToString() };
 				if(isNoteKept) {
@@ -211,9 +224,12 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 					body["Broken"]=AppointmentCalls.ToBody(appointmentBroken);
 				}
 				ApiOperation apiOperation=ApiOperations.DeleteAppointments;
-				listDeleted.AddRange(AppointmentCalls.GetNums(AppointmentCalls.Save<JsonObject>(new object(),apiOperation,body).Value!,"AptNums",apiOperation.OperationId));
+				JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(new object(),apiOperation,body).Value!;
+				appointmentsDeleted.AptNums.AddRange(AppointmentCalls.GetNums(jsonObject,"AptNums",apiOperation.OperationId));
+				appointmentsDeleted.ProcNumsCompleted.AddRange(AppointmentCalls.GetNums(jsonObject,"ProcNumsCompleted",apiOperation.OperationId));
 			}
-			return listDeleted;
+			AfterCompleted(appointmentsDeleted.ProcNumsCompleted);
+			return appointmentsDeleted;
 		}
 		#endregion Off the schedule
 
@@ -323,6 +339,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			AppointmentPlacedResult appointmentPlacedResult=new AppointmentPlacedResult {
 				Placement=jsonObject["Placement"] is JsonValue jsonValue && jsonValue.TryGetValue(out string? placement) && !string.IsNullOrEmpty(placement) ? placement
 					: throw ApiRowValues.MakeInvalidAnswer(operationId,"Placement"),
+				PlacementReason=jsonObject["PlacementReason"] is JsonValue jsonValueReason && jsonValueReason.TryGetValue(out string? reason) ? reason??"" : "",
 				DeletedAptNums=AppointmentCalls.GetNums(jsonObject,"DeletedAptNums",operationId),
 				ProcNumsCompleted=AppointmentCalls.GetNums(jsonObject,"ProcNumsCompleted",operationId),
 				ProcNumsScheduled=AppointmentCalls.GetNums(jsonObject,"ProcNumsScheduled",operationId),

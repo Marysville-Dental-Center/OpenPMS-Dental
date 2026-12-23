@@ -107,7 +107,7 @@ namespace OpenPmsApi.Tests {
 			appointment.ProvHyg=4;
 			appointment.InsPlan1=12;
 			AppointmentPlacedResult appointmentPlacedResult=AppointmentEdits.Save(MakeEdit(appointment,appointmentOld,41,42),null);
-			AssertJson("{'Appointment':{'Note':'Needs the ramp','ProvHyg':4},'ProcNums':[41,42],'AptNum':61,'InsPlan1':12}",_kit.GetBody());
+			AssertJson("{'Appointment':{'Note':'Needs the ramp','ProvHyg':4},'ProcNums':[41,42],'AptNum':61,'IsNew':false,'InsPlan1':12}",_kit.GetBody());
 			_kit.AssertRequests("GET /appointments/61","POST /appointments/SaveEdit");
 			Assert.AreEqual("Exam, BWX",appointment.ProcDescript);
 			Assert.AreEqual(AppointmentPlacedResult.PlacementKept,appointmentPlacedResult.Placement);
@@ -138,7 +138,7 @@ namespace OpenPmsApi.Tests {
 			_kit.ServePlaced(ApiOperations.SaveAppointmentEdit,(call,stored,answer) => answer["ProcNumsCompleted"]=Nums(41,42));
 			appointment.AptStatus=B.ApptStatus.Complete;
 			AppointmentEdits.Save(MakeEdit(appointment,appointmentOld,41,42),null);
-			AssertJson("{'Appointment':{'AptStatus':'Complete'},'ProcNums':[41,42],'AptNum':61}",_kit.GetBody());
+			AssertJson("{'Appointment':{'AptStatus':'Complete'},'ProcNums':[41,42],'AptNum':61,'IsNew':false}",_kit.GetBody());
 			CollectionAssert.AreEqual(new List<long> { 41,42 },_kit.ListProcNumsCompleted);//Materials used, and the attachments prompt
 		}
 
@@ -156,7 +156,7 @@ namespace OpenPmsApi.Tests {
 			appointmentEditSave.Then="Unscheduled";
 			appointmentEditSave.IsPlaceFitted=true;
 			AppointmentPlacedResult appointmentPlacedResult=AppointmentEdits.Save(appointmentEditSave,null);
-			AssertJson("{'Appointment':{'AptStatus':'Broken'},'ProcNums':[],'AptNum':61,'Broken':{'BreakType':'Missed'},'Then':'Unscheduled','FitPlace':true}",_kit.GetBody());
+			AssertJson("{'Appointment':{'AptStatus':'Broken'},'ProcNums':[],'AptNum':61,'IsNew':false,'Broken':{'BreakType':'Missed'},'Then':'Unscheduled','FitPlace':true}",_kit.GetBody());
 			Assert.AreEqual(AppointmentPlacedResult.PlacementUnscheduled,appointmentPlacedResult.Placement);
 			Assert.AreEqual(B.ApptStatus.UnschedList,appointment.AptStatus);
 			CollectionAssert.AreEqual(new List<string> { "No message was written." },appointmentPlacedResult.Warnings);
@@ -338,11 +338,11 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Delete_NamesWhereItIsDone_AndReturnsThoseThatWent() {
-			_kit.Api.Serve(ApiOperations.DeleteAppointments,call => new JsonObject { ["AptNums"]=Nums(61) });
-			CollectionAssert.AreEqual(new List<long> { 61 },AppointmentSaves.Delete(new long[] { 61,62,61,0 },AppointmentDeletePlace.Schedule,isNoteKept:true));
+			_kit.Api.Serve(ApiOperations.DeleteAppointments,call => new JsonObject { ["AptNums"]=Nums(61),["ProcNumsCompleted"]=Nums() });
+			CollectionAssert.AreEqual(new List<long> { 61 },AppointmentSaves.Delete(new long[] { 61,62,61,0 },AppointmentDeletePlace.Schedule,isNoteKept:true).AptNums);
 			AssertJson("{'AptNums':[61,62],'Source':'Schedule','SaveNotesInCommlog':true}",_kit.GetBody());
 			_kit.AssertRequests("POST /appointments/Remove");
-			Assert.AreEqual(0,AppointmentSaves.Delete(Array.Empty<long>(),AppointmentDeletePlace.Schedule).Count);
+			Assert.AreEqual(0,AppointmentSaves.Delete(Array.Empty<long>(),AppointmentDeletePlace.Schedule).AptNums.Count);
 			_kit.AssertRequests();
 		}
 		#endregion The schedule

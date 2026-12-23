@@ -55,7 +55,9 @@ namespace OpenPmsDental{
 			}
 			//not new:
 			try{
-				Employees.Delete(EmployeeCur.EmployeeNum);
+				if(!AppointmentL.TrySave(this,() => Employees.Delete(EmployeeCur.EmployeeNum))) {//MA-ROUTE-APPT
+					return;
+				}
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);

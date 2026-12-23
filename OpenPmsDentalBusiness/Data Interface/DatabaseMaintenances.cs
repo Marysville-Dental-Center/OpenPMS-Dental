@@ -1010,6 +1010,25 @@ namespace OpenPmsDentalBusiness {
 			return log;
 		}
 
+		///<summary>Deletes the appointments a check found as any other delete does, with their lab cases, custom fields, callback alerts and the links of appointments made from a
+		///planned one, which would name an appointment that is gone. The history entries it makes are added to listDbmLogs.</summary>
+		private static void Appointments_DeleteFound(List<long> listAptNums,string methodName,List<DbmLog> listDbmLogs) {
+			Appointments.Delete(listAptNums);
+			string command="SELECT MAX(HistApptNum) FROM histappointment WHERE AptNum IN("+String.Join(",",listAptNums)+") "
+				+"AND HistApptAction="+POut.Int((int)HistAppointmentAction.Deleted)+" GROUP BY AptNum";
+			List<long> listHistApptNums=Db.GetListLong(command);
+			for(int i=0;i<listHistApptNums.Count;i++) {
+				DbmLog dbmLog=new DbmLog();
+				dbmLog.UserNum=Security.CurUser.UserNum;
+				dbmLog.FKey=listHistApptNums[i];
+				dbmLog.FKeyType=DbmLogFKeyType.HistAppointment;
+				dbmLog.ActionType=DbmLogActionType.Insert;
+				dbmLog.MethodName=methodName;
+				dbmLog.LogText="Inserted hist appointment.";
+				listDbmLogs.Add(dbmLog);
+			}
+		}
+
 		[DbmMethodAttr(IsReplicationUnsafe=true)]
 		public static string AppointmentsNoPattern(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -1097,25 +1116,8 @@ namespace OpenPmsDentalBusiness {
 								dbmLog.LogText="Deleted appointment with no pattern";
 								listDbmLogs.Add(dbmLog);
 							}
-							command="SELECT * FROM appointment WHERE AptNum IN("+String.Join(",",listAptNums)+")";
-							List<Appointment> listAppointments=Crud.AppointmentCrud.SelectMany(command);
-							for(int i=0;i<listAppointments.Count;i++){
-								HistAppointment histAppointment=HistAppointments.CreateHistoryEntry(listAppointments[i],HistAppointmentAction.Deleted);
-								if(histAppointment==null) {
-									continue;
-								}
-								DbmLog dbmLog=new DbmLog();
-								dbmLog.UserNum=Security.CurUser.UserNum;
-								dbmLog.FKey=histAppointment.HistApptNum;
-								dbmLog.FKeyType=DbmLogFKeyType.HistAppointment;
-								dbmLog.ActionType=DbmLogActionType.Insert;
-								dbmLog.MethodName=methodName;
-								dbmLog.LogText="Inserted hist appointment.";
-								listDbmLogs.Add(dbmLog);
-							}
+							Appointments_DeleteFound(listAptNums,methodName,listDbmLogs);
 						}
-						command="DELETE FROM appointment WHERE Pattern=''";
-						Db.NonQ(command);
 						DbmLogs.InsertMany(listDbmLogs);
 					}
 					int numberFixed=table.Rows.Count;
@@ -1185,28 +1187,9 @@ namespace OpenPmsDentalBusiness {
 							dbmLog.LogText="Cleared securitylog FKey column.";
 							listDbmLogs.Add(dbmLog);
 						}
-						command="SELECT * FROM appointment WHERE AptNum IN("+String.Join(",",listAptNums)+")";
-						List<Appointment> listAppointments=Crud.AppointmentCrud.SelectMany(command);
-						for(int i=0;i<listAppointments.Count;i++){
-							HistAppointment histAppointment=HistAppointments.CreateHistoryEntry(listAppointments[i],HistAppointmentAction.Deleted);
-							if(histAppointment==null) {
-								continue;
-							}
-							DbmLog dbmLog=new DbmLog();
-							dbmLog.UserNum=Security.CurUser.UserNum;
-							dbmLog.FKey=histAppointment.HistApptNum;
-							dbmLog.FKeyType=DbmLogFKeyType.HistAppointment;
-							dbmLog.ActionType=DbmLogActionType.Insert;
-							dbmLog.MethodName=methodName;
-							dbmLog.LogText="Inserted hist appointment.";
-							listDbmLogs.Add(dbmLog);
-						}
+						Appointments_DeleteFound(listAptNums,methodName,listDbmLogs);
 					}
-					command="DELETE FROM appointment "
-						+"WHERE AptStatus="+POut.Int((int)ApptStatus.Scheduled)+" "
-						+"AND "+DbHelper.Year("AptDateTime")+"<1880 "//scheduled but no date 
-						+"AND NOT EXISTS(SELECT * FROM procedurelog WHERE procedurelog.AptNum=appointment.AptNum)";//and no procs
-					int numberFixed=(int)Db.NonQ(command);
+					int numberFixed=listAptNums.Count;
 					if(numberFixed!=0 || verbose) {
 						Crud.DbmLogCrud.InsertMany(listDbmLogs);
 						log+=Lans.g("FormDatabaseMaintenance","Appointments deleted due to no date and no procs")+": "+numberFixed.ToString()+"\r\n";
@@ -1241,7 +1224,8 @@ namespace OpenPmsDentalBusiness {
 						List<DbmLog> listDbmLogs=new List<DbmLog>();
 						string methodName=MethodBase.GetCurrentMethod().Name;
 						for(int i=0;i<listPatNum.Count;i++) {
-							List<Appointment> listPlannedAppointments=Appointments.GetRefreshedPlannedAppts(listPatNum[i]);
+							//In the order staff gave them, those of one place by their numbers: the database returns them in any order.
+							List<Appointment> listPlannedAppointments=Appointments.GetRefreshedPlannedAppts(listPatNum[i]).OrderBy(x => x.ItemOrderPlanned).ThenBy(x => x.AptNum).ToList();
 							for(int j = 0;j<listPlannedAppointments.Count;j++) {
 								if(j+1!=listPlannedAppointments[j].ItemOrderPlanned) {
 									command="UPDATE appointment SET ItemOrderPlanned="+POut.Long(j+1)
@@ -1253,7 +1237,7 @@ namespace OpenPmsDentalBusiness {
 									dbmLog.FKeyType=DbmLogFKeyType.Appointment;
 									dbmLog.ActionType=DbmLogActionType.Insert;
 									dbmLog.MethodName=methodName;
-									dbmLog.LogText="Updated Appointment.ItemOrderPlanned from"+listPlannedAppointments[j].ItemOrderPlanned+" to "+POut.Long(j+1);
+									dbmLog.LogText="Updated Appointment.ItemOrderPlanned from "+listPlannedAppointments[j].ItemOrderPlanned+" to "+POut.Long(j+1);
 									listDbmLogs.Add(dbmLog);
 								}
 							}

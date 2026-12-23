@@ -101,7 +101,7 @@ namespace OpenPmsDentalBusiness {
 				listProceduresAdded.Add(procedure);
 			}
 			if(isRouted) {
-				Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresAdded);
+				Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresAdded,appointment.AptDateTime.Date);
 			}
 			return new List<Procedure>(listProceduresAdded);
 		}

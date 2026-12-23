@@ -21,8 +21,21 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public static void SaveView(ApptView apptView,List<ApptViewItem> listItems,ApptView? apptViewOld,List<ApptViewItem>? listItemsOld) {
 			List<ApptViewItem> listOld=(listItemsOld??new List<ApptViewItem>()).FindAll(x => !x.IsMobile);
 			JsonObject body=new JsonObject { ["ApptViewNum"]=AppointmentCalls.ToKey(apptViewOld?.ApptViewNum??0) };
+			PutView(body,apptView,listItems,listOld,isPlaceSent:apptViewOld==null);
+			SetupListSave<JsonObject> setupListSave=new SetupListSave<JsonObject>(apptView,body.ToJsonString(),"appointment view",ApiOperations.SaveApptView,x => body);
+			if(apptViewOld!=null) {
+				setupListSave.OperationRead=ApiOperations.GetApptViewWhole;
+				setupListSave.PathValues=AppointmentCalls.Path("ApptViewNum",apptViewOld.ApptViewNum);
+				setupListSave.IsPathOfReadOnly=true;
+				setupListSave.FuncIsAsLoaded=x => IsAsLoaded(apptViewOld,listOld,x);
+			}
+			long apptViewNum=SetupListsApi.GetLong(SetupListCalls.Save(setupListSave)!.Value!["ApptViewNum"]);
+			apptView.ApptViewNum=apptViewNum>0 ? apptViewNum : throw ApiRowValues.MakeInvalidAnswer(ApiOperations.SaveApptView.OperationId,"ApptViewNum");
+		}
+
+		private static void PutView(JsonObject body,ApptView apptView,List<ApptViewItem> listItems,List<ApptViewItem> listOld,bool isPlaceSent) {
 			foreach(ApiRowField apiRowField in TableView.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Update)
-				&& (apptViewOld==null || x.Column.Name!=nameof(ApptView.ItemOrder))))//its place is the list's
+				&& (isPlaceSent || x.Column.Name!=nameof(ApptView.ItemOrder))))//else its place is the list's
 			{
 				body[apiRowField.Column.Name]=ApiRowValues.ToSend(TableView,apiRowField,apptView);
 			}
@@ -34,15 +47,6 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				}
 				return (JsonNode?)ToItem(x,apptViewItemOld?.ApptViewItemNum??0);
 			}).ToArray());
-			SetupListSave<JsonObject> setupListSave=new SetupListSave<JsonObject>(apptView,body.ToJsonString(),"appointment view",ApiOperations.SaveApptView,x => body);
-			if(apptViewOld!=null) {
-				setupListSave.OperationRead=ApiOperations.GetApptViewWhole;
-				setupListSave.PathValues=AppointmentCalls.Path("ApptViewNum",apptViewOld.ApptViewNum);
-				setupListSave.IsPathOfReadOnly=true;
-				setupListSave.FuncIsAsLoaded=x => IsAsLoaded(apptViewOld,listOld,x);
-			}
-			long apptViewNum=SetupListsApi.GetLong(SetupListCalls.Save(setupListSave)!.Value!["ApptViewNum"]);
-			apptView.ApptViewNum=apptViewNum>0 ? apptViewNum : throw ApiRowValues.MakeInvalidAnswer(ApiOperations.SaveApptView.OperationId,"ApptViewNum");
 		}
 
 		private static bool IsAsLoaded(ApptView apptViewOld,List<ApptViewItem> listItemsOld,JsonObject jsonObjectStored) {
@@ -85,12 +89,17 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			SetupListCalls.Delete(ApiOperations.GetApptViewWhole,ApiOperations.DeleteApptView,"ApptViewNum",apptViewNum);
 		}
 
-		///<summary>A copy of the view with all of its rows, after it in its clinic's list, and its line in the Audit Trail.</summary>
-		public static ApptView CopyView(long apptViewNum) {
+		///<summary>Stores the copy of a view as its window has it, after the view it was copied from, with its line in the Audit Trail: nothing is stored before the window's OK. The
+		///copy gets its number and its place.</summary>
+		public static void SaveCopy(ApptView apptView,List<ApptViewItem> listItems,long apptViewNumCopied) {
+			JsonObject jsonObjectView=new JsonObject();
+			PutView(jsonObjectView,apptView,listItems,new List<ApptViewItem>(),isPlaceSent:false);
 			ApiOperation apiOperation=ApiOperations.CopyApptView;
-			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(new object(),apiOperation,new JsonObject(),null,AppointmentCalls.Path("ApptViewNum",apptViewNum),
-				what:"appointment view").Value!;
-			return (ApptView)ApiRowValues.FromJson(TableView,jsonObject,apiOperation.OperationId);
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(apptView,apiOperation,new JsonObject { ["View"]=jsonObjectView },null,
+				AppointmentCalls.Path("ApptViewNum",apptViewNumCopied),isCreating:true,what:"appointment view").Value!;
+			ApptView apptViewStored=(ApptView)ApiRowValues.FromJson(TableView,jsonObject,apiOperation.OperationId);
+			apptView.ApptViewNum=apptViewStored.ApptViewNum>0 ? apptViewStored.ApptViewNum : throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"ApptViewNum");
+			apptView.ItemOrder=apptViewStored.ItemOrder;
 		}
 
 		///<summary>The views of one clinic in the order given, first to last: one request with those whose place changes. Returns whether any did.</summary>
@@ -115,9 +124,21 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		#endregion Appointment views
 
 		#region Lists saved whole
-		///<summary>All operatories, in their order; new ones get their numbers. None may be left out: one no longer used is hidden.</summary>
-		public static void SaveOperatories(List<Operatory> listNew,List<Operatory> listOld) {
-			new ApiRowAdapter<Operatory>(ApiRowTables.Get<Operatory>(),SetupListCalls.GetSession).Sync(listNew,listOld,null,null);
+		///<summary>All operatories, in their order; new ones get their numbers. None may be left out: one no longer used is hidden. funcGetWebSchedDefNums: the appointment types of
+		///Web Sched, of both kinds, an operatory is to take; null when they do not change.</summary>
+		public static void SaveOperatories(List<Operatory> listNew,List<Operatory> listOld,Func<Operatory,List<long>?> funcGetWebSchedDefNums) {
+			new ApiRowAdapter<Operatory>(ApiRowTables.Get<Operatory>(),SetupListCalls.GetSession).Sync(listNew,listOld,null,x => {
+				List<long>? listDefNums=funcGetWebSchedDefNums(x);
+				return listDefNums==null ? null : new JsonObject { ["WebSchedDefNums"]=AppointmentCalls.ToArray(listDefNums) };
+			});
+		}
+
+		///<summary>Both kinds of Web Sched appointment types the operatory is to take, or null when they are what its links say. A kind the window did not look at (null) stays.</summary>
+		public static List<long>? GetWebSchedDefNumsChanged(Operatory operatory,List<DefLink> listDefLinksNewPat,List<DefLink> listDefLinksExistingPat) {
+			List<long> listNewPat=listDefLinksNewPat.FindAll(x => x.FKey==operatory.OperatoryNum).ConvertAll(x => x.DefNum);
+			List<long> listExistingPat=listDefLinksExistingPat.FindAll(x => x.FKey==operatory.OperatoryNum).ConvertAll(x => x.DefNum);
+			List<long> listDefNums=(operatory.ListWSNPAOperatoryDefNums??listNewPat).Concat(operatory.ListWSEPOperatoryDefNums??listExistingPat).Distinct().ToList();
+			return listDefNums.ToHashSet().SetEquals(listNewPat.Concat(listExistingPat)) ? null : listDefNums;
 		}
 
 		///<summary>All appointment types with the window's two preferences. hashSetRecolored: the types whose appointments from today on take the new color, as the user
@@ -137,21 +158,35 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(isMoveAgreed) {
 				body["Answers"]=new JsonObject { [AppointmentAnswer.AppointmentsMoved]=AppointmentAnswer.Yes };
 			}
-			AppointmentCalls.Save<JsonObject>(new object(),AppointmentOperations.MergeOperatories,body,funcAsk,what:"operatory",timeout:_timeoutTool);
+			AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.MergeOperatories,body,funcAsk,what:"operatory",timeout:_timeoutTool);
 		}
 
-		///<summary>Update Provs on Future Appts, which the user agreed to: the appointments of the operatory from today on take the providers of its schedule. Returns how many
-		///could not be updated.</summary>
-		public static int UpdateProviders(long operatoryNum) {
-			ApiOperation apiOperation=AppointmentOperations.UpdateOperatoryAppointmentProviders;
+		///<summary>Update Provs on Future Appts, which the user agreed to: the appointments of the operatory from today on take the providers of its schedule. Returns those
+		///that could not be updated: their own provider ends before them, or someone is working on the patient.</summary>
+		public static List<long> UpdateProviders(long operatoryNum) {
+			ApiOperation apiOperation=ApiOperations.UpdateOperatoryAppointmentProviders;
 			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(new object(),apiOperation,
 				new JsonObject { ["Answers"]=new JsonObject { [AppointmentAnswer.UpdateProviders]=AppointmentAnswer.Yes } },null,
 				AppointmentCalls.Path("OperatoryNum",operatoryNum),what:"operatory",timeout:_timeoutTool).Value!;
-			return AppointmentCalls.GetNums(jsonObject,"AptNumsSkipped",apiOperation.OperationId).Count;
+			return AppointmentCalls.GetNums(jsonObject,"AptNumsSkipped",apiOperation.OperationId);
 		}
 
 		///<summary>The tools answer once they are done.</summary>
 		private static readonly TimeSpan _timeoutTool=TimeSpan.FromMinutes(30);
+
+		///<summary>Takes providers off the schedule from tomorrow on, as hiding one does. Appointments stay.</summary>
+		public static void RemoveProvidersFromSchedule(IEnumerable<long> enumerableProvNums) {
+			foreach(long[] arrayProvNums in enumerableProvNums.Where(x => x>0).Distinct().Chunk(1000)) {
+				AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.RemoveProvidersFromSchedule,new JsonObject { ["ProvNums"]=AppointmentCalls.ToArray(arrayProvNums) },
+					what:"schedule");
+			}
+		}
+
+		///<summary>Deletes an employee, taken off the appointments and the schedule first. Throws ApiException, status 409, with the program's words for one with clock events, time
+		///adjustments or a user. The program reads employees from the database and so has no ETag of one: it is deleted as it is stored.</summary>
+		public static void DeleteEmployee(long employeeNum) {
+			AppointmentCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteEmployee) { PathValues=AppointmentCalls.Path("EmployeeNum",employeeNum),IfMatch="*" });
+		}
 
 		public static ApiRowAdapter<AppointmentRule> Rules => new ApiRowAdapter<AppointmentRule>(ApiRowTables.Get<AppointmentRule>(),SetupListCalls.GetSession);
 		#endregion Lists saved whole

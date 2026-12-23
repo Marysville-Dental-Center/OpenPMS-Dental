@@ -1,6 +1,6 @@
 // MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.1): Edit Appointment with appointments saved through the OpenPMS API: its Save is one request
-// (saveAppointmentEdit) with the answers the window has asked for, a new appointment is not stored before it, but for Lab, Requirements, a custom field or a task,
-// which need its key, and closing writes nothing more. The checks before it are the window's own, as before; the API makes them again.
+// (saveAppointmentEdit) with the answers the window has asked for, a new appointment is not stored before it unless its opener or Lab, Requirements, a custom field or a task,
+// needed its key, and closing writes nothing more. The checks before it are the window's own, as before; the API makes them again.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -23,6 +23,10 @@ namespace OpenPmsDental {
 		private readonly Dictionary<string,string> _dictAnswers=new Dictionary<string,string>(StringComparer.Ordinal);
 		private AppointmentBreak? _appointmentBreak;
 		private AppointmentPlacedResult? _appointmentPlacedResult;
+		///<summary>Of the Chart and of the patient's appointments: the save makes the appointment shorter where it is too long.</summary>
+		private bool _isPlaceFittedFromChart;
+		///<summary>Picked for an appointment that is not stored yet: they are attached by the save that stores it.</summary>
+		private List<long> _listLabCaseNumsPicked=new List<long>();
 		///<summary>Set by the schedule: whether the save fits the appointment, as it is now to be, into its place (shorter, or off the schedule). Null for never.
 		///</summary>
 		public Func<Appointment,bool>? FuncIsPlaceFitted;
@@ -32,6 +36,13 @@ namespace OpenPmsDental {
 
 		private void Routed_KeepStored() {
 			_appointmentStored=_appointment.AptNum==0 ? null : _appointment.Copy();
+		}
+
+		///<summary>Whether the shortest appointment there is would have its place. When not, the appointment keeps its length and stays where it is: no length fits.</summary>
+		private bool Routed_IsStartFree() {
+			Appointment appointment=_appointment.Copy();
+			appointment.Pattern="/";
+			return !Appointments.TryAdjustAppointment(appointment,null,false,false,true,true,out bool _);
 		}
 
 		///<summary>Keeps a Yes for the save. Returns isYes.</summary>
@@ -56,8 +67,6 @@ namespace OpenPmsDental {
 			if(_appointment.AptStatus==ApptStatus.Complete) {
 				_dictAnswers[AppointmentAnswer.CompletedProvider]=AppointmentAnswer.Of(!removeCompletedProcs);
 			}
-			//Pinned, a new planned appointment is done with this window, and its hygienist and the patient's mark go with its save.
-			bool isDraft=!doCreateSecLog && !(isClosing && IsNew && _isPlanned);
 			AppointmentEditSave appointmentEditSave=new AppointmentEditSave(_appointment,_appointmentStored) {
 				ProcNums=gridProc.SelectedTags<Procedure>().Select(x => x.ProcNum).ToList(),
 				Broken=_appointmentBreak?.Broken,
@@ -66,15 +75,17 @@ namespace OpenPmsDental {
 					ApptBreakSelection.Pinboard => "Pinboard",
 					_ => "Stay",
 				},
-				IsDraft=isDraft,
-				IsPlaceFitted=isClosing && (FuncIsPlaceFitted?.Invoke(_appointment)??false),
+				IsDraft=!isClosing,
+				IsPinned=isClosing && !doCreateSecLog,//Pin, and eClinicalWorks' Finish: no entry is made of either
+				IsNew=IsNew,
+				IsPlaceFitted=_isPlaceFittedFromChart || (isClosing && (FuncIsPlaceFitted?.Invoke(_appointment)??false)),
+				IsFromChart=_isPlaceFittedFromChart,
+				LabCaseNums=_listLabCaseNumsPicked,
 			};
 			foreach(KeyValuePair<string,string> keyValuePair in _dictAnswers) {
 				appointmentEditSave.Answers[keyValuePair.Key]=keyValuePair.Value;
 			}
 			TextPlacement="";
-			ApptStatus apptStatusSent=_appointment.AptStatus;
-			bool isOnBlockout=appointmentEditSave.IsPlaceFitted && AppointmentL.IsStartOnBlockout(_appointment);
 			AppointmentPlacedResult? appointmentPlacedResult=null;
 			if(!AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
@@ -84,8 +95,11 @@ namespace OpenPmsDental {
 				return null;
 			}
 			_appointmentPlacedResult=appointmentPlacedResult!;
-			if(appointmentEditSave.IsPlaceFitted) {
-				TextPlacement=AppointmentL.GetPlacementText(_appointmentPlacedResult,apptStatusSent,isOnBlockout);
+			_listLabCaseNumsPicked=new List<long>();
+			TextPlacement=AppointmentL.GetPlacementText(_appointmentPlacedResult);
+			if(_isPlaceFittedFromChart && TextPlacement!="") {
+				MsgBox.Show(this,TextPlacement);
+				TextPlacement="";
 			}
 			AppointmentL.ShowWarnings(this,_appointmentPlacedResult,isProviderTold);
 			bool isCreated=IsNew && !(_appointment.AptStatus==ApptStatus.UnschedList && _appointment.AptDateTime==DateTime.MinValue);
@@ -113,7 +127,7 @@ namespace OpenPmsDental {
 				&& _appointment.AptStatus.In(ApptStatus.Broken,ApptStatus.UnschedList);
 			bool wasBroken=_appointment.AptStatus==ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.Broken || _appointmentBreak!=null;
 			if(isNewlyBroken && wasBroken) {
-				AppointmentL.AfterBroken(_appointment,_patient,_appointmentBreak,_appointmentPlacedResult);
+				AppointmentL.AfterBroken(_appointment,_patient);
 				if(_appointment.AptStatus==ApptStatus.UnschedList) {
 					AppointmentL.SendSiu(_patient,EventTypeHL7.S15,_appointment);
 				}
@@ -163,11 +177,17 @@ namespace OpenPmsDental {
 			Plugins.HookAddCode(this,"FormApptEdit.butDelete_Click_end",_appointment);
 		}
 
-		///<summary>The window is closing without a save. A new appointment that something needed the key of is taken back.</summary>
+		///<summary>The window is closing without a save. A new appointment that is stored is taken back; of one that is not, the cancellation is entered.</summary>
 		private void Routed_Cancelled() {
 			if(IsNew) {
 				long aptNum=_appointment.AptNum;
-				if(aptNum>0 && !AppointmentL.TrySave(this,() => {
+				if(aptNum==0) {
+					AppointmentL.TrySave(this,() => {
+						AppointmentCalls.IsRouted();//throws when the API cannot be used
+						AppointmentEdits.CancelUnsaved(_appointment.PatNum,_appointment.AptDateTime);
+					});
+				}
+				else if(!AppointmentL.TrySave(this,() => {
 					AppointmentCalls.IsRouted();//throws when the API cannot be used
 					AppointmentEdits.CancelNew(aptNum);
 				})) {
@@ -178,6 +198,32 @@ namespace OpenPmsDental {
 			_appointment=_appointmentOld.Copy();//We do not want to keep any changes made in this window.
 		}
 		#endregion Delete and Cancel
+
+		#region Lab cases
+		///<summary>Lab for an appointment that is not stored yet: the cases are picked first, and the save that stores the appointment attaches them. False when nothing was
+		///picked, or it was refused.</summary>
+		private bool Routed_PickLabCases() {
+			if(ApptEditRules.IsProcMissing(PrefC.GetBool(PrefName.ApptsRequireProc),IsNew,_listProcNumsAttachedStart.Count,gridProc.SelectedIndices.Length,_appointment.AptStatus,
+				GetApptStatusSelected(),isClosing:false))
+			{
+				MsgBox.Show(this,"At least one procedure must be attached to the appointment.");//before the pick, which it would lose
+				return false;
+			}
+			using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect();
+			formLabCaseSelect.PatNum=_appointment.PatNum;
+			formLabCaseSelect.IsPlanned=_isPlanned;
+			formLabCaseSelect.IsSelectingUnattached=true;
+			if(formLabCaseSelect.ShowDialog()!=DialogResult.OK) {
+				return false;
+			}
+			_listLabCaseNumsPicked=formLabCaseSelect.ListLabCaseNumsSelected;
+			if(UpdateListAndDB(isClosing:false)) {
+				return true;
+			}
+			_listLabCaseNumsPicked=new List<long>();
+			return false;
+		}
+		#endregion Lab cases
 
 		#region Procedures
 		///<summary>Add's procedure: Edit Procedure stores it at its Save, on no appointment; this window then selects it, and its own save attaches it.</summary>

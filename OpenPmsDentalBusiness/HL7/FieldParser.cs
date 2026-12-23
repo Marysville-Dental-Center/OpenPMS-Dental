@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Diagnostics;
 using CodeBase;
 
@@ -51,6 +52,36 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//skip seconds and any trailing numbers
 			DateTime retVal=new DateTime(year,month,day,hour,minute,0);
 			return retVal;
+		}
+
+		///<summary>The start, stop and length of an appointment message's timing field (SCH.11), whole or not at all: hasTime false when the field has no start. Throws
+		///ApplicationException for a start or stop that is not a date and time, and for a length no appointment can have.</summary>
+		public static void AppointmentTimeParse(SegmentHL7 seg,int itemOrder,out bool hasTime,out DateTime dateTimeStart,out string pattern) {
+			string textStart=seg.GetFieldComponent(itemOrder,3).Trim();
+			string textStop=seg.GetFieldComponent(itemOrder,4).Trim();
+			hasTime=textStart!="";
+			dateTimeStart=DateTime.MinValue;
+			pattern="";
+			if(!hasTime) {
+				return;
+			}
+			dateTimeStart=AppointmentTimeParse(textStart);
+			//Stop time is optional. If not included we will use the duration field.
+			double minutes=textStop=="" ? SecondsToMinutes(seg.GetFieldComponent(itemOrder,2)) : (AppointmentTimeParse(textStop)-dateTimeStart).TotalMinutes;
+			if(!(minutes>=0 && minutes<=MINUTES_MAX)) {
+				throw new ApplicationException("The appointment stops before it starts, or is longer than an appointment can be.");
+			}
+			pattern=ProcessPattern(dateTimeStart,dateTimeStart.AddMinutesNetFx(minutes));
+		}
+
+		private static DateTime AppointmentTimeParse(string text) {
+			Match match=Regex.Match(text,"^[0-9]{10}([0-9]{2})?");//with the hour at least; DateTimeParse takes what it cannot read for midnight
+			if(match.Success && DateTime.TryParseExact(match.Value,match.Length==12 ? "yyyyMMddHHmm" : "yyyyMMddHH",CultureInfo.InvariantCulture,DateTimeStyles.None,
+				out DateTime dateTime) && dateTime.Year>=1880)
+			{
+				return dateTime;
+			}
+			throw new ApplicationException("The start or the stop of the appointment is not a date and time.");
 		}
 
 		///<summary>M,F,U</summary>
@@ -108,9 +139,13 @@ namespace OpenPmsDentalBusiness.HL7 {
 			return TelephoneNumbers.ReFormat(str);
 		}
 
+		///<summary>The longest appointment.Pattern holds: varchar(255), five minutes each.</summary>
+		public const int MINUTES_MAX=255*5;
+
+		///<summary>The time blocks of an appointment, never none: an appointment without a length is not shown, and Database Maintenance deletes it.</summary>
 		public static string ProcessPattern(DateTime startTime,DateTime stopTime) {
 			int minutes=(int)((stopTime-startTime).TotalMinutes);
-			if(minutes<=0) {
+			if(minutes<5) {
 				return "//";//we don't want it to be zero minutes
 			}
 			int increments5=minutes/5;

@@ -123,15 +123,19 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its checks and its entries, over the whole operatory
-				int countSkipped=0;
+				List<long> listAptNumsSkipped=new List<long>();
 				Cursor=Cursors.WaitCursor;
 				bool isDone=AppointmentL.TrySave(this,() => {
 					AppointmentCalls.IsRouted();//throws when the API cannot be used
-					countSkipped=AppointmentSetupSaves.UpdateProviders(_operatory.OperatoryNum);
+					listAptNumsSkipped=AppointmentSetupSaves.UpdateProviders(_operatory.OperatoryNum);
 				});
 				Cursor=Cursors.Default;
-				if(isDone) {
-					MsgBox.Show(countSkipped==0 ? Lan.g(this,"Done") : ControlAppt.GetTextProvsSkipped(countSkipped));
+				List<Appointment> listAppointmentsSkipped=isDone ? Appointments.GetMultApts(listAptNumsSkipped) : new List<Appointment>();
+				if(listAppointmentsSkipped.Count>0) {
+					ControlAppt.ShowProvsSkipped(listAppointmentsSkipped);
+				}
+				else if(isDone) {
+					MsgBox.Show(this,"Done");
 				}
 				return;
 			}

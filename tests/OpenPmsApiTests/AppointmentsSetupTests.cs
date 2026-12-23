@@ -213,21 +213,19 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Views_New_Copied_Moved_AndDeleted() {
+		public void Views_New_Moved_AndDeleted() {
 			_kit.Api.Serve(ApiOperations.SaveApptView,call => new JsonObject { ["ApptViewNum"]=9 });
-			_kit.Api.Serve(ApiOperations.CopyApptView,call => ApiRowValues.ToJson(ApiRowTables.Get(typeof(B.ApptView)),MakeView(10)));
 			_kit.Api.Serve(ApiOperations.ReorderApptViews,call => null);
 			_kit.Api.Serve(ApiOperations.DeleteApptView,call => null,call => "/apptviews/9/Whole");
 			B.ApptView apptView=MakeView(0);
 			AppointmentSetupSaves.SaveView(apptView,new List<B.ApptViewItem> { new B.ApptViewItem { OpNum=2 } },null,null);
 			Assert.AreEqual(9,apptView.ApptViewNum);
 			Assert.AreEqual(1,(int)_kit.GetBody()["ItemOrder"]!);
-			Assert.AreEqual(10,B.ApptViews.CopyView(9).ApptViewNum);
 			Assert.IsTrue(AppointmentSetupSaves.ReorderViews(new List<B.ApptView> { apptView,MakeView(10) }));
 			AssertJson("{'Items':[{'ApptViewNum':9,'ItemOrder':0}]}",_kit.GetBody());
 			_kit.Api.Documents["/apptviews/9/Whole"]=ToStored(apptView);
 			B.ApptViews.Delete(apptView);
-			_kit.AssertRequests("POST /apptviews/Save","POST /apptviews/9/Copy","POST /apptviews/Reorder","GET /apptviews/9/Whole","DELETE /apptviews/9");
+			_kit.AssertRequests("POST /apptviews/Save","POST /apptviews/Reorder","GET /apptviews/9/Whole","DELETE /apptviews/9");
 		}
 
 		///<summary>Nobody waits for the view a user opened: it is sent behind the module, and a failure is only logged.</summary>
@@ -254,9 +252,33 @@ namespace OpenPmsApi.Tests {
 			List<B.Operatory> listOld=new List<B.Operatory> { operatory };
 			List<B.Operatory> listNew=new List<B.Operatory> { MakeOp("Op 2"),operatory.Copy() };
 			listNew[1].ItemOrder=1;
-			AppointmentSetupSaves.SaveOperatories(listNew,listOld);
+			AppointmentSetupSaves.SaveOperatories(listNew,listOld,x => null);
 			Assert.AreNotEqual(0,listNew[0].OperatoryNum);
 			CollectionAssert.AreEqual(new[] { "Op 2","Op 1" },_kit.Rows.GetAll(ApiRowTables.Get<B.Operatory>()).OrderBy(x => (int)x["ItemOrder"]!).Select(x => (string?)x["OpName"]).ToArray());
+			_kit.AssertRequests("GET /operatories/All","PUT /operatories");
+		}
+
+		///<summary>MA-ROUTE-APPT, round two: the appointment types of Web Sched go with the list, one save, and are left out when they stay.</summary>
+		[TestMethod]
+		public void Operatories_TakeTheirWebSchedTypesInTheSameSave_WhenTheyChange() {
+			List<B.DefLink> listNewPat=new List<B.DefLink> { new B.DefLink { FKey=4,DefNum=71 },new B.DefLink { FKey=5,DefNum=72 } };
+			List<B.DefLink> listExistingPat=new List<B.DefLink> { new B.DefLink { FKey=4,DefNum=81 } };
+			B.Operatory operatory=new B.Operatory { OperatoryNum=4 };
+			Assert.IsNull(AppointmentSetupSaves.GetWebSchedDefNumsChanged(operatory,listNewPat,listExistingPat),"The window looked at neither.");
+			operatory.ListWSNPAOperatoryDefNums=new List<long> { 71 };
+			Assert.IsNull(AppointmentSetupSaves.GetWebSchedDefNumsChanged(operatory,listNewPat,listExistingPat));
+			operatory.ListWSNPAOperatoryDefNums=new List<long> { 73,71 };
+			CollectionAssert.AreEqual(new List<long> { 73,71,81 },AppointmentSetupSaves.GetWebSchedDefNumsChanged(operatory,listNewPat,listExistingPat),"The other kind stays.");
+			operatory.ListWSNPAOperatoryDefNums=new List<long>();
+			operatory.ListWSEPOperatoryDefNums=new List<long>();
+			Assert.AreEqual(0,AppointmentSetupSaves.GetWebSchedDefNumsChanged(operatory,listNewPat,listExistingPat)!.Count,"All taken off.");
+			B.Operatory operatoryStored=new B.Operatory { OpName="Op 1",Abbrev="Op 1" };
+			operatoryStored.OperatoryNum=_kit.Rows.Add(ApiRowTables.Get<B.Operatory>(),ApiRowValues.ToJson(ApiRowTables.Get<B.Operatory>(),operatoryStored));
+			List<B.Operatory> listOld=new List<B.Operatory> { operatoryStored };
+			AppointmentSetupSaves.SaveOperatories(new List<B.Operatory> { operatoryStored.Copy() },listOld,x => null);
+			_kit.AssertRequests("GET /operatories/All");
+			AppointmentSetupSaves.SaveOperatories(new List<B.Operatory> { operatoryStored.Copy() },listOld,x => new List<long> { 73 });
+			AssertJson("[73]",_kit.GetBody()["Items"]![0]!["WebSchedDefNums"]);
 			_kit.AssertRequests("GET /operatories/All","PUT /operatories");
 		}
 

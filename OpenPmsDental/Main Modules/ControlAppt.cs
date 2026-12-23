@@ -1477,7 +1477,7 @@ namespace OpenPmsDental {
 						//don't do anything to db.  Appt removed from pinboard above, and Refresh will happen below.
 					}
 					else{
-						Routed_DeleteFromPinboard(aptNum,AppointmentDeletePlace.Pinboard);
+						Routed_ClearFromPinboard(aptNum);
 					}
 				}
 				else {//was actually on the unscheduled list
@@ -1492,7 +1492,7 @@ namespace OpenPmsDental {
 			}
 			else {//Not sure when this would apply, since new appts start out as unsched.  Maybe patient notes?  Leave it just in case.
 				//this gets rid of new appointments that never made it off the pinboard
-				Routed_DeleteFromPinboard(aptNum,AppointmentDeletePlace.Schedule);
+				Routed_ClearFromPinboard(aptNum);
 			}
 			pinBoard.ClearAt(idx);
 			if(pinBoard.ListPinBoardItems.Count>0) {
@@ -4144,9 +4144,20 @@ namespace OpenPmsDental {
 			LayoutManager.Move(groupSearch,new Rectangle(panelCalendar.Left,y,panelCalendar.Width,height));
 		}
 
-		public static string GetTextProvsSkipped(int countSkipped) {
-			return Lan.g("FormOperatoryEdit","Done, except")+" "+countSkipped+" "+Lan.g("FormOperatoryEdit","appointment(s) that could not be updated. "
-				+"Their provider or hygienist may have a Term Date before the appointment. Open each one and change it there.");
+		///<summary>Update Provs on Future Appts: the appointments it left as they are, for staff to open: by patient, date and time.</summary>
+		///<param name="funcGetPatients">Null for the database's.</param>
+		public static string GetTextProvsSkipped(List<Appointment> listAppointmentsSkipped,Func<List<long>,List<Patient>> funcGetPatients=null) {
+			List<Patient> listPatients=(funcGetPatients??(x => Patients.GetLimForPats(x)))(listAppointmentsSkipped.Select(x => x.PatNum).Distinct().ToList());
+			return Lan.g("FormOperatoryEdit","Done, except")+" "+listAppointmentsSkipped.Count+" "+Lan.g("FormOperatoryEdit","appointment(s) that could not be updated. "
+				+"Their provider or hygienist may have a Term Date before the appointment, or someone is working on the patient. Open each one and change it there.")+"\r\n\r\n"
+				+string.Join("\r\n",listAppointmentsSkipped.OrderBy(x => x.AptDateTime).Select(x => listPatients.Find(y => y.PatNum==x.PatNum)?.GetNameLF()+"  "
+					+x.AptDateTime.ToShortDateString()+" "+x.AptDateTime.ToShortTimeString()));
+		}
+
+		///<summary>In a window that scrolls: the list can be long.</summary>
+		public static void ShowProvsSkipped(List<Appointment> listAppointmentsSkipped) {
+			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(GetTextProvsSkipped(listAppointmentsSkipped));
+			msgBoxCopyPaste.ShowDialog();
 		}
 
 		///<summary>Used for the UpdateProvs tool to reassign all future appointments for one op to another prov.
@@ -4173,16 +4184,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(message);
 				return false;
 			}
-			int countSkipped=0;
+			List<Appointment> listAppointmentsSkipped=new List<Appointment>();
 			for(int i=0;i<listAppts.Count;i++) {
 				Appointment appointment=listAppts[i];
 				Appointment appointmentOld=listApptsOld[i];
 				if(!MoveAppointment(appointment,appointmentOld,listSchedulesForOp,true)) {
-					countSkipped++;
+					listAppointmentsSkipped.Add(appointmentOld);
 				}
 			}
-			if(countSkipped>0) {
-				MsgBox.Show(GetTextProvsSkipped(countSkipped));
+			if(listAppointmentsSkipped.Count>0) {
+				ShowProvsSkipped(listAppointmentsSkipped);
 				return false;
 			}
 			return true;

@@ -686,8 +686,9 @@ Where it differs from the design above:
   the columns the user changed are sent, and only they, the status, the time and the operatory are compared with what is stored, so another's change of the confirmation is neither in the way nor overwritten.
 - **New appointments** (4.2): a new patient's by double click, a patient note and a planned one are stored as a draft (`IsDraft`) when Edit Appointment opens, as the program inserts them, so that their time is taken; Save enters them, Cancel sends
   `cancelNewAppointment`. `createAppointment` and `createPlannedAppointment` are not used: they write the entry at once. One the API does not take yet (`AppointmentEdits.StoreDraft`) is stored by Save. For a patient who was there already the program inserts
-  nothing before Save, and neither is a draft made; Lab, Requirements, a custom field and a task then store one.
-- **The three checks after a save** are `FitPlace`; the program words what happened from the answer's `Placement`, since the API gives no reason.
+  nothing before Save, and neither is a draft made; Lab, Requirements, a custom field and a task then store one, Lab with the cases picked before (`LabCaseNums`).
+  The Cancel of one that was never stored is entered with `cancelUnsavedAppointment`.
+- **The three checks after a save** are `FitPlace`, and `FitFrom` `Chart` for the Chart's shortening; the program words what happened from the answer's `PlacementReason`.
 - **Two people, one appointment** (4.3, 4.4): the row the schedule drew is compared with the stored one before any question; then the ETag goes with the save. Both ways the second person is told and the schedule is read again.
 - **Moves, drops and breaks** (4.3 to 4.6): the module no longer asks about double booking, overlap, frequency, specialty, prospective status, the confirmation's reset and provider fees; the API does, in the same words. Term dates and the choices of provider and
   length are still the module's. The broken procedure's window comes before the save, and again with what was typed when that is refused; the adjustment, the commlog entry and the automation come after it.
@@ -696,7 +697,7 @@ Where it differs from the design above:
 - **Lab cases** (4.15): `createLabCase` is not used; the slip's Save is `saveLabCase`. The two electronic lab tables stay the program's.
 - **The operatories' two tools and Database Maintenance's 15 fixes** (4.14, 3.12) are one request each; Check and Breakdown only read, and stay the program's.
 - **The view a user opened** is sent behind the module; every other save is waited for, as before.
-- **Provider and employee areas** (section 8): `Providers.RemoveProvsFromFutureSchedule` and `Employees.Delete` still write these tables; they are not refused, and have to move, or be refused, before the area is switched on.
+- **Provider and employee areas** (section 8): hiding a provider calls `removeProvidersFromSchedule` after the provider's save, and `Employees.Delete` is `deleteEmployee`.
 
 ## 8. Ties to other areas
 
@@ -710,7 +711,7 @@ Where it differs from the design above:
 | All | `securitylog`, `signalod`, `hl7msg`, `hiequeue`, `alertitem` | the API writes them for what it does |
 | Edit Patient to Deceased, automation ChangePatStatus (M-C) | `appointment` deletes | the program calls `deleteAppointments` (`Source` `PatientDeceased`) **after** the patient's save; later M-C's save does it inside |
 | Insurance windows (M-F), plan merge, plan deleted | `InsPlan1/2` | `syncAppointmentInsPlans`; `ChangeReferences` and `ResetAppointmentInsplanNum`: an internal rule, called through it with `PlanNumFrom`, `PlanNumTo` |
-| Provider hidden, merged; employee deleted (M-K, M-L) | `schedule`, `scheduleop`, `Assistant`, provider columns | `clearSchedules` for the hidden provider from tomorrow; merge and employee: those areas' operations write these columns; until then the program refuses them while this area is on and theirs is not, unless they move first. Recommended: give both one internal operation, `replaceProviderReferences`, `removeEmployeeFromSchedule` |
+| Provider hidden, merged; employee deleted (M-K, M-L) | `schedule`, `scheduleop`, `Assistant`, provider columns | `removeProvidersFromSchedule` for the hidden provider from tomorrow, `deleteEmployee`, `mergeProviders` |
 | Appointment field definitions (M-A) | `apptfield.FieldName` on a rename | M-A's `updateApptFieldDef` does it (the specification says so). Its delete refusal lists patient names (ApptFieldDefs.cs:121): references instead |
 | Definitions, clinics, sites deleted (M-A, M-K) | none, but their in-use checks read these tables | unchanged |
 | Scheduling releases (served) | `appointment.Priority` of a planned appointment | already the API's; the ASAP List lowers the release after the priority: fold into `setAppointmentsPriority` |
@@ -796,14 +797,19 @@ Found while fixing:
 Found by the API's builder and by the parity audit (2026-12-23):
 
 31. Database Maintenance `AppointmentPlannedDuplicateItemOrderPlanned` numbers a patient's planned appointments as the database returns them (`GetRefreshedPlannedAppts` has no order), so the order staff gave
-    them is lost. **Fixed in the API**, not in the program: `runAppointmentsMaintenanceCheck` numbers them in that order.
-32. Database Maintenance `AppointmentsNoDateOrProcs` and `AppointmentsNoPattern` delete the appointment's row alone: its lab cases, custom fields and the appointments made from a planned one go on naming it.
-    **Fixed in the API**, not in the program: the check deletes it as any other delete does.
-33. `HL7/FieldParser.cs:111` (`ProcessPattern`): a message with a length of 1 to 4 minutes makes an appointment without any length, which `AppointmentsNoPattern` then deletes. **Fixed in the API**, not in the
-    program: `importHl7Appointment` gives it the shortest length.
+    them is lost. **Fixed**: numbered in that order.
+32. Database Maintenance `AppointmentsNoDateOrProcs` and `AppointmentsNoPattern` delete the appointment's row alone: its lab cases, custom fields and the appointments made from a planned one go on naming it,
+    and its callback alert stays. **Fixed**: deleted as any other delete does.
+33. `HL7/FieldParser.cs:111` (`ProcessPattern`): a message with a length of 1 to 4 minutes makes an appointment without any length, which `AppointmentsNoPattern` then deletes; and one without a time, or with one
+    that is not a time, stores the year 1 (`MessageParser.cs:2267`, `EcwSIU.cs:59`). **Fixed**: the shortest length, as `importHl7Appointment` gives it; a new appointment without a time, a time that is none, a stop before the
+    start and a length over 21 hours refuse the message before anything of it is stored, with the reason in the HL7 message and the log. One that is there keeps its time when the message says none (a cancellation).
 34. An appointment on the schedule that starts under another one (overlaps allowed when it was made, or two programs) lost its length when Edit Appointment was saved: `TryAdjustAppointment` cut it step by step to
     five minutes, which still overlapped, and that was stored, with "Automatically shortened to fit". **Fixed**: when no length fits it keeps the one it has, stays where it is, and the schedule says so.
     One just made still goes to the pinboard.
+35. Hiding a provider takes the hours ahead off the schedule without telling the other computers (Providers.cs:905). Deleting an employee leaves certifications and whoever reports to the employee naming nobody, and
+    does not tell them either (Employees.cs:183, FormEmployeeSelect.cs:171). **Fixed in the API**, not in the program: `removeProvidersFromSchedule`, `deleteEmployee`.
+36. Edit Appointment opened from the Chart or the patient's appointments shortens an appointment that overlaps also when it is being sent to the Unscheduled List (FormApptEdit.cs:2599), where nothing is in its way.
+    **Fixed**: it keeps its length.
 
 ## 10. Questions for the owner
 

@@ -108,23 +108,23 @@ namespace OpenPmsDental{
 			}
 			int selectedIndex=listViews.SelectedIndex;
 			ApptView apptViewSource=_listApptViews[selectedIndex];
-			ApptView apptViewCopy=null;
-			if(!AppointmentL.TrySave(this,() => apptViewCopy=ApptViews.CopyView(apptViewSource.ApptViewNum))) {
-				FillViewList();
-				return;
-			}
+			bool isRouted=AppointmentCalls.IsOn();//MA-ROUTE-APPT: the copy is stored by its window's OK, with its line in the Audit Trail; Cancel leaves nothing
+			ApptView apptViewCopy=isRouted ? ApptViews.MakeCopy(apptViewSource) : ApptViews.CopyView(apptViewSource.ApptViewNum);
 			if(apptViewCopy==null) {
 				MsgBox.Show(this,"The selected view no longer exists.");
 				FillViewList();
 				return;
 			}
-			_changed=true;
-			ApptViews.RefreshCache();
-			ApptViewItems.RefreshCache();//The edit window reads the copy's items from the cache.
+			if(!isRouted) {
+				_changed=true;
+				ApptViews.RefreshCache();
+				ApptViewItems.RefreshCache();//The edit window reads the copy's items from the cache.
+			}
 			using FormApptViewEdit formApptViewEdit=new FormApptViewEdit();
 			formApptViewEdit.ApptViewCur=apptViewCopy;
 			formApptViewEdit.IsNew=true;//Cancel deletes the copy.
 			formApptViewEdit.IsCopy=true;//Keeps the copied settings instead of the defaults for a new view.
+			formApptViewEdit.ApptViewNumCopied=isRouted ? apptViewSource.ApptViewNum : 0;
 			formApptViewEdit.ClinicNumInitial=apptViewSource.ClinicNum;
 			formApptViewEdit.ShowDialog();
 			FillViewList();
@@ -134,7 +134,8 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
-			if(!AppointmentCalls.IsOn()) {//else the API entered it with the copy
+			_changed=true;
+			if(!isRouted) {//else the API entered it with the copy
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,ApptViews.GetCopyLogText(apptViewSource.Description,formApptViewEdit.ApptViewCur.Description));
 			}
 			listViews.SelectedIndex=_listApptViews.FindIndex(x => x.ApptViewNum==apptViewCopy.ApptViewNum);//-1 if the copy moved to another clinic.

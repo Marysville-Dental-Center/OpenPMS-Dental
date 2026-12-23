@@ -21,7 +21,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		///<summary>The program's log text as the API answers it, or, when the API cannot run the check, a line naming it and the API's words (no patient data).</summary>
 		public static string Run(string checkName,bool verbose) {
-			ApiOperation apiOperation=AppointmentOperations.RunAppointmentsMaintenanceCheck;
+			ApiOperation apiOperation=ApiOperations.RunAppointmentsMaintenanceCheck;
 			try {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				JsonObject body=new JsonObject { ["Check"]=checkName,["Mode"]=nameof(DbmMode.Fix) };

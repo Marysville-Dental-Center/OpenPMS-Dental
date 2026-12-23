@@ -11,6 +11,7 @@ using System.Linq;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using HL7=OpenPmsDentalBusiness.HL7;
 
 namespace M2APPTTests {
 	public partial class M2ApptDbTests {
@@ -404,6 +405,100 @@ namespace M2APPTTests {
 				Prefs.UpdateBool(PrefName.ApptsAllowOverlap,isOverlapAllowedOld);
 			}
 		}
+
+		#region 31 to 33
+		private static string Get(string column,string from) {
+			return DataCore.GetScalar("SELECT "+column+" FROM "+from);
+		}
+
+		///<summary>Bug 31. Two planned appointments of one place are told apart; the order staff gave stays.</summary>
+		[TestMethod]
+		public void Maintenance_PlannedAppointments_KeepTheOrderStaffGaveThem() {
+			Patient patient=AddPatient();
+			List<Appointment> listAppointments=new List<Appointment>();
+			foreach(int place in new[] { 3,2,2,1 }) {
+				Appointment appointment=AddAppt(patient,ApptStatus.Planned,_date);
+				DataCore.NonQ("UPDATE appointment SET ItemOrderPlanned="+POut.Int(place)+" WHERE AptNum="+POut.Long(appointment.AptNum));
+				listAppointments.Add(appointment);
+			}
+			DatabaseMaintenances.AppointmentPlannedDuplicateItemOrderPlanned(false,DbmMode.Fix);
+			CollectionAssert.AreEqual(new[] { "4","2","3","1" },listAppointments.Select(x => Get("ItemOrderPlanned","appointment WHERE AptNum="+POut.Long(x.AptNum))).ToArray());
+		}
+
+		///<summary>Bug 32. An appointment that a check deletes leaves nothing that names it.</summary>
+		[TestMethod]
+		public void Maintenance_ADeletedAppointment_LeavesNothingThatNamesIt() {
+			Patient patient=AddPatient();
+			Appointment appointmentNoPattern=AddAppt(patient,ApptStatus.Planned,_date);
+			DataCore.NonQ("UPDATE appointment SET Pattern='' WHERE AptNum="+POut.Long(appointmentNoPattern.AptNum));
+			Appointment appointmentMade=AddAppt(patient,ApptStatus.Scheduled,_date.AddDays(5).AddHours(9),nextAptNum:appointmentNoPattern.AptNum);
+			Appointment appointmentNoDate=AddAppt(patient,ApptStatus.Scheduled,DateTime.MinValue);
+			long labCaseNumPlanned=OpenPmsDentalBusiness.Crud.LabCaseCrud.Insert(new LabCase { PatNum=patient.PatNum,PlannedAptNum=appointmentNoPattern.AptNum,Instructions="" });
+			long labCaseNum=OpenPmsDentalBusiness.Crud.LabCaseCrud.Insert(new LabCase { PatNum=patient.PatNum,AptNum=appointmentNoDate.AptNum,Instructions="" });
+			foreach(Appointment appointment in new[] { appointmentNoPattern,appointmentNoDate }) {
+				OpenPmsDentalBusiness.Crud.ApptFieldCrud.Insert(new ApptField { AptNum=appointment.AptNum,FieldName="M2Appt Ride",FieldValue="Bus" });
+				OpenPmsDentalBusiness.Crud.AlertItemCrud.Insert(new AlertItem { Type=AlertType.CallbackRequested,FKey=appointment.AptNum,Description="Callback",ItemValue="" });
+			}
+			StringAssert.Contains(DatabaseMaintenances.AppointmentsNoPattern(false,DbmMode.Fix),"Appointments deleted with zero length: 1");
+			StringAssert.Contains(DatabaseMaintenances.AppointmentsNoDateOrProcs(false,DbmMode.Fix),"Appointments deleted due to no date and no procs: 1");
+			Assert.AreEqual("0",Get("PlannedAptNum","labcase WHERE LabCaseNum="+POut.Long(labCaseNumPlanned)));
+			Assert.AreEqual("0",Get("AptNum","labcase WHERE LabCaseNum="+POut.Long(labCaseNum)));
+			Assert.AreEqual("0",Get("NextAptNum","appointment WHERE AptNum="+POut.Long(appointmentMade.AptNum)));
+			foreach(Appointment appointment in new[] { appointmentNoPattern,appointmentNoDate }) {
+				string aptNum=POut.Long(appointment.AptNum);
+				Assert.AreEqual("0",Get("COUNT(*)","appointment WHERE AptNum="+aptNum));
+				Assert.AreEqual("0",Get("COUNT(*)","apptfield WHERE AptNum="+aptNum));
+				Assert.AreEqual("0",Get("COUNT(*)","alertitem WHERE Type="+POut.Int((int)AlertType.CallbackRequested)+" AND FKey="+aptNum));
+				string histApptNum=Get("HistApptNum","histappointment WHERE HistApptAction="+POut.Int((int)HistAppointmentAction.Deleted)+" AND AptNum="+aptNum);
+				Assert.AreEqual("1",Get("COUNT(*)","dbmlog WHERE FKeyType="+POut.Int((int)DbmLogFKeyType.HistAppointment)+" AND FKey="+histApptNum),"its history, in the maintenance log");
+			}
+		}
+
+		///<summary>An eClinicalWorks appointment message. timing: SCH.11.</summary>
+		private static string MakeSiu(long patNum,long aptNum,string timing,string eventType="S12",string note="Checkup") {
+			return "MSH|^~\\&|||||20261222100000||SIU^"+eventType+"||P|2.3\r\nSCH|"+aptNum+"|"+aptNum+"|||||"+note+"||||"+timing+"||||||||||||||\r\n"
+				+"PID|1|"+patNum+"||A"+patNum+"|Example^Hal^L||19760210|Male||Hispanic|1 Main St^^Salem^OR^97330||5035550145|||Single|||||||Standard\r\n";
+		}
+
+		///<summary>Bug 33. A message whose appointment has no time, or one that is not a time, is refused before anything of it is stored; a short appointment gets the shortest
+		///length there is; one that is there keeps its time when the message says none.</summary>
+		[TestMethod]
+		public void Hl7_AnAppointmentWithoutATimeOrALength_IsNeverStored() {
+			Prefs.UpdateLong(PrefName.PracticeDefaultProv,AddProv("H"));
+			long patNum=760001;
+			long aptNum=770001;
+			string GetPlace() {
+				return Get("CONCAT(AptDateTime,' ',Pattern,' ',AptStatus)","appointment WHERE AptNum="+POut.Long(aptNum));
+			}
+			HL7Defs.EnableInternalForTests(HL7InternalType.eCWFull);
+			HL7Defs.RefreshCache();
+			try {
+				foreach(string timing in new[] { "","^^1200^20261301100000^","^^1200^00010101000000^","^^1200^2026-12-28^","^^1200^20261228^","^^1200^20261228100000^20261228090000","^^1200^20261228100000^x",
+					"^^1200^20261228100000^20270128100000" })
+				{
+					Exception exception=Assert.Throws<Exception>(() => HL7.MessageParser.Process(new HL7.MessageHL7(MakeSiu(patNum,aptNum,timing)),false),timing);
+					StringAssert.StartsWith(exception.Message,"Could not process HL7 message.",timing);
+					Assert.IsFalse(exception.Message.Contains("Example"),"IDs only");
+					Assert.AreEqual("0",Get("COUNT(*)","patient WHERE PatNum="+POut.Long(patNum)),timing);
+					Assert.AreEqual("0",Get("COUNT(*)","appointment WHERE AptNum="+POut.Long(aptNum)),timing);
+					Assert.AreEqual(exception.Message,Get("Note","hl7msg ORDER BY HL7MsgNum DESC LIMIT 1"),"The reason is with the message.");
+				}
+				HL7.MessageParser.Process(new HL7.MessageHL7(MakeSiu(patNum,aptNum,"^^180^20261228100000^20261228100300")),false);
+				Assert.AreEqual("2026-12-28 10:00:00 // 1",GetPlace());
+				HL7.MessageParser.Process(new HL7.MessageHL7(MakeSiu(patNum,aptNum,"^^1800^20261229113000^")),false);
+				Assert.AreEqual("2026-12-29 11:30:00 XXXXXX 1",GetPlace());
+				HL7.MessageParser.Process(new HL7.MessageHL7(MakeSiu(patNum,aptNum,"","S15")),false);
+				Assert.AreEqual("2026-12-29 11:30:00 XXXXXX 5",GetPlace(),"A cancellation without a time.");
+				HL7.EcwSIU.ProcessMessage(new HL7.MessageHL7(MakeSiu(patNum,aptNum+1,"^^1200^20261230100000^")),false);
+				aptNum++;
+				Assert.AreEqual("2026-12-30 10:00:00 XXXX 1",GetPlace(),"The older reader, without a stop.");
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM hl7def");
+				HL7Defs.RefreshCache();
+			}
+		}
+		#endregion 31 to 33
 
 		[TestMethod]
 		public void Maintenance_HiddenProviderAloneOnAView_TheViewIsDeleted() {

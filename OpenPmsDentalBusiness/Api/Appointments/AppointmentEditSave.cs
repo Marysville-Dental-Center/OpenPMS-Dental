@@ -1,5 +1,5 @@
 // MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.1): Edit Appointment's save, whole, in one request (saveAppointmentEdit), and its Cancel of a new appointment
-// something needed the key of (cancelNewAppointment).
+// something needed the key of (cancelNewAppointment), or of one that was never stored (cancelUnsavedAppointment).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -21,10 +21,19 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public AppointmentBroken? Broken { get; set; }
 		///<summary>Where one set to Broken goes: "Stay", "Unscheduled" or "Pinboard"; "" for one that is not.</summary>
 		public string Then { get; set; }="";
-		///<summary>It is fitted into its place: shorter where it is too long, off the schedule where its start is taken.</summary>
+		///<summary>It is fitted into its place: shorter where it is too long; off the schedule where it starts on a blockout it may not sit on or, a new one, under another
+		///appointment.</summary>
 		public bool IsPlaceFitted { get; set; }
-		///<summary>The window stays open, or puts it on the pinboard: its entry in the Audit Trail is not made yet.</summary>
+		///<summary>With IsPlaceFitted, for a window of the Chart or of the patient's appointments: only made shorter.</summary>
+		public bool IsFromChart { get; set; }
+		///<summary>The window stays open: something needs the appointment's key. Its entry in the Audit Trail is not made yet.</summary>
 		public bool IsDraft { get; set; }
+		///<summary>The window's Pin button: checked and saved as at its OK, without an entry in the Audit Trail; that is made when it is put on the schedule.</summary>
+		public bool IsPinned { get; set; }
+		///<summary>False for one that was there when the window opened: its save is entered as a change, whoever made it.</summary>
+		public bool IsNew { get; set; }
+		///<summary>Lab cases to attach with this save; those attached already stay.</summary>
+		public List<long> LabCaseNums { get; set; }=new List<long>();
 		///<summary>The answers to the questions the window asked itself, by the question's code: nobody is asked twice.</summary>
 		public Dictionary<string,string> Answers { get; }=new Dictionary<string,string>(StringComparer.Ordinal);
 
@@ -49,6 +58,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			JsonObject body=new JsonObject { ["Appointment"]=jsonObjectAppointment,["ProcNums"]=AppointmentCalls.ToArray(appointmentEditSave.ProcNums) };
 			if(appointmentStored!=null) {
 				body["AptNum"]=appointmentStored.AptNum;
+				if(!appointmentEditSave.IsNew) {
+					body["IsNew"]=false;
+				}
 				if(appointment.InsPlan1!=appointmentStored.InsPlan1) {
 					body["InsPlan1"]=appointment.InsPlan1;//0 for none
 				}
@@ -64,9 +76,18 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			if(appointmentEditSave.IsPlaceFitted) {
 				body["FitPlace"]=true;
+				if(appointmentEditSave.IsFromChart) {
+					body["FitFrom"]="Chart";
+				}
 			}
 			if(appointmentEditSave.IsDraft) {
 				body["IsDraft"]=true;
+			}
+			if(appointmentEditSave.IsPinned) {
+				body["IsPinned"]=true;
+			}
+			if(appointmentEditSave.LabCaseNums.Count>0) {
+				body["LabCaseNums"]=AppointmentCalls.ToArray(appointmentEditSave.LabCaseNums);
 			}
 			if(appointmentEditSave.Answers.Count>0) {
 				body["Answers"]=AppointmentCalls.ToAnswers(appointmentEditSave.Answers);
@@ -86,7 +107,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///is yet, for a missing procedure or a specialty among others: the window's own Save checks those, and stores it then. Throws when the API cannot be used, or the user may
 		///not make appointments.</summary>
 		public static bool StoreDraft(Appointment appointment,Func<ApiQuestion,string?>? funcAsk) {
-			AppointmentEditSave appointmentEditSave=new AppointmentEditSave(appointment,null) { IsDraft=true };
+			AppointmentEditSave appointmentEditSave=new AppointmentEditSave(appointment,null) { IsDraft=true,IsNew=true };
 			appointmentEditSave.Answers[AppointmentAnswer.Specialty]=AppointmentAnswer.Yes;//the window asks it, at its Save
 			try {
 				Save(appointmentEditSave,funcAsk);
@@ -101,6 +122,16 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>Takes back a new appointment that a draft save stored.</summary>
 		public static void CancelNew(long aptNum) {
 			AppointmentCalls.Save<ApiEmpty>(new object(),ApiOperations.CancelNewAppointment,null,null,AppointmentCalls.Path("AptNum",aptNum));
+		}
+
+		///<summary>The Cancel of a new appointment that nothing stored: only its entry in the Audit Trail.</summary>
+		public static void CancelUnsaved(long patNum,DateTime dateTimeAppt) {
+			JsonObject body=new JsonObject { ["PatNum"]=patNum };
+			JsonNode? jsonNode=AppointmentCalls.ToDateTime(dateTimeAppt);
+			if(jsonNode!=null) {
+				body["AptDateTime"]=jsonNode;//none for one of the pinboard
+			}
+			AppointmentCalls.Save<ApiEmpty>(new object(),ApiOperations.CancelUnsavedAppointment,body);
 		}
 
 		private static JsonObject MakeNew(Appointment appointment) {

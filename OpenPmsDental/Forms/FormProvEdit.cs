@@ -603,8 +603,8 @@ namespace OpenPmsDental{
 					return;
 				}
 				Providers.Update(ProviderCur);
-				if(isBeingHidden) {
-					Providers.RemoveProvFromFutureSchedule(ProviderCur.ProvNum);
+				if(isBeingHidden && !AppointmentL.TrySave(this,() => Providers.RemoveProvFromFutureSchedule(ProviderCur.ProvNum))) {//MA-ROUTE-APPT
+					MsgBox.Show(this,"The provider is hidden, but the hours ahead are still on the schedule. Clear them in the provider's schedule.");
 				}
 				#region Date Term Check
 				if(ProviderCur.DateTerm.Year > 1880 && ProviderCur.DateTerm < DateTime.Now) {

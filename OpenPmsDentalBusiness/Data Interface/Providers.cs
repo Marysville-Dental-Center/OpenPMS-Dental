@@ -907,6 +907,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),provNums);
 				return;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//MA-ROUTE-APPT
+				Api.AppointmentsArea.AppointmentSetupSaves.RemoveProvidersFromSchedule(provNums);
+				return;
+			}
 			string provs="";
 			for(int i=0;i<provNums.Count;i++) {
 				if(provNums[i]<1) {//Invalid provNum, nothing to do.

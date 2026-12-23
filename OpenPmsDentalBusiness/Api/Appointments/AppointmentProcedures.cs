@@ -11,9 +11,10 @@ using OpenPmsDentalBusiness.Api.Procs;
 namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 	public static class AppointmentProcedures {
 		///<summary>Adds planned procedures, on no appointment yet: the window selects them, and its save attaches them. Their numbers and columns are put into them. No
-		///auto code is suggested, as the program suggests none here.</summary>
-		public static void Add(long patNum,List<Procedure> listProcedures) {
-			ProcedureSaves.Add(patNum,listProcedures,null,null,null,apiQuestion => apiQuestion.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null);
+		///auto code is suggested, as the program suggests none here. dateAppt: the first visit of a patient who has none is on that day; the year 1 for an appointment that
+		///dates none.</summary>
+		public static void Add(long patNum,List<Procedure> listProcedures,DateTime dateAppt) {
+			ProcedureSaves.Add(patNum,listProcedures,null,null,ProcedureSources.Appointment,null,dateAppt);
 		}
 
 		///<summary>Edit Appointment's Remove. Planned appointments that would be left empty go too, when the user says so. Those that may not be deleted are skipped, with

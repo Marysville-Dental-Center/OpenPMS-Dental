@@ -250,7 +250,11 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//MA-ROUTE-APPT
-				Api.AppointmentsArea.AppointmentSetupSaves.SaveOperatories(listNew,listOld);
+				List<DefLink> listDefLinksNewPat=DefLinks.GetOperatoryDefLinksForCategory(DefCat.WebSchedNewPatApptTypes);
+				List<DefLink> listDefLinksExistingPat=DefLinks.GetOperatoryDefLinksForCategory(DefCat.WebSchedExistingApptTypes);
+				Api.AppointmentsArea.AppointmentSetupSaves.SaveOperatories(listNew,listOld,
+					x => Api.AppointmentsArea.AppointmentSetupSaves.GetWebSchedDefNumsChanged(x,listDefLinksNewPat,listDefLinksExistingPat));
+				return;//with their Web Sched links, in the one save; none is ever deleted, so no link is left behind
 			}
 			else {
 				Crud.OperatoryCrud.Sync(listNew,listOld);

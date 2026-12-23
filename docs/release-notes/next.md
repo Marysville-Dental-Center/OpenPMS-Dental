@@ -178,9 +178,13 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent.
 - Combining operatories moves completed patient notes too.
 - The automation Set Appointment Type no longer adds procedures the appointment already has.
-- Update Provs on Future Appts no longer stops at each appointment, and says how many it could not update.
+- Update Provs on Future Appts no longer stops at each appointment, and names those it could not update by patient, date and time.
 - A recall appointment refused for the patient's specialty is no longer left in the unscheduled list.
 - Saving Edit Appointment for an appointment that starts under another one no longer cuts it to five minutes: it keeps its length and place, and the program says that its start is taken.
+- Sending an appointment to the Unscheduled List from the Chart's or the patient's appointments no longer shortens it when it overlapped another one.
+- Database Maintenance: planned appointments that shared a place keep the order you gave them; an appointment it deletes no longer leaves its lab cases, fields, callback alert and planned links behind.
+- HL7 messages: an appointment without a time, or with one that is not a time, is refused with the reason in the message, where it was stored on the year 1; a very short one gets the shortest length instead of none; a cancellation without a
+  time keeps the appointment's.
 
 ### Setup, wiki and lists
 

@@ -33,6 +33,8 @@ namespace OpenPmsDental{
 		private List<ApptViewItem> _listApptViewItemsDisplayedLR;
 		///<summary>Set this value before opening the form.</summary>
 		public ApptView ApptViewCur;
+		///<summary>MA-ROUTE-APPT: the view ApptViewCur is a copy of that is not stored yet; its rows are shown, and Save stores the copy. 0 for any other.</summary>
+		public long ApptViewNumCopied;
 		///<summary>Set this value with the clinic selected in FormApptViews. Only to be used to set comboClinic.SelectedClinicNum.</summary>
 		public long ClinicNumInitial;
 		///<summary>List of all ApptViewItems for this view.  All 5 types.</summary>
@@ -80,7 +82,7 @@ namespace OpenPmsDental{
 			}
 			comboClinic.ClinicNumSelected=ClinicNumInitial;
 			UpdateDisplayFilterGroup();
-			_listApptViewItems=ApptViewItems.GetWhere(x => x.ApptViewNum==ApptViewCur.ApptViewNum && !x.IsMobile);
+			_listApptViewItems=ApptViewNumCopied==0 ? ApptViewItems.GetWhere(x => x.ApptViewNum==ApptViewCur.ApptViewNum && !x.IsMobile) : Routed_GetItemsCopied();
 			Routed_KeepLoaded();
 			_listApptViewItemsDef=_listApptViewItems.FindAll(x => x.OpNum==0 && x.ProvNum==0);
 			FillOperatories();
@@ -792,10 +794,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(AppointmentCalls.IsOn()) {
-				if(IsNew) {//a copy is stored, a new one is not
-					Routed_Delete();
-				}
-				return;
+				return;//nothing is stored before Save, of a copy neither
 			}
 			if(IsNew){
 				ApptViewItems.DeleteAllForView(ApptViewCur);

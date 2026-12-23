@@ -395,6 +395,38 @@ namespace OpenPmsDentalBusiness.HL7 {
 			if(aptCur!=null && pat.PatNum!=aptCur.PatNum) {
 				throw new Exception("Appointment does not match patient "+pat.GetNameFLnoPref()+", apt.PatNum: "+aptCur.PatNum.ToString()+", pat.PatNum: "+pat.PatNum.ToString());
 			}
+			#region Check Appointment Time
+			//Before anything is written: a message whose appointment has no time, or one that is not a time, is refused as a whole.
+			for(int i=0;i<hl7defmsg.ListHL7DefSegments.Count;i++) {
+				if(hl7defmsg.ListHL7DefSegments[i].SegmentName!=SegmentNameHL7.SCH) {
+					continue;
+				}
+				SegmentHL7 segmentSch=msg.GetSegment(SegmentNameHL7.SCH,false);
+				HL7DefField hL7DefFieldTime=hl7defmsg.ListHL7DefSegments[i].hl7DefFields.Find(x => x.FieldName=="apt.lengthStartEnd");
+				if(segmentSch==null) {
+					break;//refused below when the definition requires it
+				}
+				string reason="";
+				try {
+					bool hasTime=false;
+					if(hL7DefFieldTime!=null) {
+						FieldParser.AppointmentTimeParse(segmentSch,hL7DefFieldTime.OrdinalPos,out hasTime,out DateTime _,out string _);
+					}
+					if(!hasTime && aptCur==null) {//one that is there keeps its time and length
+						reason="The message has no time for a new appointment.";
+					}
+				}
+				catch(ApplicationException ex) {
+					reason=ex.Message;
+				}
+				if(reason!="") {
+					_hl7MsgCur.Note="Could not process HL7 message.  "+reason+"  Appointment ID: "+aptNum.ToString()+".";
+					HL7Msgs.Update(_hl7MsgCur);
+					throw new Exception(_hl7MsgCur.Note);
+				}
+				break;
+			}
+			#endregion Check Appointment Time
 			#region Insert New Patient
 			//We now have a patient object , either loaded from the db or new, and an appointment (could be null) so process this message for this patient
 			//We need to insert the pat to get a patnum so we can compare to guar patnum to see if relationship to guar is self
@@ -2211,10 +2243,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				escapeChar=msg.Delimiters[2];
 			}
 			string strAptNote="";
-			double aptLength=0;
 			long aptNum=0;
+			bool hasTime=false;
 			DateTime aptStart=DateTime.MinValue;
-			DateTime aptStop=DateTime.MinValue;
+			string pattern="";
 			for(int i=0;i<segDef.hl7DefFields.Count;i++) {
 				int itemOrder=segDef.hl7DefFields[i].OrdinalPos;
 				switch(segDef.hl7DefFields[i].FieldName) {
@@ -2232,9 +2264,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						}
 						continue;
 					case "apt.lengthStartEnd":
-						aptLength=FieldParser.SecondsToMinutes(seg.GetFieldComponent(itemOrder,2));
-						aptStart=FieldParser.DateTimeParse(seg.GetFieldComponent(itemOrder,3));
-						aptStop=FieldParser.DateTimeParse(seg.GetFieldComponent(itemOrder,4));
+						FieldParser.AppointmentTimeParse(seg,itemOrder,out hasTime,out aptStart,out pattern);
 						continue;
 					case "apt.Note":
 						strAptNote=FieldParser.StringNewLineParse(seg.GetFieldComponent(itemOrder),escapeChar);
@@ -2275,16 +2305,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 				apt.Note+=strAptNote;
 			}
-			string pattern;
-			//If aptStop is MinValue we know that stop time was not sent or was not in the correct format so try to use the duration field.
-			if(aptStop==DateTime.MinValue && aptLength!=0) {//Stop time is optional.  If not included we will use the duration field to calculate pattern.
-				pattern=FieldParser.ProcessPattern(aptStart,aptStart.AddMinutesNetFx(aptLength));
+			if(hasTime) {//else the message says nothing of it (a cancellation, a note), and the appointment, which is there, keeps its own
+				apt.AptDateTime=aptStart;
+				apt.Pattern=pattern;
 			}
-			else {//We received a good stop time or stop time is MinValue but we don't have a good aptLength so ProcessPattern will return the apt length or the default 5 minutes
-				pattern=FieldParser.ProcessPattern(aptStart,aptStop);
-			}
-			apt.AptDateTime=aptStart;
-			apt.Pattern=pattern;
 			apt.ProvNum=pat.PriProv;//Set apt.ProvNum to the patient's primary provider.  This may change after processing the AIG or PV1 segments, but set here in case those segs are missing.
 			if(isNewApt) {
 				if(_isVerboseLogging) {

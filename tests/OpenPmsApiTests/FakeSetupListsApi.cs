@@ -111,7 +111,7 @@ namespace OpenPmsApi.Tests {
 					if(pathDocument=="" ? ifMatch!="" : ifMatch=="") {
 						throw new Refusal(422,"validation_failed","If-Match is wrong for this request.");
 					}
-					if(pathDocument!="" && ifMatch!=ETagOf(Documents[pathDocument])) {
+					if(pathDocument!="" && ifMatch!="*" && ifMatch!=ETagOf(Documents[pathDocument])) {
 						throw new Refusal(412,"precondition_failed","It changed.");
 					}
 					JsonNode? jsonNodeAnswer=handler.FuncCarry(call);

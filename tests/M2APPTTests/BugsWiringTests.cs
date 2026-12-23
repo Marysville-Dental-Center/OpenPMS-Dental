@@ -68,6 +68,20 @@ namespace M2APPTTests {
 			}
 		}
 
+		///<summary>MA-ROUTE-APPT, round two: with the area on Edit Appointment asks its save to shorten one of the Chart, Lab picks before the save that stores, and Cancel of one
+		///that was never stored is entered. Direct, one that goes to the Unscheduled List keeps its length.</summary>
+		[TestMethod]
+		public void RoundTwo_EditAppointment_OneSaveForItsPlaceAndItsLabCases() {
+			string method=Method("Forms","FormApptEdit.cs","UpdateListAndDB");
+			AssertInOrder(method.Substring(Math.Max(method.IndexOf("_isPlaceFittedFromChart=false;",StringComparison.Ordinal),0)),"_isPlaceFittedFromChart=false;","GetApptStatusSelected()!=ApptStatus.UnschedList",
+				"_isPlaceFittedFromChart=Routed_IsStartFree();","ControlAppt.TryAdjustAppointmentPattern(");
+			AssertInOrder(Method("Forms","FormApptEdit.cs","butLab_Click"),"Routed_PickLabCases()","return;","LabCases.AttachToAppt(");
+			AssertInOrder(Method("Forms","FormApptEdit.Routed.cs","Routed_PickLabCases"),"ApptEditRules.IsProcMissing(","formLabCaseSelect.ShowDialog()","UpdateListAndDB(isClosing:false)");
+			AssertInOrder(Method("Forms","FormApptEdit.Routed.cs","Routed_Cancelled"),"if(aptNum==0)","AppointmentEdits.CancelUnsaved(","AppointmentEdits.CancelNew(");
+			AssertInOrder(Method("Forms","FormApptViews.cs","butCopy_Click"),"ApptViews.MakeCopy(","formApptViewEdit.ApptViewNumCopied=","formApptViewEdit.ShowDialog()");
+			AssertInOrder(Method("Forms","FormProvEdit.cs","butSave_Click"),"Providers.Update(ProviderCur);","Providers.RemoveProvFromFutureSchedule(");
+		}
+
 		///<summary>PARITY (docs/port-notes/MA-ROUTE-PROC.md, 31): what needs the number of a new procedure stores it first.</summary>
 		[TestMethod]
 		public void Parity_ANewProcedureIsStoredBeforeWhatNeedsItsNumber() {
@@ -112,7 +126,7 @@ namespace M2APPTTests {
 			string method=ControlAppt("MoveAppointment");
 			AssertInOrder(method,"DiscountPlanSubs.GetSubForPat(","else if(!isOpUpdate) {","CheckDiscountFrequencyAndValidateDiscountPlanSub(");
 			StringAssert.Contains(method,"if(!isOpUpdate && !AppointmentL.IsSpecialtyMismatchAllowed(");
-			AssertInOrder(ControlAppt("MoveAppointments"),"countSkipped++","GetTextProvsSkipped(countSkipped)");
+			AssertInOrder(ControlAppt("MoveAppointments"),"listAppointmentsSkipped.Add(appointmentOld)","ShowProvsSkipped(listAppointmentsSkipped)");
 			StringAssert.Contains(ControlAppt("GetTextProvsSkipped"),"Done, except");
 		}
 

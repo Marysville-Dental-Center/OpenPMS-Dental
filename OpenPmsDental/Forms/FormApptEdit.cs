@@ -692,6 +692,13 @@ namespace OpenPmsDental{
 		}
 
 		private void butLab_Click(object sender,EventArgs e) {
+			if(_isInsertRequired && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT
+				if(Routed_PickLabCases()) {
+					_listLabCases=LabCases.GetForApt(_appointment);
+					textLabCase.Text=GetLabCaseDescript();
+				}
+				return;
+			}
 			if(_isInsertRequired && !UpdateListAndDB(isClosing: false)) {
 				return;
 			}
@@ -2596,13 +2603,18 @@ namespace OpenPmsDental{
 				//if an inbound SIU message is defined, OD is the auxiliary application which neither exerts control over nor requests changes to a schedule
 				isAuxiliaryRole=hl7DefEnabled.hl7DefMessages.Any(x => x.MessageType==MessageTypeHL7.SIU && x.InOrOut==InOutHL7.Incoming);
 			}
+			_isPlaceFittedFromChart=false;
 			if((IsInChartModule || IsInViewPatAppts)
 				&& !Programs.UsingEcwTightOrFullMode()//if eCW Tight or Full mode, appts created from inbound SIU messages and appt module always hidden
 				&& _appointment.AptStatus!=ApptStatus.UnschedList
+				&& GetApptStatusSelected()!=ApptStatus.UnschedList//it leaves its place, so nothing is in its way
 				&& !isAuxiliaryRole)//generic HL7 def enabled, appt module hidden and an inbound SIU msg defined, appts created from msgs so no overlap check
 			{
 				//Adjusts _appointment.Pattern directly when necessary.
-				if(ControlAppt.TryAdjustAppointmentPattern(_appointment,ControlApptPanel.GetListOpsVisible())) {
+				if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: the save does it, and says so
+					_isPlaceFittedFromChart=Routed_IsStartFree();
+				}
+				else if(ControlAppt.TryAdjustAppointmentPattern(_appointment,ControlApptPanel.GetListOpsVisible())) {
 					MsgBox.Show(this,"Appointment is too long and would overlap another appointment or blockout.  Automatically shortened to fit.");
 //todo? Consider changing PatternSecondary length to match Pattern length.  But there are many places in the program where this would need to be done.  Probably easier to assume they can be out of synch.
 				}

@@ -185,6 +185,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),employeeNum);
 				return;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//MA-ROUTE-APPT: it writes appointments and the schedule
+				Api.AppointmentsArea.AppointmentSetupSaves.DeleteEmployee(employeeNum);
+				return;
+			}
 			//appointment.Assistant will not block deletion
 			//schedule.EmployeeNum will not block deletion
 			string command="SELECT COUNT(*) FROM clockevent WHERE EmployeeNum="+POut.Long(employeeNum);

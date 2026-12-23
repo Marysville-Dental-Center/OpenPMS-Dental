@@ -170,6 +170,10 @@ namespace OpenPmsDental{
 				try{
 					Employees.Delete(_listEmployeesShowing[i].EmployeeNum);
 				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Status!=409) {//MA-ROUTE-APPT: away or not allowed, so none of the others can be deleted either
+					ProceduresQuestionL.ShowRefusal(this,ex);
+					break;
+				}
 				catch{}
 			}
 			Employees.RefreshCache();

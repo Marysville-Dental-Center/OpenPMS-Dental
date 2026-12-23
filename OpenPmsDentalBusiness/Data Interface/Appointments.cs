@@ -5320,7 +5320,7 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 				if(isRouted) {
-					Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresNewlyAdded);
+					Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresNewlyAdded,isApptPlanned ? DateTime.MinValue : appointment.AptDateTime.Date);
 					listProcedures.AddRange(listProceduresNewlyAdded.Select(x => x.Copy()));
 				}
 				listProceduresForAppt.AddRange(listProceduresNewlyAdded);

@@ -18,8 +18,8 @@ namespace OpenPmsDental {
 		private string _textPlacement="";
 
 		#region Edit Appointment
-		///<summary>Before Edit Appointment opens on an appointment of the schedule: its save fits it into its place, as this module did after it. One whose start another
-		///appointment covers was there before, and stays.</summary>
+		///<summary>Before Edit Appointment opens on an appointment of the schedule: its save fits it into its place, as this module did after it, whatever its status there. One whose
+		///start another appointment covers was there before, and stays with its length; the API is not asked to fit it, since it would leave it one step long.</summary>
 		private void Routed_PrepareEdit(FormApptEdit formApptEdit) {
 			if(!AppointmentCalls.IsOn()) {
 				return;
@@ -27,8 +27,9 @@ namespace OpenPmsDental {
 			_textPlacement="";
 			bool isStartTaken=false;
 			formApptEdit.FuncIsPlaceFitted=x => {
-				isStartTaken=x.AptStatus==ApptStatus.Scheduled && CanScheduleAppointmentTypeOnBlockoutType(x) && !HasValidStartTime(x);
-				return !isStartTaken;
+				bool isStartCovered=CanScheduleAppointmentTypeOnBlockoutType(x) && !HasValidStartTime(x);
+				isStartTaken=isStartCovered && x.AptStatus==ApptStatus.Scheduled;
+				return !isStartCovered;
 			};
 			formApptEdit.FormClosed+=(sender,e) => _textPlacement=isStartTaken && formApptEdit.DialogResult==DialogResult.OK ? TEXT_START_TAKEN : formApptEdit.TextPlacement;
 		}
@@ -106,7 +107,7 @@ namespace OpenPmsDental {
 			}
 			AppointmentL.ShowWarnings(this,appointmentPlacedResult);
 			if(appointmentBreak!=null) {
-				AppointmentL.AfterBroken(appointmentToBreak,patient,appointmentBreak,appointmentPlacedResult);
+				AppointmentL.AfterBroken(appointmentToBreak,patient);
 			}
 			AppointmentL.SendSiu(patient,EventTypeHL7.S13,appointment);
 			return true;
@@ -218,14 +219,14 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Clears a new appointment that never made it off the pinboard: it is deleted.</summary>
-		private void Routed_DeleteFromPinboard(long aptNum,AppointmentDeletePlace appointmentDeletePlace) {
+		private void Routed_ClearFromPinboard(long aptNum) {
 			if(!AppointmentCalls.IsOn()) {
 				Appointments.Delete(aptNum,true);
 				return;
 			}
 			AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
-				AppointmentSaves.Delete(new List<long> { aptNum },appointmentDeletePlace);
+				AppointmentSaves.Delete(new List<long> { aptNum },AppointmentDeletePlace.PinboardClear);
 			});
 		}
 		#endregion Break, unschedule and delete

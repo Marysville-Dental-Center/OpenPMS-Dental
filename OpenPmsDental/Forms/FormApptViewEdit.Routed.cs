@@ -1,5 +1,5 @@
 // MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.13): Edit Appointment View once it is saved through the OpenPMS API: the view with its rows in one request. A new
-// view is stored by Save, so Cancel has nothing to delete; a copy is stored by the Copy button, as before.
+// view is stored by Save, so Cancel has nothing to delete, of a copy neither.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -16,6 +16,16 @@ namespace OpenPmsDental {
 		private void Routed_KeepLoaded() {
 			_apptViewOld=ApptViewCur.ApptViewNum==0 ? null : ApptViewCur.Copy();
 			_listApptViewItemsOld=_listApptViewItems.Select(x => x.Clone()).ToList();
+		}
+
+		///<summary>The rows of the view copied, as rows of the copy that are not stored.</summary>
+		private List<ApptViewItem> Routed_GetItemsCopied() {
+			List<ApptViewItem> listApptViewItems=ApptViewItems.GetWhere(x => x.ApptViewNum==ApptViewNumCopied && !x.IsMobile).Select(x => x.Clone()).ToList();
+			listApptViewItems.ForEach(x => {
+				x.ApptViewItemNum=0;
+				x.ApptViewNum=0;
+			});
+			return listApptViewItems;
 		}
 
 		///<summary>Whether it is gone.</summary>
@@ -61,6 +71,10 @@ namespace OpenPmsDental {
 			ApptViewCur.ClinicNum=PrefC.HasClinicsEnabled ? comboClinic.ClinicNumSelected : 0;//0 is all clinics
 			bool isSaved=AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				if(ApptViewNumCopied!=0) {
+					AppointmentSetupSaves.SaveCopy(ApptViewCur,listApptViewItems,ApptViewNumCopied);
+					return;
+				}
 				AppointmentSetupSaves.SaveView(ApptViewCur,listApptViewItems,_apptViewOld,_listApptViewItemsOld);
 			},ApptViewCur,apptViewShown);
 			if(!isSaved) {

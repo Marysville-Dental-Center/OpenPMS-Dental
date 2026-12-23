@@ -46,7 +46,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2L,(long)body["Appointment"]!["Op"]!);
 			B.Appointment appointmentStored=appointment.Copy();
 			appointment.Note="First visit";
-			AppointmentEdits.Save(new AppointmentEditSave(appointment,appointmentStored) { ProcNums=new List<long> { 41 } },null);
+			AppointmentEdits.Save(new AppointmentEditSave(appointment,appointmentStored) { ProcNums=new List<long> { 41 },IsNew=true },null);
 			AssertJson("{'Appointment':{'Note':'First visit'},'ProcNums':[41],'AptNum':"+appointment.AptNum+"}",_kit.GetBody());
 			Assert.AreEqual(1,_kit.Api.Documents.Keys.Count(x => x.StartsWith("/appointments/",StringComparison.Ordinal)));
 		}
@@ -102,7 +102,7 @@ namespace OpenPmsApi.Tests {
 			}));
 			CollectionAssert.AreEqual(new List<string> { "Called twice|Waive once" },listShown);
 			CollectionAssert.AreEqual(new List<string> { "Completed procedures cannot be set for future dates." },listRefusals);
-			AssertJson("{'BreakType':'Missed','ClinicNum':0,'IsProcedureCharted':true,'Note':'Called twice','ProcDate':'2026-12-23','ProcFee':50,'ProvNum':3}",_kit.GetBody()["Broken"]);
+			AssertJson("{'BillingNote':'Waive once','BreakType':'Missed','ClinicNum':0,'IsProcedureCharted':true,'Note':'Called twice','ProcDate':'2026-12-23','ProcFee':50,'ProvNum':3}",_kit.GetBody()["Broken"]);
 			Assert.AreEqual(B.ApptStatus.Broken,appointment.AptStatus);
 		}
 
@@ -120,7 +120,7 @@ namespace OpenPmsApi.Tests {
 		#region 29: the operatories' tools and Database Maintenance
 		[TestMethod]
 		public void CombineOperatories_IsOneRequest_AndAsksWhatTheUserWasNotAsked() {
-			_kit.Api.Serve(AppointmentOperations.MergeOperatories,call => call.Body["Answers"]?["appointments_moved"]==null
+			_kit.Api.Serve(ApiOperations.MergeOperatories,call => call.Body["Answers"]?["appointments_moved"]==null
 				? throw ProceduresApiKit.Question("appointments_moved","Would you like to move 1 appointments from their current operatories to Op 1?") : new JsonObject { ["OperatoryNum"]=2,["AptNumsMoved"]=AppointmentsApiKit.Nums(61) });
 			B.Operatories.MergeOperatoriesIntoMaster(2,new List<long> { 2,3,4 },new List<B.Appointment> { AppointmentsApiKit.MakeAppointment(61,x => x.Op=3) });
 			AssertJson("{'OperatoryNumInto':2,'OperatoryNums':[3,4],'Answers':{'appointments_moved':'Yes'}}",_kit.GetBody());
@@ -134,16 +134,16 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void UpdateProvs_AnswersTheWarningTheWindowGave_AndCountsWhatItSkipped() {
-			_kit.Api.Serve(AppointmentOperations.UpdateOperatoryAppointmentProviders,call => new JsonObject { ["AptNumsChanged"]=AppointmentsApiKit.Nums(61),["AptNumsSkipped"]=AppointmentsApiKit.Nums(62,63) });
-			Assert.AreEqual(2,AppointmentSetupSaves.UpdateProviders(4));
+		public void UpdateProvs_AnswersTheWarningTheWindowGave_AndNamesWhatItSkipped() {
+			_kit.Api.Serve(ApiOperations.UpdateOperatoryAppointmentProviders,call => new JsonObject { ["AptNumsChanged"]=AppointmentsApiKit.Nums(61),["AptNumsSkipped"]=AppointmentsApiKit.Nums(62,63) });
+			CollectionAssert.AreEqual(new List<long> { 62,63 },AppointmentSetupSaves.UpdateProviders(4));
 			AssertJson("{'Answers':{'update_providers':'Yes'}}",_kit.GetBody());
 			_kit.AssertRequests("POST /operatories/4/UpdateProviders");
 		}
 
 		[TestMethod]
 		public void DatabaseMaintenance_TheFixesOfTheArea_GoToTheApi_AndSayWhatItRefuses() {
-			_kit.Api.Serve(AppointmentOperations.RunAppointmentsMaintenanceCheck,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["NumberFound"]=2,["Log"]="Fixed: 2\r\n" });
+			_kit.Api.Serve(ApiOperations.RunAppointmentsMaintenanceCheck,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["NumberFound"]=2,["Log"]="Fixed: 2\r\n" });
 			(string name,Func<bool,B.DbmMode,string> func)[] arrayChecks=new (string,Func<bool,B.DbmMode,string>)[] {
 				(nameof(B.DatabaseMaintenances.AppointmentPlannedDuplicateItemOrderPlanned),B.DatabaseMaintenances.AppointmentPlannedDuplicateItemOrderPlanned),
 				(nameof(B.DatabaseMaintenances.AppointmentsEndingOnDifferentDay),B.DatabaseMaintenances.AppointmentsEndingOnDifferentDay),

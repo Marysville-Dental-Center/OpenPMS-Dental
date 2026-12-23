@@ -613,7 +613,7 @@ namespace UnitTests.HL7_Tests {
 		///<summary>Test 8: EcwOldTight,EcwOldFull,EcwTight,HL7DefEcwFull: Locate the patient and appointment but since there is no LName, do not update any information.  We will use appointment.Note and patient information to verify that no information was changed.  EcwOldStandalone,HL7DefEcwStandalone: SIU messages are not processed in Standalone mode.</summary>
 		private void Test8(HL7TestInterfaceEnum hl7TestInterfaceEnum) {
 			string msgtext=@"MSH|^~\&|||||20120901100000||SIU^S12||P|2.3"+"\r\n"
-				+"SCH|100|100|||||Checkup and Fillings and Crown||||^^2400^20120902100000^20120901104000||||||||||||||\r\n"
+				+"SCH|100|100|||||Checkup and Fillings and Crown||||^^2400^20120902100000^20120902104000||||||||||||||\r\n"
 				+"PID|1|30||A300|^Jane2^N||19760205|Male||White|421 Test St^Apt 17^Dallas^OR^97338||5035554041|5035554234||Married|||222334444|||Standard";
 			Patient correctPat=null;
 			Patient correctGuar=null;

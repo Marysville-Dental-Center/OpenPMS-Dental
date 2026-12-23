@@ -21,8 +21,6 @@ namespace OpenPmsDental {
 	public sealed class AppointmentBreak {
 		///<summary>What the save takes: missed or cancelled, and the broken procedure's values.</summary>
 		public AppointmentBroken Broken { get; }
-		///<summary>The account note typed in the broken procedure's window, which the save does not take: it is stored after it. "" for none.</summary>
-		public string BillingNote { get; internal set; }="";
 		public long CodeNum { get; internal set; }
 		///<summary>What the broken procedure's window holds, to open it again with after a refusal; null when there is none in the break.</summary>
 		public Procedure? ProcedureBroken { get; internal set; }
@@ -44,7 +42,7 @@ namespace OpenPmsDental {
 			Broken.ProvNum=procedureBroken?.ProvNum;
 			Broken.ClinicNum=procedureBroken?.ClinicNum;
 			Broken.Note=procedureBroken?.Note;
-			BillingNote=procedureBroken?.BillingNote??"";
+			Broken.BillingNote=procedureBroken?.BillingNote;
 		}
 	}
 
@@ -95,22 +93,14 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>Whether the appointment would start on a blockout its type may not start on, as the schedule checks after a save.</summary>
-		public static bool IsStartOnBlockout(Appointment appointment) {
-			return Appointments.GetBlockoutsOverlappingNoSchedule(appointment).Exists(x => appointment.AptDateTime>=x.DateTimeStart && appointment.AptDateTime<x.DateTimeStop);
-		}
-
-		///<summary>What a save that fits an appointment into its place did with it, in the schedule's words; "" when it was kept. apptStatusSent: the status it was saved
-		///with, since one sent to the unscheduled list by the user is there for that. isOnBlockout: IsStartOnBlockout before the save.</summary>
-		public static string GetPlacementText(AppointmentPlacedResult appointmentPlacedResult,ApptStatus apptStatusSent,bool isOnBlockout) {
-			if(appointmentPlacedResult.Placement==AppointmentPlacedResult.PlacementShortened) {
-				return "Appointment is too long and would overlap another appointment or blockout.  Automatically shortened to fit.";
-			}
-			if(appointmentPlacedResult.Placement!=AppointmentPlacedResult.PlacementUnscheduled || apptStatusSent!=ApptStatus.Scheduled) {
-				return "";
-			}
-			return isOnBlockout ? "Appointment type cannot be scheduled on this blockout.  Moving appointment to pinboard."
-				: "Appointment start time would overlap another appointment.  Moving appointment to pinboard.";
+		///<summary>What a save that fits an appointment into its place did with it, and why, in the schedule's words; "" when it was kept, or went where the user sent it.</summary>
+		public static string GetPlacementText(AppointmentPlacedResult appointmentPlacedResult) {
+			return appointmentPlacedResult.PlacementReason switch {
+				AppointmentPlacedResult.ReasonTooLong => "Appointment is too long and would overlap another appointment or blockout.  Automatically shortened to fit.",
+				AppointmentPlacedResult.ReasonBlockout => "Appointment type cannot be scheduled on this blockout.  Moving appointment to pinboard.",
+				AppointmentPlacedResult.ReasonStartTaken => "Appointment start time would overlap another appointment.  Moving appointment to pinboard.",
+				_ => "",
+			};
 		}
 		#endregion Questions and refusals
 
@@ -273,23 +263,12 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>What stays the program's own once the API broke an appointment, in the order it had: the HL7 message, the account note, the adjustment, the commlog
+		///<summary>What stays the program's own once the API broke an appointment, in the order it had: the HL7 message, the adjustment, the commlog
 		///entry, the automation. appointmentBroken: the appointment as it was broken, at its old place.</summary>
-		public static void AfterBroken(Appointment appointmentBroken,Patient patient,AppointmentBreak? appointmentBreak,AppointmentPlacedResult appointmentPlacedResult) {
+		public static void AfterBroken(Appointment appointmentBroken,Patient patient) {
 			appointmentBroken=appointmentBroken.Copy();
 			appointmentBroken.AptStatus=ApptStatus.Broken;
 			SendSiu(patient,EventTypeHL7.S15,appointmentBroken);
-			if(!string.IsNullOrEmpty(appointmentBreak?.BillingNote)) {
-				foreach(long procNum in appointmentPlacedResult.ProcNumsCompleted) {
-					Procedure procedure=Procedures.GetOneProc(procNum,includeNote:false);
-					if(procedure==null || procedure.CodeNum!=appointmentBreak!.CodeNum) {
-						continue;
-					}
-					Procedure procedureOld=procedure.Copy();
-					procedure.BillingNote=appointmentBreak.BillingNote;
-					TrySave(null,() => Procedures.UpdateFields(procedure,procedureOld));
-				}
-			}
 			ShowBrokenAdjustment(appointmentBroken,patient);
 			ShowBrokenCommlog(appointmentBroken,patient);
 			ODEvent.Fire(ODEventType.AppointmentEdited,appointmentBroken);
@@ -309,7 +288,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			ShowWarnings(null,appointmentPlacedResult!);
-			AfterBroken(appointmentOld,patient,appointmentBreak,appointmentPlacedResult!);
+			AfterBroken(appointmentOld,patient);
 			if(appointmentPlacedResult!.Placement==AppointmentPlacedResult.PlacementUnscheduled) {
 				SendSiu(patient,EventTypeHL7.S15,appointment);//SetApptUnschedHelper sends its own
 			}
@@ -328,7 +307,7 @@ namespace OpenPmsDental {
 			}
 			ShowWarnings(null,appointmentPlacedResult!);
 			if(appointmentBreak!=null) {
-				AfterBroken(appointmentOld,patient,appointmentBreak,appointmentPlacedResult!);
+				AfterBroken(appointmentOld,patient);
 			}
 			SendSiu(patient,appointmentPlacedResult!.Placement==AppointmentPlacedResult.PlacementDeleted ? EventTypeHL7.S17 : EventTypeHL7.S15,appointment);
 			if(doFireApptEvent) {
@@ -347,8 +326,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			if(appointmentBreak!=null) {
-				//The answer names no procedures: the broken one's account note stays off (docs/port-notes/MA-ROUTE-APPT.md).
-				AfterBroken(appointment,patient,appointmentBreak,new AppointmentPlacedResult());
+				AfterBroken(appointment,patient);
 			}
 			return true;
 		}

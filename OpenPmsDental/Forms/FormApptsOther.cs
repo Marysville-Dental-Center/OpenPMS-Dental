@@ -417,10 +417,14 @@ namespace OpenPmsDental {
 			}
 			using FormApptEdit formApptEdit=AppointmentCalls.IsOn() ? AppointmentL.MakeEditOfNew(appointment,_patient) : new FormApptEdit(appointment.AptNum);
 			formApptEdit.IsNew=true;
+			if(IsInitialDoubleClick && AppointmentCalls.IsOn()) {
+				formApptEdit.FuncIsPlaceFitted=x => true;//else the schedule does it after the save
+			}
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
+			TextPlacement=formApptEdit.TextPlacement;
 			appointment.AptNum=formApptEdit.GetAppointmentCur().AptNum;
 			ListAptNumsSelected.Add(appointment.AptNum);
 			if(IsInitialDoubleClick) {

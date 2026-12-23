@@ -56,9 +56,23 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//apt.Pattern=ProcessDuration(seg.GetFieldFullText(9));
 			//9 and 10 are not actually available, in spite of the documentation.
 			//11-We need start time and stop time
-			apt.AptDateTime=DateTimeParse(seg.GetFieldComponent(11,3));
-			DateTime stopTime=DateTimeParse(seg.GetFieldComponent(11,4));
-			apt.Pattern=ProcessPattern(apt.AptDateTime,stopTime);
+			bool hasTime;
+			try {
+				FieldParser.AppointmentTimeParse(seg,11,out hasTime,out DateTime dateTimeStart,out string pattern);
+				if(hasTime) {//else an appointment that is there keeps its own
+					apt.AptDateTime=dateTimeStart;
+					apt.Pattern=pattern;
+				}
+			}
+			catch(ApplicationException ex) {
+				EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Appointment not processed. "+ex.Message+" AptNum:"+aptNum.ToString(),EventLogEntryType.Error);
+				return;//Nothing was written yet: the message is refused as a whole.
+			}
+			if(!hasTime && isNewApt) {
+				EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Appointment not processed. The message has no time for a new appointment. AptNum:"+aptNum.ToString()
+					,EventLogEntryType.Error);
+				return;
+			}
 			apt.ProvNum=pat.PriProv;//just in case there's not AIG segment.
 			//AIG is optional, but looks like the only way to get provider for the appt-----------
 			//PV1 seems to frequently be sent instead of AIG.
@@ -117,33 +131,6 @@ namespace OpenPmsDentalBusiness.HL7 {
 			
 		}
 
-		private static string ProcessPattern(DateTime startTime,DateTime stopTime) {
-			int minutes=(int)((stopTime-startTime).TotalMinutes);
-			if(minutes==0){
-				return "//";//we don't want it to be zero minutes
-			}
-			int increments5=minutes/5;
-			StringBuilder pattern=new StringBuilder();
-			for(int i=0;i<increments5;i++) {
-				pattern.Append("X");//make it all provider time, I guess.
-			}
-			return pattern.ToString();
-		}
-
-		///<summary>yyyyMMddHHmmss.  If not in that format, it returns minVal.</summary>
-		public static DateTime DateTimeParse(string str) {
-			if(str.Length != 14) {
-				return DateTime.MinValue;
-			}
-			int year=PIn.Int(str.Substring(0,4));
-			int month=PIn.Int(str.Substring(4,2));
-			int day=PIn.Int(str.Substring(6,2));
-			int hour=PIn.Int(str.Substring(8,2));
-			int minute=PIn.Int(str.Substring(10,2));
-			//skip seconds
-			DateTime retVal=new DateTime(year,month,day,hour,minute,0);
-			return retVal;
-		}
 
 
 	}

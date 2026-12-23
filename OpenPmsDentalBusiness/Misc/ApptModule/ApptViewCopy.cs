@@ -29,9 +29,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ApptView>(MethodBase.GetCurrentMethod(),apptViewNumSource);
 			}
-			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
-				return Api.AppointmentsArea.AppointmentSetupSaves.CopyView(apptViewNumSource);
-			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptViews.CopyView");//through the OpenPMS API the copy's window stores it (MakeCopy)
 			ApptView apptViewSource=Crud.ApptViewCrud.SelectOne(apptViewNumSource);
 			if(apptViewSource==null) {
 				return null;
@@ -53,6 +51,16 @@ namespace OpenPmsDentalBusiness {
 				listApptViewItems[i].ApptViewNum=apptViewCopy.ApptViewNum;
 				Crud.ApptViewItemCrud.Insert(listApptViewItems[i]);
 			}
+			return apptViewCopy;
+		}
+
+		///<summary>The copy of a view and of its rows as the window of the copy shows it, stored nowhere: MA-ROUTE-APPT, where the window's OK stores it.</summary>
+		public static ApptView MakeCopy(ApptView apptViewSource) {
+			Meth.NoCheckMiddleTierRole();
+			ApptView apptViewCopy=apptViewSource.Copy();
+			apptViewCopy.ApptViewNum=0;
+			apptViewCopy.Description=GetCopyDescription(apptViewSource.Description);
+			apptViewCopy.ItemOrder=apptViewSource.ItemOrder+1;
 			return apptViewCopy;
 		}
 
