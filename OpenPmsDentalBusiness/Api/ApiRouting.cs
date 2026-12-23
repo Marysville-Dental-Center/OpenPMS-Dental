@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///Api.SetupLists (docs/specs/api-setup-lists-1.md). Not in
 		///AreasInThisBuild: switched off, so the program writes them itself, until the service serves the whole area.</summary>
 		SetupLists,
-		///<summary>MA-ROUTE-PROC: procedures, their notes, codes, code groups and orthodontic cases (docs/specs/api-procedures.md, saves in Api.Procedures).
+		///<summary>MA-ROUTE-PROC: procedures, their notes, codes, code groups and orthodontic cases (docs/specs/api-procedures.md, saves in Api/Procedures).
 		///Not in AreasInThisBuild: switched on together with appointments and treatment plans (docs/specs/api-migration.md).</summary>
 		Procedures,
 		///<summary>MA-ROUTE-PAT: patients and families, referrals, employers, popups and what else is kept with a patient (docs/specs/api-patients.md, saves in
@@ -196,6 +196,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return ApiClaims.OperationIds;
 				case ApiArea.SetupLists:
 					return Rows.ApiSetupLists.OperationIds;
+				case ApiArea.Procedures:
+					return Procs.ProceduresArea.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -219,6 +221,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (ApiClaims.ResourcePath,ApiClaims.FeatureClaimsArea);
 				case ApiArea.SetupLists:
 					return (Rows.ApiSetupLists.ResourcePath,Rows.ApiSetupLists.FeatureSetupListsArea);
+				case ApiArea.Procedures://MA-ROUTE-PROC: ProceduresArea on /procedurelogs, listed once the API does every write of the area
+					return (Procs.ProceduresArea.ResourcePath,Procs.ProceduresArea.FeatureProceduresArea);
 				default:
 					return null;
 			}

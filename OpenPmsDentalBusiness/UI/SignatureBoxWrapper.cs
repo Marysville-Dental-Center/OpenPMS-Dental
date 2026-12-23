@@ -595,6 +595,16 @@ In FormClosing:
 			return false;
 		}
 
+		///<summary>MA-ROUTE-PROC: the pen strokes drawn in the program's own box and that box's size, at 96 dpi. Null when the signature is no drawing: a Topaz pad's,
+		///or a digital one.</summary>
+		public System.Collections.Generic.List<System.Collections.Generic.List<PointF>> GetStrokes(out SizeF sizeBox) {
+			if(GetSigIsTopaz()) {
+				sizeBox=SizeF.Empty;
+				return null;
+			}
+			return signatureBox.GetStrokes(out sizeBox);
+		}
+
 		public bool GetIsTypedFromWebForms() {
 			string pointString=signatureBox.GetPointStringForWebTest();
 			return pointString.Equals("{X=1,Y=1};{X=15,Y=15};{X=0,Y=0};{X=1,Y=15};{X=15,Y=1}"); //This is the exact point string we expect to get from a digital signature in webforms

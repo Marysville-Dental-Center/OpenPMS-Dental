@@ -248,6 +248,27 @@ namespace OpenPmsDental.UI {
 			Invalidate();
 		}
 
+		///<summary>MA-ROUTE-PROC: the pen strokes at 96 dpi, each a list of its points, and the size of the box they were drawn in, for the OpenPMS API, which
+		///encrypts them itself. Null for a digital signature, which is a text.</summary>
+		public List<List<PointF>> GetStrokes(out SizeF sizeBox) {
+			sizeBox=new SizeF(Unscale(Width),Unscale(Height));
+			if(_strDigitalSig!=null) {
+				return null;
+			}
+			List<List<PointF>> listStrokes=new List<List<PointF>>();
+			List<PointF> listStroke=new List<PointF>();
+			for(int i=0;i<listPointFs.Count;i++) {
+				if(listPointFs[i].X!=0 || listPointFs[i].Y!=0) {
+					listStroke.Add(listPointFs[i]);
+				}
+				if((i==listPointFs.Count-1 || (listPointFs[i].X==0 && listPointFs[i].Y==0)) && listStroke.Count>0) {//0,0 is the pen up
+					listStrokes.Add(listStroke);
+					listStroke=new List<PointF>();
+				}
+			}
+			return listStrokes;
+		}
+
 		public string GetPointStringForWebTest() {
 			if(_strDigitalSig!=null){
 				return _strDigitalSig;

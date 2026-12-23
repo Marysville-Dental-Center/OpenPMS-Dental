@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Whether a procedure's note can be typed in its row, and if not, why.</summary>
@@ -343,8 +344,20 @@ namespace OpenPmsDentalBusiness {
 		///procedure is read again first, so only its note, user and signature change; the permissions are checked again against it; Procedure Note
 		///Merge is asked for when another user saved a newer note (unless the office uses the older automatic merge); the note checks; then
 		///Procedures.Update writes one new procnote row. The caller asked first when IsOtherUsersSignatureCleared, and raises the alert.</summary>
-		public static ProcNoteSaveResult Save(long procNum,ProcNote? procNoteAtLoad,string draft,long userNum,bool isAuditMode) {
+		///<param name="procNoteMergeSent">The user's choice in the merge window, for this save of its text (draft), when the procedures are routed: the API then writes the
+		///merge's log line, and alerts the signers whose signature went.</param>
+		public static ProcNoteSaveResult Save(long procNum,ProcNote? procNoteAtLoad,string draft,long userNum,bool isAuditMode,
+			ProcNoteMergeSent? procNoteMergeSent=null)
+		{
 			ProcNoteSaveResult result=new ProcNoteSaveResult();
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: every check but audit mode, which only this window has, is the API's
+				if(isAuditMode) {
+					result.Status=ProcNoteSaveStatus.Refused;
+					result.Reason=CanEdit(new ProcNoteEditRights { IsAuditMode=true }).Reason;
+					return result;
+				}
+				return ProcedureNotesApi.Save(procNum,procNoteAtLoad,draft,procNoteMergeSent);
+			}
 			Procedure? procedureNow=LoadProcedure(procNum);
 			if(procedureNow==null) {
 				result.Status=ProcNoteSaveStatus.Deleted;
@@ -401,6 +414,9 @@ namespace OpenPmsDentalBusiness {
 			Func<long,bool> funcHasDraft)
 		{
 			List<ProcNoteSignResult> listResults=new List<ProcNoteSignResult>();
+			if(ProceduresArea.IsOn()) {
+				return SignRouted(listProcNums,signer,funcSign,funcHasDraft);
+			}
 			bool canUserSign=Userods.CanUserSignNote(signer);
 			bool areSigsBlockedByPrompts=PrefC.GetBool(PrefName.ProcNoteSigsBlockedAutoNoteIncomplete);
 			for(int i=0;i<listProcNums.Count;i++) {
@@ -436,6 +452,36 @@ namespace OpenPmsDentalBusiness {
 				procedure.SigIsTopaz=isTopaz;
 				Procedures.Update(procedure,procedureOld);
 				signResult.IsSigned=true;
+			}
+			return listResults;
+		}
+
+		///<summary>MA-ROUTE-PROC: Sign through the OpenPMS API, which checks each note and signs those that may be. A refusal of the whole is every note's reason.
+		///</summary>
+		private static List<ProcNoteSignResult> SignRouted(List<long> listProcNums,Userod signer,Func<string,(string signature,bool isTopaz)> funcSign,
+			Func<long,bool> funcHasDraft)
+		{
+			List<ProcNoteSignResult> listResults=listProcNums.Select(x => new ProcNoteSignResult { ProcNum=x,
+				Reason=funcHasDraft(x) ? Lans.g(_lanSource,"The note has unsaved changes in its row: save them first.") : "" }).ToList();
+			List<ProcNoteSignResult> listToSign=listResults.FindAll(x => x.Reason=="");
+			string refusal="";
+			List<ProcNoteSignResult> listSigned=new List<ProcNoteSignResult>();
+			if(!ProcedureNotesApi.IsSigner(signer.UserNum)) {
+				refusal=ProcedureNotesApi.GetTextOtherSigner();
+			}
+			else if(listToSign.Count>0) {
+				try {
+					ProceduresArea.IsRouted();
+					listSigned=ProcedureNotesApi.SignAsStored(listToSign.Select(x => x.ProcNum).ToList(),funcSign);
+				}
+				catch(Api.ApiException ex) {
+					refusal=ProcedureCalls.GetUserText(ex);
+				}
+			}
+			foreach(ProcNoteSignResult signResult in listToSign) {
+				ProcNoteSignResult? signResultApi=listSigned.Find(x => x.ProcNum==signResult.ProcNum);
+				signResult.IsSigned=signResultApi?.IsSigned??false;
+				signResult.Reason=signResultApi?.Reason??refusal;
 			}
 			return listResults;
 		}

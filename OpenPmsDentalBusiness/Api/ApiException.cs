@@ -68,6 +68,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>G15 (OpenPMS-Dental-API 158811d): the claims the question is about (the next insurance's claims a Print answer leaves for the
 		///client to print); empty when it names none.</summary>
 		public IReadOnlyList<long> ClaimNums { get; }
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 5.1): what a question about procedures names beside its text, 0 or -1 for none: the code an auto
+		///code suggests (auto_code), the place of the entry it is about (from 0), the newer note (note_merge).</summary>
+		public long CodeNum { get; internal set; }
+		public int Entry { get; internal set; }=-1;
+		public long ProcNoteNum { get; internal set; }
 
 		public ApiQuestion(string code,string text,IReadOnlyList<(string label,string value)> choices,IReadOnlyList<long>? claimNums=null) {
 			Code=code;

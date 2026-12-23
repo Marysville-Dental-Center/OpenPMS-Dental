@@ -640,7 +640,8 @@ namespace OpenPmsDentalBusiness.Api {
 				case 412:
 					throw Fail(new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId));
 				case 403:
-					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)));
+					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)) {
+						UserDetail=GetUserDetail(apiOperation,code,problem) });
 			}
 			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
@@ -648,13 +649,11 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
-			apiException.Question=GetQuestion(problem);
+			apiException.Question=GetQuestion(problem,arrayAnswer);
 			if(status==409 && code==SetupLists.SetupListCalls.CodeConfirmRequired) {
 				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
 			}
-			if(CodesWithUserDetail.Contains(code)) {
-				apiException.UserDetail=CleanText(problem?.Detail,1000);
-			}
+			apiException.UserDetail=GetUserDetail(apiOperation,code,problem);
 			//NAMES: the records its shown texts name, checked against those texts
 			apiException.References=RecordNameText.FromApi(problem?.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name,x.Withheld)),
 				message+"\n"+apiException.UserDetail);
@@ -670,9 +669,15 @@ namespace OpenPmsDentalBusiness.Api {
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
 			"payer_history_off","nothing_to_read" };
 
+		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC),
+		///whose titles only say that it was refused. "" otherwise.</summary>
+		private static string GetUserDetail(ApiOperation apiOperation,string code,Problem? problem) {
+			return CodesWithUserDetail.Contains(code) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId) ? CleanText(problem?.Detail,1000) : "";
+		}
+
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks
 		///back), bounded: its code as a code, its text and at most ApiQuestion.ChoicesMax choices; null when it has none, or no code or choice.</summary>
-		internal static ApiQuestion? GetQuestion(Problem? problem) {
+		internal static ApiQuestion? GetQuestion(Problem? problem,byte[]? arrayAnswer=null) {
 			ProblemQuestion? problemQuestion=problem?.Question;
 			if(problemQuestion==null) {
 				return null;
@@ -693,7 +698,26 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			//G15: the claims it names, positive, each once, bounded.
 			List<long> listClaimNums=(problemQuestion.ClaimNums??new List<long>()).Where(x => x>0).Distinct().Take(ApiQuestion.ClaimNumsMax).ToList();
-			return new ApiQuestion(code,CleanText(problemQuestion.Text,1000),listChoices,listClaimNums);
+			return new ApiQuestion(code,CleanText(problemQuestion.Text,1000),listChoices,listClaimNums) {
+				CodeNum=GetMember(arrayAnswer,"CodeNum",0),Entry=(int)Math.Min(GetMember(arrayAnswer,"Entry",-1),int.MaxValue),
+				ProcNoteNum=GetMember(arrayAnswer,"ProcNoteNum",0),
+			};
+		}
+
+		///<summary>MA-ROUTE-PROC: a whole number, 0 or more, beside a problem's question, which the operations describe and the specification's Problem does
+		///not list; valueNone when there is none.</summary>
+		private static long GetMember(byte[]? arrayAnswer,string name,long valueNone) {
+			if(arrayAnswer==null) {
+				return valueNone;
+			}
+			try {
+				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer);
+				return jsonDocument.RootElement.ValueKind==JsonValueKind.Object && jsonDocument.RootElement.TryGetProperty(name,out JsonElement jsonElement)
+					&& jsonElement.ValueKind==JsonValueKind.Number && jsonElement.TryGetInt64(out long value) && value>=0 ? value : valueNone;
+			}
+			catch(JsonException) {
+				return valueNone;
+			}
 		}
 
 		///<summary>A question's code, kept only when short and of a code's characters (a to z, 0 to 9, _) and dots: G26's medical EOB questions are
