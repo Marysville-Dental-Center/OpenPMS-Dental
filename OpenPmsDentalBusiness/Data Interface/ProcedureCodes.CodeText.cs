@@ -1,6 +1,7 @@
 // Procedure code text rules (Open Dental 26.1, backlog package M2-CAN, feature v26_1-lists-proccode-no-hyphens).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness {
 	public partial class ProcedureCodes {
@@ -32,6 +33,12 @@ namespace OpenPmsDentalBusiness {
 		public static bool IsProcCodeTextAllowed(string procCode) {
 			Meth.NoCheckMiddleTierRole();
 			return GetProcCodeTextError(procCode)=="";
+		}
+
+		///<summary>The codes of an import file, each once: the first of a code the file lists twice, which was added twice.</summary>
+		public static List<ProcedureCode> GetWithoutRepeats(List<ProcedureCode> listProcedureCodes) {
+			Meth.NoCheckMiddleTierRole();
+			return listProcedureCodes.GroupBy(x => x.ProcCode).Select(x => x.First()).ToList();
 		}
 
 		///<summary>For code imports: returns the codes whose text is allowed, in the same order, and puts one message per refused code in

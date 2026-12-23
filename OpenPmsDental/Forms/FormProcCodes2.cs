@@ -1261,6 +1261,7 @@ namespace OpenPmsDental {
 					+string.Join("\r\n",listErrorsCodeText));
 				msgBoxCopyPasteRefused.ShowDialog();
 			}
+			listProcedureCodes=ProcedureCodes.GetWithoutRepeats(listProcedureCodes);
 			for(int i=0;i<listProcedureCodes.Count;i++) {
 				if(ProcedureCodes.GetContainsKey(listProcedureCodes[i].ProcCode)) {
 					continue;//don't import duplicates.

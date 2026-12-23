@@ -931,6 +931,10 @@ Found while fixing these:
 40. **Database Maintenance deletes every fee of a duplicate** (`FeeDeleteDuplicates`, DatabaseMaintenances.cs:4652; found by the API's builder): with fee schedule groups on, `Fees.DeleteMany` also deleted the fees of the
     group's clinics for the same schedule, code, provider and date, and with them the one that was to stay.
     **Fixed**: only the duplicates themselves are deleted (`doCheckFeeSchedGroups` false). The API: the same.
+41. **Global Update Fees reads the wrong benefits** (`Benefits.GetAllForPlanNumsAndPatPlanNums`, Benefits.cs:2508; found by the API's builder): the plans' numbers were looked up as patient plans' and the other way
+    round. A plan's own exclusions were not seen, so an excluded procedure kept the plan's fee where the UCR fee is the rule, and an unrelated plan's exclusion could give a covered one the UCR fee. With only one of the
+    lists filled the query failed. **Fixed**. The API: the right benefits.
+42. **Global Update Fees leaves out a clinic with inactive planned procedures only** (Procedures.cs:3010): the batches were counted from `TP`, though they read `TPi` too. **Fixed**. The API: the same.
 
 ## 10. Questions for the owner
 

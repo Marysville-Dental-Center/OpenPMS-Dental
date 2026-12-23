@@ -141,6 +141,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 - Moving a guarantor to their own family no longer erases the family's notes.
 - Provider setup, Reassign: a patient who already has the provider they saw most is no longer moved to the one they saw second most.
+- Provider setup, Reassign: of providers a patient saw equally often, their present one stays.
 - Notes: saving a financial, treatment or medical note no longer puts back an older copy of the patient's other notes, or frees or locks an orthodontic chart.
 - Edit Patient: setting a patient to Deceased deletes the future appointments only when the save goes through.
 - Family, Add: the new member no longer gets the patient's e-mail address, and Edit Patient knows the family from the start.
@@ -194,6 +195,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-PROCS.md))
 
+- Procedure Codes, Import (XML): a code the file lists twice is added once.
 - Treatment plans: opening Sign TP and saving no longer invalidates or erases a signature, and signing for the practice no longer invalidates the patient's.
 - Treatment plans: a note or a change made at the desk no longer erases a signature the patient made on a tablet or the website meanwhile; the program says when a plan was signed while it was open.
 - Treatment plans: a cleared signature no longer shows a signing date.
@@ -220,6 +222,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 ([port note](../port-notes/BUGS-INSURANCE.md))
 
 - Import Ins Plans 834: a file without a group number no longer empties the plan's.
+- **Global Update Fees** uses the plans' own exclusions. It looked up the wrong ones, so where a plan's rule for excluded procedures is the UCR fee, some planned procedures kept the plan's fee, or got the UCR fee by
+  chance. **The first run after this release can change fees on treatment plans**, those of inactive plans too, in clinics that were left out.
 - **Database Maintenance, `BenefitsWithExactDuplicatesForInsPlan`:** Fix no longer deletes a benefit that differs from another only in its teeth. Where it was run before, check the plans' limits for single teeth.
 - **Database Maintenance, `FeeDeleteDuplicates`:** with fee schedule groups on, Fix no longer deletes the fee that is to stay and the other clinics' fees.
 - Edit Insurance Plan: "Create new plan if needed" now also gives the patient their own plan when only benefits or substitution codes were changed; the other subscribers' plan stays as it was.

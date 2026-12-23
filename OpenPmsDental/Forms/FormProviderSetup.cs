@@ -613,7 +613,7 @@ namespace OpenPmsDental{
 				//Result table will be huge.
 				//It will contain multiple rows for some patients if they saw multiple providers.
 				listPatProvsSeen=ProviderReassign.GetChanges(
-					table.Rows.OfType<DataRow>().Select(x => (PIn.Long(x["PatNum"].ToString()),PIn.Long(x["ProvNum"].ToString()))),
+					table.Rows.OfType<DataRow>().Select(x => (PIn.Long(x["PatNum"].ToString()),PIn.Long(x["ProvNum"].ToString()),PIn.Long(x["procCount"].ToString()))),
 					listPatProvsFrom.ToDictionary(x => x.PatNum,x => x.ProvNum))
 					.Select(x => new PatProv { PatNum=x.patNum,ProvNum=x.provNum }).ToList();
 			};

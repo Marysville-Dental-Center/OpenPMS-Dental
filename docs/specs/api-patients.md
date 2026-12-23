@@ -818,12 +818,16 @@ Found while fixing:
     **Fixed in the API**, not in the program: `savePatientEdit` writes it with the save, from `SavedWithRequiredFieldsMissing`.
 31. `F/FormProviderSetup.cs:620` (found by the API's builder): Reassign moved a patient who already had the provider they saw most to the one they saw second most: the row of the right provider was
     skipped without counting the patient as done.
-    **Fixed**. The patient's first row (`Procedures.GetTablePatProvUsed`) decides, and a patient who has that provider is left out (`ProviderReassign.GetChanges`). The API: the same.
+    **Fixed** (`ProviderReassign.GetChanges`). The provider with the most completed procedures decides; among equals the one the patient has already, who is then left alone, else the lowest `ProvNum` (the query gave equals
+    in no fixed order). The API: the same.
 32. `MM/ControlFamily.cs:3117` (found with inventory-answers A1): Move, the guarantor selected, with a member of their own family picked as the new family: the family was combined with itself, and its urgent and
     financial notes were joined to themselves and then erased.
     **Fixed**. Nothing is written when the family is the same (`Patients.MoveGuarantorToFamily`).
 33. `MM/ControlFamily.cs:1548`: a guarantor whose delete was refused because of other family members was taken off the patient menu, as if deleted.
     **Fixed**. Only a deleted patient is taken off it.
+34. `DI/Popups.cs:147` (found by the API's builder): a super family's head who leaves it alone gets a second copy of each of their own popups: `CopyForMovingSuperFamily` copies a leaving patient's popup to the head, who is
+    the same patient.
+    **Fixed in the API**, not in the program: no copy when the patient is the head; the level changes as before.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 

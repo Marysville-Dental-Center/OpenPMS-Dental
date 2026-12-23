@@ -3007,7 +3007,7 @@ namespace OpenPmsDentalBusiness {
 			lock(_lockObjQueueThread) {
 				_queueDataTables=new Queue<DataTable>();
 			}
-			_listProcNumsMaxForGroups=GetProcNumMaxForGroups(ROWS_BATCH_MAX_SIZE,new List<ProcStat>() { ProcStat.TP },clinicNumGlobal);
+			_listProcNumsMaxForGroups=GetProcNumMaxForGroups(ROWS_BATCH_MAX_SIZE,new List<ProcStat>() { ProcStat.TP,ProcStat.TPi },clinicNumGlobal);//those the batches read
 			if(_totCount==0 || _listProcNumsMaxForGroups.Count==0) {//not likely to happen, this would mean there are 0 TP procedures in the db, nothing to do
 				_odThreadQueueData=null;
 				return 0;

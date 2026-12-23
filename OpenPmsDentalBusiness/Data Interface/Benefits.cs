@@ -2514,9 +2514,16 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Benefit>>(MethodBase.GetCurrentMethod(),listPlanNums,listPatPlanNums);
 			}
+			List<string> listWhere=new List<string>();//one of the lists may be empty
+			if(listPlanNums.Count>0) {
+				listWhere.Add($"PlanNum IN ({string.Join(",",listPlanNums.Distinct().Select(x => POut.Long(x)))})");
+			}
+			if(listPatPlanNums.Count>0) {
+				listWhere.Add($"PatPlanNum IN ({string.Join(",",listPatPlanNums.Distinct().Select(x => POut.Long(x)))})");
+			}
 			string command=$"SELECT * FROM benefit "
 				+$"WHERE BenefitType IN ({POut.Enum(InsBenefitType.Exclusions)},{POut.Enum(InsBenefitType.CoInsurance)}) "
-				+$"AND (PlanNum IN ({string.Join(",",listPatPlanNums.Distinct().ToList())}) OR PatPlanNum IN ({string.Join(",",listPlanNums.Distinct().ToList())})) ";
+				+$"AND ({string.Join(" OR ",listWhere)}) ";
 			return Crud.BenefitCrud.SelectMany(command);
 		}
 

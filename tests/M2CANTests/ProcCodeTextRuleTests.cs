@@ -48,6 +48,13 @@ namespace M2CANTests {
 		}
 
 		[TestMethod]
+		public void GetWithoutRepeats_TheFirstOfEachCode_InTheFilesOrder() {
+			List<ProcedureCode> listProcedureCodes=new List<ProcedureCode> { new ProcedureCode { ProcCode="Z9901",Descript="First" },
+				new ProcedureCode { ProcCode="Z9902" },new ProcedureCode { ProcCode="Z9901",Descript="Again" } };
+			CollectionAssert.AreEqual(new[] { "First",null,},ProcedureCodes.GetWithoutRepeats(listProcedureCodes).Select(x => x.Descript).ToArray());
+		}
+
+		[TestMethod]
 		public void GetCodesWithAllowedText_KeepsOrderAndReportsEachRefusal() {
 			using(new CultureScope("en-US")) {
 				List<ProcedureCode> listProcedureCodes=new List<ProcedureCode> {

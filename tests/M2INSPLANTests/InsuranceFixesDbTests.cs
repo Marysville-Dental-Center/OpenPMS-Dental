@@ -53,6 +53,51 @@ namespace M2INSPLANTests {
 		}
 		#endregion Database Maintenance
 
+		#region Global Update Fees
+		///<summary>Bug 41: the two lists were swapped, so a plan's own exclusions were not found, and those of unrelated plans were.</summary>
+		[TestMethod]
+		public void BenefitsForPlansAndPatPlans_ThoseOfTheListsGiven_OneListMayBeEmpty() {
+			InsPlan plan=NewPlan();
+			Covered covered=Cover(plan.PlanNum);
+			long patPlanNum=covered.PatPlan.PatPlanNum;
+			long NewExclusion(long planNum,long patPlanNumBenefit) {
+				return Benefits.Insert(new Benefit { PlanNum=planNum,PatPlanNum=patPlanNumBenefit,CodeNum=31,BenefitType=InsBenefitType.Exclusions,Percent=-1,MonetaryAmt=-1,
+					TimePeriod=BenefitTimePeriod.None,CoverageLevel=BenefitCoverageLevel.None });
+			}
+			long benefitNumPlan=NewExclusion(plan.PlanNum,0);
+			long benefitNumPatPlan=NewExclusion(0,patPlanNum);
+			long planNumOther=plan.PlanNum+500000;
+			NewExclusion(0,planNumOther);//a patient's plan whose number is that of the plan asked for
+			NewExclusion(patPlanNum+500000,0);
+			List<long> Get(List<long> listPlanNums,List<long> listPatPlanNums) {
+				return Benefits.GetAllForPlanNumsAndPatPlanNums(listPlanNums,listPatPlanNums).Select(x => x.BenefitNum).OrderBy(x => x).ToList();
+			}
+			CollectionAssert.AreEqual(new List<long> { benefitNumPlan,benefitNumPatPlan },Get(new List<long> { plan.PlanNum },new List<long> { patPlanNum }));
+			CollectionAssert.AreEqual(new List<long> { benefitNumPlan },Get(new List<long> { plan.PlanNum,0 },new List<long> { 0 }),"Nobody of the batch has a benefit of their own.");
+			CollectionAssert.AreEqual(new List<long> { benefitNumPatPlan },Get(new List<long>(),new List<long> { patPlanNum }));
+			Assert.AreEqual(0,Get(new List<long> { planNumOther },new List<long>()).Count,"Not a benefit of the patient's plan with that number.");
+		}
+
+		///<summary>The clinics were counted by their active planned procedures alone, though the inactive ones are updated too.</summary>
+		[TestMethod]
+		public void GlobalUpdateFees_AClinicWithInactivePlannedProceduresOnly_IsUpdated() {
+			Clinic clinic=new Clinic { Abbr="SynthTPi",Description="Synthetic clinic" };
+			Clinics.Insert(clinic);
+			Clinics.RefreshCache();
+			FeeSched feeSched=new FeeSched { Description="Synthetic update",FeeSchedType=FeeScheduleType.Normal };
+			FeeScheds.Insert(feeSched);
+			FeeScheds.RefreshCache();
+			long codeNum=PIn.Long(DataCore.GetScalar("SELECT MIN(CodeNum) FROM procedurecode"));
+			Fees.Insert(new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=codeNum,Amount=150 });
+			Patient patient=NewPatient();
+			DataCore.NonQ("UPDATE patient SET FeeSched="+POut.Long(feeSched.FeeSchedNum)+" WHERE PatNum="+POut.Long(patient.PatNum));
+			long procNum=OpenPmsDentalBusiness.Crud.ProcedureCrud.Insert(new Procedure { PatNum=patient.PatNum,CodeNum=codeNum,ProcStatus=ProcStat.TPi,ProcFee=100,ClinicNum=clinic.ClinicNum,
+				ProcDate=DateTime.Today,DateTP=DateTime.Today });
+			Assert.AreEqual(1,Procedures.GlobalUpdateFees(Fees.GetByClinicNum(0),clinic.ClinicNum,clinic.Abbr));
+			Assert.AreEqual(150,Procedures.GetOneProc(procNum,false).ProcFee);
+		}
+		#endregion Global Update Fees
+
 		#region Delete and merge
 		[TestMethod]
 		public void DeletingASubscription_ClearsThePlanOfEveryPatientsAppointments() {
