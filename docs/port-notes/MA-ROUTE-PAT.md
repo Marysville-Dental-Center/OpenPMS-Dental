@@ -114,6 +114,6 @@ Gate of 2026-12-23, a full build with analyzers and 44 suites: 6,922 tests, 6,73
 writes; they now look for `PatientL.SaveStatusOfAppointment(`, in the same places, and the suite passes (94 of 94). Among them: `OpenPmsApiTests` 1,842 passed, 24 skipped of 1,866; `ProjectFileTests` 171, 1 skipped of 172
 (`DirectWriters.tsv` is unchanged); `NoHqTests` 147; `FormatParityTests` 21; `UiRefreshTests` 476, 119 skipped of 595; `BAUDITTests` 85; `MiddleTierMockTests` 152. Not run: `WindowChecksTests`, and `-Mode Full`.
 
-MA-ROUTE-ROWS (2026-12-23): `PatientImportsTests` (11). The generic tests of the adapter (`ApiRowTableTests`, `ApiRowsTests`) walk the area's tables too. Gate: a full build with analyzers and 17 suites, 4,640 tests, 4,611 passed, 29 skipped
+MA-ROUTE-ROWS (2026-12-23): `PatientImportsTests` (10). The generic tests of the adapter (`ApiRowTableTests`, `ApiRowsTests`) walk the area's tables too. Gate: a full build with analyzers and 17 suites, 4,640 tests, 4,611 passed, 29 skipped
 (galleries, devices), none failed at the end; the first run had one failure, in the walk over every table, which did not know a table with an update and no create. Among them: `OpenPmsApiTests` 1,888 passed, 24 skipped of 1,912; `ProjectFileTests` 171,
 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `NoHqTests` 147; `BAUDITTests` 86; `BPROCTests` 114; `FormatParityTests` 21; `UnitTests` 1,722, 3 skipped. The import window's routed branch is built and read through; no test drives the window.
