@@ -97,6 +97,8 @@ namespace OpenPmsDental
 		///<summary>First dimension is either UF, UL, LF, or LL. Second dim is an array of the types of rows showing in that section.</summary>
 		private PerioSequenceType[][] _perioSequenceTypeArray;
 		private bool _isMouseDown;
+		///<summary>A save is running, or its message is open.</summary>
+		private bool _isSaving;
 		///<summary>Since it's complex to compute Y coordinate of each cell, the values are stored in this array.  Used by GetBounds and mouse clicking.</summary>
 		private float[] _rowPosArray;
 		///<summary>Constant 6. Rows of probing depths.</summary> 
@@ -699,112 +701,176 @@ namespace OpenPmsDental
 			GingMarginTermChanged?.Invoke(this,EventArgs.Empty);
 		}
 
-		///<summary>Saves the cur exam measurements to the db by looping through each tooth and deciding whether the data for that tooth has changed.  If so, it either updates or inserts a measurement.  It won't delete a measurement if all values for that tooth are cleared, but just sets that measurement to all -1's.</summary>
-		public void SaveCurExam(PerioExam perioExam) {
-			if(ListPerioMeasureItemsChanged.Count==0) {
-				return;//no changes. No need to insert/update periomeasures.
+		///<summary>True when something was charted that is not in the database yet.</summary>
+		public bool HasUnsavedReadings {
+			get {
+				return ListPerioMeasureItemsChanged!=null && ListPerioMeasureItemsChanged.Count>0;
 			}
-			PerioExam perioExamFromDb=PerioExams.GetOnePerioExam(perioExam.PerioExamNum);
-			if(perioExamFromDb==null || perioExam.DateTMeasureEdit!=perioExamFromDb.DateTMeasureEdit) {
-				//something has changed
+		}
+
+		///<summary>The skipped teeth (1-32) of the exam shown.</summary>
+		public List<int> GetSkippedTeeth() {
+			return _listSkippedTeeth==null ? new List<int>() : _listSkippedTeeth.ToList();
+		}
+
+		///<summary>Saves the cur exam measurements to the db by looping through each tooth and deciding whether the data for that tooth has changed.  If so, it either updates or inserts a measurement.  It won't delete a measurement if all values for that tooth are cleared, but just sets that measurement to all -1's.
+		///When another user changed or deleted the exam since it was loaded, nothing of theirs is written over: a new exam is made with everything shown, the readings, flags and skipped teeth, and the user is told.  perioExam then is that new exam, the lists are read again, and true is returned.</summary>
+		public bool SaveCurExam(PerioExam perioExam) {
+			if(!HasUnsavedReadings || _isSaving) {
+				return false;//no changes. No need to insert/update periomeasures.
+			}
+			_isSaving=true;
+			try {
+				if(!IsAlteredByAnother(perioExam)) {
+					SaveChangedReadings(perioExam);
+					return false;
+				}
+				SaveAsNewExam(perioExam);
 				MsgBox.Show(this,"This perio exam has been altered by another user. A new exam has been created and saved.");
-				perioExam.PerioExamNum=0;
-				PerioExams.Insert(perioExam);
-				ListPerioExams=PerioExams.Refresh(perioExam.PatNum);
-				ListPerioMeasures=PerioMeasures.GetForPatient(perioExam.PatNum);
-				//isNewExam=true;
-				perioExam.IsNew=true;
+				return true;
 			}
-			//continue saving periomeasures.Update exam with new datetime.
-			if(!perioExam.IsNew) {
-				perioExam.DateTMeasureEdit=MiscData.GetNowDateTime();
-				PerioExams.Update(perioExam);
+			finally {
+				_isSaving=false;
 			}
-			//In case a tooth was toggled multiple times
-			ListPerioMeasureItemsChanged=ListPerioMeasureItemsChanged.Distinct().ToList();
+		}
+
+		///<summary>The save while charting (PerioAutoSave): the same, without a word.  When another user changed or deleted the exam it does nothing and returns false: SaveCurExam, at the next of the window's own moments, says so and makes the new exam.</summary>
+		public bool AutoSaveCurExam(PerioExam perioExam) {
+			if(!HasUnsavedReadings || _isSaving) {//_isSaving: a message of SaveCurExam is open
+				return false;
+			}
+			_isSaving=true;
+			try {
+				if(IsAlteredByAnother(perioExam)) {
+					return false;
+				}
+				SaveChangedReadings(perioExam);
+				return true;
+			}
+			finally {
+				_isSaving=false;
+			}
+		}
+
+		private static bool IsAlteredByAnother(PerioExam perioExam) {
+			PerioExam perioExamFromDb=PerioExams.GetOnePerioExam(perioExam.PerioExamNum);
+			return perioExamFromDb==null || perioExam.DateTMeasureEdit!=perioExamFromDb.DateTMeasureEdit;
+		}
+
+		///<summary>Now, in whole seconds as the database keeps it, and always later than the exam's last time, so that every save can be told from the one before.</summary>
+		private static DateTime GetNextMeasureEditTime(DateTime dateTMeasureEdit) {
+			DateTime dateTimeNow=MiscData.GetNowDateTime();
+			dateTimeNow=dateTimeNow.AddTicks(-(dateTimeNow.Ticks%TimeSpan.TicksPerSecond));
+			return dateTimeNow>dateTMeasureEdit ? dateTimeNow : dateTMeasureEdit.AddSeconds(1);
+		}
+
+		private void SaveChangedReadings(PerioExam perioExam) {
+			//Only the time: another user may have changed the note, the date or the provider, which is no reason for a new exam.
+			PerioExam perioExamNew=perioExam.Copy();
+			perioExamNew.DateTMeasureEdit=GetNextMeasureEditTime(perioExam.DateTMeasureEdit);
+			PerioExams.Update(perioExamNew,perioExam);
+			perioExam.DateTMeasureEdit=perioExamNew.DateTMeasureEdit;
 			//If a tooth is marked as BleedSupPlaqCalc, it will only have a PerioSequence.Probing entry in HasChanged.	
 			//We need to add a HasChanged entry for BleedSupPlaqCalc as well.
-			List<PerioMeasureItem> listPerioMeasureItemsBleeding=ListPerioMeasureItemsChanged.FindAll(x => x.SeqType==PerioSequenceType.Probing)
-				.Select(x => new PerioMeasureItem(PerioSequenceType.BleedSupPlaqCalc,x.ToothNum)).ToList();
-			ListPerioMeasureItemsChanged.AddRange(listPerioMeasureItemsBleeding);
-			for(int i=0;i<ListPerioMeasureItemsChanged.Count();i++){
-				PerioSequenceType perioSequenceType=ListPerioMeasureItemsChanged[i].SeqType;
-				if(PerioMeasures.IsCalculatedSequence(perioSequenceType)) {
-					continue;//auto CAL and auto Att Ging are never saved.
+			List<PerioMeasureItem> listPerioMeasureItems=ListPerioMeasureItemsChanged.ToList();
+			listPerioMeasureItems.AddRange(ListPerioMeasureItemsChanged.FindAll(x => x.SeqType==PerioSequenceType.Probing)
+				.Select(x => new PerioMeasureItem(PerioSequenceType.BleedSupPlaqCalc,x.ToothNum)));
+			//In case a tooth was toggled multiple times
+			listPerioMeasureItems=listPerioMeasureItems.Distinct().ToList();
+			for(int i=0;i<listPerioMeasureItems.Count;i++){
+				PerioSequenceType perioSequenceType=listPerioMeasureItems[i].SeqType;
+				if(PerioMeasures.IsCalculatedSequence(perioSequenceType) || perioSequenceType==PerioSequenceType.SkipTooth) {
+					continue;//auto CAL and auto Att Ging are never saved, and skipped teeth only when the user marks them.
 				}
-				int toothI=ListPerioMeasureItemsChanged[i].ToothNum;
-				//new measurement
-				long perioExamNumSelected=ListPerioExams[_idxExamSelected].PerioExamNum;
-				PerioMeasure perioMeasure=GetPerioMeasure(perioExamNumSelected,perioSequenceType,toothI);
-				if(perioMeasure==null || perioExam.IsNew) {//.PerioMeasureNum==0){
-					//MessageBox.Show(toothI.ToString());
+				int toothI=listPerioMeasureItems[i].ToothNum;
+				PerioMeasure perioMeasure=GetPerioMeasure(perioExam.PerioExamNum,perioSequenceType,toothI);
+				bool isInDb=perioMeasure!=null;
+				if(!isInDb) {
 					perioMeasure=new PerioMeasure();
 					perioMeasure.PerioExamNum=perioExam.PerioExamNum;
 					perioMeasure.SequenceType=perioSequenceType;
 					perioMeasure.IntTooth=toothI;
 				}
-				else{
-					perioMeasure=GetPerioMeasure(perioExamNumSelected,perioSequenceType,toothI);
-					//PerioExam
-					//Sequence
-					//tooth
-				}
-				if(perioSequenceType==PerioSequenceType.Mobility || perioSequenceType==PerioSequenceType.SkipTooth){
-					perioMeasure.MBvalue=-1;
-					perioMeasure.Bvalue=-1;
-					perioMeasure.DBvalue=-1;
-					perioMeasure.MLvalue=-1;
-					perioMeasure.Lvalue=-1;
-					perioMeasure.DLvalue=-1;
-					if(perioSequenceType==PerioSequenceType.Mobility){
-						perioMeasure.ToothValue
-							=GetCellValue(_idxExamSelected,perioSequenceType,toothI,PerioSurf.B);
-					}
-					else{//skiptooth
-						//skipped teeth are only saved when user marks them, not as part of regular saving.
+				FillWithReadingsShown(perioMeasure);
+				//then to the database, and to the list, so that the next save knows what is there
+				if(perioSequenceType==PerioSequenceType.Mobility && perioMeasure.ToothValue==-1) {//-1 is an invalid value for mobility, keep Db bloat down
+					if(isInDb) {
+						PerioMeasures.Delete(perioMeasure);
+						ListPerioMeasures.Remove(perioMeasure);
 					}
 				}
-				else if(perioSequenceType==PerioSequenceType.BleedSupPlaqCalc){
-					perioMeasure.ToothValue=-1;
-					perioMeasure.MBvalue
-						=GetCellBleedValue(_idxExamSelected,toothI,PerioSurf.MB);
-					perioMeasure.Bvalue
-						=GetCellBleedValue(_idxExamSelected,toothI,PerioSurf.B);
-					perioMeasure.DBvalue
-						=GetCellBleedValue(_idxExamSelected,toothI,PerioSurf.DB);
-					perioMeasure.MLvalue
-						=GetCellBleedValue(_idxExamSelected,toothI,PerioSurf.ML);
-					perioMeasure.Lvalue
-						=GetCellBleedValue(_idxExamSelected,toothI,PerioSurf.L);
-					perioMeasure.DLvalue
-						=GetCellBleedValue(_idxExamSelected,toothI,PerioSurf.DL);
-				}
-				else{
-					perioMeasure.ToothValue=-1;
-					perioMeasure.MBvalue
-						=GetCellValue(_idxExamSelected,perioSequenceType,toothI,PerioSurf.MB);
-					perioMeasure.Bvalue
-						=GetCellValue(_idxExamSelected,perioSequenceType,toothI,PerioSurf.B);
-					perioMeasure.DBvalue
-						=GetCellValue(_idxExamSelected,perioSequenceType,toothI,PerioSurf.DB);
-					perioMeasure.MLvalue
-						=GetCellValue(_idxExamSelected,perioSequenceType,toothI,PerioSurf.ML);
-					perioMeasure.Lvalue
-						=GetCellValue(_idxExamSelected,perioSequenceType,toothI,PerioSurf.L);
-					perioMeasure.DLvalue
-						=GetCellValue(_idxExamSelected,perioSequenceType,toothI,PerioSurf.DL);
-				}
-				//then to the database
-				if(perioSequenceType==PerioSequenceType.Mobility && perioMeasure.ToothValue==-1 && !perioExam.IsNew) {
-					PerioMeasures.Delete(perioMeasure);//-1 is an invalid value for mobility, keep Db bloat down
-				}
-				else if(GetPerioMeasure(ListPerioExams[_idxExamSelected].PerioExamNum,perioSequenceType,toothI)==null || perioExam.IsNew) {
-					PerioMeasures.Insert(perioMeasure);
-				}
-				else{
+				else if(isInDb) {
 					PerioMeasures.Update(perioMeasure);
 				}
-			}//for seqI
+				else {
+					PerioMeasures.Insert(perioMeasure);
+					ListPerioMeasures.Add(perioMeasure);
+				}
+			}
+			ListPerioMeasureItemsChanged=new List<PerioMeasureItem>();
+		}
+
+		///<summary>Makes a new exam of perioExam's date, provider and note with everything the chart shows for the exam selected.  Then perioExam is that exam.</summary>
+		private void SaveAsNewExam(PerioExam perioExam) {
+			PerioExam perioExamNew=perioExam.Copy();
+			perioExamNew.PerioExamNum=0;
+			PerioExams.Insert(perioExamNew);
+			PerioMeasures.InsertMany(GetReadingsShown(perioExamNew.PerioExamNum));
+			PerioMeasures.SetSkipped(perioExamNew.PerioExamNum,GetSkippedTeeth());
+			SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,perioExam.PatNum,"Perio exam created");
+			perioExam.PerioExamNum=perioExamNew.PerioExamNum;
+			ListPerioMeasureItemsChanged=new List<PerioMeasureItem>();
+			ListPerioExams=PerioExams.Refresh(perioExam.PatNum);
+			ListPerioMeasures=PerioMeasures.GetForPatient(perioExam.PatNum);
+			perioExam.DateTMeasureEdit=ListPerioExams.Find(x => x.PerioExamNum==perioExam.PerioExamNum).DateTMeasureEdit;//the insert sets the server's time
+		}
+
+		///<summary>Rows for the given exam with every reading and flag the chart shows for the exam selected.  None for a tooth without any.</summary>
+		private List<PerioMeasure> GetReadingsShown(long perioExamNum) {
+			List<PerioMeasure> listPerioMeasures=new List<PerioMeasure>();
+			foreach(PerioSequenceType perioSequenceType in Enum.GetValues(typeof(PerioSequenceType))) {
+				if(PerioMeasures.IsCalculatedSequence(perioSequenceType) || perioSequenceType==PerioSequenceType.SkipTooth) {
+					continue;
+				}
+				int valueNone=perioSequenceType==PerioSequenceType.BleedSupPlaqCalc ? 0 : -1;
+				for(int intTooth=1;intTooth<=32;intTooth++) {
+					PerioMeasure perioMeasure=new PerioMeasure { PerioExamNum=perioExamNum,SequenceType=perioSequenceType,IntTooth=intTooth };
+					FillWithReadingsShown(perioMeasure);
+					if(perioMeasure.ToothValue!=-1 || new[] { perioMeasure.MBvalue,perioMeasure.Bvalue,perioMeasure.DBvalue,perioMeasure.MLvalue,perioMeasure.Lvalue,
+						perioMeasure.DLvalue }.Any(x => x!=valueNone && x!=-1))
+					{
+						listPerioMeasures.Add(perioMeasure);
+					}
+				}
+			}
+			return listPerioMeasures;
+		}
+
+		///<summary>Sets the values to what the chart shows for the exam selected, by the row's sequence type and tooth.</summary>
+		private void FillWithReadingsShown(PerioMeasure perioMeasure) {
+			PerioSequenceType perioSequenceType=perioMeasure.SequenceType;
+			int toothI=perioMeasure.IntTooth;
+			if(perioSequenceType==PerioSequenceType.Mobility){
+				perioMeasure.MBvalue=-1;
+				perioMeasure.Bvalue=-1;
+				perioMeasure.DBvalue=-1;
+				perioMeasure.MLvalue=-1;
+				perioMeasure.Lvalue=-1;
+				perioMeasure.DLvalue=-1;
+				perioMeasure.ToothValue=GetCellValue(_idxExamSelected,perioSequenceType,toothI,PerioSurf.B);
+				return;
+			}
+			perioMeasure.ToothValue=-1;
+			Func<PerioSurf,int> funcGetValue=x => GetCellValue(_idxExamSelected,perioSequenceType,toothI,x);
+			if(perioSequenceType==PerioSequenceType.BleedSupPlaqCalc){
+				funcGetValue=x => GetCellBleedValue(_idxExamSelected,toothI,x);
+			}
+			perioMeasure.MBvalue=funcGetValue(PerioSurf.MB);
+			perioMeasure.Bvalue=funcGetValue(PerioSurf.B);
+			perioMeasure.DBvalue=funcGetValue(PerioSurf.DB);
+			perioMeasure.MLvalue=funcGetValue(PerioSurf.ML);
+			perioMeasure.Lvalue=funcGetValue(PerioSurf.L);
+			perioMeasure.DLvalue=funcGetValue(PerioSurf.DL);
 		}
  
 		///<summary>Sets a mark for the the CurCell for the type passed in. Make sure to set the CurCell to the colrow you want to mark before you call this method. </summary>

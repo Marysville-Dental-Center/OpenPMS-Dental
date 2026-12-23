@@ -201,7 +201,7 @@ namespace OpenPmsDental {
 					return true;
 				}
 				if(gridODExam.GetSelectedIndex()!=-1) {
-					contrPerio.SaveCurExam(_perioExam);
+					SaveExamShown();
 				}
 				RefreshListExams();
 				gridODExam.SetSelected(contrPerio.ListPerioExams.FindLastIndex(IsOfToday),true);

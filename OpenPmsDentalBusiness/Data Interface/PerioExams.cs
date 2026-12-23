@@ -21,7 +21,7 @@ namespace OpenPmsDentalBusiness{
 			string command=
 				"SELECT * from perioexam"
 				+" WHERE PatNum = "+POut.Long(patNum)
-				+" ORDER BY perioexam.ExamDate";
+				+" ORDER BY perioexam.ExamDate,perioexam.PerioExamNum";//of several exams of one day the one made last is the last
 			return Crud.PerioExamCrud.SelectMany(command);
 		}
 

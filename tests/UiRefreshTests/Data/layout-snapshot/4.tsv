@@ -905,10 +905,13 @@ OpenPmsDental/Forms/FormPerioSetup.Designer.cs	textL1	128,114	392,23
 OpenPmsDental/Forms/FormPerioSetup.Designer.cs	textL32	128,141	392,23	
 OpenPmsDental/Forms/FormPerioSetup.Designer.cs	textF32	128,168	392,23	
 OpenPmsDental/Forms/FormPerioSetup.Designer.cs	label5	50,8	454,77	
-OpenPmsDental/Forms/FormPerioSetup.Designer.cs	butAll323	8,235	81,24	
-OpenPmsDental/Forms/FormPerioSetup.Designer.cs	butSave	471,235	75,24	
+OpenPmsDental/Forms/FormPerioSetup.Designer.cs	butAll323	8,262	81,24	
+OpenPmsDental/Forms/FormPerioSetup.Designer.cs	butSave	471,262	75,24	
 OpenPmsDental/Forms/FormPerioSetup.Designer.cs	checkUseRecessionTerm	8,195	466,20	
-OpenPmsDental/Forms/FormPerioSetup.Designer.cs	.			554,267
+OpenPmsDental/Forms/FormPerioSetup.Designer.cs	labelAutoSaveSeconds	2,219	120,23	
+OpenPmsDental/Forms/FormPerioSetup.Designer.cs	textAutoSaveSeconds	128,219	46,23	
+OpenPmsDental/Forms/FormPerioSetup.Designer.cs	labelAutoSaveSecondsNote	180,219	340,23	
+OpenPmsDental/Forms/FormPerioSetup.Designer.cs	.			554,294
 OpenPmsDental/Forms/FormProcBroken.designer.cs	textUser	126,143	116,20	
 OpenPmsDental/Forms/FormProcBroken.designer.cs	label6	84,143	36,23	
 OpenPmsDental/Forms/FormProcBroken.designer.cs	label3	20,170	100,23	

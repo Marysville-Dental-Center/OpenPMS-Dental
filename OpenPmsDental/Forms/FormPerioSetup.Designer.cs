@@ -37,6 +37,9 @@ namespace OpenPmsDental {
 			this.butAll323 = new OpenPmsDental.UI.Button();
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.checkUseRecessionTerm = new OpenPmsDental.UI.CheckBox();
+			this.labelAutoSaveSeconds = new System.Windows.Forms.Label();
+			this.textAutoSaveSeconds = new System.Windows.Forms.TextBox();
+			this.labelAutoSaveSecondsNote = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
 			// label1
@@ -122,7 +125,7 @@ namespace OpenPmsDental {
 			// butAll323
 			// 
 			this.butAll323.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.butAll323.Location = new System.Drawing.Point(8, 235);
+			this.butAll323.Location = new System.Drawing.Point(8, 262);
 			this.butAll323.Name = "butAll323";
 			this.butAll323.Size = new System.Drawing.Size(81, 24);
 			this.butAll323.TabIndex = 23;
@@ -132,7 +135,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(471, 235);
+			this.butSave.Location = new System.Drawing.Point(471, 262);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 5;
@@ -147,10 +150,39 @@ namespace OpenPmsDental {
 			this.checkUseRecessionTerm.TabIndex = 22;
 			this.checkUseRecessionTerm.Text = "Use the term \"Recession\" (reverts to Gingival Margin when hyperplasia is charted)";
 			// 
+			// labelAutoSaveSeconds
+			// 
+			this.labelAutoSaveSeconds.Location = new System.Drawing.Point(2, 219);
+			this.labelAutoSaveSeconds.Name = "labelAutoSaveSeconds";
+			this.labelAutoSaveSeconds.Size = new System.Drawing.Size(120, 23);
+			this.labelAutoSaveSeconds.TabIndex = 24;
+			this.labelAutoSaveSeconds.Text = "Save readings every";
+			this.labelAutoSaveSeconds.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// textAutoSaveSeconds
+			// 
+			this.textAutoSaveSeconds.Location = new System.Drawing.Point(128, 219);
+			this.textAutoSaveSeconds.MaxLength = 4;
+			this.textAutoSaveSeconds.Name = "textAutoSaveSeconds";
+			this.textAutoSaveSeconds.Size = new System.Drawing.Size(46, 23);
+			this.textAutoSaveSeconds.TabIndex = 25;
+			// 
+			// labelAutoSaveSecondsNote
+			// 
+			this.labelAutoSaveSecondsNote.Location = new System.Drawing.Point(180, 219);
+			this.labelAutoSaveSecondsNote.Name = "labelAutoSaveSecondsNote";
+			this.labelAutoSaveSecondsNote.Size = new System.Drawing.Size(340, 23);
+			this.labelAutoSaveSecondsNote.TabIndex = 26;
+			this.labelAutoSaveSecondsNote.Text = "seconds while charting (0 is off)";
+			this.labelAutoSaveSecondsNote.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
 			// FormPerioSetup
 			// 
-			this.ClientSize = new System.Drawing.Size(554, 267);
+			this.ClientSize = new System.Drawing.Size(554, 294);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.labelAutoSaveSecondsNote);
+			this.Controls.Add(this.textAutoSaveSeconds);
+			this.Controls.Add(this.labelAutoSaveSeconds);
 			this.Controls.Add(this.checkUseRecessionTerm);
 			this.Controls.Add(this.butAll323);
 			this.Controls.Add(this.label5);
@@ -183,5 +215,8 @@ namespace OpenPmsDental {
 		private UI.Button butAll323;
 		private UI.Button butSave;
 		private UI.CheckBox checkUseRecessionTerm;
+		private System.Windows.Forms.Label labelAutoSaveSeconds;
+		private System.Windows.Forms.TextBox textAutoSaveSeconds;
+		private System.Windows.Forms.Label labelAutoSaveSecondsNote;
 	}
 }

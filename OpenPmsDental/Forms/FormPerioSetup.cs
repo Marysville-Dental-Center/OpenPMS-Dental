@@ -18,6 +18,7 @@ namespace OpenPmsDental {
 
 		private void FillTextBoxes() {
 			checkUseRecessionTerm.Checked=PerioMeasures.GetUseRecessionTerm();
+			textAutoSaveSeconds.Text=PerioAutoSave.GetSeconds().ToString();
 			string rawPerioMeasures=PrefC.GetString(PrefName.PerioDefaultProbeDepths);
 			if(string.IsNullOrEmpty(rawPerioMeasures) || rawPerioMeasures.Length!=192) {
 				return;
@@ -126,6 +127,11 @@ namespace OpenPmsDental {
 			if(!IsValid()) {
 				return;
 			}
+			if(!PerioAutoSave.TryParseTyped(textAutoSaveSeconds.Text,out int autoSaveSeconds)) {
+				MsgBox.Show(this,PerioAutoSave.TextInvalid);
+				return;
+			}
+			PerioAutoSave.SaveSeconds(autoSaveSeconds);//signals the other computers
 			SaveUseRecessionTerm();
 			if(textF1.Text=="" && textF32.Text=="" && textL1.Text=="" && textL32.Text=="") {
 				if(Prefs.UpdateString(PrefName.PerioDefaultProbeDepths,"")) {

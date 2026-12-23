@@ -23,6 +23,10 @@
     <Compile Include="..\UiRefreshTests\PerioVoiceStage.cs">
       <Link>PerioVoiceStage.cs</Link>
     </Compile>
+    <!-- BUGS-CHART: closes a message box the window shows, and keeps its text. -->
+    <Compile Include="..\BPROCTests\WindowRig.cs">
+      <Link>WindowRig.cs</Link>
+    </Compile>
     <!-- SCRIBE-7: documents drafted from the chart with a sign-in that has drafts on and no OpenPMS API. -->
     <Compile Include="..\UiRefreshTests\DocumentStage.cs">
       <Link>DocumentStage.cs</Link>

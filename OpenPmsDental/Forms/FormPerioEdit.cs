@@ -30,15 +30,19 @@ namespace OpenPmsDental{
 			textBoxNotes.Text=PerioExamCur.Note;
 			listProv.Items.Clear();
 			_listProviders=Providers.GetDeepCopy(true);
+			if(!_listProviders.Exists(x => x.ProvNum==PerioExamCur.ProvNum)) {
+				Provider provider=Providers.GetProv(PerioExamCur.ProvNum);
+				if(provider!=null) {
+					_listProviders.Add(provider);//a hidden provider stays the exam's
+				}
+			}
 			for(int i=0;i<_listProviders.Count;i++) {
-				listProv.Items.Add(_listProviders[i].Abbr);
+				listProv.Items.Add(_listProviders[i].Abbr+(_listProviders[i].IsHidden ? " "+Lan.g(this,"(hidden)") : ""));
 				if(_listProviders[i].ProvNum==PerioExamCur.ProvNum){
 					listProv.SelectedIndex=i;
 				}
 			}
-			if(listProv.SelectedIndex==-1) {
-				listProv.SelectedIndex=0;
-			}
+			//An exam without a provider shows none, and Save keeps it so unless one is picked.
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
@@ -46,10 +50,13 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return;
 			}
+			PerioExam perioExamOld=PerioExamCur.Copy();
 			PerioExamCur.ExamDate=PIn.Date(textDate.Text);
 			PerioExamCur.Note=PIn.String(textBoxNotes.Text);
-			PerioExamCur.ProvNum=_listProviders[listProv.SelectedIndex].ProvNum;
-			PerioExams.Update(PerioExamCur);
+			if(listProv.SelectedIndex!=-1) {
+				PerioExamCur.ProvNum=_listProviders[listProv.SelectedIndex].ProvNum;
+			}
+			PerioExams.Update(PerioExamCur,perioExamOld);
 			DialogResult=DialogResult.OK;
 		}
 
