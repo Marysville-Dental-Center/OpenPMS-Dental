@@ -342,6 +342,20 @@ namespace BTASKTests {
 			Assert.AreEqual(DateTime.DaysInMonth(dateTimeDue.Year,dateTimeDue.Month),dateTimeDue.Day);
 			Assert.IsTrue(dateTimeDue.Date>DateTime.Today);
 		}
+		[TestMethod]
+		public void Bug39_AReminderTurnedOffWithItsArchivedList_IsFinishedWithoutACopy() {
+			Task task=NewTask(990039,x => {//a list of its own: the whole list is archived
+				x.ReminderGroupId="Synthetic39Off";
+				x.ReminderType=TaskReminderType.Daily;
+				x.ReminderFrequency=1;
+				x.DateTimeEntry=DateTime.Today.AddDays(-1);
+			});
+			Tasks.DisableRemindersFromTasklist(task.TaskListNum);
+			Tasks.MarkDone(Tasks.GetOne(task.TaskNum));
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM task WHERE ReminderGroupId='Synthetic39Off'"));
+			Assert.AreEqual(TaskStatusEnum.Done,Tasks.GetOne(task.TaskNum).TaskStatus);
+		}
+
 		#endregion Repeating reminders (bugs 10, 11)
 
 		#region History, sorting and attachments (bugs 12, 16, 37)

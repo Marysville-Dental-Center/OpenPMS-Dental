@@ -279,6 +279,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - When saving a task is refused because someone else changed it, nobody's unread marks are lost any more, and a change someone else made to its priority, category, short description or reminder is no longer
   overwritten.
 - A monthly reminder on the 29th, 30th or 31st goes back to that day after a short month, and a yearly one of February 29 comes back in leap years. A reminder without a frequency no longer freezes the program.
+- Finishing a reminder of an archived task list no longer leaves a new copy of it each time.
 - A task that is opened again loses its finished time, and gets a new one when it is finished again.
 - A refused Reply no longer sends the task to the other person at the next Save, and its note is told to the task's readers.
 - Delete in a new task's window no longer leaves copies in the other lists chosen for it.

@@ -1272,13 +1272,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Creates a copy of reminderTask with DateTimeEntry set to the next date due in the future.  Ensures new copy is marked new.
 		///Returns the newly created task, or null if the new task could not be created.</summary>
 		public static Task CopyReminderToNextDueDate(Task taskReminder) {
+			if(!EnumTools.HasAnyFlag(taskReminder.ReminderType,TaskReminderType.Daily,TaskReminderType.Weekly,TaskReminderType.Monthly,TaskReminderType.Yearly)) {
+				//Only a repeating reminder has a next date: never a 'once' reminder, nor one that was turned off and still has its group (an archived list's).
+				return null;
+			}
 			//Do not copy reminder task if a copy already exists in the future.
-			if(taskReminder.ReminderType==TaskReminderType.Once //Never make a copy of a 'once' reminder.
-				|| (EnumTools.HasAnyFlag(taskReminder.ReminderType,TaskReminderType.Daily
-					,TaskReminderType.Weekly,TaskReminderType.Monthly,TaskReminderType.Yearly)//Is repeating
-					&& !taskReminder.IsNew//and is existing reminder task,
-					&& GetCountReminderTasks(taskReminder.ReminderGroupId,taskReminder.DateTimeEntry) > 0))//with copies in the future
-			{
+			if(!taskReminder.IsNew && GetCountReminderTasks(taskReminder.ReminderGroupId,taskReminder.DateTimeEntry) > 0) {
 				return null;
 			}
 			Task taskNext=taskReminder.Copy();//This is where taskNext.DateTimeEntry is initially set.

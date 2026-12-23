@@ -757,6 +757,8 @@ Found while fixing them, all of the program:
     **Fixed.** Such a task sorts below the others.
 38. `UC/UserControlTasks.cs:1882`, `MM/ControlAppt.cs:1977`: after Done, the task on screen had its finished time to the millisecond and its row to the second, so the next change to it from the
     list was refused with "altered by someone else". **Fixed.** Both to the second.
+39. `DI/Tasks.cs:1274` (found by the API's builder): archiving a list turns its tasks' reminders off and leaves their group, and finishing such a task still made a copy of it with the same date; finishing
+    that one made another. **Fixed.** Only a Daily, Weekly, Monthly or Yearly reminder has a next one. The API: the same.
 
 In the service: 5.2, rows 1 to 9.
 
