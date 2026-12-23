@@ -35,7 +35,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///(docs/specs/claims-move-program.md). Not in AreasInThisBuild: the one area with a setting (Legacy Open Dental claims, owner, 2026-12-16),
 		///decided by ApiClaims.IsClaimsAreaServed, which answers false instead of refusing while the API does not serve it.</summary>
 		Claims,
-		///<summary>API-ROWS: the setup lists (zipcode so far; Rows.ApiSetupLists), saved by the one adapter for plain tables (docs/specs/api-rows.md). Not in
+		///<summary>API-ROWS, MA-ROUTE-1: the setup lists (Rows.ApiSetupLists), the plain tables by the one adapter (docs/specs/api-rows.md), the other saves by
+		///Api.SetupLists (docs/specs/api-setup-lists-1.md). Not in
 		///AreasInThisBuild: switched off, so the program writes them itself, until the service serves the whole area.</summary>
 		SetupLists,
 	}

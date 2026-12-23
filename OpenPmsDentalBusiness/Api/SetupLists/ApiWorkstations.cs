@@ -1,0 +1,248 @@
+// MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, sections 3.4 and 7): a workstation through the OpenPMS API: its row and heartbeat, its printers and its
+// settings. What the program writes on its own (the heartbeat, a zoom, a dock position) goes in the background, is not counted as the user's activity, and
+// never stops work: a failure is logged.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
+using CodeBase;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsDentalBusiness.Api.SetupLists {
+	public static class ApiWorkstations {
+		///<summary>How long the program waits, closing, for its last heartbeat and its last settings: no longer than a user would.</summary>
+		public static readonly TimeSpan TimeoutClosing=TimeSpan.FromSeconds(5);
+
+		#region The workstation
+		///<summary>Adds the workstation when it is new and says that it runs; isStopping: that it no longer does. A new remote-desktop client takes the printers of
+		///the computer it runs on (hostName).</summary>
+		public static void RecordHeartbeat(string computerName,string hostName,bool isStopping=false) {
+			RecordComputerHeartbeatRequest recordComputerHeartbeatRequest=new RecordComputerHeartbeatRequest { CompName=computerName };
+			if(isStopping) {
+				recordComputerHeartbeatRequest.Stopping=true;
+			}
+			else if(!string.Equals(computerName,hostName,StringComparison.OrdinalIgnoreCase)) {
+				recordComputerHeartbeatRequest.CopyPrintersFrom=hostName;
+			}
+			SetupListCalls.Send<ApiComputer>(new ApiCall(ApiOperations.RecordComputerHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
+				Timeout=isStopping ? TimeoutClosing : (TimeSpan?)null });
+		}
+
+		///<summary>Tells the other workstations to close and clears their heartbeats; logged.</summary>
+		public static void ShutDownOthers(string computerName) {
+			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.ClearComputerHeartbeats) { Body=new ClearComputerHeartbeatsRequest { ExceptCompName=computerName } });
+		}
+
+		///<summary>With its printers.</summary>
+		public static void DeleteComputer(long computerNum) {
+			SetupListCalls.Delete(SetupListOperations.GetComputer,ApiOperations.DeleteComputer,"ComputerNum",computerNum);
+		}
+		#endregion The workstation
+
+		#region Printers
+		public static void SetPrinter(PrintSituation printSituation,string computerName,string printerName,bool displayPrompt,bool isVirtual,string fileExtension) {
+			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.SetPrinter) { Body=new SetPrinterRequest { CompName=computerName,PrintSit=printSituation.ToString(),
+				PrinterName=printerName??"",DisplayPrompt=displayPrompt,IsVirtualPrinter=isVirtual,FileExtension=fileExtension??"" } });
+		}
+
+		///<summary>Turns the simple interface on, which clears every workstation's printers and gives this one the default sent, or off; with its preference.
+		///</summary>
+		public static void UseSimplePrinterSetup(bool isSimple,string computerName,string printerName,bool isVirtual,string fileExtension) {
+			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.UseSimplePrinterSetup) { Body=new UseSimplePrinterSetupRequest { IsSimple=isSimple,CompName=computerName,
+				PrinterName=printerName??"",IsVirtualPrinter=isVirtual,FileExtension=fileExtension??"" } });
+		}
+		#endregion Printers
+
+		#region Settings (computerpref)
+		///<summary>Adds the workstation's settings, or gets those it has: the columns of computerPref are then what is stored.</summary>
+		public static void CreateSettings(ComputerPref computerPref) {
+			ApiRowTable apiRowTable=SetupListOperations.TableComputerPref;
+			ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.CreateComputerPref) {
+				Body=GetColumns(computerPref,null,ApiRowUse.Create),IsBackground=true });
+			TableBase rowStored=ApiRowValues.FromJson(apiRowTable,apiResponse.Value!,ApiOperations.CreateComputerPref.OperationId);
+			foreach(ApiRowField apiRowField in apiRowTable.Fields) {
+				apiRowField.FieldInfo.SetValue(computerPref,apiRowField.GetValue(rowStored));
+			}
+		}
+
+		///<summary>Saves the columns that differ from computerPrefOld, whatever another computer changed in the others. Returns whether any did.</summary>
+		public static bool UpdateSettings(ComputerPref computerPref,ComputerPref computerPrefOld,bool isBackground) {
+			JsonObject jsonObjectBody=GetColumns(computerPref,computerPrefOld,ApiRowUse.Update);
+			if(jsonObjectBody.Count==0) {
+				return false;
+			}
+			Dictionary<string,long> dictPath=SetupListCalls.Path("ComputerPrefNum",computerPref.ComputerPrefNum);
+			for(int i=0;true;i++) {
+				ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetComputerPref) { PathValues=dictPath,IsBackground=isBackground });
+				try {
+					SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.UpdateComputerPref) { PathValues=dictPath,Body=jsonObjectBody,IfMatch=apiResponse.ETag,
+						IsBackground=isBackground });
+					return true;
+				}
+				catch(ApiPreconditionFailedException) when(i==0) {
+					//Another column changed between the read and the save: only ours is written, so it is read again, once.
+				}
+			}
+		}
+
+		private static JsonObject GetColumns(ComputerPref computerPref,ComputerPref? computerPrefOld,ApiRowUse apiRowUse) {
+			ApiRowTable apiRowTable=SetupListOperations.TableComputerPref;
+			JsonObject jsonObjectNew=ApiRowValues.ToJson(apiRowTable,computerPref);
+			JsonObject? jsonObjectOld=computerPrefOld==null ? null : ApiRowValues.ToJson(apiRowTable,computerPrefOld);
+			JsonObject jsonObject=new JsonObject();
+			foreach(ApiRowColumn apiRowColumn in apiRowTable.Columns) {
+				if(apiRowColumn.Uses.HasFlag(apiRowUse)
+					&& (jsonObjectOld==null || !JsonNode.DeepEquals(jsonObjectNew[apiRowColumn.Name],jsonObjectOld[apiRowColumn.Name])))
+				{
+					jsonObject[apiRowColumn.Name]=jsonObjectNew[apiRowColumn.Name]?.DeepClone();
+				}
+			}
+			return jsonObject;
+		}
+
+		///<summary>Another workstation's older tooth chart from its next start; logged.</summary>
+		public static void SimplifyGraphics(long computerPrefNum) {
+			SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.SimplifyComputerGraphics) { PathValues=SetupListCalls.Path("ComputerPrefNum",computerPrefNum) });
+		}
+
+		///<summary>Logged.</summary>
+		public static void ResetZoom(long computerPrefNum) {
+			SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.ResetComputerZoom) { PathValues=SetupListCalls.Path("ComputerPrefNum",computerPrefNum) });
+		}
+		#endregion Settings (computerpref)
+	}
+
+	///<summary>This workstation's own settings on their way to the API: a change returns at once, one save runs at a time, and the last value of each column wins.
+	///What cannot be saved now (nobody signed in, the API away) stays here and goes with the next change or heartbeat; what the API refuses is logged and
+	///dropped. Thread-safe.</summary>
+	public sealed class WorkstationSettingsQueue {
+		private readonly object _lock=new object();
+		private readonly Action<Action> _actionStartWorker;
+		///<summary>As the API has them; null until something was read or saved.</summary>
+		private ComputerPref? _computerPrefStored;
+		///<summary>As this computer has them now; null when nothing waits.</summary>
+		private ComputerPref? _computerPrefWanted;
+		private bool _isRunning;
+
+		///<summary>actionStartWorker is for the tests (default: a thread-pool thread).</summary>
+		public WorkstationSettingsQueue(Action<Action>? actionStartWorker=null) {
+			_actionStartWorker=actionStartWorker??(action => System.Threading.Tasks.Task.Run(action));
+		}
+
+		///<summary>Queues computerPref as it is now. computerPrefOld is what was stored when this computer read it, which counts for the first save only; one
+		///without a key is not stored yet and is added.</summary>
+		public void Save(ComputerPref computerPref,ComputerPref computerPrefOld) {
+			lock(_lock) {
+				_computerPrefStored??=computerPrefOld.Copy();
+				_computerPrefWanted=computerPref.Copy();
+			}
+			Start();
+		}
+
+		///<summary>A window (Graphics) saved itself what differs between the two: that is stored now, and what waits here is not older than it.</summary>
+		public void NoteStored(ComputerPref computerPref,ComputerPref computerPrefOld) {
+			lock(_lock) {
+				_computerPrefStored??=computerPrefOld.Copy();
+				_computerPrefStored.ComputerPrefNum=computerPref.ComputerPrefNum;
+				foreach(ApiRowField apiRowField in SetupListOperations.TableComputerPref.Fields) {
+					object? value=apiRowField.GetValue(computerPref);
+					if(Equals(value,apiRowField.GetValue(computerPrefOld))) {
+						continue;
+					}
+					apiRowField.FieldInfo.SetValue(_computerPrefStored,value);
+					if(_computerPrefWanted!=null) {
+						apiRowField.FieldInfo.SetValue(_computerPrefWanted,value);
+					}
+				}
+			}
+		}
+
+		///<summary>Tries again what waits, if anything does.</summary>
+		public void Retry() {
+			Start();
+		}
+
+		private void Start() {
+			lock(_lock) {
+				if(_isRunning || _computerPrefWanted==null) {
+					return;
+				}
+				_isRunning=true;
+			}
+			_actionStartWorker(Run);
+		}
+
+		private void Run() {
+			while(true) {
+				ComputerPref computerPrefWanted;
+				ComputerPref computerPrefStored;
+				lock(_lock) {
+					if(_computerPrefWanted==null) {
+						_isRunning=false;
+						System.Threading.Monitor.PulseAll(_lock);
+						return;
+					}
+					computerPrefWanted=_computerPrefWanted;
+					computerPrefStored=_computerPrefStored!.Copy();
+				}
+				bool isKept=false;
+				ComputerPref computerPrefSent=computerPrefWanted.Copy();
+				try {
+					if(SetupListCalls.IsRouted()) {
+						if(computerPrefStored.ComputerPrefNum==0) {
+							ApiWorkstations.CreateSettings(computerPrefStored);
+						}
+						computerPrefSent.ComputerPrefNum=computerPrefStored.ComputerPrefNum;
+						computerPrefSent.ComputerName=computerPrefStored.ComputerName;
+						ApiWorkstations.UpdateSettings(computerPrefSent,computerPrefStored,isBackground:true);
+						computerPrefStored=computerPrefSent;
+					}
+				}
+				catch(ApiException ex) {
+					isKept=ex.Status==0 || ex.Status==401;//No answer, or nobody signed in: later. Else refused: dropped, and not sent again with the next change.
+					if(!isKept) {
+						computerPrefSent.ComputerPrefNum=computerPrefStored.ComputerPrefNum;
+						computerPrefStored=computerPrefSent;
+					}
+					ApiLog.Write("MA-ROUTE-1: this workstation's settings were not saved"+(isKept ? " yet" : "")+": "+ex.ToLogLine());
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+					ApiLog.Write("MA-ROUTE-1: this workstation's settings were not saved: "+ex.GetType().Name);
+				}
+				lock(_lock) {
+					_computerPrefStored=computerPrefStored;
+					if(isKept) {
+						_isRunning=false;
+						System.Threading.Monitor.PulseAll(_lock);
+						return;
+					}
+					if(_computerPrefWanted==computerPrefWanted) {//nothing newer came meanwhile
+						_computerPrefWanted=null;
+					}
+				}
+			}
+		}
+
+		///<summary>Waits until nothing runs, at most limit: before the session ends. What is left then goes with the next sign-in.</summary>
+		public void Finish(TimeSpan limit) {
+			DateTime dateTimeEnd=DateTime.UtcNow+limit;
+			lock(_lock) {
+				while(_isRunning) {
+					TimeSpan timeSpanLeft=dateTimeEnd-DateTime.UtcNow;
+					if(timeSpanLeft<=TimeSpan.Zero) {
+						return;
+					}
+					System.Threading.Monitor.Wait(_lock,timeSpanLeft);
+				}
+			}
+		}
+
+		///<summary>The key of this workstation's settings once they are stored, else 0.</summary>
+		public long GetComputerPrefNum() {
+			lock(_lock) {
+				return _computerPrefStored?.ComputerPrefNum??0;
+			}
+		}
+	}
+}

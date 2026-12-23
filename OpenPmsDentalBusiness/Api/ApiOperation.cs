@@ -39,9 +39,10 @@ namespace OpenPmsDentalBusiness.Api {
 			Permission=permission;
 		}
 
-		///<summary>The path relative to the base path (no leading '/'), with each {Name} of the template replaced by its value (invariant digits). Throws
-		///ArgumentException when a placeholder has no value or a value has no placeholder.</summary>
-		public string GetRelativePath(IReadOnlyDictionary<string,long>? dictPathValues=null) {
+		///<summary>The path relative to the base path (no leading '/'), with each {Name} of the template replaced by its value: a number (invariant digits),
+		///or a text of dictPathTexts (a category, a group's name), escaped as one segment. Throws ArgumentException when a placeholder has no value, a
+		///value has no placeholder, or a text would not be a segment of its own (empty, "." or "..").</summary>
+		public string GetRelativePath(IReadOnlyDictionary<string,long>? dictPathValues=null,IReadOnlyDictionary<string,string>? dictPathTexts=null) {
 			StringBuilder stringBuilder=new StringBuilder();
 			int countUsed=0;
 			int i=0;
@@ -54,14 +55,22 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				int indexEnd=PathTemplate.IndexOf('}',i);
 				string name=PathTemplate.Substring(i+1,indexEnd-i-1);
-				if(dictPathValues==null || !dictPathValues.TryGetValue(name,out long value)) {
+				if(dictPathTexts!=null && dictPathTexts.TryGetValue(name,out string? text)) {
+					if(text=="" || text=="." || text=="..") {
+						throw new ArgumentException(OperationId+": "+name+" cannot be part of a path.",nameof(dictPathTexts));
+					}
+					stringBuilder.Append(Uri.EscapeDataString(text));
+				}
+				else if(dictPathValues!=null && dictPathValues.TryGetValue(name,out long value)) {
+					stringBuilder.Append(value.ToString(CultureInfo.InvariantCulture));
+				}
+				else {
 					throw new ArgumentException(OperationId+" needs the path value "+name+".",nameof(dictPathValues));
 				}
-				stringBuilder.Append(value.ToString(CultureInfo.InvariantCulture));
 				countUsed++;
 				i=indexEnd+1;
 			}
-			if(dictPathValues!=null && dictPathValues.Count!=countUsed) {
+			if((dictPathValues?.Count??0)+(dictPathTexts?.Count??0)!=countUsed) {
 				throw new ArgumentException(OperationId+" was given a path value its path does not have.",nameof(dictPathValues));
 			}
 			return stringBuilder.ToString().TrimStart('/');

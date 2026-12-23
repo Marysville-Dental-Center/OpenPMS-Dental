@@ -28,6 +28,8 @@ namespace OpenPmsDentalBusiness.Api {
 	public sealed class ApiCall {
 		public ApiOperation Operation { get; }
 		public IReadOnlyDictionary<string,long>? PathValues { get; set; }
+		///<summary>MA-ROUTE-1: the path's values that are texts (a category, a dashboard group's name), each sent as one escaped segment.</summary>
+		public IReadOnlyDictionary<string,string>? PathTexts { get; set; }
 		public IReadOnlyList<KeyValuePair<string,string>>? Query { get; set; }
 		///<summary>The operation's request type, or a JsonObject (API-2, 3.7.1): a partial update that must send an explicit null, or keep fields this
 		///build does not know.</summary>
@@ -411,7 +413,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private Uri BuildUri(ApiCall apiCall) {
-			StringBuilder stringBuilder=new StringBuilder(apiCall.Operation.GetRelativePath(apiCall.PathValues));
+			StringBuilder stringBuilder=new StringBuilder(apiCall.Operation.GetRelativePath(apiCall.PathValues,apiCall.PathTexts));
 			if(apiCall.Query!=null && apiCall.Query.Count>0) {
 				stringBuilder.Append('?');
 				stringBuilder.Append(string.Join("&",apiCall.Query.Select(x => Uri.EscapeDataString(x.Key)+"="+Uri.EscapeDataString(x.Value))));
@@ -647,6 +649,9 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
 			apiException.Question=GetQuestion(problem);
+			if(status==409 && code==SetupLists.SetupListCalls.CodeConfirmRequired) {
+				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
+			}
 			if(CodesWithUserDetail.Contains(code)) {
 				apiException.UserDetail=CleanText(problem?.Detail,1000);
 			}
@@ -698,6 +703,23 @@ namespace OpenPmsDentalBusiness.Api {
 				return "";
 			}
 			return Clean(code.Replace('.','_'),80,isCode:true)=="" ? "" : code;
+		}
+
+		///<summary>MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, 5.2): the Reason of a 409 confirm_required, which the operations describe and the
+		///specification's Problem does not list; kept only when it is a code. "" otherwise: the refusal is then shown as any other.</summary>
+		internal static string GetConfirmReason(byte[] arrayAnswer) {
+			try {
+				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer);
+				if(jsonDocument.RootElement.ValueKind==JsonValueKind.Object && jsonDocument.RootElement.TryGetProperty("Reason",out JsonElement jsonElement)
+					&& jsonElement.ValueKind==JsonValueKind.String)
+				{
+					return Clean(jsonElement.GetString(),80,isCode:true);
+				}
+			}
+			catch(JsonException) {
+				return "";
+			}
+			return "";
 		}
 
 		///<summary>API-SESSION-END (3.14): the EndedReason of a refused refresh (AuthRefreshRefused), kept only when short and of safe characters

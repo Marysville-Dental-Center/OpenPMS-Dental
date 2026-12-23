@@ -25,6 +25,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question of a 409 question (a prompt of the program the
 		///API asks back; the caller shows it and sends the request again with the answer), bounded (ApiTransport.GetQuestion); null when none.</summary>
 		public ApiQuestion? Question { get; internal set; }
+		///<summary>MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, 5.2): why a 409 confirm_required asks (Reason: definition_in_use): the program asks in its
+		///own words and sends the request again with it in Confirm. "" for every other answer.</summary>
+		public string ConfirmReason { get; internal set; }="";
 		///<summary>CLAIMS-MOVE-4: the problem's detail, kept only for the codes whose detail the specification says is the program's words for staff
 		///(ApiTransport.CodesWithUserDetail: claim_not_made), cleaned and bounded; for the message shown, never logged. "" otherwise.</summary>
 		public string UserDetail { get; internal set; }="";

@@ -360,25 +360,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return jsonObject;
 		}
 
-		///<summary>Sends a save with its key (when the operation takes one), kept under saved until the caller has read the answer (Forget). A refusal did
-		///nothing, so its key is forgotten; no answer, a server error, or the first request still running keeps it.</summary>
 		private static ApiResponse<JsonObject> SendKept(ApiSession apiSession,object saved,ApiKeptSave apiKeptSave,ApiCall apiCall) {
-			if(!apiCall.Operation.TakesIdempotencyKey) {
-				return apiSession.Send<JsonObject>(apiCall);
-			}
-			apiCall.IdempotencyKey=apiKeptSave.IdempotencyKey;
-			apiSession.KeptSaves.Keep(saved,apiKeptSave);
-			try {
-				return apiSession.Send<JsonObject>(apiCall);
-			}
-			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && ex.Code!="idempotency_in_progress") {
-				apiSession.KeptSaves.Forget(saved);
-				if(ex.Code=="idempotency_mismatch") {
-					throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,"This was saved before, but the OpenPMS API's answer did not arrive, and it was "
-						+"changed since. Close the window and open it again to see what was saved.",null,ex);
-				}
-				throw;
-			}
+			return ApiKeptSaves.Send<JsonObject>(apiSession,saved,apiKeptSave,apiCall);
 		}
 
 		private static ApiOperation Require(ApiOperation? apiOperation,string what) {
