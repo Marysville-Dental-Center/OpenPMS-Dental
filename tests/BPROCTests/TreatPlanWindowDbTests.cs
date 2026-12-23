@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
@@ -49,6 +50,49 @@ namespace BPROCTests {
 				Sign(treatPlan,namePatient,namePractice);
 			}
 			return TreatPlans.GetOne(treatPlan.TreatPlanNum);
+		}
+
+		///<summary>In a translated program the audit, New TP and Edit Treatment Plan name the same plans in the same words (api-treatment-plans.md, section 9).</summary>
+		[TestMethod]
+		public void Translated_TheUnassignedPlanIsKnownInEveryWindow_AndMadeActiveUnderItsNewName() {
+			CultureInfo cultureInfo=CultureInfo.CurrentCulture;
+			try {
+				Translate();
+				Patient patient=PatientT.CreatePatient(suffix:"TpLang",lName:"Sample",fName:"Jane");
+				TreatPlan treatPlan=new TreatPlan { PatNum=patient.PatNum,TPStatus=TreatPlanStatus.Inactive,Heading="Sin asignar",Note="",TPType=TreatPlanType.Insurance };
+				TreatPlans.Insert(treatPlan);
+				List<string> listHeadings=new List<string>();
+				List<string> listMessages=WindowRig.Run(() => {
+					CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("es-MX");
+					using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit { TreatPlanCur=TreatPlans.GetOne(treatPlan.TreatPlanNum) };
+					Assert.AreNotEqual(IntPtr.Zero,formTreatPlanCurEdit.Handle);
+					WindowRig.Call(formTreatPlanCurEdit,"FormTreatPlanCurEdit_Load");
+					WindowRig.Call(formTreatPlanCurEdit,"butMakeActive_Click");
+					listHeadings.Add(formTreatPlanCurEdit.TreatPlanCur.Heading);
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join("; ",listMessages));
+				CollectionAssert.AreEqual(new[] { "Plan activo" },listHeadings);
+				//New TP stored English before: such a plan is known too
+				Assert.IsTrue(TreatPlans.IsHeading(new TreatPlan { Heading="Inactive Treatment Plan" },TreatPlans.HEADING_INACTIVE));
+				Assert.IsFalse(TreatPlans.IsUnassigned(new TreatPlan { TPStatus=TreatPlanStatus.Active,Heading="Sin asignar" }));
+			}
+			finally {
+				CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("es-MX");
+				DataCore.NonQ("DELETE FROM languageforeign WHERE ClassType='TreatPlans'");
+				LanguageForeigns.RefreshCache();
+				CultureInfo.CurrentCulture=cultureInfo;
+				LanguageForeigns.RefreshCache();
+			}
+		}
+
+		private static void Translate() {
+			CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("es-MX");
+			foreach((string english,string translation) in new[] { ("Unassigned","Sin asignar"),("Active Treatment Plan","Plan activo"),("Inactive Treatment Plan","Plan inactivo") }) {
+				LanguageForeigns.Insert(new LanguageForeign { ClassType="TreatPlans",English=english,Culture="es-MX",Translation=translation,Comments="" });
+				Lans.g("TreatPlans",english);//the first time only records the phrase
+			}
+			LanguageForeigns.RefreshCache();
+			Assert.AreEqual("Sin asignar",Lans.g("TreatPlans","Unassigned"));
 		}
 
 		///<summary>As the website or a tablet signs it.</summary>

@@ -450,7 +450,7 @@ namespace OpenPmsDental{
 			}
 			using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit();
 			formTreatPlanCurEdit.TreatPlanCur=new TreatPlan() {
-				Heading="Inactive Treatment Plan",
+				Heading=TreatPlans.GetHeading(TreatPlans.HEADING_INACTIVE),
 				Note=PrefC.GetString(PrefName.TreatmentPlanNote),
 				PatNum=PatientCur.PatNum,
 				TPStatus=TreatPlanStatus.Inactive,
@@ -1708,8 +1708,7 @@ namespace OpenPmsDental{
 			HasNoteChanged=false;
 			//If the TP is saved and signed (or may not be edited by the user), or unassigned and inactive, set the note to read only.
 			if(TreatPlanSigning.IsNoteLocked(_listTreatPlans[gridPlans.SelectedIndices[0]])
-				|| (_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Inactive 
-					&& _listTreatPlans[gridPlans.SelectedIndices[0]].Heading==Lan.g(this,"Unassigned"))) 
+				|| TreatPlans.IsUnassigned(_listTreatPlans[gridPlans.SelectedIndices[0]]))
 			{
 				textNote.ReadOnly=true;
 			}
@@ -1730,8 +1729,7 @@ namespace OpenPmsDental{
             if(TreatPlanSigning.IsNoteLocked(_listTreatPlans[gridPlans.SelectedIndices[0]])) {
                     textNote.ReadOnly=true;
             }
-            else if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Inactive
-                    && _listTreatPlans[gridPlans.SelectedIndices[0]].Heading==Lan.g("TreatPlan","Unassigned"))
+            else if(TreatPlans.IsUnassigned(_listTreatPlans[gridPlans.SelectedIndices[0]]))
             {
                     textNote.ReadOnly=true;
             }

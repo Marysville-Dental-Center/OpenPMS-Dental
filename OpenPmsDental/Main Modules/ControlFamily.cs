@@ -2635,9 +2635,7 @@ namespace OpenPmsDental{
 				_discountPlanSub=formDiscountPlanSubEdit.DiscountPlanSubCur;
 			}
 			//Update all active and inactive treatment plans regardless if the user added or dropped a discount plan.
-			if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: else the API did
-				TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));
-			}
+			TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));
 			FillInsData();
 		}
 

@@ -18,10 +18,39 @@ using PdfSharp.Pdf;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class TreatPlans {
+		#region Headings
+		///<summary>The headings the program gives by itself, in English. In a translated program they are stored in its words (GetHeading).</summary>
+		public const string HEADING_UNASSIGNED="Unassigned";
+		public const string HEADING_ACTIVE="Active Treatment Plan";
+		public const string HEADING_INACTIVE="Inactive Treatment Plan";
+
+		///<summary>One of the headings above in the program's language: every window and the audit look it up under the same class, or they miss each other's plans.</summary>
+		public static string GetHeading(string heading) {
+			Meth.NoCheckMiddleTierRole();
+			return Lans.g("TreatPlans",heading);
+		}
+
+		///<summary>Whether the plan still has this heading: in the program's language, or in English, as New TP stored it before and as a plan from before the
+		///translation has it.</summary>
+		public static bool IsHeading(TreatPlan treatPlan,string heading) {
+			Meth.NoCheckMiddleTierRole();
+			return treatPlan.Heading==heading || treatPlan.Heading==GetHeading(heading);
+		}
+
+		///<summary>The plan the audit keeps for the procedures that are on no other plan.</summary>
+		public static bool IsUnassigned(TreatPlan treatPlan) {
+			Meth.NoCheckMiddleTierRole();
+			return treatPlan.TPStatus==TreatPlanStatus.Inactive && IsHeading(treatPlan,HEADING_UNASSIGNED);
+		}
+		#endregion Headings
+
 		#region Update
 		///<summmary>Updates all active and inactive TP's to match the patients current treatment plan type.</summmary>
 		public static void UpdateTreatmentPlanType(Patient patient) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.InsuranceSetup.InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API set it with the coverage or the discount plan, which every caller has just saved
+				return;
+			}
 			if(TreatPlanCalls.IsRouted()) {//MA-ROUTE-TP
 				TreatPlanSaves.SetTypes(patient.PatNum,DiscountPlanSubs.HasDiscountPlan(patient.PatNum) ? TreatPlanType.Discount : TreatPlanType.Insurance);
 				return;
@@ -496,7 +525,7 @@ namespace OpenPmsDentalBusiness{
 			#region Variables
 			List<TreatPlan> listTreatPlans=TreatPlans.GetAllForPat(patNum);//All treatplans for the pat. [([Includes Saved Plans]}};
 			TreatPlan treatPlanActive=listTreatPlans.FirstOrDefault(x => x.TPStatus==TreatPlanStatus.Active);//can be null
-			TreatPlan treatPlanUnassigned=listTreatPlans.FirstOrDefault(x => x.TPStatus==TreatPlanStatus.Inactive && x.Heading==Lans.g("TreatPlans","Unassigned"));//can be null
+			TreatPlan treatPlanUnassigned=listTreatPlans.FirstOrDefault(IsUnassigned);//can be null
 			List<TreatPlanAttach> listTreatPlanAttaches=TreatPlanAttaches.GetAllForTPs(listTreatPlans.Select(x => x.TreatPlanNum).ToList());
 			List<Procedure> listProceduresTpTpi=Procedures.GetProcsByStatusForPat(patNum,new[] { ProcStat.TP,ProcStat.TPi });//All TP and TPi procs for the pat.
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
@@ -722,7 +751,7 @@ namespace OpenPmsDentalBusiness{
 			string command="SELECT * FROM treatplan "
 				+"WHERE PatNum="+POut.Long(patNum)+" "
 				+"AND TPStatus="+POut.Int((int)TreatPlanStatus.Inactive)+" "
-				+"AND Heading='"+POut.String(Lans.g("TreatPlans","Unassigned"))+"'";
+				+"AND Heading IN('"+HEADING_UNASSIGNED+"','"+POut.String(GetHeading(HEADING_UNASSIGNED))+"')";
 			return Crud.TreatPlanCrud.SelectOne(command)??new TreatPlan();
 		}
 
@@ -743,7 +772,7 @@ namespace OpenPmsDentalBusiness{
 			List<TreatPlan> listTreatPlansActive=Crud.TreatPlanCrud.SelectMany(command);
 			for(int i=0;i<listTreatPlansActive.Count;i++) {//should only ever be one, but just in case there are multiple this will rectify the problem.
 				TreatPlan treatPlanOld=listTreatPlansActive[i].Copy();
-				if(listTreatPlansActive[i].Heading==Lans.g("TreatPlans","Active Treatment Plan")) {
+				if(IsHeading(listTreatPlansActive[i],HEADING_ACTIVE)) {
 					listTreatPlansActive[i].Heading=Lans.g("TreatPlans","Inactive Treatment Plan");
 				}
 				listTreatPlansActive[i].TPStatus=TreatPlanStatus.Inactive;

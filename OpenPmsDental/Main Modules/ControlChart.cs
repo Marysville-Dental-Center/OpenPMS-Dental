@@ -370,7 +370,7 @@ namespace OpenPmsDental {
 		private void butNewTP_Click(object sender,EventArgs e) {
 			using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit();
 			formTreatPlanCurEdit.TreatPlanCur=new TreatPlan() {
-				Heading="Inactive Treatment Plan",
+				Heading=TreatPlans.GetHeading(TreatPlans.HEADING_INACTIVE),
 				Note=PrefC.GetString(PrefName.TreatmentPlanNote),
 				PatNum=Pd.PatNum,
 				TPStatus=TreatPlanStatus.Inactive,

@@ -63,7 +63,7 @@ namespace OpenPmsDental {
 			textHeading.Text=TreatPlanCur.Heading;
 			textNote.Text=TreatPlanCur.Note;
 			FillGrids();
-			if(TreatPlanCur.TPStatus==TreatPlanStatus.Inactive && TreatPlanCur.Heading==Lan.g("TreatPlan","Unassigned")) {
+			if(TreatPlans.IsUnassigned(TreatPlanCur)) {
 				gridTP.Title=Lan.g("TreatPlan","Unassigned Procedures");
 				labelHeading.Visible=false;
 				textHeading.Visible=false;
@@ -270,13 +270,13 @@ namespace OpenPmsDental {
 
 		private void butMakeActive_Click(object sender,EventArgs e) {
 			_makeActive=true;//affects the OK click
-			if(TreatPlanCur.TPStatus==TreatPlanStatus.Inactive && TreatPlanCur.Heading==Lan.g("TreatPlan","Unassigned")) {
+			if(TreatPlans.IsUnassigned(TreatPlanCur)) {
 				_treatPlanUnassigned=new TreatPlan();
-				TreatPlanCur.Heading=Lan.g("TreatPlan","Active Treatment Plan");
+				TreatPlanCur.Heading=TreatPlans.GetHeading(TreatPlans.HEADING_ACTIVE);
 				textHeading.Text=TreatPlanCur.Heading;
 			}
-			if(TreatPlanCur.TPStatus==TreatPlanStatus.Inactive && TreatPlanCur.Heading==Lan.g("TreatPlan","Inactive Treatment Plan")) {
-				TreatPlanCur.Heading=Lan.g("TreatPlan","Active Treatment Plan");
+			if(TreatPlanCur.TPStatus==TreatPlanStatus.Inactive && TreatPlans.IsHeading(TreatPlanCur,TreatPlans.HEADING_INACTIVE)) {
+				TreatPlanCur.Heading=TreatPlans.GetHeading(TreatPlans.HEADING_ACTIVE);
 				textHeading.Text=TreatPlanCur.Heading;
 			}
 			TreatPlanCur.TPStatus=TreatPlanStatus.Active;

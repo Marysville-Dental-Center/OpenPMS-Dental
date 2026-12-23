@@ -616,6 +616,9 @@ bugs twice, but they do need to be fixed in the end").
 19. **Sign TP with an unsaved note** (`Modules/ControlTreat.cs:2344`): the toolbar does not take the focus from the note box, so a note just typed was written after the signing,
    by the refresh, and made the new signature invalid.
    **Fixed**: the note is saved before the plan is signed.
+20. **A translated program misses its own plans** (`Forms/FormTreatPlanCurEdit.cs:66, 273, 278`, `Modules/ControlTreat.cs:451, 1710, 1732`, `Modules/ControlChart.cs:373`; found by the API's builder): the audit
+    names the Unassigned, Active and Inactive plans in the words of class `TreatPlans`; the windows looked them up under `TreatPlan` or `ControlTreat`, and New TP stored English. **Fixed**: one place (`TreatPlans.GetHeading`,
+    `IsHeading`, `IsUnassigned`); the translation is stored, and both it and the English words are recognised.
 
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).

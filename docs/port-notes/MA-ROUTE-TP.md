@@ -77,6 +77,8 @@ Four tables are the program's to write: `treatplan`, `proctp`, `treatplanattach`
 
 ## Before the area is switched on
 
+- It goes on with insurance setup or after it: the API sets the plans' type with the coverage or the discount plan, and the program then does not (`TreatPlans.UpdateTreatmentPlanType`).
+- To try besides: a plan signed on the tablet with other options open (they are declined, and its plan becomes the active one).
 - Gaps 1, 2, 7, 8, 10 and 11, and what [the design](../specs/api-treatment-plans.md#71-as-built-switched-off-ma-route-tp-2026-12-23) says is to be tried against the real service.
 - `DirectWriters.tsv`: these tables become `routed`.
 
