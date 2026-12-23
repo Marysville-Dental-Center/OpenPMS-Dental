@@ -163,6 +163,42 @@ namespace OpenPmsDentalBusiness{
 			Crud.ProviderCrud.Update(provider);
 		}
 
+		///<summary>Writes only what differs from providerOld, so what another computer changed meanwhile stays.</summary>
+		public static bool Update(Provider provider,Provider providerOld) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),provider,providerOld);
+			}
+			return Crud.ProviderCrud.Update(provider,providerOld);
+		}
+
+		///<summary>The provider is no instructor any more: their user was given another provider or none.</summary>
+		public static void ClearIsInstructor(long provNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),provNum);
+				return;
+			}
+			Db.NonQ("UPDATE provider SET IsInstructor=0 WHERE ProvNum="+POut.Long(provNum));
+		}
+
+		///<summary>Numbers the providers in the order of the list, writing only that number and only where it differs. Returns true if any did.</summary>
+		public static bool UpdateItemOrders(List<long> listProvNums) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),listProvNums);
+			}
+			bool hasChanged=false;
+			DataTable table=Db.GetTable("SELECT ProvNum,ItemOrder FROM provider");
+			for(int i=0;i<table.Rows.Count;i++) {
+				long provNum=PIn.Long(table.Rows[i]["ProvNum"].ToString());
+				int itemOrder=listProvNums.IndexOf(provNum);
+				if(itemOrder<0 || itemOrder==PIn.Int(table.Rows[i]["ItemOrder"].ToString())) {
+					continue;
+				}
+				Db.NonQ("UPDATE provider SET ItemOrder="+POut.Int(itemOrder)+" WHERE ProvNum="+POut.Long(provNum));
+				hasChanged=true;
+			}
+			return hasChanged;
+		}
+
 		///<summary></summary>
 		public static long Insert(Provider provider){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
@@ -908,6 +944,17 @@ namespace OpenPmsDentalBusiness{
 			int count=PIn.Int(Db.GetCount(command));
 			if(count>0) {
 				return true;
+			}
+			return false;
+		}
+
+		///<summary>True when one of these providers has a user already.</summary>
+		public static bool IsAnyAttachedToUser(List<long> listProvNums) {
+			Meth.NoCheckMiddleTierRole();
+			for(int i=0;i<listProvNums.Count;i++) {
+				if(IsAttachedToUser(listProvNums[i])) {
+					return true;
+				}
 			}
 			return false;
 		}

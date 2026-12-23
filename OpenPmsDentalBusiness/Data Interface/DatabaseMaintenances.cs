@@ -11120,7 +11120,9 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 				case DbmMode.Fix:
-					command="UPDATE userod SET ClinicNum=0 WHERE ClinicNum<>0 AND ClinicNum NOT IN (SELECT ClinicNum FROM clinic)";
+					//A user restricted to clinics gets one of theirs as the default.
+					command="UPDATE userod SET ClinicNum=IF(ClinicIsRestricted=1,COALESCE("+COMMAND_CLINIC_OF_USER+",0),0) "
+						+"WHERE ClinicNum<>0 AND ClinicNum NOT IN (SELECT ClinicNum FROM clinic)";
 					int numberFixed=(int)Db.NonQ(command);
 					if(numberFixed>0 || verbose) {
 						log+=Lans.g("FormDatabaseMaintenance","Users fixed with invalid ClinicNum: ")+numberFixed.ToString()+"\r\n";
@@ -11169,7 +11171,12 @@ namespace OpenPmsDentalBusiness {
 		//	return log;
 		//}
 
-		/// <summary>userod is restricted to ClinicNum 0 - All.  Restricted to All clinics doesn't make sense.  This will set the ClinicIsRestricted bool to false if ClinicNum=0.</summary>
+		///<summary>The first shown clinic a user is restricted to, for a query on userod. NULL when they have none.</summary>
+		private const string COMMAND_CLINIC_OF_USER="(SELECT MIN(clinic.ClinicNum) FROM userclinic INNER JOIN clinic ON clinic.ClinicNum=userclinic.ClinicNum "
+			+"WHERE userclinic.UserNum=userod.UserNum AND clinic.IsHidden=0)";
+
+		///<summary>A user who is restricted to clinics needs one of them as the default clinic.  The fix picks one; a user without any clinic stays restricted and is
+		///named, because only an administrator can say which clinics are theirs.</summary>
 		[DbmMethodAttr]
 		public static string UserodInvalidRestrictedClinic(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -11179,19 +11186,27 @@ namespace OpenPmsDentalBusiness {
 			string command;
 			switch(dbmMode) {
 				case DbmMode.Check:
-					command="SELECT COUNT(*) FROM userod WHERE ClinicNum=0 AND ClinicIsRestricted=1";
+					command="SELECT COUNT(*) FROM userod WHERE ClinicNum=0 AND ClinicIsRestricted=1 AND "+COMMAND_CLINIC_OF_USER+" IS NOT NULL";
 					int numFound=PIn.Int(Db.GetCount(command));
 					if(numFound>0 || verbose) {
 						log+=Lans.g("FormDatabaseMaintenance","Users found restricted to an invalid clinic")+": "+numFound.ToString()+"\r\n";
 					}
 					break;
 				case DbmMode.Fix:
-					command="UPDATE userod SET ClinicIsRestricted=0 WHERE ClinicNum=0 AND ClinicIsRestricted=1";
+					command="UPDATE userod SET ClinicNum="+COMMAND_CLINIC_OF_USER+" WHERE ClinicNum=0 AND ClinicIsRestricted=1 AND "+COMMAND_CLINIC_OF_USER+" IS NOT NULL";
 					int numberFixed=(int)Db.NonQ(command);
 					if(numberFixed>0 || verbose) {
 						log+=Lans.g("FormDatabaseMaintenance","Users fixed with restriction to an invalid clinic")+": "+numberFixed.ToString()+"\r\n";
 					}
 					break;
+			}
+			if(dbmMode==DbmMode.Check || dbmMode==DbmMode.Fix) {
+				command="SELECT UserName FROM userod WHERE ClinicNum=0 AND ClinicIsRestricted=1 AND "+COMMAND_CLINIC_OF_USER+" IS NULL ORDER BY UserName";
+				List<string> listUserNames=Db.GetListString(command);
+				if(listUserNames.Count>0) {
+					log+=Lans.g("FormDatabaseMaintenance","Users restricted to clinics who have none. In Setup, Security, choose their clinics")+": "
+						+string.Join(", ",listUserNames)+"\r\n";
+				}
 			}
 			return log;
 		}

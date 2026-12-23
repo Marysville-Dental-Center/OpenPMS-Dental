@@ -92,7 +92,7 @@ namespace OpenPmsDental{
 			FillGrid();
 		}
 
-		///<summary>Refreshed the table that is showing in the grid.  Also corrects the item order of the provider table.</summary>
+		///<summary>Refreshes the table that is showing in the grid.  Opening and refreshing write nothing: SwapItemOrders numbers the providers when one is moved.</summary>
 		private void RefreshTable(int indexComboClassSelected) {
 			if(groupDentalSchools.Visible) {
 				long schoolClass=0;
@@ -103,21 +103,34 @@ namespace OpenPmsDental{
 			return;
 			}
 			_tableProvs=Providers.RefreshStandard(checkShowPatientCount.Checked);
-			//fix orders
-			bool hasChanged=false;
-			Provider provider;
-			for(int i=0;i<_tableProvs.Rows.Count;i++) {
-				if(_tableProvs.Rows[i]["ItemOrder"].ToString()!=i.ToString()) {
-					provider=_listProviders.Find(x => x.ProvNum==PIn.Long(_tableProvs.Rows[i]["ProvNum"].ToString()));
+		}
+
+		///<summary>Two providers change places in the whole list. The list is numbered from top to bottom with it, as two providers can have one number.</summary>
+		private void SwapItemOrders(Provider provider1,Provider provider2) {
+			List<DataRow> listDataRows=_tableProvs.Select().ToList();
+			int idx1=listDataRows.FindIndex(x => PIn.Long(x["ProvNum"].ToString())==provider1.ProvNum);
+			int idx2=listDataRows.FindIndex(x => PIn.Long(x["ProvNum"].ToString())==provider2.ProvNum);
+			(listDataRows[idx1],listDataRows[idx2])=(listDataRows[idx2],listDataRows[idx1]);
+			DataTable tableProvs=_tableProvs.Clone();
+			for(int i=0;i<listDataRows.Count;i++) {
+				listDataRows[i]["ItemOrder"]=i;
+				tableProvs.ImportRow(listDataRows[i]);
+			}
+			_tableProvs=tableProvs;
+			SaveItemOrders(listDataRows.Select(x => PIn.Long(x["ProvNum"].ToString())).ToList());
+			_hasChanged=true;
+		}
+
+		///<summary>Numbers the providers in this order, in the database and in the window's own list. Returns true if any number changed.</summary>
+		private bool SaveItemOrders(List<long> listProvNums) {
+			bool hasChanged=Providers.UpdateItemOrders(listProvNums);
+			for(int i=0;i<listProvNums.Count;i++) {
+				Provider provider=_listProviders.Find(x => x.ProvNum==listProvNums[i]);
+				if(provider!=null) {
 					provider.ItemOrder=i;
-					Providers.Update(provider);
-					_tableProvs.Rows[i]["ItemOrder"]=i.ToString();
-					hasChanged=true;
 				}
 			}
-			if(hasChanged) {
-				DataValid.SetInvalid(InvalidType.Providers);
-			}
+			return hasChanged;
 		}
 
 		private void FillGrid(bool needsRefresh=true) {
@@ -344,12 +357,7 @@ namespace OpenPmsDental{
 			//The provider's position in the table needs to reflect their item orders.
 			Provider providerSource=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag);
 			Provider providerDestination=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]-1].Tag);
-			int indexSource=providerSource.ItemOrder;
-			providerSource.ItemOrder=providerDestination.ItemOrder;
-			Providers.Update(providerSource);
-			providerDestination.ItemOrder=indexSource;
-			Providers.Update(providerDestination);	
-			_hasChanged=true;
+			SwapItemOrders(providerSource,providerDestination);
 			int indexSelected=gridMain.SelectedIndices[0];
 			SwapGridMainLocations(indexSelected,indexSelected-1);
 			gridMain.SetSelected(indexSelected-1,true);
@@ -369,12 +377,7 @@ namespace OpenPmsDental{
 			//The provider's position in the table needs to reflect their item orders.
 			Provider providerSource=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag);
 			Provider providerDestination=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]+1].Tag);
-			int indexSource=providerSource.ItemOrder;
-			providerSource.ItemOrder=providerDestination.ItemOrder;
-			Providers.Update(providerSource);
-			providerDestination.ItemOrder=indexSource;
-			Providers.Update(providerDestination);
-			_hasChanged=true;		
+			SwapItemOrders(providerSource,providerDestination);		
 			int selectedIdx=gridMain.SelectedIndices[0];	
 			SwapGridMainLocations(selectedIdx,selectedIdx+1);
 			gridMain.SetSelected(selectedIdx+1,true);
@@ -697,11 +700,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select one or more providers first.");
 				return;
 			}
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
-				if(Providers.IsAttachedToUser(((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag).ProvNum)) {
-					MsgBox.Show(this,"Not allowed to create users on providers which already have users.");
-					return;
-				}
+			if(Providers.IsAnyAttachedToUser(gridMain.SelectedIndices.Select(x => ((Provider)gridMain.ListGridRows[x].Tag).ProvNum).ToList())) {
+				MsgBox.Show(this,"Not allowed to create users on providers which already have users.");
+				return;
 			}
 			if(comboUserGroup.GetListSelected<UserGroup>().Count == 0){
 				MsgBox.Show(this,"Please select at least one User Group first.");
@@ -781,20 +782,10 @@ namespace OpenPmsDental{
 				.OrderBy(x => x.IsHidden)
 				.ThenBy(x => x.IsHidden || x.IsNotPerson)
 				.ThenBy(x => x.GetAbbr()).ToList();
-			bool changed = false; 
-			for(int i = 0;i<listProvidersAll.Count;i++) {
-				Provider provider = listProvidersAll[i];
-				if(provider.ItemOrder==i) {
-					continue;
-				}
-				provider.ItemOrder=i;
-				Providers.Update(provider);
-				changed=true;
-			}
-			if(changed) {
+			_listProviders=listProvidersAll;
+			if(SaveItemOrders(listProvidersAll.Select(x => x.ProvNum).ToList())) {
 				Signalods.SetInvalid(InvalidType.Providers);
 			}
-			_listProviders=listProvidersAll;
 			FillGrid();
 		}
 

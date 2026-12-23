@@ -127,7 +127,8 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			using FormClinicEdit FormCE = new FormClinicEdit(new Clinic() { IsNew=true });
 			FormCE.ShowDialog();
 			if(FormCE.DialogResult==DialogResult.OK) {
-				Clinics.Insert(FormCE.ClinicCur);
+				long clinicNum=Clinics.Insert(FormCE.ClinicCur);
+				FormCE.SaveSpecialties(clinicNum);
 				DataValid.SetInvalid(InvalidType.Providers);
 				FillGrid();
 			}
@@ -143,6 +144,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			FormCE.ShowDialog();
 			if(FormCE.DialogResult==DialogResult.OK) {
 				Clinics.Update(FormCE.ClinicCur,clinOld);
+				FormCE.SaveSpecialties(clinOld.ClinicNum);
 				DataValid.SetInvalid(InvalidType.Providers);
 				FillGrid();
 			}

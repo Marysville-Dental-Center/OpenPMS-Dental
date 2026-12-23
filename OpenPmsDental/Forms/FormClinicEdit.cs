@@ -257,6 +257,16 @@ namespace OpenPmsDental {
 			butEmailNone.Enabled=false;
 		}
 
+		///<summary>Stores the clinic's specialties as the window has them. The window does not store the clinic itself: whoever opened it does, and calls this
+		///then. clinicNum is the clinic's number, which a new clinic gets with its insert. Returns true if a specialty changed.</summary>
+		public bool SaveSpecialties(long clinicNum) {
+			ListDefLinksSpecialties.ForEach(x => x.FKey=clinicNum);
+			bool hasChanged=false;
+			SetupSaveL.TrySave(() => hasChanged=DefLinks.SetLinks(DefLinkType.ClinicSpecialty,clinicNum,ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
+				DefLinks.GetDefLinksForClinicSpecialties(clinicNum)));
+			return hasChanged;
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e) {
 			#region Validation 
 			if(textDescription.Text==""){

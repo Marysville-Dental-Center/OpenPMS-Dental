@@ -163,9 +163,7 @@ namespace OpenPmsDental {
 				clinicCount.Count=0;
 				_listClinicCounts.Add(clinicCount);
 				ListClinics.Sort(ClinicSort);
-				formClinicEdit.ListDefLinksSpecialties.ForEach(x => x.FKey=clinic.ClinicNum);//Change ClinicNum to match inserted clinic before Inserting
-				SetupSaveL.TrySave(() => DefLinks.SetLinks(DefLinkType.ClinicSpecialty,clinic.ClinicNum,formClinicEdit.ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
-					new List<DefLink>()));
+				formClinicEdit.SaveSpecialties(clinic.ClinicNum);
 				_clinicChanged=true;
 			}
 			FillGrid();
@@ -198,16 +196,10 @@ namespace OpenPmsDental {
 					_clinicChanged=true;
 				}
 				else {
-					List<DefLink> listDefLinksOldSpecialties=DefLinks.GetDefLinksForClinicSpecialties(clinicOld.ClinicNum);
-					formClinicEdit.ListDefLinksSpecialties.ForEach(x => x.FKey=clinicNew.ClinicNum);//Update to inserted ClinicNum
 					//Delete DefLinks that have been removed, and insert those that aren't already in database
-					SetupSaveL.TrySave(() => {
-						if(DefLinks.SetLinks(DefLinkType.ClinicSpecialty,clinicNew.ClinicNum,formClinicEdit.ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
-							listDefLinksOldSpecialties))
-						{
-							_clinicChanged=true;
-						}
-					});
+					if(formClinicEdit.SaveSpecialties(clinicNew.ClinicNum)) {
+						_clinicChanged=true;
+					}
 					ListClinics[ListClinics.IndexOf(clinicOld)]=clinicNew;
 				}
 			}

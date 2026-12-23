@@ -203,7 +203,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>NAMES-WITHHELD: the clinics whose records the user sees by name (RecordNames.GetClinicNumsSeen); null, no restriction (clinics off,
 		///a user not restricted, or no user signed in, whom the permission check already refuses).</summary>
 		public static List<long>? GetClinicNumsSeen(Userod? userod) {
-			if(userod==null || !PrefC.HasClinicsEnabled || !userod.ClinicIsRestricted || userod.ClinicNum==0) {
+			if(userod==null || !PrefC.HasClinicsEnabled || !userod.ClinicIsRestricted) {
 				return null;
 			}
 			return RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,userod.ClinicNum,

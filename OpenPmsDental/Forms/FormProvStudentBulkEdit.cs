@@ -94,10 +94,11 @@ namespace OpenPmsDental {
 
 		private void butBulkEdit_Click(object sender,EventArgs e) {
 			for(int i=0;i<gridStudents.SelectedIndices.Length;i++) {
-				Provider providerStudSelected=Providers.GetProv(PIn.Long(gridStudents.ListGridRows[i].Cells[0].Text));
+				Provider providerStudOld=Providers.GetProv(PIn.Long(gridStudents.ListGridRows[gridStudents.SelectedIndices[i]].Cells[0].Text));
+				Provider providerStudSelected=providerStudOld.Copy();
 				providerStudSelected.ProvColor=butColor.BackColor;
 				providerStudSelected.OutlineColor=butOutlineColor.BackColor;
-				Providers.Update(providerStudSelected);
+				Providers.Update(providerStudSelected,providerStudOld);
 			}
 			MsgBox.Show(this,"Selected students have been updated.");
 		}

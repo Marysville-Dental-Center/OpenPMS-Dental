@@ -226,6 +226,10 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			
+			if(Security.CurUser.ClinicIsRestricted) {
+				//A restricted user never starts in headquarters or in a clinic that is not theirs. Overwritten below by the clinic last used, if they may use it.
+				_clinicNum=GetDefaultClinicNum(Security.CurUser,listClinics);
+			}
 			switch(PrefC.GetString(PrefName.ClinicTrackLast)) {
 				case "Workstation":
 					if(Security.CurUser.ClinicIsRestricted && Security.CurUser.ClinicNum!=ComputerPrefs.LocalComputer.ClinicNum) {//The user is restricted and it's not the clinic this computer last used
@@ -234,11 +238,9 @@ namespace OpenPmsDentalBusiness{
 						if(clinic!=null) {
 							_clinicNum=clinic.ClinicNum;
 						}
-						else {
-							_clinicNum=Security.CurUser.ClinicNum;//Use the user's default clinic if they don't have access to LocalComputer's clinic.
-						}
+						//Otherwise the user's default clinic, if they don't have access to LocalComputer's clinic.
 					}
-					else { //The user is not restricted, just use the clinic in the ComputerPref table.
+					else if(!Security.CurUser.ClinicIsRestricted) { //The user is not restricted, just use the clinic in the ComputerPref table.
 						_clinicNum=ComputerPrefs.LocalComputer.ClinicNum;
 					}
 					break;
@@ -266,6 +268,20 @@ namespace OpenPmsDentalBusiness{
 					}
 					break;
 			}
+		}
+
+		///<summary>The clinic a user works in when nothing else says: their default clinic; for a user restricted to clinics that are not (or no longer) with
+		///it among them, the first of theirs.</summary>
+		public static long GetDefaultClinicNum(Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			return GetDefaultClinicNum(userod,GetForUserod(userod));
+		}
+
+		private static long GetDefaultClinicNum(Userod userod,List<Clinic> listClinics) {
+			if(!userod.ClinicIsRestricted || listClinics.Count==0 || listClinics.Any(x => x.ClinicNum==userod.ClinicNum)) {
+				return userod.ClinicNum;
+			}
+			return listClinics[0].ClinicNum;
 		}
 
 		///<summary>MA-ROUTE-1: closing the program ends the OpenPMS API's session before LogOff: this computer's clinic is saved before it. Nothing while the program
@@ -420,15 +436,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			#endregion
 			#region Procedures
-			//reassign procedure.ClinicNum=0 if the procs are status D.
-			command="SELECT ProcNum FROM procedurelog WHERE ProcStatus="+POut.Int((int)ProcStat.D)+" AND ClinicNum="+POut.Long(clinic.ClinicNum);
-			List<long> listProcNums=Db.GetListLong(command);
-			if(listProcNums.Count>0) {
-				command="UPDATE procedurelog SET ClinicNum=0 WHERE ProcNum IN ("+string.Join(",",listProcNums.Select(x => POut.Long(x)))+")";
-				Db.NonQ(command);
-			}
+			//Deleted procedures do not count: they are given ClinicNum 0 below, once nothing else holds the clinic.
 			command="SELECT patient.LName,patient.FName FROM patient,procedurelog "
 				+"WHERE procedurelog.ClinicNum ="+POut.Long(clinic.ClinicNum)
+				+" AND procedurelog.ProcStatus!="+POut.Int((int)ProcStat.D)
 				+" AND patient.PatNum=procedurelog.PatNum";
 			table=Db.GetTable(command);
 			if(table.Rows.Count>0) {
@@ -513,6 +524,8 @@ namespace OpenPmsDentalBusiness{
 			#endregion
 			//End checking for dependencies.
 			//Clinic is not being used, OK to delete.
+			command="UPDATE procedurelog SET ClinicNum=0 WHERE ProcStatus="+POut.Int((int)ProcStat.D)+" AND ClinicNum="+POut.Long(clinic.ClinicNum);
+			Db.NonQ(command);
 			//Delete clinic specific program properties.
 			command="DELETE FROM programproperty WHERE ClinicNum="+POut.Long(clinic.ClinicNum)+" AND ClinicNum!=0";//just in case a programming error tries to delete an invalid clinic.
 			Db.NonQ(command);
@@ -691,10 +704,10 @@ namespace OpenPmsDentalBusiness{
 				listClinics.Add(GetPracticeAsClinicZero(hqClinicName));
 			}
 			listClinics.AddRange(GetDeepCopy(true));//don't include hidden clinics
-			if(!PrefC.HasClinicsEnabled || !userod.ClinicIsRestricted || userod.ClinicNum==0) {
+			if(!PrefC.HasClinicsEnabled || !userod.ClinicIsRestricted) {
 				return listClinics;
 			}
-			//If Clinics are enabled and user is restricted, then only return clinics the person has permission for.
+			//If Clinics are enabled and user is restricted, then only return clinics the person has permission for, whether or not they have a default clinic.
 			List<long> listUserClinicNums=UserClinics.GetForUser(userod.UserNum).Select(x => x.ClinicNum).ToList();
 			listClinics.RemoveAll(x => !listUserClinicNums.Contains(x.ClinicNum));//Remove all clinics that are not in the list of UserClinics.
 			return listClinics;
@@ -707,7 +720,7 @@ namespace OpenPmsDentalBusiness{
 			if(!PrefC.HasClinicsEnabled) {
 				return listClinics;
 			}
-			if(!userod.ClinicIsRestricted || userod.ClinicNum==0) {
+			if(!userod.ClinicIsRestricted) {
 				return listClinics;
 			}
 			List<UserClinic> listUserClinics=UserClinics.GetForUser(userod.UserNum);

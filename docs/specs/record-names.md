@@ -158,8 +158,8 @@ device. The program then shows the record by its kind alone ("the claim"), reads
 name; a double-click by `Kind` and `Num` elsewhere is unchanged (the opening checks its own permission). A reference with neither `Name`
 nor `Withheld` comes from an older API, and the program names it by its own rules.
 
-**The clinic rule** of the program's own names, mirroring the API's: a user restricted to clinics (`ClinicIsRestricted`, with a clinic of
-their own) sees by name only the records of their clinic and their userclinic rows (`Clinics.GetForUserod`); a claim, a patient, a
+**The clinic rule** of the program's own names: a user restricted to clinics (`ClinicIsRestricted`, with or without a default clinic)
+sees by name only the records of their default clinic and their userclinic rows (`Clinics.GetForUserod`); a claim, a patient, a
 procedure, an appointment or a payment of another clinic is named by its kind, and a delivery or a mailing by its claim's clinic. A
 record of clinic 0 is everyone's. With clinics off (`EasyNoClinics`, or no clinic) or a user not restricted, nothing is hidden by clinic.
 

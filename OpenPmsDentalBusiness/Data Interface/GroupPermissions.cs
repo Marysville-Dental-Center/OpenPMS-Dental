@@ -458,7 +458,7 @@ namespace OpenPmsDentalBusiness{
 				listGroupPermissions=GetWhere(x => x.PermType==enumPermType && user.IsInUserGroup(x.UserGroupNum));
 			}
 			else {
-				listGroupPermissions.RemoveAll(x => x.PermType!=enumPermType && !user.IsInUserGroup(x.UserGroupNum));
+				listGroupPermissions=listGroupPermissions.FindAll(x => x.PermType==enumPermType && user.IsInUserGroup(x.UserGroupNum));
 			}
 			if(DoesPermissionTreatZeroFKeyAsAll(enumPermType) && listGroupPermissions.Any(x => x.FKey==0)) {//Access to everything.
 				return true;

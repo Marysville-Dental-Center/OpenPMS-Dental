@@ -301,13 +301,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>NAMES-WITHHELD (record-names.md, section 8): the clinics whose records a user sees by name, as Clinics.GetForUserod restricts them:
 		///null (no restriction) when clinics are off (PrefC.HasClinicsEnabled false, EasyNoClinics) or the user is not restricted
-		///(ClinicIsRestricted false, or no clinic of their own); else the user's clinic and their userclinic rows. Clinic 0 is everyone's
+		///(ClinicIsRestricted false); else the user's clinic, if they have one, and their userclinic rows. Clinic 0 is everyone's
 		///(HideUnseen). Pure: the caller reads the user and the preference.</summary>
 		public static List<long>? GetClinicNumsSeen(bool hasClinicsEnabled,bool isClinicRestricted,long clinicNumUser,IEnumerable<long> enumerableClinicNumsUser) {
-			if(!hasClinicsEnabled || !isClinicRestricted || clinicNumUser==0) {
+			if(!hasClinicsEnabled || !isClinicRestricted) {
 				return null;
 			}
-			return new[] { clinicNumUser }.Concat(enumerableClinicNumsUser).Distinct().ToList();
+			return new[] { clinicNumUser }.Concat(enumerableClinicNumsUser).Where(x => x!=0).Distinct().ToList();
 		}
 
 		///<summary>A claim: "the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026"; a
