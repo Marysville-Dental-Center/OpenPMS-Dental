@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -48,7 +49,7 @@ namespace OpenPmsDental{
 			string F;
 			listApptViews=listApptViews.FindAll(x => x.ClinicNum==comboClinic.ClinicNumSelected);
 			for(int i=0;i<listApptViews.Count;i++){
-				if(listApptViews[i].ItemOrder!=i){
+				if(listApptViews[i].ItemOrder!=i && !AppointmentCalls.IsOn()){//through the API nothing is saved while the list is only read
 					listApptViews[i].ItemOrder=i;
 					ApptViews.Update(listApptViews[i]);
 					_changed=true; //update other computers
@@ -78,7 +79,9 @@ namespace OpenPmsDental{
 			}
 			apptView.ApptTimeScrollStart=DateTime.Parse("08:00:00").TimeOfDay;//default to 8 AM
 			apptView.RowsPerIncr=1;//Should never be zero because it will cause OD to hang on an infinite loop.
-			ApptViews.Insert(apptView);//this also gets the primary key
+			if(!AppointmentCalls.IsOn()) {//else it is saved with its rows
+				ApptViews.Insert(apptView);//this also gets the primary key
+			}
 			using FormApptViewEdit formApptViewEdit=new FormApptViewEdit();
 			formApptViewEdit.ApptViewCur=apptView;
 			formApptViewEdit.IsNew=true;
@@ -105,7 +108,11 @@ namespace OpenPmsDental{
 			}
 			int selectedIndex=listViews.SelectedIndex;
 			ApptView apptViewSource=_listApptViews[selectedIndex];
-			ApptView apptViewCopy=ApptViews.CopyView(apptViewSource.ApptViewNum);
+			ApptView apptViewCopy=null;
+			if(!AppointmentL.TrySave(this,() => apptViewCopy=ApptViews.CopyView(apptViewSource.ApptViewNum))) {
+				FillViewList();
+				return;
+			}
 			if(apptViewCopy==null) {
 				MsgBox.Show(this,"The selected view no longer exists.");
 				FillViewList();
@@ -127,7 +134,9 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,ApptViews.GetCopyLogText(apptViewSource.Description,formApptViewEdit.ApptViewCur.Description));
+			if(!AppointmentCalls.IsOn()) {//else the API entered it with the copy
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,ApptViews.GetCopyLogText(apptViewSource.Description,formApptViewEdit.ApptViewCur.Description));
+			}
 			listViews.SelectedIndex=_listApptViews.FindIndex(x => x.ApptViewNum==apptViewCopy.ApptViewNum);//-1 if the copy moved to another clinic.
 		}
 
@@ -162,6 +171,10 @@ namespace OpenPmsDental{
 			if(listViews.SelectedIndex==0){
 				return;//can't go up any more
 			}
+			if(AppointmentCalls.IsOn()) {
+				MoveThroughApi(listViews.SelectedIndex,isUp:true);
+				return;
+			}
 			//it will flip flop with the one above it
 			ApptView apptView=_listApptViews[listViews.SelectedIndex-1];
 			apptView.ItemOrder=listViews.SelectedIndex;
@@ -183,6 +196,10 @@ namespace OpenPmsDental{
 			if(listViews.SelectedIndex==listViews.Items.Count-1){
 				return;//can't go down any more
 			}
+			if(AppointmentCalls.IsOn()) {
+				MoveThroughApi(listViews.SelectedIndex,isUp:false);
+				return;
+			}
 			//it will flip flop with the one below it
 			ApptView apptView=_listApptViews[listViews.SelectedIndex+1];
 			apptView.ItemOrder=listViews.SelectedIndex;
@@ -194,6 +211,18 @@ namespace OpenPmsDental{
 			_changed=true;
 			FillViewList();
 			listViews.SelectedIndex=_listApptViews.FindIndex(x => x.ApptViewNum==apptView.ApptViewNum);
+		}
+
+		///<summary>MA-ROUTE-APPT: the move in one request, and the views are shown as they are stored.</summary>
+		private void MoveThroughApi(int index,bool isUp) {
+			long apptViewNum=_listApptViews[index].ApptViewNum;
+			AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				AppointmentSetupSaves.ReorderViews(OpenPmsDentalBusiness.Api.SetupLists.SetupListsApi.Moved(_listApptViews,index,isUp));
+				_changed=true;
+			});
+			FillViewList();
+			listViews.SelectedIndex=_listApptViews.FindIndex(x => x.ApptViewNum==apptViewNum);
 		}
 
 		private void butProcColors_Click(object sender,EventArgs e) {
@@ -214,7 +243,7 @@ namespace OpenPmsDental{
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			if(_changed){
-				DataValid.SetInvalid(InvalidType.Views);
+				AppointmentL.SetInvalid(InvalidType.Views);
 			}
 		}
 

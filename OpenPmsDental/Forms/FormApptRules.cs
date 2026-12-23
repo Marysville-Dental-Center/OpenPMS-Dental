@@ -83,7 +83,7 @@ namespace OpenPmsDental{
 
 		private void FormPayPeriods_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_changed) {
-				DataValid.SetInvalid(InvalidType.Views);
+				AppointmentL.SetInvalid(InvalidType.Views);
 			}
 		}
 

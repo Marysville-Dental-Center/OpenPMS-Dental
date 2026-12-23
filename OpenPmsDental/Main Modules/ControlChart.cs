@@ -19,6 +19,7 @@ using System.Xml;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
@@ -2829,7 +2830,8 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete planned appointment(s)?")) {
 				return;
 			}
-			Appointments.DeletePlanned(gridPlanned.SelectedIndices.Select(x => PIn.Long(_listDataRowsPlannedAppts[x]["AptNum"].ToString())).ToList());
+			AppointmentL.TrySave(this,() =>
+				Appointments.DeletePlanned(gridPlanned.SelectedIndices.Select(x => PIn.Long(_listDataRowsPlannedAppts[x]["AptNum"].ToString())).ToList()));
 			ModuleSelected(Pd.PatNum);
 		}
 
@@ -2970,11 +2972,21 @@ namespace OpenPmsDental {
 						checkDone.Checked=false;
 						return; 
 					}
-					Appointments.DeletePlanned(_tablePlannedAll.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList());
+					if(!AppointmentCalls.IsOn()) {
+						Appointments.DeletePlanned(_tablePlannedAll.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList());
+					}
+				}
+				if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: deleted and marked in one save
+					SetPlannedDoneRouted(true);
+					return;
 				}
 				Pd.Patient.PlannedIsDone=true;
 				SetupListsL.TrySave(() => Patients.Update(Pd.Patient,patientOld),Pd.Patient,patientOld);
 				ModuleSelected(Pd.PatNum);
+				return;
+			}
+			if(AppointmentCalls.IsOn()) {
+				SetPlannedDoneRouted(false);
 				return;
 			}
 			Pd.Patient.PlannedIsDone=false;
@@ -7948,7 +7960,9 @@ namespace OpenPmsDental {
 			labCase.PatNum=Pd.PatNum;
 			labCase.ProvNum=Patients.GetProvNum(Pd.Patient);
 			labCase.DateTimeCreated=MiscData.GetNowDateTime();
-			LabCases.Insert(labCase);//it will be deleted inside the form if user clicks cancel.
+			if(!AppointmentCalls.IsOn()) {//else its window's Save stores it
+				LabCases.Insert(labCase);//it will be deleted inside the form if user clicks cancel.
+			}
 			//We need the primary key in order to attach lab slip.
 			if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program
 				BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,true,() => RefreshIfShowing(labCase.PatNum));
@@ -9708,6 +9722,14 @@ namespace OpenPmsDental {
 
 		///<summary>Updates database based on the values in _tablePlannedAll.Rows.</summary>
 		private void saveChangesToDBHelper() {
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: the whole order in one save
+				List<long> listAptNums=_tablePlannedAll.Select().OrderBy(x => PIn.Int(x["ItemOrder"].ToString())).Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
+				AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					AppointmentSaves.ReorderPlanned(Pd.PatNum,listAptNums);
+				});
+				return;
+			}
 			//Get all PlannedAppts from db to check for changes
 			List<Appointment> listPlannedApptsAllDB=Appointments.GetRefreshedPlannedAppts(Pd.PatNum);
 			//Itterate through current PlannedAppts list in memory and compare to db list

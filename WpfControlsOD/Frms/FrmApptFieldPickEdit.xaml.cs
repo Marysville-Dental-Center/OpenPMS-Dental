@@ -51,10 +51,14 @@ namespace OpenPmsDental {
 					IsDialogOK=false;
 					return;
 				}
-				ApptFields.DeleteFieldForAppt(_field.FieldName,_field.AptNum);
+				if(!SetupListsL.TrySave(() => ApptFields.DeleteFieldForAppt(_field.FieldName,_field.AptNum))) {
+					return;
+				}
 			}
 			else {
-				ApptFields.Upsert(_field);
+				if(!SetupListsL.TrySave(() => ApptFields.Upsert(_field))) {
+					return;
+				}
 			}
 			IsDialogOK=true;
 		}

@@ -9,6 +9,9 @@ namespace OpenPmsDental {
 	public partial class FormProcBroken:FormODBase {
 		public bool IsNew;
 		public bool IsProcDeleted;
+		///<summary>MA-ROUTE-APPT: the procedure is not stored: it goes with the break of its appointment, through the OpenPMS API. The window only gathers its
+		///values, and Cancel leaves it out.</summary>
+		public bool IsUnsaved;
 		private Procedure _procedure;
 		private Procedure _procedureOld;
 		private bool _isNonRefundable;
@@ -114,6 +117,10 @@ namespace OpenPmsDental {
 			_procedure.BillingNote=textAccountNotes.Text;
 			_procedure.ProvNum=comboProv.GetSelectedProvNum();
 			_procedure.ClinicNum=comboClinic.ClinicNumSelected;
+			if(IsUnsaved) {
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			Procedures.Update(_procedure,_procedureOld);
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(_procedure.CodeNum);
 			string logText=procedureCode.ProcCode+" ("+_procedure.ProcStatus+"), "+Lan.g(this,"Fee")+": "+_procedure.ProcFee.ToStringNetFx("c")+", "+procedureCode.Descript;
@@ -122,7 +129,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormProcBroken_FormClosing(object sender,FormClosingEventArgs e) {
-			if(DialogResult==DialogResult.Cancel && IsNew) {
+			if(DialogResult==DialogResult.Cancel && IsUnsaved) {
+				IsProcDeleted=true;
+			}
+			else if(DialogResult==DialogResult.Cancel && IsNew) {
 				if(DiscountPlanSubs.HasDiscountPlan(_procedure.PatNum)) {
 					Adjustments.DeleteForProcedure(_procedure.ProcNum);//Delete discount plan adjustment
 				}

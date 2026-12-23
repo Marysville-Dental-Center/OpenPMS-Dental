@@ -203,6 +203,7 @@ namespace OpenPmsDental {
 			}
 			try {
 				using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: runPatientsMaintenanceCheck is not specified yet
+				using IDisposable keptDirectAppts=OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: the maintenance checks are not served before the area's second round
 				return (string)(methodInfo.Invoke(null,listObjectsParameters.ToArray()));
 			}
 			catch(Exception ex) {
@@ -322,6 +323,7 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: runPatientsMaintenanceCheck is not specified yet
+			using IDisposable keptDirectAppts=OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: the maintenance checks are not served before the area's second round
 			string strResult=(string)methodInfo.Invoke(null,listObjParameters.ToArray());
 			if(strResult=="") {//Only possible if running a check / fix in non-verbose mode and nothing happened or needs to happen.
 				strResult=Lan.g("FormDatabaseMaintenance","Done.  No maintenance needed.");
@@ -403,6 +405,7 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: runPatientsMaintenanceCheck is not specified yet
+			using IDisposable keptDirectAppts=OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: the maintenance checks are not served before the area's second round
 			string strResult=(string)_listMethodInfosOld[e.Row].Invoke(null,listObjectsParameters.ToArray());
 			if(strResult=="") {//Only possible if running a check / fix in non-verbose mode and nothing happened or needs to happen.
 				strResult=Lan.g("FormDatabaseMaintenance","Done.  No maintenance needed.");

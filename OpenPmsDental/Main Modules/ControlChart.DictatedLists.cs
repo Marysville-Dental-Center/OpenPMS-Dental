@@ -281,7 +281,9 @@ namespace OpenPmsDental {
 			labCase.PatNum=patNum;
 			labCase.ProvNum=Patients.GetProvNum(Pd.Patient);
 			labCase.DateTimeCreated=MiscData.GetNowDateTime();
-			LabCases.Insert(labCase);//as everywhere: Edit Lab Case needs its number, and deletes it again when it is cancelled
+			if(!OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.IsOn()) {//else its window's Save stores it
+				LabCases.Insert(labCase);//as everywhere: Edit Lab Case needs its number, and deletes it again when it is cancelled
+			}
 			void Fill(FormLabCaseEdit formLabCaseEdit) {
 				formLabCaseEdit.FillDictated(orderItem,Observations_GetAptNumOfVisit(patNum));
 				_dictOrdersOpen[orderItem]=formLabCaseEdit;

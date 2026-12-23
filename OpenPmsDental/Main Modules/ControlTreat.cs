@@ -1598,7 +1598,9 @@ namespace OpenPmsDental{
 			labCase.PatNum=PatientCur.PatNum;
 			labCase.ProvNum=Patients.GetProvNum(PatientCur);
 			labCase.DateTimeCreated=MiscData.GetNowDateTime();
-			LabCases.Insert(labCase);//it will be deleted inside the form if user clicks cancel.
+			if(!OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.IsOn()) {//else its window's Save stores it
+				LabCases.Insert(labCase);//it will be deleted inside the form if user clicks cancel.
+			}
 									 //We need the primary key in order to attach lab slip.
 			List<long> listCodeNums=new List<long>();
 			List<GridRow> listRowsProcTPs=gridMain.SelectedGridRows.Where(x => x.Tag!=null).ToList();

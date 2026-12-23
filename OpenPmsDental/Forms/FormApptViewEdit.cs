@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using CodeBase;
 
@@ -80,6 +81,7 @@ namespace OpenPmsDental{
 			comboClinic.ClinicNumSelected=ClinicNumInitial;
 			UpdateDisplayFilterGroup();
 			_listApptViewItems=ApptViewItems.GetWhere(x => x.ApptViewNum==ApptViewCur.ApptViewNum && !x.IsMobile);
+			Routed_KeepLoaded();
 			_listApptViewItemsDef=_listApptViewItems.FindAll(x => x.OpNum==0 && x.ProvNum==0);
 			FillOperatories();
 			_listProviders=Providers.GetDeepCopy(true);
@@ -631,6 +633,12 @@ namespace OpenPmsDental{
 				!=DialogResult.OK){
 				return;
 			}
+			if(AppointmentCalls.IsOn()) {
+				if(Routed_Delete()) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			ApptViewItems.DeleteAllForView(ApptViewCur);
 			ApptViewItems.DeleteAllForView(ApptViewCur,isMobile:true);//deleting the OD Proper view, need to also delete the mobile version of it.
 			ApptViews.Delete(ApptViewCur);
@@ -697,6 +705,12 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Scroll start time invalid.");
 					return;
 				}
+			}
+			if(AppointmentCalls.IsOn()) {
+				if(Routed_Save(widthOpMinimum,timeScroll.TimeOfDay,timeBefore.TimeOfDay,timeAfter.TimeOfDay)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			//start with a clean slate. Mobile items were made for Open Dental's hosted Mobile Web, which was removed; they are left as they are.
 			ApptViewItems.DeleteAllForView(ApptViewCur);
@@ -775,6 +789,12 @@ namespace OpenPmsDental{
 
 		private void FormApptViewEdit_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(DialogResult==DialogResult.OK) {
+				return;
+			}
+			if(AppointmentCalls.IsOn()) {
+				if(IsNew) {//a copy is stored, a new one is not
+					Routed_Delete();
+				}
 				return;
 			}
 			if(IsNew){

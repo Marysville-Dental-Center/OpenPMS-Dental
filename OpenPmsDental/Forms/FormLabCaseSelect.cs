@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using System.Linq;
 
@@ -94,7 +95,9 @@ namespace OpenPmsDental{
 				Patient patient=Patients.GetPat(PatNum);
 				labCase.ProvNum=Patients.GetProvNum(patient);
 				labCase.DateTimeCreated=MiscData.GetNowDateTime();
-				LabCases.Insert(labCase);
+				if(!AppointmentCalls.IsOn()) {//else its window's Save stores it
+					LabCases.Insert(labCase);
+				}
 				using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 				formLabCaseEdit.LabCaseCur=labCase;
 				formLabCaseEdit.IsNew=true;
@@ -115,12 +118,14 @@ namespace OpenPmsDental{
 				if(formLabCaseSelect.DialogResult!=DialogResult.OK) {
 					return;
 				}
-				if(IsPlanned) {
-					LabCases.AttachToPlannedAppt(formLabCaseSelect.ListLabCaseNumsSelected,AptNum);
-				}
-				else {
-					LabCases.AttachToAppt(formLabCaseSelect.ListLabCaseNumsSelected,AptNum);
-				}
+				AppointmentL.TrySave(this,() => {
+					if(IsPlanned) {
+						LabCases.AttachToPlannedAppt(formLabCaseSelect.ListLabCaseNumsSelected,AptNum);
+					}
+					else {
+						LabCases.AttachToAppt(formLabCaseSelect.ListLabCaseNumsSelected,AptNum);
+					}
+				});
 				FillGrid();
 			}
 		}

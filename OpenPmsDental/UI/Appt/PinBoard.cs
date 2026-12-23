@@ -1,5 +1,6 @@
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -56,6 +57,10 @@ namespace OpenPmsDental.UI {
 					if(appt.AptDateTime.Year>1880) {//date was updated since put on the pinboard
 						continue;
 					}
+					if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its entry. A closing program neither waits long nor asks: one that stays is on the Unscheduled List.
+						Routed_DeleteWhenClosing(appt.AptNum);
+						continue;
+					}
 					Appointments.Delete(appt.AptNum,true);
 					if(Security.CurUser==null){// E.g. clicking Log Off invalidates the user.
 						continue;
@@ -70,6 +75,17 @@ namespace OpenPmsDental.UI {
 				}
 			}
 			base.Dispose(disposing);
+		}
+
+		private static void Routed_DeleteWhenClosing(long aptNum) {
+			try {
+				if(Security.CurUser!=null && AppointmentCalls.IsRouted()) {
+					AppointmentSaves.Delete(new List<long> { aptNum },AppointmentDeletePlace.Pinboard);
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("MA-ROUTE-APPT: appointment "+AppointmentCalls.ToText(aptNum)+" stays on the Unscheduled List: "+ex.ToLogLine());
+			}
 		}
 		#endregion Constructor and Dispose
 
@@ -326,6 +342,16 @@ namespace OpenPmsDental.UI {
 						apt.Pattern=calcPattern;
 					}
 				}
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its procedures and the question about their fees
+				if(!AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					AppointmentSaves.ChangeProvider(apt,oldApt,AppointmentL.Ask);
+				})) {
+					return;
+				}
+				OnModuleNeedsRefresh();
+				return;
 			}
 			Appointments.Update(apt,oldApt);
 			ProcFeeHelper procFeeHelper=new ProcFeeHelper(apt.PatNum);

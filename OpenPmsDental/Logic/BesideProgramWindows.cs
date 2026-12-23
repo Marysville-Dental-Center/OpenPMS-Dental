@@ -220,7 +220,7 @@ namespace OpenPmsDental {
 		public static void ShowLabCase(PatientWindows patientWindows,Form? formMain,LabCase labCase,bool isNew,Action actionClosed,
 			List<long>? listProcCodeNums=null,Action<FormLabCaseEdit>? actionPrepare=null)
 		{
-			if(patientWindows.TryBringForward(KIND_LAB_CASE,labCase.LabCaseNum)) {
+			if(labCase.LabCaseNum!=0 && patientWindows.TryBringForward(KIND_LAB_CASE,labCase.LabCaseNum)) {//0: a new one, not stored yet
 				return;
 			}
 			Patient? patient=Patients.GetPat(labCase.PatNum);
@@ -232,7 +232,8 @@ namespace OpenPmsDental {
 			}
 			actionPrepare?.Invoke(formLabCaseEdit);//SCRIBE-6: what it opens with
 			formLabCaseEdit.FormClosed+=(sender,e) => actionClosed();
-			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formLabCaseEdit,labCase.PatNum,KIND_LAB_CASE,labCase.LabCaseNum,
+			long recordNum=labCase.LabCaseNum==0 ? patientWindows.GetRecordNumForNew() : labCase.LabCaseNum;//0: stored by its Save, through the OpenPMS API
+			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formLabCaseEdit,labCase.PatNum,KIND_LAB_CASE,recordNum,
 				Lan.g(nameof(FormLabCaseEdit),"the lab case"),patient?.GetNameLF()??"",
 				formLabCaseEdit.HasUnsavedChanges,
 				formLabCaseEdit.SaveAndClose,

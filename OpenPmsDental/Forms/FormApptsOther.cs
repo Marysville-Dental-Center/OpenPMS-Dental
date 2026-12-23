@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.UI;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.HL7;
@@ -27,6 +28,8 @@ namespace OpenPmsDental {
 		public bool IsForTask=false;
 		///<summary>After closing, this may contain aptNums of appointments that should be placed on the pinboard. Used when picking appointment for task lists or when the GoTo, Create new, or Recall buttons are pushed.</summary>
 		public List<long> ListAptNumsSelected;
+		///<summary>MA-ROUTE-APPT: what the save of a new appointment did with its place on the schedule, for the user; "" for nothing.</summary>
+		public string TextPlacement="";
 		public List<ApptOther> ListApptOthers=new List<ApptOther>();
 		public long OpNumNew;
 		///<summary>OpNum that the user clicked in the Appt module before arriving here. Pass in if IsInitialDoubleClick.</summary>
@@ -212,11 +215,15 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(IsInitialDoubleClick && AppointmentCalls.IsOn()) {
+				Routed_MakeRecallAtPlace();
+				return;
+			}
 			try{
 				appointment=AppointmentL.CreateRecallApt(_patient,listInsPlans,-1,listInsSubs,dateTimeApt);
 			}
 			catch(Exception ex) {
-				MessageBox.Show(ex.Message);
+				AppointmentL.ShowRecallRefusal(ex);
 				return;
 			}
 			DateTime datePrevious=appointment.DateTStamp;
@@ -397,18 +404,21 @@ namespace OpenPmsDental {
 				if(!AppointmentL.IsSpecialtyMismatchAllowed(_patient.PatNum,appointment.ClinicNum)) {
 					return;
 				}
-				Appointments.Insert(appointment);
+				if(!AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: else the window's save stores it
+					Appointments.Insert(appointment);
+				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum);
+			using FormApptEdit formApptEdit=AppointmentCalls.IsOn() ? new FormApptEdit(0,patient:_patient,appointmentNew:appointment) : new FormApptEdit(appointment.AptNum);
 			formApptEdit.IsNew=true;
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
+			appointment.AptNum=formApptEdit.GetAppointmentCur().AptNum;
 			ListAptNumsSelected.Add(appointment.AptNum);
 			if(IsInitialDoubleClick) {
 				_otherResult=OtherResult.CreateNew;
@@ -471,12 +481,20 @@ namespace OpenPmsDental {
 			using FormApptEdit formApptEdit=new FormApptEdit(aptNum,patNum:_patient.PatNum,useApptDrawingSettings:IsInitialDoubleClick,patient:_patient,dateTNew:DateTNew,opNumNew:OpNumNew);
 			formApptEdit.IsNew=(aptNum==0);
 			formApptEdit.IsSchedulingUnscheduledAppt(isSchedulingUnscheduled);
+			if(IsInitialDoubleClick && !isSchedulingUnscheduled && AppointmentCalls.IsOn()) {
+				formApptEdit.FuncIsPlaceFitted=x => true;//else the schedule does it after the save
+			}
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
 			Appointment appointment=formApptEdit.GetAppointmentCur();
-			if(IsInitialDoubleClick) {
+			TextPlacement=formApptEdit.TextPlacement;
+			bool isPlaced=true;
+			if(IsInitialDoubleClick && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: a new one is there already, and the patient's status was asked with its save
+				isPlaced=!isSchedulingUnscheduled || Routed_PlaceUnscheduled(appointment);
+			}
+			else if(IsInitialDoubleClick) {
 				if(isSchedulingUnscheduled) {//User double clicked in Appointment Module, intending to schedule appointment at a specific time/op/etc.
 					Appointment appointmentOld=appointment.Copy();
 					appointment.AptDateTime=DateTimeClicked;
@@ -510,7 +528,7 @@ namespace OpenPmsDental {
 				}
 			}
 			ListAptNumsSelected.Add(appointment.AptNum);
-			if(IsInitialDoubleClick) {
+			if(IsInitialDoubleClick && isPlaced) {
 				_otherResult=OtherResult.CreateNew;
 			}
 			else{

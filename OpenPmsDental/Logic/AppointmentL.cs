@@ -5,13 +5,14 @@ using System.Data;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.HL7;
 using OpenPmsDentalBusiness.UI;
 using CodeBase;
 using System.Linq;
 
 namespace OpenPmsDental{
-	public class AppointmentL {
+	public partial class AppointmentL {
 		///<summary>Used by UI when it needs a recall appointment placed on the pinboard ready to schedule.  This method creates the appointment and 
 		///attaches all appropriate procedures.  It's up to the calling class to then place the appointment on the pinboard.  If the appointment doesn't 
 		///get scheduled, it's important to delete it.  If a recallNum is not 0 or -1, then it will create an appt of that recalltype. Otherwise it will
@@ -40,6 +41,9 @@ namespace OpenPmsDental{
 			}
 			if(recall.DateScheduled.Date>DateTime.Today) {
 				throw new ApplicationException(Lan.g("AppointmentL","Recall has already been scheduled for ")+recall.DateScheduled.ToShortDateString());
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its procedures, for the pinboard
+				return CreateRecallRouted(patient,Math.Max(recallNum,0),dateAppt,0).Appointment;
 			}
 			Appointment appointment=new Appointment();
 			appointment.IsMirrored=Appointments.GetIsMirroredDefault();//25.3: new appointments take the ApptMirrorSecondary default.
@@ -125,62 +129,8 @@ namespace OpenPmsDental{
 						HistAppointments.CreateHistoryEntry(appointment.AptNum,HistAppointmentAction.Cancelled);
 					break;
 				}
-				procedureBroken.PatNum=patient.PatNum;
-				procedureBroken.ProvNum=(appointment.ProvNum);
-				if(procedureCode.ProvNumDefault>0){
-					procedureBroken.ProvNum=(procedureCode.ProvNumDefault);
-				}
-				procedureBroken.CodeNum=procedureCode.CodeNum;
-				procedureBroken.ProcDate=DateTime.Today;
-				procedureBroken.DateEntryC=DateTime.Now;
-				procedureBroken.DateTP=DateTime.Today;
-				procedureBroken.ProcStatus=ProcStat.C;
-				procedureBroken.ClinicNum=appointment.ClinicNum;
-				procedureBroken.UserNum=Security.CurUser.UserNum;
-				procedureBroken.Note=Lans.g("AppointmentEdit","Appt BROKEN for")+" ";
-				if(!string.IsNullOrWhiteSpace(appointment.ProcDescript)) {
-					procedureBroken.Note+=appointment.ProcDescript+" ";
-				}
-				procedureBroken.Note+=appointment.AptDateTime.ToString("ddd")+" "+appointment.AptDateTime.ToString();
-				procedureBroken.PlaceService=Clinics.GetPlaceService(procedureBroken.ClinicNum);
-				List<InsSub> listInsSubs=InsSubs.RefreshForFam(Patients.GetFamily(patient.PatNum));
-				List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
-				List<PatPlan> listPatPlans=PatPlans.Refresh(patient.PatNum);
-				InsPlan insPlanPrimary=null;
-				InsSub insSubPrimary=null;
-				if(listPatPlans.Count>0) {
-					insSubPrimary=InsSubs.GetSub(listPatPlans[0].InsSubNum,listInsSubs);
-					insPlanPrimary=InsPlans.GetPlan(insSubPrimary.PlanNum,listInsPlans);
-				}
-				double procFee;
-				long feeSchedNumPat;
-				bool noBillIns=InsPlanPreferences.NoBillIns(procedureCode,insPlanPrimary);
-				if(insPlanPrimary==null || noBillIns) {
-					feeSchedNumPat=FeeScheds.GetFeeSched(0,patient.FeeSched,procedureBroken.ProvNum);
-				}
-				else {//Only take into account the patient's insurance fee schedule if the D9986 procedure is not marked as NoBillIns
-					feeSchedNumPat=FeeScheds.GetFeeSched(insPlanPrimary.FeeSched,patient.FeeSched,procedureBroken.ProvNum);
-				}
-				procFee=Fees.GetAmount0(procedureBroken.CodeNum,feeSchedNumPat,procedureBroken.ClinicNum,procedureBroken.ProvNum);
-				if(insPlanPrimary!=null&&insPlanPrimary.PlanType=="p"&&!insPlanPrimary.IsMedical) {//PPO
-					double provFee=Fees.GetAmount0(procedureBroken.CodeNum,Providers.GetProv(procedureBroken.ProvNum).FeeSched,procedureBroken.ClinicNum,
-					procedureBroken.ProvNum);
-					procedureBroken.ProcFee=Math.Max(provFee,procFee);
-				}
-				else if(PrefC.GetBool(PrefName.TpPrePayIsNonRefundable) && procedureCode.ProcCode=="D9986"
-					&& BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs)>0)
-				{
-					//if there are pre-payments, non-refundable pre-payments is turned on, and the broken appointment is a missed code then auto-fill 
-					//the window with the sum of the procs for the appointment. Transfer money below after broken procedure is confirmed by the user.
-					procedureBroken.ProcFee=BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs);
-					isNonRefundable=true;
-				}
-				else {
-					procedureBroken.ProcFee=procFee;
-				}
-				if(!PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
-					procedureBroken.SiteNum=patient.SiteNum;
-				}
+				(List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<PatPlan> listPatPlans)=FillBrokenProcedure(procedureBroken,appointment,patient,procedureCode,listProcedures,
+					listPaySplitsForApptProcs,ref isNonRefundable);
 				Procedures.Insert(procedureBroken);
 				//Now make a claimproc if the patient has insurance.  We do this now for consistency because a claimproc could get created in the future.
 				List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
@@ -240,6 +190,70 @@ namespace OpenPmsDental{
 			ODEvent.Fire(ODEventType.AppointmentEdited,appointment);
 			AutomationL.Trigger(EnumAutomationTrigger.ApptBreak,null,patient.PatNum);
 			Recalls.SynchScheduledApptFull(appointment.PatNum);
+		}
+
+		///<summary>The broken procedure as the program enters it, before it is stored: completed today by the appointment's provider at the patient's fee, or at the
+		///prepayments that are not given back (isNonRefundable). Returns the patient's insurance, which its estimates need.</summary>
+		private static (List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<PatPlan> listPatPlans) FillBrokenProcedure(Procedure procedureBroken,Appointment appointment,
+			Patient patient,ProcedureCode procedureCode,List<Procedure> listProcedures,List<PaySplit> listPaySplitsForApptProcs,ref bool isNonRefundable)
+		{
+			procedureBroken.PatNum=patient.PatNum;
+			procedureBroken.ProvNum=(appointment.ProvNum);
+			if(procedureCode.ProvNumDefault>0){
+				procedureBroken.ProvNum=(procedureCode.ProvNumDefault);
+			}
+			procedureBroken.CodeNum=procedureCode.CodeNum;
+			procedureBroken.ProcDate=DateTime.Today;
+			procedureBroken.DateEntryC=DateTime.Now;
+			procedureBroken.DateTP=DateTime.Today;
+			procedureBroken.ProcStatus=ProcStat.C;
+			procedureBroken.ClinicNum=appointment.ClinicNum;
+			procedureBroken.UserNum=Security.CurUser.UserNum;
+			procedureBroken.Note=Lans.g("AppointmentEdit","Appt BROKEN for")+" ";
+			if(!string.IsNullOrWhiteSpace(appointment.ProcDescript)) {
+				procedureBroken.Note+=appointment.ProcDescript+" ";
+			}
+			procedureBroken.Note+=appointment.AptDateTime.ToString("ddd")+" "+appointment.AptDateTime.ToString();
+			procedureBroken.PlaceService=Clinics.GetPlaceService(procedureBroken.ClinicNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(Patients.GetFamily(patient.PatNum));
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<PatPlan> listPatPlans=PatPlans.Refresh(patient.PatNum);
+			InsPlan insPlanPrimary=null;
+			InsSub insSubPrimary=null;
+			if(listPatPlans.Count>0) {
+				insSubPrimary=InsSubs.GetSub(listPatPlans[0].InsSubNum,listInsSubs);
+				insPlanPrimary=InsPlans.GetPlan(insSubPrimary.PlanNum,listInsPlans);
+			}
+			double procFee;
+			long feeSchedNumPat;
+			bool noBillIns=InsPlanPreferences.NoBillIns(procedureCode,insPlanPrimary);
+			if(insPlanPrimary==null || noBillIns) {
+				feeSchedNumPat=FeeScheds.GetFeeSched(0,patient.FeeSched,procedureBroken.ProvNum);
+			}
+			else {//Only take into account the patient's insurance fee schedule if the D9986 procedure is not marked as NoBillIns
+				feeSchedNumPat=FeeScheds.GetFeeSched(insPlanPrimary.FeeSched,patient.FeeSched,procedureBroken.ProvNum);
+			}
+			procFee=Fees.GetAmount0(procedureBroken.CodeNum,feeSchedNumPat,procedureBroken.ClinicNum,procedureBroken.ProvNum);
+			if(insPlanPrimary!=null&&insPlanPrimary.PlanType=="p"&&!insPlanPrimary.IsMedical) {//PPO
+				double provFee=Fees.GetAmount0(procedureBroken.CodeNum,Providers.GetProv(procedureBroken.ProvNum).FeeSched,procedureBroken.ClinicNum,
+				procedureBroken.ProvNum);
+				procedureBroken.ProcFee=Math.Max(provFee,procFee);
+			}
+			else if(PrefC.GetBool(PrefName.TpPrePayIsNonRefundable) && procedureCode.ProcCode=="D9986"
+				&& BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs)>0)
+			{
+				//if there are pre-payments, non-refundable pre-payments is turned on, and the broken appointment is a missed code then auto-fill 
+				//the window with the sum of the procs for the appointment. Transfer money below after broken procedure is confirmed by the user.
+				procedureBroken.ProcFee=BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs);
+				isNonRefundable=true;
+			}
+			else {
+				procedureBroken.ProcFee=procFee;
+			}
+			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
+				procedureBroken.SiteNum=patient.SiteNum;
+			}
+			return (listInsSubs,listInsPlans,listPatPlans);
 		}
 
 		public static bool ValidateApptToPinboard(Appointment appointment) {
@@ -422,14 +436,23 @@ namespace OpenPmsDental{
 			appointment.Pattern=Appointments.CalculatePattern(patient,appointment.ProvNum,appointment.ProvHyg,listProcs);
 			appointment.TimeLocked=PrefC.GetBool(PrefName.AppointmentTimeIsLocked);
 			appointment.ItemOrderPlanned=itemOrder;
-			Appointments.Insert(appointment);
-			using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listPreSelectedProcNums);
+			bool isRouted=AppointmentCalls.IsOn();//MA-ROUTE-APPT: nothing is stored before the window's save, which also sets the hygienist and the patient's mark
+			if(!isRouted) {
+				Appointments.Insert(appointment);
+			}
+			using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listPreSelectedProcNums,patient:isRouted ? patient : null,
+				appointmentNew:isRouted ? appointment : null);
 			formApptEdit.IsNew=true;
 			formApptEdit.IsOpenAtScheduling=isOpenAtScheduling;
 			actionPrepare?.Invoke(formApptEdit,appointment);
 			DialogResult dialogResult=funcShow==null ? formApptEdit.ShowDialog() : funcShow(formApptEdit);
 			if(dialogResult!=DialogResult.OK){
 				return PlannedApptStatus.FillGridNeeded;
+			}
+			if(isRouted) {
+				patient.PlannedIsDone=false;
+				GlobalFormOpenDental.RefreshCurrentModule(isClinicRefresh:false);
+				return PlannedApptStatus.Success;
 			}
 			//Only set the appointment hygienist to this patient's secondary provider if one was not manually set within the edit window.
 			Appointments.SetPlannedHygienist(appointment.AptNum,patient);

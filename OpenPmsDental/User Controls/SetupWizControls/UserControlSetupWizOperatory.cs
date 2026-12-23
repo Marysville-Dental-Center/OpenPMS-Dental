@@ -127,9 +127,11 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			FormOE.ListOperatories=_listOps;
 			FormOE.ShowDialog();
 			if(FormOE.DialogResult==DialogResult.OK) {
-				Operatories.Sync(_listOps,listOld);
+				if(!AppointmentL.TrySave(this,() => Operatories.Sync(_listOps,listOld))) {
+					_listOps=listOld;
+				}
 				FillGrid();
-				DataValid.SetInvalid(InvalidType.Operatories);
+				AppointmentL.SetInvalid(InvalidType.Operatories);
 			}
 		}
 
@@ -143,9 +145,11 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			FormOE.ListOperatories=_listOps;
 			FormOE.ShowDialog();
 			if(FormOE.DialogResult==DialogResult.OK) {
-				Operatories.Sync(_listOps,listOld);
+				if(!AppointmentL.TrySave(this,() => Operatories.Sync(_listOps,listOld))) {
+					_listOps=listOld;
+				}
 				FillGrid();
-				DataValid.SetInvalid(InvalidType.Operatories);
+				AppointmentL.SetInvalid(InvalidType.Operatories);
 			}
 		}
 

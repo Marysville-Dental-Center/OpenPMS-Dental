@@ -38,7 +38,7 @@ namespace OpenPmsDental {
 		private void checkAppointmentTimeIsLocked_MouseUp(object sender,MouseEventArgs e) {
 			if(checkAppointmentTimeIsLocked.Checked) {
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to lock appointment times for all existing appointments?")){
-					Appointments.SetAptTimeLocked();
+					AppointmentL.TrySave(this,() => Appointments.SetAptTimeLocked());
 				}
 			}
 		}

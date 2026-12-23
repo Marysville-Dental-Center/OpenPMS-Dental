@@ -13,6 +13,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using CodeBase;
 
 namespace OpenPmsDental.UI{
@@ -1241,6 +1242,10 @@ namespace OpenPmsDental.UI{
 					}
 					if(pattern=="") {
 						pattern="///";
+					}
+					if(AppointmentCalls.IsOn()) {
+						Routed_Resize(apptBeforeResize,_dataRowTempAppt,pattern);
+						return;
 					}
 					Appointments.SetPattern(curApt,pattern); //Appointments S-Class handles Signalods
 					SecurityLogs.MakeLogEntry(EnumPermType.AppointmentEdit,curApt.PatNum,Appointments.AppendAuditDetail(Lan.g(this,"Appointment resized from the appointment module."),

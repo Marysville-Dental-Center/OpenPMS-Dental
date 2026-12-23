@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Softphone;
 
@@ -14,6 +15,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		public Laboratory LaboratoryCur;
+		///<summary>As it was loaded, for the OpenPMS API.</summary>
+		private Laboratory _laboratoryOld;
 		private List<LabTurnaround> _listLabTurnarounds;
 		private List<SheetDef> _listSheetDefs;
 
@@ -41,6 +44,7 @@ namespace OpenPmsDental{
 			textZip.Text=LaboratoryCur.Zip;
 			textEmail.Text=LaboratoryCur.Email;
 			textNotes.Text=LaboratoryCur.Notes;
+			_laboratoryOld=LaboratoryCur.Copy();
 			_listLabTurnarounds=LabTurnarounds.GetForLab(LaboratoryCur.LaboratoryNum);
 			comboSlip.Items.Add(Lan.g(this,"Default"));
 			comboSlip.SelectedIndex=0;
@@ -145,6 +149,16 @@ namespace OpenPmsDental{
 			LaboratoryCur.IsHidden=checkIsHidden.Checked;
 			if(comboSlip.SelectedIndex>0) {
 				LaboratoryCur.Slip=_listSheetDefs[comboSlip.SelectedIndex-1].SheetDefNum;
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its turnaround times
+				bool isSaved=AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					LabSaves.SaveLaboratory(LaboratoryCur,IsNew ? null : _laboratoryOld,_listLabTurnarounds);
+				});
+				if(isSaved) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(IsNew){
 				Laboratories.Insert(LaboratoryCur);

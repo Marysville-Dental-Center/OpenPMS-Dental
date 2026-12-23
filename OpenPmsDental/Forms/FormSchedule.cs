@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -531,6 +532,10 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			if(AppointmentCalls.IsOn()) {
+				Routed_ClearWeek(dateSelectedStart,dateSelectedEnd,listProvNums,listEmployeeNums);
+				return;
+			}
 			if(_scheduleWeekendFilter==ScheduleWeekendFilter.Weekend) {
 				//Clear sunday and saturday individually
 				Schedules.Clear(dateSelectedStart,dateSelectedStart,listProvNums,listEmployeeNums,checkPracticeNotes.Checked,checkClinicNotes.Checked,excludeHolidays:true,comboClinic.ClinicNumSelected);
@@ -680,6 +685,10 @@ namespace OpenPmsDental{
 			//it's not allowed to paste back over the same day or week.
 			if(dateSelectedStart==_dateCopyStart) {
 				MsgBox.Show(this,"Not allowed to paste back onto the same date as is on the clipboard.");
+				return;
+			}
+			if(AppointmentCalls.IsOn()) {
+				Routed_Copy(dateSelectedStart,null);
 				return;
 			}
 			Action actionCloseScheduleProgress=ODProgress.Show();
@@ -842,6 +851,12 @@ namespace OpenPmsDental{
 				dateSelectedStart=Schedules.GetDateCal(_dateFromDate,gridMain.SelectedCell.Y,selectedCol);
 				dateSelectedEnd=dateSelectedStart;
 			}
+			if(AppointmentCalls.IsOn()) {
+				actionCloseScheduleProgress?.Invoke();
+				Logger.LogToPath("",LogPath.Signals,LogPhase.End);
+				Routed_Copy(dateSelectedStart,repeatCount);
+				return;
+			}
 			List<long> listProvNums;
 			List<long> listEmployeeNums;
 			GetSelectedProvidersEmployeesAndClinic(out listProvNums,out listEmployeeNums);
@@ -979,6 +994,56 @@ namespace OpenPmsDental{
 			Logger.LogToPath("",LogPath.Signals,LogPhase.End);
 		}
 
+		#region MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.12): through the OpenPMS API
+		private ScheduleScope Routed_GetScope(List<long> listProvNums,List<long> listEmployeeNums) {
+			return new ScheduleScope(listProvNums,listEmployeeNums,comboClinic.ClinicNumSelected) { HasPracticeNotes=checkPracticeNotes.Checked,
+				HasClinicNotes=checkClinicNotes.Checked };
+		}
+
+		private void Routed_ClearWeek(DateTime dateStart,DateTime dateEnd,List<long> listProvNums,List<long> listEmployeeNums) {
+			AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				ScheduleSaves.Clear(dateStart,dateEnd,Routed_GetScope(listProvNums,listEmployeeNums),Routed_GetView());
+			});
+			FillGrid();
+		}
+
+		private ScheduleWeekView Routed_GetView() {
+			return _scheduleWeekendFilter switch {
+				ScheduleWeekendFilter.WorkWeek => ScheduleWeekView.WorkWeek,
+				ScheduleWeekendFilter.Weekend => ScheduleWeekView.Weekend,
+				_ => ScheduleWeekView.FullWeek,
+			};
+		}
+
+		///<summary>Paste (repeat null) and Repeat, in one request: the API asks what this window asks.</summary>
+		private void Routed_Copy(DateTime dateTo,int? repeat) {
+			GetSelectedProvidersEmployeesAndClinic(out List<long> listProvNums,out List<long> listEmployeeNums);
+			ScheduleCopied scheduleCopied=null;
+			Cursor=Cursors.WaitCursor;
+			bool isSaved=AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				scheduleCopied=ScheduleSaves.Copy(_dateCopyStart,_dateCopyEnd,dateTo,repeat,Routed_GetView(),Routed_GetScope(listProvNums,listEmployeeNums),checkReplace.Checked,
+					checkWarnProvOverlap.Checked,AppointmentL.Ask);
+			});
+			Cursor=Cursors.Default;
+			if(!isSaved) {
+				return;
+			}
+			if(scheduleCopied.CountHolidays>0) {
+				MessageBox.Show(scheduleCopied.CountHolidays+" "
+					+Lan.g(this,"holidays exist in the destination date range. Holidays will not be replaced and must be done manually."));
+			}
+			DateTime dateCopyStart=_dateCopyStart;
+			DateTime dateCopyEnd=_dateCopyEnd;
+			_pointClickedCell=gridMain.SelectedCell;
+			FillGrid();//clears the clipboard
+			_dateCopyStart=dateCopyStart;
+			_dateCopyEnd=dateCopyEnd;
+			textClipboard.Text=_dateCopyStart.ToShortDateString()+(_dateCopyStart==_dateCopyEnd ? "" : " - "+_dateCopyEnd.ToShortDateString());
+		}
+		#endregion MA-ROUTE-APPT
+
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_isHeadPrinted=false;
@@ -1038,7 +1103,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormSchedule_FormClosing(object sender,FormClosingEventArgs e) {
-			if(_changed){
+			if(_changed && !AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: else each change has its own entry
 				SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,"");
 			}
 		}

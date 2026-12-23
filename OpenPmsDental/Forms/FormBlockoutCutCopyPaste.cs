@@ -1,6 +1,7 @@
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental {
 	/// <summary>
@@ -69,14 +70,22 @@ namespace OpenPmsDental {
 				{ 
 					return;
 				}
-				countSkipped=Schedules.ClearBlockoutsForClinic(Clinics.ClinicNum,DateSelected,hasPermBlockouts,hasPermBlockoutsFlagged);//currently selected clinic only, works for daily or weekly
+				countSkipped=0;
+				if(!AppointmentL.TrySave(this,() =>
+					countSkipped=Schedules.ClearBlockoutsForClinic(Clinics.ClinicNum,DateSelected,hasPermBlockouts,hasPermBlockoutsFlagged)))//currently selected clinic only, works for daily or weekly
+				{
+					return;
+				}
 				LogClear(Clinics.ClinicNum,hasPermBlockouts,hasPermBlockoutsFlagged);
 			}
 			else {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Clear all blockouts for day? (This may include blockouts not shown in the current appointment view)")) {
 					return;
 				}
-				countSkipped=Schedules.ClearBlockoutsForDay(DateSelected,hasPermBlockouts,hasPermBlockoutsFlagged);//works for daily or weekly
+				countSkipped=0;
+				if(!AppointmentL.TrySave(this,() => countSkipped=Schedules.ClearBlockoutsForDay(DateSelected,hasPermBlockouts,hasPermBlockoutsFlagged))) {//works for daily or weekly
+					return;
+				}
 				LogClear(-1,hasPermBlockouts,hasPermBlockoutsFlagged);
 			}
 			if(countSkipped>0) {
@@ -88,6 +97,9 @@ namespace OpenPmsDental {
 		///<summary>25.1: one clear entry per kind of blockout the user was allowed to clear, under that kind's permission (25.4: Blockout Delete for
 		///unflagged blockouts).</summary>
 		private void LogClear(long clinicNum,bool hasPermBlockouts,bool hasPermBlockoutsFlagged) {
+			if(AppointmentCalls.IsOn()) {
+				return;//MA-ROUTE-APPT: the API entered it
+			}
 			if(hasPermBlockouts) {
 				Schedules.BlockoutLogHelper(BlockoutAction.Clear,dateTime:DateSelected,clinicNum:clinicNum,permTypeClear:EnumPermType.BlockoutDelete);
 			}

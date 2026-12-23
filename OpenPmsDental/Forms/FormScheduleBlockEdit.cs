@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -17,6 +18,8 @@ namespace OpenPmsDental{
 		private List<Def> _listDefsBlockoutCategories;
 		///<summary>25.1: the blockout type when the window opened. 0 for a new blockout.</summary>
 		private long _blockoutTypeOriginal;
+		///<summary>MA-ROUTE-APPT: the blockout as it was loaded.</summary>
+		private Schedule _scheduleOld;
 
 		///<summary>Setting clinicNum to 0 will show all operatories, otherwise only operatories for the clinic passed in will show.  
 		///If a list of defs is passed in it will fill the blockout type select box.  If no list is passed in, it will show all defs.</summary>
@@ -39,6 +42,7 @@ namespace OpenPmsDental{
 					IsNew ? BlockoutAction.Create : BlockoutAction.Edit);
 			}
 			_blockoutTypeOriginal=IsNew ? 0 : _schedule.BlockoutType;
+			_scheduleOld=_schedule.Copy();
 			//25.1: Delete follows the permission for the blockout's own type (25.4: Blockout Delete for an unflagged type).
 			if(!IsNew && !Security.IsAuthorized(BlockoutPerms.GetPermType(BlockoutAction.Delete,_schedule.BlockoutType),true)) {
 				butDelete.Enabled=false;
@@ -99,9 +103,8 @@ namespace OpenPmsDental{
 			if(IsNew){
 				DialogResult=DialogResult.Cancel; 
 			}
-			else{ 
-				Schedules.Delete(_schedule,true);
-				Schedules.BlockoutLogHelper(BlockoutAction.Delete,_schedule);
+			else if(!AppointmentL.TrySave(this,() => Schedules.DeleteBlockout(_schedule,BlockoutAction.Delete))) {
+				return;
 			}
 			DialogResult=DialogResult.Cancel;
 		}
@@ -158,6 +161,12 @@ namespace OpenPmsDental{
 				{
 					return;
 				}
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its entry
+				if(AppointmentL.TrySave(this,() => Schedules.SaveBlockout(_schedule,listOverlapSchedules,IsNew ? BlockoutAction.Create : BlockoutAction.Edit,_scheduleOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(IsNew) {
 				try {

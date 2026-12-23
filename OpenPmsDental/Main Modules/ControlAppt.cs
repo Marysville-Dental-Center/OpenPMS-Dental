@@ -12,6 +12,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.HL7;
@@ -111,12 +112,17 @@ namespace OpenPmsDental {
 			long patnum=e.Appt.PatNum;
 			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the schedule and the pinboard refresh when it closes
 				long aptNumBeside=contrApptPanel.SelectedAptNum;
-				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNumBeside,isSaved => AfterApptEditBeside(aptNumBeside,isSaved));
+				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNumBeside,isSaved => AfterApptEditBeside(aptNumBeside,isSaved),Routed_PrepareEdit);
 				return;
 			}
 			using FormApptEdit formApptEdit=new FormApptEdit(contrApptPanel.SelectedAptNum);
+			Routed_PrepareEdit(formApptEdit);
 			formApptEdit.ShowDialog();
-			if(formApptEdit.DialogResult==DialogResult.OK) {//appt already saved or deleted inside that window
+			if(formApptEdit.DialogResult==DialogResult.OK && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: fitted into its place by its save
+				Routed_ShowPlacement(contrApptPanel.SelectedAptNum);
+				ModuleSelected(patnum);
+			}
+			else if(formApptEdit.DialogResult==DialogResult.OK) {//appt already saved or deleted inside that window
 				Appointment appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
 				if(appointment!=null) {
 					Appointment appointmentOld=appointment.Copy(); //this needs to happen before TryAdjustAppointmentPattern.
@@ -141,6 +147,9 @@ namespace OpenPmsDental {
 			else if(formApptEdit.DialogResult==DialogResult.Cancel && formApptEdit.HasProcsChangedAndCancel) { //If user canceled but changed the procs on appt first
 				//Refresh the grid, don't need to check length because it didn't change.  Plus user might not want to change length.
 				ModuleSelected(patnum);
+				if(AppointmentCalls.IsOn()) {
+					return;
+				}
 				Signalods.SetInvalidAppt(formApptEdit.GetAppointmentOld());//use old here because they cancelled.  Only calling this because there is no S-Class call.
 			}
 		}
@@ -155,7 +164,10 @@ namespace OpenPmsDental {
 			if(IsDisposed) {
 				return;
 			}
-			if(isSaved) {
+			if(isSaved && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: fitted into its place by its save
+				Routed_ShowPlacement(aptNum);
+			}
+			else if(isSaved) {
 				Appointment appointment=Appointments.GetOneApt(aptNum);
 				if(appointment!=null) {
 					Appointment appointmentOld=appointment.Copy();
@@ -223,6 +235,10 @@ namespace OpenPmsDental {
 					MessageBox.Show(Lan.g(this,"Ask patient to arrive ")+_patient.AskToArriveEarly
 						+Lan.g(this," minutes early at ")+dateTimeAskedToArrive.ToShortTimeString()+".");
 				}
+				if(AppointmentCalls.IsOn()) {
+					Routed_NewPatientAppt(operatory,e.DateT,dateTimeAskedToArrive);
+					return;
+				}
 				appointment=Appointments.CreateNewAppointment(_patient,operatory,e.DateT,dateTimeAskedToArrive,null,contrApptPanel.ListSchedules);
 				//New patient. Set to prospective if operatory is set to set prospective.
 				if(operatory.SetProspective) {
@@ -275,6 +291,13 @@ namespace OpenPmsDental {
 					formApptsOther.MakeAppointment();
 					if(formApptsOther.ListAptNumsSelected.Count>0) {
 						contrApptPanel.SelectedAptNum=formApptsOther.ListAptNumsSelected[0];
+					}
+					if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: fitted into its place by its save
+						_textPlacement=formApptsOther.TextPlacement;
+						Routed_ShowPlacement(contrApptPanel.SelectedAptNum);
+						RefreshPeriod();
+						RefreshModuleScreenButtonsRight();
+						return;
 					}
 					appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
 					isUpdateAppt=true;
@@ -443,6 +466,10 @@ namespace OpenPmsDental {
 		private void contrApptPanel_ApptMoved(object sender,UI.ApptMovedEventArgs e) {
 			Appointment appointment=e.Appt;
 			Appointment appointmentOld=e.ApptOld;
+			if(AppointmentCalls.IsOn()) {
+				Routed_ApptMoved(appointment,appointmentOld);
+				return;
+			}
 			List<Procedure> listProceduresOld=Procedures.GetProcsForSingle(appointment.AptNum,false);//get the procedures on the appointment before they are updated
 			if(!MoveAppointment(appointment,appointmentOld)) {//This does a lot.  Many nested calls, including to SetProvidersInAppointment.
 				RefreshPeriod();//Refused or cancelled: nothing was moved, so its procedures stay as they are. Show what the schedule holds now.
@@ -978,6 +1005,10 @@ namespace OpenPmsDental {
 			}
 			//This hook is specifically called after we know a valid appointment has been identified.
 			Plugins.HookAddCode(this, "ContrAppt.OnBreak_Click_validation_end",appointment);
+			if(AppointmentCalls.IsOn()) {
+				Routed_Break(appointment,patient,procedureCode,apptBreakSelection);
+				return;
+			}
 			AppointmentL.BreakApptHelper(appointment,patient,procedureCode);
 			if(hasBrokenProcs) {//FormApptBreak was shown and user made a selection
 				switch(apptBreakSelection) {
@@ -1125,6 +1156,10 @@ namespace OpenPmsDental {
 			if(AppointmentL.DoPreventChangesToCompletedAppt(appointment,PreventChangesApptAction.Delete)) {
 				return;
 			}
+			if(AppointmentCalls.IsOn()) {
+				Routed_Delete(appointment,dataRow,showPrompt);
+				return;
+			}
 			if(appointment.AptStatus == ApptStatus.PtNote | appointment.AptStatus == ApptStatus.PtNoteCompleted) {
 				if(showPrompt && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Patient Note?")) {
 					return;
@@ -1246,6 +1281,10 @@ namespace OpenPmsDental {
 				return;
 			}	
 			Patient patient=Patients.GetPat(appointment.PatNum);
+			if(AppointmentCalls.IsOn()) {
+				Routed_Unschedule(appointment,patient);
+				return;
+			}
 			if(!DoApptBreakRequired(appointment,patient)) {
 				return;
 			}
@@ -1271,8 +1310,11 @@ namespace OpenPmsDental {
 			}
 			Appointment appointmentOld=appointment.Copy();
 			long newStatus=Defs.GetDefsForCategory(DefCat.ApptConfirmed,true)[listConfirmed.IndexFromPoint(e.X,e.Y)].DefNum;
-			Appointments.SetConfirmed(appointment,newStatus);//Appointments S-Class handles Signalods
-			if(newStatus!=appointmentOld.Confirmed) {
+			if(!AppointmentL.TrySave(this,() => Appointments.SetConfirmed(appointment,newStatus))) {//Appointments S-Class handles Signalods
+				RefreshPeriod();
+				return;
+			}
+			if(newStatus!=appointmentOld.Confirmed && !AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: else the API writes the entry
 				//Log confirmation status changes.
 				SecurityLogs.MakeLogEntry(EnumPermType.ApptConfirmStatusEdit,appointment.PatNum,Lan.g(this,"Appointment confirmation status changed from")+" "
 					+Defs.GetName(DefCat.ApptConfirmed,appointmentOld.Confirmed)+" "+Lan.g(this,"to")+" "+Defs.GetName(DefCat.ApptConfirmed,newStatus)
@@ -1426,7 +1468,7 @@ namespace OpenPmsDental {
 						//don't do anything to db.  Appt removed from pinboard above, and Refresh will happen below.
 					}
 					else{
-						Appointments.Delete(aptNum,true);
+						Routed_DeleteFromPinboard(aptNum,AppointmentDeletePlace.Pinboard);
 					}
 				}
 				else {//was actually on the unscheduled list
@@ -1441,7 +1483,7 @@ namespace OpenPmsDental {
 			}
 			else {//Not sure when this would apply, since new appts start out as unsched.  Maybe patient notes?  Leave it just in case.
 				//this gets rid of new appointments that never made it off the pinboard
-				Appointments.Delete(aptNum,true);
+				Routed_DeleteFromPinboard(aptNum,AppointmentDeletePlace.Schedule);
 			}
 			pinBoard.ClearAt(idx);
 			if(pinBoard.ListPinBoardItems.Count>0) {
@@ -1490,6 +1532,12 @@ namespace OpenPmsDental {
 			}
 			//This hook is specifically called after we know a valid appointment has been identified.
 			Plugins.HookAddCode(this, "ContrAppt.pinBoard_MouseUp_validation_end",appointment);//hook name is historical
+			if(AppointmentCalls.IsOn() && !AppointmentL.IsWhereShown(this,appointment,e.DataRowAppt,isStatusCompared:false)) {
+				pinBoard.ClearAt(pinBoard.SelectedIndex);
+				pinBoard_ApptMovedFromPinboard_Cleanup();
+				RefreshPeriod();
+				return;
+			}
 			Appointment appointmentOld=appointment.Copy();
 			RefreshModuleDataPatient(appointment.PatNum);//This is to change _patCur.
 			GlobalFormOpenDental.PatientSelected(_patient,true,false);//especially to change name showing in title bar
@@ -1607,6 +1655,10 @@ namespace OpenPmsDental {
 				}
 				#endregion Provider Term Date Check
 				#endregion Update Appt's ProvNum, ProvHyg, IsHygiene, Pattern
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: the other checks and questions are the API's, before it writes anything
+				Routed_DropFromPinboard(e.DataRowAppt,appointment,appointmentOld);
+				return;
 			}
 			//Prevent double-booking, of the provider and with the length the appointment has now
 			if(IsDoubleBooked(appointment)) {
@@ -1900,7 +1952,9 @@ namespace OpenPmsDental {
 			using FormScheduleDayEdit formScheduleDayEdit=new FormScheduleDayEdit(contrApptPanel.DateSelected,Clinics.ClinicNum);
 			formScheduleDayEdit.ShowOkSchedule=true;
 			formScheduleDayEdit.ShowDialog();
-			SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,"");
+			if(!AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: else what was saved has its entry
+				SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,"");
+			}
 			RefreshPeriod();
 			if(formScheduleDayEdit.GotoScheduleOnClose) {
 				using FormSchedule formSchedule = new FormSchedule();
@@ -2025,7 +2079,7 @@ namespace OpenPmsDental {
 		#endregion Methods - Event Handlers LR Tabs
 
 		#region Methods - Event Handlers Menu Popup
-		private Appointment BreakApptHelper(object sender,bool suppressModuleSelected=false) {
+		private Appointment BreakApptHelper(object sender,bool suppressModuleSelected=false,ApptBreakSelection apptBreakSelection=ApptBreakSelection.None) {
 			ToolStripMenuItem menuItem=(ToolStripMenuItem)sender;
 			ToolStripItem menuItemParent=menuItem.OwnerItem;
 			Appointment appointment=Appointments.GetOneApt((long)menuItemParent.Tag);//Refresh since they could of waited to interact with menu.
@@ -2048,7 +2102,15 @@ namespace OpenPmsDental {
 			}
 			ProcedureCode procedureCode=(ProcedureCode)menuItem.Tag;
 			Patient patient=Patients.GetPat(appointment.PatNum);
-			AppointmentL.BreakApptHelper(appointment,patient,procedureCode);
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with where it goes, in one save
+				if(!AppointmentL.BreakRouted(appointment,patient,procedureCode,Routed_GetThen(appointment,apptBreakSelection))) {
+					ModuleSelected(patient.PatNum);
+					return null;
+				}
+			}
+			else {
+				AppointmentL.BreakApptHelper(appointment,patient,procedureCode);
+			}
 			if(!suppressModuleSelected) {
 				ModuleSelected(patient.PatNum);
 			}
@@ -2112,14 +2174,20 @@ namespace OpenPmsDental {
 		}
 
 		private void menuBreakToPin_Click(object sender,EventArgs e) {
-			Appointment appointment=BreakApptHelper(sender);
+			Appointment appointment=BreakApptHelper(sender,apptBreakSelection:ApptBreakSelection.Pinboard);
 			if(appointment!=null && AppointmentL.ValidateApptToPinboard(appointment)) {
 				AppointmentL.CopyAptToPinboardHelper(appointment);
 			}
 		}
 
 		private void menuBreakToUnsched_Click(object sender,EventArgs e) {
-			Appointment appointment=BreakApptHelper(sender,true);
+			Appointment appointment=BreakApptHelper(sender,true,ApptBreakSelection.Unsched);
+			if(AppointmentCalls.IsOn()) {//it is there already, with the break
+				if(appointment!=null) {
+					ModuleSelected(appointment.PatNum);
+				}
+				return;
+			}
 			if(appointment!=null && AppointmentL.ValidateApptUnsched(appointment)) {
 				AppointmentL.SetApptUnschedHelper(appointment);
 				ModuleSelected(appointment.PatNum);
@@ -2225,9 +2293,9 @@ namespace OpenPmsDental {
 					bool wasTextSent=GlobalFormOpenDental.SendTextMessage(patient.PatNum,message);
 					if(wasTextSent) {
 						long newStatus=PrefC.GetLong(PrefName.ConfirmStatusTextMessaged);
-						Appointments.SetConfirmed(appointment,newStatus);
+						AppointmentL.TrySave(this,() => Appointments.SetConfirmed(appointment,newStatus,AppointmentConfirmPlace.ScheduleMessage));
 						appointment.Confirmed=newStatus; //SetConfirmed doesn't set the appt status in memory
-						if(appointment.Confirmed!=aptOld.Confirmed) { 
+						if(appointment.Confirmed!=aptOld.Confirmed && !AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: else the API writes the entry
 							SecurityLogs.MakeLogEntry(EnumPermType.ApptConfirmStatusEdit,appointment.PatNum,Lans.g(this,"Appointment confirmation status changed from")+" "
 								+Defs.GetName(DefCat.ApptConfirmed,aptOld.Confirmed)+" "+Lans.g(this,"to")+" "+Defs.GetName(DefCat.ApptConfirmed,appointment.Confirmed)
 								+" "+Lans.g(this,"from the appointment module")+".",appointment.AptNum,aptOld.DateTStamp);
@@ -2266,6 +2334,7 @@ namespace OpenPmsDental {
 			if(schedule!=null && MsgBox.Show(this,MsgBoxButtons.OKCancel,"This could cause messages to not be sent.  Are you sure?"
 				,MenuItemNames.DeleteWebSchedAsapBlockout))
 			{
+				using IDisposable keptDirect=AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: no operation deletes a block of this kind, which nothing makes any more
 				Schedules.Delete(schedule,true);
 				Schedules.BlockoutLogHelper(BlockoutAction.Delete,schedule);
 				RefreshPeriodSchedules();
@@ -2304,6 +2373,10 @@ namespace OpenPmsDental {
 
 		///<summary>Writes one clear entry per kind of blockout the user was allowed to clear, then says how many blockouts were left in place.</summary>
 		private void LogBlockoutClearAndReport(DateTime date,long opNum,long clinicNum,bool hasPermBlockouts,bool hasPermBlockoutsFlagged,int countSkipped) {
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: the API entered it
+				hasPermBlockouts=false;
+				hasPermBlockoutsFlagged=false;
+			}
 			if(hasPermBlockouts) {
 				Schedules.BlockoutLogHelper(BlockoutAction.Clear,dateTime:date,opNum:opNum,clinicNum:clinicNum,permTypeClear:EnumPermType.BlockoutDelete);
 			}
@@ -2356,7 +2429,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			Operatory operatory=Operatories.GetOperatory(_opNumClickedBlockout);
-			int countSkipped=Schedules.ClearBlockoutsForClinic(operatory.ClinicNum,_dateTimeClickedBlockout.Date,hasPermBlockouts,hasPermBlockoutsFlagged);
+			int countSkipped=0;
+			if(!AppointmentL.TrySave(this,() =>
+				countSkipped=Schedules.ClearBlockoutsForClinic(operatory.ClinicNum,_dateTimeClickedBlockout.Date,hasPermBlockouts,hasPermBlockoutsFlagged)))
+			{
+				return;
+			}
 			LogBlockoutClearAndReport(_dateTimeClickedBlockout.Date,0,operatory.ClinicNum,hasPermBlockouts,hasPermBlockoutsFlagged,countSkipped);
 			RefreshPeriodSchedules();
 		}
@@ -2371,7 +2449,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Clear all blockouts for day? (This may include blockouts not shown in the current appointment view)")) {
 				return;
 			}
-			int countSkipped=Schedules.ClearBlockoutsForDay(_dateTimeClickedBlockout.Date,hasPermBlockouts,hasPermBlockoutsFlagged);
+			int countSkipped=0;
+			if(!AppointmentL.TrySave(this,() => countSkipped=Schedules.ClearBlockoutsForDay(_dateTimeClickedBlockout.Date,hasPermBlockouts,hasPermBlockoutsFlagged))) {
+				return;
+			}
 			LogBlockoutClearAndReport(_dateTimeClickedBlockout.Date,0,-1,hasPermBlockouts,hasPermBlockoutsFlagged,countSkipped);
 			RefreshPeriodSchedules();
 		}
@@ -2383,7 +2464,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Clear all blockouts for day in this operatory?")) {
 				return;
 			}
-			int countSkipped=Schedules.ClearBlockoutsForOp(_opNumClickedBlockout,_dateTimeClickedBlockout.Date,hasPermBlockouts,hasPermBlockoutsFlagged);
+			int countSkipped=0;
+			if(!AppointmentL.TrySave(this,() =>
+				countSkipped=Schedules.ClearBlockoutsForOp(_opNumClickedBlockout,_dateTimeClickedBlockout.Date,hasPermBlockouts,hasPermBlockoutsFlagged)))
+			{
+				return;
+			}
 			LogBlockoutClearAndReport(_dateTimeClickedBlockout.Date,_opNumClickedBlockout,-1,hasPermBlockouts,hasPermBlockoutsFlagged,countSkipped);
 			RefreshPeriodSchedules();
 		}
@@ -2398,8 +2484,16 @@ namespace OpenPmsDental {
 			if(!IsAuthorizedForBlockoutType(BlockoutAction.Copy,schedule.BlockoutType)) {//25.1; 25.4: Blockout Add for an unflagged type.
 				return;
 			}
+			if(AppointmentCalls.IsOn() && !AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				ScheduleSaves.LogBlockoutCopied(schedule.ScheduleNum);
+			})) {
+				return;
+			}
 			_scheduleBlockoutClipboard=schedule.Copy();
-			Schedules.BlockoutLogHelper(BlockoutAction.Copy,schedule);//25.1: copies are audited too.
+			if(!AppointmentCalls.IsOn()) {
+				Schedules.BlockoutLogHelper(BlockoutAction.Copy,schedule);//25.1: copies are audited too.
+			}
 		}
 
 		private void menuBlockCut_Click(object sender,EventArgs e) {
@@ -2412,9 +2506,11 @@ namespace OpenPmsDental {
 			if(!IsAuthorizedForBlockoutType(BlockoutAction.Cut,schedule.BlockoutType)) {//25.1; 25.4: Blockout Delete for an unflagged type.
 				return;
 			}
+			Schedule scheduleBlockoutClipboard=_scheduleBlockoutClipboard;
 			_scheduleBlockoutClipboard=schedule.Copy();
-			Schedules.Delete(schedule,true);
-			Schedules.BlockoutLogHelper(BlockoutAction.Cut,schedule);
+			if(!AppointmentL.TrySave(this,() => Schedules.DeleteBlockout(schedule,BlockoutAction.Cut))) {
+				_scheduleBlockoutClipboard=scheduleBlockoutClipboard;//nothing was cut
+			}
 			RefreshPeriodSchedules();
 		}
 
@@ -2447,8 +2543,7 @@ namespace OpenPmsDental {
 			if(!IsAuthorizedForBlockoutType(BlockoutAction.Delete,schedule.BlockoutType)) {//25.1; 25.4: Blockout Delete for an unflagged type.
 				return;
 			}
-			Schedules.Delete(schedule,true);
-			Schedules.BlockoutLogHelper(BlockoutAction.Delete,schedule);
+			AppointmentL.TrySave(this,() => Schedules.DeleteBlockout(schedule,BlockoutAction.Delete));
 			RefreshPeriodSchedules();
 		}
 
@@ -2501,8 +2596,12 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			Schedules.SaveBlockout(schedule,listSchedulesOverlap);
-			Schedules.BlockoutLogHelper(BlockoutAction.Paste,schedule);
+			AppointmentL.TrySave(this,() => {
+				Schedules.SaveBlockout(schedule,listSchedulesOverlap,BlockoutAction.Paste);
+				if(!AppointmentCalls.IsOn()) {
+					Schedules.BlockoutLogHelper(BlockoutAction.Paste,schedule);
+				}
+			});
 			RefreshPeriodSchedules();
 		}
 
@@ -2971,7 +3070,8 @@ namespace OpenPmsDental {
 			formApptsOther.DateTNew=dateTime;
 			formApptsOther.OpNumNew=opNum;
 			formApptsOther.ShowDialog();
-			ProcessOtherDlg(formApptsOther.GetOtherResult(),formApptsOther.PatNumSelected,formApptsOther.StringDateJumpTo,formApptsOther.ListAptNumsSelected.ToArray());
+			ProcessOtherDlg(formApptsOther.GetOtherResult(),formApptsOther.PatNumSelected,formApptsOther.StringDateJumpTo,formApptsOther.ListAptNumsSelected.ToArray(),
+				textPlacement:formApptsOther.TextPlacement);
 		}
 
 		///<summary>Displays the Other Appointments for the current patient, then refreshes screen as needed.  initialClick specifies whether the user doubleclicked on a blank time to get to this dialog.</summary>
@@ -2985,7 +3085,8 @@ namespace OpenPmsDental {
 			formApptsOther.DateTimeClicked=contrApptPanel.DateTimeClicked;
 			formApptsOther.OpNumClicked=contrApptPanel.OpNumClicked;
 			formApptsOther.ShowDialog();
-			ProcessOtherDlg(formApptsOther.GetOtherResult(),formApptsOther.PatNumSelected,formApptsOther.StringDateJumpTo,formApptsOther.ListAptNumsSelected.ToArray(),formApptsOther.ListAptViewJumpTos);
+			ProcessOtherDlg(formApptsOther.GetOtherResult(),formApptsOther.PatNumSelected,formApptsOther.StringDateJumpTo,formApptsOther.ListAptNumsSelected.ToArray(),formApptsOther.ListAptViewJumpTos,
+				formApptsOther.TextPlacement);
 		}
 
 		///<summary>The key press from the main form is passed down to this module.  This is guaranteed to be between the keys of F1 and F12.</summary>
@@ -3743,7 +3844,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Already ASAP");
 				return;
 			}
-			Appointments.SetPriority(appointment,ApptPriority.ASAP);
+			if(!AppointmentL.TrySave(this,() => Appointments.SetPriority(appointment,ApptPriority.ASAP))) {
+				return;
+			}
 			MsgBox.Show(this,"Done");
 			Plugins.HookAddCode(this,"ContrAppt.OnASAP_Click_end",appointment,_patient);
 		}
@@ -3811,6 +3914,10 @@ namespace OpenPmsDental {
 		///<summary>Helper function for users who have BrokenApptRequiredOnMove enabled. Pref forces the user to pick whether the appt was missed or
 		///cancelled before moving, deleting, copying to pinboard or sending to the unsched list.</summary>
 		private bool DoApptBreakRequired(Appointment appointment,Patient patient=null) {
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: for the pinboard; an unschedule and a delete break it in their own save
+				return appointment==null || (AppointmentL.AskBreakRequired(appointment,patient,out AppointmentBreak appointmentBreak)
+					&& (appointmentBreak==null || AppointmentL.BreakRouted(appointment,patient??Patients.GetPat(appointment.PatNum),null,"Pinboard",appointmentBreak)));
+			}
 			if(PrefC.GetBool(PrefName.BrokenApptRequiredOnMove) && appointment.AptStatus==ApptStatus.Scheduled) {
 				FrmApptBreakRequired frmApptBreakRequiredForce=new FrmApptBreakRequired();
 				frmApptBreakRequiredForce.ShowDialog();
@@ -4052,6 +4159,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(message);
 				return false;
 			}
+			using IDisposable keptDirect=AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: updateOperatoryAppointmentProviders is not served before the area's second round
 			int countSkipped=0;
 			for(int i=0;i<listAppts.Count;i++) {
 				Appointment appointment=listAppts[i];
@@ -4085,6 +4193,7 @@ namespace OpenPmsDental {
 			patient=Patients.GetPat(appointment.PatNum);
 			Appointment appointmentToBreak=null;
 			ProcedureCode procedureCodeBroken=null;
+			bool isBrokenMissed=false;
 			if(!isOpUpdate && appointment.AptDateTime.Date!=appointmentOld.AptDateTime.Date) {
 				//Not moving a list of appointments, and the appointment is moving across days. Check if we need to force an appt break.
 				if(PrefC.GetBool(PrefName.BrokenApptRequiredOnMove) && appointment.AptStatus==ApptStatus.Scheduled) {
@@ -4096,6 +4205,7 @@ namespace OpenPmsDental {
 					//It is broken below, once nothing can refuse the move any more, and as it was: at the date and time it is moved away from.
 					appointmentToBreak=appointmentOld.Copy();
 					procedureCodeBroken=frmApptBreakRequiredForce.ProcedureCodeBrokenSelected;
+					isBrokenMissed=frmApptBreakRequiredForce.IsMissed;
 					//The in memory object MUST have the status it will be broken with, for logic that will run later on down the line.
 					appointment.AptStatus=ApptStatus.Broken;
 				}
@@ -4209,6 +4319,9 @@ namespace OpenPmsDental {
 				}
 				#endregion Provider Term Date Check
 				#endregion Update Appt's ProvNum, ProvHyg, IsHygiene, Pattern
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: the other checks and questions are the API's, before it writes anything
+				return Routed_Move(appointment,appointmentOld,patient,appointmentToBreak,procedureCodeBroken,isBrokenMissed);
 			}
 			if(!isOpUpdate) {
 				//Prevent double-booking, of the provider and with the length the appointment gets here
@@ -4490,7 +4603,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Processes the OtherResult from a call to FormApptsOther.</summary>
-		private void ProcessOtherDlg(OtherResult otherResult,long patNum,string strDateJumpTo,long[] aptNumArray,List<long> listApptViewNums=null) {
+		private void ProcessOtherDlg(OtherResult otherResult,long patNum,string strDateJumpTo,long[] aptNumArray,List<long> listApptViewNums=null,string textPlacement="") {
 			if(otherResult==OtherResult.Cancel) {
 				return;
 			}
@@ -4532,6 +4645,12 @@ namespace OpenPmsDental {
 					Appointment appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
 					if(appointment==null) {//apt has been deleted
 						return;
+					}
+					if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: fitted into its place by its save
+						_textPlacement=textPlacement;
+						Routed_ShowPlacement(appointment.AptNum);
+						RefreshPeriod();
+						break;
 					}
 					Appointment appointmentOld=appointment.Copy();
 					if(!HasValidStartTime(appointment)) {

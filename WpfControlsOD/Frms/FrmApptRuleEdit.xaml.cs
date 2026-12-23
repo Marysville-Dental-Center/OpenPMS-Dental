@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public bool IsNew;
 		private AppointmentRule _appointmentRule;
+		///<summary>As the list had it, for the OpenPMS API.</summary>
+		private readonly AppointmentRule _appointmentRuleOld;
 
 		///<summary></summary>
 		public FrmApptRuleEdit(AppointmentRule appointmentRule)
@@ -24,6 +26,7 @@ namespace OpenPmsDental {
 			// Required for Windows Form Designer support
 			//
 			_appointmentRule=appointmentRule.Clone();
+			_appointmentRuleOld=appointmentRule.Clone();
 			InitializeComponent();
 			Load+=FrmApptRuleEdit_Load;
 			PreviewKeyDown+=FrmApptRuleEdit_PreviewKeyDown;
@@ -51,7 +54,9 @@ namespace OpenPmsDental {
 				IsDialogOK=false;
 				return;
 			}
-			AppointmentRules.Delete(_appointmentRule);
+			if(!SetupListsL.TrySave(() => AppointmentRules.Delete(_appointmentRule))) {
+				return;
+			}
 			IsDialogOK=true;
 		}
 
@@ -70,11 +75,16 @@ namespace OpenPmsDental {
 			_appointmentRule.CodeStart=textCodeStart.Text;
 			_appointmentRule.CodeEnd=textCodeEnd.Text;
 			_appointmentRule.IsEnabled=checkIsEnabled.Checked.Value;
-			if(IsNew){
-				AppointmentRules.Insert(_appointmentRule);
-			}
-			else{
-				AppointmentRules.Update(_appointmentRule);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(IsNew){
+					AppointmentRules.Insert(_appointmentRule);
+				}
+				else{
+					AppointmentRules.Update(_appointmentRule,_appointmentRuleOld);
+				}
+			});
+			if(!isSaved) {
+				return;
 			}
 			IsDialogOK=true;
 		}

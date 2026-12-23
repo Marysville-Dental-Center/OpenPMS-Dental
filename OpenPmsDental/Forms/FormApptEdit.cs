@@ -11,6 +11,7 @@ using MigraDoc.DocumentObjectModel;
 using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.HL7;
 using OpenPmsDentalBusiness.UI;
 using PdfSharp.Pdf;
@@ -94,9 +95,10 @@ namespace OpenPmsDental{
 		#region Constructor
 		///<summary>When aptNum is 0, make sure to set a valid patNum because a new appointment will be created/inserted on OK click.
 		///Set useApptDrawingSettings to true if the user double clicked on the appointment schedule in order to make a new appointment.
-		///listPreSelectedProcNums is used to preselect procs in the grid without pre-altering the procs properties, such as AptNum/PlannedAptNum</summary>
+		///listPreSelectedProcNums is used to preselect procs in the grid without pre-altering the procs properties, such as AptNum/PlannedAptNum.
+		///appointmentNew: MA-ROUTE-APPT, a new appointment of patient's that the caller made and nothing has stored (aptNum 0): this window's save stores it.</summary>
 		public FormApptEdit(long aptNum,long patNum = 0,bool useApptDrawingSettings = false,Patient patient = null,
-			List<long> listProcNumsPreSelected = null,DateTime? dateTNew = null,long? opNumNew = null) 
+			List<long> listProcNumsPreSelected = null,DateTime? dateTNew = null,long? opNumNew = null,Appointment appointmentNew = null) 
 			{
 			//
 			// Required for Windows Form Designer support
@@ -119,7 +121,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				//not really needed, but makes it more obvious that these two parameters are not null
-				_appointment=AppointmentL.MakeNewAppointment(patientCur,useApptDrawingSettings,dateTNew,opNumNew);
+				_appointment=appointmentNew??AppointmentL.MakeNewAppointment(patientCur,useApptDrawingSettings,dateTNew,opNumNew);
 			}
 			else {
 				_appointment=Appointments.GetOneApt(aptNum);//We need this query to get the PatNum for the appointment.
@@ -172,6 +174,7 @@ namespace OpenPmsDental{
 			}
 			_appointmentOld=_appointment.Copy();
 			BesideProgram_KeepPlace();//FB-2d-3: the save-time check of an appointment moved elsewhere
+			Routed_KeepStored();//MA-ROUTE-APPT
 			if(IsNew) {
 				if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) { //Should have been checked before appointment was inserted into DB and this form was loaded.  Left here just in case.
 					DialogResult=DialogResult.Cancel;
@@ -702,12 +705,14 @@ namespace OpenPmsDental{
 				if(formLabCaseSelect.DialogResult!=DialogResult.OK) {
 					return;
 				}
-				if(_isPlanned) {
-					LabCases.AttachToPlannedAppt(formLabCaseSelect.ListLabCaseNumsSelected,_appointment.AptNum);
-				}
-				else {
-					LabCases.AttachToAppt(formLabCaseSelect.ListLabCaseNumsSelected,_appointment.AptNum);
-				}
+				AppointmentL.TrySave(this,() => {
+					if(_isPlanned) {
+						LabCases.AttachToPlannedAppt(formLabCaseSelect.ListLabCaseNumsSelected,_appointment.AptNum);
+					}
+					else {
+						LabCases.AttachToAppt(formLabCaseSelect.ListLabCaseNumsSelected,_appointment.AptNum);
+					}
+				});
 			}
 			else {
 				using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect();
@@ -841,6 +846,10 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			if(AppointmentCalls.IsOn()) {
+				Routed_DeleteProcs(listProceduresSelected,wasPrompted);
+				return;
+			}
 			int skipped=0;
 			int skippedSecurity=0;
 			int skippedLinkedToOrthoCase=0;
@@ -957,6 +966,10 @@ namespace OpenPmsDental{
 				new List<long>(){comboProv.GetSelectedProvNum()},_patient.PriProv,_patient.SecProv,_patient.FeeSched,_listInsPlans,new List<long>(){_appointment.ClinicNum},
 				new List<Appointment>(){_appointment},listSubstitutionLinks,discountPlanNum);
 			Procedure procedure=Procedures.ConstructProcedureForAppt(formProcCodes.CodeNumSelected,_appointment,_patient,_listPatPlans,_listInsPlans,_listInsSubs,listFees);
+			if(AppointmentCalls.IsOn()) {
+				Routed_AddProc(procedure);
+				return;
+			}
 			procedure.ProcStatus=ProcStat.D;
 			Procedures.Insert(procedure);
 			procedure.ProcStatus=ProcStat.TP;
@@ -1122,7 +1135,7 @@ namespace OpenPmsDental{
 			//Instead, we will fix it here.
 			procedure.AptNum=_appointment.AptNum;
 			Procedure procedureinGrid=_listProceduresForAppointment.Find(x => x.ProcNum==procedure.ProcNum);
-			if(procedureinGrid!=null) {//procedureinGrid will be null if the procedure was deleted, so no need to update
+			if(procedureinGrid!=null && !AppointmentCalls.IsOn()) {//procedureinGrid will be null if the procedure was deleted, so no need to update. MA-ROUTE-APPT: this window's save attaches it
 				Procedures.Update(procedure,procedureinGrid);
 			}
 			//The next 3 lines are a duplicate of a section in butDeleteProc to handle deleted procedures.
@@ -1592,6 +1605,7 @@ namespace OpenPmsDental{
 						+":\r\n"+frequencyConflicts+"\r\n"+Lan.g(this,"Do you want to continue?"),"",MessageBoxButtons.YesNo)==DialogResult.No) {
 						return false;
 					}
+					Routed_KeepYes(AppointmentAnswer.Frequency,frequencyConflicts!="");
 				}
 				else {
 					try {
@@ -1606,6 +1620,7 @@ namespace OpenPmsDental{
 						+":\r\n"+frequencyConflicts+"\r\n"+Lan.g(this,"Do you want to continue?"),"",MessageBoxButtons.YesNo)==DialogResult.No) {
 						return false;
 					}
+					Routed_KeepYes(AppointmentAnswer.Frequency,frequencyConflicts!="");
 				}
 			}
 			return true;
@@ -1798,6 +1813,9 @@ namespace OpenPmsDental{
 					//Attach procs to this appointment in memory only so that Cancel button still works.
 					listNumsSelected.AddRange(listProcedures.Where(x => x.ProcStatus==ProcStat.C && x.ProcDate.Date==_appointment.AptDateTime.Date).Select(x => x.ProcNum));
 				}
+			}
+			else if(_isOnLoad && AppointmentCalls.IsOn() && _listProcNumsPreSelected!=null) {//MA-ROUTE-APPT: a new one is not stored, so nothing is attached to it yet
+				listNumsSelected.AddRange(_listProcNumsPreSelected.FindAll(x => listProcedures.Any(y => y.ProcNum==x)));
 			}
 			else {//Filling the grid later on.
 				listNumsSelected.AddRange(gridProc.SelectedIndices.OfType<int>().Select(x => ((Procedure)gridProc.ListGridRows[x].Tag).ProcNum));
@@ -2178,6 +2196,10 @@ namespace OpenPmsDental{
 			if(DoPreventCompletedApptChange(PreventChangesApptAction.Delete)) {
 				return;
 			}
+			if(AppointmentCalls.IsOn()) {
+				Routed_Delete(isSkipDeletePrompt);
+				return;
+			}
 			DateTime datePrevious=_appointment.DateTStamp;
 			if(_appointment.AptStatus==ApptStatus.PtNote || _appointment.AptStatus==ApptStatus.PtNoteCompleted) {
 				if(!isSkipDeletePrompt && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Patient Note?")) {
@@ -2320,6 +2342,7 @@ namespace OpenPmsDental{
 		///<summary>Validates and saves appointment and procedure information to DB.</summary>
 		private bool UpdateListAndDB(bool isClosing = true,bool doCreateSecLog = false,bool doInsertHL7 = false) {
 			DateTime datePrevious=_appointment.DateTStamp;
+			_dictAnswers.Clear();
 			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);//We need to refresh so we can check for concurrency issues.
 			FillProcedures();//This refills the tags in the grid so we can use the tags below.  Will also show concurrent changes by other users.
 			if(comboApptType.SelectedIndex>0) {
@@ -2357,15 +2380,16 @@ namespace OpenPmsDental{
 				bool deleteApts=MsgBox.Show(this, MsgBoxButtons.YesNo,Appointments.PROMPT_ListAptsToDelete);
 				if(deleteApts) 
 				{ 
+					_dictAnswers[AppointmentAnswer.AppointmentsDeleted]=AppointmentAnswer.Yes;
 					return Security.IsAuthorized(EnumPermType.AppointmentDelete); //check that user has permission to delete apps.
 				}
 				return false;
 			};
 			Func<bool> funcProcsConcurrentAndPlanned = () => {
-				return MsgBox.Show(this, MsgBoxButtons.OKCancel,Appointments.PROMPT_PlannedProcsConcurrent);
+				return Routed_KeepYes(AppointmentAnswer.ProceduresMoved,MsgBox.Show(this, MsgBoxButtons.OKCancel,Appointments.PROMPT_PlannedProcsConcurrent));
 			};
 			Func<bool> funcProcsConcurrentAndNotPlanned = () => {
-				return MsgBox.Show(this, MsgBoxButtons.OKCancel,Appointments.PROMPT_NotPlannedProcsConcurrent);
+				return Routed_KeepYes(AppointmentAnswer.ProceduresMoved,MsgBox.Show(this, MsgBoxButtons.OKCancel,Appointments.PROMPT_NotPlannedProcsConcurrent));
 			};
 			Action actionCompletedProceduresBeingMoved = () => {
 				MsgBox.Show(this,Appointments.PROMPT_CompletedProceduresBeingMoved);
@@ -2389,6 +2413,7 @@ namespace OpenPmsDental{
 			if(!AppointmentL.IsSpecialtyMismatchAllowed(_appointment.PatNum,comboClinic.ClinicNumSelected)) {
 				return false;
 			}
+			Routed_KeepYes(AppointmentAnswer.Specialty,(ApptSchedEnforceSpecialty)PrefC.GetInt(PrefName.ApptSchedEnforceSpecialty)==ApptSchedEnforceSpecialty.Warn);
 			if(_appointmentOld.AptStatus!=ApptStatus.UnschedList && comboStatus.GetSelected<ApptStatus>()==ApptStatus.UnschedList) {//previously not on unsched list and sending to unscheduled list
 				if(PatRestrictionL.IsRestricted(_appointment.PatNum,PatRestrict.ApptSchedule,suppressMessage: true)) {
 					MessageBox.Show(Lan.g(this,"Not allowed to send this appointment to the unscheduled list due to patient restriction")+" "
@@ -2415,6 +2440,7 @@ namespace OpenPmsDental{
 					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"The current insurance plans for this patient are different than the plans associated to this appointment.  They will be updated to the patient's current insurance plans.  Continue?")) {
 						return false;
 					}
+					_dictAnswers[AppointmentAnswer.InsurancePlans]=AppointmentAnswer.Yes;
 					//Update the ins plans associated to this appointment so that they're the most accurate at this time.
 					_appointment.InsPlan1=insSub1.PlanNum;
 					_appointment.InsPlan2=insSub2.PlanNum;
@@ -2546,6 +2572,7 @@ namespace OpenPmsDental{
 				return false;
 			}
 			//-----Point of no return-----
+			Appointment appointmentBefore=_appointment.Copy();//MA-ROUTE-APPT: put back when the save is refused
 			#region Broken appt selections
 			if(_apptBreakSelection==ApptBreakSelection.Unsched && !AppointmentL.ValidateApptUnsched(_appointment)) {
 				_apptBreakSelection=ApptBreakSelection.None;//This way no additional logic runs below.
@@ -2659,12 +2686,21 @@ namespace OpenPmsDental{
 				if(updateProcFees && promptText!="" && !MsgBox.Show(this,MsgBoxButtons.YesNo,promptText)) {
 					updateProcFees=false;
 				}
+				if(promptText!="") {
+					_dictAnswers[AppointmentAnswer.ProviderFee]=AppointmentAnswer.Of(updateProcFees);
+				}
 			}
 			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(_appointment,listProceduresGridSelected,checkForAllProcCompl: true);
 			#endregion
 			#region Save to DB
-			Appointments.ApptSaveHelperResult apptSaveHelperResult;
-			try {
+			Appointments.ApptSaveHelperResult apptSaveHelperResult=null;
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: everything below down to the closing of the window goes with it, but the automations
+				apptSaveHelperResult=Routed_Save(appointmentBefore,isClosing,doCreateSecLog,doInsertHL7,removeCompletedProcs);
+				if(apptSaveHelperResult==null) {
+					return false;
+				}
+			}
+			else try {
 				apptSaveHelperResult=Appointments.ApptSaveHelper(_appointment,_appointmentOld,_isInsertRequired,_listProceduresForAppointment,_listAppointments,
 					gridProc.SelectedIndices.ToList(),_listProcNumsAttachedStart,_isPlanned,_listInsPlans,_listInsSubs,comboProv.GetSelectedProvNum(),comboProvHyg.GetSelectedProvNum(),
 					listProceduresGridSelected,IsNew,_patient,_family,updateProcFees,removeCompletedProcs,doCreateSecLog,doInsertHL7);
@@ -2701,12 +2737,18 @@ namespace OpenPmsDental{
 					.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList(),_appointment.PatNum);
 			}
 			if(_appointment.AptStatus==ApptStatus.Complete) {
-				Procedures.AfterApptSetComplete(_appointment.AptNum);//listProceduresGridSelected are copies from before the save
+				if(!AppointmentCalls.IsOn()) {//else the sales tax is the API's
+					Procedures.AfterApptSetComplete(_appointment.AptNum);//listProceduresGridSelected are copies from before the save
+				}
 				if(_appointmentOld.AptStatus!=ApptStatus.Complete) {
 					AutomationL.Trigger(EnumAutomationTrigger.ApptComplete,null,_appointment.PatNum);
 				}
 			}
 			#endregion Automation
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: broken, unscheduled and left empty in the one save
+				Routed_AfterSave(isClosing);
+				return true;
+			}
 			#region Broken Appt Logic
 			//Do the appointment "break" automation for appointments that were just broken or going to the unscheduled list (sometimes).
 			//If BrokenApptRequiredOnMove is on and a user selects the unsched list drop down item, the appointment 
@@ -2769,7 +2811,7 @@ namespace OpenPmsDental{
 			if(!UpdateListAndDB(isClosing: true, doCreateSecLog: true, doInsertHL7: true)) {
 				return;
 			}
-			if(_appointmentOld.AptStatus!=ApptStatus.UnschedList && _appointment.AptStatus==ApptStatus.UnschedList) {
+			if(!AppointmentCalls.IsOn() && _appointmentOld.AptStatus!=ApptStatus.UnschedList && _appointment.AptStatus==ApptStatus.UnschedList) {
 				//Extra log entry if the appt was sent to the unscheduled list
 				EnumPermType permissions=EnumPermType.AppointmentMove;
 				if(_appointmentOld.AptStatus==ApptStatus.Complete) {
@@ -2778,7 +2820,7 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(permissions,_appointment.PatNum,Appointments.AppendAuditDetail(_appointment.ProcDescript+", "+_appointment.AptDateTime.ToString()
 					+", Sent to Unscheduled List",Appointments.GetUnscheduleSummary(_appointmentOld)),_appointment.AptNum,datePrevious);
 			}
-			if(IsNew) {
+			if(IsNew && !AppointmentCalls.IsOn()) {//else the API did, and said so
 				//Checks if PatStatus has changed since the window opened, and writes only the status.
 				if(PatientL.ArchiveDeletedPatient(_patient.PatNum)) {
 					_patient.PatStatus=PatientStatus.Archived;
@@ -2794,7 +2836,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormApptEdit_FormClosing(object sender,FormClosingEventArgs e) {
-			Signalods.SetInvalid(InvalidType.BillingList);
+			if(!AppointmentCalls.IsOn()) {//else each save signals it
+				Signalods.SetInvalid(InvalidType.BillingList);
+			}
 			if(_appointment==null) {//Could not find _appointment in the Db on load.
 				return;
 			}
@@ -2835,7 +2879,10 @@ namespace OpenPmsDental{
 						return;
 					}
 				}
-				if(IsNew) {
+				if(AppointmentCalls.IsOn()) {
+					Routed_Cancelled();
+				}
+				else if(IsNew) {
 					SecurityLogs.MakeLogEntry(EnumPermType.AppointmentEdit,_appointment.PatNum,
 						"Create cancel for date/time: "+_appointment.AptDateTime.ToString(),
 						_appointment.AptNum,datePrevious);
@@ -2869,6 +2916,12 @@ namespace OpenPmsDental{
 						.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).Distinct().ToList();//get list of string proc codes
 					AutomationL.Trigger(EnumAutomationTrigger.ProcSchedule,listProcureCodes,_appointment.PatNum);
 				}
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: saved once, with the other appointments and the recalls
+				if(DialogResult==DialogResult.OK) {
+					ODEvent.Fire(ODEventType.AppointmentEdited,_appointment);
+				}
+				return;
 			}
 			//Sync detaches any attached procedures within Appointments.Delete() but doesn't create any ApptComm items.
 			if(Appointments.Sync(_listAppointments,_listAppointmentsOld,_appointment.PatNum)) {

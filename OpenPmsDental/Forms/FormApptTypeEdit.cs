@@ -12,6 +12,8 @@ using CodeBase;
 namespace OpenPmsDental {
 	public partial class FormApptTypeEdit:FormODBase {
 		public AppointmentType AppointmentTypeCur;
+		///<summary>Saved through the OpenPMS API: the user agreed that future appointments take the new color, which is done with the save of the list.</summary>
+		public bool IsFutureColorUpdated;
 		private bool _isMouseDown;
 		private Point _pointMouseOrigin;
 		private Point _pointSliderOrigin;
@@ -257,7 +259,12 @@ namespace OpenPmsDental {
 					&& !AppointmentTypeCur.IsNew 
 					&& MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to update all future appointments of this type to the new color?")) 
 				{
-					Appointments.UpdateFutureApptColorForApptType(AppointmentTypeCur);
+					if(OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.IsOn()) {
+						IsFutureColorUpdated=true;//MA-ROUTE-APPT: with the list, which is what stores the color
+					}
+					else {
+						Appointments.UpdateFutureApptColorForApptType(AppointmentTypeCur);
+					}
 				}
 			}
 			AppointmentTypeCur.IsHidden=checkIsHidden.Checked;

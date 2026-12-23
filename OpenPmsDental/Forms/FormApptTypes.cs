@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using System.Linq;
 using System.Globalization;
@@ -16,6 +17,8 @@ namespace OpenPmsDental {
 		///<summary>Stale deep copy of _listApptTypes to use with sync.</summary>
 		private List<AppointmentType> _listAppointmentTypesOld;
 		private bool _isChanged=false;
+		///<summary>Saved through the OpenPMS API: the types whose future appointments take the new color, as the user agreed.</summary>
+		private readonly HashSet<AppointmentType> _hashSetRecolored=new HashSet<AppointmentType>();
 		public bool IsNoneAllowed;
 		public bool IsSelectionMode;
 		///<summary>Set to true when IsSelectionMode is true and the user will be able to select multiple appointment types instead of just one.
@@ -169,6 +172,9 @@ namespace OpenPmsDental {
 				}
 				else {
 					_listAppointmentTypes[e.Row]=formApptTypeEdit.AppointmentTypeCur;
+					if(formApptTypeEdit.IsFutureColorUpdated) {
+						_hashSetRecolored.Add(formApptTypeEdit.AppointmentTypeCur);
+					}
 				}
 				_isChanged=true;
 				FillMain();
@@ -286,7 +292,21 @@ namespace OpenPmsDental {
 
 		private void FormApptTypes_FormClosing(object sender,FormClosingEventArgs e) {
 			if(!IsSelectionMode) {
-				if(_isChanged) {
+				if(_isChanged && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: one request, which writes the Audit Trail and signals the other computers
+					bool isSaved=AppointmentL.TrySave(this,() => {
+						AppointmentCalls.IsRouted();//throws when the API cannot be used
+						for(int i=0;i<_listAppointmentTypes.Count;i++) {
+							_listAppointmentTypes[i].ItemOrder=i;
+						}
+						AppointmentSetupSaves.SaveAppointmentTypes(_listAppointmentTypes,_listAppointmentTypesOld,checkPrompt.Checked,checkWarn.Checked,_hashSetRecolored);
+					});
+					if(!isSaved) {
+						e.Cancel=!AppointmentL.IsClosedUnsaved(this);
+						return;
+					}
+					AppointmentL.SetInvalid(InvalidType.AppointmentTypes,InvalidType.Prefs);
+				}
+				else if(_isChanged) {
 					Prefs.UpdateBool(PrefName.AppointmentTypeShowPrompt,checkPrompt.Checked);
 					Prefs.UpdateBool(PrefName.AppointmentTypeShowWarning,checkWarn.Checked);
 					for(int i=0;i<_listAppointmentTypes.Count;i++) {

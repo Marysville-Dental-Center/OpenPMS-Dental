@@ -1,6 +1,7 @@
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,6 +34,8 @@ namespace OpenPmsDental {
 		private string _employeeNameFilter;
 		///<summary>Only used once, on startup.</summary>
 		private long _clinicNumInitial;
+		///<summary>The clinic whose day is in the window; the box can already say another one.</summary>
+		private long _clinicNumLoaded;
 
 		///<summary></summary>
 		public FormScheduleDayEdit(DateTime dateSched) : this(dateSched,0) {
@@ -91,11 +94,7 @@ namespace OpenPmsDental {
 			if(_listSchedules!=null) {
 				//skips on startup
 				//Sync changes to Db because we are going to change our in memory lists.
-				try {
-					Schedules.SetForDay(_listSchedules,_listSchedulesOld);
-				}
-				catch(Exception ex) {
-					MsgBox.Show(this,ex.Message);
+				if(!TrySaveDay()) {
 					return;
 				}
 			}
@@ -103,6 +102,7 @@ namespace OpenPmsDental {
 			FillProvsAndEmps();
 			_listSchedules=Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
 				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected);
+			_clinicNumLoaded=comboClinic.ClinicNumSelected;
 			_listSchedulesOld=_listSchedules.Select(x => x.Copy()).ToList();
 			FillGrid();
 		}
@@ -335,15 +335,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Sync changes because the user may have changed the clinic of a schedule in form
-			try {
-				Schedules.SetForDay(_listSchedules,_listSchedulesOld);
-			}
-			catch(Exception ex) {
-				MsgBox.Show(this,ex.Message);
+			if(!TrySaveDay()) {
 				return;
 			}
 			_listSchedules=Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
 				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected);
+			_clinicNumLoaded=comboClinic.ClinicNumSelected;
 			_listSchedulesOld=_listSchedules.Select(x => x.Copy()).ToList();
 			FillGrid();
 		}
@@ -423,7 +420,7 @@ namespace OpenPmsDental {
 				}
 				listProviderNames.Add(Providers.GetFormalName(provider.ProvNum));
 			}
-			if(listProviderNames.Count>0){
+			if(listProviderNames.Count>0 && !AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: else the API enters what was saved
 				SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,"Schedule Added for "+string.Join(", ",listProviderNames.OrderBy(x => x))+" on "+_dateSched.ToShortDateString());
 			}
 			List<long> listEmployeeNums=new List<long>();
@@ -447,7 +444,7 @@ namespace OpenPmsDental {
 				}
 				listEmployeeNames.Add(employee.FName);//Internal database includes the initial of the last name.
 			}
-			if(listEmployeeNames.Count>0){
+			if(listEmployeeNames.Count>0 && !AppointmentCalls.IsOn()) {
 				SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,"Schedule Added for "+string.Join(", ",listEmployeeNames.OrderBy(x => x))+" on "+_dateSched.ToShortDateString());
 			}
 			FillGrid();
@@ -529,11 +526,7 @@ namespace OpenPmsDental {
 
 		private void butBack_Click(object sender,EventArgs e) {
 			//Sync changes because we are going to change our in memory lists.
-			try {
-				Schedules.SetForDay(_listSchedules,_listSchedulesOld);
-			}
-			catch(Exception ex) {
-				MsgBox.Show(this,ex.Message);
+			if(!TrySaveDay()) {
 				return;
 			}
 			_dateSched=_dateSched.AddDays(-1);
@@ -542,17 +535,14 @@ namespace OpenPmsDental {
 			FillProvsAndEmps();
 			_listSchedules=Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
 				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected);
+			_clinicNumLoaded=comboClinic.ClinicNumSelected;
 			_listSchedulesOld=_listSchedules.Select(x => x.Copy()).ToList();
 			FillGrid();
 		}
 
 		private void butForward_Click(object sender,EventArgs e) {
 			//Sync changes because we are going to change our in memory lists.
-			try {
-				Schedules.SetForDay(_listSchedules,_listSchedulesOld);
-			}
-			catch(Exception ex) {
-				MsgBox.Show(this,ex.Message);
+			if(!TrySaveDay()) {
 				return;
 			}
 			_dateSched=_dateSched.AddDays(1);
@@ -561,6 +551,7 @@ namespace OpenPmsDental {
 			FillProvsAndEmps();
 			_listSchedules=Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
 				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected);
+			_clinicNumLoaded=comboClinic.ClinicNumSelected;
 			_listSchedulesOld=_listSchedules.Select(x => x.Copy()).ToList();
 			FillGrid();
 		}
@@ -591,7 +582,7 @@ namespace OpenPmsDental {
 				}
 				listProviderNames.Add(Providers.GetFormalName(provider.ProvNum));
 			}
-			if(listProviderNames.Count>0) {
+			if(listProviderNames.Count>0 && !AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: else the API enters what was saved
 				SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,"Schedule Removed for "+string.Join(", ",listProviderNames.OrderBy(x => x))+" on "+_dateSched.ToShortDateString());
 			}
 			List<string> listEmployeeNames=new List<string>();
@@ -602,10 +593,29 @@ namespace OpenPmsDental {
 				}
 				listEmployeeNames.Add(employee.FName);//Internal database includes the initial of the last name.
 			}
-			if(listEmployeeNames.Count>0) {
+			if(listEmployeeNames.Count>0 && !AppointmentCalls.IsOn()) {
 				SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,"Schedule Removed for "+string.Join(", ",listEmployeeNames.OrderBy(x => x))+" on "+_dateSched.ToShortDateString());
 			}
 			FillGrid();
+		}
+
+		///<summary>Saves the day in the window. False when it could not be saved, with the reason shown: the window keeps what it shows.</summary>
+		private bool TrySaveDay() {
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: whole, against what the window loaded
+				ScheduleScope scheduleScope=new ScheduleScope(_listProviders.Select(x => x.ProvNum),_listEmployees.Select(x => x.EmployeeNum),_clinicNumLoaded);
+				return AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					ScheduleSaves.SaveDay(_dateSched,scheduleScope,_listSchedules,_listSchedulesOld,AppointmentL.Ask);
+				});
+			}
+			try {
+				Schedules.SetForDay(_listSchedules,_listSchedulesOld);
+			}
+			catch(Exception ex) {
+				MsgBox.Show(this,ex.Message);
+				return false;
+			}
+			return true;
 		}
 
 		private void butOkSchedule_Click(object sender,EventArgs e) {
@@ -614,11 +624,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			try {
-				Schedules.SetForDay(_listSchedules,_listSchedulesOld);
-			}
-			catch(Exception ex) {
-				MsgBox.Show(this,ex.Message);
+			if(!TrySaveDay()) {
 				return;
 			}
 			DialogResult=DialogResult.OK;

@@ -103,7 +103,7 @@ namespace M2APPTTests {
 			string method=Method("Forms","FormScheduleBlockEdit.cs","butSave_Click");
 			AssertInOrder(method,"_schedule.Ops.AddRange(_listOpNumsNotShown)","Schedules.Validate(_schedule)","Schedules.Overlaps(","Schedules.SaveBlockout(");
 			Assert.IsFalse(method.Contains("DeleteMany("));
-			StringAssert.Contains(ControlAppt("menuBlockPaste_Click"),"Schedules.SaveBlockout(schedule,listSchedulesOverlap)");
+			StringAssert.Contains(ControlAppt("menuBlockPaste_Click"),"Schedules.SaveBlockout(schedule,listSchedulesOverlap,BlockoutAction.Paste)");
 		}
 
 		[TestMethod]

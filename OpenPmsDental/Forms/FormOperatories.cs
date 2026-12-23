@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
@@ -175,8 +176,10 @@ namespace OpenPmsDental{
 			if(hasNewOp) {
 				//This is needed due to the user adding an operatory then clicking combine.
 				//The newly added operatory does not hava and OperatoryNum , so sync.
-				ReorderAndSync();
-				DataValid.SetInvalid(InvalidType.Operatories);//With sync we don't know if anything changed.
+				if(!ReorderAndSync()) {
+					return;
+				}
+				AppointmentL.SetInvalid(InvalidType.Operatories);//With sync we don't know if anything changed.
 				RefreshList();//Without this the user could cancel out of a prompt below and quickly close FormOperatories, causing a duplicate op from sync.
 			}
 			List<long> listOpNumsSelected=new List<long>();
@@ -227,8 +230,10 @@ namespace OpenPmsDental{
 			//Point of no return.
 			if(!hasNewOp) {//Avoids running ReorderAndSync() twice.
 				//The user could have made other changes within this window, we need to make sure to save those changes before merging.
-				ReorderAndSync();
-				DataValid.SetInvalid(InvalidType.Operatories);//With sync we don't know if anything changed.
+				if(!ReorderAndSync()) {
+					return;
+				}
+				AppointmentL.SetInvalid(InvalidType.Operatories);//With sync we don't know if anything changed.
 			}
 			try {
 				Operatories.MergeOperatoriesIntoMaster(opNumMaster,listOpNumsSelected,listAppointmentsToMerge);
@@ -236,6 +241,9 @@ namespace OpenPmsDental{
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);
 				return;
+			}
+			if(AppointmentCalls.IsOn()) {//combined by the program itself (not routed), and the window's closing sends no signal then
+				DataValid.SetInvalid(InvalidType.Operatories);
 			}
 			MessageBox.Show(Lan.g("Operatories","The following operatories and all of their appointments were merged into the")
 					+" "+_listOperatories.FirstOrDefault(x => x.OperatoryNum==opNumMaster).Abbrev+" "+Lan.g("Operatories","operatory:")+"\r\n"
@@ -322,18 +330,21 @@ namespace OpenPmsDental{
 			gridMain.EndUpdate();		
 		}
 
-		///<summary>Syncs _listOps and _listOpsOld after correcting the order of _listOps.</summary>
-		private void ReorderAndSync() {
+		///<summary>Syncs _listOps and _listOpsOld after correcting the order of _listOps. False when the OpenPMS API refused it, which the user was told.</summary>
+		private bool ReorderAndSync() {
 			//Renumber the itemorders to match the grid.  In most cases this will not do anything, but will fix any duplicate itemorders.
 			for(int i=0;i<_listOperatories.Count;i++) {
 				_listOperatories[i].ItemOrder=i;
 			}
-			Operatories.Sync(_listOperatories,_listOperatoriesOld);
+			return AppointmentL.TrySave(this,() => Operatories.Sync(_listOperatories,_listOperatoriesOld));
 		}
 
 		private void FormOperatories_Closing(object sender,System.ComponentModel.CancelEventArgs e) {
-			ReorderAndSync();
-			DataValid.SetInvalid(InvalidType.Operatories);//With sync we don't know if anything changed.
+			if(!ReorderAndSync()) {
+				e.Cancel=!AppointmentL.IsClosedUnsaved(this);
+				return;
+			}
+			AppointmentL.SetInvalid(InvalidType.Operatories);//With sync we don't know if anything changed.
 		}
 
 	}

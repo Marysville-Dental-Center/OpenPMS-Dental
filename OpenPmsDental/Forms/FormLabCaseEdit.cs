@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
@@ -67,6 +68,7 @@ namespace OpenPmsDental{
 				textPatient.Text=patient.GetNameFL();
 			}
 			LoadDictated();//SCRIBE-6: before the fields are filled from the lab case
+			_labCaseOld=LabCaseCur.LabCaseNum==0 ? null : LabCaseCur.Copy();
 			_listLaboratories=Laboratories.Refresh();
 			//Include the current lab, even if it is hidden.
 			_listLaboratories=_listLaboratories.Where(x => x.LaboratoryNum==LabCaseCur.LaboratoryNum || !x.IsHidden).ToList();
@@ -289,7 +291,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			try{
-				LabCases.Delete(LabCaseCur.LabCaseNum);
+				if(LabCaseCur.LabCaseNum!=0) {//0: a new one, which the OpenPMS API stores with Save
+					LabCases.Delete(LabCaseCur.LabCaseNum);
+				}
 				DialogResult=DialogResult.OK;
 				CloseIfBesideProgram();
 			}
@@ -399,6 +403,9 @@ namespace OpenPmsDental{
 			if(!(bool)objectArrayParameters[0]) {
 				return false;
 			}
+			if(AppointmentCalls.IsOn()) {
+				return Routed_SaveToDb();
+			}
 			try{
 				//if(IsNew){//No.  Always created ahead of time
 				LabCases.Update(LabCaseCur);
@@ -408,6 +415,27 @@ namespace OpenPmsDental{
 				return false;
 			}
 			SaveGlidewellProducts();
+			return true;
+		}
+
+		///<summary>MA-ROUTE-APPT: the lab case as it is stored; null for one that is not.</summary>
+		private LabCase _labCaseOld;
+
+		///<summary>MA-ROUTE-APPT: the lab case with its products in one request. A new one gets its number here.</summary>
+		private bool Routed_SaveToDb() {
+			List<LabCaseProduct> listLabCaseProducts=null;
+			bool isSaved=AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				listLabCaseProducts=LabSaves.SaveCase(LabCaseCur,_labCaseOld,_isGlidewellShown ? _listLabCaseProducts : null);
+			});
+			if(!isSaved) {
+				return false;
+			}
+			_labCaseOld=LabCaseCur.Copy();
+			if(_isGlidewellShown) {
+				_listLabCaseProducts=listLabCaseProducts;
+				FillGwProducts();
+			}
 			return true;
 		}
 
@@ -433,6 +461,13 @@ namespace OpenPmsDental{
 			}
 			if(IsSentToGlidewell()) {
 				//Sending saved the lab case and Glidewell has it now, so it stays, like a lab case with a slip.
+				return;
+			}
+			if(LabCaseCur.LabCaseNum==0) {
+				return;//through the OpenPMS API: never stored
+			}
+			if(AppointmentCalls.IsOn() && _sheet==null) {
+				AppointmentL.TrySave(this,() => LabCases.Delete(LabCaseCur.LabCaseNum));
 				return;
 			}
 			if(_sheet==null) {

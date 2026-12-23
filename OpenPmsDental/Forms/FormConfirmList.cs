@@ -14,6 +14,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Email;
 using CodeBase;
 using System.Linq;
@@ -326,7 +327,10 @@ namespace OpenPmsDental{
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
 				longArrayAptNumsSelected[i]=PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["AptNum"].ToString());
 			}
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: all of them in one save
+				Routed_SetConfirmed(longArrayAptNumsSelected,_listDefsApptConfirmed[comboStatus.SelectedIndex].DefNum,AppointmentConfirmPlace.ConfirmationList);
+			}
+			for(int i=0;i<gridMain.SelectedIndices.Length && !AppointmentCalls.IsOn();i++){
 				appointment=Appointments.GetOneApt(PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["AptNum"].ToString()));
 				if(appointment==null) {
 					continue;//Deleted since the list was filled.
@@ -354,6 +358,14 @@ namespace OpenPmsDental{
 			SetFamilyColors();
 			comboStatus.SelectedIndex=-1;
 			Cursor=Cursors.Default;
+		}
+
+		///<summary>MA-ROUTE-APPT: the status for all of them in one save, with their times, group notes and entries. A refusal is shown.</summary>
+		private void Routed_SetConfirmed(IReadOnlyCollection<long> listAptNums,long defNum,AppointmentConfirmPlace appointmentConfirmPlace) {
+			AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				AppointmentSaves.ConfirmMany(listAptNums,defNum,appointmentConfirmPlace);
+			});
 		}
 
 		private void butReport_Click(object sender, System.EventArgs e) {
@@ -871,6 +883,10 @@ namespace OpenPmsDental{
 					listAptNumsToUpdate.Clear();//Not sent, so these must not be marked with the next message that is.
 					continue;
 				}
+				if(AppointmentCalls.IsOn()) {
+					Routed_SetConfirmed(listAptNumsToUpdate,PrefC.GetLong(PrefName.ConfirmStatusEmailed),AppointmentConfirmPlace.ConfirmationListMessage);
+					listAptNumsToUpdate.Clear();
+				}
 				for(int j=0; j<listAptNumsToUpdate.Count; j++) {
 					Appointment apptToUpdate=Appointments.GetOneApt(listAptNumsToUpdate[j]);
 					if(apptToUpdate==null) {
@@ -1038,6 +1054,10 @@ namespace OpenPmsDental{
 				List<long> listAptNumsInMessage=listAptNums;
 				listAptNums=new List<long>();//Each message marks only its own appointments, and none when it was not sent.
 				if(formTxtMsgEdit.SendText(patNum,wirelessPhone,confirmationMessage,YNtxtMsgOk)) {
+					if(AppointmentCalls.IsOn()) {
+						Routed_SetConfirmed(listAptNumsInMessage,PrefC.GetLong(PrefName.ConfirmStatusTextMessaged),AppointmentConfirmPlace.ConfirmationListMessage);
+						listAptNumsInMessage=new List<long>();
+					}
 					for(int j=0; j<listAptNumsInMessage.Count; j++) {
 						long aptNumOld=listAptNumsInMessage[j];
 						long confirmStatusNew=PrefC.GetLong(PrefName.ConfirmStatusTextMessaged);

@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -153,6 +154,18 @@ namespace OpenPmsDental {
 			AutomationL.Trigger(EnumAutomationTrigger.ApptComplete,null,appointment.PatNum);
 			AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,listProcedures.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList(),appointment.PatNum);
 			ODEvent.Fire(ODEventType.AppointmentEdited,Appointments.GetOneApt(appointment.AptNum)??appointment);
+		}
+
+		///<summary>MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.7): Done on the planned appointments: all of them are deleted, then the patient is marked; unticked, only
+		///the mark goes.</summary>
+		private void SetPlannedDoneRouted(bool isDone) {
+			if(AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				AppointmentSaves.SetPlannedDone(Pd.PatNum,isDone);
+			})) {
+				Pd.Patient.PlannedIsDone=isDone;
+			}
+			ModuleSelected(Pd.PatNum);
 		}
 
 		///<summary>DeleteRows' procedures in one call. The API checks them again, all together, and skips those that may not go; the counts of the window grow by

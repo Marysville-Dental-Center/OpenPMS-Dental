@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental {
 	public partial class ControlAppt {
@@ -60,6 +61,21 @@ namespace OpenPmsDental {
 			}
 			string? question=BlockoutMove.GetAppointmentQuestion(scheduleCurrent,scheduleNew,x => Lan.g(this,x));
 			if(question!=null && !MsgBox.Show(MsgBoxButtons.YesNo,question)) {
+				return;
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with those it replaces and their entries
+				Dictionary<string,string> dictAnswers=new Dictionary<string,string>();
+				if(isReplacing) {
+					dictAnswers[ScheduleSaves.AnswerBlockoutReplace]=AppointmentAnswer.Yes;
+				}
+				if(question!=null) {
+					dictAnswers[ScheduleSaves.AnswerBlockoutAppointments]=AppointmentAnswer.Yes;
+				}
+				AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					ScheduleSaves.MoveBlockout(scheduleNew,scheduleCurrent,e.Kind==BlockoutDragKind.Resize,e.OpNumGrabbed,e.OpNumNew,dictAnswers,AppointmentL.Ask);
+				});
+				RefreshPeriodSchedules();
 				return;
 			}
 			if(isReplacing) {

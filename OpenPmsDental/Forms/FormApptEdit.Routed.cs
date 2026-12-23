@@ -1,0 +1,243 @@
+// MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.1): Edit Appointment with appointments saved through the OpenPMS API: its Save is one request
+// (saveAppointmentEdit) with the answers the window has asked for, a new appointment is not stored before it, but for Lab, Requirements, a custom field or a task,
+// which need its key, and closing writes nothing more. The checks before it are the window's own, as before; the API makes them again.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.HL7;
+
+namespace OpenPmsDental {
+	public partial class FormApptEdit {
+		///<summary>The appointment as it is stored, as far as this window knows: as it was loaded, or as its last save left it. Null for a new one until it is
+		///stored.</summary>
+		private Appointment? _appointmentStored;
+		///<summary>The answers the user gave to this window's own questions, by the code of the API's question, for the save that follows.</summary>
+		private readonly Dictionary<string,string> _dictAnswers=new Dictionary<string,string>(StringComparer.Ordinal);
+		private AppointmentBreak? _appointmentBreak;
+		private AppointmentPlacedResult? _appointmentPlacedResult;
+		///<summary>Set by the schedule: whether the save fits the appointment, as it is now to be, into its place (shorter, or off the schedule). Null for never.
+		///</summary>
+		public Func<Appointment,bool>? FuncIsPlaceFitted;
+
+		///<summary>What the save did with the appointment's place, for the user; "" when it was kept, or nothing was saved.</summary>
+		public string TextPlacement { get; private set; }="";
+
+		private void Routed_KeepStored() {
+			_appointmentStored=_appointment.AptNum==0 ? null : _appointment.Copy();
+		}
+
+		///<summary>Keeps a Yes for the save. Returns isYes.</summary>
+		private bool Routed_KeepYes(string code,bool isYes) {
+			if(isYes) {
+				_dictAnswers[code]=AppointmentAnswer.Yes;
+			}
+			return isYes;
+		}
+
+		#region Save
+		///<summary>The one save. _appointment holds what the window shows. Null when it was refused or stopped: the user has been told, nothing is stored, and
+		///_appointment is as it was before (appointmentBefore).</summary>
+		private Appointments.ApptSaveHelperResult? Routed_Save(Appointment appointmentBefore,bool isClosing,bool doCreateSecLog,bool doInsertHL7,bool removeCompletedProcs) {
+			bool isNewlyBroken=_appointment.AptStatus==ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.Broken;
+			bool isBrokenFirst=PrefC.GetBool(PrefName.BrokenApptRequiredOnMove) && _appointment.AptStatus==ApptStatus.UnschedList
+				&& _appointmentOld.AptStatus==ApptStatus.Scheduled;
+			_appointmentBreak=isNewlyBroken || isBrokenFirst ? AppointmentL.GatherBreak(_appointment,_patient,_procedureCodeBroken) : null;
+			if(_appointment.AptStatus==ApptStatus.Complete) {
+				_dictAnswers[AppointmentAnswer.CompletedProvider]=AppointmentAnswer.Of(!removeCompletedProcs);
+			}
+			//Pinned, a new planned appointment is done with this window, and its hygienist and the patient's mark go with its save.
+			bool isDraft=!doCreateSecLog && !(isClosing && IsNew && _isPlanned);
+			AppointmentEditSave appointmentEditSave=new AppointmentEditSave(_appointment,_appointmentStored) {
+				ProcNums=gridProc.SelectedTags<Procedure>().Select(x => x.ProcNum).ToList(),
+				Broken=_appointmentBreak?.Broken,
+				Then=!isNewlyBroken ? "" : !isClosing ? "Stay" : _apptBreakSelection switch {
+					ApptBreakSelection.Unsched => "Unscheduled",
+					ApptBreakSelection.Pinboard => "Pinboard",
+					_ => "Stay",
+				},
+				IsDraft=isDraft,
+				IsPlaceFitted=isClosing && (FuncIsPlaceFitted?.Invoke(_appointment)??false),
+			};
+			foreach(KeyValuePair<string,string> keyValuePair in _dictAnswers) {
+				appointmentEditSave.Answers[keyValuePair.Key]=keyValuePair.Value;
+			}
+			TextPlacement="";
+			ApptStatus apptStatusSent=_appointment.AptStatus;
+			bool isOnBlockout=appointmentEditSave.IsPlaceFitted && AppointmentL.IsStartOnBlockout(_appointment);
+			AppointmentPlacedResult? appointmentPlacedResult=null;
+			if(!AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				appointmentPlacedResult=AppointmentEdits.Save(appointmentEditSave,AppointmentL.Ask);
+			})) {
+				AppointmentSaves.CopyInto(_appointment,appointmentBefore);
+				return null;
+			}
+			_appointmentPlacedResult=appointmentPlacedResult!;
+			if(appointmentEditSave.IsPlaceFitted) {
+				TextPlacement=AppointmentL.GetPlacementText(_appointmentPlacedResult,apptStatusSent,isOnBlockout);
+			}
+			AppointmentL.ShowWarnings(this,_appointmentPlacedResult);
+			bool isCreated=IsNew && !(_appointment.AptStatus==ApptStatus.UnschedList && _appointment.AptDateTime==DateTime.MinValue);
+			if(doInsertHL7 && (isCreated || !IsNew)) {
+				AppointmentL.SendSiu(_patient,isCreated ? EventTypeHL7.S12 : EventTypeHL7.S14,_appointment);
+			}
+			if(_appointmentPlacedResult.Appointment==null) {//deleted instead, as the user chose
+				_isDeleted=true;
+			}
+			else {
+				_appointmentStored=_appointment.Copy();
+			}
+			_listAppointments.RemoveAll(x => _appointmentPlacedResult.DeletedAptNums.Contains(x.AptNum));
+			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			return new Appointments.ApptSaveHelperResult { AptCur=_appointment,ListAppts=_listAppointments,ListProcsForAppt=_listProceduresForAppointment,
+				DoRunAutomation=_appointmentPlacedResult.ProcNumsCompleted.Count>0 && _appointment.AptStatus==ApptStatus.Complete };
+		}
+
+		///<summary>What stays this program's once the appointment is saved: a break's adjustment, commlog entry, messages and automation, and the pinboard.</summary>
+		private void Routed_AfterSave(bool isClosing) {
+			if(_appointmentPlacedResult==null) {
+				return;
+			}
+			bool isNewlyBroken=_appointmentOld.AptStatus!=ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.UnschedList
+				&& _appointment.AptStatus.In(ApptStatus.Broken,ApptStatus.UnschedList);
+			bool wasBroken=_appointment.AptStatus==ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.Broken || _appointmentBreak!=null;
+			if(isNewlyBroken && wasBroken) {
+				AppointmentL.AfterBroken(_appointment,_patient,_appointmentBreak,_appointmentPlacedResult);
+				if(_appointment.AptStatus==ApptStatus.UnschedList) {
+					AppointmentL.SendSiu(_patient,EventTypeHL7.S15,_appointment);
+				}
+				else if(isClosing && _apptBreakSelection==ApptBreakSelection.Pinboard) {
+					AppointmentL.CopyAptToPinboardHelper(_appointment);
+				}
+			}
+			_appointmentBreak=null;
+		}
+		#endregion Save
+
+		#region Delete and Cancel
+		///<summary>The window's Delete, with its questions. A new appointment that is not saved yet goes with the closing of the window.</summary>
+		private void Routed_Delete(bool isSkipDeletePrompt) {
+			bool isNote=_appointment.AptStatus.In(ApptStatus.PtNote,ApptStatus.PtNoteCompleted);
+			if(!isSkipDeletePrompt && MessageBox.Show(Lan.g(this,isNote ? "Delete Patient Note?" : "Delete appointment?"),"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
+				return;
+			}
+			AppointmentBreak? appointmentBreak=null;
+			if(!isNote && !IsNew && !AppointmentL.AskBreakRequired(_appointmentOld,_patient,out appointmentBreak)) {
+				return;
+			}
+			bool isNoteKept=textNote.Text!="" && MessageBox.Show(Commlogs.GetDeleteApptCommlogMessage(textNote.Text,_appointment.AptStatus),"Question...",
+				MessageBoxButtons.YesNo)==DialogResult.Yes;
+			bool isNoteStored=!IsNew && _appointmentStored!=null && textNote.Text==_appointmentStored.Note;
+			if(!IsNew) {
+				bool wasMessageSent=!isNote && HL7Defs.IsExistingHL7Enabled() && HL7Msgs.MessageWasSent(_appointment.AptNum);
+				if(!AppointmentL.DeleteRouted(_appointmentOld,_patient,AppointmentDeletePlace.Edit,isNoteKept && isNoteStored,appointmentBreak)) {
+					return;
+				}
+				if(wasMessageSent) {
+					AppointmentL.SendSiu(_patient,EventTypeHL7.S17,_appointmentOld);
+				}
+			}
+			if(isNoteKept && !isNoteStored) {//typed here and not saved: the API keeps the stored note only
+				Commlog commlog=new Commlog { PatNum=_appointment.PatNum,CommDateTime=DateTime.Now,CommType=Commlogs.GetTypeAuto(CommItemTypeAuto.APPT),
+					UserNum=Security.CurUser.UserNum };
+				commlog.Note=isNote ? "Deleted Pt NOTE from schedule, saved copy: "+textNote.Text
+					: "Deleted Appt. & saved note: "+(string.IsNullOrEmpty(_appointment.ProcDescript) ? "" : _appointment.ProcDescript+": ")+textNote.Text;
+				Commlogs.Insert(commlog);
+			}
+			_isDeleted=!IsNew;
+			DialogResult=IsNew ? DialogResult.Cancel : DialogResult.OK;
+			if(!this.Modal) {
+				Close();
+			}
+			Plugins.HookAddCode(this,"FormApptEdit.butDelete_Click_end",_appointment);
+		}
+
+		///<summary>The window is closing without a save. A new appointment that something needed the key of is taken back.</summary>
+		private void Routed_Cancelled() {
+			if(IsNew) {
+				long aptNum=_appointment.AptNum;
+				if(aptNum>0 && !AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					AppointmentEdits.CancelNew(aptNum);
+				})) {
+					MsgBox.Show(this,"The new appointment could not be taken back. Delete it from the schedule or the Unscheduled List.");
+				}
+				return;
+			}
+			_appointment=_appointmentOld.Copy();//We do not want to keep any changes made in this window.
+		}
+		#endregion Delete and Cancel
+
+		#region Procedures
+		///<summary>Add's procedure: Edit Procedure stores it at its Save, on no appointment; this window then selects it, and its own save attaches it.</summary>
+		private void Routed_AddProc(Procedure procedure) {
+			procedure.ProcStatus=ProcStat.TP;
+			ChartEntry.MakeUnsaved(procedure);
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,_patient.Copy(),_family);
+			formProcEdit.ListClaimProcHists=_loadData.ListClaimProcHists;
+			formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+			formProcEdit.IsNew=true;
+			if(formProcEdit.ShowDialog()!=DialogResult.OK) {
+				return;
+			}
+			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			FillProcedures();
+			for(int i=0;i<gridProc.ListGridRows.Count;i++) {
+				if(((Procedure)gridProc.ListGridRows[i].Tag).ProcNum==procedure.ProcNum) {
+					gridProc.SetSelected(i,true);
+				}
+			}
+			CalculatePatternFromProcs();
+			CalcPatientFeeThisAppt();
+			RefreshEstPatientPortion();
+		}
+
+		///<summary>Remove's procedures, in one request, with the planned appointments they leave empty.</summary>
+		private void Routed_DeleteProcs(List<Procedure> listProcedures,bool wasPromptedForPlanned) {
+			Dictionary<string,string> dictAnswers=new Dictionary<string,string>();
+			if(wasPromptedForPlanned) {
+				dictAnswers["empty_planned_appointments"]=AppointmentAnswer.Yes;
+			}
+			ProceduresDeleted? proceduresDeleted=null;
+			if(!AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				proceduresDeleted=AppointmentProcedures.Delete(listProcedures,_appointmentStored?.AptNum??0,dictAnswers,AppointmentL.Ask);
+			})) {
+				return;
+			}
+			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			if(proceduresDeleted!.Deleted.Count>0) {
+				Appointments.SetProcDescript(_appointment,_listProceduresForAppointment);
+				_appointmentOld.ProcDescript=_appointment.ProcDescript;
+				_appointmentOld.ProcsColored=_appointment.ProcsColored;
+			}
+			FillProcedures();
+			CalculatePatternFromProcs();
+			CalcPatientFeeThisAppt();
+			RefreshEstPatientPortion();
+			List<string> listTexts=new List<string>();
+			void AddCount(string reason,string text,string textAfter="") {
+				int count=proceduresDeleted.Skipped.Count(x => x.Reason==reason);
+				if(count>0) {
+					listTexts.Add(Lan.g(this,text)+count.ToString()+textAfter);
+				}
+			}
+			AddCount("NotAllowed","Procedures skipped due to lack of permission to delete procedures: ");
+			AddCount("Completed","Procedures skipped due to lack of permission to edit completed procedures: ");
+			AddCount("OrthoCase","Procedures skipped because they are linked to one or more ortho cases: ","\rDetach the procedure(s) or delete the ortho case(s) first.");
+			AddCount("Preauth","Procedures skipped because you are not allowed to delete the last procedure attached to a preauthorization: ",
+				"\rDetach the procedure(s) or delete the preauthorization first.");
+			listTexts.AddRange(proceduresDeleted.Skipped.Where(x => x.Reason.In("Payments","Refused")).Select(x => x.Detail).Where(x => x!="").Distinct());
+			listTexts.ForEach(x => MessageBox.Show(x));
+		}
+		#endregion Procedures
+	}
+}

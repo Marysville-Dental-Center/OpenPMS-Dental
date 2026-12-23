@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Scheduling;
 using OpenPmsDentalBusiness.Softphone;
@@ -273,6 +274,17 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<Appointment> listAppointmentsPlanned=new List<Appointment>();
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: all of them in one save, with their entries
+				List<Appointment> listAppointmentsSelected=gridAppts.SelectedGridRows.Select(x => (Appointment)x.Tag).ToList();
+				if(AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					AppointmentSaves.SetPriority(listAppointmentsSelected.Select(x => x.AptNum).ToList(),ApptPriority.Normal,AppointmentPriorityPlace.AsapList);
+				})) {
+					LowerReleasesOfPlanned(listAppointmentsSelected.FindAll(x => x.AptStatus==ApptStatus.Planned));
+				}
+				FillGridAppts();
+				return;
+			}
 			for(int i=0;i<gridAppts.SelectedIndices.Length;i++) {
 				Appointment appointment=(Appointment)gridAppts.SelectedGridRows[i].Tag;
 				DateTime datePrevious=appointment.DateTStamp;
@@ -507,7 +519,14 @@ namespace OpenPmsDental {
 				Family family=Patients.GetFamily(patient.PatNum);
 				List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
 				List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
-				Appointment appointment=AppointmentL.CreateRecallApt(patient,listInsPlans,listRecallsSelected[i].RecallNum,listInsSubs);
+				Appointment appointment;
+				try {
+					appointment=AppointmentL.CreateRecallApt(patient,listInsPlans,listRecallsSelected[i].RecallNum,listInsSubs);
+				}
+				catch(ApplicationException ex) when(AppointmentCalls.IsOn()) {
+					AppointmentL.ShowRecallRefusal(ex);
+					return;
+				}
 				GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments, listPinApptNums:new List<long>() { appointment.AptNum }, patNum:patient.PatNum, dateSelected:DateTime.Today);
 			}
 			FillGridRecalls();

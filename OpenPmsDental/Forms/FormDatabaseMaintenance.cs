@@ -433,6 +433,17 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
+			if(OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT
+				bool isDone=AppointmentL.TrySave(this,() => {
+					OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.IsRouted();//throws when the API cannot be used
+					OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentSaves.RefreshDescriptionsFrom(DateTime.Now.Date.AddMonths(-6));
+				});
+				Cursor=Cursors.Default;
+				if(isDone) {
+					MsgBox.Show(this,"Done. Please refresh Appt module to see the changes.");
+				}
+				return;
+			}
 			List<Appointment> listAppointmentsForPeriod=Appointments.GetForPeriod(dateTStart:DateTime.Now.Date.AddMonths(-6),dateTEnd:DateTime.MaxValue.AddDays(-10)).ToList();
 			Appointments.UpdateProcDescriptForAppts(listAppointmentsForPeriod);
 			Cursor=Cursors.Default;
@@ -912,6 +923,7 @@ namespace OpenPmsDental {
 			string strResult="";
 			try {
 				using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: runPatientsMaintenanceCheck is not specified yet
+				using IDisposable keptDirectAppts=OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: the maintenance checks are not served before the area's second round
 				strResult=(string)methodInfo.Invoke(null,listObjectsParameters.ToArray());
 				DbmMethodAttr dbmMethodAttr = (DbmMethodAttr)Attribute.GetCustomAttribute(methodInfo,typeof(DbmMethodAttr));
 				if(dbmMethodAttr?.HasWarningMessage==true && strResult.Contains("$#$")) {

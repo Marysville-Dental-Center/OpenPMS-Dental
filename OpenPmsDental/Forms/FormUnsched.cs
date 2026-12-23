@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
@@ -187,6 +188,7 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			bool isNoteKept=false;//MA-ROUTE-APPT
 			List<Appointment> listAppointmentsWithNote=new List<Appointment>();
 			List<long> listAptNumsSelected=new List<long>();
 			for(int i = 0;i<grid.SelectedIndices.Length;i++) {
@@ -207,6 +209,9 @@ namespace OpenPmsDental{
 				if(dialogResult==DialogResult.Cancel) {
 					return;
 				}
+				else if(dialogResult==DialogResult.Yes && AppointmentCalls.IsOn()) {
+					isNoteKept=true;
+				}
 				else if(dialogResult==DialogResult.Yes) {
 					for(int i = 0;i<listAppointmentsWithNote.Count;i++) {
 						Commlog commlog =new Commlog();
@@ -223,6 +228,14 @@ namespace OpenPmsDental{
 						Commlogs.Insert(commlog);
 					}
 				}
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with the notes' commlog entries and the entries of the Audit Trail
+				AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					AppointmentSaves.Delete(listAptNumsSelected,AppointmentDeletePlace.UnscheduledList,isNoteKept);
+				});
+				FillGrid();
+				return;
 			}
 			Appointments.Delete(listAptNumsSelected);
 			for(int i = 0;i<grid.SelectedIndices.Length;i++) {

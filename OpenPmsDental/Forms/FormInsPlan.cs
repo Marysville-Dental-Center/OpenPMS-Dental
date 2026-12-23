@@ -3371,7 +3371,7 @@ namespace OpenPmsDental {
 					//The subscription is on another plan now, picked or new: so are the appointments of everyone it covers.
 					listPatNumsForAppts.AddRange(PatPlans.GetListByInsSubNums(new List<long> { _insSub.InsSubNum }).Select(x => x.PatNum));
 				}
-				Appointments.UpdateInsPlansForPats(listPatNumsForAppts);
+				AppointmentL.TrySave(this,() => Appointments.UpdateInsPlansForPats(listPatNumsForAppts));
 				if(IsNewPatPlan//Only when assigning new insurance
 					&& _patPlan.Ordinal==1//Primary insurance.
 					&& _insPlan.BillingType!=0//Selection made.

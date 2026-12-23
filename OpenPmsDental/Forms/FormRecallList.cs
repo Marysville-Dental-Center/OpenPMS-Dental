@@ -503,7 +503,7 @@ namespace OpenPmsDental {
 				appointment=AppointmentL.CreateRecallApt(patient,listInsPlans,recallNum,listInSubs);
 			}
 			catch(Exception ex){
-				MessageBox.Show(ex.Message);
+				AppointmentL.ShowRecallRefusal(ex);
 				return new List<Appointment>();
 			}
 			//The appointment got saved with min date. We need the object to have the actual appointment date so we can jump to the appointment date.

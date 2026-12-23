@@ -14,6 +14,8 @@ namespace OpenPmsDental {
 	public partial class FrmApptBreakRequired:FrmODBase {
 		///<summary>This will be null if the procedure does not exist.</summary>
 		public ProcedureCode ProcedureCodeBrokenSelected;
+		///<summary>Missed or cancelled, also when the practice does not have the procedure's code.</summary>
+		public bool IsMissed;
 
 		public FrmApptBreakRequired() {
 			InitializeComponent();
@@ -45,6 +47,7 @@ namespace OpenPmsDental {
 			if(ProcedureCodes.HasMissedCode()) {
 				ProcedureCodeBrokenSelected=ProcedureCodes.GetProcCode("D9986");
 			}
+			IsMissed=true;
 			IsDialogOK=true;
 		}
 

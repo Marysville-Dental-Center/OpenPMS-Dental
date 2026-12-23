@@ -1790,7 +1790,8 @@ namespace OpenPmsDental{
 					family.ListPats[i].HasIns="I";
 					Patients.SetHasIns(family.ListPats[i].PatNum);//from the plan just added
 				}
-				Appointments.UpdateInsPlansForPat(family.ListPats[i].PatNum);
+				long patNumForAppts=family.ListPats[i].PatNum;
+				AppointmentL.TrySave(this,() => Appointments.UpdateInsPlansForPat(patNumForAppts));
 			}
 			if(hasPatPlanAdded) {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatPlanCreate,patientSuperFamGuar.PatNum,"Inserted new PatPlans for each family member of the super family guarantor.");
