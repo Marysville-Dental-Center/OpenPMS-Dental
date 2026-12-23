@@ -17,6 +17,33 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ScreenCrud.SelectOne(screenNum);
 		}
 
+		///<summary>A new screening for the group, not saved: with the values of the last one ("remembers" them) and the next order number.  A copy with no number of its own, so
+		///nothing done to it, Cancel or Delete included, touches the last one.</summary>
+		public static Screen CreateNext(List<Screen> listScreens) {
+			Meth.NoCheckMiddleTierRole();
+			if(listScreens.Count==0) {
+				return new Screen { ScreenGroupOrder=1 };
+			}
+			Screen screen=listScreens[listScreens.Count-1].Copy();
+			screen.ScreenNum=0;
+			screen.ScreenGroupOrder++;
+			return screen;
+		}
+
+		///<summary>Fills in what the patient's chart says for a new screening: nothing of the person screened before stays, also where the chart says nothing.</summary>
+		public static void SetFromPatient(Screen screen,Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			screen.Birthdate=patient.Birthdate;
+			screen.Age=0;
+			if(patient.Birthdate.Year>1880) {
+				screen.Age=(byte)patient.Age;
+			}
+			screen.Gender=patient.Gender;//Default value in pat edit is male. No way of knowing if it's intentional or not, just use it.
+			screen.GradeLevel=patient.GradeLevel;
+			screen.RaceOld=PatientRaceOld.Unknown;//Default to unknown. Patient Edit doesn't have the same type of race as screen edit.
+			screen.Urgency=patient.Urgency;
+		}
+
 		///<summary>After taking multiple screenings using a sheets, this method will import all sheets as screens and insert them into the db.
 		///The goal of this method is that the office will fill out a bunch of sheets (in the web?).
 		///Then after they get back to their office (with connection to their db) they will push a button to upload / insert a batch.</summary>
@@ -43,6 +70,9 @@ namespace OpenPmsDentalBusiness{
 				screen.ScreenGroupNum=(long)SheetParameter.GetParamByName(sheet.Parameters,"ScreenGroupNum").ParamValue;
 			}
 			screen.SheetNum=sheet.SheetNum;
+			if(sheet.SheetFields.Exists(x => x.FieldName=="Age")) {
+				screen.Age=0;//The sheet says it, or its birthdate does: neither the screening before nor the age this one had.
+			}
 			for(int i=0;i<sheet.SheetFields.Count;i++) {
 				switch(sheet.SheetFields[i].FieldName) {
 					case "Gender":

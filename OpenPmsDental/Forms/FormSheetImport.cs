@@ -1723,16 +1723,12 @@ namespace OpenPmsDental {
 						//This shouldn't normally happen, but it certainly is possible because user could change an allergyDef name after adding the checkbox or radiobutton,
 						//or this could be an imported form with no allergyDef in the db representing the value in this checkbox/radiobut.
 						//We will just add this for them. That way, all imported forms will correctly work.
-						//We are doing it here instead of when clicking Import because it's extremely rare
-						//and it's more of a setup issue. Also, it would be more complex to pass the info to that section.
-						allergyDef=new AllergyDef();
-						allergyDef.Description=strAllergyCheck;
-						AllergyDefs.Insert(allergyDef);
-						listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);
-						//DataValid.SetInvalid would be used instead if this was cached.
+						//That is done with the import (IsDefToAdd), so that only looking at this window adds nothing.
 					}
-					//allergyDef is now guaranteed to have a value
-					Allergy allergyPat=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDef.AllergyDefNum);
+					Allergy allergyPat=null;
+					if(allergyDef!=null){
+						allergyPat=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDef.AllergyDefNum);
+					}
 					//We don't also need to check list of pending imports because allergiesOther defers to this section.
 					if(allergyPat==null){
 						//This patient does not have an active allergy matching the allergy for this checkbox.
@@ -1748,6 +1744,7 @@ namespace OpenPmsDental {
 							importRow.OldValDisplay="";
 							importRow.OldValObj=null;
 							importRow.NewValDisplay=strAllergyCheck;//this is how we will know what to add
+							importRow.IsDefToAdd=allergyDef==null;
 							importRow.NewValObj=null;//no object until we later create one
 							importRow.ImpValDisplay="(add)";
 							importRow.ImpValObj=null;//no object until we later create one
@@ -2080,15 +2077,12 @@ namespace OpenPmsDental {
 						//This shouldn't normally happen, but it certainly is possible because user could change a diseaseDef name after adding the checkbox or radiobutton,
 						//or this could be an imported form with no diseaseDef in the db representing the value in this checkbox/radiobut.
 						//We will just add this for them. That way, all imported forms will correctly work.
-						//We are doing it here instead of when clicking Import because it's extremely rare
-						//and it's more of a setup issue. Also, it would be more complex to pass the info to that section.
-						diseaseDef=new DiseaseDef();
-						diseaseDef.DiseaseName=strProblemCheck;
-						DiseaseDefs.Insert(diseaseDef);
-						DataValid.SetInvalid(InvalidType.Diseases);
+						//That is done with the import (IsDefToAdd), so that only looking at this window adds nothing.
 					}
-					//diseaseDef is now guaranteed to have a value
-					Disease diseasePat=listDiseasesPat.Find(x=>x.DiseaseDefNum==diseaseDef.DiseaseDefNum);
+					Disease diseasePat=null;
+					if(diseaseDef!=null){
+						diseasePat=listDiseasesPat.Find(x=>x.DiseaseDefNum==diseaseDef.DiseaseDefNum);
+					}
 					//We don't also need to check list of pending imports because diseasesOther defers to this section.
 					if(diseasePat==null){
 						//This patient does not have an active disease matching the problem for this checkbox or radiobutton.
@@ -2104,6 +2098,7 @@ namespace OpenPmsDental {
 							importRow.OldValDisplay="";
 							importRow.OldValObj=null;
 							importRow.NewValDisplay=strProblemCheck;//this is how we will know what to add
+							importRow.IsDefToAdd=diseaseDef==null;
 							importRow.NewValObj=null;//no object until we later create one
 							importRow.ImpValDisplay="(add)";
 							importRow.ImpValObj=null;//no object until we later create one
@@ -3281,7 +3276,8 @@ namespace OpenPmsDental {
 								}
 							}
 							else {
-								medicationPatOld.DateStop=DateTime.Today;//Set the med as inactive.
+								MedicationPats.Discontinue(medicationPatOld);//Set the med as inactive.
+								continue;
 							}
 							MedicationPats.Update(medicationPatOld);
 							continue;
@@ -3360,9 +3356,15 @@ namespace OpenPmsDental {
 					if(_listImportRows[i].DoAdd){
 						//The allergy could be here from checking a box or typing it in.
 						AllergyDef allergyDef=listAllergyDefs.Find(x=>x.Description.ToLower()==_listImportRows[i].NewValDisplay.ToLower());
+						if(allergyDef==null && _listImportRows[i].IsDefToAdd){
+							allergyDef=new AllergyDef();
+							allergyDef.Description=_listImportRows[i].NewValDisplay;
+							AllergyDefs.Insert(allergyDef);
+							listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);
+						}
 						if(allergyDef==null){
 							//This allergy that they typed in does not have any matching allergyDef, so we will use "Other".
-							//This won't happen for checkboxes, because we already added a def.
+							//This won't happen for checkboxes, because their def was just added.
 							AllergyDef allergyDefOther=listAllergyDefs.Find(x=>x.Description=="Other");
 							if(allergyDefOther==null){//this will only happen once, and then all patients will reuse it for years.
 								allergyDefOther=new AllergyDef();
@@ -3416,8 +3418,7 @@ namespace OpenPmsDental {
 					}
 					if(_listImportRows[i].DoRemove){
 						MedicationPat medicationPat=_listImportRows[i].OldValObj as MedicationPat;
-						medicationPat.DateStop=DateTime.Today.AddDays(-1);
-						MedicationPats.Update(medicationPat);
+						MedicationPats.Discontinue(medicationPat);
 						continue;
 					}
 					if(_listImportRows[i].DoAdd){
@@ -3460,9 +3461,15 @@ namespace OpenPmsDental {
 					if(_listImportRows[i].DoAdd){
 						//The disease could be here from checking a box or typing it in.
 						DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName.ToLower()==_listImportRows[i].NewValDisplay.ToLower());
+						if(diseaseDef==null && _listImportRows[i].IsDefToAdd){
+							diseaseDef=new DiseaseDef();
+							diseaseDef.DiseaseName=_listImportRows[i].NewValDisplay;
+							DiseaseDefs.Insert(diseaseDef);
+							DataValid.SetInvalid(InvalidType.Diseases);
+						}
 						if(diseaseDef==null){
 							//This disease that they typed in does not have any matching diseaseDef, so we will use "Other".
-							//This won't happen for checkboxes, because we already added a def.
+							//This won't happen for checkboxes, because their def was just added.
 							DiseaseDef diseaseDefOther=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName=="Other");
 							if(diseaseDefOther==null){//this will only happen once, and then all patients will reuse it for years.
 								diseaseDefOther=new DiseaseDef();
@@ -3760,6 +3767,8 @@ namespace OpenPmsDental {
 			public bool DoRemove;
 			///<summary>This will trigger addition of an allergy, med, or disease to a patient.</summary>
 			public bool DoAdd;
+			///<summary>For the answer of a checkbox or radiobutton whose allergy or problem is not in the list yet: the import adds it to the list.</summary>
+			public bool IsDefToAdd;
 			///<summary>We need this for meds when we import. This is not what the patient entered or what we show to the user. Instead, it's the new value that should go in the db. So it's the original plus the appended.</summary>
 			public string MedStrengthFreq;
 			///<summary>We need this for meds when we import.</summary>

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using EhrLaboratories;
 
 namespace OpenPmsDentalBusiness{
@@ -745,13 +747,49 @@ namespace OpenPmsDentalBusiness{
 		//	return retVal;
 		//}
 
+		///<summary>True when the result time of an incoming lab is before the stored lab's: it must not replace it.  Both as HL7 has them (yyyyMMddHHmmss.ssss-zzzz, each part after
+		///the year optional).  In time zones when both name one, else as they are written.  One without a time is older than one with a time.</summary>
+		public static bool IsOlderResult(string resultDateTimeNew,string resultDateTimeStored) {
+			Meth.NoCheckMiddleTierRole();
+			bool isNewParsed=TryParseHl7DateTime(resultDateTimeNew,out DateTime dateTimeNew,out TimeSpan? timeSpanZoneNew);
+			bool isStoredParsed=TryParseHl7DateTime(resultDateTimeStored,out DateTime dateTimeStored,out TimeSpan? timeSpanZoneStored);
+			if(!isNewParsed || !isStoredParsed) {
+				return string.CompareOrdinal(resultDateTimeNew??"",resultDateTimeStored??"")<0;
+			}
+			if(timeSpanZoneNew!=null && timeSpanZoneStored!=null) {
+				dateTimeNew-=timeSpanZoneNew.Value;
+				dateTimeStored-=timeSpanZoneStored.Value;
+			}
+			return dateTimeNew<dateTimeStored;
+		}
+
+		private static bool TryParseHl7DateTime(string text,out DateTime dateTime,out TimeSpan? timeSpanZone) {
+			timeSpanZone=null;
+			dateTime=DateTime.MinValue;
+			Match match=Regex.Match(text??"",@"^(\d{4}(?:\d\d){0,5})(?:\.\d{1,4})?(?:([+-])(\d\d)(\d\d))?$",RegexOptions.CultureInvariant);
+			if(!match.Success) {
+				return false;
+			}
+			string digits=match.Groups[1].Value;
+			digits+="00000101000000".Substring(digits.Length);//the first of the month or year, at midnight
+			if(!DateTime.TryParseExact(digits,"yyyyMMddHHmmss",CultureInfo.InvariantCulture,DateTimeStyles.None,out dateTime) || dateTime.Year<1880) {
+				return false;
+			}
+			if(match.Groups[2].Success) {
+				TimeSpan timeSpan=new TimeSpan(int.Parse(match.Groups[3].Value,CultureInfo.InvariantCulture),int.Parse(match.Groups[4].Value,CultureInfo.InvariantCulture),0);
+				timeSpanZone=match.Groups[2].Value=="-" ? timeSpan.Negate() : timeSpan;
+			}
+			return true;
+		}
+
 		///<summary>Gets one EhrLab from the db.</summary>
 		public static EhrLab GetByGUID(string root, string extension) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EhrLab>(MethodBase.GetCurrentMethod(),root, extension);
 			}
-			string command="SELECT * FROM ehrlab WHERE (PlacerOrderNum='"+extension+"' AND PlacerOrderUniversalID='"+root+"'AND PlacerOrderNum!='' AND PlacerOrderUniversalID!='') "
-			+"OR (FillerOrderNum='"+extension+"' AND FillerOrderUniversalID='"+root+"' AND FillerOrderNum!='' AND FillerOrderUniversalID!='')";
+			//Both come from the lab's message.
+			string command="SELECT * FROM ehrlab WHERE (PlacerOrderNum='"+POut.String(extension)+"' AND PlacerOrderUniversalID='"+POut.String(root)+"' AND PlacerOrderNum!='' AND PlacerOrderUniversalID!='') "
+			+"OR (FillerOrderNum='"+POut.String(extension)+"' AND FillerOrderUniversalID='"+POut.String(root)+"' AND FillerOrderNum!='' AND FillerOrderUniversalID!='')";
 			return Crud.EhrLabCrud.SelectOne(command);
 		}
 

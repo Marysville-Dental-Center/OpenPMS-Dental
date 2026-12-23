@@ -414,7 +414,8 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select an item first.");
 				return;
 			}
-			bool isInvalidSnomedCode=!String.IsNullOrWhiteSpace(_listDiseaseDefs[gridMain.GetSelectedIndex()].SnomedCode) && Snomeds.GetByCode(_listDiseaseDefs[gridMain.GetSelectedIndex()].SnomedCode)==null;
+			DiseaseDef diseaseDef=(DiseaseDef)gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag;//the list can be filtered
+			bool isInvalidSnomedCode=!String.IsNullOrWhiteSpace(diseaseDef.SnomedCode) && Snomeds.GetByCode(diseaseDef.SnomedCode)==null;
 			if(IsSelectionMode && !IsMultiSelect && isInvalidSnomedCode) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"You have selected a Problem with an invalid SNOMED CT code. Go to Lists, Problems to assign a valid SNOMED CT code to the Problem definition. "
 						+"Do you want to proceed with the invalid SNOMED CT code?")) {

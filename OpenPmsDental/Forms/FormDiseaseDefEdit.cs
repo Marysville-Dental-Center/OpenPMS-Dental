@@ -14,6 +14,10 @@ namespace OpenPmsDental{
 		///<summary>The security log message text for inserting/updating problems.  The messages will be written to the log after syncing changes.</summary>
 		public string SecurityLogMsgText;
 		private bool _isSheetField;
+		///<summary>The codes picked in this window.  They go into DiseaseDefCur with Save, not before: it is the row of the list that opened this window.</summary>
+		private string _icd9Code;
+		private string _icd10Code;
+		private string _snomedCode;
 
 		///<summary></summary>
 		public FormDiseaseDefEdit(DiseaseDef diseaseDef,bool isSheetField=false)
@@ -29,6 +33,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDiseaseDefEdit_Load(object sender,EventArgs e) {
+			_icd9Code=DiseaseDefCur.ICD9Code;
+			_icd10Code=DiseaseDefCur.Icd10Code;
+			_snomedCode=DiseaseDefCur.SnomedCode;
 			textName.Text=DiseaseDefCur.DiseaseName;
 			string icd9Description=ICD9s.GetCodeAndDescription(DiseaseDefCur.ICD9Code);
 			textICD9.Text=icd9Description;
@@ -50,7 +57,9 @@ namespace OpenPmsDental{
 				butSave.Enabled=false;
 				butDelete.Enabled=false;
 			}
-			butDelete.Enabled=!_isSheetField;
+			if(_isSheetField) {
+				butDelete.Enabled=false;
+			}
 		}
 
 		private void butSnomed_Click(object sender,EventArgs e) {
@@ -64,7 +73,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Snomed code already exists in the problems list.");
 				return;
 			}
-			DiseaseDefCur.SnomedCode=formSnomeds.SnomedSelected.SnomedCode;
+			_snomedCode=formSnomeds.SnomedSelected.SnomedCode;
 			string snomedDescription=Snomeds.GetCodeAndDescription(formSnomeds.SnomedSelected.SnomedCode);
 			textSnomed.Text=snomedDescription;
 			if(snomedDescription=="") {
@@ -83,7 +92,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"ICD-9 code already exists in the problems list.");
 				return;
 			}
-			DiseaseDefCur.ICD9Code=formIcd9s.ICD9Selected.ICD9Code;
+			_icd9Code=formIcd9s.ICD9Selected.ICD9Code;
 			string icd9Description=ICD9s.GetCodeAndDescription(formIcd9s.ICD9Selected.ICD9Code);
 			textICD9.Text=icd9Description;
 			if(icd9Description=="") {
@@ -102,7 +111,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"ICD-10 code already exists in the problems list.");
 				return;
 			}
-			DiseaseDefCur.Icd10Code=formIcd10s.Icd10Selected.Icd10Code;
+			_icd10Code=formIcd10s.Icd10Selected.Icd10Code;
 			textIcd10.Text=formIcd10s.Icd10Selected.Icd10Code+"-"+formIcd10s.Icd10Selected.Description;
 		}
 
@@ -125,7 +134,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Not allowed to create a Disease Definition without a description.");
 				return;
 			}
-			//Icd9Code and SnomedCode set on load or on return from code picker forms
+			DiseaseDefCur.ICD9Code=_icd9Code;
+			DiseaseDefCur.Icd10Code=_icd10Code;
+			DiseaseDefCur.SnomedCode=_snomedCode;
 			DiseaseDefCur.DiseaseName=textName.Text;
 			DiseaseDefCur.IsHidden=checkIsHidden.Checked;
 			//Possibly remove this part and let the sync take care of insert/update in FormDiseaseDefs.cs

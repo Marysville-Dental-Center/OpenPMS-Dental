@@ -402,16 +402,10 @@ namespace OpenPmsDental {
 				disease=_listDiseases[gridProbExisting.SelectedIndices[i]];
 				diseaseDef=DiseaseDefs.GetItem(disease.DiseaseDefNum);
 				for(int j=0;j<_listDiseasesReconcile.Count;j++) {
-					if(_listDiseases[j].IsNew) {
-						for(int k=0;k<ListDiseaseDefsNew.Count;k++) {
-							if(diseaseDef.SnomedCode!="" && diseaseDef.SnomedCode==ListDiseaseDefsNew[k].SnomedCode) {
-								isValid=false;
-								skipCount++;
-								break;
-							}
-						}
-					}
-					if(!isValid) {
+					int indexNew=ListDiseasesNew.IndexOf(_listDiseasesReconcile[j]);//-1 for one of the patient's own problems.
+					if(indexNew!=-1 && diseaseDef.SnomedCode!="" && diseaseDef.SnomedCode==ListDiseaseDefsNew[indexNew].SnomedCode) {
+						isValid=false;
+						skipCount++;
 						break;
 					}
 					if(disease.DiseaseDefNum==_listDiseasesReconcile[j].DiseaseDefNum) {

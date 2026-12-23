@@ -202,8 +202,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
-			if(IsNew) {
-				Screens.Delete(ScreenCur);
+			if(IsNew) {//nothing is saved yet, so there is nothing to delete
 				DialogResult=DialogResult.Cancel;
 				if(ScreenPatCur!=null) {
 					ScreenPatCur.PatScreenPerm=PatScreenPerm.Unknown;

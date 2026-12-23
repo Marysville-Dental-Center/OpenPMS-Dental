@@ -22,15 +22,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FormAllergyEdit_Load(object sender,EventArgs e) {
-			int allergyIndex=0;
-			_listAllergyDefs=AllergyDefs.GetAll(false);
+			int allergyIndex=-1;//a definition that no longer exists: nothing selected, so Save asks for one
+			_listAllergyDefs=AllergyDefs.GetListForAllergy(AllergyCur.IsNew ? 0 : AllergyCur.AllergyDefNum);
 			if(_listAllergyDefs.Count<1) {
 				MsgBox.Show(this,"Need to set up at least one Allergy from EHR setup window.");
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
 			for(int i=0;i<_listAllergyDefs.Count;i++) {
-				comboAllergies.Items.Add(_listAllergyDefs[i].Description);
+				comboAllergies.Items.Add(_listAllergyDefs[i].Description+(_listAllergyDefs[i].IsHidden ? " "+Lan.g(this,"(hidden)") : ""));
 				if(!AllergyCur.IsNew && _listAllergyDefs[i].AllergyDefNum==AllergyCur.AllergyDefNum) {
 					allergyIndex=i;
 				}
@@ -129,6 +129,10 @@ namespace OpenPmsDental {
 					MessageBox.Show("Please input a valid date.");
 					return;
 				}
+			}
+			if(comboAllergies.SelectedIndex==-1) {
+				MsgBox.Show(this,"Please select an allergy.");
+				return;
 			}
 			//Save
 			if(textDate.Text!="") {

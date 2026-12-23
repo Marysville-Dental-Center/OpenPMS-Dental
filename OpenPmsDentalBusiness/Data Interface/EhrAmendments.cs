@@ -33,6 +33,22 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EhrAmendmentCrud.Insert(ehrAmendment);
 		}
 
+		///<summary>Sets the status and the request and answer dates as Save does.  dateTRequest and dateTAcceptDeny are what the window's boxes hold, DateTime.MinValue for an empty
+		///one: a new amendment then gets now as its request date, and one accepted or denied just now gets now as its answer date.</summary>
+		public static void SetStatusAndDates(EhrAmendment ehrAmendment,YN isAccepted,DateTime dateTRequest,DateTime dateTAcceptDeny,DateTime dateTimeNow) {
+			Meth.NoCheckMiddleTierRole();
+			if(ehrAmendment.IsNew && dateTRequest==DateTime.MinValue) {
+				dateTRequest=dateTimeNow;
+			}
+			bool isAnsweredNow=isAccepted!=YN.Unknown && (ehrAmendment.IsNew || ehrAmendment.IsAccepted!=isAccepted);
+			if(isAnsweredNow && dateTAcceptDeny==DateTime.MinValue) {
+				dateTAcceptDeny=dateTimeNow;
+			}
+			ehrAmendment.DateTRequest=dateTRequest;
+			ehrAmendment.DateTAcceptDeny=dateTAcceptDeny;
+			ehrAmendment.IsAccepted=isAccepted;
+		}
+
 		///<summary></summary>
 		public static void Update(EhrAmendment ehrAmendment){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){

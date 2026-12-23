@@ -226,14 +226,7 @@ namespace OpenPmsDental{
 				using FormScreenEdit formScreenEdit=new FormScreenEdit();
 				formScreenEdit.ScreenGroupCur=_screenGroup;
 				formScreenEdit.IsNew=true;
-				if(_listScreens.Count==0) {
-					formScreenEdit.ScreenCur=new OpenPmsDentalBusiness.Screen();
-					formScreenEdit.ScreenCur.ScreenGroupOrder=1;
-				}
-				else {
-					formScreenEdit.ScreenCur=_listScreens[_listScreens.Count-1];//'remembers' the last entry
-					formScreenEdit.ScreenCur.ScreenGroupOrder=formScreenEdit.ScreenCur.ScreenGroupOrder+1;//increments for next
-				}
+				formScreenEdit.ScreenCur=Screens.CreateNext(_listScreens);
 				//For Anonymous patients always default to unknowns.
 				formScreenEdit.ScreenCur.Gender=PatientGender.Unknown;
 				formScreenEdit.ScreenCur.RaceOld=PatientRaceOld.Unknown;
@@ -241,7 +234,6 @@ namespace OpenPmsDental{
 				if(formScreenEdit.DialogResult!=DialogResult.OK) {
 					return;
 				}
-				formScreenEdit.ScreenCur.ScreenGroupOrder++;
 				FillGrid();
 			}
 		}
@@ -328,29 +320,11 @@ namespace OpenPmsDental{
 				formScreenEdit.ScreenGroupCur=_screenGroup;
 				formScreenEdit.IsNew=true;
 				formScreenEdit.ScreenPatCur=screenPat;
-				if(_listScreens.Count==0) {
-					formScreenEdit.ScreenCur=new OpenPmsDentalBusiness.Screen();
-					formScreenEdit.ScreenCur.ScreenGroupOrder=1;
-				}
-				else {
-					formScreenEdit.ScreenCur=_listScreens[_listScreens.Count-1].Copy();//'remembers' the last entry, needs to be a deep copy so we don't change screen information.
-					formScreenEdit.ScreenCur.ScreenGroupOrder=formScreenEdit.ScreenCur.ScreenGroupOrder+1;//increments for next
-				}
-				Patient patient=Patients.GetPat(screenPat.PatNum);//Get a patient so we can pre-fill some of the information (age/sex/birthdate/grade)
-				if (patient.Birthdate!=DateTime.MinValue) {
-					formScreenEdit.ScreenCur.Age=(byte)patient.Age;
-					formScreenEdit.ScreenCur.Birthdate=patient.Birthdate;
-				}
-				formScreenEdit.ScreenCur.Gender=patient.Gender;//Default value in pat edit is male. No way of knowing if it's intentional or not, just use it.
-				if (patient.GradeLevel==0) {
-					formScreenEdit.ScreenCur.GradeLevel=patient.GradeLevel;
-				}
-				formScreenEdit.ScreenCur.RaceOld=PatientRaceOld.Unknown;//Default to unknown. Patient Edit doesn't have the same type of race as screen edit.
-				formScreenEdit.ScreenCur.Urgency=patient.Urgency;
+				formScreenEdit.ScreenCur=Screens.CreateNext(_listScreens);
+				Screens.SetFromPatient(formScreenEdit.ScreenCur,Patients.GetPat(screenPat.PatNum));
 				if(formScreenEdit.ShowDialog()!=DialogResult.OK) {
 					break;
 				}
-				formScreenEdit.ScreenCur.ScreenGroupOrder++;
 				FillGrid();
 				i=(i+1)%_listScreenPats.Count;//Causes the index to loop around when it gets to the end of the list so we can get to the beginning again.
 				if(i==selectedIdx && selectedIdx!=-1) {

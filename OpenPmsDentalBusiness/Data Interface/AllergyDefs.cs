@@ -28,6 +28,21 @@ namespace OpenPmsDentalBusiness{
 			return GetOne(allergyDefNum);
 		}
 
+		///<summary>The definitions to pick from for a patient's allergy: the visible ones, and the allergy's own at the end when it is hidden, so that saving the allergy never
+		///changes it to another one.  Without its own when that no longer exists.</summary>
+		public static List<AllergyDef> GetListForAllergy(long allergyDefNum) {
+			Meth.NoCheckMiddleTierRole();
+			List<AllergyDef> listAllergyDefs=GetAll(includeHidden:false);
+			if(allergyDefNum==0 || listAllergyDefs.Exists(x => x.AllergyDefNum==allergyDefNum)) {
+				return listAllergyDefs;
+			}
+			AllergyDef allergyDef=GetOne(allergyDefNum);
+			if(allergyDef!=null) {
+				listAllergyDefs.Add(allergyDef);
+			}
+			return listAllergyDefs;
+		}
+
 		///<summary>Gets one AllergyDef from the db with matching description, returns null if not found.</summary>
 		public static AllergyDef GetByDescription(string allergyDescription) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

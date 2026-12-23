@@ -48,6 +48,33 @@ namespace OpenPmsDental.Bridges{
 			watcher.EnableRaisingEvents = true;			
 		}
 
+		///<summary>Adds a problem of the file to the patient, or its note to the one the patient has.  A name that is not in the list of problems adds none: it is returned as a line
+		///for the commlog.</summary>
+		public static string ImportProblem(long patNum,string diseaseName,string diseaseNote) {
+			if(diseaseName==""){
+				return "";
+			}
+			long diseaseDefNum=DiseaseDefs.GetNumFromName(diseaseName);
+			if(diseaseDefNum==0){
+				return "Disease: "+diseaseName+", "+diseaseNote+"\r\n";
+			}
+			Disease disease=Diseases.GetSpecificDiseaseForPatient(patNum,diseaseDefNum);
+			if(disease==null){
+				disease=new Disease();
+				disease.DiseaseDefNum=diseaseDefNum;
+				disease.PatNum=patNum;
+				disease.PatNote=diseaseNote;
+				Diseases.Insert(disease);
+				return "";
+			}
+			if(disease.PatNote!=""){
+				disease.PatNote+="  ";
+			}
+			disease.PatNote+=diseaseNote;
+			Diseases.Update(disease);
+			return "";
+		}
+
 		private static void OnCreated(object source,FileSystemEventArgs e) {
 			//MessageBox.Show("File created.  It will now be deleted.");
 			Thread.Sleep(200);//just to make sure the other process is done writing.
@@ -328,37 +355,9 @@ namespace OpenPmsDental.Bridges{
 					return;
 				}
 				fieldNames=lines[0].Split(',');
-				long diseaseDefNum;
-				Disease disease;
-				string diseaseNote;
 				for(int i=1;i<lines.Length;i++){
 					fieldVals=lines[i].Split(',');
-					txt=GetVal("PMA_MALDES");
-					diseaseNote=GetVal("PMA_NOTES");
-					if(txt==""){
-						continue;
-					}
-					diseaseDefNum=DiseaseDefs.GetNumFromName(txt);
-					if(diseaseDefNum==0){
-						note+="Disease: "+txt+", "+diseaseNote+"\r\n";
-					}
-					disease=Diseases.GetSpecificDiseaseForPatient(patNum,diseaseDefNum);
-					if(disease==null){
-						disease=new Disease();
-						disease.DiseaseDefNum=diseaseDefNum;
-						disease.PatNum=patNum;
-						disease.PatNote=diseaseNote;
-						Diseases.Insert(disease);
-					}
-					else{
-						if(txt!=""){
-							if(disease.PatNote!=""){
-								disease.PatNote+="  ";
-							}
-							disease.PatNote+=diseaseNote;
-							Diseases.Update(disease);
-						}
-					}
+					note+=ImportProblem(patNum,GetVal("PMA_MALDES"),GetVal("PMA_NOTES"));
 				}
 			}
 			Commlog comm=new Commlog();

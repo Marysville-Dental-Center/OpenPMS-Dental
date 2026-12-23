@@ -102,6 +102,22 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EvaluationCrud.Insert(evaluation);
 		}
 
+		///<summary>True when the stored grade number is not the calculated one, so it was typed over it.  The database keeps about six digits of a grade like 83.33333.</summary>
+		public static bool IsGradeNumberOverridden(float gradeNumberCalculated,float gradeNumberStored) {
+			Meth.NoCheckMiddleTierRole();
+			return Math.Abs(gradeNumberCalculated-gradeNumberStored)>0.00002f*Math.Max(1,Math.Abs(gradeNumberCalculated));
+		}
+
+		///<summary>Inserts a new evaluation with its criteria.</summary>
+		public static void InsertWithCriterions(Evaluation evaluation,List<EvaluationCriterion> listEvaluationCriterions) {
+			Meth.NoCheckMiddleTierRole();
+			evaluation.EvaluationNum=Insert(evaluation);
+			for(int i=0;i<listEvaluationCriterions.Count;i++) {
+				listEvaluationCriterions[i].EvaluationNum=evaluation.EvaluationNum;
+				EvaluationCriterions.Insert(listEvaluationCriterions[i]);
+			}
+		}
+
 		///<summary></summary>
 		public static void Update(Evaluation evaluation){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){

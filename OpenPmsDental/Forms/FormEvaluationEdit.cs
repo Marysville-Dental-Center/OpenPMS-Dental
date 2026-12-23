@@ -22,11 +22,13 @@ namespace OpenPmsDental {
 		private long _gradingNum=0;
 
 
-		public FormEvaluationEdit(Evaluation evaluation) {
+		///<summary>A new evaluation (IsNew) is not in the database yet, nor are its criteria, which are passed in: Save writes them.</summary>
+		public FormEvaluationEdit(Evaluation evaluation,List<EvaluationCriterion> listEvaluationCriterionsNew=null) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
 			_evaluation=evaluation;
+			_listEvaluationCriterions=listEvaluationCriterionsNew;
 		}
 
 		private void FormEvaluationEdit_Load(object sender,EventArgs e) {
@@ -45,7 +47,9 @@ namespace OpenPmsDental {
 			textCourse.Text=SchoolCourses.GetDescript(_evaluation.SchoolCourseNum);
 			textGradeNumberOverride.Text=_evaluation.OverallGradeNumber.ToStringNetFx();
 			textGradeShowingOverride.Text=_evaluation.OverallGradeShowing;
-			_listEvaluationCriterions=EvaluationCriterions.Refresh(_evaluation.EvaluationNum);
+			if(!_evaluation.IsNew) {
+				_listEvaluationCriterions=EvaluationCriterions.Refresh(_evaluation.EvaluationNum);
+			}
 			for(int i=0;i<_listEvaluationCriterions.Count;i++) {
 				GradingScale gradingScaleNew=GradingScales.GetOne(_listEvaluationCriterions[i].GradingScaleNum);
 				GradingScale gradingScale=_listGradingScales.Find(x=>x.GradingScaleNum==gradingScaleNew.GradingScaleNum);
@@ -60,10 +64,10 @@ namespace OpenPmsDental {
 			RecalculateGrades();
 			//Since there is no override column in the database, we check for equality of the calculated grade and the grade on the evaluation.
 			//If they are different then the grade was overwritten at some point.
-			if(textGradeNumber.Text==textGradeNumberOverride.Text) {
+			if(_evaluation.IsNew || !Evaluations.IsGradeNumberOverridden(PIn.Float(textGradeNumber.Text),_evaluation.OverallGradeNumber)) {
 				textGradeNumberOverride.Text="";
 			}
-			if(textGradeShowing.Text==textGradeShowingOverride.Text) {
+			if(_evaluation.IsNew || textGradeShowing.Text==textGradeShowingOverride.Text) {
 				textGradeShowingOverride.Text="";
 			}
 		}
@@ -338,7 +342,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
-			if(_evaluation.IsNew || MsgBox.Show(this,MsgBoxButtons.YesNo,"This will delete the evaluation.  Continue?")) {
+			if(_evaluation.IsNew) {//not saved yet
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"This will delete the evaluation.  Continue?")) {
 				Evaluations.Delete(_evaluation.EvaluationNum);
 				DialogResult=DialogResult.Cancel;
 			}
@@ -357,29 +365,35 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please attach a student to this evaluation.");
 				return;
 			}
+			float gradeNumber=PIn.Float(textGradeNumber.Text);
 			if(!String.IsNullOrWhiteSpace(textGradeNumberOverride.Text)) {
 				//Overrides are not saved to the database. They are found by comparing calculated grades to grades found in the database.
 				//If they are identical or blank then they have not been overwritten.
 				//This will need to be taken into account when reporting since it is possible to override one grade column but not the other. i.e. A->B but number stays at 4.
-				float parsed=0;
-				if(!float.TryParse(textGradeNumberOverride.Text,out parsed)) {
+				if(!float.TryParse(textGradeNumberOverride.Text,out gradeNumber)) {
 					MsgBox.Show(this,"The override for Overall Grade Number is not a valid number.  Please input a valid number to save the evaluation.");
 					return;
 				}
-				_evaluation.OverallGradeNumber=parsed;
-			}
-			for(int i=0;i<_listEvaluationCriterions.Count;i++) {
-				_listEvaluationCriterions[i].Notes=gridCriterion.ListGridRows[i].Cells[4].Text;//Cell 4 is the notes column
-				EvaluationCriterions.Update(_listEvaluationCriterions[i]);
 			}
 			_evaluation.DateEval=DateTime.Parse(textDate.Text);
 			_evaluation.StudentNum=_providerStudent.ProvNum;
 			_evaluation.OverallGradeShowing=textGradeShowing.Text;
-			_evaluation.OverallGradeNumber=PIn.Float(textGradeNumber.Text);
+			_evaluation.OverallGradeNumber=gradeNumber;
 			if(!String.IsNullOrWhiteSpace(textGradeShowingOverride.Text)) {
 				_evaluation.OverallGradeShowing=textGradeShowingOverride.Text;
 			}
-			Evaluations.Update(_evaluation);
+			for(int i=0;i<_listEvaluationCriterions.Count;i++) {
+				_listEvaluationCriterions[i].Notes=gridCriterion.ListGridRows[i].Cells[4].Text;//Cell 4 is the notes column
+			}
+			if(_evaluation.IsNew) {
+				Evaluations.InsertWithCriterions(_evaluation,_listEvaluationCriterions);
+			}
+			else {
+				for(int i=0;i<_listEvaluationCriterions.Count;i++) {
+					EvaluationCriterions.Update(_listEvaluationCriterions[i]);
+				}
+				Evaluations.Update(_evaluation);
+			}
 			DialogResult=DialogResult.OK;
 		}
 

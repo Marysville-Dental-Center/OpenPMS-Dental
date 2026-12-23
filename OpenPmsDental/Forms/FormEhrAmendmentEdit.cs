@@ -63,10 +63,11 @@ namespace OpenPmsDental {
 
 		private void butScan_Click(object sender,EventArgs e) {
 			using FormImages formImages=new FormImages();
-			EhrAmendment ehrAmendment=_ehrAmendment;
+			bool isNew=_ehrAmendment.IsNew;
 			formImages.EhrAmendmentCur=_ehrAmendment;
 			formImages.ShowDialog();
 			_ehrAmendment=EhrAmendments.GetOne(_ehrAmendment.EhrAmendmentNum);
+			_ehrAmendment.IsNew=isNew;//Cancel still removes a new one, and Save still fills in its dates.
 			if(_ehrAmendment.FileName!="") {
 				labelScan.Visible=true;
 				butScan.Text="View";
@@ -95,12 +96,14 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			DateTime dateTRequest=DateTime.MinValue;
+			DateTime dateTAcceptDeny=DateTime.MinValue;
 			try {
 				if(textDateReq.Text!="") {
-					DateTime.Parse(textDateReq.Text);
+					dateTRequest=DateTime.Parse(textDateReq.Text);
 				}
 				if(textDateAcc.Text!="") {
-					DateTime.Parse(textDateAcc.Text);
+					dateTAcceptDeny=DateTime.Parse(textDateAcc.Text);
 				}
 				if(textDateApp.Text!="") {
 					DateTime.Parse(textDateApp.Text);
@@ -132,35 +135,13 @@ namespace OpenPmsDental {
 			else {
 				YNstatus=YN.Unknown;
 			}
-			if(_ehrAmendment.IsNew && textDateReq.Text=="") {
-				_ehrAmendment.DateTRequest=DateTime.Now;
-			}
-			if((YNstatus==YN.Yes || YNstatus==YN.No)//Accepted or Denied (not just U/requested)
-				&& textDateAcc.Text=="") 
-			{
-				if(_ehrAmendment.IsNew || _ehrAmendment.IsAccepted!=YNstatus) {//if status has changed
-					_ehrAmendment.DateTAcceptDeny=DateTime.Now;//automatically fill date
-				}
-			}
-			if(textDateReq.Text=="") {
-				_ehrAmendment.DateTRequest=DateTime.MinValue;
-			}
-			else {
-				_ehrAmendment.DateTRequest=DateTime.Parse(textDateReq.Text);
-			}
-			if(textDateAcc.Text=="") {
-				_ehrAmendment.DateTAcceptDeny=DateTime.MinValue;
-			}
-			else {
-				_ehrAmendment.DateTAcceptDeny=DateTime.Parse(textDateAcc.Text);
-			}
+			EhrAmendments.SetStatusAndDates(_ehrAmendment,YNstatus,dateTRequest,dateTAcceptDeny,DateTime.Now);
 			if(textDateApp.Text=="") {
 				_ehrAmendment.DateTAppend=DateTime.MinValue;
 			}
 			else {
 				_ehrAmendment.DateTAppend=DateTime.Parse(textDateApp.Text);
 			}
-			_ehrAmendment.IsAccepted=YNstatus;
 			_ehrAmendment.Source=(AmendmentSource)comboSource.SelectedIndex;
 			_ehrAmendment.SourceName=textSourceName.Text;
 			_ehrAmendment.Description=textDescription.Text;

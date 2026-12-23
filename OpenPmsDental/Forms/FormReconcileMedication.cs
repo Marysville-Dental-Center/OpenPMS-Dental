@@ -196,15 +196,15 @@ namespace OpenPmsDental {
 				else {
 					row.Cells.Add(_listMedicationPats[i].DateStop.ToShortDateString());
 				}
-				if(medication.MedName==null) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(medication.MedName);
-				}
+				row.Cells.Add(GetMedName(_listMedicationPats[i],medication));
 				gridMedExisting.ListGridRows.Add(row);
 			}
 			gridMedExisting.EndUpdate();
+		}
+
+		///<summary>A medication that came from eRx or an eForm has no medication in the list: its own description is shown.</summary>
+		private static string GetMedName(MedicationPat medicationPat,Medication medication) {
+			return (medication==null ? medicationPat.MedDescript : medication.MedName)??"";
 		}
 
 		private void FillReconcileGrid() {
@@ -249,12 +249,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					Medication medication=Medications.GetMedication(_listMedicationPatsReconcile[i].MedicationNum);
-					if(medication.MedName==null) {
-						row.Cells.Add("");
-					}
-					else {
-						row.Cells.Add(medication.MedName);
-					}
+					row.Cells.Add(GetMedName(_listMedicationPatsReconcile[i],medication));
 				}
 				if(_listMedicationPatsReconcile[i].PatNote==null) {
 					row.Cells.Add("");
@@ -350,21 +345,10 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			MedicationPat medicationPat;
-			bool isActive;
 			//Discontinue any current medications that are not present in the reconcile list.
 			for(int i=0;i<_listMedicationPats.Count;i++) {//Start looping through all current medications
-				isActive=false;
-				medicationPat=_listMedicationPats[i];
-				for(int j=0;j<_listMedicationPatsReconcile.Count;j++) {//Compare each reconcile medication to the current medication
-					if(medicationPat.RxCui > 0 && medicationPat.RxCui==_listMedicationPatsReconcile[j].RxCui && _listMedicationPatsReconcile[j].MedicationNum==_listMedicationPats[i].MedicationNum) {//Has an RxNorm code and they are equal
-						isActive=true;
-						break;
-					}
-				}
-				if(!isActive) {//Update current medications.
-					_listMedicationPats[i].DateStop=DateTime.Now;//Set the current DateStop to today (to set the medication as discontinued)
-					MedicationPats.Update(_listMedicationPats[i]);
+				if(!MedicationPats.IsInReconciledList(_listMedicationPats[i],_listMedicationPatsReconcile)) {
+					MedicationPats.Discontinue(_listMedicationPats[i]);
 				}
 			}
 			//Always update every current medication for the patient so that DateTStamp reflects the last reconcile date.
@@ -404,7 +388,16 @@ namespace OpenPmsDental {
 			EhrMeasureEvents.Insert(ehrMeasureEvent);
 			for(int i=0;i<_listMedicationPatsReconcile.Count;i++) {
 				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).MedicationCDS) {
-					Medication medicationInter=Medications.GetMedicationFromDbByRxCui(_listMedicationPatsReconcile[i].RxCui);
+					Medication medicationInter=null;
+					if(_listMedicationPatsReconcile[i].MedicationNum!=0) {
+						medicationInter=Medications.GetMedicationFromDb(_listMedicationPatsReconcile[i].MedicationNum);
+					}
+					if(medicationInter==null && _listMedicationPatsReconcile[i].RxCui>0) {//without a code, the search would find any medication without one
+						medicationInter=Medications.GetMedicationFromDbByRxCui(_listMedicationPatsReconcile[i].RxCui);
+					}
+					if(medicationInter==null) {
+						continue;
+					}
 					using FormCDSIntervention FormCDSI=new FormCDSIntervention();
 					FormCDSI.ListCDSInterventions=EhrTriggers.TriggerMatch(medicationInter,_patient);
 					FormCDSI.ShowIfRequired();

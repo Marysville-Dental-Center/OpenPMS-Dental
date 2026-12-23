@@ -303,6 +303,12 @@ namespace OpenPmsDental{
 				SetupSaveL.TrySave(() => PharmClinics.Insert(new PharmClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)));//refused, the prescription is saved all the same
 			}
 			IsNew=false;//so that we can save it again after printing if needed.
+			//The next save and its log line start from what is saved now.
+			RxPat rxPatSaved=RxPats.GetRx(_rxPat.RxNum);
+			if(rxPatSaved!=null) {
+				_rxPat.DateTStamp=rxPatSaved.DateTStamp;
+			}
+			_rxPatOld=_rxPat.Copy();
 			return true;
 		}
 

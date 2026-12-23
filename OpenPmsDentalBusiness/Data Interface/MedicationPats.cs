@@ -276,6 +276,23 @@ namespace OpenPmsDentalBusiness{
 			return false;
 		}
 
+		///<summary>True when the patient's current medication is still in the reconciled list: the same row, or one with its RxNorm code for the same medication.  Reconcile
+		///Medications stops the others.</summary>
+		public static bool IsInReconciledList(MedicationPat medicationPat,List<MedicationPat> listMedicationPatsReconciled) {
+			Meth.NoCheckMiddleTierRole();
+			return listMedicationPatsReconciled.Exists(x => x==medicationPat
+				|| (medicationPat.MedicationPatNum!=0 && x.MedicationPatNum==medicationPat.MedicationPatNum)
+				|| (medicationPat.RxCui>0 && x.RxCui==medicationPat.RxCui && x.MedicationNum==medicationPat.MedicationNum));
+		}
+
+		///<summary>Stops the medication: its stop date is yesterday, because one that ends today is active today (IsMedActive).  Writes only the stop date.</summary>
+		public static void Discontinue(MedicationPat medicationPat) {
+			Meth.NoCheckMiddleTierRole();
+			MedicationPat medicationPatOld=medicationPat.Clone();
+			medicationPat.DateStop=DateTime.Today.AddDays(-1);
+			Update(medicationPat,medicationPatOld);
+		}
+
 		///<summary>Gets list of RxCui code strings for medications with RxCui in the supplied list ordered for patients in the last year.
 		///"Ordered" is based on there being a DateStart.  Result list is grouped by RxCui.</summary>
 		public static List<string> GetAllForRxCuis(List<string> listRxCuis) {

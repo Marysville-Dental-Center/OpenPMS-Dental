@@ -1286,15 +1286,16 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			//The only way you can click ok is if you have a lock control.
-			PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
+			//The only way you can click ok is if you have a lock control. It is given back last: a user who takes it loads the chart then, and must get what is saved here.
 			if(!_hasChanged && !signatureBoxWrapper.SigChanged) {
 				DeleteRowsIfEmpty();
+				PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
 				DialogResult=DialogResult.OK;
 				CloseIfNonModal();
 				return;
 			}
 			SaveToDb(isSignatureInDict:true);//the signature was put in the row above
+			PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
 			DialogResult=DialogResult.OK;
 			OrthoChartSaved?.Invoke(_patient.PatNum);
 			CloseIfNonModal();
@@ -1356,8 +1357,8 @@ namespace OpenPmsDental {
 					}
 				}
 				if(_isLockedByMe) {
-					PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
 					DeleteRowsIfEmpty();
+					PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
 				}
 			}
 			signatureBoxWrapper?.SetTabletState(0);

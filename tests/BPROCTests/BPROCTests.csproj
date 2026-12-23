@@ -29,5 +29,7 @@
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
     <!-- For the layout tests of Fee Tools, Procedure Code Tools and More Fees: the forms are built in memory and never shown. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <!-- BUGS-CHART: the file bridge of PaperlessTechnology. -->
+    <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
   </ItemGroup>
 </Project>

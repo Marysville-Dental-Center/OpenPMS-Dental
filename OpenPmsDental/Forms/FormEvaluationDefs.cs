@@ -104,7 +104,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		/// <summary>The selected Def from the grid will be copied into a brand new Evaluation and saved to the DB. This includes all EvaluationCriterion as well. Used when creating a new Evaluation.</summary>
+		/// <summary>The selected Def from the grid will be copied into a brand new Evaluation, with all EvaluationCriterion as well. Nothing is saved to the DB before Save in its window. Used when creating a new Evaluation.</summary>
 		private void CopyDefToEvaluation() {
 			EvaluationDef evaluationDef=EvaluationDefs.GetOne(PIn.Long(gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag.ToString()));
 			Evaluation evaluation=new Evaluation();
@@ -113,21 +113,23 @@ namespace OpenPmsDental {
 			evaluation.GradingScaleNum=evaluationDef.GradingScaleNum;
 			evaluation.InstructNum=Security.CurUser.ProvNum;
 			evaluation.SchoolCourseNum=evaluationDef.SchoolCourseNum;
-			evaluation.EvaluationNum=Evaluations.Insert(evaluation);
+			evaluation.OverallGradeShowing="";
+			List<EvaluationCriterion> listEvaluationCriterions=new List<EvaluationCriterion>();
 			List<EvaluationCriterionDef> listEvaluationCriterionDefs=EvaluationCriterionDefs.GetAllForEvaluationDef(evaluationDef.EvaluationDefNum);
 			EvaluationCriterion evaluationCriterion;
 			for(int i=0;i<listEvaluationCriterionDefs.Count;i++) {
 				evaluationCriterion=new EvaluationCriterion();
 				evaluationCriterion.CriterionDescript=listEvaluationCriterionDefs[i].CriterionDescript;
-				evaluationCriterion.EvaluationNum=evaluation.EvaluationNum;
+				evaluationCriterion.GradeShowing="";
+				evaluationCriterion.Notes="";
 				evaluationCriterion.GradingScaleNum=listEvaluationCriterionDefs[i].GradingScaleNum;
 				evaluationCriterion.IsCategoryName=listEvaluationCriterionDefs[i].IsCategoryName;
 				evaluationCriterion.ItemOrder=listEvaluationCriterionDefs[i].ItemOrder;
 				evaluationCriterion.MaxPointsPoss=listEvaluationCriterionDefs[i].MaxPointsPoss;
-				EvaluationCriterions.Insert(evaluationCriterion);
+				listEvaluationCriterions.Add(evaluationCriterion);
 			}
 			evaluation.IsNew=true;
-			using FormEvaluationEdit formEvaluationEdit=new FormEvaluationEdit(evaluation);
+			using FormEvaluationEdit formEvaluationEdit=new FormEvaluationEdit(evaluation,listEvaluationCriterions);
 			formEvaluationEdit.ShowDialog();
 		}
 

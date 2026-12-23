@@ -60,27 +60,26 @@ namespace OpenPmsDental {
 		///A new medication with all properties being equal to an existing medication except with a blank Notes property is considered to be a 
 		///duplicate, as it is likely the existing Medication is simply a user edited version of the same Medication.</summary>
 		private static bool IsDuplicateMed(Medication medication,List<Medication> listMedicationsExisting) {
-			bool isNoteChecked=true;
-			//If everything is identical, except med.Notes is blank while x.Notes is not blank, we consider this to be a duplicate.
-			if(string.IsNullOrEmpty(medication.Notes)) {
-				isNoteChecked=false;
+			string genericName=medication.GenericName;
+			if(string.IsNullOrWhiteSpace(genericName)) {
+				genericName=medication.MedName;//InsertNewMed makes one without a generic its own generic.
 			}
-			if(!listMedicationsExisting.Any(x=>x.MedName.Trim().ToLower()==medication.MedName.Trim().ToLower())){
-				return false;
-			}
-			if(!listMedicationsExisting.Any(x=>Medications.GetGenericName(x.GenericNum).Trim().ToLower()==medication.GenericName.Trim().ToLower())){
-				return false;
-			}
-			if(!listMedicationsExisting.Any(x=>x.RxCui==medication.RxCui)){
-				return false;
-			}
-			if(!isNoteChecked){
-				return true;
-			}
-			if(!listMedicationsExisting.Any(x=>x.Notes.Trim().ToLower()==medication.Notes.Trim().ToLower())){
-				return false;
-			}
-			return true;
+			//One and the same existing medication must match in everything.
+			return listMedicationsExisting.Any(x => IsSameText(x.MedName,medication.MedName)
+				&& IsSameText(GetGenericName(x,listMedicationsExisting),genericName)
+				&& x.RxCui==medication.RxCui
+				//If everything is identical, except med.Notes is blank while x.Notes is not blank, we consider this to be a duplicate.
+				&& (string.IsNullOrEmpty(medication.Notes) || IsSameText(x.Notes,medication.Notes)));
+		}
+
+		private static bool IsSameText(string text1,string text2) {
+			return (text1??"").Trim().ToLower()==(text2??"").Trim().ToLower();
+		}
+
+		///<summary>From the list first: it has the medications this import has added, which the cache does not.</summary>
+		private static string GetGenericName(Medication medication,List<Medication> listMedicationsExisting) {
+			Medication medicationGeneric=listMedicationsExisting.Find(x => x.MedicationNum==medication.GenericNum);
+			return medicationGeneric==null ? Medications.GetGenericName(medication.GenericNum) : medicationGeneric.MedName;
 		}
 
 		///<summary>Inserts. Assigns genericNum if it finds a name in the list that matches the imported genericName.</summary>

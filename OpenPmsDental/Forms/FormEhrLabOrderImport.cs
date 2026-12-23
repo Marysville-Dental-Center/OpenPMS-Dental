@@ -165,7 +165,7 @@ namespace OpenPmsDental {
 				if(tempLab!=null) {
 					//validate Date of Lab and attached patient.
 					//Date
-					if(tempLab.ResultDateTime.CompareTo(ListEhrLabs[i].ResultDateTime)<0) {//string compare dates will return 1+ if tempLab Date is greater.
+					if(EhrLabs.IsOlderResult(ListEhrLabs[i].ResultDateTime,tempLab.ResultDateTime)) {
 						MsgBox.Show(this,"This lab already exists in the database and has a more recent timestamp.");
 						continue;
 					}
