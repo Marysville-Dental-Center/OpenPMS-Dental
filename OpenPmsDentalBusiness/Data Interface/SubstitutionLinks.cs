@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -63,6 +64,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listSubstitutionLinksNew,listSubstitutionLinksOld);
 			}
+			InsuranceCalls.CheckDirect("SubstitutionLinks.Sync");
 			return Crud.SubstitutionLinkCrud.Sync(listSubstitutionLinksNew,listSubstitutionLinksOld);
 		}
 		
@@ -149,6 +151,7 @@ namespace OpenPmsDentalBusiness{
 				substitutionLink.SubstitutionLinkNum=Meth.GetLong(MethodBase.GetCurrentMethod(),substitutionLink);
 				return substitutionLink.SubstitutionLinkNum;
 			}
+			InsuranceCalls.CheckDirect("SubstitutionLinks.Insert");
 			return Crud.SubstitutionLinkCrud.Insert(substitutionLink);
 		}
 
@@ -157,6 +160,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSubstitutionLinks);
 				return;
 			}
+			InsuranceCalls.CheckDirect("SubstitutionLinks.InsertMany");
 			Crud.SubstitutionLinkCrud.InsertMany(listSubstitutionLinks);
 		}
 	}

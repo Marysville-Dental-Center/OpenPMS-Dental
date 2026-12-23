@@ -48,6 +48,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-APPT: appointments, schedules and blockouts, operatories, appointment types, rules and views, lab cases and laboratories
 		///(docs/specs/api-appointments.md, saves in Api/Appointments). Not in AreasInThisBuild: switched on together with procedures and treatment plans.</summary>
 		Appointments,
+		///<summary>MA-ROUTE-INS: insurance plans, subscribers, coverage, benefits, carriers, fees and what their setup lists are (docs/specs/api-insurance-setup.md,
+		///saves in Api/InsuranceSetup). Not in AreasInThisBuild: switched on together with patients (docs/specs/api-migration.md).</summary>
+		InsuranceSetup,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -147,6 +150,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Procedures://the same
 				case ApiArea.Patients:
 				case ApiArea.Appointments:
+				case ApiArea.InsuranceSetup:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -177,6 +181,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "patients and families";
 				case ApiArea.Appointments:
 					return "appointments and schedules";
+				case ApiArea.InsuranceSetup:
+					return "insurance setup and fees";
 				default:
 					return apiArea.ToString();
 			}
@@ -208,6 +214,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return PatientsArea.PatientOperations.OperationIds;
 				case ApiArea.Appointments:
 					return AppointmentsArea.AppointmentOperations.OperationIds;
+				case ApiArea.InsuranceSetup:
+					return InsuranceSetup.InsuranceOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -237,6 +245,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (PatientsArea.PatientOperations.ResourcePath,PatientsArea.PatientOperations.FeaturePatientsArea);
 				case ApiArea.Appointments://listed once the API does every write of the area (its second round)
 					return (AppointmentsArea.AppointmentOperations.ResourcePath,AppointmentsArea.AppointmentOperations.FeatureAppointmentsArea);
+				case ApiArea.InsuranceSetup://the same
+					return (InsuranceSetup.InsuranceOperations.ResourcePath,InsuranceSetup.InsuranceOperations.FeatureInsuranceSetupArea);
 				default:
 					return null;
 			}

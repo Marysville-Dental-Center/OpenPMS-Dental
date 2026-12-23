@@ -197,7 +197,7 @@ namespace OpenPmsDental {
 					rowsFailed++;
 					continue;
 				}
-				PatPlans.IncrementOrthoNextClaimDates(patPlan,insPlan,monthsTreat,patientNote);
+				InsuranceL.TrySave(() => PatPlans.IncrementOrthoNextClaimDates(patPlan,insPlan,monthsTreat,patientNote));
 				listRowsSucceeded.Add(row);
 				SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,patient.PatNum
 						,Lan.g(this,"Automatic ortho procedure and claim generated for")+" "+dateTimeDue.ToShortDateString());

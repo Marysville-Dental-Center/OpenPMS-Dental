@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using System.Linq;
 using OpenPmsDentalBusiness.Crud;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -127,6 +128,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes any insbluebook entries from the db that have any of the given PlanNums.</summary>
 		public static void DeleteByPlanNums(params long[] planNumArray) {
+			InsuranceCalls.CheckDirect("InsBlueBooks.DeleteByPlanNums");
 			planNumArray=FilterArrayPrimaryKeysHelper(planNumArray);
 			if(planNumArray.IsNullOrEmpty()) {
 				return;
@@ -145,6 +147,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insPlan);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsBlueBooks.UpdateByInsPlan");
 			string command=$@"UPDATE insbluebook
 				SET insbluebook.GroupNum='{POut.String(insPlan.GroupNum)}',insbluebook.CarrierNum={POut.Long(insPlan.CarrierNum)}
 				WHERE insbluebook.PlanNum={POut.Long(insPlan.PlanNum)}";

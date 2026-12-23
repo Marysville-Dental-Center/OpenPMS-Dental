@@ -1,0 +1,98 @@
+// MA-ROUTE-INS (docs/specs/api-insurance-setup.md, S2 and S3): Edit Insurance Plan's Save as one request to the OpenPMS API, and new insurance taken back. The
+// window asks and checks what it always did; which plan is written, the logs, the estimates and the appointments are the API's.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
+
+namespace OpenPmsDental {
+	public partial class FormInsPlan {
+		///<summary>The questions of this Save that the user answered with Yes, by the API's code: the API does not ask them again.</summary>
+		private readonly Dictionary<string,string> _dictAnswers=new Dictionary<string,string>(StringComparer.Ordinal);
+		///<summary>The carrier typed that does not exist yet: the API makes it with the save.</summary>
+		private Carrier? _carrierTyped;
+		private InsPlanEditResult? _insPlanEditResult;
+
+		///<summary>Whether a new carrier, employer or fee schedule is left to the API, which makes it with the save.</summary>
+		private static bool IsMadeByTheApi(bool isSaving) {
+			return isSaving && InsuranceCalls.IsOn();
+		}
+
+		///<summary>Saves what the window shows; every check and question of the window is done. False when it was refused, which was shown: the window stays open, and
+		///Save can be pressed again.</summary>
+		private bool SaveRouted() {
+			InsPlanEditRequest request=new InsPlanEditRequest();
+			request.Plan=_insPlan;
+			request.PlanOriginal=_insPlanOriginal;
+			if(_insPlan.PlanNum==_insPlanOld.PlanNum) {//After "Blank Plan" _insPlanOriginal is empty, and the plan stored is the one the window opened on.
+				request.PlanOriginal=_insPlanOld;
+			}
+			request.Sub=_insSub;
+			request.SubOld=_insSubOld;
+			if(_patPlan!=null) {
+				_patPlan.Ordinal=(byte)Math.Clamp(PIn.Int(textOrdinal.Text),1,byte.MaxValue);
+				_patPlan.IsPending=checkIsPending.Checked;
+				_patPlan.Relationship=(Relat)comboRelationship.SelectedIndex;
+				_patPlan.PatID=textPatID.Text;
+			}
+			request.PatPlan=_patPlan;
+			request.PatPlanOld=_patPlanOld;
+			request.ListBenefits=_listBenefits;
+			request.ListBenefitsOriginal=_listBenefitsOld;
+			request.ListSubstitutionLinks=_listSubstitutionLinks;
+			request.ListSubstitutionLinksOriginal=_listSubstitutionLinksOld;
+			request.CarrierTyped=_carrierTyped;
+			request.EmployerName=textEmployer.Text;
+			if(PIn.Date(textDateLastVerifiedBenefits.Text).Date!=_dateTimeInsPlanLastVerified.Date) {
+				request.DateBenefitsVerified=PIn.Date(textDateLastVerifiedBenefits.Text);
+			}
+			if(_patPlan!=null && PIn.Date(textDateLastVerifiedPatPlan.Text).Date!=_dateTimePatPlanLastVerified.Date) {
+				request.DateEligibilityVerified=PIn.Date(textDateLastVerifiedPatPlan.Text);
+			}
+			request.IsNewPlan=IsNewPlan;
+			request.IsNewPatPlan=IsNewPatPlan;
+			request.IsForAll=radioChangeAll.Checked;
+			request.HasInsHist=_didAddInsHistCP;
+			request.CanEditPlan=Security.IsAuthorized(EnumPermType.InsPlanEdit,true);
+			request.Answers=_dictAnswers;
+			Cursor=Cursors.WaitCursor;
+			bool isSaved=InsuranceL.TrySave(() => _insPlanEditResult=InsPlanEditCalls.Save(request,InsuranceL.Ask));
+			Cursor=Cursors.Default;
+			if(!isSaved) {
+				return false;
+			}
+			DataValid.SetInvalidNoSignal(InvalidType.Carriers,InvalidType.Employers,InvalidType.FeeScheds);//what the save can have made
+			if(_insPlanEditResult!.ListWarnings.Count>0) {
+				MessageBox.Show(this,string.Join("\r\n",_insPlanEditResult.ListWarnings));
+			}
+			return true;
+		}
+
+		///<summary>New primary coverage of a plan with a billing type of its own gives it to the patient. The API says which; everything else that follows from the
+		///save it has done.</summary>
+		private void SetBillingTypeRouted() {
+			if(_insPlanEditResult==null || _insPlanEditResult.BillingType==0 || _patPlan==null) {
+				return;
+			}
+			SaveBillingTypeOfPlan(_insPlanEditResult.BillingType);
+		}
+
+		///<summary>The user cancelled new insurance.</summary>
+		private void CancelNewRouted() {
+			if(_patPlan==null || (!IsNewPlan && !IsNewPatPlan)) {
+				return;
+			}
+			try {
+				InsPlanEditCalls.CancelNew(_patPlan.PatPlanNum,IsNewPlan);
+			}
+			catch(ApplicationException ex) {
+				InsuranceL.ShowRefusal(ex);
+			}
+		}
+	}
+}

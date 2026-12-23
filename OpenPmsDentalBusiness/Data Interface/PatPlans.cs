@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -33,6 +34,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patPlan);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				CoverageCalls.Update(patPlan);
+				return;
+			}
 			//ordinal was already set using SetOrdinal, but it's harmless to set it again.
 			Crud.PatPlanCrud.Update(patPlan);
 		}
@@ -42,6 +47,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patPlanNew,patPlanOld);
 				return;
 			}
+			InsuranceCalls.CheckDirect("PatPlans.Update");
 			if(patPlanOld==null) {
 				Update(patPlanNew);
 				return;
@@ -55,6 +61,7 @@ namespace OpenPmsDentalBusiness{
 				patPlan.PatPlanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),patPlan);
 				return patPlan.PatPlanNum;
 			}
+			InsuranceCalls.CheckDirect("PatPlans.Insert");
 			//Cameron_ Possibly create outbound ADT message to update insurance info
 			long patPlanNum=Crud.PatPlanCrud.Insert(patPlan);
 			//Upsert an InsVerify for the patplan to ensure that the patplan can be verified.
@@ -210,6 +217,9 @@ namespace OpenPmsDentalBusiness{
 
 
 		public static void IncrementOrthoNextClaimDates(PatPlan patPlan, InsPlan insPlan,int monthsTreat, PatientNote patNoteCur) {
+			if(InsuranceCalls.IsOn() && ClaimsOutsideRouted.IsServedNow()) {
+				return;//MA-ROUTE-INS: createClaimsFromProcedures moved the date with the claim it made
+			}
 			DateTime dateFirstOrthoProc=Procedures.GetFirstOrthoProcDate(patNoteCur);
 			patPlan.OrthoAutoNextClaimDate=GetOrthoNextClaimDate(patPlan.OrthoAutoNextClaimDate,dateFirstOrthoProc,insPlan.OrthoAutoProcFreq,monthsTreat);
 			Update(patPlan);
@@ -220,6 +230,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),patPlanNum,newOrdinal);
 			}
+			InsuranceCalls.CheckDirect("PatPlans.SetOrdinal");
 			string command="SELECT PatNum FROM patplan WHERE PatPlanNum="+POut.Long(patPlanNum);
 			DataTable table=Db.GetTable(command);
 			if(table.Rows.Count==0){
@@ -401,6 +412,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patPlanNum);
 				return;
 			} 
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				CoverageCalls.Drop(patPlanNum);
+				return;
+			}
 			string command="SELECT PatNum FROM patplan WHERE PatPlanNum="+POut.Long(patPlanNum);
 			DataTable table=Db.GetTable(command);
 			if(table.Rows.Count==0) {
@@ -471,6 +486,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patPlanNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("PatPlans.DeleteNonContiguous");
 			string command="DELETE FROM patplan WHERE PatPlanNum="+POut.Long(patPlanNum);
 			Db.NonQ(command);
 			command="DELETE FROM benefit WHERE PatPlanNum=" +POut.Long(patPlanNum);

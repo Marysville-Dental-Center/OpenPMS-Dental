@@ -7,6 +7,7 @@ using System.Data;
 using System.Diagnostics;
 using System.Reflection;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -22,6 +23,7 @@ namespace OpenPmsDentalBusiness {
 				insPlan.PlanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),insPlan,useExistingPK);
 				return insPlan.PlanNum;
 			}
+			InsuranceCalls.CheckDirect("InsPlans.Insert");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			insPlan.SecUserNumEntry=Security.CurUser.UserNum;
 			long planNum=0;
@@ -48,6 +50,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insPlan,insPlanOld);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsPlans.Update");
 			if(insPlanOld==null) {
 				insPlanOld=InsPlans.RefreshOne(insPlan.PlanNum);
 			}
@@ -239,6 +242,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),like,plan);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsPlans.UpdateForLike");
 			string command= "UPDATE insplan SET "
 				+"EmployerNum = '"     +POut.Long   (plan.EmployerNum)+"'"
 				+",GroupName = '"      +POut.String(plan.GroupName)+"'"
@@ -594,6 +598,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),planNums,newNote);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsPlans.UpdateNoteForPlans");
 			if(planNums.Count==0){
 				return;
 			}
@@ -822,6 +827,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),listInsPlanNums,feeSchedNumNew,feeScheduleType,disableBlueBook,enableBlueBook);
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return PlanTools.ChangeFeeSched(listInsPlanNums,feeSchedNumNew,feeScheduleType,isBlueBook:enableBlueBook ? true : disableBlueBook ? false : (bool?)null);
+			}
 			if(listInsPlanNums.Count==0) {
 				return 0; // no insurance plans to change
 			}
@@ -876,6 +884,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),listInsPlanNums,newInsPlanType,enableBlueBook);
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return PlanTools.ChangePlanType(listInsPlanNums,newInsPlanType);//whether they use the blue book follows from the type
+			}
 			string command = "UPDATE insplan SET PlanType='"+POut.String(newInsPlanType)+"'";
 			command+=", insplan.IsBlueBookEnabled="+POut.Bool(enableBlueBook);
 			command+=" WHERE insplan.PlanNum IN ("+String.Join(",",listInsPlanNums.Select(x => POut.Long(x)))+")";
@@ -905,6 +916,9 @@ namespace OpenPmsDentalBusiness {
 		public static long GenerateAllowedFeeSchedules() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return FeeCalls.GenerateAllowed();
 			}
 			//get carrier names for all plans without an allowed fee schedule that are also not hidden.
 			string command="SELECT carrier.CarrierName "
@@ -986,6 +1000,10 @@ namespace OpenPmsDentalBusiness {
 		public static void UnusedHideAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				PlanTools.HideUnused();
 				return;
 			}
 			string command="SELECT * FROM insplan "
@@ -1299,6 +1317,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insPlan,canDeleteInsSub,doInsertInsEditLogs);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsPlans.Delete");
 			#region Validation
 			//Claims
 			string command="SELECT 1 FROM claim WHERE PlanNum="+POut.Long(insPlan.PlanNum)+" "+DbHelper.LimitAnd(1);
@@ -1365,6 +1384,10 @@ namespace OpenPmsDentalBusiness {
 		///coverage is deleted nothing says whom it covered. Throws as Delete does.</summary>
 		public static void DeleteAndUpdateAppts(InsPlan insPlan) {
 			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				CoverageCalls.DeletePlan(insPlan.PlanNum);//the appointments too
+				return;
+			}
 			List<InsSub> listInsSubs=InsSubs.GetListForPlanNum(insPlan.PlanNum);
 			List<PatPlan> listPatPlans=PatPlans.GetListByInsSubNums(listInsSubs.Select(x => x.InsSubNum).ToList());
 			Delete(insPlan);
@@ -1376,6 +1399,9 @@ namespace OpenPmsDentalBusiness {
 		///plans merged until then stay merged and the result has the exception.</summary>
 		public static InsPlanMergeResult Merge(List<InsPlan> listInsPlans,InsPlan insPlanInto) {
 			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return PlanTools.Merge(listInsPlans.Select(x => x.PlanNum).ToList(),insPlanInto.PlanNum);
+			}
 			InsPlanMergeResult insPlanMergeResult=new InsPlanMergeResult();
 			try {
 				Prefs.UpdateStringNoCache(PrefName.InsPlanMergeInProgress,ODEnvironment.MachineName);
@@ -1420,6 +1446,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),planNum,insPlanToMergeTo);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsPlans.ChangeReferences");
 			long planNumTo=insPlanToMergeTo.PlanNum;
 			string command;
 			//change all references to the old plan to point to the new plan.
@@ -1485,6 +1512,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return PlanTools.SetAll(new Api.SetAllInsPlansRequest { ClaimsUseUCR=true });
+			}
 			string command="SELECT * FROM insplan WHERE ClaimsUseUCR = 0";
 			List<InsPlan> listInsPlans = Crud.InsPlanCrud.SelectMany(command);
 			command="UPDATE insplan SET ClaimsUseUCR=1";
@@ -1537,6 +1567,10 @@ namespace OpenPmsDentalBusiness {
 		public static void UpdateCobRuleForAll(EnumCobRule enumCobRule) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),enumCobRule);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				PlanTools.SetAll(new Api.SetAllInsPlansRequest { CobRule=enumCobRule.ToString() });
 				return;
 			}
 			string command = "SELECT * FROM insplan WHERE CobRule != "+POut.Int((int)enumCobRule);
@@ -1598,6 +1632,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),planNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsPlans.ResetAppointmentInsplanNum");
 			string command=$"SELECT * FROM appointment WHERE appointment.InsPlan1={POut.Long(planNum)} OR appointment.InsPlan2={POut.Long(planNum)}";
 			List<Appointment> listAppointments=Crud.AppointmentCrud.SelectMany(command);
 			if(listAppointments.Count==0) {

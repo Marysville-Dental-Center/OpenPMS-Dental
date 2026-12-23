@@ -648,7 +648,9 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
-				throw Fail(new ApiInUseException(apiOperation.OperationId,requestId,message,GetInUseReferences(problem),problem?.Count));
+				string detailInUse=GetUserDetail(apiOperation,code,problem);//MA-ROUTE-INS: "Not allowed to delete a carrier that has plans..." and what else it lists
+				throw Fail(new ApiInUseException(apiOperation.OperationId,requestId,message,GetInUseReferences(problem),problem?.Count) {
+					UserDetail=detailInUse,References=GetShownReferences(problem,message,detailInUse) });
 			}
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
@@ -657,13 +659,16 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
 			}
 			apiException.UserDetail=GetUserDetail(apiOperation,code,problem);
-			//NAMES: the records its shown texts name, checked against those texts
-			apiException.References=RecordNameText.FromApi(problem?.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name,x.Withheld)),
-				message+"\n"+apiException.UserDetail);
+			apiException.References=GetShownReferences(problem,message,apiException.UserDetail);
 			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
 			}
 			throw Fail(apiException);
+		}
+
+		///<summary>NAMES: the records the problem's shown texts name, checked against those texts.</summary>
+		private static IReadOnlyList<RecordReference> GetShownReferences(Problem? problem,string message,string userDetail) {
+			return RecordNameText.FromApi(problem?.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name,x.Withheld)),message+"\n"+userDetail);
 		}
 
 		///<summary>CLAIMS-MOVE-4: the problem codes whose detail is the program's words for staff (the specification: claim_not_made, "the program's
@@ -672,11 +677,12 @@ namespace OpenPmsDentalBusiness.Api {
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
 			"payer_history_off","nothing_to_read" };
 
-		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC),
-		///whose titles only say that it was refused. "" otherwise.</summary>
+		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC) or of
+		///insurance setup (MA-ROUTE-INS), whose titles only say that it was refused. "" otherwise.</summary>
 		private static string GetUserDetail(ApiOperation apiOperation,string code,Problem? problem) {
 			return CodesWithUserDetail.Contains(code) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
-				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId) ? CleanText(problem?.Detail,1000) : "";
+				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId)
+				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId) ? CleanText(problem?.Detail,1000) : "";
 		}
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks

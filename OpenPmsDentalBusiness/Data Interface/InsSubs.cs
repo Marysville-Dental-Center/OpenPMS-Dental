@@ -7,6 +7,7 @@ using System.Text;
 using System.Linq;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -190,6 +191,7 @@ namespace OpenPmsDentalBusiness{
 				insSub.InsSubNum=Meth.GetLong(MethodBase.GetCurrentMethod(),insSub,useExistingPK);
 				return insSub.InsSubNum;
 			}
+			InsuranceCalls.CheckDirect("InsSubs.Insert");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			insSub.SecUserNumEntry=Security.CurUser.UserNum;
 			insSub.InsSubNum=Crud.InsSubCrud.Insert(insSub,useExistingPK);
@@ -203,6 +205,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insSub);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsSubs.Update");
 			Crud.InsSubCrud.Update(insSub);
 		}
 
@@ -212,6 +215,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),planNumFrom,planNumTo);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsSubs.ChangePlanNum");
 			string command="UPDATE inssub SET PlanNum="+POut.Long(planNumTo)+" WHERE PlanNum="+POut.Long(planNumFrom);
 			Db.NonQ(command);
 		}
@@ -223,6 +227,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insSubNum,isPlanRepair);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsSubs.Delete");
 			try {
 				ValidateNoKeys(insSubNum,true);
 			}
@@ -256,6 +261,10 @@ namespace OpenPmsDentalBusiness{
 		///deleted nothing says whom it covered. Throws as Delete does.</summary>
 		public static void DeleteAndUpdateAppts(long insSubNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				CoverageCalls.DeleteSubscription(insSubNum);//the appointments too
+				return;
+			}
 			List<PatPlan> listPatPlans=PatPlans.GetListByInsSubNums(new List<long> { insSubNum });
 			Delete(insSubNum);
 			Appointments.UpdateInsPlansForPats(listPatPlans.Select(x => x.PatNum).ToList());
@@ -390,6 +399,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),isAssignBen);
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return PlanTools.SetAllAssignBen(isAssignBen);
+			}
 			string command="UPDATE inssub SET AssignBen="+POut.Bool(isAssignBen)+" WHERE AssignBen!="+POut.Bool(isAssignBen);
 			return Db.NonQ(command);
 		}
@@ -402,6 +414,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insSub,isPlanChanged);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsSubs.SynchPlanNumsForNewPlan");
 			//insbluebook.PlanNum (insbluebook.GroupNum and insbluebook.CarrierNum will be updated in FormInsPlan as needed)
 			string command=$@"UPDATE claim
 				INNER JOIN insbluebook ON claim.ClaimNum=insbluebook.ClaimNum
@@ -445,6 +458,9 @@ namespace OpenPmsDentalBusiness{
 		public static long MoveSubscribers(long insPlanNumFrom,long insPlanNumTo) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),insPlanNumFrom,insPlanNumTo);
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return PlanTools.MoveSubscribers(insPlanNumFrom,insPlanNumTo);
 			}
 			List<InsSub> listInsSubsFrom=GetListForPlanNum(insPlanNumFrom);
 			List<long> listBlockedPatNums=new List<long>();
@@ -576,6 +592,10 @@ namespace OpenPmsDentalBusiness{
 			if(!doFixIfInvalid) {
 				//There is an invalid PlanNum reference.
 				//Don't automatically fix the reference if the caller doesn't want it fixed.
+				return false;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				CoverageCalls.Repair(insSub.InsSubNum);
 				return false;
 			}
 			try {

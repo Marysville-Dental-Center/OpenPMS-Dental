@@ -726,7 +726,7 @@ namespace OpenPmsDental {
 			using FormOrthoPat formOrthoPat=new FormOrthoPat(autoOrthoPat.PatPlan_,autoOrthoPat.InsPlan_,autoOrthoPat.CarrierName,autoOrthoPat.SubID,autoOrthoPat.DefaultFee);
 			formOrthoPat.ShowDialog();
 			if(formOrthoPat.DialogResult==DialogResult.OK) {
-				PatPlans.Update(autoOrthoPat.PatPlan_);
+				InsuranceL.TrySave(() => PatPlans.Update(autoOrthoPat.PatPlan_));
 				FillAutoOrtho();
 			}
 		}

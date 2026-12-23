@@ -1,0 +1,272 @@
+// MA-ROUTE-INS (docs/specs/api-insurance-setup.md, S1 to S5): Edit Insurance Plan through the OpenPMS API: its Save as one request (saveInsPlanEdit), the empty
+// insurance made before it opens (addPatientInsurance) and taken back (cancelNewInsPlanEdit). The API decides which plan is written (InsPlanEditSave.GetWrite),
+// makes the carrier, the employer and the fee schedule that are missing, writes the logs, and brings the estimates, the claims, the appointments, the blue book
+// and patient.HasIns up to date. Only what the window changed is sent.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
+	///<summary>What Edit Insurance Plan saves: each part as it is to be, beside the part as the window loaded it.</summary>
+	public sealed class InsPlanEditRequest {
+		///<summary>The plan shown, as edited, and as it was read. Its CarrierNum is not looked at when CarrierTyped is set, its EmployerNum never.</summary>
+		public InsPlan Plan=null!;
+		public InsPlan PlanOriginal=null!;
+		///<summary>The subscription and the coverage; null from the list of plans.</summary>
+		public InsSub? Sub;
+		public InsSub? SubOld;
+		public PatPlan? PatPlan;
+		public PatPlan? PatPlanOld;
+		public List<Benefit> ListBenefits=new List<Benefit>();
+		public List<Benefit> ListBenefitsOriginal=new List<Benefit>();
+		///<summary>Null when the substitution codes were not edited.</summary>
+		public List<SubstitutionLink>? ListSubstitutionLinks;
+		public List<SubstitutionLink>? ListSubstitutionLinksOriginal;
+		///<summary>The carrier typed that does not exist yet; null when the plan's CarrierNum says which.</summary>
+		public Carrier? CarrierTyped;
+		public string EmployerName="";
+		///<summary>The two "last verified" dates (none is DateTime.MinValue); null when the user did not change them.</summary>
+		public DateTime? DateBenefitsVerified;
+		public DateTime? DateEligibilityVerified;
+		public bool IsNewPlan;
+		public bool IsNewPatPlan;
+		public bool IsForAll;
+		///<summary>Insurance history was entered in the window, on the plan it opened on.</summary>
+		public bool HasInsHist;
+		///<summary>The user has InsPlanEdit. Without it nothing of the plan is sent.</summary>
+		public bool CanEditPlan;
+		///<summary>What the window asked already, by the API's code of the question (InsPlanEditCalls.Code...): it is not asked twice.</summary>
+		public Dictionary<string,string> Answers=new Dictionary<string,string>(StringComparer.Ordinal);
+	}
+
+	///<summary>What Edit Insurance Plan's Save did.</summary>
+	public sealed class InsPlanEditResult {
+		///<summary>The billing type the plan gives a patient with new primary coverage, for the program to save on the patient; 0 for none.</summary>
+		public long BillingType;
+		///<summary>What was saved but not finished, in words to show.</summary>
+		public List<string> ListWarnings=new List<string>();
+	}
+
+	///<summary>Insurance added to a patient, before Edit Insurance Plan opens on it.</summary>
+	public sealed class InsuranceAdded {
+		public InsPlan InsPlan=null!;
+		public InsSub InsSub=null!;
+		public PatPlan PatPlan=null!;
+	}
+
+	public static class InsPlanEditCalls {
+		public const string CodeBlueBookDeleted="blue_book_deleted";
+		public const string CodeReceivedClaims="carrier_received_claims";
+		public const string CodeHiddenFeeSched="hidden_fee_sched";
+		public const string TextChanged="This insurance plan was changed in another window or on another computer after this window opened, so it was not saved. "
+			+"Close this window and open the plan again to see the changes, then make your edits again.";
+		///<summary>patplan's stored position while the window is open belongs to the last one who moved it.</summary>
+		private const string SUBSCRIPTION="subscription";
+		private const string COVERAGE="coverage";
+		private static readonly string[] _arrayBenefitColumns=new[] { nameof(Benefit.CovCatNum),nameof(Benefit.BenefitType),nameof(Benefit.Percent),nameof(Benefit.MonetaryAmt),
+			nameof(Benefit.TimePeriod),nameof(Benefit.QuantityQualifier),nameof(Benefit.Quantity),nameof(Benefit.CodeNum),nameof(Benefit.CoverageLevel),nameof(Benefit.CodeGroupNum),
+			nameof(Benefit.TreatArea),nameof(Benefit.ToothRange) };
+
+		#region Save
+		///<summary>Saves it, or throws: ApiPreconditionFailedException when another window or computer changed what this window edits, ApiConfirmDeclinedException
+		///when the user stopped at a question of the API, else ApiException. funcAsk is asked a question the window has not asked yet. Afterwards request.Plan,
+		///Sub and PatPlan are as stored: the plan is the one the subscription is on now.</summary>
+		public static InsPlanEditResult Save(InsPlanEditRequest request,Func<ApiQuestion,bool> funcAsk) {
+			ApiOperation apiOperation=ApiOperations.SaveInsPlanEdit;
+			JsonObject jsonObject;
+			try {
+				//The same request sent again after a lost answer, or after a save that stopped part way, goes word for word and with its key: the API goes on from there.
+				ApiKeptSave? apiKeptSave=SetupListCalls.GetSession().KeptSaves.Get(request.Plan);
+				string signature=MakeBody(request,null).ToJsonString();
+				string eTag=apiKeptSave?.ETag??"";
+				JsonObject body=apiKeptSave?.Body??new JsonObject();
+				if(apiKeptSave==null || !apiKeptSave.Signature.EndsWith(" "+signature,StringComparison.Ordinal)) {
+					ApiResponse<JsonObject> apiResponse=Read(request.Plan.PlanNum,request.PatPlan?.PatPlanNum??0);
+					eTag=apiResponse.ETag;
+					body=MakeBody(request,apiResponse.Value!);
+				}
+				jsonObject=InsuranceCalls.Save<JsonObject>(request.Plan,apiOperation,body,"",x => funcAsk(x) ? InsuranceCalls.Yes : null,funcReadETag:() => eTag,
+					signature:signature);
+			}
+			catch(ApiPreconditionFailedException ex) when(ex.Code!=CODE_CHANGED) {
+				throw ApiPreconditionFailedException.WithMessage(ex.OperationId,ex.Code,ex.RequestId,TextChanged);
+			}
+			JsonObject jsonObjectEdit=jsonObject["Edit"] as JsonObject??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Edit");
+			SetupListRefusal.CopyColumns(InsuranceCalls.FromJson<InsPlan>(jsonObjectEdit["Plan"],apiOperation),request.Plan);
+			if(request.Sub!=null) {
+				SetupListRefusal.CopyColumns(InsuranceCalls.FromJson<InsSub>(jsonObjectEdit["InsSub"],apiOperation),request.Sub);
+			}
+			if(request.PatPlan!=null) {
+				SetupListRefusal.CopyColumns(InsuranceCalls.FromJson<PatPlan>(jsonObjectEdit["PatPlan"],apiOperation),request.PatPlan);
+			}
+			return new InsPlanEditResult { BillingType=SetupListsApi.GetLong(jsonObject["SetBillingType"]),
+				ListWarnings=(jsonObject["Warnings"] as JsonArray??new JsonArray()).Select(x => (string?)x??"").Where(x => x!="").ToList() };
+		}
+
+		private const string CODE_CHANGED="changed_elsewhere";
+
+		private static ApiResponse<JsonObject> Read(long planNum,long patPlanNum) {
+			ApiCall apiCall=new ApiCall(ApiOperations.GetInsPlanEdit) { PathValues=SetupListCalls.Path(nameof(InsPlan.PlanNum),planNum) };
+			if(patPlanNum!=0) {
+				apiCall.Query=new[] { new KeyValuePair<string,string>(nameof(PatPlan.PatPlanNum),InsuranceCalls.ToText(patPlanNum)) };
+			}
+			ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(apiCall);
+			return apiResponse.ETag!="" ? apiResponse : throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,"its ETag");
+		}
+
+		///<summary>The parts that changed. jsonObjectStored is what getInsPlanEdit answered: a plan, benefit or substitution that is not as the window loaded it stops
+		///the save, and so does a field of the subscription or coverage that someone else changed too. Null: the request alone, to know the same save again.</summary>
+		private static JsonObject MakeBody(InsPlanEditRequest request,JsonObject? jsonObjectStored) {
+			JsonObject jsonObjectBody=new JsonObject { [nameof(SaveInsPlanEditRequest.PlanNum)]=request.Plan.PlanNum,
+				[nameof(SaveInsPlanEditRequest.PatPlanNum)]=SetupListsApi.Key(request.PatPlan?.PatPlanNum??0) };
+			foreach((string name,bool isSet) in new[] { (nameof(SaveInsPlanEditRequest.IsNewPlan),request.IsNewPlan),(nameof(SaveInsPlanEditRequest.IsNewPatPlan),request.IsNewPatPlan),
+				(nameof(SaveInsPlanEditRequest.ForAll),request.IsForAll),(nameof(SaveInsPlanEditRequest.HasInsHist),request.HasInsHist) })
+			{
+				if(isSet) {
+					jsonObjectBody[name]=true;
+				}
+			}
+			if(request.CanEditPlan) {
+				AddPlan(request,jsonObjectStored,jsonObjectBody);
+			}
+			if(request.Sub!=null) {
+				InsSub insSub=request.Sub.Copy();
+				insSub.PlanNum=request.SubOld!.PlanNum;//the plan shown is sent as PlanNum
+				if(jsonObjectStored!=null && SetupListsApi.GetLong(jsonObjectStored["InsSub"]?["PlanNum"])!=request.SubOld.PlanNum) {
+					throw MakeChanged("InsSub.PlanNum");
+				}
+				AddRow(jsonObjectBody,"InsSub",InsuranceTables.InsSub,insSub,request.SubOld,jsonObjectStored,SUBSCRIPTION);
+			}
+			if(request.PatPlan!=null) {
+				AddRow(jsonObjectBody,"PatPlan",InsuranceTables.PatPlan,request.PatPlan,request.PatPlanOld!,jsonObjectStored,COVERAGE);
+			}
+			if(request.DateBenefitsVerified!=null) {
+				jsonObjectBody[nameof(SaveInsPlanEditRequest.DateBenefitsVerified)]=InsuranceCalls.ToDayJson(request.DateBenefitsVerified.Value);
+			}
+			if(request.DateEligibilityVerified!=null) {
+				jsonObjectBody[nameof(SaveInsPlanEditRequest.DateEligibilityVerified)]=InsuranceCalls.ToDayJson(request.DateEligibilityVerified.Value);
+			}
+			if(request.Answers.Count>0) {
+				jsonObjectBody["Answers"]=new JsonObject(request.Answers.OrderBy(x => x.Key,StringComparer.Ordinal)
+					.Select(x => new KeyValuePair<string,JsonNode?>(x.Key,x.Value)));
+			}
+			return jsonObjectBody;
+		}
+
+		private static void AddPlan(InsPlanEditRequest request,JsonObject? jsonObjectStored,JsonObject jsonObjectBody) {
+			ApiRowTable apiRowTable=InsuranceTables.InsPlan;
+			if(jsonObjectStored!=null) {
+				InsPlan insPlanStored=InsuranceCalls.FromJson<InsPlan>(jsonObjectStored["Plan"],ApiOperations.GetInsPlanEdit);
+				if(PatientCalls.GetChanged(apiRowTable,insPlanStored,request.PlanOriginal).Count>0) {
+					throw MakeChanged("Plan");
+				}
+			}
+			InsPlan insPlan=request.Plan.Copy();
+			insPlan.EmployerNum=request.PlanOriginal.EmployerNum;
+			insPlan.SecUserNumEntry=request.PlanOriginal.SecUserNumEntry;//a plan started over with "Blank Plan" has none, and it is not the window's to change
+			insPlan.SecDateEntry=request.PlanOriginal.SecDateEntry;
+			insPlan.SecDateTEdit=request.PlanOriginal.SecDateTEdit;
+			if(request.CarrierTyped!=null) {
+				insPlan.CarrierNum=request.PlanOriginal.CarrierNum;
+				jsonObjectBody[nameof(SaveInsPlanEditRequest.Carrier)]=InsuranceCalls.ToBody(CarrierCalls.ToDetails(request.CarrierTyped));
+			}
+			List<ApiRowField> listChanged=PatientCalls.GetChanged(apiRowTable,insPlan,request.PlanOriginal);
+			if(listChanged.Count>0) {
+				jsonObjectBody[nameof(SaveInsPlanEditRequest.Plan)]=PatientCalls.ToBody(apiRowTable,insPlan,listChanged);
+			}
+			jsonObjectBody[nameof(SaveInsPlanEditRequest.EmployerName)]=request.EmployerName;
+			AddList(jsonObjectBody,nameof(SaveInsPlanEditRequest.Benefits),ToJson(request.ListBenefits),ToJson(request.ListBenefitsOriginal),jsonObjectStored);
+			if(request.ListSubstitutionLinks!=null) {
+				AddList(jsonObjectBody,nameof(SaveInsPlanEditRequest.SubstitutionLinks),ToJson(request.ListSubstitutionLinks),
+					ToJson(request.ListSubstitutionLinksOriginal??new List<SubstitutionLink>()),jsonObjectStored);
+			}
+		}
+
+		///<summary>A list as it is to be, sent when it differs from the one the window loaded, which must still be the one stored.</summary>
+		private static void AddList(JsonObject jsonObjectBody,string name,JsonArray jsonArrayNew,JsonArray jsonArrayOld,JsonObject? jsonObjectStored) {
+			if(jsonObjectStored!=null && !IsSame(jsonArrayOld,jsonObjectStored[name])) {
+				throw MakeChanged(name);
+			}
+			if(!IsSame(jsonArrayNew,jsonArrayOld)) {
+				jsonObjectBody[name]=jsonArrayNew;
+			}
+		}
+
+		private static bool IsSame(JsonNode? jsonNode1,JsonNode? jsonNode2) {
+			return SetupListsApi.Holds(jsonNode1,jsonNode2);
+		}
+
+		private static void AddRow(JsonObject jsonObjectBody,string part,ApiRowTable apiRowTable,TableBase row,TableBase rowOld,JsonObject? jsonObjectStored,string what) {
+			List<ApiRowField> listChanged=PatientCalls.GetChanged(apiRowTable,row,rowOld);
+			if(jsonObjectStored!=null) {
+				JsonObject jsonObjectPart=jsonObjectStored[part] as JsonObject??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetInsPlanEdit.OperationId,part);
+				listChanged=PatientCalls.GetToSend(apiRowTable,row,rowOld,listChanged,jsonObjectPart,ApiOperations.GetInsPlanEdit.OperationId,what,ApiOperations.SaveInsPlanEdit);
+			}
+			if(listChanged.Count>0) {
+				jsonObjectBody[part]=PatientCalls.ToBody(apiRowTable,row,listChanged);
+			}
+		}
+
+		///<summary>Refused as the API's own 412 is, with nothing sent. The log names the part, never a value.</summary>
+		private static ApiPreconditionFailedException MakeChanged(string part) {
+			ApiPreconditionFailedException apiPreconditionFailedException=ApiPreconditionFailedException.WithMessage(ApiOperations.SaveInsPlanEdit.OperationId,CODE_CHANGED,"",TextChanged);
+			ApiLog.Write(apiPreconditionFailedException.ToLogLine()+" "+part);
+			return apiPreconditionFailedException;
+		}
+		#endregion Save
+
+		#region Benefits and substitution codes
+		///<summary>Benefits as the API takes and answers them: whether each is the patient's own instead of whose it is, and none of an amount or percentage as null.
+		///</summary>
+		public static JsonArray ToJson(IEnumerable<Benefit> enumerableBenefits) {
+			ApiRowTable apiRowTable=InsuranceTables.Benefit;
+			List<ApiRowField> listFields=apiRowTable.Fields.Where(x => _arrayBenefitColumns.Contains(x.Column.Name)).ToList();
+			return SetupListsApi.Rows(enumerableBenefits,x => {
+				JsonObject jsonObject=new JsonObject { [nameof(Benefit.BenefitNum)]=SetupListsApi.Key(x.BenefitNum),[nameof(InsPlanEditBenefit.IsPatientOwn)]=x.PatPlanNum!=0 };
+				foreach(ApiRowField apiRowField in listFields) {
+					jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(apiRowTable,apiRowField,x);
+				}
+				if(x.Percent==-1) {
+					jsonObject[nameof(Benefit.Percent)]=null;
+				}
+				if(x.MonetaryAmt==-1) {
+					jsonObject[nameof(Benefit.MonetaryAmt)]=null;
+				}
+				return jsonObject;
+			});
+		}
+
+		private static JsonArray ToJson(IEnumerable<SubstitutionLink> enumerableLinks) {
+			return SetupListsApi.Rows(enumerableLinks,x => new JsonObject { [nameof(SubstitutionLink.SubstitutionLinkNum)]=SetupListsApi.Key(x.SubstitutionLinkNum),
+				[nameof(SubstitutionLink.CodeNum)]=x.CodeNum,[nameof(SubstitutionLink.SubstitutionCode)]=SetupListsApi.Text(x.SubstitutionCode),
+				[nameof(SubstitutionLink.SubstOnlyIf)]=SetupListsApi.Name(x.SubstOnlyIf) });
+		}
+		#endregion Benefits and substitution codes
+
+		#region Add and take back
+		///<summary>Covers the patient with a subscription the subscriber has (insSubNum), or with a new empty plan and subscription (0), for Edit Insurance Plan to
+		///fill. saved: what stands for this click, so that a second try after a lost answer adds nothing twice.</summary>
+		public static InsuranceAdded Add(object saved,long patNum,long subscriber,long insSubNum) {
+			ApiOperation apiOperation=ApiOperations.AddPatientInsurance;
+			JsonObject jsonObject=InsuranceCalls.Save<JsonObject>(saved,apiOperation,new AddPatientInsuranceRequest { PatNum=patNum,Subscriber=subscriber,
+				InsSubNum=SetupListCalls.ToKey(insSubNum) },"",isCreating:true);
+			return new InsuranceAdded { InsPlan=InsuranceCalls.FromJson<InsPlan>(jsonObject["Plan"],apiOperation),
+				InsSub=InsuranceCalls.FromJson<InsSub>(jsonObject["InsSub"],apiOperation),PatPlan=InsuranceCalls.FromJson<PatPlan>(jsonObject["PatPlan"],apiOperation) };
+		}
+
+		///<summary>Edit Insurance Plan closed without a save. Throws ApplicationException (InsuranceCalls.Refusing) when something refers to the new insurance
+		///already: it is kept.</summary>
+		public static void CancelNew(long patPlanNum,bool isNewPlan) {
+			InsuranceCalls.Refusing(() => {
+				InsuranceCalls.Post<ApiEmpty>(ApiOperations.CancelNewInsPlanEdit,new CancelNewInsPlanEditRequest { IsNewPlan=isNewPlan },nameof(PatPlan.PatPlanNum),patPlanNum);
+			});
+		}
+		#endregion Add and take back
+	}
+}

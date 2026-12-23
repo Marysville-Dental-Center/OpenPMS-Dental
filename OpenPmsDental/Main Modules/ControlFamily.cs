@@ -10,6 +10,7 @@ using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Softphone;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 
@@ -425,6 +426,10 @@ namespace OpenPmsDental{
 		private void menuItemRemoveDiscount_Click(object sender,EventArgs e) {
 			if(_discountPlanSub==null) {
 				FillInsData();
+				return;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				DropDiscountRouted();
 				return;
 			}
 			DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub>{ _discountPlanSub },true);
@@ -1729,6 +1734,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			//super family guarantor has a primary ins plan and the user chose to add it to the patients in this family
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				AddSuperGuarPriInsRouted(guarNum);
+				return;
+			}
 			PatPlan patPlanNew;
 			InsSub insSub1;
 			List<PatPlan> listPatPlansForPat;
@@ -2626,7 +2635,9 @@ namespace OpenPmsDental{
 				_discountPlanSub=formDiscountPlanSubEdit.DiscountPlanSubCur;
 			}
 			//Update all active and inactive treatment plans regardless if the user added or dropped a discount plan.
-			TreatPlans.UpdateTreatmentPlanType(_patient);
+			if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: else the API did
+				TreatPlans.UpdateTreatmentPlanType(_patient);
+			}
 			FillInsData();
 		}
 
@@ -2674,6 +2685,10 @@ namespace OpenPmsDental{
 					insSub=InsSubs.GetSub(frmInsSelectSubscr.SelectedInsSubNum,listInsSubs);
 					insPlan=InsPlans.GetPlan(insSub.PlanNum,new List<InsPlan>());
 				}
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				AddInsuranceRouted(patientSubscriber.PatNum,insSub?.InsSubNum??0);
+				return;
 			}
 			//New plan was selected instead of an existing plan.  Create the plan--------------------------------------------
 			if(isNewPlan) {
@@ -2984,12 +2999,13 @@ namespace OpenPmsDental{
 				_listPatPlans=new List<PatPlan>();
 				return;
 			}
-			if(_patient!=null && _discountPlanSub!=null && _loadData.ListPatPlans.Count>0) {
+			if(_patient!=null && _discountPlanSub!=null && _loadData.ListPatPlans.Count>0 && InsuranceCalls.IsOn()) {
+				DropDiscountForInsuranceRouted();
+			}
+			else if(_patient!=null && _discountPlanSub!=null && _loadData.ListPatPlans.Count>0) {
 				DiscountPlanSubs.DropForInsurance(_discountPlanSub);
 				TreatPlans.UpdateTreatmentPlanType(_patient);//else the insurance columns stay hidden in the Treatment Plan module
-				string messageText="Discount plan removed due to patient having both an insurance plan and a discount plan. "
-					+"If the patient should have a discount plan, please first remove all insurance plans before adding a discount plan.";
-				MsgBox.Show(messageText);
+				MsgBox.Show(TEXT_DISCOUNT_REMOVED);
 			}
 			bool createSecLog=false;
 			if(_patNumLast!=patNum) {
@@ -3171,6 +3187,9 @@ namespace OpenPmsDental{
 		//Helper method that updates all patplan ordinals for the patient that are in ordinal-conflict with the most recently closed PatPlan
 		///<summary>listPatPlans: the patient's plans (FB-2d-2: read again when the window beside the program closes).</summary>
 		private void UpdateConflictingOrdinals(PatPlan patPlan,List<PatPlan> listPatPlans) {
+			if(InsuranceCalls.IsOn()) {
+				return;//MA-ROUTE-INS: a save through the API moves the other coverage, and never leaves two at one position
+			}
 			byte byteNonConflictingOrdinalNum=1;
 			List<PatPlan> listPatPlansConflictingOrdinal=listPatPlans.Where(x => x.Ordinal==patPlan.Ordinal && x.PatPlanNum!=patPlan.PatPlanNum).ToList();
 			for(int i=0;i<listPatPlansConflictingOrdinal.Count();i++) {

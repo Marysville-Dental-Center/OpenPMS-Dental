@@ -15,6 +15,7 @@ using Microsoft.Win32;
 using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using CodeBase;
 using OpenPmsDentalBusiness.Crud;
 using System.Linq;
@@ -1636,7 +1637,12 @@ namespace OpenPmsDental {
 						InsSubs.DeleteAndUpdateAppts(_insSub.InsSubNum);//Checks dependencies first;  If none, deletes the inssub, claimprocs, patplans, and recomputes all estimates.
 					}
 					catch(ApplicationException ex) {
-						MessageBox.Show(ex.Message);
+						MessageBox.Show(InsuranceCalls.GetUserText(ex));
+						return;
+					}
+					if(InsuranceCalls.IsOn()) {//the API wrote the log
+						_hasDeleted=true;
+						DialogResult=DialogResult.OK;
 						return;
 					}
 					logText=PatPlans.GetDeleteSubscriberLogText(Patients.GetPat(_insSub.Subscriber).GetNameFLnoPref(),_insSub.SubscriberID,_insPlan.PlanNum);
@@ -1660,7 +1666,12 @@ namespace OpenPmsDental {
 				InsPlans.DeleteAndUpdateAppts(_insPlan);//Checks dependencies first;  If none, deletes insplan, inssub, benefits, claimprocs, patplans, and recomputes all estimates.
 			}
 			catch(ApplicationException ex) {
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
+				return;
+			}
+			if(InsuranceCalls.IsOn()) {//the API wrote the log
+				_hasDeleted=true;
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			logText=PatPlans.GetDeletePlanLogText(Carriers.GetCarrier(_insPlan.CarrierNum).CarrierName,_insPlan.PlanNum);
@@ -1704,6 +1715,14 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please delete all of today's claims for this patient before dropping this plan.");
 				return false;
 			}
+			if(InsuranceCalls.IsOn()) {//the API writes both logs
+				if(!InsuranceL.TrySave(() => PatPlans.Delete(_patPlan.PatPlanNum))) {
+					return false;
+				}
+				_hasDropped=true;
+				DialogResult=DialogResult.OK;
+				return true;
+			}
 			PatPlans.Delete(_patPlan.PatPlanNum);//Estimates recomputed within Delete()
 			//PlanCur.ComputeEstimatesForCur();
 			_hasDropped=true;
@@ -1738,7 +1757,7 @@ namespace OpenPmsDental {
 			}
 			catch(ApplicationException ex) {
 				//the catch is just to display a message to the user.  It doesn't affect the success of the function.
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 			}	
 			LabelSingle.PrintCarrier(carrier.CarrierNum);//,pd.PrinterSettings.PrinterName);
 		}
@@ -2731,6 +2750,7 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"The selected Fee Schedule has been hidden. Are you sure you want to continue?")) {
 					return false;
 				}
+				_dictAnswers[InsPlanEditCalls.CodeHiddenFeeSched]=InsuranceCalls.Yes;
 				_insPlan.FeeSched=_insPlanOriginal.FeeSched;
 			}
 			else{
@@ -2754,6 +2774,7 @@ namespace OpenPmsDental {
 				{
 					return false;
 				}
+				_dictAnswers[InsPlanEditCalls.CodeHiddenFeeSched]=InsuranceCalls.Yes;
 				_insPlan.CopayFeeSched=_insPlanOriginal.CopayFeeSched;//No change, maintain hidden feesched.
 			}
 			else{
@@ -2772,6 +2793,9 @@ namespace OpenPmsDental {
 				{
 					return false;
 				}
+				if(comboOutOfNetwork.Enabled) {
+					_dictAnswers[InsPlanEditCalls.CodeHiddenFeeSched]=InsuranceCalls.Yes;
+				}
 				_insPlan.AllowedFeeSched=_insPlanOriginal.AllowedFeeSched;//No change, maintain hidden feesched.
 			}
 			else{
@@ -2782,6 +2806,9 @@ namespace OpenPmsDental {
 					&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"The selected Manual Blue book fee schedule has been hidden. Are you sure you want to continue?"))
 				{
 					return false;
+				}
+				if(comboManualBlueBook.Enabled) {
+					_dictAnswers[InsPlanEditCalls.CodeHiddenFeeSched]=InsuranceCalls.Yes;
 				}
 				_insPlan.ManualFeeSchedNum=_insPlanOriginal.ManualFeeSchedNum;//No change, maintain hidden feesched.
 			}
@@ -2822,8 +2849,11 @@ namespace OpenPmsDental {
 			if(!FillCarrierOfPlan(isSaving)) {
 				return false;
 			}
+			if(IsMadeByTheApi(isSaving)) {
+				return true;//the employer by its name and the out of network fee schedule, with the save
+			}
 			GetEmployerNum();
-			if(isOutOfNetworkFeeSchedByName) {
+			if(isOutOfNetworkFeeSchedByName && !InsuranceCalls.IsOn()) {//through the API the schedule is made by Save, not for a benefits request
 				//add a fee schedule if needed
 				FeeSched feeSched=FeeScheds.GetByExactName(_carrier.CarrierName,FeeScheduleType.OutNetwork);
 				if(feeSched==null) {
@@ -2845,6 +2875,7 @@ namespace OpenPmsDental {
 		///choose another carrier or cancels.</summary>
 		private bool FillCarrierOfPlan(bool isSaving) {
 			Carrier carrierNew=null;//set when the carrier of the form does not exist yet
+			_carrierTyped=null;
 			Carrier carrierOld=_carrier.Copy();
 			if(Security.IsAuthorized(EnumPermType.InsPlanEdit,true)) {//User has the ability to edit carrier information.  Check for matches, create new Carrier if applicable.
 				Carrier carrierForm=GetCarrierFromForm();
@@ -2932,6 +2963,10 @@ namespace OpenPmsDental {
 				}
 				_carrier=formCarrierEdit.CarrierCur;
 			}
+			else if(IsMadeByTheApi(isSaving)) {
+				_carrierTyped=carrierNew;
+				return true;
+			}
 			else {
 				_carrier=Carriers.GetIdentical(carrierNew,carrierOld: carrierOld);
 			}
@@ -2970,6 +3005,9 @@ namespace OpenPmsDental {
 						}
 					}
 				}
+			}
+			if(claimCount!=0) {
+				_dictAnswers[InsPlanEditCalls.CodeReceivedClaims]=InsuranceCalls.Yes;
 			}
 			return true;
 		}
@@ -3100,11 +3138,13 @@ namespace OpenPmsDental {
 			if(!BesideProgram_IsPlanUnchangedElsewhere()) {//FB-2d-2: changed in another window or on another computer since this one opened
 				return;
 			}
+			_dictAnswers.Clear();
 			if(DoShowBluebookDeletionMsgBox()) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,Lan.g(this,"Changing a plan's PlanType from Category Percentage to another type or having 'Use Blue Book' not checked will make the plan ineligible for Blue Book estimates and will delete all Blue Book data for the plan. Would you like to continue?")))
 				{
 					return;
 				}
+				_dictAnswers[InsPlanEditCalls.CodeBlueBookDeleted]=InsuranceCalls.Yes;
 			}
 			long selectedFilingCodeNum=0;
 			if(comboFilingCode.GetSelected<InsFilingCode>()!=null) {
@@ -3134,6 +3174,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			#endregion 1 - Validate Carrier Received Claims
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the rest of this method is one request
+				if(SaveRouted()) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			#region 2 - InsPlanChangeAssign Log
 			try {
 				if(_insSubOld!=null) {//Editing an old plan for a subscriber.
@@ -3360,6 +3406,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FormInsPlan_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
+			if(InsuranceCalls.IsOn()) {
+				if(DialogResult==DialogResult.OK) {
+					SetBillingTypeRouted();
+				}
+				else {
+					CancelNewRouted();
+				}
+				return;
+			}
 			if(DialogResult==DialogResult.OK) {
 				List<long> listPatNumsForAppts=new List<long>();
 				if(_patPlan!=null && (_hasDropped || _hasOrdinalChanged || _hasCarrierChanged || IsNewPatPlan || IsNewPlan || _hasDeleted || 
@@ -3378,17 +3433,7 @@ namespace OpenPmsDental {
 					&& Security.IsAuthorized(EnumPermType.PatientBillingEdit,true)
 					&& PrefC.GetBool(PrefName.PatInitBillingTypeFromPriInsPlan))
 				{
-					Patient patient=Patients.GetPat(_patPlan.PatNum);
-					if(patient.BillingType!=_insPlan.BillingType) {
-						Patient patNew=patient.Copy();
-						patNew.BillingType=_insPlan.BillingType;
-						if(!SetupListsL.TrySave(() => Patients.Update(patNew,patient))) {
-							return;//The plan is saved, the billing type is not.
-						}
-						//This needs to be the last call due to automation possibily leaving the form in a closing limbo.
-						AutomationL.Trigger(EnumAutomationTrigger.BillingTypeSet,null,patNew.PatNum);
-						Patients.InsertBillTypeChangeSecurityLogEntry(patient,patNew);
-					}
+					SaveBillingTypeOfPlan(_insPlan.BillingType);
 				}
 				return;
 			}
@@ -3418,6 +3463,22 @@ namespace OpenPmsDental {
 			if(IsNewPatPlan) {
 				PatPlans.Delete(_patPlan.PatPlanNum);//no need to check dependencies.  Maintains ordinals and recomputes estimates.
 			}
+		}
+
+		///<summary>Gives the patient the billing type of the new primary plan, when it is another one.</summary>
+		private void SaveBillingTypeOfPlan(long billingType) {
+			Patient patient=Patients.GetPat(_patPlan.PatNum);
+			if(patient.BillingType==billingType) {
+				return;
+			}
+			Patient patNew=patient.Copy();
+			patNew.BillingType=billingType;
+			if(!SetupListsL.TrySave(() => Patients.Update(patNew,patient))) {
+				return;//The plan is saved, the billing type is not.
+			}
+			//This needs to be the last call due to automation possibily leaving the form in a closing limbo.
+			AutomationL.Trigger(EnumAutomationTrigger.BillingTypeSet,null,patNew.PatNum);
+			Patients.InsertBillTypeChangeSecurityLogEntry(patient,patNew);
 		}
 
 		///<summary>Check if PatPlan was dropped since window was opened.</summary>

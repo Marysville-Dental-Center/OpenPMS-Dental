@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Linq;
 using OpenPmsDentalBusiness.Eclaims;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -75,6 +76,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),benefit,benefitOld);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Benefits.Update");
 			Crud.BenefitCrud.Update(benefit,benefitOld);
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			InsEditLogs.MakeLogEntry(benefit,benefitOld,InsEditLogType.Benefit,Security.CurUser.UserNum);
@@ -86,6 +88,7 @@ namespace OpenPmsDentalBusiness {
 				benefit.BenefitNum=Meth.GetLong(MethodBase.GetCurrentMethod(),benefit);
 				return benefit.BenefitNum;
 			}
+			InsuranceCalls.CheckDirect("Benefits.Insert");
 			long benefitNum=Crud.BenefitCrud.Insert(benefit);
 			if(benefit.PlanNum != 0) {//Does not log PatPlan benefits
 				//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
@@ -100,6 +103,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),benefit);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Benefits.Delete");
 			string command="DELETE FROM benefit WHERE BenefitNum ="+POut.Long(benefit.BenefitNum);
 			Db.NonQ(command);
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
@@ -1973,6 +1977,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),planNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Benefits.DeleteForPlan");
 			string command="SELECT * FROM benefit WHERE PlanNum="+POut.Long(planNum);
 			List<Benefit> listBenefits = Crud.BenefitCrud.SelectMany(command);
 			command ="DELETE FROM benefit WHERE PlanNum="+POut.Long(planNum);

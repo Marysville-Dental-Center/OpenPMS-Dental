@@ -1,0 +1,120 @@
+// MA-ROUTE-INS (docs/specs/api-insurance-setup.md, S13 to S16 and 3.13): what enters insurance from outside through the OpenPMS API: an 834 enrollment file's
+// members, Trojan's plan files, the Canadian carrier list and the pending insurance of a form; and Database Maintenance's fixes of the area's tables. The
+// program reads the files and asks its questions; the API writes, with the logs.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
+	public static class ImportCalls {
+		private const string SOURCE_834="Ins834";
+		private const string LEAVE_OUT="LeaveOut";
+
+		#region 834
+		///<summary>A member of an 834 file who is a patient already: the columns the file changes, logged as the import's. Nothing is sent when none does.</summary>
+		public static void SavePatient(Patient patient,Patient patientOld) {
+			PatientCalls.SaveChanged(PatientTables.Patient,patient,PatientCalls.GetChanged(PatientTables.Patient,patient,patientOld),patientOld,"patient",
+				new JsonObject { ["SameForFamily"]=new JsonArray(),["Source"]=SOURCE_834,["WhenEmailTaken"]=LEAVE_OUT });
+		}
+
+		///<summary>A member of an 834 file who is new: a patient who heads a family of their own. The answer is put into the patient.</summary>
+		public static void CreatePatient(Patient patient) {
+			ApiRowTable apiRowTable=PatientTables.Patient;
+			Patient patientEmpty=new Patient();
+			JsonObject jsonObjectBody=PatientCalls.ToBody(apiRowTable,patient,apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create)
+				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,patient),ApiRowValues.FromField(x,patientEmpty))));
+			jsonObjectBody[nameof(Patient.PatStatus)]=patient.PatStatus.ToString();
+			jsonObjectBody[nameof(Patient.Gender)]=patient.Gender.ToString();
+			jsonObjectBody["DuplicateOk"]=true;//the import has looked for the patient by name and birth date
+			jsonObjectBody["Source"]=SOURCE_834;
+			jsonObjectBody["WhenEmailTaken"]=LEAVE_OUT;
+			Patient patientStored=PatientSaves.ToPatient(InsuranceCalls.Save<JsonObject>(patient,ApiOperations.CreatePatient,jsonObjectBody,"",isCreating:true),
+				ApiOperations.CreatePatient.OperationId);
+			SetupListRefusal.CopyColumns(patientStored,patient);
+		}
+
+		public static InsPlanMemberImport ImportMember(ImportInsPlanMemberRequest importInsPlanMemberRequest) {
+			return InsuranceCalls.Save<InsPlanMemberImport>(importInsPlanMemberRequest,ApiOperations.ImportInsPlanMember,importInsPlanMemberRequest,"");
+		}
+		#endregion 834
+
+		#region Trojan
+		///<summary>One plan of Trojan's file: carrier, employer, group, the notes of every subscription, the benefits when isUpdatingBenefits, and the plan's note unless
+		///null. False when no plan has the Trojan ID.</summary>
+		public static bool ApplyTrojan(TrojanObject trojanObject,Carrier carrier,bool isUpdatingBenefits,string? planNote) {
+			JsonObject jsonObjectBody=InsuranceCalls.ToBody(new ApplyTrojanPlanRequest { TrojanID=trojanObject.TROJANID,Carrier=CarrierCalls.ToDetails(carrier),
+				EmployerName=trojanObject.ENAME??"",GroupName=trojanObject.PLANDESC??"",GroupNum=trojanObject.POLICYNO??"",BenefitNotes=trojanObject.BenefitNotes??"",
+				PlanNote=planNote });
+			if(isUpdatingBenefits) {
+				jsonObjectBody[nameof(ApplyTrojanPlanRequest.Benefits)]=InsPlanEditCalls.ToJson(trojanObject.BenefitList);
+			}
+			return InsuranceCalls.Post<TrojanPlanResult>(ApiOperations.ApplyTrojanPlan,jsonObjectBody,timeout:InsuranceCalls.TimeoutMany).PlanNum!=null;
+		}
+
+		///<summary>The plans of a Trojan ID that Trojan deleted: marked in their note, without the ID, and nobody covered by them any more.</summary>
+		public static void DropTrojan(string trojanId) {
+			InsuranceCalls.Post<JsonObject>(ApiOperations.DropTrojanPlan,new DropTrojanPlanRequest { TrojanID=trojanId },timeout:InsuranceCalls.TimeoutMany);
+		}
+		#endregion Trojan
+
+		///<summary>The Canadian network's carrier list. listImport: what is taken from it besides the network's facts ("Phone", "Address", "Name", "AddMissing").</summary>
+		public static void ImportCanadianCarriers(List<CanadianCarrierEntry> listEntries,List<string> listImport,bool isAutomatic) {
+			InsuranceCalls.Post<CanadianCarrierImport>(ApiOperations.ImportCanadianCarriers,new ImportCanadianCarriersRequest { Carriers=listEntries,Import=listImport,
+				IsAutomatic=isAutomatic },timeout:InsuranceCalls.TimeoutMany);
+		}
+
+		///<summary>InsPendings.Convert. Throws ApplicationException when it was refused.</summary>
+		public static InsPendingConvertResult ConvertPending(long insPendingNum,long carrierNum,long planNum,int ordinal,List<long> listInsPendingNumsAlso) {
+			JsonObject jsonObject=InsuranceCalls.Refusing(() => InsuranceCalls.Post<JsonObject>(ApiOperations.ConvertInsPending,new ConvertInsPendingRequest {
+				CarrierNum=carrierNum,PlanNum=planNum,Ordinal=ordinal>0 ? ordinal : (int?)null,AlsoInsPendingNums=listInsPendingNumsAlso },
+				nameof(InsPending.InsPendingNum),insPendingNum));
+			List<long> ToKeys(string name) => (jsonObject[name] as JsonArray??new JsonArray()).Select(x => SetupListsApi.GetLong(x)).ToList();
+			return new InsPendingConvertResult { CarrierNum=SetupListsApi.GetLong(jsonObject["CarrierNum"]),PlanNum=SetupListsApi.GetLong(jsonObject["PlanNum"]),
+				InsSubNum=SetupListsApi.GetLong(jsonObject["InsSubNum"]),IsCarrierCreated=(bool?)jsonObject["IsCarrierCreated"]??false,
+				IsPlanCreated=(bool?)jsonObject["IsPlanCreated"]??false,IsInsSubCreated=(bool?)jsonObject["IsInsSubCreated"]??false,ListPatPlanNums=ToKeys("PatPlanNums"),
+				ListPatNumsChanged=ToKeys("PatNumsChanged"),ListNotes=(jsonObject["Notes"] as JsonArray??new JsonArray()).Select(x => (string?)x??"").ToList() };
+		}
+	}
+
+	///<summary>Database Maintenance's checks whose fix writes insurance setup or fees (runInsuranceMaintenanceCheck). Finding and the breakdown stay reads of the
+	///program.</summary>
+	public static class InsuranceMaintenance {
+		///<summary>The area's tables, whose rows only the API writes once the area is routed.</summary>
+		private static readonly string[] _arrayAreaTables=InsuranceTables.All.Select(x => x.TableName).Concat(new[] { "clearinghouse","insbluebook","insbluebookrule",
+			"inseditlog","inseditpatlog","insverifyhist","insplanpreference" }).ToArray();
+
+		public static bool IsAreaTable(string tableName) {
+			return _arrayAreaTables.Contains(tableName.ToLowerInvariant());
+		}
+
+		public static bool IsFixRouted(DbmMode dbmMode) {
+			return dbmMode==DbmMode.Fix && InsuranceCalls.IsOn();
+		}
+
+		///<summary>The check's Fix: the program's log text as the API answers it, or, when it could not be done, a line naming the check and the API's words.</summary>
+		public static string RunFix(string checkName,bool verbose) {
+			return RunFix(checkName,verbose,out _);
+		}
+
+		public static string RunFix(string checkName,bool verbose,out int numberFixed) {
+			numberFixed=0;
+			try {
+				InsuranceCalls.IsRouted();//throws when the API cannot be used
+				InsuranceMaintenanceCheckResult result=InsuranceCalls.Post<InsuranceMaintenanceCheckResult>(ApiOperations.RunInsuranceMaintenanceCheck,
+					new RunInsuranceMaintenanceCheckRequest { Check=checkName,Mode="Fix",Verbose=verbose ? true : (bool?)null },timeout:InsuranceCalls.TimeoutMany);
+				numberFixed=result.NumberFound;
+				return result.Log;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-INS: runInsuranceMaintenanceCheck "+checkName+" (Fix) refused: "+ex.ToLogLine());
+				return checkName+": "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "+ex.Message+"\r\n";
+			}
+		}
+	}
+}

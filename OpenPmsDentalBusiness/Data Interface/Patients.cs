@@ -13,6 +13,7 @@ using System.Windows.Forms;
 using CodeBase;
 using DataConnectionBase;
 using OpenPmsDentalBusiness.HL7;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	
@@ -1101,6 +1102,9 @@ namespace OpenPmsDentalBusiness {
 			,List<InsSub> listInsSubs,List<Benefit> listBenefits,List<PatPlan> listPatPlans=null,List<PatPlan> listPatPlansForSynch=null)
 		{
 			Meth.NoCheckMiddleTierRole();//Private method with arguments that act like out parameters.
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return CoverageCalls.CopyToClone(patient.PatNum,patientSynch.PatNum);
+			}
 			//TODO: correct all messages so that they don't refer to "the clone" or "the original".
 			PatientClonePatPlanChanges patientClonePatPlanChanges=new PatientClonePatPlanChanges();
 			#region Synch Clone Data - PatPlans
@@ -3298,6 +3302,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Patients.SetHasIns");
 			string command="SELECT patient.HasIns,COUNT(patplan.PatNum) FROM patient "
 				+"LEFT JOIN patplan ON patplan.PatNum=patient.PatNum"
 				+" WHERE patient.PatNum="+POut.Long(patNum)

@@ -14,6 +14,7 @@ using CodeBase;
 using DataConnectionBase;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.SheetFramework;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	public partial class Procedures {
@@ -4651,7 +4652,14 @@ namespace OpenPmsDentalBusiness {
 				DateTime procWaitDays = procCur.ProcDate + waitDays;
 				procWaitDays=procWaitDays.AddMonths(1);//Always push the next claim date out a month, even after the "wait days" preference.
 				patPlanCur.OrthoAutoNextClaimDate = new DateTime(procWaitDays.Year,procWaitDays.Month,1);
-				PatPlans.Update(patPlanCur);
+				try {
+					PatPlans.Update(patPlanCur);
+				}
+				catch(Api.ApiException ex) {//MA-ROUTE-INS: the procedure is complete already
+					Api.ApiLog.Write("MA-ROUTE-INS: the next claim date of patplan "+InsuranceCalls.ToText(patPlanCur.PatPlanNum)+" was not set: "+ex.ToLogLine());
+					ClaimsOutsideRouted.ActionShowProgram?.Invoke(Lans.g("Procedures","The next claim date of the orthodontic insurance was not set:")+" "
+						+InsuranceCalls.GetUserText(ex));
+				}
 			}
 			if(procCur.ProcStatus==ProcStat.C) {//Only make this change if Complete procedure.(Currently, will always be true, but for safety).
 				Patient patCur=Patients.GetLim(procCur.PatNum);//GetLim because we just need pat.Guarantor.
