@@ -211,17 +211,18 @@ namespace OpenPmsDental {
 			if(recurringCharge==null) {
 				return;
 			}
+			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this pending recurring charge?"
 				+"\r\n\r\nAnother user or service may be processing this card right now."))
 			{
 				return;
 			}
-			RecurringCharge reccuringChargeDb=RecurringCharges.GetOne(recurringCharge.RecurringChargeNum);
-			if(reccuringChargeDb==null || reccuringChargeDb.ChargeStatus!=RecurringChargeStatus.NotYetCharged) {
+			if(!RecurringCharges.DeletePending(recurringCharge.RecurringChargeNum)) {
 				MsgBox.Show(this,"This recurring charge is no longer pending. Unable to delete.");
 				return;
 			}
-			RecurringCharges.Delete(recurringCharge.RecurringChargeNum);
 			RefreshRecurringCharges();
 			FillGrid();
 		}

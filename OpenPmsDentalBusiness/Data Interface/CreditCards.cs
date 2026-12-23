@@ -263,7 +263,8 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Delete(cc.CreditCardNum);
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,cc.PatNum,"Credit Card Removed",logSource);
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,cc.PatNum,"Credit Card Removed: "+cc.CreditCardNum.ToString()
+				+(IsRecurring(cc) ? ", with its recurring charge of "+cc.ChargeAmt.ToStringNetFx("c") : ""),cc.CreditCardNum,logSource,DateTime.MinValue);
 			List<CreditCard> creditCards=RefreshAll(cc.PatNum);
 			for(int i=0;i<creditCards.Count;i++) {
 				creditCards[i].ItemOrder=creditCards.Count-(i+1);
@@ -313,7 +314,8 @@ namespace OpenPmsDentalBusiness{
 				+" WHERE ("+DbHelper.Year("DateStop")+"<1880 OR DateStop>="+DbHelper.Curdate()+") "//Stop date has not past
 				+" AND ExcludeProcSync=0"
 				+" AND CCSource NOT IN ("+POut.Enum(CreditCardSource.XWeb)+","+POut.Enum(CreditCardSource.XWebPortalLogin)+") ";//Not created from the Patient Portal
-			Db.NonQ(command);
+			long countChanged=Db.NonQ(command);
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,0,"Procedures of "+countChanged+" credit card(s) set to the default procedures: "+string.Join(",",listProcCodes)+".");
 		}
 
 		///<summary>Returns list of credit cards that are ready for a recurring charge.  Filters by ClinicNums in list if provided.  List of ClinicNums
@@ -1026,10 +1028,15 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanNum);
 				return;
 			}
+			List<CreditCard> listCreditCards=GetForPayPlan(payPlanNum);
 			string command=$"UPDATE creditcard "+
 				$"SET PayPlanNum=0,ChargeAmt=0,DateStart={POut.Date(DateTime.MinValue)},DateStop={POut.Date(DateTime.MinValue)},ChargeFrequency='' "+
 				$"WHERE PayPlanNum={POut.Long(payPlanNum)}";
 			Db.NonQ(command);
+			for(int i=0;i<listCreditCards.Count;i++) {
+				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,listCreditCards[i].PatNum,"Recurring charge of "+listCreditCards[i].ChargeAmt.ToStringNetFx("c")+" on credit card "
+					+listCreditCards[i].CreditCardNum.ToString()+" removed with "+RecordReferenceText.Of(RecordKind.PayPlan,payPlanNum)+".",listCreditCards[i].CreditCardNum,DateTime.MinValue);
+			}
 		}
 
 	}

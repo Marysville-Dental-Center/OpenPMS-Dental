@@ -215,9 +215,11 @@ namespace OpenPmsDental{
 			if(listProcsOnCard.Exists(x => x==_repeatCharge.ProcCode)) {
 				return;
 			}
+			CreditCard creditCardOld=creditCard.Copy();
 			listProcsOnCard.Add(_repeatCharge.ProcCode);
 			creditCard.Procedures=String.Join(",",listProcsOnCard);
 			CreditCards.Update(creditCard);
+			CreditCards.InsertAuditTrailEntry(creditCard,creditCardOld);
 		}
 
 		private void checkUseUnearned_CheckedChanged(object sender,EventArgs e) {

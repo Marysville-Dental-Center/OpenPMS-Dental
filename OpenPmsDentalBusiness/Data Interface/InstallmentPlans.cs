@@ -4,11 +4,42 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using CodeBase;
 using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class InstallmentPlans{
+		///<summary>ANS-LEDGER (owner, 2026-12-23: "Open, but logged"): the Audit Trail line of an installment plan made, changed (planOld) or deleted. The amounts and dates, never the note.</summary>
+		public static void MakeLogEntry(InstallmentPlan installmentPlan,InstallmentPlan planOld=null,bool isDeleted=false) {
+			Meth.NoCheckMiddleTierRole();
+			string text;
+			if(isDeleted || planOld==null) {
+				text="Installment plan "+installmentPlan.InstallmentPlanNum.ToString()+(isDeleted ? " deleted: " : " added: ")+installmentPlan.MonthlyPayment.ToStringNetFx("c")+" a month from "
+					+installmentPlan.DateFirstPayment.ToShortDateString()+", agreed "+installmentPlan.DateAgreement.ToShortDateString()+", APR "+installmentPlan.APR.ToStringNetFx()+".";
+			}
+			else {
+				List<string> listChanges=new List<string>();
+				void add(string name,string valueOld,string valueNew) {
+					if(valueOld!=valueNew) {
+						listChanges.Add(name+" changed from "+valueOld+" to "+valueNew);
+					}
+				}
+				add("Monthly payment",planOld.MonthlyPayment.ToStringNetFx("c"),installmentPlan.MonthlyPayment.ToStringNetFx("c"));
+				add("Date of first payment",planOld.DateFirstPayment.ToShortDateString(),installmentPlan.DateFirstPayment.ToShortDateString());
+				add("Date of agreement",planOld.DateAgreement.ToShortDateString(),installmentPlan.DateAgreement.ToShortDateString());
+				add("APR",planOld.APR.ToStringNetFx(),installmentPlan.APR.ToStringNetFx());
+				if((planOld.Note??"")!=(installmentPlan.Note??"")) {
+					listChanges.Add("Note edited");
+				}
+				if(listChanges.Count==0) {
+					return;
+				}
+				text="Installment plan "+installmentPlan.InstallmentPlanNum.ToString()+": "+string.Join(", ",listChanges)+".";
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.PayPlanEdit,installmentPlan.PatNum,text);//no FKey: this permission's is a PayPlanNum
+		}
+
 		#region Get Methods
 		///<summary>Gets the installment plan for this family.  If none, returns null.</summary>
 		public static InstallmentPlan GetOneForFam(long guarNum) {

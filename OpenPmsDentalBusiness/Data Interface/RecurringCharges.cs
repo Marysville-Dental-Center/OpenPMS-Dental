@@ -83,6 +83,19 @@ namespace OpenPmsDentalBusiness {
 			Crud.RecurringChargeCrud.Delete(recurringChargeNum);
 		}
 
+		///<summary>Deletes a recurring charge that is pending, with a line in the Audit Trail. False when it is no longer pending: nothing is deleted.</summary>
+		public static bool DeletePending(long recurringChargeNum) {
+			Meth.NoCheckMiddleTierRole();
+			RecurringCharge recurringCharge=GetOne(recurringChargeNum);
+			if(recurringCharge==null || recurringCharge.ChargeStatus!=RecurringChargeStatus.NotYetCharged) {
+				return false;
+			}
+			Delete(recurringChargeNum);
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,recurringCharge.PatNum,"Pending recurring charge "+recurringChargeNum.ToString()+" of "
+				+recurringCharge.ChargeAmt.ToStringNetFx("c")+" on credit card "+recurringCharge.CreditCardNum.ToString()+" deleted.",recurringCharge.CreditCardNum,DateTime.MinValue);
+			return true;
+		}
+
 		///<summary></summary>
 		public static void DeleteMany(List<RecurringCharge> listRecurringCharges) {
 			if(listRecurringCharges.Count==0) {

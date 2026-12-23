@@ -36,6 +36,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			InstallmentPlans.Delete(InstallmentPlanCur.InstallmentPlanNum);
+			InstallmentPlans.MakeLogEntry(InstallmentPlanCur,isDeleted:true);
 			DialogResult=DialogResult.Cancel;
 		}
 
@@ -52,16 +53,19 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a valid annual percentage rate (APR).");
 				return;
 			}
+			InstallmentPlan installmentPlanOld=InstallmentPlanCur.Copy();
 			InstallmentPlanCur.DateAgreement=PIn.Date(textDateAgreement.Text);
 			InstallmentPlanCur.DateFirstPayment=PIn.Date(textDateFirstPay.Text);
 			InstallmentPlanCur.MonthlyPayment=PIn.Double(textMonthlyPayment.Text);
 			InstallmentPlanCur.APR=PIn.Float(textAPR.Text);
 			InstallmentPlanCur.Note=PIn.String(textNote.Text);
 			if(IsNew) {
-				InstallmentPlans.Insert(InstallmentPlanCur);
+				InstallmentPlanCur.InstallmentPlanNum=InstallmentPlans.Insert(InstallmentPlanCur);
+				InstallmentPlans.MakeLogEntry(InstallmentPlanCur);
 			}
 			else {
 				InstallmentPlans.Update(InstallmentPlanCur);
+				InstallmentPlans.MakeLogEntry(InstallmentPlanCur,installmentPlanOld);
 			}
 			DialogResult=DialogResult.OK;
 		}
