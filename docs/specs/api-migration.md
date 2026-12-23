@@ -128,7 +128,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   |---|---|---|---|---|---|
   | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 26 | 9 | 4 | 12 | 1 |
   | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 29 | 5 | 6 | 17 | 1 |
-  | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity) | 18 | 9 | 2 | 6 | 1 |
+  | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 17 | 10 | 3 | 1 | 3 |
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity), at `db3b082` | 23 | 10 | 2 | 10 | 1 |
 
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
