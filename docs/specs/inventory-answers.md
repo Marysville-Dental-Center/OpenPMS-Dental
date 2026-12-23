@@ -2,7 +2,7 @@
 
 Status (2026-12-22): design; RULES-A built ([port note](../port-notes/RULES-A.md)), RULES-B being built. The owner answered the open questions of the API inventories on 2026-12-22 ("go with your suggestions for those choices";
 [decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)). This says what the program does for each now, and what comes with the area's move to the OpenPMS API, so that
-nothing is built twice. The API builds every rule below from the start of its area. No window's layout changes.
+nothing is built twice. The API builds every rule below from the start of its area. No window's layout changes. Port note of section 2: [RULES-B](../port-notes/RULES-B.md).
 
 ## 1. In the program now: RULES-A, patients and appointments
 
@@ -20,15 +20,15 @@ nothing is built twice. The API builds every rule below from the start of its ar
 
 | # | Rule | Where |
 |---|---|---|
-| B1 | Scheduled Processes: adding, changing and deleting need **Setup** | `FormScheduledProcesses` |
-| B2 | Hiding unused insurance plans and importing an 834 file need **Insurance Plan Edit** | `FormInsPlans` and its tool, `FormEtrans834Import` |
-| B3 | X-Charge's Auth Key is high security: changing it needs **Manage High Security Program Properties**, as EdgeExpress's | `FormXchargeSetup`; a stored key is marked when it is next saved |
+| B1 | Scheduled Processes: adding, changing and deleting, and the insurance check's five boxes, need **Setup**; anyone may look | `FormScheduledProcesses`, `FormScheduledProcessesEdit` |
+| B2 | Hiding unused insurance plans and importing an 834 file need **Insurance Plan Edit** | `FormInsPlans`, `FormEtrans834Import`, `FormEtrans834Preview` |
+| B3 | X-Charge's Auth Key is high security: changing it needs **Manage High Security Program Properties**, as EdgeExpress's | `FormXchargeSetup`, `ProgramProperties.TryEncryptXChargeAuthKeys`; a stored key is marked when it is next saved |
 | B4 | XDR setup leaves Headquarters out for a user restricted to clinics, as the other program link windows do | `FormXDRSetup` |
-| B5 | A saved treatment plan signed by the practice alone is locked as one the patient signed, and Clear Signature shows for it | `FormTreatPlanEdit`, `ControlTreat` |
-| B6 | The note of a saved plan needs **Treatment Plan Edit**, with its date limit; without it the box is read only. A changed note is logged as the edit window logs it | `ControlTreat` |
-| B7 | A signed plan (patient or practice) is not deleted: "Clear the signature first." | `FormTreatPlanEdit`, `ControlTreat` |
-| B8 | An 834 file with another group number, filing code or employer than the patient's plan: no plan is made, the patient stays on the present one, and the import's result lists the patient and what differs | `EtransL`, `FormEtrans834Preview` |
-| B9 | The typed passwords of Check Insurance Plan Fees and the plan type tool become a plain question; the permission protects them | `FormFeesForIns`, the plan type tool |
+| B5 | A saved treatment plan signed by the practice alone is locked as one the patient signed, and Clear Signature shows for it | `TreatPlanSigning.IsSigned`, `FormTreatPlanEdit`, `ControlTreat` (priorities, rows, note) |
+| B6 | The note of a saved plan needs **Treatment Plan Edit**, with its date limit; without it the box is read only. A changed note is logged as the edit window logs it | `ControlTreat`, `TreatPlans.UpdateNote` |
+| B7 | A signed plan (patient or practice) is not deleted: "Clear the signature first." The clearing is saved first | `FormTreatPlanEdit`, `TreatPlans.DeleteSaved`; the module itself deletes no saved plan |
+| B8 | An 834 file with another group number, filing code or employer than the patient's plan: no plan is made, the patient stays on the present one (also when the file ends the coverage), and the import's result lists the patient and what differs. What the file leaves out differs from nothing | `EtransL`, `FormEtrans834Preview` |
+| B9 | The typed passwords of Check Insurance Plan Fees and the plan type tool become a plain question; the permission protects them (Insurance Plan Edit; Security Admin for the tool) | `FormFeesForIns`; the two plan type items of `FormDatabaseMaintenance` |
 | B10 | The note of a discount plan dropped automatically is kept as a commlog when it is not blank | `DiscountPlanSubs.DropForInsurance` |
 | B11 | An unused definition of Auto Deposit Account, Task Categories and Operatory Types can be deleted; one in use (`deposit.DepositAccountNum`, `task.Category`, `operatory.OperatoryType`) is refused as in the other categories | `Defs` |
 
