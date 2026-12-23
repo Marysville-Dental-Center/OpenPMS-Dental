@@ -54,3 +54,34 @@ message the other tools show. The drawing toolbar still opens (it also filters t
 - Unmount, Remount and dragging an image between slots move images without Image Edit (dragging asks it, Unmount and Remount do not).
 - A sheet the practice signed and sent to the kiosk: the patient can sign it, but no longer fill in answers that were left open.
 
+## Tests
+
+New: `ImageTransferDbTests` (11), `ImageBugsDbTests` (6), `EFormSignatureSaveTests` (4, on the real fill control and signature box), `EFormMoveAndCutDbTests` (2), `UnsavedImageKeeperTests` (4, with a
+store that fails), `CaptureQuarantineKeepTests` (2), `SheetFillWindowDbTests` (7) and `ImageDrawPermissionDbTests` (3), both on the windows themselves. Changed with the behaviour they pinned:
+`DocumentPairDbTests` (the move), and in `WiringTests` of `BIMGTests` and `ImagingTests`, `SlotGuideWiringTests` and `M2ClipboardTests` the paste and the drag.
+
+With the fixes taken out once, 26 of them failed: bugs 1 (paste), 2, 6, 9, 10, 12, 13, 14, 16, 18, 19, 20, 25, 26, 30, 31, 32, and the drawing rule. Not proved this way: the move of 1, whose former
+code is gone, 11 (source), 17 and 34 (the window's direct writes are removed), 23, 29, 35 to 37.
+
+The drawing tests at first passed for a wrong reason (the display was in Crop, whose own check answers first), which that run showed; corrected, and both fail with only the drawing check taken out.
+
+The gate (full build with analyzers, 38 suites): 4,517 tests, 4,378 passed, 138 skipped, 1 failed: `ProjectFileTests`, `DirectWrites_AreExactlyThoseOfTheList_...`, expected:
+`tests/ProjectFileTests/DirectWriters.tsv` is written anew when the tracks are joined. `document` and `mount` each have one SQL write more (`Documents.MoveToPatient`).
+
+## Proposed lines for the release notes
+
+- Move to Patient keeps everything on the image: teeth, provider, date, note, signature, filters, drawings. It is refused, with the reason, for an image attached to a task or lab order, shown on a
+  sheet, or belonging to a statement or a signed treatment plan.
+- Pasting an image or mount copies everything on it but the signature, drawings too (not after Copy without drawings), and also works with images stored in the database.
+- Drawing on an image needs Image Edit, and Signed Image Edit on a signed image.
+- The brightness and contrast slider, dragging an image or mount to another category, and Mount Info need Image Edit and are in the Audit Trail; dropping files on the image list needs Image Create.
+- A photo of the Video window or an X-ray that cannot be saved is kept on the computer: file it from Camera, Unsaved photos, or from Unassigned captures in Setup, Imaging Devices.
+- eForms: a form signed after a phone number or SSN was typed no longer opens with "Invalid Signature", and saving a form signed earlier leaves its answers and signature exactly as they are.
+- eForms and sheets: Change Patient is saved by itself, and is in the Audit Trail only when it was saved.
+- eForm setup: a field that was cut no longer comes back after Save, and keeps its translations when pasted.
+- Sheets: a signed sheet cannot be unlocked or changed in the kiosk; a signature box that is still empty can be signed there.
+- Sheets: Add Field asks to unlock a signed sheet first; changing a patient image is undone by Cancel; erasing a drawing clears the signature.
+- Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes made on another computer.
+- PDFs and letters the program saves to Images no longer leave an empty document behind when the save fails, and are in the Audit Trail.
+- A mount shown on a sheet can no longer be deleted.
+- Lab results: the PDF of a lab without a patient is kept with the practice's images, so it can be attached later.

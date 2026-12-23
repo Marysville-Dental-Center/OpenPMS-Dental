@@ -85,6 +85,7 @@ namespace BPROCTests {
 				controlImageDisplay.SetDocumentShowing(0,document);
 				SelectDocument(controlImageDisplay,document.DocNum);
 				controlImageDisplay.ZoomSliderValue=100;
+				controlImageDisplay.SetCropPanAdj(EnumCropPanAdj.Pan);//as the Draw button does; in Crop, the crop's own check would answer first
 				Assert.IsTrue(controlImageDisplay.IsBitmapShowing(),"The picture is shown.");
 				foreach(EnumDrawMode enumDrawMode in new[] { EnumDrawMode.Pen,EnumDrawMode.Polygon,EnumDrawMode.LineEditPoints,EnumDrawMode.Line,EnumDrawMode.ChangeColor,
 					EnumDrawMode.Text,EnumDrawMode.LineMeasure,EnumDrawMode.LineSetScale,EnumDrawMode.Eraser })
