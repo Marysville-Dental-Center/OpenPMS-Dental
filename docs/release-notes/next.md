@@ -210,6 +210,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Treatment plans: a note or a change made at the desk no longer erases a signature the patient made on a tablet or the website meanwhile; the program says when a plan was signed while it was open.
 - Treatment plans: a cleared signature no longer shows a signing date.
 - Treatment plans: on a computer whose region writes decimals with a comma, signatures made on the website or a tablet no longer show as invalid.
+- Treatment plans: saving the active plan no longer marks a completed visit of a multi-visit procedure as inactive, which let its claim go before the last visit.
 - Treatment plans in a translated program: the plan of unassigned procedures is known as such in every window, and Make Active gives it its new name.
 - Chart: Make Active followed by Cancel no longer leaves two active plans; setting a priority no longer takes procedures off a plan; New TP follows the patient's discount plan.
 - Dropping a discount plan brings the insurance columns back in the Treatment Plan module, and the discount amounts near the annual maximum follow the plan's order.

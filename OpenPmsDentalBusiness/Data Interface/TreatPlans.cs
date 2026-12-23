@@ -706,11 +706,18 @@ namespace OpenPmsDentalBusiness{
 			List<long> listProcNumsActive=listTreatPlanAttachesNew.Select(x=>x.ProcNum).ToList();
 			List<TreatPlanAttach> listTreatPlanAttachesInactive=listTreatPlanAttachesAll.FindAll(x=>!listProcNumsActive.Contains(x.ProcNum));
 			Procedures.SetTPActive(TreatPlan.PatNum,listTreatPlanAttachesNew.Select(x => x.ProcNum).ToList());
+			//Only procedures that are still planned follow the plan. An attach can be left of one that was completed, whose visit stays complete in its group: marked TPi, the group would no
+			//longer be in process and its claims would stop waiting for the visits still to come.
+			List<long> listProcNumsPlanned=Procedures.GetProcsByStatusForPat(TreatPlan.PatNum,ProcStat.TP,ProcStat.TPi).Select(x => x.ProcNum).ToList();
 			for(int i=0;i<listTreatPlanAttachesNew.Count;i++) {
-				ProcMultiVisits.UpdateGroupForProc(listTreatPlanAttachesNew[i].ProcNum,ProcStat.TP);
+				if(listProcNumsPlanned.Contains(listTreatPlanAttachesNew[i].ProcNum)) {
+					ProcMultiVisits.UpdateGroupForProc(listTreatPlanAttachesNew[i].ProcNum,ProcStat.TP);
+				}
 			}
 			for(int i=0;i<listTreatPlanAttachesInactive.Count;i++) {
-				ProcMultiVisits.UpdateGroupForProc(listTreatPlanAttachesInactive[i].ProcNum,ProcStat.TPi);
+				if(listProcNumsPlanned.Contains(listTreatPlanAttachesInactive[i].ProcNum)) {
+					ProcMultiVisits.UpdateGroupForProc(listTreatPlanAttachesInactive[i].ProcNum,ProcStat.TPi);
+				}
 			}
 		}
 

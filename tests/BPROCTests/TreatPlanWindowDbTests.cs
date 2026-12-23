@@ -85,6 +85,31 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>Saving the active plan leaves the completed visit of a group complete, though an attach of it is left on another plan (api-treatment-plans.md, section 9, 21).</summary>
+		[TestMethod]
+		public void SaveActivePlan_ACompletedVisitStaysComplete_ItsGroupStaysInProcess() {
+			Patient patient=PatientT.CreatePatient(suffix:"TpVisit",lName:"Sample",fName:"Jane");
+			Procedure procedureDone=ProcedureT.CreateProcedure(patient,"Z7301",ProcStat.C,"",50);
+			Procedure procedureToCome=ProcedureT.CreateProcedure(patient,"Z7301",ProcStat.TP,"",50);
+			Procedure procedureOther=ProcedureT.CreateProcedure(patient,"Z7301",ProcStat.TP,"",50);
+			ProcMultiVisits.CreateGroup(new List<Procedure> { procedureDone,procedureToCome });
+			TreatPlan treatPlanActive=new TreatPlan { PatNum=patient.PatNum,TPStatus=TreatPlanStatus.Active,Heading="Active Treatment Plan",Note="" };
+			TreatPlan treatPlanOther=new TreatPlan { PatNum=patient.PatNum,TPStatus=TreatPlanStatus.Inactive,Heading="Option B",Note="" };
+			TreatPlans.Insert(treatPlanActive);
+			TreatPlans.Insert(treatPlanOther);
+			TreatPlanAttaches.Insert(new TreatPlanAttach { TreatPlanNum=treatPlanActive.TreatPlanNum,ProcNum=procedureToCome.ProcNum });
+			TreatPlanAttaches.Insert(new TreatPlanAttach { TreatPlanNum=treatPlanOther.TreatPlanNum,ProcNum=procedureDone.ProcNum });
+			TreatPlanAttaches.Insert(new TreatPlanAttach { TreatPlanNum=treatPlanOther.TreatPlanNum,ProcNum=procedureOther.ProcNum });
+			List<TreatPlanAttach> listTreatPlanAttachesAll=TreatPlanAttaches.GetAllForPatNum(patient.PatNum);
+			TreatPlans.SyncTreatPlanStatusWithProcs(treatPlanActive,false,listTreatPlanAttachesAll.FindAll(x => x.TreatPlanNum==treatPlanActive.TreatPlanNum),
+				listTreatPlanAttachesAll,new List<Procedure> { procedureToCome });
+			List<ProcMultiVisit> listProcMultiVisits=ProcMultiVisits.GetGroupsForProcsFromDb(procedureDone.ProcNum);
+			Assert.AreEqual(ProcStat.C,listProcMultiVisits.Single(x => x.ProcNum==procedureDone.ProcNum).ProcStatus);
+			Assert.AreEqual(ProcStat.TP,listProcMultiVisits.Single(x => x.ProcNum==procedureToCome.ProcNum).ProcStatus);
+			Assert.IsTrue(listProcMultiVisits.All(x => x.IsInProcess),"One visit is complete and one is planned: the group is in process.");
+			Assert.AreEqual(ProcStat.TPi,Procedures.GetOneProc(procedureOther.ProcNum,false).ProcStatus,"A planned procedure that is not on the active plan is inactive, as before.");
+		}
+
 		private static void Translate() {
 			CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("es-MX");
 			foreach((string english,string translation) in new[] { ("Unassigned","Sin asignar"),("Active Treatment Plan","Plan activo"),("Inactive Treatment Plan","Plan inactivo") }) {

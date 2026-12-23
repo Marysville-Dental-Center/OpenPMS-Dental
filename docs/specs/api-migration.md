@@ -44,7 +44,7 @@ Those of the common rules and the API mode's design; what they mean here:
 - **While two areas of one save have not both moved**, the save makes the API's call first and its own writes after it, and says what was not saved; the design of the second area
   replaces both with one operation.
 - **The API writes the security log** of what it does, as the program words it, and checks the permission; the program only hides what a user cannot do.
-- **Someone else's change is never overwritten:** If-Match on every update; a refusal reloads with a message.
+- **Someone else's change is never overwritten:** If-Match on every update; a refusal reloads with a message (owner, 2026-11-29: "Refuse with a message", [owner-questions.md](../decisions/owner-questions.md)).
 - **Signals become events.** Another workstation learns of a change from the API's events. Until every area has moved, the API also writes the program's refresh signals, as it does today.
 - **Tables of removed features** get no API: their dead writers are listed and left unreachable or removed, never moved.
 
