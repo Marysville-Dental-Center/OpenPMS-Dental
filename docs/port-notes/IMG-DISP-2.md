@@ -62,6 +62,7 @@ checks the display image.
 
 - **Mount templates:** the picker refuses a category that is the default category of *any* mount template, not only of X-ray templates; a
   mount template does not say whether it is for X-rays.
+- **Since BUGS-IMAGES** (2026-12-22, [port note](BUGS-IMAGES.md)) Move to Patient keeps the rows, with their pair, and moves the files; what this note says of its copy and link was the way before.
 - **Move to Patient** copies the pair to the new patient and links the copies (the program's move has always copied and deleted, so the
   DocNums change); the design's "moves both" holds, the link is new.
 - **Test capture's picture** is beside the histogram (230 x 98 px), not beside the test image, for want of room; the results line carries

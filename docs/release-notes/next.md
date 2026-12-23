@@ -287,3 +287,23 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Recall List, Commlog for several patients: nothing is entered for the others when you delete the entry, and a signature is not copied to them.
 - **Central Manager:** syncing users no longer deletes alert subscriptions in the practices' databases. Subscriptions lost in an earlier sync have to be set again in Edit User, Alert Subs.
 - A new database no longer asks to run a one-time routine when Tasks is opened (step 2026122210).
+
+### Images, sheets and eForms
+
+([port note](../port-notes/BUGS-IMAGES.md))
+
+- Move to Patient keeps everything on the image: teeth, provider, date, note, signature, filters, drawings. It is refused, with the reason, for an image attached to a task or lab order, shown on a
+  sheet, or belonging to a statement or a signed treatment plan.
+- Pasting an image or mount copies everything on it but the signature, drawings too (not after Copy without drawings), and also works with images stored in the database.
+- Drawing on an image needs Image Edit, and Signed Image Edit on a signed image.
+- The brightness and contrast slider, dragging an image or mount to another category, and Mount Info need Image Edit and are in the Audit Trail; dropping files on the image list needs Image Create.
+- A photo of the Video window or an X-ray that cannot be saved is kept on the computer: file it from Camera, Unsaved photos, or from Unassigned captures in Setup, Imaging Devices.
+- eForms: a form signed after a phone number or SSN was typed no longer opens with "Invalid Signature", and saving a form signed earlier leaves its answers and signature exactly as they are.
+- eForms and sheets: Change Patient is saved by itself, and is in the Audit Trail only when it was saved.
+- eForm setup: a field that was cut no longer comes back after Save, and keeps its translations when pasted.
+- Sheets: a signed sheet cannot be unlocked or changed in the kiosk; a signature box that is still empty can be signed there.
+- Sheets: Add Field asks to unlock a signed sheet first; changing a patient image is undone by Cancel; erasing a drawing clears the signature.
+- Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes made on another computer.
+- PDFs and letters the program saves to Images no longer leave an empty document behind when the save fails, and are in the Audit Trail.
+- A mount shown on a sheet can no longer be deleted.
+- Lab results: the PDF of a lab without a patient is kept with the practice's images, so it can be attached later.
