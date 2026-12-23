@@ -1,0 +1,80 @@
+// LEGACY-SEND, slice LS-0 (docs/port-notes/LEGACY-LS0.md): Edit Claim and Send Claims around the program's own sending, checked in their source: the windows
+// themselves need the program. What they call is tested in LegacySendDbTests.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.IO;
+using System.Text.RegularExpressions;
+using ForkMigrationTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace BCLAIMTests {
+	[TestClass]
+	public class LegacySendWindowTests {
+		private static string GetMethod(string file,string start,string end) {
+			string source=File.ReadAllText(TestDb.FindRepoFile(file)).Replace("\r\n","\n");
+			int indexStart=source.IndexOf(start,StringComparison.Ordinal);
+			Assert.IsTrue(indexStart>=0,"Not found: "+start);
+			int indexEnd=source.IndexOf(end,indexStart+start.Length,StringComparison.Ordinal);
+			Assert.IsTrue(indexEnd>indexStart,"Not found after it: "+end);
+			return source.Substring(indexStart,indexEnd-indexStart);
+		}
+
+		private static void AssertOrder(string text,params string[] arrayParts) {
+			int index=-1;
+			foreach(string part in arrayParts) {
+				int indexNext=text.IndexOf(part,index+1,StringComparison.Ordinal);
+				Assert.IsTrue(indexNext>index,"Not found, or not in this order: "+part);
+				index=indexNext;
+			}
+		}
+
+		private const string EDIT_CLAIM=@"OpenPmsDental\Forms\FormClaimEdit.cs";
+
+		///<summary>Bug 15: the log said "Claim sent from Claim Edit Window." and the window closed, whatever became of the send.</summary>
+		[TestMethod]
+		public void EditClaim_WhatWasNotSent_IsNotLoggedAsSent() {
+			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
+			AssertOrder(sendClaim,"ClaimL.ConfirmUnconfirmed(","isSent=Eclaims.SendBatch(","finally {","Cursor=Cursors.Default;","if(!isSent && isSentByProgram) {",
+				"UnconfirmedSends.GetForClaims(","SaveCleanup();","return;","Claims.SetDatesResent(","\"Claim sent from Claim Edit Window.\"");
+		}
+
+		///<summary>Bug 25: the dates of a claim sent again are not in the save before the send.</summary>
+		[TestMethod]
+		public void EditClaim_TheDatesResent_WaitForTheSend() {
+			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
+			AssertOrder(sendClaim,"bool isSentByProgram=!OpenPmsApiClearinghouse.IsClaimsAreaTheApis();","if(comboCorrectionType.SelectedIndex!=0 && !isSentByProgram) {",
+				"textDateSent.Text=DateTime.Now.ToShortDateString();","UpdateClaim();");
+			string resend=GetMethod(EDIT_CLAIM,"private void butResend_Click(","\n\t\t}\n");
+			AssertOrder(resend,"if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {","_claim.DateResent=DateTime.Now;","SendClaim();");
+			Assert.AreEqual(1,Regex.Matches(resend,Regex.Escape("_claim.DateResent=")).Count);
+		}
+
+		///<summary>Bug 16: Cancel at the warnings left the window's "sending" mark set, and the wait cursor.</summary>
+		[TestMethod]
+		public void EditClaim_Canada_CancelAtTheWarnings_LeavesSendWorking() {
+			string send=GetMethod(EDIT_CLAIM,"private bool SendClaimCanadian(","\n\t\t}\n");
+			AssertOrder(send,"DialogResult.Cancel","_isCanadianClaimSending=true;","try {","Canadian.SendClaim(","finally {","_isCanadianClaimSending=false;");
+		}
+
+		///<summary>Bug 5, the window's part: the primary went, its secondary's send failed, and the window's Save put the primary back to Waiting to Send.</summary>
+		[TestMethod]
+		public void EditClaim_Canada_AClaimThatWent_EndsAsSent() {
+			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
+			StringAssert.Contains(sendClaim,"isSent=SendClaimCanadian(clearinghouseClin,claimSendQueueItemsArrayCA[0]) || WasSentBeforeTheError();");
+			string was=GetMethod(EDIT_CLAIM,"private bool WasSentBeforeTheError() {","\n\t\t}\n");
+			AssertOrder(was,"Claims.GetClaim(_claim.ClaimNum)","claimNow.ClaimStatus!=_claim.ClaimStatus","CanadaTransRefNum");
+		}
+
+		///<summary>Send Claims and the next insurance's claims: a person is asked before a claim that may have gone out is sent again.</summary>
+		[TestMethod]
+		public void SendClaims_AsksAndWarns() {
+			string send=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(","\n\t\t}\n");
+			AssertOrder(send,"if(!ConfirmUnconfirmed(listClaimSendQueueItems)) {","return listClaimSendQueueItemsRetVal;","Eclaims.SendBatch(");
+			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static bool ConfirmUnconfirmed(","\n\t\t}\n");
+			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsClaimsAreaTheApis()","UnconfirmedSends.GetQuestion(","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
+			string validate=GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.cs","private void ValidateClaims(List<ClaimSendQueueItem>","\n\t\t}\n");
+			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true);");
+		}
+	}
+}

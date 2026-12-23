@@ -1,6 +1,6 @@
 # Legacy Open Dental claims: sending only (LEGACY-SEND)
 
-Status (2026-12-22): **full design, not built.** The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
+Status (2026-12-22): **full design; slice LS-0 built** (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
 ([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md), section 3; it changes
 [claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day; those of section 12 are
 open.
@@ -482,38 +482,44 @@ In the API's code this is one more question beside `owner::read(..).api_owns()`:
 ## 13. Bugs found on the way
 
 **Serious** (a claim twice, a claim never, or money and reports lost) are marked **!**. "Program": fixed in this package, each with its test; what the API replaces is fixed
-there with the move.
+there with the move. What LS-0 fixed,
+and how a claim is marked of which nobody knows whether it went: [port note](../port-notes/LEGACY-LS0.md). Line numbers are those before the fixes.
 
 | # | Where | What goes wrong | Fix in |
 |---|---|---|---|
-| 1 **!** | MercuryDE.cs:59-65, 129-147; DentiCal.cs:56-60, 140-168 | a failed batch's file stays in the export folder while its claims stay Waiting to Send; the next send uploads every file there: **the claims go twice** | Program |
-| 2 **!** | ClaimConnect.cs:187-236 | a failure after the upload (answer lost or odd, file not deletable) says "Error sending": the claims are sent again. And any status but 0, 1, 2, blank too, counts as sent (218-227) | Program |
-| 3 **!** | WebMD.cs:72-117 | the exit code is never read: claims are marked sent and the file deleted even when nothing was uploaded. A cancel after the upload says "not sent" | Program |
-| 4 **!** | Canadian.cs:1647-1674, 901-905 | no answer within 120 seconds is "failed", but the message stays for the service, which may still send it: sent again by staff, **twice** | Program |
-| 5 **!** | Canadian.cs:1070, 1080; FormClaimEdit.cs:3406-3422, 3361 | the primary went out, the secondary's send fails: the window stays open on the old claim and its save puts the primary back to Waiting to Send without its reference number. No log line either | Program, API |
+| 1 **!** | MercuryDE.cs:59-65, 129-147; DentiCal.cs:56-60, 140-168 | a failed batch's file stays in the export folder while its claims stay Waiting to Send; the next send uploads every file there: **the claims go twice** | **Fixed (LS-0):** only the batch's own file goes; earlier ones are moved aside; a failed batch's file is removed |
+| 2 **!** | ClaimConnect.cs:187-236 | a failure after the upload (answer lost or odd, file not deletable) says "Error sending": the claims are sent again. And any status but 0, 1, 2, blank too, counts as sent (218-227) | **Fixed (LS-0):** only status 0 is sent, 1 and 2 are refusals, anything else after the upload is "not known" |
+| 3 **!** | WebMD.cs:72-117 | the exit code is never read: claims are marked sent and the file deleted even when nothing was uploaded. A cancel after the upload says "not sent" | **Fixed (LS-0):** the exit code is read; nothing after a good end says "not sent" |
+| 4 **!** | Canadian.cs:1647-1674, 901-905 | no answer within 120 seconds is "failed", but the message stays for the service, which may still send it: sent again by staff, **twice** | **Fixed (LS-0):** "not known", and the message is taken back from the service's folder |
+| 5 **!** | Canadian.cs:1070, 1080; FormClaimEdit.cs:3406-3422, 3361 | the primary went out, the secondary's send fails: the window stays open on the old claim and its save puts the primary back to Waiting to Send without its reference number. No log line either | **Window fixed (LS-0):** it ends as after a send. API: the secondary's own send |
 | 6 **!** | FormClaimsSend.cs:714; ClaimL.cs:1103-1122; Eclaims.cs:44-78 | nothing looks at the claim's status right before a send: two computers can send the same claim. Line 714 tests the old list's status, so the warning at 726 never shows | API (Begin) |
 | 7 **!** | Eclaims.cs:105-253 | a stop or a database error after the hand-over leaves the claims Waiting to Send | API (the two calls) |
-| 8 **!** | Ramq.cs:26-31, 165-187, 211-217 | RAMQ claims are marked sent before the file exists, also when it fails, and nothing uploads it: marked sent, **never sent** | Program: say that the upload is not there and leave them waiting |
-| 9 **!** | Renaissance.cs:293-294, 318-345 | a file that cannot be saved (no folder, no space) shows a message and the claim is marked sent all the same | Program |
-| 10 **!** | MercuryDE.cs:95-116 | a report whose download fails is still moved to the server's archive: lost | Program |
-| 11 **!** | ClaimConnect.cs:876-923 | ERAs already fetched are dropped when a later request fails or the user cancels. Whether the vendor gives them again cannot be told from the code | Program: write each as it comes |
+| 8 **!** | Ramq.cs:26-31, 165-187, 211-217 | RAMQ claims are marked sent before the file exists, also when it fails, and nothing uploads it: marked sent, **never sent** | **Fixed (LS-0):** not marked sent; the file is made to upload by hand, and staff are told |
+| 9 **!** | Renaissance.cs:293-294, 318-345 | a file that cannot be saved (no folder, no space) shows a message and the claim is marked sent all the same | **Fixed (LS-0):** not sent; the batch's files saved before it are taken back |
+| 10 **!** | MercuryDE.cs:95-116 | a report whose download fails is still moved to the server's archive: lost | **Fixed (LS-0):** it stays on the server for the next time |
+| 11 **!** | ClaimConnect.cs:876-923 | ERAs already fetched are dropped when a later request fails or the user cancels. Whether the vendor gives them again cannot be told from the code | **Fixed (LS-0):** each is written as it comes |
 | 12 **!** | Clearinghouses.cs:795-813; Etranss.cs:712-756 | the file is archived before the import (a stop: never imported), and an import failing half way is imported again: an ERA twice | Program, API |
 | 13 | Etranss.cs:542 | nothing notices a report imported before | API |
 | 14 | Etranss.cs:582, 618; `core/reports.rs` | a partly accepted 997 or 999 is matched by `TransSetNum`, which no code ever sets: its claims never show an answer | API: match by the set's claims |
-| 15 | FormClaimEdit.cs:3371-3377 | the send's result is ignored: the log says "Claim sent ..." and the window closes when nothing went | Program |
-| 16 | FormClaimEdit.cs:3389-3400, 3359-3363 | Cancel at the warning leaves the flag set: Send does nothing until the window is opened again, and the wait cursor stays | Program |
+| 15 | FormClaimEdit.cs:3371-3377 | the send's result is ignored: the log says "Claim sent ..." and the window closes when nothing went | **Fixed (LS-0):** while the program sends: no line, and the window stays open or, when nobody knows, closes |
+| 16 | FormClaimEdit.cs:3389-3400, 3359-3363 | Cancel at the warning leaves the flag set: Send does nothing until the window is opened again, and the wait cursor stays | **Fixed (LS-0):** the mark is set after the question; the cursor is always put back |
 | 17 | FormClaimEdit.cs:3482-3519 | Reverse checks no permission, writes no log line and saves the whole claim as the window holds it | API |
-| 18 | CanadianOutput.cs:733 | tests the request's code instead of the answer's: a rejected reversal is not told | Program |
+| 18 | CanadianOutput.cs:733 | tests the request's code instead of the answer's: a rejected reversal is not told | **Fixed (LS-0):** the answer's code is tested |
 | 19 | Canadian.cs:919, 996 | a resend overwrites the date first sent (`DateSentOrig`) | API |
 | 20 | Canadian.cs:1097 | the embedded answer's code is put on the wrong object: the secondary's answer has none | API |
 | 21 **!** | CanadianOutput.cs:1228-1229; Clearinghouses.cs:614 | an answer from a carrier not in the list stops the fetch after the item left the mailbox: its payment is not posted, in the automatic fetch without a word | Program, API |
 | 22 | Canadian.cs:88-198 | the row is written before the checks: a refused send stays in the history as if sent | API |
 | 23 | Clearinghouses.cs:114-138; Etranss.cs:361-369, 373-424 | numbers are read, then written: two computers can get the same one | API |
 | 24 | X837_5010.cs:672; X837_4010.cs:663 | building the file, for a validation too, writes the whole claim over another computer's change | API |
-| 25 | FormClaimEdit.cs:3274-3279, 3458-3460 | the dates sent and resent are saved before the send, and stay when it fails | Program |
+| 25 | FormClaimEdit.cs:3274-3279, 3458-3460 | the dates sent and resent are saved before the send, and stay when it fails | **Fixed (LS-0):** saved once the claim went |
 | 26 | Clearinghouses.cs:503-517; FormOpenDentalThreads.cs:268 | "last retrieved" is set before the fetch, and its errors are swallowed: a failed fetch waits for the next day, unseen | Program: retry, and an alert |
 | 27 | FormClaimEdit.cs:4389-4391 | the secondary's result replaces the primary's: a primary received as no payment is not followed up | API |
-| 28 | Eclaims.cs:96-101, 216-220 | a clearinghouse with no format, or a plugin's error after the hand-over: nothing is sent or marked, and nothing is said | Program |
+| 28 | Eclaims.cs:96-101, 216-220 | a clearinghouse with no format, or a plugin's error after the hand-over: nothing is sent or marked, and nothing is said | **Fixed (LS-0):** both are told |
+| 29 **!** | DentiCal.cs:114-128 | after one failed download the later reports were fetched and left on the server: imported again the next time, an ERA twice | **Fixed (LS-0)** |
+| 30 **!** | EDS.cs:122-138; EdsMedical.cs; EmdeonMedical.cs:44-53 | an answer lost or unreadable after the hand-over said "Error sending": sent again, **twice** | **Fixed (LS-0):** "not known" |
+| 31 **!** | Lantek.cs:17-23; VyneDental.cs:18-24 | their program does not start: the claims wait and the file stays for its next start: **twice** | **Fixed (LS-0):** the file is removed |
+| 32 | ClaimConnect.cs:894-898 | an approved answer without a payment crashed the fetch, and staff read that their password might be wrong | **Fixed (LS-0)** |
+| 33 | Ramq.cs:78 | a claim whose plan was dropped from the patient since stopped the whole batch halfway | **Fixed (LS-0)** |
 | A1 | `era_posting.rs` | no second importer, as this design first said: the specification's words were wrong and are corrected. What was wrong: `EraPosting` did not look at Edit Claim's record lock, so with the setting on the window's save could take a posted payment back | API: written, it waits until the window closes |
 | A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API, LS-2: only a claim waiting for its seat counts |
 | A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API, LS-2 |
@@ -544,7 +550,7 @@ The program's run against the stand-in API and stand-in connections; none reache
 
 | Slice | What | Needs |
 |---|---|---|
-| LS-0 | **Now, in the released paths:** bugs 1, 2, 3, 8, 9, 10, 11, 15, 16, 18, 25, 28 and the removed file of 4, each with its test. They need no new operation | - |
+| LS-0 | **Built** ([port note](../port-notes/LEGACY-LS0.md)), in the released paths: bugs 1 to 4, 8 to 11, 15, 16, 18, 25, 28 to 33 and the window's part of 5, each with its test. They needed no new operation | - |
 | LS-1 | The specification: section 6, the feature, the changed texts of `ClaimsOwner`, the jobs and the question's `Send` | the answers of 12 |
 | LS-2 | The service: the two questions "owns" and "sends", the second row, the area answered with the setting on, the jobs of section 10, A2 to A4 | LS-1 |
 | LS-3 | The service: sends, settling, evidence, the import | LS-1 |

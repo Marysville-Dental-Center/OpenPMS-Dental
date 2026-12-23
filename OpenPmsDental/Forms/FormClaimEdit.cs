@@ -3275,7 +3275,10 @@ namespace OpenPmsDental{
 			if(HasIcd9Codes()) {
 				return;
 			}
-			if(comboCorrectionType.SelectedIndex!=0) { //not original (replacement or void)
+			//LEGACY-SEND: when the program sends the claim itself, the dates resent are saved once it went (Claims.SetDatesResent), not before. While the
+			//OpenPMS API sends, they are saved here as before.
+			bool isSentByProgram=!OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
+			if(comboCorrectionType.SelectedIndex!=0 && !isSentByProgram) { //not original (replacement or void)
 				textDateSent.Text=DateTime.Now.ToShortDateString();
 				labelDateSent.Text="Date Resent";
 			}
@@ -3360,23 +3363,40 @@ namespace OpenPmsDental{
 					}
 				}
 			}
+			if(!ClaimL.ConfirmUnconfirmed(new List<ClaimSendQueueItem> { claimSendQueueItemsArrayCA[0] })) {//LEGACY-SEND
+				return;
+			}
+			bool isSent=true;
 			Cursor=Cursors.WaitCursor;
-			if(clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian) {
-				if(!SendClaimCanadian(clearinghouseClin,claimSendQueueItemsArrayCA[0])) {
-					return;
+			try {
+				if(clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian) {
+					isSent=SendClaimCanadian(clearinghouseClin,claimSendQueueItemsArrayCA[0]) || WasSentBeforeTheError();
+				}
+				else {
+					List<ClaimSendQueueItem> listClaimSendQueueItems=new List<ClaimSendQueueItem>();
+					listClaimSendQueueItems.Add(claimSendQueueItemsArrayCA[0]);
+					EnumClaimMedType enumClaimMedType=claimSendQueueItemsArrayCA[0].MedType;
+					using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
+					if(!ResendClaimRouted()) {
+						isSent=Eclaims.SendBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,
+							FormClaimPrint.FillRenaissance);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
+					}
 				}
 			}
-			else {
-				List<ClaimSendQueueItem> listClaimSendQueueItems=new List<ClaimSendQueueItem>();
-				listClaimSendQueueItems.Add(claimSendQueueItemsArrayCA[0]);
-				EnumClaimMedType enumClaimMedType=claimSendQueueItemsArrayCA[0].MedType;
-				using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
-				if(!ResendClaimRouted()) {
-					Eclaims.SendBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,
-						FormClaimPrint.FillRenaissance);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
-				}
+			finally {
+				Cursor=Cursors.Default;//LEGACY-SEND: also when it was not sent
 			}
-			Cursor=Cursors.Default;
+			if(!isSent && isSentByProgram) {
+				//LEGACY-SEND: the reason was shown. Not sent: no line in the security log says it was, and the window stays open. When nobody knows, it closes:
+				//a new claim must not be cancelled, which deletes it, while the insurance may have it.
+				if(UnconfirmedSends.GetForClaims(new List<long> { _claim.ClaimNum }).Count>0) {
+					SaveCleanup();
+				}
+				return;
+			}
+			if(isSentByProgram && !_isNotAuthorized && (_isResendReplacement!=null || comboCorrectionType.SelectedIndex!=0)) {
+				Claims.SetDatesResent(_claim.ClaimNum,isOriginal:_isResendReplacement==false);
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_patient.PatNum,Lan.g(this,"Claim sent from Claim Edit Window."),_claim.ClaimNum,dateTimeClaimCurSectEdit);
 			SaveCleanup();
 		}
@@ -3393,7 +3413,6 @@ namespace OpenPmsDental{
 			if(_isCanadianClaimSending) {
 				return false;
 			}
-			_isCanadianClaimSending=true;
 			if(!string.IsNullOrEmpty(claimSendQueueItem.Warnings)) {
 				System.Text.StringBuilder sb=new System.Text.StringBuilder();
 				sb.AppendLine("Warning:");
@@ -3403,6 +3422,7 @@ namespace OpenPmsDental{
 					return false;
 				}
 			}
+			_isCanadianClaimSending=true;//LEGACY-SEND: set here and not before the question above, whose Cancel left it set, so Send did nothing any more.
 			try {
 				_canadianSecondaryClaimNum=Canadian.SendClaim(clearinghouseClin,claimSendQueueItem,true,false,FormCCDPrint.PrintCCD,ShowProviderTransferWindow,
 					FormClaimPrint.PrintCdaClaimForm);//Ignore the etransNum result. Physically print the form.
@@ -3429,6 +3449,14 @@ namespace OpenPmsDental{
 				_isCanadianClaimSending=false;
 			}
 			return true;
+		}
+
+		///<summary>LEGACY-SEND: after SendClaimCanadian showed an error: whether this claim itself went, and what failed came after it (its secondary claim's
+		///send, a payment). The window then ends as after a send. It stayed open on the claim as it was before, and its Save put the claim back to
+		///Waiting to Send, to be sent twice.</summary>
+		private bool WasSentBeforeTheError() {
+			Claim claimNow=Claims.GetClaim(_claim.ClaimNum);
+			return claimNow!=null && (claimNow.ClaimStatus!=_claim.ClaimStatus || (claimNow.CanadaTransRefNum??"")!=(_claim.CanadaTransRefNum??""));
 		}
 
 		///<summary>Returns true if the claim has ICD9 codes and the user insists on sending the claim with them attached.</summary>
@@ -3459,9 +3487,11 @@ namespace OpenPmsDental{
 				}
 				else {
 					comboCorrectionType.SelectedIndex=0;//original
-					textDateSent.Text=DateTime.Now.ToShortDateString();
-					_claim.DateResent=DateTime.Now;
-					labelDateSent.Text="Date Resent";
+					if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//LEGACY-SEND: otherwise once it went (SendClaim)
+						textDateSent.Text=DateTime.Now.ToShortDateString();
+						_claim.DateResent=DateTime.Now;
+						labelDateSent.Text="Date Resent";
+					}
 				}
 				SendClaim();
 				_isResendReplacement=null;
@@ -3497,6 +3527,7 @@ namespace OpenPmsDental{
 			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
 			//See SendClaimCanadian() for explanation of boolean.
 			if(_isCanadianClaimSending) {
+				Cursor=Cursors.Default;
 				return;
 			}
 			_isCanadianClaimSending=true;

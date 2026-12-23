@@ -1036,6 +1036,16 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>LEGACY-SEND: asks before claims are sent again of which nobody knows whether they went (UnconfirmedSends). True when there are none, or the
+		///user looked and wants to send them. Nothing is asked while the OpenPMS API sends: it has its own rules.</summary>
+		public static bool ConfirmUnconfirmed(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+			if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+				return true;
+			}
+			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems);
+			return question=="" || MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+		}
+
 		///<summary>Validates and sends each of the ClaimSendQueueItems passed in. Returns a list of the ClaimSendQueueItem that were sent.</summary>
 		internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(List<ClaimSendQueueItem> listClaimSendQueueItems,long hqClearinghouseNum) {
 			List<ClaimSendQueueItem> listClaimSendQueueItemsRetVal=new List<ClaimSendQueueItem>();//a list of queue items to send
@@ -1099,6 +1109,9 @@ namespace OpenPmsDental {
 					MsgBox.Show("ContrAccount","Only allowed to send primary insurance e-claims.");
 					return listClaimSendQueueItemsRetVal;
 				}
+			}
+			if(!ConfirmUnconfirmed(listClaimSendQueueItems)) {//LEGACY-SEND
+				return listClaimSendQueueItemsRetVal;
 			}
 			for(int i=0;i<listClaimSendQueueItems.Count;i++){
 				ClaimSendQueueItem claimSendQueueitem=listClaimSendQueueItems[i].Copy();

@@ -363,6 +363,13 @@ namespace OpenPmsDental{
 					//At this point, _arrayQueueAll is the old list of all claims.
 					for(int j=0;j<_claimSendQueueItemArrayQueueAll.Length;j++) {//Go through the old list of all claims.
 						if(claimSendQueueItemArray[i].ClaimNum==_claimSendQueueItemArrayQueueAll[j].ClaimNum) {//The same claim is in both the old and new "all" lists.
+							if(!string.IsNullOrEmpty(claimSendQueueItemArray[i].Warnings)
+								&& !(_claimSendQueueItemArrayQueueAll[j].Warnings??"").Contains(claimSendQueueItemArray[i].Warnings))
+							{
+								//LEGACY-SEND: from the database, a claim that may have been sent (UnconfirmedSends): shown at once, also on a row kept from before.
+								_claimSendQueueItemArrayQueueAll[j].Warnings=claimSendQueueItemArray[i].Warnings
+									+(string.IsNullOrEmpty(_claimSendQueueItemArrayQueueAll[j].Warnings) ? "" : ", "+_claimSendQueueItemArrayQueueAll[j].Warnings);
+							}
 							claimSendQueueItemArray[i]=_claimSendQueueItemArrayQueueAll[j];//Keep the same exact queue item as before so we can maintain the MissingData, etc.
 						}
 					}
@@ -965,6 +972,9 @@ namespace OpenPmsDental{
 				if(listClaimSendQueueItemsToValidate[i].MissingData=="") {
 					listClaimSendQueueItemsToValidate[i].IsValid=true;
 				}
+			}
+			if(!isValidatedByApi) {
+				UnconfirmedSends.AddWarnings(listClaimSendQueueItemsToValidate);//LEGACY-SEND: the checks above began each claim's warnings anew
 			}
 			//CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): for the OpenPMS API, the report types each payer requires for the claim's codes
 			//that the claim does not show, as warnings (never blocking the send).
