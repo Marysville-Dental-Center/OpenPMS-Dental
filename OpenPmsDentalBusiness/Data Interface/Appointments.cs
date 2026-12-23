@@ -5386,6 +5386,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				return odTuple;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("Appointments.CompleteClick");//CompleteRouted
 			Family family=Patients.GetFamily(appointment.PatNum);
 			Patient patient=family.GetPatient(appointment.PatNum);
 			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
@@ -5415,23 +5416,7 @@ namespace OpenPmsDentalBusiness{
 						appointment.ProcDescript+", "+ appointment.AptDateTime.ToString()+", Set Complete",
 						appointment.AptNum,datePrevious);//Log showing the appt. is set complete
 				}
-				//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-				if(HL7Defs.IsExistingHL7Enabled()) {
-					//S14 - Appt Modification event
-					MessageHL7 messageHL7=MessageConstructor.GenerateSIU(patient,family.GetPatient(patient.Guarantor),EventTypeHL7.S14,appointment);
-					//Will be null if there is no outbound SIU message defined, so do nothing
-					if(messageHL7!=null) {
-						HL7Msg hl7Msg=new HL7Msg();
-						hl7Msg.AptNum=appointment.AptNum;
-						hl7Msg.HL7Status=HL7MessageStatus.OutPending;//it will be marked outSent by the HL7 service.
-						hl7Msg.MsgText=messageHL7.ToString();
-						hl7Msg.PatNum=patient.PatNum;
-						HL7Msgs.Insert(hl7Msg);
-						if(ODBuild.IsDebug()) {
-							Console.WriteLine(messageHL7.ToString());
-						}
-					}
-				}
+				SendSiuModified(appointment,family);
 				if(HieClinics.IsEnabled()) {
 					HieQueues.Insert(new HieQueue(patient.PatNum));
 				}
@@ -5439,6 +5424,41 @@ namespace OpenPmsDentalBusiness{
 			Recalls.SynchScheduledApptFull(appointment.PatNum);
 			//No need to enter an invalid signal here, the SetAptStatus and SetAptStatusComplete calls will have already done so
 			return new ODTuple<Appointment,List<Procedure>>(appointment,listProceduresForAppt);
+		}
+
+		///<summary>If there is an existing HL7 def enabled, sends a SIU message if there is an outbound SIU message defined.</summary>
+		private static void SendSiuModified(Appointment appointment,Family family) {
+			if(!HL7Defs.IsExistingHL7Enabled()) {
+				return;
+			}
+			Patient patient=family.GetPatient(appointment.PatNum);
+			//S14 - Appt Modification event
+			MessageHL7 messageHL7=MessageConstructor.GenerateSIU(patient,family.GetPatient(patient.Guarantor),EventTypeHL7.S14,appointment);
+			//Will be null if there is no outbound SIU message defined, so do nothing
+			if(messageHL7!=null) {
+				HL7Msg hl7Msg=new HL7Msg();
+				hl7Msg.AptNum=appointment.AptNum;
+				hl7Msg.HL7Status=HL7MessageStatus.OutPending;//it will be marked outSent by the HL7 service.
+				hl7Msg.MsgText=messageHL7.ToString();
+				hl7Msg.PatNum=patient.PatNum;
+				HL7Msgs.Insert(hl7Msg);
+				if(ODBuild.IsDebug()) {
+					Console.WriteLine(messageHL7.ToString());
+				}
+			}
+		}
+
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 5.3): CompleteClick and the Chart's Set Complete on an appointment, through the OpenPMS API, which does all of
+		///it but the HL7 message. Throws Api.ApiException when it is refused: nothing is changed then. Returns what was left undone, in words.</summary>
+		public static List<string> CompleteRouted(Appointment appointment,bool removeCompletedProcs) {
+			Meth.NoCheckMiddleTierRole();
+			Api.Procs.ProceduresArea.IsRouted();//throws when the API cannot be used
+			bool isNote=appointment.AptStatus==ApptStatus.PtNote;
+			List<string> listWarnings=Api.Procs.AppointmentCompletion.Complete(appointment,isChangingCompletedProviders:!removeCompletedProcs);
+			if(!isNote) {
+				SendSiuModified(appointment,Patients.GetFamily(appointment.PatNum));
+			}
+			return listWarnings;
 		}
 				
 		///<summary>Determines if a specified Appointment is a recall Appointment.  

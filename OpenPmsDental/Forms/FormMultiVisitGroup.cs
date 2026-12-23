@@ -8,6 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	public partial class FormMultiVisitGroup:FormODBase {
@@ -57,6 +58,21 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 3.9): the selected procedures taken out through the OpenPMS API, with the claims and the signal. False when it
+		///was refused.</summary>
+		private bool UngroupRouted(long[] longArrayProcNumsSelected) {
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				GroupNotesApi.Ungroup(longArrayProcNumsSelected.ToList());
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return false;
+			}
+			ListDataRows.RemoveAll(row => longArrayProcNumsSelected.Contains(PIn.Long(row["ProcNum"].ToString())));
+			return true;
+		}
+
 		private void butUngroup_Click(object sender,EventArgs e) {
 			Changed=true;
 			if(gridGroupedProcs.ListGridRows.Count-gridGroupedProcs.SelectedIndices.Length==1) {//One is not selected
@@ -70,6 +86,12 @@ namespace OpenPmsDental {
 			for(int i=0;i<gridGroupedProcs.ListGridRows.Count;i++) {
 				DataRow row=(DataRow)gridGroupedProcs.ListGridRows[i].Tag;
 				longArrayProcNumsAll[i]=PIn.Long(row["ProcNum"].ToString());
+			}
+			if(ProceduresArea.IsOn()) {
+				if(UngroupRouted(gridGroupedProcs.SelectedIndices.Select(x => longArrayProcNumsAll[x]).ToArray())) {
+					ShowUngrouped();
+				}
+				return;
 			}
 			List<ProcMultiVisit> listProcMultiVisitsForGroup=ProcMultiVisits.GetGroupsForProcsFromDb(longArrayProcNumsAll);
 			bool isGroupInProcessOld=ProcMultiVisits.IsGroupInProcess(listProcMultiVisitsForGroup);
@@ -104,6 +126,10 @@ namespace OpenPmsDental {
 			}
 			ProcMultiVisits.RefreshCache();
 			ProcMultiVisits.UpdateClaimsAfterUngroup(longArrayProcNumsAll.ToList());
+			ShowUngrouped();
+		}
+
+		private void ShowUngrouped() {
 			if(ListDataRows.Count==0) {
 				MsgBox.Show(this,"All procedures removed from group.");
 				Close();

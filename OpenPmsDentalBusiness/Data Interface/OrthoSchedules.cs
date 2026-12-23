@@ -37,6 +37,7 @@ namespace OpenPmsDentalBusiness{
 				orthoSchedule.OrthoScheduleNum=Meth.GetLong(MethodBase.GetCurrentMethod(),orthoSchedule);
 				return orthoSchedule.OrthoScheduleNum;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoSchedules.Insert");
 			return Crud.OrthoScheduleCrud.Insert(orthoSchedule);
 		}
 		#endregion Insert
@@ -48,6 +49,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),newOrthoSchedule,oldOrthoSchedule);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoSchedules.Update");
 			Crud.OrthoScheduleCrud.Update(newOrthoSchedule,oldOrthoSchedule);
 		}
 		#endregion Update

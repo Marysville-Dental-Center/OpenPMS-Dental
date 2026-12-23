@@ -84,6 +84,7 @@ namespace OpenPmsDentalBusiness{
 				orthoCase.OrthoCaseNum=Meth.GetLong(MethodBase.GetCurrentMethod(),orthoCase);
 				return orthoCase.OrthoCaseNum;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoCases.Insert");
 			return Crud.OrthoCaseCrud.Insert(orthoCase);
 		}
 		#endregion Insert
@@ -95,6 +96,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),newOrthoCase,oldOrthoCase);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoCases.Update");
 			Crud.OrthoCaseCrud.Update(newOrthoCase,oldOrthoCase);
 		}
 
@@ -102,6 +104,10 @@ namespace OpenPmsDentalBusiness{
 		///Returns the refreshed list of OrthoCases.</summary>
 		public static List<OrthoCase> Activate(OrthoCase orthoCaseToActivate,long patNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				Api.Procs.OrthoCasesApi.Activate(orthoCaseToActivate);
+				return Refresh(patNum);
+			}
 			OrthoPlanLink scheduleOrthoPlanLink=OrthoPlanLinks.GetOneForOrthoCaseByType(orthoCaseToActivate.OrthoCaseNum,OrthoPlanLinkType.OrthoSchedule);
 			OrthoSchedule orthoSchedule=OrthoSchedules.GetOne(scheduleOrthoPlanLink.FKey);
 			SetActiveState(orthoCaseToActivate,scheduleOrthoPlanLink,orthoSchedule,true);
@@ -115,6 +121,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),activeOrthoCaseNum,activeOrthoScheduleNum,patNum);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoCases.DeactivateOthersForPat");
 			//Get all orthocase nums to deactivate.
 			List<long> listOrthoCaseNums=Refresh(patNum).Where(x => x.OrthoCaseNum!=activeOrthoCaseNum).Select(x => x.OrthoCaseNum).ToList();
 			if(listOrthoCaseNums.Count<=0) {
@@ -203,6 +210,16 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {//checked here to save time below
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoCaseNum,orthoSchedule,schedulePlanLink,listProcLinks,orthoPlanLinkPatPayPlan);
 				return;
+			}
+			if(Api.Procs.ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API reads what belongs to the case itself
+				try {
+					Api.Procs.ProceduresArea.IsRouted();
+					Api.Procs.OrthoCasesApi.Delete(orthoCaseNum);
+					return;
+				}
+				catch(Api.ApiException ex) {
+					throw new ApplicationException(Api.Procs.ProcedureCalls.GetPlainText(ex),ex);
+				}
 			}
 			//Get associated objects if they were not passed in.
 			if(schedulePlanLink==null) {

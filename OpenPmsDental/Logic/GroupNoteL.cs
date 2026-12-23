@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	///<summary>Making a group note, the program's one way: the Chart's Group Note menu item, and Dictate in Edit Procedure (SCRIBE-1). The note is inserted
@@ -57,8 +58,12 @@ namespace OpenPmsDental {
 				}
 			}
 			procedureGroup.IsNew=true;
-			Procedures.Insert(procedureGroup);
 			listProcGroupItems=new List<ProcGroupItem>();
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: stored by the window's Save, with its links
+				ChartEntry.MakeUnsaved(procedureGroup);
+				return procedureGroup;
+			}
+			Procedures.Insert(procedureGroup);
 			ProcGroupItem procGroupItem;
 			for(int i=0;i<listProcedures.Count;i++){
 				procGroupItem=new ProcGroupItem();
@@ -73,7 +78,7 @@ namespace OpenPmsDental {
 		///<summary>The Group Note window was closed with OK: with ProcGroupNoteDoesAggregate on, the notes copied into the new group note leave their
 		///procedures (unsigned notes only, of the procedures still attached).</summary>
 		public static void Kept(Procedure procedureGroup,List<Procedure> listProcedures) {
-			if(!PrefC.GetBool(PrefName.ProcGroupNoteDoesAggregate)) {
+			if(ProceduresArea.IsOn() || !PrefC.GetBool(PrefName.ProcGroupNoteDoesAggregate)) {//MA-ROUTE-PROC: the API empties them as it stores the group note
 				return;
 			}
 			List<long> listProcNumsAttached=ProcGroupItems.GetForGroup(procedureGroup.ProcNum).Select(x => x.ProcNum).ToList();

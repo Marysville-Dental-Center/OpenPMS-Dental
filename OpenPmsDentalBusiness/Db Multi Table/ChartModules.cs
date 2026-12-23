@@ -2186,6 +2186,65 @@ namespace OpenPmsDentalBusiness {
 			ref List<ClaimProc> listClaimProcs,ref List<ClaimProcHist> listClaimProcHists,long diagnosisNum,long prognosisNum,
 			long provNum=0,string note="")
 		{
+			if(!SetFieldsForEntry(procedure,listFees,patientData,procStatNew,priorityNum,diagnosisNum,prognosisNum,provNum,note)) {
+				return false;
+			}
+			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procedure.CodeNum);
+			//Find out if we are going to link the procedure to an ortho case.
+			OrthoCaseProcedureLinker orthoCaseProcedureLinker=OrthoCaseProcedureLinker.CreateOneForPatient(procedure.PatNum);
+			// Save toothNum to reinsert after the insert.
+			string toothNumTemp=procedure.ToothNum;
+			TreatmentArea treatmentArea=ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea;
+			if (treatmentArea==TreatmentArea.None
+				|| treatmentArea==TreatmentArea.Mouth
+				|| treatmentArea==TreatmentArea.Quad
+				|| treatmentArea==TreatmentArea.Sextant
+				|| treatmentArea==TreatmentArea.Arch
+				|| treatmentArea==TreatmentArea.ToothRange)
+			{
+				procedure.ToothNum=""; // removing toothnum for procs that shouldn't display it.
+			}
+			procedure.ProcNum=Procedures.Insert(procedure,skipDiscountPlanAdjustment:orthoCaseProcedureLinker.ShouldProcedureLinkToOrthoCase(procedure,procedureCode.ProcCode));
+			procedure.ToothNum=toothNumTemp;
+			//we already did Pd.FillIfNeeded(EnumPdTable.Procedure); in both of the places where this method is called.
+			patientData.ListProcedures.Add(procedure);//Just in case a data refresh won't been executed
+			OrthoProcLink orthoProcLink=orthoCaseProcedureLinker.LinkProcedureToActiveOrthoCaseIfNeeded(procedure,doUpdateProcedure:true);
+			if(listProceduresCharted!=null) {
+				listProceduresCharted.Add(procedure);
+			}
+			if(procStatNew==ProcStat.TP) {
+				AttachProcToTPs(procedure,listTreatPlans,listTpNums,patientData,priorityNum);
+			}
+			if(procStatNew==ProcStat.C) {
+				GroupNoteDefaultNotes.AddForCompleted(new List<Procedure> { procedure },Security.CurUser.UserNum);
+			}
+			if((procedure.ProcStatus==ProcStat.C || procedure.ProcStatus==ProcStat.EC || procedure.ProcStatus==ProcStat.EO)
+				&& procedureCode.PaintType==ToothPaintingType.Extraction) {
+				//if an extraction, then mark previous procs hidden
+				//Procedures.SetHideGraphical(ProcCur);//might not matter anymore
+				ToothInitials.SetValue(patientData.PatNum,procedure.ToothNum,ToothInitialType.Missing);
+			}
+			List<ClaimProc> listClaimProc=ClaimProcs.RefreshForTP(patientData.PatNum);
+			List<Procedure> listProcedures=patientData.ListProcedures.FindAll(x=>x.ProcStatus==ProcStat.TP);
+			for(int i=0;i<listProcedures.Count;i++) {
+				if(listProcedures[i].ProcNum==procedure.ProcNum) {
+					break;
+				}
+				listClaimProcHists.AddRange(ClaimProcs.GetHistForProc(listClaimProc,listProcedures[i],listProcedures[i].CodeNum));
+			}
+			Procedures.ComputeEstimates(procedure,patientData.PatNum,ref listClaimProcs,true,patientData.ListInsPlans,patientData.ListPatPlans,patientData.ListBenefits,
+				patientData.ListClaimProcHists,listClaimProcHists,true,patientData.Patient.Age,patientData.ListInsSubs,null,false,false,listSubstitutionLinks,false,
+				listFees,orthoProcLink:orthoProcLink,orthoCase:orthoCaseProcedureLinker.ActiveOrthoCase,orthoSchedule:orthoCaseProcedureLinker.OrthoSchedule
+				,listOrthoProcLinksForOrthoCase:orthoCaseProcedureLinker.ListOrthoProcLinks);
+			listClaimProcs=ClaimProcs.GetForProc(ClaimProcs.Refresh(patientData.PatNum),procedure.ProcNum);
+			return true;
+		}
+
+		///<summary>The first part of AddProcHelper (MA-ROUTE-PROC): everything a new procedure is entered with; nothing is stored. False when a completed one may not be
+		///entered, which the user has been told.</summary>
+		public static bool SetFieldsForEntry(Procedure procedure,List<Fee> listFees,PatientData patientData,ProcStat procStatNew,long priorityNum,long diagnosisNum,
+			long prognosisNum,long provNum=0,string note="")
+		{
 			procedure.PatNum=patientData.PatNum;
 			if(procStatNew!=ProcStat.EO) {
 				procedure.ProcDate=procedure.DateTP;
@@ -2261,53 +2320,6 @@ namespace OpenPmsDentalBusiness {
 				//This procedure is considered CPOE because the provider is the one that has added it.
 				procedure.IsCpoe=true;
 			}
-			//Find out if we are going to link the procedure to an ortho case.
-			OrthoCaseProcedureLinker orthoCaseProcedureLinker=OrthoCaseProcedureLinker.CreateOneForPatient(procedure.PatNum);
-			// Save toothNum to reinsert after the insert.
-			string toothNumTemp=procedure.ToothNum;
-			TreatmentArea treatmentArea=ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea;
-			if (treatmentArea==TreatmentArea.None
-				|| treatmentArea==TreatmentArea.Mouth
-				|| treatmentArea==TreatmentArea.Quad
-				|| treatmentArea==TreatmentArea.Sextant
-				|| treatmentArea==TreatmentArea.Arch
-				|| treatmentArea==TreatmentArea.ToothRange)
-			{
-				procedure.ToothNum=""; // removing toothnum for procs that shouldn't display it.
-			}
-			procedure.ProcNum=Procedures.Insert(procedure,skipDiscountPlanAdjustment:orthoCaseProcedureLinker.ShouldProcedureLinkToOrthoCase(procedure,procedureCode.ProcCode));
-			procedure.ToothNum=toothNumTemp;
-			//we already did Pd.FillIfNeeded(EnumPdTable.Procedure); in both of the places where this method is called.
-			patientData.ListProcedures.Add(procedure);//Just in case a data refresh won't been executed
-			OrthoProcLink orthoProcLink=orthoCaseProcedureLinker.LinkProcedureToActiveOrthoCaseIfNeeded(procedure,doUpdateProcedure:true);
-			if(listProceduresCharted!=null) {
-				listProceduresCharted.Add(procedure);
-			}
-			if(procStatNew==ProcStat.TP) {
-				AttachProcToTPs(procedure,listTreatPlans,listTpNums,patientData,priorityNum);
-			}
-			if(procStatNew==ProcStat.C) {
-				GroupNoteDefaultNotes.AddForCompleted(new List<Procedure> { procedure },Security.CurUser.UserNum);
-			}
-			if((procedure.ProcStatus==ProcStat.C || procedure.ProcStatus==ProcStat.EC || procedure.ProcStatus==ProcStat.EO)
-				&& procedureCode.PaintType==ToothPaintingType.Extraction) {
-				//if an extraction, then mark previous procs hidden
-				//Procedures.SetHideGraphical(ProcCur);//might not matter anymore
-				ToothInitials.SetValue(patientData.PatNum,procedure.ToothNum,ToothInitialType.Missing);
-			}
-			List<ClaimProc> listClaimProc=ClaimProcs.RefreshForTP(patientData.PatNum);
-			List<Procedure> listProcedures=patientData.ListProcedures.FindAll(x=>x.ProcStatus==ProcStat.TP);
-			for(int i=0;i<listProcedures.Count;i++) {
-				if(listProcedures[i].ProcNum==procedure.ProcNum) {
-					break;
-				}
-				listClaimProcHists.AddRange(ClaimProcs.GetHistForProc(listClaimProc,listProcedures[i],listProcedures[i].CodeNum));
-			}
-			Procedures.ComputeEstimates(procedure,patientData.PatNum,ref listClaimProcs,true,patientData.ListInsPlans,patientData.ListPatPlans,patientData.ListBenefits,
-				patientData.ListClaimProcHists,listClaimProcHists,true,patientData.Patient.Age,patientData.ListInsSubs,null,false,false,listSubstitutionLinks,false,
-				listFees,orthoProcLink:orthoProcLink,orthoCase:orthoCaseProcedureLinker.ActiveOrthoCase,orthoSchedule:orthoCaseProcedureLinker.OrthoSchedule
-				,listOrthoProcLinksForOrthoCase:orthoCaseProcedureLinker.ListOrthoProcLinks);
-			listClaimProcs=ClaimProcs.GetForProc(ClaimProcs.Refresh(patientData.PatNum),procedure.ProcNum);
 			return true;
 		}
 	}

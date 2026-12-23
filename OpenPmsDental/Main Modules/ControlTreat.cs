@@ -11,6 +11,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using CodeBase;
 using PdfSharp.Pdf;
 using MigraDoc.DocumentObjectModel;
@@ -2163,6 +2164,19 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Update the fees and insurance estimates of all this patient's treatment planned procedures, on every current treatment plan, to the current fees?")) {
 				return;
 			}
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the fees, the estimates and the discount plan's amounts in one call
+				long treatPlanNum=_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum;
+				try {
+					ProceduresArea.IsRouted();
+					ProcedureSaves.UpdateTreatPlanFees(PatientCur.PatNum,treatPlanNum);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					ProceduresQuestionL.ShowRefusal(this,ex);
+					return;
+				}
+				SelectPlanAfterFees(treatPlanNum);
+				return;
+			}
 			Procedure procedure;
 			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForTP(PatientCur.PatNum);
 			List<ProcedureCode> listProcedureCodes=new List<ProcedureCode>();
@@ -2229,7 +2243,10 @@ namespace OpenPmsDental{
 				}
 				//no recall synch required 
 			}
-			long tpNum=_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum;
+			SelectPlanAfterFees(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
+		}
+
+		private void SelectPlanAfterFees(long tpNum) {
 			ModuleSelected(PatientCur.PatNum);//refreshes TPs
 			for(int i=0;i<_listTreatPlans.Count;i++) {
 				if(_listTreatPlans[i].TreatPlanNum==tpNum) {

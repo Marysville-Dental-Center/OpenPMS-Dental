@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using System.Linq;
 using CodeBase;
 
@@ -28,6 +29,25 @@ namespace OpenPmsDental {
 			textPercentage.Text=PrefC.GetString(PrefName.TreatPlanDiscountPercent);
 		}
 
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, W24): the discount of all of them through the OpenPMS API, in one call with its log; those of an ortho case
+		///are left, and the API says how many.</summary>
+		private void SaveRouted(float percent) {
+			List<string> listWarnings;
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				(_,listWarnings)=ProcedureSaves.Discount(_listProcedures,(decimal)percent,
+					x => x.Code=="discount_exists" ? ProcedureCalls.Yes : null);//butSave_Click has asked
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
+			if(listWarnings.Count>0) {
+				MessageBox.Show(this,string.Join("\r\n",listWarnings));
+			}
+			DialogResult=DialogResult.OK;
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			int countProcsLinkedToOrthoCase=0;
 			float percent=0;//Placeholder
@@ -45,6 +65,10 @@ namespace OpenPmsDental {
 			if(hasDiscount //A discount exists for a procedure
 				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"One or more of the selected procedures has a discount value already set.  This will overwrite current discount values with a new value.  Continue?")) 
 			{
+				return;
+			}
+			if(ProceduresArea.IsOn()) {
+				SaveRouted(percent);
 				return;
 			}
 			List<long> listProcNumsLinkedToOrthoCases=OrthoProcLinks.GetManyForProcs(_listProcedures.Select(x => x.ProcNum).ToList()).Select(y => y.ProcNum).ToList();

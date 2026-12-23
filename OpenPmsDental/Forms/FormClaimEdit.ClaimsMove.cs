@@ -107,7 +107,13 @@ namespace OpenPmsDental {
 			foreach(Procedure procedure in listProceduresToUpdatePlaceOfService) {
 				Procedure procedureOld=procedure.Copy();
 				procedure.PlaceService=_claim.PlaceService;
-				Procedures.Update(procedure,procedureOld);
+				try {
+					Procedures.UpdateFields(procedure,procedureOld);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-PROC: the claim is saved; its procedures keep their place of service
+					ProceduresQuestionL.ShowRefusal(this,ex);
+					break;
+				}
 			}
 			ClaimEdit.UpdateData updateData=new ClaimEdit.UpdateData();
 			updateData.ListSendQueueItems=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);

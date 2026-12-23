@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using CodeBase;
 
 namespace OpenPmsDental {
@@ -24,6 +25,8 @@ namespace OpenPmsDental {
 		private List<Provider> _listProvidersForClinic;
 		///<summary>List of clinics shown in comboClincs. Excludes blank(multi) and clinic abbr text if user does not have access to a clinic from ProcList.</summary>
 		private List<Clinic> _listClinics;
+		///<summary>The user has said that a date may differ from its appointment's, in this click of Save.</summary>
+		private bool _isAppointmentDateAsked;
 
 		public FormProcEditAll() {
 			InitializeComponent();
@@ -196,6 +199,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool EntriesAreValid() {
+			_isAppointmentDateAsked=false;
 			//Get a new recent list of claimprocs for pat to be able to validate for provider and procedure status change.
 			if(textDate.Text!="" && !textDate.IsValid()) {
 				//Either loaded blank or user deleted date. Either way blank will not make it to DB.
@@ -229,6 +233,7 @@ namespace OpenPmsDental {
 						if(MessageBox.Show(error,"",MessageBoxButtons.YesNo)==DialogResult.No) {
 							return false;
 						}
+						_isAppointmentDateAsked=true;
 						break;
 					}
 					#endregion
@@ -353,8 +358,49 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 4.2): Save through the OpenPMS API, one call for all of them, with their claim procedures, estimates, ortho
+		///dates, recalls and log. The window stays open when it is refused.</summary>
+		private void SaveRouted() {
+			DateTime date=PIn.Date(textDate.Text);
+			DateTime? dateNew=textDate.Text!="" && ListProcedures.Any(x => x.ProcDate!=date) ? date : (DateTime?)null;
+			long? provNum=comboProv.GetSelected<Provider>()?.ProvNum;
+			long? clinicNum=comboClinic.GetSelected<Clinic>()?.ClinicNum;
+			if(provNum!=null && ListProcedures.All(x => x.ProvNum==provNum)) {
+				provNum=null;
+			}
+			if(clinicNum!=null && ListProcedures.All(x => x.ClinicNum==clinicNum)) {
+				clinicNum=null;
+			}
+			if(dateNew==null && provNum==null && clinicNum==null) {
+				DialogResult=DialogResult.OK;
+				return;
+			}
+			Dictionary<string,string> dictAnswers=new Dictionary<string,string>();
+			if(_isAppointmentDateAsked) {
+				dictAnswers["appointment_date"]=ProcedureCalls.Yes;
+			}
+			List<string> listWarnings;
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				(ListProcedures,listWarnings)=ProcedureSaves.EditAll(ListProcedures,dateNew,provNum,clinicNum,dictAnswers,
+					ProceduresQuestionL.For(Patients.GetPat(ListProcedures[0].PatNum),x => ListProcedures[x]));
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
+			if(listWarnings.Count>0) {
+				MessageBox.Show(this,string.Join("\r\n",listWarnings));
+			}
+			DialogResult=DialogResult.OK;
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			if(!EntriesAreValid()) {
+				return;
+			}
+			if(ProceduresArea.IsOn()) {
+				SaveRouted();
 				return;
 			}
 			//This list can only contain a single patNum.

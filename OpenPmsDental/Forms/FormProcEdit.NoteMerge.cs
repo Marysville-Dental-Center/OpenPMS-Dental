@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	///<summary>Procedure Note Merge in Procedure Info (Open Dental 25.4, package M2-NOTES). Kept in its own file so FormProcEdit.cs only has short
@@ -25,8 +26,9 @@ namespace OpenPmsDental {
 
 		///<summary>Remembers the newest note. Called at the start of the load.</summary>
 		private void NoteMerge_Load() {
-			if(_procedure.ProcNum!=0) {
+			if(_procedure.ProcNum>0) {
 				_procNoteNewestAtLoad=ProcNotes.GetNewestForProc(_procedure.ProcNum);
+				_procNoteNumAtLoad=_procNoteNewestAtLoad?.ProcNoteNum??0;
 			}
 		}
 
@@ -61,6 +63,8 @@ namespace OpenPmsDental {
 			if(choice==ProcNoteMergeChoice.Cancel || !ProcNoteMerges.IsChoiceAllowed(choice,canChangeText)) {
 				return false;
 			}
+			_procNoteMergeSent=new ProcNoteMergeSent(_procNoteNumAtLoad,procNoteNow.ProcNoteNum,choice);//MA-ROUTE-PROC: sent with the save
+			_noteMineLeft=noteMine;
 			//From now on the newer note is the one this window saves over.
 			_procNoteNewestAtLoad=procNoteNow;
 			ProcNoteMerges.TakeAsBaseline(_procedureOld,procNoteNow);

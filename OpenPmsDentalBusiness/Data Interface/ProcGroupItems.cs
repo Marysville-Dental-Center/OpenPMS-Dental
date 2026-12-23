@@ -12,6 +12,7 @@ namespace OpenPmsDentalBusiness{
 		#region Insert
 
 		public static void InsertMany(List<ProcGroupItem> listGroupItems) {
+			Api.Procs.ProceduresArea.CheckDirect("ProcGroupItems.InsertMany");
 			if(listGroupItems.IsNullOrEmpty()) {
 				return;
 			}
@@ -61,6 +62,7 @@ namespace OpenPmsDentalBusiness{
 				procGroupItem.ProcGroupItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),procGroupItem);
 				return procGroupItem.ProcGroupItemNum;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcGroupItems.Insert");
 			return Crud.ProcGroupItemCrud.Insert(procGroupItem);
 		}
 
@@ -75,6 +77,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Deletes many ProcGroupItems based on the given list of ProcGroupItemNums.</summary>
 		public static void DeleteMany(List<long> listProcGroupItemNums) {
+			Api.Procs.ProceduresArea.CheckDirect("ProcGroupItems.DeleteMany");
 			if(listProcGroupItemNums.IsNullOrEmpty()) {
 				return;
 			}
@@ -97,6 +100,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcGroupItem>>(MethodBase.GetCurrentMethod(),groupNum,listProcNums);
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcGroupItems.SyncForGroup");
 			List<long> listProcNumsWanted=(listProcNums??new List<long>()).Where(x => x!=0 && x!=groupNum).Distinct().ToList();
 			List<ProcGroupItem> listProcGroupItemsDb=GetForGroup(groupNum);
 			List<long> listProcGroupItemNumsToDelete=listProcGroupItemsDb.FindAll(x => !listProcNumsWanted.Contains(x.ProcNum))

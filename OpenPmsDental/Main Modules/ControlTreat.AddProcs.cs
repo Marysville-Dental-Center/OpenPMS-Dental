@@ -38,17 +38,35 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			try {
 				procAddResult=ProcAddHelper.AddToActivePlan(PatientCur.PatNum,treatPlanTarget?.TreatPlanNum??0,formTreatPlanAddProcs.ListProcAddEntries,
-					formTreatPlanAddProcs.PriorityNum,DateTime.Today);
+					formTreatPlanAddProcs.PriorityNum,DateTime.Today,ProceduresQuestionL.For(PatientCur,x => GetProcedureAsked(formTreatPlanAddProcs.ListProcAddEntries,x)));
 			}
 			catch(ODException ex) {
 				Cursor=Cursors.Default;
-				MessageBox.Show(ex.Message);
+				string text=OpenPmsDentalBusiness.Api.Procs.ProcedureCalls.GetTextShown(ex);
+				if(text!="") {
+					MessageBox.Show(text);
+				}
 				ModuleSelected(PatientCur.PatNum);
 				return;
 			}
 			Cursor=Cursors.Default;
-			ApplyAutoCodesToAddedProcs(procAddResult);
+			if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API asked before it added them
+				ApplyAutoCodesToAddedProcs(procAddResult);
+			}
 			RefreshAfterAddProcs(procAddResult);
+		}
+
+		///<summary>For an auto code's question: the entry it is about, only for its code. An entry can make several procedures, all of its code.</summary>
+		private static Procedure GetProcedureAsked(List<ProcAddEntry> listProcAddEntries,int index) {
+			int count=0;
+			foreach(ProcAddEntry procAddEntry in listProcAddEntries) {
+				count+=ProcAddHelper.GetPlacements(ProcedureCodes.GetProcCode(procAddEntry.CodeNum),procAddEntry.ToothEntry,procAddEntry.SurfEntry,
+					(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers),out string _).Count;
+				if(index<count) {
+					return new Procedure { CodeNum=procAddEntry.CodeNum };
+				}
+			}
+			return new Procedure { CodeNum=listProcAddEntries[0].CodeNum };
 		}
 
 		///<summary>The plan selected in the plans grid when it can take new procedures (the Active plan). Null when nothing or another plan is

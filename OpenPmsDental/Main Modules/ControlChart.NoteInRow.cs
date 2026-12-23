@@ -22,6 +22,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	public partial class ControlChart {
@@ -1048,8 +1049,9 @@ namespace OpenPmsDental {
 			ProcNote procNoteAtLoad=noteInRow.ProcNoteAtLoad;
 			List<string> listLogTexts=new List<string>();
 			List<long> listUserNumsToAlert=new List<long>(listSignersCleared);
+			ProcNoteMergeSent procNoteMergeSent=null;
 			for(int attempt=0;attempt<2;attempt++) {
-				ProcNoteSaveResult result=ProcNoteEditing.Save(noteInRow.ProcNum,procNoteAtLoad,draft,userNum,checkAudit.Checked);
+				ProcNoteSaveResult result=ProcNoteEditing.Save(noteInRow.ProcNum,procNoteAtLoad,draft,userNum,checkAudit.Checked,procNoteMergeSent);
 				switch(result.Status) {
 					case ProcNoteSaveStatus.Saved:
 					case ProcNoteSaveStatus.NothingToSave:
@@ -1072,10 +1074,19 @@ namespace OpenPmsDental {
 							MsgBox.Show(this,"Another user saved this note again. Please review it and save again.");
 							return false;
 						}
-						if(!NoteRow_Merge(noteInRow,result.ProcNoteNewer,ref draft,listLogTexts,listUserNumsToAlert,out bool isKeepTheirs)) {
+						if(!NoteRow_Merge(noteInRow,result.ProcNoteNewer,ref draft,listLogTexts,listUserNumsToAlert,out bool isKeepTheirs,out ProcNoteMergeChoice choice)) {
 							return false;
 						}
+						procNoteMergeSent=new ProcNoteMergeSent(noteInRow.ProcNoteAtLoad?.ProcNoteNum??0,result.ProcNoteNewer.ProcNoteNum,
+							choice);
 						if(isKeepTheirs) {
+							if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: nothing of the note is saved; the API logs the choice
+								result=ProcNoteEditing.Save(noteInRow.ProcNum,procNoteAtLoad,draft,userNum,checkAudit.Checked,procNoteMergeSent);
+								if(result.Status!=ProcNoteSaveStatus.NothingToSave) {
+									MessageBox.Show(this,result.Reason);
+									return false;
+								}
+							}
 							_dictNoteDrafts.Remove(noteInRow.ProcNum);
 							NoteRow_DictationsDropped(noteInRow.ProcNum);
 							NoteRow_AfterSave(noteInRow,result.Procedure,listLogTexts,listUserNumsToAlert);
@@ -1091,9 +1102,10 @@ namespace OpenPmsDental {
 		///<summary>Procedure Note Merge, as Procedure Info's NoteMerge_TryResolve: Keep Mine, Keep Theirs, Save Merged or Cancel. False for Cancel.
 		///draft becomes the text to save.</summary>
 		private bool NoteRow_Merge(NoteInRowState noteInRow,ProcNote procNoteNow,ref string draft,List<string> listLogTexts,
-			List<long> listUserNumsToAlert,out bool isKeepTheirs)
+			List<long> listUserNumsToAlert,out bool isKeepTheirs,out ProcNoteMergeChoice choice)
 		{
 			isKeepTheirs=false;
+			choice=ProcNoteMergeChoice.Cancel;
 			bool isTheirsSigned=!string.IsNullOrEmpty(procNoteNow.Signature);
 			bool canEditTheirs;
 			if(noteInRow.IsGroupNote) {//3.6: the Group Note window's rule for the newer note
@@ -1108,7 +1120,7 @@ namespace OpenPmsDental {
 			FrmProcNoteMerge frmProcNoteMerge=new FrmProcNoteMerge(procNoteNow.Note,Userods.GetName(procNoteNow.UserNum),procNoteNow.EntryDateTime,
 				isTheirsSigned,draft,ProcNoteMerges.GetMergedDefault(procNoteNow.Note,noteInRow.NoteSaved,draft),false,canChangeText);
 			frmProcNoteMerge.ShowDialog();
-			ProcNoteMergeChoice choice=frmProcNoteMerge.MergeChoice;
+			choice=frmProcNoteMerge.MergeChoice;
 			if(choice==ProcNoteMergeChoice.Cancel || !ProcNoteMerges.IsChoiceAllowed(choice,canChangeText)) {
 				return false;
 			}
@@ -1127,6 +1139,10 @@ namespace OpenPmsDental {
 		///<summary>After a save: the signature-cleared alerts (when the signer subscribes) and the merge audit entries, as Procedure Info writes them;
 		///the draft dropped, the box closed and the row refreshed.</summary>
 		private void NoteRow_AfterSave(NoteInRowState noteInRow,Procedure procedure,List<string> listLogTexts,List<long> listUserNumsToAlert) {
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API alerted the signers and wrote the merge's log line with the note
+				listLogTexts=new List<string>();
+				listUserNumsToAlert=new List<long>();
+			}
 			List<long> listUserNums=listUserNumsToAlert.Distinct().Where(x => x!=0 && x!=Security.CurUser.UserNum).ToList();
 			for(int i=0;i<listUserNums.Count;i++) {
 				if(!AlertSubs.GetAllAlertTypesForUser(listUserNums[i]).Contains(AlertType.SignatureCleared)) {

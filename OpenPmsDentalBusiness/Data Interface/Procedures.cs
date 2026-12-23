@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.SheetFramework;
 
 namespace OpenPmsDentalBusiness {
@@ -1370,6 +1371,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				return procedure.ProcNum;
 			}
+			ProceduresArea.CheckDirect("Procedures.Insert");//MA-ROUTE-PROC: the area's saves are whole (docs/specs/api-procedures.md, section 7)
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			procedure.SecUserNumEntry=Security.CurUser.UserNum;
 			procedure.DiscountPlanAmt=GetDiscountAmountForDiscountPlanAndValidate(procedure);
@@ -1547,6 +1549,7 @@ namespace OpenPmsDentalBusiness {
 		public static void FormProcEditUpdate(Procedure procNew,Procedure procOld,ProcedureCode procCode,bool isProcLinkedToOrthoCase,bool isNew=false
 			,string procTeethStr="") 
 		{
+			ProceduresArea.CheckDirect("Procedures.FormProcEditUpdate");
 			if(!CultureInfo.CurrentCulture.Name.EndsWith("CA") || procOld.ProcNumLab==0) {//Canadian. en-CA or fr-CA
 				Update(procNew,procOld,false,isProcLinkedToOrthoCase:isProcLinkedToOrthoCase);//Do not update Canadian labs here, because they are handled in SetCanadianLabFeesCompleteForProc below.
 			}
@@ -1597,6 +1600,17 @@ namespace OpenPmsDentalBusiness {
 			return;
 		}
 
+		///<summary>Saves a value that a window of another area keeps on the procedure (Edit Claim's place of service and prosthesis), and nothing else of it. Routed, it may be
+		///refused (Api.ApiException).</summary>
+		public static void UpdateFields(Procedure procedure,Procedure procedureOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(ProceduresArea.IsRouted()) {
+				ProcedureSaves.SaveFields(procedure,procedureOld);
+				return;
+			}
+			Update(procedure,procedureOld);
+		}
+
 		///<summary>Updates only the changed columns.  Called from 44 places.  Also creates adjustments for discounts and sales tax, and updates payment plan charges.  =jordan 2020-05-29- This is a bad pattern.  Do not do anything like this in other S classes.  Insert and Update methods are sacred and should never have additional logic in them.  We will need to untangle and remove all this code when we have time.</summary>
 		public static bool Update(Procedure procedure,Procedure oldProcedure,bool isPaySplit=false,bool isSilent=false
 			,bool isProcLinkedToOrthoCase=false) 
@@ -1611,6 +1625,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				return retVal;
 			}
+			ProceduresArea.CheckDirect("Procedures.Update");
 			//Setting any procedure to TP, get a tax estimate only if the procedure amount is changing and the procedure is taxable
 			if(procedure.ProcStatus==ProcStat.TP) {
 				//Status changed and is attached to appointment (do not care about planned appointments since that is what treatment planning is for).
@@ -1711,6 +1726,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static void UpdateAptNums(List<long> listProcNums,long newAptNum,bool isPlannedAptNum=false) {
+			ProceduresArea.CheckDirect("Procedures.UpdateAptNums");
 			if(listProcNums==null || listProcNums.Count==0) {
 				return;
 			}
@@ -1729,6 +1745,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNum,newPriority);
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.UpdatePriority");
 			string command="UPDATE procedurelog SET Priority = "+POut.Long(newPriority)
 				+" WHERE ProcNum = "+POut.Long(procNum);
 			Db.NonQ(command);
@@ -1748,6 +1765,10 @@ namespace OpenPmsDentalBusiness {
 		public static void UpdateCpoeForProcs(List<long> listProcNums,bool isCpoe) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listProcNums,isCpoe);
+				return;
+			}
+			if(isCpoe && listProcNums!=null && listProcNums.Count>0 && ProceduresArea.IsRouted()) {
+				ProcedureSaves.SetCpoe(listProcNums);
 				return;
 			}
 			if(listProcNums==null || listProcNums.Count < 1) {
@@ -1820,6 +1841,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNums,aptNum,isPlanned);
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.AttachToApt");
 			if(procNums.Count==0) {
 				return;
 			}
@@ -1866,6 +1888,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNums,isPlanned);
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.DetachFromApt");
 			if(procNums.Count==0) {
 				return;
 			}
@@ -1891,6 +1914,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),statementNum);
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.DetachFromInvoice");
 			string command="UPDATE procedurelog SET StatementNum=0 WHERE StatementNum="+POut.Long(statementNum);
 			Db.NonQ(command);
 		}
@@ -1900,6 +1924,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listStatementNums);
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.DetachAllFromInvoices");
 			if(listStatementNums==null || listStatementNums.Count==0) {
 				return;
 			}
@@ -2037,6 +2062,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),date1,date2);
 				return;
 			}
+			if(ProceduresArea.IsRouted()) {
+				ProcedureSaves.Lock(date1,date2);
+				return;
+			}
 			string command="UPDATE procedurelog SET IsLocked=1 "
 				+"WHERE (ProcStatus="+POut.Int((int)ProcStat.C)+" "//completed
 				+"OR CodeNum="+POut.Long(ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode))+") "//or group note
@@ -2051,6 +2080,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listNew,listOld);
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.Sync");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			Crud.ProcedureCrud.Sync(listNew,listOld,Security.CurUser.UserNum);
 		}
@@ -2060,6 +2090,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,listProcNums); //Never pass DB list through the web service (Note: Why?  Our proc list is special, it doesn't contain all procs so we shouldn't code this method to always use our limited list of procs........)
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.SetTPActive");
 			string command="UPDATE procedurelog SET ProcStatus="+POut.Int((int)ProcStat.TPi)+" WHERE PatNum="+POut.Long(patNum)+" "+
 				"AND ProcStatus="+POut.Int((int)ProcStat.TP)+" ";
 			if(listProcNums.Count==0) {
@@ -2145,6 +2176,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNum,newDiscountPlanAmt);
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.UpdateDiscountPlanAmt");
 			string command="UPDATE procedurelog SET DiscountPlanAmt = "+POut.Double(newDiscountPlanAmt)
 				+" WHERE ProcNum = "+POut.Long(procNum);
 			Db.NonQ(command);
@@ -2176,6 +2208,7 @@ namespace OpenPmsDentalBusiness {
 				ProcMultiVisits.RefreshCache();//This refresh must be run on the client to be useful.
 				return;
 			}
+			ProceduresArea.CheckDirect("Procedures.Delete");
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
 				if(!forceDelete) {
 					ValidateDelete(procNum);//first: a refused delete must leave the procedure its lab fees
@@ -5799,6 +5832,16 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Checks permissions and preferences to validate the user can delete the procedure. If everything passes, this method will try and delete the method also. 
 		///Will return a result object with a msg that should be used to display to the user.</summary>
 		public static Result DeleteProcedure(Procedure procedure,Procedure procedureOld) {
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the checks, the delete, the recalls and the log line are the API's
+				try {
+					ProceduresArea.IsRouted();
+					ProcedureSaves.Delete(procedureOld);
+					return new Result() { IsSuccess=true };
+				}
+				catch(Api.ApiException ex) {
+					return new Result() { IsSuccess=false,Msg=ProcedureCalls.GetUserText(ex) };
+				}
+			}
 			Result result=new Result() { IsSuccess=false };
 			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForProc(procedure.ProcNum);
 			OrthoProcLink orthoProcLink=OrthoProcLinks.GetByProcNum(procedure.ProcNum);

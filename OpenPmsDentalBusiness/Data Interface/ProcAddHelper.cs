@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>One row of the Add Procedures window: a procedure code and what the user typed for its teeth and its surfaces or area, in the
@@ -409,7 +410,10 @@ namespace OpenPmsDentalBusiness {
 		///default note, estimates and the treatment plan attach. Pass treatPlanNum 0 when the patient has no treatment plan yet: an Active plan is
 		///created. A plan number that is not the patient's current Active plan (Inactive, Saved, another patient's, or a plan another workstation
 		///just made inactive) is refused. Every entry is checked before anything is written; throws an ODException listing the problems.</summary>
-		public static ProcAddResult AddToActivePlan(long patNum,long treatPlanNum,List<ProcAddEntry> listProcAddEntries,long priorityNum,DateTime dateTP) {
+		///<param name="funcAsk">Puts a question of the OpenPMS API to the user (an auto code), once the procedures are routed; null for none.</param>
+		public static ProcAddResult AddToActivePlan(long patNum,long treatPlanNum,List<ProcAddEntry> listProcAddEntries,long priorityNum,DateTime dateTP,
+			Func<Api.ApiQuestion,string> funcAsk=null)
+		{
 			Meth.NoCheckMiddleTierRole();
 			if(listProcAddEntries==null || listProcAddEntries.Count==0) {
 				throw new ODException(Lans.g(LANS,"No procedures to add."));
@@ -444,6 +448,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			ProcAddResult procAddResult=new ProcAddResult();
 			procAddResult.PatientData=patientData;
+			if(ProceduresArea.IsOn()) {
+				AddRouted(procAddResult,treatPlanActive,listProcAddEntries,priorityNum,dateTP,toothNumberingNomenclature,funcAsk);
+				return procAddResult;
+			}
 			if(treatPlanActive==null) {//Same plan Chart entry creates when a patient with no Active plan gets a TP procedure.
 				treatPlanActive=new TreatPlan() {
 					Heading=Lans.g("TreatPlans","Active Treatment Plan"),
@@ -496,6 +504,42 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			return procAddResult;
+		}
+
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, W3): the entries through the OpenPMS API in one request, which makes the Active plan when there is none, dates
+		///the first visit and writes the log. Throws ODException with a refusal in words for the user ("" when the user stopped it): nothing is added then.</summary>
+		private static void AddRouted(ProcAddResult procAddResult,TreatPlan treatPlanActive,List<ProcAddEntry> listProcAddEntries,long priorityNum,DateTime dateTP,
+			ToothNumberingNomenclature toothNumberingNomenclature,Func<Api.ApiQuestion,string> funcAsk)
+		{
+			PatientData patientData=procAddResult.PatientData;
+			List<ProcedureCode> listProcedureCodes=listProcAddEntries.Select(x => x.CodeNum).Distinct().Select(x => ProcedureCodes.GetProcCode(x)).ToList();
+			List<Fee> listFees=Fees.GetListFromObjects(listProcedureCodes,null,null,patientData.Patient.PriProv,patientData.Patient.SecProv,patientData.Patient.FeeSched,
+				patientData.ListInsPlans,new List<long>(){ patientData.Patient.ClinicNum },patientData.ListAppointments,
+				SubstitutionLinks.GetAllForPlans(patientData.ListInsPlans),DiscountPlanSubs.GetDiscountPlanNumForPat(patientData.PatNum));
+			List<Procedure> listProceduresLingualClassV=new List<Procedure>();
+			foreach(ProcAddEntry procAddEntry in listProcAddEntries) {
+				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procAddEntry.CodeNum);
+				foreach(ProcAddPlacement procAddPlacement in GetPlacements(procedureCode,procAddEntry.ToothEntry,procAddEntry.SurfEntry,toothNumberingNomenclature,out string _)) {
+					Procedure procedure=new Procedure { CodeNum=procedureCode.CodeNum,ToothNum=procAddPlacement.ToothNum,Surf=procAddPlacement.Surf,
+						ToothRange=procAddPlacement.ToothRange,DateTP=dateTP };
+					ChartModules.SetFieldsForEntry(procedure,listFees,patientData,ProcStat.TP,priorityNum,diagnosisNum:0,prognosisNum:0);
+					procAddResult.ListProcedures.Add(procedure);
+					if(procAddPlacement.IsLingualClassV) {
+						listProceduresLingualClassV.Add(procedure);
+					}
+				}
+			}
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				ProcedureSaves.Add(patientData.PatNum,procAddResult.ListProcedures,treatPlanActive==null ? null : new List<long> { treatPlanActive.TreatPlanNum },null,
+					isFromTreatPlan:true,funcAsk);
+			}
+			catch(Api.ApiException ex) {
+				throw new ODException(ProcedureCalls.GetPlainText(ex),ex);
+			}
+			listProceduresLingualClassV.ForEach(x => ProcLingualClassVs.Set(x.ProcNum,true));//LINGUAL-V: the API does not keep this table yet
+			procAddResult.IsTreatPlanCreated=treatPlanActive==null;
+			procAddResult.TreatPlanActive=treatPlanActive??TreatPlans.GetActiveForPat(patientData.PatNum)??new TreatPlan();
 		}
 
 		///<summary>The two broken appointment codes, which Chart entry does not count as a first visit.</summary>

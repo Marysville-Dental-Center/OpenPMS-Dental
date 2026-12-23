@@ -8,6 +8,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	public partial class ControlAccount {
@@ -90,9 +91,14 @@ namespace OpenPmsDental {
 		///Returns false if the user cancelled, in which case the procedure is deleted again.</summary>
 		private bool AddSalesTaxProcAndValidate(ProcedureCode procedureCode,double fee) {
 			Procedure procedure=SalesTaxProcs.CreateSalesTaxProcedure(_patient,procedureCode,fee,DateTime.Now);
-			procedure.ProcStatus=ProcStat.D;//Inserted like AddProcAndValidate does, then completed by FormProcEdit.
-			Procedures.Insert(procedure);
-			procedure.ProcStatus=ProcStat.C;
+			if(ProceduresArea.IsOn()) {
+				ChartEntry.MakeUnsaved(procedure);//MA-ROUTE-PROC: stored by the window's save
+			}
+			else {
+				procedure.ProcStatus=ProcStat.D;//Inserted like AddProcAndValidate does, then completed by FormProcEdit.
+				Procedures.Insert(procedure);
+				procedure.ProcStatus=ProcStat.C;
+			}
 			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
 			using FormProcEdit formProcEdit=new FormProcEdit(procedure,_patient,_family,true);
 			formProcEdit.ListClaimProcHists=_loadData.HistList;
@@ -100,7 +106,9 @@ namespace OpenPmsDental {
 			formProcEdit.IsNew=true;
 			formProcEdit.ShowDialog();
 			if(formProcEdit.DialogResult!=DialogResult.OK) {
-				Procedures.Delete(procedure.ProcNum);
+				if(!ProceduresArea.IsOn()) {
+					Procedures.Delete(procedure.ProcNum);
+				}
 				return false;
 			}
 			if(procedure.ProcStatus==ProcStat.C) {

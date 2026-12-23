@@ -102,6 +102,7 @@ namespace OpenPmsDentalBusiness {
 				procNote.ProcNoteNum=Meth.GetLong(MethodBase.GetCurrentMethod(),procNote);
 				return procNote.ProcNoteNum;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcNotes.Insert");
 			return Crud.ProcNoteCrud.Insert(procNote);
 		}
 

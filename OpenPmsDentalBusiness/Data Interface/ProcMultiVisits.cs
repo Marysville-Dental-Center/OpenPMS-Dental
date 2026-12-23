@@ -105,6 +105,7 @@ namespace OpenPmsDentalBusiness{
 				procMultiVisit.ProcMultiVisitNum=Meth.GetLong(MethodBase.GetCurrentMethod(),procMultiVisit);
 				return procMultiVisit.ProcMultiVisitNum;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcMultiVisits.Insert");
 			return Crud.ProcMultiVisitCrud.Insert(procMultiVisit);
 		}
 
@@ -112,6 +113,10 @@ namespace OpenPmsDentalBusiness{
 		public static void CreateGroup(List<Procedure> listProcedures) {
 			Meth.NoCheckMiddleTierRole();
 			if(listProcedures.Count<2) {//No reason to make a "group" with 0 or 1 items.
+				return;
+			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				Api.Procs.GroupNotesApi.Group(listProcedures);//MA-ROUTE-PROC: with the claims and the signal
 				return;
 			}
 			List<ProcMultiVisit> listProcMultiVisits=new List<ProcMultiVisit>();
@@ -164,6 +169,7 @@ namespace OpenPmsDentalBusiness{
 		#region Update
 		///<summary>Does not send cache refresh signal.  Send the signal from calling code.</summary>
 		public static void Update(ProcMultiVisit procMultiVisit,ProcMultiVisit oldProcMultiVisit){
+			Api.Procs.ProceduresArea.CheckDirect("ProcMultiVisits.Update");
 			if(!Crud.ProcMultiVisitCrud.UpdateComparison(procMultiVisit,oldProcMultiVisit)) {
 				return;//No changes.  Save middle tier call.
 			}
@@ -345,6 +351,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupProcMultiVisitNum,isGroupInProcess);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcMultiVisits.UpdateInProcessForGroup");
 			string command="UPDATE procmultivisit "
 				+"SET IsInProcess="+POut.Bool(isGroupInProcess)+" "
 				+"WHERE GroupProcMultiVisitNum="+POut.Long(groupProcMultiVisitNum);
@@ -358,6 +365,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupProcMultiVisitNumOld,groupProcMultiVisitNumNew);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcMultiVisits.UpdateGroupProcMultiVisitNumForGroup");
 			string command="UPDATE procmultivisit "
 				+"SET GroupProcMultiVisitNum="+POut.Long(groupProcMultiVisitNumNew)+" "
 				+"WHERE GroupProcMultiVisitNum="+POut.Long(groupProcMultiVisitNumOld);
@@ -373,6 +381,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procMultiVisitNum);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcMultiVisits.Delete");
 			Crud.ProcMultiVisitCrud.Delete(procMultiVisitNum);
 		}
 		#endregion Delete

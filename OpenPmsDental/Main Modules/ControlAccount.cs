@@ -11,6 +11,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using CodeBase;
 using OpenPmsDentalBusiness.WebTypes;
 using System.Text;
@@ -221,7 +222,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			OrthoCase orthoCase=(OrthoCase)gridOrthoCases.SelectedGridRows[0].Tag;
-			_listOrthoCases=OrthoCases.Activate(orthoCase,_patient.PatNum);
+			try {
+				_listOrthoCases=OrthoCases.Activate(orthoCase,_patient.PatNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-PROC
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
 			RefreshOrthoCasesGridRows();
 			OrthoProcLink orthoProcLink=OrthoProcLinks.GetByType(orthoCase.OrthoCaseNum,OrthoProcType.Debond);
 			if(orthoProcLink!=null) {//If link exists debond proc must be complete
@@ -4309,14 +4316,19 @@ namespace OpenPmsDental {
 			procedure.MedicalCode=procedurecode.MedicalCode;
 			procedure.ProcFee=Procedures.GetProcFee(_patient,listPatPlans,listInsSubs,listInsPlans,procedure);
 			procedure.UnitQty=1;
-			//Find out if we are going to link the procedure to an ortho case.
-			OrthoCaseProcedureLinker orthoCaseProcedureLinker=OrthoCaseProcedureLinker.CreateOneForPatient(procedure.PatNum);
-			procedure.ProcStatus=ProcStat.D;
-			bool shouldProcedureLinkToOrthoCase=orthoCaseProcedureLinker.ShouldProcedureLinkToOrthoCase(procedure,procedurecode.ProcCode);
-			Procedures.Insert(procedure,skipDiscountPlanAdjustment:shouldProcedureLinkToOrthoCase);
-			procedure.ProcStatus=ProcStat.C;
-			Procedures.SetOrthoProcComplete(procedure,procedurecode);//does nothing if not an ortho proc
-			orthoCaseProcedureLinker.LinkProcedureToActiveOrthoCaseIfNeeded(procedure,doUpdateProcedure:true);
+			if(ProceduresArea.IsOn()) {
+				ChartEntry.MakeUnsaved(procedure);//MA-ROUTE-PROC: stored by the window's save, with its ortho case
+			}
+			else {
+				//Find out if we are going to link the procedure to an ortho case.
+				OrthoCaseProcedureLinker orthoCaseProcedureLinker=OrthoCaseProcedureLinker.CreateOneForPatient(procedure.PatNum);
+				procedure.ProcStatus=ProcStat.D;
+				bool shouldProcedureLinkToOrthoCase=orthoCaseProcedureLinker.ShouldProcedureLinkToOrthoCase(procedure,procedurecode.ProcCode);
+				Procedures.Insert(procedure,skipDiscountPlanAdjustment:shouldProcedureLinkToOrthoCase);
+				procedure.ProcStatus=ProcStat.C;
+				Procedures.SetOrthoProcComplete(procedure,procedurecode);//does nothing if not an ortho proc
+				orthoCaseProcedureLinker.LinkProcedureToActiveOrthoCaseIfNeeded(procedure,doUpdateProcedure:true);
+			}
 			//launch form silently to validate code. If entry errors occur the form will be shown to user, otherwise it will close immediately.
 			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
 			using FormProcEdit formProcEdit=new FormProcEdit(procedure,_patient,_family,true);
@@ -4325,7 +4337,9 @@ namespace OpenPmsDental {
 			formProcEdit.IsNew=true;
 			formProcEdit.ShowDialog();
 			if(formProcEdit.DialogResult!=DialogResult.OK) {
-				Procedures.Delete(procedure.ProcNum);
+				if(!ProceduresArea.IsOn()) {
+					Procedures.Delete(procedure.ProcNum);
+				}
 				return false;
 			}
 			if(procedure.ProcStatus==ProcStat.C) {

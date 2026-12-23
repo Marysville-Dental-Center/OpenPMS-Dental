@@ -13,6 +13,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Speech;
 
 namespace OpenPmsDental {
@@ -160,7 +161,7 @@ namespace OpenPmsDental {
 			SetTpFeeEditable();
 			_listClaims=_loadData.ListClaims;
 			_procedureCode=ProcedureCodes.GetProcCode(_procedure.CodeNum);
-			if(_procedure.ProcStatus==ProcStat.C && PrefC.GetBool(PrefName.ProcLockingIsAllowed) && !_procedure.IsLocked) {
+			if(_procedure.ProcStatus==ProcStat.C && IsLockOffered() && !_procedure.IsLocked) {
 				butLock.Visible=true;
 			}
 			else {
@@ -327,6 +328,9 @@ namespace OpenPmsDental {
 			FillAdj();
 			_textNotesLast=textNotes.Text;
 			_isStartingUp=false;
+			if(ProceduresArea.IsOn()) {
+				Routed_Load();//MA-ROUTE-PROC, FormProcEdit.Routed.cs
+			}
 			if(IsNew) {
 				//This is so that when procedures are pre-inserted as deleted status, we force an update on proc status to the value we stuffed into the form when the user clicks ok.
 				_procedureOld.ProcStatus=ProcStat.D;
@@ -1188,6 +1192,10 @@ namespace OpenPmsDental {
 
 		private void gridIns_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			ClaimProc claimProc=_listClaimProcs[e.Row];
+			if(ProceduresArea.IsOn() && claimProc.ClaimProcNum==0) {//MA-ROUTE-PROC: a row of the preview, which the save computes again
+				MsgBox.Show(this,"Save the procedure first, then open it again to edit its estimates.");
+				return;
+			}
 			//CLAIMS-MOVE-12 (F15): served, a row the preview made is edited in memory (it is saved by the close's recompute).
 			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,_procedure,_family,_patient,_listInsPlans,ListClaimProcHists,ref ListClaimProcHistsLoop,_listPatPlans,IsClaimProcWindowSaved(claimProc),_listInsSubs);
 			if(_procedure.IsLocked || !Procedures.IsProcComplEditAuthorized(_procedure)) {
@@ -1577,7 +1585,7 @@ namespace OpenPmsDental {
 				if(listClaimProcs[i].ClaimPaymentNum!=0) {
 					continue;
 				}
-				if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: the rows stay until the close's recompute (the preview reads them)
+				if(IsEstimateSavedWhileOpen()) {//CLAIMS-MOVE-8: the rows stay until the close's recompute (the preview reads them)
 					ClaimProcs.Delete(listClaimProcs[i]);//that way, completely new ones will be added back, and NoBillIns will be accurate.
 				}
 				listClaimProcs.RemoveAt(i);
@@ -1797,7 +1805,7 @@ namespace OpenPmsDental {
 			//If it's already locked, there's simply no way to save the changes made to this control.
 			//If status was just changed to C, then we should show the lock button.
 			if(_procedure.ProcStatus==ProcStat.C) {
-				if(PrefC.GetBool(PrefName.ProcLockingIsAllowed) && !_procedure.IsLocked) {
+				if(IsLockOffered() && !_procedure.IsLocked) {
 					butLock.Visible=true;
 				}
 			}
@@ -1932,6 +1940,10 @@ namespace OpenPmsDental {
 			if(checkNoBillIns.CheckState==CheckState.Indeterminate){
 				//not allowed to set to indeterminate, so move on
 				checkNoBillIns.CheckState=CheckState.Unchecked;
+			}
+			if(ProceduresArea.IsOn()) {
+				NoBillInsClickedRouted();//MA-ROUTE-PROC: saved with the procedure
+				return;
 			}
 			Cursor=Cursors.WaitCursor;
 			bool? isNoBillInsOld=Procedures.GetNoBillInsState(_listClaimProcs);//The box before this click.
@@ -2262,6 +2274,18 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"This procedure is attached to a claim and cannot be invalidated without first deleting the claim.");
 				return;
 			}
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API writes the log line
+				try {
+					ProceduresArea.IsRouted();
+					ProcedureSaves.Invalidate(_procedureOld);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					ProceduresQuestionL.ShowRefusal(this,ex);
+					return;
+				}
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			try {
 				Procedures.Delete(_procedure.ProcNum,hideGraphics:true);//also deletes any claimprocs (other than ins payments of course) and hides graphics.
 			}
@@ -2390,7 +2414,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isEstimateRecompute=true;
-			Signalods.SetInvalid(InvalidType.BillingList);
+			if(!ProceduresArea.IsOn()) {
+				Signalods.SetInvalid(InvalidType.BillingList);
+			}
 			DialogResult=DialogResult.OK;
 			Plugins.HookAddCode(this,"FormProcEdit.butDelete_Click_end",_procedure);
 		}
@@ -2404,9 +2430,10 @@ namespace OpenPmsDental {
 			Action<string> actionOnFailure=(msg) => {
 				MsgBox.Show(msg);//Pre translated msg
 			};
-			Func<string,bool> actionYesNoPrompt=(msg) => {
+			_procedurePrompts=new ProcedurePrompts(translationSource);
+			Func<string,bool> actionYesNoPrompt=_procedurePrompts.Keep(msg => {
 				return MsgBox.Show(MsgBoxButtons.YesNo,msg);//Pre translated msg
-			};
+			});
 			Action actionOnProcedureCodeFailure=() => {
 				string error="The procedure code you were trying to chart appears not to exist any more. Please use the change button to select a new procedure code.";
 				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(error);
@@ -2474,9 +2501,9 @@ namespace OpenPmsDental {
 			// This method is mimicked in OD mobile apps, please inform a mobile app developer if you think changes will be needed on that end as well.
 			//
 			#region Setup helper functions and translation source
-			Func<string,bool> funcYesNoPrompt=(msg) => { 
+			Func<string,bool> funcYesNoPrompt=_procedurePrompts.Keep(msg => {
 				return MsgBox.Show(MsgBoxButtons.YesNo,msg);
-			};
+			});
 			Action<string> actionMsgBox=(msg) => {
 				MsgBox.Show(msg);//Pre-translated msg
 			};
@@ -2591,6 +2618,10 @@ namespace OpenPmsDental {
 			}
 			_procedure.ClaimNote=textClaimNote.Text;
 			#endregion Additional UI syncing (_procedure fields).
+			if(ProceduresArea.IsOn()) {
+				SaveRouted();//MA-ROUTE-PROC, FormProcEdit.Routed.cs: one call, which also asks about the provider's fee and the auto code
+				return;
+			}
 			FillFees();//Refresh _listFees for any potential clinic change.
 			//Last chance to run this code before Proc gets updated.
 			Procedures.TryValidateProcFee(_procedure,_procedureOld,_patient,_listFees,_listPatPlans,_listInsSubs,_listInsPlans,_listBenefits,funcYesNoPrompt);
@@ -2843,7 +2874,7 @@ namespace OpenPmsDental {
 				}
 				_noteMergeUserNumAlertedOnSave=_procedureOld.UserNum;//25.4 Procedure Note Merge (M2-NOTES): this click alerts them, the merge does not again.
 				//Check if user is subcribed to the alertType and create an alert.
-				if(AlertSubs.GetAllAlertTypesForUser(_procedureOld.UserNum).Contains(AlertType.SignatureCleared)) {
+				if(!ProceduresArea.IsOn() && AlertSubs.GetAllAlertTypesForUser(_procedureOld.UserNum).Contains(AlertType.SignatureCleared)) {
 					string procCode=ProcedureCodes.GetStringProcCode(_procedureOld.CodeNum);
 					string alertDescription="Procedure Note Changed for PatNum: "+_procedureOld.PatNum.ToString()
 					+" Date: "+_procedureOld.ProcDate.ToShortDateString()
@@ -2870,6 +2901,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			signatureBoxWrapper?.SetTabletState(0);
+			if(ProceduresArea.IsOn()) {
+				ClosedRouted();//MA-ROUTE-PROC: the save did all of the below
+				return;
+			}
 			//We need to update the CPOE status even if the user is cancelling out of the window.
 			if(Userods.IsUserCpoe(_Userod) && !_procedureOld.IsCpoe) {
 				//There's a possibility that we are making a second, unnecessary call to the database here but it is worth it to help meet EHR measures.

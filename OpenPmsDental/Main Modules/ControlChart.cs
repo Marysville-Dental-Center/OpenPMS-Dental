@@ -19,6 +19,7 @@ using System.Xml;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
 using OpenPmsDental.Bridges;
@@ -1030,7 +1031,13 @@ namespace OpenPmsDental {
 				procedure.PatNum=Pd.PatNum;
 				listProcedures.Add(procedure);
 			}
-			ProcMultiVisits.CreateGroup(listProcedures);
+			try {
+				ProcMultiVisits.CreateGroup(listProcedures);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-PROC
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
 			Pd.ClearAndFill(EnumPdTable.ProcMultiVisit);
 			FillProgNotes(retainToothSelection:true,isRefreshData:false);//Refresh to show potential status change.
 			MsgBox.Show(this,"Done.");
@@ -1290,6 +1297,11 @@ namespace OpenPmsDental {
 				}
 				DataRow dataRowApt=listDataRowsSelected.First();
 				Appointment appointment=Appointments.GetOneApt(PIn.Long(dataRowApt["AptNum"].ToString()));
+				if(ProceduresArea.IsOn()) {
+					CompleteAppointmentRouted(appointment);//MA-ROUTE-PROC, ControlChart.Routed.cs
+					ModuleSelected(Pd.PatNum);
+					return;
+				}
 				DateTime datePrevious=appointment.DateTStamp;
 				InsSub insSub1=InsSubs.GetSub(PatPlans.GetInsSubNum(Pd.ListPatPlans,PatPlans.GetOrdinal
 					(PriSecMed.Primary,Pd.ListPatPlans,Pd.ListInsPlans,Pd.ListInsSubs)),Pd.ListInsSubs);
@@ -1896,7 +1908,8 @@ namespace OpenPmsDental {
 				Pd.Patient.PriProv,Pd.Patient.SecProv,Pd.Patient.FeeSched,Pd.ListInsPlans,new List<long>(){Pd.Patient.ClinicNum},Pd.ListAppointments, _listSubstitutionLinks, discountPlanNum);
 			List<string> listProcCodes=new List<string>();
 			//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
-			if(ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected)!="D9986" && ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected)!="D9987") {
+			if(!ProceduresArea.IsOn()
+				&& ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected)!="D9986" && ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected)!="D9987") {
 				Procedures.SetDateFirstVisit(DateTime.Today,1,Pd.Patient);
 			}
 			Procedure procedure;
@@ -2004,6 +2017,9 @@ namespace OpenPmsDental {
 				}
 				listProcCodes.Add(ProcedureCodes.GetProcCode(procedure.CodeNum).ProcCode);
 			}//for n
+			if(!ChartEntry_Send()) {//MA-ROUTE-PROC: nothing to send unless the area is routed
+				listProcCodes.Clear();//nothing was completed
+			}
 			//this was requiring too many irrelevant queries and going too slowly   //ModuleSelected(PatCur.PatNum);
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
@@ -6847,7 +6863,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			//SCRIBE-4: the change is in ProcStatusChange, unchanged.
-			ProcStatusChange.Change(Pd,listDataRowsSelected.Select(x => PIn.Long(x["ProcNum"].ToString())).ToList(),procStatNew,PIn.Date(textDate.Text),new ChartProcStatusUi(this));
+			try {
+				ProcStatusChange.Change(Pd,listDataRowsSelected.Select(x => PIn.Long(x["ProcNum"].ToString())).ToList(),procStatNew,PIn.Date(textDate.Text),new ChartProcStatusUi(this));
+			}
+			catch(ODException ex) when(ex.InnerException is OpenPmsDentalBusiness.Api.ApiException) {//MA-ROUTE-PROC: refused, none is changed
+				if(ProcedureCalls.GetTextShown(ex)!="") {
+					MessageBox.Show(this,ProcedureCalls.GetTextShown(ex));
+				}
+			}
 			ModuleSelected(Pd.PatNum);
 		}
 
@@ -8340,6 +8363,10 @@ namespace OpenPmsDental {
 		#region Methods - Private - Tab EnterTx
 		///<summary>Sets many fields for a new procedure, then displays it for editing before inserting it into the db.  No need to worry about ProcOld because it's an insert, not an update.  AddProcedure and AddQuick both call AddProcHelper, where most of the logic for setting the fields for a new procedure is located.</summary>
 		private void AddProcedure(Procedure procedure,List<Fee> listFees) {
+			if(ProceduresArea.IsOn()) {
+				ChartEntry_AddWithWindow(procedure,listFees);//MA-ROUTE-PROC, ControlChart.Routed.cs
+				return;
+			}
 			Pd.FillIfNeeded(EnumPdTable.Procedure);
 			if(!AddProcHelper(procedure,listFees)) { //Procedure was deleted.
 				return;
@@ -8568,6 +8595,10 @@ namespace OpenPmsDental {
 		///<summary>No user dialog is shown.  This only works for some kinds of procedures.  Set the codeNum first. AddProcedure and AddQuick both call AddProcHelper, where most of the logic for setting the fields for a new procedure is located. No validation is done before adding the procedure so check all permissions and such prior to calling this method.</summary>
 		private void AddQuick(Procedure procedure,List<Fee> listFees) {
 			Plugins.HookAddCode(this,"ContrChart.AddQuick_begin",procedure,listFees);
+			if(ProceduresArea.IsOn()) {
+				ChartEntry_AddQuick(procedure,listFees);//MA-ROUTE-PROC, ControlChart.Routed.cs
+				return;
+			}
 			Pd.FillIfNeeded(EnumPdTable.Procedure);
 			if(!AddProcHelper(procedure,listFees)) { //Procedure was deleted.
 				return;
@@ -8629,6 +8660,7 @@ namespace OpenPmsDental {
 				}
 			}
 			Pd.Clear(EnumPdTable.ClaimProc,EnumPdTable.OrthoCase,EnumPdTable.PaySplit,EnumPdTable.ProcGroupItem);
+			List<Procedure> listProceduresToDelete=new List<Procedure>();
 			for(int i=0;i<listDataRowsSelected.Count;i++) {
 				long procNum=PIn.Long(listDataRowsSelected[i]["ProcNum"].ToString());
 				long rxNum=PIn.Long(listDataRowsSelected[i]["RxNum"].ToString());
@@ -8683,6 +8715,10 @@ namespace OpenPmsDental {
 					}
 					continue;
 				}
+				if(procNum!=0 && ProceduresArea.IsOn()) {
+					listProceduresToDelete.Add(new Procedure { ProcNum=procNum });//MA-ROUTE-PROC: all of them in one call, below
+					continue;
+				}
 				if(procNum!=0) {
 					try {
 						Procedures.Delete(procNum);//also deletes the claimprocs
@@ -8707,7 +8743,13 @@ namespace OpenPmsDental {
 					RxPats.Delete(rxNum);
 				}
 			}
-			Recalls.Synch(Pd.PatNum);
+			if(ProceduresArea.IsOn()) {
+				DeleteProceduresRouted(listProceduresToDelete,ref countSkippedSecurity,ref countSkippedC,ref countSkippedAttached,ref countSkippedLinkedToOrthoCase,
+					ref countSkippedAttachedToPreauth);
+			}
+			else {
+				Recalls.Synch(Pd.PatNum);
+			}
 			if(countSkippedC>0) {
 				MessageBox.Show(Lan.g(this,"Not allowed to delete completed procedures from here.")+"\r"
 					+countSkippedC.ToString()+" "+Lan.g(this,"item(s) skipped."));
@@ -8780,7 +8822,7 @@ namespace OpenPmsDental {
 				Pd.Patient.PriProv,Pd.Patient.SecProv,Pd.Patient.FeeSched,Pd.ListInsPlans,new List<long>(){Pd.Patient.ClinicNum}, Pd.ListAppointments ,_listSubstitutionLinks,discountPlanNum);
 			List<string> listProcCodes=new List<string>();
 			//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
-			if(textProcCode.Text!="D9986" && textProcCode.Text!="D9987") {
+			if(!ProceduresArea.IsOn() && textProcCode.Text!="D9986" && textProcCode.Text!="D9987") {
 				Procedures.SetDateFirstVisit(DateTime.Today,1,Pd.Patient);
 			}
 			TreatmentArea treatmentArea;
@@ -8898,6 +8940,9 @@ namespace OpenPmsDental {
 				}
 				listProcCodes.Add(ProcedureCodes.GetProcCode(procedure.CodeNum).ProcCode);
 			}//end of for n loop selected teeth
+			if(!ChartEntry_Send()) {
+				listProcCodes.Clear();
+			}
 			//this was requiring too many irrelevant queries and going too slowly   //ModuleSelected(PatCur.PatNum);
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			ClearButtons();
@@ -8907,7 +8952,7 @@ namespace OpenPmsDental {
 			if(_procStatNew==ProcStat.C) {
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,listProcCodes,Pd.PatNum);
 			}
-			Signalods.SetInvalid(InvalidType.BillingList);
+			SignalBillingList();
 		}
 
 		///<summary>If quickbutton, then pass in procButtonQuick and set procButton to null.</summary>
@@ -8991,7 +9036,8 @@ namespace OpenPmsDental {
 				null,//listProvNumsTreat: providers will instead be set from other places
 				Pd.Patient.PriProv,Pd.Patient.SecProv,Pd.Patient.FeeSched,Pd.ListInsPlans,new List<long>(){Pd.Patient.ClinicNum}, Pd.ListAppointments ,_listSubstitutionLinks,discountPlanNum);
 			//If there are any codes in the list that are NOT 9986s and 9987s, then set the date first visit.
-			if(listCodeNums.Any(x => ProcedureCodes.GetStringProcCode(x) != "D9986" && ProcedureCodes.GetStringProcCode(x) != "D9987")) {
+			if(!ProceduresArea.IsOn()
+				&& listCodeNums.Any(x => ProcedureCodes.GetStringProcCode(x) != "D9986" && ProcedureCodes.GetStringProcCode(x) != "D9987")) {
 				Procedures.SetDateFirstVisit(DateTime.Today,1,Pd.Patient);
 			}
 			List<string> listProcCodes=new List<string>();
@@ -9307,8 +9353,11 @@ namespace OpenPmsDental {
 				}//n selected teeth
 			}//for i
 			//this was requiring too many irrelevant queries and going too slowly   //ModuleSelected(PatCur.PatNum);			
+			if(!ChartEntry_Send(procButton,listAutoCodeNums.Count>0)) {//MA-ROUTE-PROC: with the button's multi-visit groups
+				listProcCodes.Clear();
+			}
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
-			if(procButton!=null && procButton.IsMultiVisit) {
+			if(!ProceduresArea.IsOn() && procButton!=null && procButton.IsMultiVisit) {
 				//There are many complicated paths which might cause some of the procedures to be deleted (such as user cancel).
 				//Refresh the procedures from the database to ensure the ones that we group together actually exist.
 				_listProceduresCharted=Procedures.GetManyProc(_listProceduresCharted.Select(x => x.ProcNum).Where(x => x!=0).ToList(),false)
@@ -9343,7 +9392,7 @@ namespace OpenPmsDental {
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,listProcCodes,Pd.PatNum);
 				Pd.FillIfNeeded(EnumPdTable.Procedure);
 			}
-			Signalods.SetInvalid(InvalidType.BillingList);
+			SignalBillingList();
 			ModuleSelected(Pd.PatNum);
 		}
 

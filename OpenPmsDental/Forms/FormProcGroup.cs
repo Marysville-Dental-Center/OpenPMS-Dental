@@ -12,6 +12,7 @@ using System.Text;
 using System.Data;
 using Microsoft.Win32;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Speech;
 using CodeBase;
 using SparksToothChart;
@@ -115,6 +116,7 @@ namespace OpenPmsDental{
 			_family=Patients.GetFamily(ProcedureGroup.PatNum);
 			//25.4: remember the newest note, to find a newer one saved by somebody else before this window saves (Procedure Note Merge).
 			_procNoteNewestAtLoad=ProcNotes.GetNewestForProc(ProcedureGroup.ProcNum);
+			_procNoteNumAtLoad=_procNoteNewestAtLoad?.ProcNoteNum??0;
 			LoadSecondSignature();
 			_procedureGroupOld=ProcedureGroup.Copy();
 			ListProcedures=ListProcedures.FindAll(x => x!=null && x.ProcNum!=0);
@@ -757,6 +759,12 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.GroupNoteEditSigned)) {
 				return;
 			}
+			if(ProceduresArea.IsOn()) {
+				if(DeleteRouted(isInvalidating:true)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			try {
 				Procedures.Delete(ProcedureGroup.ProcNum);//also deletes any claimprocs (other than ins payments of course).
 			}
@@ -854,6 +862,10 @@ namespace OpenPmsDental{
 			if(!TryReadSignaturesBeforeWrites(_canEditStructure && (listProceduresAdded.Count>0 || listProceduresRemoved.Count>0))) {
 				return;//S3a-14g: a Topaz signature the 32-bit helper lost, read before the links below are written
 			}
+			if(ProceduresArea.IsOn()) {
+				SaveRouted();//MA-ROUTE-PROC, FormProcGroup.Routed.cs
+				return;
+			}
 			if(_canEditStructure) {
 				if(listProceduresAdded.Count>0 || listProceduresRemoved.Count>0) {
 					//Before the signature is saved: the signature key is built from the links in the database.
@@ -897,6 +909,14 @@ namespace OpenPmsDental{
 				return;//SCRIBE-1c
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Delete this group note?")){
+				return;
+			}
+			if(ProceduresArea.IsOn()) {
+				if(DeleteRouted(isInvalidating:false)) {
+					ListProcedures=new List<Procedure>();
+					DialogResult=DialogResult.OK;
+					IsOpen=false;
+				}
 				return;
 			}
 			try { 
@@ -966,7 +986,7 @@ namespace OpenPmsDental{
 			if(!AreTopazSignaturesReachable()) {
 				return;
 			}
-			if(isAlertFirstSigner) {
+			if(isAlertFirstSigner && !ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API alerts both signers
 				//Check if user is subcribed to the alertType.SignatureCleared and create an alert.
 				if(AlertSubs.GetAllAlertTypesForUser(_procedureGroupOld.UserNum).Contains(AlertType.SignatureCleared)) {
 					string procCode=ProcedureCodes.GetStringProcCode(_procedureGroupOld.CodeNum);
@@ -986,7 +1006,9 @@ namespace OpenPmsDental{
 					});
 				}
 			}
-			AlertSecondSignerCleared();
+			if(!ProceduresArea.IsOn()) {
+				AlertSecondSignerCleared();
+			}
 			SaveAndClose();
 		}
 
@@ -1042,7 +1064,7 @@ namespace OpenPmsDental{
 		///shows the Procedure Note Merge window. False when the window stays open: Cancel, or the saved text differs from what was signed here, so the
 		///user signs again. Not shown when the office uses the older automatic merge (preference ProcNoteConcurrencyMerge).</summary>
 		private bool TryResolveNoteMerge() {
-			if(ProcedureGroup.ProcNum==0 || ProcNoteMerges.IsAutoMergeOn()) {
+			if(ProcedureGroup.ProcNum<=0 || ProcNoteMerges.IsAutoMergeOn()) {
 				return true;
 			}
 			//Exactly when Procedures.Update will write a note row (the text compared exactly, as it does).
@@ -1077,6 +1099,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"The newer note is signed by another user, so the date, the provider and the attached procedures can't be changed here. Undo those changes, or close this window without saving.");
 				return false;
 			}
+			SetMergeSent(procNoteNow,choice,noteMine);//MA-ROUTE-PROC: sent with the save
 			//From now on the newer note is the one this window saves over.
 			_procNoteNewestAtLoad=procNoteNow;
 			ProcNoteMerges.TakeAsBaseline(_procedureGroupOld,procNoteNow);
@@ -1250,7 +1273,7 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			if(ProcedureGroup.IsNew) {
+			if(ProcedureGroup.IsNew && !ProceduresArea.IsOn()) {
 				Procedures.Delete(ProcedureGroup.ProcNum);
 				ListProcGroupItems=ProcGroupItems.GetForGroup(ProcedureGroup.ProcNum);
 				for(int i=0;i<ListProcGroupItems.Count;i++) {

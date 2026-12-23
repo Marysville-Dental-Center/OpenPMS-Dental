@@ -6,6 +6,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>What a change of status needs of the window it is asked for in. The attachment prompt and Materials used need nothing here: they follow every completed procedure
@@ -19,6 +21,10 @@ namespace OpenPmsDentalBusiness {
 		void Changing(Procedure procedureNew,Procedure procedureOld);
 		///<summary>Procedures were set complete: automation (EnumAutomationTrigger.ProcedureComplete).</summary>
 		void Completed(List<string> listProcCodes,long patNum);
+		///<summary>MA-ROUTE-PROC: a question the OpenPMS API asks back, in the program's words: "Yes" or "No".</summary>
+		string Answer(ApiQuestion apiQuestion) {
+			return AskYesNo(apiQuestion.Text) ? ProcedureCalls.Yes : ProcedureCalls.No;
+		}
 	}
 
 	public static class ProcStatusChange {
@@ -200,10 +206,44 @@ namespace OpenPmsDentalBusiness {
 			return false;
 		}
 
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 3.5.3): Change through the OpenPMS API, in one call that does all of it. Throws ODException with the refusal in
+		///words for the user ("" when the user stopped it): none is changed then.</summary>
+		private static void ChangeRouted(PatientData patientData,List<long> listProcNums,ProcStat procStatNew,DateTime dateEntered,IProcStatusChangeUi iProcStatusChangeUi,
+			long provNum)
+		{
+			List<Procedure> listProcedures=listProcNums.Select(x => patientData.ListProcedures.Find(y => y.ProcNum==x)).Where(x => x!=null && x.ProcStatus!=procStatNew)
+				.ToList();
+			if(listProcedures.Count==0) {
+				return;
+			}
+			foreach(Procedure procedureOld in listProcedures) {
+				Procedure procedureNew=procedureOld.Copy();
+				procedureNew.ProcStatus=procStatNew;
+				iProcStatusChangeUi.Changing(procedureNew,procedureOld);
+			}
+			//CanChange has asked about the adjustments of the completed ones.
+			bool isAdjustmentsAsked=listProcedures.Any(x => x.ProcStatus==ProcStat.C);
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				ProcedureSaves.ChangeStatuses(listProcedures,procStatNew,dateEntered,provNum,
+					x => x.Code=="adjustments_deleted" && isAdjustmentsAsked ? ProcedureCalls.Yes : iProcStatusChangeUi.Answer(x));
+			}
+			catch(ApiException ex) {
+				throw new ODException(ProcedureCalls.GetPlainText(ex),ex);
+			}
+			if(procStatNew==ProcStat.C) {
+				iProcStatusChangeUi.Completed(listProcedures.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList(),patientData.PatNum);
+			}
+		}
+
 		///<summary>Gives the procedures the status and all that goes with it: dates, clinic, diagnostic codes, estimates, the ortho case, recalls, and for completed ones the visit's
 		///group note and automation. Ask CanChange of each before. provNum, when not 0, becomes their provider: a dictated treatment's is the one speaking (SCRIBE-4).</summary>
 		public static void Change(PatientData patientData,List<long> listProcNums,ProcStat procStatNew,DateTime dateEntered,IProcStatusChangeUi iProcStatusChangeUi,long provNum=0) {
 			Meth.NoCheckMiddleTierRole();
+			if(ProceduresArea.IsOn()) {
+				ChangeRouted(patientData,listProcNums,procStatNew,dateEntered,iProcStatusChangeUi,provNum);
+				return;
+			}
 			List<string> listProcCodes=new List<string>();//for automation
 			List<Procedure> listProceduresSetComplete=new List<Procedure>();
 			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(patientData.PatNum) ;

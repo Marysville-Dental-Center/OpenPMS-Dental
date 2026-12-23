@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
@@ -782,7 +783,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				catch(ApplicationException ex) {
-					FriendlyException.Show(ex.Message,ex);
+					FriendlyException.Show(ProcedureCalls.GetTextShown(ex),ex);
 					return;
 				}
 			}
@@ -811,6 +812,41 @@ namespace OpenPmsDental {
 				_listOrthoProcLinksVisit.RemoveAll(x => x.ProcNum==procNum);
 				_listProceduresVisit.RemoveAll(x => x.ProcNum==procNum);
 			}
+		}
+
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 3.13): Save and Close through the OpenPMS API: the case, its schedule and its links in one call. The window
+		///stays open when it is refused.</summary>
+		private void SaveRouted(bool isClosing) {
+			OrthoCase orthoCase=_isNew ? new OrthoCase { PatNum=_patient.PatNum } : _orthoCase.Copy();
+			orthoCase.Fee=PIn.Double(textTotalFee.Text);
+			orthoCase.FeeInsPrimary=PIn.Double(textPrimaryInsuranceFee.Text);
+			orthoCase.FeeInsSecondary=PIn.Double(textSecondaryInsuranceFee.Text);
+			orthoCase.FeePat=PIn.Double(textPatientFee.Text);
+			orthoCase.BandingDate=PIn.Date(textBandingDate.Text);
+			orthoCase.IsTransfer=checkIsTransfer.Checked;
+			if(_procedureDebond==null) {
+				orthoCase.DebondDateExpected=PIn.Date(textExpectedDebondDate.Text);
+			}
+			OrthoCaseSave orthoCaseSave=new OrthoCaseSave {
+				BandingAmount=PIn.Double(textBandingAmount.Text),
+				AllVisitsAmount=PIn.Double(textAllVisitsAmount.Text),
+				VisitAmount=PIn.Double(textVisitAmount.Text),
+				DebondAmount=PIn.Double(textDebondAmount.Text),
+				BandingProcNum=orthoCase.IsTransfer ? 0 : _procedureBanding?.ProcNum??0,
+				DetachedProcNums=_listOrthoProcLinksDetached.Select(x => x.ProcNum).Distinct().ToList(),
+				PayPlanNum=_payPlanPatient!=null && _orthoPlanLinkPatPayPlan==null ? _payPlanPatient.PayPlanNum : 0,
+				IsClosed=isClosing,
+			};
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				OrthoCasesApi.Save(orthoCase,_isNew ? null : _orthoCaseOld,orthoCaseSave);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
+			_orthoCase=orthoCase;
+			DialogResult=DialogResult.OK;
 		}
 
 		private bool HasErrors() {
@@ -936,6 +972,10 @@ namespace OpenPmsDental {
 			if(HasErrors()) {
 				return;
 			}
+			if(ProceduresArea.IsOn()) {
+				SaveRouted(isClosing:true);
+				return;
+			}
 			_orthoCase.IsActive=false;
 			_orthoSchedule.IsActive=false;
 			_orthoPlanLinkSchedule.IsActive=false;
@@ -953,7 +993,10 @@ namespace OpenPmsDental {
 				,OrthoProcLinks.GetManyByOrthoCase(_orthoCase.OrthoCaseNum),_orthoPlanLinkPatPayPlan);
 			}
 			catch(ApplicationException ex) {
-				FriendlyException.Show(ex.Message,ex);
+				FriendlyException.Show(ProcedureCalls.GetTextShown(ex),ex);
+				if(ProceduresArea.IsOn()) {
+					return;//MA-ROUTE-PROC: refused, nothing is deleted
+				}
 			}
 			DialogResult=DialogResult.OK;
 		}
@@ -1004,6 +1047,10 @@ namespace OpenPmsDental {
 
 		private void ButSave_Click(object sender,EventArgs e) {
 			if(HasErrors()) {
+				return;
+			}
+			if(ProceduresArea.IsOn()) {
+				SaveRouted(isClosing:false);
 				return;
 			}
 			if(_isNew) {

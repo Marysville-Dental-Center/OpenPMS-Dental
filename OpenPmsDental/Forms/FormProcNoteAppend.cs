@@ -6,6 +6,8 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Speech;
 using CodeBase;
 
@@ -94,6 +96,10 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(ProceduresArea.IsOn()) {
+				SaveRouted();
+				return;
+			}
 			Procedure procedure=ProcedureCur.Copy();
 			ProcedureCur.UserNum=Security.CurUser.UserNum;
 			string noteBefore=textNotes.Text+"\r\n"
@@ -139,6 +145,31 @@ namespace OpenPmsDental {
 			}
 			Procedures.Update(ProcedureCur,procedure);
 			DictationNote?.Saved(ProcedureCur.Note,noteBefore);//SCRIBE-1c: what was written; the words of the note before are not the dictation's
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>MA-ROUTE-PROC: the text added through the OpenPMS API, which writes the line with the time and the user above it, seals the signature and alerts
+		///the signer whose signature went. The window stays open when it is refused.</summary>
+		private void SaveRouted() {
+			ProcNoteSignature procNoteSignature=ProcedureNotesApi.ToSignature(signatureBoxWrapper);
+			if(procNoteSignature==null && signatureBoxWrapper.GetSigChanged() && !signatureBoxWrapper.SigIsBlank) {
+				MsgBox.Show(this,"A Topaz or digital signature cannot be added to a locked note. Clear it and sign in the box, or save without a signature.");
+				return;
+			}
+			string noteOld=ProcedureCur.Note;
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				Procedure procedureSaved=ProcedureNotesApi.Append(this,ProcedureCur.ProcNum,textAppended.Text,procNoteSignature);
+				ProcedureCur.Note=procedureSaved.Note;
+				ProcedureCur.UserNum=procedureSaved.UserNum;
+				ProcedureCur.Signature=procedureSaved.Signature;
+				ProcedureCur.SigIsTopaz=procedureSaved.SigIsTopaz;
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ProcedureCalls.GetUserText(ex));
+				return;
+			}
+			DictationNote?.Saved(ProcedureCur.Note,noteOld);
 			DialogResult=DialogResult.OK;
 		}
 

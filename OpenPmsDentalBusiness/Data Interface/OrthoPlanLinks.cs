@@ -70,6 +70,7 @@ namespace OpenPmsDentalBusiness{
 				orthoPlanLink.OrthoPlanLinkNum=Meth.GetLong(MethodBase.GetCurrentMethod(),orthoPlanLink);
 				return orthoPlanLink.OrthoPlanLinkNum;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoPlanLinks.Insert");
 			return Crud.OrthoPlanLinkCrud.Insert(orthoPlanLink);
 		}
 		#endregion Insert
@@ -81,6 +82,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),newOrthoPlanLink,oldOrthoPlanLink);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoPlanLinks.Update");
 			Crud.OrthoPlanLinkCrud.Update(newOrthoPlanLink,oldOrthoPlanLink);
 		}
 		#endregion Update

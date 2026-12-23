@@ -40,7 +40,17 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			Procedures.Lock(date1,date2);
+			try {
+				Procedures.Lock(date1,date2);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
+			if(OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API wrote the log line
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			if(date1.AddDays(7) < date2) {
 				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Proc Lock Tool "+date1.ToShortDateString()+" - "+date2.ToShortDateString());
 			}

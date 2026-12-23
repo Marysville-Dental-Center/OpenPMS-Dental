@@ -1,0 +1,210 @@
+// MA-ROUTE-PROC (docs/specs/api-procedures.md, 4.3): the chart's entry with the procedures area saved through the OpenPMS API: the procedures of one click are
+// collected and sent in one request (createProcedures) at its end; one that needs more is opened in Edit Procedure before it is stored. The API dates the first
+// visit, attaches the plans, completes, estimates, and writes the log.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDental {
+	public partial class ControlChart {
+		///<summary>The procedures of the click being made that need no window, in their order, sent by ChartEntry_Send.</summary>
+		private List<Procedure> _listProceduresToEnter=new List<Procedure>();
+
+		///<summary>AddQuick: worked out now, stored at the end of the click.</summary>
+		private void ChartEntry_AddQuick(Procedure procedure,List<Fee> listFees) {
+			if(ChartEntry_SetFields(procedure,listFees,_procStatNew)) {
+				_listProceduresToEnter.Add(procedure);
+			}
+		}
+
+		///<summary>AddProcedure: opens Edit Procedure on it, which stores it at its Save. Cancel stores nothing.</summary>
+		private void ChartEntry_AddWithWindow(Procedure procedure,List<Fee> listFees) {
+			ProcStat procStat=ChartModules.IsToothSelectionValidForTxArea(procedure) || !_procStatNew.In(ProcStat.TP,ProcStat.C) ? _procStatNew : ProcStat.D;
+			if(!ChartEntry_SetFields(procedure,listFees,procStat)) {
+				return;
+			}
+			if(!ChartEntry_Send()) {//what the click entered before it, first
+				return;
+			}
+			ChartEntry_OpenWindow(procedure);
+		}
+
+		private void ChartEntry_OpenWindow(Procedure procedure) {
+			_listProceduresLingualClassV.Remove(procedure);
+			procedure.ProcStatus=_procStatNew;
+			ChartEntry.MakeUnsaved(procedure);
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,Pd.Patient.Copy(),Pd.Family,listToothInitials:Pd.ListToothInitials);
+			formProcEdit.IsNew=true;
+			formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+			formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
+			formProcEdit.ListTreatPlanNums=ChartEntry_GetTreatPlanNums();
+			if(formProcEdit.ShowDialog()==DialogResult.OK) {
+				ChartEntry_Entered(procedure);
+			}
+		}
+
+		private List<long> ChartEntry_GetTreatPlanNums() {
+			return gridTreatPlans.GetSelectedIndex()<0 ? new List<long>() : gridTreatPlans.SelectedIndices.Select(x => _listTreatPlans[x].TreatPlanNum).ToList();
+		}
+
+		///<summary>What AddProcHelper works out before it stores the procedure. False when it may not be entered (the user has been told).</summary>
+		private bool ChartEntry_SetFields(Procedure procedure,List<Fee> listFees,ProcStat procStat) {
+			Pd.FillIfNeeded(EnumPdTable.Procedure);
+			if(ProcedureCodes.AreAnyProcCodesHidden(procedure.CodeNum)) {
+				MessageBox.Show(this,Lan.g(this,"Cannot add procedure because it is in a hidden category")+$": {ProcedureCodes.GetProcCode(procedure.CodeNum).ProcCode}");
+				return false;
+			}
+			procedure.DateTP=textDate.Text=="" || !textDate.IsValid() ? DateTime.Today : PIn.Date(textDate.Text);
+			if(_procStatNew==ProcStat.C && procedure.DateTP.Date>DateTime.Today && !PrefC.GetBool(PrefName.FutureTransDatesAllowed)) {
+				MsgBox.Show(this,"Completed procedures cannot be set for future dates.");
+				return false;
+			}
+			long diagnosisNum=listDx.SelectedIndex==-1 ? 0 : listDx.GetSelected<Def>().DefNum;
+			long prognosisNum=comboPrognosis.SelectedIndex==0 ? 0 : comboPrognosis.GetSelectedDefNum();
+			return ChartModules.SetFieldsForEntry(procedure,listFees,Pd,procStat,GetPriorityNumForNew(),diagnosisNum,prognosisNum);
+		}
+
+		///<summary>Stores what the click collected, in one request. procButton: a button whose procedures make multi-visit groups when it is set so, with whether it has
+		///auto codes. False when it was refused or stopped: nothing of the request is stored, and the user has been told.</summary>
+		private bool ChartEntry_Send(ProcButton procButton=null,bool hasAutoCodes=false) {
+			List<Procedure> listProcedures=_listProceduresToEnter.FindAll(x => x.PatNum==Pd.PatNum);//none of another patient, should a click have failed on the way
+			_listProceduresToEnter=new List<Procedure>();
+			List<Procedure> listProceduresToEdit=new List<Procedure>();//of a code the practice requires, which the user did not take
+			bool isGroupedNow=false;
+			while(listProcedures.Count>0) {
+				//The groups go with the request when nothing of the click was stored by a window; else they are made afterwards, as the program does.
+				isGroupedNow=procButton!=null && procButton.IsMultiVisit && _listProceduresCharted.IsNullOrEmpty() && listProceduresToEdit.Count==0;
+				int entryDeclined=-1;
+				Func<ApiQuestion,string> funcAskOne=ProceduresQuestionL.For(Pd.Patient,x => listProcedures[x]);
+				Func<ApiQuestion,string> funcAsk=apiQuestion => {
+					string answer=funcAskOne(apiQuestion);
+					if(answer==null && apiQuestion.Code==ProcedureCalls.CodeAutoCode) {
+						entryDeclined=apiQuestion.Entry;
+					}
+					return answer;
+				};
+				try {
+					ProceduresArea.IsRouted();//throws when the API cannot be used
+					ProcedureSaves.Add(Pd.PatNum,listProcedures,ChartEntry_GetTreatPlanNums(),
+						isGroupedNow ? ChartEntry.GetMultiVisitGroups(listProcedures,hasAutoCodes,_toothChartRelay.SelectedTeeth) : null,false,funcAsk);
+					break;
+				}
+				catch(ApiConfirmDeclinedException) when(entryDeclined>=0 && entryDeclined<listProcedures.Count) {
+					listProceduresToEdit.Add(listProcedures[entryDeclined]);//as today: Edit Procedure opens on it, the others are entered
+					listProcedures.RemoveAt(entryDeclined);
+				}
+				catch(ApiException ex) {
+					ProceduresQuestionL.ShowRefusal(this,ex);
+					_listProceduresLingualClassV.Clear();
+					return false;
+				}
+			}
+			foreach(Procedure procedure in listProcedures) {
+				if(_listProceduresLingualClassV.Remove(procedure)) {
+					ProcLingualClassVs.Set(procedure.ProcNum,true);//LINGUAL-V: charted as L5; the API does not keep this table yet
+				}
+				ChartEntry_Entered(procedure);
+			}
+			listProceduresToEdit.ForEach(ChartEntry_OpenWindow);
+			if(procButton!=null && procButton.IsMultiVisit && !isGroupedNow && !_listProceduresCharted.IsNullOrEmpty()) {
+				List<Procedure> listCharted=_listProceduresCharted.FindAll(x => x.ProcStatus!=ProcStat.D);
+				foreach(List<int> listGroup in ChartEntry.GetMultiVisitGroups(listCharted,hasAutoCodes,_toothChartRelay.SelectedTeeth)) {
+					try {
+						ProcMultiVisits.CreateGroup(listGroup.Select(x => listCharted[x]).ToList());
+					}
+					catch(ApiException ex) {
+						ProceduresQuestionL.ShowRefusal(this,ex);
+						break;
+					}
+				}
+			}
+			return true;
+		}
+
+		///<summary>A procedure of the click is stored.</summary>
+		private void ChartEntry_Entered(Procedure procedure) {
+			Pd.ListProcedures.Add(procedure);
+			_listProceduresCharted?.Add(procedure);
+			PreAuthReminder_Queue(procedure);//26.1 carrier preauth reminder, in ControlChart.PreAuth.cs.
+		}
+
+		///<summary>Set Complete on an appointment (5.3): as the Appointments module completes one (owner, 2026-12-22), the question about completed procedures with another
+		///provider asked before anything is written.</summary>
+		private void CompleteAppointmentRouted(Appointment appointment) {
+			List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
+			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(appointment,listProcedures.FindAll(x => x.ProcStatus==ProcStat.C));
+			try {
+				List<string> listWarnings=Appointments.CompleteRouted(appointment,removeCompletedProcs);
+				if(listWarnings.Count>0) {
+					MessageBox.Show(this,string.Join("\r\n",listWarnings));
+				}
+			}
+			catch(ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
+			AutomationL.Trigger(EnumAutomationTrigger.ApptComplete,null,appointment.PatNum);
+			AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,listProcedures.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList(),appointment.PatNum);
+			ODEvent.Fire(ODEventType.AppointmentEdited,Appointments.GetOneApt(appointment.AptNum)??appointment);
+		}
+
+		///<summary>DeleteRows' procedures in one call. The API checks them again, all together, and skips those that may not go; the counts of the window grow by
+		///them.</summary>
+		private void DeleteProceduresRouted(List<Procedure> listProcedures,ref int countSkippedSecurity,ref int countSkippedC,ref int countSkippedAttached,
+			ref int countSkippedLinkedToOrthoCase,ref int countSkippedAttachedToPreauth)
+		{
+			if(listProcedures.Count==0) {
+				return;
+			}
+			ProceduresDeleted proceduresDeleted;
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				proceduresDeleted=ProcedureSaves.DeleteMany(listProcedures,"Chart");
+			}
+			catch(ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
+			List<string> listRefusals=new List<string>();
+			foreach(ProceduresDeletedSkippedItem proceduresDeletedSkippedItem in proceduresDeleted.Skipped) {
+				switch(proceduresDeletedSkippedItem.Reason) {
+					case "NotAllowed":
+						countSkippedSecurity++;
+						break;
+					case "Completed":
+						countSkippedC++;
+						break;
+					case "Payments":
+						countSkippedAttached++;
+						break;
+					case "OrthoCase":
+						countSkippedLinkedToOrthoCase++;
+						break;
+					case "Preauth":
+						countSkippedAttachedToPreauth++;
+						break;
+					default:
+						listRefusals.Add(proceduresDeletedSkippedItem.Detail);
+						break;
+				}
+			}
+			if(listRefusals.Count>0) {
+				MessageBox.Show(this,string.Join("\r\n",listRefusals.Distinct()));
+			}
+		}
+
+		///<summary>The API signals the billing list with each save of the area.</summary>
+		private static void SignalBillingList() {
+			if(!ProceduresArea.IsOn()) {
+				Signalods.SetInvalid(InvalidType.BillingList);
+			}
+		}
+	}
+}

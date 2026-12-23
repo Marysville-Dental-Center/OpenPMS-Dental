@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDentalBusiness.Speech.Charting {
@@ -160,7 +161,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					//The type only: a database message can quote what was said.
 					ODException.SwallowAnyException(() => Logger.WriteLine("Adding a dictated item to the chart failed: "+ex.GetType().Name,"Dictation"));
 					if(procedure==null || procedure.ProcNum==0) {
-						observationItems.SetSaveError(item.Id,ex is ODException ? ex.Message : Lans.g("Dictation","It could not be saved. Try again."));
+						observationItems.SetSaveError(item.Id,ex is ODException ? ProcedureCalls.GetTextShown(ex) : Lans.g("Dictation","It could not be saved. Try again."));
 						result.CountFailed++;
 						continue;
 					}
@@ -176,7 +177,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					MarkMissingToo(item,observationItems.PatNum,result);
 				}
 			}
-			if(result.ListProcNumsAdded.Count>0 || result.ListProcNumsSetComplete.Count>0) {
+			if(!ProceduresArea.IsOn() && (result.ListProcNumsAdded.Count>0 || result.ListProcNumsSetComplete.Count>0)) {
 				ODException.SwallowAnyException(() => Signalods.SetInvalid(InvalidType.BillingList));//what was saved is still to be told
 			}
 			return result;
@@ -278,7 +279,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				_listFees=Fees.GetListFromObjects(listProcedureCodes,null,//no proc, so medical code won't have changed
 					new List<long> { provNum },patientData.Patient.PriProv,patientData.Patient.SecProv,patientData.Patient.FeeSched,patientData.ListInsPlans,
 					new List<long> { patientData.Patient.ClinicNum },patientData.ListAppointments,_listSubstitutionLinks,discountPlanNum);
-				if(listProcedureCodes.Any(x => !ProcAddHelper.IsBrokenApptCode(x.ProcCode))) {
+				if(!ProceduresArea.IsOn() && listProcedureCodes.Any(x => !ProcAddHelper.IsBrokenApptCode(x.ProcCode))) {
 					Procedures.SetDateFirstVisit(DateTime.Today,1,patientData.Patient);
 				}
 			}
@@ -294,6 +295,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				if(note!="") {
 					procedure.UserNum=Security.CurUser.UserNum;
 				}
+				if(ProceduresArea.IsOn()) {
+					AddRouted(procedure,procStat,provNum,note,priorityNum,prognosisNum,listTreatPlanNums);
+					return;
+				}
 				List<ClaimProc> listClaimProcs=new List<ClaimProc>();
 				List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
 				if(!ChartModules.AddProcHelper(procedure,_listFees,_patientData,procStat,null,new List<TreatPlan>(),_listSubstitutionLinks,priorityNum,
@@ -302,6 +307,23 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					throw new ODException(Lans.g("Dictation","It could not be saved. Try again."));
 				}
 				ChartModules.AddProcSetCompleteHelper(procedure);
+			}
+
+			///<summary>MA-ROUTE-PROC: one item through the OpenPMS API, by itself, so that each line is saved or refused alone. An auto code's suggestion is not taken: the
+			///code is what was said, as in the program.</summary>
+			private void AddRouted(Procedure procedure,ProcStat procStat,long provNum,string note,long priorityNum,long prognosisNum,IReadOnlyList<long> listTreatPlanNums) {
+				if(!ChartModules.SetFieldsForEntry(procedure,_listFees,_patientData,procStat,priorityNum,diagnosisNum:0,prognosisNum:prognosisNum,provNum:provNum,note:note)) {
+					throw new ODException(Lans.g("Dictation","It could not be saved. Try again."));
+				}
+				try {
+					ProceduresArea.IsRouted();//throws when the API cannot be used
+					ProcedureSaves.Add(_patientData.PatNum,new List<Procedure> { procedure },listTreatPlanNums.ToList(),null,isFromTreatPlan:false,
+						x => x.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null);
+				}
+				catch(Api.ApiException ex) {
+					throw new ODException(ProcedureCalls.GetPlainText(ex),ex);
+				}
+				_patientData.ListProcedures.Add(procedure);
 			}
 		}
 	}

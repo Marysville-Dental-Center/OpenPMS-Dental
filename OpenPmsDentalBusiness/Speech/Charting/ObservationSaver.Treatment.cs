@@ -118,7 +118,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				//The type only: a database message can quote what was said.
 				ODException.SwallowAnyException(() => Logger.WriteLine("Setting a dictated procedure complete failed: "+ex.GetType().Name,"Dictation"));
 				if(!IsComplete(item.ProcNumPlanned)) {
-					error=ex is ODException ? ex.Message : Lans.g("Dictation","It could not be saved. Try again.");
+					error=ex is ODException ? Api.Procs.ProcedureCalls.GetTextShown(ex) : Lans.g("Dictation","It could not be saved. Try again.");
 					return false;
 				}
 				result.ListWarningTexts.Add(GetPlace(item)+": "+Lans.g("Dictation","set complete, but what follows it was not finished. Open the procedure and save it."));

@@ -95,6 +95,7 @@ namespace OpenPmsDentalBusiness{
 				orthoProcLink.OrthoProcLinkNum=Meth.GetLong(MethodBase.GetCurrentMethod(),orthoProcLink);
 				return orthoProcLink.OrthoProcLinkNum;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoProcLinks.Insert");
 			return Crud.OrthoProcLinkCrud.Insert(orthoProcLink);
 		}
 		#endregion Insert
@@ -106,6 +107,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),newOrthoProcLink,oldOrthoProcLink);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoProcLinks.Update");
 			Crud.OrthoProcLinkCrud.Update(newOrthoProcLink,oldOrthoProcLink);
 		}
 		#endregion Update
@@ -117,11 +119,13 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoProcLinkNum);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("OrthoProcLinks.Delete");
 			Crud.OrthoProcLinkCrud.Delete(orthoProcLinkNum);
 		}
 
 		///<summary>Deletes all ProcLinks in the provided list of OrthoProcLinkNums.</summary>
 		public static void DeleteMany(List<long> listOrthoProcLinkNums) {
+			Api.Procs.ProceduresArea.CheckDirect("OrthoProcLinks.DeleteMany");
 			if(listOrthoProcLinkNums.Count<=0) {
 				return;
 			}

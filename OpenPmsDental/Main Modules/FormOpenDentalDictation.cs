@@ -208,7 +208,10 @@ namespace OpenPmsDental {
 				}
 				List<Procedure> listProcedures=GroupNoteL.GetVisitProcedures(procedure,dictationProcedure.AptNum);
 				//With ProcGroupNoteDoesAggregate the notes move into the group note: not that of the procedure whose window is open, which holds its note.
-				listProcedures.Where(x => x.ProcNum==procedure.ProcNum).ToList().ForEach(x => x.Note="");
+				//MA-ROUTE-PROC: routed, the API empties the note of every procedure attached, so this one's goes into the group note too and is not lost.
+				if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {
+					listProcedures.Where(x => x.ProcNum==procedure.ProcNum).ToList().ForEach(x => x.Note="");
+				}
 				Procedure procedureGroup=GroupNoteL.Insert(procedure.PatNum,listProcedures,out List<ProcGroupItem> listProcGroupItems);
 				using FormProcGroup formProcGroup=new FormProcGroup();
 				formProcGroup.ProcedureGroup=procedureGroup;

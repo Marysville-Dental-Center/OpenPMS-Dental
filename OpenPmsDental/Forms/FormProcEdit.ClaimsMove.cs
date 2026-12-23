@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 		///back at save): the program saves them at once; with the claims area served they are the API's preview, saved by the close's recompute.
 		///</summary>
 		private static bool IsEstimateSavedWhileOpen() {
-			return !IsClaimsAreaServedNow();
+			return !IsClaimsAreaServedNow() && !OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn();
 		}
 
 		///<summary>CLAIMS-MOVE-13 (S11, F19): Do Not Bill to Ins on a stored row through updateClaimProc with Context ProcEditNoBillIns and NoBillIns

@@ -12,6 +12,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.HL7;
 using System.Windows.Interop;
 using OpenPmsDentalBusiness.Softphone;
@@ -1063,22 +1064,50 @@ namespace OpenPmsDental {
 			#endregion Provider Term Date Check
 			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(appointment,listProcedures.FindAll(x => x.ProcStatus==ProcStat.C));
 			ApptStatus apptStatusOld=appointment.AptStatus;
-			ODTuple<Appointment,List<Procedure>> result=Appointments.CompleteClick(appointment,listProcedures,removeCompletedProcs);
-			appointment=result.Item1;
-			listProcedures=result.Item2;
+			if(ProceduresArea.IsOn()) {
+				if(!CompleteRouted(ref appointment,removeCompletedProcs)) {
+					return;
+				}
+			}
+			else {
+				ODTuple<Appointment,List<Procedure>> result=Appointments.CompleteClick(appointment,listProcedures,removeCompletedProcs);
+				appointment=result.Item1;
+				listProcedures=result.Item2;
+			}
 			if(apptStatusOld!=ApptStatus.Complete && appointment.AptStatus==ApptStatus.Complete) {
 				AutomationL.Trigger(EnumAutomationTrigger.ApptComplete,null,appointment.PatNum);
 			}
 			if(appointment.AptStatus!=ApptStatus.PtNote) {
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,listProcedures.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList(),appointment.PatNum);
 			}
-			Procedures.AfterApptSetComplete(appointment.AptNum);//listProcedures were never updated: fetched from db
-			//Make sure dashboard still has latest info
-			StatementRunL.UpdateAging(this,new List<long> { patient.Guarantor });//SP-STMT: updateAccountAging through the OpenPMS API.
+			if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: else the sales tax, the aging and the signal are the API's
+				Procedures.AfterApptSetComplete(appointment.AptNum);//listProcedures were never updated: fetched from db
+				//Make sure dashboard still has latest info
+				StatementRunL.UpdateAging(this,new List<long> { patient.Guarantor });//SP-STMT: updateAccountAging through the OpenPMS API.
+			}
 			ModuleSelected(appointment.PatNum);
 			ODEvent.Fire(ODEventType.AppointmentEdited,appointment);
 			Plugins.HookAddCode(this,"ContrAppt.OnComplete_Click_end",appointment,_patient);
-			Signalods.SetInvalid(InvalidType.BillingList);
+			if(!ProceduresArea.IsOn()) {
+				Signalods.SetInvalid(InvalidType.BillingList);
+			}
+		}
+
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 5.3): the appointment set complete through the OpenPMS API, and read again. False when it was refused, which
+		///the user has been told.</summary>
+		private bool CompleteRouted(ref Appointment appointment,bool removeCompletedProcs) {
+			try {
+				List<string> listWarnings=Appointments.CompleteRouted(appointment,removeCompletedProcs);
+				if(listWarnings.Count>0) {
+					MessageBox.Show(this,string.Join("\r\n",listWarnings));
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return false;
+			}
+			appointment=Appointments.GetOneApt(appointment.AptNum)??appointment;
+			return true;
 		}
 
 		private void butDelete_Click(bool showPrompt) {

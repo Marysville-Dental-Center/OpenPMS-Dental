@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness {
 			foreach(Procedure proc in listProcsToUpdatePlaceOfService) {
 				Procedure oldProc=proc.Copy();
 				proc.PlaceService=ClaimCur.PlaceService;
-				Procedures.Update(proc,oldProc);
+				Procedures.UpdateFields(proc,oldProc);
 			}
 			if(doMakeSecLog) {
 				SecurityLogs.MakeLogEntry(permissionToLog,ClaimCur.PatNum,

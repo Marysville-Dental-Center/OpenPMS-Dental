@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Why a selected procedure is not deleted from the treatment plan.</summary>
@@ -116,6 +117,9 @@ namespace OpenPmsDentalBusiness {
 		///recalls. Nothing is deleted when the selection is refused as a whole (result.Refusal). The permission is checked silently; the window
 		///reports the skipped ones (GetSkippedMessage).</summary>
 		public static TpDeleteResult Delete(long patNum,List<long> listProcNums) {
+			if(ProceduresArea.IsOn()) {
+				return DeleteRouted(listProcNums);
+			}
 			TpDeleteResult result=new TpDeleteResult();
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums.Distinct().ToList(),false).FindAll(x => x.PatNum==patNum);
 			if(listProcedures.Count==0) {
@@ -163,6 +167,52 @@ namespace OpenPmsDentalBusiness {
 				Recalls.Synch(patNum);
 			}
 			return result;
+		}
+
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, W25): Delete through the OpenPMS API, which makes the checks, the deletes, the recalls and the log.
+		///</summary>
+		private static TpDeleteResult DeleteRouted(List<long> listProcNums) {
+			TpDeleteResult result=new TpDeleteResult();
+			if(listProcNums.Count==0) {
+				return result;
+			}
+			Api.ProceduresDeleted proceduresDeleted;
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				proceduresDeleted=ProcedureSaves.DeleteMany(listProcNums.Distinct().Select(x => new Procedure { ProcNum=x }).ToList(),"TreatmentPlan");
+			}
+			catch(Api.ApiException ex) {
+				result.Refusal=ProcedureCalls.GetUserText(ex);
+				return result;
+			}
+			result.ListProcNumsDeleted.AddRange(proceduresDeleted.Deleted);
+			foreach(Api.ProceduresDeletedSkippedItem proceduresDeletedSkippedItem in proceduresDeleted.Skipped) {
+				EnumTpDeleteSkip skip=GetSkip(proceduresDeletedSkippedItem.Reason);
+				result.DictSkipped.TryGetValue(skip,out int count);
+				result.DictSkipped[skip]=count+1;
+				if(skip==EnumTpDeleteSkip.Refused) {
+					result.ListRefusedMessages.Add(proceduresDeletedSkippedItem.Detail);
+				}
+			}
+			return result;
+		}
+
+		///<summary>The API's reason for a skipped procedure as this list's; one this build does not know is shown with its words.</summary>
+		private static EnumTpDeleteSkip GetSkip(string reason) {
+			switch(reason) {
+				case "Completed":
+					return EnumTpDeleteSkip.NotTreatmentPlanned;
+				case "OrthoCase":
+					return EnumTpDeleteSkip.OrthoCase;
+				case "NotAllowed":
+					return EnumTpDeleteSkip.Security;
+				case "Preauth":
+					return EnumTpDeleteSkip.Preauth;
+				case "Payments":
+					return EnumTpDeleteSkip.PaySplit;
+				default:
+					return EnumTpDeleteSkip.Refused;
+			}
 		}
 	}
 }

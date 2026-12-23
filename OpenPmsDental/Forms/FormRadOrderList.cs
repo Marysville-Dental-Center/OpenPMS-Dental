@@ -119,19 +119,34 @@ namespace OpenPmsDental {
 			}
 			List<Procedure> listProceduresSelected=new List<Procedure>();
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				Procedure procedure=(Procedure)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag;
-				listProceduresSelected.Add(procedure);
-				_listProceduresNonCpoe.Remove(procedure);
+				listProceduresSelected.Add((Procedure)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag);
 			}
-			Procedures.UpdateCpoeForProcs(listProceduresSelected.Select(x => x.ProcNum).Distinct().ToList(),true);
+			if(!Approve(listProceduresSelected)) {
+				return;
+			}
+			listProceduresSelected.ForEach(x => _listProceduresNonCpoe.Remove(x));
 			FillGrid();
+		}
+
+		///<summary>False when the OpenPMS API refused it, which the user has been told: they stay in the list.</summary>
+		private bool Approve(List<Procedure> listProcedures) {
+			try {
+				Procedures.UpdateCpoeForProcs(listProcedures.Select(x => x.ProcNum).Distinct().ToList(),true);
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return false;
+			}
 		}
 
 		private void butAll_Click(object sender,EventArgs e) {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Approve all radiology orders?")) {
 				return;
 			}
-			Procedures.UpdateCpoeForProcs(_listProceduresNonCpoe.Select(x => x.ProcNum).Distinct().ToList(),true);
+			if(!Approve(_listProceduresNonCpoe)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 			this.Close();
 		}
