@@ -273,6 +273,31 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - A deleted clearinghouse is no longer kept as the one for eligibility checks.
 - When a patient gets insurance, the discount plan's discounts are taken off the treatment plan.
 
+### Payments, deposits and payment plans
+
+([port note](../port-notes/BUGS-LEDGER.md))
+
+- **A card charge without an answer is no longer taken for a decline:** when PayConnect, PaySimple, X-Charge or Global Payments V1 gives no result, the amount stays on the payment, the note and the Audit
+  Trail say the processor, the amount and the reference number, and the program asks before the card is run again in that window. An approved PayConnect charge is stored on the payment at once.
+- **Closing a payment window after a card charge** voids the charge itself, whatever the note says; a void X-Charge refuses no longer makes a void payment, a void of another amount is stored with that
+  amount, and a voided refund is no longer deducted twice. PayConnect's window can't be closed on a charge its page has made.
+- **Voids stay out of old deposits:** a void or return of a payment that is deposited already goes on its own deposit, so the old one still adds up.
+- **CareCredit:** a payment whose result could not be read is kept when its window is closed.
+- **Deposits:** when an insurance payment is refused while a deposit is saved, saving again goes on with the same deposit instead of making a second one. A payment someone else changed or deleted
+  meanwhile stops the deposit before it is stored, and saving a deposit no longer undoes changes others made to its payments.
+- **Late charges count adjustments and whole payment plan charges:** with a 10% late charge, a statement with an adjustment of $40.00 and a plan charge of $35.00 ($30.00 principal, $5.00 interest) now
+  gets $7.50; before, the adjustment and part of the plan charge were left out. Earlier late charges are adjustments too: check **Exclude existing late charges** to leave them out.
+- **Recalculating a payment plan with a down payment** spreads what is left over the right number of payments: $1,000.00 in 10 payments with one paid leaves 9 of $100.00, not 8 of $112.50. Interest
+  that a recalculation adds is in whole cents.
+- **Payment plan printing:** printing before OK no longer adjusts the account twice, and printing an unsaved dynamic plan stores nothing. A new plan that is printed and then cancelled takes its
+  adjustments with it.
+- **Removing production from a dynamic plan** no longer deletes charges that are paid or belong to another plan, and is in the Audit Trail; a plan whose procedure was deleted no longer bills or holds back
+  the other procedures by the wrong status.
+- **Saved cards:** a card X-Charge refuses to delete stays; two cards with the same last four digits and month but another year are two cards.
+- **Audit Trail:** card tokens and patients' names are no longer written in payment and card lines; offsets of overcharged plans and voids of stored payments are.
+- **Overcharged Payment Plans report:** one plan whose procedure is no longer in the database doesn't stop it any more.
+- **Adjustment of $0:** no "Not authorized" message for users who may create adjustments.
+
 ### Time cards and accounting
 
 ([port note](../port-notes/BUGS-TIME.md))
