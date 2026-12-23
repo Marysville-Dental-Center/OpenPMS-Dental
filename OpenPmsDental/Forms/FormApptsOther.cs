@@ -404,15 +404,18 @@ namespace OpenPmsDental {
 				if(!AppointmentL.IsSpecialtyMismatchAllowed(_patient.PatNum,appointment.ClinicNum)) {
 					return;
 				}
-				if(!AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: else the window's save stores it
+				if(!AppointmentCalls.IsOn()) {
 					Appointments.Insert(appointment);
+				}
+				else if(!AppointmentL.TryStoreDraft(this,appointment)) {//MA-ROUTE-APPT: a draft while the window is open
+					return;
 				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			using FormApptEdit formApptEdit=AppointmentCalls.IsOn() ? new FormApptEdit(0,patient:_patient,appointmentNew:appointment) : new FormApptEdit(appointment.AptNum);
+			using FormApptEdit formApptEdit=AppointmentCalls.IsOn() ? AppointmentL.MakeEditOfNew(appointment,_patient) : new FormApptEdit(appointment.AptNum);
 			formApptEdit.IsNew=true;
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult!=DialogResult.OK) {

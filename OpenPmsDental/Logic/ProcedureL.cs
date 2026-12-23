@@ -79,6 +79,12 @@ namespace OpenPmsDental {
 		///<summary>Checks to see if the appointments provider has at least one mismatch provider on all the completed procedures attached to the appointment.
 		///If so, checks to see if the user has permission to edit a completed procedure. If the user does, then the user has the option to change the provider to match.</summary>
 		public static bool DoRemoveCompletedProcs(Appointment appointment,List<Procedure> listProceduresForAppt,bool checkForAllProcCompl=false) {
+			return DoRemoveCompletedProcs(appointment,listProceduresForAppt,out bool _,checkForAllProcCompl);
+		}
+
+		///<summary>isTold: the user was shown why the provider of the completed procedures stays.</summary>
+		public static bool DoRemoveCompletedProcs(Appointment appointment,List<Procedure> listProceduresForAppt,out bool isTold,bool checkForAllProcCompl=false) {
+			isTold=false;
 			if(listProceduresForAppt.Count==0) {
 				return false;
 			}
@@ -108,6 +114,7 @@ namespace OpenPmsDental {
 				{
 					MsgBox.Show("Procedures","The appointment provider does not match the provider on at least one procedure that is attached " 
 						+"to a claim.\r\nThe provider on the procedure(s) cannot be changed.");
+					isTold=true;
 					return true;
 				}
 			}
@@ -116,6 +123,7 @@ namespace OpenPmsDental {
 				MsgBox.Show("Procedures","The appointment provider does not match the provider on at least one completed procedure.\r\n"
 					+"The procedure provider cannot be changed to match the appointment provider because the paysplit provider would no longer match.  "
 					+"Any change to the provider on the completed procedure(s) or paysplit(s) will have to be made manually.");
+				isTold=true;
 				return true;//paysplits exist on one of the completed procedures. Per Nathan, don't change the provider. User will need to change manually.
 			}
 			for(int i=0;i<listProceduresCompletedWithDifferentProv.Count;i++) {
@@ -128,6 +136,7 @@ namespace OpenPmsDental {
 					MessageBox.Show(Lan.g("Procedures","The appointment provider does not match the provider on at least one completed procedure.")+"\r\n"
 						+Lans.g("Procedures","Not authorized for")+": "+GroupPermissions.GetDesc(permissions)+"\r\n"
 						+Lan.g("Procedures","Any change to the provider on the completed procedure(s) will have to be made manually."));
+					isTold=true;
 					return true;//user does not have permission to change the provider. Don't change provider.
 				}
 			}

@@ -64,6 +64,16 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public const string RepeatingCharge="RepeatingCharge";
 	}
 
+	///<summary>What became of the procedures of one click of the chart.</summary>
+	public sealed class ProceduresEntered {
+		public List<Procedure> Entered { get; }=new List<Procedure>();
+		///<summary>Of a code the practice requires, which the user did not take: Edit Procedure opens on them.</summary>
+		public List<Procedure> Declined { get; }=new List<Procedure>();
+		public List<(Procedure procedure,ApiException apiException)> Refused { get; }=new List<(Procedure,ApiException)>();
+		///<summary>The multi-visit groups were made with them.</summary>
+		public bool IsGrouped { get; internal set; }
+	}
+
 	public static class ProcedureSaves {
 		///<summary>The ProcNum of a new procedure while its Edit Procedure window is open: nothing is stored before its save, and no row has this number (0 has: a
 		///claim's totals, a payment on no procedure).</summary>
@@ -80,6 +90,11 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public static void Save(ProcedureSave procedureSave,Func<ApiQuestion,string?>? funcAsk) {
 			Procedure procedure=procedureSave.Procedure;
 			JsonObject jsonObjectChanges=GetChanges(procedure,procedureSave.ProcedureOld);
+			if(jsonObjectChanges.ContainsKey(nameof(Procedure.ProcStatus)) && procedure.ProcStatus==ProcStat.C) {
+				//The date in the window's box is the one it was completed on, also when it is the stored one: the API takes its own when none is sent.
+				ApiRowField apiRowField=ApiRowTables.Get<Procedure>().Fields.First(x => x.Column.Name==nameof(Procedure.ProcDate));
+				jsonObjectChanges[nameof(Procedure.ProcDate)]=ApiRowValues.ToSend(ApiRowTables.Get<Procedure>(),apiRowField,procedure);
+			}
 			SaveProcedureRequest saveProcedureRequest=new SaveProcedureRequest {
 				Note=procedureSave.Note,
 				ProcNoteNumSeen=procedureSave.ProcNoteNumSeen,
@@ -168,6 +183,38 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			AfterStatusesChanged(new List<(Procedure,ProcStat)> { (procedure,ProcStat.D) });
 		}
 
+		///<summary>Stores the new procedure of an open Edit Procedure window before its Save, for what needs its number (a referral, an estimate, an adjustment): as planned, until
+		///the Save says what it is. procedure gets its number and what the API alone fills in, and keeps everything else the window has. Returns it as stored, which the
+		///window's Save compares with. The window's Cancel deletes it again (CancelStored). No auto code is taken: that is asked at the Save.</summary>
+		public static Procedure StoreNew(Procedure procedure,List<long> listTreatPlanNums) {
+			Procedure procedureStored=procedure.Copy();
+			procedureStored.ProcStatus=ProcStat.TP;
+			procedureStored.Note="";
+			procedureStored.IsLocked=false;
+			JsonObject jsonObjectEntry=ToEntry(procedureStored);
+			jsonObjectEntry.Remove(nameof(Procedure.ProcFee));//the plan's fee; the window's goes with its Save
+			JsonObject body=new JsonObject { ["PatNum"]=procedure.PatNum,["Entries"]=new JsonArray(jsonObjectEntry) };
+			if(listTreatPlanNums.Count>0) {
+				body["TreatPlanNums"]=ToArray(listTreatPlanNums);
+			}
+			string operationId=ApiOperations.CreateProcedures.OperationId;
+			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(procedure,ApiOperations.CreateProcedures,body,
+				x => x.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null,isCreating:true);
+			TakeStored(procedureStored,GetItems(apiResponse.Value!,operationId,1)[0],operationId);
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<Procedure>().Fields.Where(x => !IsSent(x,ApiRowUse.Update))) {
+				FieldInfo fieldInfo=_arrayFields.First(x => x.Name==apiRowField.Column.Name);
+				fieldInfo.SetValue(procedure,fieldInfo.GetValue(procedureStored));
+			}
+			return procedureStored;
+		}
+
+		///<summary>Cancel in the window of a procedure that StoreNew stored: it is deleted, with its estimates.</summary>
+		public static void CancelStored(Procedure procedureStored) {
+			ProcedureCalls.Save<ApiEmpty>(procedureStored,ApiOperations.DeleteProcedure,null,null,ProcedureCalls.Path("ProcNum",procedureStored.ProcNum),
+				() => ReadStored(procedureStored.ProcNum).ETag);
+			RefreshMultiVisits();
+		}
+
 		///<summary>Edit Procedure's Delete: a procedure that is not locked, with every check and log of the window.</summary>
 		public static void Delete(Procedure procedure) {
 			ProcedureCalls.Save<ApiEmpty>(procedure,ApiOperations.DeleteProcedure,null,null,ProcedureCalls.Path("ProcNum",procedure.ProcNum),
@@ -217,6 +264,76 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				TakeStored(listProcedures[i],listItems[i],ApiOperations.CreateProcedures.OperationId);
 			}
 			AfterStatusesChanged(listProcedures.Select(x => (x,ProcStat.D)).ToList(),listMultiVisitGroups!=null && listMultiVisitGroups.Count>0);
+		}
+
+		///<summary>The procedures of one click of the chart, as the program enters them: one that is refused does not keep the others out. They go in one request; refused as a
+		///whole, each goes alone, so that the refusal is of the right one. funcGetGroups: the multi-visit groups of the procedures given, null for none; groups go only with
+		///the one request. funcAsk: puts a question about a procedure to the user, null for the answer to stop: a declined auto code leaves that procedure out. Throws when
+		///the one request got no answer; when the API goes away later, those not entered yet are among the refused.</summary>
+		public static ProceduresEntered EnterClick(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,Func<List<Procedure>,List<List<int>>?> funcGetGroups,
+			Func<ApiQuestion,Procedure,string?> funcAsk)
+		{
+			ProceduresEntered proceduresEntered=new ProceduresEntered();
+			List<Procedure> listLeft=listProcedures.ToList();
+			while(listLeft.Count>0) {
+				int entryDeclined=-1;
+				List<List<int>>? listGroups=proceduresEntered.Declined.Count==0 ? funcGetGroups(listLeft) : null;
+				try {
+					Add(patNum,listLeft,listTreatPlanNums,listGroups,null,apiQuestion => {
+						int entry=Math.Min(Math.Max(apiQuestion.Entry,0),listLeft.Count-1);
+						string? answer=funcAsk(apiQuestion,listLeft[entry]);
+						if(answer==null && apiQuestion.Code==ProcedureCalls.CodeAutoCode) {
+							entryDeclined=entry;
+						}
+						return answer;
+					});
+					proceduresEntered.Entered.AddRange(listLeft);
+					proceduresEntered.IsGrouped=listGroups!=null && listGroups.Count>0;
+					return proceduresEntered;
+				}
+				catch(SetupLists.ApiConfirmDeclinedException) when(entryDeclined>=0) {
+					proceduresEntered.Declined.Add(listLeft[entryDeclined]);
+					listLeft.RemoveAt(entryDeclined);
+				}
+				catch(ApiException ex) when(!(ex is SetupLists.ApiConfirmDeclinedException) && ex.Status>=400 && ex.Status<500 && ex.Status!=401 && ex.Status!=429) {
+					if(listLeft.Count==1) {
+						proceduresEntered.Refused.Add((listLeft[0],ex));
+						return proceduresEntered;
+					}
+					break;
+				}
+			}
+			for(int i=0;i<listLeft.Count;i++) {
+				Procedure procedure=listLeft[i];
+				try {
+					Add(patNum,new List<Procedure> { procedure },listTreatPlanNums,null,null,x => funcAsk(x,procedure));
+					proceduresEntered.Entered.Add(procedure);
+				}
+				catch(SetupLists.ApiConfirmDeclinedException ex) {
+					if(ex.Question?.Code==ProcedureCalls.CodeAutoCode || (ex.InnerException as ApiException)?.Question?.Code==ProcedureCalls.CodeAutoCode) {
+						proceduresEntered.Declined.Add(procedure);
+					}
+				}
+				catch(ApiException ex) {
+					proceduresEntered.Refused.Add((procedure,ex));
+					if(ex.Status==0 || ex.Status>=500 || ex.Status==401) {//away: neither can the others be entered
+						proceduresEntered.Refused.AddRange(listLeft.Skip(i+1).Select(x => (x,ex)));
+						break;
+					}
+				}
+			}
+			return proceduresEntered;
+		}
+
+		///<summary>The refusals of a click for the user: each reason once, with the procedures it is of, by code and tooth.</summary>
+		public static string GetTextRefused(List<(Procedure procedure,ApiException apiException)> listRefused) {
+			return string.Join("\r\n\r\n",listRefused.GroupBy(x => ProcedureCalls.GetUserText(x.apiException),StringComparer.Ordinal).Where(x => x.Key!="")
+				.Select(x => Lans.g("Procedures","Not entered:")+" "+string.Join(", ",x.Select(y => GetNameEntered(y.procedure)))+"\r\n"+x.Key));
+		}
+
+		private static string GetNameEntered(Procedure procedure) {
+			return ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false)
+				+(string.IsNullOrEmpty(procedure.ToothNum) ? "" : " #"+Tooth.Display(procedure.ToothNum)+(string.IsNullOrEmpty(procedure.Surf) ? "" : " "+procedure.Surf));
 		}
 
 		///<summary>Enters a procedure of which the caller sets only some fields, the API the others by its defaults; its ProcNum and columns are set to what is stored. The
@@ -364,8 +481,14 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>Deletes the rows selected in a module: source "Chart" or "TreatmentPlan". Those that may not go are skipped, with the reason. Throws when the
 		///whole is refused.</summary>
 		public static ProceduresDeleted DeleteMany(List<Procedure> listProcedures,string source) {
-			ProceduresDeleted proceduresDeleted=SaveMany<ProceduresDeleted>(listProcedures,ApiOperations.DeleteProcedures,
-				new JsonObject { ["ProcNums"]=ToNums(listProcedures),["Source"]=source },null).Value!;
+			ProceduresDeleted proceduresDeleted;
+			try {
+				proceduresDeleted=SaveMany<ProceduresDeleted>(listProcedures,ApiOperations.DeleteProcedures,
+					new JsonObject { ["ProcNums"]=ToNums(listProcedures),["Source"]=source },null,isGoneLeftOut:true).Value!;
+			}
+			catch(AllGoneException) {
+				return new ProceduresDeleted();//somebody deleted them all meanwhile, as the program finds nothing to do then
+			}
 			RefreshMultiVisits();
 			return proceduresDeleted;
 		}
@@ -386,14 +509,23 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		///<summary>Saves several procedures at once, each with the ETag it has just before (ETags): one that someone else changed since the caller read it, in its status, its
-		///code, its lock or what this save changes, refuses them all, and the refusal names it.</summary>
-		internal static ApiResponse<T> SaveMany<T>(List<Procedure> listProcedures,ApiOperation apiOperation,JsonObject body,Func<ApiQuestion,string?>? funcAsk)
+		///code, its lock or what this save changes, refuses them all, and the refusal names it. isGoneLeftOut: one that was deleted meanwhile is left out instead, for a
+		///delete; AllGoneException when that leaves none.</summary>
+		internal static ApiResponse<T> SaveMany<T>(List<Procedure> listProcedures,ApiOperation apiOperation,JsonObject body,Func<ApiQuestion,string?>? funcAsk,
+			bool isGoneLeftOut=false)
 			where T:class
 		{
 			Dictionary<long,Procedure> dictNamed=listProcedures.Where(x => x.CodeNum!=0).GroupBy(x => x.ProcNum).ToDictionary(x => x.Key,x => x.First());
 			try {
 				return ProcedureCalls.Save<T>(listProcedures,apiOperation,body,funcAsk,null,() => {
-					body["ETags"]=ReadETags(listProcedures,dictNamed,apiOperation,body);
+					body["ETags"]=ReadETags(listProcedures,dictNamed,apiOperation,body,out List<long> listProcNumsGone,isGoneLeftOut);
+					if(listProcNumsGone.Count>0) {
+						List<Procedure> listLeft=listProcedures.FindAll(x => !listProcNumsGone.Contains(x.ProcNum));
+						if(listLeft.Count==0) {
+							throw new AllGoneException();
+						}
+						body["ProcNums"]=ToNums(listLeft);
+					}
 					return "";
 				});
 			}
@@ -402,13 +534,20 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			}
 		}
 
+		///<summary>Every procedure of a delete was deleted by somebody else meanwhile.</summary>
+		private sealed class AllGoneException:Exception {
+		}
+
 		///<summary>The columns a save of several can change; the others are left as they are.</summary>
 		private static readonly string[] _arrayColumnsOfMany=new[] { nameof(Procedure.ProcDate),nameof(Procedure.ProvNum),nameof(Procedure.ClinicNum),
 			nameof(Procedure.PlaceService),nameof(Procedure.Prosthesis),nameof(Procedure.DateOriginalProsth) };
 
 		///<summary>Each procedure's ETag, by its number. A caller that has only the numbers (CodeNum 0) saw nothing to compare: what is read names them (dictNamed).</summary>
-		private static JsonObject ReadETags(List<Procedure> listProcedures,Dictionary<long,Procedure> dictNamed,ApiOperation apiOperation,JsonObject body) {
+		private static JsonObject ReadETags(List<Procedure> listProcedures,Dictionary<long,Procedure> dictNamed,ApiOperation apiOperation,JsonObject body,
+			out List<long> listProcNumsGone,bool isGoneLeftOut)
+		{
 			JsonObject jsonObject=new JsonObject();
+			listProcNumsGone=new List<long>();
 			List<Procedure> listChanged=new List<Procedure>();
 			JsonObject jsonObjectCompared=new JsonObject(_arrayColumnsOfMany.Where(body.ContainsKey).Select(x => new KeyValuePair<string,JsonNode?>(x,null)));
 			foreach(Procedure procedure in listProcedures) {
@@ -420,7 +559,18 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 					apiResponse=ReadStored(procedure.ProcNum);
 				}
 				catch(ApiException ex) when(ex.Status==404) {
-					listChanged.Add(procedure);//deleted meanwhile
+					if(isGoneLeftOut) {
+						listProcNumsGone.Add(procedure.ProcNum);
+					}
+					else {
+						listChanged.Add(procedure);//deleted meanwhile
+					}
+					continue;
+				}
+				if(isGoneLeftOut && ApiRowValues.FromAnswer(ApiRowTables.Get<Procedure>().Fields.First(x => x.Column.Name==nameof(Procedure.ProcStatus)),apiResponse.Value!,
+					ApiRowTables.Get<Procedure>().Get!.OperationId) is nameof(ProcStat.D))
+				{
+					listProcNumsGone.Add(procedure.ProcNum);//its row stays, deleted
 					continue;
 				}
 				if(procedure.CodeNum==0) {

@@ -25,8 +25,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			_textPlacement="";
-			formApptEdit.FuncIsPlaceFitted=x => !CanScheduleAppointmentTypeOnBlockoutType(x) || HasValidStartTime(x);
-			formApptEdit.FormClosed+=(sender,e) => _textPlacement=formApptEdit.TextPlacement;
+			bool isStartTaken=false;
+			formApptEdit.FuncIsPlaceFitted=x => {
+				isStartTaken=x.AptStatus==ApptStatus.Scheduled && CanScheduleAppointmentTypeOnBlockoutType(x) && !HasValidStartTime(x);
+				return !isStartTaken;
+			};
+			formApptEdit.FormClosed+=(sender,e) => _textPlacement=isStartTaken && formApptEdit.DialogResult==DialogResult.OK ? TEXT_START_TAKEN : formApptEdit.TextPlacement;
 		}
 
 		///<summary>Says what the save did with the appointment's place, and puts it on the pinboard when it could not stay there.</summary>
@@ -43,11 +47,15 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>A double click on the schedule for a patient just added: Edit Appointment opens on an appointment that is not stored, and its save stores it, with the
-		///patient's status when the operatory is for prospective patients.</summary>
+		///<summary>A double click on the schedule for a patient just added: the appointment has its time from now on (a draft), with the patient's status when the operatory is for
+		///prospective patients; Edit Appointment's Save enters it, its Cancel takes it back.</summary>
 		private void Routed_NewPatientAppt(Operatory operatory,DateTime dateTime,DateTime dateTimeAskedToArrive) {
 			Appointment appointment=Appointments.CreateNewAppointment(_patient,operatory,dateTime,dateTimeAskedToArrive,null,contrApptPanel.ListSchedules,isInserting:false);
-			using FormApptEdit formApptEdit=new FormApptEdit(0,patient:_patient,appointmentNew:appointment);
+			if(!AppointmentL.TryStoreDraft(this,appointment)) {
+				RefreshPeriod();
+				return;
+			}
+			using FormApptEdit formApptEdit=AppointmentL.MakeEditOfNew(appointment,_patient);
 			formApptEdit.IsNew=true;
 			formApptEdit.FuncIsPlaceFitted=x => true;
 			formApptEdit.ShowDialog();
@@ -90,7 +98,7 @@ namespace OpenPmsDental {
 		{
 			AppointmentBreak appointmentBreak=appointmentToBreak==null ? null : AppointmentL.GatherBreak(appointmentToBreak,patient,procedureCodeBroken,isBrokenMissed);
 			AppointmentPlacedResult appointmentPlacedResult=null;
-			if(!AppointmentL.TrySave(this,() => {
+			if(!AppointmentL.TrySaveBreak(this,appointmentBreak,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				appointmentPlacedResult=AppointmentSaves.Move(appointment,appointmentOld,isFromPinboard:false,appointmentBreak?.Broken,AppointmentL.Ask);
 			})) {

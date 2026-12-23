@@ -1026,6 +1026,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butReferral_Click(object sender,EventArgs e) {
+			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
+				return;
+			}
 			FrmReferralsPatient frmReferralsPatient=new FrmReferralsPatient();
 			frmReferralsPatient.PatNum=_procedure.PatNum;
 			frmReferralsPatient.ProcNum=_procedure.ProcNum;
@@ -1194,8 +1197,14 @@ namespace OpenPmsDental {
 		private void gridIns_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			ClaimProc claimProc=_listClaimProcs[e.Row];
 			if(ProceduresArea.IsOn() && claimProc.ClaimProcNum==0) {//MA-ROUTE-PROC: a row of the preview, which the save computes again
-				MsgBox.Show(this,"Save the procedure first, then open it again to edit its estimates.");
-				return;
+				if(SourceEntry==null && !Routed_TryStoreFirst()) {
+					return;
+				}
+				claimProc=_listClaimProcs.Find(x => x.ClaimProcNum!=0 && x.InsSubNum==claimProc.InsSubNum && x.PlanNum==claimProc.PlanNum);
+				if(claimProc==null) {
+					MsgBox.Show(this,"Save the procedure first, then open it again to edit its estimates.");
+					return;
+				}
 			}
 			//CLAIMS-MOVE-12 (F15): served, a row the preview made is edited in memory (it is saved by the close's recompute).
 			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,_procedure,_family,_patient,_listInsPlans,ListClaimProcHists,ref ListClaimProcHistsLoop,_listPatPlans,IsClaimProcWindowSaved(claimProc),_listInsSubs);
@@ -1240,6 +1249,9 @@ namespace OpenPmsDental {
 			}
 			InsPlan insPlan=formInsPlanSelect.InsPlanSelected;
 			InsSub insSub=formInsPlanSelect.InsSubSelected;
+			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
+				return;
+			}
 			//CLAIMS-MOVE-11 (G27): with the claims area served, the row (or the plan's row the procedure had) through createClaimProcEstimate, with the
 			//window's procedure and the typed fee; the Claim Procedure window then opens on it as below, and its Cancel goes through deleteClaimProc.
 			bool isServed=IsClaimsAreaServedNow();
@@ -1418,6 +1430,9 @@ namespace OpenPmsDental {
 					+"Is this an adjustment applied by the office?\r\n\r\n"
 					+"Yes - this is an adjustment applied by the office\r\n\r\n"
 					+"No - this adjustment is the result of a payment received from TSI"));
+			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
+				return;
+			}
 			Adjustment adjustment=new Adjustment();
 			adjustment.PatNum=_patient.PatNum;
 			adjustment.ProvNum=comboProv.GetSelectedProvNum();
@@ -1474,6 +1489,9 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Cannot create a negative adjustment exceeding the remaining amount on the procedure.","Overpaid Procedure Warning");
 					return;
 				}
+			}
+			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
+				return;
 			}
 			formAdjustmentPicker.AdjustmentSelected.ProcNum=_procedure.ProcNum;
 			formAdjustmentPicker.AdjustmentSelected.ProcDate=_procedure.ProcDate;
@@ -1947,6 +1965,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
+			NoBillIns_Keep();//what Cancel puts back, FormProcEdit.NoBillIns.cs
 			bool? isNoBillInsOld=Procedures.GetNoBillInsState(_listClaimProcs);//The box before this click.
 			for(int i=0;i<_listClaimProcs.Count;i++) {
 				if(!_listClaimProcs[i].Status.In(ClaimProcStatus.Estimate,ClaimProcStatus.CapClaim,ClaimProcStatus.CapEstimate)) {
@@ -2974,6 +2993,9 @@ namespace OpenPmsDental {
 				for(int i = 0;i<_listAdjustments.Count;++i) {
 					Adjustments.Delete(_listAdjustments[i]);
 				}
+			}
+			else {
+				NoBillIns_Restore();
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 		}

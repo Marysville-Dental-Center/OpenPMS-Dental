@@ -73,48 +73,36 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Stores what the click collected, in one request. procButton: a button whose procedures make multi-visit groups when it is set so, with whether it has
-		///auto codes. False when it was refused or stopped: nothing of the request is stored, and the user has been told.</summary>
+		///auto codes. One that is refused does not keep the others out: the user is told which, and why. False when nothing could be sent.</summary>
 		private bool ChartEntry_Send(ProcButton procButton=null,bool hasAutoCodes=false) {
 			List<Procedure> listProcedures=_listProceduresToEnter.FindAll(x => x.PatNum==Pd.PatNum);//none of another patient, should a click have failed on the way
 			_listProceduresToEnter=new List<Procedure>();
-			List<Procedure> listProceduresToEdit=new List<Procedure>();//of a code the practice requires, which the user did not take
-			bool isGroupedNow=false;
-			while(listProcedures.Count>0) {
+			ProceduresEntered proceduresEntered;
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
 				//The groups go with the request when nothing of the click was stored by a window; else they are made afterwards, as the program does.
-				isGroupedNow=procButton!=null && procButton.IsMultiVisit && _listProceduresCharted.IsNullOrEmpty() && listProceduresToEdit.Count==0;
-				int entryDeclined=-1;
-				Func<ApiQuestion,string> funcAskOne=ProceduresQuestionL.For(Pd.Patient,x => listProcedures[x]);
-				Func<ApiQuestion,string> funcAsk=apiQuestion => {
-					string answer=funcAskOne(apiQuestion);
-					if(answer==null && apiQuestion.Code==ProcedureCalls.CodeAutoCode) {
-						entryDeclined=apiQuestion.Entry;
-					}
-					return answer;
-				};
-				try {
-					ProceduresArea.IsRouted();//throws when the API cannot be used
-					ProcedureSaves.Add(Pd.PatNum,listProcedures,ChartEntry_GetTreatPlanNums(),
-						isGroupedNow ? ChartEntry.GetMultiVisitGroups(listProcedures,hasAutoCodes,_toothChartRelay.SelectedTeeth) : null,null,funcAsk);
-					break;
-				}
-				catch(ApiConfirmDeclinedException) when(entryDeclined>=0 && entryDeclined<listProcedures.Count) {
-					listProceduresToEdit.Add(listProcedures[entryDeclined]);//as today: Edit Procedure opens on it, the others are entered
-					listProcedures.RemoveAt(entryDeclined);
-				}
-				catch(ApiException ex) {
-					ProceduresQuestionL.ShowRefusal(this,ex);
-					_listProceduresLingualClassV.Clear();
-					return false;
-				}
+				proceduresEntered=ProcedureSaves.EnterClick(Pd.PatNum,listProcedures,ChartEntry_GetTreatPlanNums(),
+					x => procButton!=null && procButton.IsMultiVisit && _listProceduresCharted.IsNullOrEmpty() ? ChartEntry.GetMultiVisitGroups(x,hasAutoCodes,_toothChartRelay.SelectedTeeth) : null,
+					(apiQuestion,procedure) => ProceduresQuestionL.For(Pd.Patient,x => procedure)(apiQuestion));
 			}
-			foreach(Procedure procedure in listProcedures) {
+			catch(ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				_listProceduresLingualClassV.Clear();
+				return false;
+			}
+			foreach(Procedure procedure in proceduresEntered.Entered) {
 				if(_listProceduresLingualClassV.Remove(procedure)) {
 					ProcLingualClassVs.Set(procedure.ProcNum,true);//LINGUAL-V: charted as L5; the API does not keep this table yet
 				}
 				ChartEntry_Entered(procedure);
 			}
-			listProceduresToEdit.ForEach(ChartEntry_OpenWindow);
-			if(procButton!=null && procButton.IsMultiVisit && !isGroupedNow && !_listProceduresCharted.IsNullOrEmpty()) {
+			proceduresEntered.Refused.ForEach(x => _listProceduresLingualClassV.Remove(x.procedure));
+			string textRefused=ProcedureSaves.GetTextRefused(proceduresEntered.Refused);
+			if(textRefused!="") {
+				MessageBox.Show(this,textRefused);
+			}
+			proceduresEntered.Declined.ForEach(ChartEntry_OpenWindow);//of a code the practice requires, which the user did not take: as today, Edit Procedure opens on it
+			if(procButton!=null && procButton.IsMultiVisit && !proceduresEntered.IsGrouped && !_listProceduresCharted.IsNullOrEmpty()) {
 				List<Procedure> listCharted=_listProceduresCharted.FindAll(x => x.ProcStatus!=ProcStat.D);
 				foreach(List<int> listGroup in ChartEntry.GetMultiVisitGroups(listCharted,hasAutoCodes,_toothChartRelay.SelectedTeeth)) {
 					try {
@@ -140,9 +128,9 @@ namespace OpenPmsDental {
 		///provider asked before anything is written.</summary>
 		private void CompleteAppointmentRouted(Appointment appointment) {
 			List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
-			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(appointment,listProcedures.FindAll(x => x.ProcStatus==ProcStat.C));
+			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(appointment,listProcedures.FindAll(x => x.ProcStatus==ProcStat.C),out bool isProviderTold);
 			try {
-				List<string> listWarnings=Appointments.CompleteRouted(appointment,removeCompletedProcs);
+				List<string> listWarnings=AppointmentAnswer.GetWarningsUntold(Appointments.CompleteRouted(appointment,removeCompletedProcs),isProviderTold);
 				if(listWarnings.Count>0) {
 					MessageBox.Show(this,string.Join("\r\n",listWarnings));
 				}

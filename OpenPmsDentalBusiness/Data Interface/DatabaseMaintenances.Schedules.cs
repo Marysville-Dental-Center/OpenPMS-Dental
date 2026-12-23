@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(SchedulesDeleteDuplicateBlockouts),verbose);
+			}
 			string log="";
 			switch(dbmMode) {
 				case DbmMode.Check:

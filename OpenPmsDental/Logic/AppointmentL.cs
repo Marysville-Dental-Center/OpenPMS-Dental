@@ -436,12 +436,15 @@ namespace OpenPmsDental{
 			appointment.Pattern=Appointments.CalculatePattern(patient,appointment.ProvNum,appointment.ProvHyg,listProcs);
 			appointment.TimeLocked=PrefC.GetBool(PrefName.AppointmentTimeIsLocked);
 			appointment.ItemOrderPlanned=itemOrder;
-			bool isRouted=AppointmentCalls.IsOn();//MA-ROUTE-APPT: nothing is stored before the window's save, which also sets the hygienist and the patient's mark
+			bool isRouted=AppointmentCalls.IsOn();//MA-ROUTE-APPT: a draft while the window is open; its save also sets the hygienist and the patient's mark
 			if(!isRouted) {
 				Appointments.Insert(appointment);
 			}
-			using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listPreSelectedProcNums,patient:isRouted ? patient : null,
-				appointmentNew:isRouted ? appointment : null);
+			else if(!TryStoreDraft(null,appointment)) {
+				return PlannedApptStatus.Failure;
+			}
+			using FormApptEdit formApptEdit=isRouted ? MakeEditOfNew(appointment,patient,listPreSelectedProcNums)
+				: new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listPreSelectedProcNums,patient:null,appointmentNew:null);
 			formApptEdit.IsNew=true;
 			formApptEdit.IsOpenAtScheduling=isOpenAtScheduling;
 			actionPrepare?.Invoke(formApptEdit,appointment);

@@ -130,6 +130,29 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				x => listRecolored.Contains(x) ? new JsonObject { ["UpdateFutureAppointmentColor"]=true } : null);
 		}
 
+		///<summary>Combine Operatories: every appointment of opNumsMerged goes to opNumInto, and they are hidden. isMoveAgreed: the user agreed that appointments move. Throws
+		///ApiException when it is refused, for appointments in each other's way among others: nothing was changed then.</summary>
+		public static void MergeOperatories(long opNumInto,IReadOnlyCollection<long> opNumsMerged,bool isMoveAgreed,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=new JsonObject { ["OperatoryNumInto"]=opNumInto,["OperatoryNums"]=AppointmentCalls.ToArray(opNumsMerged.Where(x => x>0 && x!=opNumInto).Distinct()) };
+			if(isMoveAgreed) {
+				body["Answers"]=new JsonObject { [AppointmentAnswer.AppointmentsMoved]=AppointmentAnswer.Yes };
+			}
+			AppointmentCalls.Save<JsonObject>(new object(),AppointmentOperations.MergeOperatories,body,funcAsk,what:"operatory",timeout:_timeoutTool);
+		}
+
+		///<summary>Update Provs on Future Appts, which the user agreed to: the appointments of the operatory from today on take the providers of its schedule. Returns how many
+		///could not be updated.</summary>
+		public static int UpdateProviders(long operatoryNum) {
+			ApiOperation apiOperation=AppointmentOperations.UpdateOperatoryAppointmentProviders;
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(new object(),apiOperation,
+				new JsonObject { ["Answers"]=new JsonObject { [AppointmentAnswer.UpdateProviders]=AppointmentAnswer.Yes } },null,
+				AppointmentCalls.Path("OperatoryNum",operatoryNum),what:"operatory",timeout:_timeoutTool).Value!;
+			return AppointmentCalls.GetNums(jsonObject,"AptNumsSkipped",apiOperation.OperationId).Count;
+		}
+
+		///<summary>The tools answer once they are done.</summary>
+		private static readonly TimeSpan _timeoutTool=TimeSpan.FromMinutes(30);
+
 		public static ApiRowAdapter<AppointmentRule> Rules => new ApiRowAdapter<AppointmentRule>(ApiRowTables.Get<AppointmentRule>(),SetupListCalls.GetSession);
 		#endregion Lists saved whole
 	}

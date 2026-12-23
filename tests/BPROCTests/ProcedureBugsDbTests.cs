@@ -97,6 +97,43 @@ namespace BPROCTests {
 			WindowRig.Call(formProcEdit,"comboProcStatus_SelectionChangeCommitted");
 		}
 
+		///<summary>PARITY (docs/port-notes/MA-ROUTE-PROC.md, 9): Do Not Bill to Ins is saved as it is clicked, and Cancel puts it back: the procedure's mark, its estimate and what
+		///insurance is to pay.</summary>
+		[TestMethod]
+		public void EditProcedure_DoNotBillToIns_ThenCancel_IsAsItWas() {
+			Patient patient=NewPatient("NoBill");
+			InsuranceInfo insuranceInfo=InsuranceT.AddInsurance(patient,"Example Carrier");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7309",ProcStat.TP,"",100,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+			BenefitT.CreatePercentForProc(insuranceInfo.PriInsPlan.PlanNum,procedure.CodeNum,80);
+			ProcedureT.ComputeEstimates(patient,insuranceInfo.ListPatPlans,insuranceInfo.ListInsPlans,insuranceInfo.ListInsSubs,
+				Benefits.Refresh(insuranceInfo.ListPatPlans,insuranceInfo.ListInsSubs));
+			Assert.AreEqual(80,ClaimProcs.RefreshForProc(procedure.ProcNum).Single().InsEstTotal);
+			void Click(OpenPmsDental.FormProcEdit formProcEdit) {
+				dynamic checkNoBillIns=WindowRig.Get<object>(formProcEdit,"checkNoBillIns");
+				checkNoBillIns.CheckState=System.Windows.Forms.CheckState.Checked;
+				WindowRig.Call(formProcEdit,"checkNoBillIns_Click");
+				Assert.IsTrue(ClaimProcs.RefreshForProc(procedure.ProcNum).Single().NoBillIns,"Saved as it is clicked.");
+			}
+			EditProcedure(patient,procedure,formProcEdit => {
+				Click(formProcEdit);
+				formProcEdit.DialogResult=System.Windows.Forms.DialogResult.Cancel;
+				WindowRig.CallWith(formProcEdit,"FormProcEdit_FormClosing",new System.Windows.Forms.FormClosingEventArgs(System.Windows.Forms.CloseReason.UserClosing,false));
+			});
+			ClaimProc claimProc=ClaimProcs.RefreshForProc(procedure.ProcNum).Single();
+			Assert.IsFalse(claimProc.NoBillIns);
+			Assert.AreEqual(80,claimProc.InsEstTotal);
+			Assert.IsFalse(Procedures.GetOneProc(procedure.ProcNum,false).NoBillIns);
+			List<string> listLogs=GetLogs(patient.PatNum).Where(x => x.LogText.Contains("Do Not Bill to Ins")).OrderBy(x => x.SecurityLogNum).Select(x => x.LogText).ToList();
+			Assert.AreEqual(2,listLogs.Count);
+			StringAssert.Contains(listLogs[1],"changed from checked to unchecked (the window was cancelled)");
+			EditProcedure(patient,procedure,formProcEdit => {
+				Click(formProcEdit);
+				formProcEdit.DialogResult=System.Windows.Forms.DialogResult.OK;
+				WindowRig.CallWith(formProcEdit,"FormProcEdit_FormClosing",new System.Windows.Forms.FormClosingEventArgs(System.Windows.Forms.CloseReason.UserClosing,false));
+			});
+			Assert.IsTrue(Procedures.GetOneProc(procedure.ProcNum,false).NoBillIns,"Saved, it stays.");
+		}
+
 		///<summary>Procedures 4: Complete is picked and the window is cancelled, then saved.</summary>
 		[TestMethod]
 		public void EditProcedure_PickComplete_SetsTheFirstVisitOnlyWhenSaved() {

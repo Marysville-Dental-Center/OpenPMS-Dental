@@ -85,7 +85,7 @@ namespace OpenPmsApi.Tests {
 			ProcNoteSignature procNoteSignature=new ProcNoteSignature { BoxWidth=362,BoxHeight=79,
 				Strokes=new List<List<List<decimal>>> { new List<List<decimal>> { new List<decimal> { 1,2 } } } };
 			ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld) { Note="Two carpules.",ProcNoteNumSeen=0,Signature=procNoteSignature },null);
-			AssertJson("{'Note':'Two carpules.','ProcNoteNumSeen':0,'Signature':{'BoxHeight':79,'BoxWidth':362,'Strokes':[[[1,2]]]},'Procedure':{'ProcStatus':'C'}}",_kit.GetBody());
+			AssertJson("{'Note':'Two carpules.','ProcNoteNumSeen':0,'Signature':{'BoxHeight':79,'BoxWidth':362,'Strokes':[[[1,2]]]},'Procedure':{'ProcStatus':'C','ProcDate':'2026-12-01'}}",_kit.GetBody());
 			CollectionAssert.AreEqual(new List<long> { 41 },_kit.ListProcNumsCompleted);
 			Assert.AreEqual(1,_kit.CountMultiVisitsRefreshed);
 			Assert.AreEqual(new DateTime(2026,12,22),procedure.DateComplete);

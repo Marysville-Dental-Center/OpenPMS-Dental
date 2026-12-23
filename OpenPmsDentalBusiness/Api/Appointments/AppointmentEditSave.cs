@@ -81,6 +81,23 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return AppointmentSaves.SavePlaced(appointment,apiOperation,body,funcAsk,null,funcReadETag,appointment,isCreating:appointmentStored==null);
 		}
 
+		///<summary>Stores a new appointment as its window opens, as the program does, so that its time is taken from then on: a draft, without an entry in the Audit Trail. Cancel
+		///takes it back (CancelNew), Save enters it. funcAsk: the questions of a new appointment there, the patient's prospective status. False when the API does not take it as it
+		///is yet, for a missing procedure or a specialty among others: the window's own Save checks those, and stores it then. Throws when the API cannot be used, or the user may
+		///not make appointments.</summary>
+		public static bool StoreDraft(Appointment appointment,Func<ApiQuestion,string?>? funcAsk) {
+			AppointmentEditSave appointmentEditSave=new AppointmentEditSave(appointment,null) { IsDraft=true };
+			appointmentEditSave.Answers[AppointmentAnswer.Specialty]=AppointmentAnswer.Yes;//the window asks it, at its Save
+			try {
+				Save(appointmentEditSave,funcAsk);
+				return true;
+			}
+			catch(ApiException ex) when((ex.Status==409 || ex.Status==422) && !(ex is SetupLists.ApiConfirmDeclinedException)) {
+				ApiLog.Write("MA-ROUTE-APPT: a new appointment does not hold its time while its window is open: "+ex.ToLogLine());
+				return false;
+			}
+		}
+
 		///<summary>Takes back a new appointment that a draft save stored.</summary>
 		public static void CancelNew(long aptNum) {
 			AppointmentCalls.Save<ApiEmpty>(new object(),ApiOperations.CancelNewAppointment,null,null,AppointmentCalls.Path("AptNum",aptNum));

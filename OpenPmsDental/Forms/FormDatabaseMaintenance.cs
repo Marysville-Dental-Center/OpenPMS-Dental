@@ -929,7 +929,6 @@ namespace OpenPmsDental {
 		private string RunMethod(MethodInfo methodInfo,List<object> listObjectsParameters,DbmMode dbmModeCur) {
 			string strResult="";
 			try {
-				using IDisposable keptDirectAppts=OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: the maintenance checks are not served before the area's second round
 				strResult=(string)methodInfo.Invoke(null,listObjectsParameters.ToArray());
 				DbmMethodAttr dbmMethodAttr = (DbmMethodAttr)Attribute.GetCustomAttribute(methodInfo,typeof(DbmMethodAttr));
 				if(dbmMethodAttr?.HasWarningMessage==true && strResult.Contains("$#$")) {

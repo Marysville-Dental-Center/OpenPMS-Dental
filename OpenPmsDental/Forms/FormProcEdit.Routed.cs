@@ -46,10 +46,53 @@ namespace OpenPmsDental {
 				return;
 			}
 			ComputeEstimatesPreview(isInitialEntry:true);
-			butReferral.Enabled=false;
-			butAddEstimate.Enabled=false;
-			butAddAdjust.Enabled=false;
-			butAddExistAdj.Enabled=false;
+			if(SourceEntry!=null) {//the account's own entry shows this window only when its save was refused: it is stored by its Save, under its own rules
+				butReferral.Enabled=false;
+				butAddEstimate.Enabled=false;
+				butAddAdjust.Enabled=false;
+				butAddExistAdj.Enabled=false;
+			}
+		}
+
+		///<summary>The procedure as the first of these buttons stored it, before the window's Save; null when none was used.</summary>
+		private Procedure _procedureStoredFirst;
+
+		///<summary>Referral, Add Estimate, Add Adjustment, Add Existing Adj and an estimate's own window need the number of the procedure, which the program's new procedure has from
+		///the start. Here it is stored when the first of them is used: as planned until Save, and Cancel deletes it with what was added. False when it was refused, which the user
+		///has been told.</summary>
+		private bool Routed_TryStoreFirst() {
+			if(!ProceduresArea.IsOn() || !IsUnsaved) {
+				return true;
+			}
+			Procedure procedureStored=null;
+			if(!ProceduresQuestionL.TrySave(this,() => {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				procedureStored=ProcedureSaves.StoreNew(_procedure,ListTreatPlanNums);
+			})) {
+				return false;
+			}
+			_procedureStoredFirst=procedureStored.Copy();
+			_procedureOld=procedureStored;//what the Save compares with
+			List<OpenPmsDentalBusiness.ClaimProc> listClaimProcsPreview=_listClaimProcs;
+			_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+			foreach(OpenPmsDentalBusiness.ClaimProc claimProc in _listClaimProcs) {//Do Not Bill to Ins, as it was clicked, goes with the Save
+				claimProc.NoBillIns=listClaimProcsPreview.Find(x => x.InsSubNum==claimProc.InsSubNum && x.PlanNum==claimProc.PlanNum)?.NoBillIns??claimProc.NoBillIns;
+			}
+			ComputeEstimatesPreview(isInitialEntry:false);
+			return true;
+		}
+
+		///<summary>Cancel after Routed_TryStoreFirst: as the program's Cancel of a new procedure, the adjustments on it go, then the procedure with its estimates and referrals.</summary>
+		private void CancelStoredFirst() {
+			if(!ProceduresQuestionL.TrySave(this,() => {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				foreach(Adjustment adjustment in Adjustments.GetForProcs(new List<long> { _procedureStoredFirst.ProcNum })) {
+					Adjustments.Delete(adjustment);
+				}
+				ProcedureSaves.CancelStored(_procedureStoredFirst);
+			})) {
+				MsgBox.Show(this,"The new procedure could not be taken back. Delete it in the Chart.");
+			}
 		}
 
 		private string GetCanadaLabFees() {
@@ -244,6 +287,10 @@ namespace OpenPmsDental {
 
 		///<summary>The window closes without a save: nothing is written, but the mark that a provider saw the procedure.</summary>
 		private void ClosedRouted() {
+			if(DialogResult!=DialogResult.OK && _procedureStoredFirst!=null) {
+				CancelStoredFirst();
+				return;
+			}
 			if(DialogResult!=DialogResult.OK && !IsUnsaved && Userods.IsUserCpoe(_Userod) && !_procedureOld.IsCpoe) {
 				try {
 					ProcedureSaves.MarkCpoeInBackground(_procedure.ProcNum,_apiSigners.HandOver());//of the provider the window was changed to

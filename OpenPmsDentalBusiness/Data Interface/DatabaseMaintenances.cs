@@ -978,6 +978,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(AppointmentsEndingOnDifferentDay),verbose);
+			}
 			//This pulls appointments that extend past the end of the day. CHAR_LENGTH(Pattern)-1 as if the appointment goes to midnight, it does
 			//not need to be fixed.
 			string command="SELECT AptNum FROM appointment WHERE DATE(AptDateTime) != DATE(AptDateTime + INTERVAL (CHAR_LENGTH(Pattern)-1)*5 MINUTE)";
@@ -1010,6 +1013,9 @@ namespace OpenPmsDentalBusiness {
 		public static string AppointmentsNoPattern(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(AppointmentsNoPattern),verbose);
 			}
 			string command=@"SELECT AptNum FROM appointment WHERE Pattern=''";
 			DataTable table=Db.GetTable(command);
@@ -1125,6 +1131,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(AppointmentsNoDateOrProcs),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -1210,6 +1219,9 @@ namespace OpenPmsDentalBusiness {
 		public static string AppointmentPlannedDuplicateItemOrderPlanned(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(AppointmentPlannedDuplicateItemOrderPlanned),verbose);
 			}
 			string log="";
 			string command;
@@ -6206,6 +6218,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(LabCaseWithInvalidLaboratory),verbose);
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
@@ -6246,6 +6261,9 @@ namespace OpenPmsDentalBusiness {
 		public static string LaboratoryWithInvalidSlip(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(LaboratoryWithInvalidSlip),verbose);
 			}
 			string log="";
 			string command;
@@ -6400,6 +6418,9 @@ namespace OpenPmsDentalBusiness {
 		public static string OperatoryInvalidReference(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(OperatoryInvalidReference),verbose);
 			}
 			//Get distinct operatory nums that have been orphaned from appointment, scheduleop, and apptviewitems.  
 			//We use a UNION instead of UNION ALL because we want MySQL or Oracle to group duplicate OpNums together.
@@ -9700,6 +9721,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(ProviderHiddenOnAppointmentView),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -10181,6 +10205,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(ScheduleOpsInvalidScheduleNum),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -10207,6 +10234,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(SchedulesBlockoutStopBeforeStart),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -10232,6 +10262,9 @@ namespace OpenPmsDentalBusiness {
 		public static string SchedulesDeleteHiddenProviders(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(SchedulesDeleteHiddenProviders),verbose);
 			}
 			string log="";
 			string command;
@@ -10263,6 +10296,9 @@ namespace OpenPmsDentalBusiness {
 		public static string SchedulesDeleteShort(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(SchedulesDeleteShort),verbose);
 			}
 			string log="";
 			string command=@"SELECT schedule.ScheduleNum
@@ -10297,6 +10333,9 @@ namespace OpenPmsDentalBusiness {
 		public static string SchedulesDeleteProvClosed(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(SchedulesDeleteProvClosed),verbose);
 			}
 			string log="";
 			string command;
@@ -11112,6 +11151,9 @@ namespace OpenPmsDentalBusiness {
 		public static string UnscheduledApptsWithInvalidOpNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.AppointmentsArea.AppointmentMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-APPT: through runAppointmentsMaintenanceCheck
+				return Api.AppointmentsArea.AppointmentMaintenance.Run(nameof(UnscheduledApptsWithInvalidOpNum),verbose);
 			}
 			string command="SELECT AptNum FROM appointment WHERE Op != 0 AND AptStatus=3";//UnschedList
 			DataTable table=Db.GetTable(command);

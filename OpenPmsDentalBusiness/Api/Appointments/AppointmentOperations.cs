@@ -14,6 +14,16 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public const string ResourcePath="/appointments";
 		public const string FeatureAppointmentsArea="AppointmentsArea";
 
+		#region To be generated: tools/api-client/operations.txt does not name these yet
+		public static ApiOperation MergeOperatories { get; }=new ApiOperation("mergeOperatories","POST","/operatories/Merge","1.0",needsToken:true,takesIdempotencyKey:true,
+			requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject));
+		public static ApiOperation UpdateOperatoryAppointmentProviders { get; }=new ApiOperation("updateOperatoryAppointmentProviders","POST",
+			"/operatories/{OperatoryNum}/UpdateProviders","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),
+			typeResponse:typeof(JsonObject));
+		public static ApiOperation RunAppointmentsMaintenanceCheck { get; }=new ApiOperation("runAppointmentsMaintenanceCheck","POST","/appointments/MaintenanceCheck","1.0",
+			needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject));
+		#endregion To be generated
+
 		///<summary>The area's plain rows and lists saved whole.</summary>
 		private static readonly Lazy<ApiRowTable[]> _lazyTables=new Lazy<ApiRowTable[]>(() => new[] { ApiRowTables.Get<AppointmentRule>() });
 
@@ -36,6 +46,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			ApiOperations.SetUserApptView,ApiRowTables.Get<Operatory>().GetAll!,ApiRowTables.Get<Operatory>().ReplaceAll!,ApiRowTables.Get(typeof(AppointmentType)).GetAll!,
 			ApiRowTables.Get(typeof(AppointmentType)).ReplaceAll!,ApiOperations.GetLabCaseWhole,ApiOperations.SaveLabCase,ApiOperations.DeleteLabCase,
 			ApiOperations.AttachLabCases,ApiOperations.GetLaboratoryWhole,ApiOperations.SaveLaboratory,ApiOperations.DeleteLaboratory,
+			//Tools
+			MergeOperatories,UpdateOperatoryAppointmentProviders,RunAppointmentsMaintenanceCheck,
 		}.Concat(_lazyTables.Value.SelectMany(x => x.GetOperations())).Select(x => x.OperationId).Distinct().ToArray());
 
 		private static readonly Lazy<HashSet<string>> _lazyWithWords=new Lazy<HashSet<string>>(() => new HashSet<string>(OperationIds,StringComparer.Ordinal));

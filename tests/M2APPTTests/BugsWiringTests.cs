@@ -56,6 +56,28 @@ namespace M2APPTTests {
 			Assert.IsFalse(method.Substring(indexFirstWrite,indexMove-indexFirstWrite).Contains("return"),"nothing refuses the move after the first write");
 		}
 
+		///<summary>PARITY (docs/port-notes/MA-ROUTE-APPT.md, 26 and 29): through the OpenPMS API a new appointment is stored before its window opens, as the program's row is, and
+		///Database Maintenance keeps nothing of appointments to itself.</summary>
+		[TestMethod]
+		public void Parity_ANewAppointmentIsStoredBeforeItsWindowOpens() {
+			AssertInOrder(Method("Main Modules","ControlAppt.Routed.cs","Routed_NewPatientAppt"),"Appointments.CreateNewAppointment(","AppointmentL.TryStoreDraft(","AppointmentL.MakeEditOfNew(",".ShowDialog()");
+			AssertInOrder(RepoFiles.StripLineComments(RepoFiles.Read("OpenPmsDental","Forms","FormApptsOther.cs")),"Appointments.Insert(appointment);","AppointmentL.TryStoreDraft(this,appointment)","AppointmentL.MakeEditOfNew(");
+			AssertInOrder(Method("Logic","AppointmentL.cs","CreatePlannedAppt"),"Appointments.Insert(appointment);","TryStoreDraft(null,appointment)","MakeEditOfNew(","ShowDialog()");
+			foreach(string fileName in new[] { "FormDatabaseMaintenance.cs","FormDatabaseMaintenancePat.cs" }) {
+				Assert.IsFalse(RepoFiles.Read("OpenPmsDental","Forms",fileName).Contains("AppointmentCalls.KeepDirect"),fileName);
+			}
+		}
+
+		///<summary>PARITY (docs/port-notes/MA-ROUTE-PROC.md, 31): what needs the number of a new procedure stores it first.</summary>
+		[TestMethod]
+		public void Parity_ANewProcedureIsStoredBeforeWhatNeedsItsNumber() {
+			AssertInOrder(Method("Forms","FormProcEdit.cs","butReferral_Click"),"Routed_TryStoreFirst()","ProcNum=_procedure.ProcNum");
+			AssertInOrder(Method("Forms","FormProcEdit.cs","butAddEstimate_Click"),"formInsPlanSelect.ShowDialog()","Routed_TryStoreFirst()","AddEstimate(_procedure");
+			AssertInOrder(Method("Forms","FormProcEdit.cs","butAddAdjust_Click"),"EnumPermType.ProcCompleteAddAdj","Routed_TryStoreFirst()","adjustment.ProcNum=_procedure.ProcNum");
+			AssertInOrder(Method("Forms","FormProcEdit.cs","butAddExistAdj_Click"),"formAdjustmentPicker.ShowDialog()","Routed_TryStoreFirst()","AdjustmentSelected.ProcNum=_procedure.ProcNum");
+			AssertInOrder(Method("Forms","FormProcEdit.Routed.cs","ClosedRouted"),"CancelStoredFirst()","MarkCpoeInBackground(");
+		}
+
 		[TestMethod]
 		public void DropFromThePinboard_ChangesThePatientOnlyWhenNothingCanRefuseIt() {
 			AssertInOrder(ControlAppt("pinBoard_ApptMovedFromPinboard"),"CheckApptProvidersTermDates(","IsDoubleBooked(","TryAdjustAppointmentOp(","CheckFrequency(",
@@ -90,7 +112,8 @@ namespace M2APPTTests {
 			string method=ControlAppt("MoveAppointment");
 			AssertInOrder(method,"DiscountPlanSubs.GetSubForPat(","else if(!isOpUpdate) {","CheckDiscountFrequencyAndValidateDiscountPlanSub(");
 			StringAssert.Contains(method,"if(!isOpUpdate && !AppointmentL.IsSpecialtyMismatchAllowed(");
-			AssertInOrder(ControlAppt("MoveAppointments"),"countSkipped++","Done, except");
+			AssertInOrder(ControlAppt("MoveAppointments"),"countSkipped++","GetTextProvsSkipped(countSkipped)");
+			StringAssert.Contains(ControlAppt("GetTextProvsSkipped"),"Done, except");
 		}
 
 		[TestMethod]

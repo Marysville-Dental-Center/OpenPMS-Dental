@@ -380,6 +380,31 @@ namespace M2APPTTests {
 			}
 		}
 
+		///<summary>PARITY (docs/port-notes/MA-ROUTE-APPT.md): an appointment that starts under another one keeps its length; saving it in Edit Appointment cut it to five
+		///minutes, still overlapping. One that only ends too late is shortened as before.</summary>
+		[TestMethod]
+		public void AnAppointmentWhoseStartIsTaken_KeepsItsLength() {
+			Patient patient=AddPatient();
+			long opNum=Operatories.Insert(new Operatory { OpName="M2Appt Taken",Abbrev="MTK",ItemOrder=94 });
+			bool isOverlapAllowedOld=PrefC.GetBool(PrefName.ApptsAllowOverlap);
+			Prefs.UpdateBool(PrefName.ApptsAllowOverlap,false);
+			try {
+				DateTime dateTime=_date.AddDays(3).AddHours(9);
+				AddAppt(patient,ApptStatus.Scheduled,dateTime,opNum);//9:00 to 9:20
+				Appointment appointment=AddAppt(patient,ApptStatus.Scheduled,dateTime.AddMinutes(10),opNum);
+				Assert.IsTrue(Appointments.TryAdjustAppointment(appointment,null,false,true,true,true,out bool isPatternChanged),"It still overlaps.");
+				Assert.IsFalse(isPatternChanged);
+				Assert.AreEqual("/XX/",appointment.Pattern);
+				Appointment appointmentLong=AddAppt(patient,ApptStatus.Scheduled,dateTime.AddMinutes(-15),opNum);//ends at 9:05
+				Assert.IsFalse(Appointments.TryAdjustAppointment(appointmentLong,null,false,true,true,true,out isPatternChanged));
+				Assert.IsTrue(isPatternChanged);
+				Assert.AreEqual("/XX",appointmentLong.Pattern);
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.ApptsAllowOverlap,isOverlapAllowedOld);
+			}
+		}
+
 		[TestMethod]
 		public void Maintenance_HiddenProviderAloneOnAView_TheViewIsDeleted() {
 			long provNumHidden=AddProv("Z",isHidden:true);

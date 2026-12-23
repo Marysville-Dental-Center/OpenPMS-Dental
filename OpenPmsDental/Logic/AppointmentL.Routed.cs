@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.HL7;
 
 namespace OpenPmsDental {
@@ -23,9 +24,27 @@ namespace OpenPmsDental {
 		///<summary>The account note typed in the broken procedure's window, which the save does not take: it is stored after it. "" for none.</summary>
 		public string BillingNote { get; internal set; }="";
 		public long CodeNum { get; internal set; }
+		///<summary>What the broken procedure's window holds, to open it again with after a refusal; null when there is none in the break.</summary>
+		public Procedure? ProcedureBroken { get; internal set; }
+		public bool IsNonRefundable { get; internal set; }
 
-		public AppointmentBreak(AppointmentBroken appointmentBroken) {
+		public AppointmentBreak(AppointmentBroken appointmentBroken,Procedure? procedureBroken=null) {
 			Broken=appointmentBroken;
+			if(procedureBroken!=null) {
+				SetProcedure(procedureBroken);
+			}
+		}
+
+		///<summary>Puts the values of the broken procedure into what the save takes; null for a break without one.</summary>
+		internal void SetProcedure(Procedure? procedureBroken) {
+			ProcedureBroken=procedureBroken;
+			Broken.IsProcedureCharted=procedureBroken!=null;
+			Broken.ProcDate=procedureBroken==null ? (DateOnly?)null : DateOnly.FromDateTime(procedureBroken.ProcDate);
+			Broken.ProcFee=(decimal?)procedureBroken?.ProcFee;
+			Broken.ProvNum=procedureBroken?.ProvNum;
+			Broken.ClinicNum=procedureBroken?.ClinicNum;
+			Broken.Note=procedureBroken?.Note;
+			BillingNote=procedureBroken?.BillingNote??"";
 		}
 	}
 
@@ -58,9 +77,11 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>What the API left undone, if anything.</summary>
-		public static void ShowWarnings(IWin32Window? owner,AppointmentPlacedResult appointmentPlacedResult) {
-			if(appointmentPlacedResult.Warnings.Count>0) {
-				MessageBox.Show(owner,string.Join("\r\n",appointmentPlacedResult.Warnings));
+		///<param name="isProviderTold">The user was told before the save why the provider of completed procedures stays.</param>
+		public static void ShowWarnings(IWin32Window? owner,AppointmentPlacedResult appointmentPlacedResult,bool isProviderTold=false) {
+			List<string> listWarnings=AppointmentAnswer.GetWarningsUntold(appointmentPlacedResult.Warnings,isProviderTold);
+			if(listWarnings.Count>0) {
+				MessageBox.Show(owner,string.Join("\r\n",listWarnings));
 			}
 		}
 
@@ -92,6 +113,23 @@ namespace OpenPmsDental {
 				: "Appointment start time would overlap another appointment.  Moving appointment to pinboard.";
 		}
 		#endregion Questions and refusals
+
+		#region New appointments
+		///<summary>Stores a new appointment as Edit Appointment opens on it, as the program does: nobody else can take its time meanwhile. appointment gets its number; it has
+		///none when the API does not take it before the window's Save, which then stores it. False when it cannot be made at all, which the user has been told.</summary>
+		public static bool TryStoreDraft(IWin32Window? owner,Appointment appointment) {
+			return TrySave(owner,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				AppointmentEdits.StoreDraft(appointment,Ask);
+			});
+		}
+
+		///<summary>Edit Appointment on what TryStoreDraft left.</summary>
+		public static FormApptEdit MakeEditOfNew(Appointment appointment,Patient patient,List<long>? listProcNumsPreSelected=null) {
+			return appointment.AptNum>0 ? new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listProcNumsPreSelected)
+				: new FormApptEdit(0,patient:patient,listProcNumsPreSelected:listProcNumsPreSelected,appointmentNew:appointment);
+		}
+		#endregion New appointments
 
 		#region Recalls
 		///<summary>A recall's appointment through the API: for the pinboard, or at a place (dateTime, opNum) with the checks and questions of a move. Throws
@@ -141,7 +179,10 @@ namespace OpenPmsDental {
 
 		///<summary>The values of the break: with a code, the broken procedure's window is shown on a procedure that is not stored; Cancel there breaks the appointment
 		///without it, as before. isMissed: null when the practice charts neither and nothing was asked.</summary>
-		public static AppointmentBreak? GatherBreak(Appointment appointment,Patient patient,ProcedureCode? procedureCode,bool? isMissed=null) {
+		///<param name="appointmentBreakAgain">The break a refused save was made with: its window opens with what was typed.</param>
+		public static AppointmentBreak? GatherBreak(Appointment appointment,Patient patient,ProcedureCode? procedureCode,bool? isMissed=null,
+			AppointmentBreak? appointmentBreakAgain=null)
+		{
 			if(isMissed==null && procedureCode!=null) {
 				isMissed=procedureCode.ProcCode=="D9986";
 			}
@@ -151,6 +192,10 @@ namespace OpenPmsDental {
 			AppointmentBreak appointmentBreak=new AppointmentBreak(new AppointmentBroken { BreakType=isMissed.Value ? "Missed" : "Cancelled" });
 			if(procedureCode==null || procedureCode.CodeNum==0) {
 				return appointmentBreak;//the practice does not have the code
+			}
+			if(appointmentBreakAgain?.ProcedureBroken!=null && appointmentBreakAgain.CodeNum==procedureCode.CodeNum) {
+				ShowBrokenProcedure(appointmentBreakAgain);
+				return appointmentBreakAgain;
 			}
 			List<Procedure> listProcedures=new List<Procedure>();
 			List<PaySplit> listPaySplits=new List<PaySplit>();
@@ -164,23 +209,68 @@ namespace OpenPmsDental {
 			Procedure procedureBroken=new Procedure();
 			FillBrokenProcedure(procedureBroken,appointment,patient,procedureCode,listProcedures,listPaySplits,ref isNonRefundable);
 			ChartEntry.MakeUnsaved(procedureBroken);
-			using FormProcBroken formProcBroken=new FormProcBroken(procedureBroken,isNonRefundable);
-			formProcBroken.IsNew=true;
-			formProcBroken.IsUnsaved=true;
-			formProcBroken.ShowDialog();
-			if(formProcBroken.IsProcDeleted) {
-				appointmentBreak.Broken.IsProcedureCharted=false;
-				return appointmentBreak;
-			}
-			appointmentBreak.Broken.IsProcedureCharted=true;
-			appointmentBreak.Broken.ProcDate=DateOnly.FromDateTime(procedureBroken.ProcDate);
-			appointmentBreak.Broken.ProcFee=(decimal)procedureBroken.ProcFee;
-			appointmentBreak.Broken.ProvNum=procedureBroken.ProvNum;
-			appointmentBreak.Broken.ClinicNum=procedureBroken.ClinicNum;
-			appointmentBreak.Broken.Note=procedureBroken.Note;
-			appointmentBreak.BillingNote=procedureBroken.BillingNote;
 			appointmentBreak.CodeNum=procedureCode.CodeNum;
+			appointmentBreak.ProcedureBroken=procedureBroken;
+			appointmentBreak.IsNonRefundable=isNonRefundable;
+			ShowBrokenProcedure(appointmentBreak);
 			return appointmentBreak;
+		}
+
+		///<summary>Tests only: instead of the broken procedure's window; false for its Cancel.</summary>
+		public static Func<Procedure,bool>? FuncShowBrokenOverride { get; set; }
+
+		///<summary>The broken procedure's window on the values the break has, and what it then has.</summary>
+		private static void ShowBrokenProcedure(AppointmentBreak appointmentBreak) {
+			Procedure procedureBroken=appointmentBreak.ProcedureBroken!;
+			bool isKept;
+			if(FuncShowBrokenOverride!=null) {
+				isKept=FuncShowBrokenOverride(procedureBroken);
+			}
+			else {
+				using FormProcBroken formProcBroken=new FormProcBroken(procedureBroken,appointmentBreak.IsNonRefundable);
+				formProcBroken.IsNew=true;
+				formProcBroken.IsUnsaved=true;
+				formProcBroken.ShowDialog();
+				isKept=!formProcBroken.IsProcDeleted;
+			}
+			appointmentBreak.SetProcedure(isKept ? procedureBroken : null);
+		}
+
+		///<summary>Runs a save that breaks an appointment. Refused, the user is told why and asked whether to go on: the broken procedure's window then opens again with what was
+		///typed, and the save is tried again. Not when the appointment itself was changed elsewhere, or the user stopped the save: the texts typed are shown to copy then. False
+		///when it was not saved. funcAskAgain: asks with the refusal's text; null for a message box.</summary>
+		public static bool TrySaveBreak(IWin32Window? owner,AppointmentBreak? appointmentBreak,Action actionSave,Func<string,bool>? funcAskAgain=null) {
+			funcAskAgain??=text => MessageBox.Show(owner,text+"\r\n\r\n"+Lan.g("Appointments","Open the broken procedure again, with what you entered?"),"",
+				MessageBoxButtons.YesNo)==DialogResult.Yes;
+			while(true) {
+				try {
+					actionSave();
+					return true;
+				}
+				catch(ApiException ex) {
+					if(appointmentBreak?.ProcedureBroken==null || ex is ApiConfirmDeclinedException) {
+						ProceduresQuestionL.ShowRefusal(owner,ex);
+						return false;
+					}
+					if(ex is ApiPreconditionFailedException) {
+						ProceduresQuestionL.ShowRefusal(owner,ex);
+						ShowTextsTyped(appointmentBreak.ProcedureBroken);
+						return false;
+					}
+					if(!funcAskAgain(ProcedureCalls.GetUserText(ex))) {
+						return false;
+					}
+					ShowBrokenProcedure(appointmentBreak);
+				}
+			}
+		}
+
+		private static void ShowTextsTyped(Procedure procedureBroken) {
+			string text=string.Join("\r\n\r\n",new[] { procedureBroken.Note,procedureBroken.BillingNote }.Where(x => !string.IsNullOrWhiteSpace(x)));
+			if(text!="") {
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(Lan.g("Appointments","The broken procedure was not saved. Its notes, to copy:")+"\r\n"+text);
+				msgBoxCopyPaste.ShowDialog();
+			}
 		}
 
 		///<summary>What stays the program's own once the API broke an appointment, in the order it had: the HL7 message, the account note, the adjustment, the commlog
@@ -212,7 +302,7 @@ namespace OpenPmsDental {
 			appointmentBreak??=GatherBreak(appointment,patient,procedureCode);
 			Appointment appointmentOld=appointment.Copy();
 			AppointmentPlacedResult? appointmentPlacedResult=null;
-			if(!TrySave(null,() => {
+			if(!TrySaveBreak(null,appointmentBreak,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				appointmentPlacedResult=AppointmentSaves.Break(appointment,appointmentBreak?.Broken,then,Ask);
 			})) {
@@ -230,7 +320,7 @@ namespace OpenPmsDental {
 		public static bool UnscheduleRouted(Appointment appointment,Patient patient,AppointmentBreak? appointmentBreak,bool doFireApptEvent=true) {
 			Appointment appointmentOld=appointment.Copy();
 			AppointmentPlacedResult? appointmentPlacedResult=null;
-			if(!TrySave(null,() => {
+			if(!TrySaveBreak(null,appointmentBreak,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				appointmentPlacedResult=AppointmentSaves.Unschedule(appointment,appointmentBreak?.Broken,Ask);
 			})) {
@@ -250,7 +340,7 @@ namespace OpenPmsDental {
 		///<summary>Deletes an appointment through the API, broken first when the practice wants that. isNoteKept: its note goes into a commlog entry. False when it was
 		///refused, which the user has been told.</summary>
 		public static bool DeleteRouted(Appointment appointment,Patient patient,AppointmentDeletePlace appointmentDeletePlace,bool isNoteKept,AppointmentBreak? appointmentBreak) {
-			if(!TrySave(null,() => {
+			if(!TrySaveBreak(null,appointmentBreak,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				AppointmentSaves.Delete(new List<long> { appointment.AptNum },appointmentDeletePlace,isNoteKept,appointmentBreak?.Broken);
 			})) {

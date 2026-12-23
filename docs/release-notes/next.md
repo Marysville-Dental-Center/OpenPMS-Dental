@@ -180,6 +180,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - The automation Set Appointment Type no longer adds procedures the appointment already has.
 - Update Provs on Future Appts no longer stops at each appointment, and says how many it could not update.
 - A recall appointment refused for the patient's specialty is no longer left in the unscheduled list.
+- Saving Edit Appointment for an appointment that starts under another one no longer cuts it to five minutes: it keeps its length and place, and the program says that its start is taken.
 
 ### Setup, wiki and lists
 
@@ -217,6 +218,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Chart: Make Active followed by Cancel no longer leaves two active plans; setting a priority no longer takes procedures off a plan; New TP follows the patient's discount plan.
 - Dropping a discount plan brings the insurance columns back in the Treatment Plan module, and the discount amounts near the annual maximum follow the plan's order.
 - Set Complete in the Chart sets the patient's first visit date; a broken appointment does not.
+- Edit Procedure: Cancel after clicking Do Not Bill to Ins now puts it back, with the estimates; the procedure stayed unbilled before.
 - Edit Procedure: a refused or cancelled save no longer leaves changed payments, adjustments, claim dates or a first visit date behind.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
 - Update Fees gives the discount plan's amounts of the new fees at once.

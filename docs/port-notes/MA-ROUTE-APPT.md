@@ -2,7 +2,7 @@
 
 Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `682c7be`; the client is at `720d4db`.
 **The program is unchanged:** `ApiArea.Appointments` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and treatment plans, and only when no `AppointmentCalls.KeepDirect` is left:
-the API says so itself, by listing `AppointmentsArea` once its second round (lab cases inside Edit Appointment, the maintenance checks, HL7, the operatory tools) is served.
+the API says so itself, by listing `AppointmentsArea` once its second round (lab cases inside Edit Appointment, the maintenance checks, HL7, the operatory tools) is served, as it is at `c591d7e` but for the feature itself.
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line that the API writes. A refusal is shown in the API's words, nothing is saved, and the screen is read again: an appointment dragged is back where it was.
 
@@ -14,7 +14,7 @@ Routed, a save makes no direct write of these tables, signals nothing and writes
 | Table or save | Method routed | Operation | Test |
 |---|---|---|---|
 | Edit Appointment, Save: the appointment, its procedures attached, detached, taken from another, completed or taken back, its break, its place | `AppointmentEdits.Save` (`FormApptEdit.Routed.cs`) | `getAppointment`, `saveAppointmentEdit` | A |
-| Edit Appointment, a new one: stored by Save, or as a draft for Lab, Requirements, a custom field or a task; Cancel | `AppointmentEdits.Save`, `CancelNew` | `saveAppointmentEdit` (`IsDraft`), `cancelNewAppointment` | A |
+| Edit Appointment, a new one: a draft when its window opens, or for Lab, Requirements, a custom field or a task; Save; Cancel | `AppointmentEdits.StoreDraft`, `Save`, `CancelNew` | `saveAppointmentEdit` (`IsDraft`), `cancelNewAppointment` | A |
 | Edit Appointment, quick procedures, the type's procedures, Remove | `AppointmentProcedures.Add`, `Delete`, `ApptEdit.QuickAddProcs`, `Appointments.ApptTypeMissingProcHelper` | `createProcedures`, `deleteProcedures` | A; the first is `ProceduresSaveTests`' |
 | Delete: Edit Appointment, the module, the Unscheduled List, a pinned one, a patient set to Deceased | `AppointmentSaves.Delete` | `deleteAppointments` | A |
 | Drag on the schedule, and drop from the pinboard | `AppointmentSaves.Move` | `getAppointment`, `moveAppointment` | A |
@@ -39,6 +39,8 @@ Routed, a save makes no direct write of these tables, signals nothing and writes
 | Appointment views: save, copy, order, delete | `AppointmentSetupSaves.SaveView`, `ApptViews.CopyView`, `ReorderViews`, `ApptViews.Delete` | `getApptViewWhole`, `saveApptView`, `copyApptView`, `reorderApptViews`, `deleteApptView` | S |
 | The view a user opened | `UserodApptViews.InsertOrUpdate` | `setUserApptView`, in the background | S |
 | Operatories: the list, the setup wizard | `Operatories.Sync` | `getAllOperatorys`, `replaceOperatorys` | S |
+| Operatories: Combine; Update Provs on Future Appts | `Operatories.MergeOperatoriesIntoMaster`, `AppointmentSetupSaves.UpdateProviders` | `mergeOperatories`, `updateOperatoryAppointmentProviders` | `ParityAppointmentsTests` |
+| Database Maintenance, the 15 fixes that write these tables | `AppointmentMaintenance.Run` | `runAppointmentsMaintenanceCheck` | `ParityAppointmentsTests` |
 | Appointment types with the window's two checks and the color of the appointments ahead | `AppointmentSetupSaves.SaveAppointmentTypes` | `getAllAppointmentTypes`, `replaceAppointmentTypes` | S |
 | Double booking rules | `AppointmentRules.Insert`, `Update`, `Delete` | create, update and delete of the row | S |
 | Lab cases with their products; attached; deleted | `LabSaves.SaveCase`, `LabCases.AttachToAppt`, `AttachToPlannedAppt`, `Delete` | `getLabCaseWhole`, `saveLabCase`, `attachLabCases`, `deleteLabCase` | S |
@@ -61,11 +63,8 @@ Each of these keeps writing the tables itself, inside `AppointmentCalls.KeepDire
 | What | Waits for |
 |---|---|
 | HL7 messages (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | the HL7 area; `importHl7Appointment` is served |
-| Database Maintenance, every check and the patient's tools | nothing any more: to be routed to `runAppointmentsMaintenanceCheck` |
-| Operatories, Combine (`Operatories.MergeOperatoriesIntoMaster`) | nothing any more: to be routed to `mergeOperatories` |
-| The module's Update Provs on Future Appts | nothing any more: to be routed to `updateOperatoryAppointmentProviders` |
-| Deleting a Web Sched ASAP blockout, which nothing makes any more | an operation, or the menu item's removal |
-| A plan that no longer exists taken off appointments (`InsPlans.ResetAppointmentInsplanNum`) | insurance setup's repair |
+| Deleting a Web Sched ASAP blockout, which nothing makes any more | `deleteBlockout` for that kind, or the menu item's removal |
+| A plan that no longer exists taken off appointments (`InsPlans.ResetAppointmentInsplanNum`) | insurance setup: with it on, its own repair runs and this one is not called |
 
 Also direct, without a marked block, and theirs to route: `Providers.RemoveProvsFromFutureSchedule` (providers; their merge is `mergeProviders`), `Employees.Delete` (employees), `InsPlans.ChangeReferences` (insurance setup). `glidewellacct` and `glidewellmsg` stay
 the program's: one holds a vendor's key, the other is written only after that vendor answered. The scheduling message of HL7 (SIU) is still written by the program, after each save. Requirements of a student and the tasks of an appointment belong to their areas.
@@ -101,7 +100,7 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 9 | Deleting a laboratory | Its turnaround times go with it | BUG 21 |
 | 10 | A blockout replaced by another | Its deletion is logged | BUG 29 |
 | 11 | A drag that resets the confirmation | The missing space in the line | BUG 30 |
-| 12 | Edit Appointment, an appointment whose start is under another one | Sent to the Unscheduled List. The program cuts it to one step and leaves it there, still overlapping | BUG, no number |
+| 12 | Edit Appointment, an appointment that was there already and whose start is under another one | Left where it is with its length, and the user is told. The program cut it to one step and left it there, still overlapping; it now does the same as routed | BUG 34, fixed in the program too |
 | 13 | A double click for a recall, or for an appointment of the Unscheduled List, on a time that is partly taken | **Refused** for the overlap, the blockout or double booking, and the frequency is asked; the program places it, then shortens it to fit or sends it to the pinboard (M/ControlAppt.cs:315, 4640) | CLOSE (API): `FitPlace` for `createRecallAppointment` and `moveAppointment` from there (`appt_move.rs:212`, `526`) |
 | 14 | Arrival, by any path | **The visit's group note is not made** (BI/Appointments.cs:3417) | CLOSE (API): with `autonoteproccode`, in the program's next release (the service's `on_arrival`) |
 | 15 | An automation that sets the type or the ASAP mark | Edit Appointment is asked of the user who set it off; the program asks nothing (BI/Automations.cs:288) | CLOSE (API): none for the source `Automation` (`appt_small.rs:238`, `789`; `spec.rs:2582`, `2670`) |
@@ -115,12 +114,15 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 23 | A deleted patient who gets an appointment | Archived without its line; [bug 17 of patients](../specs/api-patients.md#9-bugs-found) wants it | CLOSE (API): write it (`appt_edit.rs:888`) |
 | 24 | A new planned appointment pinned from the Chart | Entered as created; the program enters nothing until it is scheduled | CLOSE (API): no line for one made for the pinboard, planned ones too (`appt_edit.rs:800`) |
 | 25 | A copied view, its window then cancelled | The line is there; the program writes it at OK (F/FormApptViews.cs:138) | CLOSE (API): log a copy when it is first saved, or take the line back with its delete (`apptviews.rs:221`) |
-| 26 | A new appointment by double click (new patient, patient note, planned) | On the schedule only once it is saved, so another computer can take the time; cancelled, there is no "Create cancel" line | CLOSE (program): store a draft (`IsDraft`) when the window opens, and `cancelNewAppointment` at Cancel (M/ControlAppt.Routed.cs:48) |
-| 27 | Completed procedures of another provider | The message is shown twice, as in [procedures](MA-ROUTE-PROC.md#parity) | CLOSE (program): F/FormApptEdit.Routed.cs:87, M/ControlAppt.cs:1094 |
-| 28 | A break that is refused | What was typed in the Broken Procedure window is lost | CLOSE (program): keep it and open the window with it again (`AppointmentL.Routed.cs:211`) |
-| 29 | Operatories, Combine; Update Provs on Future Appts; Database Maintenance | Still written by the program; `mergeOperatories`, `updateOperatoryAppointmentProviders` and `runAppointmentsMaintenanceCheck` are served now | CLOSE (program): route them (BI/Operatories.cs:371, M/ControlAppt.cs:4162, F/FormDatabaseMaintenance.cs:932, F/FormDatabaseMaintenancePat.cs:205, 324, 405) |
-| 30 | Deleting a Web Sched ASAP blockout; a plan that is gone taken off appointments; a provider or employee removed | Still written by the program | CLOSE (program): remove the menu item or use `deleteBlockout` (M/ControlAppt.cs:2337); the others with insurance setup (BI/InsPlans.cs:1656), providers and employees |
+| 26 | A new appointment by double click (new patient, patient note, planned) | Its time is held from the moment the window opens, and Cancel writes the "Create cancel" line, as in the program: `AppointmentEdits.StoreDraft`. **But** with `ApptsRequireProc` on (the default) the API refuses the draft while no procedure is selected; the window then opens without holding the time, and Save stores it | CLOSE (API): a new draft may have no procedures: the program checks them at Save (`appt_edit.rs:253`, `proc_missing`) |
+| 29 | Database Maintenance, the fixes of planned appointments' order and of appointments without a date or a length | The order staff gave is kept; an appointment deleted takes its lab cases, fields and links with it | BUG 31, 32 |
+| 30 | Deleting a Web Sched ASAP blockout; a provider hidden taken off the schedule ahead; an employee deleted; a plan that is gone taken off appointments, until insurance setup is on | Still written by the program: nothing at `c591d7e` serves them. `deleteBlockout` finds blockouts alone, `updateProvider` leaves the schedule, `clearSchedules` asks Schedules and writes a line the program does not, `deleteEmployee` is specified and not built | CLOSE (API): `deleteBlockout` for `WebSchedASAP` (`blockouts.rs:334`), `updateProvider` that hides a provider, `deleteEmployee`; the plan goes with insurance setup, whose own repair replaces it |
 | 31 | HL7 messages | Still written by the program; `importHl7Appointment` is served | CLOSE (program): with the HL7 design (`HL7/MessageParser.cs:24`, `HL7old/EcwADT.cs:11`, `EcwSIU.cs:10`) |
+
+Closed by the program on 2026-12-23, each with a test on the stand-in (`ParityAppointmentsTests`): 27, the message about completed procedures of another provider is shown once; 28, a refused break offers the broken procedure's window again with what was
+typed (when someone else changed the appointment meanwhile, its notes are shown to copy); 29, Combine Operatories, Update Provs on Future Appts and the 15 fixes of Database Maintenance go through `mergeOperatories`,
+`updateOperatoryAppointmentProviders` and `runAppointmentsMaintenanceCheck`. **Struck**: 12 said that the routed save sends such an appointment to the Unscheduled List. It does not: the program asks for `FitPlace` only when the start is free
+(`Routed_PrepareEdit`), so the appointment stayed.
 
 The bugs of the design's [section 9](../specs/api-appointments.md#9-bugs-found) that are fixed in the program too are no difference, nor are the owner's answers the program has already (planned appointments' deletes, double booking over the
 provider's day, arrival from the Confirmation List, [RULES-A](RULES-A.md)). Not differences either: procedures added in a new appointment's window stay after Cancel, as before; the Web Sched links of an operatory are saved after the list; a lab case is stored by its Save.

@@ -236,14 +236,15 @@ namespace OpenPmsDental{
 				AppointmentL.SetInvalid(InvalidType.Operatories);//With sync we don't know if anything changed.
 			}
 			try {
-				Operatories.MergeOperatoriesIntoMaster(opNumMaster,listOpNumsSelected,listAppointmentsToMerge);
+				Operatories.MergeOperatoriesIntoMaster(opNumMaster,listOpNumsSelected,listAppointmentsToMerge,AppointmentL.Ask);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);
 				return;
-			}
-			if(AppointmentCalls.IsOn()) {//combined by the program itself (not routed), and the window's closing sends no signal then
-				DataValid.SetInvalid(InvalidType.Operatories);
 			}
 			MessageBox.Show(Lan.g("Operatories","The following operatories and all of their appointments were merged into the")
 					+" "+_listOperatories.FirstOrDefault(x => x.OperatoryNum==opNumMaster).Abbrev+" "+Lan.g("Operatories","operatory:")+"\r\n"

@@ -2690,12 +2690,12 @@ namespace OpenPmsDental{
 					_dictAnswers[AppointmentAnswer.ProviderFee]=AppointmentAnswer.Of(updateProcFees);
 				}
 			}
-			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(_appointment,listProceduresGridSelected,checkForAllProcCompl: true);
+			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(_appointment,listProceduresGridSelected,out bool isProviderTold,checkForAllProcCompl: true);
 			#endregion
 			#region Save to DB
 			Appointments.ApptSaveHelperResult apptSaveHelperResult=null;
 			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: everything below down to the closing of the window goes with it, but the automations
-				apptSaveHelperResult=Routed_Save(appointmentBefore,isClosing,doCreateSecLog,doInsertHL7,removeCompletedProcs);
+				apptSaveHelperResult=Routed_Save(appointmentBefore,isClosing,doCreateSecLog,doInsertHL7,removeCompletedProcs,isProviderTold);
 				if(apptSaveHelperResult==null) {
 					return false;
 				}

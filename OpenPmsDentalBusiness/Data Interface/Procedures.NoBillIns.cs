@@ -85,6 +85,22 @@ namespace OpenPmsDentalBusiness {
 				procedure.ProcNum,DateTime.MinValue);
 		}
 
+		///<summary>Cancel in Edit Procedure puts the decision back as it was before the box was clicked there: the procedure's flag, and an audit entry when the box changes.
+		///isNoBillInsNow and isNoBillInsBefore: the box before and after this.</summary>
+		public static void RestoreNoBillIns(Procedure procedure,bool isNoBillIns,bool? isNoBillInsNow,bool? isNoBillInsBefore) {
+			Meth.NoCheckMiddleTierRole();
+			if(procedure.NoBillIns!=isNoBillIns) {
+				UpdateNoBillIns(procedure.ProcNum,isNoBillIns);
+				procedure.NoBillIns=isNoBillIns;
+			}
+			if(isNoBillInsNow==isNoBillInsBefore) {
+				return;
+			}
+			SecurityLogs.MakeLogEntry(GetNoBillInsPermType(procedure),procedure.PatNum,
+				GetNoBillInsLogText(procedure,GetNoBillInsStateText(isNoBillInsNow),GetNoBillInsStateText(isNoBillInsBefore),false)+" "
+				+Lans.g("Procedures","(the window was cancelled)"),procedure.ProcNum,DateTime.MinValue);
+		}
+
 		///<summary>When a claimproc that was not billed to insurance is set to bill insurance (Edit Claim Procedure), the procedure's own Do Not Bill to
 		///Ins flag no longer holds, so it is cleared and the clear is audited (Open Dental 25.4, rule 3). Returns true when the flag was cleared.</summary>
 		public static bool ClearNoBillInsForBilledClaimProc(Procedure procedure,ClaimProc claimProcOld,ClaimProc claimProcNew) {

@@ -45,11 +45,14 @@ namespace OpenPmsDental {
 		#region Save
 		///<summary>The one save. _appointment holds what the window shows. Null when it was refused or stopped: the user has been told, nothing is stored, and
 		///_appointment is as it was before (appointmentBefore).</summary>
-		private Appointments.ApptSaveHelperResult? Routed_Save(Appointment appointmentBefore,bool isClosing,bool doCreateSecLog,bool doInsertHL7,bool removeCompletedProcs) {
+		private Appointments.ApptSaveHelperResult? Routed_Save(Appointment appointmentBefore,bool isClosing,bool doCreateSecLog,bool doInsertHL7,bool removeCompletedProcs,
+			bool isProviderTold)
+		{
 			bool isNewlyBroken=_appointment.AptStatus==ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.Broken;
 			bool isBrokenFirst=PrefC.GetBool(PrefName.BrokenApptRequiredOnMove) && _appointment.AptStatus==ApptStatus.UnschedList
 				&& _appointmentOld.AptStatus==ApptStatus.Scheduled;
-			_appointmentBreak=isNewlyBroken || isBrokenFirst ? AppointmentL.GatherBreak(_appointment,_patient,_procedureCodeBroken) : null;
+			//A Save that was refused left the values of the broken procedure's window here: it opens with them again.
+			_appointmentBreak=isNewlyBroken || isBrokenFirst ? AppointmentL.GatherBreak(_appointment,_patient,_procedureCodeBroken,appointmentBreakAgain:_appointmentBreak) : null;
 			if(_appointment.AptStatus==ApptStatus.Complete) {
 				_dictAnswers[AppointmentAnswer.CompletedProvider]=AppointmentAnswer.Of(!removeCompletedProcs);
 			}
@@ -84,7 +87,7 @@ namespace OpenPmsDental {
 			if(appointmentEditSave.IsPlaceFitted) {
 				TextPlacement=AppointmentL.GetPlacementText(_appointmentPlacedResult,apptStatusSent,isOnBlockout);
 			}
-			AppointmentL.ShowWarnings(this,_appointmentPlacedResult);
+			AppointmentL.ShowWarnings(this,_appointmentPlacedResult,isProviderTold);
 			bool isCreated=IsNew && !(_appointment.AptStatus==ApptStatus.UnschedList && _appointment.AptDateTime==DateTime.MinValue);
 			if(doInsertHL7 && (isCreated || !IsNew)) {
 				AppointmentL.SendSiu(_patient,isCreated ? EventTypeHL7.S12 : EventTypeHL7.S14,_appointment);

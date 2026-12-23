@@ -126,9 +126,9 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
   | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 29 | 10 | 4 | 10 | 5 |
-  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 33 | 5 | 6 | 16 | 6 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 29 | 5 | 6 | 17 | 1 |
   | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity) | 18 | 9 | 2 | 5 | 2 |
-  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 31 | 10 | 2 | 13 | 6 |
+  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 29 | 11 | 2 | 15 | 1 |
 
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
 

@@ -4144,9 +4144,15 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(canShortenPattern) { //If we are allowed to shorten the pattern then we will not change ops, we will shorten the pattern down to no less than 1 and return it.
 				isPatternChanged=true;
+				string patternOld=appointment.Pattern;
 				do {
 					if(appointment.Pattern.Length==1) { //Pattern has been reduced to smallest allowed size.
-						return TryAdjustAppointment_HasOverlap(appointment,hasEndTimeCheck,hasBlockoutCheck,appointment.Op);
+						bool isOverlapping=TryAdjustAppointment_HasOverlap(appointment,hasEndTimeCheck,hasBlockoutCheck,appointment.Op);
+						if(isOverlapping) {//Its start is taken: no length fits, so it keeps the one it has instead of losing it.
+							appointment.Pattern=patternOld;
+							isPatternChanged=false;
+						}
+						return isOverlapping;
 					}
 					//Reduce the pattern by 1.
 					appointment.Pattern=appointment.Pattern.Substring(0,appointment.Pattern.Length-1);

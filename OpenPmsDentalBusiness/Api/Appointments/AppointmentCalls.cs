@@ -29,12 +29,23 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public const string ResetConfirmation="reset_confirmation";
 		public const string ProviderFee="provider_fee";
 		public const string CompletedProvider="completed_provider";
+		///<summary>Combine Operatories, and Update Provs on Future Appts.</summary>
+		public const string AppointmentsMoved="appointments_moved";
+		public const string UpdateProviders="update_providers";
 		private static readonly HashSet<string> _hashSetChoices=new HashSet<string>(StringComparer.Ordinal) { Prospective,NotProspective,ResetConfirmation,ProviderFee,
 			CompletedProvider };
 
 		///<summary>Whether a No goes on, the other way. A No to any other question saves nothing.</summary>
 		public static bool IsNoAChoice(string code) {
 			return _hashSetChoices.Contains(code);
+		}
+
+		///<summary>What the API says of completed procedures whose provider stays (in three forms), which the program tells before the save.</summary>
+		private const string TEXT_PROVIDER_STAYS="The appointment provider does not match the provider on at least one";
+
+		///<summary>The warnings of an answer but for what the user was told already. isProviderTold: that the completed procedures keep their provider, and why.</summary>
+		public static List<string> GetWarningsUntold(IEnumerable<string> enumerableWarnings,bool isProviderTold) {
+			return enumerableWarnings.Where(x => !isProviderTold || !x.StartsWith(TEXT_PROVIDER_STAYS,StringComparison.Ordinal)).ToList();
 		}
 
 		public static string Of(bool isYes) {
@@ -103,7 +114,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///user and returns the answer, null to stop. what: what changed elsewhere, in a refusal. Throws ApiConfirmDeclinedException when the user stopped it.
 		///</summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject? body,Func<ApiQuestion,string?>? funcAsk=null,
-			IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,bool isCreating=false,string what="appointment") where T:class
+			IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,bool isCreating=false,string what="appointment",TimeSpan? timeout=null)
+			where T:class
 		{
 			ApiSession apiSession=SetupListCalls.GetSession();
 			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString();
@@ -114,6 +126,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			HashSet<string> hashSetAsked=new HashSet<string>(StringComparer.Ordinal);
 			while(true) {
 				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=body==null ? null : apiKeptSave.Body };
+				if(timeout!=null) {
+					apiCall.Timeout=timeout.Value;
+				}
 				if(apiKeptSave.ETag!="") {
 					apiCall.IfMatch=apiKeptSave.ETag;
 				}

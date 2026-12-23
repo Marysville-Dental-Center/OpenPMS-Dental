@@ -820,14 +820,14 @@ description turns what a save changes into the request, and an answer into the r
 **Guards.** `Procedures.Insert`, `Update` and `Delete`, and every other writer of these tables that no routed path calls, start with `CheckDirect`: with the area on they stop with an
 `InvalidOperationException` that names them, before anything is written. A path nobody moved shows itself.
 
-**A new procedure or group note is not stored until its window's Save.** Its `ProcNum` is -1 until then, and what needs a number (referrals, attachments, the tabs' Add buttons) waits
-for the first save. Cancel sends nothing and leaves nothing in the audit view (section 10, 4).
+**A new procedure or group note is not stored until its window's Save.** Its `ProcNum` is -1 until then. What needs a procedure's number (Referral, the tabs' Add buttons, an estimate's window) stores it first, as planned
+(`ProcedureSaves.StoreNew`); the window's Save then says what it is, and Cancel deletes it with what was added. Else Cancel sends nothing and leaves nothing in the audit view (section 10, 4).
 
 **A save follows the user's changes only.** `saveProcedure` takes the changed fields. The procedure is read just before, for its ETag, and compared with what the window loaded: when a
 column this save changes, the status, the code or the lock was changed by someone else, the save is refused and the window stays open. What others changed beside it stays. TP and TPi
 count as one status, since the plans' audit moves a procedure between them.
 
-**Several procedures at once** go with each one's ETag (`ETags`), read just before and compared in the same way. One that someone else changed, deleted ones included, refuses them all: the message names it by its date, code and tooth, and the log by nothing.
+**Several procedures at once** go with each one's ETag (`ETags`), read just before and compared in the same way. One that someone else changed, deleted ones included, refuses them all (a delete leaves out those already deleted): the message names it by its date, code and tooth, and the log by nothing.
 This is a read for each procedure of the save.
 
 **Questions.** A `question` is shown in the API's words with its choices, and the same request goes again with the answer. Those the window asks itself before the save go along as answers,
@@ -992,6 +992,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
     not in the lists is read from the database, and the estimate is right (`PatientSavesDbTests.Hl7_AnImportedProcedureOfAnInsuredPatient_HasItsEstimate`). The API: the normal estimates.
 29. `HL7/MessageParser.cs:1851` (found by the API's builder): the check that a completed procedure is not dated in the future looked at the new row's status before it was set, so an HL7 message could complete a
     procedure on a day to come. **Fixed**: the message's status is checked. The API: 409 `future_date`.
+30. FormProcEdit.cs (`checkNoBillIns_Click`): Do Not Bill to Ins is stored when it is clicked, and Cancel left it so: the procedure was not billed to insurance though the window was cancelled.
+   **Fixed** (parity audit, 2026-12-23): Cancel puts back the procedure's mark, its estimates and their amounts, with an entry "(the window was cancelled)". The automation of the click has run by then. The API: the click goes with Save.
 
 ## 10. Questions for the owner
 

@@ -684,17 +684,19 @@ Where it differs from the design above:
 
 - **Edit Appointment** (4.1): `saveAppointmentEdit` takes no patient, time nor operatory of a stored appointment. What the window sends is `ProcNums`, `Broken` with `Then`, `FitPlace` and `IsDraft` (not `ProcNumsAttached`, `BrokenCode`, `Placement`, `Log`). Only
   the columns the user changed are sent, and only they, the status, the time and the operatory are compared with what is stored, so another's change of the confirmation is neither in the way nor overwritten.
-- **New appointments** (4.2): nothing is inserted before Edit Appointment's save, on the schedule, for a patient note and for a planned one alike, so `createAppointment` and `createPlannedAppointment` are not used. Lab, Requirements, a custom field and a task
-  store a draft; Cancel then sends `cancelNewAppointment`.
+- **New appointments** (4.2): a new patient's by double click, a patient note and a planned one are stored as a draft (`IsDraft`) when Edit Appointment opens, as the program inserts them, so that their time is taken; Save enters them, Cancel sends
+  `cancelNewAppointment`. `createAppointment` and `createPlannedAppointment` are not used: they write the entry at once. One the API does not take yet (`AppointmentEdits.StoreDraft`) is stored by Save. For a patient who was there already the program inserts
+  nothing before Save, and neither is a draft made; Lab, Requirements, a custom field and a task then store one.
 - **The three checks after a save** are `FitPlace`; the program words what happened from the answer's `Placement`, since the API gives no reason.
 - **Two people, one appointment** (4.3, 4.4): the row the schedule drew is compared with the stored one before any question; then the ETag goes with the save. Both ways the second person is told and the schedule is read again.
 - **Moves, drops and breaks** (4.3 to 4.6): the module no longer asks about double booking, overlap, frequency, specialty, prospective status, the confirmation's reset and provider fees; the API does, in the same words. Term dates and the choices of provider and
-  length are still the module's. The broken procedure's window comes before the save, the adjustment, the commlog entry and the automation after it.
+  length are still the module's. The broken procedure's window comes before the save, and again with what was typed when that is refused; the adjustment, the commlog entry and the automation come after it.
 - **Hours** (4.11, 4.12): one save per day with the day's ETag; a paste and a repeat are one `copySchedules`.
 - **Lists saved when their window closes** (operatories, appointment types): a refusal asks whether to close and lose the changes.
 - **Lab cases** (4.15): `createLabCase` is not used; the slip's Save is `saveLabCase`. The two electronic lab tables stay the program's.
+- **The operatories' two tools and Database Maintenance's 15 fixes** (4.14, 3.12) are one request each; Check and Breakdown only read, and stay the program's.
 - **The view a user opened** is sent behind the module; every other save is waited for, as before.
-- **Provider and employee areas** (section 8): `Providers.RemoveProvsFromFutureSchedule`, `Providers.Merge` and `Employees.Delete` still write these tables; they are not refused, and have to move, or be refused, before the area is switched on.
+- **Provider and employee areas** (section 8): `Providers.RemoveProvsFromFutureSchedule` and `Employees.Delete` still write these tables; they are not refused, and have to move, or be refused, before the area is switched on.
 
 ## 8. Ties to other areas
 
@@ -790,6 +792,18 @@ Found while fixing:
     replaced, "Blockout of type <type> deleted from operatory|operatories <names> on <date> for <start> - <stop>" under its delete permission (3.7), before the block's own entry.
 30. The entry for a confirmation status reset by a drag lacks a space: "to Bfrom the appointment module." (Appts:4517). **Fixed in the API**, not in the program: `moveAppointment` writes "to B from the
     appointment module."
+
+Found by the API's builder and by the parity audit (2026-12-23):
+
+31. Database Maintenance `AppointmentPlannedDuplicateItemOrderPlanned` numbers a patient's planned appointments as the database returns them (`GetRefreshedPlannedAppts` has no order), so the order staff gave
+    them is lost. **Fixed in the API**, not in the program: `runAppointmentsMaintenanceCheck` numbers them in that order.
+32. Database Maintenance `AppointmentsNoDateOrProcs` and `AppointmentsNoPattern` delete the appointment's row alone: its lab cases, custom fields and the appointments made from a planned one go on naming it.
+    **Fixed in the API**, not in the program: the check deletes it as any other delete does.
+33. `HL7/FieldParser.cs:111` (`ProcessPattern`): a message with a length of 1 to 4 minutes makes an appointment without any length, which `AppointmentsNoPattern` then deletes. **Fixed in the API**, not in the
+    program: `importHl7Appointment` gives it the shortest length.
+34. An appointment on the schedule that starts under another one (overlaps allowed when it was made, or two programs) lost its length when Edit Appointment was saved: `TryAdjustAppointment` cut it step by step to
+    five minutes, which still overlapped, and that was stored, with "Automatically shortened to fit". **Fixed**: when no length fits it keeps the one it has, stays where it is, and the schedule says so.
+    One just made still goes to the pinboard.
 
 ## 10. Questions for the owner
 

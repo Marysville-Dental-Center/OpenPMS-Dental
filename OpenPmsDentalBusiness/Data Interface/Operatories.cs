@@ -365,10 +365,14 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Hides all operatories that are not the master op and moves any appointments passed in into the master op.
 		///Throws exceptions</summary>
-		public static void MergeOperatoriesIntoMaster(long masterOpNum,List<long> listOpNumsToMerge,List<Appointment> listApptsToMerge) {
+		public static void MergeOperatoriesIntoMaster(long masterOpNum,List<long> listOpNumsToMerge,List<Appointment> listApptsToMerge,
+			Func<Api.ApiQuestion,string> funcAsk=null)
+		{
 			Meth.NoCheckMiddleTierRole();
-			//MA-ROUTE-APPT, not routed: the OpenPMS API combines operatories in its second round (docs/port-notes/MA-ROUTE-APPT.md).
-			using IDisposable keptDirect=Api.AppointmentsArea.AppointmentCalls.KeepDirect();
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//MA-ROUTE-APPT: with its line in the Audit Trail and the signals
+				Api.AppointmentsArea.AppointmentSetupSaves.MergeOperatories(masterOpNum,listOpNumsToMerge,listApptsToMerge.Exists(x => x.Op!=masterOpNum),funcAsk);
+				return;
+			}
 			List<Operatory> listOps=Operatories.GetDeepCopy();
 			Operatory masterOp=listOps.FirstOrDefault(x => x.OperatoryNum==masterOpNum);
 			if(masterOp==null) {

@@ -141,6 +141,9 @@ namespace OpenPmsDental {
 							MessageBox.Show(ex.Message);
 						}
 					}
+					else if(appointment.AptStatus==ApptStatus.Scheduled && !HasValidStartTime(appointment)) {
+						MsgBox.Show(this,TEXT_START_TAKEN);
+					}
 				}
 				ModuleSelected(patnum);//apt.PatNum);//apt might be null if user deleted appt.
 			}
@@ -153,6 +156,9 @@ namespace OpenPmsDental {
 				Signalods.SetInvalidAppt(formApptEdit.GetAppointmentOld());//use old here because they cancelled.  Only calling this because there is no S-Class call.
 			}
 		}
+
+		///<summary>For an appointment that was there already: one just made goes to the pinboard instead.</summary>
+		private const string TEXT_START_TAKEN="The start of this appointment is taken by another appointment.  It was left where it is, with its length: move one of them.";
 
 		#region FB-2d-3 - Windows beside the program
 		///<summary>The windows open beside the program (FB-2d), given by the main window. Null in a test: Edit Appointment then blocks, as before.</summary>
@@ -184,6 +190,9 @@ namespace OpenPmsDental {
 						catch(ApplicationException ex) {
 							MessageBox.Show(ex.Message);
 						}
+					}
+					else if(appointment.AptStatus==ApptStatus.Scheduled && !HasValidStartTime(appointment)) {
+						MsgBox.Show(this,TEXT_START_TAKEN);
 					}
 				}
 			}
@@ -1088,10 +1097,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			#endregion Provider Term Date Check
-			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(appointment,listProcedures.FindAll(x => x.ProcStatus==ProcStat.C));
+			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(appointment,listProcedures.FindAll(x => x.ProcStatus==ProcStat.C),out bool isProviderTold);
 			ApptStatus apptStatusOld=appointment.AptStatus;
 			if(ProceduresArea.IsOn()) {
-				if(!CompleteRouted(ref appointment,removeCompletedProcs)) {
+				if(!CompleteRouted(ref appointment,removeCompletedProcs,isProviderTold)) {
 					return;
 				}
 			}
@@ -1121,9 +1130,9 @@ namespace OpenPmsDental {
 
 		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 5.3): the appointment set complete through the OpenPMS API, and read again. False when it was refused, which
 		///the user has been told.</summary>
-		private bool CompleteRouted(ref Appointment appointment,bool removeCompletedProcs) {
+		private bool CompleteRouted(ref Appointment appointment,bool removeCompletedProcs,bool isProviderTold) {
 			try {
-				List<string> listWarnings=Appointments.CompleteRouted(appointment,removeCompletedProcs);
+				List<string> listWarnings=AppointmentAnswer.GetWarningsUntold(Appointments.CompleteRouted(appointment,removeCompletedProcs),isProviderTold);
 				if(listWarnings.Count>0) {
 					MessageBox.Show(this,string.Join("\r\n",listWarnings));
 				}
@@ -4135,6 +4144,11 @@ namespace OpenPmsDental {
 			LayoutManager.Move(groupSearch,new Rectangle(panelCalendar.Left,y,panelCalendar.Width,height));
 		}
 
+		public static string GetTextProvsSkipped(int countSkipped) {
+			return Lan.g("FormOperatoryEdit","Done, except")+" "+countSkipped+" "+Lan.g("FormOperatoryEdit","appointment(s) that could not be updated. "
+				+"Their provider or hygienist may have a Term Date before the appointment. Open each one and change it there.");
+		}
+
 		///<summary>Used for the UpdateProvs tool to reassign all future appointments for one op to another prov.
 		///Returns true if appointments were updated successfully.</summary>
 		public bool MoveAppointments(List<Appointment> listAppts,List<Appointment> listApptsOld,Operatory operatoryCur){
@@ -4159,7 +4173,6 @@ namespace OpenPmsDental {
 				MsgBox.Show(message);
 				return false;
 			}
-			using IDisposable keptDirect=AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: updateOperatoryAppointmentProviders is not served before the area's second round
 			int countSkipped=0;
 			for(int i=0;i<listAppts.Count;i++) {
 				Appointment appointment=listAppts[i];
@@ -4169,8 +4182,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(countSkipped>0) {
-				MsgBox.Show(Lan.g("FormOperatoryEdit","Done, except")+" "+countSkipped+" "+Lan.g("FormOperatoryEdit","appointment(s) that could not be updated. "
-					+"Their provider or hygienist may have a Term Date before the appointment. Open each one and change it there."));
+				MsgBox.Show(GetTextProvsSkipped(countSkipped));
 				return false;
 			}
 			return true;

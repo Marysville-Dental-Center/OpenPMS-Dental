@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using System.Collections.Generic;
 using System.Linq;
 using CodeBase;
@@ -119,6 +120,19 @@ namespace OpenPmsDental{
 				+"The changes made by this tool can only be manually reversed.  "
 				+"Are you sure you want to continue?"))
 			{
+				return;
+			}
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its checks and its entries, over the whole operatory
+				int countSkipped=0;
+				Cursor=Cursors.WaitCursor;
+				bool isDone=AppointmentL.TrySave(this,() => {
+					AppointmentCalls.IsRouted();//throws when the API cannot be used
+					countSkipped=AppointmentSetupSaves.UpdateProviders(_operatory.OperatoryNum);
+				});
+				Cursor=Cursors.Default;
+				if(isDone) {
+					MsgBox.Show(countSkipped==0 ? Lan.g(this,"Done") : ControlAppt.GetTextProvsSkipped(countSkipped));
+				}
 				return;
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,Lan.g(this,"Update Provs on Future Appts tool run on operatory ")+_operatory.Abbrev+".");
