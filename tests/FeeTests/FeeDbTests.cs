@@ -567,6 +567,35 @@ namespace FeeTests {
 			Assert.AreEqual(1,Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0).FindAll(x => x.CodeNum==procedureCode2.CodeNum).Count);
 		}
 
+		///<summary>With fee schedule groups on, deleting the duplicate of one clinic deleted the fee that was to stay, and the other clinics' fees.
+		///</summary>
+		[TestMethod]
+		public void Db_DatabaseMaintenance_DuplicateFees_FeeSchedGroups_OneOfEachClinicStays() {
+			bool isShowGroupsOld=PrefC.GetBool(PrefName.ShowFeeSchedGroups);
+			try {
+				Prefs.UpdateBool(PrefName.ShowFeeSchedGroups,true);
+				FeeSched feeSched=NewFeeSched();
+				ProcedureCode procedureCode=NewCode();
+				Clinic clinicA=NewClinic();
+				Clinic clinicB=NewClinic();
+				FeeSchedGroups.Insert(new FeeSchedGroup { Description="FeeTest group duplicates",FeeSchedNum=feeSched.FeeSchedNum,
+					ClinicNums=clinicA.ClinicNum+","+clinicB.ClinicNum });
+				string GetInsert(long clinicNum) {
+					return "INSERT INTO fee (Amount,OldCode,FeeSched,UseDefaultFee,UseDefaultCov,CodeNum,ClinicNum,ProvNum,SecUserNumEntry,SecDateEntry,DateEffective) "
+						+"VALUES (7,'',"+feeSched.FeeSchedNum+",0,0,"+procedureCode.CodeNum+","+clinicNum+",0,0,CURDATE(),'0001-01-01')";
+				}
+				DataCore.NonQ(GetInsert(clinicA.ClinicNum));
+				DataCore.NonQ(GetInsert(clinicA.ClinicNum));
+				DataCore.NonQ(GetInsert(clinicB.ClinicNum));
+				DatabaseMaintenances.FeeDeleteDuplicates(false,DbmMode.Fix);
+				Assert.AreEqual(1,Fees.GetListExactAllDates(feeSched.FeeSchedNum,clinicA.ClinicNum,0).Count,"One of the two stays.");
+				Assert.AreEqual(1,Fees.GetListExactAllDates(feeSched.FeeSchedNum,clinicB.ClinicNum,0).Count,"The other clinic's fee is no duplicate.");
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.ShowFeeSchedGroups,isShowGroupsOld);
+			}
+		}
+
 		[TestMethod]
 		public void Db_ProcCodesReport_ShowsTheFeeInEffectToday() {
 			FeeSched feeSched=NewFeeSched();

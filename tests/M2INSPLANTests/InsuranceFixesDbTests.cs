@@ -28,6 +28,31 @@ namespace M2INSPLANTests {
 				ProcDate=DateTime.Today });
 		}
 
+		#region Database Maintenance
+		///<summary>Bug 39: two limits of a plan that differ only in their teeth were duplicates, and one was deleted.</summary>
+		[TestMethod]
+		public void DuplicateBenefits_SameButForTheirTeeth_BothStay() {
+			InsPlan plan=NewPlan();
+			long NewBenefit(string? toothRange) {
+				return Benefits.Insert(new Benefit { PlanNum=plan.PlanNum,CodeNum=31,BenefitType=InsBenefitType.Limitations,Percent=-1,MonetaryAmt=-1,Quantity=2,
+					QuantityQualifier=BenefitQuantity.Years,TimePeriod=BenefitTimePeriod.None,CoverageLevel=BenefitCoverageLevel.None,ToothRange=toothRange });
+			}
+			long benefitNumFirst=NewBenefit("3,14");
+			long benefitNumOtherTeeth=NewBenefit("19,30");
+			long benefitNumAll=NewBenefit("");
+			long benefitNumCopy=NewBenefit("3,14");
+			long benefitNumAllCopy=NewBenefit("");
+			DataCore.NonQ("UPDATE benefit SET ToothRange=NULL WHERE BenefitNum="+POut.Long(benefitNumAllCopy));//null and blank both mean every tooth
+			StringAssert.Contains(DatabaseMaintenances.BenefitsWithExactDuplicatesForInsPlan(false,DbmMode.Check),"Duplicate benefits found");
+			DatabaseMaintenances.BenefitsWithExactDuplicatesForInsPlan(true,DbmMode.Fix);
+			Assert.AreEqual("",DatabaseMaintenances.BenefitsWithExactDuplicatesForInsPlan(false,DbmMode.Check),"None left.");
+			List<long> listBenefitNums=DataCore.GetTable("SELECT BenefitNum FROM benefit WHERE PlanNum="+POut.Long(plan.PlanNum)+" ORDER BY BenefitNum")
+				.Select().Select(x => PIn.Long(x["BenefitNum"].ToString())).ToList();
+			CollectionAssert.AreEqual(new List<long> { benefitNumFirst,benefitNumOtherTeeth,benefitNumAll },listBenefitNums,"The first of each stays.");
+			Assert.IsFalse(listBenefitNums.Contains(benefitNumCopy));
+		}
+		#endregion Database Maintenance
+
 		#region Delete and merge
 		[TestMethod]
 		public void DeletingASubscription_ClearsThePlanOfEveryPatientsAppointments() {

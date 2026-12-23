@@ -925,6 +925,12 @@ Found while fixing these:
 38. **834 import made a filing code for every Medicare member** when the practice had none for Medicare: the new one was not put in the program's cache (InsFilingCodes.cs:96), so each member's plan got another code
     and so was another plan.
     **Fixed**: the cache and the other computers get it at once.
+39. **Database Maintenance deletes benefits that are not duplicates** (`BenefitsWithExactDuplicatesForInsPlan`, DatabaseMaintenances.cs:1495; found by the API's builder): `ToothRange` was not compared, so of two
+    limits of a plan that differ only in their teeth, Fix deleted one.
+    **Fixed**: every column is compared, `ToothRange` too (null and blank are equal, "1,2" and "2,1" are not); the lowest `BenefitNum` stays. The API: the same.
+40. **Database Maintenance deletes every fee of a duplicate** (`FeeDeleteDuplicates`, DatabaseMaintenances.cs:4652; found by the API's builder): with fee schedule groups on, `Fees.DeleteMany` also deleted the fees of the
+    group's clinics for the same schedule, code, provider and date, and with them the one that was to stay.
+    **Fixed**: only the duplicates themselves are deleted (`doCheckFeeSchedGroups` false). The API: the same.
 
 ## 10. Questions for the owner
 

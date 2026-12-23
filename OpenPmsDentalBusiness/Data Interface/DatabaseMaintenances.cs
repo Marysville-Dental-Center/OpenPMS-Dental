@@ -1490,7 +1490,8 @@ namespace OpenPmsDentalBusiness {
 		#endregion AuditTrail, AutoCode, Automation-----------------------------------------------------------------------------------------------------
 		#region Benefit, BillingType--------------------------------------------------------------------------------------------------------------------
 
-		///<summary>Remove duplicates where all benefit columns match except for BenefitNum.</summary>
+		///<summary>Remove duplicates where all benefit columns match except for BenefitNum (and the two dates of the row itself). The lowest BenefitNum
+		///stays.</summary>
 		[DbmMethodAttr]
 		public static string BenefitsWithExactDuplicatesForInsPlan(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -1499,58 +1500,25 @@ namespace OpenPmsDentalBusiness {
 			string log="";
 			string command;
 			DataTable table;
-			//Non-limitation benefits cannot be created with a TreatmentArea other than None, so the TreatArea column is irrelevant for non-frequency benefits and should not affect the results
+			//Every column of the table that says what the benefit is. ToothRange too: the same limit for other teeth is another benefit; null and blank both mean no teeth named.
+			string[] stringArrayColumns={ "PlanNum","PatPlanNum","CovCatNum","BenefitType","Percent","MonetaryAmt","TimePeriod","QuantityQualifier","Quantity",
+				"CodeNum","CoverageLevel","CodeGroupNum","TreatArea" };
+			string columns=string.Join(",",stringArrayColumns);
+			string commandDuplicates="SELECT ben2.BenefitNum FROM "
+				+"(SELECT MIN(BenefitNum) BenefitNumKept,"+columns+",IFNULL(ToothRange,'') Teeth FROM benefit GROUP BY "+columns+",IFNULL(ToothRange,'') "
+				+"HAVING COUNT(*) > 1) ben "
+				+"INNER JOIN benefit ben2 ON "+string.Join(" AND ",stringArrayColumns.Select(x => "ben."+x+"=ben2."+x))+" AND ben.Teeth=IFNULL(ben2.ToothRange,'') "
+				+"AND ben.BenefitNumKept!=ben2.BenefitNum";
 			switch(dbmMode) {
 				case DbmMode.Check:
-					command="SELECT COUNT(*) DuplicateCount FROM "  // Do a sub-select to get the count - for some reason it's much faster
-						+"(SELECT DISTINCT ben2.BenefitNum FROM "
-						+"(SELECT BenefitNum, PlanNum, PatPlanNum, CovCatNum, BenefitType, Percent, MonetaryAmt, TimePeriod, QuantityQualifier, Quantity, CodeNum, CoverageLevel, CodeGroupNum, TreatArea, COUNT(*) FROM "
-						+"(SELECT BenefitNum, PlanNum, PatPlanNum, CovCatNum, BenefitType, Percent, MonetaryAmt, TimePeriod, QuantityQualifier, Quantity, CodeNum, CoverageLevel, CodeGroupNum, TreatArea "
-						+"FROM benefit ORDER BY BenefitNum ASC) ben3 "
-						+"GROUP BY PlanNum, PatPlanNum, CovCatNum, BenefitType, Percent, MonetaryAmt, TimePeriod, QuantityQualifier, Quantity, CodeNum, CoverageLevel, CodeGroupNum, TreatArea "
-						+"HAVING COUNT(*) > 1) ben "
-						+"INNER JOIN (SELECT BenefitNum, PlanNum, PatPlanNum, CovCatNum, BenefitType, Percent, MonetaryAmt, TimePeriod, QuantityQualifier, Quantity, CodeNum, CoverageLevel, CodeGroupNum, TreatArea FROM benefit) ben2 "  // select the specific columns we want - selecting the whole table takes 4x longer for some reason
-						+"ON ben.PlanNum=ben2.PlanNum "
-						+"AND ben.PatPlanNum=ben2.PatPlanNum "
-						+"AND ben.CovCatNum=ben2.CovCatNum "
-						+"AND ben.BenefitType=ben2.BenefitType "
-						+"AND ben.Percent=ben2.Percent "
-						+"AND ben.MonetaryAmt=ben2.MonetaryAmt "
-						+"AND ben.TimePeriod=ben2.TimePeriod "
-						+"AND ben.QuantityQualifier=ben2.QuantityQualifier "
-						+"AND ben.Quantity=ben2.Quantity "
-						+"AND ben.CodeNum=ben2.CodeNum "
-						+"AND ben.CoverageLevel=ben2.CoverageLevel "
-						+"AND ben.CodeGroupNum=ben2.CodeGroupNum "
-						+"AND ben.TreatArea=ben2.TreatArea "
-						+"AND ben.BenefitNum!=ben2.BenefitNum) ben4";  //This ensures that the benefit with the lowest primary key in the match will not be counted.
+					command="SELECT COUNT(*) DuplicateCount FROM ("+commandDuplicates+") ben4";
 					int numFound=PIn.Int(Db.GetCount(command));
 					if(numFound>0 || verbose) {
 						log+=Lans.g("FormDatabaseMaintenance","Duplicate benefits found")+": "+numFound.ToString()+"\r\n";
 					}
 					break;
 				case DbmMode.Fix:
-					command="SELECT DISTINCT ben2.BenefitNum FROM "
-						+"(SELECT BenefitNum, PlanNum, PatPlanNum, CovCatNum, BenefitType, Percent, MonetaryAmt, TimePeriod, QuantityQualifier, Quantity, CodeNum, CoverageLevel, CodeGroupNum, TreatArea, COUNT(*) "
-						+"FROM (SELECT BenefitNum, PlanNum, PatPlanNum, CovCatNum, BenefitType, Percent, MonetaryAmt, TimePeriod, QuantityQualifier, Quantity, CodeNum, CoverageLevel, CodeGroupNum, TreatArea FROM benefit "
-						+"ORDER BY BenefitNum ASC) ben3 "
-						+"GROUP BY PlanNum, PatPlanNum, CovCatNum, BenefitType, Percent, MonetaryAmt, TimePeriod, QuantityQualifier, Quantity, CodeNum, CoverageLevel, CodeGroupNum, TreatArea "
-						+"HAVING COUNT(*) > 1) ben "
-						+"INNER JOIN (SELECT BenefitNum, PlanNum, PatPlanNum, CovCatNum, BenefitType, Percent, MonetaryAmt, TimePeriod, QuantityQualifier, Quantity, CodeNum, CoverageLevel, CodeGroupNum, TreatArea FROM benefit) ben2 "
-						+"ON ben.PlanNum=ben2.PlanNum "
-						+"AND ben.PatPlanNum=ben2.PatPlanNum "
-						+"AND ben.CovCatNum=ben2.CovCatNum "
-						+"AND ben.BenefitType=ben2.BenefitType "
-						+"AND ben.Percent=ben2.Percent "
-						+"AND ben.MonetaryAmt=ben2.MonetaryAmt "
-						+"AND ben.TimePeriod=ben2.TimePeriod "
-						+"AND ben.QuantityQualifier=ben2.QuantityQualifier "
-						+"AND ben.Quantity=ben2.Quantity "
-						+"AND ben.CodeNum=ben2.CodeNum "
-						+"AND ben.CoverageLevel=ben2.CoverageLevel "
-						+"AND ben.CodeGroupNum=ben2.CodeGroupNum "
-						+"AND ben.TreatArea=ben2.TreatArea "
-						+"AND ben.BenefitNum!=ben2.BenefitNum";  //This ensures that the benefit with the lowest primary key in the match will not be deleted.
+					command=commandDuplicates;
 					table=Db.GetTable(command);
 					string methodName=MethodBase.GetCurrentMethod().Name;
 					List<DbmLog> listDbmlogs=new List<DbmLog>();
@@ -4695,7 +4663,7 @@ namespace OpenPmsDentalBusiness {
 							+" AND DateEffective="+POut.Date(PIn.Date(table.Rows[i]["DateEffective"].ToString()))
 							+" AND FeeNum!="+table.Rows[i]["FeeNum"].ToString();//This is the random fee we will keep.
 						List<long> listFeeNums=Db.GetListLong(command);
-						Fees.DeleteMany(listFeeNums);
+						Fees.DeleteMany(listFeeNums,doCheckFeeSchedGroups:false);//Only these: with the group, the fee that is kept went too, and the other clinics' fees.
 						for(int j=0;j<listFeeNums.Count;j++){
 							DbmLog dbmLog=new DbmLog(Security.CurUser.UserNum,listFeeNums[j],DbmLogFKeyType.Fee,DbmLogActionType.Delete,
 								methodName,"Deleted fee from FeeDeleteDuplicates.");

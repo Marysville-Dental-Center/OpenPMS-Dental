@@ -220,6 +220,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 ([port note](../port-notes/BUGS-INSURANCE.md))
 
 - Import Ins Plans 834: a file without a group number no longer empties the plan's.
+- **Database Maintenance, `BenefitsWithExactDuplicatesForInsPlan`:** Fix no longer deletes a benefit that differs from another only in its teeth. Where it was run before, check the plans' limits for single teeth.
+- **Database Maintenance, `FeeDeleteDuplicates`:** with fee schedule groups on, Fix no longer deletes the fee that is to stay and the other clinics' fees.
 - Edit Insurance Plan: "Create new plan if needed" now also gives the patient their own plan when only benefits or substitution codes were changed; the other subscribers' plan stays as it was.
 - Edit Insurance Plan: picking a plan that one other person has no longer changes, or deletes, that person's plan.
 - Edit Insurance Plan: "Blank Plan" after picking another plan no longer deletes that plan's benefits.
