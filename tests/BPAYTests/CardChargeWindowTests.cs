@@ -24,7 +24,7 @@ using VendorDirectTests;
 
 namespace BPAYTests {
 	[TestClass]
-	public class CardChargeWindowTests {
+	public partial class CardChargeWindowTests {
 		private const string API_KEY="fake-api-key-for-tests";
 		private const string SECRET="fake-secret-for-tests";
 		private const string REF_NUM="R-1001";
@@ -93,6 +93,15 @@ namespace BPAYTests {
 			SetProp(ProgramName.PaySimple,PaySimple.PropertyDescs.PaySimplePayTypeCC,_payType.ToString());
 			SetProp(ProgramName.PaySimple,PaySimple.PropertyDescs.PaySimplePreventSavingNewCC,"0");
 			SetProp(ProgramName.PaySimple,PaySimple.PropertyDescs.PaySimplePrintReceipt,"0");
+			Cache.Refresh(InvalidType.Programs);
+		}
+
+		private void SetUpGlobalPaymentsV1() {
+			Enable(ProgramName.EdgeExpress);
+			SetProp(ProgramName.EdgeExpress,ProgramProperties.PropertyDescs.EdgeExpress.XWebID,"800000001844");
+			SetProp(ProgramName.EdgeExpress,ProgramProperties.PropertyDescs.EdgeExpress.AuthKey,"fakeAuthKeyForTests0000000000000");
+			SetProp(ProgramName.EdgeExpress,ProgramProperties.PropertyDescs.EdgeExpress.TerminalID,"80000001");
+			SetProp(ProgramName.EdgeExpress,ProgramProperties.PropertyDescs.EdgeExpress.PaymentType,_payType.ToString());
 			Cache.Refresh(InvalidType.Programs);
 		}
 
@@ -339,8 +348,9 @@ namespace BPAYTests {
 					formPayment.MakePaySimpleTransaction();
 					LedgerWindowRig.Call(formPayment,"butSave_Click");
 				});
-			},funcDialog:PressSaveOn<FormPaySimple>);
-			Assert.AreEqual(0,PIn.Double(StoredPayment(payment.PayNum)!["PayAmt"].ToString()),0.001);
+			},YesWhenDeclined,PressSaveOn<FormPaySimple>);
+			Assert.IsNull(StoredPayment(payment.PayNum),"ANS-LEDGER (owner, 2026-12-23): a declined card leaves no payment; before, one of $0 was stored.");
+			StringAssert.Contains(TerminalLog(patient.PatNum),"PaySimple did not approve a card sale of $50.00");
 		}
 		#endregion PaySimple
 
@@ -447,6 +457,7 @@ namespace BPAYTests {
 		#region Global Payments V1, terminal
 		[TestMethod]
 		public void GlobalPaymentsV1Terminal_NoAnswer_LeavesATraceWithTheAmount() {
+			SetUpGlobalPaymentsV1();
 			(Patient patient,Payment payment)=NewPayment();
 			EdgeExpress.RCM.FuncDownloadForTests=x => throw new WebException("lost",WebExceptionStatus.ReceiveFailure);
 			try {
@@ -468,12 +479,7 @@ namespace BPAYTests {
 		}
 		[TestMethod]
 		public void GlobalPaymentsV1WebRefund_IsANegativePayment_AndCancelDoesNotForgetIt() {
-			Enable(ProgramName.EdgeExpress);
-			SetProp(ProgramName.EdgeExpress,ProgramProperties.PropertyDescs.EdgeExpress.XWebID,"800000001844");
-			SetProp(ProgramName.EdgeExpress,ProgramProperties.PropertyDescs.EdgeExpress.AuthKey,"fakeAuthKeyForTests0000000000000");
-			SetProp(ProgramName.EdgeExpress,ProgramProperties.PropertyDescs.EdgeExpress.TerminalID,"80000001");
-			SetProp(ProgramName.EdgeExpress,ProgramProperties.PropertyDescs.EdgeExpress.PaymentType,_payType.ToString());
-			Cache.Refresh(InvalidType.Programs);
+			SetUpGlobalPaymentsV1();
 			(Patient patient,Payment payment)=NewPayment();
 			XWebs.Mock=new XWebs.MockXWebs { ResponseForRequest=(input,url) => "<RESULT><RESPONSECODE>000</RESPONSECODE><RESPONSEDESCRIPTION>APPROVAL</RESPONSEDESCRIPTION>"
 				+"<TRANSACTIONID>T1001</TRANSACTIONID><APPROVALCODE>A12345</APPROVALCODE><APPROVEDAMOUNT>50.00</APPROVEDAMOUNT><MASKEDCARDNUMBER>************1111</MASKEDCARDNUMBER>"

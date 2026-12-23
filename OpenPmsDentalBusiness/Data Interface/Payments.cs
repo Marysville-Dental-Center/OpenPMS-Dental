@@ -502,10 +502,12 @@ namespace OpenPmsDentalBusiness{
 		}
 
 
-		/// <summary>Inserts and returns a Payment object that voids the payment passed in. Optionally set a custom payAmt when the credit card processing company needs specific values for voiding payments.</summary>
+		///<summary>Inserts and returns a Payment object that voids the payment passed in, on the day of the void whatever the payment's own date is (owner, 2026-12-23: "The day of the void"): a
+		///month that is closed doesn't change. Optionally set a custom payAmt when the credit card processing company needs specific values for voiding payments.</summary>
 		public static Payment InsertVoidPayment(Payment payment,List<PaySplit> listPaySplits,string receipt,string payNote,CreditCardSource creditCardSource,ProcessStat processStat=ProcessStat.OfficeProcessed,double payAmt=0) {
 			Payment paymentVoid=payment.Clone();
 			paymentVoid.DepositNum=0;//The original's deposit is made already; this one goes on one of its own.
+			paymentVoid.PayDate=DateTime.Today;
 			//The opposite of the original, so that the two add up to what was not voided: a voided refund (a negative payment) is positive.
 			double amtVoided=Math.Abs(payAmt!=0 ? payAmt : payment.PayAmt);
 			paymentVoid.PayAmt=payment.PayAmt<0 ? amtVoided : -amtVoided;
@@ -552,6 +554,18 @@ namespace OpenPmsDentalBusiness{
 				listPaySplitsVoid[listPaySplitsVoid.Count-1].SplitAmt+=amtDifference;
 			}
 			return listPaySplitsVoid;
+		}
+
+		///<summary>ANS-LEDGER: copies of the splits that add up to amt, for a card charge that is recorded as soon as it is approved: less approved than the splits hold cuts them from the last
+		///one, more goes on the last one, and money given back turns their sign.</summary>
+		public static List<PaySplit> GetSplitsForAmount(List<PaySplit> listPaySplits,double amt) {
+			Meth.NoCheckMiddleTierRole();
+			bool isOppositeSign=listPaySplits.Sum(x => x.SplitAmt)*amt<0;
+			List<PaySplit> listPaySplitsNegated=listPaySplits.Select(x => x.Copy()).ToList();
+			if(!isOppositeSign) {
+				listPaySplitsNegated.ForEach(x => x.SplitAmt*=-1);
+			}
+			return GetSplitsForVoid(listPaySplitsNegated,amt);//which negates them again
 		}
 
 		/// <summary>Populates a new payment with a negative paysplit for each paysplit in the payment passed in. Returns a list of negative paysplits and updates paymentRefund. Used to make refunds.</summary>

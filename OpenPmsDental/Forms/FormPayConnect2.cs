@@ -48,6 +48,10 @@ namespace OpenPmsDental {
 		///so it is never saved on the card; any other card (hosted page, terminal) was entered by the cardholder.</summary>
 		private bool _didChargeSavedToken;
 
+		///<summary>ANS-LEDGER: the payment this window is opened from is in locked time: a void is all it may get.</summary>
+		public bool IsVoidOnly;
+		///<summary>Set by the payment window: whether the payment could be saved after a transaction (true: a void), with a message when not. Asked before anything is charged.</summary>
+		public Func<bool,bool> FuncIsTransactionAllowed;
 		///<summary>BUGS-LEDGER: the transaction of this window whose result is not known, or null. The payment window tells the user and writes the Audit Trail.</summary>
 		public CardChargeDoubt ChargeDoubtOut;
 
@@ -122,6 +126,10 @@ namespace OpenPmsDental {
 				else if(procMethod=="1") {
 					radioTerminal.Checked=true;
 				}
+			}
+			if(IsVoidOnly) {
+				radioWebService.Checked=true;//voids don't go through a terminal
+				radioVoid.Checked=true;
 			}
 			if(radioWebService.Checked) {
 				comboTerminal.Enabled=false;
@@ -541,6 +549,9 @@ namespace OpenPmsDental {
 
 		///<summary>Originally from FormPayConnect2IFrame_Load().</summary>
 		public async void SetUpIframe(int amountInCents,bool update=false) {
+			if(FuncIsTransactionAllowed!=null && !FuncIsTransactionAllowed(false)) {
+				return;//the payment form charges the card by itself, so it is not even shown
+			}
 			if(iframeOpen) {
 				if(!update) {
 					Size=new Size(LayoutManager.Scale(959),LayoutManager.Scale(516));
@@ -740,6 +751,9 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender,EventArgs e) {
 			if(!textAmount.IsValid()) {
 				MsgBox.Show(this,"Please enter a valid amount or clear the amount field.");
+				return;
+			}
+			if(!_didHostedFormSucceed && FuncIsTransactionAllowed!=null && !FuncIsTransactionAllowed(radioVoid.Checked)) {
 				return;
 			}
 			if(!ProcessTransaction()) {

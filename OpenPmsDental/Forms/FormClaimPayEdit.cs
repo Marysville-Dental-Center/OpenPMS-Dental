@@ -270,6 +270,21 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>Before an insurer's card is run: false, with the message Save would show, when the insurance payment could not be saved with its date (ANS-LEDGER: a card is never charged
+		///first and refused afterwards).</summary>
+		private bool IsCardAllowed() {
+			if(textDate.Text=="" || !textDate.IsValid()) {
+				MsgBox.Show(this,"Please enter a date.");
+				return false;
+			}
+			DateTime dateCheck=PIn.Date(textDate.Text);
+			if(!PrefC.GetBool(PrefName.AllowFutureInsPayments) && dateCheck.Date>DateTime.Today) {
+				MsgBox.Show(this,"Insurance Payment Date must not be a future date.");
+				return false;
+			}
+			return Security.IsAuthorized(IsNew || IsFinalizePayment ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit,dateCheck);
+		}
+
 		///<summary>The contents of this event mimic FormPayment.panelXcharge_MouseClick().</summary>
 		private void panelXcharge_MouseClick(object sender,MouseEventArgs e) {
 			if(e.Button != MouseButtons.Left) {
@@ -278,6 +293,9 @@ namespace OpenPmsDental{
 			if(textAmount.Text=="" || PIn.Double(textAmount.Text)==0) {
 				MsgBox.Show(this,"Please enter an amount first.");
 				textAmount.Focus();
+				return;
+			}
+			if(!IsCardAllowed()) {
 				return;
 			}
 			Payment payment=new Payment();
@@ -306,6 +324,9 @@ namespace OpenPmsDental{
 				textAmount.Focus();
 				return;
 			}
+			if(!IsCardAllowed()) {
+				return;
+			}
 			Payment payment=new Payment();
 			payment.ClinicNum=GetClinicNumSelected();
 			Patient patient=new Patient();
@@ -329,6 +350,9 @@ namespace OpenPmsDental{
 				textAmount.Focus();
 				return;
 			}
+			if(!IsCardAllowed()) {
+				return;
+			}
 			Payment payment=new Payment();
 			payment.ClinicNum=GetClinicNumSelected();
 			Patient patient=new Patient();
@@ -350,6 +374,9 @@ namespace OpenPmsDental{
 			if(textAmount.Text=="" || PIn.Double(textAmount.Text)==0) {
 				MsgBox.Show(this,"Please enter an amount first.");
 				textAmount.Focus();
+				return;
+			}
+			if(!IsCardAllowed()) {
 				return;
 			}
 			Payment payment=new Payment();

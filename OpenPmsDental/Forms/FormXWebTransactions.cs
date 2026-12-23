@@ -140,6 +140,10 @@ namespace OpenPmsDental {
 				case XWebTransactionStatus.DtgPaymentVoided:
 					strTranStatus="Void";
 					break;
+				case XWebTransactionStatus.HpfExpired:
+				case XWebTransactionStatus.EdgeExpressExpired:
+					strTranStatus="Declined";//only those the processor declined are in the list
+					break;
 				default://These other values should not be returned from the query.
 					strTranStatus=status.ToString();
 					break;

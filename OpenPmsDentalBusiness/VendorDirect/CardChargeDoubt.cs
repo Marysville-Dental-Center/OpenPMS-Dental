@@ -56,6 +56,22 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		}
 	}
 
+	///<summary>The Audit Trail line of every card transaction with a known answer (ANS-LEDGER; owner, 2026-12-23): an approved one is on its payment at once, a declined one leaves no
+	///payment, so this line is where the try stays visible.</summary>
+	public static class CardTransactionLog {
+		public static string GetApproved(string processor,string transaction,decimal amount,string? reference,string payment) {
+			return processor+" approved a card "+transaction+" of "+amount.ToString("c")+GetReference(reference)+". Recorded: "+payment+".";
+		}
+
+		public static string GetNotApproved(string processor,string transaction,decimal amount,string? reference) {
+			return processor+" did not approve a card "+transaction+" of "+amount.ToString("c")+GetReference(reference)+".";
+		}
+
+		private static string GetReference(string? reference) {
+			return string.IsNullOrEmpty(reference) ? "" : ", "+reference;
+		}
+	}
+
 	///<summary>What PayConnect charged: its answer to the charge, and its status read afterwards when that could be read.</summary>
 	public sealed class PayConnect2Charge {
 		public string CardLast4 { get; private set; }="";

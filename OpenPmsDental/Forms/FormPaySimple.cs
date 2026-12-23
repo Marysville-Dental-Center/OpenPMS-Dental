@@ -23,6 +23,21 @@ namespace OpenPmsDental {
 		///This is because FormPayment didn't know if a transaction was attempted or not, and was assuming it was.
 		///This can cause the payment amount to be reset to $0. So, this bool indicates if we have actually attempted a transaction.</summary>
 		public bool WasPaymentAttempted=false;
+		///<summary>True once PaySimple was asked, whatever it answered. False when the user stopped before that: that is no try the payment window has to tell of.</summary>
+		private bool _wasSent;
+		///<summary>ANS-LEDGER: the payment this window is opened from is in locked time: a void is all it may get.</summary>
+		public bool IsVoidOnly;
+		///<summary>Set by the payment window: whether the payment could be saved after a transaction (is it a void, is it ACH), with a message when not. Asked before anything is charged.</summary>
+		public Func<bool,bool,bool> FuncIsTransactionAllowed;
+		///<summary>What was asked of PaySimple, as staff call it.</summary>
+		public string TransactionName {
+			get {
+				if(tabControl.SelectedTab!=tabCredit) {
+					return "ACH sale";
+				}
+				return _transType==PaySimple.TransType.RETURN ? "refund" : _transType==PaySimple.TransType.VOID ? "void" : _transType==PaySimple.TransType.AUTH ? "authorization" : "sale";
+			}
+		}
 		///<summary>BUGS-LEDGER: the transaction of this window whose result is not known, or null.</summary>
 		public CardChargeDoubt ChargeDoubtOut;
 
@@ -101,7 +116,11 @@ namespace OpenPmsDental {
 				textCheckSaveNumber.ReadOnly=true;
 				textBankName.ReadOnly=true;
 			}
-			if(_creditCard==null || !_creditCard.IsPaySimpleACH()) {
+			if(IsVoidOnly) {
+				radioVoid_Click(this,new EventArgs());
+				groupTransType.Enabled=false;
+			}
+			if(IsVoidOnly || _creditCard==null || !_creditCard.IsPaySimpleACH()) {
 				textCardNumber.Select();
 				return;
 			}
@@ -355,6 +374,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Cannot add a new ACH payment.");
 				return null;
 			}
+			_wasSent=true;
 			try {
 				if(_isAddingCard) {
 					apiResponseRetVal=PaySimple.AddACHAccount(_patient,textRoutingNumber.Text,textCheckSaveNumber.Text,textBankName.Text,radioCheckings.Checked,_clinicNum);
@@ -567,8 +587,7 @@ namespace OpenPmsDental {
 		private void ShowResultUnknown(PaySimpleResultUnknownException ex) {
 			if(!_isAddingCard) {//The payment window tells the user, keeps the amount and writes the Audit Trail.
 				bool isAch=tabControl.SelectedTab!=tabCredit;
-				string transaction=isAch ? "ACH sale" : _transType==PaySimple.TransType.RETURN ? "refund" : _transType==PaySimple.TransType.VOID ? "void" : "sale";
-				ChargeDoubtOut=new CardChargeDoubt("PaySimple",transaction,PIn.Decimal(isAch ? textAmountACH.Text : textAmount.Text),"",
+				ChargeDoubtOut=new CardChargeDoubt("PaySimple",TransactionName,PIn.Decimal(isAch ? textAmountACH.Text : textAmount.Text),"",
 					string.IsNullOrEmpty(ex.OrderId) ? (textRefNumber.Text=="" ? "" : "reference number "+textRefNumber.Text) : "order number "+ex.OrderId,ex.Message);
 				return;
 			}
@@ -581,12 +600,14 @@ namespace OpenPmsDental {
 			try {
 				switch(_transType) {
 					case PaySimple.TransType.SALE:
+						_wasSent=true;
 						//If _patCur is null or the PatNum is 0, we will make a one time payment for an UNKNOWN patient.  
 						//This is currently only intended for prepaid insurance cards.
 						apiResponseRetVal=PaySimple.MakePayment((_patient==null ? 0 : _patient.PatNum),_creditCard,PIn.Decimal(textAmount.Text),textCardNumber.Text
 							,new DateTime(expYear,expMonth,1),checkOneTimePayment.Checked,textZipCode.Text,textSecurityCode.Text,_clinicNum,_carrierName);
 						break;
 					case PaySimple.TransType.AUTH:
+						_wasSent=true;
 						//Will retreive a new customer id from PaySimple if the patient doesn't exist already.
 						//An insurance payment has no patient: a new customer id every time.
 						long paySimpleCustomerId=PaySimple.GetCustomerIdForPat(_patient?.PatNum??0,_patient?.FName??"",_patient?.LName??"",_clinicNum);
@@ -607,6 +628,7 @@ namespace OpenPmsDental {
 						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"You are about to return a payment.  This action is irreversible.  Continue?")) {
 							throw new ODException(Lan.g(this,"Payment return was cancelled by user."));
 						}
+						_wasSent=true;
 						apiResponseRetVal=PaySimple.ReversePayment(textRefNumber.Text,_clinicNum);
 						break;
 					case PaySimple.TransType.VOID:
@@ -616,6 +638,7 @@ namespace OpenPmsDental {
 						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"You are about to void a payment.  This action is irreversible.  Continue?")) {
 							throw new ODException(Lan.g(this,"Payment void was cancelled by user."));
 						}
+						_wasSent=true;
 						apiResponseRetVal=PaySimple.VoidPayment(textRefNumber.Text,_clinicNum);
 						break;
 					default:
@@ -645,6 +668,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(FuncIsTransactionAllowed!=null && !FuncIsTransactionAllowed(TransactionName=="void",tabControl.SelectedTab!=tabCredit)) {
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			if(tabControl.SelectedTab==tabCredit) {
 				int expYear;
@@ -662,7 +688,7 @@ namespace OpenPmsDental {
 				}
 				ApiResponseOut=ProcessPaymentACH();
 			}
-			WasPaymentAttempted=true;
+			WasPaymentAttempted=_wasSent;
 			bool isSuccess=(ApiResponseOut!=null);
 			Cursor=Cursors.Default;
 			if(isSuccess) {

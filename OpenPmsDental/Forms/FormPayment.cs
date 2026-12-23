@@ -202,9 +202,7 @@ namespace OpenPmsDental {
 					butClear.Enabled=false;
 					butDelete.Enabled=false;
 					checkRecurring.Enabled=false;
-					panelXcharge.Enabled=false;
-					butPayConnect.Enabled=false;
-					butPaySimple.Enabled=false;
+					SetVoidOnly();//the card buttons
 					if(Security.IsAuthorized(EnumPermType.SplitCreatePastLockDate,true)) {
 						//Since we are enabling the OK button, we need to make sure everything else is disabled (except for Add).
 						butSave.Enabled=true;
@@ -1137,6 +1135,22 @@ namespace OpenPmsDental {
 		///<summary>Adds one split to _listPaySplits to work with.  Does not link the payment plan, that must be done outside this method.
 		///Called when checkPayPlan click, or upon load if auto attaching to payplan, or upon OK click if no splits were created.</summary>
 		private bool AddOneSplit(bool doPromptForPayPlan = false) {
+			PaySplit paySplit=MakeOneSplit();
+			if(doPromptForPayPlan && _loadData.ListValidPayPlans.Count > 0) {
+				using FormPayPlanSelect formPayPlanSelect=new FormPayPlanSelect(_loadData.ListValidPayPlans,true);
+				formPayPlanSelect.ShowDialog();
+				if(formPayPlanSelect.DialogResult!=DialogResult.OK) {
+					return false;
+				}
+				paySplit.PayPlanNum=formPayPlanSelect.PayPlanNumSelected;
+			}
+			_listPaySplits.Add(paySplit);
+			_payment.PayAmt=PIn.Double(textAmount.Text);
+			return true;
+		}
+
+		///<summary>The split for the whole payment that AddOneSplit adds.</summary>
+		private PaySplit MakeOneSplit() {
 			PaySplit paySplit=new PaySplit();
 			paySplit.PatNum=_patient.PatNum;
 			paySplit.PayNum=_payment.PayNum;
@@ -1150,17 +1164,7 @@ namespace OpenPmsDental {
 			}
 			paySplit.ClinicNum=_payment.ClinicNum;
 			paySplit.SplitAmt=PIn.Double(textAmount.Text);
-			if(doPromptForPayPlan && _loadData.ListValidPayPlans.Count > 0) {
-				using FormPayPlanSelect formPayPlanSelect=new FormPayPlanSelect(_loadData.ListValidPayPlans,true);
-				formPayPlanSelect.ShowDialog();
-				if(formPayPlanSelect.DialogResult!=DialogResult.OK) {
-					return false;
-				}
-				paySplit.PayPlanNum=formPayPlanSelect.PayPlanNumSelected;
-			}
-			_listPaySplits.Add(paySplit);
-			_payment.PayAmt=PIn.Double(textAmount.Text);
-			return true;
+			return paySplit;
 		}
 
 		///<summary>Executes auto-split logic for the current state of the window and returns the suggested payment splits.</summary>
@@ -2315,15 +2319,16 @@ namespace OpenPmsDental {
 
 		///<summary>Prints receipt, adds splits, etc. Closes the current window.</summary>
 		private void HandleVoidPayment(string payNote,double approvedAmt,string receipt,CreditCardSource creditCardSource,bool isVoidingRefund=false) {
-			if(IsNew) {
-				if(!_wasCreditCardSuccessful) {
-					textAmount.Text="-"+approvedAmt.ToStringNetFx("F");//Voiding a purchase. Payment amount should be negative.
-					if(isVoidingRefund) {
-						textAmount.Text=approvedAmt.ToStringNetFx("F");//Voiding a refund. Payment amount should be positive.
-					}
-					textNote.Text+=payNote;
+			_isCCDeclined=false;//an earlier try
+			if(IsNew && !_wasCreditCardSuccessful) {//The payment is the void. (One that charged the card in this window first is saved below, and its void is another payment.)
+				SetDateToday();
+				textAmount.Text="-"+approvedAmt.ToStringNetFx("F");//Voiding a purchase. Payment amount should be negative.
+				if(isVoidingRefund) {
+					textAmount.Text=approvedAmt.ToStringNetFx("F");//Voiding a refund. Payment amount should be positive.
 				}
+				textNote.Text+=payNote;
 				_payment.Receipt=receipt;
+				RecordVoid(payNote,creditCardSource);
 				if(_doPrintReceipt && receipt!="") {
 					PrintReceipt(receipt,Lan.g(this,creditCardSource.In(CreditCardSource.EdgeExpressRCM,CreditCardSource.EdgeExpressCNP)
 						? "Global Payments V1 receipt printed" : "X-Charge receipt printed"));
@@ -2334,21 +2339,22 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
+			if(IsNew && !SavePaymentToDb()) {
+				return;
+			}
 			XchargeMilestone="Create Negative Payment";
-			if(!IsNew || _wasCreditCardSuccessful) {//Create a new negative payment if the void is being run from an existing payment
-				if(_listPaySplits.Count==0) {
-					AddOneSplit();
-					Reinitialize();
-				}
-				_payment.IsSplit=_listPaySplits.Count>1;
-				LogVoidPayment(Payments.InsertVoidPayment(_payment,_listPaySplits,receipt,payNote,creditCardSource));
-				if(_doPrintReceipt && receipt!="") {
-					PrintReceipt(receipt,Lan.g(this,creditCardSource==CreditCardSource.EdgeExpressRCM ? "Global Payments V1 receipt printed" : "X-Charge receipt printed"));
-				}
-				string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
-				if(!string.IsNullOrEmpty(strErrorMsg)) {
-					MessageBox.Show(strErrorMsg);
-				}
+			if(_listPaySplits.Count==0) {
+				AddOneSplit();
+				Reinitialize();
+			}
+			_payment.IsSplit=_listPaySplits.Count>1;
+			LogVoidPayment(Payments.InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,payNote,creditCardSource));
+			if(_doPrintReceipt && receipt!="") {
+				PrintReceipt(receipt,Lan.g(this,creditCardSource==CreditCardSource.EdgeExpressRCM ? "Global Payments V1 receipt printed" : "X-Charge receipt printed"));
+			}
+			string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
+			if(!string.IsNullOrEmpty(strErrorMsg)) {
+				MessageBox.Show(strErrorMsg);
 			}
 			DialogResult=DialogResult.OK;//Close FormPayment window now so the user will not have the option to hit Cancel
 		}
@@ -2551,6 +2557,10 @@ namespace OpenPmsDental {
 				rcmResponse=EdgeExpress.RCM.SendEdgeExpressRequest(_patient,_payment.ClinicNum,edgeExpressTransType,false,amt,
 					_doPromptSignature,doCreateToken,aliasToken,transactionId,cashBackAmt);
 			}
+			catch(ODException ex) when(ex.ErrorCode==(int)ODException.ErrorCodes.XWebProgramProperties) {//before anything is sent
+				MessageBox.Show(this,ex.Message+"\r\n"+Lan.g(this,"No charge was made."));
+				return payNote;
+			}
 			catch(Exception ex) {
 				if(PayConnect2.ClassifyFailure(ex)==PayConnectRequestOutcome.NotSent) {
 					MsgBox.Show(this,"Could not reach the Global Payments program of the terminal on this computer. No charge was made.");
@@ -2581,18 +2591,27 @@ namespace OpenPmsDental {
 				textAmount.Text="-"+approvedAmt.ToStringNetFx("F");
 			}
 			else if(edgeExpressTransType==EdgeExpressTransType.CreditVoid) {
+				if(!rcmResponse.IsSuccess) {//The card is still charged, so there is no void payment.
+					TakeCardDecline("Global Payments V1","void",(decimal)amt,GetReference("transaction",transactionId));
+					MessageBox.Show(this,Lan.g(this,"Global Payments V1 did not void this transaction, so nothing was recorded.")+"\r\n\r\n"+rcmResponse.RESULTMSG);
+					return "";
+				}
 				bool isVoidingRefund=PIn.Double(textAmount.Text)>0;
 				HandleVoidPayment(payNote,approvedAmt,receipt,CreditCardSource.EdgeExpressRCM,isVoidingRefund:isVoidingRefund);
 				return payNote;
 			}
-			_wasCreditCardSuccessful=rcmResponse.IsSuccess;
-			_isCCDeclined=rcmResponse.RESULT!="0";
-			if(_wasCreditCardSuccessful) {
-				_cardAnswer=payNote;
-			}
 			textNote.AppendText(rcmResponse.GetPayNote());
 			_payment.Receipt=receipt;
-			_payment.IsCcCompleted=_wasCreditCardSuccessful;
+			_payment.PaymentSource=CreditCardSource.EdgeExpressRCM;
+			if(rcmResponse.IsSuccess) {
+				_wasCreditCardSuccessful=true;
+				_payment.IsCcCompleted=true;
+				_cardAnswer=payNote;
+				RecordCardCharge();
+			}
+			else {
+				TakeCardDecline("Global Payments V1",GetEdgeExpressTransactionName(edgeExpressTransType),(decimal)amt,"invoice number PAT"+_patient.PatNum);
+			}
 			if(!string.IsNullOrEmpty(receipt)) {
 				butPrintReceipt.Visible=true;
 				if(PrefC.GetBool(PrefName.AllowEmailCCReceipt)) {
@@ -2661,16 +2680,17 @@ namespace OpenPmsDental {
 					}
 					_xWebResponse=xWebResponseProcessed;
 					_payment.Receipt=EdgeExpress.CNP.BuildReceiptString(xWebResponseProcessed,false);
+					textNote.Text+=payNote;
 					if(xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.Approval) {
 						_payment.IsCcCompleted=true;
+						RecordCardCharge();
 						if(_doPrintReceipt) {
 							PrintReceipt(_payment.Receipt,Lan.g(this,"Global Payments V1 receipt printed"));
 						}
 					}
 					else{
-						_isCCDeclined=true;
+						TakeCardDecline("Global Payments V1","sale",(decimal)amt,GetReference("order number",xWebResponseProcessed.OrderId));
 					}
-					textNote.Text+=payNote;
 					break;
 				case EdgeExpressTransType.CreditAuth:
 					xWebResponseProcessed=EdgeExpressL.RunPayPage(this,clinicNumSession,
@@ -2690,7 +2710,7 @@ namespace OpenPmsDental {
 						}
 					}
 					else{
-						_isCCDeclined=true;
+						TakeCardDecline("Global Payments V1","authorization",(decimal)amt,GetReference("order number",xWebResponseProcessed.OrderId));
 					}
 					textNote.Text+=payNote;
 					break;
@@ -2706,6 +2726,8 @@ namespace OpenPmsDental {
 						_wasCreditCardSuccessful=true;//void it on cancel, as the terminal's: the window must not forget it
 						_cardAnswer=payNote;
 						textNote.Text+=payNote;
+						_payment.PaymentSource=CreditCardSource.EdgeExpressCNP;
+						RecordCardCharge();
 						if(_doPrintReceipt) {
 							PrintReceipt(_payment.Receipt,Lan.g(this,"Global Payments V1 receipt printed"));
 						}
@@ -2731,6 +2753,7 @@ namespace OpenPmsDental {
 					//Not an approval response and also not an insurance payment.
 					else if(prepaidAmount==0) {
 						textNote.Text=xWebResponse.GetFormattedNote(false,true,true);
+						TakeCardDecline("Global Payments V1","void",(decimal)amt,GetReference("transaction",transactionId));
 					}
 					break;
 				case EdgeExpressTransType.CreditOnlineCapture://Force
@@ -2744,16 +2767,17 @@ namespace OpenPmsDental {
 						_wasCreditCardSuccessful=true;//void payment on cancel.
 						_cardAnswer=payNote;
 					}
+					textNote.Text+=payNote;
 					if(xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.Approval) {// only print receipt if its an approved transaction
 						_payment.IsCcCompleted=true;
+						RecordCardCharge();
 						if(_doPrintReceipt) {
 							PrintReceipt(_payment.Receipt,Lan.g(this,"Global Payments V1 receipt printed"));
 						}
 					}
 					else{
-						_isCCDeclined=true;
+						TakeCardDecline("Global Payments V1","sale",(decimal)amt,GetReference("transaction",transactionId));
 					}
-					textNote.Text+=payNote;
 					break;
 			}
 			return payNote;
@@ -2953,29 +2977,11 @@ namespace OpenPmsDental {
 			Plugins.HookAddCode(this,"FormPayment.SavePaymentToDb_afterUnearnedCurCheck",objectArrayParameters);
 			textNote.Text=(string)objectArrayParameters[1];
 			_isCCDeclined=(bool)objectArrayParameters[2];
-			if(_isCCDeclined) {
-				textAmount.Text=0.ToString("f");//So that a declined transaction does not affect account balance
-				for(int i=0;i<_listPaySplits.Count;i++) {
-					_listPaySplits[i].SplitAmt=0;
-					_listPaySplits[i].UnearnedType=0;//Set unearned type to "None"
-				}
-				textSplitTotal.Text=0.ToString("f");
+			if(!IsSaveAllowedAfterDecline()) {
+				return false;
 			}
-			if(IsNew) {
-				//prevents backdating of initial payment
-				if(!Security.IsAuthorized(EnumPermType.PaymentCreate,PIn.Date(textDate.Text))) {
-					return false;
-				}
-			}
-			else {
-				//Editing an old entry will already be blocked if the date was too old, and user will not be able to click OK button
-				//This catches it if user changed the date to be older. If user has SplitCreatePastLockDate permission and has not changed the date, then
-				//it is okay to save the payment.
-				if((!Security.IsAuthorized(EnumPermType.SplitCreatePastLockDate,true)
-					|| _paymentOld.PayDate!=PIn.Date(textDate.Text))
-					&& !Security.IsAuthorized(EnumPermType.PaymentEdit,PIn.Date(textDate.Text))) {
-					return false;
-				}
+			if(!IsCardSettled() && !IsDateAuthorized(PIn.Date(textDate.Text))) {
+				return false;
 			}
 			bool isAccountingSynchRequired=false;
 			double accountingOldAmt=_paymentOld.PayAmt;
@@ -3000,8 +3006,12 @@ namespace OpenPmsDental {
 					_payment.PayNum,accountingNewAcct);
 			}
 			catch(ApplicationException ex) {
-				MessageBox.Show(ex.Message);//not able to alter, so must not allow user to continue.
-				return false;
+				if(!IsCardSettled()) {
+					MessageBox.Show(ex.Message);//not able to alter, so must not allow user to continue.
+					return false;
+				}
+				isAccountingSynchRequired=false;
+				TellAccountingByHand(ex.Message);
 			}
 			if(_payment.ProcessStatus!=ProcessStat.OfficeProcessed) {
 				if(checkProcessed.Checked) {
@@ -3431,7 +3441,9 @@ namespace OpenPmsDental {
 				+Lan.g(this,"Amount")+": "+amountCharged.ToStringNetFx("C")+Environment.NewLine
 				+Lan.g(this,"Auth Code")+": "+payConnectResponse.AuthCode+Environment.NewLine
 				+Lan.g(this,"Ref Number")+": "+payConnectResponse.RefNumber;
-			Payment paymentVoid=Payments.InsertVoidPayment(_payment,_listPaySplits,receiptStr,payNote,CreditCardSource.PayConnect,payAmt:amountCharged);
+			Payment paymentToVoid=_payment.Clone();
+			paymentToVoid.MerchantFee=-_payment.MerchantFee;//the surcharge goes back too, as when a stored payment is voided
+			Payment paymentVoid=Payments.InsertVoidPayment(paymentToVoid,_listPaySplits,receiptStr,payNote,CreditCardSource.PayConnect,payAmt:amountCharged);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,
 				RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "+paymentVoid.PayAmt.ToStringNetFx("c"));
 		}
@@ -3618,7 +3630,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Only cards that were created from XWeb can process an XWeb return.");
 				return;
 			}
-			using FormXWeb formXWeb=new FormXWeb(_patient.PatNum,creditCard,XWebTransactionType.CreditReturnTransaction,createPayment:false,_payment.PayAmt);
+			using FormXWeb formXWeb=new FormXWeb(_patient.PatNum,creditCard,XWebTransactionType.CreditReturnTransaction,createPayment:false,GetPaymentToVoid().PayAmt);
 			formXWeb.LockCardInfo=true;
 			if(formXWeb.ShowDialog()!=DialogResult.OK) {
 				return;
@@ -3630,7 +3642,7 @@ namespace OpenPmsDental {
 			if(textNote.Text!="") {
 				textNote.AppendText(Environment.NewLine);
 			}
-			Payment paymentReturn=Payments.InsertReturnXWebPayment(_payment,formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount));
+			Payment paymentReturn=Payments.InsertReturnXWebPayment(GetPaymentToVoid(),formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount));
 			formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;
 			XWebResponses.Update(formXWeb.XWebResponse_);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
@@ -3718,6 +3730,8 @@ namespace OpenPmsDental {
 			//HasPayConnect() above made sure this clinic is on version 2; PayConnect 1.0 was removed.
 			if(payconnectVersion==PayConnect.Version2) {
 				using FormPayConnect2 formPayConnect2=new FormPayConnect2(_payment.ClinicNum,_patient,creditCard,amount);
+				formPayConnect2.IsVoidOnly=_isVoidOnly;
+				formPayConnect2.FuncIsTransactionAllowed=isVoid => IsTransactionAllowed(isVoid,CreditCardSource.PayConnect);
 				if(formPayConnect2.ShowDialog()!=DialogResult.OK && !formPayConnect2.WasPaymentAttempted) {
 					return null;
 				}
@@ -3732,11 +3746,11 @@ namespace OpenPmsDental {
 				if(payConnectResponse.RefNumber.IsNullOrEmpty()) {
 					textNote.Text=Lan.g(this,"Response from PayConnect:\r\nStatus: ")+(payConnectResponse.StatusCode??"")+Lan.g(this,"\r\nDescription: ")+payConnectResponse.Description??"";
 					if(formPayConnect2.WasPaymentAttempted){
-						_isCCDeclined=true;
 						if(!PrefC.GetBool(PrefName.PaymentsPromptForPayType)) {
 							string paytype=ProgramProperties.GetPropVal(program.ProgramNum,"PaymentType",_payment.ClinicNum);//paytype could be an empty string
 							listPayType.SelectedIndex=Defs.GetOrder(DefCat.PaymentTypes,PIn.Long(paytype));
 						}
+						TakeCardDecline("PayConnect",GetPayConnectTransactionName(formPayConnect2.TransType),amount,"");
 					}
 					return null;
 				}
@@ -3751,7 +3765,7 @@ namespace OpenPmsDental {
 						+Lan.g(this,"\r\nDescription: ")+(payConnectResponse.Description??"")
 						+Lan.g(this,"\r\nRef Number: ")+(payConnectResponse.RefNumber??"");
 					if(formPayConnect2.WasPaymentAttempted){
-						_isCCDeclined=true;
+						TakeCardDecline("PayConnect",GetPayConnectTransactionName(formPayConnect2.TransType),amount,GetReference("reference number",payConnectResponse.RefNumber));
 					}
 					return null;
 				}
@@ -3816,16 +3830,18 @@ namespace OpenPmsDental {
 						return resultNote;
 					}
 					if(wasPaymentAttempted){
-						_isCCDeclined=true;
+						TakeCardDecline("PayConnect",GetPayConnectTransactionName(transType),amount,GetReference("reference number",payConnectResponse?.RefNumber));
 					}
 					return null;
 				}
+				bool isApproved=false;
+				bool isCharged=false;
 				if(payConnectResponse!=null) {
 					if(payConnectResponse.StatusCode=="0" || payConnectResponse.StatusCode=="000") { //The transaction succeeded. API sends single digit 0 terminal sends 000
 						_payment.IsCcCompleted=true;
 						_isCCDeclined=false;
 						if(transType==PayConnectService.transType.RETURN) {
-							textAmount.Text=amountChargedString;
+							textAmount.Text="-"+Math.Abs(PIn.Double(amountChargedString)).ToStringNetFx("F2");//money given back, as the other processors' refunds
 							_payment.Receipt=receipt;
 						}
 						else if(transType==PayConnectService.transType.AUTH) {
@@ -3837,35 +3853,36 @@ namespace OpenPmsDental {
 						}
 						if(transType==PayConnectService.transType.VOID) {//Close FormPayment window now so the user will not have the option to hit Cancel
 							_payment.PaymentSource=CreditCardSource.PayConnect;
-							if(IsNew) {
-								if(!_wasCreditCardSuccessful) {
-									textNote.Text+=((textNote.Text=="")?"":Environment.NewLine)+resultNote;
-								}
+							if(IsNew && !_wasCreditCardSuccessful) {//The payment is the void.
+								SetDateToday();
+								textNote.Text+=((textNote.Text=="")?"":Environment.NewLine)+resultNote;
 								_payment.Receipt=receipt;
+								RecordVoid(resultNote,CreditCardSource.PayConnect);
 								if(SavePaymentToDb()) {
 									MsgBox.Show(this,"Void successful.");
 									DialogResult=DialogResult.OK;//Close FormPayment window now so the user will not have the option to hit Cancel
 								}
 								return resultNote;
 							}
-							if(!IsNew || _wasCreditCardSuccessful) {//Create a new negative payment if the void is being run from an existing payment
-								if(_listPaySplits.Count==0) {
-									AddOneSplit();
-									Reinitialize();
-								}
-								else if(_listPaySplits.Count==1//if one split
-									&& _listPaySplits[0].PayPlanNum!=0//and split is on a payment plan
-									&& _listPaySplits[0].SplitAmt!=_payment.PayAmt)//and amount doesn't match payment
-								{
-									_listPaySplits[0].SplitAmt=_payment.PayAmt;//make amounts match automatically
-									textSplitTotal.Text=textAmount.Text;
-								}
-								_payment.IsSplit=_listPaySplits.Count>1;
-								LogVoidPayment(Payments.InsertVoidPayment(_payment,_listPaySplits,receipt,resultNote,CreditCardSource.PayConnect,payAmt:amountCharged));
-								string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
-								if(!string.IsNullOrEmpty(strErrorMsg)) {
-									MessageBox.Show(strErrorMsg);
-								}
+							if(IsNew && !SavePaymentToDb()) {//The card was charged in this window: that payment, then its void
+								return resultNote;
+							}
+							if(_listPaySplits.Count==0) {
+								AddOneSplit();
+								Reinitialize();
+							}
+							else if(_listPaySplits.Count==1//if one split
+								&& _listPaySplits[0].PayPlanNum!=0//and split is on a payment plan
+								&& _listPaySplits[0].SplitAmt!=GetPaymentToVoid().PayAmt)//and amount doesn't match payment
+							{
+								_listPaySplits[0].SplitAmt=GetPaymentToVoid().PayAmt;//make amounts match automatically
+								textSplitTotal.Text=textAmount.Text;
+							}
+							_payment.IsSplit=_listPaySplits.Count>1;
+							LogVoidPayment(Payments.InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,resultNote,CreditCardSource.PayConnect,payAmt:amountCharged));
+							string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
+							if(!string.IsNullOrEmpty(strErrorMsg)) {
+								MessageBox.Show(strErrorMsg);
 							}
 							MsgBox.Show(this,"Void successful.");
 							DialogResult=DialogResult.OK;//Close FormPayment window now so the user will not have the option to hit Cancel
@@ -3874,6 +3891,8 @@ namespace OpenPmsDental {
 						else {//Not Void
 							_wasCreditCardSuccessful=true; //Will void the transaction if user cancels out of window.
 							_cardAnswer=resultNote;
+							isApproved=true;
+							isCharged=transType!=PayConnectService.transType.AUTH;//an authorization moves no money: stored with Save
 						}
 					}
 					textNote.Text+=((textNote.Text=="")?"":Environment.NewLine)+resultNote;
@@ -3882,7 +3901,12 @@ namespace OpenPmsDental {
 					_payment.PayNote=textNote.Text;
 					_payment.PaymentSource=CreditCardSource.PayConnect;
 					_payment.ProcessStatus=ProcessStat.OfficeProcessed;
-					Payments.Update(_payment,true);//before Save: the card is charged, whatever happens to this window
+					if(isCharged) {
+						RecordCardCharge();
+					}
+					else if(IsNew) {//A stored payment stays as it was.
+						Payments.Update(_payment,true);
+					}
 					SetSurchargeTextFieldReadOnly();
 				}
 				if(!string.IsNullOrEmpty(_payment.Receipt)) {
@@ -3891,11 +3915,13 @@ namespace OpenPmsDental {
 						butEmailReceipt.Visible=true;
 					}
 				}
+				if(wasPaymentAttempted && !isApproved) { //The transaction failed.
+					TakeCardDecline("PayConnect",GetPayConnectTransactionName(transType),amount,GetReference("reference number",payConnectResponse?.RefNumber));
+				}
 				if(wasPaymentAttempted && !_payment.IsCcCompleted && (payConnectResponse==null || payConnectResponse.StatusCode!="0")) { //The transaction failed.
 					if(transType==PayConnectService.transType.SALE || transType==PayConnectService.transType.AUTH) {
 						textAmount.Text=amountChargedString;//Preserve the amount so the user can try the payment again more easily.
 					}
-					_isCCDeclined=true;
 					_wasCreditCardSuccessful=false;
 					return payConnectResponse?.Description??resultNote??Lan.g(this,"PayConnect charge failed to process.");
 				}
@@ -3925,6 +3951,8 @@ namespace OpenPmsDental {
 				return null;
 			}
 			using FormPaySimple formPaySimple=new FormPaySimple(_payment.ClinicNum,_patient,amount,creditCard,carrierName:carrierName);
+			formPaySimple.IsVoidOnly=_isVoidOnly;
+			formPaySimple.FuncIsTransactionAllowed=(isVoid,isAch) => IsTransactionAllowed(isVoid,isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple);
 			formPaySimple.ShowDialog();
 			Program program=Programs.GetCur(ProgramName.PaySimple);
 			if(prepaidAmt==0) {//Regular credit cards (not prepaid cards).
@@ -3955,9 +3983,13 @@ namespace OpenPmsDental {
 					}
 					return formPaySimple.ApiResponseOut.ToNoteString();
 				}
+				if(formPaySimple.WasPaymentAttempted) {
+					TakeCardDecline("PaySimple",formPaySimple.TransactionName,amount,"");
+				}
 				return null;
 			}
 			string resultNote=null;
+			bool isCharged=false;
 			if(formPaySimple.ApiResponseOut!=null) { //The transaction succeeded.
 				_payment.IsCcCompleted=true;
 				_isCCDeclined=false;
@@ -3986,35 +4018,36 @@ namespace OpenPmsDental {
 					_payment.Receipt=formPaySimple.ApiResponseOut.TransactionReceipt;
 				}
 				if(formPaySimple.ApiResponseOut.TransType==PaySimple.TransType.VOID) {//Close FormPayment window now so the user will not have the option to hit Cancel
-					if(IsNew) {
-						if(!_wasCreditCardSuccessful) {
-							bool isVoidingRefund=PIn.Double(textAmount.Text)>0;
-							if(!isVoidingRefund) {
-								textAmount.Text="-"+formPaySimple.ApiResponseOut.Amount.ToString("F");
-							}
-							else {
-								textAmount.Text=formPaySimple.ApiResponseOut.Amount.ToString("F");
-							}
-							textNote.Text+=((textNote.Text=="") ? "" : Environment.NewLine)+resultNote;
+					if(IsNew && !_wasCreditCardSuccessful) {//The payment is the void.
+						SetDateToday();
+						bool isVoidingRefund=PIn.Double(textAmount.Text)>0;
+						if(!isVoidingRefund) {
+							textAmount.Text="-"+formPaySimple.ApiResponseOut.Amount.ToString("F");
 						}
+						else {
+							textAmount.Text=formPaySimple.ApiResponseOut.Amount.ToString("F");
+						}
+						textNote.Text+=((textNote.Text=="") ? "" : Environment.NewLine)+resultNote;
 						_payment.Receipt=formPaySimple.ApiResponseOut.TransactionReceipt;
+						RecordVoid(resultNote,_payment.PaymentSource);
 						if(SavePaymentToDb()) {
 							MsgBox.Show(this,"Void successful.");
 							DialogResult=DialogResult.OK;//Close FormPayment window now so the user will not have the option to hit Cancel
 						}
 						return resultNote;
 					}
-					if(!IsNew || _wasCreditCardSuccessful) {//Create a new negative payment if the void is being run from an existing payment
-						if(_listPaySplits.Count==0) {
-							AddOneSplit();
-							Reinitialize();
-						}
-						_payment.IsSplit=_listPaySplits.Count>1;
-						LogVoidPayment(Payments.InsertVoidPayment(_payment,_listPaySplits,formPaySimple.ApiResponseOut.TransactionReceipt,resultNote,CreditCardSource.PaySimple));
-						string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
-						if(!string.IsNullOrEmpty(strErrorMsg)) {
-							MessageBox.Show(strErrorMsg);
-						}
+					if(IsNew && !SavePaymentToDb()) {//The card was charged in this window: that payment, then its void
+						return resultNote;
+					}
+					if(_listPaySplits.Count==0) {
+						AddOneSplit();
+						Reinitialize();
+					}
+					_payment.IsSplit=_listPaySplits.Count>1;
+					LogVoidPayment(Payments.InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,formPaySimple.ApiResponseOut.TransactionReceipt,resultNote,CreditCardSource.PaySimple));
+					string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
+					if(!string.IsNullOrEmpty(strErrorMsg)) {
+						MessageBox.Show(strErrorMsg);
 					}
 					MsgBox.Show(this,"Void successful.");
 					DialogResult=DialogResult.OK;//Close FormPayment window now so the user will not have the option to hit Cancel
@@ -4023,6 +4056,7 @@ namespace OpenPmsDental {
 				else {//Not Void
 					_wasCreditCardSuccessful=true; //Will void the transaction if user cancels out of window.
 					_cardAnswer=resultNote;
+					isCharged=formPaySimple.ApiResponseOut.TransType!=PaySimple.TransType.AUTH;//which only saves the card
 				}
 				_apiResponsePaySimple=formPaySimple.ApiResponseOut;
 			}
@@ -4036,17 +4070,24 @@ namespace OpenPmsDental {
 				_payment.PaymentSource=CreditCardSource.PaySimple;
 			}
 			_payment.ProcessStatus=ProcessStat.OfficeProcessed;
-			Payments.Update(_payment,true);
+			if(isCharged) {
+				RecordCardCharge();
+			}
+			else if(IsNew) {//A stored payment stays as it was.
+				Payments.Update(_payment,true);
+			}
 			if(!string.IsNullOrEmpty(_payment.Receipt)) {
 				butPrintReceipt.Visible=true;
 				if(PrefC.GetBool(PrefName.AllowEmailCCReceipt)) {
 					butEmailReceipt.Visible=true;
 				}
 			}
+			if(formPaySimple.WasPaymentAttempted && formPaySimple.ApiResponseOut==null) {
+				TakeCardDecline("PaySimple",formPaySimple.TransactionName,amount,"");
+			}
 			if(formPaySimple.WasPaymentAttempted && !_payment.IsCcCompleted && (formPaySimple.ApiResponseOut==null || formPaySimple.ApiResponseOut.Status.ToLower()=="failed")) { //The transaction failed.
 																																																																																						//PaySimple checks the transaction type here and sets the amount the user chose to the textAmount textbox. 
 																																																																																						//We don't have that information here so do nothing.
-				_isCCDeclined=true;
 				_wasCreditCardSuccessful=false;
 				return formPaySimple.ApiResponseOut?.FailureDescription??resultNote??Lan.g(this,"PaySimple charge failed to process.");
 			}
@@ -4144,6 +4185,9 @@ namespace OpenPmsDental {
 				_payment.PaymentSource=CreditCardSource.XServer;
 				_payment.ProcessStatus=ProcessStat.OfficeProcessed;
 				tranType=formXchargeTrans.IdxTransactionType;
+				if(!IsTransactionAllowed(isVoid:tranType==7,CreditCardSource.XServer)) {
+					return null;
+				}
 				decimal cashAmt=formXchargeTrans.CashBackAmount;
 				cashBack=cashAmt.ToString("F2");
 				_doPromptSignature=formXchargeTrans.IsPromptSignatureChecked;
@@ -4248,6 +4292,7 @@ namespace OpenPmsDental {
 			string newAccount="";
 			DateTime dateNewExpiration=new DateTime();
 			bool hasResult=false;
+			bool isApproved=false;
 			//Without a result nobody knows whether the card was charged.
 			CardChargeDoubt cardChargeDoubt=new CardChargeDoubt("X-Charge",tranType==1 || tranType==3 ? "refund" : tranType==5 ? "authorization" : tranType==7 ? "void" : "sale",
 				(decimal)amt,Security.CurComputerName,"receipt number "+(prepaidAmt==0 ? "Pat"+_payment.PatNum.ToString() : "PREPAID"),
@@ -4291,9 +4336,7 @@ namespace OpenPmsDental {
 						}
 						doNeedToken=false;//Don't update CCard due to failure
 						isNewCard=false;//Don't insert CCard due to failure
-						if(!_payment.IsCcCompleted) {
-							_isCCDeclined=true;
-						}
+						TakeCardDecline(cardChargeDoubt.Processor,cardChargeDoubt.Transaction,cardChargeDoubt.Amount,cardChargeDoubt.Reference);
 						break;
 					}
 					if(tranType==1) {
@@ -4306,6 +4349,7 @@ namespace OpenPmsDental {
 						xVoid=true;
 					}
 					_isCCDeclined=false;
+					isApproved=true;
 				}
 				if(line.StartsWith("AMOUNT=")) {
 					isVoidingRefund=line.Contains("(");//Amount is "(X.XX)". Indicates negative and that the type of transaction being voided is "Return"
@@ -4361,6 +4405,7 @@ namespace OpenPmsDental {
 			}
 			if(doNeedToken && !string.IsNullOrEmpty(xChargeToken) && prepaidAmt==0) {//never save token for prepaid cards
 				XchargeMilestone="Update Token";
+				CreditCard creditCardBefore=creditCard.Copy();
 				DateTime dateExp=new DateTime(PIn.Int("20"+StringTools.TruncateBeginning(expiration,2)),PIn.Int(StringTools.Truncate(expiration,2)),1);
 				//If the stored CC used for this X-Charge payment has a PayConnect token, and X-Charge returns a different masked number or exp date, we
 				//will clear out the PayConnect token since this CC no longer refers to the same card that was used to generate the PayConnect token.
@@ -4382,6 +4427,7 @@ namespace OpenPmsDental {
 				creditCard.Procedures=PrefC.GetString(PrefName.DefaultCCProcs);
 				creditCard.CCSource=CreditCardSource.XServer;
 				CreditCards.Update(creditCard);
+				CreditCards.InsertAuditTrailEntry(creditCard,creditCardBefore);
 			}
 			if(isNewCard && prepaidAmt==0) {//never save card information to the patient account for prepaid cards
 				if(!string.IsNullOrEmpty(xChargeToken) && formXchargeTrans.IsSaveTokenChecked) {
@@ -4405,9 +4451,11 @@ namespace OpenPmsDental {
 					textNote.Text+=Lan.g(this,"Expiration changed from")+" "+creditCard.CCExpiration.ToString("MMyy")+" "
 						+Lan.g(this,"to")+" "+dateNewExpiration.ToString("MMyy");
 				}
+				CreditCard creditCardBefore=creditCard.Copy();
 				creditCard.CCNumberMasked=newAccount;
 				creditCard.CCExpiration=dateNewExpiration;
 				CreditCards.Update(creditCard);
+				CreditCards.InsertAuditTrailEntry(creditCard,creditCardBefore);
 			}
 			XchargeMilestone="Check Approved Amount";
 			if(showApprovedAmtNotice && !xVoid && !xAdjust && !xReturn) {
@@ -4432,9 +4480,9 @@ namespace OpenPmsDental {
 				return resultText;
 			}
 			XchargeMilestone="Check Additional Funds";
-			_wasCreditCardSuccessful=!_isCCDeclined;//If the transaction is not a void transaction, we will void this transaction if the user hits Cancel
-			_payment.IsCcCompleted=_wasCreditCardSuccessful;
-			if(_wasCreditCardSuccessful) {
+			if(isApproved) {
+				_wasCreditCardSuccessful=true;//If the transaction is not a void transaction, we will void this transaction if the user hits Cancel
+				_payment.IsCcCompleted=true;
 				_cardAnswer=resultText;
 			}
 			if(additionalFunds>0) {
@@ -4446,6 +4494,9 @@ namespace OpenPmsDental {
 			textNote.Text+=resultText;
 			XchargeMilestone="Receipt";
 			_payment.Receipt=receipt;
+			if(isApproved && tranType!=5) {//a pre-authorization moves no money: stored with Save
+				RecordCardCharge();
+			}
 			if(!string.IsNullOrEmpty(receipt)) {
 				butPrintReceipt.Visible=true;
 				if(PrefC.GetBool(PrefName.AllowEmailCCReceipt)) {
@@ -4494,6 +4545,9 @@ namespace OpenPmsDental {
 			}
 			_payment.ProcessStatus=ProcessStat.OfficeProcessed;
 			EdgeExpressTransType edgeExpressTransType=formEdgeExpressTrans.EdgeExpressTransTypeCur;
+			if(!IsTransactionAllowed(isVoid:edgeExpressTransType==EdgeExpressTransType.CreditVoid,CreditCardSource.EdgeExpressRCM)) {
+				return null;
+			}
 			_doPromptSignature=formEdgeExpressTrans.DoPromptSignature;
 			_doPrintReceipt=formEdgeExpressTrans.DoPrintReceipt;
 			string aliasToken=cc?.XChargeToken;
@@ -4611,7 +4665,7 @@ namespace OpenPmsDental {
 			if(DialogResult==DialogResult.OK) {
 				return;
 			}
-			if(IsKeptForCareCredit()) {
+			if(_isVoidRecorded || IsKeptForCareCredit()) {
 				DialogResult=DialogResult.OK;
 				return;
 			}

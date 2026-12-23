@@ -57,8 +57,11 @@ namespace OpenPmsDental {
 			CreditCard creditCardV2=GlobalPaymentsV2.IsGlobalPaymentsV2Card(creditCardSelected) ? creditCardSelected : null;
 			//An existing Global Payments V2 payment can be voided from here.
 			string transactionIdVoid="";
-			if(!IsNew && _payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal && _payment.PayAmt>0) {
+			if(!IsNew && _payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal && _paymentOld.PayAmt>0) {
 				transactionIdVoid=string.IsNullOrWhiteSpace(_payment.ExternalId) ? GlobalPaymentsV2.GetTransactionIdFromNote(_payment.PayNote) : _payment.ExternalId;
+			}
+			if(!IsTransactionAllowed(isVoid:transactionIdVoid!="",CreditCardSource.MeetInTheCloudTerminal)) {
+				return;
 			}
 			//"Prevent saving new cards": no transactions on new cards; saved cards and voids still work.
 			bool canUseNewCard=!config.PreventSavingNewCards;
@@ -78,7 +81,7 @@ namespace OpenPmsDental {
 			}
 			decimal amount=Math.Abs(PIn.Decimal(textAmount.Text));
 			using FormGlobalPaymentsV2 formGlobalPaymentsV2=new FormGlobalPaymentsV2(_patient,_payment.ClinicNum,amount,creditCardV2,canUseNewCard,
-				transactionIdVoid,(decimal)_payment.PayAmt);
+				transactionIdVoid,(decimal)_paymentOld.PayAmt);
 			if(formGlobalPaymentsV2.ShowDialog()!=DialogResult.OK || formGlobalPaymentsV2.ResultOut==null || !formGlobalPaymentsV2.ResultOut.IsApproved) {
 				if(formGlobalPaymentsV2.ChargeDoubtOut!=null) {//the window has told the user and written the Audit Trail
 					TakeCardChargeDoubt(formGlobalPaymentsV2.ChargeDoubtOut,isShown:true,isLogged:true);
@@ -99,7 +102,7 @@ namespace OpenPmsDental {
 					Reinitialize();
 				}
 				_payment.IsSplit=_listPaySplits.Count>1;
-				Payment paymentVoid=Payments.InsertVoidPayment(_payment,_listPaySplits,receipt,note,CreditCardSource.MeetInTheCloudTerminal);
+				Payment paymentVoid=Payments.InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,note,CreditCardSource.MeetInTheCloudTerminal);
 				SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "
 					+paymentVoid.PayAmt.ToStringNetFx("c")+", "+GlobalPaymentsV2.DisplayName+" "+Lan.g(this,"void"));
 				if(config.PrintReceipt && receipt!="") {
@@ -133,6 +136,7 @@ namespace OpenPmsDental {
 				}
 				SetComboDepositAccounts();
 			}
+			RecordCardCharge();
 			if(!string.IsNullOrEmpty(receipt)) {
 				butPrintReceipt.Visible=true;
 				if(PrefC.GetBool(PrefName.AllowEmailCCReceipt)) {
