@@ -379,6 +379,15 @@ namespace OpenPmsDentalBusiness {
 			SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,patNum,result.Description);
 			return result;
 		}
+
+		///<summary>The entry Import would add, for the save that takes it with the rest of the form (MA-ROUTE-PAT, importPatientForm). Null when no item can be
+		///imported.</summary>
+		public static Vitalsign GetVitalsignToImport(long patNum,DateTime dateTaken,List<EFormVitalImport> listImports) {
+			Meth.NoCheckMiddleTierRole();
+			List<EFormVitalImport> listImportsOk=listImports.FindAll(x => x.Error=="");
+			Patient patient=listImportsOk.Count==0 ? null : Patients.GetPat(patNum);
+			return patient==null ? null : CreateVitalsign(patient,dateTaken,listImportsOk,x => Loincs.GetByCode(x)!=null,x => Snomeds.GetByCode(x)!=null);
+		}
 		#endregion Import
 	}
 

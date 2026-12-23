@@ -123,10 +123,7 @@ namespace OpenPmsDental.Bridges{
 				}
 			}
 			//folder either existed before we got here, or we successfully created it
-			Patient PatOld=pat.Copy();
-			pat.TrophyFolder=retVal;
-			Patients.Update(pat,PatOld);
-			return retVal;
+			return Patients.SetTrophyFolder(pat,retVal);
 		}
 		
 		///<summary>Guaranteed to always return a valid foldername unless major error or user chooses to exit.  This also saves the TrophyFolder value to this patient in the db.</summary>
@@ -210,10 +207,7 @@ namespace OpenPmsDental.Bridges{
 					}
 				}
 			}
-			Patient patOld=pat.Copy();
-			pat.TrophyFolder=retVal;
-			Patients.Update(pat,patOld);
-			return retVal;
+			return Patients.SetTrophyFolder(pat,retVal);
 		}
 
 		private static string GetValueFromLines(string keyName,string[] lines) {

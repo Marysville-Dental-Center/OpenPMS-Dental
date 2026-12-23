@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -20,7 +21,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		EFormAuto,
 	}
 
-	///<summary>What an import takes over from a form. Insurance, the medical history and the mark on the form are saves of their own.</summary>
+	///<summary>What an import takes over from a form. Insurance and the mark on the form are saves of their own.</summary>
 	public sealed class PatientFormSave {
 		///<summary>What the window holds: an import whose answer never came is sent again with the same key by it.</summary>
 		public object Saved { get; }
@@ -37,6 +38,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		public List<(string name,string value)> PatFields { get; set; }=new List<(string,string)>();
 		///<summary>The source the patient was referred from, 0 for none.</summary>
 		public long ReferralNum { get; set; }
+		///<summary>The medical history and vital signs of the form, saved last in the same save, once the chart's clinical records are saved through the API too; null when
+		///they are not. Not for EFormAuto.</summary>
+		public ImportHealthHistoryRequest? Health { get; set; }
+		///<summary>What the import window changed with other saves before this one, for the form's one line in the Audit Trail: a row's name, its old and its new
+		///value.</summary>
+		public List<(string name,string valueOld,string valueNew)> OtherChanges { get; set; }=new List<(string,string,string)>();
 
 		public PatientFormSave(object saved,PatientFormSource patientFormSource,long formNum,Patient patient,Patient patientOld) {
 			Saved=saved;
@@ -53,11 +60,21 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			nameof(Patient.MiddleI),nameof(Patient.Preferred),nameof(Patient.Gender),nameof(Patient.Position),nameof(Patient.Birthdate),nameof(Patient.SSN),nameof(Patient.WkPhone),
 			nameof(Patient.WirelessPhone),nameof(Patient.Email),nameof(Patient.PreferContactMethod),nameof(Patient.PreferConfirmMethod),nameof(Patient.PreferRecallMethod),
 			nameof(Patient.StudentStatus),nameof(Patient.Address),nameof(Patient.Address2),nameof(Patient.City),nameof(Patient.State),nameof(Patient.Zip),nameof(Patient.HmPhone) };
+		///<summary>What importPatientForm takes of the window's other rows.</summary>
+		private const int OTHER_CHANGES_MAX=200;
+		private const int OTHER_NAME_LENGTH_MAX=255;
+		private const int OTHER_VALUE_LENGTH_MAX=4000;
 		private static readonly string[] _arrayNoteColumns=new[] { nameof(PatientNote.ICEName),nameof(PatientNote.ICEPhone) };
 
 		///<summary>Whether a field of the import window is saved, and logged, by importPatientForm. The patient fields' rows are the window's to know.</summary>
 		public static bool IsField(string fieldName) {
 			return _hashSetPatientColumns.Contains(fieldName) || _arrayNoteColumns.Contains(fieldName) || fieldName=="StateNoValidation" || fieldName=="referredFrom";
+		}
+
+		///<summary>Whether importPatientForm takes these rows of the window for its line. If not, the program writes a line for them.</summary>
+		public static bool CanLogOther(List<(string name,string valueOld,string valueNew)> listChanges) {
+			return listChanges.Count<=OTHER_CHANGES_MAX && listChanges.All(x => x.name.Trim()!="" && x.name.Length<=OTHER_NAME_LENGTH_MAX && x.valueOld.Length<=OTHER_VALUE_LENGTH_MAX
+				&& x.valueNew.Length<=OTHER_VALUE_LENGTH_MAX);
 		}
 
 		///<summary>Saves it, with its log lines. A field someone else changed since the window read the patient is refused with its name, as everywhere in the area; one
@@ -101,6 +118,14 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			}
 			if(patientFormSave.ReferralNum!=0) {
 				jsonObjectBody["ReferralNum"]=patientFormSave.ReferralNum;
+			}
+			if(patientFormSave.OtherChanges.Count>0) {
+				jsonObjectBody["OtherChanges"]=new JsonArray(patientFormSave.OtherChanges.Select(x => (JsonNode?)new JsonObject { ["Field"]=x.name,
+					//The number itself is never sent for a log line: the API writes "SSN changed".
+					["From"]=x.name==nameof(Patient.SSN) ? "" : x.valueOld,["To"]=x.name==nameof(Patient.SSN) ? "" : x.valueNew }).ToArray());
+			}
+			if(patientFormSave.Health!=null && HealthImports.ToFormPart(patientFormSave.Health) is JsonObject jsonObjectHealth && jsonObjectHealth.Count>0) {
+				jsonObjectBody["Health"]=jsonObjectHealth;
 			}
 			return jsonObjectBody;
 		}

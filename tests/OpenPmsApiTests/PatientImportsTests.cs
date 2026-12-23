@@ -5,10 +5,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Rows;
 
@@ -117,6 +121,142 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.IsFalse(PatientImports.IsField("ins1Relat"));
 		}
+
+		///<summary>With the chart area through the API too, all of a form is one save and one line of the Audit Trail.</summary>
+		[TestMethod]
+		public void Form_WithItsHistory_AndTheRowsSavedBefore_IsOneSave() {
+			JsonObject imported=Imported();
+			imported["Health"]=new JsonObject { ["Allergies"]=new JsonArray(new JsonObject { ["Result"]="Added",["Key"]=5 }),["Problems"]=new JsonArray(),["Medications"]=new JsonArray(),
+				["VitalsignNum"]=91,["VitalsAlreadyThere"]=false,["Changes"]=new JsonArray("Allergy added: Latex","Vital signs added"),["NotImported"]=new JsonArray() };
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,imported);
+			_patient.City="Newtown";
+			PatientFormSave patientFormSave=MakeSave();
+			patientFormSave.OtherChanges.Add(("Group Num","","G100"));
+			patientFormSave.OtherChanges.Add(("SSN","000000002","000000004"));
+			patientFormSave.Health=HealthImports.MakeRequest("EForm",eFormNum:31);
+			patientFormSave.Health.Allergies!.Add(new HealthImportAllergy { Do=HealthImports.DoAdd,Name="Latex",Unlisted=HealthImports.UnlistedOther });
+			patientFormSave.Health.Vitals=HealthImports.MakeVitals(new Vitalsign { DateTaken=new DateTime(2026,3,4),Pulse=60 });
+			PatientFormImported patientFormImported=PatientImports.ImportForm(patientFormSave)!;
+			ProceduresApiKit.AssertJson("{'Source':'EForm','EFormNum':31,'Patient':{'City':'Newtown'},"
+				+"'OtherChanges':[{'Field':'Group Num','From':'','To':'G100'},{'Field':'SSN','From':'','To':''}],"
+				+"'Health':{'Allergies':[{'Do':'Add','Name':'Latex','Unlisted':'Other'}],'Vitals':{'DateTaken':'2026-03-04','Pulse':60}}}",listBodies.Single());
+			_kit.AssertRequests("GET /patients/10","POST /patients/10/ImportForm");
+			EFormVitalImportResult result=HealthImports.ToVitalResult(new DateTime(2026,3,4),patientFormImported.Health!.VitalsignNum,patientFormImported.Health.VitalsAlreadyThere,
+				patientFormImported.Health.Changes);
+			Assert.AreEqual(91L,result.VitalsignNum);
+			Assert.AreEqual("Vital signs added",result.Description);
+		}
+
+		[TestMethod]
+		public void Form_AHistoryAlone_IsSent_AnEmptyOneIsNothing() {
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,Imported());
+			PatientFormSave patientFormSave=MakeSave(PatientFormSource.Sheet);
+			patientFormSave.Health=HealthImports.MakeRequest("Sheet",sheetNum:31);
+			Assert.IsNull(PatientImports.ImportForm(patientFormSave));
+			_kit.AssertRequests();
+			patientFormSave.Health.Problems!.Add(new HealthImportProblem { Do=HealthImports.DoStop,DiseaseNum=8 });
+			PatientImports.ImportForm(patientFormSave);
+			ProceduresApiKit.AssertJson("{'Source':'Sheet','SheetNum':31,'Health':{'Problems':[{'DiseaseNum':8,'Do':'Stop'}]}}",listBodies.Single());
+			_kit.AssertRequests("POST /patients/10/ImportForm");
+		}
+
+		[TestMethod]
+		public void Form_RowsTheApiDoesNotTakeForItsLine_StayTheProgramsToLog() {
+			Assert.IsTrue(PatientImports.CanLogOther(Enumerable.Repeat(("Carrier","",new string('x',4000)),200).ToList()));
+			Assert.IsFalse(PatientImports.CanLogOther(Enumerable.Repeat(("Carrier","",""),201).ToList()));
+			Assert.IsFalse(PatientImports.CanLogOther(new List<(string,string,string)> { ("","","x") }));
+			Assert.IsFalse(PatientImports.CanLogOther(new List<(string,string,string)> { ("Carrier",new string('x',4001),"") }));
+		}
+
+		#region The import window
+		private const BindingFlags MEMBER=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+
+		///<summary>The window with these rows marked for import, as FillRows would have them, and nothing loaded.</summary>
+		private FormSheetImport MakeWindow(params (string name,string? display,Type type,string valueOld,string valueNew)[] arrayRows) {
+			FormSheetImport formSheetImport=new FormSheetImport { EFormCur=new EForm { EFormNum=31,Description="Synthetic" } };
+			void Set(string name,object value) {
+				typeof(FormSheetImport).GetField(name,MEMBER)!.SetValue(formSheetImport,value);
+			}
+			Set("_patient",_patient);
+			Set("_patientOld",_patientOld);
+			Set("_patientNoteOld",_patientNoteOld);
+			Set("_hasSectionAllergies",true);
+			Type typeRow=typeof(FormSheetImport).GetNestedType("ImportRow",MEMBER)!;
+			System.Collections.IList listImportRows=(System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(typeRow))!;
+			Set("_listImportRows",listImportRows);
+			foreach((string name,string? display,Type type,string valueOld,string valueNew) in arrayRows) {
+				object row=Activator.CreateInstance(typeRow,nonPublic:true)!;
+				void SetRow(string field,object? value) {
+					typeRow.GetField(field,MEMBER)!.SetValue(row,value);
+				}
+				SetRow("FieldName",name);
+				SetRow("FieldDisplay",display);
+				SetRow("TypeObj",type);
+				SetRow("OldValDisplay",valueOld);
+				SetRow("NewValDisplay",valueNew);
+				SetRow("ImpValDisplay",valueNew);
+				SetRow("DoImport",true);
+				SetRow("DoAdd",type==typeof(Allergy));
+				listImportRows.Add(row);
+			}
+			typeof(FormSheetImport).GetMethod("FillGrid",MEMBER)!.Invoke(formSheetImport,null);
+			return formSheetImport;
+		}
+
+		private static bool ImportRouted(FormSheetImport formSheetImport) {
+			return (bool)typeof(FormSheetImport).GetMethod("ImportPatientRouted",MEMBER)!.Invoke(formSheetImport,new object[] { 0L })!;
+		}
+
+		///<summary>The names of the rows the program still writes a line for.</summary>
+		private static string[] GetRowsToLog(FormSheetImport formSheetImport) {
+			return ((List<OpenPmsDental.UI.GridRow>)typeof(FormSheetImport).GetMethod("GetGridRowsToLog",MEMBER)!.Invoke(formSheetImport,null)!).Select(x => x.Cells[0].Text).ToArray();
+		}
+
+		private static readonly (string,string?,Type,string,string)[] _arrayRowsOfForm=new (string,string?,Type,string,string)[] { ("City",null,typeof(string),"Sampletown","Newtown"),
+			("ins1GroupNum","Group Num",typeof(string),"","G100"),("ins1CarrierName","Carrier",typeof(string),"Example Dental","Example Dental"),("","Allergies",typeof(Allergy),"","Latex") };
+
+		///<summary>Both areas on: the window's one save has everything, an unchanged row is not named, and no line is left for the program.</summary>
+		[TestMethod]
+		public void Window_BothAreasOn_IsOneSave_AndOneLine() {
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || x==ApiArea.Clinical;
+			SynchronizationContext? synchronizationContext=SynchronizationContext.Current;
+			SetupListsL.ActionShowOverride=x => Assert.Fail(x);
+			try {
+				List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,Imported());
+				_patient.City="Newtown";
+				using FormSheetImport formSheetImport=MakeWindow(_arrayRowsOfForm);
+				Assert.IsTrue(ImportRouted(formSheetImport));
+				ProceduresApiKit.AssertJson("{'Source':'EForm','EFormNum':31,'Patient':{'City':'Newtown'},'OtherChanges':[{'Field':'Group Num','From':'','To':'G100'}],"
+					+"'Health':{'Allergies':[{'Do':'Add','Name':'Latex','Unlisted':'Other'}]}}",listBodies.Single());
+				_kit.AssertRequests("GET /patients/10","POST /patients/10/ImportForm");
+				Assert.AreEqual(0,GetRowsToLog(formSheetImport).Length);
+			}
+			finally {
+				SetupListsL.ActionShowOverride=null;
+				SynchronizationContext.SetSynchronizationContext(synchronizationContext);
+			}
+		}
+
+		///<summary>The chart area off: the medical history is saved by the program after the form's save, so it is in neither the request nor its line.</summary>
+		[TestMethod]
+		public void Window_TheChartAreaOff_TheHistoryStaysTheProgramsToSave() {
+			SynchronizationContext? synchronizationContext=SynchronizationContext.Current;
+			SetupListsL.ActionShowOverride=x => Assert.Fail(x);
+			try {
+				List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,Imported());
+				_patient.City="Newtown";
+				using FormSheetImport formSheetImport=MakeWindow(_arrayRowsOfForm);
+				Assert.IsTrue(ImportRouted(formSheetImport));
+				CollectionAssert.AreEquivalent(new[] { "Source","EFormNum","Patient","OtherChanges" },listBodies.Single().Select(x => x.Key).ToList());
+				Assert.AreEqual(1,listBodies.Single()["OtherChanges"]!.AsArray().Count);
+				CollectionAssert.AreEqual(new[] { "Allergies" },GetRowsToLog(formSheetImport));
+			}
+			finally {
+				SetupListsL.ActionShowOverride=null;
+				SynchronizationContext.SetSynchronizationContext(synchronizationContext);
+			}
+		}
+		#endregion The import window
 
 		[TestMethod]
 		public void AutoImport_LeavesATakenEmailOut_AndSaysWhatItDid() {

@@ -153,7 +153,12 @@ namespace OpenPmsApi.Tests {
 				SetDate(jsonObject,"DateTSigned",patient,(string)jsonObject["Signature"]!);
 				SetDate(jsonObject,"DateTPracticeSigned",practice,(string)jsonObject["SignaturePractice"]!);
 				jsonObject["SigIsTopaz"]=patient?["Topaz"]!=null || practice?["Topaz"]!=null;
-				if(call.Body["Pdf"]!=null) {
+				if(call.Body["NoCopy"]!=null) {
+					if(call.Body["Pdf"]!=null || (patient==null && practice==null)) {
+						throw new FakeSetupListsApi.Refusal(400,"validation_failed","NoCopy is only with a box, and not with Pdf");
+					}
+				}
+				else if(call.Body["Pdf"]!=null || (string)jsonObject["Signature"]!!="" || (string)jsonObject["SignaturePractice"]!!="") {//its own drawing
 					jsonObject["DocNum"]=Api.NextKey();
 				}
 			},jsonObject => {//what the signature did beside

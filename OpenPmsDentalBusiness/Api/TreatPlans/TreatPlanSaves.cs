@@ -186,7 +186,8 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			if(treatPlanNumSource<=0) {
 				throw new ArgumentException("The plan that is saved must be named.",nameof(treatPlanNumSource));
 			}
-			SaveTreatPlanRequest saveTreatPlanRequest=new SaveTreatPlanRequest { Heading=treatPlan.Heading };
+			SaveTreatPlanRequest saveTreatPlanRequest=new SaveTreatPlanRequest { Heading=treatPlan.Heading,
+				DateTP=treatPlan.DateTP.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(treatPlan.DateTP) };//the computer's day, as before
 			if(listProcTPs.Count==0) {
 				saveTreatPlanRequest.ProcNums=new List<long>();//only a subtotal was selected: a plan without rows, as before
 			}

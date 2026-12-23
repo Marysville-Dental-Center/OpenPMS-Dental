@@ -2,7 +2,7 @@
 
 Status (2026-12-23): built and **switched off** ([port note MA-ROUTE-TP](../port-notes/MA-ROUTE-TP.md); section 7.1 says what was built and where it differs from the design): `ApiArea.TreatmentPlans` is in no
 release, so the program works as before. The bugs of section 9 are fixed in the program, or in the API as their line says; the questions of section 10 are answered (owner, 2026-12-22): as recommended.
-Sections 1 to 4 were read from the program's code at `45d630055` (line numbers are of that day); section 5 is as the specification `831d0d4` and the service `c591d7e` serve it.
+Sections 1 to 4 were read from the program's code at `45d630055` (line numbers are of that day); section 5 is as the specification `7c43fd0` and the service `db3b082` serve it.
 Paths: `Business/` is `OpenPmsDentalBusiness/`, `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `Forms/` is `OpenPmsDental/Forms/`, `Modules/` is `OpenPmsDental/Main Modules/`.
 
 ## 1. Summary
@@ -516,11 +516,11 @@ The code is in `OpenPmsDentalBusiness/Api/TreatPlans`; every table, save, method
 | Column | The program | The API |
 |---|---|---|
 | `Heading` | as typed | the same |
-| `DateTP`, `SecDateEntry` | today, by the workstation; by the database | today, by the practice's clock on the server |
+| `DateTP`, `SecDateEntry` | today, by the workstation; by the database | the same (`DateTP` of the request, at most a day from the server's; else refused) |
 | `Note`, `TPType` | the plan's, as the module shows it | the plan's, as stored now (the note box is saved before) |
 | `ResponsParty` | the patient's, as the module read it | the patient's, as stored now |
 | `UserNumPresenter`, `SecUserNumEntry` | the user | the same |
-| rows | the selected ones in the grid's order, `ItemOrder` from 0, subtotals left out | the same; **at most 1,000** |
+| rows | the selected ones in the grid's order, `ItemOrder` from 0, subtotals left out | the same, at most 10,000 |
 | `ProcNumOrig`, `ProcCode`, `ToothNumTP` | of the procedure as it is now | the same |
 | `Surf` | the same, a lingual Class V as `L5` | the same but for a **lingual Class V, which shows as the other lingual surfaces** until the service reads `proclingualclassv` |
 | `Priority` | of the plan's link, read just before; 0 when it is gone | the same, read in the save |
@@ -628,6 +628,8 @@ bugs twice, but they do need to be fixed in the end").
     plan is signed and logged, and the API files a copy of its own.
 26. **Orphaned rows of plan number 0** (`DatabaseMaintenances.TreatPlanOrphanedProcTps`): the fix inserts a plan with the number 0, which the database replaces by a new one, so every run makes another. **Fixed in the API**, not in
     the program: such rows are left.
+27. **A saved plan with the date of a wrong clock** (`TreatPlans.CreateArchivedTreatPlan`): Save TP takes the computer's day whatever it is, and the date is part of what is signed. **Fixed in the API**, not in the program: a
+    day that is more than one from the server's is refused, with the reason.
 
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).

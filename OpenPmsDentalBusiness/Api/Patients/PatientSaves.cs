@@ -52,6 +52,16 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			PatientCalls.SaveChanged(ApiRowTables.Get<Patient>(),patient,listChanged,patientOld,PATIENT,new JsonObject { ["SameForFamily"]=new JsonArray() });
 		}
 
+		///<summary>Gives a patient without a Trophy folder this one, and returns the folder the patient has then: another computer's bridge may have been first.</summary>
+		public static string SetTrophyFolder(long patNum,string trophyFolder) {
+			string stored=PatientCalls.Post<PatientTrophyFolder>(ApiOperations.SetPatientTrophyFolder,new SetPatientTrophyFolderRequest { TrophyFolder=trophyFolder },
+				"PatNum",patNum).TrophyFolder;
+			if(stored.Trim()=="") {//the bridge would open the folder of all patients
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.SetPatientTrophyFolder.OperationId,nameof(Patient.TrophyFolder));
+			}
+			return stored;
+		}
+
 		///<summary>The name of the patient's image folder; a chart without one gets it, by the letters of the name and the number.</summary>
 		public static string EnsureImageFolder(long patNum) {
 			string imageFolder=PatientCalls.Post<PatientImageFolder>(ApiOperations.EnsurePatientImageFolder,null,"PatNum",patNum).ImageFolder;

@@ -39,7 +39,7 @@ namespace OpenPmsDental {
 					SheetParameter.SetParameter(SheetTP,"TreatPlan",TreatPlanCur);
 				}
 				treatPlanSignAnswer=TreatPlanSignCalls.Sign(_treatPlanOld,_listProcTPs,treatPlanSignBoxPatient,treatPlanSignBoxPractice,Clinics.ClinicNum,
-					() => isPdfWanted ? MakePdf() : null);
+					isPdfWanted ? MakePdf : (Func<byte[]?>?)null);
 			}
 			catch(Helper32Exception ex) {
 				MessageBox.Show(this,ex.Message);
@@ -64,7 +64,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Whether the practice's PDF is to be filed, by the rule and with the question of the direct save (butSave_Click): a box was signed or given another name, or
-		///the plan has no copy, and the box has a signature; or the user wants a copy whose file is gone to be made again.</summary>
+		///the plan has no copy, and the box has a signature; or the user wants a copy whose file is gone to be made again. Not wanted, none is filed. The direct save asks after the signature is stored; here the signature
+		///and the copy are one request, so it asks before.</summary>
 		private bool IsPdfWanted(TreatPlanSignBox treatPlanSignBoxPatient,TreatPlanSignBox treatPlanSignBoxPractice) {
 			if(!PrefC.GetBool(PrefName.TreatPlanSaveSignedToPdf)) {
 				return false;

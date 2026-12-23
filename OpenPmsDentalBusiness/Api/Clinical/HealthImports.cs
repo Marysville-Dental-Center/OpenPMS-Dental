@@ -5,6 +5,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness.Api.Clinical {
 	public static class HealthImports {
@@ -34,6 +36,19 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				return null;
 			}
 			return ClinicalCalls.Save<HealthImportResult>(saved,ApiOperations.ImportHealthHistory,request,ClinicalCalls.Path("PatNum",patNum)).Value!;
+		}
+
+		///<summary>The request as the part of importPatientForm it is there: the lists that have something, without the form's source and number. Empty when there is
+		///nothing to do.</summary>
+		public static JsonObject ToFormPart(ImportHealthHistoryRequest request) {
+			JsonObject jsonObject=ProcedureCalls.ToBody(request);
+			JsonObject jsonObjectPart=new JsonObject();
+			foreach(string name in new[] { "Allergies","Medications","Problems","Vitals" }) {
+				if(jsonObject[name] is JsonNode jsonNode && !(jsonNode is JsonArray jsonArray && jsonArray.Count==0)) {
+					jsonObjectPart[name]=jsonNode.DeepClone();
+				}
+			}
+			return jsonObjectPart;
 		}
 
 		///<summary>One problem of a file bridge: its note added to the row the patient has (disease), or a new row with it.</summary>
@@ -135,13 +150,21 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>The vital signs of an eForm, unless the same are on file. The API writes the security log's line, which the result has as its Description.</summary>
 		public static EFormVitalImportResult ImportVitals(long patNum,Vitalsign vitalsign,long eFormNum) {
 			ImportHealthHistoryRequest request=MakeRequest("EForm",eFormNum:eFormNum);
-			request.Vitals=new ImportHealthHistoryRequestVitals { DateTaken=DateOnly.FromDateTime(vitalsign.DateTaken),Height=vitalsign.Height==0 ? (decimal?)null : (decimal)vitalsign.Height,
+			request.Vitals=MakeVitals(vitalsign);
+			HealthImportResult healthImportResult=Import(new object(),patNum,request)!;
+			return ToVitalResult(vitalsign.DateTaken,healthImportResult.VitalsignNum,healthImportResult.VitalsAlreadyThere,healthImportResult.Changes);
+		}
+
+		public static ImportHealthHistoryRequestVitals MakeVitals(Vitalsign vitalsign) {
+			return new ImportHealthHistoryRequestVitals { DateTaken=DateOnly.FromDateTime(vitalsign.DateTaken),Height=vitalsign.Height==0 ? (decimal?)null : (decimal)vitalsign.Height,
 				Weight=vitalsign.Weight==0 ? (decimal?)null : (decimal)vitalsign.Weight,BpSystolic=ToMeasure(vitalsign.BpSystolic),BpDiastolic=ToMeasure(vitalsign.BpDiastolic),
 				Pulse=ToMeasure(vitalsign.Pulse) };
-			HealthImportResult healthImportResult=Import(new object(),patNum,request)!;
-			return new EFormVitalImportResult { VitalsignNum=healthImportResult.VitalsignNum??0,IsDuplicate=healthImportResult.VitalsAlreadyThere,
-				Description=healthImportResult.VitalsAlreadyThere ? "The same vital signs are already on file for "+vitalsign.DateTaken.ToShortDateString()+"."
-					: healthImportResult.Changes.LastOrDefault()??"" };
+		}
+
+		///<summary>What became of the vital signs, from the answer to the import they went with. listChanges: its changes, the vital signs' last.</summary>
+		public static EFormVitalImportResult ToVitalResult(DateTime dateTaken,long? vitalsignNum,bool isAlreadyThere,List<string> listChanges) {
+			return new EFormVitalImportResult { VitalsignNum=vitalsignNum??0,IsDuplicate=isAlreadyThere,
+				Description=isAlreadyThere ? "The same vital signs are already on file for "+dateTaken.ToShortDateString()+"." : listChanges.LastOrDefault()??"" };
 		}
 
 		private static int? ToMeasure(int value) {

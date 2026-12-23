@@ -322,7 +322,7 @@ namespace OpenPmsApi.Tests {
 				new B.ProcTP { ProcNumOrig=41,Descript="Filling",FeeAllowed=80 },
 			};
 			long treatPlanNum=B.TreatPlans.CreateArchivedTreatPlan(treatPlan,new B.Patient { PatNum=5 },listProcTPs,new List<B.TreatPlanAttach>(),PLAN);
-			AssertJson("{'Heading':'Option A (2)','Rows':["
+			AssertJson("{'DateTP':'2026-12-23','Heading':'Option A (2)','Rows':["
 				+"{'CatPercUCR':1300,'ClinicNum':3,'DateTP':'2026-12-01','Descript':'Crown','Discount':10,'Dx':'Caries','FeeAllowed':-1,'FeeAmt':1234.5,'PatAmt':1172.775,"
 				+"'PriInsAmt':61.725,'ProcAbbr':'Crn','ProcNum':42,'Prognosis':'Good','ProvNum':2,'SecInsAmt':0,'TaxAmt':3.1},"
 				+"{'CatPercUCR':0,'ClinicNum':0,'DateTP':'0001-01-01','Descript':'Filling','Discount':0,'Dx':'','FeeAllowed':80,'FeeAmt':0,'PatAmt':0,'PriInsAmt':0,'ProcAbbr':'',"
@@ -338,7 +338,20 @@ namespace OpenPmsApi.Tests {
 		public void SaveTp_NoRow_IsAnEmptyPlan() {
 			_kit.ServeNewPlan(ApiOperations.SaveTreatPlan,B.TreatPlanStatus.Saved,(call,jsonObject) => { });
 			B.TreatPlans.CreateArchivedTreatPlan(MakePlan(B.TreatPlanStatus.Saved),new B.Patient { PatNum=5 },new List<B.ProcTP> { null! },new List<B.TreatPlanAttach>(),PLAN);
-			AssertJson("{'Heading':'Option A','ProcNums':[]}",_kit.GetBody());
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual(MakePlan(B.TreatPlanStatus.Saved).DateTP.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),(string?)body["DateTP"]);
+			body.Remove("DateTP");
+			AssertJson("{'Heading':'Option A','ProcNums':[]}",body);
+		}
+
+		///<summary>The API takes up to 10,000 procedures, and the program has no limit of its own.</summary>
+		[TestMethod]
+		public void SaveTp_MoreThanAThousandRows_IsOneSave() {
+			_kit.ServeNewPlan(ApiOperations.SaveTreatPlan,B.TreatPlanStatus.Saved,(call,jsonObject) => { });
+			B.TreatPlans.CreateArchivedTreatPlan(MakePlan(B.TreatPlanStatus.Saved),new B.Patient { PatNum=5 },
+				Enumerable.Range(1,1500).Select(x => new B.ProcTP { ProcNumOrig=x,Descript="Filling" }).ToList(),new List<B.TreatPlanAttach>(),PLAN);
+			Assert.AreEqual(1500,_kit.GetBody()["Rows"]!.AsArray().Count);
+			_kit.AssertRequests("POST /treatplans/61/Save");
 		}
 
 		[TestMethod]

@@ -34,11 +34,11 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 
 		///<summary>Saves what was done in the two boxes of Sign TP, each by the signed-in user or by who signed in with Change User. clinicNum: the clinic the user
 		///works in, whose sheet the window shows. treatPlanOld, listProcTPs: the plan and its rows as the window read them, which the signature
-		///is made over: when they changed since, the API refuses. funcMakePdf: the practice's own PDF of the plan as it is signed, null for none; not called again
-		///when the same save is sent again after a lost answer. Throws ApiException: nothing is stored then, unless the answer was lost, and the window stays open
+		///is made over: when they changed since, the API refuses. funcMakePdf: the practice's own PDF of the plan as it is signed; it gives null when it cannot be made,
+		///and the API then files its own drawing. No funcMakePdf: no copy is filed. Not looked at again when the same save is sent again after a lost answer. Throws ApiException: nothing is stored then, unless the answer was lost, and the window stays open
 		///with the signature.</summary>
 		public static TreatPlanSignAnswer Sign(TreatPlan treatPlanOld,List<ProcTP> listProcTPs,TreatPlanSignBox signBoxPatient,TreatPlanSignBox signBoxPractice,
-			long clinicNum,Func<byte[]?> funcMakePdf)
+			long clinicNum,Func<byte[]?>? funcMakePdf)
 		{
 			TreatPlan treatPlanNamed=treatPlanOld.Copy();
 			if(signBoxPatient.IsNameChanged) {
@@ -60,6 +60,10 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			JsonObject jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlanOld,apiOperation,ProcedureCalls.ToBody(treatPlanSignature),treatPlanOld.TreatPlanNum,
 				funcReadETag:() => ReadETag(treatPlanOld),
 				actionComplete:body => {
+					if(funcMakePdf==null) {
+						body["NoCopy"]=true;
+						return;
+					}
 					byte[]? arrayPdf=funcMakePdf();
 					if(arrayPdf!=null && arrayPdf.Length>0 && arrayPdf.Length<=PDF_BYTES_MAX) {
 						body["Pdf"]=Convert.ToBase64String(arrayPdf);

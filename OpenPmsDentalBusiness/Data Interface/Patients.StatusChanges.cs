@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 
@@ -68,14 +69,25 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Provider Setup's Reassign through the OpenPMS API (MA-ROUTE-PAT): each patient of the providers gets the provider they saw most. One request for each
-		///provider, so that a cancel stops it between two: throws OperationCanceledException then, and the patients of the providers before it are reassigned.</summary>
-		public static void ReassignPrimaryProviders(List<long> listProvNumsFrom,System.Threading.CancellationToken cancellationToken=default) {
+		///<summary>Provider Setup's Reassign through the OpenPMS API (MA-ROUTE-PAT): the patients staff were shown, each with the primary provider they have and the one they
+		///saw most. A cancel stops it between two patients (OperationCanceledException).</summary>
+		public static void ReassignPrimaryProviders(List<(long patNum,long provNumOld,long provNumNew)> listChanges,CancellationToken cancellationToken) {
 			Meth.NoCheckMiddleTierRole();
-			foreach(long provNumFrom in listProvNumsFrom) {
-				cancellationToken.ThrowIfCancellationRequested();
-				PatientsManySaves.ReassignPrimaryProviders(provNumFrom);
+			PatientsManySaves.ReassignPrimaryProviders(listChanges,cancellationToken);
+		}
+
+		///<summary>The Trophy bridge's folder of a patient who has none yet. Returns the one to use: through the OpenPMS API (MA-ROUTE-PAT), the one the patient has when
+		///another computer's bridge was first.</summary>
+		public static string SetTrophyFolder(Patient patient,string trophyFolder) {
+			Meth.NoCheckMiddleTierRole();
+			if(!PatientCalls.IsDirect()) {
+				patient.TrophyFolder=PatientSaves.SetTrophyFolder(patient.PatNum,trophyFolder);
+				return patient.TrophyFolder;
 			}
+			Patient patientOld=patient.Copy();
+			patient.TrophyFolder=trophyFolder;
+			Update(patient,patientOld);
+			return trophyFolder;
 		}
 
 		///<summary>The words for a patient whom the Patient Status tool left alone (setPatientStatuses' codes).</summary>

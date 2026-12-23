@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.PatientsArea {
@@ -36,10 +37,18 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				nullField:provNumTo==0 ? nameof(MovePatientsToProviderRequest.To) : "");
 		}
 
-		///<summary>Gives each patient of the provider the provider they saw most, and returns those changed.</summary>
-		public static List<long> ReassignPrimaryProviders(long provNumFrom) {
-			return PatientCalls.Post<PatientProviderChanges>(ApiOperations.ReassignPrimaryProviders,new ReassignPrimaryProvidersRequest { From=new List<long> { provNumFrom },Run=true },
-				timeout:PatientCalls.TimeoutMany).Patients.Select(x => x.PatNum).ToList();
+		///<summary>Gives the patients staff were shown the provider they saw most, and returns those changed: a patient whose provider was changed since keeps it. One call for each
+		///patient, as the program did it, so a cancel stops between two (OperationCanceledException); what went before stays.</summary>
+		public static List<long> ReassignPrimaryProviders(List<(long patNum,long provNumOld,long provNumNew)> listChanges,CancellationToken cancellationToken) {
+			List<long> listPatNums=new List<long>();
+			foreach((long patNum,long provNumOld,long provNumNew) in listChanges) {
+				cancellationToken.ThrowIfCancellationRequested();
+				listPatNums.AddRange(PatientCalls.Post<PatientProviderChanges>(ApiOperations.ReassignPrimaryProviders,new ReassignPrimaryProvidersRequest { Run=true,
+					From=new List<long> { provNumOld },
+					Patients=new List<ReassignPrimaryProvidersRequestPatientsItem> { new ReassignPrimaryProvidersRequestPatientsItem { PatNum=patNum,PriProv=provNumOld,SeenMost=provNumNew } } },
+					timeout:PatientCalls.TimeoutMany).Patients.Select(x => x.PatNum));
+			}
+			return listPatNums;
 		}
 
 		public static void MoveToClinic(long clinicNumFrom,long clinicNumTo) {

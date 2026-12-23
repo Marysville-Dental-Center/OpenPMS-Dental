@@ -24,7 +24,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | an entry made as Other | DI/`OtherEntryConverts` | `convertPatientAllergy`, `convertPatientProblem` | H |
 | Medical, Save: `patient`, `patientnote`, `ehrmeasureevent` | F/FormMedical | `saveMedicalHistory` | H |
 | vital signs, with the pregnancy and what was not performed; Delete | F/FormVitalsignEdit2014, FormEhrNotPerformedEdit | `saveVitalsign`, `deleteVitalsign` | H |
-| the history in a sheet, an eForm (window and by itself), HL7, Paperless Technology; an eForm's vital signs | F/FormSheetImport; `EFormImport`, `EFormVitalSigns`, `MessageParser`, `PaperlessTechnology` | `importHealthHistory` | H |
+| the history in a sheet, an eForm (window and by itself), HL7, Paperless Technology; an eForm's vital signs | F/FormSheetImport; `EFormImport`, `EFormVitalSigns`, `MessageParser`, `PaperlessTechnology` | `importHealthHistory`; from the import window `importPatientForm` with the rest of the form, once the patients area is on too ([MA-ROUTE-PAT](MA-ROUTE-PAT.md)) | H |
 | `rxpat`: new (with `medicationpat`, `ehrmeasureevent`, `pharmclinic`), changed, printed, deleted | F/FormRxSelect, FormRxEdit, FormRxManage; the Chart's Delete | `createRxPat`, `updateRxPat`, `printRxPats`, `deleteRxPat` | R |
 | a monitoring report; `erxlog`; `oidexternal` for DoseSpot | DI/`RxPats.CreatePdmpAccessLog`; the Chart's eRx button; `DoseSpot` | `recordPdmpAccess`, `recordErxOpened`, `setOidExternal` | R |
 | what DoseSpot or NewCrop answered; the numbers DoseSpot gave | `DoseSpot`, `NewCrop` | `syncErxPrescriptions`, `setErxGuids` | R |

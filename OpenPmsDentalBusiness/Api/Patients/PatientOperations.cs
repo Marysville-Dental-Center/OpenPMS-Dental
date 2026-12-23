@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		public static IReadOnlyList<string> OperationIds => new[] {
 			//One patient
 			ApiOperations.GetPatientEdit,ApiOperations.SavePatientEdit,ApiOperations.StartPatient,ApiOperations.CancelNewPatient,ApiOperations.CreatePatient,
-			ApiOperations.EnsurePatientImageFolder,ApiOperations.SetPatientStatus,ApiOperations.SetPatientNoteFamilyFinancial,ApiOperations.GetOrthoChartLock,ApiOperations.SetOrthoChartLock,
+			ApiOperations.EnsurePatientImageFolder,ApiOperations.SetPatientTrophyFolder,ApiOperations.SetPatientStatus,ApiOperations.SetPatientNoteFamilyFinancial,ApiOperations.GetOrthoChartLock,ApiOperations.SetOrthoChartLock,
 			ApiOperations.ReplacePatientRaces,ApiOperations.ListPatRestrictions,ApiOperations.SetPaySimpleCustomer,ApiOperations.DeletePaySimpleCustomer,
 			//Families
 			ApiOperations.DeletePatient,ApiOperations.SetPatientGuarantor,ApiOperations.MovePatient,ApiOperations.AddToSuperFamily,ApiOperations.RemoveFromSuperFamily,

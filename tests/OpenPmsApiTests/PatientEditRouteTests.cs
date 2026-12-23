@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
@@ -308,13 +309,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("{\"From\":[1],\"Kind\":\"Primary\",\"To\":2}",_kit.GetBody().ToJsonString());
 			Patients.ChangeSecondaryProviders(1,0);
 			Assert.AreEqual("{\"From\":[1],\"Kind\":\"Secondary\",\"To\":null}",_kit.GetBody().ToJsonString());
-			Patients.ReassignPrimaryProviders(new List<long> { 1,3 });
-			Assert.AreEqual("{\"From\":[3],\"Run\":true}",_kit.GetBody().ToJsonString(),"One call for each provider.");
-			//Cancelled between two of them: those before it are done, and nothing more is asked.
-			using System.Threading.CancellationTokenSource cancellationTokenSource=new System.Threading.CancellationTokenSource();
-			_kit.Lists.ActionBeforeWrite=cancellationTokenSource.Cancel;
-			Assert.ThrowsExactly<OperationCanceledException>(() => Patients.ReassignPrimaryProviders(new List<long> { 5,6 },cancellationTokenSource.Token));
-			Assert.AreEqual("{\"From\":[5],\"Run\":true}",_kit.GetBody().ToJsonString());
+			Patients.ReassignPrimaryProviders(new List<(long,long,long)> { (10,1,2),(11,3,2) },CancellationToken.None);
+			ProceduresApiKit.AssertJson("{'From':[3],'Patients':[{'PatNum':11,'PriProv':3,'SeenMost':2}],'Run':true}",_kit.GetBody());
 			Patients.ChangeClinicsForAll(5,6);
 			Assert.AreEqual("{\"From\":[5],\"To\":6}",_kit.GetBody().ToJsonString());
 			Patients.SetFamilyExcluded(10,40,isExcluded:false);
@@ -322,8 +318,42 @@ namespace OpenPmsApi.Tests {
 			Patients.ReformatAllPhoneNumbers();
 			PhoneNumbers.SyncAllPats();
 			_kit.AssertRequests("POST /patients/MoveToProvider","POST /patients/MoveToProvider","POST /patients/ReassignPrimaryProviders","POST /patients/ReassignPrimaryProviders",
-				"POST /patients/ReassignPrimaryProviders","POST /patients/MoveToClinic",
+				"POST /patients/MoveToClinic",
 				"POST /patients/10/SetFamilyBillingType","POST /patients/ReformatPhoneNumbers","POST /patients/RebuildPhoneIndex");
+		}
+
+		///<summary>Provider Setup's Reassign: the patients staff were shown, one after the other, and Cancel keeps what was done until then, as the program's own loop.</summary>
+		[TestMethod]
+		public void Reassign_GoesOneByOne_AndACancelStopsBetweenTwo() {
+			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			int countCalls=0;
+			_kit.Lists.Serve(ApiOperations.ReassignPrimaryProviders,call => {
+				if(++countCalls==2) {
+					cancellationTokenSource.Cancel();
+				}
+				return new JsonObject { ["Run"]=true,["Patients"]=call.Body["Patients"]!.DeepClone() };
+			});
+			List<(long,long,long)> listChanges=Enumerable.Range(1,3).Select(x => ((long)x,1L,2L)).ToList();
+			Assert.ThrowsExactly<OperationCanceledException>(() => Patients.ReassignPrimaryProviders(listChanges,cancellationTokenSource.Token));
+			Assert.AreEqual(2,countCalls);
+			Assert.AreEqual(listChanges.Count,PatientsManySaves.ReassignPrimaryProviders(listChanges,CancellationToken.None).Count);
+			Assert.AreEqual(5,countCalls);
+		}
+
+		///<summary>The Trophy bridge asks no permission, and two computers that open the same patient use one folder.</summary>
+		[TestMethod]
+		public void TrophyFolder_IsItsOwnSave_AndTheFolderThePatientHasIsUsed() {
+			Patient patient=PatientsKit.MakePatient();
+			patient.TrophyFolder="";
+			_kit.Serve(ApiOperations.SetPatientTrophyFolder,JsonNode.Parse("{\"PatNum\":10,\"TrophyFolder\":\"E.rvg\\\\E0000007\"}"));
+			Assert.AreEqual(@"E.rvg\E0000007",Patients.SetTrophyFolder(patient,@"E.rvg\E0000008"));
+			Assert.AreEqual(@"E.rvg\E0000007",patient.TrophyFolder);
+			Assert.AreEqual(@"E.rvg\E0000008",(string?)_kit.GetBody()["TrophyFolder"]);
+			_kit.AssertRequests("POST /patients/10/TrophyFolder");
+			patient.TrophyFolder="";
+			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,"patient_deleted","The patient is deleted");
+			Assert.Throws<ApiException>(() => Patients.SetTrophyFolder(patient,@"E.rvg\E0000008"));
+			Assert.AreEqual("",patient.TrophyFolder,"The next click tries again.");
 		}
 		#endregion Many patients
 
@@ -438,6 +468,11 @@ namespace OpenPmsApi.Tests {
 			Popups.SaveChanges(popup,popupOld);
 			Assert.AreEqual("{\"IsArchived\":true}",_kit.GetBody().ToJsonString());
 			_kit.AssertRequests("GET /popups/"+popupNum,"PUT /popups/"+popupNum);
+			popupOld=popup.Copy();
+			popup.Description="Write first.";
+			popup.DateTimeDisabled=new DateTime(2026,4,1);
+			Popups.SaveChanges(popup,popupOld);//one save: the archived copy gets the new end date from it
+			CollectionAssert.AreEquivalent(new[] { "Description","DateTimeDisabled" },_kit.GetBody().Select(x => x.Key).ToList());
 		}
 
 		[TestMethod]

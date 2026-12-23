@@ -555,8 +555,8 @@ then the members through the API and the insurance after it (section 8).
 
 **The specification at `b6429d1` is what is served; where this section differs, it is right.** The differences that matter to the program: the tools for many patients (`movePatientsToProvider`,
 `movePatientsToClinic`, `reassignPrimaryProviders`, `reformatPhoneNumbers`, `rebuildPatientPhoneIndex`) are calls that answer when they are done, not jobs with progress, so the program sends one for each
-provider or clinic; `setPatientStatuses` changes one patient after the other and answers those refused, with a code; `addToSuperFamily` and `movePatient` add no insurance; `updatePopup` never
-changes the entry date, as no update of the program does; `reassignPrimaryProviders` takes no list of patients; `setOrthoChartLock` knows `User`, `Free`, `SameUserTakeover` and `LocalSwitch`; `setPatientTextingOk` is `updatePatient` with `TxtMsgOk`;
+provider or clinic, and Reassign one for each 25 patients; `setPatientStatuses` changes one patient after the other and answers those refused, with a code; `addToSuperFamily` and `movePatient` add no insurance; `updatePopup` never
+changes the entry date, as no update of the program does; `reassignPrimaryProviders` takes the patients shown (`Patients`, since `7c43fd0`), 25 in a call of the program; `setOrthoChartLock` knows `User`, `Free`, `SameUserTakeover` and `LocalSwitch`; `setPatientTextingOk` is `updatePatient` with `TxtMsgOk`;
 `importPatientForm`, `importHl7Patient`, `runPatientsMaintenanceCheck` and `logPatientFieldView` came with `682c7be` (7.1), as did `updatePatient`'s `Source` `Ins834` and `WhenEmailTaken` for an 834 file.
 
 S served, N specified but not served, X missing. "Change" says what the specification or the service must change; **the program is right** unless a bug of section 9 is named.
@@ -726,9 +726,9 @@ Built as below, with these differences ([port note](../port-notes/MA-ROUTE-PAT.m
 
 Built against `682c7be`, in `Api/Patients/PatientImports.cs`, switched off with the area; the image folder, the family's note and the order of referrals against `720d4db`, in `PatientSaves.cs` and `ReferralSaves.cs`.
 
-- **A filled form** (`importPatientForm`). The import window sends one save for the patient, the patient fields, the referral source, the address of the family and the emergency contact, after the insurance and the pending insurance and before the
-  vital signs and the medical history. The patient is read just before: a field someone else changed since the window opened is refused with its name, one that is stored already is not sent. A medical history sheet sends its emergency contact alone,
-  before anything else is written. The operation writes the line of these fields; the window's own line has the rest. The mark that the form was imported stays the window's.
+- **A filled form** (`importPatientForm`). The import window sends one save for the patient, the patient fields, the referral source, the address of the family and the emergency contact, after the insurance and the pending insurance. The
+  vital signs and the medical history go with it (`Health`, since `7c43fd0`) once the chart area is on; else the program saves them after it. The patient is read just before: a field someone else changed since the window opened is refused with its name, one that is stored already is not sent. A medical history sheet sends its emergency contact alone,
+  before anything else is written. The operation writes the line of these fields and of the window's other rows, sent as `OtherChanges`; the window writes a line only of what it saves after it. The mark that the form was imported stays the window's.
 - **Refused after the insurance was imported**, the window stays open and the next Import leaves the insurance out. A lost answer is sent again with its key, so a referral source is not attached twice.
 - **An eForm's auto import** sends `EFormAuto` with the referral source it found; a taken e-mail address is left out by the API (`IsEmailLeftOut`) and listed as before. A refusal is listed with what was not imported, since the form is saved by then.
 - **Database Maintenance** (`runPatientsMaintenanceCheck`): the fix of each check that writes patients. A check, and a breakdown that only reads, stay the program's. A check the API cannot run answers with a line that says so, as the claims' checks do.
@@ -883,6 +883,8 @@ Found while routing (2026-12-22):
 43. `DI/Providers.cs:962` (found by the API's builder; it had the same): Merge Providers changed `claim.ReferringProv` too, which is a **referral**, not a provider: a claim whose referral had, by chance, the number of the
     provider that goes got another referral, with its name and NPI. **Fixed**: the column is left alone (`ProviderMergeDbTests`). The same mix-up in `X12/X837_5010.cs:1260, 2813`: an institutional claim's referring
     provider was left out when its number was the treating provider's; now the two are compared by NPI (`ClaimReferring`).
+44. `WPF/Bridges/TrophyEnhanced.cs:128, 215`: two computers that open a patient without a Trophy folder at the same time each store one, and the last one stays: images made with the first are not found.
+    **Fixed in the API** (`setPatientTrophyFolder` gives a folder only to a patient without one, and answers the one they have), not in the program.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 

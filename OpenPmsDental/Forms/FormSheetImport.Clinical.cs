@@ -1,5 +1,6 @@
 // MA-ROUTE-CHART (docs/specs/api-chart-clinical.md, 4.16): the import window's part of the patient's allergies, medications and problems with the chart's clinical
-// records saved through the OpenPMS API: one save (importHealthHistory), which also writes its line in the Audit Trail.
+// records saved through the OpenPMS API: one save (importHealthHistory), which also writes its line in the Audit Trail. With the patients area through the API too, the
+// same rows go with the form's one save (FormSheetImport.Routed.cs).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -12,6 +13,11 @@ namespace OpenPmsDental {
 	public partial class FormSheetImport {
 		///<summary>False when it was refused, which the user has been told: nothing of it is saved.</summary>
 		private bool ImportHealthRouted() {
+			ImportHealthHistoryRequest request=MakeHealthRequest();
+			return ClinicalL.TrySave(() => HealthImports.Import(this,_patient.PatNum,request));
+		}
+
+		private ImportHealthHistoryRequest MakeHealthRequest() {
 			ImportHealthHistoryRequest request;
 			if(EFormCur!=null) {
 				request=HealthImports.MakeRequest("EForm",eFormNum:EFormCur.EFormNum);
@@ -27,7 +33,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			return ClinicalL.TrySave(() => HealthImports.Import(this,_patient.PatNum,request));
+			return request;
 		}
 
 		///<summary>A Yes or No of a medical history: the patient's row set active or inactive; a Yes without one adds the definition of that very name, and nothing when the
@@ -99,9 +105,13 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The names, as the grid shows them, of the rows whose change is in the line importHealthHistory writes.</summary>
+		private static bool IsHealthRow(ImportRow importRow) {
+			return importRow.TypeObj==typeof(Allergy) || importRow.TypeObj==typeof(MedicationPat) || importRow.TypeObj==typeof(Disease);
+		}
+
+		///<summary>The names, as the grid shows them, of the rows whose change is in the line the API writes of the medical history.</summary>
 		private List<string> GetHealthFieldsLoggedByApi() {
-			return _listImportRows.Where(x => !x.IsSectionHeader && (x.TypeObj==typeof(Allergy) || x.TypeObj==typeof(MedicationPat) || x.TypeObj==typeof(Disease)))
+			return _listImportRows.Where(x => !x.IsSectionHeader && IsHealthRow(x))
 				.Select(x => x.FieldDisplay??x.FieldName).ToList();
 		}
 	}

@@ -57,8 +57,20 @@ namespace OpenPmsDental {
 		///<summary>Adds the vital sign entry from the rows marked for import. The import value may have been edited in the grid, so it is read again; a
 		///value that can't be imported is skipped and listed. Nothing is added when the same entry is already on file.</summary>
 		private void ImportVitalSignRows() {
-			if(EFormCur==null || _dictVitalImports.Count==0) {
+			List<EFormVitalImport> listImports=GetVitalImports();
+			if(listImports.Count==0) {
 				return;
+			}
+			EFormVitalImportResult eFormVitalImportResult=new EFormVitalImportResult();
+			ClinicalL.TrySave(() => eFormVitalImportResult=EFormVitalSigns.Import(_patient.PatNum,_dateVitalsTaken,listImports,
+				"eForm #"+EFormCur.EFormNum+" ("+EFormCur.Description+")",EFormCur.EFormNum));//MA-ROUTE-CHART: refused, the user is told
+			ShowVitalResult(eFormVitalImportResult,listImports);
+		}
+
+		///<summary>The vital sign rows marked for import, with the value as it is in the grid now, or why it can't be imported.</summary>
+		private List<EFormVitalImport> GetVitalImports() {
+			if(EFormCur==null || _dictVitalImports.Count==0) {
+				return new List<EFormVitalImport>();
 			}
 			List<EFormVitalImport> listImports=new List<EFormVitalImport>();
 			List<ImportRow> listImportRows=_listImportRows.FindAll(x => x.DoImport && !x.IsSectionHeader && x.FieldName!=null
@@ -79,10 +91,12 @@ namespace OpenPmsDental {
 				listImports.Add(eFormVitalImport);
 			}
 			EFormVitalSigns.CheckBloodPressure(listImports);
+			return listImports;
+		}
+
+		///<summary>Tells the user which vital signs were not imported, and that the same entry was on file.</summary>
+		private void ShowVitalResult(EFormVitalImportResult eFormVitalImportResult,List<EFormVitalImport> listImports) {
 			List<string> listErrors=listImports.FindAll(x => x.Error!="").Select(x => Lan.g(this,x.FieldDisplay)+": "+Lan.g(this,x.Error)).ToList();
-			EFormVitalImportResult eFormVitalImportResult=new EFormVitalImportResult();
-			ClinicalL.TrySave(() => eFormVitalImportResult=EFormVitalSigns.Import(_patient.PatNum,_dateVitalsTaken,listImports,
-				"eForm #"+EFormCur.EFormNum+" ("+EFormCur.Description+")",EFormCur.EFormNum));//MA-ROUTE-CHART: refused, the user is told
 			if(eFormVitalImportResult.IsDuplicate) {
 				MsgBox.Show(Lan.g(this,"Vital signs were not added:")+" "+eFormVitalImportResult.Description);
 			}

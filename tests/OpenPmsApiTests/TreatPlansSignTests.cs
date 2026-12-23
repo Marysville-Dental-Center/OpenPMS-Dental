@@ -147,6 +147,33 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(_dateSignedBefore,treatPlanStored.DateTSigned);
 		}
 
+		///<summary>What the program files no copy of (the practice files none, or the user said No to a copy whose file is gone), the API files none of either.</summary>
+		[TestMethod]
+		public void NoCopyWanted_NoneIsFiled_APdfThatCouldNotBeMade_IsTheApisToDraw() {
+			TreatPlan treatPlan=OpenPlan();
+			TreatPlanSignCalls.Sign(treatPlan,_kit.ListRows,Drawn(),Box(),3,funcMakePdf:null);
+			Assert.IsTrue((bool)_kit.GetBody()["NoCopy"]!);
+			Assert.IsFalse(_kit.GetBody().ContainsKey("Pdf"));
+			Assert.AreEqual(0L,_kit.GetStored().DocNum);
+			treatPlan=OpenPlan();
+			Sign(treatPlan,Drawn(),funcMakePdf:() => null);
+			Assert.IsFalse(_kit.GetBody().ContainsKey("NoCopy"));
+			Assert.IsFalse(_kit.GetBody().ContainsKey("Pdf"));
+			Assert.IsTrue(_kit.GetStored().DocNum>0);
+		}
+
+		///<summary>The box was signed the evening before, and the window saved the next morning: the time is the click's, as in the program.</summary>
+		[TestMethod]
+		public void ElectronicSignature_OfTheDayBefore_KeepsItsTime() {
+			TreatPlan treatPlan=OpenPlan();
+			TreatPlanSignBox treatPlanSignBox=Box((x,signatureBox) => signatureBox.SetDigitalSig("Digitally Signed by Example (UserNum:7)"));
+			DateTime dateTimeClick=TreatPlansApiKit.DateSignedNow.AddHours(-15);
+			treatPlanSignBox.FuncGetDateTimeDigital=() => dateTimeClick;
+			Sign(treatPlan,treatPlanSignBox);
+			Assert.AreEqual(dateTimeClick,DateTimeOffset.Parse((string)_kit.GetBody()["Patient"]!["DigitalAt"]!,CultureInfo.InvariantCulture).DateTime);
+			AssertValid(_kit.GetStored(),_kit.GetStored().Signature);
+		}
+
 		[TestMethod]
 		public void ElectronicSignature_IsWrittenByTheApi_WithTheTimeOfTheClick_AndValidInTheProgram() {
 			TreatPlan treatPlan=OpenPlan();

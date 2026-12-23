@@ -3208,7 +3208,10 @@ namespace OpenPmsDental {
 				else {
 					ImportPatFieldRows();//Open Dental 25.4: eForm fields linked to patient fields
 				}
-				ImportVitalSignRows();//Open Dental 26.2: eForm fields linked to vital signs
+				bool isHealthWithForm=isRouted && OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn();//the vital signs and the medical history went with the patient's save
+				if(!isHealthWithForm) {
+					ImportVitalSignRows();//Open Dental 26.2: eForm fields linked to vital signs
+				}
 				//Patient information updating---------------------------------------------------------------------------------------------------------
 				if(!isRouted) {
 					Patients.Update(_patient,_patientOld);
@@ -3232,7 +3235,7 @@ namespace OpenPmsDental {
 			}
 			#endregion
 			bool isHealthRouted=OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn();//MA-ROUTE-CHART, FormSheetImport.Clinical.cs
-			if(isHealthRouted && !ImportHealthRouted()) {
+			if(isHealthRouted && !isRouted && !ImportHealthRouted()) {//with the patients area through the API too, it went with the patient's save
 				return;
 			}
 			#region Medical History (Sheets)
@@ -3634,22 +3637,10 @@ namespace OpenPmsDental {
 		private string SecurityLogHelper() {
 			StringBuilder stringBuilder=new StringBuilder("");
 			stringBuilder.Append($"{Security.CurUser.UserName} imported {Patients.GetNameFL(_patient.PatNum)}. The following fields were changed: \r\n");
-			int indexDoImport=gridMain.Columns.GetIndex("Do Import");//Denotes an imported field with 'X'.
 			int indexFieldName=gridMain.Columns.GetIndex("FieldName");
 			int indexCurrentValue=gridMain.Columns.GetIndex("Current Value");
 			int indexImportValue=gridMain.Columns.GetIndex("Import Value");
-			//Grabbing all of the GridRows marked for import, denoted with an 'X'.
-			List<GridRow> listGridRowsEdited=gridMain.ListGridRows.FindAll(x=>x.Cells[indexDoImport].Text=="X");
-			if(!PatientCalls.IsDirect()) {
-				List<string> listFieldsLogged=GetFieldsLoggedByApi();
-				listGridRowsEdited.RemoveAll(x => listFieldsLogged.Contains(x.Cells[indexFieldName].Text));
-			}
-			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
-				List<string> listFieldsLogged=GetHealthFieldsLoggedByApi();
-				listGridRowsEdited.RemoveAll(x => listFieldsLogged.Contains(x.Cells[indexFieldName].Text));
-			}
-			//Returns all of the imported GridRows where the Import Value != Current Value.
-			listGridRowsEdited=listGridRowsEdited.FindAll(x=>x.Cells[indexImportValue].Text!=x.Cells[indexCurrentValue].Text);
+			List<GridRow> listGridRowsEdited=GetGridRowsToLog();
 			if(listGridRowsEdited.IsNullOrEmpty()) {
 				return "";
 			}
@@ -3658,6 +3649,27 @@ namespace OpenPmsDental {
 					listGridRowsEdited[i].Cells[indexCurrentValue].Text,listGridRowsEdited[i].Cells[indexImportValue].Text));
 			}
 			return stringBuilder.ToString();
+		}
+
+		///<summary>The rows marked for import whose value changes, without those the OpenPMS API has written in its line.</summary>
+		private List<GridRow> GetGridRowsToLog() {
+			int indexDoImport=gridMain.Columns.GetIndex("Do Import");//Denotes an imported field with 'X'.
+			int indexFieldName=gridMain.Columns.GetIndex("FieldName");
+			int indexCurrentValue=gridMain.Columns.GetIndex("Current Value");
+			int indexImportValue=gridMain.Columns.GetIndex("Import Value");
+			//Grabbing all of the GridRows marked for import, denoted with an 'X'.
+			List<GridRow> listGridRowsEdited=gridMain.ListGridRows.FindAll(x=>x.Cells[indexDoImport].Text=="X");
+			if(!PatientCalls.IsDirect()) {
+				listGridRowsEdited.RemoveAll(x => _listImportRowsLogged.Contains(_listImportRows[gridMain.ListGridRows.IndexOf(x)]));//a grid row is a row of the list
+				List<string> listFieldsLogged=GetFieldsLoggedByApi();
+				listGridRowsEdited.RemoveAll(x => listFieldsLogged.Contains(x.Cells[indexFieldName].Text));
+			}
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				List<string> listFieldsLogged=GetHealthFieldsLoggedByApi();
+				listGridRowsEdited.RemoveAll(x => listFieldsLogged.Contains(x.Cells[indexFieldName].Text));
+			}
+			//Returns all of the imported GridRows where the Import Value != Current Value.
+			return listGridRowsEdited.FindAll(x=>x.Cells[indexImportValue].Text!=x.Cells[indexCurrentValue].Text);
 		}
 
 		private OcrInsScanResponse CreateBlankOcrInsScanResponse() {

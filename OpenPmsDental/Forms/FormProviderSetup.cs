@@ -663,9 +663,10 @@ namespace OpenPmsDental{
 			OpenPmsDentalBusiness.Api.ApiException apiExceptionReassign=null;
 			progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
-				if(!PatientCalls.IsDirect()) {//MA-ROUTE-PAT: a call for each provider, with a line for each patient. It looks again who saw whom most.
+				if(!PatientCalls.IsDirect()) {//MA-ROUTE-PAT: the patients just counted, one after the other, with a line for each. Cancel stops between two.
+					Dictionary<long,long> dictProvNumsOld=listPatProvsFrom.ToDictionary(x => x.PatNum,x => x.ProvNum);
 					try {
-						Patients.ReassignPrimaryProviders(listProvNumsFrom,progressOD.CancellationToken);
+						Patients.ReassignPrimaryProviders(listPatProvsSeen.Select(x => (x.PatNum,dictProvNumsOld[x.PatNum],x.ProvNum)).ToList(),progressOD.CancellationToken);
 					}
 					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 						apiExceptionReassign=ex;

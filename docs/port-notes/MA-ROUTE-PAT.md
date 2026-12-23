@@ -30,6 +30,7 @@ The code is in `OpenPmsDentalBusiness/Api/Patients`. The tests are in `tests/Ope
 | Clinics, Move Patients | `Patients.ChangeClinicsForAll` | `movePatientsToClinic` | E |
 | A/R Manager, Mark Excluded and Mark Unsent | `Patients.SetFamilyExcluded` | `setFamilyBillingType` | E |
 | Telephone, Reformat; the phone table filled again | `Patients.ReformatAllPhoneNumbers`, `PhoneNumbers.SyncAllPats` | `reformatPhoneNumbers`, `rebuildPatientPhoneIndex` | E |
+| `patient.TrophyFolder`, given by the Trophy bridge to a patient without one | `Patients.SetTrophyFolder` | `setPatientTrophyFolder` | E |
 | `patient.ImageFolder`, named at the first use of a chart without one | `ImageStore.GetNewImageFolderName`: `GetPatientFolder`, the Guru bridge | `ensurePatientImageFolder` | P |
 | `patfield` | `PatFields.Insert`, `Update`, `Delete`, `Upsert` | `createPatField`, `updatePatField`, `deletePatField` | E |
 | `popup` | `Popups.Insert`, `Update`, `SaveChanges` | `createPopup`, `updatePopup` | E |
@@ -75,7 +76,7 @@ What is written directly beside the API's part, always after it. None is live: t
 
 ## Parity
 
-Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`). Each difference has the verdict the
+Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`db3b082`, specification `7c43fd0`). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
@@ -92,16 +93,31 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 9 | The head of a super family leaves it alone | No second copy of their popups | BUG 34 |
 | 10 | An invalid head of a super family, repaired | Counted and logged rightly | BUG 38 |
 | 11 | Edit Patient, a relationship without a family member picked | Refused; the program stores a relative without a name | BUG 39 |
-| 12 | A new primary plan that brings a billing type; the Trophy folder | **Refused for a user without Edit Patient** (and Edit Billing Type); the program asks nothing more. The plan is saved, the billing type is not (F/FormInsPlan.cs:3469, `TrophyEnhanced.cs:128`, `215`) | CLOSE (API): a source for the plan's billing type, and `TrophyFolder` open to who opens images (`patients.rs:643`, `734`) |
-| 13 | A popup's text changed | The archived copy keeps the end date it had; the program gives it the new one (BI/Popups.cs:310) | CLOSE (API): bind the new `DateTimeDisabled` (`popups.rs:209`) |
-| 14 | The orthodontic chart taken after a local change of user | It is the signed-in user's; the program gives it to the user changed to (F/FormOrthoChart.cs:152) | CLOSE (API): take `Openpms-Signer` in `setOrthoChartLock` (`patient_notes.rs:374`) |
-| 15 | Import of a filled sheet | Two lines in the Audit Trail: the API's for the patient, the program's for insurance and allergies | CLOSE (API): take the program's own lines in the request and write one (`patient_imports.rs:660`) |
+| 12 | The Trophy folder, when two computers open the same patient at once | Both use the folder the first one stored; in the program the last one wins, and the images are in two folders | BUG 44 |
+| 14 | The orthodontic chart taken after a local change of user | It is the signed-in user's; the program gives it to the user changed to (F/FormOrthoChart.cs:198) | CLOSE (program): the operation takes `Openpms-Signer` now; it comes with the signer of the chart's saves ([MA-ROUTE-CHART](MA-ROUTE-CHART.md), "To close by the API", 1), whose window it is |
+| 15 | Import of a filled sheet or eForm, while the chart's clinical records are still saved directly | Two lines in the Audit Trail: the API's for the patient and the insurance, the program's for the medical history and the vital signs it saves after it. With both areas on, one save and one line | CLOSE (program): switch the two areas on together |
 | 16 | Database Maintenance: `DatesNoZeros`, `TablesWithClinicNumNegative`, removal of special characters | Still written by the program, for the area's tables too | CLOSE (API): with the last areas, as they write nearly every table |
-| 17 | Provider Setup, Reassign | One call for each provider picked, so Cancel stops between two providers, and the API looks again who saw whom most: a patient who was not shown can be changed. The program stops between two patients, and changes those shown | CLOSE (API): take the rows shown in `reassignPrimaryProviders` (`Patients`; the specification at `831d0d4` has only `From` and `Run`). The program then sends them in batches, with Cancel between two (`Patients.ReassignPrimaryProviders`) |
+| 17 | Provider Setup, Reassign | A patient whose provider was changed since the count keeps it | OWNER: as "Refuse with a message" (row 2) |
 | 18 | HL7 messages | Still written by the program; `importHl7Patient` is served. Bugs 35 and 36 go with it | CLOSE (program): with the [HL7 design](../specs/api-hl7.md) (`HL7/MessageParser.cs:23`, `HL7old/EcwADT.cs:10`, `EcwSIU.cs:9`) |
 
+Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
+
+| What | How | Test |
+|---|---|---|
+| The billing type of a new primary plan asks for Edit Billing Type alone | `updatePatient` with `BillingType` and nothing else, as F/FormInsPlan.cs (`SaveBillingTypeOfPlan`) sends it | the service's |
+| The Trophy bridge asks for no permission | `setPatientTrophyFolder` in place of `updatePatient` (`Patients.SetTrophyFolder`) | `TrophyFolder_IsItsOwnSave_...` |
+| The archived copy of a changed popup has the new end date | `updatePopup` takes it from the same save | `Popup_New_Changed_AndDeleted` |
+| Import writes one line in the Audit Trail | `importPatientForm` with `OtherChanges` (the insurance rows, saved before it) and `Health` (the medical history and the vital signs, once the chart area is on) | `Form_WithItsHistory_...`, `Window_BothAreasOn_...` |
+| Reassign can be cancelled part way, and changes the patients staff were shown | `Patients` of `reassignPrimaryProviders`, one call for each | `Reassign_GoesOneByOne_...` |
+| The Audit Trail has the computer's name and source None | the session's `SessionName` or `LogComputerName`, and `LogSource`; the service writes every line of this area with them (`log_patient`) | `ApiTransportTests` |
+
+**To close by the API:** the words and dates of the log's lines, which are English and month/day/year where the program has the computer's language and short date (all areas; [MA-ROUTE-TP](MA-ROUTE-TP.md#to-close-by-the-api), 1); and row 16.
+
+In an import whose rows the API does not take for its line (more than 200, a value over 4,000 characters), the program writes the line of those rows, as before. The rows of the line are in the API's order: the patient's first.
+
 The bugs of the design's [section 9](../specs/api-patients.md#9-bugs-found) that are fixed in the program too are no difference, nor are the owner's answers it has already (the family commands' permission and lines, the refused delete:
-[RULES-A](RULES-A.md)). Not differences either: relationships are saved with the patient, and Cancel leaves them as they were, as before; a popup keeps its entry date, as the program's own update never writes that column; the A/R Manager restricts a family without asking who is restricted already, with the same rows; Clinics is opened with Edit Clinic, which Move Patients asks too.
+[RULES-A](RULES-A.md)). Not differences either: relationships are saved with the patient, and Cancel leaves them as they were, as before; a popup keeps its entry date, as the program's own update never writes that column; the A/R Manager restricts a family without asking who is restricted already, with the same rows;
+Clinics is opened with Edit Clinic, which Move Patients asks too.
 
 ## Tests
 
