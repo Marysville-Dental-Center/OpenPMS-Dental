@@ -800,7 +800,7 @@ before saving.
 ### 7.1 As built, switched off (MA-ROUTE-PROC, 2026-12-22)
 
 `ApiArea.Procedures` is outside `ApiRouting.AreasInThisBuild`: the program is unchanged until a release lists it. What was routed, with its test and what is left, is in the
-[port note](../port-notes/MA-ROUTE-PROC.md). Specification `b6429d1`, and `682c7be` for the N Codes. Where this section differs from the sections before it, this one is right.
+[port note](../port-notes/MA-ROUTE-PROC.md). Specification `b6429d1`, `682c7be` for the N Codes, and `c4193ac` for the second build (2026-12-23): Change User, the lock, the sources, labs, maintenance and ETags. Where this section differs from the sections before it, this one is right.
 
 **The calls** are in `OpenPmsDentalBusiness/Api/Procedures/` (namespace `OpenPmsDentalBusiness.Api.Procs`: a namespace `Api.Procedures` would hide the class `Procedures`):
 
@@ -810,6 +810,8 @@ before saving.
 | `ProcedureCalls.cs` | one save: the kept `Idempotency-Key` after a lost answer, the question loop, the text a refusal shows |
 | `ProcedureSaves.cs`, `ChartEntry.cs`, `ProcedurePrompts.cs` | `saveProcedure`, `createProcedures`, the deletes, the lists of procedures |
 | `ProcedureNotesApi.cs`, `GroupNotesApi.cs` | notes, signatures, group notes, multi-visit groups |
+| `ApiSigners.cs` (in `Api/`) | the people who sign with Change User in one window |
+| `ScreeningApi.cs`, `LabFeesApi.cs`, `ProcedureMaintenance.cs`, `ProviderMergeApi.cs` (in `Api/`) | screenings, Canada's typed lab fees, Database Maintenance's fixes, the merge of providers |
 | `OrthoCasesApi.cs`, `ProcedureCodesApi.cs`, `AppointmentCompletion.cs` | the rest |
 
 The four plain tables (`Procedure`, `ProcedureCode`, `ProcCodeNote`, `CodeGroup`) are described with the others, in `Generated/ApiRowTables.g.cs`. Nothing saves a `Procedure` through the adapter: its
@@ -825,6 +827,9 @@ for the first save. Cancel sends nothing and leaves nothing in the audit view (s
 column this save changes, the status, the code or the lock was changed by someone else, the save is refused and the window stays open. What others changed beside it stays. TP and TPi
 count as one status, since the plans' audit moves a procedure between them.
 
+**Several procedures at once** go with each one's ETag (`ETags`), read just before and compared in the same way. One that someone else changed, deleted ones included, refuses them all: the message names it by its date, code and tooth, and the log by nothing.
+This is a read for each procedure of the save.
+
 **Questions.** A `question` is shown in the API's words with its choices, and the same request goes again with the answer. Those the window asks itself before the save go along as answers,
 so nobody is asked twice. An answer that stops the save sends nothing more.
 
@@ -838,42 +843,40 @@ one included: `ProceduresArea` is not among its features. A release that lists t
 be switched on only with the setting for sending only ([legacy-claims-sending.md](legacy-claims-sending.md)), where the claims' data is the API's whatever the setting.
 
 **Signatures.** A drawn one is sent as its strokes and sealed by the API. A signature pad's or a digital one is made by the program: the note is saved first, then sealed over the key text
-that `getProcedureNoteSignatureKey` gives, and stored by `signProcedureNotes`. Only the user signed in to the program can sign or change a note's user.
+that `getProcedureNoteSignatureKey` gives, and stored by `signProcedureNotes`; on text added to a locked note it is sealed over the key text of `getAppendedNoteSignatureKey` and sent with it. A lock comes after such a signature. An emptied box is
+sent with no strokes: the signature goes and the text stays.
 
-**Mixed saves, written by the program after the API's answer:** the Canadian lingual surfaces (`proclingualclassv`), the sales tax of the Account's quick charge, and the HL7 message of a
-completed appointment.
+**Change User.** Once the program has checked the other person's password (its own, or the domain's), it opens an API session for them on this computer's client, for this window only. Their access token goes in `Openpms-Signer` (`Openpms-Signer2` for a
+group note's second box) of the calls that take one (`ApiOperation.Signers`, from `x-signer`; the transport refuses any other), and nowhere else: not in the kept saves, a log or a message. The signed-in user's permissions decide, the note and signature
+are the other person's. After a domain sign-in `logSignerChange` writes the program's log line, for a new procedure or group note once it is stored. The session is signed out when the window closes and when it is disposed, which an exception does too;
+a CPOE mark still being sent at the close takes the session with it and signs it out after. When it ended by itself meanwhile, the save says so and Change User is clicked again.
+
+**Mixed saves, written by the program after the API's answer:** the Canadian lingual surfaces (`proclingualclassv`; `IsLingualClassV` waits for the table's schema step, in a release), the lab fees typed in Edit Procedure, the unearned money of a manual
+repeating charge, and the HL7 message of a completed appointment.
 
 **Not served, so not routed.** With the area on each of these stops, and each has to be served, or moved with its own area, before the area is switched on:
 
 | Path | What is missing |
 |---|---|
-| Edit Appointment, Appointment Procedures, broken and planned appointments, per visit codes, recall appointments, changes of an appointment's provider, date or clinic | the appointments area (`saveAppointmentEdit`, with `removeCompletedProcs`) |
 | `TreatPlans.AuditPlans`, `SetTPActive`, the discount plan's amounts | the treatment plans area |
-| Global Update Fees | `startFeeToolRun` (`UpdateFees`), with insurance setup |
-| Database Maintenance's fixes of these tables | `runProceduresMaintenanceCheck` |
-| Canada: attaching and detaching a lab fee, and lab fees made with a procedure | `attachProcedureLab`, `detachProcedureLab` |
-| Screenings | a `Source` for them, with their permission and their log text |
-| HL7 `PR1` | the HL7 area, or a `Source` |
-| Insurance history | changing or deleting one (`createProcedureInsuranceHistory` only makes it) |
+| HL7 `PR1` | its own design; `createProcedures` has the `Source` (`Hl7`, with `ExternalId`) |
+| Insurance history | `getProcedureInsuranceHistory` and `createProcedureInsuranceHistory` are not served; `saveProcedureInsuranceHistory` is, since `c4193ac`, and is routed with the read |
 | Income transfer's own procedure and code | the claims area |
-| A manual repeating charge added to the account | `RepeatChargeNum` in `createProcedures` |
 
-`getProcedureEditData` is not served either: Edit Procedure reads the database as before.
+`getProcedureEditData` is a read and comes later: Edit Procedure reads the database as before.
 
 **What the operations cannot carry yet**, and what the program does meanwhile:
 
 | Gap | Routed, the program |
 |---|---|
-| `saveProcedure` cannot lock one procedure | hides Lock; Lock Procedures by date works |
-| `saveProcedure` and `saveProcedureNote` do not remove a signature whose text stays the same, though the specification says that empty `Strokes` do (group notes do) | refuses it with a message |
-| no signature pad's or digital signature when text is added to a locked note | takes a drawn one only |
-| a drawn signature is scaled into 331 by 79; the note's box is 362 by 79 | shows it about 9% smaller than drawn |
-| no `Source` for dictation, the Account's quick charge and its sales tax | writes those paths' own log lines itself |
-| Edit Claim's place of service and prosthesis need `ProcCompleteEditMisc`, and the log line is the operation's own, not `ClaimEdit`'s | uses `saveProcedure` all the same |
-| `updateProcedures`, `changeProcedureStatuses`, `deleteProcedures` and `updateProcedureGroupNote` take no ETag for each procedure | sends without; the last save wins, as today |
-| `createProcedureGroupNote` empties the note of every attached procedure not signed, and has no second signature | the second signature follows as a second save |
-| clearing "Do Not Bill to Ins" of a billed procedure (`ClearNoBillInsForBilledClaimProc`) has no operation | writes it directly |
-| `getAppointment` needs the Appointments module's permission | a user of the Chart alone cannot complete an appointment from there |
+| `saveProcedure`'s `NoBillIns` marks or clears every estimate of the procedure; Edit Claim Procedure clears the procedure's own mark and leaves the other estimates' | sends it only when no other estimate is marked; else the procedure's mark stays |
+| an entry of `createProcedures` has no lab's parent | a lab fee typed in Edit Procedure is entered, then attached: two calls |
+| each quick charge gets its own log line | the program wrote one for all of a click |
+| `discountProcedures` takes no `ETags` | sends without; the discount is worked out from the stored fee |
+| a completed procedure of a screening needs `ProcComplCreate` | shows the refusal in the screening window; the program asks nothing. **Waiting for the owner** |
+
+Closed by `c4193ac`: the lock of one procedure, the removal of a signature, a pad's signature on added text, the size of a drawn signature (stored for the box of its own window), the sources, Edit Claim's permission and log line, the ETags, the second
+signature and the joined notes of a new group note, and `getAppointment` for a user with the Chart alone.
 
 ## 8. Ties to other areas
 

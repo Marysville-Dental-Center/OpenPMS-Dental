@@ -1601,8 +1601,23 @@ namespace OpenPmsDentalBusiness {
 			return;
 		}
 
-		///<summary>Saves a value that a window of another area keeps on the procedure (Edit Claim's place of service and prosthesis), and nothing else of it. Routed, it may be
-		///refused (Api.ApiException).</summary>
+		///<summary>Edit Claim's place of service, on those of the claim's procedures that have another. Routed, it is one call, which may be refused (Api.ApiException):
+		///then they stay as they are.</summary>
+		public static void UpdatePlaceServiceOfClaim(List<Procedure> listProcedures,PlaceOfService placeOfService) {
+			Meth.NoCheckMiddleTierRole();
+			if(listProcedures.Count>0 && ProceduresArea.IsRouted()) {
+				ProcedureSaves.EditClaim(listProcedures,placeOfService);
+				listProcedures.ForEach(x => x.PlaceService=placeOfService);
+				return;
+			}
+			foreach(Procedure procedure in listProcedures) {
+				Procedure procedureOld=procedure.Copy();
+				procedure.PlaceService=placeOfService;
+				Update(procedure,procedureOld);
+			}
+		}
+
+		///<summary>Saves a value that a window of another area keeps on the procedure, and nothing else of it. Routed, it may be refused (Api.ApiException).</summary>
 		public static void UpdateFields(Procedure procedure,Procedure procedureOld) {
 			Meth.NoCheckMiddleTierRole();
 			if(ProceduresArea.IsRouted()) {
@@ -5629,6 +5644,12 @@ namespace OpenPmsDentalBusiness {
 			if(!CultureInfo.CurrentCulture.Name.EndsWith("CA")){
 				return;//We don't care if we're not Canadian.
 			}
+			Procedures.Insert(MakeCanadaLab(procedure,labFeeAmt));
+		}
+
+		///<summary>The lab fee of a procedure, not stored; its code is made when the practice has none.</summary>
+		public static Procedure MakeCanadaLab(Procedure procedure,double labFeeAmt) {
+			Meth.NoCheckMiddleTierRole();
 			ProcedureCode labCode=ProcedureCodes.GetProcCode("99111");
 			Procedure labFee=new Procedure();
 			labFee.PatNum=procedure.PatNum;
@@ -5656,7 +5677,7 @@ namespace OpenPmsDentalBusiness {
 			if(labCode.ProvNumDefault!=0) {
 				labFee.ProvNum=labCode.ProvNumDefault;
 			}
-			Procedures.Insert(labFee);
+			return labFee;
 		}
 
 		///<summary>Currently is only called by FormProcEdit.cs when NOT running in Cananda.</summary>

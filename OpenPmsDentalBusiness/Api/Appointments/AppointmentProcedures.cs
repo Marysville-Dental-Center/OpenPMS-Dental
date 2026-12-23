@@ -13,7 +13,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>Adds planned procedures, on no appointment yet: the window selects them, and its save attaches them. Their numbers and columns are put into them. No
 		///auto code is suggested, as the program suggests none here.</summary>
 		public static void Add(long patNum,List<Procedure> listProcedures) {
-			ProcedureSaves.Add(patNum,listProcedures,null,null,false,apiQuestion => apiQuestion.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null);
+			ProcedureSaves.Add(patNum,listProcedures,null,null,null,apiQuestion => apiQuestion.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null);
 		}
 
 		///<summary>Edit Appointment's Remove. Planned appointments that would be left empty go too, when the user says so. Those that may not be deleted are skipped, with
@@ -27,7 +27,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(answers.Count>0) {
 				body["Answers"]=AppointmentCalls.ToAnswers(answers);
 			}
-			ProceduresDeleted proceduresDeleted=ProcedureCalls.Save<ProceduresDeleted>(listProcedures,ApiOperations.DeleteProcedures,body,funcAsk).Value!;
+			ProceduresDeleted proceduresDeleted=ProcedureSaves.SaveMany<ProceduresDeleted>(listProcedures,ApiOperations.DeleteProcedures,body,funcAsk).Value!;
 			ProcedureSaves.RefreshMultiVisits();
 			return proceduresDeleted;
 		}

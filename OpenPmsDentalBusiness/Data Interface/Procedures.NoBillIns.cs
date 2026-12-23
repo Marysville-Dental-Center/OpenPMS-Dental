@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness {
 	public partial class Procedures {
@@ -93,6 +94,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(!claimProcOld.NoBillIns || claimProcNew.NoBillIns || !procedure.NoBillIns) {
 				return false;
+			}
+			if(ProceduresArea.IsRouted()) {//MA-ROUTE-PROC: logged there; it may be refused (Api.ApiException)
+				return ProcedureSaves.ClearNoBillIns(procedure,ClaimProcs.RefreshForProc(procedure.ProcNum));
 			}
 			UpdateNoBillIns(procedure.ProcNum,false);
 			procedure.NoBillIns=false;

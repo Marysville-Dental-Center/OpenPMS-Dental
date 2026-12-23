@@ -539,6 +539,31 @@ namespace OpenPmsDentalBusiness {
 			,OrthoCaseProcedureLinker orthoCaseProcedureLinker,bool isNewCropInitial=false,bool isNewCropFutureDated=false)
 		{
 			Meth.NoCheckMiddleTierRole();
+			Procedure procedure=MakeProcForRepeatCharge(repeatCharge,billingDate,dateNow,isNewCropInitial,isNewCropFutureDated);
+			try {
+				//No recall synch needed because dental offices don't use this feature
+				Procedures.Insert(procedure,isRepeatCharge:true,skipDiscountPlanAdjustment:orthoCaseProcedureLinker.ShouldProcedureLinkToOrthoCase(procedure,repeatCharge.ProcCode));
+			}
+			catch(Exception e) {
+				if(AvaTax.DoSendProcToAvalara(procedure,isSilent:true)) { //Avatax errors should only happen in HQ but just in case
+					Adjustments.DeleteForProcedure(procedure.ProcNum);
+					Procedures.Delete(procedure.ProcNum);
+					if(!string.IsNullOrWhiteSpace(repeatCharge.Note)) {
+						repeatCharge.Note+=Environment.NewLine;
+					}
+					repeatCharge.Note+=e.Message;
+					RepeatCharges.Update(repeatCharge);//save the note with the error
+					return new Procedure(); //main thing is this has proc num 0 so we know to skip this procedure
+				}
+			}
+			return procedure;
+		}
+
+		///<summary>The procedure of a repeating charge, not stored. Throws ODException for a code in a hidden category.</summary>
+		public static Procedure MakeProcForRepeatCharge(RepeatCharge repeatCharge,DateTime billingDate,DateTime dateNow,bool isNewCropInitial=false,
+			bool isNewCropFutureDated=false)
+		{
+			Meth.NoCheckMiddleTierRole();
 			Procedure procedure=new Procedure();
 			ProcedureCode procCode=ProcedureCodes.GetProcCode(repeatCharge.ProcCode);
 			Patient pat=Patients.GetPat(repeatCharge.PatNum);
@@ -591,22 +616,6 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
 				procedure.SiteNum=pat.SiteNum;
-			}
-			try {
-				//No recall synch needed because dental offices don't use this feature
-				Procedures.Insert(procedure,isRepeatCharge:true,skipDiscountPlanAdjustment:orthoCaseProcedureLinker.ShouldProcedureLinkToOrthoCase(procedure,repeatCharge.ProcCode));
-			}
-			catch(Exception e) {
-				if(AvaTax.DoSendProcToAvalara(procedure,isSilent:true)) { //Avatax errors should only happen in HQ but just in case
-					Adjustments.DeleteForProcedure(procedure.ProcNum);
-					Procedures.Delete(procedure.ProcNum);
-					if(!string.IsNullOrWhiteSpace(repeatCharge.Note)) {
-						repeatCharge.Note+=Environment.NewLine;
-					}
-					repeatCharge.Note+=e.Message;
-					RepeatCharges.Update(repeatCharge);//save the note with the error
-					return new Procedure(); //main thing is this has proc num 0 so we know to skip this procedure
-				}
 			}
 			return procedure;
 		}

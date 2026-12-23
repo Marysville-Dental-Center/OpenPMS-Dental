@@ -733,6 +733,14 @@ getAppointment
 getAllCodeGroups
 getProcedureCode
 getProcCodeNote
+# What the procedures area left to the next specification.
+attachProcedureLab
+detachProcedureLab
+getAppendedNoteSignatureKey
+logSignerChange
+runProceduresMaintenanceCheck
+# Providers: the merge, whole.
+mergeProviders
 # The patients area: the same (docs/port-notes/MA-ROUTE-PAT.md), and what it left to the next specification.
 getEmployer
 getEhrPatient

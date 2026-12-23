@@ -165,6 +165,8 @@ namespace OpenPmsApi.Tests {
 			request=MakeEdit();
 			InsPlanEditResult insPlanEditResult=InsPlanEditCalls.Save(request,x => true);
 			Assert.AreEqual((41L,"A synthetic warning."),(insPlanEditResult.BillingType,insPlanEditResult.ListWarnings.Single()));
+			string window=System.IO.File.ReadAllText(System.IO.Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDental","Forms","FormInsPlan.Routed.cs"));
+			Assert.IsFalse(window.Contains("SaveBillingTypeOfPlan") || window.Contains("Patients.Update"),"The save gave the patient the plan's billing type: the window saves it no second time.");
 			body=JsonNode.Parse(_kit.GetBody())!.AsObject();
 			Assert.IsFalse(new[] { "Plan","InsSub","PatPlan","Benefits","SubstitutionLinks" }.Any(x => body.ContainsKey(x)),"Nothing was changed: only the plan's window says it is done.");
 		}

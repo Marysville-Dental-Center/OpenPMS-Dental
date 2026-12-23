@@ -94,7 +94,7 @@ namespace OpenPmsDental {
 				try {
 					ProceduresArea.IsRouted();//throws when the API cannot be used
 					ProcedureSaves.Add(Pd.PatNum,listProcedures,ChartEntry_GetTreatPlanNums(),
-						isGroupedNow ? ChartEntry.GetMultiVisitGroups(listProcedures,hasAutoCodes,_toothChartRelay.SelectedTeeth) : null,false,funcAsk);
+						isGroupedNow ? ChartEntry.GetMultiVisitGroups(listProcedures,hasAutoCodes,_toothChartRelay.SelectedTeeth) : null,null,funcAsk);
 					break;
 				}
 				catch(ApiConfirmDeclinedException) when(entryDeclined>=0 && entryDeclined<listProcedures.Count) {
@@ -166,6 +166,25 @@ namespace OpenPmsDental {
 				Pd.Patient.PlannedIsDone=isDone;
 			}
 			ModuleSelected(Pd.PatNum);
+		}
+
+		///<summary>Attach Lab Fee (Canada): the API leaves a lab procedure that is on a claim and says so, and computes the estimates again.</summary>
+		private void AttachLabsRouted(long procNum,List<long> listProcNumsLab) {
+			List<string> listWarnings=new List<string>();
+			if(!ProceduresQuestionL.TrySave(this,() => listWarnings=ProcedureSaves.AttachLabs(procNum,listProcNumsLab))) {
+				return;
+			}
+			if(listWarnings.Count>0) {
+				MessageBox.Show(this,string.Join("\r\n",listWarnings));
+			}
+			ModuleSelected(Pd.PatNum);
+		}
+
+		///<summary>Detach Lab Fee (Canada).</summary>
+		private void DetachLabRouted(long procNumLab) {
+			if(ProceduresQuestionL.TrySave(this,() => ProcedureSaves.DetachLab(procNumLab))) {
+				ModuleSelected(Pd.PatNum);
+			}
 		}
 
 		///<summary>DeleteRows' procedures in one call. The API checks them again, all together, and skips those that may not go; the counts of the window grow by

@@ -152,14 +152,15 @@ namespace OpenPmsDental {
 		///the signer whose signature went. The window stays open when it is refused.</summary>
 		private void SaveRouted() {
 			ProcNoteSignature procNoteSignature=ProcedureNotesApi.ToSignature(signatureBoxWrapper);
-			if(procNoteSignature==null && signatureBoxWrapper.GetSigChanged() && !signatureBoxWrapper.SigIsBlank) {
-				MsgBox.Show(this,"A Topaz or digital signature cannot be added to a locked note. Clear it and sign in the box, or save without a signature.");
-				return;
-			}
+			//A Topaz pad's or a digital signature is encrypted on this computer, with the key of the note as it will be.
+			bool isEncryptedHere=procNoteSignature==null && signatureBoxWrapper.GetSigChanged() && !signatureBoxWrapper.SigIsBlank;
+			bool isTopaz=isEncryptedHere && signatureBoxWrapper.GetSigIsTopaz();
 			string noteOld=ProcedureCur.Note;
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				Procedure procedureSaved=ProcedureNotesApi.Append(this,ProcedureCur.ProcNum,textAppended.Text,procNoteSignature);
+				Procedure procedureSaved=isEncryptedHere
+					? ProcedureNotesApi.AppendSigned(this,ProcedureCur.ProcNum,textAppended.Text,keyText => (signatureBoxWrapper.GetSignature(keyText),isTopaz))
+					: ProcedureNotesApi.Append(this,ProcedureCur.ProcNum,textAppended.Text,procNoteSignature);
 				ProcedureCur.Note=procedureSaved.Note;
 				ProcedureCur.UserNum=procedureSaved.UserNum;
 				ProcedureCur.Signature=procedureSaved.Signature;
@@ -167,6 +168,10 @@ namespace OpenPmsDental {
 			}
 			catch(ApiException ex) {
 				MessageBox.Show(this,ProcedureCalls.GetUserText(ex));
+				return;
+			}
+			catch(Helper32Exception ex) {//a Topaz signature that was lost with its helper: nothing is written, and the user can clear the box and sign again
+				MessageBox.Show(this,ex.Message);
 				return;
 			}
 			DictationNote?.Saved(ProcedureCur.Note,noteOld);

@@ -111,7 +111,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					error=reasonUi.ListReasons.LastOrDefault()??Lans.g("Dictation","It could not be saved. Try again.");
 					return false;
 				}
-				ProcStatusChange.Change(patientData,new List<long> { procedure.ProcNum },ProcStat.C,date,reasonUi,_provNum);
+				ProcStatusChange.Change(patientData,new List<long> { procedure.ProcNum },ProcStat.C,date,reasonUi,_provNum,isDictated:true);
 				result.ListWarningTexts.AddRange(reasonUi.ListReasons.Select(x => GetPlace(item)+": "+x));
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {

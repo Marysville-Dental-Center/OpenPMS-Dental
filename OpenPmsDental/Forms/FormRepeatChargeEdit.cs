@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using CodeBase;
 
 namespace OpenPmsDental{
@@ -248,6 +249,10 @@ namespace OpenPmsDental{
 			if(!UpdateRepeatCharge(chargeManual)) {
 				return;
 			}
+			if(ProceduresArea.IsOn()) {
+				AddManualRouted(chargeManual);
+				return;
+			}
 			Procedures.SetDateFirstVisit(DateTime.Today,1,Patients.GetPat(_repeatCharge.PatNum));
 			Procedure procedure;
 			OrthoCaseProcedureLinker orthoCaseProcedureLinker=OrthoCaseProcedureLinker.CreateOneForPatient(_repeatCharge.PatNum);
@@ -265,6 +270,28 @@ namespace OpenPmsDental{
 			Recalls.Synch(_repeatCharge.PatNum);
 			MsgBox.Show(this,"Procedure added.");
 			Signalods.SetInvalid(InvalidType.BillingList);
+		}
+
+		///<summary>MA-ROUTE-PROC: the manual charge through the OpenPMS API, which dates the first visit, links the ortho case, and synchronizes the recalls. The unearned
+		///money is allocated by the program, as before.</summary>
+		private void AddManualRouted(RepeatCharge chargeManual) {
+			Procedure procedure;
+			try {
+				procedure=RepeatCharges.MakeProcForRepeatCharge(chargeManual,DateTime.Today,DateTime.Today);
+				ChartEntry.MakeUnsaved(procedure);
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				ProcedureSaves.AddRepeatingCharge(this,procedure,chargeManual.RepeatChargeNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
+			catch(ODException ex) {
+				MessageBox.Show(ex.Message);
+				return;
+			}
+			RepeatCharges.AllocateUnearned(chargeManual,procedure,DateTime.Today);
+			MsgBox.Show(this,"Procedure added.");
 		}
 
 		private void butCalculate_Click(object sender,EventArgs e) {

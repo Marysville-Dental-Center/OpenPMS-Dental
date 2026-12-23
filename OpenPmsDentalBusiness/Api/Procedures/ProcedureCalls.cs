@@ -48,12 +48,14 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>One of the area's saves. saved: what the program saves (a window's row, the click's own list), with which its Idempotency-Key is kept while no
 		///answer came. funcReadETag: reads the ETag of what is saved, called unless the same save is sent again after a lost answer. isCreating: a new record,
 		///which must not be added twice: the key of a try without an answer goes with it, also when it was changed since. funcAsk: puts a question of the API
-		///to the user and returns the choice's value, null to stop. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.</summary>
+		///to the user and returns the choice's value, null to stop. apiSigner, apiSigner2: who signs, when it is not the signed-in user. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.</summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject? body,Func<ApiQuestion,string?>? funcAsk=null,
-			IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,bool isCreating=false) where T:class
+			IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,bool isCreating=false,
+			ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
-			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString();
+			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString()
+				+(apiSigner==null && apiSigner2==null ? "" : " "+ToText(apiSigner?.UserNum??0)+" "+ToText(apiSigner2?.UserNum??0));
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",body??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
@@ -67,13 +69,14 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				else if(apiOperation.RequiresIfMatch) {
 					apiCall.IsCreatingWithoutIfMatch=true;//a new record (saveOrthoCase)
 				}
+				ApiSigner.Put(apiCall,apiSigner,apiSigner2);
 				try {
 					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
 					apiSession.KeptSaves.Forget(saved);
 					return apiResponse;
 				}
 				catch(ApiPreconditionFailedException ex) {
-					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,GetWhat(apiOperation));
+					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,GetWhat(apiOperation)) { ProcNums=ex.ProcNums };
 				}
 				catch(ApiException ex) when(ex.Question!=null && funcAsk!=null && body!=null && hashSetAnswered.Count<QUESTIONS_MAX
 					&& hashSetAnswered.Add(ex.Question.Code+" "+ex.Question.Entry+" "+ToText(ex.Question.ProcNoteNum)))
@@ -130,7 +133,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			if(apiOperation==ApiOperations.SaveOrthoCase || apiOperation==ApiOperations.DeleteOrthoCase) {
 				return "ortho case";
 			}
-			return apiOperation==ApiOperations.DeleteProcedureGroupNote ? "group note" : "procedure";
+			return apiOperation==ApiOperations.DeleteProcedureGroupNote || apiOperation==ApiOperations.UpdateProcedureGroupNote ? "group note" : "procedure";
 		}
 
 		///<summary>A refusal in words for the user: the program's own words, which the API gives as the problem's detail or as its fields' messages, else the

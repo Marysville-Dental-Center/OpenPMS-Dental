@@ -34,6 +34,12 @@ namespace OpenPmsApi.Tests {
 			return new JsonArray(arrayNums.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
 		}
 
+		private JsonObject GetBodyBesideETags() {
+			JsonObject jsonObject=_kit.GetBody();
+			Assert.IsTrue(jsonObject.Remove("ETags"));
+			return jsonObject;
+		}
+
 		///<summary>The procedure stored, as the window loaded it, and the window's own copy to change.</summary>
 		private (B.Procedure procedure,B.Procedure procedureOld) Open(long procNum=41,Action<B.Procedure>? action=null) {
 			B.Procedure procedureOld=MakeProcedure(procNum,action);
@@ -196,7 +202,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Save_WhatTheOperationDoesNotTake_IsNeverDroppedInSilence() {
 			(B.Procedure procedure,B.Procedure procedureOld)=Open();
-			procedure.IsLocked=true;
+			procedure.ProcNumLab=42;
+			Assert.ThrowsExactly<InvalidOperationException>(() => ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld),null));
+			procedure.ProcNumLab=0;
+			procedureOld.IsLocked=true;//nothing unlocks
 			Assert.ThrowsExactly<InvalidOperationException>(() => ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld),null));
 			_kit.AssertRequests();
 		}
@@ -289,7 +298,7 @@ namespace OpenPmsApi.Tests {
 			});
 			List<B.Procedure> listProcedures=new List<B.Procedure> { MakeProcedure(0),MakeProcedure(0,x => { x.ProcStatus=B.ProcStat.C; x.ToothNum="4"; x.Note="Words."; }) };
 			int entryAsked=-1;
-			ProcedureSaves.Add(5,listProcedures,new List<long> { 61 },new List<List<int>> { new List<int> { 0,1 } },false,apiQuestion => {
+			ProcedureSaves.Add(5,listProcedures,new List<long> { 61 },new List<List<int>> { new List<int> { 0,1 } },null,apiQuestion => {
 				entryAsked=apiQuestion.Entry;
 				return "Yes";
 			});
@@ -304,7 +313,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new List<long> { 902 },_kit.ListProcNumsCompleted);
 			Assert.AreEqual(1,_kit.CountMultiVisitsRefreshed);
 			_kit.AssertRequests("POST /procedurelogs/Batch","POST /procedurelogs/Batch");
-			ProcedureSaves.Add(5,new List<B.Procedure>(),null,null,false,null);
+			ProcedureSaves.Add(5,new List<B.Procedure>(),null,null,null,null);
 			_kit.AssertRequests();
 		}
 
@@ -337,13 +346,13 @@ namespace OpenPmsApi.Tests {
 			_kit.ServeMany(ApiOperations.ChangeProcedureStatuses,(body,jsonObject) => jsonObject["ProcStatus"]=body["ProcStatus"]!.DeepClone(),"One warning.");
 			(List<B.Procedure> listProcedures,List<string> listWarnings)=ProcedureSaves.ChangeStatuses(new List<B.Procedure> { procedure1,procedure2 },B.ProcStat.C,
 				new DateTime(2026,12,20),4,null);
-			AssertJson("{'ProcNums':[41,42],'ProcStatus':'C','ProcDate':'2026-12-20','ProvNum':4}",_kit.GetBody());
+			AssertJson("{'ProcNums':[41,42],'ProcStatus':'C','ProcDate':'2026-12-20','ProvNum':4}",GetBodyBesideETags());
 			CollectionAssert.AreEqual(new List<long> { 41,42 },_kit.ListProcNumsCompleted);
 			Assert.IsTrue(listProcedures.All(x => x.ProcStatus==B.ProcStat.C));
 			CollectionAssert.AreEqual(new List<string> { "One warning." },listWarnings);
 			//Typed without a date: the API's own today.
 			ProcedureSaves.ChangeStatuses(listProcedures,B.ProcStat.EO,DateTime.MinValue,0,null);
-			AssertJson("{'ProcNums':[41,42],'ProcStatus':'EO'}",_kit.GetBody());
+			AssertJson("{'ProcNums':[41,42],'ProcStatus':'EO'}",GetBodyBesideETags());
 			Assert.AreEqual(2,_kit.ListProcNumsCompleted.Count);
 		}
 
@@ -353,7 +362,7 @@ namespace OpenPmsApi.Tests {
 			List<B.Procedure> listProcedures=new List<B.Procedure> { procedure };
 			_kit.ServeMany(ApiOperations.UpdateProcedures,(body,jsonObject) => jsonObject["ProvNum"]=body["ProvNum"]!.DeepClone());
 			ProcedureSaves.EditAll(listProcedures,new DateTime(2026,12,20),4,0,new Dictionary<string,string> { ["appointment_date"]="Yes" },null);
-			AssertJson("{'ProcNums':[41],'ProcDate':'2026-12-20','ProvNum':4,'ClinicNum':0,'Answers':{'appointment_date':'Yes'}}",_kit.GetBody());
+			AssertJson("{'ProcNums':[41],'ProcDate':'2026-12-20','ProvNum':4,'ClinicNum':0,'Answers':{'appointment_date':'Yes'}}",GetBodyBesideETags());
 			_kit.ServeMany(ApiOperations.DiscountProcedures,(body,jsonObject) => jsonObject["Discount"]=12);
 			ProcedureSaves.Discount(listProcedures,12.5m,null);
 			AssertJson("{'ProcNums':[41],'Percent':12.5}",_kit.GetBody());
@@ -379,8 +388,11 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiOperations.DeleteProcedures,call => new JsonObject { ["Deleted"]=Nums(41),["AptNumsDeleted"]=new JsonArray(),
 				["Skipped"]=new JsonArray(new JsonObject { ["ProcNum"]=42,["Reason"]="OrthoCase",["Detail"]="Linked." },
 					new JsonObject { ["ProcNum"]=43,["Reason"]="Refused",["Detail"]="Not allowed to delete a procedure with referrals attached." }) });
+			foreach(long procNum in new[] { 41L,42L,43L }) {
+				_kit.Store(MakeProcedure(procNum));
+			}
 			B.TpDeleteResult result=B.TreatPlanProcDelete.Delete(5,new List<long> { 41,42,43 });
-			AssertJson("{'ProcNums':[41,42,43],'Source':'TreatmentPlan'}",_kit.GetBody());
+			AssertJson("{'ProcNums':[41,42,43],'Source':'TreatmentPlan'}",GetBodyBesideETags());
 			CollectionAssert.AreEqual(new List<long> { 41 },result.ListProcNumsDeleted);
 			Assert.AreEqual(1,result.DictSkipped[B.EnumTpDeleteSkip.OrthoCase]);
 			Assert.AreEqual(1,result.DictSkipped[B.EnumTpDeleteSkip.Refused]);

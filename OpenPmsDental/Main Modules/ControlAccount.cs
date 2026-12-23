@@ -1865,9 +1865,11 @@ namespace OpenPmsDental {
 				}
 			}
 			if(listProcCodesAdded.Count>0) {
-				SecurityLogs.MakeLogEntry(EnumPermType.AccountProcsQuickAdd,_patient.PatNum
-					,Lan.g(this,"The following procedures were added via the Quick Charge button from the Account module")
-						+": "+string.Join(",",listProcCodesAdded));
+				if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: else the API logged each with it
+					SecurityLogs.MakeLogEntry(EnumPermType.AccountProcsQuickAdd,_patient.PatNum
+						,Lan.g(this,"The following procedures were added via the Quick Charge button from the Account module")
+							+": "+string.Join(",",listProcCodesAdded));
+				}
 				ModuleSelected(_patient.PatNum);
 			}
 		}
@@ -2265,9 +2267,11 @@ namespace OpenPmsDental {
 			string quickProcText=textQuickProcs.Text;//because the text seems to disappear from textbox in menu bar when MsgBox comes up.
 			Provider provider=Providers.GetProv(_patient.PriProv);
 			if(AddProcAndValidate(quickProcText,provider)) {
-				SecurityLogs.MakeLogEntry(EnumPermType.AccountProcsQuickAdd,_patient.PatNum
-					,Lan.g(this,"The following procedures were added via the Quick Charge button from the Account module")
-						+": "+string.Join(",",quickProcText));
+				if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: else the API logged it
+					SecurityLogs.MakeLogEntry(EnumPermType.AccountProcsQuickAdd,_patient.PatNum
+						,Lan.g(this,"The following procedures were added via the Quick Charge button from the Account module")
+							+": "+string.Join(",",quickProcText));
+				}
 				ModuleSelected(_patient.PatNum);
 			}
 			textQuickProcs.Text="";
@@ -4346,6 +4350,7 @@ namespace OpenPmsDental {
 			formProcEdit.ListClaimProcHists=_loadData.HistList;
 			formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
 			formProcEdit.IsNew=true;
+			formProcEdit.SourceEntry=ProcedureSources.QuickCharge;//for the OpenPMS API
 			formProcEdit.ShowDialog();
 			if(formProcEdit.DialogResult!=DialogResult.OK) {
 				if(!ProceduresArea.IsOn()) {
@@ -4355,7 +4360,9 @@ namespace OpenPmsDental {
 			}
 			if(procedure.ProcStatus==ProcStat.C) {
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,new List<string>() { ProcedureCodes.GetStringProcCode(procedure.CodeNum) },_patient.PatNum);
-				Procedures.AfterProcsSetComplete(new List<Procedure>() { procedure });
+				if(!ProceduresArea.IsOn()) {//else the API did it
+					Procedures.AfterProcsSetComplete(new List<Procedure>() { procedure });
+				}
 			}
 			return true;
 		}

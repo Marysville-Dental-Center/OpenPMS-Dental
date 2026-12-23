@@ -104,9 +104,11 @@ What the program does beside the API's part, always after it:
 7. `cancelNewAppointment` has no counterpart for a new appointment that was never stored: its "Create cancel" line is not written.
 8. A new planned appointment pinned from the Chart is sent as finished (`IsDraft` false), so it is entered in the Audit Trail as created.
 9. No operation writes the HL7 scheduling message; no operation deletes a Web Sched ASAP blockout.
-10. `getAppointment` needs the Appointments module's permission: Edit Appointment opened from the Chart by a user without it cannot be saved.
-11. `copyApptView` enters its line at once; there is no way to take a cancelled copy back without a second line.
-12. `replaceOperatorys` does not take the two Web Sched links of an operatory.
+10. `copyApptView` enters its line at once; there is no way to take a cancelled copy back without a second line.
+11. `replaceOperatorys` does not take the two Web Sched links of an operatory.
+
+Closed by `c4193ac`: `getAppointment` is open to the Chart's permission, so Edit Appointment opened from the Chart by a user without the Appointments module is saved. `saveAppointmentEdit` takes `LabCaseNums` since then; the lab cases still go in a request of
+their own (`attachLabCases`).
 
 ## Tests
 

@@ -108,7 +108,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "41 True ","42 False The note is signed already.","43 False The procedure was deleted by another user.",
 				"44 False The note has unsaved changes in its row: save them first." },
 				listResults.Select(x => x.ProcNum+" "+x.IsSigned+" "+x.Reason).ToArray());
-			//The API stores a signature as the signed-in user's: nobody signs for another.
+			//Another user signs only once they signed in with Change User (ProceduresSignerTests).
 			_kit.TakeRequests();
 			Assert.IsFalse(B.ProcNoteEditing.Sign(new List<long> { 41 },new B.Userod { UserNum=8 },x => ("x",false),x => false)[0].IsSigned);
 			_kit.AssertRequests();
@@ -130,8 +130,8 @@ namespace OpenPmsApi.Tests {
 		public void GroupNote_IsStoredAtItsWindowsSave_WithItsProcedures() {
 			ServeGroupNotes();
 			B.Procedure procedureGroup=MakeProcedure(ProcedureSaves.PROCNUM_UNSAVED,x => { x.Note="For both."; x.ProcDate=new DateTime(2026,12,20); });
-			GroupNotesApi.Create(procedureGroup,new List<long> { 41,42 },false,null);
-			AssertJson("{'ClinicNum':3,'Note':'For both.','PatNum':5,'ProcDate':'2026-12-20','ProcNums':[41,42],'ProvNum':2}",_kit.GetBody());
+			GroupNotesApi.Create(procedureGroup,new List<long> { 41,42 },new List<long>(),false,null);
+			AssertJson("{'ClinicNum':3,'Note':'For both.','PatNum':5,'ProcDate':'2026-12-20','ProcNums':[41,42],'ProcNumsJoined':[],'ProvNum':2}",_kit.GetBody());
 			Assert.AreEqual(51,procedureGroup.ProcNum);
 			Assert.AreEqual(7,procedureGroup.UserNum);
 			//Changed afterwards.

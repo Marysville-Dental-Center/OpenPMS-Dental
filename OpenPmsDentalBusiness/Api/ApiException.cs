@@ -31,6 +31,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>CLAIMS-MOVE-4: the problem's detail, kept only for the codes whose detail the specification says is the program's words for staff
 		///(ApiTransport.CodesWithUserDetail: claim_not_made), cleaned and bounded; for the message shown, never logged. "" otherwise.</summary>
 		public string UserDetail { get; internal set; }="";
+		///<summary>createPatientClone (docs/specs/api-patients.md, 7.1): the clone that was made though the call failed after it, 0 for none.</summary>
+		public long PatNumClone { get; internal set; }
 		///<summary>NAMES (record-names.md, section 8): the records the problem's texts name by number (Problem.references), checked; shown by their
 		///names where the refusal is shown to staff (ClaimsAreaRouted.GetUserText), never logged with names.</summary>
 		public IReadOnlyList<RecordReference> References { get; internal set; }=Array.Empty<RecordReference>();
@@ -122,6 +124,9 @@ namespace OpenPmsDentalBusiness.Api {
 	///<summary>412: the object changed since it was read (its ETag no longer matches If-Match). The user is told to reopen it (owner, 2026-11-29: "Refuse
 	///with a message").</summary>
 	public class ApiPreconditionFailedException:ApiException {
+		///<summary>Of an operation on several procedures: those that changed (the problem's ProcNums, bounded); empty for any other. Never shown as numbers.</summary>
+		public IReadOnlyList<long> ProcNums { get; internal set; }=Array.Empty<long>();
+
 		public ApiPreconditionFailedException(string operationId,string code,string requestId)
 			:base(operationId,412,code,requestId,GetUserMessage("item"))
 		{

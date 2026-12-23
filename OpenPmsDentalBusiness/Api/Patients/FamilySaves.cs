@@ -88,17 +88,17 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			PatientCalls.PostPat<JsonObject>(ApiOperations.DisbandSuperFamily,patNum);
 		}
 
-		///<summary>The clone, in its family and super family, with the original's demographics and its specialty; without coverage.</summary>
+		///<summary>The clone, in its family and super family, with the original's demographics, its specialty and the original's insurance coverage. When the coverage could
+		///not be copied it throws an ApiException whose PatNumClone is the clone, which is there.</summary>
 		public static Patient CreateClone(long patNumMaster,long priProv,long clinicNum,long specialtyDefNum) {
 			JsonObject jsonObject=PatientCalls.PostPat<JsonObject>(ApiOperations.CreatePatientClone,patNumMaster,new CreatePatientCloneRequest {
 				PriProv=SetupListCalls.ToKey(priProv),ClinicNum=SetupListCalls.ToKey(clinicNum),SpecialtyDefNum=SetupListCalls.ToKey(specialtyDefNum) });
 			return PatientSaves.ToPatient(jsonObject,ApiOperations.CreatePatientClone.OperationId);
 		}
 
-		///<summary>Copies the demographics to the other charts of the clone group; returns those where something changed.</summary>
-		public static HashSet<long> SyncClones(long patNum) {
-			return PatientCalls.WithEmailRule("",patNum,() => PatientCalls.PostPat<PatientCloneSync>(ApiOperations.SyncPatientClones,patNum))
-				.Patients.Select(x => x.PatNum).ToHashSet();
+		///<summary>Copies the demographics and the insurance coverage to the other charts of the clone group; returns them with what changed.</summary>
+		public static List<PatientCloneSyncPatientsItem> SyncClones(long patNum) {
+			return PatientCalls.WithEmailRule("",patNum,() => PatientCalls.PostPat<PatientCloneSync>(ApiOperations.SyncPatientClones,patNum)).Patients;
 		}
 
 		public static void BreakClones(long patNum) {

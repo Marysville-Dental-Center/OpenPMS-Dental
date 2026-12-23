@@ -799,7 +799,7 @@ until every area has moved the API also writes the signal, **including** where t
 |---|---|---|
 | `claim`, `claimproc`, `etrans` (claims, already the API's) | S2, S3, S4, S5, S8, S9, S10 | in the same call: the API uses `claims::refs` and `recompute` itself, and the program's separate calls to `reassignClaimReferences` end. The same whatever Legacy Open Dental claims says: it decides only who sends ([legacy-claims-sending.md](legacy-claims-sending.md)) |
 | `appointment.InsPlan1`, `InsPlan2` (M-D) | S2, S4, S5, S8, repair, S11 | the API writes them now (`insurance::update_appointment_plans`), with the Appointment signal |
-| `patient.HasIns`, `BillingType`; `employer` (M-C, wave 1) | S1, S2, 3.2 | `HasIns` is the API's now; the billing type, its log and the automation trigger: the program after the call until M-C is on; the employer by `findOrCreateEmployer` of M-C |
+| `patient.HasIns`, `BillingType`; `employer` (M-C, wave 1) | S1, S2, 3.2 | `HasIns` is the API's now; the billing type and its log are the save's too (`c4193ac`), and the program only starts the automation; the employer by `findOrCreateEmployer` of M-C |
 | `procedurelog.DiscountPlanAmt`, `ProcFee` (M-B, wave 1) | S17, S19, S20 | M-B is a prerequisite of the discount and write-off operations |
 | `payplan.PlanNum` (M-J, wave 4) | S2, S8 | the API writes this column now, as `plan_sync` does |
 | `treatplan` type (M-E) | S1, S19, S20 | the program after the call |

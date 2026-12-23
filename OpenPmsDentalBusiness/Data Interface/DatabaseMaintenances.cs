@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Procs;
 using DataConnectionBase;
 using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.FileIO;
@@ -4780,6 +4781,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(GroupNoteWithInvalidAptNum),verbose);
+			}
 			string log="";
 			string command="SELECT * FROM procedurelog "
 				+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
@@ -4816,6 +4820,9 @@ namespace OpenPmsDentalBusiness {
 		public static string GroupNoteWithInvalidProcStatus(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(GroupNoteWithInvalidProcStatus),verbose);
 			}
 			string log="";
 			string command="SELECT * FROM procedurelog "
@@ -8291,6 +8298,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				string logRouted=ProcedureMaintenance.Run(nameof(ProcedurecodeCategoryNotSet),verbose);
+				ProcedureCodes.RefreshCache();
+				return logRouted;
+			}
 			List<Def> listDefsProcCodeCats=Defs.GetDefsForCategory(DefCat.ProcCodeCats,true);
 			string log="";
 			string command;
@@ -8332,6 +8344,11 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurecodeFixDuplicateProcedureCodes(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				string logRouted=ProcedureMaintenance.Run(nameof(ProcedurecodeFixDuplicateProcedureCodes),verbose);
+				ProcedureCodes.RefreshCache();
+				return logRouted;
 			}
 			string log="";
 			List<ProcedureCode> listProcedureCodes=ProcedureCodes.GetAllCodes();
@@ -8382,6 +8399,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				string logRouted=ProcedureMaintenance.Run(nameof(ProcedurecodeInvalidPaintType),verbose);
+				ProcedureCodes.RefreshCache();
+				return logRouted;
+			}
 			string methodName=MethodBase.GetCurrentMethod().Name;
 			List<ToothPaintingType> listToothPaintingTypes=Enum.GetValues(typeof(ToothPaintingType)).Cast<ToothPaintingType>().ToList();
 			string command=@$"SELECT CodeNum FROM procedurecode WHERE PaintType NOT IN ({String.Join(",",listToothPaintingTypes.Select(x => POut.Enum(x)))})";
@@ -8420,6 +8442,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				string logRouted=ProcedureMaintenance.Run(nameof(ProcedurecodeInvalidProvNum),verbose);
+				ProcedureCodes.RefreshCache();
+				return logRouted;
+			}
 			string command=@"SELECT procedurecode.CodeNum FROM procedurecode 
 				LEFT JOIN provider ON procedurecode.ProvNumDefault=provider.ProvNum 
 				WHERE provider.ProvNum IS NULL 
@@ -8452,6 +8479,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurelogAttachedToApptWithProcStatusDeleted(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogAttachedToApptWithProcStatusDeleted),verbose);
 			}
 			string log="";
 			string command="SELECT ProcNum FROM procedurelog "
@@ -8489,6 +8519,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurelogAttachedToWrongAppts(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogAttachedToWrongAppts),verbose);
 			}
 			string log="";
 			string command="SELECT procedurelog.ProcNum FROM appointment,procedurelog "
@@ -8529,6 +8562,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurelogAttachedToWrongApptDate(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogAttachedToWrongApptDate),verbose);
 			}
 			string log="";
 			string command=@"SELECT procedurelog.ProcNum FROM procedurelog,appointment
@@ -8575,6 +8611,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurelogBaseUnitsZero(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogBaseUnitsZero),verbose);
 			}
 			string log="";
 			string command;
@@ -8633,6 +8672,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurelogCodeNumInvalid(bool verbose,DbmMode dbmMode,long patNum=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogCodeNumInvalid),verbose,patNum);
 			}
 			string log="";
 			string command=@"SELECT ProcNum FROM procedurelog WHERE NOT EXISTS(SELECT * FROM procedurecode WHERE procedurecode.CodeNum=procedurelog.CodeNum)";
@@ -8837,6 +8879,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode, patNum);
 			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogFixInvalidToothranges),verbose,patNum);
+			}
 			string patWhere="";
 			if(patNum>0){
 				patWhere=" AND PatNum="+POut.Long(patNum);
@@ -8936,6 +8981,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(!CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 				return Lans.g("FormDatabaseMaintenance","Skipped. Local computer region must be set to Canada to run.");
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogLabAttachedToDeletedProc),verbose);
 			}
 			string log="";
 			string command;
@@ -9076,6 +9124,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurelogToothNums(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogToothNums),verbose);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
@@ -9341,6 +9392,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogUnitQtyZero),verbose);
+			}
 			string log="";
 			string command="SELECT ProcNum FROM procedurelog WHERE UnitQty=0";
 			switch(dbmMode) {
@@ -9377,6 +9431,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogWithInvalidProvNum),verbose);
+			}
 			string command="SELECT ProcNum FROM procedurelog WHERE ProvNum > 0 AND ProvNum NOT IN (SELECT ProvNum FROM provider)";
 			string log="";
 			switch(dbmMode) {
@@ -9411,6 +9468,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurelogWithInvalidAptNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogWithInvalidAptNum),verbose);
 			}
 			string log="";
 			string command=@"SELECT ProcNum FROM procedurelog
@@ -9470,6 +9530,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ProcedurelogWithInvalidClinicNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ProcedureMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-PROC: through runProceduresMaintenanceCheck
+				return ProcedureMaintenance.Run(nameof(ProcedurelogWithInvalidClinicNum),verbose);
 			}
 			string log="";
 			string command="SELECT ProcNum "

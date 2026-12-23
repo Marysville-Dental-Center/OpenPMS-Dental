@@ -18,6 +18,8 @@ namespace OpenPmsDentalBusiness.Api {
 		Password,
 		///<summary>The Windows sign-in (DomainLoginEnabled).</summary>
 		OperatingSystem,
+		///<summary>A domain account's user name and password, typed in Change User of a signature box.</summary>
+		Directory,
 	}
 
 	///<summary>API-RECONNECT (3.13): how a session ended, as the program decided when it found the end.</summary>

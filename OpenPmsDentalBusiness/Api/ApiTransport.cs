@@ -45,6 +45,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///when the workstation has no softphone record yet; the API creates it). Only after a read answered 404.</summary>
 		public bool IsCreatingWithoutIfMatch { get; set; }
 		public string? AccessToken { get; set; }
+		///<summary>Change User of a signature box: the access tokens of the people who sign, when they are not the signed-in user (ApiSigner.Put); for an operation that
+		///takes them (ApiOperation.Signers). Sent in their headers and nowhere else: never logged, kept or put in a message.</summary>
+		internal string? TokenSigner { get; set; }
+		internal string? TokenSigner2 { get; set; }
 		public string? IdempotencyKey { get; set; }
 		///<summary>The call's time limit; null for ApiTransport.DefaultTimeout.</summary>
 		public TimeSpan? Timeout { get; set; }
@@ -181,6 +185,9 @@ namespace OpenPmsDentalBusiness.Api {
 		private const string MediaEventStream="text/event-stream";
 		///<summary>A request the API serves without counting it as the session's activity (the specification's session rules).</summary>
 		public const string HeaderBackground="Openpms-Background";
+		///<summary>The person who makes a signature with this request, and the one who makes a group note's second.</summary>
+		public const string HeaderSigner="Openpms-Signer";
+		public const string HeaderSigner2="Openpms-Signer2";
 		///<summary>CH-API: X12 at the boundary (the clearinghouse).</summary>
 		public const string MediaX12="application/edi-x12";
 		///<summary>API-PIN2 (3.12): createAuthSession's 403 for a user the communication settings name as a service account (ExcludedUserNames).</summary>
@@ -377,6 +384,9 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiOperation.NeedsToken && string.IsNullOrEmpty(apiCall.AccessToken)) {
 				throw new InvalidOperationException(apiOperation.OperationId+" needs a session's access token.");
 			}
+			if((apiCall.TokenSigner!=null && apiOperation.Signers<1) || (apiCall.TokenSigner2!=null && apiOperation.Signers<2)) {
+				throw new ArgumentException(apiOperation.OperationId+" takes no signature of another user.",nameof(apiCall));
+			}
 			if(apiOperation.TypeRequest==null && apiCall.Body!=null) {
 				throw new ArgumentException(apiOperation.OperationId+" takes no body.",nameof(apiCall));
 			}
@@ -443,6 +453,12 @@ namespace OpenPmsDentalBusiness.Api {
 			httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(MediaProblem));
 			if(apiOperation.NeedsToken) {
 				httpRequestMessage.Headers.Authorization=new AuthenticationHeaderValue("Bearer",apiCall.AccessToken);
+			}
+			if(apiCall.TokenSigner!=null) {
+				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderSigner,"Bearer "+apiCall.TokenSigner);
+			}
+			if(apiCall.TokenSigner2!=null) {
+				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderSigner2,"Bearer "+apiCall.TokenSigner2);
 			}
 			if(idempotencyKey!="") {
 				httpRequestMessage.Headers.TryAddWithoutValidation("Idempotency-Key",idempotencyKey);
@@ -641,7 +657,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			switch(status) {
 				case 412:
-					throw Fail(new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId));
+					throw Fail(new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId) { ProcNums=GetProcNums(arrayAnswer) });
 				case 403:
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)) {
 						UserDetail=GetUserDetail(apiOperation,code,problem) });
@@ -659,6 +675,9 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
 			}
 			apiException.UserDetail=GetUserDetail(apiOperation,code,problem);
+			if(apiOperation==ApiOperations.CreatePatientClone) {
+				apiException.PatNumClone=GetMember(arrayAnswer,"PatNumClone",0);
+			}
 			apiException.References=GetShownReferences(problem,message,apiException.UserDetail);
 			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
@@ -728,6 +747,23 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			catch(JsonException) {
 				return valueNone;
+			}
+		}
+
+		///<summary>The ProcNums beside a 412 of an operation on several procedures: positive, each once, bounded.</summary>
+		private static IReadOnlyList<long> GetProcNums(byte[] arrayAnswer) {
+			try {
+				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer);
+				if(jsonDocument.RootElement.ValueKind!=JsonValueKind.Object || !jsonDocument.RootElement.TryGetProperty("ProcNums",out JsonElement jsonElement)
+					|| jsonElement.ValueKind!=JsonValueKind.Array)
+				{
+					return Array.Empty<long>();
+				}
+				return jsonElement.EnumerateArray().Take(1000).Select(x => x.ValueKind==JsonValueKind.Number && x.TryGetInt64(out long value) ? value : 0)
+					.Where(x => x>0).Distinct().ToList();
+			}
+			catch(JsonException) {
+				return Array.Empty<long>();
 			}
 		}
 

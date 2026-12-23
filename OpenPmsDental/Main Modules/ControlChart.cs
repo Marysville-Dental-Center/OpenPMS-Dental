@@ -1070,6 +1070,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,Lan.g(this,"Cannot attach a lab fee to a procedure already on a claim."));
 				return;
 			}
+			if(ProceduresArea.IsOn()) {
+				AttachLabsRouted(listProcNumsReg[0],listProcNumsLab);//MA-ROUTE-PROC, ControlChart.Routed.cs
+				return;
+			}
 			//We only alter the lab procedure(s), not the regular procedure.
 			Procedure procedureLab=null;
 			Procedure procedureOld;
@@ -1108,6 +1112,10 @@ namespace OpenPmsDental {
 			List<ClaimProc> listClaimProcsForProc=ClaimProcs.RefreshForProc(procedureLab.ProcNum);
 			if(Procedures.IsAttachedToClaim(procedureLab,listClaimProcsForProc)) {
 				MsgBox.Show(this,"Cannot detach a lab procedure already on a claim.");
+				return;
+			}
+			if(ProceduresArea.IsOn()) {
+				DetachLabRouted(procedureLab.ProcNum);//MA-ROUTE-PROC, ControlChart.Routed.cs
 				return;
 			}
 			Procedure procedureOld=procedureLab.Copy();

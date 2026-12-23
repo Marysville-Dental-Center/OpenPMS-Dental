@@ -23,6 +23,12 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public ProcNoteSignature? Signature2 { get; set; }
 		public long? ProcNoteNumSeen { get; set; }
 		public ProcNoteMergeSent? ProcNoteMergeSent { get; set; }
+		///<summary>Who makes each signature, null for the signed-in user (Change User).</summary>
+		public ApiSigner? Signer { get; set; }
+		public ApiSigner? Signer2 { get; set; }
+		///<summary>As the window opened with it: its ETag goes with the save (ETags), and a date, provider or lock changed elsewhere since refuses it. Null: not
+		///checked.</summary>
+		public Procedure? ProcedureGroupOld { get; set; }
 		///<summary>The user has said already that another user's signature may go.</summary>
 		public bool IsSignatureClearedConfirmed { get; set; }
 
@@ -31,12 +37,16 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 	}
 
 	public static class GroupNotesApi {
-		///<summary>Stores the group note a window made (its ProcNum is PROCNUM_UNSAVED until now), with its procedures. The practice's setting to join the
-		///procedures' notes empties theirs. Its number and note are put into it.</summary>
-		public static void Create(Procedure procedureGroup,List<long> listProcNums,bool isLocked,ProcNoteSignature? procNoteSignature) {
+		///<summary>Stores the group note a window made (its ProcNum is PROCNUM_UNSAVED until now), with its procedures and signatures. With the practice's setting to join
+		///the procedures' notes, listProcNumsJoined are those whose notes went into it: theirs are emptied, of those still attached and not signed. Its number and note
+		///are put into it. apiSigner, apiSigner2: who makes each signature, null for the signed-in user.</summary>
+		public static void Create(Procedure procedureGroup,List<long> listProcNums,List<long> listProcNumsJoined,bool isLocked,ProcNoteSignature? procNoteSignature,
+			ProcNoteSignature? procNoteSignature2=null,ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null)
+		{
 			ProcedureGroupNoteNew procedureGroupNoteNew=new ProcedureGroupNoteNew {
 				PatNum=procedureGroup.PatNum,
 				ProcNums=listProcNums,
+				ProcNumsJoined=listProcNumsJoined,
 				Note=procedureGroup.Note??"",
 				ProcDate=DateOnly.FromDateTime(procedureGroup.ProcDate),
 				ProvNum=procedureGroup.ProvNum,
@@ -44,8 +54,12 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				IsLocked=isLocked ? true : (bool?)null,
 				Signature=procNoteSignature,
 			};
-			TakeStored(procedureGroup,ProcedureCalls.Save<ProcedureGroupNote>(procedureGroup,ApiOperations.CreateProcedureGroupNote,
-				ProcedureCalls.ToBody(procedureGroupNoteNew),isCreating:true).Value!);
+			JsonObject body=ProcedureCalls.ToBody(procedureGroupNoteNew);
+			if(procNoteSignature2!=null) {
+				body["Signature2"]=ProcedureCalls.ToBody(procNoteSignature2);
+			}
+			TakeStored(procedureGroup,ProcedureCalls.Save<ProcedureGroupNote>(procedureGroup,ApiOperations.CreateProcedureGroupNote,body,isCreating:true,
+				apiSigner:apiSigner,apiSigner2:apiSigner2).Value!);
 		}
 
 		///<summary>Saves what the Group Note window changed.</summary>
@@ -72,7 +86,12 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				body["Signature2"]=ProcedureCalls.ToBody(groupNoteSave.Signature2);
 			}
 			TakeStored(procedureGroup,ProcedureCalls.Save<ProcedureGroupNote>(procedureGroup,ApiOperations.UpdateProcedureGroupNote,body,funcAsk,
-				ProcedureCalls.Path("ProcNum",procedureGroup.ProcNum)).Value!);
+				ProcedureCalls.Path("ProcNum",procedureGroup.ProcNum),() => {
+					if(groupNoteSave.ProcedureGroupOld!=null) {
+						body["ETags"]=new JsonObject { [ProcedureCalls.ToText(procedureGroup.ProcNum)]=ProcedureSaves.ReadETag(procedureGroup,groupNoteSave.ProcedureGroupOld,body) };
+					}
+					return "";
+				},apiSigner:groupNoteSave.Signer,apiSigner2:groupNoteSave.Signer2).Value!);
 		}
 
 		///<summary>Deletes the group note with its links, or invalidates a locked one.</summary>

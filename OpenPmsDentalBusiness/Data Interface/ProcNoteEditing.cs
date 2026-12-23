@@ -409,13 +409,14 @@ namespace OpenPmsDentalBusiness {
 		///includes the signer). funcSign returns the encrypted signature and whether it is a Topaz one for the key data (the signature box does it).
 		///Each note is read again first; one that cannot be signed (CanEdit for the logged-on user, CanUserSignNote, already signed, empty, open
 		///prompts under ProcNoteSigsBlockedAutoNoteIncomplete, a draft in its row) is skipped with its reason. A signed note is a new procnote row
-		///with the same text, the signer and the signature; nothing else of the procedure changes.</summary>
+		///with the same text, the signer and the signature; nothing else of the procedure changes. apiSigner: through the OpenPMS API, the signer's sign-in there when it is
+		///not the logged-on user (Change User).</summary>
 		public static List<ProcNoteSignResult> Sign(List<long> listProcNums,Userod signer,Func<string,(string signature,bool isTopaz)> funcSign,
-			Func<long,bool> funcHasDraft)
+			Func<long,bool> funcHasDraft,Api.ApiSigner? apiSigner=null)
 		{
 			List<ProcNoteSignResult> listResults=new List<ProcNoteSignResult>();
 			if(ProceduresArea.IsOn()) {
-				return SignRouted(listProcNums,signer,funcSign,funcHasDraft);
+				return SignRouted(listProcNums,signer,funcSign,funcHasDraft,apiSigner);
 			}
 			bool canUserSign=Userods.CanUserSignNote(signer);
 			bool areSigsBlockedByPrompts=PrefC.GetBool(PrefName.ProcNoteSigsBlockedAutoNoteIncomplete);
@@ -459,20 +460,20 @@ namespace OpenPmsDentalBusiness {
 		///<summary>MA-ROUTE-PROC: Sign through the OpenPMS API, which checks each note and signs those that may be. A refusal of the whole is every note's reason.
 		///</summary>
 		private static List<ProcNoteSignResult> SignRouted(List<long> listProcNums,Userod signer,Func<string,(string signature,bool isTopaz)> funcSign,
-			Func<long,bool> funcHasDraft)
+			Func<long,bool> funcHasDraft,Api.ApiSigner? apiSigner)
 		{
 			List<ProcNoteSignResult> listResults=listProcNums.Select(x => new ProcNoteSignResult { ProcNum=x,
 				Reason=funcHasDraft(x) ? Lans.g(_lanSource,"The note has unsaved changes in its row: save them first.") : "" }).ToList();
 			List<ProcNoteSignResult> listToSign=listResults.FindAll(x => x.Reason=="");
 			string refusal="";
 			List<ProcNoteSignResult> listSigned=new List<ProcNoteSignResult>();
-			if(!ProcedureNotesApi.IsSigner(signer.UserNum)) {
+			if(!ProcedureNotesApi.IsSigner(signer.UserNum,apiSigner)) {
 				refusal=ProcedureNotesApi.GetTextOtherSigner();
 			}
 			else if(listToSign.Count>0) {
 				try {
 					ProceduresArea.IsRouted();
-					listSigned=ProcedureNotesApi.SignAsStored(listToSign.Select(x => x.ProcNum).ToList(),funcSign);
+					listSigned=ProcedureNotesApi.SignAsStored(listToSign.Select(x => x.ProcNum).ToList(),funcSign,apiSigner:apiSigner);
 				}
 				catch(Api.ApiException ex) {
 					refusal=ProcedureCalls.GetUserText(ex);

@@ -18,7 +18,7 @@ The code is in `OpenPmsDentalBusiness/Api/InsuranceSetup` and, for the windows, 
 | Drop; the orthodontic fields; two coverages at one position | `PatPlans.Delete`, `PatPlans.Update` | `deletePatPlan`, `updatePatPlan` | T |
 | Delete of a subscription or plan | `InsSubs.DeleteAndUpdateAppts`, `InsPlans.DeleteAndUpdateAppts` | `deleteInsSub`, `deleteInsPlan` | T |
 | A subscription whose plan is gone, found while reading | `InsSubs.ValidatePlanNum` | `repairInsSubPlan` | T |
-| Super family insurance; a clone's coverage | `ControlFamily`, `Patients.SynchClonePatPlans` | `addSuperFamilyInsurance`, `copyCoverageToClone` | T |
+| Super family insurance; a clone's coverage while only this area is on (`createPatientClone` and `syncPatientClones` copy it since `c4193ac`) | `ControlFamily`, `Patients.SynchClonePatPlans` | `addSuperFamilyInsurance`, `copyCoverageToClone` | T |
 | Sheet import; Add Family's insurance | `FormSheetImport`, `FrmPatientAddAll` by `CoverageCalls.Cover` | `coverPatients` | T |
 | Combine Insurance Plans; Move Subscribers; Hide Unused | `InsPlans.Merge`, `InsSubs.MoveSubscribers`, `InsPlans.UnusedHideAll` | `mergeInsPlans`, `moveInsPlanSubscribers`, `getInsPlanMoveRun`, `hideUnusedInsPlans` | T |
 | Check Insurance Plan Fees: schedule and plan type; the practice's defaults on every plan; Database Maintenance's plan types | `InsPlans.ChangeFeeScheds`, `ChangeInsPlanTypes`, `SetAllPlansToShowUCR`, `UpdateCobRuleForAll`, `InsSubs.SetAllSubsAssignBen`, `DatabaseMaintenances.UpdateInsurancePlanType` | `changeInsPlansFeeSched`, `changeInsPlansPlanType`, `setAllInsPlans`, `setAllInsSubsAssignBen` | T |
@@ -66,13 +66,14 @@ What is written beside the API's part, always after it. None is live.
 
 | Save | After it | If that fails |
 |---|---|---|
-| Edit Insurance Plan, new primary coverage of a plan with a billing type | the patient's billing type and its automation (`updatePatient`) | the insurance is saved, the billing type is as it was, and the error is shown |
 | Add Family | the insurance, a request for each of the two | the family is there; the message names the insurance to add in the Family module |
 | 834 import, one member | the patient, then the coverage | the patient is saved; the member stays in the file and is named in the result |
 | Drop of a discount plan with a note typed and not yet saved | the commlog with that note | the plan is dropped, the note is not kept |
 | Clearinghouse | the window's other settings (preferences) | the clearinghouse is saved |
 | Clearinghouse payer | its Medicaid mark | the payer is saved, the mark is not, and the refusal is shown |
 | The automatic orthodontic claim, with claims not served | the next claim date | the claim is made; the refusal is shown |
+
+The billing type that a new primary plan gives the patient is saved and logged by `saveInsPlanEdit` since `c4193ac`; the window starts its automation, and saves nothing.
 
 ## Legacy Open Dental claims
 

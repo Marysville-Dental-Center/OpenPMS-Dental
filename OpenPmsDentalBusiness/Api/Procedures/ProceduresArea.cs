@@ -20,7 +20,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		private static readonly ApiOperation[] _arrayOperations=new[] {
 			ApiOperations.GetProcedure,ApiOperations.SaveProcedure,ApiOperations.CreateProcedures,ApiOperations.DeleteProcedure,ApiOperations.InvalidateProcedure,
 			ApiOperations.ChangeProcedureStatuses,ApiOperations.GetAppointment,ApiOperations.CompleteAppointment,ApiOperations.DeleteProcedures,ApiOperations.UpdateProcedures,ApiOperations.SaveProcedureNote,
-			ApiOperations.SignProcedureNotes,ApiOperations.GetProcedureNoteSignatureKey,
+			ApiOperations.SignProcedureNotes,ApiOperations.GetProcedureNoteSignatureKey,ApiOperations.GetAppendedNoteSignatureKey,ApiOperations.LogSignerChange,
+			ApiOperations.AttachProcedureLab,ApiOperations.DetachProcedureLab,ApiOperations.RunProceduresMaintenanceCheck,ApiOperations.MergeProviders,
 			ApiOperations.SetProceduresCpoe,ApiOperations.LockProcedures,
 			ApiOperations.CreateProcedureGroupNote,ApiOperations.UpdateProcedureGroupNote,ApiOperations.DeleteProcedureGroupNote,
 			ApiOperations.GroupProcMultiVisits,ApiOperations.UngroupProcMultiVisits,

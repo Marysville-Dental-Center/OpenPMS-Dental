@@ -2651,15 +2651,15 @@ namespace OpenPmsDental{
 			else {
 				listChanges=ClaimProsthesis.GetChanges(listProcs,x => ProcedureCodes.GetProcCode(x),_prosthCodeStored,_prosthDatePriorStored,isBlankOnly:true);
 			}
+			bool isRouted=OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn();
+			if(isRouted) {//MA-ROUTE-PROC: saved here, each with its log line; those refused stay as they are stored
+				List<(Procedure,Procedure)> listChangesSaved=new List<(Procedure,Procedure)>();
+				ProceduresQuestionL.TrySave(this,() => OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.EditClaimProsthesis(listChanges,listChangesSaved));
+				listChanges=listChangesSaved;
+			}
 			foreach((Procedure procedureNew,Procedure procedureOld) in listChanges) {
-				try {
+				if(!isRouted) {
 					Procedures.UpdateFields(procedureNew,procedureOld);
-				}
-				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-PROC: refused: the procedure stays as it is stored
-					ProceduresQuestionL.ShowRefusal(this,ex);
-					break;
-				}
-				if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//the API logs its own save
 					SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,procedureNew.PatNum,Lan.g(this,"Edit Claim set the procedure's Prosthesis Replacement")
 						+" ("+ProcedureCodes.GetStringProcCode(procedureNew.CodeNum)+"): "+procedureNew.Prosthesis
 						+(procedureNew.DateOriginalProsth.Year>1880 ? " "+procedureNew.DateOriginalProsth.ToShortDateString() : ""),procedureNew.ProcNum,

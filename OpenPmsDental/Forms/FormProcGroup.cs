@@ -89,6 +89,7 @@ namespace OpenPmsDental{
 
 		public FormProcGroup() {
 			InitializeComponent();
+			_apiSigners=SignerL.Open(this);
 			InitializeLayoutManager();
 			Lan.F(this);
 		}
@@ -563,7 +564,12 @@ namespace OpenPmsDental{
 			if(formLogOn.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			if(formLogOn.IsDomainAuthenticated) {
+			if(!SignerL.TryChange(this,_apiSigners,1,_userod,formLogOn.UserodSimpleSwitch,formLogOn.IsDomainAuthenticated,
+				OpenPmsDentalBusiness.Api.ApiSignerPlace.GroupNote,_patient.PatNum,ProcedureGroup.ProcNum))
+			{
+				return;
+			}
+			if(formLogOn.IsDomainAuthenticated && !ProceduresArea.IsOn()) {//else the API logged it
 				SecurityLogs.MakeLogEntry(EnumPermType.GroupNoteEditSigned,_patient.PatNum,
 					DomainLogin.GetSwitchLogText(Lan.g(this,"Group note"),_userod,formLogOn.UserodSimpleSwitch,isDomainAuthenticated:true),
 					ProcedureGroup.ProcNum,DateTime.MinValue);
@@ -708,7 +714,12 @@ namespace OpenPmsDental{
 			if(formLogOn.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			if(formLogOn.IsDomainAuthenticated) {
+			if(!SignerL.TryChange(this,_apiSigners,2,_userod2,formLogOn.UserodSimpleSwitch,formLogOn.IsDomainAuthenticated,
+				OpenPmsDentalBusiness.Api.ApiSignerPlace.GroupNoteSignature2,_patient.PatNum,ProcedureGroup.ProcNum))
+			{
+				return;
+			}
+			if(formLogOn.IsDomainAuthenticated && !ProceduresArea.IsOn()) {//else the API logged it
 				SecurityLogs.MakeLogEntry(EnumPermType.GroupNoteEditSigned,_patient.PatNum,
 					DomainLogin.GetSwitchLogText(Lan.g(this,"Group note signature 2"),_userod2,formLogOn.UserodSimpleSwitch,isDomainAuthenticated:true),
 					ProcedureGroup.ProcNum,DateTime.MinValue);

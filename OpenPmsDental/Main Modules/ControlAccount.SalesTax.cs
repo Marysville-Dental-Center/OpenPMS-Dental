@@ -71,25 +71,29 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The sales tax for the highlighted procedures is zero. No sales tax procedure was added.");
 				return;
 			}
-			if(SalesTaxProcs.GetProcNumsWithSalesTaxAdjustment(listProcNumsTaxable).Count>0
+			bool isTaxedAlready=SalesTaxProcs.GetProcNumsWithSalesTaxAdjustment(listProcNumsTaxable).Count>0;
+			if(isTaxedAlready
 				&& !MsgBox.Show(this,MsgBoxButtons.OKCancel,"One or more of the highlighted procedures already has a sales tax adjustment. "
 				+"Adding a sales tax procedure as well taxes them twice. Continue?"))
 			{
 				return;
 			}
-			if(!AddSalesTaxProcAndValidate(procedureCode,fee)) {
+			if(!AddSalesTaxProcAndValidate(procedureCode,fee,listProcNumsTaxable,isTaxedAlready)) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.AccountProcsQuickAdd,_patient.PatNum,
-				SalesTaxProcs.GetAuditNote(procedureCode.ProcCode,fee,listProcedures.Count));
-			Signalods.SetInvalid(InvalidType.BillingList);
+			if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: else the API logged and signalled it
+				SecurityLogs.MakeLogEntry(EnumPermType.AccountProcsQuickAdd,_patient.PatNum,
+					SalesTaxProcs.GetAuditNote(procedureCode.ProcCode,fee,listProcedures.Count));
+				Signalods.SetInvalid(InvalidType.BillingList);
+			}
 			ModuleSelected(_patient.PatNum);
 		}
 
 		///<summary>Inserts the sales-tax procedure and validates it silently with FormProcEdit, the same way AddProcAndValidate does for quick charge
 		///procedures, but with the tax as its fee (not the fee schedule's) and the sales-tax provider. The procedure is never linked to an ortho case.
-		///Returns false if the user cancelled, in which case the procedure is deleted again.</summary>
-		private bool AddSalesTaxProcAndValidate(ProcedureCode procedureCode,double fee) {
+		///Returns false if the user cancelled, in which case the procedure is deleted again. listProcNumsTaxable, isTaxedAlready: for the OpenPMS API, which works the
+		///tax out again: the procedures taxed, and that the user was asked about a tax they have already.</summary>
+		private bool AddSalesTaxProcAndValidate(ProcedureCode procedureCode,double fee,List<long> listProcNumsTaxable,bool isTaxedAlready) {
 			Procedure procedure=SalesTaxProcs.CreateSalesTaxProcedure(_patient,procedureCode,fee,DateTime.Now);
 			if(ProceduresArea.IsOn()) {
 				ChartEntry.MakeUnsaved(procedure);//MA-ROUTE-PROC: stored by the window's save
@@ -104,6 +108,9 @@ namespace OpenPmsDental {
 			formProcEdit.ListClaimProcHists=_loadData.HistList;
 			formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
 			formProcEdit.IsNew=true;
+			formProcEdit.SourceEntry=ProcedureSources.SalesTax;
+			formProcEdit.ListProcNumsTaxed=listProcNumsTaxable;
+			formProcEdit.IsSecondSalesTaxConfirmed=isTaxedAlready;
 			formProcEdit.ShowDialog();
 			if(formProcEdit.DialogResult!=DialogResult.OK) {
 				if(!ProceduresArea.IsOn()) {
@@ -113,7 +120,9 @@ namespace OpenPmsDental {
 			}
 			if(procedure.ProcStatus==ProcStat.C) {
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,new List<string>() { procedureCode.ProcCode },_patient.PatNum);
-				Procedures.AfterProcsSetComplete(new List<Procedure>() { procedure });//Never taxes the sales-tax procedure itself.
+				if(!ProceduresArea.IsOn()) {//else the API did it
+					Procedures.AfterProcsSetComplete(new List<Procedure>() { procedure });//Never taxes the sales-tax procedure itself.
+				}
 			}
 			return true;
 		}

@@ -154,6 +154,17 @@ namespace OpenPmsApi.Tests {
 			Patients.LogBirthdateView(10,PatientImports.FieldViewPlace.PatientSelect);
 			ProceduresApiKit.AssertJson("{'Field':'Birthdate','Place':'PatientSelect'}",_kit.GetBody());
 			_kit.AssertRequests("POST /patients/10/LogFieldView","POST /patients/10/LogFieldView");
+			//In Canada too: the API knows the practice's country, and what the number is called there.
+			System.Globalization.CultureInfo cultureInfo=System.Globalization.CultureInfo.CurrentCulture;
+			try {
+				System.Globalization.CultureInfo.CurrentCulture=new System.Globalization.CultureInfo("en-CA");
+				Patients.LogSsnView(10,PatientImports.FieldViewPlace.FamilyModule);
+			}
+			finally {
+				System.Globalization.CultureInfo.CurrentCulture=cultureInfo;
+			}
+			ProceduresApiKit.AssertJson("{'Field':'SSN','Place':'FamilyModule'}",_kit.GetBody());
+			_kit.AssertRequests("POST /patients/10/LogFieldView");
 			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","Not authorized");
 			Assert.ThrowsExactly<ApiForbiddenException>(() => Patients.LogSsnView(10,PatientImports.FieldViewPlace.ChartModule));
 		}

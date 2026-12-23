@@ -67,10 +67,28 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return result;
 		}
 
-		///<summary>Adds text to a locked note: the API writes the line with the time and the user above it. saved: the window's own object, for a try whose answer
-		///was lost. Returns the note as it is now. Throws ApiException.</summary>
+		///<summary>Adds text to a locked note as the signed-in user: the API writes the line with the time and the user above it. saved: the window's own object, for a try
+		///whose answer was lost. Returns the note as it is now. Throws ApiException.</summary>
 		public static Procedure Append(object saved,long procNum,string text,ProcNoteSignature? procNoteSignature) {
 			ProcNoteSaved procNoteSaved=Send(saved,procNum,new SaveProcedureNoteRequest { Note=text,AppendNote=true,Signature=procNoteSignature });
+			return ToProcedure(procNum,procNoteSaved.ProcNote);
+		}
+
+		///<summary>As Append, signed with a signature this computer encrypts (a pad's, or a digital one) with the key text of the note as it will be, which the API gives and
+		///takes back for 15 minutes. A note that changed in between is refused (signature_stale). funcSign: as SignAsStored's.</summary>
+		public static Procedure AppendSigned(object saved,long procNum,string text,Func<string,(string signature,bool isTopaz)> funcSign) {
+			JsonObject jsonObjectKey=ProcedureCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetAppendedNoteSignatureKey) { PathValues=ProcedureCalls.Path("ProcNum",procNum),
+				Body=new JsonObject { ["Note"]=text } }).Value!;
+			(string signature,bool isTopaz)=funcSign((string?)jsonObjectKey["KeyText"]??"");
+			if(string.IsNullOrEmpty(signature)) {
+				throw new ApiException(ApiOperations.GetAppendedNoteSignatureKey.OperationId,0,"no_signature","",Lans.g(LAN,"The signature could not be saved."));
+			}
+			JsonObject body=ProcedureCalls.ToBody(new SaveProcedureNoteRequest { Note=text,AppendNote=true,ProcNoteNumSeen=SetupListsApi.GetLong(jsonObjectKey["ProcNoteNum"]),
+				DeviceSignature=new ProcNoteDeviceSignature { Signature=signature,SigIsTopaz=isTopaz } });
+			body["AppendedAt"]=jsonObjectKey["AppendedAt"]?.DeepClone();
+			//A try whose answer was lost made another key text and signature: its Idempotency-Key goes with this one, so that the text is never added twice.
+			ProcNoteSaved procNoteSaved=ProcedureCalls.Save<ProcNoteSaved>(saved,ApiOperations.SaveProcedureNote,body,null,ProcedureCalls.Path("ProcNum",procNum),
+				isCreating:true).Value!;
 			return ToProcedure(procNum,procNoteSaved.ProcNote);
 		}
 
@@ -86,13 +104,18 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		#region Signatures
-		///<summary>Whether userNum may sign here: the API stores a signature as the signed-in user's, so another user signs in to the program first.</summary>
-		public static bool IsSigner(long userNum) {
-			return userNum==(Security.CurUser?.UserNum??0);
+		///<summary>Whether a note or signature of userNum can be sent: the signed-in user's, or that of who signed in with Change User (apiSigner).</summary>
+		public static bool IsSigner(long userNum,ApiSigner? apiSigner) {
+			return userNum==(apiSigner?.UserNum??Security.CurUser?.UserNum??0);
 		}
 
 		public static string GetTextOtherSigner() {
-			return Lans.g(LAN,"Only the user logged on to the program can sign here. Another user logs on first.");
+			return Lans.g(LAN,"The user who signs is not signed in to the OpenPMS API. Click Change User and sign in again.");
+		}
+
+		///<summary>A signature box that was emptied: the API takes the signature away and keeps the text.</summary>
+		public static ProcNoteSignature MakeEmptied() {
+			return new ProcNoteSignature();
 		}
 
 		///<summary>The pen strokes of a signature drawn in the box, as the API takes them; null when nothing is drawn, or when it is no drawing (a Topaz pad's or a
@@ -115,17 +138,19 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		///<summary>Signs the newest note of each procedure as it is stored, by a signature this computer encrypts with the note's key text (a Topaz pad's, a digital
 		///one, or one drawing for many notes). funcSign: the encrypted signature for a key text and whether it is a Topaz one. box 2: a group note's second
-		///signature. Returns for each whether it was signed, or why not, as ProcNoteEditing.Sign does. Throws when the API cannot be used.</summary>
-		public static List<ProcNoteSignResult> SignAsStored(List<long> listProcNums,Func<string,(string signature,bool isTopaz)> funcSign,int box=1) {
+		///signature. apiSigner: who signs, null for the signed-in user. Returns for each whether it was signed, or why not, as ProcNoteEditing.Sign does. Throws when the
+		///API cannot be used.</summary>
+		public static List<ProcNoteSignResult> SignAsStored(List<long> listProcNums,Func<string,(string signature,bool isTopaz)> funcSign,int box=1,ApiSigner? apiSigner=null) {
 			List<ProcNoteSignResult> listResults=listProcNums.Distinct().Select(x => new ProcNoteSignResult { ProcNum=x }).ToList();
 			SignProcedureNotesRequest signProcedureNotesRequest=new SignProcedureNotesRequest { Signatures=new List<SignProcedureNotesRequestSignaturesItem>(),
 				Box=box==1 ? (int?)null : box };
 			foreach(ProcNoteSignResult signResult in listResults) {
 				JsonObject jsonObjectKey;
 				try {
-					jsonObjectKey=ProcedureCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetProcedureNoteSignatureKey) {
-						PathValues=ProcedureCalls.Path("ProcNum",signResult.ProcNum),
-						Query=box==1 ? null : new[] { new KeyValuePair<string,string>("Box",ProcedureCalls.ToText(box)) } }).Value!;
+					ApiCall apiCall=new ApiCall(ApiOperations.GetProcedureNoteSignatureKey) { PathValues=ProcedureCalls.Path("ProcNum",signResult.ProcNum),
+						Query=box==1 ? null : new[] { new KeyValuePair<string,string>("Box",ProcedureCalls.ToText(box)) } };
+					ApiSigner.Put(apiCall,apiSigner);
+					jsonObjectKey=ProcedureCalls.Send<JsonObject>(apiCall).Value!;
 				}
 				catch(ApiException ex) when(ex.Status==404 || ex.Status==409) {
 					signResult.Reason=ex.Status==404 ? Lans.g(LAN,"The procedure was deleted by another user.") : ProcedureCalls.GetUserText(ex);
@@ -145,7 +170,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				return listResults;
 			}
 			ProcNotesSigned procNotesSigned=ProcedureCalls.Save<ProcNotesSigned>(new object(),ApiOperations.SignProcedureNotes,
-				ProcedureCalls.ToBody(signProcedureNotesRequest)).Value!;
+				ProcedureCalls.ToBody(signProcedureNotesRequest),apiSigner:apiSigner).Value!;
 			foreach(ProcNoteSignResult signResult in listResults.Where(x => signProcedureNotesRequest.ProcNums.Contains(x.ProcNum))) {
 				ProcNotesSignedSkippedItem? procNotesSignedSkippedItem=procNotesSigned.Skipped.Find(x => x.ProcNum==signResult.ProcNum);
 				signResult.IsSigned=procNotesSignedSkippedItem==null;

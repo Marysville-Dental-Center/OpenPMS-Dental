@@ -209,7 +209,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 3.5.3): Change through the OpenPMS API, in one call that does all of it. Throws ODException with the refusal in
 		///words for the user ("" when the user stopped it): none is changed then.</summary>
 		private static void ChangeRouted(PatientData patientData,List<long> listProcNums,ProcStat procStatNew,DateTime dateEntered,IProcStatusChangeUi iProcStatusChangeUi,
-			long provNum)
+			long provNum,bool isDictated)
 		{
 			List<Procedure> listProcedures=listProcNums.Select(x => patientData.ListProcedures.Find(y => y.ProcNum==x)).Where(x => x!=null && x.ProcStatus!=procStatNew)
 				.ToList();
@@ -226,7 +226,8 @@ namespace OpenPmsDentalBusiness {
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
 				ProcedureSaves.ChangeStatuses(listProcedures,procStatNew,dateEntered,provNum,
-					x => x.Code=="adjustments_deleted" && isAdjustmentsAsked ? ProcedureCalls.Yes : iProcStatusChangeUi.Answer(x));
+					x => x.Code=="adjustments_deleted" && isAdjustmentsAsked ? ProcedureCalls.Yes : iProcStatusChangeUi.Answer(x),
+					isDictated ? ProcedureSources.Dictation : null);
 			}
 			catch(ApiException ex) {
 				throw new ODException(ProcedureCalls.GetPlainText(ex),ex);
@@ -237,11 +238,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Gives the procedures the status and all that goes with it: dates, clinic, diagnostic codes, estimates, the ortho case, recalls, and for completed ones the visit's
-		///group note and automation. Ask CanChange of each before. provNum, when not 0, becomes their provider: a dictated treatment's is the one speaking (SCRIBE-4).</summary>
-		public static void Change(PatientData patientData,List<long> listProcNums,ProcStat procStatNew,DateTime dateEntered,IProcStatusChangeUi iProcStatusChangeUi,long provNum=0) {
+		///group note and automation. Ask CanChange of each before. provNum, when not 0, becomes their provider: a dictated treatment's is the one speaking (SCRIBE-4).
+		///isDictated: the OpenPMS API writes dictation's log line with it; the direct path's caller writes its own.</summary>
+		public static void Change(PatientData patientData,List<long> listProcNums,ProcStat procStatNew,DateTime dateEntered,IProcStatusChangeUi iProcStatusChangeUi,long provNum=0,
+			bool isDictated=false)
+		{
 			Meth.NoCheckMiddleTierRole();
 			if(ProceduresArea.IsOn()) {
-				ChangeRouted(patientData,listProcNums,procStatNew,dateEntered,iProcStatusChangeUi,provNum);
+				ChangeRouted(patientData,listProcNums,procStatNew,dateEntered,iProcStatusChangeUi,provNum,isDictated);
 				return;
 			}
 			List<string> listProcCodes=new List<string>();//for automation

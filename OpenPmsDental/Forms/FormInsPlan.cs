@@ -3408,7 +3408,7 @@ namespace OpenPmsDental {
 		private void FormInsPlan_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(InsuranceCalls.IsOn()) {
 				if(DialogResult==DialogResult.OK) {
-					SetBillingTypeRouted();
+					AfterBillingTypeSetRouted();
 				}
 				else {
 					CancelNewRouted();

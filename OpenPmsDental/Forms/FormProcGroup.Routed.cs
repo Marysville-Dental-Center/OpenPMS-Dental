@@ -19,6 +19,9 @@ namespace OpenPmsDental {
 		///<summary>The newest note row when the window opened, 0 for none.</summary>
 		private long _procNoteNumAtLoad;
 
+		///<summary>Who signs in each box instead of the signed-in user, after its Change User.</summary>
+		private readonly ApiSigners _apiSigners;
+
 		private bool IsUnsaved => ProcedureGroup.ProcNum==ProcedureSaves.PROCNUM_UNSAVED;
 
 		private void SetMergeSent(ProcNote procNoteNow,ProcNoteMergeChoice procNoteMergeChoice,string noteMine) {
@@ -32,20 +35,28 @@ namespace OpenPmsDental {
 			bool isSigned=_hasSigChanged && !signatureBoxWrapper.SigIsBlank;
 			bool isSigned2=_hasSig2Changed && !signatureBoxWrapper2.SigIsBlank;
 			bool isTextChanged=ProcNoteMerges.IsNoteTextChanged(_procedureGroupOld.Note,textNotes.Text);
-			if(((isSigned || isTextChanged) && !ProcedureNotesApi.IsSigner(_userod.UserNum)) || (isSigned2 && !ProcedureNotesApi.IsSigner(_userod2.UserNum))) {
+			if(((isSigned || isTextChanged) && !ProcedureNotesApi.IsSigner(_userod.UserNum,_apiSigners.Get()))
+				|| (isSigned2 && !ProcedureNotesApi.IsSigner(_userod2.UserNum,_apiSigners.Get(2))))
+			{
 				MessageBox.Show(this,ProcedureNotesApi.GetTextOtherSigner());
 				return;
 			}
 			ProcNoteSignature procNoteSignature=isSigned ? ProcedureNotesApi.ToSignature(signatureBoxWrapper) : null;
 			ProcNoteSignature procNoteSignature2=isSigned2 ? ProcedureNotesApi.ToSignature(signatureBoxWrapper2) : null;
-			//A Topaz pad's or a digital signature is encrypted on this computer, with the key of the note and its links once they are stored. So is a new note's second one.
+			//A Topaz pad's or a digital signature is encrypted on this computer, with the key of the note and its links once they are stored.
 			bool isSignedAfter=isSigned && procNoteSignature==null;
-			bool isSignedAfter2=isSigned2 && (procNoteSignature2==null || IsUnsaved);
+			bool isSignedAfter2=isSigned2 && procNoteSignature2==null;
+			//A locked note is not signed any more: then the lock comes last.
+			bool isLockedAfter=(isSignedAfter || isSignedAfter2) && ProcedureGroup.IsLocked && !_procedureGroupOld.IsLocked;
+			if(isLockedAfter) {
+				ProcedureGroup.IsLocked=false;
+			}
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
 				if(IsUnsaved) {
-					GroupNotesApi.Create(ProcedureGroup,ListProcedures.Select(x => x.ProcNum).Distinct().ToList(),ProcedureGroup.IsLocked && !isSignedAfter && !isSignedAfter2,
-						procNoteSignature);
+					GroupNotesApi.Create(ProcedureGroup,ListProcedures.Select(x => x.ProcNum).Distinct().ToList(),
+						ListProceduresOld.Where(x => !string.IsNullOrWhiteSpace(x.Note)).Select(x => x.ProcNum).Distinct().ToList(),//their notes are in it (GroupNoteL.Insert)
+						ProcedureGroup.IsLocked,procNoteSignature,procNoteSignature2,_apiSigners.Get(),_apiSigners.Get(2));
 				}
 				else {
 					GroupNotesApi.Save(ProcedureGroup,GetGroupNoteSave(isTextChanged,isSigned,isSigned2,procNoteSignature,procNoteSignature2),
@@ -55,6 +66,7 @@ namespace OpenPmsDental {
 			catch(ApiException ex) when((ex.Question?.Code??(ex.InnerException as ApiException)?.Question?.Code)==ProcedureCalls.CodeNoteMerge && !isRetried) {
 				if(TryResolveNoteMerge()) {
 					ProcedureGroup.Note=textNotes.Text;
+					ProcedureGroup.IsLocked|=isLockedAfter;
 					SaveRouted(isRetried:true);
 				}
 				return;
@@ -63,11 +75,13 @@ namespace OpenPmsDental {
 				ProceduresQuestionL.ShowRefusal(this,ex);
 				return;//the window stays open with everything typed
 			}
-			if(isSignedAfter) {
-				SignAfterSave(signatureBoxWrapper,1);
-			}
+			_apiSigners.LogWaiting(ProcedureGroup.ProcNum);
+			bool isSignedNow=!isSignedAfter || SignAfterSave(signatureBoxWrapper,1);
 			if(isSignedAfter2) {
-				SignAfterSave(signatureBoxWrapper2,2);
+				isSignedNow&=SignAfterSave(signatureBoxWrapper2,2);
+			}
+			if(isLockedAfter && isSignedNow) {
+				LockAfterSave();
 			}
 			DictationNote?.Saved(ProcedureGroup.Note);
 			DialogResult=DialogResult.OK;
@@ -82,6 +96,9 @@ namespace OpenPmsDental {
 				Signature=_hasSigChanged && !isSigned ? new ProcNoteSignature() : procNoteSignature,
 				Signature2=_hasSig2Changed && !isSigned2 ? new ProcNoteSignature() : procNoteSignature2,
 				ProcNoteNumSeen=_procNoteNumAtLoad,
+				ProcedureGroupOld=_procedureGroupOld,
+				Signer=_apiSigners.Get(),
+				Signer2=_apiSigners.Get(2),
 			};
 			if(isTextChanged || procNoteSignature!=null || procNoteSignature2!=null) {
 				groupNoteSave.Note=textNotes.Text;
@@ -113,16 +130,26 @@ namespace OpenPmsDental {
 			return groupNoteSave;
 		}
 
+		///<summary>Lock, once the signatures this computer encrypts are on the note.</summary>
+		private void LockAfterSave() {
+			try {
+				GroupNotesApi.Save(ProcedureGroup,new GroupNoteSave { IsLocked=true },null);
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,Lan.g(this,"The group note was saved and signed, but not locked.")+"\r\n"+ProcedureCalls.GetUserText(ex));
+			}
+		}
+
 		///<summary>Signs the group note just saved with the signature this computer encrypts. The note is saved whatever happens here; the user is told when it is not
-		///signed.</summary>
-		private void SignAfterSave(OpenPmsDental.UI.SignatureBoxWrapper signatureBox,int box) {
+		///signed, and it is false then.</summary>
+		private bool SignAfterSave(OpenPmsDental.UI.SignatureBoxWrapper signatureBox,int box) {
 			string reason;
 			try {
 				bool isTopaz=signatureBox.GetSigIsTopaz();
 				List<ProcNoteSignResult> listResults=ProcedureNotesApi.SignAsStored(new List<long> { ProcedureGroup.ProcNum },
-					keyText => (signatureBox.GetSignature(keyText),isTopaz),box);
+					keyText => (signatureBox.GetSignature(keyText),isTopaz),box,_apiSigners.Get(box));
 				if(listResults[0].IsSigned) {
-					return;
+					return true;
 				}
 				reason=listResults[0].Reason;
 			}
@@ -133,6 +160,7 @@ namespace OpenPmsDental {
 				reason=ex.Message;
 			}
 			MessageBox.Show(this,Lan.g(this,"The group note was saved, but not signed.")+"\r\n"+reason);
+			return false;
 		}
 
 		///<summary>Delete, or Invalidate of a locked one. False when it was refused.</summary>

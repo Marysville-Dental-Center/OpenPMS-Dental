@@ -248,12 +248,25 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Clone_IsMadeWithItsSpecialty_AndASyncSaysWhoChanged() {
+		public void Clone_IsMadeWithItsSpecialtyAndCoverage_AndASyncSaysWhatChanged_InOneCallEach() {
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || x==ApiArea.InsuranceSetup;//the coverage's own operation is there, and not called
 			_kit.Serve(ApiOperations.CreatePatientClone,PatientsKit.ToJson(PatientsKit.MakePatient(60)));
-			Assert.AreEqual(60,FamilySaves.CreateClone(10,4,0,81).PatNum);
+			List<string> listWarnings=new List<string>();
+			Assert.AreEqual(60,Patients.AddClone(PatientsKit.MakePatient(),null,null,null,null,4,0,81,listWarnings.Add)!.PatNum);
 			Assert.AreEqual("{\"PriProv\":4,\"SpecialtyDefNum\":81}",_kit.GetBody().ToJsonString());
-			_kit.Serve(ApiOperations.SyncPatientClones,JsonNode.Parse("{\"Patients\":[{\"PatNum\":60,\"Changes\":[{\"Field\":\"City\",\"Was\":\"\",\"Now\":\"Sampletown\"}]}]}"));
-			CollectionAssert.AreEqual(new[] { 60L },FamilySaves.SyncClones(10).ToList());
+			_kit.AssertRequests("POST /patients/10/Clone");
+			//Made, but its coverage could not be copied: no second clone is made for it, and staff are told what to do.
+			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(500,"clone_coverage","The coverage could not be copied",x => x["PatNumClone"]=61);
+			Assert.AreEqual(61,Patients.AddClone(PatientsKit.MakePatient(),null,null,null,null,4,0,81,listWarnings.Add)!.PatNum);
+			CollectionAssert.AreEqual(new List<string> { "The clone was made, but its insurance could not be copied. Click Synchronize to copy it." },listWarnings);
+			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","Not authorized");
+			Assert.ThrowsExactly<ApiForbiddenException>(() => Patients.AddClone(PatientsKit.MakePatient(),null,null,null,null,4,0,81,listWarnings.Add));
+			_kit.TakeRequests();
+			_kit.Serve(ApiOperations.SyncPatientClones,JsonNode.Parse("{\"Patients\":[{\"PatNum\":60,\"Changes\":[{\"Field\":\"City\",\"Was\":\"\",\"Now\":\"Sampletown\"}],"
+				+"\"Coverage\":{\"Changed\":true,\"Lines\":[\"Coverage added\"],\"Kept\":[]}}]}"));
+			PatientCloneSyncPatientsItem patientCloneSyncPatientsItem=FamilySaves.SyncClones(10).Single();
+			Assert.AreEqual((60L,1,"Coverage added"),(patientCloneSyncPatientsItem.PatNum,patientCloneSyncPatientsItem.Changes.Count,patientCloneSyncPatientsItem.Coverage!.Lines.Single()));
+			_kit.AssertRequests("POST /patients/10/SyncClones");
 			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,"email_taken","Another chart already holds this email");
 			Assert.ThrowsExactly<ODException>(() => FamilySaves.SyncClones(10));
 		}

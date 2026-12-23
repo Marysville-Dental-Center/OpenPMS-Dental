@@ -96,6 +96,6 @@
 # claims' sending described (docs/specs/legacy-claims-sending.md).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=720d4db07979af778e680e65e1404e22626e2ecf
+commit=c4193ac29728254a88940f11679bb3edf23f2f25
 version=1.0.0-draft
-bundle-sha256=fe2699c229df34a8d002f21c42e87ed363edaab47eca62a13c276833a3450063
+bundle-sha256=b1c7114d695154623a61d78103b8c28cb51db1fdcbaa9dcf04371b266482f350

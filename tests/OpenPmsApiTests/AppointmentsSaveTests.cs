@@ -236,9 +236,13 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void DeleteProcedures_NamesTheAppointment() {
 			_kit.Api.Serve(ApiOperations.DeleteProcedures,call => new JsonObject { ["Deleted"]=Nums(41),["Skipped"]=new JsonArray(),["AptNumsDeleted"]=new JsonArray() });
-			AppointmentProcedures.Delete(new List<B.Procedure> { ProceduresApiKit.MakeProcedure(41) },61,
+			B.Procedure procedure=ProceduresApiKit.MakeProcedure(41);
+			_kit.Api.Documents[ProceduresApiKit.PathOf(41)]=ApiRowValues.ToJson(ApiRowTables.Get<B.Procedure>(),procedure);
+			AppointmentProcedures.Delete(new List<B.Procedure> { procedure },61,
 				new Dictionary<string,string> { [AppointmentAnswer.AppointmentsDeleted]=AppointmentAnswer.Yes },null);
-			AssertJson("{'ProcNums':[41],'Source':'Appointment','AptNum':61,'Answers':{'appointments_deleted':'Yes'}}",_kit.GetBody());
+			JsonObject body=_kit.GetBody();
+			Assert.IsTrue(body.Remove("ETags"),"Someone else's change of it is seen.");
+			AssertJson("{'ProcNums':[41],'Source':'Appointment','AptNum':61,'Answers':{'appointments_deleted':'Yes'}}",body);
 		}
 		#endregion Edit Appointment
 

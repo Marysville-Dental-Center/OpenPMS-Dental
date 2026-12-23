@@ -58,7 +58,7 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "PatRestriction": "ApiPatRestriction", "PatientEditSameForFamily": "ApiPatientEditSameForFamily",
                 "PatientLink": "ApiPatientLink", "PatientNote": "ApiPatientNote", "PatientRace": "ApiPatientRace",
                 "PayorType": "ApiPayorType", "Popup": "ApiPopup", "ProcCodeNote": "ApiProcCodeNote", "ProcMultiVisit": "ApiProcMultiVisit",
-                "ProcNote": "ApiProcNote", "Procedure": "ApiProcedure", "ProcedureCode": "ApiProcedureCode", "Question": "ApiQuestionRow",
+                "ProcNote": "ApiProcNote", "Procedure": "ApiProcedure", "ProcedureCode": "ApiProcedureCode", "Provider": "ApiProvider", "Question": "ApiQuestionRow",
                 "Reactivation": "ApiReactivation", "RefAttach": "ApiRefAttach", "Referral": "ApiReferral",
                 # MA-ROUTE-4: insurance setup's and the appointments' tables.
                 "AppointmentType": "ApiAppointmentType", "ApptView": "ApiApptView", "ApptViewItem": "ApiApptViewItem",
@@ -328,7 +328,7 @@ class Generator:
         security = op.get("security", self.bundle.get("security", []))
         return {
             "id": op["operationId"], "method": method.upper(), "path": path, "since": str(op.get("x-since", "")),
-            "idempotency": "Idempotency-Key" in headers, "ifmatch": "If-Match" in headers, "token": any("bearerToken" in s for s in security),
+            "idempotency": "Idempotency-Key" in headers, "signers": len(headers & {"Openpms-Signer", "Openpms-Signer2"}), "ifmatch": "If-Match" in headers, "token": any("bearerToken" in s for s in security),
             "permission": ",".join(str(x) for x in (op.get("x-permission") or [])), "request": None, "response": None,
         }
 
@@ -533,7 +533,7 @@ def cs_operation(op):
         "permission:" + cs_string(op["permission"]),
         "typeRequest:" + ("typeof(" + op["request"] + ")" if op["request"] else "null"),
         "typeResponse:" + ("typeof(" + op["response"] + ")" if op["response"] else "null"),
-    ]) + ")"
+    ] + (["signers:" + str(op["signers"])] if op["signers"] else [])) + ")"
 
 
 def write_head(w, pin, source):

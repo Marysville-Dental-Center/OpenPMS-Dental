@@ -73,13 +73,13 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>New primary coverage of a plan with a billing type of its own gives it to the patient. The API says which; everything else that follows from the
-		///save it has done.</summary>
-		private void SetBillingTypeRouted() {
+		///<summary>New primary coverage of a plan with a billing type of its own gave it to the patient, which the API says only when it was another one. It is saved and
+		///logged there; the automation is this computer's.</summary>
+		private void AfterBillingTypeSetRouted() {
 			if(_insPlanEditResult==null || _insPlanEditResult.BillingType==0 || _patPlan==null) {
 				return;
 			}
-			SaveBillingTypeOfPlan(_insPlanEditResult.BillingType);
+			AutomationL.Trigger(EnumAutomationTrigger.BillingTypeSet,null,_patPlan.PatNum);//the last call: it may leave the window in a closing limbo
 		}
 
 		///<summary>The user cancelled new insurance.</summary>

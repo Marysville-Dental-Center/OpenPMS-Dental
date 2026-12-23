@@ -999,6 +999,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),provNumFrom,provNumInto);
 			}
+			if(Api.ProviderMergeApi.IsOn()) {//whole, with its log line and the rows it counted there
+				Api.ProviderMergeApi.Merge(provNumFrom,provNumInto);
+				return 0;
+			}
 			string[] provNumForeignKeys=new string[] { //add any new FKs to this list.
 				"adjustment.ProvNum",
 				"appointment.ProvNum",

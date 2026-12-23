@@ -85,16 +85,28 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.GetUserText());//NAMES-API: the records named
 				return;
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,OpenPmsDentalBusiness.Api.Procs.ProcedureCalls.GetUserText(ex));
+				return;
+			}
+			bool isMergedByApi=OpenPmsDentalBusiness.Api.ProviderMergeApi.IsOn();
 			string logText=Lan.g(this,"Providers merged")+": "+textAbbrFrom.Text+" "+Lan.g(this,"merged into")+" "+textAbbrInto.Text+".\r\n"
 			+Lan.g(this,"Rows changed")+": "+POut.Long(rowsChanged);
-			SecurityLogs.MakeLogEntry(EnumPermType.ProviderMerge,0,logText);
+			if(!isMergedByApi) {//else the API logged and signalled it
+				SecurityLogs.MakeLogEntry(EnumPermType.ProviderMerge,0,logText);
+			}
 			textAbbrFrom.Clear();
 			textProvNumFrom.Clear();
 			textNpiFrom.Clear();
 			textFullNameFrom.Clear();
 			CheckUIState();
 			MsgBox.Show(this,"Done.");
-			DataValid.SetInvalid(InvalidType.Providers);
+			if(isMergedByApi) {
+				DataValid.SetInvalidNoSignal(InvalidType.Providers);
+			}
+			else {
+				DataValid.SetInvalid(InvalidType.Providers);
+			}
 			_listProvidersActive=Providers.GetWhere(x => x.ProvStatus != ProviderStatus.Deleted,true);
 		}
 

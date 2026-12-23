@@ -3,9 +3,11 @@
 // patients by number only. The window asks its questions, then calls these; without the permission they write nothing and return false.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness {
@@ -214,18 +216,22 @@ namespace OpenPmsDentalBusiness {
 
 		#region Clones
 		///<summary>Add a clone. Null, with nothing written, without the permission. specialtyDefNum is saved with a clone made by the OpenPMS API only; else the
-		///window saves it.</summary>
+		///window saves it. actionWarn: shows what was left undone with a clone that was made (its insurance).</summary>
 		public static Patient? AddClone(Patient patientMaster,Family? family,List<InsPlan>? listInsPlans,List<InsSub>? listInsSubs,List<Benefit>? listBenefits,
-			long provNum,long clinicNum,long specialtyDefNum=0)
+			long provNum,long clinicNum,long specialtyDefNum=0,Action<string>? actionWarn=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies()) {
 				return null;
 			}
-			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT: the demographics are the API's, the coverage is written after them until insurance has moved
-				Patient patientMade=FamilySaves.CreateClone(patientMaster.PatNum,provNum,clinicNum,specialtyDefNum);
-				SynchCloneCoverage(patientMaster,patientMade,family,listInsPlans,listInsSubs,listBenefits,null);
-				return patientMade;
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT: with its insurance coverage
+				try {
+					return FamilySaves.CreateClone(patientMaster.PatNum,provNum,clinicNum,specialtyDefNum);
+				}
+				catch(ApiException ex) when(ex.PatNumClone>0) {//made: a second try would make another one
+					actionWarn?.Invoke(Lans.g("ControlFamily","The clone was made, but its insurance could not be copied. Click Synchronize to copy it."));
+					return new Patient { PatNum=ex.PatNumClone };
+				}
 			}
 			Patient patientClone=CreateCloneAndSynch(patientMaster,family,listInsPlans,listInsSubs,listBenefits,provNum,clinicNum);
 			LogFamilyChange(patientClone.PatNum,"Patient added as a clone of "+RefPat(patientMaster.PatNum)+".");
@@ -265,28 +271,27 @@ namespace OpenPmsDentalBusiness {
 			if(!CanEditFamilies()) {
 				return false;
 			}
-			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT: as in AddClone
-				result=SynchClonesRouted(patient,family,listInsPlans,listInsSubs,listBenefits,listPatPlans);
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				result=SynchClonesRouted(patient);
 				return true;
 			}
 			result=SynchClonesWithPatient(patient,family,listInsPlans,listInsSubs,listBenefits,listPatPlans);
 			return true;
 		}
 
-		///<summary>The API copies the demographics to every chart of the clone group; the coverage follows, chart by chart. What changed is worded as when the
-		///program copied them: from the charts as they were before.</summary>
-		private static string SynchClonesRouted(Patient patient,Family family,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<Benefit> listBenefits,
-			List<PatPlan> listPatPlans)
-		{
+		///<summary>The API copies the demographics and the coverage to every chart of the clone group. What changed is worded as when the program copied them: from the
+		///charts as they were before, and the coverage's lines as the API gives them.</summary>
+		private static string SynchClonesRouted(Patient patient) {
 			long patNumOriginal=PatientLinks.IsPatientAClone(patient.PatNum) ? PatientLinks.GetOriginalPatNumFromClone(patient.PatNum) : patient.PatNum;
 			List<long> listPatNums=PatientLinks.GetPatNumsLinkedFromRecursive(patNumOriginal,PatientLinkType.Clone).FindAll(x => x!=patient.PatNum);
 			Patient[] arrayPatients=GetMultPats(listPatNums);
-			HashSet<long> hashSetChanged=FamilySaves.SyncClones(patient.PatNum);
+			List<PatientCloneSyncPatientsItem> listItems=FamilySaves.SyncClones(patient.PatNum);
 			System.Text.StringBuilder stringBuilder=new System.Text.StringBuilder();
 			for(int i=0;i<arrayPatients.Length;i++) {
 				string changes=GetDemographicChangesText(SynchCloneDemographics(patient,arrayPatients[i]));//in memory: the API has written them
-				changes=hashSetChanged.Contains(arrayPatients[i].PatNum) ? changes : "";
-				changes+=SynchCloneCoverage(patient,arrayPatients[i],family,listInsPlans,listInsSubs,listBenefits,listPatPlans);
+				PatientCloneSyncPatientsItem? item=listItems.Find(x => x.PatNum==arrayPatients[i].PatNum);
+				changes=item!=null && item.Changes.Count>0 ? changes : "";
+				changes+=string.Concat((item?.Coverage?.Lines??new List<string>()).Select(x => x+"\r\n"));
 				if(!string.IsNullOrWhiteSpace(changes)) {
 					stringBuilder.AppendLine(GetCloneChangesText(arrayPatients[i],changes));
 				}

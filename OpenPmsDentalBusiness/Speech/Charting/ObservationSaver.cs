@@ -232,6 +232,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				ODException.SwallowAnyException(() => place=GetPlace(item)+": ");
 				result.ListWarningTexts.Add(place+Lans.g("Dictation","added, but its line for the visit's note could not be made."));
 			}
+			if(procNum>0 && ProceduresArea.IsOn()) {
+				return;//MA-ROUTE-PROC: the API wrote the line of a procedure with it
+			}
 			ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,observationItems.PatNum,GetLogText(item)));
 		}
 
@@ -317,7 +320,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				}
 				try {
 					ProceduresArea.IsRouted();//throws when the API cannot be used
-					ProcedureSaves.Add(_patientData.PatNum,new List<Procedure> { procedure },listTreatPlanNums.ToList(),null,isFromTreatPlan:false,
+					ProcedureSaves.Add(_patientData.PatNum,new List<Procedure> { procedure },listTreatPlanNums.ToList(),null,ProcedureSources.Dictation,
 						x => x.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null);
 				}
 				catch(Api.ApiException ex) {

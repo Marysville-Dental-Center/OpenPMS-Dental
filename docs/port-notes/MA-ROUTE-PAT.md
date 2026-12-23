@@ -68,7 +68,6 @@ What is written directly beside the API's part, always after it. None is live: t
 | Save | Directly after | If that fails |
 |---|---|---|
 | Edit Patient | the future appointments of a patient set to Deceased; the HL7 message | the patient is saved; the error is shown and the appointments stay |
-| Add Clone, Synchronize | coverage, estimates, `HasIns`, chart by chart | the clone is made or changed, with its old coverage |
 | Add Family | plans, subscribers, coverage, `HasIns`; the image folders; HL7 messages | the family is there without its insurance |
 | Move, and adding to a super family, with `SuperFamNewPatAddIns` | the super family guarantor's plan for the family | the move stands |
 | An automation's Deceased | the future appointments | the status stands |
@@ -92,15 +91,17 @@ What is written directly beside the API's part, always after it. None is live: t
 ## Gaps in the specification or the service
 
 1. `updatePopup` cannot give a popup changed from its own window a new entry date (`KeepEntryDate` of the design).
-2. `logPatientFieldView` writes "Social Security Number" in Canada too, where the program's line says "Social Insurance Number".
-3. The area's feature (`PatientsArea` on `/patients`) is this program's name for it; the specification has none yet.
-4. `runPatientsMaintenanceCheck` has neither `DatesNoZeros` nor `TablesWithClinicNumNegative`, which write `patient` among other tables.
+2. The area's feature (`PatientsArea` on `/patients`) is this program's name for it; the specification has none yet.
+3. `runPatientsMaintenanceCheck` has neither `DatesNoZeros` nor `TablesWithClinicNumNegative`, which write `patient` among other tables.
 
 Closed by `682c7be`: `createPatient` names the eForm in its log line (`EFormNum`), and the client has the reads the saves need.
 
 Closed by `720d4db`: `ensurePatientImageFolder` names a chart's image folder. `updateAccountAging` stores each member's `EstBalance`; the Account module calls it when it opens, so nothing more is sent. `PatientDOBView` is asked only for changing a
 birth date the chart has, and `ArchivedPatientEdit` by `updatePatient` only for what Edit Patient changes, and not by the note's update. `savePatientEdit` checks new and changed relationships only. `setPatientNoteFamilyFinancial` takes the note's `ETag`, which the program sends: a
 note written between the read and the save is not overwritten. `moveRefAttach` takes the `ProcNum` of the list shown. `addFamily` adds the family whole or not at all.
+
+Closed by `c4193ac`: `createPatientClone` and `syncPatientClones` copy the insurance coverage too, so nothing follows them (`copyCoverageToClone` is called by neither); a clone whose coverage could not be copied is kept, and staff are told to click Synchronize.
+`logPatientFieldView` names the number as the practice's country does, so the line is the API's on every computer, a Canadian one included.
 
 ## Tests
 

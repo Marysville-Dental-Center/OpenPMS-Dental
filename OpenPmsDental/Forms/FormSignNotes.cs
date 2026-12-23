@@ -15,6 +15,7 @@ namespace OpenPmsDental {
 		private readonly List<long> _listProcNums;
 		private readonly Func<long,bool> _funcHasDraft;
 		private Userod _userod=Security.CurUser;
+		private readonly OpenPmsDentalBusiness.Api.ApiSigners _apiSigners;
 		///<summary>The number of notes signed when the window closed with Sign.</summary>
 		public int CountSigned { get; private set; }
 
@@ -22,6 +23,7 @@ namespace OpenPmsDental {
 			_listProcNums=listProcNums.Distinct().ToList();
 			_funcHasDraft=funcHasDraft;
 			InitializeComponent();
+			_apiSigners=SignerL.Open(this);
 			InitializeLayoutManager();
 			Lan.F(this);
 		}
@@ -83,6 +85,9 @@ namespace OpenPmsDental {
 			if(formLogOn.DialogResult!=DialogResult.OK) {
 				return;
 			}
+			if(!SignerL.TryChange(this,_apiSigners,1,_userod,formLogOn.UserodSimpleSwitch,formLogOn.IsDomainAuthenticated)) {
+				return;
+			}
 			_userod=formLogOn.UserodSimpleSwitch;
 			signatureBoxWrapper.ClearSignature();
 			signatureBoxWrapper.UserSig=_userod;
@@ -105,7 +110,7 @@ namespace OpenPmsDental {
 				}
 			}
 			List<ProcNoteSignResult> listResults=ProcNoteEditing.Sign(_listProcNums,_userod,
-				keyData => (signatureBoxWrapper.GetSignature(keyData),isTopaz),_funcHasDraft);
+				keyData => (signatureBoxWrapper.GetSignature(keyData),isTopaz),_funcHasDraft,_apiSigners.Get());
 			CountSigned=listResults.Count(x => x.IsSigned);
 			List<ProcNoteSignResult> listSkipped=listResults.FindAll(x => !x.IsSigned);
 			if(listSkipped.Count>0) {

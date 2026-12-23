@@ -532,7 +532,7 @@ namespace OpenPmsDentalBusiness {
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
 				ProcedureSaves.Add(patientData.PatNum,procAddResult.ListProcedures,treatPlanActive==null ? null : new List<long> { treatPlanActive.TreatPlanNum },null,
-					isFromTreatPlan:true,funcAsk);
+					ProcedureSources.TreatmentPlan,funcAsk);
 			}
 			catch(Api.ApiException ex) {
 				throw new ODException(ProcedureCalls.GetPlainText(ex),ex);

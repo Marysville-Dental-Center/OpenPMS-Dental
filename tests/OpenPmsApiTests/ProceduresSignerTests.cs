@@ -1,0 +1,397 @@
+// Change User of a signature box through the OpenPMS API (docs/specs/api-procedures.md, 7.1): the other person's session goes with what they sign and with nothing
+// else, is in no log or message, and ends with the window, however it closes; and what a signature box saves beside it: an emptied one, a device's on a locked note,
+// the two of a group note, the lock. No database exists in this suite. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Procs;
+using B=OpenPmsDentalBusiness;
+using static OpenPmsApi.Tests.ProceduresApiKit;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ProceduresSignerTests {
+		private ProceduresApiKit _kit=null!;
+		private ApiSigners _apiSigners=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new ProceduresApiKit();
+			_apiSigners=new ApiSigners();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_apiSigners.Dispose();
+			_kit.Dispose();
+		}
+
+		private static ProcNoteSignature MakeSignature() {
+			return new ProcNoteSignature { BoxWidth=362,BoxHeight=79,Strokes=new List<List<List<decimal>>> { new List<List<decimal>> { new List<decimal> { 1,2 } } } };
+		}
+
+		///<summary>User 8 signs in in a box; returns their access token, as a call of theirs (which nothing serves here) sends it.</summary>
+		private string ChangeUser(long userNum=8,int box=1) {
+			_apiSigners.Change(box,userNum,isDomainAuthenticated:false);
+			ApiCall apiCall=new ApiCall(ApiOperations.SetProceduresCpoe) { Body=new JsonObject { ["ProcNums"]=new JsonArray(41) } };
+			ApiSigner.Put(apiCall,_apiSigners.Get(box));
+			Assert.ThrowsExactly<ApiException>(() => ProcedureCalls.Send<JsonObject>(apiCall));
+			string token=_kit.Server.GetRequests().Last(x => x.PathAndQuery.EndsWith("/Cpoe")).GetHeader("Openpms-Signer");
+			StringAssert.StartsWith(token,"Bearer ");
+			return token.Substring("Bearer ".Length);
+		}
+
+		private List<string> GetSignerHeaders(string name="Openpms-Signer") {
+			return _kit.Server.GetRequests().Where(x => !x.PathAndQuery.Contains("/auth/")).Select(x => x.GetHeader(name)).ToList();
+		}
+
+		#region The session
+		[TestMethod]
+		public void ChangeUser_OpensASessionOfThatPerson_WhichEndsWithTheWindow() {
+			string token=ChangeUser();
+			RecordedRequest recordedRequest=_kit.Server.GetRequests()[0];
+			AssertJson("{'AuthMethod':'Password','Method':'Client','UserNum':8}",Without(JsonNode.Parse(recordedRequest.Body)!.AsObject(),"SessionName"));
+			Assert.AreEqual(8,_apiSigners.Get()!.UserNum);
+			Assert.IsNull(_apiSigners.Get(2),"The other box is still the signed-in user's.");
+			_apiSigners.Dispose();
+			Assert.AreEqual(1,_kit.Server.CountSignOuts);
+			Assert.AreEqual("Bearer "+token,_kit.Server.GetRequests().Last().GetHeader("Authorization"),"It is their session that ends, not the program's.");
+			Assert.IsNull(_apiSigners.Get());
+			_apiSigners.Dispose();
+			Assert.AreEqual(1,_kit.Server.CountSignOuts,"Once.");
+			//The program's own session goes on.
+			_kit.Store(MakeProcedure(41));
+			ProcedureCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetProcedure) { PathValues=ProcedureCalls.Path("ProcNum",41) });
+		}
+
+		private static JsonObject Without(JsonObject jsonObject,string name) {
+			jsonObject.Remove(name);
+			return jsonObject;
+		}
+
+		///<summary>A form leaves its synchronization context on its thread, on which nothing pumps messages here: never on the test's own, which would then wait forever.
+		///</summary>
+		private static void OnThreadOfAWindow(Action action) {
+			B.Userod userod=B.Security.CurUser;
+			Exception? exception=null;
+			System.Threading.Thread thread=new System.Threading.Thread(() => {
+				try {
+					B.Security.CurUser=userod;
+					action();
+				}
+				catch(Exception ex) {
+					exception=ex;
+				}
+			});
+			thread.SetApartmentState(System.Threading.ApartmentState.STA);
+			thread.Start();
+			Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(60)),"It waits for something.");
+			Assert.IsNull(exception,exception?.ToString());
+		}
+
+		///<summary>Windows are closed by an exception too: a using disposes them.</summary>
+		[TestMethod]
+		public void Window_ClosedOrDisposedByAnException_SignsThemOut() {
+			OnThreadOfAWindow(() => {
+				try {
+					using System.Windows.Forms.Form form=new System.Windows.Forms.Form();
+					ApiSigners apiSigners=OpenPmsDental.SignerL.Open(form);
+					Assert.IsTrue(OpenPmsDental.SignerL.TryChange(form,apiSigners,1,B.Security.CurUser,new B.Userod { UserNum=8 },isDomainAuthenticated:false));
+					Assert.AreEqual(8,apiSigners.Get()!.UserNum);
+					Assert.AreEqual(0,_kit.Server.CountSignOuts);
+					throw new InvalidOperationException("Synthetic.");
+				}
+				catch(InvalidOperationException) {
+					return;
+				}
+			});
+			Assert.AreEqual(1,_kit.Server.CountSignOuts);
+		}
+
+		[TestMethod]
+		public void ChangeUser_Refused_KeepsWhoTheBoxHad() {
+			ChangeUser();
+			_kit.Server.RefuseSessionsCode="service_account";
+			Assert.ThrowsExactly<ApiForbiddenException>(() => _apiSigners.Change(1,9,isDomainAuthenticated:false));
+			Assert.AreEqual(8,_apiSigners.Get()!.UserNum);
+			//Back to the signed-in user: nobody signs in.
+			_kit.TakeRequests();
+			_apiSigners.Change(1,7,isDomainAuthenticated:false);
+			Assert.IsNull(_apiSigners.Get());
+			_kit.AssertRequests();
+		}
+
+		[TestMethod]
+		public void AreaOff_ChangeUser_AsksTheApiNothing() {
+			ApiRouting.FuncIsRoutedOverride=null;
+			OnThreadOfAWindow(() => {
+				using System.Windows.Forms.Form form=new System.Windows.Forms.Form();
+				Assert.IsTrue(OpenPmsDental.SignerL.TryChange(form,_apiSigners,1,B.Security.CurUser,new B.Userod { UserNum=8 },isDomainAuthenticated:true,
+					ApiSignerPlace.ProcedureNote,5,41));
+			});
+			Assert.IsNull(_apiSigners.Get());
+			_kit.AssertRequests();
+		}
+
+		[TestMethod]
+		public void DomainSignIn_IsLoggedByTheApi_AtOnce_OrWhenTheProcedureIsStored() {
+			_kit.Api.Serve(ApiOperations.LogSignerChange,call => null);
+			_apiSigners.Change(1,8,isDomainAuthenticated:true,ApiSignerPlace.ProcedureNote,5,41,7);
+			AssertJson("{'FromUserNum':7,'PatNum':5,'Place':'ProcedureNote','ProcNum':41}",_kit.GetBody());
+			_kit.AssertRequests("POST /auth/sessions","POST /securitylogs/LogSignerChange");
+			//The program writes no entry for a password of its own.
+			_apiSigners.Change(1,9,isDomainAuthenticated:false,ApiSignerPlace.ProcedureNote,5,41,8);
+			_kit.AssertRequests("POST /auth/sessions");
+			//A new group note is not stored yet.
+			_apiSigners.Change(2,8,isDomainAuthenticated:true,ApiSignerPlace.GroupNoteSignature2,5,ProcedureSaves.PROCNUM_UNSAVED,7);
+			_kit.AssertRequests("POST /auth/sessions");
+			_apiSigners.LogWaiting(51);
+			AssertJson("{'FromUserNum':7,'PatNum':5,'Place':'GroupNoteSignature2','ProcNum':51}",_kit.GetBody());
+			Assert.AreNotEqual("",GetSignerHeaders().Single());
+			_kit.AssertRequests("POST /securitylogs/LogSignerChange");
+			_apiSigners.LogWaiting(51);
+			_kit.AssertRequests();
+			//Back to the signed-in user after a domain sign-in: their own session says who signs now.
+			_apiSigners.Change(2,7,isDomainAuthenticated:true,ApiSignerPlace.GroupNoteSignature2,5,51,8);
+			Assert.AreEqual(_kit.Server.GetRequests().Single().GetHeader("Authorization"),GetSignerHeaders().Single());
+			Assert.IsNull(_apiSigners.Get(2));
+			//Not logged: not changed either.
+			_kit.Api.RefusalNext=Refused(404,"not_found","No such procedure.");
+			Assert.ThrowsExactly<ApiException>(() => _apiSigners.Change(2,8,isDomainAuthenticated:true,ApiSignerPlace.GroupNoteSignature2,5,51,7));
+			Assert.IsNull(_apiSigners.Get(2));
+		}
+
+		[TestMethod]
+		public void OperationsThatTakeNoSigner_AreNeverSentOne() {
+			CollectionAssert.AreEquivalent(new[] { "saveProcedure","createProcedures","saveProcedureNote","signProcedureNotes","setProceduresCpoe","getProcedureNoteSignatureKey",
+				"logSignerChange","createProcedureGroupNote","updateProcedureGroupNote" },ApiOperations.All.Where(x => x.Signers>0).Select(x => x.OperationId).ToArray());
+			ChangeUser();
+			_kit.TakeRequests();
+			ApiCall apiCall=new ApiCall(ApiOperations.GetProcedure) { PathValues=ProcedureCalls.Path("ProcNum",41) };
+			ApiSigner.Put(apiCall,_apiSigners.Get());
+			Assert.ThrowsExactly<ArgumentException>(() => ProcedureCalls.Send<JsonObject>(apiCall));
+			apiCall=new ApiCall(ApiOperations.SetProceduresCpoe) { Body=new JsonObject { ["ProcNums"]=new JsonArray(41) } };
+			ApiSigner.Put(apiCall,null,_apiSigners.Get());
+			Assert.ThrowsExactly<ArgumentException>(() => ProcedureCalls.Send<JsonObject>(apiCall),"It takes one.");
+			_kit.AssertRequests();
+		}
+		#endregion The session
+
+		#region What they sign
+		[TestMethod]
+		public void Save_WithAnotherSigner_SaysWhoInTheHeaderAlone() {
+			B.Procedure procedureOld=MakeProcedure(41);
+			_kit.Store(procedureOld);
+			_kit.ServeSave();
+			string token=ChangeUser();
+			_kit.TakeRequests();
+			ProcedureSave procedureSave=new ProcedureSave(procedureOld.Copy(),procedureOld) { Note="Seen.",Signature=MakeSignature(),Signer=_apiSigners.Get() };
+			ProcedureSaves.Save(procedureSave,null);
+			CollectionAssert.AreEqual(new[] { "","Bearer "+token },GetSignerHeaders(),"Not with the read.");
+			RecordedRequest recordedRequest=_kit.Server.GetRequests().Last();
+			Assert.AreNotEqual("Bearer "+token,recordedRequest.GetHeader("Authorization"),"The signed-in user saves it.");
+			Assert.IsFalse((recordedRequest.PathAndQuery+recordedRequest.Body).Contains(token));
+			//A refusal, and what the logs write of it, never has it.
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"signer_session","The signer's session is not accepted",
+				x => x["detail"]="The session has ended, or it is another client's. Nothing was saved; the person who signs has to sign in again.");
+			ApiException ex=Assert.ThrowsExactly<ApiForbiddenException>(() => ProcedureSaves.Save(procedureSave,null));
+			Assert.AreEqual("The session has ended, or it is another client's. Nothing was saved; the person who signs has to sign in again.",ProcedureCalls.GetUserText(ex));
+			Assert.IsFalse(ex.ToString().Contains(token));
+			_kit.AssertNotLogged(token);
+			_kit.AssertNotLogged("Bearer");
+		}
+
+		[TestMethod]
+		public void Save_AfterALostAnswer_SignedByAnother_IsAnotherSave() {
+			B.Procedure procedureOld=MakeProcedure(41);
+			_kit.Store(procedureOld);
+			_kit.ServeSave();
+			B.Procedure procedure=procedureOld.Copy();
+			ProcedureSave procedureSave=new ProcedureSave(procedure,procedureOld) { Note="Seen.",Signature=MakeSignature() };
+			_kit.Api.CountAnswersToLose=5;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => ProcedureSaves.Save(procedureSave,null));
+			_kit.Api.CountAnswersToLose=0;
+			ChangeUser();
+			_kit.Server.ClearRequests();
+			procedureSave.Signer=_apiSigners.Get();
+			ProcedureSaves.Save(procedureSave,null);
+			_kit.AssertRequests("GET /procedurelogs/41","POST /procedurelogs/41/Save");
+		}
+
+		[TestMethod]
+		public void SignerWhoseSessionEnded_SignsInAgain_AndNothingIsSaved() {
+			B.Procedure procedureOld=MakeProcedure(41);
+			_kit.Store(procedureOld);
+			_kit.ServeSave();
+			_kit.Server.AccessTokenLifetime=TimeSpan.FromSeconds(1);//refreshed with each use
+			ChangeUser();
+			_kit.Server.EndAllSessions();
+			_kit.Server.AccessTokenLifetime=TimeSpan.FromMinutes(15);
+			ApiSession apiSession=OpenAgain();
+			_kit.TakeRequests();
+			ProcedureSave procedureSave=new ProcedureSave(procedureOld.Copy(),procedureOld) { Note="Seen.",Signer=_apiSigners.Get() };
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ProcedureSaves.Save(procedureSave,null));
+			Assert.AreEqual((ApiSigner.CodeSignerSession,"The sign-in of the user who signs has ended. Click Change User and sign in again."),(ex.Code,ProcedureCalls.GetUserText(ex)));
+			_kit.AssertRequests("GET /procedurelogs/41","POST /auth/sessions/Refresh");
+			apiSession.SignOut();
+		}
+
+		///<summary>The program's own session, opened again after every session ended.</summary>
+		private ApiSession OpenAgain() {
+			ApiSession apiSession=ApiSession.Open(ProcedureCalls.GetSession().Transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1");
+			OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride=() => apiSession;
+			return apiSession;
+		}
+
+		[TestMethod]
+		public void NewProcedure_AndTheCpoeMark_AreTheProvidersWhoTookTheWindow() {
+			_kit.ServeCreate();
+			string token=ChangeUser();
+			_kit.TakeRequests();
+			B.Procedure procedure=MakeProcedure(ProcedureSaves.PROCNUM_UNSAVED,x => { x.ProcStatus=B.ProcStat.C; x.IsLocked=true; });
+			ProcedureSaves.Create(new ProcedureSave(procedure,procedure.Copy()) { Note="Seen.",Signature=MakeSignature(),NoBillIns=true,Signer=_apiSigners.Get() },null);
+			AssertJson("{'IsLocked':true,'NoBillIns':true,'Signature':{'BoxHeight':79,'BoxWidth':362,'Strokes':[[[1,2]]]}}",_kit.GetBody()["Edited"]);
+			CollectionAssert.AreEqual(new[] { "Bearer "+token },GetSignerHeaders());
+			//The window closes while the mark is still being sent: it is sent first, then they are signed out.
+			_kit.Api.Serve(ApiOperations.SetProceduresCpoe,call => new JsonObject { ["ProcNums"]=call.Body["ProcNums"]!.DeepClone() });
+			_kit.TakeRequests();
+			ApiSigners apiSignersTaken=_apiSigners.HandOver();
+			_apiSigners.Dispose();
+			_kit.AssertRequests();
+			ProcedureSaves.MarkCpoeInBackground(41,apiSignersTaken).Wait();
+			CollectionAssert.AreEqual(new[] { "Bearer "+token },GetSignerHeaders());
+			_kit.AssertRequests("POST /procedurelogs/Cpoe","POST /auth/sessions/SignOut");
+		}
+
+		[TestMethod]
+		public void SignNote_ByAnother_TakesTheirKeyText_AndSignsAsThem() {
+			_kit.Api.Documents["/procedurelogs/41/SignatureKey"]=new JsonObject { ["ProcNoteNum"]=71,["KeyText"]="key of 41 for user 8" };
+			_kit.Api.Serve(ApiOperations.SignProcedureNotes,call => new JsonObject { ["Signed"]=new JsonArray(),["Skipped"]=new JsonArray() });
+			B.Userod userod=new B.Userod { UserNum=8 };
+			B.ProcNoteSignResult result=B.ProcNoteEditing.Sign(new List<long> { 41 },userod,x => ("x",false),x => false)[0];
+			Assert.AreEqual((false,"The user who signs is not signed in to the OpenPMS API. Click Change User and sign in again."),(result.IsSigned,result.Reason));
+			_kit.AssertRequests();
+			string token=ChangeUser();
+			_kit.TakeRequests();
+			Assert.IsTrue(B.ProcNoteEditing.Sign(new List<long> { 41 },userod,x => ("sealed: "+x,false),x => false,_apiSigners.Get())[0].IsSigned);
+			CollectionAssert.AreEqual(new[] { "Bearer "+token,"Bearer "+token },GetSignerHeaders());
+			Assert.AreEqual("sealed: key of 41 for user 8",(string?)_kit.GetBody()["Signatures"]![0]!["Signature"]);
+			Assert.IsFalse(B.ProcNoteEditing.Sign(new List<long> { 41 },new B.Userod { UserNum=7 },x => ("x",false),x => false,_apiSigners.Get())[0].IsSigned,
+				"Nor does the signed-in user sign with another's sign-in.");
+		}
+
+		[TestMethod]
+		public void GroupNote_ItsTwoSignatures_AreOneSave_EachItsOwnPersons() {
+			_kit.Api.Serve(ApiOperations.CreateProcedureGroupNote,call => MakeGroupNote(51));
+			_kit.Api.Serve(ApiOperations.UpdateProcedureGroupNote,call => MakeGroupNote(51));
+			string token=ChangeUser();
+			string token2=ChangeUser(9,box:2);
+			_kit.TakeRequests();
+			B.Procedure procedureGroup=MakeProcedure(ProcedureSaves.PROCNUM_UNSAVED,x => { x.Note="For both."; x.ProcDate=new DateTime(2026,12,20); });
+			GroupNotesApi.Create(procedureGroup,new List<long> { 41,42 },new List<long> { 41 },isLocked:true,MakeSignature(),MakeSignature(),_apiSigners.Get(),_apiSigners.Get(2));
+			JsonObject body=_kit.GetBody();
+			AssertJson("[41]",body["ProcNumsJoined"]);
+			AssertJson("{'BoxHeight':79,'BoxWidth':362,'Strokes':[[[1,2]]]}",body["Signature2"]);
+			Assert.IsTrue((bool)body["IsLocked"]!);
+			Assert.AreEqual(("Bearer "+token,"Bearer "+token2),(GetSignerHeaders().Single(),GetSignerHeaders("Openpms-Signer2").Single()));
+			Assert.AreEqual(51,procedureGroup.ProcNum);
+			//Changed afterwards by the second one alone, the row as the window read it.
+			B.Procedure procedureOld=MakeProcedure(51,x => { x.ProcDate=new DateTime(2026,12,20); x.ProvNum=2; });
+			_kit.Store(procedureOld);
+			procedureGroup=procedureOld.Copy();
+			_kit.TakeRequests();
+			GroupNotesApi.Save(procedureGroup,new GroupNoteSave { Signature2=MakeSignature(),Signer2=_apiSigners.Get(2),ProcedureGroupOld=procedureOld },null);
+			CollectionAssert.AreEqual(new[] { "","" },GetSignerHeaders());
+			Assert.AreEqual("Bearer "+token2,GetSignerHeaders("Openpms-Signer2").Last());
+			Assert.AreEqual(FakeSetupListsApi.ETagOf(_kit.GetStored(51)),(string?)_kit.GetBody()["ETags"]!["51"]);
+			_kit.AssertRequests("GET /procedurelogs/51","POST /procedurelogs/51/GroupNote");
+			//Its date was changed elsewhere, which this save changes too.
+			_kit.ChangeElsewhere(51,"ProcDate","2026-12-21");
+			Assert.AreEqual("This procedure was changed on another computer. Close it and open it again to see the change.",Assert.ThrowsExactly<ApiPreconditionFailedException>(() =>
+				GroupNotesApi.Save(procedureGroup,new GroupNoteSave { ProcDate=new DateTime(2026,12,22),ProcedureGroupOld=procedureOld },null)).Message);
+			_kit.AssertRequests("GET /procedurelogs/51");
+		}
+
+		private static JsonObject MakeGroupNote(long procNum) {
+			return new JsonObject { ["ProcNum"]=procNum,["PatNum"]=5,["ProvNum"]=2,["ProcDate"]="2026-12-20",["Note"]="For both.",["UserNum"]=8,["UserNum2"]=9,["IsSigned"]=true,
+				["ProcNums"]=new JsonArray(41,42) };
+		}
+		#endregion What they sign
+
+		#region Beside the signature
+		[TestMethod]
+		public void AnEmptiedBox_TakesTheSignatureAway_AndKeepsTheText() {
+			B.Procedure procedureOld=MakeProcedure(41,x => { x.Note="Seen."; x.Signature="sealed"; });
+			_kit.Store(procedureOld);
+			_kit.ServeSave();
+			ProcedureSaves.Save(new ProcedureSave(procedureOld.Copy(),procedureOld) { Note="Seen.",ProcNoteNumSeen=70,Signature=ProcedureNotesApi.MakeEmptied() },null);
+			AssertJson("{'Note':'Seen.','ProcNoteNumSeen':70,'Signature':{'Strokes':[]}}",_kit.GetBody());
+		}
+
+		[TestMethod]
+		public void Lock_AndTheClickedBox_GoWithTheSave() {
+			B.Procedure procedureOld=MakeProcedure(41,x => x.ProcStatus=B.ProcStat.C);
+			_kit.Store(procedureOld);
+			_kit.ServeSave((call,jsonObject) => {
+				jsonObject["IsLocked"]=call.Body["IsLocked"]?.DeepClone()??false;
+				jsonObject["NoBillIns"]=call.Body["NoBillIns"]?.DeepClone()??false;
+			});
+			B.Procedure procedure=procedureOld.Copy();
+			procedure.IsLocked=true;
+			procedure.NoBillIns=true;
+			ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld) { NoBillIns=true },null);
+			AssertJson("{'IsLocked':true,'NoBillIns':true}",_kit.GetBody());
+			Assert.AreEqual((true,true),(procedure.IsLocked,procedure.NoBillIns));
+			//The program's words when the practice does not lock.
+			procedure=procedureOld.Copy();
+			procedure.IsLocked=true;
+			_kit.Store(procedureOld);
+			_kit.Api.RefusalNext=Refused(409,"locking_off","The practice does not lock procedures.");
+			Assert.AreEqual("The practice does not lock procedures.",ProcedureCalls.GetUserText(Assert.ThrowsExactly<ApiException>(
+				() => ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld),null))));
+			//The box was not clicked, and the mark went another way: nothing is said of it.
+			procedure=procedureOld.Copy();
+			procedure.ProcFee=130;
+			ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld),null);
+			AssertJson("{'Procedure':{'ProcFee':130}}",_kit.GetBody());
+		}
+
+		[TestMethod]
+		public void ADevicesSignature_OnAnAppendedNote_IsMadeWithItsKeyText_AndSentBackWithItsTime() {
+			_kit.Api.Serve(ApiOperations.GetAppendedNoteSignatureKey,call => new JsonObject { ["ProcNoteNum"]=71,["AppendedAt"]="2026-12-22T09:00:00.1234567-08:00",
+				["KeyText"]="key of "+(string)call.Body["Note"]! });
+			int countAppended=0;
+			_kit.Api.Serve(ApiOperations.SaveProcedureNote,call => {
+				countAppended++;
+				return new JsonObject { ["Saved"]=true,["ProcNote"]=new JsonObject { ["ProcNoteNum"]=72,["ProcNum"]=41,["PatNum"]=5,["Note"]="Old. Added.",["UserNum"]=7,
+					["Signature"]="sealed",["SigIsTopaz"]=true } };
+			});
+			object window=new object();
+			Assert.AreEqual("Old. Added.",ProcedureNotesApi.AppendSigned(window,41,"Added.",x => ("sealed: "+x,true)).Note);
+			AssertJson("{'AppendNote':true,'DeviceSignature':{'SigIsTopaz':true,'Signature':'sealed: key of Added.'},'Note':'Added.','ProcNoteNumSeen':71,"
+				+"'AppendedAt':'2026-12-22T09:00:00.1234567-08:00'}",_kit.GetBody());
+			_kit.AssertRequests("POST /procedurelogs/41/AppendSignatureKey","POST /procedurelogs/41/Note");
+			//The note changed in between, or more than 15 minutes went by.
+			_kit.Api.ActionBeforeWrite=() => _kit.Api.ActionBeforeWrite=() => _kit.Api.RefusalNext=Refused(409,"signature_stale","The note changed since. Sign again.");
+			Assert.AreEqual("The note changed since. Sign again.",ProcedureCalls.GetUserText(Assert.ThrowsExactly<ApiException>(
+				() => ProcedureNotesApi.AppendSigned(window,41,"Added.",x => ("sealed: "+x,true)))));
+			//Its answer was lost: a second click, which makes another signature, adds the text no second time.
+			int count=countAppended;
+			_kit.Api.ActionBeforeWrite=() => _kit.Api.ActionBeforeWrite=() => _kit.Api.CountAnswersToLose=5;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => ProcedureNotesApi.AppendSigned(window,41,"Added.",x => ("one",true)));
+			_kit.Api.CountAnswersToLose=0;
+			Assert.AreEqual("idempotency_mismatch",Assert.ThrowsExactly<ApiException>(() => ProcedureNotesApi.AppendSigned(window,41,"Added.",x => ("two",true))).Code);
+			Assert.AreEqual(count+1,countAppended);
+			//No signature was made: nothing is added.
+			_kit.TakeRequests();
+			Assert.ThrowsExactly<ApiException>(() => ProcedureNotesApi.AppendSigned(new object(),41,"Added.",x => ("",true)));
+			_kit.AssertRequests("POST /procedurelogs/41/AppendSignatureKey");
+		}
+		#endregion Beside the signature
+	}
+}

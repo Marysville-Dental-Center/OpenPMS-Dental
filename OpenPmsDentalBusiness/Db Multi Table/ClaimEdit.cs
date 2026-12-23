@@ -51,11 +51,7 @@ namespace OpenPmsDentalBusiness {
 					ClaimCondCodeLogs.Update(claimCondCodeLog);
 				}
 			}
-			foreach(Procedure proc in listProcsToUpdatePlaceOfService) {
-				Procedure oldProc=proc.Copy();
-				proc.PlaceService=ClaimCur.PlaceService;
-				Procedures.UpdateFields(proc,oldProc);
-			}
+			Procedures.UpdatePlaceServiceOfClaim(listProcsToUpdatePlaceOfService,ClaimCur.PlaceService);
 			if(doMakeSecLog) {
 				SecurityLogs.MakeLogEntry(permissionToLog,ClaimCur.PatNum,
 					RecordReferenceText.Of(RecordKind.Patient,ClaimCur.PatNum)+", Date of service: "+ClaimCur.DateService.ToShortDateString());

@@ -434,7 +434,7 @@ namespace OpenPmsDental{
 						break;
 					}
 					//Process both TP and Compl charts.
-					Screens.ProcessScreenChart(sheet,ScreenChartType.TP|ScreenChartType.C,provNum,formSheetFillEdit.SheetCur.SheetNum,listSheetFieldsChartOrigVals,listSheetFieldProcOrigVals);
+					ShowProceduresRefused(Screens.ProcessScreenChart(sheet,ScreenChartType.TP|ScreenChartType.C,provNum,formSheetFillEdit.SheetCur.SheetNum,listSheetFieldsChartOrigVals,listSheetFieldProcOrigVals));
 				}
 				screen.ScreenGroupOrder++;
 				FillGrid();
@@ -447,6 +447,13 @@ namespace OpenPmsDental{
 				}
 			}
 			FillScreenPats();
+		}
+
+		///<summary>MA-ROUTE-PROC: the sheet is saved as it was filled in; the user is told which of its procedures are not in the chart, and why.</summary>
+		private void ShowProceduresRefused(string text) {
+			if(text!="") {
+				MessageBox.Show(this,text);
+			}
 		}
 
 		private void ViewScreenForPat(OpenPmsDentalBusiness.Screen screenCur) {
@@ -506,7 +513,7 @@ namespace OpenPmsDental{
 				if(comboProv.SelectedIndex!=-1) {
 					provNum=_listProviders[comboProv.SelectedIndex].ProvNum;
 				}
-				Screens.ProcessScreenChart(sheet,ScreenChartType.TP|ScreenChartType.C,provNum,formSheetFillEdit.SheetCur.SheetNum,listSheetFieldsChartOrigVals,listSheetFieldsProcOrigVals);						
+				ShowProceduresRefused(Screens.ProcessScreenChart(sheet,ScreenChartType.TP|ScreenChartType.C,provNum,formSheetFillEdit.SheetCur.SheetNum,listSheetFieldsChartOrigVals,listSheetFieldsProcOrigVals));						
 			}
 			_listScreens[gridMain.GetSelectedIndex()]=Screens.CreateScreenFromSheet(sheet,_listScreens[gridMain.GetSelectedIndex()]);
 		}

@@ -110,6 +110,7 @@ namespace OpenPmsDental {
 			//HistList=null;
 			//LoopList=null;
 			InitializeComponent();
+			_apiSigners=SignerL.Open(this);
 			InitializeLayoutManager();
 			Lan.F(this);
 			if(!PrefC.GetBool(PrefName.ShowFeatureMedicalInsurance)) {
@@ -161,7 +162,7 @@ namespace OpenPmsDental {
 			SetTpFeeEditable();
 			_listClaims=_loadData.ListClaims;
 			_procedureCode=ProcedureCodes.GetProcCode(_procedure.CodeNum);
-			if(_procedure.ProcStatus==ProcStat.C && IsLockOffered() && !_procedure.IsLocked) {
+			if(_procedure.ProcStatus==ProcStat.C && PrefC.GetBool(PrefName.ProcLockingIsAllowed) && !_procedure.IsLocked) {
 				butLock.Visible=true;
 			}
 			else {
@@ -1805,7 +1806,7 @@ namespace OpenPmsDental {
 			//If it's already locked, there's simply no way to save the changes made to this control.
 			//If status was just changed to C, then we should show the lock button.
 			if(_procedure.ProcStatus==ProcStat.C) {
-				if(IsLockOffered() && !_procedure.IsLocked) {
+				if(PrefC.GetBool(PrefName.ProcLockingIsAllowed) && !_procedure.IsLocked) {
 					butLock.Visible=true;
 				}
 			}
@@ -2756,7 +2757,12 @@ namespace OpenPmsDental {
 			using FormLogOn formLogOn=new FormLogOn(isSimpleSwitch:true,isSigBox:true);
 			formLogOn.ShowDialog();
 			if(formLogOn.DialogResult==DialogResult.OK) { //if successful
-				if(formLogOn.IsDomainAuthenticated) {
+				if(!SignerL.TryChange(this,_apiSigners,1,_Userod,formLogOn.UserodSimpleSwitch,formLogOn.IsDomainAuthenticated,
+					OpenPmsDentalBusiness.Api.ApiSignerPlace.ProcedureNote,_patient.PatNum,_procedure.ProcNum))
+				{
+					return;
+				}
+				if(formLogOn.IsDomainAuthenticated && !ProceduresArea.IsOn()) {//else the API logged it
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcedureNoteUser,_patient.PatNum,
 						DomainLogin.GetSwitchLogText(Lan.g(this,"Procedure note"),_Userod,formLogOn.UserodSimpleSwitch,isDomainAuthenticated:true),
 						_procedure.ProcNum,DateTime.MinValue);

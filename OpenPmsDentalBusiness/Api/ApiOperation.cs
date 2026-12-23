@@ -23,9 +23,12 @@ namespace OpenPmsDentalBusiness.Api {
 		public Type? TypeResponse { get; }
 		///<summary>The x-permission of the operation (EnumPermType names, comma-separated), or "" when it names none.</summary>
 		public string Permission { get; }
+		///<summary>How many other people than the signed-in user may sign with a request (x-signer): 1 for Openpms-Signer, 2 for Openpms-Signer2 too, 0 for an
+		///operation that takes none (it answers 400 signer_not_taken).</summary>
+		public int Signers { get; }
 
 		public ApiOperation(string operationId,string method,string pathTemplate,string since,bool needsToken,bool takesIdempotencyKey,
-			bool requiresIfMatch,string permission,Type? typeRequest,Type? typeResponse)
+			bool requiresIfMatch,string permission,Type? typeRequest,Type? typeResponse,int signers=0)
 		{
 			OperationId=operationId;
 			Method=method;
@@ -37,6 +40,7 @@ namespace OpenPmsDentalBusiness.Api {
 			TypeRequest=typeRequest;
 			TypeResponse=typeResponse;
 			Permission=permission;
+			Signers=signers;
 		}
 
 		///<summary>The path relative to the base path (no leading '/'), with each {Name} of the template replaced by its value: a number (invariant digits),

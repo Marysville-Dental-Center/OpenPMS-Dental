@@ -1396,7 +1396,9 @@ namespace OpenPmsDental {
 					}
 				}
 				//Open Dental 25.4: billing this claimproc to insurance again clears the procedure's own Do Not Bill to Ins decision (audited).
-				Procedures.ClearNoBillInsForBilledClaimProc(_procedure,_claimProcOld,_claimProc);
+				ProceduresQuestionL.TrySave(this,() => {
+					Procedures.ClearNoBillInsForBilledClaimProc(_procedure,_claimProcOld,_claimProc);
+				});
 				if(isServedSave) {//the API wrote the window's logs and audit entries with the row
 					DialogResult=DialogResult.OK;
 					return;
