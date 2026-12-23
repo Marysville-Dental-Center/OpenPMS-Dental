@@ -296,8 +296,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Only the category, whatever else someone changed: it is read and sent with the read's ETag.</summary>
 		public static void UpdateAutoNoteCategory(long autoNoteNum,long category) {
 			Dictionary<string,long> dictPath=SetupListCalls.Path("AutoNoteNum",autoNoteNum);
-			ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(SetupListOperations.TableAutoNote.Get!) { PathValues=dictPath });
-			SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.UpdateAutoNote) { PathValues=dictPath,IfMatch=apiResponse.ETag,
+			ApiResponse<ApiAutoNote> apiResponse=SetupListCalls.Send<ApiAutoNote>(new ApiCall(ApiOperations.GetAutoNote) { PathValues=dictPath });
+			SetupListCalls.Send<ApiAutoNote>(new ApiCall(ApiOperations.UpdateAutoNote) { PathValues=dictPath,IfMatch=apiResponse.ETag,
 				Body=new JsonObject { ["Category"]=SetupListCalls.ToKey(category) } });
 		}
 
@@ -316,6 +316,15 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			return (importAutoNotesResponse.AutoNotes,importAutoNotesResponse.AutoNoteControls);
 		}
 		#endregion Auto notes
+
+		#region HL7 messages
+		///<summary>The note alone: whatever the HL7 service wrote to the message meanwhile (its status) stays.</summary>
+		public static void SetHL7MsgNote(long hL7MsgNum,string note) {
+			Dictionary<string,long> dictPath=SetupListCalls.Path("HL7MsgNum",hL7MsgNum);
+			string eTag=SetupListCalls.Send<ApiHL7Msg>(new ApiCall(ApiOperations.GetHL7Msg) { PathValues=dictPath }).ETag;
+			SetupListCalls.Send<ApiHL7Msg>(new ApiCall(ApiOperations.SetHL7MsgNote) { PathValues=dictPath,IfMatch=eTag,Body=new SetHL7MsgNoteRequest { Note=note } });
+		}
+		#endregion HL7 messages
 
 		#region Several plain rows at once
 		///<summary>Certifications of one category in their new order: those whose place changes are sent, and take it.</summary>
@@ -342,7 +351,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///each plan's override is a setting of its own.</summary>
 		public static void SetInsPlanPreferences(long fKey,InsPlanPrefFKeyType insPlanPrefFKeyType,List<long> listPlanNums,string? valueString) {
 			foreach(long[] arrayPlanNums in listPlanNums.Distinct().Chunk(PlanNumsMax)) {
-				SetupListCalls.Send<ApiEmpty>(new ApiCall(SetupListOperations.SetInsPlanPreferences) { Body=new JsonObject {
+				SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.SetInsPlanPreferences) { Body=new JsonObject {
 					["PlanNums"]=new JsonArray(arrayPlanNums.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
 					["FKeyType"]=insPlanPrefFKeyType.ToString(),
 					["FKey"]=fKey,

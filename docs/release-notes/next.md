@@ -182,6 +182,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 - XDR setup: a clinic without a location ID of its own is no longer saved with a blank one, and Save no longer puts back IDs changed on another computer.
 - Deleting an auto note no longer deletes the form fields of other auto notes.
+- HL7 messages: saving a note no longer sends a message a second time that the HL7 service sent while its window was open.
 - Cancel in Edit Automation and in Quick Paste Notes now really cancels; new quick paste notes stay where you put them.
 - A renamed patient field keeps its column in the super family list.
 - Closing Appointment Fields no longer undoes what another computer just added or changed.

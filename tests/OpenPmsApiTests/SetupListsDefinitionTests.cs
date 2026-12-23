@@ -10,6 +10,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using B=OpenPmsDentalBusiness;
 
@@ -45,6 +46,18 @@ namespace OpenPmsApi.Tests {
 		}
 
 		#region Definitions
+		[TestMethod]
+		public void HL7Msg_ItsNoteAlone_WithTheETagReadNow_WhateverItsStatusIsMeanwhile() {
+			Documents["/hl7msgs/9"]=new JsonObject { ["HL7MsgNum"]=9,["HL7Status"]="OutSent",["MsgText"]="MSH|",["Note"]="" };
+			Lists.Serve(ApiOperations.SetHL7MsgNote,call => {
+				Documents["/hl7msgs/9"]["Note"]=(string)call.Body["Note"]!;
+				return Documents["/hl7msgs/9"].DeepClone();
+			},x => "/hl7msgs/9");
+			B.HL7Msgs.UpdateNote(9,"Synthetic note");
+			Assert.AreEqual("{\"Note\":\"Synthetic note\"}",_kit.GetBody().ToJsonString());
+			Assert.AreEqual("OutSent",(string)Documents["/hl7msgs/9"]["HL7Status"]!);
+		}
+
 		[TestMethod]
 		public void Insert_IsLastInItsCategory_AndLoggedByTheApi() {
 			Lists.Serve(ApiOperations.CreateDefinition,call => {
@@ -206,7 +219,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private long AddSettings() {
-			return _kit.Rows.Add(SetupListOperations.TableComputerPref,new JsonObject { ["ComputerName"]=COMPUTER,["TaskX"]=900,["TaskY"]=625,["ScanDocResolution"]=150,
+			return _kit.Rows.Add(ApiRowTables.Get(typeof(B.ComputerPref)),new JsonObject { ["ComputerName"]=COMPUTER,["TaskX"]=900,["TaskY"]=625,["ScanDocResolution"]=150,
 				["ScanDocQuality"]=40 });
 		}
 
@@ -222,10 +235,10 @@ namespace OpenPmsApi.Tests {
 			computerPref.Zoom=120;
 			workstationSettingsQueue.Save(computerPref,computerPrefOld);
 			Assert.AreEqual(0,_kit.TakeRequests().Count,"The window that changed it does not wait.");
-			_kit.Rows.ChangeElsewhere(SetupListOperations.TableComputerPref,key,"GraphicsSimple","Simple2D");
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get(typeof(B.ComputerPref)),key,"GraphicsSimple","Simple2D");
 			actionWaiting!();
 			AssertRequests("GET /computerprefs/"+key,"PUT /computerprefs/"+key);
-			JsonObject jsonObjectStored=_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!;
+			JsonObject jsonObjectStored=_kit.Rows.Get(ApiRowTables.Get(typeof(B.ComputerPref)),key)!;
 			Assert.AreEqual(120,(int)jsonObjectStored["Zoom"]!);
 			Assert.AreEqual("Simple2D",(string)jsonObjectStored["GraphicsSimple"]!,"What another computer set stays.");
 			//The next change sends itself alone.
@@ -250,11 +263,11 @@ namespace OpenPmsApi.Tests {
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
 			workstationSettingsQueue.Retry();
 			actionWaiting!();
-			Assert.AreEqual(120,(int)_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!["Zoom"]!);
+			Assert.AreEqual(120,(int)_kit.Rows.Get(ApiRowTables.Get(typeof(B.ComputerPref)),key)!["Zoom"]!);
 			//Refused: said in the log, and it does not come back with the next change.
 			Lists.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","Not permitted.");
 			Lists.Serve(ApiOperations.UpdateComputerPref,x => new JsonObject());
-			Documents["/computerprefs/"+key]=_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!;
+			Documents["/computerprefs/"+key]=_kit.Rows.Get(ApiRowTables.Get(typeof(B.ComputerPref)),key)!;
 			computerPref.GraphicsSimple=B.DrawingMode.Simple2D;
 			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
 			actionWaiting!();
@@ -277,7 +290,7 @@ namespace OpenPmsApi.Tests {
 			actionWaiting!();
 			long key=workstationSettingsQueue.GetComputerPrefNum();
 			AssertRequests("POST /computerprefs","GET /computerprefs/"+key,"PUT /computerprefs/"+key);
-			JsonObject jsonObjectStored=_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!;
+			JsonObject jsonObjectStored=_kit.Rows.Get(ApiRowTables.Get(typeof(B.ComputerPref)),key)!;
 			Assert.AreEqual(COMPUTER,(string)jsonObjectStored["ComputerName"]!);
 			Assert.AreEqual(900,(int)jsonObjectStored["TaskX"]!);
 			Assert.AreEqual(120,(int)jsonObjectStored["Zoom"]!);
@@ -293,11 +306,11 @@ namespace OpenPmsApi.Tests {
 			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
 			B.ComputerPref computerPrefBefore=computerPref.Copy();
 			computerPref.GraphicsSimple=B.DrawingMode.Simple2D;
-			_kit.Rows.ChangeElsewhere(SetupListOperations.TableComputerPref,key,"GraphicsSimple","Simple2D");//as Graphics saved it
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get(typeof(B.ComputerPref)),key,"GraphicsSimple","Simple2D");//as Graphics saved it
 			workstationSettingsQueue.NoteStored(computerPref,computerPrefBefore);
 			actionWaiting!();
 			Assert.AreEqual("{\"Zoom\":120}",_kit.GetBody().ToJsonString());
-			Assert.AreEqual("Simple2D",(string)_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!["GraphicsSimple"]!);
+			Assert.AreEqual("Simple2D",(string)_kit.Rows.Get(ApiRowTables.Get(typeof(B.ComputerPref)),key)!["GraphicsSimple"]!);
 		}
 
 		[TestMethod]
@@ -309,7 +322,7 @@ namespace OpenPmsApi.Tests {
 			computerPref.GraphicsUseDirectX11=B.YN.No;
 			Assert.IsTrue(B.ComputerPrefs.Update(computerPref,computerPrefOld));
 			Assert.AreEqual("{\"GraphicsUseDirectX11\":\"No\"}",_kit.GetBody().ToJsonString());
-			_kit.Rows.DeleteElsewhere(SetupListOperations.TableComputerPref,key);
+			_kit.Rows.DeleteElsewhere(ApiRowTables.Get(typeof(B.ComputerPref)),key);
 			computerPref.GraphicsUseDirectX11=B.YN.Yes;
 			Assert.AreEqual(404,Assert.ThrowsExactly<ApiException>(() => B.ComputerPrefs.Update(computerPref,computerPrefOld)).Status);
 		}

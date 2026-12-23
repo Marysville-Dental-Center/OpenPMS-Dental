@@ -58,8 +58,8 @@ With the area routed:
 
 ## Gaps
 
-In the specification: section 5.4 of the design. In the generated client, for the package that regenerates it: `setInsPlanPreferences`, `getAutoNote` and `getComputer` into `tools/api-client/operations.txt`, `AutoNote` and `ComputerPref`
-into `rows.txt` (the unused columns of `ComputerPref` as not served). Until then `Api/SetupLists/SetupListOperations.cs` describes them by hand, and a test holds the two tables against their classes.
+In the specification: section 5.4 of the design. The generated client has had `setInsPlanPreferences`, `getAutoNote`, `getComputer` and the rows of `AutoNote` and `ComputerPref`
+(its unused columns as not served) since MA-ROUTE-3; a test holds the two tables against their classes.
 
 ## Before the area is switched on
 

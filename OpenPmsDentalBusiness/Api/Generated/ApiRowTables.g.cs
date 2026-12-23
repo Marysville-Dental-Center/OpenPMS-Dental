@@ -14,6 +14,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private static readonly ApiRowEnum _enumApptFieldType=new ApiRowEnum("ApptFieldType",("Text",0),("PickList",1));
 		private static readonly ApiRowEnum _enumApptViewStackBehavior=new ApiRowEnum("ApptViewStackBehavior",("Vertical",0),("Horizontal",1));
 		private static readonly ApiRowEnum _enumDefCat=new ApiRowEnum("DefCat",("AccountColors",0),("AdjTypes",1),("ApptConfirmed",2),("ApptProcsQuickAdd",3),("BillingTypes",4),("ClaimFormats",5),("DunningMessages",6),("FeeSchedNamesOld",7),("MedicalNotes",8),("OperatoriesOld",9),("PaymentTypes",10),("ProcCodeCats",11),("ProgNoteColors",12),("RecallUnschedStatus",13),("ServiceNotes",14),("DiscountTypes",15),("Diagnosis",16),("AppointmentColors",17),("ImageCats",18),("ApptPhoneNotes",19),("TxPriorities",20),("MiscColors",21),("ChartGraphicColors",22),("ContactCategories",23),("LetterMergeCats",24),("BlockoutTypes",25),("ProcButtonCats",26),("CommLogTypes",27),("SupplyCats",28),("PaySplitUnearnedType",29),("Prognosis",30),("ClaimCustomTracking",31),("InsurancePaymentType",32),("TaskPriorities",33),("FeeColors",34),("ProviderSpecialties",35),("ClaimPaymentTracking",36),("AccountQuickCharge",37),("InsuranceVerificationStatus",38),("Regions",39),("ClaimPaymentGroups",40),("AutoNoteCats",41),("WebSchedNewPatApptTypes",42),("ClaimErrorCode",43),("ClinicSpecialty",44),("JobPriorities",45),("CarrierGroupNames",46),("PayPlanCategories",47),("AutoDeposit",48),("InsuranceFilingCodeGroup",49),("TimeCardAdjTypes",50),("WebSchedExistingApptTypes",51),("CertificationCategories",52),("EClipboardImageCapture",53),("TaskCategories",54),("OperatoryTypes",55),("EmployeeTitles",56),("CommLogReferralTypes",57));
+		private static readonly ApiRowEnum _enumDrawingMode=new ApiRowEnum("DrawingMode",("DirectX",0),("Simple2D",1),("OpenGL",2));
 		private static readonly ApiRowEnum _enumEnumImgDeviceType=new ApiRowEnum("EnumImgDeviceType",("TwainRadiograph",0),("XDR",1),("TwainMulti",2));
 		private static readonly ApiRowEnum _enumEnumRequiredProcCodesNeeded=new ApiRowEnum("EnumRequiredProcCodesNeeded",("None",0),("AtLeastOne",1),("All",2));
 		private static readonly ApiRowEnum _enumEnumWaitingRmName=new ApiRowEnum("EnumWaitingRmName",("LastFirst",0),("FirstLastI",1),("First",2));
@@ -21,8 +22,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private static readonly ApiRowEnum _enumImageSmooth=new ApiRowEnum("ImageSmooth",("Off",0),("Low",1),("High",2));
 		private static readonly ApiRowEnum _enumInsPlanPrefFKeyType=new ApiRowEnum("InsPlanPrefFKeyType",("ProcCodeNoBillIns",0));
 		private static readonly ApiRowEnum _enumPlaceOfService=new ApiRowEnum("PlaceOfService",("Office",0),("PatientsHome",1),("InpatHospital",2),("OutpatHospital",3),("SkilledNursFac",4),("CustodialCareFacility",5),("OtherLocation",6),("MobileUnit",7),("School",8),("MilitaryTreatFac",9),("FederalHealthCenter",10),("PublicHealthClinic",11),("RuralHealthClinic",12),("EmergencyRoomHospital",13),("AmbulatorySurgicalCenter",14),("TelehealthOutsideHome",15),("TelehealthInHome",16),("OutreachSiteOrStreet",17));
+		private static readonly ApiRowEnum _enumPlatformOD=new ApiRowEnum("PlatformOD",("Undefined",-1),("Win32S",0),("Win32Windows",1),("Win32NT",2),("WinCE",3),("Unix",4),("MacOSX",6));
 		private static readonly ApiRowEnum _enumQuestionType=new ApiRowEnum("QuestionType",("FreeformText",0),("YesNoUnknown",1));
+		private static readonly ApiRowEnum _enumSearchMode=new ApiRowEnum("SearchMode",("Default",0),("UseSearchButton",1),("RefreshWhileTyping",2));
 		private static readonly ApiRowEnum _enumSignalElementType=new ApiRowEnum("SignalElementType",("User",0),("Extra",1),("Message",2));
+		private static readonly ApiRowEnum _enumYN=new ApiRowEnum("YN",("Unknown",0),("Yes",1),("No",2));
 		#endregion
 
 		private static ApiRowTable[] MakeAll() {
@@ -378,6 +382,16 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					create:new ApiOperation("createCert","POST","/certs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"CertificationSetup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateCert","PUT","/certs/{CertNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"CertificationSetup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteCert","DELETE","/certs/{CertNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"CertificationSetup",typeRequest:null,typeResponse:null)),
+				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.AutoNote),"autonote","/autonotes","AutoNoteNum",new[] {
+					new ApiRowColumn("AutoNoteNum",ApiRowKind.Key,ApiRowUse.None),
+					new ApiRowColumn("AutoNoteName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("MainText",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("Category",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
+				},
+					get:new ApiOperation("getAutoNote","GET","/autonotes/{AutoNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					create:new ApiOperation("createAutoNote","POST","/autonotes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					update:new ApiOperation("updateAutoNote","PUT","/autonotes/{AutoNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					delete:new ApiOperation("deleteAutoNote","DELETE","/autonotes/{AutoNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:null,typeResponse:null)),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.AutoNoteControl),"autonotecontrol","/autonotecontrols","AutoNoteControlNum",new[] {
 					new ApiRowColumn("AutoNoteControlNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("Descript",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
@@ -389,6 +403,47 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					create:new ApiOperation("createAutoNoteControl","POST","/autonotecontrols","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					update:new ApiOperation("updateAutoNoteControl","PUT","/autonotecontrols/{AutoNoteControlNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteAutoNoteControl","DELETE","/autonotecontrols/{AutoNoteControlNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"AutoNoteQuickNoteEdit",typeRequest:null,typeResponse:null)),
+				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ComputerPref),"computerpref","/computerprefs","ComputerPrefNum",new[] {
+					new ApiRowColumn("ComputerPrefNum",ApiRowKind.Key,ApiRowUse.None),
+					new ApiRowColumn("ComputerName",ApiRowKind.Text,ApiRowUse.Create),
+					new ApiRowColumn("GraphicsUseHardware",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("GraphicsSimple",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumDrawingMode),
+					new ApiRowColumn("AtoZpath",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("TaskKeepListHidden",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("TaskDock",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("TaskX",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("TaskY",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("DirectXFormat",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ScanDocSelectSource",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ScanDocShowOptions",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ScanDocDuplex",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ScanDocGrayscale",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ScanDocResolution",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ScanDocQuality",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ClinicNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
+					new ApiRowColumn("ApptViewNum",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
+					new ApiRowColumn("PatSelectSearchMode",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumSearchMode),
+					new ApiRowColumn("NoShowLanguage",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("NoShowDecimal",ApiRowKind.YesNo,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("ComputerOS",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumPlatformOD),
+					new ApiRowColumn("GraphicsUseDirectX11",ApiRowKind.Enum,ApiRowUse.Create|ApiRowUse.Update,apiRowEnum:_enumYN),
+					new ApiRowColumn("Zoom",ApiRowKind.Whole,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("VideoRectangle",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+					new ApiRowColumn("CreditCardTerminalId",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
+				},
+					get:new ApiOperation("getComputerPref","GET","/computerprefs/{ComputerPrefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					create:new ApiOperation("createComputerPref","POST","/computerprefs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					update:new ApiOperation("updateComputerPref","PUT","/computerprefs/{ComputerPrefNum}","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
+					notServed:new Dictionary<string,string> {
+						["SensorType"]="the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them",
+						["SensorBinned"]="the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them",
+						["SensorPort"]="the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them",
+						["SensorExposure"]="the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them",
+						["GraphicsDoubleBuffering"]="the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them",
+						["PreferredPixelFormatNum"]="the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them",
+						["RecentApptView"]="replaced by ApptViewNum; no window changes it",
+						["HelpButtonXAdjustment"]="the help button is gone; no window changes it",
+					}),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.InsPlanPreference),"insplanpreference","/insplanpreferences","InsPlanPrefNum",new[] {
 					new ApiRowColumn("InsPlanPrefNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("PlanNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),

@@ -679,7 +679,7 @@ The eight `reorder` lists share one generic operation; mount slots are ordered i
 - **Editors.** `Api/SetupLists/` has one class for each record saved whole (`AutoCodeEdit`, `ProcButtonEdit`, `RxDefEdit`, `MountDefEdit`, `PatFieldDefEdit`, `HL7DefEdit`). Not routed, it writes each inner row at once, as before; routed, it keeps
   them in memory and saves once. `ProgramLinkSave` collects what a setup window's existing writers write (`Programs`, `ProgramProperties`, `ToolButItems`, `VendorCredentials`) into one `saveProgramLink`; a writer outside a window is a save of its own.
 - **A writer this inventory missed, twice:** the capture window's *Always rotate this slot* changes one `mountitemdef`, and *Add standard templates* inserts whole layouts (`ImagingCapture/Templates/StandardTemplateInstaller.cs`). Both are saves of the layout.
-- **Not routed:** the wiki; an HL7 message's note (`setHL7MsgNote` needs an `If-Match`, and nothing served reads one message); the lease of the predetermination catch-up in `forksetting`, which is no setting; the HL7 Windows service, which
+- **Not routed:** the wiki; the lease of the predetermination catch-up in `forksetting`, which is no setting; the HL7 Windows service, which
   has no session of the API and must never be routed; the old `clinicerx` keys eRx Setup blanks (another area); merges of definitions, allergies and problems that touch `programproperty` or `rxalert` (their areas).
 - **The super family grid's columns** (`displayfield`) are renamed with a patient field by a second write of the program, as `savePatFieldDef` does not say that it does it.
 - **Part of a clinic's settings cannot be taken away:** `RemoveClinicNums` removes all of a clinic's rows of the link. No window asks for less; a writer that would is refused as a mistake.
@@ -768,6 +768,8 @@ do what the entry says) or **Not a bug** (owner, 2026-12-22: "avoid fixing bugs 
 20. **The same in Edit Patient Field**: after "List cannot be blank." and Cancel, the typed name stays in the list, and Up or Down writes it without renaming the patients' values. **Fixed.**
 21. **A revert to a revision that cannot be read drops the list first.** **Fixed**: the revision is read before anything changes.
 22. `PatFieldPickItems.GetPatFieldPickItemForApi` and `DeleteForPatFieldDef` went on to the database after the Middle Tier call (no `return`). **Fixed.**
+23. `F/FormHL7MsgEdit.cs:40`: the message window edits the note alone and wrote the whole row: a message the HL7 service sent while the window was open went back to pending, and was sent again.
+    **Fixed**: the note alone (`HL7Msgs.UpdateNote`), directly and through `setHL7MsgNote`.
 
 All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16's signal, 17) are in the program; the API reproduces the program as it is now and adds those.
 

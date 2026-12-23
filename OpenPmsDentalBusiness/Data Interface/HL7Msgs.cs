@@ -108,6 +108,26 @@ namespace OpenPmsDentalBusiness{
 			Crud.HL7MsgCrud.Update(hL7Msg);
 		}
 
+		///<summary>The note alone, as the message window edits it: the HL7 service may have sent the message meanwhile, and writing the whole row would set it
+		///back to pending and send it again.</summary>
+		public static void UpdateNote(long hL7MsgNum,string note) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),hL7MsgNum,note);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.SetHL7MsgNote(hL7MsgNum,note);
+				return;
+			}
+			HL7Msg hL7MsgOld=GetOne(hL7MsgNum);//as it is now: only the note differs, so only the note is written
+			if(hL7MsgOld==null) {
+				return;
+			}
+			HL7Msg hL7Msg=hL7MsgOld.Copy();
+			hL7Msg.Note=note;
+			Crud.HL7MsgCrud.Update(hL7Msg,hL7MsgOld);
+		}
+
 		///<summary>This is only used when using eCW tight or full to determine whether the Finish&amp;Send button should say Revise instead in FormApptEdit.  Finds hl7msg entries with matching AptNum and HL7Status of OutSent or OutPending.  If any exist, this returns true, otherwise false.</summary>
 		public static bool MessageWasSent(long aptNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

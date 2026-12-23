@@ -36,8 +36,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(!SetupSaveL.TrySave(() => HL7Msgs.UpdateNote(HL7MsgCur.HL7MsgNum,textNote.Text))) {
+				return;
+			}
 			HL7MsgCur.Note=textNote.Text;
-			HL7Msgs.Update(HL7MsgCur);
 			DialogResult=DialogResult.OK;
 		}
 

@@ -86,7 +86,7 @@ namespace OpenPmsDentalBusiness {
 				return autoNote.AutoNoteNum;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
-				return Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.SetupLists.SetupListOperations.TableAutoNote).Insert(autoNote);
+				return Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.Rows.ApiRowTables.Get(typeof(AutoNote))).Insert(autoNote);
 			}
 			return Crud.AutoNoteCrud.Insert(autoNote);
 		}
@@ -118,7 +118,7 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
-				Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.SetupLists.SetupListOperations.TableAutoNote).Update(autoNote,autoNoteOld);
+				Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.Rows.ApiRowTables.Get(typeof(AutoNote))).Update(autoNote,autoNoteOld);
 				return;
 			}
 			Crud.AutoNoteCrud.Update(autoNote);
@@ -153,7 +153,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
 				//The API deletes the note's procedure codes and the sheet fields that name it too.
-				Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.SetupLists.SetupListOperations.TableAutoNote).Delete(new AutoNote { AutoNoteNum=autoNoteNum });
+				Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.Rows.ApiRowTables.Get(typeof(AutoNote))).Delete(new AutoNote { AutoNoteNum=autoNoteNum });
 				return;
 			}
 			string command="DELETE FROM autonote "

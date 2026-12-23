@@ -24,7 +24,7 @@ namespace OpenPmsApi.Tests {
 
 		public SetupListsKit() {
 			Server=ApiTestKit.StartServer();
-			Rows=new FakeRowsApi(ApiRowTables.All.Append(SetupListOperations.TableAutoNote).Append(SetupListOperations.TableComputerPref).ToArray());
+			Rows=new FakeRowsApi(ApiRowTables.All.ToArray());
 			Lists=new FakeSetupListsApi();
 			Server.Rows=Rows;
 			Server.SetupLists=Lists;
@@ -77,7 +77,7 @@ namespace OpenPmsApi.Tests {
 		private void Walk<T>(T row,Func<T,long> funcInsert,Func<T,long> funcGetKey,Action<T> actionChange,Action<T,T> actionUpdate,Action<T> actionDelete,string columnChanged)
 			where T:B.TableBase,new()
 		{
-			ApiRowTable apiRowTable=ApiRowTables.All.FirstOrDefault(x => x.TypeRow==typeof(T))??SetupListOperations.TableAutoNote;
+			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(T));
 			string name=typeof(T).Name;
 			long key=funcInsert(row);
 			Assert.AreEqual(key,funcGetKey(row),name+": the new key is put into the row.");
@@ -201,7 +201,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void InsPlanPreferences_OneRequestForManyPlans_ValueOrNull() {
-			_kit.Lists.Serve(SetupListOperations.SetInsPlanPreferences,x => null);
+			_kit.Lists.Serve(ApiOperations.SetInsPlanPreferences,x => null);
 			B.InsPlanPreferences.UpsertMany(77,B.InsPlanPrefFKeyType.ProcCodeNoBillIns,new List<long> { 1,2,2 },"1");
 			Assert.AreEqual("{\"PlanNums\":[1,2],\"FKeyType\":\"ProcCodeNoBillIns\",\"FKey\":77,\"ValueString\":\"1\"}",_kit.GetBody().ToJsonString());
 			B.InsPlanPreferences.DeleteMany(77,B.InsPlanPrefFKeyType.ProcCodeNoBillIns,new List<long> { 1 });
@@ -221,10 +221,10 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void AutoNote_Moved_SendsItsCategoryAlone_WhateverElseSomeoneChanged() {
-			long key=_kit.Rows.Add(SetupListOperations.TableAutoNote,new JsonObject { ["AutoNoteName"]="Crown",["MainText"]="Changed elsewhere",["Category"]=3 });
+			long key=_kit.Rows.Add(ApiRowTables.Get(typeof(B.AutoNote)),new JsonObject { ["AutoNoteName"]="Crown",["MainText"]="Changed elsewhere",["Category"]=3 });
 			B.AutoNotes.UpdateCategory(key,0);
 			Assert.AreEqual("{\"Category\":null}",_kit.GetBody().ToJsonString());
-			Assert.AreEqual("Changed elsewhere",(string)_kit.Rows.Get(SetupListOperations.TableAutoNote,key)!["MainText"]!);
+			Assert.AreEqual("Changed elsewhere",(string)_kit.Rows.Get(ApiRowTables.Get(typeof(B.AutoNote)),key)!["MainText"]!);
 		}
 
 		[TestMethod]
@@ -238,7 +238,7 @@ namespace OpenPmsApi.Tests {
 			B.AutoNote autoNoteOld=SetupListsKit.Copy(autoNote);
 			autoNote.MainText="Prep and seat";
 			B.AutoNotes.SaveWithProcCodes(autoNote,autoNoteOld,"D2740","D2740");//as loaded: nothing of them to save
-			Assert.AreEqual("Prep and seat",(string)_kit.Rows.Get(SetupListOperations.TableAutoNote,autoNote.AutoNoteNum)!["MainText"]!);
+			Assert.AreEqual("Prep and seat",(string)_kit.Rows.Get(ApiRowTables.Get(typeof(B.AutoNote)),autoNote.AutoNoteNum)!["MainText"]!);
 		}
 
 		[TestMethod]
@@ -293,7 +293,7 @@ namespace OpenPmsApi.Tests {
 				{ typeof(B.ComputerPref),new[] { "SensorType","SensorBinned","SensorPort","SensorExposure","GraphicsDoubleBuffering","PreferredPixelFormatNum","RecentApptView",
 					"HelpButtonXAdjustment" } },
 			};
-			foreach(ApiRowTable apiRowTable in new[] { SetupListOperations.TableAutoNote,SetupListOperations.TableComputerPref }) {
+			foreach(ApiRowTable apiRowTable in new[] { ApiRowTables.Get(typeof(B.AutoNote)),ApiRowTables.Get(typeof(B.ComputerPref)) }) {
 				CollectionAssert.AreEquivalent(ApiRowTable.GetDbFields(apiRowTable.TypeRow).Select(x => x.Name).Except(dictNotServed[apiRowTable.TypeRow]).ToList(),
 					apiRowTable.Fields.Select(x => x.Column.Name).ToList(),apiRowTable.TableName);
 				foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => x.Column.ApiRowEnum!=null)) {

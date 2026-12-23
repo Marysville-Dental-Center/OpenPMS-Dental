@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 
 		///<summary>With its printers.</summary>
 		public static void DeleteComputer(long computerNum) {
-			SetupListCalls.Delete(SetupListOperations.GetComputer,ApiOperations.DeleteComputer,"ComputerNum",computerNum);
+			SetupListCalls.Delete(ApiOperations.GetComputer,ApiOperations.DeleteComputer,"ComputerNum",computerNum);
 		}
 		#endregion The workstation
 
@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#region Settings (computerpref)
 		///<summary>Adds the workstation's settings, or gets those it has: the columns of computerPref are then what is stored.</summary>
 		public static void CreateSettings(ComputerPref computerPref) {
-			ApiRowTable apiRowTable=SetupListOperations.TableComputerPref;
+			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(ComputerPref));
 			ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.CreateComputerPref) {
 				Body=GetColumns(computerPref,null,ApiRowUse.Create),IsBackground=true });
 			TableBase rowStored=ApiRowValues.FromJson(apiRowTable,apiResponse.Value!,ApiOperations.CreateComputerPref.OperationId);
@@ -87,7 +87,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		}
 
 		private static JsonObject GetColumns(ComputerPref computerPref,ComputerPref? computerPrefOld,ApiRowUse apiRowUse) {
-			ApiRowTable apiRowTable=SetupListOperations.TableComputerPref;
+			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(ComputerPref));
 			JsonObject jsonObjectNew=ApiRowValues.ToJson(apiRowTable,computerPref);
 			JsonObject? jsonObjectOld=computerPrefOld==null ? null : ApiRowValues.ToJson(apiRowTable,computerPrefOld);
 			JsonObject jsonObject=new JsonObject();
@@ -145,7 +145,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			lock(_lock) {
 				_computerPrefStored??=computerPrefOld.Copy();
 				_computerPrefStored.ComputerPrefNum=computerPref.ComputerPrefNum;
-				foreach(ApiRowField apiRowField in SetupListOperations.TableComputerPref.Fields) {
+				foreach(ApiRowField apiRowField in ApiRowTables.Get(typeof(ComputerPref)).Fields) {
 					object? value=apiRowField.GetValue(computerPref);
 					if(Equals(value,apiRowField.GetValue(computerPrefOld))) {
 						continue;

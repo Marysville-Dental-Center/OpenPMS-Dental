@@ -31,7 +31,7 @@ M-A	hl7def	2	2
 M-A	hl7deffield	2	1
 M-A	hl7defmessage	2	1
 M-A	hl7defsegment	2	1
-M-A	hl7msg	2	2
+M-A	hl7msg	3	2
 M-A	hl7procattach	3	0
 M-A	imageadjustpreset	3	0
 M-A	imagingdevice	2	1

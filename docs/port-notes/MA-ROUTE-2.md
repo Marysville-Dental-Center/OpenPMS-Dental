@@ -64,11 +64,11 @@ when routed: `saveProgramLink` stores both. The preferences of CareCredit, Trans
 
 ## Not routed, and why
 
-Section 7.1 of the design: the wiki, an HL7 message's note, the predetermination catch-up's lease, the HL7 Windows service.
+Section 7.1 of the design: the wiki (it goes, [wiki-removal.md](../specs/wiki-removal.md)), the predetermination catch-up's lease, the HL7 Windows service.
 
 ## Gaps in the specification or the service
 
-- `getHL7Msg` is missing, so `setHL7MsgNote` has no `ETag` to send.
+- `getHL7Msg` was missing; served at b6429d1, and an HL7 message's note is routed (MA-ROUTE-3).
 - `savePatFieldDef` does not say whether it renames the super family grid's columns (`displayfield`); the program does it in a second write.
 - The Setup lines of the security log for program links are not said to be written by `saveProgramLink`; the program writes them.
 - Which `ETag` the deletes of a record with inner rows take is not said; the program sends that of its `Whole` read.

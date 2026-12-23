@@ -34,7 +34,17 @@ DictCustom
 LanguageForeign
 CertEmployee
 Cert
+AutoNote
 AutoNoteControl
+ComputerPref
+ComputerPref.SensorType the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them
+ComputerPref.SensorBinned the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them
+ComputerPref.SensorPort the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them
+ComputerPref.SensorExposure the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them
+ComputerPref.GraphicsDoubleBuffering the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them
+ComputerPref.PreferredPixelFormatNum the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them
+ComputerPref.RecentApptView replaced by ApptViewNum; no window changes it
+ComputerPref.HelpButtonXAdjustment the help button is gone; no window changes it
 InsPlanPreference
 PharmClinic
 ProcApptColor

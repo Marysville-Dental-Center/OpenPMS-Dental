@@ -98,6 +98,10 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(ApiRows.Update(row,row),what);
 				Assert.AreEqual(0,TakeRequests().Count,what+": nothing changed, nothing is asked or sent.");
 			}
+			if(apiRowTable.Delete==null) {
+				Assert.AreEqual(typeof(B.ComputerPref),typeof(T),"The one table no one deletes from.");
+				return;
+			}
 			ApiRows.Delete(row);
 			Assert.IsNull(Fake.Get(apiRowTable,key),name);
 			TakeRequests();
