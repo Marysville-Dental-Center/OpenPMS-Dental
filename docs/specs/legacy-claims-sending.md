@@ -1,10 +1,23 @@
 # Legacy Open Dental claims: sending only (LEGACY-SEND)
 
-Status (2026-12-22): design, not built. The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
-([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md); it changes [claims-move-program.md](claims-move-program.md),
-which describes what the released program does.
+Status (2026-12-22): **full design, not built.** The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
+([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md), section 3; it changes
+[claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day; those of
+section 12 are open.
 
-## 1. The rule
+Read from the program's code at `16e1bd658`, the specification at `b6429d1` and the service's code at `363547e`. File names in the text are short; the folders:
+
+| Short name | Folder |
+|---|---|
+| `Eclaims.cs`, `Canadian.cs`, `CanadianOutput.cs`, `ClaimConnect.cs`, `WebMD.cs` and the other connections, `x270Controller.cs`, `x837Controller.cs`, `OpenPmsApi*.cs` | `OpenPmsDentalBusiness/Eclaims/` |
+| `Etranss.cs`, `Claims.cs`, `Clearinghouses.cs`, `PredetPreAuths.cs` | `OpenPmsDentalBusiness/Data Interface/` |
+| `ApiClaims.cs` | `OpenPmsDentalBusiness/Api/` |
+| `Claims*Routed*.cs`, `ClaimsLegacySetting.cs`, `ClaimsNextInsurance.cs` | `OpenPmsDentalBusiness/Logic/` |
+| `X837_5010.cs`, `X837_4010.cs`, `X270.cs` | `OpenPmsDentalBusiness/X12/` |
+| `Form*.cs`; `ClaimL.cs` | `OpenPmsDental/Forms/`; `OpenPmsDental/Logic/` |
+| `*.rs` | the service's repository (`crates/...`) |
+
+## 1. The rule (decided)
 
 | | Setting off | Setting on |
 |---|---|---|
@@ -12,33 +25,536 @@ which describes what the released program does.
 | Making, editing and deleting claims, estimates, payments, tracking, holds | the API | the API (today: the program) |
 | Procedures, appointments, treatment plans, insurance setup | the API, once moved | the API, once moved |
 
-`claim`, `claimproc` and the rest of the area then have one writer at every practice.
+`claim`, `claimproc` and the rest of the area then have one writer at every practice: the program talks to the payer, the API writes. Nothing changes at a practice with the
+setting off.
 
-## 2. A send through an old connection: two calls
+**The two calls (decided).** A claim must never go out twice by itself, also when the program or the computer stops between the payer having it and the API knowing. So the
+program asks first:
 
-A claim must never be sent twice by itself, also when the program or the computer stops between the payer having it and the API knowing. So the program does not send and then tell; it asks first (proposed by the
-API's session, 2026-12-22):
+1. **Begin.** The API checks, gives the numbers, writes the `etrans` rows and marks the claims as being sent. A refusal sends nothing.
+2. The program builds the file and sends it through its connection.
+3. **Result.** Sent, not sent with the reason, or unknown. With no result the claim is "being sent, unknown", which a person settles. It is never sent again by itself.
 
-1. **Begin.** The API checks what its own sending checks (the claim's data, attachments, a seat hold, already sent or being sent), gives the batch number (`clearinghouse.LastBatchNumber` has one writer too),
-   writes the `etrans` rows and marks the claims as being sent. A refusal sends nothing.
-2. The program builds and sends the file through its connection.
-3. **Result.** Sent, or refused with the reason: the claim becomes Sent, or goes back to Waiting to Send. With no result it stays "being sent, unknown", which a person settles. It is never sent again by itself.
+**One correction to the first draft.** It said Begin checks what the API's own sending checks, "the claim's data" included. The API can check only the data of the formats
+it builds: its validation refuses any clearinghouse that is not the OpenPMS API connection, and any format but the 5010 (`claims/x837/validate.rs`, `check` and
+`missing_data`). So the checks of a connection's own format stay in the program and run before Begin, as today (`Eclaims.GetMissingData`, Eclaims.cs:284-363; XConnect;
+EDS); Begin checks everything that does not depend on the connection (section 6.2).
 
-Reports, acknowledgments and ERAs are fetched by the program and handed to the API as text, which files them; an ERA through the import that exists, its payments entered as with the setting off.
+## 2. How a claim is sent today with the setting on
 
-## 3. Order, and what guards it
+### 2.1 The paths
 
-1. The API answers the claims operations with the setting on, all but its own sending. The program routes the claims area whatever the setting; only sending asks it.
-2. **Neither side may be ahead of the other.** The program's release adds a second row to `forksetting` in its schema step (`ClaimsLegacySendingOnly` = `1`). With the setting on, the API refuses the claims
-   operations as today, and does not offer the features that write `claimproc`, until it reads that row. The version guard stops a computer on an earlier release.
-3. **Before the first group that writes estimates** (procedures, appointments and treatment plans, [api-migration.md](api-migration.md)): without 1 and 2 a practice with the setting on would have two writers of `claimproc`.
+| Path | Where | What it checks right before |
+|---|---|---|
+| Send Claims, E-Claims (and a clearinghouse from its menu) | FormClaimsSend.cs:740-891 -> `ClaimL.SendClaimSendQueueItems` (ClaimL.cs:1040-1124) -> `Eclaims.SendBatch` | validation of the selection (FormClaimsSend.cs:928-1002), XConnect and EDS, then one clinic, clearinghouse, MedType, `NoSendElect` (ClaimL.cs:1045-1102). **Not** the claim's status now |
+| Edit Claim, Send and Resend | FormClaimEdit.cs:3157, 3443 -> `SendClaim` (3254-3378) -> `Eclaims.SendBatch` (3371) or `SendClaimCanadian` (3361) | the window saved first (3279); held in process (3258); `NoSendElect` (3289-3297); missing data; ClaimConnect's validation (3322-3358) |
+| Edit Claim, Send Now after a failed delivery | FormClaimEdit.Delivery.cs:131-146 | the same `SendClaim` |
+| The next insurance's claims, "Send ... now" | `ClaimL.PromptForPrimaryOrSecondaryClaim` (ClaimL.cs:883-998), after a send, a print, a payment or an ERA | XConnect and EDS filters (954-956), then `SendClaimSendQueueItems` |
+| Predeterminations the program sends by itself | `PredetPreAuths.Send` (PredetPreAuths.cs:209-251), from the Treatment Plan module and its catch-up | status `W` (215), an 837 format, missing data (234) |
+| A preauthorization made in the Treatment Plan or the Chart by hand | waits in Send Claims, or Edit Claim's Send | as above |
+| Printing | Send Claims (FormClaimsSend.cs:643), Claim Print (FormClaimPrint.cs:4985), Edit Claim (FormClaimEdit.cs:3147), the next insurance's print (ClaimL.cs:994), a mailing (OpenPmsApiClaimsToSend.Mail.cs:281) | none |
+| Retry of a failed delivery (the OpenPMS API connection) | OpenPmsApiClaimsToSend.Retry.cs:192-240 | the API's own |
+| Canada: claim, predetermination, COB | only Edit Claim: `Eclaims.SendBatch` refuses the Canadian format (Eclaims.cs:60-63) | `Canadian.SendClaim`, section 2.4 |
+| Canada: reversal, attachments | FormClaimEdit.cs:3482-3519, 3175-3210 | section 2.4 |
 
-Nothing changes at a practice with the setting off.
+### 2.2 What a batch writes, in order (every format but Canada's and RAMQ)
 
-## 4. To work out before building
+| # | Write | Where |
+|---|---|---|
+| 1 | Edit Claim only: the whole claim as the window holds it, also the correction type and the dates resent, before anything is sent | FormClaimEdit.cs:3274-3279, 3452-3461 |
+| 2 | `clearinghouse.LastBatchNumber` + 1 (999 wraps to 1), read and then written; kept also when nothing is sent | Eclaims.cs:78; Clearinghouses.cs:109-140 |
+| 3 | While the 837 is written: the whole claim, when its fee differs from the sum of its rows | X837_5010.cs:670-672; X837_4010.cs:661-663 |
+| 4 | The file in the export folder and its copy in `archive` | x837Controller.cs:136-154 |
+| 5 | **The payer's or the vendor's program gets it** (the table below) | Eclaims.cs:105-214 |
+| 6 | One `etransmessagetext` (the 837; the word "Sent" for Renaissance and Dutch) | Eclaims.cs:230-232 |
+| 7 | Per claim: `claim` `S`, `DateSent` the server's date, `DateSentOrig` the first time, unless the claim is `R` or `I` | Etranss.cs:499-503; Claims.cs:537-548 |
+| 8 | Per claim: an `etrans` (`ClaimSent` or `Claim_Ren`, both carriers, batch number, user), then its message text number | Etranss.cs:497-505; Eclaims.cs:249-250 |
+| 9 | The OpenPMS API connection only: the 999 imported (section 3) | Eclaims.cs:255-258 |
+| 10 | The claim received as no payment, when the practice does that, with its rows, a log line and the next insurance's estimates | Claims.cs:1911-1970 |
+| 11 | Security log `ClaimSend` per claim: "Claim sent from Claims Send Window." or "... Claim Edit Window." | FormClaimsSend.cs:873; FormClaimEdit.cs:3376 |
 
-- **Canada's CDAnet:** the answer to a send can carry the payment, so the send writes `claimproc` in the same step. Result takes the response and the API posts it.
-- **Connections that write to the claim before a send** (attachment numbers of ClaimConnect and the like): each listed, and put into Begin or a call of its own.
-- **The API's jobs with the setting on:** claims are created by its job; its sending job never takes these claims, and its hold after a failed electronic try does not apply. Send Claims stays where a person sends.
-- Resends, printed claims and undoing a send, each through the same two calls or named as an exception.
-- **Changing the setting** only while nothing is being sent (`claims_in_flight`, as today).
+Everything after step 5 can be lost while the payer has the claim. A send writes nothing to `claimtracking`, and to `claimproc` only in step 10. Edit Claim then brings the
+blue book's rows up to date (FormClaimEdit.cs:4576), sent or not.
+
+**RAMQ is the other way round:** the claims are marked sent and their `etrans` written first, then the XML is made (Ramq.cs:26-31, 157-164), then a zip (170-187), and
+nothing uploads it (211-217).
+
+### 2.3 Connection by connection: what "sent" is worth
+
+"Before" and "after" say on which side of the hand-over a failure can fall. After it, today's program calls the claims unsent although the receiver may have them.
+
+| Connection | Hand-over | Failure told as "not sent" although it is after the hand-over |
+|---|---|---|
+| None, Renaissance's program, PostnTrack (`AttemptLaunch`, Eclaims.cs:263) | a file; the user's program started if there is one | none: always "sent" once the file is there |
+| ClaimConnect (ClaimConnect.cs:43-238) | HTTPS upload, answer with a status | the answer lost or late (187), longer than 300 characters (196), a parameter it does not know (215), the uploaded file or its folder not deletable (229-230) |
+| WebMD (WebMD.cs:20-118) | its program uploads the folder; the exit code is not read | a cancel or an error while cleaning up after the program ended (76-102) |
+| MercuryDE (MercuryDE.cs:119-155), DentiCal (DentiCal.cs:131-171) | SFTP: temporary name, then rename; **every** file in the folder goes | a cancel or an error after the rename (MercuryDE.cs:146-153, DentiCal.cs:167-168) |
+| Emdeon Medical (EmdeonMedical.cs:20-65) | SOAP, answer with a code | the answer lost (44) |
+| EDS, EDS Medical (EDS.cs:95-140, EdsMedical.cs:32) | HTTPS, answer in XML | the answer lost or unreadable (122-128) |
+| RECS, Inmediata, AOS, ClaimX (Eclaims.cs:126-157) | a file; their program started | none: "sent" also when their program does not start, with a message |
+| Lantek, VyneDental (Eclaims.cs:194-205) | a file; their program started | their program does not start: "not sent", and the file stays |
+| NHS (NHS.cs:26-31) | a file | none |
+| OpenPMS API (OpenPmsApiClearinghouse.cs:148-163) | `submitClearinghouseBatch`, keyed by batch number and content | the answer lost; the same key gives the first answer again |
+| Canada (`Canadian.PassToIca`, Canadian.cs:1568-1767) | a file the CDA service picks up; the answer in a file within 120 seconds | no answer in time (1663-1674), an unreadable one (1677-1682, 1762-1764) |
+
+What the outside programs do with a file, whether a vendor drops a batch it already has, and what WebMD's exit codes mean cannot be found out from the code.
+
+**Writes to the claim before a send.** Attachments sent to DentalXChange or EDS put the attachment ID, the narrative, the flags and the `claimattach` rows on the claim, as
+separate acts of the user before the send: FormClaimAttachment.cs:712, 735, 749, 853; FormClaimAttachPasteDXC.cs:257, 353; FormClaimAttachSnipDXC.cs:330, 412;
+FormImagePickerDXC.cs:206, 393; FormClaimAttachHistory.cs:61, 272; Edit Claim's flags after its validation, FormClaimEdit.cs:4509, 4523, 4532. All write the whole claim
+row. ClaimConnect's validation takes a batch number and writes an `etrans` with its text (ClaimConnect.cs:369-432, 831-848); XConnect's writes two (1410-1438). Neither
+happens inside `Eclaims.SendBatch`.
+
+### 2.4 Canada (CDAnet)
+
+`Canadian.SendClaim` (Canadian.cs:47-1126), one claim, waiting on the UI thread:
+
+| # | Write | Line |
+|---|---|---|
+| 1 | The request's `etrans` with the next `OfficeSequenceNumber` (highest in the table + 1) and carrier counters; before most of the checks | 88-159, 1130-1141; Etranss.cs:352-427 |
+| 2 | The message handed to the CDA service, the answer awaited | 889 |
+| 3 | An answer: the claim `S` with its dates, whatever the answer says, a rejection (`R`) too. An error: `etrans.Note` "failed", an `AckError` row, the claim as it was | 901-921 |
+| 4 | An answer inside the answer, for the same carrier: posted first | 930-960 |
+| 5 | The answer's `etrans` and text, the request's text and link | 961-965 |
+| 6 | **An EOB (type 21) or predetermination EOB (23), when benefits are assigned and the clearinghouse takes EOBs: the payment posted** (section 7), log `InsPayCreate` | 969-982 |
+| 7 | `CanadaTransRefNum` from the answer, unless rejected; the whole claim | 983-998 |
+| 8 | Printed. After an EOB with a second plan: the secondary claim made, then sent (this same method again), or printed, or answered from the embedded message | 999-1125 |
+
+`CanadianOutput`: a reversal (554-737; then Edit Claim clears `CanadaTransRefNum`, FormClaimEdit.cs:3511-3516), attachments (27-208), eligibility (212-497), payment and
+summary reconciliations (to 983) and the request for outstanding transactions (1050-1319) each write a request row with its sequence number, the answer's row, both texts
+and the link. Only the last one writes to a claim: section 3.
+
+## 3. How reports and ERAs come in today with the setting on
+
+| Path | Where |
+|---|---|
+| By hand: Send Claims, Reports (Get Reports) | FormClaimReports.cs:59-139 -> `Clearinghouses.RetrieveAndImport` (Clearinghouses.cs:827-876) |
+| Each time Send Claims opens: the report folder is imported, nothing fetched (not with random keys and clinics) | FormClaimsSend.cs:108-115 -> FormClaimReports.cs:43-57 |
+| Automatic, on the report computer: every interval or at a set time | FormOpenDentalThreads.cs:238-272 -> `RetrieveReportsAutomatic` (Clearinghouses.cs:488-630) |
+| Canada, automatic: outstanding transactions of each office number | Clearinghouses.cs:594-618 -> `CanadianOutput.GetOutstandingForDefault` |
+| Canada, by hand: Send Claims, Outstanding, Payment and Summary Reconciliation | FormCanadaOutstandingTransactions.cs:82, FormCanadaPaymentReconciliation.cs:80, FormCanadaSummaryReconciliation.cs:85-99 |
+| The OpenPMS API connection's reports, when the API does not import them itself | OpenPmsApiClearinghouse.cs:175-250 |
+
+A connection writes what it fetched as files into the report folder; `ImportReportFiles` (Clearinghouses.cs:750-824) moves each into `Archive_<year>` and gives its text to
+`Etranss.ProcessIncomingReport` (Etranss.cs:542-767), which writes:
+
+| Report | Writes |
+|---|---|
+| Any | an `etransmessagetext`, then an `etrans` of its type, dated by the file's creation time |
+| TA1 (551), text or unknown X12 (758, 763) | nothing more |
+| 997, 999 (557-628) | `AckCode` and `AckEtransNum` of the batch's `etrans` (same clearinghouse and batch number, 14 days back, none yet); partly accepted: by `TransSetNum` |
+| 277 (629-680) | the same per claim found, over an earlier one; `claim.OrigRefNum` when empty ([payer's claim number](payer-claim-number.md)) |
+| ERA 835 (682-756) | an `etrans` per transaction, `etrans835attach` for the claims found, `AckCode` `A` on their sends; then **posted at once** when the carriers' or the practice's ERA setting is fully automatic (771-790, 819-879): `claimproc`, `claim`, `claimpayment`, a deposit, `etrans835`, logs |
+
+Canada's outstanding transactions are fetched one at a time, and each item leaves the carrier's mailbox when it is fetched. For the claim it belongs to: `A` receives it,
+`H`, `B`, `C`, `N` set it `S`, an EOB is posted (CanadianOutput.cs:1213-1303).
+
+## 4. Resend, undo, print, "sent" by hand, corrections, holds
+
+| Case | Today with the setting on | After |
+|---|---|---|
+| **Resend** (Edit Claim) | sets the correction type or the dates and saves, then sends (FormClaimEdit.cs:3443-3465) | the window saves without the dates; Begin with `IsResend`; the dates are written with Result |
+| **Send on a claim already `S`** | sends it again without asking | refused, `already_sent`, as with the setting off, but for a claim whose last answer was a rejection or whose send was reversed (Canada) |
+| **Replacement or void** | the correction type picks CLM05-3 (X837_5010.cs:655-664), the payer's number goes with it | `AsReplacement` in Begin, or as the claim is saved; the API writes it before the file is built |
+| **Undo** (Send Claims' history) | the claim to `W` whatever it was; the `etrans` stays (Etranss.cs:447-469) | **undoClaimSends**, as with the setting off; refused while the claim is being sent or unknown |
+| **Printed** | `SetClaimSentOrPrinted` with `ClaimPrinted` | **markClaimsPrinted** as it is: no two calls. The paper is in the user's hand, and a missing mark leaves the claim waiting, which staff see |
+| **Printed because the payer's answer says so** (Canada, `M`) | inside the send (Canadian.cs:911-913) | after Result, else the print would be refused as "being sent" |
+| **"Sent" picked in Claim Status** | the window's save, no `etrans` | **saveClaimEdit**, as with the setting off; refused while being sent |
+| **Seat hold** ([seat-date-claims.md](seat-date-claims.md)) | not there: the program's own New Claim makes none | shows at every practice. Begin refuses a waiting claim (`claim_seat_held`). **Released, it goes to Waiting to Send and stays there: a person sends it** |
+
+## 5. What an operation covers already, and what it does not
+
+| Write | Operation | Limit with the setting on |
+|---|---|---|
+| Making, editing, deleting, splitting, paying, tracking claims; estimates | those of [claims-move-program.md](claims-move-program.md), section 4 | `409 claims_owned_by_program` today; to be answered |
+| Attachment ID, flags, narrative, attachments (section 2.3) | **saveClaimEdit** (`ClaimUpdate` has `AttachedFlags`, `AttachmentID`, `Narrative`; `claimattach` with `ImageReferenceId`) | send only these fields, with If-Match, never the whole claim. A failure after the vendor took the files must show the attachment ID |
+| Batch number, `etrans`, message text, claim sent | **sendClaims**, **resendClaim** | the API's own sending: stays refused, with a new code `claims_sent_by_program` |
+| The checks | **validateClaims** | answers "the program sends it" for every other connection; the program keeps its own checks |
+| Marked sent outside | **markClaimSent** | no batch number and no text; not used for this |
+| Undo, print | **undoClaimSends**, **markClaimsPrinted** | to be answered |
+| Eligibility | **requestEligibility** | sends only through the API's own clearinghouse, whatever the practice's default for eligibility is |
+| Reports, ERAs | the jobs `ReportImport`, `EraPosting` | only the API clearinghouse's own; no operation takes a text |
+| Canada: numbers, answers, EOB, reversal, secondary | none | new |
+| Rows of a validation (ClaimConnect, XConnect) | none | new |
+
+## 6. The new operations
+
+Names in the specification's style; all in the feature **`ClaimsLegacySending`** on `/claims`, all with `Idempotency-Key` (every `POST`), all refused with `409
+claims_sent_by_api` while the setting is off.
+
+| Operation | Path | Permission |
+|---|---|---|
+| **beginLegacyClaimSend** | `POST /claims/LegacySends` | `ClaimSend` |
+| **finishLegacyClaimSend** | `POST /claims/LegacySends/{LegacySendNum}/Finish` | `ClaimSend` |
+| **listLegacyClaimSends**, **getLegacyClaimSend** | `GET /claims/LegacySends` (`State`, `ClaimNum`), `GET .../{LegacySendNum}` | `ClaimSend` or `ClaimView` |
+| **settleLegacyClaimSend** | `POST /claims/LegacySends/{LegacySendNum}/Settle` | `ClaimSend` |
+| **beginLegacyRequest**, **finishLegacyRequest** | `POST /etranss/LegacyRequests`, `.../{LegacyRequestNum}/Finish` | by kind, section 6.6 |
+| **importLegacyReport** | `POST /etranss/ImportReport` | any signed-in user (section 11, 2) |
+| **postCanadianEob** | `POST /etranss/{EtransNum}/PostEob` | `InsPayCreate` |
+
+### 6.1 The states of a send
+
+| State | Meaning | `claim.ClaimStatus` | `etrans` |
+|---|---|---|---|
+| `Sending` | Begin answered; the result is awaited until `DateTimeExpected`, 15 minutes later | unchanged | written, note "Being sent" |
+| `Unknown` | the program said it cannot tell, or `DateTimeExpected` passed | unchanged | note "May have been sent" |
+| `Sent` | by result, by evidence or by a person | `S`, unless `R` or `I` | note empty, text if known |
+| `NotSent` | by result or by a person | unchanged | removed; Canada: kept, "failed" |
+
+**The status letter does not change while a claim is being sent.** The mark is the API's record, served on each claim as `LegacySend` (state, since when, by whom, on which
+computer), as `SeatHold` is. The letter `P`, "Probably Sent" (`TableTypes/Claim.cs:359-362`), is not used: Send Claims lists it as sendable (Claims.cs:434), and a resend
+starts from `S` or `R`, where a refused send has nothing to put back.
+
+The records live in the API's own database: the send, its claims, clearinghouse, numbers, user, computer, times, outcome and how it was reached. No patient data beside the
+claim's number.
+
+### 6.2 beginLegacyClaimSend
+
+**Request:** `ClaimNums` (1 to 1000; Canada: 1), `ClearinghouseNum` (the practice's row staff chose), `Context` (`SendClaims`, `EditClaim`, `Predetermination`), `IsResend`,
+`AsReplacement`, `ComputerName`, `Answers` (the next insurance's question, asked now as `sendClaims` asks it).
+
+**Checks, before any write, in this order.** A refusal refuses the batch, names every claim it concerns and sends nothing:
+
+| Check | Answer | Words (today's where there are any) |
+|---|---|---|
+| The setting is on | `409 claims_sent_by_api` | new |
+| The claims are there | `404` | "Unable to find claim data.  Exit claim window and try again." (Edit Claim) |
+| Not being sent, not unknown | `409 claim_being_sent` | "{claim} is being sent to the insurance since {time} by {user} on {computer}." or "It is not known whether {claim} went out. Settle it first." |
+| Waiting for its seat | `409 claim_seat_held` | the API's |
+| Not sent yet, unless `IsResend` (the exceptions: section 4) | `409 already_sent` | the API's, "To send it again on purpose, use Resend." |
+| Not held in process | `422 claims_invalid` | "Cannot send a claim with a status of Hold for In Process." |
+| One clinic, one clearinghouse, one MedType, the MedType the format takes | `422 claims_invalid` | ClaimL.cs:1050, 1060, 1065, 1071, 1077 |
+| The carrier takes e-claims; secondary ones | `422 claims_invalid` | "Not allowed to send e-claims.", "Only allowed to send primary insurance e-claims."; for `EditClaim` FormClaimEdit.cs:3290, 3295 |
+| The providers' term dates, not for a resend | `422 claims_invalid` | FormClaimsSend.cs:914, 917, 920 |
+| An X12 format: the practice as sender | `422 claims_invalid` | `X12Sender.GetSender`'s |
+| The procedures' attachments completed by their provider | `409 attachments_incomplete` | the API's; new for these practices (section 11, 4) |
+
+**Writes, in this order:** the record (`Sending`, not yet answered); the batch number in one statement, or Canada's sequence number and counters under a lock; the claim's
+fee as the sum of its rows, and the correction type when `AsReplacement`; an `etrans` per claim (`ClaimSent`, `Claim_Ren`, `Claim_Ramq`, `Claim_CA`, `ClaimCOB_CA` or
+`Predeterm_CA` by the format and the claim's type). The claims' ETags change. Events: `claim.updated`.
+
+**Answer:** `LegacySendNum`, `State`, `BatchNumber`, `DateTimeExpected`, and per claim `ClaimNum`, `EtransNum`, `SecDateTEdit`, `OfficeSequenceNumber`,
+`CarrierTransCounter`, `CarrierTransCounter2`.
+
+**While a claim is `Sending` or `Unknown`,** what changes its content, status or existence is refused with `claim_being_sent`: saveClaimEdit, splitClaim,
+deleteClaimWithProcedures, cancelNewClaim, undoClaimSends, markClaimsPrinted, markClaimSent, a second Begin. updateMultiVisitClaims leaves such a claim as it is. Payments,
+ERAs, tracking, notes and estimates are not refused.
+
+### 6.3 finishLegacyClaimSend
+
+**Request:** `Result` (`Sent`, `NotSent`, `Unknown`), `Reason` (the connection's words, at most 255 characters), `HandedOver` (`Answered`, `FileWritten`, `ProgramStarted`:
+what "sent" rests on), `MessageText` (what went out), `ClaimResults` (a result per claim, for the two formats that write a file per claim), `Acknowledgment` (the OpenPMS
+API connection's 999 or TA1), `CanadianAnswer` (section 7).
+
+| Result | What the API writes, in order |
+|---|---|
+| `Sent` | the message text and its number on each `etrans`; each claim as `SetClaimSentOrPrinted` marks it, and `DateResent` for a resend; one `ClaimSend` log line per claim, in today's words by `Context` (FormClaimsSend.cs:873, FormClaimEdit.cs:3376, PredetPreAuths.cs:248); the acknowledgment; the claims received as no payment; the next insurance's answer carried out; `claim.sent` |
+| `NotSent` | the `etrans` rows removed; Canada: kept with "failed" and an `AckError` row with the reason, as today. The claim is not touched. The batch number stays used, as today |
+| `Unknown` | the note, the text if given, an alert |
+
+**The next insurance's "Send" answer** cannot be the API's here. It sets those claims waiting and recalculates them; the program then sends them itself with a new Begin,
+exactly as it prints them after "Print" (`ClaimsNextInsurance.SendAsking`, 47-73). The same holds for the question in `markClaimsPrinted`, `receiveClaimPayment`,
+`receiveEraClaim`, `createClaimsFromProcedures` and `applyNextInsuranceClaims`.
+
+**Sent again:** the same `Idempotency-Key` gives the first answer; another key with the same result gives the send as it is, nothing written twice; a different result, `409
+send_settled` with the state. **A result that comes after a person settled it** is worth more than a guess: `Sent` after "it did not go out" makes the claim sent when it is
+not being sent again, and raises an alert in either case.
+
+### 6.4 What happens after a stop at each point
+
+The program keeps a small journal on the computer, one entry per send, IDs and times only: the key it asks with, the send's number, and the step it is about to take,
+written **before** the step.
+
+| The stop | What is known | What happens |
+|---|---|---|
+| Before Begin's answer is stored by the API | the program has no number, so nothing can have gone | the API ends the record itself as `NotSent` and removes its rows |
+| The answer lost on the way | nothing sent yet | the program asks again with the same key and goes on; if it cannot, `NotSent` from the journal later |
+| After Begin, before the hand-over | the journal says so | at the next sign-in on that computer: the file removed, then `NotSent`, by itself |
+| During the hand-over | nobody knows | `Unknown`: by the program at its next sign-in, or by the API when `DateTimeExpected` passes. The OpenPMS API connection asks again with its batch key and knows |
+| After the hand-over, before Result | the journal says it was taken | at the next sign-in: `Sent`, by itself; the text from the archive copy when there is one, else none |
+| The API away at Result | the program knows | Result is tried again while the window is open, then from the journal; staff read "The claims went out. Open PMS will record it when the OpenPMS API is back." |
+| The computer never comes back | - | `Unknown` after `DateTimeExpected`; a person |
+
+**Evidence settles it too.** An acknowledgment for the batch, a 277 or an ERA for the claim, or a Canadian answer to its sequence number proves that it went: the import
+makes the send `Sent`, closes the alert and says so in the claim's history. Silence proves nothing: the API never decides "not sent" from time alone.
+
+**Nothing left behind may go later.** Before `NotSent` the program removes the file it wrote, or moves it out of the folder; if it cannot, the result is `Unknown`. For
+Canada that is the `input.NNN` file: it is removed when no answer came, so it cannot go later. The result is still `Unknown`: the service renames the file only after it has
+processed it (Canadian.cs:1655), so it may have had it in hand. The message to staff says whether the file was still there, which usually means that the service is not
+running. This rule ends bugs 1 and 4.
+
+### 6.5 Settling an unknown send
+
+**settleLegacyClaimSend:** `Outcome` (`Sent` or `NotSent`), `ClaimNums` when only some of the batch. Before `DateTimeExpected` it is refused, `409 send_running`, but for
+the same user on the same computer. `Sent` writes what the result `Sent` writes, without a text, and the log line "Marked as sent by hand after an interrupted send.";
+`NotSent` what `NotSent` writes, and "Marked as not sent after an interrupted send." Permission **Send Claims**: who may send a claim may say whether it went. Asked before
+"It did not go out": "Check with the payer or the clearinghouse first. If the claim did go out, it will reach the payer twice when it is sent again. Did it not go out?"
+
+### 6.6 Requests that are not a claim's send
+
+**beginLegacyRequest** gives the numbers and writes the request's row; **finishLegacyRequest** writes the answer's row, the two texts, the link, the code and the note, as
+the program does (section 2.4). `Kind`:
+
+| Kind | Permission, as today | What finish adds |
+|---|---|---|
+| `ClaimReversal` (with `ClaimNum`) | `ClaimSend`; today none is checked (bug 17) | accepted: `CanadaTransRefNum` cleared, a log line |
+| `ClaimAttachments` (with `ClaimNum`) | `ClaimSend` (FormClaimEdit.cs:3176) | the log line of FormClaimEdit.cs:3208 |
+| `ClaimValidation` (with `ClaimNum`) | any signed-in user, as today | ClaimConnect: one row; XConnect: two |
+| `Eligibility270`, `EligibilityCanada` | any signed-in user, as today | the 270's note as `ProcessResponse` writes it (x270Controller.cs:104-275); a failed 270 removed. Sent through the practice's own connection (section 11, 3) |
+| `OutstandingTransactions` | any signed-in user (section 11, 2) | the answer matched by its sequence number, then as section 7 |
+| `PaymentReconciliation`, `SummaryReconciliation` | `ClaimSend`, as the window that opens them | nothing |
+
+They take no claim and block nothing. A request without its finish is closed by the API as "failed" after `DateTimeExpected`: asking twice does no harm. A reversal without
+its finish keeps the claim's number, so it can be tried again the same day.
+
+### 6.7 importLegacyReport
+
+**Request:** `ClearinghouseNum`, `MessageText`, `DateTimeReport` (the file's creation time, which anchors the 14 days). **Answer:** `EtransNums`, `Etype`,
+`AlreadyImported`, per ERA its status and what automatic posting left.
+
+- It is `ProcessIncomingReport` step for step, on the code the API's two jobs already use (`core/reports.rs`, `core/era/`), for any clearinghouse row; an ERA is posted at
+  once when it is fully automatic, as today.
+- **Read whole before anything is written;** what cannot be read is `422 report_unreadable`, nothing written, and the file stays in the folder. Today a failure half way
+  leaves rows and the file is imported again (bug 12).
+- **Once:** the same X12 text of the same clearinghouse is not imported twice: `AlreadyImported` with the first rows. A deviation, a fix of bug 13. Text that is not X12 is
+  always filed.
+- An ERA imported and not posted (an error while posting) stays imported; the work list shows it as any ERA waiting for staff.
+- The rows carry the signed-in user, as today (Clearinghouses.cs:807).
+
+## 7. Canada: an answer that carries the payment
+
+The program keeps building and reading CDAnet messages; the API posts. So `CanadianAnswer` carries the raw text, kept as the message text, **and what the program read from
+it**: the message type, `AckCode`, `TransRefNum`, and, for an EOB, per line the benefit, deductible, percentage and note numbers for the procedure and its two labs, the
+notes, and the carrier-issued procedures with the lines they refer to. `Embedded` is the same for a message inside it, with whether it is the first carrier's or the
+second's. The alternative, a CDAnet reader in the API, is question 5 to its session.
+
+**Posting is `EOBImportHelper` (Canadian.cs:1160-1443) in the API, step for step:** nothing when the claim has received rows, unless additive; total rows removed; amounts,
+deductibles, percentages and remarks per line and lab; a total row for a line the claim has not; the carrier-issued amounts moved; for a predetermination the estimates'
+overrides; the claim's totals and, when the clearinghouse receives automatically, `R`; the estimates, the blue book, the secondary's estimates; the log line of
+Canadian.cs:979-981. The provider transfer window stays the program's, after the call.
+
+**The secondary claim.** After an EOB with a second plan and money left, the API makes it (Canadian.cs:1015-1061) and answers with its number. The program then does what it
+does today: sends it with a new Begin and Result, prints it, or gives the embedded answer with it. If that second send fails, the first claim is already recorded, which
+ends bug 5.
+
+**Import again by hand** (FormCCDPrint.cs:374-418): **postCanadianEob**, the same posting from what the program reads in the stored message, with today's three refusals in
+their words (380, 384, 388) and `InsPayCreate`.
+
+**The size of this part.** The API's claims code leaves Canada out everywhere: no lab rows of a claim (`claims/create/delete.rs`, `claims/rows.rs`), none in estimates, no
+seven-procedure limit (ClaimL.cs:426), no Canadian fields checked. With the setting on it would make, edit and estimate every Canadian claim. So Canada needs the claims
+area ported for its rules first, not only its sending. It comes later, as its own
+step (section 11, 1).
+
+## 8. The program
+
+### 8.1 Two questions instead of one
+
+| Question | Answer |
+|---|---|
+| **Does the API serve the claims area?** `ApiClaims.IsClaimsAreaServed()`, `IsClaimsAreaServedKept()` | as today, but the setting no longer answers it (ApiClaims.cs:84, 129): with the setting on, the capabilities must also list `ClaimsLegacySending`. Setting on and the feature missing: the area is refused, "This version of Open PMS needs a newer OpenPMS API for claims.", never written directly |
+| **Who sends?** new `ApiClaims.IsSendingTheApis()` | the area is served and the setting is off |
+
+The setting itself is read in three places: ApiClaims.cs:84 and 129, FormClearinghouses.cs:230-303 (Setup), and `ClaimsLegacySetting.SaveLegacy`. Everything else asks
+through the two functions above.
+
+**These ask who sends** (all other callers become "whatever the setting", without a change in them):
+
+| Caller | With the setting on |
+|---|---|
+| `Eclaims.SendBatch` (Eclaims.cs:49) | Begin, the connection, Result |
+| Edit Claim's Resend (FormClaimEdit.ClaimsMove.cs:139) and Reverse (:46) | Begin with `IsResend`; the reversal's request |
+| Send Claims' validation (FormClaimsSend.ClaimsMove.cs:20) | the program's own checks |
+| `OpenPmsApiClearinghouse.IsClaimsAreaTheApis` (OpenPmsApiClearinghouse.cs:105), asked at Clearinghouses.cs:490 and 832, FormClaimReports.cs:64, FormEtrans270Edit.cs:363 and OpenPmsApiClearinghouse.cs:178 | the program fetches; its OpenPMS API connection's reports are left to the API's jobs |
+| Eligibility (x270Controller.cs:28) | the connection chosen for eligibility, through the requests of section 6.6; **requestEligibility** only when that is the OpenPMS API connection |
+| Retry of a failed delivery (OpenPmsApiClaimsToSend.Retry.cs:195) | a person's retry through **retryClaim**, as with the setting off: the claim went out through the API's clearinghouse |
+| Clearinghouses' list (FormClearinghouses.cs:52) | every connection, Add, the report computer's settings |
+
+**These follow the area, whatever the setting:** FormClaimCustomTrackingUpdate:120; FormClaimEdit.ClaimsMove:39, 191 (and through :39 the 17 places in FormClaimEdit and
+PayInPlace:461); FormClaimOverpay:244, 277; FormClaimProc:1180; FormClaimsSend.ClaimsMove:36, 52 (delete, undo); FormEtrans270Edit:475; FormEtrans835Edit.ClaimsMove:39;
+FormInsAdj:41, 66; FormInsPayFix:32; FormProcEdit.ClaimsMove:19; FormRpEraAutoProcessed:545; FormRpUnfinalizedInsPay:180; ClaimL:268, 499, 885, 1354; EtransL:203;
+MedicalEobL:27; ControlTreat:2612; ClaimProcs:1750, 1776, 3327; Claims:1028, 1912; ClaimTrackings:149; Deposits:129, 155; Etrans835Attaches:171, 202; Etranss:452 (undo),
+493 (print); PreAuthClaims:126; Procedures:3563, 4354, 4426; ClaimEstimatesRouted.Preview:63; ClaimsAreaRouted:250; ClaimsEditRouted:412-499; ClaimsEraRouted:16, 118;
+ClaimsOutsideRouted:36; ClaimsPaymentRouted:183; RpOutstandingIns:128; ApiClaims.SeatDate:51 (so the seat's parts show at every practice).
+
+### 8.2 The functions that change
+
+| Function | Change |
+|---|---|
+| `Eclaims.SendBatch` | the checks that need no number first; Begin; build; hand over; Result; `ImportAck` goes with Result. The program's own marking (223-254) is removed |
+| Each `Launch` | returns `Sent`, `NotSent` or `Unknown` with the reason, by the side of the hand-over the failure is on (section 2.3), instead of true or false; none opens a message box itself; the static `ErrorMessage` goes |
+| `X837_5010`, `X837_4010` | take the batch number; the fee in memory only: Begin wrote it |
+| `Renaissance`, `Dutch`, `Ramq` | a result per claim; RAMQ no longer marks anything (bug 8) |
+| `Canadian.SendClaim`, `CanadianOutput.*` | take the numbers from Begin; read the answer into the fields of section 7; write nothing |
+| `ClaimConnect.ValidateClaim`, `Benefits270`, `XConnect.LogValidation`, `x270Controller`, `X270` | the requests of section 6.6 |
+| `Etranss.ProcessIncomingReport`, `ImportReportFiles`, the OpenPMS API connection's `RetrieveReports` | **importLegacyReport**, then the file into the archive; a refused or unanswered one stays in the folder for the next time |
+| The attachment windows and Edit Claim's flags (section 2.3) | **saveClaimEdit** with those fields |
+| `ProcedureAttachmentsClaim.ApplyToClaim` (ProcedureAttachmentsClaim.cs:141) | not reached: createClaimsFromProcedures carries the attachments |
+| Edit Claim's `SendClaim` | the send's result decides the log, which is the API's now, and whether the window closes (bug 15) |
+
+**Read only already, and staying:** building the 837 and the other formats but for the fee, `GetMissingData`, the X12 readers, the ERA windows' lists, the claim form, the
+history lists. The program's direct writers of the area stay in the code for the tests, as for every routed area, but no setting reaches them any more; `DirectWriters.tsv`
+keeps them listed as routed, and a test fails on a direct write with the setting on as with it off.
+
+### 8.3 What the windows show with the setting on
+
+Places by [ui-organization.md](ui-organization.md): no new window, menu item or toolbar button (U1, U12); the state shows where the claim is.
+
+| Window | Shows |
+|---|---|
+| **Send Claims** | as today. A claim being sent stays in the list, not selectable for a send, Missing Info "Being sent since 3:05 PM by {user} on {computer}" or, unknown, "May have been sent (12/22/2026 3:05 PM). Settle it before sending again.", in the grid's right-click menu **It Went Out** and **It Did Not Go Out**. The history's Note says the same |
+| **Edit Claim** | the Delivery row, which exists for the API's deliveries, shows a send through any connection: "Being sent ...", "May have been sent ...", with the same two buttons in the row. Send, Resend, Save, Delete and Print give the reason when pressed. Reverse works again |
+| **Get Reports** | as today; a report the API refuses is named with its reason and stays in the folder |
+| **Claims to Send** | as with the setting off; an unknown send of the program is not there: its home is Send Claims |
+| **Alerts** | one alert while a send is unknown: "A claim may have been sent: settle it", opening Edit Claim, or Send Claims for a batch |
+| **Clearinghouses**, the setting's line (`ClaimsLegacySetting.TextLegacyHelp`, :43) | "On: Open PMS sends claims and gets reports through the clearinghouses above. Off: the OpenPMS API does. Claims are made and kept by the OpenPMS API either way." The setting keeps its name |
+
+With the API away nothing is sent: "The OpenPMS API does not answer, so no claim was sent." Gallery at 100% and 150%: Send Claims with a claim being sent and one unknown,
+Edit Claim the same, Clearinghouses. A new how-to guide, "Send claims through your own clearinghouse connection", with what to do about an unknown send; the texts in [the
+API connection's guide](../how-to/send-claims-through-the-openpms-api.md) that say who makes claims.
+
+## 9. The order of releases, and changing the setting
+
+1. **The API first**, with the feature and the operations. It reads a second row of `forksetting`, **`ClaimsLegacySendingOnly`** = `1`. Without the row and with the setting
+   on, it answers as today: `claims_owned_by_program`, no features that write `claimproc`, its jobs off.
+2. **The program's release** adds that row in its schema step, whatever the setting's value, and routes the area. The row says "every program on this database leaves the
+   area to the API"; it is never edited. `new-database.sql` and the adoption check get it too, as for step
+   [2026121651](../../db/migrations/2026121651_claims_legacy_program.sql).
+3. **Then** the first group that writes estimates ([api-migration.md](api-migration.md), section 5).
+
+| Program | API | Row | Setting on |
+|---|---|---|---|
+| old | old or new | no | as today: the program writes, the API refuses |
+| new | old | yes | claims work is refused with "needs a newer OpenPMS API"; nothing is written directly |
+| old | new | yes | the version guard stops the old program **when it starts** (FormOpenDental.cs:1254, 1336) |
+| new | new | yes | this design |
+
+**The gap in the third line:** a program left running is not stopped by the guard, and an old one with the setting on writes claims directly for as long as it runs. So the
+step is applied with Open PMS closed on every computer, and the runbook and the release notes say so for practices with the setting on. Question 6 to the API's session: may
+it refuse the area while a computer signed in with an older program is active?
+
+**Changing the setting** (Setup, `setClaimsOwner`): refused with `claims_in_flight` while a program's send is `Sending` or `Unknown` (new: `LegacySendsOpen` in `InFlight`),
+and while a delivery of the API is open. **No longer because claims wait** (`ClaimsQueued` counts every claim in `W`): waiting claims belong to the API either way, and
+whoever sends next takes them. The API's text for staff gets "2 claims being sent by Open PMS, or not known to have gone out". After the change every computer restarts Open
+PMS, as today; an open Send Claims gets `claims_sent_by_api` or `claims_sent_by_program` and says so. Off: reports of claims sent earlier through the old connections no
+longer arrive by themselves; Setup says "Get Reports first" when such sends are younger than 14 days.
+
+## 10. The API's jobs with the setting on
+
+| Job or part | Today | After |
+|---|---|---|
+| `ClaimCreation` (`claim_creation.rs`) | skipped | **runs**: claims are the API's to make |
+| `ClaimSubmission` (`claim_submission.rs`) | skipped, seat releases with it | **sends nothing**; the release of seat holds and their alerts, which run only inside its pass (111-124), **must run**, so they move out of the sending part |
+| Automatic retry, the hold after a failed electronic try (`clearinghouse_retries.rs`, `failed_claim.rs`, `clearinghouse_entries.rs`) | off | stay off: sending is the program's and a person's |
+| `ReportImport`, `EraPosting` | run, although the specification says they do nothing (bug A1) | **run**, for the reports of the API's own clearinghouse only |
+| The next insurance's claims after a payment (`claims_next.rs`) | - | set waiting, never sent (section 6.3) |
+| `ClaimsSentCheck` | runs | runs; also counts sends unknown for a day, and says "send them in Insurance Claims" instead of waiting for its own send |
+| Rules of who pays first (`cob_rule.rs`), the work list's ERA part (`work_list.rs`) | leave estimates to the program | write them |
+| Claim snapshots, payer history, benefit limits, predeterminations | run | run; a predetermination is sent by the program, by itself, as today |
+| New: end of `DateTimeExpected`, evidence (section 6.4) | - | each minute with the scheduler, and at each import; catches up after downtime |
+
+In the API's code this is one more question beside `owner::read(..).api_owns()`: **owns the area** (the setting off, or both rows on) and **sends** (the setting off).
+
+## 11. The owner's answers (2026-12-22)
+
+1. **Canada comes later, as its own step: "Yes, later".** Claims made and paid by the API need Canada's rules there first (labs, the seven procedures, its payment answers),
+   a large piece that no other practice needs. Until it is built, this release and those after it do not start with the setting on at a computer set to Canada, and say why;
+   a Canadian practice stays on the release it has.
+2. **The automatic report fetch keeps running as whoever is signed in: "Yes, anyone".** Also when it posts an ERA's payments. The user is named on each record.
+3. **Eligibility stays on the practice's own connection: "Yes, keep it".** The one chosen for eligibility (ClaimConnect, EDS, WebMD, CDAnet), since the practice's contracts
+   are there; the API keeps the requests and answers. It goes through the API's clearinghouse only when that one is chosen.
+4. **A claim waiting for a provider's attachments is held here too: "Yes, hold them".** As when the API sends: until the provider has completed the attachments the payer
+   asks for, with no way to send it anyway.
+
+## 12. Questions for the API's session
+
+1. The names, paths and the feature of section 6; the codes `claims_sent_by_program`, `claims_sent_by_api`, `claim_being_sent`, `send_running`, `send_settled`,
+   `report_unreadable`.
+2. `LegacySend` on the claim (get and list) like `SeatHold`, and the state in the API's own database: agreed?
+3. The `etrans` rows written at Begin and removed at `NotSent`: does any reader of the service take a `ClaimSent` row as proof of a send before the claim is `S`?
+   `sent_once.rs` looks only at the API's own deliveries: it must also see a program's send.
+4. The largest `MessageText`: an ERA or a Canadian attachment message can be many megabytes. Proposed: 32 MiB.
+5. Canada's answer read by the program and sent as fields (section 7), or a reader in the service? And how does the service learn that a practice is Canadian: the program
+   knows it only from Windows' region.
+6. Refusing the area while an older program is still running with the setting on (section 9).
+7. `createClaimsFromProcedures` with "require no missing data" (bug A3): skip the check for formats the API does not build, and answer that the program must check?
+8. Which operations besides those of section 6.2 must refuse a claim being sent? Merge Patients and the claim checks of database maintenance are not worked out here.
+9. The fee correction at Begin for every format: the same sum as `fix_fees`?
+
+## 13. Bugs found on the way
+
+**Serious** (a claim twice, a claim never, or money and reports lost) are marked **!**. "Program": fixed in this package, each with its test; what the API replaces is fixed
+there with the move.
+
+| # | Where | What goes wrong | Fix in |
+|---|---|---|---|
+| 1 **!** | MercuryDE.cs:59-65, 129-147; DentiCal.cs:56-60, 140-168 | a failed batch's file stays in the export folder while its claims stay Waiting to Send; the next send uploads every file there: **the claims go twice** | Program |
+| 2 **!** | ClaimConnect.cs:187-236 | a failure after the upload (answer lost or odd, file not deletable) says "Error sending": the claims are sent again. And any status but 0, 1, 2, blank too, counts as sent (218-227) | Program |
+| 3 **!** | WebMD.cs:72-117 | the exit code is never read: claims are marked sent and the file deleted even when nothing was uploaded. A cancel after the upload says "not sent" | Program |
+| 4 **!** | Canadian.cs:1647-1674, 901-905 | no answer within 120 seconds is "failed", but the message stays for the service, which may still send it: sent again by staff, **twice** | Program |
+| 5 **!** | Canadian.cs:1070, 1080; FormClaimEdit.cs:3406-3422, 3361 | the primary went out, the secondary's send fails: the window stays open on the old claim and its save puts the primary back to Waiting to Send without its reference number. No log line either | Program, API |
+| 6 **!** | FormClaimsSend.cs:714; ClaimL.cs:1103-1122; Eclaims.cs:44-78 | nothing looks at the claim's status right before a send: two computers can send the same claim. Line 714 tests the old list's status, so the warning at 726 never shows | API (Begin) |
+| 7 **!** | Eclaims.cs:105-253 | a stop or a database error after the hand-over leaves the claims Waiting to Send | API (the two calls) |
+| 8 **!** | Ramq.cs:26-31, 165-187, 211-217 | RAMQ claims are marked sent before the file exists, also when it fails, and nothing uploads it: marked sent, **never sent** | Program: say that the upload is not there and leave them waiting |
+| 9 **!** | Renaissance.cs:293-294, 318-345 | a file that cannot be saved (no folder, no space) shows a message and the claim is marked sent all the same | Program |
+| 10 **!** | MercuryDE.cs:95-116 | a report whose download fails is still moved to the server's archive: lost | Program |
+| 11 **!** | ClaimConnect.cs:876-923 | ERAs already fetched are dropped when a later request fails or the user cancels. Whether the vendor gives them again cannot be told from the code | Program: write each as it comes |
+| 12 **!** | Clearinghouses.cs:795-813; Etranss.cs:712-756 | the file is archived before the import (a stop: never imported), and an import failing half way is imported again: an ERA twice | Program, API |
+| 13 | Etranss.cs:542 | nothing notices a report imported before | API |
+| 14 | Etranss.cs:582, 618; `core/reports.rs` | a partly accepted 997 or 999 is matched by `TransSetNum`, which no code ever sets: its claims never show an answer | API: match by the set's claims |
+| 15 | FormClaimEdit.cs:3371-3377 | the send's result is ignored: the log says "Claim sent ..." and the window closes when nothing went | Program |
+| 16 | FormClaimEdit.cs:3389-3400, 3359-3363 | Cancel at the warning leaves the flag set: Send does nothing until the window is opened again, and the wait cursor stays | Program |
+| 17 | FormClaimEdit.cs:3482-3519 | Reverse checks no permission, writes no log line and saves the whole claim as the window holds it | API |
+| 18 | CanadianOutput.cs:733 | tests the request's code instead of the answer's: a rejected reversal is not told | Program |
+| 19 | Canadian.cs:919, 996 | a resend overwrites the date first sent (`DateSentOrig`) | API |
+| 20 | Canadian.cs:1097 | the embedded answer's code is put on the wrong object: the secondary's answer has none | API |
+| 21 **!** | CanadianOutput.cs:1228-1229; Clearinghouses.cs:614 | an answer from a carrier not in the list stops the fetch after the item left the mailbox: its payment is not posted, in the automatic fetch without a word | Program, API |
+| 22 | Canadian.cs:88-198 | the row is written before the checks: a refused send stays in the history as if sent | API |
+| 23 | Clearinghouses.cs:114-138; Etranss.cs:361-369, 373-424 | numbers are read, then written: two computers can get the same one | API |
+| 24 | X837_5010.cs:672; X837_4010.cs:663 | building the file, for a validation too, writes the whole claim over another computer's change | API |
+| 25 | FormClaimEdit.cs:3274-3279, 3458-3460 | the dates sent and resent are saved before the send, and stay when it fails | Program |
+| 26 | Clearinghouses.cs:503-517; FormOpenDentalThreads.cs:268 | "last retrieved" is set before the fetch, and its errors are swallowed: a failed fetch waits for the next day, unseen | Program: retry, and an alert |
+| 27 | FormClaimEdit.cs:4389-4391 | the secondary's result replaces the primary's: a primary received as no payment is not followed up | API |
+| 28 | Eclaims.cs:96-101, 216-220 | a clearinghouse with no format, or a plugin's error after the hand-over: nothing is sent or marked, and nothing is said | Program |
+| A1 **!** | `report_import.rs` (`run`), `era_posting.rs` (`run`) | neither asks for the owner, although the specification says they do nothing with the setting on: two writers of `claimproc` at such a practice that uses the OpenPMS API connection, **in the released version** | API |
+| A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API |
+| A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API |
+| A4 | `claim_submission.rs` (`pass`) | seat holds are released only by the sending pass | API |
+| A5 | `claims/x270.rs`, `eligibility.rs` | the 270 goes to the API's own clearinghouse whatever the practice's default is | API, section 11, 3 |
+
+## 14. Tests, by behaviour
+
+The program's run against the stand-in API and stand-in connections; none reaches a vendor.
+
+- **Never twice.** For every connection: a stop before, during and after the hand-over, an answer lost, an API that does not take the result. Afterwards the claim is sent,
+  not sent or unknown, never offered for a send while it may have gone, and the export folder holds nothing of a batch called not sent. Two computers beginning the same
+  claim: one goes, the other is told.
+- **Begin refuses, nothing leaves:** each check of 6.2 in its words, no number used, no file, no call to the connection.
+- **What is written:** each path of 2.1 against today's rows, column by column, on a scratch database: `claim`, `etrans`, `etransmessagetext`, `LastBatchNumber`, the log
+  lines.
+- **The journal:** each step's entry, the recovery at sign-in, IDs only, removed when done.
+- **Settling:** each outcome, too early, by another user, a late result, evidence by 999, 277, ERA.
+- **Reports:** each kind against today's rows; the same file twice; an unreadable one; the API away; the file's place in every case.
+- **Canada:** the certification messages in the test data read into fields and posted, against `EOBImportHelper`'s rows; embedded answers; the secondary failing; no answer,
+  with the file still there and with it taken.
+- **The setting:** each caller of 8.1 with the setting on and off; no direct write of the area's tables with it on; an old API; the row missing; changing it with a send
+  open.
+- **Windows:** the texts and what is enabled in each state; the sweep and the grid rules; the gallery.
+- **The service's:** the state table, each stop between two statements, repeats, the jobs with the setting on.
+
+## 15. The build, in slices
+
+| Slice | What | Needs |
+|---|---|---|
+| LS-0 | **Now, in the released paths:** bugs 1, 2, 3, 8, 9, 10, 11, 15, 16, 18, 25, 28 and the removed file of 4, each with its test; A1 in the service. They need no new operation | - |
+| LS-1 | The specification: section 6, the feature, the changed texts of `ClaimsOwner`, the jobs and the question's `Send` | the answers of 12 |
+| LS-2 | The service: the two questions "owns" and "sends", the second row, the area answered with the setting on, the jobs of section 10, A2 to A4 | LS-1 |
+| LS-3 | The service: sends, settling, evidence, the import | LS-1 |
+| LS-4 | The program: the two switches, the connections' three results, Begin and Result, the journal, the validations' requests | LS-1, the stand-in API |
+| LS-5 | The program: reports, attachments' saves, eligibility | LS-4 |
+| LS-6 | The windows, the texts, the alert, the how-to guide, the gallery | LS-4 |
+| LS-7 | Canada: the service's rules, then sending, answers, reversal, outstanding transactions | its own step, later (section 11, 1) |
+| LS-8 | The step-by-step review of sections 2 to 4 against both sides; the program against the real service on a scratch database; the schema step, last, with the release | all but LS-7 |
+
+LS-2 and LS-3, and LS-4 to LS-6, run side by side. With the setting off nothing changes in any slice but LS-0's fixes. When it is built:
+[claims-move-program.md](claims-move-program.md) sections 1, 2, 3, 4.4, 4.6 and 5, [seat-date-claims.md](seat-date-claims.md), [the differences](../differences.md), the
+release notes and the port note.
