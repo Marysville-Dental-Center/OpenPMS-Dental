@@ -2103,7 +2103,7 @@ namespace OpenPmsDental{
 
 		private void unmountedBar_Remount(object sender, WpfControls.UI.UnmountedObj e){
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
-			if(controlImageDisplay is null){
+			if(controlImageDisplay is null || !IsMountShowing() || e?.Document_==null){
 				return;
 			}
 			int idx=controlImageDisplay.GetIdxSelectedInMount();
@@ -2113,79 +2113,13 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Please select an item in the mount first.");
 					return;
 				}
-				else{
-					idx=controlImageDisplay.GetListMountItems().IndexOf(listAvail[0]);
-					SetIdxSelectedInMount(idx);
-				}
+				idx=controlImageDisplay.GetListMountItems().IndexOf(listAvail[0]);
 			}
-			//The section below is only for Pearl and Better Diag.
-			//Our internal ImageDraws for mount items are tied to mounts, not docs, so DocNums are 0.
-			//For AI ImageDraws, we set both. Coord origin is still relative to mount.
-			#region Translate and scale drawings to new mount item
-			MountItem mountItemOld=e.MountItem_;
-			MountItem mountItemNew=controlImageDisplay.GetListMountItems()[idx];
-			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(e.Document_.DocNum);
-			if(listImageDraws.Count>0 && (mountItemOld.Xpos!=mountItemNew.Xpos || mountItemOld.Ypos!=mountItemNew.Ypos)) {
-				int bitmapWidth=e.BitmapImage_.PixelWidth;
-				int bitmapHeight=e.BitmapImage_.PixelHeight;
-				//Calculate scale of bitmap within old mount item
-				float scaleOld=ImageDraws.CalcBitmapScaleToFitMountItem(bitmapWidth,bitmapHeight,mountItemOld.Width,mountItemOld.Height);
-				//Calculate scale needed to make bitmap fit in new mount item.
-				float scale=ImageDraws.CalcBitmapScaleToFitMountItem((int)(bitmapWidth*scaleOld),(int)(bitmapHeight*scaleOld),mountItemNew.Width,mountItemNew.Height);
-				//Calculate padding used to make drawings centered in old mount item.
-				Point pointPaddingOld=ImageDraws.CalcBitmapPaddingToFitMountItem(bitmapWidth,bitmapHeight,mountItemOld.Width,mountItemOld.Height,scaleOld);
-				//Calculate padding needed to make drawings centered in new mount item.
-				Point pointPadding=ImageDraws.CalcBitmapPaddingToFitMountItem((int)(bitmapWidth*scaleOld),(int)(bitmapHeight*scaleOld),mountItemNew.Width,mountItemNew.Height,scale);
-				PointF pointFTranslateToOrigin=new PointF();
-				pointFTranslateToOrigin.X=-mountItemOld.Xpos;//Subtract old mount item position to return points to origin
-				pointFTranslateToOrigin.Y=-mountItemOld.Ypos;
-				pointFTranslateToOrigin.X-=pointPaddingOld.X;//Undo padding from old mount item
-				pointFTranslateToOrigin.Y-=pointPaddingOld.Y;
-				PointF pointFTranslateToMountItem=pointPadding;//Add padding for centering drawings on new mount item
-				pointFTranslateToMountItem.X+=mountItemNew.Xpos;//Translate to new mountItem's position
-				pointFTranslateToMountItem.Y+=mountItemNew.Ypos;
-				List<PointF> listPointFs;
-				for(int i=0;i<listImageDraws.Count;i++) {
-					listPointFs=listImageDraws[i].GetPoints();
-					if(listImageDraws[i].DrawType==ImageDrawType.Text) {
-						listPointFs=new List<PointF> { (PointF)listImageDraws[i].GetTextPoint() };
-					}
-					//Translate points to 0,0 so we can scale points properly
-					listPointFs=ImageDraws.TranslatePointsToMountItem(listPointFs,pointFTranslateToOrigin);
-					//Scale points to fit within the new mount item
-					listPointFs=ImageDraws.ScalePointsToMountItem(listPointFs,scale);
-					//Translate points to new mount item, with padding to center them.
-					listPointFs=ImageDraws.TranslatePointsToMountItem(listPointFs,pointFTranslateToMountItem);
-					if(listImageDraws[i].DrawType==ImageDrawType.Text) {
-						//If text has any negative coords, it will appear at 0,0, regardless if one of the coords is positive.
-						//Setting negative coords to 0 here to respect the other coord if it is valid, rather than showing at 0,0.
-						if(listPointFs[0].X<0) {
-							listPointFs[0]=new PointF(0,listPointFs[0].Y);
-						}
-						if(listPointFs[0].Y<0) {
-							listPointFs[0]=new PointF(listPointFs[0].X,0);
-						}
-						listImageDraws[i].SetLoc(Point.Round(listPointFs[0]));
-					}
-					else {
-						listImageDraws[i].SetDrawingSegment(listPointFs);
-					}
-					ImageDraws.Update(listImageDraws[i]);
-				}
+			Size sizeBitmap=e.BitmapImage_==null ? Size.Empty : new Size(e.BitmapImage_.PixelWidth,e.BitmapImage_.PixelHeight);
+			if(!MountRegroup.Remount(GetMountShowing(),e.MountItem_,e.Document_,sizeBitmap,controlImageDisplay.GetListMountItems()[idx],controlImageDisplay.GetDocumentShowing(idx))){
+				return;//no permission: the message was shown and nothing changed
 			}
-			#endregion Translate and scale drawings to new mount item
-			Document document=controlImageDisplay.GetDocumentShowing(idx);
-			if(document!=null){
-				//unmount the old document
-				MountItem mountItemCopy=controlImageDisplay.GetListMountItems()[idx].Copy();
-				mountItemCopy.ItemOrder=-1;
-				MountItems.Insert(mountItemCopy);//it will now have a new PK
-				document.MountItemNum=mountItemCopy.MountItemNum;
-				Documents.Update(document);
-			}
-			e.Document_.MountItemNum=controlImageDisplay.GetListMountItems()[idx].MountItemNum;
-			Documents.Update(e.Document_);
-			MountItems.Delete(e.MountItem_);
+			SetIdxSelectedInMount(idx);
 			NodeTypeAndKey nodeTypeAndKey=controlImageDisplay.GetNodeTypeAndKey();
 			SelectTreeNode1(nodeTypeAndKey);
 		}
@@ -3009,12 +2943,9 @@ namespace OpenPmsDental{
 				return;//shouldn't happen
 			}
 			int idx=controlImageDisplay.GetIdxSelectedInMount();
-			MountItem mountItemCopy=controlImageDisplay.GetListMountItems()[idx].Copy();
-			mountItemCopy.ItemOrder=-1;
-			MountItems.Insert(mountItemCopy);//it will now have a new PK
-			Document document=controlImageDisplay.GetDocumentShowing(idx);
-			document.MountItemNum=mountItemCopy.MountItemNum;
-			Documents.Update(document);
+			if(!MountRegroup.Unmount(GetMountShowing(),controlImageDisplay.GetListMountItems()[idx],controlImageDisplay.GetDocumentShowing(idx))){
+				return;//no permission: the message was shown and nothing changed
+			}
 			NodeTypeAndKey nodeTypeAndKey=controlImageDisplay.GetNodeTypeAndKey();
 			SelectTreeNode1(nodeTypeAndKey);
 		}

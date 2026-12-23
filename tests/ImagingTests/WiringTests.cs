@@ -81,6 +81,20 @@ namespace ImagingTests {
 			//S0-6 removed the old Images module, whose tree drag and drop had the same rule; this module is the only one left.
 		}
 
+		///<summary>Owner, 2026-12-22: Unmount and Remount need Image Edit. The toolbar's button and the unmounted bar's go through MountRegroup, which asks
+		///first (ImageBugsDbTests), and write nothing themselves; there is no menu item or key for them.</summary>
+		[TestMethod]
+		public void UnmountAndRemount_GoThroughThePermission() {
+			string source=Read("OpenPmsDental","Main Modules","ControlImages.cs");
+			foreach((string signature,string call) in new[] { ("public void ToolBarUnmount_Click()","if(!MountRegroup.Unmount("),
+				("private void unmountedBar_Remount(object sender, WpfControls.UI.UnmountedObj e)","if(!MountRegroup.Remount(") })
+			{
+				string body=MethodBody(source,signature);
+				StringAssert.Contains(body,call);
+				Assert.IsFalse(body.Contains("MountItems.Insert(") || body.Contains("Documents.Update(") || body.Contains("ImageDraws.Update("),signature);
+			}
+		}
+
 		///<summary>BUGS-IMAGES 11: files dropped on the image list are an import like the others.</summary>
 		[TestMethod]
 		public void DropFiles_NeedsImageCreate() {

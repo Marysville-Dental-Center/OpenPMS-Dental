@@ -37,6 +37,12 @@ when a drawing tool or Set Scale is picked and at every mouse down with a tool, 
 message the other tools show. The drawing toolbar still opens (it also filters the AI layers), with no tool picked; Measure shows lengths to anybody and writes them only with the permission.
 `ImageDrawPermissionDbTests` uses every tool on the display itself.
 
+## Unmount and Remount need Image Edit
+
+`MountRegroup.Unmount` and `Remount`, called by the toolbar's and the unmounted bar's buttons, ask what dragging an image between slots asks: Image Edit for the mount's date, and Signed Image Edit when an
+image that moves is signed. Without them the usual message, and nothing changes. The drags between slots and into the mount, Save as Single Image, Split and Group asked already; there is no menu item or key for either.
+With it, bug 38. `ImageBugsDbTests` (`UnmountAndRemount_...`), which fails with the check taken out, and `WiringTests`.
+
 ## Fixed in the API, not in the program
 
 3, 4, 5, 7, 8, 12 (the Layout window), 15, 16 (Duplicate's translations), 21, 22, 24, 28.
@@ -46,17 +52,17 @@ message the other tools show. The drawing toolbar still opens (it also filters t
 - 27: the owner wants a new design of the transfer between offices.
 - 26: PDFs already written to a temporary folder are not brought back; with cloud storage an unassigned lab's PDF still stays there until that store comes with the API.
 - 20: Print, PDF, E-mail and To Kiosk still save without the required fields, as before.
-- Unmount and Remount ask no permission: not a bug of the list; see the choices below.
+- Retake moves the old X-ray out of its slot too. In a mount it asks Image Create and Image Edit, without the mount's date or Signed Image Edit; it belongs to capture and is unchanged.
 - `DocumentPairs.CopyPairsToPatient` is removed, and a paste brings drawings along: [IMG-DISP-2](IMG-DISP-2.md) and [B-IMG](B-IMG.md) describe the program before this.
 
-## Choices for the owner
+## Answered by the owner (2026-12-22)
 
-- Unmount, Remount and dragging an image between slots move images without Image Edit (dragging asks it, Unmount and Remount do not).
-- A sheet the practice signed and sent to the kiosk: the patient can sign it, but no longer fill in answers that were left open.
+- Unmount and Remount need Image Edit: "Yes", built (above).
+- A sheet the practice signed can only be signed in the kiosk, its open answers not filled in: "Yes", as built.
 
 ## Tests
 
-New: `ImageTransferDbTests` (11), `ImageBugsDbTests` (6), `EFormSignatureSaveTests` (4, on the real fill control and signature box), `EFormMoveAndCutDbTests` (2), `UnsavedImageKeeperTests` (4, with a
+New: `ImageTransferDbTests` (11), `ImageBugsDbTests` (7), `EFormSignatureSaveTests` (4, on the real fill control and signature box), `EFormMoveAndCutDbTests` (2), `UnsavedImageKeeperTests` (4, with a
 store that fails), `CaptureQuarantineKeepTests` (2), `SheetFillWindowDbTests` (7) and `ImageDrawPermissionDbTests` (3), both on the windows themselves. Changed with the behaviour they pinned:
 `DocumentPairDbTests` (the move), and in `WiringTests` of `BIMGTests` and `ImagingTests`, `SlotGuideWiringTests` and `M2ClipboardTests` the paste and the drag.
 
@@ -68,12 +74,16 @@ The drawing tests at first passed for a wrong reason (the display was in Crop, w
 The gate (full build with analyzers, 38 suites): 4,517 tests, 4,378 passed, 138 skipped, 1 failed: `ProjectFileTests`, `DirectWrites_AreExactlyThoseOfTheList_...`, expected:
 `tests/ProjectFileTests/DirectWriters.tsv` is written anew when the tracks are joined. `document` and `mount` each have one SQL write more (`Documents.MoveToPatient`).
 
+Unmount and Remount, afterwards, targeted (full build; `ImagingTests` 220, `BPROCTests` 82, `BIMGTests` 28, `VPEARL1Tests` 23, `NoHqTests` 147, `ProjectFileTests` 172): 672 tests, 670 passed, 1 skipped,
+1 failed, the same expected one.
+
 ## Proposed lines for the release notes
 
 - Move to Patient keeps everything on the image: teeth, provider, date, note, signature, filters, drawings. It is refused, with the reason, for an image attached to a task or lab order, shown on a
   sheet, or belonging to a statement or a signed treatment plan.
 - Pasting an image or mount copies everything on it but the signature, drawings too (not after Copy without drawings), and also works with images stored in the database.
 - Drawing on an image needs Image Edit, and Signed Image Edit on a signed image.
+- Unmount and Remount need Image Edit, and Signed Image Edit for a signed image; Remount no longer shifts the drawings made on the image itself.
 - The brightness and contrast slider, dragging an image or mount to another category, and Mount Info need Image Edit and are in the Audit Trail; dropping files on the image list needs Image Create.
 - A photo of the Video window or an X-ray that cannot be saved is kept on the computer: file it from Camera, Unsaved photos, or from Unassigned captures in Setup, Imaging Devices.
 - eForms: a form signed after a phone number or SSN was typed no longer opens with "Invalid Signature", and saving a form signed earlier leaves its answers and signature exactly as they are.

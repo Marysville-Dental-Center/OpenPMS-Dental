@@ -65,6 +65,85 @@ namespace ImagingTests {
 			Assert.IsFalse(ImageSignaturePermissions.IsAuthorizedToEditMount(mount,arrayUnsigned,suppressMessage:true),"Older than its lock.");
 		}
 
+		///<summary>A mount of two slots, 40 x 30 each, both filled, with an AI drawing and a drawing of its own on the first image.</summary>
+		private static (Mount mount,List<MountItem> listSlots,Document document1,Document document2) MakeFilledMount(Patient patient,DateTime dateCreated,string signature1) {
+			Mount mount=new Mount { PatNum=patient.PatNum,DocCategory=ImagingDb.GetImageCategory(),DateCreated=dateCreated,Description="BW",Note="",Width=80,Height=30,
+				ColorBack=Color.Black,ColorFore=Color.White,ColorTextBack=Color.Black };
+			mount.MountNum=Mounts.Insert(mount);
+			for(int i=0;i<2;i++) {
+				MountItems.Insert(new MountItem { MountNum=mount.MountNum,ItemOrder=i+1,Xpos=i*40,Width=40,Height=30,ToothNumbers="",TextShowing="" });
+			}
+			List<MountItem> listSlots=MountItems.GetItemsForMount(mount.MountNum);
+			Document[] arrayDocuments={ ImagingDb.CreateDocument(patient,signature1,DateTime.Now),ImagingDb.CreateDocument(patient,"",DateTime.Now) };
+			for(int i=0;i<2;i++) {
+				Document documentOld=arrayDocuments[i].Copy();
+				arrayDocuments[i].MountItemNum=listSlots[i].MountItemNum;
+				Documents.Update(arrayDocuments[i],documentOld);
+				arrayDocuments[i]=Documents.GetByNum(arrayDocuments[i].DocNum);
+			}
+			foreach(EnumImageAnnotVendor enumImageAnnotVendor in new[] { EnumImageAnnotVendor.Pearl,EnumImageAnnotVendor.OpenDental }) {
+				ImageDraw imageDraw=new ImageDraw { DocNum=arrayDocuments[0].DocNum,MountNum=enumImageAnnotVendor==EnumImageAnnotVendor.Pearl ? mount.MountNum : 0,
+					DrawType=ImageDrawType.Line,ColorDraw=Color.Red,DrawText="",ImageAnnotVendor=enumImageAnnotVendor };
+				imageDraw.SetDrawingSegment(new List<PointF> { new PointF(5,5),new PointF(9,9) });
+				ImageDraws.Insert(imageDraw);
+			}
+			return (mount,listSlots,arrayDocuments[0],arrayDocuments[1]);
+		}
+
+		///<summary>Where each image is, the items, and the drawings, as stored.</summary>
+		private static string Stored(Mount mount,params Document[] arrayDocuments) {
+			return string.Join("|",MountItems.GetItemsForMount(mount.MountNum).OrderBy(x => x.MountItemNum).Select(x => x.MountItemNum+" "+x.ItemOrder))+" // "
+				+string.Join("|",arrayDocuments.Select(x => Documents.GetByNum(x.DocNum).MountItemNum))+" // "
+				+string.Join("|",arrayDocuments.SelectMany(x => ImageDraws.RefreshForDoc(x.DocNum)).Select(x => x.DrawingSegment));
+		}
+
+		///<summary>Owner, 2026-12-22: Unmount and Remount need Image Edit for the mount's date, and Signed Image Edit for a signed image; without, nothing
+		///changes.</summary>
+		[TestMethod]
+		public void UnmountAndRemount_NeedImageEdit_AndSignedImageEditForASignedImage() {
+			Patient patient=ImagingDb.CreatePatient("unmount");
+			(Mount mount,List<MountItem> listSlots,Document document1,Document document2)=MakeFilledMount(patient,DateTime.Now.AddDays(-30),"synthetic-signature");
+			string stored=Stored(mount,document1,document2);
+			void AssertUnmountRefused(Document document,MountItem mountItem,string why) {
+				Assert.IsFalse(MountRegroup.Unmount(mount,mountItem,document,suppressMessage:true),why);
+				Assert.AreEqual(stored,Stored(mount,document1,document2),why);
+			}
+			ImagingDb.LogInWith(EnumPermType.ImagingModule,EnumPermType.ImageCreate);
+			AssertUnmountRefused(document2,listSlots[1],"Without Image Edit.");
+			ImagingDb.LogInWithDays((EnumPermType.ImageEdit,7),(EnumPermType.SignedImageEdit,0));
+			AssertUnmountRefused(document2,listSlots[1],"The mount is older than the lock.");
+			ImagingDb.LogInWith(EnumPermType.ImageEdit);
+			AssertUnmountRefused(document1,listSlots[0],"A signed image.");
+			//With them: out of the first slot.
+			ImagingDb.LogInWith(EnumPermType.ImageEdit,EnumPermType.SignedImageEdit);
+			DataCore.NonQ("UPDATE document SET Description='from another computer' WHERE DocNum="+document1.DocNum);
+			Assert.IsTrue(MountRegroup.Unmount(mount,listSlots[0],document1,suppressMessage:true));
+			Assert.AreEqual("from another computer",Documents.GetByNum(document1.DocNum).Description,"Only its place is written.");
+			MountItem mountItemUnmounted=MountItems.GetItemsForMount(mount.MountNum).Single(x => x.ItemOrder==-1);
+			Assert.AreEqual(mountItemUnmounted.MountItemNum,Documents.GetByNum(document1.DocNum).MountItemNum);
+			Assert.AreEqual("synthetic-signature",Documents.GetByNum(document1.DocNum).Signature);
+			//Back, into the second slot, whose image comes out.
+			stored=Stored(mount,document1,document2);
+			bool Remount() {
+				return MountRegroup.Remount(mount,mountItemUnmounted,document1,new Size(40,30),listSlots[1],document2,suppressMessage:true);
+			}
+			ImagingDb.LogInWith(EnumPermType.ImagingModule,EnumPermType.ImageCreate);
+			Assert.IsFalse(Remount());
+			ImagingDb.LogInWith(EnumPermType.ImageEdit);
+			Assert.IsFalse(Remount(),"One of the two is signed.");
+			Assert.AreEqual(stored,Stored(mount,document1,document2));
+			ImagingDb.LogInWith(EnumPermType.ImageEdit,EnumPermType.SignedImageEdit);
+			Assert.IsTrue(Remount());
+			Assert.AreEqual(listSlots[1].MountItemNum,Documents.GetByNum(document1.DocNum).MountItemNum);
+			List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
+			Assert.AreEqual(3,listMountItems.Count,"The two slots and the one the other image is in.");
+			Assert.AreEqual(listMountItems.Single(x => x.ItemOrder==-1).MountItemNum,Documents.GetByNum(document2.DocNum).MountItemNum);
+			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document1.DocNum);
+			Assert.AreEqual("45,5;49,9",listImageDraws.Single(x => x.ImageAnnotVendor==EnumImageAnnotVendor.Pearl).DrawingSegment,"The AI drawing goes with it.");
+			Assert.AreEqual("5,5;9,9",listImageDraws.Single(x => x.ImageAnnotVendor==EnumImageAnnotVendor.OpenDental).DrawingSegment,
+				"Bug 38: a drawing on the image itself is in the image's pixels and stays.");
+		}
+
 		[TestMethod]
 		public void ALaterDate_NeedsImageDeleteForThePresentOne() {
 			DateTime dateOld=DateTime.Now.AddDays(-30);

@@ -550,6 +550,57 @@ namespace OpenPmsDentalBusiness {
 			return groupResult;
 		}
 
+		#region Unmount and Remount
+		///<summary>Unmount: the image leaves its slot for a new unmounted item of the mount. Owner, 2026-12-22: as dragging an image between slots,
+		///it needs Image Edit for the mount's date, and Signed Image Edit for a signed image. False, with the message and nothing changed, without
+		///them.</summary>
+		public static bool Unmount(Mount mount,MountItem mountItemSlot,Document document,bool suppressMessage=false) {
+			if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mount,new[] { document },suppressMessage)) {
+				return false;
+			}
+			MoveToUnmounted(mountItemSlot,document);
+			return true;
+		}
+
+		///<summary>Remount: an unmounted image goes into a slot, and the slot's image, when there is one, becomes unmounted. The same permissions as
+		///Unmount, for both images. sizeBitmap: the unmounted image's pixels, for its AI drawings, which are in the mount's coordinates and move with
+		///it. False, with the message and nothing changed, without the permissions.</summary>
+		public static bool Remount(Mount mount,MountItem mountItemUnmounted,Document document,Size sizeBitmap,MountItem mountItemSlot,Document? documentInSlot,
+			bool suppressMessage=false)
+		{
+			List<Document> listDocuments=new List<Document> { document };
+			if(documentInSlot!=null) {
+				listDocuments.Add(documentInSlot);
+			}
+			if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mount,listDocuments,suppressMessage)) {
+				return false;
+			}
+			//The image's own drawings and its scale are in its own pixels and stay as they are.
+			bool isSamePlace=mountItemUnmounted.Xpos==mountItemSlot.Xpos && mountItemUnmounted.Ypos==mountItemSlot.Ypos;
+			if(!isSamePlace && !sizeBitmap.IsEmpty) {
+				MoveAiDrawingsInMount(document,mount.MountNum,mountItemUnmounted,mountItemSlot,x => sizeBitmap);
+			}
+			if(documentInSlot!=null) {
+				MoveToUnmounted(mountItemSlot,documentInSlot);
+			}
+			Document documentOld=document.Copy();
+			document.MountItemNum=mountItemSlot.MountItemNum;
+			Documents.Update(document,documentOld);
+			MountItems.Delete(mountItemUnmounted);
+			return true;
+		}
+
+		///<summary>A copy of the slot as an unmounted item, with the image in it. At the slot's own place, so its AI drawings stay right.</summary>
+		private static void MoveToUnmounted(MountItem mountItemSlot,Document document) {
+			MountItem mountItemUnmounted=mountItemSlot.Copy();
+			mountItemUnmounted.ItemOrder=-1;
+			mountItemUnmounted.MountItemNum=MountItems.Insert(mountItemUnmounted);
+			Document documentOld=document.Copy();
+			document.MountItemNum=mountItemUnmounted.MountItemNum;
+			Documents.Update(document,documentOld);
+		}
+		#endregion Unmount and Remount
+
 		#region Drop into a mount (IMG-VIEW2)
 		///<summary>IMG-VIEW2 (docs/specs/imaging-viewer-enhance-and-mount-drop.md, section 2): why this image cannot be dropped into this patient's
 		///mount, or "" when it can: Group into Mount's rules (a single image file, not already in a mount), and the mount's own patient.</summary>

@@ -178,7 +178,7 @@ updated.
 | Layout (`Frm/FrmMountLayoutEdit.xaml.cs`) | writes **at once**: add, up, down, reorder (every item to 0, then one per click), each arrow key, each drag, delete of an item; opening it renumbers the items (476). Save writes only the mount's size | none |
 | Item (`Frm/FrmMountItemEdit.xaml.cs:80`) | "Rotate value invalid." (0, 90, 180, 270), "Please enter a font size."; delete: "Not allowed to delete a MountItem that has an attached image." (`DI/MountItems.cs:36`) | none |
 | Dragged to a category (`CI` 1286) | `ImageEdit` for the mount's date, `SignedImageEdit` when it holds a signed image | `ImageEdit` `Mount moved from <a> to <b>`; S per signed image |
-| Unmount (`CI` 2987), Remount (2060, with the AI drawings moved to the slot's coordinates) | a copy of the item with `ItemOrder` -1 inserted, the document pointed to it. **No permission** | none |
+| Unmount (`CI` 2987), Remount (2060, with the AI drawings moved to the slot's coordinates) | a copy of the item with `ItemOrder` -1 inserted, the document pointed to it. `ImageEdit` for the mount's date, `SignedImageEdit` when an image that moves is signed (owner, 2026-12-22; `B/Imaging/MountRegroup.cs` `Unmount`, `Remount`) | none |
 | Retake in a capture session, camera retake (`PhotoStore.cs:166`) | the same; `Description` `Retake: <slot>` | `ImageEdit`: the session's texts; `Camera session retake: ...` |
 | Save as Single Image, Split, Group into Mount, Drop into a mount (`B/Imaging/MountRegroup.cs:330, 375, 449, 629`) | each image's Edit (Group: `ImageCreate` too). **Re-reads first** and refuses as a whole when `DateTStamp` or `MountItemNum` differ: "An image was changed on another computer. The list has been refreshed; nothing was changed." | texts in `MountRegroup.cs:360, 413, 494, 539, 667, 686` |
 | Delete (`CID` 2356-2412) | "This mount is currently open on another workstation.  Please refresh the Imaging Module and try again." when it holds a document not on screen; not empty: Delete permission for the mount's date, partners, question; the documents, then the mount, guides, items, thumbnail | `ImageDelete` `Mount Deleted: <name> with category <category>` |
@@ -715,6 +715,16 @@ Found while fixing (2026-12-22):
     **Fixed**. The chart the form is in.
 37. `CI` 1241: a file in use, dropped on the image list, ended in an error and left out the files after it.
     **Fixed**. Named in a message; the others are imported.
+38. `CI` 2060: Remount also shifted the drawings a person made on the image itself, which are in the image's own pixels, and wrote the whole rows of both images.
+    **Fixed**. Only the AI drawings, which are in the mount's coordinates, move with the image; only the place of each image is written.
+
+**The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
+
+- Drawing on an image needs Image Edit, and Signed Image Edit on a signed image (3.6).
+- **Unmount and Remount** need Image Edit too, as dragging an image between slots does (answer: "Yes"): Image Edit for the mount's date, and Signed Image Edit when an image that moves is signed, for Remount also
+  the one it takes the slot of. Without them the usual message, and nothing changes. The toolbar's button and the unmounted bar's are the only ways besides the drags, Save as Single Image, Split, Group and Drop,
+  which asked already.
+- A sheet that is signed, by the practice for example, can only be signed in the kiosk, not filled in or changed (answer: "Yes"; bug 19).
 
 ## 10. Questions for the owner
 
