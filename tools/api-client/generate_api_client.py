@@ -59,7 +59,17 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "PatientLink": "ApiPatientLink", "PatientNote": "ApiPatientNote", "PatientRace": "ApiPatientRace",
                 "PayorType": "ApiPayorType", "Popup": "ApiPopup", "ProcCodeNote": "ApiProcCodeNote", "ProcMultiVisit": "ApiProcMultiVisit",
                 "ProcNote": "ApiProcNote", "Procedure": "ApiProcedure", "ProcedureCode": "ApiProcedureCode", "Question": "ApiQuestionRow",
-                "Reactivation": "ApiReactivation", "RefAttach": "ApiRefAttach", "Referral": "ApiReferral"}
+                "Reactivation": "ApiReactivation", "RefAttach": "ApiRefAttach", "Referral": "ApiReferral",
+                # MA-ROUTE-4: insurance setup's and the appointments' tables.
+                "AppointmentType": "ApiAppointmentType", "ApptView": "ApiApptView", "ApptViewItem": "ApiApptViewItem",
+                "Benefit": "ApiBenefit", "ClaimForm": "ApiClaimForm", "ClaimFormItem": "ApiClaimFormItem",
+                "DiscountPlan": "ApiDiscountPlan", "DiscountPlanSub": "ApiDiscountPlanSub", "Fee": "ApiFee",
+                "FeeSchedGroup": "ApiFeeSchedGroup", "FormPat": "ApiFormPat", "HistAppointment": "ApiHistAppointment",
+                "InsBlueBookRule": "ApiInsBlueBookRule", "InsPendingConvertResult": "ApiInsPendingConvertResult",
+                "InsPlanMergeResult": "ApiInsPlanMergeResult", "InsPlanSubstitution": "ApiInsPlanSubstitution",
+                "InsVerify": "ApiInsVerify", "LabCase": "ApiLabCase", "LabCaseProduct": "ApiLabCaseProduct",
+                "LabTurnaround": "ApiLabTurnaround", "Laboratory": "ApiLaboratory", "Operatory": "ApiOperatory", "Schedule": "ApiSchedule",
+                "UserodApptView": "ApiUserodApptView"}
 
 
 def read_pin():

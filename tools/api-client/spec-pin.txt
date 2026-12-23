@@ -90,8 +90,10 @@
 # by one operation; dates that were called times), 8e375d1 (a claim goes to its payer once) and what is between them.
 # MA-ROUTE-3 to b6429d1 with patients and families, the imports of procedure codes (applyProcedureCodeImport) and the rest of the procedures
 # (docs/specs/api-patients.md and api-procedures.md, section 5).
+# MA-ROUTE-4 to 682c7be with insurance setup saved by whole windows (docs/specs/api-insurance-setup.md, section 5), appointments round one
+# (docs/specs/api-appointments.md), the patients' imports and maintenance checks, and Problem's Reason.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=b6429d1462328ed776c180454289e477ec409ee8
+commit=682c7bef02879359c2db0fcde789b2e91751f99c
 version=1.0.0-draft
-bundle-sha256=8f8b72e5695f712a3fc9256d0f72e441a34349d23fe425a27a32a00787951ffd
+bundle-sha256=67d0312a574a6a06ddda842cb6062366254e703ed1446cc326f0e1aeb13e8784
