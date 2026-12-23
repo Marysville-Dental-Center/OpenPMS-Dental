@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -43,12 +45,19 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),rxPat);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(rxPat);
+				return;
+			}
 			Crud.RxPatCrud.Update(rxPat);
 		}
 
 		public static bool Update(RxPat rxPat,RxPat rxPatOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),rxPat,rxPatOld);
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Update(rxPat,rxPatOld);
 			}
 			return Crud.RxPatCrud.Update(rxPat,rxPatOld);
 		}
@@ -59,6 +68,10 @@ namespace OpenPmsDentalBusiness{
 				rxPat.RxNum=Meth.GetLong(MethodBase.GetCurrentMethod(),rxPat);
 				return rxPat.RxNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				PrescriptionSaves.Insert(rxPat,rxDefNum:0);
+				return rxPat.RxNum;
+			}
 			return Crud.RxPatCrud.Insert(rxPat);
 		}
 
@@ -66,6 +79,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long rxNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),rxNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<RxPat>(rxNum);
 				return;
 			}
 			Crud.RxPatCrud.Delete(rxNum);
@@ -163,6 +180,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Creates an RxPat when pdmp bridge is used and inserts it into RxPat</summary>
 		public static void CreatePdmpAccessLog(Patient patient,Userod userod,Program program) {
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				PrescriptionSaves.RecordPdmpAccess(patient.PatNum,program.ProgName==ProgramName.PDMP.ToString() ? RxTypes.LogicoyAccess : RxTypes.BambooAccess);
+				return;
+			}
 			RxPat rxPat=new RxPat();
 			rxPat.PatNum=patient.PatNum;
 			rxPat.UserNum=userod.UserNum;

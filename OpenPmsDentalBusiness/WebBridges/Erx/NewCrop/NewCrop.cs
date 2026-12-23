@@ -129,6 +129,8 @@ namespace OpenPmsDentalBusiness {
 			XmlNode nodeNewDataSet=xml.FirstChild;
 			List <long> listActiveMedicationPatNums=new List<long>();
 			listNewRx=new List<RxPat>();
+			bool isRouted=Api.Clinical.ClinicalCalls.IsRouted();//MA-ROUTE-CHART: the API finds the prescriber, matches, stores and writes the security log
+			List<Api.ErxPrescription> listErxPrescriptions=new List<Api.ErxPrescription>();
 			foreach(XmlNode nodeTable in nodeNewDataSet.ChildNodes) {
 				RxPat rxOld=null;
 				MedicationPat medOrderOld=null;
@@ -261,6 +263,15 @@ namespace OpenPmsDentalBusiness {
 				if((drugInfo=="" || drugInfo.ToLower()=="none") && externalDrugConcept!="") {
 					rx.Drug=externalDrugConcept;
 				}
+				if(isRouted) {
+					if(rx.PatNum==patNum) {
+						Api.ErxPrescription erxPrescription=Api.Clinical.PrescriptionSaves.MakeErxPrescription(rx.ErxGuid,rx,rxCui,strDrugName,strGenericName,isProv);
+						erxPrescription.PrescriberId=strProvNumOrNpi;
+						erxPrescription.WrittenAt=rx.RxDate.Year<1880 ? (DateTimeOffset?)null : new DateTimeOffset(DateTime.SpecifyKind(rx.RxDate,DateTimeKind.Local));
+						listErxPrescriptions.Add(erxPrescription);
+					}
+					continue;
+				}
 				//Determine the provider. This is a mess, because we used to send ProvNum in the outgoing XML LicensedPrescriber.ID,
 				//but now we send NPI to avoid multiple billing charges for two provider records with the same NPI
 				//(the same doctor entered multiple times, for example, one provider for each clinic).
@@ -320,6 +331,11 @@ namespace OpenPmsDentalBusiness {
 					listNewRx.Add(rx);
 				}
 			}//end foreach
+			if(isRouted) {
+				Api.ErxSynced erxSynced=Api.Clinical.PrescriptionSaves.Sync(patNum,ErxOption.NewCrop,listErxPrescriptions);
+				listNewRx.AddRange(erxSynced.New.FindAll(x => x.RxNum!=null).ConvertAll(x => RxPats.GetRx(x.RxNum.Value)));
+				return true;
+			}
 			List<MedicationPat> listAllMedicationsForPatient=MedicationPats.Refresh(patNum,false);
 			foreach(MedicationPat medication in listAllMedicationsForPatient) {
 				if(!Erx.IsFromNewCrop(medication.ErxGuid)) {

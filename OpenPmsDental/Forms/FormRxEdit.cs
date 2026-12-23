@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using System.Drawing.Printing;
 using CodeBase;
 
@@ -11,6 +12,10 @@ namespace OpenPmsDental{
 	public partial class FormRxEdit : FormODBase {
 		///<summary></summary>
 		public bool IsNew;
+		///<summary>MA-ROUTE-CHART: the template a new prescription is made from, 0 for a blank one.</summary>
+		public long RxDefNum;
+		///<summary>MA-ROUTE-CHART: the medication saved with a new prescription through the OpenPMS API, 0 for none.</summary>
+		public long MedOrderNum;
 		private Patient _patient;
 		//private User user;
 		private RxPat _rxPat;
@@ -277,8 +282,26 @@ namespace OpenPmsDental{
 					return false;
 				}
 			}
+			bool isPharmClinicSaved=false;
 			//pharmacy is set when using pick button.
-			if(IsNew){
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its lines in the security log and the pharmacy's link to the clinic
+				bool isSent=true;
+				if(!ClinicalL.TrySave(() => {
+					if(IsNew) {
+						MedOrderNum=PrescriptionSaves.Insert(_rxPat,RxDefNum);
+					}
+					else {
+						isSent=RxPats.Update(_rxPat,_rxPatOld);
+					}
+				})) {
+					return false;
+				}
+				if(IsNew && FormProcGroup.IsOpen) {
+					FormProcGroup.RxNum=_rxPat.RxNum;
+				}
+				isPharmClinicSaved=isSent;
+			}
+			else if(IsNew){
 				_rxPat.RxNum=RxPats.Insert(_rxPat);
 				SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,_rxPat.PatNum,"CREATED("+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+","
 					+RecordReferenceText.Of(RecordKind.Provider,_rxPat.ProvNum)+",Disp:"+_rxPat.Disp+",Refills:"+_rxPat.Refills+")",_rxPat.RxNum,DateTime.MinValue);//No date previous needed, new Rx Pat
@@ -299,7 +322,7 @@ namespace OpenPmsDental{
 				}
 			}
 			//If there is not a link for the current PharmClinic combo, make one.
-			if(Pharmacies.GetOne(_rxPat.PharmacyNum)!=null && PharmClinics.GetOneForPharmacyAndClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)==null) {
+			if(!isPharmClinicSaved && Pharmacies.GetOne(_rxPat.PharmacyNum)!=null && PharmClinics.GetOneForPharmacyAndClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)==null) {
 				SetupSaveL.TrySave(() => PharmClinics.Insert(new PharmClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)));//refused, the prescription is saved all the same
 			}
 			IsNew=false;//so that we can save it again after printing if needed.
@@ -318,6 +341,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(MessageBox.Show(Lan.g(this,"Delete Prescription?"),"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
+				return;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API writes the security log
+				if(ClinicalL.TrySave(() => RxPats.Delete(_rxPat.RxNum))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"FROM("+_rxPatOld.RxDate.ToShortDateString()+","+_rxPatOld.Drug+","+RecordReferenceText.Of(RecordKind.Provider,_rxPatOld.ProvNum)+","+_rxPatOld.Disp+","+_rxPatOld.Refills+")"+"\r\nTO('deleted')",_rxPat.RxNum,_rxPatOld.DateTStamp);

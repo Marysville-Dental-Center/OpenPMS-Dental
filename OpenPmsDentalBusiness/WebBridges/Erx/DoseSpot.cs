@@ -1,5 +1,7 @@
 using CodeBase;
 using Newtonsoft.Json;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.VendorDirect;
 using System;
 using System.Collections.Generic;
@@ -29,6 +31,9 @@ namespace OpenPmsDentalBusiness {
 		public static string GetDoseSpotRoot() {
 			Meth.NoCheckMiddleTierRole();
 			OIDExternal oIDExternal=OIDExternals.GetByPartialRootExternal(GetDoseSpotRootPrefix());
+			if(oIDExternal==null && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API stores it with the first patient's number
+				return GetDoseSpotRootPrefix()+"."+LocalRootSuffix;
+			}
 			if(oIDExternal==null) {
 				oIDExternal=new OIDExternal();
 				oIDExternal.IDType=IdentifierType.Root;
@@ -57,6 +62,10 @@ namespace OpenPmsDentalBusiness {
 			oIDExternal.IDExternal=doseSpotPatID.ToString();
 			oIDExternal.IDInternal=patNum;
 			oIDExternal.IDType=IdentifierType.Patient;
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				PrescriptionSaves.SetDoseSpotPatId(patNum,oIDExternal.IDExternal);
+				return oIDExternal;
+			}
 			OIDExternals.Insert(oIDExternal);
 			return oIDExternal;
 		}
@@ -108,6 +117,9 @@ namespace OpenPmsDentalBusiness {
 			//Add self reported medications.
 			listDoseSpotMedicationWrappers.AddRange(DoseSpotRESTV2.GetSelfReported(doseSpotCredentials,oIDExternal.IDExternal,isInteractive)
 				.Select(x => new DoseSpotMedicationWrapper(null,x)).ToList());
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: the API matches, stores and writes the security log
+				return SyncRouted(patient,listDoseSpotMedicationWrappers,x => DoseSpotRESTV2.GetPharmacyName(doseSpotCredentials,x,isInteractive),GetPrescriber,onRxAdd);
+			}
 			foreach(DoseSpotMedicationWrapper doseSpotMedicationWrapper in listDoseSpotMedicationWrappers.Where(x=>x.MedicationStatus!=DoseSpotREST.MedicationStatus.Deleted)) {
 				RxPat rxPatOld=null;
 				if(doseSpotMedicationWrapper.IsSelfReported) {
@@ -332,6 +344,107 @@ namespace OpenPmsDentalBusiness {
 			return hasChangedPrescriptions;
 		}
 
+		#region Through the OpenPMS API (MA-ROUTE-CHART)
+		///<summary>What SyncPrescriptionsFromDoseSpot does with the answer of DoseSpot, through the OpenPMS API. funcGetPrescriber: the provider and whether a provider ordered
+		///it, null when nobody here has that DoseSpot user.</summary>
+		public static bool SyncRouted(Patient patient,List<DoseSpotMedicationWrapper> listDoseSpotMedicationWrappers,Func<int,string> funcGetPharmacyName,
+			Func<string,Patient,(long provNum,bool isProvider)?> funcGetPrescriber,Action<List<RxPat>> onRxAdd)
+		{
+			Dictionary<int,string> dictPharmacyNames=new Dictionary<int,string>();
+			List<ErxPrescription> listErxPrescriptions=new List<ErxPrescription>();
+			Dictionary<string,RxPat> dictRxPats=new Dictionary<string,RxPat>();
+			foreach(DoseSpotMedicationWrapper doseSpotMedicationWrapper in listDoseSpotMedicationWrappers) {
+				RxPat rxPat=MakeRxPat(patient.PatNum,doseSpotMedicationWrapper,dictPharmacyNames,funcGetPharmacyName);
+				(long provNum,bool isProvider)? prescriber=doseSpotMedicationWrapper.IsSelfReported ? (0,false)
+					: funcGetPrescriber(doseSpotMedicationWrapper.PrescriberId.ToString(),patient);
+				ErxPrescription erxPrescription=PrescriptionSaves.MakeErxPrescription(rxPat.ErxGuid,rxPat,doseSpotMedicationWrapper.RxCUI,doseSpotMedicationWrapper.DisplayName,
+					doseSpotMedicationWrapper.GenericProductName,prescriber?.isProvider??false);
+				erxPrescription.ProvNum=ClinicalCalls.ToKey(prescriber?.provNum??0);
+				erxPrescription.IsSelfReported=doseSpotMedicationWrapper.IsSelfReported;
+				erxPrescription.IsActive=doseSpotMedicationWrapper.MedicationStatus==DoseSpotREST.MedicationStatus.Active;
+				erxPrescription.IsNew=!doseSpotMedicationWrapper.MedicationStatus.In(DoseSpotREST.MedicationStatus.Unknown,DoseSpotREST.MedicationStatus.Inactive);
+				erxPrescription.DateInactive=doseSpotMedicationWrapper.DateInactive==null ? (DateOnly?)null : ClinicalCalls.ToDate(doseSpotMedicationWrapper.DateInactive.Value);
+				if(doseSpotMedicationWrapper.MedicationStatus==DoseSpotREST.MedicationStatus.Deleted || prescriber==null
+					|| doseSpotMedicationWrapper.PrescriptionStatus.In(DoseSpotREST.PrescriptionStatus.Error,DoseSpotREST.PrescriptionStatus.EpcsError))
+				{
+					erxPrescription.Do=PrescriptionSaves.DoIgnore;
+				}
+				else if(doseSpotMedicationWrapper.PrescriptionStatus==DoseSpotREST.PrescriptionStatus.Deleted) {
+					erxPrescription.Do=PrescriptionSaves.DoDelete;
+				}
+				rxPat.ProvNum=prescriber?.provNum??0;
+				dictRxPats[(doseSpotMedicationWrapper.IsSelfReported ? "S" : "")+rxPat.ErxGuid]=rxPat;
+				listErxPrescriptions.Add(erxPrescription);
+			}
+			ErxSynced erxSynced=PrescriptionSaves.Sync(patient.PatNum,ErxOption.DoseSpot,listErxPrescriptions);
+			List<RxPat> listRxPatsNew=new List<RxPat>();
+			foreach(ErxSyncedNewItem erxSyncedNewItem in erxSynced.New) {
+				if(dictRxPats.TryGetValue((erxSyncedNewItem.RxNum==null ? "S" : "")+erxSyncedNewItem.ExternalId,out RxPat rxPat)) {
+					rxPat.RxNum=erxSyncedNewItem.RxNum??0;
+					rxPat.IsNew=true;
+					listRxPatsNew.Add(rxPat);
+				}
+			}
+			if(onRxAdd!=null && listRxPatsNew.Count!=0) {
+				onRxAdd(listRxPatsNew);
+			}
+			return erxSynced.Changed;
+		}
+
+		///<summary>The row of one medication or prescription of DoseSpot, as SyncPrescriptionsFromDoseSpot makes it, with DoseSpot's number as its ErxGuid.</summary>
+		private static RxPat MakeRxPat(long patNum,DoseSpotMedicationWrapper doseSpotMedicationWrapper,Dictionary<int,string> dictPharmacyNames,Func<int,string> funcGetPharmacyName) {
+			RxPat rxPat=new RxPat { PatNum=patNum,IsControlled=PIn.Int(doseSpotMedicationWrapper.Schedule)!=0,DosageCode="",Refills=doseSpotMedicationWrapper.Refills,
+				Disp=doseSpotMedicationWrapper.Quantity,Drug=doseSpotMedicationWrapper.DisplayName,Sig=doseSpotMedicationWrapper.Directions,
+				Notes=doseSpotMedicationWrapper.RxNotes,ErxGuid=((int?)doseSpotMedicationWrapper.MedicationId??0).ToString(),
+				RxDate=doseSpotMedicationWrapper.DateWritten??doseSpotMedicationWrapper.DateReported??doseSpotMedicationWrapper.DateLastFilled
+					??doseSpotMedicationWrapper.DateInactive??DateTime.MinValue };
+			switch(doseSpotMedicationWrapper.PrescriptionStatus) {
+				case DoseSpotREST.PrescriptionStatus.PharmacyVerified:
+				case DoseSpotREST.PrescriptionStatus.eRxSent:
+					rxPat.SendStatus=RxSendStatus.SentElect;
+					break;
+				case DoseSpotREST.PrescriptionStatus.FaxSent:
+					rxPat.SendStatus=RxSendStatus.Faxed;
+					break;
+				case DoseSpotREST.PrescriptionStatus.Printed:
+					rxPat.SendStatus=RxSendStatus.Printed;
+					break;
+				case DoseSpotREST.PrescriptionStatus.Sending:
+					rxPat.SendStatus=RxSendStatus.Pending;
+					break;
+				default:
+					rxPat.SendStatus=RxSendStatus.Unsent;
+					break;
+			}
+			if(!doseSpotMedicationWrapper.PharmacyId.HasValue) {
+				return rxPat;
+			}
+			try {
+				if(!dictPharmacyNames.TryGetValue(doseSpotMedicationWrapper.PharmacyId.Value,out string pharmacyName)) {
+					pharmacyName=funcGetPharmacyName(doseSpotMedicationWrapper.PharmacyId.Value);
+					dictPharmacyNames.Add(doseSpotMedicationWrapper.PharmacyId.Value,pharmacyName);
+				}
+				rxPat.ErxPharmacyInfo=pharmacyName;
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//It was a nicety anyways.
+			}
+			return rxPat;
+		}
+
+		///<summary>The provider of a DoseSpot user, as SyncPrescriptionsFromDoseSpot finds it: the user's own, or the patient's for staff. Null when nobody here has that DoseSpot
+		///user; provider 0 keeps the one the prescription has.</summary>
+		private static (long provNum,bool isProvider)? GetPrescriber(string prescriberId,Patient patient) {
+			UserOdPref userOdPref=UserOdPrefs.GetByFkeyAndFkeyType(Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program).FirstOrDefault(x => x.ValueString==prescriberId);
+			if(userOdPref==null) {
+				return null;
+			}
+			Userod userod=Userods.GetUser(userOdPref.UserNum);
+			bool isProvider=!Erx.IsUserAnEmployee(userod);
+			return (Providers.GetProv(isProvider ? userod.ProvNum : patient.PriProv)?.ProvNum??0,isProvider);
+		}
+		#endregion Through the OpenPMS API (MA-ROUTE-CHART)
+
 		///<summary>Can throw exception. Sends this program's medications for the patient to DoseSpot as self-reported medications.</summary>
 		public static void SyncPrescriptionsToDoseSpot(string clinicID,string clinicKey,string userID,long patNum) {
 			Meth.NoCheckMiddleTierRole();
@@ -365,6 +478,10 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 				else {
+					if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: at once, so that it is not sent again should the next one fail
+						PrescriptionSaves.SetErxGuid(medicationPat,DoseSpotRESTV2.SaveSelfReported(doseSpotCredentials,oIDExternal.IDExternal,doseSpotSelfReported,false));
+						continue;
+					}
 					//Save the ID returned by DoseSpot.
 					RxPat rxPat=null;
 					if(medicationPat.ErxGuid.StartsWith(Erx.UnsentPrefix)) {
@@ -375,6 +492,9 @@ namespace OpenPmsDentalBusiness {
 						rxPat.ErxGuid=medicationPat.ErxGuid;
 						RxPats.Update(rxPat);
 					}
+				}
+				if(ClinicalCalls.IsRouted()) {
+					continue;//edited there: nothing changes here
 				}
 				//Update the medPat to store an ErxGuid and the returned ID from DoseSpot so that we don't keep sending this unnecessarily.
 				MedicationPats.Update(medicationPat);

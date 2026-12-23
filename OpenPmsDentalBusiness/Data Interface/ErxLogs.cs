@@ -13,6 +13,7 @@ namespace OpenPmsDentalBusiness{
 				erxLog.ErxLogNum=Meth.GetLong(MethodBase.GetCurrentMethod(),erxLog);
 				return erxLog.ErxLogNum;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("ErxLogs.Insert");
 			return Crud.ErxLogCrud.Insert(erxLog);
 		}
 

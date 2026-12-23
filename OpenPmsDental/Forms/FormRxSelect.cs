@@ -162,8 +162,14 @@ namespace OpenPmsDental{
 			//Notes not copied: we don't want these kinds of notes cluttering things
 			using FormRxEdit formRxEdit=new FormRxEdit(_patient,rxPat);
 			formRxEdit.IsNew=true;
+			formRxEdit.RxDefNum=rxDef.RxDefNum;
 			formRxEdit.ShowDialog();
 			if(formRxEdit.DialogResult!=DialogResult.OK){
+				return;
+			}
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the medication and the count were saved with the prescription
+				MedOrderNum=formRxEdit.MedOrderNum;
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			bool isProvOrder=false;

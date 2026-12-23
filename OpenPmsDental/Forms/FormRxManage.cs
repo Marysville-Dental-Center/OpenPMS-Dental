@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
 
@@ -120,6 +121,10 @@ namespace OpenPmsDental {
 				SheetFiller.FillFields(sheet);
 				SheetUtil.CalculateHeights(sheet);
 				SheetPrinting.PrintRx(sheet,listRxPats[0]);
+				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the status and the lines in the security log
+					ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(listRxPats));
+					return;
+				}
 				if(listRxPats[0].SendStatus!=RxSendStatus.InElectQueue && listRxPats[0].SendStatus!=RxSendStatus.SentElect) {
 					if(listRxPats[0].SendStatus!=RxSendStatus.Printed) {
 						SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,listRxPats[0].PatNum,"Send Status of Rx "+listRxPats[0].Drug+" changed from "+listRxPats[0].SendStatus+" to Printed",listRxPats[0].RxNum,listRxPats[0].DateTStamp);
@@ -132,6 +137,10 @@ namespace OpenPmsDental {
 			else { //multiple rx selected
 				//Print batch list of rx
 				SheetPrinting.PrintMultiRx(listRxPats);
+				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+					ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(listRxPats));
+					return;
+				}
 				for(int i=0;i<listRxPats.Count;i++) {
 					SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,listRxPats[i].PatNum,"Printed as: "+listRxPats[i].RxDate.ToShortDateString()+","+listRxPats[i].Drug+","+RecordReferenceText.Of(RecordKind.Provider,listRxPats[i].ProvNum)+",Disp:"+listRxPats[i].Disp+",Refills:"+listRxPats[i].Refills,listRxPats[i].RxNum,listRxPats[i].DateTStamp);
 					if(listRxPats[i].SendStatus==RxSendStatus.InElectQueue || listRxPats[i].SendStatus==RxSendStatus.SentElect) {
