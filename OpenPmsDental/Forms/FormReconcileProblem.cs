@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
@@ -443,6 +444,15 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, with its lines in the security log
+				if(!ClinicalL.TrySave(() => HealthSaves.Reconcile(_patient.PatNum,_listDiseasesReconcile,ListDiseasesNew,ListDiseaseDefsNew))) {
+					return;
+				}
+				ClinicalL.SetInvalid(InvalidType.Diseases);
+				ShowInterventions();
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			Disease disease;
 			DiseaseDef diseaseDef;
 			bool isActive;
@@ -500,6 +510,11 @@ namespace OpenPmsDental {
 			//newMeasureEvent.PatNum=PatCur.PatNum;
 			//newMeasureEvent.MoreInfo="";
 			//EhrMeasureEvents.Insert(newMeasureEvent);
+			ShowInterventions();
+			DialogResult=DialogResult.OK;
+		}
+
+		private void ShowInterventions() {
 			for(int i=0;i<_listDiseasesReconcile.Count;i++) {
 				if(!CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS || !CDSPermissions.GetForUser(Security.CurUser.UserNum).ProblemCDS) {
 					continue;
@@ -509,7 +524,6 @@ namespace OpenPmsDental {
 				FormCDSI.ListCDSInterventions=EhrTriggers.TriggerMatch(diseaseDefInter,_patient);
 				FormCDSI.ShowIfRequired();
 			}
-			DialogResult=DialogResult.OK;
 		}
 
 	}

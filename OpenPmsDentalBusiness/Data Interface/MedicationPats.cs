@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -61,6 +63,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medicationPat);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(medicationPat);
+				return;
+			}
 			Crud.MedicationPatCrud.Update(medicationPat);
 		}
 
@@ -68,6 +74,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool Update(MedicationPat medicationPat,MedicationPat medicationPatOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),medicationPat,medicationPatOld);
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Update(medicationPat,medicationPatOld);
 			}
 			return Crud.MedicationPatCrud.Update(medicationPat,medicationPatOld);
 		}
@@ -78,6 +87,9 @@ namespace OpenPmsDentalBusiness{
 				medicationPat.MedicationPatNum=Meth.GetLong(MethodBase.GetCurrentMethod(),medicationPat);
 				return medicationPat.MedicationPatNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(medicationPat);
+			}
 			return Crud.MedicationPatCrud.Insert(medicationPat);
 		}
 
@@ -87,6 +99,7 @@ namespace OpenPmsDentalBusiness{
 		///The MedDescript and ErxGuid will always be copied from the prescription to the medical order and the medical order MedicationNum will be set to 0.
 		///This method return the medOrderNum for the new/updated medicationPat. Unlike most medical orders this does not create an entry in the medical order table.</summary>
 		public static long InsertOrUpdateMedOrderForRx(RxPat rxPat,long rxCui,bool isProvOrder,bool hasRx=true) {
+			ClinicalCalls.CheckDirect("MedicationPats.InsertOrUpdateMedOrderForRx");//routed, it is saved with the prescription (PrescriptionSaves)
 			MedicationPat medicationPatOld=null;
 			if(!string.IsNullOrWhiteSpace(rxPat.ErxGuid)) {//This check prevents an extra db call when making a new prescription manually inside OD.
 				medicationPatOld=MedicationPats.GetMedicationOrderByErxIdAndPat(rxPat.ErxGuid,rxPat.PatNum);
@@ -154,6 +167,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(MedicationPat medicationPat){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medicationPat);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<MedicationPat>(medicationPat.MedicationPatNum);
 				return;
 			}
 			string command = "DELETE from medicationpat WHERE medicationpatNum = '"
@@ -226,6 +243,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("MedicationPats.ResetTimeStamps");
 			string command="UPDATE medicationpat SET DateTStamp = CURRENT_TIMESTAMP WHERE PatNum ="+POut.Long(patNum);
 			Db.NonQ(command);
 		}
@@ -236,6 +254,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,onlyActive);
 				return;
 			}
+			ClinicalCalls.CheckDirect("MedicationPats.ResetTimeStamps");
 			string command="UPDATE medicationpat SET DateTStamp = CURRENT_TIMESTAMP WHERE PatNum = "+POut.Long(patNum);
 				if(onlyActive) {
 					command+=" AND (DateStop > 1880 OR DateStop <= CURDATE())";
@@ -265,6 +284,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medicationNum,rxCui);
 				return;
 			}
+			ClinicalCalls.CheckDirect("MedicationPats.UpdateRxCuiForMedication");
 			string command="UPDATE medicationpat SET RxCui="+POut.Long(rxCui)+" WHERE MedicationNum="+POut.Long(medicationNum);
 			Db.NonQ(command);
 		}
@@ -336,6 +356,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medicationNum,listMedicationPatNums);
 				return;
 			}
+			ClinicalCalls.CheckDirect("MedicationPats.UpdateMedicationNumForMany");
 			string command="UPDATE medicationpat SET MedicationNum="+POut.Long(medicationNum)+" "
 				+"WHERE MedicationPatNum IN ("+string.Join(",",listMedicationPatNums.Select(x =>POut.Long(x)))+")";
 			Db.NonQ(command);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
@@ -345,6 +346,14 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, with its lines in the security log
+				if(!ClinicalL.TrySave(() => HealthSaves.Reconcile(_patient.PatNum,_listMedicationPatsReconcile,ListMedicationPatsNew))) {
+					return;
+				}
+				ShowInterventions();
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			//Discontinue any current medications that are not present in the reconcile list.
 			for(int i=0;i<_listMedicationPats.Count;i++) {//Start looping through all current medications
 				if(!MedicationPats.IsInReconciledList(_listMedicationPats[i],_listMedicationPatsReconcile)) {
@@ -386,6 +395,11 @@ namespace OpenPmsDental {
 			ehrMeasureEvent.PatNum=_patient.PatNum;
 			ehrMeasureEvent.MoreInfo="";
 			EhrMeasureEvents.Insert(ehrMeasureEvent);
+			ShowInterventions();
+			DialogResult=DialogResult.OK;
+		}
+
+		private void ShowInterventions() {
 			for(int i=0;i<_listMedicationPatsReconcile.Count;i++) {
 				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).MedicationCDS) {
 					Medication medicationInter=null;
@@ -403,7 +417,6 @@ namespace OpenPmsDental {
 					FormCDSI.ShowIfRequired();
 				}
 			}
-			DialogResult=DialogResult.OK;
 		}
 
 	}

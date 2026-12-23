@@ -3233,8 +3233,12 @@ namespace OpenPmsDental {
 				}
 			}
 			#endregion
+			bool isHealthRouted=OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn();//MA-ROUTE-CHART, FormSheetImport.Clinical.cs
+			if(isHealthRouted && !ImportHealthRouted()) {
+				return;
+			}
 			#region Medical History (Sheets)
-			if(SheetCur!=null && SheetCur.SheetType==SheetTypeEnum.MedicalHistory){
+			if(!isHealthRouted && SheetCur!=null && SheetCur.SheetType==SheetTypeEnum.MedicalHistory){
 				for(int i=0;i<_listImportRows.Count;i++) {
 					if(!_listImportRows[i].DoImport) {
 						continue;
@@ -3360,7 +3364,7 @@ namespace OpenPmsDental {
 			}
 			#endregion Medical History (Sheets)
 			#region Allergies (eForms)
-			if(EFormCur!=null && _hasSectionAllergies){
+			if(!isHealthRouted && EFormCur!=null && _hasSectionAllergies){
 				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);//from db. AllergyDefs are oddly not cached.
 				List<Allergy> listAllergiesPat=Allergies.GetAll(_patient.PatNum,showInactive:false);//just active allergies
 				for(int i=0;i<_listImportRows.Count;i++) {
@@ -3424,7 +3428,7 @@ namespace OpenPmsDental {
 			}
 			#endregion Allergies (eForms)
 			#region Meds (eForms)
-			if(EFormCur!=null && _hasSectionMeds){
+			if(!isHealthRouted && EFormCur!=null && _hasSectionMeds){
 				List<MedicationPat> listMedicationPats=MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:false);
 				for(int i=0;i<_listImportRows.Count;i++) {
 					if(_listImportRows[i].TypeObj!=typeof(MedicationPat)){
@@ -3465,7 +3469,7 @@ namespace OpenPmsDental {
 			}
 			#endregion Meds (eForms)
 			#region Problems (eForms)
-			if(EFormCur!=null && _hasSectionProblems){
+			if(!isHealthRouted && EFormCur!=null && _hasSectionProblems){
 				List<Disease> listDiseasesPat=Diseases.Refresh(_patient.PatNum,showActiveOnly:true);
 				for(int i=0;i<_listImportRows.Count;i++) {
 					if(_listImportRows[i].TypeObj!=typeof(Disease)){
@@ -3621,6 +3625,10 @@ namespace OpenPmsDental {
 			List<GridRow> listGridRowsEdited=gridMain.ListGridRows.FindAll(x=>x.Cells[indexDoImport].Text=="X");
 			if(!PatientCalls.IsDirect()) {
 				List<string> listFieldsLogged=GetFieldsLoggedByApi();
+				listGridRowsEdited.RemoveAll(x => listFieldsLogged.Contains(x.Cells[indexFieldName].Text));
+			}
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				List<string> listFieldsLogged=GetHealthFieldsLoggedByApi();
 				listGridRowsEdited.RemoveAll(x => listFieldsLogged.Contains(x.Cells[indexFieldName].Text));
 			}
 			//Returns all of the imported GridRows where the Import Value != Current Value.

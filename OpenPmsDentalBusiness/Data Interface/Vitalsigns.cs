@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -72,6 +73,7 @@ namespace OpenPmsDentalBusiness{
 				vitalsign.VitalsignNum=Meth.GetLong(MethodBase.GetCurrentMethod(),vitalsign);
 				return vitalsign.VitalsignNum;
 			}
+			ClinicalCalls.CheckDirect("Vitalsigns.Insert");
 			return Crud.VitalsignCrud.Insert(vitalsign);
 		}
 
@@ -81,6 +83,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),vitalsign);
 				return;
 			}
+			ClinicalCalls.CheckDirect("Vitalsigns.Update");
 			Crud.VitalsignCrud.Update(vitalsign);
 		}
 
@@ -89,6 +92,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),vitalsign,vitalsignOld);
 			}
+			ClinicalCalls.CheckDirect("Vitalsigns.Update");
 			return Crud.VitalsignCrud.Update(vitalsign,vitalsignOld);
 		}
 
@@ -96,6 +100,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long vitalsignNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),vitalsignNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<Vitalsign>(vitalsignNum);
 				return;
 			}
 			string command= "DELETE FROM vitalsign WHERE VitalsignNum = "+POut.Long(vitalsignNum);

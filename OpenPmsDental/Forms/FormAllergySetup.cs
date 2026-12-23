@@ -138,7 +138,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,ex.Message);
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.AllergyMerge,0,Lan.g(this,"Allergy with name")+" "+listAllergyDefs[1].Description+" " +Lan.g(this,"was merged with")+" "+listAllergyDefs[0].Description);
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-CHART
+				SetupListsL.ShowRefusal(ex);
+				return;
+			}
+			if(!OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//else the API writes it
+				SecurityLogs.MakeLogEntry(EnumPermType.AllergyMerge,0,Lan.g(this,"Allergy with name")+" "+listAllergyDefs[1].Description+" " +Lan.g(this,"was merged with")+" "+listAllergyDefs[0].Description);
+			}
 			RefreshAllergyDefs();
 			FillGrid();
 			//Reselect the allergy that was kept

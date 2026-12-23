@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>When an imported eForm lists an allergy or a problem that matches no definition, the import attaches the patient to a catch-all
@@ -90,16 +91,22 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Converts an "Other" allergy to the definition the user picked, saves it and writes a PatAllergyListEdit audit entry.  textEntered is
 		///what the patient typed (for the audit text).  Throws an ApplicationException when GetAllergyConvertError finds a problem.  Returns the audit
-		///text.  The caller checks the PatAllergyListEdit permission first.</summary>
-		public static string ConvertAllergy(Allergy allergy,string textEntered,AllergyDef allergyDefNew,bool keepTextAsReaction,bool isMerge) {
+		///text.  The caller checks the PatAllergyListEdit permission first.  allergyOld: the allergy as it was loaded, when allergy has other changes.</summary>
+		public static string ConvertAllergy(Allergy allergy,string textEntered,AllergyDef allergyDefNew,bool keepTextAsReaction,bool isMerge,
+			Allergy allergyOld=null)
+		{
 			Meth.NoCheckMiddleTierRole();
 			string error=GetAllergyConvertError(allergy,allergyDefNew);
 			if(error!="") {
 				throw new ApplicationException(error);
 			}
+			string logText=GetAllergyConvertLogText(textEntered,allergyDefNew.Description,isMerge);
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: the API writes the audit entry
+				HealthSaves.Convert(allergy,allergyOld??allergy.Copy(),allergyDefNew.AllergyDefNum,keepTextAsReaction,isMerge);
+				return logText;
+			}
 			ApplyAllergyConvert(allergy,allergyDefNew.AllergyDefNum,keepTextAsReaction,isMerge);
 			Allergies.Update(allergy);
-			string logText=GetAllergyConvertLogText(textEntered,allergyDefNew.Description,isMerge);
 			SecurityLogs.MakeLogEntry(EnumPermType.PatAllergyListEdit,allergy.PatNum,logText);
 			return logText;
 		}
@@ -170,17 +177,23 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Converts an "Other" problem to the definition the user picked, saves it and writes a PatProblemListEdit audit entry.  textEntered is
 		///what the patient typed (for the audit text).  Throws an ApplicationException when GetProblemConvertError finds a problem, and the Exception
 		///of Diseases.VerifyCanUpdate when the problem is a pregnancy diagnosis whose dates no longer cover its vital sign exams.  Returns the audit
-		///text.  The caller checks the PatProblemListEdit permission first.</summary>
-		public static string ConvertProblem(Disease disease,string textEntered,DiseaseDef diseaseDefNew,bool keepTextAsNote,bool isMerge) {
+		///text.  The caller checks the PatProblemListEdit permission first.  diseaseOld: the problem as it was loaded, when disease has other changes.</summary>
+		public static string ConvertProblem(Disease disease,string textEntered,DiseaseDef diseaseDefNew,bool keepTextAsNote,bool isMerge,
+			Disease diseaseOld=null)
+		{
 			Meth.NoCheckMiddleTierRole();
 			string error=GetProblemConvertError(disease,diseaseDefNew);
 			if(error!="") {
 				throw new ApplicationException(error);
 			}
 			Diseases.VerifyCanUpdate(disease);
+			string logText=GetProblemConvertLogText(textEntered,diseaseDefNew.DiseaseName,isMerge);
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: the API writes the audit entry
+				HealthSaves.Convert(disease,diseaseOld??disease.Copy(),diseaseDefNew.DiseaseDefNum,keepTextAsNote,isMerge);
+				return logText;
+			}
 			ApplyProblemConvert(disease,diseaseDefNew.DiseaseDefNum,keepTextAsNote,isMerge);
 			Diseases.Update(disease);
-			string logText=GetProblemConvertLogText(textEntered,diseaseDefNew.DiseaseName,isMerge);
 			SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,disease.PatNum,logText);
 			return logText;
 		}

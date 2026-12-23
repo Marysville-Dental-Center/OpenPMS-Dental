@@ -6,6 +6,8 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -98,9 +100,13 @@ namespace OpenPmsDentalBusiness {
 			return Crud.DiseaseDefCrud.SelectMany(command);
 		}
 
-		///<summary>Fixes item orders in DB if needed. Returns true if changes were made.</summary>
+		///<summary>Fixes item orders in DB if needed. Returns true if changes were made. Nothing to do when the list is saved through the OpenPMS API, which numbers it with
+		///every save of the list and after a merge.</summary>
 		public static bool FixItemOrders() {
 			Meth.NoCheckMiddleTierRole();
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				return false;
+			}
 			bool isChanged=false;
 			List<DiseaseDef> listDiseaseDefs=GetDeepCopy();
 			listDiseaseDefs.Sort(DiseaseDefs.SortItemOrder);
@@ -124,6 +130,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),diseaseDef);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(diseaseDef);
+				return;
+			}
 			Crud.DiseaseDefCrud.Update(diseaseDef);
 		}
 
@@ -131,6 +141,9 @@ namespace OpenPmsDentalBusiness {
 		public static bool Update(DiseaseDef diseaseDef,DiseaseDef diseaseDefOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),diseaseDef,diseaseDefOld);
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Update(diseaseDef,diseaseDefOld);
 			}
 			return Crud.DiseaseDefCrud.Update(diseaseDef,diseaseDefOld);
 		}
@@ -140,6 +153,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				diseaseDef.DiseaseDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),diseaseDef);
 				return diseaseDef.DiseaseDefNum;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return HealthSaves.InsertDiseaseDef(diseaseDef);
 			}
 			long retVal=Crud.DiseaseDefCrud.Insert(diseaseDef);
 			return retVal;
@@ -393,6 +409,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listDiseaseDefs,listDiseaseDefsOld);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Sync(listDiseaseDefs,listDiseaseDefsOld);
+				return;
+			}
 			Crud.DiseaseDefCrud.Sync(listDiseaseDefs,listDiseaseDefsOld);
 		}
 
@@ -447,7 +467,19 @@ namespace OpenPmsDentalBusiness {
 			if(diseaseDefNum!=0){
 				return diseaseDefNum;
 			}
+			ClinicalCalls.CheckDirect("DiseaseDefs.GetDefNumForDefaultPreg");//routed, the vital sign exam's save makes it (HealthSaves.SaveVitalsign)
 			//no diseasedef in db for the default code, create and insert def
+			DiseaseDef diseaseDef=MakeDefForDefaultPreg(pregnancyCode);
+			diseaseDefNum=DiseaseDefs.Insert(diseaseDef);
+			DiseaseDefs.RefreshCache();
+			Signalods.SetInvalid(InvalidType.Diseases);
+			SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,diseaseDef.DiseaseName+" added.");
+			return diseaseDefNum;
+		}
+
+		///<summary>The definition GetDefNumForDefaultPreg adds, not stored.</summary>
+		public static DiseaseDef MakeDefForDefaultPreg(string pregnancyCode) {
+			Meth.NoCheckMiddleTierRole();
 			DiseaseDef diseaseDef=new DiseaseDef();
 			diseaseDef.DiseaseName="Pregnant";
 			string pregnancyCodeSys=PrefC.GetString(PrefName.PregnancyDefaultCodeSystem);
@@ -462,11 +494,7 @@ namespace OpenPmsDentalBusiness {
 					diseaseDef.SnomedCode=pregnancyCode;
 					break;
 			}
-			diseaseDefNum=DiseaseDefs.Insert(diseaseDef);
-			DiseaseDefs.RefreshCache();
-			Signalods.SetInvalid(InvalidType.Diseases);
-			SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,diseaseDef.DiseaseName+" added.");
-			return diseaseDefNum;
+			return diseaseDef;
 		}
 
 		#region 26.1: Problem merge (v26_1-lists-problem-merge-keep)
@@ -520,6 +548,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(diseaseDefNumKeep==diseaseDefNumDiscard) {
 				throw new ApplicationException(Lans.g("DiseaseDefs","Choose two different problems to merge."));
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return HealthSaves.MergeDiseaseDefs(diseaseDefNumKeep,diseaseDefNumDiscard);
 			}
 			DiseaseDef diseaseDefKeep=GetOne(diseaseDefNumKeep);
 			DiseaseDef diseaseDefDiscard=GetOne(diseaseDefNumDiscard);

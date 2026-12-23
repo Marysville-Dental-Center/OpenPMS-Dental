@@ -350,10 +350,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Adds one vital sign entry for the patient from the items without an error, dated dateTaken, unless there is nothing to import or the
-		///same entry is already on file. Logs it (EFormImport, naming the source, for example the eForm). Returns what happened.</summary>
-		public static EFormVitalImportResult Import(long patNum,DateTime dateTaken,List<EFormVitalImport> listImports,string source) {
+		///same entry is already on file. Logs it (EFormImport, naming the source, the eForm with this number). Returns what happened.</summary>
+		public static EFormVitalImportResult Import(long patNum,DateTime dateTaken,List<EFormVitalImport> listImports,string source,long eFormNum=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<EFormVitalImportResult>(MethodBase.GetCurrentMethod(),patNum,dateTaken,listImports,source);
+				return Meth.GetObject<EFormVitalImportResult>(MethodBase.GetCurrentMethod(),patNum,dateTaken,listImports,source,eFormNum);
 			}
 			EFormVitalImportResult result=new EFormVitalImportResult();
 			List<EFormVitalImport> listImportsOk=(listImports??new List<EFormVitalImport>()).FindAll(x => x.Error=="");
@@ -365,6 +365,9 @@ namespace OpenPmsDentalBusiness {
 				return result;
 			}
 			Vitalsign vitalsign=CreateVitalsign(patient,dateTaken,listImportsOk,x => Loincs.GetByCode(x)!=null,x => Snomeds.GetByCode(x)!=null);
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: the API looks for the same entry and writes the security log
+				return Api.Clinical.HealthImports.ImportVitals(patNum,vitalsign,eFormNum);
+			}
 			if(Vitalsigns.Refresh(patNum).Exists(x => IsSameMeasurement(x,vitalsign))) {
 				result.IsDuplicate=true;
 				result.Description="The same vital signs are already on file for "+vitalsign.DateTaken.ToShortDateString()+".";

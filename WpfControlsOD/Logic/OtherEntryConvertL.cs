@@ -12,8 +12,9 @@ namespace OpenPmsDental {
 		///<summary>Converts one saved "Other" allergy.  Opens the Allergy list in selection mode, searched for what the patient typed; its Add button
 		///starts a new allergy with that text as the description.  Then asks whether to merge when the patient already has an active allergy with the
 		///picked definition, and whether to keep the typed text as the reaction when keepTextAsReaction is null.  Saves the allergy and writes the
-		///audit entry.  textEntered is what the patient typed, as it was saved.  Returns true when the allergy was converted.</summary>
-		public static bool ConvertOtherAllergy(Allergy allergy,string textEntered,bool? keepTextAsReaction) {
+		///audit entry.  textEntered is what the patient typed, as it was saved.  allergyOld: the allergy as it was loaded, when allergy has other
+		///changes.  Returns true when the allergy was converted.</summary>
+		public static bool ConvertOtherAllergy(Allergy allergy,string textEntered,bool? keepTextAsReaction,Allergy allergyOld=null) {
 			if(!Security.IsAuthorized(EnumPermType.PatAllergyListEdit)) {
 				return false;
 			}
@@ -42,7 +43,7 @@ namespace OpenPmsDental {
 			}
 			bool isKeepText=GetKeepText(keepTextAsReaction,textEntered,Lans.g("OtherEntryConvertL","Keep the patient's entered text as the reaction?"));
 			try {
-				OtherEntryConverts.ConvertAllergy(allergy,textEntered,allergyDef,isKeepText,isMerge);
+				OtherEntryConverts.ConvertAllergy(allergy,textEntered,allergyDef,isKeepText,isMerge,allergyOld);
 			}
 			catch(Exception ex) {
 				MsgBox.Show(ex.Message);
@@ -54,9 +55,9 @@ namespace OpenPmsDental {
 		///<summary>Converts one saved "Other" problem.  Opens the Problem list in selection mode, searched for what the patient typed; its Add button
 		///starts a new problem with that text as the name.  Keeps the problem's status, start date and stop date.  Asks whether to merge when the
 		///patient already has an active problem with the picked definition, and whether to keep the typed text as the note when keepTextAsNote is
-		///null.  Saves the problem and writes the audit entry.  textEntered is what the patient typed, as it was saved.  Returns true when the
-		///problem was converted.</summary>
-		public static bool ConvertOtherProblem(Disease disease,string textEntered,bool? keepTextAsNote) {
+		///null.  Saves the problem and writes the audit entry.  textEntered is what the patient typed, as it was saved.  diseaseOld: the problem as it was loaded, when
+		///disease has other changes.  Returns true when the problem was converted.</summary>
+		public static bool ConvertOtherProblem(Disease disease,string textEntered,bool? keepTextAsNote,Disease diseaseOld=null) {
 			if(!Security.IsAuthorized(EnumPermType.PatProblemListEdit)) {
 				return false;
 			}
@@ -91,7 +92,7 @@ namespace OpenPmsDental {
 			}
 			bool isKeepText=GetKeepText(keepTextAsNote,textEntered,Lans.g("OtherEntryConvertL","Keep the patient's entered text as the note?"));
 			try {
-				OtherEntryConverts.ConvertProblem(disease,textEntered,diseaseDef,isKeepText,isMerge);
+				OtherEntryConverts.ConvertProblem(disease,textEntered,diseaseDef,isKeepText,isMerge,diseaseOld);
 			}
 			catch(Exception ex) {
 				MsgBox.Show(ex.Message);

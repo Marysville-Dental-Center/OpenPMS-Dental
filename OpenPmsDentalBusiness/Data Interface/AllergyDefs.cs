@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -71,6 +73,9 @@ namespace OpenPmsDentalBusiness{
 				allergyDef.AllergyDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),allergyDef);
 				return allergyDef.AllergyDefNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(allergyDef);
+			}
 			return Crud.AllergyDefCrud.Insert(allergyDef);
 		}
 
@@ -80,6 +85,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),allergyDef);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(allergyDef);
+				return;
+			}
 			Crud.AllergyDefCrud.Update(allergyDef);
 		}
 
@@ -87,6 +96,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool Update(AllergyDef allergyDef, AllergyDef allergyDefOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),allergyDef,allergyDefOld);
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Update(allergyDef,allergyDefOld);
 			}
 			return Crud.AllergyDefCrud.Update(allergyDef,allergyDefOld);
 		}
@@ -101,6 +113,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long allergyDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),allergyDefNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<AllergyDef>(allergyDefNum);
 				return;
 			}
 			string command= "DELETE FROM allergydef WHERE AllergyDefNum = "+POut.Long(allergyDefNum);
@@ -291,6 +307,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),allergyDefNumKeep,allergyDefNumCombine);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.MergeAllergyDefs(allergyDefNumKeep,allergyDefNumCombine);
+				return;
+			}
 			//Update FKs
 			//allergy table
 			string command="UPDATE allergy SET AllergyDefNum = "
@@ -384,6 +404,7 @@ namespace OpenPmsDentalBusiness{
 			if(allergyDefNum!=0) {
 				return allergyDefNum;
 			}
+			ClinicalCalls.CheckDirect("AllergyDefs.GetOrInsertUnknown");
 			AllergyDef allergyDef=new AllergyDef();
 			allergyDef.Description=DESCRIPTION_UNKNOWN;
 			allergyDef.IsHidden=false;

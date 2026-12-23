@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -535,17 +536,27 @@ namespace OpenPmsDental {
 				Disease disease=new Disease();
 				disease.PatNum=_patient.PatNum;
 				disease.DiseaseDefNum=formDiseaseDefs.ListDiseaseDefsSelected[i].DiseaseDefNum;
-				Diseases.Insert(disease);
+				if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: through the API it is added below, once the user has gone on, with its line in the security log
+					Diseases.Insert(disease);
+				}
 				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).ProblemCDS){
 					using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
 					formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(formDiseaseDefs.ListDiseaseDefsSelected[i],_patient);
 					if(formCDSIntervention.ListCDSInterventions!=null && formCDSIntervention.ListCDSInterventions.Count>0) {
 						formCDSIntervention.ShowIfRequired();
 						if(formCDSIntervention.DialogResult==DialogResult.Cancel) {
-							Diseases.Delete(disease);
+							if(!ClinicalCalls.IsOn()) {
+								Diseases.Delete(disease);
+							}
 							continue;//cancel 
 						}
 					}
+				}
+				if(ClinicalCalls.IsOn()) {
+					if(!ClinicalL.TrySave(() => Diseases.Insert(disease))) {
+						break;
+					}
+					continue;
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,_patient.PatNum,formDiseaseDefs.ListDiseaseDefsSelected[i].DiseaseName+" added"); //Audit log made outside form because the form is just a list of problems and is called from many places.
 			}
@@ -1302,6 +1313,12 @@ namespace OpenPmsDental {
 			if(ehrCode.CodeSystem=="RXNORM" && !checkPatientDeclined.Checked) {//if patient declines the medication, enter as a declined intervention
 				//codeVal will be RxCui of medication, see if it already exists in Medication table
 				Medication medication=Medications.GetMedicationFromDbByRxCui(PIn.Long(ehrCode.CodeValue));
+				if(medication==null && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: found or made by the API, which signals the other computers
+					if(!ClinicalL.TrySave(() => medication=HealthSaves.FindOrCreateMedication(PIn.Long(ehrCode.CodeValue)))) {
+						return;
+					}
+					Medications.RefreshCache();//refresh cache to include new medication
+				}
 				if(medication==null) {//no med with this RxCui, create one
 					medication=new Medication();
 					Medications.Insert(medication);//so that we will have the primary key
@@ -1349,6 +1366,48 @@ namespace OpenPmsDental {
 			FillMeds();
 		}
 
+		///<summary>MA-ROUTE-CHART: what the window saves beside its lists, in one save through the OpenPMS API. False when it was refused: the window stays open.</summary>
+		private bool SaveRouted() {
+			PatientNote patientNoteOld=_patientNote.Copy();
+			_patientNote.Medical=textMedical.Text;
+			_patientNote.Service=textService.Text;
+			_patientNote.MedicalComp=textMedicalComp.Text;
+			//No is selected, if no EhrNotPerformed item for current meds documented, launch not performed edit window to allow user to select valid reason.
+			if(radioMedsDocumentedNo.Checked && _EhrNotPerfNum==0) {
+				_EhrNotPerfNum=GetReasonMedsNotDocumented();
+			}
+			bool? isMedsDocumented=null;
+			if(radioMedsDocumentedYes.Checked && _EhrMeasureEventNum==0) {
+				isMedsDocumented=true;
+			}
+			else if(radioMedsDocumentedNo.Checked && _EhrNotPerfNum>0 && _EhrMeasureEventNum>0) {//if not performed item is entered with today's date, delete existing performed item
+				isMedsDocumented=false;
+			}
+			bool isNotRecorded=false;
+			if(!ClinicalL.TrySave(() => isNotRecorded=HealthSaves.SaveMedical(this,_patient,_patOld,_patientNote,patientNoteOld,isMedsDocumented),_patientNote,patientNoteOld)) {
+				return false;
+			}
+			if(isNotRecorded) {
+				MsgBox.Show(this,"Current medications documented was not recorded: its code comes from the EHR value sets of the 2027 release, "
+					+"which are not imported.  Import them with the Code System Importer tool in Setup | Chart | EHR.");
+			}
+			return true;
+		}
+
+		///<summary>The window for why current medications were not documented. Returns the number of what was saved there, 0 for none.</summary>
+		private long GetReasonMedsNotDocumented() {
+			using FormEhrNotPerformedEdit formEhrNotPerformedEdit=new FormEhrNotPerformedEdit();
+			formEhrNotPerformedEdit.EhrNotPerfCur=new EhrNotPerformed();
+			formEhrNotPerformedEdit.EhrNotPerfCur.IsNew=true;
+			formEhrNotPerformedEdit.EhrNotPerfCur.PatNum=_patient.PatNum;
+			formEhrNotPerformedEdit.EhrNotPerfCur.ProvNum=_patient.PriProv;
+			formEhrNotPerformedEdit.SelectedItemIndex=(int)EhrNotPerformedItem.DocumentCurrentMeds;
+			formEhrNotPerformedEdit.EhrNotPerfCur.DateEntry=DateTime.Today;
+			formEhrNotPerformedEdit.IsDateReadOnly=true;
+			formEhrNotPerformedEdit.ShowDialog();
+			return formEhrNotPerformedEdit.DialogResult==DialogResult.OK ? formEhrNotPerformedEdit.EhrNotPerfCur.EhrNotPerformedNum : 0;
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(!CanLeaveDictation() || !CanSaveDictated()) {
 				return;
@@ -1361,6 +1420,13 @@ namespace OpenPmsDental {
 			}
 			_patient.Premed=checkPremed.Checked;
 			_patient.MedUrgNote=textMedUrgNote.Text;
+			if(ClinicalCalls.IsOn()) {
+				if(SaveRouted()) {
+					_dictationDraftBox?.Saved();
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(!SetupListsL.TrySave(() => Patients.Update(_patient,_patOld))) {
 				return;
 			}

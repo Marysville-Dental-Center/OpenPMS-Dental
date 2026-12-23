@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using System.Diagnostics;
@@ -24,6 +25,10 @@ namespace OpenPmsDental {
 		private List<Loinc> _listLoincsHeightCodes;
 		private List<Loinc> _listLoincsWeightCodes;
 		private List<Loinc> _listLoincsBMICodes;
+		///<summary>MA-ROUTE-CHART: the practice's default pregnancy problem while the list does not have it: through the OpenPMS API it is added with Save.</summary>
+		private DiseaseDef _diseaseDefPregToAdd;
+		///<summary>MA-ROUTE-CHART: the exam as it was loaded.</summary>
+		private Vitalsign _vitalsignOld;
 		private long _diseaseDefNumPreg;//used to keep track of the def we will update VitalsignCur.PregDiseaseNum with
 		private string _pregDefaultText;
 		private string _pregManualText;
@@ -36,6 +41,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormVitalsignEdit2014_Load(object sender,EventArgs e) {
+			_vitalsignOld=VitalsignCur.Copy();
 			_listGenderAge_LMSs=Vitalsigns.GetListLMS();
 			_pregDefaultText="A diagnosis of pregnancy with this code will be added to the patient's medical history with a start date equal to the date of this exam.";
 			_pregManualText="Selecting a code that is not in the recommended list of pregnancy codes may not exclude this patient from certain CQM calculations.";
@@ -137,6 +143,7 @@ namespace OpenPmsDental {
 		///<summary>Sets the pregnancy code and description text box with either the attached pregnancy dx if exists or the default preg dx set in FormEhrSettings or a manually selected def.  If the pregnancy diseasedef with the default pregnancy code and code system does not exist, it will be inserted.  The pregnancy problem will be inserted when closing if necessary.</summary>
 		private void SetPregCodeAndDescript() {
 			labelPregNotice.Text=_pregDefaultText;
+			_diseaseDefPregToAdd=null;
 			_diseaseDefNumPreg=0;//this will be set to the correct problem def at the end of this function and will be the def of the problem we will insert/attach this exam to
 			string pregCode="";
 			string descript="";
@@ -198,7 +205,10 @@ namespace OpenPmsDental {
 					#region Get DiseaseDefNum from global default pregnancy problem
 					//if preg dx doesn't exist, use the default pregnancy code if set to something other than blank or 'none'
 					pregCode=PrefC.GetString(PrefName.PregnancyDefaultCodeValue);//could be 'none' which disables the automatic dx insertion
-					if(pregCode!="" && pregCode!="none") {//default pregnancy code set to a code other than 'none', should never be blank, we set in ConvertDB and don't allow blank
+					if(pregCode!="" && pregCode!="none" && ClinicalCalls.IsOn() && DiseaseDefs.GetNumFromCode(pregCode)==0) {//MA-ROUTE-CHART
+						_diseaseDefPregToAdd=DiseaseDefs.MakeDefForDefaultPreg(pregCode);
+					}
+					else if(pregCode!="" && pregCode!="none") {//default pregnancy code set to a code other than 'none', should never be blank, we set in ConvertDB and don't allow blank
 						_diseaseDefNumPreg=DiseaseDefs.GetDefNumForDefaultPreg(pregCode);
 					}
 					#endregion
@@ -224,13 +234,13 @@ namespace OpenPmsDental {
 				}
 			}
 			#region Set description and code from DiseaseDefNum
-			if(_diseaseDefNumPreg==0) {
+			if(_diseaseDefNumPreg==0 && _diseaseDefPregToAdd==null) {
 				textPregCode.Clear();
 				textPregCodeDescript.Clear();
 				labelPregNotice.Visible=false;
 				return;
 			}
-			diseaseDef=DiseaseDefs.GetItem(_diseaseDefNumPreg);
+			diseaseDef=_diseaseDefPregToAdd??DiseaseDefs.GetItem(_diseaseDefNumPreg);
 			if(diseaseDef.ICD9Code!="") {
 				ICD9 icd9=ICD9s.GetByCode(diseaseDef.ICD9Code);
 				if(icd9!=null) {
@@ -573,7 +583,7 @@ Do you want to remove the pregnancy diagnosis?"))
 				return;
 			}
 			SetPregCodeAndDescript();
-			if(_diseaseDefNumPreg==0) {
+			if(_diseaseDefNumPreg==0 && _diseaseDefPregToAdd==null) {
 				checkPregnant.Checked=false;
 				return;
 			}
@@ -597,7 +607,7 @@ Do you want to remove the pregnancy diagnosis?"))
 				}
 				labelPregNotice.Visible=false;
 				SetPregCodeAndDescript();
-				if(_diseaseDefNumPreg>0) {
+				if(_diseaseDefNumPreg>0 || _diseaseDefPregToAdd!=null) {
 					labelPregNotice.Visible=true;
 				}
 				return;
@@ -632,7 +642,7 @@ Do you want to remove the pregnancy diagnosis?"))
 					return;
 				}
 				SetPregCodeAndDescript();
-				if(_diseaseDefNumPreg==0) {
+				if(_diseaseDefNumPreg==0 && _diseaseDefPregToAdd==null) {
 					labelPregNotice.Visible=false;
 					butChangeDefault.Text="Change Default";
 				}
@@ -661,6 +671,9 @@ Do you want to remove the pregnancy diagnosis?"))
 				formEhrNotPerformedEdit.SelectedItemIndex=(int)EhrNotPerformedItem.BMIExam;
 			}
 			formEhrNotPerformedEdit.ShowDialog();
+			if(ClinicalCalls.IsOn() && !VitalsignCur.IsNew) {//MA-ROUTE-CHART: Delete there saves the exam without it
+				_vitalsignOld=Vitalsigns.GetOne(VitalsignCur.VitalsignNum)??_vitalsignOld;
+			}
 			if(formEhrNotPerformedEdit.DialogResult!=DialogResult.OK) {
 				checkNotPerf.Checked=false;
 				textReasonCode.Clear();
@@ -719,6 +732,12 @@ Do you want to remove the pregnancy diagnosis?"))
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
+				return;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with what was recorded as not performed for it
+				if(ClinicalL.TrySave(() => Vitalsigns.Delete(VitalsignCur.VitalsignNum))) {
+					DialogResult=DialogResult.Cancel;
+				}
 				return;
 			}
 			if(VitalsignCur.EhrNotPerformedNum!=0) {
@@ -825,6 +844,14 @@ Do you want to remove the pregnancy diagnosis?"))
 			VitalsignCur=Vitalsigns.SetFields(VitalsignCur,date,pulse,height,weight,bpDia,bpSys,PIn.Int(textBMIPercentile.Text),loincSelectedHeightCode,loincSelectedWeightCode);
 			VitalsignCur.WeightCode=Vitalsigns.SetWeightCodes(_interventionCodeSet);
 			VitalsignCur.Documentation=textNotes.Text;//Notes box (Open Dental 25.3)
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the exam, its pregnancy and what was not performed in one save
+				if(!SaveRouted()) {
+					return;
+				}
+				ShowInterventions();
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			#region PregnancyDx
 			if(checkPregnant.Checked) {//pregnant, add pregnant dx if necessary
 				try {
@@ -861,13 +888,39 @@ Do you want to remove the pregnancy diagnosis?"))
 			#endregion
 			#endregion
 			#region CDS Intervention Trigger
+			ShowInterventions();
+			#endregion
+			DialogResult=DialogResult.OK;
+		}
+
+		private void ShowInterventions() {
 			if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).VitalCDS) {
 				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
 				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(VitalsignCur,Patients.GetPat(VitalsignCur.PatNum));
 				formCDSIntervention.ShowIfRequired();
 			}
-			#endregion
-			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>MA-ROUTE-CHART: Save through the OpenPMS API. False when it was refused: the window stays open.</summary>
+		private bool SaveRouted() {
+			//The definition of a pregnancy is for a new problem alone: the exam's own, or the one found for its day, is the API's to check.
+			long diseaseDefNumPreg=VitalsignCur.PregDiseaseNum==0 ? _diseaseDefNumPreg : 0;
+			try {
+				HealthSaves.SaveVitalsign(VitalsignCur,VitalsignCur.IsNew ? null : _vitalsignOld,checkPregnant.Checked,diseaseDefNumPreg,checkNotPerf.Checked);
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				SetupListsL.ShowRefusal(ex);
+				if(ex.Code=="outside_pregnancy" || ex.Code=="no_pregnancy_def") {//as Save always did
+					checkPregnant.Checked=false;
+					textPregCode.Clear();
+					textPregCodeDescript.Clear();
+					labelPregNotice.Visible=false;
+					VitalsignCur.PregDiseaseNum=0;
+					butChangeDefault.Text="Change Default";
+				}
+				return false;
+			}
 		}
 
 	}

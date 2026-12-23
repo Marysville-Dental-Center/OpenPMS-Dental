@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormFamilyHealthEdit:FormODBase {
@@ -53,6 +54,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API writes the security log
+				if(ClinicalL.TrySave(() => FamilyHealths.Delete(FamilyHealthCur.FamilyHealthNum))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			FamilyHealths.Delete(FamilyHealthCur.FamilyHealthNum);
 			SecurityLogs.MakeLogEntry(EnumPermType.PatFamilyHealthEdit,FamilyHealthCur.PatNum,FamilyHealthCur.PersonName+" "+FamilyHealthCur.Relationship+" deleted");
 			DialogResult=DialogResult.OK;
@@ -71,9 +78,18 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Problem required.");
 				return;
 			}
+			FamilyHealth familyHealthOld=FamilyHealthCur.Clone();
 			FamilyHealthCur.DiseaseDefNum=_diseaseDef.DiseaseDefNum;
 			FamilyHealthCur.Relationship=listRelationship.GetSelected<FamilyRelationship>();
 			FamilyHealthCur.PersonName=textName.Text;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySaveRow(FamilyHealthCur,familyHealthOld,FamilyHealthCur.IsNew,EnumPermType.PatFamilyHealthEdit,FamilyHealthCur.PatNum,
+					() => FamilyHealthCur.PersonName+" "+FamilyHealthCur.Relationship+" edited"))
+				{
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(FamilyHealthCur.IsNew) {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatFamilyHealthEdit,FamilyHealthCur.PatNum,FamilyHealthCur.PersonName+" "+FamilyHealthCur.Relationship+" added");
 				FamilyHealths.Insert(FamilyHealthCur);

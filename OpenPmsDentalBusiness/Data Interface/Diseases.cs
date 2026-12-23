@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -124,6 +126,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),disease);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(disease);
+				return;
+			}
 			Crud.DiseaseCrud.Update(disease);
 		}
 
@@ -131,6 +137,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Update(Disease disease,Disease diseaseOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),disease,diseaseOld);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(disease,diseaseOld);
 				return;
 			}
 			Crud.DiseaseCrud.Update(disease,diseaseOld);
@@ -142,6 +152,9 @@ namespace OpenPmsDentalBusiness {
 				disease.DiseaseNum=Meth.GetLong(MethodBase.GetCurrentMethod(),disease);
 				return disease.DiseaseNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(disease);
+			}
 			return Crud.DiseaseCrud.Insert(disease);
 		}
 
@@ -149,6 +162,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(Disease disease) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),disease);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<Disease>(disease.DiseaseNum);
 				return;
 			}
 			string command="DELETE FROM disease WHERE DiseaseNum ="+POut.Long(disease.DiseaseNum);
@@ -161,6 +178,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("Diseases.DeleteAllForPt");
 			string command="DELETE FROM disease WHERE PatNum ="+POut.Long(patNum);
 			Db.NonQ(command);
 		}
@@ -221,6 +239,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("Diseases.ResetTimeStamps");
 			string command="UPDATE disease SET DateTStamp = CURRENT_TIMESTAMP WHERE PatNum ="+POut.Long(patNum);
 			Db.NonQ(command);
 		}
@@ -231,6 +250,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,problemStatus);
 				return;
 			}
+			ClinicalCalls.CheckDirect("Diseases.ResetTimeStamps");
 			string command="UPDATE disease SET DateTStamp = CURRENT_TIMESTAMP WHERE PatNum ="+POut.Long(patNum);
 			command+=" AND ProbStatus = "+POut.Int((int)problemStatus);
 			Db.NonQ(command);

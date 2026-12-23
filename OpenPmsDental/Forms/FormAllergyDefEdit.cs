@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormAllergyDefEdit:FormODBase {
@@ -89,6 +90,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"UNII code must be 10 characters in length.");
 				return;
 			}
+			AllergyDef allergyDefOld=AllergyDefCur.Copy();
 			AllergyDefCur.Description=textDescription.Text;
 			AllergyDefCur.IsHidden=checkHidden.Checked;
 			AllergyDefCur.SnomedType=(SnomedAllergy)comboSnomedAllergyType.SelectedIndex;
@@ -96,6 +98,12 @@ namespace OpenPmsDental {
 			//if(snomedAllergicTo!=null) { //TODO: Do UNII check once the table is added
 			//	AllergyDefCur.SnomedAllergyTo=snomedAllergicTo.SnomedCode;
 			//}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(AllergyDefCur,allergyDefOld,AllergyDefCur.IsNew),AllergyDefCur,allergyDefOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(AllergyDefCur.IsNew) {
 				AllergyDefs.Insert(AllergyDefCur);
 			}
@@ -117,7 +125,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Allergy?")) {
 				return;
 			}
-			AllergyDefs.Delete(AllergyDefCur.AllergyDefNum);
+			if(!ClinicalL.TrySave(() => AllergyDefs.Delete(AllergyDefCur.AllergyDefNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 

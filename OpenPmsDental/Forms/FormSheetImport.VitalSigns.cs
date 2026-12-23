@@ -80,8 +80,9 @@ namespace OpenPmsDental {
 			}
 			EFormVitalSigns.CheckBloodPressure(listImports);
 			List<string> listErrors=listImports.FindAll(x => x.Error!="").Select(x => Lan.g(this,x.FieldDisplay)+": "+Lan.g(this,x.Error)).ToList();
-			EFormVitalImportResult eFormVitalImportResult=EFormVitalSigns.Import(_patient.PatNum,_dateVitalsTaken,listImports,
-				"eForm #"+EFormCur.EFormNum+" ("+EFormCur.Description+")");
+			EFormVitalImportResult eFormVitalImportResult=new EFormVitalImportResult();
+			ClinicalL.TrySave(() => eFormVitalImportResult=EFormVitalSigns.Import(_patient.PatNum,_dateVitalsTaken,listImports,
+				"eForm #"+EFormCur.EFormNum+" ("+EFormCur.Description+")",EFormCur.EFormNum));//MA-ROUTE-CHART: refused, the user is told
 			if(eFormVitalImportResult.IsDuplicate) {
 				MsgBox.Show(Lan.g(this,"Vital signs were not added:")+" "+eFormVitalImportResult.Description);
 			}

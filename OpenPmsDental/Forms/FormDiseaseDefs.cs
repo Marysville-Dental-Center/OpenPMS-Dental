@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using System.Linq;
 
 namespace OpenPmsDental{
@@ -248,8 +249,10 @@ namespace OpenPmsDental{
 			//In Middle Tier, the Sync in FormClosing() was not updating the PKs for the objects in each row tag for gridMain.  
 			//This was the assumption of what would happen to retain selection when going back to the calling form (ex. FormMedical).
 			//As a result, any new defs added here did not have a PK when being sent to the calling form via grid.SelectedTags and threw a UE.
-			DiseaseDefs.Insert(formDiseaseDefEdit.DiseaseDefCur);
-			DataValid.SetInvalid(InvalidType.Diseases);
+			if(!ClinicalL.TrySave(() => DiseaseDefs.Insert(formDiseaseDefEdit.DiseaseDefCur))) {
+				return;
+			}
+			ClinicalL.SetInvalid(InvalidType.Diseases);
 			//No need to re-order as the ItemOrder given is already at the end of the list, and you can't change item order in selection mode.
 			_listDiseaseDefsOld.Add(formDiseaseDefEdit.DiseaseDefCur);
 			_listDiseaseDefs.Add(formDiseaseDefEdit.DiseaseDefCur);
@@ -326,10 +329,17 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Writes the window's unsaved changes (edits, new problems, deletions, order) to the database now instead of on closing, so a merge
-		///works on saved problems that all have numbers.</summary>
-		private void SaveChangesNow() {
+		///works on saved problems that all have numbers. False when the save was refused.</summary>
+		private bool SaveChangesNow() {
 			if(!_isChanged) {
-				return;
+				return true;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save of the list, which numbers it, writes the security log and signals the other computers
+				if(!TrySync()) {
+					return false;
+				}
+				ReloadDiseaseDefs();
+				return true;
 			}
 			DiseaseDefs.Sync(_listDiseaseDefs,_listDiseaseDefsOld);
 			_listSecurityLogMsgs.FindAll(x => !string.IsNullOrEmpty(x)).ForEach(x => SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,x));
@@ -339,6 +349,32 @@ namespace OpenPmsDental{
 			DataValid.SetInvalid(InvalidType.Diseases);
 			_isChanged=false;
 			ReloadDiseaseDefs();
+			return true;
+		}
+
+		///<summary>MA-ROUTE-CHART: saves the list through the OpenPMS API. False when it was refused, which was shown; when someone else changed the list meanwhile, the window
+		///shows it as it is now.</summary>
+		private bool TrySync() {
+			try {
+				DiseaseDefs.Sync(_listDiseaseDefs,_listDiseaseDefsOld);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiPreconditionFailedException ex) {
+				SetupListsL.ShowRefusal(ex);
+				_isChanged=false;
+				_listSecurityLogMsgs.Clear();
+				ClinicalL.SetInvalid(InvalidType.Diseases);
+				ReloadDiseaseDefs();
+				FillGrid();
+				return false;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				SetupListsL.ShowRefusal(ex);
+				return false;
+			}
+			_isChanged=false;
+			_listSecurityLogMsgs.Clear();//The API writes them.
+			ClinicalL.SetInvalid(InvalidType.Diseases);
+			return true;
 		}
 
 		///<summary>Reloads the full list (hidden problems included) from the cache. Not used in selection mode.</summary>
@@ -359,7 +395,9 @@ namespace OpenPmsDental{
 			}
 			DiseaseDef diseaseDef1=(DiseaseDef)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
 			DiseaseDef diseaseDef2=(DiseaseDef)gridMain.ListGridRows[gridMain.SelectedIndices[1]].Tag;
-			SaveChangesNow();//New problems get their numbers here.
+			if(!SaveChangesNow()) {//New problems get their numbers here.
+				return;
+			}
 			diseaseDef1=_listDiseaseDefs.Find(x => x.DiseaseDefNum==diseaseDef1.DiseaseDefNum)??diseaseDef1;
 			diseaseDef2=_listDiseaseDefs.Find(x => x.DiseaseDefNum==diseaseDef2.DiseaseDefNum)??diseaseDef2;
 			using FormDiseaseDefMerge formDiseaseDefMerge=new FormDiseaseDefMerge(diseaseDef1,diseaseDef2);
@@ -379,13 +417,22 @@ namespace OpenPmsDental{
 				FillGrid();
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,DiseaseDefs.GetMergeLogText(diseaseDefMergeResult));
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-CHART
+				SetupListsL.ShowRefusal(ex);
+				ClinicalL.SetInvalid(InvalidType.Diseases);
+				ReloadDiseaseDefs();
+				FillGrid();
+				return;
+			}
+			if(!ClinicalCalls.IsOn()) {//else the API writes it
+				SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,DiseaseDefs.GetMergeLogText(diseaseDefMergeResult));
+			}
 			if(diseaseDefMergeResult.IsProblemsIndicateNoneMoved) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+				ClinicalL.SetInvalid(InvalidType.Prefs);
 			}
 			DiseaseDefs.RefreshCache();
 			DiseaseDefs.FixItemOrders();//Closes the gap the deleted problem left in the order.
-			DataValid.SetInvalid(InvalidType.Diseases);
+			ClinicalL.SetInvalid(InvalidType.Diseases);
 			ReloadDiseaseDefs();
 			FillGrid();
 			SelectRows(diseaseDefMergeResult.DiseaseDefNumKept);
@@ -426,7 +473,17 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDiseaseDefs_FormClosing(object sender,FormClosingEventArgs e) {
-			if(_isChanged) {
+			if(_isChanged && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				bool isShownAgain=false;
+				if(!TrySync()) {
+					isShownAgain=!_isChanged;//someone else's list is shown now
+					e.Cancel=isShownAgain || !ClinicalL.IsClosedUnsaved();
+				}
+				if(e.Cancel) {
+					return;
+				}
+			}
+			else if(_isChanged) {
 				DiseaseDefs.Sync(_listDiseaseDefs,_listDiseaseDefsOld);//Update if anything has changed, even in selection mode.
 				//old securitylog pattern pasted from FormDiseaseDefEdit
 				_listSecurityLogMsgs.FindAll(x => !string.IsNullOrEmpty(x)).ForEach(x => SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,x));

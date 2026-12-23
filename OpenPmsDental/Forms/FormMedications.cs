@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	/// <summary>
@@ -156,7 +157,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			Medication medication=new Medication();
-			Medications.Insert(medication);//so that we will have the primary key
+			if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: through the API it is added with the window's Save
+				Medications.Insert(medication);//so that we will have the primary key
+			}
 			medication.GenericNum=medication.MedicationNum;
 			using FormMedicationEdit formMedicationEdit=new FormMedicationEdit();
 			formMedicationEdit.MedicationCur=medication;
@@ -179,7 +182,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			Medication medication=new Medication();
-			Medications.Insert(medication);//so that we will have the primary key
+			if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: through the API it is added with the window's Save
+				Medications.Insert(medication);//so that we will have the primary key
+			}
 			medication.GenericNum=medicationSelected.MedicationNum;
 			using FormMedicationEdit formMedicationEdit=new FormMedicationEdit();
 			formMedicationEdit.MedicationCur=medication;
@@ -208,9 +213,13 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,msg+"\r\n: "+ex.Message);
 				return;
 			}
-			int countImportedMedications=MedicationL.ImportMedications(listMedicationImports,Medications.GetList());
+			int countImportedMedications=0;
+			if(!ClinicalL.TrySave(() => countImportedMedications=MedicationL.ImportMedications(listMedicationImports,Medications.GetList()))) {
+				Cursor=Cursors.Default;
+				return;
+			}
 			int countDuplicateMedications=listMedicationImports.Count-countImportedMedications;
-			DataValid.SetInvalid(InvalidType.Medications);
+			ClinicalL.SetInvalid(InvalidType.Medications);
 			Cursor=Cursors.Default;
 			MessageBox.Show(this,POut.Int(countDuplicateMedications)+" "+Lan.g(this,"duplicate medications found.")+"\r\n"
 				+POut.Int(countImportedMedications)+" "+Lan.g(this,"medications imported."));
@@ -295,7 +304,15 @@ namespace OpenPmsDental {
 				formRxNorms.InitSearchCodeOrDescript=medication.MedName;
 				formRxNorms.ShowDialog();
 				if(formRxNorms.DialogResult==DialogResult.OK) {
+					Medication medicationOld=medication.Copy();
 					medication.RxCui=PIn.Long(formRxNorms.RxNormSelected.RxCui);
+					if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the patients' rows with it
+						if(ClinicalL.TrySave(() => HealthSaves.SaveRow(medication,medicationOld,isNew:false),medication,medicationOld)) {
+							ClinicalL.SetInvalid(InvalidType.Medications);
+						}
+						FillGridAllMedications();
+						return;
+					}
 					//The following behavior mimics FormMedicationEdit OK click.
 					Medications.Update(medication);
 					MedicationPats.UpdateRxCuiForMedication(medication.MedicationNum,medication.RxCui);

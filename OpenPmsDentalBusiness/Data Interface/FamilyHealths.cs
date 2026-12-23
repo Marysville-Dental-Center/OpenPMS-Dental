@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -11,6 +13,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(long familyHealthNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),familyHealthNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<FamilyHealth>(familyHealthNum);
 				return;
 			}
 			string command= "DELETE FROM familyhealth WHERE FamilyHealthNum = "+POut.Long(familyHealthNum);
@@ -23,6 +29,9 @@ namespace OpenPmsDentalBusiness {
 				familyHealth.FamilyHealthNum=Meth.GetLong(MethodBase.GetCurrentMethod(),familyHealth);
 				return familyHealth.FamilyHealthNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(familyHealth);
+			}
 			return Crud.FamilyHealthCrud.Insert(familyHealth);
 		}
 
@@ -30,6 +39,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Update(FamilyHealth familyHealth) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),familyHealth);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(familyHealth);
 				return;
 			}
 			Crud.FamilyHealthCrud.Update(familyHealth);

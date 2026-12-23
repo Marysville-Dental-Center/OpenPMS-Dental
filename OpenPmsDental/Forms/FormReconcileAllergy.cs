@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
@@ -465,6 +466,14 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, with its lines in the security log
+				if(!ClinicalL.TrySave(() => HealthSaves.Reconcile(_patient.PatNum,_listAllergiesReconcile,ListAllergiesNew,ListAllergyDefsNew))) {
+					return;
+				}
+				ShowInterventions();
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			Allergy allergy;
 			AllergyDef allergyDef;
 			bool isActive;
@@ -533,6 +542,11 @@ namespace OpenPmsDental {
 			//newMeasureEvent.PatNum=PatCur.PatNum;
 			//newMeasureEvent.MoreInfo="";
 			//EhrMeasureEvents.Insert(newMeasureEvent);
+			ShowInterventions();
+			DialogResult=DialogResult.OK;
+		}
+
+		private void ShowInterventions() {
 			for(int i=0;i<_listAllergiesReconcile.Count;i++) {
 				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).AllergyCDS) {
 					AllergyDef allergyDefInter=AllergyDefs.GetOne(_listAllergiesReconcile[i].AllergyDefNum);
@@ -541,7 +555,6 @@ namespace OpenPmsDental {
 					formCDSIntervention.ShowIfRequired();
 				}
 			}
-			DialogResult=DialogResult.OK;
 		}
 
 	}

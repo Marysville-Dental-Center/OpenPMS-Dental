@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrNotPerformedEdit:FormODBase {
@@ -249,6 +250,12 @@ namespace OpenPmsDental {
 			Vitalsign vitCur=Vitalsigns.GetFromEhrNotPerformedNum(EhrNotPerfCur.EhrNotPerformedNum);
 			if(vitCur!=null) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Deleting this will remove it from the vitalsign exam it refers to.\r\nDelete anyway?")) {
+					return;
+				}
+				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the exam and this in one save
+					if(ClinicalL.TrySave(() => HealthSaves.DeleteNotPerformedOf(vitCur))) {
+						DialogResult=DialogResult.Cancel;
+					}
 					return;
 				}
 				vitCur.EhrNotPerformedNum=0;

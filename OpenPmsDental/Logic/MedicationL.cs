@@ -39,6 +39,9 @@ namespace OpenPmsDental {
 		///<summary>Inserts any new medications in listNewMeds, as well as updating any existing medications in listExistingMeds in conflict with 
 		///the corresponding new medication.</summary>
 		public static int ImportMedications(List<Medication> listImportMeds,List<Medication> listMedicationsExisting) {
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API skips the duplicates by the same rule and writes the security log
+				return OpenPmsDentalBusiness.Api.Clinical.HealthSaves.ImportMedications(listImportMeds);
+			}
 			int countImportedMedications=0;
 			for(int i=0;i<listImportMeds.Count;i++){
 				//Find any duplicate existing medications with the new medication

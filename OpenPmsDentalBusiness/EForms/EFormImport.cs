@@ -281,12 +281,16 @@ namespace OpenPmsDentalBusiness {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesPatient));
 				listChangesAll.AddRange(listChangesPatient);
 			}
-			List<string> listChangesAllergies=ImportAllergies(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImported);
+			bool isHealthRouted=Api.Clinical.ClinicalCalls.IsOn();
+			if(isHealthRouted) {//MA-ROUTE-CHART: allergies and problems in one save, which writes a line in the security log for each list that changed
+				listChangesAll.AddRange(ImportHealthRouted(eForm,listEFormFields,patient.PatNum,listNotImported));
+			}
+			List<string> listChangesAllergies=isHealthRouted ? new List<string>() : ImportAllergies(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImported);
 			if(listChangesAllergies.Count>0) {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatAllergyListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesAllergies));
 				listChangesAll.AddRange(listChangesAllergies);
 			}
-			List<string> listChangesProblems=ImportProblems(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImported);
+			List<string> listChangesProblems=isHealthRouted ? new List<string>() : ImportProblems(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImported);
 			if(listChangesProblems.Count>0) {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesProblems));
 				listChangesAll.AddRange(listChangesProblems);
@@ -315,6 +319,24 @@ namespace OpenPmsDentalBusiness {
 				SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,patient.PatNum,logText);
 			}
 			return listChangesAll;
+		}
+
+		///<summary>MA-ROUTE-CHART: the allergy and problem fields through the OpenPMS API. A refusal is reported with what was not imported.</summary>
+		private static List<string> ImportHealthRouted(EForm eForm,List<EFormField> listEFormFields,long patNum,List<string> listNotImported) {
+			try {
+				Api.HealthImportResult healthImportResult=Api.Clinical.HealthImports.Import(eForm,patNum,Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,
+					eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:false),Diseases.Refresh(patNum,showActiveOnly:true),
+					DiseaseDefs.GetDeepCopy(),IsAllergiesAsOther(),IsProblemsAsOther()));
+				if(healthImportResult==null) {
+					return new List<string>();
+				}
+				listNotImported.AddRange(healthImportResult.NotImported);
+				return healthImportResult.Changes;
+			}
+			catch(Api.ApiException ex) {
+				listNotImported.Add(Lans.g("EFormImport","Allergies and problems were not imported:")+" "+ex.Message);
+				return new List<string>();
+			}
 		}
 
 		///<summary>allergiesNone, allergiesOther and allergy: fields. listEFormFieldsAll is every field of the form; typed-in allergies already covered

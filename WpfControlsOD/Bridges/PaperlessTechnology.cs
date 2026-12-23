@@ -59,6 +59,11 @@ namespace OpenPmsDental.Bridges{
 				return "Disease: "+diseaseName+", "+diseaseNote+"\r\n";
 			}
 			Disease disease=Diseases.GetSpecificDiseaseForPatient(patNum,diseaseDefNum);
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				OpenPmsDentalBusiness.Api.Clinical.HealthImports.ImportBridgeProblem(patNum,diseaseDefNum,disease,
+					disease==null || disease.PatNote=="" ? diseaseNote : disease.PatNote+"  "+diseaseNote);
+				return "";
+			}
 			if(disease==null){
 				disease=new Disease();
 				disease.DiseaseDefNum=diseaseDefNum;

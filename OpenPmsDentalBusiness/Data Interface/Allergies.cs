@@ -4,6 +4,8 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -31,6 +33,9 @@ namespace OpenPmsDentalBusiness{
 				allergy.AllergyNum=Meth.GetLong(MethodBase.GetCurrentMethod(),allergy);
 				return allergy.AllergyNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(allergy);
+			}
 			return Crud.AllergyCrud.Insert(allergy);
 		}
 
@@ -38,6 +43,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Update(Allergy allergy){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),allergy);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(allergy);
 				return;
 			}
 			Crud.AllergyCrud.Update(allergy);
@@ -48,6 +57,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),allergy,allergyOld);
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Update(allergy,allergyOld);
+			}
 			return Crud.AllergyCrud.Update(allergy,allergyOld);
 		}
 
@@ -55,6 +67,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long allergyNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),allergyNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<Allergy>(allergyNum);
 				return;
 			}
 			string command= "DELETE FROM allergy WHERE AllergyNum = "+POut.Long(allergyNum);
@@ -154,6 +170,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("Allergies.ResetTimeStamps");
 			string command="UPDATE allergy SET DateTStamp = CURRENT_TIMESTAMP WHERE PatNum ="+POut.Long(patNum);
 			Db.NonQ(command);
 		}
@@ -164,6 +181,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,onlyActive);
 				return;
 			}
+			ClinicalCalls.CheckDirect("Allergies.ResetTimeStamps");
 			string command="UPDATE allergy SET DateTStamp = CURRENT_TIMESTAMP WHERE PatNum ="+POut.Long(patNum);
 			if(onlyActive) {
 				command+=" AND StatusIsActive = "+POut.Bool(onlyActive);
@@ -192,6 +210,7 @@ namespace OpenPmsDentalBusiness{
 			if(listAllergyNums==null || listAllergyNums.Count==0) {
 				return 0;
 			}
+			ClinicalCalls.CheckDirect("Allergies.SetAllergyDefNum");
 			string command="UPDATE allergy SET AllergyDefNum="+POut.Long(allergyDefNum)+" "
 				+"WHERE AllergyNum IN("+string.Join(",",listAllergyNums.Select(x => POut.Long(x)))+")";
 			return Db.NonQ(command);

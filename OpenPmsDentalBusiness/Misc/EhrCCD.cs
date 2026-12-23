@@ -3381,6 +3381,9 @@ Vital Signs
 					string strRxName=xmlNodeCode.Attributes["displayName"].Value;//Look into this being required or not.
 					allergyDefName=strRxName;
 					med=Medications.GetMedicationFromDbByRxCui(PIn.Long(strCodeRx));
+					if(med==null && Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+						med=Api.Clinical.HealthSaves.FindOrCreateMedication(PIn.Long(strCodeRx),strRxName);
+					}
 					if(med==null) {
 						med=new Medication();
 						med.MedName=strRxName;

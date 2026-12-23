@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -13,6 +14,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		public MedicationPat MedicationPatCur;
+		///<summary>As it was loaded, for a save through the OpenPMS API (MA-ROUTE-CHART).</summary>
+		private MedicationPat _medicationPatOld;
 		///<summary>Helps enforce the note and start date that must be present for a med order to be valid.</summary>
 		public bool IsNewMedOrder;
 		private List<Provider> _listProviders;
@@ -29,6 +32,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormMedPat_Load(object sender, System.EventArgs e) {
+			_medicationPatOld=MedicationPatCur.Clone();
 			if(PrefC.GetBool(PrefName.ShowFeatureEhr)) {
 				labelPatNote.Text="Count, Instructions, and Refills";
 				groupOrder.Text="Medication Order";
@@ -164,6 +168,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			MedicationPatCur.RxCui=formMedicationEdit.MedicationCur.RxCui;
+			_medicationPatOld.RxCui=MedicationPatCur.RxCui;//saved with the medication, for every patient's row of it
 			textMedName.Text=Medications.GetMedication(MedicationPatCur.MedicationNum).MedName;//The edit button is not visible if MedicationNum=0.
 			textGenericName.Text=Medications.GetGeneric(MedicationPatCur.MedicationNum).MedName;//The edit button is not visible if MedicationNum=0.
 			textMedNote.Text=Medications.GetGeneric(MedicationPatCur.MedicationNum).Notes;//The edit button is not visible if MedicationNum=0.
@@ -176,6 +181,14 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Remove this medication from this patient?  Patient notes will be lost.")){
+				return;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API writes the security log
+				if(!ClinicalL.TrySave(() => MedicationPats.Delete(MedicationPatCur))) {
+					return;
+				}
+				MedicationPatCur=null;//as below
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			MedicationPats.Delete(MedicationPatCur);
@@ -213,6 +226,14 @@ namespace OpenPmsDental{
 			MedicationPatCur.PatNote=textPatNote.Text;
 			MedicationPatCur.DateStart=PIn.Date(textDateStart.Text);
 			MedicationPatCur.DateStop=PIn.Date(textDateStop.Text);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySaveRow(MedicationPatCur,_medicationPatOld,IsNew,EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,() =>
+					(MedicationPatCur.MedicationNum==0 ? MedicationPatCur.MedDescript : Medications.GetMedication(MedicationPatCur.MedicationNum).MedName)+" edited"))
+				{
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(IsNew){
 				MedicationPats.Insert(MedicationPatCur);
 				if(MedicationPatCur.MedicationNum==0) {

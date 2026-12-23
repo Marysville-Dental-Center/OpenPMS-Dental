@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormAllergyEdit:FormODBase {
@@ -85,7 +86,7 @@ namespace OpenPmsDental {
 			allergy.Reaction=textReaction.Text;
 			allergy.SnomedReaction=(_snomedReaction==null ? "" : _snomedReaction.SnomedCode);
 			allergy.StatusIsActive=checkActive.Checked;
-			if(!OtherEntryConvertL.ConvertOtherAllergy(allergy,_textOtherEntered,checkKeepOtherText.Checked)) {
+			if(!OtherEntryConvertL.ConvertOtherAllergy(allergy,_textOtherEntered,checkKeepOtherText.Checked,AllergyCur)) {
 				return;
 			}
 			AllergyCur=allergy;
@@ -114,6 +115,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")){
 				return;
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API writes the security log
+				if(ClinicalL.TrySave(() => Allergies.Delete(AllergyCur.AllergyNum))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			Allergies.Delete(AllergyCur.AllergyNum);
 			SecurityLogs.MakeLogEntry(EnumPermType.PatAllergyListEdit,AllergyCur.PatNum,AllergyDefs.GetDescription(AllergyCur.AllergyDefNum)+" deleted");
 			DialogResult=DialogResult.OK;
@@ -135,6 +142,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Save
+			Allergy allergyOld=AllergyCur.Copy();
 			if(textDate.Text!="") {
 				AllergyCur.DateAdverseReaction=DateTime.Parse(textDate.Text);
 			}
@@ -148,6 +156,14 @@ namespace OpenPmsDental {
 				AllergyCur.SnomedReaction=_snomedReaction.SnomedCode;
 			}
 			AllergyCur.StatusIsActive=checkActive.Checked;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySaveRow(AllergyCur,allergyOld,AllergyCur.IsNew,EnumPermType.PatAllergyListEdit,AllergyCur.PatNum,
+					() => AllergyDefs.GetDescription(AllergyCur.AllergyDefNum)+" edited"))
+				{
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(AllergyCur.IsNew) {
 				Allergies.Insert(AllergyCur);
 				SecurityLogs.MakeLogEntry(EnumPermType.PatAllergyListEdit,AllergyCur.PatNum,AllergyDefs.GetDescription(AllergyCur.AllergyDefNum)+" added");

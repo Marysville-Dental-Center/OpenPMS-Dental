@@ -784,7 +784,12 @@ namespace OpenPmsDentalBusiness.HL7 {
 			allergyCur.AllergyDefNum=allergyDefCur.AllergyDefNum;
 			allergyCur.PatNum=pat.PatNum;
 			allergyCur.StatusIsActive=true;
-			Allergies.Insert(allergyCur);
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				Api.Clinical.HealthImports.ImportMessageAllergy(pat.PatNum,rxnorm);
+			}
+			else {
+				Allergies.Insert(allergyCur);
+			}
 			if(_isVerboseLogging) {
 				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted a new allergy for patient "+pat.GetNameFLnoPref()+" due to an incoming AL1 segment.",EventLogEntryType.Information);
 			}
@@ -1380,7 +1385,12 @@ namespace OpenPmsDentalBusiness.HL7 {
 			medpatCur.MedicationNum=medCur.MedicationNum;
 			medpatCur.ProvNum=pat.PriProv;
 			medpatCur.RxCui=medCur.RxCui;
-			MedicationPats.Insert(medpatCur);
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				Api.Clinical.HealthImports.ImportMessageMedication(pat.PatNum,rxnorm);
+			}
+			else {
+				MedicationPats.Insert(medpatCur);
+			}
 			if(_isVerboseLogging) {
 				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted a new medication for patient "+pat.GetNameFLnoPref()+" due to an incoming OBX segment.",EventLogEntryType.Information);
 			}
@@ -2022,6 +2032,15 @@ namespace OpenPmsDentalBusiness.HL7 {
 			DateTime dateProbStop=DateTime.MinValue;
 			if(probStopDateOrder>-1) {
 				dateProbStop=FieldParser.DateTimeParse(seg.GetFieldComponent(probStopDateOrder));
+			}
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				string result=Api.Clinical.HealthImports.ImportMessageProblem(pat.PatNum,PIn.String(seg.GetFieldComponent(probCodeOrder,0)),dateProbStart,dateProbStop,
+					probRootExternal,probIdExternal);
+				if(_isVerboseLogging) {
+					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,(result=="Updated" ? "Updated an existing" : "Inserted a new")+" problem for patient "+pat.GetNameFLnoPref()
+						+" due to an incoming PRB segment.",EventLogEntryType.Information);
+				}
+				return;
 			}
 			//The patient may already have an active problem with this DiseaseDefNum, but it is not referenced by this problem GUID
 			//Mark the existing problem inactive and add a new one with StartDate of today

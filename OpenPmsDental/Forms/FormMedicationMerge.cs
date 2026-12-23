@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormMedicationMerge:FormODBase {
@@ -91,16 +92,21 @@ namespace OpenPmsDental {
 			if(MessageBox.Show(msgText,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
-			long rowsChanged=Medications.Merge(_medicationFrom.MedicationNum,_medicationInto.MedicationNum);
+			long rowsChanged=0;
+			if(!ClinicalL.TrySave(() => rowsChanged=Medications.Merge(_medicationFrom.MedicationNum,_medicationInto.MedicationNum))) {
+				return;
+			}
 			string logText=Lan.g(this,"Medications merged")+": "+_medicationFrom.MedName+" "+Lan.g(this,"merged into")+" "+_medicationInto.MedName+".\r\n"
 			+Lan.g(this,"Rows changed")+": "+POut.Long(rowsChanged);
-			SecurityLogs.MakeLogEntry(EnumPermType.MedicationMerge,0,logText);
+			if(!ClinicalCalls.IsOn()) {//else the API writes it (MA-ROUTE-CHART)
+				SecurityLogs.MakeLogEntry(EnumPermType.MedicationMerge,0,logText);
+			}
 			textRxFrom.Clear();
 			textMedNumFrom.Clear();
 			textMedNameFrom.Clear();
 			textGenNumFrom.Clear();
 			MsgBox.Show(this,"Done.");
-			DataValid.SetInvalid(InvalidType.Medications);
+			ClinicalL.SetInvalid(InvalidType.Medications);
 			CheckUIState();
 		}
 

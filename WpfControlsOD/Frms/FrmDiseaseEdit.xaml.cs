@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -126,7 +127,7 @@ namespace OpenPmsDental {
 			Disease disease=_disease.Copy();
 			disease=Diseases.SetDiseaseFields(disease,PIn.Date(textVDateStart.Text),PIn.Date(textVDateStop.Text),(ProblemStatus)comboStatus.SelectedIndex,
 				textNote.Text,(SnomedProblemTypes)comboSnomedProblemType.SelectedIndex,(FunctionalStatus)comboEhrFunctionalStatus.SelectedIndex);
-			if(!OtherEntryConvertL.ConvertOtherProblem(disease,_textOtherEntered,checkKeepOtherText.Checked==true)) {
+			if(!OtherEntryConvertL.ConvertOtherProblem(disease,_textOtherEntered,checkKeepOtherText.Checked==true,_disease)) {
 				return;
 			}
 			_disease=disease;
@@ -159,6 +160,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}			
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API writes the security log
+				if(ClinicalL.TrySave(() => Diseases.Delete(_disease))) {
+					IsDialogOK=true;
+				}
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,_disease.PatNum,DiseaseDefs.GetName(_disease.DiseaseDefNum)+" deleted");
 			Diseases.Delete(_disease);
 			IsDialogOK=true;
@@ -175,8 +182,24 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix date.");
 				return;
 			}
+			Disease diseaseOld=_disease.Copy();
 			_disease=Diseases.SetDiseaseFields(_disease,PIn.Date(textVDateStart.Text),PIn.Date(textVDateStop.Text),(ProblemStatus)comboStatus.SelectedIndex,textNote.Text,
 				(SnomedProblemTypes)comboSnomedProblemType.SelectedIndex,(FunctionalStatus)comboEhrFunctionalStatus.SelectedIndex);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!IsNew) {
+					try {
+						Diseases.VerifyCanUpdate(_disease);
+					}
+					catch(Exception ex) {
+						MsgBox.Show(ex.Message);
+						return;
+					}
+				}
+				if(ClinicalL.TrySaveRow(_disease,diseaseOld,IsNew,EnumPermType.PatProblemListEdit,_disease.PatNum,() => DiseaseDefs.GetName(_disease.DiseaseDefNum)+" edited")) {
+					IsDialogOK=true;
+				}
+				return;
+			}
 			if(IsNew){
 				//This code is never hit in current implementation 09/26/2013.
 				Diseases.Insert(_disease);

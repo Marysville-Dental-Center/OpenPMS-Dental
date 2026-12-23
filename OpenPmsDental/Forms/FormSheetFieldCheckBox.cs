@@ -349,10 +349,14 @@ namespace OpenPmsDental {
 			if(formDiseaseDefEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			DiseaseDefs.Insert(formDiseaseDefEdit.DiseaseDefCur);
-			DataValid.SetInvalid(InvalidType.Diseases);
+			if(!ClinicalL.TrySave(() => DiseaseDefs.Insert(formDiseaseDefEdit.DiseaseDefCur))) {
+				return;
+			}
+			ClinicalL.SetInvalid(InvalidType.Diseases);
 			_listDiseaseDefs=DiseaseDefs.GetDeepCopy(true);
-			SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,formDiseaseDefEdit.SecurityLogMsgText);
+			if(!OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//else the API writes it (MA-ROUTE-CHART)
+				SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,formDiseaseDefEdit.SecurityLogMsgText);
+			}
 			FillListMedical(MedicalListType.problem);
 		}
 

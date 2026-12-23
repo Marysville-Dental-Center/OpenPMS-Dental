@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormInterventionEdit:FormODBase {
@@ -204,6 +205,12 @@ namespace OpenPmsDental {
 			if(codeSys=="RXNORM" && !checkPatientDeclined.Checked) {
 				//codeVal will be RxCui of medication, see if it already exists in Medication table
 				Medication medication=Medications.GetMedicationFromDbByRxCui(PIn.Long(codeVal));
+				if(medication==null && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: found or made by the API, which signals the other computers
+					if(!ClinicalL.TrySave(() => medication=HealthSaves.FindOrCreateMedication(PIn.Long(codeVal)))) {
+						return;
+					}
+					Medications.RefreshCache();//refresh cache to include new medication
+				}
 				if(medication==null) {//no med with this RxCui, create one
 					medication=new Medication();
 					Medications.Insert(medication);//so that we will have the primary key

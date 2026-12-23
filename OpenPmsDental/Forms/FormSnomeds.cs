@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
@@ -184,6 +185,17 @@ namespace OpenPmsDental {
 			}
 			error="";
 			int changeCount=0;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, which writes the security log and signals the other computers
+				try {
+					changeCount=HealthSaves.FillSnomedCodes();
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					error=SetupListsL.GetText(ex);
+					return -1;
+				}
+				ClinicalL.SetInvalid(InvalidType.Diseases);
+				return changeCount;
+			}
 			Dictionary<string,string> dictionaryIcd9ToSnomed = Snomeds.GetICD9toSNOMEDDictionary();
 			//Jordan 2022-11-15-Dict ok as exception to normal patterns
 			DiseaseDefs.RefreshCache();

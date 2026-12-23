@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 
@@ -238,6 +240,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medication);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(medication);
+				return;
+			}
 			Crud.MedicationCrud.Update(medication);
 		}
 
@@ -245,6 +251,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool Update(Medication medication,Medication medicationOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),medication,medicationOld);
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Update(medication,medicationOld);
 			}
 			return Crud.MedicationCrud.Update(medication,medicationOld);
 		}
@@ -255,6 +264,9 @@ namespace OpenPmsDentalBusiness{
 				medication.MedicationNum=Meth.GetLong(MethodBase.GetCurrentMethod(),medication);
 				return medication.MedicationNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(medication);
+			}
 			return Crud.MedicationCrud.Insert(medication);
 		}
 
@@ -263,6 +275,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listMedications,useExistingPK);
 				return;
 			}
+			ClinicalCalls.CheckDirect("Medications.InsertMany");
 			Crud.MedicationCrud.InsertMany(listMedications,useExistingPK);
 		}
 
@@ -270,6 +283,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Medication medication){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medication);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: the API checks what uses it, and says so in the same words
+				HealthSaves.DeleteRow<Medication>(medication.MedicationNum);
 				return;
 			}
 			string s=IsInUse(medication);
@@ -573,6 +590,9 @@ namespace OpenPmsDentalBusiness{
 		public static long Merge(long medicationNumFrom,long medicationNumInto) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),medicationNumFrom,medicationNumInto);
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return HealthSaves.MergeMedications(medicationNumFrom,medicationNumInto);
 			}
 			List<string> listMedicationNumFKs=new List<string>();//add any new FKs to this list.
 			listMedicationNumFKs.Add("allergydef.MedicationNum");

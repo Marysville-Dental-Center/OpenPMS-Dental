@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -52,7 +53,7 @@ namespace OpenPmsDental{
 			if(!IsNew) {
 				textMedName.ReadOnly=true;
 			}
-			if(MedicationCur.GenericNum==0) {
+			if(MedicationCur.GenericNum==0 && MedicationCur.MedicationNum!=0) {//a new one saved through the API has no number yet (MA-ROUTE-CHART)
 				//Probably occurred from a previous bug.  This makes sure we have a generic num that is not 0. 
 				MedicationCur.GenericNum=MedicationCur.MedicationNum;
 				MsgBox.Show(this, "This medication had a missing generic name.  The generic name has been set to the medication name.");
@@ -129,13 +130,15 @@ namespace OpenPmsDental{
 				}
 			}
 			try {
-				Medications.Delete(MedicationCur);
+				if(!ClinicalCalls.IsOn() || MedicationCur.MedicationNum!=0) {//else a new one: nothing is stored (MA-ROUTE-CHART)
+					Medications.Delete(MedicationCur);
+				}
 			}
 			catch(Exception ex) {
 				MessageBox.Show(this,ex.Message);
 				return;
 			}
-			DataValid.SetInvalid(InvalidType.Medications);
+			ClinicalL.SetInvalid(InvalidType.Medications);
 			DialogResult=DialogResult.OK;
 		}
 
@@ -163,7 +166,7 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			if(checkHidden.Checked && !_medicationOld.IsHidden && MedicationCur.MedicationNum==MedicationCur.GenericNum) {
+			if(checkHidden.Checked && !_medicationOld.IsHidden && MedicationCur.MedicationNum==MedicationCur.GenericNum && MedicationCur.MedicationNum!=0) {
 				//Hiding a generic does not hide its brands.
 				List<string> listBrandsVisible=Medications.GetVisibleBrands(MedicationCur.MedicationNum);
 				if(listBrandsVisible.Count>0 && !MsgBox.Show(MsgBoxButtons.OKCancel,
@@ -181,6 +184,18 @@ namespace OpenPmsDental{
 			else{
 				MedicationCur.Notes="";
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the patients' rows with it, and the security log's line of a change to Hidden
+				bool isAdded=MedicationCur.MedicationNum==0;
+				if(!ClinicalL.TrySave(() => HealthSaves.SaveRow(MedicationCur,_medicationOld,isAdded),MedicationCur,_medicationOld)) {
+					return;
+				}
+				if(isAdded && MedicationCur.IsHidden) {//The API writes the line for a stored one alone.
+					SecurityLogs.MakeLogEntry(EnumPermType.MedicationDefEdit,0,Medications.GetHiddenChangedLogText(MedicationCur,_medicationOld));
+				}
+				ClinicalL.SetInvalid(InvalidType.Medications);
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			//MedicationCur has its RxCui set when the butRxNormSelect button is pressed.
 			//The following behavior must match what happens when the user clicks the RxNorm column in FormMedications to pick RxCui.
 			Medications.Update(MedicationCur);
@@ -196,7 +211,7 @@ namespace OpenPmsDental{
 		private void FormMedicationEdit_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(DialogResult==DialogResult.OK)
 				return;
-			if(IsNew){
+			if(IsNew && !ClinicalCalls.IsOn()){//through the API nothing is stored before Save (MA-ROUTE-CHART)
 				try {
 					Medications.Delete(MedicationCur);
 				}
