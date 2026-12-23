@@ -10,7 +10,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
-- **The Account says whether a claim arrived:** in place of Sent, a claim sent through the OpenPMS API shows **Delivered** with the payer's reference, or **Failed** and whether to check with the payer first; one set
+- **The Account says whether a claim arrived:** in place of Sent, a claim sent through the OpenPMS API shows **Delivered** with the payer's claim number (Edit Claim says it with the same words), or **Failed** and whether to check with the payer first; one set
   back after a failure shows **Waiting to Send (last try failed)**. On the screen only: statements keep Sent
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#in-the-account); [ACCT-DELIVERY](../specs/account-claim-delivery.md)).
 - **Notes across the whole row in Progress Notes:** a procedure's or group note's text wrapped under the Amount column, leaving the rest

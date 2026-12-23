@@ -53,7 +53,7 @@ Send again on a failed claim."
 
   The text, from the claim's newest delivery: **Held: waiting in Claims to Send**; **Failed:** and the first failed part's reason as the
   API wrote it (shown as text, 300 characters at most); **To mail: waiting in Claims to Send**; **Mailed**; **Sending** (Pending or
-  Sent); **Delivered** and the payer's reference when there is one; **Cancelled**. Not found: **Not known to the OpenPMS API**. The API not
+  Sent); **Delivered** and the payer's claim number when there is one; **Cancelled**. Not found: **Not known to the OpenPMS API**. The API not
   answering: **Unknown:** and its message. No ClaimSend or ClaimView: the row says which permission is needed (U8). **Claims to Send**
   (one in-context shortcut, U5) opens that window on the view holding the claim (Held, To mail or Failed); shown for those three states.
 - **Send Again** (only on Failed; ClaimSend, the click says if it is missing) asks first, quoting the reason: "<reason> If the claim is on the

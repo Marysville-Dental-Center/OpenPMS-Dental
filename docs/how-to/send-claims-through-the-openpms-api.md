@@ -179,7 +179,7 @@ another way), with the reason.
 
 A claim sent through the OpenPMS API shows **Sent** as soon as the API takes it; the API then delivers it, holds it for a person, queues
 it for mail, or fails it. **Edit Claim** shows where it is in its **Delivery** row, under Date Sent: **Held**, **Failed** with the reason,
-**To mail**, **Sending**, **Delivered** (with the payer's reference when there is one), **Mailed** or **Cancelled**. Seeing it needs the
+**To mail**, **Sending**, **Delivered** (with the payer's claim number when there is one), **Mailed** or **Cancelled**. Seeing it needs the
 Claim Send or Claim View permission.
 
 - **Claims to Send** (for a held, failed or to-mail claim) opens that window on the list holding the claim.
@@ -200,7 +200,7 @@ The Account's list shows the same without opening the claim. It opens as before 
 
 ![The Account's list with claims that were delivered and that failed (fictional patient and payer)](../screenshots/howto-account-claim-delivery.png)
 
-- **Delivered**, with the payer's reference: the payer has the claim.
+- **Delivered**, with the payer's claim number: the payer has the claim.
 - **Failed:** open the claim for the reason and for **Send Now** and **Send Later**.
 - **Failed: check with the payer before resending:** the payer may have the claim already. Sent again unchecked, it could be there twice.
 - **Failed: tried again automatically:** nothing to do.

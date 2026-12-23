@@ -152,7 +152,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string QuestionSendNow="If the claim is on the payer's site already, do not send it again: the payer would get it twice. Save your changes "
 			+"and send the claim now?";
 		public const string MessageNoReason="The OpenPMS API could not deliver this claim.";
-		public const string TextPayerReference="the payer's reference";
+		///<summary>What a Delivered claim's number is called (owner, 2026-12-22). Only an electronic part has one: the payer's own claim number.</summary>
+		public const string TextPayerReference="payer's claim number";
 		public const string MessageNeedsClaimSend="Send Later and Send Now need the Claim Send permission.";
 		///<summary>The reason a mailing is cancelled with when the claim is sent again from Edit Claim.</summary>
 		public const string ReasonCancelMailing="Sent again from Edit Claim";

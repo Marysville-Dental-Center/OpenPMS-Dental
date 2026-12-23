@@ -3661,3 +3661,11 @@ program too, so that claims have one writer there, the owner answered: **"no. Ju
 What it means: the setting decides only who sends claims. On, the program sends them through its own connections. Everything else goes to the OpenPMS API at every practice, whatever the setting: those four areas,
 and the rest of the claims work, which since 2026-12-16 stayed in the program with the setting on. So claims have one writer everywhere, the API. How it is reached, and what belongs to sending:
 [legacy-claims-sending.md](../specs/legacy-claims-sending.md).
+
+## The Account's claim deliveries, the arrival time, and the code imports (2026-12-22)
+
+- **G-ACCT-DELIVERY** (a claim's delivery in the Account, asked for by staff; the owner on building it: "yes"): **"Approve"**. The words for a delivered claim's number, in the Account and in Edit Claim: **"claim
+  number"**, so "Delivered (payer's claim number ...)" ([account-claim-delivery.md](../specs/account-claim-delivery.md)).
+- **A status set again** that the appointment already has, such as Arrived a second time: **"The first time"** is kept ([RULES-A](../port-notes/RULES-A.md)).
+- **The four tools that import procedure codes from a file** (CDT, CDA, other codes, XML), asked by themselves after they had been among the smaller recommendations: **"Keep them"**. So they are not removed when
+  procedures move to the API, which builds the operation they need. They are not extended (the common rule on importers).

@@ -128,7 +128,7 @@ namespace OpenPmsApi.Tests {
 				{ 103,(ClaimDeliveryKind.ToMail,"To mail: waiting in Claims to Send") },
 				{ 104,(ClaimDeliveryKind.Sending,"Sending") },
 				{ 105,(ClaimDeliveryKind.Sending,"Sending") },
-				{ 106,(ClaimDeliveryKind.Delivered,"Delivered (the payer's reference EX-55501)") },
+				{ 106,(ClaimDeliveryKind.Delivered,"Delivered (payer's claim number EX-55501)") },
 				{ 107,(ClaimDeliveryKind.Cancelled,"Cancelled") },
 				{ 108,(ClaimDeliveryKind.Mailed,"Mailed") },
 				{ 109,(ClaimDeliveryKind.NotKnown,"Not known to the OpenPMS API") },

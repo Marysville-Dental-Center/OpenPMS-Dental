@@ -1,6 +1,6 @@
 # A claim's delivery in the Account (ACCT-DELIVERY)
 
-Status (2026-12-22): built; the owner approves the pictures. Asked for by staff, and approved by the owner, the same day: to see that a claim arrived without opening Edit Claim.
+Status (2026-12-22): built; pictures approved (G-ACCT-DELIVERY). Asked for by staff, and approved by the owner, the same day: to see that a claim arrived without opening Edit Claim.
 Port note: [ACCT-DELIVERY](../port-notes/ACCT-DELIVERY.md).
 
 ## 1. What staff see
