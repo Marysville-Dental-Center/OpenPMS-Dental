@@ -1,0 +1,271 @@
+# HL7 messages through the OpenPMS API (design)
+
+Status (2026-12-23): design, nothing built. Read against the program's `main` at `128d3ee79`, the specification at `7c43fd0` and the service at `db3b082`. Part of
+[api-migration.md](api-migration.md); it closes the rows about HL7 in the parity tables of [setup lists](../port-notes/MA-ROUTE-1.md#parity), [procedures](../port-notes/MA-ROUTE-PROC.md#parity),
+[patients](../port-notes/MA-ROUTE-PAT.md#parity) and [appointments](../port-notes/MA-ROUTE-APPT.md#parity).
+
+Paths: `B/` is `OpenPmsDentalBusiness/`, `DI/` is `B/Data Interface/`, `S/` is `OpenPmsDentalHL7/`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`. **Parser** is
+`B/HL7/MessageParser.cs`, **Lab parser** is `B/HL7/MessageParserMedLab.cs`.
+
+## 1. Goal
+
+A practice that exchanges HL7 messages with a medical or practice system, or gets results from a medical lab, keeps doing so when its records are saved by the API, with one writer for every table and no
+message lost, taken twice or taken by half. A practice without HL7 notices nothing and waits for nothing.
+
+**The recommendation:** the API runs the interface itself, as a job of its workflow, and the program's HL7 service goes away. The first step is a small one in the program and makes every area free to be
+switched on at practices without HL7 (section 5).
+
+## 2. Today
+
+### 2.1 Who sends and receives
+
+A Windows service, `S/ServiceHL7.cs` (`StartManually`), signs in to the database from the program's configuration file. No setup installs it ([owner-questions.md](../decisions/owner-questions.md), "The side
+programs are not shipped"): only who builds it from source can run it. It works by the enabled definition (`hl7def`; one ordinary, and one for medical labs):
+
+| Way | In | Out |
+|---|---|---|
+| Folder | every file, each 5 s (`TimerCallbackReceiveFiles`), deleted once taken | one pending `hl7msg` row each 1.8 s, a file each (`TimerCallbackSendFiles`) |
+| TCP | listens on the port for anyone, one connection at a time; answers each with an acknowledgement (`CreateIncomingTcpListener`, `OnDataReceived`) | each 6 s, waits for the acknowledgement, gives up after five refusals (`Send`) |
+| SFTP | each minute (`TimerCallbackSftpGetFiles`) | none: outgoing messages stay pending (bug 14) |
+| Older eClinicalWorks, without a definition | a folder (`S/EcwOld.cs`) | a folder, the file named by the appointment's number |
+
+The service writes `hl7def` or eClinicalWorks' properties at start when the server or service name is blank, and once a day blanks the text of messages older than four months (`HL7Msgs.DeleteOldMsgText`).
+
+### 2.2 Incoming messages
+
+`Parser.Process` finds the patient (our number, our number among the identifiers, chart number, name with birth date, then `oidexternal`), makes a missing one, and works through the segments the definition names.
+Each segment saves by itself.
+
+| Message | Reader | Tables written |
+|---|---|---|
+| Every one | `Process` | `hl7msg` (text, state, note, patient, appointment); not by the older eClinicalWorks reader |
+| ADT, patient | `ProcessPID`, `ProcessPV1`, `ProcessGT1` | `patient` (the patient and the guarantor), `patientrace`, `oidexternal`, `securitylog`, phone index |
+| ADT, clinical | `ProcessAL1`, `ProcessOBX`, `ProcessPR1` | `allergy`; `medicationpat`; `procedurelog`, `procnote`, `claimproc`, `toothinitial`, `encounter`, `orthocase` rows, `oidexternal`, `securitylog` |
+| PPR, problems | `ProcessPRB` | `disease`, `oidexternal` |
+| SIU, an appointment of the other system | `ProcessSCH`, `ProcessAIGorAIP`, `ProcessAIL`, `ProcessPV1` | `appointment`, `histappointment`, per visit procedures, `patient` (primary provider), `provider` (eClinicalWorks only: made or renamed, `FieldParser.ProvProcessEcw`), `oidexternal` |
+| SRM, a request about ours | `ProcessARQ`, `ProcessNTE` and the four above | `appointment`, `oidexternal`; an SRR answer in `hl7msg` |
+| ORU, lab results | `Lab parser.Process` | `medlab`, `medlabresult`, `medlabspecimen`, `medlabfacility`, `medlabfacattach`, `oidexternal`, `document` with its PDF; the message's file in the image folder |
+| Older eClinicalWorks ADT and SIU | `B/HL7old/EcwADT.cs`, `EcwSIU.cs`, `EcwSegmentPID.cs` | `patient`, `patientrace`, `provider`, `appointment`, `securitylog` |
+
+Insurance (IN1) is read by none, no commlog is written, and nobody's permission is asked. The Audit Trail has the source HL7 and no user (`S/ServiceHL7.cs:114` signs in a user without a number).
+
+### 2.3 Outgoing messages
+
+A row of `hl7msg`, pending, inserted after the save by the window or method that saved, when a definition is enabled and sends that kind:
+
+| Message | Written by |
+|---|---|
+| ADT A04, A08 | `Patients.SendAdtHL7` (Edit Patient), `FrmPatientAddAll` |
+| SIU S12 to S15, S17 | `AppointmentL` (`SendSiu`, break), `Appointments` (3778, 4711, 4759, 5500), `F/FormApptEdit.cs:2253`, `F/FormApptsOther.cs:248`, `MM/ControlAppt.cs:1227, 1840`, `MM/ControlChart.cs:1334` |
+| DFT P03 with `hl7procattach` | Finish and Send and the notes PDF (`F/FormApptEdit.cs:1253, 1329`), a treatment plan's PDF (`MM/ControlTreat.cs:2344`), the Chart's HL7 button (`MM/ControlChart.cs:8020`), `Bridges/ECW.cs` for the older format |
+| SRR, ACK | the service, in answer to an SRM or any TCP message |
+
+The API writes none, for its own appointments (website, tablet, jobs) neither. The immunization, syndromic and lab exports of the EHR windows (`EhrVXU`, `EhrADT_A01`, `EhrORU`) are files a person makes; they are
+not part of the interface and stay as they are.
+
+### 2.4 What the API has
+
+- **Served:** the definitions (`saveHL7Def`, `deleteHL7Def`, `getHL7DefWhole`), the list of messages and their note; and the four saves the program's reader was to call one after another: `importHl7Patient`,
+  `importHl7Appointment`, `importHealthHistory` and `createProcedures` with the source `Hl7`.
+- **Specified, not served:** `createHL7Msg` and `updateHL7Msg`, which any signed-in user may call; `createHL7ProcAttach`; every write of `medlab*` but the move to a patient.
+- **Missing:** `oidexternal` for patients, appointments and providers, the medical lab import, every outgoing message, any reading of HL7 text.
+- **Of use:** a client of the kind Service with a user it acts as; jobs that follow the practice's own setup (`HieExport`, `EmailInbox`); shared folders the server may write to (`API_FILE_SHARES`); SFTP with
+  checked host keys; alerts that name records.
+
+## 3. The ways weighed
+
+| | 1. The program's service calls the routed saves | 2. The service hands each message to one operation | 3. The API runs the interface |
+|---|---|---|---|
+| One message | four to ten calls; a refusal in the middle leaves half | one call, all or nothing | one step, all or nothing |
+| Reader | stays in the program and reads the database for as long as that lasts | in the API | in the API |
+| Outgoing | made in the program, so apart from the save | the API must make them, so it has the definitions anyway | the same |
+| Parts to keep running | service, its database account, its API sign-in, API | service, its sign-in, API | API |
+| Standing rules | breaks "one save, one call" and "periodic work runs in the API" | breaks the second | keeps both |
+| Work | least, all of it thrown away later | nearly that of 3 | the readers and writers (about 6,000 lines of C#), and the three ways of transport |
+
+**Recommended: 3.** Outgoing messages decide it: they can be written with the save that causes them only by whoever saves, so the API needs the definitions and the message writer in any case, and the reader is the
+other half of the same thing. Then the service would carry files from a folder to the API and nothing else, a component without a function of its own. Way 1 would be quicker, but there is no hurry to buy: no
+release ships the service, and step 1 frees all other practices at once. The owner's answer to the setup lists' question 4 says the same (a job of the API, designed on its own); it replaces the earlier one to the
+appointments' question 4 (keep the service, calling the API).
+
+## 4. How it works
+
+### 4.1 The job
+
+- Job type **`Hl7Interface`**, made by the server for each enabled definition (the ordinary one, the lab one, the older eClinicalWorks setup) and gone with it, as `HieExport` follows HIE Setup. No definition
+  enabled: no job, no open port, no message made, no alert, nothing to set.
+- It reads the folder or the SFTP server, listens on the port, and sends, at today's intervals. These become its settings, with today's values: folder 5 s, SFTP 60 s, five refusals before a message fails, text
+  kept four months, and new: alert after 10 minutes without a connection, message size 10 MB.
+- **Where files are:** a folder must be on a share the API's server reaches, as for the HIE export; a folder on a computer's own disk is refused in the window with that reason. **TCP:** the setup names the
+  addresses that may connect; none named, nobody may.
+- The definitions stay as they are, in HL7 Defs. The built-in ones exist only in C# (`B/HL7/Internal*.cs`, `MedLabv2_3.cs`): a test in the program writes them out as one data file, the service reads the same file,
+  and the test fails when they differ. Server and service name have no use then and leave the window (U12).
+
+### 4.2 One incoming message
+
+1. **Store.** The text goes into `hl7msg` as failed, before anything else, with the time it came.
+2. **Read, as untrusted input.** Size, number of segments (5,000), character set (MSH-18, else UTF-8), no control characters but line ends, MSH first. A message that fails is refused whole.
+3. **Decide everything.** Patient, guarantor, appointment, providers, procedures, allergies, medications, problems and external numbers are looked up and checked, with the inner functions of the four operations of
+   2.4. What must be there and is not refuses the message; nothing has been written.
+4. **Write**, under the locks of the patient, the family and the appointment, in the program's order, each step noted in the service's own database first. After a crash the job goes on at the step it had
+   reached: what is found by number (our number, an external one, the step's note) is not made again.
+5. **Close:** the row's state, patient, appointment and note; the acknowledgement; only then the file is deleted (one the server keeps is known by its text). The lab's archive in the image folder stays.
+
+**Exactly once.** A message is known by its text (a hash, which outlives the four months). One that was **taken** is acknowledged again and changes nothing; one that **failed** is read again.
+**Order.** One message at a time for each definition: TCP as they come, folder and SFTP by the file's time, then name; outgoing by number. A refused message does not stop the next one, as today.
+**When something is away.** While the API or the database is down nothing is taken: files stay, a TCP sender gets no acknowledgement and keeps its message, outgoing rows wait. Afterwards all of it runs, in
+order. That a database is down never marks a message as failed.
+
+### 4.3 User, permission, Audit Trail
+
+The writes are entered under a user of the service, **`openpms-hl7`**: hidden, with a password nobody holds, made as `openpms-workflow` is, when a definition is first enabled. Its group has only what the messages do
+(PatientEdit, AppointmentCreate, AppointmentEdit, ProcComplCreate, ImageCreate), so an administrator finds it in Security and can take a part away. Lock dates are not asked, as in the program. The lines keep their words and the
+source HL7. Who may let another program write is decided where the definition is enabled (Setup).
+
+### 4.4 A message refused, or taken in part
+
+- **Staff** get an alert in the Open PMS bell, one for each message: "A message from the other program could not be taken" with the reason and, when known, the patient and appointment as references that are named when
+  read. It opens **HL7 Messages** at that message, where **Process Again** reads it once more; the alert closes when it was taken, or by hand.
+- **A part left out** (an allergy, medication, problem or procedure the practice has no entry for) leaves the message taken, with the parts listed in its note and in an alert of the same kind. Today only the
+  Windows log knows.
+- **An outgoing message that failed** has the same alert, with **Send Again**. **No connection** for 10 minutes: one alert for the interface, closed by itself.
+- Logs have the message's number, the patient's number and a reason code: never text of the message or a name.
+
+### 4.5 Outgoing messages
+
+- Each save that the program follows with a message **writes the message itself** (5.1). The practice's tables roll nothing back, so the service notes in its own database, before the save's first statement, which
+  message is owed and with which control number; the row of `hl7msg` is the save's last write and clears the note. A note left by a crash is made good by the job; the control number shows whether the row is there.
+- This holds for every writer of the API: an appointment booked on the website, checked in on the tablet or changed by a job is told to the other system too.
+- A folder file is written under another name and renamed, named by the message's number, so a crash cannot send it twice. Over TCP a message whose acknowledgement was lost is sent again with the same control
+  number, by which a receiver knows it; nothing better is possible there.
+
+### 4.6 The older eClinicalWorks formats
+
+Without a definition the older reader and writer work (`B/HL7old`), with rules of their own: the appointment's note is replaced, relationship "1" means self, the file has the appointment's number, no row for incoming
+messages. Nothing is cut: they become a definition of the service that nobody edits, `EcwOlder`, chosen as today (eClinicalWorks enabled, no definition enabled), and incoming messages get their row too.
+
+## 5. Steps
+
+Each lands switched off and leaves `main` releasable.
+
+| Step | What | Frees |
+|---|---|---|
+| **1. The guard** (program, small) | The HL7 service takes and sends nothing when the build routes an area it writes: at start it says why in the Windows log and stops, leaving files, connections and rows as they are; `KeepDirect` goes from `Parser.Process`, `EcwADT` and `EcwSIU`. Enabling a definition, or eClinicalWorks without one, is refused with the same reason while the server does not list the feature `Hl7Interface`. The update asks before it changes anything: with one enabled and the feature missing it stops and says so. The adoption runbook, which promises an HL7 service, is corrected | **every area, at every practice without HL7**, as far as HL7 holds it back: setup lists, patients with insurance, procedures with appointments and treatment plans, chart, images. No work of the API is needed for it |
+| **2. Outgoing** (service) | The built-in definitions as data, the writers of ADT, SIU, SRR, ACK and DFT, the notes of owed messages, `sendHl7Charges` | the program's own inserts of `hl7msg` and `hl7procattach` (section 6) |
+| **3. Incoming** (service) | The reader with every definition but the lab's, `importHl7Message`, `processHL7Msg` | reading and testing messages without a connection |
+| **4. The job** (service), windows (program) | Folder, TCP, SFTP, settings, alerts; HL7 Defs, HL7 Messages; the feature `Hl7Interface` listed | the same areas **at practices with a definition** |
+| **5. Older eClinicalWorks** (service) | 4.6 | the same areas at practices with that setup |
+| **6. Medical labs** (service) | The lab reader and its import, with the chart's lab part and images | the lab part of the chart, and images, at practices with a lab interface |
+| **7. Clean-up** (program) | `OpenPmsDentalHL7`, `B/HL7`, `B/HL7old` but the EHR exports, and the C# writers go; `DirectWriters.tsv` has no `hl7*` or `medlab*` writer | |
+
+Until step 4, 5 or 6 (whichever it uses), a practice with HL7 stays on the release before the areas move. Steps 2 and 3 can be built side by side; 5 and 6 need 4.
+
+### 5.1 Operations needed
+
+| Operation | Fields | Rules |
+|---|---|---|
+| **`importHl7Message`** `POST /hl7msgs/Import` | `MsgText`; `Interface` (`Practice`, `MedLab`). Answers `HL7MsgNum`, `Result` (`Taken`, `TakenBefore`, `Refused`), `Reason`, `PatNum`, `IsNewPatient`, `GuarantorPatNum`, `AptNum`, `ProcNums`, `MedLabNums`, `LeftOut[]` (`Segment`, `Sequence`, `Reason`, `Code`), `AckText` | 4.2; what the job itself calls. `Setup`, for trying an interface with a message by hand |
+| **`processHL7Msg`** `POST /hl7msgs/{HL7MsgNum}/Process` | none; the same answer | `Setup`; an incoming failed message whose text is still there: 409 `already_taken`, `text_gone` |
+| **`resendHL7Msg`** `POST /hl7msgs/{HL7MsgNum}/Send` | none | `Setup`; an outgoing failed one only |
+| **`sendHl7Charges`** `POST /hl7msgs/Charges` | `Kind` (`Procedures`, `AppointmentNotes`, `TreatmentPlan`), `PatNum`, `AptNum`, `ProcNums`, `PdfBase64`, `Description`, `CountsAsSent` (Finish and Send: its button becomes Revise). Answers `HL7MsgNum` | DFT with its `hl7procattach` rows in one save. The program's checks and words (duplicates, missing notes and signatures); 409 `no_message_defined` with today's text |
+| ADT and SIU | no operation: `savePatientEdit`, `updatePatient`, `createPatient`, `addFamily`; `saveAppointmentEdit`, `createAppointment`, `moveAppointment`, `schedulePlannedAppointment`, `breakAppointment`, `completeAppointment`, the unschedule and delete operations | each writes what the program sends after the same save, with the same event (S12 to S15, S17; the deletion only if one was sent before) |
+| **`checkHl7Connection`** `POST /hl7defs/CheckConnection` | the transport fields of `HL7DefSave`, `HL7DefNum` when the password stays | `Setup`; folder on a share, port free, SFTP sign-in and host key; the reason in words |
+| `saveHL7Def` | server and service name no longer required; `AllowedAddresses` for TCP, kept by the service; folders checked as above | the columns of `hl7def` stay as they are |
+| Withdrawn | `createHL7Msg`, `updateHL7Msg`, `createHL7ProcAttach`, `deleteHL7ProcAttach` (any signed-in user could send any text to the other system); after step 4 `importHl7Patient` and `importHl7Appointment` as operations of their own | none has a caller |
+
+The database account needs INSERT on `hl7msg`, `hl7procattach` and the lab tables. Events: `hl7msg.created` and `.updated`, as specified.
+
+## 6. The program's side
+
+- **Outgoing:** the inserts of 2.3 stay for an area that is not routed. Routed, `SendAdtHL7`, `SendSiu` and the others return at once when the server lists `Hl7Interface`; Finish and Send, the PDFs and the Chart's button call
+  `sendHl7Charges` after the save. If that call gets no answer the save stands, the window says the message was not sent, and the button still offers it (`MessageWasSent` finds none).
+- **HL7 Defs:** the check of the connection, the allowed addresses, whether the interface runs. **HL7 Messages:** opens on failed ones from the alert, **Process Again**, **Send Again**, a plain reason. Both in their
+  present windows, with a gallery and a how-to guide.
+- **Medical Labs** is unchanged; its one-time reading of old messages (`MedLabs.Reconcile`) goes through `importHl7Message` with the stored file.
+
+## 7. Parity
+
+The verdicts are those of [api-migration.md](api-migration.md#8-checks): a bug of the program (its number in section 8), the owner's (section 10), or the same to staff and in the database.
+
+| # | Difference | Verdict |
+|---|---|---|
+| 1 | A message that failed is read again; the program takes the second copy for one it had | BUG 1 |
+| 2 | A message is taken whole or not at all | BUG 2 |
+| 3 | What could not be taken is told to staff; the program writes it to the Windows log | BUG 3 |
+| 4 | An empty field leaves what is stored | OWNER 1 (bug 4) |
+| 5 | Escapes, accents, several messages in one block, a message without a time, a segment before the appointment's: read right | BUGS 5, 6, 7, 8, 9 |
+| 6 | A user in the Audit Trail and in the appointment's history, where there was none | same rows, now with a user (4.3) |
+| 7 | An appointment is written once, with all segments, not once for each: one history row | same result; accepted in [api-appointments.md](api-appointments.md) (one row for each operation) |
+| 8 | Files are taken by time; the program takes them as the folder lists them, which is by name | BUG 10 |
+| 9 | Folders must be on a share the server reaches; TCP senders must be named | same messages; as the HIE export, and untrusted input |
+| 10 | Changes made on the website, the tablet and by jobs are sent too | to close by the API (step 2): the program has no such writers |
+| 11 | Procedure codes of any CDT year | BUG 11 |
+| 12 | The older eClinicalWorks messages get a row in HL7 Messages | same records; staff can see them |
+| 13 | A lab result whose name or birth date is not that of the patient with its number | OWNER 2 |
+| 14 | Guarantors, the provider's log line, short segments, tooth ranges and surfaces, length under five minutes, future dates, a PR1's estimate | decided in the areas' designs: [patients](api-patients.md) bugs 35, 36, 41; [procedures](api-procedures.md) 10, 23, 28, 29; [appointments](api-appointments.md) 33 |
+
+Kept on purpose: an SIU without a provider sets the patient's primary one; no overlap or double booking check; a cancelled appointment keeps its procedures; the practice's default provider and billing type for new
+patients; how a patient is found; races and marital states by the same words; no commlog.
+
+## 8. Bugs found
+
+All read in the code. **All are fixed in the API** and not in the program, whose readers and writers are replaced and in no release. **D** marks those that lose or falsify data.
+
+1. **D** Parser:30-36 with `DI/HL7Msgs.cs:164`: a message counts as "already in the db" also when the stored one **failed** (`GetOneExisting` asks for the text alone). So the next try, five seconds later in a folder,
+   returns without doing anything; `S/ServiceHL7.cs:538` then deletes the file, and over TCP the sender gets "accepted" (801). Any passing error, such as a database restart, loses the message for good.
+2. **D** Parser:398-486: each segment saves at once. An error in a later one leaves a new patient, a moved appointment or half of the procedures, and bug 1 keeps the rest away. A patient without a name is
+   inserted first and refused afterwards (403, 470). An error that is not an `ApplicationException` leaves not even a note (452).
+3. **D** Parser:747-775, 1349-1375, 1731-1863, 1990-2030: an allergy, medication, procedure or problem that is not taken is written to the Windows log of the service's computer, while the message is stored as
+   processed without a note. Nobody at the practice learns that clinical information is missing.
+4. **D** Parser:1417-1575 and `B/HL7old/EcwSegmentPID.cs:29-58`: a field the message leaves empty clears the stored one (address, birth date, gender, SSN, work phone, fee schedule). In HL7 an empty field means
+   "not said", and `""` means "delete"; `""` is stored as two quotation marks. Question 1.
+5. **D** `B/HL7/ComponentHL7.cs:25`: the escapes of HL7 are read as letters: `Smith \T\ Sons` (an ampersand) becomes `Smith T Sons`; the same for `\F\`, `\S\`, `\R\`, `\E\`. Outgoing (`B/HL7/FieldConstructor.cs:812`,
+   `gConcat`) nothing is escaped but line ends, so a `|`, `^`, `&` or `~` in a name or note moves everything after it into other fields.
+6. **D** `S/ServiceHL7.cs:700-703`: TCP text is decoded in blocks of 256 bytes. An accented letter adds a NUL character for each extra byte and is broken when it lies across two blocks; in the last block the end mark is not found, and
+   the message is never complete. Outgoing TCP is sent as ASCII (970): accented letters become `?`.
+7. **D** `S/ServiceHL7.cs:713-735`: two messages that arrive in one block are read as one. The second is not stored, and its allergies, procedures and problems (repeating segments, Parser:433) go to the first
+   message's patient.
+8. **D** Parser:2286 and `B/HL7old/EcwSIU.cs:59`: a message whose start time is missing or not readable sets the appointment to the year 1; it disappears from the schedule. `importHl7Appointment` keeps the time already.
+9. Parser:342-347: the appointment's number is looked for in the segment at the definition's **position**, not in the one named SCH or ARQ. With another segment before it the appointment is not found, the reader
+   inserts it again with its number, the database refuses, and the change is lost (bug 1).
+10. **D** `S/ServiceHL7.cs:502`: files are taken in the order the folder lists them, not by time, so an older state can overwrite a newer one. Outgoing: `HL7Msgs.GetOnePending` has no order (16), and the files' names
+    begin with six random letters (`ODFileUtils.CreateRandomFile`).
+11. **D** Parser:1730: a procedure is taken only when its CDT version is `2014`; one coded with any later year is left out (bug 3: silently). `FieldConstructor.cs:900` also sends 2014 for every code.
+12. **D** `B/HL7old/EcwADT.cs:49, 73` and `EcwSegmentPID.cs:86, 107`: a patient or guarantor found by name gets the other system's number, and the copy to compare with is made **after** that, so the number is never
+    saved. Once the name changes in the other system, a second chart is made.
+13. `B/HL7/MessageConstructor.cs:282`: the answer to a request that names no patient or appointment reads the missing appointment (`GenerateSRR` with null, from Parser:296, 369) and ends in an error, so the answer
+    is never sent. With no SRR in the definition, Parser:506 fails after the change was saved, and the sender hears it was refused.
+14. `S/ServiceHL7.cs:230`: with SFTP nothing is sent; outgoing messages pile up as pending, and nobody is told. The API makes none for such a definition, and HL7 Defs says that it only receives.
+15. **D** `DI/HL7Msgs.cs:152`: the text of messages older than four months is blanked whatever their state: one that was still waiting (the service was off) is then sent empty and marked sent.
+16. **D** Lab parser:729: when the lab's first entry of the ordering provider has no first name, the first name of the next one is stored as the **last** name.
+17. **D** Lab parser:170, 429: a lab message is written as it is read and has no check for a copy. One that fails part way (one without any result does: `MedLabResults.Update(null)`) leaves its orders, and if the lab's
+    server still has the file it is read again each minute and adds them again. If the server deletes what was read, as the code expects, the results exist only as a file in the image folder, and nobody is told.
+18. `FieldConstructor.cs:932`: the code system of a race is never added (the assignment inside `ForEach` has no effect), so the receiver, this program too (Parser:1540), reads the code as "other".
+19. Parser:396, 747, 1731 (and about 40 more, many of them only with verbose logging) and `B/HL7old/EcwSIU.cs:50`: patients' names go into the Windows log.
+20. `S/ServiceHL7.cs:501-506`: an error while listing the folder (a share away for a moment) is not caught in the timer's thread and ends the service.
+21. `S/ServiceHL7.cs:144`: the older reader runs only when eClinicalWorks is enabled. Mountainside, whose setup names a folder and nothing else reads it, has never been read.
+
+## 9. Tests
+
+Synthetic messages only: fictional patients, 555-01xx phones, example.com addresses.
+
+- **The same messages through both.** A set of messages for each definition (those of `UnitTests/HL7Tests.cs`, and one for each segment and field of `InternalHL7v2_6.cs` and `MedLabv2_3.cs`) runs through the program's
+  reader and the service's, each on a scratch database; the tables of 2.2 are compared row by row. A difference has a number of section 7 or fails. The set stays with the service when the C# goes.
+- **Outgoing, byte for byte:** every message kind and definition from the same records, control number and time fixed, compared with the program's text but for bugs 5, 11 and 18.
+- **Each bug** of section 8: a test with its number.
+- **Crash and order:** the service stopped at each step of 4.2 and 4.5 and started again: one patient, one appointment, one message. Database gone: nothing marked failed. The same message twice; failed, then again.
+- **Transport:** split blocks, two messages in a block, no end mark, 10 MB and one more byte, a sender not named, no acknowledgement, a wrong one, five refusals; folder away and back; an SFTP host key that changed.
+- **Program:** no direct writer left (`DirectWriters.tsv`); the guard of step 1 (the service with a routed area takes nothing and leaves the file); an update with a definition enabled stops; without one there is no question,
+  no job and no message.
+
+## 10. Questions for the owner
+
+1. **When the other program leaves something empty.** If its message has no address or no birth date for a patient, Open PMS empties ours today. *Recommended:* keep what we have, and clear it only when the message says
+   "delete". The price: a phone number removed over there by sending it empty stays here until someone removes it.
+2. **Lab results under the wrong number.** A lab sends our patient number back with each result. If name or birth date do not match that patient, the result goes into their chart today without a word. *Recommended:* leave
+   it unassigned in Medical Labs and tell staff, so a person picks the patient.
+3. **Practices with HL7 wait.** Until the API exchanges messages itself, a practice that uses HL7 stays on the version before patients and appointments move; the update stops by itself and says why. Everyone else goes ahead.
+   *Recommended:* yes.
+4. **The separate HL7 program goes** once the API does all of its work, older eClinicalWorks and lab results included. *Recommended:* yes; no setup installs it now, and one part less has to be kept running.
+
+Decided here: one hidden user for the interface; folders on a shared folder; TCP senders named; alerts to everyone, as all of the workflow's (owner, 2026-11-29); limits and intervals are settings with today's values.

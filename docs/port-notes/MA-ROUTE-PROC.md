@@ -88,7 +88,7 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 25 | The imports of codes from a file | A row the API refuses (too long, a category that is gone, not of the code system's form) is left out and listed; the program inserts it | CLOSE (API): refuse only what the table cannot hold (`proc_code_import.rs`) |
 | 26 | Lingual Class V | The program writes `proclingualclassv` itself after the save (F/FormProcEdit.Routed.cs:185) | CLOSE (API): `IsLingualClassV`, with the table's schema step |
 | 27 | Insurance History | Not routed: its read is not served | CLOSE (API): serve `getProcedureInsuranceHistory` and `createProcedureInsuranceHistory` |
-| 28 | HL7 `PR1` | Not routed | CLOSE (program): with the HL7 design; `createProcedures` has the source `Hl7` |
+| 28 | HL7 `PR1` | Not routed | CLOSE (program): with the [HL7 design](../specs/api-hl7.md); `createProcedures` has the source `Hl7` |
 | 31 | A new procedure's window: Referral, Add Estimate, Add Adjustment, Add Existing Adj, an estimate's window | They work at once: the procedure is stored as planned when the first is used (`ProcedureSaves.StoreNew`), and Cancel deletes it with what was added. Cancel then asks Delete TP Procedure and writes its line; the program asks nothing and writes none. A tooth or surface the code needs must be entered first | CLOSE (API): a way to take back a new procedure, as `cancelNewAppointment` has it (`proc_delete.rs:104`) |
 
 Closed by the program on 2026-12-23, each with a test on the stand-in (`ParityProceduresTests` in `ParityAppointmentsTests.cs`): 29, the message about completed procedures of another provider is shown once; 30, `ProcDate` goes with every change of the status to
