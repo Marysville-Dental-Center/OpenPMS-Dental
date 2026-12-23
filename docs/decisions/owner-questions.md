@@ -3680,7 +3680,8 @@ Asked as cards after the inventories of chart and clinical, images and forms, an
 - **Treatment plans:** the "Signed" column marks only the patient's signature: **"No, patient only"**.
 - **X-rays while the API is away:** **"Keep taking them"**: each image waits on that computer and is saved by itself when the API is back.
 - **Drawings** on an image need Image Edit, and Signed Image Edit on a signed image: **"Yes"**.
-- **Perio readings** are also saved every 60 seconds while charting, a setting (0 is off): **"Yes"**.
+- **Perio readings** are also saved every 60 seconds while charting, a setting (0 is off): **"Yes"**. Its box in Perio Setup (G-PERIO-AUTOSAVE): **"Approve"**. When another
+  user changed the same exam meanwhile: **"Save as a new exam"**, within the setting's time and with a quiet note in the window.
 - **Audit Trail:** each delete of vital signs, vaccines, lab orders, amendments and orthodontic hardware leaves a line: **"Yes"**.
 - **The wiki**, asked whether the API may create wiki lists' tables: **"Completely revamp wiki actually. OD's wiki is not very good. We also want to have all of the clinic's documents in the wiki."** So the present
   wiki is not moved to the API as it is; a new one is designed, which also holds a practice's documents.

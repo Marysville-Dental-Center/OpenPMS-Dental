@@ -529,7 +529,7 @@ may encrypt them:
 
 Of the others asked about: DentalStudio's `UserPassword` is read, in either form (`Bridges/DentalStudio.cs`). **Nothing reads** PayConnect's `Password`, Trojan Express Collect's `Password` (a discontinued link), UAppoint's `Password`,
 AvaTax's `Password` and EdgeExpress's `EdgeExpressXWebAuthKey`. That last row is the one a new database has; the program reads and writes another, `EdgeExpressAuthKey` (and `EdgeExpressTerminalID`, not `EdgeExpressXWebTerminalID`), which
-its setup window adds. A key held only in the old row has to be typed again.
+its setup window adds. The old rows are always empty: they were made so, and no window ever wrote them.
 
 ## 4. Saves: one operation each
 

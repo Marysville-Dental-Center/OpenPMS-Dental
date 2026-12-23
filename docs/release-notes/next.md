@@ -244,3 +244,46 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Procedure Codes: one duplicate fee no longer costs you the other fees you typed.
 - A deleted clearinghouse is no longer kept as the one for eligibility checks.
 - When a patient gets insurance, the discount plan's discounts are taken off the treatment plan.
+
+### Chart and clinical
+
+([port note](../port-notes/BUGS-CHART.md))
+
+- Allergies: editing an allergy whose definition was hidden no longer changes it to another allergy.
+- Reconcile Medications no longer stops medications that stay in the list, opens for patients with medications from eRx, and a medication it stops is no longer active the same day.
+- Perio Chart: readings are also saved every minute while charting (Perio Setup, Save readings every; 0 is off). If another user changed the exam meanwhile, they are saved as a new exam,
+  and a line beside the exam list says so.
+- Perio Chart: when another user changed the exam meanwhile, the new exam has all readings, flags and skipped teeth, not only the last ones.
+- Perio Chart: the note and the skipped teeth of an exam you may not edit are read only, and an exam keeps a provider who was hidden.
+- Perio Chart: "skip" by voice on an older exam keeps that exam's skipped teeth.
+- Lab import: a newer result replaces the older one, and an older one is refused; it was the other way round.
+- Problem list: deleting a problem needs the permission, and a code picked and then cancelled is not saved.
+- Screenings: Delete in a new screening no longer deletes the one before, and the next child no longer gets the birth date, age or grade of the one before.
+- Evaluations: a typed overall grade number is saved, and a cancelled new evaluation is not left in the list.
+- Prescriptions: saving after printing the patient instructions no longer logs a change from an empty prescription.
+- Amendments: the request and answer dates filled in by themselves are saved.
+- Orthodontic chart: a user who takes the chart while it is being saved gets the saved chart.
+- Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.
+- Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
+
+### Tasks and commlogs
+
+([port note](../port-notes/BUGS-TASKS.md))
+
+- Changing a task's description marks it unread and pops up for the people who follow it, as a new note does. The short description does not.
+- A read-only task can be marked done only by its author, by the person whose inbox it is in, or with Edit Read Only Tasks: also in the Chart and in the reminders of the Appointments module.
+- When saving a task is refused because someone else changed it, nobody's unread marks are lost any more, and a change someone else made to its priority, category, short description or reminder is no longer
+  overwritten.
+- A monthly reminder on the 29th, 30th or 31st goes back to that day after a short month, and a yearly one of February 29 comes back in leap years. A reminder without a frequency no longer freezes the program.
+- A task that is opened again loses its finished time, and gets a new one when it is finished again.
+- A refused Reply no longer sends the task to the other person at the next Save, and its note is told to the task's readers.
+- Delete in a new task's window no longer leaves copies in the other lists chosen for it.
+- A task reaches you once, also when you are subscribed to its list and to a list above it: one pop-up, and the right number on the Tasks button.
+- Cancel after adding a note to a finished task no longer saves the other changes made in the window.
+- Opening a dated task tab after Cut no longer moves the repeating list.
+- Task history opens also for tasks that had no priority, and task lists show them when no priority is the default.
+- A task attachment whose image was deleted can be saved again.
+- Commlogs: when the program closes, only those you changed are saved, and an entry you chose not to save is not kept. An entry of a type that is hidden now keeps its type.
+- Recall List, Commlog for several patients: nothing is entered for the others when you delete the entry, and a signature is not copied to them.
+- **Central Manager:** syncing users no longer deletes alert subscriptions in the practices' databases. Subscriptions lost in an earlier sync have to be set again in Edit User, Alert Subs.
+- A new database no longer asks to run a one-time routine when Tasks is opened (step 2026122210).
