@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
 namespace OpenPmsDental{
 	public delegate List<Document> SaveFileAsDocDelegate(bool isSigSave,Sheet sheetTP);
@@ -94,12 +95,11 @@ namespace OpenPmsDental{
 			_listProcTPs=ProcTPs.RefreshForTP(TreatPlanCur.TreatPlanNum);
 			//Fill TP signature
 			signatureBoxWrapper.SignatureMode=UI.SignatureBoxWrapper.SigMode.TreatPlan;
-			string keyData= TreatPlans.GetKeyDataForSignatureHash(TreatPlanCur,_listProcTPs);
-			signatureBoxWrapper.FillSignature(TreatPlanCur.SigIsTopaz,keyData,TreatPlanCur.Signature);
+			TreatPlanSigning.FillSignature(signatureBoxWrapper,TreatPlanCur.SigIsTopaz,TreatPlanCur,_listProcTPs,TreatPlanCur.Signature);
 			//There are two signature boxes and only one SigIsTopaz column.
 			//The patient and the practice could have signed the treatment plan using different mediums so attempt to load both just in case.
 			if(!signatureBoxWrapper.IsValid) {
-				signatureBoxWrapper.FillSignature(!TreatPlanCur.SigIsTopaz,keyData,TreatPlanCur.Signature);
+				TreatPlanSigning.FillSignature(signatureBoxWrapper,!TreatPlanCur.SigIsTopaz,TreatPlanCur,_listProcTPs,TreatPlanCur.Signature);
 			}
 			SheetField sheetField;
 			if(SheetTP!=null) {
@@ -120,16 +120,16 @@ namespace OpenPmsDental{
 			signatureBoxWrapperPractice.SignatureMode=UI.SignatureBoxWrapper.SigMode.TreatPlan;
 			if(!_hasSigPractice) {
 				//The hidden box still holds a drawn practice signature, so it can follow a change of the patient's typed name (TreatPlanSigning).
-				signatureBoxWrapperPractice.FillSignature(false,keyData,TreatPlanCur.SignaturePractice);
+				TreatPlanSigning.FillSignature(signatureBoxWrapperPractice,false,TreatPlanCur,_listProcTPs,TreatPlanCur.SignaturePractice);
 				return;
 			}
 			signatureBoxWrapperPractice.Visible=true;
 			labelSigPractice.Visible=true;
-			signatureBoxWrapperPractice.FillSignature(TreatPlanCur.SigIsTopaz,keyData,TreatPlanCur.SignaturePractice);
+			TreatPlanSigning.FillSignature(signatureBoxWrapperPractice,TreatPlanCur.SigIsTopaz,TreatPlanCur,_listProcTPs,TreatPlanCur.SignaturePractice);
 			//There are two signature boxes and only one SigIsTopaz column.
 			//The patient and the practice could have signed the treatment plan using different mediums so attempt to load both just in case.
 			if(!signatureBoxWrapperPractice.IsValid) {
-				signatureBoxWrapperPractice.FillSignature(!TreatPlanCur.SigIsTopaz,keyData,TreatPlanCur.SignaturePractice);
+				TreatPlanSigning.FillSignature(signatureBoxWrapperPractice,!TreatPlanCur.SigIsTopaz,TreatPlanCur,_listProcTPs,TreatPlanCur.SignaturePractice);
 			}
 			sheetField=SheetTP.SheetFields.FirstOrDefault(x => x.FieldType==SheetFieldType.SigBoxPractice);
 			if(sheetField!=null && !string.IsNullOrEmpty(sheetField.FieldName)) {
@@ -221,6 +221,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			Userod userod=formLogOn.UserodSimpleSwitch;
+			if(!IsSignerAllowed(userod)) {
+				return;
+			}
 			signatureBoxWrapper.ClearSignature();
 			signatureBoxWrapper.UserSig=userod;
 			_dictSigBoxDomainAuth[signatureBoxWrapper]=formLogOn.IsDomainAuthenticated;
@@ -427,6 +430,10 @@ namespace OpenPmsDental{
 			treatPlanSignBox.FuncIsReadable=() => signatureBoxWrapper.IsValid && !signatureBoxWrapper.SigIsBlank;
 			treatPlanSignBox.FuncGetSignature=signatureBoxWrapper.GetSignature;
 			treatPlanSignBox.FuncGetIsTopaz=signatureBoxWrapper.GetSigIsTopaz;
+			treatPlanSignBox.FuncGetStrokes=() => {
+				List<List<PointF>> listStrokes=signatureBoxWrapper.GetStrokes(out SizeF sizeBox);
+				return (listStrokes,sizeBox);
+			};
 			return treatPlanSignBox;
 		}
 
@@ -502,6 +509,10 @@ namespace OpenPmsDental{
 			}
 			catch(Helper32Exception ex) {
 				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			if(messageProblem=="" && TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: FormTPsign.Routed.cs; the API compares the plan with what this window read
+				SaveRouted(treatPlanSignBoxPatient,treatPlanSignBoxPractice);
 				return;
 			}
 			if(messageProblem=="" && (isSigChanged || isSigPracticeChanged)) {

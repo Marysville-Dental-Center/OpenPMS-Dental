@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -241,6 +242,12 @@ namespace OpenPmsDental{
 			}
 			else {
 				_treatPlan.UserNumPresenter=0;
+			}
+			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API writes the log lines
+				if(TreatPlansL.TrySave(this,() => TreatPlanSaves.SaveSaved(_treatPlan,_treatPlanOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			//PlanCur.SecUserNumEntry is updated automatically by MySQL.
 			TreatPlans.Update(_treatPlan,_treatPlanOld);

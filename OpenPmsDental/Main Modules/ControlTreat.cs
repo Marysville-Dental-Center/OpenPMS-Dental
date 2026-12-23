@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 using CodeBase;
 using PdfSharp.Pdf;
 using MigraDoc.DocumentObjectModel;
@@ -295,6 +296,7 @@ namespace OpenPmsDental{
 			_listProcedures=_tpModuleData.ListProcedures;
 			_listTreatPlans=_tpModuleData.ListTreatPlans;
 			_listProcTPs=_tpModuleData.ListProcTPs;
+			TreatPlansL.ShowNotInStep(gridPlans,_tpModuleData.TextPlansNotInStep);//MA-ROUTE-TP
 		}
 
 		private void RefreshModuleScreen(bool doRefreshData=true){
@@ -1342,7 +1344,7 @@ namespace OpenPmsDental{
 				.Where(x => x!=null)
 				.Select(x => x.ProcNumOrig)
 				.ToList();
-			TreatPlans.SetPriorityForProcs(treatPlanSelected,defSelected.DefNum,listProcNumsSelected,_listTreatPlans.Count);
+			TreatPlansL.TrySave(this,() => TreatPlans.SetPriorityForProcs(treatPlanSelected,defSelected.DefNum,listProcNumsSelected,_listTreatPlans.Count));
 			ModuleSelected(PatientCur.PatNum);//Refresh the entire module in order to get the new priorities from the database.
 			//Reselect the treatment plan that the user was just looking at.
 			gridPlans.SetSelected(_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x => x.TreatPlanNum==treatPlanSelected.TreatPlanNum)),true);
@@ -2054,8 +2056,7 @@ namespace OpenPmsDental{
 				System.Drawing.Bitmap sigBitmap=null;
 				SignatureBoxWrapper signatureBoxWrapper=new SignatureBoxWrapper();
 				signatureBoxWrapper.SignatureMode=SignatureBoxWrapper.SigMode.TreatPlan;
-				string keyData=TreatPlans.GetKeyDataForSignatureHash(treatPlan,listProcTPs);
-				signatureBoxWrapper.FillSignature(treatPlan.SigIsTopaz,keyData,treatPlan.Signature);
+				TreatPlanSigning.FillSignature(signatureBoxWrapper,treatPlan.SigIsTopaz,treatPlan,listProcTPs,treatPlan.Signature);
 				sigBitmap=signatureBoxWrapper.GetSigImage();  //Previous tp code did not care if signature is valid or not.
 				if(sigBitmap!=null) { 
 					textFrame=MigraDocHelper.CreateContainer(section);
@@ -2314,7 +2315,13 @@ namespace OpenPmsDental{
 			treatPlan.TPType=_listTreatPlans[gridPlans.SelectedIndices[0]].TPType;
 			List<ProcTP> listProcTPsSelected=gridMain.SelectedIndices.Where(x => x>-1 && x<gridMain.ListGridRows.Count)
 				.Select(x => (ProcTP)gridMain.ListGridRows[x].Tag).ToList();
-			long treatPlanNum=TreatPlans.CreateArchivedTreatPlan(treatPlan,PatientCur,listProcTPsSelected,listTreatPlanAttaches);
+			long treatPlanNum=0;
+			if(!TreatPlansL.TrySave(this,() => treatPlanNum=TreatPlans.CreateArchivedTreatPlan(treatPlan,PatientCur,listProcTPsSelected,listTreatPlanAttaches,
+				_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum)))
+			{
+				ModuleSelected(PatientCur.PatNum);//MA-ROUTE-TP: shows whether it was saved, when only the answer was lost
+				return;
+			}
 			ModuleSelected(PatientCur.PatNum);
 			for(int i=0;i<_listTreatPlans.Count;i++){
 				if(_listTreatPlans[i].TreatPlanNum==treatPlanNum){
@@ -2364,6 +2371,9 @@ namespace OpenPmsDental{
 
 		private void ToolBarMainSign_Click() {
 			UpdateTPNoteIfNeeded();//first: the note is part of what is signed, and the toolbar does not take the focus from the note box
+			if(TreatPlanCalls.IsOn() && HasNoteChanged && !textNote.ReadOnly) {
+				return;//MA-ROUTE-TP: the note could not be saved now, so the plan is not signed without it
+			}
 			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus!=TreatPlanStatus.Saved) {
 				MsgBox.Show(this,"You may only sign a saved TP, not an Active or Inactive TP.");
 				return;
@@ -2421,6 +2431,7 @@ namespace OpenPmsDental{
 			}
 			long tpNum=_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum;
 			formTPsign.SaveFileAsDocDelegate_=SaveTPAsDocument;
+			formTPsign.FuncMakePdf=MakeTreatPlanPdf;
 			formTPsign.TreatPlanCur=_listTreatPlans[gridPlans.SelectedIndices[0]];
 			formTPsign.DoPrintUsingSheets=DoPrintUsingSheets();
 			formTPsign.ShowDialog();
@@ -2457,16 +2468,7 @@ namespace OpenPmsDental{
 			//Gauranteed to have at least one image category at this point.
 			//Saving pdf to tempfile first simplifies this code, but can use extra bandwidth copying the file to and from the temp directory/Open Dent imgs.
 			string tempFile=PrefC.GetRandomTempFile(".pdf");
-			if(DoPrintUsingSheets()) {
-				SheetPrinting.CreatePdf(sheet,tempFile,null);
-			}
-			else {//classic TPs
-				MigraDoc.Rendering.PdfDocumentRenderer pdfDocumentRenderer;
-				pdfDocumentRenderer=new MigraDoc.Rendering.PdfDocumentRenderer();
-				pdfDocumentRenderer.Document=CreateDocument();
-				pdfDocumentRenderer.RenderDocument();
-				pdfDocumentRenderer.Save(tempFile);
-			}
+			SaveTreatPlanPdf(sheet,tempFile);
 			for(int i=0;i< listNumsCategories.Count;i++) {//usually only one, but do allow them to be saved once per image category.
 				long defNumCategory=listNumsCategories[i];
 				Document documentSave=null;
@@ -2490,6 +2492,31 @@ namespace OpenPmsDental{
 			}
 			catch {}
 			return listDocumentsRetVals;
+		}
+
+		///<summary>Draws the plan as it prints into a PDF file.</summary>
+		private void SaveTreatPlanPdf(Sheet sheet,string fileName) {
+			if(DoPrintUsingSheets()) {
+				SheetPrinting.CreatePdf(sheet,fileName,null);
+				return;
+			}
+			//classic TPs
+			MigraDoc.Rendering.PdfDocumentRenderer pdfDocumentRenderer=new MigraDoc.Rendering.PdfDocumentRenderer();
+			pdfDocumentRenderer.Document=CreateDocument();
+			pdfDocumentRenderer.RenderDocument();
+			pdfDocumentRenderer.Save(fileName);
+		}
+
+		///<summary>MA-ROUTE-TP: the same PDF for the OpenPMS API, which files it in the patient's images.</summary>
+		private byte[] MakeTreatPlanPdf(Sheet sheet) {
+			string tempFile=PrefC.GetRandomTempFile(".pdf");
+			try {
+				SaveTreatPlanPdf(sheet,tempFile);
+				return File.ReadAllBytes(tempFile);
+			}
+			finally {
+				File.Delete(tempFile);
+			}
 		}
 
 		///<summary>Returns true if the user has not checked 'Print using classic'.</summary>
@@ -2976,7 +3003,15 @@ namespace OpenPmsDental{
 			HasNoteChanged=false;//first: the message below can make the box lose the focus again
 			TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
 			string note=PIn.String(textNote.Text);
-			string messageProblem=TreatPlans.UpdateNote(treatPlan.TreatPlanNum,note);
+			string messageProblem;
+			try {
+				messageProblem=TreatPlans.UpdateNote(treatPlan.TreatPlanNum,note);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-TP: the text stays in the box, and leaving it tries again; shown too, since another patient empties the box
+				MessageBox.Show(this,TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+Lan.g(this,"The note was not saved:")+"\r\n"+note);
+				HasNoteChanged=true;
+				return;
+			}
 			if(messageProblem!="") {
 				MessageBox.Show(this,messageProblem);
 				return;

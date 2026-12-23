@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
 namespace OpenPmsDental{
 	/// <summary>description for FormBasicTemplate.</summary>
@@ -14,6 +15,8 @@ namespace OpenPmsDental{
 		private bool _isSigned;
 		private List<Def> _listDefsTxPriority;
 		public ProcTP ProcTPCur;
+		///<summary>The row as this window got it, to save only what the user changed.</summary>
+		private readonly ProcTP _procTPOld;
 		///<summary>The fee when the window opened, for the ProcTPEditFee log.</summary>
 		private double _feeAmtOld;
 		///<summary>Explains a read-only fee box. Null when the fee is editable.</summary>
@@ -29,6 +32,7 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			Lan.F(this);
 			ProcTPCur=procTP.Copy();
+			_procTPOld=procTP.Copy();
 			_dateTP=dateTP;
 			_isSigned=isSigned;
 		}
@@ -86,6 +90,13 @@ namespace OpenPmsDental{
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {
+			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API writes the log line
+				if(TreatPlansL.TrySave(this,() => ProcTPs.Delete(ProcTPCur))) {
+					ProcTPCur=null;
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			ProcTPs.Delete(ProcTPCur);
 			SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,ProcTPCur.PatNum,"Delete tp proc: "+ProcTPCur.Descript);
 			ProcTPCur=null;
@@ -126,6 +137,12 @@ namespace OpenPmsDental{
 			}
 			else {
 				ProcTPCur.FeeAllowed=PIn.Double(textFeeAllowed.Text);
+			}
+			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API writes the log lines
+				if(TreatPlansL.TrySave(this,() => TreatPlanSaves.SaveRow(ProcTPCur,_procTPOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			ProcTPs.InsertOrUpdate(ProcTPCur,false);//IsNew not applicable here
 			SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,ProcTPCur.PatNum,"Edit proc: "+ProcTPCur.Descript);

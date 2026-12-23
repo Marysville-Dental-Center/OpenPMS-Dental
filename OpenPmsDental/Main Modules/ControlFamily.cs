@@ -340,7 +340,7 @@ namespace OpenPmsDental{
 				}
 				_discountPlanSub=formDiscountPlanSubEdit.DiscountPlanSubCur;
 				if(_discountPlanSub==null) {
-					TreatPlans.UpdateTreatmentPlanType(_patient);
+					TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));
 				}
 				ModuleSelected(_patient.PatNum);
 				return;
@@ -447,7 +447,7 @@ namespace OpenPmsDental{
 			string logText="The discount plan "+DiscountPlans.GetPlan(_discountPlanSub.DiscountPlanNum)?.Description+" was dropped.";//?.: a missing plan can be dropped too
 			SecurityLogs.MakeLogEntry(EnumPermType.DiscountPlanAddDrop,_patient.PatNum,logText);
 			_discountPlanSub=null;
-			TreatPlans.UpdateTreatmentPlanType(_patient);//else the insurance columns stay hidden in the Treatment Plan module
+			TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));//else the insurance columns stay hidden in the Treatment Plan module
 			FillInsData();
 		}
 
@@ -2636,7 +2636,7 @@ namespace OpenPmsDental{
 			}
 			//Update all active and inactive treatment plans regardless if the user added or dropped a discount plan.
 			if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: else the API did
-				TreatPlans.UpdateTreatmentPlanType(_patient);
+				TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));
 			}
 			FillInsData();
 		}
@@ -2756,7 +2756,7 @@ namespace OpenPmsDental{
 			if(formInsPlan.ShowDialog()!=DialogResult.Cancel) {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatPlanCreate,_patient.PatNum,"Inserted new PatPlan for patient: "+RecordReferenceText.Of(RecordKind.InsPlan,formInsPlan.GetPlanCurNum()));//NAMES-2
 				//Update users treatment plans to tie in to insurance
-				TreatPlans.UpdateTreatmentPlanType(_patient);
+				TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));
 			}//this updates estimates also.
 			//if cancel, then patplan is deleted from within that dialog.
 			//if cancel, and planIsNew, then plan and benefits are also deleted.
@@ -3004,7 +3004,7 @@ namespace OpenPmsDental{
 			}
 			else if(_patient!=null && _discountPlanSub!=null && _loadData.ListPatPlans.Count>0) {
 				DiscountPlanSubs.DropForInsurance(_discountPlanSub);
-				TreatPlans.UpdateTreatmentPlanType(_patient);//else the insurance columns stay hidden in the Treatment Plan module
+				TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));//else the insurance columns stay hidden in the Treatment Plan module
 				MsgBox.Show(TEXT_DISCOUNT_REMOVED);
 			}
 			bool createSecLog=false;

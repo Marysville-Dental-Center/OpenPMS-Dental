@@ -685,7 +685,7 @@ namespace OpenPmsDental {
 			formProcEdit.ShowDialog();
 			List<long> listSelectedTpNums=gridTreatPlans.SelectedIndices.Select(x => _listTreatPlans[x].TreatPlanNum).ToList();
 			TreatPlanType treatPlanType=(DiscountPlanSubs.HasDiscountPlan(Pd.PatNum) ? TreatPlanType.Discount:TreatPlanType.Insurance);
-			TreatPlans.AuditPlans(Pd.PatNum,treatPlanType);
+			AuditTreatPlans(Pd.PatNum,treatPlanType);
 			RefreshModuleData(Pd.PatNum,true);
 			FillProgNotes();
 			gridTreatPlans.SetAll(false);
@@ -803,9 +803,12 @@ namespace OpenPmsDental {
 				}
 				listTreatPlanAttachesChanged.Add(treatPlanAttach);
 			}
-			TreatPlanAttaches.UpdatePriorities(listTreatPlanAttachesChanged);
+			if(!TreatPlansL.TrySave(this,() => TreatPlanAttaches.UpdatePriorities(listTreatPlanAttachesChanged,Pd.PatNum))) {
+				ModuleSelected(Pd.PatNum);//MA-ROUTE-TP: the priorities as they are stored
+				return;
+			}
 			TreatPlanType treatPlanType=DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance;
-			TreatPlans.AuditPlans(Pd.PatNum,treatPlanType);//consider adding logic here to update active plan priorities instead of calling the entire AuditPlans function
+			AuditTreatPlans(Pd.PatNum,treatPlanType);//consider adding logic here to update active plan priorities instead of calling the entire AuditPlans function
 			listTreatPlanNumsSelected.ForEach(x => gridTreatPlans.SetSelected(_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(y => y.TreatPlanNum==x)),true));
 			FillTpProcs();
 			//Reselect TPs and Procs.
@@ -2133,7 +2136,7 @@ namespace OpenPmsDental {
 		private void checkTreatPlans_Click(object sender,EventArgs e) {
 			if(checkTreatPlans.Checked) {
 				TreatPlanType treatPlanType=(DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance);
-				TreatPlans.AuditPlans(Pd.PatNum,treatPlanType);
+				AuditTreatPlans(Pd.PatNum,treatPlanType);
 			}
 			gridTreatPlans.SetAll(false);
 			if(_listTreatPlans!=null && _listTreatPlans.Count>0) {
@@ -4830,7 +4833,7 @@ namespace OpenPmsDental {
 				if(DiscountPlanSubs.HasDiscountPlan(patNum)) {
 					treatPlanType=TreatPlanType.Discount;
 				}
-				TreatPlans.AuditPlans(patNum,treatPlanType);
+				AuditTreatPlans(patNum,treatPlanType);
 			}
 			//FB-4g: the refresh and the layout drawn once, at the end, instead of each passing state (the tooth chart at its usual size and back)
 			Drawing_Pause();
@@ -6454,6 +6457,10 @@ namespace OpenPmsDental {
 			trackToothProcDates.Value=_listDateTimesProcedures.FindIndex(x => x==DateTime.Today);//Default to today's date which is guaranteed to be in our track bar
 			trackToothProcDates.ValueChanged+=trackToothProcDates_ValueChanged;//Add the ValueChanged event handler back after setting the track bar value
 			textToothProcDate.Text=_listDateTimesProcedures[trackToothProcDates.Value].ToShortDateString();
+		}
+
+		private void AuditTreatPlans(long patNum,TreatPlanType treatPlanType) {
+			TreatPlansL.ShowNotInStep(gridTreatPlans,TreatPlans.AuditPlans(patNum,treatPlanType));
 		}
 
 		private void FillTreatPlans() {

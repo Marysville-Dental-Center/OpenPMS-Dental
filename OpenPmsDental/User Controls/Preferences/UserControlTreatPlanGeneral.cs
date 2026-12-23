@@ -5,6 +5,7 @@ using System.Data;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -80,15 +81,31 @@ namespace OpenPmsDental {
 				return false;
 			}
 			if(PrefC.GetString(PrefName.TreatmentPlanNote)!=textTreatNote.Text) {
-				List<long> listTreatPlanNums=TreatPlans.GetNumsByNote(PrefC.GetString(PrefName.TreatmentPlanNote));//Find active/inactive TP's that match exactly.
-				if(listTreatPlanNums.Count>0) {
-					DialogResult dr=MessageBox.Show(Lan.g(this,"Unsaved treatment plans found with default notes")+": "+listTreatPlanNums.Count+"\r\n"
+				List<long> listTreatPlanNums=null;
+				int countTreatPlans=0;
+				if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API counts them, and replaces the notes below
+					if(!TreatPlansL.TrySave(this,() => countTreatPlans=TreatPlanSaves.CountNotes(PrefC.GetString(PrefName.TreatmentPlanNote)))) {
+						return false;
+					}
+				}
+				else {
+					listTreatPlanNums=TreatPlans.GetNumsByNote(PrefC.GetString(PrefName.TreatmentPlanNote));//Find active/inactive TP's that match exactly.
+					countTreatPlans=listTreatPlanNums.Count;
+				}
+				if(countTreatPlans>0) {
+					DialogResult dr=MessageBox.Show(Lan.g(this,"Unsaved treatment plans found with default notes")+": "+countTreatPlans+"\r\n"
 						+Lan.g(this,"Would you like to change them now?"),"",MessageBoxButtons.YesNoCancel);
 					switch(dr) {
 						case DialogResult.Cancel:
 							return false;
 						case DialogResult.Yes:
 						case DialogResult.OK:
+							if(TreatPlanCalls.IsOn()) {
+								if(!TreatPlansL.TrySave(this,() => TreatPlanSaves.ReplaceNotes(PrefC.GetString(PrefName.TreatmentPlanNote),textTreatNote.Text))) {
+									return false;
+								}
+								break;
+							}
 							TreatPlans.UpdateNotes(textTreatNote.Text,listTreatPlanNums);//change tp notes
 							break;
 						default://includes "No"

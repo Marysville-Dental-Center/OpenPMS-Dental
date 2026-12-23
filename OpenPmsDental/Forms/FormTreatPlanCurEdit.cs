@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
 namespace OpenPmsDental {
 	public partial class FormTreatPlanCurEdit:FormODBase {
@@ -307,6 +308,12 @@ namespace OpenPmsDental {
 			TreatPlanCur.Note=textNote.Text;
 			TreatPlanCur.UserNumPresenter=0;
 			TreatPlanCur.TPType=(TreatPlanType)comboPlanType.SelectedIndex;
+			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the plan, its procedures and Make Active in one save
+				if(TreatPlansL.TrySave(this,() => TreatPlanSaves.SaveCurrent(TreatPlanCur,_treatPlanOld,_makeActive,_listProcedures))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(TreatPlanCur.TreatPlanNum==0) {
 				TreatPlanCur.TreatPlanNum=TreatPlans.Insert(TreatPlanCur);
 			}
@@ -327,7 +334,7 @@ namespace OpenPmsDental {
 					TreatPlans.Delete(TreatPlanCur);
 				}
 				catch(Exception ex) {
-					MessageBox.Show(ex.Message);
+					MessageBox.Show(TreatPlanCalls.GetTextShown(ex));
 					return;
 				}
 			}
