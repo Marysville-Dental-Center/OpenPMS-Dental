@@ -794,6 +794,10 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Debits and Credits must be equal.");
 					return false;
 				}
+				if(_listJournalEntries.Count<2) {//none balances too, but no journal would ever show such a transaction again
+					MsgBox.Show(this,"A transaction needs at least two entries. To remove it, use Delete.");
+					return false;
+				}
 				for(int i=0;i<_listJournalEntries.Count;i++){
 					if(_listJournalEntries[i].AccountNum==0){
 						MsgBox.Show(this,"Accounts must be selected for each entry first.");

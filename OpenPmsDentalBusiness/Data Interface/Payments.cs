@@ -810,15 +810,9 @@ namespace OpenPmsDentalBusiness{
 				if(Accounts.GetAccount(jeL[i].AccountNum).AcctType==AccountType.Asset) {
 					oldAcct=jeL[i].AccountNum;
 				}
-				if(jeL[i].DebitAmt==absOld) {
-					jeDebit=jeL[i];
-				}
-				//old credit entry
-				if(jeL[i].CreditAmt==absOld) {
-					jeCredit=jeL[i];
-				}
 			}
-			if(jeCredit==null || jeDebit==null) {
+			GetLinkedEntries(jeL,absOld,oldAcct,out jeDebit,out jeCredit);
+			if(jeCredit==null || jeDebit==null || jeDebit==jeCredit) {
 				throw new ApplicationException(Lans.g("Payments","Not able to automatically make changes in the accounting section to match the change made here.  You will need to detach it from within the accounting section."));
 			}
 			if(oldAcct==0){//something must have gone wrong.  But this should never happen
@@ -835,11 +829,28 @@ namespace OpenPmsDentalBusiness{
 			if(!amtChanged && !acctChanged){
 				return false;//no changes being made to amount or account, so no synch required.
 			}
+			if(acctChanged && Transactions.IsAttachedToLockedReconcile(trans)) {//the entry would leave the account it was reconciled in
+				throw new ApplicationException(Lans.g("Transactions","Not allowed to change a transaction that is attached to a locked accounting reconcile."));
+			}
 			if(jeL.Count!=2) {
 				throw new ApplicationException(Lans.g("Payments","Not able to automatically change the amount in the accounting section to match the change made here.  You will need to detach it from within the accounting section."));
 			}
 			//Amount or account changed on an existing linked transaction.
 			return true;
+		}
+
+		///<summary>The entries of a payment's transaction that hold its old amount as a debit and as a credit; null for one that is not there. With an old
+		///amount of 0 every entry matches both, so there they are told apart by their account: a payment debits the asset account.</summary>
+		private static void GetLinkedEntries(List<JournalEntry> listJournalEntries,double absOld,long accountNumAsset,out JournalEntry journalEntryDebit,
+			out JournalEntry journalEntryCredit)
+		{
+			if(absOld==0) {
+				journalEntryDebit=listJournalEntries.FindLast(x => x.AccountNum==accountNumAsset && x.DebitAmt==0 && x.CreditAmt==0);
+				journalEntryCredit=listJournalEntries.FindLast(x => x.AccountNum!=accountNumAsset && x.DebitAmt==0 && x.CreditAmt==0);
+				return;
+			}
+			journalEntryDebit=listJournalEntries.FindLast(x => x.DebitAmt==absOld);
+			journalEntryCredit=listJournalEntries.FindLast(x => x.CreditAmt==absOld);
 		}
 
 		///<summary>Only called once from FormPayment when trying to change an amount or an account on a payment that's already linked to the Accounting section or when trying to create a new link.  This automates updating the Accounting section.  Do not surround with try-catch, because it was already validated in ValidateLinkedEntries above.  Use -1 for newAcct to indicate no changed. The name is required to give descriptions to new entries.</summary>
@@ -911,21 +922,15 @@ namespace OpenPmsDentalBusiness{
 			if(oldAmt<0 && newAmt>0){
 				signChanged=true;
 			}
-			if(oldAmt>0 && newAmt<0){
+			if(oldAmt>=0 && newAmt<0){//from 0 too: GetLinkedEntries then takes the entries for those of a payment
 				signChanged=true;
 			}
 			for(int i=0;i<2;i++){
 				if(Accounts.GetAccount(jeL[i].AccountNum).AcctType==AccountType.Asset) {
 					oldAcct=jeL[i].AccountNum;
 				}
-				if(jeL[i].DebitAmt==absOld) {
-					jeDebit=jeL[i];
-				}
-				//old credit entry
-				if(jeL[i].CreditAmt==absOld) {
-					jeCredit=jeL[i];
-				}
 			}
+			GetLinkedEntries(jeL,absOld,oldAcct,out jeDebit,out jeCredit);
 			//Already validated that both je's are not null, and that oldAcct is not 0.
 			if(newAcct==0){//detaching it from a linked transaction. We will delete the transaction
 				//we don't care about the amount

@@ -25,6 +25,16 @@ namespace OpenPmsDentalBusiness{
 			return Crud.DashboardARCrud.Insert(dashboardAR);
 		}
 
+		///<summary></summary>
+		public static void Delete(long dashboardARNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),dashboardARNum);
+				return;
+			}
+			string command= "DELETE FROM dashboardar WHERE DashboardARNum = "+POut.Long(dashboardARNum);
+			Db.NonQ(command);
+		}
+
 		///<summary>Dashboardar is safe to truncate because it gets refilled as needed and there are no FKeys to any other table.</summary>
 		public static void Truncate() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -53,16 +63,6 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Crud.DashboardARCrud.Update(dashboardAR);
-		}
-
-		///<summary></summary>
-		public static void Delete(long dashboardARNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),dashboardARNum);
-				return;
-			}
-			string command= "DELETE FROM dashboardar WHERE DashboardARNum = "+POut.Long(dashboardARNum);
-			Db.NonQ(command);
 		}
 		*/
 	}

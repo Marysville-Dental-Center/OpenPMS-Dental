@@ -34,6 +34,7 @@ namespace OpenPmsDental {
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(SupplierCur.IsNew){
 				DialogResult=DialogResult.Cancel;
+				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")){
 				return;

@@ -103,10 +103,10 @@ namespace OpenPmsDentalBusiness{
 
 		private static bool IsTransactionLocked(long transactionNum) {
 			Meth.NoCheckMiddleTierRole();//Private method.
-			string command="SELECT IsLocked FROM journalentry j, reconcile r WHERE j.TransactionNum="+POut.Long(transactionNum)
-				+" AND j.ReconcileNum = r.ReconcileNum";
-			DataTable table=Db.GetTable(command);	
-			if(table.Rows.Count>0 && PIn.Int(table.Rows[0][0].ToString())==1) {
+			//Any of its entries: each can be on a reconcile of its own account.
+			string command="SELECT COUNT(*) FROM journalentry j, reconcile r WHERE j.TransactionNum="+POut.Long(transactionNum)
+				+" AND j.ReconcileNum = r.ReconcileNum AND r.IsLocked=1";
+			if(PIn.Long(Db.GetCount(command))>0) {
 				return true;
 			}
 			return false;

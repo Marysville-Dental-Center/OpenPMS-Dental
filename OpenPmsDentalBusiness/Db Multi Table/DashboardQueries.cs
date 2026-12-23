@@ -310,9 +310,15 @@ namespace OpenPmsDentalBusiness {
 			}
 			for(int i = 0;i<months;i++) {
 				DateTime dateLastOfMonth=dateFrom.AddMonths(i+1).AddDays(-1);
+				//A month that has not ended is computed each time and not kept: what was kept on its first day would stay for the month for good.
+				bool isMonthEnded=dateLastOfMonth<DateTime.Today;
 				DashboardAR dash=null;
 				for(int d=0;d<listDashAR.Count;d++) {
 					if(listDashAR[d].DateCalc!=dateLastOfMonth) {
+						continue;
+					}
+					if(!isMonthEnded) {
+						DashboardARs.Delete(listDashAR[d].DashboardARNum);//kept by an earlier version
 						continue;
 					}
 					dash=listDashAR[d];
@@ -336,7 +342,9 @@ namespace OpenPmsDentalBusiness {
 				dash.DateCalc=dateLastOfMonth;
 				dash.BalTotal=PIn.Double(table.Rows[0][0].ToString());
 				dash.InsEst=PIn.Double(table.Rows[0][1].ToString());
-				DashboardARs.Insert(dash);//save it to the db for later. 
+				if(isMonthEnded) {
+					DashboardARs.Insert(dash);//save it to the db for later.
+				} 
 				listRet.Add(dash); //and also use it now.
 			}
 			#if DEBUG
