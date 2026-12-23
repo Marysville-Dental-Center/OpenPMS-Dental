@@ -31,6 +31,8 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 		private bool _isChangedLanCache;
 		///<summary>This is used instead of the Windows clipboard for cut/copy/paste so that the Windows clipboard doesn't get altered by what we're doing here.</summary>
 		private List<EFormField> _listEFormFieldsClipboard;
+		///<summary>The translations of each field of _listEFormFieldsClipboard, in the same order, as they were when it was cut or copied.</summary>
+		private List<List<LanguagePat>> _listLanguagePatsClipboard=new List<List<LanguagePat>>();
 
 		#region Constructor
 		///<summary></summary>
@@ -789,9 +791,11 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 				return;
 			}
 			_listEFormFieldsClipboard=new List<EFormField>();
+			_listLanguagePatsClipboard=new List<List<LanguagePat>>();
 			for(int i=0;i<listSelectedIndices.Count;i++){
 				EFormField eFormField=ctrlEFormFill.ListEFormFields[listSelectedIndices[i]].Copy();
 				eFormField.TagOD=null;
+				_listLanguagePatsClipboard.Add(LanguagePats.GetForEFormFieldDef(eFormField.EFormFieldDefNum));
 				//none of this actually matters because when this form is saved, these fields get reset anyway
 				eFormField.EFormFieldNum=0;
 				eFormField.EFormNum=0;
@@ -801,6 +805,7 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 			Cursor=Cursors.Wait;
 			ctrlEFormFill.Cursor=Cursors.Wait;
 			for(int i=listSelectedIndices.Count-1;i>=0;i--){//backward because removing
+				EFormFieldDefs.DeleteOrMark(ctrlEFormFill.ListEFormFields[listSelectedIndices[i]],ctrlEFormFill.ListEFormFieldDefNumsToDelete);
 				ctrlEFormFill.ListEFormFields.RemoveAt(listSelectedIndices[i]);
 			}
 			ctrlEFormFill.RefreshLayout();
@@ -816,9 +821,11 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 				return;
 			}
 			_listEFormFieldsClipboard=new List<EFormField>();
+			_listLanguagePatsClipboard=new List<List<LanguagePat>>();
 			for(int i=0;i<listSelectedIndices.Count;i++){
 				EFormField eFormField=ctrlEFormFill.ListEFormFields[listSelectedIndices[i]].Copy();
 				eFormField.TagOD=null;
+				_listLanguagePatsClipboard.Add(LanguagePats.GetForEFormFieldDef(eFormField.EFormFieldDefNum));
 				//none of this actually matters because when this field is pasted these get reset anyway
 				eFormField.EFormFieldNum=0;
 				eFormField.EFormFieldDefNum=0;
@@ -861,6 +868,10 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 				EFormFieldDefs.Insert(eFormFieldDef);
 				EFormField eFormField=_listEFormFieldsClipboard[i].Copy();
 				eFormField.EFormFieldDefNum=eFormFieldDef.EFormFieldDefNum;
+				if(_listLanguagePatsClipboard[i].Count>0){
+					LanguagePats.InsertCopiesForEFormFieldDef(_listLanguagePatsClipboard[i],eFormFieldDef.EFormFieldDefNum);
+					_isChangedLanCache=true;
+				}
 				eFormField.IsNew=true;
 				listEFormFieldsInsert.Add(eFormField);
 			}
@@ -868,6 +879,9 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 			if(idx==-1){
 				idx=EFormFields.GetLastIdxThisPage(ctrlEFormFill.ListEFormFields,ctrlEFormFill.GetPageShowing());
 				//guaranteed to not be -1
+			}
+			if(_isChangedLanCache){
+				LanguagePats.RefreshCache();//the pasted fields' translations show in this window at once
 			}
 			ctrlEFormFill.ListEFormFields.InsertRange(idx,listEFormFieldsInsert);
 			ctrlEFormFill.RefreshLayout();//This also fixes all stacking

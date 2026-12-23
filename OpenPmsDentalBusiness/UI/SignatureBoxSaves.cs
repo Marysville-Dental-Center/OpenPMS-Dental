@@ -36,9 +36,14 @@ namespace OpenPmsDental.UI {
 		}
 
 		///<summary>The ValueString of an eForm's signature field: valueStringStored as it is when the stored signature is kept
-		///(IsStoredSignatureKept, S3a-14g); else "1" for Topaz or "0", then the box's signature with keyData, as CtrlEFormFill did.</summary>
+		///(IsStoredSignatureKept, S3a-14g), or when the box could not show it ("Invalid Signature") and nobody changed the box since: reading such a
+		///box gives no signature, and a save then deleted it (BUGS-IMAGES 32). Else "1" for Topaz or "0", then the box's signature with keyData, as
+		///CtrlEFormFill did.</summary>
 		public static string GetEFormSignatureValue(string valueStringStored,SignatureBoxWrapper signatureBoxWrapper,string keyData) {
 			if(IsStoredSignatureKept(signatureBoxWrapper)) {
+				return valueStringStored;
+			}
+			if(!signatureBoxWrapper.GetSigChanged() && !signatureBoxWrapper.IsValid) {
 				return valueStringStored;
 			}
 			string signature="0";

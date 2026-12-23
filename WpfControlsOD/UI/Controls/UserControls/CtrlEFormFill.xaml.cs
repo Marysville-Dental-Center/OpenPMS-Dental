@@ -321,6 +321,16 @@ namespace OpenPmsDental {
 		} 
 		#endregion Properties
 
+		///<summary>Set to true just before the FillFieldsFromControls of a save: the answers get the form they are stored in (EForms.FinishAnswers) before the signatures are read. Goes back to false by itself.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public bool DoFinishAnswers { get; set; }
+
+		///<summary>The masked SSN shown when the form was opened, for DoFinishAnswers.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public string MaskedSSNOld { get; set; }
+
 		#region Methods - public
 		///<summary>If a single field is passed in, only that field will be filled. If null, all fields will be filled. We generally call this (and SetVisibilities) for a single field every time a user clicks a checkbox or radiobutton. This is so we can have immediate results for conditional logic. But we don't call it for textboxes, for example, because it's hard to know when to do so.</summary>
 		public void FillFieldsFromControls(EFormField eFormField=null){			
@@ -414,6 +424,13 @@ namespace OpenPmsDental {
 					ListEFormFields[i].ValueString=textBox.Text;
 				}
 			}
+			if(eFormField==null && DoFinishAnswers) {
+				//BUGS-IMAGES 14: before the signatures, which are sealed over the answers as they are now.
+				DoFinishAnswers=false;
+				if(!IsEarlierSignatureKept()) {
+					EForms.FinishAnswers(ListEFormFields,MaskedSSNOld);
+				}
+			}
 			//After pulling all other fields, we can pull signatures from sigboxes
 			for(int i=0;i<ListEFormFields.Count;i++){
 				if(ListEFormFields[i].FieldType!=EnumEFormFieldType.SigBox){
@@ -432,6 +449,25 @@ namespace OpenPmsDental {
 				ListEFormFields[i].ValueString=OpenPmsDental.UI.SignatureBoxSaves.GetEFormSignatureValue(ListEFormFields[i].ValueString,
 					signatureBoxWrapper.signatureBoxWrapper,keyData);
 			}
+		}
+
+		///<summary>True when the form still holds a signature that was there when the fields were laid out (the form was opened, or shown anew) and that nobody changed since: a save must leave the answers as they are, because they are part of that signature.</summary>
+		public bool IsEarlierSignatureKept(){
+			for(int i=0;i<ListEFormFields.Count;i++){
+				if(!EFormFields.IsSigned(ListEFormFields[i])){
+					continue;
+				}
+				Border borderBox=ListEFormFields[i].TagOD as Border;
+				StackPanel stackPanel=borderBox?.Child as StackPanel;
+				if(stackPanel==null || stackPanel.Children.Count<2){
+					continue;
+				}
+				WpfControls.UI.SignatureBoxWrapper signatureBoxWrapper=stackPanel.Children[1] as WpfControls.UI.SignatureBoxWrapper;
+				if(signatureBoxWrapper!=null && !signatureBoxWrapper.GetSigChanged()){
+					return true;
+				}
+			}
+			return false;
 		}
 
 		///<summary>Throws what GetSignature would throw (a Helper32Exception, "Topaz signature pad software could not be reached:") for a changed

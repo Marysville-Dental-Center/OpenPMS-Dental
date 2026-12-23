@@ -32,6 +32,8 @@ namespace OpenPmsDental {
 		private string _maskedSSNOld;
 		///<summary>When this form opens or after any save to db, this list gets reset as a copy of the fields. This allows us to compare to see if anything changed before saving.</summary>
 		private List<EFormField> _listEFormFieldsOld;
+		///<summary>The patient the form belongs to in the database: EFormCur.PatNum when the window opened or after any save. Change Patient sets only EFormCur.PatNum.</summary>
+		private long _patNumOld;
 		//these three fields are the result for TryToSaveData().
 		private bool _wasError;
 		private bool _wasUnchanged;
@@ -51,6 +53,7 @@ namespace OpenPmsDental {
 		#region Methods - event handlers
 		private void FrmEFormFillEdit_Load(object sender, EventArgs e) {
 			_listEFormFieldsOld=EFormFields.GetDeepCopy(EFormCur.ListEFormFields);
+			_patNumOld=EFormCur.PatNum;
 			Lang.F(this);
 			ctrlEFormFill.ListEFormFields=EFormCur.ListEFormFields;//two references to same list of objects
 			ctrlEFormFill.PatNum=EFormCur.PatNum;//Patient List and Ins Pick fields read this patient's family
@@ -61,6 +64,7 @@ namespace OpenPmsDental {
 			ResolvePatientMinor(isPatientChanged:false);//API-SET-2: before the layout, so a field only a minor's guardian sees is hidden for an adult
 			ctrlEFormFill.RefreshLayout();
 			_maskedSSNOld=EFormCur.ListEFormFields.Find(x=>x.DbLink=="SSN")?.ValueString;//null is ok
+			ctrlEFormFill.MaskedSSNOld=_maskedSSNOld;
 			textDescription.Text=EFormCur.Description;
 			textDateTime.Text=EFormCur.DateTimeShown.ToShortDateString()+" "+EFormCur.DateTimeShown.ToShortTimeString();
 			textDateSubmitted.Text=FormSubmittedDates.ToDisplay(EFormCur.DateTimeSubmitted);//Open Dental 25.4; empty means not submitted
@@ -107,6 +111,7 @@ namespace OpenPmsDental {
 				IsDialogCancel=true;
 				return;
 			}
+			EFormCur.PatNum=_patNumOld;//a Change Patient that was not saved: the form is deleted from the chart it is in, and logged there
 			EFormFields.DeleteForForm(EFormCur.EFormNum);
 			EForms.Delete(EFormCur.EFormNum,EFormCur.PatNum);
 			EForms.MakeDeleteLogEntry(EFormCur);//Open Dental 26.1: Audit Trail entry under eForm Delete
@@ -151,9 +156,7 @@ namespace OpenPmsDental {
 			if(frmPatientSelect.IsDialogCancel) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,EFormCur.PatNum,RecordReferenceText.Of(RecordKind.EForm,EFormCur.EFormNum)+" "+Lang.g(this,"moved to")+" "+RecordReferenceText.Of(RecordKind.Patient,frmPatientSelect.PatNumSelected));
-			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,frmPatientSelect.PatNumSelected,RecordReferenceText.Of(RecordKind.EForm,EFormCur.EFormNum)+" "+Lang.g(this,"moved from")+" "+RecordReferenceText.Of(RecordKind.Patient,EFormCur.PatNum));
-			EFormCur.PatNum=frmPatientSelect.PatNumSelected;
+			EFormCur.PatNum=frmPatientSelect.PatNumSelected;//saved, and logged in both charts, by TryToSaveData
 			ctrlEFormFill.PatNum=EFormCur.PatNum;
 			ResolvePatientMinor(isPatientChanged:true);//API-SET-2: the new patient may be a minor or not
 			ctrlEFormFill.SetVisibilities(ctrlEFormFill.GetPageShowing(),forceRefresh:true);
@@ -177,6 +180,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.Wait;
+			ctrlEFormFill.DoFinishAnswers=true;//the same answers as the save above stored
 			try {
 				ctrlEFormFill.FillFieldsFromControls();//so that RefreshLayout will work
 			}
@@ -295,6 +299,9 @@ namespace OpenPmsDental {
 			_wasSaved=false;
 			//S3a-14g: a Topaz signature the 32-bit helper lost stops the save here, with the message, before anything is written; the window stays
 			//open, so the user can clear the box and sign again. Before, GetSignature's failure ended the program.
+			//The answers are finished before the signatures are read: phone numbers and SSN formatted and (API-SET-2), for a patient who is not a
+			//minor, the fields only a minor's guardian sees (and their children) emptied. A form that keeps an earlier signature keeps its answers.
+			ctrlEFormFill.DoFinishAnswers=true;
 			try {
 				ctrlEFormFill.CheckTopazSignaturesReachable();
 				ctrlEFormFill.FillFieldsFromControls();
@@ -304,8 +311,6 @@ namespace OpenPmsDental {
 				_wasError=true;
 				return;
 			}
-			//API-SET-2: for a patient who is not a minor, the fields only a minor's guardian sees (and their children) are stored empty.
-			EFormMinorRules.ClearHiddenByMinorRule(EFormCur.ListEFormFields);
 			if(!EFormCur.IsNew && !Security.IsAuthorized(EnumPermType.EFormEdit,EFormCur.DateTimeShown)) {
 				_wasError=true;
 				return;
@@ -319,7 +324,7 @@ namespace OpenPmsDental {
 				_wasError=true;
 				return;
 			}
-			EFormValidation eFormValidation = EForms.Validate(EFormCur,_maskedSSNOld);
+			EFormValidation eFormValidation = EForms.Validate(EFormCur,_maskedSSNOld,doKeepAnswers:ctrlEFormFill.IsEarlierSignatureKept());
 			if(eFormValidation.ErrorMsg!="") {
 				ctrlEFormFill.SetVisibilities(eFormValidation.PageNum);
 				MsgBox.Show(eFormValidation.ErrorMsg);
@@ -352,7 +357,8 @@ namespace OpenPmsDental {
 			}
 			if(EFormCur.Description!=textDescription.Text
 				|| EFormCur.DateTimeShown!=dateTimeShown
-				|| EFormCur.SaveImageCategory!=saveImageCategory)
+				|| EFormCur.SaveImageCategory!=saveImageCategory
+				|| EFormCur.PatNum!=_patNumOld)//Change Patient
 			{
 				isChanged=true;
 			}
@@ -392,7 +398,9 @@ namespace OpenPmsDental {
 				EFormCur.DateTimeShown=dateTimeShown;
 				EFormCur.DateTEdited=DateTime.Now;
 				EForms.Update(EFormCur);
+				EForms.MakeMovedLogEntries(EFormCur,_patNumOld);
 			}
+			_patNumOld=EFormCur.PatNum;
 			//Synching here will be very easy compared to other places because user can't delete, add, or reorder. It's all just simple edits.
 			//Could do this in a number of different ways.
 			//Decided in this case that the simplest approach is to just

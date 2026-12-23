@@ -205,6 +205,28 @@ namespace OpenPmsDentalBusiness{
 			Crud.LanguagePatCrud.Update(languagePatNew,languagePatOld);
 		}
 
+		///<summary>The translations of an eForm field, from the db.</summary>
+		public static List<LanguagePat> GetForEFormFieldDef(long eFormFieldDefNum) {
+			if(eFormFieldDefNum==0) {
+				return new List<LanguagePat>();//the translations of preferences have no field
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<LanguagePat>>(MethodBase.GetCurrentMethod(),eFormFieldDefNum);
+			}
+			return Crud.LanguagePatCrud.SelectMany("SELECT * FROM languagepat WHERE EFormFieldDefNum="+POut.Long(eFormFieldDefNum));
+		}
+
+		///<summary>Inserts copies of these translations for another eForm field.</summary>
+		public static void InsertCopiesForEFormFieldDef(List<LanguagePat> listLanguagePats,long eFormFieldDefNum) {
+			Meth.NoCheckMiddleTierRole();
+			for(int i=0;i<listLanguagePats.Count;i++) {
+				LanguagePat languagePat=listLanguagePats[i].Copy();
+				languagePat.LanguagePatNum=0;
+				languagePat.EFormFieldDefNum=eFormFieldDefNum;
+				Insert(languagePat);
+			}
+		}
+
 		///<summary></summary>
 		public static void DeleteForEFormFieldDef(long eFormFieldDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

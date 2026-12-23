@@ -155,8 +155,36 @@ namespace OpenPmsDentalBusiness{
 			return eForm;
 		}
 
-		///<summary>Validates a few fields like phone numbers and state format. The eForm must contain a list of eFormFields. The maskedSSNOld is used to keep track of what masked SSN was shown when the form was loaded, and stop us from storing masked SSNs on accident.  Returns an object that stores the error message and the page number that the problem field is located on. Use the page number to go directly to the problem field. If the return object has an empty error message, everything passed validation.</summary>
-		public static EFormValidation Validate(EForm eForm,string maskedSSNOld) {
+		///<summary>BUGS-IMAGES 14: puts the answers in the form a save stores, before a signature is sealed over them (GetSignatureKeyData): the answers only a minor's guardian gives are emptied for a patient who is not a minor, and phone numbers and the SSN get their format. An answer that is not valid stays as typed; Validate then refuses it. Never call this for a form that keeps a signature made earlier: its answers are part of that signature.</summary>
+		public static void FinishAnswers(List<EFormField> listEFormFields,string maskedSSNOld) {
+			Meth.NoCheckMiddleTierRole();
+			EFormMinorRules.ClearHiddenByMinorRule(listEFormFields);
+			for(int i=0;i<listEFormFields.Count;i++) {
+				if(IsPhoneField(listEFormFields[i]) && TelephoneNumbers.IsNumberValidTenDigit(listEFormFields[i].ValueString)) {
+					listEFormFields[i].ValueString=TelephoneNumbers.AutoFormat(listEFormFields[i].ValueString);
+				}
+				ValidateSSN(listEFormFields[i],maskedSSNOld);//formats a valid one
+			}
+		}
+
+		///<summary>True for a field linked to one of the patient's phone numbers. A patient field named "...Phone..." is free text.</summary>
+		private static bool IsPhoneField(EFormField eFormField) {
+			return eFormField.DbLink.Contains("Phone") && !EFormPatFields.IsPatFieldLink(eFormField.DbLink);
+		}
+
+		///<summary>BUGS-IMAGES 13: the two Audit Trail lines of an eForm saved for another patient than before, one in each patient's chart. Call after the save. Nothing when the patient is the same.</summary>
+		public static void MakeMovedLogEntries(EForm eForm,long patNumOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(eForm.PatNum==patNumOld) {
+				return;
+			}
+			string textEForm=RecordReferenceText.Of(RecordKind.EForm,eForm.EFormNum);
+			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,patNumOld,textEForm+" "+Lans.g("FrmEFormFillEdit","moved to")+" "+RecordReferenceText.Of(RecordKind.Patient,eForm.PatNum));
+			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,eForm.PatNum,textEForm+" "+Lans.g("FrmEFormFillEdit","moved from")+" "+RecordReferenceText.Of(RecordKind.Patient,patNumOld));
+		}
+
+		///<summary>Validates a few fields like phone numbers and state format. The eForm must contain a list of eFormFields. The maskedSSNOld is used to keep track of what masked SSN was shown when the form was loaded, and stop us from storing masked SSNs on accident.  Returns an object that stores the error message and the page number that the problem field is located on. Use the page number to go directly to the problem field. If the return object has an empty error message, everything passed validation. Set doKeepAnswers for a form that keeps a signature made earlier: the phone numbers and the SSN are checked but not formatted, because they are part of that signature.</summary>
+		public static EFormValidation Validate(EForm eForm,string maskedSSNOld,bool doKeepAnswers=false) {
 			Meth.NoCheckMiddleTierRole();
 			EFormValidation eFormValidation=new EFormValidation();
 			List<EFormField> listEFormFields=eForm.ListEFormFields;
@@ -215,9 +243,11 @@ namespace OpenPmsDentalBusiness{
 					return eFormValidation;
 				}
 				//Validating Phone Numbers
-				if(listEFormFields[i].DbLink.Contains("Phone") && !EFormPatFields.IsPatFieldLink(listEFormFields[i].DbLink)) {//a patient field named "...Phone..." is free text
+				if(IsPhoneField(listEFormFields[i])) {
 					if(TelephoneNumbers.IsNumberValidTenDigit(listEFormFields[i].ValueString)) {
-						listEFormFields[i].ValueString=TelephoneNumbers.AutoFormat(listEFormFields[i].ValueString);
+						if(!doKeepAnswers) {
+							listEFormFields[i].ValueString=TelephoneNumbers.AutoFormat(listEFormFields[i].ValueString);
+						}
 					}
 					else {
 						eFormValidation.ErrorMsg="Please fix the format on the entered phone number";
@@ -226,7 +256,7 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 				//Validating SSN
-				if(!ValidateSSN(listEFormFields[i],maskedSSNOld)) {
+				if(!ValidateSSN(doKeepAnswers ? listEFormFields[i].Copy() : listEFormFields[i],maskedSSNOld)) {
 					eFormValidation.ErrorMsg="Patient's Social Security Number is invalid.";
 					eFormValidation.PageNum=pageNum;
 					return eFormValidation;

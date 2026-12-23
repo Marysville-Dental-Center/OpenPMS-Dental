@@ -135,6 +135,16 @@ namespace OpenPmsDentalBusiness{
 			Crud.EFormFieldDefCrud.Delete(eFormFieldDefNum);
 		}
 
+		///<summary>For a field taken off a form in the designer: one added in this session is deleted at once, with its translations; one that was already there is added to listEFormFieldDefNumsToDelete, which Save deletes, because the user might cancel. The caller takes it off the list of fields.</summary>
+		public static void DeleteOrMark(EFormField eFormField,List<long> listEFormFieldDefNumsToDelete) {
+			Meth.NoCheckMiddleTierRole();
+			if(eFormField.IsNew) {
+				Delete(eFormField.EFormFieldDefNum);
+				return;
+			}
+			listEFormFieldDefNumsToDelete.Add(eFormField.EFormFieldDefNum);
+		}
+
 		///<summary>Inserts, updates, or deletes database rows to match supplied list. Must always pass in eFormDefNum.
 		///This function uses a DB comparison rather than a stale list because we are not worried about concurrency of a single EForm and enhancing the
 		///functions that call this would take a lot of restructuring.</summary>
