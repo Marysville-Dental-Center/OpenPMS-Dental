@@ -187,9 +187,6 @@ namespace WindowChecksTests.InProc {
 		///<summary>Questions the program asks on the way to a row's window (by the window's type), with the button an office presses and why. FollowU
 		///answers it, notes it, and then takes the row's window. Any other message box still fails the check.</summary>
 		internal static readonly Dictionary<string,(string Question,string Button,string Why)> _dictUQuestions=new Dictionary<string,(string,string,string)> {
-			{ "FormTasks",("A one-time routine needs to be run.","Yes","UserControlTasks_Load asks while the preference TaskAncestorsAllSetInVersion55 "
-				+"is off, as it is in the synthetic dump; Yes runs TaskAncestors.SynchAll (the dump has no task) and turns the preference on, as an "
-				+"office's first opening of the tasks does in Open Dental") },
 		};
 
 		///<summary>Windows the program shows by itself before a row's window and closes by itself (by the row's window type), the message it may

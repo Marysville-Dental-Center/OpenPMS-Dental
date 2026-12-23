@@ -95,7 +95,8 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 		
-		///<summary>Only run once after the upgrade to version 5.5.</summary>
+		///<summary>Open Dental 5.5 ran this once when it added the table. The program no longer does (fork step 2026122210); the tests that write tasks and
+		///lists straight to the database do.</summary>
 		public static void SynchAll(){
 			Meth.NoCheckMiddleTierRole();
 			List<Task> listTasks=Tasks.RefreshAll();

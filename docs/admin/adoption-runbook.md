@@ -760,7 +760,8 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   and Podium rows step 0.2 listed, `PropertyDesc` only, to this program's text; no other row or column changed, none added or removed),
   `preference` (the markers added, "N of the N 25.4 and 26.1
   preference(s) migration-preview lists added with their defaults", `DataBaseVersion` and `ProgramVersion` set to 99.0.0.0, the preferences of
-  the "Blanked" line blanked, "no other row changed or removed"), `documentmisc` (the update-file rows deleted, "0 other row(s) deleted; 0
+  the "Blanked" line blanked, on a database where Open Dental's one-time task routine never ran "the one-time task routine of Open Dental 5.5
+  marked done" (step 2026122210), "no other row changed or removed"), `documentmisc` (the update-file rows deleted, "0 other row(s) deleted; 0
   added; 0 changed"), `securitylog` ("1 entry added (1 adoption); no existing row changed or removed"), `securityloghash` ("identical row by row (the
   program no longer writes it)"),
   `displayreport` ("N of the N rename(s) migration-preview lists, InternalName only (...); the UDS+ report row added as migration-preview

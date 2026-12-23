@@ -72,6 +72,8 @@ namespace AdoptionValidation {
 		///SECLOGHASH: securityloghash is no longer one of them; adoption leaves it as it was, and both comparisons hold it to that.</summary>
 		public static readonly string[] ArrayWholeTables={ "preference","documentmisc","securitylog","displayreport","grouppermission",
 			"codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE };
+		///<summary>Step 2026122210 sets it to 1 where Open Dental's one-time task routine never ran.</summary>
+		private const string PREF_TASK_ROUTINE="TaskAncestorsAllSetInVersion55";
 		///<summary>The start of the security log entry adoption writes.</summary>
 		public static readonly string[] ArrayLogTexts={ "Database adopted from Open Dental " };
 
@@ -85,6 +87,7 @@ namespace AdoptionValidation {
 			public List<string> ListPrefsBlanked=new List<string>();
 			///<summary>The clearinghouse defaults the OpenPMS API clearinghouse step set to its row.</summary>
 			public List<string> ListPrefsClearinghouse=new List<string>();
+			public List<string> ListPrefsTaskRoutine=new List<string>();
 			public long CountUpdateFileRowsDeleted;
 			public long CountLogEntriesAdded;
 			///<summary>The displayreport renames found, each "old name to new name (DisplayReportNum n)", all of them planned.</summary>
@@ -306,20 +309,26 @@ namespace AdoptionValidation {
 					result.ListPrefsClearinghouse.Add(name);
 					continue;
 				}
+				if(name==PREF_TASK_ROUTINE && valueNew=="1") {
+					result.ListPrefsTaskRoutine.Add(name);
+					continue;
+				}
 				bool isHqPref=Adoption.ListHqUrlPrefNames.Contains(name,StringComparer.OrdinalIgnoreCase) || Adoption.IsHqWebAddress(valueOld);
 				if(valueNew=="" && isHqPref) {
 					result.ListPrefsBlanked.Add(name);
 					continue;
 				}
 				result.ListFailures.Add("Preference "+name+" (PrefNum "+changed.Key+") changed; adoption only sets the version sentinels, blanks addresses of "
-					+"Open Dental's servers and makes the OpenPMS API clearinghouse the dental and eligibility default.");
+					+"Open Dental's servers marks the one-time task routine of Open Dental 5.5 done and makes the OpenPMS API clearinghouse the dental and eligibility default.");
 			}
 			result.ListLines.Add("preference: "+result.ListPrefsAdded.Count+" added ("+string.Join(", ",result.ListPrefsAdded)+"); "
 				+result.ListPrefsSeeded.Count+" of the "+dictSeedDefaults.Count+" 25.4 and 26.1 preference(s) migration-preview lists added with their defaults"
 				+(result.ListPrefsSeeded.Count==0 ? "" : " ("+string.Join(", ",result.ListPrefsSeeded)+")")+"; "
 				+result.ListPrefsSentinel.Count+" set to "+ForkVersions.SentinelVersion.ToString(4)+" ("+string.Join(", ",result.ListPrefsSentinel)+"); "
 				+result.ListPrefsBlanked.Count+" blanked ("+string.Join(", ",result.ListPrefsBlanked)+"); "
-				+result.ListPrefsClearinghouse.Count+" set to the OpenPMS API clearinghouse ("+string.Join(", ",result.ListPrefsClearinghouse)+"); no other row changed or removed"
+				+result.ListPrefsClearinghouse.Count+" set to the OpenPMS API clearinghouse ("+string.Join(", ",result.ListPrefsClearinghouse)+"); "
+				+(result.ListPrefsTaskRoutine.Count==0 ? "" : "the one-time task routine of Open Dental 5.5 marked done ("+PREF_TASK_ROUTINE+"); ")
+				+"no other row changed or removed"
 				+(diff.CountOnlyFirst>0 || result.ListFailures.Count>0 ? " (see the failures)" : "")+".");
 		}
 

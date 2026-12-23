@@ -2382,6 +2382,8 @@ namespace OpenPmsDentalBusiness {
 		SupplementalBackupUploadMaxByteCount,
 		///<summary>Deprecated. Moved to the supplementalbackups database. Used by OD HQ. Never added to db convert script. The timeout in seconds of a backup upload from the time the upload begins.</summary>
 		SupplementalBackupUploadTimeoutSeconds,
+		///<summary>Open Dental's: true once the routine that filled taskancestor for the tasks there were in version 5.5 has run. This program does not read
+		///it; fork step 2026122210 sets it.</summary>
 		TaskAncestorsAllSetInVersion55,
 		///<summary>Stores the image category that task attachment documents will be saved to. If 0, user will be unable to add or edit task attachments, just view existing attachments. 0 by default</summary>
 		TaskAttachmentCategory,

@@ -459,7 +459,7 @@ namespace WindowChecksTests {
 		public void Fix1_ExpectedQuestionsAndWindowsOnTheWay_AreThePrograms() {
 			List<string> listProblems=new List<string>();
 			HashSet<string> setWindows=new HashSet<string>(UiWindows.Read().Select(x => x.Window));
-			Dictionary<string,string> dictQuestionClasses=new Dictionary<string,string> { { "FormTasks","UserControlTasks" } };
+			Dictionary<string,string> dictQuestionClasses=new Dictionary<string,string>();//a row's window whose question is asked by a class it holds
 			foreach(KeyValuePair<string,(string Question,string Button,string Why)> pair in InProcChecks._dictUQuestions) {
 				if(!setWindows.Contains(pair.Key)) {
 					listProblems.Add(pair.Key+" is no row's window");
@@ -493,8 +493,9 @@ namespace WindowChecksTests {
 					listProblems.Add("FormClaimEdit asks no OKCancel '"+question+"'");
 				}
 			}
-			Assert.IsTrue(InProcChecks._dictUQuestions.ContainsKey("FormTasks") && InProcChecks._dictUOnTheWay.ContainsKey("FormClaimsSend"),
-				"the U31 and U2 entries");
+			Assert.IsTrue(InProcChecks._dictUOnTheWay.ContainsKey("FormClaimsSend"),"the U2 entry");
+			//U31's question, the one-time task routine, is no longer asked (docs/specs/api-tasks-commlog.md, bug 32).
+			Assert.IsFalse(ClassSource("UserControlTasks").Contains("A one-time routine needs to be run."),"Tasks opens without a question");
 			Assert.AreEqual(0,listProblems.Count,string.Join("; ",listProblems));
 		}
 		#endregion windows.tsv
