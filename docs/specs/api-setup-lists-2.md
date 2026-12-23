@@ -681,9 +681,10 @@ The eight `reorder` lists share one generic operation; mount slots are ordered i
 - **A writer this inventory missed, twice:** the capture window's *Always rotate this slot* changes one `mountitemdef`, and *Add standard templates* inserts whole layouts (`ImagingCapture/Templates/StandardTemplateInstaller.cs`). Both are saves of the layout.
 - **Not routed:** the wiki; the lease of the predetermination catch-up in `forksetting`, which is no setting; the HL7 Windows service, which
   has no session of the API and must never be routed; the old `clinicerx` keys eRx Setup blanks (another area); merges of definitions, allergies and problems that touch `programproperty` or `rxalert` (their areas).
-- **The super family grid's columns** (`displayfield`) are renamed with a patient field by a second write of the program, as `savePatFieldDef` does not say that it does it.
+- **The super family grid's columns** (`displayfield`) are renamed with a patient field by `savePatFieldDef`; the program's second write finds nothing left to do, and is to go ([parity](../port-notes/MA-ROUTE-1.md#parity)).
 - **Part of a clinic's settings cannot be taken away:** `RemoveClinicNums` removes all of a clinic's rows of the link. No window asks for less; a writer that would is refused as a mistake.
-- **Setup lines of the log** (a link turned on or off, an agreement on file, a certificate, CareCredit's and Transworld's connection settings) are still written by the program, after the save succeeded; the API writes those of high security values.
+- **Setup lines of the log** (a link turned on or off, an agreement on file, a certificate, CareCredit's and Transworld's connection settings) are written by the API, and by the program too, which is to stop
+  ([parity](../port-notes/MA-ROUTE-1.md#parity)).
 - **Merging two pick items** works on the stored items, at once; while one of them is new or renamed, the window asks to save first.
 
 ## 8. Ties to other areas

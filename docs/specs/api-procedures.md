@@ -873,7 +873,7 @@ repeating charge, and the HL7 message of a completed appointment.
 | an entry of `createProcedures` has no lab's parent | a lab fee typed in Edit Procedure is entered, then attached: two calls |
 | each quick charge gets its own log line | the program wrote one for all of a click |
 | `discountProcedures` takes no `ETags` | sends without; the discount is worked out from the stored fee |
-| a completed procedure of a screening needs `ProcComplCreate` | shows the refusal in the screening window; the program asks nothing. **Waiting for the owner** |
+| a completed procedure of a screening needs `ProcComplCreate` | shows the refusal in the screening window; decided so (owner, [2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
 
 Closed by `c4193ac`: the lock of one procedure, the removal of a signature, a pad's signature on added text, the size of a drawn signature (stored for the box of its own window), the sources, Edit Claim's permission and log line, the ETags, the second
 signature and the joined notes of a new group note, and `getAppointment` for a user with the Chart alone.

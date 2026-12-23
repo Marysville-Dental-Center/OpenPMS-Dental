@@ -51,26 +51,53 @@ Neither suite has a database, so a writer that still wrote directly would fail.
 ## What is not routed
 
 The list, with what each one waits for, is in the design ([7.1](../specs/api-procedures.md#71-as-built-switched-off-ma-route-proc-2026-12-22)): HL7 `PR1`,
-insurance history, the income transfer's own procedure. The treatment plans' audit went with [MA-ROUTE-TP](MA-ROUTE-TP.md), the appointments windows' procedures with [MA-ROUTE-APPT](MA-ROUTE-APPT.md) and Global Update Fees with [MA-ROUTE-INS](MA-ROUTE-INS.md). The same section lists what the operations cannot carry yet.
+insurance history, the income transfer's own procedure. The treatment plans' audit went with [MA-ROUTE-TP](MA-ROUTE-TP.md), the appointments windows' procedures with [MA-ROUTE-APPT](MA-ROUTE-APPT.md) and Global Update Fees with [MA-ROUTE-INS](MA-ROUTE-INS.md). What the operations cannot carry yet is below.
 
-## What is the same, and what is not
+## Parity
 
-With the area off nothing differs. With the area routed:
+Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`). Each difference has the verdict the
+[plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
+`OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
-- A new procedure or group note is stored by its window's Save. Referral, and the adding of estimates and adjustments, wait for that save; a cancelled one leaves no deleted row in the audit view.
-- While Edit Procedure is open nothing is written: the status, Set Complete, Do Not Bill to Ins and the fee show a preview of the estimates.
-- A save is refused when someone else changed the same field, the status, the code or the lock since the window opened. The program's own overwrote it. A save of several procedures (the status menu, Edit All, Edit Claim, the deletes) is refused as a
-  whole then, and names each changed procedure by its date, code and tooth.
-- Change User signs that person in to the API too, and out again when the window closes. A user the API does not take (a service account, one locked out) cannot sign there, and the box keeps who it had.
-- A lock with a signature pad's or a digital signature is a second save after the signature, since a locked note is not signed any more.
-- A screening's procedures that are refused are named with the reason once its sheet is saved, and are to be entered in the chart. The program never refused one (waiting for the owner, below).
-- The manual charge of a repeating charge is logged nowhere, as before; the ortho case is linked and the recalls follow in the same save.
-- The mark that Edit Claim Procedure clears on the procedure stays while another of its estimates is marked: `saveProcedure` would take the mark off that one too.
-- Quick charges added together write a log line each; the program wrote one for all.
-- Set Complete from the Chart and from the Appointments module do the same (the aging and the billing list too).
-- A code button whose auto code the user refuses, in a practice that requires auto codes, adds nothing from Treatment Plan's Add Procedures; the Chart opens Edit Procedure for it, as before.
-- An import of codes leaves out the rows the API refuses, sends the good ones, and lists the refused with their reasons.
-- A lab fee typed in Edit Procedure is entered, then put on its procedure. Stopped in between it stays in the chart by itself, and the message says so.
+| # | Save | Difference, routed | Verdict |
+|---|---|---|---|
+| 1 | Every save | API away: a message, the window stays open, nothing is written directly. The estimates' preview is the program's own | OWNER: ["Unavailable until back"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
+| 2 | Every save | Refused when someone else changed the same field, the status, the code or the lock since the window opened; a save of several procedures is refused whole, and names them | OWNER: ["Refuse with a message"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
+| 3 | Set Complete from the Chart | The family's aging and the billing list follow, and Edit Appointment is asked, as from the Appointments module | OWNER: [the inventories, question 1](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22) |
+| 4 | A new procedure or group note, cancelled | It was never stored, so no deleted row shows in the audit view | OWNER: [question 4](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22) |
+| 5 | Signatures drawn on the screen | Sealed by the API, with the program's key and format | OWNER: [question 2](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22) |
+| 6 | A screening's completed procedures | Create Completed Procedure is asked; refused, the sheet is saved and the procedures are not completed | OWNER: [2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23) |
+| 7 | An appointment set complete, with per visit procedures | Completed in one pass, not in two | BUG 6 |
+| 8 | An accepted auto code on a completed procedure | The change of code and fee is in the Audit Trail | BUG 8 |
+| 9 | Do Not Bill to Ins, then Cancel | Nothing is changed. The program stores the click at once, so Cancel does not undo it (F/FormProcEdit.cs:1936) | BUG, no number |
+| 10 | Edit Procedure's line for a tooth range | Names every tooth of the range. The program passes the upper list box's text, which is one tooth (F/FormProcEdit.cs:2684) | BUG, no number |
+| 11 | The manual charge of a repeating charge, a code of an orthodontic case | Linked to the case. The program leaves out the discount because it belongs to the case, and then does not link it, as its own nightly run does (BI/RepeatCharges.cs:545, 325) | BUG, no number |
+| 12 | Edit Claim: place of service, prosthesis | **Refused for everyone.** `updateProcedures` asks `ClaimEdit`, which no user group can be given; the program asks nothing for an unsent claim, and `ClaimSentEdit` or `PreAuthSentEdit` at the date sent for a sent one (F/FormClaimEdit.cs:218) | CLOSE (API): ask what the program asks (`proc_many.rs:218`) |
+| 13 | Edit Procedure opened from Edit Appointment; the status and CPOE marks set by other windows | Each save reads the procedure first, and `getProcedure` asks for the Chart, Treatment Plan or Account module; `changeProcedureStatuses` and `setProceduresCpoe` ask for the Chart alone; `deleteProcedure` does not know `ProcExistingEdit`. A user with the Appointments module alone cannot save | CLOSE (API): add `AppointmentsModule` to the three, `ProcExistingEdit` to the delete (`spec.rs:5343`, `5418`, `5434`) |
+| 14 | Any save that changes an appointment's description | The appointment's history gets no row (BI/Appointments.cs:3455) | CLOSE (API): write `histappointment` (`proc_steps.rs:349`) |
+| 15 | Set Existing (Other or Current) on a code of a hidden category | Refused; the program refuses only Complete (`ProcStatusChange.cs:64`) | CLOSE (API): check it for Complete only (`proc_many.rs:701`) |
+| 16 | Quick charges of the Account, several at once | One line of the Audit Trail each; the program writes one for the click (M/ControlAccount.cs:1869) | CLOSE (API): one line for the request (`proc_sources.rs:139`) |
+| 17 | A procedure entered as complete in the Chart | The line's teeth are the procedure's one tooth, none for a range; the program names the teeth selected in the chart (M/ControlChart.cs:6888) | CLOSE (API): take the selected teeth, or name the range (`proc_create.rs:619`) |
+| 18 | Cancel in Edit Procedure by a user who enters orders | The CPOE mark is set without its `ProcEdit` line, "automatically flagged as CPOE." (F/FormProcEdit.cs:2919) | CLOSE (API): write it (`proc_tools.rs:103`) |
+| 19 | Edit Claim Procedure bills an estimate again | The procedure's own mark stays while another of its estimates is marked, since `NoBillIns` changes them all (`ProcedureSaves.ClearNoBillIns`) | CLOSE (API): a way to clear the procedure's mark alone (`proc_save.rs:908`) |
+| 20 | A note signed on a pad or with a digital signature | Saved unsigned, then signed: two rows of `procnote` where the program writes one, and a lock is one more save | CLOSE (API): `DeviceSignature` in `saveProcedure` and the group note's create and update, as `saveProcedureNote` has it (`proc_notes.rs:430`) |
+| 21 | A new group note, its date, provider or procedures changed before the first Save | No `ProcEdit` line of what was changed (F/FormProcGroup.cs:897) | CLOSE (API): write it from what is sent (`proc_groups.rs:228`) |
+| 22 | More than 200 procedures at once (chart entry, status, delete), 500 in Edit All | Refused; the program has no limit | CLOSE (API): raise both past what a chart holds (`proc_many.rs`, `proc_create.rs`) |
+| 23 | Canada: a procedure completed, taken back or deleted | Its lab procedures do not follow: they keep their status, and a delete leaves them in the chart by themselves; the program completes or deletes them with it. The prosthesis date is asked where the program asks the type codes | CLOSE (API): carry the labs (`proc_steps.rs:325`, `proc_save.rs`, `proc_complete.rs`), Canada's prosthesis rules (`proc_save.rs:386`) |
+| 24 | Canada: a lab fee typed in Edit Procedure | Entered, then attached: stopped in between, it is in the chart by itself | CLOSE (API): `ProcNumLab` in an entry of `createProcedures` (`proc_create.rs:367`) |
+| 25 | The imports of codes from a file | A row the API refuses (too long, a category that is gone, not of the code system's form) is left out and listed; the program inserts it | CLOSE (API): refuse only what the table cannot hold (`proc_code_import.rs`) |
+| 26 | Lingual Class V | The program writes `proclingualclassv` itself after the save (F/FormProcEdit.Routed.cs:185) | CLOSE (API): `IsLingualClassV`, with the table's schema step |
+| 27 | Insurance History | Not routed: its read is not served | CLOSE (API): serve `getProcedureInsuranceHistory` and `createProcedureInsuranceHistory` |
+| 28 | HL7 `PR1`; the income transfer's procedure | Not routed | CLOSE (program): with the HL7 design and the claims area; `createProcedures` has the source `Hl7` |
+| 29 | Set Complete with completed procedures of another provider | The message that their provider stays is shown twice: by the program before the save and again from the answer | CLOSE (program): do not show a warning the program showed already (M/ControlAppt.cs:1094, M/ControlChart.Routed.cs:146, F/FormApptEdit.Routed.cs:87) |
+| 30 | Complete picked in the Status box, then the date typed back to the stored one | The API stores today or the appointment's date, since an unchanged date is not sent; the program stores the date in the box | CLOSE (program): send `ProcDate` whenever the status becomes Complete (`ProcedureSaves.cs:82`) |
+| 31 | A new procedure's window | Referral, Add Estimate, Add Adjustment and Add Existing Adj are off until it is saved (F/FormProcEdit.Routed.cs:49) | CLOSE (program): save the procedure first when one is clicked |
+| 32 | A click in the Chart that enters several procedures | One that is refused (a permission, a hidden category) refuses all; the program enters the others | CLOSE (program): send again without the refused entry, as for a declined auto code (M/ControlChart.Routed.cs:105) |
+| 33 | Delete of several procedures, one of them deleted on another computer meanwhile | The whole delete is refused; the program deletes the others | CLOSE (program): leave out one that is gone (`ProcedureSaves.cs:420`) |
+
+The bugs of the design's [section 9](../specs/api-procedures.md#9-bugs-found) that are fixed in the program too are no difference. Not differences either: the discount goes without ETags, since it is worked out from the
+stored fee; the four code imports stay (OWNER, [2026-12-22](../decisions/owner-questions.md#the-accounts-claim-deliveries-the-arrival-time-and-the-code-imports-2026-12-22)); a code button whose auto code is declined opens Edit Procedure in the Chart as before; Change User takes whoever may sign in
+to the program, which a service account of the practice's other systems is not.
 
 ## In the generated client
 
@@ -78,17 +105,11 @@ The four tables and the eight operations this package first described by hand ar
 `ProcCodeNote` and `CodeGroup` were the same; of `Procedure` the 67 columns were the same, and the generated one also has `createProcedure`, `updateProcedure` and `deleteProcedure`, which the area leaves to its own saves. `ApiRowTableTests` holds them
 against their classes.
 
-## Waiting for the owner
-
-- **Who may complete a procedure in a school screening.** The program asks nothing: whoever fills in a screening sheet completes its procedures. The API asks Create Completed Procedure (`ProcComplCreate`). Routed as the API has it, with the refusal shown
-  in the screening window and nothing of the sheet lost; the program's own path is as it was.
-
 ## Before the area is switched on
 
-- The owner's answer above.
-- The areas and operations named above under "What is not routed", and the gaps of the design's 7.1.
+- Every row "CLOSE" of the table above.
 - Legacy Open Dental claims must send only: with the claims still the program's, the service does not offer this area ([7.1](../specs/api-procedures.md#71-as-built-switched-off-ma-route-proc-2026-12-22)).
-- The step by step review against the program's code that [the plan](../specs/api-migration.md) asks for, and `DirectWriters.tsv`: these tables become `routed`.
+- `DirectWriters.tsv`: these tables become `routed`.
 
 ## Tests run
 

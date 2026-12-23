@@ -55,24 +55,14 @@ Tests: `SetupLists2Tests.Wholes`; what the same classes write while the area is 
 A credential goes in the request's `Secrets`, as it was typed, only when it differs from the stored one; the API's answers never hold it. The billing credentials' second copy (`BillingChargesL.SendCredentialChanges`, PaySimple's own) is not sent
 when routed: `saveProgramLink` stores both. The preferences of CareCredit, Transworld, eClinicalWorks, Mountainside and QuickBooks Online are written after the link was saved.
 
-## What a person notices once it is on
+## Parity
 
-- Cancel in Edit Auto Code, Mount, Prescription Template, Patient Field and HL7 Definition discards everything done in the window.
-- A list is not renumbered while it is only read; a move numbers the whole list in one request.
-- The Chart's NewCrop check adds no `providererx` row; a missing one counts as disabled.
-- Two pick items are merged only when both are stored under the names shown.
+Part 2 is in the area's one table, in [MA-ROUTE-1](MA-ROUTE-1.md#parity). The API renames the super family grid's columns with a patient field, writes the Setup lines of program links and takes the `ETag` of a record's
+`Whole` read for its delete, which the specification did not say when this was built.
 
 ## Not routed, and why
 
 Section 7.1 of the design: the wiki (it goes, [wiki-removal.md](../specs/wiki-removal.md)), the predetermination catch-up's lease, the HL7 Windows service.
-
-## Gaps in the specification or the service
-
-- `getHL7Msg` was missing; served at b6429d1, and an HL7 message's note is routed (MA-ROUTE-3).
-- `savePatFieldDef` does not say whether it renames the super family grid's columns (`displayfield`); the program does it in a second write.
-- The Setup lines of the security log for program links are not said to be written by `saveProgramLink`; the program writes them.
-- Which `ETag` the deletes of a record with inner rows take is not said; the program sends that of its `Whole` read.
-- `updateProgramSettings` takes 4,000 characters for a value; `EhrValueSetRelease...` rows can hold 60,000 bytes.
 
 ## Tests
 

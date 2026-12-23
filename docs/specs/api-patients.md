@@ -555,8 +555,8 @@ then the members through the API and the insurance after it (section 8).
 
 **The specification at `b6429d1` is what is served; where this section differs, it is right.** The differences that matter to the program: the tools for many patients (`movePatientsToProvider`,
 `movePatientsToClinic`, `reassignPrimaryProviders`, `reformatPhoneNumbers`, `rebuildPatientPhoneIndex`) are calls that answer when they are done, not jobs with progress, so the program sends one for each
-provider or clinic; `setPatientStatuses` changes one patient after the other and answers those refused, with a code; `addToSuperFamily` and `movePatient` add no insurance; `updatePopup` has no
-`KeepEntryDate`; `reassignPrimaryProviders` takes no list of patients; `setOrthoChartLock` knows `User`, `Free`, `SameUserTakeover` and `LocalSwitch`; `setPatientTextingOk` is `updatePatient` with `TxtMsgOk`;
+provider or clinic; `setPatientStatuses` changes one patient after the other and answers those refused, with a code; `addToSuperFamily` and `movePatient` add no insurance; `updatePopup` never
+changes the entry date, as no update of the program does; `reassignPrimaryProviders` takes no list of patients; `setOrthoChartLock` knows `User`, `Free`, `SameUserTakeover` and `LocalSwitch`; `setPatientTextingOk` is `updatePatient` with `TxtMsgOk`;
 `importPatientForm`, `importHl7Patient`, `runPatientsMaintenanceCheck` and `logPatientFieldView` came with `682c7be` (7.1), as did `updatePatient`'s `Source` `Ins834` and `WhenEmailTaken` for an 834 file.
 
 S served, N specified but not served, X missing. "Change" says what the specification or the service must change; **the program is right** unless a bug of section 9 is named.
@@ -628,7 +628,7 @@ S served, N specified but not served, X missing. "Change" says what the specific
 | `createGuardian`, `updateGuardian`, `deleteGuardian` | N | for the website; the program sends the list in `savePatientEdit` |
 | `updateEhrPatient` | N | |
 | `createEmployer`, `updateEmployer`, `deleteEmployer` | N | `inseditlog` rows; the specification says names are unique (409): the program does not. Decided: not refused |
-| `createPopup`, `updatePopup` | N | 3.7; `KeepEntryDate` false from the pop-up itself |
+| `createPopup`, `updatePopup` | N | 3.7; the entry date never changes, from the pop-up itself either |
 | `updateReferral`, `deleteReferral`, `mergeReferrals` | N | 3.8, with the bug fixes |
 | `updateRefAttach`, `deleteRefAttach` | N | |
 | `createReferralClinicLink`, `deleteReferralClinicLink` | N | not needed: `ClinicNums` on the referral |

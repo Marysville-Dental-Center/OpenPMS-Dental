@@ -120,6 +120,16 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 - **Parity** (owner, 2026-12-23: "We want pairty for area move to API, unless it's a bug in the program"): a routed area does what the program does, to the staff and in the database: the same rows, amounts, dates, log lines,
   permissions, questions and texts. Each difference found has one of three verdicts in the area's port note: **a bug of the program** that the move fixes (named, with its number in the design's section 9), **a decision of the
   owner** (linked), or **to close**, by the API or by the program. "Different when routed" without a verdict is not one. An area with a row "to close" is not switched on.
+
+  Compared with the service at `c591d7e` on 2026-12-23, difference by difference:
+
+  | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
+  |---|---|---|---|---|---|
+  | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 29 | 10 | 4 | 10 | 5 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 33 | 5 | 6 | 16 | 6 |
+  | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity) | 18 | 9 | 2 | 5 | 2 |
+  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 31 | 10 | 2 | 13 | 6 |
+
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
 
 ## 9. For the owner

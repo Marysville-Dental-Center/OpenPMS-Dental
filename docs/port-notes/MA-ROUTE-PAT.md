@@ -56,9 +56,8 @@ Each of these keeps writing the tables itself, inside `PatientCalls.KeepDirect`,
 | What | Waits for |
 |---|---|
 | HL7 messages (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | `importHl7Patient` is there, but not a call away: the HL7 service is a Windows service where nobody signs in, so it has no session with the API, and it saves the patient after each segment (a new one before it has a name), where the operation takes the message whole. It moves with the HL7 area, with the appointment, problem, allergy and procedure rows the same message writes |
-| 834 import (`EtransL.ImportInsurancePlansUsingPatientLimited`) | `updatePatient` or `createPatient` with its source, then `importInsPlanMember` (insurance setup) |
 
-Also direct, and theirs to route: `HasIns` (`Patients.SetHasIns`, insurance); `DateFirstVisit` and the `refattach` rows of a deleted procedure (procedures); a renamed county, merged billing types and renamed pick items (setup lists, whose operations
+Also direct, and theirs to route: `HasIns` (`Patients.SetHasIns`, insurance); `DateFirstVisit` and the `refattach` rows of a deleted procedure (procedures); an 834 import, routed with insurance setup; a renamed county, merged billing types and renamed pick items (setup lists, whose operations
 do both); the checks of Database Maintenance that write any table (`DatesNoZeros`, `TablesWithClinicNumNegative`) and its removal of special characters, which `runPatientsMaintenanceCheck` does not have.
 
 ## Mixed saves
@@ -74,34 +73,36 @@ What is written directly beside the API's part, always after it. None is live: t
 | Medical, Save | the patient, then the note, then the EHR event: three saves | Save again sends what is missing |
 | An appointment that changes the status; a repeating charge with the billing cycle day | the appointment, the charge | the status or day stands |
 
-## What a person notices once it is on
+## Parity
 
-- Edit Patient: relationships are saved with the patient, so Cancel has nothing to undo; a relationship needs a family member. The line "Saved patient with required fields missing." is written only for a save that went through.
-- Another computer's change of the same field stops a save, with the field's name; the program overwrote it.
-- Changing a popup from the popup itself keeps its entry date.
-- A payment through PaySimple without a patient keeps no customer number.
-- The A/R Manager restricts a family without asking who is restricted already; Reassign looks again who saw whom most, and cannot be cancelled part way.
-- Taking an orthodontic chart gives it to the signed-in user, also after a local change of user.
-- A status an appointment brings that is refused is shown, and the appointment goes on.
-- A masked number stays masked when its line in the Audit Trail cannot be written, as while the API is away.
-- An import's Audit Trail has two lines of what changed: the API's for the patient, the program's for the rest (insurance, allergies). When the patient's part is refused the window stays open, and Import can be pressed again: insurance imported by then is not imported twice.
-- The images of a chart without an image folder cannot be opened or added to while the API is away: a file in a folder that nobody stored would be lost. A chart that has its folder needs no call.
-- An eForm whose auto import is refused is saved, and the refusal is listed with what was not imported.
+Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`). Each difference has the verdict the
+[plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
+`OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
-## Gaps in the specification or the service
+| # | Save | Difference, routed | Verdict |
+|---|---|---|---|
+| 1 | Every save | API away: windows stay open; a masked number stays masked, since its line cannot be written; a chart without an image folder cannot be opened; the notes of the modules and the orthodontic lock wait in the background | OWNER: ["Unavailable until back"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
+| 2 | Every save | Someone else's change of the same field stops it, with the field's name; of another field it is kept | OWNER: ["Refuse with a message"](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29) |
+| 3 | A referral changed, deleted or merged | The other computers are told, also of its clinic links | BUG 11 |
+| 4 | Two families combined | The aging of both is stored | BUG 16 |
+| 5 | An appointment that changes a patient's status | The change is in the Audit Trail | BUG 17 |
+| 6 | A new employer | Its line in the insurance log has its number | BUG 19 |
+| 7 | Secondary providers moved, primary providers reassigned | Logged | BUG 20 |
+| 8 | "Saved patient with required fields missing." | Only for a save that went through | BUG 30 |
+| 9 | The head of a super family leaves it alone | No second copy of their popups | BUG 34 |
+| 10 | An invalid head of a super family, repaired | Counted and logged rightly | BUG 38 |
+| 11 | Edit Patient, a relationship without a family member picked | Refused; the program stores a relative without a name | BUG 39 |
+| 12 | A new primary plan that brings a billing type; the Trophy folder | **Refused for a user without Edit Patient** (and Edit Billing Type); the program asks nothing more. The plan is saved, the billing type is not (F/FormInsPlan.cs:3469, `TrophyEnhanced.cs:128`, `215`) | CLOSE (API): a source for the plan's billing type, and `TrophyFolder` open to who opens images (`patients.rs:643`, `734`) |
+| 13 | A popup's text changed | The archived copy keeps the end date it had; the program gives it the new one (BI/Popups.cs:310) | CLOSE (API): bind the new `DateTimeDisabled` (`popups.rs:209`) |
+| 14 | The orthodontic chart taken after a local change of user | It is the signed-in user's; the program gives it to the user changed to (F/FormOrthoChart.cs:152) | CLOSE (API): take `Openpms-Signer` in `setOrthoChartLock` (`patient_notes.rs:374`) |
+| 15 | Import of a filled sheet | Two lines in the Audit Trail: the API's for the patient, the program's for insurance and allergies | CLOSE (API): take the program's own lines in the request and write one (`patient_imports.rs:660`) |
+| 16 | Database Maintenance: `DatesNoZeros`, `TablesWithClinicNumNegative`, removal of special characters | Still written by the program, for the area's tables too | CLOSE (API): with the last areas, as they write nearly every table |
+| 17 | Provider Setup, Reassign | One call, which cannot be cancelled part way; the program stops after the patient it is at | CLOSE (program): one call for each provider picked, with Cancel between them (F/FormProviderSetup.cs:668) |
+| 18 | HL7 messages | Still written by the program; `importHl7Patient` is served. Bugs 35 and 36 go with it | CLOSE (program): with the HL7 design (`HL7/MessageParser.cs:23`, `HL7old/EcwADT.cs:10`, `EcwSIU.cs:9`) |
 
-1. `updatePopup` cannot give a popup changed from its own window a new entry date (`KeepEntryDate` of the design).
-2. The area's feature (`PatientsArea` on `/patients`) is this program's name for it; the specification has none yet.
-3. `runPatientsMaintenanceCheck` has neither `DatesNoZeros` nor `TablesWithClinicNumNegative`, which write `patient` among other tables.
-
-Closed by `682c7be`: `createPatient` names the eForm in its log line (`EFormNum`), and the client has the reads the saves need.
-
-Closed by `720d4db`: `ensurePatientImageFolder` names a chart's image folder. `updateAccountAging` stores each member's `EstBalance`; the Account module calls it when it opens, so nothing more is sent. `PatientDOBView` is asked only for changing a
-birth date the chart has, and `ArchivedPatientEdit` by `updatePatient` only for what Edit Patient changes, and not by the note's update. `savePatientEdit` checks new and changed relationships only. `setPatientNoteFamilyFinancial` takes the note's `ETag`, which the program sends: a
-note written between the read and the save is not overwritten. `moveRefAttach` takes the `ProcNum` of the list shown. `addFamily` adds the family whole or not at all.
-
-Closed by `c4193ac`: `createPatientClone` and `syncPatientClones` copy the insurance coverage too, so nothing follows them (`copyCoverageToClone` is called by neither); a clone whose coverage could not be copied is kept, and staff are told to click Synchronize.
-`logPatientFieldView` names the number as the practice's country does, so the line is the API's on every computer, a Canadian one included.
+The bugs of the design's [section 9](../specs/api-patients.md#9-bugs-found) that are fixed in the program too are no difference, nor are the owner's answers it has already (the family commands' permission and lines, the refused delete:
+[RULES-A](RULES-A.md)). Not differences either: relationships are saved with the patient, and Cancel leaves them as they were, as before; a popup keeps its entry date, as the program's own update never writes that column; the A/R Manager restricts a family without asking who is restricted already, with the same rows;
+Reassign works its list out again by the same rule; Clinics is opened with Edit Clinic, which Move Patients asks too.
 
 ## Tests
 
