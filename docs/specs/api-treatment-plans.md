@@ -1,8 +1,8 @@
 # Treatment plans onto the OpenPMS API: inventory and design (API-MIGRATE, track M-E)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
-
-Status (2026-12-22): inventory and proposed design; nothing built. Read from the program's code at `45d630055`, the specification and the service as checked out that day.
+Status (2026-12-23): built and **switched off** ([port note MA-ROUTE-TP](../port-notes/MA-ROUTE-TP.md); section 7.1 says what was built and where it differs from the design): `ApiArea.TreatmentPlans` is in no
+release, so the program works as before. The bugs of section 9 are fixed in the program, or in the API as their line says; the questions of section 10 are answered (owner, 2026-12-22): as recommended.
+Sections 1 to 4 were read from the program's code at `45d630055` (line numbers are of that day); section 5 is as the specification `720d4db` and the service `5b826db` serve it.
 Paths: `Business/` is `OpenPmsDentalBusiness/`, `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `Forms/` is `OpenPmsDental/Forms/`, `Modules/` is `OpenPmsDental/Main Modules/`.
 
 ## 1. Summary
@@ -12,7 +12,7 @@ Paths: `Business/` is `OpenPmsDentalBusiness/`, `DI/` is `OpenPmsDentalBusiness/
 - Few plain rows. Nearly every save also writes `procedurelog` (status, priority, discount) and `procmultivisit`, so this track needs M-B's procedure writes in the service first.
 - Hard: (1) `TreatPlans.AuditPlans`, which keeps the plans in step with the planned procedures **each time the module is read**; (2) signing: three signature kinds, a key over
   the plan's contents, two boxes, a PDF of the practice's own sheet; (3) Save TP, which freezes what the user sees, not what is stored.
-- The service serves the six reads, `saveTreatPlan` and `signTreatPlan`. Both differ from the program (sections 5.3 and 5.4).
+- The service serves every operation the area needs (section 5.1); what they still do differently from the program is in section 7.1.
 - Order: the audit; Edit Treatment Plan (it shares `make_source_active`'s steps); priorities and the note; saved plan and row edits; Save TP; signing; then the four saves shared
   with M-B (discount, Update Fees, Add Procs, Delete); then the maintenance checks.
 - The program sends **no refresh signal** for any plan write today, and writes no log line for any change of an active or inactive plan.
@@ -317,28 +317,25 @@ procedure of a multi-visit group (the program deletes it and mends the group), a
 
 | Operation | State | Notes |
 |---|---|---|
-| `listTreatPlans`, `getTreatPlan`, `listProcTPs`, `getProcTP`, `listTreatPlanAttaches`, `getTreatPlanAttach` | served | Enough for ETags. For the reads' move add computed `DateTDeclined`, `TreatPlanNumChosen` to `TreatPlan` |
-| `saveTreatPlan` | served, not enough | 5.3 |
-| `signTreatPlan` | served, not enough | 5.4 |
-| `createTreatPlan` | specified, not served | S2. Needs `ProcNums`, `MakeActive`; `TPType` as sent. Permission: 5.2 |
-| `updateTreatPlan` | specified, not served | S6, S10. Needs `ClearSignatures`. Permission and signed rule: 5.2 |
-| `deleteTreatPlan` | specified, not served | S3, S7. 409 for an Active plan: "Cannot delete active treatment plan."; for a saved plan that is signed, by the patient or the practice: "Clear the signature first." |
-| `updateProcTP`, `deleteProcTP` | specified, not served | S8 |
+| `listTreatPlans`, `getTreatPlan`, `listProcTPs`, `getProcTP`, `listTreatPlanAttaches`, `getTreatPlanAttach` | served | `TreatPlan` has `DateTDeclined` and `TreatPlanNumChosen` |
+| `saveTreatPlan` | served, with `Rows` | 5.3 |
+| `signTreatPlan` | served, with both boxes | 5.4 |
+| `createTreatPlan` | served | S2, with `ProcNums` and `MakeActive` |
+| `updateTreatPlan` | served | S6, S10, with `ClearSignatures` |
+| `deleteTreatPlan` | served | S3, S7. 409 for an Active plan: "Cannot delete active treatment plan."; for a saved plan that is signed, by the patient or the practice: "Clear the signature first." |
+| `updateProcTP`, `deleteProcTP` | served | S8 |
 | `createProcTP`, `createTreatPlanAttach`, `updateTreatPlanAttach`, `deleteTreatPlanAttach` | specified, not served | Not needed by the program; see below |
-| `synchronizeTreatPlans` | **missing** | S1 |
-| `saveTreatPlanEdit` | **missing** | S2 |
-| `setTreatPlanPriorities` | **missing** | S9 |
-| `setProcedureDiscounts` | **missing** | S11, with M-B |
-| `updateTreatPlanFees` | **missing** | S12, with M-B |
-| `addTreatPlanProcedures` | **missing** | S13, with M-B |
-| `deleteTreatPlanProcedures` | **missing** | S14, with M-B |
-| `replaceTreatPlanNotes` | **missing** | S15 |
-| `runTreatPlanMaintenance` | **missing** | T19, T20, A7 to A9, in the form of `runEmailMaintenance` |
+| `synchronizeTreatPlans` | served, without `SetType` | S1 |
+| `saveTreatPlanEdit` | served | S2 |
+| `setTreatPlanPriorities` | served | S9 |
+| `discountProcedures`, `updateTreatPlanFees`, `createProcedures`, `deleteProcedures` | served | S11 to S14: the procedures area's operations, which [MA-ROUTE-PROC](../port-notes/MA-ROUTE-PROC.md) calls |
+| `replaceTreatPlanNotes` | served | S15 |
+| `runTreatPlansMaintenanceCheck` | served | T19, T20, A7 to A9 |
 
 The four row operations the program does not need would put the plans out of step if served one row at a time: serve them only when another client asks, each ending with the
 audit.
 
-Requests and answers of the missing ones. All are `POST` with `Idempotency-Key` and hold the patient's lock; 422 and 409 answer in the program's words above.
+Requests and answers as they were designed; the specification has them as served (the four of the procedures under their own names above, the checks under `/treatplans/MaintenanceCheck`). All are `POST` with `Idempotency-Key` and hold the patient's lock; 422 and 409 answer in the program's words above.
 
 - **`synchronizeTreatPlans`**, `/treatplans/Synchronize`: `{PatNum, SetType: false}`. Runs section 3.4; `SetType` runs `UpdateTreatmentPlanType` first (until M-F's saves do it
   themselves). Answers `{Changed, ActiveTreatPlanNum, UnassignedTreatPlanNum}`. Permission `TPModule` or `ChartModule`. It is called at every module opening, so when nothing is
@@ -362,7 +359,9 @@ Requests and answers of the missing ones. All are `POST` with `Idempotency-Key` 
   rows has heading `MISSING TREATMENT PLAN`, note `This treatment plan was created by Database Maintenence because of orphaned proctps.` (spelt so), status Saved, no date, the
   old key.
 
-### 5.2 Where the specification or the service differs from the program
+### 5.2 Where the specification or the service differed from the program
+
+Read on 2026-12-22, before the operations were built. The service now does what the program's column says; what is left is in section 7.1.
 
 | Point | Specification or service | Program (right) |
 |---|---|---|
@@ -386,7 +385,9 @@ What the program copies (`Modules/ControlTreat.cs:2240-2296`, `DI/TreatPlans.cs:
 - There is no permission check, no log line and no PDF. With eCW's tight or full mode, duplicate procedures on its appointment are refused before, and an HL7 message with a PDF
   follows; both stay the program's.
 
-| Point | Service today | Program |
+The service's column is as it was before `Rows`; without them it now does these as the program does.
+
+| Point | Service before | Program |
 |---|---|---|
 | Amounts | the stored estimates, always with maximums and deductibles | the screen's: "Use Ins Max and Deduct" off takes `BaseEst` and drops the estimate notes; the date picker may show another day |
 | Rounding to the cent | `estimates::round2`: a tie goes to the even cent | half away from zero (section 2): 61.725 is saved 61.73, not 61.72 |
@@ -405,9 +406,9 @@ table fixed there too, because a patient reads those plans beside the program's.
 ### 5.4 `signTreatPlan` against Sign TP
 
 The service's key, hash and encryption (`crates/core/src/tpsig.rs`) are the program's, golden values included. Its amounts format the exact double; since stored amounts are whole
-cents the text is the same. The differences:
+cents the text is the same. The differences before it was built out; it now does what the third column says, but for the points of section 7.1:
 
-| Point | Service today | Needed |
+| Point | Service before | Needed |
 |---|---|---|
 | Declined plan | signs it | refuse: 409 `declined`, in the program's words |
 | Signature kinds | drawn only | also **electronic** (`Digital: true`; the API makes section 3.6's text from the signer) and **Topaz** (below) |
@@ -430,8 +431,8 @@ and `document` rows; `DocNum`; the log; signal and events. A copy that cannot be
 offers "recreate" next time as today. The program draws the sheet with the new signature **before** the call: it has the signature in memory and the sheet prints only the day, so
 one call is enough.
 
-**Not part of the program's signing:** declining the other options and making the source plan Active. The API does them only in `signPatientMeTreatmentPlan`. Question 1 asks
-whether the desk should too.
+**The patient's choice** (question 1, answered yes): a patient's new signature declines the other open options and makes the source plan Active in `signTreatPlan` itself, so also at the desk. What of it could
+not be done is in `ChoiceProblem` of a 200: the plan is signed, the program shows the text and never asks for the signature again.
 
 ## 6. Generic or by hand
 
@@ -496,6 +497,44 @@ behaviour. **The audit sends no signal**: the refresh it causes would run the au
 **Estimates.** Computed and written by the API already: `ClaimEstimatesRouted.SaveTreatPlanEstimatesShown` calls `recomputeClaimEstimates` for the Active plan dated today, in the
 plan's order (`Cumulative`, `History`; a scheduled procedure as of its appointment). Inactive plans and other dates are shown, never stored. This area adds no estimate write;
 that call must stay **after** the audit.
+
+### 7.1 As built, switched off (MA-ROUTE-TP, 2026-12-23)
+
+The code is in `OpenPmsDentalBusiness/Api/TreatPlans`; every table, save, method and test is in the [port note](../port-notes/MA-ROUTE-TP.md). Different from the design above:
+
+- **The audit** never throws. When it fails, the list of plans says so in its title ("not up to date, changes are not available now") and the module shows the plans as they are stored.
+- **`UpdateTreatmentPlanType`** calls `updateTreatPlan` for each plan of the other type, since `synchronizeTreatPlans` has no `SetType`.
+- **`FormTreatPlanCurEdit`, `FormTreatPlanEdit`, `FormProcTPEdit` and `FormTPsign`** keep their direct code; the routed save is one call beside it.
+- **A computer with a decimal comma**: signatures of the API are bound to amounts with a point. `TreatPlanSigning.FillSignature` tries the computer's own form first, then the API's; it is used wherever a plan's signature is
+  shown or printed, also with the area off, since the website and the tablet sign that way already.
+- **What someone else changed**: a save compares only what it writes, and the signatures, with what its window read. The plan's procedures are saved as a whole list, as before: one that was put on the plan elsewhere meanwhile
+  comes off.
+
+**Save TP, field by field** (`TreatPlans.CreateArchivedTreatPlan` against `rows_shown` and `treatplans::save` of the service):
+
+| Column | The program | The API |
+|---|---|---|
+| `Heading` | as typed | **without the spaces at its ends** |
+| `DateTP`, `SecDateEntry` | today, by the workstation; by the database | today, by the practice's clock on the server |
+| `Note`, `TPType` | the plan's, as the module shows it | the plan's, as stored now (the note box is saved before) |
+| `ResponsParty` | the patient's, as the module read it | the patient's, as stored now |
+| `UserNumPresenter`, `SecUserNumEntry` | the user | the same |
+| rows | the selected ones in the grid's order, `ItemOrder` from 0, subtotals left out | the same; at most 1,000, each procedure once |
+| `ProcNumOrig`, `ProcCode`, `ToothNumTP` | of the procedure as it is now | the same |
+| `Surf` | the same, a lingual Class V as `L5` | the same but for a **lingual Class V, which shows as the other lingual surfaces** until the service reads `proclingualclassv` |
+| `Priority` | of the plan's link, read just before; 0 when it is gone | the same, read in the save |
+| `Descript`, `Prognosis`, `Dx`, `ProcAbbr` | as shown, cut at the column's length | the same; **a `ProcAbbr` over 50 characters is refused** (the code's own is no longer) |
+| `FeeAmt`, `PriInsAmt`, `SecInsAmt`, `Discount`, `PatAmt`, `FeeAllowed`, `TaxAmt`, `CatPercUCR` | as shown, stored to the cent, half away from zero | the same |
+| `ProvNum`, `DateTP`, `ClinicNum` | as shown | the same |
+| a procedure **deleted** since the module was read | saved | refused, and the module is read again |
+
+**Gaps** (for the API's session; each is also in the port note's list): the electronic signature's time is that of the save, not of the click, and the PDF, drawn before, has the click's; the sheet that decides which box may sign
+electronically is the patient's clinic's, while the program shows the sheet of the clinic it works in; a plan whose typed name alone changed keeps its old copy; clearing one of two signatures files a new copy; a signature of a
+pad that this computer can read cannot follow a changed typed name; the plan "Unassigned" and the program's own headings are known in English only; reading a plan needs `TPModule`, also for a user of the Chart alone.
+
+**To be tried against the real service before the area is switched on** (the tests' stand-in seals as the service's source does, but it is not the service): a signature of a Topaz pad stored through the API and opened by the
+pad's software; an electronic signature shown by the program's box; a plan signed on the website, opened in Sign TP and signed by the practice with a typed name; the PDF in the patient's images; and Save TP of one plan by the
+program and by the API, compared column by column.
 
 ## 8. Ties to other areas
 

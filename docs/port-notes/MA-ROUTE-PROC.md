@@ -38,7 +38,7 @@ Neither suite has a database, so a writer that still wrote directly would fail.
 
 ## What is not routed
 
-The list, with what each one waits for, is in the design ([7.1](../specs/api-procedures.md#71-as-built-switched-off-ma-route-proc-2026-12-22)): the appointments windows' own procedures, the treatment plans' audit, Global Update Fees,
+The list, with what each one waits for, is in the design ([7.1](../specs/api-procedures.md#71-as-built-switched-off-ma-route-proc-2026-12-22)): the appointments windows' own procedures, the treatment plans' audit (now [MA-ROUTE-TP](MA-ROUTE-TP.md)), Global Update Fees,
 Database Maintenance, Canada's lab fees, screenings, HL7 `PR1`, insurance history, the income transfer's own procedure, a manual repeating charge. The same section lists what the operations cannot carry yet.
 
 ## What is the same, and what is not
