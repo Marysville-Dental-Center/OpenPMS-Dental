@@ -12,6 +12,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using SparksToothChart;
 using WpfControls.UI;
 
@@ -723,8 +724,7 @@ namespace OpenPmsDental
 			}
 			_isSaving=true;
 			try {
-				if(!IsAlteredByAnother(perioExam)) {
-					SaveChangedReadings(perioExam);
+				if(TrySaveChangedReadings(perioExam)) {
 					return false;
 				}
 				SaveAsNewExam(perioExam,isChartKept:false);
@@ -743,8 +743,7 @@ namespace OpenPmsDental
 			}
 			_isSaving=true;
 			try {
-				if(!IsAlteredByAnother(perioExam)) {
-					SaveChangedReadings(perioExam);
+				if(TrySaveChangedReadings(perioExam,TimeoutAutoSave)) {
 					return PerioAutoSaveResult.Saved;
 				}
 				if(!isNewExamAllowed) {
@@ -756,6 +755,43 @@ namespace OpenPmsDental
 			finally {
 				_isSaving=false;
 			}
+		}
+
+		///<summary>MA-ROUTE-CHART: the save while charting holds the window no longer than this when the OpenPMS API does not answer; it is tried again.</summary>
+		private static readonly TimeSpan TimeoutAutoSave=TimeSpan.FromSeconds(10);
+
+		///<summary>False, with nothing saved, when another user changed or deleted the exam since it was loaded.</summary>
+		private bool TrySaveChangedReadings(PerioExam perioExam,TimeSpan? timeout=null) {
+			if(!ClinicalCalls.IsOn()) {
+				if(IsAlteredByAnother(perioExam)) {
+					return false;
+				}
+				SaveChangedReadings(perioExam);
+				return true;
+			}
+			//MA-ROUTE-CHART: one request with the readings that changed; the API looks for a change of another user as it saves.
+			List<PerioMeasure> listPerioMeasures=GetChangedReadings(perioExam);
+			if(!PerioSaves.TrySaveReadings(perioExam,listPerioMeasures,timeout)) {
+				return false;
+			}
+			for(int i=0;i<listPerioMeasures.Count;i++) {
+				ListPerioMeasures.RemoveAll(x => x.PerioExamNum==perioExam.PerioExamNum && x.SequenceType==listPerioMeasures[i].SequenceType && x.IntTooth==listPerioMeasures[i].IntTooth);
+				if(listPerioMeasures[i].SequenceType!=PerioSequenceType.Mobility || listPerioMeasures[i].ToothValue!=-1) {
+					ListPerioMeasures.Add(listPerioMeasures[i]);
+				}
+			}
+			ListPerioMeasureItemsChanged=new List<PerioMeasureItem>();
+			return true;
+		}
+
+		///<summary>What the chart shows for each reading that changed since the last save, as SaveChangedReadings stores it.</summary>
+		private List<PerioMeasure> GetChangedReadings(PerioExam perioExam) {
+			List<PerioMeasure> listPerioMeasures=ListPerioMeasureItemsChanged
+				.Concat(ListPerioMeasureItemsChanged.FindAll(x => x.SeqType==PerioSequenceType.Probing).Select(x => new PerioMeasureItem(PerioSequenceType.BleedSupPlaqCalc,x.ToothNum)))
+				.Distinct().Where(x => !PerioMeasures.IsCalculatedSequence(x.SeqType) && x.SeqType!=PerioSequenceType.SkipTooth)
+				.Select(x => new PerioMeasure { PerioExamNum=perioExam.PerioExamNum,SequenceType=x.SeqType,IntTooth=x.ToothNum }).ToList();
+			listPerioMeasures.ForEach(FillWithReadingsShown);
+			return listPerioMeasures;
 		}
 
 		private static bool IsAlteredByAnother(PerioExam perioExam) {
@@ -827,10 +863,15 @@ namespace OpenPmsDental
 			List<PerioExam> listPerioExams;
 			List<PerioMeasure> listPerioMeasures;
 			try {
-				PerioExams.Insert(perioExamNew);
-				PerioMeasures.InsertMany(GetReadingsShown(perioExamNew.PerioExamNum));
-				PerioMeasures.SetSkipped(perioExamNew.PerioExamNum,GetSkippedTeeth());
-				perioExamNew=PerioExams.GetOnePerioExam(perioExamNew.PerioExamNum);//the insert sets the server's time
+				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save; sent again after a lost answer it makes no second exam
+					PerioSaves.Create(perioExam,perioExamNew,PerioSaves.KindNew,GetSkippedTeeth(),GetReadingsShown(0));
+				}
+				else {
+					PerioExams.Insert(perioExamNew);
+					PerioMeasures.InsertMany(GetReadingsShown(perioExamNew.PerioExamNum));
+					PerioMeasures.SetSkipped(perioExamNew.PerioExamNum,GetSkippedTeeth());
+					perioExamNew=PerioExams.GetOnePerioExam(perioExamNew.PerioExamNum);//the insert sets the server's time
+				}
 				if(isChartKept) {
 					listPerioExams=ListPerioExams.ToList();
 					listPerioExams[_idxExamSelected]=perioExam;
@@ -846,7 +887,9 @@ namespace OpenPmsDental
 					listPerioExams=PerioExams.Refresh(perioExam.PatNum);
 					listPerioMeasures=PerioMeasures.GetForPatient(perioExam.PatNum);
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,perioExam.PatNum,"Perio exam created");
+				if(!ClinicalCalls.IsOn()) {//else the API writes it
+					SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,perioExam.PatNum,"Perio exam created");
+				}
 			}
 			catch {
 				_perioExamNumUnfinished=perioExamNew==null ? 0 : perioExamNew.PerioExamNum;
@@ -1026,6 +1069,7 @@ namespace OpenPmsDental
 				MessageBox.Show(Lan.g(this,"Please select teeth first."));
 				return;
 			}
+			List<int> listSkippedTeethOld=_listSkippedTeeth.ToList();
 			for(int i=0;i<selectedTeeth.Count;i++){
 				if(_listSkippedTeeth.Contains((int)selectedTeeth[i])){//if the tooth was already marked skipped
 					_listSkippedTeeth.Remove((int)selectedTeeth[i]);
@@ -1034,7 +1078,10 @@ namespace OpenPmsDental
 					_listSkippedTeeth.Add((int)selectedTeeth[i]);
 				}
 			}
-			PerioMeasures.SetSkipped(perioExamNum,_listSkippedTeeth);
+			if(!ClinicalL.TrySave(() => PerioMeasures.SetSkipped(perioExamNum,_listSkippedTeeth))) {//MA-ROUTE-CHART
+				_listSkippedTeeth=listSkippedTeethOld;
+				return;
+			}
 			selectedTeeth=new ArrayList();
 			Invalidate();
 			OptionChosen?.Invoke(this,EventArgs.Empty);//SCRIBE-5b: no cell was chosen

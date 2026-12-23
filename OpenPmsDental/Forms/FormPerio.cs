@@ -14,6 +14,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDental.UI.Voice;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using SparksToothChart;
 using WpfControls.UI;
 
@@ -71,8 +72,17 @@ namespace OpenPmsDental{
 			return retVal;
 		}
 
-		///<summary>Creates a new perio chart and marks any teeth missing as necessary.</summary>
-		private void CreateNewPerioChart() {
+		///<summary>Creates a new perio chart and marks any teeth missing as necessary. kind, perioExamNumCopied (MA-ROUTE-CHART): through the OpenPMS API the exam is made with
+		///its readings in one save, which writes the security log; throws ApiException, and the exam shown stays.</summary>
+		private void CreateNewPerioChart(string kind=PerioSaves.KindNew,long perioExamNumCopied=0) {
+			if(ClinicalCalls.IsOn()) {
+				PerioExam perioExamNew=new PerioExam { PatNum=_patient.PatNum,ExamDate=FuncToday().Date,
+					ProvNum=Security.CurUser.ProvNum!=0 ? Security.CurUser.ProvNum : _patient.SecProv!=0 ? _patient.SecProv : _patient.PriProv };
+				PerioSaves.Create(this,perioExamNew,kind,GetSkippedTeeth(),perioExamNumCopied:perioExamNumCopied);
+				_perioExam=perioExamNew;
+				_perioExamNumNew=_perioExam.PerioExamNum;//SCRIBE-5b
+				return;
+			}
 			_perioExam=new PerioExam();
 			_perioExam.PatNum=_patient.PatNum;
 			_perioExam.ExamDate=FuncToday().Date;
@@ -578,7 +588,10 @@ namespace OpenPmsDental{
 			//There is no OK vs Cancel. It just always saves.
 			SaveNote();//When no Exam is selected or ExamList is empty we don't want to save ExamNotes.
 			if(gridODExam.GetSelectedIndex()!=-1){
-				SaveExamShown();
+				if(!ClinicalL.TrySave(SaveExamShown) && !ClinicalL.IsClosedUnsaved()) {//MA-ROUTE-CHART: refused, or the API is away: the readings stay on the screen
+					e.Cancel=true;
+					return;
+				}
 			}
 			_voiceController?.Dispose();
 			if(_isLocalDefsChanged){
@@ -940,7 +953,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.PerioEdit,MiscData.GetNowDateTime())){
 				return;
 			}
-			AddExam();
+			ClinicalL.TrySave(AddExam);
 		}
 
 		///<summary>What Add does, once the permission is there.</summary>
@@ -952,7 +965,9 @@ namespace OpenPmsDental{
 			RefreshListExams();
 			gridODExam.SetSelected(gridODExam.ListGridRows.Count-1,true);
 			FillGrid();
-			SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,_patient.PatNum,"Perio exam created");
+			if(!ClinicalCalls.IsOn()) {//else the API writes it
+				SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,_patient.PatNum,"Perio exam created");
+			}
 		}
 
 		private void butBleed_Click(object sender, System.EventArgs e) {
@@ -1077,6 +1092,18 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"A copy will be made of the previous exam.  Continue?")){
 				return;
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the exam and its copied readings are one save
+				if(!ClinicalL.TrySave(() => {
+					SaveExamShown();
+					CreateNewPerioChart(PerioSaves.KindCopy,contrPerio.ListPerioExams[contrPerio.ListPerioExams.Count-1].PerioExamNum);
+				})) {
+					return;
+				}
+				RefreshListExams();
+				gridODExam.SetSelected(contrPerio.ListPerioExams.Count-1,true);//select the exam that was just inserted.
+				FillGrid();
+				return;
+			}
 			SaveExamShown();
 			CreateNewPerioChart();
 			//get meaures from last exam
@@ -1105,6 +1132,21 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"You have not set up a default exam. Please click Setup to set up a default exam.");
 				return;
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the exam and its depths are one save
+				if(!ClinicalL.TrySave(() => {
+					if(gridODExam.GetSelectedIndex()!=-1) {
+						SaveExamShown();
+					}
+					CreateNewPerioChart(PerioSaves.KindDefault);
+				})) {
+					return;
+				}
+				RefreshListExams();
+				gridODExam.SetSelected(gridODExam.ListGridRows.Count-1,true);
+				FillGrid();
+				FormPerio_ChangeTitle();
+				return;
+			}
 			if(gridODExam.GetSelectedIndex()!=-1){
 				SaveExamShown();
 			}
@@ -1129,7 +1171,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			int selectedIndex=gridODExam.GetSelectedIndex();
-			PerioExams.Delete(_perioExam);
+			if(!ClinicalL.TrySave(() => PerioExams.Delete(_perioExam))) {
+				return;
+			}
 			RefreshListExams();
 			if(selectedIndex < gridODExam.ListGridRows.Count) {
 				gridODExam.SetSelected(selectedIndex,true);
@@ -1141,7 +1185,9 @@ namespace OpenPmsDental{
 			if(gridODExam.ListGridRows.Count==0) {
 				textExamNotes.Text="";
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,_patient.PatNum,"Perio exam deleted");
+			if(!ClinicalCalls.IsOn()) {//else the API writes it
+				SecurityLogs.MakeLogEntry(EnumPermType.PerioEdit,_patient.PatNum,"Perio exam deleted");
+			}
 		}
 
 		//		private void butEditNotes_Click(object sender,EventArgs e) {
@@ -1178,7 +1224,9 @@ namespace OpenPmsDental{
 				DataValid.SetInvalid(InvalidType.Defs,InvalidType.Prefs);
 			}
 			//if(listExams.SelectedIndex!=-1) {
-			SaveExamShown();
+			if(!ClinicalL.TrySave(SaveExamShown)) {
+				return;
+			}
 			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);//refresh instead
 			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
 			FillGrid();
@@ -1292,7 +1340,9 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Please select an exam first."));
 				return;
 			}
-			SaveExamShown();
+			if(!ClinicalL.TrySave(SaveExamShown)) {
+				return;
+			}
 			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);
 			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
 			List<ColRow> listColRowsOriginal=new List<ColRow>(contrPerio.ListColRowsSelected);//Preserve the currently selected ColRow so it can be set after Save is completed.
@@ -1490,7 +1540,9 @@ namespace OpenPmsDental{
 			if(gridODExam.GetSelectedIndex()==-1) {
 				return;
 			}
-			SaveExamShown();
+			if(!ClinicalL.TrySave(SaveExamShown)) {
+				return;
+			}
 			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);
 			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
 			FillGrid();
@@ -1525,7 +1577,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Only continues if clicked on other than current exam
-			SaveExamShown();
+			if(!ClinicalL.TrySave(SaveExamShown)) {
+				gridODExam.SetSelected(contrPerio.IdxExamSelected,true);//its readings are still on the screen
+				return;
+			}
 			//no need to RefreshListExams because it has not changed, or SaveExamShown did
 			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);//refresh instead
 			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
@@ -1542,7 +1597,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			//a PerioExam.Cur will always have been set through mousedown(or similar),then FillGrid
-			SaveExamShown();
+			if(!ClinicalL.TrySave(SaveExamShown)) {
+				return;
+			}
 			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);//list will not change
 			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
 			using FormPerioEdit formPerioEdit=new FormPerioEdit();
@@ -1864,13 +1921,17 @@ namespace OpenPmsDental{
 				this.BeginInvoke(() => _voiceController?.StartListening());//Invoking because recognition events will run when the main thread is free.
 			}
 			bool isRadioRightChecked=radioRight.Checked;
-			SaveExamShown();
+			if(!ClinicalL.TrySave(SaveExamShown)) {
+				return false;
+			}
 			int selectedExam=contrPerio.IdxExamSelected;
 			List<int> listSkippedTeeth=contrPerio.GetSkippedTeeth();//int 1-32, of the exam shown
 			if(!listSkippedTeeth.Contains(toothNum)) {
 				listSkippedTeeth.Add(toothNum);
 			}
-			PerioMeasures.SetSkipped(_perioExam.PerioExamNum,listSkippedTeeth);
+			if(!ClinicalL.TrySave(() => PerioMeasures.SetSkipped(_perioExam.PerioExamNum,listSkippedTeeth))) {
+				return false;
+			}
 			RefreshListExams();
 			gridODExam.SetSelected(selectedExam,true);
 			FillGrid();

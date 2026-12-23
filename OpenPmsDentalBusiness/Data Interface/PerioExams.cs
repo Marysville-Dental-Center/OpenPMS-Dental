@@ -7,6 +7,7 @@ using System.Drawing.Printing;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 
@@ -55,6 +56,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),Cur);
 				return;
 			}
+			ClinicalCalls.CheckDirect("PerioExams.Update");
 			Crud.PerioExamCrud.Update(Cur);
 		}
 
@@ -62,6 +64,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool Update(PerioExam perioExam,PerioExam perioExamOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),perioExam,perioExamOld);
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return PerioSaves.Update(perioExam,perioExamOld);
 			}
 			return Crud.PerioExamCrud.Update(perioExam,perioExamOld);
 		}
@@ -72,6 +77,7 @@ namespace OpenPmsDentalBusiness{
 				Cur.PerioExamNum=Meth.GetLong(MethodBase.GetCurrentMethod(),Cur);
 				return Cur.PerioExamNum;
 			}
+			ClinicalCalls.CheckDirect("PerioExams.Insert");//routed, an exam is made with its teeth and readings (PerioSaves.Create)
 			return Crud.PerioExamCrud.Insert(Cur);
 		}
 
@@ -145,6 +151,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(PerioExam Cur){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),Cur);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: with its readings
+				HealthSaves.DeleteRow<PerioExam>(Cur.PerioExamNum);
 				return;
 			}
 			string command= "DELETE from perioexam WHERE PerioExamNum = '"+Cur.PerioExamNum.ToString()+"'";

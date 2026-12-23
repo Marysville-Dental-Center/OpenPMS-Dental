@@ -31,6 +31,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),perioMeasure);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("PerioMeasures.Update");
 			Crud.PerioMeasureCrud.Update(perioMeasure);
 			//3-10-10 A bug that only lasted for a few weeks has resulted in a number of duplicate entries for each tooth.
 			//So we need to clean up duplicates as we go.  Might put in db maint later.
@@ -51,6 +52,7 @@ namespace OpenPmsDentalBusiness{
 				perioMeasure.PerioMeasureNum=Meth.GetLong(MethodBase.GetCurrentMethod(),perioMeasure);
 				return perioMeasure.PerioMeasureNum;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("PerioMeasures.Insert");
 			return Crud.PerioMeasureCrud.Insert(perioMeasure);
 		}
 
@@ -61,6 +63,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPerioMeasures);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("PerioMeasures.InsertMany");
 			Crud.PerioMeasureCrud.InsertMany(listPerioMeasures);
 		}
 
@@ -70,6 +73,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),perioMeasure);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("PerioMeasures.Delete");
 			string command= "DELETE from periomeasure WHERE PerioMeasureNum = '"
 				+perioMeasure.PerioMeasureNum.ToString()+"'";
 			Db.NonQ(command);
@@ -81,6 +85,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listPerioMeasuresNew,listPerioMeasuresOld);
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("PerioMeasures.Sync");
 			return Crud.PerioMeasureCrud.Sync(listPerioMeasuresNew,listPerioMeasuresOld);
 		}
 
@@ -90,6 +95,10 @@ namespace OpenPmsDentalBusiness{
 		public static void SetSkipped(long perioExamNum,List<int> listSkippedTeeth) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),perioExamNum,listSkippedTeeth);
+				return;
+			}
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				Api.Clinical.PerioSaves.SetSkipped(perioExamNum,listSkippedTeeth);
 				return;
 			}
 			string command="SELECT * FROM periomeasure WHERE PerioExamNum = "+POut.Long(perioExamNum)

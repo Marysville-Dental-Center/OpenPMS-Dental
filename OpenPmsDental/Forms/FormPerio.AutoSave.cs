@@ -120,7 +120,8 @@ namespace OpenPmsDental {
 			}
 			PerioExam perioExamOld=_perioExam.Copy();
 			_perioExam.Note=textExamNotes.Text;
-			return PerioExams.Update(_perioExam,perioExamOld);
+			bool isChanged=false;
+			return ClinicalL.TrySave(() => isChanged=PerioExams.Update(_perioExam,perioExamOld),_perioExam,perioExamOld) && isChanged;//MA-ROUTE-CHART: refused, the note stays in its box
 		}
 	}
 }

@@ -56,7 +56,9 @@ namespace OpenPmsDental{
 			if(listProv.SelectedIndex!=-1) {
 				PerioExamCur.ProvNum=_listProviders[listProv.SelectedIndex].ProvNum;
 			}
-			PerioExams.Update(PerioExamCur,perioExamOld);
+			if(!ClinicalL.TrySave(() => PerioExams.Update(PerioExamCur,perioExamOld),PerioExamCur,perioExamOld)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
