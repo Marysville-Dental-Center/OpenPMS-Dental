@@ -100,4 +100,9 @@ What is written directly beside the API's part, always after it. None is live: t
 
 ## Tests
 
-@@TESTS@@
+New: `PatientsRouteTests` (19) and `PatientEditRouteTests` (19) in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types; `PatientSavesDbTests.Direct` (6, `BAUDITTests`): the saves that left
+their windows, with the area off, on a scratch database. The windows themselves were built and their source rules checked; none was driven against the stand-in. `Refresh`'s and the orthodontic timer's routed branches have no test of their own.
+
+Gate of 2026-12-23, a full build with analyzers and 44 suites: 6,922 tests, 6,737 passed, 183 skipped (galleries, devices), 2 failed. Both were M2APPTTests that look for `Patients.Update(` in the Appointments module's source, for the order of its
+writes; they now look for `PatientL.SaveStatusOfAppointment(`, in the same places, and the suite passes (94 of 94). Among them: `OpenPmsApiTests` 1,842 passed, 24 skipped of 1,866; `ProjectFileTests` 171, 1 skipped of 172
+(`DirectWriters.tsv` is unchanged); `NoHqTests` 147; `FormatParityTests` 21; `UiRefreshTests` 476, 119 skipped of 595; `BAUDITTests` 85; `MiddleTierMockTests` 152. Not run: `WindowChecksTests`, and `-Mode Full`.

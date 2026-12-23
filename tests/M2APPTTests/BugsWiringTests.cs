@@ -48,7 +48,7 @@ namespace M2APPTTests {
 			string method=ControlAppt("MoveAppointment");
 			//RULES-A: double booking is checked once the provider the appointment gets is known.
 			AssertInOrder(method,"IsDialogOK","CheckApptProvidersTermDates(","if(IsDoubleBooked(appointmentDropped)) {","ShowAppointmentBlockoutMessage(","TryAdjustAppointmentOp(","CheckFrequency(",
-				"IsSpecialtyMismatchAllowed(","AppointmentL.BreakApptHelper(appointmentToBreak,","Patients.Update(","MoveValidatedAppointment(");
+				"IsSpecialtyMismatchAllowed(","AppointmentL.BreakApptHelper(appointmentToBreak,","PatientL.SaveStatusOfAppointment(","MoveValidatedAppointment(");
 			int indexFirstWrite=method.IndexOf("AppointmentL.BreakApptHelper(",StringComparison.Ordinal);
 			int indexMove=method.IndexOf("MoveValidatedAppointment(",StringComparison.Ordinal);
 			Assert.IsFalse(method.Substring(indexFirstWrite,indexMove-indexFirstWrite).Contains("return"),"nothing refuses the move after the first write");
@@ -57,7 +57,7 @@ namespace M2APPTTests {
 		[TestMethod]
 		public void DropFromThePinboard_ChangesThePatientOnlyWhenNothingCanRefuseIt() {
 			AssertInOrder(ControlAppt("pinBoard_ApptMovedFromPinboard"),"CheckApptProvidersTermDates(","IsDoubleBooked(","TryAdjustAppointmentOp(","CheckFrequency(",
-				"IsSpecialtyMismatchAllowed(","Patients.Update(","Appointments.SchedulePlannedApt(","Appointments.Update(","Procedures.SetDateFirstVisit(");
+				"IsSpecialtyMismatchAllowed(","PatientL.SaveStatusOfAppointment(","Appointments.SchedulePlannedApt(","Appointments.Update(","Procedures.SetDateFirstVisit(");
 		}
 
 		///<summary>RULES-A (docs/specs/inventory-answers.md, A2).</summary>
