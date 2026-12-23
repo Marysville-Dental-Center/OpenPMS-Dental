@@ -3730,6 +3730,9 @@ Asked as cards after the inventories of the ledger ([api-ledger.md](../specs/api
 - **Who may do it:** **"Open, but logged"**: saved cards, repeating charges and installment plans stay open to whoever has the Account module, and each change is logged; Delete Pending, and settling a card
   transaction in doubt, need Payment Create.
 - **Card tokens in older Audit Trail lines**, and patients' names in payment and card lines: **"Remove the tokens only"**. Names stay: records of what happened stay as written.
+- **The token in X-Web's answer to a card's deletion**, of a card that is gone: **"Yes, remove"**, with the same step.
+- **The void of a payment that is linked to the program's own accounting** gets the opposite accounting entry, in the same accounts, on the day of the void; when that day is locked, staff are told to enter it by
+  hand: **"Yes, make it"**.
 - **Every change of a time card** is logged, old and new times and by whom, and Clear Manual leaves a line: **"Yes, log every change"**.
 - **The accounting lock** also refuses a deposit or payment that would make or change an accounting transaction in the locked time: **"Yes, refuse it"**.
 - **Permissions, two at once: "Yes, both"**: the pay period's note needs the same right as the card's rows; reconciles, the chart of accounts and the accounting setup need Accounting Edit.
