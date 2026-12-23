@@ -3697,6 +3697,13 @@ Asked as cards after the inventories of chart and clinical, images and forms, an
 - **Images in Dropbox or on an SFTP server**, asked whether that should keep working although the API cannot reach them: **"Have API integrate with Dropbox and SFTP"**.
 - **Central Manager's patient transfer** between offices, which cannot be finished in the receiving program: **"redesign it and make it fully functional"**.
 
+## Social Security numbers already in the Audit Trail (2026-12-22)
+
+Importing a patient form, in Open Dental and in this program up to 0.5.3, wrote the old and the new Social Security number into the Audit Trail, where everyone who may see it can read them. The program no
+longer does. Asked what should happen to the lines already stored: **"Remove the numbers"**. So the next update changes each of them, once, to say only "SSN changed", with its date, user and patient; it cannot be
+undone except from a backup. This is a one-time change of rows of Open Dental's own table, decided by the owner; the rule that the program does not change such rows stays
+([AUDIT-SSN](../port-notes/AUDIT-SSN.md), fork step 2026122220).
+
 ## The new wiki: first answers (2026-12-22)
 
 - **What is in it:** **"How-to pages and policies, Office files, Licenses and contracts"** (the last with an expiry date and a reminder). Patient documents were offered and not chosen: they stay in the Imaging

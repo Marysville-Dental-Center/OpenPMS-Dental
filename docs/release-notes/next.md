@@ -139,8 +139,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-PATIENTS.md))
 
-- **Importing a form no longer writes the Social Security number into the Audit Trail.** The import window wrote the old and the new number; the line now says only that it changed. Lines written before stay in the
-  Audit Trail, which staff with the Audit Trail permission can read.
+- **Social Security numbers out of the Audit Trail.** Importing a patient form wrote the old and the new number there. It no longer does: the line now says only "SSN changed". The update also changes the lines already
+  stored, once; the date, the user, the patient and the rest of each entry stay. That cannot be undone except from a backup. Copies kept elsewhere are not changed: backups, and an archive database made when old data
+  was removed or archived (step 2026122220, [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
 - Moving a guarantor to their own family no longer erases the family's notes.
 - Provider setup, Reassign: a patient who already has the provider they saw most is no longer moved to the one they saw second most.
 - Provider setup, Reassign: of providers a patient saw equally often, their present one stays.

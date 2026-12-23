@@ -145,7 +145,19 @@ namespace AdoptionValidation {
 			("ReplicationWriteReadDelayMS","250"),
 		};
 
+		///<summary>Audit trail entries as Open Dental's form import window wrote them (EnumPermType.SheetEdit), with synthetic Social Security numbers: the
+		///first two hold one, which fork step 2026122220 removes; the third holds none and stays. Every one has a hash row, as Open Dental wrote it.</summary>
+		public static readonly string[] ArrayAuditImportTexts={
+			"synthetic imported Pat Sampleton. The following fields were changed: \r\nLName changed from 'Sample' to 'Sampleton'\r\nSSN changed from '000-12-3456' to '000654321'\r\n"
+				+"City changed from '' to 'Exampleville'\r\n",
+			"synthetic imported Lee Sampleton. The following fields were changed: \r\nSSN changed from '' to '000 98\r\n/7'654'\r\n",
+			"synthetic imported Kim Sampleton. The following fields were changed: \r\nCity changed from '' to 'Exampleville'\r\n",
+		};
+		///<summary>How many of ArrayAuditImportTexts hold a Social Security number.</summary>
+		public const int CountAuditSsn=2;
+
 		public class Summary {
+			public int AuditImportRows;
 			public int UpdateFileRows;
 			public int OtherDocumentMiscRows;
 			public List<string> ListHqPrefs=new List<string>();
@@ -184,7 +196,8 @@ namespace AdoptionValidation {
 					+"the discontinued DXC Patient Credit Score program link (ProgramNum "+DxcProgramNum+") enabled with "+DxcButtons+" toolbar buttons, which the "
 					+"B-SHELL step disables and deletes, and "+OtherButtons+" XVWeb toolbar button it keeps; the Trojan Express Collect program link (ProgramNum "
 					+TrojanProgramNum+") disabled, with "+TrojanProperties+" properties and its Account module button (ToolButItemNum "+TrojanButtonNum+"), as Open "
-					+"Dental's 19.2.29 conversion left it, of which the P262-LINKS step deletes the button only.";
+					+"Dental's 19.2.29 conversion left it, of which the P262-LINKS step deletes the button only; "+AuditImportRows+" audit trail entries of imported forms "
+					+"with their hash rows, "+CountAuditSsn+" of them with a synthetic Social Security number, which step 2026122220 removes.";
 			}
 		}
 
@@ -248,6 +261,15 @@ namespace AdoptionValidation {
 					["DateTimeUpdated"]=new DateTime(2025,1,15).AddDays(120*i).AddHours(19),["ProgramVersion"]=arrayVersions[i],["Signature"]="" });
 			}
 			summary.UpdateHistoryRows=arrayVersions.Length;
+			//The audit trail entries of imported forms.
+			foreach(string logText in ArrayAuditImportTexts) {
+				long securityLogNum=sink.NextId("securitylog");
+				sink.Insert("securitylog",new Row { ["SecurityLogNum"]=securityLogNum,["PermType"]=AuditSsnPlan.PERM_SHEET_EDIT,["UserNum"]=1,
+					["LogDateTime"]=new DateTime(2026,5,4,9,30,0),["LogText"]=logText,["PatNum"]=1,["CompName"]="SYNTHETIC" });
+				sink.Insert("securityloghash",new Row { ["SecurityLogHashNum"]=sink.NextId("securityloghash"),["SecurityLogNum"]=securityLogNum,
+					["LogHash"]="c3ludGhldGlj" });
+				summary.AuditImportRows++;
+			}
 			//A bridge with a password Open Dental encrypted, and a clearinghouse password in Open Dental's concealed form.
 			long programNum=sink.NextId("program");
 			sink.Insert("program",new Row { ["ProgramNum"]=programNum,["ProgName"]=PROGRAM_NAME,["ProgDesc"]="Synthetic imaging bridge",["Enabled"]=1 });

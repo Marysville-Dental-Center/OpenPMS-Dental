@@ -834,7 +834,7 @@ Found while fixing:
 36. `HL7/MessageParser.cs:657` and `:2131`: the line of a changed primary provider is worded after the change, so it names the new provider twice.
     **Fixed in the API**, not in the program: from the provider before to the new one.
 37. `F/FormSheetImport.cs:3590`: the import window's line in the Audit Trail quoted every changed field as its grid shows it, the old and the new Social Security number too.
-    **Fixed**: `SSN changed`, as the automatic import and Edit Patient do (`PatientFormsList.GetImportLogLine`). The API: the same. The rows written before stay as they are until the owner decides.
+    **Fixed**: `SSN changed`, as the automatic import and Edit Patient do (`PatientFormsList.GetImportLogLine`). The API: the same. The rows written before are changed to the same words, once, by fork step 2026122220 (owner, 2026-12-22: "Remove the numbers"; [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
 38. `DI/DatabaseMaintenances.cs:6637`: `PatientInvalidSuperFamilyHead` takes from the number fixed every patient who joins, among them those who had the invalid head, so it can report 0 fixed and then writes no `dbmlog` rows.
     **Fixed in the API** (`runPatientsMaintenanceCheck`), not in the program: each patient is counted once, and the log rows are written whenever something was changed.
 

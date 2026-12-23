@@ -21,8 +21,10 @@ namespace AdoptionValidation {
 	///  migration-preview lists), set DataBaseVersion and ProgramVersion to the sentinel, and blank preferences that held an address of Open Dental's
 	///  servers; no other row may change, and no row may go;
 	///- documentmisc: delete Open Dental's UpdateFiles and UpdateFilesSegment rows, and nothing else;
-	///- securitylog: add adoption's entry; no existing row may change or go;
-	///- securityloghash: nothing (the program no longer writes the security log's hash, SECLOGHASH);
+	///- securitylog: add adoption's entry; an existing entry of an imported form that holds a Social Security number has exactly the text fork step
+	///  2026122220 makes of the original's (AuditSsnPlan), its other columns as they were; no other row may change, and none may go;
+	///- securityloghash: exactly the hashes of those entries are gone; no other row may change, be added or go (the program no longer writes the
+	///  security log's hash, SECLOGHASH);
 	///- displayreport: rename the rows that the fork migration's report rows step renames (ReportRows25_3.PlanRenames on the original's rows, what
 	///  migration-preview lists), InternalName only and only to this program's name for that report; and what the UDS+ report row step plans
 	///  (UdsPlusRowPlan): add the UDS+ row with the planned values and move the later Public Health rows down one place (ItemOrder only), or rename
@@ -69,9 +71,9 @@ namespace AdoptionValidation {
 		public static readonly string[] ArrayAddedPrefNames={ ForkVersions.PREF_FORK_ADOPTED_FROM,ForkVersions.PREF_OD_SCHEMA_COMPAT,
 			ForkVersions.PREF_FORK_SCHEMA_LEVEL,ForkVersions.PREF_FORK_PROGRAM_VERSION,ForkMigrationRunner.PrefNameApplied,ForkMigrationRunner.PrefNameInProgress };
 		///<summary>The tables allowed-differences.adoption.json may allow whole ("Kind": "*"): this check compares each row by row.
-		///SECLOGHASH: securityloghash is no longer one of them; adoption leaves it as it was, and both comparisons hold it to that.</summary>
+		///securityloghash is one of them since AUDIT-SSN: its step deletes the hashes of the entries it changes.</summary>
 		public static readonly string[] ArrayWholeTables={ "preference","documentmisc","securitylog","displayreport","grouppermission",
-			"codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE };
+			"securityloghash","codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE };
 		///<summary>Step 2026122210 sets it to 1 where Open Dental's one-time task routine never ran.</summary>
 		private const string PREF_TASK_ROUTINE="TaskAncestorsAllSetInVersion55";
 		///<summary>The start of the security log entry adoption writes.</summary>
@@ -127,6 +129,8 @@ namespace AdoptionValidation {
 			public ProgramPropertyDescPlan.Plan PlanPropertyDescs;
 			///<summary>What the OpenPMS API clearinghouse step plans for the original.</summary>
 			public OpenPmsApiClearinghousePlan.Plan PlanApiClearinghouse;
+			///<summary>The Social Security numbers the audit trail step removes, as migration-preview counts them in the original.</summary>
+			public AuditSsnPlan.Plan PlanAuditSsn;
 			///<summary>The programproperty rows the step renamed as planned (PropertyDesc only).</summary>
 			public List<long> ListProgramPropertyNumsRenamed=new List<long>();
 			///<summary>The inventory tracking steps' plan made from the original (what migration-preview lists for it).</summary>
@@ -212,6 +216,7 @@ namespace AdoptionValidation {
 			result.PlanTrojan=TrojanExpressCollectPlan.Make(db,original);
 			result.PlanPropertyDescs=ProgramPropertyDescPlan.Make(db,original);
 			result.PlanApiClearinghouse=OpenPmsApiClearinghousePlan.Make(db,original);
+			result.PlanAuditSsn=AuditSsnPlan.Make(db,original);
 			result.PlanMaintGrants=MaintenanceGrantPlan.Make(db,original);
 			result.PlanImageAdjustGrants=ImageAdjustGrantPlan.Make(db,original);
 			result.PlanApiPermGrants=ApiPermissionGrantPlan.Make(db,original);
@@ -359,8 +364,17 @@ namespace AdoptionValidation {
 		///<summary>Returns the SecurityLogNum of every row the copy has and the original does not.</summary>
 		private static List<long> CheckSecurityLog(Db db,string original,string adopted,Result result) {
 			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,"securitylog");
-			if(diff.CountOnlyFirst>0 || diff.CountChanged>0 || diff.ListColumnsInOneOnly.Count>0) {
-				result.ListFailures.Add("Existing securitylog rows were removed or changed: "+diff.Describe());
+			long countPlanned=result.PlanAuditSsn.CountEntries;
+			//The rows that are not what the step makes of the original's: another column changed, or LogText is anything but the text it leaves.
+			long countOther=0;
+			if(diff.CountChanged>0 || countPlanned>0) {
+				countOther=RowComparer.Compare(db,original,adopted,"securitylog",new[] { "LogText" }).CountChanged
+					+db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`.securitylog a INNER JOIN `"+adopted+"`.securitylog b ON a.SecurityLogNum=b.SecurityLogNum "
+						+"WHERE NOT (BINARY b.LogText <=> BINARY "+AuditSsnPlan.GetSqlTextAfter("a")+")");
+			}
+			if(diff.CountOnlyFirst>0 || countOther>0 || diff.ListColumnsInOneOnly.Count>0) {
+				result.ListFailures.Add("Existing securitylog rows were removed or changed: "+diff.Describe()+(countPlanned==0 ? "" : "; fork step "
+					+AuditSsnPlan.STEP_LEVEL+" changes the text of "+countPlanned+" of them, only to remove a Social Security number"));
 			}
 			result.CountLogEntriesAdded=diff.CountOnlySecond;
 			if(diff.CountOnlySecond>RowComparer.MaxListed) {
@@ -380,14 +394,34 @@ namespace AdoptionValidation {
 				listKinds.Add(kind);
 			}
 			result.ListLines.Add("securitylog: "+diff.CountOnlySecond+" entr"+(diff.CountOnlySecond==1 ? "y" : "ies")+" added ("
-				+string.Join(", ",listKinds.GroupBy(x => x).Select(x => x.Count()+" "+x.Key))+"); no existing row changed or removed.");
+				+string.Join(", ",listKinds.GroupBy(x => x).Select(x => x.Count()+" "+x.Key))+"); "
+				+(countPlanned==0 || countOther>0 ? "" : "the Social Security numbers removed from the "+countPlanned+" entr"+(countPlanned==1 ? "y" : "ies")
+					+" migration-preview counts, nothing else in them changed; ")
+				+"no "+(countPlanned==0 ? "" : "other ")+"existing row changed or removed.");
 			return diff.ListOnlySecond;
 		}
 
 		///<summary>SECLOGHASH (docs/specs/remove-security-log-hash.md): the program no longer writes the security log's hash, so adoption leaves
-		///securityloghash exactly as it was: no row added, changed or removed.</summary>
+		///securityloghash as it was: no row added or changed, and none removed but the hashes of the entries whose Social Security number the audit
+		///trail step removes (AuditSsnPlan), which are all gone.</summary>
 		private static void CheckSecurityLogHash(Db db,string original,string adopted,Result result) {
 			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,"securityloghash");
+			long countPlanned=result.PlanAuditSsn.CountHashes;
+			if(countPlanned>0) {
+				long countPlannedGone=db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`.securityloghash h INNER JOIN `"+original+"`.securitylog a "
+					+"ON a.SecurityLogNum=h.SecurityLogNum LEFT JOIN `"+adopted+"`.securityloghash b ON b.SecurityLogHashNum=h.SecurityLogHashNum "
+					+"WHERE b.SecurityLogHashNum IS NULL AND "+AuditSsnPlan.GetSqlIsChanged("a"));
+				if(countPlannedGone==countPlanned && diff.CountOnlyFirst==countPlanned && diff.CountOnlySecond==0 && diff.CountChanged==0
+					&& diff.ListColumnsInOneOnly.Count==0)
+				{
+					result.ListLines.Add("securityloghash: the "+countPlanned+" hash row(s) of those entries deleted, as migration-preview counts; every other row "
+						+"identical (the program no longer writes it).");
+					return;
+				}
+				result.ListFailures.Add("securityloghash changed; adoption writes no hash rows and deletes only the "+countPlanned+" of the entries fork step "
+					+AuditSsnPlan.STEP_LEVEL+" changes ("+countPlannedGone+" of them are gone): "+diff.Describe());
+				return;
+			}
 			if(!diff.IsIdentical) {
 				result.ListFailures.Add("securityloghash changed; adoption writes no hash rows: "+diff.Describe());
 				return;

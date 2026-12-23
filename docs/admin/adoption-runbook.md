@@ -71,7 +71,9 @@ same code):
    Drill Down to every user group that has User Query; its step 2026120520 gives Listen to Call Recordings to every user group that has
    Security Admin, and step 2026120701 gives Patient Services Setup to every user group that has Setup. Step 2026121401 adds the
    clearinghouse **OpenPMS API** (an Open Dental database has none) and makes it the default for dental claims and eligibility (owner,
-   2026-12-14); the medical default and the office's other clearinghouses stay. The settings step (2026110731) moves only rows that release 0.0 wrote under
+   2026-12-14); the medical default and the office's other clearinghouses stay. Step 2026122220 removes the Social Security numbers that
+   Open Dental's form import wrote into the audit trail (the line then says only "SSN changed"; owner, 2026-12-22) and deletes those entries'
+   old hashes; the original database keeps them until it is retired. The settings step (2026110731) moves only rows that release 0.0 wrote under
    names of its own, which an Open Dental database never has, so it changes nothing here. Step 0.2 lists all these changes in advance
    (`migration-preview`); step 4 checks that adoption made exactly them.
 7. records the finish and adds a security log entry
@@ -100,7 +102,7 @@ program (step 0.11), which Open Dental 25.3.48 has no preference for. The second
 
 Starting this program and logging in writes to the database: this computer's row and its heartbeat, the Database Maintenance list, signals,
 login records, security log entries. Step 6.1 compares the adopted copy with its report from before adoption and accepts only the kinds of
-change adoption makes; eight tables, `preference`, `documentmisc`, `securitylog`, `displayreport`,
+change adoption makes; nine tables, `preference`, `documentmisc`, `securitylog`, `securityloghash`, `displayreport`,
 `grouppermission`, `codegroup`, `toolbutitem` and `clearinghouse`, and the column `program.Enabled`, it can only accept as a whole, and step 4 has checked
 those row by row. So the copy, the adoption
 and that comparison are done with the
@@ -351,6 +353,9 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
   it the default for dental claims and eligibility (now dental N, eligibility N); ...` The adoption log says "Added the OpenPMS API
   clearinghouse" and "Made the OpenPMS API clearinghouse the default for dental claims and eligibility (2 preferences)": claims and
   eligibility go through the practice's OpenPMS API once it is set up ([how-to](../how-to/send-claims-through-the-openpms-api.md)).
+- `Step 2026122220 (Social Security numbers in the audit trail) removes them from N audit trail entries of imported forms: ... It deletes the N old
+  hash row(s) of those entries. ...` (or `... changes nothing: no audit trail entry of an imported form holds one.`). Counts only; no text of an
+  entry is shown.
 - `Step 2026120701 (Patient Services Setup) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them): PatientServicesSetup to N of the N user
   group(s) with Setup (user group ...).` The adoption log says "Granted PatientServicesSetup to N user group(s) with Setup": whoever sets up
   the practice may also set up online booking, patient forms and the patient app. `... changes nothing: ...` is just as normal.
@@ -762,8 +767,10 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   preference(s) migration-preview lists added with their defaults", `DataBaseVersion` and `ProgramVersion` set to 99.0.0.0, the preferences of
   the "Blanked" line blanked, on a database where Open Dental's one-time task routine never ran "the one-time task routine of Open Dental 5.5
   marked done" (step 2026122210), "no other row changed or removed"), `documentmisc` (the update-file rows deleted, "0 other row(s) deleted; 0
-  added; 0 changed"), `securitylog` ("1 entry added (1 adoption); no existing row changed or removed"), `securityloghash` ("identical row by row (the
-  program no longer writes it)"),
+  added; 0 changed"), `securitylog` ("1 entry added (1 adoption); no existing row changed or removed"; where step 0.2 counted Social Security
+  numbers, "the Social Security numbers removed from the N entries migration-preview counts, nothing else in them changed; no other existing
+  row changed or removed"), `securityloghash` ("identical row by row (the program no longer writes it)", or "the N hash row(s) of those entries
+  deleted, as migration-preview counts; every other row identical"),
   `displayreport` ("N of the N rename(s) migration-preview lists, InternalName only (...); the UDS+ report row added as migration-preview
   lists (ODUdsPlus, DisplayReportNum N, ItemOrder N), N of the N later Public Health row(s) moved down one place, ItemOrder only; no other row
   or column changed, no other row added, none removed"), `grouppermission` ("N of the N Open Dental 25.3 PhoneExtension grant(s) moved from
@@ -829,8 +836,8 @@ checks them, so there is nothing to do. The step number is kept so that the step
 Expect in `compare.txt`: `Unexpected differences: 0` (exit code 0), and in its "Allowed differences" only lines of these kinds (the second
 person reads them all):
 
-- lines for the tables `preference`, `documentmisc`, `securitylog`, `displayreport`, `grouppermission`, `codegroup`, `toolbutitem` and
-  `clearinghouse`. A report can only allow these eight tables as a whole (`securityloghash` is not one of them: adoption leaves it as it was); step 4's row check compared them with `opendental` row by row and
+- lines for the tables `preference`, `documentmisc`, `securitylog`, `securityloghash` (only where step 0.2 counted Social Security numbers),
+  `displayreport`, `grouppermission`, `codegroup`, `toolbutitem` and `clearinghouse`. A report can only allow these nine tables as a whole; step 4's row check compared them with `opendental` row by row and
   printed exactly what changed in them. For `displayreport` that is the renames of step 0.2 and the UDS+ report row with the moved Public Health rows (`RowsChanged
   displayreport` one row up, and `ColumnChanged displayreport.<column>` for its columns, because an added row changes every column's
   checksum). For `codegroup` it is the Insurance History groups step 0.2 listed as added: `RowsChanged codegroup` and

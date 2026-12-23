@@ -1233,7 +1233,7 @@ namespace AdoptionValidation.Tests {
 
 		///<summary>Negative control for the row check (carry-over C3): the report comparison allows any change to preference, documentmisc and
 		///securitylog as whole tables; adopt's row check against the original does not. Since SECLOGHASH neither allows a securityloghash row
-		///that adoption did not have: the program writes none.</summary>
+		///that adoption did not have: the program writes none (the report comparison lets it through since AUDIT-SSN; the row check does not).</summary>
 		[TestMethod]
 		public void RowCheck_CatchesChangesTheWholeTableRulesAllow() {
 			SkipIfNeeded();
@@ -1277,8 +1277,9 @@ namespace AdoptionValidation.Tests {
 				Assert.IsTrue(listDiffs.Where(x => x.Table=="preference" || x.Table=="securitylog" || x.Table=="documentmisc" || x.Table=="displayreport")
 					.All(x => x.IsAllowed),ReportComparer.Format(listDiffs));
 				Assert.IsTrue(listDiffs.Any(x => x.Table=="displayreport" && x.Column=="InternalName"),ReportComparer.Format(listDiffs));
-				//SECLOGHASH: securityloghash has no rule, so the report comparison catches the added row too.
-				Assert.IsTrue(listDiffs.Any(x => x.Table=="securityloghash" && !x.IsAllowed),ReportComparer.Format(listDiffs));
+				//The whole-table rule AUDIT-SSN's step needs lets the added hash row through; only the row check catches it.
+				Assert.IsTrue(listDiffs.Any(x => x.Table=="securityloghash") && listDiffs.Where(x => x.Table=="securityloghash").All(x => x.IsAllowed),
+					ReportComparer.Format(listDiffs));
 				//Undoing a planned rename is caught too, and so is any other column of displayreport, which the report comparison allows with the whole
 				//table (the UDS+ row the fork migration adds changes every column checksum): only the row check holds displayreport to the plan.
 				Assert.AreEqual(1,db.Execute("UPDATE displayreport SET InternalName='ODSyntheticProdByProc' WHERE InternalName='"
@@ -1297,6 +1298,65 @@ namespace AdoptionValidation.Tests {
 				listDiffs=ReportComparer.Compare(before,Validator.Run(db,tampered,null,null),allowed);
 				Assert.IsTrue(listDiffs.Any(x => x.Table=="displayreport" && x.Column=="Description" && x.IsAllowed),ReportComparer.Format(listDiffs));
 				Assert.IsTrue(listDiffs.Any(x => x.Table=="updatehistory" && !x.IsAllowed),ReportComparer.Format(listDiffs));
+			}
+		}
+
+		///<summary>AUDIT-SSN (fork step 2026122220; owner, 2026-12-22: "Remove the numbers"): adoption removes the Social Security numbers from the fixture's
+		///audit trail entries of imported forms and deletes those entries' hash rows, and the row check holds the copy to exactly that: a number left,
+		///other words, another column, or one hash row more or less gone fails it. It names counts and row numbers, never a text.</summary>
+		[TestMethod]
+		public void RowCheck_HoldsTheAuditTrailToTheTextsTheSsnStepLeaves() {
+			SkipIfNeeded();
+			string tampered=Rehearsal.DbPrefix+Tag+"_ssn";
+			List<string> listLog=new List<string>();
+			Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "copy","--original",Adopted(2),"--database",tampered },listLog.Add),string.Join("\r\n",listLog));
+			using(Db db=Db.Open(_server)) {
+				string text=Convert.ToString(db.Scalar("SELECT GROUP_CONCAT(LogText ORDER BY SecurityLogNum SEPARATOR '') FROM `"+Adopted(2)+"`.securitylog "
+					+"WHERE CompName='SYNTHETIC'"));
+				Assert.AreEqual("synthetic imported Pat Sampleton. The following fields were changed: \r\nLName changed from 'Sample' to 'Sampleton'\r\nSSN changed\r\n"
+					+"City changed from '' to 'Exampleville'\r\nsynthetic imported Lee Sampleton. The following fields were changed: \r\nSSN changed\r\n"
+					+OfficeFixture.ArrayAuditImportTexts[2],text);
+				AuditSsnPlan.Plan plan=AuditSsnPlan.Make(db,Source(2));
+				Assert.AreEqual(OfficeFixture.CountAuditSsn,plan.CountEntries);
+				Assert.AreEqual(OfficeFixture.CountAuditSsn,plan.CountHashes);
+				StringAssert.Contains(string.Join("\r\n",plan.Lines()),"removes them from 2 audit trail entries of imported forms");
+				StringAssert.Contains(string.Join("\r\n",AuditSsnPlan.Make(db,Adopted(2)).Lines()),"changes nothing");
+				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(2),tampered);
+				Assert.IsTrue(result.Passed,string.Join("\r\n",result.ListFailures));
+				StringAssert.Contains(string.Join("\r\n",result.ListLines),"the Social Security numbers removed from the 2 entries migration-preview counts, nothing else "
+					+"in them changed; no other existing row changed or removed.");
+				StringAssert.Contains(string.Join("\r\n",result.ListLines),"securityloghash: the 2 hash row(s) of those entries deleted");
+				db.Use(tampered);
+				long numFirst=db.ScalarLong("SELECT MIN(SecurityLogNum) FROM securitylog WHERE CompName='SYNTHETIC'");
+				void AssertCaught(string what,string sqlTamper,string sqlUndo,string expected) {
+					Assert.AreEqual(1,db.Execute(sqlTamper),what);
+					AdoptionRowCheck.Result resultTampered=AdoptionRowCheck.Run(db,Source(2),tampered);
+					string failures=string.Join("\r\n",resultTampered.ListFailures);
+					Assert.IsFalse(resultTampered.Passed,what);
+					StringAssert.Contains(failures,expected,what);
+					string all=failures+string.Join("\r\n",resultTampered.ListLines);
+					Assert.IsFalse(all.Contains("000-12") || all.Contains("000654321") || all.Contains("Sampleton"),what+": no text is shown.");
+					db.Use(tampered);
+					Assert.AreEqual(1,db.Execute(sqlUndo),what+": undone");
+				}
+				string where=" WHERE SecurityLogNum="+numFirst;
+				const string CHANGED="Existing securitylog rows were removed or changed";
+				AssertCaught("a number left","UPDATE securitylog SET LogText=REPLACE(LogText,'SSN changed','SSN changed from \\'000-12-3456\\' to \\'000654321\\'')"+where,
+					"UPDATE securitylog SET LogText=REPLACE(LogText,' from \\'000-12-3456\\' to \\'000654321\\'','')"+where,CHANGED);
+				AssertCaught("part of a number left","UPDATE securitylog SET LogText=REPLACE(LogText,'SSN changed','SSN changed 1')"+where,
+					"UPDATE securitylog SET LogText=REPLACE(LogText,'SSN changed 1','SSN changed')"+where,CHANGED);
+				AssertCaught("another line changed","UPDATE securitylog SET LogText=REPLACE(LogText,'Exampleville','exampleville')"+where,
+					"UPDATE securitylog SET LogText=REPLACE(LogText,'exampleville','Exampleville')"+where,CHANGED);
+				AssertCaught("another column","UPDATE securitylog SET UserNum=2"+where,"UPDATE securitylog SET UserNum=1"+where,CHANGED);
+				AssertCaught("an entry without a number","UPDATE securitylog SET LogText=CONCAT(LogText,' ') WHERE SecurityLogNum="+(numFirst+2),
+					"UPDATE securitylog SET LogText=TRIM(TRAILING ' ' FROM LogText) WHERE SecurityLogNum="+(numFirst+2),CHANGED);
+				long hashNum=db.ScalarLong("SELECT SecurityLogHashNum FROM securityloghash WHERE SecurityLogNum="+(numFirst+2));
+				AssertCaught("another entry's hash gone","DELETE FROM securityloghash WHERE SecurityLogHashNum="+hashNum,"INSERT INTO securityloghash "
+					+"(SecurityLogHashNum,SecurityLogNum,LogHash) VALUES ("+hashNum+","+(numFirst+2)+",'c3ludGhldGlj')","securityloghash changed");
+				long hashNumPlanned=db.ScalarLong("SELECT SecurityLogHashNum FROM `"+Source(2)+"`.securityloghash WHERE SecurityLogNum="+numFirst);
+				AssertCaught("a hash left","INSERT INTO securityloghash (SecurityLogHashNum,SecurityLogNum,LogHash) VALUES ("+hashNumPlanned+","+numFirst+",'c3ludGhldGlj')",
+					"DELETE FROM securityloghash WHERE SecurityLogHashNum="+hashNumPlanned,"securityloghash changed");
+				Assert.IsTrue(AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Each undone, the copy passes again.");
 			}
 		}
 

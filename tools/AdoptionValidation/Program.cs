@@ -62,8 +62,9 @@ Commands:
                  Public Health rows moved down one place, the sealant measure's report grants copied); the code groups step
                  2026110104 marks for Insurance History; and the Maintenance Setup and Maintenance Record Completion grants step
                  2026110206 gives the user groups with Security Admin; and the discontinued Trojan Express Collect program link
-                 that step 2026110781 disables (Enabled only) and whose toolbar buttons it deletes. adopt's row check later
-                 requires exactly these changes.
+                 that step 2026110781 disables (Enabled only) and whose toolbar buttons it deletes; and how many audit trail
+                 entries of imported forms step 2026122220 removes a Social Security number from (a count, never a text).
+                 adopt's row check later requires exactly these changes.
                  Read-only. Exit code 0.
   copy           Copies ORIGINAL into the NEW database on the same server (runbook step 3.2): CREATE TABLE ... LIKE, the
                  AUTO_INCREMENT counters and INSERT ... SELECT, so the copy is exact (FLOAT values included) and no row leaves the
