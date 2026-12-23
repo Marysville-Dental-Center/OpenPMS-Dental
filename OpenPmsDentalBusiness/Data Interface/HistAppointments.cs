@@ -91,6 +91,7 @@ namespace OpenPmsDentalBusiness{
 				histAppointment.HistApptNum=Meth.GetLong(MethodBase.GetCurrentMethod(),histAppointment);
 				return histAppointment.HistApptNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("HistAppointments.Insert");
 			return Crud.HistAppointmentCrud.Insert(histAppointment);
 		}
 		#endregion

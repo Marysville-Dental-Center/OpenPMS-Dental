@@ -3105,7 +3105,8 @@ namespace OpenPmsDentalBusiness{
 		///Also, does not flag the patient as prospective.  That must be done outside this method as well. Defaults to marking appt as new patient.
 		///Used by multiple applications so be very careful when changing this method.  E.g. Open Dental and Web Sched.</summary>
 		public static Appointment CreateNewAppointment(Patient patient,Operatory operatory,DateTime dateTimeStart,DateTime dateTimeAskedToArrive
-			,string pattern,List<Schedule> listSchedulesPeriod,string apptNote="",long defNumApptConfirmed=0,AppointmentType appointmentType=null,bool isNewPatAppt=true) 
+			,string pattern,List<Schedule> listSchedulesPeriod,string apptNote="",long defNumApptConfirmed=0,AppointmentType appointmentType=null,bool isNewPatAppt=true,
+			bool isInserting=true)
 		{
 			Meth.NoCheckMiddleTierRole();
 			Appointment appointment=new Appointment();
@@ -3155,7 +3156,9 @@ namespace OpenPmsDentalBusiness{
 				appointment.AppointmentTypeNum=appointmentType.AppointmentTypeNum;
 				appointment.ColorOverride=appointmentType.AppointmentTypeColor;
 			}
-			Appointments.Insert(appointment);//Handles inserting signal
+			if(isInserting) {//MA-ROUTE-APPT: through the OpenPMS API nothing is stored before Edit Appointment's save
+				Appointments.Insert(appointment);//Handles inserting signal
+			}
 			return appointment;
 		}
 
@@ -3256,6 +3259,7 @@ namespace OpenPmsDentalBusiness{
 				appointment.AptNum=Meth.GetLong(MethodBase.GetCurrentMethod(),appointment,useExistingPK,secUserNum);
 				return appointment.AptNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.Insert");
 			if(secUserNum!=0) {
 				appointment.SecUserNumEntry=secUserNum;
 			}
@@ -3289,6 +3293,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,apptStatusNew,suppressHistory);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.SetAptStatus");
 			appointment.AptStatus=apptStatusNew;
 			string command="UPDATE appointment SET AptStatus="+POut.Long((int)apptStatusNew);
 			if(apptStatusNew==ApptStatus.UnschedList) {
@@ -3316,6 +3321,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,planNum1,planNum2);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.SetAptStatusComplete");
 			appointment.AptStatus=ApptStatus.Complete;
 			string command="UPDATE appointment SET "
 				+"AptStatus="+POut.Long((int)ApptStatus.Complete)+", "
@@ -3328,10 +3334,18 @@ namespace OpenPmsDentalBusiness{
 			HistAppointments.CreateHistoryEntry(appointment.AptNum,HistAppointmentAction.Changed);
 		}
 
-		///<summary>Set the priority of the appointment.  Inserts an invalid appointment signalod.</summary>
-		public static void SetPriority(Appointment appointment,ApptPriority apptPriority) {
+		///<summary>Set the priority of the appointment.  Inserts an invalid appointment signalod.
+		///appointmentPriorityPlace: for the OpenPMS API, which writes the Audit Trail of the ASAP List itself.</summary>
+		public static void SetPriority(Appointment appointment,ApptPriority apptPriority,
+			Api.AppointmentsArea.AppointmentPriorityPlace appointmentPriorityPlace=Api.AppointmentsArea.AppointmentPriorityPlace.Schedule)
+		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,apptPriority);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,apptPriority,appointmentPriorityPlace);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.SetPriority(new List<long> { appointment.AptNum },apptPriority,appointmentPriorityPlace);
+				appointment.Priority=apptPriority;
 				return;
 			}
 			string command="UPDATE appointment SET Priority="+POut.Int((int)apptPriority)
@@ -3346,6 +3360,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.LockAllTimes();
+				return;
+			}
 			string command="UPDATE appointment SET TimeLocked="+POut.Bool(true);
 			Signalods.SetInvalid(InvalidType.Appointment);
 			Db.NonQ(command);
@@ -3353,10 +3371,18 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>The defNumApptConfirmed will be a DefNum or 0.  Inserts an invalid appointment signalod. The one place where a status set from the schedule
 		///or the Confirmation List (its status box, e-mails and texts) stamps the arrival, seating or dismissal and makes the visit's group note (RULES-A).
-		///The status the appointment already has, set again, keeps the time it was stamped with and writes nothing, and the note is made once per visit.</summary>
-		public static void SetConfirmed(Appointment appointment,long defNumApptConfirmed) {
+		///The status the appointment already has, set again, keeps the time it was stamped with and writes nothing, and the note is made once per visit.
+		///appointmentConfirmPlace: for the OpenPMS API, which does all of it and writes the Audit Trail too: a caller then writes no line.</summary>
+		public static void SetConfirmed(Appointment appointment,long defNumApptConfirmed,
+			Api.AppointmentsArea.AppointmentConfirmPlace appointmentConfirmPlace=Api.AppointmentsArea.AppointmentConfirmPlace.Schedule)
+		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,defNumApptConfirmed);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,defNumApptConfirmed,appointmentConfirmPlace);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.Confirm(appointment,defNumApptConfirmed,appointmentConfirmPlace);
+				Plugins.HookAddCode(null,"Appointments.SetConfirmed_end",appointment.AptNum,defNumApptConfirmed);
 				return;
 			}
 			Appointment appointmentDb=GetOneApt(appointment.AptNum);//The caller's copy may be older, or have the new status already.
@@ -3415,6 +3441,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,newPattern);
 				return;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.Resize(appointment,newPattern);
+				return;
+			}
 			string command="UPDATE appointment SET Pattern='"+POut.String(newPattern)+"' WHERE AptNum="+POut.Long(appointment.AptNum);
 			Db.NonQ(command);
 			Signalods.SetInvalidAppt(appointment);
@@ -3426,6 +3456,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),appointment,appointmentOld,suppressHistory);
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.Update");
 			bool isSuccess=false;
 			//ApptComms.UpdateForAppt(appointment);
 			isSuccess=Crud.AppointmentCrud.Update(appointment,appointmentOld);
@@ -3454,6 +3485,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.SyncInsPlans(new List<long> { patNum });
+				return;
+			}
 			Family family=Patients.GetFamily(patNum);
 			List<PatPlan> listPatPlans=PatPlans.Refresh(patNum);
 			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
@@ -3467,6 +3502,10 @@ namespace OpenPmsDentalBusiness{
 		public static void UpdateInsPlansForPats(List<long> listPatNums) {
 			Meth.NoCheckMiddleTierRole();
 			listPatNums=listPatNums.Distinct().ToList();
+			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.SyncInsPlans(listPatNums);
+				return;
+			}
 			for(int i=0;i<listPatNums.Count;i++) {
 				UpdateInsPlansForPat(listPatNums[i]);
 			}
@@ -3514,6 +3553,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listAppointments);
 				return;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.RefreshDescriptions(listAppointments.Where(x => x!=null).Select(x => x.AptNum).ToList());
+				return;
+			}
 			foreach(Appointment apt in listAppointments) {
 				//In the event a null object makes its way in to the list
 				if(apt==null) {
@@ -3533,6 +3576,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointmentType);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.UpdateFutureApptColorForApptType");
 			string command="SELECT * FROM appointment "
 				+"WHERE AptDateTime >= "+POut.Date(DateTime.Today)
 				+"AND AppointmentTypeNum = "+POut.Long(appointmentType.AppointmentTypeNum);
@@ -3564,6 +3608,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				return apptSaveHelperResultRemote;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.ApptSaveHelper");//AppointmentEdits.Save
 			ApptSaveHelperResult apptSaveHelperResult=new ApptSaveHelperResult();
 			DateTime dateTPrevious=appointment.DateTStamp;
 			if(isInsertRequired) {
@@ -3780,6 +3825,10 @@ namespace OpenPmsDentalBusiness{
 			if(!Security.IsAuthorized(EnumPermType.AppointmentDelete,suppressMessage:true)) {
 				return false;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.Delete(listAptNums,Api.AppointmentsArea.AppointmentDeletePlace.Chart);
+				return true;
+			}
 			for(int i=0;i<listAptNums.Count;i++) {
 				Appointment appointment=GetOneApt(listAptNums[i]);
 				if(appointment==null) {
@@ -3808,6 +3857,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),aptNum,hasSignal);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.Delete");
 			string command;
 			command="SELECT PatNum,IsNewPatient,AptStatus FROM appointment WHERE AptNum="+POut.Long(aptNum);
 			DataTable table=Db.GetTable(command);
@@ -3879,6 +3929,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),aptNums);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.Delete");
 			if(aptNums==null || aptNums.Count<1) {
 				return;
 			}
@@ -3956,6 +4007,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listAppointmentsNew,listAppointmentsOld,patNum,userNum,isOpMerge);
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.Sync");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			userNum=Security.CurUser.UserNum;
 			bool isChanged=Crud.AppointmentCrud.Sync(listAppointmentsNew,listAppointmentsOld,userNum);
@@ -4176,6 +4228,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Tries to add per visit patient amount and insurance amount procedures to an appointment. Adds procedures if appointment was set complete or scheduled. If an appointment is set complete the added per visit procedures and any procedures associated to the appointment will be set complete. apptStatusOld should be set to ApptStatus.None if appointment is new. Returns empty list of procedures if no procedure was added to appointment. Returns list of per visit Procedures added to appointment.</summary>
 		public static List<Procedure> TryAddPerVisitProcCodesToAppt(Appointment appointment,ApptStatus apptStatusOld) {
 			Meth.NoCheckMiddleTierRole();
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.TryAddPerVisitProcCodesToAppt");
 			List<Procedure> listProcedures=new List<Procedure> ();
 			if(appointment==null|| appointment.AptNum==0 || appointment.PatNum==0) {
 				return listProcedures;
@@ -4679,6 +4732,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Appointment>(MethodBase.GetCurrentMethod(),appointmentPlanned,patient,listApptFields,dateTimeAppt,opNum);
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.SchedulePlannedApt");
 			Appointment appointmentNew=appointmentPlanned.Copy();
 			appointmentNew.NextAptNum=appointmentPlanned.AptNum;
 			appointmentNew.AptStatus=ApptStatus.Scheduled;
@@ -5223,6 +5277,7 @@ namespace OpenPmsDentalBusiness{
 				//possible (unlikely) issue: if a proc.ProvNumDefault is used, provider might be from different clinic, and a clinic fee override might, therefore, be missing. 
 				bool isApptPlanned=(appointment.AptStatus==ApptStatus.Planned);
 				List<Procedure> listProceduresNewlyAdded=new List<Procedure>();
+				bool isRouted=Api.AppointmentsArea.AppointmentCalls.IsRouted();//MA-ROUTE-APPT: those missing are stored in one request, below
 				foreach(ProcedureCode procCodeCur in listProcedureCodesAptType) {
 					bool existsInAppt=false;
 					foreach(Procedure proc in listProceduresForAppt) {
@@ -5245,6 +5300,10 @@ namespace OpenPmsDentalBusiness{
 					}
 					if(!existsInAppt) { //if the procedure doesn't already exist in the appointment
 						Procedure procedure=Procedures.ConstructProcedureForAppt(procCodeCur.CodeNum,appointment,patient,listPatPlans,listInsPlans,listInsSubs,listFees);
+						if(isRouted) {
+							listProceduresNewlyAdded.Add(procedure);
+							continue;
+						}
 						Procedures.Insert(procedure);
 						List<ClaimProc> listClaimProcs=new List<ClaimProc>();
 						Procedures.ComputeEstimates(procedure,patient.PatNum,ref listClaimProcs,true,listInsPlans,listPatPlans,listBenefits,
@@ -5254,8 +5313,12 @@ namespace OpenPmsDentalBusiness{
 						listProceduresNewlyAdded.Add(procedure);
 					}
 				}
+				if(isRouted) {
+					Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresNewlyAdded);
+					listProcedures.AddRange(listProceduresNewlyAdded.Select(x => x.Copy()));
+				}
 				listProceduresForAppt.AddRange(listProceduresNewlyAdded);
-				if(!isApptPlanned && listProcedureCodesAptType.Count > 0) {
+				if(!isRouted && !isApptPlanned && listProcedureCodesAptType.Count > 0) {
 					Procedures.SetDateFirstVisit(appointment.AptDateTime.Date,1,patient);
 				}
 			}
@@ -5657,6 +5720,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>As above. The entry names the procedures as the appointments passed in describe them.</summary>
 		private static void DeleteEmptyAppts(List<Appointment> listAppointmentsToDelete,long patNum) {
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.DeleteEmptyAppts");
 			if(listAppointmentsToDelete.Count > 0) {
 				//Nathan asked for a specific log entry message explaining why each apt was deleted.
 				List<long> listAptNumsToDelete=listAppointmentsToDelete.Select(x => x.AptNum).Distinct().ToList();

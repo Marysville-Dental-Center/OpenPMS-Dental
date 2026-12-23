@@ -293,6 +293,15 @@ namespace OpenPmsDentalBusiness{
 							didAutomationHappen=true;
 							continue;
 						}
+						if(Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT
+							try {
+								Appointments.SetPriority(appointmentNew,ApptPriority.ASAP,Api.AppointmentsArea.AppointmentPriorityPlace.Automation);
+							}
+							catch(Api.ApiException ex) {
+								actionShowMsg?.Invoke(Api.Procs.ProcedureCalls.GetUserText(ex));
+							}
+							continue;
+						}
 						appointmentOld=appointmentNew.Copy();
 						appointmentNew.Priority=ApptPriority.ASAP;
 						Appointments.Update(appointmentNew,appointmentOld);//Appointments S-Class handles Signalods
@@ -302,6 +311,16 @@ namespace OpenPmsDentalBusiness{
 						if(appointmentNew==null) {
 							actionShowMsg?.Invoke(Lans.g(nameof(Automations),"Invalid appointment for automation."));
 							didAutomationHappen=true;
+							continue;
+						}
+						if(Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with the type's color, length and missing procedures
+							try {
+								Api.AppointmentsArea.AppointmentCalls.IsRouted();//throws when the API cannot be used
+								Api.AppointmentsArea.AppointmentSaves.SetType(appointmentNew,listAutomations[i].AppointmentTypeNum);
+							}
+							catch(Api.ApiException ex) {
+								actionShowMsg?.Invoke(Api.Procs.ProcedureCalls.GetUserText(ex));
+							}
 							continue;
 						}
 						appointmentOld=appointmentNew.Copy();

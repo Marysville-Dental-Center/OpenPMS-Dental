@@ -57,6 +57,7 @@ namespace OpenPmsDentalBusiness{
 				laboratory.LaboratoryNum=Meth.GetLong(MethodBase.GetCurrentMethod(),laboratory);
 				return laboratory.LaboratoryNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Laboratories.Insert");
 			return Crud.LaboratoryCrud.Insert(laboratory);
 		}
 
@@ -66,6 +67,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),laboratory);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Laboratories.Update");
 			Crud.LaboratoryCrud.Update(laboratory);
 		}
 
@@ -73,6 +75,15 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long laboratoryNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),laboratoryNum);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//with its turnaround times
+				try {
+					Api.AppointmentsArea.LabSaves.DeleteLaboratory(laboratoryNum);
+				}
+				catch(Api.ApiInUseException ex) {
+					throw new Exception(Lans.g("Laboratories","Cannot delete Laboratory because cases exist for")+"\r"+Api.SetupLists.SetupListRefusal.GetUsedBy(ex,"\r"));
+				}
 				return;
 			}
 			string command;

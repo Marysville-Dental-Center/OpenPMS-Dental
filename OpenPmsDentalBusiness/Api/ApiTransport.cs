@@ -675,7 +675,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC),
 		///whose titles only say that it was refused. "" otherwise.</summary>
 		private static string GetUserDetail(ApiOperation apiOperation,string code,Problem? problem) {
-			return CodesWithUserDetail.Contains(code) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId) ? CleanText(problem?.Detail,1000) : "";
+			return CodesWithUserDetail.Contains(code) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
+				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId) ? CleanText(problem?.Detail,1000) : "";
 		}
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks
@@ -723,13 +724,16 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
-		///<summary>A question's code, kept only when short and of a code's characters (a to z, 0 to 9, _) and dots: G26's medical EOB questions are
-		///per claim (medical_eob.{ClaimNum}, medical_eob_files.{ClaimNum}). "" otherwise.</summary>
+		///<summary>A question's code, kept only when short and of a code's characters (letters, 0 to 9, _) and dots: G26's medical EOB questions are
+		///per claim (medical_eob.{ClaimNum}, medical_eob_files.{ClaimNum}); those of schedules have capitals (ScheduleReplace). "" otherwise.</summary>
 		internal static string CleanQuestionCode(string? code) {
 			if(string.IsNullOrEmpty(code) || code.Length>80 || code[0]=='.' || code[code.Length-1]=='.') {
 				return "";
 			}
-			return Clean(code.Replace('.','_'),80,isCode:true)=="" ? "" : code;
+			if(code.Any(x => x>127)) {//none that only becomes a letter below
+				return "";
+			}
+			return Clean(code.Replace('.','_').ToLowerInvariant(),80,isCode:true)=="" ? "" : code;
 		}
 
 		///<summary>MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, 5.2): the Reason of a 409 confirm_required, which the operations describe and the

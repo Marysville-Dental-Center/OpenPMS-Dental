@@ -230,6 +230,7 @@ namespace OpenPmsDentalBusiness{
 				labCase.LabCaseNum=Meth.GetLong(MethodBase.GetCurrentMethod(),labCase);
 				return labCase.LabCaseNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabCases.Insert");
 			return Crud.LabCaseCrud.Insert(labCase);
 		}
 
@@ -239,6 +240,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),labCase);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabCases.Update");
 			Crud.LabCaseCrud.Update(labCase);
 		}
 
@@ -246,6 +248,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long labCaseNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),labCaseNum);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//with its products; the two refusals below are the API's too, in the same words
+				Api.AppointmentsArea.LabSaves.DeleteCase(labCaseNum);
 				return;
 			}
 			//check for dependencies
@@ -280,6 +286,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listLabCaseNums,aptNum);
 				return;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.LabSaves.Attach(listLabCaseNums,aptNum,false);
+				return;
+			}
 			string command="UPDATE labcase SET AptNum="+POut.Long(aptNum)+" "
 				+"WHERE LabCaseNum IN ("+string.Join(",",listLabCaseNums.Select(x => POut.Long(x)).ToArray())+")";
 			Db.NonQ(command);
@@ -292,6 +302,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listLabCaseNums,plannedAptNum);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.LabSaves.Attach(listLabCaseNums,plannedAptNum,true);
 				return;
 			}
 			string command="UPDATE labcase SET PlannedAptNum="+POut.Long(plannedAptNum)+" "

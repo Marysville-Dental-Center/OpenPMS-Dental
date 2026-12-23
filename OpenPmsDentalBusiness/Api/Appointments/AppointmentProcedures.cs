@@ -1,0 +1,35 @@
+// MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.1; docs/port-notes/MA-ROUTE-PROC.md): what Edit Appointment does with procedures at once, while it is open: the
+// quick procedures and those of the appointment's type are added, the selected ones are deleted. They are attached and detached by the appointment's save.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Procs;
+
+namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
+	public static class AppointmentProcedures {
+		///<summary>Adds planned procedures, on no appointment yet: the window selects them, and its save attaches them. Their numbers and columns are put into them. No
+		///auto code is suggested, as the program suggests none here.</summary>
+		public static void Add(long patNum,List<Procedure> listProcedures) {
+			ProcedureSaves.Add(patNum,listProcedures,null,null,false,apiQuestion => apiQuestion.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null);
+		}
+
+		///<summary>Edit Appointment's Remove. Planned appointments that would be left empty go too, when the user says so. Those that may not be deleted are skipped, with
+		///the reason. aptNum: the appointment being edited, 0 for one of which nothing is stored yet: the procedures are then deleted as the Chart deletes them.
+		///answers: the questions the window asked itself.</summary>
+		public static ProceduresDeleted Delete(List<Procedure> listProcedures,long aptNum,IReadOnlyDictionary<string,string> answers,Func<ApiQuestion,string?>? funcAsk) {
+			if(aptNum==0) {
+				return ProcedureSaves.DeleteMany(listProcedures,"Chart");
+			}
+			JsonObject body=new JsonObject { ["ProcNums"]=AppointmentCalls.ToArray(listProcedures.Select(x => x.ProcNum)),["Source"]="Appointment",["AptNum"]=aptNum };
+			if(answers.Count>0) {
+				body["Answers"]=AppointmentCalls.ToAnswers(answers);
+			}
+			ProceduresDeleted proceduresDeleted=ProcedureCalls.Save<ProceduresDeleted>(listProcedures,ApiOperations.DeleteProcedures,body,funcAsk).Value!;
+			ProcedureSaves.RefreshMultiVisits();
+			return proceduresDeleted;
+		}
+	}
+}

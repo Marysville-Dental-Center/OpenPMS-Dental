@@ -8,6 +8,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 	public class EcwADT {
 		public static void ProcessMessage(MessageHL7 message,bool isStandalone,bool isVerboseLogging) {
 			using System.IDisposable keptDirect=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: importHl7Patient is not specified yet
+			using System.IDisposable keptDirectAppts=Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: upsertAppointmentFromHl7 is not served before the area's second round
 			/*string triggerevent=message.Segments[0].GetFieldComponent(8,1);
 			switch(triggerevent) {
 				case "A01"://Admit/Visit Information

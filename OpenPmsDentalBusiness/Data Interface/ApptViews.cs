@@ -34,6 +34,7 @@ namespace OpenPmsDentalBusiness {
 				apptView.ApptViewNum=Meth.GetLong(MethodBase.GetCurrentMethod(),apptView);
 				return apptView.ApptViewNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptViews.Insert");
 			return Crud.ApptViewCrud.Insert(apptView);
 		}
 		#endregion
@@ -45,6 +46,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptView);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptViews.Update");
 			Crud.ApptViewCrud.Update(apptView);
 		}
 		#endregion
@@ -54,6 +56,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(ApptView apptView){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptView);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//with its rows
+				Api.AppointmentsArea.AppointmentSetupSaves.DeleteView(apptView.ApptViewNum);
 				return;
 			}
 			string command="DELETE FROM apptview WHERE ApptViewNum = '"

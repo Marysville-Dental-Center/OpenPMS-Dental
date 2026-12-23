@@ -247,6 +247,7 @@ namespace OpenPmsDentalBusiness {
 		///and the new place, and writes the audit entry under the permission that covered it (Blockout Edit, or Blockouts Flagged).</summary>
 		public static void Apply(Schedule scheduleNew,Schedule scheduleOld,BlockoutDragKind kind) {
 			Meth.NoCheckMiddleTierRole();
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("BlockoutMove.Apply");//ScheduleSaves.MoveBlockout
 			Schedule scheduleOldCopy=scheduleOld.Copy();//Update sorts both lists of operatories
 			Schedules.Update(scheduleNew,scheduleOld.Copy(),validate:true,hasSignal:true);
 			if(scheduleOldCopy.SchedDate.Date!=scheduleNew.SchedDate.Date || !scheduleOldCopy.Ops.OrderBy(x => x).SequenceEqual(scheduleNew.Ops.OrderBy(x => x))) {

@@ -135,6 +135,10 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			List<Appointment> listAppointments=Appointments.GetFutureSchedApts(patNum).FindAll(x => listAptNums.Contains(x.AptNum));
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//MA-ROUTE-APPT
+				Api.AppointmentsArea.AppointmentSaves.Delete(listAppointments.Select(x => x.AptNum).ToList(),Api.AppointmentsArea.AppointmentDeletePlace.PatientDeceased);
+				return;
+			}
 			for(int i=0;i<listAppointments.Count;i++) {
 				Appointments.Delete(listAppointments[i].AptNum,true);
 			}

@@ -43,6 +43,7 @@ namespace OpenPmsDentalBusiness {
 				apptField.ApptFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),apptField);
 				return apptField.ApptFieldNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptFields.Insert");
 			return Crud.ApptFieldCrud.Insert(apptField);
 		}
 		#endregion
@@ -55,6 +56,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptField);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptFields.Update");
 			Crud.ApptFieldCrud.Update(apptField);
 		}
 
@@ -62,6 +64,10 @@ namespace OpenPmsDentalBusiness {
 		public static long Upsert(ApptField apptField) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				apptField.ApptFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),apptField);
+				return apptField.ApptFieldNum;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//its number is not used by any caller
+				Api.AppointmentsArea.AppointmentSaves.SetField(apptField.AptNum,apptField.FieldName,apptField.FieldValue);
 				return apptField.ApptFieldNum;
 			}
 			//There could already be an appt field in the database due to concurrency.  Delete all entries prior to inserting the new one.
@@ -79,6 +85,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptFieldNum);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptFields.Delete");
 			string command="DELETE FROM apptfield WHERE ApptFieldNum = "+POut.Long(apptFieldNum);
 			Db.NonQ(command);
 		}
@@ -87,6 +94,10 @@ namespace OpenPmsDentalBusiness {
 		public static void DeleteFieldForAppt(string fieldName,long aptNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),fieldName,aptNum);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSaves.SetField(aptNum,fieldName,"");
 				return;
 			}
 			string command=$@"DELETE FROM apptfield 

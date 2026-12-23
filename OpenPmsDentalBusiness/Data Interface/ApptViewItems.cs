@@ -70,6 +70,7 @@ namespace OpenPmsDentalBusiness{
 				apptViewItem.ApptViewItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),apptViewItem);
 				return apptViewItem.ApptViewItemNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptViewItems.Insert");
 			return Crud.ApptViewItemCrud.Insert(apptViewItem);
 		}
 
@@ -79,6 +80,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptViewItem);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptViewItems.Update");
 			Crud.ApptViewItemCrud.Update(apptViewItem);
 		}
 
@@ -88,6 +90,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptViewItem);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptViewItems.Delete");
 			string command="DELETE from apptviewitem WHERE ApptViewItemNum = '"
 				+POut.Long(apptViewItem.ApptViewItemNum)+"'";
 			Db.NonQ(command);
@@ -99,6 +102,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),apptView,isMobile);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptViewItems.DeleteAllForView");
 			string command=$@"DELETE from apptviewitem WHERE ApptViewNum = {POut.Long(apptView.ApptViewNum)}
 			 AND {(isMobile? "":"!")}apptviewitem.IsMobile"; //only delete mobile items if isMobile, otherwise don't delete mobile items.
 			Db.NonQ(command);

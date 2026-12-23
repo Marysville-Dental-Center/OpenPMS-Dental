@@ -1,0 +1,381 @@
+// MA-ROUTE-APPT (docs/specs/api-appointments.md, 7.1): hours and blockouts, appointment views, operatories, appointment types and rules, lab cases and laboratories
+// through the OpenPMS API: the request, what the program's objects hold afterwards, and a refusal for each kind of save. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using static OpenPmsApi.Tests.AppointmentsApiKit;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class AppointmentsSetupTests {
+		private static readonly DateTime _date=new DateTime(2026,12,28);
+		private AppointmentsApiKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new AppointmentsApiKit();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		private static void AssertJson(string expected,JsonNode? jsonNode) {
+			ProceduresApiKit.AssertJson(expected,WithoutZones(jsonNode));
+		}
+
+		#region Hours
+		private static B.Schedule MakeSchedule(long scheduleNum,Action<B.Schedule>? action=null) {
+			B.Schedule schedule=new B.Schedule { ScheduleNum=scheduleNum,SchedDate=_date,StartTime=new TimeSpan(8,0,0),StopTime=new TimeSpan(12,0,0),
+				SchedType=B.ScheduleType.Provider,ProvNum=3,Note="",Ops=new List<long> { 2 } };
+			action?.Invoke(schedule);
+			return schedule;
+		}
+
+		private static JsonObject ToStored(B.Schedule schedule) {
+			JsonObject jsonObject=ApiRowValues.ToJson(AppointmentTables.Schedule,schedule);
+			jsonObject["OperatoryNums"]=Nums(schedule.Ops.ToArray());
+			return jsonObject;
+		}
+
+		private void StoreDay(params B.Schedule[] arraySchedules) {
+			_kit.Api.Documents["/schedules/Day"]=new JsonObject { ["Items"]=new JsonArray(arraySchedules.Select(x => (JsonNode?)ToStored(x)).ToArray()) };
+		}
+
+		private static ScheduleScope MakeScope() {
+			return new ScheduleScope(new long[] { 3,4 },new long[] { 11 },0);
+		}
+
+		[TestMethod]
+		public void SaveDay_SendsTheWholeDay_AndOfEachBlockOnlyWhatChanged() {
+			List<B.Schedule> listOld=new List<B.Schedule> { MakeSchedule(21),MakeSchedule(22,x => x.StartTime=new TimeSpan(13,0,0)),MakeSchedule(23,x => x.ProvNum=4) };
+			listOld[1].StopTime=new TimeSpan(17,0,0);
+			StoreDay(listOld.ToArray());
+			_kit.Api.Serve(ApiOperations.SaveScheduleDay,call => new JsonObject { ["Items"]=new JsonArray() },call => "/schedules/Day");
+			List<B.Schedule> listNew=new List<B.Schedule> { listOld[0].Copy(),listOld[1].Copy() };//23 deleted
+			listNew[1].StopTime=new TimeSpan(16,0,0);
+			listNew.Add(MakeSchedule(0,x => { x.SchedType=B.ScheduleType.Practice; x.ProvNum=0; x.Note="Late start"; x.Ops=new List<long>(); }));
+			Assert.IsTrue(ScheduleSaves.SaveDay(_date,MakeScope(),listNew,listOld,null));
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("2026-12-28",(string?)body["SchedDate"]);
+			AssertJson("[3,4]",body["ProvNums"]);
+			AssertJson("{'ScheduleNum':21}",body["Items"]![0]);
+			AssertJson("{'ScheduleNum':22,'StopTime':'16:00:00'}",body["Items"]![1]);
+			Assert.AreEqual("Late start",(string?)body["Items"]![2]!["Note"]);
+			Assert.AreEqual(3,body["Items"]!.AsArray().Count);
+			_kit.AssertRequests("GET /schedules/Day?SchedDate=2026-12-28&ClinicNum=0&ProvNums=3%2C4&EmployeeNums=11","POST /schedules/SaveDay");
+		}
+
+		[TestMethod]
+		public void SaveDay_Unchanged_SendsNothing_AndChangedElsewhere_IsRefused() {
+			List<B.Schedule> listOld=new List<B.Schedule> { MakeSchedule(21) };
+			Assert.IsFalse(ScheduleSaves.SaveDay(_date,MakeScope(),new List<B.Schedule> { listOld[0].Copy() },listOld,null));
+			_kit.AssertRequests();
+			StoreDay(MakeSchedule(21,x => x.StopTime=new TimeSpan(11,0,0)));//someone else's
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => ScheduleSaves.SaveDay(_date,MakeScope(),new List<B.Schedule>(),listOld,null));
+			Assert.AreEqual(1,_kit.TakeRequests().Count);
+		}
+
+		[TestMethod]
+		public void ClearAndCopy_SendWhoseHoursAndWhichDays() {
+			_kit.Api.Serve(ApiOperations.ClearSchedules,call => new JsonObject());
+			_kit.Api.Serve(ApiOperations.CopySchedules,call => call.Body["Answers"]?["ScheduleReplace"]==null ? throw ProceduresApiKit.Question("ScheduleReplace","Replace the hours?")
+				: new JsonObject { ["CountHolidays"]=2 });
+			ScheduleSaves.Clear(_date,_date.AddDays(4),MakeScope(),ScheduleWeekView.WorkWeek);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("WorkWeek",(string?)body["View"]);
+			Assert.AreEqual("2027-01-01",(string?)body["DateEnd"]);
+			ScheduleCopied scheduleCopied=ScheduleSaves.Copy(_date,_date.AddDays(6),_date.AddDays(7),3,ScheduleWeekView.FullWeek,MakeScope(),true,true,x => AppointmentAnswer.Yes);
+			body=_kit.GetBody();
+			Assert.AreEqual(3,(int)body["Repeat"]!);
+			Assert.AreEqual("2027-01-04",(string?)body["DateTo"]);
+			AssertJson("{'ScheduleReplace':'Yes'}",body["Answers"]);
+			Assert.AreEqual(2,scheduleCopied.CountHolidays);
+			Assert.ThrowsExactly<ApiConfirmDeclinedException>(() => ScheduleSaves.Copy(_date,_date,_date.AddDays(1),null,ScheduleWeekView.FullWeek,MakeScope(),true,true,
+				x => AppointmentAnswer.No));
+		}
+		#endregion Hours
+
+		#region Blockouts
+		private static B.Schedule MakeBlockout(long scheduleNum) {
+			return MakeSchedule(scheduleNum,x => { x.SchedType=B.ScheduleType.Blockout; x.ProvNum=0; x.BlockoutType=31; x.Ops=new List<long> { 2,3 }; });
+		}
+
+		private B.Schedule StoreBlockout() {
+			B.Schedule schedule=MakeBlockout(25);
+			_kit.Api.Documents["/schedules/25/Block"]=ToStored(schedule);
+			return schedule;
+		}
+
+		[TestMethod]
+		public void SaveBlockout_ANewOne_GetsItsNumber_AndTakesThePlaceOfTheOthers() {
+			_kit.Api.Serve(ApiOperations.CreateBlockout,call => new JsonObject { ["ScheduleNum"]=26 });
+			B.Schedule schedule=MakeBlockout(0);
+			B.Schedules.SaveBlockout(schedule,new List<B.Schedule> { MakeBlockout(24) },B.BlockoutAction.Paste);
+			AssertJson("{'SchedDate':'2026-12-28','StartTime':'08:00:00','StopTime':'12:00:00','BlockoutType':31,'OperatoryNums':[2,3],'Note':'','Source':'Paste',"
+				+"'Answers':{'BlockoutReplace':'Yes'}}",_kit.GetBody());
+			_kit.AssertRequests("POST /schedules/Blockout");
+			Assert.AreEqual(26,schedule.ScheduleNum);
+		}
+
+		[TestMethod]
+		public void SaveBlockout_AChangedOne_SendsWhatChanged_AndIsRefusedWhenChangedElsewhere() {
+			B.Schedule scheduleOld=StoreBlockout();
+			_kit.Api.Serve(ApiOperations.UpdateBlockout,call => new JsonObject { ["ScheduleNum"]=25 },call => "/schedules/25/Block");
+			B.Schedule schedule=scheduleOld.Copy();
+			schedule.Ops=new List<long> { 3 };
+			schedule.Note="Team meeting";
+			B.Schedules.SaveBlockout(schedule,new List<B.Schedule>(),B.BlockoutAction.Edit,scheduleOld);
+			AssertJson("{'OperatoryNums':[3],'Note':'Team meeting'}",_kit.GetBody());
+			_kit.AssertRequests("GET /schedules/25/Block","POST /schedules/25/Blockout");
+			_kit.ChangeElsewhere("/schedules/25/Block","StopTime","10:00:00");
+			schedule.Note="Another";
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.Schedules.SaveBlockout(schedule,new List<B.Schedule>(),B.BlockoutAction.Edit,scheduleOld));
+			_kit.AssertRequests("GET /schedules/25/Block");
+		}
+
+		[TestMethod]
+		public void MoveBlockout_MovesOrResizes_WithTheAnswersTheScheduleAsked() {
+			B.Schedule scheduleOld=StoreBlockout();
+			_kit.Api.Serve(ApiOperations.MoveBlockout,call => new JsonObject { ["ScheduleNum"]=25 },call => "/schedules/25/Block");
+			B.Schedule schedule=scheduleOld.Copy();
+			schedule.StartTime=new TimeSpan(9,0,0);
+			schedule.StopTime=new TimeSpan(13,0,0);
+			ScheduleSaves.MoveBlockout(schedule,scheduleOld,false,2,5,new Dictionary<string,string> { [ScheduleSaves.AnswerBlockoutReplace]=AppointmentAnswer.Yes },null);
+			AssertJson("{'Kind':'Move','SchedDate':'2026-12-28','StartTime':'09:00:00','OperatoryNumFrom':2,'OperatoryNumTo':5,'Answers':{'BlockoutReplace':'Yes'}}",_kit.GetBody());
+			ScheduleSaves.MoveBlockout(schedule,scheduleOld,true,2,2,new Dictionary<string,string>(),null);
+			AssertJson("{'Kind':'Resize','StopTime':'13:00:00'}",_kit.GetBody());
+		}
+
+		[TestMethod]
+		public void DeleteCutCopyAndClear_Blockouts() {
+			B.Schedule schedule=StoreBlockout();
+			_kit.Api.Serve(ApiOperations.DeleteBlockout,call => null,call => "/schedules/25/Block");
+			_kit.Api.Serve(ApiOperations.LogBlockoutCopied,call => null);
+			_kit.Api.Serve(ApiOperations.ClearBlockouts,call => new JsonObject { ["CountSkipped"]=1 });
+			_kit.Api.Serve(ApiOperations.CopyBlockouts,call => new JsonObject());
+			B.Schedules.DeleteBlockout(schedule,B.BlockoutAction.Cut);
+			AssertJson("{'Source':'Cut'}",_kit.GetBody());
+			ScheduleSaves.LogBlockoutCopied(25);
+			_kit.AssertRequests("GET /schedules/25/Block","POST /schedules/25/DeleteBlockout","POST /schedules/25/LogBlockoutCopied");
+			Assert.AreEqual(1,ScheduleSaves.ClearBlockouts(_date,opNum:2));
+			AssertJson("{'SchedDate':'2026-12-28','OperatoryNum':2}",_kit.GetBody());
+			ScheduleSaves.ClearBlockouts(_date,clinicNum:0);
+			AssertJson("{'SchedDate':'2026-12-28','ClinicNum':0}",_kit.GetBody());
+			ScheduleSaves.CopyBlockouts(8,0,_date,_date,_date.AddDays(1),2,false,true);
+			AssertJson("{'ApptViewNum':8,'ClinicNum':0,'DateStart':'2026-12-28','DateEnd':'2026-12-28','DateTo':'2026-12-29','Repeat':2,'IncludeWeekends':false,"
+				+"'ReplaceExisting':true}",_kit.GetBody());
+		}
+		#endregion Blockouts
+
+		#region Views
+		private static B.ApptView MakeView(long apptViewNum) {
+			return new B.ApptView { ApptViewNum=apptViewNum,Description="Hygiene",ItemOrder=1,RowsPerIncr=1 };
+		}
+
+		private static JsonObject ToStored(B.ApptView apptView,params (long num,long opNum,long provNum,string element,int order)[] arrayItems) {
+			JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get(typeof(B.ApptView)),apptView);
+			jsonObject["Items"]=new JsonArray(arrayItems.Select(x => (JsonNode?)new JsonObject { ["ApptViewItemNum"]=x.num,["OpNum"]=x.opNum,["ProvNum"]=x.provNum,
+				["ElementDesc"]=x.element,["ElementOrder"]=x.order,["ElementColor"]=0 }).ToArray());
+			return jsonObject;
+		}
+
+		[TestMethod]
+		public void SaveView_KeepsTheRowsThatStay_AndIsRefusedWhenChangedElsewhere() {
+			B.ApptView apptViewOld=MakeView(8);
+			_kit.Api.Documents["/apptviews/8/Whole"]=ToStored(apptViewOld,(81,2,0,"",0),(82,0,3,"",0),(83,0,0,"PatientName",0));
+			List<B.ApptViewItem> listOld=new List<B.ApptViewItem> { new B.ApptViewItem { ApptViewItemNum=81,OpNum=2 },new B.ApptViewItem { ApptViewItemNum=82,ProvNum=3 },
+				new B.ApptViewItem { ApptViewItemNum=83,ElementDesc="PatientName" },new B.ApptViewItem { ApptViewItemNum=84,OpNum=2,IsMobile=true } };
+			_kit.Api.Serve(ApiOperations.SaveApptView,call => new JsonObject { ["ApptViewNum"]=8 },call => "/apptviews/8/Whole");
+			B.ApptView apptView=apptViewOld.Copy();
+			apptView.Description="Hygiene chairs";
+			List<B.ApptViewItem> listNew=new List<B.ApptViewItem> { new B.ApptViewItem { OpNum=2 },new B.ApptViewItem { OpNum=5 },new B.ApptViewItem { ProvNum=3 },
+				new B.ApptViewItem { ElementDesc="PatientName" } };
+			AppointmentSetupSaves.SaveView(apptView,listNew,apptViewOld,listOld);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("Hygiene chairs",(string?)body["Description"]);
+			Assert.IsFalse(body.ContainsKey("ItemOrder"),"Its place is the list's.");
+			CollectionAssert.AreEqual(new long?[] { 81,null,82,83 },body["Items"]!.AsArray().Select(x => (long?)x!["ApptViewItemNum"]).ToArray());
+			_kit.AssertRequests("GET /apptviews/8/Whole","POST /apptviews/Save");
+			_kit.ChangeElsewhere("/apptviews/8/Whole","Description","Another");
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => AppointmentSetupSaves.SaveView(MakeView(8),listNew,apptViewOld,listOld));
+			_kit.AssertRequests("GET /apptviews/8/Whole");
+		}
+
+		[TestMethod]
+		public void Views_New_Copied_Moved_AndDeleted() {
+			_kit.Api.Serve(ApiOperations.SaveApptView,call => new JsonObject { ["ApptViewNum"]=9 });
+			_kit.Api.Serve(ApiOperations.CopyApptView,call => ApiRowValues.ToJson(ApiRowTables.Get(typeof(B.ApptView)),MakeView(10)));
+			_kit.Api.Serve(ApiOperations.ReorderApptViews,call => null);
+			_kit.Api.Serve(ApiOperations.DeleteApptView,call => null,call => "/apptviews/9/Whole");
+			B.ApptView apptView=MakeView(0);
+			AppointmentSetupSaves.SaveView(apptView,new List<B.ApptViewItem> { new B.ApptViewItem { OpNum=2 } },null,null);
+			Assert.AreEqual(9,apptView.ApptViewNum);
+			Assert.AreEqual(1,(int)_kit.GetBody()["ItemOrder"]!);
+			Assert.AreEqual(10,B.ApptViews.CopyView(9).ApptViewNum);
+			Assert.IsTrue(AppointmentSetupSaves.ReorderViews(new List<B.ApptView> { apptView,MakeView(10) }));
+			AssertJson("{'Items':[{'ApptViewNum':9,'ItemOrder':0}]}",_kit.GetBody());
+			_kit.Api.Documents["/apptviews/9/Whole"]=ToStored(apptView);
+			B.ApptViews.Delete(apptView);
+			_kit.AssertRequests("POST /apptviews/Save","POST /apptviews/9/Copy","POST /apptviews/Reorder","GET /apptviews/9/Whole","DELETE /apptviews/9");
+		}
+
+		///<summary>Nobody waits for the view a user opened: it is sent behind the module, and a failure is only logged.</summary>
+		[TestMethod]
+		public void SetUserView_IsSentInTheBackground() {
+			_kit.Api.Serve(ApiOperations.SetUserApptView,call => new JsonObject());
+			B.UserodApptViews.InsertOrUpdate(7,0,9);
+			AppointmentSetupSaves.WaitForUserView(TimeSpan.FromSeconds(30));
+			AssertJson("{'ApptViewNum':9,'ClinicNum':null}",_kit.GetBody());
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(503,"unavailable","Away");
+			B.UserodApptViews.InsertOrUpdate(7,0,0);
+			AppointmentSetupSaves.WaitForUserView(TimeSpan.FromSeconds(30));
+		}
+		#endregion Views
+
+		#region Lists
+		[TestMethod]
+		public void Operatories_AreSavedAsOneList_AndNewOnesGetTheirNumbers() {
+			B.Operatory MakeOp(string name) {
+				return new B.Operatory { OpName=name,Abbrev=name };
+			}
+			B.Operatory operatory=MakeOp("Op 1");
+			operatory.OperatoryNum=_kit.Rows.Add(AppointmentTables.Operatory,ApiRowValues.ToJson(AppointmentTables.Operatory,operatory));
+			List<B.Operatory> listOld=new List<B.Operatory> { operatory };
+			List<B.Operatory> listNew=new List<B.Operatory> { MakeOp("Op 2"),operatory.Copy() };
+			listNew[1].ItemOrder=1;
+			AppointmentSetupSaves.SaveOperatories(listNew,listOld);
+			Assert.AreNotEqual(0,listNew[0].OperatoryNum);
+			CollectionAssert.AreEqual(new[] { "Op 2","Op 1" },_kit.Rows.GetAll(AppointmentTables.Operatory).OrderBy(x => (int)x["ItemOrder"]!).Select(x => (string?)x["OpName"]).ToArray());
+			_kit.AssertRequests("GET /operatories/All","PUT /operatories");
+		}
+
+		[TestMethod]
+		public void AppointmentTypes_GoWithTheWindowsTwoChecks_AndTheColorOfTheAppointmentsAhead() {
+			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(B.AppointmentType));
+			B.AppointmentType appointmentType=new B.AppointmentType { AppointmentTypeName="Crown",AppointmentTypeColor=System.Drawing.Color.FromArgb(255,1,2,3),Pattern="",CodeStr="",
+				CodeStrRequired="",BlockoutTypes="" };
+			appointmentType.AppointmentTypeNum=_kit.Rows.Add(apiRowTable,ApiRowValues.ToJson(apiRowTable,appointmentType));
+			B.AppointmentType appointmentTypeNew=appointmentType.Copy();
+			appointmentTypeNew.AppointmentTypeColor=System.Drawing.Color.FromArgb(255,9,9,9);
+			AppointmentSetupSaves.SaveAppointmentTypes(new List<B.AppointmentType> { appointmentTypeNew },new List<B.AppointmentType> { appointmentType },true,false,
+				new[] { appointmentTypeNew });
+			JsonObject body=_kit.GetBody();
+			Assert.IsTrue((bool)body["AppointmentTypeShowPrompt"]!);
+			Assert.IsFalse((bool)body["AppointmentTypeShowWarning"]!);
+			Assert.IsTrue((bool)body["Items"]![0]!["UpdateFutureAppointmentColor"]!);
+			_kit.AssertRequests("GET /appointmenttypes/All","PUT /appointmenttypes");
+		}
+
+		[TestMethod]
+		public void Rules_AreAddedChangedAndDeleted_AndRefusedWhenChangedElsewhere() {
+			B.AppointmentRule appointmentRule=new B.AppointmentRule { RuleDesc="Crowns",CodeStart="Z0001",CodeEnd="Z0009",IsEnabled=true };
+			long appointmentRuleNum=B.AppointmentRules.Insert(appointmentRule);
+			Assert.AreEqual(appointmentRuleNum,appointmentRule.AppointmentRuleNum);
+			B.AppointmentRule appointmentRuleOld=appointmentRule.Clone();
+			appointmentRule.IsEnabled=false;
+			B.AppointmentRules.Update(appointmentRule,appointmentRuleOld);
+			Assert.IsFalse((bool)_kit.Rows.Get(AppointmentTables.AppointmentRule,appointmentRuleNum)!["IsEnabled"]!);
+			_kit.Rows.ChangeElsewhere(AppointmentTables.AppointmentRule,appointmentRuleNum,"RuleDesc","Another");
+			appointmentRuleOld=appointmentRule.Clone();
+			appointmentRule.RuleDesc="Mine";
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.AppointmentRules.Update(appointmentRule,appointmentRuleOld));
+			B.AppointmentRules.Delete(appointmentRule);
+			Assert.IsNull(_kit.Rows.Get(AppointmentTables.AppointmentRule,appointmentRuleNum));
+		}
+		#endregion Lists
+
+		#region Laboratories
+		private static B.LabCase MakeLabCase(long labCaseNum) {
+			return new B.LabCase { LabCaseNum=labCaseNum,PatNum=5,LaboratoryNum=6,ProvNum=3,DateTimeCreated=new DateTime(2026,12,22,9,0,0),Instructions="Shade A2",InvoiceNum="" };
+		}
+
+		private static JsonObject ToStored(B.LabCase labCase,params B.LabCaseProduct[] arrayLabCaseProducts) {
+			JsonObject jsonObject=ApiRowValues.ToJson(AppointmentTables.LabCase,labCase);
+			jsonObject["Products"]=new JsonArray(arrayLabCaseProducts.Select(x => (JsonNode?)ApiRowValues.ToJson(AppointmentTables.LabCaseProduct,x)).ToArray());
+			return jsonObject;
+		}
+
+		[TestMethod]
+		public void LabCase_ANewOne_GetsItsNumber_WithItsProducts() {
+			B.LabCaseProduct labCaseProduct=new B.LabCaseProduct { Material="Zirconia",Shade="A2",ToothRange="3",Notes="" };
+			_kit.Api.Serve(ApiOperations.SaveLabCase,call => ToStored(MakeLabCase(51),new B.LabCaseProduct { LabCaseProductNum=52,LabCaseNum=51,PatNum=5,Material="Zirconia",Shade="A2",
+				ToothRange="3",Notes="" }));
+			B.LabCase labCase=MakeLabCase(0);
+			List<B.LabCaseProduct> listLabCaseProducts=LabSaves.SaveCase(labCase,null,new List<B.LabCaseProduct> { labCaseProduct });
+			Assert.AreEqual(51,labCase.LabCaseNum);
+			Assert.AreEqual(52,listLabCaseProducts[0].LabCaseProductNum);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual(5L,(long)body["PatNum"]!);
+			AssertJson("[{'LabCaseProductNum':null,'Material':'Zirconia','Shade':'A2','ToothRange':'3','Notes':''}]",body["Products"]);
+			_kit.AssertRequests("POST /labcases/Save");
+		}
+
+		[TestMethod]
+		public void LabCase_ProductsNotShown_StayAsTheyAre_AndOneChangedElsewhereIsRefused() {
+			B.LabCase labCaseOld=MakeLabCase(51);
+			_kit.Api.Documents["/labcases/51/Whole"]=ToStored(labCaseOld,new B.LabCaseProduct { LabCaseProductNum=52,Material="Zirconia",Shade="",ToothRange="",Notes="" });
+			_kit.Api.Serve(ApiOperations.SaveLabCase,call => ToStored(MakeLabCase(51)),call => "/labcases/51/Whole");
+			B.LabCase labCase=labCaseOld.Copy();
+			labCase.DateTimeSent=new DateTime(2026,12,23,9,0,0);
+			LabSaves.SaveCase(labCase,labCaseOld,null);
+			JsonObject body=_kit.GetBody();
+			AssertJson("[{'LabCaseProductNum':52}]",body["Products"]);
+			Assert.IsFalse(body.ContainsKey("PatNum"));
+			Assert.AreEqual("2026-12-23T09:00:00",(string?)WithoutZones(body["DateTimeSent"]));
+			_kit.AssertRequests("GET /labcases/51/Whole","POST /labcases/Save");
+			_kit.ChangeElsewhere("/labcases/51/Whole","Instructions","Shade B1");
+			labCase.InvoiceNum="1";
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => LabSaves.SaveCase(labCase,labCaseOld,null));
+			_kit.AssertRequests("GET /labcases/51/Whole");
+		}
+
+		[TestMethod]
+		public void LabCases_AreAttachedInOneRequest_AndDeletedWithTheirProducts() {
+			_kit.Api.Documents["/labcases/51/Whole"]=ToStored(MakeLabCase(51));
+			_kit.Api.Serve(ApiOperations.AttachLabCases,call => null);
+			_kit.Api.Serve(ApiOperations.DeleteLabCase,call => null,call => "/labcases/51/Whole");
+			B.LabCases.AttachToAppt(new List<long> { 51,52 },61);
+			AssertJson("{'LabCaseNums':[51,52],'AptNum':61}",_kit.GetBody());
+			B.LabCases.AttachToPlannedAppt(new List<long> { 51 },62);
+			AssertJson("{'LabCaseNums':[51],'PlannedAptNum':62}",_kit.GetBody());
+			B.LabCases.Delete(51);
+			_kit.AssertRequests("POST /labcases/Attach","POST /labcases/Attach","GET /labcases/51/Whole","DELETE /labcases/51");
+		}
+
+		[TestMethod]
+		public void Laboratory_IsSavedWithItsTurnaroundTimes_AndNotDeletedWhileCasesUseIt() {
+			B.Laboratory laboratoryOld=new B.Laboratory { LaboratoryNum=6,Description="Example Lab",Phone="",Notes="",Address="",City="",State="",Zip="",Email="",WirelessPhone="" };
+			JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get(typeof(B.Laboratory)),laboratoryOld);
+			jsonObject["Turnarounds"]=new JsonArray();
+			_kit.Api.Documents["/laboratories/6/Whole"]=jsonObject;
+			_kit.Api.Serve(ApiOperations.SaveLaboratory,call => new JsonObject { ["LaboratoryNum"]=6 },call => "/laboratories/6/Whole");
+			_kit.Api.Serve(ApiOperations.DeleteLaboratory,call => throw new FakeSetupListsApi.Refusal(409,"in_use","In use",x => {
+				x["count"]=1;
+				x["references"]=new JsonArray(new JsonObject { ["kind"]="Patient",["num"]=5,["text"]="patient 5",["name"]="Sample, Pat" });
+			}),call => "/laboratories/6/Whole");
+			B.Laboratory laboratory=laboratoryOld.Copy();
+			laboratory.Email="lab@example.com";
+			LabSaves.SaveLaboratory(laboratory,laboratoryOld,new List<B.LabTurnaround> { new B.LabTurnaround { LabTurnaroundNum=71,Description="Crown",DaysActual=7,DaysPublished=5 },
+				new B.LabTurnaround { Description="Denture",DaysActual=10 } });
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("lab@example.com",(string?)body["Email"]);
+			CollectionAssert.AreEqual(new long?[] { 71,null },body["Turnarounds"]!.AsArray().Select(x => (long?)x!["LabTurnaroundNum"]).ToArray());
+			_kit.AssertRequests("GET /laboratories/6/Whole","POST /laboratories/Save");
+			Exception ex=Assert.ThrowsExactly<Exception>(() => B.Laboratories.Delete(6));
+			StringAssert.Contains(ex.Message,"Sample, Pat");
+			_kit.AssertNotLogged("Sample, Pat");
+		}
+		#endregion Laboratories
+	}
+}

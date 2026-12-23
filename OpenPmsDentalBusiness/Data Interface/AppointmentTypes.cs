@@ -131,6 +131,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listAppointmentTypesNew,listAppointmentTypesOld);//never pass DB list through the web service
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("AppointmentTypes.Sync");
 			Crud.AppointmentTypeCrud.Sync(listAppointmentTypesNew,listAppointmentTypesOld);
 		}
 
@@ -158,6 +159,7 @@ namespace OpenPmsDentalBusiness{
 				appointmentType.AppointmentTypeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),appointmentType);
 				return appointmentType.AppointmentTypeNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("AppointmentTypes.Insert");
 			return Crud.AppointmentTypeCrud.Insert(appointmentType);
 		}
 
@@ -167,6 +169,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointmentType);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("AppointmentTypes.Update");
 			Crud.AppointmentTypeCrud.Update(appointmentType);
 		}
 
@@ -180,6 +183,7 @@ namespace OpenPmsDentalBusiness{
 			if(s!="") {
 				throw new ApplicationException(Lans.g("AppointmentTypes",s));
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("AppointmentTypes.Delete");
 			string command="DELETE FROM appointmenttype WHERE AppointmentTypeNum = "+POut.Long(appointmentTypeNum);
 			Db.NonQ(command);
 		}

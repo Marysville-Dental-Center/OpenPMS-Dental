@@ -1617,6 +1617,8 @@ namespace OpenPmsDentalBusiness {
 				listAppointmentsNew.Add(appointmentNew);
 			}
 			//Update the changes
+			//MA-ROUTE-APPT, not routed: a repair of the insurance area, which has no operation (docs/port-notes/MA-ROUTE-APPT.md).
+			using IDisposable keptDirect=Api.AppointmentsArea.AppointmentCalls.KeepDirect();
 			Appointments.Sync(listAppointmentsNew,listAppointments,0);
 		}
 	}

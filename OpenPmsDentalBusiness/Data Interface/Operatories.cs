@@ -249,7 +249,12 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listNew,listOld);//never pass DB list through the web service
 				return;
 			}
-			Crud.OperatoryCrud.Sync(listNew,listOld);
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//MA-ROUTE-APPT
+				Api.AppointmentsArea.AppointmentSetupSaves.SaveOperatories(listNew,listOld);
+			}
+			else {
+				Crud.OperatoryCrud.Sync(listNew,listOld);
+			}
 			//Regardless if changes were made during the sync, we need to make sure to sync the DefLinks for WSNPA appointment types.
 			//This needs to happen after the sync call so that the PKs have been correctly set for listNew.
 			List<DefLink> listDefLinksWSNPA=DefLinks.GetOperatoryDefLinksForCategory(DefCat.WebSchedNewPatApptTypes);
@@ -283,6 +288,7 @@ namespace OpenPmsDentalBusiness{
 				operatory.OperatoryNum=Meth.GetLong(MethodBase.GetCurrentMethod(),operatory);
 				return operatory.OperatoryNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Operatories.Insert");
 			return Crud.OperatoryCrud.Insert(operatory);
 		}
 
@@ -292,6 +298,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),operatory);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Operatories.Update");
 			Crud.OperatoryCrud.Update(operatory);
 		}
 
@@ -360,6 +367,8 @@ namespace OpenPmsDentalBusiness{
 		///Throws exceptions</summary>
 		public static void MergeOperatoriesIntoMaster(long masterOpNum,List<long> listOpNumsToMerge,List<Appointment> listApptsToMerge) {
 			Meth.NoCheckMiddleTierRole();
+			//MA-ROUTE-APPT, not routed: the OpenPMS API combines operatories in its second round (docs/port-notes/MA-ROUTE-APPT.md).
+			using IDisposable keptDirect=Api.AppointmentsArea.AppointmentCalls.KeepDirect();
 			List<Operatory> listOps=Operatories.GetDeepCopy();
 			Operatory masterOp=listOps.FirstOrDefault(x => x.OperatoryNum==masterOpNum);
 			if(masterOp==null) {

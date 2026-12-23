@@ -1,0 +1,363 @@
+// MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.2 to 4.9): the saves of appointments outside Edit Appointment, each one request: a move, a drop from the
+// pinboard, a planned one scheduled, a recall's, broken, unscheduled, deleted, confirmed, resized. The API makes every check and asks every question before its
+// first write, and writes what goes with it: the procedures, the patient's status and first visit, the history, the log, the signals, the recalls. The HL7
+// message, the automations and what this computer shows stay the caller's.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
+	///<summary>Where an appointment is deleted, which says its permission and its line in the Audit Trail.</summary>
+	public enum AppointmentDeletePlace {
+		Schedule,
+		Edit,
+		UnscheduledList,
+		///<summary>The Chart's planned appointments.</summary>
+		Chart,
+		///<summary>One that never had a date: cleared from the pinboard, or left on it when the program closes.</summary>
+		Pinboard,
+		PatientDeceased,
+	}
+
+	///<summary>Where a confirmation status is set, for the words of the Audit Trail (the specification's ConfirmationSource).</summary>
+	public enum AppointmentConfirmPlace {
+		Schedule,
+		ScheduleMessage,
+		ConfirmationList,
+		ConfirmationListMessage,
+	}
+
+	///<summary>Where an appointment is made ASAP or normal.</summary>
+	public enum AppointmentPriorityPlace {
+		Schedule,
+		AsapList,
+		Automation,
+	}
+
+	///<summary>What an operation did with an appointment (AppointmentPlaced).</summary>
+	public sealed class AppointmentPlacedResult {
+		public const string PlacementKept="Kept";
+		public const string PlacementShortened="Shortened";
+		public const string PlacementUnscheduled="Unscheduled";
+		public const string PlacementDeleted="Deleted";
+		///<summary>As stored; null when it was deleted instead.</summary>
+		public Appointment? Appointment { get; internal set; }
+		public string Placement { get; internal set; }=PlacementKept;
+		public List<long> DeletedAptNums { get; internal set; }=new List<long>();
+		public List<long> ProcNumsCompleted { get; internal set; }=new List<long>();
+		public List<long> ProcNumsScheduled { get; internal set; }=new List<long>();
+		///<summary>Procedures of a planned appointment left on the other appointment that has them.</summary>
+		public List<long> ProcNumsElsewhere { get; internal set; }=new List<long>();
+		///<summary>What was left undone and why, for the user.</summary>
+		public List<string> Warnings { get; internal set; }=new List<string>();
+	}
+
+	public static class AppointmentSaves {
+		///<summary>The most appointments one request takes.</summary>
+		private const int APPOINTMENTS_MAX=1000;
+		public const string TextMovedElsewhere="This appointment was moved or changed on another computer, so nothing was done. The schedule now shows where it is.";
+		private static readonly FieldInfo[] _arrayFields=ApiRowTable.GetDbFields(typeof(Appointment)).Where(x => x.Name!=nameof(Appointment.SecurityHash)).ToArray();
+		///<summary>Where an appointment is, and who sees the patient there: what a move, a resize or a break goes by.</summary>
+		internal static readonly string[] ColumnsOfPlace=new[] { nameof(Appointment.AptStatus),nameof(Appointment.AptDateTime),nameof(Appointment.Op),
+			nameof(Appointment.ProvNum),nameof(Appointment.ProvHyg),nameof(Appointment.Pattern) };
+		private static readonly Dictionary<string,string> _dictColumnWords=new Dictionary<string,string>(StringComparer.Ordinal) {
+			[nameof(Appointment.AptStatus)]="status",[nameof(Appointment.AptDateTime)]="date and time",[nameof(Appointment.Op)]="operatory",
+			[nameof(Appointment.ProvNum)]="provider",[nameof(Appointment.ProvHyg)]="hygienist",[nameof(Appointment.Pattern)]="length",
+			[nameof(Appointment.Confirmed)]="confirmation",[nameof(Appointment.ClinicNum)]="clinic",[nameof(Appointment.AppointmentTypeNum)]="type",
+			[nameof(Appointment.DateTimeArrived)]="time arrived",[nameof(Appointment.DateTimeSeated)]="time seated",
+			[nameof(Appointment.DateTimeDismissed)]="time dismissed",[nameof(Appointment.DateTimeAskedToArrive)]="time asked to arrive",
+			[nameof(Appointment.ProvBarText)]="bar text",[nameof(Appointment.PatternSecondary)]="secondary time",[nameof(Appointment.UnschedStatus)]="unscheduled status",
+			[nameof(Appointment.ColorOverride)]="color",[nameof(Appointment.IsMirrored)]="mirror",[nameof(Appointment.IsNewPatient)]="new patient",
+			[nameof(Appointment.IsHygiene)]="hygiene",[nameof(Appointment.TimeLocked)]="time locked",
+		};
+
+		#region Someone else's change
+		///<summary>Whether the appointment is where a screen drew it: its row there says the same time, operatory and status. When not, someone moved it since,
+		///and what the user did with it was meant for another place.</summary>
+		public static bool IsWhereShown(Appointment appointment,DataRow? dataRowShown,bool isStatusCompared=true) {
+			if(dataRowShown==null) {
+				return true;//nothing to compare with
+			}
+			return PIn.DateT(dataRowShown["AptDateTime"].ToString())==appointment.AptDateTime && PIn.Long(dataRowShown["Op"].ToString())==appointment.Op
+				&& (!isStatusCompared || PIn.Int(dataRowShown["AptStatus"].ToString())==(int)appointment.AptStatus);
+		}
+
+		///<summary>The appointment's ETag. Throws ApiPreconditionFailedException when one of the columns is no longer what the program loaded, nor what it is to
+		///be: someone else changed it, and nothing is sent.</summary>
+		internal static string ReadETag(Appointment appointmentLoaded,IEnumerable<string> enumerableColumns,ApiOperation apiOperationSave,Appointment? appointmentWanted=null) {
+			ApiResponse<JsonObject> apiResponse=AppointmentCalls.Read(AppointmentTables.Appointment.Get!,AppointmentCalls.Path("AptNum",appointmentLoaded.AptNum));
+			HashSet<string> hashSetColumns=new HashSet<string>(enumerableColumns,StringComparer.Ordinal);
+			List<string> listElsewhere=new List<string>();
+			foreach(ApiRowField apiRowField in AppointmentTables.Appointment.Fields.Where(x => hashSetColumns.Contains(x.Column.Name))) {
+				object? valueStored=ApiRowValues.FromAnswer(apiRowField,apiResponse.Value!,AppointmentTables.Appointment.Get!.OperationId);
+				if(ApiRowValues.AreEqual(apiRowField,valueStored,ApiRowValues.FromField(apiRowField,appointmentLoaded))
+					|| (appointmentWanted!=null && ApiRowValues.AreEqual(apiRowField,valueStored,ApiRowValues.FromField(apiRowField,appointmentWanted))))
+				{
+					continue;
+				}
+				listElsewhere.Add(_dictColumnWords.TryGetValue(apiRowField.Column.Name,out string? words) ? words : apiRowField.Column.Name.ToLowerInvariant());
+			}
+			if(listElsewhere.Count==0) {
+				return apiResponse.ETag;
+			}
+			ApiPreconditionFailedException apiPreconditionFailedException=ApiPreconditionFailedException.WithMessage(apiOperationSave.OperationId,"changed_elsewhere","",
+				"This appointment was changed on another computer ("+string.Join(", ",listElsewhere)+"), so it was not changed here. Look at it again first.");
+			ApiLog.Write(apiPreconditionFailedException.ToLogLine());
+			throw apiPreconditionFailedException;
+		}
+		#endregion Someone else's change
+
+		#region A place on the schedule
+		///<summary>Moves the appointment to where appointment says, from where appointmentOld says; appointment then has the columns as stored. The providers, the length
+		///and the time asked to arrive are sent as the program worked them out and the user chose. appointmentBroken: how it is broken first, when the practice wants
+		///that. saved: what the request is kept with after a lost answer (the pinboard's row); null for the appointment.</summary>
+		public static AppointmentPlacedResult Move(Appointment appointment,Appointment appointmentOld,bool isFromPinboard,AppointmentBroken? appointmentBroken,
+			Func<ApiQuestion,string?>? funcAsk,object? saved=null)
+		{
+			JsonObject body=MakePlaceBody(appointment,appointmentOld);
+			body["Source"]=isFromPinboard ? "Pinboard" : "Schedule";
+			if(appointmentBroken!=null) {
+				body["Broken"]=AppointmentCalls.ToBody(appointmentBroken);
+			}
+			ApiOperation apiOperation=ApiOperations.MoveAppointment;
+			return SavePlaced(saved??appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
+				() => ReadETag(appointmentOld,ColumnsOfPlace.Append(nameof(Appointment.Confirmed)),apiOperation),appointment);
+		}
+
+		///<summary>Schedules the planned appointment: a copy of it at the place appointment says, with its custom fields, its lab cases and those of its procedures that
+		///are on no other appointment. appointment, which was the planned one with its new place, becomes the new one.</summary>
+		public static AppointmentPlacedResult SchedulePlanned(Appointment appointment,Appointment appointmentPlanned,Func<ApiQuestion,string?>? funcAsk,object saved) {
+			return SavePlaced(saved,ApiOperations.SchedulePlannedAppointment,MakePlaceBody(appointment,appointmentPlanned),funcAsk,
+				AppointmentCalls.Path("AptNum",appointmentPlanned.AptNum),null,appointment,isCreating:true);
+		}
+
+		private static JsonObject MakePlaceBody(Appointment appointment,Appointment appointmentOld) {
+			JsonObject body=new JsonObject { ["AptDateTime"]=AppointmentCalls.ToDateTime(appointment.AptDateTime),["Op"]=appointment.Op };
+			if(appointment.ProvNum!=appointmentOld.ProvNum) {
+				body["ProvNum"]=appointment.ProvNum;
+			}
+			if(appointment.ProvHyg!=appointmentOld.ProvHyg) {
+				body["ProvHyg"]=appointment.ProvHyg;//0 takes the hygienist off; null would leave them
+			}
+			if(appointment.Pattern!=appointmentOld.Pattern) {
+				body["Pattern"]=appointment.Pattern;
+			}
+			if(!appointment.AptStatus.In(ApptStatus.PtNote,ApptStatus.PtNoteCompleted)) {
+				body["DateTimeAskedToArrive"]=AppointmentCalls.ToDateTime(appointment.DateTimeAskedToArrive);
+			}
+			return body;
+		}
+
+		///<summary>A recall's appointment, with the recall's length and procedures: on the unscheduled list (for the pinboard), or at a place. recallNum: 0 for the
+		///prophy or perio recall that is due.</summary>
+		public static AppointmentPlacedResult CreateRecall(long patNum,long recallNum,DateTime dateTimeAppt=default(DateTime),long opNum=0,
+			Func<ApiQuestion,string?>? funcAsk=null)
+		{
+			JsonObject body=new JsonObject { ["PatNum"]=patNum };
+			if(recallNum>0) {
+				body["RecallNum"]=recallNum;
+			}
+			if(dateTimeAppt.Year>1880) {
+				body["AptDateTime"]=AppointmentCalls.ToDateTime(dateTimeAppt);
+				body["Op"]=opNum;
+			}
+			return SavePlaced(new object(),ApiOperations.CreateRecallAppointment,body,funcAsk,null,null,null,isCreating:true);
+		}
+		#endregion A place on the schedule
+
+		#region Off the schedule
+		///<summary>Breaks the appointment. then: "Stay", "Unscheduled" or "Pinboard".</summary>
+		public static AppointmentPlacedResult Break(Appointment appointment,AppointmentBroken? appointmentBroken,string then,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=new JsonObject { ["Then"]=then };
+			if(appointmentBroken!=null) {
+				body["Broken"]=AppointmentCalls.ToBody(appointmentBroken);
+			}
+			ApiOperation apiOperation=ApiOperations.BreakAppointment;
+			return SavePlaced(appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
+				() => ReadETag(appointment,ColumnsOfPlace,apiOperation),appointment);
+		}
+
+		///<summary>Sends the appointment to the Unscheduled List. The API may delete it instead, when it is a recall's and the user says so.</summary>
+		public static AppointmentPlacedResult Unschedule(Appointment appointment,AppointmentBroken? appointmentBroken,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=new JsonObject();
+			if(appointmentBroken!=null) {
+				body["Broken"]=AppointmentCalls.ToBody(appointmentBroken);
+			}
+			ApiOperation apiOperation=ApiOperations.UnscheduleAppointment;
+			return SavePlaced(appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
+				() => ReadETag(appointment,ColumnsOfPlace,apiOperation),appointment);
+		}
+
+		///<summary>Deletes appointments: their procedures and lab cases are detached. All are checked before the first goes. One already gone is passed over. Returns
+		///those deleted.</summary>
+		public static List<long> Delete(IReadOnlyCollection<long> listAptNums,AppointmentDeletePlace appointmentDeletePlace,bool isNoteKept=false,
+			AppointmentBroken? appointmentBroken=null)
+		{
+			List<long> listDeleted=new List<long>();
+			foreach(long[] arrayAptNums in listAptNums.Where(x => x>0).Distinct().Chunk(APPOINTMENTS_MAX)) {
+				JsonObject body=new JsonObject { ["AptNums"]=AppointmentCalls.ToArray(arrayAptNums),["Source"]=appointmentDeletePlace.ToString() };
+				if(isNoteKept) {
+					body["SaveNotesInCommlog"]=true;
+				}
+				if(appointmentBroken!=null) {
+					body["Broken"]=AppointmentCalls.ToBody(appointmentBroken);
+				}
+				ApiOperation apiOperation=ApiOperations.DeleteAppointments;
+				listDeleted.AddRange(AppointmentCalls.GetNums(AppointmentCalls.Save<JsonObject>(new object(),apiOperation,body).Value!,"AptNums",apiOperation.OperationId));
+			}
+			return listDeleted;
+		}
+		#endregion Off the schedule
+
+		#region Small saves
+		///<summary>Sets the confirmation status, with the time and the group note that go with it. appointment then has the columns as stored.</summary>
+		public static void Confirm(Appointment appointment,long defNumConfirmed,AppointmentConfirmPlace appointmentConfirmPlace) {
+			ApiOperation apiOperation=ApiOperations.ConfirmAppointment;
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(appointment,apiOperation,
+				new JsonObject { ["Confirmed"]=defNumConfirmed,["Source"]=appointmentConfirmPlace.ToString() },null,AppointmentCalls.Path("AptNum",appointment.AptNum)).Value!;
+			TakeStored(appointment,jsonObject,apiOperation.OperationId);
+		}
+
+		///<summary>The same status for several appointments. Those deleted since are passed over, and returned.</summary>
+		public static List<long> ConfirmMany(IReadOnlyCollection<long> listAptNums,long defNumConfirmed,AppointmentConfirmPlace appointmentConfirmPlace) {
+			List<long> listGone=new List<long>();
+			foreach(long[] arrayAptNums in listAptNums.Where(x => x>0).Distinct().Chunk(APPOINTMENTS_MAX)) {
+				ApiOperation apiOperation=ApiOperations.ConfirmAppointments;
+				JsonObject body=new JsonObject { ["AptNums"]=AppointmentCalls.ToArray(arrayAptNums),["Confirmed"]=defNumConfirmed,["Source"]=appointmentConfirmPlace.ToString() };
+				listGone.AddRange(AppointmentCalls.GetNums(AppointmentCalls.Save<JsonObject>(new object(),apiOperation,body).Value!,"AptNumsGone",apiOperation.OperationId));
+			}
+			return listGone;
+		}
+
+		///<summary>Another length. appointment then has the pattern that was saved, which is shorter when it would have met another appointment or a blockout.</summary>
+		public static void Resize(Appointment appointment,string pattern) {
+			ApiOperation apiOperation=ApiOperations.ResizeAppointment;
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(appointment,apiOperation,new JsonObject { ["Pattern"]=pattern },null,
+				AppointmentCalls.Path("AptNum",appointment.AptNum),() => ReadETag(appointment,ColumnsOfPlace,apiOperation)).Value!;
+			TakeStored(appointment,jsonObject,apiOperation.OperationId);
+		}
+
+		///<summary>The pinboard's Change Provider: the hygienist of a hygiene appointment, else its provider, with the length for them.</summary>
+		public static void ChangeProvider(Appointment appointment,Appointment appointmentOld,Func<ApiQuestion,string?>? funcAsk) {
+			ApiOperation apiOperation=ApiOperations.ChangeAppointmentProvider;
+			JsonObject body=new JsonObject { ["ProvNum"]=appointment.IsHygiene ? appointment.ProvHyg : appointment.ProvNum };
+			if(appointment.Pattern!=appointmentOld.Pattern) {
+				body["Pattern"]=appointment.Pattern;
+			}
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
+				() => ReadETag(appointmentOld,ColumnsOfPlace,apiOperation)).Value!;
+			TakeStored(appointment,jsonObject,apiOperation.OperationId);
+		}
+
+		public static void SetPriority(IReadOnlyCollection<long> listAptNums,ApptPriority apptPriority,AppointmentPriorityPlace appointmentPriorityPlace) {
+			foreach(long[] arrayAptNums in listAptNums.Where(x => x>0).Distinct().Chunk(APPOINTMENTS_MAX)) {
+				AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.SetAppointmentsPriority,new JsonObject { ["AptNums"]=AppointmentCalls.ToArray(arrayAptNums),
+					["Priority"]=apptPriority.ToString(),["Source"]=appointmentPriorityPlace.ToString() });
+			}
+		}
+
+		///<summary>An automation's appointment type: its color, its length, and those of its procedures the appointment does not have.</summary>
+		public static void SetType(Appointment appointment,long appointmentTypeNum) {
+			ApiOperation apiOperation=ApiOperations.SetAppointmentType;
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(appointment,apiOperation,new JsonObject { ["AppointmentTypeNum"]=appointmentTypeNum },null,
+				AppointmentCalls.Path("AptNum",appointment.AptNum)).Value!;
+			TakeStored(appointment,jsonObject,apiOperation.OperationId);
+		}
+
+		///<summary>One custom field; "" deletes it.</summary>
+		public static void SetField(long aptNum,string fieldName,string? fieldValue) {
+			AppointmentCalls.Save<ApiEmpty>(new object(),ApiOperations.SetAppointmentField,new JsonObject { ["FieldName"]=fieldName,["FieldValue"]=fieldValue??"" },null,
+				AppointmentCalls.Path("AptNum",aptNum));
+		}
+
+		public static void LockAllTimes() {
+			AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.LockAllAppointmentTimes,null);
+		}
+
+		///<summary>The Chart's Done: all planned appointments are deleted, then the patient is marked; unticked, only the mark goes.</summary>
+		public static void SetPlannedDone(long patNum,bool isDone) {
+			AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.SetPlannedAppointmentsDone,new JsonObject { ["PatNum"]=patNum,["IsDone"]=isDone });
+		}
+
+		///<summary>The patient's planned appointments, all, first to last.</summary>
+		public static void ReorderPlanned(long patNum,IReadOnlyCollection<long> listAptNums) {
+			AppointmentCalls.Save<ApiEmpty>(new object(),ApiOperations.ReorderPlannedAppointments,new JsonObject { ["PatNum"]=patNum,
+				["AptNums"]=AppointmentCalls.ToArray(listAptNums) });
+		}
+
+		///<summary>The appointments ahead of these patients take the plans the patients have now.</summary>
+		public static void SyncInsPlans(IReadOnlyCollection<long> listPatNums) {
+			foreach(long[] arrayPatNums in listPatNums.Where(x => x>0).Distinct().Chunk(APPOINTMENTS_MAX)) {
+				AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.SyncAppointmentInsPlans,new JsonObject { ["PatNums"]=AppointmentCalls.ToArray(arrayPatNums) });
+			}
+		}
+
+		public static void RefreshDescriptions(IReadOnlyCollection<long> listAptNums) {
+			foreach(long[] arrayAptNums in listAptNums.Where(x => x>0).Distinct().Chunk(APPOINTMENTS_MAX)) {
+				AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.RefreshAppointmentDescriptions,new JsonObject { ["AptNums"]=AppointmentCalls.ToArray(arrayAptNums) });
+			}
+		}
+
+		///<summary>All from that day on (Database Maintenance's Appt Procs). It answers when it is done.</summary>
+		public static void RefreshDescriptionsFrom(DateTime dateStart) {
+			AppointmentCalls.Send<JsonObject>(new ApiCall(ApiOperations.RefreshAppointmentDescriptions) {
+				Body=new JsonObject { ["DateStart"]=AppointmentCalls.ToDate(dateStart) },IdempotencyKey=Guid.NewGuid().ToString("N"),Timeout=TimeSpan.FromMinutes(30) });
+		}
+		#endregion Small saves
+
+		#region The answer
+		///<summary>A save answered with AppointmentPlaced; appointment, when given, gets the columns as stored.</summary>
+		internal static AppointmentPlacedResult SavePlaced(object saved,ApiOperation apiOperation,JsonObject body,Func<ApiQuestion,string?>? funcAsk,
+			IReadOnlyDictionary<string,long>? pathValues,Func<string>? funcReadETag,Appointment? appointment,bool isCreating=false)
+		{
+			string operationId=apiOperation.OperationId;
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,pathValues,funcReadETag,isCreating).Value!;
+			AppointmentPlacedResult appointmentPlacedResult=new AppointmentPlacedResult {
+				Placement=jsonObject["Placement"] is JsonValue jsonValue && jsonValue.TryGetValue(out string? placement) && !string.IsNullOrEmpty(placement) ? placement
+					: throw ApiRowValues.MakeInvalidAnswer(operationId,"Placement"),
+				DeletedAptNums=AppointmentCalls.GetNums(jsonObject,"DeletedAptNums",operationId),
+				ProcNumsCompleted=AppointmentCalls.GetNums(jsonObject,"ProcNumsCompleted",operationId),
+				ProcNumsScheduled=AppointmentCalls.GetNums(jsonObject,"ProcNumsScheduled",operationId),
+				ProcNumsElsewhere=AppointmentCalls.GetNums(jsonObject,"ProcNumsElsewhere",operationId),
+				Warnings=(jsonObject["Warnings"] as JsonArray??new JsonArray()).Select(x => x is JsonValue jsonValueText && jsonValueText.TryGetValue(out string? text) ? text??"" : "")
+					.Where(x => x!="").ToList(),
+			};
+			if(jsonObject["Appointment"] is JsonObject jsonObjectAppointment) {
+				appointmentPlacedResult.Appointment=appointment??new Appointment();
+				TakeStored(appointmentPlacedResult.Appointment,jsonObjectAppointment,operationId);
+			}
+			AfterCompleted(appointmentPlacedResult.ProcNumsCompleted);
+			return appointmentPlacedResult;
+		}
+
+		///<summary>What this computer does once procedures are complete: the cache of the multi-visit groups, the Materials used panel and the attachments prompt.</summary>
+		private static void AfterCompleted(List<long> listProcNums) {
+			if(listProcNums.Count==0) {
+				return;
+			}
+			ProcedureSaves.RefreshMultiVisits();
+			listProcNums.ForEach(InventoryTracking.NotifyProcSetComplete);
+		}
+
+		///<summary>Puts the stored row into the appointment's columns.</summary>
+		internal static void TakeStored(Appointment appointment,JsonObject jsonObject,string operationId) {
+			CopyInto(appointment,(Appointment)ApiRowValues.FromJson(AppointmentTables.Appointment,jsonObject,operationId));
+		}
+
+		///<summary>Gives the appointment the columns of another: a window's own object put back as it was, or as it is stored.</summary>
+		public static void CopyInto(Appointment appointment,Appointment appointmentFrom) {
+			foreach(FieldInfo fieldInfo in _arrayFields) {
+				fieldInfo.SetValue(appointment,fieldInfo.GetValue(appointmentFrom));
+			}
+		}
+		#endregion The answer
+	}
+}

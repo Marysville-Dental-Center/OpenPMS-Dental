@@ -45,6 +45,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-PAT: patients and families, referrals, employers, popups and what else is kept with a patient (docs/specs/api-patients.md, saves in
 		///Api.Patients). Not in AreasInThisBuild: switched on together with insurance plans (docs/specs/api-migration.md).</summary>
 		Patients,
+		///<summary>MA-ROUTE-APPT: appointments, schedules and blockouts, operatories, appointment types, rules and views, lab cases and laboratories
+		///(docs/specs/api-appointments.md, saves in Api/Appointments). Not in AreasInThisBuild: switched on together with procedures and treatment plans.</summary>
+		Appointments,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -143,6 +146,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.SetupLists://API-ROWS: no step yet; it comes with the release that adds the area to AreasInThisBuild (StepLevel_EveryArea requires one)
 				case ApiArea.Procedures://the same
 				case ApiArea.Patients:
+				case ApiArea.Appointments:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -171,6 +175,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "procedures";
 				case ApiArea.Patients:
 					return "patients and families";
+				case ApiArea.Appointments:
+					return "appointments and schedules";
 				default:
 					return apiArea.ToString();
 			}
@@ -200,6 +206,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return Procs.ProceduresArea.OperationIds;
 				case ApiArea.Patients:
 					return PatientsArea.PatientOperations.OperationIds;
+				case ApiArea.Appointments:
+					return AppointmentsArea.AppointmentOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -227,6 +235,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (Procs.ProceduresArea.ResourcePath,Procs.ProceduresArea.FeatureProceduresArea);
 				case ApiArea.Patients://listed once the API does every write of the area
 					return (PatientsArea.PatientOperations.ResourcePath,PatientsArea.PatientOperations.FeaturePatientsArea);
+				case ApiArea.Appointments://listed once the API does every write of the area (its second round)
+					return (AppointmentsArea.AppointmentOperations.ResourcePath,AppointmentsArea.AppointmentOperations.FeatureAppointmentsArea);
 				default:
 					return null;
 			}

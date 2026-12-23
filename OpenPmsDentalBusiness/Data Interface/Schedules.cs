@@ -167,6 +167,16 @@ namespace OpenPmsDentalBusiness{
 			DateTime dateCopyEnd,DateTime dateSelectedStart,DateTime dateSelectedEnd,int numRepeat,bool includeUnflagged=true,bool includeFlagged=true) 
 		{
 			Meth.NoCheckMiddleTierRole();
+			if(Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: nothing is copied when it is refused, for a blockout in the way among others
+				try {
+					Api.AppointmentsArea.AppointmentCalls.IsRouted();//throws when the API cannot be used
+					Api.AppointmentsArea.ScheduleSaves.CopyBlockouts(apptViewNum,Clinics.ClinicNum,dateCopyStart,dateCopyEnd,dateSelectedStart,numRepeat,includeWeekend,doReplace);
+					return "";
+				}
+				catch(Api.ApiException ex) {
+					return Api.Procs.ProcedureCalls.GetUserText(ex);
+				}
+			}
 			//etter to do this locally as it may take some time and we do not want Middle Tier to timeout.
 			//It is allowed to paste back over the same day or week.
 			List<long> listOpNums=ApptViewItems.GetOpsForView(apptViewNum);
@@ -642,6 +652,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),schedule);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Schedules.Update");
 			Validate(schedule);
 			Crud.ScheduleCrud.Update(schedule);
 			string command="DELETE FROM scheduleop WHERE ScheduleNum="+POut.Long(schedule.ScheduleNum);
@@ -661,6 +672,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),scheduleNew,scheduleOld,validate,hasSignal);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Schedules.Update");
 			if(validate) {
 				Validate(scheduleNew);
 			}
@@ -707,6 +719,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Schedules.Insert");
 			if(validate) {
 				for(int i=0;i<listSchedules.Count();i++) {
 					Validate(listSchedules[i]);
@@ -736,16 +749,38 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Saves a new or changed blockout in place of the blockouts it overlaps, which are deleted. Throws an exception with the reason when its
-		///times are not valid, before anything is deleted.</summary>
-		public static void SaveBlockout(Schedule schedule,List<Schedule> listSchedulesReplaced) {
+		///times are not valid, before anything is deleted. blockoutAction and scheduleOld (a changed one, as it was loaded): for the OpenPMS API, which also writes the
+		///Audit Trail.</summary>
+		public static void SaveBlockout(Schedule schedule,List<Schedule> listSchedulesReplaced,BlockoutAction blockoutAction=BlockoutAction.Create,Schedule scheduleOld=null) {
 			Meth.NoCheckMiddleTierRole();//composes remoted methods
 			Validate(schedule);
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				bool isReplacing=listSchedulesReplaced.Count>0;//as the user agreed
+				if(schedule.ScheduleNum==0) {
+					Api.AppointmentsArea.ScheduleSaves.CreateBlockout(schedule,blockoutAction==BlockoutAction.Paste,isReplacing,null);
+				}
+				else {
+					Api.AppointmentsArea.ScheduleSaves.UpdateBlockout(schedule,scheduleOld,isReplacing,null);
+				}
+				return;
+			}
 			DeleteMany(listSchedulesReplaced.Select(x => x.ScheduleNum).ToList());
 			if(schedule.ScheduleNum==0) {
 				Insert(schedule,true);
 				return;
 			}
 			Update(schedule);
+		}
+
+		///<summary>Deletes or cuts one blockout, with its line in the Audit Trail.</summary>
+		public static void DeleteBlockout(Schedule schedule,BlockoutAction blockoutAction) {
+			Meth.NoCheckMiddleTierRole();//composes remoted methods
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.ScheduleSaves.DeleteBlockout(schedule,isCut:blockoutAction==BlockoutAction.Cut);
+				return;
+			}
+			Delete(schedule,true);
+			BlockoutLogHelper(blockoutAction,schedule);
 		}
 
 		///<summary>Throws an exception with the reason when the times are not valid.</summary>
@@ -800,6 +835,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),schedule,hasSignal);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Schedules.Delete");
 			string command= "DELETE from schedule WHERE schedulenum='"+POut.Long(schedule.ScheduleNum)+"'";
  			Db.NonQ(command);
 			command="DELETE FROM scheduleop WHERE ScheduleNum="+POut.Long(schedule.ScheduleNum);
@@ -818,6 +854,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listScheduleNums);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Schedules.DeleteMany");
 			//We need to query the database to get the list of schedules being deleted so we can run our logic to determine which signal refreshes need to be sent.
 			//We use RefreshAndFill() because we need both the Schedule and ScheduleOp information to perform our signal logic.
 			List <Schedule> listSchedulesDelete=RefreshAndFill("SELECT * FROM schedule WHERE ScheduleNum IN ("+string.Join(",",listScheduleNums)+")");
@@ -1057,6 +1094,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),date,includeUnflagged,includeFlagged);
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//with its entries in the Audit Trail; the kinds are those the user may delete
+				return Api.AppointmentsArea.ScheduleSaves.ClearBlockouts(date);
+			}
 			//Get ScheduleNums that are to be deleted so we can delete scheduleops
 			string command="SELECT ScheduleNum,BlockoutType FROM schedule WHERE SchedDate="+POut.Date(date)+" AND SchedType="+POut.Int((int)ScheduleType.Blockout);
 			DataTable table=Db.GetTable(command);
@@ -1089,6 +1129,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),opNum,dateClear,includeUnflagged,includeFlagged);
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				return Api.AppointmentsArea.ScheduleSaves.ClearBlockouts(dateClear,opNum:opNum);
+			}
 			//A schedule may be attached to more than one operatory.
 			List<Schedule> listSchedules=GetForDate(dateClear);
 			listSchedules.RemoveAll(x => x.SchedType!=ScheduleType.Blockout);
@@ -1113,6 +1156,9 @@ namespace OpenPmsDentalBusiness{
 		public static int ClearBlockoutsForClinic(long clinicNum,DateTime dateClear,bool includeUnflagged=true,bool includeFlagged=true) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),clinicNum,dateClear,includeUnflagged,includeFlagged);
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				return Api.AppointmentsArea.ScheduleSaves.ClearBlockouts(dateClear,clinicNum:clinicNum);
 			}
 			//A schedule may be attached to more than one operatory.
 			List<Schedule> listSchedules = GetForDate(dateClear);
@@ -1900,6 +1946,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listSchedulesIns,listSchedulesUpdNew,listSchedulesUpdDB,listSchedulesDel);
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Schedules.SyncToDbHelper");
 			//Commit changes to DB 
 			//to foreach loops
 			for(int i = 0;i<listSchedulesIns.Count;i++) {
@@ -1924,6 +1971,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Clear(DateTime dateStart,DateTime dateEnd,List<long> listProvNums,List<long> listEmployeeNums,bool includePNotes,bool includeCNotes,bool excludeHolidays,long clinicNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listProvNums,listEmployeeNums,includePNotes,includeCNotes,excludeHolidays,clinicNum);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//never a holiday, which every caller asks for
+				Api.AppointmentsArea.ScheduleSaves.Clear(dateStart,dateEnd,new Api.AppointmentsArea.ScheduleScope(listProvNums,listEmployeeNums,clinicNum) { HasPracticeNotes=includePNotes,HasClinicNotes=includeCNotes });
 				return;
 			}
 			DeleteMany(GetSchedulesToDelete(dateStart,dateEnd,listProvNums,listEmployeeNums,includePNotes,includeCNotes,clinicNum,excludeHolidays).Select(x => x.ScheduleNum).ToList());
@@ -1972,6 +2023,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listOpNums,includeWeekend,includeUnflagged,includeFlagged);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Schedules.ClearBlockouts");
 			string command=$@"SELECT schedule.ScheduleNum,scheduleop.ScheduleOpNum,schedule.SchedDate,scheduleop.OperatoryNum,schedule.BlockoutType
 				FROM schedule 
 				INNER JOIN scheduleop ON schedule.ScheduleNum=scheduleop.ScheduleNum

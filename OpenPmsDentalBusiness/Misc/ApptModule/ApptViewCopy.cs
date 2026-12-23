@@ -29,6 +29,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ApptView>(MethodBase.GetCurrentMethod(),apptViewNumSource);
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				return Api.AppointmentsArea.AppointmentSetupSaves.CopyView(apptViewNumSource);
+			}
 			ApptView apptViewSource=Crud.ApptViewCrud.SelectOne(apptViewNumSource);
 			if(apptViewSource==null) {
 				return null;

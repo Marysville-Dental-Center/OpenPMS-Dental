@@ -1477,7 +1477,7 @@ namespace OpenPmsDentalBusiness {
 					continue;//this will have to be fixed in dbmaint.
 				}
 				//repair any item orders here rather than in dbmaint. It's really fast.
-				if(itemOrder.ToString()!=rawPlannedAppts.Rows[i]["ItemOrderPlanned"].ToString()) {
+				if(itemOrder.ToString()!=rawPlannedAppts.Rows[i]["ItemOrderPlanned"].ToString() && !Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: a read writes nothing
 					command="UPDATE appointment SET ItemOrderPlanned="+POut.Long(itemOrder)
 						+" WHERE AptNum="+rawPlannedAppts.Rows[i]["AptNum"].ToString();
 					dcon.NonQ(command);
@@ -1878,7 +1878,7 @@ namespace OpenPmsDentalBusiness {
 					continue;//this will have to be fixed in dbmaint.
 				}
 				//repair any item orders here rather than in dbmaint. It's really fast.
-				if(itemOrder.ToString()!=rawPlannedAppts.Rows[i]["ItemOrderPlanned"].ToString()) {
+				if(itemOrder.ToString()!=rawPlannedAppts.Rows[i]["ItemOrderPlanned"].ToString() && !Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: a read writes nothing
 					command="UPDATE appointment SET ItemOrderPlanned="+POut.Long(itemOrder)
 						+" WHERE AptNum="+rawPlannedAppts.Rows[i]["AptNum"].ToString();
 					dcon.NonQ(command);

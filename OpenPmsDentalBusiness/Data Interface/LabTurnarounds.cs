@@ -56,6 +56,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),laboratoryNum,listLabTurnarounds);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabTurnarounds.SetForLab");
 			string command="DELETE FROM labturnaround WHERE LaboratoryNum="+POut.Long(laboratoryNum);
 			Db.NonQ(command);
 			for(int i=0;i<listLabTurnarounds.Count;i++){
@@ -70,6 +71,7 @@ namespace OpenPmsDentalBusiness{
 				labTurnaround.LabTurnaroundNum=Meth.GetLong(MethodBase.GetCurrentMethod(),labTurnaround);
 				return labTurnaround.LabTurnaroundNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabTurnarounds.Insert");
 			return Crud.LabTurnaroundCrud.Insert(labTurnaround);
 		}
 

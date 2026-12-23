@@ -74,13 +74,25 @@ namespace OpenPmsDentalBusiness{
 				appointmentRule.AppointmentRuleNum=Meth.GetLong(MethodBase.GetCurrentMethod(),appointmentRule);
 				return appointmentRule.AppointmentRuleNum;
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				return Api.AppointmentsArea.AppointmentSetupSaves.Rules.Insert(appointmentRule);
+			}
 			return Crud.AppointmentRuleCrud.Insert(appointmentRule);
 		}
 
-		///<summary></summary>
-		public static void Update(AppointmentRule appointmentRule){
+		///<summary>appointmentRuleOld: as it was loaded, for the OpenPMS API, which refuses a rule changed elsewhere since; null to save it as it is.</summary>
+		public static void Update(AppointmentRule appointmentRule,AppointmentRule appointmentRuleOld=null){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointmentRule);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointmentRule,appointmentRuleOld);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				if(appointmentRuleOld==null) {
+					Api.AppointmentsArea.AppointmentSetupSaves.Rules.Update(appointmentRule);
+				}
+				else {
+					Api.AppointmentsArea.AppointmentSetupSaves.Rules.Update(appointmentRule,appointmentRuleOld);
+				}
 				return;
 			}
 			Crud.AppointmentRuleCrud.Update(appointmentRule);
@@ -90,6 +102,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(AppointmentRule appointmentRule){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointmentRule);
+				return;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.AppointmentSetupSaves.Rules.Delete(appointmentRule);
 				return;
 			}
 			string command="DELETE FROM appointmentrule" 

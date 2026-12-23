@@ -45,7 +45,10 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),appointment,patient,listProcedureCodesAndToothNumstoAdd,provNum,
 					provHyg,listInsSubs,listInsPlans,listPatPlans,listBenefits);
 			}
-			Procedures.SetDateFirstVisit(appointment.AptDateTime.Date,1,patient);
+			bool isRouted=Api.AppointmentsArea.AppointmentCalls.IsRouted();//MA-ROUTE-APPT: stored in one request, below, which dates the first visit and computes the estimates
+			if(!isRouted) {
+				Procedures.SetDateFirstVisit(appointment.AptDateTime.Date,1,patient);
+			}
 			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(appointment.PatNum);
 			List<string> listStringProcCodes=new List<string>();
 			//Examples: D0220#7,D0220#10,D0220#25
@@ -87,11 +90,18 @@ namespace OpenPmsDentalBusiness {
 					}
 					procedure.ToothNum=Tooth.Parse(stringArrayProcCodeAndTooth[1]);
 				}
+				if(isRouted) {
+					listProceduresAdded.Add(procedure);
+					continue;
+				}
 				Procedures.Insert(procedure);//recall synch not required
 				Procedures.ComputeEstimates(procedure,patient.PatNum,ref listClaimProcs,isInitialEntry: true,listInsPlans,listPatPlans,listBenefits,
 					histList: null,loopList: null,saveToDb: true,patient.Age,listInsSubs,listClaimProcsAll: null,isClaimProcRemoveNeeded: false,
 					useProcDateOnProc: false,listSubstitutionLinks,isForOrtho: false,listFees);
 				listProceduresAdded.Add(procedure);
+			}
+			if(isRouted) {
+				Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresAdded);
 			}
 			return new List<Procedure>(listProceduresAdded);
 		}

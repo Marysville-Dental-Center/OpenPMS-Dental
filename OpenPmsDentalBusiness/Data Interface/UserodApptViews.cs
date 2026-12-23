@@ -16,6 +16,10 @@ namespace OpenPmsDentalBusiness {
 
 		public static void InsertOrUpdate(long userNum,long clinicNum,long apptViewNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.AppointmentsArea.AppointmentCalls.IsOn()) {//always the signed-in user's own; nobody waits for it
+				Api.AppointmentsArea.AppointmentSetupSaves.SetUserView(clinicNum,apptViewNum);
+				return;
+			}
 			UserodApptView userodApptView=new UserodApptView();
 			userodApptView.UserNum=userNum;
 			userodApptView.ClinicNum=clinicNum;
@@ -37,6 +41,7 @@ namespace OpenPmsDentalBusiness {
 				userodApptView.UserodApptViewNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userodApptView);
 				return userodApptView.UserodApptViewNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("UserodApptViews.Insert");
 			return Crud.UserodApptViewCrud.Insert(userodApptView);
 		}
 
@@ -46,6 +51,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userodApptView);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("UserodApptViews.Update");
 			Crud.UserodApptViewCrud.Update(userodApptView);
 		}
 
@@ -154,6 +160,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userodApptViewNum);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("UserodApptViews.Delete");
 			string command= "DELETE FROM userodapptview WHERE UserodApptViewNum = "+POut.Long(userodApptViewNum);
 			Db.NonQ(command);
 		}

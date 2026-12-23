@@ -26,6 +26,7 @@ namespace OpenPmsDentalBusiness {
 				labCaseProduct.LabCaseProductNum=Meth.GetLong(MethodBase.GetCurrentMethod(),labCaseProduct);
 				return labCaseProduct.LabCaseProductNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabCaseProducts.Insert");
 			return Crud.LabCaseProductCrud.Insert(labCaseProduct);
 		}
 
@@ -34,6 +35,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),labCaseProduct);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabCaseProducts.Update");
 			Crud.LabCaseProductCrud.Update(labCaseProduct);
 		}
 
@@ -44,6 +46,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabCaseProduct>>(MethodBase.GetCurrentMethod(),labCaseNum,patNum,listLabCaseProducts);
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabCaseProducts.Sync");
 			if(labCaseNum==0) {
 				throw new ArgumentException("The lab case must be saved before its products.");
 			}
@@ -75,6 +78,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),labCaseNum);
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabCaseProducts.DeleteForLabCase");
 			string command="DELETE FROM labcaseproduct WHERE LabCaseNum="+POut.Long(labCaseNum);
 			Db.NonQ(command);
 		}

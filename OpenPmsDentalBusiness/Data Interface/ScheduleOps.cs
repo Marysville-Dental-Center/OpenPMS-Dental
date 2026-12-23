@@ -74,6 +74,7 @@ namespace OpenPmsDentalBusiness{
 				scheduleOp.ScheduleOpNum=Meth.GetLong(MethodBase.GetCurrentMethod(),scheduleOp);
 				return scheduleOp.ScheduleOpNum;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ScheduleOps.Insert");
 			return Crud.ScheduleOpCrud.Insert(scheduleOp);
 		}
 		#endregion
@@ -87,6 +88,7 @@ namespace OpenPmsDentalBusiness{
 			if(listScheduleOpNums==null || listScheduleOpNums.Count==0) {
 				return;
 			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ScheduleOps.DeleteBatch");
 			string command = "DELETE FROM scheduleop WHERE ScheduleOpNum IN ("+string.Join(",",listScheduleOpNums)+")";
 			Db.NonQ(command);
 		}
