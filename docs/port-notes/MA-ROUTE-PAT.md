@@ -135,3 +135,8 @@ MA-ROUTE-ROWS (2026-12-23): `PatientImportsTests` (10). The generic tests of the
 MA-ROUTE-ROWS-2 (2026-12-23), with the tables of appointments and of insurance setup: one new test for the image folder; the family's note, the order of referrals and the patient's update have more in theirs. Gate: a full build with analyzers and 10
 suites, 3,017 tests, 2,992 passed, 25 skipped, none failed: `OpenPmsApiTests` 1,998, 24 skipped of 2,022; `ProjectFileTests` 171, 1 skipped of 172; `NoHqTests` 147; `M2APPTTests` 94; `M2INSPLANTests` 82; `FeeTests` 53; `BPROCTests` 119;
 `BAUDITTests` 87; `ImagingTests` 220; `FormatParityTests` 21. The windows that open a chart's images were not driven against the stand-in.
+
+Specification `7c43fd0` (2026-12-23): `PatientImportsTests` has 15 tests and `PatientEditRouteTests` 21. Two of them fill the import window's rows and run its save against the stand-in; its Import button, the Trophy bridge and Reassign
+were not driven. Gate of 2026-12-23, a full build with analyzers and 23 suites: 4,726 tests, 4,572 passed, 154 skipped (galleries, devices), none failed. Among them: `OpenPmsApiTests` 2,158 passed, 24 skipped of
+2,182; `UiRefreshTests` 476, 119 skipped of 595; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `MiddleTierMockTests` 152; `NoHqTests` 147; `BPROCTests` 127; `BAUDITTests` 87; `EFormTests` 75; `SheetTests` 31;
+`VBRIDGE2Tests` 64.
