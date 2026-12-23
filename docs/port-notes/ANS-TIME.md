@@ -72,13 +72,6 @@ The gate (full build with analyzers, then the suites), on this branch:
 The first run failed 4 tests of `AccountingTests`: their scratch databases had no `AccountingLockDate` row, which every practice's database has (`db/init/new-database.sql`), and `Transactions.Delete` now reads it. The rows were added to the tests'
 databases, and that suite's count is from the full build and run after it.
 
-## Proposed release notes
+## Release notes
 
-- **Time cards: every change is in the Audit Trail**, with the old and new times and hours, whose card it is (by employee number) and who changed it. Clear Manual Adjusts leaves a line with what it cleared. That a note changed is logged, not what
-  it says.
-- **Accounting lock date:** a deposit or payment that would make, change or delete an accounting transaction on or before the lock date is refused with "Locked by Administrator.". Give it a later date, or have an administrator move the lock date.
-  Deposits and payments that make no accounting transaction are not affected.
-- **Permissions staff now need** (Setup, Security):
-  - **Accounting Edit Entry**, for whoever adds, changes, locks, unlocks or deletes a reconcile, adds, changes or deletes an account in the chart of accounts, or uses Accounting's Setup menu (also QuickBooks). Accounting alone was enough before; it
-    still opens all of it to read. The date limit of Accounting Edit Entry and the lock date do not matter for these.
-  - **Edit All Time Cards**, to change the note of another employee's pay period. One's own note can be changed when one's own time card can be.
+In [the next version's release notes](../release-notes/next.md), "Time cards and accounting: who may change what".

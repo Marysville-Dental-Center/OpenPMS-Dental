@@ -620,8 +620,8 @@ bugs twice, but they do need to be fixed in the end").
     the patient's lock.
 22. **An active plan can be deleted** (`TreatPlans.Delete`): Edit Treatment Plan looks at the plan as it opened it. Made active elsewhere meanwhile, it is deleted all the same. **Fixed in the API**, not in the program: the plan
     as it is now decides.
-23. **Make Active marks completed visits** (`TreatPlans.SyncTreatPlanStatusWithProcs`): every procedure linked to another plan is marked inactive planned in its multi-visit group, also one completed since the last audit.
-    **Fixed in the API**, not in the program: only planned procedures' entries follow.
+23. **Make Active marks completed visits** (`TreatPlans.SyncTreatPlanStatusWithProcs`): every procedure linked to another plan is marked inactive planned in its multi-visit group, also one completed
+    since the last audit. The group was then no longer in process, so its claims stopped waiting for the visits to come. **Fixed**: only procedures that are still planned follow.
 24. **A Canadian lab fee's plan depends on the computer** (`TreatPlans.AuditPlans`): only a computer set to Canada puts it on its procedure's plan; on another it goes to "Unassigned". **Fixed in the API**, not in the program:
     always its procedure's plan.
 25. **A PDF that cannot be made ends Sign TP with an error** (`FormTPsign.butSave_Click`): the signature is stored by then, but "Sign TP" is not logged and nothing says that the copy is missing. **Fixed in the routed save**: the
@@ -632,7 +632,7 @@ bugs twice, but they do need to be fixed in the end").
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).
 
-9, 18 and 21 to 26 are the move's; the others are fixed in the program.
+9, 18, 21, 22 and 24 to 26 are the move's; the others are fixed in the program.
 
 ## 10. Questions for the owner
 

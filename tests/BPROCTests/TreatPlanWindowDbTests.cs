@@ -85,7 +85,7 @@ namespace BPROCTests {
 			}
 		}
 
-		///<summary>Saving the active plan leaves the completed visit of a group complete, though an attach of it is left on another plan (api-treatment-plans.md, section 9, 21).</summary>
+		///<summary>Saving the active plan leaves the completed visit of a group complete, though an attach of it is left on another plan (api-treatment-plans.md, section 9, 23).</summary>
 		[TestMethod]
 		public void SaveActivePlan_ACompletedVisitStaysComplete_ItsGroupStaysInProcess() {
 			Patient patient=PatientT.CreatePatient(suffix:"TpVisit",lName:"Sample",fName:"Jane");
