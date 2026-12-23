@@ -70,11 +70,48 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>The last date whose entries can be deleted: those of the last 12 months stay. timeProvider: DatabaseTime, but for a test.</summary>
+		public static DateTime GetLastDateDeletable(TimeProvider timeProvider) {
+			Meth.NoCheckMiddleTierRole();
+			return timeProvider.GetLocalNow().Date.AddYears(-1).AddDays(-1);
+		}
+
+		///<summary>Why the signed-in user cannot delete the entries up to this date, for them to read; "" when they can.</summary>
+		public static string GetDeleteRefusal(DateTime date,TimeProvider timeProvider) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Security.IsAuthorized(EnumPermType.Backup,true) || !Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
+				return Lans.g("FormBackup","Only a user with the permissions Backup and Security Admin can delete Audit Trail entries.");
+			}
+			DateTime dateLast=GetLastDateDeletable(timeProvider);
+			if(date.Date>dateLast) {
+				return Lans.g("FormBackup","The Audit Trail's entries of the last 12 months stay. Choose this date or an earlier one:")+" "+dateLast.ToShortDateString();
+			}
+			return "";
+		}
+
+		///<summary>Deletes the entries up to and with this date, and logs how many. Throws an ApplicationException with GetDeleteRefusal's text when the user cannot.
+		///</summary>
 		public static long DeleteBeforeDateInclusive(DateTime date) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),date);
 			}
+			string refusal=GetDeleteRefusal(date,DatabaseTime.Instance);
+			if(refusal!="") {
+				throw new ApplicationException(refusal);
+			}
 			int countDeleted=0;
+			try {
+				DeleteUpTo(date,ref countDeleted);
+			}
+			finally {//also when it stopped halfway
+				if(countDeleted>0) {
+					MakeLogEntry(EnumPermType.Backup,0,countDeleted+" Audit Trail entries up to "+date.ToShortDateString()+" deleted.");
+				}
+			}
+			return countDeleted;
+		}
+
+		private static void DeleteUpTo(DateTime date,ref int countDeleted) {
 			List<long> listSecurityLogNums;
 			while(true) {
 				//Delete the hashes Open Dental (or this program before SECLOGHASH) wrote for these entries, so no row is left for an entry that is gone.
@@ -97,7 +134,6 @@ namespace OpenPmsDentalBusiness{
 					break;
 				}
 			}
-			return countDeleted;
 		}
 		#endregion
 

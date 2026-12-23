@@ -176,6 +176,17 @@ namespace BAUDITTests {
 			DataCore.NonQ("UPDATE securitylog SET LogDateTime='2020-01-15 10:00:00' WHERE SecurityLogNum IN ("+POut.Long(listNums[0])+","+POut.Long(listNums[1])+")");
 			AddHashRow(listNums[0]);
 			AddHashRow(listNums[2]);
+			//ANS-ACCESS: only a user with Backup and Security Admin deletes entries.
+			UserGroup userGroup=new UserGroup { Description="Synthetic "+textStart };
+			UserGroups.Insert(userGroup);
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroup.UserGroupNum,PermType=EnumPermType.Backup });
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroup.UserGroupNum,PermType=EnumPermType.SecurityAdmin });
+			Userod userod=new Userod { UserName="Synthetic "+textStart };
+			userod.UserNum=Userods.Insert(userod,new List<long> { userGroup.UserGroupNum });
+			UserGroupAttaches.RefreshCache();
+			UserGroups.RefreshCache();
+			GroupPermissions.RefreshCache();
+			Security.CurUser=userod;
 			long countDeleted=SecurityLogs.DeleteBeforeDateInclusive(new DateTime(2020,1,31));
 			Assert.IsTrue(countDeleted>=2,countDeleted.ToString(CultureInfo.InvariantCulture));
 			CollectionAssert.AreEqual(new List<long> { listNums[2] },GetLogNums(textStart),"The newer entry stays.");

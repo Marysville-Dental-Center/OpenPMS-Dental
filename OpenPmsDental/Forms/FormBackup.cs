@@ -48,7 +48,8 @@ namespace OpenPmsDental {
 			#region Archive Tab
 			string decryptedPassword;
 			checkEmailMessage.Checked=false;
-			checkSecurityLog.Checked=true;
+			checkSecurityLog.Checked=Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
+			checkSecurityLog.Enabled=checkSecurityLog.Checked;//Audit Trail entries need it besides Backup (SecurityLogs.GetDeleteRefusal)
 			Secrets.Decrypt(PrefC.GetString(PrefName.ArchivePassHash),out decryptedPassword);
 			textArchivePass.Text=decryptedPassword;
 			textArchivePass.PasswordChar=(textArchivePass.Text=="" ? default(char) : '*');
@@ -654,6 +655,13 @@ namespace OpenPmsDental {
 		
 		private void butArchive_Click(object sender,EventArgs e) {
 			#region Validation
+			if(checkSecurityLog.Checked) {
+				string refusal=SecurityLogs.GetDeleteRefusal(dateTimeArchive.Value,DatabaseTime.Instance);
+				if(refusal!="") {
+					MessageBox.Show(this,refusal);
+					return;
+				}
+			}
 			if(checkArchiveDoBackupFirst.Checked) { //We only need to validate the backup settings if the user wants to make a backup first
 				if(!MsgBox.Show(MsgBoxButtons.YesNo,"To make a backup of the database, ensure no other machines are currently using Open PMS - Dental. Proceed?")) {
 					return;
@@ -690,12 +698,14 @@ namespace OpenPmsDental {
 					ODCancellation.RunUncancellable(() => {
 						long numDeleted=funcDelete();
 						popupMessage+="Successfully removed "+numDeleted+textRemoved;
-						SecurityLogs.MakeLogEntry(EnumPermType.Backup,0,logText);
+						if(logText!="") {
+							SecurityLogs.MakeLogEntry(EnumPermType.Backup,0,logText);
+						}
 					});
 				}
 				if(checkSecurityLog.Checked) {
 					RunDeleteStep(() => SecurityLogs.DeleteBeforeDateInclusive(dateTimeArchive.Value),//this fires events
-						" SecurityLog entries.\r\n",$"SecurityLog and SecurityLogHashes on/before {dateTimeArchive.Value} deleted.");
+						" SecurityLog entries.\r\n","");//it logs its own entry, with the number
 				}
 				if(checkEmailMessage.Checked) {
 					RunDeleteStep(() => EmailMessages.DeleteBeforeDate(dateTimeArchive.Value),
