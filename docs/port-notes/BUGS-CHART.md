@@ -1,0 +1,85 @@
+# BUGS-CHART: the bugs of the chart and clinical area, and perio readings saved every minute (built)
+
+The bugs found while the area was read for the move to the OpenPMS API: section 9 of [api-chart-clinical.md](../specs/api-chart-clinical.md#9-bugs-found), which says for each exactly
+what the program does now, or what the API must do. The owner, 2026-12-22: "fix all bugs as you find them". Built with them, by the owner's answer of the same day
+([decision](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)): perio readings are also saved every 60 seconds while charting.
+
+## Fixed in the program
+
+| Bug | What changed | Files | Test |
+|---|---|---|---|
+| 1 | An allergy's own hidden definition stays in the list; none is chosen for one that no longer exists | `FormAllergyEdit`, `AllergyDefs` | `ClinicalBugsDbTests` |
+| 2, 23, 33 | Reconcile Medications keeps by the row, else by code and medication; a stopped medication ends yesterday; medications that are not in the list are shown by their own description; decision support takes the row's own medication | `FormReconcileMedication`, `MedicationPats`, `FormSheetImport` | `ClinicalBugsDbTests` (decision support: none, it opens a window) |
+| 3, 4, 6 | Problem definitions: Delete needs the permission, picked codes wait for Save, OK looks at the problem picked | `FormDiseaseDefEdit`, `FormDiseaseDefs` | `ClinicalBugsDbTests` |
+| 8, 32 | The exam's note and its skipped teeth need PerioEdit by the exam's date | `FormPerio` | `PerioSaveTests` |
+| 9 | The older voice commands take the skipped teeth of the exam shown | `FormPerio` | `PerioSaveTests` ("skip"; the way to the next empty place: none, the same lookup) |
+| 10, 30 | An exam's hidden provider stays, and a save writes only what changed in the exam's row | `FormPerioEdit`, `ContrPerio` | `PerioSaveTests` |
+| 11 | An exam changed or deleted by someone else: the new exam has everything shown | `ContrPerio`, `FormPerio.AutoSave.cs` (new), `PerioExams` (exams of one day in the order they were made) | `PerioSaveTests` |
+| 12, 35 | A new screening is a copy without a number, with the patient's own birth date, age and grade | `FormScreenEdit`, `FormScreenGroupEdit`, `Screens` | `ClinicalBugsDbTests` |
+| 14, 16 | A typed grade number is saved; a new evaluation is stored with Save only. A grade the database rounded (83.33333) does not count as typed | `FormEvaluationEdit`, `FormEvaluationDefs`, `Evaluations` | `ClinicalBugsDbTests` |
+| 18 | A problem name that is not in the list goes into the commlog only | `PaperlessTechnology` | `ClinicalBugsDbTests` |
+| 19, 38 | A lab result is refused only when it is older; the order numbers of a message are values in the SQL | `FormEhrLabOrderImport`, `EhrLabs` | `ClinicalBugsDbTests` |
+| 21, 37 | An amendment's dates filled in by themselves are kept; after Scan a new one is still new | `FormEhrAmendmentEdit`, `EhrAmendments` | `ClinicalBugsDbTests` (Scan: none, it opens the Images window) |
+| 22 | No patient name in the log line | `FormEhrMeasureEventEdit` | none: words |
+| 24 | A missing allergy or problem definition is added with the import, not by opening the window | `FormSheetImport` | `ClinicalBugsDbTests` |
+| 25 | A prescription's later saves and log lines start from the last save | `FormRxEdit` | `ClinicalBugsDbTests` |
+| 28, the lock | The orthodontic chart is written before its lock is given back. An S bug, fixed here too because it loses clinical data today: who took the chart in between loaded it without what was being saved, and their save deleted it | `FormOrthoChart` | `ClinicalBugsDbTests` (a trigger notes who holds the lock as the cell is written) |
+| 29 | A medication in an import file is a duplicate only of one medication that matches in everything | `MedicationL` | `ClinicalBugsDbTests` |
+| 31 | A signal for the patient's exams does not drop readings that are not saved | `FormPerio` | `PerioSaveTests` |
+| 34 | Adding a problem back to the reconciled list | `FormReconcileProblem` | `ClinicalBugsDbTests` |
+| 36 | The age of a screening sheet | `Screens` | `ClinicalBugsDbTests` |
+
+30 to 38 were found on the way.
+
+## Perio readings saved while charting
+
+Once a reading has waited the setting's seconds, the window saves by itself what was changed, with the same code as its other saves; what it does and does not do is in
+[api-chart-clinical.md](../specs/api-chart-clinical.md#36-perio-g3), 3.6. `PerioAutoSave` counts, from a `TimeProvider`, and holds the setting (`PerioAutoSaveSeconds` in `forksetting`: 60,
+10 to 3600, 0 is off); `FormPerio.AutoSave.cs` asks it once a second. `ContrPerio` now knows after each save which rows are in the database, so a second save updates them. Perio Setup has
+one box more, **Save readings every**, and is one row taller (554 x 294). Pictures at 100% and 150%: `PerioSetupGallery` (opt-in, `OPMS_PERIO_SETUP_GALLERY`).
+
+When another user changed the exam, the save while charting writes nothing and says nothing, since a message would stop typing and voice charting; the readings then wait on the screen for
+the window's next own save, which makes the new exam and says so.
+
+## Fixed in the API, not in the program
+
+5, 7, 13, 15, 17, 20, 26, 27, and the log lines of 28: nothing clinical is lost or changed by them today.
+
+## Not a bug
+
+None.
+
+## Left
+
+- The Audit Trail lines of clinical deletes come with the API (owner, 2026-12-22).
+- Two saves of one exam at the very same moment are not excluded: the program reads the exam right before it writes. The API's ETag closes that.
+- Skipped teeth another user changed meanwhile are not noticed: they have no time of their own.
+
+## Tests
+
+New: `tests/BPROCTests/ClinicalBugsDbTests.cs` (27) and `tests/FB2Tests/PerioSaveTests.cs` (15; the Perio Chart's window open but never seen). Run once with the fixes taken out:
+24 of the 26 clinical tests there were then, and 13 of the 15 perio tests, failed. The four that passed test a rule or a part that is new with the fix (the kept medications' rule, storing a
+new evaluation, the setting's bounds) or behaviour that was right (the note with the permission). Bug 2 was then proved by itself, with only its window taken back: the medication without a
+code was stopped.
+
+The gate (full build with analyzers, 30 assemblies, 2026-12-22): 5,827 tests, 5,621 passed, 206 skipped, 0 failed. In its first run five failed: four of the new perio tests, because
+other tests of FB2Tests leave a switch on that makes message boxes throw (the tests now set it themselves), and `Cancel_RunParallelPool_StartsNoFurtherAction_...` of M2MISCTests, which
+this package does not touch; FB2Tests, M2MISCTests, BPROCTests, ProjectFileTests and NoHqTests were run again on a new full build, and all passed.
+
+## Release notes (proposed)
+
+- Allergies: editing an allergy whose definition was hidden no longer changes it to another allergy.
+- Reconcile Medications no longer stops medications that stay in the list, opens for patients with medications from eRx, and a medication it stops is no longer active the same day.
+- Perio Chart: readings are also saved every minute while charting (Perio Setup, Save readings every; 0 is off).
+- Perio Chart: when another user changed the exam meanwhile, the new exam has all readings, flags and skipped teeth, not only the last ones.
+- Perio Chart: the note and the skipped teeth of an exam you may not edit are read only, and an exam keeps a provider who was hidden.
+- Perio Chart: "skip" by voice on an older exam keeps that exam's skipped teeth.
+- Lab import: a newer result replaces the older one, and an older one is refused; it was the other way round.
+- Problem list: deleting a problem needs the permission, and a code picked and then cancelled is not saved.
+- Screenings: Delete in a new screening no longer deletes the one before, and the next child no longer gets the birth date, age or grade of the one before.
+- Evaluations: a typed overall grade number is saved, and a cancelled new evaluation is not left in the list.
+- Prescriptions: saving after printing the patient instructions no longer logs a change from an empty prescription.
+- Amendments: the request and answer dates filled in by themselves are saved.
+- Orthodontic chart: a user who takes the chart while it is being saved gets the saved chart.
+- Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.
+- Importing medications no longer skips one whose name, generic and code belong to different medications in the list.

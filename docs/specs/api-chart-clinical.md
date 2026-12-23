@@ -13,14 +13,15 @@ Short names: `DI/` = `OpenPmsDentalBusiness/Data Interface/`, `B/` = `OpenPmsDen
    Features, EHR opens it (`F/FormShowFeatures.cs:170`).
 2. Nine parts, each complete in itself (2.2). **First on: perio (G3)**: two tables, one window, no other area writes them. Then the dental school (G7a) and the orthodontic chart
    (G4b). The tooth marks (G4a) wait for procedures (M-B): completing an extraction writes them.
-3. Perio readings are **not** saved per keystroke: the window keeps them and saves a batch at named moments (3.6). `savePerioExam`, one call per batch, keeps that.
+3. Perio readings are **not** saved per keystroke: the window keeps them and saves a batch at named moments and every minute (3.6). `savePerioExam`, one call per batch, keeps that.
 4. Hard: the history lists have six kinds of writers besides their windows (sheets, eForms, HL7, reconcile, eRx, a file bridge) with different log lines; eRx results are matched
    by five kinds of `ErxGuid`; the orthodontic chart is saved whole under a lock.
 5. 28 operations of the area are served, 12 of them writes. `updateAllergy`, `updateDisease`, `createDiseaseDef` and `createMedicationPat` do not yet do what the program does
    (5.2).
 6. Permissions of the specification that would lock staff out: `PatFamilyHealthEdit` (only a log type, not in the security tree) and `AppointmentEdit` for the school's
    requirements (5.1).
-7. 29 bugs (section 9). The worst: editing an allergy whose definition was hidden turns it into another allergy; reconciling stops every medication without an RxNorm code.
+7. 38 bugs (section 9); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
+   stopped every medication without an RxNorm code.
 
 ## 2. Tables
 
@@ -226,17 +227,22 @@ origin: a whole number DoseSpot, a GUID NewCrop, `OD_SelfReported` sent by the p
 `ContrPerio.SaveCurExam` (703) writes, only when something changed, at: closing the window; selecting another exam; double-clicking an exam; Add; Copy Previous; Default;
 Graphical; Save Image; the Show Previous boxes; a tooth skipped by a voice command; voice charting adding or finding today's exam (`F/FormPerio.VoiceCharting.cs:204`). At once
 are written only: a new exam; skipped teeth (`ToggleSkip`, 924, and by voice); the exam's note, when its box is left; a delete. A computer that stops loses the readings since the
-last of these moments (question 2).
+last save.
+
+**Every 60 seconds** while charting (owner, 2026-12-22), once a reading has waited that long, the same save runs by itself (`ContrPerio.AutoSaveCurExam`,
+`PerioAutoSave`; `F/FormPerio.AutoSave.cs`). The setting is in Perio Setup, `Save readings every`: 60 by default, 10 to 3600, 0 is off; `forksetting` key `PerioAutoSaveSeconds`,
+permission Setup, one log line when it changes. The cell, the direction and voice charting stay as they are; no log line. When another user changed the exam it saves nothing: the
+next of the moments above says so and makes the new exam. A save that fails is tried again after as long, and the readings stay on the screen. It ends with the window.
 
 **`SaveCurExam`** reads the exam. If it is gone, or its `DateTMeasureEdit` is not the one loaded:
-`This perio exam has been altered by another user.  A new exam has been created and saved.`, and a new exam gets the changed rows only (bug 11). Else `DateTMeasureEdit` = now and
+`This perio exam has been altered by another user.  A new exam has been created and saved.`, and a new exam gets everything shown (bug 11). Else `DateTMeasureEdit` = now and
 the exam is updated. Then for each changed (kind, tooth), and `BleedSupPlaqCalc` of each changed probing tooth: insert, update, or for a mobility of -1 delete. The update also
 deletes other rows of the same exam, kind and tooth (`DI/PerioMeasures.cs:26`). Kinds CAL and AttGing are computed and never stored. Not measured is -1; a gingival margin below
 zero is stored as 100 plus the amount (104 is -4).
 
 **What a call per keystroke would cost.** A full probing exam is 192 numbers; with margins and bleeding 200 to 400 entries: as many calls, each with its permission check, ETag,
 lock and two statements, and a wait after each number at the speed of speech. Today: nothing while charting, then one read, one update and about 64 row writes. **Proposed:**
-`savePerioExam` with the changed rows, at the same moments (4.5): one call instead of about 66 statements.
+`savePerioExam` with the changed rows, at the same moments and every so many seconds (4.5): one call instead of about 66 statements.
 
 | Action | Writes | Log PerioEdit, the patient, no key |
 |---|---|---|
@@ -285,7 +291,7 @@ only the second and a signature column, a row another user entered is read only 
   becomes the user.
 - **Log**, OrthoChartEditFull, for a changed or blanked cell: `Ortho chart field edited. Field name: <field>` CRLF
   `Old value: "<old>"  New value: "<new>" OrthoChartRowNum: "<n>" <yyyyMMdd>`. For a signature: `Signature modified. <yyyyMMdd>` or `Signature deleted. <yyyyMMdd>`.
-  **The last 8 characters must be the row's date**: the audit window reads them (`GetOrthoDateFromLog`, 239). A new value and a deleted row write no line (bug 28).
+  **The last 8 characters must be the row's date**: the audit window reads them (`GetOrthoDateFromLog`, 239). A new value and a deleted row write no line today (bug 28).
 - **Signature:** `<0 or 1>:<text>`, over the date (with the time when there is one), then each cell's name and value ordered by name (`GetKeyDataForSignatureHash`, 306). The API
   seals it when signatures move (owner, 2026-12-22).
 - `orthochartlog` traces lost values. When the API saves the chart it writes that trace itself; the window's own lines (load, lock, timer) go to the program's log file. No
@@ -340,8 +346,8 @@ checks a permission or writes a log line**, except where the table says so. No s
   list), ClinicalInterventionRules (on **closing** Decision Support). Recall reminders and the HIE export are the API's already. `FKey` names the record (a `refattach`, a lab, a
   medication).
 - **Measure event, edit.** Checks `Please enter a valid date time.`, `Please fix data entry errors first.` Log EhrMeasureEventEdit, only when the text or date changed:
-  `EHR Measure Event was edited.  More Info was changed.  Date was changed from: <a> to: <b>.` Delete: `Ehr Measure Event was deleted.  Date: <d>  Type: <type>  Patient: <name>`
-  (bug 22).
+  `EHR Measure Event was edited.  More Info was changed.  Date was changed from: <a> to: <b>.` Delete: `Ehr Measure Event was deleted.  Date: <d>  Type: <type>`
+  (bug 22, fixed).
 - **Decision support permissions.** Only changed rows. Log SecurityAdmin, patient 0: `CDSPermChanged,U:<UserNum>,` and T or F for SetupCDS, ShowCDS, ShowInfobutton,
   EditBibliography, ProblemCDS, MedicationCDS, AllergyCDS, DemographicCDS, LabTestCDS, VitalCDS.
 - **Provider rows.** Log Setup: `EHR reporting row added: <names, year>.`, `... deleted: ...`, `... changed from <a> to <b>.`, or `... saved, names and year unchanged: ...`; the
@@ -415,7 +421,7 @@ interventions are still saved in their own windows; a new exam that is cancelled
 
 **4.3 Reconcile** (`F/FormReconcileMedication.cs:347`, `F/FormReconcileAllergy.cs:462`, `F/FormReconcileProblem.cs:446`; from a received summary) →
 **`reconcilePatientMedications`**, **`reconcilePatientAllergies`**, **`reconcilePatientProblems`** `{Keep[], New[]}`: 1 every active row not in the list is stopped (medication
-`DateStop` now; allergy inactive; problem Inactive); 2 `DateTStamp` of the active rows; 3 a missing definition or medication (by RxNorm, SNOMED CT) is made; 4 the new rows, a
+`DateStop` yesterday; allergy inactive; problem Inactive); 2 `DateTStamp` of the active rows; 3 a missing definition or medication (by RxNorm, SNOMED CT) is made; 4 the new rows, a
 medication's provider 0; 5 medications: an `ehrmeasureevent` MedicationReconcile; problems: signal Diseases. An empty list is allowed only with `StopAll: true`. No log today; the
 API writes the lists' usual lines (question 1). Kept means by row number (bug 2).
 
@@ -623,55 +629,95 @@ there is.
 ## 9. Bugs found
 
 W: in a window or calculation, fixed in the program. S: only in saving code the API replaces, fixed in the API.
+What the program does now, and the files and tests: [port note BUGS-CHART](../port-notes/BUGS-CHART.md). The line numbers are those of before.
 
 1. **W** `F/FormAllergyEdit.cs:26-49,140`: the list has no hidden definitions, so an allergy whose definition was hidden shows the **first** one, and Save changes the patient's
-   allergy to it. Rule: the row's own definition is always listed, marked hidden.
+   allergy to it. Rule: the row's own definition is always listed, marked hidden. **Fixed.** Its own definition is last in the list, marked `(hidden)`. A definition that no
+   longer exists: nothing is selected, and Save says `Please select an allergy.`
 2. **W** `F/FormReconcileMedication.cs:360`: a current medication is kept only when it has an RxNorm code; one without is stopped although it is in the reconciled list. Rule:
-   kept by its row; else by RxNorm and medication.
+   kept by its row; else by RxNorm and medication. **Fixed.** Kept: the same row; else the same RxNorm code (not 0) and the same medication. Only the stop date is written for one
+   that is stopped.
 3. **W** `F/FormDiseaseDefEdit.cs:49-53`: Delete is switched off without ProblemDefEdit, then on again by the next line, so anyone who can open the list deletes definitions.
-   Rule: both conditions.
+   Rule: both conditions. **Fixed.**
 4. **W** `F/FormDiseaseDefEdit.cs:67,86,105`: a picked code goes straight into the list's row; Cancel keeps it, and the list's next save stores it. Rule: the window works on a
-   copy.
+   copy. **Fixed**: picked codes go into the row with Save.
 5. **S** `DI/Medications.cs:573`: the merge leaves `reminderrule` (criterion Medication) and the preference `MedicationsIndicateNone` on the deleted number;
    `DI/AllergyDefs.cs:274` leaves `AllergiesIndicateNone`; two maintenance checks (`DI/DatabaseMaintenances.cs:7929, 8021`) then find the preferences wrong. The problem merge
-   moves all. Rule: the same here.
-6. **W** `F/FormDiseaseDefs.cs:417`: OK tests the SNOMED CT code of the wrong problem when the list is filtered (index into the whole list). Rule: the row's own tag.
+   moves all. Rule: the same here. **Fixed in the API**, not in the program: a merge moves, besides what it moves today, the `reminderrule` rows with criterion Medication whose
+   number is the deleted medication, and sets the preference `MedicationsIndicateNone` (medications) or `AllergiesIndicateNone` (allergies) to the kept number when it held the
+   deleted one.
+6. **W** `F/FormDiseaseDefs.cs:417`: OK tests the SNOMED CT code of the wrong problem when the list is filtered (index into the whole list). Rule: the row's own tag. **Fixed.**
 7. **S** `F/FormPerio.cs:1069-1075`: Copy Previous writes the skipped teeth of the last exam twice (once by the new exam, once by the copy); a maintenance check removes such
-   duplicates. Rule: one row per exam, kind and tooth.
+   duplicates. Rule: one row per exam, kind and tooth. **Fixed in the API**, not in the program: `createPerioExam` with `CopyFrom` writes one row for each kind and tooth. The
+   skipped teeth are those of the new exam (3.6), not a second copy.
 8. **W** `F/FormPerio.cs:564-567, 1573-1577`: an exam's note is saved without PerioEdit or its date limit; only the chart is read only. Rule: read only too, and the API refuses.
-9. **W** `F/FormPerio.cs:1859-1866`: the voice command "skip" on an older exam gives it the skipped teeth of the **last** exam. Rule: those of the exam shown.
-10. **W** `F/FormPerioEdit.cs:32-41,51`: an exam of a hidden provider shows the first provider, and Save changes it. Rule: keep the exam's provider in the list.
+   **Fixed.** The note's box is read only with the chart, and is not saved then. See also 32.
+9. **W** `F/FormPerio.cs:1859-1866`: the voice command "skip" on an older exam gives it the skipped teeth of the **last** exam. Rule: those of the exam shown. **Fixed**, and the
+   same in the older voice command that goes on to the first empty place: it passed over the skipped teeth of the last exam.
+10. **W** `F/FormPerioEdit.cs:32-41,51`: an exam of a hidden provider shows the first provider, and Save changes it. Rule: keep the exam's provider in the list. **Fixed.** The
+   exam's hidden provider is last in the list, marked `(hidden)`. An exam without a provider shows none, and Save keeps it so. Only changed columns are written.
 11. **W** `UC/ContrPerio.cs:708-717, 739`: when another user changed the exam, the new exam gets only the rows changed since the last save, no skipped teeth, and no log line.
-    Rule: all readings shown, the skipped teeth, `Perio exam created`.
+   Rule: all readings shown, the skipped teeth, `Perio exam created`. **Fixed.** The new exam has the date, provider and note of the one shown, every reading and flag shown, its
+   skipped teeth, and the line `Perio exam created`. The list then shows it, and it is the exam selected; when the user had just clicked another exam, that one opens. The save
+   while charting (3.6) makes no new exam.
 12. **W** `F/FormScreenEdit.cs:205`: Delete in a **new** screening deletes the previous one: the new object is, or is a copy of, the last saved row with its number
-    (`F/FormScreenGroupEdit.cs:234, 336`). Rule: nothing to delete.
-13. **S** `DI/ScreenGroups.cs:52`: deleting a group leaves its `screenpat` rows. Rule: delete them.
+   (`F/FormScreenGroupEdit.cs:234, 336`). Rule: nothing to delete. **Fixed**: Delete in a new screening only closes it, and a new screening is a copy with no number, so the last
+   row is not changed in the list either.
+13. **S** `DI/ScreenGroups.cs:52`: deleting a group leaves its `screenpat` rows. Rule: delete them. **Fixed in the API**, not in the program: deleting a group deletes its
+   `screenpat` rows.
 14. **W** `F/FormEvaluationEdit.cs:369,378`: the typed override of the grade number is overwritten by the computed one, so it is never saved. Rule: the override wins, as for the
-    shown grade.
+   shown grade. **Fixed.**
 15. **S** `DI/Evaluations.cs:115`: deleting an evaluation leaves its criteria; its grading scale can then never be deleted (`... in use by: EvaluationCriterion`). Rule: delete
-    them; the API's scale check ignores rows without an evaluation.
-16. **W** `F/FormEvaluationDefs.cs:116-131`: cancelling a new evaluation leaves it in the list, without a student. Rule: nothing is stored before Save (4.13).
-17. **S** `DI/ReqStudents.cs:56-59`: the test is the wrong way round: a student's requirement can be deleted while the requirement exists, and never when it is gone
-    (`Cannot delete requirement.  Delete the requirement needed instead.`). Rule: both can be deleted.
+   them; the API's scale check ignores rows without an evaluation. **Fixed in the API**, not in the program: deleting an evaluation deletes its `evaluationcriterion` rows; a
+   grading scale's `in use` check counts only rows whose evaluation exists.
+16. **W** `F/FormEvaluationDefs.cs:116-131`: cancelling a new evaluation leaves it in the list, without a student. Rule: nothing is stored before Save (4.13). **Fixed**: the
+   evaluation and its rows are inserted with Save.
+17. **S** `DI/ReqStudents.cs:56-59`: the test is the wrong way round: a student's requirement can be deleted while the requirement exists, and never when it is gone (`Cannot
+   delete requirement.  Delete the requirement needed instead.`). Rule: both can be deleted. **Fixed in the API**, not in the program: a student's requirement can be deleted
+   whether or not the needed requirement exists; the message goes.
 18. **W** `WpfControlsOD/Bridges/PaperlessTechnology.cs:342-351`: an unknown problem name is put in the note, and a problem with definition 0 is added as well. Rule: only the
-    note.
-19. **W** `F/FormEhrLabOrderImport.cs:168`: the comparison is reversed: a **newer** result is refused as older, an older one overwrites. Rule: refuse the older.
-20. **S** `DI/EhrLabs.cs:922`: deleting a lab order leaves its `ehrlabimage` rows. Rule: delete them; the documents stay.
-21. **W** `F/FormEhrAmendmentEdit.cs:135-156`: the request and accept dates filled in by themselves are overwritten with none. Rule: keep them.
-22. **W** `F/FormEhrMeasureEventEdit.cs:103`: the log line holds the patient's name. Rule: the line's patient number is enough.
+   note. **Fixed.**
+19. **W** `F/FormEhrLabOrderImport.cs:168`: the comparison is reversed: a **newer** result is refused as older, an older one overwrites. Rule: refuse the older. **Fixed.** A
+   result with the same time is taken again. The times are compared as times, in their time zones when both name one; a result without a time is older than one with a time.
+20. **S** `DI/EhrLabs.cs:922`: deleting a lab order leaves its `ehrlabimage` rows. Rule: delete them; the documents stay. **Fixed in the API**, not in the program: deleting a lab
+   order deletes its `ehrlabimage` rows; the documents stay.
+21. **W** `F/FormEhrAmendmentEdit.cs:135-156`: the request and accept dates filled in by themselves are overwritten with none. Rule: keep them. **Fixed.** A typed date goes
+   first; a box the user cleared stays empty when the status did not change.
+22. **W** `F/FormEhrMeasureEventEdit.cs:103`: the log line holds the patient's name. Rule: the line's patient number is enough. **Fixed.**
 23. **W** `F/FormSheetImport.cs:3284`, `F/FormReconcileMedication.cs:366`: a stopped medication gets today as its stop date and so stays active today (`IsMedActive`). Rule:
-    yesterday, as the eForm import and eRx do.
+   yesterday, as the eForm import and eRx do. **Fixed** (`MedicationPats.Discontinue`, also used by the eForm import window).
 24. **W** `F/FormSheetImport.cs:1722-1733, 2079-2089`: only opening the import window adds missing allergy and problem definitions, also when it is then cancelled. Rule: with the
-    import (4.16).
+   import (4.16). **Fixed.** A missing definition is added when its row is imported, so only for a box that is ticked.
 25. **W** `F/FormRxEdit.cs:290-299`: after printing the patient instructions of a new prescription, Save compares with the empty row and logs `FROM(1/1/0001,,...`. Rule: the old
-    row is the one last saved.
+   row is the one last saved. **Fixed**, for every save after the first: also Delete's line, and `Printed as` has the row's own time.
 26. **S** `DI/VaccineDefs.cs:105` (`VaccinePat`) and `DI/CDSPermissions.cs:37` (`cdsPermission`): table names with capitals fail on a database server that tells case apart. Rule:
-    lower case.
-27. **S** `DI/MedicationPats.cs:241`: "only active" is `DateStop > 1880 OR DateStop <= CURDATE()`, which every row passes. Rule: active rows.
+   lower case. **Fixed in the API**, not in the program: `vaccinepat` and `cdspermission` in lower case.
+27. **S** `DI/MedicationPats.cs:241`: "only active" is `DateStop > 1880 OR DateStop <= CURDATE()`, which every row passes. Rule: active rows. **Fixed in the API**, not in the
+   program: only active rows (`DateStop` before 1880, today or later) get the new `DateTStamp`.
 28. **S** `F/FormOrthoChart.cs:1290`: Save frees the lock before it writes, so another user can load the old chart; and deleting a row, or a new value, writes no log line. Rule:
-    free it last; lines `Ortho chart row deleted. OrthoChartRowNum: "<n>" <yyyyMMdd>`.
+   free it last; lines `Ortho chart row deleted. OrthoChartRowNum: "<n>" <yyyyMMdd>`. **Fixed** in the program for the lock, because it loses clinical data today: a user who took
+   the chart in that moment loaded it without the cells being saved, and their own save then deleted them. Save, and Cancel, write first and give the lock back last. **Fixed in
+   the API**, not in the program: the log lines, `Ortho chart row deleted. OrthoChartRowNum: "<n>" <yyyyMMdd>` for a deleted row, and for a new value the line of a changed cell
+   (3.8), its old value empty.
 29. **W** `OpenPmsDental/Logic/MedicationL.cs:62-84`: an imported medication counts as a duplicate when its name, generic and RxNorm are each found, on **different** rows, and is
-    skipped. Rule: one row must match.
+   skipped. Rule: one row must match. **Fixed.** Name, generic, RxNorm code, and the notes when the file has some, must match on one medication. A medication without a generic in
+   the file counts as its own generic, as it is then imported.
+30. **W** `UC/ContrPerio.cs:721`, `F/FormPerioEdit.cs:52`: saving readings, or Edit, writes the whole exam row, so a note, date or provider another user changed meanwhile is written
+   over without a word. Rule: only the changed columns. **Fixed**; the readings' save writes `DateTMeasureEdit` only, always later than the last one.
+31. **W** `F/FormPerio.cs:541`: a signal for the patient's perio exams loads them again and drops readings not saved yet. Rule: not while there are some. **Fixed.**
+32. **W** `F/FormPerio.cs:1387, 1839`: Skip Tooth, and the older voice command "skip", change the skipped teeth of an exam the user may not edit. Rule: PerioEdit with the exam's date.
+   **Fixed.**
+33. **W** `F/FormReconcileMedication.cs:215, 407`: Reconcile Medications fails when the patient has a current medication that is not in the medication list (from eRx or an eForm); after
+   Save, clinical decision support looks a medication without RxNorm code up as code 0 and warns about another one, or fails. Rule: its own description; the row's medication, else its
+   code when it has one, else no check. **Fixed.**
+34. **W** `F/FormReconcileProblem.cs:404`: adding back one of the patient's problems fails, or compares with the wrong row, when the reconciled list is longer than the patient's. Rule:
+   the reconciled row's own SNOMED CT code. **Fixed.**
+35. **W** `F/FormScreenGroupEdit.cs:340-347`: a new screening of a patient without a birth date gets the birth date and age of the child before, and one whose grade is known the grade of
+   the child before. Rule: what the patient's chart says, also when that is nothing. **Fixed.**
+36. **W** `DI/Screens.cs:68`: from a sheet, an age already there is kept: a changed age is not saved, and an anonymous screening gets the age of the one before. Rule: the sheet's age, or
+   the one its birth date gives. **Fixed.**
+37. **W** `F/FormEhrAmendmentEdit.cs:68`: after Scan, a new amendment counts as saved: Cancel leaves it, empty. Rule: new until Save. **Fixed.**
+38. **W** `DI/EhrLabs.cs:753`: the order number of an incoming lab message goes into the SQL as it came. Rule: a value. **Fixed.**
 
 ## 10. Questions for the owner
 
