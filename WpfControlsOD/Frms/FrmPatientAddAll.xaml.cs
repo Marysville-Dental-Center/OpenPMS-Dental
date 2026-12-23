@@ -16,6 +16,7 @@ using WpfControls.UI;
 using OpenPmsDental.Drawing;
 using WpfControls;
 using OpenPmsDentalBusiness.Softphone;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 namespace OpenPmsDental {
 	public partial class FrmPatientAddAll:FrmODBase {
 		public string LName;
@@ -2545,6 +2546,44 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>MA-ROUTE-INS: the insurance of the family just added, each of the two in one request. The family is there whatever happens to its insurance, so a refusal
+		///says so and the window goes on.</summary>
+		private void AddInsuranceRouted(Patient[] patientArrayInFam,List<PatPlan> listPatPlans1,List<PatPlan> listPatPlans2) {
+			List<CoverRequest> listCoverRequests=new List<CoverRequest>();
+			if(listPatPlans1.Count>0) {
+				listCoverRequests.Add(MakeCoverRequest(_insPlanSelected1,_carrierSelected1,textCarrier1.Text,textPhone1.Text,textEmployer1.Text,textGroupName1.Text,textGroupNum1.Text,
+					GetSubscriber(comboSubscriber1.SelectedIndex,patientArrayInFam),textSubscriberID1.Text,listPatPlans1));
+			}
+			if(listPatPlans2.Count>0) {
+				listCoverRequests.Add(MakeCoverRequest(_insPlanSelected2,_carrierSelected2,textCarrier2.Text,textPhone2.Text,textEmployer2.Text,textGroupName2.Text,textGroupNum2.Text,
+					GetSubscriber(comboSubscriber2.SelectedIndex,patientArrayInFam),textSubscriberID2.Text,listPatPlans2));
+			}
+			for(int i=0;i<listCoverRequests.Count;i++) {
+				try {
+					CoverageCalls.Cover(listCoverRequests[i],listCoverRequests[i]);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					MsgBox.Show(Lans.g(this,"The family was added, but not this insurance. Add it in the Family module:")+" "+listCoverRequests[i].CarrierName+"\r\n"
+						+InsuranceCalls.GetUserText(ex));
+				}
+			}
+		}
+
+		///<summary>The first item of the list is none.</summary>
+		private static long GetSubscriber(int selectedIndex,Patient[] patientArrayInFam) {
+			return selectedIndex>0 ? patientArrayInFam[selectedIndex-1].PatNum : 0;
+		}
+
+		private static CoverRequest MakeCoverRequest(InsPlan insPlan,Carrier carrier,string carrierName,string phone,string employerName,string groupName,string groupNum,
+			long subscriber,string subscriberID,List<PatPlan> listPatPlans)
+		{
+			CoverRequest coverRequest=new CoverRequest { Source=CoverageCalls.SourceAddFamily,PlanNum=insPlan?.PlanNum??0,CarrierNum=carrier?.CarrierNum??0,CarrierName=carrierName,
+				CarrierPhone=phone,EmployerName=employerName,GroupName=groupName,GroupNum=groupNum,Subscriber=subscriber,SubscriberID=subscriberID };
+			coverRequest.ListPatients=listPatPlans.Select(x => new OpenPmsDentalBusiness.Api.CoverPatient { PatNum=x.PatNum,Relationship=x.Relationship.ToString(),
+				Ordinal=x.Ordinal }).ToList();
+			return coverRequest;
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			if(Plugins.HookMethod(this,"FormPatientAddAll.butOK_Click_start")) {
 				return;
@@ -3018,8 +3057,11 @@ namespace OpenPmsDental {
 			}
 			#endregion Validate Plans
 			#region Insert InsPlans, Benefits, and InsSubs
+			bool isInsuranceByApi=InsuranceCalls.IsOn();//MA-ROUTE-INS: plan, subscription and coverage of each insurance in one request, after the loop below
+			List<PatPlan> listPatPlansByApi1=new List<PatPlan>();
+			List<PatPlan> listPatPlansByApi2=new List<PatPlan>();
 			#region Primary Ins
-			if(isInsComplete1) {
+			if(isInsComplete1 && !isInsuranceByApi) {
 				if(_carrierSelected1==null) {
 					//get a carrier, possibly creating a new one if needed.
 					_carrierSelected1=Carriers.GetByNameAndPhone(textCarrier1.Text,textPhone1.Text);
@@ -3081,7 +3123,7 @@ namespace OpenPmsDental {
 			}
 			#endregion Primary Ins
 			#region Secondary Ins
-			if(isInsComplete2) {
+			if(isInsComplete2 && !isInsuranceByApi) {
 				if(_carrierSelected2==null) {
 					_carrierSelected2=Carriers.GetByNameAndPhone(textCarrier2.Text,textPhone2.Text);
 				}
@@ -3144,12 +3186,19 @@ namespace OpenPmsDental {
 			#endregion Insert InsPlans, Benefits, and InsSubs
 			#region Create PatPlans
 			PatPlan patPlan1=new PatPlan();
-			if(isInsComplete1) {
+			if(isInsComplete1 && !isInsuranceByApi) {
 				patPlan1.InsSubNum=insSub1.InsSubNum;
 			}
 			PatPlan patPlan2=new PatPlan();
-			if(isInsComplete2) {
+			if(isInsComplete2 && !isInsuranceByApi) {
 				patPlan2.InsSubNum=insSub2.InsSubNum;
+			}
+			void InsertPatPlan(PatPlan patPlan,List<PatPlan> listPatPlansByApi) {
+				if(isInsuranceByApi) {
+					listPatPlansByApi.Add(patPlan.Copy());
+					return;
+				}
+				PatPlans.Insert(patPlan);
 			}
 			bool hasPatPlanAdded=false;
 			for(int i=0;i<patientArrayInFam.Length;i++) {//loop for each possible family member. Position 0 is the guarantor and is required but all others could be null
@@ -3176,7 +3225,7 @@ namespace OpenPmsDental {
 							if(comboSubscriber1.SelectedIndex==2) {
 								patPlan1.Relationship=Relat.Spouse;
 							}
-							PatPlans.Insert(patPlan1);
+							InsertPatPlan(patPlan1,listPatPlansByApi1);
 							hasPatPlanAdded=true;
 						}
 						if(isInsComplete2 && checkInsTwo1.Checked==true) {
@@ -3188,11 +3237,13 @@ namespace OpenPmsDental {
 							if(comboSubscriber2.SelectedIndex==2) {
 								patPlan2.Relationship=Relat.Spouse;
 							}
-							PatPlans.Insert(patPlan2);
+							InsertPatPlan(patPlan2,listPatPlansByApi2);
 							hasPatPlanAdded=true;
 						}
 						//Set the insurance flag for this patient
-						Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						if(!isInsuranceByApi) {
+							Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						}
 						continue;
 					case 1://patient 1, 2nd adult
 						if(isInsComplete1 && checkInsOne2.Checked==true) {
@@ -3204,7 +3255,7 @@ namespace OpenPmsDental {
 							if(comboSubscriber1.SelectedIndex==1) {
 								patPlan1.Relationship=Relat.Spouse;
 							}
-							PatPlans.Insert(patPlan1);
+							InsertPatPlan(patPlan1,listPatPlansByApi1);
 							hasPatPlanAdded=true;
 						}
 						if(isInsComplete2 && checkInsTwo2.Checked==true) {
@@ -3216,15 +3267,17 @@ namespace OpenPmsDental {
 							if(comboSubscriber2.SelectedIndex==1) {
 								patPlan2.Relationship=Relat.Spouse;
 							}
-							PatPlans.Insert(patPlan2);
+							InsertPatPlan(patPlan2,listPatPlansByApi2);
 							hasPatPlanAdded=true;
 						}
 						//Set the insurance flag for this patient
-						Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						if(!isInsuranceByApi) {
+							Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						}
 						continue;
 					case 2://patient 2, 1st child
 						if(isInsComplete1 && checkInsOne3.Checked==true) {
-							PatPlans.Insert(patPlan1);
+							InsertPatPlan(patPlan1,listPatPlansByApi1);
 							hasPatPlanAdded=true;
 						}
 						if(isInsComplete2 && checkInsTwo3.Checked==true) {
@@ -3232,15 +3285,17 @@ namespace OpenPmsDental {
 							if(checkInsOne3.Checked==false) {
 								patPlan2.Ordinal=1;
 							}
-							PatPlans.Insert(patPlan2);
+							InsertPatPlan(patPlan2,listPatPlansByApi2);
 							hasPatPlanAdded=true;
 						}
 						//Set the insurance flag for this patient
-						Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						if(!isInsuranceByApi) {
+							Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						}
 						continue;
 					case 3://patient 3, 2nd child
 						if(isInsComplete1 && checkInsOne4.Checked==true) {
-							PatPlans.Insert(patPlan1);
+							InsertPatPlan(patPlan1,listPatPlansByApi1);
 							hasPatPlanAdded=true;
 						}
 						if(isInsComplete2 && checkInsTwo4.Checked==true) {
@@ -3248,15 +3303,17 @@ namespace OpenPmsDental {
 							if(checkInsOne4.Checked==false) {
 								patPlan2.Ordinal=1;
 							}
-							PatPlans.Insert(patPlan2);
+							InsertPatPlan(patPlan2,listPatPlansByApi2);
 							hasPatPlanAdded=true;
 						}
 						//Set the insurance flag for this patient
-						Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						if(!isInsuranceByApi) {
+							Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						}
 						continue;
 					case 4://patient 4, 3rd child
 						if(isInsComplete1 && checkInsOne5.Checked==true) {
-							PatPlans.Insert(patPlan1);
+							InsertPatPlan(patPlan1,listPatPlansByApi1);
 							hasPatPlanAdded=true;
 						}
 						if(isInsComplete2 && checkInsTwo5.Checked==true) {
@@ -3264,15 +3321,20 @@ namespace OpenPmsDental {
 							if(checkInsOne5.Checked==false) {
 								patPlan2.Ordinal=1;
 							}
-							PatPlans.Insert(patPlan2);
+							InsertPatPlan(patPlan2,listPatPlansByApi2);
 							hasPatPlanAdded=true;
 						}
 						//Set the insurance flag for this patient
-						Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						if(!isInsuranceByApi) {
+							Patients.SetHasIns(patientArrayInFam[i].PatNum);
+						}
 						continue;
 				}
 			}
-			if(hasPatPlanAdded) {
+			if(isInsuranceByApi) {
+				AddInsuranceRouted(patientArrayInFam,listPatPlansByApi1,listPatPlansByApi2);
+			}
+			else if(hasPatPlanAdded) {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatPlanCreate,patientArrayInFam[0].PatNum,"Multiple PatPlans created when adding multiple patients.");
 			}
 			#endregion Create PatPlans

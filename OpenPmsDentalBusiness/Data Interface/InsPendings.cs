@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Pending insurance (table inspending, Open Dental 25.2): insurance details a patient entered, held until staff turn them into real insplan,
@@ -60,13 +61,34 @@ namespace OpenPmsDentalBusiness {
 				insPending.InsPendingNum=Meth.GetLong(MethodBase.GetCurrentMethod(),insPending);
 				return insPending.InsPendingNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				Normalize(insPending);
+				return InsuranceCalls.Rows<InsPending>().Insert(insPending);
+			}
 			Normalize(insPending);
 			return Crud.InsPendingCrud.Insert(insPending);
+		}
+
+		///<summary>The same for a window that keeps the row as it was loaded: through the OpenPMS API, a change made elsewhere meanwhile is then refused instead of
+		///overwritten.</summary>
+		public static void Update(InsPending insPending,InsPending insPendingOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				Normalize(insPending);
+				InsuranceCalls.Rows<InsPending>().Update(insPending,insPendingOld);
+				return;
+			}
+			Update(insPending);
 		}
 
 		public static void Update(InsPending insPending) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insPending);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				Normalize(insPending);
+				InsuranceCalls.Rows<InsPending>().Update(insPending);
 				return;
 			}
 			Normalize(insPending);
@@ -78,6 +100,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insPendingNum);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Delete<InsPending>(insPendingNum);
+				return;
+			}
 			Crud.InsPendingCrud.Delete(insPendingNum);
 		}
 
@@ -86,6 +112,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),patNum);
 			}
+			InsuranceCalls.CheckDirect("InsPendings.DeleteForPatient");
 			string command="DELETE FROM inspending WHERE PatNum="+POut.Long(patNum);
 			return Db.NonQ(command);
 		}
@@ -287,6 +314,14 @@ namespace OpenPmsDentalBusiness {
 		///same subscription and is deleted too. Permissions are checked by the caller. Throws ApplicationException when the input is not usable.</summary>
 		public static InsPendingConvertResult Convert(InsPending insPending,long carrierNum,long planNum,int ordinal,List<InsPending> listInsPendingsAlso=null) {
 			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsPendingConvertResult insPendingConvertResult=ImportCalls.ConvertPending(insPending.InsPendingNum,carrierNum,planNum,ordinal,
+					(listInsPendingsAlso??new List<InsPending>()).Select(x => x.InsPendingNum).ToList());
+				if(insPendingConvertResult.IsCarrierCreated) {
+					Carriers.RefreshCache();
+				}
+				return insPendingConvertResult;
+			}
 			listInsPendingsAlso=listInsPendingsAlso??new List<InsPending>();
 			string error=Validate(insPending);
 			if(error!="") {

@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using CodeBase;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	public class ItransNCpl {
@@ -60,7 +61,12 @@ namespace OpenPmsDentalBusiness {
 				ex.DoNothing();
 				return Lans.g("Clearinghouse","Failed to import json.");
 			}
-			UpdateCarriersFromJsonList(iTransNCpl,isAutomatic,fieldsToImport);
+			try {
+				UpdateCarriersFromJsonList(iTransNCpl,isAutomatic,fieldsToImport);
+			}
+			catch(Api.ApiException ex) {//MA-ROUTE-INS
+				return InsuranceCalls.GetUserText(ex);
+			}
 			return "";//Blank string represents a completed update.
 		}
 
@@ -132,6 +138,12 @@ namespace OpenPmsDentalBusiness {
 		///These pieces of information are only useful for printed claims (roughly 1% of all claims) and for when the dental office needs to contact the carrier for questions.
 		///</summary>
 		public static void UpdateCarriersFromJsonList(ItransNCpl iTransNCpl,bool isAutomatic=true,ItransImportFields fieldsToImport=ItransImportFields.None) {
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				ImportCalls.ImportCanadianCarriers(iTransNCpl.ListCarriers.Where(x => x.Versions!=null && x.Versions.Count>0).Select(ToEntry).ToList(),
+					Enum.GetValues(typeof(ItransImportFields)).Cast<ItransImportFields>().Where(x => x!=ItransImportFields.None && fieldsToImport.HasFlag(x)).Select(x => x.ToString()).ToList(),
+					isAutomatic);
+				return;
+			}
 			List<CanadianNetwork> listCanadianNetworks=CanadianNetworks.GetDeepCopy();
 			//Loop through all of the carriers present within the n-cpl.json file.
 			foreach(ItransNCpl.Carrier jsonCarrier in iTransNCpl.ListCarriers) {//Update carriers.
@@ -176,6 +188,25 @@ namespace OpenPmsDentalBusiness {
 				//The user will need to blank out the address or phone number in order to have the information updated with the information provided by the n-cpl.json file.
 				listDbCarriers.ForEach(x => UpdateCarrierInDb(x,jsonCarrier,listCanadianNetworks,fieldsToImport,jsonCarrierPhone,isAutomatic));
 			}
+		}
+
+		///<summary>MA-ROUTE-INS: a carrier of the list as the OpenPMS API takes it, which does with it what UpdateCarriersFromJsonList does here.</summary>
+		private static Api.CanadianCarrierEntry ToEntry(Carrier jsonCarrier) {
+			Address address=jsonCarrier.Address?.FirstOrDefault();
+			return new Api.CanadianCarrierEntry {
+				ElectID=jsonCarrier.Bin??"",
+				CarrierName=jsonCarrier.Name?.En??"",
+				CarrierNameFrench=jsonCarrier.Name?.Fr??"",
+				Phone=TelephoneNumbers.AutoFormat(GetPhoneNumberFromJsonCarrier(jsonCarrier))??"",
+				Address=address?.Street1??"",
+				Address2=address?.Street2??"",
+				City=address?.City??"",
+				State=address?.Province??"",
+				Zip=address?.Postal_Code??"",
+				NetworkFolders=(jsonCarrier.Network??new List<Network>()).Select(x => x.Network_Folder??"").ToList(),
+				Versions=jsonCarrier.Versions.Select(x => PIn.Int(x)).ToList(),
+				SupportedTypes=Api.SetupLists.SetupListCalls.ToFlagNames(GetSupportedTypes(jsonCarrier)),
+			};
 		}
 
 		///<summary>Loops through Itrans carriers to find the best match for updating CA network and flags for user created carriers. Can return null.

@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>The Trojan benefit service's queries. The Trojan Express Collect queries (last procedure and payment dates, the export file number)
@@ -99,6 +100,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),troj,planNum,updateBenefits);
 				return;
 			}
+			InsuranceCalls.CheckDirect("TrojanQueries.UpdatePlan");
 			long employerNum=Employers.GetEmployerNum(troj.ENAME);
 			string command;
 			//for(int i=0;i<planNums.Count;i++) {

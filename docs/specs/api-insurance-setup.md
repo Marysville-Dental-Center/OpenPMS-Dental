@@ -1,8 +1,8 @@
 # Insurance setup and fees onto the OpenPMS API (API-MIGRATE, track M-F)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. What each became is written after its entry. Question 1 of section 10 is answered; the others are open.
+Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with the gaps the API still has). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
 
-Status: inventory and design, 2026-12-22, read from the program's source; nothing of it is built. Part of [the plan](api-migration.md). Short names: **BIZ**
+Inventory and design, 2026-12-22, read from the program's source; section 7 says what was built. Part of [the plan](api-migration.md). Short names: **BIZ**
 `OpenPmsDentalBusiness/Data Interface`, **FRM** `OpenPmsDental/Forms`, **FRW** `WpfControlsOD/Frms`, **MOD** `OpenPmsDental/Main Modules`. `plan #81` in a log text is the
 program's stored reference (`RecordReferenceText.Of(RecordKind.InsPlan,81)`), never a name. "Service" is OpenPMS-Dental-API-Service, "specification" is OpenPMS-Dental-API.
 
@@ -747,7 +747,8 @@ By hand: `insplan`, `inssub`, `patplan`, `benefit`, `substitutionlink`, `insveri
 
 ### 7.1 Where the routing goes
 
-One adapter, `InsuranceSetupRouted`, called at the top of the business methods. As with claims, a business method keeps its signature and its own code stays for the tests.
+Built in `OpenPmsDentalBusiness/Api/InsuranceSetup` and called at the top of the business methods (`InsuranceCalls.IsRouted`): plain rows by the adapter (`InsuranceTables`), each save with rules by a call of its own
+(`InsPlanEditCalls`, `CoverageCalls`, `CarrierCalls`, `PlanTools`, `FeeCalls`, `FeeTools`, `SetupCalls.cs`, `ImportCalls`). As with claims, a business method keeps its signature and its own code stays for the tests.
 
 - **In the business method:** `Carriers.Insert`, `Update`, `Delete`, `Combine`, `GetIdentical`; `InsPlans.Delete`, `ChangeFeeScheds`, `ChangeInsPlanTypes`,
   `GenerateAllowedFeeSchedules`, `UnusedHideAll`, `SetAllPlansToShowUCR`, `UpdateCobRuleForAll`; `InsSubs.Delete`, `SetAllSubsAssignBen`, `MoveSubscribers`, `ValidatePlanNum`;
@@ -762,7 +763,7 @@ One adapter, `InsuranceSetupRouted`, called at the top of the business methods. 
 
 | Window | Change |
 |---|---|
-| Edit Insurance Plan | `butSave_Click` collects and makes one call; `InsPlanEditSave` stays as the direct path. `BesideProgram_KeepPlanStamp` keeps the ETag of `getInsPlanEdit` as well, and reads it again after a child window saved something on the plan (adjustments, history) |
+| Edit Insurance Plan | `butSave_Click` collects and makes one call; `InsPlanEditSave` stays as the direct path. The window still loads from the database: at Save `getInsPlanEdit` is read and compared, part by part, with what was loaded, so that its ETag is new and a child window's own save (adjustments, history) is no conflict |
 | Family module | Add Insurance, super family, the two drops, the position repair; the automatic discount drop leaves `RefreshModuleData` |
 | Import from sheets, Add Many Patients | the questions first, then `coverPatients` |
 | Insurance Plans, Carriers, Move Subscribers | one call, no loop in the window, no preference as a lock |

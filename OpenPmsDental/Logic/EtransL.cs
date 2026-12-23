@@ -8,9 +8,10 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
-	public class EtransL {
+	public partial class EtransL {
 		
 		///<summary>Shows a print preview of the given x835.
 		///Provide the a valid claimNum to preview a single claim from the x835.</summary>
@@ -464,7 +465,10 @@ namespace OpenPmsDental {
 		///<param name="actionShowStatus">An optional action to take that shows the status of the process to the user via the UI. The current row/index of
 		///the patient is the first parameter to the action. The second is the current patient.</param>
 		public static ImportInsurancePlansReturnData ImportInsurancePlansUsingPatientLimited(X834 x834,List<PatientFor834Import> listPatientsFor834ImportsLimited,bool doCreatePatient,bool doCreateEmployer,bool doDropExistingInsurance, Action<int,Patient> actionShowStatus = null){
-			using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: with importInsPlanMember, insurance setup
+			//MA-ROUTE-INS: patients and insurance setup are switched on together; with only one of them the import writes both itself.
+			bool isRouted=InsuranceCalls.IsOn() && !OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect();
+			using IDisposable keptDirectPatients=isRouted ? null : OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();
+			using IDisposable keptDirectInsurance=isRouted ? null : InsuranceCalls.KeepDirect();
 			ImportInsurancePlansReturnData importInsurancePlansReturnData=new ImportInsurancePlansReturnData();
 			int rowIndex=1;
 			importInsurancePlansReturnData.stringBuilderErrorMessages=new StringBuilder();
@@ -528,6 +532,20 @@ namespace OpenPmsDental {
 					//Even if the status was "Cancel", then updating the patient does not hurt.
 					bool isMemberImported=false;
 					bool isMultiMatch=false;
+					if(importInsurancePlansReturnData.isStopped) {
+						importInsurancePlansReturnData.skippedPatsCount++;
+						continue;
+					}
+					if(isRouted) {
+						isMemberImported=ImportMemberRouted(hx834_Tran,hx834_Member,employerLocal,listPatientsFor834ImportsLimited,doCreatePatient,doCreateEmployer,doDropExistingInsurance,
+							importInsurancePlansReturnData);
+						rowIndex+=Math.Max(0,hx834_Member.ListHealthCoverage.Count-1);
+						if(isMemberImported) {
+							listImportedSegments.AddRange(GetSegments834(x834,hx834_Tran,j));
+						}
+						rowIndex++;
+						continue;
+					}
 					if(hx834_Member.Pat.PatNum==0) {
 						//The patient may need to be created below.  However, the patient may have already been inserted in a pervious iteration of this loop
 						//in following scenario: Two different 834s include updates for the same patient and both documents are being imported at the same time.
@@ -707,17 +725,7 @@ namespace OpenPmsDental {
 							}
 						}
 						//Remove the member from the X834.
-						int endSegIndex=0;
-						if(j<hx834_Tran.ListMembers.Count-1) {
-							endSegIndex=hx834_Tran.ListMembers[j+1].MemberLevelDetail.SegmentIndex-1;
-						}
-						else {
-							X12Segment x12Segment=x834.GetNextSegmentById(hx834_Member.MemberLevelDetail.SegmentIndex+1,"SE");//SE segment is required.
-							endSegIndex=x12Segment.SegmentIndex-1;
-						}
-						for(int s = hx834_Member.MemberLevelDetail.SegmentIndex;s<=endSegIndex;s++) {
-							listImportedSegments.Add(s);
-						}
+						listImportedSegments.AddRange(GetSegments834(x834,hx834_Tran,j));
 					}
 					rowIndex++;
 				}//end loop j
@@ -735,6 +743,20 @@ namespace OpenPmsDental {
 																		 //Leave the raw file unaltered and where it is, so it can be processed again.
 			}
 			return importInsurancePlansReturnData;
+		}
+
+		///<summary>The segments of a transaction's member, which are left out of the file once the member is imported.</summary>
+		private static List<int> GetSegments834(X834 x834,Hx834_Tran hx834_Tran,int indexMember) {
+			int segIndex=hx834_Tran.ListMembers[indexMember].MemberLevelDetail.SegmentIndex;
+			int endSegIndex=0;
+			if(indexMember<hx834_Tran.ListMembers.Count-1) {
+				endSegIndex=hx834_Tran.ListMembers[indexMember+1].MemberLevelDetail.SegmentIndex-1;
+			}
+			else {
+				X12Segment x12Segment=x834.GetNextSegmentById(segIndex+1,"SE");//SE segment is required.
+				endSegIndex=x12Segment.SegmentIndex-1;
+			}
+			return Enumerable.Range(segIndex,Math.Max(0,endSegIndex-segIndex+1)).ToList();
 		}
 
 		///<summary>The plan that the 834 means, or null. insPlanNew has what the file says and the defaults of a new plan. The plan the subscription is on
@@ -1015,6 +1037,19 @@ namespace OpenPmsDental {
 			public int emailsLeftOutCount;
 			///<summary>RULES-B, B8: a line for staff for each patient whose plan differs from the file, with the patient's name: never for a log.</summary>
 			public List<string> listContradictions=new List<string>();
+			///<summary>MA-ROUTE-INS: a line for staff for each member the OpenPMS API refused, with the patient's name: never for a log.</summary>
+			public List<string> listRefused=new List<string>();
+			///<summary>MA-ROUTE-INS: the API did not answer, so the members left stay in the file.</summary>
+			public bool isStopped;
+
+			///<summary>The part of the import's result about listRefused, or "".</summary>
+			public string GetRefusedText() {
+				if(listRefused.Count==0) {
+					return "";
+				}
+				return "\r\n\r\n"+Lan.g("FormEtrans834Preview","These patients were not imported. They stay in the file, to be imported again:")+"\r\n"
+					+string.Join("\r\n",listRefused);
+			}
 			public StringBuilder stringBuilderErrorMessages;
 
 			///<summary>The part of the import's result about listContradictions, or "".</summary>

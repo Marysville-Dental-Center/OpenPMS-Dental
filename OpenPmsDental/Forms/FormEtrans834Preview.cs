@@ -302,6 +302,7 @@ namespace OpenPmsDental {
 				msg+="\r\n"+Lan.g(this,"Number of e-mail addresses left out (already on another patient's chart):")+" "+importInsurancePlansReturnData.emailsLeftOutCount;
 			}
 			msg+=importInsurancePlansReturnData.GetContradictionsText();
+			msg+=importInsurancePlansReturnData.GetRefusedText();
 			#endregion summary output
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(msg);
 			msgBoxCopyPaste.ShowDialog();

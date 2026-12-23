@@ -13,6 +13,7 @@ using System.Drawing;
 using CodeBase;
 using System.Globalization;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental.Bridges {
 	public class Trojan {
@@ -170,6 +171,12 @@ namespace OpenPmsDental.Bridges {
 			}
 			//Now that the plans have been reported, drop the plans that are marked finally deleted.
 			for(int i=0;i<records.Count;i++){
+				if(records[i][1]=="F" && InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+					if(!InsuranceL.TrySave(() => ImportCalls.DropTrojan(records[i][0]))) {
+						return;//the file stays, and is read again at the next start
+					}
+					continue;
+				}
 				if(records[i][1]=="F") {
 					try {
 						InsPlan[] insplans=InsPlans.GetByTrojanID(records[i][0]);
@@ -229,6 +236,11 @@ namespace OpenPmsDental.Bridges {
 					plansAffected+=ProcessTrojanPlan(trojanplans[i],updateBenefits,updateNote);
 				}
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-INS: the file stays, and every plan of it is saved again at the next start
+				Cursor.Current=Cursors.Default;
+				InsuranceL.ShowRefusal(ex);
+				return;
+			}
 			catch(Exception e) {//this will happen if user clicks cancel in a note box.
 				MessageBox.Show("Error: "+e.Message+"\r\n\r\nWe will need a copy of the ALLPLANS.txt.");
 				return;
@@ -258,6 +270,9 @@ namespace OpenPmsDental.Bridges {
 			if(carrier.CarrierName==null || carrier.CarrierName=="") {
 				//if, for some reason, carrier is absent from the file, we can't do a thing with it.
 				return 0;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				return ProcessTrojanPlanRouted(troj,carrier,updateBenefits,updateNoteAutomatic);
 			}
 			carrier=Carriers.GetIdentical(carrier);
 			//now, save this all to the database.
@@ -294,6 +309,31 @@ namespace OpenPmsDental.Bridges {
 				}
 			}
 			return 1;
+		}
+
+		///<summary>MA-ROUTE-INS: the plan's note is picked first, then the plan is saved in one request. Returns 0 when no plan has the Trojan ID.</summary>
+		private static int ProcessTrojanPlanRouted(TrojanObject troj,Carrier carrier,bool updateBenefits,bool updateNoteAutomatic) {
+			InsPlan plan=TrojanQueries.GetPlanWithTrojanID(troj.TROJANID);
+			if(plan==null) {
+				return 0;
+			}
+			string planNote=null;
+			if(plan.PlanNote!=troj.PlanNote) {
+				planNote=updateNoteAutomatic ? troj.PlanNote : PickNote(plan.PlanNote,troj.PlanNote);
+			}
+			return ImportCalls.ApplyTrojan(troj,carrier,updateBenefits,planNote) ? 1 : 0;
+		}
+
+		///<summary>The user's choice of the plan's note and Trojan's; null for neither.</summary>
+		private static string PickNote(string notePlan,string noteTrojan) {
+			FormLauncher formLauncher=new FormLauncher(EnumFormName.FormNotePick);
+			formLauncher.SetField("StringArrayNotes",new string[] { notePlan,noteTrojan });
+			formLauncher.ShowDialog();
+			if(!formLauncher.IsDialogOK) {
+				return null;
+			}
+			string noteSelected=formLauncher.GetField<string>("NoteSelected");
+			return noteSelected==notePlan ? null : noteSelected;
 		}
 
 		///<summary>Converts the text for one plan into an object which will then be processed as needed.</summary>

@@ -5,6 +5,7 @@ using System.Windows.Input;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
 using OpenPmsDentalBusiness.Softphone;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary>Review of one pending insurance row (inspending, Open Dental 25.2), opened from the Family module. Staff can fix the details, delete the row
@@ -137,6 +138,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"This pending insurance was already converted or deleted by another user.");
 				return false;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API writes the log
+				if(!InsuranceL.TrySave(() => InsPendings.Update(insPending,_insPending))) {
+					return false;
+				}
+				_insPending=insPending;
+				return true;
+			}
 			InsPendings.Update(insPending);
 			SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,insPending.PatNum,"Pending insurance '"+insPending.CarrierName+"' edited.");
 			_insPending=insPending;
@@ -159,6 +167,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this pending insurance?")) {
+				return;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API writes the log
+				if(InsuranceL.TrySave(() => InsPendings.Delete(_insPendingNum))) {
+					IsChanged=true;
+					IsDialogOK=true;
+				}
 				return;
 			}
 			InsPendings.Delete(_insPendingNum);
@@ -322,7 +337,7 @@ namespace OpenPmsDental {
 				ConvertResult=InsPendings.Convert(_insPending,carrierNum,planNum,textVIntOrdinalConvert.Value,listInsPendingsAlso);
 			}
 			catch(ApplicationException ex) {
-				MsgBox.Show(ex.Message);
+				MsgBox.Show(InsuranceCalls.GetUserText(ex));
 				return;
 			}
 			IsChanged=true;

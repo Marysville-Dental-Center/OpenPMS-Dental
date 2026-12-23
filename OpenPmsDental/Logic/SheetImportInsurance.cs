@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary>The insurance of one sheet as imported: the values of its rows, the plan picked, and the answers.</summary>
@@ -75,6 +76,25 @@ namespace OpenPmsDental {
 				return _insSubPicked.InsSubNum;
 			}
 			return InsSubs.Insert(GetNewInsSub(planNum));
+		}
+
+		///<summary>MA-ROUTE-INS: the same through the OpenPMS API, with the coverage it makes, in one request: the subscription found, else a new one; a new plan with
+		///the sheet's values. patPlanNumReplaced: the patient's coverage at that position, 0 for none.</summary>
+		public CoverRequest GetRequest(long patNum,Relat relationship,int ordinal,long patPlanNumReplaced) {
+			CoverRequest coverRequest=new CoverRequest { Source=CoverageCalls.SourceSheet,Subscriber=SubscriberPatNum,SubscriberID=SubscriberID };
+			if(IsPlanNew) {
+				coverRequest.CarrierNum=CarrierNum;
+				coverRequest.EmployerName=EmployerName.Trim();
+				coverRequest.GroupName=GroupName??"";
+				coverRequest.GroupNum=GroupNum??"";
+			}
+			else {
+				coverRequest.PlanNum=InsPlanPicked.PlanNum;
+				coverRequest.InsSubNum=_insSubPicked?.InsSubNum??0;
+			}
+			coverRequest.ListPatients.Add(new OpenPmsDentalBusiness.Api.CoverPatient { PatNum=patNum,Relationship=relationship.ToString(),Ordinal=ordinal,
+				ReplacesPatPlanNum=patPlanNumReplaced==0 ? (long?)null : patPlanNumReplaced });
+			return coverRequest;
 		}
 
 		private long GetEmployerNumFound() {

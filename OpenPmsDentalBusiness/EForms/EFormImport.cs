@@ -6,6 +6,7 @@ using System.Text;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Writes eForm answers into the patient record. The office reviews and imports most answers in FormSheetImport. Fields marked Auto Import
@@ -789,7 +790,16 @@ namespace OpenPmsDentalBusiness {
 				List<InsPending> listInsPendingsPat=InsPendings.GetForPat(eForm.PatNum);
 				InsPickImportResult result=GetInsPickImport(eForm,listEFormFieldsInsPick[i],family,listPatPlans,listInsPendingsPat);
 				if(result.InsPending!=null) {
-					InsPendings.Insert(result.InsPending);
+					try {
+						InsPendings.Insert(result.InsPending);
+					}
+					catch(Api.ApiException ex) {//MA-ROUTE-INS: the field stays, for the manual import
+						Api.ApiLog.Write("MA-ROUTE-INS: the pending insurance of eForm "+InsuranceCalls.ToText(eForm.EFormNum)+" was not saved: "+ex.ToLogLine());
+						result.InsPending=null;
+						result.Error=InsuranceCalls.GetUserText(ex);
+						listResults.Add(result);
+						continue;
+					}
 					result.IsCreated=true;
 					SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,eForm.PatNum,"Pending insurance created from eForm #"+eForm.EFormNum
 						+" ("+eForm.Description+"): "+InsPendings.GetDescription(result.InsPending,family));

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>X12 834 Benefit Enrollment and Maintenance.  This transaction is used to push insurance plan information to pseudo clearinghouses.</summary>
@@ -1792,6 +1793,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			//UNIQUE-EMAIL: a family's file often repeats one address. It stays on the chart that has it, and the rest of the member is imported.
 			IsEmailLeftOut=PatientEmailRule.KeepEmailIfTaken(patDb,patDbOld.Email);
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-INS: with the import's own log line
+				ImportCalls.SavePatient(patDb,patDbOld);
+				return patDb;
+			}
 			if(Crud.PatientCrud.UpdateComparison(patDb,patDbOld)) {
 				Patients.Update(patDb,patDbOld);
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patDb.PatNum,"Demographics edited from Import Ins Plans 834.",LogSources.InsPlanImport834);

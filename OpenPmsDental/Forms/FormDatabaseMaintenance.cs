@@ -13,6 +13,7 @@ using DataConnectionBase;
 using OpenPmsDental.Misc;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary>Summary description for FormDatabaseMaintenance.</summary>
@@ -754,7 +755,10 @@ namespace OpenPmsDental {
 			}
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => DatabaseMaintenances.UpdateInsurancePlanType("Category");
-			progressOD.ShowDialog();
+			if(!InsuranceL.TrySave(progressOD.ShowDialog)) {//MA-ROUTE-INS
+				Cursor=Cursors.Default;
+				return;
+			}
 			if(progressOD.IsCancelled){
 				return;
 			}
@@ -771,7 +775,10 @@ namespace OpenPmsDental {
 			}
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => DatabaseMaintenances.UpdateInsurancePlanType("Percentage");
-			progressOD.ShowDialog();
+			if(!InsuranceL.TrySave(progressOD.ShowDialog)) {//MA-ROUTE-INS
+				Cursor=Cursors.Default;
+				return;
+			}
 			if(progressOD.IsCancelled){
 				return;
 			}

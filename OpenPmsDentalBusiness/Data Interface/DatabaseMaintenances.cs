@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api.PatientsArea;
 using DataConnectionBase;
 using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.FileIO;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	public partial class DatabaseMaintenances {
@@ -398,6 +399,8 @@ namespace OpenPmsDentalBusiness {
 			//CLAIMS-MOVE-9 (G12): with the claims area served, the area's tables are fixed by runClaimsMaintenanceCheck, the rest here.
 			bool isAreaFixServed=ClaimsMaintenanceRouted.IsFixServed(dbmMode);
 			bool hasAreaRows=false;
+			bool isInsuranceFixRouted=InsuranceMaintenance.IsFixRouted(dbmMode);//MA-ROUTE-INS: the same for insurance setup and fees
+			bool hasInsuranceRows=false;
 			for (int i=0;i<table.Rows.Count;i++){
 				string tableName = PIn.String(table.Rows[i]["TABLE_NAME"].ToString());
 				string columnName = PIn.String(table.Rows[i]["COLUMN_NAME"].ToString());
@@ -421,6 +424,9 @@ namespace OpenPmsDentalBusiness {
 						listInvalidColNames.Add(tableName+"."+columnName+": Keys ("+priKeys+")");
 						if(isAreaFixServed && ClaimsMaintenanceRouted.IsAreaTable(tableName)) {
 							hasAreaRows=true;
+						}
+						else if(isInsuranceFixRouted && InsuranceMaintenance.IsAreaTable(tableName)) {
+							hasInsuranceRows=true;
 						}
 						else {
 							listDbCommands.Add("UPDATE "+tableName+" SET "+columnName+" = DEFAULT WHERE "+priKeyCol+" IN ("+priKeys+")");
@@ -462,6 +468,10 @@ namespace OpenPmsDentalBusiness {
 							if(numberFixedArea>0) {
 								logArea="";//The program's one line below counts them.
 							}
+						}
+						if(hasInsuranceRows) {
+							string logInsurance=InsuranceMaintenance.RunFix(nameof(DatesNoZeros),false,out int numberFixedInsurance);
+							logArea+=numberFixedInsurance>0 ? "" : logInsurance;
 						}
 						log+=Lans.g("FormDatabaseMaintenance","Number of rows with invalid dates fixed:")+" "+countTotal+"\r\n"+logArea;
 					}
@@ -1511,6 +1521,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(BenefitsWithExactDuplicatesForInsPlan),verbose);
+			}
 			string log="";
 			string command;
 			DataTable table;
@@ -1699,6 +1712,9 @@ namespace OpenPmsDentalBusiness {
 		public static string CanadaCarriersCdaMissingInfo(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(CanadaCarriersCdaMissingInfo),verbose);
 			}
 			if(!CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 				return Lans.g("FormDatabaseMaintenance","Skipped. Local computer region must be set to Canada to run.");
@@ -4178,6 +4194,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(DiscountPlanSubWithInvalidDiscountPlanNum),verbose);
+			}
 			string log="";
 			//Get the number of discountplansubs with invalid discount plans.
 			string command=@"SELECT DiscountSubNum
@@ -4646,6 +4665,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(FeeDeleteDuplicates),verbose);
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
@@ -4709,6 +4731,9 @@ namespace OpenPmsDentalBusiness {
 		public static string FeeDeleteForInvalidProc(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(FeeDeleteForInvalidProc),verbose);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
@@ -4830,6 +4855,9 @@ namespace OpenPmsDentalBusiness {
 		public static string FeeScheduleHiddenWithPatient(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(FeeScheduleHiddenWithPatient),verbose);
 			}
 			string log="";
 			string command="SELECT DISTINCT(FeeSched) FROM patient WHERE PatStatus!="+POut.Int((int)PatientStatus.Deleted);
@@ -5030,6 +5058,9 @@ namespace OpenPmsDentalBusiness {
 		public static string InsPlanInvalidCarrier(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(InsPlanInvalidCarrier),verbose);
 			}
 			//Gets a list of insurance plans that do not have a carrier attached. The list should be blank. If not, then you need to go to the plan listed and add a carrier. Missing carriers will cause the send claims function to give an error.
 			string log="";
@@ -5532,6 +5563,9 @@ namespace OpenPmsDentalBusiness {
 		public static string InsPlanNoClaimForm(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(InsPlanNoClaimForm),verbose);
 			}
 			string log="";
 			string command;
@@ -6972,6 +7006,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(PatPlanDeleteWithInvalidInsSubNum),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -7007,6 +7044,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PatPlanDeleteWithInvalidPatNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(PatPlanDeleteWithInvalidPatNum),verbose);
 			}
 			string log="";
 			string command;
@@ -7084,6 +7124,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(PatPlanOrdinalZeroToOne),verbose);
+			}
 			string command="SELECT PatPlanNum,PatNum FROM patplan WHERE Ordinal=0";
 			DataTable table=Db.GetTable(command);
 			string log="";
@@ -7121,6 +7164,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PatPlanOrdinalTwoToOne(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(PatPlanOrdinalTwoToOne),verbose);
 			}
 			string command="SELECT PatPlanNum,PatNum FROM patplan patplan1 WHERE Ordinal=2 AND NOT EXISTS("
 				+"SELECT * FROM patplan patplan2 WHERE patplan1.PatNum=patplan2.PatNum AND patplan2.Ordinal=1)";
@@ -12367,6 +12413,10 @@ HAVING cnt>1";
 		public static void UpdateInsurancePlanType(string planType) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),planType);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				PlanTools.SetAll(new Api.SetAllInsPlansRequest { PlanType=planType=="Percentage" ? "p" : "" });
 				return;
 			}
 			string command="";

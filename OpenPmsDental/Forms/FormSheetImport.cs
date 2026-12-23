@@ -13,6 +13,7 @@ using Newtonsoft.Json;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary>Also handles eForm import.</summary>
@@ -2908,6 +2909,11 @@ namespace OpenPmsDental {
 			if(!sheetImportInsurance.Ask(x => InsuranceImportQuestion(x,isPrimary))) {
 				return false;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				PatPlan patPlanReplaced=isPrimary ? _patPlan1 : _patPlan2;
+				return InsuranceL.TrySave(() => CoverageCalls.Cover(sheetImportInsurance,sheetImportInsurance.GetRequest(_patient.PatNum,
+					(Relat)sheetImportRowRelation.ImpValObj,ordinal,patPlanReplaced?.PatPlanNum??0)));
+			}
 			long insSubNum;
 			//Create a new plan-------------------------------------------------------------------------------------
 			if(!sheetImportInsurance.IsPlanNew) {
@@ -3742,7 +3748,9 @@ namespace OpenPmsDental {
 				if(InsPendings.GetForPat(insPending.PatNum).Exists(x => InsPendings.IsSameForPatient(x,insPending))) {
 					continue;
 				}
-				InsPendings.Insert(insPending);
+				if(!InsuranceL.TrySave(() => InsPendings.Insert(insPending))) {
+					continue;
+				}
 				SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,_patient.PatNum,"Pending insurance created from eForm #"+EFormCur.EFormNum
 					+" ("+EFormCur.Description+"): "+InsPendings.GetDescription(insPending,_family));
 			}

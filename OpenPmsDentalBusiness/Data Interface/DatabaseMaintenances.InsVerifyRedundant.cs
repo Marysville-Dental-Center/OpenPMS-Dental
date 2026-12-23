@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	public partial class DatabaseMaintenances {
@@ -21,6 +22,9 @@ namespace OpenPmsDentalBusiness {
 		public static string InsVerifyRedundantEntries(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {//MA-ROUTE-INS
+				return InsuranceMaintenance.RunFix(nameof(InsVerifyRedundantEntries),verbose);
 			}
 			string log="";
 			switch(dbmMode) {
