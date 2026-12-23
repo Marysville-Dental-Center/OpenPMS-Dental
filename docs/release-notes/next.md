@@ -323,10 +323,12 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **A card is never run for a payment that can't be saved:** the lock date, the date limit of Payment Create and the accounting lock are checked first. If the books are locked while the card is run, the
   payment is saved without its accounting transaction, and you are told to enter it by hand.
 - **Voids by X-Charge, PaySimple and Global Payments of a payment opened from the account have its whole amount.** Before, the void was a payment of $0 with splits of -$50.00.
+- **The void of a card payment is in the books.** Where the payment has a transaction in Accounting, the void now makes the opposite one, with the day of the void. If it can't (today is locked, the
+  payment's transaction was changed, or an account is inactive), the void is saved and you are told to enter it by hand.
 - **A card charged and then voided in the same window** shows both; a PayConnect refund is negative; a void that Global Payments V1 refuses is not recorded; a PayConnect surcharge goes back with its
   void.
 - **Audit Trail:** changes of installment plans, and of saved cards and their recurring charges wherever they are made, have a line. Delete Pending Charge needs the Payment Create permission. Card
-  tokens in older entries are removed by the update (step 2026122310).
+  tokens in older entries, and in X-Web's answers for cards that were deleted, are removed by the update (step 2026122310).
 
 ### Payments, deposits and payment plans
 
