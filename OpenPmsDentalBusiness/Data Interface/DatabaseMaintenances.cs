@@ -10,6 +10,7 @@ using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Procs;
 using DataConnectionBase;
@@ -4253,6 +4254,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				string logRouted=ClinicalMaintenance.Run(nameof(DiseaseWithInvalidDiseaseDef),verbose);
+				DiseaseDefs.RefreshCache();
+				return logRouted;
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
@@ -4465,6 +4471,9 @@ namespace OpenPmsDentalBusiness {
 		public static string EduResourceInvalidDiseaseDefNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(EduResourceInvalidDiseaseDefNum),verbose);
 			}
 			string command="SELECT EduResourceNum FROM eduresource WHERE DiseaseDefNum != 0 AND DiseaseDefNum NOT IN (SELECT DiseaseDefNum FROM diseasedef)";
 			DataTable table=Db.GetTable(command);
@@ -6294,6 +6303,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				string logRouted=ClinicalMaintenance.Run(nameof(MedicationPatWithInvalidMedNum),verbose);
+				Medications.RefreshCache();
+				return logRouted;
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -6337,6 +6351,11 @@ namespace OpenPmsDentalBusiness {
 		public static string MedicationWithInvalidGenericNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				string logRouted=ClinicalMaintenance.Run(nameof(MedicationWithInvalidGenericNum),verbose);
+				Medications.RefreshCache();
+				return logRouted;
 			}
 			string log="";
 			string command;
@@ -6460,6 +6479,9 @@ namespace OpenPmsDentalBusiness {
 		public static string OrthoChartFieldsWithoutValues(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(OrthoChartFieldsWithoutValues),verbose);
 			}
 			string queryStr="SELECT COUNT(*) FROM orthochart WHERE FieldValue=''";
 			int numFound=PIn.Int(Db.GetCount(queryStr));
@@ -7959,6 +7981,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(PerioMeasureDuplicateMissingTeeth),verbose);
+			}
 			string log="";
 			string command;
 			command=@$"SELECT PerioMeasureNum FROM periomeasure WHERE SequenceType={POut.Enum<PerioSequenceType>(PerioSequenceType.SkipTooth)} GROUP BY PerioExamNum,IntTooth";
@@ -7995,6 +8020,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PerioMeasureWithInvalidIntTooth(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(PerioMeasureWithInvalidIntTooth),verbose);
 			}
 			string log="";
 			string command;
@@ -8062,6 +8090,11 @@ namespace OpenPmsDentalBusiness {
 		public static string PreferenceAllergiesIndicateNone(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				string logRouted=ClinicalMaintenance.Run(nameof(PreferenceAllergiesIndicateNone),verbose);
+				Prefs.RefreshCache();
+				return logRouted;
 			}
 			string log="";
 			string command;
@@ -8155,6 +8188,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				string logRouted=ClinicalMaintenance.Run(nameof(PreferenceMedicationsIndicateNone),verbose);
+				Prefs.RefreshCache();
+				return logRouted;
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -8186,6 +8224,11 @@ namespace OpenPmsDentalBusiness {
 		public static string PreferenceProblemsIndicateNone(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				string logRouted=ClinicalMaintenance.Run(nameof(PreferenceProblemsIndicateNone),verbose);
+				Prefs.RefreshCache();
+				return logRouted;
 			}
 			string log="";
 			string command;
@@ -10961,6 +11004,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
 			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(ToothChartInvalidDrawingSegments),verbose,patNum);
+			}
 			string log="";
 			string command="SELECT ToothInitialNum FROM toothinitial " +
 				"WHERE (DrawingSegment LIKE '%,;%' OR DrawingSegment LIKE '%;,%' " +//any middle coordinate is invalid
@@ -11003,6 +11049,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ToothChartInvalidInitialTypes(bool verbose, DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(ToothChartInvalidInitialTypes),verbose);
 			}
 			string log="";
 			ToothInitialType toothInitialTypeMax=Enum.GetValues(typeof(ToothInitialType)).Cast<ToothInitialType>().Max();
@@ -11532,6 +11581,9 @@ HAVING cnt>1";
 		public static string OrthoChartDeleteDuplicates() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
+			}
+			if(ClinicalMaintenance.IsRouted(DbmMode.Fix)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(OrthoChartDeleteDuplicates),verbose:true);
 			}
 			string log="";
 			//Check for duplicates while considering the orthochartrow table. This check will need to also consider the ProvNum since a user can insert more than 

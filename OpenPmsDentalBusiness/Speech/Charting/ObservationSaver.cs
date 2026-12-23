@@ -161,7 +161,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					//The type only: a database message can quote what was said.
 					ODException.SwallowAnyException(() => Logger.WriteLine("Adding a dictated item to the chart failed: "+ex.GetType().Name,"Dictation"));
 					if(procedure==null || procedure.ProcNum==0) {
-						observationItems.SetSaveError(item.Id,ex is ODException ? ProcedureCalls.GetTextShown(ex) : Lans.g("Dictation","It could not be saved. Try again."));
+						observationItems.SetSaveError(item.Id,ex is ODException ? ProcedureCalls.GetTextShown(ex)
+							: ex is Api.ApiException apiException ? ProcedureCalls.GetUserText(apiException) : Lans.g("Dictation","It could not be saved. Try again."));
 						result.CountFailed++;
 						continue;
 					}

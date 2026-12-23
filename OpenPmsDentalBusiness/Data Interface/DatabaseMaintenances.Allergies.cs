@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness {
 	public partial class DatabaseMaintenances {
@@ -13,6 +14,9 @@ namespace OpenPmsDentalBusiness {
 		public static string AllergyWithInvalidAllergyDef(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(AllergyWithInvalidAllergyDef),verbose);
 			}
 			string log="";
 			List<Allergy> listAllergies=Allergies.GetWithInvalidAllergyDef();
