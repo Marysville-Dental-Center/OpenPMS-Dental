@@ -984,6 +984,10 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
    **Fixed:** the procedure's date. Entering procedures in the Chart still sets today when the patient has no first visit date, whatever their status: charting is a visit.
 27. ControlTreat.cs (Update Fees): the discount plan's amounts are worked out before the new fees are set, so after a fee change they fit the old fee until Update Fees runs again or the plan's audit does.
    **Fixed:** all the fees first, then the amounts, in the plan's priority order, as the audit has it (api-treatment-plans.md, 14).
+28. `HL7/MessageParser.cs:1904`: the estimate of a procedure imported by an HL7 PR1 segment is computed with empty lists of plans and subscribers, though the patient's were loaded. **Not a bug:** what is
+    not in the lists is read from the database, and the estimate is right (`PatientSavesDbTests.Hl7_AnImportedProcedureOfAnInsuredPatient_HasItsEstimate`). The API: the normal estimates.
+29. `HL7/MessageParser.cs:1851` (found by the API's builder): the check that a completed procedure is not dated in the future looked at the new row's status before it was set, so an HL7 message could complete a
+    procedure on a day to come. **Fixed**: the message's status is checked. The API: 409 `future_date`.
 
 ## 10. Questions for the owner
 

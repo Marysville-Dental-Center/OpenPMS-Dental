@@ -655,6 +655,9 @@ namespace OpenPmsDentalBusiness {
 		///If addToPaySimpleIfMissing, the PaySimple API will add the given patNum if a link isn't in our database and return the new CustomerId.
 		///Otherwise, it will return 0.</summary>
 		public static long GetCustomerIdForPat(long patNum,string fname,string lname,long clinicNum=-1) {
+			if(patNum==0) {//No patient (an insurance company's card): a customer of its own each time, never kept, or the next one would be put under it.
+				return AddCustomer(string.IsNullOrWhiteSpace(fname) ? "UNKNOWN" : fname,string.IsNullOrWhiteSpace(lname) ? "UNKNOWN" : lname,"",clinicNum);
+			}
 			long psCustomerId=PatientLinks.GetPatNumsLinkedFrom(patNum,PatientLinkType.PaySimple).FirstOrDefault();
 			if(psCustomerId==0) {//Patient doesn't have a PaySimpleCustomerId
 				psCustomerId=AddCustomer(fname,lname,(patNum>0 ? "PatNum: "+patNum.ToString() : ""),clinicNum);

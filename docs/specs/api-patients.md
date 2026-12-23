@@ -219,7 +219,7 @@ permission. The PaySimple rows move with M-J: until then the API offers `setPayS
 |---|---|
 | New (`Frm/FrmPopupEdit.xaml.cs:161`) | "Please enter text first"; "Date Time Disabled is invalid."; `UserNum` the user; anyone may add. The default end is preference `PopupsDisableTimeSpan` from now |
 | Changed (168-174) | when the text changed: a copy of the old row first (`IsArchived` 1, `PopupNumArchive` the popup), then the row with the new text and user. Level and end date alone make no copy. `DateTimeEntry` is kept |
-| Changed from the pop-up itself (`F/FormPopupDisplay.cs:64-68`) | "Save changes to note?"; the same copy, but `DateTimeEntry` becomes now |
+| Changed from the pop-up itself (`F/FormPopupDisplay.cs:64-68`) | "Save changes to note?"; the same copy. `DateTimeEntry` becomes now in the window only: no update writes the column, so the stored date stays |
 | Deleted (126) | `IsArchived` 1, `PopupNumArchive` 0. Never removed. No question |
 | Permission | to change or delete: the popup's own user, or `PopupEdit`; else read only |
 | Family member leaves (`CopyForMovingFamilyMember`, 104) | each Family-level popup of the family with `PopupNumArchive` 0 is copied: the leaver's own to the guarantor, the others to the leaver; then each one's archives, the same way. `DateTimeEntry` kept on copies |
@@ -857,7 +857,12 @@ Found while routing (2026-12-22):
 39. `Frm/FrmGuardianEdit.xaml.cs`: a relationship can be saved without a family member picked: a row with guardian 0, which shows a nameless relative.
     **Fixed in the API** (`savePatientEdit` refuses a relationship whose guardian does not exist), and in the window when it does not write itself. Rows stored so must not stop a save that leaves them as they are.
 40. `B/WebBridges/PaySimple.cs:661`: a payment without a patient stores the customer's number for patient 0, and the next one without a patient is charged to the same customer.
-    **Fixed in the API** (`setPaySimpleCustomer` needs a patient); routed, the program keeps none.
+    **Fixed**: without a patient a new customer each time, never kept (`PaySimple.GetCustomerIdForPat`). In the API `setPaySimpleCustomer` needs a patient.
+41. `HL7/MessageParser.cs:93-107, 1137, 1436`: a PID or GT1 segment that ends before the phone field (HL7 lets a sender leave out trailing empty fields) stopped the whole message with an error; the same for the
+    chart number, patient number and birth date of the search. **Fixed**: a field that is not there is empty for the search, and the stored phone numbers and e-mail stay. The API: the same.
+42. `WPF/Bridges/PaperlessTechnology.cs` (found by the API's builder): the import deleted the file before it saved it, so a save that failed lost what the patient had filled in, an unexpected error ended the program,
+    and a file written while the program was closed was deleted at the next start. **Fixed**: the files go after everything is saved, else they are kept under another name and staff are told
+    (`PaperlessImportFiles`). Routed, a refusal of the API is handled the same way.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 

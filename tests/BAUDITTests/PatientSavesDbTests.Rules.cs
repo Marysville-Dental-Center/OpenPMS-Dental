@@ -408,5 +408,44 @@ namespace BAUDITTests {
 			}
 		}
 		#endregion A7: HL7 messages with another patient's e-mail address
+
+		[TestMethod]
+		public void Hl7_AnImportedProcedureOfAnInsuredPatient_HasItsEstimate() {
+			HL7Defs.EnableInternalForTests(HL7InternalType.HL7v2_6);
+			HL7Defs.RefreshCache();
+			try {
+				Patient patient=AddPatient();
+				ProcedureCode procedureCode=new ProcedureCode { ProcCode="H"+(++_counter).ToString("0000"),Descript="Synthetic exam",AbbrDesc="SynEx",ProcTime="/X/",TreatArea=TreatmentArea.Mouth };
+				ProcedureCodes.Insert(procedureCode);
+				ProcedureCodes.RefreshCache();
+				long carrierNum=OpenPmsDentalBusiness.Crud.CarrierCrud.Insert(new Carrier { CarrierName="Synthetic Dental" });
+				long planNum=OpenPmsDentalBusiness.Crud.InsPlanCrud.Insert(new InsPlan { CarrierNum=carrierNum,PlanType="" });
+				long insSubNum=OpenPmsDentalBusiness.Crud.InsSubCrud.Insert(new InsSub { PlanNum=planNum,Subscriber=patient.PatNum,SubscriberID="SYN0001",ReleaseInfo=true,AssignBen=true });
+				OpenPmsDentalBusiness.Crud.PatPlanCrud.Insert(new PatPlan { PatNum=patient.PatNum,InsSubNum=insSubNum,Ordinal=1 });
+				OpenPmsDentalBusiness.Crud.BenefitCrud.Insert(new Benefit { PlanNum=planNum,CodeNum=procedureCode.CodeNum,BenefitType=InsBenefitType.CoInsurance,Percent=80,
+					MonetaryAmt=-1,TimePeriod=BenefitTimePeriod.CalendarYear });
+				HL7Msg hL7Msg=ProcessHl7("PID|1|"+patient.PatNum+"|||"+patient.LName+"^"+patient.FName+"||19800101|M|||1 Example St^^Testville^OR^97301\r\n"
+					+"PR1|1||"+procedureCode.ProcCode+"^^CD2^^^^2014||20261222|TP\r\n");
+				DataTable table=DataCore.GetTable("SELECT claimproc.PlanNum,claimproc.InsSubNum,claimproc.Percentage FROM procedurelog INNER JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
+					+"WHERE procedurelog.PatNum="+POut.Long(patient.PatNum));
+				Assert.AreEqual(HL7MessageStatus.InProcessed,hL7Msg.HL7Status,hL7Msg.Note);
+				Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM procedurelog WHERE PatNum="+POut.Long(patient.PatNum)),hL7Msg.Note);
+				//The message ends before the phone fields, as HL7 allows for trailing empty ones: it used to stop the whole message.
+				Assert.AreEqual(patient.HmPhone,Fresh(patient).HmPhone,"What is not sent stays.");
+				Assert.AreEqual(1,table.Rows.Count,"One estimate, for the patient's plan.");
+				Assert.AreEqual(planNum+" "+insSubNum+" 80",table.Rows[0]["PlanNum"]+" "+table.Rows[0]["InsSubNum"]+" "+table.Rows[0]["Percentage"]);
+				//Completed on a day to come: not taken, as everywhere else; planned for one, it is.
+				string dateNextMonth=DateTime.Today.AddMonths(1).ToString("yyyyMMdd");
+				foreach(string status in new[] { "C","TP" }) {
+					ProcessHl7("PID|1|"+patient.PatNum+"|||"+patient.LName+"^"+patient.FName+"||19800101|M|||1 Example St^^Testville^OR^97301\r\n"
+						+"PR1|1||"+procedureCode.ProcCode+"^^CD2^^^^2014||"+dateNextMonth+"|"+status+"\r\n");
+				}
+				Assert.AreEqual("0 2",DataCore.GetScalar("SELECT CONCAT(SUM(ProcStatus="+POut.Int((int)ProcStat.C)+"),' ',COUNT(*)) FROM procedurelog WHERE PatNum="+POut.Long(patient.PatNum)));
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM hl7def");
+				HL7Defs.RefreshCache();
+			}
+		}
 	}
 }

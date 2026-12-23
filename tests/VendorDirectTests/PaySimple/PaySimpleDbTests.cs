@@ -221,6 +221,23 @@ namespace VendorDirectTests.PaySimple {
 				httpStatusCode:201));
 		}
 
+		[TestMethod]
+		public void CustomerWithoutAPatient_IsANewOneEachTime_AndNeverKept() {
+			SetUpForCharge();
+			_fakeHttpHandler=new FakeHttpHandler();
+			OpenPmsDentalBusiness.PaySimple.SetTestHttpHandler(_fakeHttpHandler,TimeSpan.FromMilliseconds(1),TimeSpan.FromMilliseconds(300));
+			foreach(long customerId in new long[] { 8051101,8051102,8051103 }) {
+				_fakeHttpHandler.Enqueue(HttpStatusCode.Created,PaySimpleClientTests.Envelope("{\"Id\":"+customerId+",\"FirstName\":\"UNKNOWN\",\"LastName\":\"UNKNOWN\"}",
+					httpStatusCode:201));
+			}
+			Assert.AreEqual(8051101,OpenPmsDentalBusiness.PaySimple.GetCustomerIdForPat(0,"","",0));
+			Assert.AreEqual(8051102,OpenPmsDentalBusiness.PaySimple.GetCustomerIdForPat(0,"","",0),"Not the customer of the payment before.");
+			Assert.AreEqual(0,PatientLinks.GetPatNumsLinkedFrom(0,PatientLinkType.PaySimple).Count);
+			Assert.AreEqual(8051103,OpenPmsDentalBusiness.PaySimple.GetCustomerIdForPat(12,"Synthetic","Patient",0));
+			Assert.AreEqual(8051103,OpenPmsDentalBusiness.PaySimple.GetCustomerIdForPat(12,"Synthetic","Patient",0),"A patient keeps theirs.");
+			Assert.AreEqual(3,_fakeHttpHandler.Requests.Count);
+		}
+
 		private ApiCall MakePrepaidCharge() {
 			return () => OpenPmsDentalBusiness.PaySimple.MakePayment(0,null,25.00m,"4111111111111111",new DateTime(DateTime.Today.Year+2,12,1),true,"80202","",
 				0,"Carrier");

@@ -143,6 +143,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   stored, once; the date, the user, the patient and the rest of each entry stay. That cannot be undone except from a backup. Copies kept elsewhere are not changed: backups, and an archive database made when old data
   was removed or archived (step 2026122220, [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
 - Moving a guarantor to their own family no longer erases the family's notes.
+- Paperless Technology: what a patient filled in is no longer lost when it cannot be saved. The file is kept, and Open PMS says where.
 - Provider setup, Reassign: a patient who already has the provider they saw most is no longer moved to the one they saw second most.
 - Provider setup, Reassign: of providers a patient saw equally often, their present one stays.
 - Notes: saving a financial, treatment or medical note no longer puts back an older copy of the patient's other notes, or frees or locks an orthodontic chart.
@@ -182,6 +183,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 - XDR setup: a clinic without a location ID of its own is no longer saved with a blank one, and Save no longer puts back IDs changed on another computer.
 - Deleting an auto note no longer deletes the form fields of other auto notes.
+- PaySimple: a card of an insurance company that is only authorized, without a patient, is no longer put under the customer of the payment before it.
+- HL7 messages: a procedure sent as completed for a day to come is not taken; a patient record that ends before the phone number no longer stops the message.
 - HL7 messages: saving a note no longer sends a message a second time that the HL7 service sent while its window was open.
 - Cancel in Edit Automation and in Quick Paste Notes now really cancels; new quick paste notes stay where you put them.
 - A renamed patient field keeps its column in the super family list.

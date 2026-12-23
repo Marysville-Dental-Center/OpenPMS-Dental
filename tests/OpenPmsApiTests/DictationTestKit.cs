@@ -206,7 +206,7 @@ namespace OpenPmsApi.Tests {
 		public ApiTransport Transport { get; }
 		public ApiSession Session { get; }
 		public SpeechClient Client { get; }
-		public ManualTimeProvider Clock { get; }=new ManualTimeProvider();
+		public ManualTimeProvider Clock { get; }=ManualTimeProvider.MakeWithinTheDay();
 		public FakeDictationEvents Events { get; }=new FakeDictationEvents();
 		public List<FakeDictationRecorder> ListRecorders { get; }=new List<FakeDictationRecorder>();
 		public string StartProblem { get; set; }="";

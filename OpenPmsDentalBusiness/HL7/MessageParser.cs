@@ -91,12 +91,12 @@ namespace OpenPmsDentalBusiness.HL7 {
 			for(int f=0;f<hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields.Count;f++) {//Go through fields of PID segment and get patnum, chartnum, patient name, and/or birthdate to locate patient
 				if(hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields[f].FieldName=="pat.ChartNumber") {
 					int chartNumOrdinal=hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields[f].OrdinalPos;
-					chartNum=msg.Segments[pidOrder].GetField(chartNumOrdinal).ToString();
+					chartNum=msg.Segments[pidOrder].GetFieldFullText(chartNumOrdinal);
 				}
 				else if(hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields[f].FieldName=="pat.PatNum") {
 					int patNumOrdinal=hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields[f].OrdinalPos;
 					try {
-						patNum=PIn.Long(msg.Segments[pidOrder].GetField(patNumOrdinal).ToString());
+						patNum=PIn.Long(msg.Segments[pidOrder].GetFieldFullText(patNumOrdinal));
 					}
 					catch(Exception ex) {
 						ex.DoNothing();
@@ -105,7 +105,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 				else if(hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields[f].FieldName=="pat.birthdateTime") {
 					int patBdayOrdinal=hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields[f].OrdinalPos;
-					birthdate=FieldParser.DateTimeParse(msg.Segments[pidOrder].GetField(patBdayOrdinal).ToString());
+					birthdate=FieldParser.DateTimeParse(msg.Segments[pidOrder].GetFieldFullText(patBdayOrdinal));
 				}
 				else if(hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields[f].FieldName=="pat.nameLFM") {
 					int patNameOrdinal=hl7defmsg.ListHL7DefSegments[pidDefOrder].hl7DefFields[f].OrdinalPos;
@@ -1135,7 +1135,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						guar.Gender=FieldParser.GenderParse(seg.GetFieldComponent(itemOrder));
 						continue;
 					case "guar.HmPhone":
-						if(seg.GetFieldComponent(itemOrder,2)=="" && seg.GetField(itemOrder).ListRepeatFields.Count==0) {
+						if(seg.GetFieldComponent(itemOrder,2)=="" && seg.GetField(itemOrder)!=null && seg.GetField(itemOrder).ListRepeatFields.Count==0) {
 							//either no component 2 or left blank, and there are no repetitions, process the old way
 							//the first repetition is considered the primary number, but if the primary number is not sent then it will be blank followed by the list of other numbers
 							guar.HmPhone=FieldParser.PhoneParse(seg.GetFieldComponent(itemOrder));
@@ -1434,7 +1434,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						continue;
 					case "pat.HmPhone":
 					case "pat.HmPhone_V2_3":
-						if(seg.GetFieldComponent(itemOrder,2)=="" && seg.GetField(itemOrder).ListRepeatFields.Count==0) {//must be eCW, process the old way
+						if(seg.GetFieldComponent(itemOrder,2)=="" && seg.GetField(itemOrder)!=null && seg.GetField(itemOrder).ListRepeatFields.Count==0) {//must be eCW, process the old way
 							//either no component 2 or left blank, and there are no repetitions, process the old way
 							//the first repetition is considered the primary number, but if the primary number is not sent then it will be blank followed by the list of other numbers
 							pat.HmPhone=FieldParser.PhoneParse(seg.GetFieldComponent(itemOrder));
@@ -1848,7 +1848,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				default:
 					break;
 			}
-			if(procCur.ProcStatus==ProcStat.C && dateProc.Date > DateTime.Today.Date && !PrefC.GetBool(PrefName.FutureTransDatesAllowed)) {
+			if(procStatus==ProcStat.C && dateProc.Date > DateTime.Today.Date && !PrefC.GetBool(PrefName.FutureTransDatesAllowed)) {
 				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+". Procedures are not allowed for future dates.",EventLogEntryType.Information);
 				return;
 			}
@@ -1902,7 +1902,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			if(procStatus.In(ProcStat.C,ProcStat.EC,ProcStat.EO) && procCode.PaintType==ToothPaintingType.Extraction) {
 				ToothInitials.SetValue(procCur.PatNum,procCur.ToothNum,ToothInitialType.Missing);
 			}
-			Procedures.ComputeEstimates(procCur,pat.PatNum,new List<ClaimProc>(),true,new List<InsPlan>(),listPatPlan,listBen,pat.Age,new List<InsSub>());
+			Procedures.ComputeEstimates(procCur,pat.PatNum,new List<ClaimProc>(),true,new List<InsPlan>(),listPatPlan,listBen,pat.Age,new List<InsSub>());//GetPlan and GetSub read what is not in the lists
 			if(strOidExt!="" && strOidExtRoot!="") {
 				OIDExternal procOidExt=new OIDExternal();
 				procOidExt.IDType=IdentifierType.Procedure;

@@ -41,7 +41,7 @@ namespace OpenPmsDental.Bridges{
 			//watcher.NotifyFilter = NotifyFilters.CreationTime;
 			string importFileName=importCsv;
 			if(File.Exists(dir+"\\"+importCsv)) {
-				File.Delete(dir+"\\"+importCsv);
+				PaperlessImportFiles.Keep(new[] { dir+"\\"+importCsv,dir+"\\"+importMedCsv },DateTime.Now);//written while the program was closed: not read, and not lost
 			}
 			watcher.Filter=importFileName;
 			watcher.Created+=new FileSystemEventHandler(OnCreated);
@@ -78,23 +78,22 @@ namespace OpenPmsDental.Bridges{
 		private static void OnCreated(object source,FileSystemEventArgs e) {
 			//MessageBox.Show("File created.  It will now be deleted.");
 			Thread.Sleep(200);//just to make sure the other process is done writing.
+			PaperlessImportFiles.Import(new[] { e.FullPath,dir+"\\"+importMedCsv },() => Import(e),DateTime.Now,x => MessageBox.Show(x));
+		}
+
+		///<summary>False, after a message, when something was not saved: the files are then kept (PaperlessImportFiles).</summary>
+		private static bool Import(FileSystemEventArgs e) {
 			string[] lines=File.ReadAllLines(e.FullPath);
-			try {
-				File.Delete(e.FullPath);
-			}
-			catch(Exception ex) {
-				ex.DoNothing();
-			}
 			if(lines.Length!=1){
 				MessageBox.Show(e.FullPath+" was supposed to have exactly one line.  Invalid file.");
-				return;
+				return false;
 			}
 			string rawFieldNames="PAT_PK,PAT_LOGFK,PAT_LANFK,PAT_TITLE,PAT_FNAME,PAT_MI,PAT_LNAME,PAT_CALLED,PAT_ADDR1,PAT_ADDR2,PAT_CITY,PAT_ST,PAT_ZIP,PAT_HPHN,PAT_WPHN,PAT_EXT,PAT_FAX,PAT_PAGER,PAT_CELL,PAT_EMAIL,PAT_SEX,PAT_EDOCS,PAT_STATUS,PAT_TYPE,PAT_BIRTH,PAT_SSN,PAT_NOCALL,PAT_NOCORR,PAT_DISRES,PAT_LSTUPD,PAT_INSNM,PAT_INSGPL,PAT_INSAD1,PAT_INSAD2,PAT_INSCIT,PAT_INSST,PAT_INSZIP,PAT_INSPHN,PAT_INSEXT,PAT_INSCON,PAT_INSGNO,PAT_EMPNM,PAT_EMPAD1,PAT_EMPAD2,PAT_EMPCIT,PAT_EMPST,PAT_EMPZIP,PAT_EMPPHN,PAT_REFLNM,PAT_REFFNM,PAT_REFMI,PAT_REFPHN,PAT_REFEML,PAT_REFSPE,PAT_NOTES,PAT_NOTE1,PAT_NOTE2,PAT_NOTE3,PAT_NOTE4,PAT_NOTE5,PAT_NOTE6,PAT_NOTE7,PAT_NOTE8,PAT_NOTE9,PAT_NOTE10,PAT_FPSCAN,PAT_PREMED,PAT_MEDS,PAT_FTSTUD,PAT_PTSTUD,PAT_COLLEG,PAT_CHRTNO,PAT_OTHID,PAT_RESPRT,PAT_POLHLD,PAT_CUSCD,PAT_PMPID";
 			fieldNames=rawFieldNames.Split(',');
 			fieldVals=lines[0].Split(',');
 			if(fieldNames.Length!=fieldVals.Length){
 				MessageBox.Show(e.FullPath+" contains "+fieldNames.Length.ToString()+" field names, but "+fieldVals.Length.ToString()+" field values.  Invalid file.");
-				return;
+				return false;
 			}
 			for(int i=0;i<fieldVals.Length;i++) {
 				fieldVals[i]=fieldVals[i].Replace("\"","");//remove quotes
@@ -102,12 +101,12 @@ namespace OpenPmsDental.Bridges{
 			long patNum=PIn.Long(GetVal("PAT_OTHID"));
 			if(patNum==0){
 				MessageBox.Show(patNum.ToString()+" is not a recognized PatNum.");
-				return;
+				return false;
 			}
 			Family fam=Patients.GetFamily(patNum);
 			if(fam==null){
 				MessageBox.Show("Could not find patient based on PatNum "+patNum.ToString());
-				return;
+				return false;
 			}
 			Patient pat=fam.GetPatient(patNum);
 			Patient patOld=pat.Copy();
@@ -338,26 +337,15 @@ namespace OpenPmsDental.Bridges{
 			if(txt!="") {
 				note+="Referral specialty: "+txt+"\r\n";
 			}
-			if(PatientEmailRule.KeepEmailIfTaken(pat,patOld.Email)) {//UNIQUE-EMAIL: the file is already deleted, so the rest must be saved
+			if(PatientEmailRule.KeepEmailIfTaken(pat,patOld.Email)) {//UNIQUE-EMAIL: the rest is saved
 				note+="Email (not imported, it is already on another patient's chart): "+GetVal("PAT_EMAIL")+"\r\n";
 			}
-			try {
-				Patients.Update(pat,patOld);
-			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-PAT: the file is already deleted, so staff must know
-				MessageBox.Show("The patient of "+e.FullPath+" was not updated: "+ex.Message);
-			}
+			Patients.Update(pat,patOld);//an error or a refusal of the OpenPMS API: nothing is imported and the files are kept
 			if(File.Exists(dir+"\\"+importMedCsv)) {
 				lines=File.ReadAllLines(dir+"\\"+importMedCsv);
-				try {
-					File.Delete(dir+"\\"+importMedCsv);
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-				}
 				if(lines.Length<1) {
 					MessageBox.Show(e.FullPath+" was supposed to have at least one line.  Invalid file.");
-					return;
+					return false;
 				}
 				fieldNames=lines[0].Split(',');
 				for(int i=1;i<lines.Length;i++){
@@ -375,6 +363,7 @@ namespace OpenPmsDental.Bridges{
 			comm.UserNum=Security.CurUser.UserNum;
 			Commlogs.Insert(comm);
 			MessageBox.Show("PT Dental import complete.");
+			return true;
 		}
 
 		private static string GetVal(string fieldname){

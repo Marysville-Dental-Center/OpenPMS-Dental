@@ -1,0 +1,72 @@
+﻿// BUGS-PATIENTS (docs/specs/api-patients.md, section 9, bug 42): the files Paperless Technology writes are deleted only after everything in them was saved;
+// else they are kept under another name and staff are told. A folder of the test's own; no database.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental.Bridges;
+
+namespace BPROCTests {
+	[TestClass]
+	public class PaperlessImportFilesTests {
+		private static readonly DateTime _dateTimeNow=new DateTime(2026,12,23,9,30,5);
+		private string _folder="";
+		private string[] _arrayPaths=Array.Empty<string>();
+		private readonly List<string> _listShown=new List<string>();
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_folder=Path.Combine(Path.GetTempPath(),"opms_paperless_"+Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(_folder);
+			_arrayPaths=new[] { Path.Combine(_folder,"patientinfo_PT.csv"),Path.Combine(_folder,"patientmedalerts.csv") };
+			foreach(string path in _arrayPaths) {
+				File.WriteAllText(path,"synthetic");
+			}
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			Directory.Delete(_folder,recursive:true);
+		}
+
+		private string[] GetNames() {
+			return Directory.GetFiles(_folder).Select(x => Path.GetFileName(x)).OrderBy(x => x,StringComparer.Ordinal).ToArray();
+		}
+
+		[TestMethod]
+		public void Imported_TheFilesAreThereUntilItIsSaved_ThenDeleted() {
+			bool areThere=false;
+			PaperlessImportFiles.Import(_arrayPaths,() => {
+				areThere=_arrayPaths.All(x => File.Exists(x));
+				return true;
+			},_dateTimeNow,_listShown.Add);
+			Assert.IsTrue(areThere,"Deleted before the save, a save that failed lost what the patient filled in.");
+			Assert.AreEqual(0,GetNames().Length);
+			Assert.AreEqual(0,_listShown.Count);
+		}
+
+		[TestMethod]
+		public void NotImported_OrStoppedByAnError_BothFilesAreKeptByAnotherName_AndStaffAreTold() {
+			foreach(Func<bool> funcImport in new Func<bool>[] { () => false,() => throw new InvalidOperationException("Synthetic value of a patient") }) {
+				TestCleanup();
+				TestInitialize();
+				_listShown.Clear();
+				PaperlessImportFiles.Import(_arrayPaths,funcImport,_dateTimeNow,_listShown.Add);//an exception on the watcher's thread would end the program
+				CollectionAssert.AreEqual(new[] { "patientinfo_PT_not_imported_20261223_093005.csv","patientmedalerts_not_imported_20261223_093005.csv" },GetNames());
+				Assert.AreEqual(1,_listShown.Count);
+				StringAssert.Contains(_listShown[0],"patientinfo_PT_not_imported_20261223_093005.csv");
+				Assert.IsFalse(_listShown[0].Contains("Synthetic value"),"An unexpected error's message can quote values.");
+			}
+		}
+
+		[TestMethod]
+		public void Keep_OnlyWhatIsThere() {
+			File.Delete(_arrayPaths[1]);
+			Assert.AreEqual(1,PaperlessImportFiles.Keep(_arrayPaths,_dateTimeNow).Count);
+			Assert.AreEqual(1,GetNames().Length);
+		}
+	}
+}

@@ -67,6 +67,16 @@ namespace OpenPmsApi.Tests {
 			_dateTimeNow=DateTimeOffset.UtcNow;
 		}
 
+		///<summary>Now, or three hours earlier in the last three hours of the day: for tests that let up to three hours pass and have something of "today",
+		///which would become yesterday's when they run shortly before midnight.</summary>
+		public static ManualTimeProvider MakeWithinTheDay() {
+			ManualTimeProvider manualTimeProvider=new ManualTimeProvider();
+			if(manualTimeProvider.GetLocalNow().TimeOfDay>=TimeSpan.FromHours(21)) {
+				manualTimeProvider.Advance(TimeSpan.FromHours(-3));
+			}
+			return manualTimeProvider;
+		}
+
 		public override DateTimeOffset GetUtcNow() {
 			lock(_lock) {
 				return _dateTimeNow;

@@ -578,15 +578,10 @@ namespace OpenPmsDental {
 						break;
 					case PaySimple.TransType.AUTH:
 						//Will retreive a new customer id from PaySimple if the patient doesn't exist already.
-						long paySimpleCustomerId=PaySimple.GetCustomerIdForPat(_patient.PatNum,_patient.FName,_patient.LName,_clinicNum);
-						//I have no idea if an insurance can make an auth payment but incase they can I check for it.
-						if(paySimpleCustomerId==0) {//Insurance payment, make a new customer id every time per Nathan on 04/26/2018
-							if((_patient==null || _patient.PatNum==0)) {
-								paySimpleCustomerId=PaySimple.AddCustomer("UNKNOWN","UNKNOWN","",_clinicNum);
-							}
-							else {
-								throw new ODException(Lan.g(this,"Invalid PaySimple Customer Id found."));
-							}
+						//An insurance payment has no patient: a new customer id every time.
+						long paySimpleCustomerId=PaySimple.GetCustomerIdForPat(_patient?.PatNum??0,_patient?.FName??"",_patient?.LName??"",_clinicNum);
+						if(paySimpleCustomerId==0) {
+							throw new ODException(Lan.g(this,"Invalid PaySimple Customer Id found."));
 						}
 						try {
 							apiResponseRetVal=PaySimple.AddCreditCard(paySimpleCustomerId,textCardNumber.Text,new DateTime(expYear,expMonth,1),textZipCode.Text,_clinicNum);
