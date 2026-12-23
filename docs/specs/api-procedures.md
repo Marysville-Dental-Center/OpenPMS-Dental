@@ -1,6 +1,6 @@
 # M-B, Procedures: the inventory of its writers and the operations they need
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
+Status (2026-12-22): inventory and design from the code. The program side is built and switched off ([MA-ROUTE-PROC](../port-notes/MA-ROUTE-PROC.md)): 7.1 says how, and is right where the sections before it differ. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Source: the program at `bb3c95a45`. Paths are relative to the program's repository; short names: **BLL** = `OpenPmsDentalBusiness/Data Interface/`, **MULTI** =
 `OpenPmsDentalBusiness/Db Multi Table/`, **FRM** = `OpenPmsDental/Forms/`, **MOD** = `OpenPmsDental/Main Modules/`, **LOG** = `OpenPmsDental/Logic/`. A line number without a file
@@ -797,6 +797,83 @@ before saving.
 - **Not in the program**: HL7 `PR1` is read by the HL7 service's code (`MessageParser`); it needs `createProcedures` (or the HL7 area moved) before the area is switched on, or
   `procedurelog` has two writers.
 
+### 7.1 As built, switched off (MA-ROUTE-PROC, 2026-12-22)
+
+`ApiArea.Procedures` is outside `ApiRouting.AreasInThisBuild`: the program is unchanged until a release lists it. What was routed, with its test and what is left, is in the
+[port note](../port-notes/MA-ROUTE-PROC.md). Specification `b6429d1`. Where this section differs from the sections before it, this one is right.
+
+**The calls** are in `OpenPmsDentalBusiness/Api/Procedures/` (namespace `OpenPmsDentalBusiness.Api.Procs`: a namespace `Api.Procedures` would hide the class `Procedures`):
+
+| File | What |
+|---|---|
+| `ProceduresArea.cs` | the area's feature (`ProceduresArea` on `/procedurelogs`) and operations, `IsRouted` (throws when the API cannot be used), `IsOn` (for a window's layout), `CheckDirect` |
+| `ProcedureCalls.cs` | one save: the kept `Idempotency-Key` after a lost answer, the question loop, the text a refusal shows |
+| `ProcedureSaves.cs`, `ChartEntry.cs`, `ProcedurePrompts.cs` | `saveProcedure`, `createProcedures`, the deletes, the lists of procedures |
+| `ProcedureNotesApi.cs`, `GroupNotesApi.cs` | notes, signatures, group notes, multi-visit groups |
+| `OrthoCasesApi.cs`, `ProcedureCodesApi.cs`, `AppointmentCompletion.cs` | the rest |
+| `ProcedureTables.cs` | the four plain tables, described by hand until they are in `tools/api-client/rows.txt` |
+
+**Guards.** `Procedures.Insert`, `Update` and `Delete`, and every other writer of these tables that no routed path calls, start with `CheckDirect`: with the area on they stop with an
+`InvalidOperationException` that names them, before anything is written. A path nobody moved shows itself.
+
+**A new procedure or group note is not stored until its window's Save.** Its `ProcNum` is -1 until then, and what needs a number (referrals, attachments, the tabs' Add buttons) waits
+for the first save. Cancel sends nothing and leaves nothing in the audit view (section 10, 4).
+
+**A save follows the user's changes only.** `saveProcedure` takes the changed fields. The procedure is read just before, for its ETag, and compared with what the window loaded: when a
+column this save changes, the status, the code or the lock was changed by someone else, the save is refused and the window stays open. What others changed beside it stays. TP and TPi
+count as one status, since the plans' audit moves a procedure between them.
+
+**Questions.** A `question` is shown in the API's words with its choices, and the same request goes again with the answer. Those the window asks itself before the save go along as answers,
+so nobody is asked twice. An answer that stops the save sends nothing more.
+
+**Refusals** are shown in the API's words (`detail`, never logged) and the window stays open with what was typed.
+
+**Estimates.** The operation computes and stores them. While Edit Procedure is open the program shows a preview: `previewClaimEstimates` when the API serves the claims, else its own
+computation, which stores nothing.
+
+**Legacy Open Dental claims.** With the setting on as it works today (`ClaimsLegacyProgram`: the claims are the program's), the service does not offer an area that writes `claimproc`, this
+one included: `ProceduresArea` is not among its features. A release that lists the area would then find it unavailable and refuse every save here, never write directly. So the area can
+be switched on only with the setting for sending only ([legacy-claims-sending.md](legacy-claims-sending.md)), where the claims' data is the API's whatever the setting.
+
+**Signatures.** A drawn one is sent as its strokes and sealed by the API. A signature pad's or a digital one is made by the program: the note is saved first, then sealed over the key text
+that `getProcedureNoteSignatureKey` gives, and stored by `signProcedureNotes`. Only the user signed in to the program can sign or change a note's user.
+
+**Mixed saves, written by the program after the API's answer:** the Canadian lingual surfaces (`proclingualclassv`), the sales tax of the Account's quick charge, and the HL7 message of a
+completed appointment.
+
+**Not served, so not routed.** With the area on each of these stops, and each has to be served, or moved with its own area, before the area is switched on:
+
+| Path | What is missing |
+|---|---|
+| Edit Appointment, Appointment Procedures, broken and planned appointments, per visit codes, recall appointments, changes of an appointment's provider, date or clinic | the appointments area (`saveAppointmentEdit`, with `removeCompletedProcs`) |
+| `TreatPlans.AuditPlans`, `SetTPActive`, the discount plan's amounts | the treatment plans area |
+| Global Update Fees | `startFeeToolRun` (`UpdateFees`), with insurance setup |
+| Database Maintenance's fixes of these tables | `runProceduresMaintenanceCheck` |
+| Canada: attaching and detaching a lab fee, and lab fees made with a procedure | `attachProcedureLab`, `detachProcedureLab` |
+| Screenings | a `Source` for them, with their permission and their log text |
+| HL7 `PR1` | the HL7 area, or a `Source` |
+| Insurance history | changing or deleting one (`createProcedureInsuranceHistory` only makes it) |
+| Income transfer's own procedure and code | the claims area |
+| A manual repeating charge added to the account | `RepeatChargeNum` in `createProcedures` |
+
+`getProcedureEditData` is not served either: Edit Procedure reads the database as before.
+
+**What the operations cannot carry yet**, and what the program does meanwhile:
+
+| Gap | Routed, the program |
+|---|---|
+| `saveProcedure` cannot lock one procedure | hides Lock; Lock Procedures by date works |
+| `saveProcedure` and `saveProcedureNote` do not remove a signature whose text stays the same, though the specification says that empty `Strokes` do (group notes do) | refuses it with a message |
+| no signature pad's or digital signature when text is added to a locked note | takes a drawn one only |
+| a drawn signature is scaled into 331 by 79; the note's box is 362 by 79 | shows it about 9% smaller than drawn |
+| no `Source` for dictation, the Account's quick charge and its sales tax | writes those paths' own log lines itself |
+| Edit Claim's place of service and prosthesis need `ProcCompleteEditMisc`, and the log line is the operation's own, not `ClaimEdit`'s | uses `saveProcedure` all the same |
+| `updateProcedures`, `changeProcedureStatuses`, `deleteProcedures` and `updateProcedureGroupNote` take no ETag for each procedure | sends without; the last save wins, as today |
+| `createProcedureGroupNote` empties the note of every attached procedure not signed, and has no second signature | the second signature follows as a second save |
+| the N Codes tool has no `Source` | sends `Xml`: it needs Definition Edit and is logged as an import |
+| clearing "Do Not Bill to Ins" of a billed procedure (`ClearNoBillInsForBilledClaimProc`) has no operation | writes it directly |
+| `getAppointment` needs the Appointments module's permission | a user of the Chart alone cannot complete an appointment from there |
+
 ## 8. Ties to other areas
 
 | Save | Also writes | Until that area has moved |
@@ -934,7 +1011,7 @@ The bug fixes are not questions any more (owner, 2026-12-22): section 9 says for
 dictated treatment, treatment plan deletes, button visits), `tests/GroupNoteTests` and `tests/M2NOTESTests` (signature keys byte for byte), `tests/BTPTests` (placements),
 `tests/M2ESTTests` (Do Not Bill to Ins), `tests/InventoryTests/ProcedureMaterialsTests.cs`, `tests/BPROCTests`, `tests/BINSHTests`, `tests/ODOPTSTests`.
 
-**Add**:
+**Add** (the program's part is built: `ProceduresSaveTests` and `ProceduresListsTests` in `tests/OpenPmsApiTests`):
 - Program, against the stand-in API: every path W1 to W41 sends exactly one write; `Procedures.Insert`, `Update` and `Delete` throw with the area on; the request holds only
   changed fields; each question round trip; a 412, a timeout and an unreachable API leave the window open with what was typed; Cancel sends nothing.
 - Service, on a synthetic database: INS, UPD and DEL step by step against rows written by the program (one golden comparison of all tables per path); the 26 checks V1 to V26 and
