@@ -248,7 +248,7 @@ M-G	vaccinedef	2	1
 M-G	vaccineobs	2	2
 M-G	vaccinepat	2	1
 M-G	vitalsign	3	1
-M-H	document	5	5
+M-H	document	5	6
 M-H	documentmisc	8	3
 M-H	documentpair	0	3
 M-H	eform	4	1
@@ -258,7 +258,7 @@ M-H	eformfielddef	4	1
 M-H	eformimportrule	3	0
 M-H	eobattach	2	1
 M-H	imagedraw	3	2
-M-H	mount	2	3
+M-H	mount	4	4
 M-H	mountitem	2	2
 M-H	mountitemguide	2	2
 M-H	pearlrequest	3	3
@@ -270,7 +270,7 @@ M-I	alertcategory	4	0
 M-I	alertcategorylink	4	1
 M-I	alertitem	3	1
 M-I	alertread	4	2
-M-I	alertsub	4	2
+M-I	alertsub	4	0
 M-I	commlog	4	4
 M-I	commloghist	2	1
 M-I	sigmessage	3	2
