@@ -151,10 +151,11 @@ namespace OpenPmsDentalBusiness.Api {
 				: new ApiException(operationId,401,"session_ended","",MessageEnded);
 		}
 
-		///<summary>Opens a session for the user the program signed in. sessionName is the computer's name, for the API's log only. Throws ApiException.
-		///</summary>
+		///<summary>Opens a session for the user the program signed in. sessionName is the computer's name as computerpref has it. logComputerName: as the program's Audit Trail
+		///names the computer, two names on a remote desktop (Security.GetComplexComputerName); sessionName without it. What is done in the session is logged as the program
+		///logs it itself (LogSource None). An API from before these two ignores them. Throws ApiException.</summary>
 		public static ApiSession Open(ApiTransport apiTransport,TimeProvider timeProvider,long userNum,ApiAuthMethod apiAuthMethod,string sessionName,
-			long? clinicNum=null)
+			long? clinicNum=null,string? logComputerName=null)
 		{
 			if(userNum<=0) {
 				throw new ArgumentOutOfRangeException(nameof(userNum),"A session is for a signed-in user.");
@@ -166,6 +167,8 @@ namespace OpenPmsDentalBusiness.Api {
 				AuthMethod=apiAuthMethod.ToString(),
 				ClinicNum=clinicNum,
 				SessionName=TrimTo(sessionName,100),
+				LogSource=LogSources.None.ToString(),
+				LogComputerName=string.IsNullOrEmpty(logComputerName) ? null : TrimTo(logComputerName,255),
 			};
 			ApiCall apiCall=new ApiCall(ApiOperations.CreateAuthSession) { Body=createAuthSessionRequest };
 			ApiResponse<AuthSessionIssued> apiResponse=apiTransport.Send<AuthSessionIssued>(apiCall);

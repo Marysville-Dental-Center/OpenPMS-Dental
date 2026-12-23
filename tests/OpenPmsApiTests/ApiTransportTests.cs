@@ -76,7 +76,20 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(recordedRequest.Body,"\"UserNum\":7");
 			StringAssert.Contains(recordedRequest.Body,"\"AuthMethod\":\"Password\"");
 			StringAssert.Contains(recordedRequest.Body,"\"SessionName\":\"EXAMPLE-WS1\"");
+			StringAssert.Contains(recordedRequest.Body,"\"LogSource\":\"None\"","What is done in the session is logged as the program logs it.");
+			Assert.IsFalse(recordedRequest.Body.Contains("LogComputerName",StringComparison.Ordinal),"The log names the computer by SessionName, unless another name is given.");
 			Assert.AreEqual(32,recordedRequest.GetHeader("Idempotency-Key").Length,"Every POST that takes one carries an Idempotency-Key.");
+		}
+
+		///<summary>On a remote desktop the Audit Trail names two computers (Security.GetComplexComputerName), while computerpref knows only the first.</summary>
+		[TestMethod]
+		public void Session_OnARemoteDesktop_GivesTheLogBothComputers() {
+			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
+			using ApiTransport apiTransport=ApiTestKit.CreateTransport(fakeApiServer.Address,new List<string>());
+			ApiSession.Open(apiTransport,TimeProvider.System,UserNum,ApiAuthMethod.Password,"EXAMPLE-WS1",null,"EXAMPLE-WS1, EXAMPLE-TS1");
+			string body=fakeApiServer.GetRequests().Single().Body;
+			StringAssert.Contains(body,"\"SessionName\":\"EXAMPLE-WS1\"");
+			StringAssert.Contains(body,"\"LogComputerName\":\"EXAMPLE-WS1, EXAMPLE-TS1\"");
 		}
 
 		[TestMethod]

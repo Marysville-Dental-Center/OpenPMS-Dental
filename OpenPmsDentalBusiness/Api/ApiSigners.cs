@@ -76,7 +76,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			else {
 				ApiSession apiSessionSigner=ApiSession.Open(apiSession.Transport,TimeProvider.System,userNum,
-					isDomainAuthenticated ? ApiAuthMethod.Directory : ApiAuthMethod.Password,ODEnvironment.MachineName);
+					isDomainAuthenticated ? ApiAuthMethod.Directory : ApiAuthMethod.Password,ODEnvironment.MachineName,logComputerName:Security.GetComplexComputerName());
 				lock(_lock) {
 					_listSessions.Add(apiSessionSigner);
 				}

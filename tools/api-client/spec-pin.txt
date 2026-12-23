@@ -95,8 +95,10 @@
 # MA-ROUTE-5 to 720d4db with treatment plans whole (docs/specs/api-treatment-plans.md, section 5), the patients' gaps closed and the operations of the Legacy
 # claims' sending described (docs/specs/legacy-claims-sending.md).
 # MA-ROUTE-6 to 831d0d4 with the treatment plans' ten points and insurance setup's seven (the same documents, "as built").
+# MA-ROUTE-7 to 7c43fd0 with appointments round two (docs/specs/api-appointments.md), the parity points of setup lists, patients, chart and treatment plans, and
+# the session's log source and computer.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=831d0d45471397d676feac9692f6ab42c065572b
+commit=7c43fd055ca4de3a6f0b55584ae7de3625f861ce
 version=1.0.0-draft
-bundle-sha256=8536a3b174d55e86c4763c41d0e763a2b20a82a7e908b74bbf7327b5961fe3c6
+bundle-sha256=0efedf4ec9c188b0a9854b68306e962d37219634bc63d53449f6de9f57150ae7

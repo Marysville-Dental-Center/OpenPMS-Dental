@@ -946,3 +946,12 @@ getClaimFormWhole
 getClearinghouseEdit
 # Treatment plans: Database Maintenance's checks (docs/port-notes/MA-ROUTE-TP.md).
 runTreatPlansMaintenanceCheck
+
+# MA-ROUTE-7: appointments round two, and what the parity points of patients need (docs/specs/api-appointments.md, api-patients.md)
+cancelUnsavedAppointment
+removeProvidersFromSchedule
+deleteEmployee
+setPatientTrophyFolder
+mergeOperatories
+updateOperatoryAppointmentProviders
+runAppointmentsMaintenanceCheck

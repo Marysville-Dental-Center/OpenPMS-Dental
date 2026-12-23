@@ -130,7 +130,8 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				apiTransport=_apiTransport;
 			}
-			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum());
+			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum(),
+				Security.GetComplexComputerName());
 		}
 
 		///<summary>The capabilities read when this sign-in's session opened, while it is open; null when the API is off, no session was opened (API-0b

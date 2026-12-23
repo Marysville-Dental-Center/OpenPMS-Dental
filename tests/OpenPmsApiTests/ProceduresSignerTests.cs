@@ -169,7 +169,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void OperationsThatTakeNoSigner_AreNeverSentOne() {
 			CollectionAssert.AreEquivalent(new[] { "saveProcedure","createProcedures","saveProcedureNote","signProcedureNotes","setProceduresCpoe","getProcedureNoteSignatureKey",
-				"logSignerChange","createProcedureGroupNote","updateProcedureGroupNote","signTreatPlan" },ApiOperations.All.Where(x => x.Signers>0).Select(x => x.OperationId).ToArray());
+				"logSignerChange","createProcedureGroupNote","updateProcedureGroupNote","signTreatPlan","setOrthoChartLock" },ApiOperations.All.Where(x => x.Signers>0).Select(x => x.OperationId).ToArray());
 			ChangeUser();
 			_kit.TakeRequests();
 			ApiCall apiCall=new ApiCall(ApiOperations.GetProcedure) { PathValues=ProcedureCalls.Path("ProcNum",41) };
