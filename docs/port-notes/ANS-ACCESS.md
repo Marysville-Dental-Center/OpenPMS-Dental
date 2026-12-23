@@ -64,18 +64,13 @@ user is told which procedures are not in the chart and why, in the words the pro
 
 ## After the update, an administrator checks
 
-- **Administrators:** each has a password, or a Windows account while domain login is on. If none has, the program now opens with the log-on window: an administrator logs on with an empty box and chooses a password at once.
+- **Administrators:** each has a password, or a Windows account while domain login is on. If none has, an administrator logs on with an empty box and chooses a password at once.
 - **Database Maintenance:** the users named as having no password. Give each a start password in Edit User (Change Password, leave the box empty).
 - **Badges:** each number is entered whole. Swipe each card once in the user's Badge ID box.
 - **Central Manager:** sync the users after a new central user has changed the start password.
 - **Backup, Remove Old Data:** who uses it for the Audit Trail has Security Admin.
 - **Screenings:** who fills them in and completes work there has Create Completed Procedure.
 
-## For the release notes
+## Release notes
 
-- New users get a random start password, shown once, which they must change at the first log on.
-- Every user needs a password. The program opens by itself, as the first administrator, only in a new database: no passwords, no Windows accounts, no patients. In every other an administrator without a password is let in only while
-  no administrator has a way to log on, and must choose one at once. Database Maintenance lists users without one.
-- Badges: the whole number of the card must be entered. Swipe the card in Edit User to fill the box.
-- Deleting old Audit Trail entries needs Security Admin, keeps the last 12 months, and is itself logged.
-- Screenings: completing procedures needs the same permission as in the Chart.
+In [the next version's release notes](../release-notes/next.md), "Signing in: start passwords, badges and old Audit Trail entries".

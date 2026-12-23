@@ -300,6 +300,18 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - A refused save in Edit Provider no longer removes the provider's future schedule.
 - Setting colours for students changes the selected ones; a clinic's specialties are saved from the Setup Wizard and the DoseSpot window too.
 
+### Signing in: start passwords, badges and old Audit Trail entries
+
+([port note](../port-notes/ANS-ACCESS.md))
+
+- **After the update, an administrator checks** passwords, badges and permissions ([the list](../port-notes/ANS-ACCESS.md#after-the-update-an-administrator-checks)).
+- New users get a random start password, shown once, which they must change at the first log on.
+- Every user needs a password. The program opens by itself, as the first administrator, only in a new database: no passwords, no Windows accounts, no patients. In every other an administrator without a password is let in only while
+  no administrator has a way to log on, and must choose one at once. Database Maintenance lists users without one.
+- Badges: the whole number of the card must be entered. Swipe the card in Edit User to fill the box.
+- Deleting old Audit Trail entries needs Security Admin, keeps the last 12 months, and is itself logged.
+- Screenings: completing procedures needs the same permission as in the Chart.
+
 ### Card payments: voids, approvals and declines
 
 ([port note](../port-notes/ANS-LEDGER.md))
