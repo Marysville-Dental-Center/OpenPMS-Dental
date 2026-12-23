@@ -1441,12 +1441,13 @@ namespace OpenPmsDental {
 			//Preference and permissions check has already happened by this point.
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick = gridPtInfo.PointToRow(_pointLastClicked.Y);
+			if(!SetupListsL.TrySave(() => Patients.LogBirthdateView(Pd.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.ChartModule))) {
+				return;//its line in the Audit Trail was not written: it stays masked
+			}
 			gridPtInfo.BeginUpdate();
 			GridRow row=gridPtInfo.ListGridRows[rowClick];
 			row.Cells[row.Cells.Count-1].Text=Patients.DOBFormatHelper(Pd.Patient.Birthdate,false);
 			gridPtInfo.EndUpdate();
-			string logText="Date of birth unmasked in Chart Module";
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientDOBView,Pd.PatNum,logText);
 		}
 		#endregion Methods - Event Handlers - Menu Items
 

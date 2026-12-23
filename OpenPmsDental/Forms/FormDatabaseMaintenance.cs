@@ -922,7 +922,6 @@ namespace OpenPmsDental {
 		private string RunMethod(MethodInfo methodInfo,List<object> listObjectsParameters,DbmMode dbmModeCur) {
 			string strResult="";
 			try {
-				using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: runPatientsMaintenanceCheck is not specified yet
 				using IDisposable keptDirectAppts=OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: the maintenance checks are not served before the area's second round
 				strResult=(string)methodInfo.Invoke(null,listObjectsParameters.ToArray());
 				DbmMethodAttr dbmMethodAttr = (DbmMethodAttr)Attribute.GetCustomAttribute(methodInfo,typeof(DbmMethodAttr));

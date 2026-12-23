@@ -17,6 +17,18 @@ using B=OpenPmsDentalBusiness;
 namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class ApiRowTableTests {
+		private PrefsFilled _prefsFilled=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_prefsFilled=new PrefsFilled();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_prefsFilled.Dispose();
+		}
+
 		#region The class and the description agree
 		[TestMethod]
 		public void EveryTable_ClassAndSpecification_Agree() {

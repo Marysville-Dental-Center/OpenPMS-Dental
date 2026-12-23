@@ -32,7 +32,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		#region The patient's row
 		///<summary>Patients.Update: the columns that differ, and no copy to the family (the program's update copies nothing). Returns whether any did.</summary>
 		public static bool Update(Patient patient,Patient patientOld) {
-			List<ApiRowField> listChanged=PatientCalls.GetChanged(PatientTables.Patient,patient,patientOld);
+			List<ApiRowField> listChanged=PatientCalls.GetChanged(ApiRowTables.Get<Patient>(),patient,patientOld);
 			string? columnOfFamilies=listChanged.Select(x => x.Column.Name).FirstOrDefault(x => _arrayColumnsOfFamilies.Contains(x));
 			if(columnOfFamilies!=null) {
 				throw new InvalidOperationException("patient."+columnOfFamilies+" is changed by the moves of families, not by an update.");
@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		private static void SaveColumns(Patient patient,List<ApiRowField> listChanged,Patient patientOld) {
-			PatientCalls.SaveChanged(PatientTables.Patient,patient,listChanged,patientOld,PATIENT,new JsonObject { ["SameForFamily"]=new JsonArray() });
+			PatientCalls.SaveChanged(ApiRowTables.Get<Patient>(),patient,listChanged,patientOld,PATIENT,new JsonObject { ["SameForFamily"]=new JsonArray() });
 		}
 		#endregion The patient's row
 
@@ -63,9 +63,9 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			bool isFamFinancialChanged=!IsSameText(patientNoteOld.FamFinancial,patientNote.FamFinancial);
 			PatientNote patientNoteNew=patientNote.Copy();
 			patientNoteNew.UserNumOrthoLocked=patientNoteOld.UserNumOrthoLocked;//the orthodontic chart's own (SetOrthoLock): no window saves it with a note
-			List<ApiRowField> listChanged=PatientCalls.GetChanged(PatientTables.PatientNote,patientNoteNew,patientNoteOld)
+			List<ApiRowField> listChanged=PatientCalls.GetChanged(ApiRowTables.Get<PatientNote>(),patientNoteNew,patientNoteOld)
 				.Where(x => !_arrayNoteTexts.Contains(x.Column.Name) || !IsSameText((string?)x.GetValue(patientNoteOld),(string?)x.GetValue(patientNoteNew))).ToList();
-			PatientCalls.SaveChanged(PatientTables.PatientNote,patientNoteNew,listChanged,patientNoteOld,"patient's note");
+			PatientCalls.SaveChanged(ApiRowTables.Get<PatientNote>(),patientNoteNew,listChanged,patientNoteOld,"patient's note");
 			if(isFamFinancialChanged) {
 				SaveFamFinancial(patientNote.PatNum,patientNote.FamFinancial,patientNoteOld.FamFinancial);
 			}
@@ -73,7 +73,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>The operation takes no If-Match, so what is stored is read first: someone else's note is not overwritten.</summary>
 		private static void SaveFamFinancial(long patNum,string? textNew,string? textOld) {
-			JsonObject jsonObject=PatientCalls.Read(PatientTables.PatientNote.Get!,SetupListCalls.Path("PatNum",patNum)).Value!;
+			JsonObject jsonObject=PatientCalls.Read(ApiRowTables.Get<PatientNote>().Get!,SetupListCalls.Path("PatNum",patNum)).Value!;
 			string textStored=(string?)jsonObject[nameof(PatientNote.FamFinancial)]??"";
 			if(IsSameText(textStored,textNew)) {
 				return;
@@ -154,10 +154,11 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			PatientCalls.PostPat(ApiOperations.CancelNewPatient,patNum);
 		}
 
-		///<summary>A Non-patient added from the patient list of an eForm (EFormInsPick), with the guarantor's address, home phone, provider and clinic.</summary>
-		public static Patient CreateFromEForm(Patient patient) {
+		///<summary>A Non-patient added from the patient list of an eForm (EFormInsPick), with the guarantor's address, home phone, provider and clinic.
+		///eFormNum: the form its log line names, 0 for one not saved yet.</summary>
+		public static Patient CreateFromEForm(Patient patient,long eFormNum=0) {
 			JsonObject jsonObjectBody=new JsonObject();
-			ApiRowTable apiRowTable=PatientTables.Patient;
+			ApiRowTable apiRowTable=ApiRowTables.Get<Patient>();
 			Patient patientEmpty=new Patient();
 			foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create)
 				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,patient),ApiRowValues.FromField(x,patientEmpty))))
@@ -168,6 +169,9 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			jsonObjectBody[nameof(Patient.Gender)]=patient.Gender.ToString();
 			jsonObjectBody["DuplicateOk"]=true;//the window lists those there are
 			jsonObjectBody["Source"]="EForm";
+			if(eFormNum!=0) {
+				jsonObjectBody["EFormNum"]=eFormNum;
+			}
 			ApiSession apiSession=SetupListCalls.GetSession();
 			ApiKeptSave apiKeptSave=apiSession.KeptSaves.Get(patient)??new ApiKeptSave("","",jsonObjectBody);
 			JsonObject jsonObject=ApiKeptSaves.Send<JsonObject>(apiSession,patient,apiKeptSave,new ApiCall(ApiOperations.CreatePatient) { Body=jsonObjectBody }).Value!;
@@ -183,14 +187,11 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				jsonObjectWhole=jsonObject.DeepClone().AsObject();
 				jsonObjectWhole[nameof(Patient.Birthdate)]=null;
 			}
-			return (Patient)ApiRowValues.FromJson(PatientTables.Patient,jsonObjectWhole,operationId);
+			return (Patient)ApiRowValues.FromJson(ApiRowTables.Get<Patient>(),jsonObjectWhole,operationId);
 		}
 		#endregion A new patient
 
 		#region Scheduling restrictions, races and EHR details
-		public static ApiOperation ListPatRestrictions { get; }=new ApiOperation("listPatRestrictions","GET","/patrestrictions","1.0",needsToken:true,
-			takesIdempotencyKey:false,requiresIfMatch:false,permission:"FamilyModule,AppointmentsModule",typeRequest:null,typeResponse:typeof(JsonObject));
-
 		///<summary>PatRestrictions.Upsert: a patient who has the restriction keeps it. Returns its number.</summary>
 		public static long Restrict(long patNum,PatRestrict patRestrict) {
 			PatRestriction? patRestriction=GetRestrictions(patNum,patRestrict).FirstOrDefault();
@@ -202,7 +203,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		private static List<PatRestriction> GetRestrictions(long patNum,PatRestrict patRestrict) {
-			return PatientCalls.ListOf<PatRestriction>(ListPatRestrictions,patNum).FindAll(x => x.PatRestrictType==patRestrict);
+			return PatientCalls.ListOf<PatRestriction>(ApiOperations.ListPatRestrictions,patNum).FindAll(x => x.PatRestrictType==patRestrict);
 		}
 
 		///<summary>PatRestrictions.InsertForFam: every member not restricted yet; returns them.</summary>
@@ -217,7 +218,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>EhrPatients.Update: the changed columns.</summary>
 		public static void UpdateEhr(EhrPatient ehrPatient,EhrPatient ehrPatientOld) {
-			PatientCalls.SaveChanged(PatientTables.EhrPatient,ehrPatient,PatientCalls.GetChanged(PatientTables.EhrPatient,ehrPatient,ehrPatientOld),ehrPatientOld,PATIENT);
+			PatientCalls.SaveChanged(ApiRowTables.Get<EhrPatient>(),ehrPatient,PatientCalls.GetChanged(ApiRowTables.Get<EhrPatient>(),ehrPatient,ehrPatientOld),ehrPatientOld,PATIENT);
 		}
 		#endregion Scheduling restrictions, races and EHR details
 

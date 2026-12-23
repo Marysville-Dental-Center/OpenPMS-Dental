@@ -1268,7 +1268,7 @@ namespace OpenPmsDental {
 			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API makes the categories, leaves out the codes that are there and writes the log
 				try {
 					ProceduresArea.IsRouted();
-					ProcedureCodeImportDone procedureCodeImportDone=ProcedureCodesApi.ApplyImport(listProcedureCodes);
+					ProcedureCodeImportDone procedureCodeImportDone=ProcedureCodesApi.ApplyImport(listProcedureCodes,isNCodes:path=="" && xmlData!="");
 					ProceduresQuestionL.ShowCodesRefused(procedureCodeImportDone.ListRefused);
 					return procedureCodeImportDone.Result.CountAdded;
 				}

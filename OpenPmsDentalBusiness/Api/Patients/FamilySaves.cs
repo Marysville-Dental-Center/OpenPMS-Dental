@@ -13,7 +13,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 	public static class FamilySaves {
 		///<summary>Throws ApiInUseException when something was added to the chart since the window looked for what stops it.</summary>
 		public static void Delete(long patNum) {
-			ApiResponse<JsonObject> apiResponse=PatientCalls.Read(PatientTables.Patient.Get!,SetupListCalls.Path("PatNum",patNum));
+			ApiResponse<JsonObject> apiResponse=PatientCalls.Read(ApiRowTables.Get<Patient>().Get!,SetupListCalls.Path("PatNum",patNum));
 			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.DeletePatient) { PathValues=SetupListCalls.Path("PatNum",patNum),IfMatch=apiResponse.ETag });
 		}
 
@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		private static JsonObject ToBody(Patient patient,string[] arrayColumns) {
-			ApiRowTable apiRowTable=PatientTables.Patient;
+			ApiRowTable apiRowTable=ApiRowTables.Get<Patient>();
 			JsonObject jsonObject=PatientCalls.ToBody(apiRowTable,patient,apiRowTable.Fields.Where(x => arrayColumns.Contains(x.Column.Name)));
 			if(jsonObject.ContainsKey(nameof(Patient.PatStatus))) {//A key that is not set takes the API's default, which null would refuse.
 				foreach(string column in jsonObject.Where(x => x.Value==null).Select(x => x.Key).ToList()) {

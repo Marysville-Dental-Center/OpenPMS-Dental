@@ -43,13 +43,6 @@ namespace OpenPmsApi.Tests {
 
 		#region The area
 		[TestMethod]
-		public void Tables_AgreeWithTheClasses() {
-			foreach(ApiRowTable apiRowTable in new[] { ProcedureTables.Procedure,ProcedureTables.Code,ProcedureTables.ProcCodeNote,ProcedureTables.CodeGroup }) {
-				Assert.AreEqual("",string.Join("\n",ApiRowTableTests.FindDisagreements(apiRowTable)),apiRowTable.TableName);
-			}
-		}
-
-		[TestMethod]
 		public void Area_ItsOperationsAreServed_OnlyWithItsFeature_AndItIsOff() {
 			SystemPart systemPart=new SystemPart { Name="core",Enabled=true };
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path=ProceduresArea.ResourcePath,Since="1.0",Operations=ApiRouting.GetOperationIds(ApiArea.Procedures).ToList() });
@@ -263,7 +256,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void DeleteAndInvalidate_NeedTheProcedureAsItIs() {
 			(B.Procedure _,B.Procedure procedureOld)=Open();
-			foreach(ApiOperation apiOperation in new[] { ApiOperations.DeleteProcedure,ProceduresArea.InvalidateProcedure }) {
+			foreach(ApiOperation apiOperation in new[] { ApiOperations.DeleteProcedure,ApiOperations.InvalidateProcedure }) {
 				_kit.Api.Serve(apiOperation,call => null,call => "/procedurelogs/"+call.Values[0]);
 			}
 			Assert.IsTrue(B.Procedures.DeleteProcedure(procedureOld,procedureOld).IsSuccess);

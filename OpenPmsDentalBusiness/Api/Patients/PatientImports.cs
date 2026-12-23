@@ -1,0 +1,164 @@
+// MA-ROUTE-ROWS (docs/specs/api-patients.md, 3.12, 3.13 and 7.1): what a filled sheet or eForm says of its patient in one save (importPatientForm), Database Maintenance's
+// checks that write patients (runPatientsMaintenanceCheck), and the line of a masked number that staff looked at (logPatientFieldView).
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.PatientsArea {
+	///<summary>Which way a form is imported, by the names of importPatientForm.</summary>
+	public enum PatientFormSource {
+		///<summary>Staff reviewed a sheet in the import window.</summary>
+		Sheet,
+		///<summary>Staff reviewed an eForm there.</summary>
+		EForm,
+		///<summary>An eForm's fields marked for it, when it is first saved.</summary>
+		EFormAuto,
+	}
+
+	///<summary>What an import takes over from a form. Insurance, the medical history and the mark on the form are saves of their own.</summary>
+	public sealed class PatientFormSave {
+		///<summary>What the window holds: an import whose answer never came is sent again with the same key by it.</summary>
+		public object Saved { get; }
+		public PatientFormSource Source { get; }
+		///<summary>The sheet's number, or the eForm's.</summary>
+		public long FormNum { get; }
+		public Patient Patient { get; }
+		public Patient PatientOld { get; }
+		///<summary>Its emergency contact alone is looked at; null for none.</summary>
+		public PatientNote? PatientNote { get; set; }
+		public PatientNote? PatientNoteOld { get; set; }
+		public bool IsAddressSameForFamily { get; set; }
+		///<summary>Name and value; an empty value removes the field.</summary>
+		public List<(string name,string value)> PatFields { get; set; }=new List<(string,string)>();
+		///<summary>The source the patient was referred from, 0 for none.</summary>
+		public long ReferralNum { get; set; }
+
+		public PatientFormSave(object saved,PatientFormSource patientFormSource,long formNum,Patient patient,Patient patientOld) {
+			Saved=saved;
+			Source=patientFormSource;
+			FormNum=formNum;
+			Patient=patient;
+			PatientOld=patientOld;
+		}
+	}
+
+	public static class PatientImports {
+		#region A filled form
+		private static readonly HashSet<string> _hashSetPatientColumns=new HashSet<string>(StringComparer.Ordinal) { nameof(Patient.LName),nameof(Patient.FName),
+			nameof(Patient.MiddleI),nameof(Patient.Preferred),nameof(Patient.Gender),nameof(Patient.Position),nameof(Patient.Birthdate),nameof(Patient.SSN),nameof(Patient.WkPhone),
+			nameof(Patient.WirelessPhone),nameof(Patient.Email),nameof(Patient.PreferContactMethod),nameof(Patient.PreferConfirmMethod),nameof(Patient.PreferRecallMethod),
+			nameof(Patient.StudentStatus),nameof(Patient.Address),nameof(Patient.Address2),nameof(Patient.City),nameof(Patient.State),nameof(Patient.Zip),nameof(Patient.HmPhone) };
+		private static readonly string[] _arrayNoteColumns=new[] { nameof(PatientNote.ICEName),nameof(PatientNote.ICEPhone) };
+
+		///<summary>Whether a field of the import window is saved, and logged, by importPatientForm. The patient fields' rows are the window's to know.</summary>
+		public static bool IsField(string fieldName) {
+			return _hashSetPatientColumns.Contains(fieldName) || _arrayNoteColumns.Contains(fieldName) || fieldName=="StateNoValidation" || fieldName=="referredFrom";
+		}
+
+		///<summary>Saves it, with its log lines. A field someone else changed since the window read the patient is refused with its name, as everywhere in the area; one
+		///that is stored already is no change. Returns null when the form says nothing new, and nothing is sent. Throws ApiException.</summary>
+		public static PatientFormImported? ImportForm(PatientFormSave patientFormSave) {
+			PatientCalls.IsRouted();//throws when the API cannot be used
+			JsonObject jsonObjectWanted=ToBody(patientFormSave,isCompared:false);
+			if(jsonObjectWanted.Count==2) {//its source and number alone
+				return null;
+			}
+			//Sent before without an answer: the same request goes again with its key, so a source is not attached twice.
+			ApiSession apiSession=SetupListCalls.GetSession();
+			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(patientFormSave.Saved);
+			string signature=jsonObjectWanted.ToJsonString();
+			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
+				JsonObject jsonObjectBody=ToBody(patientFormSave,isCompared:true);
+				if(jsonObjectBody.Count==2 && apiKeptSave==null) {
+					return null;//stored already
+				}
+				apiKeptSave=new ApiKeptSave(signature,"",jsonObjectBody,apiKeptSave?.IdempotencyKey);
+			}
+			PatientFormImported patientFormImported=ApiKeptSaves.Send<PatientFormImported>(apiSession,patientFormSave.Saved,apiKeptSave,
+				new ApiCall(ApiOperations.ImportPatientForm) { PathValues=SetupListCalls.Path("PatNum",patientFormSave.Patient.PatNum),Body=apiKeptSave.Body }).Value!;
+			apiSession.KeptSaves.Forget(patientFormSave.Saved);
+			return patientFormImported;
+		}
+
+		///<summary>isCompared: without the fields that are stored already, and refused when someone else changed one (each row is read).</summary>
+		private static JsonObject ToBody(PatientFormSave patientFormSave,bool isCompared) {
+			JsonObject jsonObjectBody=new JsonObject { ["Source"]=patientFormSave.Source.ToString(),
+				[patientFormSave.Source==PatientFormSource.Sheet ? "SheetNum" : "EFormNum"]=patientFormSave.FormNum };
+			AddRow(jsonObjectBody,"Patient",patientFormSave.Patient,patientFormSave.PatientOld,_hashSetPatientColumns,"patient",isCompared);
+			if(patientFormSave.PatientNote!=null && patientFormSave.PatientNoteOld!=null) {
+				AddRow(jsonObjectBody,"Note",patientFormSave.PatientNote,patientFormSave.PatientNoteOld,_arrayNoteColumns,"patient's note",isCompared);
+			}
+			if(patientFormSave.IsAddressSameForFamily) {
+				jsonObjectBody["IsAddressSameForFamily"]=true;
+			}
+			if(patientFormSave.PatFields.Count>0) {
+				jsonObjectBody["PatFields"]=new JsonArray(patientFormSave.PatFields.Select(x => (JsonNode?)new JsonObject { ["FieldName"]=x.name,["FieldValue"]=x.value }).ToArray());
+			}
+			if(patientFormSave.ReferralNum!=0) {
+				jsonObjectBody["ReferralNum"]=patientFormSave.ReferralNum;
+			}
+			return jsonObjectBody;
+		}
+
+		private static void AddRow(JsonObject jsonObjectBody,string name,TableBase row,TableBase rowOld,ICollection<string> collectionColumns,string what,bool isCompared) {
+			ApiRowTable apiRowTable=ApiRowTables.Get(row.GetType());
+			List<ApiRowField> listFields=PatientCalls.GetChanged(apiRowTable,row,rowOld);
+			string? columnNotTaken=listFields.Select(x => x.Column.Name).FirstOrDefault(x => !collectionColumns.Contains(x));
+			if(columnNotTaken!=null) {
+				throw new InvalidOperationException(apiRowTable.TableName+"."+columnNotTaken+" is not saved with a form.");
+			}
+			if(isCompared && listFields.Count>0) {
+				Dictionary<string,long> dictPath=SetupListCalls.Path(apiRowTable.Key,(long)apiRowTable.FieldKey.GetValue(row)!);
+				listFields=PatientCalls.GetToSend(apiRowTable,row,rowOld,listFields,PatientCalls.Read(apiRowTable.Get!,dictPath).Value!,apiRowTable.Get!.OperationId,what,
+					ApiOperations.ImportPatientForm);
+			}
+			if(listFields.Count>0) {
+				jsonObjectBody[name]=PatientCalls.ToBody(apiRowTable,row,listFields);
+			}
+		}
+		#endregion A filled form
+
+		#region A masked number shown
+		///<summary>Where a masked number is shown, by the names of logPatientFieldView.</summary>
+		public enum FieldViewPlace {
+			PatientEdit,
+			FamilyModule,
+			ChartModule,
+			PatientSelect,
+		}
+
+		///<summary>The Audit Trail's line when staff ask to see a masked Social Security number (else birth date). It is written before the number is shown: throws
+		///ApiException when it cannot be.</summary>
+		public static void LogFieldView(long patNum,bool isSsn,FieldViewPlace fieldViewPlace) {
+			PatientCalls.PostPat<ApiEmpty>(ApiOperations.LogPatientFieldView,patNum,new LogPatientFieldViewRequest { Field=isSsn ? "SSN" : "Birthdate",Place=fieldViewPlace.ToString() });
+		}
+		#endregion A masked number shown
+
+		#region Database maintenance
+		///<summary>Whether a check of Database Maintenance that writes patients goes to the API: its Fix, and a Breakdown that writes. Check and any other Breakdown only
+		///read, and stay the program's.</summary>
+		public static bool IsMaintenanceRouted(DbmMode dbmMode,bool isBreakdownWriting=false) {
+			return (dbmMode==DbmMode.Fix || (isBreakdownWriting && dbmMode==DbmMode.Breakdown)) && !PatientCalls.IsDirect();
+		}
+
+		///<summary>runPatientsMaintenanceCheck: the program's log text as the API answers it, or, when the API cannot run the check, a line naming it and the API's words
+		///(no patient data), as the claims' checks do (ClaimsMaintenanceRouted.RunFix).</summary>
+		public static string RunMaintenance(string checkName,DbmMode dbmMode,bool verbose) {
+			try {
+				PatientCalls.IsRouted();//throws when the API cannot be used
+				return PatientCalls.Post<PatientsMaintenanceCheckResult>(ApiOperations.RunPatientsMaintenanceCheck,
+					new RunPatientsMaintenanceCheckRequest { Check=checkName,Mode=dbmMode.ToString(),Verbose=verbose ? true : (bool?)null },timeout:PatientCalls.TimeoutMany).Log;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-ROWS: runPatientsMaintenanceCheck "+checkName+" ("+dbmMode.ToString()+") refused: "+ex.ToLogLine());
+				return checkName+": "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "+ex.Message+"\r\n";
+			}
+		}
+		#endregion Database maintenance
+	}
+}

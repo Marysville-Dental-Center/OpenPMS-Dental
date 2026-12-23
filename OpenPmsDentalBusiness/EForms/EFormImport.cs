@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Writes eForm answers into the patient record. The office reviews and imports most answers in FormSheetImport. Fields marked Auto Import
@@ -247,7 +249,6 @@ namespace OpenPmsDentalBusiness {
 		///entry while EFormImportAllergiesAsOther or EFormImportProblemsAsOther is off (ODOPTS). Those lines go in the form's EFormImport Audit Trail
 		///entry, apart from its count of changes, so a skipped entry is never dropped without a trace; the caller shows them to the user.</summary>
 		public static List<string> ImportAutoFields(EForm eForm,out List<string> listNotImported) {
-			using IDisposable keptDirect=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: importPatientForm is not specified yet
 			listNotImported=new List<string>();
 			List<string> listChangesAll=new List<string>();
 			List<EFormField> listEFormFields=GetAutoImportFields(eForm);
@@ -268,7 +269,12 @@ namespace OpenPmsDentalBusiness {
 				listChangesPatient.RemoveAll(x => x.StartsWith("Email changed from '",StringComparison.Ordinal));
 				listNotImported.Add(GetEmailNotImportedText());
 			}
-			if(listChangesPatient.Count>0) {
+			bool isRouted=!PatientCalls.IsDirect();
+			if(isRouted) {//MA-ROUTE-ROWS: with the referral source, in one save that writes its own lines
+				listChangesAll.AddRange(ImportPatientRouted(eForm,patient,patientOld,patientNote,patientNoteOld,listChangesPatient,
+					FindReferredFrom(patient.PatNum,listEFormFields.Find(x => x.DbLink=="referredFrom")?.ValueString),listNotImported));
+			}
+			else if(listChangesPatient.Count>0) {
 				Patients.Update(patient,patientOld);
 				PatientNotes.Update(patientNote,patientNoteOld,patient.Guarantor);
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesPatient));
@@ -285,7 +291,7 @@ namespace OpenPmsDentalBusiness {
 				listChangesAll.AddRange(listChangesProblems);
 			}
 			EFormField eFormFieldReferral=listEFormFields.Find(x => x.DbLink=="referredFrom");
-			if(eFormFieldReferral!=null) {
+			if(eFormFieldReferral!=null && !isRouted) {
 				string changeReferral=ImportReferredFrom(patient.PatNum,eFormFieldReferral.ValueString);
 				if(changeReferral!="") {
 					SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,patient.PatNum,changeReferral+" (auto import from "+strSource+")");
@@ -565,15 +571,8 @@ namespace OpenPmsDentalBusiness {
 		///exactly one visible referral has that name (first and last, ignoring case). Otherwise nothing changes and the office picks the referral
 		///in the import review, as before. Returns a line for the audit trail, or empty string.</summary>
 		private static string ImportReferredFrom(long patNum,string strReferral) {
-			if(string.IsNullOrWhiteSpace(strReferral)) {
-				return "";
-			}
-			if(Referrals.GetReferralForPat(patNum)!=null) {
-				return "";//the manual import doesn't change an existing referral source either
-			}
-			string strName=strReferral.Trim();
-			List<Referral> listReferrals=Referrals.GetWhere(x => !x.IsHidden && string.Equals(x.GetNameFL().Trim(),strName,StringComparison.OrdinalIgnoreCase));
-			if(listReferrals.Count!=1) {
+			Referral referral=FindReferredFrom(patNum,strReferral);
+			if(referral==null) {
 				return "";
 			}
 			RefAttach refAttach=new RefAttach();
@@ -581,9 +580,56 @@ namespace OpenPmsDentalBusiness {
 			refAttach.ItemOrder=1;
 			refAttach.PatNum=patNum;
 			refAttach.RefDate=DateTime.Today;
-			refAttach.ReferralNum=listReferrals[0].ReferralNum;
+			refAttach.ReferralNum=referral.ReferralNum;
 			RefAttaches.Insert(refAttach);
-			return "Referred From "+listReferrals[0].GetNameFL();
+			return GetReferredFromText(referral);
+		}
+
+		private static string GetReferredFromText(Referral referral) {
+			return "Referred From "+referral.GetNameFL();
+		}
+
+		///<summary>The one referral with the typed name, for a patient who has no referral source yet; else null.</summary>
+		private static Referral FindReferredFrom(long patNum,string strReferral) {
+			if(string.IsNullOrWhiteSpace(strReferral)) {
+				return null;
+			}
+			if(Referrals.GetReferralForPat(patNum)!=null) {
+				return null;//the manual import doesn't change an existing referral source either
+			}
+			string strName=strReferral.Trim();
+			List<Referral> listReferrals=Referrals.GetWhere(x => !x.IsHidden && string.Equals(x.GetNameFL().Trim(),strName,StringComparison.OrdinalIgnoreCase));
+			return listReferrals.Count==1 ? listReferrals[0] : null;
+		}
+
+		///<summary>MA-ROUTE-ROWS (docs/specs/api-patients.md, 7.1): the patient's part of an auto import through importPatientForm, which writes its Audit Trail lines. Returns
+		///the changes made. The form is saved already, so a refusal is no error of its save: it is one more line of what was not imported.</summary>
+		public static List<string> ImportPatientRouted(EForm eForm,Patient patient,Patient patientOld,PatientNote patientNote,PatientNote patientNoteOld,
+			List<string> listChangesPatient,Referral referral,List<string> listNotImported)
+		{
+			List<string> listChanges=new List<string>(listChangesPatient);
+			PatientFormSave patientFormSave=new PatientFormSave(eForm,PatientFormSource.EFormAuto,eForm.EFormNum,patient,patientOld) { PatientNote=patientNote,
+				PatientNoteOld=patientNoteOld,ReferralNum=referral?.ReferralNum??0 };
+			PatientFormImported patientFormImported;
+			try {
+				patientFormImported=PatientImports.ImportForm(patientFormSave);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-ROWS: an eForm's auto import was refused: "+ex.ToLogLine());
+				listNotImported.Add("Patient information not imported: "+ex.Message);
+				return new List<string>();
+			}
+			if(patientFormImported==null) {
+				return listChanges;//nothing new
+			}
+			if(patientFormImported.IsEmailLeftOut) {
+				listChanges.RemoveAll(x => x.StartsWith("Email changed from '",StringComparison.Ordinal));
+				listNotImported.Add(GetEmailNotImportedText());
+			}
+			if(patientFormImported.IsReferralAttached) {
+				listChanges.Add(GetReferredFromText(referral));
+			}
+			return listChanges;
 		}
 
 		///<summary>The master-list medication that a typed eForm medication name links to on import: an exact name match (ignoring case) among the

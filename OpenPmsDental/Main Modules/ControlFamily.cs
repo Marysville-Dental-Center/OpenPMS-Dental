@@ -241,31 +241,26 @@ namespace OpenPmsDental{
 			//Preference and permissions check has already happened by this point.
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick=gridPat.PointToRow(_pointLastClicked.Y);
+			if(!SetupListsL.TrySave(() => Patients.LogBirthdateView(_patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
+				return;//its line in the Audit Trail was not written: it stays masked
+			}
 			gridPat.BeginUpdate();
 			GridRow row=gridPat.ListGridRows[rowClick];
 			row.Cells[row.Cells.Count-1].Text=Patients.DOBFormatHelper(_patient.Birthdate,false);
 			gridPat.EndUpdate();
-			string logtext="Date of birth unmasked in Family Module";
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientDOBView,_patient.PatNum,logtext);
 		}
 
 		private void MenuItemUnmaskSSN_Click(object sender,EventArgs e) {
 			//Preference and permissions check has already happened by this point.
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick=gridPat.PointToRow(_pointLastClicked.Y);
+			if(!SetupListsL.TrySave(() => Patients.LogSsnView(_patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
+				return;//its line in the Audit Trail was not written: it stays masked
+			}
 			gridPat.BeginUpdate();
 			GridRow row=gridPat.ListGridRows[rowClick];
 			row.Cells[row.Cells.Count-1].Text=Patients.SSNFormatHelper(_patient.SSN,false);
 			gridPat.EndUpdate();
-			string logtext="";
-			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				logtext="Social Insurance Number";
-			}
-			else {
-				logtext="Social Security Number";
-			}
-			logtext+=" unmasked in Family Module";
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientSSNView,_patient.PatNum,logtext);
 		}
 		#endregion Methods - Event Handlers - GridPatient 
 

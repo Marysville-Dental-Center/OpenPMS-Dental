@@ -26,15 +26,11 @@ namespace OpenPmsApi.Tests {
 		///<summary>The procedures of which the program was told that they are complete now (Materials used, the attachments prompt).</summary>
 		public List<long> ListProcNumsCompleted { get; }=new List<long>();
 
-		private readonly bool _isPrefsFilled;
+		private readonly PrefsFilled _prefsFilled=new PrefsFilled();
 
 		public ProceduresApiKit() {
-			if(B.Prefs.DictIsNull()) {//no database, and a new Procedure asks for DxIcdVersion
-				_isPrefsFilled=true;
-				B.Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(Enum.GetNames(typeof(B.PrefName)).Select(x => new B.Pref { PrefName=x,ValueString="0" }).ToList()));
-			}
 			Server=ApiTestKit.StartServer();
-			Rows=new FakeRowsApi(ProcedureTables.Code,ProcedureTables.ProcCodeNote,ProcedureTables.CodeGroup);
+			Rows=new FakeRowsApi(ApiRowTables.Get<B.ProcedureCode>(),ApiRowTables.Get<B.ProcCodeNote>(),ApiRowTables.Get<B.CodeGroup>());
 			Api=new FakeSetupListsApi();
 			Server.Rows=Rows;
 			Server.SetupLists=Api;
@@ -55,9 +51,7 @@ namespace OpenPmsApi.Tests {
 			ProcedureNotesApi.FuncReadNewestOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRows.FuncGetSessionOverride=null;
-			if(_isPrefsFilled) {
-				B.Prefs.ClearCache();
-			}
+			_prefsFilled.Dispose();
 			_transport.Dispose();
 			Server.Dispose();
 		}
@@ -79,7 +73,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>The procedure as it is stored.</summary>
 		public void Store(B.Procedure procedure) {
-			Api.Documents[PathOf(procedure.ProcNum)]=ApiRowValues.ToJson(ProcedureTables.Procedure,procedure);
+			Api.Documents[PathOf(procedure.ProcNum)]=ApiRowValues.ToJson(ApiRowTables.Get<B.Procedure>(),procedure);
 		}
 
 		///<summary>Someone else's change of one column.</summary>
@@ -110,7 +104,7 @@ namespace OpenPmsApi.Tests {
 				action?.Invoke(call);
 				JsonArray jsonArray=new JsonArray();
 				foreach(JsonNode? jsonNodeEntry in call.Body["Entries"]!.AsArray()) {
-					JsonObject jsonObject=ApiRowValues.ToJson(ProcedureTables.Procedure,new B.Procedure());
+					JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<B.Procedure>(),new B.Procedure());
 					foreach(KeyValuePair<string,JsonNode?> keyValuePair in jsonNodeEntry!.AsObject().Where(x => jsonObject.ContainsKey(x.Key))) {
 						jsonObject[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
 					}

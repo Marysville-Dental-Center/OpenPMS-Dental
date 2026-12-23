@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
 using static OpenPmsApi.Tests.ProceduresApiKit;
 
@@ -216,8 +217,8 @@ namespace OpenPmsApi.Tests {
 			_kit.TakeRequests();
 			Assert.IsTrue(B.ProcedureCodes.Update(procedureCode,procedureCodeOld));
 			_kit.AssertRequests("GET /procedurecodes/"+codeNum,"PUT /procedurecodes/"+codeNum);
-			Assert.AreEqual("Example changed",(string?)_kit.Rows.Get(ProcedureTables.Code,codeNum)!["Descript"]);
-			Assert.AreEqual("Z0001",(string?)_kit.Rows.Get(ProcedureTables.Code,codeNum)!["ProcCode"]);
+			Assert.AreEqual("Example changed",(string?)_kit.Rows.Get(ApiRowTables.Get<B.ProcedureCode>(),codeNum)!["Descript"]);
+			Assert.AreEqual("Z0001",(string?)_kit.Rows.Get(ApiRowTables.Get<B.ProcedureCode>(),codeNum)!["ProcCode"]);
 			procedureCodeOld=procedureCode.Copy();
 			Assert.IsFalse(B.ProcedureCodes.Update(procedureCode,procedureCodeOld));
 			_kit.AssertRequests();
@@ -227,14 +228,14 @@ namespace OpenPmsApi.Tests {
 		public void ProviderNotes_AndCodeGroups_AreRowsAndAList() {
 			B.ProcCodeNote procCodeNote=new B.ProcCodeNote { CodeNum=31,ProvNum=2,Note="Words.",ProcTime="/X/",ProcStatus=B.ProcStat.C };
 			long procCodeNoteNum=B.ProcCodeNotes.Insert(procCodeNote);
-			Assert.AreEqual("Words.",(string?)_kit.Rows.Get(ProcedureTables.ProcCodeNote,procCodeNoteNum)!["Note"]);
+			Assert.AreEqual("Words.",(string?)_kit.Rows.Get(ApiRowTables.Get<B.ProcCodeNote>(),procCodeNoteNum)!["Note"]);
 			B.ProcCodeNotes.Delete(procCodeNoteNum);
-			Assert.IsNull(_kit.Rows.Get(ProcedureTables.ProcCodeNote,procCodeNoteNum));
+			Assert.IsNull(_kit.Rows.Get(ApiRowTables.Get<B.ProcCodeNote>(),procCodeNoteNum));
 			List<B.CodeGroup> listCodeGroupsOld=new List<B.CodeGroup>();
 			List<B.CodeGroup> listCodeGroups=new List<B.CodeGroup> { new B.CodeGroup { GroupName="Exams",ProcCodes="Z0001",ItemOrder=0 },
 				new B.CodeGroup { GroupName="Films",ProcCodes="Z0002",ItemOrder=1 } };
 			Assert.IsTrue(B.CodeGroups.Sync(listCodeGroups,listCodeGroupsOld));
-			CollectionAssert.AreEqual(new[] { "Exams","Films" },_kit.Rows.GetAll(ProcedureTables.CodeGroup).Select(x => (string?)x["GroupName"]).ToArray());
+			CollectionAssert.AreEqual(new[] { "Exams","Films" },_kit.Rows.GetAll(ApiRowTables.Get<B.CodeGroup>()).Select(x => (string?)x["GroupName"]).ToArray());
 		}
 
 		[TestMethod]
@@ -279,6 +280,12 @@ namespace OpenPmsApi.Tests {
 			AssertJson("[{'CodeNum':31,'Descript':'Newer words'}]",body["Changes"]);
 			Assert.AreEqual("Cdt",(string?)body["Source"]);
 			_kit.AssertRequests("POST /procedurecodes/ApplyImport","POST /procedurecodes/ApplyImport");
+			//Procedure Code Tools' own list, and one the program exported.
+			ProcedureCodesApi.ApplyImport(new List<B.ProcedureCode> { new B.ProcedureCode { ProcCode="N0001",Descript="Example",ProcTime="/X/",ProcCatDescript="Never Used" } },isNCodes:true);
+			body=_kit.GetBody();
+			Assert.AreEqual("NCodes Never Used",(string?)body["Source"]+" "+(string?)body["Adds"]![0]!["CategoryName"]);
+			ProcedureCodesApi.ApplyImport(new List<B.ProcedureCode> { new B.ProcedureCode { ProcCode="Z0009",Descript="Example",ProcTime="/X/" } });
+			Assert.AreEqual("Xml",(string?)_kit.GetBody()["Source"]);
 			//A refusal that names no row is the whole import's.
 			_kit.Api.RefusalNext=Refused(403,"forbidden","Not authorized.");
 			Assert.ThrowsExactly<ApiForbiddenException>(() => ProcedureCodesApi.ApplyImport(procCodeImportPlan));

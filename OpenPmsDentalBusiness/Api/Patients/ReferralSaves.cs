@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>Adds a referral source with its clinics, and gives it the commlogs made while its window was open. funcAskDuplicate is asked when one of that name was
 		///added since the window asked; false adds nothing (ApiConfirmDeclinedException).</summary>
 		public static void Insert(Referral referral,List<long> listClinicNums,List<long> listCommlogNums,bool isDuplicateOk,Func<bool> funcAskDuplicate) {
-			ApiRowTable apiRowTable=PatientTables.Referral;
+			ApiRowTable apiRowTable=ApiRowTables.Get<Referral>();
 			ApiSession apiSession=SetupListCalls.GetSession();
 			while(true) {
 				JsonObject jsonObjectBody=PatientCalls.ToBody(apiRowTable,referral,apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create)));
@@ -48,7 +48,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>Saves the columns that differ, and the clinics when listClinicNums is not null and differs from those loaded.</summary>
 		public static void Update(Referral referral,Referral referralOld,List<long>? listClinicNums,List<long>? listClinicNumsOld) {
 			bool isClinicsChanged=listClinicNums!=null && !listClinicNums.ToHashSet().SetEquals(listClinicNumsOld??new List<long>());
-			PatientCalls.SaveChanged(PatientTables.Referral,referral,PatientCalls.GetChanged(PatientTables.Referral,referral,referralOld),referralOld,"referral",
+			PatientCalls.SaveChanged(ApiRowTables.Get<Referral>(),referral,PatientCalls.GetChanged(ApiRowTables.Get<Referral>(),referral,referralOld),referralOld,"referral",
 				isClinicsChanged ? new JsonObject { ["ClinicNums"]=ToJson(listClinicNums!) } : null,isExtraAChange:isClinicsChanged);
 		}
 
@@ -84,7 +84,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>The changed columns: the program's list of employers has only their names.</summary>
 		public static void UpdateEmployer(Employer employer,Employer employerOld) {
-			PatientCalls.SaveChanged(PatientTables.Employer,employer,PatientCalls.GetChanged(PatientTables.Employer,employer,employerOld),employerOld,"employer");
+			PatientCalls.SaveChanged(ApiRowTables.Get<Employer>(),employer,PatientCalls.GetChanged(ApiRowTables.Get<Employer>(),employer,employerOld),employerOld,"employer");
 		}
 
 		///<summary>The first stays.</summary>
@@ -99,7 +99,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			Popup popupSent=popup.Copy();
 			popupSent.UserNum=popupOld.UserNum;//the API's own
 			popupSent.DateTimeEntry=popupOld.DateTimeEntry;
-			PatientCalls.SaveChanged(PatientTables.Popup,popupSent,PatientCalls.GetChanged(PatientTables.Popup,popupSent,popupOld),popupOld,"popup");
+			PatientCalls.SaveChanged(ApiRowTables.Get<Popup>(),popupSent,PatientCalls.GetChanged(ApiRowTables.Get<Popup>(),popupSent,popupOld),popupOld,"popup");
 		}
 
 		///<summary>Makes the row of a patient who has none.</summary>

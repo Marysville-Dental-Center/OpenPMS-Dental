@@ -123,7 +123,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			foreach(ProcNoteSignResult signResult in listResults) {
 				JsonObject jsonObjectKey;
 				try {
-					jsonObjectKey=ProcedureCalls.Send<JsonObject>(new ApiCall(ProceduresArea.GetProcedureNoteSignatureKey) {
+					jsonObjectKey=ProcedureCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetProcedureNoteSignatureKey) {
 						PathValues=ProcedureCalls.Path("ProcNum",signResult.ProcNum),
 						Query=box==1 ? null : new[] { new KeyValuePair<string,string>("Box",ProcedureCalls.ToText(box)) } }).Value!;
 				}

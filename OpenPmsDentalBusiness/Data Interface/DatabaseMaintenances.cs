@@ -10,6 +10,7 @@ using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using DataConnectionBase;
 using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.FileIO;
@@ -1640,6 +1641,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				string logRouted=PatientImports.RunMaintenance(nameof(BillingTypesInvalid),dbmMode,verbose);
+				Prefs.RefreshCache();//it may have set the default billing type
+				return logRouted;
+			}
 			string command="SELECT ValueString FROM preference WHERE PrefName='PracticeDefaultBillType'";
 			int billingType=PIn.Int(Db.GetScalar(command));
 			command="SELECT COUNT(*) FROM definition WHERE Category=4 AND definition.DefNum="+billingType;
@@ -2369,6 +2375,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
 				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimPaymentCheckAmt),verbose);
+			}
+			if(dbmMode==DbmMode.Breakdown && PatientImports.IsMaintenanceRouted(dbmMode,isBreakdownWriting:true)) {//MA-ROUTE-ROWS: it makes a patient who is missing
+				return PatientImports.RunMaintenance(nameof(ClaimPaymentCheckAmt),dbmMode,verbose);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
@@ -5561,6 +5570,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(InsSubInvalidSubscriber),dbmMode,verbose);
+			}
 			string command=@"SELECT inssub.Subscriber
 				FROM inssub 
 				INNER JOIN patient ON patient.PatNum=inssub.Subscriber
@@ -6411,6 +6423,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatFieldsDeleteDuplicates),dbmMode,verbose);
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
@@ -6483,6 +6498,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatientBadGuarantor),dbmMode,verbose);
+			}
 			string command=$"SELECT p.PatNum,p.Guarantor FROM patient p LEFT JOIN patient p2 ON p.Guarantor=p2.PatNum WHERE (p2.PatNum IS NULL) OR (p.Guarantor != p.PatNum AND p.patstatus={POut.Enum(PatientStatus.Deleted)})";
 			DataTable table=Db.GetTable(command);
 			string log="";
@@ -6520,6 +6538,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PatientBadGuarantorWithAnotherGuarantor(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatientBadGuarantorWithAnotherGuarantor),dbmMode,verbose);
 			}
 			string command="SELECT p.PatNum,p2.Guarantor FROM patient p LEFT JOIN patient p2 ON p.Guarantor=p2.PatNum WHERE p2.PatNum!=p2.Guarantor";
 			DataTable table=Db.GetTable(command);
@@ -6559,6 +6580,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatientDeletedWithClinicNumSet),dbmMode,verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -6595,6 +6619,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PatientInvalidGradeLevel(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatientInvalidGradeLevel),dbmMode,verbose);
 			}
 			string log="";
 			string command;
@@ -6637,6 +6664,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PatientInvalidSuperFamilyHead(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatientInvalidSuperFamilyHead),dbmMode,verbose);
 			}
 			string log="";
 			string command="SELECT p1.PatNum, p2.PatNum AS OldHead, IF(p2.SuperFamily=0,p2.Guarantor,p2.SuperFamily) AS NewHead "
@@ -6831,6 +6861,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatientPriProvMissing),dbmMode,verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -6875,6 +6908,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PatientUnDeleteWithBalance(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatientUnDeleteWithBalance),dbmMode,verbose);
 			}
 			string command="SELECT PatNum FROM patient "
 				+"WHERE PatStatus=4 "
@@ -7910,6 +7946,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PhoneNumbersWithEmptyDigits(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PhoneNumbersWithEmptyDigits),dbmMode,verbose);
 			}
 			string log="";
 			string command;
@@ -9920,6 +9959,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(RefAttachDeleteWithInvalidReferral),dbmMode,verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -9946,6 +9988,9 @@ namespace OpenPmsDentalBusiness {
 		public static string RefAttachesWithDuplicateOrder(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(PatientImports.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(RefAttachesWithDuplicateOrder),dbmMode,verbose);
 			}
 			string log="";
 			string command;
@@ -11242,6 +11287,9 @@ HAVING cnt>1";
 		public static string PatientMissing() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
+			}
+			if(PatientImports.IsMaintenanceRouted(DbmMode.Fix)) {//MA-ROUTE-ROWS: through runPatientsMaintenanceCheck
+				return PatientImports.RunMaintenance(nameof(PatientMissing),DbmMode.Fix,verbose:false);
 			}
 			List<PatientMissingTableHelper> listPatientMissingTableHelpers=new List<PatientMissingTableHelper>();
 			listPatientMissingTableHelpers.Add(new PatientMissingTableHelper("appointment","PatNum"));

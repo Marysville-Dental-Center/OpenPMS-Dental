@@ -109,13 +109,20 @@ class RowTablesTests(unittest.TestCase):
         bundle = make_bundle(lists=False)
         bundle["components"]["schemas"]["ColorListCreate"] = {"type": "object", "properties": {"Name": {"type": "string"}, "Splits": {"type": "array"}}}
         self.assert_stops("Splits", lambda: describe(bundle))
+        #What a save does beside the row is said in the list: nothing of the adapter sends it, and the table is described.
+        table = describe(bundle, "ColorList\nColorList+Splits saved by an operation of its own").tables[0]
+        self.assertEqual([c[0] for c in table["columns"]], ["ColorListNum", "Name", "ItemOrder"])
+        self.assertEqual(table["not_served"], {})
+        self.assert_stops("ColorList+Gone", lambda: describe(bundle, "ColorList\nColorList+Splits x\nColorList+Gone x"))
+        self.assert_stops("ColorList+Name", lambda: describe(bundle, "ColorList\nColorList+Splits x\nColorList+Name x"))
         bundle = make_bundle(lists=False)
         del bundle["paths"]["/colorlists"]
         bundle["paths"]["/colorlists/{ColorListNum}"] = {"get": operation("getColorList", ref("ColorList"))}
         self.assert_stops("no plain save", lambda: describe(bundle))
 
     def test_the_list(self):
-        self.assertEqual(gen.parse_rows("# x\nDef\nDef.Old no longer used # why\n"), {"Def": {"Old": "no longer used"}})
+        self.assertEqual(gen.parse_rows("# x\nDef\nDef.Old no longer used # why\nDef+Confirm asked first\n"),
+                         {"Def": {"Old": "no longer used", "+Confirm": "asked first"}})
         for text, words in (("Def\nDef\n", "twice"), ("Def.Old gone\n", "not named above"), ("Def\nDef.Old\n", "line 2"), ("Def x\n", "line 1")):
             self.assert_stops(words, lambda: gen.parse_rows(text))
         self.assert_stops("is served", lambda: describe(make_bundle(), "ColorList\nColorList.Name not served"))

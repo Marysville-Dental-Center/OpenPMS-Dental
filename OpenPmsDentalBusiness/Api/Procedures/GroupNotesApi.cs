@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.Procs {
 	///<summary>What the Group Note window saves. Null: not changed.</summary>
@@ -77,9 +78,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>Deletes the group note with its links, or invalidates a locked one.</summary>
 		public static void Delete(long procNum,bool isInvalidating) {
 			Dictionary<string,long> dictPath=ProcedureCalls.Path("ProcNum",procNum);
-			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Send<JsonObject>(new ApiCall(ProcedureTables.Procedure.Get!) { PathValues=dictPath });
+			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Send<JsonObject>(new ApiCall(ApiRowTables.Get<Procedure>().Get!) { PathValues=dictPath });
 			if(apiResponse.ETag=="") {
-				throw Rows.ApiRowValues.MakeInvalidAnswer(ProcedureTables.Procedure.Get!.OperationId,"its ETag");
+				throw ApiRowValues.MakeInvalidAnswer(ApiRowTables.Get<Procedure>().Get!.OperationId,"its ETag");
 			}
 			ProcedureCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteProcedureGroupNote) { PathValues=dictPath,IfMatch=apiResponse.ETag,
 				Query=isInvalidating ? new[] { new KeyValuePair<string,string>("Invalidate","true") } : null });

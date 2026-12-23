@@ -87,7 +87,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		public static ApiRowAdapter<T> Rows<T>() where T:TableBase {
-			return new ApiRowAdapter<T>(PatientTables.Get(typeof(T)),SetupListCalls.GetSession);
+			return new ApiRowAdapter<T>(ApiRowTables.Get<T>(),SetupListCalls.GetSession);
 		}
 
 		///<summary>What a list operation of a patient's rows answers (at most a page of them), for a row the program knows only by its patient.</summary>
@@ -97,7 +97,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			if(!(jsonObject["Items"] is JsonArray jsonArray)) {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Items");
 			}
-			return jsonArray.Select(x => (T)ApiRowValues.FromJson(PatientTables.Get(typeof(T)),x!.AsObject(),apiOperation.OperationId)).ToList();
+			return jsonArray.Select(x => (T)ApiRowValues.FromJson(ApiRowTables.Get<T>(),x!.AsObject(),apiOperation.OperationId)).ToList();
 		}
 		#endregion One request
 

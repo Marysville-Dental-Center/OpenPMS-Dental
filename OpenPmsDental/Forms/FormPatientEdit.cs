@@ -2481,17 +2481,11 @@ End of Checklist================================================================
 				//SSN text field has changed since the form was loaded, just return.
 				return;
 			}
+			if(!SetupListsL.TrySave(() => Patients.LogSsnView(Patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
+				return;//its line in the Audit Trail was not written: it stays masked
+			}
 			textSSN.Text=Patients.SSNFormatHelper(_patientOld.SSN,false);
 			textSSN.ReadOnly=false;
-			string logtext="";
-			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				logtext="Social Insurance Number";
-			}
-			else {
-				logtext="Social Security Number";
-			}
-			logtext+=" unmasked in Patient Edit";
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientSSNView,Patient.PatNum,logtext);
 		}
 
 		private void butViewBirthdate_Click(object sender,EventArgs e) {
@@ -2500,9 +2494,10 @@ End of Checklist================================================================
 				//Birthdate text field has changed since form was loaded and would be "unmasked" already. return.
 				return;
 			}
+			if(!SetupListsL.TrySave(() => Patients.LogBirthdateView(Patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
+				return;//its line in the Audit Trail was not written: it stays masked
+			}
 			odDatePickerBirthDate.SetDateTime(_patientOld.Birthdate);
-			string logtext="Date of birth unmasked in Patient Edit";
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientDOBView,Patient.PatNum,logtext);
 			textBirthdateMask.Visible=false;
 			odDatePickerBirthDate.ReadOnly=false;
 			odDatePickerBirthDate.Visible=true;

@@ -28,7 +28,7 @@ namespace OpenPmsApi.Tests {
 
 		public PatientsKit() {
 			Server=ApiTestKit.StartServer();
-			Rows=new FakeRowsApi(PatientTables.All.ToArray());
+			Rows=new FakeRowsApi(PatientOperations.Tables.ToArray());
 			Lists=new FakeSetupListsApi();
 			Server.Rows=Rows;
 			Server.SetupLists=Lists;
@@ -93,7 +93,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>A patient as the database gives one: no text is null.</summary>
 		public static Patient MakePatient(long patNum=10) {
-			Patient patient=(Patient)ApiRowValues.FromJson(PatientTables.Patient,ApiRowValues.ToJson(PatientTables.Patient,new Patient { PatNum=Math.Max(patNum,1),LName="Example",FName="Ann",
+			Patient patient=(Patient)ApiRowValues.FromJson(ApiRowTables.Get<Patient>(),ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),new Patient { PatNum=Math.Max(patNum,1),LName="Example",FName="Ann",
 				Birthdate=new DateTime(1990,2,3),SSN="000000000",Guarantor=patNum,PriProv=4,BillingType=40,HmPhone="(555)555-0101",Email="ann@example.com",Address="1 Test St",City="Sampletown",
 				PatStatus=PatientStatus.Patient }),"test");
 			patient.PatNum=patNum;
@@ -103,7 +103,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public static JsonObject ToJson(Patient patient) {
-			return ApiRowValues.ToJson(PatientTables.Patient,patient);
+			return ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),patient);
 		}
 	}
 
@@ -118,7 +118,7 @@ namespace OpenPmsApi.Tests {
 			_kit=new PatientsKit();
 			_patient=PatientsKit.MakePatient();
 			_patientOld=_patient.Copy();
-			_kit.AddDocument(PatientTables.Patient,ApiOperations.UpdatePatient,_patient,"SameForFamily");
+			_kit.AddDocument(ApiRowTables.Get<Patient>(),ApiOperations.UpdatePatient,_patient,"SameForFamily");
 		}
 
 		[TestCleanup]
@@ -137,11 +137,6 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AllItemsAreUnique(listOperationIds);
 			CollectionAssert.IsSubsetOf(new[] { "savePatientEdit","updatePatient","updatePatientNote","movePatient","addFamily","createReferral","updatePopup","deleteFormPat" },
 				listOperationIds);
-		}
-
-		[TestMethod]
-		public void EveryTable_ClassAndSpecification_Agree() {
-			Assert.AreEqual("",string.Join(Environment.NewLine,PatientTables.All.SelectMany(ApiRowTableTests.FindDisagreements)));
 		}
 
 		[TestMethod]
@@ -267,7 +262,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Note_OnlyWhatDiffers_LineEndsAreNoChange_AndTheFamilysNoteByItsOwnCall() {
 			PatientNote patientNoteOld=new PatientNote { PatNum=10,FamFinancial="Pays monthly.",Medical="One\r\ntwo",Service="",MedicalComp="",Treatment="",ICEName="",ICEPhone="",ApptPhone="" };
-			_kit.AddDocument(PatientTables.PatientNote,ApiOperations.UpdatePatientNote,patientNoteOld);
+			_kit.AddDocument(ApiRowTables.Get<PatientNote>(),ApiOperations.UpdatePatientNote,patientNoteOld);
 			JsonObject stored=_kit.Lists.Documents["/patientnotes/10"];
 			PatientNote patientNote=patientNoteOld.Copy();
 			patientNote.Medical="One\ntwo";
@@ -362,6 +357,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(51,PatientSaves.CreateFromEForm(patient).PatNum);
 			Assert.AreEqual("{\"Birthdate\":\"1960-01-02\",\"City\":\"Sampletown\",\"DuplicateOk\":true,\"FName\":\"Bea\",\"Gender\":\"Unknown\",\"Guarantor\":10,\"LName\":\"Example\","
 				+"\"PatStatus\":\"NonPatient\",\"PriProv\":4,\"Source\":\"EForm\"}",Sorted(listBodies.Single()));
+			PatientSaves.CreateFromEForm(patient.Copy(),31);//a form that is saved: its log line names it
+			Assert.AreEqual("31",listBodies[1]["EFormNum"]!.ToJsonString());
 		}
 
 		private static string Sorted(JsonObject jsonObject) {
@@ -374,7 +371,7 @@ namespace OpenPmsApi.Tests {
 		public void Restrictions_Races_AndEhrDetails() {
 			string LIST="/patrestrictions";
 			_kit.Lists.Documents[LIST]=new JsonObject { ["Items"]=new JsonArray() };
-			_kit.Serve(PatientTables.PatRestriction.Create!,new JsonObject { ["PatRestrictionNum"]=61,["PatNum"]=10,["PatRestrictType"]="ApptSchedule" });
+			_kit.Serve(ApiRowTables.Get<PatRestriction>().Create!,new JsonObject { ["PatRestrictionNum"]=61,["PatNum"]=10,["PatRestrictType"]="ApptSchedule" });
 			Assert.AreEqual(61,PatRestrictions.Upsert(10,PatRestrict.ApptSchedule));
 			Assert.AreEqual("{\"PatNum\":10,\"PatRestrictType\":\"ApptSchedule\"}",_kit.GetBody().ToJsonString());
 			_kit.AssertRequests("GET /patrestrictions?PatNum=10","POST /patrestrictions");
@@ -382,7 +379,7 @@ namespace OpenPmsApi.Tests {
 			_kit.Lists.Documents[LIST]=new JsonObject { ["Items"]=new JsonArray(restriction.DeepClone()) };
 			_kit.Lists.Documents[LIST+"/61"]=restriction;
 			Assert.AreEqual(61,PatRestrictions.Upsert(10,PatRestrict.ApptSchedule),"One is there.");
-			_kit.Lists.Serve(PatientTables.PatRestriction.Delete!,call => null,call => LIST+"/61");
+			_kit.Lists.Serve(ApiRowTables.Get<PatRestriction>().Delete!,call => null,call => LIST+"/61");
 			_kit.TakeRequests();
 			PatRestrictions.RemovePatRestriction(10,PatRestrict.ApptSchedule);
 			_kit.AssertRequests("GET /patrestrictions?PatNum=10","GET /patrestrictions/61","DELETE /patrestrictions/61");
@@ -394,7 +391,7 @@ namespace OpenPmsApi.Tests {
 			PatientRaces.Reconcile(10,new List<PatientRace> { new PatientRace(10,"2106-3"),new PatientRace(10,"2106-3") });
 			Assert.AreEqual("{\"CdcrecCodes\":[\"2106-3\"],\"PatNum\":10}",_kit.GetBody().ToJsonString());
 			EhrPatient ehrPatientOld=new EhrPatient { PatNum=10,MedicaidState="WA" };
-			_kit.AddDocument(PatientTables.EhrPatient,ApiOperations.UpdateEhrPatient,ehrPatientOld);
+			_kit.AddDocument(ApiRowTables.Get<EhrPatient>(),ApiOperations.UpdateEhrPatient,ehrPatientOld);
 			EhrPatient ehrPatient=ehrPatientOld.Clone();
 			ehrPatient.VacShareOk=YN.Yes;
 			_kit.TakeRequests();

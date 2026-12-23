@@ -68,11 +68,20 @@ namespace OpenPmsDental {
 		///<summary>Writes the patient field rows marked for import. The import value may have been edited in the grid, so it is converted again; a
 		///value that can't be stored is skipped and listed. Each change gets a PatientFieldEdit Audit Trail entry.</summary>
 		private void ImportPatFieldRows() {
-			if(EFormCur==null || _dictPatFieldImports.Count==0) {
-				return;
+			List<EFormPatFieldImport> listImports=GetPatFieldImports(out List<string> listErrors);
+			if(listImports.Count>0) {
+				EFormPatFields.Import(_patient.PatNum,listImports,"eForm #"+EFormCur.EFormNum+" ("+EFormCur.Description+")");
 			}
+			ShowPatFieldErrors(listErrors);
+		}
+
+		///<summary>The patient field rows marked for import, with the value each stores.</summary>
+		private List<EFormPatFieldImport> GetPatFieldImports(out List<string> listErrors) {
 			List<EFormPatFieldImport> listImports=new List<EFormPatFieldImport>();
-			List<string> listErrors=new List<string>();
+			listErrors=new List<string>();
+			if(EFormCur==null || _dictPatFieldImports.Count==0) {
+				return listImports;
+			}
 			List<PatFieldPickItem> listPatFieldPickItems=PatFieldPickItems.GetDeepCopy();
 			List<ImportRow> listImportRows=_listImportRows.FindAll(x => x.DoImport && !x.IsSectionHeader && x.FieldName!=null
 				&& _dictPatFieldImports.ContainsKey(x.FieldName));
@@ -92,7 +101,10 @@ namespace OpenPmsDental {
 				eFormPatFieldImport.Error="";
 				listImports.Add(eFormPatFieldImport);
 			}
-			EFormPatFields.Import(_patient.PatNum,listImports,"eForm #"+EFormCur.EFormNum+" ("+EFormCur.Description+")");
+			return listImports;
+		}
+
+		private void ShowPatFieldErrors(List<string> listErrors) {
 			if(listErrors.Count>0) {
 				MsgBox.Show(Lan.g(this,"These patient fields were not imported:")+"\r\n"+string.Join("\r\n",listErrors));
 			}

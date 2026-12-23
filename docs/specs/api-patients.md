@@ -557,7 +557,7 @@ then the members through the API and the insurance after it (section 8).
 `movePatientsToClinic`, `reassignPrimaryProviders`, `reformatPhoneNumbers`, `rebuildPatientPhoneIndex`) are calls that answer when they are done, not jobs with progress, so the program sends one for each
 provider or clinic; `setPatientStatuses` changes one patient after the other and answers those refused, with a code; `addToSuperFamily` and `movePatient` add no insurance; `updatePopup` has no
 `KeepEntryDate`; `reassignPrimaryProviders` takes no list of patients; `setOrthoChartLock` knows `User`, `Free`, `SameUserTakeover` and `LocalSwitch`; `setPatientTextingOk` is `updatePatient` with `TxtMsgOk`;
-`importPatientForm`, `importHl7Patient`, `runPatientsMaintenanceCheck` and `logPatientFieldView` are to come, and an 834 file will use `updatePatient` or the new patient's operations.
+`importPatientForm`, `importHl7Patient`, `runPatientsMaintenanceCheck` and `logPatientFieldView` came with `682c7be` (7.1), as did `updatePatient`'s `Source` `Ins834` and `WhenEmailTaken` for an 834 file.
 
 S served, N specified but not served, X missing. "Change" says what the specification or the service must change; **the program is right** unless a bug of section 9 is named.
 
@@ -684,7 +684,7 @@ Built as below, with these differences ([port note](../port-notes/MA-ROUTE-PAT.m
 - **Edit Patient reads `getPatientEdit` when it saves, not when it opens.** The window reads the database itself for now, so its own old rows say what it loaded: each part it changed is compared with what the API has, a part changed
   elsewhere is refused with the field's name, and any other change elsewhere is kept. Opening the window never waits for the API.
 - `Patients.Update` and `PatientNotes.Update` do the same: only the changed columns are compared and sent.
-- The tables are described in `Api/Patients/PatientTables.cs` until `rows.txt` has them; the namespace is `OpenPmsDentalBusiness.Api.PatientsArea`, since `Patients` is a class.
+- The tables are described with the others, in `Generated/ApiRowTables.g.cs`; the namespace is `OpenPmsDentalBusiness.Api.PatientsArea`, since `Patients` is a class.
 - An import without an operation runs inside `PatientCalls.KeepDirect`, which must be gone before the area is switched on.
 
 - **Area**: `ApiArea.Patients`, outside `AreasInThisBuild` until every operation the program calls is served.
@@ -721,6 +721,19 @@ Built as below, with these differences ([port note](../port-notes/MA-ROUTE-PAT.m
 - **Raw SQL of these tables outside their classes:** `DI/Counties.cs:77`, `DI/Defs.cs:618`, `DI/Procedures.cs:1797,1802,2185`, `B/Db Multi Table/Ledgers.cs:108,125`,
   `DI/DatabaseMaintenances.cs` (3.13), `DI/Employers.cs:293` (`patient`), `DI/Patients.cs` (`patientnote`, `carrier`).
 - **The plug-in example** (`PluginExample/FormPatientEditP.cs:27`) calls `Patients.Update`; it follows the routing.
+
+### 7.1 Imports, maintenance and masked numbers (MA-ROUTE-ROWS, 2026-12-23)
+
+Built against `682c7be`, in `Api/Patients/PatientImports.cs`, switched off with the area.
+
+- **A filled form** (`importPatientForm`). The import window sends one save for the patient, the patient fields, the referral source, the address of the family and the emergency contact, after the insurance and the pending insurance and before the
+  vital signs and the medical history. The patient is read just before: a field someone else changed since the window opened is refused with its name, one that is stored already is not sent. A medical history sheet sends its emergency contact alone,
+  before anything else is written. The operation writes the line of these fields; the window's own line has the rest. The mark that the form was imported stays the window's.
+- **Refused after the insurance was imported**, the window stays open and the next Import leaves the insurance out. A lost answer is sent again with its key, so a referral source is not attached twice.
+- **An eForm's auto import** sends `EFormAuto` with the referral source it found; a taken e-mail address is left out by the API (`IsEmailLeftOut`) and listed as before. A refusal is listed with what was not imported, since the form is saved by then.
+- **Database Maintenance** (`runPatientsMaintenanceCheck`): the fix of each check that writes patients. A check, and a breakdown that only reads, stay the program's. A check the API cannot run answers with a line that says so, as the claims' checks do.
+- **Masked numbers** (`logPatientFieldView`): the line is written before the number is shown, on both paths, so nothing is seen without it.
+- **HL7 stays direct** although `importHl7Patient` is there ([port note](../port-notes/MA-ROUTE-PAT.md), "Not routed"), and the 834 import goes with insurance setup (`importInsPlanMember`).
 
 ## 8. Ties to other areas
 

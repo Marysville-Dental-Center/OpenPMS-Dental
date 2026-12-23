@@ -241,7 +241,7 @@ namespace OpenPmsDentalBusiness {
 				return Api.PatientsArea.PatientSaves.CreateFromEForm(new Patient { LName=Patients.CreateNewPatientNameHelper(lName.Trim()),
 					FName=Patients.CreateNewPatientNameHelper(fName.Trim()),Birthdate=birthdate.Date,PatStatus=PatientStatus.NonPatient,Gender=PatientGender.Unknown,
 					PriProv=patientGuar.PriProv,ClinicNum=patientGuar.ClinicNum,Guarantor=patientGuar.PatNum,Address=patientGuar.Address,Address2=patientGuar.Address2,
-					City=patientGuar.City,State=patientGuar.State,Zip=patientGuar.Zip,HmPhone=patientGuar.HmPhone });
+					City=patientGuar.City,State=patientGuar.State,Zip=patientGuar.Zip,HmPhone=patientGuar.HmPhone },eFormNum);
 			}
 			Patient patient=Patients.CreateNewPatient(lName.Trim(),fName.Trim(),birthdate.Date,patientGuar.PriProv,patientGuar.ClinicNum,
 				"Created from eForm Patient List field, "+strForm,patStatus:PatientStatus.NonPatient);

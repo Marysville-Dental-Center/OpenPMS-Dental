@@ -39,9 +39,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		private static string ReadETag(Appointment appointment,Dictionary<string,long> dictPath) {
-			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Send<JsonObject>(new ApiCall(ProceduresArea.GetAppointment) { PathValues=dictPath });
+			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetAppointment) { PathValues=dictPath });
 			if(apiResponse.ETag=="") {
-				throw ApiRowValues.MakeInvalidAnswer(ProceduresArea.GetAppointment.OperationId,"its ETag");
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAppointment.OperationId,"its ETag");
 			}
 			JsonObject jsonObject=apiResponse.Value!;
 			//What the completion follows: the status, the time and the providers its procedures take.

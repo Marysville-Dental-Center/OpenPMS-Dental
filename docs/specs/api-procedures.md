@@ -800,7 +800,7 @@ before saving.
 ### 7.1 As built, switched off (MA-ROUTE-PROC, 2026-12-22)
 
 `ApiArea.Procedures` is outside `ApiRouting.AreasInThisBuild`: the program is unchanged until a release lists it. What was routed, with its test and what is left, is in the
-[port note](../port-notes/MA-ROUTE-PROC.md). Specification `b6429d1`. Where this section differs from the sections before it, this one is right.
+[port note](../port-notes/MA-ROUTE-PROC.md). Specification `b6429d1`, and `682c7be` for the N Codes. Where this section differs from the sections before it, this one is right.
 
 **The calls** are in `OpenPmsDentalBusiness/Api/Procedures/` (namespace `OpenPmsDentalBusiness.Api.Procs`: a namespace `Api.Procedures` would hide the class `Procedures`):
 
@@ -811,7 +811,9 @@ before saving.
 | `ProcedureSaves.cs`, `ChartEntry.cs`, `ProcedurePrompts.cs` | `saveProcedure`, `createProcedures`, the deletes, the lists of procedures |
 | `ProcedureNotesApi.cs`, `GroupNotesApi.cs` | notes, signatures, group notes, multi-visit groups |
 | `OrthoCasesApi.cs`, `ProcedureCodesApi.cs`, `AppointmentCompletion.cs` | the rest |
-| `ProcedureTables.cs` | the four plain tables, described by hand until they are in `tools/api-client/rows.txt` |
+
+The four plain tables (`Procedure`, `ProcedureCode`, `ProcCodeNote`, `CodeGroup`) are described with the others, in `Generated/ApiRowTables.g.cs`. Nothing saves a `Procedure` through the adapter: its
+description turns what a save changes into the request, and an answer into the row.
 
 **Guards.** `Procedures.Insert`, `Update` and `Delete`, and every other writer of these tables that no routed path calls, start with `CheckDirect`: with the area on they stop with an
 `InvalidOperationException` that names them, before anything is written. A path nobody moved shows itself.
@@ -870,7 +872,6 @@ completed appointment.
 | Edit Claim's place of service and prosthesis need `ProcCompleteEditMisc`, and the log line is the operation's own, not `ClaimEdit`'s | uses `saveProcedure` all the same |
 | `updateProcedures`, `changeProcedureStatuses`, `deleteProcedures` and `updateProcedureGroupNote` take no ETag for each procedure | sends without; the last save wins, as today |
 | `createProcedureGroupNote` empties the note of every attached procedure not signed, and has no second signature | the second signature follows as a second save |
-| the N Codes tool has no `Source` | sends `Xml`: it needs Definition Edit and is logged as an import |
 | clearing "Do Not Bill to Ins" of a billed procedure (`ClearNoBillInsForBilledClaimProc`) has no operation | writes it directly |
 | `getAppointment` needs the Appointments module's permission | a user of the Chart alone cannot complete an appointment from there |
 

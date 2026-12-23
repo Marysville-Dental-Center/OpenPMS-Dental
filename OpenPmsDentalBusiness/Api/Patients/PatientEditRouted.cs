@@ -130,9 +130,9 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			//The employer by its name, and the family by its moves.
 			Patient patient=request.Patient.Copy();
 			patient.EmployerNum=request.PatientOld.EmployerNum;
-			AddRow("Patient",PatientTables.Patient,patient,request.PatientOld,x => true);
-			AddRow("Note",PatientTables.PatientNote,request.PatientNote,request.PatientNoteOld,x => _arrayNoteColumns.Contains(x.Column.Name));
-			AddRow("EhrPatient",PatientTables.EhrPatient,request.EhrPatient,request.EhrPatientOld,x => x.Column.Name!=nameof(EhrPatient.VacShareOk));
+			AddRow("Patient",ApiRowTables.Get<Patient>(),patient,request.PatientOld,x => true);
+			AddRow("Note",ApiRowTables.Get<PatientNote>(),request.PatientNote,request.PatientNoteOld,x => _arrayNoteColumns.Contains(x.Column.Name));
+			AddRow("EhrPatient",ApiRowTables.Get<EhrPatient>(),request.EhrPatient,request.EhrPatientOld,x => x.Column.Name!=nameof(EhrPatient.VacShareOk));
 			AddPart("EmployerName",request.EmployerName,request.EmployerNameOld,"employer");
 			AddPart("Races",ToJson(request.ListRaces),ToJson(request.ListRacesOld),"races");
 			AddPart("Guardians",ToJson(request.ListGuardians),ToJson(request.ListGuardiansOld),"relationships");
@@ -202,7 +202,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>The relationships of an answer with the fields the program sends.</summary>
 		private static JsonNode? WithoutNames(JsonNode? jsonNode) {
-			return jsonNode is JsonArray jsonArray ? ToJson(jsonArray.Select(x => (Guardian)ApiRowValues.FromJson(PatientTables.Guardian,x!.AsObject(),
+			return jsonNode is JsonArray jsonArray ? ToJson(jsonArray.Select(x => (Guardian)ApiRowValues.FromJson(ApiRowTables.Get<Guardian>(),x!.AsObject(),
 				ApiOperations.GetPatientEdit.OperationId))) : jsonNode;
 		}
 

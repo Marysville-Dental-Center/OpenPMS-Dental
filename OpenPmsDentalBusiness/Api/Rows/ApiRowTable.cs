@@ -223,5 +223,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return _lazyByType.Value.TryGetValue(typeRow,out ApiRowTable? apiRowTable) ? apiRowTable
 				: throw new ArgumentException(typeRow.Name+" is not described: add it to tools/api-client/rows.txt and regenerate.",nameof(typeRow));
 		}
+
+		public static ApiRowTable Get<T>() where T:TableBase {
+			return Get(typeof(T));
+		}
 	}
 }

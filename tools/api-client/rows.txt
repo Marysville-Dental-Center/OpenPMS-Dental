@@ -3,6 +3,7 @@
 # and the specification agree (ApiRowTableTests); its business class routes it on its own (docs/specs/api-rows.md, section 4).
 # A database column of the class that the specification does not serve is named below its table, "Class.Column reason"; a save that would change it is
 # refused before it is sent.
+# What a table's create or update takes beside the columns is named there too, "Class+Field what it is": the adapter never sends it, a save of its own does.
 # Setup lists (docs/specs/api-migration.md, section 5). ZipCode is routed.
 ZipCode
 Site
@@ -55,3 +56,40 @@ ProcButtonQuick
 ImageAdjustPreset
 ImagingDevice
 UserQuery
+# MA-ROUTE-PROC: procedures, their codes, the notes of a code and the code groups (docs/specs/api-procedures.md, section 6). A procedure is never saved as
+# a plain row: its description turns what a save changes into the request, and an answer into the row.
+Procedure
+Procedure.OldCode a code of long ago, which nothing writes
+Procedure+ProcCode the code by its name; the program sends CodeNum
+Procedure+Note the first note, a row of procnote
+ProcedureCode
+ProcCodeNote
+CodeGroup
+# MA-ROUTE-PAT: patients and families (docs/specs/api-patients.md, section 6).
+PatField
+PatRestriction
+EhrPatient
+Employer
+PayorType
+Question
+FormPat
+Reactivation
+RefAttach
+Guardian
+Popup
+PatientNote
+PatientNote.ApptPhone nothing uses it
+Referral
+Referral+ClinicNums its clinics, rows of referralcliniclink (ReferralSaves)
+Referral+CommlogNums the commlogs made while it was new (ReferralSaves)
+Referral+DuplicateOk the answer to a question (ReferralSaves)
+Patient
+Patient.DiscountPlanNum the specification never serves it
+Patient.EmploymentNote the specification never serves it
+Patient.PatNumCloneFrom the specification never serves it
+Patient.SecurityHash the specification never serves it
+Patient+DuplicateOk the answer to a question (PatientSaves)
+Patient+Source what made the chart, for its log line (PatientSaves)
+Patient+EFormNum the eForm that made the chart, for its log line (PatientSaves)
+Patient+WhenEmailTaken what happens when another patient has the address (PatientSaves)
+Patient+SameForFamily the columns copied to the family (PatientSaves)

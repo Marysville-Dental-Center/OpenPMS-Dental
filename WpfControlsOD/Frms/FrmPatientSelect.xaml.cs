@@ -382,18 +382,12 @@ namespace OpenPmsDental {
 			int idxColClick = gridMain.PointToCol(_pointLastClicked.X);
 			int idxRowClick = gridMain.PointToRow(_pointLastClicked.Y);
 			long patNumClicked=PIn.Long(_tablePats.Rows[idxRowClick]["PatNum"].ToString());
+			if(!SetupListsL.TrySave(() => Patients.LogSsnView(patNumClicked,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientSelect))) {
+				return;//its line in the Audit Trail was not written: it stays masked
+			}
 			gridMain.BeginUpdate();
 			gridMain.ListGridRows[idxRowClick].Cells[idxColClick].Text=Patients.SSNFormatHelper(Patients.GetPat(patNumClicked).SSN,false);
 			gridMain.EndUpdate();
-			string logtext="";
-			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				logtext="Social Insurance Number";
-			}
-			else {
-				logtext="Social Security Number";
-			}
-			logtext+=" unmasked in Patient Select";
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientSSNView,patNumClicked,logtext);
 		}
 
 		private void MenuItemUnmaskDOB_Click(object sender,EventArgs e) {
@@ -403,11 +397,12 @@ namespace OpenPmsDental {
 			int idxRowClick = gridMain.PointToRow(_pointLastClicked.Y);
 			long patNumClicked=PIn.Long(_tablePats.Rows[idxRowClick]["PatNum"].ToString());
 			DateTime dateBirth=PIn.Date(_tablePats.Rows[idxRowClick]["Birthdate"].ToString());
+			if(!SetupListsL.TrySave(() => Patients.LogBirthdateView(patNumClicked,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientSelect))) {
+				return;//its line in the Audit Trail was not written: it stays masked
+			}
 			gridMain.BeginUpdate();
 			gridMain.ListGridRows[idxRowClick].Cells[idxColClick].Text=Patients.DOBFormatHelper(dateBirth,false);
 			gridMain.EndUpdate();
-			string logtext="Date of birth unmasked in Patient Select";
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientDOBView,patNumClicked,logtext);
 		}
 
 		private void textbox_KeyDown(object sender,KeyEventArgs e) {

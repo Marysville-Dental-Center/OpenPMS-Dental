@@ -106,17 +106,19 @@ def read_operations():
 
 
 def parse_rows(text):
-    """rows.txt: a table class name a line, and below it "Class.Column reason" for a column of the class the API does not serve. Returns the
-    classes in order, each with its {column: reason}."""
+    """rows.txt: a table class name a line, and below it "Class.Column reason" for a column of the class the API does not serve, and "Class+Field what
+    it is" for a field that its create or update takes beside the columns. Returns the classes in order, each with its {column: reason} and
+    {"+field": what}."""
     rows = {}
     for number, line in enumerate(text.splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
-        m = re.match(r"^([A-Za-z]\w*)(?:\.([A-Za-z]\w*)\s+(\S.*))?$", line)
+        m = re.match(r"^([A-Za-z]\w*)(?:([.+])([A-Za-z]\w*)\s+(\S.*))?$", line)
         if not m:
-            sys.exit("rows.txt, line " + str(number) + ": neither a table class nor \"Class.Column reason\": " + line)
-        name, column, reason = m.groups()
+            sys.exit("rows.txt, line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\": " + line)
+        name, sign, column, reason = m.groups()
+        column = "+" + column if sign == "+" else column
         if column is None:
             if name in rows:
                 sys.exit("rows.txt names a table twice: " + name)
@@ -435,8 +437,10 @@ class RowTables:
             sys.exit("rows.txt: " + name + ": " + where + " has no Items.")
         return props, items["items"]
 
-    def table(self, name, not_served):
+    def table(self, name, lines):
         g = self.generator
+        not_served = {column: reason for column, reason in lines.items() if not column.startswith("+")}
+        beside = [column[1:] for column in lines if column.startswith("+")]
         schema = self.schemas.get(name)
         if schema is None or not schema.get("x-table") or not schema.get("x-key"):
             sys.exit("rows.txt: the specification has no table schema " + name + " (x-table, x-key).")
@@ -499,10 +503,14 @@ class RowTables:
             kind, enum_name, nullable = self.kind(column, column_schema, key, where)
             uses = [u for u in ("Create", "Update", "Replace") if column in fields[u] and column != key]
             columns.append((column, kind, enum_name, nullable, uses))
+        for field in beside:
+            if field in props or not any(field in fields[use] for use in ("Create", "Update")):
+                sys.exit("rows.txt: " + name + "+" + field + " is no field that its create or update takes beside the columns; take its line out.")
         for use, names in fields.items():
-            unknown = [x for x in names if x not in props]
+            unknown = [x for x in names if x not in props and x not in beside]
             if unknown:
-                sys.exit("rows.txt: " + name + ": " + use + " takes what is no column of the table: " + ", ".join(unknown) + ".")
+                sys.exit("rows.txt: " + name + ": " + use + " takes what is no column of the table (name each as " + name
+                         + "+Field): " + ", ".join(unknown) + ".")
         for column in not_served:
             if column in props:
                 sys.exit("rows.txt: " + name + "." + column + " is served; take its line out.")

@@ -34,28 +34,28 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		public static long InsertCode(ProcedureCode procedureCode) {
-			return For<ProcedureCode>(ProcedureTables.Code).Insert(procedureCode);
+			return For<ProcedureCode>(ApiRowTables.Get<ProcedureCode>()).Insert(procedureCode);
 		}
 
 		public static bool UpdateCode(ProcedureCode procedureCode,ProcedureCode procedureCodeOld) {
-			return For<ProcedureCode>(ProcedureTables.Code).Update(procedureCode,procedureCodeOld);
+			return For<ProcedureCode>(ApiRowTables.Get<ProcedureCode>()).Update(procedureCode,procedureCodeOld);
 		}
 
 		public static long InsertNote(ProcCodeNote procCodeNote) {
-			return For<ProcCodeNote>(ProcedureTables.ProcCodeNote).Insert(procCodeNote);
+			return For<ProcCodeNote>(ApiRowTables.Get<ProcCodeNote>()).Insert(procCodeNote);
 		}
 
 		public static bool UpdateNote(ProcCodeNote procCodeNote,ProcCodeNote procCodeNoteOld) {
-			return For<ProcCodeNote>(ProcedureTables.ProcCodeNote).Update(procCodeNote,procCodeNoteOld);
+			return For<ProcCodeNote>(ApiRowTables.Get<ProcCodeNote>()).Update(procCodeNote,procCodeNoteOld);
 		}
 
 		public static void DeleteNote(long procCodeNoteNum) {
-			For<ProcCodeNote>(ProcedureTables.ProcCodeNote).Delete(new ProcCodeNote { ProcCodeNoteNum=procCodeNoteNum });
+			For<ProcCodeNote>(ApiRowTables.Get<ProcCodeNote>()).Delete(new ProcCodeNote { ProcCodeNoteNum=procCodeNoteNum });
 		}
 
 		///<summary>The code groups, all of them, in their order. Throws ApiInUseException when one that is left out is used by benefits.</summary>
 		public static bool SyncCodeGroups(List<CodeGroup> listCodeGroups,List<CodeGroup> listCodeGroupsOld) {
-			return For<CodeGroup>(ProcedureTables.CodeGroup).Sync(listCodeGroups,listCodeGroupsOld,null,null);
+			return For<CodeGroup>(ApiRowTables.Get<CodeGroup>()).Sync(listCodeGroups,listCodeGroupsOld,null,null);
 		}
 		#endregion Plain rows
 
@@ -138,16 +138,16 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				}).ToList(),jsonObjectRest);
 		}
 
-		///<summary>Applies the import of a list the program exported: each code with its category's name (ProcCatDescript).</summary>
-		public static ProcedureCodeImportDone ApplyImport(List<ProcedureCode> listProcedureCodes) {
-			return ApplyImport("Xml",listProcedureCodes.Select(x => ToAdd(x,x.ProcCatDescript)).ToList(),new List<(JsonObject,string)>(),new JsonObject());
+		///<summary>Applies the import of a list the program exported, or of Procedure Code Tools' N Codes: each code with its category's name (ProcCatDescript).</summary>
+		public static ProcedureCodeImportDone ApplyImport(List<ProcedureCode> listProcedureCodes,bool isNCodes=false) {
+			return ApplyImport(isNCodes ? "NCodes" : "Xml",listProcedureCodes.Select(x => ToAdd(x,x.ProcCatDescript)).ToList(),new List<(JsonObject,string)>(),new JsonObject());
 		}
 
 		private static (JsonObject jsonObject,string procCode) ToAdd(ProcedureCode procedureCode,string? categoryName) {
 			JsonObject jsonObjectCode=new JsonObject();
-			foreach(ApiRowField apiRowField in ProcedureTables.Code.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create))) {
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<ProcedureCode>().Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create))) {
 				if(apiRowField.Column.Name!=nameof(ProcedureCode.ProcCat) && apiRowField.Column.Name!=nameof(ProcedureCode.ProvNumDefault)) {
-					jsonObjectCode[apiRowField.Column.Name]=ApiRowValues.ToSend(ProcedureTables.Code,apiRowField,procedureCode);
+					jsonObjectCode[apiRowField.Column.Name]=ApiRowValues.ToSend(ApiRowTables.Get<ProcedureCode>(),apiRowField,procedureCode);
 				}
 			}
 			JsonObject jsonObject=new JsonObject { ["Code"]=jsonObjectCode };

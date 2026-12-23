@@ -46,8 +46,8 @@ namespace OpenPmsApi.Tests {
 			foreach(string column in new[] { "BalTotal","EstBalance","HasIns","ApptModNote","FamFinUrgNote","DateTStamp" }) {
 				jsonObjectPatient.Remove(column);
 			}
-			_kit.Lists.Documents[EDIT]=new JsonObject { ["Patient"]=jsonObjectPatient,["EmployerName"]="Example Works",["Note"]=ApiRowValues.ToJson(PatientTables.PatientNote,patientNote),
-				["EhrPatient"]=ApiRowValues.ToJson(PatientTables.EhrPatient,ehrPatient),["Races"]=new JsonArray("2106-3"),
+			_kit.Lists.Documents[EDIT]=new JsonObject { ["Patient"]=jsonObjectPatient,["EmployerName"]="Example Works",["Note"]=ApiRowValues.ToJson(ApiRowTables.Get<PatientNote>(),patientNote),
+				["EhrPatient"]=ApiRowValues.ToJson(ApiRowTables.Get<EhrPatient>(),ehrPatient),["Races"]=new JsonArray("2106-3"),
 				["Guardians"]=new JsonArray(new JsonObject { ["GuardianNum"]=71,["PatNumChild"]=11,["PatNumGuardian"]=10,["Relationship"]="Mother",["IsGuardian"]=true }),
 				["IsApptScheduleRestricted"]=false,["SpecialtyDefNum"]=null,["CommOptOuts"]=new JsonObject { ["Text"]=new JsonArray(),["Email"]=new JsonArray("eReminder") } };
 			_kit.Lists.Serve(ApiOperations.SavePatientEdit,call => {
@@ -310,7 +310,7 @@ namespace OpenPmsApi.Tests {
 
 		#region Referrals and employers
 		private static Referral MakeReferral(long referralNum) {
-			Referral referral=(Referral)ApiRowValues.FromJson(PatientTables.Referral,ApiRowValues.ToJson(PatientTables.Referral,new Referral { ReferralNum=1,LName="Sample",FName="Dee",
+			Referral referral=(Referral)ApiRowValues.FromJson(ApiRowTables.Get<Referral>(),ApiRowValues.ToJson(ApiRowTables.Get<Referral>(),new Referral { ReferralNum=1,LName="Sample",FName="Dee",
 				Telephone="5555550104" }),"test");
 			referral.ReferralNum=referralNum;
 			return referral;
@@ -334,7 +334,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Referral_Changed_Merged_AndDeleted() {
 			Referral referralOld=MakeReferral(44);
-			_kit.AddDocument(PatientTables.Referral,ApiOperations.UpdateReferral,referralOld,"ClinicNums");
+			_kit.AddDocument(ApiRowTables.Get<Referral>(),ApiOperations.UpdateReferral,referralOld,"ClinicNums");
 			Referral referral=referralOld.Copy();
 			void Save(List<long>? listClinicNums) => Referrals.Save(referral,referralOld,listClinicNums,new List<long> { 1,2 },new List<Commlog>(),false,() => false);
 			Save(new List<long> { 2,1 });
@@ -385,7 +385,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Employers.GetEmployerNum(""));
 			_kit.AssertRequests("POST /employers/FindOrCreate");
 			//The program's list has names alone: the address stored is no conflict.
-			_kit.AddDocument(PatientTables.Employer,ApiOperations.UpdateEmployer,new Employer { EmployerNum=33,EmpName="Example Works",Address="1 Test St" });
+			_kit.AddDocument(ApiRowTables.Get<Employer>(),ApiOperations.UpdateEmployer,new Employer { EmployerNum=33,EmpName="Example Works",Address="1 Test St" });
 			Employer employer=new Employer { EmployerNum=33,EmpName="Sample Works",Address="" };
 			Employers.Update(employer,new Employer { EmployerNum=33,EmpName="Example Works",Address="" });
 			Assert.AreEqual("{\"EmpName\":\"Sample Works\"}",_kit.GetBody().ToJsonString());
@@ -427,10 +427,10 @@ namespace OpenPmsApi.Tests {
 				x => PayorTypes.Delete(x.PayorTypeNum));
 			Walk("/reactivations",new Reactivation { PatNum=10,ReactivationNote="" },Reactivations.Insert,x => x.DoNotContact=true,(x,xOld) => Reactivations.Update(x),
 				x => Reactivations.Delete(x.ReactivationNum));
-			long questionNum=_kit.Rows.Add(PatientTables.Question,new JsonObject { ["Answer"]="No" });
+			long questionNum=_kit.Rows.Add(ApiRowTables.Get<Question>(),new JsonObject { ["Answer"]="No" });
 			Questions.Update(new Question { QuestionNum=questionNum,Answer="Yes" });
 			_kit.AssertRequests("GET /questions/"+questionNum,"PUT /questions/"+questionNum);
-			long formPatNum=_kit.Rows.Add(PatientTables.FormPat,new JsonObject());
+			long formPatNum=_kit.Rows.Add(ApiRowTables.Get<FormPat>(),new JsonObject());
 			FormPats.Delete(formPatNum);
 			_kit.AssertRequests("GET /formpats/"+formPatNum,"DELETE /formpats/"+formPatNum);
 			_kit.Serve(ApiOperations.SetReactivationStatus,new JsonObject { ["Items"]=new JsonArray() });
@@ -456,7 +456,7 @@ namespace OpenPmsApi.Tests {
 			PatField patField=new PatField { PatNum=10,FieldName="Shoe size",FieldValue="8" };
 			PatFields.Insert(patField);
 			PatField patFieldOld=patField.Copy();
-			_kit.Rows.ChangeElsewhere(PatientTables.PatField,patField.PatFieldNum,"FieldValue","10");
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get<PatField>(),patField.PatFieldNum,"FieldValue","10");
 			patField.FieldValue="9";
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PatFields.Update(patField,patFieldOld));
 		}

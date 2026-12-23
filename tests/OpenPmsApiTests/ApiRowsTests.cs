@@ -21,12 +21,14 @@ namespace OpenPmsApi.Tests {
 		private static readonly ApiRowTable _tableType=ApiRowTables.Get(typeof(B.AppointmentType));
 		private static readonly ApiRowTable _tableEquipment=ApiRowTables.Get(typeof(B.Equipment));
 		private FakeApiServer _server=null!;
+		private PrefsFilled _prefsFilled=null!;
 		private ApiTransport _transport=null!;
 		private FakeRowsApi Fake => _server.Rows!;
 		private readonly List<string> _listLog=new List<string>();
 
 		[TestInitialize]
 		public void TestInitialize() {
+			_prefsFilled=new PrefsFilled();
 			_server=ApiTestKit.StartServer();
 			_server.Rows=new FakeRowsApi(ApiRowTables.All.ToArray());
 			_transport=ApiTestKit.CreateTransport(_server.Address,_listLog);
@@ -42,6 +44,7 @@ namespace OpenPmsApi.Tests {
 			ApiRows.FuncGetSessionOverride=null;
 			_transport.Dispose();
 			_server.Dispose();
+			_prefsFilled.Dispose();
 		}
 
 		///<summary>"METHOD path" of every request since the last call, and forgets them.</summary>
@@ -72,13 +75,24 @@ namespace OpenPmsApi.Tests {
 		private void WalkTable<T>(ApiRowTable apiRowTable) where T:B.TableBase {
 			string name=typeof(T).Name;
 			T row=(T)ApiRowTableTests.MakeFull(apiRowTable,1);
-			long key=ApiRows.Insert(row);
+			long key;
+			if(apiRowTable.Create==null) {//made by another save: the row is there
+				key=Fake.Add(apiRowTable,ApiRowValues.ToJson(apiRowTable,row));
+				apiRowTable.FieldKey.FieldInfo.SetValue(row,key);
+			}
+			else {
+				key=ApiRows.Insert(row);
+			}
 			Assert.AreEqual(key,apiRowTable.FieldKey.GetValue(row),name+": the new key is put into the row.");
 			JsonObject jsonObjectStored=Fake.Get(apiRowTable,key)!;
 			JsonObject jsonObjectRow=ApiRowValues.ToJson(apiRowTable,row);
 			foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create) && !x.IsStamp && !x.IsStampOnInsert)) {
 				Assert.AreEqual(jsonObjectRow[apiRowField.Column.Name]!.ToJsonString(),jsonObjectStored[apiRowField.Column.Name]!.ToJsonString(),
 					name+"."+apiRowField.Column.Name);
+			}
+			//What only an update takes is not stored by the create (a popup's archiving): the row has it empty, as it is stored.
+			foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => apiRowTable.Create!=null && x.Column.Uses==ApiRowUse.Update)) {
+				apiRowField.FieldInfo.SetValue(row,apiRowField.FieldInfo.FieldType==typeof(string) ? "" : Activator.CreateInstance(apiRowField.FieldInfo.FieldType));
 			}
 			TakeRequests();
 			//Each column by itself: changed, only that column is sent; the same again, nothing is.
@@ -88,8 +102,9 @@ namespace OpenPmsApi.Tests {
 				string what=name+"."+apiRowField.Column.Name;
 				T rowOld=(T)methodInfoClone.Invoke(row,null)!;
 				object? value=apiRowField.GetValue(rowOther);
-				if(Equals(value,apiRowField.GetValue(row))) {//true, or the last member of an enum: the empty value is another one
-					value=Activator.CreateInstance(apiRowField.FieldInfo.FieldType);
+				if(Equals(value,apiRowField.GetValue(row))) {//true, or the last member of an enum: the empty value is another one, or an enum's first member (not every one has a 0)
+					value=apiRowField.Column.Kind==ApiRowKind.Enum ? Enum.ToObject(apiRowField.FieldInfo.FieldType,apiRowField.Column.ApiRowEnum!.Members[0].value)
+						: Activator.CreateInstance(apiRowField.FieldInfo.FieldType);
 				}
 				apiRowField.FieldInfo.SetValue(row,value);
 				Assert.IsTrue(ApiRows.Update(row,rowOld),what);
@@ -99,7 +114,8 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(0,TakeRequests().Count,what+": nothing changed, nothing is asked or sent.");
 			}
 			if(apiRowTable.Delete==null) {
-				Assert.AreEqual(typeof(B.ComputerPref),typeof(T),"The one table no one deletes from.");
+				CollectionAssert.Contains(new[] { typeof(B.ComputerPref),typeof(B.ProcedureCode),typeof(B.EhrPatient),typeof(B.Question),typeof(B.Popup),typeof(B.PatientNote) },typeof(T),
+					"A table no one deletes from.");
 				return;
 			}
 			ApiRows.Delete(row);

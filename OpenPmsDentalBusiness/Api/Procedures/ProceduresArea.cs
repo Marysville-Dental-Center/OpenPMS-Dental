@@ -1,5 +1,5 @@
 // MA-ROUTE-PROC (docs/specs/api-procedures.md, sections 5 and 7): the procedures area through the OpenPMS API: whether it is routed, the operations its
-// saves call, and those the generated client does not have yet, written here as the specification has them (b6429d1).
+// saves call.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -16,34 +16,22 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public const string ResourcePath="/procedurelogs";
 		public const string FeatureProceduresArea="ProceduresArea";
 
-		#region To be generated: tools/api-client/operations.txt does not name these yet
-		public static ApiOperation InvalidateProcedure { get; }=new ApiOperation("invalidateProcedure","POST","/procedurelogs/{ProcNum}/Invalidate","1.0",needsToken:true,
-			takesIdempotencyKey:true,requiresIfMatch:true,permission:"ProcCompleteStatusEdit,ProcExistingEdit",typeRequest:null,typeResponse:null);
-		public static ApiOperation GetProcedureNoteSignatureKey { get; }=new ApiOperation("getProcedureNoteSignatureKey","GET","/procedurelogs/{ProcNum}/SignatureKey","1.0",
-			needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ProcedureNoteFull,ProcedureNoteUser",typeRequest:null,
-			typeResponse:typeof(JsonObject));
-		public static ApiOperation GetOrthoCase { get; }=new ApiOperation("getOrthoCase","GET","/orthocases/{OrthoCaseNum}","1.0",needsToken:true,takesIdempotencyKey:false,
-			requiresIfMatch:false,permission:"AccountModule,ChartModule",typeRequest:null,typeResponse:typeof(ApiOrthoCase));
-		public static ApiOperation GetAppointment { get; }=new ApiOperation("getAppointment","GET","/appointments/{AptNum}","1.0",needsToken:true,takesIdempotencyKey:false,
-			requiresIfMatch:false,permission:"AppointmentsModule",typeRequest:null,typeResponse:typeof(JsonObject));
-		#endregion To be generated
-
 		///<summary>What the area calls beside its plain rows; the server must list them all.</summary>
 		private static readonly ApiOperation[] _arrayOperations=new[] {
-			ProcedureTables.Procedure.Get!,ApiOperations.SaveProcedure,ApiOperations.CreateProcedures,ApiOperations.DeleteProcedure,InvalidateProcedure,
-			ApiOperations.ChangeProcedureStatuses,GetAppointment,ApiOperations.CompleteAppointment,ApiOperations.DeleteProcedures,ApiOperations.UpdateProcedures,ApiOperations.SaveProcedureNote,
-			ApiOperations.SignProcedureNotes,GetProcedureNoteSignatureKey,
+			ApiOperations.GetProcedure,ApiOperations.SaveProcedure,ApiOperations.CreateProcedures,ApiOperations.DeleteProcedure,ApiOperations.InvalidateProcedure,
+			ApiOperations.ChangeProcedureStatuses,ApiOperations.GetAppointment,ApiOperations.CompleteAppointment,ApiOperations.DeleteProcedures,ApiOperations.UpdateProcedures,ApiOperations.SaveProcedureNote,
+			ApiOperations.SignProcedureNotes,ApiOperations.GetProcedureNoteSignatureKey,
 			ApiOperations.SetProceduresCpoe,ApiOperations.LockProcedures,
 			ApiOperations.CreateProcedureGroupNote,ApiOperations.UpdateProcedureGroupNote,ApiOperations.DeleteProcedureGroupNote,
 			ApiOperations.GroupProcMultiVisits,ApiOperations.UngroupProcMultiVisits,
 			ApiOperations.DiscountProcedures,ApiOperations.UpdateTreatPlanFees,
-			GetOrthoCase,ApiOperations.SaveOrthoCase,ApiOperations.ActivateOrthoCase,ApiOperations.DeleteOrthoCase,
+			ApiOperations.GetOrthoCase,ApiOperations.SaveOrthoCase,ApiOperations.ActivateOrthoCase,ApiOperations.DeleteOrthoCase,
 			ApiOperations.ResetCodeGroups,ApiOperations.ApplyProcedureCodeImport,ApiOperations.ClearTCodes,
 		};
 
 		///<summary>The operations the area's saves use; the server must list them all.</summary>
-		public static IReadOnlyList<string> OperationIds { get; }=_arrayOperations.Concat(new[] { ProcedureTables.Code,ProcedureTables.ProcCodeNote }
-			.SelectMany(x => x.GetOperations())).Concat(new[] { ProcedureTables.CodeGroup.GetAll!,ProcedureTables.CodeGroup.ReplaceAll! })
+		public static IReadOnlyList<string> OperationIds { get; }=_arrayOperations.Concat(new[] { ApiRowTables.Get<ProcedureCode>(),ApiRowTables.Get<ProcCodeNote>() }
+			.SelectMany(x => x.GetOperations())).Concat(new[] { ApiRowTables.Get<CodeGroup>().GetAll!,ApiRowTables.Get<CodeGroup>().ReplaceAll! })
 			.Select(x => x.OperationId).Distinct().ToArray();
 
 		private static readonly HashSet<string> _hashSetOperationIds=new HashSet<string>(OperationIds,StringComparer.Ordinal);

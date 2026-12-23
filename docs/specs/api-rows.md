@@ -14,8 +14,8 @@ Saves with rules of their own (Edit Patient, Set Complete) keep typed operations
 `tools/api-client/generate_api_client.py` gains a second list, `rows.txt` (one table class name a line, and below it `Class.Column reason` for a column that is not served), and writes for each: the table class, the collection's path, the key field, the operations it has (get, create,
 update, delete, get all, replace all), and its columns: JSON name, kind (key, whole number, number, money, yes/no, text, date, date and time, time, enum, flags, colour), whether it may be null, and which of create, update and an item of the list take it.
 For a list saved whole it also says which column an item's place sets (`ItemOrder`), and what the list and an item take beside the columns.
-A column kind the generator cannot tell stops it with the column's name. It stops too for a table whose create takes more than its columns (a payment's splits) or that has no plain save: those need typed
-operations. `--check` covers the file too; `test_generate_api_client.py` holds these rules on a made-up specification.
+A column kind the generator cannot tell stops it with the column's name. It stops too for a table whose create or update takes more than its columns (a payment's splits), unless `rows.txt` names each of
+those fields (`Class+Field what it is`: a save of its own sends it, the adapter never does), and for one that has no plain save: those need typed operations. `--check` covers the file too; `test_generate_api_client.py` holds these rules on a made-up specification.
 
 The program's class and the description must agree: a test walks every described table and fails for a column the class does not have, a public database column of the class the description lacks (unless
 named in `rows.txt` as not served, with the reason), a type that does not fit its kind, or an enum whose names or numbers differ from the specification's.

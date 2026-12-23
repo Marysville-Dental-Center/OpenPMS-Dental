@@ -67,9 +67,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		private static ApiResponse<ApiOrthoCase> Read(long orthoCaseNum) {
-			ApiResponse<ApiOrthoCase> apiResponse=ProcedureCalls.Send<ApiOrthoCase>(new ApiCall(ProceduresArea.GetOrthoCase) {
+			ApiResponse<ApiOrthoCase> apiResponse=ProcedureCalls.Send<ApiOrthoCase>(new ApiCall(ApiOperations.GetOrthoCase) {
 				PathValues=ProcedureCalls.Path("OrthoCaseNum",orthoCaseNum) });
-			return apiResponse.ETag!="" ? apiResponse : throw ApiRowValues.MakeInvalidAnswer(ProceduresArea.GetOrthoCase.OperationId,"its ETag");
+			return apiResponse.ETag!="" ? apiResponse : throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetOrthoCase.OperationId,"its ETag");
 		}
 
 		private static string ReadETag(OrthoCase orthoCaseOld) {

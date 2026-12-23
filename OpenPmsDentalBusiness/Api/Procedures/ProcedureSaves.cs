@@ -123,7 +123,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		///<summary>Edit Procedure's Invalidate, of a locked procedure.</summary>
 		public static void Invalidate(Procedure procedure) {
-			ProcedureCalls.Save<ApiEmpty>(procedure,ProceduresArea.InvalidateProcedure,null,null,ProcedureCalls.Path("ProcNum",procedure.ProcNum),
+			ProcedureCalls.Save<ApiEmpty>(procedure,ApiOperations.InvalidateProcedure,null,null,ProcedureCalls.Path("ProcNum",procedure.ProcNum),
 				() => ReadETag(procedure,procedure,new JsonObject()));
 			RefreshMultiVisits();
 		}
@@ -259,7 +259,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		{
 			JsonObject jsonObjectAnswer=ProcedureCalls.Save<JsonObject>(listProcedures,apiOperation,body,funcAsk).Value!;
 			List<Procedure> listStored=GetItems(jsonObjectAnswer,apiOperation.OperationId,isSubset ? -1 : listProcedures.Count)
-				.Select(x => (Procedure)ApiRowValues.FromJson(ProcedureTables.Procedure,x,apiOperation.OperationId)).ToList();
+				.Select(x => (Procedure)ApiRowValues.FromJson(ApiRowTables.Get<Procedure>(),x,apiOperation.OperationId)).ToList();
 			List<string> listWarnings=(jsonObjectAnswer["Warnings"] as JsonArray)?.Select(x => x?.GetValueKind()==System.Text.Json.JsonValueKind.String ? x.GetValue<string>() : "")
 				.Where(x => x!="").ToList()??new List<string>();
 			return (listStored,listWarnings);
@@ -301,9 +301,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				throw new InvalidOperationException("Procedure: the OpenPMS API's saveProcedure does not take a changed patient, lab or lock.");
 			}
 			JsonObject jsonObject=new JsonObject();
-			foreach(ApiRowField apiRowField in ProcedureTables.Procedure.Fields.Where(x => IsSent(x,ApiRowUse.Update))) {
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<Procedure>().Fields.Where(x => IsSent(x,ApiRowUse.Update))) {
 				if(!ApiRowValues.AreEqual(apiRowField,ApiRowValues.FromField(apiRowField,procedure),ApiRowValues.FromField(apiRowField,procedureOld))) {
-					jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(ProcedureTables.Procedure,apiRowField,procedure);
+					jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(ApiRowTables.Get<Procedure>(),apiRowField,procedure);
 				}
 			}
 			return jsonObject;
@@ -313,8 +313,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///empty key or date, which the API fills with its default as the program's row has it.</summary>
 		internal static JsonObject ToEntry(Procedure procedure) {
 			JsonObject jsonObject=new JsonObject();
-			foreach(ApiRowField apiRowField in ProcedureTables.Procedure.Fields.Where(x => IsSent(x,ApiRowUse.Create))) {
-				JsonNode? jsonNode=ApiRowValues.ToSend(ProcedureTables.Procedure,apiRowField,procedure);
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<Procedure>().Fields.Where(x => IsSent(x,ApiRowUse.Create))) {
+				JsonNode? jsonNode=ApiRowValues.ToSend(ApiRowTables.Get<Procedure>(),apiRowField,procedure);
 				if(jsonNode!=null || apiRowField.Column.Name==nameof(Procedure.ClinicNum) || apiRowField.Column.Name==nameof(Procedure.SiteNum)) {
 					jsonObject[apiRowField.Column.Name]=jsonNode;
 				}
@@ -329,12 +329,12 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>Reads the procedure for its ETag. The API saves only the fields sent, so what someone else changed beside them stays; a column this save changes,
 		///the status or the code that is no longer what the window loaded is someone else's change, and nothing is sent.</summary>
 		private static string ReadETag(Procedure procedure,Procedure procedureOld,JsonObject jsonObjectChanges) {
-			ApiOperation apiOperation=ProcedureTables.Procedure.Get!;
+			ApiOperation apiOperation=ApiRowTables.Get<Procedure>().Get!;
 			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Send<JsonObject>(new ApiCall(apiOperation) { PathValues=ProcedureCalls.Path("ProcNum",procedure.ProcNum) });
 			if(apiResponse.ETag=="") {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"its ETag");
 			}
-			foreach(ApiRowField apiRowField in ProcedureTables.Procedure.Fields) {
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<Procedure>().Fields) {
 				string name=apiRowField.Column.Name;
 				if(!jsonObjectChanges.ContainsKey(name) && name!=nameof(Procedure.ProcStatus) && name!=nameof(Procedure.CodeNum) && name!=nameof(Procedure.IsLocked)) {
 					continue;
@@ -356,7 +356,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		///<summary>Puts the stored row into the procedure's columns; its note and signature, which are rows of their own, stay as the caller has them.</summary>
 		private static void TakeStored(Procedure procedure,JsonObject jsonObject,string operationId) {
-			Procedure procedureStored=(Procedure)ApiRowValues.FromJson(ProcedureTables.Procedure,jsonObject,operationId);
+			Procedure procedureStored=(Procedure)ApiRowValues.FromJson(ApiRowTables.Get<Procedure>(),jsonObject,operationId);
 			foreach(FieldInfo fieldInfo in _arrayFields) {
 				fieldInfo.SetValue(procedure,fieldInfo.GetValue(procedureStored));
 			}

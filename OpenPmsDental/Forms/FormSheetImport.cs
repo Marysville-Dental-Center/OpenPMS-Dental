@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
@@ -3011,7 +3012,6 @@ namespace OpenPmsDental {
 		}
 
 		private void butImport_Click(object sender,EventArgs e) {
-			using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: importPatientForm is not specified yet
 			if(!_listImportRows.Any(x => x.DoImport)) {
 				MsgBox.Show(this,"No rows are set for import.");
 				return;
@@ -3019,6 +3019,10 @@ namespace OpenPmsDental {
 			if(_listImportRows.Any(x => x.DoImport && x.ImpValObj is DateTime && x.ImpValDisplay==INVALID_DATE)) {
 				MsgBox.Show(this,$"Please fix data entry errors first (ImportValues with '{INVALID_DATE}').");
 				return;
+			}
+			bool isRouted=!PatientCalls.IsDirect();//MA-ROUTE-ROWS, FormSheetImport.Routed.cs: the patient, the patient fields, the referral source and the emergency contact are one save
+			if(isRouted && EFormCur==null && SheetCur?.SheetType!=SheetTypeEnum.PatientForm && !ImportPatientRouted(0)) {
+				return;//a medical history's emergency contact, before anything else is written
 			}
 			#region Patient Form
 			if(EFormCur!=null
@@ -3161,14 +3165,14 @@ namespace OpenPmsDental {
 				if(_hasRequiredInsFields) {//Do not attempt to import any insurance unless they have the required fields for importing.
 					#region Insurance importing
 					bool isPrimaryImported=false;
-					if(isImportingPriIns) {//A primary insurance field was flagged for importing.
+					if(isImportingPriIns && !_isInsuranceImported) {//A primary insurance field was flagged for importing.
 						if(!ValidateAndImportInsurance(true)) {
 							//Field missing or user chose to back out to correct information.
 							return;//Nothing has been updated so it's okay to just return here.
 						}
 						isPrimaryImported=true;
 					}
-					if(isImportingSecIns) {//A secondary insurance field was flagged for importing.
+					if(isImportingSecIns && !_isInsuranceImported) {//A secondary insurance field was flagged for importing.
 						if(!ValidateAndImportInsurance(false)) {
 							//Field missing or user chose to back out to correct information.
 							if(isPrimaryImported) {
@@ -3181,6 +3185,7 @@ namespace OpenPmsDental {
 						}
 					}
 					#endregion
+					_isInsuranceImported=true;
 				}
 				else {//Sheet does not contain the required ins fields.
 					if(isImportingPriIns) {//The user has manually flagged a primary ins row for importing.
@@ -3191,21 +3196,32 @@ namespace OpenPmsDental {
 					}
 				}
 				ImportInsPickRows();
-				ImportPatFieldRows();//Open Dental 25.4: eForm fields linked to patient fields
+				if(isRouted) {
+					if(!ImportPatientRouted(listRefAttaches.Count==0 ? 0 : listRefAttaches[0].ReferralNum)) {
+						return;//what is typed stays; the insurance is not imported a second time
+					}
+				}
+				else {
+					ImportPatFieldRows();//Open Dental 25.4: eForm fields linked to patient fields
+				}
 				ImportVitalSignRows();//Open Dental 26.2: eForm fields linked to vital signs
 				//Patient information updating---------------------------------------------------------------------------------------------------------
-				Patients.Update(_patient,_patientOld);
-				Patients.InsertPreferredAndClinicChangeSecurityLogEntry(_patientOld,_patient,EFormCur!=null ? "eForm import" : "sheet import");
+				if(!isRouted) {
+					Patients.Update(_patient,_patientOld);
+					Patients.InsertPreferredAndClinicChangeSecurityLogEntry(_patientOld,_patient,EFormCur!=null ? "eForm import" : "sheet import");
+				}
 				if(_isAddressSameForFam) {
 					bool isAuthArchivedEdit=Security.IsAuthorized(EnumPermType.ArchivedPatientEdit,true);
 					if(!isAuthArchivedEdit && _family.HasArchivedMember()) {
 						MessageBox.Show(Lans.g("Security","Not authorized for")+"\r\n"+GroupPermissions.GetDesc(EnumPermType.ArchivedPatientEdit)+"\r\n"
 							+Lans.g(this,"Archived patients in the family will not be updated.  All other family members will be updated as usual."));
 					}
-					Patients.UpdateAddressForFam(_patient,false,isAuthArchivedEdit);
+					if(!isRouted) {
+						Patients.UpdateAddressForFam(_patient,false,isAuthArchivedEdit);
+					}
 				}
 				//Import the refattaches
-				for(int i=0;i<listRefAttaches.Count;i++) {
+				for(int i=0;i<listRefAttaches.Count && !isRouted;i++) {
 					RefAttaches.Insert(listRefAttaches[i]);//no security to block this action.
 					SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,_patient.PatNum,"Referred From "+Referrals.GetNameFL(listRefAttaches[i].ReferralNum));
 				}
@@ -3507,7 +3523,7 @@ namespace OpenPmsDental {
 			#endregion Problems (eForms)
 			#region ICE
 			List<ImportRow> listSheetImportRowsFieldsIce = _listImportRows.FindAll(x => x.FieldName.StartsWith("ICE") && x.DoImport);
-			if(listSheetImportRowsFieldsIce.Count>0) {
+			if(listSheetImportRowsFieldsIce.Count>0 && !isRouted) {
 				for(int i=0;i<listSheetImportRowsFieldsIce.Count;i++){
 					switch(listSheetImportRowsFieldsIce[i].FieldName) {
 						case "ICEName":
@@ -3597,6 +3613,10 @@ namespace OpenPmsDental {
 			int indexImportValue=gridMain.Columns.GetIndex("Import Value");
 			//Grabbing all of the GridRows marked for import, denoted with an 'X'.
 			List<GridRow> listGridRowsEdited=gridMain.ListGridRows.FindAll(x=>x.Cells[indexDoImport].Text=="X");
+			if(!PatientCalls.IsDirect()) {
+				List<string> listFieldsLogged=GetFieldsLoggedByApi();
+				listGridRowsEdited.RemoveAll(x => listFieldsLogged.Contains(x.Cells[indexFieldName].Text));
+			}
 			//Returns all of the imported GridRows where the Import Value != Current Value.
 			listGridRowsEdited=listGridRowsEdited.FindAll(x=>x.Cells[indexImportValue].Text!=x.Cells[indexCurrentValue].Text);
 			if(listGridRowsEdited.IsNullOrEmpty()) {

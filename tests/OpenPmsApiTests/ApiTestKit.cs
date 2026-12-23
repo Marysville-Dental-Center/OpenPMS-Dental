@@ -3,6 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -12,6 +13,27 @@ using OpenPmsDentalBusiness.Api;
 [assembly: DoNotParallelize]
 
 namespace OpenPmsApi.Tests {
+	///<summary>Preferences, each "0", for as long as a test needs any: this suite has no database, and a new Procedure asks for DxIcdVersion. Where an earlier test
+	///left some, those stay.</summary>
+	public sealed class PrefsFilled:IDisposable {
+		private readonly bool _isFilled;
+
+		public PrefsFilled() {
+			if(!OpenPmsDentalBusiness.Prefs.DictIsNull()) {
+				return;
+			}
+			_isFilled=true;
+			OpenPmsDentalBusiness.Prefs.FillCacheFromTable(OpenPmsDentalBusiness.Crud.PrefCrud.ListToTable(Enum.GetNames(typeof(OpenPmsDentalBusiness.PrefName))
+				.Select(x => new OpenPmsDentalBusiness.Pref { PrefName=x,ValueString="0" }).ToList()));
+		}
+
+		public void Dispose() {
+			if(_isFilled) {
+				OpenPmsDentalBusiness.Prefs.ClearCache();
+			}
+		}
+	}
+
 	[TestClass]
 	public static class ApiTestKit {
 		private static TestPki? _testPki;

@@ -200,7 +200,7 @@ namespace OpenPmsDental{
 					rowsInserted+=FormProcCodes.ImportProcCodes("",null,Properties.Resources.NoFeeProcCodes);
 				}
 				catch(ApplicationException ex) {
-					MessageBox.Show(ex.Message);
+					MessageBox.Show(ProcedureCalls.GetTextShown(ex));
 				}
 				Changed=true;
 				ProceduresQuestionL.SetInvalid(InvalidType.Defs, InvalidType.ProcCodes);
@@ -314,7 +314,7 @@ namespace OpenPmsDental{
 			#endregion
 			if(Changed) {
 				MessageBox.Show(Lan.g(this,"Done."));
-				if(!ProceduresArea.IsOn() || !(checkCodeImport.Checked || checkCodeGroups.Checked || checkTcodes.Checked)) {//MA-ROUTE-PROC: these three operations write it
+				if(!ProceduresArea.IsOn() || !(checkNcodes.Checked || checkCodeImport.Checked || checkCodeGroups.Checked || checkTcodes.Checked)) {//MA-ROUTE-PROC: these operations write it
 					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"New Customer Procedure codes tool was run.");
 				}
 			}
