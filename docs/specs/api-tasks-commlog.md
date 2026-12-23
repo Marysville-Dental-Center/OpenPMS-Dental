@@ -1,6 +1,7 @@
 # Tasks, commlog and alerts onto the OpenPMS API (API-MIGRATE, track M-I)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The questions of section 10 are answered.
+Status (2026-12-22): inventory and design from the code; the API part is not built. The questions of section 10 are answered. The program's own bugs of section 9 are fixed
+([BUGS-TASKS](../port-notes/BUGS-TASKS.md)), and sections 2 to 4 say what the program does since then; line numbers are those of the commit below.
 
 Read against the program at `617fed054`, the specification `8e375d1` and the service `653ad02`. Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `B/` is
 `OpenPmsDentalBusiness/`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `UC/` is `OpenPmsDental/User Controls/`, `Frm/` is `WpfControlsOD/Frms/`.
@@ -56,9 +57,9 @@ What the rough count listed wrongly: `task` in `DI/Tasks.cs:1464,1467` is in a c
 `DeleteForCommlog`;
 `AlertItems.CreateGenericAlert` (six calls, all in `PrefL.TryInstallOpenDentalService`, which nothing calls but a test keeps); `EdgeExpress.CNP.ReconcilePending` with
 `InsertLateResultAlert`
-(`B/WebBridges/EdgeExpress.cs:1305,1370`; the API's job does it, only tests call this one); `TaskAncestors.SynchAll` (`UC/UserControlTasks.cs:399`) belongs to version 5.5's
-upgrade: a schema step sets
-its preference and it goes (bug 32). `Commlogs.GetIncompleteEntry`, `GetDateTimeOfLastEntryForPat` and the triage code (`Tasks.TriageTaskListNum`, `GetOfficeDowns`) are reads for
+(`B/WebBridges/EdgeExpress.cs:1305,1370`; the API's job does it, only tests call this one); `TaskAncestors.SynchAll` belongs to version 5.5's
+upgrade: step 2026122210 set
+its preference, and only tests call it now (bug 32). `Commlogs.GetIncompleteEntry`, `GetDateTimeOfLastEntryForPat` and the triage code (`Tasks.TriageTaskListNum`, `GetOfficeDowns`) are reads for
 Open Dental's own office.
 
 ## 3. Writers
@@ -87,10 +88,14 @@ and nobody else added a note.
 **Read-only tasks** (`task.IsReadOnly`). The box that sets it is hidden (`F/FormTaskEdit.cs:384`), so new ones only come from data. `Tasks.IsAuthorizedOrOwner` (`DI/Tasks.cs:25`):
 a new task; `EditReadOnlyTasks`; or the user made
 it, it is in their inbox (or in no list), and nobody else added a note. For a read-only task:
-- everything in the window is off but Copy, Audit and Subscribers; Send To only for `IsAuthorizedOrOwner`; Done for those and for the user whose inbox holds it (`:1391-1411`); its
-  notes do not open;
-- in the task list Delete, Cut and Priority are off for everyone; Send to Me and Done for the same people as above (`UC/UserControlTasks.cs:2758-2776`);
-- the Chart's Set Complete and the Appointments module's reminder grid do not look at it (question 2).
+- **finishing it (Done)** is only for its author, the user whose inbox holds it (its list is `userod.TaskListInBox`, never 0) or `EditReadOnlyTasks`, everywhere (owner, 2026-12-22, question
+  2). One rule, `Tasks.IsFinishAllowed`, for the task window, the task list, the Chart's Set Complete and the reminders in the Appointments module; `Tasks.Update` refuses the rest
+  whoever calls it, before anything is written. The refusal is the program's for a missing permission: "Not authorized.", "A user with the SecurityAdmin permission must grant you
+  access for:", "Edit Read Only Tasks" (the window and the menus only grey Done);
+- everything else in the window is off but Copy, Audit and Subscribers; Send To only for `IsAuthorizedOrOwner`; its notes do not open, its attachments open read only (also from the
+  task list's menu, bug 35);
+- in the task list Delete, Cut and Priority are off for everyone; Send to Me for `IsAuthorizedOrOwner` and for the user whose inbox holds it;
+- marking it read stays anyone's.
 
 **Another person's inbox** (by user only): the New box is off and shows that person's mark (`F/FormTaskEdit.cs:226-236`). Marking read there: "Not allowed to mark off tasks in
 someone else's inbox."
@@ -109,7 +114,8 @@ program is right in each.
 1. `Validate` (1276). Refusals, thrown as text and shown in a box:
    "Task cannot be tagged repeating and also have a date." / "Tasks that are repeating must have a status of New." / "In repeating tasks, only the main parents can have a task
    status." (repeating, in a list, with a
-   date type) / "Not allowed to save changes because the task has been altered by someone else." (`WasTaskAltered` reads the row again and compares 13 columns; bug 20).
+   date type) / "Not allowed to save changes because the task has been altered by someone else." (`WasTaskAltered` reads the row again and compares every column a user can change;
+   bug 20) / a read-only task finished by somebody who may not (3.1).
 2. The log lines (3.2.2), **before** the update.
 3. When the status became Done and `ReminderGroupId` is not empty: `CopyReminderToNextDueDate` (3.2.4).
 4. The whole row is updated.
@@ -149,9 +155,9 @@ No line for priority, category, short description, reminder fields, dates, read 
 | Edit Task, Save, Send To, Reply, Go To | 4.2 | by button | yes, if anything or a note changed; not for a new task | list, task; old list; TaskAuthor for the old and the new author when it changed; TaskPatient for the old and the new patient when it changed |
 | Edit Task, extra lists of Send To (`SaveCopy`, `F/FormTaskEdit.cs:1312`; also `F/FormApptEdit.cs:1410`, `MM/ControlChart.DictatedLists.cs:251`) | a copy per list, a new reminder group when it is a reminder, notes, attachments | yes, but a copy for the user's own inbox opens on their screen instead, with no mark | no | list |
 | Edit Task, X or Cancel on a new task (`:1500`) | the task deleted | | no | none; the `TaskDelete` line |
-| Edit Task, closed without saving after a note was added to a Done task (`:1525-1537`) | status Viewed; an error is silent | yes | yes (`IsNoteChange`) | as a save |
-| Delete: window `:1175`, list `UC/UserControlTasks.cs:2465` | 3.2.1 | no | yes (bug 14) | list, task |
-| Done: list `UC/UserControlTasks.cs:1872`; reminders grid `MM/ControlAppt.cs:1969`; Chart's Set Complete `MM/ControlChart.cs:1334` | status Done; `DateTimeFinished` now when empty (the Chart: always now); all marks deleted | no | yes | task |
+| Edit Task, closed without saving after a note was added to a Done task (`:1525-1537`) | status Viewed and no `DateTimeFinished`, nothing else (bug 33); an error is silent | yes | yes (`IsNoteChange`) | as a save |
+| Delete: window `:1175`, list `UC/UserControlTasks.cs:2465` | 3.2.1 | no | yes, `UserNumHist` who deleted it | list, task |
+| Done: list `UC/UserControlTasks.cs:1872`; reminders grid `MM/ControlAppt.cs:1969`; Chart's Set Complete `MM/ControlChart.cs:1334`; all three `Tasks.MarkDone` | status Done; `DateTimeFinished` now, to the second (a task already Done keeps its time); then all marks deleted | no | yes | task |
 | Send to Me `UC/UserControlTasks.cs:2202` ("You do not have an inbox.") | the list | **no**, the task opens at once | yes | old list, new list, task |
 | Paste after Cut `:2094` | list, `DateTask`, `DateType`, `IsRepeating`, `FromNum` 0; a new reminder group | yes, also for the user | yes, `Descript` replaced by `This task was cut from task list <path> and pasted into <path>` | old list, task, new list |
 | Paste after Copy `:2172` | a new task with the notes and their own times (insert, then update); **no attachments** | yes | yes, `This task was copied from task <n> in task list <path>` | task, list |
@@ -175,17 +181,19 @@ while `TasksForApptAllowMultiple` is off: "Not allowed to copy Tasks with Appoin
 - **The next one** (`CopyReminderToNextDueDate`, 1168). Not for Once; not when the group has a task with a later `DateTimeEntry`. A copy of the task: new number, New,
   `DateTimeFinished` empty, `DateTimeEntry` moved forward, inserted (no log line,
   no notes, no attachments), then `AddUnreads` (a future reminder marks the acting user too), then signal TaskPopup. It is made **before** the finished task is updated.
-- **Moving forward** (`CalcTaskForwardDate`, 1193). `floor` = today, or the task's own date when that is later. Steps are repeated until the date is after `floor`:
-  Daily: + frequency days. Weekly: until also a ticked weekday; from a Sunday - 6 + 7 x frequency days, else + 1 day. Monthly and Yearly: + frequency months or years, the day cut
-  to the month's length, the time kept.
-  Types are tested in this order (Daily, Weekly, Monthly, Yearly). Bugs 10 and 11.
+- **Moving forward** (`CalcTaskForwardDate`, 1193). A frequency below 1 counts as 1. `floor` = today, or the task's own date when that is later. Steps are repeated until the date is after `floor`:
+  Daily: + frequency days. Weekly: until also a ticked weekday (none ticked: the weekday of the date it starts from); from a Sunday - 6 + 7 x frequency days, else + 1 day. Monthly and
+  Yearly: + frequency months or years, the day being the task's own, the time kept. The task's own day is worked out once, before the first step: when its date is the last day of its
+  month, the highest day of the month among all tasks with its `ReminderGroupId` (its own day when that is higher, or without a group), else the day of its date; in each month it is
+  cut to the month's length.
+  Types are tested in this order (Daily, Weekly, Monthly, Yearly).
 
 #### 3.2.5 Legacy repeating tasks (only with the preference `TasksUseRepeating`)
 
 Opening the By Date, Week or Month tab at its trunk **writes**, on every refresh (`UC/UserControlTasks.cs:905-1000`): (1) each list shown that came from a repeating one (`FromNum`)
 with no task marked done is deleted with everything in it
 (`DeleteEntireList`); (2) each task with `FromNum` that is still New is deleted; (3) each repeating list of that date type without a copy on that date is duplicated with its lists,
-tasks and notes (`DuplicateExistingList`); (4) the same for
+tasks and notes (`DuplicateExistingList`, always a copy, whatever is on the clipboard: bug 8); (4) the same for
 repeating tasks. No log, mark or signal. Two computers opening the same date at once can make two copies.
 
 ### 3.3 `tasknote`
@@ -221,6 +229,10 @@ By user is **off** in a new database (`db/init/new-database.sql`). Then New is t
   "Mode is required.", "SentOrReceived is required.". A blank note is allowed, except in the window that always stays open. "Error saving signature."
 - **Save** (280): insert and log `CommlogCreate`, or update of the whole row and log `CommlogEdit`; both lines have **empty text** and `FKey` 0. An existing entry is updated and
   logged even when nothing changed; so is a new one after its first autosave.
+- **A type that is hidden now** is not in the list; an entry that has it keeps it (bug 36).
+- **The program closing** (`SaveWork`, `MM/FormOpenDental.cs:6981`). Without asking (all workstations shut down, an automatic log off): each open entry with unsaved changes that the user
+  may save is saved, and a new one that has a note; one that did not change, a new blank one and one whose Save is off are not. With the question (the user closes or logs off): the
+  windows beside the program ask for themselves, and only the window that always stays open is saved, when it has a note (bug 25).
 - **Autosave** (313; preference `CommLogAutoSave`, new entries only): every 10 seconds when something differs. First time: insert, log `CommlogCreate` "Autosave"; then updates
   without a line. Closed without Save: the entry is deleted, log
   `CommlogEdit` "Autosaved Commlog Deleted".
@@ -249,7 +261,7 @@ signed-in user, and **none checks a permission or writes a log line**, unless sa
 | | appointment card printed `MM/ControlAppt.cs:4481` | MISC | `Appointment card sent`; inside the page's drawing code, so once for each time a page is drawn |
 | | Confirmation List, postcards `F/FormConfirmList.cs:481` | MISC, Mail, Sent | `Confirmation postcard printed for <last, first>` and the address; one a row |
 | Recalls (moved), M-C | recall and reactivation lists, after printing or e-mailing `F/FormRecallList.cs:1158` → `Commlogs.InsertForRecallOrReactivation` (`DI/Commlogs.cs:166`) | RECALL or REACT, Mail or Email, Sent | `Recall reminder.`, `Second Recall reminder.`, `Third ...`, `Recall reminder: <n+1>`; two spaces, the status name or `Status None`. **At most one a day** for the patient, type and mode; also an `ehrmeasureevent` ReminderSent, its text cut to 199 and `...` |
-| | the lists' Commlog button and Set Status `:1434` | as the first | the window for the first patient; then the same entry for each other patient selected |
+| | the lists' Commlog button and Set Status `:1434` | as the first | the window for the first patient; then the same entry, unsigned, for each other patient selected; none when it was deleted in the window |
 | | Undo `F/FormRecallListUndo.cs:49` | | **deletes** every RECALL commlog of a day, whoever made it: `SecurityAdmin`; "Delete all <n> commlog entries?"; "Date is from more than one week ago.  Continue anyway?"; log `CommlogEdit` "Recall list undo tool ran", patient 0 |
 | Patients (M-C) | Add Family `Frm/FrmPatientAddAll.xaml.cs:2946,3307` | MISC | the window's entry has no patient until the family is saved; then `PatNum` is set. Deleted when the window is cancelled |
 | | referral commlogs `Frm/FrmCommReferral.xaml.cs:97,100` | a CommLogReferralTypes definition or 0 | no patient, `ReferralNum`, `CommReferralBehavior`; a blank note saves nothing; no permission, no line. Added to a new referral: saved with `ReferralNum` 0, set later, deleted on Cancel (`Frm/FrmReferralEdit.xaml.cs:332,440,468`). Deleted with the referral (`:351`), moved with a merge (`DI/Referrals.cs:426`) |
@@ -342,7 +354,7 @@ categories."). Signals AlertCategories, AlertCategoryLinks (bug 23).
 Types marked as Open Dental's own are not listed, so saving a category drops its links to them: the API does the same (nothing raises them).
 
 **Subscriptions:** Edit User replaces the user's rows with categories x clinics; -1 is "All", 0 "HQ"; without clinics `ClinicNum` 0 (`F/FormUserEdit.cs:517-556`). Copy User copies
-them (`DI/Userods.cs:989`). The Central Manager: bug 24.
+them (`DI/Userods.cs:989`). The Central Manager neither reads nor writes them (bug 24).
 
 ### 3.8 `signalod` and `sigmessage`
 
@@ -422,17 +434,20 @@ no priorities defined: "There are no task priorities in Setup | Definitions.  Th
 
 1. Fields: reminder type, frequency (0 for Once) and group; `DateTimeEntry`; a Done task whose list changed becomes Viewed. A task without a priority gets the default one: for a
    new reminder the first definition with value `R`, else the last with `D`, else the last visible.
-2. Marks: Done deletes all. Else by user: a future reminder marks the user; the user's own mark is set or deleted by the New box; in someone else's inbox only deleted. Not by user:
-   the status is New or Viewed by the box.
-3. A new task: `Tasks.Update` (log `New task added`). An existing one: if it changed elsewhere, "There have been changes to the task since it has been loaded.  You must refresh
-   before saving. Would you like to refresh now?"; if a field differs, `Tasks.Update`.
+   `DateTimeFinished`: a Done task that is opened again has none; one finished now gets now, unless another time than the one it already had was typed; else what the box says.
+   Not by user: the status is New or Viewed by the New box.
+2. A new task: `Tasks.Update` (log `New task added`). An existing one: if it changed elsewhere, "There have been changes to the task since it has been loaded.  You must refresh
+   before saving. Would you like to refresh now?"; if a field differs, `Tasks.Update`. A refusal writes nothing at all.
+3. Marks, after the task (`Tasks.SaveFromTaskEdit`): Done deletes all. Else by user: a future reminder marks the user; the user's own mark is set or deleted by the New box; in someone
+   else's inbox only deleted.
 4. History (existing, when a field or a note changed): the task as it was, `UserNumHist`, `IsNoteChange`.
-5. Pop-up when: new; a note changed and the task was Done; it became a reminder. (A changed description is meant to and never does: question 1.)
+5. Pop-up (`Tasks.IsPopupNeeded`) when: new; the description changed, not the short one, unless the task is finished with the same save (owner, 2026-12-22, question 1); a note changed
+   and the task was Done; it became a reminder.
 6. Signals (`SendSignalsRefillLocal` 1439), when anything changed.
 
 **Send To** (1282): the first list chosen, then 1 to 4; `SaveCopy` for the others; pop-up when anything changed; signals. **Reply** (1226; "No inbox has been set up for this user
 yet."): with nothing changed it asks for a note first; then as Send To, the list being the inbox of the last
-other person who wrote. **Closing** not by user: the user's marks on the task are deleted, whatever the button.
+other person who wrote. When it is refused the task keeps its list and its Done box, and a note written for it is told to its readers, as after Add Note (bugs 19, 34). **Closing** not by user: the user's marks on the task are deleted, whatever the button.
 
 **Operations.** `createTask` `{task fields, Notes[], Attachments[], CopyToTaskListNums[], MarkUnread}` and `updateTask` (If-Match) `{changed fields, CopyToTaskListNums[], Notify,
 MarkRead or MarkUnread}`.
@@ -573,7 +588,7 @@ here is saved as a whole list from a window but the alert categories' links and 
 |---|---|
 | `F/FormTaskEdit.cs` | new tasks without a row; keeps pending notes and attachments; one call for each button; `AddUnreads` and `SendSignalsRefillLocal` go, `RefillLocalTaskGrids` stays with the answer |
 | `F/FormTaskNoteEdit.cs`, `F/FormTaskAttachments.cs`, `F/FormTaskAttachmentEdit.cs` | on a new task give the row back to the task window |
-| the five places that add a task (3.2.3) | no insert; the lists chosen go into the window, which sends them as `CopyToTaskListNums`; `SaveCopy` after the window goes (bug 17) |
+| the five places that add a task (3.2.3) | no insert; the lists chosen go into the window, which sends them as `CopyToTaskListNums`; `SaveCopy` after the window goes |
 | `UC/UserControlTasks.cs` | Done, mark read, paste, Send to Me, priority, delete, move, archive, dated tabs: one call each |
 | `MM/ControlAppt.cs:1916-2003`, `MM/ControlChart.cs:1334` | `markTaskRead`, `finishTask` |
 | `F/FormRecallList.cs` | `setRecallStatus` carries the commlog; the Commlog button sends the other patients' entries in one call |
@@ -604,7 +619,7 @@ here is saved as a whole list from a window but the alert categories' links and 
 | `ehrmeasureevent` of recall commlogs (M-G) | the API writes this one row from the first day; it does so for `setRecallStatus` |
 | `document.Description` (M-H) | the API writes that column from the first day, as it writes documents already; importing a file stays the program's until M-H |
 | `userod.TaskListInBox` on archive; signal Security (M-K) | the API writes that column in `archiveTaskList`; Setup > Tasks > Inboxes stays `Userods.Update` |
-| `alertsub` in Edit User and Copy User (M-K) | after the user's direct save, `replaceAlertSubs`. The Central Manager writes other practices' databases without their API: its sync stays direct until M-K designs it (bug 24) |
+| `alertsub` in Edit User and Copy User (M-K) | after the user's direct save, `replaceAlertSubs`. The Central Manager writes other practices' databases without their API: its sync stays direct until M-K designs it, and leaves subscriptions alone (bug 24) |
 | `alertitem` of a cleared signature (M-B, M-D), of Pearl (M-H) | `createAlertItem` after the save; with M-B served, inside it |
 | `CallbackRequested` deletes in `DI/Appointments.cs` (M-D) | `deleteAlertItems`, routed in `AlertItems.DeleteFor`; the service does it in its own appointment writes |
 | `securitylog.FKey` to 0 when a task is deleted | the API |
@@ -614,74 +629,134 @@ here is saved as a whole list from a window but the alert categories' links and 
 
 ## 9. Bugs found
 
-Each was read in the code; none was run. "Program" is fixed in a window or a calculation; "API" sits only in saving code the API replaces.
+Each was read in the code; none was run. "Program" is fixed in a window or a calculation; "API" sits only in saving code the API replaces. After each entry: what became of it on 2026-12-22
+([BUGS-TASKS](../port-notes/BUGS-TASKS.md)). "**Fixed**" is in the program, and what it says is the behaviour the API keeps; "**Fixed in the API**" is still wrong in the program, and says
+exactly what the API must do.
 
 1. `F/FormTaskEdit.cs:1139`: "notes or descript changed" compares the box with `TaskCur.Descript`, which `SaveCur` has just set from the box, so it is never true. Changing the
    description of someone's task marks it unread for nobody and pops up nowhere. Question 1. (Program)
+    **Fixed.** A changed description, not the short one, marks the task for its author and subscribers but not for the user who changed it, and pops up. Not when the task is finished with the
+    same save (`Tasks.IsPopupNeeded`).
 2. `F/FormTaskEdit.cs:1009-1035`: the marks are deleted or set before the save can be refused (changed elsewhere, 1085 and 1097). Ticking Done on such a task removes everybody's
    marks and the task stays open. Rule: marks after the update. (Program)
+    **Fixed.** `Tasks.SaveFromTaskEdit` writes the task, then the marks; a refusal writes nothing. The Chart's Set Complete did the same and is fixed with it. A future reminder saved in someone
+    else's inbox now always marks the user who saves it: it did not when the inbox's owner had not read it.
 3. `DI/Tasks.cs:598-613`: a user subscribed to a list and to a list above it gets the task twice (one row for each subscription). At sign-in the same reminder opens two windows, a
    due reminder too, and the number on the Tasks button is too high and stays so, as only one is removed. Rule: each task
    once. (Program, the read)
+    **Fixed**, for every reader of `Tasks.GetNewTasksThisUser`.
 4. `DI/TaskUnreads.cs:62-117`: `AddUnreads` leaves `task.IsUnread` true when the *author* was marked. After saving a note on somebody else's task, the trunk tabs, which refill
    without reading, show it as new to the user who wrote the note. Rule: the flag is the user's own. (Program)
+    **Fixed.** `AddUnreads` no longer sets the flag for the author's mark. In someone else's inbox the window still holds the owner's mark in it, as that list shows it.
 5. `UC/UserControlTasks.cs:2526-2534`: deleting from the list looks at `taskList`, which is always null there, so the log always says "Deleted task from tasklist. Task list no
    longer exists." Rule: the list's name, as the window does. (API)
+    **Fixed in the API**, not in the program: `Deleted task from tasklist <list name>.`; `Deleted task from tasklist. Task list no longer exists.` only when the list is gone; `Deleted task` from the
+    trunk.
 6. `UC/UserControlTasks.cs:2359-2372`: a list moved into a list below itself leaves the ancestors of every task in it and in the lists below as they were: counts, marks and pop-ups
    follow the old place. Rule: rebuild them all. (API)
+    **Fixed in the API**, not in the program: after the lists are saved, the `taskancestor` rows of every task in the moved list and in each list below it, at its old and its new place, are
+    deleted and written again from the new parents.
 7. `DI/TaskLists.cs:521-530`: `HasGlobalFilterTypeInTree` without its list argument uses the null argument and stops with an error. Pasting a list whose own filter is None while
    filters are on fails. With the argument it would walk all lists, not those below. (Program)
+    **Fixed.** The list and every list below it, at any depth, each once.
 8. `UC/UserControlTasks.cs:2404-2434`: the duplicate for a dated tab looks at `_wasCut`, the clipboard's state. After Cut, opening a dated tab **moves** the repeating list to that
    date in place of copying it, so it no longer repeats. Rule: always copy. (API)
+    **Fixed**, here because it loses staff's repeating list today: always a copy. The API's `refreshDatedTasks` does the same.
 9. `DI/TaskSubscriptions.cs:75-95`: subscribing to a list that is someone's inbox asks for the *owner's* marks. Future reminders the owner has not read get no mark for the new
    subscriber and never pop up by user; those already marked can be marked twice. Rule: the subscriber's marks. (API)
+    **Fixed in the API**, not in the program: subscribing marks, for the subscriber, each reminder in the list and the lists below it (without following a list they already subscribed to) that is not
+    done, is due in the future and has no mark of the subscriber's; it never asks for the inbox owner's marks, and never makes a second mark.
 10. `DI/Tasks.cs:1193-1220`: a repeating reminder with frequency 0, or a weekly one with no day, never ends the loop: the program hangs when it is finished. The window prevents
     both; a row from elsewhere (the served `createTask`) does not. Rule: frequency below 1 counts as 1; no day counts as the
     task's own weekday. (Program)
+    **Fixed.** "Its own weekday" is that of the date the calculation starts from.
 11. `DI/Tasks.cs:1221-1232`: a monthly reminder on the 31st moves to the 28th in February and stays on the 28th; the same for the 29th and 30th, and a yearly one of 29 February.
     Rule: when the date is its month's last day, use the highest day of the group's tasks, cut to the month. (Program)
+    **Fixed**, as proposed; the group's tasks are read once, before the first step, and a late finish that steps over several months keeps the day too (3.2.4).
 12. `DI/TaskHists.cs:74-79`: the history window stops with an error when an entry's priority changed from or to none (0) or a deleted definition. Tasks made by the service and by
     Withdraw have no priority until first saved. Rule: "none". (Program)
+    **Fixed.** "none" for no priority, "(DELETED)" for a deleted definition, as for a deleted list.
 13. `DI/Tasks.cs:1346-1348`: attaching an appointment that was deleted meanwhile reads its patient before the null check; staff see "Object reference not set..." and cannot save.
     Rule: what the code means: the task is saved, with "(appointment deleted)" in the line. (API)
+    **Fixed in the API**, not in the program: the task is saved, and the line says `to object type appointment for (appointment deleted)`; its patient is 0.
 14. `F/FormTaskEdit.cs:1219`, `UC/UserControlTasks.cs:2184,2548`: delete and paste put the acting user in the history's `UserNum`, the author, not in `UserNumHist`: the author is
     lost from that row, and the next row reads "Task author changed". (API)
+    **Fixed**, here because the deleted task's history is the only record of its author: `UserNum` stays the author, `UserNumHist` is who deleted or pasted it. Rows written before stay as they are.
 15. `F/FormTaskEdit.cs:1325-1329`: a task sent to several lists copies the notes with the time of sending, as an insert always takes now. Paste restores their times. Neither writes
     `New task added`. Rule: the notes' own times, and the line. (API)
+    **Fixed in the API**, not in the program: each copy's notes keep the original notes' `DateTimeNote` and author, and each new task, a sent copy or a pasted one, gets the line `New task added`.
 16. `F/FormTaskAttachmentEdit.cs:217` (also 99): saving an attachment whose document was deleted stops with an error. Rule: save the text, leave the document. (Program)
+    **Fixed.** The attachment is saved, its document left alone. A document that exists gets the description only: the whole row was written, over changes made to it since the window opened. Import
+    on such an attachment stopped with the same error, and no longer does.
 17. `F/FormApptEdit.cs:1409-1411`, `MM/ControlChart.DictatedLists.cs:248-251`: Delete in a new task's window answers OK, so with several lists chosen the deleted task is still
     copied to the others and pops up there. Rule: no copies. (Program)
+    **Fixed**, in `SaveCopy` itself. New Task in the task search returned the deleted task's number and no longer does.
 18. `F/FormTaskEdit.cs:1052-1057, 1528`: a Done task that is opened again keeps `DateTimeFinished`, and finishing it later keeps the first time (`UC/UserControlTasks.cs:1881`); the
     Chart writes now. Rule: cleared on reopening. (Program)
+    **Fixed**, in the window, by Reply and Send To, and on Cancel. A task reopened by an earlier release still has its old time: finishing it now writes now, unless another time was typed
+    (`Tasks.GetDateTimeFinished`).
 19. `F/FormTaskEdit.cs:1252-1255, 1271-1274`: when Reply's save is refused the window keeps the other person's inbox as the task's list, without showing it; Save then sends the
     task there. Rule: put the list back. (Program)
+    **Fixed.** The list and the Done box are put back, unless the user chose to refresh, which reads both.
 20. `DI/Tasks.cs:1405-1429`: the check for someone else's change leaves out priority, category, short description, read-only and the reminder fields, and the whole row is written:
     such a change is overwritten. Rule: If-Match. (API)
+    **Fixed**, here because it loses other people's changes today: the check compares every column a user can change, so such a save is refused with the words of 3.2.1. The API's If-Match does the
+    same. The short description's box now stops at 255 characters, what its column holds; the rest was cut without a word.
 21. `DI/TaskLists.cs:586-598`: archiving removes subscribers, reminders and inboxes of the list only. Lists below it are hidden too, but keep theirs: their tasks still pop up, from
     a list nobody can open. Rule: the whole tree. (API)
+    **Fixed in the API**, not in the program: for the archived list and every list below it, `ReminderType` 0 on their tasks, their subscriptions deleted, `userod.TaskListInBox` 0 where it names one of
+    them; signal Security. Only the list itself gets status 1.
 22. `DI/PredetPreAuths.cs:301-303`: the withdraw task sends signal Task only: it does not pop up, and an open list does not show it. Rule: as any new task. (API)
+    **Fixed in the API**, not in the program: marks as for any new task (3.4), then signals TaskPopup and Task on the task and TaskList on its list, and the line `New task added`.
 23. `Frm/FrmAlertCategoryEdit.xaml.cs:90`: deleting a category names `AlertCategories` twice and never `AlertCategoryLinks`, so other computers keep the links and the alerts until
     they start again. Users' subscriptions to it stay behind. Rule: both signals; delete the subscriptions. (API)
+    **Fixed in the API**, not in the program: `deleteAlertCategory` deletes the category, its links and the `alertsub` rows that name it, and signals AlertCategories and AlertCategoryLinks.
 24. `CentralManager/Db/CentralSyncHelper.cs:298,369`, `DI/AlertSubs.cs:19`: the sync deletes, in each practice's database, the alert subscriptions of the users whose numbers equal
     the **central** database's numbers: other people's. It then inserts rows with the old `Type` column and no category, which
     nothing reads. `CentralManager/FormCentralUserEdit.cs:153-163` saves the same useless rows, for the signed-in user and not the one edited. Rule: do not touch subscriptions
     until M-K designs it. (Program, soon: it loses data)
+    **Fixed.** The sync neither reads nor writes `alertsub` (`AlertSubs.DeleteAndInsertForSuperUsers` is gone), and the Central Manager's Edit User saves none: its Alert Subs list is off and says
+    "Set in each practice's Edit User". Subscriptions it deleted before do not come back by themselves: staff set them again in Edit User.
 25. `Frm/FrmCommItem.xaml.cs:428-437`: when all workstations are shut down every open commlog is saved, also one the user may not edit, and one that did not change; each writes a
     `CommlogEdit` line. Rule: only with the permission and a change. (Program)
+    **Fixed**, and wider than described. Without asking (shutdown of all workstations, an automatic log off): what the user changed and may save, and a new entry with a note (3.5.1). With the
+    question: the entry was saved before the window asked, so "No" kept it; now only the window that always stays open is saved. Each entry is saved once, not once for each open commlog, and one that
+    fails does not stop the others.
 26. `F/FormRecallList.cs:1427-1436`: the Commlog button for several patients. If the first entry was deleted in the window (possible once autosaved) the others still get it. A
     signature made for the first is copied and stays valid, as its key has no patient. No `CommlogCreate` line for the others.
     Rule: no copies after a delete; no signature on copies; a line each. (Program; the line: API)
+    **Fixed.** No copies after a delete, and none is signed. The line, `CommlogCreate` with empty text for each other patient, is **fixed in the API**, not in the program.
 27. `UC/UserControlTasks.cs:2255-2257`: "Automatically added task note: Returned Call" is logged when the note's window opens, also if the note is then cancelled; a saved one is
     logged twice. Rule: with the note. (API)
+    **Fixed in the API**, not in the program: the line is written with the note, once, in place of `Added task note`: `Automatically added task note: Returned Call` when the note was started by Send to Me and Go
+    To, whatever text it was saved with; none when it is cancelled.
 28. `F/FormTxtMsgEdit.cs:130`: a new entry for a CallFire text is logged as `CommlogEdit`. Rule: `CommlogCreate`. (API)
+    **Fixed in the API**, not in the program: `CommlogCreate` "Insert Text Message" (3.5.3, `Origin` TextMessage).
 29. `MM/ControlAppt.cs:1908-1909`: double-clicking a reminder deleted elsewhere stops with an error; `UserControlTasks` checks for it. (Program)
+    **Fixed.** "Task already deleted.", and its row goes from the list.
 30. `DI/DatabaseMaintenances.cs:10585-10594`: lists taken out of a ring are put in `FIX TASKLISTS` without rebuilding the ancestors of their tasks. (API)
+    **Fixed in the API**, not in the program: as bug 6, for every task in the lists taken out of the ring and in the lists below them.
 31. `F/FormTaskEdit.cs:520, 544, 1143, 1256, 1273, 1304, 1535`, `UC/UserControlTasks.cs:2186`: the pop-up signal goes out before the marks. A computer that reads between the two
     misses the mark, and nothing tells it again. (API)
+    **Fixed in the API**, not in the program: marks, then signals, then the event (4.1).
 32. `UC/UserControlTasks.cs:394-404`, `db/init/new-database.sql:9417`: a **new** database has `TaskAncestorsAllSetInVersion55` 0, so the first computer that opens Tasks asks "A
     one-time routine needs to be run.  It will take a few
     minutes.  Do you have time right now?"; after No the patient's tasks do not follow the patient until the next start. Nothing needs the routine any more. Rule: the preference is
     1, by a step and in a new database. (Program)
+    **Fixed**, by step 2026122210. The program no longer asks on any database.
+
+Found while fixing them, all of the program:
+
+33. `F/FormTaskEdit.cs:1528-1530`: Cancel after a note was added to a Done task opens the task again, and saved whatever else had been changed in the window with it: its author, its patient or appointment,
+    the fields of a refused save. **Fixed.** Only the status and the finished time are written.
+34. `F/FormTaskEdit.cs:1264-1279`: the note Reply asks for was not counted as a note: the history row did not say so, and after a refused reply the window did not show it and nobody was told of it. **Fixed.**
+    As after Add Note.
+35. `UC/UserControlTasks.cs:2349`: a read-only task's attachments, read only from the task's window, could be changed from the task list's menu. **Fixed.** Read only there too.
+36. `Frm/FrmCommItem.xaml.cs:150-153`: saving a commlog whose type is hidden now set its type to none. **Fixed.** It keeps it. The API must keep a type it is not asked to change, hidden or not.
+37. `DI/Tasks.cs:1584`: a list holding a task without a priority (12), or with a deleted one, stopped with an error instead of showing, when no priority is the default (value `D`) and another task has one.
+    **Fixed.** Such a task sorts below the others.
+38. `UC/UserControlTasks.cs:1882`, `MM/ControlAppt.cs:1977`: after Done, the task on screen had its finished time to the millisecond and its row to the second, so the next change to it from the
+    list was refused with "altered by someone else". **Fixed.** Both to the second.
 
 In the service: 5.2, rows 1 to 9.
 
@@ -701,7 +776,7 @@ still need Task Note Edit to change; a new task is written only when saved; the 
 
 ## 11. Tests to keep or add
 
-- Keep: `tests/BTASKTests` (reminder catch-up, attachment windows, categories, appointment tasks), `UnitTests/UnitTests/TasksTests.cs`, `TaskListsTests.cs`, `AlertItemsTests.cs`,
+- Keep: `tests/BTASKTests/TaskBugDbTests.cs` and `tests/FB2Tests/TaskAndCommlogBugsTests.cs` (section 9, as the program behaves), `tests/BTASKTests` (reminder catch-up, attachment windows, categories, appointment tasks), `UnitTests/UnitTests/TasksTests.cs`, `TaskListsTests.cs`, `AlertItemsTests.cs`,
   `UnitTests/IntegrationTests/UserControlTasksTests.cs`, `tests/P262MiscTests/CommlogReferralTypesTests.cs`,
   `BSHELLTests.SignalPurgeMovedTests`, `AlertListTests`.
 - **Marks, a table of cases against both sides:** author, acting user, subscriber of the list and of a list above, both at once; done; future reminder; by user and not; each button
