@@ -39,6 +39,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///Api.SetupLists (docs/specs/api-setup-lists-1.md). Not in
 		///AreasInThisBuild: switched off, so the program writes them itself, until the service serves the whole area.</summary>
 		SetupLists,
+		///<summary>MA-ROUTE-PROC: procedures, their notes, codes, code groups and orthodontic cases (docs/specs/api-procedures.md, saves in Api.Procedures).
+		///Not in AreasInThisBuild: switched on together with appointments and treatment plans (docs/specs/api-migration.md).</summary>
+		Procedures,
+		///<summary>MA-ROUTE-PAT: patients and families, referrals, employers, popups and what else is kept with a patient (docs/specs/api-patients.md, saves in
+		///Api.Patients). Not in AreasInThisBuild: switched on together with insurance plans (docs/specs/api-migration.md).</summary>
+		Patients,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -135,6 +141,8 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Claims://CLAIMS-MOVE: the step that writes Legacy Open Dental claims, off
 					return ClaimsLegacySetting.STEP_LEVEL;
 				case ApiArea.SetupLists://API-ROWS: no step yet; it comes with the release that adds the area to AreasInThisBuild (StepLevel_EveryArea requires one)
+				case ApiArea.Procedures://the same
+				case ApiArea.Patients:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -159,6 +167,10 @@ namespace OpenPmsDentalBusiness.Api {
 					return "the claims area";
 				case ApiArea.SetupLists:
 					return "setup lists";
+				case ApiArea.Procedures:
+					return "procedures";
+				case ApiArea.Patients:
+					return "patients and families";
 				default:
 					return apiArea.ToString();
 			}

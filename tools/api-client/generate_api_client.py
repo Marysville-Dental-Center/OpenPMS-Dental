@@ -50,7 +50,16 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "PharmClinic": "ApiPharmClinic", "Program": "ApiProgram", "ProgramProperty": "ApiProgramProperty", "ProviderErx": "ApiProviderErx",
                 "QuickPasteNote": "ApiQuickPasteNote", "RequiredField": "ApiRequiredField", "RequiredFieldCondition": "ApiRequiredFieldCondition",
                 "RxAlert": "ApiRxAlert", "RxDef": "ApiRxDef", "ScheduledProcess": "ApiScheduledProcess", "UserQuery": "ApiUserQuery",
-                "WikiListHist": "ApiWikiListHist", "WikiPage": "ApiWikiPage"}
+                # MA-ROUTE-3: the patients' and the procedures' tables.
+                "Appointment": "ApiAppointment", "Carrier": "ApiCarrier", "CodeGroup": "ApiCodeGroup", "EhrPatient": "ApiEhrPatient",
+                "Employer": "ApiEmployer", "Guardian": "ApiGuardian", "InsPlan": "ApiInsPlan", "InsSub": "ApiInsSub",
+                "OrthoCase": "ApiOrthoCase", "OrthoPlanLink": "ApiOrthoPlanLink", "OrthoProcLink": "ApiOrthoProcLink",
+                "OrthoSchedule": "ApiOrthoSchedule", "PatField": "ApiPatField", "PatPlan": "ApiPatPlan",
+                "PatRestriction": "ApiPatRestriction", "PatientEditSameForFamily": "ApiPatientEditSameForFamily",
+                "PatientLink": "ApiPatientLink", "PatientNote": "ApiPatientNote", "PatientRace": "ApiPatientRace",
+                "PayorType": "ApiPayorType", "Popup": "ApiPopup", "ProcCodeNote": "ApiProcCodeNote", "ProcMultiVisit": "ApiProcMultiVisit",
+                "ProcNote": "ApiProcNote", "Procedure": "ApiProcedure", "ProcedureCode": "ApiProcedureCode", "Question": "ApiQuestionRow",
+                "Reactivation": "ApiReactivation", "RefAttach": "ApiRefAttach", "Referral": "ApiReferral"}
 
 
 def read_pin():

@@ -86,8 +86,9 @@ namespace OpenPmsApi.Tests {
 			ApiArea[] arrayAreas=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge };
 			//CLAIMS-MOVE: the claims area is an area of the enum but not of AreasInThisBuild: the one area with a setting (Legacy Open Dental claims,
 			//owner, 2026-12-16), decided by ApiClaims.IsClaimsAreaServed.
-			//API-ROWS: the setup lists are known to the routing and switched off until the service serves them.
-			CollectionAssert.AreEqual(arrayAreas.Append(ApiArea.Claims).Append(ApiArea.SetupLists).ToArray(),Enum.GetValues(typeof(ApiArea)));
+			//API-ROWS, MA-ROUTE-3: the setup lists, procedures and patients are known to the routing and switched off until the service serves them.
+			CollectionAssert.AreEqual(arrayAreas.Append(ApiArea.Claims).Append(ApiArea.SetupLists).Append(ApiArea.Procedures)
+				.Append(ApiArea.Patients).ToArray(),Enum.GetValues(typeof(ApiArea)));
 			CollectionAssert.AreEqual(arrayAreas,ApiRouting.AreasInThisBuild.ToList());
 			//MAINT-API-2 (owner, 2026-12-05): routed with its release, no switch; a test process has no API address, so maintenance is unavailable,
 			//never direct.

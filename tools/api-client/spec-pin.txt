@@ -88,8 +88,10 @@
 # MA-ROUTE to 940405e with the setup lists, scheduling and procedures of the migration's first wave (128 operations new; 52 for single rows of lists
 # that are saved whole are gone, which no service served; a chart view is saved whole, so rows.txt no longer has it); 3b5c912 and 4dece86 (rows moved
 # by one operation; dates that were called times), 8e375d1 (a claim goes to its payer once) and what is between them.
+# MA-ROUTE-3 to b6429d1 with patients and families, the imports of procedure codes (applyProcedureCodeImport) and the rest of the procedures
+# (docs/specs/api-patients.md and api-procedures.md, section 5).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=940405eea0deadc69fd1bdf8a184f9038ffcc025
+commit=b6429d1462328ed776c180454289e477ec409ee8
 version=1.0.0-draft
-bundle-sha256=4b6e90c69a55d0de4f4d36aa7e9094560bb0772df4d494614237680498e7aba9
+bundle-sha256=8f8b72e5695f712a3fc9256d0f72e441a34349d23fe425a27a32a00787951ffd
