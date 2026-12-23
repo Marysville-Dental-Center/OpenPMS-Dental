@@ -148,3 +148,8 @@ routed part's `return` first; it now looks after that part, and the suite passes
 The parity round (2026-12-23): `ParityAppointmentsTests` and `ParityProceduresTests` (17) against the stand-in; on a database `AnAppointmentWhoseStartIsTaken_KeepsItsLength` and `EditProcedure_DoNotBillToIns_ThenCancel_IsAsItWas`, the second in the
 window itself. The routed windows' own steps (the draft before Edit Appointment, the four buttons of a new procedure) are checked in the source (`BugsWiringTests`); none was driven against the stand-in or the real service. Gate: a full build with analyzers
 and 26 suites, 4,924 tests, 4,777 passed, 147 skipped (galleries, devices), none failed: `OpenPmsApiTests` 2,096, 24 skipped of 2,120; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `M2APPTTests` 97; `BPROCTests` 122.
+
+Round two (2026-12-23): `AppointmentsRoundTwoTests` (10) and one more in `AppointmentsSetupTests` against the stand-in; on a database, in `M2ApptDbTests`, the order of planned appointments, what a deleted appointment leaves, and HL7 messages without a time or a length. The
+windows' own steps are checked in the source (`BugsWiringTests`); none was driven against the stand-in or the real service. Gate: a full build with analyzers and 26 suites, 7,769 tests, 7,617 passed, 151 skipped (galleries, devices), 1 failed:
+`ProjectFileTests`, whose list of direct writers names 24 SQL writes of `appointment` where 22 are left (`DirectWriters.tsv`). Among them: `OpenPmsApiTests` 2,108, 24 skipped of 2,132; `M2APPTTests` 101; `UnitTests` 1,722, 3 skipped of 1,725;
+`BDBMTests` 30; `MaintenanceTests` 127.
