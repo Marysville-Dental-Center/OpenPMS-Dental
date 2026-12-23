@@ -90,17 +90,6 @@ Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseM
 - **Students and instructors:** each has a password.
 - **The Central Manager with domain login:** each central user opens the practices under their own Windows account.
 
-## For the release notes
+## Release notes
 
-- Security: a badge signs in only a user who is shown, not locked, and the only one with that number.
-- Security: domain log-on at start signs in only the Windows user who runs the program, also from the Central Manager.
-- Security: a restricted user sees only the clinics chosen for them, also without a default clinic; Database Maintenance keeps the restriction.
-- Security: a user whose stored password cannot be read needs a new one from an administrator.
-- Security: the password settings in Preferences, Enterprise need Security Admin, as in Global Security; the kiosk's closing password needs Setup.
-- Editing a student or an instructor with an empty password box keeps the password.
-- A password you must change at log-on is stored in one step; Cancel closes the program and changes nothing.
-- Edit User saves only what you changed, Unlock only unlocks, and clearing a user's DoseSpot ID keeps those of the clinics.
-- The Audit Trail shows changed passwords (never the password), users hidden, shown, unlocked and copied, user groups added, renamed and deleted, Set All, Set None, and every change in Global Security.
-- Turning strong passwords on reaches the other computers at once, and saving Global Security no longer puts off the backup reminder.
-- A refused save in Edit Provider no longer removes the provider's future schedule.
-- Setting colours for students changes the selected ones; a clinic's specialties are saved from the Setup Wizard and the DoseSpot window too.
+In [the next version's release notes](../release-notes/next.md), "Signing in, users and security".

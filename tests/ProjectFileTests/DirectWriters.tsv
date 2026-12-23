@@ -315,7 +315,7 @@ M-K	forkreleasepart	4	2
 M-K	grouppermission	4	5
 M-K	loginattempt	3	0
 M-K	preference	0	39
-M-K	provider	3	7
+M-K	provider	4	9
 M-K	providerclinic	4	1
 M-K	providercliniclink	4	0
 M-K	providerident	2	1
@@ -328,7 +328,7 @@ M-K	updatehistory	3	0
 M-K	userclinic	4	2
 M-K	usergroup	3	3
 M-K	usergroupattach	5	0
-M-K	userod	8	5
+M-K	userod	9	5
 M-K	userodpref	8	5
 M-L	account	3	1
 M-L	accountingautopay	1	1
