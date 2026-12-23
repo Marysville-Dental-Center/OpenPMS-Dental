@@ -2,8 +2,8 @@
 
 Status (2026-12-22): **full design, not built.** The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
 ([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md), section 3; it changes
-[claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day; those of
-section 12 are open.
+[claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day; those of section 12 are
+open.
 
 Read from the program's code at `16e1bd658`, the specification at `b6429d1` and the service's code at `363547e`. File names in the text are short; the folders:
 
@@ -342,8 +342,7 @@ their words (380, 384, 388) and `InsPayCreate`.
 
 **The size of this part.** The API's claims code leaves Canada out everywhere: no lab rows of a claim (`claims/create/delete.rs`, `claims/rows.rs`), none in estimates, no
 seven-procedure limit (ClaimL.cs:426), no Canadian fields checked. With the setting on it would make, edit and estimate every Canadian claim. So Canada needs the claims
-area ported for its rules first, not only its sending. It comes later, as its own
-step (section 11, 1).
+area ported for its rules first, not only its sending. It comes later, as its own step (section 11, 1).
 
 ## 8. The program
 
@@ -415,7 +414,7 @@ API connection's guide](../how-to/send-claims-through-the-openpms-api.md) that s
 ## 9. The order of releases, and changing the setting
 
 1. **The API first**, with the feature and the operations. It reads a second row of `forksetting`, **`ClaimsLegacySendingOnly`** = `1`. Without the row and with the setting
-   on, it answers as today: `claims_owned_by_program`, no features that write `claimproc`, its jobs off.
+   on, it answers as today: `claims_owned_by_program`, no features that write `claimproc`, `ClaimCreation` and `ClaimSubmission` off.
 2. **The program's release** adds that row in its schema step, whatever the setting's value, and routes the area. The row says "every program on this database leaves the
    area to the API"; it is never edited. `new-database.sql` and the adoption check get it too, as for step
    [2026121651](../../db/migrations/2026121651_claims_legacy_program.sql).
@@ -434,9 +433,9 @@ it refuse the area while a computer signed in with an older program is active?
 
 **Changing the setting** (Setup, `setClaimsOwner`): refused with `claims_in_flight` while a program's send is `Sending` or `Unknown` (new: `LegacySendsOpen` in `InFlight`),
 and while a delivery of the API is open. **No longer because claims wait** (`ClaimsQueued` counts every claim in `W`): waiting claims belong to the API either way, and
-whoever sends next takes them. The API's text for staff gets "2 claims being sent by Open PMS, or not known to have gone out". After the change every computer restarts Open
-PMS, as today; an open Send Claims gets `claims_sent_by_api` or `claims_sent_by_program` and says so. Off: reports of claims sent earlier through the old connections no
-longer arrive by themselves; Setup says "Get Reports first" when such sends are younger than 14 days.
+whoever sends next takes them. One that waits for its procedures' seat still counts. The API's text for staff gets "2 claims being sent by Open PMS, or not known to have
+gone out". After the change every computer restarts Open PMS, as today; an open Send Claims gets `claims_sent_by_api` or `claims_sent_by_program` and says so. Off: reports
+of claims sent earlier through the old connections no longer arrive by themselves; Setup says "Get Reports first" when such sends are younger than 14 days.
 
 ## 10. The API's jobs with the setting on
 
@@ -445,7 +444,7 @@ longer arrive by themselves; Setup says "Get Reports first" when such sends are 
 | `ClaimCreation` (`claim_creation.rs`) | skipped | **runs**: claims are the API's to make |
 | `ClaimSubmission` (`claim_submission.rs`) | skipped, seat releases with it | **sends nothing**; the release of seat holds and their alerts, which run only inside its pass (111-124), **must run**, so they move out of the sending part |
 | Automatic retry, the hold after a failed electronic try (`clearinghouse_retries.rs`, `failed_claim.rs`, `clearinghouse_entries.rs`) | off | stay off: sending is the program's and a person's |
-| `ReportImport`, `EraPosting` | run, although the specification says they do nothing (bug A1) | **run**, for the reports of the API's own clearinghouse only |
+| `ReportImport`, `EraPosting` | run for the API clearinghouse's own reports, whatever the setting; the program leaves both kinds to them (OpenPmsApiClearinghouse.cs:201-211), so a report has one importer | the same. `EraPosting` waits while Edit Claim holds the claim (A1) |
 | The next insurance's claims after a payment (`claims_next.rs`) | - | set waiting, never sent (section 6.3) |
 | `ClaimsSentCheck` | runs | runs; also counts sends unknown for a day, and says "send them in Insurance Claims" instead of waiting for its own send |
 | Rules of who pays first (`cob_rule.rs`), the work list's ERA part (`work_list.rs`) | leave estimates to the program | write them |
@@ -476,7 +475,7 @@ In the API's code this is one more question beside `owner::read(..).api_owns()`:
 5. Canada's answer read by the program and sent as fields (section 7), or a reader in the service? And how does the service learn that a practice is Canadian: the program
    knows it only from Windows' region.
 6. Refusing the area while an older program is still running with the setting on (section 9).
-7. `createClaimsFromProcedures` with "require no missing data" (bug A3): skip the check for formats the API does not build, and answer that the program must check?
+7. Answered: with "require no missing data", nothing counts as missing for a format the API does not check; the program checks those before Begin (A3).
 8. Which operations besides those of section 6.2 must refuse a claim being sent? Merge Patients and the claim checks of database maintenance are not worked out here.
 9. The fee correction at Begin for every format: the same sum as `fix_fees`?
 
@@ -515,11 +514,11 @@ there with the move.
 | 26 | Clearinghouses.cs:503-517; FormOpenDentalThreads.cs:268 | "last retrieved" is set before the fetch, and its errors are swallowed: a failed fetch waits for the next day, unseen | Program: retry, and an alert |
 | 27 | FormClaimEdit.cs:4389-4391 | the secondary's result replaces the primary's: a primary received as no payment is not followed up | API |
 | 28 | Eclaims.cs:96-101, 216-220 | a clearinghouse with no format, or a plugin's error after the hand-over: nothing is sent or marked, and nothing is said | Program |
-| A1 **!** | `report_import.rs` (`run`), `era_posting.rs` (`run`) | neither asks for the owner, although the specification says they do nothing with the setting on: two writers of `claimproc` at such a practice that uses the OpenPMS API connection, **in the released version** | API |
-| A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API |
-| A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API |
-| A4 | `claim_submission.rs` (`pass`) | seat holds are released only by the sending pass | API |
-| A5 | `claims/x270.rs`, `eligibility.rs` | the 270 goes to the API's own clearinghouse whatever the practice's default is | API, section 11, 3 |
+| A1 | `era_posting.rs` | no second importer, as this design first said: the specification's words were wrong and are corrected. What was wrong: `EraPosting` did not look at Edit Claim's record lock, so with the setting on the window's save could take a posted payment back | API: written, it waits until the window closes |
+| A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API, LS-2: only a claim waiting for its seat counts |
+| A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API, LS-2 |
+| A4 | `claim_submission.rs` (`pass`) | seat holds are released only by the sending pass | API, LS-2 |
+| A5 | `claims/x270.rs`, `eligibility.rs` | the 270 goes to the API's own clearinghouse whatever the practice's default is | section 11, 3: the practice's own connection is asked |
 
 ## 14. Tests, by behaviour
 
@@ -545,7 +544,7 @@ The program's run against the stand-in API and stand-in connections; none reache
 
 | Slice | What | Needs |
 |---|---|---|
-| LS-0 | **Now, in the released paths:** bugs 1, 2, 3, 8, 9, 10, 11, 15, 16, 18, 25, 28 and the removed file of 4, each with its test; A1 in the service. They need no new operation | - |
+| LS-0 | **Now, in the released paths:** bugs 1, 2, 3, 8, 9, 10, 11, 15, 16, 18, 25, 28 and the removed file of 4, each with its test. They need no new operation | - |
 | LS-1 | The specification: section 6, the feature, the changed texts of `ClaimsOwner`, the jobs and the question's `Send` | the answers of 12 |
 | LS-2 | The service: the two questions "owns" and "sends", the second row, the area answered with the setting on, the jobs of section 10, A2 to A4 | LS-1 |
 | LS-3 | The service: sends, settling, evidence, the import | LS-1 |
