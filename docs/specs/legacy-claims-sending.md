@@ -2,8 +2,8 @@
 
 Status (2026-12-22): **full design; slice LS-0 built** (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
 ([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md), section 3; it changes
-[claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day; those of section 12 are
-open.
+[claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day, and
+the API's session those of section 12 the day after.
 
 Read from the program's code at `16e1bd658`, the specification at `b6429d1` and the service's code at `363547e`. File names in the text are short; the folders:
 
@@ -464,20 +464,29 @@ In the API's code this is one more question beside `owner::read(..).api_owns()`:
 4. **A claim waiting for a provider's attachments is held here too: "Yes, hold them".** As when the API sends: until the provider has completed the attachments the payer
    asks for, with no way to send it anyway.
 
-## 12. Questions for the API's session
+## 12. What the API's session answered (2026-12-23)
 
-1. The names, paths and the feature of section 6; the codes `claims_sent_by_program`, `claims_sent_by_api`, `claim_being_sent`, `send_running`, `send_settled`,
-   `report_unreadable`.
-2. `LegacySend` on the claim (get and list) like `SeatHold`, and the state in the API's own database: agreed?
-3. The `etrans` rows written at Begin and removed at `NotSent`: does any reader of the service take a `ClaimSent` row as proof of a send before the claim is `S`?
-   `sent_once.rs` looks only at the API's own deliveries: it must also see a program's send.
-4. The largest `MessageText`: an ERA or a Canadian attachment message can be many megabytes. Proposed: 32 MiB.
-5. Canada's answer read by the program and sent as fields (section 7), or a reader in the service? And how does the service learn that a practice is Canadian: the program
-   knows it only from Windows' region.
-6. Refusing the area while an older program is still running with the setting on (section 9).
-7. Answered: with "require no missing data", nothing counts as missing for a format the API does not check; the program checks those before Begin (A3).
-8. Which operations besides those of section 6.2 must refuse a claim being sent? Merge Patients and the claim checks of database maintenance are not worked out here.
-9. The fee correction at Begin for every format: the same sum as `fix_fees`?
+Nine questions were asked; all are agreed, and LS-1 to LS-3 are built from this:
+
+1. The names, paths, codes and the feature `ClaimsLegacySending` of section 6: as written.
+2. `LegacySend` on the claim (get and list) like `SeatHold`, the state in the API's own database.
+3. The `etrans` rows of Begin: the service's only reader of `ClaimSent` rows is the matching of acknowledgments, whose match is evidence of the send. `sent_once` asks the new
+   records too. A send settled late is dated by Begin, not by the day someone settled it. After evidence made it `Sent`, a late result `Sent` still adds its text; `NotSent` is 409
+   `send_settled`.
+4. `MessageText` up to 15 MiB of UTF-8 (the column holds 16 MiB less one byte). Larger: 422 `message_too_large`, nothing written, the file stays in its folder. A result whose text is
+   too large is sent without it: **a result never fails over its text.**
+5. Canada's answer is read by the program and posted by the API, the raw text kept. Until LS-7 Begin and `beginLegacyRequest` refuse the Canadian format. How the service knows a
+   Canadian practice is settled there, as a stored setting, not a computer's region.
+6. **An older program still running** cannot say its version, so its silence is the sign. `recordComputerHeartbeat` takes `ProgramVersion`. With the setting on and the row of section 9
+   there, the claims area answers 409 `older_program_running`, naming the computers, while a computer's heartbeat is fresh and no version came for it. The program writes a heartbeat at
+   start, then every 3 minutes, skipping one that is less than 3 minutes old, so fresh means **7 minutes** here. From this release on it sends its version at start, before its first claims
+   call, and with each heartbeat. The runbook's line (Open PMS closed everywhere) stays; this is the net under it.
+7. `createClaimsFromProcedures` finds nothing missing for formats the API does not check; the program checks them before Begin.
+8. `claim_being_sent` also refuses deleting the clearinghouse and a maintenance check that would delete the claim or change its status or rows (it skips that claim and names it). Merging
+   patients, plans, providers or referrals is not refused: they move foreign keys only. An ERA's split and any payment are evidence, so they settle the send as `Sent`.
+9. The fee sum at Begin: the same rows and one function for both (rows with a procedure, each procedure once).
+
+The 15 minutes after which a send counts as unknown are a setting, 15 its default. A Begin that failed inside the API is not replayed for the same key: it begins anew.
 
 ## 13. Bugs found on the way
 
