@@ -132,27 +132,24 @@ namespace ImagingCapture.Tests.Db {
 				"A partner of another patient is never deleted or moved with it.");
 		}
 
+		///<summary>Since BUGS-IMAGES 1 a move keeps the rows (ImageTransfer; it copied both images and deleted the originals before), so the pair and its
+		///numbers stay.</summary>
 		[TestMethod]
-		public void MoveToPatient_CopiesThePartner_AndLinksTheCopies() {
+		public void MoveToPatient_TakesTheOriginalAlong_AndKeepsThePair() {
 			RadiographSaveResult result=SavePair();
 			Patient patientTo=CaptureDb.CreatePatient("PairTo",_provNum);
-			//The program's move pastes the working image for the new patient (a copy), then deletes the old documents.
+			Mount mount=Mounts.GetByNum(_mount.MountNum);
+			ImageTransfer.MoveResult moveResult=ImageTransfer.Move(new List<Document> { Documents.GetByNum(result.Document.DocNum) },mount,_patient,patientTo);
+			Assert.AreEqual("",moveResult.Error);
+			Document original=Documents.GetByNum(result.DocumentOriginal.DocNum);
 			Document working=Documents.GetByNum(result.Document.DocNum);
-			string patFolderFrom=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
-			Document workingCopy=ImageStore.Import(ImageStore.GetBytes(working,patFolderFrom),_category.DefNum,ImageType.Radiograph,patientTo,"image/png",".png");
-			List<DocumentPair> listPairs=DocumentPairs.GetForDocs(new List<long> { working.DocNum });
-			List<DocumentPair> listNew=DocumentPairs.CopyPairsToPatient(listPairs,new Dictionary<long,long> { { working.DocNum,workingCopy.DocNum } },_patient,
-				patientTo);
-			Assert.AreEqual(1,listNew.Count);
-			Document originalCopy=Documents.GetByNum(listNew[0].DocNumOriginal);
-			Assert.AreEqual(patientTo.PatNum,originalCopy.PatNum,"A pair is never split across patients.");
-			Assert.AreEqual(_categoryRaw.DefNum,originalCopy.DocCategory);
-			Assert.AreEqual(".dcm",Path.GetExtension(originalCopy.FileName));
-			Assert.AreEqual(workingCopy.DocNum,listNew[0].DocNumDisplay);
-			Assert.AreEqual("vendor8-hd",listNew[0].Rendering);
-			ImageStore.DeleteDocuments(new List<Document> { working },patFolderFrom);
-			Assert.IsNull(Documents.GetByNum(result.DocumentOriginal.DocNum,doReturnNullIfNotFound:true),"The old original goes with the old working image.");
-			Assert.IsFalse(DocumentPairs.GetLink(Documents.GetByNum(workingCopy.DocNum)).IsBroken,"The copies are linked.");
+			Assert.AreEqual(patientTo.PatNum,original.PatNum,"A pair is never split across patients.");
+			Assert.AreEqual(patientTo.PatNum,working.PatNum);
+			Assert.AreEqual(_categoryRaw.DefNum,original.DocCategory);
+			Assert.AreEqual(".dcm",Path.GetExtension(original.FileName));
+			Assert.IsTrue(File.Exists(CaptureDb.GetDocumentPath(original)));
+			Assert.IsFalse(DocumentPairs.GetLink(working).IsBroken);
+			Assert.AreEqual("vendor8-hd",DocumentPairs.GetForDoc(working.DocNum).Rendering);
 		}
 	}
 }

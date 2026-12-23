@@ -144,13 +144,16 @@ namespace BIMGTests {
 			}
 		}
 
-		///<summary>Pasting inside this program goes by the copied document or mount (NodeTypeAndKey) and builds new documents from the stored files, so
-		///it never brings drawings along, whichever copy command put them on the clipboard.</summary>
+		///<summary>Pasting inside this program goes by the copied document or mount (NodeTypeAndKey) and builds new documents from the stored files.
+		///Since BUGS-IMAGES 1 (it never brought drawings along before) the drawings go with a plain Copy, and stay behind with Copy without drawings
+		///(ImageTransferDbTests has what a paste copies; M2ClipboardTests the clipboard's text).</summary>
 		[TestMethod]
-		public void PasteInsideTheProgram_NeverCopiesDrawings() {
+		public void PasteInsideTheProgram_LeavesDrawingsOut_OnlyAfterCopyWithoutDrawings() {
 			string source=Read("OpenPmsDental","User Controls","ControlImageDisplay.cs");
-			string paste=MethodBody(source,"public void ToolBarPasteTypeAndKey(NodeTypeAndKey nodeTypeAndKey,bool showDocInfo){");
-			Assert.AreEqual(0,Count(paste,"ImageDraw"),"No drawings are read or written while pasting.");
+			StringAssert.Contains(MethodBody(source,"private void CopyToClipboard(bool includeDrawings){"),"nodeTypeAndKey.IsWithoutDrawings=!includeDrawings;");
+			string paste=MethodBody(source,"public void ToolBarPasteTypeAndKey(NodeTypeAndKey nodeTypeAndKey){");
+			StringAssert.Contains(paste,"bool doCopyDrawings=!nodeTypeAndKey.IsWithoutDrawings;");
+			Assert.AreEqual(3,Count(paste,"doCopyDrawings"),"For an image and for a mount.");
 		}
 		#endregion Copy without drawings
 

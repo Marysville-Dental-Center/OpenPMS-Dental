@@ -40,6 +40,14 @@ namespace OpenPmsDentalBusiness {
 			MountItemGuides.DeleteForMountItem(mountItem.MountItemNum);//the slot's camera guide
 		}
 
+		///<summary>Null when there is no such mount item.</summary>
+		public static MountItem GetOne(long mountItemNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<MountItem>(MethodBase.GetCurrentMethod(),mountItemNum);
+			}
+			return Crud.MountItemCrud.SelectOne(mountItemNum);
+		}
+
 		///<summary>Returns the list of mount items associated with the given mount key. In order by ItemOrder, which is 1-indexed.</summary>
 		public static List<MountItem> GetItemsForMount(long mountNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

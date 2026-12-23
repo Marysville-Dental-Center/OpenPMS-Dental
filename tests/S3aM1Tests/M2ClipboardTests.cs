@@ -28,6 +28,11 @@ namespace S3aM1Tests {
 			Assert.AreEqual("{\"NodeType\":\"Document\",\"PriKey\":123,\"DbNameOrUri\":\"https://mt.example.test/ServiceMain.asmx\"}",
 				NodeTypeAndKeyClipboard.ToJson(new NodeTypeAndKey(EnumImageNodeType.Document,123),"https://mt.example.test/ServiceMain.asmx"));
 			Assert.AreEqual("{\"NodeType\":\"Mount\",\"PriKey\":5,\"DbNameOrUri\":\"\"}",NodeTypeAndKeyClipboard.ToJson(new NodeTypeAndKey(EnumImageNodeType.Mount,5),null));
+			//BUGS-IMAGES 1: Copy without drawings says so; every other copy, and one of an earlier version, has its drawings.
+			string jsonWithout=NodeTypeAndKeyClipboard.ToJson(new NodeTypeAndKey(EnumImageNodeType.Mount,5) { IsWithoutDrawings=true },"x");
+			Assert.AreEqual("{\"NodeType\":\"Mount\",\"PriKey\":5,\"DbNameOrUri\":\"x\",\"WithoutDrawings\":true}",jsonWithout);
+			Assert.IsTrue(NodeTypeAndKeyClipboard.FromJson(jsonWithout,out _).IsWithoutDrawings);
+			Assert.IsFalse(NodeTypeAndKeyClipboard.FromJson("{\"NodeType\":\"Mount\",\"PriKey\":5,\"DbNameOrUri\":\"x\"}",out _).IsWithoutDrawings);
 		}
 
 		[TestMethod]

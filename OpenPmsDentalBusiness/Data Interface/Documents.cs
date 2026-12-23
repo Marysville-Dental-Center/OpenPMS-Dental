@@ -12,6 +12,7 @@ using System.Text.RegularExpressions;
 using CodeBase;
 using DataConnectionBase;
 using Microsoft.Win32;
+using MySqlConnector;
 using PdfSharp.Pdf;
 
 namespace OpenPmsDentalBusiness {
@@ -208,6 +209,56 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),document,documentOld);
 			}
 			return Crud.DocumentCrud.Update(document,documentOld);
+		}
+
+		///<summary>Move to Patient (ImageTransfer.Move, which copies and checks the files first): the rows of the images, and of their mount when mountNum is not 0, get the other patient and what each DocumentMove says, all of them or none. False, and nothing changed, when a row is no longer as it was read.</summary>
+		public static bool MoveToPatient(List<DocumentMove> listDocumentMoves,long mountNum,long patNumOld,long patNumNew) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),listDocumentMoves,mountNum,patNumOld,patNumNew);
+			}
+			using MySqlConnection mySqlConnection=DbConnectionSecurity.NewMySqlConnection(DataConnection.GetCurrentConnectionString());
+			mySqlConnection.Open();
+			using MySqlTransaction mySqlTransaction=mySqlConnection.BeginTransaction();
+			//Looked at first, all of them: in a database whose tables know no transactions a rollback takes nothing back.
+			for(int i=0;i<listDocumentMoves.Count;i++) {
+				using MySqlCommand mySqlCommandRead=new MySqlCommand("SELECT COUNT(*) FROM document WHERE DocNum=@docNum AND PatNum=@patNumOld AND FileName=@fileNameOld "
+					+"AND MountItemNum=@mountItemNumOld FOR UPDATE",mySqlConnection,mySqlTransaction);
+				mySqlCommandRead.Parameters.AddWithValue("@docNum",listDocumentMoves[i].DocNum);
+				mySqlCommandRead.Parameters.AddWithValue("@patNumOld",patNumOld);
+				mySqlCommandRead.Parameters.AddWithValue("@fileNameOld",listDocumentMoves[i].FileNameOld);
+				mySqlCommandRead.Parameters.AddWithValue("@mountItemNumOld",listDocumentMoves[i].MountItemNumOld);
+				if(Convert.ToInt64(mySqlCommandRead.ExecuteScalar())!=1) {
+					return false;
+				}
+			}
+			if(mountNum!=0) {
+				using MySqlCommand mySqlCommandMount=new MySqlCommand("UPDATE mount SET PatNum=@patNumNew WHERE MountNum=@mountNum AND PatNum=@patNumOld",
+					mySqlConnection,mySqlTransaction);
+				mySqlCommandMount.Parameters.AddWithValue("@patNumNew",patNumNew);
+				mySqlCommandMount.Parameters.AddWithValue("@mountNum",mountNum);
+				mySqlCommandMount.Parameters.AddWithValue("@patNumOld",patNumOld);
+				if(mySqlCommandMount.ExecuteNonQuery()!=1) {
+					return false;
+				}
+			}
+			for(int i=0;i<listDocumentMoves.Count;i++) {
+				using MySqlCommand mySqlCommand=new MySqlCommand("UPDATE document SET PatNum=@patNumNew,FileName=@fileNameNew,MountItemNum=@mountItemNumNew,"
+					+"Description=@description,ToothNumbers=@toothNumbers,DocCategory=@docCategory WHERE DocNum=@docNum AND PatNum=@patNumOld",
+					mySqlConnection,mySqlTransaction);
+				mySqlCommand.Parameters.AddWithValue("@patNumNew",patNumNew);
+				mySqlCommand.Parameters.AddWithValue("@fileNameNew",listDocumentMoves[i].FileNameNew);
+				mySqlCommand.Parameters.AddWithValue("@mountItemNumNew",listDocumentMoves[i].MountItemNumNew);
+				mySqlCommand.Parameters.AddWithValue("@description",listDocumentMoves[i].DescriptionNew??"");
+				mySqlCommand.Parameters.AddWithValue("@toothNumbers",listDocumentMoves[i].ToothNumbersNew??"");
+				mySqlCommand.Parameters.AddWithValue("@docCategory",listDocumentMoves[i].DocCategoryNew);
+				mySqlCommand.Parameters.AddWithValue("@docNum",listDocumentMoves[i].DocNum);
+				mySqlCommand.Parameters.AddWithValue("@patNumOld",patNumOld);
+				if(mySqlCommand.ExecuteNonQuery()!=1) {
+					return false;
+				}
+			}
+			mySqlTransaction.Commit();
+			return true;
 		}
 
 		///<summary>Updates all of the mount's Document.DocCategory information when moving a mount.</summary>

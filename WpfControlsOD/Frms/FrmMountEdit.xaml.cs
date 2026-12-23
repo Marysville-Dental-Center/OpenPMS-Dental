@@ -51,7 +51,15 @@ namespace OpenPmsDental {
 			checkAdjModeAfterSeries.Checked=MountCur.AdjModeAfterSeries;
 		}
 
+		///<summary>Image Edit for the mount's date, and Signed Image Edit when one of its images is signed. Shows why not.</summary>
+		private bool IsAuthorizedToEdit(){
+			return ImageSignaturePermissions.IsAuthorizedToEditMount(MountCur,Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(MountCur.MountNum)));
+		}
+
 		private void butLayout_Click(object sender,EventArgs e) {
+			if(!IsAuthorizedToEdit()){
+				return;//that window saves as it is used
+			}
 			FrmMountLayoutEdit frmMountLayoutEdit=new FrmMountLayoutEdit();
 			frmMountLayoutEdit.MountCur=MountCur;
 			frmMountLayoutEdit.ShowDialog();
@@ -123,25 +131,39 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a valid time.");
 				return;
 			}
-			MountCur.DocCategory=_listDefsImageCats[listCategory.SelectedIndex].DefNum;
-			DateTime dateTimeEntered=PIn.DateT(textDate.Text+" "+textTime.Text);
-			MountCur.DateCreated=dateTimeEntered;	
-			MountCur.ProvNum=comboProv.GetSelectedProvNum();
-			MountCur.Description=textDescription.Text;
-			MountCur.Note=textNote.Text;
-			MountCur.ColorBack=ColorOD.FromWpf(butColorBack.ColorBack);
-			MountCur.ColorFore=ColorOD.FromWpf(butColorFore.ColorBack);
+			Mount mount=MountCur.Copy();
+			mount.DocCategory=_listDefsImageCats[listCategory.SelectedIndex].DefNum;
+			if(textDate.Text!=MountCur.DateCreated.ToShortDateString() || textTime.Text!=MountCur.DateCreated.ToShortTimeString()) {//else the seconds are kept
+				mount.DateCreated=PIn.DateT(textDate.Text+" "+textTime.Text);
+			}
+			mount.ProvNum=comboProv.GetSelectedProvNum();
+			mount.Description=textDescription.Text;
+			mount.Note=textNote.Text;
+			mount.ColorBack=ColorOD.FromWpf(butColorBack.ColorBack);
+			mount.ColorFore=ColorOD.FromWpf(butColorFore.ColorBack);
 			if(checkTransparent.Checked==true){
-				MountCur.ColorTextBack=System.Drawing.Color.Transparent;
+				mount.ColorTextBack=System.Drawing.Color.Transparent;
 			}
 			else{
-				MountCur.ColorTextBack=ColorOD.FromWpf(butColorTextBack.ColorBack);
+				mount.ColorTextBack=ColorOD.FromWpf(butColorTextBack.ColorBack);
 			}
-			MountCur.FlipOnAcquire=checkFlipOnAcquire.Checked==true;
-			MountCur.AdjModeAfterSeries=checkAdjModeAfterSeries.Checked==true;
-			Mounts.Update(MountCur);
-			Documents.UpdateDocCategoryForMountItems(MountCur.MountNum,MountCur.DocCategory);
+			mount.FlipOnAcquire=checkFlipOnAcquire.Checked==true;
+			mount.AdjModeAfterSeries=checkAdjModeAfterSeries.Checked==true;
 			//new mounts are never added here, so it's never an insert
+			if(Mounts.IsInfoChanged(mount,MountCur)) {
+				if(!IsAuthorizedToEdit()) {
+					return;
+				}
+				//The same rule as Item Info: a later date would let somebody delete a mount that is locked by its date.
+				if(!ImageSignaturePermissions.IsDateChangeAllowed(MountCur.DateCreated,mount.DateCreated)) {
+					MessageBox.Show(Lang.g(this,"Not allowed to future date this mount from")+": "
+						+"\r\n"+MountCur.DateCreated.ToString()+" to "+mount.DateCreated.ToString()
+						+"\r\n\r\n"+Lang.g(this,"A user with the SecurityAdmin permission must grant you access for")
+						+":\r\n"+GroupPermissions.GetDesc(EnumPermType.ImageDelete));
+					return;
+				}
+				Mounts.SaveInfo(mount,MountCur);
+			}
 			IsDialogOK=true;
 		}
 

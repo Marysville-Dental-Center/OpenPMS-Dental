@@ -39,6 +39,9 @@ namespace OpenPmsDental {
 			jObject["NodeType"]=nodeTypeAndKey.NodeType.ToString();
 			jObject["PriKey"]=nodeTypeAndKey.PriKey;
 			jObject["DbNameOrUri"]=dbNameOrUri??"";
+			if(nodeTypeAndKey.IsWithoutDrawings) {
+				jObject["WithoutDrawings"]=true;//Copy without drawings; left out otherwise
+			}
 			return jObject.ToString(Formatting.None);
 		}
 
@@ -93,7 +96,10 @@ namespace OpenPmsDental {
 				return null;
 			}
 			dbNameOrUri=(string)jTokenDb;
-			return new NodeTypeAndKey(enumImageNodeType,priKey);
+			JToken jTokenWithoutDrawings=jObject["WithoutDrawings"];
+			return new NodeTypeAndKey(enumImageNodeType,priKey) {
+				IsWithoutDrawings=jTokenWithoutDrawings!=null && jTokenWithoutDrawings.Type==JTokenType.Boolean && (bool)jTokenWithoutDrawings,
+			};
 		}
 
 		///<summary>Puts the copy on a WPF data object, as ControlImageDisplay's copy does before it puts the data object on the clipboard.</summary>

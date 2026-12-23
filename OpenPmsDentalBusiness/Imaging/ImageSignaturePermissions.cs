@@ -164,6 +164,24 @@ namespace OpenPmsDentalBusiness {
 			return IsAuthorizedForSigned(document,suppressMessage);
 		}
 
+		///<summary>Changing a mount: ImageEdit for the mount's date, then SignedImageEdit when one of its images is signed. For its category, date and
+		///layout (Mount Info, a drag to another category), and for drawing on it.</summary>
+		public static bool IsAuthorizedToEditMount(Mount mount,IEnumerable<Document> documents,bool suppressMessage=false) {
+			if(mount==null) {
+				return false;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ImageEdit,mount.DateCreated,suppressMessage)) {
+				return false;
+			}
+			return IsAuthorizedForSigned(documents,suppressMessage);
+		}
+
+		///<summary>A later date would take an image or a mount out of the date lock of its delete, so it needs ImageDelete for the present date
+		///(Item Info, Mount Info).</summary>
+		public static bool IsDateChangeAllowed(DateTime dateTimeOld,DateTime dateTimeNew) {
+			return dateTimeNew<=dateTimeOld || Security.IsAuthorized(EnumPermType.ImageDelete,dateTimeOld,suppressMessage:true);
+		}
+
 		///<summary>ImageDelete for the document's date, then SignedImageEdit when the document is signed.</summary>
 		public static bool IsAuthorizedToDelete(Document document,bool suppressMessage=false) {
 			if(document==null) {

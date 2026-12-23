@@ -22,14 +22,9 @@ namespace ImagingTests {
 
 		[TestMethod]
 		public void PastingAMount_CopiesEachSlotsGuide() {
-			string source=Read("OpenPmsDental","User Controls","ControlImageDisplay.cs");
-			int idxInsert=source.IndexOf("mountItem.MountNum=mount.MountNum;\r\n\t\t\t\t\tMountItems.Insert(mountItem);");
-			if(idxInsert<0) {
-				idxInsert=source.IndexOf("mountItem.MountNum=mount.MountNum;\n\t\t\t\t\tMountItems.Insert(mountItem);");
-			}
-			Assert.IsTrue(idxInsert>0,"The paste's item copy.");
-			int idxGuide=source.IndexOf("MountItemGuides.CopyForMountItem(listMountItemsOrig[i].MountItemNum,mountItem.MountItemNum);",idxInsert);
-			Assert.IsTrue(idxGuide>idxInsert && idxGuide-idxInsert<300,"The guide is copied right after the item.");
+			//The paste copies the mount in ImageTransfer since BUGS-IMAGES 1; ImageTransferDbTests pastes one with a guide and reads it back.
+			StringAssert.Contains(MethodBody(Read("OpenPmsDental","User Controls","ControlImageDisplay.cs"),"public void ToolBarPasteTypeAndKey("),
+				"ImageTransfer.CopyMount(");
 		}
 
 		[TestMethod]

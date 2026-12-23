@@ -315,10 +315,6 @@ Here is the desired behavior:
 		#endregion Properties
 
 		#region Methods - Public
-		///<summary>IMG-DISP-2: the documents the last ToolBarPasteTypeAndKey copied, old DocNum to new DocNum, so Move to Patient can take the other
-		///image of a pair along and link the copies (DocumentPairs.CopyPairsToPatient). Empty before the first paste.</summary>
-		public Dictionary<long,long> DictDocNumsPasted { get; private set; }=new Dictionary<long,long>();
-
 		///<summary>IMG-DISP-2: Image Info's Open (design 4.9): the other image of a pair in the image viewer, its own window, rendered as Claim
 		///attachments render a document (a DICOM through its stored window), so it opens even when its category is hidden.</summary>
 		public void OpenDocumentInViewer(Document document) {
@@ -1693,6 +1689,36 @@ Here is the desired behavior:
 			return ImageSignaturePermissions.IsAuthorizedToEdit(document,suppressMessage);
 		}
 
+		///<summary>Owner, 2026-12-22: true when the user may draw on what is showing, that is add, change or delete a drawing: Image Edit, and Signed Image Edit for a signed image or a mount that holds one, as the module's other edits.</summary>
+		public bool IsAuthorizedToDraw(bool suppressMessage=false){
+			if(IsMountShowing()){
+				return ImageSignaturePermissions.IsAuthorizedToEditMount(_mountShowing,_documentArrayShowing,suppressMessage);
+			}
+			return CanEditImage(0,suppressMessage);
+		}
+
+		///<summary>BUGS-IMAGES 9: the module's brightness and contrast slider was let go: the window is saved as the Enhance window saves it. Without the permission the message says so and the image shows its saved window again.</summary>
+		public void SaveWindowFromSlider(){
+			int idx=GetSelectedImageIdx();
+			Document document=GetDocumentShowing(idx);
+			if(document==null){
+				return;
+			}
+			bool isSaved=CanEditImage(idx,suppressMessage:false) && ImageEnhance.SaveWindow(document,PatFolder);
+			if(!isSaved){
+				Document documentSaved=Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true);
+				if(documentSaved!=null){
+					document.WindowingMin=documentSaved.WindowingMin;
+					document.WindowingMax=documentSaved.WindowingMax;
+				}
+				SetWindowingSlider();
+			}
+			InvalidateSettingsColor();
+			if(isSaved && !IsMountShowing()){
+				ThumbnailRefresh();//We will not update the mount thumbnail for such a minor change
+			}
+		}
+
 		///<summary>Shows the selected image at idx with this window and these filters, without saving (the Enhance window's preview). doFilter false
 		///shows brightness/contrast only.</summary>
 		public void PreviewAdjust(int idx,int windowingMin,int windowingMax,ImageAdjustSettings imageAdjustSettings,bool doFilter){
@@ -2202,7 +2228,7 @@ Here is the desired behavior:
 			CopyToClipboard(includeDrawings:false);
 		}
 
-		///<summary>Up to three objects will end up on clipboard: 1:NodeTypeAndKey with the database name (NodeTypeAndKeyClipboard), 2:Bitmap(if it's an image type), 3:FileDrop. For images, the filedrop will point to a temp copy of the saved bitmap.  For non-images, filedrop will point to the original file. With includeDrawings false, the bitmap and the file have no drawings. Pasting inside this program uses NodeTypeAndKey, which never copies drawings.</summary>
+		///<summary>Up to three objects will end up on clipboard: 1:NodeTypeAndKey with the database name (NodeTypeAndKeyClipboard), 2:Bitmap(if it's an image type), 3:FileDrop. For images, the filedrop will point to a temp copy of the saved bitmap.  For non-images, filedrop will point to the original file. With includeDrawings false, the bitmap and the file have no drawings. Pasting inside this program uses NodeTypeAndKey, which says whether the drawings were left out.</summary>
 		private void CopyToClipboard(bool includeDrawings){
 			//not enabled when pdf selected
 			NodeTypeAndKey nodeTypeAndKey=null;
@@ -2298,6 +2324,7 @@ Here is the desired behavior:
 			}
 			System.Windows.DataObject dataObject=new System.Windows.DataObject();
 			if(nodeTypeAndKey!=null){
+				nodeTypeAndKey.IsWithoutDrawings=!includeDrawings;
 				//A JSON string with the database under the program's own format, read back by the paste; no BinaryFormatter (S3a-M2).
 				NodeTypeAndKeyClipboard.SetData(dataObject,nodeTypeAndKey,dbNameOrUri);
 			}
@@ -2370,6 +2397,12 @@ Here is the desired behavior:
 					continue;
 				}
 				MsgBox.Show(this,"This mount is currently open on another workstation.  Please refresh the Imaging Module and try again.");
+				return;
+			}
+			List<Sheet> listSheets=Sheets.GetForMount(_mountShowing.MountNum);
+			if(listSheets.Count>0){//as for an image (ImageStore.DeleteDocuments)
+				MessageBox.Show(Lan.g(this,"Cannot delete mount, it is referenced by sheets with the following dates")+":\r\n"
+					+string.Join("\r\n",listSheets.Select(x => x.DateTimeSheet.ToShortDateString())));
 				return;
 			}
 			if(!isEmpty){
@@ -2728,7 +2761,7 @@ Here is the desired behavior:
 				dbNameOrUri=RemotingClient.ServerURI;
 			}
 			if(dbNameOrUri==dbNameOrUriCopied && nodeTypeAndKey!=null){
-				ToolBarPasteTypeAndKey(nodeTypeAndKey,showDocInfo:true);
+				ToolBarPasteTypeAndKey(nodeTypeAndKey);
 				ThumbnailRefresh();
 				return;
 			}
@@ -2765,6 +2798,7 @@ Here is the desired behavior:
 					catch(Exception ex) {
 						Cursor=Cursors.Default;
 						MessageBox.Show(Lan.g(this,"Unable to paste bitmap: ")+ex.Message);
+						return;
 					}
 					if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(doc.DocCategory)) {
 						OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(PatientCur,doc,bitmapPaste,mountItem:_listMountItems[_idxSelectedInMount]);
@@ -2905,11 +2939,10 @@ Here is the desired behavior:
 			EventSelectTreeNode?.Invoke(this,nodeTypeAndKey);
 		}
 
-		///<summary>This is used when pasting and a previous OD image was copied to the pinboard.</summary>
-		public void ToolBarPasteTypeAndKey(NodeTypeAndKey nodeTypeAndKey,bool showDocInfo){
+		///<summary>This is used when pasting and a previous OD image was copied to the pinboard. BUGS-IMAGES 1: the copy keeps everything of the original but its signature (ImageTransfer), its drawings too unless it was copied without them.</summary>
+		public void ToolBarPasteTypeAndKey(NodeTypeAndKey nodeTypeAndKey){
 			//Always single item, not series.
-			DictDocNumsPasted=new Dictionary<long,long>();
-			Document document=null;
+			bool doCopyDrawings=!nodeTypeAndKey.IsWithoutDrawings;
 			if(nodeTypeAndKey.NodeType==EnumImageNodeType.Document){//pasting from document
 				if(IsMountShowing()){//into mount
 					if(_idxSelectedInMount==-1 || _documentArrayShowing[_idxSelectedInMount]!=null){
@@ -2924,37 +2957,16 @@ Here is the desired behavior:
 					MsgBox.Show(this,"Cannot paste content, invalid patient attached to the copied content.");
 					return;
 				}
-				string patientFolder=ImageStore.GetPatientFolder(patientOriginal,ImageStore.GetPreferredAtoZpath());
-				if(CloudStorage.IsCloudStorage) {
-					byte[] byteArray=ImageStore.GetBytes(documentOriginal,patientFolder);
-					document=ImageStore.Import(byteArray,GetCurrentCategory(),documentOriginal.ImgType,PatientCur,fileExtension:Path.GetExtension(documentOriginal.FileName));
+				//we could be pasting into the same patient or a different patient.
+				Document document;
+				try {
+					document=ImageTransfer.CopyDocument(documentOriginal,patientOriginal,PatientCur,GetCurrentCategory(),
+						IsMountShowing() ? _listMountItems[_idxSelectedInMount] : null,doCopyDrawings);
 				}
-				else {
-					string sourceFile="";
-					try {
-						sourceFile=FileAtoZ.CombinePaths(patientFolder,documentOriginal.FileName);
-					}
-					catch(Exception ex) {
-						FriendlyException.Show(Lan.g(this,"Cannot paste content."),ex);
-						return;
-					}
-					//we could be pasting into the same patient or a different patient.
-					document=ImageStore.Import(sourceFile,GetCurrentCategory(),PatientCur);
+				catch(Exception ex) {
+					FriendlyException.Show(Lan.g(this,"Cannot paste content.")+" "+ex.Message,ex);
+					return;
 				}
-				document.CropH=documentOriginal.CropH;
-				document.CropW=documentOriginal.CropW;
-				document.CropX=documentOriginal.CropX;
-				document.CropY=documentOriginal.CropY;
-				document.DegreesRotated=documentOriginal.DegreesRotated;
-				document.Description=documentOriginal.Description;
-				document.IsFlipped=documentOriginal.IsFlipped;
-				document.WindowingMin=documentOriginal.WindowingMin;
-				document.WindowingMax=documentOriginal.WindowingMax;
-				if(IsMountShowing()){
-					document.MountItemNum=_listMountItems[_idxSelectedInMount].MountItemNum;
-				}
-				Documents.Update(document);
-				DictDocNumsPasted[documentOriginal.DocNum]=document.DocNum;
 				if(IsMountShowing()){//into mount
 					EventSelectTreeNode?.Invoke(this,new NodeTypeAndKey(EnumImageNodeType.Mount,_mountShowing.MountNum));
 				}
@@ -2962,10 +2974,6 @@ Here is the desired behavior:
 					bool keepSelection=false;
 					EventFillTree?.Invoke(this,keepSelection);
 					EventSelectTreeNode?.Invoke(this,new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum));
-					if(!showDocInfo) {
-						//Document has already been updated and the required event handlers have been called above.
-						return;
-					}
 					FrmDocInfo frmDocInfo = new FrmDocInfo(PatientCur,document,isDocCreate: true);
 					frmDocInfo.ShowDialog();//some of the fields might get changed, but not the filename
 					if(frmDocInfo.IsDialogCancel) {
@@ -2991,36 +2999,17 @@ Here is the desired behavior:
 			}
 			else if(nodeTypeAndKey.NodeType==EnumImageNodeType.Mount){
 				Mount mountOriginal=Mounts.GetByNum(nodeTypeAndKey.PriKey);
-				Patient patientOriginal=Patients.GetPat(mountOriginal.PatNum);
-				Mount mount=mountOriginal.Copy();
-				mount.PatNum=PatientCur.PatNum;
-				mount.DocCategory=GetCurrentCategory();
-				Mounts.Insert(mount);
-				List<MountItem> listMountItemsOrig=MountItems.GetItemsForMount(mountOriginal.MountNum);
-				for(int i=0;i<listMountItemsOrig.Count;i++){
-					MountItem mountItem=listMountItemsOrig[i].Copy();
-					mountItem.MountNum=mount.MountNum;
-					MountItems.Insert(mountItem);
-					MountItemGuides.CopyForMountItem(listMountItemsOrig[i].MountItemNum,mountItem.MountItemNum);//IMG-P4a: the slot's camera guide
-					Document documentOriginal=Documents.GetDocumentForMountItem(listMountItemsOrig[i].MountItemNum);
-					if(documentOriginal is null){
-						continue;//some mount items may be empty
-					}
-					string sourceFile=FileAtoZ.CombinePaths(ImageStore.GetPatientFolder(patientOriginal,ImageStore.GetPreferredAtoZpath()),documentOriginal.FileName);
-					//we could be pasting into the same patient or a different patient.
-					document=ImageStore.Import(sourceFile,GetCurrentCategory(),PatientCur);
-					document.CropH=documentOriginal.CropH;
-					document.CropW=documentOriginal.CropW;
-					document.CropX=documentOriginal.CropX;
-					document.CropY=documentOriginal.CropY;
-					document.DegreesRotated=documentOriginal.DegreesRotated;
-					document.Description=documentOriginal.Description;
-					document.IsFlipped=documentOriginal.IsFlipped;
-					document.WindowingMin=documentOriginal.WindowingMin;
-					document.WindowingMax=documentOriginal.WindowingMax;
-					document.MountItemNum=mountItem.MountItemNum;
-					Documents.Update(document);
-					DictDocNumsPasted[documentOriginal.DocNum]=document.DocNum;
+				if(mountOriginal.MountNum==0) {
+					MsgBox.Show(this,"Cannot paste content.");
+					return;
+				}
+				Mount mount;
+				try {
+					mount=ImageTransfer.CopyMount(mountOriginal,PatientCur,GetCurrentCategory(),doCopyDrawings);
+				}
+				catch(Exception ex) {
+					FriendlyException.Show(Lan.g(this,"Cannot paste content.")+" "+ex.Message,ex);
+					return;
 				}
 				EventFillTree?.Invoke(this,false);
 				EventSelectTreeNode?.Invoke(this,new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum));
@@ -3466,7 +3455,7 @@ Here is the desired behavior:
 
 		private void panelMain_MouseDoubleClick(object sender,MouseEventArgs e) {
 			if(_drawMode==EnumDrawMode.Text){
-				if(_idxTextMouseDown==-1){
+				if(_idxTextMouseDown==-1 || !IsAuthorizedToDraw()){
 					return;
 				}
 				//double click inside existing text
@@ -3601,6 +3590,10 @@ Here is the desired behavior:
 				}
 			}
 			if(!IsDocumentShowing() && !IsMountShowing()) {
+				return;
+			}
+			if(_drawMode!=EnumDrawMode.None && !IsAuthorizedToDraw(suppressMessage:e.Button==MouseButtons.Right)){//a right-click opens the menu
+				//Every drawing is added, changed or deleted by a mouse down (or what follows it), so this one check covers all the tools.
 				return;
 			}
 			_pointMouseDown=e.Location;  
@@ -5972,7 +5965,9 @@ Here is the desired behavior:
 						imageDraw.DrawType=ImageDrawType.ScaleValue;
 						imageDraw.DocNum=GetDocumentShowing(0).DocNum;
 						imageDraw.DrawingSegment=PrefC.GetString(PrefName.ImagingDefaultScaleValue);
-						ImageDraws.Insert(imageDraw);
+						if(IsAuthorizedToDraw(suppressMessage:true)){//else only to measure with, until another image is shown
+							ImageDraws.Insert(imageDraw);
+						}
 						_listImageDraws.Add(imageDraw);
 						return;
 					}
@@ -5985,6 +5980,9 @@ Here is the desired behavior:
 
 		///<summary>Only when clicking on the button in the toolbar.  The window is separately shown when clicking on a line to set scale.</summary>
 		private void ToolBarSetScale_Click(){
+			if(!IsAuthorizedToDraw()){
+				return;
+			}
 			FrmImageScale frmImageScale=new FrmImageScale();
 			//see if we have an existing scale
 			ImageDraw imageDraw=null;

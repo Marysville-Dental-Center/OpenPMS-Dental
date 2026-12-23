@@ -35,7 +35,7 @@ namespace ImagingDeviceManager.Journal {
 		///the copy: it is never listed, counted or filed on its own, and it moves, is renamed and is removed with the copy.</summary>
 		public const string DisplaySuffix=".display";
 		public const string DisplayFileEnding=DisplaySuffix+ImageExtension;
-		private const int BitmapFileHeaderSize=14;
+		internal const int BitmapFileHeaderSize=14;
 
 		///<summary>The display image beside the image file at pathImage: the same folder and base name, ending ".display.bmp".</summary>
 		public static string GetDisplayPath(string pathImage) {

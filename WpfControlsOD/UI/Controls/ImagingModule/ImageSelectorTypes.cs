@@ -51,6 +51,8 @@ namespace OpenPmsDental.UI {
 	public class NodeTypeAndKey:ISerializable {
 		public EnumImageNodeType NodeType;
 		public long PriKey;
+		///<summary>Only for a copy on the clipboard (NodeTypeAndKeyClipboard): it was made by Copy without drawings, so a paste leaves the drawings out too.</summary>
+		public bool IsWithoutDrawings;
 
 		private NodeTypeAndKey() {
 		}

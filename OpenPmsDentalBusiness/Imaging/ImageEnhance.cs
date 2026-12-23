@@ -80,6 +80,24 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
+		///<summary>BUGS-IMAGES 9: saves the window (brightness and contrast) the module's slider was left at, as Save saves the Enhance window's:
+		///Image Edit (and Signed Image Edit for a signed image), only the window's columns, against the row as it is now, and the log line.
+		///document: the image as shown. False when nothing was saved: no permission, or the image is gone.</summary>
+		public static bool SaveWindow(Document document,string patFolder) {
+			Document documentOld=document==null ? null : Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true);
+			if(documentOld==null) {
+				return false;
+			}
+			if(document.WindowingMin==documentOld.WindowingMin && document.WindowingMax==documentOld.WindowingMax) {
+				return true;
+			}
+			Document documentNew=documentOld.Copy();
+			documentNew.WindowingMin=document.WindowingMin;
+			documentNew.WindowingMax=document.WindowingMax;
+			ImageAdjustSettings imageAdjustSettings=DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings();
+			return Save(documentNew,documentOld,imageAdjustSettings,imageAdjustSettings,documentOld.PatNum,patFolder);
+		}
+
 		///<summary>A short description of the filters for the security log, for example "gamma 1.20, sharpen 40, auto contrast"; "none" when
 		///neutral.</summary>
 		public static string Describe(ImageAdjustSettings settings) {

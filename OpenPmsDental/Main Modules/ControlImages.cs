@@ -1236,15 +1236,27 @@ namespace OpenPmsDental{
 			if(e.ListFileNames.Count==0){
 				return;
 			}
+			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {//as every other import
+				return;
+			}
 			Document document=null;
 			for(int i=0;i<e.ListFileNames.Count;i++){
-				document=ImageStore.Import(e.ListFileNames[i],e.DefNumNew,_patient);//Makes log
+				try {
+					document=ImageStore.Import(e.ListFileNames[i],e.DefNumNew,_patient);//Makes log
+				}
+				catch(Exception ex) {
+					MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+e.ListFileNames[i]);
+					continue;
+				}
 				if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(document.DocCategory)) {
 					OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(_patient,document,filePath:e.ListFileNames[i]);
 					pearl?.SendOnThread();
 				}
 			}
 			FillImageSelector(false);
+			if(document==null) {
+				return;//none could be copied
+			}
 			NodeTypeAndKey nodeTypeAndKey=new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum);
 			SelectTreeNode1(nodeTypeAndKey);
 		}
@@ -1261,8 +1273,8 @@ namespace OpenPmsDental{
 						return;
 					}
 				}
-				//24.4: the category is part of Item Info, so moving a signed image also needs SignedImageEdit, as in FrmDocInfo.
-				if(!ImageSignaturePermissions.IsAuthorizedForSigned(document)) {
+				//The category is part of Item Info: Image Edit for the image's date, and (24.4) SignedImageEdit for a signed one, as in FrmDocInfo.
+				if(!ImageSignaturePermissions.IsAuthorizedToEdit(document)) {
 					FillImageSelector(true);//The drag snaps back.
 					return;
 				}
@@ -1285,9 +1297,16 @@ namespace OpenPmsDental{
 			}
 			else if(e.MountNum!=0){
 				Mount mountShowing=GetMountShowing();
-				//24.4: moving a mount moves its items too, so a mount that holds signed images needs SignedImageEdit.
+				if(mountShowing==null || mountShowing.MountNum!=e.MountNum) {//the mount that was dragged is not the one shown
+					mountShowing=Mounts.GetByNum(e.MountNum);
+					if(mountShowing.MountNum==0) {
+						MsgBox.Show(this,"Mount was previously deleted.");
+						return;
+					}
+				}
+				//Image Edit for the mount's date; 24.4: moving a mount moves its items too, so a mount that holds signed images needs SignedImageEdit.
 				Document[] documentArrayMountItems=Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(mountShowing.MountNum));
-				if(!ImageSignaturePermissions.IsAuthorizedForSigned(documentArrayMountItems)) {
+				if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mountShowing,documentArrayMountItems)) {
 					FillImageSelector(true);//The drag snaps back.
 					return;
 				}
@@ -1295,8 +1314,9 @@ namespace OpenPmsDental{
 				string mountNewCat=Defs.GetDef(DefCat.ImageCats,e.DefNumNew).ItemName;
 				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,mountShowing.PatNum,Lan.g(this,"Mount moved from")+" "+mountOriginalCat+" "
 					+Lan.g(this,"to")+" "+mountNewCat);
+				Mount mountOld=mountShowing.Copy();
 				mountShowing.DocCategory=e.DefNumNew;
-				Mounts.Update(mountShowing);
+				Mounts.Update(mountShowing,mountOld);
 				Documents.UpdateDocCategoryForMountItems(mountShowing.MountNum,mountShowing.DocCategory);
 				for(int i=0;i<documentArrayMountItems.Length;i++) {
 					if(documentArrayMountItems[i]==null) {//Empty mount position.
@@ -1725,11 +1745,11 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			try {//Create corresponding image file.
-				document=ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,_patient);
-			}
-			catch(Exception ex) {
-				MessageBox.Show(Lan.g(this,"Unable to save")+": "+ex.Message);
+			//Create corresponding image file. A photo that cannot be saved is kept on this computer.
+			document=ImagingCapture.Save.UnsavedImageKeeper.SavePhoto(bitmap,() => ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,_patient),
+				() => GetPhotoUnsaved(controlImageDisplay,defNumCategory),out string messageUnsaved);
+			if(document==null) {
+				MessageBox.Show(messageUnsaved);
 				return;
 			}
 			//mount selected
@@ -1740,6 +1760,27 @@ namespace OpenPmsDental{
 			//empty or don't have a mount selected
 			FillImageSelector(false);
 			SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum));
+		}
+
+		///<summary>What is kept with a photo of the Video window that could not be saved: the patient, and the empty slot of the mount it was for.</summary>
+		private ImagingCapture.Photo.PhotoUnsaved GetPhotoUnsaved(ControlImageDisplay controlImageDisplay,long defNumCategory){
+			ImagingCapture.Photo.PhotoUnsaved photoUnsaved=new ImagingCapture.Photo.PhotoUnsaved {
+				PatNum=_patient.PatNum,PatientName=_patient.GetNameLF(),CategoryDefNum=defNumCategory,DateTimeTaken=DateTime.Now,
+			};
+			ODException.SwallowAnyException(() => {//whatever is wrong with the slot, the photo is kept for its patient
+				int idx=controlImageDisplay==null || !controlImageDisplay.IsMountShowing() ? -1 : controlImageDisplay.GetIdxSelectedInMount();
+				if(idx<0 || controlImageDisplay.GetDocumentShowing(idx)!=null){
+					return;
+				}
+				MountItem mountItem=controlImageDisplay.GetListMountItems()[idx];
+				photoUnsaved.MountNum=mountItem.MountNum;
+				photoUnsaved.MountItemNum=mountItem.MountItemNum;
+				photoUnsaved.Slot="Slot "+mountItem.ItemOrder;
+				photoUnsaved.IsFlipped=controlImageDisplay.GetMountShowing().FlipOnAcquire;
+				photoUnsaved.DegreesRotated=mountItem.RotateOnAcquire;
+				photoUnsaved.ToothNumbers=mountItem.ToothNumbers;
+			});
+			return photoUnsaved;
 		}
 
 		private void menuForms_Click(object sender,System.EventArgs e) {
@@ -2006,6 +2047,9 @@ namespace OpenPmsDental{
 				MessageBox.Show("No image selected.","Pearl AI");
 				return;
 			}
+			if(!ImageSignaturePermissions.IsAuthorizedToEdit(GetDocumentShowing(isMountShowing ? GetIdxSelectedInMount() : 0))) {
+				return;//deleting drawings, as with the eraser
+			}
 			DialogResult dialogResult=MessageBox.Show("Delete annotations for the currently selected "+(isMountShowing ? "mount item" : "document")+"?","Pearl AI",MessageBoxButtons.YesNo);
 			if(dialogResult!=DialogResult.Yes) {
 				return;//User clicked 'No' or closed the popup
@@ -2221,18 +2265,7 @@ namespace OpenPmsDental{
 
 		///<summary>Occurs when user releases slider after moving.  Database is typically updated here.  Also see Scroll event.</summary>
 		private void windowingSlider_ScrollComplete(object sender,EventArgs e) {
-			if(IsDocumentShowing()) {
-				Documents.Update(GetDocumentShowing(0));
-				ImageStore.DeleteThumbnailImage(GetDocumentShowing(0),_patFolder);
-				InvalidateSettingsColor();
-				ThumbnailRefresh();
-			}
-			if(IsMountItemSelected()) {
-				Documents.Update(GetDocumentShowing(GetIdxSelectedInMount()));
-				ImageStore.DeleteThumbnailImage(GetDocumentShowing(GetIdxSelectedInMount()),_patFolder);
-				InvalidateSettingsColor();
-				//We will not update the mount thumbnail for such a minor change
-			}
+			GetControlImageDisplaySelected()?.SaveWindowFromSlider();
 			//IMG-P3b: the Enhance window takes this saved window, so its brightness/contrast neither undo it nor log it as theirs.
 			if(_formImageEnhance!=null && !_formImageEnhance.IsDisposed){
 				_formImageEnhance.SyncWindowFromImage();
@@ -2328,6 +2361,12 @@ namespace OpenPmsDental{
 			}
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
 			if(controlImageDisplay is null){
+				return;
+			}
+			//Owner, 2026-12-22: drawing needs Image Edit, and Signed Image Edit on a signed image. The measuring tool shows lengths to anybody; what it writes on the image is checked there.
+			if(((TB)e.Button.Tag).In(TB.Text,TB.Line,TB.Pen,TB.Polygon,TB.Eraser,TB.ChangeColor,TB.EditPoints,TB.SetScale)
+				&& !controlImageDisplay.IsAuthorizedToDraw())
+			{
 				return;
 			}
 			switch((TB)e.Button.Tag) {
@@ -2463,22 +2502,26 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			//As the database has them now; read again, and compared, when they are moved.
+			Mount mount=IsMountShowing() ? GetMountShowing().Copy() : null;
+			List<Document> listDocumentsMoved=mount!=null ? Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(mount.MountNum))
+				.Where(x => x!=null).ToList() : Documents.GetByNums(new List<long> { GetDocumentShowing(0).DocNum });
+			if(mount==null && listDocumentsMoved.Count==0) {
+				MsgBox.Show(this,"Document was previously deleted.");
+				return;
+			}
 			//IMG-DISP-2 (owner, 2026-12-02): a pair is never split across patients: the other image of each X-ray moves with it, after its own checks.
-			List<Document> listDocumentsMoved=IsMountShowing() ? Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(GetMountShowing().MountNum))
-				.Where(x => x!=null).ToList() : new List<Document> { GetDocumentShowing(0) };
-			List<DocumentPair> listPairs=new List<DocumentPair>();
-			List<Document> listPartners=new List<Document>();
-			try {
-				listPairs=DocumentPairs.GetForDocs(listDocumentsMoved.Select(x => x.DocNum).ToList());
-				listPartners=DocumentPairs.GetPartners(listDocumentsMoved);
-			}
-			catch(Exception ex) {
-				ex.DoNothing();//no pair table yet: nothing is paired
-			}
+			List<Document> listPartners=DocumentPairs.GetPartners(listDocumentsMoved);
 			foreach(Document documentPartner in listPartners) {
 				if(!Security.IsAuthorized(EnumPermType.ImageDelete,documentPartner.DateCreated) || !ImageSignaturePermissions.IsAuthorizedToDelete(documentPartner)) {
 					return;
 				}
+			}
+			//BUGS-IMAGES 2: what Delete checks (a task, a lab order, a sheet), and the documents of this patient's account.
+			string refusal=ImageTransfer.GetMoveRefusal(listDocumentsMoved.Concat(listPartners).ToList(),mount==null ? 0 : mount.MountNum);
+			if(refusal!="") {
+				MsgBox.Show(refusal);
+				return;
 			}
 			Patient patientOld=_patient;
 			FrmPatientSelect frmPatientSelect=new FrmPatientSelect();
@@ -2486,85 +2529,52 @@ namespace OpenPmsDental{
 			if(frmPatientSelect.IsDialogCancel){
 				return;
 			}
-			string patFolderOld=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
-			Document document=null;
-			Mount mount=null;
-			NodeTypeAndKey nodeTypeAndKeyOriginal=null;
-			if(IsDocumentShowing()){
-				string question=listPartners.Count==0 ? Lan.g(this,"Move selected item to the other patient?")
-					: Lan.g(this,"Move this X-ray and its other image (the 16-bit original or the display image) to the other patient?");
-				if(!MsgBox.Show(MsgBoxButtons.OKCancel,question)){
-					return;
-				}
-				document=GetDocumentShowing(0).Copy();
-				nodeTypeAndKeyOriginal=new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum);
+			if(frmPatientSelect.PatNumSelected==patientOld.PatNum) {
+				MsgBox.Show(this,"This is the same patient; nothing was moved.");
+				return;
 			}
-			if(IsMountShowing()){
-				string question=listPartners.Count==0 ? Lan.g(this,"Move the entire mount to the other patient?")
+			string question;
+			NodeTypeAndKey nodeTypeAndKey;
+			if(mount==null) {
+				question=listPartners.Count==0 ? Lan.g(this,"Move selected item to the other patient?")
+					: Lan.g(this,"Move this X-ray and its other image (the 16-bit original or the display image) to the other patient?");
+				nodeTypeAndKey=new NodeTypeAndKey(EnumImageNodeType.Document,listDocumentsMoved[0].DocNum);
+			}
+			else {
+				question=listPartners.Count==0 ? Lan.g(this,"Move the entire mount to the other patient?")
 					: Lan.g(this,"Move the entire mount, with the 16-bit originals of its X-rays")+" ("+listPartners.Count+"), "+Lan.g(this,"to the other patient?");
-				if(!MsgBox.Show(MsgBoxButtons.OKCancel,question)){
-					return;
-				}
-				mount=GetMountShowing().Copy();
-				nodeTypeAndKeyOriginal=new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum);
+				nodeTypeAndKey=new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum);
+			}
+			if(!MsgBox.Show(MsgBoxButtons.OKCancel,question)){
+				return;
 			}
 			if(GetIdxSelectedInMount()>-1){
 				SetIdxSelectedInMount(-1);
 			}
-			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
 			GlobalFormOpenDental.GoToModule(EnumModuleType.Imaging,patNum:frmPatientSelect.PatNumSelected);
-			//The line above will close all undocked floaters and will clear any docked floater.
-			//When we select a document/mount, then we could be dealing with a different floater than before.
-			NodeTypeAndKey nodeTypeAndKeyCat;
-			if(document!=null){
-				nodeTypeAndKeyCat=new NodeTypeAndKey(EnumImageNodeType.Category,document.DocCategory);
-				SelectTreeNode1(nodeTypeAndKeyCat);
+			//The line above will close all undocked floaters and will clear any docked floater, so no file of the images is open here any more.
+			//BUGS-IMAGES 1: the images keep their rows, and so everything on them; the files are copied, and the old ones go last.
+			ImageTransfer.MoveResult moveResult;
+			Cursor=Cursors.WaitCursor;
+			try {
+				moveResult=ImageTransfer.Move(listDocumentsMoved,mount,patientOld,Patients.GetPat(frmPatientSelect.PatNumSelected));
 			}
-			if(mount!=null){
-				nodeTypeAndKeyCat=new NodeTypeAndKey(EnumImageNodeType.Category,mount.DocCategory);
-				SelectTreeNode1(nodeTypeAndKeyCat);
+			catch(Exception ex) {
+				moveResult=new ImageTransfer.MoveResult { Error=Lan.g(this,"The images could not be moved:")+" "+ex.Message };
 			}
-			//Get the new docked image for this patient
-			controlImageDisplay=GetOrMakeControlImageDisplay();
-			controlImageDisplay.ToolBarPasteTypeAndKey(nodeTypeAndKeyOriginal,showDocInfo:false);
-			imageSelector.SetSelected(nodeTypeAndKeyOriginal.NodeType,nodeTypeAndKeyOriginal.PriKey);
-			if(listPairs.Count>0) {
-				try {
-					DocumentPairs.CopyPairsToPatient(listPairs,controlImageDisplay.DictDocNumsPasted,patientOld,Patients.GetPat(frmPatientSelect.PatNumSelected));
-				}
-				catch(Exception ex) {
-					//Nothing of the old patient is deleted: the copies stay with the new patient and the originals with the old one, for the user to sort.
-					MsgBox.Show(Lan.g(this,"The other images of the X-rays could not be moved, so the originals were not deleted:")+" "+ex.Message);
-					return;
-				}
+			finally {
+				Cursor=Cursors.Default;
 			}
-			//Delete Old=====================================================================================
-			if(document!=null){
-				try {
-					//The other image of a pair goes too (ImageStore.DeleteDocuments takes it): it was copied above.
-					ImageStore.DeleteDocuments(new List<Document> {document},patFolderOld);
-				}
-				catch(Exception ex) { 
-					MsgBox.Show(Lan.g(this,"Could not delete original. ")+ex.Message);
-				}
+			if(moveResult.Error!="") {
+				GlobalFormOpenDental.GoToModule(EnumModuleType.Imaging,patNum:patientOld.PatNum);
+				SelectTreeNode1(nodeTypeAndKey);
+				MsgBox.Show(moveResult.Error);
 				return;
 			}
-			if(mount!=null){
-				List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
-				Document[] documentArray=Documents.GetDocumentsForMountItems(listMountItems);
-				try {
-					ImageStore.DeleteDocuments(documentArray,patFolderOld);
-				}
-				catch(Exception ex) { 
-					MsgBox.Show(Lan.g(this,"Could not delete original. ")+ex.Message);
-					return;
-				}
-				Mounts.Delete(mount);
-				ImageStore.DeleteThumbnailOfDeletedMount(mount,patFolderOld);//S0-F
-				Def defDocCategory = Defs.GetDef(DefCat.ImageCats,mount.DocCategory);
-				string logText = "Mount Deleted: "+mount.Description+" with category "
-					+defDocCategory.ItemName;
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageDelete,_patient.PatNum,logText);
+			FillImageSelector(false);
+			SelectTreeNode1(nodeTypeAndKey);
+			if(moveResult.Warning!="") {
+				MsgBox.Show(moveResult.Warning);
 			}
 		}
 
@@ -4080,7 +4090,10 @@ namespace OpenPmsDental{
 				_colorFore=GetMountShowing().ColorFore;
 				_colorTextBack=GetMountShowing().ColorTextBack;//can be transparent
 			}
-			SetDrawMode(EnumDrawMode.Text);//This does LayoutToolBarDraw(), which also sets button colors
+			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
+			//The toolbar also has the filter of the AI layers, so it opens without the permission to draw, with no tool picked.
+			bool canDraw=controlImageDisplay!=null && controlImageDisplay.IsAuthorizedToDraw(suppressMessage:true);
+			SetDrawMode(canDraw ? EnumDrawMode.Text : EnumDrawMode.None);//This does LayoutToolBarDraw(), which also sets button colors
 			LayoutControls();
 		}
 
@@ -4220,7 +4233,7 @@ namespace OpenPmsDental{
 					//when user cancels, we will keep panelUnmounted open so that they can do things like retake
 					break;
 				}
-				if(!PlaceAcquiredBitmapInUI(bitmap,imagingDevice.DeviceType)){
+				if(!PlaceAcquiredBitmapInUI(bitmap,imagingDevice)){
 					break;
 				}
 				if(!IsMountShowing()){//single
@@ -4272,7 +4285,7 @@ namespace OpenPmsDental{
 					bitmap?.Dispose();
 				}
 				else {//Not Dexis so images are ordered correctly
-					PlaceAcquiredBitmapInUI(bitmap,imagingDevice.DeviceType);
+					PlaceAcquiredBitmapInUI(bitmap,imagingDevice);
 				}
 				EZTwain.DIB_Free(hdib);
 				if(EZTwain.IsDone()) {
@@ -4282,7 +4295,7 @@ namespace OpenPmsDental{
 			formHidden.Close();
 			//if not Dexis, this list will be empty and not run
 			for(int i=listBitMapsDexis.Count-1;i >= 0;i--) {//Iterate through the list backwords to correctly place the mounts
-				PlaceAcquiredBitmapInUI(listBitMapsDexis[i],imagingDevice.DeviceType);
+				PlaceAcquiredBitmapInUI(listBitMapsDexis[i],imagingDevice);
 			}
 			EZTwain.CloseSource();
 			//when user cancels, we will keep panelAcquire open so that they can do things like retake
@@ -4290,17 +4303,17 @@ namespace OpenPmsDental{
 		}
 		
 		///<summary>Returns true if successful. Returns false if it failed or if no more images should be acquired.</summary>
-		private bool PlaceAcquiredBitmapInUI(Bitmap bitmap,EnumImgDeviceType enumImgDeviceType) {
-			Document document=null;
+		private bool PlaceAcquiredBitmapInUI(Bitmap bitmap,ImagingDevice imagingDevice) {
 			if(bitmap is null){
 				return false;
 			}
-			try {
-				document=ImageStore.Import(bitmap,GetCurrentCategory(),ImageType.Radiograph,_patient,mimeType:"image/tiff",doPrintHeading:true);
-			}
-			catch(Exception ex) {
+			//An X-ray that cannot be saved is kept on this computer.
+			Document document=ImagingCapture.Save.UnsavedImageKeeper.SaveXray(bitmap,
+				() => ImageStore.Import(bitmap,GetCurrentCategory(),ImageType.Radiograph,_patient,mimeType:"image/tiff",doPrintHeading:true),
+				() => GetCaptureUnsaved(imagingDevice),out string messageUnsaved);
+			if(document==null) {
 				bitmap?.Dispose();
-				MessageBox.Show(Lan.g(this,"Unable to save")+": "+ex.Message);
+				MessageBox.Show(messageUnsaved);
 				return false;
 			}
 			if(!IsMountShowing()){//single
@@ -4355,7 +4368,7 @@ namespace OpenPmsDental{
 			}
 			bitmap?.Dispose();
 			//Decide if we are done----------------------------------------------------------------
-			if(enumImgDeviceType==EnumImgDeviceType.TwainMulti) {
+			if(imagingDevice.DeviceType==EnumImgDeviceType.TwainMulti) {
 				//any extras will go in unmounted.  Take them all.
 				return true;
 			}
@@ -4368,6 +4381,36 @@ namespace OpenPmsDental{
 				return false;
 			}
 			return true;//ready for another
+		}
+
+		///<summary>What is kept with an X-ray of the plain Mount/Acquire loop that could not be saved: the patient, and the slot it would have gone into, chosen as PlaceAcquiredBitmapInUI chooses it.</summary>
+		private ImagingDeviceManager.Capture.CaptureUnsaved GetCaptureUnsaved(ImagingDevice imagingDevice){
+			ImagingDeviceManager.Capture.CaptureUnsaved captureUnsaved=new ImagingDeviceManager.Capture.CaptureUnsaved {
+				PatNum=_patient.PatNum,PatientName=_patient.GetNameLF(),DocCategory=GetCurrentCategory(),ImagingDeviceNum=imagingDevice.ImagingDeviceNum,
+				Source=imagingDevice.TwainName,Slot="Single image",
+			};
+			ODException.SwallowAnyException(() => {//whatever is wrong with the slot, the X-ray is kept for its patient
+				if(!IsMountShowing()){
+					return;
+				}
+				captureUnsaved.MountNum=GetMountShowing().MountNum;
+				captureUnsaved.Slot="Unmounted";
+				MountItem mountItem;
+				if(IsMountItemSelected() || GetIdxSelectedInMount()==-1){
+					mountItem=GetAvailSlots(1)?.FirstOrDefault();
+				}
+				else{
+					mountItem=GetControlImageDisplaySelected().GetListMountItems()[GetIdxSelectedInMount()];
+				}
+				if(mountItem==null){
+					return;
+				}
+				captureUnsaved.MountItemNum=mountItem.MountItemNum;
+				captureUnsaved.SlotItemOrder=mountItem.ItemOrder;
+				captureUnsaved.ToothNumbers=mountItem.ToothNumbers;
+				captureUnsaved.Slot="Slot "+mountItem.ItemOrder+(string.IsNullOrEmpty(mountItem.ToothNumbers) ? "" : " (teeth "+mountItem.ToothNumbers+")");
+			});
+			return captureUnsaved;
 		}
 
 		/// <summary>Enables or disables menuItemTreePrint depending if the showing document is a PDF or not</summary>

@@ -64,18 +64,7 @@ namespace OpenPmsDental{
 
 		///<summary>An image's size in pixels, read from its file, for its AI drawings and a grid's slots. 1 x 1 when it cannot be read.</summary>
 		private Size GetImageSize(Document document,bool isRotated){
-			try{
-				using Bitmap? bitmap=ImageStore.OpenImage(document,_patFolder);
-				if(bitmap==null){
-					return new Size(1,1);
-				}
-				Size size=bitmap.Size;
-				return isRotated ? MountRegroup.GetRotatedSize(size,document.DegreesRotated) : size;
-			}
-			catch(Exception ex) when(ex is System.IO.IOException || ex is ArgumentException || ex is OutOfMemoryException || ex is ODException){
-				Logger.WriteLine("FB-2b-2: the size of DocNum "+document.DocNum+" was not read: "+ex.GetType().Name,"MountRegroup");
-				return new Size(1,1);
-			}
+			return ImageStore.GetImageSize(document,_patFolder,isRotated);
 		}
 
 		private void SaveAsSingleFromSlot(ControlImageDisplay controlImageDisplay,int idx){

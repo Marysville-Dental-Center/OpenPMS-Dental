@@ -36,6 +36,38 @@ namespace OpenPmsDentalBusiness {
 			Crud.MountCrud.Update(mount);
 		}
 
+		///<summary>Writes only the changed columns. True when there were any.</summary>
+		public static bool Update(Mount mount,Mount mountOld){
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),mount,mountOld);
+			}
+			return Crud.MountCrud.Update(mount,mountOld);
+		}
+
+		///<summary>True when Update(mount,mountOld) would write something.</summary>
+		public static bool IsInfoChanged(Mount mount,Mount mountOld){
+			Meth.NoCheckMiddleTierRole();
+			return Crud.MountCrud.UpdateComparison(mount,mountOld);
+		}
+
+		///<summary>BUGS-IMAGES 12: saves what Mount Info changed (mount) against mountOld: the changed columns, the images' category with the mount's, and the log lines. The caller has checked ImageSignaturePermissions.IsAuthorizedToEditMount. False, with nothing written, when nothing changed.</summary>
+		public static bool SaveInfo(Mount mount,Mount mountOld){
+			Meth.NoCheckMiddleTierRole();
+			if(!Update(mount,mountOld)) {
+				return false;
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,mount.PatNum,"Mount Edited: "+mount.Description+" with category "+Defs.GetName(DefCat.ImageCats,mount.DocCategory));
+			if(mount.DocCategory==mountOld.DocCategory) {
+				return true;
+			}
+			Documents.UpdateDocCategoryForMountItems(mount.MountNum,mount.DocCategory);
+			Document[] documentArray=Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(mount.MountNum));
+			for(int i=0;i<documentArray.Length;i++) {
+				ImageSignaturePermissions.LogSignedImageEdited(documentArray[i],"moved to category "+Defs.GetName(DefCat.ImageCats,mount.DocCategory));//signed ones only
+			}
+			return true;
+		}
+
 
 		///<summary>Should already have checked that no images are attached.</summary>
 		public static void Delete(Mount mount){

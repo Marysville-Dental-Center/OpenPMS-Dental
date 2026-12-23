@@ -43,6 +43,17 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
+		///<summary>True when the document is the saved copy of a signed treatment plan.</summary>
+		public static bool HasTreatPlanForDoc(long docNum) {
+			if(docNum==0) {
+				return false;
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),docNum);
+			}
+			return Db.GetLong("SELECT COUNT(*) FROM treatplan WHERE DocNum="+POut.Long(docNum))>0;
+		}
+
 		///<summary>Gets all Saved TreatPlans for a given Patient, ordered by date.</summary>
 		public static List<TreatPlan> Refresh(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

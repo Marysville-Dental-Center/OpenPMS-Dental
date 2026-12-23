@@ -66,18 +66,26 @@ namespace ImagingTests {
 
 		[TestMethod]
 		public void DragToCategory_SignedImageNeedsSignedImageEdit() {
-			//The category is an Item Info field, so dragging a signed image (or a mount holding one) to another category needs SignedImageEdit.
+			//The category is an Item Info field, so dragging a signed image (or a mount holding one) to another category needs SignedImageEdit. Since
+			//BUGS-IMAGES 10 it needs Image Edit for the date too, as Item Info: IsAuthorizedToEdit and IsAuthorizedToEditMount check both.
 			string body=MethodBody(Read("OpenPmsDental","Main Modules","ControlImages.cs"),
 				"private void imageSelector_DraggedToCategory(object sender,DragEventArgsOD e)");
-			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedForSigned(document)) {","SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,document.PatNum");
-			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedForSigned(document)) {","document.DocCategory=e.DefNumNew;");
+			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedToEdit(document)) {","SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,document.PatNum");
+			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedToEdit(document)) {","document.DocCategory=e.DefNumNew;");
 			AssertBefore(body,"Documents.Update(document,docOld);","ImageSignaturePermissions.LogSignedImageEdited(document,\"moved to category \"+docNewCat);");
 			AssertBefore(body,"Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(mountShowing.MountNum))",
-				"if(!ImageSignaturePermissions.IsAuthorizedForSigned(documentArrayMountItems)) {");
-			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedForSigned(documentArrayMountItems)) {","mountShowing.DocCategory=e.DefNumNew;");
+				"if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mountShowing,documentArrayMountItems)) {");
+			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mountShowing,documentArrayMountItems)) {","mountShowing.DocCategory=e.DefNumNew;");
 			AssertBefore(body,"Documents.UpdateDocCategoryForMountItems(","ImageSignaturePermissions.LogSignedImageEdited(documentArrayMountItems[i],");
 			Assert.AreEqual(2,Count(body,"FillImageSelector(true);//The drag snaps back."),"A refused drag refills the selector.");
 			//S0-6 removed the old Images module, whose tree drag and drop had the same rule; this module is the only one left.
+		}
+
+		///<summary>BUGS-IMAGES 11: files dropped on the image list are an import like the others.</summary>
+		[TestMethod]
+		public void DropFiles_NeedsImageCreate() {
+			string body=MethodBody(Read("OpenPmsDental","Main Modules","ControlImages.cs"),"private void imageSelector_DragDropImport(object sender,DragDropImportEventArgs e)");
+			AssertBefore(body,"if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {","ImageStore.Import(");
 		}
 
 		[TestMethod]
