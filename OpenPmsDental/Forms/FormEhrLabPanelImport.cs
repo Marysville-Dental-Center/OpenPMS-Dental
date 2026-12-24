@@ -126,7 +126,9 @@ OBX|4|NM|14927-8^Triglycerides^LN|333123|127|mg/dl|<150| N|||F|||20100920083000"
 			//if(!CreateLabPanel()) {
 			//	return;
 			//}
-			CreateLabPanel();
+			if(!ClinicalL.TrySave(CreateLabPanel)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -199,7 +201,9 @@ OBX|4|NM|14927-8^Triglycerides^LN|333123|127|mg/dl|<150| N|||F|||20100920083000"
 			//if(!CreateLabPanel()) {
 			//	return;
 			//}
-			CreateLabPanel();
+			if(!ClinicalL.TrySave(CreateLabPanel)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 

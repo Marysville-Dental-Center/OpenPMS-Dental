@@ -191,9 +191,11 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			}
 		}
 
-		///<summary>Takes what was recorded as not performed away from its exam, and deletes it: Delete of the "not performed" window.</summary>
-		public static void DeleteNotPerformedOf(Vitalsign vitalsign) {
-			SaveVitalsign(vitalsign,vitalsign.Copy(),isPregnant:vitalsign.PregDiseaseNum!=0,diseaseDefNumPreg:0,isNotPerformedKept:false);
+		///<summary>Deletes what was recorded as not performed; a vital signs exam that names it loses the link, and nothing else of it changes.</summary>
+		public static void DeleteNotPerformed(long ehrNotPerformedNum) {
+			Dictionary<string,long> dictPath=ClinicalCalls.Path("EhrNotPerformedNum",ehrNotPerformedNum);
+			ClinicalCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteEhrNotPerformed,null,dictPath,
+				() => ClinicalCalls.Read<JsonObject>(ApiOperations.GetEhrNotPerformed,dictPath).ETag);
 		}
 		#endregion Vital signs
 

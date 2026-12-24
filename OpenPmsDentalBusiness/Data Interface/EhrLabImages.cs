@@ -69,6 +69,16 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>How many of the order's images are documents of this patient.</summary>
+		public static int GetCountForPatient(long ehrLabNum,long patNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetInt(MethodBase.GetCurrentMethod(),ehrLabNum,patNum);
+			}
+			string command="SELECT COUNT(*) FROM ehrlabimage INNER JOIN document ON document.DocNum=ehrlabimage.DocNum "
+				+"WHERE ehrlabimage.EhrLabNum="+POut.Long(ehrLabNum)+" AND document.PatNum="+POut.Long(patNum);
+			return PIn.Int(Db.GetCount(command));
+		}
+
 		///<summary>Delete all rows for a given EhrLabNum.</summary>
 		public static void DeleteForLab(long ehrLabNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

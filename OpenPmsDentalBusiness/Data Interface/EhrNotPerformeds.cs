@@ -120,6 +120,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrNotPerformedNum);
 				return;
 			}
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: a vital signs exam that names it loses the link
+				Api.Clinical.HealthSaves.DeleteNotPerformed(ehrNotPerformedNum);
+				return;
+			}
 			string command= "DELETE FROM ehrnotperformed WHERE EhrNotPerformedNum = "+POut.Long(ehrNotPerformedNum);
 			Db.NonQ(command);
 		}

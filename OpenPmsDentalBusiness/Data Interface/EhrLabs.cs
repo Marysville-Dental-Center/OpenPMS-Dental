@@ -4,7 +4,10 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using CodeBase;
+using DataConnectionBase;
 using EhrLaboratories;
+using MySqlConnector;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -658,20 +661,107 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
+		///<summary>How long a save waits for another computer's save of a lab order (GET_LOCK).</summary>
+		private const int LOCK_TIMEOUT_SECONDS=10;
+
+		///<summary>Save of the Lab Orders window: it never replaces another order, as a message with the order's number does (SaveToDB). isAutoOrderNumber: gives it the next
+		///number no order has. The number is taken and the order stored under a lock, so two computers cannot get the same one. Returns the order as it is stored.
+		///Throws ODException when another order has its placer or filler number; nothing is stored then.</summary>
+		public static EhrLab SaveWindow(EhrLab ehrLab,bool isNew,bool isAutoOrderNumber) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<EhrLab>(MethodBase.GetCurrentMethod(),ehrLab,isNew,isAutoOrderNumber);
+			}
+			Api.Clinical.ClinicalCalls.CheckDirect("EhrLabs.SaveWindow");//routed, LabSaves.SaveWindow
+			//A connection of its own: the lock is the connection's, and ends with it.
+			using(MySqlConnection mySqlConnection=DbConnectionSecurity.NewMySqlConnection(DataConnection.GetCurrentConnectionString())) {
+				mySqlConnection.Open();
+				using(MySqlCommand mySqlCommand=new MySqlCommand("SELECT GET_LOCK('opms_ehrlab_number',@timeout)",mySqlConnection)) {
+					mySqlCommand.Parameters.Add(new MySqlParameter("@timeout",LOCK_TIMEOUT_SECONDS));
+					object result=mySqlCommand.ExecuteScalar();
+					if(result==null || result==DBNull.Value || Convert.ToInt64(result,CultureInfo.InvariantCulture)!=1) {
+						throw new ODException(Lans.g("EhrLabs","Another computer is saving a lab order. Nothing was saved. Please try again."));
+					}
+				}
+				try {
+					if(isNew) {
+						ehrLab.EhrLabNum=0;
+					}
+					if(isAutoOrderNumber) {
+						long orderNum=GetNextOrderNum();
+						while(GetByGUID(ehrLab.PlacerOrderUniversalID,orderNum.ToString())!=null) {
+							orderNum++;
+						}
+						ehrLab.PlacerOrderNum=orderNum.ToString();
+					}
+					if(GetOther(ehrLab)!=null) {
+						throw new ODException(Lans.g("EhrLabs","Another lab order already has this order number. Nothing was saved."));//without a name: the window says which (GetOther)
+					}
+					return SaveRows(ehrLab);
+				}
+				finally {
+					using(MySqlCommand mySqlCommand=new MySqlCommand("SELECT RELEASE_LOCK('opms_ehrlab_number')",mySqlConnection)) {
+						mySqlCommand.ExecuteScalar();
+					}
+				}
+			}
+		}
+
+		///<summary>The order other than this one that has its placer or its filler number; null when there is none.</summary>
+		public static EhrLab GetOther(EhrLab ehrLab) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<EhrLab>(MethodBase.GetCurrentMethod(),ehrLab);
+			}
+			foreach(string[] arrayNumber in new[] { new[] { ehrLab.PlacerOrderNum,ehrLab.PlacerOrderUniversalID },new[] { ehrLab.FillerOrderNum,ehrLab.FillerOrderUniversalID } }) {
+				if(string.IsNullOrEmpty(arrayNumber[0]) || string.IsNullOrEmpty(arrayNumber[1])) {
+					continue;
+				}
+				string number=POut.String(arrayNumber[0]);
+				string root=POut.String(arrayNumber[1]);
+				string command="SELECT * FROM ehrlab WHERE EhrLabNum!="+POut.Long(ehrLab.EhrLabNum)+" AND ((PlacerOrderNum='"+number+"' AND PlacerOrderUniversalID='"+root+"') "
+					+"OR (FillerOrderNum='"+number+"' AND FillerOrderUniversalID='"+root+"')) ORDER BY EhrLabNum LIMIT 1";
+				EhrLab ehrLabOther=Crud.EhrLabCrud.SelectOne(command);
+				if(ehrLabOther!=null) {
+					return ehrLabOther;
+				}
+			}
+			return null;
+		}
+
+		///<summary>The stored order that this one, from a lab's message, is: by its placer number, else by its filler number. Null when it is new.</summary>
+		public static EhrLab GetStored(EhrLab ehrLab) {
+			Meth.NoCheckMiddleTierRole();
+			return GetByGUID(ehrLab.PlacerOrderUniversalID,ehrLab.PlacerOrderNum)??GetByGUID(ehrLab.FillerOrderUniversalID,ehrLab.FillerOrderNum);
+		}
+
+		///<summary>The number a person knows the order by.</summary>
+		public static string GetNumber(EhrLab ehrLab) {
+			Meth.NoCheckMiddleTierRole();
+			return string.IsNullOrEmpty(ehrLab.PlacerOrderNum) ? ehrLab.FillerOrderNum : ehrLab.PlacerOrderNum;
+		}
+
 		///<summary>Saves EhrLab to DB and all child elements.  Note: this can be used to overwrite new data with old data when viewing old messages.  
-		///Make sure you want to save all new data.</summary>
+		///Make sure you want to save all new data.  An order that was in another patient's chart moves to this one, with a line in the security log of both.</summary>
 		public static EhrLab SaveToDB(EhrLab ehrLab) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EhrLab>(MethodBase.GetCurrentMethod(),ehrLab);
 			}
 			Api.Clinical.ClinicalCalls.CheckDirect("EhrLabs.SaveToDB");//routed, LabSaves.SaveWindow and SaveMessage
-			//check for existing EhrLab by universal identifier. 
-			if(GetByGUID(ehrLab.PlacerOrderUniversalID,ehrLab.PlacerOrderNum)!=null) {
-				ehrLab.EhrLabNum=GetByGUID(ehrLab.PlacerOrderUniversalID,ehrLab.PlacerOrderNum).EhrLabNum;//identified by placer order num... should be the case
+			//check for existing EhrLab by universal identifier: by placer order num... should be the case, or by the filler order num... rarely
+			EhrLab ehrLabStored=GetStored(ehrLab);
+			if(ehrLabStored!=null) {
+				ehrLab.EhrLabNum=ehrLabStored.EhrLabNum;
 			}
-			else if(GetByGUID(ehrLab.FillerOrderUniversalID,ehrLab.FillerOrderNum)!=null) {
-				ehrLab.EhrLabNum=GetByGUID(ehrLab.FillerOrderUniversalID,ehrLab.FillerOrderNum).EhrLabNum;//identified by the filler order num... rarely
+			SaveRows(ehrLab);
+			if(ehrLabStored!=null && ehrLabStored.PatNum>0 && ehrLabStored.PatNum!=ehrLab.PatNum) {
+				string logText="Lab order "+GetNumber(ehrLab)+" moved ";
+				SecurityLogs.MakeLogEntry(EnumPermType.ChartModule,ehrLabStored.PatNum,logText+"to patient #"+ehrLab.PatNum+" by an imported lab message.");
+				SecurityLogs.MakeLogEntry(EnumPermType.ChartModule,ehrLab.PatNum,logText+"from patient #"+ehrLabStored.PatNum+" by an imported lab message.");
 			}
+			return ehrLab;
+		}
+
+		///<summary>Inserts the order, or updates the one with its key, with all child elements.</summary>
+		private static EhrLab SaveRows(EhrLab ehrLab) {
 			//Insert or update everything
 			if(ehrLab.EhrLabNum==0) {//new; Insert new EhrLab, Insert all new children
 				ehrLab.EhrLabNum=Insert(ehrLab);

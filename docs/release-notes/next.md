@@ -448,6 +448,14 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Perio Chart: the note and the skipped teeth of an exam you may not edit are read only, and an exam keeps a provider who was hidden.
 - Perio Chart: "skip" by voice on an older exam keeps that exam's skipped teeth.
 - Lab import: a newer result replaces the older one, and an older one is refused; it was the other way round.
+- Lab Orders: saving an order can no longer replace another one that has the same number. A new order gets the next free number, also when two computers save at the same moment; a typed number that another order has is
+  refused, and a message says which order has it.
+- Lab Orders: Delete in the window of a new order stores nothing; it left an empty order in the chart and counted it as ordered.
+- Lab Orders, Import: when a provider imports, the imported order is marked as entered by the provider, not another one of the list.
+- Lab import: a message with the number of an order in another patient's chart moves that order to the patient you chose, as before. Now a message says from whose chart it was taken and how many of its images stayed there (look at
+  them, and move them in Images or detach them), and the Audit Trail of both patients has a line.
+- Medical Labs: the one-time reading of old messages keeps the labs whose message cannot be read; it deleted them.
+- Medical Labs: a lab without results can be deleted; it ended with an error.
 - Problem list: deleting a problem needs the permission, and a code picked and then cancelled is not saved.
 - Screenings: Delete in a new screening no longer deletes the one before, and the next child no longer gets the birth date, age or grade of the one before.
 - Evaluations: a typed overall grade number is saved, and a cancelled new evaluation is not left in the list.

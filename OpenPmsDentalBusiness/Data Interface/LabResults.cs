@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -21,6 +23,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),labResultNum);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<LabResult>(labResultNum);
+				return;
+			}
 			string command= "DELETE FROM labresult WHERE LabResultNum = "+POut.Long(labResultNum);
 			Db.NonQ(command);
 		}
@@ -31,6 +37,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),labPanelNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("LabResults.DeleteForPanel");//routed, LabPanels.Delete
 			string command= "DELETE FROM labresult WHERE LabPanelNum = "+POut.Long(labPanelNum);
 			Db.NonQ(command);
 		}
@@ -86,6 +93,9 @@ namespace OpenPmsDentalBusiness{
 				labResult.LabResultNum=Meth.GetLong(MethodBase.GetCurrentMethod(),labResult);
 				return labResult.LabResultNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(labResult);
+			}
 			return Crud.LabResultCrud.Insert(labResult);
 		}
 
@@ -93,6 +103,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Update(LabResult labResult){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),labResult);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(labResult);
 				return;
 			}
 			Crud.LabResultCrud.Update(labResult);

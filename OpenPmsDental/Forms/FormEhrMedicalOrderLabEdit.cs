@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 
@@ -86,8 +87,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			LabPanel panel=LabPanels.GetOne(formL.SelectedLabPanelNum);
+			LabPanel panelOld=panel.Copy();
 			panel.MedicalOrderNum=MedOrderCur.MedicalOrderNum;
-			LabPanels.Update(panel);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				ClinicalL.TrySave(() => HealthSaves.SaveRow(panel,panelOld,isNew:false));
+			}
+			else {
+				LabPanels.Update(panel);
+			}
 			FillGrid();
 		}
 
@@ -97,8 +104,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			LabPanel panel=listPanels[gridMain.GetSelectedIndex()];
+			LabPanel panelOld=panel.Copy();
 			panel.MedicalOrderNum=0;
-			LabPanels.Update(panel);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				ClinicalL.TrySave(() => HealthSaves.SaveRow(panel,panelOld,isNew:false));
+			}
+			else {
+				LabPanels.Update(panel);
+			}
 			FillGrid();
 		}
 
@@ -125,6 +138,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,"Please enter a description.");
 				return;
 			} 
+			MedicalOrder medicalOrderOld=MedOrderCur.Copy();
 			try {
 				MedOrderCur.DateTimeOrder=PIn.DateT(textDateTime.Text);
 			}
@@ -138,6 +152,12 @@ namespace OpenPmsDental {
 			}
 			else {
 				MedOrderCur.ProvNum=_listProviders[comboProv.SelectedIndex].ProvNum;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: a new order is counted (ehrmeasureevent) by the API
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(MedOrderCur,medicalOrderOld,IsNew),MedOrderCur,medicalOrderOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(IsNew) {
 				MedicalOrders.Insert(MedOrderCur);

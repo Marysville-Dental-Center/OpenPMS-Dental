@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using System.Drawing.Printing;
 using OpenPmsDental.UI;
 
@@ -43,7 +44,9 @@ namespace OpenPmsDental {
 			if(MessageBox.Show("Delete?","Delete?",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
-			LabResults.Delete(LabCur.LabResultNum);
+			if(!ClinicalL.TrySave(() => LabResults.Delete(LabCur.LabResultNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -52,6 +55,7 @@ namespace OpenPmsDental {
 				MessageBox.Show("Please input a valid date.");
 				return;
 			}
+			LabResult labResultOld=LabCur.Copy();
 			try {
 				LabCur.DateTimeTest=DateTime.Parse(textDateTimeTest.Text);
 			}
@@ -65,6 +69,12 @@ namespace OpenPmsDental {
 			LabCur.ObsUnits=textObsUnits.Text;
 			LabCur.ObsRange=textObsRange.Text;
 			LabCur.AbnormalFlag=(LabAbnormalFlag)comboAbnormalFlag.SelectedIndex;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(LabCur,labResultOld,IsNew),LabCur,labResultOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(IsNew) {
 				LabResults.Insert(LabCur);
 			}

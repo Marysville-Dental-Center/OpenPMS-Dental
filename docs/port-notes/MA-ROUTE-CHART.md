@@ -4,7 +4,7 @@ Design: [api-chart-clinical.md](../specs/api-chart-clinical.md) (7.1 says how it
 fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`.
 **The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Fixed
 with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 42, 43, 44, 46,
-47, 48, 56, 58, 59, 60 and 62 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
+47, 48, 56, 58, 59, 60, 62 and 68 to 73 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line but where the table of differences says so. A refusal is shown in the API's words, nothing is saved, and the window stays open.
 
@@ -23,7 +23,8 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | the three reconcile windows, with definitions, medications and the count | F/FormReconcileMedication, -Allergy, -Problem | `reconcilePatientMedications`, `...Allergies`, `...Problems` | H |
 | an entry made as Other | DI/`OtherEntryConverts` | `convertPatientAllergy`, `convertPatientProblem` | H |
 | Medical, Save: `patient`, `patientnote`, `ehrmeasureevent` | F/FormMedical | `saveMedicalHistory` | H |
-| vital signs, with the pregnancy and what was not performed; Delete | F/FormVitalsignEdit2014, FormEhrNotPerformedEdit | `saveVitalsign`, `deleteVitalsign` | H |
+| vital signs, with the pregnancy and what was not performed; Delete | F/FormVitalsignEdit2014 | `saveVitalsign`, `deleteVitalsign` | H |
+| `ehrnotperformed`: Delete | DI/`EhrNotPerformeds.Delete`; F/FormEhrNotPerformedEdit | `deleteEhrNotPerformed` | H |
 | the history in a sheet, an eForm (window and by itself), HL7, Paperless Technology; an eForm's vital signs | F/FormSheetImport; `EFormImport`, `EFormVitalSigns`, `MessageParser`, `PaperlessTechnology` | `importHealthHistory`; from the import window `importPatientForm` with the rest of the form, once the patients area is on too ([MA-ROUTE-PAT](MA-ROUTE-PAT.md)) | H |
 | `rxpat`: new (with `medicationpat`, `ehrmeasureevent`, `pharmclinic`), changed, printed, deleted | F/FormRxSelect, FormRxEdit, FormRxManage; the Chart's Delete | `createRxPat`, `updateRxPat`, `printRxPats`, `deleteRxPat` | R |
 | a monitoring report; `erxlog`; `oidexternal` for DoseSpot | DI/`RxPats.CreatePdmpAccessLog`; the Chart's eRx button; `DoseSpot` | `recordPdmpAccess`, `recordErxOpened`, `setOidExternal` | R |
@@ -38,6 +39,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | `orthohardware`: added, copied, hidden, deleted, edited | the Chart's Ortho tab, F/FormOrthoHardwareEdit | `addOrthoHardwares`, `setOrthoHardwaresHidden`, `deleteOrthoHardwares`, `updateOrthoHardware` | O |
 | `orthohardwarespec`, `orthorx`: a row, the order | F/FormOrthoHardwareSpecs, FormOrthoRxSetup and their edit windows | create, update, delete, `reorderOrthoHardwareSpecs`, `reorderOrthoRxs` | O |
 | `ehrlab` and its eight tables: a new order, an edited one (read again whole when its window opens), Delete, the two imports of a lab message | F/FormEhrLabOrderEdit2014, FormEhrLabOrders, FormEhrLabOrderImport | `getEhrLabWhole`, `saveEhrLab`, `deleteEhrLab` | L |
+| `medicalorder`, `labpanel`, `labresult`: a row; Attach and Remove of a panel | DI/ each class's `Insert`, `Update`, `Delete`; F/FormEhrMedicalOrderLabEdit, FormEhrMedicalOrderRadEdit, FormEhrLabPanelEdit, FormEhrLabResultEdit | create, get, update, delete of each | H, L |
 | `ehrlabimage` | DI/`EhrLabImages.InsertAllForLabNum` | `setEhrLabImages` | L |
 | `medlab`: the provider, the patient with the files, Delete | F/FormMedLabEdit | `setMedLabProvider`, `moveMedLabsToPatient`, `deleteMedLabReport` | L |
 | `cpt` with `codesystem`: a year's codes | DI/`CodeSystems.ImportCpt` | `importCpts` | L |
@@ -60,9 +62,8 @@ The service does not serve these yet; they are written directly whatever the are
 
 | Part | Tables | What is missing |
 |---|---|---|
-| EHR records and setup | `ehrmeasureevent` (update, delete; its plain inserts are left with them), `ehrnotperformed`, `ehrcareplan`, `encounter`, `intervention`, `ehramendment`, `ehraptobs`, `vaccinepat`, `vaccineobs`, `ehrsummaryccd`, `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic`, `icd9` | every write but `createEhrMeasureEvent` |
-| Labs | `labpanel`, `labresult`, `medicalorder` | into the client: get, create, update and delete of `labpanels`, `labresults` and `medicalorders` |
-| Medical labs, what a message brings in | `medlab` and its four tables | [HL7's](../specs/api-hl7.md), with the one-time reading of old messages (to close, 4) |
+| EHR records and setup | `ehrmeasureevent` (update, delete; its plain inserts are left with them), `ehrnotperformed` (its window's Save), `ehrcareplan`, `encounter`, `intervention`, `ehramendment`, `ehraptobs`, `vaccinepat`, `vaccineobs`, `ehrsummaryccd`, `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic`, `icd9` | every write but `createEhrMeasureEvent` |
+| Medical labs, what a message brings in | `medlab` and its four tables | [HL7's](../specs/api-hl7.md); the one-time reading of old messages: to close, 2 |
 | Dental school | `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | every write |
 | Public health screening | `screen`, `screengroup`, `screenpat` | every write; `saveScreenFromSheet` waits for the sheets area |
 | HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
@@ -112,15 +113,13 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | A CPT import that is stopped | part of the codes, and their year counts as imported | nothing is imported; once the codes are on their way to the API it is finished | bug 65 |
 | CPT codes updated, the number shown | also texts that were left alone | what changed | bug 66 |
 | A CPT code without a year | gets `,2026` | `2026` | bug 67 |
-| A lab message imported by a provider with a reporting key, from Lab Orders | marks an order of the list, not the imported one, or stops with an error | marks the imported one | bug 68 |
-| Delete in the window of a new lab order | adds the order, empty, and counts it | closes the window; nothing is stored | bug 69 |
-| Two computers save a new lab order at the same moment | the same number, and the second order replaces the first | a number each | bug 70 |
-| Medical Labs, opened for the first time where labs without a patient are stored | offers to read their messages again, for the files in them | does not offer it | to close, by the API (4) |
+| An imported lab message that takes an order from another patient's chart | a line in the security log of both; the window names the patient and counts the images that stayed there | the window does; the lines are the API's, which does not write them yet | to close, by the API (3) |
+| Two computers save a new lab order with the same typed number at the same moment | the second is refused | the program asks before it sends, so within that moment the second replaces the first | to close, by the API (4) |
+| Medical Labs, opened for the first time where labs without a patient are stored | offers to read their messages again, for the files in them | does not offer it | to close, by the API (2) |
 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
-| Taking a "not performed" reason off an exam | the link alone changes | the exam's percentile and codes are worked out again too | to close, by the client: `deleteEhrNotPerformed` is in it, but asks for the ETag of `getEhrNotPerformed`, which is not |
 | Audit Trail, every line | words, dates and money in the computer's language | English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)), month/day/year | dates and money to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
 
-Bugs 43, 44, 46, 47, 48 and 56 put a wrong record into a patient's chart, or left one out; they are fixed in the program's direct code too, so they are no difference any more.
+Bugs 43, 44, 46, 47, 48, 56 and 68 to 73 put a wrong record into a patient's chart, left one out or lost one; they are fixed in the program's direct code too, so they are no difference any more.
 
 Everything else was compared and is the same: rows and their order, defaults, dates (yesterday for what is stopped), questions, permissions and date limits, the refusals' words, the log lines, what an import skips, how eRx results are
 matched, which lab message is older, the counts and texts of the value-set import. Some things are done another way for that:
@@ -134,9 +133,12 @@ matched, which lab message is older, the counts and texts of the value-set impor
 ## To close by the API
 
 1. The capabilities do not name the area's feature yet: the program expects `ClinicalArea` on `/chartmodules`.
-2. `getEhrNotPerformed` into the client: `deleteEhrNotPerformed` (it takes the link off the exam and changes nothing else) requires its ETag. Until then `saveVitalsign` does it.
-3. The parts under "Not routed".
-4. The one-time reading of old medical lab messages (`MedLabReconcileDone`): `reconcileMedLabs` of the design is not specified. With the area on, Medical Labs does not offer it.
+2. The one-time reading of old medical lab messages (`MedLabReconcileDone`): `reconcileMedLabs`, not specified yet; what it has to do is in the design ([4.11](../specs/api-chart-clinical.md#4-saves)). Until it is there,
+   Medical Labs does not offer the reading with the area on.
+3. `saveEhrLab`, an order that a message takes from another patient (bug 71): the two lines of the security log, and `MovedFromPatNum` and `ImagesLeftCount` in the answer. The program reads them when they are there, and finds
+   both by itself until then.
+4. `saveEhrLab` with `IsNewOrder` and a number another order has: refused, 409 `order_number_taken` (bug 70).
+5. The parts under "Not routed".
 
 **Specified at `a71cb52`, waits for the service's commit.** The program is built for these and tested against the stand-in; against a service without them it would be refused, or lose what is in brackets:
 
@@ -160,6 +162,8 @@ matched, which lab message is older, the counts and texts of the value-set impor
 |---|---|---|---|
 | A lab order with all its rows; a new one numbered and counted by the API; one changed elsewhere refused | `getEhrLabWhole`, `saveEhrLab`, `deleteEhrLab` | `LabSaves.GetWhole`, `SaveWindow`, `Delete` | `AnOrder_EveryColumnOfEveryRow_GoesThere_AndComesBack`, `ANewOrder_IsCountedAndNumberedByTheApi_ACodeNotChosenIsNull`, `AnOrderChangedElsewhere_IsNotReplaced_NorDeleted` |
 | A lab message: older results refused in the import window, taken in Lab Orders, as before | `saveEhrLab`, `Source` `Message`, `EvenIfOlder` | `LabSaves.SaveMessage` | `AMessage_DoesNotReplaceNewerResults_UnlessItIsToldTo` |
+| Medical orders, their panels and results; an order with panels is not deleted, in the program's words; the API counts a new order | the plain rows | `HealthSaves.SaveRow`, `DeleteRow` | `PlainTables_Routed_EveryWriterThroughTheApi_WithNoDatabase`, `AMedicalOrderWithPanels_IsNotDeleted` |
+| Delete of what was not performed: the exam loses the link, nothing else | `getEhrNotPerformed`, `deleteEhrNotPerformed` | `HealthSaves.DeleteNotPerformed` | `SaveVitalsign_ChangedElsewhere_IsRefused_AndDeleteTakesOnlyWhatWasNotPerformed` |
 | The images of an order | `setEhrLabImages` | `LabSaves.SetImages` | `ImagesOfAnOrder_AreSetTogether` |
 | A medical lab's provider, patient and Delete, for all orders of the specimen | `setMedLabProvider`, `moveMedLabsToPatient`, `deleteMedLabReport` | `LabSaves` | `AMedicalLab_ItsProvider_ItsPatient_ItsDelete_AreOneCallEach` |
 | A year's CPT codes, with the lines that are none, in one call | `importCpts` | `CodeImports.ImportCpts` | `CptCodes_EveryLineInOneCall_AndTheVersionIsTheApis`, `CptCodes_Stopped_OrRefused_NothingIsStored` |
@@ -214,9 +218,10 @@ window, neither against the stand-in nor the real service.
 **Round 3**, the client at specification `a71cb52`: the tests named in the table above, on the saves, not the windows. Gate of 2026-12-23, a full build with analyzers and 11 suites: 3,429 tests, 3,397 passed, 32 skipped, none failed;
 `OpenPmsApiTests` 2,197, 24 skipped of 2,221, `ProjectFileTests` 171, 1 skipped of 172, `BPROCTests` 159, `MiddleTierMockTests` 152, `EFormTests` 75, `SignatureTests` 55, `BMEDTests` 31.
 
-**Round 4**, the client at specification `fe8ef7e`: lab orders, medical labs, the CPT codes and the value sets, eleven tests in `ClinicalLabTests`, on the saves, not the windows; the direct code is as it was. Gate of 2026-12-24, a full
-build with analyzers and 11 suites: 5,674 tests, 5,550 passed, 123 skipped, 1 failed: `OperationsThatTakeNoSigner_AreNeverSentOne` (procedures), whose list did not have the new client's `saveSheet` yet; it is corrected on `main` by
-`d6b0cd926`, which this branch did not have. `OpenPmsApiTests` 2,278, 24 skipped of 2,303, `EhrTests` 328, 2 skipped of 330, `UnitTests` 1,722, 3 skipped of 1,725, `UiRefreshTests` 506, 93 skipped of 599, `ProjectFileTests` 171,
-1 skipped of 172, `BPROCTests` 160, `MiddleTierMockTests` 152, `NoHqTests` 147, `BMEDTests` 31, `M2MEDTests` 28, `FORKSETTests` 27.
+**Round 4**, the client at specification `fe8ef7e`: lab orders, medical labs, medical orders with their panels and results, what was not performed, the CPT codes and the value sets: the tests named in the table above, on the
+saves, not the windows. **Bugs 68 to 73 in the direct code**: nine tests in `LabOrderBugsDbTests` (`BPROCTests`); eight were run on the code before and failed, the ninth needs the window's new message. Gate of 2026-12-24, a full
+build with analyzers and 11 suites: 5,686 tests, 5,562 passed, 123 skipped, 1 failed: `OperationsThatTakeNoSigner_AreNeverSentOne` (procedures), whose list did not have the new client's `saveSheet` yet; it is corrected on
+`main` by `d6b0cd926`, which this branch did not have. `OpenPmsApiTests` 2,281, 24 skipped of 2,306, `UnitTests` 1,722, 3 skipped of 1,725, `UiRefreshTests` 506, 93 skipped of 599, `EhrTests` 328, 2 skipped of 330,
+`ProjectFileTests` 171, 1 skipped of 172, `BPROCTests` 169, `MiddleTierMockTests` 152, `NoHqTests` 147, `BMEDTests` 31, `M2MEDTests` 28, `FORKSETTests` 27.
 
 The release-note lines are in [next.md](../release-notes/next.md).

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrMedicalOrderRadEdit:FormODBase {
@@ -51,6 +52,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,"Please enter a description.");
 				return;
 			} 
+			MedicalOrder medicalOrderOld=MedOrderCur.Copy();
 			try {
 				MedOrderCur.DateTimeOrder=PIn.DateT(textDateTime.Text);
 			}
@@ -64,6 +66,12 @@ namespace OpenPmsDental {
 			}
 			else {
 				MedOrderCur.ProvNum=_listProviders[comboProv.SelectedIndex].ProvNum;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: a new order is counted (ehrmeasureevent) by the API
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(MedOrderCur,medicalOrderOld,IsNew),MedOrderCur,medicalOrderOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(IsNew) {
 				MedicalOrders.Insert(MedOrderCur);

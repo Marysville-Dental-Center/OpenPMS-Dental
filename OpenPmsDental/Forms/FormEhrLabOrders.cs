@@ -98,6 +98,10 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,"Unable to import lab.\r\n"+Ex.Message);
 				return;
 			}
+			ImportLabs(listEhrLabs);
+		}
+
+		private void ImportLabs(List<EhrLab> listEhrLabs) {
 			for(int i=0;i<listEhrLabs.Count;i++) {
 				EhrLab tempLab=null;//lab from DB if it exists.
 				tempLab=EhrLabs.GetByGUID(listEhrLabs[i].PlacerOrderUniversalID,listEhrLabs[i].PlacerOrderNum);
@@ -113,19 +117,22 @@ namespace OpenPmsDental {
 					//TODO: The code above works, but ignores more recent lab results. Although the lab order my be unchanged there may be updated lab results.
 					//It would be better to check for updated results, unfortunately results have no unique identifiers.
 				}
+				long? patNumFrom=null;
+				int? countImagesLeft=null;
 				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API knows whether the user orders as a provider
 					EhrLab ehrLab=listEhrLabs[i];
-					if(!ClinicalL.TrySave(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true))) {
+					if(!ClinicalL.TrySave(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true,out patNumFrom,out countImagesLeft))) {
 						break;
 					}
 				}
 				else {
 					Provider prov=Providers.GetProv(Security.CurUser.ProvNum);
 					if(Security.CurUser.ProvNum!=0 && EhrProvKeys.GetKeysByFLName(prov.LName,prov.FName).Count>0) {//The user who is currently logged in is a provider and has a valid EHR key.
-						ListEhrLabs[i].IsCpoe=true;
+						listEhrLabs[i].IsCpoe=true;
 					}
 					listEhrLabs[i]=EhrLabs.SaveToDB(listEhrLabs[i]);//SAVE
 				}
+				FormEhrLabOrderImport.ShowMoved(listEhrLabs[i],patNumFrom??tempLab?.PatNum??0,countImagesLeft);
 				for(int j=0;j<listEhrLabs[i].ListEhrLabResults.Count;j++) {//EHR TRIGGER
 					if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).LabTestCDS) {
 						using FormCDSIntervention FormCDSI=new FormCDSIntervention();

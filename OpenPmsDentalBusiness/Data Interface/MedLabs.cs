@@ -178,6 +178,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			List<long> listMedLabNumsNew=new List<long>();//used to delete old MedLab objects after creating these new ones from the HL7 message text
 			int failedCount=0;
+			List<string> listPathsFailed=new List<string>();//the MedLabs of these messages are kept
 			foreach(string relativePath in listMedLabs.Select(x => x.FileName).Distinct().ToList()) {
 				string fileText="";
 				try {
@@ -188,19 +189,22 @@ namespace OpenPmsDentalBusiness{
 				catch(Exception ex) {
 					ex.DoNothing();//To avoid a warning message.  The ex is needed to ensure all exceptions are caught.
 					failedCount++;
+					listPathsFailed.Add(relativePath);
 					continue;
 				}
 				MessageHL7 messageHL7=new MessageHL7(fileText);
 				List<long> listMedLabNums=MessageParserMedLab.Process(messageHL7,relativePath,false);//re-creates the documents from the ZEF segments
 				if(listMedLabNums==null || listMedLabNums.Count<1) {
 					failedCount++;
+					listPathsFailed.Add(relativePath);
 					continue;//not sure what to do, just move on?
 				}
 				listMedLabNumsNew.AddRange(listMedLabNums);
 				MedLabs.UpdateFileNames(listMedLabNums,relativePath);
 			}
-			//Delete all MedLabs, MedLabResults, MedLabSpecimens, and MedLabFacAttaches except the ones just created
+			//Delete all MedLabs, MedLabResults, MedLabSpecimens, and MedLabFacAttaches except the ones just created, and those whose message could not be read again
 			//Don't delete until we successfully process the messages and have valid new MedLab objects
+			listMedLabNumsNew.AddRange(listMedLabs.FindAll(x => listPathsFailed.Contains(x.FileName)).Select(x => x.MedLabNum));
 			foreach(MedLab medLab in listMedLabs) {
 				failedCount+=DeleteLabsAndResults(medLab,listMedLabNumsNew);
 			}

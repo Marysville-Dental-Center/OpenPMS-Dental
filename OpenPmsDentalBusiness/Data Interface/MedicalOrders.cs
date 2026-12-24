@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 using System.Linq;
 
 namespace OpenPmsDentalBusiness{
@@ -171,6 +173,9 @@ namespace OpenPmsDentalBusiness{
 				medicalOrder.MedicalOrderNum=Meth.GetLong(MethodBase.GetCurrentMethod(),medicalOrder);
 				return medicalOrder.MedicalOrderNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(medicalOrder);
+			}
 			return Crud.MedicalOrderCrud.Insert(medicalOrder);
 		}
 
@@ -180,6 +185,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medicalOrder);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(medicalOrder);
+				return;
+			}
 			Crud.MedicalOrderCrud.Update(medicalOrder);
 		}
 
@@ -187,6 +196,15 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long medicalOrderNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),medicalOrderNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				try {
+					HealthSaves.DeleteRow<MedicalOrder>(medicalOrderNum);
+				}
+				catch(Api.ApiException ex) when(ex.Code=="in_use") {
+					throw new ApplicationException(Lans.g("MedicalOrders","Not allowed to delete a lab order that has attached lab panels."),ex);
+				}
 				return;
 			}
 			string command;

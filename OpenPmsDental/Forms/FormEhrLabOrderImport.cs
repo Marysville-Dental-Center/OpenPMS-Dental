@@ -157,8 +157,11 @@ namespace OpenPmsDental {
 			for(int i=0;i<ListEhrLabs.Count;i++) {
 				EhrLab ehrLab=ListEhrLabs[i];
 				ehrLab.PatNum=PatCur.PatNum;
+				EhrLab ehrLabStored=EhrLabs.GetStored(ehrLab);
+				long? patNumFrom;
+				int? countImagesLeft;
 				try {
-					LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false);
+					LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out patNumFrom,out countImagesLeft);
 				}
 				catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Code==LabSaves.CodeNewerResult) {
 					MsgBox.Show(this,"This lab already exists in the database and has a more recent timestamp.");
@@ -168,9 +171,26 @@ namespace OpenPmsDental {
 					SetupListsL.ShowRefusal(ex);
 					return false;
 				}
+				ShowMoved(ehrLab,patNumFrom??ehrLabStored?.PatNum??0,countImagesLeft);
 				ShowInterventions(ehrLab);
 			}
 			return true;
+		}
+
+		///<summary>Tells the user from whose chart an imported order was taken, by name (the security log has it by number), and how many of its images stayed there: they are that
+		///patient's documents, and a person has to look at them. patNumFrom: 0, or the order's own patient, when it was not moved. countImagesLeft: null when it is not known.</summary>
+		internal static void ShowMoved(EhrLab ehrLab,long patNumFrom,int? countImagesLeft=null) {
+			if(patNumFrom==0 || patNumFrom==ehrLab.PatNum) {
+				return;
+			}
+			string text=Lan.g("FormEhrLabOrderImport","Lab order")+" "+EhrLabs.GetNumber(ehrLab)+" "+Lan.g("FormEhrLabOrderImport","was in the chart of")+" "
+				+Patients.GetLim(patNumFrom).GetNameLF()+".\r\n"+Lan.g("FormEhrLabOrderImport","It was moved to the chart of")+" "+Patients.GetLim(ehrLab.PatNum).GetNameLF()+".";
+			int countImages=countImagesLeft??EhrLabImages.GetCountForPatient(ehrLab.EhrLabNum,patNumFrom);
+			if(countImages>0) {
+				text+="\r\n"+Lan.g("FormEhrLabOrderImport","Images of the order that stayed in the old chart")+": "+countImages+".\r\n"
+					+Lan.g("FormEhrLabOrderImport","Look at them: move them in Images, or detach them from the order.");
+			}
+			MsgBox.Show(text);
 		}
 
 		private void ShowInterventions(EhrLab ehrLab) {
@@ -209,8 +229,7 @@ namespace OpenPmsDental {
 						continue;
 					}
 					if(PatCur.PatNum!=tempLab.PatNum) {
-						//do nothing. We are importing an updated lab result and the previous lab result was attached to the wrong patient.
-						//or do something. later maybe.
+						//We are importing an updated lab result and the previous lab result was attached to the wrong patient: SaveToDB logs the move, ShowMoved tells the user.
 					}
 				}
 				ListEhrLabs[i].PatNum=PatCur.PatNum; 
@@ -219,6 +238,7 @@ namespace OpenPmsDental {
 					ListEhrLabs[i].IsCpoe=true;
 				}
 				ListEhrLabs[i]=EhrLabs.SaveToDB(ListEhrLabs[i]);//SAVE
+				ShowMoved(ListEhrLabs[i],tempLab?.PatNum??0);
 				ShowInterventions(ListEhrLabs[i]);
 			}
 			DialogResult=DialogResult.OK;

@@ -15,7 +15,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		///<summary>The tables whose rows are saved one by one, or as a list, by the one adapter.</summary>
 		private static readonly Type[] _arrayTypesRows=new[] { typeof(Allergy),typeof(AllergyDef),typeof(Disease),typeof(DiseaseDef),typeof(MedicationPat),typeof(Medication),
-			typeof(FamilyHealth),typeof(RxPat),typeof(ToothInitial),typeof(OrthoHardware),typeof(OrthoHardwareSpec),typeof(OrthoRx) };
+			typeof(FamilyHealth),typeof(RxPat),typeof(ToothInitial),typeof(OrthoHardware),typeof(OrthoHardwareSpec),typeof(OrthoRx),typeof(MedicalOrder),
+			typeof(LabPanel),typeof(LabResult) };
 
 		private static readonly ApiOperation[] _arrayOperations=new[] {
 			//Health history
@@ -23,6 +24,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			ApiOperations.ReconcilePatientMedications,ApiOperations.ConvertPatientAllergy,ApiOperations.ConvertPatientProblem,ApiOperations.MergeAllergyDefs,
 			ApiOperations.MergeDiseaseDefs,ApiOperations.FillDiseaseDefSnomedCodes,ApiOperations.MergeMedications,ApiOperations.ImportMedications,
 			ApiOperations.FindOrCreateMedication,ApiOperations.SaveVitalsign,ApiRowTables.Get<Vitalsign>().Get!,ApiRowTables.Get<Vitalsign>().Delete!,
+			ApiOperations.GetEhrNotPerformed,ApiOperations.DeleteEhrNotPerformed,
 			//Prescriptions
 			ApiOperations.PrintRxPats,ApiOperations.SyncErxPrescriptions,ApiOperations.SetErxGuids,ApiOperations.RecordErxOpened,ApiOperations.RecordPdmpAccess,
 			ApiOperations.SetOidExternal,

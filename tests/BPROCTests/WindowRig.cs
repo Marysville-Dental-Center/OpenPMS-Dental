@@ -16,9 +16,15 @@ namespace BPROCTests {
 	public static class WindowRig {
 		///<summary>Runs the action on its own STA thread. Returns the texts of the message boxes that were shown and closed.</summary>
 		public static List<string> Run(Action action) {
+			return Run(action,form => false);
+		}
+
+		///<summary>funcActOn: called once for each window that opens, with true when it does something with it (BeginInvoke); the others are closed.</summary>
+		public static List<string> Run(Action action,Func<Form,bool> funcActOn) {
 			ExceptionDispatchInfo? exceptionDispatchInfo=null;
 			List<string> listMessages=new List<string>();
 			HashSet<Form> hashSetForms=new HashSet<Form>();
+			HashSet<Form> hashSetFormsLeft=new HashSet<Form>();
 			Thread thread=new Thread(() => {
 				Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
 				using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=50 };
@@ -26,8 +32,13 @@ namespace BPROCTests {
 					foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible).ToList()) {
 						if(hashSetForms.Add(form)) {
 							listMessages.Add(string.Join(" ",form.Controls.Cast<Control>().Select(x => x.Text)));
+							if(funcActOn(form)) {
+								hashSetFormsLeft.Add(form);
+							}
 						}
-						form.Close();
+						if(!hashSetFormsLeft.Contains(form)) {
+							form.Close();
+						}
 					}
 				};
 				timer.Start();
@@ -41,7 +52,9 @@ namespace BPROCTests {
 			thread.SetApartmentState(ApartmentState.STA);
 			thread.IsBackground=true;
 			thread.Start();
-			thread.Join();
+			if(!thread.Join(TimeSpan.FromMinutes(2))) {//it is a background thread: it ends with the test host
+				Assert.Fail("A window stayed open: "+string.Join(" | ",listMessages));
+			}
 			exceptionDispatchInfo?.Throw();
 			return listMessages;
 		}

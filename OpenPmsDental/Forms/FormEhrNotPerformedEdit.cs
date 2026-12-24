@@ -252,12 +252,14 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Deleting this will remove it from the vitalsign exam it refers to.\r\nDelete anyway?")) {
 					return;
 				}
-				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the exam and this in one save
-					if(ClinicalL.TrySave(() => HealthSaves.DeleteNotPerformedOf(vitCur))) {
-						DialogResult=DialogResult.Cancel;
-					}
-					return;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the exam loses the link with it
+				if(ClinicalL.TrySave(() => EhrNotPerformeds.Delete(EhrNotPerfCur.EhrNotPerformedNum))) {
+					DialogResult=DialogResult.Cancel;
 				}
+				return;
+			}
+			if(vitCur!=null) {
 				vitCur.EhrNotPerformedNum=0;
 				Vitalsigns.Update(vitCur);
 			}

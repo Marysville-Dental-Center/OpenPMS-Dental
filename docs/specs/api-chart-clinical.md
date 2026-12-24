@@ -465,6 +465,23 @@ insert or update, one per root and number.
 when the stored one is newer (bug 19). **`setEhrLabImages`**. Medical labs: **`importMedLabMessage`** (the HL7 service hands over the message; or the parser stays there and sends
 rows: the service's design decides), **`moveMedLabsToPatient`**, **`setMedLabProvider`**, **`deleteMedLabReport`**.
 
+**`reconcileMedLabs`** (to be specified; `MedLabs.Reconcile`, `F/FormMedLabs.cs:44`): the medical labs without a patient, read again from their messages, once in a database's life, for the files inside them. No body.
+Permission `ChartModule`.
+
+1. *When:* the preference `MedLabReconcileDone` is off and images are not kept in the database (`AtoZfolderUsed`); else nothing is done (answer: zeros). The window asks first, with the number of labs without a patient.
+2. *Read:* every `medlab` with `PatNum` 0, and once for each different `FileName` the message's text, that path under the image folder.
+3. *Each message* is handled as one that arrives now (`MessageParserMedLab.Process`, `importMedLabMessage`): the patient of its PID segment when there is one now, else none; new `medlab`, `medlabresult`,
+   `medlabspecimen`, `medlabfacattach` (and `medlabfacility`) rows; for each file inside it a `document` and the file, in the patient's folder or, without a patient, in `MedLabEmbeddedFiles`. The new orders keep the
+   message's `FileName`.
+4. *Then* the old orders of the messages that were read are deleted, with the orders without a patient of the same specimen that are not new: attachments, specimens, results, orders, then their documents and files.
+   An order whose message cannot be read, or gives no order, **stays as it is** (bug 72). An error of the message's handling itself (no HL7 definition is on, a message built wrong) stops it before anything is
+   deleted, and the preference stays off.
+5. *Last:* `MedLabReconcileDone` is set, also when some messages failed, and signal Prefs. Stopped in the middle, it can be run again: orders of the first run that have no patient are read and replaced like the old ones;
+   those it gave to a patient must not be made a second time (the program makes them twice).
+6. *Answer:* the orders read, the orders made, the messages that failed, the files that could not be deleted. The window shows the sum of the last two after `Number failed:`.
+7. *Log:* the program writes no line. The API writes one, for no patient, with the four numbers, as for its other deletes
+   ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)); never a path or a name.
+
 **4.12 Requirements of an appointment, Save** (`DI/ReqStudents.cs:170`) → **`saveAppointmentRequirements`** `{AptNum, Items[]}`: removed rows deleted; all of the appointment
 detached; the listed ones inserted or updated.
 
@@ -615,7 +632,7 @@ there is.
 ### 7.1 As built, switched off (MA-ROUTE-CHART, 2026-12-23)
 
 G1 to G4 and the maintenance checks are routed; the code is in `OpenPmsDentalBusiness/Api/Clinical`, and every table, save, method, operation and test is in the [port note](../port-notes/MA-ROUTE-CHART.md). Of G6 the
-lab orders and medical labs are routed, of G5 the two imports of the Code System Importer, as specified at `fe8ef7e`. **The rest of G5 and G6, and G7,** are not routed. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
+labs are routed, of G5 the two imports of the Code System Importer and Delete of what was not performed, as specified at `fe8ef7e`. **The rest of G5, what a lab message brings in, and G7** are not routed. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
 
 - **The windows keep their direct code**, with the routed save as one call beside it, instead of one business method for both. A click on the tooth chart is the exception: `ToothSaves.Run` gathers what the program's own loops
   write into one `setToothMarks`.
@@ -624,7 +641,6 @@ lab orders and medical labs are routed, of G5 the two imports of the Code System
 - **The tooth chart** reads its marks again after a click, as before, instead of taking them from the answer.
 - **Problems and Tabs**: a list changed elsewhere is refused with a message and the window stays open; it is not loaded again over what was entered.
 - **A row that did not change** is not sent; the window writes its `... edited` line itself, so the Audit Trail is as before (5.2 had taken that for a difference).
-- **Vital signs, "not performed"**: its own window takes the reason off with `saveVitalsign`, until the client has what `deleteEhrNotPerformed` asks for.
 - **Lab orders** (4.11): `saveEhrLab` takes `Source` and `IsNewOrder` instead of `Event`: the API tells a laboratory order from a radiology order itself. The window reads the order again when it opens.
 - **The two imports** (4.17): this computer reads the files, and the API gets the codes in one request, not as a job with progress.
 - **`ehrmeasureevent`**: only the events that belong to a routed save are the API's. The plain ones wait for G5, which also changes and deletes them.
@@ -801,10 +817,20 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     computers are not told. Rule: all or nothing.
 66. **S** `DI/CodeSystems.cs:98-100`: "codes updated" also counts texts that were left alone because the table has them from a later year. Rule: only what changed.
 67. **S** `DI/Cpts.cs:107`: a row without a version gets ",2026". Rule: "2026".
-68. **S** `F/FormEhrLabOrders.cs`, Import: when the user is a provider with a reporting key, an order of the window's list is marked as ordered by a provider (`IsCpoe`), not the imported one, and with fewer
-    orders in the list the import stops with an error. Rule: the imported order, by the API. Not fixed in the program, as 69 and 70.
-69. **S** `F/FormEhrLabOrderEdit2014.cs`, `FormEhrLabOrders.butAdd_Click`: Delete in the window of a new order closes it as Save does, so an empty order is stored and counted as ordered. Rule: nothing is stored.
-70. **S** `DI/EhrLabs.cs`, `GetNextOrderNum`: two computers that save a new order at the same moment give both the same number, and the second save replaces the first order. Rule: the API gives the number.
+68. **W** `F/FormEhrLabOrders.cs`, Import: when the user is a provider with a reporting key, an order of the window's list is marked as ordered by a provider (`IsCpoe`), not the imported one, and with fewer
+    orders in the list the import stops with an error. Rule: the imported order. **Fixed** (68 to 73: `BPROCTests`, `LabOrderBugsDbTests`).
+69. **W** `F/FormEhrLabOrderEdit2014.cs`, `FormEhrLabOrders.butAdd_Click`: Delete in the window of a new order closes it as Save does, so an empty order is stored and counted as ordered. Rule: nothing is stored
+    or counted. **Fixed.**
+70. **W** `DI/EhrLabs.cs`, `GetNextOrderNum`, `SaveToDB`: the window's save takes an order with the number of a stored one for that one and replaces it: when two computers save a new order at the same moment, when the next
+    number is one that was typed in before, and when a number is typed that another order has. Rule: the next number no order has; a number another order has is refused, and the window says which order has it.
+    **Fixed** (`EhrLabs.SaveWindow`: the number is taken and the order stored under a `GET_LOCK`). A message with an order's number still replaces that order. Rule for the API: also with `IsNewOrder`, 409
+    `order_number_taken`, with the `EhrLabNum` of the stored order. Until then it takes a new order with a typed number of a stored one for that one, and the program asks before it sends.
+71. **W** `F/FormEhrLabOrderImport.cs`, `DI/EhrLabs.cs`: an imported message with the number of another patient's order moves that order to the chosen patient, on purpose, but without a word. Rule: a line in the
+    security log of both, `Lab order <number> moved to patient #<n> by an imported lab message.` and `... moved from patient #<n> ...`, and the window names the patient it was taken from (the name in the message
+    box alone). The order's images stay the old patient's documents, attached to the order; the window says how many, so that a person looks at them and moves them in Images or detaches them. **Fixed.** Rule for the API:
+    the same two lines, and the answer has the patient and the number of images (`MovedFromPatNum`, `ImagesLeftCount`, working names).
+72. **W** `DI/MedLabs.cs`, `Reconcile`: medical labs without a patient are deleted also when their message could not be read again, so the results are gone. Rule: those stay. **Fixed.**
+73. **W** `DI/MedLabFacAttaches.cs`, `DeleteAllForLabsOrResults`: a medical lab without results cannot be deleted (an SQL error), and stops the reading of 72. Rule: it is deleted. **Fixed.**
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

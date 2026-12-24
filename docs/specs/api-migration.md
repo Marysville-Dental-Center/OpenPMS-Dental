@@ -133,7 +133,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity), at `db3b082` | 23 | 10 | 3 | 10: 8 specified, 1 in its code, 1 open | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program), at `db3b082` | 19 | 10 | 4 | 5 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity); of the 15 to close, 13 are specified at `fe8ef7e` | 30 | 10 | 5 | 15 | 0 |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program); the bugs 20 and 63 to 70 and the lines for deleted labs are specified at `fe8ef7e` | 33 | 24 | 6 | 2 | 1 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program); the bugs 20 and 63 to 67 and the lines for deleted labs are specified at `fe8ef7e` | 31 | 21 | 6 | 4 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
 
   Setup lists wait for the program's next release: auto notes are served with it. Beside that one line of the log has a date in another form, and what is to be tried on a test system is in

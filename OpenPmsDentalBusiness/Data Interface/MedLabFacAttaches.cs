@@ -131,9 +131,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listMedLabNums,listMedLabResultNums);
 				return;
 			}
-			string command="DELETE FROM medlabfacattach "
-				+"WHERE MedLabNum IN("+String.Join(",",listMedLabNums)+") "
-				+"OR MedLabResultNum IN("+String.Join(",",listMedLabResultNums)+")";
+			string command="DELETE FROM medlabfacattach WHERE MedLabNum IN("+String.Join(",",listMedLabNums)+")";
+			if(listMedLabResultNums.Count>0) {//a lab may have no result; never MedLabResultNum 0, which every lab's own facility has
+				command+=" OR MedLabResultNum IN("+String.Join(",",listMedLabResultNums)+")";
+			}
 			Db.NonQ(command);
 		}
 

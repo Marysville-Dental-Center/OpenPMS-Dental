@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using System.Drawing.Printing;
 using OpenPmsDental.UI;
 
@@ -98,6 +99,12 @@ namespace OpenPmsDental {
 			if(MessageBox.Show("Delete?","",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its results
+				if(ClinicalL.TrySave(() => LabPanels.Delete(PanelCur.LabPanelNum))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			LabPanels.Delete(PanelCur.LabPanelNum);
 			LabResults.DeleteForPanel(PanelCur.LabPanelNum);
 			DialogResult=DialogResult.OK;
@@ -112,6 +119,7 @@ namespace OpenPmsDental {
 				MessageBox.Show("If specimen location is entered, then specimen code must be entered.");
 				return;
 			}
+			LabPanel labPanelOld=PanelCur.Copy();
 			PanelCur.ServiceId=textServiceID.Text;
 			PanelCur.ServiceName=textServiceName.Text;
 			PanelCur.LabNameAddress=textLabName.Text;
@@ -121,6 +129,12 @@ namespace OpenPmsDental {
 			}
 			else {
 				PanelCur.SpecimenSource=textSpecimenSourceCode.Text+"&"+textSpecimenLocation.Text+"&HL70070";
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(PanelCur,labPanelOld,IsNew),PanelCur,labPanelOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(IsNew) {
 				LabPanels.Insert(PanelCur);

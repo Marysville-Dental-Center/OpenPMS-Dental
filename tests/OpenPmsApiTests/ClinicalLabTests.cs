@@ -11,6 +11,7 @@ using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
 using P=EhrLaboratories;
 
@@ -149,15 +150,41 @@ namespace OpenPmsApi.Tests {
 			ServeSave();
 			B.EhrLab ehrLab=new B.EhrLab { PatNum=3,PlacerOrderNum="7",PlacerOrderUniversalID="1.2.3" };
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"newer_result","The stored results are newer");
-			Assert.AreEqual(LabSaves.CodeNewerResult,Assert.ThrowsExactly<ApiException>(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false)).Code);
+			Assert.AreEqual(LabSaves.CodeNewerResult,Assert.ThrowsExactly<ApiException>(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out long? _,out int? _)).Code);
 			Assert.AreEqual(0,ehrLab.EhrLabNum);
-			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true);
+			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true,out long? patNumFrom,out int? countImagesLeft);
+			Assert.IsTrue(patNumFrom==null && countImagesLeft==null,"An API that does not say it: the window finds out by itself.");
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual("Message true",body["Source"]+" "+body["EvenIfOlder"]);
 			Assert.IsFalse(body.ContainsKey("IsNewOrder"));
 			Assert.AreEqual(5,ehrLab.EhrLabNum);
-			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false);//Import again, after a later order of the message was refused
+			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out _,out _);//Import again, after a later order of the message was refused
 			Assert.IsNull(_kit.GetBody()["EhrLabNum"],"With its key it would need what the window never read.");
+		}
+
+		[TestMethod]
+		public void AMessage_ThatTookTheOrderFromAnotherChart_SaysFromWhose_AndHowManyImagesStayed() {
+			ServeSave(jsonObject => {
+				jsonObject["MovedFromPatNum"]=8;
+				jsonObject["ImagesLeftCount"]=2;
+			});
+			B.EhrLab ehrLab=new B.EhrLab { PatNum=3,PlacerOrderNum="7",PlacerOrderUniversalID="1.2.3" };
+			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out long? patNumFrom,out int? countImagesLeft);
+			Assert.AreEqual("8 2 3",patNumFrom+" "+countImagesLeft+" "+ehrLab.PatNum);
+			ServeSave(jsonObject => jsonObject["MovedFromPatNum"]=null);
+			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out patNumFrom,out _);
+			Assert.AreEqual(0L,patNumFrom);
+		}
+
+		///<summary>Its answer lost, Save again must not order it a second time.</summary>
+		[TestMethod]
+		public void ANewOrder_ItsNumberTaken_IsRefused_AndGoesWithItsKey() {
+			ServeSave();
+			B.EhrLab ehrLab=new B.EhrLab { PatNum=3,PlacerOrderNum="7",PlacerOrderUniversalID="1.2.3" };
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"order_number_taken","Lab order 41 has this number");
+			Assert.AreEqual(LabSaves.CodeNumberTaken,Assert.ThrowsExactly<ApiException>(() => LabSaves.SaveWindow(ehrLab,isNew:true,isAutoOrderNumber:false,"")).Code);
+			Assert.AreEqual(0,ehrLab.EhrLabNum);
+			Assert.AreNotEqual("",_kit.Server.GetRequests().Last().GetHeader("Idempotency-Key"));
 		}
 
 		[TestMethod]
@@ -174,7 +201,21 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.EhrLabs.Delete(5));
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.MedLabs.UpdateAllPatNums(new List<long> { 5 },3));
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.MedLabs.DeleteLabsAndResults(new B.MedLab()));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.EhrLabs.SaveWindow(new B.EhrLab(),isNew:true,isAutoOrderNumber:true));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.LabResults.DeleteForPanel(5));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.LabPanels.ResetTimeStamps(5));
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
+		///<summary>In the program's words; the API counts the panels, so nothing of the database is asked.</summary>
+		[TestMethod]
+		public void AMedicalOrderWithPanels_IsNotDeleted() {
+			B.MedicalOrder medicalOrder=new B.MedicalOrder { MedicalOrderNum=9,PatNum=5,ProvNum=2,Description="Lipids" };
+			_kit.Store(medicalOrder);
+			_kit.Api.Serve(ApiRowTables.Get<B.MedicalOrder>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"in_use","In use by lab panels"),
+				call => ClinicalKit.PathOf(medicalOrder));
+			StringAssert.Contains(Assert.ThrowsExactly<ApplicationException>(() => B.MedicalOrders.Delete(9)).Message,"attached lab panels");
+			CollectionAssert.AreEqual(new[] { "GET /medicalorders/9","DELETE /medicalorders/9" },_kit.TakeRequests());
 		}
 		#endregion Lab orders
 

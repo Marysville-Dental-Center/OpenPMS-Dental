@@ -416,11 +416,14 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will delete the entire lab order and all attached lab results. This cannot be undone. Would you like to continue?")) {
 				return;
 			}
+			if(IsNew) {//nothing is stored yet: OK would store it
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
-				if(!IsNew && !ClinicalL.TrySave(() => LabSaves.Delete(EhrLabCur.EhrLabNum,_eTag))) {
-					return;
+				if(ClinicalL.TrySave(() => LabSaves.Delete(EhrLabCur.EhrLabNum,_eTag))) {
+					DialogResult=DialogResult.OK;
 				}
-				DialogResult=IsNew ? DialogResult.Cancel : DialogResult.OK;
 				return;
 			}
 			EhrLabs.Delete(EhrLabCur.EhrLabNum);
@@ -544,6 +547,31 @@ namespace OpenPmsDental {
 			textUsiTextOriginal.Text=FormL.LoincSelected.NameLongCommon;
 		}
 
+		///<summary>MA-ROUTE-CHART. False when it was refused, which the user was told.</summary>
+		private bool TrySaveRouted() {
+			try {
+				LabSaves.SaveWindow(EhrLabCur,IsNew,checkAutoID.Checked,_eTag);
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				if(ex.Code!=LabSaves.CodeNumberTaken || !ShowNumberTaken()) {
+					SetupListsL.ShowRefusal(ex);
+				}
+				return false;
+			}
+		}
+
+		///<summary>Says which other order has the number of this one, as staff know it: its test and its patient. False when none has.</summary>
+		private bool ShowNumberTaken() {
+			EhrLab ehrLabOther=EhrLabs.GetOther(EhrLabCur);
+			if(ehrLabOther==null) {
+				return false;
+			}
+			MsgBox.Show(Lan.g(this,"Another lab order already has this order number")+": "+EhrLabs.GetNumber(ehrLabOther)+", "+ehrLabOther.UsiText+", "
+				+Lan.g(this,"in the chart of")+" "+Patients.GetLim(ehrLabOther.PatNum).GetNameLF()+".\r\n"+Lan.g(this,"Nothing was saved. Please enter a different number."));
+			return true;
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			if(IsImport || IsViewOnly) {
 				DialogResult=DialogResult.OK;
@@ -561,7 +589,7 @@ namespace OpenPmsDental {
 			//}
 			//EhrLabCur.OrderControlCode=((HL70119)comb);//TODO:UI and this value.
 			if(checkAutoID.Checked) {
-				EhrLabCur.PlacerOrderNum=ClinicalCalls.IsOn() ? "" : EhrLabs.GetNextOrderNum().ToString();//MA-ROUTE-CHART: the API gives the next one
+				EhrLabCur.PlacerOrderNum="";//the save gives the next one
 				EhrLabCur.PlacerOrderNamespace="";
 				EhrLabCur.PlacerOrderUniversalID=OIDInternals.GetForType(IdentifierType.LabOrder).IDRoot;
 				EhrLabCur.PlacerOrderUniversalIDType="ISO";
@@ -629,12 +657,23 @@ namespace OpenPmsDental {
 			EhrLabCur.TQ1DateTimeStart=EhrLab.formatDateToHL7(textTQ1Start.Text);
 			EhrLabCur.TQ1DateTimeEnd=EhrLab.formatDateToHL7(textTQ1Stop.Text);
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
-				if(!ClinicalL.TrySave(() => LabSaves.SaveWindow(EhrLabCur,IsNew,checkAutoID.Checked,_eTag))) {
+				if(IsNew && !checkAutoID.Checked && ShowNumberTaken()) {//the API takes a new order with the number of a stored one for that one
+					return;
+				}
+				if(!TrySaveRouted()) {
 					return;
 				}
 			}
 			else {
-				EhrLabs.SaveToDB(EhrLabCur);
+				try {
+					EhrLabCur=EhrLabs.SaveWindow(EhrLabCur,IsNew,checkAutoID.Checked);
+				}
+				catch(ODException ex) {//another order has the number, or another computer is saving one
+					if(!ShowNumberTaken()) {
+						MsgBox.Show(ex.Message);
+					}
+					return;
+				}
 			}
 			Patient patCur=Patients.GetPat(EhrLabCur.PatNum);
 			for(int i=0;i<EhrLabCur.ListEhrLabResults.Count;i++) {

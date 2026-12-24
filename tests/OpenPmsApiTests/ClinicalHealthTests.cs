@@ -62,6 +62,12 @@ namespace OpenPmsApi.Tests {
 			Walk(new B.Medication { MedName="Example",RxCui=12 },B.Medications.Insert,x => x.MedName+="n",(x,y) => B.Medications.Update(x,y),B.Medications.Delete,"MedName");
 			Walk(new B.FamilyHealth { PatNum=5,DiseaseDefNum=4,PersonName="Alex",Relationship=B.FamilyRelationship.Sibling },B.FamilyHealths.Insert,x => x.PersonName+="a",
 				(x,y) => HealthSaves.SaveRow(x,y,isNew:false),x => B.FamilyHealths.Delete(x.FamilyHealthNum),"PersonName");
+			Walk(new B.MedicalOrder { PatNum=5,ProvNum=2,Description="Lipids",DateTimeOrder=new DateTime(2026,3,4,9,30,0) },B.MedicalOrders.Insert,x => x.Description+="s",
+				(x,y) => HealthSaves.SaveRow(x,y,isNew:false),x => B.MedicalOrders.Delete(x.MedicalOrderNum),"Description");
+			Walk(new B.LabPanel { PatNum=5,ServiceName="Lipid Panel" },B.LabPanels.Insert,x => x.MedicalOrderNum++,(x,y) => HealthSaves.SaveRow(x,y,isNew:false),
+				x => B.LabPanels.Delete(x.LabPanelNum),"MedicalOrderNum");
+			Walk(new B.LabResult { LabPanelNum=5,TestName="Cholesterol",DateTimeTest=new DateTime(2026,3,4,9,30,0) },B.LabResults.Insert,x => x.ObsValue+="1",
+				(x,y) => HealthSaves.SaveRow(x,y,isNew:false),x => B.LabResults.Delete(x.LabResultNum),"ObsValue");
 		}
 
 		[TestMethod]
@@ -257,12 +263,14 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void SaveVitalsign_ChangedElsewhere_IsRefused_AndDeleteTakesWhatWasNotPerformed() {
+		public void SaveVitalsign_ChangedElsewhere_IsRefused_AndDeleteTakesOnlyWhatWasNotPerformed() {
 			B.Vitalsign vitalsign=new B.Vitalsign { VitalsignNum=72,PatNum=5,DateTaken=new DateTime(2026,3,4),Height=70,EhrNotPerformedNum=4 };
 			_kit.Store(vitalsign);
 			_kit.Api.Serve(ApiOperations.SaveVitalsign,call => _kit.Api.Documents["/vitalsigns/72"].DeepClone(),call => "/vitalsigns/72");
-			HealthSaves.DeleteNotPerformedOf(vitalsign.Copy());
-			Assert.IsFalse((bool)_kit.GetBody()["KeepNotPerformed"]!);
+			_kit.Api.Documents["/ehrnotperformeds/4"]=new JsonObject { ["EhrNotPerformedNum"]=4 };
+			_kit.Api.Serve(ApiOperations.DeleteEhrNotPerformed,call => null,call => "/ehrnotperformeds/4");
+			B.EhrNotPerformeds.Delete(4);
+			CollectionAssert.AreEqual(new[] { "GET /ehrnotperformeds/4","DELETE /ehrnotperformeds/4" },_kit.TakeRequests(),"The exam is not saved again.");
 			_kit.Api.Documents["/vitalsigns/72"]["Height"]=71;
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => HealthSaves.SaveVitalsign(vitalsign.Copy(),vitalsign,false,0,true));
 		}
