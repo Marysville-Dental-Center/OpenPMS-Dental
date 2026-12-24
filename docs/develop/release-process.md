@@ -55,6 +55,12 @@ Adoption also sets `DataBaseVersion` and `ProgramVersion` to the **sentinel** `9
 | `ForkAdoptedFrom` says `adopted=`, but `ForkSchemaLevel` (or `ForkSchemaLevel` and `OdSchemaCompat`) was removed | Refused (exit 173). This is not an unfinished adoption: the adoption tool refuses it too, so the schema level is never reset and the fork migration steps never run a second time. Restore a backup. |
 | Adoption started but not finished (`ForkAdoptedFrom` without `adopted=`, no `ForkSchemaLevel`) | Refused. The adoption tool can finish it. |
 
+Two questions come before the pending steps, before the backup and any change, and a "no" ends the program with nothing changed:
+
+- **Patients who share an e-mail address** (exit 177), when the step that forbids it is pending ([unique-patient-email.md](../specs/unique-patient-email.md)).
+- **HL7 messages** (exit 178), when this build saves through the OpenPMS API what the practice's messages write, and the API does not list the feature for them: a definition is enabled, or eClinicalWorks without
+  one ([api-hl7.md](../specs/api-hl7.md#5-steps)). It is asked again before the release is published, since the steps may have run already. In a build without such an area nothing is read or asked.
+
 No case offers a "downgrade". Open Dental's `UpdateFiles` and `UpdateFilesSegment` rows are never read. The only code that names them is `DocumentMiscs.DeleteOpenDentalUpdateFiles`, which adoption calls.
 
 When an inactive workstation becomes active again, `FormOpenDental.IsDbConnectionSafe` runs the same guard, in Debug builds too. In Release builds, when a different build has been published and this workstation may not publish its own under the rules below (`ForkReleases.MayRunUnpublishedBuild`: the named update server, or, with a blank `WebServiceServerName`, a build known to be newer), the workstation updates to it as at startup (`PrefL.PullPublishedRelease`, UPDATE-CHECK; owner, 2026-12-12), since nobody's work is open after the idle time; if the copier did not start, it says why and ends, as before. A blank preference never exempts a stale build.

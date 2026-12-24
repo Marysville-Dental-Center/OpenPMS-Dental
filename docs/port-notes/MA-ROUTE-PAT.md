@@ -56,7 +56,7 @@ Each of these keeps writing the tables itself, inside `PatientCalls.KeepDirect`,
 
 | What | Waits for |
 |---|---|
-| HL7 messages (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | `importHl7Patient` is there, but not a call away: the HL7 service is a Windows service where nobody signs in, so it has no session with the API, and it saves the patient after each segment (a new one before it has a name), where the operation takes the message whole. It moves with the HL7 area, with the appointment, problem, allergy and procedure rows the same message writes |
+| HL7 messages (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | the readers stop before the first row, and so does the HL7 service ([HL7-GUARD](HL7-GUARD.md)); the API takes the messages itself ([design](../specs/api-hl7.md)) |
 
 Also direct, and theirs to route: `HasIns` (`Patients.SetHasIns`, insurance); `DateFirstVisit` and the `refattach` rows of a deleted procedure (procedures); an 834 import, routed with insurance setup; a renamed county, merged billing types and renamed pick items (setup lists, whose operations
 do both); the checks of Database Maintenance that write any table (`DatesNoZeros`, `TablesWithClinicNumNegative`) and its removal of special characters, which `runPatientsMaintenanceCheck` does not have.
@@ -94,11 +94,10 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 10 | An invalid head of a super family, repaired | Counted and logged rightly | BUG 38 |
 | 11 | Edit Patient, a relationship without a family member picked | Refused; the program stores a relative without a name | BUG 39 |
 | 12 | The Trophy folder, when two computers open the same patient at once | Both use the folder the first one stored; in the program the last one wins, and the images are in two folders | BUG 44 |
-| 14 | The orthodontic chart taken after a local change of user | It is the signed-in user's; the program gives it to the user changed to (F/FormOrthoChart.cs:198) | CLOSE (program): the operation takes `Openpms-Signer` now; it comes with the signer of the chart's saves ([MA-ROUTE-CHART](MA-ROUTE-CHART.md), "To close by the API", 1), whose window it is |
 | 15 | Import of a filled sheet or eForm, while the chart's clinical records are still saved directly | Two lines in the Audit Trail: the API's for the patient and the insurance, the program's for the medical history and the vital signs it saves after it. With both areas on, one save and one line | CLOSE (program): switch the two areas on together |
 | 16 | Database Maintenance: `DatesNoZeros`, `TablesWithClinicNumNegative`, removal of special characters | Still written by the program, for the area's tables too | CLOSE (API): with the last areas, as they write nearly every table |
 | 17 | Provider Setup, Reassign | A patient whose provider was changed since the count keeps it | OWNER: as "Refuse with a message" (row 2) |
-| 18 | HL7 messages | Still written by the program; `importHl7Patient` is served. Bugs 35 and 36 go with it | CLOSE (program): with the [HL7 design](../specs/api-hl7.md) (`HL7/MessageParser.cs:23`, `HL7old/EcwADT.cs:10`, `EcwSIU.cs:9`) |
+| 18 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Patient` is served. Bugs 35 and 36 go with it | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 
 Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 
@@ -109,6 +108,7 @@ Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 | The archived copy of a changed popup has the new end date | `updatePopup` takes it from the same save | `Popup_New_Changed_AndDeleted` |
 | Import writes one line in the Audit Trail | `importPatientForm` with `OtherChanges` (the insurance rows, saved before it) and `Health` (the medical history and the vital signs, once the chart area is on) | `Form_WithItsHistory_...`, `Window_BothAreasOn_...` |
 | Reassign can be cancelled part way, and changes the patients staff were shown | `Patients` of `reassignPrimaryProviders`, one call for each | `Reassign_GoesOneByOne_...` |
+| The orthodontic chart taken after Change User is the user's changed to | `Openpms-Signer` on `setOrthoChartLock` ([MA-ROUTE-CHART](MA-ROUTE-CHART.md)) | `ClinicalOrthoTests` |
 | The Audit Trail has the computer's name and source None | the session's `SessionName` or `LogComputerName`, and `LogSource`; the service writes every line of this area with them (`log_patient`) | `ApiTransportTests` |
 
 **To close by the API:** the words and dates of the log's lines, which are English and month/day/year where the program has the computer's language and short date (all areas; [MA-ROUTE-TP](MA-ROUTE-TP.md#to-close-by-the-api), 1); and row 16.

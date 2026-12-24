@@ -75,6 +75,9 @@ namespace OpenPmsApi.Tests {
 		public bool IsClientCertificateRefused { get; set; }
 		///<summary>API-0b: when set, GET /health answers 403 with this code, as an API that has not registered the certificate.</summary>
 		public string HealthRefuseCode { get; set; }="";
+		///<summary>HL7-GUARD: when set, GET /capabilities without a token answers this, as an API does that tells a registered computer before anyone signs in; else 401.
+		///</summary>
+		public SystemCapabilities? CapabilitiesWithoutToken { get; set; }
 		///<summary>When set, POST /auth/sessions answers 403 with this code.</summary>
 		public string RefuseSessionsCode { get; set; }="";
 		public TimeSpan AccessTokenLifetime { get; set; }=TimeSpan.FromMinutes(15);
@@ -309,6 +312,9 @@ namespace OpenPmsApi.Tests {
 			}
 			if(method=="POST" && path=="/auth/sessions/Refresh") {
 				return RefreshSession(recordedRequest);
+			}
+			if(method=="GET" && path=="/capabilities" && CapabilitiesWithoutToken!=null && recordedRequest.GetHeader("Authorization")=="") {
+				return Json(200,CapabilitiesWithoutToken);
 			}
 			//Everything else needs a valid access token.
 			long sessionNum=GetSessionOfToken(recordedRequest);

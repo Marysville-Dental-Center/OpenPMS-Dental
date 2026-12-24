@@ -1,6 +1,6 @@
 # HL7 messages through the OpenPMS API (design)
 
-Status (2026-12-23): design, nothing built. Read against the program's `main` at `128d3ee79`, the specification at `7c43fd0` and the service at `db3b082`. Part of
+Status (2026-12-23): design; step 1 is built ([HL7-GUARD](../port-notes/HL7-GUARD.md)). Read against the program's `main` at `128d3ee79`, the specification at `7c43fd0` and the service at `db3b082`. Part of
 [api-migration.md](api-migration.md); it closes the rows about HL7 in the parity tables of [setup lists](../port-notes/MA-ROUTE-1.md#parity), [procedures](../port-notes/MA-ROUTE-PROC.md#parity),
 [patients](../port-notes/MA-ROUTE-PAT.md#parity) and [appointments](../port-notes/MA-ROUTE-APPT.md#parity).
 
@@ -150,13 +150,16 @@ Each lands switched off and leaves `main` releasable.
 
 | Step | What | Frees |
 |---|---|---|
-| **1. The guard** (program, small) | The HL7 service takes and sends nothing when the build routes an area it writes: at start it says why in the Windows log and stops, leaving files, connections and rows as they are; `KeepDirect` goes from `Parser.Process`, `EcwADT` and `EcwSIU`. Enabling a definition, or eClinicalWorks without one, is refused with the same reason while the server does not list the feature `Hl7Interface`. The update asks before it changes anything: with one enabled and the feature missing it stops and says so. The adoption runbook, which promises an HL7 service, is corrected | **every area, at every practice without HL7**, as far as HL7 holds it back: setup lists, patients with insurance, procedures with appointments and treatment plans, chart, images. No work of the API is needed for it |
+| **1. The guard** (program, small) | The HL7 service takes and sends nothing when the build routes an area it writes: at start it says why in the Windows log and stops, leaving files, connections and rows as they are; `KeepDirect` goes from `Parser.Process`, `EcwADT` and `EcwSIU`. Enabling a definition, or eClinicalWorks without one, is refused with the same reason while the server does not list the feature `Hl7Interface`. The update asks before it changes anything: with one enabled and the feature missing it stops and says so. The adoption runbook says what becomes of an HL7 service. **Built** ([HL7-GUARD](../port-notes/HL7-GUARD.md)) | **every area, at every practice without HL7**, as far as HL7 holds it back: setup lists, patients with insurance, procedures with appointments and treatment plans, chart, images. No work of the API is needed for it |
 | **2. Outgoing** (service) | The built-in definitions as data, the writers of ADT, SIU, SRR, ACK and DFT, the notes of owed messages, `sendHl7Charges` | the program's own inserts of `hl7msg` and `hl7procattach` (section 6) |
 | **3. Incoming** (service) | The reader with every definition but the lab's, `importHl7Message`, `processHL7Msg` | reading and testing messages without a connection |
-| **4. The job** (service), windows (program) | Folder, TCP, SFTP, settings, alerts; HL7 Defs, HL7 Messages; the feature `Hl7Interface` listed | the same areas **at practices with a definition** |
-| **5. Older eClinicalWorks** (service) | 4.6 | the same areas at practices with that setup |
-| **6. Medical labs** (service) | The lab reader and its import, with the chart's lab part and images | the lab part of the chart, and images, at practices with a lab interface |
+| **4. The job** (service), windows (program) | Folder, TCP, SFTP, settings, alerts; HL7 Defs, HL7 Messages; the feature `Hl7Interface` on `/hl7msgs` listed, and `getCapabilities` answered before a sign-in (5.1) | the same areas **at practices with a definition** |
+| **5. Older eClinicalWorks** (service) | 4.6; the feature `Hl7EcwOlder` | the same areas at practices with that setup |
+| **6. Medical labs** (service) | The lab reader and its import, with the chart's lab part and images; the feature `Hl7MedLab` | the lab part of the chart, and images, at practices with a lab interface |
 | **7. Clean-up** (program) | `OpenPmsDentalHL7`, `B/HL7`, `B/HL7old` but the EHR exports, and the C# writers go; `DirectWriters.tsv` has no `hl7*` or `medlab*` writer | |
+
+Each of the three has a feature of its own, because they come one after another: with one alone, the guard would let a practice with the older formats or a lab through at step 4.
+The steps of the database can also be applied by the API's own deploy, before any computer has the new version: that deploy must ask the same question (service).
 
 Until step 4, 5 or 6 (whichever it uses), a practice with HL7 stays on the release before the areas move. Steps 2 and 3 can be built side by side; 5 and 6 need 4.
 
@@ -171,6 +174,7 @@ Until step 4, 5 or 6 (whichever it uses), a practice with HL7 stays on the relea
 | ADT and SIU | no operation: `savePatientEdit`, `updatePatient`, `createPatient`, `addFamily`; `saveAppointmentEdit`, `createAppointment`, `moveAppointment`, `schedulePlannedAppointment`, `breakAppointment`, `completeAppointment`, the unschedule and delete operations | each writes what the program sends after the same save, with the same event (S12 to S15, S17; the deletion only if one was sent before) |
 | **`checkHl7Connection`** `POST /hl7defs/CheckConnection` | the transport fields of `HL7DefSave`, `HL7DefNum` when the password stays | `Setup`; folder on a share, port free, SFTP sign-in and host key; the reason in words |
 | `saveHL7Def` | server and service name no longer required; `AllowedAddresses` for TCP, kept by the service; folders checked as above | the columns of `hl7def` stay as they are |
+| `getCapabilities` | as today | also answers a registered computer that sends its certificate and no token: the update asks before anyone is signed in. Until then it refuses that with 401, which the program takes as "not listed" |
 | Withdrawn | `createHL7Msg`, `updateHL7Msg`, `createHL7ProcAttach`, `deleteHL7ProcAttach` (any signed-in user could send any text to the other system); after step 4 `importHl7Patient` and `importHl7Appointment` as operations of their own | none has a caller |
 
 The database account needs INSERT on `hl7msg`, `hl7procattach` and the lab tables. Events: `hl7msg.created` and `.updated`, as specified.

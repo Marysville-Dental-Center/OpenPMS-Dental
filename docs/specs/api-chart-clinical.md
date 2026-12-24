@@ -67,8 +67,8 @@ Each part is one `ApiArea` and one area feature, switched on when it is served a
 | 8 | G6 Labs | 17 | G5 (`ehrmeasureevent`); documents (M-H) for the medical labs' files |
 | 9 | G7b Screening | 3 | sheets (M-H) and procedures (M-B): a screening sheet makes procedures |
 
-**One writer:** when a part is on, the HL7 service and the bridges write its tables through the same business methods, so they are routed with it. The HL7 service then needs the
-API's address and a certificate, as a workstation does.
+**One writer:** when a part is on, the bridges write its tables through the same business methods, so they are routed with it. The HL7 service does not run then
+([HL7-GUARD](../port-notes/HL7-GUARD.md)); the API takes the messages itself ([api-hl7.md](api-hl7.md)).
 
 ### 2.3 Dead writers of kept tables (no caller: remove, do not move)
 

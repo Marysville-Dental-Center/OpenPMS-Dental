@@ -62,6 +62,13 @@ namespace OpenPmsDentalHL7 {
 		}
 
 		public void StartManually() {
+			//HL7-GUARD (docs/specs/api-hl7.md, section 5): not in a build that saves what the messages write through the OpenPMS API. Before the database, the
+			//folders and the connections are touched, so every message stays where it is.
+			string reasonStops=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.GetReasonServiceStops();
+			if(reasonStops!="") {
+				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,reasonStops,EventLogEntryType.Error);
+				throw new ApplicationException(reasonStops);
+			}
 			//connect to OD db.
 			XmlDocument document=new XmlDocument();
 			string pathXml=Path.Combine(Application.StartupPath,"FreeDentalConfig.xml");

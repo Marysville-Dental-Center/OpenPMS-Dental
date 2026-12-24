@@ -1,0 +1,221 @@
+// HL7-GUARD (docs/specs/api-hl7.md, section 5, step 1), with a database and the windows: what of the practice's setup counts as exchanging HL7 messages, an update that
+// stops before its first step, and the boxes of HL7 Defs and eClinicalWorks that stay off. The areas are switched on as the other tests do (FuncIsRoutedOverride); this
+// suite has no OpenPMS API, so it can never say that it exchanges messages. Made-up rows on this run's scratch database.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+
+namespace ODOPTSTests {
+	[TestClass]
+	public class Hl7GuardTests {
+		private const string DOES_NOT_EXCHANGE="The OpenPMS API could not be asked whether it exchanges them";
+
+		[TestInitialize]
+		public void TestInitialize() {
+			ScratchDb.Begin();
+			SetEcw(false);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			FormOpenDental.ExitCode=0;
+			if(ScratchDb.SkipReason!=null) {
+				return;
+			}
+			DataCore.NonQ("DELETE FROM hl7def");
+			SetEcw(false);
+		}
+
+		private static void SetEcw(bool isEnabled) {
+			DataCore.NonQ("UPDATE program SET Enabled="+POut.Bool(isEnabled)+" WHERE ProgName='"+ProgramName.eClinicalWorks+"'");
+			HL7Defs.RefreshCache();
+			Programs.RefreshCache();
+		}
+
+		private static void EnableDefinition(HL7InternalType hL7InternalType) {
+			HL7Defs.EnableInternalForTests(hL7InternalType);
+			HL7Defs.RefreshCache();
+		}
+
+		private static void SwitchOnPatients() {
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients;
+		}
+
+		[TestMethod]
+		public void Enabled_TheDefinition_ElseEClinicalWorks_AndTheLab() {
+			Assert.AreEqual(0,Hl7InterfaceGuard.GetEnabled().Count);
+			SetEcw(true);
+			CollectionAssert.AreEqual(new[] { Hl7Exchange.EcwOlder },Hl7InterfaceGuard.GetEnabled());
+			EnableDefinition(HL7InternalType.HL7v2_6);
+			CollectionAssert.AreEqual(new[] { Hl7Exchange.Definition },Hl7InterfaceGuard.GetEnabled(),"A definition takes over from the program link.");
+			EnableDefinition(HL7InternalType.MedLabv2_3);
+			CollectionAssert.AreEqual(new[] { Hl7Exchange.Definition,Hl7Exchange.MedLab },Hl7InterfaceGuard.GetEnabled());
+		}
+
+		#region Update
+		private static readonly string[] _arrayMarkPrefs={ "DataBaseVersion","ProgramVersion",ForkVersions.PREF_OD_SCHEMA_COMPAT };
+
+		///<summary>The program's steps with one more that is not on the database; it counts how often the steps were run.</summary>
+		private sealed class OneMoreStep:IForkMigrationRunner {
+			private const string LEVEL="2099010101";
+			private readonly IForkMigrationRunner _runner;
+			public int CountRuns;
+
+			public OneMoreStep(IForkMigrationRunner runner) {
+				_runner=runner;
+			}
+
+			public string LatestLevel => LEVEL;
+
+			public List<string> GetLevels() {
+				return _runner.GetLevels().Append(LEVEL).ToList();
+			}
+
+			public int CompareLevels(string levelA,string levelB) {
+				return _runner.CompareLevels(levelA,levelB);
+			}
+
+			public void RunPending(Action<string> actionLog) {
+				CountRuns++;
+			}
+		}
+
+		///<summary>An update of the database without a person, as PrefL runs it at the start of a new version: whether it went on, and how often steps were run.</summary>
+		private static (bool isDone,int countRuns) Update() {
+			IForkMigrationRunner runner=ForkMigrationHandOff.Runner;
+			OneMoreStep oneMoreStep=new OneMoreStep(runner);
+			FormOpenDental.ExitCode=0;
+			ForkMigrationHandOff.Runner=oneMoreStep;
+			//As on an adopted database, which an update starts from; this suite's has the steps of the fork without the marks of an adoption.
+			string?[] arrayMarks=_arrayMarkPrefs.Select(x => ScratchDb.GetPrefRaw(x)).ToArray();
+			foreach(string prefName in _arrayMarkPrefs) {
+				ScratchDb.SetPrefRaw(prefName,prefName==ForkVersions.PREF_OD_SCHEMA_COMPAT ? "26.2.0" : ForkVersions.SentinelVersion.ToString(4));
+			}
+			try {
+				bool isDone=(bool)typeof(PrefL).GetMethod("RunForkMigrations",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { true })!;
+				return (isDone,oneMoreStep.CountRuns);
+			}
+			finally {
+				ForkMigrationHandOff.Runner=runner;
+				for(int i=0;i<_arrayMarkPrefs.Length;i++) {
+					if(arrayMarks[i]==null) {
+						DataCore.NonQ("DELETE FROM preference WHERE PrefName='"+_arrayMarkPrefs[i]+"'");
+						continue;
+					}
+					ScratchDb.SetPrefRaw(_arrayMarkPrefs[i],arrayMarks[i]!);
+				}
+				Prefs.RefreshCache();
+			}
+		}
+
+		[TestMethod]
+		public void Update_WithHl7AndPatientsMoved_StopsBeforeItsFirstStep() {
+			EnableDefinition(HL7InternalType.HL7v2_6);
+			SwitchOnPatients();
+			string logs=DataCore.GetScalar("SELECT COUNT(*) FROM securitylog");
+			Assert.AreEqual((false,0),Update());
+			Assert.AreEqual(Hl7InterfaceGuard.EXIT_CODE_UPDATE,FormOpenDental.ExitCode);
+			Assert.AreEqual(logs,DataCore.GetScalar("SELECT COUNT(*) FROM securitylog"));
+		}
+
+		[TestMethod]
+		public void Update_WithoutHl7_OrWithoutSuchAnArea_GoesOn() {
+			SwitchOnPatients();
+			Assert.AreEqual((true,1),Update(),"No HL7 messages at this practice; exit code "+FormOpenDental.ExitCode);
+			ApiRouting.FuncIsRoutedOverride=null;//as the program is today
+			EnableDefinition(HL7InternalType.HL7v2_6);
+			Assert.AreEqual((true,1),Update(),"No area the messages write is in this build.");
+			Assert.AreEqual(0,FormOpenDental.ExitCode);
+		}
+		#endregion Update
+
+		#region Windows
+		///<summary>Opens the window, ticks its Enabled box as a click does, and answers what it said and whether the box is still ticked.</summary>
+		private static (List<string> listMessages,bool isTicked) Tick(Func<Form> funcMakeForm) {
+			bool isTicked=false;
+			List<string> listMessages=AccessRig.Run(() => {
+				using Form form=funcMakeForm();
+				form.ShowDialog();
+			},actionWindow:form => {
+				OpenPmsDental.UI.CheckBox checkBox=AccessRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkEnabled");
+				checkBox.Checked=true;
+				AccessRig.Call(form,"checkEnabled_Click");
+				isTicked=checkBox.Checked;
+				form.Close();
+			});
+			return (listMessages,isTicked);
+		}
+
+		private static Form MakeHl7Def(HL7InternalType hL7InternalType) {
+			return new FormHL7DefEdit { HL7DefCur=HL7Defs.GetDeepInternalList().First(x => x.InternalType==hL7InternalType) };
+		}
+
+		private static Form MakeEcw() {
+			return new FormEClinicalWorks { ProgramCur=Programs.GetCur(ProgramName.eClinicalWorks) };
+		}
+
+		[TestMethod]
+		public void Hl7Defs_ADefinitionStaysOff_WithTheReason_ALabsDoesNot() {
+			SwitchOnPatients();
+			(List<string> listMessages,bool isTicked)=Tick(() => MakeHl7Def(HL7InternalType.HL7v2_6));
+			Assert.IsFalse(isTicked);
+			Assert.AreEqual(1,listMessages.Count,string.Join("|",listMessages));
+			StringAssert.StartsWith(listMessages[0],"This cannot be turned on. This version saves patients and families through the OpenPMS API");
+			StringAssert.Contains(listMessages[0],DOES_NOT_EXCHANGE);
+			(listMessages,isTicked)=Tick(() => MakeHl7Def(HL7InternalType.MedLabv2_3));
+			Assert.IsTrue(isTicked);
+			Assert.AreEqual(0,listMessages.Count);
+			ApiRouting.FuncIsRoutedOverride=null;//as the program is today
+			(listMessages,isTicked)=Tick(() => MakeHl7Def(HL7InternalType.HL7v2_6));
+			Assert.IsTrue(isTicked);
+			Assert.AreEqual(0,listMessages.Count);
+		}
+
+		[TestMethod]
+		public void EClinicalWorks_StaysOff_WithoutADefinition() {
+			SwitchOnPatients();
+			(List<string> listMessages,bool isTicked)=Tick(MakeEcw);
+			Assert.IsFalse(isTicked);
+			Assert.AreEqual(1,listMessages.Count,string.Join("|",listMessages));
+			StringAssert.Contains(listMessages[0],DOES_NOT_EXCHANGE);
+			ApiRouting.FuncIsRoutedOverride=null;
+			(listMessages,isTicked)=Tick(MakeEcw);
+			Assert.IsTrue(isTicked);
+			Assert.IsFalse(listMessages.Any(x => x.Contains("OpenPMS API")),string.Join("|",listMessages));
+		}
+		#endregion Windows
+
+		#region Read in the source: a service and a publish that no test can start
+		private static void AssertBefore(string source,string first,string then) {
+			int index=source.IndexOf(first,StringComparison.Ordinal);
+			Assert.IsTrue(index>=0,"Not found: "+first);
+			Assert.IsTrue(source.IndexOf(then,StringComparison.Ordinal)>index,first+" comes before "+then);
+		}
+
+		[TestMethod]
+		public void Service_AsksBeforeTheDatabaseTheFoldersAndTheConnections() {
+			string source=ScratchDb.ReadRepoFile("OpenPmsDentalHL7","ServiceHL7.cs");
+			source=source.Substring(source.IndexOf("public void StartManually()",StringComparison.Ordinal));
+			AssertBefore(source,"Hl7InterfaceGuard.GetReasonServiceStops()","EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,reasonStops");
+			AssertBefore(source,"throw new ApplicationException(reasonStops);","document.Load(pathXml);");
+			AssertBefore(source,"throw new ApplicationException(reasonStops);","SetDb(");
+		}
+
+		[TestMethod]
+		public void Publish_AsksBeforeItAnnouncesTheRelease() {
+			string source=ScratchDb.ReadRepoFile("OpenPmsDental","Logic","PrefL.cs");
+			source=source.Substring(source.IndexOf("case ReleaseAction.Publish:",StringComparison.Ordinal));
+			AssertBefore(source,"!CheckHl7Exchange(isSilent)","return PublishRelease(");
+		}
+		#endregion Read in the source: a service and a publish that no test can start
+	}
+}

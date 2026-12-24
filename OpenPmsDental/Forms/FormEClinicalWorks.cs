@@ -11,6 +11,7 @@ using System.Threading;
 using System.Xml;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDental{
 	/// <summary> </summary>
@@ -117,6 +118,10 @@ namespace OpenPmsDental{
 
 		private void checkEnabled_Click(object sender,EventArgs e) {
 			bool isHL7Enabled=HL7Defs.IsExistingHL7Enabled();
+			if(checkEnabled.Checked && !isHL7Enabled && !Hl7InterfaceL.MayEnable(Hl7Exchange.EcwOlder)) {
+				checkEnabled.Checked=false;
+				return;
+			}
 			if(isHL7Enabled && checkEnabled.Checked) {
 				MsgBox.Show(this,"An HL7Def is enabled.  The enabled HL7 definition will control the HL7 messages not this program link.");
 				textHL7Server.ReadOnly=true;

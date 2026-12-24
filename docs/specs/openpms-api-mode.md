@@ -266,7 +266,8 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   (Recommended)"; [API-EVENTS](../port-notes/API-EVENTS.md)), so that the event stream runs from the start. It is opened off the UI
   thread, so sign-in never waits for the API; the session's idle rule is unchanged, and the stream closes while the user is idle.
 - The API checks permissions on every request; the program still checks before it shows a control, so a user rarely meets a `403`.
-- **Service work** (the program's own services that run without a person, such as the HL7 service) uses a service session of its own with
+- **Service work** (a service of the program that runs without a person; the HL7 service is none: it stops, and the API exchanges the messages itself,
+  [api-hl7.md](api-hl7.md)) uses a service session of its own with
   only the permissions its configuration lists, never a person's. The specification has no operation yet by which a service principal gets
   its token (`createAuthSession` is for clients that sign people in): a question for the API's session before such a service is routed.
 

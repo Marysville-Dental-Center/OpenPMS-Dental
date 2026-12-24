@@ -63,7 +63,7 @@ Each of these keeps writing the tables itself, inside `AppointmentCalls.KeepDire
 
 | What | Waits for |
 |---|---|
-| HL7 messages (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | the HL7 area; `importHl7Appointment` is served |
+| HL7 messages (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | the readers stop before the first row, and so does the HL7 service ([HL7-GUARD](HL7-GUARD.md)); the API takes the messages itself ([design](../specs/api-hl7.md)) |
 | Deleting a Web Sched ASAP blockout, which nothing makes any more | `deleteBlockout` for that kind, in the API's next piece |
 | A plan that no longer exists taken off appointments (`InsPlans.ResetAppointmentInsplanNum`) | insurance setup: with it on, its own repair runs and this one is not called |
 
@@ -110,7 +110,7 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 23 | A deleted patient who gets an appointment | Archived without its line; [bug 17 of patients](../specs/api-patients.md#9-bugs-found) wants it | CLOSE (API): write it (`appt_edit.rs:888`) |
 | 26 | A new appointment by double click (new patient, patient note, planned) | Its time is held from the moment the window opens, and Cancel writes the "Create cancel" line, as in the program: `AppointmentEdits.StoreDraft`. **But** with `ApptsRequireProc` on (the default) the API refuses the draft while no procedure is selected; the window then opens without holding the time, Save stores it, and Cancel is entered all the same (`cancelUnsavedAppointment`) | CLOSE (API), in its next piece: the save that stores a new draft may have no procedures (`appt_edit.rs:508`, `proc_missing`); the later ones may not, as `ApptEditRules.IsProcMissing` has it for the window's buttons |
 | 30 | Deleting a Web Sched ASAP blockout | Still written by the program (`AppointmentCalls.KeepDirect`): `deleteBlockout` finds blockouts alone | CLOSE (API), in its next piece: that kind too (`blockouts.rs:230`) |
-| 31 | HL7 messages | Still written by the program; `importHl7Appointment` is served | CLOSE (program): with the [HL7 design](../specs/api-hl7.md) (`HL7/MessageParser.cs:24`, `HL7old/EcwADT.cs:11`, `EcwSIU.cs:10`) |
+| 31 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Appointment` is served | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 | 32 | A planned appointment dropped on the schedule while some of its procedures are on another appointment: Cancel in the window that then opens | The new appointment **stays** on the schedule, and staff are told; the program takes it back. It was entered when it was made, and `cancelNewAppointment` takes only what was never entered (409 `not_new`) | CLOSE (API): take back the one this user just made with `schedulePlannedAppointment` (`appt_edit.rs:957`) |
 | 33 | A provider hidden, an employee deleted | The other computers read the schedule again; the employee's certifications go too, and nobody reports to the employee any more | BUG 35 |
 

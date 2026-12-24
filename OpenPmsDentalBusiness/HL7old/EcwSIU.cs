@@ -6,8 +6,7 @@ using System.Text;
 namespace OpenPmsDentalBusiness.HL7 {
 	public class EcwSIU {
 		public static void ProcessMessage(MessageHL7 message,bool isVerboseLogging) {
-			using System.IDisposable keptDirect=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: the HL7 service has no session with the API (docs/port-notes/MA-ROUTE-PAT.md, "Not routed")
-			using System.IDisposable keptDirectAppts=Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: upsertAppointmentFromHl7 is not served before the area's second round
+			Api.Hl7InterfaceGuard.CheckMayWrite(Api.Hl7Exchange.EcwOlder);//HL7-GUARD: never beside the OpenPMS API (docs/specs/api-hl7.md, section 5)
 			SegmentHL7 seg=message.GetSegment(SegmentNameHL7.PID,true);
 			long patNum=PIn.Long(seg.GetFieldFullText(2));
 			Patient pat=Patients.GetPat(patNum);

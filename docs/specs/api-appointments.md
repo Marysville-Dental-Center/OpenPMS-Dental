@@ -715,7 +715,7 @@ Where it differs from the design above:
 | Appointment field definitions (M-A) | `apptfield.FieldName` on a rename | M-A's `updateApptFieldDef` does it (the specification says so). Its delete refusal lists patient names (ApptFieldDefs.cs:121): references instead |
 | Definitions, clinics, sites deleted (M-A, M-K) | none, but their in-use checks read these tables | unchanged |
 | Scheduling releases (served) | `appointment.Priority` of a planned appointment | already the API's; the ASAP List lowers the release after the priority: fold into `setAppointmentsPriority` |
-| HL7 service | `appointment` | routed through the same business methods: it needs the area too. An inbound appointment is `upsertAppointmentFromHl7` (service account, no permission of a user). An open point: 10, 4 |
+| HL7 service | `appointment` | does not run once the area is on ([HL7-GUARD](../port-notes/HL7-GUARD.md)); the API takes the messages itself ([api-hl7.md](api-hl7.md)) |
 | Merge Patients | `PatNum` | the API's already |
 
 ## 9. Bugs found

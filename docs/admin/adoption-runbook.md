@@ -608,8 +608,11 @@ Get-ScheduledTask | Where-Object { ($_.Actions | ForEach-Object { $_.Execute }) 
   table.
 - **eConnector** (`OpenDentalEConnector`, and the old `OpenDentalCustListener`): stops eServices traffic with Open Dental's servers.
 - **API service** (`OpenDentalAPIService`): stops the local REST API (dropped by owner decision).
-- **HL7** (`OpenDentalHL7`) and **replication** (`OpenDentalReplicationService`): if present, stop them; this program has its own HL7
-  service, set up again after the switch if the office uses HL7.
+- **HL7** (`OpenDentalHL7`): exchanges messages with another program (a medical record system or a lab). This program's setup installs no HL7
+  service, so after the switch the messages stop. If the office depends on them, decide before the switch how that work is done meanwhile. The
+  OpenPMS API will exchange them itself ([design](../specs/api-hl7.md)); until it does, a version that saves patients and appointments through
+  the API does not install where HL7 is on (**Setup** > **Advanced Setup** > **HL7**, or the eClinicalWorks program link), and says so.
+- **Replication** (`OpenDentalReplicationService`): if present, stop it.
 - **Scheduled tasks** that start Open Dental programs: disabled, not deleted, until the rollback deadline.
 - **Middle tier** (`OpenDentalServer` web application in IIS), if used: stop the application pool.
 

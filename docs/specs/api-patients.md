@@ -737,7 +737,7 @@ Built against `682c7be`, in `Api/Patients/PatientImports.cs`, switched off with 
 - **The image folder** (`ensurePatientImageFolder`, `720d4db`): the first use of a chart without one asks the API for its name, before a folder is made on the disk, since another computer may have named it. The name is one folder's, or it is refused.
   While the API is away such a chart's images cannot be used. A window that holds an older copy of the patient does not count the name as its own change.
 - **The family's financial note** goes with the `ETag` of the note read; the program reads again when another part of the note was changed in between. **Up and Down** in the list of one procedure's referrals send its `ProcNum`.
-- **HL7 stays direct** although `importHl7Patient` is there ([port note](../port-notes/MA-ROUTE-PAT.md), "Not routed"), and the 834 import goes with insurance setup (`importInsPlanMember`).
+- **HL7 messages are not taken by the program** once the area is on ([HL7-GUARD](../port-notes/HL7-GUARD.md)); the API takes them itself ([api-hl7.md](api-hl7.md)). And the 834 import goes with insurance setup (`importInsPlanMember`).
 
 ## 8. Ties to other areas
 

@@ -20,8 +20,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 		//And parsing should also not fail if expected items are missing.
 
 		public static void Process(MessageHL7 msg,bool isVerboseLogging) {
-			using IDisposable keptDirect=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: the HL7 service has no session with the API (docs/port-notes/MA-ROUTE-PAT.md, "Not routed")
-			using IDisposable keptDirectAppts=Api.AppointmentsArea.AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: upsertAppointmentFromHl7 is not served before the area's second round
+			Api.Hl7InterfaceGuard.CheckMayWrite(Api.Hl7Exchange.Definition);//HL7-GUARD: never beside the OpenPMS API (docs/specs/api-hl7.md, section 5)
 			_hl7MsgCur=new HL7Msg();
 			_hl7MsgCur.HL7Status=HL7MessageStatus.InFailed;//it will be marked InProcessed once data is inserted.
 			_hl7MsgCur.MsgText=msg.ToString();

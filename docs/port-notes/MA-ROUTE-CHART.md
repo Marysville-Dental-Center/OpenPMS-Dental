@@ -59,7 +59,7 @@ The service does not serve these yet; they are written directly whatever the are
 | Labs | `ehrlab` and its eight tables, `labpanel`, `labresult`, `medicalorder`, `medlab` and its four tables | every write |
 | Dental school | `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | every write |
 | Public health screening | `screen`, `screengroup`, `screenpat` | every write; `saveScreenFromSheet` waits for the sheets area |
-| HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service also needs a sign-in of its own before this area or the patients area is switched on |
+| HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
 
 `eduresource`, `reminderrule`, `rxalert` and `ehrtrigger` are also changed by the API's merges, and `ehrnotperformed`, `ehrmeasureevent` and `encounter` by its saves; none of these changes a row the program is editing without a refusal
 or a reload there, as today between two computers.
@@ -149,7 +149,7 @@ Closed by specification `7c43fd0` and service `db3b082`:
 ## Before the area is switched on
 
 - With procedures, or after them: completing an extraction writes the tooth marks from there. With patients, or after them: the orthodontic lock.
-- The list above; `DirectWriters.tsv`: these tables become `routed`; the HL7 service's sign-in.
+- The list above; `DirectWriters.tsv`: these tables become `routed`.
 - **To try against the real service**; the tests' stand-in is not the service:
   1. An orthodontic row signed in the program and saved through the API, opened again by both: with cells of a hidden tab, with a time, with a pad.
   2. Two computers on one perio exam: a reading saved on each within the same minute.

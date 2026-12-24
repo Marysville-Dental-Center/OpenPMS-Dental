@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.Collections.Generic;
@@ -349,6 +350,10 @@ namespace OpenPmsDental {
 			if(isHL7Enabled) {
 				checkEnabled.Checked=false;
 				MsgBox.Show(this,"Only one HL7 process can be enabled.  Another HL7 definition is enabled.");
+				return;
+			}
+			if(!Hl7InterfaceL.MayEnable(HL7DefCur.InternalType==HL7InternalType.MedLabv2_3 ? Hl7Exchange.MedLab : Hl7Exchange.Definition)) {
+				checkEnabled.Checked=false;
 				return;
 			}
 			if(Programs.IsEnabled(ProgramName.eClinicalWorks)) {

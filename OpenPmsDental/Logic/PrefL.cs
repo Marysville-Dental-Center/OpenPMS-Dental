@@ -153,6 +153,9 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
+			if(!CheckHl7Exchange(isSilent)) {
+				return false;
+			}
 			//UNIQUE-EMAIL (docs/specs/unique-patient-email.md, section 3; owner, 2026-12-05): the step that gives each patient a different e-mail address
 			//runs only once no two patients share one. Before the backup and any change, list them and stop; they are corrected in the release run before.
 			if(forkGuardResult.ListPendingLevels.Contains(PatientEmailRule.STEP_LEVEL)) {
@@ -216,6 +219,22 @@ namespace OpenPmsDental {
 			SecurityLogs.MakeLogEntry(securityLog);
 			return true;
 		}
+
+		///<summary>HL7-GUARD (docs/specs/api-hl7.md, section 5): false, with the reason, when this practice exchanges HL7 messages and this version saves what
+		///they write through the OpenPMS API, which does not exchange them. Asked before the update changes anything: before the steps, and before the release
+		///is published when the steps ran already.</summary>
+		private static bool CheckHl7Exchange(bool isSilent) {
+			string reason=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.GetReasonNotToUpdate();
+			if(reason=="") {
+				return true;
+			}
+			FormOpenDental.ExitCode=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.EXIT_CODE_UPDATE;
+			Logger.WriteLine("HL7-GUARD: the update waits. "+reason,"ForkMigrations");
+			if(!isSilent) {
+				MessageBox.Show(reason);
+			}
+			return false;
+		}
 		#endregion Conversion
 
 		#region Release channel
@@ -246,6 +265,9 @@ namespace OpenPmsDental {
 					if(isSilent && releaseManifestPublished!=null) {
 						//A silent run never replaces a published release: nobody is asked. The first release is still published silently.
 						return true;
+					}
+					if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && !CheckHl7Exchange(isSilent)) {
+						return false;
 					}
 					return PublishRelease(releaseIdentityRunning,isSilent,releaseDecision.Message,doAsk:true);
 				case ReleaseAction.Pull:
