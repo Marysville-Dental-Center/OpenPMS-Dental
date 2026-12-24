@@ -154,3 +154,5 @@ against their classes.
 - The program's share of the parity rows (2026-12-24): 16 and 34 in `ProceduresRoundThreeTests` and `ProceduresSourcesTests`; with the old behaviour put back the three failed. Gate: a full build with analyzers and 10 suites, 3,702 tests, 3,674 passed, 28 skipped, none failed:
   `OpenPmsApiTests` 2,345, 24 skipped of 2,369; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `BPROCTests` 177; `BCLAIMTests` 159, 1 skipped of 160; `MiddleTierMockTests` 152; `EhrTests` 328, 2 skipped of 330.
   Edit Claim's order is tested on the save it calls and read from the source; no window was driven.
+- The client at `55490c0` (2026-12-24): 16 and 27 in `ProceduresSignerTests` and `ProceduresRoundThreeTests`; with the old behaviour put back the four failed. Gate: a full build with analyzers and 17 suites, 5,535 tests, 5,417 passed, 118 skipped, none failed: `OpenPmsApiTests` 2,494, 24 skipped of 2,518; `ProjectFileTests` 171, 1 skipped of 172.
+  The quick charge's windows are read from the source, not driven; nothing was tried against the real service, which does not serve either yet.
