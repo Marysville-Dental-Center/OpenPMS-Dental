@@ -274,8 +274,8 @@ OpenPmsDental/Forms/FormEhrMeasureCalc.designer.cs	labelInternalReview	ForeColor
 OpenPmsDental/Forms/FormEhrMeasureCalcDetail.designer.cs	labelInternalReview	ForeColor	Color.Firebrick	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Forms/FormEhrSettings.designer.cs	labelEncWarning	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Forms/FormEhrSettings.designer.cs	labelPregWarning	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
-OpenPmsDental/Forms/FormEhrSetup.cs	panelEmergencyNow	BackColor	Color.Empty	2	transparent: shows the colour behind it (its parent's token)
-OpenPmsDental/Forms/FormEhrSetup.cs	panelEmergencyNow	BackColor	Color.Red	2	a deliberate status colour: an alert or a search hit in colour
+OpenPmsDental/Forms/FormEhrSetup.cs	panelEmergencyNow	BackColor	Color.Empty	3	transparent: shows the colour behind it (its parent's token)
+OpenPmsDental/Forms/FormEhrSetup.cs	panelEmergencyNow	BackColor	Color.Red	3	a deliberate status colour: an alert or a search hit in colour
 OpenPmsDental/Forms/FormEhrTimeSynch.designer.cs	textLocalTime	BackColor	SystemColors.Control	1	a read-only or locked box's grey: the state, as Windows shows a read-only box
 OpenPmsDental/Forms/FormEhrTimeSynch.designer.cs	textMessage	BackColor	SystemColors.Control	1	a read-only or locked box's grey: the state, as Windows shows a read-only box
 OpenPmsDental/Forms/FormEhrTimeSynch.designer.cs	textMessage	ForeColor	Color.DarkRed	1	a deliberate status colour: a warning, an error or a note in colour

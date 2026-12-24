@@ -61,7 +61,7 @@ namespace OpenPmsApi.Tests {
 				SwitchOn(apiArea);
 				Assert.AreNotEqual("",Hl7InterfaceGuard.GetReasonServiceStops(),apiArea.ToString());
 			}
-			SwitchOn(ApiArea.InsuranceSetup,ApiArea.TreatmentPlans,ApiArea.Recalls,ApiArea.TasksCommlog);
+			SwitchOn(ApiArea.InsuranceSetup,ApiArea.TreatmentPlans,ApiArea.Recalls,ApiArea.Preferences,ApiArea.TasksCommlog);
 			Assert.AreEqual("",Hl7InterfaceGuard.GetReasonServiceStops(),"The messages write nothing there.");
 			Assert.AreEqual(3,_arrayExchanges.Select(Hl7InterfaceGuard.GetFeature).Distinct().Count(),"Served one by one (steps 4 to 6).");
 		}

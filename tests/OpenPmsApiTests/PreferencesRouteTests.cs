@@ -1,0 +1,510 @@
+// MA-ROUTE-PREFS (docs/specs/api-preferences.md, sections 5 and 6.1; docs/port-notes/MA-ROUTE-PREFS.md): preferences through savePreferences: which go there, one request for a
+// save, another computer's change, a lost answer, what is set with nobody signed in, and the area switched off. Against the fake OpenPMS API, in memory, made-up values only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class PreferencesRouteTests {
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private Userod? _userodWas;
+		private readonly List<string> _listLog=new List<string>();
+		private readonly List<string> _listShown=new List<string>();
+		private readonly List<string> _listQuestions=new List<string>();
+		///<summary>What the service has stored: preferences, and settings of the program's own.</summary>
+		private readonly Dictionary<string,string> _dictStored=new Dictionary<string,string>(StringComparer.Ordinal);
+		private readonly Dictionary<string,string> _dictSettings=new Dictionary<string,string>(StringComparer.Ordinal);
+		private readonly List<JsonObject> _listBodies=new List<JsonObject>();
+		private bool _isMine;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_server=ApiTestKit.StartServer();
+			_server.SetupLists=new FakeSetupListsApi();
+			_server.SetupLists.Serve(ApiOperations.SavePreferences,call => Save(call.Body));
+			_transport=ApiTestKit.CreateTransport(_server.Address,_listLog);
+			ApiSession apiSession=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiRows.FuncGetSessionOverride=() => apiSession;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Preferences;
+			PreferenceSave.ActionReadAgainOverride=ReadAgain;
+			PreferenceSave.ActionRunInBackgroundOverride=x => x();
+			PrefsL.ActionShowOverride=_listShown.Add;
+			PrefsL.FuncAskOverride=x => {
+				_listQuestions.Add(x);
+				return _isMine;
+			};
+			_userodWas=Security.CurUser;
+			UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<UserGroupAttach> {
+				new UserGroupAttach { UserGroupAttachNum=1,UserNum=77,UserGroupNum=3 } },"UserGroupAttach"));
+			GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new List<GroupPermission> {
+				new GroupPermission { GroupPermNum=1,UserGroupNum=3,PermType=EnumPermType.Setup } },"GroupPermission"));
+			Security.CurUser=new Userod { UserNum=77,UserName="Synthetic" };
+			foreach(string prefName in Enum.GetNames(typeof(PrefName)).Where(x => x!=nameof(PrefName.TerminalClosePassword))) {
+				_dictStored[prefName]="0";
+			}
+			_dictStored[nameof(PrefName.TerminalClosePassword)]="alpha";
+			ReadAgain();
+			PreferenceSave.IsSignalSentByApi();//what an earlier test left
+			_server.ClearRequests();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiRows.FuncGetSessionOverride=null;
+			PreferenceSave.ActionReadAgainOverride=null;
+			PreferenceSave.ActionRunInBackgroundOverride=null;
+			PrefsL.ActionShowOverride=null;
+			PrefsL.FuncAskOverride=null;
+			Security.IsUserLoggedIn=false;
+			Security.CurUser=_userodWas;
+			_transport.Dispose();
+			_server.Dispose();
+			Assert.IsFalse(_listLog.Any(x => x.Contains("alpha") || x.Contains("beta")),"A credential in the log.");
+		}
+
+		#region The service
+		private void ReadAgain() {
+			Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(_dictStored.Select(x => new Pref { PrefName=x.Key,ValueString=x.Value }).ToList()));
+			ForkSettings.FillCacheFromTable(B.Crud.ForkSettingCrud.ListToTable(_dictSettings.Select((x,i) => new ForkSetting { ForkSettingNum=i+1,SettingKey=x.Key,SettingValue=x.Value }).ToList(),
+				"ForkSetting"));
+		}
+
+		///<summary>savePreferences as the specification says: all or nothing, ValueOld compared, and what follows from a status.</summary>
+		private JsonObject Save(JsonObject body) {
+			_listBodies.Add((JsonObject)body.DeepClone());
+			JsonArray jsonArrayErrors=new JsonArray();
+			void Check(string list,string name,string field,Dictionary<string,string> dictStored) {
+				JsonArray jsonArray=body[list] as JsonArray??new JsonArray();
+				for(int i=0;i<jsonArray.Count;i++) {
+					JsonObject item=(JsonObject)jsonArray[i]!;
+					string? stored=dictStored.TryGetValue((string)item[name]!,out string? value) ? value : null;
+					if(PreferenceKeys.Find((string)item[name]!)?.Type!="secret" && stored!=(string?)item["ValueOld"] && stored!=(string)item[field]!) {
+						jsonArrayErrors.Add(new JsonObject { ["field"]=list+"["+i+"].ValueOld",["code"]="changed_elsewhere",["message"]="It has another value by now." });
+					}
+				}
+			}
+			Check("Items","PrefName","ValueString",_dictStored);
+			Check("ProgramSettings","SettingKey","SettingValue",_dictSettings);
+			if(jsonArrayErrors.Count>0) {
+				throw new FakeSetupListsApi.Refusal(409,"changed_elsewhere","Another computer changed these settings.",x => x["errors"]=jsonArrayErrors);
+			}
+			JsonArray jsonArrayChanged=new JsonArray();
+			void Store(string prefName,string value,bool isSecret=false) {
+				if(_dictStored.TryGetValue(prefName,out string? stored) && stored==value) {
+					return;
+				}
+				_dictStored[prefName]=value;
+				jsonArrayChanged.Add(new JsonObject { ["PrefName"]=prefName,["ValueString"]=isSecret ? null : value });
+			}
+			foreach(JsonNode? item in body["Items"] as JsonArray??new JsonArray()) {
+				string prefName=(string)item!["PrefName"]!;
+				Store(prefName,(string)item["ValueString"]!,PreferenceKeys.Find(prefName)?.Type=="secret");
+				if(prefName==nameof(PrefName.AppointmentTimeArrivedTrigger)) {
+					Store(nameof(PrefName.ApptConfirmExcludeERemind),_dictStored[nameof(PrefName.ApptConfirmExcludeERemind)]+","+(string)item["ValueString"]!);
+				}
+			}
+			JsonArray jsonArraySettings=new JsonArray();
+			foreach(JsonNode? item in body["ProgramSettings"] as JsonArray??new JsonArray()) {
+				_dictSettings[(string)item!["SettingKey"]!]=(string)item["SettingValue"]!;
+				jsonArraySettings.Add((string)item["SettingKey"]!);
+			}
+			return new JsonObject { ["Changed"]=jsonArrayChanged,["ProgramSettingsChanged"]=jsonArraySettings };
+		}
+
+		private static string Items(params string[] arrayItems) {
+			return "{\"Items\":["+string.Join(",",arrayItems)+"]}";
+		}
+
+		private static string Item(PrefName prefName,string value,string? valueOld) {
+			return "{\"PrefName\":\""+prefName+"\",\"ValueString\":\""+value+"\",\"ValueOld\":"+(valueOld==null ? "null" : "\""+valueOld+"\"")+"}";
+		}
+		#endregion The service
+
+		#region Which way
+		///<summary>docs/specs/api-preferences.tsv is what the API's own list is made from: each preference goes where the service expects it.</summary>
+		[TestMethod]
+		public void EveryPreferenceOfTheList_GoesTheRightWay() {
+			string[] arrayLines=File.ReadAllLines(Path.Combine(FindRepoRoot(),"docs","specs","api-preferences.tsv"));
+			string[] arrayColumns=arrayLines[0].Split('\t');
+			Dictionary<string,PreferenceWay> dictWays=new Dictionary<string,PreferenceWay>();
+			string[] arrayOperations=new[] { "useSimplePrinterSetup","replaceAppointmentTypes","saveInsBlueBookRules","saveProgramLink","saveAccountingSetup","setAccountingLockDate",
+				"createPayPeriods" };
+			foreach(string[] arrayCells in arrayLines.Skip(1).Select(x => x.Split('\t'))) {
+				string Cell(string column) {
+					return arrayCells[Array.IndexOf(arrayColumns,column)];
+				}
+				string prefName=Cell("PrefName");
+				string operationId=arrayOperations.FirstOrDefault(x => Regex.IsMatch(Cell("WrittenBy"),"^"+x+@"\b"))??"";
+				if(Cell("Kind")=="program" || prefName==nameof(PrefName.AccountingSoftware)) {
+					operationId="";//the first (the time of the last Transworld run) follows from what the operation saves. savePreferences has it as well: Setup > Preferences saves it, and QuickBooks Online's window until saveProgramLink takes it
+				}
+				string way;
+				if(operationId!="" || Cell("Allowed")=="set by a run") {
+					way="OtherOperation";
+				}
+				else if(Regex.IsMatch(prefName,"^(ReadOnlyServer|ReportingServer|Replication|Archive|ConnGroupCEMT|UpdateInProgress|CentralManager(PassHash|IsAutoLogon|UseDynamicMode|SecurityLock))")) {
+					way="StaysWithTheProgram";
+				}
+				else {
+					way=Cell("Kind")=="program" ? "ProgramAlone" : "SavePreferences";
+				}
+				Assert.AreEqual(way,PreferenceKeys.GetWay(prefName).ToString(),prefName);
+				if(operationId!="") {
+					Assert.AreEqual(operationId,PreferenceKeys.GetOperation(prefName),prefName);
+				}
+				dictWays.Add(prefName,PreferenceKeys.GetWay(prefName));
+				Assert.IsTrue(way!="SavePreferences" || Cell("Words")!="" || prefName=="MedLabReconcileDone" || prefName=="SupplementalBackupEnabled",prefName+" has no words for a question.");
+			}
+			//The figures of the specification's docs/reference/preference-keys.md.
+			Assert.AreEqual(783,dictWays.Count);
+			Assert.AreEqual(703,dictWays.Count(x => x.Value==PreferenceWay.SavePreferences));
+			Assert.AreEqual(27,dictWays.Count(x => x.Value==PreferenceWay.OtherOperation));
+			Assert.AreEqual(28,dictWays.Count(x => x.Value==PreferenceWay.StaysWithTheProgram));
+			Assert.AreEqual(25,dictWays.Count(x => x.Value==PreferenceWay.ProgramAlone));
+			Assert.AreEqual(PreferenceWay.Unknown,PreferenceKeys.GetWay("APlugInsRow"));
+		}
+
+		///<summary>A writer added later is known to the list, and a window that saves a preference of the API shows its refusal (PrefsL) instead of stopping with an error.</summary>
+		[TestMethod]
+		public void EveryWriterInTheSource_IsInTheList_AndItsWindowShowsARefusal() {
+			Regex regexWrite=new Regex(@"(?:Prefs\.Update\w*|PrefC\.UpsertRaw\w*|SecuritySettings\.Update\w*|_?[eE]ditedPrefs\.Update\w*|SaveSyncedPref|KeepUntilSignIn)\(\s*PrefName\.(\w+)");
+			List<string> listProblems=new List<string>();
+			string root=FindRepoRoot();
+			foreach(string folder in new[] { "OpenPmsDental","WpfControlsOD","OpenPmsDentalBusiness","ImagingCapture" }) {
+				foreach(string path in Directory.EnumerateFiles(Path.Combine(root,folder),"*.cs",SearchOption.AllDirectories).Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar))) {
+					string source=string.Join("\n",File.ReadLines(path).Where(x => !x.TrimStart().StartsWith("//")));
+					List<string> listNames=regexWrite.Matches(source).Select(x => x.Groups[1].Value).Distinct().ToList();
+					foreach(string prefName in listNames.Where(x => PreferenceKeys.GetWay(x)==PreferenceWay.Unknown)) {
+						listProblems.Add(Path.GetFileName(path)+": "+prefName+" is not in docs/specs/api-preferences.tsv");
+					}
+					bool isWindow=folder=="OpenPmsDental" || folder=="WpfControlsOD";
+					bool isPage=path.Contains(Path.Combine("User Controls","Preferences"));//FormPreferences shows it
+					if(isWindow && !isPage && listNames.Any(x => PreferenceKeys.GetWay(x)==PreferenceWay.SavePreferences) && !source.Contains("PrefsL.TrySave")
+						&& !_arrayWithoutRefusal.Contains(Path.GetFileName(path)))
+					{
+						listProblems.Add(Path.GetFileName(path)+" saves "+string.Join(", ",listNames.Where(x => PreferenceKeys.GetWay(x)==PreferenceWay.SavePreferences))+" without PrefsL.TrySave");
+					}
+				}
+			}
+			CollectionAssert.AreEqual(new string[0],listProblems,string.Join("\r\n",listProblems));
+		}
+
+		///<summary>Files that write such a preference without a window's save, each for the reason said.</summary>
+		private static readonly string[] _arrayWithoutRefusal=new[] {
+			"FormLogOn.cs",//KeepUntilSignIn: sent in the background
+			"FormOpenDental.cs",//the same
+			"ToothChartRelay.cs",//its caller, FormGraphics, shows it
+			"DefL.cs",//only while the setup lists are not the API's (hideDefinition moves it)
+			"FormDefEditImages.cs",//the same (updateDefinition clears it)
+		};
+
+		[TestMethod]
+		public void SwitchedOff_NothingIsAskedOfTheApi() {
+			Assert.IsFalse(ApiRouting.AreasInThisBuild.Contains(ApiArea.Preferences));
+			ApiRouting.FuncIsRoutedOverride=null;
+			Assert.IsFalse(PreferenceSave.IsOn());
+			InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateBool(PrefName.ShowFeatureEhr,true));
+			InsuranceKit.AssertTouchesTheDatabase(() => PrefC.UpsertRaw(nameof(PrefName.ShowFeatureEhr),"1"));
+			int count=0;
+			Assert.IsTrue(PrefsL.TrySave(new PrefsShown(),() => count++));
+			Assert.AreEqual(1,count);
+			Assert.IsFalse(PreferenceSave.KeepUntilSignIn(PrefName.DomainObjectGuid,"g"));
+			Assert.AreEqual(0,_server.GetRequests().Count);
+		}
+
+		[TestMethod]
+		public void AnotherProgram_AndWhatStaysWithTheProgram_WriteTheDatabase() {
+			InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateString(PrefName.ReportingServerDbName,"synthetic"));
+			InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateString(PrefName.AgingBeginDateTime,"2026-01-01 00:00:00"));
+			InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateBool(PrefName.AppointmentTypeShowPrompt,true));
+			PreferenceSave.IsOtherProgram=true;//Central Manager
+			try {
+				InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateInt(PrefName.SecurityLockDays,5));
+			}
+			finally {
+				PreferenceSave.IsOtherProgram=false;
+			}
+			Assert.AreEqual(0,_server.GetRequests().Count);
+		}
+		#endregion Which way
+
+		#region One save
+		[TestMethod]
+		public void EachWriter_SendsItsPreference_AndThisComputerHasIt() {
+			void AssertSends(Func<bool> funcSave,string body) {
+				_listBodies.Clear();
+				Assert.IsTrue(funcSave(),body);
+				Assert.AreEqual(body,_listBodies.Single().ToJsonString());
+				Assert.IsFalse(funcSave(),"The same again changes nothing: "+body);
+				Assert.AreEqual(1,_listBodies.Count);
+			}
+			AssertSends(() => Prefs.UpdateBool(PrefName.ShowFeatureEhr,true),Items(Item(PrefName.ShowFeatureEhr,"1","0")));
+			Assert.IsTrue(PrefC.GetBool(PrefName.ShowFeatureEhr));
+			AssertSends(() => Prefs.UpdateInt(PrefName.UnschedDaysPast,-1),Items(Item(PrefName.UnschedDaysPast,"-1","0")));
+			AssertSends(() => Prefs.UpdateLong(PrefName.DefaultClaimForm,5),Items(Item(PrefName.DefaultClaimForm,"5","0")));
+			AssertSends(() => Prefs.UpdateYN(PrefName.PrePayAllowedForTpProcs,YN.No),Items(Item(PrefName.PrePayAllowedForTpProcs,"2","0")));
+			AssertSends(() => Prefs.UpdateString(PrefName.PracticeTitle,"Synthetic Dental"),Items(Item(PrefName.PracticeTitle,"Synthetic Dental","0")));
+			AssertSends(() => Prefs.UpdateRaw(nameof(PrefName.PracticeCity),"Exampleton"),Items(Item(PrefName.PracticeCity,"Exampleton","0")));
+			AssertSends(() => Prefs.UpdateDouble(PrefName.SalesTaxPercentage,7.125,doRounding:false),Items(Item(PrefName.SalesTaxPercentage,"7.125","0")));
+			AssertSends(() => Prefs.UpdateDateT(PrefName.DynamicPayPlanRunTime,new DateTime(2026,12,24,9,30,0)),Items(Item(PrefName.DynamicPayPlanRunTime,"2026-12-24 09:30:00","0")));
+			AssertSends(() => Prefs.UpdateDateT(PrefName.BackupReminderLastDateRun,new DateTime(2026,12,24)),Items(Item(PrefName.BackupReminderLastDateRun,"2026-12-24","0")));
+			AssertSends(() => EraAutoSplit.SetEnabled(true),"{\"Items\":[{\"PrefName\":\""+EraAutoSplit.PREF_NAME+"\",\"ValueString\":\"1\",\"ValueOld\":null}]}");
+			AssertSends(() => PayPlanGlobalLock.Save(true),"{\"Items\":[{\"PrefName\":\""+PayPlanGlobalLock.PREF_NAME+"\",\"ValueString\":\"0\",\"ValueOld\":null}]}".Replace("null",
+				_dictStored.ContainsKey(PayPlanGlobalLock.PREF_NAME) ? "\"0\"" : "null"));
+			CollectionAssert.AllItemsAreUnique(_server.GetRequests().Select(x => x.GetHeader("Idempotency-Key")).ToList());
+		}
+
+		[TestMethod]
+		public void ANumberHasAPoint_InEveryCulture() {
+			CultureInfo cultureInfoWas=CultureInfo.CurrentCulture;
+			try {
+				CultureInfo.CurrentCulture=new CultureInfo("de-DE");
+				Prefs.UpdateDouble(PrefName.SalesTaxPercentage,7.125,doRounding:false);
+				Prefs.UpdateString(PrefName.LateChargeMin,"5,50");
+				Assert.AreEqual("7.125",_dictStored[nameof(PrefName.SalesTaxPercentage)]);
+				Assert.AreEqual("5.5",_dictStored[nameof(PrefName.LateChargeMin)]);
+			}
+			finally {
+				CultureInfo.CurrentCulture=cultureInfoWas;
+			}
+		}
+
+		///<summary>Bug 22: a stored number is the number it is, whatever the culture; the area may be off.</summary>
+		[TestMethod]
+		public void AStoredNumber_IsReadInEveryCulture() {
+			CultureInfo cultureInfoWas=CultureInfo.CurrentCulture;
+			try {
+				foreach(string culture in new[] { "en-US","fr-CA","de-DE" }) {
+					CultureInfo.CurrentCulture=new CultureInfo(culture);
+					Assert.AreEqual(25.5,PrefC.ParseStoredDouble("25.50"),culture);
+					Assert.AreEqual(-3,PrefC.ParseStoredDouble("-3"),culture);
+					Assert.AreEqual(0,PrefC.ParseStoredDouble(""),culture);
+					Assert.AreEqual(7.125,PrefC.ParseStoredDouble("7.125"),culture);//the area is on: the API stores a point
+				}
+				Assert.AreEqual(5.5,PrefC.ParseStoredDouble("5,5"),"As it was typed.");
+				ApiRouting.FuncIsRoutedOverride=x => false;
+				Assert.AreEqual(1000,PrefC.ParseStoredDouble("1.000"),"The program itself may have stored it so in this culture.");
+				CultureInfo.CurrentCulture=new CultureInfo("fr-CA");
+				_dictStored[nameof(PrefName.TreatPlanDiscountPercent)]="7.50";
+				_dictStored[nameof(PrefName.LateChargeMin)]="";
+				ReadAgain();
+				Assert.AreEqual(7.5,PrefC.GetDouble(PrefName.TreatPlanDiscountPercent));
+				Assert.AreEqual("7,5",PrefC.GetDoubleText(PrefName.TreatPlanDiscountPercent));
+				Assert.AreEqual("",PrefC.GetDoubleText(PrefName.LateChargeMin));
+			}
+			finally {
+				CultureInfo.CurrentCulture=cultureInfoWas;
+			}
+		}
+
+		[TestMethod]
+		public void AWindowsSave_IsOneRequest_WithWhatTheUserChanged_AndTheValueShown() {
+			PrefsShown prefsShown=new PrefsShown();
+			_dictStored[nameof(PrefName.ShowFeatureEhr)]="1";//another computer changed it, and this one has heard of it: the box still shows it off
+			ReadAgain();
+			bool isChanged=false;
+			bool isAfter=false;
+			Assert.IsTrue(PrefsL.TrySave(prefsShown,() => {
+				isChanged|=Prefs.UpdateBool(PrefName.ShowFeatureEhr,false);//not touched
+				Assert.IsFalse(isChanged);
+				isChanged|=Prefs.UpdateBool(PrefName.ShowFeatureEnterprise,true);
+				isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultProv,3);
+				isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultProv,4);//the last value of a save counts
+				isChanged|=ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey="ClaimEditLockFreeMinutes",SettingValue="30" } },EnumPermType.Setup,ClaimEditLocks.LOG_PREFIX).Count>0;
+				PreferenceSave.AfterSaved(() => isAfter=true);
+				Assert.IsFalse(isAfter);
+				Assert.AreEqual(0,_listBodies.Count);
+			}));
+			Assert.IsTrue(isChanged && isAfter);
+			Assert.AreEqual("{\"Items\":["+Item(PrefName.ShowFeatureEnterprise,"1","0")+","+Item(PrefName.PracticeDefaultProv,"4","0")
+				+"],\"ProgramSettings\":[{\"SettingKey\":\"ClaimEditLockFreeMinutes\",\"SettingValue\":\"30\",\"ValueOld\":null}]}",_listBodies.Single().ToJsonString());
+			Assert.AreEqual("30",ForkSettings.GetCachedOrDefault("ClaimEditLockFreeMinutes",null));
+			Assert.AreEqual("1",_dictStored[nameof(PrefName.ShowFeatureEhr)]);
+			//The window is still open: its next save starts from what is saved now.
+			Assert.IsTrue(PrefsL.TrySave(prefsShown,() => Prefs.UpdateLong(PrefName.PracticeDefaultProv,4)));
+			Assert.AreEqual(1,_listBodies.Count);
+			Assert.AreEqual(0,_listQuestions.Count+_listShown.Count);
+		}
+
+		[TestMethod]
+		public void WithoutAChange_NothingIsSent() {
+			Assert.IsTrue(PrefsL.TrySave(new PrefsShown(),() => Prefs.UpdateBool(PrefName.ShowFeatureEhr,false)));
+			Assert.AreEqual(0,_server.GetRequests().Count);
+		}
+
+		[TestMethod]
+		public void APageThatRefuses_SavesNothingOfTheOthers() {
+			Assert.IsFalse(PrefsL.TrySave(null,this,() => {
+				Prefs.UpdateBool(PrefName.ShowFeatureEhr,true);
+				PreferenceSave.AfterSaved(() => Assert.Fail("Nothing was saved."));
+				return false;
+			}));
+			Assert.AreEqual(0,_server.GetRequests().Count);
+			Assert.IsFalse(PrefC.GetBool(PrefName.ShowFeatureEhr));
+			Assert.IsFalse(PreferenceSave.IsCollecting);
+		}
+
+		[TestMethod]
+		public void WhatFollowsFromASave_IsKnownHere() {
+			Prefs.UpdateLong(PrefName.AppointmentTimeArrivedTrigger,22);
+			ApptStatusTriggers.AddToLists(PrefName.AppointmentTimeArrivedTrigger,22);//the service has added it
+			Assert.AreEqual(1,_listBodies.Count);
+			Assert.AreEqual("0,22",PrefC.GetString(PrefName.ApptConfirmExcludeERemind));
+		}
+
+		[TestMethod]
+		public void ACredential_GoesInWithoutTheOldOne() {
+			Assert.IsTrue(Prefs.UpdateString(PrefName.TerminalClosePassword,"beta"));
+			Assert.AreEqual("{\"Items\":[{\"PrefName\":\"TerminalClosePassword\",\"ValueString\":\"beta\"}]}",_listBodies.Single().ToJsonString());
+			Assert.AreEqual("beta",PrefC.GetString(PrefName.TerminalClosePassword));
+		}
+		#endregion One save
+
+		#region Another computer, refusals, a lost answer
+		private bool SaveBoth(PrefsShown prefsShown) {
+			return PrefsL.TrySave(prefsShown,() => {
+				Prefs.UpdateString(PrefName.PracticeTitle,"Mine");
+				Prefs.UpdateString(PrefName.PracticeCity,"Exampleton");
+				ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey="ClaimEditLockFreeMinutes",SettingValue="30" } },EnumPermType.Setup,ClaimEditLocks.LOG_PREFIX);
+			});
+		}
+
+		[TestMethod]
+		public void AnotherComputerChangedIt_TheWindowAsks_YesSavesMine() {
+			PrefsShown prefsShown=new PrefsShown();
+			_dictStored[nameof(PrefName.PracticeTitle)]="Theirs";
+			_dictSettings["ClaimEditLockFreeMinutes"]="20";
+			_isMine=true;
+			Assert.IsTrue(SaveBoth(prefsShown));
+			StringAssert.Contains(_listQuestions.Single(),"Provider Name or Practice Title\r\n"+"Account - Claim Receive preferences: ClaimEditLockFreeMinutes");
+			Assert.IsFalse(_listQuestions[0].Contains("City"));
+			Assert.AreEqual(2,_listBodies.Count);
+			StringAssert.Contains(_listBodies[1].ToJsonString(),Item(PrefName.PracticeTitle,"Mine","Theirs"));
+			Assert.AreEqual("Mine",_dictStored[nameof(PrefName.PracticeTitle)]);
+			Assert.AreEqual("30",_dictSettings["ClaimEditLockFreeMinutes"]);
+		}
+
+		[TestMethod]
+		public void AnotherComputerChangedIt_NoKeepsTheirs_AndSavesTheRest() {
+			PrefsShown prefsShown=new PrefsShown();
+			_dictStored[nameof(PrefName.PracticeTitle)]="Theirs";
+			Assert.IsTrue(SaveBoth(prefsShown));
+			Assert.AreEqual("Theirs",_dictStored[nameof(PrefName.PracticeTitle)]);
+			Assert.AreEqual("Theirs",PrefC.GetString(PrefName.PracticeTitle));
+			Assert.AreEqual("Exampleton",_dictStored[nameof(PrefName.PracticeCity)]);
+			Assert.AreEqual(1,_listQuestions.Count);
+		}
+
+		[TestMethod]
+		public void ARefusal_IsShown_AndNothingIsSaved() {
+			_server.SetupLists!.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not allowed.",x => x["errors"]=new JsonArray(
+				new JsonObject { ["field"]="Items[0].PrefName",["code"]="not_granted",["message"]="Provider Name or Practice Title needs the permission Setup." }));
+			Assert.IsFalse(SaveBoth(new PrefsShown()));
+			StringAssert.Contains(_listShown.Single(),"needs the permission Setup.");
+			Assert.AreEqual("0",PrefC.GetString(PrefName.PracticeTitle));
+			Assert.IsFalse(PreferenceSave.IsSignalSentByApi());
+		}
+
+		[TestMethod]
+		public void TheApiIsAway_TheProgramGoesOn_AndSaysWhy() {
+			_server.Dispose();
+			Assert.IsFalse(SaveBoth(new PrefsShown()));
+			StringAssert.Contains(_listShown.Single(),"Nothing was saved. The program goes on with the settings as they are.");
+			Assert.AreEqual("0",PrefC.GetString(PrefName.PracticeTitle));
+			_isMine=true;
+			Assert.IsTrue(PrefsL.TrySaveClosing(new PrefsShown(),() => Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,true)),"The window can be closed without saving.");
+			StringAssert.Contains(_listQuestions.Single(),"Close it without saving them?");
+		}
+
+		[TestMethod]
+		public void TheAnswerIsLost_SaveAgainSendsTheSame_AndNothingIsDoneTwice() {
+			PrefsShown prefsShown=new PrefsShown();
+			_server.SetupLists!.CountAnswersToLose=1000;
+			Assert.IsFalse(SaveBoth(prefsShown));
+			Assert.AreEqual(1,_listShown.Count);
+			_server.SetupLists.CountAnswersToLose=0;
+			Assert.IsTrue(SaveBoth(prefsShown));
+			Assert.AreEqual(1,_listBodies.Count,"Carried out once.");
+			Assert.AreEqual(1,_server.GetRequests().Select(x => x.GetHeader("Idempotency-Key")).Distinct().Count());
+			Assert.AreEqual("Mine",PrefC.GetString(PrefName.PracticeTitle));
+			Assert.AreEqual(0,_listQuestions.Count);
+		}
+		#endregion Another computer, refusals, a lost answer
+
+		#region Signals, lines and what is set with nobody signed in
+		[TestMethod]
+		public void TheApiSignals_AndTheProgramOnlyWhatItWroteItself() {
+			Prefs.UpdateBool(PrefName.ShowFeatureEhr,true);
+			Assert.IsTrue(SetupListSignals.IsSentByApi(InvalidType.Prefs));
+			Assert.IsFalse(SetupListSignals.IsSentByApi(InvalidType.Prefs),"Once for a save.");
+			Prefs.UpdateBool(PrefName.ShowFeatureEhr,false);
+			InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateString(PrefName.ReportingServerDbName,"synthetic"));
+			Assert.IsFalse(SetupListSignals.IsSentByApi(InvalidType.Prefs),"The program wrote one itself since.");
+			//Two parts of one save that each tell of it.
+			List<bool> listSent=new List<bool>();
+			PrefsL.TrySave(new PrefsShown(),() => {
+				Prefs.UpdateBool(PrefName.ShowFeatureEhr,true);
+				PreferenceSave.AfterSaved(() => listSent.Add(SetupListSignals.IsSentByApi(InvalidType.Prefs)));
+				PreferenceSave.AfterSaved(() => listSent.Add(SetupListSignals.IsSentByApi(InvalidType.Prefs)));
+			});
+			CollectionAssert.AreEqual(new[] { true,true },listSent);
+			Assert.IsTrue(SetupListSignals.IsSentByApi(InvalidType.Prefs),"The window's own, as it closes.");
+		}
+
+		[TestMethod]
+		public void TheApiWritesTheLine() {
+			OdOptions.LogChange(EnumPermType.Setup,"Time card security enabled",nameof(PrefName.TimecardSecurityEnabled),"off","on");
+			InsuranceKit.AssertTouchesTheDatabase(() => OdOptions.LogChange(EnumPermType.Setup,"A server",nameof(PrefName.ReportingServerDbName),"a","b"));
+		}
+
+		[TestMethod]
+		public void WhatIsSetBeforeTheSignIn_IsSentAfterIt() {
+			Security.CurUser=null;
+			Assert.IsTrue(PreferenceSave.KeepUntilSignIn(PrefName.DomainObjectGuid,"synthetic-guid"));
+			Assert.AreEqual("synthetic-guid",PrefC.GetString(PrefName.DomainObjectGuid),"The sign-in itself uses it.");
+			Assert.AreEqual(0,_listBodies.Count);
+			Security.IsUserLoggedIn=true;//nobody yet
+			Assert.AreEqual(0,_listBodies.Count);
+			Security.CurUser=new Userod { UserNum=77,UserName="Synthetic" };
+			Security.IsUserLoggedIn=true;
+			Assert.AreEqual(Items(Item(PrefName.DomainObjectGuid,"synthetic-guid","0")),_listBodies.Single().ToJsonString());
+			Security.IsUserLoggedIn=true;
+			Assert.AreEqual(1,_listBodies.Count);
+		}
+
+		[TestMethod]
+		public void WhatTheStartSets_NeverStopsIt() {
+			Security.IsUserLoggedIn=true;
+			_server.Dispose();
+			Assert.IsTrue(PreferenceSave.KeepUntilSignIn(PrefName.BackupReminderLastDateRun,"2026-12-24 00:00:00"));
+			Assert.AreEqual(new DateTime(2026,12,24),PrefC.GetDate(PrefName.BackupReminderLastDateRun),"Not asked again while the program runs.");
+			Assert.AreEqual(0,_listShown.Count);
+		}
+		#endregion Signals, lines and what is set with nobody signed in
+
+		private static string FindRepoRoot() {
+			DirectoryInfo? directoryInfo=new DirectoryInfo(AppContext.BaseDirectory);
+			while(directoryInfo!=null && !Directory.Exists(Path.Combine(directoryInfo.FullName,"db","migrations"))) {
+				directoryInfo=directoryInfo.Parent;
+			}
+			return directoryInfo?.FullName??throw new InvalidOperationException("The repository root was not found.");
+		}
+	}
+}

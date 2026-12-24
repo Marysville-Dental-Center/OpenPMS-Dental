@@ -302,7 +302,7 @@ namespace EhrTests {
 			Assert.IsFalse(code.Contains("ProvKeyIsValid"),"No key is checked.");
 			Assert.IsFalse(code.Contains("Invalid provider key"));
 			StringAssert.Contains(CSharpSource.GetBlock(source,"private void butSave_Click("),
-				"string error=EhrProvKeys.SaveChecked(ehrProvKey,_keyCur,out bool isPrefChanged);");
+				"error=EhrProvKeys.SaveChecked(ehrProvKey,_keyCur,out isPrefChanged)");
 			StringAssert.Contains(CSharpSource.GetBlock(source,"private void butSave_Click("),"ehrProvKey.ProvKey=textKey.Text;");
 			string designer=TestPaths.ReadSource(@"OpenPmsDental\Forms\FormEhrProviderKeyEdit.designer.cs");
 			StringAssert.Contains(designer,"this.labelKeyNote.Text = \"optional, not checked\";");

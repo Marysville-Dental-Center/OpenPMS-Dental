@@ -107,7 +107,7 @@ namespace EhrTests {
 			string delete=CSharpSource.GetBlock(source,"private void butDelete_Click(");
 			indexAuthorized=delete.IndexOf("if(!Security.IsAuthorized(EnumPermType.Setup)) {",StringComparison.Ordinal);
 			int indexConfirm=delete.IndexOf("MsgBox.Show(this,MsgBoxButtons.OKCancel,\"Delete?\")",StringComparison.Ordinal);
-			int indexDelete=delete.IndexOf("EhrProvKeys.DeleteChecked(_keyCur,out bool isPrefChanged);",StringComparison.Ordinal);
+			int indexDelete=delete.IndexOf("EhrProvKeys.DeleteChecked(_keyCur,out isPrefChanged)",StringComparison.Ordinal);
 			Assert.IsTrue(indexAuthorized>=0 && indexAuthorized<indexConfirm && indexConfirm<indexDelete,indexAuthorized+" "+indexConfirm+" "+indexDelete);
 			//The window writes the table only through the checked methods.
 			string code=CSharpSource.Read(source).CodeWithoutComments;

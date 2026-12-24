@@ -372,7 +372,7 @@ namespace ODOPTSTests {
 			int indexOld=method.IndexOf("=PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists)",StringComparison.Ordinal);
 			Assert.IsTrue(indexOld>=0 && indexOld<method.IndexOf("formPreferences.ShowDialog()",StringComparison.Ordinal),"11: the value before the window changes it");
 			StringAssert.Contains(Method(source,"private void menuItemPreferences_Click("),"LaunchPrerencesWithMenuItem(","11: the menu does the same as an alert");
-			Assert.IsTrue(Regex.IsMatch(method,@"if\(isSaved\) \{\s*SecurityLogs\.MakeLogEntry\(EnumPermType\.Setup,0,""Preferences""\);\s*\}"),"16: no line after Cancel");
+			Assert.IsTrue(Regex.IsMatch(method,@"if\(isSaved && !PrefsL\.IsOn\(\)\) \{[^\r\n]*\s*SecurityLogs\.MakeLogEntry\(EnumPermType\.Setup,0,""Preferences""\);\s*\}"),"16: no line after Cancel");
 		}
 
 		[TestMethod]
