@@ -49,8 +49,8 @@ this step.
 - `OpenPmsDental/Main Modules/ControlImages.Regroup.cs` (new): permissions, questions, the window, the refresh; wired from
   `ControlImages.cs`.
 
-The design planned to move Remount's translation into `ImageDraws`; Remount is left as it is, and MountRegroup uses the same
-`ImageDraws` helpers Pearl uses to place its drawings, so both directions match where Pearl put them.
+The design planned to move Remount's translation into `ImageDraws`. Since 2026-12-23 there is one function for it, `MountRegroup.TryGetPlaceChange`,
+which Remount, Pearl and every other way an image moves use ([BUGS-IMAGES](BUGS-IMAGES.md#findings-of-a-moved-image)); the `ImageDraws` helpers are gone.
 
 ## Tests
 

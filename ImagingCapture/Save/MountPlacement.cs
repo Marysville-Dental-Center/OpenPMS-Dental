@@ -142,13 +142,21 @@ namespace ImagingCapture.Save {
 		}
 
 		///<summary>The unmounted item ControlImages.PlaceAcquiredBitmapInUI inserts when no slot is free: ItemOrder -1, 100 by 100 (arbitrary;
-		///the unmounted bar scales it), no rotation and no tooth numbers. Not inserted; MountItemNum is 0.</summary>
-		public static MountItem CreateUnmountedItem(long mountNum) {
+		///the unmounted bar scales it), no rotation and no tooth numbers. Not inserted; MountItemNum is 0. mountItemSlot: the slot an image leaves for it
+		///(Retake); the item then has the slot's place and size, as Unmount's, so that the image's AI findings, which are in the mount's coordinates,
+		///stay right without being written.</summary>
+		public static MountItem CreateUnmountedItem(long mountNum,MountItem mountItemSlot=null) {
 			MountItem mountItem=new MountItem();
 			mountItem.MountNum=mountNum;
 			mountItem.ItemOrder=ItemOrderUnmounted;
 			mountItem.Width=UnmountedItemSize;
 			mountItem.Height=UnmountedItemSize;
+			if(mountItemSlot!=null) {
+				mountItem.Xpos=mountItemSlot.Xpos;
+				mountItem.Ypos=mountItemSlot.Ypos;
+				mountItem.Width=mountItemSlot.Width;
+				mountItem.Height=mountItemSlot.Height;
+			}
 			mountItem.ToothNumbers="";
 			mountItem.TextShowing="";
 			return mountItem;

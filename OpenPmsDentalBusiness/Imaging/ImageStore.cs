@@ -514,19 +514,27 @@ namespace OpenPmsDentalBusiness {
 			return buffer;
 		}
 
-		///<summary>An image's size in pixels, read from its file, for its AI drawings and a grid's slots. 1 x 1 when it cannot be read.</summary>
-		public static Size GetImageSize(Document document,string patFolder,bool isRotated) {
+		///<summary>An image's own size in pixels, as in its file (not turned by the document's rotation), DICOM too, for its AI drawings and a grid's slots.
+		///Size.Empty when it cannot be read.</summary>
+		public static Size GetImageSize(Document document,string patFolder) {
 			try {
-				using Bitmap bitmap=OpenImage(document,patFolder);
-				if(bitmap==null) {
-					return new Size(1,1);
+				if(ImageHelper.IsDicomPath(document.FileName)) {
+					BitmapDicom bitmapDicom=OpenBitmapDicom(document,patFolder);
+					return bitmapDicom==null ? Size.Empty : new Size(bitmapDicom.Width,bitmapDicom.Height);
 				}
-				return isRotated ? MountRegroup.GetRotatedSize(bitmap.Size,document.DegreesRotated) : bitmap.Size;
+				using Bitmap bitmap=OpenImage(document,patFolder);
+				return bitmap==null ? Size.Empty : bitmap.Size;
 			}
-			catch(Exception ex) when(ex is IOException || ex is ArgumentException || ex is OutOfMemoryException || ex is ODException) {
+			catch(Exception ex) when(ex is IOException || ex is ArgumentException || ex is OutOfMemoryException || ex is FormatException || ex is ODException) {
 				Logger.WriteLine("FB-2b-2: the size of DocNum "+document.DocNum+" was not read: "+ex.GetType().Name,"MountRegroup");
-				return new Size(1,1);
+				return Size.Empty;
 			}
+		}
+
+		///<summary>GetImageSize for a caller that does not have the patient's folder.</summary>
+		public static Size GetImageSize(Document document) {
+			string patFolder=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : GetPatientFolder(Patients.GetPat(document.PatNum),GetPreferredAtoZpath());
+			return GetImageSize(document,patFolder);
 		}
 
 		///<summary>The document's file bytes wherever they are stored: the patient's folder, cloud storage, or the row's RawBase64 when images are

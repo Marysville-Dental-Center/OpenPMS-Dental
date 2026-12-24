@@ -243,6 +243,11 @@ namespace OpenPmsDentalBusiness {
 			if(document is null || bitmap is null){
 				return;
 			}
+			ConvertCropIfNeeded(document,bitmap.Size,doSave);
+		}
+
+		///<summary>ConvertCropIfNeeded, given only the size of the image, not turned.</summary>
+		public static void ConvertCropIfNeeded(Document document,Size sizeBitmap,bool doSave){
 			if(!document.IsCropOld){
 				return;
 			}
@@ -253,7 +258,6 @@ namespace OpenPmsDentalBusiness {
 				}
 				return;
 			}
-			Size sizeBitmap=bitmap.Size;
 			if(document.DegreesRotated==0){
 				if(document.IsFlipped){
 					document.CropX=sizeBitmap.Width-document.CropX-document.CropW/2;//to center of crop
@@ -418,7 +422,7 @@ namespace OpenPmsDentalBusiness {
 			return bitmapOut;
 		}
 
-		/// <summary>.</summary>
+		/// <summary>One image with its own drawings. A drawing with a MountNum is not one of them: its points are not in the image's pixels.</summary>
 		public static void DrawDocument(Graphics g,Document document,Bitmap bitmap,List<ImageDraw> listImageDraws){
 			//we're at the center of the crop area, and working in image coordinates
 			if(document.CropW>0 && document.CropH>0){
@@ -436,7 +440,7 @@ namespace OpenPmsDentalBusiness {
 			//Translate from center of image to UL corner of image
 			g.TranslateTransform(-bitmap.Width/2,-bitmap.Height/2);
 			g.DrawImage(bitmap,0,0,bitmap.Width,bitmap.Height);
-			DrawDrawings(g,-document.DegreesRotated,listImageDraws);
+			DrawDrawings(g,-document.DegreesRotated,listImageDraws.FindAll(x => x.MountNum==0));
 			g.ResetClip();
 		}
 

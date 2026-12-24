@@ -189,22 +189,22 @@ namespace OpenPmsDental {
 			//Each keypress hits the database, but it's a rare setup window and a light hit.
 			if(e.Key==Key.Left){
 				_listMountItems[_selectedIndex].Xpos--;
-				MountItems.Update(_listMountItems[_selectedIndex]);
+				MountRegroup.UpdateMountItem(_listMountItems[_selectedIndex]);
 				FillItems();
 			}
 			if(e.Key==Key.Right){
 				_listMountItems[_selectedIndex].Xpos++;
-				MountItems.Update(_listMountItems[_selectedIndex]);
+				MountRegroup.UpdateMountItem(_listMountItems[_selectedIndex]);
 				FillItems();
 			}
 			if(e.Key==Key.Up){
 				_listMountItems[_selectedIndex].Ypos--;
-				MountItems.Update(_listMountItems[_selectedIndex]);
+				MountRegroup.UpdateMountItem(_listMountItems[_selectedIndex]);
 				FillItems();
 			}
 			if(e.Key==Key.Down){
 				_listMountItems[_selectedIndex].Ypos++;
-				MountItems.Update(_listMountItems[_selectedIndex]);
+				MountRegroup.UpdateMountItem(_listMountItems[_selectedIndex]);
 				FillItems();
 			}
 		}
@@ -322,8 +322,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(_isMouseDown && _selectedIndex!=-1){
-				//save any movement
-				MountItems.Update(_listMountItems[_selectedIndex]);
+				//save any movement; its image's AI findings go along
+				MountRegroup.UpdateMountItem(_listMountItems[_selectedIndex]);
 				FillItems();
 				//_selectedIndex remains same
 			}

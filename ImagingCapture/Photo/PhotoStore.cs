@@ -157,6 +157,7 @@ namespace ImagingCapture.Photo {
 
 		public void UpdateDocument(Document document,Document documentOld) {
 			Documents.Update(document,documentOld);
+			MountRegroup.MoveAiDrawingsAfterTurn(documentOld,document);
 		}
 
 		public Document GetDocument(long docNum) {
@@ -164,7 +165,7 @@ namespace ImagingCapture.Photo {
 		}
 
 		public void MoveToRetake(Document document,long mountNum,string slotLabel,long patNum) {
-			MountItem mountItemUnmounted=ImagingCapture.Save.MountPlacement.CreateUnmountedItem(mountNum);
+			MountItem mountItemUnmounted=ImagingCapture.Save.MountPlacement.CreateUnmountedItem(mountNum,MountItems.GetOne(document.MountItemNum));
 			MountItems.Insert(mountItemUnmounted);
 			Document documentOld=document.Copy();
 			document.MountItemNum=mountItemUnmounted.MountItemNum;

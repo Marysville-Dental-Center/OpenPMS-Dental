@@ -11,7 +11,7 @@ namespace ImagingCapture.Session {
 	///controller.
 	///
 	///- Retake works on the image the window shows (LastSavedDocument, while it is still in its slot): the document moves to a new unmounted
-	///  item of the mount (ItemOrder -1, 100x100, as ControlImages does when no slot is free), labelled "Retake: &lt;slot&gt;" in its
+	///  item of the mount (ItemOrder -1, at the slot's place and size, so its AI findings stay right), labelled "Retake: &lt;slot&gt;" in its
 	///  Description, with an ImageEdit entry (FKey=DocNum), and the same slot becomes the target again through ChangeTarget, which never moves
 	///  the image of the enable that runs. Exposures are never deleted here. It needs what Unmount needs (owner, 2026-12-22): Image Edit for the
 	///  mount's date, and Signed Image Edit for a signed image. It is asked before anything moves and before the source is enabled for the slot;
@@ -266,7 +266,7 @@ namespace ImagingCapture.Session {
 				return FailRetake(slotLabel,refusal);//the slot, the target and an enable that runs stay as they are
 			}
 			ClearStopWarning();
-			MountItem mountItemUnmounted=MountPlacement.CreateUnmountedItem(_setup.Mount.MountNum);
+			MountItem mountItemUnmounted=MountPlacement.CreateUnmountedItem(_setup.Mount.MountNum,mountItemSlot);
 			try {
 				_radiographStore.InsertMountItem(mountItemUnmounted);
 			}

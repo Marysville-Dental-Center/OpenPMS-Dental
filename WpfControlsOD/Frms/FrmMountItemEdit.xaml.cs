@@ -114,7 +114,7 @@ namespace OpenPmsDental {
 				MountItems.Insert(MountItemCur);
 			}
 			else{
-				MountItems.Update(MountItemCur);
+				MountRegroup.UpdateMountItem(MountItemCur);//its image's AI findings go along
 			}
 			IsDialogOK=true;
 		}

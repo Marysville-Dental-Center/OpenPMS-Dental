@@ -37,7 +37,17 @@ namespace OpenPmsDentalBusiness {
 				g.DrawRectangle(penOutline,listMountItems[i].Xpos,listMountItems[i].Ypos,
 					listMountItems[i].Width,listMountItems[i].Height);//silver is 50% black
 			}
-			ImageHelper.DrawDrawings(g,0,listImageDraws);
+			for(int i=0;i<listImageDraws.Count;i++){
+				if(!MountRegroup.IsShownInMount(listImageDraws[i],listMountItems,listDocuments,out Rectangle? rectangleSlot)){
+					continue;
+				}
+				GraphicsState graphicsState=g.Save();
+				if(rectangleSlot!=null){
+					g.SetClip(rectangleSlot.Value,CombineMode.Intersect);
+				}
+				ImageHelper.DrawDrawings(g,0,new List<ImageDraw> { listImageDraws[i] });
+				g.Restore(graphicsState);
+			}
 		}
 
 		private static void DrawMountOne(Graphics g,Mount mount,Patient patient,MountItem mountItem,Bitmap bitmap,Document document){

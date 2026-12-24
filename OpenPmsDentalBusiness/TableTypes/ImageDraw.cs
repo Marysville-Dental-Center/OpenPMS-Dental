@@ -107,7 +107,7 @@ namespace OpenPmsDentalBusiness{
 				return new Point();
 			}
 			string[] strArray=DrawText.Split(';');
-			if(!Regex.IsMatch(strArray[0],@"^\d+\.?\d*,\d+\.?\d*$")){//"#.#,#.#"
+			if(!Regex.IsMatch(strArray[0],@"^-?\d+\.?\d*,-?\d+\.?\d*$")){//"#.#,#.#". Negative: outside the mount, an AI finding that the image's crop hides.
 				return new Point();
 			}
 			string[] xy=strArray[0].Split(',');

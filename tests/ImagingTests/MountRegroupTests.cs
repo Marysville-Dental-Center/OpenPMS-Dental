@@ -8,6 +8,7 @@ using System.Drawing;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalTests;
 
 namespace ImagingTests {
 	[TestClass]
@@ -95,11 +96,17 @@ namespace ImagingTests {
 			Assert.AreEqual(new DateTime(2026,11,2,9,0,0),MountRegroup.GetGroupDate(listDocuments));
 		}
 
+		private static PointF ToMount(PointF pointF,Document document,MountItem mountItem,Size size) {
+			Assert.IsTrue(MountRegroup.TryGetPlaceChange(document,null,document,mountItem,() => size,out Func<PointF,PointF> funcPoint));
+			return funcPoint(pointF);
+		}
+
 		[TestMethod]
 		public void Drawings_RoundTrip_ImageToSlotAndBack_WithinOnePixel() {
 			MountItem mountItem=new MountItem { Xpos=300,Ypos=40,Width=200,Height=300 };
 			Size sizeBitmap=new Size(800,600);//wider than the slot: scaled to its width, centred vertically
-			PointF pointFMount=MountRegroup.ImageToMount(new PointF(400,300),mountItem,sizeBitmap);
+			Document document=new Document();
+			PointF pointFMount=ToMount(new PointF(400,300),document,mountItem,sizeBitmap);
 			Assert.AreEqual(400,pointFMount.X,0.01,"The centre of the image is the centre of the slot.");
 			Assert.AreEqual(190,pointFMount.Y,0.01);
 			ImageDraw imageDraw=new ImageDraw { DrawType=ImageDrawType.Polygon,DocNum=5,MountNum=0,ImageAnnotVendor=EnumImageAnnotVendor.Pearl };
@@ -107,19 +114,87 @@ namespace ImagingTests {
 			ImageDraw imageDrawText=new ImageDraw { DrawType=ImageDrawType.Text,DocNum=5,MountNum=0,ImageAnnotVendor=EnumImageAnnotVendor.Pearl };
 			imageDrawText.SetLocAndText(new Point(120,240),"#3");
 			List<PointF> listBefore=imageDraw.GetPoints();
-			MountRegroup.TranslateDrawing(imageDraw,x => MountRegroup.ImageToMount(x,mountItem,sizeBitmap));
-			MountRegroup.TranslateDrawing(imageDrawText,x => MountRegroup.ImageToMount(x,mountItem,sizeBitmap));
+			Assert.IsTrue(MountRegroup.TryGetPlaceChange(document,null,document,mountItem,() => sizeBitmap,out Func<PointF,PointF> funcIn));
+			Assert.IsTrue(MountRegroup.TryGetPlaceChange(document,mountItem,document,null,() => sizeBitmap,out Func<PointF,PointF> funcOut));
+			MountRegroup.TranslateDrawing(imageDraw,funcIn);
+			MountRegroup.TranslateDrawing(imageDrawText,funcIn);
 			Assert.IsTrue(imageDraw.GetPoints().All(x => x.X>=300 && x.X<=500 && x.Y>=40 && x.Y<=340),"Inside the slot.");
-			MountRegroup.TranslateDrawing(imageDraw,x => MountRegroup.MountToImage(x,mountItem,sizeBitmap));
-			MountRegroup.TranslateDrawing(imageDrawText,x => MountRegroup.MountToImage(x,mountItem,sizeBitmap));
+			MountRegroup.TranslateDrawing(imageDraw,funcOut);
+			MountRegroup.TranslateDrawing(imageDrawText,funcOut);
 			List<PointF> listAfter=imageDraw.GetPoints();
 			for(int i=0;i<listBefore.Count;i++) {
-				Assert.AreEqual(listBefore[i].X,listAfter[i].X,4.1,"Within the 0.1 stored precision, scaled by 4.");
-				Assert.AreEqual(listBefore[i].Y,listAfter[i].Y,4.1);
+				Assert.AreEqual(listBefore[i].X,listAfter[i].X,0.5,"Within the 0.1 stored precision, scaled by 4.");
+				Assert.AreEqual(listBefore[i].Y,listAfter[i].Y,0.5);
 			}
 			Assert.AreEqual(120,imageDrawText.GetTextPoint().X,4);
 			Assert.AreEqual(240,imageDrawText.GetTextPoint().Y,4);
 			Assert.AreEqual("#3",imageDrawText.GetTextString());
+		}
+
+		///<summary>The function against the drawing itself, not against another formula: two marks of a picture that is not square, drawn by the program in a
+		///mount at every quarter turn and between them, flipped, cropped (with a crop of another shape than the slot, and with the numbers of a
+		///version before 21.4), and the same two points through the function, in, out, and from place to place.</summary>
+		[TestMethod]
+		public void PlaceChange_IsWhereTheProgramDrawsTheImage() {
+			Mount mount=new Mount { Width=460,Height=320,ColorBack=Color.Black,ColorTextBack=Color.Black };
+			List<MountItem> listMountItems=new List<MountItem> {
+				new MountItem { MountItemNum=1,ItemOrder=1,Xpos=20,Ypos=30,Width=200,Height=260,TextShowing="" },
+				new MountItem { MountItemNum=2,ItemOrder=2,Xpos=240,Ypos=50,Width=210,Height=150,TextShowing="" },
+			};
+			List<Document> listDocuments=new List<Document>();
+			foreach(float degrees in new float[] { 0,90,180,270,30,358 }) {
+				foreach(bool isFlipped in new[] { false,true }) {
+					listDocuments.Add(new Document { DocNum=5,DegreesRotated=degrees,IsFlipped=isFlipped });
+					listDocuments.Add(new Document { DocNum=5,DegreesRotated=degrees,IsFlipped=isFlipped,CropX=4,CropY=-2,CropW=90,CropH=88 });
+				}
+			}
+			List<(Document document,MountItem mountItem,PointF red,PointF blue)> listPlaces=new List<(Document,MountItem,PointF,PointF)>();
+			foreach(Document document in listDocuments) {
+				for(int i=0;i<2;i++) {
+					if(i==1 && document.CropW>0) {
+						continue;//its marks are not all within that slot
+					}
+					(PointF red,PointF blue)=FindingPicture.FindMarks(mount,listMountItems,Enumerable.Range(0,2).Select(x => x==i ? document : null).ToList(),5);
+					string message=document.DegreesRotated+" degrees, flipped "+document.IsFlipped+", crop "+document.CropW+", slot "+(i+1);
+					FindingPicture.AssertNear(red,ToMount(FindingPicture.PointRed,document,listMountItems[i],FindingPicture.SizeImage),1f,message);
+					FindingPicture.AssertNear(blue,ToMount(FindingPicture.PointBlue,document,listMountItems[i],FindingPicture.SizeImage),1f,message);
+					Assert.IsTrue(MountRegroup.TryGetPlaceChange(document,listMountItems[i],document,null,() => FindingPicture.SizeImage,out Func<PointF,PointF> funcOut));
+					FindingPicture.AssertNear(FindingPicture.PointRed,funcOut(red),1f,message+", out");
+					FindingPicture.AssertNear(FindingPicture.PointBlue,funcOut(blue),1f,message+", out");
+					listPlaces.Add((document,listMountItems[i],red,blue));
+				}
+			}
+			foreach(var placeFrom in listPlaces) {
+				foreach(var placeTo in listPlaces) {
+					Assert.IsTrue(MountRegroup.TryGetPlaceChange(placeFrom.document,placeFrom.mountItem,placeTo.document,placeTo.mountItem,() => FindingPicture.SizeImage,
+						out Func<PointF,PointF> funcPoint));
+					FindingPicture.AssertNear(placeTo.red,funcPoint(placeFrom.red),2f,"From place to place");
+					FindingPicture.AssertNear(placeTo.blue,funcPoint(placeFrom.blue),2f,"From place to place");
+				}
+			}
+			//A crop of before 21.4 is turned into today's by the display when it shows the image; the function must not depend on that.
+			Document documentCropOld=new Document { DocNum=5,DegreesRotated=90,IsCropOld=true,CropX=10,CropY=5,CropW=90,CropH=70 };
+			Document documentConverted=documentCropOld.Copy();
+			ImageHelper.ConvertCropIfNeeded(documentConverted,FindingPicture.SizeImage,doSave:false);
+			Assert.IsFalse(documentConverted.IsCropOld);
+			(PointF redOld,PointF blueOld)=FindingPicture.FindMarks(mount,listMountItems,new List<Document> { documentConverted,null },5);
+			FindingPicture.AssertNear(redOld,ToMount(FindingPicture.PointRed,documentCropOld,listMountItems[0],FindingPicture.SizeImage),1f,"Old crop");
+			FindingPicture.AssertNear(blueOld,ToMount(FindingPicture.PointBlue,documentCropOld,listMountItems[0],FindingPicture.SizeImage),1f,"Old crop");
+			Assert.IsTrue(documentCropOld.IsCropOld,"The document itself is not changed.");
+		}
+
+		[TestMethod]
+		public void PlaceChange_TheSizeIsAskedOnlyWhenItMatters_AndNeverGuessed() {
+			Document document=new Document { DegreesRotated=90 };
+			MountItem mountItem1=new MountItem { Xpos=10,Ypos=20,Width=100,Height=80 };
+			MountItem mountItem2=new MountItem { Xpos=210,Ypos=5,Width=100,Height=80 };
+			Assert.IsTrue(MountRegroup.TryGetPlaceChange(document,mountItem1,document.Copy(),mountItem2,() => throw new InvalidOperationException(),
+				out Func<PointF,PointF> funcPoint),"Two slots of one size.");
+			Assert.AreEqual(new PointF(201,-14),funcPoint(new PointF(1,1)));
+			Document documentTurned=new Document { DegreesRotated=180 };
+			Assert.IsFalse(MountRegroup.TryGetPlaceChange(document,mountItem1,documentTurned,mountItem1,() => Size.Empty,out funcPoint));
+			Assert.AreEqual(new PointF(1,1),funcPoint(new PointF(1,1)));
+			Assert.IsFalse(MountRegroup.TryGetPlaceChange(document,null,document,mountItem1,() => Size.Empty,out funcPoint));
 		}
 
 		[TestMethod]

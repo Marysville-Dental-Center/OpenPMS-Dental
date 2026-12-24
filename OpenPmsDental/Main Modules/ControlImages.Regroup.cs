@@ -62,9 +62,10 @@ namespace OpenPmsDental{
 			return MountRegroup.GetSlotLabel(mountItemGuide?.GuideLabel,teeth,mountItem.ItemOrder);
 		}
 
-		///<summary>An image's size in pixels, read from its file, for its AI drawings and a grid's slots. 1 x 1 when it cannot be read.</summary>
-		private Size GetImageSize(Document document,bool isRotated){
-			return ImageStore.GetImageSize(document,_patFolder,isRotated);
+		///<summary>An image's own size in pixels, not turned, read from its file, for its AI drawings and a grid's slots. Size.Empty when it cannot be read.
+		///</summary>
+		private Size GetImageSize(Document document){
+			return ImageStore.GetImageSize(document,_patFolder);
 		}
 
 		private void SaveAsSingleFromSlot(ControlImageDisplay controlImageDisplay,int idx){
@@ -80,7 +81,7 @@ namespace OpenPmsDental{
 			Bitmap? bitmap=controlImageDisplay.GetBitmapShowing(idx);
 			Size sizeShown=bitmap==null ? Size.Empty : bitmap.Size;
 			SaveAsSingle(document,listMountItems[idx],controlImageDisplay.GetMountShowing().MountNum,
-				x => sizeShown.IsEmpty ? GetImageSize(x,isRotated:false) : sizeShown);
+				x => sizeShown.IsEmpty ? GetImageSize(x) : sizeShown);
 		}
 
 		private void unmountedBar_SingleImage(object? sender,WpfControls.UI.UnmountedObj e){
@@ -88,7 +89,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			Size sizeShown=e.BitmapImage_==null ? Size.Empty : new Size(e.BitmapImage_.PixelWidth,e.BitmapImage_.PixelHeight);
-			SaveAsSingle(e.Document_,e.MountItem_,e.MountItem_.MountNum,x => sizeShown.IsEmpty ? GetImageSize(x,isRotated:false) : sizeShown);
+			SaveAsSingle(e.Document_,e.MountItem_,e.MountItem_.MountNum,x => sizeShown.IsEmpty ? GetImageSize(x) : sizeShown);
 		}
 
 		///<summary>Save as Single Image (5.1): after the question, the image leaves its mount and is selected in the image list.</summary>
@@ -135,7 +136,7 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,question)){
 				return;
 			}
-			MountRegroup.SplitResult splitResult=MountRegroup.ApplySplit(mount,listDocuments,GetSlotLabel,x => GetImageSize(x,isRotated:false));
+			MountRegroup.SplitResult splitResult=MountRegroup.ApplySplit(mount,listDocuments,GetSlotLabel,x => GetImageSize(x));
 			FillImageSelector(keepSelection:false);
 			if(splitResult.Error!=""){
 				MsgBox.Show(this,splitResult.Error);
@@ -170,7 +171,7 @@ namespace OpenPmsDental{
 			Dictionary<long,Size> dictSizes=new Dictionary<long,Size>();
 			Func<Document,Size> funcSize=x => {
 				if(!dictSizes.TryGetValue(x.DocNum,out Size size)){
-					size=GetImageSize(x,isRotated:true);
+					size=GetImageSize(x);
 					dictSizes[x.DocNum]=size;
 				}
 				return size;

@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using ImagingCapture.Save;
 using ImagingCapture.Session;
@@ -37,11 +38,13 @@ namespace ImagingCapture.Tests {
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
 			Assert.IsTrue(Controller.CanExecute(CaptureSessionAction.Retake));
 			Assert.IsTrue(_harness.Execute(CaptureSessionAction.Retake));
-			//The rejected document went to a new unmounted item of the mount (ItemOrder -1, 100x100), labelled "Retake: <slot>".
+			//The rejected document went to a new unmounted item of the mount (ItemOrder -1, at the slot's own place and size, so that the image's AI
+			//findings, which are in the mount's coordinates, stay right), labelled "Retake: <slot>".
 			MountItem mountItemUnmounted=_harness.RadiographStore.ListMountItemsInserted.Single();
 			Assert.AreEqual(MountPlacement.ItemOrderUnmounted,mountItemUnmounted.ItemOrder);
-			Assert.AreEqual(100,mountItemUnmounted.Width);
-			Assert.AreEqual(100,mountItemUnmounted.Height);
+			MountItem mountItemSlot=Controller.MountSlots.ListMountItems.Single(x => x.ItemOrder==1);
+			Assert.AreEqual(new Rectangle(mountItemSlot.Xpos,mountItemSlot.Ypos,mountItemSlot.Width,mountItemSlot.Height),
+				new Rectangle(mountItemUnmounted.Xpos,mountItemUnmounted.Ypos,mountItemUnmounted.Width,mountItemUnmounted.Height));
 			Assert.AreEqual(7,mountItemUnmounted.MountNum);
 			Assert.AreEqual("",mountItemUnmounted.TextShowing);
 			Document documentRetaken=_harness.RadiographStore.ListDocumentsUpdated.Last();

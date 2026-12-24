@@ -54,6 +54,23 @@ namespace ImagingTests {
 			StringAssert.Contains(regroup,"Security.IsAuthorized(EnumPermType.ImageCreate)","Group makes a mount.");
 		}
 
+		///<summary>The windows that move or resize a slot, and Size, save through what moves the image's AI findings along; there is one formula for it.
+		///The other ways an image moves are tested on the display and the sessions themselves (MountFindingsMoveDbTests of BPROCTests, PhotoSessionDbTests).
+		///</summary>
+		[TestMethod]
+		public void Layout_AndSize_TakeTheFindingsAlong() {
+			string layout=Read("WpfControlsOD","Frms","FrmMountLayoutEdit.xaml.cs");
+			foreach(string change in new[] { "Xpos--;","Xpos++;","Ypos--;","Ypos++;","//save any movement; its image's AI findings go along" }) {
+				int idx=layout.IndexOf(change);
+				Assert.IsTrue(idx>0,change);
+				StringAssert.StartsWith(layout.Substring(layout.IndexOf('\n',idx)+1).TrimStart(),"MountRegroup.UpdateMountItem(",change);
+			}
+			StringAssert.Contains(Read("WpfControlsOD","Frms","FrmMountItemEdit.xaml.cs"),"MountRegroup.UpdateMountItem(MountItemCur);");
+			string display=Read("OpenPmsDental","User Controls","ControlImageDisplay.cs");
+			int idxSize=display.IndexOf("if(frmDocumentSizeMount.IsDialogOK){");
+			StringAssert.StartsWith(display.Substring(display.IndexOf('\n',idxSize)+1).TrimStart(),"MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);");
+		}
+
 		///<summary>IMG-VIEW2: while a mount shows, pressing a single image in the list waits (a click selects it on release, a drag keeps the mount
 		///showing); the module outlines the slot under the pointer and drops through MountRegroup.ApplyDrop after both images' permissions.</summary>
 		[TestMethod]

@@ -71,6 +71,13 @@ Examples:
 		public Document Document_;
 		///<summary>Only used for a mount. We need this to determine the offset for each bitmap in the mount. Since we will get back drawings for an individual bitmap, we need to shift them all. We store drawings for a mount all relative to the mount origin, kind of like a big giant bitmap.</summary>
 		public MountItem MountItem_;
+		///<summary>The document as it was when Bitmap_ was made of it, and the size of its image in pixels (Bitmap_ can be cropped and turned). The answer comes up
+		///to ten minutes later, when the image may be elsewhere or show otherwise. Document_ itself is shared with the display, which changes it.</summary>
+		private Document _documentSent;
+		private Size _sizeImageSent;
+		///<summary>From a point of Bitmap_ to where the image is now, and the mount it is in now (0 for a single image).</summary>
+		private Func<PointF,PointF> _funcToPlaceNow;
+		private long _mountNumNow;
 		///<summary>PearlRequest used in polling.</summary>
 		private PearlRequest _pearlRequest;
 		///<summary>Used to track which user's machine sent the request so alerts can be displayed to a specific user.</summary>
@@ -117,6 +124,8 @@ Examples:
 			}
 			pearl.MountItem_=mountItem;
 			pearl.Document_=document;
+			pearl._documentSent=document.Copy();
+			pearl._sizeImageSent=bitmap.Size;
 			PearlRequest pearlRequest=PearlRequests.GetOneByDocNum(pearl.Document_.DocNum);
 			if(!PearlRequests.CanSendToPearl(pearlRequest)) {//V-PEARL1: sent again only after a failed upload, a timeout or a processing failure.
 				return null;
@@ -383,31 +392,42 @@ Examples:
 				//We got a result, and it is complete/ok.
 				_pearlRequest.RequestStatus=PearlRequests.GetCompletedStatus(result);//V-PEARL1: NoResults when Pearl found nothing to draw.
 				PearlRequests.Update(_pearlRequest);
-				ProcessResultsForOneImage(result,Document_.DocNum,MountItem_,Bitmap_);
+				ProcessResultsForOneImage(result);
 				return true;
 			}
 			//May still be processing and we don't have a valid result yet. Try again.
 			return false;
 		}
 
-		/// <summary>Either DocNum or MountNum must be specified.</summary>
-		public void ProcessResultsForOneImage(OpenPmsDentalBusiness.Pearl.Result result,long docNum,MountItem mountItem,Bitmap bitmap){
-			Point pointMountPos=new Point(0,0);
-			long mountNum=0;
-			int width=bitmap.Width;
-			int height=bitmap.Height;
-			float scale=1f;
-			if(mountItem!=null) {
-				scale=ImageDraws.CalcBitmapScaleToFitMountItem(bitmap.Width,bitmap.Height,mountItem.Width,mountItem.Height);
-				Point pointPadding=ImageDraws.CalcBitmapPaddingToFitMountItem(bitmap.Width,bitmap.Height,mountItem.Width,mountItem.Height,scale);
-				//Add padding to line annotations up with centered image in mount item.
-				pointMountPos.X=mountItem.Xpos+pointPadding.X;
-				pointMountPos.Y=mountItem.Ypos+pointPadding.Y;
-				width=(int)(width*scale);
-				height=(int)(height*scale);
-				mountNum=mountItem.MountNum;
+		///<summary>Finds where the image is now, for InsertDrawing. False when it was deleted meanwhile, or its place cannot be told: nothing is drawn.</summary>
+		private bool SetPlaceNow() {
+			Document documentNow=Documents.GetByNum(Document_.DocNum,doReturnNullIfNotFound:true);
+			if(documentNow==null) {
+				return false;
 			}
+			MountItem mountItemNow=documentNow.MountItemNum==0 ? null : MountItems.GetOne(documentNow.MountItemNum);
+			_mountNumNow=mountItemNow?.MountNum??0;
+			//A single image was sent as it is. One in a mount was sent cropped and turned: as it shows in a mount item of exactly that picture's size.
+			MountItem mountItemSent=MountItem_==null ? null : new MountItem { Width=Bitmap_.Width,Height=Bitmap_.Height };
+			return MountRegroup.TryGetPlaceChange(_documentSent,mountItemSent,documentNow,mountItemNow,() => _sizeImageSent,out _funcToPlaceNow);
+		}
+
+		///<summary>Inserts a drawing whose points are in Bitmap_, where the image is now.</summary>
+		private void InsertDrawing(ImageDraw imageDraw) {
+			MountRegroup.TranslateDrawing(imageDraw,_funcToPlaceNow);
+			imageDraw.MountNum=_mountNumNow;
+			ImageDraws.Insert(imageDraw);
+		}
+
+		///<summary>Draws Pearl's answer on the image, wherever it is now.</summary>
+		private void ProcessResultsForOneImage(OpenPmsDentalBusiness.Pearl.Result result){
+			long docNum=Document_.DocNum;
+			int width=Bitmap_.Width;
+			int height=Bitmap_.Height;
 			if(result.annotations.IsNullOrEmpty() && result.toothParts.IsNullOrEmpty()) {
+				return;
+			}
+			if(!SetPlaceNow()) {
 				return;
 			}
 			List<Annotation> listAnnotations=result.annotations.ToList();
@@ -416,7 +436,6 @@ Examples:
 			for(int i=0;i<listAnnotations.Count;i++) {
 				ImageDraw imageDraw=new ImageDraw();
 				imageDraw.DocNum=docNum;
-				imageDraw.MountNum=mountNum;
 				imageDraw.ColorDraw=PearlColorToSystemColor(listAnnotations[i]?.stroke_color);
 				imageDraw.ImageAnnotVendor=EnumImageAnnotVendor.Pearl;
 				imageDraw.PearlLayer=CategoryToODCategory(listAnnotations[i].category_id);
@@ -431,7 +450,7 @@ Examples:
 					//Process polygon
 					for(int j=0;j<listAnnotations[i].polygon.Count();j++) {
 						//Polygon points are a relative coordinate system (0-1)
-						PointF pointF=PearlCoordsToImageCoords(listAnnotations[i].polygon[j],pointMountPos,width,height);
+						PointF pointF=PearlCoordsToImageCoords(listAnnotations[i].polygon[j],Point.Empty,width,height);
 						listPointFsAnnotation.Add(pointF);
 					}
 					imageDraw.DrawType=ImageDrawType.Polygon;
@@ -447,8 +466,6 @@ Examples:
 					pointFLine2.X=(float)listAnnotations[i].line_segment.x2;
 					pointFLine2.Y=(float)listAnnotations[i].line_segment.y2;
 					listPointFsAnnotation.Add(pointFLine2);
-					listPointFsAnnotation=ScalePointsToMountItem(listPointFsAnnotation,scale);
-					listPointFsAnnotation=TranslatePointsToMountItem(listPointFsAnnotation,pointMountPos);
 					imageDraw.DrawType=ImageDrawType.Line;
 					//Process text
 					ImageDraw imageDrawText=imageDraw.Copy();
@@ -457,11 +474,9 @@ Examples:
 					pointFText.X=(int)listAnnotations[i].text.x;//Text point is given in pixels.
 					pointFText.Y=(int)listAnnotations[i].text.y;
 					List<PointF> listPointFsText=new List<PointF>() { pointFText };
-					listPointFsText=ScalePointsToMountItem(listPointFsText,scale);
-					listPointFsText=TranslatePointsToMountItem(listPointFsText,pointMountPos);
 					Point pointText=Point.Round(listPointFsText[0]);
 					imageDrawText.SetLocAndText(pointText,listAnnotations[i].text.text);
-					ImageDraws.Insert(imageDrawText);
+					InsertDrawing(imageDrawText);
 				}
 				else {
 					if(imageDraw.PearlLayer==EnumCategoryOD.Measurements) {
@@ -480,31 +495,28 @@ Examples:
 					listPointFs.Add(new PointF() { X=contourX,							Y=contourY+contourHeight });
 					listPointFs.Add(new PointF() { X=contourX,							Y=contourY });
 					listPointFsAnnotation.AddRange(listPointFs);
-					listPointFsAnnotation=ScalePointsToMountItem(listPointFsAnnotation,scale);
-					listPointFsAnnotation=TranslatePointsToMountItem(listPointFsAnnotation,pointMountPos);
 					imageDraw.DrawType=ImageDrawType.Line;
 					imageDraw.Details=imageDraw.PearlLayer.ToString();
 				}
 				imageDraw.SetDrawingSegment(listPointFsAnnotation);
-				ImageDraws.Insert(imageDraw);
+				InsertDrawing(imageDraw);
 			}
 			//Loop through tooth parts, create ImageDraw for each
 			for(int i=0;i<listToothParts.Count;i++) {
 				List<PointF> listPointFsToothPart=new List<PointF>();
 				for(int j=0;j<listToothParts[i].polygon.Count();j++) {
-					PointF pointF=PearlCoordsToImageCoords(listToothParts[i].polygon[j],pointMountPos,width,height);
+					PointF pointF=PearlCoordsToImageCoords(listToothParts[i].polygon[j],Point.Empty,width,height);
 					listPointFsToothPart.Add(pointF);
 				}
 				//Create ImageDraw
 				ImageDraw imageDraw=new ImageDraw();
 				imageDraw.DocNum=docNum;
-				imageDraw.MountNum=mountNum;
 				imageDraw.ColorDraw=PearlColorToSystemColor(listToothParts[i]?.color?.fill_color);//toothpart.color can be null
 				imageDraw.DrawType=ImageDrawType.Polygon;
 				imageDraw.SetDrawingSegment(listPointFsToothPart); 
 				imageDraw.ImageAnnotVendor=EnumImageAnnotVendor.Pearl;
 				imageDraw.PearlLayer=ConditionToODCategory(listToothParts[i].condition_id);
-				ImageDraws.Insert(imageDraw);
+				InsertDrawing(imageDraw);
 			}
 		}
 
@@ -535,30 +547,6 @@ Examples:
 			pointF.X+=pointMountPos.X;
 			pointF.Y+=pointMountPos.Y;
 			return pointF;
-		}
-
-		///<summary>For text + line and contour boxes, Pearl uses pixels as coordinates relative to the original image. If the image was in a mount with different pixel size, we need to scale the pixels accordingly.</summary>
-		private static List<PointF> ScalePointsToMountItem(List<PointF> listPointFs,float scale) {
-			List<PointF> listPointFsScaled=new List<PointF>();
-			for(int i=0;i<listPointFs.Count;i++) {
-				PointF pointFScaled=new PointF();
-				pointFScaled.X=listPointFs[i].X * scale;
-				pointFScaled.Y=listPointFs[i].Y * scale;
-				listPointFsScaled.Add(pointFScaled);
-			}
-			return listPointFsScaled;
-		}
-
-		///<summary>Translates a list of points to a position. Used to place points over the correct location in a mount.</summary>
-		private static List<PointF> TranslatePointsToMountItem(List<PointF> listPointFs,PointF pointFMountItem) {
-			List<PointF> listPointFsTranslated=new List<PointF>();
-			for(int i=0;i<listPointFs.Count;i++) {
-				PointF pointF=new PointF();
-				pointF.X=listPointFs[i].X+pointFMountItem.X;
-				pointF.Y=listPointFs[i].Y+pointFMountItem.Y;
-				listPointFsTranslated.Add(pointF);
-			}
-			return listPointFsTranslated;
 		}
 
 		///<summary>Converts a hex string with the format #RRGGBBAA or #RRGGBB into a System.Drawing.Color. Returns Color.Empty if colorStr can't be converted to a Color.</summary>

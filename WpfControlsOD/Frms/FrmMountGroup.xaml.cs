@@ -33,7 +33,7 @@ namespace OpenPmsDental {
 		private bool _isLoading;
 
 		///<summary>listDocuments: the selected single images, as read now. funcThumbnail: a small picture of each (null when none);
-		///funcSize: each image's size in pixels after its rotation. hasDrawings: when any has drawings of its own, which stay on the image.</summary>
+		///funcSize: each image's own size in pixels, not turned. hasDrawings: when any has drawings of its own, which stay on the image.</summary>
 		public FrmMountGroup(long patNum,List<Document> listDocuments,Func<Document,System.Drawing.Bitmap?> funcThumbnail,
 			Func<Document,System.Drawing.Size> funcSize,bool hasDrawings)
 		{
@@ -79,8 +79,9 @@ namespace OpenPmsDental {
 		private List<MountItem> GetSlots(out System.Drawing.Size sizeMount) {
 			MountDef? mountDef=GetMountDef();
 			if(mountDef==null) {
-				List<System.Drawing.Size> listSizes=_listBySlot.Count==_listDocuments.Count && _listBySlot.All(x => x!=null)
-					? _listBySlot.Select(x => _funcSize(x!)).ToList() : _listDocuments.Select(_funcSize).ToList();
+				List<Document> listDocuments=_listBySlot.Count==_listDocuments.Count && _listBySlot.All(x => x!=null)
+					? _listBySlot.Select(x => x!).ToList() : _listDocuments;
+				List<System.Drawing.Size> listSizes=listDocuments.Select(x => MountRegroup.GetRotatedSize(_funcSize(x),x.DegreesRotated)).ToList();
 				return MountRegroup.PlanGridItems(listSizes,GetColumns(),out sizeMount);
 			}
 			sizeMount=new System.Drawing.Size(mountDef.Width,mountDef.Height);

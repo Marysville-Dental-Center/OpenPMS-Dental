@@ -88,7 +88,7 @@ namespace OpenPmsDental{
 				DocumentInSlotSeen=documentInSlot,
 				FuncSizeBitmap=x => {
 					if(!dictSizes.TryGetValue(x.DocNum,out Size size)){
-						size=GetImageSize(x,isRotated:true);
+						size=GetImageSize(x);
 						dictSizes[x.DocNum]=size;
 					}
 					return size;

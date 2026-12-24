@@ -2,7 +2,7 @@
 
 Four bugs of the program, found while the OpenPMS API's operations for the same tools were built, and two more found with them. All are Open Dental's own and are fixed in the program; the exact rules for the API are
 in section 9 of the areas' documents: [tasks and commlogs](../specs/api-tasks-commlog.md#9-bugs-found) 48 to 51, [procedures](../specs/api-procedures.md#9-bugs-found) 35,
-[images and forms](../specs/api-images-forms.md#9-bugs-found) 39 and 40. No fork step, no layout change.
+[images and forms](../specs/api-images-forms.md#9-bugs-found) 47 and 48. No fork step, no layout change.
 
 | Bug | What changed | Files | Test |
 |---|---|---|---|

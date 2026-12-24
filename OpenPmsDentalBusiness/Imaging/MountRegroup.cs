@@ -11,6 +11,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using CodeBase;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>FB-2b-2: the plans and writes of Save as Single Image, Split into Single Images and Group into Mount.</summary>
@@ -65,30 +66,106 @@ namespace OpenPmsDentalBusiness {
 		#endregion Eligibility and labels
 
 		#region Drawings
-		///<summary>A point of the image's own pixels as it shows in the mount item: scaled to fit and centred, as Pearl places it
-		///(ImageDraws.CalcBitmapScaleToFitMountItem and CalcBitmapPaddingToFitMountItem).</summary>
-		public static PointF ImageToMount(PointF pointF,MountItem mountItem,Size sizeBitmap) {
-			float scale=ImageDraws.CalcBitmapScaleToFitMountItem(sizeBitmap.Width,sizeBitmap.Height,mountItem.Width,mountItem.Height);
-			Point pointPadding=ImageDraws.CalcBitmapPaddingToFitMountItem(sizeBitmap.Width,sizeBitmap.Height,mountItem.Width,mountItem.Height,scale);
-			return new PointF(pointF.X*scale+mountItem.Xpos+pointPadding.X,pointF.Y*scale+mountItem.Ypos+pointPadding.Y);
-		}
+		///<summary>The MountNum of an AI finding that could not go along with its image, because the image's size in pixels could not be read: it is in no
+		///mount and not among the image's own drawings, so nothing shows it, rather than over a wrong place. It is kept until the image's annotations
+		///are deleted; the image can then be sent again.</summary>
+		public const long MountNumNotPlaced=-1;
 
-		///<summary>The inverse of ImageToMount: a point in the mount back in the image's own pixels.</summary>
-		public static PointF MountToImage(PointF pointF,MountItem mountItem,Size sizeBitmap) {
-			float scale=ImageDraws.CalcBitmapScaleToFitMountItem(sizeBitmap.Width,sizeBitmap.Height,mountItem.Width,mountItem.Height);
-			Point pointPadding=ImageDraws.CalcBitmapPaddingToFitMountItem(sizeBitmap.Width,sizeBitmap.Height,mountItem.Width,mountItem.Height,scale);
-			if(scale<=0) {
-				scale=1;
+		///<summary>The one rule for where a point of an image goes when the image does: from its old place to its new one. A place is the mount item
+		///with the document's crop, rotation and flip as the image shows there, or, with a null mount item, the image itself (its own pixels, before
+		///crop, flip and rotation, which is what the drawings of a single image are in). It is the way ControlImageDisplay.DrawMountOne and MountHelper
+		///draw the image. funcSizeImage gives the image's own size in pixels, never turned; it is asked only when it matters. False when it is
+		///not known (or a mount item has no size): the new place cannot be told.</summary>
+		public static bool TryGetPlaceChange(Document documentFrom,MountItem? mountItemFrom,Document documentTo,MountItem? mountItemTo,Func<Size> funcSizeImage,
+			out Func<PointF,PointF> funcPoint)
+		{
+			funcPoint=x => x;
+			if(mountItemFrom==null && mountItemTo==null) {
+				return true;
 			}
-			return new PointF((pointF.X-mountItem.Xpos-pointPadding.X)/scale,(pointF.Y-mountItem.Ypos-pointPadding.Y)/scale);
+			if(mountItemFrom!=null && mountItemTo!=null && mountItemFrom.Width==mountItemTo.Width && mountItemFrom.Height==mountItemTo.Height
+				&& IsShownAlike(documentFrom,documentTo))
+			{
+				int xMove=mountItemTo.Xpos-mountItemFrom.Xpos;
+				int yMove=mountItemTo.Ypos-mountItemFrom.Ypos;
+				if(xMove!=0 || yMove!=0) {
+					funcPoint=x => new PointF(x.X+xMove,x.Y+yMove);
+				}
+				return true;
+			}
+			Size sizeImage=funcSizeImage();
+			if(sizeImage.Width<1 || sizeImage.Height<1 || (mountItemFrom!=null && (mountItemFrom.Width<1 || mountItemFrom.Height<1))
+				|| (mountItemTo!=null && (mountItemTo.Width<1 || mountItemTo.Height<1)))
+			{
+				return false;
+			}
+			Document documentFromNow=WithCropConverted(documentFrom,sizeImage);
+			Document documentToNow=WithCropConverted(documentTo,sizeImage);
+			funcPoint=x => {
+				PointF pointImage=mountItemFrom==null ? x : MountToImage(x,documentFromNow,mountItemFrom,sizeImage);
+				return mountItemTo==null ? pointImage : ImageToMount(pointImage,documentToNow,mountItemTo,sizeImage);
+			};
+			return true;
 		}
 
-		///<summary>Moves a drawing's points (or a text's location) through the function, in place. Text at a negative place goes to 0, as
-		///Remount does.</summary>
+		///<summary>True when both have the same crop, rotation and flip.</summary>
+		private static bool IsShownAlike(Document document1,Document document2) {
+			return document1.CropX==document2.CropX && document1.CropY==document2.CropY && document1.CropW==document2.CropW && document1.CropH==document2.CropH
+				&& document1.IsCropOld==document2.IsCropOld && document1.DegreesRotated==document2.DegreesRotated && document1.IsFlipped==document2.IsFlipped;
+		}
+
+		///<summary>The document, or a copy with the crop of a version before 21.4 in today's numbers, as the display converts it.</summary>
+		private static Document WithCropConverted(Document document,Size sizeImage) {
+			if(!document.IsCropOld) {
+				return document;
+			}
+			Document documentConverted=document.Copy();
+			ImageHelper.ConvertCropIfNeeded(documentConverted,sizeImage,doSave:false);
+			return documentConverted;
+		}
+
+		///<summary>How large the image shows in the mount item: the width of its crop fills the item, or without a crop all of it, turned, fits.</summary>
+		private static double GetScaleInMount(Document document,MountItem mountItem,Size sizeImage) {
+			if(document.CropW>0 && document.CropH>0) {
+				return (double)mountItem.Width/document.CropW;
+			}
+			return (double)mountItem.Width/ImageHelper.CalcSizeFit(sizeImage.Width,sizeImage.Height,document.DegreesRotated,new Size(mountItem.Width,mountItem.Height)).Width;
+		}
+
+		///<summary>A point of the image's own pixels as it shows in the mount: from the image's middle flipped, turned clockwise, moved by the crop (whose
+		///Y counts up), scaled, and put in the item's middle. Can be outside the item: what a crop hides.</summary>
+		private static PointF ImageToMount(PointF pointF,Document document,MountItem mountItem,Size sizeImage) {
+			double scale=GetScaleInMount(document,mountItem,sizeImage);
+			double radians=document.DegreesRotated*Math.PI/180;
+			double x=pointF.X-sizeImage.Width/2d;
+			double y=pointF.Y-sizeImage.Height/2d;
+			if(document.IsFlipped) {
+				x=-x;
+			}
+			double xTurned=x*Math.Cos(radians)-y*Math.Sin(radians)-document.CropX;
+			double yTurned=x*Math.Sin(radians)+y*Math.Cos(radians)+document.CropY;
+			return new PointF((float)(xTurned*scale+mountItem.Xpos+mountItem.Width/2d),(float)(yTurned*scale+mountItem.Ypos+mountItem.Height/2d));
+		}
+
+		///<summary>The inverse of ImageToMount.</summary>
+		private static PointF MountToImage(PointF pointF,Document document,MountItem mountItem,Size sizeImage) {
+			double scale=GetScaleInMount(document,mountItem,sizeImage);
+			double radians=document.DegreesRotated*Math.PI/180;
+			double xTurned=(pointF.X-mountItem.Xpos-mountItem.Width/2d)/scale+document.CropX;
+			double yTurned=(pointF.Y-mountItem.Ypos-mountItem.Height/2d)/scale-document.CropY;
+			double x=xTurned*Math.Cos(radians)+yTurned*Math.Sin(radians);
+			double y=-xTurned*Math.Sin(radians)+yTurned*Math.Cos(radians);
+			if(document.IsFlipped) {
+				x=-x;
+			}
+			return new PointF((float)(x+sizeImage.Width/2d),(float)(y+sizeImage.Height/2d));
+		}
+
+		///<summary>Moves a drawing's points (or a text's location) through the function, in place. A place outside the picture stays one, negative too:
+		///it is what a crop hides, and comes back when the image does.</summary>
 		public static void TranslateDrawing(ImageDraw imageDraw,Func<PointF,PointF> funcPoint) {
 			if(imageDraw.DrawType==ImageDrawType.Text) {
-				PointF pointF=funcPoint(imageDraw.GetTextPoint());
-				imageDraw.SetLoc(new Point((int)Math.Round(Math.Max(0,pointF.X)),(int)Math.Round(Math.Max(0,pointF.Y))));
+				imageDraw.SetLoc(Point.Round(funcPoint(imageDraw.GetTextPoint())));
 				return;
 			}
 			if(imageDraw.DrawType==ImageDrawType.ScaleValue) {
@@ -99,6 +176,95 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			imageDraw.SetDrawingSegment(listPointFs.Select(funcPoint).ToList());
+		}
+
+		///<summary>The AI findings of an image as they must be stored when the image goes from one place to another (TryGetPlaceChange; a null mount item:
+		///the single image). Copies, and only those that change. listImageDraws: the drawings of the document (RefreshForDoc). When the image's size is
+		///needed and not known no place is guessed: a finding in the image's own pixels keeps them and MountNum 0, so it does not show in the mount and
+		///is right when the image comes out; one in a mount gets MountNumNotPlaced. The log says so.</summary>
+		private static List<ImageDraw> PlanAiDrawings(List<ImageDraw> listImageDraws,Document documentFrom,MountItem? mountItemFrom,Document documentTo,MountItem? mountItemTo,
+			Func<Document,Size> funcSizeBitmap)
+		{
+			List<ImageDraw> listMoved=listImageDraws.Where(x => mountItemFrom==null ? x.DocNum==documentFrom.DocNum && x.MountNum==0 && IsAiDrawing(x)
+				: IsImageDrawInMount(x,documentFrom.DocNum,mountItemFrom.MountNum)).Select(x => x.Copy()).ToList();
+			if(listMoved.Count==0) {
+				return listMoved;
+			}
+			long mountNumTo=mountItemTo?.MountNum??0;
+			if(!TryGetPlaceChange(documentFrom,mountItemFrom,documentTo,mountItemTo,() => funcSizeBitmap(documentFrom),out Func<PointF,PointF> funcPoint)) {
+				Logger.WriteLine("The "+listMoved.Count.ToString(CultureInfo.InvariantCulture)+" AI findings of DocNum "+documentFrom.DocNum.ToString(CultureInfo.InvariantCulture)
+					+" could not go along with the image, whose size could not be read. "
+					+(mountItemFrom==null ? "They stay on the image itself and do not show in the mount." : "They are kept and no longer shown."),"MountRegroup");
+				if(mountItemFrom==null) {
+					return new List<ImageDraw>();
+				}
+				listMoved.ForEach(x => x.MountNum=MountNumNotPlaced);
+				return listMoved;
+			}
+			foreach(ImageDraw imageDraw in listMoved) {
+				TranslateDrawing(imageDraw,funcPoint);
+				imageDraw.MountNum=mountNumTo;
+			}
+			return listMoved.Where(x => listImageDraws.Any(y => y.ImageDrawNum==x.ImageDrawNum
+				&& (y.MountNum!=x.MountNum || y.DrawingSegment!=x.DrawingSegment || y.DrawText!=x.DrawText))).ToList();
+		}
+
+		///<summary>The AI findings of an image follow it to another place, whatever moved it: a drag, a swap, Adjust, a turn or flip, a new crop, a slot
+		///that was moved or resized, into a mount (mountItemFrom null) or out of one (mountItemTo null). documentFrom and documentTo: the document as
+		///it was and as it is. funcSizeBitmap: the image's own size in pixels, never turned; Size.Empty when it cannot be read (PlanAiDrawings).
+		///</summary>
+		public static void MoveAiDrawings(Document documentFrom,MountItem? mountItemFrom,Document documentTo,MountItem? mountItemTo,Func<Document,Size> funcSizeBitmap) {
+			foreach(ImageDraw imageDraw in PlanAiDrawings(ImageDraws.RefreshForDoc(documentFrom.DocNum),documentFrom,mountItemFrom,documentTo,mountItemTo,funcSizeBitmap)) {
+				ImageDraws.Update(imageDraw);
+			}
+		}
+
+		///<summary>For a capture session's store, after it saved an image: when it was turned, flipped or cropped anew in its mount item, its AI findings
+		///follow. The size is read from the file. A failure is logged and not thrown: the image itself is saved.</summary>
+		public static void MoveAiDrawingsAfterTurn(Document documentOld,Document document) {
+			if(document.MountItemNum==0 || document.MountItemNum!=documentOld.MountItemNum || IsShownAlike(documentOld,document)) {
+				return;
+			}
+			try {
+				MountItem? mountItem=MountItems.GetOne(document.MountItemNum);
+				if(mountItem!=null) {
+					MoveAiDrawings(documentOld,mountItem,document,mountItem,x => ImageStore.GetImageSize(x));
+				}
+			}
+			catch(Exception ex) {
+				Logger.WriteLine("The AI findings of DocNum "+document.DocNum.ToString(CultureInfo.InvariantCulture)+" were not turned with the image: "+ex.GetType().Name,"MountRegroup");
+			}
+		}
+
+		///<summary>MountItems.Update for a slot that may have been moved or resized (the Layout window): the AI findings of its image follow.</summary>
+		public static void UpdateMountItem(MountItem mountItem) {
+			MountItem? mountItemOld=MountItems.GetOne(mountItem.MountItemNum);
+			MountItems.Update(mountItem);
+			if(mountItemOld==null || (mountItemOld.Xpos==mountItem.Xpos && mountItemOld.Ypos==mountItem.Ypos && mountItemOld.Width==mountItem.Width
+				&& mountItemOld.Height==mountItem.Height))
+			{
+				return;
+			}
+			Document? document=Documents.GetDocumentForMountItem(mountItem.MountItemNum);
+			if(document!=null) {
+				MoveAiDrawings(document,mountItemOld,document,mountItem,x => ImageStore.GetImageSize(x));
+			}
+		}
+
+		///<summary>Whether a drawing of a mount shows, and where: the mount's own everywhere (rectangleSlot null); an image's findings only while the image is
+		///in a slot, and only within the slot, as the image itself. listDocuments: the documents of listMountItems, in the same order.</summary>
+		public static bool IsShownInMount(ImageDraw imageDraw,IReadOnlyList<MountItem> listMountItems,IReadOnlyList<Document?> listDocuments,out Rectangle? rectangleSlot) {
+			rectangleSlot=null;
+			if(imageDraw.DocNum==0) {
+				return true;
+			}
+			for(int i=0;i<listMountItems.Count && i<listDocuments.Count;i++) {
+				if(listDocuments[i]?.DocNum==imageDraw.DocNum && listMountItems[i].ItemOrder>0) {
+					rectangleSlot=new Rectangle(listMountItems[i].Xpos,listMountItems[i].Ypos,listMountItems[i].Width,listMountItems[i].Height);
+					return true;
+				}
+			}
+			return false;
 		}
 
 		///<summary>True for a drawing of this image that lives in the mount's coordinates (an AI vendor's, with both DocNum and MountNum). The
@@ -115,13 +281,13 @@ namespace OpenPmsDentalBusiness {
 			public Document Document=new Document();
 			///<summary>The unmounted item to delete (the image's own item when it was unmounted), or null: a slot stays, empty.</summary>
 			public MountItem? MountItemToDelete;
-			///<summary>The AI drawings moved to the image's own coordinates, MountNum 0.</summary>
+			///<summary>The AI drawings moved to the image's own coordinates, MountNum 0 (PlanAiDrawings).</summary>
 			public List<ImageDraw> ListImageDraws=new List<ImageDraw>();
 			public string AuditText="";
 		}
 
 		///<summary>Save as Single Image for one image of a mount. listImageDraws: the drawings of the document (RefreshForDoc); sizeBitmap: the
-		///image's size in pixels as the mount shows it, used only when it has drawings in the mount.</summary>
+		///image's own size in pixels, not turned, used only when it has AI drawings in the mount; Size.Empty when it cannot be read.</summary>
 		public static SinglePlan PlanSingle(Mount mount,MountItem mountItem,Document document,string slotLabel,List<ImageDraw> listImageDraws,
 			Size sizeBitmap)
 		{
@@ -139,12 +305,7 @@ namespace OpenPmsDentalBusiness {
 			if(mountItem.ItemOrder<0) {
 				singlePlan.MountItemToDelete=mountItem;
 			}
-			foreach(ImageDraw imageDraw in listImageDraws.Where(x => IsImageDrawInMount(x,document.DocNum,mount.MountNum))) {
-				ImageDraw imageDrawNew=imageDraw.Copy();
-				TranslateDrawing(imageDrawNew,x => MountToImage(x,mountItem,sizeBitmap));
-				imageDrawNew.MountNum=0;
-				singlePlan.ListImageDraws.Add(imageDrawNew);
-			}
+			singlePlan.ListImageDraws=PlanAiDrawings(listImageDraws,document,mountItem,documentNew,null,x => sizeBitmap);
 			string where=mountItem.ItemOrder<0 ? "its unmounted area" : "slot "+mountItem.ItemOrder.ToString(CultureInfo.InvariantCulture);
 			singlePlan.AuditText="Image taken out of "+RecordReferenceText.Of(RecordKind.Mount,mount.MountNum)+", "
 				+where+", saved as a single image";
@@ -326,7 +487,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Save as Single Image: re-reads the document and its mount item and refuses ("" on success, else the reason) when either
-		///changed. funcSizeBitmap gives the image's pixel size, asked only when it has AI drawings in the mount.</summary>
+		///changed. funcSizeBitmap gives the image's own pixel size, not turned, asked only when it has AI drawings in the mount.</summary>
 		public static string ApplySingle(Document documentSeen,string slotLabel,Func<Document,Size> funcSizeBitmap) {
 			Document? documentNow=Documents.GetByNum(documentSeen.DocNum,doReturnNullIfNotFound:true);
 			if(!IsUnchanged(documentNow,documentSeen) || documentNow!.MountItemNum==0) {
@@ -347,13 +508,14 @@ namespace OpenPmsDentalBusiness {
 			return "";
 		}
 
-		///<summary>The writes of one taken-out image: the document first (it is single from then on), then its drawings, then its unmounted
-		///item; then the audit entry.</summary>
+		///<summary>The writes of one taken-out image: its AI drawings first, then the document (it is single from then on), then its unmounted item; then
+		///the audit entry. A stop after a drawing leaves it in the image's own pixels, not shown in the mount and right on the single image; the other
+		///way round it would show on the single image at its place in the mount.</summary>
 		private static void WriteSingle(SinglePlan singlePlan,Document documentOld,long patNum) {
-			Documents.Update(singlePlan.Document,documentOld);
 			foreach(ImageDraw imageDraw in singlePlan.ListImageDraws) {
 				ImageDraws.Update(imageDraw);
 			}
+			Documents.Update(singlePlan.Document,documentOld);
 			if(singlePlan.MountItemToDelete!=null) {
 				MountItems.Delete(singlePlan.MountItemToDelete);
 			}
@@ -434,7 +596,7 @@ namespace OpenPmsDentalBusiness {
 			public List<Document?> ListDocumentsBySlot=new List<Document?>();
 			///<summary>The images beyond the slots, for the unmounted area.</summary>
 			public List<Document> ListDocumentsOverflow=new List<Document>();
-			///<summary>Each image's pixel size (after rotation), for a grid's slots and the drawings.</summary>
+			///<summary>Each image's own pixel size, not turned, for a grid's slots and the AI drawings; Size.Empty when it cannot be read.</summary>
 			public Func<Document,Size> FuncSizeBitmap=x => new Size(1,1);
 		}
 
@@ -472,7 +634,8 @@ namespace OpenPmsDentalBusiness {
 				Mounts.Update(mount);
 			}
 			else {
-				List<Size> listSizes=groupRequest.ListDocumentsBySlot.Select(x => x==null ? new Size(1,1) : groupRequest.FuncSizeBitmap(x)).ToList();
+				List<Size> listSizes=groupRequest.ListDocumentsBySlot.Select(x => x==null ? new Size(1,1)
+					: GetRotatedSize(groupRequest.FuncSizeBitmap(x),x.DegreesRotated)).ToList();
 				listSlots=PlanGridItems(listSizes,groupRequest.GridColumns,out Size sizeMount);
 				mount=new Mount();
 				mount.PatNum=groupRequest.PatNum;
@@ -526,15 +689,8 @@ namespace OpenPmsDentalBusiness {
 					Document documentNew=PlanGroupDocument(documentNow,mountItem,mount.DocCategory);
 					Documents.Update(documentNew,documentNow);
 					countPlaced++;
-					List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(documentNow.DocNum).Where(x => x.MountNum==0 && IsAiDrawing(x)).ToList();
-					if(listImageDraws.Count>0) {
-						Size sizeBitmap=groupRequest.FuncSizeBitmap(documentNow);
-						foreach(ImageDraw imageDraw in listImageDraws) {
-							TranslateDrawing(imageDraw,x => ImageToMount(x,mountItem,sizeBitmap));
-							imageDraw.MountNum=mount.MountNum;
-							ImageDraws.Update(imageDraw);
-						}
-					}
+					//After the document: a stop in between leaves a finding that does not show in the mount and is right when the image comes out.
+					MoveAiDrawings(documentNow,null,documentNew,mountItem,groupRequest.FuncSizeBitmap);
 					string where=mountItem.ItemOrder<0 ? "its unmounted area" : "slot "+mountItem.ItemOrder.ToString(CultureInfo.InvariantCulture);
 					SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,groupRequest.PatNum,"Image placed in "
 						+RecordReferenceText.Of(RecordKind.Mount,mount.MountNum)+", "+where,documentNow.DocNum,documentNow.DateTStamp);
@@ -563,8 +719,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Remount: an unmounted image goes into a slot, and the slot's image, when there is one, becomes unmounted. The same permissions as
-		///Unmount, for both images. sizeBitmap: the unmounted image's pixels, for its AI drawings, which are in the mount's coordinates and move with
-		///it. False, with the message and nothing changed, without the permissions.</summary>
+		///Unmount, for both images. sizeBitmap: the unmounted image's own size in pixels, for its AI drawings, which are in the mount's coordinates and
+		///move with it; Size.Empty when it is not known. False, with the message and nothing changed, without the permissions.</summary>
 		public static bool Remount(Mount mount,MountItem mountItemUnmounted,Document document,Size sizeBitmap,MountItem mountItemSlot,Document? documentInSlot,
 			bool suppressMessage=false)
 		{
@@ -576,10 +732,7 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			//The image's own drawings and its scale are in its own pixels and stay as they are.
-			bool isSamePlace=mountItemUnmounted.Xpos==mountItemSlot.Xpos && mountItemUnmounted.Ypos==mountItemSlot.Ypos;
-			if(!isSamePlace && !sizeBitmap.IsEmpty) {
-				MoveAiDrawingsInMount(document,mount.MountNum,mountItemUnmounted,mountItemSlot,x => sizeBitmap);
-			}
+			MoveAiDrawings(document,mountItemUnmounted,document,mountItemSlot,x => sizeBitmap);
 			if(documentInSlot!=null) {
 				MoveToUnmounted(mountItemSlot,documentInSlot);
 			}
@@ -664,7 +817,7 @@ namespace OpenPmsDentalBusiness {
 			public long MountNum;
 			public long MountItemNumSlot;
 			public Document? DocumentInSlotSeen;
-			///<summary>An image's pixel size after its rotation, asked only for an image with AI drawings (they move with it).</summary>
+			///<summary>An image's own pixel size, not turned, asked only for an image with AI drawings (they move with it).</summary>
 			public Func<Document,Size> FuncSizeBitmap=x => Size.Empty;
 		}
 
@@ -714,7 +867,7 @@ namespace OpenPmsDentalBusiness {
 				mountItemUnmounted.MountItemNum=MountItems.Insert(mountItemUnmounted);
 				dropPlan.DocumentMovedOut.MountItemNum=mountItemUnmounted.MountItemNum;
 				Documents.Update(dropPlan.DocumentMovedOut,documentInSlotNow);
-				MoveAiDrawingsInMount(documentInSlotNow,mount.MountNum,mountItemSlot,mountItemUnmounted,dropRequest.FuncSizeBitmap);
+				MoveAiDrawings(documentInSlotNow,mountItemSlot,documentInSlotNow,mountItemUnmounted,dropRequest.FuncSizeBitmap);
 				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,mount.PatNum,"Image moved from slot "+mountItemSlot.ItemOrder.ToString(CultureInfo.InvariantCulture)
 					+" of mount "+description+" to its unmounted area: another image was dropped on the slot",documentInSlotNow.DocNum,documentInSlotNow.DateTStamp);
 			}
@@ -724,32 +877,11 @@ namespace OpenPmsDentalBusiness {
 				dropPlan.Document.MountItemNum=mountItemTarget.MountItemNum;
 			}
 			Documents.Update(dropPlan.Document,documentNow!);
-			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(documentNow!.DocNum).Where(x => x.MountNum==0 && IsAiDrawing(x)).ToList();
-			if(listImageDraws.Count>0) {
-				Size sizeBitmap=dropRequest.FuncSizeBitmap(documentNow);
-				foreach(ImageDraw imageDraw in listImageDraws) {
-					TranslateDrawing(imageDraw,x => ImageToMount(x,mountItemTarget,sizeBitmap));
-					imageDraw.MountNum=mount.MountNum;
-					ImageDraws.Update(imageDraw);
-				}
-			}
+			MoveAiDrawings(documentNow!,null,dropPlan.Document,mountItemTarget,dropRequest.FuncSizeBitmap);
 			string where=mountItemSlot==null ? "its unmounted area" : "slot "+mountItemSlot.ItemOrder.ToString(CultureInfo.InvariantCulture);
-			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,mount.PatNum,"Image dropped into mount "+description+", "+where,documentNow.DocNum,documentNow.DateTStamp);
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,mount.PatNum,"Image dropped into mount "+description+", "+where,documentNow!.DocNum,documentNow.DateTStamp);
 			dropResult.MountItemNum=mountItemTarget.MountItemNum;
 			return dropResult;
-		}
-
-		///<summary>The AI drawings of an image in the mount's coordinates follow it from one mount item to another (the slot to the unmounted area).</summary>
-		private static void MoveAiDrawingsInMount(Document document,long mountNum,MountItem mountItemFrom,MountItem mountItemTo,Func<Document,Size> funcSizeBitmap) {
-			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document.DocNum).Where(x => IsImageDrawInMount(x,document.DocNum,mountNum)).ToList();
-			if(listImageDraws.Count==0) {
-				return;
-			}
-			Size sizeBitmap=funcSizeBitmap(document);
-			foreach(ImageDraw imageDraw in listImageDraws) {
-				TranslateDrawing(imageDraw,x => ImageToMount(MountToImage(x,mountItemFrom,sizeBitmap),mountItemTo,sizeBitmap));
-				ImageDraws.Update(imageDraw);
-			}
 		}
 		#endregion Drop into a mount (IMG-VIEW2)
 

@@ -626,7 +626,7 @@ Stored pixels change only through a documented lossless inversion, and only when
 
 ### 7.11 Retake
 
-- Retake moves the rejected document to a new unmounted MountItem (ItemOrder -1, 100x100, the existing convention at ControlImages.cs:3772-3786) with the label "Retake: <slot>".
+- Retake moves the rejected document to a new unmounted MountItem (ItemOrder -1, at the slot's place and size, so that its AI findings stay right; an image that never had a slot gets 100x100) with the label "Retake: <slot>".
 - It writes a security-log entry (ImageEdit, FKey=DocNum) and targets the same slot again. In PerSlot mode the source has usually already been enabled for the next slot. A target change while the source is enabled (Retake, Skip, Next, Previous or a tapped slot) never moves the image of the current enable:
   - with DisableIsSafe=1, the session disables in the safe order, places any image that arrives in the slot that was the target when that enable started, then enables for the new target;
   - without it, the change is queued and the indicator shows "Next image: <slot N+1>, then retake <slot N>" until the current enable delivers or ends;

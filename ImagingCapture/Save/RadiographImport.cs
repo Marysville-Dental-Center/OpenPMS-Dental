@@ -467,6 +467,7 @@ namespace ImagingCapture.Save {
 
 		public void UpdateDocument(Document document,Document documentOld) {
 			Documents.Update(document,documentOld);
+			MountRegroup.MoveAiDrawingsAfterTurn(documentOld,document);
 		}
 
 		public void DeleteDocument(Document document,Patient patient) {

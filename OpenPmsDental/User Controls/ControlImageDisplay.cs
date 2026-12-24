@@ -2653,6 +2653,7 @@ Here is the desired behavior:
 					_documentArrayShowing[_idxSelectedInMount].DegreesRotated=90;
 				}
 				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
+				MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
 				ImageStore.DeleteThumbnailImage(_documentArrayShowing[_idxSelectedInMount],PatFolder);
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
 				string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
@@ -3064,6 +3065,7 @@ Here is the desired behavior:
 					_documentArrayShowing[_idxSelectedInMount].DegreesRotated+=360;
 				}
 				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
+				MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
 				ImageStore.DeleteThumbnailImage(_documentArrayShowing[_idxSelectedInMount],PatFolder);
 				//probably not necessary with existing crop because scale hasn't changed.
 				LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);
@@ -3121,6 +3123,7 @@ Here is the desired behavior:
 				_documentArrayShowing[_idxSelectedInMount].DegreesRotated+=90;
 				_documentArrayShowing[_idxSelectedInMount].DegreesRotated%=360;
 				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
+				MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
 				ImageStore.DeleteThumbnailImage(_documentArrayShowing[_idxSelectedInMount],PatFolder);
 				LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
@@ -3178,6 +3181,7 @@ Here is the desired behavior:
 					_documentArrayShowing[_idxSelectedInMount].DegreesRotated+=180;
 				}
 				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
+				MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
 				ImageStore.DeleteThumbnailImage(_documentArrayShowing[_idxSelectedInMount],PatFolder);
 				//LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);//no change to scale
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
@@ -3225,6 +3229,7 @@ Here is the desired behavior:
 				if(_documentArrayShowing[_idxSelectedInMount]==null){
 					return;
 				}
+				Document documentOld=_documentArrayShowing[_idxSelectedInMount].Copy();
 				FrmDocumentSizeMount frmDocumentSizeMount=new FrmDocumentSizeMount();
 				frmDocumentSizeMount.DocumentCur=_documentArrayShowing[_idxSelectedInMount];
 				frmDocumentSizeMount.SizeRaw=_bitmapArrayShowing[_idxSelectedInMount].Size;
@@ -3232,6 +3237,7 @@ Here is the desired behavior:
 				frmDocumentSizeMount.ShowDialog();
 				//the form will change DocumentCur and save it
 				if(frmDocumentSizeMount.IsDialogOK){
+					MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
 					LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);
 					Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
 					string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
@@ -4036,8 +4042,8 @@ Here is the desired behavior:
 					_isDraggingText=true;
 					Point pointDownInBitmap=ControlPointToBitmapPoint(_pointMouseDown);
 					Point pointNew=new Point(
-						x:_pointTextOriginal.X+pointCursorInBitmap.X-pointDownInBitmap.X,
-						y:_pointTextOriginal.Y+pointCursorInBitmap.Y-pointDownInBitmap.Y);
+						x:Math.Max(0,_pointTextOriginal.X+pointCursorInBitmap.X-pointDownInBitmap.X),//never lost beyond the upper or left edge
+						y:Math.Max(0,_pointTextOriginal.Y+pointCursorInBitmap.Y-pointDownInBitmap.Y));
 					_listImageDraws[_idxTextMouseDown].SetLoc(pointNew);
 					//Will be saved to db on mouse up.
 					panelMain.Invalidate();
@@ -4448,6 +4454,7 @@ Here is the desired behavior:
 					return;
 				}
 				Document documentOld=_documentArrayShowing[_idxSelectedInMount].Copy();
+				int idxOldPos=_idxSelectedInMount;
 				if(idxNewPos!=_idxSelectedInMount && _documentArrayShowing[idxNewPos]!=null){
 					//user dragged to an occupied spot, so swap
 					//to keep it simple, we're going to reset to no crop when we swap them
@@ -4460,7 +4467,7 @@ Here is the desired behavior:
 					_documentArrayShowing[_idxSelectedInMount].ToothNumbers=ImageTeeth.GetTeethAfterMove(_documentArrayShowing[_idxSelectedInMount].ToothNumbers,
 						_listMountItems[_idxSelectedInMount].ToothNumbers,_listMountItems[idxNewPos].ToothNumbers);//the new slot's teeth (owner, design D6)
 					Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
-					documentOld=_documentArrayShowing[idxNewPos].Copy();
+					Document documentSwappedOld=_documentArrayShowing[idxNewPos].Copy();
 					_documentArrayShowing[idxNewPos].MountItemNum=mountItemNumOldPos;
 					_documentArrayShowing[idxNewPos].CropX=0;
 					_documentArrayShowing[idxNewPos].CropY=0;
@@ -4468,13 +4475,15 @@ Here is the desired behavior:
 					_documentArrayShowing[idxNewPos].CropH=0;
 					_documentArrayShowing[idxNewPos].ToothNumbers=ImageTeeth.GetTeethAfterMove(_documentArrayShowing[idxNewPos].ToothNumbers,
 						_listMountItems[idxNewPos].ToothNumbers,_listMountItems[_idxSelectedInMount].ToothNumbers);
-					Documents.Update(_documentArrayShowing[idxNewPos],documentOld);
+					Documents.Update(_documentArrayShowing[idxNewPos],documentSwappedOld);
 					Bitmap bitmapOldPos=_bitmapArrayShowing[_idxSelectedInMount];//no dispose, just ref
 					_bitmapArrayShowing[_idxSelectedInMount]=_bitmapArrayShowing[idxNewPos];
 					_bitmapArrayShowing[idxNewPos]=bitmapOldPos;
 					Document documentOldPos=_documentArrayShowing[_idxSelectedInMount];
 					_documentArrayShowing[_idxSelectedInMount]=_documentArrayShowing[idxNewPos];
 					_documentArrayShowing[idxNewPos]=documentOldPos;
+					MoveFindings(documentOld,idxOldPos,idxNewPos);
+					MoveFindings(documentSwappedOld,idxNewPos,idxOldPos);
 					_isDraggingMount=false;
 					ThumbnailRefresh();
 					panelMain.Invalidate();
@@ -4503,6 +4512,7 @@ Here is the desired behavior:
 						-(_listMountItems[idxNewPos].Ypos+_listMountItems[idxNewPos].Height/2);
 					_idxSelectedInMount=idxNewPos;
 					if(movedPosNoCrop){//not adding crop, so nothing else to do
+						MoveFindings(documentOld,idxOldPos,_idxSelectedInMount);
 						_isDraggingMount=false;
 						ThumbnailRefresh();
 						panelMain.Invalidate();
@@ -4561,6 +4571,7 @@ Here is the desired behavior:
 					_documentArrayShowing[_idxSelectedInMount].CropY=0;
 				}
 				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
+				MoveFindings(documentOld,idxOldPos,_idxSelectedInMount);//from where it was before the drag, with the crop it had then
 				_isDraggingMount=false;
 				ThumbnailRefresh();
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
@@ -5118,11 +5129,6 @@ Here is the desired behavior:
 
 		/// <summary>Draws image draws on the passed in graphics object. Set xg if drawing on a PDF, otherwise set g.</summary>
 		private void DrawDrawings(float rotateText,Graphics g=null,XGraphics xg=null){
-			List<long> listDocNums=new List<long>();
-			if(IsMountShowing()) {
-				List<WpfControls.UI.UnmountedObj> listUnmountedObjs=GetUmountedObjs();
-				listDocNums=listUnmountedObjs.FindAll(x => x.Document_!=null).Select(x => x.Document_.DocNum).ToList();
-			}
 			for(int i=0;i<_listImageDraws.Count;i++){
 				if(!_showDrawingsOD && _listImageDraws[i].ImageAnnotVendor==EnumImageAnnotVendor.OpenDental){
 					continue;
@@ -5135,11 +5141,16 @@ Here is the desired behavior:
 						continue;
 					}
 				}
-				if(listDocNums.Contains(_listImageDraws[i].DocNum)) {
+				if(!IsDrawingInPlace(_listImageDraws[i],out Rectangle? rectangleSlot)) {
 					continue;//Don't draw drawings for unmounted documents.
 				}
 				if(g!=null && xg==null) {
+					GraphicsState graphicsState=g.Save();
+					if(rectangleSlot!=null) {
+						g.SetClip(rectangleSlot.Value,CombineMode.Intersect);//within its slot, as the image itself
+					}
 					DrawDrawing(rotateText,_listImageDraws[i],g);
+					g.Restore(graphicsState);
 					continue;
 				}
 				if(g==null && xg!=null) {
@@ -5149,6 +5160,16 @@ Here is the desired behavior:
 		}
 
 		/// <summary>Draws one drawing on an XGraphics object. Used for PDFs. This logic is similar to DrawDrawing with the necessary changes needed to draw using XGraphics.</summary>
+		///<summary>False for a drawing that has no place in what shows: in a mount the findings of an image that is not in a slot, on a single image one
+		///whose points are not in the image's pixels. rectangleSlot: the slot it shows within, or null.</summary>
+		private bool IsDrawingInPlace(ImageDraw imageDraw,out Rectangle? rectangleSlot){
+			if(IsMountShowing()) {
+				return MountRegroup.IsShownInMount(imageDraw,_listMountItems,_documentArrayShowing,out rectangleSlot);
+			}
+			rectangleSlot=null;
+			return imageDraw.MountNum==0;
+		}
+
 		private void DrawDrawingPDF(float rotateText,ImageDraw imageDraw,XGraphics xg) {
 			if(imageDraw.DrawType==ImageDrawType.Text){
 				Graphics g=Graphics.FromImage(new Bitmap(100,100));//Only used for measuring
@@ -5453,6 +5474,11 @@ Here is the desired behavior:
 				) {
 					continue;
 				}
+				if(!IsDrawingInPlace(_listImageDraws[i],out Rectangle? rectangleSlot)
+					|| (rectangleSlot!=null && !rectangleSlot.Value.Contains(Point.Round(pointfBitmap))))
+				{
+					continue;//not drawn there
+				}
 				List<PointF> listPointFs=_listImageDraws[i].GetPoints();
 				using GraphicsPath graphicsPath=new GraphicsPath();
 				graphicsPath.AddLines(listPointFs.ToArray());
@@ -5464,7 +5490,15 @@ Here is the desired behavior:
 			return -1;
 		}
 
-		///<summary>Pass in panel or mount coords. Returns index of item in mount, or -1 if no hit.</summary>
+		///<summary>After an image of the mount was saved at another place or with another crop, rotation or flip, and the display's arrays say so: its AI
+		///findings follow it (MountRegroup.MoveAiDrawings). documentOld: the document as it was, in the slot idxFrom; it is in idxTo now.</summary>
+		private void MoveFindings(Document documentOld,int idxFrom,int idxTo){
+			Bitmap bitmap=_bitmapArrayShowing[idxTo];
+			MountRegroup.MoveAiDrawings(documentOld,_listMountItems[idxFrom],_documentArrayShowing[idxTo],_listMountItems[idxTo],
+				x => bitmap==null ? ImageStore.GetImageSize(x,PatFolder) : bitmap.Size);
+			_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+		}
+
 		///<summary>FB-1: viewing mode's drag and drop between slots. The image of idxFrom moves to idxTo, or the two images swap when idxTo
 		///holds one; each moved image loses its crop (it is fitted to its new slot) and gets its new slot's teeth, as Adjust mode's drag does. The
 		///same permissions as Adjust mode: ImageEdit for the mount's date, and SignedImageEdit for a signed image. Nothing happens for the same
@@ -5492,8 +5526,8 @@ Here is the desired behavior:
 			documentFrom.ToothNumbers=ImageTeeth.GetTeethAfterMove(documentFrom.ToothNumbers,_listMountItems[idxFrom].ToothNumbers,
 				_listMountItems[idxTo].ToothNumbers);
 			Documents.Update(documentFrom,documentFromOld);
+			Document documentToOld=documentTo?.Copy();
 			if(documentTo!=null){
-				Document documentToOld=documentTo.Copy();
 				documentTo.MountItemNum=_listMountItems[idxFrom].MountItemNum;
 				documentTo.CropX=0;
 				documentTo.CropY=0;
@@ -5508,6 +5542,10 @@ Here is the desired behavior:
 			_bitmapArrayShowing[idxTo]=bitmapFrom;
 			_documentArrayShowing[idxFrom]=documentTo;
 			_documentArrayShowing[idxTo]=documentFrom;
+			MoveFindings(documentFromOld,idxFrom,idxTo);
+			if(documentTo!=null){
+				MoveFindings(documentToOld,idxTo,idxFrom);
+			}
 			_idxSelectedInMount=idxTo;
 			LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.OnlyRaw);
 			EnableToolBarButtons();
@@ -5515,6 +5553,7 @@ Here is the desired behavior:
 			ThumbnailRefresh();
 		}
 
+		///<summary>Pass in panel or mount coords. Returns index of item in mount, or -1 if no hit.</summary>
 		private int HitTestInMount(int x,int y,bool isMountCoords=false,bool includeText=false){
 			if(_listMountItems==null){
 				return -1;

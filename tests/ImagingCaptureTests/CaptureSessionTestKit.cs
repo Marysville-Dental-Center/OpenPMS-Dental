@@ -389,7 +389,7 @@ namespace ImagingCapture.Tests {
 			List<MountItem> listMountItems=new List<MountItem> { new MountItem { MountItemNum=100,MountNum=7,ItemOrder=0,TextShowing="Label",ToothNumbers="" } };
 			for(int k=1;k<=countSlots;k++) {
 				listMountItems.Add(new MountItem { MountItemNum=100+k,MountNum=7,ItemOrder=k,ToothNumbers=arrayTeeth[(k-1)%arrayTeeth.Length],
-					Width=200,Height=300 });
+					Xpos=200*(k-1),Ypos=20,Width=200,Height=300 });
 			}
 			return listMountItems;
 		}

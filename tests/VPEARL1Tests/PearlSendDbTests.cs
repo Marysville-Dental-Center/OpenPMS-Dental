@@ -13,6 +13,7 @@ using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Pearl;
+using OpenPmsDentalTests;
 using Result=OpenPmsDentalBusiness.Pearl.Result;
 using PearlBridge=OpenPmsDentalBusiness.Bridges.Pearl;
 
@@ -101,6 +102,76 @@ namespace VPEARL1Tests {
 			CollectionAssert.AreEqual(new[] { TOKEN,PRESIGN,UPLOAD,TOKEN,PollCall(pearlRequest.RequestId) },_fakePearlHttp.GetCalls());
 			Assert.IsTrue(ImageDraws.RefreshForDoc(document.DocNum).Any(x => x.ImageAnnotVendor==EnumImageAnnotVendor.Pearl),"The findings are drawn.");
 			Assert.IsNull(Setup(patient,document),"A received image is not sent again.");
+		}
+
+		///<summary>The answer comes up to ten minutes after the image was sent. An image dragged to another slot, turned or taken out of its mount
+		///meanwhile gets its findings where it is now, not where it was.</summary>
+		[TestMethod]
+		public void MovedWhileWaiting_TheFindingsAreOnTheImageWhereItIsNow() {
+			List<string> listFailures=new List<string>();
+			foreach(string change in new[] { "none","slot","turned","single","into a mount","deleted" }) {
+				Patient patient=PearlDb.CreatePatient("moved");
+				Mount mount=new Mount { PatNum=patient.PatNum,DateCreated=DateTime.Now,Description="Two",Note="",Width=320,Height=200,ColorBack=System.Drawing.Color.Black,ColorFore=System.Drawing.Color.White,
+					ColorTextBack=System.Drawing.Color.Black };
+				mount.MountNum=Mounts.Insert(mount);
+				MountItems.Insert(new MountItem { MountNum=mount.MountNum,ItemOrder=1,Xpos=10,Ypos=20,Width=160,Height=160,ToothNumbers="",TextShowing="" });
+				MountItems.Insert(new MountItem { MountNum=mount.MountNum,ItemOrder=2,Xpos=200,Ypos=30,Width=100,Height=130,ToothNumbers="",TextShowing="" });
+				List<MountItem> listSlots=MountItems.GetItemsForMount(mount.MountNum);
+				Document document=PearlDb.CreateDocument(patient);
+				Document documentOld=document.Copy();
+				document.DegreesRotated=90;
+				document.CropW=70;//a crop of another shape than the slot
+				document.CropH=90;
+				document.MountItemNum=change=="into a mount" ? 0 : listSlots[0].MountItemNum;
+				Documents.Update(document,documentOld);
+				_fakePearlHttp.FuncPoll=(requestId) => {
+					Document documentMoved=Documents.GetByNum(document.DocNum);
+					Document documentMovedOld=documentMoved.Copy();
+					if(change=="slot" || change=="into a mount") {
+						documentMoved.MountItemNum=listSlots[1].MountItemNum;
+					}
+					if(change=="turned") {
+						documentMoved.DegreesRotated=180;
+						documentMoved.IsFlipped=true;
+						documentMoved.CropW=0;
+						documentMoved.CropH=0;
+					}
+					if(change=="single") {
+						documentMoved.MountItemNum=0;
+					}
+					Documents.Update(documentMoved,documentMovedOld);
+					if(change=="deleted") {
+						Documents.Delete(documentMoved);
+					}
+					ImageRequestIdResponse imageRequestIdResponse=FakePearlHttp.Completed(requestId,hasFindings:true);
+					//The two marks as Pearl sees them: in the picture it was sent, from 0 to 1. A single image is sent as it is, one of a mount cropped and turned.
+					PointF[] arrayPoints=change=="into a mount"
+						? new[] { new PointF(FindingPicture.PointRed.X/120,FindingPicture.PointRed.Y/80),new PointF(FindingPicture.PointBlue.X/120,FindingPicture.PointBlue.Y/80) }
+						: new[] { new PointF((35+16)/70f,(45-30)/90f),new PointF((35-16)/70f,(45+24)/90f) };
+					imageRequestIdResponse.result.toothParts[0].polygon=arrayPoints.Select(x => new Polygon { x=x.X,y=x.Y }).ToArray();
+					return imageRequestIdResponse;
+				};
+				using Bitmap bitmap=FindingPicture.CreateBitmap();
+				AssertNoError(RunSend(PearlBridge.SetupPearlForSendingSingle(patient,document.Copy(),bitmap,mountItem:change=="into a mount" ? null : listSlots[0])));
+				try {
+					if(change=="deleted") {
+						Assert.AreEqual(0,ImageDraws.RefreshForDoc(document.DocNum).Count,"Nothing for an image that is gone.");
+						continue;
+					}
+					if(change=="single") {
+						ImageDraw imageDraw=ImageDraws.RefreshForDoc(document.DocNum).Single();
+						Assert.AreEqual(0,imageDraw.MountNum,change);
+						FindingPicture.AssertNear(FindingPicture.PointRed,imageDraw.GetPoints()[0],1.5f,change);
+						FindingPicture.AssertNear(FindingPicture.PointBlue,imageDraw.GetPoints()[1],1.5f,change);
+						continue;
+					}
+					FindingPicture.AssertFindingOnImage(document.DocNum,change,3);//Pearl's points are taken to whole pixels of the picture sent, enlarged here
+				}
+				catch(AssertFailedException ex) {
+					listFailures.Add(ex.Message);
+				}
+			}
+			Assert.AreEqual(0,listFailures.Count,string.Join("\r\n",listFailures));
 		}
 
 		[TestMethod]

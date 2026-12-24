@@ -61,9 +61,56 @@ Tests: `RetakePermissionDbTests` of `ImagingCaptureTests` (the X-ray session, 5)
 With the checks taken out 11 of the 13 fail; the other two are the allowed retake of the X-ray session and that it is asked once. Targeted gate (full build; `ImagingTests` 220, `ImagingCaptureTests` 1,037,
 `BIMGTests` 28, `ImagingDeviceManagerTests` 637, `BPROCTests` 114, `ProjectFileTests` 172, `NoHqTests` 147): 2,355 tests, 2,344 passed, 11 skipped, none failed.
 
+## Findings of a moved image
+
+2026-12-23: bugs 39 to 46 of section 9, which has the exact rule. The AI findings of an image in a mount are stored in the mount's coordinates, so whatever changes where or how the image shows must change
+them too. Before, only Remount and a drop did, and those without the image's rotation, flip and crop. A finding could so be seen over an empty slot or over another tooth.
+
+**One function**, `MountRegroup.TryGetPlaceChange`: from an image's old place (mount item, crop, rotation, flip; none for a single image) to its new one, as `ControlImageDisplay.DrawMountOne` and `MountHelper` draw it.
+`MountRegroup.MoveAiDrawings` applies it to the stored findings. Who calls it:
+
+| What moves the image | Where |
+|---|---|
+| Drag and swap between slots, Adjust (also within a slot), Flip, Rotate, Size | `ControlImageDisplay.MoveFindings` |
+| Remount, Group, Drop, Save as Single Image, Split; Move to Patient of a pair | `MountRegroup`, `ImageTransfer.PlanOutOfMount` |
+| Paste | `ImageTransfer.CopyDrawings` |
+| A slot moved or resized in Layout or in the item's window | `MountRegroup.UpdateMountItem` |
+| Rotate in an X-ray or camera session | the stores' `UpdateDocument`, `MountRegroup.MoveAiDrawingsAfterTurn` |
+| Unmount; Retake in both sessions | nothing to write: the unmounted item has the slot's place and size (`MountPlacement.CreateUnmountedItem`) |
+| An AI answer that comes when the image is elsewhere, or shows otherwise, than when it was sent | `Bridges/Pearl/Pearl.cs`, `SetPlaceNow` |
+
+- **Shown:** an image's findings only while it is in a slot, and only within the slot, like the image (`MountRegroup.IsShownInMount`): on the display, under the pointer, and on the picture for claims and sheets. On a single image
+  only drawings with `MountNum` 0.
+- **An image whose size cannot be read:** it moves as before; its findings are not put on a guessed place. Section 9 says how they are kept. The log names the document's number.
+- `ImageStore.GetImageSize` gives the image's own size, never turned, DICOM too, and `Size.Empty` when it cannot be read (it gave 1 x 1 for both). A grid's slot turns it itself.
+- `ImageDraw.GetTextPoint` reads negative numbers: a label that the crop hides can lie beyond the mount's edge. A text dragged by hand stops at the edge, as before.
+- **Pairs:** the findings are on the working image, which is in the slot; the 16-bit original is not in the mount and is not touched.
+- A person's drawings are as before: on the image they stay on it, on the mount they stay where they were drawn, also when the image under them is dragged away.
+
+**Findings stored before this** are not changed. Those outside their image's slot can be found; the numbers are enough to open the images:
+
+```sql
+SELECT d.DocNum,d.MountNum,COUNT(*) AS Findings,MIN(doc.MountItemNum) AS MountItemNum
+FROM imagedraw d JOIN document doc ON doc.DocNum=d.DocNum LEFT JOIN mountitem mi ON mi.MountItemNum=doc.MountItemNum AND mi.MountNum=d.MountNum
+WHERE d.ImageAnnotVendor<>0 AND d.MountNum>0 AND (mi.MountItemNum IS NULL
+ OR CAST(SUBSTRING_INDEX(IF(d.DrawType=0,d.DrawText,d.DrawingSegment),',',1) AS DECIMAL(12,1)) NOT BETWEEN mi.Xpos-1 AND mi.Xpos+mi.Width+1
+ OR CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(IF(d.DrawType=0,d.DrawText,d.DrawingSegment),';',1),',',-1) AS DECIMAL(12,1)) NOT BETWEEN mi.Ypos-1 AND mi.Ypos+mi.Height+1)
+GROUP BY d.DocNum,d.MountNum
+```
+
+It looks at the first point of each finding. Before this version every row it lists is misplaced (dragged, swapped or retaken images); from this version on, an image with a crop can be listed rightly, for what its crop hides. It
+**does not** find those that are off but still within the slot (turned, flipped or cropped in the mount), nor those of single images that came out of a mount turned or cropped. An automatic repair is not safe: the crop an image had
+before a drag was not kept, and nothing says whether it was turned before or after its findings came. The safe way is, per image, Delete annotations and Send to Pearl again. On the screen the listed ones no longer show, since a
+finding shows only within its image's slot.
+
+Tests: where a finding must be is told by the program's own drawing of a picture with two marks (`tests/Shared/FindingPicture.cs`), not by a second formula. `MountRegroupTests` (the function at 0, 90, 180, 270, 30 and 358 degrees,
+flipped, cropped, not square, in, out, and between all of them), `MountFindingsDbTests`, `MountFindingsMoveDbTests` (`BPROCTests`, on the display itself), `PhotoSessionDbTests`, `CaptureSessionRetakeTests`,
+`PearlSendDbTests`. Run on the code before the fixes, 13 failed: five of
+`MountFindingsDbTests`, all five of `MountFindingsMoveDbTests`, and one each of `PhotoSessionDbTests`, `CaptureSessionRetakeTests` and `PearlSendDbTests`.
+
 ## Fixed in the API, not in the program
 
-3, 4, 5, 7, 8, 12 (the Layout window), 15, 16 (Duplicate's translations), 21, 22, 24, 28.
+3, 4, 5, 7, 8, 12 (the Layout window), 15, 16 (Duplicate's translations), 21, 22, 24, 28, 45 (all or nothing), 46.
 
 ## Left
 

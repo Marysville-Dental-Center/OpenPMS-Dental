@@ -214,7 +214,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
 			Size size=listImageDraws.Any(x => MountRegroup.IsImageDrawInMount(x,document.DocNum,mount.MountNum))
-				? ImageStore.GetImageSize(document,patFolder,isRotated:false) : Size.Empty;
+				? ImageStore.GetImageSize(document,patFolder) : Size.Empty;
 			string teeth=string.IsNullOrWhiteSpace(mountItem.ToothNumbers) ? "" : Tooth.DisplayRange(mountItem.ToothNumbers);
 			string slotLabel=MountRegroup.GetSlotLabel(MountItemGuides.GetForMountItem(mountItem.MountItemNum)?.GuideLabel,teeth,mountItem.ItemOrder);
 			return MountRegroup.PlanSingle(mount,mountItem,document,slotLabel,listImageDraws,size);
@@ -435,26 +435,29 @@ namespace OpenPmsDentalBusiness {
 			DocumentAdjusts.Upsert(documentAdjust);
 		}
 
-		///<summary>An image's drawings on its copy. An AI vendor's drawing in a mount is in the mount's coordinates: it moves to the copy's place, or
-		///to the image's own pixels when the copy is a single image, as when an image is taken out of a mount or dropped into one.</summary>
+		///<summary>An image's drawings on its copy. An AI vendor's drawing in a mount is in the mount's coordinates: it goes to the copy's place, or to the
+		///image's own pixels when the copy is a single image, as when an image is taken out of a mount or dropped into one (TryGetPlaceChange). One
+		///whose place cannot be told, because the image's size cannot be read, is not copied, or stays in the image's own pixels.</summary>
 		private static void CopyDrawings(Document documentFrom,long docNumTo,string folderFrom,MountItem? mountItemTo,bool doCopyDrawings) {
 			MountItem? mountItemFrom=documentFrom.MountItemNum==0 ? null : MountItems.GetOne(documentFrom.MountItemNum);
+			Lazy<Size> lazySize=new Lazy<Size>(() => ImageStore.GetImageSize(documentFrom,folderFrom));
 			foreach(ImageDraw imageDraw in ImageDraws.RefreshForDoc(documentFrom.DocNum)) {
 				bool isInMount=imageDraw.MountNum!=0;
 				if(isInMount && (mountItemFrom==null || mountItemFrom.MountNum!=imageDraw.MountNum)) {
 					continue;//no place to translate it from
 				}
-				if(isInMount) {
-					Size size=ImageStore.GetImageSize(documentFrom,folderFrom,isRotated:false);
-					MountRegroup.TranslateDrawing(imageDraw,x => MountRegroup.MountToImage(x,mountItemFrom!,size));
+				MountItem? mountItemPlace=MountRegroup.IsAiDrawing(imageDraw) ? mountItemTo : null;//the copy has the original's crop, rotation and flip
+				if(!MountRegroup.TryGetPlaceChange(documentFrom,isInMount ? mountItemFrom : null,documentFrom,mountItemPlace,() => lazySize.Value,
+					out Func<PointF,PointF> funcPoint))
+				{
+					Logger.WriteLine("An AI finding of DocNum "+documentFrom.DocNum+" could not be placed on the copy: the image's size could not be read.","ImageTransfer");
+					if(isInMount) {
+						continue;
+					}
+					mountItemPlace=null;
 				}
-				long mountNumTo=0;
-				if(mountItemTo!=null && MountRegroup.IsAiDrawing(imageDraw)) {
-					Size size=ImageStore.GetImageSize(documentFrom,folderFrom,isRotated:!isInMount);
-					MountRegroup.TranslateDrawing(imageDraw,x => MountRegroup.ImageToMount(x,mountItemTo,size));
-					mountNumTo=mountItemTo.MountNum;
-				}
-				InsertDrawing(imageDraw,docNumTo,mountNumTo,doCopyDrawings);
+				MountRegroup.TranslateDrawing(imageDraw,funcPoint);
+				InsertDrawing(imageDraw,docNumTo,mountItemPlace?.MountNum??0,doCopyDrawings);
 			}
 		}
 

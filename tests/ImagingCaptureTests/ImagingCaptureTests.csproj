@@ -23,6 +23,8 @@
     <Compile Include="..\ForkMigrationTests\TestDb.cs">
       <Link>Db\TestDb.cs</Link>
     </Compile>
+    <!-- Marks on a picture, and where the program draws them in a mount. -->
+    <Compile Include="..\Shared\FindingPicture.cs" Link="Shared\FindingPicture.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\ImagingCapture\xImagingCapture.csproj" />

@@ -381,8 +381,9 @@ Logic stays out of the windows, so it is tested without a window or a database w
   does for appointments; the label band and the hit test are pure functions of the blockout's rectangle and the increment's height.
 - `OpenPmsDentalBusiness/Imaging/MountRegroup.cs` (new): `PlanSingle`, `PlanSplit` and `PlanGroup` (pure: document changes, items to make
   or delete, the grid's size, the order by teeth or date, overflow, whether the emptied mount is deleted, the drawings' translation) and
-  `Apply`, which reads again, compares, and writes in the order of 5.3. The drawings' translation reuses the Remount arithmetic, moved from
-  `ControlImages.unmountedBar_Remount` into `ImageDraws` so both use one copy.
+  `Apply`, which reads again, compares, and writes in the order of 5.3. The drawings' translation is one function,
+  `TryGetPlaceChange`, for every way an image moves; since 2026-12-23 it follows the image's crop, rotation and flip too, which the Remount
+  arithmetic it began with did not ([BUGS-IMAGES](../port-notes/BUGS-IMAGES.md#findings-of-a-moved-image)).
 - No change to a shared signature in CodeBase or OpenPmsDentalBusiness (only new files and method bodies), so the inner loop stays short.
 
 **Tests** (with the suites that already cover these areas; no new test assembly):
@@ -410,7 +411,7 @@ Logic stays out of the windows, so it is tested without a window or a database w
 - **Lost or hidden images.** Mitigated by 5's principle (no copy, no delete of a document or file), the order of writes, the re-read before
   writing, and the round-trip tests on X-ray formats. The one deletion, an emptied mount, happens only when it holds no image, note or
   drawing of its own.
-- **Drawings in the wrong place** after a translation: the Remount arithmetic is reused, not rewritten, and the round trip is tested; an
+- **Drawings in the wrong place** after a translation: one function, tested against where the program draws the image, in, out and from place to place; an
   image's own drawings are never translated.
 - **Schedule conflicts.** A blockout dragged over others follows the existing no-overlap rule; one dragged over appointments is allowed, as
   Edit allows it, with the question of 3.1 step 7; Block Scheduling appointments left outside their blockout are named in that question.

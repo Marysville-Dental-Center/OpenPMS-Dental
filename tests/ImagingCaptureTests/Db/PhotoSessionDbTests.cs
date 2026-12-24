@@ -1,6 +1,7 @@
 // IMG-P4b: the camera session's store on the scratch database (OdPhotoStore): the photo mount definitions, a new photo mount with its
 // "Mount Created" entry, its photo slots, and a photo saved into a mirror slot (flipped, in its slot, in the mount's category).
 // Synthetic data only. Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -8,6 +9,8 @@ using ImagingCapture.Photo;
 using ImagingCapture.Templates;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalTests;
+using UnitTestsCore;
 
 namespace ImagingCapture.Tests.Db {
 	[TestClass]
@@ -87,6 +90,48 @@ namespace ImagingCapture.Tests.Db {
 			//Delete: the row is gone.
 			store.DeleteDocument(documentRetaken,patient.PatNum);
 			Assert.IsNull(store.GetDocument(document.DocNum));
+		}
+
+		///<summary>An image with an AI finding taken out of its slot by Retake, in the camera session (the store) and as the X-ray session does it (its
+		///unmounted item), then remounted into another slot: the finding is on the same spot of the image. Turned by the X-ray session's Rotate too.
+		///</summary>
+		[TestMethod]
+		public void Retaken_ThenRemounted_TheFindingIsOnItsSpot() {
+			Patient patient=CaptureDb.CreatePatient("findings",CaptureDb.CreateProvider("findings"));
+			Def category=CaptureDb.CreateImageCategory("findings");
+			Mount mount=new Mount { PatNum=patient.PatNum,DocCategory=category.DefNum,DateCreated=DateTime.Now,Description="Two",Note="",Width=320,Height=200,
+				ColorBack=Color.Black,ColorFore=Color.White,ColorTextBack=Color.Black };
+			mount.MountNum=Mounts.Insert(mount);
+			MountItems.Insert(new MountItem { MountNum=mount.MountNum,ItemOrder=1,Xpos=10,Ypos=20,Width=160,Height=160,ToothNumbers="",TextShowing="" });
+			MountItems.Insert(new MountItem { MountNum=mount.MountNum,ItemOrder=2,Xpos=200,Ypos=30,Width=100,Height=130,ToothNumbers="",TextShowing="" });
+			List<MountItem> listSlots=MountItems.GetItemsForMount(mount.MountNum);
+			Document document=ImageStore.Import(FindingPicture.CreatePng(),category.DefNum,ImageType.Radiograph,patient,"image/png",".png");
+			FindingPicture.InsertFinding(document.DocNum,0);
+			Assert.AreEqual("",MountRegroup.ApplyDrop(new MountRegroup.DropRequest { DocumentSeen=Documents.GetByNum(document.DocNum),MountNum=mount.MountNum,
+				MountItemNumSlot=listSlots[0].MountItemNum,FuncSizeBitmap=x => FindingPicture.SizeImage }).Error);
+			//The X-ray session's Rotate, through its store.
+			document=Documents.GetByNum(document.DocNum);
+			Document documentOld=document.Copy();
+			document.DegreesRotated=90;
+			new ImagingCapture.Save.OdRadiographStore().UpdateDocument(document,documentOld);
+			FindingPicture.AssertFindingOnImage(document.DocNum,"Turned in the session");
+			//Retake.
+			document=Documents.GetByNum(document.DocNum);
+			new OdPhotoStore().MoveToRetake(document,mount.MountNum,"Slot 1",patient.PatNum);
+			document=Documents.GetByNum(document.DocNum);
+			Assert.AreEqual(-1,MountItems.GetOne(document.MountItemNum).ItemOrder);
+			Userod userodBefore=Security.CurUser;
+			try {
+				long userGroupNum=UserGroupT.CreateUserGroup("Findings "+Guid.NewGuid().ToString("N").Substring(0,8));
+				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.ImageEdit });
+				GroupPermissions.RefreshCache();
+				Security.CurUser=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum });
+				Assert.IsTrue(MountRegroup.Remount(mount,MountItems.GetOne(document.MountItemNum),document,FindingPicture.SizeImage,listSlots[1],null,suppressMessage:true));
+			}
+			finally {
+				Security.CurUser=userodBefore;
+			}
+			FindingPicture.AssertFindingOnImage(document.DocNum,"Retaken and remounted");
 		}
 	}
 }

@@ -175,11 +175,11 @@ updated.
 |---|---|---|
 | `Mounts.CreateMountFromDef` (`DI/Mounts.cs:66`) from Mount/Acquire (`CI` 4127), camera (`PhotoStore.cs:132`), Group into Mount | mount, items, guides, and an `imagedraw` of type ScaleValue when the layout has a scale. Category: the layout's `DefaultCat`, else the selected. `ImageCreate` | `ImageCreate` `Mount Created: <name> with category <category>` |
 | Mount Info, Save (`Frm/FrmMountEdit.xaml.cs:102`) | category ("Please select a category."), date, provider, description, note, colours, flip and adjust flags; then **each document's** category (`UpdateDocCategoryForMountItems`). `ImageEdit` for the mount's date, `SignedImageEdit` with a signed image; a later date `ImageDelete` (bug 12) | `ImageEdit` `Mount Edited: <name> with category <category>`; S per signed image when the category changed |
-| Layout (`Frm/FrmMountLayoutEdit.xaml.cs`) | writes **at once**: add, up, down, reorder (every item to 0, then one per click), each arrow key, each drag, delete of an item; opening it renumbers the items (476). Save writes only the mount's size | none |
-| Item (`Frm/FrmMountItemEdit.xaml.cs:80`) | "Rotate value invalid." (0, 90, 180, 270), "Please enter a font size."; delete: "Not allowed to delete a MountItem that has an attached image." (`DI/MountItems.cs:36`) | none |
+| Layout (`Frm/FrmMountLayoutEdit.xaml.cs`) | writes **at once**: add, up, down, reorder (every item to 0, then one per click), each arrow key, each drag, delete of an item; opening it renumbers the items (476). Save writes only the mount's size. The AI drawings of the image in a slot that moves go along (bug 39) | none (bug 46) |
+| Item (`Frm/FrmMountItemEdit.xaml.cs:80`) | "Rotate value invalid." (0, 90, 180, 270), "Please enter a font size."; delete: "Not allowed to delete a MountItem that has an attached image." (`DI/MountItems.cs:36`). The AI drawings follow a new place or size | none (bug 46) |
 | Dragged to a category (`CI` 1286) | `ImageEdit` for the mount's date, `SignedImageEdit` when it holds a signed image | `ImageEdit` `Mount moved from <a> to <b>`; S per signed image |
 | Unmount (`CI` 2987), Remount (2060, with the AI drawings moved to the slot's coordinates) | a copy of the item with `ItemOrder` -1 inserted, the document pointed to it. `ImageEdit` for the mount's date, `SignedImageEdit` when an image that moves is signed (owner, 2026-12-22; `B/Imaging/MountRegroup.cs` `Unmount`, `Remount`) | none |
-| Retake in a capture session, camera retake (`PhotoStore.cs:166`) | the same; `Description` `Retake: <slot>`. The same permissions, asked before the capture starts (owner, 2026-12-22); besides them `ImageCreate` for the X-ray session, `ImageDelete` in the camera session, as before | `ImageEdit`: the session's texts; `Camera session retake: ...` |
+| Retake in a capture session, camera retake (`PhotoStore.cs:166`) | the same, the unmounted item at the slot's place and size; `Description` `Retake: <slot>`. The same permissions, asked before the capture starts (owner, 2026-12-22); besides them `ImageCreate` for the X-ray session, `ImageDelete` in the camera session, as before | `ImageEdit`: the session's texts; `Camera session retake: ...` |
 | Save as Single Image, Split, Group into Mount, Drop into a mount (`B/Imaging/MountRegroup.cs:330, 375, 449, 629`) | each image's Edit (Group: `ImageCreate` too). **Re-reads first** and refuses as a whole when `DateTStamp` or `MountItemNum` differ: "An image was changed on another computer. The list has been refreshed; nothing was changed." | texts in `MountRegroup.cs:360, 413, 494, 539, 667, 686` |
 | Delete (`CID` 2356-2412) | "This mount is currently open on another workstation.  Please refresh the Imaging Module and try again." when it holds a document not on screen; not empty: Delete permission for the mount's date, partners, question; the documents, then the mount, guides, items, thumbnail | `ImageDelete` `Mount Deleted: <name> with category <category>` |
 | Empty mount after a session (`MM/ControlImages.Acquire.cs:75`, `CI` 3300) | drawings, mount | `ImageCreate` `Mount Deleted: ..., the capture session saved no image` / `Mount removed again: <name>, the camera session ended without a photo` |
@@ -418,8 +418,8 @@ waiting; the journal's rotation stays as it is.
 | Item Info | the row | `updateDocument` `Reason: ItemInfo` |
 | Display changes | the row, thumbnail, log | `updateDocument` `Reason` one of Flip, RotateLeft, RotateRight, Rotate180, Crop, Size, Adjust, Teeth, Category |
 | Slider, Enhance, All in mount | `document` window, `documentadjust`, log, per image | `saveImageAdjustments` `{Items: [{DocNum, WindowingMin, WindowingMax, Adjust}]}` |
-| Slot moved, swapped, unmounted, remounted | one or two documents, an item | `placeMountImages` `{Items: [{DocNum, MountItemNum or Unmounted, ResetCrop, ToothNumbers}]}`: the whole outcome of the gesture |
-| Save as Single, Split, Group, Drop | `MountRegroup`'s, with drawings | `takeImageOutOfMount`, `splitMount`, `groupImagesIntoMount`, `dropImageIntoMount`. The program sends the moved AI drawings (it knows the pixel sizes); the API checks and writes |
+| Slot moved, swapped, unmounted, remounted | one or two documents, an item, the images' AI drawings | `placeMountImages` `{Items: [{DocNum, MountItemNum or Unmounted, ResetCrop, ToothNumbers}]}`: the whole outcome of the gesture, the moved AI drawings with it (section 9, bug 39) |
+| Save as Single, Split, Group, Drop | `MountRegroup`'s, with drawings | `takeImageOutOfMount`, `splitMount`, `groupImagesIntoMount`, `dropImageIntoMount`. The program sends the moved AI drawings (it knows the pixel sizes), by the rule at the end of section 9; the API checks and writes |
 | Mount Info with Layout | mount, items at once, each document's category | `saveMount` `{Mount, Items: [...] whole list}`; Cancel then really cancels |
 | Delete a mount | each document, mount, guides, items | `deleteMount` `{WithImages: true}`: all checks for all images first |
 | Move to another patient | copies, pair links, deletes | `moveImagesToPatient` `{DocNums or MountNum, PatNum}`: rows keep their numbers and everything on them; category and date stay |
@@ -718,12 +718,59 @@ Found while fixing (2026-12-22):
 38. `CI` 2060: Remount also shifted the drawings a person made on the image itself, which are in the image's own pixels, and wrote the whole rows of both images.
     **Fixed**. Only the AI drawings, which are in the mount's coordinates, move with the image; only the place of each image is written.
 
-39. `MM/ControlChart.cs:5563` (`CanDeleteRow`): Delete in the progress notes deleted a referral letter kept as a PDF, with its PDF, without asking for Sheet Delete and whatever the lock date.
+Found in the mounts (2026-12-23; [BUGS-IMAGES](../port-notes/BUGS-IMAGES.md#findings-of-a-moved-image)). "Finding": an `imagedraw` row of an AI vendor (`ImageAnnotVendor` not 0). `MR` is
+`B/Imaging/MountRegroup.cs`.
+
+39. An image's findings stayed behind when it moved: dragged to another slot, swapped, moved by Adjust (`CID` 4432, 5472), taken out by Retake (`CaptureSessionController.Retake.cs` 269,
+    `PhotoStore.cs` 166), or in a slot moved or resized in Layout (`FrmMountLayoutEdit`, `FrmMountItemEdit`). They then showed over the empty slot or over another image; after Retake they were hidden, but
+    Remount and Save as Single Image put them on the wrong place.
+    **Fixed** in the program too (`MR.MoveAiDrawings`; Retake's unmounted item now has the slot's place and size, so nothing need be written). In the API: the rule below, in `placeMountImages`,
+    `retakeMountImage` and `saveMount`.
+40. Turned, flipped or cropped anew in a mount (`CID` 2655, 3066, 3123, 3180, 3242; the sessions' Rotate), an image kept its findings where they were on the mount, off their teeth.
+    **Fixed** in the program too. In the API: `updateDocument` with a `Reason` of Flip, RotateLeft, RotateRight, Rotate180, Size or Adjust, for an image in a mount.
+41. `MR` 70, 77: into a mount and out of it, findings were only scaled and centred: neither turned, flipped nor moved by the crop. The way in took the image's size turned, the way out not turned; both were wrong
+    for any image that is turned, flipped or cropped.
+    **Fixed** in the program too: one function, the rule below.
+42. `B/Imaging/ImageStore.cs` 518: the size of every DICOM file, and of a file that cannot be read, was 1 x 1, so its findings were scaled to nonsense.
+    **Fixed** in the program too: DICOM is read; an unknown size is never guessed (below).
+43. `B/Bridges/Pearl/Pearl.cs` 388: an answer that came after the image was moved, turned or taken out was drawn where the image had been when it was sent. A crop of another shape than its slot was also placed wrongly.
+    **Fixed** in the program too. In the API: `saveImageAnalysis` places the findings by the image as it is **at the save**, not as it was sent; the points of the answer are in the picture that was sent, so it needs
+    that picture's crop, rotation and flip. For a document deleted meanwhile nothing is drawn.
+44. `B/Imaging/MountHelper.cs` 40: the picture of a mount for claims and sheets drew the findings of unmounted images, after Unmount or Retake over the new X-ray; the text that shows under the pointer came up for them
+    too (`CID` 5434).
+    **Fixed** in the program, which draws both: an image's findings show only while it is in a slot, and only within it.
+45. `MR` 351-361, 398-406, 505-547: Save as Single Image, Split and Group write row by row. A stop leaves, for Split, some images out and the rest in the mount, which stays; for Group, the mount with the images placed so far
+    and the others single. No image is lost, and doing it again finishes it. On the way out the image was written before its findings, so a stop could leave them on the single image at their place in the mount.
+    **Fixed** in the program: that order (findings first). **Fixed in the API**, not in the program: all or nothing, one transaction for documents, items, findings and mount.
+46. `Frm/FrmMountEdit.xaml.cs` 59, `FrmMountLayoutEdit`, `FrmMountItemEdit`: a change of the layout alone writes no Audit Trail line; nothing says that this is on purpose. Bug 12 gave Mount Info its line and left this out.
+    **Fixed in the API**, not in the program: `saveMount` writes one `ImageEdit` `Mount Edited: <name> with category <category>` when anything of the mount **or of its items** changed (added, deleted, moved, resized,
+    reordered, another rotation, teeth or text), and none when nothing did.
+47. `MM/ControlChart.cs:5563` (`CanDeleteRow`): Delete in the progress notes deleted a referral letter kept as a PDF, with its PDF, without asking for Sheet Delete and whatever the lock date.
     **Fixed**. As the sheet's own window (`F/FormSheetFillEdit.cs:745`): `SheetDelete` for `sheet.DateTimeSheet`, with the lock date's exception of its layout (`sheetdef.BypassGlobalLock` BypassAlways, by
     `sheet.SheetDefNum`); a letter without it is skipped and counted. The document needs no permission of its own. In the API: `deleteSheet` asks exactly this, also for a letter with a `DocNum`.
-40. The same, `DeleteRows`: the Delete key deleted any sheet of the progress notes, whatever its type and without a permission, and monitoring report entries (`rxpat.RxType` other than Rx), which the menu does not offer;
+48. The same, `DeleteRows`: the Delete key deleted any sheet of the progress notes, whatever its type and without a permission, and monitoring report entries (`rxpat.RxType` other than Rx), which the menu does not offer;
     and all planned procedures of a preauthorization at once. **Fixed**. All are skipped with a message. **The API must** refuse to delete such an entry (`deleteRxPat`); its delete of procedures
     already skips the last ones of a preauthorization (`Preauth`).
+
+**The rule for the findings of an image that goes elsewhere** (39 to 43). A single image's drawings, and its findings (`MountNum` 0), are in the pixels of the original image, before crop, flip and rotation. A finding of an
+image in a mount (`DocNum` and `MountNum` set) is in the mount's coordinates. For an image of `w` x `h` pixels, **never swapped**, a point `(x, y)` of the image is in the mount at:
+
+1. `x1 = x - w/2`, `y1 = y - h/2`; flipped: `x1 = -x1`.
+2. Turned clockwise by `DegreesRotated` = a: `x2 = x1 cos a - y1 sin a - CropX`, `y2 = x1 sin a + y1 cos a + CropY`.
+3. `X = Xpos + Width/2 + s x2`, `Y = Ypos + Height/2 + s y2`. With `CropW` and `CropH` above 0, `s = Width / CropW`; else `s` is the largest scale at which the turned image, `w |cos a| + h |sin a|` wide and
+   `w |sin a| + h |cos a|` high, fits `Width` x `Height`.
+
+Out of a mount is the exact inverse. From place to place: out with the **old** crop, rotation, flip and item, then in with the **new** ones, in one step (points are stored to a tenth, a text's place whole). When only the
+item's place differs, it is a plain shift, and the size is not needed. A document with `IsCropOld` has its crop converted first (`ImageHelper.ConvertCropIfNeeded`). Then:
+
+- Applied in the same transaction as the image's change, to the findings with this `DocNum` and the mount's `MountNum` (on the way in: `MountNum` 0). Never to a person's drawings: on the image they stay in its pixels, on the
+  mount (`DocNum` 0) they stay where they are.
+- A point can fall outside the slot or the mount, negative too: it is what the crop hides. It is kept as it is, not refused and not set to 0. It is drawn only within the image's slot.
+- **Size not known** (the file is missing or cannot be read): the image's change is made, and no place is guessed. On the way in the finding keeps its points and `MountNum` 0: it does not show in the mount and is right when the
+  image comes out. In every other case it keeps its points and gets `MountNum` -1 (`MR.MountNumNotPlaced`), which nothing shows; "Delete annotations" deletes it, and the image can then be sent again. The log says so.
+- An unmounted image keeps its findings in the coordinates of its unmounted item. For Unmount and Retake that item is a copy of the slot's place and size.
+- **A pair** (`documentpair`): findings are on the working image (`DocNumDisplay`), which is in the slot and is what the AI service gets. The 16-bit original has no mount item; only what was drawn on it itself is on it.
+- When the program sends the moved findings (4.3), they are these.
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 
