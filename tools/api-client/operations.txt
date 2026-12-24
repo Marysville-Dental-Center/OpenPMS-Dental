@@ -1272,3 +1272,10 @@ importXChargeTransactions
 getDocumentStore
 getImageDraw
 getImageAdjustPreset
+# MA-ROUTE-15: a mount moved to another category (docs/specs/api-images-forms.md, section 5), an amendment's scan, and medical labs from their messages (docs/specs/api-chart-clinical.md, 4.11)
+updateMount
+getEhrAmendmentFile
+saveEhrAmendmentFile
+deleteEhrAmendmentFile
+importMedLabMessage
+reconcileMedLabs

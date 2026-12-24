@@ -99,7 +99,9 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "TimeAdjust": "ApiTimeAdjust", "TimeCardRule": "ApiTimeCardRule", "Transaction": "ApiTransaction",
                 # MA-ROUTE-14: the ledger.
                 "Adjustment": "ApiAdjustment", "Deposit": "ApiDeposit", "PayPlanLink": "ApiPayPlanLink", "PaySplit": "ApiPaySplit",
-                "Payment": "ApiPayment", "RepeatCharge": "ApiRepeatCharge"}
+                "Payment": "ApiPayment", "RepeatCharge": "ApiRepeatCharge",
+                # MA-ROUTE-15: an amendment's scan.
+                "EhrAmendment": "ApiEhrAmendment"}
 
 
 def read_pin():
