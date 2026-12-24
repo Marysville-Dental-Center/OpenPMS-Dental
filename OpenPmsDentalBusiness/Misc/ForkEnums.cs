@@ -25,6 +25,7 @@ namespace OpenPmsDentalBusiness {
 		public const string FEATURE_IMAGING="Imaging";
 		///<summary>The permissions of the OpenPMS API's features (docs/specs/openpms-api-permissions.md).</summary>
 		public const string FEATURE_OPENPMS_API="OpenPMS API";
+		public const string FEATURE_MEDICAL_LABS="Medical labs";
 		public const string FEATURE_RELEASE_CHANNEL="Release channel";
 		public const string FEATURE_PATIENT_FORMS_VIEW="Patient Forms view";
 		///<summary>The enums with fork-only values that are stored in tinyint(4) columns: AlertType (alertitem.Type, alertcategorylink.AlertType,
@@ -46,6 +47,7 @@ namespace OpenPmsDentalBusiness {
 			new ForkEnumRange(true,120,127,FEATURE_MAINTENANCE),
 			new ForkEnumRange(true,112,119,FEATURE_INVENTORY),
 			new ForkEnumRange(true,104,111,FEATURE_OPENPMS_API),
+			new ForkEnumRange(true,103,103,FEATURE_MEDICAL_LABS),
 		};
 
 		///<summary>The fork-only values that version 0.0 released before the tinyint ranges were set. A released value is never renumbered, so they

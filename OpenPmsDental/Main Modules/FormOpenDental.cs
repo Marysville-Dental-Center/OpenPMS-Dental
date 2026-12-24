@@ -6738,12 +6738,35 @@ namespace OpenPmsDental{
 					}
 					CheckAlerts();
 					break;
+				case FormType.FormMedLabEdit://A medical lab whose message has another name or birth date than the chart.
+					OpenMedLab(alertItem.FKey);
+					break;
 				case FormType.FormSupplyInventory://Inventory tracking: low-stock and expiring alerts.
 					using(FormSupplyInventory formSupplyInventory=new FormSupplyInventory()) {
 						formSupplyInventory.ShowDialog();
 					}
 					break;
 			}
+		}
+
+		///<summary>The lab of an alert, with the other orders of its specimen, and its patient selected, as Medical Labs opens it.</summary>
+		private void OpenMedLab(long medLabNum) {
+			if(!Security.IsAuthorized(EnumPermType.ChartModule)) {
+				return;
+			}
+			MedLab medLab=MedLabs.GetOne(medLabNum);
+			if(medLab==null) {
+				MsgBox.Show(this,"This medical lab was deleted.");
+				return;
+			}
+			Patient patient=Patients.GetPat(medLab.PatNum);
+			if(patient!=null) {
+				GlobalFormOpenDental.PatientSelected(patient,false);
+			}
+			using FormMedLabEdit formMedLabEdit=new FormMedLabEdit();
+			formMedLabEdit.PatCur=patient;
+			formMedLabEdit.ListMedLabs=MedLabs.GetForPatAndSpecimen(medLab.PatNum,medLab.SpecimenID,medLab.SpecimenIDFiller);
+			formMedLabEdit.ShowDialog();
 		}
 
 		public void FormAlerts_Click(object sender,EventArgs e) {

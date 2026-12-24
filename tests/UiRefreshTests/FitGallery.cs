@@ -196,6 +196,7 @@ namespace UiRefreshTests {
 							ClaimRetryGallery.Prepare(root,window,state);//CH-RETRY: Claims to Send's Failed with the retry buttons (state retry)
 							UpdateCheckGallery.Prepare(root,window,state);//UPDATE-CHECK: Help > Update's states and the Alerts window's notice (states upd-*)
 							ChAuto2Gallery.Prepare(root,window,state);//CH-AUTO-2: the Alerts window as the work list (states chauto2, chauto2-mine)
+							MedLabNameGallery.Prepare(root,window,state);//Medical Lab Edit with another name in the message (states labname, labname-none)
 							AlertOpenGallery.Prepare(root,window,state);//ALERT-OPEN: the Alerts window's tabs and Open's windows (states alertopen-*)
 							OsAlertsGallery.Prepare(root,window);//OS-ALERTS: Time Synch's and Chart > General's texts before, only when its gallery asks for them
 							OsBillingGallery.Prepare(root,window,state);//OS-BILLING: the billing windows' runs in the OpenPMS API (states osbill*)
@@ -767,6 +768,10 @@ namespace UiRefreshTests {
 			if(window==ChAuto2Gallery.WINDOW && (state==ChAuto2Gallery.STATE_ALL || state==ChAuto2Gallery.STATE_MINE
 				|| state==ChAuto2Gallery.STATE_NAMES || state==ChAuto2Gallery.STATE_NAMES_BEFORE))
 			{
+				return root;
+			}
+			//Medical Lab Edit with another name in the message (MedLabNameGallery fills it after the font pass).
+			if(MedLabNameGallery.IsState(window,state)) {
 				return root;
 			}
 			//ALERT-OPEN: the Alerts window's tabs and Open's windows (AlertOpenGallery fills it after the font pass).

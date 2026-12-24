@@ -42,15 +42,15 @@ namespace OpenPmsDentalBusiness.HL7 {
 			SegmentHL7 seg=message.GetSegment(SegmentNameHL7.PID,true);
 			long patNum=PIn.Long(seg.GetFieldFullText(2));
 			Patient pat=null;
-			bool isDeleted;
+			HL7ChartProblem problem;
 			if(isStandalone) {
-				pat=HL7PatientFinder.GetPatByChartNumber(patNum.ToString(),out isDeleted);
-				if(pat==null && !isDeleted) {
+				pat=HL7PatientFinder.GetPatByChartNumber(patNum.ToString(),out problem);
+				if(pat==null && problem==HL7ChartProblem.None) {
 					//try to find the patient in question by using name and birthdate
 					string lName=seg.GetFieldComponent(5,0);
 					string fName=seg.GetFieldComponent(5,1);
 					DateTime birthdate=EcwSegmentPID.DateParse(seg.GetFieldFullText(7));
-					List<Patient> listPatsByName=HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthdate);
+					List<Patient> listPatsByName=HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthdate,out problem);
 					if(listPatsByName.Count>1) {
 						throw new HL7RefusedException(HL7PatientFinder.GetReasonSeveral("patient",patNum.ToString(),listPatsByName));
 					}
@@ -61,10 +61,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			else {
-				pat=HL7PatientFinder.GetPat(patNum,out isDeleted);
+				pat=HL7PatientFinder.GetPat(patNum,out problem);
 			}
-			if(isDeleted) {
-				throw new HL7RefusedException(HL7PatientFinder.GetReasonDeleted("patient",(isStandalone ? "ChartNumber " : "PatNum ")+patNum.ToString()));
+			if(problem!=HL7ChartProblem.None) {
+				throw new HL7RefusedException(HL7PatientFinder.GetReasonProblem("patient",(isStandalone ? "ChartNumber " : "PatNum ")+patNum.ToString(),problem));
 			}
 			Patient patOld=null;
 			bool isNewPat = pat==null;

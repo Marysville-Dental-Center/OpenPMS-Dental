@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 		private static bool _isFirstObr;
 		private static bool _isObsValueNte;
 		private static int _countFilesNotStored;
+		private static bool _isPatByNumber;//_patCur was found by our own number in the message (PID.2), whatever its name says
+		private static bool _isOneTimeReading;//of old messages: no alert
+		private static bool _isAnotherPatient;//the lab went into a chart by its number, and the message gives another name or birth date
 		private const string REFUSED="Could not process the MedLab HL7 message.  ";
 		///<summary>What is being read is kept in the static fields above, so one message at a time: the HL7 service reads one after another, but a middle tier server can be asked for two at once.</summary>
 		private static readonly object _lock=new object();
@@ -47,8 +50,20 @@ namespace OpenPmsDentalBusiness.HL7 {
 		///A message that is built wrong is refused with an exception before anything is written.</summary>
 		public static List<long> Process(MessageHL7 msg,string msgArchiveFilePath,bool isVerboseLogging,out int countFilesNotStored,Patient selectedPat=null) {
 			lock(_lock) {
+				_isOneTimeReading=false;
 				List<long> listMedLabNums=ProcessMessage(msg,msgArchiveFilePath,isVerboseLogging,selectedPat);
 				countFilesNotStored=_countFilesNotStored;
+				return listMedLabNums;
+			}
+		}
+
+		///<summary>An old message read again (MedLabs.ReconcileOld): as Process, but it raises no alert, and says when the lab went into a chart by its number with another name or birth date.</summary>
+		public static List<long> ProcessOld(MessageHL7 msg,string msgArchiveFilePath,out int countFilesNotStored,out bool isAnotherPatient) {
+			lock(_lock) {
+				_isOneTimeReading=true;
+				List<long> listMedLabNums=ProcessMessage(msg,msgArchiveFilePath,isVerboseLogging:false,selectedPat:null);
+				countFilesNotStored=_countFilesNotStored;
+				isAnotherPatient=_isAnotherPatient;
 				return listMedLabNums;
 			}
 		}
@@ -142,6 +157,8 @@ namespace OpenPmsDentalBusiness.HL7 {
 		private static List<long> ProcessMessage(MessageHL7 msg,string msgArchiveFilePath,bool isVerboseLogging,Patient selectedPat) {
 			_isVerboseLogging=isVerboseLogging;
 			_countFilesNotStored=0;
+			_isPatByNumber=false;
+			_isAnotherPatient=false;
 			_msgArchiveFilePath=msgArchiveFilePath;
 			_medLabNumList=new List<long>();
 			_medLabCur=null;//make sure the last medlab object is cleared out
@@ -233,6 +250,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 			MedLabs.Update(_medLabCur);
 			SaveResult();
 			#endregion Process Order Observations
+			//The lab is in the chart with the number all the same (owner, 2026-12-23); staff are told, once for each message (owner, 2026-12-24).
+			if(_patCur!=null && _isPatByNumber) {
+				string difference=MedLabPatientCheck.GetDifference(MedLabPatientCheck.Read(pidSegCur.ToString()),_patCur);
+				_isAnotherPatient=difference!="";
+				if(_isAnotherPatient && !_isOneTimeReading && !MedLabs.IsMessageThereAlready(_medLabNumList)) {
+					MedLabPatientCheck.RaiseAlert(_patCur,_medLabNumList[0],difference);
+				}
+			}
 			return _medLabNumList;
 		}
 
@@ -283,6 +308,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//If a patient is found, an entry will be made in the oidexternals table with IDExternal=PID.4, rootExternal=MedLabv2_3.Patient,
 			//IDType=IdentifierType.Patient, and IDInternal=PatNum if one does not already exist.
 			//A chart that was merged into another stands for the patient it was merged into, and a deleted one is not found (HL7PatientFinder).
+			//Charts merged in a circle: nobody gets the lab, it waits in Medical Labs.
 			long patNum=0;
 			long patNumFromAlt=0;
 			string altPatID="";
@@ -328,7 +354,11 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			//We now have patNum, patNumFromAlt, patLName, patFName, and birthdate so locate pat
-			Patient patCur=HL7PatientFinder.GetPat(patNum);//will be null if not found or patNum=0
+			Patient patCur=HL7PatientFinder.GetPat(patNum,out HL7ChartProblem problem);//will be null if not found or patNum=0
+			if(problem==HL7ChartProblem.MergedInACircle) {
+				return null;
+			}
+			_isPatByNumber=patCur!=null;
 			#region Upsert the oidexternals Table
 			//insert/update the altPatID and labPatID in the oidexternals table if a patient was found and the patient's name and birthdate match the message
 			if(patCur!=null && IsMatchEither(patCur,patNum,patLName,patFName,birthdate)) {
@@ -352,7 +382,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 			#endregion Upsert the oidexternals Table
 			//patCur is null so try to find a patient from the altPatID (PID.4)
 			if(patCur==null && patNumFromAlt>0) {
-				patCur=HL7PatientFinder.GetPat(patNumFromAlt);
+				patCur=HL7PatientFinder.GetPat(patNumFromAlt,out problem);
+				if(problem==HL7ChartProblem.MergedInACircle) {
+					return null;
+				}
 				//We will only trust the altPatID if the name and birthdate of the patient match the name and birthdate in the message.
 				if(!IsMatchEither(patCur,patNumFromAlt,patLName,patFName,birthdate)) {
 					patCur=null;
@@ -360,7 +393,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			//if we haven't located a patient yet, attempt with name and birthdate
 			if(patCur==null && patLName!="" && patFName!="" && birthdate>DateTime.MinValue) {
-				List<Patient> listPatsByName=HL7PatientFinder.GetPatsByNameAndBirthday(patLName,patFName,birthdate);
+				List<Patient> listPatsByName=HL7PatientFinder.GetPatsByNameAndBirthday(patLName,patFName,birthdate,out problem);
 				if(listPatsByName.Count==1) {//Two patients: neither.  The lab waits without a patient in Medical Labs, where a person attaches it.
 					patCur=listPatsByName[0];
 				}

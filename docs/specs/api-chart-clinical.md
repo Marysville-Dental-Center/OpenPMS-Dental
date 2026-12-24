@@ -479,7 +479,8 @@ Permission `ChartModule`.
    the image folder cannot be reached, it stops before anything is written, and the preference stays off (HL7, bug 38).
 5. *Last:* `MedLabReconcileDone` is set, also when some messages failed, and signal Prefs. Stopped in the middle, it can be run again: orders of the first run that have no patient are read and replaced like the old ones;
    those it gave to a patient must not be made a second time (the program makes them twice).
-6. *Answer:* the orders read, the orders made, the messages that failed, the files that could not be stored or deleted. The window shows the sum of the failures after `Number failed:`.
+6. *Answer:* the orders read, the orders made, the messages that failed, the files that could not be stored or deleted. The window shows the sum of the failures after `Number failed:`, and
+   how many messages gave another name or birth date than the chart they went into by its number (`MessagesDiffering`; no alerts, HL7 bug 45).
 7. *Log:* the program writes the MedLabNum of the labs whose message could not be read, in one line of its log file. The API writes one, for no patient, with the four numbers, as for its other deletes
    ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)); never a path or a name.
 

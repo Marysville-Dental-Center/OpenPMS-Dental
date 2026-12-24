@@ -1,4 +1,4 @@
-// The reader of medical lab messages (docs/specs/api-hl7.md, section 8, bugs 16, 17 and 22 to 41; docs/port-notes/BUGS-MEDLAB.md): each bug with a message made here, read into this run's scratch
+// The reader of medical lab messages (docs/specs/api-hl7.md, section 8, bugs 16, 17, 22 to 41 and 45; docs/port-notes/BUGS-MEDLAB.md): each bug with a message made here, read into this run's scratch
 // database and a scratch image folder. Synthetic data only: fictional patients, 555-01xx phones.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -22,6 +22,7 @@ using UnitTestsCore;
 namespace BPROCTests {
 	[TestClass]
 	public class MedLabReaderDbTests {
+		private const int FORM_MED_LAB_EDIT=103;//FormType.FormMedLabEdit
 		private const string PROVIDER="1111111111^HOUSE^GREG^^^^^N";
 		private static readonly DateTime _birthdate=new DateTime(1980,2,10);
 		private readonly string _specimen="S"+Guid.NewGuid().ToString("N").Substring(0,12);
@@ -59,6 +60,7 @@ namespace BPROCTests {
 				DataCore.NonQ("DELETE FROM "+table);
 			}
 			DataCore.NonQ("DELETE FROM document WHERE PatNum=0");
+			DataCore.NonQ("DELETE FROM alertitem WHERE FormToOpen="+FORM_MED_LAB_EDIT);
 		}
 
 		#region The messages
@@ -539,13 +541,17 @@ namespace BPROCTests {
 			Assert.AreEqual(patient.PatNum,GetPatNumOf(Pid(patientOld.PatNum.ToString())),"Whatever the old chart's status.");
 			Assert.AreEqual(patient.PatNum,GetPatNumOf(Pid(patientOld.PatNum.ToString(),"ALT2")));
 			Assert.AreEqual(patient.PatNum.ToString(),Scalar("SELECT IDInternal FROM oidexternal WHERE IDExternal='ALT2'"));
-			//Merged in a circle at one moment: some patient, not an endless loop.
+			//Merged in a circle, by damaged links: nobody, also when the name or the laboratory's number is somebody's, and no endless loop.
 			DateTime dateTime=DateTime.Now.AddDays(-1).Date;
 			Patient patientA=NewPatient("CircleA");
 			Patient patientB=NewPatient("CircleB");
 			Merge(patientA,patientB,dateTime);
 			Merge(patientB,patientA,dateTime);
-			CollectionAssert.Contains(new[] { patientA.PatNum,patientB.PatNum },GetPatNumOf(Pid(patientA.PatNum.ToString())));
+			Assert.AreEqual(0,GetPatNumOf(Pid(patientA.PatNum.ToString())));
+			Assert.AreEqual(0,GetPatNumOf(Pid(patientA.PatNum.ToString(),"ALT2",name:"Married^Jane")));
+			Patient patientInto=NewPatient("IntoCircle");
+			Merge(patientInto,patientA,dateTime);
+			Assert.AreEqual(0,GetPatNumOf(Pid(patientInto.PatNum.ToString())),"Merged into one of them.");
 		}
 
 		///<summary>Bug 31: without a merge an archived or deceased patient gets the lab, as before; a deleted one is not found.</summary>
@@ -563,6 +569,124 @@ namespace BPROCTests {
 			Patient patientInto=NewPatient("Into");
 			Merge(patientDeleted,patientInto,DateTime.Now.AddDays(-1),PatientStatus.Deleted);
 			Assert.AreEqual(patientInto.PatNum,GetPatNumOf(Pid(patientDeleted.PatNum.ToString())));
+		}
+
+		private static List<AlertItem> GetAlerts() {
+			return OpenPmsDentalBusiness.Crud.AlertItemCrud.SelectMany("SELECT * FROM alertitem WHERE FormToOpen="+FORM_MED_LAB_EDIT+" ORDER BY AlertItemNum");
+		}
+
+		private static string GetMessageFor(string pid,string dateReported="202603011400") {
+			MedLabReaderDbTests test=new MedLabReaderDbTests();
+			return string.Join("\r",Msh(),pid,test.Orc(),test.Obr("T1",dateReported:dateReported),Obx("R1"),test.Orc(),test.Obr("T2",dateReported:dateReported),Obx("R2"),Zps());
+		}
+
+		///<summary>Bug 45: the lab goes into the chart with the number, and staff are told once for each message.</summary>
+		[TestMethod]
+		public void ALabForAnotherName_IsInTheChart_WithOneAlertForStaff() {
+			Patient patient=NewPatient();
+			string number=patient.PatNum.ToString();
+			string securityLogNum=Scalar("SELECT COALESCE(MAX(SecurityLogNum),0) FROM securitylog");
+			string message=GetMessageFor(Pid(number,name:"SMITHERS^JOHN"));
+			List<MedLab> listMedLabs=Read(message);
+			Assert.IsTrue(listMedLabs.Count==2 && listMedLabs.All(x => x.PatNum==patient.PatNum));
+			AlertItem alertItem=GetAlerts().Single();
+			Assert.AreEqual(listMedLabs[0].MedLabNum,alertItem.FKey);
+			Assert.AreEqual(0,alertItem.UserNum,"For all.");
+			Assert.AreEqual(ActionType.OpenForm | ActionType.MarkAsRead | ActionType.Delete,alertItem.Actions);
+			Assert.AreEqual("A medical lab for "+patient.GetNameLF()+" has another name. Check that it belongs in this chart.",alertItem.Description);
+			Assert.AreEqual("",alertItem.ItemValue,"The other name is seen in the lab.");
+			Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM securitylog WHERE SecurityLogNum>"+securityLogNum+" AND LogText LIKE '%smithers%'"));
+			//The same message again, also after a person dealt with the alert; and then another one about the same specimen.
+			Read(message);
+			Assert.AreEqual(1,GetAlerts().Count);
+			AlertItems.Delete(alertItem.AlertItemNum);
+			Read(message);
+			Assert.AreEqual(0,GetAlerts().Count);
+			Read(GetMessageFor(Pid(number,name:"SMITHERS^JOHN",birthdate:"19810210"),"202603021400"));
+			StringAssert.Contains(GetAlerts().Single().Description," has another name and birth date. ");
+			//Only one side has it.
+			int count=1;
+			foreach((string pid,string what) in new[] { (Pid(number,birthdate:"19810210"),"another birth date"),(Pid(number,birthdate:""),"another birth date"),(Pid(number,birthdate:"19801310"),"another birth date"),(Pid(number,name:"^"),"another name") }) {
+				Read(GetMessageFor(pid));
+				count++;
+				Assert.AreEqual(count,GetAlerts().Count,pid);
+				StringAssert.Contains(GetAlerts().Last().Description," has "+what+". ");
+			}
+		}
+
+		///<summary>Bug 45: no alert when the name and birth date are the chart's but for how they are written, or a person chose the patient, or there is none.</summary>
+		[TestMethod]
+		public void ALabWithTheNameOfTheChart_HasNoAlert() {
+			Patient patient=NewPatient();
+			DataCore.NonQ("UPDATE patient SET Preferred='Lizzy' WHERE PatNum="+patient.PatNum);
+			string number=patient.PatNum.ToString();
+			foreach(string pid in new[] { Pid(number),Pid(number,name:_name.ToUpper()+"^JANE^M"),Pid(number,name:_name+"^JANE M"),Pid(number,name:_name+"^Jane M."),Pid(number,name:_name+"^LIZZY"),Pid() }) {
+				Assert.AreEqual(patient.PatNum,GetPatNumOf(pid),pid);
+			}
+			Patient patientLong=PatientT.CreatePatient(lName:"O\u2019Br\u00EFen-Longbottom Featherstonehaugh",fName:"Maximiliana-Jos\u00E9phine",birthDate:_birthdate);
+			foreach(string name in new[] { "O'BRIEN-LONGBOTTOM FEATHE^MAXIMILIANA-JOS","OBRIEN LONGBOTTOM-FEATHER^MAXIMILIANA JOS" }) {
+				Assert.AreEqual(patientLong.PatNum,GetPatNumOf(Pid(patientLong.PatNum.ToString(),name:name)),"As long as the laboratory sends them.");
+			}
+			Patient patientNoBirthdate=PatientT.CreatePatient(lName:"Nodate",fName:"Jane");
+			Assert.AreEqual(patientNoBirthdate.PatNum,GetPatNumOf(Pid(patientNoBirthdate.PatNum.ToString(),name:"NODATE^JANE",birthdate:"")));
+			Patient patientOld=NewPatient("Maiden");
+			Merge(patientOld,patient,DateTime.Now.AddDays(-1));
+			Assert.AreEqual(patient.PatNum,GetPatNumOf(Pid(patientOld.PatNum.ToString(),name:"MAIDEN^JANE")));
+			Assert.AreEqual(patient.PatNum,GetPatNumOf(Pid(number,name:"MAIDEN^JANE")),"The name of the chart merged into it.");
+			Assert.AreEqual(0,GetPatNumOf(Pid("",name:"NOBODY^JANE")));
+			MessageHL7 messageHL7=new MessageHL7(GetMessageFor(Pid("",name:"NOBODY^JANE")));
+			Assert.AreEqual(patient.PatNum,MedLabs.GetOne(MessageParserMedLab.Process(messageHL7,"",false,patient).First()).PatNum,"Chosen by a person.");
+			Assert.AreEqual(0,GetAlerts().Count,string.Join(" | ",GetAlerts().Select(x => x.Description)));
+		}
+
+		///<summary>Bug 45: the alert is for who may open the Chart, where Medical Labs is.</summary>
+		[TestMethod]
+		public void TheAlert_IsSeenByWhoMayOpenTheChart() {
+			Read(GetMessageFor(Pid(NewPatient().PatNum.ToString(),name:"SMITHERS^JOHN")));
+			long alertCategoryNum=long.Parse(Scalar("SELECT AlertCategoryNum FROM alertcategory WHERE InternalName='OdAllTypes'"));
+			foreach(bool isChart in new[] { true,false }) {
+				long userGroupNum=UserGroupT.CreateUserGroup("Lab alert "+Guid.NewGuid().ToString("N").Substring(0,8));
+				if(isChart) {
+					GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.ChartModule });
+				}
+				GroupPermissions.RefreshCache();
+				Userod userod=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum });
+				AlertSubs.Insert(new AlertSub { UserNum=userod.UserNum,ClinicNum=-1,AlertCategoryNum=alertCategoryNum });
+				Assert.AreEqual(isChart ? 1 : 0,AlertItems.GetAlertsItemsForUser(userod.UserNum,0).Count(x => (int)x.FormToOpen==FORM_MED_LAB_EDIT));
+			}
+		}
+
+		///<summary>Bug 45: the one-time reading of old messages raises none, and its message counts them.</summary>
+		[TestMethod]
+		public void TheOneTimeReading_CountsLabsForAnotherName_WithoutAlerts() {
+			Patient patient=NewPatient();
+			foreach(string pid in new[] { Pid(patient.PatNum.ToString(),name:"SMITHERS^JOHN"),Pid(patient.PatNum.ToString()) }) {
+				MedLabs.Insert(new MedLab { PatNum=0,SpecimenID=_specimen,SpecimenIDFiller=_specimen,ObsTestID="Old",FileName=Archive(GetMessageFor(pid)) });
+			}
+			PrefT.UpdateBool(PrefName.MedLabReconcileDone,false);
+			List<string> listMessages=OpenMedicalLabs();
+			Assert.AreEqual("4",Scalar("SELECT COUNT(*) FROM medlab WHERE PatNum="+patient.PatNum));
+			Assert.AreEqual(0,GetAlerts().Count);
+			Assert.IsTrue(listMessages.Any(x => x.Contains("another name or birth date: 1")),string.Join(" | ",listMessages));
+		}
+
+		///<summary>Bug 45: the lab's window has the name the message gives, when it is not the patient's or there is none.</summary>
+		[TestMethod]
+		public void TheLabsWindow_ShowsTheNameInTheMessage() {
+			string GetText(MedLab medLab,Patient? patient) {
+				string text="";
+				WindowRig.Run(() => {
+					using FormMedLabEdit formMedLabEdit=new FormMedLabEdit { ListMedLabs=new List<MedLab> { medLab },PatCur=patient };
+					Assert.AreNotEqual(IntPtr.Zero,formMedLabEdit.Handle);
+					WindowRig.Call(formMedLabEdit,"FormMedLabEdit_Load");
+					text=WindowRig.Get<Label>(formMedLabEdit,"labelMessagePatient").Text;
+				});
+				return text;
+			}
+			Patient patient=NewPatient();
+			StringAssert.Contains(GetText(Read(string.Join("\r",Msh(),Pid(patient.PatNum.ToString(),name:"SMITHERS^JOHN"),Orc(),Obr("T1"),Obx("R1"),Zps())).Single(),patient),"SMITHERS, JOHN, 2/10/1980");
+			Assert.AreEqual("",GetText(Read(string.Join("\r",Msh(),Pid(patient.PatNum.ToString()),Orc(),Obr("T1"),Obx("R1"),Zps())).Single(),patient));
+			StringAssert.Contains(GetText(Read(string.Join("\r",Msh(),Pid("",name:"NOBODY^JANE"),Orc(),Obr("T1"),Obx("R1"),Zps())).Single(),null),"NOBODY, JANE, 2/10/1980");
 		}
 		#endregion Whose lab it is
 
@@ -627,20 +751,6 @@ namespace BPROCTests {
 			MedLabs.Insert(medLab);
 			MedLabs.Insert(medLabLost);
 			PrefT.UpdateBool(PrefName.MedLabReconcileDone,false);
-			List<string> OpenMedicalLabs() {
-				return WindowRig.Run(() => {
-					using FormMedLabs formMedLabs=new FormMedLabs();
-					Assert.AreNotEqual(IntPtr.Zero,formMedLabs.Handle);
-					WindowRig.Call(formMedLabs,"FormMedLabs_Load");
-				},form => {
-					System.Windows.Forms.Button? button=GetButtons(form).FirstOrDefault(x => x.Text.Replace("&","")=="Yes");
-					if(button==null) {
-						return false;
-					}
-					form.BeginInvoke(new Action(() => button.PerformClick()));
-					return true;
-				});
-			}
 			string folderAway=_atoZ+"_away";
 			Directory.Move(_atoZ,folderAway);
 			List<string> listMessages;
@@ -660,6 +770,22 @@ namespace BPROCTests {
 			Assert.IsTrue(PrefC.GetBool(PrefName.MedLabReconcileDone));
 			Assert.AreEqual("Lost,T1",Scalar("SELECT GROUP_CONCAT(ObsTestID ORDER BY ObsTestID) FROM medlab"));
 			Assert.IsTrue(listMessages.Any(x => x.Contains("Number failed: 1")),string.Join(" | ",listMessages));
+		}
+
+		///<summary>Opens Medical Labs and answers its question about the old messages with Yes.</summary>
+		private static List<string> OpenMedicalLabs() {
+			return WindowRig.Run(() => {
+				using FormMedLabs formMedLabs=new FormMedLabs();
+				Assert.AreNotEqual(IntPtr.Zero,formMedLabs.Handle);
+				WindowRig.Call(formMedLabs,"FormMedLabs_Load");
+			},form => {
+				System.Windows.Forms.Button? button=GetButtons(form).FirstOrDefault(x => x.Text.Replace("&","")=="Yes");
+				if(button==null) {
+					return false;
+				}
+				form.BeginInvoke(new Action(() => button.PerformClick()));
+				return true;
+			});
 		}
 
 		private static IEnumerable<System.Windows.Forms.Button> GetButtons(Control control) {

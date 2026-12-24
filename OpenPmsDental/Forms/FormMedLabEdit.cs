@@ -9,6 +9,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.HL7;
 
 namespace OpenPmsDental {
 	public partial class FormMedLabEdit:FormODBase {
@@ -271,7 +272,38 @@ namespace OpenPmsDental {
 			RefreshPatientData();
 		}
 
+		///<summary>The name and birth date in the lab's message, when they are not the patient's or there is no patient.  The first message that differs, when the specimen has several.</summary>
+		private void ShowMessagePatient() {
+			List<MedLabMessagePatient> listMedLabMessagePatients=ListMedLabs.Select(x => MedLabPatientCheck.Read(x.OriginalPIDSegment)).ToList();
+			string text="";
+			if(PatCur==null) {
+				MedLabMessagePatient medLabMessagePatient=listMedLabMessagePatients.Find(x => !x.IsBlank);
+				if(medLabMessagePatient!=null) {
+					text=Lan.g(this,"The laboratory's message is for")+" "+medLabMessagePatient.ToString()+".";
+				}
+			}
+			else {
+				MedLabMessagePatient medLabMessagePatient=listMedLabMessagePatients.Find(x => MedLabPatientCheck.GetDifference(x,PatCur)!="");
+				if(medLabMessagePatient!=null) {
+					text=GetTextAnother(medLabMessagePatient,MedLabPatientCheck.GetDifference(medLabMessagePatient,PatCur));
+				}
+			}
+			SetMessagePatient(text,isAnother:PatCur!=null);
+		}
+
+		private string GetTextAnother(MedLabMessagePatient medLabMessagePatient,string difference) {
+			return Lan.g(this,"The laboratory's message is for")+" "+(medLabMessagePatient.IsBlank ? Lan.g(this,"a patient without a name or birth date") : medLabMessagePatient.ToString())+". "
+				+Lan.g(this,"It has another "+difference+" than this chart. Check that the lab belongs here, or choose its patient with the ... button.");
+		}
+
+		private void SetMessagePatient(string text,bool isAnother) {
+			labelMessagePatient.Text=text;
+			labelMessagePatient.ForeColor=isAnother ? UiTheme.Danger : UiTheme.Text;
+			labelMessagePatient.Visible=text!="";
+		}
+
 		private void RefreshPatientData() {
+			ShowMessagePatient();
 			if(PatCur==null) {//the MedLab object(s) are not attached to a patient, clear all pat fields
 				textPatID.Text="";
 				textPatLName.Text="";

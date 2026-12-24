@@ -274,10 +274,21 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The patient patNum was merged into (WasPatientMerged), following later merges of that patient, never in a circle, or 0 when patNum is not a merged patient.</summary>
 		public static long GetPatNumMergedInto(long patNum) {
 			Meth.NoCheckMiddleTierRole();
+			return GetPatNumMergedInto(patNum,out bool _);
+		}
+
+		///<summary>isCircle: the merges lead back to a chart already followed (damaged links), so the number returned is only one of them, and nobody can say whose the chart is.</summary>
+		public static long GetPatNumMergedInto(long patNum,out bool isCircle) {
+			Meth.NoCheckMiddleTierRole();
+			isCircle=false;
 			long patNumInto=0;
 			HashSet<long> hashSetSeen=new HashSet<long>();
 			long patNumFrom=patNum;
-			while(patNumFrom>0 && hashSetSeen.Add(patNumFrom)) {
+			while(patNumFrom>0) {
+				if(!hashSetSeen.Add(patNumFrom)) {
+					isCircle=true;
+					break;
+				}
 				List<PatientLink> listMergeLinks=GetLinks(patNumFrom,PatientLinkType.Merge);
 				if(!WasPatientMerged(patNumFrom,listMergeLinks)) {
 					break;

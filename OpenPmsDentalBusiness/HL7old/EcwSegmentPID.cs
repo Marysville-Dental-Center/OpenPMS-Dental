@@ -74,17 +74,17 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			Patient guar=null;
 			Patient guarOld=null;
-			bool isDeleted;
+			HL7ChartProblem problem;
 			//So guarantor is someone else
 			if(useChartNumber) {
 				//try to find guarantor by using chartNumber
-				guar=HL7PatientFinder.GetPatByChartNumber(guarNum.ToString(),out isDeleted);
-				if(guar==null && !isDeleted) {
+				guar=HL7PatientFinder.GetPatByChartNumber(guarNum.ToString(),out problem);
+				if(guar==null && problem==HL7ChartProblem.None) {
 					//try to find the guarantor by using name and birthdate
 					string lName=seg.GetFieldComponent(3,0);
 					string fName=seg.GetFieldComponent(3,1);
 					DateTime birthdate=EcwSegmentPID.DateParse(seg.GetFieldFullText(8));
-					List<Patient> listGuarsByName=HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthdate);
+					List<Patient> listGuarsByName=HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthdate,out problem);
 					if(listGuarsByName.Count>1) {
 						throw new HL7RefusedException(HL7PatientFinder.GetReasonSeveral("guarantor",guarNum.ToString(),listGuarsByName));
 					}
@@ -95,10 +95,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			else {
-				guar=HL7PatientFinder.GetPat(guarNum,out isDeleted);
+				guar=HL7PatientFinder.GetPat(guarNum,out problem);
 			}
-			if(isDeleted) {
-				throw new HL7RefusedException(HL7PatientFinder.GetReasonDeleted("guarantor",(useChartNumber ? "ChartNumber " : "PatNum ")+guarNum.ToString()));
+			if(problem!=HL7ChartProblem.None) {
+				throw new HL7RefusedException(HL7PatientFinder.GetReasonProblem("guarantor",(useChartNumber ? "ChartNumber " : "PatNum ")+guarNum.ToString(),problem));
 			}
 			if(!useChartNumber && guar!=null && guar.PatNum==pat.PatNum && guarNum!=pat.PatNum) {//the old chart of the patient: relationship is self
 				return;

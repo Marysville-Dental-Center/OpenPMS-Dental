@@ -131,6 +131,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - Treatment plans: a saved plan signed by the practice alone is locked, as one the patient signed, and Clear Signature shows for it.
 - Treatment plans: changing the note of a saved plan needs the Treatment Plan Edit permission, and is in the Audit Trail.
 - Treatment plans: a signed plan can be deleted only after its signature is cleared.
+- **Risky steps ask for the Security Admin permission and show a clear warning** ([list](../port-notes/RISKY-STEPS.md)): turning clinics on or off (in the Setup Wizard too), insurance estimates for completed procedures with an earlier date,
+  adding patients beside an HL7 interface, images in the database, and in Database Maintenance Spec Char, redundant indexes and fixes that are not safe with replication. Each is in the Audit Trail. Turning the backup reminder off shows a warning too.
 - Check Insurance Plan Fees and Database Maintenance's plan type tools no longer ask for a password; they say how many plans will change, or which.
 - When a patient gets insurance and the discount plan is dropped, its subscriber note is kept as a commlog.
 - Definitions: unused Auto Deposit Accounts, Task Categories and Operatory Types can be deleted.
@@ -512,7 +514,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **Medical lab messages** ([port note](../port-notes/BUGS-MEDLAB.md), with lists an administrator can make of labs to look at):
   - A note of an order that has no result yet stays with that order; it could be added to a result of the order before it. Its PDF is kept; it was left out. Notes after the order or a specimen, and specimens before the results, are kept too.
   - When two patients have the same name and birth date, neither gets the lab: it waits in Medical Labs without a patient, for you to attach. The first of the two got it.
-  - A lab for a chart that was merged into another goes to the patient it was merged into; it went into the archived chart. One for a deleted chart waits in Medical Labs.
+  - **An alert when a lab has another name or birth date:** a lab still goes into the chart with the patient number in it. When the name or birth date in it is not the patient's, everybody who may open the Chart gets one alert, which opens the lab;
+    there you see the name and birth date the laboratory sent. Nicknames kept as the preferred name, middle initials, hyphens and accents raise none.
+  - A lab for a chart that was merged into another goes to the patient it was merged into; it went into the archived chart. One for a deleted chart, or for charts merged into each other in a circle, waits in Medical Labs.
   - An order that comes without a status is Final, no longer Corrected. The ordering provider's first name no longer replaces the last name.
   - A message without results is read; it ended with an error. A date that does not exist is left blank, and Medical Labs always lists an order without a reported date.
   - A message that is built wrong is refused before anything is stored; it could leave part of its orders, or lose some without a word.

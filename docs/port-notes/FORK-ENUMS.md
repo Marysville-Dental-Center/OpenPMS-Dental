@@ -52,7 +52,8 @@ verifier). Their fork-only values therefore count **down from 127**, while Open 
 | 127-120               | Routine maintenance             |
 | 119-112               | Inventory tracking              |
 | 111-104               | OpenPMS API                     |
-| 103-100               | Free; reserve a range here first |
+| 103-103               | Medical labs                    |
+| 102-100               | Free; reserve a range here first |
 
 Within a range, values are taken from the top down (routine maintenance: `AlertType` 127 `MaintenanceDueSoon`, 126
 `MaintenanceOverdue`; `FormType` 127 `FormMaintenanceBoard`). If Open Dental's own values ever come near 100, a port must stop and
@@ -91,6 +92,7 @@ of the program's own permissions (`EnumPermType` 10000 and up) are kept in `fork
 | AlertType        | 111   | PredeterminationNotSent | OpenPMS API       |
 | FormType         | 127   | FormMaintenanceBoard  | Routine maintenance |
 | FormType         | 119   | FormSupplyInventory   | Inventory tracking  |
+| FormType         | 103   | FormMedLabEdit        | Medical labs        |
 | DocumentMiscType | 100   | ForkReleaseManifest   | Release channel     |
 | DocumentMiscType | 101   | ForkReleaseSegment    | Release channel     |
 | DocumentMiscType | 102   | ForkRuntimeManifest   | Release channel     |

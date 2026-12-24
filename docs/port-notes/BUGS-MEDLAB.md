@@ -1,7 +1,7 @@
 # BUGS-MEDLAB: the bugs of the medical lab reader, and whose an HL7 message is
 
 The bugs of the reader of medical lab messages (`OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs`), found with the OpenPMS API's reader and settled on 2026-12-24: the program and the API do the same. What each bug
-did and its rule are in [api-hl7.md](../specs/api-hl7.md#8-bugs-found), section 8, 16, 17 and 22 to 44. The reader is used by the HL7 service and by the one-time reading of old messages in Medical Labs.
+did and its rule are in [api-hl7.md](../specs/api-hl7.md#8-bugs-found), section 8, 16, 17 and 22 to 45. The reader is used by the HL7 service and by the one-time reading of old messages in Medical Labs.
 
 ## Fixed
 
@@ -31,6 +31,10 @@ but `ARowWithOnlyAFile_IsNotShown`, which proves that the new rows are not seen.
 | 42 | Merged and deleted charts, the ordinary and the older reader | `B/HL7/MessageParser.cs`, `B/HL7old/`, `HL7PatientFinder` | `OurNumberOfAMergedChart_...`, `AnotherProgramsNumber...`, `TheChartNumber...`, `ADeletedChart_...`, `OlderReader_Merged...` |
 | 43 | Impossible dates, and birth dates | `B/HL7/FieldParser.cs`, `EcwSegmentPID` | `AnImpossibleBirthDate_...`, `OlderReader_Merged...` |
 | 44 | Two patients of one name and birth date | as 42, `B/Misc/EhrCCD.cs` | `TwoPatients...` (2), `TwoGuarantors...`, `ACloneAndItsOriginal_...`, `OlderReader_TwoPatients...`, `ASummaryOfCare_...` |
+| 45 | An alert for a lab with another name or birth date, and the name in the lab's window | `B/HL7/MedLabPatientCheck.cs` (new), `ProcessMessage`, `ProcessOld`, `DI/AlertItems.cs`, `DI/MedLabs.cs` (`ReconcileOld`), `FormOpenDental` (`OpenMedLab`), `FormMedLabEdit`, `FormMedLabs` | `ALabForAnotherName_...`, `ALabWithTheNameOfTheChart_...`, `TheAlert_...`, `TheOneTimeReading_...`, `TheLabsWindow_...` |
+
+The alert is of the type Generic, which every user with all alerts gets, so no setup or database step is needed; the window it opens is the program's own `FormType` 103 ([FORK-ENUMS](FORK-ENUMS.md)). `AlertItems.GetAlertsItemsForUser`
+leaves it out for a user without the Chart. Gallery G-LAB-NAME (`tests/UiRefreshTests/MedLabNameGallery.cs`): Medical Lab Edit at 100% and 150%, with the longest name a laboratory sends.
 
 The cloud storage of 40 was tried with one that takes nothing (Dropbox, which was removed from the program): a file that is not taken is counted, and a document whose file is not moved stays. Uploading and moving one file over SFTP was not
 tried: the tests have no SFTP server.
@@ -88,3 +92,6 @@ For 16, 17 and 22 to 35, full build, and passed: `BPROCTests` 196, `ImagingTests
 
 For 36 to 44: full build, and passed: `BPROCTests` 215, `ImagingTests` 239, `EhrTests` 328, 2 skipped of 330, `MiddleTierMockTests` 152, `NoHqTests` 147, `OpenPmsApiTests` 2,287, 24 skipped of 2,311, `ProjectFileTests` 171,
 1 skipped of 172, `UnitTests` 1,722, 3 skipped of 1,725.
+
+For 45, and 31 and 42 with charts merged in a circle: full build, and passed: `BPROCTests` 237, `EhrTests` 328, 2 skipped of 330, `BDBMTests` 40, `P262ToolsTests` 40, `RegistryTests` 53, `ODOPTSTests` 267, `InventoryTests` 87, `ImagingCaptureTests` 1,032, 9 skipped of 1,041,
+`OpenPmsApiTests` 2,348, 24 skipped of 2,372, `MiddleTierMockTests` 152, `NoHqTests` 147, `ProjectFileTests` 171, 1 skipped of 172, `UnitTests` 1,722, 3 skipped of 1,725, `UiRefreshTests` 506, 93 opt-in or skipped of 599.

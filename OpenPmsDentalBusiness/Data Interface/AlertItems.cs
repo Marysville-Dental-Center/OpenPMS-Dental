@@ -129,6 +129,11 @@ namespace OpenPmsDentalBusiness{
 				.Union(RefreshForClinicAndTypes(-1,listAlertTypesAll))//Get alert items that are for all clinics
 				.Union(GetAllForUserNum(userNum))//Get alert items for the current user
 				.DistinctBy(x => x.AlertItemNum).ToList();
+			if(listAlertItemsForUser.Exists(x => x.FormToOpen==FormType.FormMedLabEdit)
+				&& !GroupPermissions.HasPermission(Userods.GetUser(userNum),EnumPermType.ChartModule,0))
+			{
+				listAlertItemsForUser.RemoveAll(x => x.FormToOpen==FormType.FormMedLabEdit);//a medical lab, which is behind the Chart
+			}
 			return listAlertItemsForUser;
 		}
 

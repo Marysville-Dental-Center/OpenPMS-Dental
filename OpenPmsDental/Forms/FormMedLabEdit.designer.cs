@@ -73,6 +73,7 @@ namespace OpenPmsDental{
 			this.textGenComments = new OpenPmsDental.ODtextBox();
 			this.textTestsOrd = new OpenPmsDental.ODtextBox();
 			this.textAddlInfo = new OpenPmsDental.ODtextBox();
+			this.labelMessagePatient = new System.Windows.Forms.Label();
 			this.groupPat.SuspendLayout();
 			this.groupOrderingPhys.SuspendLayout();
 			this.SuspendLayout();
@@ -597,6 +598,15 @@ namespace OpenPmsDental{
 			this.textAddlInfo.TabIndex = 0;
 			this.textAddlInfo.Text = "";
 			// 
+			// labelMessagePatient
+			// 
+			this.labelMessagePatient.Location = new System.Drawing.Point(571, 198);
+			this.labelMessagePatient.Name = "labelMessagePatient";
+			this.labelMessagePatient.Size = new System.Drawing.Size(395, 61);
+			this.labelMessagePatient.TabIndex = 330;
+			this.labelMessagePatient.UseMnemonic = false;
+			this.labelMessagePatient.Visible = false;
+			// 
 			// FormMedLabEdit
 			// 
 			this.ClientSize = new System.Drawing.Size(974, 790);
@@ -624,6 +634,7 @@ namespace OpenPmsDental{
 			this.Controls.Add(this.labelDateTCollect);
 			this.Controls.Add(this.textTotVol);
 			this.Controls.Add(this.labelTotalVol);
+			this.Controls.Add(this.labelMessagePatient);
 			this.Name = "FormMedLabEdit";
 			this.Text = "Medical Lab Edit";
 			this.Load += new System.EventHandler(this.FormMedLabEdit_Load);
@@ -688,6 +699,7 @@ namespace OpenPmsDental{
 		private UI.Button butProvSelect;
 		private UI.Button butPDF;
 		private UI.Button butShowHL7;
+		private System.Windows.Forms.Label labelMessagePatient;
 
 	}
 }

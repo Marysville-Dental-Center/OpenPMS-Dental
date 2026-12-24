@@ -3072,7 +3072,7 @@ Vital Signs
 			if(lName=="" || fName=="" || birthDate.Year<1880) {
 				return 0;
 			}
-			List<Patient> listPatients=HL7.HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthDate);
+			List<Patient> listPatients=HL7.HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthDate,out _);
 			return listPatients.Count==1 ? listPatients[0].PatNum : 0;
 		}
 

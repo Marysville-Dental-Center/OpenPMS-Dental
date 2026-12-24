@@ -939,6 +939,7 @@ OpenPmsDental/Forms/FormMedLabEdit.designer.cs	butDelete	8,758	85,24
 OpenPmsDental/Forms/FormMedLabEdit.designer.cs	textGenComments	734,70	232,58	
 OpenPmsDental/Forms/FormMedLabEdit.designer.cs	textTestsOrd	734,132	232,58	
 OpenPmsDental/Forms/FormMedLabEdit.designer.cs	textAddlInfo	734,8	232,58	
+OpenPmsDental/Forms/FormMedLabEdit.designer.cs	labelMessagePatient	571,198	395,61	
 OpenPmsDental/Forms/FormMedLabEdit.designer.cs	.			974,790
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	labelLName	112,59	68,23	
 OpenPmsDental/Forms/FormPatientEdit.Designer.cs	labelFName	112,86	68,23	

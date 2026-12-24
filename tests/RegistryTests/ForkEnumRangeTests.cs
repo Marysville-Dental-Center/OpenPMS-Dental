@@ -133,6 +133,8 @@ namespace RegistryTests {
 			Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(AlertType.PredeterminationNotSent));
 			Assert.AreEqual(127,(int)FormType.FormMaintenanceBoard);
 			Assert.AreEqual(119,(int)FormType.FormSupplyInventory);
+			Assert.AreEqual(103,(int)FormType.FormMedLabEdit);//docs/specs/api-hl7.md, section 8, bug 45
+			Assert.AreEqual(ForkEnums.FEATURE_MEDICAL_LABS,ForkEnums.GetFeature(FormType.FormMedLabEdit));
 			Assert.AreEqual(100,(int)DocumentMiscType.ForkReleaseManifest);
 			Assert.AreEqual(101,(int)DocumentMiscType.ForkReleaseSegment);
 			//S3b-7: the runtime part of a release (published and pulled only when the .NET runtime changes).
@@ -155,7 +157,7 @@ namespace RegistryTests {
 			//CH-API: the clearinghouse connection to the API, from the OpenPMS API's tinyint range.
 			Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(EclaimsCommBridge.OpenPmsApi));
 			Assert.AreEqual(111,(int)EclaimsCommBridge.OpenPmsApi);
-			Assert.AreEqual(25,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
+			Assert.AreEqual(26,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
 		}
 
 		[TestMethod]

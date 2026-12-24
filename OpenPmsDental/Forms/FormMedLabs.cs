@@ -44,9 +44,12 @@ namespace OpenPmsDental {
 				}
 				Cursor=Cursors.WaitCursor;
 				int reconcileFailedCount=0;
+				int countDiffering=0;
 				string reasonNotDone="";
 				try {
-					reconcileFailedCount=MedLabs.Reconcile();
+					List<int> listCounts=MedLabs.ReconcileOld();
+					reconcileFailedCount=listCounts[0];
+					countDiffering=listCounts[1];
 				}
 				catch(ODException ex) {
 					reasonNotDone=ex.Message;
@@ -58,6 +61,10 @@ namespace OpenPmsDental {
 				if(reconcileFailedCount>0) {
 					MessageBox.Show(this,Lan.g(this,"Some of the MedLab objects in the database could not be reconciled.\r\nThis may be due to an issue "
 						+"processing the original HL7 message text file.\r\nNumber failed")+": "+reconcileFailedCount);
+				}
+				if(countDiffering>0) {
+					MessageBox.Show(this,Lan.g(this,"Some of the labs are now in the chart with the patient number in their message, which gives another name or birth date than the chart. Each of them says so when it is opened "
+						+"here; check that it belongs in the chart.\r\nMessages with another name or birth date")+": "+countDiffering);
 				}
 				if(reasonNotDone=="") {//else it is still to be done
 					PrefsL.TrySave(() => Prefs.UpdateBool(PrefName.MedLabReconcileDone,true));//MA-ROUTE-PREFS

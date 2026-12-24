@@ -9,9 +9,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 			Api.Hl7InterfaceGuard.CheckMayWrite(Api.Hl7Exchange.EcwOlder);//HL7-GUARD: never beside the OpenPMS API (docs/specs/api-hl7.md, section 5)
 			SegmentHL7 seg=message.GetSegment(SegmentNameHL7.PID,true);
 			long patNum=PIn.Long(seg.GetFieldFullText(2));
-			Patient pat=HL7PatientFinder.GetPat(patNum,out bool isDeleted);
-			if(isDeleted) {
-				EcwSegmentPID.SaveRefused(message,new HL7RefusedException(HL7PatientFinder.GetReasonDeleted("patient","PatNum "+patNum.ToString())));
+			Patient pat=HL7PatientFinder.GetPat(patNum,out HL7ChartProblem problem);
+			if(problem!=HL7ChartProblem.None) {
+				EcwSegmentPID.SaveRefused(message,new HL7RefusedException(HL7PatientFinder.GetReasonProblem("patient","PatNum "+patNum.ToString(),problem)));
 				return;
 			}
 			Patient patOld=null;

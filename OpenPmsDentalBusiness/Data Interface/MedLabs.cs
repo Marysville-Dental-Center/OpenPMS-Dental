@@ -110,6 +110,21 @@ namespace OpenPmsDentalBusiness{
 			return Crud.MedLabCrud.SelectMany(command);
 		}
 
+		///<summary>True when each of these orders, just read from one message, is there a second time from the same patient segment, with the same status and reported time: the same message was read before.</summary>
+		public static bool IsMessageThereAlready(List<long> listMedLabNums) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),listMedLabNums);
+			}
+			if(listMedLabNums.Count==0) {
+				return false;
+			}
+			string medLabNums=string.Join(",",listMedLabNums.Select(x => POut.Long(x)));
+			string command="SELECT COUNT(*) FROM medlab medlabnew WHERE medlabnew.MedLabNum IN("+medLabNums+") AND NOT EXISTS(SELECT * FROM medlab WHERE medlab.PatNum=medlabnew.PatNum "
+				+"AND medlab.MedLabNum NOT IN("+medLabNums+") AND medlab.SpecimenID=medlabnew.SpecimenID AND medlab.SpecimenIDFiller=medlabnew.SpecimenIDFiller AND medlab.ObsTestID=medlabnew.ObsTestID "
+				+"AND medlab.DateTimeReported=medlabnew.DateTimeReported AND medlab.ResultStatus=medlabnew.ResultStatus AND medlab.OriginalPIDSegment=medlabnew.OriginalPIDSegment)";
+			return Db.GetCount(command)=="0";
+		}
+
 		public static void UpdateFileNames(List<long> listMedLabNums,string fileNameNew) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listMedLabNums,fileNameNew);
@@ -184,19 +199,26 @@ namespace OpenPmsDentalBusiness{
 		///will be updated to something like PatientAustin375.pdf.</para>
 		///<para>Throws ODException when the image folder cannot be reached, or no MedLab definition is enabled: it is then still to be done.</para></summary>
 		public static int Reconcile() {
+			Meth.NoCheckMiddleTierRole();
+			return ReconcileOld()[0];
+		}
+
+		///<summary>Reconcile, and how many messages went into a chart by its number with another name or birth date: { failed, differing }.  The reading raises no alerts for them.</summary>
+		public static List<int> ReconcileOld() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetInt(MethodBase.GetCurrentMethod());
+				return Meth.GetObject<List<int>>(MethodBase.GetCurrentMethod());
 			}
 			string command="SELECT * FROM medlab WHERE PatNum=0";
 			List<MedLab> listMedLabs=Crud.MedLabCrud.SelectMany(command);
 			if(listMedLabs.Count<1) {
-				return 0;
+				return new List<int> { 0,0 };
 			}
 			if(!IsImageFolderThere()) {
 				throw GetExceptionNoFolder();
 			}
 			List<long> listMedLabNumsNew=new List<long>();//used to delete old MedLab objects after creating these new ones from the HL7 message text
 			int failedCount=0;
+			int countDiffering=0;
 			List<string> listPathsFailed=new List<string>();//the MedLabs of these messages are kept
 			List<string> listPaths=listMedLabs.Select(x => x.FileName).Distinct().ToList();
 			//All messages are read and checked before the first one is written, so that a message that is refused does not leave the reading half done.
@@ -219,7 +241,8 @@ namespace OpenPmsDentalBusiness{
 					listPathsFailed.Add(relativePath);
 					continue;
 				}
-				List<long> listMedLabNums=MessageParserMedLab.Process(messageHL7,relativePath,false,out int countFilesNotStored);//re-creates the documents from the ZEF segments
+				List<long> listMedLabNums=MessageParserMedLab.ProcessOld(messageHL7,relativePath,out int countFilesNotStored,out bool isAnotherPatient);//re-creates the documents from the ZEF segments
+				countDiffering+=isAnotherPatient ? 1 : 0;
 				failedCount+=countFilesNotStored;
 				listMedLabNumsNew.AddRange(listMedLabNums);
 				MedLabs.UpdateFileNames(listMedLabNums,relativePath);
@@ -237,7 +260,7 @@ namespace OpenPmsDentalBusiness{
 			if(isFolderGone) {
 				throw GetExceptionNoFolder();
 			}
-			return failedCount;
+			return new List<int> { failedCount,countDiffering };
 		}
 
 		///<summary>The A to Z folder itself.  With cloud storage, whether the storage answers.</summary>

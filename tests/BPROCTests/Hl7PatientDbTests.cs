@@ -207,6 +207,26 @@ namespace BPROCTests {
 			Read(Standalone(_number.ToString()));
 			Assert.AreEqual("2 New St",GetAddress(patientNow));
 		}
+
+		///<summary>Damaged links: it is not known whose the message is.</summary>
+		[TestMethod]
+		public void ChartsMergedInACircle_TheMessageIsRefused() {
+			Patient patientA=NewPatient("CircleA",chartNumber:_number.ToString());
+			Patient patientB=NewPatient("CircleB");
+			Merge(patientA,patientB);
+			Merge(patientB,patientA);
+			DataCore.NonQ("UPDATE patientlink SET DateTimeLink='2026-03-01 08:00:00' WHERE PatNumFrom IN("+patientA.PatNum+","+patientB.PatNum+")");
+			AddOther(patientB,"C"+_number);
+			Enable(HL7InternalType.HL7v2_6);
+			AssertRefused(() => Read(Version26(patientA.PatNum.ToString())),"merged into each other",patientA,patientB);
+			AssertRefused(() => Read(Version26(other:"C"+_number)),"merged into each other",patientA,patientB);
+			DataCore.NonQ("DELETE FROM hl7def");
+			Enable(HL7InternalType.eCWStandalone);
+			AssertRefused(() => Read(Standalone(_number.ToString())),"merged into each other",patientA,patientB);
+			Patient patient=NewPatient("Child",chartNumber:"7"+_number);
+			AssertRefused(() => Read(Standalone("7"+_number,guarNumber:_number.ToString(),guarName:"CircleA^Jane")),"guarantor",patient,patientA,patientB);
+			AssertRefused(() => EcwADT.ProcessMessage(new MessageHL7(Tight(patientA.PatNum.ToString())),false,false),"merged into each other",patientA,patientB);
+		}
 		#endregion Bug 42: merged and deleted charts
 
 		#region Bug 43: impossible dates

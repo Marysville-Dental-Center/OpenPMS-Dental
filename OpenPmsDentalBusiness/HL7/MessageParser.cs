@@ -241,24 +241,24 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//The number of a chart that was merged into another is that patient's.  That of a deleted chart is refused below: a message must not bring it back, or put data where nobody sees it.
 			string numberDeciding="PatNum "+patNum.ToString();
 			//pat will be null if patNum==0
-			pat=HL7PatientFinder.GetPat(patNum,out bool isDeleted);
+			pat=HL7PatientFinder.GetPat(patNum,out HL7ChartProblem problem);
 			_isByOldChart=pat!=null && pat.PatNum!=patNum;
-			if(pat==null && !isDeleted && patNumFromIds>0) {
+			if(pat==null && problem==HL7ChartProblem.None && patNumFromIds>0) {
 				numberDeciding="PatNum "+patNumFromIds.ToString();
-				pat=HL7PatientFinder.GetPat(patNumFromIds,out isDeleted);
+				pat=HL7PatientFinder.GetPat(patNumFromIds,out problem);
 				_isByOldChart=pat!=null && pat.PatNum!=patNumFromIds;
 			}
 			//If ChartNumber is a field in their defined PID segment, and they are not using eCWTight or Full internal type
 			//Use the ChartNumber followed by Name and Birthdate to try to locate the patient for this message if chartNum is not null
 			bool isByName=false;
 			List<Patient> listPatsByName=new List<Patient>();
-			if(def.InternalType!=HL7InternalType.eCWFull && def.InternalType!=HL7InternalType.eCWTight && pat==null && !isDeleted && chartNum!=null) {
+			if(def.InternalType!=HL7InternalType.eCWFull && def.InternalType!=HL7InternalType.eCWTight && pat==null && problem==HL7ChartProblem.None && chartNum!=null) {
 				numberDeciding="ChartNumber "+chartNum;
-				pat=HL7PatientFinder.GetPatByChartNumber(chartNum,out isDeleted);
+				pat=HL7PatientFinder.GetPatByChartNumber(chartNum,out problem);
 				_isByOldChart=pat!=null && !string.Equals(pat.ChartNumber,chartNum,StringComparison.OrdinalIgnoreCase);
 				//If not using eCWTight or Full integration, if pat is still null we need to try to locate patient by name and birthdate
-				if(pat==null && !isDeleted) {
-					listPatsByName=HL7PatientFinder.GetPatsByNameAndBirthday(patLName,patFName,birthdate);
+				if(pat==null && problem==HL7ChartProblem.None) {
+					listPatsByName=HL7PatientFinder.GetPatsByNameAndBirthday(patLName,patFName,birthdate,out problem);
 					if(listPatsByName.Count==1) {//of several none is taken, unless an external ID below says which
 						pat=listPatsByName[0];
 						isByName=true;
@@ -270,7 +270,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//Use the external OIDs stored in the oidexternal table to find the patient
 			//Only trust the external IDs if all OIDs refer to the same patient
 			long patNumFromExtIds=0;
-			if(pat==null && !isDeleted) {
+			if(pat==null && problem==HL7ChartProblem.None) {
 				bool isOldChart=false;
 				for(int i=0;i<listOids.Count;i++) {
 					OIDExternal oidExternalCur=OIDExternals.GetByRootAndExtension(listOids[i].rootExternal,listOids[i].IDExternal);
@@ -290,13 +290,13 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 				if(patNumFromExtIds>0) {//will be 0 if not in the OIDExternal table or no external IDs supplied or more than one supplied and they point to different pats (ambiguous)
 					numberDeciding="PatNum "+patNumFromExtIds.ToString();
-					pat=HL7PatientFinder.GetPat(patNumFromExtIds,out isDeleted);
+					pat=HL7PatientFinder.GetPat(patNumFromExtIds,out problem);
 					_isByOldChart=pat!=null && isOldChart;
 				}
 			}
 			#endregion Locate Patient Using External OIDs
-			if(isDeleted) {
-				Refuse(HL7PatientFinder.GetReasonDeleted("patient",numberDeciding));
+			if(problem!=HL7ChartProblem.None) {
+				Refuse(HL7PatientFinder.GetReasonProblem("patient",numberDeciding,problem));
 			}
 			if(pat==null && listPatsByName.Count>1) {
 				Refuse(HL7PatientFinder.GetReasonSeveral("patient",chartNum,listPatsByName));
@@ -1118,31 +1118,31 @@ namespace OpenPmsDentalBusiness.HL7 {
 			Patient guarOld=null;
 			//Find guarantor by guar.PatNum if defined and in this segment
 			//As for the patient: the number of a merged chart is that of the patient it was merged into, and that of a deleted one is refused.
-			bool isDeleted=false;
+			HL7ChartProblem problem=HL7ChartProblem.None;
 			bool isByOldChart=false;
 			string numberDeciding="";
 			List<Patient> listGuarsByName=new List<Patient>();
 			if(guarPatNum!=0) {
 				numberDeciding="PatNum "+guarPatNum.ToString();
-				guar=HL7PatientFinder.GetPat(guarPatNum,out isDeleted);
+				guar=HL7PatientFinder.GetPat(guarPatNum,out problem);
 				isByOldChart=guar!=null && guar.PatNum!=guarPatNum;
 			}
 			else if(guarPatNumFromIds!=0) {
 				numberDeciding="PatNum "+guarPatNumFromIds.ToString();
-				guar=HL7PatientFinder.GetPat(guarPatNumFromIds,out isDeleted);
+				guar=HL7PatientFinder.GetPat(guarPatNumFromIds,out problem);
 				isByOldChart=guar!=null && guar.PatNum!=guarPatNumFromIds;
 			}
 			else if(guarChartNum!="") {//guarPatNum and guarPatNumFromList was 0 so try to get guar by guar.ChartNumber or name and birthdate
 				//try to find guarantor using chartNumber
 				numberDeciding="ChartNumber "+guarChartNum;
-				guar=HL7PatientFinder.GetPatByChartNumber(guarChartNum,out isDeleted);
+				guar=HL7PatientFinder.GetPatByChartNumber(guarChartNum,out problem);
 				isByOldChart=guar!=null && !string.Equals(guar.ChartNumber,guarChartNum,StringComparison.OrdinalIgnoreCase);
-				if(guar==null && !isDeleted) {
+				if(guar==null && problem==HL7ChartProblem.None) {
 					//try to find the guarantor by using name and birthdate
 					string strGuarLName=seg.GetFieldComponent(guarNameOrdinal,0);
 					string strGuarFName=seg.GetFieldComponent(guarNameOrdinal,1);
 					DateTime guarBirthdate=guarBirthdateOrdinal==-1 ? DateTime.MinValue : FieldParser.DateTimeParse(seg.GetFieldFullText(guarBirthdateOrdinal));
-					listGuarsByName=HL7PatientFinder.GetPatsByNameAndBirthday(strGuarLName,strGuarFName,guarBirthdate);
+					listGuarsByName=HL7PatientFinder.GetPatsByNameAndBirthday(strGuarLName,strGuarFName,guarBirthdate,out problem);
 					if(listGuarsByName.Count==1) {//if none, guar will still be null, triggering creation of new guarantor further down.
 						guar=listGuarsByName[0];
 						if(!isCheck) {
@@ -1154,7 +1154,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			long guarExtPatNum=0;
-			if(guar==null && !isDeleted) {//As a last resort, use the external IDs for this patient in the oidexternal to find the guar
+			if(guar==null && problem==HL7ChartProblem.None) {//As a last resort, use the external IDs for this patient in the oidexternal to find the guar
 				//Use the external OIDs stored in the oidexternal table to find the patient
 				//Only trust the external IDs if all OIDs refer to the same patient
 				for(int i=0;i<listOids.Count;i++) {
@@ -1175,11 +1175,11 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 				if(guarExtPatNum>0) {//will be 0 if not in the OIDExternal table or no external IDs supplied or more than one supplied and they point to different pats (ambiguous)
 					numberDeciding="PatNum "+guarExtPatNum.ToString();
-					guar=HL7PatientFinder.GetPat(guarExtPatNum,out isDeleted);
+					guar=HL7PatientFinder.GetPat(guarExtPatNum,out problem);
 				}
 			}
-			if(isDeleted) {
-				Refuse(HL7PatientFinder.GetReasonDeleted("guarantor",numberDeciding));
+			if(problem!=HL7ChartProblem.None) {
+				Refuse(HL7PatientFinder.GetReasonProblem("guarantor",numberDeciding,problem));
 			}
 			if(guar==null && listGuarsByName.Count>1) {
 				Refuse(HL7PatientFinder.GetReasonSeveral("guarantor",guarChartNum,listGuarsByName));

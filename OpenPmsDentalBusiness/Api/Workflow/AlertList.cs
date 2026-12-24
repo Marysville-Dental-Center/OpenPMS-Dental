@@ -955,6 +955,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case FormType.FormEmailInbox:
 				case FormType.FormCareCreditTransactions:
 				case FormType.FormWebForms:
+				case FormType.FormMedLabEdit:
 					return AlertListTab.PatientsAppointments;
 				case FormType.FormEServicesWebSchedRecall:
 				case FormType.FormEServicesSignupPortal:

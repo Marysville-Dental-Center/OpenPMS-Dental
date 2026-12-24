@@ -77,7 +77,7 @@ namespace OpenPmsDentalBusiness {
 
 	///<summary>Enum representing different alert types. Any additional entries to this enum will need to be linked to the AlertCategory table. Do so with by calling the helper method in ConvertDatabases8. There will be one link to this type's specific category and one link to AlertCategory with InternalName 'OdAllTypes'.</summary>
 	public enum AlertType {
-		///<summary>0 - Generic. Informational, has no action associated with it</summary>
+		///<summary>0 - Generic. Informational. Has no action of its own, but may name a window to open (FormMedLabEdit)</summary>
 		Generic,
 		///<summary>1 - Opens the Online Payments Window when clicked</summary>
 		[Description("Online Payments Pending")]
@@ -381,13 +381,16 @@ namespace OpenPmsDentalBusiness {
 		[Description("PaySuite Reconciliation"),ReservedEnumValue("PaySuite is not built yet.")]
 		FrmPaySuiteReconciliation,
 		//This program's own values count down from 127, because alertitem.FormToOpen is tinyint(4) (docs/port-notes/FORK-ENUMS.md, "tinyint
-		//enums"). 127 to 120: routine maintenance; 119 to 112: inventory tracking.
+		//enums"). 127 to 120: routine maintenance; 119 to 112: inventory tracking; 103: medical labs.
 		///<summary>127 - Routine maintenance (fork only): FormMaintBoard, the maintenance board.</summary>
 		[Description("Maintenance Board")]
 		FormMaintenanceBoard=127,
 		///<summary>119 - Inventory tracking (fork only): FormSupplyInventory, for the low-stock and expiring alerts.</summary>
 		[Description("Supply Inventory")]
 		FormSupplyInventory=119,
+		///<summary>103 - Medical labs (fork only): FormMedLabEdit, for a lab whose message has another name or birth date than the chart it went into. FKey is the MedLabNum. Seen by who may open the Chart.</summary>
+		[Description("Medical Lab")]
+		FormMedLabEdit=103,
 	}
 
 }
