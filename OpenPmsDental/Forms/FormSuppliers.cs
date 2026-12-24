@@ -36,8 +36,6 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"UserName"),80);
 			gridMain.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"Password"),80);
-			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"Note"),150);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
@@ -49,7 +47,6 @@ namespace OpenPmsDental {
 				row.Cells.Add(_listSuppliers[i].CustomerId);
 				row.Cells.Add(_listSuppliers[i].Website);
 				row.Cells.Add(_listSuppliers[i].UserName);
-				row.Cells.Add(_listSuppliers[i].Password);
 				row.Cells.Add(_listSuppliers[i].Note);
 				gridMain.ListGridRows.Add(row);
 			}

@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness{
 		public string Website;
 		/// <summary>The username used to log in to the supplier website.</summary>
 		public string UserName;
-		/// <summary>The password to log in to the supplier website.  Not encrypted or hidden in any way.</summary>
+		/// <summary>The password to log in to the supplier website.  Not encrypted.  Shown in Edit Supplier alone, by its Show button; each look is in the Audit Trail.</summary>
 		public string Password;
 		/// <summary>Any note regarding supplier.  Could hold address, CC info, etc.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]

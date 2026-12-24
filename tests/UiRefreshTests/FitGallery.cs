@@ -205,6 +205,7 @@ namespace UiRefreshTests {
 							ProcedureAttachmentsGallery.Prepare(root,window,state);//CH-AUTO-3: Attachments for the Claim with fictional procedures and pictures (states pa-*)
 							SeatDateGallery.Prepare(root,window,state);//SEAT-DATE-2: Edit Claim's seat strip and Claims to Send's Waiting for Seat (states seat*)
 							PayerFreqGallery.Prepare(root,window,state);//PAYER-FREQ: Edit Appointment's Read Payer History, the Alerts window's two opens, the Treatment Plan rows' reasons (states payerfreq-*)
+							SupplierPasswordGallery.Prepare(root,window,state);//a supplier's hidden password (states supplier-*)
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks
@@ -800,6 +801,10 @@ namespace UiRefreshTests {
 			}
 			//PAYER-FREQ: Edit Appointment's Read Payer History, the Alerts window's two opens, the Treatment Plan rows (PayerFreqGallery fills them after the font pass).
 			if(PayerFreqGallery.IsState(window,state)) {
+				return root;
+			}
+			//A supplier's hidden password (SupplierPasswordGallery fills the two windows after the font pass).
+			if(state.StartsWith(SupplierPasswordGallery.STATE_PREFIX,StringComparison.Ordinal)) {
 				return root;
 			}
 			//PAYPLAN-PROJ: the dynamic payment plan window's note (PayPlanProjGallery fills it after the font pass).

@@ -40,7 +40,8 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			ApiRowTables.Get<Supply>().Delete!,ApiOperations.MoveSupplies,ApiOperations.SetSupplyOnHand,ApiOperations.AdjustSupplyStock,ApiOperations.ReceiveSupplies,
 			ApiOperations.RepairSupplyStock,ApiOperations.ConfirmSupplyMaterials,ApiOperations.ReplaceSupplyProcCodes,ApiOperations.CreateSupplyOrders,ApiOperations.AddSupplyOrderItems,
 			ApiRowTables.Get<SupplyOrderItem>().Get!,ApiRowTables.Get<SupplyOrderItem>().Update!,ApiRowTables.Get<SupplyOrderItem>().Delete!,ApiOperations.SaveSupplyCountLine,
-			ApiOperations.GetSupplyCountLine,ApiOperations.DeleteSupplyCountLine,ApiOperations.PostSupplyCount,ApiOperations.ResumeSupplyCount,ApiOperations.DiscardSupplyCount }
+			ApiOperations.GetSupplyCountLine,ApiOperations.DeleteSupplyCountLine,ApiOperations.PostSupplyCount,ApiOperations.ResumeSupplyCount,ApiOperations.DiscardSupplyCount,ApiOperations.ShowSupplierPassword,
+			ApiOperations.RunSuppliesMaintenanceCheck }
 			.Concat(new[] { typeof(Supplier),typeof(SupplyNeeded),typeof(SupplyOrder),typeof(SupplyLot) }.SelectMany(x => ApiRowTables.Get(x).GetOperations()))
 			.Select(x => x.OperationId).Distinct().ToArray();
 	}
@@ -135,6 +136,11 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			if(isNew) {
 				supplier.SupplierNum=((Supplier)ApiRowValues.FromJson(apiRowTable,jsonObject,apiOperation.OperationId)).SupplierNum;
 			}
+		}
+
+		///<summary>A look at the password kept for a supplier's website: the API writes its line in the log, then answers it. To show only, never kept or logged.</summary>
+		public static string ShowPassword(long supplierNum) {
+			return SupplyCalls.Area.Save<SupplierPassword>(new object(),ApiOperations.ShowSupplierPassword,null,SetupListCalls.Path("SupplierNum",supplierNum)).Value!.Password;
 		}
 
 		///<summary>Up or Down: the supplies go past supplyNumPast, the one shown above or below them.</summary>
@@ -279,9 +285,10 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			}
 		}
 
-		public static void PostCount(long supplyCountNum,string reason) {
-			SupplyCalls.Area.Save<JsonObject>(new object(),ApiOperations.PostSupplyCount,new PostSupplyCountRequest { Reason=reason },SetupListCalls.Path("SupplyCountNum",supplyCountNum),
-				timeout:_timeoutLong);
+		///<summary>Returns how many lines went into stock, of the whole count.</summary>
+		public static int PostCount(long supplyCountNum,string reason) {
+			return SupplyCalls.Area.Save<SupplyCountPosted>(new object(),ApiOperations.PostSupplyCount,new PostSupplyCountRequest { Reason=reason },
+				SetupListCalls.Path("SupplyCountNum",supplyCountNum),timeout:_timeoutLong).Value!.LinesAdjusted;
 		}
 
 		public static void ResumeCount(long supplyCountNum) {

@@ -24,7 +24,7 @@ OpenPmsDental.SheetEditMobilePreviewPanel	own control	1	0	keeps		(outside covera
 OpenPmsDental.TableTimeBar	own control	3	0	yes	TableTimeBar.PaintModern (UI-13)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a framed column of 5-minute cells, filled cells Accent/AccentSubtle, cells, letters and slider steps at the window's scale (owner row 'Time pattern on the left looks odd')
 OpenPmsDental.TextBoxWiki	own control	1	0	yes	UiInputFrame (UI-12); UiScrollLook (UI-13)	CodeBase/UI/UiInputFrame	a rich text box: framed; scroll bars in the Fluent look
 OpenPmsDental.ToothChartTextBelowStrip	own control	1	0	yes	ToothChartTextBelowStrip (UI-4c)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	
-OpenPmsDental.UI.Button	own control	2970	16	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
+OpenPmsDental.UI.Button	own control	2971	16	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
 OpenPmsDental.UI.CheckBox	own control	1267	6	yes	UI.CheckBox (UI-4a)	OpenPmsDental/UI/CheckBox	
 OpenPmsDental.UI.ComboBox	own control	568	0	yes	UI.ComboBox (UI-4b)	OpenPmsDental/UI/ComboBox	
 OpenPmsDental.UI.ComboBoxClinicPicker	own control	84	0	yes	ComboBoxClinicPicker (UI-4b)	OpenPmsDental/UI/ClinicSelector/ComboBoxClinicPicker	

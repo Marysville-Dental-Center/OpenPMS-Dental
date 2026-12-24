@@ -32,6 +32,27 @@ namespace OpenPmsDental {
 			textNote.Text=SupplierCur.Note;
 		}
 
+		///<summary>Shows the password, or hides it again. Hidden, Windows lets nobody copy it, so a copy is a look too.</summary>
+		private void butShowPassword_Click(object sender,EventArgs e) {
+			bool isShowing=textPassword.UseSystemPasswordChar;
+			if(isShowing) {
+				if(!Security.IsAuthorized(EnumPermType.SupplierEdit)) {
+					return;
+				}
+				if(!SupplierCur.IsNew) {//of a new one only what was typed just now shows
+					string password="";
+					if(!SetupListsL.TrySave(() => password=Suppliers.ShowPassword(SupplierCur.SupplierNum,SupplierCur.Password))) {
+						return;
+					}
+					if(password!="" && textPassword.Text==SupplierCur.Password) {//else it was typed over
+						textPassword.Text=password;
+					}
+				}
+			}
+			textPassword.UseSystemPasswordChar=!isShowing;
+			butShowPassword.Text=isShowing ? Lan.g(this,"Hide") : Lan.g(this,"Show");
+		}
+
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(SupplierCur.IsNew){
 				DialogResult=DialogResult.Cancel;

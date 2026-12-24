@@ -8,7 +8,6 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
-using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDental {
 	///<summary>Supply Inventory, Inventory, Stock Count. Shows the office's open count, if there is one, for any user, and saves every counted row
@@ -424,9 +423,6 @@ namespace OpenPmsDental {
 			int countAdjusted;
 			try {
 				countAdjusted=InventoryTracking.PostOpenCount(_supplyCount.SupplyCountNum,textReason.Text);
-				if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: the API's answer has no number
-					countAdjusted=_listCountRows.Count(x => x.IsCounted && Math.Round(x.QtyCounted,2)!=Math.Round(x.QtyProgram,2));
-				}
 			}
 			catch(Exception ex) {
 				//Some or all of it may be posted (a failure part-way, or the answer was lost). The count was opened again: the lines the post adjusted

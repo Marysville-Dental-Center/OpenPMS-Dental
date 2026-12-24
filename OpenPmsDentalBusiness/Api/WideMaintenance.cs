@@ -58,6 +58,8 @@ namespace OpenPmsDentalBusiness.Api {
 			new WideArea(ApiArea.TimeClock,ApiOperations.RunTimeCardMaintenanceCheck,"clockevent employee payperiod timeadjust timecardrule",hasNotesCheck:false),
 			new WideArea(ApiArea.Accounting,ApiOperations.RunAccountingMaintenanceCheck,"account accountingautopay journalentry reconcile transaction transactioninvoice",
 				hasNotesCheck:false),
+			new WideArea(ApiArea.Supplies,ApiOperations.RunSuppliesMaintenanceCheck,"supplycount supplycountline supplyledger supplylot supplyneeded supplyorder supplyorderitem supplyprocpending",
+				hasNotesCheck:false),
 		};
 
 		///<summary>Tests only: answers in place of the API.</summary>

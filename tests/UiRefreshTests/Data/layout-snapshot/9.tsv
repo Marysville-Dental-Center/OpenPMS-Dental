@@ -407,6 +407,7 @@ OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	label4	74,89	56,23
 OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	textUserName	136,116	144,20	
 OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	label5	58,116	72,23	
 OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	textPassword	136,143	144,20	
+OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	butShowPassword	286,143	48,20	
 OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	label6	66,143	64,23	
 OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	textNote	136,170	401,60	
 OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	label7	90,170	40,23	

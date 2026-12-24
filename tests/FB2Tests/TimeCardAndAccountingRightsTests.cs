@@ -318,6 +318,50 @@ namespace FB2Tests {
 			Assert.AreEqual(0,listMessages.Count,string.Join("|",listMessages));
 		}
 
+		///<summary>Owner, 2026-12-24: hidden until Show, which needs the permission to edit suppliers; each look is in the Audit Trail. The list never shows it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ASuppliersPassword_IsHiddenUntilShow_AndEachLookIsLogged() {
+			List<string> listMessages=Run(new[] { EnumPermType.SupplierEdit },() => {
+				Supplier supplier=new Supplier { Name="Example Dental Supply",UserName="front",Password="synthetic-secret",Phone="",CustomerId="",Website="",Note="" };
+				Suppliers.Insert(supplier);
+				string line=EnumPermType.SupplierEdit+": Supplier #"+supplier.SupplierNum+": website password shown.";
+				FormSuppliers formSuppliers=new FormSuppliers();
+				Show(formSuppliers);
+				OpenPmsDental.UI.GridOD gridMain=(OpenPmsDental.UI.GridOD)Find(formSuppliers,"gridMain");
+				Assert.IsTrue(gridMain.ListGridRows.Count>0);
+				Assert.IsFalse(gridMain.ListGridRows.SelectMany(x => x.Cells).Any(x => x.Text.Contains("synthetic-secret")));
+				Assert.IsFalse(Enumerable.Range(0,gridMain.Columns.Count).Any(x => gridMain.Columns[x].Heading=="Password"));
+				FormSupplierEdit formSupplierEdit=new FormSupplierEdit { SupplierCur=Suppliers.GetOne(supplier.SupplierNum) };
+				Show(formSupplierEdit);
+				System.Windows.Forms.TextBox textPassword=(System.Windows.Forms.TextBox)Find(formSupplierEdit,"textPassword");
+				long securityLogNum=LastLog();
+				Assert.IsTrue(textPassword.UseSystemPasswordChar,"Windows copies nothing out of such a box.");
+				LogIn(0);
+				Press(formSupplierEdit,"butShowPassword");//without the permission
+				Assert.IsTrue(textPassword.UseSystemPasswordChar);
+				LogIn(0,EnumPermType.SupplierEdit);
+				Assert.AreEqual("",LogsAfter(securityLogNum));
+				Press(formSupplierEdit,"butShowPassword");
+				Assert.AreEqual("False Hide synthetic-secret",textPassword.UseSystemPasswordChar+" "+Find(formSupplierEdit,"butShowPassword").Text+" "+textPassword.Text);
+				Press(formSupplierEdit,"butShowPassword");
+				Assert.AreEqual("True Show",textPassword.UseSystemPasswordChar+" "+Find(formSupplierEdit,"butShowPassword").Text);
+				Assert.AreEqual(line,LogsAfter(securityLogNum));
+				Press(formSupplierEdit,"butShowPassword");
+				Assert.AreEqual(line+"\n"+line,LogsAfter(securityLogNum),"Each look.");
+				Press(formSupplierEdit,"butSave");
+				Assert.AreEqual("synthetic-secret",Scalar("SELECT Password FROM supplier WHERE SupplierNum="+supplier.SupplierNum));
+				//A new one: only what was typed just now.
+				securityLogNum=LastLog();
+				formSupplierEdit=new FormSupplierEdit { SupplierCur=new Supplier { IsNew=true } };
+				Show(formSupplierEdit);
+				Find(formSupplierEdit,"textPassword").Text="synthetic-new";
+				Press(formSupplierEdit,"butShowPassword");
+				Assert.AreEqual("",LogsAfter(securityLogNum));
+			});
+			CollectionAssert.AreEqual(new[] { NOT_AUTHORIZED+GroupPermissions.GetDesc(EnumPermType.SupplierEdit) },listMessages);
+		}
+
 		///<summary>With a lock date and the permission limited to new transactions: neither matters for a reconcile.</summary>
 		[TestMethod]
 		[Timeout(180000)]

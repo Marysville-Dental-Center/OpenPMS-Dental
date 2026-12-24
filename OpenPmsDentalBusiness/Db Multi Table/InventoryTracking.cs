@@ -1003,8 +1003,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),supplyCountNum,reason);
 			}
 			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
-				SupplySaves.PostCount(supplyCountNum,reason);
-				return 0;//the window counts the lines that differ (FormSupplyCount)
+				return SupplySaves.PostCount(supplyCountNum,reason);
 			}
 			if(string.IsNullOrWhiteSpace(reason)) {
 				throw new ApplicationException(Lans.g("InventoryTracking","A reason is required."));

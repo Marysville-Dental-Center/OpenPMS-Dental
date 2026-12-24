@@ -34,6 +34,7 @@ namespace OpenPmsDental{
 			this.textUserName = new System.Windows.Forms.TextBox();
 			this.label5 = new System.Windows.Forms.Label();
 			this.textPassword = new System.Windows.Forms.TextBox();
+			this.butShowPassword = new OpenPmsDental.UI.Button();
 			this.label6 = new System.Windows.Forms.Label();
 			this.textNote = new System.Windows.Forms.TextBox();
 			this.label7 = new System.Windows.Forms.Label();
@@ -127,6 +128,16 @@ namespace OpenPmsDental{
 			this.textPassword.Name = "textPassword";
 			this.textPassword.Size = new System.Drawing.Size(144, 20);
 			this.textPassword.TabIndex = 5;
+			this.textPassword.UseSystemPasswordChar = true;
+			// 
+			// butShowPassword
+			// 
+			this.butShowPassword.Location = new System.Drawing.Point(286, 143);
+			this.butShowPassword.Name = "butShowPassword";
+			this.butShowPassword.Size = new System.Drawing.Size(48, 20);
+			this.butShowPassword.TabIndex = 6;
+			this.butShowPassword.Text = "Show";
+			this.butShowPassword.Click += new System.EventHandler(this.butShowPassword_Click);
 			// 
 			// label6
 			// 
@@ -143,7 +154,7 @@ namespace OpenPmsDental{
 			this.textNote.Multiline = true;
 			this.textNote.Name = "textNote";
 			this.textNote.Size = new System.Drawing.Size(401, 60);
-			this.textNote.TabIndex = 6;
+			this.textNote.TabIndex = 7;
 			// 
 			// label7
 			// 
@@ -162,7 +173,7 @@ namespace OpenPmsDental{
 			this.butDelete.Location = new System.Drawing.Point(8, 268);
 			this.butDelete.Name = "butDelete";
 			this.butDelete.Size = new System.Drawing.Size(81, 26);
-			this.butDelete.TabIndex = 6;
+			this.butDelete.TabIndex = 8;
 			this.butDelete.Text = "Delete";
 			this.butDelete.Click += new System.EventHandler(this.butDelete_Click);
 			// 
@@ -172,7 +183,7 @@ namespace OpenPmsDental{
 			this.butSave.Location = new System.Drawing.Point(501, 268);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 26);
-			this.butSave.TabIndex = 7;
+			this.butSave.TabIndex = 9;
 			this.butSave.Text = "&Save";
 			this.butSave.Click += new System.EventHandler(this.butSave_Click);
 			// 
@@ -181,6 +192,7 @@ namespace OpenPmsDental{
 			this.ClientSize = new System.Drawing.Size(584, 302);
 			this.Controls.Add(this.textNote);
 			this.Controls.Add(this.label7);
+			this.Controls.Add(this.butShowPassword);
 			this.Controls.Add(this.textPassword);
 			this.Controls.Add(this.label6);
 			this.Controls.Add(this.textUserName);
@@ -218,6 +230,7 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.TextBox textUserName;
 		private System.Windows.Forms.Label label5;
 		private System.Windows.Forms.TextBox textPassword;
+		private OpenPmsDental.UI.Button butShowPassword;
 		private System.Windows.Forms.Label label6;
 		private System.Windows.Forms.TextBox textNote;
 		private System.Windows.Forms.Label label7;

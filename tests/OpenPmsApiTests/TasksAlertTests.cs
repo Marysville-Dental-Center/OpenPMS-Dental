@@ -156,10 +156,10 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,WideMaintenance.GetAreas(B.DbmMode.Check).Count+WideMaintenance.GetAreas(B.DbmMode.Breakdown).Count,"they only read");
 			List<WideArea> listWideAreas=WideMaintenance.GetAreas(B.DbmMode.Fix);
 			CollectionAssert.AreEqual(new[] { ApiArea.Patients,ApiArea.Procedures,ApiArea.Appointments,ApiArea.Clinical,ApiArea.TasksCommlog,ApiArea.TimeClock,
-				ApiArea.Accounting },listWideAreas.Select(x => x.Area).ToArray());
+				ApiArea.Accounting,ApiArea.Supplies },listWideAreas.Select(x => x.Area).ToArray());
 			foreach(WideArea wideArea in listWideAreas) {
 				_kit.Api.Serve(wideArea.Operation,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["Log"]="Fixed",["NumberFound"]=3 });
-				foreach(string checkName in new[] { "DatesNoZeros","TablesWithClinicNumNegative","SpecialCharactersInNotes" }.Take(wideArea.Area==ApiArea.Clinical || wideArea.Area==ApiArea.Accounting ? 1 : wideArea.HasNotesCheck ? 3 : 2)) {
+				foreach(string checkName in new[] { "DatesNoZeros","TablesWithClinicNumNegative","SpecialCharactersInNotes" }.Take(wideArea.Area==ApiArea.Clinical || wideArea.Area==ApiArea.Accounting || wideArea.Area==ApiArea.Supplies ? 1 : wideArea.HasNotesCheck ? 3 : 2)) {
 					WideFix wideFix=WideMaintenance.RunFix(wideArea,checkName);
 					Assert.AreEqual("Fixed 3 False",wideFix.Log+" "+wideFix.NumberFixed+" "+wideFix.IsRefused);
 					_kit.AssertBody("{'Check':'"+checkName+"','Mode':'Fix'}");

@@ -49,6 +49,20 @@ namespace OpenPmsDentalBusiness{
 			Crud.SupplierCrud.Update(supplier);
 		}
 
+		///<summary>The password kept for the supplier's website, for someone who asks to see it: each look is in the Audit Trail (owner, 2026-12-24), the line first. Blank, without a
+		///line, when none is kept. passwordLoaded: as the window has it.</summary>
+		public static string ShowPassword(long supplierNum,string passwordLoaded) {
+			Meth.NoCheckMiddleTierRole();
+			if(string.IsNullOrEmpty(passwordLoaded)) {
+				return "";
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT: with its line
+				return SupplySaves.ShowPassword(supplierNum);
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.SupplierEdit,0,"Supplier #"+supplierNum+": website password shown.");
+			return passwordLoaded;
+		}
+
 		///<summary>Surround with try-catch.</summary>
 		public static void DeleteObject(Supplier supplier){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

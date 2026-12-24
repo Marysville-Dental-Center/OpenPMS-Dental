@@ -72,6 +72,19 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => SupplySaves.Save(supply,supplyOld,null,MakeSetting(),0));
 		}
 
+		///<summary>Each look is asked of the API, which writes its line first; none without a password.</summary>
+		[TestMethod]
+		public void ASuppliersPassword_IsAnsweredByTheApi_ForEachLook() {
+			_kit.Api.Serve(ApiOperations.ShowSupplierPassword,call => new JsonObject { ["Password"]="synthetic" });
+			Assert.AreEqual("synthetic",B.Suppliers.ShowPassword(6,"synthetic"));
+			Assert.AreEqual("synthetic",B.Suppliers.ShowPassword(6,"synthetic"));
+			Assert.AreEqual("",B.Suppliers.ShowPassword(6,""));
+			CollectionAssert.AreEqual(new[] { "POST /suppliers/6/ShowPassword","POST /suppliers/6/ShowPassword" },_kit.TakeRequests());
+			_kit.Api.Serve(ApiOperations.ShowSupplierPassword,call => throw new FakeSetupListsApi.Refusal(409,"no_password","No password is kept."));
+			Assert.AreEqual("no_password",Assert.Throws<ApiException>(() => B.Suppliers.ShowPassword(6,"synthetic")).Code);
+			Assert.IsFalse(_kit.ListLog.Any(x => x.Contains("synthetic")),"The password is in no log.");
+		}
+
 		[TestMethod]
 		public void ASupplyOrSupplierInUse_IsRefusedInTheProgramsWords() {
 			_kit.Store(MakeSupply());
@@ -234,9 +247,9 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void ACount_IsPostedAndDiscarded_AndDirectWritersStop() {
-			_kit.Api.Serve(ApiOperations.PostSupplyCount,call => new JsonObject { ["SupplyCountNum"]=2 });
+			_kit.Api.Serve(ApiOperations.PostSupplyCount,call => new JsonObject { ["SupplyCountNum"]=2,["LinesAdjusted"]=3 });
 			_kit.Api.Serve(ApiOperations.DiscardSupplyCount,call => new JsonObject { ["SupplyCountNum"]=2 });
-			B.InventoryTracking.PostOpenCount(2,"Quarterly count");
+			Assert.AreEqual(3,B.InventoryTracking.PostOpenCount(2,"Quarterly count"));
 			ClinicalKit.AssertJson("{\"Reason\":\"Quarterly count\"}",_kit.GetBody());
 			B.InventoryTracking.DiscardOpenCount(2);
 			CollectionAssert.AreEqual(new[] { "POST /supplycounts/2/Post","POST /supplycounts/2/Discard" },_kit.TakeRequests());
