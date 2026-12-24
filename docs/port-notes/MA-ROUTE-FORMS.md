@@ -130,7 +130,7 @@ with `PatNum` null (an anonymous screening); the lines of `deleteScreenGroup` fo
 
 **Answered in the specification at 92ac81f** (2026-12-24; not served, and this program's client is older): 1, as `DeleteEobs`, for a payment the same user just made with Finalize Payment, Create Check or the ERA
 window's Batch, which are all the ways the program takes EOBs along; 3; 4, as `MaxFileBytes` of `getDocumentStore`; 5, as `UsedBy`; 6; 7, as three operations on `/ehramendments/{num}/File`; 8, listed once the API
-serves everything about images. The program takes 4 to 7 up with the client that has them. The direct delete of 1 waits for the service's commit.
+serves everything about images. The program takes 5 up already: a layout in use is refused with the program's sentence for each kind of use and how many there are, and with "in use elsewhere" for a kind it does not know (`LayoutSaves.DeleteSheetDef`); 4, 6 and 7 later. The direct delete of 1 waits for the service's commit.
 
 ## Before the area is switched on
 

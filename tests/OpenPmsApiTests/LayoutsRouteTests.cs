@@ -152,6 +152,13 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"in_use","The layout is in use.");
 			ApiException ex=Assert.Throws<ApiException>(() => B.SheetDefs.DeleteObject(sheetDef.SheetDefNum));
 			Assert.AreEqual("in_use",ex.Code);
+			//Each kind of use in the program's own sentence, and one that this program does not know.
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"in_use","The layout is in use.",x => x["UsedBy"]=new JsonArray(new JsonObject { ["Kind"]="Laboratory",["Count"]=2 },
+				new JsonObject { ["Kind"]="ClinicDefault",["Count"]=1 },new JsonObject { ["Kind"]="SomethingNew",["Count"]=1 },new JsonObject { ["Kind"]="not a kind",["Count"]=1 }));
+			ex=Assert.Throws<ApiException>(() => B.SheetDefs.DeleteObject(sheetDef.SheetDefNum));
+			Assert.AreEqual("SheetDef is in use by laboratories. Not allowed to delete. (2)\r\nSheetDef is in use by clinics. Not allowed to delete.\r\n"
+				+"SheetDef is in use elsewhere. Not allowed to delete.",OpenPmsDental.SetupListsL.GetText(ex));
+			Assert.AreEqual("in_use",ex.Code);
 			_kit.TakeRequests();
 			B.SheetDefs.DeleteObject(sheetDef.SheetDefNum);
 			_kit.AssertRequests("GET /sheetdefs/"+sheetDef.SheetDefNum+"/Whole","DELETE /sheetdefs/"+sheetDef.SheetDefNum);

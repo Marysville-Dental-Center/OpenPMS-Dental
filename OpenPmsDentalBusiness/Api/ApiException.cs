@@ -165,6 +165,9 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyList<ApiInUseReference> UsedBy { get; }
 		///<summary>How many there are in all.</summary>
 		public long Count { get; }
+		///<summary>Every kind of record that uses it, with how many, when the operation says so (deleteSheetDef: Problem.UsedBy); empty otherwise. A kind may be one this program
+		///does not know.</summary>
+		public IReadOnlyList<(string kind,int count)> UsedByKinds { get; internal set; }=Array.Empty<(string,int)>();
 
 		public ApiInUseException(string operationId,string requestId,string message,IReadOnlyList<ApiInUseReference> usedBy,long? count)
 			:base(operationId,409,CODE_IN_USE,requestId,message)

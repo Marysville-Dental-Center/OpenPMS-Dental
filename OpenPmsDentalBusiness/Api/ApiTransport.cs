@@ -682,7 +682,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
 				string detailInUse=GetUserDetail(apiOperation,code,problem);//MA-ROUTE-INS: "Not allowed to delete a carrier that has plans..." and what else it lists
 				throw Fail(new ApiInUseException(apiOperation.OperationId,requestId,message,GetInUseReferences(problem),problem?.Count) {
-					UserDetail=detailInUse,References=GetShownReferences(problem,message,detailInUse) });
+					UserDetail=detailInUse,References=GetShownReferences(problem,message,detailInUse),UsedByKinds=GetUsedByKinds(problem) });
 			}
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
@@ -839,13 +839,23 @@ namespace OpenPmsDentalBusiness.Api {
 			List<ApiInUseReference> listReferences=new List<ApiInUseReference>();
 			foreach(ProblemReferencesItem? problemReferencesItem in (problem?.References??new List<ProblemReferencesItem>()).Take(RecordNameText.ApiReferencesMax)) {
 				string kind=problemReferencesItem?.Kind??"";
-				if(kind=="" || kind.Length>60 || !kind.All(x => (x>='A' && x<='Z') || (x>='a' && x<='z')) || problemReferencesItem!.Num<=0) {
+				if(!IsKind(kind) || problemReferencesItem!.Num<=0) {
 					continue;
 				}
 				string? name=problemReferencesItem.Withheld==true ? null : RecordNameText.GetApiName(problemReferencesItem.Name);
 				listReferences.Add(new ApiInUseReference(kind,problemReferencesItem.Num,name));
 			}
 			return listReferences;
+		}
+
+		private static bool IsKind(string kind) {
+			return kind!="" && kind.Length<=60 && kind.All(x => (x>='A' && x<='Z') || (x>='a' && x<='z'));
+		}
+
+		///<summary>Problem.UsedBy, bounded: the kinds of record that use the row, with how many.</summary>
+		internal static IReadOnlyList<(string kind,int count)> GetUsedByKinds(Problem? problem) {
+			return (problem?.UsedBy??new List<ProblemUsedByItem>()).Take(RecordNameText.ApiReferencesMax).Where(x => x!=null && IsKind(x.Kind??"") && x.Count>0)
+				.Select(x => (x.Kind,x.Count)).ToList();
 		}
 
 		///<summary>The problem's field errors, bounded (API-2, 3.7.1): at most ApiFieldError.MaxCount, a field name of at most 200 characters of

@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -176,9 +177,29 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			sheetDef.IsNew=false;
 		}
 
-		///<summary>Deletes the layout, unless something uses it: refused then with what does (ApiInUseException).</summary>
+		///<summary>Deletes the layout, unless something uses it: refused then (in_use), with what does in the program's words.</summary>
 		public static void DeleteSheetDef(long sheetDefNum) {
-			ImagesCalls.DeleteWhole(ApiOperations.GetSheetDefWhole,ApiOperations.DeleteSheetDef,"SheetDefNum",sheetDefNum,SheetDefWindowSave.What);
+			try {
+				ImagesCalls.DeleteWhole(ApiOperations.GetSheetDefWhole,ApiOperations.DeleteSheetDef,"SheetDefNum",sheetDefNum,SheetDefWindowSave.What);
+			}
+			catch(ApiInUseException ex) when(ex.UsedByKinds.Count>0) {
+				throw new ApiInUseException(ex.OperationId,ex.RequestId,string.Join("\r\n",ex.UsedByKinds.Select(x => GetTextInUse(x.kind,x.count)).Distinct()),ex.UsedBy,ex.Count) {
+					UsedByKinds=ex.UsedByKinds };
+			}
+		}
+
+		///<summary>SheetDefs.DeleteObject's sentence for the kind of use, with how many; a kind this program does not know is "elsewhere".</summary>
+		private static string GetTextInUse(string kind,int count) {
+			string text=Lans.g("sheetDefs",kind switch {
+				"Referral" => "SheetDef is already in use by referrals. Not allowed to delete.",
+				"Automation" => "SheetDef is in use by automation. Not allowed to delete.",
+				"Laboratory" => "SheetDef is in use by laboratories. Not allowed to delete.",
+				"PracticeDefault" => "SheetDef is in use as a default sheet. Not allowed to delete.",
+				"ClinicDefault" => "SheetDef is in use by clinics. Not allowed to delete.",
+				"SharedDevice" => "SheetDef is in use by eClipboard. Not allowed to delete.",
+				_ => "SheetDef is in use elsewhere. Not allowed to delete.",
+			});
+			return count>1 ? text+" ("+count.ToString(CultureInfo.InvariantCulture)+")" : text;
 		}
 
 		///<summary>At sign-in, of a user whose dashboard still has a layout of its own from an older version: the first dashboard on it becomes the user's and the layout goes.

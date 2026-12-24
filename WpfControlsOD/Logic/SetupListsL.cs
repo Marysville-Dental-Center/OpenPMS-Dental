@@ -62,7 +62,7 @@ namespace OpenPmsDental {
 		public static string GetText(ApiException apiException) {
 			List<string> listTexts=new List<string> { apiException.Message };
 			listTexts.AddRange(apiException.FieldErrors.Select(x => x.Message).Where(x => !string.IsNullOrWhiteSpace(x)));
-			if(apiException is ApiInUseException apiInUseException) {//Named on the screen alone, by the API's names for staff.
+			if(apiException is ApiInUseException apiInUseException && apiInUseException.UsedBy.Count>0) {//Named on the screen alone, by the API's names for staff.
 				listTexts.Add(SetupListsApi.GetNames(apiInUseException,6).TrimEnd());
 			}
 			return string.Join("\r\n",listTexts.Distinct(StringComparer.Ordinal));
