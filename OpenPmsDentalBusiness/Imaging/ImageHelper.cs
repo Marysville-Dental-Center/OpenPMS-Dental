@@ -21,11 +21,11 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>This alters the bitmap in raw memory without creating a copy.</summary>
 		public static void ApplyColorSettings(Bitmap bitmap,int windowingMin,int windowingMax){
-			if(windowingMax==0 || (windowingMax==255 && windowingMin==0)){
-				return;
-			}
 			byte min=(byte)DicomHelper.ClampWindowing(windowingMin);
 			byte max=(byte)DicomHelper.ClampWindowing(windowingMax);
+			if(windowingMax==0 || (max==255 && min==0)){
+				return;
+			}
 			//Bitmaps here have 8 bits per channel. DICOM data with 12 or 16 bits is windowed by DicomHelper.ApplyWindowing before it gets here.
 			BitmapData bitmapData = null;
 			try {
@@ -114,65 +114,9 @@ namespace OpenPmsDentalBusiness {
 			g.DrawImage(bitmapSource,0,0,bitmapRaw.Width,bitmapRaw.Height);
 			//DrawDrawings(g);//can't do this here because our drawing routine is in OD proper.
 			//If needed, it's subsequent step.
-			//APPLY BRIGHTNESS AND CONTRAST - 
-			//(create inputValues and outputValues from stored db function/table).
-			if((imageSettingFlags & ImageSettingFlags.COLORFUNCTION) != 0 && bitmapFiltered==null &&//a filtered source already has its window
-				document.WindowingMax != 0 && //Do not apply color function if brightness/contrast have never been set (assume normal settings).
-				!(document.WindowingMax == 255 && document.WindowingMin == 0)) {//Don't apply if brightness/contrast settings are normal.
-				float[] inputValues = new float[] {
-					document.WindowingMin/255f,
-					document.WindowingMax/255f,
-				};
-				float[] outputValues = new float[]{
-					0,
-					1,
-				};
-				BitmapData bitmapData = null;
-				try {
-					bitmapData = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height),
-						ImageLockMode.ReadWrite, bitmap.PixelFormat);
-					unsafe {
-						byte* pBytes;
-						if(bitmapData.Stride < 0) {//Indicates bitmap is bottom up, but that should never happen
-							pBytes = (byte*)bitmapData.Scan0.ToPointer() + bitmapData.Stride * (bitmapData.Height - 1);
-						}
-						else {
-							pBytes = (byte*)bitmapData.Scan0.ToPointer();
-						}
-						//The following loop goes through each byte of each 32-bit value and applies the color function to it.
-						//Thus, the same transformation is performed to all 4 color components equivalently for each pixel.
-						for (int i = 0; i < bitmapData.Stride * bitmapData.Height; i++) {
-							float colorComponent = pBytes[i] / 255f;
-							float rangedOutput;
-							if (colorComponent <= inputValues[0]) {
-								rangedOutput = outputValues[0];
-							}
-							else if (colorComponent >= inputValues[inputValues.Length - 1]) {
-								rangedOutput = outputValues[outputValues.Length - 1];
-							}
-							else {
-								int j = 0;
-								//j never increments here, so this must all be code for some future color enhancement idea that's not documented.
-								//Seems like maybe a pixel needs to be between two given input values to get transformed to the same interpolated position between 2 output values
-								while (!(inputValues[j] <= colorComponent && colorComponent < inputValues[j + 1])) {
-									j++;
-								}
-								rangedOutput = ((colorComponent - inputValues[j]) * (outputValues[j + 1] - outputValues[j]))
-									/ (inputValues[j + 1] - inputValues[j]);
-							}
-							pBytes[i] = (byte)Math.Round(255 * rangedOutput);
-						}
-					}
-				}
-				catch {
-				}
-				finally {
-					try {
-						bitmap.UnlockBits(bitmapData);
-					}
-					catch {
-					}
-				}
+			//Brightness and contrast, by the one function every other use of an 8-bit image has. A filtered source already has its window.
+			if((imageSettingFlags & ImageSettingFlags.COLORFUNCTION)!=0 && bitmapFiltered==null) {
+				ApplyColorSettings(bitmap,document.WindowingMin,document.WindowingMax);
 			}
 			bitmapFiltered?.Dispose();
 			return bitmap;

@@ -122,6 +122,23 @@ namespace CLAIMDCMTests {
 			TestSupport.AssertAreaNear(bitmap,Inset(TestSupport.RightHalf),TestSupport.ExpectedRight,"150 shows as 170");
 		}
 
+		///<summary>An 8-bit image has nothing above 255, so a stored window beyond it (from another program) means 255, as everywhere else. It was used as it
+		///is, on the transparency too: the picture came out darker, and darker again on the claim's black.</summary>
+		[TestMethod]
+		public void BuildFileBytes_AWindowBeyond255_CountsAs255() {
+			foreach(int[] arrayWindow in new[] { new[] { 0,300 },new[] { 50,300 },new[] { -20,4095 } }) {
+				Document document=MakeDocument("window.png");
+				document.WindowingMin=arrayWindow[0];
+				document.WindowingMax=arrayWindow[1];
+				string message="Window "+arrayWindow[0]+" to "+arrayWindow[1];
+				int min=Math.Max(0,arrayWindow[0]);
+				using Bitmap bitmap=Decode(ClaimAttachImage.BuildFileBytes(document,MakeTwoTone(ImageFormat.Png)),ImageFormat.Png);
+				Assert.AreEqual(255,bitmap.GetPixel(10,10).A,message+": nothing is transparent.");
+				TestSupport.AssertAreaNear(bitmap,Inset(TestSupport.LeftHalf),(LeftGray-min)*255/(255-min),message);
+				TestSupport.AssertAreaNear(bitmap,Inset(TestSupport.RightHalf),(RightGray-min)*255/(255-min),message);
+			}
+		}
+
 		[TestMethod]
 		public void BuildFileBytes_NeverChangesTheDocument() {
 			Document document=MakeDocument("old-crop.jpg");

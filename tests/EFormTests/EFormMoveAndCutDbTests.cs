@@ -56,6 +56,27 @@ namespace EFormTests {
 			Assert.AreEqual("eForm #"+eForm.EFormNum+" moved from patient #901",GetLogs(902).Single());
 		}
 
+		///<summary>Images 50: a layout the check-in's forms rules name cannot be deleted, as a sheet's cannot; the rule then named a layout that is gone.</summary>
+		[TestMethod]
+		public void ALayoutNamedByAFormsRule_IsNotDeleted() {
+			EFormDef eFormDef=new EFormDef { Description="Synthetic history" };
+			EFormDefs.Insert(eFormDef);
+			EClipboardSheetDef eClipboardSheetDef=new EClipboardSheetDef { EFormDefNum=eFormDef.EFormDefNum,MinAge=-1,MaxAge=-1,IgnoreSheetDefNums="",SheetDefNumsConsidered="" };
+			eClipboardSheetDef.EClipboardSheetDefNum=OpenPmsDentalBusiness.Crud.EClipboardSheetDefCrud.Insert(eClipboardSheetDef);
+			string message="";
+			try {
+				EFormDefs.Delete(eFormDef.EFormDefNum);
+			}
+			catch(ApplicationException ex) {
+				message=ex.Message;
+			}
+			StringAssert.Contains(message,"Not allowed to delete.");
+			Assert.IsNotNull(OpenPmsDentalBusiness.Crud.EFormDefCrud.SelectOne(eFormDef.EFormDefNum));
+			OpenPmsDentalBusiness.Crud.EClipboardSheetDefCrud.Delete(eClipboardSheetDef.EClipboardSheetDefNum);
+			EFormDefs.Delete(eFormDef.EFormDefNum);
+			Assert.IsNull(OpenPmsDentalBusiness.Crud.EFormDefCrud.SelectOne(eFormDef.EFormDefNum),"Without the rule it is.");
+		}
+
 		private static EFormField InsertFieldDef(bool isNew) {
 			EFormFieldDef eFormFieldDef=new EFormFieldDef { EFormDefNum=77,ValueLabel="Phone" };
 			EFormFieldDefs.Insert(eFormFieldDef);

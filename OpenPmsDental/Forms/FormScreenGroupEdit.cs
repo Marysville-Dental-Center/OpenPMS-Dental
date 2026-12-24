@@ -261,7 +261,7 @@ namespace OpenPmsDental{
 				screen.ScreenGroupOrder=_listScreens.Last().ScreenGroupOrder+1;//increments for next
 			}
 			while(true) {
-				//Trick the sheet into thinking it is a "new" screen but keep all the other values from the previous screening.
+				//A new screen, but keep all the other values from the previous screening. The sheet is a new one each time too (below).
 				screen.IsNew=true;
 				screen.ScreenNum=0;
 				//For Anonymous patients always default to unknowns.
@@ -284,11 +284,12 @@ namespace OpenPmsDental{
 				if(formSheetFillEdit.DialogResult!=DialogResult.OK) {
 					return;
 				}
-				if(!SetupListsL.TrySave(() => Screens.CreateScreenFromSheet(sheet,screen))) {
+				if(!SetupListsL.TrySave(() => Screens.CreateScreenFromSheet(formSheetFillEdit.SheetCur,screen))) {
 					return;
 				}
 				screen.ScreenGroupOrder++;
 				FillGrid();
+				sheet=Screens.CreateNextSheet(formSheetFillEdit.SheetCur);//each person has a sheet of their own
 			}
 		}
 
@@ -435,7 +436,7 @@ namespace OpenPmsDental{
 					break;
 				}
 				if(formSheetFillEdit.SheetCur!=null) {//It wasn't deleted, create a screen.
-					if(!SetupListsL.TrySave(() => Screens.CreateScreenFromSheet(sheet,screen))) {
+					if(!SetupListsL.TrySave(() => Screens.CreateScreenFromSheet(formSheetFillEdit.SheetCur,screen))) {
 						break;
 					}
 					//Now try and process the screening chart for treatment planned sealants.

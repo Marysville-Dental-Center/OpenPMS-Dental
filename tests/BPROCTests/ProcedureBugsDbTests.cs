@@ -10,6 +10,7 @@ using System.Linq;
 using System.Threading;
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.HL7;
 using UnitTestsCore;
@@ -440,6 +441,41 @@ namespace BPROCTests {
 		#region Screenings, HL7 and maintenance
 		private static Sheet NewScreening(Patient patient,params SheetField[] arraySheetFields) {
 			return new Sheet { PatNum=patient.PatNum,SheetFields=arraySheetFields.ToList() };
+		}
+
+		///<summary>Images 49: each anonymous person screened has a sheet of their own. One sheet was used for all, so each save wrote over the answers of the
+		///person before, and every screening pointed at that sheet. The answers are still carried over to start with.</summary>
+		[TestMethod]
+		public void Screening_AnonymousPersons_EachHasTheirOwnSheet() {
+			ScreenGroup screenGroup=new ScreenGroup { Description="School",SGDate=DateTime.Today,ProvName="" };
+			ScreenGroups.Insert(screenGroup);
+			int count=0;
+			string carried="";
+			WindowRig.Run(() => {
+				using FormScreenGroupEdit formScreenGroupEdit=new FormScreenGroupEdit(screenGroup);
+				WindowRig.Set(formScreenGroupEdit,"_listScreenPats",new List<ScreenPat>());
+				WindowRig.Call(formScreenGroupEdit,"FillGrid");
+				WindowRig.Call(formScreenGroupEdit,"AddAnonymousScreensForSheets");
+			},form => {
+				if(!(form is FormSheetFillEdit formSheetFillEdit) || count==2) {
+					return false;//the third person: closed, nothing saved
+				}
+				count++;
+				SheetField sheetField=formSheetFillEdit.SheetCur.SheetFields.Single(x => x.FieldName=="Comments");
+				if(count==2) {
+					carried=sheetField.FieldValue;
+				}
+				sheetField.FieldValue="Answer "+count;
+				WindowRig.CallWith(formSheetFillEdit,"butOK_Click",EventArgs.Empty);
+				return true;
+			});
+			Assert.AreEqual(2,count);
+			List<OpenPmsDentalBusiness.Screen> listScreens=Screens.GetScreensForGroup(screenGroup.ScreenGroupNum);
+			Assert.AreEqual(2,listScreens.Count);
+			Assert.AreEqual("Answer 1",carried,"Carried over to start with.");
+			List<string> listAnswers=listScreens.Select(x => Sheets.GetSheet(x.SheetNum).SheetFields.Single(y => y.FieldName=="Comments").FieldValue).ToList();
+			Assert.AreEqual("Answer 1, Answer 2",string.Join(", ",listAnswers));
+			Assert.AreNotEqual(listScreens[0].SheetNum,listScreens[1].SheetNum);
 		}
 
 		///<summary>Procedures 15: a procedure made complete is logged as completed.</summary>

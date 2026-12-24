@@ -212,7 +212,13 @@ namespace OpenPmsDental {
 			}
 			if(frmEFormDefEdit.IsDeleted){
 				//We must delete the form and the fields from the db
-				EFormDefs.Delete(eFormDef.EFormDefNum);
+				try{
+					EFormDefs.Delete(eFormDef.EFormDefNum);
+				}
+				catch(ApplicationException ex){//a forms rule named it since the window's own check
+					MessageBox.Show(ex.Message);
+					return;
+				}
 				for(int i=0;i<eFormDef.ListEFormFieldDefs.Count;i++) {
 					EFormFieldDefs.Delete(eFormDef.ListEFormFieldDefs[i].EFormFieldDefNum);
 				}

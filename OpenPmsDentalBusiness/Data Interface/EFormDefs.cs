@@ -117,12 +117,41 @@ namespace OpenPmsDentalBusiness{
 			Crud.EFormDefCrud.Update(eFormDef);
 		}
 
-		///<summary></summary>
+		///<summary>Why the layout cannot be deleted, or "": a forms rule of the check-in (eclipboardsheetdef) names it, as SheetDefs.DeleteObject refuses for
+		///a sheet.</summary>
+		public static string GetInUseText(long eFormDefNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetString(MethodBase.GetCurrentMethod(),eFormDefNum);
+			}
+			if(eFormDefNum==0) {
+				return "";
+			}
+			DataTable table=Db.GetTable("SELECT DISTINCT ClinicNum FROM eclipboardsheetdef WHERE EFormDefNum="+POut.Long(eFormDefNum)+" ORDER BY ClinicNum");
+			if(table.Rows.Count==0) {
+				return "";
+			}
+			string text=Lans.g("EFormDefs","This eForm is in use by the forms patients are asked to fill out. Not allowed to delete.");
+			if(!PrefC.HasClinicsEnabled) {
+				return text;
+			}
+			List<string> listClinics=new List<string>();
+			for(int i=0;i<table.Rows.Count;i++) {
+				string abbr=Clinics.GetAbbr(PIn.Long(table.Rows[i]["ClinicNum"].ToString()));
+				listClinics.Add(string.IsNullOrEmpty(abbr) ? "Default" : abbr);
+			}
+			return text+"\r\n"+string.Join(", ",listClinics);
+		}
+
+		///<summary>Throws an ApplicationException with GetInUseText when the layout is in use; nothing is deleted then.</summary>
 		public static void Delete(long eFormDefNum) {
 			ImagesCalls.CheckDirect("EFormDefs.Delete");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eFormDefNum);
 				return;
+			}
+			string textInUse=GetInUseText(eFormDefNum);
+			if(textInUse!="") {
+				throw new ApplicationException(textInUse);
 			}
 			Crud.EFormDefCrud.Delete(eFormDefNum);
 		}

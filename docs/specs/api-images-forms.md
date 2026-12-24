@@ -767,9 +767,34 @@ Found in the mounts (2026-12-23; [BUGS-IMAGES](../port-notes/BUGS-IMAGES.md#find
     and all planned procedures of a preauthorization at once. **Fixed**. All are skipped with a message. **The API must** refuse to delete such an entry (`deleteRxPat`); its delete of procedures
     already skips the last ones of a preauthorization (`Preauth`).
 
+49. `F/FormScreenGroupEdit.cs` 242 (`AddAnonymousScreensForSheets`): one sheet was used for all anonymous persons screened in a row. Each save wrote over the answers of the person before, and every `screen` row had the same
+    `SheetNum`.
+    **Fixed**. A new sheet for each (`Screens.CreateNextSheet`), with the answers of the person before to start with, as before; a signature is not carried over. In the API: a sheet per person, then `saveScreenFromSheet`.
+    Screenings saved before share the last person's sheet; what it said of the others is lost, the `screen` row of each is right.
+50. `DI/EFormDefs.cs` `Delete`: an eForm layout that a forms rule of the check-in names (`eclipboardsheetdef.EFormDefNum`) could be deleted; the rule then named nothing. A sheet layout is refused.
+    **Fixed**. Refused in the designer and by `Delete`: "This eForm is in use by the forms patients are asked to fill out. Not allowed to delete.", with the clinics. In the API: `deleteEFormDef` the same, 409 `in_use`.
 51. `B/Imaging/ClaimAttachDicom.cs` 234: the copy of a DICOM image that Attach Images and a new claim put on a claim left out the image's saved filters, so it did not look as in the Imaging module; other images, and the picture
     for DentalXChange, had them.
     **Fixed**. `BuildClaimAttachFile` must be given them (`DocumentAdjusts.GetSettings`). What the program makes of an image for a claim or an e-mail, pixel for pixel: [golden-pictures.md](../develop/golden-pictures.md).
+
+52. `F/FormSheetDefEdit.cs` 2776 (`UpdateRevisionID`): whether fields were added or removed is told by their number alone. One removed and one added in the same session leave `RevID` as it was, so patients are not asked to
+    fill out the changed form, and an earlier answer is taken for the present one.
+    **Fixed in the API**, not in the program: `saveSheetDef` compares by key. `RevID` + 1 when a stored `SheetFieldDefNum` is missing from the list sent, when a row without a number (a new field) is in it, or when the
+    `FieldValue` of a static text with the same number differs. Once per save, never for a new layout. The program leaves `RevID` to it.
+54. `ImagingCapture/Session/CaptureSessionController.Retake.cs` 93 (`SetSlotRotation`, "Always rotate this slot"): the layout's slot, this mount's slot and the Setup line are three writes. When the second fails the first
+    stays, with a notice; when the line cannot be written both are put back, by two more writes that can fail too.
+    **Fixed in the API**, not in the program: both slots and the `Setup` line in one transaction, or none of them. The slot of this mount is the one of the same `ItemOrder`; without one in the layout: 422, nothing written.
+
+55. `B/Imaging/ImageHelper.cs` 119 (`ApplyDocumentSettingsToImage`, second of two ways to window an 8-bit image): a stored `WindowingMax` above 255 on an ordinary image was used as it is, on the transparency too, so a claim's
+    picture, a thumbnail, a patient's picture on a sheet and what the AI service gets came out darker, and a claim's JPEG darkened it once more. The display and e-mails limited it to 255. Nothing in the program stores such a value for an ordinary image (both sliders, right-drag,
+    Enhance and its presets, All in mount, Imaging setup's default and the capture sessions give 0 to 255; retake and the AI bridge store none; a copy or paste takes the original's; only the import of a DICOM file stores
+    4095, for that file); it can come with data of another program.
+    **Fixed**. One function windows an 8-bit image everywhere (`ApplyColorSettings`), each value limited to 0 to 255. The claim's own rounded an exact half the other way now and then, so a claim's picture with a
+    window can differ from before by one grey; it is now the e-mail's and the display's. In the API the same: only a DICOM image reads a value above 255 as the old 12-bit scale.
+
+**Deviation of the API in the pictures it makes** (decided 2026-12-24): GDI+ takes an image that is flipped at 0 or 90 degrees one pixel aside or not by the image's size, from its own rounding, for which there is no formula. The API
+treats every size as "middle" ([golden-pictures.md](../develop/golden-pictures.md#what-gdi-does-when-it-turns-or-flips)), as GDI+ does with every picture that is not flipped. The difference is at most one pixel each way and is not
+visible. The program stays as it is.
 
 **The rule for the findings of an image that goes elsewhere** (39 to 43). A single image's drawings, and its findings (`MountNum` 0), are in the pixels of the original image, before crop, flip and rotation. A finding of an
 image in a mount (`DocNum` and `MountNum` set) is in the mount's coordinates. For an image of `w` x `h` pixels, **never swapped**, a point `(x, y)` of the image is in the mount at:
@@ -808,7 +833,8 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
 66. `Frm/FrmEFormFillEdit.xaml.cs:400`: an eForm deleted elsewhere while it is filled in is saved into nothing: no form, and rows of `eformfield` that belong to none.
     **Fixed in the API**: 404, and the window stays open.
 67. `IS` `DeleteEobAttach`: the EOB of a file that is in use loses its row, and the file stays in the EOBs folder for good.
-    **Fixed in the API**: `deleteEobAttach` answers 409 `file_in_use` and deletes neither.
+    **Fixed in the API**: `deleteEobAttach` answers 409 `file_in_use` and deletes neither. A file that is already gone is no failure. The EOBs of a deleted pre-authorization, and of a cancelled payment (24), the same way:
+    all their files first, then the rows.
 68. `Frm/FrmEFormFillEdit.xaml.cs` `TryToSaveData`: the window shows the form's date without seconds and compares it with the stored one, so Save of a form nobody changed, the first time after it was made, writes
     it again and logs an edit. **Fixed with the move**: the same minute is the same date (`EFormWindowSave`), and a form in which nothing differs is not sent.
 

@@ -60,7 +60,7 @@ namespace ImagingTests {
 			Assert.IsTrue(body.IndexOf("ApplyColorSettings(bitmapWindowed,")<body.IndexOf("ImageAdjust.ApplyToCopy("),"Brightness/contrast first.");
 			Assert.IsTrue(body.IndexOf("ImageAdjust.ApplyToCopy(")<body.IndexOf("g.RotateTransform("),"Before the rotation and crop.");
 			StringAssert.Contains(body,"g.DrawImage(bitmapSource,");
-			StringAssert.Contains(body,"bitmapFiltered==null &&//a filtered source already has its window","No second brightness/contrast.");
+			StringAssert.Contains(body,"&& bitmapFiltered==null) {","No second brightness/contrast.");
 			StringAssert.Contains(MethodBody(helper,"public static Bitmap GetImageCroppedDicom(Document document,BitmapDicom bitmapDicom,bool doSaveCropConversion,"),
 				"ImageAdjust.WindowDicom(bitmapDicom,document.WindowingMin,document.WindowingMax,imageAdjustSettings);","DICOM thumbnails (IMG-P3c-2; the filters passed in, so a claim render stays without the database).");
 			StringAssert.Contains(MethodBody(helper,"public static Bitmap LoadBitmap(Document document,string patFolder){"),"WithAdjust(bitmapResult,document)",

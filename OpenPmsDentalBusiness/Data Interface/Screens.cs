@@ -32,6 +32,26 @@ namespace OpenPmsDentalBusiness{
 			return screen;
 		}
 
+		///<summary>The sheet for the next anonymous person: a new one, not saved yet, with the answers of the one before to start with. A signature is not
+		///carried over: it is of the person before.</summary>
+		public static Sheet CreateNextSheet(Sheet sheet) {
+			Meth.NoCheckMiddleTierRole();
+			Sheet sheetNext=sheet.Copy();
+			sheetNext.SheetNum=0;
+			sheetNext.IsNew=true;
+			sheetNext.SheetFields.RemoveAll(x => x.FieldType==SheetFieldType.Parameter);//saved anew from Parameters
+			foreach(SheetField sheetField in sheetNext.SheetFields) {
+				sheetField.SheetFieldNum=0;
+				sheetField.SheetNum=0;
+				if(sheetField.FieldType==SheetFieldType.SigBox || sheetField.FieldType==SheetFieldType.SigBoxPractice) {
+					sheetField.FieldValue="";
+					sheetField.DateTimeSig=DateTime.MinValue;
+					sheetField.UserSigned=0;
+				}
+			}
+			return sheetNext;
+		}
+
 		///<summary>Fills in what the patient's chart says for a new screening: nothing of the person screened before stays, also where the chart says nothing.</summary>
 		public static void SetFromPatient(Screen screen,Patient patient) {
 			Meth.NoCheckMiddleTierRole();

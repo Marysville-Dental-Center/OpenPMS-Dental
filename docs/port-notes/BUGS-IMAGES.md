@@ -111,9 +111,22 @@ DICOM file are new functions; their tests fail with the fix taken out. `ImageTra
 
 Targeted gate (full build with analyzers, 11 suites): 4,670 tests, 4,634 passed, 36 skipped, none failed.
 
+## Screenings, eForm layouts, pictures for claims
+
+2026-12-24: bugs 49, 50, 51 and 55 of section 9.
+
+- **49**: `Screens.CreateNextSheet` makes the sheet of the next anonymous person; `FormScreenGroupEdit` saved one sheet again and again. `ProcedureBugsDbTests` enters two persons in the windows themselves (`WindowRig.Run`
+  takes a function for the windows that open).
+- **50**: `EFormDefs.GetInUseText`, asked by the designer's Delete and by `EFormDefs.Delete`, which throws. `EFormMoveAndCutDbTests`.
+- **51**: `ClaimAttachDicom.BuildClaimAttachFile` must be given the saved filters. `ProcedureAttachmentsClaimDbTests`.
+- **55**: `ImageHelper.ApplyDocumentSettingsToImage` had a window function of its own; now `ApplyColorSettings`. `ClaimAttachImageTests`, and the golden pictures `claim-window-0-300-grey8` and `claim-window-50-300-grey8`.
+- The [golden pictures](../develop/golden-pictures.md) in `tests/GoldenPictures`, for the OpenPMS API and for these.
+
+Each test failed before its fix.
+
 ## Fixed in the API, not in the program
 
-3, 4, 5, 7, 8, 12 (the Layout window), 15, 16 (Duplicate's translations), 21, 22, 24, 28, 45 (all or nothing), 46.
+3, 4, 5, 7, 8, 12 (the Layout window), 15, 16 (Duplicate's translations), 21, 22, 24, 28, 45 (all or nothing), 46, 52, 54.
 
 ## Left
 

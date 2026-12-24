@@ -747,6 +747,11 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 		#region Methods - private Event Handlers, other buttons
 		///<summary></summary>
 		private void butDelete_Click(object sender,EventArgs e) {
+			string textInUse=EFormDefs.GetInUseText(EFormDefCur.EFormDefNum);
+			if(textInUse!=""){
+				MessageBox.Show(textInUse);
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete entire form?")){
 				return;
 			}
