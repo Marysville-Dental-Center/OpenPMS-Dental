@@ -120,6 +120,32 @@ namespace CardNumberTests {
 			return Enumerable.Range(0,count).Select(x => string.Concat(Enumerable.Range(0,random.Next(1,7)).Select(y => piece()+arrayBetween[random.Next(arrayBetween.Length)]))).ToList();
 		}
 
+		///<summary>Texts that are hard to read: long, or full of numbers that begin like a card's, each at most 64 KB. Every one but the last ends or begins with one card, "4111 1111 1111 1111", and has no
+		///other. CanStepRead: the fork step takes them too, within seconds.</summary>
+		public static List<(string Name,string Text,bool CanStepRead)> GetLong() {
+			const string CARD="4111 1111 1111 1111";
+			Random random=new Random(20261224);
+			string receipt=string.Concat(Enumerable.Repeat("Receipt of the practice, thank you. Total 12.00\r\n",1150));
+			string noCard() {//the check digit is wrong
+				string number="4"+string.Concat(Enumerable.Range(0,14).Select(x => (char)('0'+random.Next(10))));
+				return number+Enumerable.Range(0,10).First(x => !IsCheckDigitRight(number+x));
+			}
+			return new List<(string Name,string Text,bool CanStepRead)> {
+				("a receipt of 56 KB, the card at its end",receipt+CARD,true),
+				("the card at its beginning",CARD+"\r\n"+receipt,true),
+				("thousands of digits and dashes",string.Concat(Enumerable.Repeat("1-",9000))+" , "+CARD,true),
+				("5,000 digits in one number",new string('7',5000)+" , "+CARD,true),
+				("thousands of spaces",new string(' ',50000)+CARD,true),
+				("groups of four digits",string.Join(" ",Enumerable.Repeat("7000",2000))+" , "+CARD,true),
+				("5,000 lines NAME=value",string.Concat(Enumerable.Range(1000,5000).Select(x => "N"+x+"=v\r\n"))+CARD,true),
+				("200 numbers that begin like a card",string.Join(" , ",Enumerable.Range(0,200).Select(x => noCard()))+" , "+CARD,true),
+				("letters beside the digits, not of ASCII",string.Concat(Enumerable.Repeat("\u00dcberweisung f\u00fcr M\u00fcller \u00df ",500))+CARD+"\u00e4",true),
+				("a line of 50 KB that a person typed","Note: "+string.Concat(Enumerable.Repeat("Ref Number, ",4000))+CARD,true),
+				("3,000 numbers that begin like a card",string.Join(" , ",Enumerable.Range(0,3000).Select(x => noCard()))+" , "+CARD,false),
+				("the marks of the step itself","a\u0002b\u0006 "+CARD,false),
+			};
+		}
+
 		///<summary>The number each company gave its transaction in GetCompanyNotes: made like a card's, as one in ten of such numbers is.</summary>
 		public const string NumberOfVisa="4111111111111111";
 		public const string NumberOfMastercard="5555555555554444";

@@ -57,7 +57,7 @@ namespace AdoptionValidation {
 			string name="`"+table+"`.`"+column+"`";
 			string statement=ForkMigrationRunner.GetSteps().OfType<SqlForkMigrationStep>().Single(x => x.Level==STEP_LEVEL).ListStatements.Select(x => x.Replace("\r\n","\n"))
 				.Single(x => x.StartsWith("UPDATE `"+table+"` ",StringComparison.Ordinal) && x.Contains(name+"=",StringComparison.Ordinal));
-			Match match=Regex.Match(statement,@"^UPDATE `[a-z]+` INNER JOIN \(\n(?<select>.*)\) `Found` ON (?<on>[^\n]*)\nSET [^\n]*?"+Regex.Escape(name+"=")+@"(?<text>.*)\nWHERE (?<where>[^\n]*)$",
+			Match match=Regex.Match(statement,@"^UPDATE `[a-z]+` INNER JOIN \(\n(?<select>.*)\) `Made` ON [^\n]*\nSET [^\n]*\nWHERE (?<where>[^\n]*)$",
 				RegexOptions.Singleline|RegexOptions.CultureInvariant);
 			if(!match.Success) {
 				throw new ApplicationException("Step "+STEP_LEVEL+"'s statement for "+table+"."+column+" is not written as CardNotePlan reads it.");
@@ -72,8 +72,12 @@ namespace AdoptionValidation {
 			if(sqlText!="`"+table+"`.`"+column+"`") {
 				select=select.Replace(name,"("+sqlText+")",StringComparison.Ordinal);
 			}
-			return "SELECT `Found`.`Id`,"+match.Groups["text"].Value+" AS `TextAfter` FROM ("+Qualify(select,database)+") `Found` INNER JOIN `"+database+"`.`"+table+"` ON "+match.Groups["on"].Value
-				+" WHERE "+match.Groups["where"].Value;
+			return "SELECT `Made`.`Id`,`Made`.`New` AS `TextAfter` FROM ("+Qualify(select,database)+") `Made` WHERE "+match.Groups["where"].Value;
+		}
+
+		///<summary>True for the audit trail entry with which the step names a note that it could not read.</summary>
+		public static bool IsEntryOfANoteLeft(string logText) {
+			return Regex.IsMatch(logText??"",@"^(?:payment #|insurance payment #|patient #[0-9]{1,19}, [A-Za-z -]{4,20} )[0-9]{1,19}: its text could not be read when card numbers were taken out of the older notes\.",RegexOptions.CultureInvariant);
 		}
 
 		private static List<string> GetTables(string sql) {

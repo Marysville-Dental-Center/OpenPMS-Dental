@@ -1039,6 +1039,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
       stored notes and receipts of payments, their copies in `xwebresponse` and `payconnectresponseweb`, the notes of insurance payments and saved cards, and the audit trail entries that quote a saved card's note. It is plain SQL: one expression finds the number and checks its
       check digit. It is narrower than the program where it can't be undone: every number behind a processor's label and in a processor's line stays, since nobody can tell any more who typed it; every number that the patient's card transactions or the insurance payment's rows hold
       stays; and in the note of an insurance payment a number in one group is masked only when something says that it is a card (an expiration or a code behind it, an account label, or a word such as card or Visa in its line).
+    - **Limits:** the step stores only whole texts, and names each note that it could not read to its end in the audit trail; the program refuses to save a note that it can't read within five seconds
+      ([port note](../port-notes/MA-ROUTE-LEDGER.md#card-data-in-notes)).
     - Commlogs are not masked, nor is a commlog that is kept on the computer after an interrupted save (encrypted for the Windows user, deleted once it is stored).
 78. `CardTransactionToVoid`, `F/FormPayment.cs`, `F/FormPayment.GlobalPaymentsV2.cs`: a void that reads its transaction's number out of a payment's note took the last one, so with two different transactions in the note it
     was a guess which charge was voided, and the amount could be another's; X-Charge's adjustment did the same. And in a program in another language the labels in the note are translated, but only English ones were read: no

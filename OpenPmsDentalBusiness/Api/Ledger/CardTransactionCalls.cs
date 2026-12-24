@@ -173,12 +173,23 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
 			cardOutcome.TransactionID=GetOwnNumber(cardRun,cardOutcome.TransactionID);
 			string?[] arrayNumbers=cardRun.Start.ListNumbersOriginal.Append(cardRun.OriginalTransactionID).Append(cardRun.Reference).Append(cardOutcome.TransactionID).ToArray();
-			cardOutcome.PayNote=CardNote.WithoutCardData(cardOutcome.PayNote,cardOutcome.ProcessorNote+"\n"+cardRun.Start.Payment?.PaymentOld?.PayNote,arrayNumbers);
-			cardOutcome.Receipt=CardNote.WithoutCardData(cardOutcome.Receipt,cardOutcome.Receipt,arrayNumbers);//a processor's text
-			cardOutcome.AdjustmentNotes=cardOutcome.AdjustmentNotes.ConvertAll(x => CardNote.WithoutCardData(x,null,arrayNumbers));
+			cardOutcome.PayNote=WithoutCardData(cardOutcome.PayNote,cardOutcome.ProcessorNote+"\n"+cardRun.Start.Payment?.PaymentOld?.PayNote,arrayNumbers);
+			cardOutcome.Receipt=WithoutCardData(cardOutcome.Receipt,cardOutcome.Receipt,arrayNumbers);//a processor's text
+			cardOutcome.AdjustmentNotes=cardOutcome.AdjustmentNotes.ConvertAll(x => WithoutCardData(x,null,arrayNumbers));
 			cardRun.Outcome=cardOutcome;
 			CardResultsKept.Keep(cardRun,cardOutcome);
 			return TryRecordAgain(cardRun,out exception);
+		}
+
+		///<summary>CardNote.WithoutCardData; "" for a text that can't be read to its end: the result itself is recorded in every case.</summary>
+		private static string WithoutCardData(string? text,string? textKnown,string?[] arrayNumbers) {
+			try {
+				return CardNote.WithoutCardData(text,textKnown,arrayNumbers);
+			}
+			catch(CardNumberCheckException) {
+				ApiLog.Write("MA-ROUTE-LEDGER: a text of a card transaction's result was left out: it could not be checked for card numbers.");
+				return "";
+			}
 		}
 
 		///<summary>The card company's number of this transaction itself, "" when it gave none: our reference is sent then. A void or a refund whose answer has the number of the charge it undoes has none

@@ -10,6 +10,15 @@ using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace OpenPmsDentalBusiness.VendorDirect {
+	///<summary>A text was not read to its end for card numbers. It must not be stored or sent then: a card number could be in it. The program shows the message and keeps running, with the window as it is
+	///(ProgramEntry).</summary>
+	public sealed class CardNumberCheckException:ApplicationException {
+		public CardNumberCheckException()
+			:base(Lans.g("CardNumberMask","This text is too long to be checked for card numbers, so nothing was saved. Shorten the note and save again."))
+		{
+		}
+	}
+
 	///<summary>Masks card numbers. A text that is not a whole number (masked already, a processor's text, a short bank account) is left as it is.</summary>
 	public static class CardNumberMask {
 		///<summary>The fewest digits of a card number.</summary>
@@ -18,6 +27,19 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		public const int MaxDigits=19;
 		private const string MASKED="XXXXXXXXXXXX";
 		private const string ACCOUNT="ACCOUNT";
+
+		///<summary>The longest that one search in a text may take. The searches read a text once from its beginning to its end, so none should ever get there.</summary>
+		internal static readonly TimeSpan TimeMax=TimeSpan.FromSeconds(5);
+
+		///<summary>Throws CardNumberCheckException when a search took too long.</summary>
+		internal static T Check<T>(Func<T> func) {
+			try {
+				return func();
+			}
+			catch(RegexMatchTimeoutException) {//it holds the text, so it goes no further
+				throw new CardNumberCheckException();
+			}
+		}
 
 		private static string GetDigits(string? text) {
 			return new string((text??"").Where(char.IsAsciiDigit).ToArray());
@@ -88,11 +110,11 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		private const int DIGITS_MIN_COMPANY=14;
 		private const string _separator="[ -]{1,3}";
 		///<summary>Groups of digits, up to three spaces or dashes between two of them.</summary>
-		private static readonly Regex _regexRow=new Regex("[0-9]+(?:"+_separator+"[0-9]+)*",RegexOptions.CultureInvariant);
-		private static readonly Regex _regexDigits=new Regex("[0-9]+",RegexOptions.CultureInvariant);
+		private static readonly Regex _regexRow=new Regex("[0-9]+(?:"+_separator+"[0-9]+)*",RegexOptions.CultureInvariant,TimeMax);
+		private static readonly Regex _regexDigits=new Regex("[0-9]+",RegexOptions.CultureInvariant,TimeMax);
 		///<summary>The security code after a word for it. The longer code first, each its own pass, as the fork step for older notes does it (2026122420).</summary>
 		private static readonly Regex[] _arrayRegexCodes=new[] { 4,3 }.Select(x => new Regex("(?<![A-Za-z0-9_])((?:cvv2?|cvc2?|cid|security code)[^A-Za-z0-9\\r\\n]{0,5})[0-9]{"+x+"}(?![0-9])",
-			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)).ToArray();
+			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeMax)).ToArray();
 		///<summary>How the companies group their numbers.</summary>
 		private static readonly int[][] _arrayGroupings={ new[] { 4,4,4,4 },new[] { 4,4,4,4,3 },new[] { 4,6,5 },new[] { 4,6,4 } };
 
@@ -101,7 +123,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///right, and is one group of digits or grouped as the company does it. arrayExempt are numbers that stay whatever they look like: a transaction's own, by which a void finds it. The OpenPMS
 		///API has the same rule. Masking a masked text changes nothing.</summary>
 		public static string MaskText(string? text,params string?[] arrayExempt) {
-			return MaskText(text,Array.Empty<(int First,int Length)>(),arrayExempt);
+			return Check(() => MaskText(text,Array.Empty<(int First,int Length)>(),arrayExempt));
 		}
 
 		///<summary>The same; what stands at these places of the text stays as well.</summary>
@@ -121,7 +143,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			foreach(string exempt in listNumbersExempt.Select(x => (x??"").Trim()).Where(x => x.Count(char.IsAsciiDigit)>=DIGITS_MIN_COMPANY)) {//A shorter one is no card, and could be a part of one.
 				//the whole number, also where it is written in groups
 				string pattern="(?<![0-9])"+Regex.Replace(Regex.Escape(exempt),"([0-9])(?=[0-9])","$1[ -]{0,3}")+"(?![0-9])";
-				foreach(Match match in Regex.Matches(text,pattern,RegexOptions.CultureInvariant)) {
+				foreach(Match match in Regex.Matches(text,pattern,RegexOptions.CultureInvariant,TimeMax)) {
 					setExempt(match.Index,match.Length);
 				}
 			}
@@ -203,7 +225,8 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				int idx=0;
 				while(idx<_listGroups.Count) {
 					int first=_listGroups[idx].First;
-					int length=Array.Find(GetLengths(_digits.Substring(first)),x => IsCard(idx,x));
+					int[] arrayLengths=GetLengths(_digits.Substring(first,Math.Min(4,_digits.Length-first)));
+					int length=Array.Find(arrayLengths,x => IsCard(idx,x));
 					if(length==0) {
 						idx++;
 						continue;
@@ -211,11 +234,11 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 					hasCard=true;
 					Write(first,first+length-4,'X');
 					int end=first+length;
-					if(length==16 && GetLengths(_digits.Substring(first)).Contains(19) && IsCard(idx,19)) {//Both are right: the three behind the 16 are a code or the number's end.
+					if(length==16 && arrayLengths.Contains(19) && IsCard(idx,19)) {//Both are right: the three behind the 16 are a code or the number's end.
 						Write(end,end+3,'*');
 						end+=3;
 					}
-					MaskCode(end,GetCodeLength(length));
+					MaskCode(idx,end,GetCodeLength(length));
 					while(idx<_listGroups.Count && _listGroups[idx].First<end) {
 						idx++;
 					}
@@ -259,13 +282,15 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 
 			///<summary>Masks the security code behind a card number: the row's last group after the number and its expiration, if there is one. After an expiration a postal code may follow it. A
 			///group that an amount begins with is none.</summary>
-			private void MaskCode(int end,int lengthCode) {
-				List<(int First,int End)> listParts=_listGroups.Where(x => x.End>end).Select(x => (First:Math.Max(x.First,end),x.End)).ToList();
+			private void MaskCode(int idxGroup,int end,int lengthCode) {
+				//An expiration in two groups, a code and a postal code are four: five say that more follows.
+				List<(int First,int End)> listGroupsBehind=_listGroups.Skip(idxGroup).Where(x => x.End>end).Take(5).ToList();
+				List<(int First,int End)> listParts=listGroupsBehind.ConvertAll(x => (Math.Max(x.First,end),x.End));
 				if(listParts.Count==0) {
 					return;
 				}
 				string part=Get(listParts[0]);
-				bool isGlued=!_listGroups.Any(x => x.First==listParts[0].First);
+				bool isGlued=listGroupsBehind[0].First<end;
 				int idxCode;
 				if(IsExpiration(part)) {
 					idxCode=1;

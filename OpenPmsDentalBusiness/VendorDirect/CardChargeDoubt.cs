@@ -261,7 +261,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///too: staff type "VISA: ..." and "CC: ..." in capitals as well.</summary>
 		public const string FieldsGlobalPaymentsV1="APPROVALCODE|APPROVEDAMOUNT|BATCHAMOUNT|BATCHNO|DATE_TIME|ENTRYTYPE|HOSTRESPONSECODE|HOSTRESPONSEDESCRIPTION|LANGUAGE|RESPONSE|RESULT|RESULTMSG|TRANSACTIONID";
 		///<summary>A line that a processor's terminal wrote: "NAME=value" (X-Charge), all but its account line, and one of the fields above.</summary>
-		private static readonly Regex _regexLines=new Regex("(?<![^\\r\\n])(?:(?!ACCOUNT=)[A-Z][A-Z0-9_]*=|(?:"+FieldsGlobalPaymentsV1+"): )[^\\r\\n]*",RegexOptions.CultureInvariant);
+		private static readonly Regex _regexLines=new Regex("(?<![^\\r\\n])(?:(?!ACCOUNT=)[A-Z][A-Z0-9_]*=|(?:"+FieldsGlobalPaymentsV1+"): )[^\\r\\n]*",RegexOptions.CultureInvariant,CardNumberMask.TimeMax);
 		private static readonly Regex _regexNumbers=GetRegexNumbers(_labelsNumbers);
 		///<summary>Those labels that are written in the user's language, with the class that writes them.</summary>
 		private static readonly (string ClassType,string Text)[] _arrayLabelsTranslated={ ("FormPayment","Ref Number"),("FormPayment","\r\nRef Number: "),("FormPayment","Auth Code"),
@@ -271,7 +271,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		private const string LABEL_TYPED="Note:";
 
 		private static Regex GetRegexNumbers(string labels) {
-			return new Regex("(?<![A-Za-z0-9_])(?:"+labels+")[ \\t]*[:=]?[ \\t]*[^\\s,]+",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+			return new Regex("(?<![A-Za-z0-9_])(?:"+labels+")[ \\t]*[:=]?[ \\t]*[^\\s,]+",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,CardNumberMask.TimeMax);
 		}
 
 		///<summary>A note that staff type into (a payment's, an insurance payment's, a saved card's), with every whole card number in it masked and its security code too (CardNumberMask.MaskText).
@@ -286,6 +286,10 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			if(string.IsNullOrEmpty(text)) {
 				return "";
 			}
+			return CardNumberMask.Check(() => Mask(text,textKnown,arrayNumbers,translate));
+		}
+
+		private static string Mask(string text,string? textKnown,string?[] arrayNumbers,Func<string,string,string> translate) {
 			HashSet<string> setKnown=new HashSet<string>(GetProcessorsPlaces(textKnown??"",translate).Select(x => textKnown!.Substring(x.First,x.Length)),StringComparer.Ordinal);
 			return CardNumberMask.MaskText(text,GetProcessorsPlaces(text,translate).Where(x => setKnown.Contains(text.Substring(x.First,x.Length))),arrayNumbers);
 		}
@@ -312,15 +316,19 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			if(string.IsNullOrEmpty(text)) {
 				return "";
 			}
+			return CardNumberMask.Check(() => WithoutTokens(text,textKnown,arrayNumbers));
+		}
+
+		private static string WithoutTokens(string text,string? textKnown,string?[] arrayNumbers) {
 			string[] arrayLines=text.Split('\n');
 			for(int i=0;i<arrayLines.Length;i++) {
 				string end=arrayLines[i].EndsWith('\r') ? "\r" : "";
 				string line=CardNumberMask.MaskLine(arrayLines[i].Substring(0,arrayLines[i].Length-end.Length));
-				Match match=Regex.Match(line,@"^(\s*account\W*)(\d.*)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+				Match match=Regex.Match(line,@"^(\s*account\W*)(\d.*)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,CardNumberMask.TimeMax);
 				if(match.Success && CardNumberMask.GetIsNumberToMask(match.Groups[2].Value)) {
 					line=match.Groups[1].Value+CardNumberMask.Mask(match.Groups[2].Value);
 				}
-				arrayLines[i]=Regex.Replace(line,@"^(\s*(?:XCACCOUNTID=|PaySimple Account ID: *))\S.*$","$1"+CardNumberMask.Removed,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)+end;
+				arrayLines[i]=Regex.Replace(line,@"^(\s*(?:XCACCOUNTID=|PaySimple Account ID: *))\S.*$","$1"+CardNumberMask.Removed,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,CardNumberMask.TimeMax)+end;
 			}
 			return WithoutCardNumbers(string.Join("\n",arrayLines),textKnown,arrayNumbers);
 		}

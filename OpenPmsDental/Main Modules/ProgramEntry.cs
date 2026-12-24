@@ -166,6 +166,10 @@ namespace OpenPmsDental {
 					text=GetPrintFailureText(e,pathCrashReport);
 					title=Lans.g("ProgramEntry","Printing");
 				}
+				if(text==null) {
+					text=GetNoteFailureText(e);
+					title="";
+				}
 				if(text!=null) {
 					Action actionShow=() => MessageBox.Show(text,title);
 					if(formOpenDental.IsHandleCreated && formOpenDental.InvokeRequired) {
@@ -260,6 +264,12 @@ namespace OpenPmsDental {
 				text+="\r\n"+Lans.g("ProgramEntry","A crash report was saved for support:")+" "+pathCrashReport;
 			}
 			return text;
+		}
+
+		///<summary>A note that could not be read to its end for card numbers (docs/specs/api-ledger.md, section 9, number 77): its save was refused, and its window is still open. Null for any other exception.
+		///</summary>
+		internal static string GetNoteFailureText(Exception e) {
+			return (e as OpenPmsDentalBusiness.VendorDirect.CardNumberCheckException)?.Message;
 		}
 
 		///<summary>FB-4f: true when the exception is a printer's failure: one a printer or GDI+ gives (ArgumentException itself, ExternalException

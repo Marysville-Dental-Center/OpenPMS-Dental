@@ -39,6 +39,31 @@ namespace VendorDirectTests.CardNumbers {
 			Assert.IsTrue(countMasked>5000,countMasked.ToString());
 		}
 
+		///<summary>However long a text is and whatever is in it, it is read to its end, in a moment: a save never hangs, and no card is missed.</summary>
+		[TestMethod]
+		public void ALongText_IsReadToItsEnd_InAMoment() {
+			foreach((string name,string text,bool _) in CardNumberCases.GetLong().Append(("signs of two characters",string.Concat(Enumerable.Repeat("\U0001F600",15000))+"4111 1111 1111 1111\U0001F4B3",false))) {
+				string expected=text.Replace("4111 1111 1111 1111","XXXX XXXX XXXX 1111");
+				System.Diagnostics.Stopwatch stopwatch=System.Diagnostics.Stopwatch.StartNew();
+				Assert.AreEqual(expected,CardNumberMask.MaskText(text),name);
+				Assert.AreEqual(expected,CardNote.WithoutCardNumbers(text,"Ref Number: 5\r\n"+text.Substring(0,text.Length/2)),name);
+				Assert.AreEqual(expected,CardNote.WithoutCardData(text,null,"5555555555554444"),name);
+				Assert.IsTrue(stopwatch.Elapsed<TimeSpan.FromSeconds(10),name+": "+stopwatch.Elapsed);
+			}
+			//Very many cards, each with a code.
+			string cards=string.Join(" , ",Enumerable.Repeat("4111 1111 1111 1111 0530 123",20000));
+			Assert.AreEqual(cards.Replace("4111 1111 1111 1111 0530 123","XXXX XXXX XXXX 1111 0530 ***"),CardNumberMask.MaskText(cards));
+		}
+
+		///<summary>At the time limit of a search the text is neither stored nor sent: the save is refused with a message, without the text in it.</summary>
+		[TestMethod]
+		public void ASearchThatTakesTooLong_RefusesTheText() {
+			CardNumberCheckException exception=Assert.ThrowsExactly<CardNumberCheckException>(() => CardNumberMask.Check<string>(() => throw new System.Text.RegularExpressions.RegexMatchTimeoutException(
+				"Card 4111111111111111","[0-9]",TimeSpan.FromSeconds(5))));
+			StringAssert.Contains(exception.Message,"nothing was saved");
+			Assert.IsFalse(exception.ToString().Contains("4111"));
+		}
+
 		///<summary>A transaction's own number stays wherever it is, a card beside it does not. A short number is no card, and does not protect a card that it is a part of.</summary>
 		[TestMethod]
 		public void MaskText_TheTransactionsOwnNumberStays() {

@@ -21,7 +21,7 @@ namespace AdoptionValidation {
 	///  migration-preview lists), set DataBaseVersion and ProgramVersion to the sentinel, and blank preferences that held an address of Open Dental's
 	///  servers; no other row may change, and no row may go;
 	///- documentmisc: delete Open Dental's UpdateFiles and UpdateFilesSegment rows, and nothing else;
-	///- securitylog: add adoption's entry; an existing entry of an imported form that holds a Social Security number has exactly the text fork step
+	///- securitylog: add adoption's entry, and one for each note that step 2026122420 could not read; an existing entry of an imported form that holds a Social Security number has exactly the text fork step
 	///  2026122220 makes of the original's (AuditSsnPlan), and one of a credit card that holds a card token exactly the text step 2026122310 makes of it
 	///  (CardTokenPlan), and one of a saved card that holds a whole card number exactly the text step 2026122420 makes of it (CardNotePlan), their other columns as they were; no other row may
 	///  change, and none may go;
@@ -406,7 +406,8 @@ namespace AdoptionValidation {
 			foreach(long securityLogNum in diff.ListOnlySecond) {
 				string logText=Convert.ToString(db.Scalar("SELECT LogText FROM `"+adopted+"`.securitylog WHERE SecurityLogNum="
 					+securityLogNum.ToString(CultureInfo.InvariantCulture)))??"";
-				string kind=logText.StartsWith(ArrayLogTexts[0],StringComparison.Ordinal) ? "adoption" : null;
+				string kind=logText.StartsWith(ArrayLogTexts[0],StringComparison.Ordinal) ? "adoption"
+					: CardNotePlan.IsEntryOfANoteLeft(logText) ? "for a note that step "+CardNotePlan.STEP_LEVEL+" could not read: look at it" : null;
 				if(kind==null) {
 					//The text is not printed: it could name a patient.
 					result.ListFailures.Add("securitylog row "+securityLogNum+" was added and is not adoption's entry.");

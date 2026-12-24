@@ -34,9 +34,11 @@ namespace ForkMigrationTests {
 			Assert.AreEqual("2026122420_card_data_in_notes.sql",step.FileName);
 			ForkMigrationRunner.ValidateStep(step);
 			ForkMigrationRunner.ValidateLevelsUnique(ForkMigrationRunner.GetSteps());
-			CollectionAssert.AreEqual(new[] { "UPDATE `payment`","UPDATE `payment`","UPDATE `claimpayment`","UPDATE `xwebresponse`","UPDATE `payconnectresponseweb`","UPDATE `creditcard`","DELETE `securityloghash`","UPDATE `securitylog`" },
+			CollectionAssert.AreEqual(new[] { "UPDATE `payment`","UPDATE `payment`","UPDATE `claimpayment`","UPDATE `xwebresponse`","UPDATE `payconnectresponseweb`","UPDATE `creditcard`","DELETE `securityloghash`","UPDATE `securitylog`",
+				"INSERT INTO","INSERT INTO" },
 				step.ListStatements.Select(x => string.Join(" ",x.Split(' ').Take(2))).ToArray());
 			Assert.IsTrue(step.ListLogFormats.All(x => x!=null && x.Contains("{rows} rows")),"Every line of the log gives a count.");
+			Assert.IsTrue(step.ListStatements.Take(8).Where(x => x.StartsWith("UPDATE",StringComparison.Ordinal)).All(x => x.Contains("CHAR_LENGTH(`Made`.`New`)=CHAR_LENGTH(`Made`.`Text`)")),"Only a whole text is stored.");
 			foreach(string statement in step.ListStatements.Take(3)) {
 				StringAssert.Contains(statement,"`SecDateTEdit`=","The row keeps its time of the last change.");
 			}
@@ -200,6 +202,115 @@ namespace ForkMigrationTests {
 				Assert.AreEqual(0,RunStep(database).Count);
 			});
 		}
+
+		#region Long texts, and the limits of the database's patterns
+		///<summary>creditcard.Note is no longer than this.</summary>
+		private const int LENGTH_NOTE_OF_CARD=255;
+
+		private static string GetLeft(string what,int num) {
+			return what+num+": its text could not be read when card numbers were taken out of the older notes. Look at it, and take out any card number.";
+		}
+
+		///<summary>A long text is read to its end. One that would take minutes, or that has the step's own marks in it, stays as it is, and the audit trail names it once.</summary>
+		[TestMethod]
+		public void Step_ReadsLongTextsToTheirEnd_AndNamesWhatItCouldNotRead() {
+			List<(string Name,string Text,bool CanStepRead)> listLong=CardNumberCases.GetLong();
+			string token="XCACCOUNTID="+new string('a',50000)+"\r\n";
+			listLong.Add(("a token of 50 KB",token+"4111 1111 1111 1111",true));
+			Run("long",database => {
+				InsertNotes("payment",listLong.Select(x => x.Text).ToList());
+				InsertNotes("claimpayment",listLong.Select(x => x.Text).ToList());
+				InsertNotes("creditcard",listLong.Select(x => x.Text.Length>LENGTH_NOTE_OF_CARD ? "" : x.Text).ToList());
+				List<string> listLog=RunStep(database);
+				Assert.IsTrue(listLog.Any(x => x=="Texts of notes that could not be read and may still hold a card number: look at the Audit Trail (3 rows)"),string.Join("\n",listLog));
+				Assert.IsTrue(listLog.Any(x => x=="Texts of notes of insurance payments that could not be read and may still hold a card number: look at the Audit Trail (2 rows)"),string.Join("\n",listLog));
+				List<string> listLeft=new List<string>();
+				foreach((string table,string column) in new[] { ("payment","PayNote"),("payment","Receipt"),("claimpayment","Note"),("creditcard","Note") }) {
+					Dictionary<int,string> dictionaryNotes=GetNotes(table,column);
+					for(int i=0;i<listLong.Count;i++) {
+						if(table=="creditcard" && listLong[i].Text.Length>LENGTH_NOTE_OF_CARD) {
+							continue;
+						}
+						string expected=!listLong[i].CanStepRead ? listLong[i].Text : listLong[i].Text.Replace("4111 1111 1111 1111","XXXX XXXX XXXX 1111").Replace(token,"XCACCOUNTID=(not kept)\r\n");
+						Assert.IsTrue(expected==dictionaryNotes[i+1],table+"."+column+": "+listLong[i].Name);
+						if(!listLong[i].CanStepRead && column!="Receipt") {
+							listLeft.Add(GetLeft(table=="payment" ? "payment #" : table=="claimpayment" ? "insurance payment #" : "patient #"+(i+1)+", saved card ",i+1));
+						}
+					}
+				}
+				CollectionAssert.AreEquivalent(listLeft,GetRows("SELECT LogText FROM securitylog"));
+				Assert.AreEqual(0,CountEdited("payment")+CountEdited("claimpayment"));
+				Assert.AreEqual(0,RunStep(database).Count,"Named once.");
+			});
+		}
+
+		///<summary>The OpenPMS API's runner sends each statement by itself, behind this prefix and maybe on another connection. None needs anything that an earlier one left on its connection.</summary>
+		[TestMethod]
+		public void Step_RunsStatementByStatement_EachOnAConnectionOfItsOwn() {
+			List<string> listTexts=CardNumberCases.GetAll().Select(x => x.Typed).Append("XCACCOUNTID=XAWtok1\r\nCard "+VISA).Append("a\u0002 "+VISA).ToList();
+			List<string> run(string purpose,Action<string> actionRun) {
+				List<string> listRows=new List<string>();
+				Run(purpose,database => {
+					InsertNotes("payment",listTexts);
+					InsertNotes("claimpayment",listTexts);
+					InsertNotes("creditcard",listTexts);
+					InsertLog(1,EnumPermType.CreditCardEdit,"Note changed from: Card "+VISA+" to none.");
+					actionRun(database);
+					listRows=GetRows("SELECT PayNum,PayNote,Receipt,SecDateTEdit FROM payment ORDER BY 1").Concat(GetRows("SELECT ClaimPaymentNum,Note,SecDateTEdit FROM claimpayment ORDER BY 1"))
+						.Concat(GetRows("SELECT CreditCardNum,Note FROM creditcard ORDER BY 1")).Concat(GetRows("SELECT LogText FROM securitylog ORDER BY LogText")).Concat(GetRows("SELECT SecurityLogNum FROM securityloghash"))
+						.ToList();
+				});
+				return listRows;
+			}
+			foreach(string statement in GetStep().ListStatements) {
+				StringAssert.Matches(statement,new System.Text.RegularExpressions.Regex("^(?:UPDATE|DELETE|INSERT INTO) `"));
+				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(statement.Replace("@@GLOBAL.time_zone",""),"(?i)@|TEMPORARY|LAST_INSERT_ID|ROW_COUNT\\("),"Nothing of the session.");
+			}
+			List<string> listExpected=run("one",database => RunStep(database));
+			List<string> listRowsEach=run("each",database => {
+				foreach(string statement in GetStep().ListStatements) {
+					using MySqlConnection connection=TestDb.OpenServer();
+					TestDb.Exec(connection,"USE `"+database+"`");
+					TestDb.Exec(connection,"SET sql_mode='STRICT_ALL_TABLES,NO_ZERO_DATE',time_zone='+05:00'");
+					TestDb.Exec(connection,SqlForkMigrationStep.STATEMENT_PREFIX+statement);
+				}
+			});
+			CollectionAssert.AreEqual(listExpected,listRowsEach);
+			Assert.IsTrue(listExpected.Any(x => x==GetLeft("payment #",listTexts.Count)));
+		}
+
+		///<summary>At a limit MariaDB's REGEXP says "no match" and REGEXP_REPLACE leaves the rest of the text as it is, each with a warning only. With a limit that low in the step's pattern, no text comes out
+		///empty or cut, and every one that still has a card is named.</summary>
+		[TestMethod]
+		public void Step_AtALimitOfThePatterns_StoresOnlyWholeTexts_AndNamesTheRest() {
+			List<string> listTexts=CardNumberCases.GetAll().Select(x => x.Typed).Concat(CardNumberCases.GetRandomMixed(300)).ToList();
+			int countLimited=0;
+			foreach(int limit in new[] { 25,400 }) {
+				Run("limit"+limit,database => {
+					InsertNotes("payment",listTexts);
+					InsertNotes("claimpayment",listTexts);
+					foreach(string statement in GetStep().ListStatements) {
+						string limited=statement.Replace("CONCAT(\n'(?-i)'","CONCAT(\n'(*LIMIT_MATCH="+limit+")(?-i)'");
+						countLimited+=limited==statement ? 0 : 1;
+						DataCore.NonQ(SqlForkMigrationStep.STATEMENT_PREFIX+limited);
+					}
+					HashSet<string> hashSetLeft=GetRows("SELECT LogText FROM securitylog").ToHashSet();
+					Dictionary<int,string> dictionaryNotes=GetNotes("payment","PayNote");
+					Dictionary<int,string> dictionaryClaimNotes=GetNotes("claimpayment","Note");
+					for(int i=0;i<listTexts.Count;i++) {
+						string stored=CardNumberMask.MaskText(listTexts[i]);
+						foreach(string note in new[] { dictionaryNotes[i+1],dictionaryClaimNotes[i+1] }) {
+							Assert.AreEqual(listTexts[i].Length,note.Length,listTexts[i]);
+							Assert.IsTrue(Enumerable.Range(0,note.Length).All(x => note[x]==listTexts[i][x] || note[x]==stored[x]),listTexts[i]+" => "+note);
+						}
+						Assert.IsTrue(dictionaryNotes[i+1]==stored || hashSetLeft.Contains(GetLeft("payment #",i+1)),"Not named: "+listTexts[i]+" => "+dictionaryNotes[i+1]);
+					}
+					Assert.IsTrue(hashSetLeft.Count>50,hashSetLeft.Count+" named.");
+				});
+			}
+			Assert.AreEqual(20,countLimited,"The limit is in every statement.");
+		}
+		#endregion Long texts, and the limits of the database's patterns
 
 		#region Tokens, the audit trail, cut off
 		[TestMethod]

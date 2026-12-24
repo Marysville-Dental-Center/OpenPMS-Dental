@@ -42,6 +42,15 @@ namespace FB2Tests {
 			Assert.IsNotNull(GetText(new ClaimsAreaFailedException("The OpenPMS API did not answer.",apiException),""));
 		}
 
+		///<summary>A note that could not be checked for card numbers was not saved: staff are told, and the program keeps running.</summary>
+		[TestMethod]
+		public void ANoteThatCouldNotBeChecked_IsShown_AndTheProgramKeepsRunning() {
+			Type type=typeof(OpenPmsDental.FormOpenDental).Assembly.GetType("OpenPmsDental.ProgramEntry",throwOnError:true)!;
+			MethodInfo methodInfo=type.GetMethod("GetNoteFailureText",BindingFlags.Static|BindingFlags.NonPublic)!;
+			StringAssert.Contains((string?)methodInfo.Invoke(null,new object[] { new OpenPmsDentalBusiness.VendorDirect.CardNumberCheckException() }),"nothing was saved");
+			Assert.IsNull(methodInfo.Invoke(null,new object[] { new ApplicationException("Another") }));
+		}
+
 		private static string? GetPrintText(Exception exception) {
 			Type type=typeof(OpenPmsDental.FormOpenDental).Assembly.GetType("OpenPmsDental.ProgramEntry",throwOnError:true)!;
 			MethodInfo methodInfo=type.GetMethod("GetPrintFailureText",BindingFlags.Static|BindingFlags.NonPublic)!;

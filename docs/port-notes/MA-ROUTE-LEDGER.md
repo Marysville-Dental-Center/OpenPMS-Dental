@@ -183,7 +183,23 @@ number in one group stays when nothing says that it is a card's (an expiration o
 
 It is plain SQL, without a stored function: one expression has the companies' first digits, lengths and groups, and named groups in it read the digits one by one and carry the check digit's sum. So a plain
 client runs it, and the log and the adoption check count what it changes. `CardNotesStepTests` and the program's tests are held to the same cases (`tests/Shared/CardNumberCases.cs`), and to thousands of random notes. With 200,000
-notes, every third with a transaction number of sixteen digits, a statement took under a minute.
+notes, every third with a transaction number of sixteen digits, each of the two statements for payments took a little over a minute, the last check two and a half.
+
+**Long texts and limits.** At a limit of its patterns (matches, recursion, stack) MariaDB gives a warning only: `REGEXP` says "no match", and `REGEXP_REPLACE` leaves the rest of the text as it is. So:
+
+- The step stores a text only when it has as many characters as before, less a token, and nothing beside a token's line was lost with it.
+- At its end it reads every such text once more, to its end (`REGEXP_INSTR` with "or the end of the text" behind the pattern). For each that still has a card number, or was not read to its end, it writes one audit trail
+  entry ("payment #12: its text could not be read when card numbers were taken out of the older notes. Look at it, and take out any card number."; "patient #5, saved card 7: ..."), with the patient, in the program's form of
+  a reference. The log says "Texts of notes that could not be read and may still hold a card number: look at the Audit Trail" with their number. A second run writes none again.
+- A text that would take minutes is left and named the same way: when the characters that could begin a card number, times the length of the text, are 250 million or more (a text of 50 KB with more than 300 card numbers), and one that
+  has the step's own marks in it (the characters 1 to 7).
+- Tried, with sql_mode empty and strict: a receipt of 59 KB with the card at its end and at its beginning, 60,000 digits in one number, 5,000 digits and a card, 20,000 times "1-", 50,000 spaces or X's, 12,000 groups of four digits,
+  5,000 lines NAME=value, 200 and 3,000 numbers that fail the check digit, 3,000 cards, 2,000 cards of nineteen digits, umlauts, 15,000 emoji, 4,000 labels in one line, a token of 59 KB. None came out empty or cut, and without an
+  artificial limit there was no warning. With a limit of 30, 1,000 and 30,000 matches put into the pattern, every text was whole and every one that was not read was named.
+
+**The program's own searches** read a text once from its beginning to its end; 20,000 cards in one text take a moment. Each has a limit of five seconds all the same. At it the save is refused with "This text is too long to be checked
+for card numbers, so nothing was saved. Shorten the note and save again." (`CardNumberCheckException`), and the program and the window stay open. Only a card that was just charged is recorded in every case: the note is then the card
+company's answer alone, and through the API the result goes without its note.
 
 Two kinds of glued words, where a rule read another way may differ: a word for the code directly behind a code that is masked is a word of its own. "CID: 1234cvv 123" becomes "CID: \*\*\*\*cvv \*\*\*" (the
 codes of four digits first, then those of three), and "4111 1111 1111 1111 123CID: 1234" becomes "XXXX XXXX XXXX 1111 \*\*\*CID: \*\*\*\*". Behind digits that stay ("2788cvv 123") it is none.

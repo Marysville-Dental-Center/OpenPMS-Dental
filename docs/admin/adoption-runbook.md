@@ -917,7 +917,7 @@ person reads them all):
   `payplanperiodskipped` (0 rows: deleting a payment plan's charge, or moving it to another date, writes a row); step 4's row check prints
   it under "Fork tables:", empty;
 - card data in stored notes (step 2026122420, a SQL step, MA-ROUTE-LEDGER): `ColumnChanged` for `payment.PayNote`, `payment.Receipt`, `payconnectresponseweb.PayNote`, `xwebresponse.PayNote`, `creditcard.Note` and `claimpayment.Note`, where step 0.2 counted such notes; step
-  4's row check holds each text to what the step makes of the original's;
+  4's row check holds each text to what the step makes of the original's, and prints an added `securitylog` entry for each note that the step could not read: look at those;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no

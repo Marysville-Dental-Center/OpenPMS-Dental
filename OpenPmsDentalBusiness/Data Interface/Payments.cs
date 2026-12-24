@@ -296,8 +296,19 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>A whole card number that somebody typed into the note is never stored (docs/specs/api-ledger.md, section 9, number 77). The processors' own numbers stay: those of the payment's rows, and
-		///those that stood behind their label in the stored note or that a card run wrote there. A receipt is a processor's text.</summary>
+		///those that stood behind their label in the stored note or that a card run wrote there. A receipt is a processor's text. Throws CardNumberCheckException when a text can't be read to its end; but the
+		///payment of a card that was just charged is stored in every case, with the card company's answer alone.</summary>
 		private static void MaskCardNumbers(Payment payment) {
+			try {
+				MaskCardNumbersOf(payment);
+			}
+			catch(VendorDirect.CardNumberCheckException) when(payment.ProcessorNote!="") {
+				payment.PayNote=payment.ProcessorNote;
+				payment.Receipt="";
+			}
+		}
+
+		private static void MaskCardNumbersOf(Payment payment) {
 			if(payment.PayNote!=null) {
 				string payNote=VendorDirect.CardNote.WithoutCardNumbers(payment.PayNote,payment.ProcessorNote,payment.ExternalId);
 				if(payNote!=payment.PayNote && payment.PayNum>0) {//Only then the stored rows are read.
