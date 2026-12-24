@@ -17,6 +17,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public const string Yes="Yes";
 		public const string CodeSaveStopped="save_stopped";
 		public const string CodeRecordBusy="record_busy";
+		private const string CodeIdempotencyMismatch="idempotency_mismatch";
 		private const int QUESTIONS_MAX=20;
 
 		#region Whether the area is routed
@@ -64,7 +65,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			JsonObject? jsonObjectBody=body==null ? null : body as JsonObject??ProcedureCalls.ToBody(body);
 			string signature=GetSignature(apiOperation,pathValues)+" "+jsonObjectBody?.ToJsonString();
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			ApiKeptSave? apiKeptSaveOther=null;//sent before without an answer, and what is saved was changed since
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
+				apiKeptSaveOther=isCreating ? apiKeptSave : null;
 				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}
 			HashSet<string> hashSetAsked=new HashSet<string>(StringComparer.Ordinal);
@@ -73,6 +76,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				if(apiKeptSave.ETag!="") {
 					apiCall.IfMatch=apiKeptSave.ETag;
 				}
+				else {
+					apiCall.IsCreatingWithoutIfMatch=isCreating;//a save that takes the ETag of a stored record only
+				}
 				if(timeout!=null) {
 					apiCall.Timeout=timeout;
 				}
@@ -80,6 +86,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
 					apiSession.KeptSaves.Forget(saved);
 					return apiResponse;
+				}
+				catch(ApiException ex) when(ex.Code==CodeIdempotencyMismatch && apiKeptSaveOther!=null) {
+					apiSession.KeptSaves.Keep(saved,apiKeptSaveOther);//it is there: a third Save must not make a second one either
+					throw;
 				}
 				catch(ApiPreconditionFailedException ex) {//changed between the read and the save
 					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,what);
@@ -103,6 +113,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Puts an answer into a request that has Answers.</summary>
 		public static void SetAnswer(JsonObject body,string code,string value) {
+			if(code==PaymentSaves.CodePlanOverpaid) {
+				body["PlanOverpayment"]=value;//a member of its own
+				return;
+			}
 			if(!(body["Answers"] is JsonObject jsonObjectAnswers)) {
 				jsonObjectAnswers=new JsonObject();
 				body["Answers"]=jsonObjectAnswers;

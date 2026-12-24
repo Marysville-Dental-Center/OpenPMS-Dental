@@ -79,7 +79,8 @@ namespace OpenPmsDental {
 		public static void ShowPayment(PatientWindows patientWindows,Form? formMain,Patient patient,Family family,Payment payment,bool isNew,
 			Action<bool> actionClosed,Action<FormPayment>? actionPrepare=null,bool preferCurrentPat=false)
 		{
-			if(patientWindows.TryBringForward(KIND_PAYMENT,payment.PayNum)) {
+			long recordNum=payment.PayNum==0 ? patientWindows.GetRecordNumForNew() : payment.PayNum;//MA-ROUTE-LEDGER: through the API a new payment is not stored before it is saved
+			if(patientWindows.TryBringForward(KIND_PAYMENT,recordNum)) {
 				return;
 			}
 			FormPayment formPayment=new FormPayment(patient,family,payment,preferCurrentPat);
@@ -87,7 +88,7 @@ namespace OpenPmsDental {
 			actionPrepare?.Invoke(formPayment);
 			formPayment.Shown+=(sender,e) => formPayment.WatchUnsavedEdits();
 			formPayment.FormClosed+=(sender,e) => actionClosed(formPayment.DialogResult==DialogResult.OK);
-			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPayment,patient.PatNum,KIND_PAYMENT,payment.PayNum,
+			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPayment,patient.PatNum,KIND_PAYMENT,recordNum,
 				Lan.g(nameof(FormPayment),"the payment"),patient.GetNameLF(),
 				formPayment.HasUnsavedChanges,
 				formPayment.SaveAndCloseBeside,

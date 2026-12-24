@@ -430,13 +430,14 @@ namespace OpenPmsDentalBusiness {
 		///<summary>ClaimPayments.Insert: the payment's number, and what the API set (IsPartial, the entering user, the entry date), on claimPayment.
 		///CLAIMS-MOVE-13 (S7): a payment the window put on its automatic deposit (DepositNum set before the insert, as ClaimPayments.Insert stores
 		///it) is made on it by createClaimPayment, which checks the deposit's amount as the update does.</summary>
-		public static long Insert(ClaimPayment claimPayment) {
+		public static long Insert(ClaimPayment claimPayment,ClaimPaymentAutoDeposit? autoDeposit=null) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				return ClaimPayments.Insert(claimPayment);
 			}
 			Api.ClaimPayment claimPaymentApi;
 			try {
-				claimPaymentApi=ApiClaims.CreateClaimPayment(ClaimsEditRouted.MakeClaimPaymentJson(claimPayment));
+				claimPaymentApi=autoDeposit!=null ? SaveWithDeposit(claimPayment,ApiOperations.CreateClaimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment),autoDeposit)
+					: ApiClaims.CreateClaimPayment(ClaimsEditRouted.MakeClaimPaymentJson(claimPayment));
 			}
 			catch(ApiException ex) {
 				throw Refused("createClaimPayment",0,ex);
@@ -450,12 +451,49 @@ namespace OpenPmsDentalBusiness {
 		///else as the API answers it. isDepNew is the program's (a new deposit's own check); the API works it out itself and checks the deposit's
 		///amount in the program's words. A CheckDate changed with claims attached moves their DateCP (SynchDateCP), and the security log is the
 		///window's (InsPayCreate on a just-made payment's first save, InsPayEdit otherwise), both the API's.</summary>
-		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,bool isPartialSent=false) {
+		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,bool isPartialSent=false,ClaimPaymentAutoDeposit? autoDeposit=null) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				ClaimPayments.Update(claimPayment,isDepNew);
 				return;
 			}
+			if(autoDeposit!=null) {
+				try {
+					CopyApiColumns(SaveWithDeposit(claimPayment,ApiOperations.UpdateClaimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true,isPartialSent:isPartialSent),
+						autoDeposit),claimPayment);
+				}
+				catch(ApiException ex) {
+					throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);
+				}
+				return;
+			}
 			UpdateServed(claimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true,isPartialSent:isPartialSent),null);
+		}
+
+		///<summary>MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.25): whether an insurance payment and its automatic deposit are saved in one call.</summary>
+		public static bool IsAutoDepositServed() {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				return false;
+			}
+			if(ApiRouting.FuncIsRoutedOverride!=null) {
+				return true;
+			}
+			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilities();
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,"/claimpayments","AutoDeposit");
+		}
+
+		///<summary>The insurance payment and its automatic deposit in one save: a payment that is refused leaves no deposit, and a save that got no answer is the same save again. The payment gets
+		///its deposit's number.</summary>
+		private static Api.ClaimPayment SaveWithDeposit(ClaimPayment claimPayment,ApiOperation apiOperation,System.Text.Json.Nodes.JsonObject body,ClaimPaymentAutoDeposit autoDeposit) {
+			body["AutoDeposit"]=Api.Procs.ProcedureCalls.ToBody(autoDeposit);
+			if(claimPayment.DepositNum==0) {
+				body.Remove("DepositNum");//the API makes one; with a number beside it, it refuses
+			}
+			bool isNew=claimPayment.ClaimPaymentNum==0;
+			Api.ClaimPayment claimPaymentApi=Api.Ledger.LedgerCalls.Save<Api.ClaimPayment>(claimPayment,apiOperation,body,null,
+				isNew ? null : Api.Ledger.LedgerCalls.Path("ClaimPaymentNum",claimPayment.ClaimPaymentNum),
+				isNew ? (Func<string>?)null : () => ApiClaims.GetClaimPaymentETag(claimPayment.ClaimPaymentNum),isCreating:isNew,what:"insurance payment").Value!;
+			claimPayment.DepositNum=claimPaymentApi.DepositNum??0;
+			return claimPaymentApi;
 		}
 
 		///<summary>CLAIMS-MOVE-13 (S8): Edit Deposit's save of a payment it puts on its deposit (ClaimPayments.Update in FormDepositEdit): with the

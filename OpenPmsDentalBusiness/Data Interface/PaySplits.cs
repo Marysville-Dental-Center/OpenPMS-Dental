@@ -148,6 +148,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSplits);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.InsertMany");
 			foreach(PaySplit split in listSplits) {
 				//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 				split.SecUserNumEntry=Security.CurUser.UserNum;
@@ -400,6 +401,7 @@ namespace OpenPmsDentalBusiness{
 				split.SplitNum=Meth.GetLong(MethodBase.GetCurrentMethod(),split);
 				return split.SplitNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.Insert");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			split.SecUserNumEntry=Security.CurUser.UserNum;
 			return Crud.PaySplitCrud.Insert(split);
@@ -413,6 +415,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),split);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.Update");
 			Crud.PaySplitCrud.Update(split);
 		}
 
@@ -422,6 +425,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),paySplit,oldPaySplit);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.Update");
 			Crud.PaySplitCrud.Update(paySplit,oldPaySplit);
 		}
 
@@ -432,6 +436,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),proc);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.UpdateAttachedPaySplits");//with the procedure, by the procedures area
 			Db.NonQ($@"UPDATE paysplit SET ProvNum = {POut.Long(proc.ProvNum)} WHERE ProcNum = {POut.Long(proc.ProcNum)}");
 		}
 
@@ -441,6 +446,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),adj);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.UnlinkForAdjust");//with the adjustment
 			Db.NonQ($@"UPDATE paysplit SET AdjNum = 0 WHERE AdjNum = {POut.Long(adj.AdjNum)}");
 		}
 
@@ -453,6 +459,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),adj,listSplits);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.UpdateProvForAdjust");//with the adjustment
 			if(listSplits==null) {
 				Db.NonQ($@"UPDATE paysplit SET ProvNum = {POut.Long(adj.ProvNum)} WHERE AdjNum = {POut.Long(adj.AdjNum)}");
 			}
@@ -467,6 +474,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listNew,payNum);
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.Sync");
 			List<PaySplit> listOld=GetForPayment(payNum);
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			return Crud.PaySplitCrud.Sync(listNew,listOld,Security.CurUser.UserNum);
@@ -480,6 +488,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),split);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.Delete");
 			string command= "DELETE from paysplit WHERE SplitNum = "+POut.Long(split.SplitNum);
  			Db.NonQ(command);
 		}
@@ -493,6 +502,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),arraySplitNums);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.DeleteMany");
 			string command=$"DELETE FROM paysplit WHERE SplitNum IN({string.Join(",",arraySplitNums.Select(x => POut.Long(x)))})";
 			Db.NonQ(command);
 		}
@@ -503,6 +513,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PaySplits.DeleteForPayment");
 			string command="DELETE FROM paysplit"
 				+" WHERE PayNum="+POut.Long(payNum);
 			Db.NonQ(command);

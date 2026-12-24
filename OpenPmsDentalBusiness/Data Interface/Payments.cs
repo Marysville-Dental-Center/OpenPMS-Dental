@@ -288,9 +288,19 @@ namespace OpenPmsDentalBusiness{
 				pay.PayNum=Meth.GetLong(MethodBase.GetCurrentMethod(),pay);
 				return pay.PayNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Payments.Insert");//the windows' saves are PaymentSaves'; every other payment is made with what it belongs to
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			pay.SecUserNumEntry=Security.CurUser.UserNum;
 			return Crud.PaymentCrud.Insert(pay);
+		}
+
+		///<summary>Before Edit Payment opens on a new payment. The direct save needs the payment stored first; through the OpenPMS API there is none before it is saved (MA-ROUTE-LEDGER).
+		///</summary>
+		public static void InsertForWindow(Payment payment) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.Ledger.LedgerCalls.IsOn()) {
+				Insert(payment);
+			}
 		}
 
 		///<summary>There's only one place in the program where this is called from.  Date is today, so no need to validate the date.</summary>
@@ -299,6 +309,7 @@ namespace OpenPmsDentalBusiness{
 				pay.PayNum=Meth.GetLong(MethodBase.GetCurrentMethod(),pay,useExistingPK);
 				return pay.PayNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Payments.Insert");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			pay.SecUserNumEntry=Security.CurUser.UserNum;
 			return Crud.PaymentCrud.Insert(pay,useExistingPK);
@@ -343,6 +354,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayments);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Payments.InsertMany");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			listPayments.ForEach(x => x.SecUserNumEntry=Security.CurUser.UserNum);
 			Crud.PaymentCrud.InsertMany(listPayments);
@@ -586,6 +598,13 @@ namespace OpenPmsDentalBusiness{
 
 		/// <summary>Populates a new payment with a negative paysplit for each paysplit in the payment passed in. Returns a list of negative paysplits and updates paymentRefund. Used to make refunds.</summary>
 		public static Payment MakeNegativePaymentsRefund(Payment paymentExisting) {
+			Payment paymentRefund=GetNegativePaymentsRefund(paymentExisting,out List<PaySplit> listPaySplitsRefund);
+			Payments.Insert(paymentRefund,listPaySplitsRefund);
+			return paymentRefund;
+		}
+
+		///<summary>The refund of a payment and its splits, not stored.</summary>
+		public static Payment GetNegativePaymentsRefund(Payment paymentExisting,out List<PaySplit> listPaySplitsRefund) {
 			#region Make Payment
 			List<PaySplit> listPaySplitsExisting=PaySplits.GetForPayment(paymentExisting.PayNum);
 			Payment paymentRefund=new Payment();
@@ -602,7 +621,7 @@ namespace OpenPmsDentalBusiness{
 			#endregion
 			#region Make Pay Splits
 			//Create a negative payment split for each paysplit attached to the existing payment.
-			List<PaySplit> listPaySplitsRefund= new List<PaySplit>();
+			listPaySplitsRefund=new List<PaySplit>();
 			for(int i = 0;i<listPaySplitsExisting.Count;i++) {
 				PaySplit paySplit=listPaySplitsExisting[i].Copy();
 				paySplit.SplitNum=0;
@@ -613,7 +632,6 @@ namespace OpenPmsDentalBusiness{
 				listPaySplitsRefund.Add(paySplit);
 			}
 			#endregion
-			Payments.Insert(paymentRefund,listPaySplitsRefund);
 			return paymentRefund;
 		}
 		#endregion
@@ -625,6 +643,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pay,excludeDepositNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Payments.Update");
 			if(!PrefC.GetBool(PrefName.AccountAllowFutureDebits) && !PrefC.GetBool(PrefName.FutureTransDatesAllowed) && pay.PayDate.Date>DateTime.Today.Date) {
 				throw new ApplicationException(Lans.g("Payments","Payment Date must not be a future date."));
 			}
@@ -659,6 +678,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayNums,depositNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Payments.AttachToDeposit");
 			Db.NonQ("UPDATE payment SET DepositNum="+POut.Long(depositNum)+" WHERE DepositNum IN(0,"+POut.Long(depositNum)+") AND PayNum IN("
 				+string.Join(",",listPayNums.Select(x => POut.Long(x)))+")");
 		}
@@ -669,6 +689,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payNew,payOld);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Payments.Update");
 			Crud.PaymentCrud.Update(payNew,payOld);
 		}
 		#endregion
@@ -687,6 +708,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Payments.Delete");
 			string command="SELECT DepositNum,PayAmt FROM payment WHERE PayNum="+POut.Long(payNum);
 			DataTable table=Db.GetTable(command);
 			if(table.Rows.Count==0){

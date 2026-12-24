@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using CodeBase;
 using System.Text;
 
@@ -256,6 +257,21 @@ namespace OpenPmsDental {
 			RefreshWindow();
 		}
 
+		///<summary>MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.5): the API works the transfer out and makes it in one save, by the same rules; what stops it and what could not be moved is shown as
+		///before.</summary>
+		private void TransferRouted(bool isRigorous) {
+			List<string> listWarnings=null;
+			if(!LedgerL.TrySave(this,() => listWarnings=PaymentSaves.Transfer(this,_patient.PatNum,datePickerAsOf.Value,isRigorous,Clinics.ClinicNum))) {
+				return;
+			}
+			RefreshWindow();
+			if(listWarnings.Count>0) {
+				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste("The following warnings happened during the income transfer process."
+					+"\r\n"+StoredTextNamer.ForMessage(string.Join("\r\n",listWarnings)));
+				msgBoxCopyPaste.Show();
+			}
+		}
+
 		private void checkShowBreakdown_CheckedChanged(object sender,EventArgs e) {
 			FillGridCharges(doRefreshData:false);
 		}
@@ -274,6 +290,10 @@ namespace OpenPmsDental {
 		///<summary>Creates paysplits for selected charges if there is enough payment left.</summary>
 		private void butTransfer_Click(object sender,EventArgs e) {
 			if(!IsValid()) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {
+				TransferRouted(isRigorous:true);
 				return;
 			}
 			List<AccountEntry> listAccountEntries=_constructResults.ListAccountEntries.Select(x => x.Copy()).ToList();
@@ -297,6 +317,10 @@ namespace OpenPmsDental {
 
 		private void butFIFO_Click(object sender, EventArgs e) {
 			if(!IsValid()) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {
+				TransferRouted(isRigorous:false);
 				return;
 			}
 			try {

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
@@ -706,7 +707,19 @@ namespace OpenPmsDental{
 			}
 			#region Automatic Deposit
 			//The deposit must be stored first as the claimpayment FK's to deposit. The deposit cannot be updated in this form, that is handled by the edit button.
-			if(isDepositNeeded) {
+			OpenPmsDentalBusiness.Api.ClaimPaymentAutoDeposit autoDeposit=null;
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: saved with the insurance payment, in one call that leaves no deposit behind when the payment is refused
+				Deposit depositCur=GetDepositCur();
+				bool isAmountChanged=_depositOld!=null && !CompareDouble.IsEqual(depositCur.Amount,_depositOld.Amount);
+				if(isDepositNeeded || (!_isAutoDepositDeleted && isAmountChanged && ClaimPayments.HasAutoDeposit(ClaimPaymentCur))) {
+					if(!ClaimPaymentsRouted.IsAutoDepositServed()) {
+						MsgBox.Show(this,"The insurance payment's automatic deposit is saved by the OpenPMS API, which does not offer it yet. Nothing was saved.");
+						return;
+					}
+					autoDeposit=DepositSaves.ToAutomatic(isDepositNeeded ? depositCur : _depositOld);
+				}
+			}
+			else if(isDepositNeeded) {
 				_depositOld=GetDepositCur();
 				_depositNumInserted=Deposits.Insert(_depositOld);//If the payment can't be stored, the next Save goes on with this deposit, and Cancel removes it.
 				ClaimPaymentCur.DepositNum=_depositNumInserted;
@@ -749,7 +762,7 @@ namespace OpenPmsDental{
 			bool isLogTheApis=ClaimPaymentsRouted.IsLogTheApis();
 			if(IsNew) {
 				try{
-					ClaimPaymentsRouted.Insert(ClaimPaymentCur);//error thrown if trying to change amount and already attached to a deposit.
+					ClaimPaymentsRouted.Insert(ClaimPaymentCur,autoDeposit);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex){
 					MessageBox.Show(ex.Message);
@@ -764,7 +777,7 @@ namespace OpenPmsDental{
 				}
 			else {
 				try {
-					ClaimPaymentsRouted.Update(ClaimPaymentCur);//error thrown if trying to change amount and already attached to a deposit.
+					ClaimPaymentsRouted.Update(ClaimPaymentCur,autoDeposit:autoDeposit);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);

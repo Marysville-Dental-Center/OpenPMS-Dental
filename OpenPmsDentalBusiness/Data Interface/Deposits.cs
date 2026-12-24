@@ -86,6 +86,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),deposit);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Deposits.Update");
 			Crud.DepositCrud.Update(deposit);
 		}
 
@@ -95,6 +96,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),deposit,depositOld);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Deposits.Update");
 			Crud.DepositCrud.Update(deposit,depositOld);
 		}
 
@@ -104,6 +106,7 @@ namespace OpenPmsDentalBusiness{
 				deposit.DepositNum=Meth.GetLong(MethodBase.GetCurrentMethod(),deposit);
 				return deposit.DepositNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Deposits.Insert");//a deposit is made with its payments: DepositSaves.Save, or an insurance payment's automatic one with that payment
 			return Crud.DepositCrud.Insert(deposit);
 		}
 
@@ -116,6 +119,10 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(deposit.DepositNum==0) {
+				return;
+			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {//MA-ROUTE-LEDGER: with its accounting transaction, its number on the payments, and the log line
+				Api.Ledger.DepositSaves.Delete(deposit,deposit);
 				return;
 			}
 			//check dependencies
@@ -145,6 +152,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),depositNum);
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Deposits.DeleteIfEmpty");
 			string command="SELECT * FROM deposit WHERE DepositNum="+POut.Long(depositNum)+" "
 				+"AND NOT EXISTS(SELECT * FROM payment WHERE payment.DepositNum=deposit.DepositNum) "
 				+"AND NOT EXISTS(SELECT * FROM claimpayment WHERE claimpayment.DepositNum=deposit.DepositNum) "
@@ -163,6 +171,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),depositNum,listPayNums,listClaimPaymentNums);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Deposits.DetachFromDeposit");
 			string command="";
 			if(listPayNums.Count>0) {
 				command="UPDATE payment SET DepositNum=0 WHERE DepositNum="+POut.Long(depositNum)

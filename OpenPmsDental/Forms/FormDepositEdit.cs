@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System.Diagnostics;
 using System.Linq;
 using CodeBase;
@@ -461,6 +462,10 @@ namespace OpenPmsDental{
 				return false;//Did not want to continue creating regular deposit or failed creating QuickBooks Deposit with no option to continue.
 			}
 			//Everything below only happens when QuickBooks deposit was successful.
+			if(LedgerCalls.IsOn()) {
+				MarkSentRouted(DepositSaves.QuickBooksDesktop);
+			}
+			else
 			SecurityLogs.MakeLogEntry(EnumPermType.DepositSlips,0,Lan.g(this,"Deposit slip sent to QuickBooks.")+"\r\n"
 				+Lan.g(this,"Deposit date")+": "+_depositCur.DateDeposit.ToShortDateString()+" "+Lan.g(this,"for")+" "+_depositCur.Amount.ToStringNetFx("c"));
 			Cursor.Current=Cursors.Default;
@@ -520,6 +525,7 @@ namespace OpenPmsDental{
 				return false;//Did not want to continue creating regular deposit or failed creating QuickBooks Online deposit with no option to continue.
 			}
 			//Everything below only happens when QuickBooks Online deposit was successful.
+			if(!LedgerCalls.IsOn())
 			SecurityLogs.MakeLogEntry(EnumPermType.DepositSlips,0,Lan.g(this,"Deposit slip sent to QuickBooks Online.")+"\r\n"
 				+Lan.g(this,"Deposit date")+": "+_depositCur.DateDeposit.ToShortDateString()+" "+Lan.g(this,"for")+" "+_depositCur.Amount.ToStringNetFx("c"));
 			Cursor.Current=Cursors.Default;
@@ -532,6 +538,11 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Deposit successfully sent to QuickBooks Online.");
 			}
 			Deposit depositCopy=_depositCur.Copy();
+			if(LedgerCalls.IsOn()) {
+				MarkSentRouted(DepositSaves.QuickBooksOnline);
+				butSendQB.Enabled=false;//Don't let user send same deposit more than once.
+				return true;
+			}
 			_depositCur.IsSentToQuickBooksOnline=true;
 			if(IsNew==false) {
 				Deposits.Update(_depositCur,depositCopy);
@@ -578,7 +589,7 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Saves the selected rows to database.</summary>
-		private bool SaveToDB(){
+		private bool SaveToDB(bool isDraft=false){
 			if(!textDate.IsValid()){
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return false;
@@ -605,16 +616,19 @@ namespace OpenPmsDental{
 			if(comboDepositAccountNum.SelectedIndex > -1) {
 				_depositCur.DepositAccountNum=comboDepositAccountNum.GetSelectedDefNum();
 			}
+			List<string> listAnswered=new List<string>();//MA-ROUTE-LEDGER: the questions answered here
 			if(IsNew){
 				if(gridPat.SelectedIndices.Length+gridIns.SelectedIndices.Length>18 && (IsQuickBooks() || IsQuickBooksOnline())) {
 					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"No more than 18 items will fit on a QuickBooks deposit slip. Continue anyway?")) {
 						return false;
 					}
+					listAnswered.Add(DepositSaves.CodeQuickBooksSlipFull);
 				}
 				else if(gridPat.SelectedIndices.Length+gridIns.SelectedIndices.Length>32) {
 					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"No more than 32 items will fit on a deposit slip. Continue anyway?")) {
 						return false;
 					}
+					listAnswered.Add(DepositSaves.CodeSlipFull);
 				}
 			}
 			//Check DB to see if payments have been linked to another deposit already.  Build list of currently selected PayNums
@@ -645,6 +659,9 @@ namespace OpenPmsDental{
 					MessageBox.Show(this,changedMeanwhile);
 					return false;
 				}
+			}
+			if(LedgerCalls.IsOn()) {
+				return SaveRouted(listPaymentsSelected,listClaimPaymentsSelected,listAnswered,isDraft);
 			}
 			if(IsNew && !_hasBeenSavedToDB){
 				//Create a deposit in QuickBooks or QuickBooks Online
@@ -744,7 +761,7 @@ namespace OpenPmsDental{
 				return false;
 			}
 			if(IsNew){
-				if(!SaveToDB()) {
+				if(!SaveToDB(isDraft:true)) {
 					return false;
 				}
 				return true;
@@ -879,6 +896,7 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Not allowed to delete.  This deposit is attached to an accounting transaction that has been reconciled.  You will need to detach it from within the accounting section of the program.");
 					return;
 				}
+				if(!LedgerCalls.IsOn())
 				try{
 					Transactions.Delete(transaction);
 				}
@@ -886,6 +904,12 @@ namespace OpenPmsDental{
 					MessageBox.Show(ex.Message);
 					return;
 				}
+			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with its accounting transaction, its number on the payments, and the log line
+				if(LedgerL.TrySave(this,() => DepositSaves.Delete(_depositCur,_depositOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			try {
 				Deposits.Delete(_depositCur);
@@ -902,6 +926,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			DialogResult=DialogResult.OK;
+			if(LedgerCalls.IsOn()) {
+				return;//the API made the accounting transaction and the log line with the deposit
+			}
 			//Existing deposit, no need to create a new transaction, deposit and income entry.
 			if(!IsNew) {
 				SecurityLogs.MakeLogEntry(EnumPermType.DepositSlips,0,_depositCur.DateDeposit.ToShortDateString()+" "+_depositCur.Amount.ToStringNetFx("c"));
@@ -947,7 +974,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDepositEdit_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
-			if(IsNew && DialogResult==DialogResult.Cancel) {
+			if(LedgerCalls.IsOn()) {
+				CloseRouted(e);
+				if(e.Cancel) {
+					return;
+				}
+			}
+			else if(IsNew && DialogResult==DialogResult.Cancel) {
 				//User might have printed this, causing an insert into the DB.
 				Deposits.Delete(_depositCur);//This will handle unattaching payments from this deposit. A Transaction should not have been made yet.
 			}

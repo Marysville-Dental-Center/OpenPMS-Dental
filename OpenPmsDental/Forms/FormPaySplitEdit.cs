@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System.Linq;
 using CodeBase;
 
@@ -24,6 +25,8 @@ namespace OpenPmsDental {
 		#endregion
 		#region _private variables
 		private bool _isEditAnyway;
+		///<summary>Staff edited the split with Edit Anyway.</summary>
+		public bool IsEditAnyway => _isEditAnyway;
 		private decimal _remainAmt;
 		private decimal _patPort;
 		private Family _family;
@@ -666,7 +669,7 @@ namespace OpenPmsDental {
 			//This is the main problem with leaving it up to engineers to manually set public variables before showing forms...
 			//We have been getting null reference reports from this security log entry.
 			//Only check if PaySplitCur is null because _paySplitCopy gets set OnLoad() which must have been invoked especially if they clicked Delete.
-			if(PaySplitCur!=null) {
+			if(PaySplitCur!=null && !LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API logs each split with the payment's save
 				SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,PaySplitCur.PatNum,PaySplits.GetSecurityLogMsgDelete(PaySplitCur),0,_paySplitCopy.SecDateTEdit);
 			}
 			PaySplitCur=null;
@@ -776,6 +779,7 @@ namespace OpenPmsDental {
 				}
 				secLogText+=", amount "+PaySplitCur.SplitAmt.ToStringNetFx("F");
 				secLogText+=PaySplitPayPlanAttach.GetPayPlanLogText(PaySplitCur.PayPlanNum);//25.3
+				if(!LedgerCalls.IsOn())
 				SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,PaySplitCur.PatNum,secLogText);
 				DialogResult=DialogResult.OK;
 				return;
@@ -790,6 +794,7 @@ namespace OpenPmsDental {
 			//NAMES-2 (record-names-2.md, section 6.2): the records' references, not bare numbers.
 			secLogText+=SecurityLogEntryHelper(RecordReferenceText.Of(RecordKind.Patient,_paySplitCopy.PatNum),RecordReferenceText.Of(RecordKind.Patient,PaySplitCur.PatNum),"patient");
 			secLogText+=SecurityLogEntryHelper(RecordReferenceText.OfOrNone(RecordKind.PayPlan,_paySplitCopy.PayPlanNum),RecordReferenceText.OfOrNone(RecordKind.PayPlan,PaySplitCur.PayPlanNum),"payment plan");//25.3
+			if(!LedgerCalls.IsOn())
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,PaySplitCur.PatNum,secLogText,0,_paySplitCopy.SecDateTEdit);
 			DialogResult=DialogResult.OK;
 		}

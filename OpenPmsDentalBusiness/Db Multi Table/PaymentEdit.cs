@@ -12,22 +12,24 @@ namespace OpenPmsDentalBusiness {
 
 		#region FormPayment
 		///<summary>Gets most all the data needed to load FormPayment.</summary>
-		public static LoadData GetLoadData(Patient patCur,Payment paymentCur,bool isNew,bool isIncomeTxfr) {
+		public static LoadData GetLoadData(Patient patCur,Payment paymentCur,bool isNew,bool isIncomeTxfr,List<PaySplit> listPaySplitsNew=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<LoadData>(MethodBase.GetCurrentMethod(),patCur,paymentCur,isNew,isIncomeTxfr);
+				return Meth.GetObject<LoadData>(MethodBase.GetCurrentMethod(),patCur,paymentCur,isNew,isIncomeTxfr,listPaySplitsNew);
 			}
 			LoadData data=new LoadData();
 			data.PatCur=patCur;
 			data.Fam=Patients.GetFamily(patCur.PatNum);
 			data.SuperFam=new Family(Patients.GetBySuperFamily(patCur.SuperFamily));
 			data.ListCreditCards=CreditCards.Refresh(patCur.PatNum);
-			data.XWebResponse=XWebResponses.GetOneByPaymentNum(paymentCur.PayNum);
-			data.PayConnectResponseWeb=PayConnectResponseWebs.GetOneByPayNum(paymentCur.PayNum);
-			data.CareCreditWebResponse=CareCreditWebResponses.GetOneByPayNum(paymentCur.PayNum);
+			if(paymentCur.PayNum!=0) {//MA-ROUTE-LEDGER: a new payment is not stored yet; 0 is every response without a payment
+				data.XWebResponse=XWebResponses.GetOneByPaymentNum(paymentCur.PayNum);
+				data.PayConnectResponseWeb=PayConnectResponseWebs.GetOneByPayNum(paymentCur.PayNum);
+				data.CareCreditWebResponse=CareCreditWebResponses.GetOneByPayNum(paymentCur.PayNum);
+			}
 			data.PaymentCur=paymentCur;
 			data.TableBalances=Patients.GetPaymentStartingBalances(patCur.Guarantor,paymentCur.PayNum);
 			data.TableBalances.TableName="TableBalances";
-			data.ListSplits=PaySplits.GetForPayment(paymentCur.PayNum);
+			data.ListSplits=paymentCur.PayNum==0 ? listPaySplitsNew??new List<PaySplit>() : PaySplits.GetForPayment(paymentCur.PayNum);
 			if(!isNew) {
 				data.Transaction=Transactions.GetAttachedToPayment(paymentCur.PayNum);
 			}
@@ -3400,6 +3402,10 @@ namespace OpenPmsDentalBusiness {
 				return null;
 			}
 			if(!PrefC.MakeIncomeTransferOnClaimReceived()) {
+				return null;
+			}
+			if(Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the transfer belongs to the claim's receive, which is the claims area's
+				Api.ApiLog.Write("MA-ROUTE-LEDGER: no income transfer made here after a claim was received: it is part of the claim's save in the OpenPMS API.");
 				return null;
 			}
 			return MakeIncomeTransferForProcs(patNum,listClaimProcs.Select(x => x.ProcNum).ToList());

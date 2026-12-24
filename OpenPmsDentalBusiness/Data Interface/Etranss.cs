@@ -1536,6 +1536,12 @@ namespace OpenPmsDentalBusiness{
 					}
 					return false;
 				}
+				if(PrefC.GetBool(PrefName.ShowAutoDeposit) && Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the OpenPMS API finalizes an ERA with its deposit; none is written here
+					if(automationResult!=null) {
+						automationResult.PaymentFinalizationError=Lans.g("X835","Payment could not be finalized here because its automatic deposit is made by the OpenPMS API.");
+					}
+					return false;
+				}
 				claimPay.IsPartial=false;
 				AutoFinalizeBatchPaymentHelper(claimPay,listClaimProcsAll);//Inserts the claimPay
 			}

@@ -15,6 +15,7 @@ using MigraDoc.Rendering;
 using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using PayConnectService = OpenPmsDentalBusiness.PayConnectService;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 using PdfSharp.Pdf;
@@ -147,7 +148,7 @@ namespace OpenPmsDental {
 		#endregion
 
 		private void FormPayment_Load(object sender,System.EventArgs e) {
-			_loadData=PaymentEdit.GetLoadData(_patient,_payment,IsNew,(IsIncomeTransfer || _payment.PayType==0));
+			_loadData=PaymentEdit.GetLoadData(_patient,_payment,IsNew,(IsIncomeTransfer || _payment.PayType==0),ListPaySplitsRefund);
 			_isPayConnectPortal= _payment.PaymentSource.In(CreditCardSource.PayConnectPortal,CreditCardSource.PayConnectPortalLogin);
 			_isCareCredit= _payment.PaymentSource.In(CreditCardSource.CareCredit);
 			if(_isPayConnectPortal) {
@@ -283,6 +284,7 @@ namespace OpenPmsDental {
 			for(int i = 0;i<_listPaySplits.Count;i++) {
 				_listPaySplitsOld.Add(_listPaySplits[i].Copy());
 			}
+			SetStoredAtLoad();//MA-ROUTE-LEDGER
 			if(IsNew && CompareDecimal.IsGreaterThanZero(UnearnedAmt)) {
 				_loadData.ListSplits=PaymentEdit.AllocateUnearned(_payment.PayNum,UnearnedAmt,ListAccountEntriesPayFirst,_family);
 				_listPaySplits=_loadData.ListSplits;
@@ -416,6 +418,7 @@ namespace OpenPmsDental {
 						_dictPatients[paySplit.PatNum]=patient;
 					}
 				}
+				RememberEditAnyway(paySplit,formPaySplitEdit.IsEditAnyway);
 				_listPaySplits.Add(paySplit);
 				Reinitialize();
 			}
@@ -824,6 +827,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//paySplit contains all the info we want.
+			RememberEditAnyway(paySplit,formPaySplitEdit.IsEditAnyway);
 			DeleteSelected(doCreateSecLog: false);
 			if(paySplit!=null && !_dictPatients.ContainsKey(paySplit.PatNum)) {
 				//add new patnum to _dictPatients
@@ -2902,12 +2906,18 @@ namespace OpenPmsDental {
 				return false;
 			}
 			bool isPayOnPrincipal=(dialogResult==DialogResult.Yes);
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API makes the transfer with the payment
+				_isOverpaymentOnPrincipal=isPayOnPrincipal;
+				return true;
+			}
 			List<PayPlanEdit.PayPlanRecalculationData> listPayPlanRecalculationDatas=PayPlanEdit.GetRecalculationDataForDynamicPaymentPlans(_patient,listPaySplitsPayPlanDynamic);
 			PayPlanEdit.CreateTransferForDynamicPaymentPlans(listPayPlanRecalculationDatas,isPayOnPrincipal);
 			return true;
 		}
 
 		private bool SavePaymentToDb() {
+			_listAnswered.Clear();
+			_isOverpaymentOnPrincipal=null;
 			if(!textDate.IsValid() || !textAmount.IsValid()) {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return false;
@@ -2943,7 +2953,7 @@ namespace OpenPmsDental {
 			double unearnedTotal=(double)PaySplits.GetTotalAmountOfUnearnedForPats(_family.GetPatNums(),payNumExcluded:_payment.PayNum);
 			if(CompareDouble.IsLessThan(unearnedCur,0)
 				&& !(CompareDecimal.IsGreaterThanOrEqualToZero(unearnedCur+unearnedTotal))
-				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"You are attempting to create a negative unearned amount. Continue?")) {
+				&& !IsAnsweredYes(PaymentSaves.CodeNegativeUnearned,"You are attempting to create a negative unearned amount. Continue?")) {
 				return false;
 			}
 			string paymentTypeParam;
@@ -2974,7 +2984,7 @@ namespace OpenPmsDental {
 				}
 				//Warn the user if they are about to transfer money away from a procedure that still has a value.
 				if(listWarnForProcNums.Count > 0) {
-					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"You are attempting to transfer value away from a procedure with a remaining amount. Continue?")) {
+					if(!IsAnsweredYes(PaymentSaves.CodeTransferFromUnpaidProcedure,"You are attempting to transfer value away from a procedure with a remaining amount. Continue?")) {
 						return false;
 					}
 				}
@@ -3020,6 +3030,7 @@ namespace OpenPmsDental {
 					return false;
 				}
 				isAccountingSynchRequired=false;
+				if(!LedgerCalls.IsOn())//the API says it with its answer
 				TellAccountingByHand(ex.Message);
 			}
 			if(_payment.ProcessStatus!=ProcessStat.OfficeProcessed) {
@@ -3057,6 +3068,9 @@ namespace OpenPmsDental {
 				}
 				else {//Either no allocation required, or user does not want to allocate.  Just add one split.
 					if(checkPayTypeNone.Checked) {//No splits created and it's an income transfer.  Delete payment? (it's not a useful payment)
+						if(LedgerCalls.IsOn()) {
+							return _paymentStored==null || DeleteRouted();
+						}
 						Payments.Delete(_payment);
 						return true;
 					}
@@ -3097,6 +3111,9 @@ namespace OpenPmsDental {
 			}
 			else {
 				_payment.IsSplit=false;
+			}
+			if(LedgerCalls.IsOn()) {
+				return SaveRouted(checkPayTypeNone.Checked ? -1 : accountingNewAcct);
 			}
 			if(IsNew && checkRecurring.Checked && !RecurringCharges.HasRecurringChargesForPayment(_payment.PayNum)) {
 				//This payment has been applied to a recurring charge, so create a recurringcharge entry if needed. Every payment must have a corresponding recurringcharge
@@ -4672,6 +4689,7 @@ namespace OpenPmsDental {
 						+"to detach it from within the accounting section of the program.");
 					return;
 				}
+				if(!LedgerCalls.IsOn())
 				try {
 					Transactions.Delete(transaction);
 				}
@@ -4679,6 +4697,12 @@ namespace OpenPmsDental {
 					MessageBox.Show(ex.Message);
 					return;
 				}
+			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with its splits, its accounting transaction, the log line and the aging
+				if(DeleteRouted()) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			try {
 				Payments.Delete(_payment);
@@ -4704,6 +4728,7 @@ namespace OpenPmsDental {
 			if(!SavePaymentToDb()) {
 				return;
 			}
+			if(!LedgerCalls.IsOn())//the API's signal goes with its save
 			Signalods.SetInvalid(InvalidType.BillingList);
 			DialogResult=DialogResult.OK;
 			Plugins.HookAddCode(this,"FormPayment.butOK_Click_end",_payment,_listPaySplits);
@@ -4715,6 +4740,10 @@ namespace OpenPmsDental {
 			}
 			if(_isVoidRecorded || IsKeptForCareCredit()) {
 				DialogResult=DialogResult.OK;
+				return;
+			}
+			if(!LedgerL.IsCloseConfirmed(this,_payment)) {//MA-ROUTE-LEDGER
+				e.Cancel=true;
 				return;
 			}
 			if(Security.IsAuthorized(EnumPermType.PaymentCreate,_payment.PayDate)) {//In the Load there's a DialogResult.Cancel that only happens when this is false, so for X Click it must be true
@@ -4740,6 +4769,10 @@ namespace OpenPmsDental {
 				}
 			}
 			if(!IsNew && !_wasCreditCardSuccessful) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			if(!_wasCreditCardSuccessful && LedgerCalls.IsOn()) {//there is no payment before it is saved
 				DialogResult=DialogResult.Cancel;
 				return;
 			}

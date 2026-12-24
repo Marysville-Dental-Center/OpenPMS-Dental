@@ -2587,7 +2587,7 @@ namespace OpenPmsDental{
 			payment.DateEntry=DateTime.Today;//So that it will show properly in the new window.
 			payment.PaymentSource=CreditCardSource.None;
 			payment.ProcessStatus=ProcessStat.OfficeProcessed;
-			Payments.Insert(payment);
+			Payments.InsertForWindow(payment);
 			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
 			formPayment.IsNew=true;
 			formPayment.ShowDialog();

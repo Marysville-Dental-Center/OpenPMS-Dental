@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness.Api {
 			return new Dictionary<string,long> { { "ClaimPaymentNum",claimPaymentNum } };
 		}
 
-		private static string GetClaimPaymentETag(long claimPaymentNum) {
+		internal static string GetClaimPaymentETag(long claimPaymentNum) {
 			return Send<ClaimPayment>(new ApiCall(ApiOperations.GetClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum) }).ETag;
 		}
 

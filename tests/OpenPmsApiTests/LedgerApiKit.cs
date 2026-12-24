@@ -117,6 +117,108 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Rows
 
+		#region Payments and deposits
+		private static string WholeOf(string resource,JsonNode? jsonNodeKey) {
+			return jsonNodeKey==null ? "" : "/"+resource+"/"+jsonNodeKey.ToJsonString()+"/Whole";
+		}
+
+		///<summary>A payment with its splits, as getPaymentWhole answers it.</summary>
+		public void StorePayment(B.Payment payment,params B.PaySplit[] arrayPaySplits) {
+			Api.Documents[WholeOf("payments",payment.PayNum)]=new JsonObject { ["Payment"]=ApiRowValues.ToJson(ApiRowTables.Get<B.Payment>(),payment),
+				["Splits"]=new JsonArray(arrayPaySplits.Select(x => (JsonNode?)ApiRowValues.ToJson(ApiRowTables.Get<B.PaySplit>(),x)).ToArray()),
+				["CardTransactionNums"]=new JsonArray(),["TransactionNum"]=null };
+		}
+
+		public JsonObject GetWhole(string resource,long key) {
+			return Api.Documents[WholeOf(resource,key)];
+		}
+
+		public List<JsonObject> GetPayments() {
+			return Api.Documents.Where(x => x.Key.StartsWith("/payments/",StringComparison.Ordinal)).Select(x => x.Value).ToList();
+		}
+
+		private JsonObject SavePayment(JsonObject body,long payNum) {
+			string path=WholeOf("payments",payNum);
+			JsonObject jsonObjectPayment=Api.Documents.TryGetValue(path,out JsonObject? stored) ? stored["Payment"]!.DeepClone().AsObject()
+				: ApiRowValues.ToJson(ApiRowTables.Get<B.Payment>(),new B.Payment { DateEntry=new DateTime(2026,12,1) });
+			Merge(jsonObjectPayment,body);
+			jsonObjectPayment["PayNum"]=payNum;
+			JsonArray jsonArraySplits=new JsonArray();
+			foreach(JsonNode? jsonNode in body["Splits"]!.AsArray()) {
+				JsonObject jsonObjectSplit=ApiRowValues.ToJson(ApiRowTables.Get<B.PaySplit>(),new B.PaySplit());
+				Merge(jsonObjectSplit,jsonNode!.AsObject());
+				jsonObjectSplit["PayNum"]=payNum;
+				if(jsonNode!["SplitNum"]==null) {
+					jsonObjectSplit["SplitNum"]=Api.NextKey();
+				}
+				jsonArraySplits.Add(jsonObjectSplit);
+			}
+			JsonObject jsonObject=new JsonObject { ["Payment"]=jsonObjectPayment,["Splits"]=jsonArraySplits,["CardTransactionNums"]=new JsonArray(),["TransactionNum"]=null };
+			Api.Documents[path]=jsonObject;
+			return jsonObject;
+		}
+
+		public void ServePayments(Action<JsonObject>? actionAnswer=null) {
+			Api.Serve(ApiOperations.SavePayment,call => {
+				JsonObject jsonObject=SavePayment(call.Body,call.Body["PayNum"]==null ? Api.NextKey() : (long)call.Body["PayNum"]!).DeepClone().AsObject();
+				jsonObject["LedgerSaveNum"]=1;
+				actionAnswer?.Invoke(jsonObject);
+				return jsonObject;
+			},call => WholeOf("payments",call.Body["PayNum"]));
+			Api.Serve(ApiOperations.DeletePayment,call => {
+				Api.Documents.Remove("/payments/"+call.Values[0]+"/Whole");
+				return null;
+			},call => "/payments/"+call.Values[0]+"/Whole");
+			Api.Serve(ApiOperations.RefundPayment,call => {
+				JsonObject body=call.Body.DeepClone().AsObject();
+				body["PayAmt"]=-(decimal)body["PayAmt"]!;
+				body["PayDate"]=DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+				foreach(JsonNode? jsonNode in body["Adjustments"] as JsonArray??new JsonArray()) {
+					Add<B.Adjustment>("adjustments",jsonNode!.AsObject());
+				}
+				return SavePayment(body,Api.NextKey())["Payment"]!.DeepClone();
+			},call => "/payments/"+call.Values[0]+"/Whole");
+		}
+
+		public void StoreDeposit(B.Deposit deposit) {
+			Api.Documents[WholeOf("deposits",deposit.DepositNum)]=new JsonObject { ["Deposit"]=ApiRowValues.ToJson(ApiRowTables.Get<B.Deposit>(),deposit),["Payments"]=new JsonArray(),
+				["ClaimPayments"]=new JsonArray(),["IsDraft"]=false };
+		}
+
+		public bool IsDepositStored(long depositNum) {
+			return Api.Documents.ContainsKey(WholeOf("deposits",depositNum));
+		}
+
+		public void ServeDeposits() {
+			Api.Serve(ApiOperations.SaveDeposit,call => {
+				long depositNum=call.Body["DepositNum"]==null ? Api.NextKey() : (long)call.Body["DepositNum"]!;
+				string path=WholeOf("deposits",depositNum);
+				JsonObject jsonObject=Api.Documents.TryGetValue(path,out JsonObject? stored) ? stored.DeepClone().AsObject()
+					: new JsonObject { ["Deposit"]=ApiRowValues.ToJson(ApiRowTables.Get<B.Deposit>(),new B.Deposit()),["Payments"]=new JsonArray(),["ClaimPayments"]=new JsonArray() };
+				Merge(jsonObject["Deposit"]!.AsObject(),call.Body);
+				jsonObject["Deposit"]!["DepositNum"]=depositNum;
+				if((string?)call.Body["SentToQuickBooks"]=="Online") {
+					jsonObject["Deposit"]!["IsSentToQuickBooksOnline"]=true;
+				}
+				foreach(string member in new[] { "Payments","ClaimPayments" }) {
+					if(call.Body[member]!=null) {
+						jsonObject[member]=call.Body[member]!.DeepClone();
+					}
+				}
+				jsonObject["Deposit"]!["Amount"]=jsonObject["Payments"]!.AsArray().Sum(x => (decimal)x!["PayAmt"]!)+jsonObject["ClaimPayments"]!.AsArray().Sum(x => (decimal)x!["CheckAmt"]!);
+				jsonObject["IsDraft"]=(bool?)call.Body["IsDraft"]??false;
+				Api.Documents[path]=jsonObject;
+				JsonObject jsonObjectAnswer=jsonObject.DeepClone().AsObject();
+				jsonObjectAnswer["LedgerSaveNum"]=1;
+				return jsonObjectAnswer;
+			},call => WholeOf("deposits",call.Body["DepositNum"]));
+			Api.Serve(ApiOperations.DeleteDeposit,call => {
+				Api.Documents.Remove("/deposits/"+call.Values[0]+"/Whole");
+				return null;
+			},call => "/deposits/"+call.Values[0]+"/Whole");
+		}
+		#endregion Payments and deposits
+
 		#region Requests
 		///<summary>"METHOD path" of every request since the last call, and forgets them.</summary>
 		public List<string> TakeRequests() {

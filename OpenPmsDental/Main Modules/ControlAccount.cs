@@ -1156,6 +1156,7 @@ namespace OpenPmsDental {
 			}
 			//Create negative adjustments to offset the production (typically procedures) from the existing payment if the user clicked on 'work not performed'.
 			List<Adjustment> listAdjustmentsAdded=new List<Adjustment>();
+			List<string> listAnswered=new List<string>();
 			if(menuItem==menuItemAddRefundWorkNotPerformed) {
 				if(PrefC.GetLong(PrefName.RefundAdjustmentType)==0) {
 					MsgBox.Show(this,"Refund adjustment type has not been set. Please go to Setup | Account to fix this.");
@@ -1165,16 +1166,28 @@ namespace OpenPmsDental {
 				//Show FormAdjMulti with with procedures to refund, and generated adjustments prefilled in.
 				if(listAdjustmentsAdded.Count>0) {
 					using FormAdjMulti formAdjMulti=new FormAdjMulti(_patient,listAdjustments:listAdjustmentsAdded);
+					formAdjMulti.IsForRefund=LedgerCalls.IsOn();//MA-ROUTE-LEDGER: saved with the refund, in one save
 					if(formAdjMulti.ShowDialog()!=DialogResult.OK) {
 						return;
 					}
+					listAnswered=formAdjMulti.ListAnswered;
 				}
 			}
 			//Make a offsetting payment that negates each of the paysplits in the existing payment.
-			Payment paymentRefund=Payments.MakeNegativePaymentsRefund(paymentExisting);
+			List<PaySplit> listPaySplitsRefund=null;
+			Payment paymentRefund=LedgerCalls.IsOn() ? Payments.GetNegativePaymentsRefund(paymentExisting,out listPaySplitsRefund) : Payments.MakeNegativePaymentsRefund(paymentExisting);
 			//Show formPayment with the new generated paySplits
 			using FormPayment formPayment=new FormPayment(_patient,_family,paymentRefund,false);
 			formPayment.IsNew=true;
+			if(LedgerCalls.IsOn()) {
+				formPayment.PayNumRefunded=paymentExisting.PayNum;
+				formPayment.ListPaySplitsRefund=listPaySplitsRefund;
+				formPayment.ListAdjustmentsRefund=listAdjustmentsAdded;
+				formPayment.ListAnsweredRefund=listAnswered;
+				formPayment.ShowDialog();//nothing was stored before it, so there is nothing to undo
+				ModuleSelected(_patient.PatNum, IsFamilySelected());
+				return;
+			}
 			if(formPayment.ShowDialog()!=DialogResult.OK) {	//if the user clicks cancel or x, undo any changes to the database.
 				//The window has deleted the refund itself, unless a card was refunded and that was voided again: then both payments stay, and cancel each other out.
 				for(int i = 0;i<listAdjustmentsAdded.Count;i++) {
@@ -2885,7 +2898,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			payment.PayAmt=payAmt;
-			Payments.Insert(payment);
+			Payments.InsertForWindow(payment);
+			formPayment.IsFromCollections=isTsiPayment;
 			//FB-2d-3: a plain payment opens beside the program; a prepayment, an income transfer and a Transworld payment use the result to go on.
 			if(PatientWindowsOpen!=null && !isPrePay && !isIncomeTransfer && !isTsiPayment) {
 				long patNumShown=_patient.PatNum;
@@ -2898,7 +2912,7 @@ namespace OpenPmsDental {
 			//If this is a payment received from Transworld, we don't want to send any new update messages to Transworld for any splits on this payment.
 			//To prevent new msgs from being sent, we will insert TsiTransLogs linked to all splits with TsiTransType.None.  The ODService will update the
 			//log TransAmt for any edits to this paysplit instead of sending a new msg to Transworld.
-			if(!isTsiPayment) {
+			if(!isTsiPayment || LedgerCalls.IsOn()) {//the API writes them with the payment
 				ModuleSelected(_patient.PatNum);
 				return;
 			}

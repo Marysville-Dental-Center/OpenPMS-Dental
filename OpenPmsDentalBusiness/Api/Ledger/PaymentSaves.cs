@@ -1,0 +1,267 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.1 and 4.3 to 4.6): payments through the OpenPMS API: Edit Payment's Save with all its splits, its Delete, a refund with the adjustments that go with
+// it, and the Income Transfer Manager. There is no payment before it is saved. The API checks, writes the payment, its splits, the recurring charge, the accounting transaction, what a plan's
+// overpayment becomes, the collection agency's record and the security log, and works out the families' aging. Card charges are CardTransactionCalls'.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	using Adjustment=OpenPmsDentalBusiness.Adjustment;
+	using Payment=OpenPmsDentalBusiness.Payment;
+	using PaySplit=OpenPmsDentalBusiness.PaySplit;
+
+	///<summary>What Edit Payment's window saves.</summary>
+	public sealed class PaymentToSave {
+		public Payment PaymentCur { get; }
+		///<summary>The payment and its splits as the window read them; null for a new one.</summary>
+		public Payment? PaymentOld { get; }
+		public List<PaySplit> ListPaySplitsOld { get; }
+		///<summary>All it is to have.</summary>
+		public List<PaySplit> ListPaySplits { get; }
+		///<summary>The splits staff edited with Edit Anyway.</summary>
+		public Func<PaySplit,bool> FuncIsEditAnyway { get; set; }=x => false;
+		///<summary>As Payments.AlterLinkedEntries takes it: -1 for no change, 0 for none, else the account the money is deposited to.</summary>
+		public long AccountNumDeposit { get; set; }=-1;
+		///<summary>The saved card of a recurring charge that this payment pays, 0 for none.</summary>
+		public long CreditCardNum { get; set; }
+		public bool IsFromCollections { get; set; }
+		///<summary>What becomes of a plan's overpayment: true for principal, false for a prepayment, null when nothing is overpaid.</summary>
+		public bool? IsOverpaymentOnPrincipal { get; set; }
+		///<summary>Mark as Processed, for a payment from online that the office has not dealt with; null for any other.</summary>
+		public bool? IsProcessed { get; set; }
+		///<summary>The card transaction the payment follows, 0 for none.</summary>
+		public long CardTransactionNum { get; set; }
+		///<summary>The questions the window has asked and that were answered with Yes.</summary>
+		public List<string> ListAnswered { get; }=new List<string>();
+
+		public PaymentToSave(Payment payment,Payment? paymentOld,List<PaySplit> listPaySplits,List<PaySplit> listPaySplitsOld) {
+			PaymentCur=payment;
+			PaymentOld=paymentOld;
+			ListPaySplits=listPaySplits;
+			ListPaySplitsOld=listPaySplitsOld;
+		}
+	}
+
+	///<summary>What the API stored.</summary>
+	public sealed class PaymentStored {
+		public Payment PaymentCur { get; }
+		public List<PaySplit> ListPaySplits { get; }
+		///<summary>The accounting transaction could not be made or changed: staff do it by hand. Only for a payment that a card transaction has made.</summary>
+		public bool IsAccountingSkipped { get; }
+
+		public PaymentStored(Payment payment,List<PaySplit> listPaySplits,bool isAccountingSkipped) {
+			PaymentCur=payment;
+			ListPaySplits=listPaySplits;
+			IsAccountingSkipped=isAccountingSkipped;
+		}
+	}
+
+	public static class PaymentSaves {
+		///<summary>What a refusal calls what someone else changed.</summary>
+		public const string What="payment";
+		//The questions the program's windows ask before they save.
+		public const string CodeNegativeUnearned="negative_unearned";
+		public const string CodeTransferFromUnpaidProcedure="transfer_from_unpaid_procedure";
+		public const string CodePlanOverpaid="plan_overpaid";
+		public const string CodeCardTransaction="card_transaction";
+
+		#region Edit Payment
+		public static PaymentStored Save(PaymentToSave paymentToSave,Func<ApiQuestion,string?>? funcAsk) {
+			ApiOperation apiOperation=ApiOperations.SavePayment;
+			Payment? paymentOld=paymentToSave.PaymentOld;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(paymentToSave.PaymentCur,apiOperation,ToBody(paymentToSave),funcAsk,null,
+				paymentOld==null ? (Func<string>?)null : () => CheckUnchanged(apiOperation,paymentOld,paymentToSave.ListPaySplitsOld),isCreating:paymentOld==null,what:What).Value!;
+			PaymentStored paymentStored=ToStored(jsonObject,apiOperation);
+			LedgerCalls.TakeStored(paymentToSave.PaymentCur,paymentStored.PaymentCur);
+			return paymentStored;
+		}
+
+		private static JsonObject ToBody(PaymentToSave paymentToSave) {
+			Payment payment=paymentToSave.PaymentCur;
+			JsonObject body=new JsonObject();
+			if(paymentToSave.PaymentOld!=null) {
+				body["PayNum"]=paymentToSave.PaymentOld.PayNum;
+			}
+			body["PatNum"]=payment.PatNum;
+			body["PayDate"]=ToDate(payment.PayDate);
+			body["PayType"]=ToKey(payment.PayType);
+			body["ClinicNum"]=payment.ClinicNum;
+			body["PayAmt"]=ToMoney(payment.PayAmt);
+			body["CheckNum"]=payment.CheckNum??"";
+			body["BankBranch"]=payment.BankBranch??"";
+			body["PayNote"]=payment.PayNote??"";
+			if(payment.PaymentSource==CreditCardSource.None && (paymentToSave.PaymentOld==null || !CompareDouble.IsEqual(payment.MerchantFee,paymentToSave.PaymentOld.MerchantFee))) {
+				body["MerchantFee"]=ToMoney(payment.MerchantFee);
+			}
+			body["Splits"]=ToSplits(paymentToSave.ListPaySplits,paymentToSave.FuncIsEditAnyway);
+			if(paymentToSave.AccountNumDeposit!=-1) {//left out: no change
+				body["DepositAccountNum"]=ToKey(paymentToSave.AccountNumDeposit);
+			}
+			if(payment.IsRecurringCC!=(paymentToSave.PaymentOld?.IsRecurringCC??false)) {
+				body["IsRecurringCharge"]=payment.IsRecurringCC;
+				if(payment.IsRecurringCC && payment.RecurringChargeDate.Year>1880) {
+					body["RecurringChargeDate"]=ToDate(payment.RecurringChargeDate);
+				}
+				if(payment.IsRecurringCC && paymentToSave.CreditCardNum!=0) {
+					body["CreditCardNum"]=paymentToSave.CreditCardNum;
+				}
+			}
+			if(paymentToSave.IsFromCollections) {
+				body["IsFromCollections"]=true;
+			}
+			if(paymentToSave.IsOverpaymentOnPrincipal!=null) {
+				body["PlanOverpayment"]=paymentToSave.IsOverpaymentOnPrincipal.Value ? "Principal" : "Prepayment";
+			}
+			if(paymentToSave.IsProcessed!=null) {
+				body["IsProcessed"]=paymentToSave.IsProcessed.Value;
+			}
+			if(paymentToSave.CardTransactionNum!=0) {
+				body["CardTransactionNum"]=paymentToSave.CardTransactionNum;
+			}
+			foreach(string code in paymentToSave.ListAnswered) {
+				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
+			}
+			return body;
+		}
+
+		///<summary>The ETag of the payment with its splits. Throws when someone else changed the payment or a split since the window read them: the program would have written over it.</summary>
+		private static string CheckUnchanged(ApiOperation apiOperation,Payment paymentOld,List<PaySplit> listPaySplitsOld) {
+			(PaymentStored paymentStored,string eTag)=Read(paymentOld.PayNum);
+			HashSet<string> hashSetSplits=new HashSet<string>(listPaySplitsOld.Select(ToText),StringComparer.Ordinal);
+			if(LedgerCalls.GetChanged(paymentStored.PaymentCur,paymentOld).Count>0 || !hashSetSplits.SetEquals(paymentStored.ListPaySplits.Select(ToText))) {
+				throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
+			}
+			return eTag;
+		}
+
+		///<summary>A split as a save sends it, to compare two.</summary>
+		private static string ToText(PaySplit paySplit) {
+			return ToSplit(paySplit,false).ToJsonString();
+		}
+
+		///<summary>The payment and its splits as they are stored now, with the ETag that a save, a refund and a delete take.</summary>
+		public static (PaymentStored paymentStored,string eTag) Read(long payNum) {
+			ApiOperation apiOperation=ApiOperations.GetPaymentWhole;
+			ApiResponse<JsonObject> apiResponse=LedgerCalls.Read<JsonObject>(apiOperation,LedgerCalls.Path("PayNum",payNum));
+			if(apiResponse.ETag=="") {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"its ETag");
+			}
+			return (ToStored(apiResponse.Value!,apiOperation),apiResponse.ETag);
+		}
+
+		internal static PaymentStored ToStored(JsonObject jsonObject,ApiOperation apiOperation) {
+			return new PaymentStored(LedgerCalls.ToRow<Payment>(jsonObject["Payment"],apiOperation),LedgerCalls.ToRows<PaySplit>(jsonObject["Splits"],apiOperation),
+				jsonObject["AccountingTransactionSkipped"] is JsonValue jsonValue && jsonValue.TryGetValue(out bool isSkipped) && isSkipped);
+		}
+
+		///<summary>Edit Payment's Delete, and an income transfer saved without a split. funcAsk: a card charge that was not voided is asked about; Yes keeps the charge and deletes the payment.
+		///</summary>
+		public static void Delete(Payment payment,Payment paymentOld,List<PaySplit> listPaySplitsOld,Func<ApiQuestion,string?>? funcAsk) {
+			ApiOperation apiOperation=ApiOperations.DeletePayment;
+			Dictionary<string,long> pathValues=LedgerCalls.Path("PayNum",paymentOld.PayNum);
+			(string name,string value)? query=null;
+			while(true) {
+				try {
+					LedgerCalls.Delete(payment,apiOperation,pathValues,() => CheckUnchanged(apiOperation,paymentOld,listPaySplitsOld),What,query);
+					return;
+				}
+				catch(ApiException ex) when(ex.Question?.Code==CodeCardTransaction && query==null && funcAsk!=null) {
+					if(funcAsk(ex.Question)==null) {
+						throw new ApiConfirmDeclinedException(ex);
+					}
+					query=("ConfirmedCardKept","true");
+				}
+			}
+		}
+		#endregion Edit Payment
+
+		#region Splits
+		public static JsonArray ToSplits(List<PaySplit> listPaySplits,Func<PaySplit,bool>? funcIsEditAnyway=null) {
+			return new JsonArray(listPaySplits.Select(x => (JsonNode?)ToSplit(x,funcIsEditAnyway?.Invoke(x)??false)).ToArray());
+		}
+
+		private static JsonObject ToSplit(PaySplit paySplit,bool isEditAnyway) {
+			JsonObject jsonObject=new JsonObject();
+			if(paySplit.SplitNum!=0) {
+				jsonObject["SplitNum"]=paySplit.SplitNum;
+			}
+			jsonObject["PatNum"]=paySplit.PatNum;
+			jsonObject["SplitAmt"]=ToMoney(paySplit.SplitAmt);
+			jsonObject["ProvNum"]=ToKey(paySplit.ProvNum);
+			jsonObject["ClinicNum"]=ToKey(paySplit.ClinicNum);
+			jsonObject["ProcNum"]=ToKey(paySplit.ProcNum);
+			jsonObject["AdjNum"]=ToKey(paySplit.AdjNum);
+			jsonObject["PayPlanNum"]=ToKey(paySplit.PayPlanNum);
+			jsonObject["PayPlanChargeNum"]=ToKey(paySplit.PayPlanChargeNum);
+			jsonObject["PayPlanDebitType"]=paySplit.PayPlanDebitType.ToString();
+			jsonObject["UnearnedType"]=ToKey(paySplit.UnearnedType);
+			if(isEditAnyway) {
+				jsonObject["IsEditAnyway"]=true;
+			}
+			return jsonObject;
+		}
+
+		internal static JsonNode? ToKey(long key) {
+			return key==0 ? null : JsonValue.Create(key);
+		}
+
+		///<summary>To the cent, as the database keeps what a window saves.</summary>
+		internal static JsonNode ToMoney(double amount) {
+			return JsonValue.Create(Math.Round((decimal)amount,2,MidpointRounding.AwayFromZero));
+		}
+
+		internal static JsonNode ToDate(DateTime date) {
+			return JsonValue.Create(DateOnly.FromDateTime(date).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));
+		}
+		#endregion Splits
+
+		#region Refund
+		///<summary>The Account module's Add Refund: the refund payment with its splits, and the adjustments that take off work that was not performed, in one save. payNumRefunded: the payment that
+		///is given back. Returns what is stored.</summary>
+		public static PaymentStored Refund(long payNumRefunded,PaymentToSave paymentToSave,List<Adjustment> listAdjustments,Func<ApiQuestion,string?>? funcAsk) {
+			Payment payment=paymentToSave.PaymentCur;
+			JsonObject body=new JsonObject { ["PayAmt"]=ToMoney(Math.Abs(payment.PayAmt)),["PayNote"]=payment.PayNote??"",
+				["Splits"]=ToSplits(paymentToSave.ListPaySplits,paymentToSave.FuncIsEditAnyway) };
+			if(payment.PayType!=0) {
+				body["PayType"]=payment.PayType;
+			}
+			if(paymentToSave.AccountNumDeposit!=-1) {
+				body["DepositAccountNum"]=ToKey(paymentToSave.AccountNumDeposit);
+			}
+			if(listAdjustments.Count>0) {
+				body["Adjustments"]=new JsonArray(listAdjustments.Select(x => (JsonNode?)AdjustmentSaves.ToCreate(x)).ToArray());
+			}
+			foreach(string code in paymentToSave.ListAnswered) {
+				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
+			}
+			ApiOperation apiOperation=ApiOperations.RefundPayment;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payment,apiOperation,body,funcAsk,LedgerCalls.Path("PayNum",payNumRefunded),() => Read(payNumRefunded).eTag,isCreating:true,
+				what:What).Value!;
+			Payment paymentRefund=LedgerCalls.ToRow<Payment>(jsonObject,apiOperation);
+			LedgerCalls.TakeStored(payment,paymentRefund);
+			return Read(paymentRefund.PayNum).paymentStored;
+		}
+
+		///<summary>What refundPayment does not take (docs/port-notes/MA-ROUTE-LEDGER.md): another day than today. "" when it takes all.</summary>
+		public static string GetRefundProblem(Payment payment) {
+			return payment.PayDate.Date==DateTime.Today ? "" : Lans.g("FormPayment","A refund is saved with today's date. Set the date to today, save it, and open it again to change the date.");
+		}
+		#endregion Refund
+
+		#region Income Transfer Manager
+		///<summary>Works out the transfer as the account is now, and makes it. Returns what could not be moved, in the program's words; nothing to move makes no payment. saved: the window. A plan that
+		///doesn't add up and the like are a refusal, with nothing written.</summary>
+		public static List<string> Transfer(object saved,long patNum,DateTime dateAsOf,bool isRigorous,long clinicNum) {
+			JsonObject body=new JsonObject { ["PatNum"]=patNum,["DateAsOf"]=ToDate(dateAsOf),["ClinicNum"]=clinicNum,["Logic"]=isRigorous ? "Rigorous" : "Fifo" };
+			return LedgerCalls.Save<IncomeTransferMade>(saved,ApiOperations.CreateIncomeTransfer,body,isCreating:true,what:"account").Value!.Warnings;
+		}
+		#endregion Income Transfer Manager
+	}
+}

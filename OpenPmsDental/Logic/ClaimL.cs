@@ -409,7 +409,7 @@ namespace OpenPmsDental {
 			payment.PaymentSource=CreditCardSource.None;
 			payment.ProcessStatus=ProcessStat.OfficeProcessed;
 			payment.PayAmt=0;
-			Payments.Insert(payment);
+			Payments.InsertForWindow(payment);
 			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
 			formPayment.IsNew=true;
 			formPayment.UnearnedAmt=unearnedAmt;

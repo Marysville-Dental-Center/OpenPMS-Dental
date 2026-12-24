@@ -17,6 +17,10 @@ namespace OpenPmsDental {
 		#region Fields - Private
 		///<summary>The list of new adjustments that the user is trying to add. Procedures associated to these procedures will always display regardless of filters.</summary>
 		private List<Adjustment> _listAdjustments;
+		///<summary>MA-ROUTE-LEDGER: the adjustments go with a refund, whose save stores them: nothing is saved here. The caller has them in the list it gave.</summary>
+		public bool IsForRefund;
+		///<summary>The questions that were answered with Yes here.</summary>
+		public List<string> ListAnswered { get; }=new List<string>();
 		///<summary>The helper objects that were used to comprise the main grid. Referenced when adding new adjustments with a percentage radio button checked.</summary>
 		private List<ProcAdjs> _listProcAdjs=new List<ProcAdjs>();
 		///<summary>The list of ProcNums that was passed into the constructor. These procedures should always display in the grid regardless of filters.</summary>
@@ -547,7 +551,8 @@ namespace OpenPmsDental {
 					return;//The UI is in an invalid state so no new adjustments can be created. This preserves old behavior
 				}
 			}
-			List<string> listAnswered=new List<string>();//MA-ROUTE-LEDGER: the questions answered here
+			List<string> listAnswered=ListAnswered;//MA-ROUTE-LEDGER: the questions answered here
+			listAnswered.Clear();
 			EnumAdjustmentBlockOrWarn enumAdjustmentBlockOrWarn=PrefC.GetEnum<EnumAdjustmentBlockOrWarn>(PrefName.AdjustmentBlockNegativeExceedingPatPortion);
 			if(enumAdjustmentBlockOrWarn!=EnumAdjustmentBlockOrWarn.Allow){
 				int count=0;
@@ -621,6 +626,10 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Amount has to be 0.00 due to security permission.");
 					return;
 				}
+			}
+			if(IsForRefund) {
+				DialogResult=DialogResult.OK;//saved with the refund
+				return;
 			}
 			if(LedgerCalls.IsOn()) {
 				if(LedgerL.TrySave(this,() => AdjustmentSaves.CreateMany(this,_patient.PatNum,_listAdjustments,radioIncludeAll.Checked,listAnswered,LedgerL.Ask))) {
