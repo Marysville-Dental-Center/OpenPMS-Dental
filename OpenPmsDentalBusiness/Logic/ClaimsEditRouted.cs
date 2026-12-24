@@ -157,11 +157,11 @@ namespace OpenPmsDentalBusiness {
 			return jsonObject;
 		}
 
-		///<summary>The insurance payment's columns that ClaimPaymentCreate takes, DepositNum when set (CLAIMS-MOVE-13, S7: the automatic deposit);
+		///<summary>The insurance payment's columns that ClaimPaymentToCreate takes, DepositNum when set (CLAIMS-MOVE-13, S7: the automatic deposit);
 		///for an update (isUpdate) DepositNum always, as ClaimPayments.Update writes the whole row (G21), and IsPartial when the window set it (isPartialSent: the batch window's close finishing the payment; otherwise
 		///the API keeps it, partial when the amount no longer equals the attached rows').</summary>
 		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment,bool isUpdate=false,bool isPartialSent=false) {
-			ClaimPaymentUpdate claimPaymentUpdate=new ClaimPaymentUpdate { CheckDate=Date(claimPayment.CheckDate),CheckAmt=Money(claimPayment.CheckAmt),
+			ClaimPaymentToUpdate claimPaymentUpdate=new ClaimPaymentToUpdate { CheckDate=Date(claimPayment.CheckDate),CheckAmt=Money(claimPayment.CheckAmt),
 				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=claimPayment.Note,ClinicNum=claimPayment.ClinicNum,
 				CarrierName=claimPayment.CarrierName,DateIssued=Date(claimPayment.DateIssued),PayType=claimPayment.PayType,PayGroup=claimPayment.PayGroup };
 			//CLAIMS-MOVE-13 (S7): createClaimPayment takes the deposit too (the automatic deposit Edit Insurance Payment's OK inserted first).

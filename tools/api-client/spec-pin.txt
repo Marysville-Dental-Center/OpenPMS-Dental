@@ -107,8 +107,10 @@
 # last points of procedures, appointments and commlogs (bbb503c to 6a93664 and e1c4914), specified before the service serves them.
 # MA-ROUTE-13 to fe8ef7e with the rest of images (sheets, eForms, layouts, letters, EOBs and screenings, and a 16-bit original for every X-ray), the tools over notes, a task's
 # notes in one row of its history, and the chart's imports of CPT codes and value sets (docs/specs/api-chart-clinical.md, section 9, 63 to 67).
+# MA-ROUTE-14 to 7e03c22 with the time clock, supplies and accounting (docs/specs/api-accounting-time-supplies.md, section 5), the ledger (docs/specs/api-ledger.md), every window's settings by one
+# operation (savePreferences), and what lab orders still needed (docs/specs/api-chart-clinical.md, section 9, 70 and 71), all specified before the service serves them.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=fe8ef7e12d18601d52245d87e4ec4bed5089bd33
+commit=7e03c22c603a1fbe3173f08b43041fc193e06dec
 version=1.0.0-draft
-bundle-sha256=3b0a812ff8fd741354ff90d5d3ec865442208cbf488597b13dba8a6d6e43f86f
+bundle-sha256=e3b3a743052915c31dcb4b48843b03fca6e376a39a29a93a58df0a7948906550

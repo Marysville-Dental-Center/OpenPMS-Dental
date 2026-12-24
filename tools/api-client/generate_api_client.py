@@ -91,7 +91,15 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "EForm": "ApiEForm", "EFormDef": "ApiEFormDef", "EFormField": "ApiEFormField", "EFormFieldDef": "ApiEFormFieldDef",
                 "EFormImportRule": "ApiEFormImportRule", "EobAttach": "ApiEobAttach", "Screen": "ApiScreen",
                 "ScreenGroup": "ApiScreenGroup", "ScreenPat": "ApiScreenPat", "Sheet": "ApiSheet", "SheetDef": "ApiSheetDef",
-                "SheetField": "ApiSheetField", "SheetFieldDef": "ApiSheetFieldDef"}
+                "SheetField": "ApiSheetField", "SheetFieldDef": "ApiSheetFieldDef",
+                # MA-ROUTE-14: the time clock, supplies and accounting.
+                "ClockEvent": "ApiClockEvent", "JournalEntry": "ApiJournalEntry", "PayPeriod": "ApiPayPeriod", "Reconcile": "ApiReconcile",
+                "Supply": "ApiSupply", "SupplyCount": "ApiSupplyCount", "SupplyCountLine": "ApiSupplyCountLine", "SupplyLedger": "ApiSupplyLedger",
+                "SupplyOrder": "ApiSupplyOrder", "SupplyProcCode": "ApiSupplyProcCode", "SupplySetting": "ApiSupplySetting",
+                "TimeAdjust": "ApiTimeAdjust", "TimeCardRule": "ApiTimeCardRule", "Transaction": "ApiTransaction",
+                # MA-ROUTE-14: the ledger.
+                "Adjustment": "ApiAdjustment", "Deposit": "ApiDeposit", "PayPlanLink": "ApiPayPlanLink", "PaySplit": "ApiPaySplit",
+                "Payment": "ApiPayment", "RepeatCharge": "ApiRepeatCharge"}
 
 
 def read_pin():

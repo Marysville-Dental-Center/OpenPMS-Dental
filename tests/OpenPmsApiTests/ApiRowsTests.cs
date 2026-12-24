@@ -67,8 +67,13 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void EveryTable_InsertUpdateDelete_KeepsEveryColumnItWrites() {
 			foreach(ApiRowTable apiRowTable in ApiRowTables.All) {
-				typeof(ApiRowsTests).GetMethod(nameof(WalkTable),BindingFlags.NonPublic|BindingFlags.Instance)!
-					.MakeGenericMethod(apiRowTable.TypeRow).Invoke(this,new object[] { apiRowTable });
+				try {
+					typeof(ApiRowsTests).GetMethod(nameof(WalkTable),BindingFlags.NonPublic|BindingFlags.Instance)!
+						.MakeGenericMethod(apiRowTable.TypeRow).Invoke(this,new object[] { apiRowTable });
+				}
+				catch(TargetInvocationException ex) {
+					Assert.Fail(apiRowTable.TypeRow.Name+", after "+string.Join(", ",TakeRequests().TakeLast(3))+": "+ex.InnerException);
+				}
 			}
 		}
 
@@ -90,8 +95,8 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(jsonObjectRow[apiRowField.Column.Name]!.ToJsonString(),jsonObjectStored[apiRowField.Column.Name]!.ToJsonString(),
 					name+"."+apiRowField.Column.Name);
 			}
-			//What only an update takes is not stored by the create (a popup's archiving): the row has it empty, as it is stored.
-			foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => apiRowTable.Create!=null && x.Column.Uses==ApiRowUse.Update)) {
+			//What only an update takes (a popup's archiving), and a time the insert stamps (a clock event's), is not stored by the create: the row has it empty, as it is stored.
+			foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => apiRowTable.Create!=null && (x.Column.Uses==ApiRowUse.Update || x.IsStampOnInsert))) {
 				apiRowField.FieldInfo.SetValue(row,apiRowField.FieldInfo.FieldType==typeof(string) ? "" : Activator.CreateInstance(apiRowField.FieldInfo.FieldType));
 			}
 			TakeRequests();
@@ -115,7 +120,8 @@ namespace OpenPmsApi.Tests {
 			}
 			if(apiRowTable.Delete==null) {
 				CollectionAssert.Contains(new[] { typeof(B.ComputerPref),typeof(B.ProcedureCode),typeof(B.EhrPatient),typeof(B.Question),typeof(B.Popup),typeof(B.PatientNote),
-					typeof(B.Operatory),typeof(B.FeeSched),typeof(B.DiscountPlan),typeof(B.CovCat),typeof(B.ElectID),typeof(B.InsVerify) },typeof(T),
+					typeof(B.Operatory),typeof(B.FeeSched),typeof(B.DiscountPlan),typeof(B.CovCat),typeof(B.ElectID),typeof(B.InsVerify),
+					typeof(B.SupplyLot),typeof(B.PaySplit) },typeof(T),
 					"A table no one deletes from.");
 				return;
 			}
@@ -234,19 +240,20 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void AColumnTheApiAloneWrites_IsNoConflict_AndAChangeToIt_IsRefusedNotDropped() {
-			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(B.SupplyOrder));
-			long key=Fake.Add(apiRowTable,new JsonObject { ["SupplierNum"]=5,["Note"]="Gloves",["AmountTotal"]=20 });
-			B.SupplyOrder supplyOrderOld=new B.SupplyOrder { SupplyOrderNum=key,SupplierNum=5,Note="Gloves",AmountTotal=20 };
-			B.SupplyOrder supplyOrder=new B.SupplyOrder { SupplyOrderNum=key,SupplierNum=5,Note="Gloves and masks",AmountTotal=20 };
-			Fake.ChangeElsewhere(apiRowTable,key,"AmountTotal",35);
-			Assert.IsTrue(ApiRows.Update(supplyOrder,supplyOrderOld));
-			supplyOrderOld.Note=supplyOrder.Note;
-			supplyOrder.AmountTotal=40;
-			InvalidOperationException ex=Assert.ThrowsExactly<InvalidOperationException>(() => ApiRows.Update(supplyOrder,supplyOrderOld));
-			Assert.AreEqual("SupplyOrder: the OpenPMS API's Update does not take the changed AmountTotal.",ex.Message);
-			supplyOrder.AmountTotal=20;
-			supplyOrder.SupplierNum=6;//written once, at the create
-			Assert.ThrowsExactly<InvalidOperationException>(() => ApiRows.Update(supplyOrder,supplyOrderOld));
+			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(B.ClockEvent));
+			B.ClockEvent clockEventOld=new B.ClockEvent { EmployeeNum=5,Note="Late",OTimeAuto=new TimeSpan(0,30,0) };
+			long key=Fake.Add(apiRowTable,ApiRowValues.ToJson(apiRowTable,clockEventOld));
+			clockEventOld.ClockEventNum=key;
+			B.ClockEvent clockEvent=clockEventOld.Copy();
+			clockEvent.Note="Late bus";
+			Fake.ChangeElsewhere(apiRowTable,key,"OTimeAuto","01:00:00");
+			Assert.IsTrue(ApiRows.Update(clockEvent,clockEventOld));
+			clockEventOld.Note=clockEvent.Note;
+			clockEvent.OTimeAuto=new TimeSpan(2,0,0);
+			InvalidOperationException ex=Assert.ThrowsExactly<InvalidOperationException>(() => ApiRows.Update(clockEvent,clockEventOld));
+			Assert.AreEqual("ClockEvent: the OpenPMS API's Update does not take the changed OTimeAuto.",ex.Message);
+			//written once, at the create
+			Assert.ThrowsExactly<InvalidOperationException>(() => ApiRows.Update(new B.SupplyOrder { SupplyOrderNum=3,SupplierNum=6 },new B.SupplyOrder { SupplyOrderNum=3,SupplierNum=5 }));
 			//A column the API does not serve at all (rows.txt).
 			ex=Assert.ThrowsExactly<InvalidOperationException>(() => ApiRows.Insert(new B.Supplier { Name="Example Dental Supply",Password="synthetic" }));
 			Assert.AreEqual("Supplier: the OpenPMS API does not serve the changed Password.",ex.Message);

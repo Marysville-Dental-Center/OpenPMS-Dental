@@ -108,13 +108,13 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<ClaimPayment>(new ApiCall(ApiOperations.GetClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum) }).ETag;
 		}
 
-		///<summary>createClaimPayment: a payment with nothing attached (partial), as the program's insert. jsonObjectCreate is a ClaimPaymentCreate.
+		///<summary>createClaimPayment: a payment with nothing attached (partial), as the program's insert. jsonObjectCreate is a ClaimPaymentToCreate.
 		///Throws ApiException.</summary>
 		public static ClaimPayment CreateClaimPayment(JsonObject jsonObjectCreate) {
 			return Send<ClaimPayment>(new ApiCall(ApiOperations.CreateClaimPayment) { Body=jsonObjectCreate }).Value ?? new ClaimPayment();
 		}
 
-		///<summary>updateClaimPayment with the payment's ETag read now: jsonObjectUpdate is a ClaimPaymentUpdate. context (CLAIMS-MOVE-13, S8):
+		///<summary>updateClaimPayment with the payment's ETag read now: jsonObjectUpdate is a ClaimPaymentToUpdate. context (CLAIMS-MOVE-13, S8):
 		///ContextDepositEdit for Edit Deposit's save, delete and detach (DepositNum alone, DepositSlips only); null for the update as published.
 		///Throws ApiException.</summary>
 		public static ClaimPayment? UpdateClaimPayment(long claimPaymentNum,JsonObject jsonObjectUpdate,string? context=null) {

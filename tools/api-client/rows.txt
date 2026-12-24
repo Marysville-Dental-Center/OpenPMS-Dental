@@ -10,8 +10,10 @@ ZipCode
 Site
 Laboratory
 Supplier
-Supplier.UserName the supplier's web site credentials are not served, and the Suppliers window edits them: its save needs an operation for them first
-Supplier.Password the supplier's web site credentials are not served, and the Suppliers window edits them: its save needs an operation for them first
+Supplier.UserName the sign-in to the supplier's website is in no answer of the plain row; the Suppliers window reads it and its save sends it (Api/Supplies)
+Supplier.Password the sign-in to the supplier's website is in no answer; the Suppliers window's save sends it (Api/Supplies)
+Supplier+UserName the user name for the supplier's website
+Supplier+Password the password for the supplier's website
 Pharmacy
 AppointmentType
 ApptFieldDef
@@ -28,6 +30,7 @@ PayPeriod
 TimeAdjust
 TimeCardRule
 SupplyOrder
+SupplyOrder+MarkItemsReceived the items that have no date get the order's (Api/Supplies)
 Contact
 # MA-ROUTE: the other plain tables of the setup lists (docs/specs/api-setup-lists-1.md and api-setup-lists-2.md, section 6).
 StateAbbr
@@ -164,3 +167,49 @@ OrthoRx
 MedicalOrder
 LabPanel
 LabResult
+# MA-ROUTE-ACCT: the time clock, supplies and accounting (docs/specs/api-accounting-time-supplies.md, section 6). A punch, an order's item and a transaction are never added as plain rows.
+ClockEvent
+ClockEvent+Answers the answer to the question of a clock-out ahead of time (Api/TimeClock)
+Employee
+Supply
+SupplyLot
+SupplyNeeded
+SupplyOrderItem
+# MA-ROUTE-14: the ledger (docs/specs/api-ledger.md). First the tables whose rows are only read and turned into the program's: their saves are calls of their own, never plain rows.
+Adjustment
+Adjustment+PercentOfFee the percentage of the procedure's fee the amount was worked out from, for the security log
+Adjustment+IsFromCollections it comes from a payment received through the collection agency
+Adjustment+Answers the questions answered, by code
+Payment
+Payment+Splits its splits
+Payment+ProcNums the procedures it pays, oldest first
+Payment+PayPlanNum the dynamic payment plan it pays
+Payment+IsPrepayment one split as a prepayment
+Payment+IsUnallocatedPrepayment one split without an unearned type
+Payment+IsPatientPreferred the patient's charges before the rest of the family's
+PaySplit
+PaySplit.SecurityHash the program's own hash, which is no longer checked
+PayPlan
+PayPlan.SecurityHash the program's own hash, which is no longer checked
+PayPlan+ProcNums the procedures the plan covers
+PayPlan+AdjNums the adjustments the plan covers
+PayPlanCharge
+PayPlanLink
+Deposit
+Deposit+PayNums the payments on it
+Deposit+ClaimPaymentNums the insurance payments on it
+RepeatCharge
+RepeatCharge.Npi the distributor's eRx billing, not a practice's
+RepeatCharge.ErxAccountId the distributor's eRx billing, not a practice's
+RepeatCharge.ProviderName the distributor's eRx billing, not a practice's
+RepeatCharge.ChargeAmtAlt the distributor's eRx billing, not a practice's
+# Its plain tables.
+InstallmentPlan
+PayPlanTemplate
+PayTerminal
+# MA-ROUTE-14: a drawing on an image (docs/specs/api-images-forms.md).
+ImageDraw
+ImageDraw.ImageAnnotVendor an analysis service's findings are saved whole (saveImageAnalysis)
+ImageDraw.Details an analysis service's findings are saved whole (saveImageAnalysis)
+ImageDraw.PearlLayer an analysis service's findings are saved whole (saveImageAnalysis)
+ImageDraw.BetterDiagLayer an analysis service's findings are saved whole (saveImageAnalysis)
