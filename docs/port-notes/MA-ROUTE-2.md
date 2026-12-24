@@ -67,6 +67,9 @@ service `842ec40dd`), so that nothing is half saved; only those that differ from
 `ProgramLinkSave.SavePreferences` puts them in the save being collected, where `/programs` lists the feature `LinkPreferences` (`ProgramLinkPrefs`). Without the feature, or with the area off, it says no and the window writes them after the link was saved, as before.
 A refused save has stored neither. Tests: `ProgramLinkPrefsTests`.
 
+Read once more in the service at `527b3abb` (`setup_program_prefs.rs`, `setup_programs.rs:492`): each window's preferences, their form and its refusals are the program's; eClinicalWorks needs Setup and Security Admin now, as its window does.
+QuickBooks Online's link is saved with Accounting Edit alone from the Accounting window; `AccountingSoftware`, and turning the link on or off, need Setup too.
+
 ## Parity
 
 Part 2 is in the area's one table, in [MA-ROUTE-1](MA-ROUTE-1.md#parity). The API renames the super family grid's columns with a patient field, writes the Setup lines of program links and takes the `ETag` of a record's

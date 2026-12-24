@@ -57,7 +57,7 @@ the income transfer's own procedure. The treatment plans' audit went with [MA-RO
 
 ## Parity
 
-Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`); the rows to close again against the service at `842ec40dd` (2026-12-24), whose code is
+Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`); the rows to close again against the service at `842ec40dd` and at `527b3abb` (2026-12-24), whose code is
 read, not run; what it takes the program sends already, tested on the stand-in (`ProceduresRoundThreeTests`). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
@@ -75,17 +75,20 @@ read, not run; what it takes the program sends already, tested on the stand-in (
 | 9 | Do Not Bill to Ins, then Cancel | Nothing is changed. The program stores the click at once, and Cancel did not undo it; it now puts it back, with an entry | BUG 30, fixed in the program too |
 | 10 | Edit Procedure's line for a tooth range | Names every tooth of the range. The program passes the upper list box's text, which was one tooth until it was fixed | BUG, 31 |
 | 11 | The manual charge of a repeating charge, a code of an orthodontic case | Linked to the case. The program leaves out the discount because it belongs to the case, and then does not link it, as its own nightly run does (BI/RepeatCharges.cs:545, 325); fixed in the program too | BUG, 32 |
-| 16 | Quick charges of the Account, several at once, one of them signed by somebody else (Change User) | One request and one line, as the program writes for the click (M/ControlAccount.cs:1869): the program sends it so, each entry with its own person (`SignerUserNum`, specification `55490c0`). A service without it (`842ec40dd`) refuses that | CLOSE (API): serve it |
 | 25 | The imports of codes from a file | Procedure Code Tools and Other Procedure Codes refuse the same rows with and without the API (`ProcCodeImports.Validate`, `ProcCodesOther.CreatePlan`), and a category that is gone is made. One case was left, Import of Procedure Codes: a row with a text longer than its column, in a file edited by hand, which the API refuses. The database cut the text and the code was imported so | BUG 34, fixed in the program too: it leaves the row out and lists it |
 | 26 | Lingual Class V | The program writes `proclingualclassv` itself after the save (F/FormProcEdit.Routed.cs:185) | CLOSE (API): **not specified**: `IsLingualClassV` is in no operation, and the table `proclingualclassv` needs its schema step on the API's side |
-| 27 | Insurance History: the dates of an eligibility answer (BI/InsHistCategories.cs:362, called by X12/EB271.cs:980). The window's own dates are closed | The program moves the patient's existing-other procedure of the row, whichever coverage it is history of, without a permission or a line, and makes its history row for this coverage. The API does the same for a date it finds in the stored answer (`EtransNum`, specification `55490c0`), which the program names, and enters a date it moves in the Audit Trail (BUG 37: the program did not; it does now). A service without it (`842ec40dd`) refuses the field | CLOSE (API): serve it |
 | 28 | HL7 `PR1` | Not taken: the HL7 service and its reader stop. `createProcedures` has the source `Hl7` | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
-| 31 | A new procedure's window, cancelled after Referral, Add Estimate, Add Adjustment or Add Existing Adj stored it (`ProcedureSaves.StoreNew`) | Cancel takes it back without a permission or a line, as in the program, but for two things. With a referral or a prescription on it `cancelNewProcedure` refuses, and a planned procedure stays in the chart, which staff are told; in the program it stays deleted (M/ControlChart.cs:8489). An adjustment put on it with Add Existing Adj gets its own date as procedure date, not the one it had before ([bug 33](../specs/api-procedures.md#9-bugs-found)) | CLOSE (API): take it back with a referral or a prescription too, as deleted, with what hangs on it left; and give the adjustment its former `ProcDate` |
 | 35 | A procedure entered as complete in the Chart through its Edit Procedure window | One line; the program writes two, the window's with the procedure's tooth and the Chart's with the teeth selected (M/ControlChart.cs:8506) | BUG 36 |
-| 36 | Canada: the estimates of a procedure with labs | The labs get no estimates of their own; the program makes them with the procedure's (BI/ClaimProcs.cs:1968, 2425) | CLOSE (API) |
-| 37 | Lines of the Audit Trail with a fee as a plain number: a procedure completed or changed, an accepted auto code, a changed planned fee, an adjustment for a discount plan or sales tax | Always with a decimal point; the program writes the computer's decimal separator (`ToStringNetFx("F")`). Dates and money have the computer's format, so on a computer with a decimal point nothing differs | CLOSE (API): through the session's `LogFormat` as well |
-| 38 | Edit Appointment, a procedure of the status EO or EC deleted (F/FormApptEdit.cs:913) | `deleteProcedures` lets nobody in without TP Procedure Delete or Change Status or Delete a Completed Procedure; the program asks Edit EO or EC Procedures for these | CLOSE (API): `ProcExistingEdit` among its permissions, as `deleteProcedure` has it |
+| 36 | Canada: the estimates of a procedure with labs | The labs get theirs with the procedure's, by the program's rule (`crates/core/src/estimates/labs.rs:78`). A **new** row of a lab, made for a pre-authorization or a received claim, has `FeeBilled` 0 (`:138`, `:189`); the program stores the lab's fee (BI/ClaimProcs.cs, `CanadianLabBaseEstHelper`) | CLOSE (API): the fee on a new row, whatever its status |
 | 39 | A new procedure, one or several in a quick charge, signed on a signature pad or with a digital signature in its window | One save and one line, as the program writes for the click; the signature, which the window made with the key its note will have, is put on the note row right after it by a second call (`IsSameSave`). If that one is refused or gets no answer, the procedure is there with an unsigned note, and not locked, and staff are told. The program stores all of it together or nothing | CLOSE (API): **not specified**, [below](#a-device-signature-with-the-save) |
+
+Closed by the API (service `527b3abb`), read in its code; the program sends it already:
+
+- 16: quick charges of different persons in one request, with one line for the click (`proc_create.rs:249` `who_sign`, `:317` `from_windows`).
+- 27: a date of the stored answer (`EtransNum`) needs no permission and no date limit, moves the patient's existing-other procedure of the row whatever coverage it is history of, and is entered in the Audit Trail (`proc_history.rs:131`, `:167`, `:423`, `:556`; BUG 37).
+- 31: `cancelNewProcedure` takes a procedure back with a referral or a prescription on it (`proc_draft.rs:149`), and gives an adjustment that was put on it its former `ProcDate` (`crates/core/src/procsteps.rs:142`).
+- 37: every amount of a log line goes through one function that has the computer's separator (`crates/core/src/wording.rs:58`); a test of the service finds a line that writes its own decimals (`:341`).
+- 38: `deleteProcedures` takes a user with Edit EO or EC Procedures (`crates/api/src/spec.rs:5325`) and asks for each row what its status needs (`proc_delete.rs:471`).
 
 Closed by the API (service `842ec40dd`), read in its code and used by the program already (`ProceduresRoundThreeTests`):
 
@@ -93,7 +96,7 @@ Closed by the API (service `842ec40dd`), read in its code and used by the progra
 - 13: `getProcedure`, `changeProcedureStatuses` and `setProceduresCpoe` take a user with the Appointments module alone, and `deleteProcedure` one with Edit EO or EC Procedures. `deleteProcedures` is 38.
 - 14: an appointment whose description or colors a procedure changes gets its row in the history, by every save.
 - 15: Set Existing takes a code of a hidden category; Set Complete refuses it.
-- 16, but for what the table says: several quick charges in one request (`EditedEntries`) have one line that names their codes, and a refusal names the entry it is about (`Entry`), with nothing written.
+- 16, but for charges of different persons: several quick charges in one request (`EditedEntries`) have one line that names their codes, and a refusal names the entry it is about (`Entry`), with nothing written.
 - 17: the line of a completed entry names the teeth selected (`TeethSelected`).
 - 18: Edit Procedure closed without a save enters the CPOE mark it leaves (`Source` `EditProcedure`), also of the provider Change User named.
 - 19: `IsNoBillInsOwnOnly` clears the procedure's own mark alone, with its line and no permission.
@@ -103,7 +106,7 @@ Closed by the API (service `842ec40dd`), read in its code and used by the progra
 - 23: Canada's labs follow their procedure's status, both ways, and go with it when it is deleted; the type codes are a question of their own (`prosthesis_type`).
 - 24: Canada's two lab fees go with the save (`LabFees`), of a new procedure too.
 - 27, but for an eligibility answer: Insurance History's Save, with its question, permissions, lines, and the dates it could not save. The window still reads the database.
-- 31, but for what the table says: `cancelNewProcedure`.
+- 31, but for a referral, a prescription and the adjustment's date: `cancelNewProcedure`.
 
 Closed by the program on 2026-12-23, each with a test on the stand-in (`ParityProceduresTests` in `ParityAppointmentsTests.cs`): 29, the message about completed procedures of another provider is shown once; 30, `ProcDate` goes with every change of the status to
 Complete; 32, a refused procedure of a click no longer keeps the others out, and is named with the reason (after a refusal of the whole, each goes alone); 33, a delete of several leaves out those somebody deleted meanwhile. On 2026-12-24, tested the same way: 16, one of several quick charges that is refused

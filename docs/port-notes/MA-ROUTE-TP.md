@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-TP, treatment plans through the OpenPMS API, switched off
 
 Design: [api-treatment-plans.md](../specs/api-treatment-plans.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md), the saves of
-procedures through [MA-ROUTE-PROC](MA-ROUTE-PROC.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, compared with the service at `db3b082`; what is to close by the API again at `842ec40dd`.
+procedures through [MA-ROUTE-PROC](MA-ROUTE-PROC.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, compared with the service at `db3b082`; what is to close by the API again at `842ec40dd` and at `527b3abb`.
 **The program is unchanged:** `ApiArea.TreatmentPlans` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and appointments.
 The one change with the area off: a computer that writes a decimal comma shows signatures made on the website or a tablet as valid (`TreatPlanSigning.FillSignature`).
 
@@ -70,7 +70,6 @@ The owner wants the routed area to do what the program does, unless that is a bu
 | Save TP after the note, the type or the responsible party was changed elsewhere | saves the old one the module had read | saves what is stored | BUG 5 |
 | The PDF cannot be made after signing | an error; the signature is stored, and "Sign TP" is not logged | signed and logged; the API files its own drawing of the plan | BUG 25 |
 | Database Maintenance: rows of plan number 0 | a new plan under another number at every run | left | BUG 26 |
-| Audit Trail, a fee of a saved plan's row changed | the amounts with the computer's decimal separator | always with a decimal point (`Fee for D2740 changed from 900.00 to 850.00`) | CLOSE (API), 1 |
 | An electronic signature, on a computer whose program is translated | its words in that language | English; the date and the time have the computer's form | CLOSE (API), 2 |
 | Images kept in the database or in cloud storage | the PDF is filed there | the API files on its disk only | CLOSE (API), 3 |
 | A PDF over 11 MB | filed | the API files its own drawing | CLOSE (API), 3 |
@@ -87,12 +86,11 @@ and their date limits, the refusals' words, the log lines of saved plans, their 
 
 ## To close by the API
 
-1. The security log, amounts the program writes as plain numbers (`ToStringNetFx("F")`): with the computer's decimal separator, as its format says that comes with the session (`LogFormat`). In this area it is the line of a changed fee of a saved
-   plan's row; in the others see [MA-ROUTE-PROC](MA-ROUTE-PROC.md#parity), 37. On a computer with a decimal point nothing differs.
-2. `signTreatPlan`: the words of an electronic signature ("Digitally Signed by", "Date Signed") as the person saw them, where the program is translated.
-3. `signTreatPlan`: file the PDF where the practice keeps its images (the database, cloud storage; with the images area), and take one over 11 MB.
+1. Closed with the service `527b3abb`: the line of a changed fee has the computer's decimal separator (`crates/api/src/routes/core/tp_rows.rs`, by `crates/core/src/wording.rs:58`).
+2. `signTreatPlan`: the words of an electronic signature ("Digitally Signed by", "Date Signed") as the person saw them, where the program is translated. At `527b3abb` they are English on purpose (`tp_sign.rs:323`): what is signed says them. Nothing is built for it; if they stay English, that is a decision like that for the log's lines.
+3. `signTreatPlan`: file the PDF where the practice keeps its images (the database, cloud storage; with the images area), and take one over 11 MB (at `527b3abb` still a limit, `tp_sign.rs:41`).
 4. `saveTreatPlan`: `L5` from `proclingualclassv`, which the service reads once that table is released.
-5. The capabilities do not name the area's feature yet (nor at `842ec40dd`): the program expects `TreatmentPlansArea` on `/treatplans`.
+5. The capabilities do not name the area's feature yet (nor at `527b3abb`): the program expects `TreatmentPlansArea` on `/treatplans`.
 
 Closed with the service `842ec40dd`: dates and money of the security log's lines have the computer's format, in every area (`LogCulture` and `LogFormat` of the session; without them that of `en-US`), and so have the date and the time of an electronic signature. The words
 of the lines stay English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)).

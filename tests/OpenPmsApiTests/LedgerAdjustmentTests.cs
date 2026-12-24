@@ -217,6 +217,14 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormInstallmentPlanEdit.cs"),"ApiRows.Update(InstallmentPlanCur,_installmentPlanOld);");
 		}
 
+		///<summary>Number 79: a discount plan's adjustment is stored as negative, so the window's check of a dynamic payment plan counts it as one.</summary>
+		[TestMethod]
+		public void EditAdjustment_ADiscountPlansTypeIsNegative_OnADynamicPlanToo() {
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormAdjust.cs");
+			int index=source.IndexOf("if(isDPP) {",StringComparison.Ordinal);
+			StringAssert.Contains(source.Substring(index,500),"if(listTypeNeg.SelectedIndex!=-1 || isDiscountPlanAdj) {");
+		}
+
 		[TestMethod]
 		public void Update_OfWhatSomeoneElseChanged_IsRefused_AndNothingIsSent() {
 			(B.Adjustment adjustment,B.Adjustment adjustmentOld)=Open();

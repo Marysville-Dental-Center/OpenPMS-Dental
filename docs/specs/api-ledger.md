@@ -1048,6 +1048,7 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
     was a guess which charge was voided, and the amount could be another's; X-Charge's adjustment did the same. And in a program in another language the labels in the note are translated, but only English ones were read: no
     number was found, and an authorization was taken for a charge. **Fixed** (`CardTransactionToVoid.ParseNote`): an authorization gives way to a charge behind it whose type is given; the same number twice is one; if two
     different numbers are left, or the number is masked, nothing is voided, and staff are told to void it at the card company or from the right payment. The amount goes with the number.
+79. `F/FormAdjust.cs`: an adjustment on a dynamic payment plan can't be made negative, but the check didn't see one of a discount plan's type, which is stored as negative. **Fixed.**
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date

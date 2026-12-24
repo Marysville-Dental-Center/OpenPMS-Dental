@@ -414,7 +414,7 @@ same key sent again finishes them: a row of the employee whose `TimeEntered1` or
 **At once.** One read, one write, no aging, no estimate: well under 100 ms. The window shows the answer and is free; it no longer waits the program's fixed second. An answer that
 does not come in **3 seconds** is treated as 4.2, with the same key.
 
-`childroomlog` and the `Children` signal stay the program's own writes after the answer: the daycare tables are in no track's list (section 8).
+`childroomlog` and the `Children` signal stay the program's own writes after the answer: only Open Dental's own database has the daycare tables (section 8).
 
 ### 4.2 Punching while the API is away
 
@@ -738,7 +738,7 @@ seconds, as stored.
 | `forksetting` (M-A) | `updateProgramSettings` turns tracking on and grants `InventoryAdjust` already |
 | preferences of time clock and accounting | named in 3.6, 4.5, 4.8 and 3.1; those a save here writes go with it, the rest with M-K |
 | `definition`: `TimeCardAdjTypes`, `EmployeeTitles`, `SupplyCats`, `PaymentTypes` (M-A) | read; their in-use checks are M-A's. A payment type in use by `accountingautopay.PayType` is not checked there: M-A's to decide |
-| `childroomlog` and the four other daycare tables | **in no track's list**: `DirectWriters.tsv` marks them as a removed feature's, but their windows open when preference `ChildDaycare` is on (`MM/ControlManage.cs:601`), which no window sets. The lead assigns them. Until then the program writes the leaving row after the punch's answer |
+| `childroomlog` and the four other daycare tables | **in no track's list**: `DirectWriters.tsv` marks them as a removed feature's, but their windows open when preference `ChildDaycare` is on (`MM/ControlManage.cs:601`), which no window sets. A practice's database does not have them (`SchemaVerifier.ArrayHqOnlyTables`: Open Dental's own only), so there is nothing to move |
 | Patient merge | the API moves `supplyledger.PatNum` and `supplyprocpending.PatNum` already |
 | Workflow alerts for low stock and expiry | the API raises them already, from these tables |
 

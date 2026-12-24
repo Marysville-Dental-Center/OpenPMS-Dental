@@ -365,8 +365,8 @@ namespace OpenPmsDental {
 			}
 			if(isDPP) { //No longer allowing negative, unallocated adjustments on DPPs.
 				double value=GetAmountEntered();
-				//If a Subtraction adjustment type is selected, make value negative.
-				if(listTypeNeg.SelectedIndex!=-1) {
+				//If a Subtraction adjustment type is selected, or it is a discount plan's, make value negative.
+				if(listTypeNeg.SelectedIndex!=-1 || isDiscountPlanAdj) {
 					value*=-1;
 				}
 				if(value<0) {

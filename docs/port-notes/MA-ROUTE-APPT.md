@@ -1,6 +1,6 @@
 # Port note: MA-ROUTE-APPT, appointments and schedules through the OpenPMS API, switched off
 
-Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, the client's too; compared with the service `db3b082`, the rows to close by the API with `842ec40dd`.
+Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, the client's too; compared with the service `db3b082`, the rows to close by the API with `842ec40dd` and `527b3abb`: 14 is still open there (`on_arrival` in the service writes nothing).
 **The program is unchanged:** `ApiArea.Appointments` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and treatment plans, and only when no `AppointmentCalls.KeepDirect` is left:
 the API says so itself, by listing `AppointmentsArea` once its second round (lab cases inside Edit Appointment, the maintenance checks, HL7, the operatory tools) is served, as it is at `db3b082` but for the feature itself.
 

@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-PREFS, the practice's settings through the OpenPMS API, switched off
 
 Design: [api-preferences.md](../specs/api-preferences.md) (sections 5 and 6.1; 5.5 says how the program does it), part of the [migration plan](../specs/api-migration.md). Specification: OpenPMS-Dental-API `1c86bf4`, `savePreferences` with
-its table of keys, which is made from [api-preferences.tsv](../specs/api-preferences.tsv). The service does not serve it yet: everything here waits for the service's commit.
+its table of keys, which is made from [api-preferences.tsv](../specs/api-preferences.tsv). The service serves it since `527b3abb`; its code was read against this note, not run.
 **The program is unchanged:** `ApiArea.Preferences` is not in `ApiRouting.AreasInThisBuild`, so every window still writes the `preference` table itself, with the same statements. Changed with the area off too: in a culture with a decimal comma, a number stored
 with a point is read as that number (bug 22 of [section 6](../specs/api-preferences.md#6-bugs-found)).
 
@@ -80,15 +80,21 @@ Each is a **bug** the move fixes (its number in [section 6](../specs/api-prefere
 | The domain's identifier, found by a domain sign-in while none is stored | in memory; stored when a user with SecurityAdmin signs in (until this package: at once, by nobody) | the same, in the background | the same |
 | The backup reminder, the supplemental backups | at once, before the sign-in | after it, in the background | the same: this computer uses them at once |
 | A new recall type refused for its settings | (cannot happen) | the type stays, and Save sends the settings again | the same outcome once saved |
-| A value the API refuses and the program does not check (a hidden definition or provider, a code that does not exist) | saved | refused, in the API's words; one that is stored already stays | to close by the API, 2 |
+| A record somebody hid or deleted while the window was open | saved | refused, in the API's words; one that is stored already stays | the same: no window offers a hidden one |
 
-Six differences: four bugs of the program (2, 9, 16 with 20, and 22), one decision, one to close by the API. The rows marked "the same" end as before.
+Five differences: four bugs of the program (2, 9, 16 with 20, and 22) and one decision; none is left to close. The rows marked "the same" end as before.
 
 ## To close by the API
 
-1. `savePreferences` is specified and not served, and the capabilities name no feature for the area: the program expects `PreferencesArea` on `/preferences`, listed when the service saves every preference of its table.
-2. The checks of values, compared with what each window lets the user choose: a value the program saves today and the API refuses is a difference. The program checks fewer of them (a folder, a code, a hidden record); the service's checks are to be compared window by window once they are there.
-3. The answer's `Changed` leaves out a key that had the new value already; the program takes what it sent. It is only a wish that `Changed` has every key of the request.
+1. The capabilities name no feature for the area (nor at `527b3abb`): the program expects `PreferencesArea` on `/preferences`.
+
+Closed with the service `527b3abb`, read in its code:
+
+- `savePreferences` is served (`pref_save.rs:187`): nothing is written before everything is checked, and every key at fault is named with its reason. Its table (`pref_table.rs`) was compared with [api-preferences.tsv](../specs/api-preferences.tsv) by a script, key by
+  key: the 783 names, who writes each, its permission, type and allowed values are the same. One label differs, `TextOptOutSendNotification`, whose words changed here on 2026-12-24.
+- The checks of values (`pref_keys.rs`, `pref_save.rs:546`, `:635`) are made from that list, which was made from what each window lets the user choose; codes that a window does not look up are not looked up either, and a value that is stored already is always taken.
+- `Changed` has the keys that were sent and written (`pref_save.rs:254`). The program takes what it sent and reads the preferences again, so it needs no more.
+- What a user without Setup or Security Admin saves by signing in or by a click: the domain's identifier needs Security Admin, the day of the backup reminder is open for today in a save of its own, supplemental backup can only be turned off. The program sends each by itself.
 
 ## Before the area is switched on
 

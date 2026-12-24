@@ -998,8 +998,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
 32. `F/FormRepeatChargeEdit.cs`: Manual, on a repeating charge whose code belongs to the patient's orthodontic case, left out the discount because the case has its own fees, and then did not link the procedure to the
     case. **Fixed**: linked, with the case's fee (`RepeatCharges.AddManualCharge`), as the API does.
 33. `F/FormProcEdit.cs` (`FormProcEdit_FormClosing`): Cancel of a new procedure deletes the adjustments on it, also one that was there before and was put on it with Add Existing Adj. **Fixed**: that one is
-    of no procedure again (`FormProcEdit.ExistingAdj.cs`). The API does the same with `cancelNewProcedure` (service `842ec40dd`), so that the program sends nothing beside it, but
-    with the adjustment's own date as its `ProcDate`, where the program puts back the one it had ([MA-ROUTE-PROC](../port-notes/MA-ROUTE-PROC.md#parity), 31).
+    of no procedure again (`FormProcEdit.ExistingAdj.cs`). The API does the same with `cancelNewProcedure` (service `842ec40dd`), so that the program sends nothing beside it, and
+    puts back the `ProcDate` it had since `527b3abb` ([MA-ROUTE-PROC](../port-notes/MA-ROUTE-PROC.md#parity), 31).
 34. `F/FormProcCodes2.cs` (`ImportProcCodes`): a code of an imported file with a text longer than its column was imported with the text cut off by the database, without a word. **Fixed**: it is left out and listed with
     the others (`ProcedureCodes.GetTextsTooLongError`), as `applyProcedureCodeImport` refuses it.
 35. `DI/DatabaseMaintenances.cs`, Notes White Space and Spec Char: changed signed procedure notes, whose signature was invalid then. **Fixed**: a `procnote` row with `Signature` or `Signature2` stays as it is and is named in the

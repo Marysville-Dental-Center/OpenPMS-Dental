@@ -49,7 +49,8 @@ None of it is seen by staff:
 ## Parity
 
 For the whole area, [part 2](MA-ROUTE-2.md) included. Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`; the rows
-to close by the API again at `a8e55bd`, specification `c8f097b`, and at `842ec40dd`). Each difference has the verdict the
+to close by the API again at `a8e55bd`, specification `c8f097b`, at `842ec40dd` and at `527b3abb`,
+where 15 is still open). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 

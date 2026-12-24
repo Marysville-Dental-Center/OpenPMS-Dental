@@ -124,37 +124,35 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   permissions, questions and texts. Each difference found has one of three verdicts in the area's port note: **a bug of the program** that the move fixes (named, with its number in the design's section 9), **a decision of the
   owner** (linked), or **to close**, by the API or by the program. "Different when routed" without a verdict is not one. An area with a row "to close" is not switched on.
 
-  Compared with the service at `c591d7e` on 2026-12-23, difference by difference, and what was to close by the API again with its code at `842ec40dd` on 2026-12-24 (read, not run):
+  Compared with the service at `c591d7e` on 2026-12-23, difference by difference, and what was to close by the API again with its code at `842ec40dd` and `527b3abb` on 2026-12-24 (read, not run):
 
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
   | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 15 | 9 | 5 | 1 | 0 |
-  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 22 | 7 | 7 | 8 | 0 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 17 | 7 | 7 | 3 | 0 |
   | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 14 | 10 | 4 | 0 | 0 |
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
-  | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 19 | 10 | 4 | 5 | 0 |
+  | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 18 | 10 | 4 | 4 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 11 | 5 | 0 | 0 |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 30 | 21 | 7 | 2 | 0 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 30 | 21 | 7 | 1 | 1 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
-  | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), at `303ada7`; none is served yet | 20 | 16 | 4 | 0 | 0 |
-  | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; the service has the first saves only | 15 | 10 | 5 | 0 | 0 |
-  | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity), by the specification `1c86bf4`; `savePreferences` waits for the service's commit | 6 | 4 | 1 | 1 | 0 |
+  | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), at `303ada7`; the time clock is served at `527b3abb`, the other two are not yet | 21 | 16 | 4 | 1 | 0 |
+  | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; the service has the first saves only (`527b3abb`) | 16 | 10 | 5 | 1 | 0 |
+  | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity), served at `527b3abb` | 5 | 4 | 1 | 0 | 0 |
 
   Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).
   What is to be tried on a test system before setup lists are switched on is in [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).
 
-  No difference is left to close by the program. What the program still has to build, which is no row of the table because the save is not routed yet or waits for a newer client (read through all port notes on 2026-12-24):
+  One difference is left to close by the program, the first row about medical labs below. What else it still has to build, which is no row of the table because the save is not routed yet or waits for the service (read through all port notes on 2026-12-24):
 
   | Area | What | What it needs |
   |---|---|---|
   | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | the EHR's records and setup (21 tables), the dental school (10 tables) | the program's routing alone: served at `842ec40dd`, but for writes of `icd9` |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | the one-time reading of old medical lab messages | `reconcileMedLabs` served, then the program's call |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | the one-time reading of old medical lab messages | the program's call alone: `reconcileMedLabs` is served at `527b3abb` |
   | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | files over 16 MB; the file of an amendment | the program's part; `MaxFileBytes` and the three operations served |
   | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | the EOBs of a new payment that is cancelled | `DeleteEobs` served; then the direct block goes |
-  | [Supplies](../port-notes/MA-ROUTE-ACCT.md#to-close-by-the-api) | `DatesNoZeros` for the supplies' tables, the number of lines adjusted by a count | a client at specification `80e500f` or later |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | the window of card transactions | [its design](card-transactions-window.md) is there; the window is to be built |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | Database Maintenance's three checks over every table (dates of zeros, negative clinics, special characters) and Clean Up Whitespace, for its tables | **not specified**, also not at `80e500f`: their names in `runLedgerMaintenanceCheck`; then the program's call |
-  | [Time clock](../port-notes/MA-ROUTE-ACCT.md#not-routed) | `childroomlog`, the row of a child care worker who clocks out | **a decision**: the five child care tables are in no area ([design, 8](api-accounting-time-supplies.md#8-ties-to-other-areas)) |
   | [Insurance setup](../port-notes/MA-ROUTE-INS.md#not-routed-and-why), [patients](../port-notes/MA-ROUTE-PAT.md#not-routed-and-why) | the marked direct blocks (`KeepDirect`: the 834 import while one of the two is on, a plan taken off appointments) | nothing: they end when the two are switched on together |
 
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.

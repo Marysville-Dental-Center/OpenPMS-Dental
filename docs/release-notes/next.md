@@ -447,6 +447,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   Payments V2 asked.
 - **A whole card number is never stored.** Edit Credit Card keeps only the last four digits of a number typed there, and says so; before, it stored the number and only showed it masked. Payment notes,
   statement e-mails, the Audit Trail and the recurring charges' log never show a whole number either, also for cards saved earlier.
+- An adjustment of a discount plan's type on a dynamic payment plan is refused as negative, like every other one that subtracts.
 - **Changing the provider of an adjustment** needs the right to change the payment of every split on it, not only of the first; a payment in a locked month doesn't change.
 - **Add Multiple Adjustments** asks about Transworld for each kind of adjustment type in the list, and keeps to the global lock date also for amounts of $0.00.
 - **Payment plans in locked time.** A payment plan whose date is in the locked time can no longer be saved or deleted by typing a newer date first.

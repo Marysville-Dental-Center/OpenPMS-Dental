@@ -1,8 +1,8 @@
 # Port note: MA-ROUTE-LEDGER, the ledger through the OpenPMS API, switched off
 
 Design: [api-ledger.md](../specs/api-ledger.md) (7.5 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own.
-Specification: OpenPMS-Dental-API `7e03c22`, for its second round `8bd0e09`.
-**The program is unchanged:** `ApiArea.Ledger` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 72 to 74, 76 and 77
+Specification: OpenPMS-Dental-API `7e03c22`, for its second round `8bd0e09`. Adjustments, sales tax and installment plans are served since the service `527b3abb` and read there ([below](#adjustments-and-installment-plans-read-in-the-service)).
+**The program is unchanged:** `ApiArea.Ledger` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 72 to 74, 76, 77 and 79
 ([section 9](../specs/api-ledger.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing, works out no aging and writes no log line; the API does all of it. A refusal is shown in the API's words, nothing is saved, and the window stays open.
@@ -113,6 +113,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | Adjustment, Delete, when a split was added meanwhile | the split loses its adjustment | refused | BUG 18 |
 | A stored payment changed to an income transfer without splits | deleted without a line | deleted, with its line | BUG 20 |
 | A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | the same, once the service writes and reads the table | none, CLOSED 15 |
+| A new adjustment with the clinic "Unassigned", or without a provider | stored so | with the clinic and the provider of the procedure, or of the patient (`adjustments.rs:258`) | CLOSE (API) 18 |
 | A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
@@ -175,7 +176,24 @@ place. A void or a refund never sends the number it was asked for, nor the one t
 A card that is only saved (`SaveCard`) has no number: ours, for every company. With the program in another language the label of the number in PayConnect's text and in that of Global Payments V1's web page is translated and not found:
 ours then too. Until 2026-12-24 a void at Global Payments V2 always sent the charge's number, and one at PayConnect or PaySimple when the answer had it.
 
-Every operation above waits for the service's commit: they are specified at `7e03c22`; the program is built for them and tested against the stand-in.
+Every operation above waits for the service's commit: they are specified at `7e03c22` and `8bd0e09`; the program is built for them and tested against the stand-in.
+
+## To close by the API
+
+18. `createAdjustment` and `createAdjustments`: `0` for `ProvNum` or `ClinicNum` means none, as in `issueNextPayPlanCharge`; only a field that is left out gets the procedure's or the patient's.
+
+### Adjustments and installment plans, read in the service
+
+At `527b3abb`, 2026-12-24: `crates/api/src/routes/core/adjustments.rs`, `installments.rs`, `ledger_saves.rs` and `crates/api/src/ledger_saves.rs`, field by field against `AdjustmentSaves`, `LedgerCalls`, F/FormAdjust, F/FormAdjMulti and
+F/FormInstallmentPlanEdit. The members of the requests, the codes of the questions and their answers, `Skipped` and its reasons, `CountCredits`, the permissions and their dates, the remaining amount of a procedure (`adjustments.rs:382`), the lines of the log and what a stopped
+save answers fit; the difference is in the table. Fixed here:
+
+- Edit Adjustment, Save without a change, sent an empty body, which the API refuses (`plain.rs:1484`). Nothing is sent now, and the program writes its line, as it does for every Save.
+- A save that had stopped, and that the API then can't finish because somebody changed what it wrote (`record_changed`) or closed it (`save_closed`), keeps its `Idempotency-Key`: with a new one the next Save would have made a second adjustment.
+- Edit Installment Plan wrote over what somebody else had changed since the window opened; it is refused now, with a message.
+- [Number 79](../specs/api-ledger.md#9-bugs-found), which the service does right: an adjustment of a discount plan's type on a dynamic payment plan.
+
+The program does not call `listLedgerSaves` and `settleLedgerSave`: a save that stopped is finished by the same button, or by whoever takes the API's alert.
 
 ## Card data in notes
 
