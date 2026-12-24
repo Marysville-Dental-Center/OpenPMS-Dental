@@ -676,7 +676,7 @@ namespace OpenPmsDentalBusiness.Api {
 					throw Fail(new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId) { ProcNums=GetProcNums(arrayAnswer) });
 				case 403:
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)) {
-						UserDetail=GetUserDetail(apiOperation,code,problem),Entry=GetEntry(arrayAnswer) });
+						UserDetail=GetUserDetail(apiOperation,code,problem),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
 			}
 			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {

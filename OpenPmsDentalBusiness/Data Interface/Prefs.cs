@@ -160,6 +160,14 @@ namespace OpenPmsDentalBusiness{
 			return GetTableFromCache(true);
 		}
 
+		///<summary>MA-ROUTE-PREFS: every preference this computer has read, by name. Empty when none has been read yet.</summary>
+		internal static Dictionary<string,string> GetValuesCached() {
+			if(_prefCache.DictIsNull()) {
+				return new Dictionary<string,string>();
+			}
+			return _prefCache.GetWhere(x => true).ToDictionary(x => x.PrefName,x => x.ValueString??"");
+		}
+
 		public static void RemoveFlagNoCache<T>(PrefName prefName,T enumFlag) where T : Enum {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),prefName,enumFlag);
@@ -242,6 +250,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pref);
 				return;
 			}
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(pref.PrefName)) {//MA-ROUTE-PREFS
+				Api.PreferencesArea.PreferenceSave.SetText(pref.PrefName,pref.ValueString??"");
+				return;
+			}
 			//Don't use CRUD here because we want to update based on PrefName instead of PrefNum.  Otherwise, it might fail the first time someone runs 7.6.
 			string command= "UPDATE preference SET "
 				+"ValueString = '"+POut.String(pref.ValueString)+"' "
@@ -282,12 +294,19 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),prefName,newValue);
 				return;
 			}
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
+				Api.PreferencesArea.PreferenceSave.SetText(prefName.ToString(),POut.Long(newValue));
+				return;
+			}
 			string command="UPDATE preference SET ValueString='"+POut.Long(newValue)+"' WHERE PrefName='"+POut.String(prefName.ToString())+"'";
 			Db.NonQ(command);
 		}
 
 		///<summary>Updates a pref of type long.  Returns true if a change was required, or false if no change needed.</summary>
 		public static bool UpdateLong(PrefName prefName,long newValue) {
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.Set(prefName.ToString(),POut.Long(newValue),x => PIn.Long(x)==newValue);
+			}
 			//Very unusual.  Involves cache, so Meth is used further down instead of here at the top.
 			long curValue=PrefC.GetLong(prefName);
 			if(curValue==newValue) {
@@ -314,6 +333,9 @@ namespace OpenPmsDentalBusiness{
 		///Set doRounding false when the double passed in needs to be Multiple Precision Floating-Point Reliable (MPFR).
 		///Set doUseEnUSFormat to true to use a period no matter what region.</summary>
 		public static bool UpdateDouble(PrefName prefName,double newValue,bool doRounding=true,bool doUseEnUSFormat=false) {
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.Set(prefName.ToString(),POut.Double(newValue,doRounding,doUseEnUSFormat:true),x => PIn.Double(x,doUseEnUSFormat)==newValue);
+			}
 			//Very unusual.  Involves cache, so Meth is used further down instead of here at the top.
 			double curValue=PrefC.GetDouble(prefName,doUseEnUSFormat);
 			if(curValue==newValue) {
@@ -344,6 +366,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Returns true if a change was required, or false if no change needed.</summary>
 		public static bool UpdateBool(PrefName prefName,bool newValue,bool isForced) {
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.Set(prefName.ToString(),POut.Bool(newValue),x => PIn.Bool(x)==newValue);
+			}
 			//Very unusual.  Involves cache, so Meth is used further down instead of here at the top.
 			bool curValue=PrefC.GetBool(prefName);
 			if(!isForced && curValue==newValue) {
@@ -372,12 +397,19 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),prefName,newValue);
 				return;
 			}
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
+				Api.PreferencesArea.PreferenceSave.SetText(prefName.ToString(),POut.Bool(newValue));
+				return;
+			}
 			string command="UPDATE preference SET ValueString='"+POut.Bool(newValue)+"' WHERE PrefName='"+POut.String(prefName.ToString())+"'";
 			Db.NonQ(command);
 		}
 
 		///<summary>Returns true if a change was required, or false if no change needed.</summary>
 		public static bool UpdateString(PrefName prefName,string newValue) {
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.SetText(prefName.ToString(),newValue??"");
+			}
 			//Very unusual.  Involves cache, so Meth is used further down instead of here at the top.
 			string curValue=PrefC.GetString(prefName);
 			if(curValue==newValue) {
@@ -406,12 +438,19 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),prefName,newValue);
 				return;
 			}
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
+				Api.PreferencesArea.PreferenceSave.SetText(prefName.ToString(),newValue);
+				return;
+			}
 			string command="UPDATE preference SET ValueString='"+POut.String(newValue)+"' WHERE PrefName='"+POut.String(prefName.ToString())+"'";
 			Db.NonQ(command);
 		}
 
 		///<summary>Used for prefs that are non-standard.  Especially by outside programmers. Returns true if a change was required, or false if no change needed.</summary>
 		public static bool UpdateRaw(string prefName,string newValue) {
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName)) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.SetText(prefName,newValue??"");
+			}
 			//Very unusual.  Involves cache, so Meth is used further down instead of here at the top.
 			string curValue=PrefC.GetRaw(prefName);
 			if(curValue==newValue) {
@@ -436,6 +475,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Returns true if a change was required, or false if no change needed.</summary>
 		public static bool UpdateDateT(PrefName prefName,DateTime newValue) {
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.Set(prefName.ToString(),POut.DateT(newValue,false),x => PIn.DateT(x)==newValue);
+			}
 			//Very unusual.  Involves cache, so Meth is used further down instead of here at the top.
 			DateTime curValue=PrefC.GetDateT(prefName);
 			if(curValue==newValue) {

@@ -109,6 +109,9 @@ namespace OpenPmsDentalBusiness {
 			if(GetProcCodeSetting()==value && (hasRow || value=="")) {
 				return false;
 			}
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(PREF_PROC_CODE)) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.SetText(PREF_PROC_CODE,value);
+			}
 			UpsertPref(value);
 			Prefs.UpdateValueForKey(new Pref { PrefName=PREF_PROC_CODE,ValueString=value });
 			return true;

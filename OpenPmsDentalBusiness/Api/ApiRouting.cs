@@ -74,6 +74,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///(docs/specs/api-accounting-time-supplies.md, saves in Api/AccountingArea). Not in AreasInThisBuild: switched on together with deposits and payments, which write their own
 		///transactions.</summary>
 		Accounting,
+		///<summary>MA-ROUTE-PREFS: the practice's settings kept as preferences, each window's Save one request (docs/specs/api-preferences.md, saves in Api/Preferences). Not in
+		///AreasInThisBuild: switched on with the setup lists or after them.</summary>
+		Preferences,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -181,6 +184,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.TimeClock:
 				case ApiArea.Supplies:
 				case ApiArea.Accounting:
+				case ApiArea.Preferences:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -227,6 +231,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "supplies";
 				case ApiArea.Accounting:
 					return "accounting";
+				case ApiArea.Preferences:
+					return "saving the practice's settings";
 				default:
 					return apiArea.ToString();
 			}
@@ -274,6 +280,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return SuppliesArea.SupplyOperations.OperationIds;
 				case ApiArea.Accounting:
 					return AccountingArea.AccountingOperations.OperationIds;
+				case ApiArea.Preferences:
+					return PreferencesArea.PreferenceOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -319,6 +327,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (SuppliesArea.SupplyOperations.ResourcePath,SuppliesArea.SupplyOperations.FeatureSuppliesArea);
 				case ApiArea.Accounting://the same
 					return (AccountingArea.AccountingOperations.ResourcePath,AccountingArea.AccountingOperations.FeatureAccountingArea);
+				case ApiArea.Preferences://the same
+					return (PreferencesArea.PreferenceOperations.ResourcePath,PreferencesArea.PreferenceOperations.FeaturePreferencesArea);
 				default:
 					return null;
 			}

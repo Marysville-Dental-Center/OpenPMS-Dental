@@ -150,6 +150,11 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>MA-ROUTE-PREFS: these were saved through the OpenPMS API with a window's preferences.</summary>
+		internal static void TakeSaved(List<ForkSetting> listSettings) {
+			UpdateCache(listSettings,listSettings.Select(x => x.SettingKey).ToList());
+		}
+
 		///<summary>True when the exception, or one inside it, is MySQL's "table does not exist".</summary>
 		public static bool IsNoSuchTable(Exception? ex) {
 			for(Exception? exCur=ex;exCur!=null;exCur=exCur.InnerException) {
@@ -222,6 +227,9 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrWhiteSpace(logPrefix) && listNew.Any(x => ForkSettingKeys.Find(x.SettingKey)==null)) {
 				throw new ApplicationException("A save of the program's settings needs its security-log text.");
 			}
+			if(Api.PreferencesArea.PreferenceSave.IsCollecting) {//MA-ROUTE-PREFS: with the preferences of the same window, as one save
+				return Api.PreferencesArea.PreferenceSave.CollectProgramSettings(listNew,logPrefix);
+			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//The API checks each setting, writes the log line and signals the other computers.
 				List<string> listKeysSaved=Api.SetupLists.ProgramSettingsSave.Save(listNew,x => GetCachedOrDefault(x,null),logPrefix);
 				UpdateCache(listNew,listKeysSaved);
@@ -249,6 +257,7 @@ namespace OpenPmsDentalBusiness {
 			if(listChanges.Count>0) {
 				SecurityLogs.MakeLogEntry(permType,0,GetLogText(logPrefix,listChanges));
 				UpdateCache(listNew,listKeysChanged);
+				Api.PreferencesArea.PreferenceSave.NoteDirectWrite();
 				Signalods.SetInvalid(InvalidType.Prefs);
 			}
 			return listKeysChanged;

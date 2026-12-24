@@ -67,6 +67,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.PatientMerge:
 				case ApiArea.InsuranceSetup:
 				case ApiArea.TreatmentPlans:
+				case ApiArea.Preferences://no message changes a preference
 				case ApiArea.TasksCommlog://no message makes a task, a commlog, an alert or a staff message; an older call-back alert of an appointment stays when it cannot be deleted (AlertItems.DeleteFor)
 				case ApiArea.TimeClock:
 				case ApiArea.Supplies:

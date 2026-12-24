@@ -200,7 +200,34 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets a pref of type double.</summary>
 		public static double GetDouble(PrefName prefName) {
-			return PIn.Double(Prefs.GetOne(prefName).ValueString);
+			return ParseStoredDouble(Prefs.GetOne(prefName).ValueString);
+		}
+
+		///<summary>A number as a preference has it: written with a point (the rounded ones always were, and the OpenPMS API stores every number so), or as it was typed in this
+		///computer's culture. In a culture with a comma a point was read as no number, 0. A point that is that culture's mark of thousands (de-DE: 1.000) stays one, unless the
+		///API stores the preferences.</summary>
+		public static double ParseStoredDouble(string valueString) {
+			Meth.NoCheckMiddleTierRole();
+			string value=(valueString??"").Trim();
+			NumberFormatInfo numberFormatInfo=CultureInfo.CurrentCulture.NumberFormat;
+			int indexPoint=value.LastIndexOf('.');
+			if(indexPoint>=0 && numberFormatInfo.NumberDecimalSeparator!="." && !value.Contains(numberFormatInfo.NumberDecimalSeparator)
+				&& (numberFormatInfo.NumberGroupSeparator!="." || value.Length-indexPoint-1!=3 || Api.PreferencesArea.PreferenceSave.IsOn())
+				&& double.TryParse(value,NumberStyles.Float,CultureInfo.InvariantCulture,out double number))
+			{
+				return number;
+			}
+			return PIn.Double(valueString??"");
+		}
+
+		///<summary>A preference that holds a number as it was typed, for a box: with this computer's decimal separator, blank when it is blank.</summary>
+		public static string GetDoubleText(PrefName prefName) {
+			Meth.NoCheckMiddleTierRole();
+			string value=GetString(prefName);
+			if(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator=="." || !value.Contains(".")) {
+				return value;
+			}
+			return ParseStoredDouble(value).ToStringNetFx();
 		}
 		
 		///<summary>Gets a pref of type double.</summary>
@@ -420,6 +447,9 @@ namespace OpenPmsDentalBusiness {
 		public static bool UpsertRaw(string prefName,string newValue) {
 			Meth.NoCheckMiddleTierRole();
 			newValue=newValue??"";
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName)) {//MA-ROUTE-PREFS: a missing row is made too
+				return Api.PreferencesArea.PreferenceSave.SetText(prefName,newValue);
+			}
 			if(GetRawOrDefault(prefName,null)==newValue) {
 				return false;
 			}
@@ -432,6 +462,10 @@ namespace OpenPmsDentalBusiness {
 		public static void UpsertRawNoCache(string prefName,string newValue) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),prefName,newValue);
+				return;
+			}
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName)) {//MA-ROUTE-PREFS
+				Api.PreferencesArea.PreferenceSave.SetText(prefName,newValue??"");
 				return;
 			}
 			string command="SELECT COUNT(*) FROM preference WHERE PrefName='"+POut.String(prefName)+"'";

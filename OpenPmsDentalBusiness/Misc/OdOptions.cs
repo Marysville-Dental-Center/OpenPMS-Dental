@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Makes the Setup security log entry of a changed setting (GetChangeLogText). Does nothing when the two values are the same.</summary>
 		public static void LogChange(EnumPermType permType,string label,string prefName,string valueOld,string valueNew) {
-			if(GetShown(valueOld)==GetShown(valueNew)) {
+			if(GetShown(valueOld)==GetShown(valueNew) || Api.PreferencesArea.PreferenceSave.IsApis(prefName)) {//MA-ROUTE-PREFS: the OpenPMS API writes the line of a preference it saves
 				return;
 			}
 			SecurityLogs.MakeLogEntry(permType,0,GetChangeLogText(label,prefName,valueOld,valueNew));

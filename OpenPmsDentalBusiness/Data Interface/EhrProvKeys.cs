@@ -160,7 +160,7 @@ namespace OpenPmsDentalBusiness{
 				if(!PrefC.GetBool(PrefName.IsAlertRadiologyProcsEnabled) && isFirstKey) {
 					isPrefChanged=Prefs.UpdateBool(PrefName.IsAlertRadiologyProcsEnabled,true);
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetLogText(null,ehrProvKey,isPrefChanged ? true : (bool?)null));
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetLogText(null,ehrProvKey,isPrefChanged && !Api.PreferencesArea.PreferenceSave.IsOn() ? true : (bool?)null));
 				return "";
 			}
 			Update(ehrProvKey);
@@ -183,7 +183,7 @@ namespace OpenPmsDentalBusiness{
 			if(PrefC.GetBool(PrefName.IsAlertRadiologyProcsEnabled) && !HasEhrKeys()) {
 				isPrefChanged=Prefs.UpdateBool(PrefName.IsAlertRadiologyProcsEnabled,false);
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetLogText(ehrProvKey,null,isPrefChanged ? false : (bool?)null));
+			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetLogText(ehrProvKey,null,isPrefChanged && !Api.PreferencesArea.PreferenceSave.IsOn() ? false : (bool?)null));
 			return "";
 		}
 

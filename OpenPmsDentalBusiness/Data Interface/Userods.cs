@@ -134,7 +134,9 @@ namespace OpenPmsDentalBusiness {
 				string domainGuidPref=PrefC.GetString(PrefName.DomainObjectGuid);
 				if(domainGuidPref.IsNullOrEmpty()) {
 					//Domain login was setup before we started recording the domain's ObjectGuid. We will save it now for future use.
-					Prefs.UpdateString(PrefName.DomainObjectGuid,domainGuid);
+					if(!Api.PreferencesArea.PreferenceSave.KeepUntilSignIn(PrefName.DomainObjectGuid,domainGuid)) {//MA-ROUTE-PREFS: nobody is signed in yet
+						Prefs.UpdateString(PrefName.DomainObjectGuid,domainGuid);
+					}
 					domainGuidPref=domainGuid;
 				}
 				//As program start: the Windows user, whose domain must be the one at the login path.

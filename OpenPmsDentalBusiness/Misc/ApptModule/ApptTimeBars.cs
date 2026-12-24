@@ -63,6 +63,9 @@ namespace OpenPmsDentalBusiness {
 			if(GetBoolPref(prefName)==value && (PrefC.ContainsKey(prefName) || !value)) {
 				return false;
 			}
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName)) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.SetText(prefName,POut.Bool(value));
+			}
 			UpsertPrefRaw(prefName,POut.Bool(value));
 			Pref pref=new Pref();
 			pref.PrefName=prefName;

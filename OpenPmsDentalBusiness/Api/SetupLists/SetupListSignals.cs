@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Whether the API has already told the other computers of this change. False, and nothing asked of the API, while the area is not routed.
 		///</summary>
 		public static bool IsSentByApi(InvalidType invalidType) {
+			if(invalidType==InvalidType.Prefs) {
+				return PreferencesArea.PreferenceSave.IsSignalSentByApi();
+			}
 			return _hashSetInvalidTypes.Contains(invalidType) && !SetupListCalls.IsDirect();
 		}
 	}

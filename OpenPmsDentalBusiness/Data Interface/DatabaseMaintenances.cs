@@ -1821,8 +1821,16 @@ namespace OpenPmsDentalBusiness {
 							command="SELECT DefNum FROM definition WHERE Category=4 ORDER BY ItemOrder";
 							table=Db.GetTable(command);
 						}
-						command="UPDATE preference SET ValueString='"+table.Rows[0][0].ToString()+"' WHERE PrefName='PracticeDefaultBillType'";
-						Db.NonQ(command);
+						if(Api.PreferencesArea.PreferenceSave.IsRouted(nameof(PrefName.PracticeDefaultBillType))) {//MA-ROUTE-PREFS
+							string refusal=GetPrefRefusal(() => Api.PreferencesArea.PreferenceSave.SetText(nameof(PrefName.PracticeDefaultBillType),table.Rows[0][0].ToString()));
+							if(refusal!="") {
+								return log+refusal;//without a valid default, the patients' cannot be fixed
+							}
+						}
+						else {
+							command="UPDATE preference SET ValueString='"+table.Rows[0][0].ToString()+"' WHERE PrefName='PracticeDefaultBillType'";
+							Db.NonQ(command);
+						}
 						log+=Lans.g("FormDatabaseMaintenance","Default billing type preference was set due to being invalid.")+"\r\n";
 						Prefs.RefreshCache();//for the next line.
 					}
@@ -8219,6 +8227,17 @@ namespace OpenPmsDentalBusiness {
 			return log;
 		}
 
+		///<summary>MA-ROUTE-PREFS: runs the fix of a preference. "" when it is saved, else the line that says why the OpenPMS API refused it.</summary>
+		private static string GetPrefRefusal(Action actionFix) {
+			try {
+				actionFix();
+				return "";
+			}
+			catch(Api.ApiException ex) {
+				return Lans.g("FormDatabaseMaintenance","not fixed:")+" "+ex.Message+"\r\n";
+			}
+		}
+
 		[DbmMethodAttr(IsReplicationUnsafe=true)]
 		public static string PreferenceAllergiesIndicateNone(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -8244,7 +8263,10 @@ namespace OpenPmsDentalBusiness {
 				case DbmMode.Fix:
 					command="SELECT COUNT(*) FROM allergydef where AllergyDefNum="+POut.Long(PrefC.GetLong(PrefName.AllergiesIndicateNone));
 					if(PIn.Int(Db.GetCount(command))==0 && PrefC.GetString(PrefName.AllergiesIndicateNone)!="") {
-						Prefs.UpdateString(PrefName.AllergiesIndicateNone,"");
+						string refusal=GetPrefRefusal(() => Prefs.UpdateString(PrefName.AllergiesIndicateNone,""));
+						if(refusal!="") {
+							return log+refusal;
+						}
 						Signalods.SetInvalid(InvalidType.Prefs);
 						log+=Lans.g("FormDatabaseMaintenance","Preference \"AllergyIndicatesNone\" set to blank due to an invalid value.")+"\r\n";
 					}
@@ -8276,9 +8298,17 @@ namespace OpenPmsDentalBusiness {
 				case DbmMode.Fix:
 					//If the program locks up when trying to create a deposit slip, it's because someone removed the start date from the deposit edit window. Run this query to get back in.
 					if(date<DateTime.Now.AddMonths(-1)) {
-						command="UPDATE preference SET ValueString="+POut.Date(DateTime.Today.AddDays(-21))
-						+" WHERE PrefName='DateDepositsStarted'";
-						Db.NonQ(command);
+						if(Api.PreferencesArea.PreferenceSave.IsRouted(nameof(PrefName.DateDepositsStarted))) {//MA-ROUTE-PREFS
+							string refusal=GetPrefRefusal(() => Api.PreferencesArea.PreferenceSave.SetText(nameof(PrefName.DateDepositsStarted),POut.Date(DateTime.Today.AddDays(-21),false)));
+							if(refusal!="") {
+								return log+refusal;
+							}
+						}
+						else {
+							command="UPDATE preference SET ValueString="+POut.Date(DateTime.Today.AddDays(-21))
+							+" WHERE PrefName='DateDepositsStarted'";
+							Db.NonQ(command);
+						}
 						Signalods.SetInvalid(InvalidType.Prefs);
 						log+=Lans.g("FormDatabaseMaintenance","Deposit start date reset.")+"\r\n";
 					}
@@ -8310,7 +8340,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			log+=Lans.g("FormDatabaseMaintenance","Invalid default insurance billing provider set.")+"\r\n";
 			if(dbmMode!=DbmMode.Check) {
-				Prefs.UpdateLong(PrefName.InsBillingProv,0);//Set it to zero so it can default to the practice provider.
+				string refusal=GetPrefRefusal(() => Prefs.UpdateLong(PrefName.InsBillingProv,0));//Set it to zero so it can default to the practice provider.
+				if(refusal!="") {
+					return log+refusal;
+				}
 				log+="  "+Lans.g("FormDatabaseMaintenance","Fixed.")+"\r\n";
 			}
 			return log;
@@ -8341,7 +8374,10 @@ namespace OpenPmsDentalBusiness {
 				case DbmMode.Fix:
 					command="SELECT COUNT(*) FROM medication where MedicationNum="+POut.Long(PrefC.GetLong(PrefName.MedicationsIndicateNone));
 					if(PIn.Int(Db.GetCount(command))==0 && PrefC.GetString(PrefName.MedicationsIndicateNone)!="") {
-						Prefs.UpdateString(PrefName.MedicationsIndicateNone,"");
+						string refusal=GetPrefRefusal(() => Prefs.UpdateString(PrefName.MedicationsIndicateNone,""));
+						if(refusal!="") {
+							return log+refusal;
+						}
 						Signalods.SetInvalid(InvalidType.Prefs);
 						log+=Lans.g("FormDatabaseMaintenance","Preference \"MedicationsIndicateNone\" set to blank due to an invalid value.")+"\r\n";
 					}
@@ -8378,7 +8414,10 @@ namespace OpenPmsDentalBusiness {
 				case DbmMode.Fix:
 					command="SELECT COUNT(*) FROM diseasedef where DiseaseDefNum="+POut.Long(PrefC.GetLong(PrefName.ProblemsIndicateNone));
 					if(PIn.Int(Db.GetCount(command))==0 && PrefC.GetString(PrefName.ProblemsIndicateNone)!="") {
-						Prefs.UpdateString(PrefName.ProblemsIndicateNone,"");
+						string refusal=GetPrefRefusal(() => Prefs.UpdateString(PrefName.ProblemsIndicateNone,""));
+						if(refusal!="") {
+							return log+refusal;
+						}
 						Signalods.SetInvalid(InvalidType.Prefs);
 						log+=Lans.g("FormDatabaseMaintenance","Preference \"ProblemsIndicateNone\" set to blank due to an invalid value.")+"\r\n";
 					}
@@ -8410,7 +8449,10 @@ namespace OpenPmsDentalBusiness {
 					break;
 				case DbmMode.Fix:
 					if(PrefC.GetInt(PrefName.TimeCardOvertimeFirstDayOfWeek)<0 || PrefC.GetInt(PrefName.TimeCardOvertimeFirstDayOfWeek)>6) {
-						Prefs.UpdateInt(PrefName.TimeCardOvertimeFirstDayOfWeek,0);//0==Sunday
+						string refusal=GetPrefRefusal(() => Prefs.UpdateInt(PrefName.TimeCardOvertimeFirstDayOfWeek,0));//0==Sunday
+						if(refusal!="") {
+							return log+refusal;
+						}
 						Signalods.SetInvalid(InvalidType.Prefs);
 						log+=Lans.g("FormDatabaseMaintenance","Preference \"TimeCardOvertimeFirstDayOfWeek\" set to Sunday due to an invalid value.")+"\r\n";
 					}
@@ -8450,8 +8492,16 @@ namespace OpenPmsDentalBusiness {
 				command="SELECT provnum FROM provider WHERE IsHidden=0 ORDER BY itemorder LIMIT 1";
 			}
 			table=Db.GetTable(command);
-			command="UPDATE preference SET valuestring='"+table.Rows[0][0].ToString()+"' WHERE prefname='PracticeDefaultProv'";
-			Db.NonQ(command);
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(nameof(PrefName.PracticeDefaultProv))) {//MA-ROUTE-PREFS
+				string refusal=GetPrefRefusal(() => Api.PreferencesArea.PreferenceSave.SetText(nameof(PrefName.PracticeDefaultProv),table.Rows[0][0].ToString()));
+				if(refusal!="") {
+					return log+refusal;
+				}
+			}
+			else {
+				command="UPDATE preference SET valuestring='"+table.Rows[0][0].ToString()+"' WHERE prefname='PracticeDefaultProv'";
+				Db.NonQ(command);
+			}
 			log+="  "+Lans.g("FormDatabaseMaintenance","Fixed.")+"\r\n";
 			return log;
 		}

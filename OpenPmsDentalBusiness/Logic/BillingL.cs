@@ -653,7 +653,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			try {
 				listPatAgings=Patients.GetAgingList(strBillingAgeOfAccount,dateLastStatement,listBillingDefNums,doBillingExcludeBadAddresses,!doBillingShowNegative,
-					PIn.Double(strBillingExcludeLessThan),doBillingExcludeInactive,doBillingIgnoreInPerson,listClinicNums,isSuperFam,
+					PrefC.ParseStoredDouble(strBillingExcludeLessThan),doBillingExcludeInactive,doBillingIgnoreInPerson,listClinicNums,isSuperFam,
 					doBillingDefaultSinglePatient,listPendingInsPatNums,listUnsentPatNums,dictPatAgingTransactions);
 			}
 			catch(Exception ex) {

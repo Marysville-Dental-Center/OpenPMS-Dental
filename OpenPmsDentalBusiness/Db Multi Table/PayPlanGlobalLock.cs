@@ -66,6 +66,9 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			string value=GetValueForSetting(isOn);
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(PREF_NAME)) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.SetText(PREF_NAME,value);
+			}
 			Upsert(value);
 			Prefs.UpdateValueForKey(new Pref { PrefName=PREF_NAME,ValueString=value });
 			return true;

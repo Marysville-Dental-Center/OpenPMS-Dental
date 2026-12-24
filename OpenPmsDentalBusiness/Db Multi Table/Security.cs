@@ -33,7 +33,18 @@ namespace OpenPmsDentalBusiness{
 		private static string _passwordTypedT;
 		///<summary>Tracks whether or not the user is logged in.  Security.CurUser==null usually is used for this purpose, 
 		///but in Middle Tier we do not null out CurUser so that queries can continue to be run on the web service.</summary>
-		public static bool IsUserLoggedIn;
+		public static bool IsUserLoggedIn {
+			get {
+				return _isUserLoggedIn;
+			}
+			set {
+				_isUserLoggedIn=value;
+				if(value && RemotingClient.MiddleTierRole!=MiddleTierRole.ServerMT && CurUser!=null) {
+					Api.PreferencesArea.PreferenceSave.SendKept();//MA-ROUTE-PREFS: what the program set before anybody was signed in
+				}
+			}
+		}
+		private static bool _isUserLoggedIn;
 		///<summary>The last local datetime that there was any mouse or keyboard activity.  Used for auto logoff comparison and for disabling signal 
 		///processing due to inactivity.  Must be public so that it can be accessed from multiple application level classes.</summary>
 		public static DateTime DateTimeLastActivity;

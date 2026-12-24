@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness {
 	public class PrefEdits {
 		private readonly Dictionary<string,Shown> _dictShown=new Dictionary<string,Shown>(StringComparer.Ordinal);
 		private readonly List<Conflict> _listConflicts=new List<Conflict>();
+		///<summary>What the window showed and whether something was written, at the start of a save (UndoSave).</summary>
+		private readonly List<(string key,string value,string? valueStored)> _listShownAtSave=new List<(string,string,string?)>();
+		private bool _hasWrittenAtSave;
 		private string _page="";
 
 		///<summary>True between StartRecording and EndRecording: nothing is written.</summary>
@@ -46,6 +49,20 @@ namespace OpenPmsDentalBusiness {
 		///refused.</summary>
 		public void StartSave() {
 			_listConflicts.Clear();
+			_listShownAtSave.Clear();
+			_listShownAtSave.AddRange(_dictShown.Select(x => (x.Key,x.Value.Value,x.Value.ValueStored)));
+			_hasWrittenAtSave=HasWritten;
+		}
+
+		///<summary>MA-ROUTE-PREFS: the save was collected into one request and is not done (a page refused, or the OpenPMS API did): what it changed counts as not saved, so that
+		///the next Save sends it again.</summary>
+		public void UndoSave() {
+			_listConflicts.Clear();
+			foreach((string key,string value,string? valueStored) in _listShownAtSave) {
+				_dictShown[key].Value=value;
+				_dictShown[key].ValueStored=valueStored;
+			}
+			HasWritten=_hasWrittenAtSave;
 		}
 
 		///<summary>After the last page: writes the user's values over the other computer's when isMine, else leaves the other computer's.</summary>
@@ -71,8 +88,16 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>One setting, or several that are saved together under one key. valueNew: what the box or boxes show, as one text that is compared
 		///with what they showed. funcGetStored: the stored value or values, as one text. funcWrite: writes them and returns true when something
-		///changed. label: the setting as the window names it. Returns true when it was written now.</summary>
-		public bool Save(string key,string valueNew,Func<string?> funcGetStored,Func<bool> funcWrite,string label) {
+		///changed. label: the setting as the window names it. Returns true when it was written now. isProgramOwn: preferences that stay with the program (MA-ROUTE-PREFS): while
+		///the window's save is collected for the OpenPMS API, they are written once that is done.</summary>
+		public bool Save(string key,string valueNew,Func<string?> funcGetStored,Func<bool> funcWrite,string label,bool isProgramOwn=false) {
+			if(isProgramOwn && Api.PreferencesArea.PreferenceSave.IsCollecting) {
+				Func<bool> funcWriteOwn=funcWrite;
+				funcWrite=() => {
+					Api.PreferencesArea.PreferenceSave.AfterSaved(() => funcWriteOwn());
+					return true;
+				};
+			}
 			if(IsRecording) {
 				_dictShown[key]=new Shown { Value=valueNew,ValueStored=funcGetStored(),Text=(_page=="" ? "" : _page+": ")+GetPlain(label) };
 				return false;
@@ -143,7 +168,9 @@ namespace OpenPmsDentalBusiness {
 				if(!funcWrite()) {
 					return false;
 				}
-				actionWritten?.Invoke();
+				if(actionWritten!=null) {
+					Api.PreferencesArea.PreferenceSave.AfterSaved(actionWritten);
+				}
 				return true;
 			},label);
 		}

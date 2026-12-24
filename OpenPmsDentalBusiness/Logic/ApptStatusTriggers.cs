@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness {
 		///status that was the trigger before stays in the lists: a patient who has it still gets no reminder.</summary>
 		public static void AddToLists(PrefName prefNameTrigger,long defNum) {
 			Meth.NoCheckMiddleTierRole();
-			if(defNum==0) {
+			if(defNum==0 || Api.PreferencesArea.PreferenceSave.IsApis(prefNameTrigger.ToString())) {//MA-ROUTE-PREFS: savePreferences adds it to the lists with the trigger
 				return;
 			}
 			foreach(PrefName prefName in _arrayExcludeLists) {

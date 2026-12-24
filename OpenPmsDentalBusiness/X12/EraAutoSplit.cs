@@ -86,6 +86,9 @@ namespace OpenPmsDentalBusiness {
 				return false;//A missing row already reads as off.
 			}
 			string valueString=POut.Bool(isEnabled);
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(PREF_NAME)) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.SetText(PREF_NAME,valueString);
+			}
 			UpsertPref(valueString);
 			Prefs.UpdateValueForKey(new Pref { PrefName=PREF_NAME,ValueString=valueString });
 			return true;

@@ -294,6 +294,9 @@ namespace OpenPmsDentalBusiness{
 				return false;
 			}
 			string valueString=POut.Bool(useRecessionTerm);
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(PrefNameUseRecessionTerm)) {//MA-ROUTE-PREFS
+				return Api.PreferencesArea.PreferenceSave.SetText(PrefNameUseRecessionTerm,valueString);
+			}
 			UpsertPrefUseRecessionTerm(valueString);
 			Prefs.UpdateValueForKey(new Pref { PrefName=PrefNameUseRecessionTerm,ValueString=valueString });
 			return true;

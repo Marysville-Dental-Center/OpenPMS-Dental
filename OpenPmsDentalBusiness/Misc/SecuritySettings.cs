@@ -26,7 +26,7 @@ namespace OpenPmsDentalBusiness {
 			if(!Prefs.UpdateBool(prefName,isOn)) {
 				return false;
 			}
-			if(prefName==PrefName.PasswordsMustBeStrong && !isOn) {
+			if(prefName==PrefName.PasswordsMustBeStrong && !isOn && !Api.PreferencesArea.PreferenceSave.IsApis(prefName.ToString())) {//the OpenPMS API takes them off with the save
 				Userods.ResetStrongPasswordFlags();
 			}
 			Log(prefName,label,OdOptions.GetOnOff(isOnOld),OdOptions.GetOnOff(isOn));
