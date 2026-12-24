@@ -38,6 +38,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDentalBusiness.Api.Workflow;
 using OpenPmsDentalBusiness.UI;
 using CodeBase;
@@ -2569,7 +2570,7 @@ namespace OpenPmsDental{
 			}
 			Task task=new Task();
 			task.TaskListNum=-1;//don't show it in any list yet.
-			Tasks.Insert(task);
+			Tasks.InsertForEdit(task);
 			Task taskOld=task.Copy();
 			task.KeyNum=PatNumCur;
 			task.ObjectType=TaskObjectType.Patient;
@@ -3131,7 +3132,14 @@ namespace OpenPmsDental{
 				//Acknowledge all sigmessages in the database which correspond with the button that was just clicked.
 				//Only acknowledge sigmessages which have a MessageDateTime prior to the last time we processed signals in the singal timer.
 				//This is so that we don't accidentally acknowledge any sigmessages that we are currently unaware of.
-				SigMessages.AckButton(e.ButtonIndex+1,Signalods.DateTRegularPrioritySignalLastRefreshed);
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+					if(!SetupListsL.TrySave(() => SigMessages.AckButton(e.ButtonIndex+1,Signalods.DateTRegularPrioritySignalLastRefreshed))) {
+						return;
+					}
+				}
+				else {
+					SigMessages.AckButton(e.ButtonIndex+1,Signalods.DateTRegularPrioritySignalLastRefreshed);
+				}
 				//Immediately update the signal button instead of waiting on our instance to process its own signals.
 				e.ActiveSignal.AckDateTime=DateTime.Now;
 				FillSignalButtons(new List<SigMessage>() { e.ActiveSignal });//Does not run query.
@@ -3148,6 +3156,12 @@ namespace OpenPmsDental{
 			SigElementDef sigElementDefUser=SigElementDefs.GetElementDef(e.ButtonDef.SigElementDefNumUser);
 			if(sigElementDefUser!=null) {
 				sigMessage.ToUser=sigElementDefUser.SigText;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the API writes the signal
+				if(SetupListsL.TrySave(() => SigMessages.Insert(sigMessage))) {
+					FillSignalButtons(new List<SigMessage>() { sigMessage });
+				}
+				return;
 			}
 			SigMessages.Insert(sigMessage);
 			FillSignalButtons(new List<SigMessage>() { sigMessage });//Does not run query.
@@ -3302,12 +3316,18 @@ namespace OpenPmsDental{
 				List<UserOdPref> listUserOdPrefsBlockedTasks=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.TaskListBlock);
 				List<Task> listTasksRemindersShown=new List<Task>();
 				DateTime dateTimeRemindersChecked=DateTime.Now;
-				if(_dictionaryAllTaskLists==null || listTasksRefreshed.Exists(x => !_dictionaryAllTaskLists.ContainsKey(x.TaskListNum))) {//Refresh dict if needed.
+				if(listTasksRefreshed.Exists(x => TaskReads.GetInfo(x)==null)
+					&& (_dictionaryAllTaskLists==null || listTasksRefreshed.Exists(x => !_dictionaryAllTaskLists.ContainsKey(x.TaskListNum))))//Refresh dict if needed.
+				{
 					_dictionaryAllTaskLists=TaskLists.GetAll().ToDictionary(x => x.TaskListNum);
 				}
 				for(int i=0;i<listTasksRefreshed.Count;i++) {//Construct the initial task meta data for the current user's tasks.
+					MyTaskInfo myTaskInfo=TaskReads.GetInfo(listTasksRefreshed[i]);
+					if(myTaskInfo!=null && myTaskInfo.IsListArchived) {//MA-ROUTE-TASKS
+						continue;
+					}
 					//If task's taskList is in dictionary and it's archived or has an archived ancestor, ignore it.
-					if(_dictionaryAllTaskLists.ContainsKey(listTasksRefreshed[i].TaskListNum)
+					if(myTaskInfo==null && _dictionaryAllTaskLists.ContainsKey(listTasksRefreshed[i].TaskListNum)
 						&& (_dictionaryAllTaskLists[listTasksRefreshed[i].TaskListNum].TaskListStatus==TaskListStatusEnum.Archived 
 						|| TaskLists.IsAncestorTaskListArchived(ref _dictionaryAllTaskLists,_dictionaryAllTaskLists[listTasksRefreshed[i].TaskListNum])))
 					{
@@ -3578,6 +3598,7 @@ namespace OpenPmsDental{
 			#region Tasks
 			List<Signalod> listSignalodsTasks=listSignalods.FindAll(x => x.IType==InvalidType.Task || x.IType==InvalidType.TaskPopup 
 				|| x.IType==InvalidType.TaskList || x.IType==InvalidType.TaskAuthor || x.IType==InvalidType.TaskPatient);
+			listSignalodsTasks=TakeTaskSignals(listSignalodsTasks);//MA-ROUTE-TASKS
 			List<long> listEditedTaskNums=listSignalodsTasks.FindAll(x => x.FKeyType==KeyType.Task).Select(x => x.FKey).ToList();
 			BeginTasksThread(listSignalodsTasks,listEditedTaskNums);	
 			#endregion Tasks
@@ -3746,7 +3767,7 @@ namespace OpenPmsDental{
 				//Reminders sent to a subscribed tasklist will pop up prior to the reminder date/time.
 				TaskPopupHelper(listTasksPopup[i],listUserOdPrefBlockedTasks,listTaskNotesRefreshed?.FindAll(x => x.TaskNum==listTasksPopup[i].TaskNum));
 			}
-			if(listSignalodsTasks.Count > 0 || listTasksPopup.Count>0) {
+			if((listSignalodsTasks.Count > 0 || listTasksPopup.Count>0) && !TaskEvents.AreAllMade(listSignalodsTasks)) {//MA-ROUTE-TASKS: not for an event
 				UserControlTasks.RefreshTasksForAllInstances(listSignalodsTasks);
 			}
 		}
@@ -3788,6 +3809,14 @@ namespace OpenPmsDental{
 					}
 					_listTasksRemindersOverLimit.RemoveAll(x => x.TaskNum==taskPopup.TaskNum);//Remove from list if present.
 				}
+				MyTaskInfo myTaskInfo=TaskReads.GetInfo(taskPopup);
+				if(myTaskInfo!=null) {//MA-ROUTE-TASKS: the user follows it, or the OpenPMS API had not answered it
+					bool isMine=(myTaskInfo.LastNoteUserNum==0 ? taskPopup.UserNum : myTaskInfo.LastNoteUserNum)==Security.CurUser.UserNum;
+					if(taskPopup.ReminderType!=TaskReminderType.NoReminder || !isMine) {
+						ShowTaskPopup(taskPopup,myTaskInfo.IsListBlocked,() => myTaskInfo.IsBlockedMakingSound);
+					}
+					return;
+				}
 				//Even though this is triggered to popup, if this is my own task, then do not popup.
 				List<TaskNote> listTaskNotes2=(listTaskNotes??TaskNotes.GetForTask(taskPopup.TaskNum)).OrderBy(x => x.DateTimeNote).ToList();
 				if(taskPopup.ReminderType==TaskReminderType.NoReminder) {//We care about notes and task sender only if it's not a reminder.
@@ -3812,29 +3841,42 @@ namespace OpenPmsDental{
 					isUserSubscribed=listTaskListsUserSubsTrunk.Any(x => TaskLists.IsAncestor(x.TaskListNum,taskPopup.TaskListNum));//Check ancestors for subscription.
 				}
 				if(isUserSubscribed) {//User is subscribed to this TaskList, or one of its ancestors.
-					byte[] byteArrayRawData=new byte[Properties.Resources.notify.Length];
-					Properties.Resources.notify.Read(byteArrayRawData,0,byteArrayRawData.Length);
-					if(!listUserOdPrefsBlockedTasks.Any(x => x.Fkey==taskPopup.TaskListNum && PIn.Bool(x.ValueString))){//Subscribed and Unblocked, Show it!
-						SoundHelper.PlaySound(byteArrayRawData);
-						FormTaskEdit formTaskEdit=new FormTaskEdit(taskPopup);
-						formTaskEdit.IsPopup=true;
-						if(taskPopup.ReminderType!=TaskReminderType.NoReminder) {//If a reminder task, make an audit trail entry
-							Tasks.TaskEditCreateLog(EnumPermType.TaskReminderPopup,$"Reminder of {RecordReferenceText.Of(RecordKind.Task,taskPopup.TaskNum)} shown to the user",taskPopup);
-						}
-						formTaskEdit.Show();//non-modal
-						formTaskEdit.BringToFront();//Bring these tasks in front of the main window, so they don't disappear when one is closed.
-					}
-					else {
+					ShowTaskPopup(taskPopup,(listUserOdPrefsBlockedTasks??new List<UserOdPref>()).Any(x => x.Fkey==taskPopup.TaskListNum && PIn.Bool(x.ValueString)),() => {
 						UserOdPref userOdPrefTaskSound=UserOdPrefs.GetFirstOrNewByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.TaskBlockedMakeSound);
-						if(!userOdPrefTaskSound.IsNew && PIn.Bool(userOdPrefTaskSound.ValueString)) {
-							SoundHelper.PlaySound(byteArrayRawData);
-						}
-					}
+						return !userOdPrefTaskSound.IsNew && PIn.Bool(userOdPrefTaskSound.ValueString);
+					});
 				}
 			}
 			finally {
 				Logger.LogToPath("",LogPath.Signals,LogPhase.End,"TaskNum: "+taskPopup.TaskNum.ToString());
 			}
+		}
+
+		///<summary>Shows a task of a list the user follows, with its sound. isListBlocked: the user blocks the pop-ups of its list, and hears one only when funcIsBlockedMakingSound
+		///says so.</summary>
+		private void ShowTaskPopup(Task taskPopup,bool isListBlocked,Func<bool> funcIsBlockedMakingSound) {
+			byte[] byteArrayRawData=new byte[Properties.Resources.notify.Length];
+			Properties.Resources.notify.Read(byteArrayRawData,0,byteArrayRawData.Length);
+			if(isListBlocked) {
+				if(funcIsBlockedMakingSound()) {
+					SoundHelper.PlaySound(byteArrayRawData);
+				}
+				return;
+			}
+			//Subscribed and Unblocked, Show it!
+			SoundHelper.PlaySound(byteArrayRawData);
+			FormTaskEdit formTaskEdit=new FormTaskEdit(taskPopup);
+			formTaskEdit.IsPopup=true;
+			if(taskPopup.ReminderType!=TaskReminderType.NoReminder) {//If a reminder task, make an audit trail entry
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: in the background; without the API there is none
+					TaskSaves.LogAction(taskPopup.TaskNum,TaskLoggedAction.ReminderShown);
+				}
+				else {
+					Tasks.TaskEditCreateLog(EnumPermType.TaskReminderPopup,$"Reminder of {RecordReferenceText.Of(RecordKind.Task,taskPopup.TaskNum)} shown to the user",taskPopup);
+				}
+			}
+			formTaskEdit.Show();//non-modal
+			formTaskEdit.BringToFront();//Bring these tasks in front of the main window, so they don't disappear when one is closed.
 		}
 		#endregion Tasks
 
@@ -4671,6 +4713,9 @@ namespace OpenPmsDental{
 			}
 			using FormAlertCategorySetup formAlertCategorySetup=new FormAlertCategorySetup();
 			formAlertCategorySetup.ShowDialog();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the API enters each save in the log
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Alert Categories");
 		}
 
@@ -6698,7 +6743,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(actionType==ActionType.Delete) {
-				AlertItems.Delete(listAlertItemNums);
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+					SetupListsL.TrySave(() => AlertItems.Delete(listAlertItemNums));
+				}
+				else {
+					AlertItems.Delete(listAlertItemNums);
+				}
 				CheckAlerts();
 				_formAlerts.ListAlertItems=_listAlertItems;
 				_formAlerts.ListAlertReads=_listAlertReads;
@@ -6719,12 +6769,21 @@ namespace OpenPmsDental{
 		///OpenDentalService Alerts logic will re run on signal update interval time.
 		///This could be enhanced eventually only invalidate when something from the form changed.</summary>
 		private void alertFormClosingHelper(object sender,FormClosedEventArgs e) {
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the service it was for is gone; the API makes such alerts itself
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.AlertItems);//THIS IS NOT CACHED. But is used to make server run the alert logic in OpenDentalService.
 		}
 
 		///<summary>Refreshes AlertReads for current user and creates a new one if one does not exist for given alertItem.</summary>
 		private void AlertReadsHelper(List<long> listAlertItemNums) {			
 			listAlertItemNums.RemoveAll(x => _listAlertReads.Exists(y => y.AlertItemNum==x));//Remove all the ones the user has already read.
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				if(listAlertItemNums.Count>0) {
+					SetupListsL.TrySave(() => AlertSaves.MarkRead(listAlertItemNums));
+				}
+				return;
+			}
 			for(int i=0;i<listAlertItemNums.Count;i++) {
 				AlertReads.Insert(new AlertRead(listAlertItemNums[i],Security.CurUser.UserNum));
 			}

@@ -9,6 +9,8 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using System.Linq;
 using CodeBase;
 
@@ -785,7 +787,7 @@ namespace OpenPmsDental {
 			}
 			for(int i=listSignalodsReceived.Count-1;i>=0;i--) {
 				long signalNumReceived=listSignalodsReceived[i].SignalNum;
-				if(_listSignalNumsSentTask.Contains(signalNumReceived)) {
+				if(_listSignalNumsSentTask.Contains(signalNumReceived) || TaskCalls.IsOwnSignal(signalNumReceived)) {
 					_listSignalNumsSentTask.Remove(signalNumReceived);
 					listSignalodsReceived.RemoveAt(i);
 				}
@@ -894,9 +896,14 @@ namespace OpenPmsDental {
 			}
 			#region dated trunk automation
 			//dated trunk automation-----------------------------------------------------------------------------
-			if(_listTaskListTreeHistory.Count==0//main trunk
-				&& (tabControl.SelectedTab==tabDate || tabControl.SelectedTab==tabWeek || tabControl.SelectedTab==tabMonth))
-			{
+			bool isDatedTrunk=_listTaskListTreeHistory.Count==0//main trunk
+				&& (tabControl.SelectedTab==tabDate || tabControl.SelectedTab==tabWeek || tabControl.SelectedTab==tabMonth);
+			if(isDatedTrunk && TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				if(Routed_RefreshDated(dateTime)) {
+					RefreshMainLists(taskListNum,dateTime,isManualRefresh: isManualRefresh);
+				}
+			}
+			else if(isDatedTrunk) {
 				//clear any lists which are derived from a repeating list and which do not have any items checked off
 				bool changeMade=false;
 				for(int i=0;i<_listTaskLists.Count;i++) {
@@ -1736,8 +1743,7 @@ namespace OpenPmsDental {
 			using FormTaskListEdit formTaskListEdit=new FormTaskListEdit(taskList);
 			formTaskListEdit.IsNew=true;
 			if(formTaskListEdit.ShowDialog()==DialogResult.OK) {
-				long signalNum=Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskList.Parent);//Signal for source parent tasklist.
-				RefillLocalTaskGrids(taskList,listSentSignalNums:new List<long>() { signalNum });
+				RefillLocalTaskGrids(taskList,listSentSignalNums:SignalParent(taskList));//Signal for source parent tasklist.
 			}
 		}
 
@@ -1759,7 +1765,7 @@ namespace OpenPmsDental {
 			//}
 			Task task=new Task();
 			task.TaskListNum=-1;//don't show it in any list yet.
-			Tasks.Insert(task);
+			Tasks.InsertForEdit(task);
 			Task taskOld=task.Copy();
 			//if this is a child of any taskList
 			if(_listTaskListTreeHistory.Count>0) {
@@ -1866,15 +1872,15 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a valid task.");
 				return;
 			}
+			List<long> listSignalNums;
 			try {
-				Tasks.MarkDone(task);
+				listSignalNums=Tasks.MarkDoneAndSignal(task);//Only needs to send signal for the one task.
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);//the task is as it was
 				return;
 			}
-			long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum);//Only needs to send signal for the one task.
-			RefillLocalTaskGrids(task,_listTaskNotes.FindAll(x => x.TaskNum==task.TaskNum),new List<long>() { signalNum });//No db call.
+			RefillLocalTaskGrids(task,_listTaskNotes.FindAll(x => x.TaskNum==task.TaskNum),listSignalNums);//No db call.
 		}
 
 		private void Edit_Clicked() {
@@ -1883,8 +1889,7 @@ namespace OpenPmsDental {
 			if(taskList!=null) {//is list
 				using FormTaskListEdit formTaskListEdit=new FormTaskListEdit(taskList);
 				formTaskListEdit.ShowDialog();
-				long signalNum=Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskList.Parent);//Signal for source parent tasklist.
-				RefillLocalTaskGrids(taskList,new List<long>() { signalNum });//No db call.
+				RefillLocalTaskGrids(taskList,SignalParent(taskList));//Signal for source parent tasklist. No db call.
 			}
 			else if(task!=null) {//task
 				FormTaskEdit formTaskEdit=new FormTaskEdit(task);//Handles signals for this task edit.
@@ -1932,7 +1937,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				_taskClip=taskCur;
-				if(!String.IsNullOrEmpty(_taskClip.ReminderGroupId)) {
+				if(!String.IsNullOrEmpty(_taskClip.ReminderGroupId) && !TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the API makes it
 					//Any reminder tasks duplicated must have a brand new ReminderGroupId
 					//so that they do not affect the original reminder task chain.
 					Tasks.SetReminderGroupId(_taskClip);
@@ -2021,7 +2026,12 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Cannot cut and paste a task list into itself.  Please move it into a different task list.");
 					return;
 				}
-				if(TaskLists.IsAncestor(_taskListClip.TaskListNum,taskListNew.Parent)) {
+				if(TaskLists.IsAncestor(_taskListClip.TaskListNum,taskListNew.Parent) && TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the lists directly in it stay where it was
+					if(!Routed_MoveList(taskListNew,isInMainOrUser:true)) {
+						return;
+					}
+				}
+				else if(TaskLists.IsAncestor(_taskListClip.TaskListNum,taskListNew.Parent)) {
 					//The user is attempting to cut or copy a TaskList into one of its ancestors.  We don't want to do normal movement logic for this case.
 					//We move the TaskList desired to have its parent to the list they desire.  
 					//We change the TaskList's direct children to have the parent of the TaskList being moved.
@@ -2039,7 +2049,12 @@ namespace OpenPmsDental {
 							return;
 						}
 					}
-					if(tabControl.SelectedTab==tabUser || tabControl.SelectedTab==tabMain || tabControl.SelectedTab==tabReminders) {
+					if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+						if(!Routed_MoveList(taskListNew,tabControl.SelectedTab.In(tabUser,tabMain,tabReminders))) {
+							return;
+						}
+					}
+					else if(tabControl.SelectedTab==tabUser || tabControl.SelectedTab==tabMain || tabControl.SelectedTab==tabReminders) {
 						MoveTaskList(taskListNew,true);
 					}
 					else {
@@ -2047,10 +2062,10 @@ namespace OpenPmsDental {
 					}
 				}
 				List<long> listSignalNums=new List<long>();
-				if(parentNumClipTL!=0) {
+				if(parentNumClipTL!=0 && !TaskCalls.IsOn()) {
 					listSignalNums.Add(Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,parentNumClipTL));//Signal for source parent tasklist.
 				}
-				if(taskListNew.Parent!=0) {
+				if(taskListNew.Parent!=0 && !TaskCalls.IsOn()) {
 					listSignalNums.Add(Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskListNew.Parent));//Signal for destination parent tasklist.
 				}
 				RefillLocalTaskGrids(taskListNew,listSignalNums);//No db call.
@@ -2121,6 +2136,13 @@ namespace OpenPmsDental {
 					taskNew.IsRepeating=false;
 				}
 				taskNew.FromNum=0;//always
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+					if(!Routed_PasteTask(taskNew)) {
+						return;
+					}
+					ClearClipboardAfterPaste();
+					return;
+				}
 				if(!String.IsNullOrEmpty(taskNew.ReminderGroupId)) {
 					//Any reminder tasks duplicated to another task list must have a brand new ReminderGroupId
 					//so that they do not affect the original reminder task chain.
@@ -2164,6 +2186,10 @@ namespace OpenPmsDental {
 				listSignalNums.Add(Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskNew.TaskListNum));//Signal for destination tasklist.
 				RefillLocalTaskGrids(taskNew,listTaskNotes,listSignalNums);//No db call.
 			}
+			ClearClipboardAfterPaste();
+		}
+
+		private void ClearClipboardAfterPaste() {
 			//If attaching multiple tasks to an appointment is not allowed, clear the clipboard after pasting a task with an appointment attached.
 			//25.1: only an open task counts; pasting a completed task again only adds completed tasks.
 			if(ApptTasks.IsClipboardClearedAfterPaste(PrefC.GetBool(PrefName.TasksForApptAllowMultiple),_taskClip,_wasCut)) {
@@ -2190,15 +2216,20 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			List<long> listSignalNums=new List<long>();
 			try {
-				Tasks.Update(task,taskOld);
-				//At HQ the refresh interval wasn't quick enough for the task to pop up.
-				//We will immediately show the task instead of waiting for the refresh interval.
-				TaskHist taskHist=new TaskHist(taskOld);
-				taskHist.UserNumHist=Security.CurUser.UserNum;
-				TaskHists.Insert(taskHist);
-				listSignalNums.Add(Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskOld.TaskListNum));//Signal for old TaskList containing this Task.
-				listSignalNums.Add(Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,task.TaskListNum));//Signal for new tasklist.
-				listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum));//Signal for task.
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+					listSignalNums=TaskSaves.Update(task,task,taskOld,new TaskChangeOptions { Reason=TaskChangeReason.SentToMe })!.ListSignalNums;
+				}
+				else {
+					Tasks.Update(task,taskOld);
+					//At HQ the refresh interval wasn't quick enough for the task to pop up.
+					//We will immediately show the task instead of waiting for the refresh interval.
+					TaskHist taskHist=new TaskHist(taskOld);
+					taskHist.UserNumHist=Security.CurUser.UserNum;
+					TaskHists.Insert(taskHist);
+					listSignalNums.Add(Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskOld.TaskListNum));//Signal for old TaskList containing this Task.
+					listSignalNums.Add(Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,task.TaskListNum));//Signal for new tasklist.
+					listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum));//Signal for task.
+				}
 				RefillLocalTaskGrids(task,_listTaskNotes.FindAll(x => x.TaskNum==task.TaskNum),listSignalNums);
 				Cursor=Cursors.Default;
 				FormTaskEdit formTaskEdit=new FormTaskEdit(task,task.Copy());
@@ -2229,7 +2260,10 @@ namespace OpenPmsDental {
 			//Calling activate makes sure if we cancel out, the topmost form will be FormTaskEdit.
 			formTaskEditOpened.Activate();
 			//String should not be changed.  Used for auditing triage tasks.
-			formTaskEditOpened.AddNoteToTaskAndEdit("Returned call. ");
+			formTaskEditOpened.AddNoteToTaskAndEdit("Returned call. ",isReturnedCall:true);
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the line is written with the note
+				return;
+			}
 			Tasks.TaskEditCreateLog(EnumPermType.TaskNoteEdit,Lan.g(this,"Automatically added task note")+": Returned Call",Tasks.GetOne(formTaskEditOpened.TaskCur.TaskNum));
 		}
 
@@ -2252,6 +2286,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			taskMarked.IsUnread=TaskUnreads.IsUnread(Security.CurUser.UserNum,taskMarked);
+			List<long> listSignalNumsRead=new List<long>();
 			if(PrefC.GetBool(PrefName.TasksNewTrackedByUser)) {
 				if(tabControl.SelectedTab==tabNew){
 					//these are never in someone else's inbox, so don't block.
@@ -2284,12 +2319,19 @@ namespace OpenPmsDental {
 					if(Tasks.IsReminderTask(taskMarked) && taskMarked.DateTimeEntry>DateTime.Now){
 						MsgBox.Show(this,"Not allowed to mark future Reminders as read.");
 					}
+					else if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+						if(!SetupListsL.TrySave(() => listSignalNumsRead=TaskSaves.MarkRead(taskMarked)?.ListSignalNums??new List<long>())) {
+							return;
+						}
+					}
 					else{
 						TaskUnreads.SetRead(Security.CurUser.UserNum,taskMarked);//Takes care of Db.
 					}
 				}
-				long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskMarked.TaskNum);//Signal for markedTask.
-				RefillLocalTaskGrids(taskMarked,_listTaskNotes.FindAll(x => x.TaskNum==taskMarked.TaskNum),new List<long>() { signalNum });
+				if(!TaskCalls.IsOn()) {
+					listSignalNumsRead.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskMarked.TaskNum));//Signal for markedTask.
+				}
+				RefillLocalTaskGrids(taskMarked,_listTaskNotes.FindAll(x => x.TaskNum==taskMarked.TaskNum),listSignalNumsRead);
 				//if already read, nothing else to do.  If done, nothing to do
 			}
 			else {
@@ -2298,9 +2340,14 @@ namespace OpenPmsDental {
 					Task taskOld=task.Copy();
 					task.TaskStatus=TaskStatusEnum.Viewed;
 					try {
-						Tasks.Update(task,taskOld);
-						long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum);//Send signal for this task.
-						RefillLocalTaskGrids(task,_listTaskNotes.FindAll(x => x.TaskNum==task.TaskNum),new List<long>() { signalNum });
+						if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+							listSignalNumsRead=TaskSaves.MarkViewed(task,taskOld).ListSignalNums;
+						}
+						else {
+							Tasks.Update(task,taskOld);
+							listSignalNumsRead.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum));//Send signal for this task.
+						}
+						RefillLocalTaskGrids(task,_listTaskNotes.FindAll(x => x.TaskNum==task.TaskNum),listSignalNumsRead);
 					}
 					catch(Exception ex) {
 						MessageBox.Show(ex.Message);
@@ -2327,8 +2374,11 @@ namespace OpenPmsDental {
 					return;
 				}
 				FillGrid();
-				long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum);
-				UserControlTasks.RefillLocalTaskGrids(task,_listTaskNotes,new List<long>() { signalNum });
+				List<long> listSignalNums=new List<long>();
+				if(!TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the API told the other computers
+					listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum));
+				}
+				UserControlTasks.RefillLocalTaskGrids(task,_listTaskNotes,listSignalNums);
 			});
 		}
 
@@ -2451,10 +2501,16 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this empty list?")) {
 					return;
 				}
-				TaskSubscriptions.UpdateTaskListSubs(taskList.TaskListNum,0);
-				TaskLists.Delete(taskList);
-				long signalNum=Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskList.Parent);//Signal for source tasklist.
-				RefillLocalTaskGrids(taskList,new List<long>() { signalNum },false);//No db calls.
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with its subscriptions
+					if(!SetupListsL.TrySave(() => TaskLists.Delete(taskList))) {
+						return;
+					}
+				}
+				else {
+					TaskSubscriptions.UpdateTaskListSubs(taskList.TaskListNum,0);
+					TaskLists.Delete(taskList);
+				}
+				RefillLocalTaskGrids(taskList,SignalParent(taskList),false);//Signal for source tasklist. No db calls.
 			}
 			else if (task!=null) {//Is task
 				//This security logic should match FormTaskEdit for when we enable the delete button.
@@ -2484,6 +2540,10 @@ namespace OpenPmsDental {
 				}
 				if(Tasks.GetOne(task.TaskNum)==null) {
 					MsgBox.Show(this,"Task already deleted.");
+					return;
+				}
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+					Routed_DeleteTask(task);
 					return;
 				}
 				if(task.TaskListNum==0) {
@@ -2587,7 +2647,12 @@ namespace OpenPmsDental {
 			_taskCollapsedState=-1;
 			if(tabControl.SelectedTab==tabNew && !PrefC.GetBool(PrefName.TasksNewTrackedByUser)){//There's an extra column
 				if(e.Col==1) {
-					TaskUnreads.SetRead(Security.CurUser.UserNum,taskSelected);
+					if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+						SetupListsL.TrySave(() => TaskSaves.TakeOwnMark(taskSelected));
+					}
+					else {
+						TaskUnreads.SetRead(Security.CurUser.UserNum,taskSelected);
+					}
 					FillGrid();
 				}
 				if(e.Col==3) {//Expand column
@@ -2822,7 +2887,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Won't even get to this point unless it is a list.  TaskListNum will never be 0.
-			if(TaskSubscriptions.TrySubscList(taskList.TaskListNum,Security.CurUser.UserNum)) {
+			bool isSubscribed=false;
+			if(!SetupListsL.TrySave(() => isSubscribed=TaskSubscriptions.TrySubscList(taskList.TaskListNum,Security.CurUser.UserNum))) {
+				return;
+			}
+			if(isSubscribed) {
 				lock(_listTaskListNumsSubscribed) {
 					_listTaskListNumsSubscribed=GetSubscribedTaskLists(Security.CurUser.UserNum).Select(x => x.TaskListNum).ToList();
 				}
@@ -2841,7 +2910,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a valid task list");
 				return;
 			}
-			TaskSubscriptions.UnsubscList(taskList.TaskListNum,Security.CurUser.UserNum);
+			if(!SetupListsL.TrySave(() => TaskSubscriptions.UnsubscList(taskList.TaskListNum,Security.CurUser.UserNum))) {
+				return;
+			}
 			lock(_listTaskListNumsSubscribed) {
 				_listTaskListNumsSubscribed=GetSubscribedTaskLists(Security.CurUser.UserNum).Select(x => x.TaskListNum).ToList();
 			};
@@ -2904,12 +2975,18 @@ namespace OpenPmsDental {
 			Task taskNew=task.Copy();
 			taskNew.PriorityDefNum=defPriority.DefNum;
 			try {
-				Tasks.Update(taskNew,task);
-				TaskHist taskHist=new TaskHist(task);
-				taskHist.UserNumHist=Security.CurUser.UserNum;
-				TaskHists.Insert(taskHist);
-				long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskNew.TaskNum);
-				RefillLocalTaskGrids(taskNew,_listTaskNotes.FindAll(x => x.TaskNum==taskNew.TaskNum),new List<long>() { signalNum });
+				List<long> listSignalNums=new List<long>();
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+					listSignalNums=TaskSaves.Update(task,taskNew,task)?.ListSignalNums??listSignalNums;
+				}
+				else {
+					Tasks.Update(taskNew,task);
+					TaskHist taskHist=new TaskHist(task);
+					taskHist.UserNumHist=Security.CurUser.UserNum;
+					TaskHists.Insert(taskHist);
+					listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskNew.TaskNum));
+				}
+				RefillLocalTaskGrids(taskNew,_listTaskNotes.FindAll(x => x.TaskNum==taskNew.TaskNum),listSignalNums);
 			}
 			catch(Exception ex) {//Happens when two users edit the same task at the same time.
 				MessageBox.Show(ex.Message);
@@ -2926,17 +3003,27 @@ namespace OpenPmsDental {
 				MsgBox.Show("Could not archive task list.");
 				return;
 			}
-			TaskLists.Archive(taskList);
-			long signalNum=Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskList.Parent);//Signal for source parent tasklist.
-			RefillLocalTaskGrids(taskList,new List<long>() { signalNum });//No db call.
+			if(!SetupListsL.TrySave(() => TaskLists.Archive(taskList))) {
+				return;
+			}
+			RefillLocalTaskGrids(taskList,SignalParent(taskList));//Signal for source parent tasklist. No db call.
+		}
+
+		///<summary>Tells the other computers of a changed list, by the list it is in. Through the OpenPMS API the save told them.</summary>
+		private static List<long> SignalParent(TaskList taskList) {
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				return new List<long>();
+			}
+			return new List<long>() { Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskList.Parent) };
 		}
 
 		private void menuUnarchive_Click(object sender,EventArgs e) {
 			TaskList taskList=gridMain.SelectedTag<TaskList>();
 			//Will not get here unless clicked index is an archived task list
-			TaskLists.Unarchive(taskList);
-			long signalNum=Signalods.SetInvalid(InvalidType.TaskList,KeyType.Undefined,taskList.Parent);//Signal for source parent tasklist.
-			RefillLocalTaskGrids(taskList,new List<long>() { signalNum });//No db call.
+			if(!SetupListsL.TrySave(() => TaskLists.Unarchive(taskList))) {
+				return;
+			}
+			RefillLocalTaskGrids(taskList,SignalParent(taskList));//Signal for source parent tasklist. No db call.
 		}
 
 		private void textFilter_TextChanged(object sender, EventArgs e) {

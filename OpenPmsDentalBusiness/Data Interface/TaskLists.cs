@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Globalization;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -452,6 +453,10 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			ValidateTaskList(taskList);
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				TaskListSaves.Update(taskList,null);
+				return;
+			}
 			Crud.TaskListCrud.Update(taskList);
 		}
 
@@ -461,6 +466,10 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			ValidateTaskList(taskList);
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				TaskListSaves.Update(taskList,taskListOld);
+				return;
+			}
 			Crud.TaskListCrud.Update(taskList,taskListOld);
 		}
 
@@ -471,6 +480,10 @@ namespace OpenPmsDentalBusiness{
 				return taskList.TaskListNum;
 			}
 			ValidateTaskList(taskList);
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS: with its line in the security log
+				TaskListSaves.Insert(taskList);
+				return taskList.TaskListNum;
+			}
 			return Crud.TaskListCrud.Insert(taskList);
 		}
 
@@ -478,6 +491,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(TaskList taskList){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskList);
+				return;
+			}
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS: with its subscriptions
+				TaskListSaves.Delete(taskList.TaskListNum);
 				return;
 			}
 			string command="SELECT COUNT(*) FROM tasklist WHERE Parent="+POut.Long(taskList.TaskListNum);
@@ -594,6 +611,10 @@ namespace OpenPmsDentalBusiness{
 			if(taskList.TaskListStatus!=TaskListStatusEnum.Active) {
 				return;
 			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with the lists below it
+				TaskListSaves.Archive(taskList);
+				return;
+			}
 			TaskList taskListOld=taskList.Copy();
 			taskList.TaskListStatus=TaskListStatusEnum.Archived;
 			Update(taskList,taskListOld);
@@ -607,6 +628,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Unarchive(TaskList taskList) {
 			Meth.NoCheckMiddleTierRole();
 			if(taskList.TaskListStatus!=TaskListStatusEnum.Archived) {
+				return;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				TaskListSaves.Unarchive(taskList);
 				return;
 			}
 			TaskList taskListOld=taskList.Copy();

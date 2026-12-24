@@ -320,7 +320,7 @@ namespace OpenPmsDental {
 			}
 			Task task = new Task();
 			task.TaskListNum=-1;//don't show it in any list yet.
-			Tasks.Insert(task);
+			Tasks.InsertForEdit(task);
 			Task taskOld = task.Copy();
 			task.UserNum=Security.CurUser.UserNum;
 			task.TaskListNum=formtaskListSelect.ListSelectedLists[0];

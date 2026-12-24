@@ -1,6 +1,7 @@
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using System.Linq;
 using CodeBase;
 
@@ -10,6 +11,8 @@ namespace OpenPmsDental{
 	/// </summary>
 	public partial class FormTaskListEdit : FormODBase {
 		private TaskList _taskList;
+		///<summary>The list as the window loaded it.</summary>
+		private readonly TaskList _taskListOld;
 		///<summary></summary>
 		public bool IsNew;
 
@@ -22,6 +25,7 @@ namespace OpenPmsDental{
 			InitializeComponent();
 			InitializeLayoutManager();
 			_taskList=taskList;
+			_taskListOld=taskList.Copy();
 			Lan.F(this);
 		}
 
@@ -116,15 +120,25 @@ namespace OpenPmsDental{
 					MessageBox.Show(ex.Message);
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.TaskListCreate,0,_taskList.Descript+" "+Lan.g(this,"added"));
+				if(!TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the API writes it
+					SecurityLogs.MakeLogEntry(EnumPermType.TaskListCreate,0,_taskList.Descript+" "+Lan.g(this,"added"));
+				}
 				DialogResult=DialogResult.OK;
 				return;
 			}
 			try{
-				TaskLists.Update(_taskList);
+				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: refused when someone else changed it
+					TaskLists.Update(_taskList,_taskListOld);
+				}
+				else {
+					TaskLists.Update(_taskList);
+				}
 			}
 			catch(Exception ex){
 				MessageBox.Show(ex.Message);
+				if(TaskCalls.IsOn()) {
+					OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.CopyColumns(_taskListOld,_taskList);//the list behind shows this object
+				}
 				return;
 			}
 			DialogResult=DialogResult.OK;

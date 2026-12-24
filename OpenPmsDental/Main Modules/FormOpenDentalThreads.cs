@@ -16,6 +16,7 @@ using DataConnectionBase;
 using MySqlConnector;
 using Newtonsoft.Json;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
 	//Partial class file which houses all thread related business for FormOpenDental.
@@ -95,6 +96,7 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginApiEventsThread",LogPath.Threads,() => BeginApiEventsThread());//API-EVENTS
 					Logger.LogActionIfOverTimeLimit("BeginUpdateCheckThread",LogPath.Threads,() => BeginUpdateCheckThread());//UPDATE-CHECK
 					Logger.LogActionIfOverTimeLimit("BeginPredetCatchUpThread",LogPath.Threads,() => BeginPredetCatchUpThread());//PREDET-CATCHUP
+					Logger.LogActionIfOverTimeLimit("BeginCommlogsKeptThread",LogPath.Threads,() => BeginCommlogsKeptThread());//MA-ROUTE-TASKS
 					Logger.LogToPath("Started threads",LogPath.Threads,LogPhase.Unspecified);
 					return;
 				}
@@ -680,7 +682,7 @@ namespace OpenPmsDental {
 				//JM: Bug fix, but we do not know what would cause Security.CurUser to be null. Worst case task wont show till next signal tick.
 				long userNumCur=Security.CurUser?.UserNum??0;
 				List<OpenPmsDentalBusiness.Task> listRefreshedTasks=Tasks.GetNewTasksThisUser(userNumCur,Clinics.ClinicNum,listEditedTaskNums);
-				if(listRefreshedTasks.Count > 0) {
+				if(listRefreshedTasks.Exists(x => TaskReads.GetInfo(x)==null)) {//MA-ROUTE-TASKS: the OpenPMS API says these with the task
 					listRefreshedTaskNotes=TaskNotes.GetForTasks(listRefreshedTasks.Select(x => x.TaskNum).ToList());
 					listBlockedTaskLists=UserOdPrefs.GetByUserAndFkeyType(userNumCur,UserOdFkeyType.TaskListBlock);
 				}

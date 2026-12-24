@@ -72,6 +72,7 @@ namespace OpenPmsDental {
 			}
 			_apiEventStream=apiEventStream;
 			_listApiEventSubscriptions.Add(apiEventStream.Subscribe("workflow.alert.*",x => PollWorkflowAlertsNow(),PollWorkflowAlertsNow));
+			SubscribeTaskEvents(apiEventStream,userNum);//MA-ROUTE-TASKS
 			if(isReportComputer) {
 				ApiEventRefresh<long,string> apiEventRefreshReports=OpenPmsApiClearinghouseEvents.MakeRetrieval(
 					() => OpenPmsApiClearinghouseEvents.RetrieveReports(clinicNum,userNum));

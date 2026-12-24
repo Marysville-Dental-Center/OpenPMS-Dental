@@ -28,6 +28,7 @@ namespace OpenPmsDentalBusiness{
 				taskSubscription.TaskSubscriptionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),taskSubscription);
 				return taskSubscription.TaskSubscriptionNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskSubscriptions.Insert");//MA-ROUTE-TASKS
 			return Crud.TaskSubscriptionCrud.Insert(taskSubscription);
 		}
 
@@ -45,6 +46,9 @@ namespace OpenPmsDentalBusiness{
 		///The curUserNum must be the currently logged in user.</summary>
 		public static bool TrySubscList(long taskListNum,long userNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.TasksArea.TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with the marks
+				return Api.TasksArea.TaskListSaves.Subscribe(taskListNum);
+			}
 			//Get the list of directly subscribed TaskListNums.  This avoids the concurrency issue of the same user logged in via multiple WS and 
 			//subscribing to the same TaskList.  Additionally, this allows the user to directly subscribe to child TaskLists of subscribed parent Tasklists
 			//which was old behavior that was inadvertently removed.
@@ -123,6 +127,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskListNum,userNum);
 				return;
 			}
+			if(Api.TasksArea.TaskCalls.IsRouted()) {//MA-ROUTE-TASKS: with the marks
+				Api.TasksArea.TaskListSaves.Unsubscribe(taskListNum,userNum);
+				return;
+			}
 			//Get all future unread reminders
 			List<Task> listTasksFutureUnreadReminders=Tasks.GetNewTasksThisUser(userNum,0)//Use clinicnum=0 to get all tasks, no task clinic filtering.
 				.Where(x => Tasks.IsReminderTask(x) && x.DateTimeEntry>=DateTime.Now)
@@ -144,6 +152,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskListNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskSubscriptions.RemoveAllSubscribers");//MA-ROUTE-TASKS
 			string command="DELETE FROM tasksubscription "
 				+"WHERE TaskListNum="+POut.Long(taskListNum);
 			Db.NonQ(command);
@@ -155,6 +164,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskListNumOld,taskListNumNew);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskSubscriptions.UpdateTaskListSubs");//MA-ROUTE-TASKS
 			string command="";
 			if(taskListNumNew==0) {
 				command="DELETE FROM tasksubscription WHERE TaskListNum="+POut.Long(taskListNumOld);
@@ -171,6 +181,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listTaskSubscriptionNums);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskSubscriptions.DeleteMany");//MA-ROUTE-TASKS
 			if(listTaskSubscriptionNums.Count==0) {
 				return;
 			}
