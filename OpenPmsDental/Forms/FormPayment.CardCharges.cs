@@ -39,13 +39,16 @@ namespace OpenPmsDental {
 
 		///<summary>Before a card is run: false, with the message Save would show, when the payment could not be saved afterwards for its date or its account. A card is never charged first
 		///and refused afterwards. A void is always recorded, with today's date, so only a payment in locked time asks for the right to create one.</summary>
-		private bool IsTransactionAllowed(bool isVoid,CreditCardSource creditCardSource) {
+		private bool IsTransactionAllowed(bool isVoid,CreditCardSource creditCardSource,bool isSamePayment=false) {
 			if(_isVoidOnly && !(isVoid && Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today,true))) {
 				MsgBox.Show(this,TextVoidOnly);
 				return false;
 			}
 			if(isVoid || _payment.PayNum==0) {//an insurer's card has no payment here: the insurance payment's window checks its own date
 				return true;
+			}
+			if(!isSamePayment && HasApprovedCharge()) {
+				return IsOwnPaymentAllowed(creditCardSource);
 			}
 			if(!textDate.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
@@ -60,9 +63,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			//The type the payment will have: staff's, or the one of the processor's setup, which is selected with the charge. Its account is the one Save would use.
-			long payType=PrefC.GetBool(PrefName.PaymentsPromptForPayType) && listPayType.SelectedIndex>=0 ? _listDefsPaymentType[listPayType.SelectedIndex].DefNum
-				: GetPayTypeOfSetup(creditCardSource);
-			long accountNum=GetAccountNumForPayType(payType);
+			long accountNum=GetAccountNumForPayType(GetPayTypeForRun(creditCardSource));
 			double amount=PIn.Double(textAmount.Text);
 			try {
 				Payments.ValidateAccountingLock(_paymentOld.PayAmt,amount,_payment.PayNum,accountNum,datePay);
@@ -73,6 +74,10 @@ namespace OpenPmsDental {
 				return false;
 			}
 			return true;
+		}
+
+		private long GetPayTypeForRun(CreditCardSource creditCardSource) {
+			return PrefC.GetBool(PrefName.PaymentsPromptForPayType) && listPayType.SelectedIndex>=0 ? _listDefsPaymentType[listPayType.SelectedIndex].DefNum : GetPayTypeOfSetup(creditCardSource);
 		}
 
 		///<summary>Whether this user may save the payment with this date (the global lock date, the date limit of the permission); says so when not.</summary>
@@ -89,9 +94,11 @@ namespace OpenPmsDental {
 
 		///<summary>The account Save links a payment of this type to; -1 leaves the transaction there is as it is, 0 makes none.</summary>
 		private long GetAccountNumForPayType(long payType) {
-			if(textDepositAccount.Visible) {
-				return -1;
-			}
+			return textDepositAccount.Visible ? -1 : GetAccountNumOfAutoPay(payType);
+		}
+
+		///<summary>The account a new payment of this type is linked to, 0 for none.</summary>
+		private long GetAccountNumOfAutoPay(long payType) {
 			if(comboDepositAccount.Visible && comboDepositAccount.SelectedIndex>=0 && listPayType.SelectedIndex>=0 && _listDefsPaymentType[listPayType.SelectedIndex].DefNum==payType) {
 				return _acctNumArrayDeposits[comboDepositAccount.SelectedIndex];
 			}
@@ -110,8 +117,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>An approved charge whose accounting transaction can no longer be made or changed: the payment is stored without it, and staff are told.</summary>
-		private void TellAccountingByHand(string reason) {
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,RecordReferenceText.Of(RecordKind.Payment,_payment.PayNum)
+		private void TellAccountingByHand(string reason,long payNum=0) {
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,RecordReferenceText.Of(RecordKind.Payment,payNum==0 ? _payment.PayNum : payNum)
 				+" was saved without its accounting transaction: its date or its transaction is locked.");
 			MessageBox.Show(this,reason+"\r\n\r\n"+Lan.g(this,"The card transaction has gone through, so the payment is saved, but its accounting transaction could not be made or changed. Do that by hand in "
 				+"Accounting."));
@@ -163,6 +170,10 @@ namespace OpenPmsDental {
 			if(_payment.PayNum==0) {
 				return;//an insurer's card: the insurance payment's window stores it
 			}
+			if(_approvedPaymentState!=null) {
+				RecordOwnPayment(_approvedPaymentState);
+				return;
+			}
 			_payment.PayNote=textNote.Text;
 			//A stored payment on a deposit or with an accounting entry keeps its amount until Save, which checks both.
 			bool isAmountStored=IsNew || (_loadData.Transaction==null && _payment.DepositNum==0);
@@ -198,15 +209,19 @@ namespace OpenPmsDental {
 				PaySplits.Sync(listPaySplits,_payment.PayNum);
 			}
 			_datePayRecorded=_payment.PayDate;
+			LogCardCharge(_payment.PayNum,PIn.Double(textAmount.Text),transaction);
+		}
+
+		///<summary>The Audit Trail's line of an approved transaction, from the processor's last answer.</summary>
+		private void LogCardCharge(long payNum,double amount,string transaction="") {
 			if(_payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal) {
 				return;//its window has written the line
 			}
 			CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(_cardAnswer,Lan.g("PaySimple","PaySimple Transaction Number"));
 			string reference=GetReference("reference number",cardTransaction.RefNum)+GetReference("transaction",cardTransaction.TransactionId)
 				+GetReference("payment",cardTransaction.PaySimplePaymentId);
-			double amount=PIn.Double(textAmount.Text);
 			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,CardTransactionLog.GetApproved(GetProcessorName(),
-				transaction!="" ? transaction : amount<0 ? "refund" : "sale",(decimal)Math.Abs(amount),reference,RecordReferenceText.Of(RecordKind.Payment,_payment.PayNum)));
+				transaction!="" ? transaction : amount<0 ? "refund" : "sale",(decimal)Math.Abs(amount),reference,RecordReferenceText.Of(RecordKind.Payment,payNum)));
 		}
 
 		private string GetProcessorName() {
@@ -267,6 +282,9 @@ namespace OpenPmsDental {
 		///<summary>The processor did not approve the transaction. The try is in the Audit Trail; the payment gets nothing of it, and an earlier approved charge on it stays.</summary>
 		private void TakeCardDecline(string processor,string transaction,decimal amount,string reference) {
 			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,CardTransactionLog.GetNotApproved(processor,transaction,amount,reference));
+			if(_approvedPaymentState!=null) {
+				_approvedPaymentState.Result=CardRunResult.Declined;
+			}
 			if(_payment.IsCcCompleted) {
 				return;
 			}
@@ -315,6 +333,9 @@ namespace OpenPmsDental {
 		///isLogged: the processor's window has done that already. Returns the text for a note that is not this window's (the insurance payment's).</summary>
 		private string TakeCardChargeDoubt(CardChargeDoubt cardChargeDoubt,bool isShown=false,bool isLogged=false) {
 			_cardChargeDoubt=cardChargeDoubt;
+			if(_approvedPaymentState!=null) {
+				_approvedPaymentState.Result=CardRunResult.Doubt;
+			}
 			_isCCDeclined=false;
 			_indexPayTypeDeclined=-2;
 			string text=cardChargeDoubt.GetLogText();

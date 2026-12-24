@@ -140,6 +140,23 @@ namespace OpenPmsDentalBusiness{
 			Crud.DepositCrud.Delete(deposit.DepositNum);
 		}
 
+		///<summary>Deletes a deposit that nothing is on: no payment, no insurance payment and no transaction. Returns false, and leaves it, when something is.</summary>
+		public static bool DeleteIfEmpty(long depositNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),depositNum);
+			}
+			string command="SELECT * FROM deposit WHERE DepositNum="+POut.Long(depositNum)+" "
+				+"AND NOT EXISTS(SELECT * FROM payment WHERE payment.DepositNum=deposit.DepositNum) "
+				+"AND NOT EXISTS(SELECT * FROM claimpayment WHERE claimpayment.DepositNum=deposit.DepositNum) "
+				+"AND NOT EXISTS(SELECT * FROM transaction WHERE transaction.DepositNum=deposit.DepositNum)";
+			Deposit deposit=Crud.DepositCrud.SelectOne(command);
+			if(deposit==null) {
+				return false;
+			}
+			Delete(deposit);
+			return true;
+		}
+
 		///<summary>Detach specific payments and claimpayments from passed in deposit.</summary>
 		public static void DetachFromDeposit(long depositNum,List<long> listPayNums,List<long> listClaimPaymentNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

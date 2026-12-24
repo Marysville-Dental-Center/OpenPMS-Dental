@@ -447,7 +447,15 @@ namespace OpenPmsDentalBusiness {
 			string orderId=NewOrderId();
 			return PostPaymentReconciled(GetCredentialsForCall(clinicNum),
 				PaySimpleApi.MakeNewPaymentData(PIn.Long(cc.PaySimpleToken),payAmt,cvv,orderId),orderId,PIn.Long(cc.PaySimpleToken),
-				0,patNum,false,cc.CCSource);
+				0,patNum,false,GetPaymentSource(cc.CCSource,isAch:false));
+		}
+
+		///<summary>What a payment by PaySimple is recorded as. A saved card can have tokens of several companies, and its CCSource is the one that saved it last.</summary>
+		private static CreditCardSource GetPaymentSource(CreditCardSource creditCardSource,bool isAch) {
+			if(isAch) {
+				return creditCardSource==CreditCardSource.PaySimplePaymentPortalACH ? creditCardSource : CreditCardSource.PaySimpleACH;
+			}
+			return creditCardSource.In(CreditCardSource.PaySimplePaymentPortal,CreditCardSource.PaySimplePaymentPortalGuest) ? creditCardSource : CreditCardSource.PaySimple;
 		}
 
 		///<summary>Posts a charge. If the result is unknown (a timeout or a dropped connection after sending), looks for the charge by its OrderId
@@ -586,7 +594,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string orderId=NewOrderId();
 			return PostPaymentReconciled(GetCredentialsForCall(clinicNum),PaySimpleApi.MakeNewPaymentACHData(PIn.Long(cc.PaySimpleToken),payAmt,orderId),
-				orderId,PIn.Long(cc.PaySimpleToken),0,pat.PatNum,true,cc.CCSource);
+				orderId,PIn.Long(cc.PaySimpleToken),0,pat.PatNum,true,GetPaymentSource(cc.CCSource,isAch:true));
 		}
 
 		///<summary>Deletes the credit card.</summary>

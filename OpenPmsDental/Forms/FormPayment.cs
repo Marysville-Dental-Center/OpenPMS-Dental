@@ -425,6 +425,10 @@ namespace OpenPmsDental {
 			if(e.Button!=MouseButtons.Left) {
 				return;
 			}
+			if(HasApprovedCharge()) {//CareCredit's page is opened for the payment in this window
+				MsgBox.Show(this,"This payment already has an approved card transaction. Enter the CareCredit purchase as a new payment.");
+				return;
+			}
 			if(!ShowOverridePrompt()) {
 				return;
 			}
@@ -1041,6 +1045,9 @@ namespace OpenPmsDental {
 			if(_payment.IsCcCompleted) {
 				string prompt = "Warning: This payment already contains data from a previously successful card transaction.  "
 					+"Some data may be overwritten if you choose to charge a card again.  Continue?";
+				if(HasApprovedCharge()) {
+					prompt="This payment already has an approved card transaction. Another charge or refund is saved as a payment of its own, dated today, and this payment stays as it is. Continue?";
+				}
 				return MessageBox.Show(Lan.g(this,prompt),"Alert",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Exclamation)==DialogResult.Yes;
 			}
 			return true;//If there's no need to ask for an override, just return true
@@ -2339,7 +2346,7 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
-			if(IsNew && !SavePaymentToDb()) {
+			if(IsNew && !SaveBeforeVoid()) {
 				return;
 			}
 			XchargeMilestone="Create Negative Payment";
@@ -2607,7 +2614,9 @@ namespace OpenPmsDental {
 				_wasCreditCardSuccessful=true;
 				_payment.IsCcCompleted=true;
 				_cardAnswer=payNote;
-				RecordCardCharge();
+				if(edgeExpressTransType!=EdgeExpressTransType.CreditAuth) {//an authorization moves no money: stored with Save
+					RecordCardCharge();
+				}
 			}
 			else {
 				TakeCardDecline("Global Payments V1",GetEdgeExpressTransactionName(edgeExpressTransType),(decimal)amt,"invoice number PAT"+_patient.PatNum);
@@ -2651,6 +2660,9 @@ namespace OpenPmsDental {
 				return;//no page was opened
 			}
 			_cardChargeDoubt=new CardChargeDoubt("Global Payments V1",GetEdgeExpressTransactionName(edgeExpressTransType),(decimal)amt,"","order number "+xWebResponse.OrderId,"");
+			if(_approvedPaymentState!=null) {
+				_approvedPaymentState.Result=CardRunResult.Doubt;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,_cardChargeDoubt.GetLogText());
 		}
 
@@ -2704,6 +2716,7 @@ namespace OpenPmsDental {
 					payNote=xWebResponseProcessed.GetFormattedNote(true,false);
 					_payment.Receipt=EdgeExpress.CNP.BuildReceiptString(xWebResponseProcessed,false);
 					if(xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.Approval) {// only print receipt if its an approved transaction
+						_isAuthorizedOnly=!_payment.IsCcCompleted;
 						_payment.IsCcCompleted=true;
 						if(_doPrintReceipt) {
 							PrintReceipt(_payment.Receipt,Lan.g(this,"Global Payments V1 receipt printed"));
@@ -3688,6 +3701,10 @@ namespace OpenPmsDental {
 		///If prepaidAmt is not zero, then will show the PayConnect window with the given prepaid amount and let the user enter card # and exp.
 		///A patient is not required for prepaid cards.</summary>
 		public string MakePayConnectTransaction(double prepaidAmt = 0) {
+			return RunCardTransaction(prepaidAmt,() => RunPayConnectTransaction(prepaidAmt));
+		}
+
+		private string RunPayConnectTransaction(double prepaidAmt) {
 			if(!HasPayConnect() || !AskCardAgain()) {
 				return null;
 			}
@@ -3866,7 +3883,7 @@ namespace OpenPmsDental {
 								}
 								return resultNote;
 							}
-							if(IsNew && !SavePaymentToDb()) {//The card was charged in this window: that payment, then its void
+							if(IsNew && !SaveBeforeVoid()) {//The card was charged in this window: that payment, then its void
 								return resultNote;
 							}
 							if(_listPaySplits.Count==0) {
@@ -3934,6 +3951,10 @@ namespace OpenPmsDental {
 		///If prepaidAmt is not zero, then will show the PaySimple window with the given prepaid amount and let the user enter card # and exp.
 		///A patient is not required for prepaid cards.</summary>
 		public string MakePaySimpleTransaction(double prepaidAmt = 0,string carrierName = "") {
+			return RunCardTransaction(prepaidAmt,() => RunPaySimpleTransaction(prepaidAmt,carrierName));
+		}
+
+		private string RunPaySimpleTransaction(double prepaidAmt,string carrierName) {
 			if(!HasPaySimple()) {
 				return null;
 			}
@@ -4038,7 +4059,7 @@ namespace OpenPmsDental {
 						}
 						return resultNote;
 					}
-					if(IsNew && !SavePaymentToDb()) {//The card was charged in this window: that payment, then its void
+					if(IsNew && !SaveBeforeVoid()) {//The card was charged in this window: that payment, then its void
 						return resultNote;
 					}
 					if(_listPaySplits.Count==0) {
@@ -4101,6 +4122,10 @@ namespace OpenPmsDental {
 		///If prepaidAmt is not zero, then will show the xcharge window with the given prepaid amount and let the user enter card # and exp.
 		///A patient is not required for prepaid cards.</summary>
 		public string MakeXChargeTransaction(double prepaidAmt = 0) {
+			return RunCardTransaction(prepaidAmt,() => RunXChargeTransaction(prepaidAmt));
+		}
+
+		private string RunXChargeTransaction(double prepaidAmt) {
 			//Need to refresh this list locally in case we are coming from another form
 			_listDefsPaymentType=_listDefsPaymentType??Defs.GetDefsForCategory(DefCat.PaymentTypes,true);
 			XchargeMilestone="Validation";
@@ -4187,8 +4212,11 @@ namespace OpenPmsDental {
 				_payment.PaymentSource=CreditCardSource.XServer;
 				_payment.ProcessStatus=ProcessStat.OfficeProcessed;
 				tranType=formXchargeTrans.IdxTransactionType;
-				if(!IsTransactionAllowed(isVoid:tranType==7,CreditCardSource.XServer)) {
+				if(!IsTransactionAllowed(isVoid:tranType==7,CreditCardSource.XServer,isSamePayment:tranType==6)) {
 					return null;
+				}
+				if(tranType==6) {//an adjustment of the amount charged
+					SetSamePayment();
 				}
 				decimal cashAmt=formXchargeTrans.CashBackAmount;
 				cashBack=cashAmt.ToString("F2");
@@ -4522,6 +4550,10 @@ namespace OpenPmsDental {
 
 		///<summary>Returns null upon failure, otherwise returns the transaction detail as a string.</summary>
 		public string MakeEdgeExpressTransaction(double prepaidAmt = 0,long clinicNum = -1) {
+			return RunCardTransaction(prepaidAmt,() => RunEdgeExpressTransaction(prepaidAmt,clinicNum));
+		}
+
+		private string RunEdgeExpressTransaction(double prepaidAmt,long clinicNum) {
 			if(!HasEdgeExpress()) {
 				return null;
 			}
@@ -4547,8 +4579,12 @@ namespace OpenPmsDental {
 			}
 			_payment.ProcessStatus=ProcessStat.OfficeProcessed;
 			EdgeExpressTransType edgeExpressTransType=formEdgeExpressTrans.EdgeExpressTransTypeCur;
-			if(!IsTransactionAllowed(isVoid:edgeExpressTransType==EdgeExpressTransType.CreditVoid,CreditCardSource.EdgeExpressRCM)) {
+			bool isCaptureOfThisPayment=IsCaptureOfThisPayment(edgeExpressTransType,formEdgeExpressTrans.TransactionId);
+			if(!IsTransactionAllowed(isVoid:edgeExpressTransType==EdgeExpressTransType.CreditVoid,CreditCardSource.EdgeExpressRCM,isCaptureOfThisPayment)) {
 				return null;
+			}
+			if(isCaptureOfThisPayment) {
+				SetSamePayment();
 			}
 			_doPromptSignature=formEdgeExpressTrans.DoPromptSignature;
 			_doPrintReceipt=formEdgeExpressTrans.DoPrintReceipt;
@@ -4603,6 +4639,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will delete the entire payment and all splits.")) {
+				return;
+			}
+			Payment paymentStored=Payments.GetPayment(_payment.PayNum);
+			if(paymentStored!=null && paymentStored.DepositNum!=0 && !CompareDouble.IsZero(paymentStored.PayAmt)) {
+				//Put on a deposit since this window opened. Payments.Delete refuses it too, but only after its accounting transaction is gone.
+				MessageBox.Show(Lan.g("Payments","Not allowed to delete a payment attached to a deposit."));
 				return;
 			}
 			//If payment is attached to a transaction which is more than 48 hours old, then not allowed to delete.

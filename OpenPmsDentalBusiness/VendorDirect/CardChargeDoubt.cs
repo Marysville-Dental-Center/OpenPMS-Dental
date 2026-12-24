@@ -4,6 +4,8 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
 using CodeBase;
 
 namespace OpenPmsDentalBusiness.VendorDirect {
@@ -138,6 +140,16 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				}
 			}
 			return cardTransactionToVoid;
+		}
+	}
+
+	///<summary>What a payment's note says of its card transactions, as the processors' answers make it.</summary>
+	public static class CardNote {
+		///<summary>True when every transaction the note names is an authorization: no money has moved yet, and the charge that follows completes the same payment. PayConnect writes "Transaction Type: AUTH",
+		///Global Payments V1's terminal "TRANSACTIONTYPE: CreditAuth", X-Charge "TYPE=" and its own name for it. False when the note names none.</summary>
+		public static bool IsAuthorizationOnly(string? note) {
+			MatchCollection matchCollection=Regex.Matches(note??"",@"^\s*(?:TRANSACTION ?TYPE: *|TYPE=)([^\r\n]*)",RegexOptions.IgnoreCase|RegexOptions.Multiline|RegexOptions.CultureInvariant);
+			return matchCollection.Count>0 && matchCollection.All(x => x.Groups[1].Value.Contains("auth",StringComparison.OrdinalIgnoreCase));
 		}
 	}
 

@@ -1995,8 +1995,19 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNumsSelected,false);
+			//Once per procedure, as the automatic sales tax: each time adds the whole tax.
+			List<long> listProcNumsTaxed=SalesTaxProcs.GetProcNumsWithSalesTaxAdjustment(listProcNumsSelected);
+			List<Procedure> listProceduresTaxed=listProcedures.FindAll(x => listProcNumsTaxed.Contains(x.ProcNum));
 			for(int i=0;i<listProcedures.Count;i++) {
-				Adjustments.CreateAdjustmentForSalesTax(listProcedures[i],true);
+				if(!listProceduresTaxed.Contains(listProcedures[i])) {
+					Adjustments.CreateAdjustmentForSalesTax(listProcedures[i],true);
+				}
+			}
+			if(listProceduresTaxed.Count>0) {
+				MessageBox.Show(Lan.g(this,"These procedures have a sales tax adjustment already, so none was added:")+"\r\n"+string.Join("\r\n",listProceduresTaxed.Select(x => {
+					ProcedureCode procedureCode=ProcedureCodes.GetProcCode(x.CodeNum);
+					return x.ProcDate.ToShortDateString()+"  "+procedureCode.ProcCode+(x.ToothNum=="" ? "" : "  #"+Tooth.Display(x.ToothNum))+"  "+procedureCode.Descript;
+				})));
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 			ModuleSelected(_patient.PatNum);

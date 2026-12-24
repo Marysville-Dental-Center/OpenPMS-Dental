@@ -221,16 +221,22 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(!isDepNew && claimPayment.DepositNum!=0 && PrefC.GetBool(PrefName.ShowAutoDeposit)) {
-				string cmd="SELECT deposit.Amount,SUM(COALESCE(claimpayment.CheckAmt,0))+SUM(COALESCE(payment.PayAmt,0)) depAmtOthers "
+				//Each kind of payment added up by itself: joined together, each amount counted once for every payment of the other kind.
+				string cmd="SELECT deposit.Amount,"
+					+"(SELECT COALESCE(SUM(claimpayment.CheckAmt),0) FROM claimpayment WHERE claimpayment.DepositNum=deposit.DepositNum "
+						+"AND claimpayment.ClaimPaymentNum!="+POut.Long(claimPayment.ClaimPaymentNum)+")"
+					+"+(SELECT COALESCE(SUM(payment.PayAmt),0) FROM payment WHERE payment.DepositNum=deposit.DepositNum) depAmtOthers,"
+					+"(SELECT COUNT(*) FROM claimpayment WHERE claimpayment.ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)+" AND claimpayment.DepositNum=deposit.DepositNum "
+						+"AND ABS(claimpayment.CheckAmt-("+POut.Double(claimPayment.CheckAmt)+"))<0.005) countUnchanged "
 					+"FROM deposit "
-					+"LEFT JOIN payment ON payment.DepositNum=deposit.DepositNum "
-					+"LEFT JOIN claimpayment ON claimpayment.DepositNum=deposit.DepositNum AND claimpayment.ClaimPaymentNum!="+POut.Long(claimPayment.ClaimPaymentNum)+" "
 					+"WHERE deposit.DepositNum="+POut.Long(claimPayment.DepositNum);
 				DataTable table=Db.GetTable(cmd);
 				if(table.Rows.Count==0) {
 					claimPayment.DepositNum=0;
 				}
-				else if(PIn.Double(table.Rows[0]["depAmtOthers"].ToString())+claimPayment.CheckAmt!=PIn.Double(table.Rows[0]["Amount"].ToString())) {
+				else if(PIn.Long(table.Rows[0]["countUnchanged"].ToString())==0//on this deposit already with this amount: nothing about the deposit changes
+					&& !CompareDouble.IsEqual(PIn.Double(table.Rows[0]["depAmtOthers"].ToString())+claimPayment.CheckAmt,PIn.Double(table.Rows[0]["Amount"].ToString())))
+				{
 					throw new ApplicationException(Lans.g("ClaimPayments","Not allowed to change the amount on checks attached to deposits."));
 				}
 			}
@@ -264,9 +270,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(table.Rows[0][0].ToString()!="0" && !HasAutoDeposit(claimPayment)){//if claimpayment is already attached to a deposit and was not created automatically
-				if(!ODBuild.IsDebug()) {
-					throw new ApplicationException(Lans.g("ClaimPayments","Not allowed to delete a payment attached to a deposit."));
-				}
+				throw new ApplicationException(Lans.g("ClaimPayments","Not allowed to delete a payment attached to a deposit."));
 			}
 			//validate eobs
 			command="SELECT COUNT(*) FROM eobattach WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum);
@@ -311,6 +315,8 @@ namespace OpenPmsDentalBusiness{
 			return PIn.Int(Db.GetCount(command));
 		}
 
+		///<summary>True when the payment's deposit was made for it alone: the ShowAutoDeposit preference is on, and this one insurance payment is all there is on the deposit. One with a patient payment or an
+		///accounting transaction is a deposit slip that staff made: its amount never follows the insurance payment's, and it is never deleted with it.</summary>
 		public static bool HasAutoDeposit(ClaimPayment claimPayment) {
 			if(claimPayment==null || claimPayment.DepositNum==0 || !PrefC.GetBool(PrefName.ShowAutoDeposit)) {
 				return false;
@@ -318,11 +324,11 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),claimPayment);
 			}
-			//Per Mark on 07/16/2018
-			//A deposit is consided an "Auto Deposit" if the ShowAutoDeposit preference is turned on
-			//and only one claimpayment is attached to the deposit passed in. 
-			string command="SELECT COUNT(*) FROM claimpayment where DepositNum="+POut.Long(claimPayment.DepositNum);
-			return PIn.Int(Db.GetCount(command))==1;
+			string depositNum=POut.Long(claimPayment.DepositNum);
+			string command="SELECT (SELECT COUNT(*) FROM claimpayment WHERE DepositNum="+depositNum+")=1 "
+				+"AND NOT EXISTS(SELECT * FROM payment WHERE DepositNum="+depositNum+") "
+				+"AND NOT EXISTS(SELECT * FROM transaction WHERE DepositNum="+depositNum+")";
+			return Db.GetScalar(command)=="1";
 		}
 	}
 

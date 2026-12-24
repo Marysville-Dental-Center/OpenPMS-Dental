@@ -48,6 +48,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butGlobalPaymentsV2_Click(object sender,EventArgs e) {
+			RunCardTransaction(0,() => {
+				RunGlobalPaymentsV2();
+				return null;
+			});
+		}
+
+		private void RunGlobalPaymentsV2() {
 			if(!GlobalPaymentsV2.IsConfigured(_payment.ClinicNum)) {
 				MsgBox.Show(this,"Global Payments V2 is not set up for this clinic. Enter the App ID and App Key in Setup > Program Links > Global Payments V2.");
 				return;
@@ -95,6 +102,13 @@ namespace OpenPmsDental {
 		///to void it). A void instead adds the negative payment and closes the window. Cancelling the window after a sale or refund voids it
 		///(VoidGlobalPaymentsV2OnClosing), as for the other card processors.</summary>
 		private void ApplyGlobalPaymentsV2Result(GlobalPaymentsV2Result result,string receipt,bool doSaveCard,GlobalPaymentsV2Config config) {
+			RunCardTransaction(0,() => {
+				TakeGlobalPaymentsV2Result(result,receipt,doSaveCard,config);
+				return null;
+			});
+		}
+
+		private void TakeGlobalPaymentsV2Result(GlobalPaymentsV2Result result,string receipt,bool doSaveCard,GlobalPaymentsV2Config config) {
 			string note=GlobalPaymentsV2.BuildPayNote(result);
 			if(result.TransType==GpV2TransType.Void) {
 				if(_listPaySplits.Count==0) {
