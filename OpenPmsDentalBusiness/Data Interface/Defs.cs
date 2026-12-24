@@ -340,58 +340,14 @@ namespace OpenPmsDentalBusiness {
 			Defs.Update(def);
 		}
 
-		///<summary>The categories whose rows are the program's own and are never moved (ItemOrder is what a row of MiscColors is).</summary>
-		public static bool IsFixedCategory(DefCat defCat) {
+		///<summary>MA-ROUTE-1: the category's definitions, all of them in their new order, through the OpenPMS API, which logs those that move, or each of them
+		///(isEachLogged). The rows get their places. Not called while the program saves definitions itself.</summary>
+		public static void SetOrder(DefCat defCat,List<Def> listDefs,bool isEachLogged=false) {
 			Meth.NoCheckMiddleTierRole();
-			switch(defCat) {
-				case DefCat.AccountColors:
-				case DefCat.ProgNoteColors:
-				case DefCat.AppointmentColors:
-				case DefCat.MiscColors:
-				case DefCat.ChartGraphicColors:
-				case DefCat.FeeColors:
-					return true;
-				default:
-					return false;
-			}
-		}
-
-		///<summary>MA-ROUTE-1: the category's definitions, all of them in their new order, through the OpenPMS API, which logs those that move. The rows get their
-		///places. Not called while the program saves definitions itself.</summary>
-		public static void SetOrder(DefCat defCat,List<Def> listDefs) {
-			Meth.NoCheckMiddleTierRole();
-			Api.SetupLists.ApiDefinitions.SetOrder(defCat,listDefs.Select(x => x.DefNum).ToList());
+			Api.SetupLists.ApiDefinitions.SetOrder(defCat,listDefs.Select(x => x.DefNum).ToList(),isEachLogged);
 			for(int i=0;i<listDefs.Count;i++) {
 				listDefs[i].ItemOrder=i;
 			}
-		}
-
-		///<summary>Gives every category whose places have holes the places 0 to n-1, logged for each definition that moves, as closing Setup, Definitions does.
-		///True when anything was saved.</summary>
-		public static bool FixItemOrders() {
-			Meth.NoCheckMiddleTierRole();
-			bool isDirect=Api.SetupLists.SetupListCalls.IsDirect();
-			bool isChanged=false;
-			foreach(KeyValuePair<DefCat,List<Def>> keyValuePair in GetDeepCopy()) {
-				List<Def> listDefs=keyValuePair.Value;
-				if(!isDirect) {
-					if(!IsFixedCategory(keyValuePair.Key) && Enumerable.Range(0,listDefs.Count).Any(x => listDefs[x].ItemOrder!=x)) {
-						SetOrder(keyValuePair.Key,listDefs);
-						isChanged=true;
-					}
-					continue;
-				}
-				for(int i=0;i<listDefs.Count;i++) {
-					if(listDefs[i].ItemOrder==i) {
-						continue;
-					}
-					listDefs[i].ItemOrder=i;
-					MakeLogEntry(GetLogText(listDefs[i],"Definition edited:"));
-					Update(listDefs[i]);
-					isChanged=true;
-				}
-			}
-			return isChanged;
 		}
 
 		///<summary>action: "Definition created:", "Definition edited:" or "Definition hidden:".</summary>

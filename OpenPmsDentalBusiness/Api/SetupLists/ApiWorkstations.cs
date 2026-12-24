@@ -15,6 +15,12 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		public static readonly TimeSpan TimeoutClosing=TimeSpan.FromSeconds(5);
 
 		#region The workstation
+		///<summary>The heartbeat with the computer's certificate alone, as the specification allows: a computer at its log-on window runs too, and is counted.</summary>
+		private static readonly ApiOperation _apiOperationHeartbeat=new ApiOperation(ApiOperations.RecordComputerHeartbeat.OperationId,ApiOperations.RecordComputerHeartbeat.Method,
+			ApiOperations.RecordComputerHeartbeat.PathTemplate,ApiOperations.RecordComputerHeartbeat.Since,needsToken:false,
+			ApiOperations.RecordComputerHeartbeat.TakesIdempotencyKey,ApiOperations.RecordComputerHeartbeat.RequiresIfMatch,ApiOperations.RecordComputerHeartbeat.Permission,
+			ApiOperations.RecordComputerHeartbeat.TypeRequest,ApiOperations.RecordComputerHeartbeat.TypeResponse);
+
 		///<summary>Adds the workstation when it is new and says that it runs; isStopping: that it no longer does. A new remote-desktop client takes the printers of
 		///the computer it runs on (hostName).</summary>
 		public static void RecordHeartbeat(string computerName,string hostName,bool isStopping=false) {
@@ -25,7 +31,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			else if(!string.Equals(computerName,hostName,StringComparison.OrdinalIgnoreCase)) {
 				recordComputerHeartbeatRequest.CopyPrintersFrom=hostName;
 			}
-			SetupListCalls.Send<ApiComputer>(new ApiCall(ApiOperations.RecordComputerHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
+			ApiTransport apiTransport=ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride().Transport : ApiConnection.GetTransport();
+			apiTransport.Send<ApiComputer>(new ApiCall(_apiOperationHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
 				Timeout=isStopping ? TimeoutClosing : (TimeSpan?)null });
 		}
 

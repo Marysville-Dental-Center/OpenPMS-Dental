@@ -113,22 +113,37 @@ namespace OpenPmsDentalBusiness.Api {
 			return _apiSignInSession.GetSession(generationSignIn);
 		}
 
+		///<summary>For what the computer says by its certificate alone, whoever is signed in and also when nobody is (its heartbeat). Throws ApiConfigurationException when no
+		///address is set or this computer has no certificate.</summary>
+		public static ApiTransport GetTransport() {
+			lock(_lock) {
+				return GetTransport(GetAddress()??throw new ApiConfigurationException(MESSAGE_NO_ADDRESS));
+			}
+		}
+
+		///<summary>Under _lock.</summary>
+		private static ApiTransport GetTransport(ApiAddress apiAddress) {
+			if(_apiTransport==null) {
+				_apiTransport=ApiHttp.CreateTransportForThisComputer(apiAddress,TimeProvider.System,FailFast);
+				FailFast.SetRecheck(ApiFailFast.MakeHealthCheck(_apiTransport));//PERF-FIX: the background recheck while the API does not answer
+			}
+			return _apiTransport;
+		}
+
+		private const string MESSAGE_NO_ADDRESS="No OpenPMS API address is set on this computer (the connection settings tool, OpenPMS API).";
+
 		///<summary>Opens a session for the user signed in now (ApiSignInSession calls it outside its lock): the address, the user and the transport
 		///read under this class's lock, then createAuthSession.</summary>
 		private static ApiSession OpenForUserSignedIn() {
 			ApiTransport apiTransport;
 			Userod? userod;
 			lock(_lock) {
-				ApiAddress apiAddress=GetAddress()??throw new ApiConfigurationException("No OpenPMS API address is set on this computer (the connection settings tool, OpenPMS API).");
+				ApiAddress apiAddress=GetAddress()??throw new ApiConfigurationException(MESSAGE_NO_ADDRESS);
 				userod=Security.CurUser;
 				if(userod==null || userod.UserNum<=0) {
 					throw new ApiConfigurationException("No user is signed in.");
 				}
-				if(_apiTransport==null) {
-					_apiTransport=ApiHttp.CreateTransportForThisComputer(apiAddress,TimeProvider.System,FailFast);
-					FailFast.SetRecheck(ApiFailFast.MakeHealthCheck(_apiTransport));//PERF-FIX: the background recheck while the API does not answer
-				}
-				apiTransport=_apiTransport;
+				apiTransport=GetTransport(apiAddress);
 			}
 			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum(),
 				Security.GetComplexComputerName());

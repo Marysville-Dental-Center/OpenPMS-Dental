@@ -316,9 +316,9 @@ namespace OpenPmsApi.Tests {
 			if(method=="GET" && path=="/capabilities" && CapabilitiesWithoutToken!=null && recordedRequest.GetHeader("Authorization")=="") {
 				return Json(200,CapabilitiesWithoutToken);
 			}
-			//Everything else needs a valid access token.
+			//Everything else needs a valid access token, but a computer's heartbeat, for which its certificate is enough.
 			long sessionNum=GetSessionOfToken(recordedRequest);
-			if(sessionNum==0) {
+			if(sessionNum==0 && !(method=="POST" && path=="/computers/Heartbeat" && recordedRequest.GetHeader("Authorization")=="")) {
 				return Problem(401,"unauthorized","No valid token.");
 			}
 			if(method=="POST" && path=="/auth/sessions/SignOut") {

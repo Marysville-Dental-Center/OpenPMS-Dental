@@ -137,10 +137,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		}
 		
 		private void ControlDone(object sender, EventArgs e) {
-			//Correct the item orders of all definition categories.
-			bool isOrderChanged=false;
-			SetupSaveL.TrySave(() => isOrderChanged=Defs.FixItemOrders());//refused, the holes stay until the page is left again
-			if(_isDefChanged || isOrderChanged) {
+			if(_isDefChanged) {
 				DataValid.SetInvalid(InvalidType.Defs);
 			}
 		}

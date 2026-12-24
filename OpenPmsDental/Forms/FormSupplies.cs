@@ -105,30 +105,6 @@ namespace OpenPmsDental {
 			if(refresh){
 				_listSupplies=Supplies.GetList(listSupplierNums,checkShowHidden.Checked,textFind.Text,listCategories);
 			}
-			if(textFind.Text=="" && comboSuppliers.IsAllSelected){
-				//check orders.  Simply look for any two sequential itemOrders that are the same.  This indicates fix required for that category.
-				//Works for hidden or not, but won't fire repeatedly unless user is switching back and forth between hidden and unhidden.
-				bool didFix=false;
-				for(int i=1;i<_listSupplies.Count;i++){//starts at 1
-					if(_listSupplies[i].Category != _listSupplies[i-1].Category){
-						//if previous item is different category, then we don't need to compare
-						continue;
-					}
-					if(_listSupplies[i].ItemOrder == _listSupplies[i-1].ItemOrder){//duplicate found
-						didFix=true;
-						FixItemOrders(_listSupplies[i].Category);
-						while(i<_listSupplies.Count
-							&& _listSupplies[i].Category == _listSupplies[i-1].Category)
-						{
-							i++;//skip ahead to next category
-						}
-					}
-				}
-				if(didFix){
-					//get list again
-					_listSupplies=Supplies.GetList(listSupplierNums,checkShowHidden.Checked,textFind.Text,listCategories);
-				}
-			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g(this,"Category"),130);
@@ -202,19 +178,6 @@ namespace OpenPmsDental {
 			//}
 		}
 
-		///<summary>Fixes all ItemOrders for a category where a duplicate was found.  Includes IsHidden so that it works for both hidden and unhidden.</summary>
-		private void FixItemOrders(long category){
-			List<long> listCategories=new List<long>();
-			listCategories.Add(category);
-			List<Supply> listSuppliesCat=Supplies.GetList(null,true,"",listCategories);
-			for(int i=0;i<listSuppliesCat.Count;i++){
-				if(listSuppliesCat[i].ItemOrder!=i){
-					listSuppliesCat[i].ItemOrder=i;
-					Supplies.Update(listSuppliesCat[i]);
-				}
-			}
-		}
-
 		private void checkEnterQty_Click(object sender, EventArgs e){
 			if(checkEnterQty.Checked){
 				gridMain.SelectionMode=GridSelectionMode.OneCell;
@@ -270,8 +233,8 @@ namespace OpenPmsDental {
 			if(formSupplyEdit.DialogResult!=DialogResult.OK) {
 				return;	
 			}
-			//move other item orders down
-			Supplies.OrderAddOneGreater(supply.ItemOrder,formSupplyEdit.SupplyCur.Category,formSupplyEdit.SupplyCur.SupplyNum);//example added at 3, so ++ item orders >=3
+			//The one selected and all below it move down.
+			Supplies.PlaceNew(formSupplyEdit.SupplyCur,gridMain.SelectedIndices.Length>0 ? _listSupplies[gridMain.SelectedIndices[0]].SupplyNum : 0);
 			int selected=-1;
 			if(gridMain.SelectedIndices.Length>0){
 				selected=gridMain.SelectedIndices[0];
@@ -365,21 +328,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Already at top of category.");
 				return;
 			}
-			//we should only have to move them up one, but there could be hidden supplies that would require moving up more.
-			//There can also be hidden supplies that cause gaps in our selected list.  
-			//After considering many options, the best solution is to move group up one, and then set the item above to the ItemOrder of the bottom in group.
-			int countMove=_listSupplies[listSelected[0]].ItemOrder-_listSupplies[listSelected[0]-1].ItemOrder;//example 2-1=1
-//todo: fix gaps caused by hidden supplies
-
-
-
-			List<long> listSupplyNums=new List<long>();
-			for(int i=0;i<listSelected.Count;i++) {
-				listSupplyNums.Add(_listSupplies[listSelected[i]].SupplyNum);
-			}
-			Supplies.OrderSubtract(listSupplyNums,countMove);
-			_listSupplies[listSelected[0]-1].ItemOrder+=listSelected.Count+countMove-1;//Example 0+5+1-1=5, while the 5 selected items moved up to occupy 0 through 4.
-			Supplies.Update(_listSupplies[listSelected[0]-1]);	
+			Supplies.MoveGroup(listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[0]-1],isUp:true);
 			int previousSelectedColumn=gridMain.SelectedCell.X;
 			FillGrid();
 			int[] intArrayIndicesNew=new int[listSelected.Count];
@@ -426,15 +375,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Already at bottom of category.");
 				return;
 			}
-			int countMove=_listSupplies[listSelected[listSelected.Count-1]+1].ItemOrder-_listSupplies[listSelected[listSelected.Count-1]].ItemOrder;//example 5-4=1
-			List<long> listSupplyNums=new List<long>();
-			for(int i=0;i<listSelected.Count;i++) {
-				listSupplyNums.Add(_listSupplies[listSelected[i]].SupplyNum);
-			}
-			Supplies.OrderAdd(listSupplyNums,countMove);
-			_listSupplies[listSelected[listSelected.Count-1]+1].ItemOrder
-				-=listSelected.Count+countMove-1;//Example 5-5+1-1=0, while the 5 selected items moved down to occupy 1 through 5.
-			Supplies.Update(_listSupplies[listSelected[listSelected.Count-1]+1]);	
+			Supplies.MoveGroup(listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[listSelected.Count-1]+1],isUp:false);
 			int previousSelectedColumn=gridMain.SelectedCell.X;
 			FillGrid();
 			int[] intArrayIndicesNew=new int[listSelected.Count];

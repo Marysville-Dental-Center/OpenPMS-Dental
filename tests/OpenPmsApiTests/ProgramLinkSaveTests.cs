@@ -339,9 +339,30 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("beta",(string)GetBodySent()["ValueNew"]!,"As it is: the API encrypts it.");
 			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"changed_elsewhere","Another computer was first.");
 			Assert.IsFalse(programPropertyRefreshTokenStore.TryReplace("alpha","beta"));
+			//QuickBooks Online's expiry goes with the token, which any user's call stores (no read of the link, which asks for Setup).
+			Assert.IsTrue(ProgramLinkSave.RotateSecret(NUM_PAYCONNECT,"Refresh Token","beta","beta",new DateTime(2027,3,1,8,30,0)));
+			JsonObject jsonObject=GetBodySent();
+			Assert.AreEqual(("beta","beta"),((string)jsonObject["ValueOld"]!,(string)jsonObject["ValueNew"]!));
+			Assert.AreEqual(new DateTimeOffset(2027,3,1,8,30,0,TimeSpan.Zero),DateTimeOffset.Parse((string)jsonObject["RefreshTokenExpires"]!,
+				System.Globalization.CultureInfo.InvariantCulture));
 			Assert.AreEqual("Autocodes deleted due to no items: 2\r\n",DatabaseMaintenances.AutoCodesDeleteWithNoItems(false,DbmMode.Fix));
 			CollectionAssert.AreEqual(new[] { "POST /programs/Ensure","POST /programs/Ensure","POST /programs/12/SetHiddenClinics","POST /programs/CopyToClinics",
-				"POST /programs/10/RotateSecret","POST /programs/10/RotateSecret","POST /programs/MaintenanceCheck" },TakeRequests());
+				"POST /programs/10/RotateSecret","POST /programs/10/RotateSecret","POST /programs/10/RotateSecret","POST /programs/MaintenanceCheck" },TakeRequests());
+		}
+
+		///<summary>Parity: three checks of Database Maintenance whose fix the API has now; no database is here.</summary>
+		[TestMethod]
+		public void MaintenanceChecksOfTheSetupLists_AreFixedByTheApi() {
+			foreach((string check,Func<bool,DbmMode,string> funcFix) in new (string,Func<bool,DbmMode,string>)[] {
+				(nameof(DatabaseMaintenances.AutomationTriggersWithNoSheetDefs),DatabaseMaintenances.AutomationTriggersWithNoSheetDefs),
+				(nameof(DatabaseMaintenances.ComputerPrefDuplicates),DatabaseMaintenances.ComputerPrefDuplicates),
+				(nameof(DatabaseMaintenances.QuickPasteNoteWithInvalidCatNum),DatabaseMaintenances.QuickPasteNoteWithInvalidCatNum) })
+			{
+				Assert.AreEqual("Autocodes deleted due to no items: 2\r\n",funcFix(true,DbmMode.Fix),"The API's words.");
+				JsonObject jsonObject=GetBodySent();
+				Assert.AreEqual((check,"Fix",true),((string)jsonObject["Check"]!,(string)jsonObject["Mode"]!,(bool)jsonObject["Verbose"]!));
+			}
+			CollectionAssert.AreEqual(Enumerable.Repeat("POST /programs/MaintenanceCheck",3).ToArray(),TakeRequests());
 		}
 
 		[TestMethod]

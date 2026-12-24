@@ -124,7 +124,7 @@ namespace OpenPmsDental{
 			DefCatOptions defCatOptionsSelected=listCategory.GetSelected<DefCatOptions>();
 			List<Def> listDefsSorting=_listDefsAll.Where(x => x.Category==defCatOptionsSelected.DefCat).OrderBy(x => x.ItemName).ToList(); 
 			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
-				SetupSaveL.TrySave(() => Defs.SetOrder(defCatOptionsSelected.DefCat,listDefsSorting));//refused, the list is read again below
+				SetupSaveL.TrySave(() => Defs.SetOrder(defCatOptionsSelected.DefCat,listDefsSorting,isEachLogged:true));//refused, the list is read again below
 			}
 			else {
 				for(int i=0;i<listDefsSorting.Count;i++) {
@@ -138,10 +138,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDefinitions_Closing(object sender,System.ComponentModel.CancelEventArgs e) {
-			//Correct the item orders of all definition categories.
-			bool isOrderChanged=false;
-			SetupSaveL.TrySave(() => isOrderChanged=Defs.FixItemOrders());//refused, the holes stay until the window is closed again
-			if(_isDefChanged || isOrderChanged) {
+			if(_isDefChanged) {
 				//A specialty could have been renamed, invalidate the specialty associated to the currently selected patient just in case.
 				PatientL.InvalidateSelectedPatSpecialty();
 				DataValid.SetInvalid(InvalidType.Defs);

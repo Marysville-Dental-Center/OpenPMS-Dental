@@ -662,7 +662,7 @@ Because of these, M-B's procedure rules must be in the service before `saveAppoi
 - `FormScheduleDayEdit`, `FormSchedule`, `FormScheduleBlockEdit`, `FormApptViewEdit`, `FormApptViews` (no row before OK), `FormApptTypes`, `FormOperatories`, `FormLabCaseEdit`.
 
 **Reads that write**: `ChartModules.cs:1477` and `1878` renumber `ItemOrderPlanned` while the chart is read. Remove the write; the API keeps the numbers 1, 2, 3 in its own writes and the
-maintenance check repairs old ones. `FormApptViews.FillViewList` renumbers views while filling: the same.
+maintenance check repairs old ones. `FormApptViews.FillViewList` renumbered views while filling, until 2026-12-23: now a move does.
 
 **On a timer or at start-up**: none. The Appointments module only reads each minute.
 

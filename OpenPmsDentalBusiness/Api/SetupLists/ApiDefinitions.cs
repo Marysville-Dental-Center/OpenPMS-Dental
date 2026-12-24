@@ -92,10 +92,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 		}
 
-		///<summary>Every definition of the category, hidden ones too, in its new order.</summary>
-		public static void SetOrder(DefCat defCat,List<long> listDefNums) {
+		///<summary>Every definition of the category, hidden ones too, in its new order. isEachLogged: a line for each of them, not only for those that move.</summary>
+		public static void SetOrder(DefCat defCat,List<long> listDefNums,bool isEachLogged=false) {
 			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.SetDefinitionOrder) { Body=new SetDefinitionOrderRequest { Category=defCat.ToString(),
-				DefNums=listDefNums } });
+				DefNums=listDefNums,LogEach=isEachLogged ? true : (bool?)null } });
 		}
 
 		///<summary>Everything that names the one billing type or image category names the other, and it is hidden: the folders shown for claims with it, all

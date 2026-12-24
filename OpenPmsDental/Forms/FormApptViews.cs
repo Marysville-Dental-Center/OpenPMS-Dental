@@ -49,11 +49,6 @@ namespace OpenPmsDental{
 			string F;
 			listApptViews=listApptViews.FindAll(x => x.ClinicNum==comboClinic.ClinicNumSelected);
 			for(int i=0;i<listApptViews.Count;i++){
-				if(listApptViews[i].ItemOrder!=i && !AppointmentCalls.IsOn()){//through the API nothing is saved while the list is only read
-					listApptViews[i].ItemOrder=i;
-					ApptViews.Update(listApptViews[i]);
-					_changed=true; //update other computers
-				}
 				if(listViews.Items.Count<12){
 					F="F"+(listViews.Items.Count+1).ToString()+"-";
 				}
@@ -176,14 +171,8 @@ namespace OpenPmsDental{
 				MoveThroughApi(listViews.SelectedIndex,isUp:true);
 				return;
 			}
-			//it will flip flop with the one above it
-			ApptView apptView=_listApptViews[listViews.SelectedIndex-1];
-			apptView.ItemOrder=listViews.SelectedIndex;
-			ApptViews.Update(apptView);
-			//now the other
-			apptView=_listApptViews[listViews.SelectedIndex];
-			apptView.ItemOrder=listViews.SelectedIndex-1;
-			ApptViews.Update(apptView);
+			ApptView apptView=_listApptViews[listViews.SelectedIndex];
+			ApptViews.Move(_listApptViews,listViews.SelectedIndex,isUp:true);
 			_changed=true;
 			FillViewList();
 			listViews.SelectedIndex=_listApptViews.FindIndex(x => x.ApptViewNum==apptView.ApptViewNum);
@@ -201,14 +190,8 @@ namespace OpenPmsDental{
 				MoveThroughApi(listViews.SelectedIndex,isUp:false);
 				return;
 			}
-			//it will flip flop with the one below it
-			ApptView apptView=_listApptViews[listViews.SelectedIndex+1];
-			apptView.ItemOrder=listViews.SelectedIndex;
-			ApptViews.Update(apptView);
-			//now the other
-			apptView=_listApptViews[listViews.SelectedIndex];
-			apptView.ItemOrder=listViews.SelectedIndex+1;
-			ApptViews.Update(apptView);
+			ApptView apptView=_listApptViews[listViews.SelectedIndex];
+			ApptViews.Move(_listApptViews,listViews.SelectedIndex,isUp:false);
 			_changed=true;
 			FillViewList();
 			listViews.SelectedIndex=_listApptViews.FindIndex(x => x.ApptViewNum==apptView.ApptViewNum);

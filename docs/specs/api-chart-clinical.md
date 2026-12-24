@@ -137,7 +137,7 @@ makes the missing medications again **with their old numbers** (6205); `Medicati
 
 **`diseasedef`** (`F/FormDiseaseDefs.cs`, `F/FormDiseaseDefEdit.cs`; permission ProblemDefEdit; signal Diseases). The Problems window saves the **whole list** (`Crud.Sync`) when
 it closes, also by its X, if anything changed; in selection mode its Add inserts at once. Then one ProblemDefEdit line per edit, patient 0: `<name> added.`, `<name> deleted.`, or
-only `<name>` for a change; none for a new order. `ItemOrder` is renumbered from 0 when the window opens and after a save (`FixItemOrders`, `DI/DiseaseDefs.cs:102`). Checks:
+only `<name>` for a change; none for a new order. `ItemOrder` is renumbered from 0 after a save (`FixItemOrders`; until 2026-12-23 also when the window opened, `DI/DiseaseDefs.cs:102`). Checks:
 `Not allowed to create a Disease Definition without a description.`; a code another problem has, when picked: `Snomed code already exists in the problems list.`,
 `ICD-9 code already exists in the problems list.`, `ICD-10 code already exists in the problems list.` Names may repeat. Delete refused,
 `This problem def is currently in use and cannot be deleted.`, while the preference `ProblemsIndicateNone`, `disease`, `eduresource` or `familyhealth` has it (209).
@@ -314,7 +314,7 @@ selected rows. Edit (`F/FormOrthoHardwareEdit.cs:54`): `Please enter a tooth.`, 
 **Kinds and prescriptions** (Preferences, Ortho; signal OrthoChartTabs when the window closes changed). `orthohardwarespec`: `Please enter a description.`; delete refused
 `Already in use by patients. Hide instead of Deleting.` (`orthohardware`) or
 `Already in use by Ortho Prescription. Hide instead of Deleting or unlink this Hardware Spec from Ortho Prescriptions.` (`orthorx`). `orthorx`:
-`Please enter a description first.`, `Please select a hardware spec first.`; delete free. Up and Down write two rows; filling the list renumbers it (kinds: within a type).
+`Please enter a description first.`, `Please select a hardware spec first.`; delete free. Up and Down number the list (kinds: within a type); until 2026-12-23 filling it did (bug 51).
 
 ### 3.9 EHR records and their setup (G5)
 
@@ -604,7 +604,7 @@ today the window calls several: `FormMedical.butSave`, `FormVitalsignEdit2014.bu
 there. Patients' rows have none: windows read again when opened.
 
 **Writes at start, on a timer or while reading:** the orthodontic lock timer; today's orthodontic row on opening; missing `cdspermission` and `oidinternal` rows while reading
-(the API makes them, the reads stop writing); `ItemOrder` renumbering of problems, hardware kinds and orthodontic prescriptions while filling a list; screenings without a sheet
+(the API makes them, the reads stop writing); screenings without a sheet
 deleted while filling; `ehrmeasureevent` on opening a patient list and closing Decision Support; the eRx polls. The HL7 service writes from its own process.
 
 **Raw SQL outside a table's class:** `reminderrule`, `rxalert`, `ehrtrigger`, `eduresource`, `familyhealth` in the three merges; `medicationpat` in `Medications.Merge`;
@@ -769,6 +769,7 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 49. **S** `DI/OIDExternals.cs`: a second DoseSpot number of a patient is stored beside the first. Rule: it replaces it.
 50. **S** `F/FormOrthoChart.cs`: a date added, then Cancel, leaves an empty row. Rule: rows are stored by Save.
 51. **S** `DI/DiseaseDefs.cs`, `F/FormOrthoHardwareSpecs.cs`, `F/FormOrthoRxSetup.cs`: opening a list with gaps in its order writes the order. Rule: opening writes nothing.
+   **Fixed** (`ListOrder`; `BPROCTests`, `SetupListOrderDbTests`): a move, or a change of the problems, numbers the list; a new row goes last.
 52. **S** `DI/DiseaseDefs.cs`: a definition made on the way (reconcile, import, Other) gets place 0. Rule: the last place.
 53. **S** `DI/DiseaseDefs.cs`: the default pregnancy definition is made without a code when the code's system has no column. Rule: not made.
 54. **W** `F/FormOrthoChart.cs`, `CanEditRow`: whether a row may be changed is asked once for a date and time, of the first row the grid shows for it, and the answer is kept until the window closes. A user with

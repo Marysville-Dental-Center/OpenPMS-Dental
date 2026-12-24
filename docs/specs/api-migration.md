@@ -126,7 +126,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
-  | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 26 | 9 | 5 | 12 | 0 |
+  | [Setup lists](../port-notes/MA-ROUTE-1.md#parity), at `db3b082` | 20 | 9 | 5 | 6 | 0 |
   | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 29 | 5 | 7 | 17 | 0 |
   | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 16 | 10 | 4 | 1 | 1 |
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity), at `db3b082` | 23 | 10 | 3 | 10 | 0 |

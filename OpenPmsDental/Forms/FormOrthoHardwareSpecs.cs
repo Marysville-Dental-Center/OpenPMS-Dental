@@ -45,10 +45,6 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			for(int i=0;i<_listOrthoHardwareSpecsOneType.Count;i++){
-				if(_listOrthoHardwareSpecsOneType[i].ItemOrder!=i && !OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()){//MA-ROUTE-CHART: through the API, Up and Down save the whole order
-					_listOrthoHardwareSpecsOneType[i].ItemOrder=i;
-					OrthoHardwareSpecs.Update(_listOrthoHardwareSpecsOneType[i]);//fixes any item order bugs
-				}
 				GridRow row=new GridRow();
 				row.Cells.Add(_listOrthoHardwareSpecsOneType[i].Description);
 				GridCell cell=new GridCell("");//color
@@ -69,14 +65,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isChanged=true;
-			FillGrid(formOrthoHardwareSpecEdit.OrthoHardwareSpecCur.ItemOrder);
+			FillGrid(e.Row);
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
 			using FormOrthoHardwareSpecEdit formOrthoHardwareSpecEdit=new FormOrthoHardwareSpecEdit();
 			formOrthoHardwareSpecEdit.OrthoHardwareSpecCur=new OrthoHardwareSpec();
 			formOrthoHardwareSpecEdit.OrthoHardwareSpecCur.IsNew=true;
-			formOrthoHardwareSpecEdit.OrthoHardwareSpecCur.ItemOrder=_listOrthoHardwareSpecsOneType.Count;
+			formOrthoHardwareSpecEdit.OrthoHardwareSpecCur.ItemOrder=ListOrder.GetNext(_listOrthoHardwareSpecsOneType.ConvertAll(x => x.ItemOrder));
 			formOrthoHardwareSpecEdit.OrthoHardwareSpecCur.OrthoHardwareType=(EnumOrthoHardwareType)listType.SelectedIndex;
 			formOrthoHardwareSpecEdit.OrthoHardwareSpecCur.ItemColor=Color.Silver;
 			formOrthoHardwareSpecEdit.ShowDialog();
@@ -84,7 +80,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isChanged=true;
-			FillGrid(formOrthoHardwareSpecEdit.OrthoHardwareSpecCur.ItemOrder);
+			FillGrid(_listOrthoHardwareSpecsOneType.Count);//the new one, last
 		}
 
 		///<summary>MA-ROUTE-CHART: Up and Down through the OpenPMS API: the order of the whole list in one save.</summary>
@@ -110,14 +106,9 @@ namespace OpenPmsDental {
 				MoveRouted(idx,idx-1);
 				return;
 			}
-			OrthoHardwareSpec orthoHardwareSpecSelected=_listOrthoHardwareSpecsOneType[idx];
-			orthoHardwareSpecSelected.ItemOrder--;
-			OrthoHardwareSpecs.Update(orthoHardwareSpecSelected);
-			OrthoHardwareSpec orthoHardwareSpecAbove=_listOrthoHardwareSpecsOneType[idx-1];
-			orthoHardwareSpecAbove.ItemOrder++;
-			OrthoHardwareSpecs.Update(orthoHardwareSpecAbove);
+			OrthoHardwareSpecs.Move(_listOrthoHardwareSpecsOneType,idx,isUp:true);
 			_isChanged=true;
-			FillGrid(orthoHardwareSpecSelected.ItemOrder);
+			FillGrid(idx-1);
 		}
 
 		
@@ -134,14 +125,9 @@ namespace OpenPmsDental {
 				MoveRouted(idx,idx+1);
 				return;
 			}
-			OrthoHardwareSpec orthoHardwareSpecSelected=_listOrthoHardwareSpecsOneType[idx];
-			orthoHardwareSpecSelected.ItemOrder++;
-			OrthoHardwareSpecs.Update(orthoHardwareSpecSelected);
-			OrthoHardwareSpec orthoHardwareSpecBelow=_listOrthoHardwareSpecsOneType[idx+1];
-			orthoHardwareSpecBelow.ItemOrder--;
-			OrthoHardwareSpecs.Update(orthoHardwareSpecBelow);
+			OrthoHardwareSpecs.Move(_listOrthoHardwareSpecsOneType,idx,isUp:false);
 			_isChanged=true;
-			FillGrid(orthoHardwareSpecSelected.ItemOrder);
+			FillGrid(idx+1);
 		}
 
 		private void FormOrthoHardwareSpecs_FormClosing(object sender,FormClosingEventArgs e) {

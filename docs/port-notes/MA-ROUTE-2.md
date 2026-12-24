@@ -46,7 +46,7 @@ Tests: `SetupLists2Tests.Wholes`; what the same classes write while the area is 
 | Rows a link needs | `Programs.InsertIfMissing`, `ProgramLinkSave.Ensure` | ensureProgramLinks | `EnsuredRows...`, `Ensure_WhenTheApiCannotBeUsed...` |
 | Hide Button for Clinics | `ProgramLinkSave.SaveHiddenClinics` | setProgramLinkHiddenClinics | `EnsuredRows...` |
 | Clinics, on closing | `ProgramProperties.InsertForClinic` | copyProgramPropertiesToClinics | the same |
-| QuickBooks Online's refresh token | `ProgramPropertyRefreshTokenStore.TryReplace` | rotateProgramLinkSecret | the same |
+| QuickBooks Online's refresh token | `ProgramPropertyRefreshTokenStore.TryReplace` | rotateProgramLinkSecret, with its expiry | the same |
 | eRx Setup, a provider | `NewCropConfig.SetProviderEnabled` | setProviderErxEnabled | in the window only |
 | The program's settings | `ForkSettings.Save` | updateProgramSettings | `ProgramSettings...` |
 | Dictation's own three settings | `ForkSettings.UpdateValueIfUnchanged` | updateUserProgramSetting | `ProgramSettings...` |

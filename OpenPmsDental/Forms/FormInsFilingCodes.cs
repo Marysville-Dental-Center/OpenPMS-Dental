@@ -30,18 +30,6 @@ namespace OpenPmsDental {
 				butOK.Visible=false;
 				butNone.Visible=false;
 			}
-			_listInsFilingCodes=InsFilingCodes.GetDeepCopy();
-			//synch the itemorders just in case
-			if(InsuranceCalls.IsOn() && Security.IsAuthorized(EnumPermType.Setup,true)) {//MA-ROUTE-INS: only tidies, so opening the list never fails on it
-				changed|=OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.TrySave(() => InsuranceListCalls.SetFilingCodeOrder(_listInsFilingCodes),out _);
-			}
-			for(int i=0;!InsuranceCalls.IsOn() && i<_listInsFilingCodes.Count;i++) {
-			  if(_listInsFilingCodes[i].ItemOrder!=i) {
-			    _listInsFilingCodes[i].ItemOrder=i;
-			    InsFilingCodes.Update(_listInsFilingCodes[i]);
-			    changed=true;
-			  }
-			}
 			FillGrid();
 			if(SelectedInsFilingCodeNum==0){
 				return;
@@ -134,13 +122,7 @@ namespace OpenPmsDental {
 				MoveRouted(idx,idx-1);
 				return;
 			}
-			//swap the orders.
-			int order1=_listInsFilingCodes[idx-1].ItemOrder;
-			int order2=_listInsFilingCodes[idx].ItemOrder;
-			_listInsFilingCodes[idx-1].ItemOrder=order2;
-			InsFilingCodes.Update(_listInsFilingCodes[idx-1]);
-			_listInsFilingCodes[idx].ItemOrder=order1;
-			InsFilingCodes.Update(_listInsFilingCodes[idx]);
+			InsFilingCodes.Move(_listInsFilingCodes,idx,isUp:true);
 			changed=true;
 			FillGrid();
 			gridMain.SetSelected(idx-1,true);
@@ -159,12 +141,7 @@ namespace OpenPmsDental {
 				MoveRouted(idx,idx+1);
 				return;
 			}
-			int order1=_listInsFilingCodes[idx].ItemOrder;
-			int order2=_listInsFilingCodes[idx+1].ItemOrder;
-			_listInsFilingCodes[idx].ItemOrder=order2;
-			InsFilingCodes.Update(_listInsFilingCodes[idx]);
-			_listInsFilingCodes[idx+1].ItemOrder=order1;
-			InsFilingCodes.Update(_listInsFilingCodes[idx+1]);
+			InsFilingCodes.Move(_listInsFilingCodes,idx,isUp:false);
 			changed=true;
 			FillGrid();
 			gridMain.SetSelected(idx+1,true);

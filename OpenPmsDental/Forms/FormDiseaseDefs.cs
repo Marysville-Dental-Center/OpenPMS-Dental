@@ -47,9 +47,6 @@ namespace OpenPmsDental{
 			SetFilterControlsAndAction(actionFillGrid,
 				(int)TimeSpan.FromSeconds(0.5).TotalMilliseconds,
 				textICD9,textICD10,textDescript,textSnoMed);
-			if(DiseaseDefs.FixItemOrders()) {
-				DataValid.SetInvalid(InvalidType.Diseases);
-			}
 			_listSecurityLogMsgs=new List<string>();
 			if(IsSelectionMode){
 				//Hide and change UI buttons
@@ -79,6 +76,7 @@ namespace OpenPmsDental{
 			if(ListDiseaseDefsSelected==null) {
 				ListDiseaseDefsSelected=new List<DiseaseDef>();
 			}
+			_listDiseaseDefs.Sort(DiseaseDefs.SortItemOrder);//the same each time, also for two with one place
 			_listDiseaseDefsOld=_listDiseaseDefs.Select(x => x.Copy()).ToList();
 			_listDiseaseDefsShowing=new List<DiseaseDef>();//fillGrid takes care of filling this.
 			FillGrid();
@@ -226,7 +224,7 @@ namespace OpenPmsDental{
 				ICD9Code="",
 				Icd10Code="",
 				SnomedCode="",
-				ItemOrder=DiseaseDefs.GetCount()
+				ItemOrder=ListOrder.GetNext(DiseaseDefs.GetDeepCopy().Concat(_listDiseaseDefs).Select(x => x.ItemOrder))
 			};
 			SetNewDefForOtherConvert(diseaseDef);
 			using FormDiseaseDefEdit formDiseaseDefEdit=new FormDiseaseDefEdit(diseaseDef);//also sets ItemOrder correctly if using alphabetical during the insert diseaseDef call.
@@ -490,6 +488,7 @@ namespace OpenPmsDental{
 				DiseaseDefs.Sync(_listDiseaseDefs,_listDiseaseDefsOld);//Update if anything has changed, even in selection mode.
 				//old securitylog pattern pasted from FormDiseaseDefEdit
 				_listSecurityLogMsgs.FindAll(x => !string.IsNullOrEmpty(x)).ForEach(x => SecurityLogs.MakeLogEntry(EnumPermType.ProblemDefEdit,0,x));
+				DiseaseDefs.RefreshCache();//else the places from before this save are written over it
 				DiseaseDefs.FixItemOrders();
 				DataValid.SetInvalid(InvalidType.Diseases);//refreshes cache
 			}

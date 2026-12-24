@@ -42,10 +42,6 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			for(int i=0;i<_listOrthoRxs.Count;i++){
-				if(_listOrthoRxs[i].ItemOrder!=i && !OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()){//MA-ROUTE-CHART: through the API, Up and Down save the whole order
-					_listOrthoRxs[i].ItemOrder=i;
-					OrthoRxs.Update(_listOrthoRxs[i]);//fixes any item order bugs
-				}
 				OrthoHardwareSpec orthoHardwareSpec=listOrthoHardwareSpecs.Find(x=>x.OrthoHardwareSpecNum==_listOrthoRxs[i].OrthoHardwareSpecNum);
 				GridRow row=new GridRow();
 				row.Cells.Add(orthoHardwareSpec.Description);
@@ -79,20 +75,20 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isChanged=true;
-			FillGrid(formOrthoRxEdit.OrthoRxCur.ItemOrder);
+			FillGrid(e.Row);
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
 			using FormOrthoRxEdit formOrthoRxEdit=new FormOrthoRxEdit();
 			formOrthoRxEdit.OrthoRxCur=new OrthoRx();
 			formOrthoRxEdit.OrthoRxCur.IsNew=true;
-			formOrthoRxEdit.OrthoRxCur.ItemOrder=_listOrthoRxs.Count;
+			formOrthoRxEdit.OrthoRxCur.ItemOrder=ListOrder.GetNext(_listOrthoRxs.ConvertAll(x => x.ItemOrder));
 			formOrthoRxEdit.ShowDialog();
 			if(formOrthoRxEdit.DialogResult!=DialogResult.OK){
 				return;
 			}
 			_isChanged=true;
-			FillGrid(formOrthoRxEdit.OrthoRxCur.ItemOrder);
+			FillGrid(_listOrthoRxs.Count);//the new one, last
 		}
 
 		///<summary>MA-ROUTE-CHART: Up and Down through the OpenPMS API: the order of the whole list in one save.</summary>
@@ -118,14 +114,9 @@ namespace OpenPmsDental {
 				MoveRouted(idx,idx-1);
 				return;
 			}
-			OrthoRx orthoRxSelected=_listOrthoRxs[idx];
-			orthoRxSelected.ItemOrder--;
-			OrthoRxs.Update(orthoRxSelected);
-			OrthoRx orthoRxHardwareSpecAbove=_listOrthoRxs[idx-1];
-			orthoRxHardwareSpecAbove.ItemOrder++;
-			OrthoRxs.Update(orthoRxHardwareSpecAbove);
+			OrthoRxs.Move(_listOrthoRxs,idx,isUp:true);
 			_isChanged=true;
-			FillGrid(orthoRxSelected.ItemOrder);
+			FillGrid(idx-1);
 		}
 
 		
@@ -142,14 +133,9 @@ namespace OpenPmsDental {
 				MoveRouted(idx,idx+1);
 				return;
 			}
-			OrthoRx orthoRxSelected=_listOrthoRxs[idx];
-			orthoRxSelected.ItemOrder++;
-			OrthoRxs.Update(orthoRxSelected);
-			OrthoRx orthoRxBelow=_listOrthoRxs[idx+1];
-			orthoRxBelow.ItemOrder--;
-			OrthoRxs.Update(orthoRxBelow);
+			OrthoRxs.Move(_listOrthoRxs,idx,isUp:false);
 			_isChanged=true;
-			FillGrid(orthoRxSelected.ItemOrder);
+			FillGrid(idx+1);
 		}
 
 		private void FormOrthoHardwareSpecs_FormClosing(object sender,FormClosingEventArgs e) {

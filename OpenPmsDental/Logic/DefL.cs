@@ -682,15 +682,7 @@ namespace OpenPmsDental {
 			}
 			Def defSelected=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()].Tag;
 			Def defAbove=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()-1].Tag;
-			if(!SetupListCalls.IsDirect()) {
-				return SwapOrder(gridDefs,defAbove,defSelected);
-			}
-			int indexDefSelectedItemOrder=defSelected.ItemOrder;
-			defSelected.ItemOrder=defAbove.ItemOrder;
-			defAbove.ItemOrder=indexDefSelectedItemOrder;
-			DefL.Update(defSelected);
-			DefL.Update(defAbove);
-			return true;
+			return SwapOrder(gridDefs,defAbove,defSelected);
 		}
 
 		public static bool DownClick(GridOD gridDefs) {
@@ -703,19 +695,11 @@ namespace OpenPmsDental {
 			}
 			Def defSelected=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()].Tag;
 			Def defBelow=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()+1].Tag;
-			if(!SetupListCalls.IsDirect()) {
-				return SwapOrder(gridDefs,defSelected,defBelow);
-			}
-			int indexDefSelectedItemOrder=defSelected.ItemOrder;
-			defSelected.ItemOrder=defBelow.ItemOrder;
-			defBelow.ItemOrder=indexDefSelectedItemOrder;
-			DefL.Update(defSelected);
-			DefL.Update(defBelow);
-			return true;
+			return SwapOrder(gridDefs,defSelected,defBelow);
 		}
 
-		///<summary>MA-ROUTE-1: Up and Down through the OpenPMS API, which takes the whole category in order. defFirst, defSecond: two rows of the grid, one below the
-		///other, that trade places. The grid leaves out a definition the program keeps for itself; it stays where it is.</summary>
+		///<summary>Up and Down: the whole category gets its new order, with a line in the Audit Trail for each definition that moves. defFirst, defSecond: two rows of the
+		///grid, one below the other, that trade places. The grid leaves out a definition the program keeps for itself; it stays where it is.</summary>
 		private static bool SwapOrder(GridOD gridDefs,Def defFirst,Def defSecond) {
 			List<Def> listDefs=gridDefs.ListGridRows.Select(x => (Def)x.Tag).ToList();
 			List<Def> listDefsCached=Defs.GetDefsForCategory(defFirst.Category);
@@ -726,7 +710,14 @@ namespace OpenPmsDental {
 			}
 			listDefs[listDefs.IndexOf(defFirst)]=defSecond;
 			listDefs[listDefs.LastIndexOf(defSecond)]=defFirst;
-			return SetupSaveL.TrySave(() => Defs.SetOrder(defFirst.Category,listDefs));
+			if(!SetupListCalls.IsDirect()) {//MA-ROUTE-1
+				return SetupSaveL.TrySave(() => Defs.SetOrder(defFirst.Category,listDefs));
+			}
+			ListOrder.Number(listDefs,x => x.ItemOrder,(def,place) => {
+				def.ItemOrder=place;
+				DefL.Update(def);
+			});
+			return true;
 		}
 
 		///<summary>Also handles a security log entry.</summary>

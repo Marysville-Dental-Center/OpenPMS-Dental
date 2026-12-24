@@ -279,7 +279,7 @@ close.
 |---|---|---|---|
 | `covcat` | Edit Insurance Category Save; Up, Down (two rows, numbered by their place in the list); Reset | percent 0 to 100, blank is -1; no name check; **never deleted** (`CovCats.Delete` has no caller) | InsCats on close, not after Reset alone (bug 20) |
 | `covspan` | Edit Span Save, Delete; Reset | `Codes not allowed to be blank.`; `From Code must be less than To Code.  Remember that the comparison is alphabetical, not numeric.  For instance, 100 would come before 2, but after 02.` (equal codes are allowed) | InsCats |
-| `insfilingcode` | Save; Up, Down; renumbered when the list **opens**; `GetOrInsertForEclaimCode` (834 reader: `MedicarePartA` `MA`, `MedicarePartB` `MB`) | delete refused on `insplan.FilingCode`: `Already in use by insplans.`; then its subtypes deleted | InsFilingCodes on close |
+| `insfilingcode` | Save; Up, Down, which number the list (until 2026-12-23 opening it did); `GetOrInsertForEclaimCode` (834 reader: `MedicarePartA` `MA`, `MedicarePartB` `MB`) | delete refused on `insplan.FilingCode`: `Already in use by insplans.`; then its subtypes deleted | InsFilingCodes on close |
 | `insfilingcodesubtype` | add, edit, delete, at once from the code's window (a new code is saved first) | `Please enter a description.`; delete refused on `insplan.FilingCodeSubtype`: `Already in use by insplans.` | same |
 | `electid` | Edit Electronic ID Save; `UpsertFromDentalXChange`, `UpsertFromEDS` (payer lists read from a clearinghouse); `OpenPmsApiPayerList.SaveMedicaid` (Edit Payer) | `Payer ID cannot be blank.`, `Carrier name cannot be blank.`; EDS rows with ID `NULL` skipped; never deleted | ElectIDs from the lists and Medicaid; none from the edit window (bug 20) |
 | `insbluebookrule` | S24 | the fixed rows only; never added or deleted | none (read each time) |
@@ -783,7 +783,7 @@ until every area has moved the API also writes the signal, **including** where t
 ### 7.4 Writes on a timer, at start-up or while reading; SQL and rows outside the classes
 
 - At start-up: Trojan (MOD/FormOpenDental.cs:758). Hourly: the Canadian list (MOD/FormOpenDentalThreads.cs:160). While reading: the subscriber repair (15 places), the discount
-  plan's automatic drop, the fee schedule and filing code renumbering, the verification clean-up. With the API away these reads must not fail: the repair and the clean-up are
+  plan's automatic drop, the fee schedule renumbering, the verification clean-up. With the API away these reads must not fail: the repair and the clean-up are
   skipped and logged.
 - SQL or rows outside the tables' classes: `Employers.cs:300`, `Defs.cs:614`, `Patients.cs:3389`, `CodeGroupResets.cs:218`, `ProcedureCodes.cs:835`, `DatabaseMaintenances*.cs`,
   `OpenPmsDentalBusiness/Misc/TrojanQueries.cs:105-128`, `WpfControlsOD/Bridges/Trojan.cs`, `OpenPmsDental/Logic/EtransL.cs`, `ControlFamily.cs`, `FormSheetImport.cs`,

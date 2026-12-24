@@ -1455,20 +1455,13 @@ namespace OpenPmsDentalBusiness {
 			return log;
 		}
 
-		///<summary>MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, section 8): the OpenPMS API is the one writer of the setup lists, and its checks prevent new cases:
-		///the check still counts the old ones, the fix changes nothing and says so.</summary>
-		private static string GetSetupListNotFixedLine(string what) {
-			Meth.NoCheckMiddleTierRole();
-			return Lans.g("FormDatabaseMaintenance",what)+": "+Lans.g("FormDatabaseMaintenance","not fixed here, since the OpenPMS API keeps this list")+"\r\n";
-		}
-
 		[DbmMethodAttr(IsReplicationUnsafe=true)]
 		public static string AutomationTriggersWithNoSheetDefs(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
 			if(dbmMode==DbmMode.Fix && !Api.SetupLists.SetupListCalls.IsDirect()) {
-				return GetSetupListNotFixedLine("Automation triggers with no sheet defs");
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(AutomationTriggersWithNoSheetDefs),verbose);
 			}
 			string log="";
 			string command;
@@ -4052,7 +4045,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
 			if(dbmMode==DbmMode.Fix && !Api.SetupLists.SetupListCalls.IsDirect()) {
-				return GetSetupListNotFixedLine("ComputerPref duplicate computer name entries");
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(ComputerPrefDuplicates),verbose);
 			}
 			//Min may not be the oldest when using random primary keys, but we have to pick one.
 			string command="SELECT MIN(ComputerPrefNum) ComputerPrefNum, ComputerName "
@@ -9946,7 +9939,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
 			if(dbmMode==DbmMode.Fix && !Api.SetupLists.SetupListCalls.IsDirect()) {
-				return GetSetupListNotFixedLine("Quick Paste Notes with an invalid category num");
+				return Api.SetupLists.ProgramSettingsSave.FixByCheck(nameof(QuickPasteNoteWithInvalidCatNum),verbose);
 			}
 			string command=@"SELECT COUNT(*) FROM quickpastenote WHERE QuickPasteCatNum=0";
 			int numFound=PIn.Int(Db.GetCount(command));

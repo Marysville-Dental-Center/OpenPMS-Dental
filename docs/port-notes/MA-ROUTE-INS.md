@@ -47,7 +47,7 @@ The code is in `OpenPmsDentalBusiness/Api/InsuranceSetup` and, for the windows, 
 
 - **Writers without a routed save** throw when they are called while the area is on (`InsuranceCalls.CheckDirect`): `InsPlans.Insert` and `Update`, `InsSubs.Insert` and `Update`, `PatPlans.Insert`, every `Benefits` writer, `Patients.SetHasIns`
   and the parts of the tools among them. A save that was missed fails instead of being split.
-- **Reads that wrote** never fail because the API is away: the repair of a subscription, the clean-up of old verifications, the numbering of the filing codes and the automatic drop of a discount plan are logged and tried again at the next read.
+- **Reads that wrote** never fail because the API is away: the repair of a subscription, the clean-up of old verifications and the automatic drop of a discount plan are logged and tried again at the next read.
 - **A clearinghouse's password** goes with a save only when it was changed, and is never in a log, a message or an answer. The window shows it as before: it reads the database.
 - **Questions of the program** go to the API as answers; one the API asks besides is shown in its words, and No saves nothing.
 - The 21 tables and the 6 operations first written by hand are generated since MA-ROUTE-ROWS-2 (`tools/api-client/rows.txt`, `operations.txt`). Compared column by column and operation by operation the tables were the same.

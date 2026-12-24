@@ -45,11 +45,18 @@ namespace OpenPmsDentalBusiness.Qbo {
 		}
 
 		public void WriteRefreshTokenExpiresUtc(DateTime utc) {
+			if(Api.SetupLists.SetupListsApi.IsOn()) {//with the token it belongs to: a user without Setup saves it too
+				string refreshToken=ReadCurrent();
+				Api.SetupLists.ProgramLinkSave.RotateSecret(_programNum,QboSettings.PropRefreshToken,refreshToken,refreshToken,utc);//false: another computer has a newer one
+				return;
+			}
 			VendorCredentials.WriteSetting(_programNum,QboSettings.PropRefreshTokenExpires,0,QboSettings.FormatUtc(utc));
 		}
 
 		public void SignalChanged() {
-			Signalods.SetInvalid(InvalidType.Programs);
+			if(!Api.SetupLists.SetupListsApi.IsOn()) {//else the API told the other computers
+				Signalods.SetInvalid(InvalidType.Programs);
+			}
 			Cache.Refresh(InvalidType.Programs);
 		}
 	}

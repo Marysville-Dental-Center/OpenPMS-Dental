@@ -1,4 +1,4 @@
-// Setup lists, part 2, bug 25 of section 9 (docs/specs/api-setup-lists-2.md): showing a list that keeps its rows' places writes nothing, for whoever looks, and a move
+// Setup lists, part 2, bug 25 of section 9 (docs/specs/api-setup-lists-2.md), and the same in lists of other areas: showing a list that keeps its rows' places writes nothing, for whoever looks, and a move
 // numbers the whole list. The windows are driven (WindowRig) on this run's scratch database, whose places have a hole and one place twice. Synthetic rows only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -8,6 +8,7 @@ using System.Data;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using UnitTestsCore;
 
 namespace BPROCTests {
 	[TestClass]
@@ -118,6 +119,147 @@ namespace BPROCTests {
 			StringAssert.DoesNotMatch(Method("Forms/FormCertificationSetup.cs","private void FillGrid(){","private void listBoxCategories_"),new System.Text.RegularExpressions.Regex("SetOrder"));
 			StringAssert.DoesNotMatch(Method("Main Modules/ControlChart.cs","private void FillChartViewsGrid(","gridChartViews.EndUpdate()"),new System.Text.RegularExpressions.Regex(@"ItemOrder=|ChartViews\.Update\(|SyncChartViewItemOrders"));
 		}
+
+		#region Lists of other areas
+		///<summary>Opens the window and closes it, and the table is as it was; then opens it again, selects the row at index and clicks the button.</summary>
+		private static void ShowThenMove(string table,string load,Func<OpenPmsDental.FormODBase> funcMake,Action<OpenPmsDental.FormODBase> actionSelect,string button,string close="") {
+			void Open(OpenPmsDental.FormODBase formODBase) {
+				WindowRig.Call(formODBase,load);
+			}
+			void Close(OpenPmsDental.FormODBase formODBase) {
+				if(close!="") {
+					System.Reflection.MethodInfo methodInfo=formODBase.GetType().GetMethod(close,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+					methodInfo.Invoke(formODBase,new object?[] { null,new System.Windows.Forms.FormClosingEventArgs(System.Windows.Forms.CloseReason.UserClosing,false) });
+				}
+			}
+			AssertShowsOnly(table,funcMake,x => {
+				Open(x);
+				Close(x);
+			});
+			WindowRig.Run(() => {
+				using OpenPmsDental.FormODBase formODBase=funcMake();
+				Assert.AreNotEqual(IntPtr.Zero,formODBase.Handle);
+				Open(formODBase);
+				actionSelect(formODBase);
+				WindowRig.Call(formODBase,button);
+			});
+		}
+
+		private static Action<OpenPmsDental.FormODBase> SelectInGrid(int index,string grid="gridMain") {
+			return x => {
+				dynamic gridOD=WindowRig.Get<object>(x,grid);
+				gridOD.SetSelected(index,true);
+			};
+		}
+
+		private static string ReadOrder(string table,string description,string where="") {
+			return Read("SELECT "+description+",ItemOrder FROM "+table+" "+where+" ORDER BY ItemOrder");
+		}
+
+		///<summary>api-appointments.md.</summary>
+		[TestMethod]
+		public void AppointmentViews_ShownWithHoles_NothingIsWritten_AMoveNumbersThem() {
+			DataCore.NonQ("DELETE FROM apptview");
+			foreach((string name,int place) in new[] { ("A",0),("B",4),("C",4),("D",9) }) {
+				ApptViews.Insert(new ApptView { Description=name,ItemOrder=place,RowsPerIncr=1 });
+			}
+			ApptViews.RefreshCache();
+			ShowThenMove("apptview","FormApptViews_Load",() => new OpenPmsDental.FormApptViews(),x => {
+				dynamic listViews=WindowRig.Get<object>(x,"listViews");
+				listViews.SelectedIndex=3;
+			},"butUp_Click");
+			string order=ReadOrder("apptview","Description");
+			StringAssert.StartsWith(order,"A,0|");
+			StringAssert.Contains(order,"|D,2|");
+			StringAssert.EndsWith(order,",3");
+		}
+
+		///<summary>api-insurance-setup.md.</summary>
+		[TestMethod]
+		public void FilingCodes_ShownWithHoles_NothingIsWritten_AMoveNumbersThem() {
+			DataCore.NonQ("DELETE FROM insfilingcode");
+			foreach((string name,int place) in new[] { ("A",0),("B",4),("C",9) }) {
+				OpenPmsDentalBusiness.Crud.InsFilingCodeCrud.Insert(new InsFilingCode { Descript=name,EclaimCode="CI",ItemOrder=place });
+			}
+			InsFilingCodes.RefreshCache();
+			ShowThenMove("insfilingcode","FormInsFilingCodes_Load",() => new OpenPmsDental.FormInsFilingCodes(),SelectInGrid(0),"butDown_Click");
+			Assert.AreEqual("B,0|A,1|C,2",ReadOrder("insfilingcode","Descript"));
+		}
+
+		[TestMethod]
+		public void Supplies_ShownWithEqualPlaces_NothingIsWritten_AMoveNumbersTheCategory_HiddenOnesToo() {
+			DataCore.NonQ("DELETE FROM supply");
+			long category=DefT.CreateDefinition(DefCat.SupplyCats,"Synthetic supplies").DefNum;
+			Defs.RefreshCache();
+			foreach((string name,int place,bool isHidden) in new[] { ("A",0,false),("B",3,false),("H",3,true),("C",3,false),("D",8,false) }) {
+				Supplies.Insert(new Supply { Descript=name,Category=category,ItemOrder=place,IsHidden=isHidden,CatalogNumber="",BarCodeOrID="" });
+			}
+			ShowThenMove("supply","FormSupplies_Load",() => new OpenPmsDental.FormSupplies(),SelectInGrid(2),"butUp_Click");//C, above B
+			Assert.AreEqual("A,0|H,1|C,2|B,3|D,4",ReadOrder("supply","Descript"));
+			ShowThenMove("supply","FormSupplies_Load",() => new OpenPmsDental.FormSupplies(),SelectInGrid(0),"butDown_Click");//A, below C
+			Assert.AreEqual("C,0|A,1|H,2|B,3|D,4",ReadOrder("supply","Descript"));
+			Supply supplyNew=new Supply { Descript="N",Category=category,ItemOrder=3,CatalogNumber="",BarCodeOrID="" };
+			Supplies.Insert(supplyNew);
+			Supplies.PlaceNew(supplyNew,PIn.Long(Read("SELECT SupplyNum FROM supply WHERE Descript='B'")));
+			Assert.AreEqual("C,0|A,1|H,2|N,3|B,4|D,5",ReadOrder("supply","Descript"));
+		}
+
+		///<summary>api-setup-lists-1.md: closing Definitions wrote, and logged, every definition whose category has a hole.</summary>
+		[TestMethod]
+		public void Definitions_OpenedAndClosed_NothingIsWrittenOrLogged_AMoveNumbersTheCategory() {
+			DataCore.NonQ("DELETE FROM definition WHERE Category="+(int)DefCat.ContactCategories);
+			foreach((string name,int place) in new[] { ("A",0),("B",4),("C",9) }) {
+				Defs.Insert(new Def { Category=DefCat.ContactCategories,ItemName=name,ItemOrder=place,ItemValue="" });
+			}
+			Defs.RefreshCache();
+			string countLines=Read("SELECT COUNT(*) FROM securitylog");
+			ShowThenMove("definition","FormDefinitions_Load",() => new OpenPmsDental.FormDefinitions(DefCat.ContactCategories),x => {
+				Assert.AreEqual(countLines,Read("SELECT COUNT(*) FROM securitylog"));
+				SelectInGrid(2,"gridDefs")(x);
+			},"butUp_Click","FormDefinitions_Closing");
+			Assert.AreEqual("A,0|C,1|B,2",ReadOrder("definition","ItemName","WHERE Category="+(int)DefCat.ContactCategories));
+			Assert.AreEqual((PIn.Int(countLines)+2).ToString(),Read("SELECT COUNT(*) FROM securitylog"),"A line for each that moved.");
+		}
+
+		///<summary>api-chart-clinical.md, 51.</summary>
+		[TestMethod]
+		public void OrthodonticHardwareAndPrescriptions_ShownWithHoles_NothingIsWritten_AMoveNumbersThem() {
+			DataCore.NonQ("DELETE FROM orthohardwarespec");
+			DataCore.NonQ("DELETE FROM orthorx");
+			foreach((string name,int place) in new[] { ("A",0),("B",4),("C",9) }) {
+				long orthoHardwareSpecNum=OrthoHardwareSpecs.Insert(new OrthoHardwareSpec { Description=name,ItemOrder=place });
+				OrthoRxs.Insert(new OrthoRx { Description=name,ItemOrder=place,OrthoHardwareSpecNum=orthoHardwareSpecNum,ToothRange="8" });
+			}
+			OrthoHardwareSpecs.RefreshCache();
+			OrthoRxs.RefreshCache();
+			ShowThenMove("orthohardwarespec","FormOrthoHardwareSpecs_Load",() => new OpenPmsDental.FormOrthoHardwareSpecs(),SelectInGrid(2),"butUp_Click");
+			Assert.AreEqual("A,0|C,1|B,2",ReadOrder("orthohardwarespec","Description"));
+			ShowThenMove("orthorx","FormOrthoRxSetup_Load",() => new OpenPmsDental.FormOrthoRxSetup(),SelectInGrid(0),"butDown_Click");
+			Assert.AreEqual("B,0|A,1|C,2",ReadOrder("orthorx","Description"));
+		}
+
+		///<summary>api-chart-clinical.md, 51: also from a chart, by a user who may not change the list.</summary>
+		[TestMethod]
+		public void Problems_ShownWithHoles_NothingIsWritten_AMoveNumbersThem() {
+			DataCore.NonQ("DELETE FROM diseasedef");
+			foreach((string name,int place) in new[] { ("A",0),("B",4),("C",4),("D",9) }) {
+				DiseaseDefs.Insert(new DiseaseDef { DiseaseName=name,ICD9Code="",Icd10Code="",SnomedCode="",ItemOrder=place });
+			}
+			DiseaseDefs.RefreshCache();
+			AssertShowsOnly("diseasedef",() => new OpenPmsDental.FormDiseaseDefs { IsSelectionMode=true },x => WindowRig.Call(x,"FormDiseaseDefs_Load"));
+			AssertShowsOnly("diseasedef",() => new OpenPmsDental.FormDiseaseDefs(),x => WindowRig.Call(x,"FormDiseaseDefs_Load"));
+			WindowRig.Run(() => {
+				using OpenPmsDental.FormDiseaseDefs formDiseaseDefs=new OpenPmsDental.FormDiseaseDefs();
+				Assert.AreNotEqual(IntPtr.Zero,formDiseaseDefs.Handle);
+				WindowRig.Call(formDiseaseDefs,"FormDiseaseDefs_Load");
+				SelectInGrid(3)(formDiseaseDefs);
+				WindowRig.Call(formDiseaseDefs,"butUp_Click");
+				formDiseaseDefs.GetType().GetMethod("FormDiseaseDefs_FormClosing",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+					.Invoke(formDiseaseDefs,new object?[] { null,new System.Windows.Forms.FormClosingEventArgs(System.Windows.Forms.CloseReason.UserClosing,false) });
+			});
+			Assert.AreEqual("A,0|B,1|D,2|C,3",ReadOrder("diseasedef","DiseaseName"));
+		}
+		#endregion Lists of other areas
 
 		[TestMethod]
 		public void ANewRow_GoesLast_WhateverHolesThereAre() {

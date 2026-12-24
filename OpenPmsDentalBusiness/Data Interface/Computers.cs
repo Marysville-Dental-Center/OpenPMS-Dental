@@ -216,15 +216,14 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
-		///<summary>MA-ROUTE-1: the heartbeat through the OpenPMS API, which adds a new computer; its settings that wait go with it. Throws ApiException when nobody
-		///is signed in or the API is away: the next one comes in three minutes.</summary>
+		///<summary>MA-ROUTE-1: the heartbeat through the OpenPMS API, which adds a new computer; it needs nobody signed in. This computer's
+		///settings that wait go after it. Throws ApiException when the API is away: the next one comes in three minutes.</summary>
 		private static void RecordHeartBeat(string computerName) {
 			Meth.NoCheckMiddleTierRole();
-			if(!Api.SetupLists.SetupListCalls.IsRouted()) {
-				return;
-			}
 			Api.SetupLists.ApiWorkstations.RecordHeartbeat(computerName,Environment.MachineName);
-			ComputerPrefs.RetrySaves();
+			if(Security.CurUser!=null) {
+				ComputerPrefs.RetrySaves();
+			}
 			if(!_computerCache.ListIsNull() && !_computerCache.GetExists(x => x.CompName.ToLower()==computerName.ToLower())) {
 				RefreshCache();//it was new
 				Printers.RefreshCache();
@@ -236,7 +235,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),computerName);
 				return;
 			}
-			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+			if(!Api.SetupLists.SetupListCalls.IsDirect()) {
 				Api.SetupLists.ApiWorkstations.RecordHeartbeat(computerName,Environment.MachineName,isStopping:true);
 				return;
 			}

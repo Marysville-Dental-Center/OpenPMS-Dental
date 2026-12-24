@@ -40,6 +40,16 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		#region Update
+		///<summary>Up or Down in the setup list of a clinic's views: the row at index trades places with its neighbour, and the whole list gets the places it is shown in. Written to the
+		///practice database; through the OpenPMS API the window sends the order.</summary>
+		public static void Move(List<ApptView> listApptViews,int index,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			ListOrder.Number(ListOrder.GetMoved(listApptViews,index,isUp),x => x.ItemOrder,(apptView,place) => {
+				apptView.ItemOrder=place;
+				Update(apptView);
+			});
+		}
+
 		///<summary></summary>
 		public static void Update(ApptView apptView){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

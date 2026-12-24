@@ -426,11 +426,13 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				Body=new CopyProgramPropertiesToClinicsRequest { ClinicNums=listClinicNums } }).Value!.Changed.Count>0;
 		}
 
-		///<summary>rotateProgramLinkSecret: a refresh token its vendor replaced. False when another computer was first.</summary>
-		internal static bool RotateSecret(long programNum,string desc,string valueOld,string valueNew) {
+		///<summary>rotateProgramLinkSecret: a refresh token its vendor replaced; expiresUtc: until when it is good, which any user's call stores with it (the same token as
+		///valueOld and valueNew: that alone). False when another computer was first.</summary>
+		public static bool RotateSecret(long programNum,string desc,string valueOld,string valueNew,DateTime? expiresUtc=null) {
 			try {
 				SetupListsApi.GetSession().Send<ApiEmpty>(new ApiCall(ApiOperations.RotateProgramLinkSecret) { PathValues=SetupListsApi.PathOf(_apiWhole,programNum),
-					Body=new RotateProgramLinkSecretRequest { PropertyDesc=desc,ValueOld=valueOld,ValueNew=valueNew } });
+					Body=new RotateProgramLinkSecretRequest { PropertyDesc=desc,ValueOld=valueOld,ValueNew=valueNew,
+						RefreshTokenExpires=expiresUtc==null ? (DateTimeOffset?)null : new DateTimeOffset(DateTime.SpecifyKind(expiresUtc.Value,DateTimeKind.Utc)) } });
 				return true;
 			}
 			catch(ApiException ex) when(ex.Status==409) {

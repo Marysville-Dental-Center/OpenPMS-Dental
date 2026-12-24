@@ -165,10 +165,12 @@ namespace OpenPmsApi.Tests {
 			B.Defs.SetOrder(B.DefCat.BillingTypes,listDefs);
 			Assert.AreEqual("{\"Category\":\"BillingTypes\",\"DefNums\":[6,5]}",_kit.GetBody().ToJsonString());
 			CollectionAssert.AreEqual(new[] { 0,1 },listDefs.Select(x => x.ItemOrder).ToList());
+			B.Defs.SetOrder(B.DefCat.BillingTypes,listDefs,isEachLogged:true);//Alphabetize: a line for every one
+			Assert.IsTrue((bool)_kit.GetBody()["LogEach"]!);
 			B.Defs.MergeBillingTypes(5,6);
 			Assert.AreEqual("{\"DefNumFrom\":5,\"DefNumInto\":6}",_kit.GetBody().ToJsonString());
 			Assert.IsFalse(B.Defs.MergeImageCats(7,8,x => true),"The folders shown for claims are done too.");
-			AssertRequests("POST /definitions/SetOrder","POST /definitions/Merge","POST /definitions/Merge");
+			AssertRequests("POST /definitions/SetOrder","POST /definitions/SetOrder","POST /definitions/Merge","POST /definitions/Merge");
 		}
 
 		[TestMethod]
@@ -197,6 +199,7 @@ namespace OpenPmsApi.Tests {
 			B.Computers.ClearHeartBeat(COMPUTER);
 			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"Stopping\":true}",_kit.GetBody().ToJsonString());
 			Assert.IsTrue(_kit.Server.GetRequests().All(x => x.GetHeader("Openpms-Background")=="true"),"None is the user's activity.");
+			Assert.IsTrue(_kit.Server.GetRequests().All(x => x.GetHeader("Authorization")==""),"The computer's certificate alone: also at the log-on window.");
 		}
 
 		[TestMethod]

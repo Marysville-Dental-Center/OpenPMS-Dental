@@ -134,6 +134,16 @@ namespace OpenPmsDentalBusiness{
 			}
 			return Crud.OrthoRxCrud.Insert(orthoRx);
 		}
+		///<summary>Up or Down in the setup list: the row at index trades places with its neighbour, and the whole list gets the places it is shown in. Written to the
+		///practice database; through the OpenPMS API the window sends the order.</summary>
+		public static void Move(List<OrthoRx> listOrthoRxs,int index,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			ListOrder.Number(ListOrder.GetMoved(listOrthoRxs,index,isUp),x => x.ItemOrder,(orthoRx,place) => {
+				orthoRx.ItemOrder=place;
+				Update(orthoRx);
+			});
+		}
+
 		///<summary></summary>
 		public static void Update(OrthoRx orthoRx){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){

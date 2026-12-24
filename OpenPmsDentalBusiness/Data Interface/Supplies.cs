@@ -33,7 +33,7 @@ namespace OpenPmsDentalBusiness{
 			if(listCategories!=null && listCategories.Count>0){
 				command+="AND supply.Category IN ("+String.Join(",",listCategories.ConvertAll(x=>x.ToString()))+") ";
 			}
-			command+="ORDER BY definition.ItemOrder,supply.ItemOrder";
+			command+="ORDER BY definition.ItemOrder,supply.Category,supply.ItemOrder,supply.SupplyNum";//two with one place: the same each time
 			return Crud.SupplyCrud.SelectMany(command);
 		}
 
@@ -133,33 +133,42 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
-		///<summary>Uses single query to subtract a count, typically 1, from each supply in the list.</summary>
-		public static void OrderSubtract(List<long> listSupplyNums,int countMove){
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSupplyNums,countMove);
-				return;
+		///<summary>Up or Down: the supplies, next to each other in the list, trade places with supplyOther, the one shown above or below them. The whole category gets its
+		///places, hidden supplies too, whose order among the others stays.</summary>
+		public static void MoveGroup(List<Supply> listSupplies,Supply supplyOther,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			List<Supply> listSuppliesCat=GetList(null,true,"",new List<long> { supplyOther.Category });
+			Supply supply=listSuppliesCat.Find(x => x.SupplyNum==supplyOther.SupplyNum);
+			if(supply==null) {
+				return;//deleted meanwhile
 			}
-			if(listSupplyNums.Count==0){
-				return;
-			}
-			string command="UPDATE supply SET ItemOrder=(ItemOrder-"+countMove.ToString()+") WHERE SupplyNum IN("
-				+String.Join(",",listSupplyNums.ConvertAll(x=>x.ToString()))+")";
-			Db.NonQ(command);
-
+			listSuppliesCat.Remove(supply);
+			List<long> listSupplyNums=listSupplies.ConvertAll(x => x.SupplyNum);
+			int index=isUp ? listSuppliesCat.FindLastIndex(x => listSupplyNums.Contains(x.SupplyNum))+1 : listSuppliesCat.FindIndex(x => listSupplyNums.Contains(x.SupplyNum));
+			listSuppliesCat.Insert(Math.Max(index,0),supply);
+			SetOrder(listSuppliesCat);
 		}
 
-		///<summary>Uses single query to add a count, typically 1, to each supply in the list.</summary>
-		public static void OrderAdd(List<long> listSupplyNums,int countMove){
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSupplyNums,countMove);
+		///<summary>The place of a supply that was just added: before supplyNumBefore, where that one is in its category, else the one it was stored with.</summary>
+		public static void PlaceNew(Supply supplyNew,long supplyNumBefore) {
+			Meth.NoCheckMiddleTierRole();
+			List<Supply> listSuppliesCat=GetList(null,true,"",new List<long> { supplyNew.Category });
+			Supply supply=listSuppliesCat.Find(x => x.SupplyNum==supplyNew.SupplyNum);
+			if(supply==null || !listSuppliesCat.Exists(x => x.SupplyNum==supplyNumBefore)) {
+				OrderAddOneGreater(supplyNew.ItemOrder,supplyNew.Category,supplyNew.SupplyNum);
 				return;
 			}
-			if(listSupplyNums.Count==0){
-				return;
-			}
-			string command="UPDATE supply SET ItemOrder=(ItemOrder+"+countMove.ToString()+") WHERE SupplyNum IN("
-				+String.Join(",",listSupplyNums.ConvertAll(x=>x.ToString()))+")";
-			Db.NonQ(command);
+			listSuppliesCat.Remove(supply);
+			listSuppliesCat.Insert(listSuppliesCat.FindIndex(x => x.SupplyNum==supplyNumBefore),supply);
+			SetOrder(listSuppliesCat);
+		}
+
+		private static void SetOrder(List<Supply> listSuppliesCat) {
+			Meth.NoCheckMiddleTierRole();
+			ListOrder.Number(listSuppliesCat,x => x.ItemOrder,(supply,place) => {
+				supply.ItemOrder=place;
+				Update(supply);
+			});
 		}
 
 		///<summary>Uses single query to add one to each supply.ItemOrder that has an itemOrder >= than specified.</summary>

@@ -774,7 +774,8 @@ do what the entry says) or **Not a bug** (owner, 2026-12-22: "avoid fixing bugs 
     program ends first, they work with the old list. **Fixed in the API**, which signals each save. The direct path stays as it is until the area is switched on: every one of those windows would change.
 25. **Showing a list wrote rows, whoever looked**: mounts, procedure buttons, patient and appointment fields, certifications and the Chart's views saved their places again when they had a hole or one place twice, and the
     Chart's NewCrop check stored a disabled `providererx` row. **Fixed**: showing writes nothing; a move numbers the whole list (`ListOrder`), a new row goes last, and eRx Setup, which lists every provider itself, stores
-    the row it enables. The same is still so in lists of other areas (appointment views, insurance filing codes, orthodontic hardware and prescriptions, problems, supplies) and at the close of Definitions.
+    the row it enables. The same was so in lists of other areas, and is **fixed** there in the same way: appointment views, insurance filing codes (through the API too), orthodontic hardware and prescriptions
+    and problems ([api-chart-clinical.md](api-chart-clinical.md), 51), supplies; and closing Definitions wrote, and logged, each one whose category had a hole.
 
 All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16's signal, 17, 24) are in the program; the API reproduces the program as it is now and adds those.
 

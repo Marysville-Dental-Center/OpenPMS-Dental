@@ -244,7 +244,8 @@ comma lists.
 
 **Order.** Up and Down swap two rows' `ItemOrder` and update both: two log lines. Alphabetize asks "Alphabetizing does not have an 'undo' button.  Continue?" and rewrites the
 whole category by name, a log line for every row. **Closing** Setup > Definitions (FormDefinitions.cs:135), and leaving the Setup Wizard's Definitions page
-(`UserControlSetupWizDefinitions.cs:139`), renumbers every category 0 to n-1, hidden rows included: one update and one log line for each row that moves. Signal Defs 14.
+(`UserControlSetupWizDefinitions.cs:139`), renumbered every category 0 to n-1, hidden rows included: one update and one log line for each row that moved. Since 2026-12-23 closing writes nothing, and Up and
+Down number the category (part 2, bug 25). Signal Defs 14.
 
 **Permission: DefEdit**, checked where the window is opened (nine places). The Setup Wizard leaves its page out without it (bug 3, fixed).
 
@@ -547,7 +548,7 @@ One operation each. A question the server asks is described in 5.2.
 | S2 | Definition Delete | category 41: `autonote`, the child categories and their logs; then `definition`; the order of the rest | `deleteDefinition` |
 | S3 | Merge Billing Types | below | `mergeDefinitions` |
 | S4 | Merge Image Categories | below | `mergeDefinitions` |
-| S5 | Definitions: Up, Down, Alphabetize, closing | `definition.ItemOrder`, a log line each | `setDefinitionOrder` |
+| S5 | Definitions: Up, Down, Alphabetize | `definition.ItemOrder`, a log line each | `setDefinitionOrder` |
 | S6 | Automation OK | `automationcondition` rows (today at once), `automation` | `saveAutomation` |
 | S7 | Chart view OK | `chartview`, `displayfield`, log | `saveChartView` |
 | S8 | Display Fields OK | `displayfield` of the category | `setDisplayFields` |
@@ -753,7 +754,7 @@ If only three: `contact`, `site`, quick paste. Definitions come right after, as 
 | `ApiSetupRecords.cs`, `ApiSetupWholeLists.cs`, `ApiDefinitions.cs`, `ApiWorkstations.cs`, `ApiLanguages.cs` | the saves |
 
 **A chain of calls became one save** in the business class, which routes it or runs the chain: `LetterMerges.SaveWithFields`, `Pharmacies.SaveWithClinics`, `ChartViews.SaveWithDisplayFields`, `DeleteWithDisplayFields`
-and `Move`, `AutoNotes.SaveWithProcCodes` and `Import`, `RequiredFields.InsertMany` and `DeleteMany`, `RequiredFieldConditions.SetConditions`, `Certs.SetOrder`, `Defs.SetOrder`, `FixItemOrders`,
+and `Move`, `AutoNotes.SaveWithProcCodes` and `Import`, `RequiredFields.InsertMany` and `DeleteMany`, `RequiredFieldConditions.SetConditions`, `Certs.SetOrder`, `Defs.SetOrder`,
 `MergeBillingTypes` and `MergeImageCats`, `DefLinks.SetLinks`, `Computers.ShutDownOthers`. A writer of single rows that a routed window no longer calls refuses to run beside the API (`CheckDirect`).
 
 **The old row.** An update takes the row as the window loaded it, for the comparison of 5.2. Definitions saved by a caller that has none (the perio colours, an auto note category dragged) are compared with what this computer's
@@ -769,7 +770,7 @@ writes. `Defs`, `DisplayFields` and `PatFields` are still signalled by the progr
 | What | Direct | Routed |
 |---|---|---|
 | The `computer` row and its printers | in the cache's own read, before sign-in | the cache read writes nothing; the first heartbeat after sign-in adds the row; until then the workstation has no `ComputerNum` and prints to the Windows default |
-| Heartbeat, at start, every 3 minutes and at closing | errors swallowed | `recordComputerHeartbeat`, not counted as the user's activity: at start in the background, then on its thread; none while nobody is signed in; `Stopping` at closing, before the session ends, for at most 5 seconds |
+| Heartbeat, at start, every 3 minutes and at closing | errors swallowed | `recordComputerHeartbeat`, not counted as the user's activity: with the computer's certificate alone, so also while nobody is signed in: at start in the background, then on its thread; `Stopping` at closing, before the session ends, for at most 5 seconds |
 | The `computerpref` row, inserted on read | at first use, also on the sign-in screen (zoom) | the defaults in memory; added in the background once somebody is signed in |
 | `ComputerPrefs.Update` of this computer | at once | one queue in the background (`WorkstationSettingsQueue`): only the columns that changed, the last value wins. While the API is away they wait for the next change or heartbeat; a refusal is logged and dropped |
 | `ClinicNum` at sign-out and closing | direct | the same queue, given at most 5 seconds before the session ends |

@@ -135,6 +135,16 @@ namespace OpenPmsDentalBusiness{
 			Update(insFilingCode);
 		}
 
+		///<summary>Up or Down in the setup list: the row at index trades places with its neighbour, and the whole list gets the places it is shown in. Written to the
+		///practice database; through the OpenPMS API the window sends the order.</summary>
+		public static void Move(List<InsFilingCode> listInsFilingCodes,int index,bool isUp) {
+			Meth.NoCheckMiddleTierRole();
+			ListOrder.Number(ListOrder.GetMoved(listInsFilingCodes,index,isUp),x => x.ItemOrder,(insFilingCode,place) => {
+				insFilingCode.ItemOrder=place;
+				Update(insFilingCode);
+			});
+		}
+
 		///<summary></summary>
 		public static void Update(InsFilingCode insFilingCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
