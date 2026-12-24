@@ -7,6 +7,7 @@ using CodeBase;
 using CodeBase.VendorDirect;
 using OpenPmsDental.VendorDirect;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.Qbo;
 
 namespace OpenPmsDental {
@@ -343,6 +344,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butConnect_Click(object sender,EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {//as Save: it stores the connection. Asked before Intuit gives one.
+				return;
+			}
 			if(!ValidateConnectionFields(isForConnect:true) || !SaveConnectionFields()) {
 				return;
 			}
@@ -418,7 +422,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			SetupListsL.SetInvalid(InvalidType.Programs);
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"QuickBooks Online connected");
+			ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"QuickBooks Online connected"),isWrittenByApi:true);
 			_qboSettings=QboSettings.Load();
 			if(qboPendingConnection.IsDifferentCompany) {
 				_listDepositAccountsInOD.Clear();
@@ -431,6 +435,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDisconnect_Click(object sender,EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			string message=Lan.g(this,"Disconnect from QuickBooks Online? The connection is revoked with Intuit and removed from this database.");
 			if(PrefC.GetEnum<AccountingSoftware>(PrefName.AccountingSoftware)==AccountingSoftware.QuickBooksOnline) {
 				message+="\r\n\r\n"+Lan.g(this,"QuickBooks Online is the Deposit Software. Send QBO stops working until you connect again.");
@@ -474,7 +481,7 @@ namespace OpenPmsDental {
 					ex.DoNothing();
 				}
 				if(isCleared) {
-					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"QuickBooks Online disconnected");
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"QuickBooks Online disconnected"),isWrittenByApi:true);
 				}
 				return;
 			}
@@ -482,7 +489,7 @@ namespace OpenPmsDental {
 				ShowError(exDisconnect,Lan.g(this,"Could not disconnect."));
 			}
 			SetupListsL.SetInvalid(InvalidType.Programs);
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"QuickBooks Online disconnected");
+			ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"QuickBooks Online disconnected"),isWrittenByApi:true);
 		}
 
 		///<summary>Shows an exception from a QuickBooks Online call: its own message when it was written for the office (ODException), otherwise

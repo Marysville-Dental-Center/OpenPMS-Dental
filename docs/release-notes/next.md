@@ -410,7 +410,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **Accounting lock date:** a deposit or payment that would make, change or delete an accounting transaction on or before the lock date is refused with "Locked by Administrator.". Give it a later date, or have an administrator move the lock date.
   Deposits and payments that make no accounting transaction are not affected.
 - **Permissions staff now need** (Setup, Security):
-  - **Accounting Edit Entry**, for whoever adds, changes, locks, unlocks or deletes a reconcile, adds, changes or deletes an account in the chart of accounts, or uses Accounting's Setup menu (also QuickBooks). Accounting alone was enough before; it
+  - **Accounting Edit Entry**, for whoever adds, changes, locks, unlocks or deletes a reconcile, adds, changes or deletes an account in the chart of accounts, or uses Accounting's Setup menu (also QuickBooks). QuickBooks Online asks it at Connect and Disconnect too, also when opened from Program Links. Accounting alone was enough before; it
     still opens all of it to read. The date limit of Accounting Edit Entry and the lock date do not matter for these.
   - **Edit All Time Cards**, to change the note of another employee's pay period. One's own note can be changed when one's own time card can be.
 
