@@ -58,6 +58,19 @@ namespace OpenPmsDentalBusiness{
 			return null;
 		}
 
+		///<summary>The definition with this name in any case, one that is not hidden first; null for none. For a definition made on the way (a received record, a form): alerts are kept
+		///by definition, so a second one of the name would lose them.</summary>
+		public static AllergyDef GetForName(string description) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<AllergyDef>(MethodBase.GetCurrentMethod(),description);
+			}
+			if(string.IsNullOrWhiteSpace(description)) {
+				return null;
+			}
+			string command="SELECT * FROM allergydef WHERE Description='"+POut.String(description.Trim())+"' ORDER BY IsHidden,AllergyDefNum";
+			return Crud.AllergyDefCrud.SelectMany(command).FirstOrDefault();
+		}
+
 		///<summary>Used by API. Returns a single allergyDef with Description exactly matching the supplied string, or null if no match found. Matches without case sensitivity.</summary>
 		public static AllergyDef GetByDescriptionForApi(string allergyDescription) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

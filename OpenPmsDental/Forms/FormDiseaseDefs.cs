@@ -235,6 +235,9 @@ namespace OpenPmsDental{
 			if(formDiseaseDefEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
+			if(PickSameNameForOtherConvert(formDiseaseDefEdit.DiseaseDefCur.DiseaseName)) {
+				return;
+			}
 			_listSecurityLogMsgs.Add(formDiseaseDefEdit.SecurityLogMsgText);
 			if(!IsSelectionMode) {
 				//Items are already in the right order in the DB, re-order in memory list to match
@@ -491,6 +494,10 @@ namespace OpenPmsDental{
 				DataValid.SetInvalid(InvalidType.Diseases);//refreshes cache
 			}
 			ListDiseaseDefsSelected.Clear();
+			if(_diseaseDefSameName!=null) {
+				ListDiseaseDefsSelected.Add(_diseaseDefSameName);
+				return;
+			}
 			for(int i=0;i<gridMain.SelectedIndices.Count();i++) {
 				ListDiseaseDefsSelected.Add((DiseaseDef)(gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag));
 			}

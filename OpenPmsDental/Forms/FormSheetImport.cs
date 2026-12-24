@@ -1624,15 +1624,13 @@ namespace OpenPmsDental {
 				List<string> listStringsPat=new List<string>();//this is for later
 				//First, we add a list of all existing allergies
 				for(int i=0;i<listAllergiesPat.Count;i++){
-					AllergyDef allergyDef=listAllergyDefs.Find(x=>x.AllergyDefNum==listAllergiesPat[i].AllergyDefNum);
-					string descript=allergyDef.Description;
-					if(allergyDef.Description=="Other"){
+					string descript=AllergyDefs.GetDescription(listAllergiesPat[i].AllergyDefNum);//also of a hidden one, which is not in the list above
+					if(descript=="Other"){
 						descript+=" - "+listAllergiesPat[i].Reaction;
 					}
 					else{
-						listStringsPat.Add(allergyDef.Description);
+						listStringsPat.Add(descript);
 					}
-					//no need to check allergyDef null for existing allergies
 					importRow=new ImportRow();
 					importRow.FieldName="";//There is no fieldname that makes sense. It's a combination of multiple.
 					importRow.OldValDisplay=descript;
@@ -1728,8 +1726,9 @@ namespace OpenPmsDental {
 						//That is done with the import (IsDefToAdd), so that only looking at this window adds nothing.
 					}
 					Allergy allergyPat=null;
-					if(allergyDef!=null){
-						allergyPat=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDef.AllergyDefNum);
+					AllergyDef allergyDefAny=allergyDef??AllergyDefs.GetForName(strAllergyCheck);//a hidden one: the import uses it, instead of making a second one
+					if(allergyDefAny!=null){
+						allergyPat=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDefAny.AllergyDefNum);
 					}
 					//We don't also need to check list of pending imports because allergiesOther defers to this section.
 					if(allergyPat==null){
@@ -1769,7 +1768,7 @@ namespace OpenPmsDental {
 							ImportRow importRowAllerg=_listImportRows.Find(x=>
 								x.TypeObj==typeof(Allergy)
 								&& x.OldValObj!=null
-								&& ((Allergy)x.OldValObj).AllergyDefNum==allergyDef.AllergyDefNum);
+								&& ((Allergy)x.OldValObj).AllergyDefNum==allergyDefAny.AllergyDefNum);
 							if(importRowAllerg==null){
 								continue;//should never happen
 							}
@@ -2005,7 +2004,7 @@ namespace OpenPmsDental {
 							//We have decided in that case to depend on the checkbox/radiobutton and ignore whatever happens in this box.
 							continue;
 						}
-						DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName.ToLower()==listStrsInput[a].ToLower());
+						DiseaseDef diseaseDef=DiseaseDefs.GetForName(listStrsInput[a]);
 						if(diseaseDef==null){
 							//this problem that they typed in does not have any matching diseaseDef, so we will use "Other".
 							//So we have to check if it exists as an "Other" problem
@@ -2074,7 +2073,7 @@ namespace OpenPmsDental {
 				//Problem checkboxes and radiobuttons:
 				for(int i=0;i<listEFormFieldsProblemCheck.Count;i++){
 					string strProblemCheck=listEFormFieldsProblemCheck[i].DbLink.Substring(8);
-					DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName.ToLower()==strProblemCheck.ToLower());
+					DiseaseDef diseaseDef=DiseaseDefs.GetForName(strProblemCheck);
 					if(diseaseDef==null){
 						//This shouldn't normally happen, but it certainly is possible because user could change a diseaseDef name after adding the checkbox or radiobutton,
 						//or this could be an imported form with no diseaseDef in the db representing the value in this checkbox/radiobut.
@@ -3386,6 +3385,9 @@ namespace OpenPmsDental {
 						//The allergy could be here from checking a box or typing it in.
 						AllergyDef allergyDef=listAllergyDefs.Find(x=>x.Description.ToLower()==_listImportRows[i].NewValDisplay.ToLower());
 						if(allergyDef==null && _listImportRows[i].IsDefToAdd){
+							allergyDef=AllergyDefs.GetForName(_listImportRows[i].NewValDisplay);//a hidden one
+						}
+						if(allergyDef==null && _listImportRows[i].IsDefToAdd){
 							allergyDef=new AllergyDef();
 							allergyDef.Description=_listImportRows[i].NewValDisplay;
 							AllergyDefs.Insert(allergyDef);
@@ -3502,7 +3504,7 @@ namespace OpenPmsDental {
 					}
 					if(_listImportRows[i].DoAdd){
 						//The disease could be here from checking a box or typing it in.
-						DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName.ToLower()==_listImportRows[i].NewValDisplay.ToLower());
+						DiseaseDef diseaseDef=DiseaseDefs.GetForName(_listImportRows[i].NewValDisplay);
 						if(diseaseDef==null && _listImportRows[i].IsDefToAdd){
 							diseaseDef=new DiseaseDef();
 							diseaseDef.DiseaseName=_listImportRows[i].NewValDisplay;

@@ -108,6 +108,7 @@ namespace OpenPmsDental {
 			formAllergyDefEdit.AllergyDefCur=new AllergyDef();
 			formAllergyDefEdit.AllergyDefCur.IsNew=true;
 			SetNewDefForOtherConvert(formAllergyDefEdit.AllergyDefCur);
+			formAllergyDefEdit.IsForConvert=IsConvertingOther();
 			formAllergyDefEdit.ShowDialog();
 			if(PickNewDefForOtherConvert(formAllergyDefEdit.DialogResult,formAllergyDefEdit.AllergyDefCur)) {
 				return;

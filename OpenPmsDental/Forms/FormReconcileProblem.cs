@@ -174,10 +174,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<ListDiseasesNew.Count;i++) {
 				isValid=true;
 				for(int j=0;j<_listDiseaseDefs.Count;j++) {
-					//By their code; one that comes without a code by its name.
-					if(!string.IsNullOrEmpty(ListDiseaseDefsNew[i].SnomedCode) ? _listDiseaseDefs[j].SnomedCode==ListDiseaseDefsNew[i].SnomedCode
-						: string.Equals((_listDiseaseDefs[j].DiseaseName??"").Trim(),(ListDiseaseDefsNew[i].DiseaseName??"").Trim(),StringComparison.OrdinalIgnoreCase))
-					{
+					if(IsSameProblem(_listDiseaseDefs[j],ListDiseaseDefsNew[i])) {
 						isValid=false;
 						break;
 					}
@@ -188,6 +185,12 @@ namespace OpenPmsDental {
 			}
 			FillImportGrid();
 			FillReconcileGrid();
+		}
+
+		///<summary>By their code or their name, as Save finds the definition.</summary>
+		private static bool IsSameProblem(DiseaseDef diseaseDef,DiseaseDef diseaseDefNew) {
+			return (!string.IsNullOrEmpty(diseaseDefNew.SnomedCode) && diseaseDef.SnomedCode==diseaseDefNew.SnomedCode)
+				|| string.Equals((diseaseDef.DiseaseName??"").Trim(),(diseaseDefNew.DiseaseName??"").Trim(),StringComparison.OrdinalIgnoreCase);
 		}
 
 		private void FillImportGrid() {
@@ -375,7 +378,7 @@ namespace OpenPmsDental {
 					if(diseaseDefR==null) {
 						continue;
 					}
-					if(diseaseDefR.SnomedCode!="" && diseaseDefR.SnomedCode==diseaseDef.SnomedCode) {
+					if(IsSameProblem(diseaseDefR,diseaseDef)) {
 						isValid=false;
 						skipCount++;
 						break;
@@ -407,7 +410,7 @@ namespace OpenPmsDental {
 				diseaseDef=DiseaseDefs.GetItem(disease.DiseaseDefNum);
 				for(int j=0;j<_listDiseasesReconcile.Count;j++) {
 					int indexNew=ListDiseasesNew.IndexOf(_listDiseasesReconcile[j]);//-1 for one of the patient's own problems.
-					if(indexNew!=-1 && diseaseDef.SnomedCode!="" && diseaseDef.SnomedCode==ListDiseaseDefsNew[indexNew].SnomedCode) {
+					if(indexNew!=-1 && IsSameProblem(diseaseDef,ListDiseaseDefsNew[indexNew])) {
 						isValid=false;
 						skipCount++;
 						break;
@@ -497,7 +500,11 @@ namespace OpenPmsDental {
 				if(_listDiseasesReconcile[i]!=ListDiseasesNew[index]) {
 					continue;
 				}
-				diseaseDefU=DiseaseDefs.GetItem(DiseaseDefs.GetNumFromCode(ListDiseaseDefsNew[index].SnomedCode));
+				diseaseDefU=null;
+				if(!string.IsNullOrEmpty(ListDiseaseDefsNew[index].SnomedCode)) {//without a code, the first one without a code would be found
+					diseaseDefU=DiseaseDefs.GetItem(DiseaseDefs.GetNumFromCode(ListDiseaseDefsNew[index].SnomedCode));
+				}
+				diseaseDefU=diseaseDefU??DiseaseDefs.GetForName(ListDiseaseDefsNew[index].DiseaseName);
 				if(diseaseDefU==null) {
 					ListDiseasesNew[index].DiseaseDefNum=DiseaseDefs.Insert(ListDiseaseDefsNew[index]);
 				}

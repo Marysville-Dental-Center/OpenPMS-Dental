@@ -419,7 +419,7 @@ namespace OpenPmsDentalBusiness {
 						continue;//no answer means no change
 					}
 					string strAllergy=eFormField.DbLink.Substring(8);
-					AllergyDef allergyDef=listAllergyDefs.Find(x=>x.Description.ToLower()==strAllergy.ToLower());
+					AllergyDef allergyDef=AllergyDefs.GetForName(strAllergy);//also a hidden one, instead of making a second one of the name
 					Allergy allergyPat=null;
 					if(allergyDef!=null) {
 						allergyPat=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDef.AllergyDefNum);
@@ -508,7 +508,7 @@ namespace OpenPmsDentalBusiness {
 						if(listStrProbsChecks.Contains(listStrsInput[a])) {
 							continue;
 						}
-						DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName.ToLower()==listStrsInput[a].ToLower());
+						DiseaseDef diseaseDef=DiseaseDefs.GetForName(listStrsInput[a]);
 						if(diseaseDef==null && !IsProblemsAsOther()) {
 							//ODOPTS: EFormImportProblemsAsOther off, an unmatched problem is not imported, but it is recorded and shown.
 							listNotImported.Add(GetProblemNotImportedText(listStrsInput[a]));
@@ -548,7 +548,7 @@ namespace OpenPmsDentalBusiness {
 						continue;
 					}
 					string strProblem=eFormField.DbLink.Substring(8);
-					DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName.ToLower()==strProblem.ToLower());
+					DiseaseDef diseaseDef=DiseaseDefs.GetForName(strProblem);
 					Disease diseasePat=null;
 					if(diseaseDef!=null) {
 						diseasePat=listDiseasesPat.Find(x=>x.DiseaseDefNum==diseaseDef.DiseaseDefNum);

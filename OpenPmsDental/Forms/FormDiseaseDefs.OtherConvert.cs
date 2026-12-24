@@ -34,6 +34,24 @@ namespace OpenPmsDental {
 			diseaseDef.DiseaseName=TextOtherToConvert;
 		}
 
+		///<summary>What PickSameNameForOtherConvert picked; the grid may not show it, as it can be hidden.</summary>
+		private DiseaseDef _diseaseDefSameName;
+
+		///<summary>Called by Add before the new problem is saved.  While converting, one the list has by that name, also a hidden one, is picked instead of making a second,
+		///which would have none of its alerts.  Returns true when the window is closing.</summary>
+		private bool PickSameNameForOtherConvert(string diseaseName) {
+			if(!IsConvertingOther()) {
+				return false;
+			}
+			_diseaseDefSameName=DiseaseDefs.GetForName(diseaseName);
+			if(_diseaseDefSameName==null) {
+				return false;
+			}
+			MsgBox.Show(Lan.g(this,"The problem list has this problem already, and it is used for the patient:")+" "+_diseaseDefSameName.DiseaseName);
+			DialogResult=DialogResult.OK;//FormClosing puts it into ListDiseaseDefsSelected.
+			return true;
+		}
+
 		///<summary>Called by Add after the new problem was saved and the grid refilled.  While converting, the new problem is the one picked and the
 		///window closes.  When the current search hides the new problem, the window stays open so the user can clear the search and pick it.</summary>
 		private void PickNewDefForOtherConvert(DiseaseDef diseaseDef) {

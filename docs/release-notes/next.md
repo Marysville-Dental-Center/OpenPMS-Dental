@@ -429,6 +429,11 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Reconcile Medications: a medication that comes without an RxNorm code is found by its name, or added; it was charted as another medication. Check the medications of patients whose lists were reconciled with such
   a medication.
 - Reconcile Medications, Allergies and Problems: what comes without a code is proposed too, unless the patient has it by that name; it was left out when the patient had any other one without a code.
+- Prescription alerts: an allergy or problem that comes in by Reconcile, by a checkbox of an eForm or by converting an "Other" entry goes on the definition your list has by that name, so that its alerts appear when you
+  prescribe. It got a second definition of the same name, without the alerts. Check the lists of allergies and problems for two of one name, and merge them.
+- Reconcile Problems: a problem that comes without a code is found by its name, or added; it was charted as another problem. Check the problems of patients whose lists were reconciled with such a problem.
+- Importing an eForm works for a patient who has an allergy that is hidden in the list.
+- Orthodontic chart, Hardware: when a prescription has a tooth number that is not valid, a message says which prescription and which tooth; the message was empty.
 - Prescriptions: one made from a template is in the patient's medications also when you print it, or its patient instructions, and then press Cancel.
 - DoseSpot: a prescription deleted there no longer comes back in the patient's medications.
 - NewCrop: a prescription that comes without a prescriber is shown under ERX UNKNOWN, no longer under a provider who did not write it. Check older prescriptions of providers without an NPI.

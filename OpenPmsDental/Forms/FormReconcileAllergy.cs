@@ -200,10 +200,10 @@ namespace OpenPmsDental {
 			FillReconcileGrid();
 		}
 
-		///<summary>By their medication; one that comes without a medication by its name.</summary>
+		///<summary>By their medication or their name, as Save finds the definition.</summary>
 		private static bool IsSameAllergy(AllergyDef allergyDef,AllergyDef allergyDefNew) {
-			return allergyDefNew.MedicationNum!=0 ? allergyDef.MedicationNum==allergyDefNew.MedicationNum
-				: string.Equals((allergyDef.Description??"").Trim(),(allergyDefNew.Description??"").Trim(),StringComparison.OrdinalIgnoreCase);
+			return (allergyDefNew.MedicationNum!=0 && allergyDef.MedicationNum==allergyDefNew.MedicationNum)
+				|| string.Equals((allergyDef.Description??"").Trim(),(allergyDefNew.Description??"").Trim(),StringComparison.OrdinalIgnoreCase);
 		}
 
 		private void FillImportGrid() {
@@ -380,7 +380,7 @@ namespace OpenPmsDental {
 					//	skipCount++;
 					//	break;
 					//}
-					if(allergyDefR.MedicationNum!=0 && allergyDefR.MedicationNum==allergyDef.MedicationNum) {
+					if(IsSameAllergy(allergyDefR,allergyDef)) {
 						isValid=false;
 						skipCount++;
 						break;
@@ -526,13 +526,9 @@ namespace OpenPmsDental {
 					continue;
 				}
 				//Insert the AllergyDef and Allergy if needed.
-				if(ListAllergyDefsNew[index].MedicationNum!=0) {
-					allergyDefU=AllergyDefs.GetAllergyDefFromMedication(ListAllergyDefsNew[index].MedicationNum);
-				}
-				else {
-					allergyDefU=null;//remove once UNII is implemented
-					//alDU=AllergyDefs.GetAllergyDefFromCode(ListAllergyDefNew[index].SnomedAllergyTo);//TODO: Change to UNII
-				}
+				//alDU=AllergyDefs.GetAllergyDefFromCode(ListAllergyDefNew[index].SnomedAllergyTo);//TODO: Change to UNII
+				allergyDefU=AllergyDefs.GetAllergyDefFromMedication(ListAllergyDefsNew[index].MedicationNum)//null without one
+					??AllergyDefs.GetForName(ListAllergyDefsNew[index].Description);
 				if(allergyDefU==null) {//db is missing the def
 					ListAllergiesNew[index].AllergyDefNum=AllergyDefs.Insert(ListAllergyDefsNew[index]);
 				}

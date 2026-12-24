@@ -20,7 +20,7 @@ Short names: `DI/` = `OpenPmsDentalBusiness/Data Interface/`, `B/` = `OpenPmsDen
    (5.2).
 6. Permissions of the specification that would lock staff out: `PatFamilyHealthEdit` (only a log type, not in the security tree) and `AppointmentEdit` for the school's
    requirements (5.1).
-7. 58 bugs (section 9, from 39 on found while routing); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
+7. 61 bugs (section 9, from 39 on found while routing); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
    stopped every medication without an RxNorm code.
 
 ## 2. Tables
@@ -750,7 +750,11 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
    and shows as invalid. Rule: `1:` is a Topaz signature. **Fixed** (`ClinicalOrthoTests.ATopazSignature_IsReadAsOne`).
 40. **S** `F/FormDiseaseDefs.cs`: Add while a problem is being picked writes no `<name> added.` line. Rule: as in the list's own window.
 41. **S** `F/FormMedications.cs`: the RxNorm column takes a code another medication has. Rule: refused, as in the medication's window.
-42. **S** `F/FormReconcileAllergy.cs`: an allergy without a medication always gets a new definition, also when one of the same name is there. Rule: the one of that name.
+42. **W** `F/FormReconcileAllergy.cs`: an allergy gets a new definition also when one of the same name is there, and the prescription alerts and decision support rules on the first one do not fire for the patient. The same
+   in `F/FormReconcileProblem.cs` for a problem whose code the list lacks, in `F/FormSheetImport.cs` and `B/EForms/EFormImport.cs` for a checked allergy that is hidden in the list (two problems of one name: the hidden
+   one could be taken), and with Add while an "Other" entry is converted. Rule: the definition of that name, one that is not hidden first; a hidden one is used and stays hidden (`AllergyDefs.GetForName`,
+   `DiseaseDefs.GetForName`). A name that a patient types and that matches a hidden allergy stays an "Other" entry, as before. **Fixed** (`Reconcile_AnAllergyThePracticeHasByName_KeepsItsAlert`,
+   `Reconcile_AProblemThePracticeHasByName_KeepsItsAlert`, `EForm_ACheckedAllergyOrProblemThatIsHidden_KeepsItsAlert`, `OtherConversion_AddOfANameTheListHas_TakesThatOne`).
 43. **W** `F/FormReconcileMedication.cs`: a medication without a code is matched with the first medication that has none either, so a wrong medication is charted. Rule: by its name, else a new one. **Fixed**
    (`Reconcile_AMedicationWithoutACode_IsFoundByItsName_ElseAdded`).
 44. **W** `F/FormSheetImport.cs`: an allergy, problem or medication of an eForm the patient already has is added again when it is typed in another case, or twice in the form; a problem or medication typed in another
@@ -777,6 +781,11 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 58. **W** `F/FormReconcileMedication.cs`, `F/FormReconcileAllergy.cs`, `F/FormReconcileProblem.cs`: a medication without an RxNorm code, an allergy without a medication or a problem without a SNOMED CT code that comes in
    is taken for any other one without, and is left out of the list the window proposes; Add under the existing ones refuses to put such a one back. Rule: without a code, by the name. **Fixed**
    (`Reconcile_WhatComesWithoutACode_IsProposed_UnlessThePatientHasItByName`).
+59. **W** `F/FormReconcileProblem.cs`: a problem that comes without a SNOMED CT code becomes the first problem of the list that has none, so a wrong problem is charted. Rule: by its name, else a new one. **Fixed**
+   (`Reconcile_AProblemWithoutACode_IsNotAnotherOneWithoutACode`).
+60. **W** `F/FormSheetImport.cs`: the import window of an eForm with allergies fails for a patient who has an allergy whose definition is hidden. Rule: it is shown with its name. **Fixed**
+   (`EFormImport_OpensForAPatientWithAHiddenAllergy`).
+61. **S** `F/FormSheetImport.cs`: the line of an eForm's import in the Audit Trail says only that `''` changed to `(add)` for an allergy, medication or problem. Rule: it names what was added.
 
 ## 10. Questions for the owner
 

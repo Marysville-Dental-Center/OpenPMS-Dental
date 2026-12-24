@@ -879,6 +879,166 @@ namespace BPROCTests {
 			CollectionAssert.AreEqual(new[] { "Wire 2-15" },Make(EnumOrthoHardwareType.Wire,"2-15"));
 			CollectionAssert.AreEqual(new[] { "Elastic 6,27" },Make(EnumOrthoHardwareType.Elastic,"6,27"));
 		}
+
+		///<summary>An empty message box was shown.</summary>
+		[TestMethod]
+		public void OrthoRx_WithAToothThatIsNone_SaysWhichPrescriptionAndWhichTooth() {
+			List<OrthoHardware> listOrthoHardwares=OrthoHardwares.MakeFromRx(5,new OrthoRx { Description="Upper brackets",ToothRange="7,45,8" },
+				new OrthoHardwareSpec { OrthoHardwareType=EnumOrthoHardwareType.Bracket },out string textInvalid);
+			Assert.AreEqual("7",listOrthoHardwares.Single().ToothRange);
+			StringAssert.Contains(textInvalid,"Upper brackets, tooth \"45\"");
+			StringAssert.Contains(textInvalid,"Ortho Prescriptions");
+		}
 		#endregion Wrong and missing records (bugs 43, 44, 46, 47, 48, 56, 58)
+
+		#region Prescription alerts and the definitions made on the way (bugs 42, 59, 60)
+		///<summary>A prescription template with an alert on the allergy or the problem.</summary>
+		private static long NewRxDefWithAlert(long allergyDefNum=0,long diseaseDefNum=0) {
+			RxDef rxDef=new RxDef { Drug=Unique("Drug"),Sig="",Disp="",Refills="",Notes="",PatientInstruction="" };
+			rxDef.RxDefNum=RxDefs.Insert(rxDef);
+			RxAlerts.Insert(new RxAlert { RxDefNum=rxDef.RxDefNum,AllergyDefNum=allergyDefNum,DiseaseDefNum=diseaseDefNum,NotificationMsg="" });
+			return rxDef.RxDefNum;
+		}
+
+		///<summary>What staff is shown when they prescribe from the template.</summary>
+		private static string GetAlert(long patNum,long rxDefNum) {
+			return string.Join(" | ",WindowRig.Run(() => RxAlertL.DisplayAlerts(patNum,rxDefNum)));
+		}
+
+		private static DiseaseDef NewDiseaseDef(string name,bool isHidden=false,string snomedCode="") {
+			DiseaseDef diseaseDef=new DiseaseDef { DiseaseName=name,ICD9Code="",Icd10Code="",SnomedCode=snomedCode,IsHidden=isHidden };
+			DiseaseDefs.Insert(diseaseDef);
+			DiseaseDefs.RefreshCache();
+			return diseaseDef;
+		}
+
+		private static string CountDefs(string table,string column,string name) {
+			return Scalar("SELECT COUNT(*) FROM "+table+" WHERE "+column+"='"+name+"'");
+		}
+
+		///<summary>Bug 42: the allergy got a second definition of the same name, and the alert on the first one did not fire. isMedication: the record names a medication the
+		///practice's definition is not linked to.</summary>
+		[TestMethod]
+		public void Reconcile_AnAllergyThePracticeHasByName_KeepsItsAlert() {
+			foreach((bool isHidden,bool isMedication) in new[] { (false,false),(true,false),(false,true) }) {
+				Patient patient=Patients.GetPat(NewPatient());
+				string name=Unique("Latex");
+				AllergyDef allergyDef=AllergyDefT.CreateAllergyDef(name,isHidden:isHidden);
+				long rxDefNum=NewRxDefWithAlert(allergyDefNum:allergyDef.AllergyDefNum);
+				long medicationNum=isMedication ? MedicationT.CreateMedication(Unique("Med")).MedicationNum : 0;
+				WindowRig.Run(() => {
+					using FormReconcileAllergy formReconcileAllergy=new FormReconcileAllergy(patient) { ListAllergiesNew=new List<Allergy> { new Allergy { IsNew=true,StatusIsActive=true,Reaction="" } },
+						ListAllergyDefsNew=new List<AllergyDef> { new AllergyDef { Description=name.ToUpper(),MedicationNum=medicationNum,IsNew=true } } };
+					Load(formReconcileAllergy,"FormReconcileAllergy_Load");
+					WindowRig.Call(formReconcileAllergy,"butSave_Click");
+				});
+				string what=(isHidden ? "hidden" : "shown")+(isMedication ? ", a medication" : "");
+				StringAssert.Contains(GetAlert(patient.PatNum,rxDefNum),name,what);
+				Assert.AreEqual(allergyDef.AllergyDefNum,Allergies.GetAll(patient.PatNum,true).Single().AllergyDefNum,what);
+				Assert.AreEqual("1",CountDefs("allergydef","Description",name),what);
+				Assert.AreEqual(isHidden,AllergyDefs.GetOne(allergyDef.AllergyDefNum).IsHidden,"A hidden one stays hidden.");
+			}
+		}
+
+		///<summary>The one that is not hidden is taken when there are two.</summary>
+		[TestMethod]
+		public void Reconcile_AProblemThePracticeHasByName_KeepsItsAlert() {
+			foreach((bool isHidden,string snomedCode) in new[] { (false,""),(true,""),(false,"73211009") }) {
+				Patient patient=Patients.GetPat(NewPatient());
+				string name=Unique("Diabetes");
+				if(!isHidden) {
+					NewDiseaseDef(name,isHidden:true);
+				}
+				DiseaseDef diseaseDef=NewDiseaseDef(name,isHidden);
+				long rxDefNum=NewRxDefWithAlert(diseaseDefNum:diseaseDef.DiseaseDefNum);
+				ReconcileProblem(patient,name.ToUpper(),snomedCode);
+				string what=(isHidden ? "hidden" : "shown")+" "+snomedCode;
+				StringAssert.Contains(GetAlert(patient.PatNum,rxDefNum),name,what);
+				Assert.AreEqual(diseaseDef.DiseaseDefNum,Diseases.Refresh(patient.PatNum).Single().DiseaseDefNum,what);
+			}
+		}
+
+		private static void ReconcileProblem(Patient patient,string name,string snomedCode) {
+			WindowRig.Run(() => {
+				using FormReconcileProblem formReconcileProblem=new FormReconcileProblem(patient) { ListDiseasesNew=new List<Disease> { new Disease { IsNew=true,PatNote="" } },
+					ListDiseaseDefsNew=new List<DiseaseDef> { new DiseaseDef { DiseaseName=name,ICD9Code="",Icd10Code="",SnomedCode=snomedCode,IsNew=true } } };
+				formReconcileProblem.ListDiseasesNew[0].PatNum=patient.PatNum;
+				Load(formReconcileProblem,"FormReconcileProblem_Load");
+				WindowRig.Call(formReconcileProblem,"butSave_Click");
+			});
+			DiseaseDefs.RefreshCache();
+		}
+
+		///<summary>Bug 59: a problem without a code became the first problem of the list that has none.</summary>
+		[TestMethod]
+		public void Reconcile_AProblemWithoutACode_IsNotAnotherOneWithoutACode() {
+			Patient patient=Patients.GetPat(NewPatient());
+			NewDiseaseDef(Unique("Another without a code"));
+			string name=Unique("New problem");
+			ReconcileProblem(patient,name,"");
+			Assert.AreEqual(name,DiseaseDefs.GetName(Diseases.Refresh(patient.PatNum).Single().DiseaseDefNum));
+		}
+
+		///<summary>Bug 42, for a checkbox of an eForm whose allergy is hidden in the list: by the import window and by the form itself.</summary>
+		[TestMethod]
+		public void EForm_ACheckedAllergyOrProblemThatIsHidden_KeepsItsAlert() {
+			foreach(bool isWindow in new[] { true,false }) {
+				long patNum=NewPatient();
+				string allergy=Unique("Latex");
+				string problem=Unique("Diabetes");
+				long rxDefNumAllergy=NewRxDefWithAlert(allergyDefNum:AllergyDefT.CreateAllergyDef(allergy,isHidden:true).AllergyDefNum);
+				long rxDefNumProblem=NewRxDefWithAlert(diseaseDefNum:NewDiseaseDef(problem,isHidden:true).DiseaseDefNum);
+				EForm eForm=NewEForm(patNum,allergy,problem);
+				if(isWindow) {
+					Import(eForm);
+				}
+				else {
+					foreach(string method in new[] { "ImportAllergies","ImportProblems" }) {
+						typeof(EFormImport).GetMethod(method,System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!
+							.Invoke(null,new object[] { eForm.ListEFormFields,eForm.ListEFormFields,patNum,new List<string>() });
+					}
+				}
+				StringAssert.Contains(GetAlert(patNum,rxDefNumAllergy),allergy,isWindow ? "the window" : "the form");
+				StringAssert.Contains(GetAlert(patNum,rxDefNumProblem),problem,isWindow ? "the window" : "the form");
+				Assert.AreEqual("1",CountDefs("allergydef","Description",allergy));
+				Assert.AreEqual("1",CountDefs("diseasedef","DiseaseName",problem));
+			}
+		}
+
+		///<summary>Bug 42, for Add while an "Other" allergy or problem is converted: the one of that name is taken, also a hidden one.</summary>
+		[TestMethod]
+		public void OtherConversion_AddOfANameTheListHas_TakesThatOne() {
+			string allergy=Unique("Latex");
+			AllergyDef allergyDef=AllergyDefT.CreateAllergyDef(allergy,isHidden:true);
+			string problem=Unique("Diabetes");
+			DiseaseDef diseaseDef=NewDiseaseDef(problem,isHidden:true);
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormAllergyDefEdit formAllergyDefEdit=new FormAllergyDefEdit { AllergyDefCur=new AllergyDef { IsNew=true,Description=allergy.ToUpper() },IsForConvert=true };
+				Load(formAllergyDefEdit,"FormAllergyDefEdit_Load");
+				WindowRig.Call(formAllergyDefEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formAllergyDefEdit.DialogResult);
+				Assert.AreEqual(allergyDef.AllergyDefNum,formAllergyDefEdit.AllergyDefCur.AllergyDefNum);
+				using FormDiseaseDefs formDiseaseDefs=new FormDiseaseDefs { IsSelectionMode=true,TextOtherToConvert=problem };
+				Load(formDiseaseDefs,"FormDiseaseDefs_Load");
+				Assert.AreEqual(true,typeof(FormDiseaseDefs).GetMethod("PickSameNameForOtherConvert",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+					.Invoke(formDiseaseDefs,new object[] { problem.ToUpper() }));
+				typeof(FormDiseaseDefs).GetMethod("FormDiseaseDefs_FormClosing",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+					.Invoke(formDiseaseDefs,new object?[] { null,new FormClosingEventArgs(CloseReason.None,false) });
+				Assert.AreEqual(diseaseDef.DiseaseDefNum,formDiseaseDefs.ListDiseaseDefsSelected.Single().DiseaseDefNum);
+			});
+			Assert.AreEqual(2,listMessages.Count);
+			Assert.AreEqual("1",CountDefs("allergydef","Description",allergy));
+		}
+
+		///<summary>Bug 60: the import window failed for a patient with an allergy whose definition is hidden.</summary>
+		[TestMethod]
+		public void EFormImport_OpensForAPatientWithAHiddenAllergy() {
+			long patNum=NewPatient();
+			string allergy=Unique("Pollen");
+			AllergyT.CreateAllergy(patNum,AllergyDefT.CreateAllergyDef(allergy,isHidden:true).AllergyDefNum,"");
+			Import(NewEForm(patNum,allergy,Unique("Asthma")));
+			Assert.AreEqual(1,Allergies.GetAll(patNum,true).Count,"Checked in the form, and there already.");
+		}
+		#endregion Prescription alerts and the definitions made on the way (bugs 42, 59, 60)
 	}
 }

@@ -329,6 +329,16 @@ namespace OpenPmsDentalBusiness {
 			return diseaseDef.DiseaseDefNum;
 		}
 
+		///<summary>The definition with this name in any case, one that is not hidden first; null for none. For a definition made on the way (a received record, a form): alerts are kept
+		///by definition, so a second one of the name would lose them.</summary>
+		public static DiseaseDef GetForName(string diseaseName) {
+			Meth.NoCheckMiddleTierRole();
+			if(string.IsNullOrWhiteSpace(diseaseName)) {
+				return null;
+			}
+			return GetWhere(x => string.Equals((x.DiseaseName??"").Trim(),diseaseName.Trim(),StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.IsHidden).FirstOrDefault();
+		}
+
 		///<summary>Used by API. Returns a single diseaseDef with DiseaseName exactly matching the supplied string, or null if no match found. </summary>
 		public static DiseaseDef GetDiseaseDefByName(string diseaseName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

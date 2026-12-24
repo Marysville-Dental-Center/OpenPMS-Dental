@@ -3,8 +3,8 @@
 Design: [api-chart-clinical.md](../specs/api-chart-clinical.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the
 fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`.
 **The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Fixed
-with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 43, 44, 46, 47,
-48, 56 and 58 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
+with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 42, 43, 44, 46,
+47, 48, 56, 58, 59 and 60 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line but where the table of differences says so. A refusal is shown in the API's words, nothing is saved, and the window stays open.
 
@@ -72,6 +72,7 @@ or a reload there, as today between two computers.
 | vital signs | before it, in their own windows: what was not performed, interventions | a new exam that is cancelled leaves them, as today |
 | New prescription | after it, only when an old one is saved unchanged: the pharmacy's link to the clinic (setup lists) | shown; the prescription is saved |
 | the orthodontic chart | after it: the lock (patients area) | the chart is saved; the lock is freed by the next click of Take Control |
+| Change User on the orthodontic chart with a domain sign-in | before it: the line of the change in the Audit Trail | the line is there |
 | a dictated missing tooth | after it: the line "marked missing, entered from dictation." | the tooth is marked |
 
 ## Every difference from the program
@@ -90,7 +91,6 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | Orthodontic chart: a new value, a deleted row | no log line | logged | bug 28 |
 | Add in the problem list while a problem is picked | no log line | `<name> added.` | bug 40 |
 | The RxNorm column of the medication list | takes a code another medication has | refused, as in the medication's window | bug 41 |
-| Reconcile, an allergy without a medication | adds a second definition of the same name | the one of that name | bug 42 |
 | Vital signs, Pregnant ticked and then cancelled | the default definition stays in the problem list | nothing is added before Save | bug 45 |
 | A second DoseSpot number for a patient | two rows | the new one replaces the old one | bug 49 |
 | A date added to the orthodontic chart, then Cancel | an empty row stays | nothing is stored | bug 50 |
@@ -99,17 +99,17 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | The default pregnancy definition, when the code is of a system the list has no column for | made, without a code | not made | bug 53 |
 | An orthodontic column taken off one tab and deleted while another tab shows it | gone from both | stays on the other | bug 55 |
 | Database Maintenance, educational resources without a problem | the first definition there is, also a hidden one | the first that is not hidden | bug 57 |
-| Change User on the orthodontic chart | the other user signs there | refused with a text: the other user logs on | to close, 1 |
+| A second Change User on the orthodontic chart | all is saved with Save | what was entered until then is saved first: one save names one such person | to close, 1 |
 | Other changed to a listed definition, with other changes in the window | one line in the Audit Trail | two saves, with `... edited` before the conversion's line | to close, 2 |
 | Reconcile, an allergy the received record has as inactive | added as inactive | added, then set inactive, with one more line | to close, 3 |
 | A received record's medication | named as in the record | named as in the RxNorm table; a code that table lacks needs MedicationDefEdit | to close, 4 |
-| The import window's line in the Audit Trail | `<field>` with its old and its new value | `Allergy added: <name>` and so on, in a line of its own | to close, 5 |
+| The import window's line in the Audit Trail for an eForm | only that `''` changed to `(add)` | names what was added, in a line of its own; a sheet's is the program's | bug 61 |
 | More than 200 allergies, problems or medications in one import; 5,000 medications in one file | imported | refused | to close, 6 |
 | A template's prescription changed again before its window closes (after printing the instructions) | the medication has the last values | the first ones | to close, 7 |
 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
 | Taking a "not performed" reason off an exam | the link alone changes | the exam's percentile and codes are worked out again too | to close, 8 |
 | Several prescriptions printed at once | `Printed as`, then the changed status | the other way round, in the same second | to close, 9 |
-| Audit Trail, every line | the computer's name; words and dates in the computer's language | the name of the client; English, month/day/year | to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
+| Audit Trail, every line | words and dates in the computer's language | English, month/day/year | to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
 
 Bugs 43, 44, 46, 47, 48 and 56 put a wrong record into a patient's chart, or left one out; they are fixed in the program's direct code too, so they are no difference any more.
 
@@ -122,22 +122,29 @@ matched. Three things are done another way for that:
 
 ## To close by the API
 
-1. `saveOrthoChart`, `startOrthoChartDay` and `setOrthoChartLock`: `Openpms-Signer`. Announced for the specification after `f5ad32b`: rows entered before the change of user go with `IsSigners` false, and one save
-   names one such person, so the window saves before a second change. The program's place for it is `FormOrthoChart.CanSignerChange`, with `ApiSigners` and `SignerL.TryChange` as in Sign TP.
+1. `saveOrthoChart`: more than one person who signed since Change User, each row naming theirs, so that the window need not save before a second change.
 2. `convertPatientAllergy`, `convertPatientProblem`: take the row's other fields (`DateAdverseReaction`, `SnomedReaction`, `StatusIsActive`, `Reaction`; `PatNote`, `DateStart`, `DateStop`, `ProbStatus`, `SnomedProblemType`,
    `FunctionStatus`) with the conversion.
 3. `reconcilePatientAllergies`: `New[].StatusIsActive`.
 4. `findOrCreateMedication`: an optional `Name` for a code the RxNorm table lacks, and as the name of the new one.
-5. `importHealthHistory`, `Source` Sheet and EForm: the program's line (`<field>` changed from `<old>` to `<new>`), or no line and the program writes it.
+5. Bug 42, a definition made on the way: `reconcilePatientAllergies` (also with a `MedicationNum` no definition has) and `importHealthHistory` (`Unlisted` `Definition`) make a second definition when the one of the name is
+   hidden, or not linked to the medication; `reconcilePatientProblems` when the code is not in the list but the name is. Take the one of the name, not hidden first, before making one: alerts are kept by definition.
 6. `importHealthHistory`: the limit of 200 a list. `importMedications`: the limit of 5,000 rows.
 7. `updateRxPat`: carry a changed drug, sig, date and provider into the medication made with the prescription while its `ErxGuid` is `Unsent<n>` and it is of today.
 8. `deleteEhrNotPerformed`, which takes the link off the exam and changes nothing else of it.
 9. `printRxPats`: for several, `Printed as` before the status.
-10. A prescription template without an RxNorm code, edited from Select Prescription: with RxEdit when it is opened there (`FormRxSelect`), with Setup when it has a code (`FormRxSetup`). Announced with the
-    same push; the template itself is the setup lists area's row.
+10. `logSignerChange`: a `Place` for the orthodontic chart. The program writes its own line after a change with a domain sign-in.
 11. The capabilities do not name the area's feature yet: the program expects `ClinicalArea` on `/chartmodules`.
 12. `createPerioExam`: the specification names its answer `PerioExam`; the service answers `PerioExamWhole`, which the program reads. The schema should say so.
 13. The parts under "Not routed".
+
+Closed by specification `7c43fd0` and service `db3b082`:
+
+- **Change User on the orthodontic chart** (was 1): `saveOrthoChart`, `startOrthoChartDay` and `setOrthoChartLock` take `Openpms-Signer`. `core-writes.md`, Orthodontic chart: "the chart, the rows entered since (`IsSigners`) and the
+  signatures are that person's; the permissions, the log's user and the rows entered before stay the signed-in user's". The program: `FormOrthoChart.CanSignerChange`, `OrthoSaves.SaveChart`, `PatientSaves.SetOrthoLock`.
+- **The import's line in the Audit Trail** (was 5): "A sheet's line is the program's"; an eForm's names what was added (bug 61).
+- **A template without an RxNorm code, edited from Select Prescription** (was 10): `setup_trees.rs`, "From Select Rx, FormRxSelect.RxSelected asks RxEdit alone, for a template without its code".
+- **The computer in the Audit Trail**: "The security log names the computer and the program's source wherever a line is written"; the program sends its name with the session.
 
 ## Before the area is switched on
 
@@ -149,7 +156,8 @@ matched. Three things are done another way for that:
   3. A chart taken over while its user types, and once with the API stopped.
   4. The same eRx answer sent twice, with DoseSpot's and NewCrop's test accounts.
   5. A sheet and an eForm imported by the program and by the API, the rows compared.
-  6. Each button of the tooth chart, by the program and by the API, the rows compared.
+  6. Change User on the orthodontic chart twice, with an unsaved new row each time, and a chart taken over after a change.
+  7. Each button of the tooth chart, by the program and by the API, the rows compared.
 
 ## Tests
 
@@ -167,5 +175,10 @@ touches, 7 suites, none failed: `OpenPmsApiTests` 2,120 passed, 24 skipped of 2,
 **The fixes in the direct code** (bugs 43, 44, 46, 47, 48, 56 and 58, the last found on the way: the three reconcile windows): eight tests in `BPROCTests`, each of which failed before. Gate of 2026-12-23, a full build with
 analyzers and 20 suites: 6,816 tests, 6,667 passed, 149 skipped, none failed; `BPROCTests` 131, `BMEDTests` 31, `VendorDirectTests` 876, `UnitTests` 1,722, 3 skipped of 1,725, `OpenPmsApiTests` 2,120, 24 skipped of 2,144,
 `ProjectFileTests` 171, 1 skipped of 172. DoseSpot and NewCrop were tried from their answer on, not over their services.
+
+**Change User on the orthodontic chart, and bugs 42, 59 and 60**: three tests in `ClinicalOrthoTests` (who signs, whose rows, the lock), seven in `BPROCTests`, of which the five of bugs 42, 59 and 60 were run on the code before and
+failed; the ones of the "Other" conversion and of the message for a wrong tooth need what was added. Gate of 2026-12-23, a full build with analyzers and 18 suites: 4,284 tests, 4,133 passed, 151 skipped, none failed;
+`BPROCTests` 149, `BMEDTests` 31, `EFormTests` 75, `SignatureTests` 55, `MiddleTierMockTests` 152, `OpenPmsApiTests` 2,166, 24 skipped of 2,190, `ProjectFileTests` 171, 1 skipped of 172. Change User was not tried in the
+window, neither against the stand-in nor the real service.
 
 The release-note lines are in [next.md](../release-notes/next.md).

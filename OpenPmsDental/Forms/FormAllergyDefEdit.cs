@@ -11,6 +11,8 @@ using OpenPmsDentalBusiness.Api.Clinical;
 namespace OpenPmsDental {
 	public partial class FormAllergyDefEdit:FormODBase {
 		public AllergyDef AllergyDefCur;
+		///<summary>A new allergy to convert a patient's "Other" one to: one the list has by that name, also a hidden one, is taken instead of making a second.</summary>
+		public bool IsForConvert;
 
 		public FormAllergyDefEdit() {
 			InitializeComponent();
@@ -88,6 +90,13 @@ namespace OpenPmsDental {
 			}
 			if(textUnii.Text!="" && textUnii.Text.Length!=10) {
 				MsgBox.Show(this,"UNII code must be 10 characters in length.");
+				return;
+			}
+			AllergyDef allergyDefSame=IsForConvert && AllergyDefCur.IsNew ? AllergyDefs.GetForName(textDescription.Text) : null;
+			if(allergyDefSame!=null) {//a second one of the name would have none of its alerts
+				MsgBox.Show(Lan.g(this,"The allergy list has this allergy already, and it is used for the patient:")+" "+allergyDefSame.Description);
+				AllergyDefCur=allergyDefSame;
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			AllergyDef allergyDefOld=AllergyDefCur.Copy();

@@ -10246,12 +10246,12 @@ namespace OpenPmsDental {
 				if(orthoHardwareSpec is null){
 					continue;
 				}
-				List<OrthoHardware> listOrthoHardwares=OrthoHardwares.MakeFromRx(Pd.PatNum,formOrthoRxSelect.ListOrthoRxsSelected[i],orthoHardwareSpec,out bool isToothInvalid);
-				if(isToothInvalid) {
-					MsgBox.Show(this,"");
-				}
+				List<OrthoHardware> listOrthoHardwares=OrthoHardwares.MakeFromRx(Pd.PatNum,formOrthoRxSelect.ListOrthoRxsSelected[i],orthoHardwareSpec,out string textInvalid);
 				for(int h=0;h<listOrthoHardwares.Count;h++) {
 					OrthoHardwares.Insert(listOrthoHardwares[h]);
+				}
+				if(textInvalid!="") {
+					MsgBox.Show(textInvalid);
 				}
 			}
 			Pd.ClearAndFill(EnumPdTable.OrthoHardware);
