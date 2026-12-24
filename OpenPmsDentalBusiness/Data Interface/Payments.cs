@@ -304,6 +304,22 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PaymentCrud.Insert(pay,useExistingPK);
 		}
 
+		///<summary>True if patNum has a completed card payment of exactly amount on date, by any card company. Every sale asks before the card is charged again (owner, 2026-12-24: "Yes, always ask").
+		///The card isn't known before it is read, so "same card" is checked as "same patient". payNumExclude: the payment the sale is started from.</summary>
+		public static bool HasSameCardPaymentOnDate(long patNum,double amount,DateTime date,long payNumExclude) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),patNum,amount,date,payNumExclude);
+			}
+			string command="SELECT COUNT(*) FROM payment "
+				+"WHERE PatNum="+POut.Long(patNum)+" "
+				+"AND PayNum!="+POut.Long(payNumExclude)+" "
+				+"AND PaymentSource!="+POut.Int((int)CreditCardSource.None)+" "
+				+"AND IsCcCompleted=1 "
+				+"AND PayDate="+POut.Date(date)+" "
+				+"AND ROUND(PayAmt,2)=ROUND("+POut.Double(amount)+",2)";
+			return PIn.Long(Db.GetCount(command))>0;
+		}
+
 		///<summary>Inserts the payment passed in as long as at least one payment split is passed in.  Returns 0 if no payment was inserted.</summary>
 		public static long Insert(Payment pay,List<PaySplit> listPaySplits) {
 			if(listPaySplits.IsNullOrEmpty()) {

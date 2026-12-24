@@ -50,7 +50,7 @@ INFERRED: Global Payments documents `X-GP-Idempotency`, but the public material 
 
 ### Middle Tier (t1)
 
-The database reads of V2 (`HasSamePaymentOnDate`, `HasSameRecurringChargeOnDate`, `GetRecurringChargeInDoubt`, and from t3 `GetRecurringChargesInDoubt`) start with the usual `RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT` guard (`Meth.GetBool` / `Meth.GetObject`) and use `Db.GetCount` / the CRUD layer, never `DataCore`, so a Middle Tier client runs them on the server. Before t1 they called `Meth.NoCheckMiddleTierRole()` and `DataCore.GetScalar`, which opens a direct connection: every V2 sale from the payment window and every manual recurring run threw on a Middle Tier client. The payment window's duplicate check (`FormGlobalPaymentsV2.ConfirmNotDuplicate`) and its security-log entry can no longer throw out of the async Run handler.
+The database reads of V2 (`HasSamePaymentOnDate`, since BUGS-LEDGER-2 `Payments.HasSameCardPaymentOnDate` for every card company; `HasSameRecurringChargeOnDate`, `GetRecurringChargeInDoubt`, and from t3 `GetRecurringChargesInDoubt`) start with the usual `RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT` guard (`Meth.GetBool` / `Meth.GetObject`) and use `Db.GetCount` / the CRUD layer, never `DataCore`, so a Middle Tier client runs them on the server. Before t1 they called `Meth.NoCheckMiddleTierRole()` and `DataCore.GetScalar`, which opens a direct connection: every V2 sale from the payment window and every manual recurring run threw on a Middle Tier client. The payment window's duplicate check (now `CardSameAmountL.Confirm`) and its security-log entry can no longer throw out of the async Run handler.
 
 ### Desktop
 

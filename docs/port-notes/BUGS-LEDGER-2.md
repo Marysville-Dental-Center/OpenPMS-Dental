@@ -133,6 +133,13 @@ UNION ALL
 SELECT 'Payment notes with digits that pass the card check digit',COUNT(DISTINCT PayNum) FROM checked WHERE MOD(CheckSum,10)=0;
 ```
 
+## The same amount twice in a day
+
+(Owner, 2026-12-24: "Yes, always ask"; [owner-questions.md](../decisions/owner-questions.md#card-charges-and-eobs-2026-12-24).) Before a sale by any card company the program asks when the patient has a completed card payment of exactly that amount dated today, from any card company:
+"This patient already has a card payment of this amount today. Charge again?". Before, only Global Payments V2 asked, and only about its own payments. The payment in the window doesn't count, since its own question comes first.
+Not asked for a refund, a void, an authorization or an insurer's card.
+`CardSameAmountL.Confirm` asks and `Payments.HasSameCardPaymentOnDate` looks, for the windows of all five card companies and CareCredit (`SameAmountTests.cs`); a No sends nothing.
+
 ## Payments that bug 46 may have overwritten
 
 For an administrator, read-only. An overwritten payment has the answers of more than one transaction in its note, so this lists the payments whose note names two or more transaction numbers. It shows
@@ -175,16 +182,27 @@ For X-Charge there is also the program's own comparison with X-Charge's report: 
 
 ## Tests
 
-**Proof.** The new tests were run on the code as it was (the base, `68d2d0f15`): 19 of the 20 failed, each for the reason it names (two charges in one payment, the slip with the check's amount, the deposit without a payment,
+**The first commit (46 to 49, 59 to 61, 63).** The new tests were run on the code as it was (the base, `68d2d0f15`): 19 of the 20 failed, each for the reason it names (two charges in one payment, the slip with the check's amount, the deposit without a payment,
 the tax added twice); `Cancel_RemovesADepositWithoutItsPayment` failed because the window had nothing to remove a deposit with. The one that passed is the control: a sale after an authorization alone stays on
 the same payment (`ASale_AfterAnAuthorizationOnly_IsTheSamePayment`). No card processor was called: PayConnect, PaySimple, X-Charge and Global Payments V1 and V2 were stand-ins.
 
-**Gate** (2026-12-24): full build, no errors. AccountingTests 34, BACCTTests 50, BPAYTests 187, M2CLAIMRCVTests 54, M2ERATests 56, M2PAYWTests 33, M2RECURTests 55, MiddleTierMockTests 152, NoHqTests 147, S3aM1Tests 68,
+Gate (2026-12-24): full build, no errors. AccountingTests 34, BACCTTests 50, BPAYTests 187, M2CLAIMRCVTests 54, M2ERATests 56, M2PAYWTests 33, M2RECURTests 55, MiddleTierMockTests 152, NoHqTests 147, S3aM1Tests 68,
 VendorDirectTests 876 and VGPTests 78, all passed; ProjectFileTests 171 of 172 (1 skipped); OpenPmsApiTests 2267 of 2292 (24 skipped; `OperationsThatTakeNoSigner_AreNeverSentOne` failed on the base too and is fixed on
 main since `d6b0cd926`).
 
+**The other commits (50 to 56, 62, 64 to 69, the same amount).** On the code as it was, 23 more of the new tests failed, each for the reason it names: the number stored, logged and noted, the locked plan deleted, the charges
+of a locked day undone, one line too many in the report, no question before the second sale. Three things are not proven that way. Two tests are controls (`AnotherAmountOrDay_IsNotAsked`,
+`ARefundOfTheSameAmount_IsNotAsked`). `AutoClose_ComparesToTheCent` passed, because the insert it used stores cents; it now writes the fraction itself, and the comparison it tests is the one on which
+`AutoClose_ADynamicPlan_ComparesToTheCent` failed. `CardNumberMaskTests` are about a class that did not exist.
+
+Gate (2026-12-24), once for these commits together: full build, no errors. BAUDITTests 87, BPAYTests 212, M2ADJTests 26, M2PAYWTests 33, M2RECURTests 56, MiddleTierMockTests 152, NoHqTests 147, P262BillingTests 54, SheetTests 31,
+SWMAPTests 24, VendorDirectTests 900 and VGPTests 78, all passed; FB2Tests 436 of 438, OpenPmsApiTests 2273 of 2297, PayPlanTests 30 of 31, ProjectFileTests 171 of 172, StatementTests 15 of 16 and UnitTests 1722 of 1725,
+the rest skipped. (In that run one new test, `Run_DatedInLockedTime_IsRefused`, had filled in an amount the window refuses; corrected, and BPAYTests run again.)
+
 ## Proposed release-note lines
 
+- **The program asks before a card is charged the same amount twice in a day,** for every card company: "This patient already has a card payment of this amount today. Charge again?". Before, only Global
+  Payments V2 asked.
 - **A whole card number is never stored.** Edit Credit Card keeps only the last four digits of a number typed there, and says so; before, it stored the number and only showed it masked. Payment notes,
   statement e-mails, the Audit Trail and the recurring charges' log never show a whole number either, also for cards saved earlier.
 - **Changing the provider of an adjustment** needs the right to change the payment of every split on it, not only of the first; a payment in a locked month doesn't change.
@@ -206,4 +224,5 @@ main since `d6b0cd926`).
 - "This payment already has an approved card transaction. Enter the CareCredit purchase as a new payment."
 - "Only the last four digits of the card number are saved."
 - "The Card Number has more digits than a card number. Enter the card number only."
+- "This patient already has a card payment of this amount today. Charge again?"
 - "These procedures have a sales tax adjustment already, so none was added:" and the procedures by date, code, tooth and description.

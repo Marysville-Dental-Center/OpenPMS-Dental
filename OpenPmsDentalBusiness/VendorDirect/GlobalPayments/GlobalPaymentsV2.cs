@@ -302,21 +302,6 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 		}
 
 		#region Duplicate checks
-		///<summary>True if patNum already has a completed Global Payments V2 payment of exactly amount on date. The payment window asks before charging
-		///again. The card isn't known before the terminal reads it, so "same card" is checked as "same patient" (INFERRED).</summary>
-		public static bool HasSamePaymentOnDate(long patNum,double amount,DateTime date) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),patNum,amount,date);
-			}
-			string command="SELECT COUNT(*) FROM payment "
-				+"WHERE PatNum="+POut.Long(patNum)+" "
-				+"AND PaymentSource="+POut.Int((int)CreditCardSource.MeetInTheCloudTerminal)+" "
-				+"AND IsCcCompleted=1 "
-				+"AND PayDate="+POut.Date(date)+" "
-				+"AND ROUND(PayAmt,2)=ROUND("+POut.Double(amount)+",2)";
-			return PIn.Long(Db.GetCount(command))>0;
-		}
-
 		///<summary>True if the card was already charged amount successfully on date by another recurring charge row. The recurring charge is then declined
 		///as a duplicate unless duplicates are forced.</summary>
 		public static bool HasSameRecurringChargeOnDate(long creditCardNum,double amount,DateTime date,long recurringChargeNumExclude) {

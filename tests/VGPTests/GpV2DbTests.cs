@@ -246,12 +246,16 @@ namespace VGPTests {
 			Payment payment=new Payment { PatNum=patient.PatNum,PayAmt=20,PayDate=DateTime.Today,PaymentSource=CreditCardSource.MeetInTheCloudTerminal,
 				IsCcCompleted=true,PayNote="",ExternalId="TRN_x" };
 			Payments.Insert(payment);
-			Assert.IsTrue(GlobalPaymentsV2.HasSamePaymentOnDate(patient.PatNum,20,DateTime.Today));
-			Assert.IsFalse(GlobalPaymentsV2.HasSamePaymentOnDate(patient.PatNum,21,DateTime.Today));
-			Assert.IsFalse(GlobalPaymentsV2.HasSamePaymentOnDate(patient.PatNum,20,DateTime.Today.AddDays(-1)));
+			Assert.IsTrue(Payments.HasSameCardPaymentOnDate(patient.PatNum,20,DateTime.Today,0));
+			Assert.IsFalse(Payments.HasSameCardPaymentOnDate(patient.PatNum,21,DateTime.Today,0));
+			Assert.IsFalse(Payments.HasSameCardPaymentOnDate(patient.PatNum,20,DateTime.Today.AddDays(-1),0));
+			Assert.IsFalse(Payments.HasSameCardPaymentOnDate(patient.PatNum,20,DateTime.Today,payment.PayNum),"Not the payment itself.");
 			payment.PaymentSource=CreditCardSource.PayConnect;
 			Payments.Update(payment,true);
-			Assert.IsFalse(GlobalPaymentsV2.HasSamePaymentOnDate(patient.PatNum,20,DateTime.Today),"Only Global Payments V2 payments count.");
+			Assert.IsTrue(Payments.HasSameCardPaymentOnDate(patient.PatNum,20,DateTime.Today,0),"Every card company's payments count (owner, 2026-12-24).");
+			payment.PaymentSource=CreditCardSource.None;
+			Payments.Update(payment,true);
+			Assert.IsFalse(Payments.HasSameCardPaymentOnDate(patient.PatNum,20,DateTime.Today,0),"Not a card payment.");
 			RecurringCharge recurringCharge=new RecurringCharge { PatNum=patient.PatNum,CreditCardNum=9001,ChargeAmt=30,DateTimeCharge=DateTime.Now,
 				ChargeStatus=RecurringChargeStatus.ChargeSuccessful,ErrorMsg="" };
 			RecurringCharges.Insert(recurringCharge);

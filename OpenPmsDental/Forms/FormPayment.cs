@@ -441,7 +441,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Amount must be greater than zero.");
 				return;
 			}
-			if(!AskCardAgain()) {
+			if(!AskCardAgain() || !AskSameAmount((decimal)payAmt)) {
 				return;
 			}
 			long provNum=0;
@@ -3747,6 +3747,7 @@ namespace OpenPmsDental {
 				using FormPayConnect2 formPayConnect2=new FormPayConnect2(_payment.ClinicNum,_patient,creditCard,amount);
 				formPayConnect2.IsVoidOnly=_isVoidOnly;
 				formPayConnect2.FuncIsTransactionAllowed=isVoid => IsTransactionAllowed(isVoid,CreditCardSource.PayConnect);
+				formPayConnect2.FuncAskSameAmount=AskSameAmount;
 				if(formPayConnect2.ShowDialog()!=DialogResult.OK && !formPayConnect2.WasPaymentAttempted) {
 					return null;
 				}
@@ -3972,6 +3973,7 @@ namespace OpenPmsDental {
 			using FormPaySimple formPaySimple=new FormPaySimple(_payment.ClinicNum,_patient,amount,creditCard,carrierName:carrierName);
 			formPaySimple.IsVoidOnly=_isVoidOnly;
 			formPaySimple.FuncIsTransactionAllowed=(isVoid,isAch) => IsTransactionAllowed(isVoid,isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple);
+			formPaySimple.FuncAskSameAmount=AskSameAmount;
 			formPaySimple.ShowDialog();
 			Program program=Programs.GetCur(ProgramName.PaySimple);
 			if(prepaidAmt==0) {//Regular credit cards (not prepaid cards).
@@ -4209,6 +4211,9 @@ namespace OpenPmsDental {
 				_payment.ProcessStatus=ProcessStat.OfficeProcessed;
 				tranType=formXchargeTrans.IdxTransactionType;
 				if(!IsTransactionAllowed(isVoid:tranType==7,CreditCardSource.XServer,isSamePayment:tranType==6)) {
+					return null;
+				}
+				if((tranType==0 || tranType==2) && !AskSameAmount((decimal)amt)) {//a purchase by credit or debit card
 					return null;
 				}
 				if(tranType==6) {//an adjustment of the amount charged
@@ -4577,6 +4582,9 @@ namespace OpenPmsDental {
 			EdgeExpressTransType edgeExpressTransType=formEdgeExpressTrans.EdgeExpressTransTypeCur;
 			bool isCaptureOfThisPayment=IsCaptureOfThisPayment(edgeExpressTransType,formEdgeExpressTrans.TransactionId);
 			if(!IsTransactionAllowed(isVoid:edgeExpressTransType==EdgeExpressTransType.CreditVoid,CreditCardSource.EdgeExpressRCM,isCaptureOfThisPayment)) {
+				return null;
+			}
+			if(prepaidAmt==0 && edgeExpressTransType.In(EdgeExpressTransType.CreditSale,EdgeExpressTransType.DebitSale) && !AskSameAmount(Math.Abs(PIn.Decimal(textAmount.Text)))) {
 				return null;
 			}
 			if(isCaptureOfThisPayment) {

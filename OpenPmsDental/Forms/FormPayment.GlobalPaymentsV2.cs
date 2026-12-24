@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 			}
 			decimal amount=Math.Abs(PIn.Decimal(textAmount.Text));
 			using FormGlobalPaymentsV2 formGlobalPaymentsV2=new FormGlobalPaymentsV2(_patient,_payment.ClinicNum,amount,creditCardV2,canUseNewCard,
-				transactionIdVoid,(decimal)_paymentOld.PayAmt);
+				transactionIdVoid,(decimal)_paymentOld.PayAmt) { PayNumFrom=_payment.PayNum };
 			if(formGlobalPaymentsV2.ShowDialog()!=DialogResult.OK || formGlobalPaymentsV2.ResultOut==null || !formGlobalPaymentsV2.ResultOut.IsApproved) {
 				if(formGlobalPaymentsV2.ChargeDoubtOut!=null) {//the window has told the user and written the Audit Trail
 					TakeCardChargeDoubt(formGlobalPaymentsV2.ChargeDoubtOut,isShown:true,isLogged:true);

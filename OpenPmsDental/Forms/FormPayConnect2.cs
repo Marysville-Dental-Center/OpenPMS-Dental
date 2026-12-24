@@ -52,6 +52,10 @@ namespace OpenPmsDental {
 		public bool IsVoidOnly;
 		///<summary>Set by the payment window: whether the payment could be saved after a transaction (true: a void), with a message when not. Asked before anything is charged.</summary>
 		public Func<bool,bool> FuncIsTransactionAllowed;
+		///<summary>Set by the payment window: asks before a sale of an amount that the patient's card was charged today already. False: don't charge.</summary>
+		public Func<decimal,bool> FuncAskSameAmount;
+		///<summary>The amount the user said Yes to, which isn't asked about again in this window.</summary>
+		private int _amountInCentsConfirmed=-1;
 		///<summary>BUGS-LEDGER: the transaction of this window whose result is not known, or null. The payment window tells the user and writes the Audit Trail.</summary>
 		public CardChargeDoubt ChargeDoubtOut;
 
@@ -547,10 +551,24 @@ namespace OpenPmsDental {
 		}
 
 
+		private bool AskSameAmount(int amountInCents) {
+			if(FuncAskSameAmount==null || _isAddingCard || amountInCents<=0 || amountInCents==_amountInCentsConfirmed) {
+				return true;
+			}
+			if(!FuncAskSameAmount(amountInCents/100m)) {
+				return false;
+			}
+			_amountInCentsConfirmed=amountInCents;
+			return true;
+		}
+
 		///<summary>Originally from FormPayConnect2IFrame_Load().</summary>
 		public async void SetUpIframe(int amountInCents,bool update=false) {
 			if(FuncIsTransactionAllowed!=null && !FuncIsTransactionAllowed(false)) {
 				return;//the payment form charges the card by itself, so it is not even shown
+			}
+			if(!AskSameAmount(amountInCents)) {
+				return;
 			}
 			if(iframeOpen) {
 				if(!update) {
@@ -754,6 +772,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!_didHostedFormSucceed && FuncIsTransactionAllowed!=null && !FuncIsTransactionAllowed(radioVoid.Checked)) {
+				return;
+			}
+			if(!_didHostedFormSucceed && radioSale.Checked && !AskSameAmount(GetAmountFieldAsCents())) {
 				return;
 			}
 			if(!ProcessTransaction()) {

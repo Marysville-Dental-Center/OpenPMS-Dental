@@ -76,6 +76,11 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>Before a sale: false when the patient's card was charged this amount today already and the user says No. An insurer's card (PayNum 0) isn't asked about.</summary>
+		private bool AskSameAmount(decimal amount) {
+			return _payment.PayNum==0 || CardSameAmountL.Confirm(this,_payment.PatNum,amount,_payment.PayNum);
+		}
+
 		private long GetPayTypeForRun(CreditCardSource creditCardSource) {
 			return PrefC.GetBool(PrefName.PaymentsPromptForPayType) && listPayType.SelectedIndex>=0 ? _listDefsPaymentType[listPayType.SelectedIndex].DefNum : GetPayTypeOfSetup(creditCardSource);
 		}

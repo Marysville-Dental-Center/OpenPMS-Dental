@@ -38,6 +38,8 @@ namespace OpenPmsDental {
 		public string ReceiptOut="";
 		///<summary>True if the user asked to save the card (and was allowed to).</summary>
 		public bool DoSaveCard;
+		///<summary>The payment this window is opened from: it doesn't count as an earlier one of the same amount.</summary>
+		public long PayNumFrom;
 
 		///<summary>creditCardSaved: the payment window's selected card if it is a Global Payments V2 card, else null. canUseNewCard is false when the clinic's
 		///"Prevent saving new cards" is set. transactionIdVoid and amountVoid: the transaction of the payment being edited, to offer a void; "" for none.
@@ -192,7 +194,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Choose a card.");
 				return;
 			}
-			if(transType==GpV2TransType.Sale && _patient!=null && !ConfirmNotDuplicate(amount)) {
+			if(transType==GpV2TransType.Sale && _patient!=null && !CardSameAmountL.Confirm(this,_patient.PatNum,amount,PayNumFrom)) {
 				return;
 			}
 			if(ChargeDoubtOut!=null && MessageBox.Show(this,ChargeDoubtOut.GetAskAgainText(),GlobalPaymentsV2.DisplayName,MessageBoxButtons.YesNo)!=DialogResult.Yes) {
@@ -245,23 +247,6 @@ namespace OpenPmsDental {
 				return;
 			}
 			FinishRun(result);
-		}
-
-		///<summary>False when the patient already has a Global Payments V2 payment of this amount today and the user doesn't want to charge again. Runs
-		///before anything is sent, inside an async handler, so it never throws: when the check itself fails the user decides.</summary>
-		private bool ConfirmNotDuplicate(decimal amount) {
-			bool hasSamePayment;
-			try {
-				hasSamePayment=GlobalPaymentsV2.HasSamePaymentOnDate(_patient.PatNum,(double)amount,DateTime.Today);
-			}
-			catch(Exception ex) {
-				return MessageBox.Show(this,Lan.g(this,"Could not check for an earlier Global Payments V2 payment of this amount today:")+" "+ex.Message+"\r\n"
-					+Lan.g(this,"Charge anyway?"),GlobalPaymentsV2.DisplayName,MessageBoxButtons.YesNo)==DialogResult.Yes;
-			}
-			if(!hasSamePayment) {
-				return true;
-			}
-			return MsgBox.Show(this,MsgBoxButtons.YesNo,"This patient already has a Global Payments V2 payment of this amount today. Charge again?");
 		}
 
 		private void ShowStatusFromPoolThread(string status) {

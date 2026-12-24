@@ -29,6 +29,8 @@ namespace OpenPmsDental {
 		public bool IsVoidOnly;
 		///<summary>Set by the payment window: whether the payment could be saved after a transaction (is it a void, is it ACH), with a message when not. Asked before anything is charged.</summary>
 		public Func<bool,bool,bool> FuncIsTransactionAllowed;
+		///<summary>Set by the payment window: asks before a sale of an amount that the patient's card was charged today already. False: don't charge.</summary>
+		public Func<decimal,bool> FuncAskSameAmount;
 		///<summary>What was asked of PaySimple, as staff call it.</summary>
 		public string TransactionName {
 			get {
@@ -664,6 +666,11 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			if(FuncIsTransactionAllowed!=null && !FuncIsTransactionAllowed(TransactionName=="void",tabControl.SelectedTab!=tabCredit)) {
+				return;
+			}
+			if(FuncAskSameAmount!=null && TransactionName.EndsWith("sale",StringComparison.Ordinal)
+				&& !FuncAskSameAmount(PIn.Decimal(tabControl.SelectedTab!=tabCredit ? textAmountACH.Text : textAmount.Text)))
+			{
 				return;
 			}
 			Cursor=Cursors.WaitCursor;

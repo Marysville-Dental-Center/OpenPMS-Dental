@@ -200,7 +200,6 @@ namespace VGPTests {
 			Type type=Type.GetType("OpenPmsDentalBusiness."+"VendorDirect.GlobalPayments.GlobalPaymentsV2"+",OpenPmsDentalBusiness");
 			Assert.IsNotNull(type);
 			foreach(Tuple<string,Type[]> tuple in new[] {
-				Tuple.Create("HasSamePaymentOnDate",new[] { typeof(long),typeof(double),typeof(DateTime) }),
 				Tuple.Create("HasSameRecurringChargeOnDate",new[] { typeof(long),typeof(double),typeof(DateTime),typeof(long) }),
 				Tuple.Create("GetRecurringChargeInDoubt",new[] { typeof(long) }),
 				Tuple.Create("GetRecurringChargesInDoubt",new[] { typeof(System.Collections.Generic.List<long>) }) })
@@ -213,11 +212,12 @@ namespace VGPTests {
 				Assert.IsFalse(start.Contains("Meth.NoCheckMiddleTierRole()"),tuple.Item1);
 			}
 			string form=RepoFiles.Read(@"OpenPmsDental\Forms\FormGlobalPaymentsV2.cs");
-			int indexCheck=form.IndexOf("GlobalPaymentsV2.HasSamePaymentOnDate(");
-			int indexMethod=form.LastIndexOf("private bool ConfirmNotDuplicate(",Math.Max(indexCheck,0));
-			Assert.IsTrue(indexCheck>0 && indexMethod>0 && form.LastIndexOf("try {",indexCheck)>indexMethod,
-				"The payment window's duplicate check can't throw out of the async Run handler.");
-			StringAssert.Contains(form,"!ConfirmNotDuplicate(amount)");
+			string check=RepoFiles.Read(@"OpenPmsDental\Logic\CardSameAmountL.cs");
+			int indexCheck=check.IndexOf("Payments.HasSameCardPaymentOnDate(");
+			int indexMethod=check.LastIndexOf("public static bool Confirm(",Math.Max(indexCheck,0));
+			Assert.IsTrue(indexCheck>0 && indexMethod>0 && check.LastIndexOf("try {",indexCheck)>indexMethod,
+				"The check for an earlier payment of the same amount can't throw out of the async Run handler.");
+			StringAssert.Contains(form,"!CardSameAmountL.Confirm(this,_patient.PatNum,amount,PayNumFrom)");
 		}
 
 		[TestMethod]
