@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -23,6 +25,9 @@ namespace OpenPmsDentalBusiness{
 				supplyNeeded.SupplyNeededNum=Meth.GetLong(MethodBase.GetCurrentMethod(),supplyNeeded);
 				return supplyNeeded.SupplyNeededNum;
 			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return ApiRows.Insert(supplyNeeded);
+			}
 			return Crud.SupplyNeededCrud.Insert(supplyNeeded);
 		}
 
@@ -32,6 +37,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyNeeded);
 				return;
 			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				ApiRows.Update(supplyNeeded);
+				return;
+			}
 			Crud.SupplyNeededCrud.Update(supplyNeeded);
 		}
 
@@ -39,6 +48,10 @@ namespace OpenPmsDentalBusiness{
 		public static void DeleteObject(SupplyNeeded supplyNeeded){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyNeeded);
+				return;
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplyCalls.Area.DeleteRow<SupplyNeeded>(supplyNeeded.SupplyNeededNum);
 				return;
 			}
 			Crud.SupplyNeededCrud.Delete(supplyNeeded.SupplyNeededNum);

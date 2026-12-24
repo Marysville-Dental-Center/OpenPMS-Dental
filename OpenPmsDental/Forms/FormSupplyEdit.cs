@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 using CodeBase;
 
 namespace OpenPmsDental {
@@ -18,6 +19,9 @@ namespace OpenPmsDental {
 		//private long categoryInitialVal;
 		//private Supply SuppOriginal;
 		//private List<Def> _listSupplyCatDefs;
+
+		///<summary>MA-ROUTE-ACCT: the supply that a new one comes before, 0 for last. The OpenPMS API places it with the save; the window that opened this one does so otherwise.</summary>
+		public long SupplyNumBefore;
 
 		public FormSupplyEdit() {
 			InitializeComponent();
@@ -88,13 +92,21 @@ namespace OpenPmsDental {
 				return;
 			}
 			try{
-				Supplies.DeleteObject(SupplyCur);
+				if(!SetupListsL.TrySave(() => Supplies.DeleteObject(SupplyCur))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
 				return;
 			}
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>MA-ROUTE-ACCT: the supply, its stock, its settings and its place in one save. Refused, the supply is as it was, and the window stays open.</summary>
+		private bool TrySaveRouted(Supply supplyOld,float? levelOnHand) {
+			SupplySetting supplySetting=new SupplySetting { ReorderLevel=PIn.Double(textReorderLevel.Text),IsLotTracked=checkLotTracked.Checked,IsImplant=checkImplant.Checked };
+			return SetupListsL.TrySave(() => SupplySaves.Save(SupplyCur,SupplyCur.IsNew ? null : supplyOld,levelOnHand,supplySetting,SupplyNumBefore),SupplyCur,supplyOld);
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -110,6 +122,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a description.");
 				return;
 			}
+			Supply supplyOld=SupplyCur.Copy();
 			SupplyCur.Category=comboCategory.GetSelectedDefNum();
 			SupplyCur.CatalogNumber=textCatalogNumber.Text;
 			SupplyCur.Descript=textDescript.Text;
@@ -130,6 +143,12 @@ namespace OpenPmsDental {
 				SupplyCur.ItemOrder=0;//keeps it at top of list
 			}
 			SupplyCur.IsHidden=checkIsHidden.Checked;
+			if(SupplyCalls.IsOn()) {
+				if(TrySaveRouted(supplyOld,isOnHandChanged && (SupplyCur.IsNew || !InventoryTracking.IsEnabled()) ? levelOnHandTyped : (float?)null)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(SupplyCur.IsNew){
 				SupplyCur.SupplyNum=Supplies.Insert(SupplyCur);
 			}

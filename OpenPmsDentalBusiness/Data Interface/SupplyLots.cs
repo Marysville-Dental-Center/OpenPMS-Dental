@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Lots of supplies (supplylot). Not cached. QtyOnHand is set only by SupplyLedgers from the ledger.</summary>
@@ -61,6 +62,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SupplyLot>(MethodBase.GetCurrentMethod(),supplyNum,lotNumber,dateExpiry,supplyOrderItemNum);
 			}
+			SupplyCalls.CheckDirect("SupplyLots.GetOrInsert");//routed, a lot is made with the receipt, the confirmation or the count that names it
 			lotNumber=(lotNumber??"").Trim();
 			if(lotNumber=="") {
 				throw new ApplicationException(Lans.g("SupplyLots","A lot number is required."));
@@ -91,6 +93,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyLot);
 				return;
 			}
+			SupplyCalls.CheckDirect("SupplyLots.UpdateNumberAndExpiry");//routed, what changed (AreaCalls.SaveRow)
 			Db.NonQ("UPDATE supplylot SET LotNumber='"+POut.String(supplyLot.LotNumber)+"',DateExpiry="+POut.Date(supplyLot.DateExpiry)+" "
 				+"WHERE SupplyLotNum="+POut.Long(supplyLot.SupplyLotNum));
 		}

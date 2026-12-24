@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness{
 	
@@ -46,6 +47,7 @@ namespace OpenPmsDentalBusiness{
 				supplyOrderItem.SupplyOrderItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),supplyOrderItem);
 				return supplyOrderItem.SupplyOrderItemNum;
 			}
+			SupplyCalls.CheckDirect("SupplyOrderItems.Insert");//routed, SupplySaves.AddItems
 			return Crud.SupplyOrderItemCrud.Insert(supplyOrderItem);
 		}
 
@@ -55,6 +57,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyOrderItem);
 				return;
 			}
+			SupplyCalls.CheckDirect("SupplyOrderItems.Update");//routed, what changed (AreaCalls.SaveRow)
 			Crud.SupplyOrderItemCrud.Update(supplyOrderItem);
 		}
 
@@ -62,6 +65,10 @@ namespace OpenPmsDentalBusiness{
 		public static void DeleteObject(SupplyOrderItem supplyOrderItem){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyOrderItem);
+				return;
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplyCalls.Area.DeleteRow<SupplyOrderItem>(supplyOrderItem.SupplyOrderItemNum);
 				return;
 			}
 			//validate that not already in use.

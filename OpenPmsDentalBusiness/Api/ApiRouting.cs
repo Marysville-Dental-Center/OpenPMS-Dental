@@ -67,6 +67,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-ACCT: clock events, time adjustments, pay periods, time card rules and employees (docs/specs/api-accounting-time-supplies.md, saves in Api/TimeClock).
 		///Not in AreasInThisBuild: it shares nothing with another area and can be switched on by itself.</summary>
 		TimeClock,
+		///<summary>MA-ROUTE-ACCT: suppliers, supplies with their settings, lots, stock ledger and counts, supply orders, needed supplies and the default materials of a code
+		///(docs/specs/api-accounting-time-supplies.md, saves in Api/SuppliesArea). Not in AreasInThisBuild: switched on with procedures or before them.</summary>
+		Supplies,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -172,6 +175,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.TasksCommlog:
 				case ApiArea.Images:
 				case ApiArea.TimeClock:
+				case ApiArea.Supplies:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -214,6 +218,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "images, sheets and forms";
 				case ApiArea.TimeClock:
 					return "the time clock";
+				case ApiArea.Supplies:
+					return "supplies";
 				default:
 					return apiArea.ToString();
 			}
@@ -257,6 +263,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return ImagesArea.ImagesOperations.OperationIds;
 				case ApiArea.TimeClock:
 					return TimeClock.TimeClockOperations.OperationIds;
+				case ApiArea.Supplies:
+					return SuppliesArea.SupplyOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -298,6 +306,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (ImagesArea.ImagesOperations.ResourcePath,ImagesArea.ImagesOperations.FeatureImagesArea);
 				case ApiArea.TimeClock://the same
 					return (TimeClock.TimeClockOperations.ResourcePath,TimeClock.TimeClockOperations.FeatureTimeClockArea);
+				case ApiArea.Supplies://the same
+					return (SuppliesArea.SupplyOperations.ResourcePath,SuppliesArea.SupplyOperations.FeatureSuppliesArea);
 				default:
 					return null;
 			}

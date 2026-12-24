@@ -6,6 +6,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -81,6 +82,7 @@ namespace OpenPmsDentalBusiness{
 				supply.SupplyNum=Meth.GetLong(MethodBase.GetCurrentMethod(),supply);
 				return supply.SupplyNum;
 			}
+			SupplyCalls.CheckDirect("Supplies.Insert");//routed, SupplySaves.Save
 			if(!InventoryTracking.IsInstalled()) {//A database without the inventory tables: as before.
 				return Crud.SupplyCrud.Insert(supply);
 			}
@@ -106,6 +108,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supply);
 				return;
 			}
+			SupplyCalls.CheckDirect("Supplies.Update");//routed, SupplySaves.Save, or what changed (AreaCalls.SaveRow)
 			Crud.SupplyCrud.Update(supply);
 		}
 
@@ -113,6 +116,10 @@ namespace OpenPmsDentalBusiness{
 		public static void DeleteObject(Supply supply){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supply);
+				return;
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.DeleteSupply(supply.SupplyNum);
 				return;
 			}
 			//validate that not already in use.
@@ -137,6 +144,10 @@ namespace OpenPmsDentalBusiness{
 		///places, hidden supplies too, whose order among the others stays.</summary>
 		public static void MoveGroup(List<Supply> listSupplies,Supply supplyOther,bool isUp) {
 			Meth.NoCheckMiddleTierRole();
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT
+				SupplySaves.Move(listSupplies.ConvertAll(x => x.SupplyNum),supplyOther.SupplyNum,isUp);
+				return;
+			}
 			List<Supply> listSuppliesCat=GetList(null,true,"",new List<long> { supplyOther.Category });
 			Supply supply=listSuppliesCat.Find(x => x.SupplyNum==supplyOther.SupplyNum);
 			if(supply==null) {
@@ -152,6 +163,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The place of a supply that was just added: before supplyNumBefore, where that one is in its category, else the one it was stored with.</summary>
 		public static void PlaceNew(Supply supplyNew,long supplyNumBefore) {
 			Meth.NoCheckMiddleTierRole();
+			SupplyCalls.CheckDirect("Supplies.PlaceNew");//routed, SupplySaves.Save
 			List<Supply> listSuppliesCat=GetList(null,true,"",new List<long> { supplyNew.Category });
 			Supply supply=listSuppliesCat.Find(x => x.SupplyNum==supplyNew.SupplyNum);
 			if(supply==null || !listSuppliesCat.Exists(x => x.SupplyNum==supplyNumBefore)) {

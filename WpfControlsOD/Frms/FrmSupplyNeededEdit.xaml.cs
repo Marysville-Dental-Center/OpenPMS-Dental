@@ -37,8 +37,11 @@ namespace OpenPmsDental {
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(SupplyNeededCur.IsNew){
 				IsDialogOK=false;
+				return;
 			}
-			SupplyNeededs.DeleteObject(SupplyNeededCur);
+			if(!SetupListsL.TrySave(() => SupplyNeededs.DeleteObject(SupplyNeededCur))) {
+				return;
+			}
 			IsDialogOK=true;
 		}
 
@@ -56,10 +59,14 @@ namespace OpenPmsDental {
 			SupplyNeededCur.DateAdded=PIn.Date(textVDate.Text);
 			SupplyNeededCur.Description=textDescription.Text;
 			if(SupplyNeededCur.IsNew) {
-				SupplyNeededs.Insert(SupplyNeededCur);
+				if(!SetupListsL.TrySave(() => SupplyNeededs.Insert(SupplyNeededCur))) {
+					return;
+				}
 			}
 			else {
-				SupplyNeededs.Update(SupplyNeededCur);
+				if(!SetupListsL.TrySave(() => SupplyNeededs.Update(SupplyNeededCur))) {
+					return;
+				}
 			}
 			IsDialogOK=true;
 		}

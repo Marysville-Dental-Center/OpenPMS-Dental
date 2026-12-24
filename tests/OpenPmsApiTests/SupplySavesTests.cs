@@ -1,0 +1,255 @@
+// MA-ROUTE-ACCT (docs/specs/api-accounting-time-supplies.md, sections 4 and 11): supplies, their orders and their stock through the OpenPMS API.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class SupplySavesTests {
+		private AreaKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new AreaKit(ApiArea.Supplies);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		private static B.Supply MakeSupply() {
+			return new B.Supply { SupplyNum=41,SupplierNum=5,Category=3,Descript="Gloves",Price=12.5,LevelOnHand=4,OrderQty=2,ItemOrder=7 };
+		}
+
+		private static B.SupplySetting MakeSetting() {
+			return new B.SupplySetting { ReorderLevel=2.5,IsLotTracked=true };
+		}
+
+		#region Supplies and suppliers
+		private void ServeSave() {
+			_kit.Api.Serve(ApiOperations.SaveSupply,call => new JsonObject { ["Supply"]=new JsonObject { ["SupplyNum"]=41 },["Settings"]=null },
+				call => call.Body["SupplyNum"]==null ? "" : "/supplies/41");
+		}
+
+		[TestMethod]
+		public void ANewSupply_WithItsStock_Settings_AndPlace_IsOneSave() {
+			ServeSave();
+			B.Supply supply=MakeSupply();
+			supply.SupplyNum=0;
+			SupplySaves.Save(supply,null,4.257f,MakeSetting(),supplyNumBefore:9);
+			Assert.AreEqual(41,supply.SupplyNum);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("5 Gloves 4.26 9",body["SupplierNum"]+" "+body["Descript"]+" "+body["LevelOnHand"]+" "+body["InsertBefore"]);
+			ClinicalKit.AssertJson("{\"ReorderLevel\":2.5,\"IsLotTracked\":true,\"IsImplant\":false}",JsonNode.Parse(body["Settings"]!.ToJsonString()));
+			Assert.IsFalse(body.ContainsKey("SupplyNum") || body.ContainsKey("ItemOrder"),"The API gives both.");
+			CollectionAssert.AreEqual(new[] { "POST /supplies/Save" },_kit.TakeRequests());
+		}
+
+		[TestMethod]
+		public void AStoredSupply_SendsWhatChanged_AndIsRefusedWhenItChangedElsewhere() {
+			ServeSave();
+			B.Supply supplyOld=MakeSupply();
+			string path=_kit.Store(supplyOld);
+			B.Supply supply=supplyOld.Copy();
+			supply.Price=13;
+			supply.IsHidden=true;
+			supply.ItemOrder=0;
+			_kit.Api.Documents[path]["LevelOnHand"]=1;//a delivery or a use meanwhile is no change of the supply
+			SupplySaves.Save(supply,supplyOld,null,MakeSetting(),0);
+			CollectionAssert.AreEquivalent(new[] { "SupplyNum","Price","IsHidden","Settings" },_kit.GetBody().Select(x => x.Key).ToList());
+			CollectionAssert.AreEqual(new[] { "GET /supplies/41","POST /supplies/Save" },_kit.TakeRequests());
+			_kit.Api.Documents[path]["Descript"]="Gloves, large";
+			supply.Price=14;
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => SupplySaves.Save(supply,supplyOld,null,MakeSetting(),0));
+		}
+
+		[TestMethod]
+		public void ASupplyOrSupplierInUse_IsRefusedInTheProgramsWords() {
+			_kit.Store(MakeSupply());
+			_kit.Api.Serve(ApiRowTables.Get<B.Supply>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"stock_history","In use"),call => "/supplies/41");
+			StringAssert.Contains(Assert.ThrowsExactly<ApplicationException>(() => B.Supplies.DeleteObject(MakeSupply())).Message,"Hide it instead");
+			_kit.Api.Serve(ApiRowTables.Get<B.Supply>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"in_use","In use",x => x["references"]=new JsonArray(
+				new JsonObject { ["kind"]="SupplyOrder",["num"]=3,["text"]="order 3" })),call => "/supplies/41");
+			StringAssert.Contains(Assert.ThrowsExactly<ApplicationException>(() => B.Supplies.DeleteObject(MakeSupply())).Message,"already in use on an order");
+		}
+
+		///<summary>The sign-in to its website is sent only when it changed, and nothing that is read back has it.</summary>
+		[TestMethod]
+		public void ASupplier_KeepsItsSignIn_AndSendsAChangedOne() {
+			B.Supplier supplierOld=new B.Supplier { SupplierNum=6,Name="Example Dental Supply",UserName="example",Password="synthetic" };
+			string path=_kit.Store(supplierOld);
+			_kit.Api.Serve(ApiRowTables.Get<B.Supplier>().Update!,call => _kit.Api.Documents[path].DeepClone(),call => path);
+			B.Supplier supplier=new B.Supplier { SupplierNum=6,Name="Example Dental Supply",UserName="example",Password="synthetic",Note="Closed on Fridays" };
+			SupplySaves.SaveSupplier(supplier,supplierOld);
+			ClinicalKit.AssertJson("{\"Note\":\"Closed on Fridays\"}",_kit.GetBody());
+			supplier.Note="";
+			supplier.Password="synthetic2";
+			SupplySaves.SaveSupplier(supplier,supplierOld);
+			ClinicalKit.AssertJson("{\"Password\":\"synthetic2\"}",_kit.GetBody());
+			Assert.IsFalse(_kit.ListLog.Any(x => x.Contains("synthetic2")));
+			_kit.TakeRequests();
+			SupplySaves.SaveSupplier(supplierOld,supplierOld);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
+		[TestMethod]
+		public void Places_Materials_NeededSupplies() {
+			_kit.Api.Serve(ApiOperations.MoveSupplies,call => null);
+			B.Supplies.MoveGroup(new List<B.Supply> { MakeSupply() },new B.Supply { SupplyNum=40,Category=3 },isUp:true);
+			ClinicalKit.AssertJson("{\"SupplyNums\":[41],\"SupplyNumPast\":40,\"Direction\":\"Up\"}",_kit.GetBody());
+			_kit.Api.Serve(ApiOperations.ReplaceSupplyProcCodes,call => new JsonObject { ["Items"]=new JsonArray() });
+			B.SupplyProcCodes.SyncForCode(77,new List<B.SupplyProcCode> { new B.SupplyProcCode { SupplyNum=41,Quantity=1.5 } });
+			ClinicalKit.AssertJson("{\"CodeNum\":77,\"Items\":[{\"SupplyNum\":41,\"Quantity\":1.5}]}",JsonNode.Parse(_kit.GetBody().ToJsonString().Replace("1.50","1.5")));
+			B.SupplyProcCodes.SyncForCode(77,new List<B.SupplyProcCode>());
+			ClinicalKit.AssertJson("{\"CodeNum\":77,\"Items\":[]}",_kit.GetBody());
+			_kit.TakeRequests();
+			B.SupplyNeeded supplyNeeded=new B.SupplyNeeded { Description="Masks",DateAdded=new DateTime(2026,3,4) };
+			B.SupplyNeededs.Insert(supplyNeeded);
+			supplyNeeded.Description="Masks, blue";
+			B.SupplyNeededs.Update(supplyNeeded);
+			B.SupplyNeededs.DeleteObject(supplyNeeded);
+			string row="/supplyneededs/"+supplyNeeded.SupplyNeededNum;
+			CollectionAssert.AreEqual(new[] { "POST /supplyneededs","GET "+row,"PUT "+row,"GET "+row,"DELETE "+row },_kit.TakeRequests());
+		}
+		#endregion Supplies and suppliers
+
+		#region Orders
+		///<summary>"Not placed" is no date there, and a date after 2200 here.</summary>
+		[TestMethod]
+		public void AnOrder_ThatIsPlaced_SendsItsDate_AndMarksItsItems() {
+			_kit.Api.Documents["/supplyorders/8"]=ClinicalKit.ToJson(new B.SupplyOrder { SupplyOrderNum=8,SupplierNum=5,AmountTotal=30,Note="" });
+			_kit.Api.Serve(ApiRowTables.Get<B.SupplyOrder>().Update!,call => _kit.Api.Documents["/supplyorders/8"].DeepClone(),call => "/supplyorders/8");
+			B.SupplyOrder supplyOrderOld=new B.SupplyOrder { SupplyOrderNum=8,SupplierNum=5,AmountTotal=30,Note="",DatePlaced=new DateTime(2500,1,1) };
+			B.SupplyOrder supplyOrder=supplyOrderOld.Copy();
+			SupplySaves.UpdateOrder(supplyOrder,supplyOrderOld,isMarkingItems:false);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			supplyOrder.DatePlaced=new DateTime(2026,3,4);
+			supplyOrder.UserNum=7;
+			supplyOrder.DateReceived=new DateTime(2026,3,6);
+			SupplySaves.UpdateOrder(supplyOrder,supplyOrderOld,isMarkingItems:true);
+			ClinicalKit.AssertJson("{\"DatePlaced\":\"2026-03-04\",\"UserNum\":7,\"DateReceived\":\"2026-03-06\",\"MarkItemsReceived\":true}",_kit.GetBody());
+			_kit.Api.Documents["/supplyorders/8"]["DatePlaced"]="2026-03-04";
+			supplyOrderOld.DatePlaced=new DateTime(2026,3,4);
+			supplyOrder=supplyOrderOld.Copy();
+			supplyOrder.DatePlaced=new DateTime(2300,1,1);
+			SupplySaves.UpdateOrder(supplyOrder,supplyOrderOld,isMarkingItems:false);
+			ClinicalKit.AssertJson("{\"DatePlaced\":null}",_kit.GetBody());
+		}
+
+		[TestMethod]
+		public void Orders_AreMadeAndFilled_InOneCallEach() {
+			_kit.Api.Serve(ApiRowTables.Get<B.SupplyOrder>().Create!,call => new JsonObject { ["SupplyOrderNum"]=8 });
+			SupplySaves.CreateOrder(5);
+			ClinicalKit.AssertJson("{\"SupplierNum\":5}",_kit.GetBody());
+			_kit.Api.Serve(ApiOperations.CreateSupplyOrders,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["SupplyOrderNum"]=8 },new JsonObject { ["SupplyOrderNum"]=9 }) });
+			Assert.AreEqual(2,SupplySaves.CreateOrders(new List<long> { 41,42 },isFromOrderQty:true));
+			ClinicalKit.AssertJson("{\"SupplyNums\":[41,42],\"FromOrderQty\":true}",_kit.GetBody());
+			_kit.Api.Serve(ApiOperations.AddSupplyOrderItems,call => new JsonObject { ["SupplyOrderNum"]=8 });
+			SupplySaves.AddItems(8,new List<long> { 41 });
+			CollectionAssert.AreEqual(new[] { "POST /supplyorders","POST /supplyorders/CreateMany","POST /supplyorders/8/AddItems" },_kit.TakeRequests());
+			_kit.Store(new B.SupplyOrderItem { SupplyOrderItemNum=3,SupplyOrderNum=8,SupplyNum=41 });
+			_kit.Api.Serve(ApiRowTables.Get<B.SupplyOrderItem>().Delete!,call => null,call => "/supplyorderitems/3");
+			B.SupplyOrderItems.DeleteObject(new B.SupplyOrderItem { SupplyOrderItemNum=3 });
+			_kit.Store(new B.SupplyOrder { SupplyOrderNum=8 });
+			_kit.Api.Serve(ApiRowTables.Get<B.SupplyOrder>().Delete!,call => null,call => "/supplyorders/8");
+			B.SupplyOrders.DeleteObject(new B.SupplyOrder { SupplyOrderNum=8 });
+			CollectionAssert.AreEqual(new[] { "GET /supplyorderitems/3","DELETE /supplyorderitems/3","GET /supplyorders/8","DELETE /supplyorders/8" },_kit.TakeRequests());
+		}
+
+		[TestMethod]
+		public void AReceipt_HasItsLots_AndTheAnswerTheWindowAskedFor() {
+			_kit.Api.Serve(ApiOperations.ReceiveSupplies,call => new JsonObject { ["Items"]=new JsonArray(),["Next"]=null,["ServerDateTime"]="2026-03-04T08:00:00-08:00" });
+			B.InventoryTracking.Receive(new List<B.SupplyReceiveLine> { new B.SupplyReceiveLine { SupplyOrderItemNum=3,Quantity=2,LotNumber=" A1 ",DateExpiry=new DateTime(2027,1,31) },
+				new B.SupplyReceiveLine { SupplyOrderItemNum=4,Quantity=1 },new B.SupplyReceiveLine { SupplyOrderItemNum=5,Quantity=0 } });
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual(2,body["Lines"]!.AsArray().Count);
+			Assert.AreEqual("A1 2027-01-31",body["Lines"]![0]!["LotNumber"]+" "+body["Lines"]![0]!["DateExpiry"]);
+			Assert.IsNull(body["Lines"]![1]!["LotNumber"]);
+			Assert.AreEqual("Yes",(string)body["Answers"]!["more_than_ordered"]!);
+		}
+		#endregion Orders
+
+		#region Stock
+		///<summary>Automatic, no lot, a stored lot, and one typed from the package that is not stored yet are four things.</summary>
+		[TestMethod]
+		public void MaterialsConfirmed_SayWhichLot() {
+			_kit.Api.Serve(ApiOperations.ConfirmSupplyMaterials,call => new JsonObject { ["Items"]=new JsonArray(),["Next"]=null,["ServerDateTime"]="2026-03-04T08:00:00-08:00",
+				["ProcNumsSkipped"]=new JsonArray(12L) });
+			List<long> listProcNumsSkipped=B.InventoryTracking.ConfirmMaterials(new List<long> { 11,12 },new List<B.SupplyUsageLine> { new B.SupplyUsageLine(11,41,-1,2),
+				new B.SupplyUsageLine(11,42,0,1),new B.SupplyUsageLine(11,43,6,1),
+				new B.SupplyUsageLine(11,44,-2,1) { LotNumber="Z9",DateExpiry=new DateTime(2028,5,1) } },"Package was thrown away");
+			CollectionAssert.AreEqual(new List<long> { 12 },listProcNumsSkipped);
+			JsonObject body=_kit.GetBody();
+			CollectionAssert.AreEqual(new[] { "Auto   ","None   "," 6  ","  Z9 2028-05-01" },body["Lines"]!.AsArray()
+				.Select(x => x!["Lot"]+" "+x["SupplyLotNum"]+" "+x["LotNumber"]+" "+x["DateExpiry"]).ToList());
+			Assert.AreEqual("Package was thrown away Yes",body["ReasonImplantWithoutLot"]+" "+body["Answers"]!["lot_short"]);
+			B.InventoryTracking.ConfirmMaterials(new List<long> { 11 },new List<B.SupplyUsageLine>());
+			Assert.AreEqual(0,_kit.GetBody()["Lines"]!.AsArray().Count);
+			Assert.IsFalse(_kit.GetBody().ContainsKey("ReasonImplantWithoutLot"));
+		}
+
+		[TestMethod]
+		public void Adjustments_TheQuantityTyped_AndTheRepair() {
+			_kit.Api.Serve(ApiOperations.AdjustSupplyStock,call => new JsonObject { ["SupplyNum"]=41 });
+			B.InventoryTracking.Adjust(41,0,-1.5,"Dropped");
+			Assert.AreEqual("-1.5 Dropped",((decimal)_kit.GetBody()["Quantity"]!).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" "+_kit.GetBody()["Reason"]);
+			_kit.Api.Serve(ApiOperations.SetSupplyOnHand,call => new JsonObject { ["SupplyNum"]=41 });
+			B.InventoryTracking.SetOnHand(41,3);
+			_kit.Api.Serve(ApiOperations.RepairSupplyStock,call => new JsonObject { ["ProcNums"]=new JsonArray(11L,12L),["CountAwaiting"]=1,["CountSupplies"]=3,["CountLots"]=4 });
+			B.SupplyRepairResult supplyRepairResult=B.InventoryTracking.Repair();
+			Assert.AreEqual("2 1 3 4",supplyRepairResult.CountProcs+" "+supplyRepairResult.CountAwaiting+" "+supplyRepairResult.CountSupplies+" "+supplyRepairResult.CountLots);
+			CollectionAssert.AreEqual(new[] { "POST /supplies/41/Adjust","POST /supplies/41/SetOnHand","POST /supplies/RepairStock" },_kit.TakeRequests());
+		}
+
+		[TestMethod]
+		public void ACountedLine_IsSavedAtOnce_AndAScanIsAdded() {
+			_kit.Api.Serve(ApiOperations.SaveSupplyCountLine,call => new JsonObject { ["SupplyCountLineNum"]=21,["SupplyCountNum"]=2,["SupplyNum"]=41,["SupplyLotNum"]=6,["LotNumber"]="",
+				["QtyProgram"]=5,["QtyCounted"]=4,["UserNum"]=7 });
+			B.SupplyCountLine supplyCountLine=B.InventoryTracking.SaveCountLine(new B.SupplyCountLine { SupplyNum=41,SupplyLotNum=6,LotNumber="A1",QtyCounted=1 },isAdded:true);
+			Assert.AreEqual("21 2 6 A1 5 4",supplyCountLine.SupplyCountLineNum+" "+supplyCountLine.SupplyCountNum+" "+supplyCountLine.SupplyLotNum+" "+supplyCountLine.LotNumber+" "
+				+supplyCountLine.QtyProgram+" "+supplyCountLine.QtyCounted);
+			JsonObject body=_kit.GetBody();
+			Assert.IsTrue((bool)body["IsAdded"]! && body["SupplyCountNum"]==null && body["LotNumber"]==null);
+			B.InventoryTracking.SaveCountLine(new B.SupplyCountLine { SupplyCountNum=2,SupplyNum=41,LotNumber="New",QtyCounted=0 },isAdded:false);
+			body=_kit.GetBody();
+			Assert.AreEqual("2 New",body["SupplyCountNum"]+" "+body["LotNumber"]);
+			Assert.IsFalse(body.ContainsKey("IsAdded"));
+			_kit.TakeRequests();
+			_kit.Api.Documents["/supplycountlines/21"]=new JsonObject { ["SupplyCountLineNum"]=21 };
+			_kit.Api.Serve(ApiOperations.DeleteSupplyCountLine,call => null,call => "/supplycountlines/21");
+			B.InventoryTracking.DeleteCountLine(21);
+			_kit.Api.Documents.Remove("/supplycountlines/21");
+			B.InventoryTracking.DeleteCountLine(21);//gone already
+			CollectionAssert.AreEqual(new[] { "GET /supplycountlines/21","DELETE /supplycountlines/21","GET /supplycountlines/21" },_kit.TakeRequests());
+		}
+
+		[TestMethod]
+		public void ACount_IsPostedAndDiscarded_AndDirectWritersStop() {
+			_kit.Api.Serve(ApiOperations.PostSupplyCount,call => new JsonObject { ["SupplyCountNum"]=2 });
+			_kit.Api.Serve(ApiOperations.DiscardSupplyCount,call => new JsonObject { ["SupplyCountNum"]=2 });
+			B.InventoryTracking.PostOpenCount(2,"Quarterly count");
+			ClinicalKit.AssertJson("{\"Reason\":\"Quarterly count\"}",_kit.GetBody());
+			B.InventoryTracking.DiscardOpenCount(2);
+			CollectionAssert.AreEqual(new[] { "POST /supplycounts/2/Post","POST /supplycounts/2/Discard" },_kit.TakeRequests());
+			foreach(Action action in new Action[] { () => B.Supplies.Insert(new B.Supply()),() => B.Supplies.Update(new B.Supply()),() => B.Supplies.PlaceNew(new B.Supply(),0),
+				() => B.SupplyOrders.Insert(new B.SupplyOrder()),() => B.SupplyOrders.Update(new B.SupplyOrder()),() => B.SupplyOrderItems.Insert(new B.SupplyOrderItem()),
+				() => B.SupplyOrderItems.Update(new B.SupplyOrderItem()),() => B.Suppliers.Update(new B.Supplier()),() => B.SupplyLots.GetOrInsert(41,"A1",DateTime.MinValue,0),
+				() => B.SupplyLots.UpdateNumberAndExpiry(new B.SupplyLot()),() => B.SupplySettings.Upsert(new B.SupplySetting()),
+				() => B.InventoryTracking.PostCount(new List<B.SupplyCountLine>(),"x") })
+			{
+				Assert.ThrowsExactly<InvalidOperationException>(action);
+			}
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+		#endregion Stock
+	}
+}

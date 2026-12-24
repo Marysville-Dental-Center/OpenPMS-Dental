@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Tracking settings of supplies (supplysetting), at most one row per supply. Not cached.</summary>
@@ -48,6 +49,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplySetting);
 				return;
 			}
+			SupplyCalls.CheckDirect("SupplySettings.Upsert");//routed, with the supply (SupplySaves.Save)
 			if(supplySetting.IsImplant) {
 				supplySetting.IsLotTracked=true;
 			}

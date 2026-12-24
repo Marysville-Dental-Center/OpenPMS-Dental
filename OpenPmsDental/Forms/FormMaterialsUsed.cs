@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDental {
 	///<summary>The materials of one or more completed procedures, for the assistant to confirm or change: quantities, lots, items added from the
@@ -359,7 +360,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				try {
-					supplyLot=SupplyLots.GetOrInsert(supplyUsageLine.SupplyNum,lotNumber,dateExpiry,0);
+					supplyLot=SupplyCalls.IsOn() ? MakeLotTyped(supplyUsageLine.SupplyNum,lotNumber,dateExpiry) : SupplyLots.GetOrInsert(supplyUsageLine.SupplyNum,lotNumber,dateExpiry,0);
 				}
 				catch(Exception ex) {
 					MessageBox.Show(this,ex.Message);
@@ -375,6 +376,12 @@ namespace OpenPmsDental {
 			}
 			FillGrid();
 			SelectLineAndScanBox(supplyUsageLine);
+		}
+
+		///<summary>MA-ROUTE-ACCT: a lot typed from the package that is not stored: the OpenPMS API makes it with the confirmation, so Cancel leaves none. Its key, below -1, is this
+		///window's alone.</summary>
+		private SupplyLot MakeLotTyped(long supplyNum,string lotNumber,DateTime dateExpiry) {
+			return new SupplyLot { SupplyLotNum=Math.Min(-1,_listSupplyLots.Select(x => x.SupplyLotNum).DefaultIfEmpty(0).Min())-1,SupplyNum=supplyNum,LotNumber=lotNumber,DateExpiry=dateExpiry.Date };
 		}
 
 		///<summary>The procedure an added item belongs to: the selected row's, or the first procedure.</summary>
@@ -468,11 +475,12 @@ namespace OpenPmsDental {
 		///have taken the lot since the panel opened, or the row asks for more. For a lot whose number was entered here (Lot Number), the stock
 		///without a lot counts too, because ConfirmMaterials moves it into the lot. One text line per lot; empty when none.</summary>
 		private string GetLotsShortText(List<SupplyUsageLine> listLines) {
-			List<SupplyUsageLine> listExplicit=listLines.FindAll(x => x.SupplyLotNum>0);
+			List<SupplyUsageLine> listExplicit=listLines.FindAll(x => x.SupplyLotNum>0 || x.SupplyLotNum<-1);
 			if(listExplicit.Count==0) {
 				return "";
 			}
-			List<SupplyLot> listSupplyLotsNow=SupplyLots.GetMany(listExplicit.Select(x => x.SupplyLotNum).Distinct().ToList());
+			List<SupplyLot> listSupplyLotsNow=SupplyLots.GetMany(listExplicit.FindAll(x => x.SupplyLotNum>0).Select(x => x.SupplyLotNum).Distinct().ToList());
+			listSupplyLotsNow.AddRange(_listSupplyLots.FindAll(x => x.SupplyLotNum<-1));//typed here, and empty
 			List<string> listTexts=new List<string>();
 			foreach(IGrouping<long,SupplyUsageLine> grouping in listExplicit.GroupBy(x => x.SupplyLotNum)) {
 				SupplyLot supplyLot=listSupplyLotsNow.Find(x => x.SupplyLotNum==grouping.Key);
@@ -531,6 +539,11 @@ namespace OpenPmsDental {
 				MessageBoxButtons.OKCancel)!=DialogResult.OK)
 			{
 				return;
+			}
+			foreach(SupplyUsageLine supplyUsageLine in listLines.FindAll(x => x.SupplyLotNum<-1)) {
+				SupplyLot supplyLot=_listSupplyLots.First(x => x.SupplyLotNum==supplyUsageLine.SupplyLotNum);
+				supplyUsageLine.LotNumber=supplyLot.LotNumber;
+				supplyUsageLine.DateExpiry=supplyLot.DateExpiry;
 			}
 			List<long> listProcNumsSkipped;
 			try {

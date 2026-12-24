@@ -101,7 +101,7 @@ namespace OpenPmsDental {
 			if(codeNum==0) {
 				return;
 			}
-			SupplyProcCodes.SyncForCode(codeNum,listMaterials);
+			SetupListsL.TrySave(() => SupplyProcCodes.SyncForCode(codeNum,listMaterials));//refused: what is stored shows again
 			RefreshData();
 			FillGridCodes();
 			FillGridMaterials();

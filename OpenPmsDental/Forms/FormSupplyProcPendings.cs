@@ -81,7 +81,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Confirm that the selected procedures used no materials? Nothing is deducted.")) {
 				return;
 			}
-			InventoryTracking.ConfirmMaterials(listProcNums,new List<SupplyUsageLine>());
+			if(!SetupListsL.TrySave(() => InventoryTracking.ConfirmMaterials(listProcNums,new List<SupplyUsageLine>()))) {
+				return;
+			}
 			FillGrid();
 		}
 

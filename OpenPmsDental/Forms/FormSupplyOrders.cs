@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
 using System.Linq;
@@ -81,6 +82,14 @@ namespace OpenPmsDental {
 			formSupplies.SupplierNumSelected = _listSupplyOrders[gridOrders.GetSelectedIndex()].SupplierNum;
 			formSupplies.ShowDialog();
 			if(formSupplies.DialogResult!=DialogResult.OK) {
+				return;
+			}
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: those on the order already are passed over
+				if(SetupListsL.TrySave(() => SupplySaves.AddItems(_listSupplyOrders[gridOrders.GetSelectedIndex()].SupplyOrderNum,
+					formSupplies.ListSuppliesSelected.ConvertAll(x => x.SupplyNum))))
+				{
+					UpdatePriceAndRefresh();
+				}
 				return;
 			}
 			for(int i=0;i<formSupplies.ListSuppliesSelected.Count;i++) {
@@ -275,8 +284,15 @@ namespace OpenPmsDental {
 			supplyOrder.DatePlaced=new DateTime(2300,1,1);
 			supplyOrder.Note="";
 			supplyOrder.UserNum=0;//This will get set when the order is placed.
-			SecurityLogs.MakeLogEntry(EnumPermType.SupplyPurchases,patNum:0,"New Order Added.");
-			SupplyOrders.Insert(supplyOrder);
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: with its line in the log
+				if(!SetupListsL.TrySave(() => SupplySaves.CreateOrder(supplyOrder.SupplierNum))) {
+					return;
+				}
+			}
+			else {
+				SecurityLogs.MakeLogEntry(EnumPermType.SupplyPurchases,patNum:0,"New Order Added.");
+				SupplyOrders.Insert(supplyOrder);
+			}
 			FillGridOrders();
 			gridOrders.SetSelected(_listSupplyOrders.Count-1,true);
 			gridOrders.ScrollToEnd();
@@ -374,9 +390,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			SupplyOrderItem supplyOrderItem=SupplyOrderItems.SelectOne(PIn.Long(_tableOrderItems.Rows[e.Row]["SupplyOrderItemNum"].ToString()));
+			SupplyOrderItem supplyOrderItemOld=SupplyCalls.IsOn() ? SupplyOrderItems.SelectOne(supplyOrderItem.SupplyOrderItemNum) : null;
 			supplyOrderItem.Qty=qtyNew;
 			supplyOrderItem.Price=priceNew;
-			SupplyOrderItems.Update(supplyOrderItem);
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: with the order's total
+				if(!SetupListsL.TrySave(() => SupplyCalls.Area.SaveRow(supplyOrderItem,supplyOrderItemOld,isNew:false))) {
+					FillGridOrderItem();
+					return;
+				}
+			}
+			else {
+				SupplyOrderItems.Update(supplyOrderItem);
+			}
 			SupplyOrder supplyOrderUpdatedItem=SupplyOrders.UpdateOrderPrice(supplyOrderItem.SupplyOrderNum);//this might be an expensive query that we could avoid
 			FillGridOrderItem();
 			int index=_listSupplyOrders.FindIndex(x=>x.SupplyOrderNum==supplyOrderItem.SupplyOrderNum);

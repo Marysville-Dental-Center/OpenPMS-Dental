@@ -46,6 +46,10 @@ namespace OpenPmsDental {
 			try {
 				InventoryTracking.Adjust(SupplyNum,comboLot.GetSelected<SupplyLot>()?.SupplyLotNum??0,textChange.Value,textReason.Text);
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Status>=400 && ex.Status<500) {//MA-ROUTE-ACCT: refused, so nothing was saved
+				SetupListsL.ShowRefusal(ex);
+				return;
+			}
 			catch(Exception ex) {
 				//The adjustment may have been saved (the answer was lost). Close instead of offering Save again, which could adjust twice; the stock
 				//window reads the ledger again.

@@ -7,6 +7,7 @@ using System.Text;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 using System.Linq;
 
 namespace OpenPmsDental {
@@ -51,6 +52,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete entire order?")){
 				return;
 			}
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: with its items and its line in the log
+				if(SetupListsL.TrySave(() => SupplyOrders.DeleteObject(SupplyOrderCur))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			String supplierName=Suppliers.GetName(ListSuppliersAll,SupplyOrderCur.SupplierNum);
 			SecurityLogs.MakeLogEntry(EnumPermType.SupplyPurchases,patNum:0,"Order Deleted - Supplier: "+supplierName);
 			SupplyOrders.DeleteObject(SupplyOrderCur);
@@ -78,7 +85,7 @@ namespace OpenPmsDental {
 			SupplyOrderCur.Note=textNote.Text;
 			SupplyOrderCur.ShippingCharge=PIn.Double(textShippingCharge.Text);
 			SupplyOrderCur.DateReceived=PIn.Date(textDateReceived.Text);
-			if(_supplyOrderOld.IsPending() && !SupplyOrderCur.IsPending()) {
+			if(!SupplyCalls.IsOn() && _supplyOrderOld.IsPending() && !SupplyOrderCur.IsPending()) {//the API logs it with the save
 				String supplierName=Suppliers.GetName(ListSuppliersAll,SupplyOrderCur.SupplierNum);
 				SecurityLogs.MakeLogEntry(
 					EnumPermType.SupplyPurchases,
@@ -86,12 +93,14 @@ namespace OpenPmsDental {
 					"Order Placed - Date Placed: "+SupplyOrderCur.DatePlaced.ToShortDateString()+", Amount: $"+SupplyOrderCur.AmountTotal.ToStringNetFx()+", Shipping: $"+SupplyOrderCur.ShippingCharge.ToStringNetFx()+", Supplier: "+supplierName
 				);
 			}
+			bool isMarkingItems=false;
 			if(_supplyOrderOld.DateReceived.Year<1880 && !textDateReceived.Text.IsNullOrEmpty()) {
 				//check to see if any supply order items need to be marked received
 				List<SupplyOrderItem> listSupplyOrderItems=SupplyOrderItems.GetSupplyItemsForOrder(SupplyOrderCur.SupplyOrderNum);
 				if(listSupplyOrderItems.Exists(x => x.DateReceived.Year<1880)) {
 					if(MsgBox.Show(this,MsgBoxButtons.YesNo,"There are some items not marked as received with this order. Mark them received?")){
-						for(int i=0;i<listSupplyOrderItems.Count;i++) {
+						isMarkingItems=true;
+						for(int i=0;i<listSupplyOrderItems.Count && !SupplyCalls.IsOn();i++) {//MA-ROUTE-ACCT: else with the order
 							if(listSupplyOrderItems[i].DateReceived.Year<1880) {
 								listSupplyOrderItems[i].DateReceived=PIn.Date(textDateReceived.Text);
 								SupplyOrderItems.Update(listSupplyOrderItems[i]);
@@ -99,6 +108,12 @@ namespace OpenPmsDental {
 						}
 					}
 				}
+			}
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT
+				if(SetupListsL.TrySave(() => SupplySaves.UpdateOrder(SupplyOrderCur,_supplyOrderOld,isMarkingItems))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			SupplyOrders.Update(SupplyOrderCur);//never new
 			DialogResult=DialogResult.OK;

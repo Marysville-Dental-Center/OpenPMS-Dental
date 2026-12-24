@@ -69,6 +69,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.TreatmentPlans:
 				case ApiArea.TasksCommlog://no message makes a task, a commlog, an alert or a staff message; an older call-back alert of an appointment stays when it cannot be deleted (AlertItems.DeleteFor)
 				case ApiArea.TimeClock:
+				case ApiArea.Supplies:
 					return Array.Empty<Hl7Exchange>();
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its HL7 messages.");

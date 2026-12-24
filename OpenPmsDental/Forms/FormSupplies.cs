@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 using System.Drawing.Printing;
 using System.Linq;
 using CodeBase;
@@ -229,12 +230,15 @@ namespace OpenPmsDental {
 			}
 			supply.IsNew=true;
 			formSupplyEdit.SupplyCur=supply;
+			formSupplyEdit.SupplyNumBefore=gridMain.SelectedIndices.Length>0 ? _listSupplies[gridMain.SelectedIndices[0]].SupplyNum : 0;
 			formSupplyEdit.ShowDialog();
 			if(formSupplyEdit.DialogResult!=DialogResult.OK) {
 				return;	
 			}
 			//The one selected and all below it move down.
-			Supplies.PlaceNew(formSupplyEdit.SupplyCur,gridMain.SelectedIndices.Length>0 ? _listSupplies[gridMain.SelectedIndices[0]].SupplyNum : 0);
+			if(!SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: else placed with the save
+				Supplies.PlaceNew(formSupplyEdit.SupplyCur,gridMain.SelectedIndices.Length>0 ? _listSupplies[gridMain.SelectedIndices[0]].SupplyNum : 0);
+			}
 			int selected=-1;
 			if(gridMain.SelectedIndices.Length>0){
 				selected=gridMain.SelectedIndices[0];
@@ -328,7 +332,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Already at top of category.");
 				return;
 			}
-			Supplies.MoveGroup(listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[0]-1],isUp:true);
+			if(!SetupListsL.TrySave(() => Supplies.MoveGroup(listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[0]-1],isUp:true))) {
+				return;
+			}
 			int previousSelectedColumn=gridMain.SelectedCell.X;
 			FillGrid();
 			int[] intArrayIndicesNew=new int[listSelected.Count];
@@ -375,7 +381,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Already at bottom of category.");
 				return;
 			}
-			Supplies.MoveGroup(listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[listSelected.Count-1]+1],isUp:false);
+			if(!SetupListsL.TrySave(() => Supplies.MoveGroup(listSelected.ConvertAll(x => _listSupplies[x]),_listSupplies[listSelected[listSelected.Count-1]+1],isUp:false))) {
+				return;
+			}
 			int previousSelectedColumn=gridMain.SelectedCell.X;
 			FillGrid();
 			int[] intArrayIndicesNew=new int[listSelected.Count];
@@ -428,8 +436,14 @@ namespace OpenPmsDental {
 				FillGrid(false);//no refresh
 			}
 			else{
+				Supply supplyOld=_listSupplies[e.Row].Copy();
 				_listSupplies[e.Row].OrderQty=qtyNew;
-				Supplies.Update(_listSupplies[e.Row]);
+				if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT
+					SetupListsL.TrySave(() => SupplyCalls.Area.SaveRow(_listSupplies[e.Row],supplyOld,isNew:false));
+				}
+				else {
+					Supplies.Update(_listSupplies[e.Row]);
+				}
 				FillGrid();
 			}
 			if(Math.Round(onHandOld,2)==Math.Round(onHandNew,2) || InventoryTracking.IsEnabled()) {
@@ -437,7 +451,7 @@ namespace OpenPmsDental {
 			}
 			else {
 				//The stock ledger takes the difference as an adjustment; LevelOnHand is set from the ledger (inventory tracking).
-				InventoryTracking.SetOnHand(_listSupplies[e.Row].SupplyNum,onHandNew);
+				SetupListsL.TrySave(() => InventoryTracking.SetOnHand(_listSupplies[e.Row].SupplyNum,onHandNew));
 				FillGrid();
 			}
 		}
@@ -457,6 +471,10 @@ namespace OpenPmsDental {
 			//Not visible in IsSelectMode
 			if(gridMain.SelectedIndices.Length==0){
 				MsgBox.Show(this,"Please select supplies, first.");
+				return;
+			}
+			if(SupplyCalls.IsOn()) {
+				CreateOrdersRouted(gridMain.SelectedIndices.Select(x => _listSupplies[x].SupplyNum).ToList(),isFromOrderQty:false);
 				return;
 			}
 			//they are not ordered by supplier, so we need to keep track of a local list of orders
@@ -492,6 +510,14 @@ namespace OpenPmsDental {
 		/// <summary>Creates a new order with all the items that have a Qty entered as a new pending order.</summary>
 		private void butCreateOrdersQty_Click(object sender, EventArgs e){
 			//Not visible in IsSelectMode
+			if(SupplyCalls.IsOn()) {
+				if(_listSupplies.All(x => x.OrderQty==0)) {
+					MsgBox.Show("Please enter quantities for supplies first.");
+					return;
+				}
+				CreateOrdersRouted(_listSupplies.FindAll(x => x.OrderQty!=0).ConvertAll(x => x.SupplyNum),isFromOrderQty:true);
+				return;
+			}
 			List<SupplyOrder> listSupplyOrders=new List<SupplyOrder>();
 			SupplyOrder supplyOrder=null;
 			for(int i=0;i<_listSupplies.Count;i++){
@@ -528,6 +554,16 @@ namespace OpenPmsDental {
 				SupplyOrders.UpdateOrderPrice(listSupplyOrders[i].SupplyOrderNum);
 			}
 			MessageBox.Show(Lan.g(this,"Done. Added ")+listSupplyOrders.Count.ToString()+Lan.g(this," orders.  Manage orders from Orders window"));
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>MA-ROUTE-ACCT: an order for each supplier, with its items, its total and its line in the log, in one save.</summary>
+		private void CreateOrdersRouted(List<long> listSupplyNums,bool isFromOrderQty) {
+			int count=0;
+			if(!SetupListsL.TrySave(() => count=SupplySaves.CreateOrders(listSupplyNums,isFromOrderQty))) {
+				return;
+			}
+			MessageBox.Show(Lan.g(this,"Done. Added ")+count.ToString()+Lan.g(this," orders.  Manage orders from Orders window"));
 			DialogResult=DialogResult.OK;
 		}
 

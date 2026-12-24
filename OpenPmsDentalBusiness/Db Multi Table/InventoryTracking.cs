@@ -8,6 +8,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Inventory tracking. Every stock change is written through SupplyLedgers.InsertMany (ledger first, then the counters from the ledger).
@@ -285,6 +286,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listProcNums,listSupplyUsageLines,reasonImplantWithoutLot);
 			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return SupplySaves.ConfirmMaterials(listProcNums,listSupplyUsageLines??new List<SupplyUsageLine>(),reasonImplantWithoutLot??"");
+			}
 			listSupplyUsageLines=listSupplyUsageLines??new List<SupplyUsageLine>();
 			List<long> listProcNumsSkipped=new List<long>();
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);
@@ -549,6 +553,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplyLedger>>(MethodBase.GetCurrentMethod(),listSupplyReceiveLines);
 			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.Receive(listSupplyReceiveLines);
+				return new List<SupplyLedger>();//no caller reads them; the window loads the order again
+			}
 			List<SupplyLedger> listSupplyLedgers=new List<SupplyLedger>();
 			List<SupplyOrderItem> listSupplyOrderItems=new List<SupplyOrderItem>();
 			foreach(SupplyReceiveLine supplyReceiveLine in listSupplyReceiveLines.Where(x => Math.Round(x.Quantity,2)!=0)) {
@@ -625,6 +633,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),listSupplyCountLines,reason);
 			}
+			SupplyCalls.CheckDirect("InventoryTracking.PostCount");//routed, PostOpenCount
 			if(string.IsNullOrWhiteSpace(reason)) {
 				throw new ApplicationException(Lans.g("InventoryTracking","A reason is required."));
 			}
@@ -709,6 +718,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyNum,supplyLotNum,qtyChange,reason);
 				return;
 			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.Adjust(supplyNum,supplyLotNum,qtyChange,reason);
+				return;
+			}
 			if(string.IsNullOrWhiteSpace(reason)) {
 				throw new ApplicationException(Lans.g("InventoryTracking","A reason is required."));
 			}
@@ -742,6 +755,10 @@ namespace OpenPmsDentalBusiness {
 		public static void SetOnHand(long supplyNum,double qtyOnHandNew) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyNum,qtyOnHandNew);
+				return;
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.SetOnHand(supplyNum,qtyOnHandNew);
 				return;
 			}
 			if(!IsInstalled()) {//A database without the inventory tables: as before.
@@ -780,6 +797,9 @@ namespace OpenPmsDentalBusiness {
 		public static SupplyRepairResult Repair() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SupplyRepairResult>(MethodBase.GetCurrentMethod());
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return SupplySaves.Repair();
 			}
 			List<long> listProcNums=SupplyLedgers.GetProcNumsHeldNotComplete();
 			foreach(long procNum in listProcNums) {
@@ -881,6 +901,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SupplyCountLine>(MethodBase.GetCurrentMethod(),supplyCountLine,isAdded);
 			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return SupplySaves.SaveCountLine(supplyCountLine,isAdded);
+			}
 			double qtyCounted=Math.Round(supplyCountLine.QtyCounted,2);
 			if(qtyCounted<0 || (isAdded && qtyCounted==0)) {
 				throw new ApplicationException(Lans.g("InventoryTracking","Please enter a quantity of 0 or more."));
@@ -956,6 +979,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyCountLineNum);
 				return;
 			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.DeleteCountLine(supplyCountLineNum);
+				return;
+			}
 			if(SupplyCountLines.DeleteWhileOpen(supplyCountLineNum)>0) {
 				return;
 			}
@@ -974,6 +1001,10 @@ namespace OpenPmsDentalBusiness {
 		public static int PostOpenCount(long supplyCountNum,string reason) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),supplyCountNum,reason);
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.PostCount(supplyCountNum,reason);
+				return 0;//the window counts the lines that differ (FormSupplyCount)
 			}
 			if(string.IsNullOrWhiteSpace(reason)) {
 				throw new ApplicationException(Lans.g("InventoryTracking","A reason is required."));
@@ -1037,6 +1068,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SupplyCount>(MethodBase.GetCurrentMethod(),supplyCountNum);
 			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.ResumeCount(supplyCountNum);
+				return SupplyCounts.GetOne(supplyCountNum);
+			}
 			SupplyCount supplyCount=SupplyCounts.GetOne(supplyCountNum);
 			if(supplyCount==null || !supplyCount.IsOpenOrPosting()) {
 				throw new ApplicationException(Lans.g("InventoryTracking","The stock count was posted or discarded by another user."));
@@ -1063,6 +1098,10 @@ namespace OpenPmsDentalBusiness {
 		public static void DiscardOpenCount(long supplyCountNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyCountNum);
+				return;
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.DiscardCount(supplyCountNum);
 				return;
 			}
 			SupplyCount supplyCount=SupplyCounts.GetOne(supplyCountNum);
@@ -1092,6 +1131,10 @@ namespace OpenPmsDentalBusiness {
 		public long SupplyLotNum;
 		///<summary>Positive quantity used.</summary>
 		public double Quantity;
+		///<summary>MA-ROUTE-ACCT: of a lot typed from the package that is not stored yet (SupplyLotNum below -1, one for each): the OpenPMS API makes it with the
+		///confirmation.</summary>
+		public string LotNumber="";
+		public DateTime DateExpiry;
 
 		///<summary>For serialization.</summary>
 		public SupplyUsageLine() {

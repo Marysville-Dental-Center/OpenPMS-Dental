@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Default materials of procedure codes (supplyproccode). Not cached: the table is small and read when a procedure is completed.</summary>
@@ -42,6 +43,10 @@ namespace OpenPmsDentalBusiness {
 		public static void SyncForCode(long codeNum,List<SupplyProcCode> listSupplyProcCodes) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),codeNum,listSupplyProcCodes);
+				return;
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplySaves.ReplaceMaterials(codeNum,listSupplyProcCodes);
 				return;
 			}
 			List<long> listSupplyProcCodeNumsOld=GetForCodes(new List<long> { codeNum }).Select(x => x.SupplyProcCodeNum).ToList();

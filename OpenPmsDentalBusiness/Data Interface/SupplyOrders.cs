@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -56,6 +57,7 @@ namespace OpenPmsDentalBusiness{
 				supplyOrder.SupplyOrderNum=Meth.GetLong(MethodBase.GetCurrentMethod(),supplyOrder);
 				return supplyOrder.SupplyOrderNum;
 			}
+			SupplyCalls.CheckDirect("SupplyOrders.Insert");//routed, SupplySaves.CreateOrder and CreateOrders
 			return Crud.SupplyOrderCrud.Insert(supplyOrder);
 		}
 
@@ -65,6 +67,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyOrder);
 				return;
 			}
+			SupplyCalls.CheckDirect("SupplyOrders.Update");//routed, SupplySaves.UpdateOrder
 			Crud.SupplyOrderCrud.Update(supplyOrder);
 		}
 
@@ -72,6 +75,10 @@ namespace OpenPmsDentalBusiness{
 		public static void DeleteObject(SupplyOrder supplyOrder){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyOrder);
+				return;
+			}
+			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
+				SupplyCalls.Area.DeleteRow<SupplyOrder>(supplyOrder.SupplyOrderNum);
 				return;
 			}
 			//validate that not already in use-no
@@ -85,6 +92,9 @@ namespace OpenPmsDentalBusiness{
 		public static SupplyOrder UpdateOrderPrice(long orderNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SupplyOrder>(MethodBase.GetCurrentMethod(),orderNum);	
+			}
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: the API wrote it with the item
+				return GetOne(orderNum);
 			}
 			string command="SELECT SUM(Qty*Price) FROM supplyorderitem WHERE SupplyOrderNum="+orderNum;
 			double amountTotal=PIn.Double(Db.GetScalar(command));

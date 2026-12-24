@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDental {
 	///<summary>Opened from the supply edit window. Lots with their stock and expiry, every ledger row of the supply, and Adjust (Inventory Adjust).
@@ -136,8 +137,14 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a valid date.");
 				return;
 			}
+			SupplyLot supplyLotOld=supplyLot.Copy();
 			supplyLot.LotNumber=inputBoxNumber.StringResult.Trim();
 			supplyLot.DateExpiry=dateExpiry.Date;
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: with its line in the log
+				SetupListsL.TrySave(() => SupplyCalls.Area.SaveRow(supplyLot,supplyLotOld,isNew:false));
+				FillAll();
+				return;
+			}
 			SupplyLots.UpdateNumberAndExpiry(supplyLot);
 			SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,"Lot edited: "+_supply.Descript+", lot "+supplyLot.LotNumber+", expires "
 				+(supplyLot.HasExpiry() ? supplyLot.DateExpiry.ToShortDateString() : "(none)"));

@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 using CodeBase;
 
 namespace OpenPmsDental {
@@ -40,7 +41,9 @@ namespace OpenPmsDental {
 
 		private void butDelete_Click(object sender,EventArgs e) {
 			//don't ask
-			SupplyOrderItems.DeleteObject(SupplyOrderItemCur);
+			if(!SetupListsL.TrySave(() => SupplyOrderItems.DeleteObject(SupplyOrderItemCur))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -71,9 +74,17 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
+			SupplyOrderItem supplyOrderItemOld=new SupplyOrderItem { SupplyOrderItemNum=SupplyOrderItemCur.SupplyOrderItemNum,SupplyOrderNum=SupplyOrderItemCur.SupplyOrderNum,
+				SupplyNum=SupplyOrderItemCur.SupplyNum,Qty=SupplyOrderItemCur.Qty,Price=SupplyOrderItemCur.Price,DateReceived=SupplyOrderItemCur.DateReceived };
 			SupplyOrderItemCur.Qty=PIn.Int(textQty.Text);
 			SupplyOrderItemCur.Price=PIn.Double(textPrice.Text);
 			SupplyOrderItemCur.DateReceived=PIn.Date(textDateReceived.Text);
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: with the order's total
+				if(SetupListsL.TrySave(() => SupplyCalls.Area.SaveRow(SupplyOrderItemCur,supplyOrderItemOld,isNew:false),SupplyOrderItemCur,supplyOrderItemOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			SupplyOrderItems.Update(SupplyOrderItemCur);//never new
 			DialogResult=DialogResult.OK;
 		}

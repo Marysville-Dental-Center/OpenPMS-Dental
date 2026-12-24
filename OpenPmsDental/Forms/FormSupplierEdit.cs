@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Softphone;
 
@@ -40,7 +41,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			try{
-				Suppliers.DeleteObject(SupplierCur);
+				if(!SetupListsL.TrySave(() => Suppliers.DeleteObject(SupplierCur))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
@@ -58,6 +61,8 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a name.");
 				return;
 			}
+			Supplier supplierOld=new Supplier { SupplierNum=SupplierCur.SupplierNum,Name=SupplierCur.Name,Phone=SupplierCur.Phone,CustomerId=SupplierCur.CustomerId,
+				Website=SupplierCur.Website,UserName=SupplierCur.UserName,Password=SupplierCur.Password,Note=SupplierCur.Note };
 			SupplierCur.Name=textName.Text;
 			SupplierCur.Phone=textPhone.Text;
 			SupplierCur.CustomerId=textCustomerId.Text;
@@ -65,6 +70,12 @@ namespace OpenPmsDental {
 			SupplierCur.UserName=textUserName.Text;
 			SupplierCur.Password=textPassword.Text;
 			SupplierCur.Note=textNote.Text;
+			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT
+				if(SetupListsL.TrySave(() => SupplySaves.SaveSupplier(SupplierCur,SupplierCur.IsNew ? null : supplierOld),SupplierCur,supplierOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(SupplierCur.IsNew) {
 				Suppliers.Insert(SupplierCur);
 			}
