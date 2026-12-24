@@ -58,14 +58,13 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 
 ## Not routed
 
-These are written directly whatever the area, and belong to no operation above. The service serves the first, third and fourth part at `842ec40dd` (but writes of `icd9`, and `saveScreenFromSheet`); the program's routing of them is not built:
+These are written directly whatever the area, and belong to no operation above. The service serves the first and third part at `842ec40dd` (but writes of `icd9`); the program's routing of them is not built, and is **to close by the program** before the area is switched on:
 
 | Part | Tables | What is missing |
 |---|---|---|
 | EHR records and setup | `ehrmeasureevent` (update, delete; its plain inserts are left with them), `ehrnotperformed` (its window's Save), `ehrcareplan`, `encounter`, `intervention`, `ehramendment`, `ehraptobs`, `vaccinepat`, `vaccineobs`, `ehrsummaryccd`, `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic`, `icd9` | the program's routing; `icd9` is read only |
-| Medical labs, what a message brings in | `medlab` and its four tables | [HL7's](../specs/api-hl7.md); the one-time reading of old messages: to close, 2 |
+| Medical labs, what a message brings in | `medlab` and its four tables | the one-time reading of old messages: the program's call of `reconcileMedLabs` (specification `55490c0`), once it is served; the messages themselves are [HL7's](../specs/api-hl7.md) (`importMedLabMessage`) |
 | Dental school | `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | the program's routing |
-| Public health screening | `screen`, `screengroup`, `screenpat` | the program's routing; `saveScreenFromSheet` waits for the sheets area |
 | HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
 
 `eduresource`, `reminderrule`, `rxalert` and `ehrtrigger` are also changed by the API's merges, and `ehrnotperformed`, `ehrmeasureevent` and `encounter` by its saves; none of these changes a row the program is editing without a refusal
@@ -134,9 +133,9 @@ matched, which lab message is older, the counts and texts of the value-set impor
 3 and 4 are closed (service `842ec40dd`), below.
 
 1. The capabilities do not name the area's feature yet (nor at `842ec40dd`): the program expects `ClinicalArea` on `/chartmodules`.
-2. The one-time reading of old medical lab messages (`MedLabReconcileDone`): `reconcileMedLabs`, not specified yet; what it has to do is in the design ([4.11](../specs/api-chart-clinical.md#4-saves)). Until it is there,
+2. The one-time reading of old medical lab messages (`MedLabReconcileDone`): `reconcileMedLabs`, specified at `55490c0` and not served; what it has to do is in the design ([4.11](../specs/api-chart-clinical.md#4-saves)). Until the program calls it,
    Medical Labs does not offer the reading with the area on.
-5. The parts under "Not routed": what a lab message brings in, writes of `icd9`, and `saveScreenFromSheet`. The rest of them is served and waits for the program.
+5. Of the parts under "Not routed": what a lab message brings in (`importMedLabMessage`, specified at `55490c0`), and writes of `icd9`. The rest of them is served, and the program's to route. Screenings are routed with [the forms](MA-ROUTE-FORMS.md).
 6. `moveMedLabsToPatient` and `deleteMedLabReport`: the files of a practice whose images are in Dropbox or on an SFTP server (with the images area).
 
 Closed by the API at `842ec40dd`:

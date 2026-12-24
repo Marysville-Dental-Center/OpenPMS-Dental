@@ -112,6 +112,8 @@ Owner, 2026-12-24 ([decision](../decisions/owner-questions.md#supplier-passwords
 Windows copies nothing out of such a box, so a copy is a look too. The list of suppliers had a Password column; it is gone, and nothing else of the program shows or prints the password. What is typed for a new supplier is
 nobody's secret yet: showing it leaves no line. The database keeps it as it was typed, as before.
 
+3 and 4 are answered in the specification `80e500f` (`LinesAdjusted`), which is newer than this program's client and not served. **To close by the program** with the client that has them: send `DatesNoZeros` for these tables there, and show the API's number.
+
 ## Before an area is switched on
 
 - Its operations served, and the list above; `DirectWriters.tsv`: its tables become `routed`.

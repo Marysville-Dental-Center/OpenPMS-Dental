@@ -52,7 +52,7 @@ Every method that writes one of them is routed or starts with `ImagesCalls.Check
 | Part | Tables | What is missing |
 |---|---|---|
 | The EOBs of a new insurance payment that is cancelled (`ImageStore.DeleteEobAttachesOfCancelledPayment`) | `eobattach` | the API is to do it with the payment's delete (below, 1). Direct until then, also with the area on: the one marked block |
-| The file of an amendment | `ehramendment` | an operation that takes the file; the table is the EHR's |
+| The file of an amendment | `ehramendment` | the program's routing (below, 7); the table is the EHR's |
 | eForm import rules | `eformimportrule` | nothing: no import reads them and their window is not opened. They stay direct |
 | The Central Manager's transfer to another office | `sheet`, `sheetfield` of the other office's database | nothing: it is [designed anew](../specs/api-images-forms.md#10-questions-for-the-owner); it has a writer of its own (`SaveNewSheetListOtherOffice`) |
 | Merging image categories (`Defs`), renaming a patient field, deleting an auto note | columns of these tables | nothing: the API does it with those saves. They stop, or write beside it, when their own area is still off (see the last section) |
@@ -130,7 +130,12 @@ with `PatNum` null (an anonymous screening); the lines of `deleteScreenGroup` fo
 
 **Answered in the specification at 92ac81f** (2026-12-24; not served, and this program's client is older): 1, as `DeleteEobs`, for a payment the same user just made with Finalize Payment, Create Check or the ERA
 window's Batch, which are all the ways the program takes EOBs along; 3; 4, as `MaxFileBytes` of `getDocumentStore`; 5, as `UsedBy`; 6; 7, as three operations on `/ehramendments/{num}/File`; 8, listed once the API
-serves everything about images. The program takes 5 up already: a layout in use is refused with the program's sentence for each kind of use and how many there are, and with "in use elsewhere" for a kind it does not know (`LayoutSaves.DeleteSheetDef`); 4, 6 and 7 later. The direct delete of 1 waits for the service's commit.
+serves everything about images. The program takes 5 up already: a layout in use is refused with the program's sentence for each kind of use and how many there are, and with "in use elsewhere" for a kind it does not know (`LayoutSaves.DeleteSheetDef`), and 6 needs
+nothing: the window stores the group as it opens already, and the program sends it so. **To close by the program**, before the area is switched on:
+
+- 4: read `MaxFileBytes` of `getDocumentStore` and take files up to it, in `ImagesCalls.SendFile` and in the transport, which refuses a file part and an answer over 16 MB (`ApiTransport.MaxAnswerBytes`).
+- 7: the file of an amendment through `saveEhrAmendmentFile`, `getEhrAmendmentFile` and `deleteEhrAmendmentFile`, with the routing of the EHR's records ([MA-ROUTE-CHART](MA-ROUTE-CHART.md#not-routed)).
+- 1: the marked direct block goes when `DeleteEobs` is served.
 
 ## Before the area is switched on
 

@@ -129,7 +129,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
   | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 15 | 9 | 5 | 1 | 0 |
-  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 22 | 7 | 7 | 7 | 1 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 22 | 7 | 7 | 8 | 0 |
   | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 14 | 10 | 4 | 0 | 0 |
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 19 | 10 | 4 | 5 | 0 |
@@ -142,6 +142,20 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 
   Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).
   What is to be tried on a test system before setup lists are switched on is in [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).
+
+  No difference is left to close by the program. What the program still has to build, which is no row of the table because the save is not routed yet or waits for a newer client (read through all port notes on 2026-12-24):
+
+  | Area | What | What it needs |
+  |---|---|---|
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | the EHR's records and setup (21 tables), the dental school (10 tables) | the program's routing alone: served at `842ec40dd`, but for writes of `icd9` |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | the one-time reading of old medical lab messages | `reconcileMedLabs` served, then the program's call |
+  | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | files over 16 MB; the file of an amendment | the program's part; `MaxFileBytes` and the three operations served |
+  | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | the EOBs of a new payment that is cancelled | `DeleteEobs` served; then the direct block goes |
+  | [Supplies](../port-notes/MA-ROUTE-ACCT.md#to-close-by-the-api) | `DatesNoZeros` for the supplies' tables, the number of lines adjusted by a count | a client at specification `80e500f` or later |
+  | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | the window of card transactions | [its design](card-transactions-window.md) is there; the window is to be built |
+  | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | Database Maintenance's three checks over every table (dates of zeros, negative clinics, special characters) and Clean Up Whitespace, for its tables | **not specified**, also not at `80e500f`: their names in `runLedgerMaintenanceCheck`; then the program's call |
+  | [Time clock](../port-notes/MA-ROUTE-ACCT.md#not-routed) | `childroomlog`, the row of a child care worker who clocks out | **a decision**: the five child care tables are in no area ([design, 8](api-accounting-time-supplies.md#8-ties-to-other-areas)) |
+  | [Insurance setup](../port-notes/MA-ROUTE-INS.md#not-routed-and-why), [patients](../port-notes/MA-ROUTE-PAT.md#not-routed-and-why) | the marked direct blocks (`KeepDirect`: the 834 import while one of the two is on, a plan taken off appointments) | nothing: they end when the two are switched on together |
 
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
 
