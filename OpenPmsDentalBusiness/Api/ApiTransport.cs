@@ -106,6 +106,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public DateTimeOffset? Date { get; }
 		///<summary>When the answer arrived, by the workstation's clock (the transport's TimeProvider).</summary>
 		public DateTimeOffset ReceivedAt { get; }
+		///<summary>The refresh signals (signalod) the save wrote, of an answer without a body to say them in (Openpms-Signal-Nums).</summary>
+		public IReadOnlyList<long> ListSignalNums { get; internal set; }=Array.Empty<long>();
 
 		public ApiResponse(int status,T? value,string eTag,bool isReplayed,string idempotencyKey,DateTimeOffset? date,DateTimeOffset receivedAt) {
 			Status=status;
@@ -605,6 +607,15 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>"123,124" of the header, at most a thousand; what is not a number is passed over.</summary>
+		private static List<long> GetSignalNums(HttpResponseMessage httpResponseMessage) {
+			if(!httpResponseMessage.Headers.TryGetValues("Openpms-Signal-Nums",out IEnumerable<string>? enumerableValues)) {
+				return new List<long>();
+			}
+			return enumerableValues.SelectMany(x => x.Split(',',1000)).Select(x => long.TryParse(x.Trim(),System.Globalization.NumberStyles.None,
+				System.Globalization.CultureInfo.InvariantCulture,out long signalNum) ? signalNum : 0).Where(x => x>0).ToList();
+		}
+
 		private ApiResponse<T> ReadAnswer<T>(ApiCall apiCall,HttpResponseMessage httpResponseMessage,byte[] arrayAnswer,string idempotencyKey)
 			where T:class
 		{
@@ -618,8 +629,9 @@ namespace OpenPmsDentalBusiness.Api {
 				string eTag=httpResponseMessage.Headers.ETag?.ToString()??"";
 				bool isReplayed=httpResponseMessage.Headers.TryGetValues("Idempotent-Replayed",out IEnumerable<string>? enumerableReplayed)
 					&& enumerableReplayed.Any(x => string.Equals(x.Trim(),"true",StringComparison.OrdinalIgnoreCase));
+				List<long> listSignalNums=GetSignalNums(httpResponseMessage);
 				if(typeof(T)==typeof(ApiEmpty)) {
-					return new ApiResponse<T>(status,null,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived);
+					return new ApiResponse<T>(status,null,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived) { ListSignalNums=listSignalNums };
 				}
 				if(!string.Equals(mediaType,MediaJson,StringComparison.OrdinalIgnoreCase) || arrayAnswer.Length==0) {
 					throw Fail(new ApiException(apiOperation.OperationId,status,"invalid_answer","","The OpenPMS API's answer to "+apiOperation.OperationId
@@ -637,7 +649,7 @@ namespace OpenPmsDentalBusiness.Api {
 					throw Fail(new ApiException(apiOperation.OperationId,status,"invalid_answer","","The OpenPMS API's answer to "+apiOperation.OperationId
 						+" is empty."));
 				}
-				return new ApiResponse<T>(status,value,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived);
+				return new ApiResponse<T>(status,value,eTag,isReplayed,idempotencyKey,dateAnswer,dateTimeReceived) { ListSignalNums=listSignalNums };
 			}
 			Problem? problem=null;
 			if(arrayAnswer.Length>0 && (string.Equals(mediaType,MediaProblem,StringComparison.OrdinalIgnoreCase)

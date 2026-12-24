@@ -998,6 +998,7 @@ takeWorkflowPredeterminationCatchUp
 releaseWorkflowPredeterminationCatchUp
 
 # MA-ROUTE-10: tasks, commlogs, alerts and staff messages (docs/specs/api-tasks-commlog.md, section 5)
+getTask
 getTaskEdit
 getMyTasks
 listTaskListCounts
@@ -1012,12 +1013,15 @@ markTaskUnread
 refreshDatedTasks
 logTaskAction
 deleteTaskHistory
+getTaskNote
 createTaskNote
 updateTaskNote
 deleteTaskNote
+getTaskAttachment
 createTaskAttachment
 updateTaskAttachment
 deleteTaskAttachment
+getTaskSubscription
 createTaskSubscription
 deleteTaskSubscription
 listTaskSubscriptions
@@ -1051,3 +1055,12 @@ ackSigMessageButton
 runTasksMaintenanceCheck
 # A new procedure taken back by its window's Cancel (docs/port-notes/MA-ROUTE-PROC.md, row 31)
 cancelNewProcedure
+# MA-ROUTE-11: lab orders, medical labs and what was not performed, for the chart and clinical area (docs/specs/api-chart-clinical.md), which routes them later
+deleteEhrNotPerformed
+saveEhrLab
+setEhrLabImages
+getEhrLabWhole
+deleteEhrLab
+setMedLabProvider
+deleteMedLabReport
+moveMedLabsToPatient
