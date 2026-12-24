@@ -492,8 +492,8 @@ S served, N specified but not served, X missing. The program is right where the 
 - `eobattaches`: `InsPayEdit`; the program's window checks nothing, and is also opened with `ClaimView` for a pre-authorization. Use `InsPayEdit` **or** `ClaimView` for a
   pre-authorization's, `InsPayEdit` or `InsPayCreate` for a payment's (`InsPayCreate`: not verified which each opener asks).
 - `eformdefs`, `eformfielddefs`: `EFormEdit` or `Setup` in the specification; the program: `Setup` alone. Use `Setup`.
-- `deleteDocument`: `saved_treatment_plan` (409) has no counterpart in the program, which deletes the PDF of a saved plan and leaves `treatplan.DocNum`. M-E keeps the PDF as the
-  signed plan: keep the refusal, a deviation to record; the program shows its reason.
+- `deleteDocument`: `saved_treatment_plan` (409) goes (parity, 2026-12-23): the program lets a user with `ImageDelete` delete the PDF of a saved plan, and is made for it: the plan
+  keeps `treatplan.DocNum`, and Sign offers to make the document again (`ControlTreat.cs:2407`). A move to another patient stays refused, as in the program (bug 2).
 - chart letters: `ProcComplCreate`, `ProcCompleteNote` with the letter's date; `updateDocument` must refuse them (409 `chart_letter`), as it changes them today with `ImageEdit`.
 
 ### 5.2 The served document operations
@@ -511,7 +511,7 @@ S served, N specified but not served, X missing. The program is right where the 
 | 9 | `createDocument` takes `MountItemNum` unchecked: a slot already filled, or of another patient's mount | an empty slot only | 409 `slot_taken`; the mount is this patient's |
 | 10 | delete: checks each, then writes each | sheet check inside the loop (bug 5) | the service is right |
 | 11 | delete: the log line only when a file existed | the same (bug 5) | always |
-| 12 | a new name is `<Label>_<time>_<random>` | `<LName><FName><DocNum>` | keep the API's: no patient's name in a file name's log line. Deviation, to record |
+| 12 | a new name is `<Label>_<time>_<random>` | `<LName><FName><DocNum>` | keep the API's: the log lines store the file name, and records like the Audit Trail never store a patient's name (owner, 2026-12-20). Existing files keep their names |
 | 13 | store must be a folder: 409 `store_not_folder` | three more kinds | database: `FileBase64`; cloud: question 1 |
 | 14 | `ExternalSource`, `OcrResponseData`, `ImageCaptureType` not written | nothing in the program writes them either | none |
 
