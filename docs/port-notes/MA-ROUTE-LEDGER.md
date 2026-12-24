@@ -60,7 +60,7 @@ The list of card transactions and its settling (`listCardTransactions`, `settleC
 
 | Part | What it is | What it needs |
 |---|---|---|
-| The card transactions' list: who tried what, declined ones, settling one that nobody knows | a new window, beside CC Recurring Charges' own list ([design, 7.2](../specs/api-ledger.md#72-windows)) | a design with a gallery that the owner approves. Until then the API's alert names each one |
+| The card transactions' list: who tried what, declined ones, settling one that nobody knows | a new window, beside CC Recurring Charges' own list ([design, 7.2](../specs/api-ledger.md#72-windows)) | [its design](../specs/card-transactions-window.md), and the owner's answers. Until then the API's alert names each one |
 | `xwebresponse` | the row of X-Web and of Global Payments V1's page while its answer is awaited, and the answer | stays the program's; its number goes with the result, and the API links the payment to it |
 | Payments and splits that other saves make: completing, reopening or deleting a procedure, breaking an appointment, receiving a claim | their guards stop them | the areas of procedures, appointments and claims, on before or with this one |
 | Database Maintenance's three checks over every table (dates of zeros, negative clinics, special characters) and Clean Up Whitespace, for these tables | written directly | the checks' names in `runLedgerMaintenanceCheck`, as in the other areas' |

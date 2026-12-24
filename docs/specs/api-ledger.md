@@ -774,7 +774,7 @@ have no write operation of their own row by row, except the plan charge ones of 
 |---|---|
 | `F/FormPayment.cs` (4,700 lines, `.GlobalPaymentsV2.cs`) | opened with no row; `SavePaymentToDb` becomes checks + one call; the seven processors go through one path: start, send, charge, record; Cancel after a charge: a void attempt; Prepay, Auto Split unchanged |
 | `F/FormPayConnect2.cs`, `F/FormPaySimple.cs`, `F/FormGlobalPaymentsV2.cs`, `L/EdgeExpressL.cs`, the X-Charge part | take the attempt's reference instead of making one; give back a result, no `creditcard` write |
-| new: `F/FormCardTransactionsInDoubt.cs`, from the alert and beside CC Recurring Charges' in-doubt list (one window for both) | list, look up, settle; needs its own design and gallery |
+| `F/FormXWebTransactions.cs`, Patient Portal Transactions, becomes Card Transactions | every try, look up, settle; from the alert too: [its design](card-transactions-window.md), for the owner's answers |
 | `F/FormPaySplitEdit.cs` | returns the split; writes no log |
 | `F/FormClaimPayEdit.cs` | card buttons through the same path |
 | `F/FormAdjust.cs`, `F/FormAdjMulti.cs`, `F/FormFinanceCharges.cs`, `F/FormLateCharges.cs`, `F/FormIncomeTransferManage.cs`, `F/FormDepositEdit.cs` | section 4 |
@@ -808,7 +808,7 @@ Sections 4.1 to 4.28 and the maintenance checks of 3.17 are routed, as specified
 - **A void is recorded on the payment it undoes.** What was typed since the charge is saved before the void is sent, not after it. A void typed as a new payment, and X-Charge's Adjustment, are refused before
   anything is sent: the API has no request for them yet.
 - **The references.** Global Payments V2's saved cards get the transaction's reference; the other processors keep the program's own invoice and order numbers, which are in the message when nobody knows.
-- **The list of card transactions** (7.2, `FormCardTransactionsInDoubt`) is not built: its two requests are there, the window needs its own design and gallery.
+- **The list of card transactions** (7.2) is not built: its two requests are there, and the window has [its design](card-transactions-window.md).
 - **`patientlink` of PaySimple's customers** (8) stays with the patients area.
 
 **Every difference from the program**, each with its verdict, what the API still has to close, and what is to be tried against the real service before the area is switched on are in the port note:
