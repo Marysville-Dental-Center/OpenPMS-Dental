@@ -99,57 +99,158 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		}
 	}
 
-	///<summary>The transaction to void when the payment window closes after a charge, read from what the processor answered.</summary>
+	///<summary>The transaction to void or refund, read from what the processor answered, or out of a payment's note.</summary>
 	public sealed class CardTransactionToVoid {
 		///<summary>PayConnect's reference number.</summary>
 		public string RefNum { get; private set; }="";
 		///<summary>X-Charge's or Global Payments V1's transaction number.</summary>
 		public string TransactionId { get; private set; }="";
 		public string PaySimplePaymentId { get; private set; }="";
+		public string GlobalPaymentsV2Id { get; private set; }="";
 		public string Amount { get; private set; }="";
 		public bool IsDebit { get; private set; }
 		public bool IsEdgeExpress { get; private set; }
+		///<summary>The note names more than one transaction that could be meant, or a number that is masked: nothing may be voided by itself.</summary>
+		public bool IsUnclear { get; private set; }
+		///<summary>As the processor names it: AUTH, CreditSale, Purchase; "" when the answer does not say.</summary>
+		private string _type="";
 
-		///<summary>answer is the note the processor's answer makes, before staff can edit it. labelPaySimple is its line's label in the user's language.</summary>
-		public static CardTransactionToVoid Parse(string? answer,string labelPaySimple) {
-			CardTransactionToVoid cardTransactionToVoid=new CardTransactionToVoid();
-			foreach(string line in (answer??"").Replace("\r\n","\n").Replace("\r","\n").Split('\n',StringSplitOptions.RemoveEmptyEntries)) {
-				if(line.StartsWith("Amount: ",StringComparison.Ordinal)) {
-					cardTransactionToVoid.Amount=line.Substring(8);
-				}
-				if(line.StartsWith("Ref Number: ",StringComparison.Ordinal)) {
-					cardTransactionToVoid.RefNum=line.Substring(12);
-				}
-				if(line.StartsWith("XCTRANSACTIONID=",StringComparison.Ordinal)) {
-					cardTransactionToVoid.TransactionId=line.Substring(16);
-				}
-				foreach(string label in new[] { "TRANSACTIONID: ","Transaction ID: " }) {//Global Payments V1: the terminal's, the web page's
-					if(line.StartsWith(label,StringComparison.Ordinal)) {
-						cardTransactionToVoid.TransactionId=line.Substring(label.Length);
-						cardTransactionToVoid.IsEdgeExpress=true;
-					}
-				}
-				if(line.StartsWith("APPROVEDAMOUNT=",StringComparison.Ordinal)) {
-					cardTransactionToVoid.Amount=line.Substring(15);
-				}
-				if(line=="TYPE=Debit Purchase") {
-					cardTransactionToVoid.IsDebit=true;
-				}
-				if(line.StartsWith(labelPaySimple,StringComparison.Ordinal) && line.Contains(':')) {
-					cardTransactionToVoid.PaySimplePaymentId=line.Split(':')[1].Trim();
+		private string Number {
+			get { return RefNum!="" ? RefNum : TransactionId!="" ? TransactionId : PaySimplePaymentId!="" ? PaySimplePaymentId : GlobalPaymentsV2Id; }
+		}
+
+		///<summary>answer is the note one answer of the processor makes, before staff can edit it.</summary>
+		public static CardTransactionToVoid Parse(string? answer) {
+			return Parse(answer,(classType,label) => Lans.g(classType,label));
+		}
+
+		internal static CardTransactionToVoid Parse(string? answer,Func<string,string,string> translate) {
+			List<CardTransactionToVoid> listAnswers=GetAnswers(answer,translate);
+			return listAnswers.LastOrDefault(x => x.Number!="")??listAnswers.LastOrDefault()??new CardTransactionToVoid();
+		}
+
+		///<summary>A stored note, which may hold several answers (docs/specs/api-ledger.md, section 9, number 78). An authorization gives way to a charge behind it, which completes it. Of two different
+		///numbers that are left none is taken: which one is to be voided would be a guess. The amount is that of the answer whose number is taken.</summary>
+		public static CardTransactionToVoid ParseNote(string? note) {
+			return ParseNote(note,(classType,label) => Lans.g(classType,label));
+		}
+
+		internal static CardTransactionToVoid ParseNote(string? note,Func<string,string,string> translate) {
+			List<CardTransactionToVoid> listAnswers=GetAnswers(note,translate).FindAll(x => x.Number!="");
+			//Only a type that is given, and that charges the card, completes an authorization: not a void, a refund or an adjustment.
+			listAnswers=listAnswers.Where((x,i) => !CardNote.IsAuthorization(x._type) || !listAnswers.Skip(i+1).Any(y => CardNote.IsCharge(y._type,translate))).ToList();
+			if(listAnswers.Count==0) {
+				return new CardTransactionToVoid();
+			}
+			if(listAnswers.Any(x => CardNumberMask.GetIsMasked(x.Number)) || listAnswers.Select(x => x.Number).Distinct(StringComparer.Ordinal).Count()>1) {
+				return new CardTransactionToVoid { IsUnclear=true };
+			}
+			return listAnswers[listAnswers.Count-1];
+		}
+
+		///<summary>The answers in a text, in their order: a new one begins with a line that the one before has already.</summary>
+		private static List<CardTransactionToVoid> GetAnswers(string? text,Func<string,string,string> translate) {
+			List<CardTransactionToVoid> listAnswers=new List<CardTransactionToVoid>();
+			CardTransactionToVoid answer=new CardTransactionToVoid();
+			void begin(bool isThere) {
+				if(isThere || listAnswers.Count==0) {
+					answer=new CardTransactionToVoid();
+					listAnswers.Add(answer);
 				}
 			}
-			return cardTransactionToVoid;
+			string[] arrayLabelsAmount=CardNote.GetLabels(translate,("","Amount"),("FormPayment","Amount"),("PaySimple","Amount"),("GlobalPayments","Amount"),("XWebResponse","Amount:"),("PayConnectResponseWeb","Amount:"),
+				("PayConnectResponseWeb","Amount"));
+			string[] arrayLabelsRefNum=CardNote.GetLabels(translate,("","Ref Number"),("FormPayment","Ref Number"),("FormPayment","\r\nRef Number: "),("PayConnectResponseWeb","Ref Number"));
+			string[] arrayLabelsTransactionId=CardNote.GetLabels(translate,("","TRANSACTIONID"),("","Transaction ID"),("XWebResponse","Transaction ID:"),("PayConnectResponseWeb","Transaction ID:"));
+			string[] arrayLabelsPaySimple=CardNote.GetLabels(translate,("","PaySimple Transaction Number"),("PaySimple","PaySimple Transaction Number"));
+			string[] arrayLabelsV2={ GlobalPayments.GlobalPaymentsV2.NoteLabelTransaction };
+			foreach(string line in (text??"").Replace("\r\n","\n").Replace("\r","\n").Split('\n',StringSplitOptions.RemoveEmptyEntries)) {
+				if(CardNote.TryGetType(line,translate,out string type)) {
+					begin(answer._type!="" || answer.Number!="");
+					answer._type=type;
+					answer.IsDebit=line=="TYPE=Debit Purchase";
+				}
+				else if(TryGetValue(line,": ",arrayLabelsAmount,out string amount) || TryGetValue(line,"=",new[] { "APPROVEDAMOUNT" },out amount) || TryGetValue(line,": ",new[] { "APPROVEDAMOUNT" },out amount)) {
+					begin(answer.Amount!="");
+					answer.Amount=amount;
+				}
+				else if(TryGetValue(line,": ",arrayLabelsRefNum,out string refNum)) {
+					begin(answer.Number!="");
+					answer.RefNum=refNum;
+				}
+				else if(TryGetValue(line,"=",new[] { "XCTRANSACTIONID" },out string transactionIdXCharge)) {
+					begin(answer.Number!="");
+					answer.TransactionId=transactionIdXCharge;
+				}
+				else if(TryGetValue(line,": ",arrayLabelsTransactionId,out string transactionId)) {//Global Payments V1: the terminal's, the web page's
+					begin(answer.Number!="");
+					answer.TransactionId=transactionId;
+					answer.IsEdgeExpress=true;
+				}
+				else if(TryGetValue(line,": ",arrayLabelsPaySimple,out string paySimplePaymentId)) {
+					begin(answer.Number!="");
+					answer.PaySimplePaymentId=paySimplePaymentId;
+				}
+				else if(TryGetValue(line,": ",arrayLabelsV2,out string globalPaymentsV2Id)) {
+					begin(answer.Number!="");
+					answer.GlobalPaymentsV2Id=globalPaymentsV2Id;
+				}
+			}
+			return listAnswers;
+		}
+
+		private static bool TryGetValue(string line,string separator,string[] arrayLabels,out string value) {
+			string? label=Array.Find(arrayLabels,x => line.StartsWith(x+separator,StringComparison.Ordinal));
+			value=label==null ? "" : line.Substring(label.Length+separator.Length).Trim();
+			return label!=null;
 		}
 	}
 
 	///<summary>What a payment's note says of its card transactions, as the processors' answers make it.</summary>
 	public static class CardNote {
-		///<summary>True when every transaction the note names is an authorization: no money has moved yet, and the charge that follows completes the same payment. PayConnect writes "Transaction Type: AUTH",
-		///Global Payments V1's terminal "TRANSACTIONTYPE: CreditAuth", X-Charge "TYPE=" and its own name for it. False when the note names none.</summary>
+		private static readonly string[] _arrayTypesUndoing={ "void","return","refund","adjust" };
+
+		///<summary>These labels in English ("" for the class) and in the user's language, without a colon behind them.</summary>
+		internal static string[] GetLabels(Func<string,string,string> translate,params (string ClassType,string Text)[] arrayLabels) {
+			return arrayLabels.Select(x => (x.ClassType=="" ? x.Text : translate(x.ClassType,x.Text)).Trim().TrimEnd(':').Trim()).Where(x => x!="").Distinct().ToArray();
+		}
+
+		///<summary>The type of a transaction when the line gives it: "Transaction Type: AUTH" (PayConnect, PaySimple, Global Payments V2), "TRANSACTIONTYPE: CreditAuth" (Global Payments V1's terminal),
+		///"TYPE=Purchase" (X-Charge), "TRANS TYPE=SALE" (recurring charges). The label may be in the user's language.</summary>
+		internal static bool TryGetType(string line,Func<string,string,string> translate,out string type) {
+			string[] arrayLabels=GetLabels(translate,("","Transaction Type"),("","TRANSACTIONTYPE"),("FormPayment","Transaction Type"),("PayConnectResponseWeb","Transaction Type"),("PaySimple","Transaction Type"),
+				("GlobalPayments","Transaction Type"),("EdgeExpress","TRANSACTIONTYPE:"));
+			string text=line.TrimStart();
+			string? start=Array.Find(new[] { "TYPE=","TRANS TYPE=" },x => text.StartsWith(x,StringComparison.OrdinalIgnoreCase))
+				??arrayLabels.Select(x => x+":").FirstOrDefault(x => text.StartsWith(x,StringComparison.OrdinalIgnoreCase));
+			type=start==null ? "" : text.Substring(start.Length).Trim();
+			return start!=null;
+		}
+
+		///<summary>No money has moved yet.</summary>
+		internal static bool IsAuthorization(string type) {
+			return type.Contains("auth",StringComparison.OrdinalIgnoreCase);
+		}
+
+		///<summary>The type is given and takes money: a sale, or the force that completes an authorization. Global Payments V2 writes it in the user's language.</summary>
+		internal static bool IsCharge(string type,Func<string,string,string> translate) {
+			return type!="" && !IsAuthorization(type) && !_arrayTypesUndoing.Any(x => type.Contains(x,StringComparison.OrdinalIgnoreCase))
+				&& type!=translate("GlobalPayments","Void") && type!=translate("GlobalPayments","Refund");
+		}
+
+		///<summary>True when every transaction the note names is an authorization: no money has moved yet, and the charge that follows completes the same payment. False when the note names none.</summary>
 		public static bool IsAuthorizationOnly(string? note) {
-			MatchCollection matchCollection=Regex.Matches(note??"",@"^\s*(?:TRANSACTION ?TYPE: *|TYPE=)([^\r\n]*)",RegexOptions.IgnoreCase|RegexOptions.Multiline|RegexOptions.CultureInvariant);
-			return matchCollection.Count>0 && matchCollection.All(x => x.Groups[1].Value.Contains("auth",StringComparison.OrdinalIgnoreCase));
+			return IsAuthorizationOnly(note,(classType,label) => Lans.g(classType,label));
+		}
+
+		internal static bool IsAuthorizationOnly(string? note,Func<string,string,string> translate) {
+			List<string> listTypes=new List<string>();
+			foreach(string line in (note??"").Split('\r','\n')) {
+				if(TryGetType(line,translate,out string type)) {
+					listTypes.Add(type);
+				}
+			}
+			return listTypes.Count>0 && listTypes.All(IsAuthorization);
 		}
 
 		///<summary>The labels before a processor's own number in a payment's note, as this program and Open Dental's have written them: a void or a refund reads the number back. PaySimple's

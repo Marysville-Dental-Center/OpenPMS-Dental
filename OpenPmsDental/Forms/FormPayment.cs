@@ -2302,14 +2302,9 @@ namespace OpenPmsDental {
 					break;
 				case 6:
 					tranText+="/TRANSACTIONTYPE:ADJUSTMENT /LOCKTRANTYPE ";//excluding /LOCKAMOUNT, amount must be editable in X-Charge to make an adjustment
-					string adjustTransactionID="";
-					string[] stringArrayNoteSplit=Regex.Split(textNote.Text,"\r\n");
-					List<string> listNoteSplits=stringArrayNoteSplit.ToList();
-					for(int i = 0;i<listNoteSplits.Count;i++) {
-						if(listNoteSplits[i].StartsWith("XCTRANSACTIONID=")) {
-							adjustTransactionID=listNoteSplits[i].Substring(16);
-						}
-					}
+					//Number 78: when the note names more than one, X-Charge's window opens for staff to choose.
+					CardTransactionToVoid cardTransactionToAdjust=CardTransactionToVoid.ParseNote(textNote.Text);
+					string adjustTransactionID=cardTransactionToAdjust.IsEdgeExpress ? "" : cardTransactionToAdjust.TransactionId;
 					if(adjustTransactionID!="") {
 						tranText+="/XCTRANSACTIONID:"+adjustTransactionID+" ";
 						tranText+="/AUTOPROCESS ";
@@ -5046,13 +5041,23 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.Cancel;
 		}
 
+		///<summary>The note names two different card transactions, or one whose number is masked (number 78): which one to void would be a guess.</summary>
+		private void ShowVoidUnclear() {
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,"No card transaction was voided: the note of the payment does not say which one it is.",_payment.PayNum,DateTime.MinValue);
+			MessageBox.Show(this,Lan.g(this,"No card transaction was voided. The payment's note names more than one, or its number can't be read. Void it at the card company, or open the payment it belongs to and void it there."));
+		}
+
 		///<summary>Voids the transaction that was charged in this window, whichever processor charged it.</summary>
 		private void VoidOnClosing() {
 			if(VoidGlobalPaymentsV2OnClosing()) {//25.4 Global Payments V2 (FormPayment.GlobalPaymentsV2.cs)
 				return;
 			}
 			//The transaction as the processor answered it, not as the note reads now: the note can be edited.
-			CardTransactionToVoid cardTransactionToVoid=CardTransactionToVoid.Parse(_cardAnswer=="" ? textNote.Text : _cardAnswer,Lan.g("PaySimple","PaySimple Transaction Number"));
+			CardTransactionToVoid cardTransactionToVoid=_cardAnswer=="" ? CardTransactionToVoid.ParseNote(textNote.Text) : CardTransactionToVoid.Parse(_cardAnswer);
+			if(cardTransactionToVoid.IsUnclear) {
+				ShowVoidUnclear();
+				return;
+			}
 			if(cardTransactionToVoid.RefNum!="") {//Void the PayConnect transaction if there is one
 				VoidPayConnectTransaction(cardTransactionToVoid.RefNum,cardTransactionToVoid.Amount);
 			}

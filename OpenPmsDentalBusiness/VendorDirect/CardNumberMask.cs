@@ -48,6 +48,11 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			return IsWholeNumber(text) || IsTooLong(text);
 		}
 
+		///<summary>True for a number that MaskText masked: ten X's or more and what is left.</summary>
+		public static bool GetIsMasked(string? number) {
+			return (number??"").StartsWith("XXXXXXXXXX",StringComparison.Ordinal);
+		}
+
 		///<summary>What stands in a text where a saved card's token was.</summary>
 		public const string Removed="(not kept)";
 		private const string XCHARGE_TOKEN="XCACCOUNTID=";

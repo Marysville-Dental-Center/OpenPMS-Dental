@@ -10,6 +10,7 @@ using CodeBase.VendorDirect;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
+using CardTransactionToVoid=OpenPmsDentalBusiness.VendorDirect.CardTransactionToVoid;
 
 namespace OpenPmsDental {
 	public partial class FormPayment {
@@ -66,7 +67,9 @@ namespace OpenPmsDental {
 			//An existing Global Payments V2 payment can be voided from here.
 			string transactionIdVoid="";
 			if(!IsNew && _payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal && _paymentOld.PayAmt>0) {
-				transactionIdVoid=string.IsNullOrWhiteSpace(_payment.ExternalId) ? GlobalPaymentsV2.GetTransactionIdFromNote(_payment.PayNote) : _payment.ExternalId;
+				if(!TryGetGlobalPaymentsV2Id(out transactionIdVoid)) {
+					return;
+				}
 			}
 			if(!IsTransactionAllowed(isVoid:transactionIdVoid!="",CreditCardSource.MeetInTheCloudTerminal)) {
 				return;
@@ -192,6 +195,20 @@ namespace OpenPmsDental {
 			AddCreditCardsToCombo(listCreditCards,x => x.XChargeToken==result.PaymentMethodId);
 		}
 
+		///<summary>The number of the payment's transaction: the payment's own, else the one its note names, "" for none. False, and staff are told, when the note names more than one (number 78).</summary>
+		private bool TryGetGlobalPaymentsV2Id(out string transactionId) {
+			transactionId=_payment.ExternalId??"";
+			if(!string.IsNullOrWhiteSpace(transactionId)) {
+				return true;
+			}
+			CardTransactionToVoid cardTransactionToVoid=CardTransactionToVoid.ParseNote(_payment.PayNote);
+			transactionId=cardTransactionToVoid.GlobalPaymentsV2Id;
+			if(cardTransactionToVoid.IsUnclear) {
+				ShowVoidUnclear();
+			}
+			return !cardTransactionToVoid.IsUnclear;
+		}
+
 		///<summary>Hook in FormPayment_FormClosing, after the payment was saved, when the user cancels a payment that holds a completed card transaction:
 		///voids it if it is a Global Payments V2 transaction and adds the void payment. Returns true if it handled the payment (whatever the outcome), false
 		///if the payment isn't a Global Payments V2 one.</summary>
@@ -199,7 +216,9 @@ namespace OpenPmsDental {
 			if(_payment.PaymentSource!=CreditCardSource.MeetInTheCloudTerminal) {
 				return false;
 			}
-			string transactionId=string.IsNullOrWhiteSpace(_payment.ExternalId) ? GlobalPaymentsV2.GetTransactionIdFromNote(_payment.PayNote) : _payment.ExternalId;
+			if(!TryGetGlobalPaymentsV2Id(out string transactionId)) {
+				return true;
+			}
 			if(transactionId=="") {
 				return false;
 			}

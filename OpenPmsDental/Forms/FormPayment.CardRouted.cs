@@ -204,7 +204,7 @@ namespace OpenPmsDental {
 			if(_cardRun?.Start.Source==CreditCardSource.MeetInTheCloudTerminal) {//the payment's own number is the charge's, not the void's
 				return _cardRun.Start.Kind==CardKinds.Void ? GlobalPaymentsV2.GetTransactionIdFromNote(answer) : _payment.ExternalId??"";
 			}
-			CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(answer,Lan.g("PaySimple","PaySimple Transaction Number"));
+			CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(answer);
 			return new[] { cardTransaction.RefNum,cardTransaction.TransactionId,cardTransaction.PaySimplePaymentId }.FirstOrDefault(x => x!="")??"";
 		}
 

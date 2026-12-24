@@ -144,8 +144,8 @@ namespace CardNumberTests {
 
 		///<summary>What a void reads back out of the note, whichever company's it is.</summary>
 		public static string GetNumberToVoid(string note) {
-			CardTransactionToVoid cardTransactionToVoid=CardTransactionToVoid.Parse(note,"PaySimple Transaction Number");
-			return cardTransactionToVoid.RefNum+cardTransactionToVoid.TransactionId+cardTransactionToVoid.PaySimplePaymentId+GlobalPaymentsV2.GetTransactionIdFromNote(note);
+			CardTransactionToVoid cardTransactionToVoid=CardTransactionToVoid.ParseNote(note);
+			return cardTransactionToVoid.RefNum+cardTransactionToVoid.TransactionId+cardTransactionToVoid.PaySimplePaymentId+cardTransactionToVoid.GlobalPaymentsV2Id;
 		}
 
 		private static bool IsCheckDigitRight(string number) {

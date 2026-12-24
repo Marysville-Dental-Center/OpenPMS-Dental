@@ -245,7 +245,7 @@ namespace OpenPmsDental {
 			if(_payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal) {
 				return;//its window has written the line
 			}
-			CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(_cardAnswer,Lan.g("PaySimple","PaySimple Transaction Number"));
+			CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(_cardAnswer);
 			string reference=GetReference("reference number",cardTransaction.RefNum)+GetReference("transaction",cardTransaction.TransactionId)
 				+GetReference("payment",cardTransaction.PaySimplePaymentId);
 			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,CardTransactionLog.GetApproved(GetProcessorName(),

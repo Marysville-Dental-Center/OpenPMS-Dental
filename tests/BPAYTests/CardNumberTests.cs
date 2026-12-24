@@ -185,7 +185,7 @@ namespace BPAYTests {
 			Payments.Update(payment,payment.Clone());
 			string expected="Front desk\r\n"+ANSWER+"\r\nCard XXXXXXXXXXX0005 0530 ****, Reference Number: XXXXXXXXXXXX1117";
 			Assert.AreEqual(expected,GetPayNote(payment.PayNum),"Staff's edit.");
-			Assert.AreEqual(CARD_NUMBER,OpenPmsDentalBusiness.VendorDirect.CardTransactionToVoid.Parse(expected,"PaySimple Transaction Number").RefNum);
+			Assert.AreEqual(CARD_NUMBER,OpenPmsDentalBusiness.VendorDirect.CardTransactionToVoid.ParseNote(expected).RefNum);
 			XWebResponses.Insert(new XWebResponse { PatNum=patient.PatNum,PaymentNum=payment.PayNum,TransactionID="378282246310005",OrderId="",PayNote="" });
 			payment.PayNote="Web 378282246310005, card 6011111111111117";
 			Payments.Update(payment,true);
@@ -253,6 +253,37 @@ namespace BPAYTests {
 					arguments=(string)LedgerWindowRig.Call(formPayment,"GetXChargeTransactionTypeCommands",tranType,false,true,creditCardWhole,"")!;
 					StringAssert.Contains(arguments,"/ACCOUNT:"+CARD_NUMBER+" ","As before, for a number that is still stored.");
 				}
+			});
+		}
+
+		///<summary>Number 78: a note with two card transactions. Closing the window voids neither and says so, for every company; X-Charge's adjustment names none, so that staff choose. One number is
+		///taken as before.</summary>
+		[TestMethod]
+		public void ANoteWithTwoTransactions_NothingIsVoidedByItself() {
+			SetUpEveryProcessor(BPayDb.CreatePatient("TwoNumbersCard"));
+			Patient patient=BPayDb.CreatePatient("TwoNumbers");
+			foreach((string line,CreditCardSource creditCardSource) in new[] { ("Ref Number: ",CreditCardSource.PayConnect),("PaySimple Transaction Number: ",CreditCardSource.PaySimple),("XCTRANSACTIONID=",CreditCardSource.XServer),
+				("TRANSACTIONID: ",CreditCardSource.EdgeExpressRCM),("Global Payments V2 transaction: ",CreditCardSource.MeetInTheCloudTerminal) })
+			{
+				string note=line+"77001\r\nCall 425-555-0123\r\n"+line+"77002";
+				int countRequests=_fakeHttpHandler.Requests.Count;
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					using FormPayment formPayment=new FormPayment(patient,new Family(new List<Patient> { patient }),new Payment { PatNum=patient.PatNum,PayAmt=50,PaymentSource=creditCardSource,PayNote=note },false);
+					LedgerWindowRig.Get<Control>(formPayment,"textNote").Text=note;
+					LedgerWindowRig.Call(formPayment,"VoidOnClosing");
+				});
+				Assert.AreEqual(1,listMessages.Count(x => x.Contains("No card transaction was voided.")),line+string.Join("\n",listMessages));
+				Assert.AreEqual(countRequests,_fakeHttpHandler.Requests.Count,line+"Nothing was sent.");
+			}
+			StringAssert.Contains(LogTexts(patient),"No card transaction was voided");
+			LedgerWindowRig.Run(() => {
+				using FormPayment formPayment=new FormPayment(patient,new Family(),new Payment(),false);
+				string getArguments(string note) {
+					LedgerWindowRig.Get<Control>(formPayment,"textNote").Text=note;
+					return (string)LedgerWindowRig.Call(formPayment,"GetXChargeTransactionTypeCommands",6,false,false,null,"")!;
+				}
+				StringAssert.Contains(getArguments("XCTRANSACTIONID=77001\r\nCall"),"/XCTRANSACTIONID:77001 ");
+				Assert.IsFalse(getArguments("XCTRANSACTIONID=77001\r\nXCTRANSACTIONID=77002").Contains("/XCTRANSACTIONID:"));
 			});
 		}
 

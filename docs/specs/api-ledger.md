@@ -1040,6 +1040,10 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
       check digit. It is narrower than the program where it can't be undone: every number behind a processor's label and in a processor's line stays, since nobody can tell any more who typed it; every number that the patient's card transactions or the insurance payment's rows hold
       stays; and in the note of an insurance payment a number in one group is masked only when something says that it is a card (an expiration or a code behind it, an account label, or a word such as card or Visa in its line).
     - Commlogs are not masked, nor is a commlog that is kept on the computer after an interrupted save (encrypted for the Windows user, deleted once it is stored).
+78. `CardTransactionToVoid`, `F/FormPayment.cs`, `F/FormPayment.GlobalPaymentsV2.cs`: a void that reads its transaction's number out of a payment's note took the last one, so with two different transactions in the note it
+    was a guess which charge was voided, and the amount could be another's; X-Charge's adjustment did the same. And in a program in another language the labels in the note are translated, but only English ones were read: no
+    number was found, and an authorization was taken for a charge. **Fixed** (`CardTransactionToVoid.ParseNote`): an authorization gives way to a charge behind it whose type is given; the same number twice is one; if two
+    different numbers are left, or the number is masked, nothing is voided, and staff are told to void it at the card company or from the right payment. The amount goes with the number.
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date
