@@ -137,6 +137,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 30 | 21 | 7 | 2 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
   | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), at `7e03c22`; none is served yet | 22 | 16 | 4 | 2 | 0 |
+  | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), at `7e03c22`; none is served yet | 25 | 9 | 5 | 11 | 0 |
   | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity), by the specification `1c86bf4`; `savePreferences` waits for the service's commit | 6 | 4 | 1 | 1 | 0 |
 
   Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).

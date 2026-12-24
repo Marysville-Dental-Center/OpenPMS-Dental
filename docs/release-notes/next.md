@@ -392,6 +392,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   Trail say the processor, the amount and the reference number, and the program asks before the card is run again in that window. An approved PayConnect charge is stored on the payment at once.
 - **Closing a payment window after a card charge** voids the charge itself, whatever the note says; a void X-Charge refuses no longer makes a void payment, a void of another amount is stored with that
   amount, and a voided refund is no longer deducted twice. PayConnect's window can't be closed on a charge its page has made.
+- **Global Payments:** voiding an insurer's card at the terminal no longer adds a payment that belongs to no patient; when its web page approves less than the amount typed, the payment has the approved amount.
+- **PayConnect's payment form:** if it charges a card but its confirmation does not arrive, the program asks PayConnect before closing, and keeps the window open when the card was charged.
 - **Voids stay out of old deposits:** a void or return of a payment that is deposited already goes on its own deposit, so the old one still adds up.
 - **CareCredit:** a payment whose result could not be read is kept when its window is closed.
 - **Deposits:** when an insurance payment is refused while a deposit is saved, saving again goes on with the same deposit instead of making a second one. A payment someone else changed or deleted
