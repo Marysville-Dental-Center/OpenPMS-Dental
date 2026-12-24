@@ -95,7 +95,8 @@ below) or by the program. There is none to close by the program.
 | An account changed on another computer; a stop while the setup's pick lists are written | the old name until Accounting opens; no lists | told; never without the lists | BUG 21 |
 | A comma in a name of the QuickBooks setup | stored, and read as two names | refused | BUG 34 |
 | Accounting, Lock, saved without a change | "Accounting Lock Changed" in the log | no line | BUG 35 |
-| Locking a reconcile, and taking the lock off | no line in the log | none yet: `saveReconcile` says "Nothing is entered in the security log" | CLOSE (API) 2 |
+
+Locking a reconcile and taking the lock off have no line in the log on either side, so that is no difference; whether they should have one is a question for the owner.
 
 The same, done another way: the program waits a second after each punch so that no two have one time, and the API tells them apart by their key; the supplies list is numbered with the next save or move and not when it opens, and
 shows in the same order; a reconcile that is unlocked and deleted in one sitting is two calls, so a stop between them leaves it unlocked.
@@ -103,7 +104,7 @@ shows in the same order; a reconcile that is unlocked and deleted in one sitting
 ## To close by the API
 
 1. The capabilities do not name the areas' features yet: the program expects `TimeClockArea` on `/clockevents`, `SuppliesArea` on `/supplies` and `AccountingArea` on `/transactions`, each when all its operations are served.
-2. `saveReconcile`: a line in the security log when a reconcile is locked and one when its lock is taken off. The specification says that there is none.
+2. (Not one: neither side logs the lock of a reconcile; above.)
 3. A maintenance operation that has `DatesNoZeros` for the supplies' tables.
 4. `postSupplyCount`: the number of lines adjusted, in the answer.
 
