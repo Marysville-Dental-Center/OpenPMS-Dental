@@ -1027,11 +1027,14 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			if(acctChanged){
+				//Each entry's Splits names the other entry's account.
 				if(jeDebit.AccountNum==oldAcct){
 					jeDebit.AccountNum=newAcct;
+					jeCredit.Splits=Accounts.GetDescript(newAcct);
 				}
 				if(jeCredit.AccountNum==oldAcct) {
 					jeCredit.AccountNum=newAcct;
+					jeDebit.Splits=Accounts.GetDescript(newAcct);
 				}
 			}
 			JournalEntries.Update(jeDebit);

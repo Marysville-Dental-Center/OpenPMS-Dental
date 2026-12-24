@@ -155,6 +155,23 @@ namespace AccountingTests {
 			Assert.ThrowsExactly<ApplicationException>(() => Transactions.Delete(transaction));
 		}
 
+		///<summary>api-ledger.md, bug 70: the income entry went on naming the account the payment had been in before.</summary>
+		[TestMethod]
+		public void Bug70_APaymentMovedToAnotherAccount_IsNamedSoInTheOtherEntry() {
+			long transactionNum=LinkPayment(70,80);
+			Assert.AreEqual("",Change(70,80,80,_accountSavings.AccountNum));
+			AssertSplits(transactionNum);
+			transactionNum=LinkPayment(71,-80);//a refund: its asset entry is the credit
+			Assert.AreEqual("",Change(71,-80,-80,_accountSavings.AccountNum));
+			AssertSplits(transactionNum);
+		}
+
+		private void AssertSplits(long transactionNum) {
+			List<JournalEntry> listJournalEntries=JournalEntries.GetForTrans(transactionNum);
+			Assert.AreEqual(_accountIncome.Description,listJournalEntries.Single(x => x.AccountNum==_accountSavings.AccountNum).Splits);
+			Assert.AreEqual(_accountSavings.Description,listJournalEntries.Single(x => x.AccountNum==_accountIncome.AccountNum).Splits);
+		}
+
 		private Transaction InsertTransfer() {
 			Transaction transaction=new Transaction { UserNum=7 };
 			Transactions.Insert(transaction);

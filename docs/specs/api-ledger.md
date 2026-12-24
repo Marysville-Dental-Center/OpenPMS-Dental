@@ -954,6 +954,7 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
     deposit and its amount is never refused. `updateClaimPayment` and `createClaimPayment` need the same sums.
 63. `B/WebBridges/PaySimple.cs`: a payment by PaySimple took its source from the saved card, which can have tokens of several companies: with a card last saved by another one, the payment was recorded as that company's.
     **Fixed**: always PaySimple's own source (card, bank account or its web page).
+70. `DI/Payments.cs`, `AlterLinkedEntries`: when a payment's accounting transaction got another asset account, the other entry's `Splits` went on naming the old one. **Fixed in the program:** it is written anew, as the API does.
 
 Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charges (2.1); the spelling "Amout" (a message, for the texts' own pass).
 

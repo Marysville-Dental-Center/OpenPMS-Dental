@@ -394,6 +394,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **No stray automatic deposits.** The automatic deposit of an insurance payment is stored only when the payment is; before, answering Cancel to a question left a deposit without a payment, and the next Save made
   a second one. A change of its amount is in the Audit Trail.
 - **Apply Sales Tax adds the tax once.** Procedures that have it already are named and left alone.
+- **A payment moved to another account in Accounting** is named with the new account in the income account too; it went on showing the old one.
 
 ### Time cards and accounting
 
