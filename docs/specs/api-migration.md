@@ -136,6 +136,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 11 | 5 | 0 | 0 |
   | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 30 | 21 | 7 | 2 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
+  | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), at `7e03c22`; none is served yet | 23 | 16 | 4 | 3 | 0 |
 
   Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).
   What is to be tried on a test system before setup lists are switched on is in [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).

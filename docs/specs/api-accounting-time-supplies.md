@@ -1,6 +1,6 @@
 # Accounting, time clock and supplies onto the OpenPMS API (M-L): inventory and design
 
-Status (2026-12-23): inventory and design from the code; nothing built in the API. The program's part of the bugs of section 9 is fixed
+Status (2026-12-24): the program side is built and switched off ([MA-ROUTE-ACCT](../port-notes/MA-ROUTE-ACCT.md), 7.1); the service serves none of the three areas yet. The program's part of the bugs of section 9 is fixed
 ([BUGS-TIME](../port-notes/BUGS-TIME.md)), and so is what the owner answered to section 10
 ([ANS-TIME](../port-notes/ANS-TIME.md)); sections 3 to 5 say what the program does since then; line numbers are those of the commit below. Read against the program at `b2bde0ac1`, the specification at `682c7be` (`tools/catalog`,
 `dist/openapi.yaml`) and the service at `55c67c6`. Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `B/` is `OpenPmsDentalBusiness/`, `F/` is `OpenPmsDental/Forms/`, `MM/`
@@ -419,14 +419,13 @@ does not come in **3 seconds** is treated as 4.2, with the same key.
 
 People stand in line to start or go home, so a punch is never refused because the connection is.
 
-- **Written first, on that computer**, in the folder that keeps captures waiting ([images](api-images-forms.md), 4.2), under `TimeClock\waiting\`, one small file each: the punch's
-  own key (a GUID, sent as `Idempotency-Key`), employee number, punch, place, clinic, the user who pressed, and **the time it happened**: the server's time, from the last known
+- **Written first, on that computer**, in the Windows user's local application data, under `TimeClock\waiting\`, one small file each, encrypted for that user: the punch's
+  own key (a GUID, sent as `Idempotency-Key`), employee number, punch, place, clinic, the user who pressed, the practice's database, and **the time it happened**: the server's time, from the last known
   difference between the server's clock and this computer's (`MM/ControlManage.cs:843` keeps it). No name in the file. The window says
   "Clocked in at 8:02. It is recorded when the connection is back.", and shows the status the punch makes.
 - With the API away the last status may be old, so both buttons are on, and the window asks when a punch does not fit what it last knew
   ("The last known status is Working. Clock in anyway?").
-- **Sent** by the program every 30 seconds while a file waits, and at its start, oldest first for each employee, with `IsLate` and `DateTime`, by the user who pressed (the client's
-  certificate vouches, as for a waiting X-ray). The file goes only when the answer names the row.
+- **Sent** by the program every 30 seconds while a file waits, and at its start, oldest first for each employee, with `IsLate` and `DateTime`, in the session of whoever is signed in then, with the user who pressed (`PressedByUserNum`). The file goes only when the answer names the row.
 - **Each once:** the key for 24 hours, and after that the time itself: a row of the employee with that `TimeEntered1` or `TimeEntered2` is the answer. The key alone would not
   survive a long weekend.
 - **It counts as made** (owner, 2026-12-23: "Accept it, marked"). The time of that computer's clock is taken as it is; nobody is asked to approve it, and it is no alert. Only the log line
@@ -715,6 +714,16 @@ seconds, as stored.
 - **The API away:** Accounting, corrections, setup and orders open for reading and say so at Save, with nothing lost. A count keeps the line on screen as not saved. Materials used
   keeps its rows: the procedures stay on the Awaiting Materials list, so closing it loses only what was typed. Punches: 4.2.
 
+### 7.1 As built
+
+[MA-ROUTE-ACCT](../port-notes/MA-ROUTE-ACCT.md) has every save with its operation and test, what is not routed, and the parity table. Different from the plan above:
+
+- `Transactions.Insert` and `Delete`, `JournalEntries.Insert` and `Update` do not stop when accounting is routed: deposits and payments write their transactions with them until their own area is routed (8.1), and a stop there
+  would leave a payment half saved. Every other writer of the three areas that no routed save calls stops and names itself.
+- A record that was changed elsewhere is refused; the window does not show what changed. Only a reconcile reads its entries again, because the entry that was taken is known to the API by its number alone.
+- The files of waiting punches are the Windows user's, not beside the captures: 4.2 says so now.
+- Deposits' and payments' `Origin` (8.1) is not used: accounting is switched on with them.
+
 ## 8. Ties to other areas
 
 | Tie | What to do |
@@ -880,6 +889,20 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
 30. `F/FormClockEventEdit.cs`, `F/FormTimeAdjustEdit.cs`: the windows show hours without seconds (or with two decimals) and saved what they showed: a note added to an adjustment of 2:13:40 made it 2:13:00.
     *Program and API.* Rule: only what the user changed is written.
     **Fixed.** Hours whose text is still what the window shows for the stored ones stay as they are (`TypedHours.KeepIfUnchanged`).
+
+**Found while routing** ([MA-ROUTE-ACCT](../port-notes/MA-ROUTE-ACCT.md)); all of them only in saving code that the operations replace
+
+31. `employee.ClockStatus` is stored in the language of the computer that writes it (`DI/Employees.cs:66-80`), and `Frm/FrmChildCareMap.xaml.cs` compares it with "Working": with another language a teacher who is
+    clocked in shows as not. *API*: the English words.
+    **In the API.**
+32. `F/FormMaterialsUsed.cs`: a lot typed from the package is stored when it is typed, so Cancel leaves an empty lot. *API*: the lot is made with the confirmation.
+    **In the API.**
+33. `F/FormJournal.cs:222`, `F/FormReconciles.cs:72`: a new transaction or reconcile is stored, empty, when its window opens; one whose program ends then stays, and no journal shows it. *API*: nothing before Save.
+    **In the API.**
+34. `F/FormQuickBooksSetup.cs`: a name with a comma is stored in a list that commas separate, and is read as two. *API*: refused.
+    **In the API.**
+35. `F/FormAccounting.cs`, Lock: "Accounting Lock Changed" is logged also when the date is the same. *API*: only a change.
+    **In the API.**
 
 ## 10. Questions the owner answered
 
