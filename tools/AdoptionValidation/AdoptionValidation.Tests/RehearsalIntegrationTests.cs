@@ -1360,6 +1360,63 @@ namespace AdoptionValidation.Tests {
 			}
 		}
 
+		///<summary>MA-ROUTE-LEDGER (fork step 2026122420; owner, 2026-12-24: "Yes, remove it", "yes"): the same for card tokens and card numbers in the notes of payments, insurance payments and saved
+		///cards and in the audit trail entry that quotes one: a number left, another part of the text, another column or another row fails the row check, which names counts, never a text.</summary>
+		[TestMethod]
+		public void RowCheck_HoldsTheCopyToTheNotesTheCardDataStepLeaves() {
+			SkipIfNeeded();
+			string tampered=Rehearsal.DbPrefix+Tag+"_notes";
+			List<string> listLog=new List<string>();
+			Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "copy","--original",Adopted(2),"--database",tampered },listLog.Add),string.Join("\r\n",listLog));
+			using(Db db=Db.Open(_server)) {
+				CardNotePlan.Plan plan=CardNotePlan.Make(db,Source(2));
+				Assert.AreEqual("1 0 1 1 1 1 1, 1",string.Join(" ",plan.ListCounts)+", "+plan.CountHashes);
+				StringAssert.Contains(string.Join("\r\n",plan.Lines()),"1 note(s) of payments, 0 receipt(s) of payments, 1 note(s) of insurance payments, 1 copies of such notes in answers of X-Web and Global Payments V1, 1 in answers of PayConnect, 1 note(s) of saved cards, 1 audit trail entry(ies) of saved cards");
+				StringAssert.Contains(string.Join("\r\n",CardNotePlan.Make(db,Adopted(2)).Lines()),"changes nothing");
+				db.Use(tampered);
+				long getNum(string key,string table,string where) => db.ScalarLong("SELECT "+key+" FROM "+table+" WHERE "+where);
+				long payNum=getNum("PayNum","payment","PayNote="+SqlLiteral.Quote(OfficeFixture.CardNotePaymentAfter));
+				long claimPaymentNum=getNum("ClaimPaymentNum","claimpayment","Note="+SqlLiteral.Quote(OfficeFixture.CardNoteInsuranceAfter));
+				long creditCardNum=getNum("CreditCardNum","creditcard","Note="+SqlLiteral.Quote(OfficeFixture.CardNoteSavedCardAfter));
+				long logNum=getNum("SecurityLogNum","securitylog","LogText="+SqlLiteral.Quote("Note changed from: "+OfficeFixture.CardNoteSavedCardAfter+" to .\r\n"));
+				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(2),tampered);
+				Assert.IsTrue(result.Passed,string.Join("\r\n",result.ListFailures));
+				StringAssert.Contains(string.Join("\r\n",result.ListLines),"payment: card tokens and card numbers removed from 1 note(s) of payments and 0 receipt(s) of payments");
+				void AssertCaught(string what,string table,string column,string key,long num,string from,string to,string expected) {
+					string where=" WHERE "+key+"="+num;
+					string set(string first,string second) => "UPDATE "+table+" SET "+column+"=REPLACE("+column+","+SqlLiteral.Quote(first)+","+SqlLiteral.Quote(second)+")"+(table.EndsWith("payment") ? ",SecDateTEdit=SecDateTEdit" : "")+where;
+					db.Use(tampered);
+					Assert.AreEqual(1,db.Execute(set(from,to)),what);
+					AdoptionRowCheck.Result resultTampered=AdoptionRowCheck.Run(db,Source(2),tampered);
+					string failures=string.Join("\r\n",resultTampered.ListFailures);
+					Assert.IsFalse(resultTampered.Passed,what);
+					StringAssert.Contains(failures,expected,what);
+					string all=failures+string.Join("\r\n",resultTampered.ListLines);
+					Assert.IsFalse(all.Contains("5555") || all.Contains("4111") || all.Contains("synthetic5"),what+": no text is shown.");
+					db.Use(tampered);
+					Assert.AreEqual(1,db.Execute(set(to,from)),what+": undone");
+				}
+				AssertCaught("a number left","payment","PayNote","PayNum",payNum,"XXXX XXXX XXXX 4444","5555 5555 5555 4444","payment changed");
+				AssertCaught("a token left","payment","PayNote","PayNum",payNum,"(not kept)","XAWsynthetic5","payment changed");
+				AssertCaught("the processor's number masked","payment","PayNote","PayNum",payNum,"4111111111111111","XXXXXXXXXXXX1111","payment changed");
+				AssertCaught("a claim number masked","claimpayment","Note","ClaimPaymentNum",claimPaymentNum,"Claim 4111111111111111","Claim XXXXXXXXXXXX1111","claimpayment note(s) changed");
+				AssertCaught("another part of the text","creditcard","Note","CreditCardNum",creditCardNum,"Visa","visa","creditcard changed");
+				long responseNum=getNum("XWebResponseNum","xwebresponse","TransactionID='SYNTHETIC-NOTE'");
+				AssertCaught("X-Web's copy","xwebresponse","PayNote","XWebResponseNum",responseNum,"XXXX-XXXX-XXXX-1111","4111-1111-1111-1111","xwebresponse changed");
+				responseNum=getNum("PayConnectResponseWebNum","payconnectresponseweb","RefNumber='SYNTHETIC-NOTE'");
+				AssertCaught("PayConnect's copy","payconnectresponseweb","PayNote","PayConnectResponseWebNum",responseNum,"XXXX-XXXX-XXXX-1111","4111-1111-1111-1111","payconnectresponseweb changed");
+				AssertCaught("another column","creditcard","CCNumberMasked","CreditCardNum",creditCardNum,"XXXXXXXXXXXX1111","XXXXXXXXXXXX2222","creditcard changed");
+				AssertCaught("the audit trail","securitylog","LogText","SecurityLogNum",logNum,"XXXX-XXXX-XXXX-1111","4111-1111-1111-1111","Existing securitylog rows were removed or changed");
+				long payNumOther=getNum("MIN(PayNum)","payment","PayNum<>"+payNum);
+				foreach(string change in new[] { "+1","-1" }) {
+					db.Use(tampered);
+					Assert.AreEqual(1,db.Execute("UPDATE payment SET MerchantFee=MerchantFee"+change+",SecDateTEdit=SecDateTEdit WHERE PayNum="+payNumOther));
+					Assert.AreEqual(change=="-1",AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Another payment.");
+				}
+				Assert.IsTrue(AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Each undone, the copy passes again.");
+			}
+		}
+
 		///<summary>ANS-LEDGER (fork step 2026122310; owner, 2026-12-23: "Remove the tokens only"): the same for card tokens in the audit trail entries of credit cards and in the
 		///X-Web answers that deleted a card (note and Alias): a token left, another line, another column or another row fails the row check, which names counts and row numbers, never a text.</summary>
 		[TestMethod]

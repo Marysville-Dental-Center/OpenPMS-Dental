@@ -75,7 +75,8 @@ same code):
    Open Dental's form import wrote into the audit trail (the line then says only "SSN changed"; owner, 2026-12-22) and deletes those entries'
    old hashes; the original database keeps them until it is retired. Step 2026122310 does the same with the tokens of saved cards that Open Dental
    wrote into the audit trail (the line then says only "XChargeToken changed."; owner, 2026-12-23), and leaves only the card's number in the notes of
-   X-Web answers that deleted a card, without that card's token where the card is gone here too. The settings step (2026110731) moves only rows that release 0.0 wrote under
+   X-Web answers that deleted a card, without that card's token where the card is gone here too. Step 2026122420 removes such tokens from the notes of
+   payments and masks whole card numbers that were typed into the notes of payments, insurance payments and saved cards, all but the last four digits (owner, 2026-12-24). The settings step (2026110731) moves only rows that release 0.0 wrote under
    names of its own, which an Open Dental database never has, so it changes nothing here. Step 0.2 lists all these changes in advance
    (`migration-preview`); step 4 checks that adoption made exactly them.
 7. records the finish and adds a security log entry
@@ -361,6 +362,8 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
 - `Step 2026122310 (card tokens in stored texts) removes them from N audit trail entries of credit cards: ... It deletes the N old hash row(s) of
   those entries, and leaves only the card's number in the note of N X-Web answer(s) that deleted a card, and no token (Alias) in N of those answer(s), whose card is gone here too. ...` (or `... changes nothing: ...`).
   Counts only.
+- `Step 2026122420 (card data in stored notes) removes card tokens and masks card numbers (the last four digits stay) in N note(s) of payments, N receipt(s) of payments, N note(s) of insurance payments, N copies of such notes in answers of X-Web and
+  Global Payments V1, N in answers of PayConnect, N note(s) of saved cards, N audit trail entry(ies) of saved cards; ... It deletes the N old hash row(s) of those entries. ...` (or `... changes nothing: ...`). Counts only.
 - `Step 2026120701 (Patient Services Setup) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them): PatientServicesSetup to N of the N user
   group(s) with Setup (user group ...).` The adoption log says "Granted PatientServicesSetup to N user group(s) with Setup": whoever sets up
   the practice may also set up online booking, patient forms and the patient app. `... changes nothing: ...` is just as normal.
@@ -913,6 +916,8 @@ person reads them all):
 - this program's own table of payment plans' skipped periods (step 2026122401, a SQL step, BUGS-LEDGER-75): `TableAdded` for
   `payplanperiodskipped` (0 rows: deleting a payment plan's charge, or moving it to another date, writes a row); step 4's row check prints
   it under "Fork tables:", empty;
+- card data in stored notes (step 2026122420, a SQL step, MA-ROUTE-LEDGER): `ColumnChanged` for `payment.PayNote`, `payment.Receipt`, `payconnectresponseweb.PayNote`, `xwebresponse.PayNote`, `creditcard.Note` and `claimpayment.Note`, where step 0.2 counted such notes; step
+  4's row check holds each text to what the step makes of the original's;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no

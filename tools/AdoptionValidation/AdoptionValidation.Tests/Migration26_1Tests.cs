@@ -66,7 +66,11 @@ namespace AdoptionValidation.Tests {
 			List<AllowedRule> listRulesXWeb=allowed.Rules.Where(x => x.Table==CardTokenPlan.TABLE_XWEBRESPONSE).ToList();
 			Assert.AreEqual("ColumnChanged "+CardTokenPlan.COLUMN_PAYNOTE+", ColumnChanged "+CardTokenPlan.COLUMN_ALIAS,string.Join(", ",listRulesXWeb.Select(x => x.Kind+" "+x.Column)));
 			Assert.IsTrue(listRulesXWeb.All(x => x.Reason.Contains(CardTokenPlan.STEP_LEVEL.ToString())));
-			List<string> listColumnsChanged=allowed.Rules.Where(x => x.Kind=="ColumnChanged" && x.Table!="displayreport" && x.Table!="patient"
+			//The notes and receipts with card data, fork step 2026122420's (MA-ROUTE-LEDGER), checked row by row by adopt; claimpayment.Note's rule is the 26.1 step's too.
+			List<AllowedRule> listRulesNotes=allowed.Rules.Where(x => x.Table=="payment" || x.Table=="creditcard" || x.Table=="payconnectresponseweb").ToList();
+			Assert.AreEqual("payment.PayNote, payment.Receipt, payconnectresponseweb.PayNote, creditcard.Note",string.Join(", ",listRulesNotes.Select(x => x.Table+"."+x.Column)));
+			Assert.IsTrue(listRulesNotes.All(x => x.Kind=="ColumnChanged" && x.Reason.Contains(CardNotePlan.STEP_LEVEL.ToString())));
+			List<string> listColumnsChanged=allowed.Rules.Except(listRulesNotes).Where(x => x.Kind=="ColumnChanged" && x.Table!="displayreport" && x.Table!="patient"
 				&& x.Table!=DxcCreditScorePlan.TABLE_PROGRAM && x.Table!=ProgramPropertyDescPlan.TABLE_PROGRAMPROPERTY && x.Table!=CardTokenPlan.TABLE_XWEBRESPONSE).Select(x => x.Table+"."+x.Column).ToList();
 			CollectionAssert.AreEqual(Sorted(Migration26_1Plan.ArrayValueChangingColumns),Sorted(listColumnsChanged));
 			foreach(string item in Migration26_1Plan.ArrayValueChangingColumns) {

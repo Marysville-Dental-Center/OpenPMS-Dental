@@ -8,6 +8,10 @@
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Card numbers in notes: the program's own masking (VendorDirectTests) and the step for older notes are held to the same cases. -->
+    <Compile Include="..\Shared\CardNumberCases.cs" Link="Shared\CardNumberCases.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />

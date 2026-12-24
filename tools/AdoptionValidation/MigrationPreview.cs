@@ -42,6 +42,8 @@ namespace AdoptionValidation {
 	///  entries, and deletes those entries' old hashes (AuditSsnPlan; counts only).
 	///- the card token step (the SQL step 2026122310, ANS-LEDGER) removes saved cards' tokens from audit trail entries, with those entries' old hashes, and
 	///  the whole card from the notes of X-Web answers, and a deleted card's token from their Alias (CardTokenPlan; counts only).
+	///- the step for card data in stored notes (the SQL step 2026122420, MA-ROUTE-LEDGER) removes saved cards' tokens and masks whole card numbers in the notes of payments, insurance payments and
+	///  saved cards, and in the audit trail entries of saved cards, with those entries' old hashes (CardNotePlan; counts only).
 	///adopt's row check (AdoptionRowCheck) holds the adopted copy to the same plans, made from the original. Two lines are about settings
 	///(docs/port-notes/SWMAP.md): the settings this program reads under Open Dental's own names, with what it will show (adoption keeps those rows
 	///as they are; runbook step 7.1 checks them), and the rows of release v0.0 the settings step (OdSettingNamesStep) would move, which an Open
@@ -80,6 +82,8 @@ namespace AdoptionValidation {
 			public AuditSsnPlan.Plan PlanAuditSsn=new AuditSsnPlan.Plan();
 			///<summary>What the card token step changes.</summary>
 			public CardTokenPlan.Plan PlanCardToken=new CardTokenPlan.Plan();
+			///<summary>What the step for card data in stored notes changes.</summary>
+			public CardNotePlan.Plan PlanCardNote=new CardNotePlan.Plan();
 			///<summary>What the UDS+ report row step changes.</summary>
 			public UdsPlusRowPlan.Plan PlanUdsPlus=new UdsPlusRowPlan.Plan();
 			///<summary>What the Insurance History step changes.</summary>
@@ -154,6 +158,7 @@ namespace AdoptionValidation {
 				listLines.AddRange(PlanApiClearinghouse.Lines());
 				listLines.AddRange(PlanAuditSsn.Lines());
 				listLines.AddRange(PlanCardToken.Lines());
+				listLines.AddRange(PlanCardNote.Lines());
 				listLines.Add(GetReservedGrantsLine(ListReservedGrants));
 				listLines.Add(GetPluginLine(ListPluginRows));
 				return listLines;
@@ -342,6 +347,7 @@ namespace AdoptionValidation {
 			result.PlanApiClearinghouse=OpenPmsApiClearinghousePlan.Make(db,database);
 			result.PlanAuditSsn=AuditSsnPlan.Make(db,database);
 			result.PlanCardToken=CardTokenPlan.Make(db,database);
+			result.PlanCardNote=CardNotePlan.Make(db,database);
 			result.ListReservedGrants=ReadReservedGrants(db,database,result.Plan26_1.IsFromBefore25_4);
 			result.ListPluginRows=ReadPluginRows(db,database);
 			return result;

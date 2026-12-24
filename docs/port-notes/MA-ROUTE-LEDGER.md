@@ -2,7 +2,7 @@
 
 Design: [api-ledger.md](../specs/api-ledger.md) (7.5 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own.
 Specification: OpenPMS-Dental-API `7e03c22`.
-**The program is unchanged:** `ApiArea.Ledger` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 72 to 74 and 76
+**The program is unchanged:** `ApiArea.Ledger` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 72 to 74, 76 and 77
 ([section 9](../specs/api-ledger.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing, works out no aging and writes no log line; the API does all of it. A refusal is shown in the API's words, nothing is saved, and the window stays open.
@@ -158,6 +158,24 @@ A card that is only saved (`SaveCard`) has no number: ours, for every company. W
 ours then too. Until 2026-12-24 a void at Global Payments V2 always sent the charge's number, and one at PayConnect or PaySimple when the answer had it.
 
 Every operation above waits for the service's commit: they are specified at `7e03c22`; the program is built for them and tested against the stand-in.
+
+## Card data in notes
+
+Bugs 76 and 77 of [section 9](../specs/api-ledger.md#9-bugs-found) have the rule. A note loses a card's token and every whole card number, with the security code beside it, wherever the program stores it, sends it or
+keeps it with a card's result (`CardNote`, `CardNumberMask.MaskText`); the OpenPMS API does the same by the same rule.
+
+**Fork step 2026122420** does it to the notes that are stored: payments (note and receipt), the copies of such notes in the answers of X-Web and PayConnect, insurance payments, saved cards, and the audit trail entries that quote a saved card's note. It can't be undone, so it leaves more than
+the program does: a processor's line, all but the account line; numbers behind a processor's label, also a translated one; every number in the rows of the patient's card transactions; and, in an insurance payment's note, where claim, check and
+trace numbers are typed, a number in one group that nothing says is a card's (an expiration or a code behind it, an account label, or a word such as card or Visa in its line).
+
+It is plain SQL, without a stored function: one expression has the companies' first digits, lengths and groups, and named groups in it read the digits one by one and carry the check digit's sum. So a plain
+client runs it, and the log and the adoption check count what it changes. `CardNotesStepTests` and the program's tests are held to the same cases (`tests/Shared/CardNumberCases.cs`), and to thousands of random notes. With 200,000
+notes, every third with a transaction number of sixteen digits, a statement took under a minute.
+
+Two kinds of glued words, where a rule read another way may differ: a word for the code directly behind a code that is masked is a word of its own. "CID: 1234cvv 123" becomes "CID: \*\*\*\*cvv \*\*\*" (the
+codes of four digits first, then those of three), and "4111 1111 1111 1111 123CID: 1234" becomes "XXXX XXXX XXXX 1111 \*\*\*CID: \*\*\*\*". Behind digits that stay ("2788cvv 123") it is none.
+
+Not changed by the step, though people may type a card number there too: the notes of payment plans, adjustments and statements, account notes, commlogs and clinical notes.
 
 ## Before the area is switched on
 

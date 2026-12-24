@@ -171,6 +171,15 @@ namespace AdoptionValidation {
 			"Synthetic payment",
 		};
 
+		///<summary>The notes with card data that step 2026122420 changes, one of each kind (the card networks' published test number, a synthetic token), and what it leaves. The first keeps the
+		///processor's number, which looks like a card's.</summary>
+		public const string CardNotePayment="RESULT=SUCCESS\r\nXCACCOUNTID=XAWsynthetic5\r\nXCTRANSACTIONID=4111111111111111\r\nCall 425-555-0123, card 5555 5555 5555 4444 0530 123";
+		public const string CardNotePaymentAfter="RESULT=SUCCESS\r\nXCACCOUNTID=(not kept)\r\nXCTRANSACTIONID=4111111111111111\r\nCall 425-555-0123, card XXXX XXXX XXXX 4444 0530 ***";
+		public const string CardNoteInsurance="Claim 4111111111111111\r\nVirtual card 5555555555554444";
+		public const string CardNoteInsuranceAfter="Claim 4111111111111111\r\nVirtual card XXXXXXXXXXXX4444";
+		public const string CardNoteSavedCard="Visa 4111-1111-1111-1111";
+		public const string CardNoteSavedCardAfter="Visa XXXX-XXXX-XXXX-1111";
+
 		public class Summary {
 			public int AuditImportRows;
 			public int UpdateFileRows;
@@ -213,7 +222,7 @@ namespace AdoptionValidation {
 					+TrojanProgramNum+") disabled, with "+TrojanProperties+" properties and its Account module button (ToolButItemNum "+TrojanButtonNum+"), as Open "
 					+"Dental's 19.2.29 conversion left it, of which the P262-LINKS step deletes the button only; "+AuditImportRows+" audit trail entries of imported forms "
 					+"with their hash rows, "+CountAuditSsn+" of them with a synthetic Social Security number, which step 2026122220 removes; "+ArrayAuditCardTexts.Length+" audit trail entries of credit cards, "+CountAuditCardToken
-					+" of them with synthetic card tokens, and "+ArrayXWebNotes.Length+" X-Web answers, one with a deleted card in its note and that card's token, which step 2026122310 removes.";
+					+" of them with synthetic card tokens, and "+ArrayXWebNotes.Length+" X-Web answers, one with a deleted card in its note and that card's token, which step 2026122310 removes; a note of a payment, of an insurance payment, of an answer of X-Web and one of PayConnect, and of a saved card with a synthetic card number, and an audit trail entry that quotes the last, which step 2026122420 masks.";
 			}
 		}
 
@@ -294,6 +303,14 @@ namespace AdoptionValidation {
 				sink.Insert("securityloghash",new Row { ["SecurityLogHashNum"]=sink.NextId("securityloghash"),["SecurityLogNum"]=securityLogNum,
 					["LogHash"]="c3ludGhldGlj" });
 			}
+			long logNumCardNote=sink.NextId("securitylog");
+			sink.Insert("securitylog",new Row { ["SecurityLogNum"]=logNumCardNote,["PermType"]=CardTokenPlan.PERM_CREDIT_CARD_EDIT,["UserNum"]=1,["LogDateTime"]=new DateTime(2026,5,4,9,42,0),
+				["LogText"]="Note changed from: "+CardNoteSavedCard+" to .\r\n",["PatNum"]=1,["CompName"]="SYNTHETIC-NOTE" });
+			sink.Insert("securityloghash",new Row { ["SecurityLogHashNum"]=sink.NextId("securityloghash"),["SecurityLogNum"]=logNumCardNote,["LogHash"]="c3ludGhldGlj" });
+			sink.Insert(CardTokenPlan.TABLE_XWEBRESPONSE,new Row { ["XWebResponseNum"]=sink.NextId(CardTokenPlan.TABLE_XWEBRESPONSE),["PatNum"]=1,["DateTUpdate"]=new DateTime(2026,5,4,9,43,0),["Amount"]=0,
+				["TransactionID"]="SYNTHETIC-NOTE",["TransactionStatus"]=6,["PayNote"]=CardNoteSavedCard });
+			sink.Insert("payconnectresponseweb",new Row { ["PayConnectResponseWebNum"]=sink.NextId("payconnectresponseweb"),["PatNum"]=1,["RefNumber"]="SYNTHETIC-NOTE",["PayNote"]=CardNoteSavedCard });
+			sink.Insert("creditcard",new Row { ["CreditCardNum"]=sink.NextId("creditcard"),["PatNum"]=1,["CCNumberMasked"]="XXXXXXXXXXXX1111",["Note"]=CardNoteSavedCard,["Nickname"]="SYNTHETIC-NOTE" });
 			foreach(string note in ArrayXWebNotes) {
 				sink.Insert(CardTokenPlan.TABLE_XWEBRESPONSE,new Row { ["XWebResponseNum"]=sink.NextId(CardTokenPlan.TABLE_XWEBRESPONSE),["PatNum"]=1,
 					["DateTUpdate"]=new DateTime(2026,5,4,9,41,0),["PayNote"]=note,["Amount"]=0,["TransactionID"]="SYNTHETIC-CARD",
@@ -373,6 +390,9 @@ namespace AdoptionValidation {
 			//A claim payment note left NULL (the 25.3.48 column allows it); the 26.1 step makes it empty. SecDateTEdit is kept, so every run starts from
 			//the same database (X1).
 			summary.ClaimPaymentNotesNull=db.Execute("UPDATE claimpayment SET Note=NULL,SecDateTEdit=SecDateTEdit WHERE Note='' ORDER BY ClaimPaymentNum LIMIT 1");
+			//Card data in stored notes.
+			db.Execute("UPDATE payment SET PayNote="+SqlLiteral.Quote(CardNotePayment)+",SecDateTEdit=SecDateTEdit ORDER BY PayNum LIMIT 1");
+			db.Execute("UPDATE claimpayment SET Note="+SqlLiteral.Quote(CardNoteInsurance)+",SecDateTEdit=SecDateTEdit WHERE Note IS NOT NULL ORDER BY ClaimPaymentNum LIMIT 1");
 			//Insurance History's fixed rows (24.3 to 25.3): the ten preferences an office has set, which the Insurance History step moves into code
 			//groups used only for Insurance History (M2-HIST). The debridement group becomes the office's own; the step leaves it, like every existing group.
 			foreach((string prefName,string value) pref in ArrayInsHistPrefs) {

@@ -389,9 +389,12 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   void.
 - **Audit Trail:** changes of installment plans, and of saved cards and their recurring charges wherever they are made, have a line. Delete Pending Charge needs the Payment Create permission. Card
   tokens in older entries, and in X-Web's answers for cards that were deleted, are removed by the update (step 2026122310).
-- **A card's token is no longer written into a payment's note** (X-Charge and PaySimple).
+- **A card's token is no longer written into a payment's note** (X-Charge and PaySimple). The update removes it from the older notes (step 2026122420).
 - **A card number typed into a note is masked** when a payment, an insurance payment or a saved card is saved: only its last four digits stay, and the security code beside it goes. The processors' transaction
-  numbers, telephone numbers, dates and amounts stay as typed.
+  numbers, telephone numbers, dates and amounts stay as typed. The update does the same to older notes and receipts. In an insurance payment's older note a number alone stays, unless something beside it says
+  that it is a card's.
+- **For the administrator:** the update changes those older notes, receipts and Audit Trail entries once, and this can't be undone: only a backup from before the update still has the old texts. The log of the
+  update says how many it changed.
 
 ### Payments, deposits and payment plans
 
