@@ -1279,3 +1279,6 @@ saveEhrAmendmentFile
 deleteEhrAmendmentFile
 importMedLabMessage
 reconcileMedLabs
+# MA-ROUTE-16: supplies (docs/specs/api-accounting-time-supplies.md, 5.1)
+showSupplierPassword
+runSuppliesMaintenanceCheck
