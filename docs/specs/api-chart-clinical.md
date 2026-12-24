@@ -470,7 +470,7 @@ Permission `ChartModule`.
 
 1. *When:* the preference `MedLabReconcileDone` is off and images are not kept in the database (`AtoZfolderUsed`); else nothing is done (answer: zeros). The window asks first, with the number of labs without a patient.
 2. *Read:* every `medlab` with `PatNum` 0, and once for each different `FileName` the message's text, that path under the image folder. **All** messages are read and checked before the first is written
-   ([HL7](api-hl7.md#8-bugs-found), bug 32).
+   ([HL7](api-hl7.md#8-bugs-found), bug 32). A name that leaves the folder is a message that cannot be read (bug 74).
 3. *Each message* is handled as one that arrives now (`MessageParserMedLab.Process`, `importMedLabMessage`): the patient of its PID segment when there is one now, else none; new `medlab`, `medlabresult`,
    `medlabspecimen`, `medlabfacattach` (and `medlabfacility`) rows; for each file inside it a `document` and the file, in the patient's folder or, without a patient, in `MedLabEmbeddedFiles`. The new orders keep the
    message's `FileName`.
@@ -832,6 +832,9 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     the same two lines, and the answer has the patient and the number of images (`MovedFromPatNum`, `ImagesLeftCount`): so since the service `842ec40dd`.
 72. **W** `DI/MedLabs.cs`, `Reconcile`: medical labs without a patient are deleted also when their message could not be read again, so the results are gone. Rule: those stay. **Fixed.**
 73. **W** `DI/MedLabFacAttaches.cs`, `DeleteAllForLabsOrResults`: a medical lab without results cannot be deleted (an SQL error), and stops the reading of 72. Rule: it is deleted. **Fixed.**
+74. **W** `DI/MedLabs.cs`, `Reconcile`, and `F/FormMedLabEdit.cs`, `butShowHL7_Click`: the stored name of a lab's message (`medlab.FileName`) is joined to the image folder without a look at it, so a name with
+    `..`, a drive or a share could have another file read. Rule: a name that leaves the image folder is a message that cannot be read: the reading of 72 keeps its labs and counts it as failed, and the window says
+    that the file could not be read. **Fixed** (`MedLabs.GetMessagePath`, on the check of the archives and the updates, `ODZip.GetSafeExtractPath`); `reconcileMedLabs` keeps the same rule.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

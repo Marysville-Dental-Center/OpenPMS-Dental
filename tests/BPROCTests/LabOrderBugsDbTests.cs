@@ -1,4 +1,4 @@
-// Lab orders and medical labs in the program's own database code (docs/specs/api-chart-clinical.md, section 9, bugs 68 to 73): whose order an import marks, a new order
+// Lab orders and medical labs in the program's own database code (docs/specs/api-chart-clinical.md, section 9, bugs 68 to 74): whose order an import marks, a new order
 // deleted in its window, an order number two orders would share, an order that an import moves to another chart, old messages that cannot be read again, and a medical lab without results. The windows
 // are driven (WindowRig) on this run's scratch database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -16,6 +16,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using UnitTestsCore;
+using FileAtoZ=OpenPmsDentalBusiness.FileIO.FileAtoZ;
 
 namespace BPROCTests {
 	[TestClass]
@@ -220,6 +221,43 @@ namespace BPROCTests {
 			}
 			Assert.AreEqual("1",Scalar("SELECT COUNT(*) FROM medlab WHERE MedLabNum="+medLab.MedLabNum));
 			Assert.AreEqual("1",Scalar("SELECT COUNT(*) FROM medlabresult WHERE MedLabNum="+medLab.MedLabNum));
+		}
+
+		///<summary>Bug 74: a stored file name that leaves the image folder is no message: it is not read, and its lab stays.</summary>
+		[TestMethod]
+		public void AMessageOutsideTheImageFolder_IsNotRead() {
+			string folder=Path.Combine(Path.GetTempPath(),"opms-medlab-"+Guid.NewGuid().ToString("N"));
+			string folderImages=Path.Combine(folder,"Images");
+			Directory.CreateDirectory(Path.Combine(folderImages,"MedLabHL7"));
+			Directory.CreateDirectory(folderImages+"Other");
+			File.WriteAllText(Path.Combine(folderImages,"MedLabHL7","in.txt"),"inside");
+			File.WriteAllText(Path.Combine(folder,"out.txt"),"outside");
+			File.WriteAllText(Path.Combine(folderImages+"Other","out.txt"),"outside");
+			string? folderWas=FileAtoZ.LocalAtoZpath;
+			try {
+				PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.LocalAtoZ);
+				FileAtoZ.LocalAtoZpath=folderImages;
+				Assert.AreEqual("inside",MedLabs.ReadMessage("MedLabHL7\\in.txt")+MedLabs.ReadMessage("MedLabHL7/../MedLabHL7/in.txt").Substring(6));
+				foreach(string fileName in new[] { "..\\out.txt","MedLabHL7/../../out.txt","..\\ImagesOther\\out.txt",Path.Combine(folder,"out.txt"),"\\\\server.example.com\\share\\out.txt","" }) {
+					Assert.ThrowsExactly<IOException>(() => MedLabs.ReadMessage(fileName),fileName);
+					Assert.IsNull(MedLabs.GetMessagePath(fileName),fileName);
+				}
+				MedLab medLab=new MedLab { PatNum=0,SpecimenID=_root,SpecimenIDFiller=_root,FileName="..\\out.txt",ObsTestDescript="Glucose" };
+				MedLabs.Insert(medLab);
+				Assert.IsTrue(MedLabs.Reconcile()>=1);
+				Assert.AreEqual("1",Scalar("SELECT COUNT(*) FROM medlab WHERE MedLabNum="+medLab.MedLabNum));
+				List<string> listMessages=WindowRig.Run(() => {
+					using FormMedLabHL7MsgText formMedLabHL7MsgText=new FormMedLabHL7MsgText { ListFileNamesDatesMod=new List<string[]> { new[] { "","","..\\out.txt" } } };
+					Assert.AreNotEqual(IntPtr.Zero,formMedLabHL7MsgText.Handle);
+					WindowRig.Call(formMedLabHL7MsgText,"FormMedLabHL7MsgText_Load");
+				});
+				StringAssert.Contains(listMessages.Single(),"The selected file could not be read.");
+			}
+			finally {
+				FileAtoZ.LocalAtoZpath=folderWas;
+				PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.InDatabase);
+				Directory.Delete(folder,recursive:true);
+			}
 		}
 
 		///<summary>Bug 73: a lab that has no result yet; the facility of another lab stays.</summary>

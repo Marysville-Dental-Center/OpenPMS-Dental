@@ -151,6 +151,20 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>The path of a message in the image folder by its stored name (MedLab.FileName), as that folder is spelled. Null when the name leaves the folder ("..", a drive, a share)
+		///or is blank: it is then no message of this program.</summary>
+		public static string GetMessagePath(string fileName) {
+			Meth.NoCheckMiddleTierRole();
+			string folder=ImageStore.GetPreferredAtoZpath();
+			return ODZip.GetSafeExtractPath(folder,fileName)==null ? null : FileAtoZ.CombinePaths(folder,fileName);
+		}
+
+		///<summary>Throws when the message cannot be read, also for a name that leaves the image folder.</summary>
+		public static string ReadMessage(string fileName) {
+			Meth.NoCheckMiddleTierRole();
+			return FileAtoZ.ReadAllText(GetMessagePath(fileName)??throw new IOException("The name of the message is not one inside the image folder."));
+		}
+
 		///<summary>Reprocess the original HL7 msgs for any MedLabs with PatNum 0, creates the embedded PDF files from the base64 text in the ZEF segments
 		///<para>The old method used when parsing MedLab HL7 msgs was to wait to extract these files until the msg was manually associated with a patient.
 		///Associating the MedLabs to a patient and reprocessing the HL7 messages using middle tier was very slow.</para>
@@ -254,7 +268,7 @@ namespace OpenPmsDentalBusiness{
 				return null;
 			}
 			try {
-				return new MessageHL7(FileAtoZ.ReadAllText(FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),relativePath)));
+				return new MessageHL7(ReadMessage(relativePath));
 			}
 			catch(Exception ex) {
 				ex.DoNothing();//To avoid a warning message.  The ex is needed to ensure all exceptions are caught.

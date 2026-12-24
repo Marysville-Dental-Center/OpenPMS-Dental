@@ -20,7 +20,7 @@ namespace OpenPmsDental {
 				if(ListFileNamesDatesMod[i][1]!="") {
 					dateAndName+=ListFileNamesDatesMod[i][1];
 				}
-				dateAndName+="  -  "+ListFileNamesDatesMod[i][0];
+				dateAndName+="  -  "+(ListFileNamesDatesMod[i][0]=="" ? ListFileNamesDatesMod[i][2] : ListFileNamesDatesMod[i][0]);
 				listFileNames.Items.Add(dateAndName);
 			}
 			listFileNames.SelectedIndex=0;

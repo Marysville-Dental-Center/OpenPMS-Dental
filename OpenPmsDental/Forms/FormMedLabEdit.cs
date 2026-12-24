@@ -407,10 +407,10 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			List<string[]> listFileNamesDateMod=new List<string[]>();
 			for(int i=0;i<ListMedLabs.Count;i++) {
-				string filePath=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),ListMedLabs[i].FileName);
+				string filePath=MedLabs.GetMessagePath(ListMedLabs[i].FileName)??"";//blank: a name that leaves the image folder, which the window says it cannot read
 				bool isFileAdded=false;
 				for(int j=0;j<listFileNamesDateMod.Count;j++) {
-					if(listFileNamesDateMod[j][0]==filePath) {
+					if(listFileNamesDateMod[j][0]==filePath && listFileNamesDateMod[j][2]==ListMedLabs[i].FileName) {
 						isFileAdded=true;
 						break;
 					}
@@ -426,7 +426,7 @@ namespace OpenPmsDental {
 					ex.DoNothing();
 					//dateModified will be min value, do nothing?
 				}
-				listFileNamesDateMod.Add(new string[] { filePath,dateModified });
+				listFileNamesDateMod.Add(new string[] { filePath,dateModified,ListMedLabs[i].FileName });
 			}
 			using FormMedLabHL7MsgText formMedLabHL7MsgText=new FormMedLabHL7MsgText();
 			formMedLabHL7MsgText.ListFileNamesDatesMod=listFileNamesDateMod;
