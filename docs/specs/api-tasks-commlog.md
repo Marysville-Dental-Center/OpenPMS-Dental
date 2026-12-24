@@ -620,7 +620,7 @@ planned above, or decided on the way:
 - **With patients, or after them.** The area is not switched on before the patients area: Add Family and a referral source's Save and Merge write commlogs in one step with rows that are the patients area's. Section 8's
   "this area may move first" holds for the other ties.
 - **Done in a list** is `updateTask` with If-Match and not `finishTask`, so that a task someone else changed is refused as before; `finishTask` only takes the marks of one that is done already.
-- **`Notify`** is sent for Send To, for Reply, and when a window closes whose notes changed, unless the task is done: its notes are stored with `KeepDone`, which tells nobody and makes no history entry. `NotesChanged` goes
+- **`Notify`** is sent for Send To, for Reply, and when a window opens a done task again because its notes changed: notes are stored with `KeepDone`, which tells the readers of a task that is not done at once, nobody of one that is, and makes no history entry. `NotesChanged` goes
   with the window's save or delete, or alone when it is closed without either, and makes the one entry. A done task that got a note is opened again as before.
 - **`MarkRead` or `MarkUnread`** goes with every save of Edit Task, by its New box. Where new is the task's status, `markTaskRead` takes `Only`: `Status` in a list, `Mark` as a window closes.
 - **Pop-ups:** `task.popup` and `task.unread.updated` go to every computer, and each asks `getMyTasks` once for the tasks named; those not in the answer are not the user's. The refresh signals stay, and one that repeats

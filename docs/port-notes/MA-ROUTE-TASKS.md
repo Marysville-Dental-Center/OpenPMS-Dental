@@ -109,19 +109,19 @@ number in the list below), or **CLOSE (program)**.
 | 16 | Marks and signals | the signal goes first | marks first | BUG 31 |
 | 17 | A task copied, changed by someone, then pasted | the text as it was when copied | as it is now | BUG 43 |
 | 18 | A new task while its window is open | an empty row, which stays for good when the program ends; Cancel deletes it with a line in the Audit Trail | no row and no line before Save | BUG 47 |
-| 19 | A note on a task that is not done: when its readers are told | as the note is saved | as the task's window closes, whatever closes it; not at all when the task is finished in the same window | CLOSE (API), 1 |
 | 20 | Edit Task List closed with Cancel | tells the other computers of a change | tells nobody, as nothing changed | BUG 44 |
 | 21 | Setup > Alert Categories opened and closed | a line in the Audit Trail | a line for each save, none for looking | BUG 45 |
 | 22 | Some alert windows closed (e-mail addresses, CareCredit) | a signal for a service that is gone | none | BUG 46 |
 | 23 | Alert subscriptions someone else changed since Edit User was opened | mixed with these | refused, the rest of the user is saved | OWNER, as 1 |
 
-23 differences: 17 bugs of the program, 5 of the owner, 1 to close by the API, none by the program. Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
+22 differences (19 is closed): 17 bugs of the program, 5 of the owner, none to close. Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
 the reminders' next ones, who gets a mark and a pop-up for each button, permissions and the date limit, the questions and refusals' words, what a paste does in each tab, the inbox rules.
 
 ## To close by the API
 
-1. **`KeepDone` on a note of a task that is not done: tell its readers at once.** The program does, as the note is saved: marks and pop-up. `KeepDone` tells nobody, so the program tells them with `Notify` as the window closes.
-   The rest of `KeepDone` is right: no history entry of its own, and a done task stays done and tells nobody.
+Nothing. The service serves the area since its commit `3cc52021`, which no practice runs before the release that names it.
+
+Closed by the service (specification `8790ed0`): a note with `KeepDone` on a task that is not done tells its readers at once, marks and pop-up, as the program does; the program sends `Notify` only when the window opens a done task again.
 
 Closed by the specification `fe8ef7e`: one history entry for a window (`KeepDone` with each of its notes, then `NotesChanged` with the save, the delete, or an `updateTask` of its own when the window is closed without either);
 the tools over notes; the line of deleted task history, which the API writes, so the backup window does not; the area's feature, `TasksCommlogArea` on `/tasks`.

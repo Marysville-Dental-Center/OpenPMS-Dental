@@ -186,14 +186,11 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 				query:isNotesChanged ? ((string,string)?)("NotesChanged","true") : null);
 		}
 
-		///<summary>The task's window closed without Save after its notes were changed: the history gets its one entry, and isNotify, its readers are told of the notes, which are stored
-		///already. Nothing of the task itself changes, whoever changed it since. In the background; without an answer it is sent again for up to a day while the program runs.</summary>
-		public static void CloseNotes(long taskNum,bool isNotify) {
+		///<summary>The task's window closed without Save after its notes were changed: the history gets its one entry. The notes are stored already, and their readers told.
+		///Nothing of the task itself changes, whoever changed it since. In the background; without an answer it is sent again for up to a day while the program runs.</summary>
+		public static void CloseNotes(long taskNum) {
 			object saved=new object();
 			JsonObject body=new JsonObject { ["NotesChanged"]=true };
-			if(isNotify) {
-				body["Notify"]=true;
-			}
 			void Send() {
 				for(int i=0;;i++) {
 					try {
@@ -211,8 +208,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 					Send();
 				}
 				catch(ApiUnavailableException ex) {
-					ApiLog.Write("MA-ROUTE-TASKS: the readers of a task's notes are not told yet: "+ex.ToLogLine());
-					System.Threading.Tasks.Task.Run(() => AlertSaves.SendLaterAsync(Send,"the readers of a task's notes"));
+					ApiLog.Write("MA-ROUTE-TASKS: the history of a task's notes has no entry yet: "+ex.ToLogLine());
+					System.Threading.Tasks.Task.Run(() => AlertSaves.SendLaterAsync(Send,"the history of a task's notes"));
 				}
 			});
 		}
@@ -269,7 +266,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		#endregion Marks and lines
 
 		#region Notes
-		///<summary>The task's window is open: the note is stored and logged, a done task stays done, nobody is told and the history gets no entry; the window does that as it closes,
+		///<summary>The task's window is open: the note is stored and logged, the readers of a task that is not done are told, a done one stays done and tells nobody, and the history gets no entry; the window makes it as it closes,
 		///with TaskChangeOptions.IsNotesChanged.</summary>
 		private static void PutKeepDone(JsonObject body,bool isKeptDone) {
 			if(isKeptDone) {

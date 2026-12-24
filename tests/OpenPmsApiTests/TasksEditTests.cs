@@ -295,11 +295,11 @@ namespace OpenPmsApi.Tests {
 			try {
 				StoredTask(x => x.Descript="Theirs");//nobody's change is in its way
 				_kit.TakeRequests();
-				TaskSaves.CloseNotes(31,isNotify:true);
-				_kit.AssertBody("{'NotesChanged':true,'Notify':true}");
+				TaskSaves.CloseNotes(31);
+				_kit.AssertBody("{'NotesChanged':true}");
 				_kit.AssertRequests("GET /tasks/31","PUT /tasks/31");
 				_kit.Api.ActionBeforeWrite=() => StoredTask(x => x.Descript="Theirs again");
-				TaskSaves.CloseNotes(31,isNotify:false);
+				TaskSaves.CloseNotes(31);
 				_kit.AssertBody("{'NotesChanged':true}");
 				_kit.AssertRequests("GET /tasks/31","PUT /tasks/31","GET /tasks/31","PUT /tasks/31");
 			}
@@ -311,7 +311,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void TellingTheReaders_WithoutAnAnswer_IsSentAgain() {
+		public void TheHistoryOfNotes_WithoutAnAnswer_IsSentAgain() {
 			IReadOnlyList<TimeSpan> arrayTimesWere=AlertSaves.ArrayTimesRaiseAgain;
 			AlertSaves.ArrayTimesRaiseAgain=new[] { TimeSpan.FromMilliseconds(1),TimeSpan.FromMilliseconds(1) };
 			try {
@@ -319,7 +319,7 @@ namespace OpenPmsApi.Tests {
 				int countWrites=0;
 				_kit.ServeRow<B.Task>(ApiOperations.UpdateTask,(call,row) => { countWrites++; Answered(call,row); });
 				_kit.Api.CountAnswersToLose=2;
-				TaskSaves.CloseNotes(31,isNotify:true);
+				TaskSaves.CloseNotes(31);
 				//The transport sends it twice, then the same request goes again.
 				Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => _kit.Server.GetRequests().Count(x => x.Method=="PUT")==3,TimeSpan.FromSeconds(20)));
 				_kit.AssertRequests("GET /tasks/31","PUT /tasks/31","PUT /tasks/31","PUT /tasks/31");

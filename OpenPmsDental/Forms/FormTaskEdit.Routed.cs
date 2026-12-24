@@ -54,8 +54,8 @@ namespace OpenPmsDental {
 				else {
 					TaskChangeOptions taskChangeOptions=new TaskChangeOptions { ListTaskListNumsCopyTo=listTaskListNumsCopyTo,
 						IsDateTimeFinishedTyped=textDateTimeFinished.Text!="" && PIn.DateT(textDateTimeFinished.Text)!=_taskOld.DateTimeFinished };
-					//A note told nobody while the window was open (KeepDone), so this save does. Of a task that is done nobody is told.
-					taskChangeOptions.IsNotify=(_isSending && (DidNotesChange || !TaskCur.Equals(_taskOld) || _hasStatusChanged)) || (DidNotesChange && !isDone);
+					//Of a task that is not done each note told its readers as it was saved; of one that was done it told nobody (KeepDone), so opening it again does.
+					taskChangeOptions.IsNotify=(_isSending && (DidNotesChange || !TaskCur.Equals(_taskOld) || _hasStatusChanged)) || (DidNotesChange && !isDone && _taskOld.TaskStatus==TaskStatusEnum.Done);
 					taskChangeOptions.IsNotesChanged=DidNotesChange;
 					//By the New box; the API keeps a reminder due later unread, so that it pops up. Where new is shared by all, the user's own mark goes whatever the box says.
 					taskChangeOptions.IsMarkUnread=!isDone && isTrackedByUser && checkNew.Checked && !_startedInOthersInbox;
@@ -116,8 +116,8 @@ namespace OpenPmsDental {
 			return IsPending || SetupListsL.TrySave(() => TaskSaves.Delete(TaskCur.TaskNum,isNotesChanged:DidNotesChange));
 		}
 
-		///<summary>The window closes. Where new is shared by all, the user's own mark goes, whatever the button. Without Save after its notes were changed: the readers are told and the
-		///history gets its entry; a task that was done is opened again.</summary>
+		///<summary>The window closes. Where new is shared by all, the user's own mark goes, whatever the button. Without Save after its notes were changed: the history gets its
+		///entry; a task that was done is opened again, and its readers are told.</summary>
 		private void Routed_Closing() {
 			if(!PrefC.GetBool(PrefName.TasksNewTrackedByUser) && !_isMarkTaken && !IsDeletedHere && Security.CurUser!=null) {
 				TaskSaves.TakeOwnMark(TaskCur,isBackground:true);
@@ -127,7 +127,7 @@ namespace OpenPmsDental {
 			}
 			bool isDone=_taskOld.TaskStatus==TaskStatusEnum.Done;
 			if(!isDone || butRefresh.Visible || checkDone.Checked) {
-				TaskSaves.CloseNotes(TaskCur.TaskNum,isNotify:!isDone);
+				TaskSaves.CloseNotes(TaskCur.TaskNum);
 				return;
 			}
 			Task taskReopened=_taskOld.Copy();
@@ -137,7 +137,7 @@ namespace OpenPmsDental {
 			}
 			catch(ApiException ex) {//as before: the user leaves a task that someone else changed
 				ApiLog.Write("MA-ROUTE-TASKS: a done task with a new note was not opened again: "+ex.ToLogLine());
-				TaskSaves.CloseNotes(TaskCur.TaskNum,isNotify:false);
+				TaskSaves.CloseNotes(TaskCur.TaskNum);
 				return;
 			}
 			taskReopened.ParentDesc=TaskCur.ParentDesc;
