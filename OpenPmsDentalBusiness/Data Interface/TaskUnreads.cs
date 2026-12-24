@@ -15,6 +15,7 @@ namespace OpenPmsDentalBusiness{
 				taskUnread.TaskUnreadNum=Meth.GetLong(MethodBase.GetCurrentMethod(),taskUnread);
 				return taskUnread.TaskUnreadNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskUnreads.Insert");//MA-ROUTE-TASKS
 			return Crud.TaskUnreadCrud.Insert(taskUnread);
 		}
 
@@ -30,6 +31,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listTasks,userNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskUnreads.InsertManyForTasks");//MA-ROUTE-TASKS
 			List<TaskUnread> listTaskUnreads=new List<TaskUnread>();
 			for(int i=0;i<listTasks.Count;i++) {
 				TaskUnread taskUnread=new TaskUnread();
@@ -53,6 +55,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userNum,taskArray);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskUnreads.SetRead");//MA-ROUTE-TASKS
 			string command="DELETE FROM taskunread WHERE UserNum = "+POut.Long(userNum)+" "
 				+"AND TaskNum IN ("+string.Join(",",taskArray.Select(x => POut.Long(x.TaskNum)))+")";
 			Db.NonQ(command);
@@ -65,6 +68,7 @@ namespace OpenPmsDentalBusiness{
 				task.IsUnread=Meth.GetBool(MethodBase.GetCurrentMethod(),task,userNumOrig);
 				return task.IsUnread;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskUnreads.AddUnreads");//MA-ROUTE-TASKS
 			//if the task is done, don't add unreads
 			string command = "SELECT TaskStatus,UserNum,ReminderGroupId,DateTimeEntry,"+DbHelper.Now()+" DbTime "
 				+"FROM task WHERE TaskNum = "+POut.Long(task.TaskNum);
@@ -168,6 +172,7 @@ namespace OpenPmsDentalBusiness{
 				task.IsUnread=Meth.GetBool(MethodBase.GetCurrentMethod(),listUserNums,task);
 				return task.IsUnread;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskUnreads.SetUnreadMany");//MA-ROUTE-TASKS
 			List<TaskUnread> listTaskUnreadsToInsert=new List<TaskUnread>();
 			for(int i=0;i<listUserNums.Count;i++) {
 				TaskUnread taskUnread=new TaskUnread();
@@ -187,6 +192,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),task);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskUnreads.DeleteForTask");//MA-ROUTE-TASKS
 			string command="DELETE FROM taskunread WHERE TaskNum = "+POut.Long(task.TaskNum);
 			Db.NonQ(command);
 		}

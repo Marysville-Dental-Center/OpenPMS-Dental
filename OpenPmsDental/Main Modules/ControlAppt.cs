@@ -15,6 +15,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDentalBusiness.HL7;
 using System.Windows.Interop;
 using OpenPmsDentalBusiness.Softphone;
@@ -1180,7 +1181,9 @@ namespace OpenPmsDental {
 						commlog.Note += appointment.Note;
 						commlog.UserNum=Security.CurUser.UserNum;
 						//there is no dialog here because it is just a simple entry
-						Commlogs.Insert(commlog);
+						if(!SetupListsL.TrySave(() => Commlogs.Insert(commlog,CommlogOrigin.Appointment))) {
+							return;//nothing is deleted while its note is not kept
+						}
 					}
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.AppointmentEdit,_patient.PatNum,
@@ -1207,7 +1210,9 @@ namespace OpenPmsDental {
 						commlog.Note += appointment.Note;
 						commlog.UserNum=Security.CurUser.UserNum;
 						//there is no dialog here because it is just a simple entry
-						Commlogs.Insert(commlog);
+						if(!SetupListsL.TrySave(() => Commlogs.Insert(commlog,CommlogOrigin.Appointment))) {
+							return;//nothing is deleted while its note is not kept
+						}
 					}
 				}
 				if(appointment.AptStatus==ApptStatus.Complete) {// seperate log entry for editing completed appointments.
@@ -2014,13 +2019,23 @@ namespace OpenPmsDental {
 					//if(task.IsUnread) {
 					//But seems safer to go to db.
 					if(TaskUnreads.IsUnread(Security.CurUser.UserNum,taskReminder)) {
-						TaskUnreads.SetRead(Security.CurUser.UserNum,taskReminder);
+						List<long> listSignalNums=new List<long>();
+						if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+							if(!SetupListsL.TrySave(() => listSignalNums=TaskSaves.MarkRead(taskReminder)?.ListSignalNums??new List<long>())) {
+								return;
+							}
+						}
+						else {
+							TaskUnreads.SetRead(Security.CurUser.UserNum,taskReminder);
+						}
 						taskReminder.TaskStatus=TaskStatusEnum.Viewed;
 						gridReminders.BeginUpdate();
 						SetReminderGridRow(row,taskReminder);//To get the status to immediately show up in the reminders grid.
 						gridReminders.EndUpdate();
-						long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskReminder.TaskNum);
-						UserControlTasks.RefillLocalTaskGrids(taskReminder,TaskNotes.GetForTask(taskReminder.TaskNum),new List<long>() { signalNum });
+						if(!TaskCalls.IsOn()) {
+							listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskReminder.TaskNum));
+						}
+						UserControlTasks.RefillLocalTaskGrids(taskReminder,TaskNotes.GetForTask(taskReminder.TaskNum),listSignalNums);
 					}
 					return;
 					//if already read, nothing else to do.  If done, nothing to do
@@ -2028,8 +2043,14 @@ namespace OpenPmsDental {
 				if(taskReminder.TaskStatus==TaskStatusEnum.New) {
 					Task taskOld=taskReminder.Copy();
 					taskReminder.TaskStatus=TaskStatusEnum.Viewed;
+					List<long> listSignalNums=new List<long>();
 					try {
-						Tasks.Update(taskReminder,taskOld);
+						if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+							listSignalNums=TaskSaves.MarkViewed(taskReminder,taskOld).ListSignalNums;
+						}
+						else {
+							Tasks.Update(taskReminder,taskOld);
+						}
 					}
 					catch(Exception ex) {
 						MessageBox.Show(ex.Message);
@@ -2038,8 +2059,10 @@ namespace OpenPmsDental {
 					gridReminders.BeginUpdate();
 					SetReminderGridRow(row,taskReminder);//To get the status to immediately show up in the reminders grid.
 					gridReminders.EndUpdate();
-					long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskReminder.TaskNum);
-					UserControlTasks.RefillLocalTaskGrids(taskReminder,TaskNotes.GetForTask(taskReminder.TaskNum),new List<long>() { signalNum });
+					if(!TaskCalls.IsOn()) {
+						listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskReminder.TaskNum));
+					}
+					UserControlTasks.RefillLocalTaskGrids(taskReminder,TaskNotes.GetForTask(taskReminder.TaskNum),listSignalNums);
 				}
 			}
 		}
@@ -2056,15 +2079,15 @@ namespace OpenPmsDental {
 				return;
 			}
 			Task task=(Task)gridReminders.ListGridRows[gridReminders.GetSelectedIndex()].Tag;
+			List<long> listSignalNums;
 			try {
-				Tasks.MarkDone(task);
+				listSignalNums=Tasks.MarkDoneAndSignal(task);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);//the task is as it was
 				return;
 			}
-			long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum);
-			UserControlTasks.RefillLocalTaskGrids(task,TaskNotes.GetForTask(task.TaskNum),new List<long>() { signalNum });
+			UserControlTasks.RefillLocalTaskGrids(task,TaskNotes.GetForTask(task.TaskNum),listSignalNums);
 			gridReminders.BeginUpdate();
 			gridReminders.ListGridRows.RemoveAt(gridReminders.GetSelectedIndex());
 			gridReminders.EndUpdate();
@@ -4610,7 +4633,7 @@ namespace OpenPmsDental {
 			commlog.PatNum=patient.PatNum;
 			commlog.UserNum=Security.CurUser.UserNum;
 			//there is no dialog here because it is just a simple entry
-			Commlogs.Insert(commlog);
+			CommlogL.TryRecord(commlog,CommlogOrigin.Postcard,Lan.g(this,"The appointment card is printed, but its commlog was not made:"));
 			ev.HasMorePages = false;
 		}
 

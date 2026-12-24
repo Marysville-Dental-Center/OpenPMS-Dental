@@ -237,14 +237,14 @@ namespace OpenPmsDental {
 			}
 			_taskListNumDictated=formTaskListSelect.ListSelectedLists[0];
 			Task task=new Task { TaskListNum=-1 };//don't show it in any list yet.
-			Tasks.Insert(task);//as everywhere: Edit Task needs its number, and deletes it again when it is cancelled
+			Tasks.InsertForEdit(task);//as everywhere: Edit Task needs its number, and deletes it again when it is cancelled
 			Task taskOld=task.Copy();
 			task.KeyNum=patNum;
 			task.ObjectType=TaskObjectType.Patient;
 			task.TaskListNum=_taskListNumDictated;
 			task.UserNum=Security.CurUser.UserNum;
 			task.Descript=orderItem.GetNote();
-			using FormTaskEdit formTaskEdit=new FormTaskEdit(task,taskOld) { IsNew=true };
+			using FormTaskEdit formTaskEdit=new FormTaskEdit(task,taskOld) { IsNew=true,ListTaskListNumsCopyTo=formTaskListSelect.ListSelectedLists.Skip(1).ToList() };
 			if(ShowOrderWindow(formTaskEdit)!=DialogResult.OK) {
 				return;
 			}

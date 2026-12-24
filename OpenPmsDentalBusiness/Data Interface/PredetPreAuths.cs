@@ -263,7 +263,10 @@ namespace OpenPmsDentalBusiness {
 		public static void ClearAlerts(long patNum) {
 			Meth.NoCheckMiddleTierRole();
 			List<AlertItem> listAlertItems=AlertItems.RefreshForType(AlertType.PredeterminationNotSent).FindAll(x => x.FKey==patNum);
-			if(listAlertItems.Count>0) {
+			if(listAlertItems.Count>0 && Api.TasksArea.TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				Api.TasksArea.AlertSaves.DeleteBeside(listAlertItems.Select(x => x.AlertItemNum).ToList());
+			}
+			else if(listAlertItems.Count>0) {
 				AlertItems.Delete(listAlertItems.Select(x => x.AlertItemNum).ToList());
 			}
 		}
@@ -304,9 +307,15 @@ namespace OpenPmsDentalBusiness {
 			task.UserNum=userNum;
 			task.DateTimeEntry=DateTime.Now;
 			task.TaskStatus=TaskStatusEnum.New;
-			long taskNum=Tasks.Insert(task);
-			Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskNum);
-			TaskUnreads.AddUnreads(task,userNum);
+			long taskNum;
+			if(Api.TasksArea.TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with its marks, signals and line
+				taskNum=Api.TasksArea.TaskSaves.Create(task,task,new List<TaskNote>(),new List<TaskAttachment>(),new List<long>(),isMarkUnread:false).Task.TaskNum;
+			}
+			else {
+				taskNum=Tasks.Insert(task);
+				Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskNum);
+				TaskUnreads.AddUnreads(task,userNum);
+			}
 			Logger.WriteLine("PREDET: withdraw task "+taskNum.ToString(CultureInfo.InvariantCulture)+" filed for patient "
 				+patNum.ToString(CultureInfo.InvariantCulture)+".","OpenPmsApi");
 			return taskNum;

@@ -7,6 +7,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
 	public partial class FormTaskAttachmentEdit:FormODBase {
@@ -14,9 +15,13 @@ namespace OpenPmsDental {
 		private Task _task;
 		///<summary>Stores the document if one current is linked to the attachment or one is imported to the attachment.</summary>
 		private Document _document;
+		///<summary>The attachment as the window loaded it.</summary>
+		private TaskAttachment _taskAttachmentOld;
 		///<summary>This attachment object must be set before the constructor is called. If adding a new attachment, set IsNew flag to true. If editing existing attachments, just 
 		///set this field to the attachment that will be edited.</summary>
 		public TaskAttachment TaskAttachmentCur;
+		///<summary>MA-ROUTE-TASKS: a new task that is not stored yet keeps its attachments; null for a stored one.</summary>
+		public TaskPending Pending;
 		/// <summary>If set true, editing the attachment will be disabled. </summary>
 		public bool IsReadOnly=false;
 
@@ -28,6 +33,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormTaskAttachmentEdit_Load(object sender,EventArgs e) {
+			_taskAttachmentOld=TaskAttachmentCur.Copy();
 			if(!CanEditAttachments()) {
 				DisableAllExcept(textValue);
 				textValue.ReadOnly=true;
@@ -58,7 +64,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			textTaskNum.Text=_task.TaskNum.ToString();
+			textTaskNum.Text=Pending==null ? _task.TaskNum.ToString() : "";
 			textDescription.Text=TaskAttachmentCur.Description;
 			textValue.Text=TaskAttachmentCur.TextValue;
 			if(IsReadOnly) {
@@ -143,7 +149,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool CanEditAttachments() {
-			if(Tasks.IsTaskDeleted(_task.TaskNum)) {
+			if(Pending==null && Tasks.IsTaskDeleted(_task.TaskNum)) {
 				return false;
 			}
 			if(!_task.IsNew && !TaskAttachmentCur.IsNew) {
@@ -166,7 +172,7 @@ namespace OpenPmsDental {
 		///<summary>26.1: this window is non-modal, so the task can be deleted (by anyone) while it is open. Tells the user and discards the window.
 		///Returns true if the task was deleted.</summary>
 		private bool IsTaskDeletedDiscard() {
-			if(!Tasks.IsTaskDeleted(_task.TaskNum)) {
+			if(Pending!=null || !Tasks.IsTaskDeleted(_task.TaskNum)) {
 				return false;
 			}
 			MsgBox.Show(this,"The task for this attachment was deleted.");
@@ -196,7 +202,17 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,stringBuilder.ToString())) {
 				return;//User decided they did not want to delete the attachment
 			}
-			TaskAttachments.Delete(TaskAttachmentCur.TaskAttachmentNum);
+			if(Pending!=null) {
+				Pending.ListTaskAttachments.Remove(TaskAttachmentCur);
+			}
+			else if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				if(!SetupListsL.TrySave(() => TaskSaves.DeleteAttachment(TaskAttachmentCur.TaskAttachmentNum))) {
+					return;
+				}
+			}
+			else {
+				TaskAttachments.Delete(TaskAttachmentCur.TaskAttachmentNum);
+			}
 			DialogResult=DialogResult.OK;
 			Close();//Needed because the window is called as a non-modal window.
 		}
@@ -213,6 +229,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Text field cannot be empty if no document is linked.");
 				return;
 			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with the document's description
+				Routed_Save();
+				return;
+			}
 			if(TaskAttachmentCur.DocNum>0) { 
 				TaskAttachments.UpdateDocumentDescription(_document,textDescription.Text);
 			}
@@ -226,6 +246,34 @@ namespace OpenPmsDental {
 			}
 			TaskAttachmentCur.TaskNum=_task.TaskNum;
 			TaskAttachments.Insert(TaskAttachmentCur);
+			DialogResult=DialogResult.OK;
+			Close();//Needed because the window is called as a non-modal window.
+		}
+
+		///<summary>MA-ROUTE-TASKS: through the OpenPMS API, or kept with a new task until that is saved. Refused, the window stays open.</summary>
+		private void Routed_Save() {
+			TaskAttachment taskAttachment=TaskAttachmentCur.Copy();
+			taskAttachment.Description=textDescription.Text;
+			taskAttachment.TextValue=textValue.Text;
+			taskAttachment.TaskNum=_task.TaskNum;
+			if(Pending==null && !SetupListsL.TrySave(() => {
+				if(TaskAttachmentCur.IsNew) {
+					TaskSaves.AddAttachment(TaskAttachmentCur,taskAttachment);
+				}
+				else {
+					TaskSaves.UpdateAttachment(taskAttachment,_taskAttachmentOld);
+				}
+			}))
+			{
+				return;
+			}
+			if(Pending!=null && TaskAttachmentCur.IsNew) {
+				Pending.ListTaskAttachments.Add(TaskAttachmentCur);
+			}
+			TaskAttachmentCur.Description=taskAttachment.Description;
+			TaskAttachmentCur.TextValue=taskAttachment.TextValue;
+			TaskAttachmentCur.TaskAttachmentNum=taskAttachment.TaskAttachmentNum;
+			TaskAttachmentCur.IsNew=false;
 			DialogResult=DialogResult.OK;
 			Close();//Needed because the window is called as a non-modal window.
 		}

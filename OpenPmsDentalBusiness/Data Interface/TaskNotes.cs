@@ -64,6 +64,7 @@ namespace OpenPmsDentalBusiness{
 				taskNote.TaskNoteNum=Meth.GetLong(MethodBase.GetCurrentMethod(),taskNote);
 				return taskNote.TaskNoteNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskNotes.Insert");//MA-ROUTE-TASKS: TaskSaves.AddNote
 			return Crud.TaskNoteCrud.Insert(taskNote);
 		}
 
@@ -73,6 +74,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskNote);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskNotes.Update");
 			Crud.TaskNoteCrud.Update(taskNote);
 		}
 
@@ -82,6 +84,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskNoteNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskNotes.Delete");
 			string command= "DELETE FROM tasknote WHERE TaskNoteNum = "+POut.Long(taskNoteNum);
 			Db.NonQ(command);
 		}

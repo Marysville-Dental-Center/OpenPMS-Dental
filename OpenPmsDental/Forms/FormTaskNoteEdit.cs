@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
 	public partial class FormTaskNoteEdit:FormODBase {
@@ -50,6 +51,10 @@ namespace OpenPmsDental {
 				Close();//Needed because the window is called as a non-modal window.
 				return;
 			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				Routed_Delete();
+				return;
+			}
 			TaskNotes.Delete(TaskNoteCur.TaskNoteNum);
 			DialogResult=DialogResult.OK;
 			Tasks.TaskEditCreateLog(EnumPermType.TaskDelete,Lan.g(this,"Deleted note from task"),Tasks.GetOne(TaskNoteCur.TaskNum));
@@ -77,7 +82,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a note, or delete this entry.");
 				return;
 			}
-			if(Tasks.IsTaskDeleted(TaskNoteCur.TaskNum)) { //If this is for a new task we do have a valid TaskNum because of pre-insert
+			if(ListTaskNotesPending==null && Tasks.IsTaskDeleted(TaskNoteCur.TaskNum)) { //If this is for a new task we do have a valid TaskNum because of pre-insert
 				MsgBox.Show(this,"The task for this note was deleted.");
 				return;//Don't allow user to create orphaned notes, or try to edit a tasknote that was probably deleted too.
 			}
@@ -88,6 +93,10 @@ namespace OpenPmsDental {
 			}
 			catch{
 				MsgBox.Show(this,"Please fix date.");
+				return;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				Routed_Save(dateTimeNoteOld);
 				return;
 			}
 			if(TaskNoteCur.IsNew) {

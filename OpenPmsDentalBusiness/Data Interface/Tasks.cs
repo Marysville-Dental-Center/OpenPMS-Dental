@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary>Not part of cache refresh.</summary>
@@ -621,6 +622,14 @@ namespace OpenPmsDentalBusiness{
 			if(listTaskNums!=null && listTaskNums.Count==0) {//no task popup signals
 				return new List<Task>();//Return early to avoid running a query.
 			}
+			if(TaskCalls.IsOn() && userNum==Security.CurUser?.UserNum) {//MA-ROUTE-TASKS: with what decides whether one pops up (TaskReads.GetInfo)
+				try {
+					return TaskReads.GetMyTasks(clinicNum,listTaskNums);
+				}
+				catch(Api.ApiException ex) {//away: read here, so that reminders still pop up
+					Api.ApiLog.Write("MA-ROUTE-TASKS: the user's tasks are read from the database: "+ex.ToLogLine());
+				}
+			}
 			string command="SELECT task.*,CASE WHEN(taskunread.TaskNum IS NOT NULL) THEN 1 ELSE 0 END IsUnread "
 			+"FROM taskancestor "
 			+"INNER JOIN task ON task.TaskNum=taskancestor.TaskNum AND TaskStatus != "+POut.Int((int)TaskStatusEnum.Done)+" ";
@@ -692,6 +701,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskListNum);
 				return;
 			}
+			TaskCalls.CheckDirect("Tasks.DisableRemindersFromTasklist");
 			string command="UPDATE task SET ReminderType="+POut.Long((long)TaskReminderType.NoReminder)+" "
 				+"WHERE TaskListNum="+POut.Long(taskListNum);
 			Db.NonQ(command);
@@ -1179,6 +1189,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Surround with try/catch.  Must supply the supposedly unaltered oldTask.  Will throw an exception if oldTask does not exactly match the database state.  Keeps users from overwriting each other's changes.</summary>
 		public static void Update(Task task,Task taskOld){
 			Meth.NoCheckMiddleTierRole();
+			TaskCalls.CheckDirect("Tasks.Update");//MA-ROUTE-TASKS: TaskSaves.Update
 			Validate(task,taskOld);//No try/catch here, we want the exception to be thrown back to the calling form.
 			if(task.TaskStatus!=taskOld.TaskStatus && task.TaskStatus==TaskStatusEnum.Done && !String.IsNullOrEmpty(task.ReminderGroupId)) {
 				//A reminder task status was changed to Done.
@@ -1211,6 +1222,20 @@ namespace OpenPmsDentalBusiness{
 			TaskHist taskHist=new TaskHist(taskOld);
 			taskHist.UserNumHist=Security.CurUser.UserNum;
 			TaskHists.Insert(taskHist);
+		}
+
+		///<summary>MarkDone with the refresh signal to the other computers. Returns the signals sent, for this program's own lists. Throws as MarkDone does; through the OpenPMS API
+		///also ApiException, and the task passed in is then as it was too.</summary>
+		public static List<long> MarkDoneAndSignal(Task task) {
+			Meth.NoCheckMiddleTierRole();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				if(!IsFinishAllowed(task)) {
+					throw new Exception(GetFinishRefusal());
+				}
+				return TaskSaves.Finish(task).ListSignalNums;
+			}
+			MarkDone(task);
+			return new List<long> { Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum) };
 		}
 
 		///<summary>The finished time a task is saved with. A task opened again has none; a task finished now gets now, unless another time than the one it
@@ -1515,7 +1540,18 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),task);
 				return;
 			}
+			TaskCalls.CheckDirect("Tasks.Update");
 			Crud.TaskCrud.Update(task);
+		}
+
+		///<summary>The empty row that Edit Task of a new task has while it is open, for its number. Through the OpenPMS API there is none: the task is written when it is saved.
+		///</summary>
+		public static void InsertForEdit(Task task) {
+			Meth.NoCheckMiddleTierRole();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				return;
+			}
+			Insert(task);
 		}
 
 		///<summary></summary>
@@ -1524,6 +1560,7 @@ namespace OpenPmsDentalBusiness{
 				task.TaskNum=Meth.GetLong(MethodBase.GetCurrentMethod(),task);
 				return task.TaskNum;
 			}
+			TaskCalls.CheckDirect("Tasks.Insert");//MA-ROUTE-TASKS: TaskSaves.Create
 			if(task.IsRepeating && task.DateTask.Year>1880) {
 				throw new Exception(Lans.g("Tasks","Task cannot be tagged repeating and also have a date."));
 			}
@@ -1578,6 +1615,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskNum);
 				return;
 			}
+			TaskCalls.CheckDirect("Tasks.Delete");//MA-ROUTE-TASKS: TaskSaves.Delete
 			Tasks.ClearFkey(taskNum);//Zero securitylog FKey column for rows to be deleted.
 			string command= "DELETE FROM task WHERE TaskNum = "+POut.Long(taskNum);
  			Db.NonQ(command);
@@ -1670,6 +1708,7 @@ namespace OpenPmsDentalBusiness{
 		///If this task has an object type set, the log will show up under the corresponding patient for the selected object type.
 		///Used for both TaskEdit and TaskNoteEdit permissions.</summary>
 		public static void TaskEditCreateLog(EnumPermType permissions,string logText,Task task) {
+			TaskCalls.CheckDirect("Tasks.TaskEditCreateLog");//MA-ROUTE-TASKS: the API writes a task's lines
 			if(task==null) {  //Something went wrong before calling this function, and somehow task wasn't passed in
 				//Do nothing.  This was added because in very intermittent situations this function would throw a UE and crash OD.
 				//	this is just a simple securitylog entry so it is fine to skip it in this case.  We should try to solve the issues

@@ -160,6 +160,7 @@ namespace OpenPmsDentalBusiness{
 				taskAttachment.TaskAttachmentNum=Meth.GetLong(MethodBase.GetCurrentMethod(),taskAttachment);
 				return taskAttachment.TaskAttachmentNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskAttachments.Insert");//MA-ROUTE-TASKS: TaskSaves.AddAttachment
 			return Crud.TaskAttachmentCrud.Insert(taskAttachment);
 		}
 		///<summary></summary>
@@ -168,6 +169,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskAttachment);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskAttachments.Update");
 			Crud.TaskAttachmentCrud.Update(taskAttachment);
 		}
 
@@ -175,6 +177,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),taskAttachment,taskAttachmentOld);
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskAttachments.Update");
 			return Crud.TaskAttachmentCrud.Update(taskAttachment,taskAttachmentOld);
 		}
 
@@ -196,6 +199,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskAttachmentNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskAttachments.Delete");
 			Crud.TaskAttachmentCrud.Delete(taskAttachmentNum);
 		}
 		#endregion Methods - Modify

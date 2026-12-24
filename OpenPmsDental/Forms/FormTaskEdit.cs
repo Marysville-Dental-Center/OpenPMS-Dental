@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using System.Linq;
 using CodeBase;
 using Newtonsoft.Json;
@@ -95,7 +96,10 @@ namespace OpenPmsDental {
 			}
 			_taskList=TaskLists.GetOne(task.TaskListNum);
 			Lan.F(this);
-			FormClosed+=(sender,e) => TaskAttachmentWindows.CloseForTask(TaskCur.TaskNum);//26.1: the attachment windows are non-modal
+			FormClosed+=(sender,e) => {
+				TaskAttachmentWindows.CloseForTask(TaskCur.TaskNum);//26.1: the attachment windows are non-modal
+				TaskAttachmentWindows.CloseForTask(_taskPending.NumOfWindows);//MA-ROUTE-TASKS
+			};
 		}
 
 		private void FormTaskListEdit_Load(object sender,System.EventArgs e) {
@@ -105,7 +109,7 @@ namespace OpenPmsDental {
 		}
 
 		private void LoadTask() {
-			textTaskNum.Text=TaskCur.TaskNum.ToString();//Assign TaskNum
+			textTaskNum.Text=IsPending ? "" : TaskCur.TaskNum.ToString();//Assign TaskNum
 			//Task categories are for every office since Open Dental 25.2, behind the TaskCategoryShow preference.
 			bool isCategoryShown=Tasks.IsCategoryShown();
 			labelCategory.Visible=isCategoryShown;
@@ -457,7 +461,7 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g(this,"Note"),395);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
-			_listTaskNotes=TaskNotes.GetForTask(TaskCur.TaskNum);
+			_listTaskNotes=GetTaskNotes();
 			//NAMES-2 (record-names-2.md, section 5.1): the records the notes name, by name.
 			List<string> listNotesShown=_storedTextNamer.Name(_listTaskNotes.Select(x => x.Note).ToList(),null,isShort:false);
 			//Only do weird logic when editing a task associated with the triage task list.
@@ -485,13 +489,14 @@ namespace OpenPmsDental {
 			}
 			_formTaskNoteEdit=new FormTaskNoteEdit();
 			_formTaskNoteEdit.TaskNoteCur=(TaskNote)gridMain.ListGridRows[e.Row].Tag;
+			PrepareNoteWindow();
 			_formTaskNoteEdit.FormClosed+=FormTaskNoteEdit_FormClosed_DoubleClick;
 			_formTaskNoteEdit.Show(this);//non-modal subwindow, but if the parent is closed by the user when the child is open, then the child is forced closed along with the parent and after the parent.
 		}
 
 		/// <summary>Adds a new note to the task, and opens it for editing by the user.  Will not open if the task is not visible, is deleted, 
 		/// or if a child form is already open.</summary>
-		public bool AddNoteToTaskAndEdit(string initialText="") {
+		public bool AddNoteToTaskAndEdit(string initialText="",bool isReturnedCall=false) {
 			//We only want to show the note edit window if the task is visible, it's not deleted, and another window from this task isn't open.
 			if(!this.Visible || _isTaskDeleted){ 
 				return false;
@@ -506,6 +511,8 @@ namespace OpenPmsDental {
 			_formTaskNoteEdit.TaskNoteCur.UserNum=Security.CurUser.UserNum;
 			_formTaskNoteEdit.TaskNoteCur.IsNew=true;
 			_formTaskNoteEdit.TaskNoteCur.Note=initialText;
+			PrepareNoteWindow();
+			_formTaskNoteEdit.IsReturnedCall=isReturnedCall;
 			_formTaskNoteEdit.FormClosed+=FormTaskNoteEdit_FormClosed_Edit;
 			//non-modal subwindow, but if the parent is closed by the user when the child is open, then the child is forced closed along with the parent and after the parent.
 			_formTaskNoteEdit.Show(this);
@@ -521,6 +528,10 @@ namespace OpenPmsDental {
 				checkDone.Checked=false;
 			}
 			FillGrid();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				Routed_NoteSaved(_formTaskNoteEdit.AnswerSaved);
+				return;
+			}
 			Signalods.SetInvalid(InvalidType.TaskPopup,KeyType.Task,TaskCur.TaskNum);//popup
 			TaskUnreads.AddUnreads(TaskCur,Security.CurUser.UserNum);//we also need to tell the database about all the users with unread tasks
 			SendSignalsRefillLocal(TaskCur);
@@ -545,6 +556,10 @@ namespace OpenPmsDental {
 				checkDone.Checked=false;
 			}
 			FillGrid();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				Routed_NoteSaved(_formTaskNoteEdit.AnswerSaved);
+				return;
+			}
 			Signalods.SetInvalid(InvalidType.TaskPopup,KeyType.Task,TaskCur.TaskNum);//popup
 			TaskUnreads.AddUnreads(TaskCur,Security.CurUser.UserNum);//we also need to tell the database about all the users with unread tasks
 			SendSignalsRefillLocal(TaskCur);
@@ -840,12 +855,18 @@ namespace OpenPmsDental {
 				ex.DoNothing();
 				return;
 			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: a new task has no number to log yet
+				if(!IsPending) {
+					TaskSaves.LogAction(TaskCur.TaskNum,TaskLoggedAction.Copied);
+				}
+				return;
+			}
 			Tasks.TaskEditCreateLog(Lan.g(this,"Copied Task Note"),TaskCur);
 		}
 
 		private string CreateCopyTask() {
 			string taskText=
-				Lan.g(this,"Tasknum")+" #"+TaskCur.TaskNum //tasknum
+				(IsPending ? Lan.g(this,"New task") : Lan.g(this,"Tasknum")+" #"+TaskCur.TaskNum) //tasknum
 				+((TaskCur.ObjectType==TaskObjectType.Patient && TaskCur.KeyNum!=0) ? (" - "+Lan.g(this,"Patnum")+" #"+TaskCur.KeyNum) : ("")) //patnum
 				+"\r\n"+TaskCur.DateTimeEntry.ToShortDateString() //date
 				+" "+TaskCur.DateTimeEntry.ToShortTimeString() //time
@@ -863,7 +884,7 @@ namespace OpenPmsDental {
 			TaskCur.IsNew=IsNew;
 			//26.1: non-modal and owned by this window; one per task (a second click brings it to the front). If the user does not heave edit read
 			//only permission, and the task it read only, set attachment form to read only.
-			TaskAttachmentWindows.ShowAttachments(this,TaskCur,checkIsReadOnly.Checked,OnTaskAttachmentsChanged);
+			TaskAttachmentWindows.ShowAttachments(this,TaskCur,checkIsReadOnly.Checked,OnTaskAttachmentsChanged,IsPending ? _taskPending : null);
 		}
 
 		///<summary>An attachment was added, changed or deleted in the open Task Attachments window.</summary>
@@ -872,12 +893,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			FillTextAttachments();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the API told the other computers
+				if(!IsPending) {
+					Routed_RefillLocal();
+				}
+				return;
+			}
 			long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,TaskCur.TaskNum);
 			UserControlTasks.RefillLocalTaskGrids(TaskCur,_listTaskNotes,new List<long>() { signalNum });
 		}
 
 		private void FillTextAttachments() {
-			_listTaskAttachments=TaskAttachments.GetManyByTaskNum(TaskCur.TaskNum);
+			_listTaskAttachments=GetTaskAttachments();
 			textAttachments.Text=string.Join(", ",_listTaskAttachments.Select(x => x.Description));
 			labelAttachments.Text=Lan.g(this,"Attachments")+$" ({_listTaskAttachments.Count})";
 		}
@@ -982,7 +1009,7 @@ namespace OpenPmsDental {
 				if(taskReminderType!=TaskReminderType.Once) {
 					TaskCur.ReminderFrequency=PIn.Int(textReminderRepeatFrequency.Text);
 				}
-				if(String.IsNullOrEmpty(TaskCur.ReminderGroupId)) {//Make a new ID if it's blank no matter what.  Could be an old task being changed.
+				if(String.IsNullOrEmpty(TaskCur.ReminderGroupId) && !TaskCalls.IsOn()) {//Make a new ID if it's blank no matter what.  Could be an old task being changed.
 					Tasks.SetReminderGroupId(TaskCur);
 				}
 			}
@@ -1064,6 +1091,9 @@ namespace OpenPmsDental {
 			if(!SaveTaskAndMarks()) {
 				return false;
 			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with its history
+				return true;
+			}
 			if(TaskCur.Equals(_taskOld) && !DidNotesChange) {
 				return true;
 			}
@@ -1085,6 +1115,9 @@ namespace OpenPmsDental {
 		///<summary>Writes the task, when it is new or changed, and then the unread marks. False, with the message shown and nothing written, when the save is
 		///refused.</summary>
 		private bool SaveTaskAndMarks() {
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				return Routed_SaveTask();
+			}
 			Cursor=Cursors.WaitCursor;
 			try {
 				if(Tasks.SaveFromTaskEdit(TaskCur,_taskOld,checkNew.Checked,_startedInOthersInbox)) {
@@ -1110,6 +1143,11 @@ namespace OpenPmsDental {
 			}
 			if(!SaveCur()) {//If user clicked OK without changing anything, then this will have no effect.
 				return false;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with its marks and signals
+				Routed_RefillLocal();
+				DialogResult=DialogResult.OK;
+				return true;
 			}
 			if(TaskCur.Equals(_taskOld) && !_hasStatusChanged) {//if there were no changes, then don't bother with the signal
 				DialogResult=DialogResult.OK;
@@ -1168,7 +1206,10 @@ namespace OpenPmsDental {
 					return;
 				}
 				//TaskListNum=-1 is only possible if it's new.  This will never get hit if it's new.
-				if(TaskCur.TaskListNum==0) {
+				if(TaskCalls.IsOn()) {
+					//MA-ROUTE-TASKS: the API writes the line, below
+				}
+				else if(TaskCur.TaskListNum==0) {
 					Tasks.TaskEditCreateLog(Lan.g(this,"Deleted task"),TaskCur);
 				}
 				else {
@@ -1184,11 +1225,27 @@ namespace OpenPmsDental {
 					Tasks.TaskEditCreateLog(logText,TaskCur);
 				}
 			}
-			int countDocuments=TaskAttachments.GetCountDocumentForTaskNum(TaskCur.TaskNum);
-			Tasks.Delete(TaskCur.TaskNum);//always do it this way to clean up all five tables (six if hq)
+			int countDocuments;
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				if(!Routed_Delete(out countDocuments)) {
+					return;
+				}
+			}
+			else {
+				countDocuments=TaskAttachments.GetCountDocumentForTaskNum(TaskCur.TaskNum);
+				Tasks.Delete(TaskCur.TaskNum);//always do it this way to clean up all five tables (six if hq)
+			}
 			IsDeletedHere=true;
 			if(countDocuments>0) { 
 				MsgBox.Show(this,"This task has linked document(s). The task attachments have been deleted and the documents can be deleted via the imaging module, if desired.");
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				if(!IsNew) {
+					Routed_RefillLocal(canKeepTask:false);
+				}
+				DialogResult=DialogResult.OK;
+				Close();
+				return;
 			}
 			SendSignalsRefillLocal(TaskCur,TaskCur.TaskListNum,false);
 			TaskHist taskHist=new TaskHist(_taskOld);
@@ -1220,6 +1277,7 @@ namespace OpenPmsDental {
 				_formTaskNoteEdit.TaskNoteCur.UserNum=Security.CurUser.UserNum;
 				_formTaskNoteEdit.TaskNoteCur.IsNew=true;
 				_formTaskNoteEdit.TaskNoteCur.Note="";
+				PrepareNoteWindow();
 				_formTaskNoteEdit.FormClosed+=FormTaskNoteEdit_FormClosed_Reply;
 				_formTaskNoteEdit.Show(this);//non-modal subwindow, but if the parent is closed by the user when the child is open, then the child is forced closed along with the parent and after the parent.;
 				return;
@@ -1234,12 +1292,21 @@ namespace OpenPmsDental {
 			long taskListNum=TaskCur.TaskListNum;
 			bool isDone=checkDone.Checked;
 			TaskCur.TaskListNum=Userods.GetInbox(_userNumReplyTo);
-			if(!SaveCur()) {
+			_isSending=true;
+			bool isSaved=SaveCur();
+			_isSending=false;
+			if(!isSaved) {
 				if(ReferenceEquals(TaskCur,taskStart)) {//else the user refreshed: the window shows the task as it is in the database
 					TaskCur.TaskListNum=taskListNum;
 					checkDone.Checked=isDone;//SaveCur opens a done task that changes lists
 				}
 				return false;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				Routed_RefillLocal();
+				DialogResult=DialogResult.OK;
+				Close();
+				return true;
 			}
 			Signalods.SetInvalid(InvalidType.TaskPopup,KeyType.Task,TaskCur.TaskNum);//popup
 			TaskUnreads.AddUnreads(TaskCur,Security.CurUser.UserNum);//we also need to tell the database about all the users with unread tasks
@@ -1262,6 +1329,10 @@ namespace OpenPmsDental {
 			FillGrid();
 			_formTaskNoteEdit.FormClosed-=FormTaskNoteEdit_FormClosed_Reply;
 			if(SendReply() || TaskCur==null) {//null: the save found the task deleted
+				return;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the readers were told with the note
+				Routed_NoteSaved(_formTaskNoteEdit.AnswerSaved);
 				return;
 			}
 			//Not sent, but the note is saved: its readers are told, as after Add Note.
@@ -1287,7 +1358,18 @@ namespace OpenPmsDental {
 			_taskList=TaskLists.GetOne(TaskCur.TaskListNum);
 			TaskCur.ParentDesc=_taskList.Descript;
 			textTaskList.Text=_taskList.Descript;
-			if(!SaveCur()) {
+			_isSending=true;
+			_listTaskListNumsSentTo=formTaskListSelect.ListSelectedLists.Skip(1).ToList();
+			bool isSaved=SaveCur();
+			_isSending=false;
+			_listTaskListNumsSentTo=new List<long>();
+			if(!isSaved) {
+				return;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with the copies
+				Routed_RefillLocal();
+				DialogResult=DialogResult.OK;
+				Close();
 				return;
 			}
 			SaveCopy(formTaskListSelect.ListSelectedLists.Skip(1).ToList());//Skip one because tasks was saved to first task list
@@ -1305,6 +1387,9 @@ namespace OpenPmsDental {
 		public bool SaveCopy(List<long> listTaskListNums) {
 			if(IsDeletedHere) {
 				return false;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: filed with the task (ListTaskListNumsCopyTo)
+				return true;
 			}
 			for(int i=0;i< listTaskListNums.Count;i++) {
 				Task taskCopy=TaskCur.Copy();
@@ -1467,7 +1552,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(IsNew) { 
-					List<TaskAttachment> listTaskAttachments=TaskAttachments.GetManyByTaskNum(TaskCur.TaskNum);
+					List<TaskAttachment> listTaskAttachments=GetTaskAttachments();
 					if(listTaskAttachments!=null && listTaskAttachments.Count>0 && 
 						!MsgBox.Show(this,MsgBoxButtons.YesNo,"This task has attachments. Continue? If yes, any linked documents can be deleted from the imaging module if desired.")) {
 						e.Cancel=true;
@@ -1476,6 +1561,10 @@ namespace OpenPmsDental {
 				}
 			}
 			
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				Routed_Closing();
+				return;
+			}
 			if(PrefC.GetBool(PrefName.TasksNewTrackedByUser)) {
 				//No more automation here
 			}

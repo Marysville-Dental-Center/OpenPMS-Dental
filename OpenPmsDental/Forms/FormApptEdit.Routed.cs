@@ -162,7 +162,7 @@ namespace OpenPmsDental {
 					UserNum=Security.CurUser.UserNum };
 				commlog.Note=isNote ? "Deleted Pt NOTE from schedule, saved copy: "+textNote.Text
 					: "Deleted Appt. & saved note: "+(string.IsNullOrEmpty(_appointment.ProcDescript) ? "" : _appointment.ProcDescript+": ")+textNote.Text;
-				Commlogs.Insert(commlog);
+				CommlogL.TryRecord(commlog,CommlogOrigin.Appointment,Lan.g(this,"The appointment is deleted, but its note was not saved in a commlog:"),isTyped:true);
 			}
 			_isDeleted=!IsNew;
 			DialogResult=IsNew ? DialogResult.Cancel : DialogResult.OK;

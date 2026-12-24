@@ -31,15 +31,15 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Shows the task's Task Attachments window, or brings the open one to the front. actionChanged runs each time an attachment is added,
-		///changed or deleted from it, while it stays open.</summary>
-		public static FormTaskAttachments ShowAttachments(Form formOwner,Task task,bool isReadOnly,Action actionChanged) {
-			string key=GetKeyAttachments(task.TaskNum);
+		///changed or deleted from it, while it stays open. taskPending: a new task that is not stored yet, null for a stored one.</summary>
+		public static FormTaskAttachments ShowAttachments(Form formOwner,Task task,bool isReadOnly,Action actionChanged,TaskPending taskPending=null) {
+			string key=GetKeyAttachments(taskPending?.NumOfWindows??task.TaskNum);
 			FormTaskAttachments formTaskAttachments=_registryAttachments.Get(key);
 			if(formTaskAttachments!=null) {
 				Activate(formTaskAttachments);
 				return formTaskAttachments;
 			}
-			formTaskAttachments=new FormTaskAttachments(task);
+			formTaskAttachments=new FormTaskAttachments(task) { Pending=taskPending };
 			formTaskAttachments.IsReadOnly=isReadOnly;
 			formTaskAttachments.ActionAttachmentsChanged=actionChanged;
 			_registryAttachments.Add(key,formTaskAttachments);
@@ -50,14 +50,20 @@ namespace OpenPmsDental {
 
 		///<summary>Shows the edit window of an attachment (or of a new one), or brings the open one to the front. actionSaved runs after the attachment
 		///was saved or deleted (the window closed with OK).</summary>
-		public static FormTaskAttachmentEdit ShowAttachmentEdit(Form formOwner,Task task,TaskAttachment taskAttachment,bool isReadOnly,Action actionSaved) {
-			string key=GetKeyAttachmentEdit(task.TaskNum,taskAttachment);
+		public static FormTaskAttachmentEdit ShowAttachmentEdit(Form formOwner,Task task,TaskAttachment taskAttachment,bool isReadOnly,Action actionSaved,
+			TaskPending taskPending=null)
+		{
+			string key=GetKeyAttachmentEdit(taskPending?.NumOfWindows??task.TaskNum,taskAttachment);
+			int indexPending=taskPending?.ListTaskAttachments.IndexOf(taskAttachment)??-1;
+			if(indexPending>=0) {//not stored, so it has no number of its own
+				key+=":"+indexPending;
+			}
 			FormTaskAttachmentEdit formTaskAttachmentEdit=_registryAttachmentEdits.Get(key);
 			if(formTaskAttachmentEdit!=null) {
 				Activate(formTaskAttachmentEdit);
 				return formTaskAttachmentEdit;
 			}
-			formTaskAttachmentEdit=new FormTaskAttachmentEdit(task);
+			formTaskAttachmentEdit=new FormTaskAttachmentEdit(task) { Pending=taskPending };
 			formTaskAttachmentEdit.TaskAttachmentCur=taskAttachment;
 			formTaskAttachmentEdit.IsReadOnly=isReadOnly;
 			_registryAttachmentEdits.Add(key,formTaskAttachmentEdit);

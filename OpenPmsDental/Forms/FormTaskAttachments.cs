@@ -9,6 +9,8 @@ namespace OpenPmsDental {
 	public partial class FormTaskAttachments:FormODBase {
 		///<summary>Stores the task that the attachments belong to or will belong to.</summary>
 		private Task _task;
+		///<summary>MA-ROUTE-TASKS: a new task that is not stored yet keeps its attachments; null for a stored one.</summary>
+		public TaskPending Pending;
 		///<summary>Contains all the attachments for the passed in task</summary>
 		private List<TaskAttachment> _listTaskAttachments;
 		///<summary>Records whether a signal to refresh is required or not. Set to true if user adds or edits an attachment./summary>
@@ -33,7 +35,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid(bool doRefreshCache=false) {
-			_listTaskAttachments=TaskAttachments.GetManyByTaskNum(_task.TaskNum);
+			_listTaskAttachments=Pending==null ? TaskAttachments.GetManyByTaskNum(_task.TaskNum) : new List<TaskAttachment>(Pending.ListTaskAttachments);
 	    gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableTaskAttachments","Doc"),50,HorizontalAlignment.Center);
@@ -64,7 +66,7 @@ namespace OpenPmsDental {
 			TaskAttachment taskAttachment=new TaskAttachment();
 			taskAttachment.IsNew=true;
 			//26.1: non-modal, so the user can look for the document in other windows meanwhile.
-			TaskAttachmentWindows.ShowAttachmentEdit(this,_task,taskAttachment,isReadOnly:false,actionSaved:OnAttachmentSaved);
+			TaskAttachmentWindows.ShowAttachmentEdit(this,_task,taskAttachment,isReadOnly:false,actionSaved:OnAttachmentSaved,Pending);
 		}
 
 		///<summary>An attachment edit window opened from here saved or deleted its attachment.</summary>
@@ -88,7 +90,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool CanAddAttachment() {
-			if(Tasks.IsTaskDeleted(_task.TaskNum)) {
+			if(Pending==null && Tasks.IsTaskDeleted(_task.TaskNum)) {
 				MsgBox.Show(this,"The task for this attachment was deleted.");
 				return false;
 			}
@@ -120,7 +122,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//26.1: non-modal. Opening an attachment that already has an edit window open brings that window to the front.
-			TaskAttachmentWindows.ShowAttachmentEdit(this,_task,taskAttachment,IsReadOnly,OnAttachmentSaved);
+			TaskAttachmentWindows.ShowAttachmentEdit(this,_task,taskAttachment,IsReadOnly,OnAttachmentSaved,Pending);
 		}
 
 		private void FormTaskAttachments_FormClosing(object sender,FormClosingEventArgs e) {

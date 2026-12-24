@@ -112,6 +112,7 @@ namespace OpenPmsDentalBusiness{
 				taskHist.TaskHistNum=Meth.GetLong(MethodBase.GetCurrentMethod(),taskHist);
 				return taskHist.TaskHistNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskHists.Insert");//MA-ROUTE-TASKS
 			return Crud.TaskHistCrud.Insert(taskHist);
 		}
 
@@ -121,6 +122,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskOld,taskNew);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskHists.UpdateTaskNums");//MA-ROUTE-TASKS
 			string command="UPDATE taskhist SET TaskNum="+POut.Long(taskNew.TaskNum)+" WHERE TaskNum="+POut.Long(taskOld.TaskNum);
 			Db.NonQ(command);
 		}
@@ -139,6 +141,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),dateCutoff);
 			}
+			if(Api.TasksArea.TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				return Api.TasksArea.TaskListSaves.DeleteHistory(dateCutoff);
+			}
 			string command=$"DELETE FROM taskhist WHERE DateTStamp <= {POut.DateT(dateCutoff)} ";
 			return Db.NonQ(command);
 		}
@@ -149,6 +154,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),taskHistNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskHists.Delete");//MA-ROUTE-TASKS
 			Crud.TaskHistCrud.Delete(taskHistNum);
 		}
 	}

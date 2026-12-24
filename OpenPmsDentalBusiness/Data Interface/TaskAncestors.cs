@@ -15,6 +15,7 @@ namespace OpenPmsDentalBusiness{
 				taskAncestor.TaskAncestorNum=Meth.GetLong(MethodBase.GetCurrentMethod(),taskAncestor);
 				return taskAncestor.TaskAncestorNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskAncestors.Insert");//MA-ROUTE-TASKS
 			return Crud.TaskAncestorCrud.Insert(taskAncestor);
 		}
 
@@ -33,6 +34,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),task);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskAncestors.Synch");//MA-ROUTE-TASKS
 			string command="DELETE FROM taskancestor WHERE TaskNum="+POut.Long(task.TaskNum);
 			Db.NonQ(command);
 			long taskListNum=0;
@@ -69,6 +71,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listTasks,taskListNum,taskListParent);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("TaskAncestors.SynchManyForSameTasklist");//MA-ROUTE-TASKS
 			string command="DELETE FROM taskancestor WHERE TaskNum IN ("+string.Join(",",listTasks.Select(x => POut.Long(x.TaskNum)))+")";
 			Db.NonQ(command);
 			DataTable table;

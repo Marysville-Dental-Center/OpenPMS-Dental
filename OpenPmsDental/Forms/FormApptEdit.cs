@@ -1417,7 +1417,7 @@ namespace OpenPmsDental{
 			}
 			Task task=new Task();
 			task.TaskListNum=-1;//don't show it in any list yet.
-			Tasks.Insert(task);
+			Tasks.InsertForEdit(task);
 			Task taskOld=task.Copy();
 			task.KeyNum=_appointment.AptNum;
 			task.ObjectType=TaskObjectType.Appointment;
@@ -1425,6 +1425,7 @@ namespace OpenPmsDental{
 			task.UserNum=Security.CurUser.UserNum;
 			using FormTaskEdit formTaskEdit=new FormTaskEdit(task,taskOld);
 			formTaskEdit.IsNew=true;
+			formTaskEdit.ListTaskListNumsCopyTo=formTaskListSelect.ListSelectedLists.Skip(1).ToList();
 			formTaskEdit.ShowDialog();
 			if(formTaskEdit.DialogResult==DialogResult.OK) {
 				formTaskEdit.SaveCopy(formTaskListSelect.ListSelectedLists.Skip(1).ToList());//Skip one because tasks was saved to first task list
@@ -2222,7 +2223,9 @@ namespace OpenPmsDental{
 						Commlog.Note += textNote.Text;
 						Commlog.UserNum=Security.CurUser.UserNum;
 						//there is no dialog here because it is just a simple entry
-						Commlogs.Insert(Commlog);
+						if(!SetupListsL.TrySave(() => Commlogs.Insert(Commlog,CommlogOrigin.Appointment))) {
+							return;//nothing is deleted while its note is not kept
+						}
 					}
 				}
 			}
@@ -2252,7 +2255,9 @@ namespace OpenPmsDental{
 						Commlog.Note+=textNote.Text;
 						Commlog.UserNum=Security.CurUser.UserNum;
 						//there is no dialog here because it is just a simple entry
-						Commlogs.Insert(Commlog);
+						if(!SetupListsL.TrySave(() => Commlogs.Insert(Commlog,CommlogOrigin.Appointment))) {
+							return;//nothing is deleted while its note is not kept
+						}
 					}
 				}
 				//If there is an existing HL7 def enabled with an outbound SIU message defined, this appointment has been inserted, and there is an outbound

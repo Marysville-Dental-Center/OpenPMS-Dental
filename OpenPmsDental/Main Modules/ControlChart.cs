@@ -1350,15 +1350,15 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"The task has been deleted or moved.  Try again.");
 					return;
 				}
+				List<long> listSignalNums;
 				try {
-					Tasks.MarkDone(task);
+					listSignalNums=Tasks.MarkDoneAndSignal(task);
 				}
 				catch(Exception ex) {
 					MessageBox.Show(ex.Message);
 					return;
 				}
-				long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum);
-				UserControlTasks.RefillLocalTaskGrids(task,TaskNotes.GetForTask(task.TaskNum),new List<long>() { signalNum });
+				UserControlTasks.RefillLocalTaskGrids(task,TaskNotes.GetForTask(task.TaskNum),listSignalNums);
 				ModuleSelected(Pd.PatNum);
 				return;
 			}
