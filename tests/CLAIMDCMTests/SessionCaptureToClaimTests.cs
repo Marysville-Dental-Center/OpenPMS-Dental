@@ -221,7 +221,7 @@ namespace CLAIMDCMTests {
 				Assert.IsTrue(Math.Abs(arrayPreview[i]-arrayExpected[i])<=2,"band "+i+": the claim copy shows what the session showed");
 			}
 			AssertGoesOntoEveryClaimPath(result,arrayExpected,"16-bit");
-			Assert.AreEqual(0,store.CountPearlSends);
+			Assert.AreEqual(1,store.CountPearlSends,"Every X-ray is offered, 16-bit ones too (owner, 2026-12-23).");
 		}
 
 		[TestMethod]

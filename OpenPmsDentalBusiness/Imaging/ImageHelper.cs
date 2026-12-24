@@ -659,8 +659,14 @@ namespace OpenPmsDentalBusiness {
 			return bitmapFiltered;
 		}
 
-		///<summary>Loads bitmap from disk, resizes, applies bright/contrast. Does not rotate or crop</summary>
-		private static Bitmap LoadBitmap(Document document,string patFolder){
+		///<summary>A file the program shows as a picture: one GDI+ opens, or a DICOM file, which is shown through its window. For the places that show,
+		///print or open an image; HasImageExtension for those that hand the file itself to GDI+ or to somebody else.</summary>
+		public static bool IsPicture(string fileName) {
+			return HasImageExtension(fileName) || IsDicomPath(fileName);
+		}
+
+		///<summary>Loads bitmap from disk, resizes, applies bright/contrast. Does not rotate or crop. Null when it cannot be read.</summary>
+		public static Bitmap LoadBitmap(Document document,string patFolder){
 			//EnumLoadBitmapType loadBitmapType){//we're just going to do OnlyIdx
 			Bitmap bitmapTemp=null;
 			Bitmap bitmapResult=null;

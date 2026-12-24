@@ -1166,18 +1166,23 @@ Here is the desired behavior:
 			XFont xFontTitle=new XFont(fontTitle.Name,fontTitle.Size,XFontStyleEx.Bold);
 			XFont xFontSubTitle=new XFont(fontSubTitle.Name,fontSubTitle.Size);
 			//Only image printing is supported at this time
-			List<Document> listDocuments=listDocumentsCategory.FindAll(x => x.MountItemNum == 0 && ImageStore.HasImageExtension(x.FileName));
+			List<Document> listDocuments=listDocumentsCategory.FindAll(x => x.MountItemNum == 0 && ImageHelper.IsPicture(x.FileName));
 			_mountShowing=null;//Tells the drawing logic explicitly that we're working with a document.
 			for(int i=0;i<listDocuments.Count;i++) {
 				xg=XGraphics.FromPdfPage(pdfDocument.AddPage());
 				string fileName=FileAtoZ.CombinePaths(filePath,listDocuments[i].FileName);
+				bool isDicom=ImageHelper.IsDicomPath(fileName);//through its window, with its filters, as on the screen
 				_bitmapArrayShowing=new Bitmap[1];
 				MemoryStream memoryStream=null;
 				try {
-					_bitmapArrayShowing[0]=ImageHelper.GetBitmapPDF(fileName,memoryStream);
+					_bitmapArrayShowing[0]=isDicom ? ImageHelper.LoadBitmap(listDocuments[i],filePath) : ImageHelper.GetBitmapPDF(fileName,memoryStream);
 				}
 				catch {
 					//File IO exception most likely, can't load bitmap
+					ShowError=true;
+					continue;
+				}
+				if(_bitmapArrayShowing[0]==null) {//a DICOM file that is missing or in a format this version does not open
 					ShowError=true;
 					continue;
 				}
@@ -1186,9 +1191,11 @@ Here is the desired behavior:
 				_listImageDraws=ImageDraws.RefreshForDoc(listDocuments[i].DocNum);
 				_nodeTypeKeyCatSelected=new NodeTypeKeyCat();
 				_nodeTypeKeyCatSelected.ImageNodeType=EnumImageNodeType.Document;
-				ImageHelper.ApplyColorSettings(_bitmapArrayShowing[0],listDocuments[i].WindowingMin,listDocuments[i].WindowingMax);
+				if(!isDicom) {
+					ImageHelper.ApplyColorSettings(_bitmapArrayShowing[0],listDocuments[i].WindowingMin,listDocuments[i].WindowingMax);
+				}
 				//IMG-P3, as the screen shows it. The PDF loader keeps the file's pixel format (an 8-bit greyscale JPEG), so a filtered 32-bit copy.
-				Bitmap bitmapFiltered=ImageAdjust.ApplyToCopy(_bitmapArrayShowing[0],GetAdjustSettings(listDocuments[i]));
+				Bitmap bitmapFiltered=isDicom ? null : ImageAdjust.ApplyToCopy(_bitmapArrayShowing[0],GetAdjustSettings(listDocuments[i]));
 				if(bitmapFiltered!=null){
 					_bitmapArrayShowing[0].Dispose();
 					_bitmapArrayShowing[0]=bitmapFiltered;
@@ -2265,8 +2272,8 @@ Here is the desired behavior:
 						DrawDrawings(0,g);
 					}
 					//file is always copy of image instead of original file, even for dicom.  NodeTypeAndKey still allows true dicom copy/paste.
-					fileName=Path.GetTempPath()+_documentArrayShowing[_idxSelectedInMount].FileName;
-					bitmapCopy.Save(fileName);
+					fileName=Path.GetTempPath()+ImageCopyRules.GetFileName(_documentArrayShowing[_idxSelectedInMount].FileName,isMountItem:true);
+					bitmapCopy.Save(fileName,System.Drawing.Imaging.ImageFormat.Png);
 				}
 				else{
 					//other files such as pdf will lack a bitmapCopy
@@ -2297,7 +2304,13 @@ Here is the desired behavior:
 						File.Copy(filePathSource,fileName);
 					}
 					else{
+						fileName=Path.GetTempPath()+ImageCopyRules.GetFileName(GetDocumentShowing(0).FileName,isMountItem:false);
 						bitmapCopy=ImageHelper.CopyWithCropRotate(GetDocumentShowing(0),GetBitmapShowing(0));
+						if(bitmapCopy==null) {//the file is missing, or a DICOM in a format this version does not open
+							Cursor=Cursors.Default;
+							MsgBox.Show(this,"Unable to copy, the image could not be opened.");
+							return;
+						}
 						using Graphics g = Graphics.FromImage(bitmapCopy);
 						//Rectangle rectangleAvail=new Rectangle(e.MarginBounds.X,yTitle,e.MarginBounds.Width,e.MarginBounds.Height-yTitle);
 						//translate to center of drawing area (and center of crop area)
@@ -2472,6 +2485,10 @@ Here is the desired behavior:
 						saveFileDialog.FileName=GetDocumentShowing(0).FileName;
 					}
 				}
+				if(ImageHelper.IsDicomPath(GetDocumentShowing(0).FileName)) {
+					saveFileDialog.Filter=ImageExportRules.FILTER_DICOM;
+					saveFileDialog.FileName=ImageExportRules.GetSuggestedName(GetDocumentShowing(0).FileName);
+				}
 				if(GetVideoTrim(GetDocumentShowing(0))!=null) {
 					saveFileDialog.FileName=Path.ChangeExtension(saveFileDialog.FileName,".mp4");//a trimmed video is written as MP4 (IMG-TRIM)
 				}
@@ -2480,7 +2497,7 @@ Here is the desired behavior:
 					return;
 				}
 				string trimNote="";
-				if(ImageHelper.HasImageExtension(GetDocumentShowing(0).FileName)){
+				if(ImageExportRules.IsPicture(GetDocumentShowing(0).FileName,saveFileDialog.FileName)){
 					using Bitmap bitmapCopy=ImageHelper.CopyWithCropRotate(GetDocumentShowing(0),GetBitmapShowing(0));
 					if(bitmapCopy==null){
 						MessageBox.Show(Lan.g(this,"Unable to export, file not found."));
@@ -2534,6 +2551,10 @@ Here is the desired behavior:
 						saveFileDialog.FileName=GetDocumentShowing(_idxSelectedInMount).FileName;
 					}
 				}
+				if(ImageHelper.IsDicomPath(_documentArrayShowing[_idxSelectedInMount].FileName)) {
+					saveFileDialog.Filter=ImageExportRules.FILTER_DICOM;
+					saveFileDialog.FileName=ImageExportRules.GetSuggestedName(_documentArrayShowing[_idxSelectedInMount].FileName);
+				}
 				if(GetVideoTrim(_documentArrayShowing[_idxSelectedInMount])!=null) {
 					saveFileDialog.FileName=Path.ChangeExtension(saveFileDialog.FileName,".mp4");//a trimmed video is written as MP4 (IMG-TRIM)
 				}
@@ -2542,7 +2563,7 @@ Here is the desired behavior:
 					return;
 				}
 				string trimNote="";
-				if(ImageHelper.HasImageExtension(GetDocumentShowing(_idxSelectedInMount).FileName))
+				if(ImageExportRules.IsPicture(GetDocumentShowing(_idxSelectedInMount).FileName,saveFileDialog.FileName))
 				{
 					//normal images and dicom will have the bitmap pulled from the screen
 					using Bitmap bitmapCopy=new Bitmap(_listMountItems[_idxSelectedInMount].Width,_listMountItems[_idxSelectedInMount].Height);

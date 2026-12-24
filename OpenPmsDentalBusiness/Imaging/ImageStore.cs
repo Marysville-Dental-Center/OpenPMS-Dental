@@ -1190,7 +1190,7 @@ namespace OpenPmsDentalBusiness {
 			if(bitmap==null) {
 				return;
 			}
-			string extension=Path.GetExtension(fileName);
+			string extension=Path.GetExtension(fileName).ToLowerInvariant();//"X-RAY.PNG" is a PNG too
 			EncoderParameter encoderParameter=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,quality);
 			EncoderParameters encoderParameters=new EncoderParameters(1);
 			//Image will be saved as JPEG by default. So we don't need to check for .jpeg.

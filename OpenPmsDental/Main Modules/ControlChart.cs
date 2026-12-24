@@ -870,7 +870,7 @@ namespace OpenPmsDental {
 				if(document is null) {
 					return;
 				}
-				if(!ImageHelper.HasImageExtension(document.FileName)) {//Not a picture file, try to launch the process
+				if(!ImageHelper.IsPicture(document.FileName)) {//Not a picture file, try to launch the process
 					try {
 						FileAtoZ.StartProcess(ODFileUtils.CombinePaths(_patFolder,document.FileName));
 					}

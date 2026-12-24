@@ -52,8 +52,8 @@ lossless 8-bit grey PNG. `RadiographImport` stores the plan through `ImageStore.
 for the fields Import does not set (date from the metadata's `acquiredAt`, provider, print heading, window, image type), and the placement
 (`MountPlacement.ApplyToDocument`: the slot's `MountItemNum`, tooth numbers, `RotateOnAcquire`, the mount's flip). On any failure it deletes
 what it wrote (MyISAM has no transactions) and the session quarantines the image. An 8-bit capture gets an extra ImageCreate security-log
-entry with the device, serial, `captureId` and `rendering`; a DICOM's header holds them instead. An 8-bit PNG is offered to the automatic
-image analysis upload when the office set the category for it; a DICOM is not.
+entry with the device, serial, `captureId` and `rendering`; a DICOM's header holds them instead. Every X-ray is offered to the automatic
+image analysis upload when the office set the category for it, a DICOM as the picture it is shown as ([IMG-16ALL](xray-16bit-originals.md), section 14).
 
 **The category** (`ControlImages.Acquire.cs`, `CaptureSessionLauncher`): the mount's `DocCategory`, or the selected category for a single
 image. Categories are Open Dental's image categories (`DefCat.ImageCats`); their usage letters decide where else a category shows (Chart
@@ -323,7 +323,7 @@ the rendering.
 | Delete | Deleting either image of a pair **always deletes both** (owner, 2026-12-02, Q4). The usual question names both ("Delete this X-ray and its 16-bit original?"). Both go through their checks first (ImageDelete for each one's date, signed images, task and lab attachments); if either may not be deleted, neither is, and the message says which and why. Deleting the original removes the working image from its slot too. Deleting a mount deletes the originals of its working images with them, and its question says how many. As a safety net, `ImageStore.DeleteDocuments` adds a missing partner to the list it deletes, so no path of the program leaves half a pair; `Documents.Delete` removes the link row. |
 | Move to Patient | Moves both, always (owner, Q4), with one question naming both; a pair is never split across patients. |
 | Move out of or into a mount, Retake | Moves the working image only; the link stays. |
-| Export, Copy, Print, e-mail, claim attachment | Act on the document selected, as today: the working image is an 8-bit PNG, so it is exported, printed and attached as 8-bit captures are; the original exports as its `.dcm` when it is the one selected. |
+| Export, Copy, Print, e-mail, claim attachment | Act on the document selected, as today: the working image is an 8-bit PNG, so it is exported, printed and attached as 8-bit captures are; the original, when it is the one selected, exports as a picture as on the screen or as its `.dcm`. |
 | Automatic image analysis upload | The working image is offered under its category's rule, as an 8-bit capture is today; the original never is (Q7). |
 | DICOM network send | The program has none (design section 3: DICOM export and PACS are out of scope). A later design that adds one sends the original and names its pair. |
 | Patient merge, Open Dental's own tools | They move or delete ordinary documents; the link follows the DocNums, and a broken link is shown as above. |

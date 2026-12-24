@@ -100,14 +100,19 @@ Examples:
 		public const string PEARL_BUTTON_SEND_LABEL="Send to Pearl";
 		public const string PEARL_BUTTON_LAYERS_LABEL="Show Layers";
 
-		///<summary>Must be called before SendOnThread. Image can be given as a bitmap or a file path. Set mountItem if image is part of a mount. Returns null if filePath couldn't be converted to bitmap or image was already sent to Pearl.</summary>
-		public static Pearl SetupPearlForSendingSingle(Patient patient,Document document,Bitmap bitmap=null,string filePath="",MountItem mountItem=null) {
+		///<summary>Must be called before SendOnThread. Image can be given as a bitmap or a file path. Set mountItem if image is part of a mount. Returns null if filePath couldn't be converted to bitmap or image was already sent to Pearl.
+		///A DICOM file is sent as the picture it is shown as, through its window; the file itself never leaves the office. isBitmapAsShown: bitmap already has the document's brightness and contrast (it comes from the screen, or was made from a DICOM), so they are not applied a second time.</summary>
+		public static Pearl SetupPearlForSendingSingle(Patient patient,Document document,Bitmap bitmap=null,string filePath="",MountItem mountItem=null,bool isBitmapAsShown=false) {
+			bool isDicom=ImageHelper.IsDicomPath(document?.FileName);
 			if(bitmap==null) {
 				try {
-					bitmap=new Bitmap(filePath);
+					bitmap=isDicom ? CreateBitmapForSending(document,System.IO.File.ReadAllBytes(filePath)) : new Bitmap(filePath);
 				}
 				catch {
 					return null;//File couldn't be converted to bitmap
+				}
+				if(bitmap==null) {
+					return null;//a DICOM file in a format this version does not open
 				}
 			}
 			if(mountItem!=null && mountItem.ItemOrder==-1) {
@@ -117,7 +122,11 @@ Examples:
 			pearl.Patient_=patient;
 			if(mountItem!=null) {
 				//The AI service gets the image itself: crop, rotation and brightness/contrast as before, never the adjust filters (IMG-P3).
-				pearl.Bitmap_=ImageHelper.ApplyDocumentSettingsToImage(document,bitmap,ImageSettingFlags.ALL,doApplyAdjust:false);//Creates copy of bitmap
+				ImageSettingFlags imageSettingFlags=ImageSettingFlags.ALL;
+				if(isDicom || isBitmapAsShown) {
+					imageSettingFlags&=~ImageSettingFlags.COLORFUNCTION;
+				}
+				pearl.Bitmap_=ImageHelper.ApplyDocumentSettingsToImage(document,bitmap,imageSettingFlags,doApplyAdjust:false);//Creates copy of bitmap
 			}
 			else {
 				pearl.Bitmap_=(Bitmap)bitmap.Clone();//Creates copy of bitmap
@@ -134,6 +143,20 @@ Examples:
 			//PearlApiClient will refresh display to communicate request status to the user (Uploading, Polling, etc.).
 			PearlApiClient.EventRefreshDisplay+=(s,e) => { EventRefreshDisplay?.Invoke(s,e); };
 			return pearl;
+		}
+
+		///<summary>The picture Pearl gets of a stored file (owner, 2026-12-23: every X-ray in a category set for it, 16-bit ones too, as the picture the
+		///button sends): a DICOM through its window at 8 bits, without the adjust filters; any other file as it is. Null when it cannot be read.</summary>
+		public static Bitmap CreateBitmapForSending(Document document,byte[] fileBytes) {
+			using(System.IO.MemoryStream memoryStream=new System.IO.MemoryStream(fileBytes)) {
+				if(!ImageHelper.IsDicomPath(document.FileName)) {
+					using(Bitmap bitmap=new Bitmap(memoryStream)) {
+						return new Bitmap(bitmap);//its own pixels: the stream closes here
+					}
+				}
+				BitmapDicom bitmapDicom=DicomHelper.GetFromStream(memoryStream);
+				return bitmapDicom==null ? null : DicomHelper.ApplyWindowing(bitmapDicom,document.WindowingMin,document.WindowingMax);
+			}
 		}
 
 		public void Dispose() {

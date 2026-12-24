@@ -1,6 +1,6 @@
 # Every X-ray keeps a 16-bit original (IMG-16ALL)
 
-> **Status (2026-12-23): design, not built.** Owner, 2026-12-23: "I want to have single images saved in 16-bit too, that's a change for Open PMS. All originals should have 16bit
+> **Status:** slice 1 of section 13 is built ([port note](../port-notes/IMG-16ALL.md)); the others are not. Owner, 2026-12-23: "I want to have single images saved in 16-bit too, that's a change for Open PMS. All originals should have 16bit
 > originals" ([owner-questions.md](../decisions/owner-questions.md)). Its two questions are answered (section 14).
 
 It changes the [capture design](imaging-capture-design.md) (7.8, 7.10, 7.12) and extends the pair of [xray-display-rendering.md](xray-display-rendering.md) to every target. No
@@ -186,7 +186,7 @@ Making them 16-bit files would only pretend. Originals that the sensor's own sof
 
 Checked in the code on 2026-12-23 for a DICOM document outside a mount.
 
-| Place | Today | Change |
+| Place | Before slice 1 | Change |
 |---|---|---|
 | Images: view, window slider, filters, crop, rotate, draw, measure, second monitor, windows side by side | works; only the right-button brightness drag is for ordinary pictures | none |
 | Claims (every attachment window, automatic attachments), e-mail | an 8-bit JPEG through the stored window, never the DICOM | none |

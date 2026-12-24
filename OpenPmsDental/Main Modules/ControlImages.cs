@@ -2560,7 +2560,7 @@ namespace OpenPmsDental{
 			List<Document> listDocuments=Documents.GetPatientData(_patient.PatNum);
 			List<Document> listDocumentsCategory=listDocuments.FindAll(x => x.DocCategory==defNumCategory
 				&& x.MountItemNum==0//Mounts are not currently supported
-				&& (ImageHelper.HasImageExtension(x.FileName) || x.FileName.ToLower().EndsWith(".pdf")));
+				&& (ImageHelper.IsPicture(x.FileName) || x.FileName.ToLower().EndsWith(".pdf")));
 			if(listDocumentsCategory.IsNullOrEmpty())
 			{
 				MsgBox.Show("No supported files found in category. Supported file types are images and PDFs. Mounts are not supported at this time.");
@@ -2635,7 +2635,7 @@ namespace OpenPmsDental{
 					if(listBitmaps[i]==null || document==null) {
 						continue;
 					}
-					OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(_patient,document,listBitmaps[i],mountItem:listMountItems[i]);
+					OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(_patient,document,listBitmaps[i],mountItem:listMountItems[i],isBitmapAsShown:true);
 					pearl?.SendOnThread();
 				}
 			}

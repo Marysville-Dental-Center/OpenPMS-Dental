@@ -297,8 +297,8 @@ namespace ImagingCapture.Tests {
 			RadiographSaveResult result=_radiographImport.Save(request);
 			Assert.IsTrue(result.IsSaved,result.Error);
 			Assert.AreEqual(RadiographFormat.Dicom16,result.Plan.Format);
-			CollectionAssert.AreEqual(new[] { "IsCategoryValid","Import","UpdateDocument","UpdateMount" },_store.ListCalls,
-				"No 8-bit capture entry (the DICOM header holds the device) and no Pearl upload.");
+			CollectionAssert.AreEqual(new[] { "IsCategoryValid","Import","UpdateDocument","UpdateMount","SendToPearl" },_store.ListCalls,
+				"No 8-bit capture entry (the DICOM header holds the device); offered to the image analysis as every X-ray (owner, 2026-12-23).");
 			Assert.AreEqual(".dcm",_store.FileExtension);
 			Assert.AreEqual("application/dicom",_store.MimeType);
 			Assert.AreEqual("DICM",Encoding.ASCII.GetString(_store.BytesImported,128,4));

@@ -369,7 +369,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual("6",document.ToothNumbers);
 			SecurityLog securityLog=Store.ListLogEntries.Single(x => x.PermType==EnumPermType.ImageCreate);
 			Assert.IsFalse(securityLog.LogText.Contains(RadiographSavePlanner.Copy8BitText),securityLog.LogText);
-			Assert.AreEqual(0,RadiographStore.CountPearl,"16-bit DICOM is never sent.");
+			Assert.AreEqual(1,RadiographStore.CountPearl,"Every X-ray is offered, 16-bit ones as a picture (owner, 2026-12-23).");
 		}
 
 		[TestMethod]
@@ -546,7 +546,7 @@ namespace ImagingCapture.Tests {
 			Assert.IsFalse(securityLog.LogText.Contains("quarantine-resolved"),"Written before the original moves: no folder it may not reach.");
 			StringAssert.Contains(securityLog.LogText,"Reason: The phantom was Jane's test.");
 			AssertOriginalResolved(entry,document.DocNum,1000,3231);
-			Assert.AreEqual(0,RadiographStore.CountPearl,"The copy is a rendering of a 16-bit capture: never sent.");
+			Assert.AreEqual(1,RadiographStore.CountPearl,"Every X-ray is offered, an 8-bit copy too (owner, 2026-12-23).");
 		}
 
 		///<summary>The 16-bit original moved to Capture\quarantine-resolved with its sidecar, whose disposition names the copy's DocNum and window.</summary>
@@ -607,7 +607,7 @@ namespace ImagingCapture.Tests {
 				+"to 3231 of its values;");
 			StringAssert.Contains(RadiographStore.ListLogTexts.Single(),RadiographSavePlanner.Copy8BitText,"The capture details entry says so too.");
 			AssertOriginalResolved(entry,document.DocNum,1000,3231);
-			Assert.AreEqual(0,RadiographStore.CountPearl);
+			Assert.AreEqual(1,RadiographStore.CountPearl);
 		}
 
 		[TestMethod]
@@ -741,7 +741,7 @@ namespace ImagingCapture.Tests {
 					Assert.AreEqual(" as an 8-bit copy of a 16-bit capture; the 16-bit original is kept in Capture\\quarantine-resolved\\"
 						+RecoveryFiles.SessionGuid.ToString("D"),CaptureRecoveryText.GetCopyDoneText(result),refusal.Name);
 					AssertOriginalResolved(harness,entry,document.DocNum,1000,3231,message:refusal.Name);
-					Assert.AreEqual(0,harness.RadiographStore.CountPearl,refusal+": the copy is never sent.");
+					Assert.AreEqual(1,harness.RadiographStore.CountPearl,refusal+": the copy is offered as every X-ray.");
 				}
 			}
 		}

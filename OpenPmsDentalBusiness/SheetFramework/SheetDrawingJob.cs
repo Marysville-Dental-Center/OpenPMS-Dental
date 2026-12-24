@@ -755,6 +755,16 @@ namespace OpenPmsDentalBusiness {
 							break;
 						}
 						patDoc=Documents.GetByNum(PIn.Long(field.FieldValue));
+						if(ImageHelper.IsDicomPath(patDoc.FileName)) {
+							//As the window that fills the sheet shows it: through its window, cropped and turned. Opened as a picture it left the field blank.
+							bmpOriginal=ImageHelper.GetBitmapOfDocumentFromDb(patDoc.DocNum);
+							if(bmpOriginal==null) {
+								return;//missing, or a format this version does not open: blank, as any other image that cannot be read
+							}
+							bmpOriginalFormat=ImageFormat.Jpeg;
+							filePathAndName=patDoc.FileName;
+							break;
+						}
 						List<string> paths=Documents.GetPaths(new List<long> { patDoc.DocNum },ImageStore.GetPreferredAtoZpath());
 						if(paths.Count < 1) {//No path was found so we cannot draw the image.
 							return;
@@ -767,7 +777,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				#endregion
 				#region Load the image into bmpOriginal
-				if(field.FieldValue.StartsWith("MountNum:")){
+				bool isDicomDrawn=patDoc!=null && bmpOriginal!=null;
+				if(isDicomDrawn || field.FieldValue.StartsWith("MountNum:")){
 					//we already set the image
 				}
 				else if(field.FieldName=="Patient Info.gif") {
@@ -812,7 +823,7 @@ namespace OpenPmsDentalBusiness {
 				else {
 					return;
 				}
-				if(field.FieldType==SheetFieldType.PatImage && !field.FieldValue.StartsWith("MountNum:") && patDoc.DocNum!=0) {
+				if(field.FieldType==SheetFieldType.PatImage && !field.FieldValue.StartsWith("MountNum:") && !isDicomDrawn && patDoc.DocNum!=0) {
 					Bitmap bmpCopy=ImageHelper.ApplyDocumentSettingsToImage(patDoc,bmpOriginal,ImageSettingFlags.ALL);
 					bmpOriginal.Dispose();
 					bmpOriginal=bmpCopy;

@@ -63,11 +63,11 @@ namespace ImagingTests {
 			StringAssert.Contains(body,"bitmapFiltered==null &&//a filtered source already has its window","No second brightness/contrast.");
 			StringAssert.Contains(MethodBody(helper,"public static Bitmap GetImageCroppedDicom(Document document,BitmapDicom bitmapDicom,bool doSaveCropConversion,"),
 				"ImageAdjust.WindowDicom(bitmapDicom,document.WindowingMin,document.WindowingMax,imageAdjustSettings);","DICOM thumbnails (IMG-P3c-2; the filters passed in, so a claim render stays without the database).");
-			StringAssert.Contains(MethodBody(helper,"private static Bitmap LoadBitmap(Document document,string patFolder){"),"WithAdjust(bitmapResult,document)",
+			StringAssert.Contains(MethodBody(helper,"public static Bitmap LoadBitmap(Document document,string patFolder){"),"WithAdjust(bitmapResult,document)",
 				"Email attachments, sheet image fields and the pickers (GetBitmapOfDocumentFromDb).");
 			StringAssert.Contains(Read("OpenPmsDentalBusiness","Imaging","ClaimAttachImage.cs"),"|| HasAdjustFilters(document);",
 				"A filtered image is attached as its filtered copy.");
-			StringAssert.Contains(Read("OpenPmsDentalBusiness","Bridges","Pearl","Pearl.cs"),"ImageSettingFlags.ALL,doApplyAdjust:false);",
+			StringAssert.Contains(Read("OpenPmsDentalBusiness","Bridges","Pearl","Pearl.cs"),"document,bitmap,imageSettingFlags,doApplyAdjust:false);",
 				"The AI service gets the image itself.");
 		}
 	}

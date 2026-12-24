@@ -38,12 +38,13 @@ namespace BIMGTests {
 			Assert.IsTrue(ImageCopyRules.MustDrawForCopy(document,includeDrawings:false));
 		}
 
-		///<summary>A DICOM with only a drawing: Copy without drawings draws it, so the clipboard gets a bitmap and a JPG, never the raw .dcm.</summary>
+		///<summary>A DICOM is always drawn, with or without a drawing (IMG-16ALL), so the clipboard gets a bitmap and a JPG, never the raw .dcm.</summary>
 		[TestMethod]
-		public void DicomWithOnlyDrawings_BothCommandsDraw() {
+		public void Dicom_BothCommandsDraw() {
 			Patient patient=BImgDb.CreatePatient("draw6");
 			Document document=BImgDb.CreateDocument(patient,"bimg_draw6.dcm");
-			Assert.IsFalse(ImageCopyRules.MustDrawForCopy(document,includeDrawings:false));
+			Assert.IsTrue(ImageCopyRules.MustDrawForCopy(document,includeDrawings:true));
+			Assert.IsTrue(ImageCopyRules.MustDrawForCopy(document,includeDrawings:false));
 			BImgDb.AddDrawing(document,EnumImageAnnotVendor.OpenDental);
 			Assert.IsTrue(ImageCopyRules.MustDrawForCopy(document,includeDrawings:true));
 			Assert.IsTrue(ImageCopyRules.MustDrawForCopy(document,includeDrawings:false));
@@ -77,7 +78,7 @@ namespace BIMGTests {
 		}
 
 		///<summary>For every kind of document, with and without drawings, both commands decide exactly as ImageHelper.HasImageBeenEdited, so they
-		///always take the same path (file copy or drawn bitmap).</summary>
+		///always take the same path (file copy or drawn bitmap); a DICOM is always drawn (IMG-16ALL).</summary>
 		[TestMethod]
 		public void BothCommands_AgreeWithHasImageBeenEdited() {
 			Patient patient=BImgDb.CreatePatient("draw5");
@@ -102,7 +103,7 @@ namespace BIMGTests {
 				new Document { DocNum=documentDrawn.DocNum,FileName="bimg_draw5b.pdf",WindowingMin=0,WindowingMax=0 },
 			};
 			for(int i=0;i<arrayVariants.Length;i++) {
-				bool isEdited=ImageHelper.HasImageBeenEdited(arrayVariants[i]);
+				bool isEdited=ImageHelper.HasImageBeenEdited(arrayVariants[i]) || ImageHelper.IsDicomPath(arrayVariants[i].FileName);
 				Assert.AreEqual(isEdited,ImageCopyRules.MustDrawForCopy(arrayVariants[i],includeDrawings:true),"Copy, variant "+i);
 				Assert.AreEqual(isEdited,ImageCopyRules.MustDrawForCopy(arrayVariants[i],includeDrawings:false),"Copy without drawings, variant "+i);
 			}

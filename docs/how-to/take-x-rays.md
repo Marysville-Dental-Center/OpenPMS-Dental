@@ -67,5 +67,6 @@ adjust, draw on and attach), and the untouched 16-bit original goes into the cat
 
 - Double-click **Last image** to open it in a window of its own, for example on the patient's monitor
   ([second monitor](show-images-on-a-second-monitor.md)).
+- To send an X-ray to someone, **Export** it as a JPEG (offered first). For a 16-bit X-ray, choose **DICOM** to pass on the file with all its bits.
 - A single X-ray: select a category, **Mount / Acquire**, pick only the sensor, **Acquire**.
 - Notices, failures and recovery: [the clinic setup runbook](../admin/intraoral-capture-setup.md#9-notices-and-what-they-mean).

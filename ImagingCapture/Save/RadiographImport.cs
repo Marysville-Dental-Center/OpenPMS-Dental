@@ -28,9 +28,9 @@ namespace ImagingCapture.Save {
 		///<summary>SecurityLogs.MakeLogEntry(permType,patNum,logText,fKey,DateTime.MinValue).</summary>
 		void MakeLogEntry(EnumPermType permType,long patNum,string logText,long fKey);
 		///<summary>The Pearl gate, exactly as ControlImages.PlaceAcquiredBitmapInUI calls it: only when the category is one the office set
-		///for automatic upload (Pearl.DoAutoUploadForImageCategory), then Pearl.SetupPearlForSendingSingle and SendOnThread. pngBytes is the
-		///saved 8-bit image.</summary>
-		void SendToPearlIfConfigured(Patient patient,Document document,byte[] pngBytes,MountItem mountItem);
+		///for automatic upload (Pearl.DoAutoUploadForImageCategory), then Pearl.SetupPearlForSendingSingle and SendOnThread. fileBytes is the
+		///saved file: a picture, or a DICOM that is sent as the picture it is shown as.</summary>
+		void SendToPearlIfConfigured(Patient patient,Document document,byte[] fileBytes,MountItem mountItem);
 		///<summary>IMG-DISP-2: DocumentPairs.Insert. Throws on failure.</summary>
 		void InsertDocumentPair(DocumentPair documentPair);
 	}
@@ -214,15 +214,13 @@ namespace ImagingCapture.Save {
 					result.ListWarnings.Add("The mount's provider could not be set: "+ex.Message);
 				}
 			}
-			//An explicit 8-bit copy of a 16-bit capture is a rendering the fork made through its own window, like the 16-bit DICOM it stands in for,
-			//which is never sent (cap-3 decision 7): it is not sent either.
-			if(plan.Format==RadiographFormat.Png8 && !plan.IsCopyOf16Bit) {
-				try {
-					_radiographStore.SendToPearlIfConfigured(request.Patient,document,plan.FileBytes,mountItem);
-				}
-				catch(Exception ex) {
-					result.ListWarnings.Add("The image could not be sent for analysis: "+ex.Message);
-				}
+			//Owner, 2026-12-23: every X-ray in a category set for it goes to the automatic image analysis, 16-bit ones too, as the picture they are
+			//shown as (Pearl.CreateBitmapForSending); the 16-bit file never leaves the office. Until then only 8-bit X-rays went.
+			try {
+				_radiographStore.SendToPearlIfConfigured(request.Patient,document,plan.FileBytes,mountItem);
+			}
+			catch(Exception ex) {
+				result.ListWarnings.Add("The image could not be sent for analysis: "+ex.Message);
 			}
 		}
 
@@ -490,12 +488,14 @@ namespace ImagingCapture.Save {
 			SecurityLogs.MakeLogEntry(permType,patNum,logText,fKey,DateTime.MinValue);
 		}
 
-		public void SendToPearlIfConfigured(Patient patient,Document document,byte[] pngBytes,MountItem mountItem) {
+		public void SendToPearlIfConfigured(Patient patient,Document document,byte[] fileBytes,MountItem mountItem) {
 			if(!OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(document.DocCategory)) {
 				return;
 			}
-			using(MemoryStream memoryStream=new MemoryStream(pngBytes))
-			using(Bitmap bitmap=new Bitmap(memoryStream)) {
+			using(Bitmap bitmap=OpenPmsDentalBusiness.Bridges.Pearl.CreateBitmapForSending(document,fileBytes)) {
+				if(bitmap==null) {
+					return;
+				}
 				//SetupPearlForSendingSingle copies the bitmap, as it does for ControlImages.
 				OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(patient,document,bitmap,mountItem:mountItem);
 				pearl?.SendOnThread();

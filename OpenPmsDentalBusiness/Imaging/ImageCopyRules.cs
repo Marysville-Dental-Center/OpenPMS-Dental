@@ -12,9 +12,16 @@ namespace OpenPmsDentalBusiness {
 		///flip, brightness/contrast change or any drawing, AI annotations included. So a document whose only change is its drawings is drawn by Copy
 		///without drawings too, just without them, and both commands put the same clipboard formats (a bitmap and a JPG file) on the clipboard for the
 		///same image. includeDrawings does not change the decision; it only decides whether the drawing step draws the drawings. Always false for
-		///files that are not images.</summary>
+		///files that are not images, always true for a DICOM file.</summary>
 		public static bool MustDrawForCopy(Document document,bool includeDrawings) {
-			return ImageHelper.HasImageBeenEdited(document);
+			//A DICOM file is always drawn: other programs that take a picture from the clipboard do not open the file.
+			return ImageHelper.HasImageBeenEdited(document) || (document!=null && ImageHelper.IsDicomPath(document.FileName));
+		}
+
+		///<summary>The name of the temporary file a drawn copy puts on the clipboard, by what the file is: a JPG for a single image, a PNG for an image in
+		///a mount, whatever the stored file is (a drawn DICOM was a JPG named .dcm, which no program opened).</summary>
+		public static string GetFileName(string fileNameStored,bool isMountItem) {
+			return System.IO.Path.ChangeExtension(fileNameStored??"",isMountItem ? ".png" : ".jpg");
 		}
 
 		///<summary>The security log text for a copy. Copy keeps the text it always had; Copy without drawings says so, so the audit trail tells the two

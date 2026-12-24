@@ -526,3 +526,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   or out of one, also a turned, flipped or cropped one. Before, they could show over the empty slot or over another X-ray.
 - A DICOM X-ray attached to a claim has the filters saved for it in Enhance, as it shows in the Imaging module.
 - AI findings that arrive after the X-ray was moved are drawn where it is now, and those of an unmounted X-ray no longer show on the picture of the mount sent with a claim or shown on a sheet.
+- **DICOM X-rays outside a layout work everywhere:** a letter, referral or form prints them and has them in its PDF and e-mail (the field was empty); Print of a category includes them; a double-click in the
+  Chart opens them in Imaging; Copy gives other programs a picture.
+- **Export of a DICOM X-ray** offers a JPEG first, or PNG, TIFF, BMP, as on the screen, or DICOM, the stored file. Before, it was the DICOM file even when it was named `.jpeg`. For every image, a file name
+  ending in capitals (`.PNG`) now gives that kind of file.
+- **Pearl gets every X-ray** of an image category set for automatic sending, 16-bit ones too, as an ordinary picture; the 16-bit file never leaves the practice. Send to Pearl from a mount no longer applies
+  the brightness and contrast twice.

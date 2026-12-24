@@ -20,8 +20,10 @@
     <!-- Marks on a picture, and where the program draws them in a mount. -->
     <Compile Include="..\Shared\FindingPicture.cs" Link="Shared\FindingPicture.cs" />
     <Compile Include="..\Shared\SmallDicom.cs" Link="Shared\SmallDicom.cs" />
+    <Compile Include="..\Shared\SyntheticDicom.cs" Link="Shared\SyntheticDicom.cs" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\third-party\build\PdfSharp-gdi\PdfSharp-gdi.csproj" />
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
