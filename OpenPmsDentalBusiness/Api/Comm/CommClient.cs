@@ -497,7 +497,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 
 		///<summary>Records that the number asked not to be texted (createCommOptOut, Text, OptedOut; 14.8). Only a START texted from the number undoes it.
 		///</summary>
-		public CommOptOut RecordTextOptOut(string phone,string? note) {
+		public CommOptOutRecorded RecordTextOptOut(string phone,string? note) {
 			if(string.IsNullOrWhiteSpace(phone)) {
 				throw new ArgumentException("No number.",nameof(phone));
 			}
@@ -505,7 +505,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if(noteTrimmed!=null && noteTrimmed.Length>255) {
 				throw new ArgumentException("How they asked is at most 255 characters.",nameof(note));
 			}
-			return Send<CommOptOut>(new ApiCall(ApiOperations.CreateCommOptOut) {
+			return Send<CommOptOutRecorded>(new ApiCall(ApiOperations.CreateCommOptOut) {
 				Body=new CommOptOutCreate { Channel="Text",Address=phone.Trim(),State="OptedOut",Note=noteTrimmed } }).Value!;
 		}
 

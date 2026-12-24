@@ -16,7 +16,7 @@ namespace OpenPmsApi.Tests {
 	public sealed partial class FakeCommApi {
 		private readonly List<CommText> _listTexts=new List<CommText>();
 		private readonly Dictionary<string,long> _dictSendKeys=new Dictionary<string,long>(StringComparer.Ordinal);
-		private readonly List<CommOptOut> _listOptOuts=new List<CommOptOut>();
+		private readonly List<CommOptOutRecorded> _listOptOuts=new List<CommOptOutRecorded>();
 		private long _textNumLast;
 
 		///<summary>What checkCommTextable answers and sendCommText refuses with: null (allowed), or a code (opted_out, no_text_consent, not_textable,
@@ -74,7 +74,7 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		public List<CommOptOut> GetOptOutsStored() {
+		public List<CommOptOutRecorded> GetOptOutsStored() {
 			lock(_lock) {
 				return _listOptOuts.ToList();
 			}
@@ -247,7 +247,7 @@ namespace OpenPmsApi.Tests {
 			if(commOptOutCreate.Channel=="Text" && commOptOutCreate.State!="OptedOut") {
 				return Problem(422,"staff_cannot_opt_in","Only a START texted from the number turns texts back on.");
 			}
-			CommOptOut commOptOut=new CommOptOut { OptOutNum=_listOptOuts.Count+1,Channel=commOptOutCreate.Channel,Address=commOptOutCreate.Address,
+			CommOptOutRecorded commOptOut=new CommOptOutRecorded { OptOutNum=_listOptOuts.Count+1,Channel=commOptOutCreate.Channel,Address=commOptOutCreate.Address,
 				State=commOptOutCreate.State,Source="Staff",UserNum=userNum,Note=commOptOutCreate.Note,DateTimeChanged=ServerNow,PatNums=new List<long>() };
 			_listOptOuts.Add(commOptOut);
 			foreach(CommContact commContact in _dictContacts.Values.Where(x => x.Phone==commOptOutCreate.Address)) {
@@ -260,7 +260,7 @@ namespace OpenPmsApi.Tests {
 
 		private (int,string,string,string,bool,bool) OptOutStatus(Dictionary<string,string> dictQuery) {
 			string address=dictQuery.TryGetValue("Address",out string? addressRead) ? addressRead : "";
-			CommOptOut? commOptOut=_listOptOuts.LastOrDefault(x => x.Address==address);
+			CommOptOutRecorded? commOptOut=_listOptOuts.LastOrDefault(x => x.Address==address);
 			return Json(200,new CommOptOutStatus { Address=address,Channel="Text",State=commOptOut?.State??"OptedIn",DateTimeChanged=commOptOut?.DateTimeChanged });
 		}
 

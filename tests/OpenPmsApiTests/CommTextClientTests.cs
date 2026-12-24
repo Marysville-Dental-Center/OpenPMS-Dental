@@ -193,7 +193,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AskedNotToBeTexted_RecordsTheOptOut_TheCheckThenSaysStop() {
 			using Rig rig=new Rig();
-			CommOptOut commOptOut=rig.Client.RecordTextOptOut(rig.Contact.Phone!,"asked at the front desk");
+			CommOptOutRecorded commOptOut=rig.Client.RecordTextOptOut(rig.Contact.Phone!,"asked at the front desk");
 			Assert.AreEqual("Text",commOptOut.Channel);
 			Assert.AreEqual("OptedOut",commOptOut.State);
 			Assert.AreEqual("asked at the front desk",rig.Comm.GetOptOutsStored().Single().Note);
