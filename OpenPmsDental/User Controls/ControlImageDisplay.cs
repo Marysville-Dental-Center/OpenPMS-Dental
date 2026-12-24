@@ -2350,7 +2350,7 @@ Here is the desired behavior:
 				dataObject.SetData(DataFormats.FileDrop,stringArray);
 			}
 			try {
-				System.Windows.Clipboard.SetDataObject(dataObject);
+				_actionSetClipboard(dataObject);
 			}
 			catch(Exception ex) {
 				MsgBox.Show(this,"Could not copy contents to the clipboard.  Please try again.");
@@ -2493,7 +2493,7 @@ Here is the desired behavior:
 					saveFileDialog.FileName=Path.ChangeExtension(saveFileDialog.FileName,".mp4");//a trimmed video is written as MP4 (IMG-TRIM)
 				}
 				saveFileDialog.DefaultExt=Path.GetExtension(saveFileDialog.FileName);
-				if(saveFileDialog.ShowDialog()!=DialogResult.OK) {
+				if(_funcShowSaveDialog(saveFileDialog)!=DialogResult.OK) {
 					return;
 				}
 				string trimNote="";
@@ -2518,7 +2518,7 @@ Here is the desired behavior:
 						return;
 					}
 				}				
-				MsgBox.Show(this,"Done.");
+				ShowExportDone();
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,GetDocumentShowing(0).DocCategory);
 				string logText="Document Exported: "+GetDocumentShowing(0).FileName+trimNote+" with category "
 					+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
@@ -2559,7 +2559,7 @@ Here is the desired behavior:
 					saveFileDialog.FileName=Path.ChangeExtension(saveFileDialog.FileName,".mp4");//a trimmed video is written as MP4 (IMG-TRIM)
 				}
 				saveFileDialog.DefaultExt=Path.GetExtension(saveFileDialog.FileName);
-				if(saveFileDialog.ShowDialog()!=DialogResult.OK) {
+				if(_funcShowSaveDialog(saveFileDialog)!=DialogResult.OK) {
 					return;
 				}
 				string trimNote="";
@@ -2592,7 +2592,7 @@ Here is the desired behavior:
 						return;
 					}
 				}
-				MsgBox.Show(this,"Done.");
+				ShowExportDone();
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
 				string logText="Document Exported: "+_documentArrayShowing[_idxSelectedInMount].FileName+trimNote+" within mount "
 					+_mountShowing.Description+" with category "+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
@@ -2612,7 +2612,7 @@ Here is the desired behavior:
 				saveFileDialog.Title="Export Mount";
 				saveFileDialog.FileName= Documents.GenerateUniqueFileName(".jpg",PatientCur);//_documentShowing.FileName;
 				saveFileDialog.DefaultExt=".jpg";
-				if(saveFileDialog.ShowDialog()!=DialogResult.OK) {
+				if(_funcShowSaveDialog(saveFileDialog)!=DialogResult.OK) {
 					return;
 				}
 				Bitmap bitmapExport=new Bitmap(_mountShowing.Width,_mountShowing.Height);
@@ -2628,7 +2628,7 @@ Here is the desired behavior:
 					return;
 				}
 				bitmapExport.Dispose();
-				MsgBox.Show(this,"Done.");
+				ShowExportDone();
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_mountShowing.DocCategory);
 				string logText="Mount Exported: "+_mountShowing.Description+" with category "
 					+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
