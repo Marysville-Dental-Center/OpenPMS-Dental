@@ -218,6 +218,10 @@ namespace OpenPmsDentalBusiness{
 				alertItem.AlertItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),alertItem);
 				return alertItem.AlertItemNum;
 			}
+			if(Api.TasksArea.TaskCalls.IsRouted()) {//MA-ROUTE-TASKS: never stops the work that raises it
+				Api.TasksArea.AlertSaves.Raise(alertItem);
+				return alertItem.AlertItemNum;
+			}
 			return Crud.AlertItemCrud.Insert(alertItem);
 		}
 
@@ -227,6 +231,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertItem);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertItems.Update");//MA-ROUTE-TASKS
 			Crud.AlertItemCrud.Update(alertItem);
 		}
 
@@ -252,6 +257,12 @@ namespace OpenPmsDentalBusiness{
 			if(listFKeys!=null) { //Narrow down to just the FKeys provided.
 				listAlerts=listAlerts.FindAll(x => listFKeys.Contains(x.FKey));
 			}
+			if(Api.TasksArea.TaskCalls.IsOn()) {//MA-ROUTE-TASKS: in one call, which never stops the appointment's save
+				if(listAlerts.Count>0) {
+					Api.TasksArea.AlertSaves.DeleteBeside(listAlerts.Select(x => x.AlertItemNum).ToList());
+				}
+				return;
+			}
 			foreach(AlertItem alert in listAlerts) {
 				Delete(alert.AlertItemNum);
 			}
@@ -272,6 +283,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listAlertItemNums);
 				return;
 			}
+			if(Api.TasksArea.TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				Api.TasksArea.AlertSaves.Delete(listAlertItemNums);
+				return;
+			}
 			AlertReads.DeleteForAlertItems(listAlertItemNums);
 			string command="DELETE FROM alertitem WHERE AlertItemNum IN("+string.Join(",",listAlertItemNums.Select(POut.Long))+")";
 			Db.NonQ(command);
@@ -284,6 +299,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listAlertItemsNew,listAlertItemsOld);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertItems.Sync");//MA-ROUTE-TASKS
 			Crud.AlertItemCrud.Sync(listAlertItemsNew,listAlertItemsOld);
 		}
 	}

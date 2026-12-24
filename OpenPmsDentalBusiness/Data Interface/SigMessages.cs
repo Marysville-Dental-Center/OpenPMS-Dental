@@ -72,6 +72,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),buttonIndex,dateTime);
 				return;
 			}
+			if(Api.TasksArea.TaskCalls.IsRouted()) {//MA-ROUTE-TASKS: the API writes the signals
+				Api.TasksArea.AlertSaves.AckRow(buttonIndex,dateTime);
+				return;
+			}
 			List<long> listSigMessageNums=new List<long>();
 			string command= "SELECT DISTINCT sigmessage.SigMessageNum FROM sigmessage "
 				+"INNER JOIN sigelementdef ON (sigmessage.SigElementDefNumUser=sigelementdef.SigElementDefNum "
@@ -97,6 +101,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sigMessage);
 				return;
 			}
+			if(Api.TasksArea.TaskCalls.IsRouted()) {//MA-ROUTE-TASKS: the API writes the signal
+				Api.TasksArea.AlertSaves.Ack(new List<SigMessage> { sigMessage });
+				return;
+			}
 			//To ack a message, simply update the AckDateTime on the original row.
 			sigMessage.AckDateTime=MiscData.GetNowDateTime();
 			Update(sigMessage);
@@ -108,6 +116,10 @@ namespace OpenPmsDentalBusiness {
 				sigMessage.SigMessageNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sigMessage);
 				return sigMessage.SigMessageNum;
 			}
+			if(Api.TasksArea.TaskCalls.IsRouted()) {//MA-ROUTE-TASKS: the API writes the signal
+				Api.TasksArea.AlertSaves.InsertMessage(sigMessage);
+				return sigMessage.SigMessageNum;
+			}
 			return Crud.SigMessageCrud.Insert(sigMessage);
 		}
 
@@ -117,6 +129,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sigMessage);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("SigMessages.Update");//MA-ROUTE-TASKS
 			Crud.SigMessageCrud.Update(sigMessage);
 		}
 

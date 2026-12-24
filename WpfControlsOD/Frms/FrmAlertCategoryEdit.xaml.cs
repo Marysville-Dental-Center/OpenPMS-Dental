@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -63,11 +64,23 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			string descriptionOld=_alertCategory.Description;
 			_alertCategory.Description=textDesc.Text;
 			List<AlertType> listAlertTypesSelected=listBoxAlertTypes.SelectedIndices
 				.OfType<int>()
 				.Select(x => (AlertType)_listAlertTypesShown[x])
 				.ToList();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: a type the window does not show stays
+				List<AlertType> listAlertTypesOld=_listAlertCategoryLinksOld.Select(x => x.AlertType).Distinct().ToList();
+				List<AlertType> listAlertTypes=listAlertTypesSelected.Union(listAlertTypesOld.Where(x => !_listAlertTypesShown.Contains(x))).ToList();
+				if(!SetupListsL.TrySave(() => AlertSaves.SaveCategory(_alertCategory,descriptionOld,listAlertTypes,listAlertTypesOld))) {
+					_alertCategory.Description=descriptionOld;
+					return;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.AlertCategoryLinks,InvalidType.AlertCategories);
+				IsDialogOK=true;
+				return;
+			}
 			List<AlertCategoryLink> listAlertCategoryLinksNew=_listAlertCategoryLinksOld.Select(x => x.Copy()).ToList();
 			listAlertCategoryLinksNew.RemoveAll(x => !listAlertTypesSelected.Contains(x.AlertType));//Remove unselected AlertTypes
 			for(int i=0;i<listAlertTypesSelected.Count;i++) {
@@ -83,6 +96,14 @@ namespace OpenPmsDental {
 
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure you would like to delete this?")) {
+				return;
+			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				if(!SetupListsL.TrySave(() => AlertSaves.DeleteCategory(_alertCategory.AlertCategoryNum))) {
+					return;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.AlertCategories,InvalidType.AlertCategoryLinks);
+				IsDialogOK=true;
 				return;
 			}
 			AlertCategoryLinks.DeleteForCategory(_alertCategory.AlertCategoryNum);

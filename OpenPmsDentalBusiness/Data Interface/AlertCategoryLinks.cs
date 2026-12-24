@@ -88,6 +88,7 @@ namespace OpenPmsDentalBusiness{
 				alertCategoryLink.AlertCategoryLinkNum=Meth.GetLong(MethodBase.GetCurrentMethod(),alertCategoryLink);
 				return alertCategoryLink.AlertCategoryLinkNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertCategoryLinks.Insert");//MA-ROUTE-TASKS
 			return Crud.AlertCategoryLinkCrud.Insert(alertCategoryLink);
 		}
 		#endregion
@@ -99,6 +100,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertCategoryLink);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertCategoryLinks.Update");//MA-ROUTE-TASKS
 			Crud.AlertCategoryLinkCrud.Update(alertCategoryLink);
 		}
 		#endregion
@@ -110,6 +112,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertCategoryLinkNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertCategoryLinks.Delete");//MA-ROUTE-TASKS
 			Crud.AlertCategoryLinkCrud.Delete(alertCategoryLinkNum);
 		}
 
@@ -118,6 +121,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertCategoryNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertCategoryLinks.DeleteForCategory");//MA-ROUTE-TASKS
 			if(alertCategoryNum==0) {
 				return;
 			}
@@ -135,6 +139,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listAlertCategoryLinksNew,listAlertCategoryLinksOld);
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertCategoryLinks.Sync");//MA-ROUTE-TASKS
 			return Crud.AlertCategoryLinkCrud.Sync(listAlertCategoryLinksNew,listAlertCategoryLinksOld);
 		}
 		#endregion

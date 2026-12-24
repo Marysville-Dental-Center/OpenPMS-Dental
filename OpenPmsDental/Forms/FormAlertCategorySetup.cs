@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDental.UI;
 using System.Linq;
 
@@ -118,6 +119,13 @@ namespace OpenPmsDental {
 		}
 
 		private void InsertCopyAlertCategory(AlertCategory alertCategory) {
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				if(SetupListsL.TrySave(() => AlertSaves.CopyCategory(alertCategory.AlertCategoryNum))) {
+					DataValid.SetInvalidNoSignal(InvalidType.AlertCategories,InvalidType.AlertCategoryLinks);
+				}
+				FillGrids();
+				return;
+			}
 			alertCategory.IsHQCategory=false;
 			alertCategory.Description+=Lan.g(this,"(Copy)");
 			//alertCategory.AlertCategoryNum reflects the original pre-copied PK. After Insert this will be a new PK for the new row.

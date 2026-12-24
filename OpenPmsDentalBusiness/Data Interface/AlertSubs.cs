@@ -44,6 +44,7 @@ namespace OpenPmsDentalBusiness{
 				alertSub.AlertSubNum=Meth.GetLong(MethodBase.GetCurrentMethod(),alertSub);
 				return alertSub.AlertSubNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertSubs.Insert");//MA-ROUTE-TASKS
 			return Crud.AlertSubCrud.Insert(alertSub);
 		}
 
@@ -53,6 +54,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertSub);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertSubs.Update");//MA-ROUTE-TASKS
 			Crud.AlertSubCrud.Update(alertSub);
 		}
 
@@ -62,6 +64,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertSubNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertSubs.Delete");//MA-ROUTE-TASKS
 			Crud.AlertSubCrud.Delete(alertSubNum);
 		}
 
@@ -71,6 +74,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listAlertSubsNew,listAlertSubsOld);
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertSubs.Sync");//MA-ROUTE-TASKS
 			return Crud.AlertSubCrud.Sync(listAlertSubsNew,listAlertSubsOld);
 		}
 

@@ -124,6 +124,7 @@ namespace OpenPmsDentalBusiness{
 				alertRead.AlertReadNum=Meth.GetLong(MethodBase.GetCurrentMethod(),alertRead);
 				return alertRead.AlertReadNum;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertReads.Insert");//MA-ROUTE-TASKS
 			return Crud.AlertReadCrud.Insert(alertRead);
 		}
 
@@ -133,6 +134,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertRead);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertReads.Update");//MA-ROUTE-TASKS
 			Crud.AlertReadCrud.Update(alertRead);
 		}
 
@@ -142,6 +144,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertReadNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertReads.Delete");//MA-ROUTE-TASKS
 			Crud.AlertReadCrud.Delete(alertReadNum);
 		}
 
@@ -151,6 +154,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),alertItemNum);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertReads.DeleteForAlertItem");//MA-ROUTE-TASKS
 			string command="DELETE FROM alertread "
 				+"WHERE AlertItemNum = "+POut.Long(alertItemNum);
 			Db.NonQ(command);
@@ -165,6 +169,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listAlertItemNums);
 				return;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertReads.DeleteForAlertItems");//MA-ROUTE-TASKS
 			string command="DELETE FROM alertread "
 				+"WHERE AlertItemNum IN ("+string.Join(",",listAlertItemNums.Select(x => POut.Long(x)))+")";
 			Db.NonQ(command);
@@ -176,6 +181,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listAlertReadsNew,listAlertReadsOld);
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("AlertReads.Sync");//MA-ROUTE-TASKS
 			return Crud.AlertReadCrud.Sync(listAlertReadsNew,listAlertReadsOld);
 		}
 	}

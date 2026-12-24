@@ -10566,6 +10566,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.TasksArea.AlertSaves.IsCheckRouted(dbmMode)) {//MA-ROUTE-TASKS: through runTasksMaintenanceCheck
+				return Api.TasksArea.AlertSaves.RunCheck(nameof(SignalInFuture),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -10591,6 +10594,9 @@ namespace OpenPmsDentalBusiness {
 		public static string SigMessageInFuture(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.TasksArea.AlertSaves.IsCheckRouted(dbmMode)) {//MA-ROUTE-TASKS: through runTasksMaintenanceCheck
+				return Api.TasksArea.AlertSaves.RunCheck(nameof(SigMessageInFuture),verbose);
 			}
 			string log="";
 			string command;
@@ -10762,6 +10768,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.TasksArea.AlertSaves.IsCheckRouted(dbmMode)) {//MA-ROUTE-TASKS: through runTasksMaintenanceCheck
+				return Api.TasksArea.AlertSaves.RunCheck(nameof(TaskListsAbandonedRepeating),verbose);
+			}
 			string log="";
 			string command="SELECT TaskListNum FROM tasklist";
 			List<string> listTaskListNumsAll=Db.GetListLong(command).Select(x=>POut.Long(x)).ToList();
@@ -10799,6 +10808,9 @@ namespace OpenPmsDentalBusiness {
 		public static string TaskListsWithCircularParentChild(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.TasksArea.AlertSaves.IsCheckRouted(dbmMode)) {//MA-ROUTE-TASKS: through runTasksMaintenanceCheck
+				return Api.TasksArea.AlertSaves.RunCheck(nameof(TaskListsWithCircularParentChild),verbose);
 			}
 			//In order to figure out a cyclical chain of task lists we need to:
 			//1. Get all TaskLists
@@ -10854,6 +10866,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.TasksArea.AlertSaves.IsCheckRouted(dbmMode)) {//MA-ROUTE-TASKS: through runTasksMaintenanceCheck
+				return Api.TasksArea.AlertSaves.RunCheck(nameof(TasksCompletedWithInvalidFinishDateTime),verbose);
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
@@ -10894,6 +10909,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.TasksArea.AlertSaves.IsCheckRouted(dbmMode)) {//MA-ROUTE-TASKS: through runTasksMaintenanceCheck
+				return Api.TasksArea.AlertSaves.RunCheck(nameof(TaskSubscriptionsInvalid),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -10921,6 +10939,9 @@ namespace OpenPmsDentalBusiness {
 		public static string TaskUnreadsWithoutTasksAttached(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.TasksArea.AlertSaves.IsCheckRouted(dbmMode)) {//MA-ROUTE-TASKS: through runTasksMaintenanceCheck
+				return Api.TasksArea.AlertSaves.RunCheck(nameof(TaskUnreadsWithoutTasksAttached),verbose);
 			}
 			string log="";
 			string command;

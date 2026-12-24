@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using System.Linq;
 using System.Collections.Generic;
 using System.DirectoryServices;
@@ -584,7 +585,16 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 				}
 			}
 			isUserOdPrefCacheInvalid|=SaveLogOffPreferences();
-			AlertSubs.Sync(_listAlertSubsUserTypesNew,_listAlertSubsUserTypesOld);
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: after the user's own rows, and only when they change
+				bool isChanged=_listAlertSubsUserTypesNew.Count!=_listAlertSubsUserTypesOld.Count || _listAlertSubsUserTypesNew.Exists(x => x.AlertSubNum==0);
+				if(isChanged) {
+					SetupListsL.TrySave(() => AlertSaves.ReplaceSubs(UserodCur.UserNum,listAlertCatagoryNumsUser,listClinicNums,
+						_listAlertSubsUserTypesOld.Select(x => x.AlertSubNum).ToList()));//refused: said, and the rest of the user is saved
+				}
+			}
+			else {
+				AlertSubs.Sync(_listAlertSubsUserTypesNew,_listAlertSubsUserTypesOld);
+			}
 			isUserOdPrefCacheInvalid|=UserOdPrefs.Sync(_listUserOdPrefsDoseSpotNew,_listUserOdPrefsDoseSpotOld);
 			if(isUserOdPrefCacheInvalid) {
 				DataValid.SetInvalid(InvalidType.UserOdPrefs);

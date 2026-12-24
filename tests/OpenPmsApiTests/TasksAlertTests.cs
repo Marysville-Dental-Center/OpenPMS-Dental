@@ -1,0 +1,214 @@
+// MA-ROUTE-TASKS (docs/specs/api-tasks-commlog.md, section 11): alerts, their categories and subscriptions, staff messages and the maintenance checks through the OpenPMS
+// API; an alert never stops the work that raises it; the writers no save uses stop. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.TasksArea;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class TasksAlertTests {
+		private TasksKit _kit=null!;
+		private readonly IReadOnlyList<TimeSpan> _arrayTimesWere=AlertSaves.ArrayTimesRaiseAgain;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new TasksKit();
+			_kit.Api.Serve(ApiOperations.CreateAlertItem,call => new JsonObject { ["AlertItemNum"]=_kit.Api.NextKey(),["Type"]=call.Body["Type"]!.DeepClone() });
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			AlertSaves.ArrayTimesRaiseAgain=_arrayTimesWere;
+			_kit.Dispose();
+		}
+
+		private static B.AlertItem NewAlert() {
+			return new B.AlertItem { ClinicNum=-1,Description="Procedure Note Changed for PatNum: 5",Type=B.AlertType.SignatureCleared,Severity=B.SeverityType.Low,
+				Actions=B.ActionType.MarkAsRead|B.ActionType.Delete,UserNum=8 };
+		}
+
+		#region Alerts
+		[TestMethod]
+		public void AnAlert_IsRaisedWithEveryField() {
+			B.AlertItem alertItem=NewAlert();
+			Assert.AreEqual(901,B.AlertItems.Insert(alertItem));
+			_kit.AssertBody("{'ClinicNum':-1,'Description':'Procedure Note Changed for PatNum: 5','Type':'SignatureCleared','Severity':'Low','Actions':['MarkAsRead','Delete'],"
+				+"'FormToOpen':'None','ItemValue':'','UserNum':8}");
+		}
+
+		[TestMethod]
+		public void AnAlertTheApiRefuses_StopsNothing_AndOneWithoutAnAnswerIsRaisedOnceLater() {
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"validation_failed","No");
+			Assert.AreEqual(0,B.AlertItems.Insert(NewAlert()));
+			Assert.IsFalse(_kit.ListLog.Exists(x => x.Contains("PatNum")));
+			_kit.TakeRequests();
+			AlertSaves.ArrayTimesRaiseAgain=new[] { TimeSpan.FromMilliseconds(1),TimeSpan.FromMilliseconds(1) };
+			_kit.Api.CountAnswersToLose=2;
+			B.AlertItem alertItem=NewAlert();
+			B.AlertItems.Insert(alertItem);
+			Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => alertItem.AlertItemNum!=0,TimeSpan.FromSeconds(20)));
+			Assert.AreEqual(901,alertItem.AlertItemNum,"carried out once");
+		}
+
+		[TestMethod]
+		public void AlertsReadAndDeleted_AreOneCall() {
+			_kit.Api.Serve(ApiOperations.MarkAlertItemsRead,call => null);
+			_kit.Api.Serve(ApiOperations.DeleteAlertItems,call => null);
+			AlertSaves.MarkRead(new List<long> { 5,6,5 });
+			_kit.AssertBody("{'AlertItemNums':[5,6]}");
+			B.AlertItems.Delete(new List<long> { 5,6 });
+			_kit.AssertRequests("POST /alertitems/MarkRead","POST /alertitems/DeleteMany");
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"not_deletable","No");
+			Assert.ThrowsExactly<ApiException>(() => B.AlertItems.Delete(new List<long> { 5 }));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"not_deletable","No");
+			AlertSaves.DeleteBeside(new List<long> { 5 });//an appointment's save goes on
+		}
+		#endregion Alerts
+
+		#region Categories, subscriptions
+		[TestMethod]
+		public void ACategory_IsSavedWithTheTypesItWasShownWith() {
+			void StoreCategory(string description) {
+				_kit.Api.Documents["/alertcategories/5"]=new JsonObject { ["AlertCategoryNum"]=5,["Description"]=description,["InternalName"]="",["IsHQCategory"]=false };
+			}
+			StoreCategory("Clinical");
+			_kit.Api.Serve(ApiOperations.SaveAlertCategory,call => _kit.Api.Documents["/alertcategories/5"].DeepClone(),call => "/alertcategories/5");
+			_kit.Api.Serve(ApiOperations.CopyAlertCategory,call => _kit.Api.Documents["/alertcategories/5"].DeepClone());
+			_kit.Api.Serve(ApiOperations.DeleteAlertCategory,call => null,call => "/alertcategories/5");
+			B.AlertCategory alertCategory=new B.AlertCategory { AlertCategoryNum=5,Description="Clinical notes" };
+			AlertSaves.SaveCategory(alertCategory,"Clinical",new List<B.AlertType> { B.AlertType.SignatureCleared },new List<B.AlertType> { B.AlertType.Generic });
+			_kit.AssertBody("{'Description':'Clinical notes','AlertTypes':['SignatureCleared'],'ShownAlertTypes':['Generic']}");
+			_kit.TakeRequests();
+			AlertSaves.CopyCategory(5);
+			AlertSaves.DeleteCategory(5);
+			_kit.AssertRequests("POST /alertcategories/5/Copy","GET /alertcategories/5","DELETE /alertcategories/5");
+			StoreCategory("Theirs");
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => AlertSaves.SaveCategory(alertCategory,"Clinical",new List<B.AlertType>(),new List<B.AlertType>()));
+			_kit.AssertRequests("GET /alertcategories/5");
+		}
+
+		[TestMethod]
+		public void AUsersSubscriptions_AreReplaced_AndARefusalNeverUndoesANewUser() {
+			_kit.Api.Serve(ApiOperations.ReplaceAlertSubs,call => new JsonObject { ["Items"]=new JsonArray(),["Next"]=null,["ServerDateTime"]="2026-03-04T09:30:00-05:00" });
+			AlertSaves.ReplaceSubs(9,new List<long> { 5,6,5 },new List<long> { -1 },new List<long> { 71 });
+			JsonObject body=_kit.GetBody();
+			CollectionAssert.AreEqual(new long[] { 5,6 },body["AlertCategoryNums"]!.AsArray().Select(x => (long)x!).ToArray());
+			CollectionAssert.AreEqual(new long[] { 71 },body["AlertSubNums"]!.AsArray().Select(x => (long)x!).ToArray());
+			Assert.IsNull(body["ClinicNums"],"a practice without clinics");
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"changed","No");
+			AlertSaves.CopySubs(9,new List<B.AlertSub> { new B.AlertSub(9,0,5) });
+			_kit.TakeRequests();
+			AlertSaves.CopySubs(9,new List<B.AlertSub>());
+			_kit.AssertRequests();
+		}
+		#endregion Categories, subscriptions
+
+		#region Staff messages, maintenance
+		[TestMethod]
+		public void StaffMessages_AreSentAndAcknowledged() {
+			_kit.Api.Serve(ApiOperations.CreateSigMessage,call => new JsonObject { ["SigMessageNum"]=_kit.Api.NextKey(),["MessageDateTime"]="2026-03-04T09:30:00-05:00" });
+			_kit.Api.Serve(ApiOperations.AckSigMessages,call => new JsonObject { ["Items"]=new JsonArray(call.Body["SigMessageNums"]!.AsArray().Select(x => (JsonNode)new JsonObject {
+				["SigMessageNum"]=(long)x!,["AckDateTime"]="2026-03-04T09:31:00-05:00" }).ToArray()),["Next"]=null,["ServerDateTime"]="2026-03-04T09:31:00-05:00" });
+			_kit.Api.Serve(ApiOperations.AckSigMessageButton,call => new JsonObject { ["Items"]=new JsonArray(),["Next"]=null,["ServerDateTime"]="2026-03-04T09:31:00-05:00" });
+			B.SigMessage sigMessage=new B.SigMessage { SigText="Room 2 is ready",ToUser="Doctor",FromUser="Desk",SigElementDefNumUser=3 };
+			Assert.AreEqual(901,B.SigMessages.Insert(sigMessage));
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("Room 2 is ready",(string?)body["SigText"]);
+			Assert.AreEqual("Doctor",(string?)body["ToUser"]);
+			Assert.AreEqual("Desk",(string?)body["FromUser"]);
+			Assert.AreEqual(3,(long)body["SigElementDefNumUser"]!);
+			Assert.AreEqual(2026,sigMessage.MessageDateTime.Year);
+			B.SigMessages.AckSigMessage(sigMessage);
+			_kit.AssertBody("{'SigMessageNums':[901]}");
+			Assert.AreEqual(2026,sigMessage.AckDateTime.Year);
+			B.SigMessages.AckButton(4,new DateTime(2026,3,4,9,32,0));
+			Assert.AreEqual(3,(int)_kit.GetBody()["ButtonIndex"]!,"the API counts the lit buttons from 0, the program its rows from 1");
+		}
+
+		[TestMethod]
+		public void TheMaintenanceChecks_FixThroughTheApi_AndSayARefusal() {
+			_kit.Api.Serve(ApiOperations.RunTasksMaintenanceCheck,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Log"]="Fixed: 2\r\n",["Mode"]="Fix",["NumberFound"]=2 });
+			foreach((string name,Func<bool,B.DbmMode,string> func) in new (string,Func<bool,B.DbmMode,string>)[] {
+				("SignalInFuture",B.DatabaseMaintenances.SignalInFuture),("SigMessageInFuture",B.DatabaseMaintenances.SigMessageInFuture),
+				("TaskListsAbandonedRepeating",B.DatabaseMaintenances.TaskListsAbandonedRepeating),("TaskListsWithCircularParentChild",B.DatabaseMaintenances.TaskListsWithCircularParentChild),
+				("TasksCompletedWithInvalidFinishDateTime",B.DatabaseMaintenances.TasksCompletedWithInvalidFinishDateTime),
+				("TaskSubscriptionsInvalid",B.DatabaseMaintenances.TaskSubscriptionsInvalid),("TaskUnreadsWithoutTasksAttached",B.DatabaseMaintenances.TaskUnreadsWithoutTasksAttached) }) {
+				Assert.AreEqual("Fixed: 2\r\n",func(true,B.DbmMode.Fix),name);
+				Assert.AreEqual(name,(string?)_kit.GetBody()["Check"]);
+				Assert.AreEqual("Fix",(string?)_kit.GetBody()["Mode"]);
+			}
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","No");
+			StringAssert.StartsWith(B.DatabaseMaintenances.SignalInFuture(false,B.DbmMode.Fix),"SignalInFuture: not fixed:");
+		}
+		#endregion Staff messages, maintenance
+
+		#region The whole area
+		///<summary>Every operation a save of the area can call, so that a server without one is not used.</summary>
+		[TestMethod]
+		public void TheServerMustListEveryOperationTheAreaCalls() {
+			string folder=System.IO.Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDentalBusiness","Api","Tasks");
+			List<string> listNames=System.IO.Directory.GetFiles(folder,"*.cs").Where(x => !x.EndsWith("TaskOperations.cs",StringComparison.Ordinal))
+				.SelectMany(x => Regex.Matches(System.IO.File.ReadAllText(x),@"ApiOperations\.(\w+)").Select(y => y.Groups[1].Value)).Distinct().ToList();
+			Assert.IsTrue(listNames.Count>30);
+			foreach(string name in listNames) {
+				CollectionAssert.Contains(TaskOperations.OperationIds.ToList(),char.ToLowerInvariant(name[0])+name.Substring(1));
+			}
+		}
+
+		///<summary>Each would write the database beside the API: it stops and names itself.</summary>
+		[TestMethod]
+		public void AWriterNoSaveUses_Stops() {
+			B.Task task=new B.Task { TaskNum=31,Descript="Example" };
+			foreach((string name,Action action) in new (string,Action)[] {
+				("Tasks.Insert",() => B.Tasks.Insert(task)),
+				("Tasks.Update",() => B.Tasks.Update(task)),
+				("Tasks.Update",() => B.Tasks.Update(task,task.Copy())),
+				("Tasks.Delete",() => B.Tasks.Delete(31)),
+				("AlertItems.Update",() => B.AlertItems.Update(new B.AlertItem())),
+				("AlertItems.Sync",() => B.AlertItems.Sync(new List<B.AlertItem>(),new List<B.AlertItem>())),
+				("AlertReads.Insert",() => B.AlertReads.Insert(new B.AlertRead(1,2))),
+				("AlertSubs.Sync",() => B.AlertSubs.Sync(new List<B.AlertSub>(),new List<B.AlertSub>())),
+				("AlertCategories.Update",() => B.AlertCategories.Update(new B.AlertCategory())),
+				("AlertCategoryLinks.DeleteForCategory",() => B.AlertCategoryLinks.DeleteForCategory(1)),
+				("SigMessages.Update",() => B.SigMessages.Update(new B.SigMessage())),
+			}) {
+				InvalidOperationException ex=Assert.ThrowsExactly<InvalidOperationException>(action,name);
+				StringAssert.StartsWith(ex.Message,name+" ");
+			}
+			_kit.AssertRequests();
+		}
+
+		///<summary>Every public writer of the area's tables is routed or stops: a method of these classes that runs a write without asking first is a new way past the API.</summary>
+		[TestMethod]
+		public void EveryWriterOfTheAreasTables_AsksWhetherTheAreaIsRouted() {
+			string folder=System.IO.Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDentalBusiness","Data Interface");
+			int countWriters=0;
+			foreach(string name in new[] { "Commlogs","Tasks","TaskNotes","TaskLists","TaskAttachments","TaskSubscriptions","TaskUnreads","TaskHists","TaskAncestors","AlertItems","AlertReads",
+				"AlertSubs","AlertCategories","AlertCategoryLinks","SigMessages" })
+			{
+				string text=System.IO.File.ReadAllText(System.IO.Path.Combine(folder,name+".cs")).Replace("\r\n","\n");
+				text=Regex.Replace(text,@"/\*.*?\*/","",RegexOptions.Singleline);
+				foreach(string method in Regex.Split(text,@"\n(?=\t\t(?:public|private|internal) static )").Skip(1)) {
+					if(method.TrimStart().StartsWith("private",StringComparison.Ordinal)) {//its public callers ask
+						continue;
+					}
+					if(!Regex.IsMatch(method,@"Crud\.\w+Crud\.(Insert|InsertMany|Update|Delete|DeleteMany|Sync)\(|Db\.NonQ")) {
+						continue;
+					}
+					countWriters++;
+					Assert.IsTrue(Regex.IsMatch(method,@"TaskCalls\.(IsRouted|IsOn|CheckDirect)\("),name+": "+method.Split('\n')[0].Trim());
+				}
+			}
+			Assert.IsTrue(countWriters>40,countWriters.ToString());
+		}
+		#endregion The whole area
+	}
+}

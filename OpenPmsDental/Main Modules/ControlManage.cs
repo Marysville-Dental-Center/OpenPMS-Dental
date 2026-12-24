@@ -11,6 +11,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalStorage;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental{
 
@@ -472,6 +473,10 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select at least one item first.");
 				return;
 			}
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				Routed_AckMessages();
+				return;
+			}
 			SigMessage sigMessage;
 			for(int i=gridMessages.SelectedIndices.Length-1;i>=0;i--) {//go backwards so that we can remove rows without problems.
 				sigMessage=(SigMessage)gridMessages.ListGridRows[gridMessages.SelectedIndices[i]].Tag;
@@ -513,14 +518,16 @@ namespace OpenPmsDental{
 			if(listBoxExtras.SelectedIndex!=-1) {
 				sigMessage.SigElementDefNumExtra=_sigElementDefArrayExtras[listBoxExtras.SelectedIndex].SigElementDefNum;
 			}
-			SigMessages.Insert(sigMessage);
+			if(!TrySendMessage(sigMessage)) {
+				return;
+			}
 			textMessage.Text="";
 			listBoxFrom.SelectedIndex=-1;
 			listBoxTo.SelectedIndex=-1;
 			listBoxExtras.SelectedIndex=-1;
 			listBoxMessages.SelectedIndex=-1;
 			ShowSendingLabel();
-			Signalods.SetInvalid(InvalidType.SigMessages,KeyType.SigMessage,sigMessage.SigMessageNum);
+			SignalMessage(sigMessage);
 		}
 
 		private void checkIncludeAck_Click(object sender,EventArgs e) {
@@ -561,7 +568,9 @@ namespace OpenPmsDental{
 			sigMessage.SigElementDefNumMsg=_sigElementDefArrayMessages[listBoxMessages.SelectedIndex].SigElementDefNum;
 			//need to do this all as a transaction, so need to do a writelock on the signal table first.
 			//alternatively, we could just make sure not to retrieve any signals that were less the 300ms old.
-			SigMessages.Insert(sigMessage);
+			if(!TrySendMessage(sigMessage)) {
+				return;
+			}
 			//reset the controls
 			textMessage.Text="";
 			listBoxFrom.SelectedIndex=-1;
@@ -569,7 +578,40 @@ namespace OpenPmsDental{
 			listBoxExtras.SelectedIndex=-1;
 			listBoxMessages.SelectedIndex=-1;
 			ShowSendingLabel();
-			Signalods.SetInvalid(InvalidType.SigMessages,KeyType.SigMessage,sigMessage.SigMessageNum);
+			SignalMessage(sigMessage);
+		}
+
+		///<summary>False when the OpenPMS API did not take it, which was said; what was typed stays.</summary>
+		private bool TrySendMessage(SigMessage sigMessage) {
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				return SetupListsL.TrySave(() => SigMessages.Insert(sigMessage));
+			}
+			SigMessages.Insert(sigMessage);
+			return true;
+		}
+
+		private void SignalMessage(SigMessage sigMessage) {
+			if(!TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the API wrote it with the message
+				Signalods.SetInvalid(InvalidType.SigMessages,KeyType.SigMessage,sigMessage.SigMessageNum);
+			}
+		}
+
+		///<summary>MA-ROUTE-TASKS: the selected messages in one call; the grid shows it until the signal comes.</summary>
+		private void Routed_AckMessages() {
+			List<int> listIndices=gridMessages.SelectedIndices.Where(x => ((SigMessage)gridMessages.ListGridRows[x].Tag).AckDateTime.Year<=1880).OrderByDescending(x => x).ToList();
+			List<SigMessage> listSigMessages=listIndices.Select(x => (SigMessage)gridMessages.ListGridRows[x].Tag).ToList();
+			if(listSigMessages.Count>0) {
+				if(!SetupListsL.TrySave(() => AlertSaves.Ack(listSigMessages))) {
+					return;
+				}
+				if(checkIncludeAck.Checked) {
+					listIndices.ForEach(x => gridMessages.ListGridRows[x].Cells[3].Text=((SigMessage)gridMessages.ListGridRows[x].Tag).MessageDateTime.ToShortTimeString());
+				}
+				else {
+					listIndices.ForEach(x => gridMessages.ListGridRows.RemoveAt(x));
+				}
+			}
+			gridMessages.SetAll(false);
 		}
 
 		private void textDays_TextChanged(object sender,EventArgs e) {

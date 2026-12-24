@@ -1198,7 +1198,12 @@ namespace OpenPmsDentalBusiness {
 			#region Alerts
 			List<AlertSub> listAlertSubsUsers=AlertSubs.GetAllForUser(userod.UserNum);
 			listAlertSubsUsers.ForEach(x => x.UserNum=userodCopy.UserNum);
-			AlertSubs.Sync(listAlertSubsUsers,new List<AlertSub>());
+			if(Api.TasksArea.TaskCalls.IsOn() && !isForCemt) {//MA-ROUTE-TASKS: after the user's own rows
+				Api.TasksArea.AlertSaves.CopySubs(userodCopy.UserNum,listAlertSubsUsers);
+			}
+			else {
+				AlertSubs.Sync(listAlertSubsUsers,new List<AlertSub>());
+			}
 			#endregion
 			return userodCopy;
 		}
