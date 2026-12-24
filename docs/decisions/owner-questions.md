@@ -3821,4 +3821,6 @@ Asked as cards while the areas move to the OpenPMS API; for the program and the 
   payments, asked once more and logged.
 - **The code of a saved card in the notes of older payments**: the update removes it and leaves the rest of the note: "Yes, remove it (Recommended)".
 - **Whole card numbers typed into older notes** ("should full card numbers in old notes be hidden too?"): "yes". Only the last four digits stay, by the rule for new notes; the rest of the note is not changed.
+- **Card numbers typed elsewhere**, asked as a card: commlogs, tasks, appointment notes and the family's financial note hide them at saving, by the rule of payment notes: "Yes, in all four (Recommended)". Clinical notes and text messages stay as
+  written. Old notes there are counted first, and the owner is asked again.
 - **The windows for 16-bit X-rays** (single images saved with 16 bits, older originals added to the charts): "Approve (Recommended)".
