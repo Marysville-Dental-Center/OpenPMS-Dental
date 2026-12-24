@@ -3816,4 +3816,9 @@ Asked as cards while the areas move to the OpenPMS API; for the program and the 
 - **The four choices of that design**, asked as cards the same day: the box Show Site is turned on once for practices that use public health and sites, so that nobody loses the site in the title bar: "Yes, tick it for them (Recommended)"; the text
   that confirms an opt-out goes "By itself (Recommended)", without a question to staff; patients can sign a payment plan themselves: "Yes, later (Recommended)", after the ledger is on the API and with a design of its own, and the box is hidden
   until then; where: "Tablet and at home (Recommended)".
+- **Card transactions** ([design](../specs/card-transactions-window.md)), asked as cards: Patient Portal Transactions becomes one window, Card Transactions, for every card run, declined ones and those nobody is sure about included: "Yes, one
+  window (Recommended)"; recurring charges that nobody is sure about are there too: "Yes, in both places (Recommended)"; is one person's word enough for "It was not charged": "Yes, one person (Recommended)", with the right to create
+  payments, asked once more and logged.
+- **The code of a saved card in the notes of older payments**: the update removes it and leaves the rest of the note: "Yes, remove it (Recommended)".
+- **Whole card numbers typed into older notes** ("should full card numbers in old notes be hidden too?"): "yes". Only the last four digits stay, by the rule for new notes; the rest of the note is not changed.
 - **The windows for 16-bit X-rays** (single images saved with 16 bits, older originals added to the charts): "Approve (Recommended)".

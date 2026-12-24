@@ -1,6 +1,6 @@
 # Card Transactions: one window for every card tried, and for settling one that nobody knows
 
-Status (2026-12-24): design, not built; waits for the owner's answers (last section). Part of [the ledger's move to the OpenPMS API](api-ledger.md#72-windows) ([port note](../port-notes/MA-ROUTE-LEDGER.md)): the API keeps a list of
+Status (2026-12-24): design, not built; the owner's choices are answered (last section). Part of [the ledger's move to the OpenPMS API](api-ledger.md#72-windows) ([port note](../port-notes/MA-ROUTE-LEDGER.md)): the API keeps a list of
 every card transaction, and the program's calls for it exist (`CardTransactionCalls.List` and `Settle`).
 
 **The jobs.** Staff ask "did this card go through?" and see the declined ones. And when an answer got lost, one person looks at the card company's site and tells the program what happened.
@@ -157,6 +157,8 @@ Settle window, the alert's target (`AlertOpenKind`), sending at sign-in and ever
 for good shown and not sent again, another database's file left alone, the area off. A how-to guide, and a gallery at 100% and 150%.
 
 ## For the owner
+
+Answered on 2026-12-24, each as recommended: 1 "Yes, one window" (its name, 2, was in the question: Card Transactions), 3 "Yes, in both places", 4 "Yes, one person". 5 follows the recommendation.
 
 1. **One window for all card transactions?** Patient Portal Transactions becomes Card Transactions, with the cards run at the desk, the declined ones, and those nobody knows. *Recommended: yes.* The other way is a second window beside it.
 2. **Which name?** *Recommended: Card Transactions.*
