@@ -70,7 +70,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			try{
-				Accounts.Delete(_account);
+				if(!SetupListsL.TrySave(() => Accounts.Delete(_account))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
@@ -109,10 +111,14 @@ namespace OpenPmsDental {
 			_account.Inactive=checkInactive.Checked.Value;
 			_account.AccountColor=ColorOD.FromWpf(panelColor.ColorBack);
 			if(IsNew){
-				Accounts.Insert(_account);
+				if(!SetupListsL.TrySave(() => Accounts.Insert(_account))) {
+					return;
+				}
 			}
 			else{
-				Accounts.Update(_account,_accountOld);
+				if(!SetupListsL.TrySave(() => Accounts.Update(_account,_accountOld),_account,_accountOld)) {
+					return;
+				}
 			}
 			IsDialogOK=true;
 		}

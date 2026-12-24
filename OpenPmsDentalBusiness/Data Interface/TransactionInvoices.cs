@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -32,6 +33,7 @@ namespace OpenPmsDentalBusiness{
 				transactionInvoice.TransactionInvoiceNum=Meth.GetLong(MethodBase.GetCurrentMethod(),transactionInvoice);
 				return transactionInvoice.TransactionInvoiceNum;
 			}
+			AccountingCalls.CheckDirect("TransactionInvoices.Insert");//routed, the document is saved with the transaction
 			return Crud.TransactionInvoiceCrud.Insert(transactionInvoice);
 		}
 
@@ -41,6 +43,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),transactionInvoiceNum);
 				return;
 			}
+			AccountingCalls.CheckDirect("TransactionInvoices.Delete");//the same
 			Crud.TransactionInvoiceCrud.Delete(transactionInvoiceNum);
 		}
 		/*

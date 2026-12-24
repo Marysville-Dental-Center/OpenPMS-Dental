@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows.Media;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -198,6 +199,7 @@ namespace OpenPmsDentalBusiness{
 			if(journalEntry.DebitAmt<0 || journalEntry.CreditAmt<0){
 				throw new ApplicationException(Lans.g("JournalEntries","Error. Credit and debit must both be positive."));
 			}
+			//MA-ROUTE-ACCT: Accounting itself saves with AccountingSaves. Still direct for the transactions of deposits and payments, until their area is routed.
 			return Crud.JournalEntryCrud.Insert(journalEntry);
 		}
 
@@ -211,6 +213,7 @@ namespace OpenPmsDentalBusiness{
 			if(journalEntry.DebitAmt<0 || journalEntry.CreditAmt<0) {
 				throw new ApplicationException(Lans.g("JournalEntries","Error. Credit and debit must both be positive."));
 			}
+			//MA-ROUTE-ACCT: Accounting itself saves with AccountingSaves. Still direct for the transactions of deposits and payments, until their area is routed.
 			Crud.JournalEntryCrud.Update(journalEntry);
 		}
 
@@ -233,6 +236,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Used in FormTransactionEdit to synch database with changes user made to the journalEntry list for a transaction.  Must supply an old list for comparison.  Only the differences are saved.  Surround with try/catch, because it will thrown an exception if any entries are negative.</summary>
 		public static void UpdateList(List<JournalEntry> listJournalEntriesOld,List<JournalEntry> listJournalEntriesNew) {
 			Meth.NoCheckMiddleTierRole();
+			AccountingCalls.CheckDirect("JournalEntries.UpdateList");//routed, AccountingSaves.SaveTransaction
 			for(int i=0;i<listJournalEntriesNew.Count;i++){
 				if(listJournalEntriesNew[i].DebitAmt<0 || listJournalEntriesNew[i].CreditAmt<0){
 					throw new ApplicationException(Lans.g("JournalEntries","Error. Credit and debit must both be positive."));
@@ -310,6 +314,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listJournalEntries,reconcileNum);
 				return;
 			}
+			AccountingCalls.CheckDirect("JournalEntries.SaveList");//routed, AccountingSaves.SaveReconcile
 			string command="UPDATE journalentry SET ReconcileNum=0 WHERE";
 			string str="";
 			for(int i=0;i<listJournalEntries.Count;i++){

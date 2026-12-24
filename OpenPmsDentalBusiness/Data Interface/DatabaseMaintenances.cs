@@ -19,6 +19,7 @@ using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.FileIO;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDentalBusiness {
 	public partial class DatabaseMaintenances {
@@ -6283,6 +6284,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(AccountingMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-ACCT: through runAccountingMaintenanceCheck
+				return AccountingMaintenance.Run(nameof(JournalEntryInvalidAccountNum),verbose);
+			}
 			string command="SELECT COUNT(*) FROM journalentry WHERE AccountNum NOT IN(SELECT AccountNum FROM account)";
 			int numFound=PIn.Int(Db.GetCount(command));
 			string log="";
@@ -6323,6 +6327,9 @@ namespace OpenPmsDentalBusiness {
 		public static string JournalEntryInvalidTransactionNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(AccountingMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-ACCT: through runAccountingMaintenanceCheck
+				return AccountingMaintenance.Run(nameof(JournalEntryInvalidTransactionNum),verbose);
 			}
 			string command="SELECT COUNT(*) FROM journalentry WHERE TransactionNum NOT IN(SELECT TransactionNum FROM transaction)";
 			int numFound=PIn.Int(Db.GetCount(command));

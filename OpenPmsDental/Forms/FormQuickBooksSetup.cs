@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDental.Bridges;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDental {
 	public partial class FormQuickBooksSetup:FormODBase {
@@ -209,6 +210,17 @@ namespace OpenPmsDental {
 			if(!AccountingAccess.IsEditAllowed()) {
 				return;
 			}
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: one save
+				OpenPmsDentalBusiness.Api.QuickBooksSetup quickBooksSetup=new OpenPmsDentalBusiness.Api.QuickBooksSetup { CompanyFile=textCompanyFileQB.Text,
+					DepositAccounts=GetTexts(listBoxDepositAccountsQB),IncomeAccounts=GetTexts(listBoxIncomeAccountsQB),ClassRefsEnabled=checkQuickBooksClassRefsEnabled.Checked,
+					ClassRefs=GetTexts(listBoxClassRefsQB) };
+				if(!SetupListsL.TrySave(() => AccountingSaves.SaveQuickBooks(this,quickBooksSetup))) {
+					return;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.Prefs);
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			string depStr="";
 			for(int i=0;i<listBoxDepositAccountsQB.Items.Count;i++) {
 				if(i>0) {
@@ -238,6 +250,14 @@ namespace OpenPmsDental {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			DialogResult=DialogResult.OK;
+		}
+
+		private static List<string> GetTexts(OpenPmsDental.UI.ListBox listBox) {
+			List<string> listTexts=new List<string>();
+			for(int i=0;i<listBox.Items.Count;i++) {
+				listTexts.Add(listBox.Items.GetTextShowingAt(i));
+			}
+			return listTexts;
 		}
 
 	}

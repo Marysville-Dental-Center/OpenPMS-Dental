@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -38,6 +39,14 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(!textVDate.IsValid()) {
 				MsgBox.Show(this,"Please fix error first.");
+				return;
+			}
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: with its line in the log
+				if(!SetupListsL.TrySave(() => AccountingSaves.SetLockDate(PIn.Date(textVDate.Text)))) {
+					return;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.Prefs);
+				IsDialogOK=true;
 				return;
 			}
 			if(Prefs.UpdateString(PrefName.AccountingLockDate,POut.Date(PIn.Date(textVDate.Text),false))){

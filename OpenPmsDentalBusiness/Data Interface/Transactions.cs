@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -57,6 +58,7 @@ namespace OpenPmsDentalBusiness{
 				transaction.TransactionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),transaction);
 				return transaction.TransactionNum;
 			}
+			//MA-ROUTE-ACCT: Accounting itself saves with AccountingSaves. Still direct for the transactions of deposits and payments, until their area is routed.
 			return Crud.TransactionCrud.Insert(transaction);
 		}
 
@@ -68,6 +70,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),transaction);
 				return;
 			}
+			AccountingCalls.CheckDirect("Transactions.Update");//routed, AccountingSaves.SaveTransaction
 			Crud.TransactionCrud.Update(transaction);
 		}
 
@@ -77,6 +80,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),transactionNum,transactionInvoiceNum);
 				return;
 			}
+			AccountingCalls.CheckDirect("Transactions.UpdateInvoiceNum");//routed, the document is saved with the transaction
 			string command="UPDATE transaction SET TransactionInvoiceNum="+POut.Long(transactionInvoiceNum)
 				+" WHERE TransactionNum="+POut.Long(transactionNum);
 			Db.NonQ(command);
@@ -88,6 +92,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),transaction);
 				return;
 			}
+			//MA-ROUTE-ACCT: Accounting itself saves with AccountingSaves. Still direct for the transactions of deposits and payments, until their area is routed.
 			ValidateAccountingLock(transaction.TransactionNum);
 			if(IsTransactionLocked(transaction.TransactionNum)) {
 				throw new ApplicationException(Lans.g("Transactions","Not allowed to delete transactions because it is attached to a reconcile that is locked."));

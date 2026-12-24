@@ -70,6 +70,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-ACCT: suppliers, supplies with their settings, lots, stock ledger and counts, supply orders, needed supplies and the default materials of a code
 		///(docs/specs/api-accounting-time-supplies.md, saves in Api/SuppliesArea). Not in AreasInThisBuild: switched on with procedures or before them.</summary>
 		Supplies,
+		///<summary>MA-ROUTE-ACCT: the chart of accounts, transactions with their entries and documents, reconciles, the accounting setup and the lock date
+		///(docs/specs/api-accounting-time-supplies.md, saves in Api/AccountingArea). Not in AreasInThisBuild: switched on together with deposits and payments, which write their own
+		///transactions.</summary>
+		Accounting,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -176,6 +180,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Images:
 				case ApiArea.TimeClock:
 				case ApiArea.Supplies:
+				case ApiArea.Accounting:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -220,6 +225,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "the time clock";
 				case ApiArea.Supplies:
 					return "supplies";
+				case ApiArea.Accounting:
+					return "accounting";
 				default:
 					return apiArea.ToString();
 			}
@@ -265,6 +272,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return TimeClock.TimeClockOperations.OperationIds;
 				case ApiArea.Supplies:
 					return SuppliesArea.SupplyOperations.OperationIds;
+				case ApiArea.Accounting:
+					return AccountingArea.AccountingOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -308,6 +317,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (TimeClock.TimeClockOperations.ResourcePath,TimeClock.TimeClockOperations.FeatureTimeClockArea);
 				case ApiArea.Supplies://the same
 					return (SuppliesArea.SupplyOperations.ResourcePath,SuppliesArea.SupplyOperations.FeatureSuppliesArea);
+				case ApiArea.Accounting://the same
+					return (AccountingArea.AccountingOperations.ResourcePath,AccountingArea.AccountingOperations.FeatureAccountingArea);
 				default:
 					return null;
 			}

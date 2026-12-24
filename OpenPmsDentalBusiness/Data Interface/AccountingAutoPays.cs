@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -126,6 +127,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listAccountingAutoPays);
 				return;
 			}
+			AccountingCalls.CheckDirect("AccountingAutoPays.SaveList");//routed, AccountingSaves.SaveSetup
 			string command="DELETE FROM accountingautopay";
 			Db.NonQ(command);
 			for(int i=0;i<listAccountingAutoPays.Count;i++){

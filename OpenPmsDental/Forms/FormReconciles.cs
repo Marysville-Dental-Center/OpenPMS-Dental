@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -69,7 +70,12 @@ namespace OpenPmsDental{
 			Reconcile reconcile=new Reconcile();
 			reconcile.DateReconcile=DateTime.Today;
 			reconcile.AccountNum=_accountNum;
-			Reconciles.Insert(reconcile);
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: through the API nothing is stored before Save
+				reconcile.ReconcileNum=AccountingSaves.ReconcileNumNew;
+			}
+			else {
+				Reconciles.Insert(reconcile);
+			}
 			using FormReconcileEdit formReconcileEdit=new FormReconcileEdit(reconcile);
 			formReconcileEdit.IsNew=true;
 			formReconcileEdit.ShowDialog();

@@ -9,6 +9,8 @@ using System.Reflection;
 using System.Windows.Forms;
 using System.Windows.Navigation;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDentalBusiness{
 
@@ -85,6 +87,9 @@ namespace OpenPmsDentalBusiness{
 				account.AccountNum=Meth.GetLong(MethodBase.GetCurrentMethod(),account);
 				return account.AccountNum;
 			}
+			if(AccountingCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return ApiRows.Insert(account);
+			}
 			return Crud.AccountCrud.Insert(account);
 		}
 
@@ -94,6 +99,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),account);
 				return;
 			}
+			AccountingCalls.CheckDirect("Accounts.Update");//routed, with the old row
 			Crud.AccountCrud.Update(account);
 		}
 
@@ -101,6 +107,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Update(Account account,Account accountOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),account,accountOld);
+				return;
+			}
+			if(AccountingCalls.IsRouted()) {//MA-ROUTE-ACCT
+				ApiRows.Update(account,accountOld);//the API renames it in the Splits of its transactions too
 				return;
 			}
 			Crud.AccountCrud.Update(account,accountOld);
@@ -179,6 +189,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Account account) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),account);
+				return;
+			}
+			if(AccountingCalls.IsRouted()) {//MA-ROUTE-ACCT
+				AccountingSaves.DeleteAccount(account.AccountNum);
 				return;
 			}
 			//check to see if account has any journal entries

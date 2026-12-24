@@ -9,6 +9,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -20,6 +21,8 @@ namespace OpenPmsDental{
 		private long _selectedPayAccountNum;
 		///<summary>Arraylist of AccountingAutoPays.</summary>
 		private List<AccountingAutoPay> _listAccountingAutoPays;
+		///<summary>MA-ROUTE-ACCT: as it was loaded.</summary>
+		private OpenPmsDentalBusiness.Api.AccountingSetup _accountingSetupOld;
 
 		///<summary></summary>
 		public FormAccountingSetup()
@@ -44,6 +47,9 @@ namespace OpenPmsDental{
 			FillPayGrid();
 			_selectedPayAccountNum=PrefC.GetLong(PrefName.AccountingCashIncomeAccount);
 			textAccountCashInc.Text=Accounts.GetDescript(_selectedPayAccountNum);
+			if(AccountingCalls.IsOn()) {
+				_accountingSetupOld=AccountingSaves.MakeSetup(_listDepAccountNums,_selectedDepAccountNum,_listAccountingAutoPays,_selectedPayAccountNum);
+			}
 		}
 
 		private void FillDepList(){
@@ -134,6 +140,16 @@ namespace OpenPmsDental{
 
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: one save
+				if(!SetupListsL.TrySave(() => AccountingSaves.SaveSetup(_listAccountingAutoPays,
+					AccountingSaves.MakeSetup(_listDepAccountNums,_selectedDepAccountNum,_listAccountingAutoPays,_selectedPayAccountNum),_accountingSetupOld)))
+				{
+					return;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.Prefs,InvalidType.AccountingAutoPays);
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			string accountingDepositAccounts="";

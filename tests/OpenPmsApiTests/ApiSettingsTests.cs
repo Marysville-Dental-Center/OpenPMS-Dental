@@ -90,7 +90,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(arrayAreas.Append(ApiArea.Claims).Append(ApiArea.SetupLists).Append(ApiArea.Procedures)
 				.Append(ApiArea.Patients)
 				.Append(ApiArea.Appointments).Append(ApiArea.InsuranceSetup).Append(ApiArea.TreatmentPlans).Append(ApiArea.Clinical)
-				.Append(ApiArea.TasksCommlog).Append(ApiArea.Images).Append(ApiArea.TimeClock).Append(ApiArea.Supplies).ToArray(),Enum.GetValues(typeof(ApiArea)));
+				.Append(ApiArea.TasksCommlog).Append(ApiArea.Images).Append(ApiArea.TimeClock).Append(ApiArea.Supplies).Append(ApiArea.Accounting).ToArray(),Enum.GetValues(typeof(ApiArea)));
 			CollectionAssert.AreEqual(arrayAreas,ApiRouting.AreasInThisBuild.ToList());
 			//MAINT-API-2 (owner, 2026-12-05): routed with its release, no switch; a test process has no API address, so maintenance is unavailable,
 			//never direct.

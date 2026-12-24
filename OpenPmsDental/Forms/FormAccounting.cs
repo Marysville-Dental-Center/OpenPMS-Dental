@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDental{
 	/// <summary>By default, shows all active accounts. Can be found at Manage->Accounting.</summary>
@@ -99,7 +100,7 @@ namespace OpenPmsDental{
 			}
 			FrmAccountingLock frmAccountingLock=new FrmAccountingLock();
 			frmAccountingLock.ShowDialog();
-			if(frmAccountingLock.IsDialogOK==true){
+			if(frmAccountingLock.IsDialogOK==true && !AccountingCalls.IsOn()){//MA-ROUTE-ACCT: the API logs it with the save
 				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Accounting Lock Changed");
 			}
 		}

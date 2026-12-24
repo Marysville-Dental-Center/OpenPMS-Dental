@@ -56,6 +56,8 @@ namespace OpenPmsDentalBusiness.Api {
 			new WideArea(ApiArea.TasksCommlog,ApiOperations.RunTasksMaintenanceCheck,"alertcategory alertcategorylink alertitem alertread alertsub commlog commloghist sigmessage signalod "
 				+"smsfrommobile smstomobile task taskancestor taskattachment taskhist tasklist tasknote tasksubscription taskunread"),
 			new WideArea(ApiArea.TimeClock,ApiOperations.RunTimeCardMaintenanceCheck,"clockevent employee payperiod timeadjust timecardrule",hasNotesCheck:false),
+			new WideArea(ApiArea.Accounting,ApiOperations.RunAccountingMaintenanceCheck,"account accountingautopay journalentry reconcile transaction transactioninvoice",
+				hasNotesCheck:false),
 		};
 
 		///<summary>Tests only: answers in place of the API.</summary>

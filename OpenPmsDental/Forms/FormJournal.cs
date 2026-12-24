@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -219,11 +220,13 @@ namespace OpenPmsDental{
 		private void Add_Click(){
 			Transaction transaction=new Transaction();
 			transaction.UserNum=Security.CurUser.UserNum;
-			Transactions.Insert(transaction);//we now have a TransactionNum, and datetimeEntry has been set
+			if(!AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: through the API nothing is stored before Save
+				Transactions.Insert(transaction);//we now have a TransactionNum, and datetimeEntry has been set
+			}
 			using FormTransactionEdit formTransactionEdit=new FormTransactionEdit(transaction,_account.AccountNum);
 			formTransactionEdit.IsNew=true;
 			formTransactionEdit.ShowDialog();
-			if(formTransactionEdit.DialogResult==DialogResult.Cancel){
+			if(formTransactionEdit.DialogResult==DialogResult.Cancel && !AccountingCalls.IsOn()){
 				//no need to try-catch, since no journal entries were saved.
 				Transactions.Delete(transaction);
 			}

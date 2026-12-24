@@ -5,6 +5,7 @@ using System.Data;
 using System.Drawing;
 using System.Diagnostics;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary>The two lists get refreshed the first time they are needed rather than at startup.</summary>
@@ -34,6 +35,7 @@ namespace OpenPmsDentalBusiness{
 				reconcile.ReconcileNum=Meth.GetLong(MethodBase.GetCurrentMethod(),reconcile);
 				return reconcile.ReconcileNum;
 			}
+			AccountingCalls.CheckDirect("Reconciles.Insert");//routed, AccountingSaves.SaveReconcile
 			return Crud.ReconcileCrud.Insert(reconcile);
 		}
 
@@ -43,6 +45,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reconcile);
 				return;
 			}
+			AccountingCalls.CheckDirect("Reconciles.Update");//the same
 			Crud.ReconcileCrud.Update(reconcile);
 		}
 
@@ -52,6 +55,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reconcile);
 				return;
 			}
+			AccountingCalls.CheckDirect("Reconciles.Delete");//routed, AccountingSaves.DeleteReconcile
 			//check to see if any journal entries are attached to this Reconcile
 			string command="SELECT COUNT(*) FROM journalentry WHERE ReconcileNum="+POut.Long(reconcile.ReconcileNum);
 			if(Db.GetCount(command)!="0"){

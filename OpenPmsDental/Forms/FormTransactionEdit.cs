@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -18,6 +19,10 @@ namespace OpenPmsDental{
 		private Account _accountOfOrigin;
 		///<summary>When in simple mode, this is the 'other' account, not the one of origin.  It can be null.</summary>
 		private Account _accountPicked;
+		///<summary>MA-ROUTE-ACCT: the transaction as it was loaded, null for a new one; and what Save does with the document, which is held here until then.</summary>
+		private Transaction _transactionOld;
+		private InvoiceChange _invoiceChange;
+		private TransactionInvoice _transactionInvoiceNew;
 
 		///<summary>Just used for security.</summary>
 		public bool IsNew;
@@ -33,7 +38,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormTransactionEdit_Load(object sender,EventArgs e) {
-			_listJournalEntries=JournalEntries.GetForTrans(_transaction.TransactionNum);//Count might be 0
+			bool isNewNotStored=IsNew && AccountingCalls.IsOn();//MA-ROUTE-ACCT: it has no number yet, and so no entries to read
+			_listJournalEntries=isNewNotStored ? new List<JournalEntry>() : JournalEntries.GetForTrans(_transaction.TransactionNum);//Count might be 0
+			_transactionOld=IsNew ? null : _transaction.Copy();
 			if(IsNew) {
 				if(!Security.IsAuthorized(EnumPermType.AccountingCreate,DateTime.Today)) {
 					//we will check the date again when saving
@@ -433,17 +440,25 @@ namespace OpenPmsDental{
 		}
 
 		private void butAttachInvoice_Click(object sender,EventArgs e) {
-			//The invoice is stored at once, not at Save, so the permission and the lock date are asked here too.
+			//The invoice is stored at once, not at Save, so the permission and the lock date are asked here too. (MA-ROUTE-ACCT: through the API it is held until Save.)
 			if(!IsNew && !Security.IsAuthorized(EnumPermType.AccountingEdit,_listJournalEntriesOld[0].DateDisplayed)) {
 				return;
 			}
-			if(_transaction.TransactionInvoiceNum!=0) {
+			bool isSavedByApi=AccountingCalls.IsOn();
+			if(_transaction.TransactionInvoiceNum!=0 || _transactionInvoiceNew!=null) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Detach invoice file?")) {
 					return;
 				}
-				TransactionInvoices.Delete(_transaction.TransactionInvoiceNum);
-				_transaction.TransactionInvoiceNum=0;
-				Transactions.UpdateInvoiceNum(_transaction.TransactionNum,_transaction.TransactionInvoiceNum);
+				if(isSavedByApi) {
+					_transaction.TransactionInvoiceNum=0;
+					_transactionInvoiceNew=null;
+					_invoiceChange=InvoiceChange.Detached;
+				}
+				else {
+					TransactionInvoices.Delete(_transaction.TransactionInvoiceNum);
+					_transaction.TransactionInvoiceNum=0;
+					Transactions.UpdateInvoiceNum(_transaction.TransactionNum,_transaction.TransactionInvoiceNum);
+				}
 				textSourceInvoice.Text="";
 				butAttachInvoice.Text=Lan.g(this,"Attach");
 				butOpenInvoice.Enabled=false;
@@ -471,7 +486,9 @@ namespace OpenPmsDental{
 						MsgBox.Show("Invoice cannot be greater than about 12MB.");
 						return;
 					}
-					TransactionInvoices.Insert(transactionInvoice);
+					if(!isSavedByApi) {
+						TransactionInvoices.Insert(transactionInvoice);
+					}
 				}
 				catch(Exception ex) {
 					FriendlyException.Show(ex.Message,ex);
@@ -481,17 +498,25 @@ namespace OpenPmsDental{
 			else {
 				transactionInvoice.FileName=Path.GetFileName(importFilePath);
 				transactionInvoice.FilePath=importFilePath;
-				TransactionInvoices.Insert(transactionInvoice);
+				if(!isSavedByApi) {
+					TransactionInvoices.Insert(transactionInvoice);
+				}
 			}
-			_transaction.TransactionInvoiceNum=transactionInvoice.TransactionInvoiceNum;
-			Transactions.UpdateInvoiceNum(_transaction.TransactionNum,transactionInvoice.TransactionInvoiceNum);
+			if(isSavedByApi) {
+				_transactionInvoiceNew=transactionInvoice;
+				_invoiceChange=InvoiceChange.Attached;
+			}
+			else {
+				_transaction.TransactionInvoiceNum=transactionInvoice.TransactionInvoiceNum;
+				Transactions.UpdateInvoiceNum(_transaction.TransactionNum,transactionInvoice.TransactionInvoiceNum);
+			}
 			butAttachInvoice.Text=Lan.g(this,"Detach");
 			textSourceInvoice.Text=transactionInvoice.FileName;
 			butOpenInvoice.Enabled=true;
 		}
 
 		private void butOpenInvoice_Click(object sender,EventArgs e) {
-			TransactionInvoice transactionInvoice=TransactionInvoices.GetOne(_transaction.TransactionInvoiceNum);
+			TransactionInvoice transactionInvoice=_transactionInvoiceNew??TransactionInvoices.GetOne(_transaction.TransactionInvoiceNum);
 			if(String.IsNullOrEmpty(transactionInvoice.FilePath)) {//FilePath is empty when Invoice contains base64 data.
 				string fileExt=Path.GetExtension(transactionInvoice.FileName);
 				string prefix=transactionInvoice.FileName.Substring(0,transactionInvoice.FileName.Length-fileExt.Length);
@@ -630,6 +655,13 @@ namespace OpenPmsDental{
 
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this entire transaction?")) {
+				return;
+			}
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: with its line in the log
+				if(!IsNew && !SetupListsL.TrySave(() => AccountingSaves.DeleteTransaction(_transactionOld,_listJournalEntriesOld))) {
+					return;
+				}
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			string securityentry="";
@@ -835,6 +867,17 @@ namespace OpenPmsDental{
 			}
 			//The Needs Review checkbox writes the flag on every entry of the transaction.
 			JournalEntries.SetNeedsReview(_listJournalEntries,checkNeedsReview.Checked);
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: the transaction with its entries, its document and its line in the log
+				if(!SetupListsL.TrySave(() => AccountingSaves.SaveTransaction(_transaction,_transactionOld,_listJournalEntries,_listJournalEntriesOld,_accountOfOrigin?.AccountNum??0,date,
+					checkNeedsReview.Checked,_invoiceChange,_transactionInvoiceNew)))
+				{
+					if(checkSimple.Checked) {
+						_listJournalEntries=new List<JournalEntry>();//the simple view makes its two entries again from the screen at the next Save
+					}
+					return false;
+				}
+				return true;
+			}
 			string auditChanges=JournalEntries.GetAuditChangeText(_listJournalEntriesOld,_listJournalEntries);
 			JournalEntries.UpdateList(_listJournalEntriesOld,_listJournalEntries);
 			DateTime dateTimePrevious=_transaction.SecDateTEdit;

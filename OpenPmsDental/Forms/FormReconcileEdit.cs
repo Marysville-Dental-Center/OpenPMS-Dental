@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing.Printing;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using MigraDoc.DocumentObjectModel;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -17,6 +19,13 @@ namespace OpenPmsDental {
 		public bool IsNew;
 		///<summary>Accounting Edit, asked when the window opens. Without it nothing here can be changed.</summary>
 		private bool _isEditAllowed;
+		///<summary>MA-ROUTE-ACCT: the reconcile and its entries as they were loaded, null and empty for a new one.</summary>
+		private Reconcile _reconcileOld;
+		private List<long> _listJournalEntryNumsOld;
+		///<summary>The entries that are not shown because Locked is ticked in this window, which stores nothing by itself. Null: not ticked here.</summary>
+		private List<JournalEntry> _listJournalEntriesHidden;
+		///<summary>The user took off the lock of a reconcile that is stored as locked.</summary>
+		private bool _isUnlocked;
 
 		///<summary></summary>
 		public FormReconcileEdit(Reconcile reconcile)
@@ -38,6 +47,8 @@ namespace OpenPmsDental {
 			textTarget.Text=(ReconcileCur.EndingBal-ReconcileCur.StartingBal).ToStringNetFx("n");
 			bool doIncludeUncleared=!ReconcileCur.IsLocked;
 			_listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,doIncludeUncleared,ReconcileCur.ReconcileNum);
+			_reconcileOld=IsNew ? null : ReconcileCur.Copy();
+			_listJournalEntryNumsOld=_listJournalEntries.FindAll(x => x.ReconcileNum!=0).ConvertAll(x => x.JournalEntryNum);
 			if(checkLocked.Checked) {
 				textStart.Enabled=false;
 				textEnd.Enabled=false;
@@ -169,9 +180,48 @@ namespace OpenPmsDental {
 				textStart.Enabled=true;
 				textEnd.Enabled=true;
 			}
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: nothing is stored before Save
+				ShowEntriesForLock();
+				return;
+			}
 			SaveList();
 			bool doIncludeUncleared=!checkLocked.Checked;
 			_listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,doIncludeUncleared,ReconcileCur.ReconcileNum);
+			FillGrid();
+		}
+
+		///<summary>Locked shows the entries it clears alone, else those that are free too.</summary>
+		private void ShowEntriesForLock() {
+			if(checkLocked.Checked) {
+				_listJournalEntriesHidden=_listJournalEntries.FindAll(x => x.ReconcileNum==0);
+				_listJournalEntries=_listJournalEntries.FindAll(x => x.ReconcileNum!=0);
+				FillGrid();
+				return;
+			}
+			_isUnlocked=true;
+			if(_listJournalEntriesHidden==null) {//it was opened locked
+				_listJournalEntriesHidden=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:true,ReconcileCur.ReconcileNum).FindAll(x => x.ReconcileNum==0);
+			}
+			_listJournalEntries=_listJournalEntries.Concat(_listJournalEntriesHidden).OrderBy(x => x.DateDisplayed).ToList();
+			_listJournalEntriesHidden=null;
+			FillGrid();
+		}
+
+		///<summary>After a refusal because an entry was cleared by another reconcile, changed or deleted meanwhile: the entries as they are now, with the user's ticks. The lock is taken
+		///off, since the sum may be another.</summary>
+		private void RefreshEntries() {
+			List<long> listJournalEntryNumsTicked=_listJournalEntries.FindAll(x => x.ReconcileNum!=0).ConvertAll(x => x.JournalEntryNum);
+			_listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:true,ReconcileCur.ReconcileNum);
+			for(int i=0;i<_listJournalEntries.Count;i++) {
+				_listJournalEntries[i].ReconcileNum=listJournalEntryNumsTicked.Contains(_listJournalEntries[i].JournalEntryNum) ? ReconcileCur.ReconcileNum : 0;
+			}
+			_listJournalEntriesHidden=null;
+			if(checkLocked.Checked) {
+				checkLocked.Checked=false;
+				_isUnlocked=true;
+				textStart.Enabled=true;
+				textEnd.Enabled=true;
+			}
 			FillGrid();
 		}
 
@@ -194,6 +244,13 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: its entries are detached with it
+				if(!IsNew && !SetupListsL.TrySave(() => AccountingSaves.DeleteReconcile(_reconcileOld,_listJournalEntryNumsOld))) {
+					return;
+				}
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			for(int i=0;i<_listJournalEntries.Count;i++) {
 				_listJournalEntries[i].ReconcileNum=0;
 			}
@@ -213,10 +270,31 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
+			Reconcile reconcileWas=ReconcileCur.Copy();
 			ReconcileCur.DateReconcile=PIn.Date(textDate.Text);
 			ReconcileCur.StartingBal=PIn.Double(textStart.Text);
 			ReconcileCur.EndingBal=PIn.Double(textEnd.Text);
 			ReconcileCur.IsLocked=checkLocked.Checked;
+			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: the reconcile and its entries
+				List<long> listJournalEntryNums=_listJournalEntries.FindAll(x => x.ReconcileNum!=0).ConvertAll(x => x.JournalEntryNum);
+				string codeRefused="";
+				bool isSaved=SetupListsL.TrySave(() => {
+					try {
+						AccountingSaves.SaveReconcile(ReconcileCur,_reconcileOld,listJournalEntryNums,_listJournalEntryNumsOld,_isUnlocked);
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						codeRefused=ex.Code;
+						throw;
+					}
+				},ReconcileCur,reconcileWas);
+				if(isSaved) {
+					DialogResult=DialogResult.OK;
+				}
+				else if(codeRefused=="entry_taken" || codeRefused=="record_changed") {
+					RefreshEntries();
+				}
+				return;
+			}
 			Reconciles.Update(ReconcileCur);
 			SaveList();
 			DialogResult=DialogResult.OK;
@@ -226,7 +304,7 @@ namespace OpenPmsDental {
 			if(DialogResult==DialogResult.OK){
 				return;
 			}
-			if(!IsNew){
+			if(!IsNew || AccountingCalls.IsOn()){//MA-ROUTE-ACCT: a new one is not stored before Save
 				return;
 			}
 			//cancel on a new item
