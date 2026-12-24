@@ -122,7 +122,7 @@ Targeted gate (full build with analyzers, 11 suites): 4,670 tests, 4,634 passed,
 - **55**: `ImageHelper.ApplyDocumentSettingsToImage` had a window function of its own; now `ApplyColorSettings`. `ClaimAttachImageTests`, and the golden pictures `claim-window-0-300-grey8` and `claim-window-50-300-grey8`.
 - The [golden pictures](../develop/golden-pictures.md) in `tests/GoldenPictures`, for the OpenPMS API and for these.
 
-Each test failed before its fix.
+Each test failed before its fix. Targeted gate (full build with analyzers, 11 suites): 4,609 tests, 4,574 passed, 35 skipped, none failed.
 
 ## Fixed in the API, not in the program
 

@@ -296,8 +296,57 @@ namespace ImagingCapture.Tests.Golden {
 			AddNumber("Smooth",(int)goldenCase.Filters.Smooth,0);
 			AddFlag("IsAutoContrast",goldenCase.Filters.IsAutoContrast);
 			AddFlag("IsInverted",goldenCase.Filters.IsInverted);
+			//What another renderer may do otherwise. GDI+ takes a picture flipped at 0 or 90 degrees one pixel aside from every other, or not, by its size (golden-pictures.md, "By the size").
+			if(goldenCase.Document.IsFlipped && (goldenCase.Document.DegreesRotated==0 || goldenCase.Document.DegreesRotated==90)
+				&& IsEdge(GetSourceSize(goldenCase.Source)))
+			{
+				AddNumber("ShiftX",1,0);
+				AddNumber("ShiftY",goldenCase.Document.DegreesRotated==90 ? 1 : 0,0);
+			}
+			//At any other angle another renderer blends and ends the picture a little otherwise. For its test only: the program's own is exact for all.
+			if(goldenCase.Document.DegreesRotated%90!=0) {
+				AddNumber("GreyTolerance",2,0);
+				AddFlag("IsOutlineFree",true);
+			}
 			listLines.Add(Quote("ProgramCommit")+": "+Quote(commit));
 			return "{\n  "+string.Join(",\n  ",listLines)+"\n}\n";
+		}
+
+		private static readonly Dictionary<string,Size> _dictSizes=new Dictionary<string,Size>();
+
+		private static Size GetSourceSize(string source) {
+			if(!_dictSizes.TryGetValue(source,out Size size)) {
+				using(MemoryStream memoryStream=new MemoryStream(GetSources()[source]())) {
+					if(source.EndsWith(".dcm",StringComparison.Ordinal)) {
+						BitmapDicom bitmapDicom=DicomHelper.GetFromStream(memoryStream);
+						size=new Size(bitmapDicom.Width,bitmapDicom.Height);
+					}
+					else {
+						using(Bitmap bitmap=new Bitmap(memoryStream)) {
+							size=bitmap.Size;
+						}
+					}
+				}
+				_dictSizes[source]=size;
+			}
+			return size;
+		}
+
+		///<summary>What GDI+ does with an image of this size when it is flipped, told by the program itself: true for "edge", false for "middle"
+		///(golden-pictures.md).</summary>
+		private static bool IsEdge(Size size) {
+			using(Bitmap bitmap=new Bitmap(size.Width,size.Height))
+			using(Graphics g=Graphics.FromImage(bitmap)) {
+				g.Clear(Color.Black);
+				int xMark=size.Width/2;
+				g.FillRectangle(Brushes.White,xMark,0,1,size.Height);
+				using(Bitmap bitmapFlipped=ImageHelper.ApplyDocumentSettingsToImage(new Document { IsFlipped=true },bitmap,ImageSettingFlags.FLIP)) {
+					int xMiddle=2*(size.Width/2)-xMark;//where the marked column is with "middle"
+					bool isMiddle=bitmapFlipped.GetPixel(xMiddle,size.Height/2).R>128;
+					Assert.AreNotEqual(isMiddle,bitmapFlipped.GetPixel(xMiddle-1,size.Height/2).R>128,"One of the two for "+size);
+					return !isMiddle;
+				}
+			}
 		}
 
 		private static string Quote(string text) {

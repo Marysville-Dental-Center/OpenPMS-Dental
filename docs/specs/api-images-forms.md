@@ -792,9 +792,13 @@ Found in the mounts (2026-12-23; [BUGS-IMAGES](../port-notes/BUGS-IMAGES.md#find
     **Fixed**. One function windows an 8-bit image everywhere (`ApplyColorSettings`), each value limited to 0 to 255. The claim's own rounded an exact half the other way now and then, so a claim's picture with a
     window can differ from before by one grey; it is now the e-mail's and the display's. In the API the same: only a DICOM image reads a value above 255 as the old 12-bit scale.
 
-**Deviation of the API in the pictures it makes** (decided 2026-12-24): GDI+ takes an image that is flipped at 0 or 90 degrees one pixel aside or not by the image's size, from its own rounding, for which there is no formula. The API
-treats every size as "middle" ([golden-pictures.md](../develop/golden-pictures.md#what-gdi-does-when-it-turns-or-flips)), as GDI+ does with every picture that is not flipped. The difference is at most one pixel each way and is not
-visible. The program stays as it is.
+**Deviations of the API in the pictures it makes** (accepted as its renderer's, 2026-12-24; to be named to the owner before images are switched on). All other
+[golden pictures](../develop/golden-pictures.md) it meets in every pixel, and the program stays as it is:
+
+- An image flipped at 0 or 90 degrees can be one pixel aside. GDI+ puts it there or not by the image's size, from its own rounding, for which there is no formula; the API treats every size as "middle"
+  ([what GDI+ does](../develop/golden-pictures.md#what-gdi-does-when-it-turns-or-flips)), as GDI+ does with every picture that is not flipped.
+- At an angle that is no quarter turn, a pixel can differ by up to 2 grey steps.
+- The outline of such a slanted image is hard, not half transparent.
 
 **The rule for the findings of an image that goes elsewhere** (39 to 43). A single image's drawings, and its findings (`MountNum` 0), are in the pixels of the original image, before crop, flip and rotation. A finding of an
 image in a mount (`DocNum` and `MountNum` set) is in the mount's coordinates. For an image of `w` x `h` pixels, **never swapped**, a point `(x, y)` of the image is in the mount at:
