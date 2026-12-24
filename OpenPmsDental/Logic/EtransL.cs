@@ -475,6 +475,13 @@ namespace OpenPmsDental {
 			List<int> listImportedSegments=new List<int> ();//Used to reconstruct the 834 with imported patients removed.
 			for(int i = 0;i<x834.ListTransactions.Count;i++) {
 				Hx834_Tran hx834_Tran=x834.ListTransactions[i];
+				if(string.IsNullOrWhiteSpace(hx834_Tran.Payer?.Name)) {
+					//api-insurance-setup.md, bug 57: the carrier would have no name, and the next such payer would get its plans. The members stay in the file.
+					importInsurancePlansReturnData.skippedPatsCount+=hx834_Tran.ListMembers.Count;
+					importInsurancePlansReturnData.AddPayerRefused(hx834_Tran.Payer?.IdentificationCode,hx834_Tran.ListMembers.Count);
+					rowIndex+=hx834_Tran.ListMembers.Sum(x => Math.Max(1,x.ListHealthCoverage.Count));
+					continue;
+				}
 				for(int j = 0;j<hx834_Tran.ListMembers.Count;j++) {
 					Hx834_Member hx834_Member=hx834_Tran.ListMembers[j];
 					actionShowStatus?.Invoke(rowIndex,hx834_Member.Pat);
@@ -1047,6 +1054,23 @@ namespace OpenPmsDental {
 			public List<string> listRefused=new List<string>();
 			///<summary>MA-ROUTE-INS: the API did not answer, so the members left stay in the file.</summary>
 			public bool isStopped;
+
+			///<summary>A line for staff for each payer of the file without a name.</summary>
+			public List<string> listPayersRefused=new List<string>();
+
+			public void AddPayerRefused(string taxId,int countMembers) {
+				string payer=string.IsNullOrWhiteSpace(taxId) ? Lan.g("FormEtrans834Preview","A payer without a tax ID") : Lan.g("FormEtrans834Preview","The payer with tax ID")+" "+taxId;
+				listPayersRefused.Add(payer+": "+countMembers+" "+Lan.g("FormEtrans834Preview","members"));
+			}
+
+			///<summary>The part of the import's result about listPayersRefused, or "".</summary>
+			public string GetPayersRefusedText() {
+				if(listPayersRefused.Count==0) {
+					return "";
+				}
+				return "\r\n\r\n"+Lan.g("FormEtrans834Preview","The file does not name these insurance companies, so their members were not imported. They stay in the file. Ask who sent it for a file with "
+					+"the company's name:")+"\r\n"+string.Join("\r\n",listPayersRefused);
+			}
 
 			///<summary>The part of the import's result about listRefused, or "".</summary>
 			public string GetRefusedText() {

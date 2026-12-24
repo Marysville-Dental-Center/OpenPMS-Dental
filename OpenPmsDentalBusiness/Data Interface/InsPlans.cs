@@ -116,11 +116,15 @@ namespace OpenPmsDentalBusiness {
 			//num = '"+planNum+"'";
 		}*/
 
+		///<summary>None for a blank ID, which is that of every plan that is not Trojan's (api-insurance-setup.md, bug 54).</summary>
 		public static InsPlan[] GetByTrojanID(string trojanID) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<InsPlan[]>(MethodBase.GetCurrentMethod(),trojanID);
 			} 
-			string command="SELECT * FROM insplan WHERE TrojanID = '"+POut.String(trojanID)+"'";
+			if(!TrojanDeletedPlans.IsTrojanID(trojanID)) {
+				return new InsPlan[0];
+			}
+			string command="SELECT * FROM insplan WHERE TrojanID = '"+POut.String(trojanID)+"' AND TrojanID != ''";
 			return Crud.InsPlanCrud.SelectMany(command).ToArray();
 		}
 

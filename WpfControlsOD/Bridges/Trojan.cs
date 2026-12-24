@@ -17,10 +17,8 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental.Bridges {
 	public class Trojan {
-		private static Collection<string[]> collectionStringArraysPatient;
-		private static Collection<string[]> collectionStringArraysTrojan;
-		private static DataTable dataTablePatient;
-		private static DataTable dataTableTrojan;
+		///<summary>A larger ALLPLANS.TXT is not Trojan's, and is not read.</summary>
+		private const long PLANS_BYTES_MAX=100L*1024*1024;
 
 		///<summary>The value under Trojan's install key that names the folder of Trojan's program and files.</summary>
 		public const string INSTALL_DIR_VALUE_NAME="INSTALLDIR";
@@ -125,6 +123,9 @@ namespace OpenPmsDental.Bridges {
 		///<summary>Drops every coverage of the plans with this Trojan ID. The ID is cleared last, so that a drop that stopped finds the plan again when the file is read the next
 		///time (api-insurance-setup.md, bug 53); the patients' appointments get the plans they have left (bug 48).</summary>
 		public static void DropPlans(string trojanID) {
+			if(!TrojanDeletedPlans.IsTrojanID(trojanID)) {
+				return;//it would be the ID of every plan that is not Trojan's (bug 54)
+			}
 			InsPlan[] insPlanArray=InsPlans.GetByTrojanID(trojanID);
 			for(int i=0;i<insPlanArray.Length;i++) {
 				PatPlan[] patPlanArray=PatPlans.GetByPlanNum(insPlanArray[i].PlanNum);
@@ -141,74 +142,87 @@ namespace OpenPmsDental.Bridges {
 
 		///<summary>Process the deletion of existing insurance plans.</summary>
 		private static void ProcessDeletedPlans(string file){
+			ProcessDeletedPlans(file,PrintPendingDeletion,x => MessageBox.Show(x));
+		}
+
+		private static void PrintPendingDeletion(DataTable table,Collection<string[]> collectionRecords,bool isTrojan) {
+			FormLauncher formLauncher=new FormLauncher(EnumFormName.FormPrintTrojan);
+			formLauncher.Show();
+			formLauncher.MethodGetVoid(isTrojan ? "PrintDelForTrojan" : "PrintDelForPatients",table,collectionRecords);
+		}
+
+		///<summary>Reports the plans of the file, and drops those that are finally deleted. A line that cannot be used is skipped, and the user is told how many were, once, at the
+		///end; the file then goes. actionPrint: the report of the patients covered, their records, and whether it is the one for Trojan. actionShow: a message.</summary>
+		public static void ProcessDeletedPlans(string file,Action<DataTable,Collection<string[]>,bool> actionPrint,Action<string> actionShow) {
 			if(!File.Exists(file)) {
 				//Nothing to process.
 				return;
 			}
-			string deleteplantext=File.ReadAllText(file);
-			if(deleteplantext=="") {
+			if(!TryReadFile(file,TrojanDeletedPlans.BytesMax,actionShow,out string text) || string.IsNullOrWhiteSpace(text)) {
 				//Nothing to process. Don't delete the file in-case Trojan is filling the file right now.
 				return;
 			}
-			collectionStringArraysPatient=new Collection<string[]>();
-			collectionStringArraysTrojan=new Collection<string[]>();
-			string[] trojanplans=deleteplantext.Split(new string[] { "\n" },StringSplitOptions.RemoveEmptyEntries);
-			Collection <string[]> records=new Collection<string[]>();
-			for(int i=0;i<trojanplans.Length;i++) {
-				string[] record=trojanplans[i].Split(new string[] {"\t"},StringSplitOptions.None);
-				for(int j=0;j<record.Length;j++){
-					//Remove any white space around the field and remove the surrounding quotes.
-					record[j]=record[j].Trim().Substring(1);
-					record[j]=record[j].Substring(0,record[j].Length-1);
-				}
-				records.Add(record);
-				string whoToContact=record[3].ToUpper();
-				if(whoToContact=="T"){
-					collectionStringArraysTrojan.Add(record);
-				}
-				else{//whoToContact="P"
-					collectionStringArraysPatient.Add(record);
+			TrojanDeletedPlans trojanDeletedPlans=TrojanDeletedPlans.Parse(text);
+			Collection<string[]> collectionPatient=trojanDeletedPlans.GetToContact(isTrojan:false);
+			if(collectionPatient.Count>0){
+				DataTable tablePatient=TrojanQueries.GetPendingDeletionTable(collectionPatient);
+				if(tablePatient.Rows.Count>0){
+					actionPrint(tablePatient,collectionPatient,false);
 				}
 			}
-			if(collectionStringArraysPatient.Count>0){
-				dataTablePatient=TrojanQueries.GetPendingDeletionTable(collectionStringArraysPatient);
-				if(dataTablePatient.Rows.Count>0){
-					FormLauncher formLauncher=new FormLauncher(EnumFormName.FormPrintTrojan);
-					formLauncher.Show();
-					formLauncher.MethodGetVoid("PrintDelForPatients",dataTablePatient,collectionStringArraysPatient);
-				}
-			}
-			if(collectionStringArraysTrojan.Count>0) {
-				dataTableTrojan=TrojanQueries.GetPendingDeletionTableTrojan(collectionStringArraysTrojan);
-				if(dataTableTrojan.Rows.Count>0) {
-					FormLauncher formLauncher=new FormLauncher(EnumFormName.FormPrintTrojan);
-					formLauncher.Show();
-					formLauncher.MethodGetVoid("PrintDelForTrojan",dataTableTrojan,collectionStringArraysTrojan);
+			Collection<string[]> collectionTrojan=trojanDeletedPlans.GetToContact(isTrojan:true);
+			if(collectionTrojan.Count>0) {
+				DataTable tableTrojan=TrojanQueries.GetPendingDeletionTableTrojan(collectionTrojan);
+				if(tableTrojan.Rows.Count>0) {
+					actionPrint(tableTrojan,collectionTrojan,true);
 				}
 			}
 			//Now that the plans have been reported, drop the plans that are marked finally deleted.
-			for(int i=0;i<records.Count;i++){
-				if(records[i][1]=="F" && InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-					if(!InsuranceL.TrySave(() => ImportCalls.DropTrojan(records[i][0]))) {
+			List<string> listTrojanIDs=trojanDeletedPlans.GetTrojanIDsDeleted();
+			for(int i=0;i<listTrojanIDs.Count;i++){
+				if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+					if(!InsuranceL.TrySave(() => ImportCalls.DropTrojan(listTrojanIDs[i]))) {
 						return;//the file stays, and is read again at the next start
 					}
 					continue;
 				}
-				if(records[i][1]=="F") {
-					try {
-						DropPlans(records[i][0]);
-					} 
-					catch(ApplicationException ex) {
-						MessageBox.Show(ex.Message);
-						return;
-					}
+				try {
+					DropPlans(listTrojanIDs[i]);
 				}
+				catch(ApplicationException ex) {
+					actionShow(ex.Message);
+					return;
+				}
+			}
+			if(trojanDeletedPlans.GetSkippedText()!="") {
+				actionShow(trojanDeletedPlans.GetSkippedText());
 			}
 			try {
 				File.Delete(file);
 			}
 			catch(Exception ex) {
-				MessageBox.Show(file+" could not be deleted.  Please delete manually.");
+				Logger.WriteException(ex,"Trojan");
+				actionShow(file+" could not be deleted.  Please delete manually.");
+			}
+		}
+
+		///<summary>The whole file. False when it is larger than Trojan's can be, which is shown, or when it cannot be read now, for instance because Trojan is writing it: it is read
+		///at the next start.</summary>
+		private static bool TryReadFile(string file,long bytesMax,Action<string> actionShow,out string text) {
+			text="";
+			try {
+				long bytes=new FileInfo(file).Length;
+				if(bytes>bytesMax) {
+					Logger.WriteLine("Refused "+Path.GetFileName(file)+": "+bytes+" bytes, more than "+bytesMax,"Trojan");
+					actionShow(Lans.g("Trojan","This file is too large to be Trojan's and was not read:")+" "+file);
+					return false;
+				}
+				text=File.ReadAllText(file);
+				return true;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				Logger.WriteException(ex,"Trojan");
+				return false;
 			}
 		}
 
@@ -216,6 +230,10 @@ namespace OpenPmsDental.Bridges {
 		private static void ProcessTrojanPlanUpdates(string file){
 			if(!File.Exists(file)) {
 				//Nothing to process.
+				return;
+			}
+			if(new FileInfo(file).Length>PLANS_BYTES_MAX) {
+				TryReadFile(file,PLANS_BYTES_MAX,x => MessageBox.Show(x),out _);//says so
 				return;
 			}
 			MessageBox.Show("Trojan update found.  Please print or save the text file when it opens, then close it.  You will be given a chance to cancel the update after that.");
@@ -237,10 +255,16 @@ namespace OpenPmsDental.Bridges {
 			bool updateNote=MsgBox.Show("Trojan",MsgBoxButtons.YesNo,"Automatically update plan notes?  Any existing notes will be overwritten.  If you click No, you will be presented with each change for each plan so that you can edit the notes as needed.");
 			string[] trojanplans=allplantext.Split(new string[] { "TROJANID" },StringSplitOptions.RemoveEmptyEntries);
 			int plansAffected=0;
+			int countNoTrojanID=0;
 			try {
 				for(int i=0;i<trojanplans.Length;i++) {
 					trojanplans[i]="TROJANID"+trojanplans[i];
-					plansAffected+=ProcessTrojanPlan(trojanplans[i],updateBenefits,updateNote);
+					TrojanObject trojanObject=ProcessTextToObject(trojanplans[i]);
+					if(!TrojanDeletedPlans.IsTrojanID(trojanObject.TROJANID)) {
+						countNoTrojanID+=trojanObject.BenefitNotes=="" ? 0 : 1;//else only text before the first plan
+						continue;
+					}
+					plansAffected+=ProcessTrojanPlan(trojanObject,updateBenefits,updateNote);
 				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-INS: the file stays, and every plan of it is saved again at the next start
@@ -253,7 +277,11 @@ namespace OpenPmsDental.Bridges {
 				return;
 			}
 			Cursor.Current=Cursors.Default;
-			MessageBox.Show(plansAffected.ToString()+" plans updated.");
+			string textUpdated=plansAffected.ToString()+" plans updated.";
+			if(countNoTrojanID>0) {
+				textUpdated+="\r\n"+Lans.g("Trojan","Plans of the file that were skipped because they have no Trojan ID:")+" "+countNoTrojanID;
+			}
+			MessageBox.Show(textUpdated);
 			try{
 				File.Delete(file);
 			}
@@ -262,9 +290,8 @@ namespace OpenPmsDental.Bridges {
 			}
 		}
 
-		///<summary>Returns number of subscribers affected.  Can throw an exception if user clicks cancel in a note box.</summary>
-		private static int ProcessTrojanPlan(string trojanPlan,bool updateBenefits,bool updateNoteAutomatic){
-			TrojanObject troj=ProcessTextToObject(trojanPlan);
+		///<summary>Returns the number of plans updated: 0 when none here has the Trojan ID, and then nothing is written.  Can throw an exception if user clicks cancel in a note box.</summary>
+		public static int ProcessTrojanPlan(TrojanObject troj,bool updateBenefits,bool updateNoteAutomatic){
 			Carrier carrier=new Carrier();
 			carrier.Phone=troj.ELIGPHONE;
 			carrier.ElectID=troj.PAYERID;
@@ -281,13 +308,13 @@ namespace OpenPmsDental.Bridges {
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
 				return ProcessTrojanPlanRouted(troj,carrier,updateBenefits,updateNoteAutomatic);
 			}
+			InsPlan plan=TrojanQueries.GetPlanWithTrojanID(troj.TROJANID);
+			if(plan==null) {
+				return 0;//before the carrier is made: Trojan's file has plans of others too (bug 56)
+			}
 			carrier=Carriers.GetIdentical(carrier);
 			//now, save this all to the database.
 			troj.CarrierNum=carrier.CarrierNum;
-			InsPlan plan=TrojanQueries.GetPlanWithTrojanID(troj.TROJANID);
-			if(plan==null) {
-				return 0;
-			}
 			TrojanQueries.UpdatePlan(troj,plan.PlanNum,updateBenefits);
 			plan=InsPlans.RefreshOne(plan.PlanNum);
 			InsPlan planOld = plan.Copy();

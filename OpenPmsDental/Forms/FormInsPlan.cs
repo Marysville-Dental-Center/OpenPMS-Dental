@@ -2693,7 +2693,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Subscriber ID not allowed to be blank.");
 				return false;
 			}
-			if(textCarrier.Text=="") {
+			if(Carriers.IsNameBlank(textCarrier.Text)) {
 				MsgBox.Show(this,"Carrier not allowed to be blank.");
 				return false;
 			}

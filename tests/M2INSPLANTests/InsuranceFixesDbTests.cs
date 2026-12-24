@@ -336,6 +336,19 @@ namespace M2INSPLANTests {
 			Assert.AreEqual(1,Count("securitylog WHERE PermType="+(int)EnumPermType.InsPlanDropPat+" AND PatNum="+patient.PatNum+" AND FKey="+plan.PlanNum));
 		}
 
+		///<summary>Bug 57: a payer without a name made a carrier without one. Its members stay in the file, and the result says so.</summary>
+		[TestMethod]
+		public void Import834_APayerWithoutAName_IsRefused() {
+			Patient patient=NewPatient();
+			long countCarriers=Count("carrier");
+			EtransL.ImportInsurancePlansReturnData returnData=Import(Get834(patient,"","IMP"+Next(),"G1"),patient);
+			Assert.AreEqual(countCarriers,Count("carrier"));
+			Assert.AreEqual(0,PatPlans.GetPatPlansForPat(patient.PatNum).Count);
+			Assert.AreEqual((1,0),(returnData.skippedPatsCount,returnData.updatedPatsCount));
+			StringAssert.EndsWith(returnData.GetPayersRefusedText(),"The payer with tax ID 930000000: 1 members");
+			Assert.AreEqual("",new EtransL.ImportInsurancePlansReturnData().GetPayersRefusedText());
+		}
+
 		///<summary>Bug 48.</summary>
 		[TestMethod]
 		public void Import834_TheAppointmentsGetThePlan_AndLoseItWithADrop() {

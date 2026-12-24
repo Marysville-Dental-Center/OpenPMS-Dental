@@ -130,6 +130,13 @@ namespace OpenPmsApi.Tests {
 			listBodies=_kit.Serve(ApiOperations.DropTrojanPlan,"{}");
 			ImportCalls.DropTrojan("T100");
 			Assert.AreEqual("{\"TrojanID\":\"T100\"}",listBodies.Single().ToJsonString());
+			_kit.TakeRequests();
+			foreach(string? trojanID in new[] { "","  ",null }) {
+				ImportCalls.DropTrojan(trojanID!);
+				trojanObject.TROJANID=trojanID;
+				Assert.IsFalse(ImportCalls.ApplyTrojan(trojanObject,new Carrier { CarrierName="Example Dental" },true,"Note."));
+			}
+			_kit.AssertRequests();//a blank ID is that of every plan that is not Trojan's
 		}
 
 		[TestMethod]

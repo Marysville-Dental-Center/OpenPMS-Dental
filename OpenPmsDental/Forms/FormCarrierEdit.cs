@@ -268,7 +268,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			if(textCarrierName.Text==""){
+			if(Carriers.IsNameBlank(textCarrierName.Text)){
 				MessageBox.Show(Lan.g(this,"Carrier Name cannot be blank."));
 				return;
 			}

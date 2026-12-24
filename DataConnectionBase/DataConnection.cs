@@ -912,6 +912,15 @@ namespace DataConnectionBase {
 			return table;
 		}
 
+		///<summary>GetTable with parameters: @name in the command for each. Values never become part of the SQL text.</summary>
+		public DataTable GetTable(string command,MySqlParameter[] parameters) {
+			_cmd.Parameters.Clear();
+			for(int i=0;i<parameters.Length;i++) {
+				_cmd.Parameters.Add(parameters[i]);
+			}
+			return GetTable(command);
+		}
+
 		public List<T> GetList<T>(string command,Func<IDataRecord,T> rowToObj,bool doAutoRetry=true) {
 			if(ODBuild.IsDebug()) {
 				if(_logDebugQueries) {

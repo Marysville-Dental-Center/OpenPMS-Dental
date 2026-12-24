@@ -48,8 +48,11 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		#region Trojan
 		///<summary>One plan of Trojan's file: carrier, employer, group, the notes of every subscription, the benefits when isUpdatingBenefits, and the plan's note unless
-		///null. False when no plan has the Trojan ID.</summary>
+		///null. False when no plan has the Trojan ID, and for a blank one: nothing is sent then.</summary>
 		public static bool ApplyTrojan(TrojanObject trojanObject,Carrier carrier,bool isUpdatingBenefits,string? planNote) {
+			if(!TrojanDeletedPlans.IsTrojanID(trojanObject.TROJANID)) {
+				return false;
+			}
 			JsonObject jsonObjectBody=InsuranceCalls.ToBody(new ApplyTrojanPlanRequest { TrojanID=trojanObject.TROJANID,Carrier=CarrierCalls.ToDetails(carrier),
 				EmployerName=trojanObject.ENAME??"",GroupName=trojanObject.PLANDESC??"",GroupNum=trojanObject.POLICYNO??"",BenefitNotes=trojanObject.BenefitNotes??"",
 				PlanNote=planNote });
@@ -59,8 +62,12 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			return InsuranceCalls.Post<TrojanPlanResult>(ApiOperations.ApplyTrojanPlan,jsonObjectBody,timeout:InsuranceCalls.TimeoutMany).PlanNum!=null;
 		}
 
-		///<summary>The plans of a Trojan ID that Trojan deleted: marked in their note, without the ID, and nobody covered by them any more.</summary>
+		///<summary>The plans of a Trojan ID that Trojan deleted: marked in their note, without the ID, and nobody covered by them any more. Nothing is sent for a blank ID.
+		///</summary>
 		public static void DropTrojan(string trojanId) {
+			if(!TrojanDeletedPlans.IsTrojanID(trojanId)) {
+				return;
+			}
 			InsuranceCalls.Post<JsonObject>(ApiOperations.DropTrojanPlan,new DropTrojanPlanRequest { TrojanID=trojanId },timeout:InsuranceCalls.TimeoutMany);
 		}
 		#endregion Trojan

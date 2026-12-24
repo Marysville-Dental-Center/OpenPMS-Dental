@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
@@ -17,36 +18,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),deletePatientRecords);
 			}
-			string whereTrojanID="";
-			for(int i=0;i<deletePatientRecords.Count;i++) {
-				if(i>0) {
-					whereTrojanID+="OR ";
-				}
-				whereTrojanID+="i.TrojanID='"+deletePatientRecords[i][0]+"' ";
-			}
-			string command="SELECT DISTINCT "+
-					"p.FName,"+
-					"p.LName,"+
-					"p.FName,"+
-					"p.LName,"+
-					"p.SSN,"+
-					"p.Birthdate,"+
-					"i.GroupNum,"+
-					"s.SubscriberID,"+
-					"i.TrojanID,"+
-					"CASE i.EmployerNum WHEN 0 THEN '' ELSE e.EmpName END,"+
-					"CASE i.EmployerNum WHEN 0 THEN '' ELSE e.Phone END,"+
-					"c.CarrierName,"+
-					"c.Phone "+
-					"FROM patient p,insplan i,employer e,carrier c,inssub s "+
-					"WHERE p.PatNum=s.Subscriber AND "+
-					"("+whereTrojanID+") AND "+
-					"i.CarrierNum=c.CarrierNum AND "+
-					"s.PlanNum=i.PlanNum AND "+
-					"(i.EmployerNum=e.EmployerNum OR i.EmployerNum=0) AND "+
-					"(SELECT COUNT(*) FROM patplan a WHERE a.PatNum=p.PatNum AND a.InsSubNum=s.InsSubNum) > 0 "+
-					"ORDER BY i.TrojanID,p.LName,p.FName";
-			return Db.GetTable(command);
+			return GetPendingDeletion(deletePatientRecords);
 		}
 
 		///<summary>Get the list of records for the pending plan deletion report for plans which need to be bought to Trojan's attention.</summary>
@@ -54,12 +26,17 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),deleteTrojanRecords);
 			}
-			string whereTrojanID="";
-			for(int i=0;i<deleteTrojanRecords.Count;i++) {
-				if(i>0) {
-					whereTrojanID+="OR ";
-				}
-				whereTrojanID+="i.TrojanID='"+deleteTrojanRecords[i][0]+"' ";
+			return GetPendingDeletion(deleteTrojanRecords);
+		}
+
+		///<summary>The patients covered by the plans with the Trojan IDs of the records, one row each. The IDs come from Trojan's file. A blank one is left out: it would be the ID of
+		///every plan that is not Trojan's (api-insurance-setup.md, bug 54).</summary>
+		private static DataTable GetPendingDeletion(Collection<string[]> collectionRecords) {
+			Meth.NoCheckMiddleTierRole();//Private method.
+			List<OdSqlParameter> listParameters=collectionRecords.Select(x => x[TrojanDeletedPlans.IndexTrojanID]).Where(x => TrojanDeletedPlans.IsTrojanID(x)).Distinct()
+				.Select((x,i) => new OdSqlParameter("paramTrojanID"+i,OdDbType.Text,x)).ToList();
+			if(listParameters.Count==0) {
+				return new DataTable();
 			}
 			string command="SELECT DISTINCT "+
 					"p.FName,"+
@@ -77,20 +54,24 @@ namespace OpenPmsDentalBusiness {
 					"c.Phone "+
 					"FROM patient p,insplan i,employer e,carrier c,inssub s "+
 					"WHERE p.PatNum=s.Subscriber AND "+
-					"("+whereTrojanID+") AND "+
+					"i.TrojanID IN ("+string.Join(",",listParameters.Select(x => DbHelper.ParamChar+x.ParameterName))+") AND i.TrojanID!='' AND "+
 					"i.CarrierNum=c.CarrierNum AND "+
 					"s.PlanNum=i.PlanNum AND "+
 					"(i.EmployerNum=e.EmployerNum OR i.EmployerNum=0) AND "+
 					"(SELECT COUNT(*) FROM patplan a WHERE a.PatNum=p.PatNum AND a.InsSubNum=s.InsSubNum) > 0 "+
 					"ORDER BY i.TrojanID,p.LName,p.FName";
-			return Db.GetTable(command);
+			return Db.GetTable(command,listParameters);
 		}
 
+		///<summary>Null when there is none, and for a blank ID, which is that of every plan that is not Trojan's (api-insurance-setup.md, bug 54).</summary>
 		public static InsPlan GetPlanWithTrojanID(string trojanID){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<InsPlan>(MethodBase.GetCurrentMethod(),trojanID);
 			}
-			string command="SELECT * FROM insplan WHERE TrojanID = '"+POut.String(trojanID)+"'";
+			if(!TrojanDeletedPlans.IsTrojanID(trojanID)) {
+				return null;
+			}
+			string command="SELECT * FROM insplan WHERE TrojanID = '"+POut.String(trojanID)+"' AND TrojanID != ''";
 			return Crud.InsPlanCrud.SelectOne(command);
 		}
 

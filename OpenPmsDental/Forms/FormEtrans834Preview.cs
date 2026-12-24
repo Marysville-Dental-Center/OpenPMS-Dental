@@ -303,6 +303,7 @@ namespace OpenPmsDental {
 			}
 			msg+=importInsurancePlansReturnData.GetContradictionsText();
 			msg+=importInsurancePlansReturnData.GetRefusedText();
+			msg+=importInsurancePlansReturnData.GetPayersRefusedText();
 			#endregion summary output
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(msg);
 			msgBoxCopyPaste.ShowDialog();

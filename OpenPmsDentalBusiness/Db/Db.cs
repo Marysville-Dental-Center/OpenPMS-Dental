@@ -258,6 +258,17 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
+		///<summary>GetTable with parameters: DbHelper.ParamChar and the name in the command for each.</summary>
+		internal static DataTable GetTable(string command,List<OdSqlParameter> listParameters) {
+			LastCommand=command;
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				throw new ApplicationException("Not allowed to send sql directly.  Rewrite the calling class to not use this query:\r\n"+command);
+			}
+			DataTable table=DataCore.GetTable(command,listParameters);
+			table.TableName="";//as above
+			return table;
+		}
+
 		internal static List<T> GetList<T>(string command,Func<IDataRecord,T> rowToObjMethod) {
 			LastCommand=command;
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

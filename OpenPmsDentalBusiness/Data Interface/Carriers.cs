@@ -821,6 +821,12 @@ namespace OpenPmsDentalBusiness{
 			return "";
 		}
 
+		///<summary>Whether a carrier could not be found by the name: empty, or only spaces (api-insurance-setup.md, bug 58).</summary>
+		public static bool IsNameBlank(string carrierName) {
+			Meth.NoCheckMiddleTierRole();
+			return string.IsNullOrWhiteSpace(carrierName);
+		}
+
 		///<summary>The carrierName is case insensitive.</summary>
 		public static List<Carrier> GetByNameAndTin(string carrierName,string tin){
 			Meth.NoCheckMiddleTierRole();

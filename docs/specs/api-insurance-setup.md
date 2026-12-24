@@ -957,6 +957,15 @@ Found while comparing the program with the API for parity ([port note](../port-n
 53. A Trojan plan that was dropped loses its Trojan ID before its coverage is dropped: when that stops, no later file finds it again. The API clears the ID last.
     **Fixed** in the program too.
 
+Found when the difference table was gone through again. All are **fixed** in the program ([port note](../port-notes/BUGS-INSURANCE-3.md)); what the API does of it is said with each:
+
+54. **A line without a Trojan ID took patients off their insurance** (Trojan.cs, `ProcessDeletedPlans`; `InsPlans.GetByTrojanID`): a blank ID was taken for every plan that has none, so a line of status F with an empty ID dropped the coverage of all their
+    patients when the program started, and in `ALLPLANS.TXT` such a plan overwrote the first plan without an ID. **Fixed**: a blank ID finds no plan, is not sent, and the line is skipped and counted. `dropTrojanPlan` and `applyTrojanPlan` refuse one already.
+55. **Trojan's list of deleted plans was trusted**: a blank or short line, or a field without quotes, stopped the start-up check, and the IDs went into the reports' query as they were. **Fixed**: read line by line, the IDs as parameters, the size bounded.
+56. Every plan in `ALLPLANS.TXT` that is not in use here made a carrier. **Fixed**: the plan is looked for first. `applyTrojanPlan` makes none without a plan.
+57. **834 import made a carrier without a name** for a payer without one, and the next such payer's patients got its plans. **Fixed**: the payer is refused, named by its tax ID, and its members stay in the file.
+58. A carrier could be named with only spaces, in Edit Carrier and in the plan window. **Fixed**.
+
 ## 10. Questions for the owner
 
 **Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).

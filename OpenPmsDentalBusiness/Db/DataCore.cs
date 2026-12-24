@@ -18,6 +18,13 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>GetTable with parameters: DbHelper.ParamChar and the name in the command for each.</summary>
+		public static DataTable GetTable(string command,List<OdSqlParameter> listParameters) {
+			using(DataConnection dcon=new DataConnection()) {
+				return ExecuteQueryFunc(() => dcon.GetTable(command,listParameters.Select(x => x.GetMySqlParameter()).ToArray()));
+			}
+		}
+
 		///<summary>Only used if using the server component.  This is used for queries written by the user.  It uses the user with lower privileges  to prevent injection attack.</summary>
 		public static DataTable GetTableLow(string command) {
 			using(DataConnection dcon=new DataConnection(true)) {
