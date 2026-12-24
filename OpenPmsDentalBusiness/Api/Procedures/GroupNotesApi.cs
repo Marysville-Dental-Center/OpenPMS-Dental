@@ -39,14 +39,16 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 	public static class GroupNotesApi {
 		///<summary>Stores the group note a window made (its ProcNum is PROCNUM_UNSAVED until now), with its procedures and signatures. With the practice's setting to join
 		///the procedures' notes, listProcNumsJoined are those whose notes went into it: theirs are emptied, of those still attached and not signed. Its number and note
-		///are put into it. apiSigner, apiSigner2: who makes each signature, null for the signed-in user.</summary>
+		///are put into it. apiSigner, apiSigner2: who makes each signature, null for the signed-in user. listProcNumsAtOpen: the procedures its window opened with, so that a
+		///date, provider or procedure changed since is in the Audit Trail.</summary>
 		public static void Create(Procedure procedureGroup,List<long> listProcNums,List<long> listProcNumsJoined,bool isLocked,ProcNoteSignature? procNoteSignature,
-			ProcNoteSignature? procNoteSignature2=null,ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null)
+			ProcNoteSignature? procNoteSignature2=null,ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null,List<long>? listProcNumsAtOpen=null)
 		{
 			ProcedureGroupNoteNew procedureGroupNoteNew=new ProcedureGroupNoteNew {
 				PatNum=procedureGroup.PatNum,
 				ProcNums=listProcNums,
 				ProcNumsJoined=listProcNumsJoined,
+				ProcNumsAtOpen=listProcNumsAtOpen,
 				Note=procedureGroup.Note??"",
 				ProcDate=DateOnly.FromDateTime(procedureGroup.ProcDate),
 				ProvNum=procedureGroup.ProvNum,

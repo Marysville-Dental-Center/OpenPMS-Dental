@@ -142,7 +142,7 @@ namespace OpenPmsDental {
 						}
 					}
 					else if(appointment.AptStatus==ApptStatus.Scheduled && !HasValidStartTime(appointment)) {
-						MsgBox.Show(this,TEXT_START_TAKEN);
+						MsgBox.Show(this,AppointmentL.TEXT_START_TAKEN);
 					}
 				}
 				ModuleSelected(patnum);//apt.PatNum);//apt might be null if user deleted appt.
@@ -156,9 +156,6 @@ namespace OpenPmsDental {
 				Signalods.SetInvalidAppt(formApptEdit.GetAppointmentOld());//use old here because they cancelled.  Only calling this because there is no S-Class call.
 			}
 		}
-
-		///<summary>For an appointment that was there already: one just made goes to the pinboard instead.</summary>
-		private const string TEXT_START_TAKEN="The start of this appointment is taken by another appointment.  It was left where it is, with its length: move one of them.";
 
 		#region FB-2d-3 - Windows beside the program
 		///<summary>The windows open beside the program (FB-2d), given by the main window. Null in a test: Edit Appointment then blocks, as before.</summary>
@@ -192,7 +189,7 @@ namespace OpenPmsDental {
 						}
 					}
 					else if(appointment.AptStatus==ApptStatus.Scheduled && !HasValidStartTime(appointment)) {
-						MsgBox.Show(this,TEXT_START_TAKEN);
+						MsgBox.Show(this,AppointmentL.TEXT_START_TAKEN);
 					}
 				}
 			}
@@ -2343,9 +2340,7 @@ namespace OpenPmsDental {
 			if(schedule!=null && MsgBox.Show(this,MsgBoxButtons.OKCancel,"This could cause messages to not be sent.  Are you sure?"
 				,MenuItemNames.DeleteWebSchedAsapBlockout))
 			{
-				using IDisposable keptDirect=AppointmentCalls.KeepDirect();//MA-ROUTE-APPT: no operation deletes a block of this kind, which nothing makes any more
-				Schedules.Delete(schedule,true);
-				Schedules.BlockoutLogHelper(BlockoutAction.Delete,schedule);
+				AppointmentL.TrySave(this,() => Schedules.DeleteBlockout(schedule,BlockoutAction.Delete));
 				RefreshPeriodSchedules();
 			}
 		}

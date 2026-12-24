@@ -38,13 +38,6 @@ namespace OpenPmsDental {
 			_appointmentStored=_appointment.AptNum==0 ? null : _appointment.Copy();
 		}
 
-		///<summary>Whether the shortest appointment there is would have its place. When not, the appointment keeps its length and stays where it is: no length fits.</summary>
-		private bool Routed_IsStartFree() {
-			Appointment appointment=_appointment.Copy();
-			appointment.Pattern="/";
-			return !Appointments.TryAdjustAppointment(appointment,null,false,false,true,true,out bool _);
-		}
-
 		///<summary>Keeps a Yes for the save. Returns isYes.</summary>
 		private bool Routed_KeepYes(string code,bool isYes) {
 			if(isYes) {
@@ -97,8 +90,10 @@ namespace OpenPmsDental {
 			_appointmentPlacedResult=appointmentPlacedResult!;
 			_listLabCaseNumsPicked=new List<long>();
 			TextPlacement=AppointmentL.GetPlacementText(_appointmentPlacedResult);
-			if(_isPlaceFittedFromChart && TextPlacement!="") {
-				MsgBox.Show(this,TextPlacement);
+			if(_isPlaceFittedFromChart) {
+				if(TextPlacement!="" && _appointmentPlacedResult.Placement!=AppointmentPlacedResult.PlacementKept) {//of a start that is taken the Chart says nothing
+					MsgBox.Show(this,TextPlacement);
+				}
 				TextPlacement="";
 			}
 			AppointmentL.ShowWarnings(this,_appointmentPlacedResult,isProviderTold);

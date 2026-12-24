@@ -82,15 +82,20 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 					&& hashSetAnswered.Add(ex.Question.Code+" "+ex.Question.Entry+" "+ToText(ex.Question.ProcNoteNum)))
 				{
 					string? value=funcAsk(ex.Question);
-					if(value==null || (value==No && !IsNoAnAnswer(ex.Question.Code))) {
+					if(!IsGoingOn(ex.Question,value)) {
 						throw new ApiConfirmDeclinedException(ex);
 					}
 					//Refused, so nothing was done with its key: the answered request is another request, with a key of its own.
 					JsonObject bodyAnswered=(JsonObject)apiKeptSave.Body.DeepClone();
-					Answer(bodyAnswered,ex.Question,value);
+					Answer(bodyAnswered,ex.Question,value!);
 					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,bodyAnswered);
 				}
 			}
+		}
+
+		///<summary>Whether the save goes on with the answer.</summary>
+		internal static bool IsGoingOn(ApiQuestion apiQuestion,string? value) {
+			return value!=null && (value!=No || IsNoAnAnswer(apiQuestion.Code));
 		}
 
 		///<summary>A No to any other question saves nothing (saveProcedure's description).</summary>
@@ -108,6 +113,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				case CodeSignatureCleared:
 					body["ConfirmSignaturesCleared"]=true;
 					return;
+			}
+			if(body["EditedEntries"] is JsonArray jsonArrayEdited && apiQuestion.Entry>=0 && apiQuestion.Entry<jsonArrayEdited.Count) {
+				GetAnswers((JsonObject)jsonArrayEdited[apiQuestion.Entry]!)[apiQuestion.Code]=value;
+				return;
 			}
 			if(body["Edited"] is JsonObject jsonObjectEdited) {
 				GetAnswers(jsonObjectEdited)[apiQuestion.Code]=value;

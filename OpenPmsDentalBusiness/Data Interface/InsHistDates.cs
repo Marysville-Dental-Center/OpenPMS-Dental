@@ -115,6 +115,9 @@ namespace OpenPmsDentalBusiness {
 		///the row. Recalls are synched once at the end. Returns a message for each action that could not be saved.</summary>
 		public static List<string> ApplyActions(Patient patient,InsSub insSub,List<InsHistAction> listActions,List<ClaimProc> listClaimProcs) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.Procs.ProceduresArea.IsRouted()) {//MA-ROUTE-PROC: with the notes for dates the window does not show
+				return Api.Procs.InsuranceHistoryApi.Save(patient.PatNum,insSub.InsSubNum,listActions);
+			}
 			List<string> listMessages=new List<string>();
 			bool isChanged=false;
 			for(int i=0;i<listActions.Count;i++) {

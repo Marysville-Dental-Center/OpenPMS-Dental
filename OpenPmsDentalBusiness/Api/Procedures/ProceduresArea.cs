@@ -16,9 +16,15 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public const string ResourcePath="/procedurelogs";
 		public const string FeatureProceduresArea="ProceduresArea";
 
+		#region To be generated: tools/api-client/operations.txt does not name it yet
+		public static ApiOperation SaveProcedureInsuranceHistory { get; }=new ApiOperation("saveProcedureInsuranceHistory","POST","/procedurelogs/InsuranceHistory/Save","1.0",
+			needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"InsPlanEdit,FamilyModule",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject));
+		#endregion To be generated
+
 		///<summary>What the area calls beside its plain rows; the server must list them all.</summary>
 		private static readonly ApiOperation[] _arrayOperations=new[] {
-			ApiOperations.GetProcedure,ApiOperations.SaveProcedure,ApiOperations.CreateProcedures,ApiOperations.DeleteProcedure,ApiOperations.InvalidateProcedure,
+			ApiOperations.GetProcedure,ApiOperations.SaveProcedure,ApiOperations.CreateProcedures,ApiOperations.DeleteProcedure,ApiOperations.CancelNewProcedure,
+			ApiOperations.InvalidateProcedure,SaveProcedureInsuranceHistory,
 			ApiOperations.ChangeProcedureStatuses,ApiOperations.GetAppointment,ApiOperations.CompleteAppointment,ApiOperations.DeleteProcedures,ApiOperations.UpdateProcedures,ApiOperations.SaveProcedureNote,
 			ApiOperations.SignProcedureNotes,ApiOperations.GetProcedureNoteSignatureKey,ApiOperations.GetAppendedNoteSignatureKey,ApiOperations.LogSignerChange,
 			ApiOperations.AttachProcedureLab,ApiOperations.DetachProcedureLab,ApiOperations.RunProceduresMaintenanceCheck,ApiOperations.MergeProviders,

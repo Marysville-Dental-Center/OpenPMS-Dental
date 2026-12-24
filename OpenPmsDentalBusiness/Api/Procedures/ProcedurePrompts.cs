@@ -11,6 +11,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		private static readonly Dictionary<string,string> _dictCodes=new Dictionary<string,string>(StringComparer.Ordinal) {
 			["Drug quantity and unit are not entered.  Continue anyway?"]="drug_quantity",
 			["Prosthesis date not entered. Continue anyway?"]="prosthesis_date",
+			["At least one type code should be checked for prosthesis.  Continue anyway?"]="prosthesis_type",//Canada
 			["The provider for the associated payment splits will be changed to match the provider on the procedure. Continue?"]="split_provider",
 			["The provider for the associated adjustments will be changed to match the provider on the procedure. Continue?"]="adjustment_provider",
 			["This procedure has adjustments attached to it. Changing the status from completed will delete any adjustments for the procedure. Continue?"]

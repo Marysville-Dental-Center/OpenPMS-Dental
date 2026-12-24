@@ -83,7 +83,7 @@ namespace OpenPmsDental {
 				//The groups go with the request when nothing of the click was stored by a window; else they are made afterwards, as the program does.
 				proceduresEntered=ProcedureSaves.EnterClick(Pd.PatNum,listProcedures,ChartEntry_GetTreatPlanNums(),
 					x => procButton!=null && procButton.IsMultiVisit && _listProceduresCharted.IsNullOrEmpty() ? ChartEntry.GetMultiVisitGroups(x,hasAutoCodes,_toothChartRelay.SelectedTeeth) : null,
-					(apiQuestion,procedure) => ProceduresQuestionL.For(Pd.Patient,x => procedure)(apiQuestion));
+					(apiQuestion,procedure) => ProceduresQuestionL.For(Pd.Patient,x => procedure)(apiQuestion),_toothChartRelay.SelectedTeeth.ToList());
 			}
 			catch(ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);

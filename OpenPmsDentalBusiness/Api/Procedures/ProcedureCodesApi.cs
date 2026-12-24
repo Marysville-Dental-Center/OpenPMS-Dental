@@ -61,13 +61,14 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		#region Tools
 		///<summary>Replaces the code groups by the default ones of the code system. IsDone false: benefits use a group that no default one matches, and doKeepUnmatched
-		///is false; nothing is changed then.</summary>
-		public static CodeGroupResetResult ResetCodeGroups(EnumDentalCodeSystem codeSystem,bool doKeepUnmatched) {
+		///is false; nothing is changed then. isRunEntered, here and below: an earlier tool of the same run of Procedure Code Tools entered the run in the Audit Trail, which has it
+		///once.</summary>
+		public static CodeGroupResetResult ResetCodeGroups(EnumDentalCodeSystem codeSystem,bool doKeepUnmatched,bool isRunEntered=false) {
 			CodeGroupResetResult codeGroupResetResult=new CodeGroupResetResult { CodeSystem=codeSystem };
 			ResetCodeGroupsResponse resetCodeGroupsResponse;
 			try {
 				resetCodeGroupsResponse=ProcedureCalls.Save<ResetCodeGroupsResponse>(new object(),ApiOperations.ResetCodeGroups,
-					new JsonObject { ["CodeSystem"]=codeSystem.ToString(),["KeepUnmatched"]=doKeepUnmatched }).Value!;
+					AddRunEntered(new JsonObject { ["CodeSystem"]=codeSystem.ToString(),["KeepUnmatched"]=doKeepUnmatched },isRunEntered)).Value!;
 			}
 			catch(ApiException ex) when(ex.Code=="unmatched_groups") {
 				return codeGroupResetResult;
@@ -82,14 +83,21 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		///<summary>Deletes the unused T codes and puts the others away.</summary>
-		public static void ClearTCodes() {
-			ProcedureCalls.Save<ClearTCodesResponse>(new object(),ApiOperations.ClearTCodes,new JsonObject());
+		public static void ClearTCodes(bool isRunEntered=false) {
+			ProcedureCalls.Save<ClearTCodesResponse>(new object(),ApiOperations.ClearTCodes,AddRunEntered(new JsonObject(),isRunEntered));
+		}
+
+		private static JsonObject AddRunEntered(JsonObject body,bool isRunEntered) {
+			if(isRunEntered) {
+				body["IsRunEntered"]=true;
+			}
+			return body;
 		}
 		#endregion Tools
 
 		#region Imports
 		///<summary>Applies the import of a CDT or CDA file.</summary>
-		public static ProcedureCodeImportDone ApplyImport(ProcCodeImportPlan procCodeImportPlan) {
+		public static ProcedureCodeImportDone ApplyImport(ProcCodeImportPlan procCodeImportPlan,bool isRunEntered=false) {
 			return ApplyImport(procCodeImportPlan.CodeSystem==EnumDentalCodeSystem.CDA ? "Cda" : "Cdt",
 				procCodeImportPlan.ListAdds.Select(x => ToAdd(x.ProcedureCode,x.CategoryName)).ToList(),
 				procCodeImportPlan.ListChanges.Select(x => {
@@ -104,7 +112,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 						jsonObject["MoveToObsolete"]=true;
 					}
 					return (jsonObject,x.ProcCode);
-				}).ToList(),new JsonObject());
+				}).ToList(),AddRunEntered(new JsonObject(),isRunEntered));
 		}
 
 		///<summary>Applies the import of Other Procedure Codes.</summary>

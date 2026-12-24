@@ -53,6 +53,9 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>MA-ROUTE-PROC: an operation of this run has entered it in the Audit Trail, which has one line for a run of several tools.</summary>
+		private bool _isRunEntered;
+
 		///<summary>D Codes (CDT) or, in Canada, CDA Codes: imports the code file the office picks. Returns true if any code was added or changed.</summary>
 		private bool RunCodeImport() {
 			//Security Admin is checked here too, not only by the caller: the Setup Wizard also opens this window.
@@ -115,11 +118,14 @@ namespace OpenPmsDental{
 			}
 			Cursor=Cursors.WaitCursor;
 			ProcCodeImportResult procCodeImportResult=null;
-			bool isApplied=ProceduresQuestionL.TrySave(this,() => { procCodeImportResult=ProcCodeImports.Apply(procCodeImportPlan); });
+			bool isApplied=ProceduresQuestionL.TrySave(this,() => { procCodeImportResult=ProcCodeImports.Apply(procCodeImportPlan,isRunEntered:_isRunEntered); });
 			Cursor=Cursors.Default;
 			if(!isApplied) {
 				return false;
 			}
+			//An import of which the API took no row writes nothing.
+			_isRunEntered|=ProceduresArea.IsOn() && procCodeImportResult.CountAdded+procCodeImportResult.CountDescriptionsUpdated+procCodeImportResult.CountAbbrsFilled
+				+procCodeImportResult.CountMovedToObsolete>0;
 			ProceduresQuestionL.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);
 			ProceduresQuestionL.ShowCodesRefused(procCodeImportResult.ListRefused);
 			MessageBox.Show(this,ProcCodeImports.GetLogText(codeSystem,procCodeImportResult));
@@ -156,7 +162,7 @@ namespace OpenPmsDental{
 				return false;
 			}
 			CodeGroupResetResult codeGroupResetResult=null;
-			if(!ProceduresQuestionL.TrySave(this,() => { codeGroupResetResult=CodeGroupResets.Reset(codeSystem,doKeepUnmatched:hasUnmatched); })) {
+			if(!ProceduresQuestionL.TrySave(this,() => { codeGroupResetResult=CodeGroupResets.Reset(codeSystem,doKeepUnmatched:hasUnmatched,isRunEntered:_isRunEntered); })) {
 				return false;
 			}
 			if(!codeGroupResetResult.IsDone) {
@@ -164,6 +170,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Code groups were changed by someone else. Nothing was reset. Please run the tool again.");
 				return false;
 			}
+			_isRunEntered=ProceduresArea.IsOn();
 			CodeGroups.RefreshCache();
 			ProceduresQuestionL.SetInvalid(InvalidType.CodeGroups);
 			MessageBox.Show(this,CodeGroupResets.GetLogText(codeGroupResetResult));
@@ -193,11 +200,13 @@ namespace OpenPmsDental{
 				return;
 			}
 			Changed=false;
+			_isRunEntered=false;
 			int rowsInserted=0;
 			#region N Codes
 			if(checkNcodes.Checked) {
 				try {
 					rowsInserted+=FormProcCodes.ImportProcCodes("",null,Properties.Resources.NoFeeProcCodes);
+					_isRunEntered=ProceduresArea.IsOn();
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ProcedureCalls.GetTextShown(ex));
@@ -302,7 +311,8 @@ namespace OpenPmsDental{
 			//data, kept as reviewed SQL, and the OpenPMS API is the one writer of recall types and triggers (docs/port-notes/SP-RECALL.md).
 			#region T Codes
 			if(checkTcodes.Checked){//Even though this is first in the interface, we need to run it last, since other regions need the T codes above.
-				if(ProceduresQuestionL.TrySave(this,ProcedureCodes.TcodesClear)) {
+				if(ProceduresQuestionL.TrySave(this,() => ProcedureCodes.TcodesClear(_isRunEntered))) {
+					_isRunEntered=ProceduresArea.IsOn();
 					Changed=true;
 					//yes, this really does refresh before moving on.
 					ProceduresQuestionL.SetInvalid(InvalidType.Defs, InvalidType.ProcCodes);
@@ -314,7 +324,7 @@ namespace OpenPmsDental{
 			#endregion
 			if(Changed) {
 				MessageBox.Show(Lan.g(this,"Done."));
-				if(!ProceduresArea.IsOn() || !(checkNcodes.Checked || checkCodeImport.Checked || checkCodeGroups.Checked || checkTcodes.Checked)) {//MA-ROUTE-PROC: these operations write it
+				if(!_isRunEntered) {
 					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"New Customer Procedure codes tool was run.");
 				}
 			}

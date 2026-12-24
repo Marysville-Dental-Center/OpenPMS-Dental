@@ -134,6 +134,29 @@ namespace BPROCTests {
 			Assert.IsTrue(Procedures.GetOneProc(procedure.ProcNum,false).NoBillIns,"Saved, it stays.");
 		}
 
+		///<summary>Procedures 33: Cancel of a new procedure deletes the adjustments made in its window, not one that was there before and was put on it.</summary>
+		[TestMethod]
+		public void EditProcedure_New_AddExistingAdj_ThenCancel_PutsTheAdjustmentBack() {
+			Patient patient=NewPatient("Adj");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7310",ProcStat.C,"",100,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Adjustment adjustmentBefore=AdjustmentT.MakeAdjustment(patient.PatNum,-20,adjDate:DateTime.Today.AddDays(-30));
+			EditProcedure(patient,procedure,formProcEdit => {
+				formProcEdit.IsNew=true;
+				System.Reflection.MethodInfo methodInfo=typeof(OpenPmsDental.FormProcEdit).GetMethod("ExistingAdj_Attach",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+				methodInfo.Invoke(formProcEdit,new object[] { Adjustments.GetOne(adjustmentBefore.AdjNum) });
+				WindowRig.Get<dynamic>(formProcEdit,"_loadData").ArrAdjustments=Adjustments.GetForProcs(new List<long> { procedure.ProcNum }).ToArray();
+				typeof(OpenPmsDental.FormProcEdit).GetMethod("FillAdj",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formProcEdit,null);
+				Assert.AreEqual(procedure.ProcNum,Adjustments.GetOne(adjustmentBefore.AdjNum).ProcNum,"On the procedure at once.");
+				formProcEdit.DialogResult=System.Windows.Forms.DialogResult.Cancel;
+				WindowRig.CallWith(formProcEdit,"FormProcEdit_FormClosing",new System.Windows.Forms.FormClosingEventArgs(System.Windows.Forms.CloseReason.UserClosing,false));
+			});
+			Adjustment adjustment=Adjustments.GetOne(adjustmentBefore.AdjNum);
+			Assert.IsNotNull(adjustment,"It was there before the procedure.");
+			Assert.AreEqual(0,adjustment.ProcNum);
+			Assert.AreEqual(adjustmentBefore.ProcDate,adjustment.ProcDate);
+			Assert.AreEqual(-20,adjustment.AdjAmt);
+		}
+
 		///<summary>Procedures 4: Complete is picked and the window is cancelled, then saved.</summary>
 		[TestMethod]
 		public void EditProcedure_PickComplete_SetsTheFirstVisitOnlyWhenSaved() {

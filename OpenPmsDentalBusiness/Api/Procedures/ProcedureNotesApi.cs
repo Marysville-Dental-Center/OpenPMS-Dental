@@ -138,12 +138,15 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		///<summary>Signs the newest note of each procedure as it is stored, by a signature this computer encrypts with the note's key text (a Topaz pad's, a digital
 		///one, or one drawing for many notes). funcSign: the encrypted signature for a key text and whether it is a Topaz one. box 2: a group note's second
-		///signature. apiSigner: who signs, null for the signed-in user. Returns for each whether it was signed, or why not, as ProcNoteEditing.Sign does. Throws when the
+		///signature. apiSigner: who signs, null for the signed-in user. isSameSave: the notes were stored a moment ago by the same save, whose rows take the signatures. isLocked:
+		///each completed procedure is locked as it is signed. Returns for each whether it was signed, or why not, as ProcNoteEditing.Sign does. Throws when the
 		///API cannot be used.</summary>
-		public static List<ProcNoteSignResult> SignAsStored(List<long> listProcNums,Func<string,(string signature,bool isTopaz)> funcSign,int box=1,ApiSigner? apiSigner=null) {
+		public static List<ProcNoteSignResult> SignAsStored(List<long> listProcNums,Func<string,(string signature,bool isTopaz)> funcSign,int box=1,ApiSigner? apiSigner=null,
+			bool isSameSave=false,bool isLocked=false)
+		{
 			List<ProcNoteSignResult> listResults=listProcNums.Distinct().Select(x => new ProcNoteSignResult { ProcNum=x }).ToList();
 			SignProcedureNotesRequest signProcedureNotesRequest=new SignProcedureNotesRequest { Signatures=new List<SignProcedureNotesRequestSignaturesItem>(),
-				Box=box==1 ? (int?)null : box };
+				Box=box==1 ? (int?)null : box,IsSameSave=isSameSave ? true : (bool?)null,IsLocked=isLocked ? true : (bool?)null };
 			foreach(ProcNoteSignResult signResult in listResults) {
 				JsonObject jsonObjectKey;
 				try {

@@ -1493,9 +1493,7 @@ namespace OpenPmsDental {
 			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
 				return;
 			}
-			formAdjustmentPicker.AdjustmentSelected.ProcNum=_procedure.ProcNum;
-			formAdjustmentPicker.AdjustmentSelected.ProcDate=_procedure.ProcDate;
-			Adjustments.Update(formAdjustmentPicker.AdjustmentSelected);
+			ExistingAdj_Attach(formAdjustmentPicker.AdjustmentSelected);//FormProcEdit.ExistingAdj.cs
 			_loadData.ArrAdjustments=Adjustments.GetForProcs(new List<long>() { _procedure.ProcNum }).ToArray();
 			FillAdj();
 			Signalods.SetInvalid(InvalidType.BillingList);
@@ -2989,8 +2987,12 @@ namespace OpenPmsDental {
 					ClaimProcs.Delete(_listClaimProcs[i]);
 					//}
 				}
+				ExistingAdj_PutBack();
 				//delete any newly created adjustments (typically from a discount plan
 				for(int i = 0;i<_listAdjustments.Count;++i) {
+					if(_listAdjustmentsBefore.Exists(x => x.AdjNum==_listAdjustments[i].AdjNum)) {
+						continue;//it was there before
+					}
 					Adjustments.Delete(_listAdjustments[i]);
 				}
 			}

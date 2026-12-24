@@ -812,13 +812,14 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Used to check whether codes starting with T exist and are in a visible category.  If so, it moves them to the Obsolete category.  If the T code has never been used, then it deletes it.</summary>
-		public static void TcodesClear() {
+		///<param name="isRunEntered">MA-ROUTE-PROC: an earlier tool of the same run entered the run in the Audit Trail.</param>
+		public static void TcodesClear(bool isRunEntered=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod());
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),isRunEntered);
 				return;
 			}
 			if(Api.Procs.ProceduresArea.IsRouted()) {
-				Api.Procs.ProcedureCodesApi.ClearTCodes();
+				Api.Procs.ProcedureCodesApi.ClearTCodes(isRunEntered);
 				return;
 			}
 			//first delete any unused T codes

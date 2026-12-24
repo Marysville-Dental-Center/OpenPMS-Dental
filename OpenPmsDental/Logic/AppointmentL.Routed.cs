@@ -93,8 +93,15 @@ namespace OpenPmsDental {
 			return false;
 		}
 
+		///<summary>For an appointment that was there already: one just made goes to the pinboard instead.</summary>
+		public const string TEXT_START_TAKEN="The start of this appointment is taken by another appointment.  It was left where it is, with its length: move one of them.";
+
 		///<summary>What a save that fits an appointment into its place did with it, and why, in the schedule's words; "" when it was kept, or went where the user sent it.</summary>
 		public static string GetPlacementText(AppointmentPlacedResult appointmentPlacedResult) {
+			if(appointmentPlacedResult.Placement==AppointmentPlacedResult.PlacementKept) {
+				return appointmentPlacedResult.PlacementReason==AppointmentPlacedResult.ReasonStartTaken && appointmentPlacedResult.Appointment?.AptStatus==ApptStatus.Scheduled
+					? TEXT_START_TAKEN : "";
+			}
 			return appointmentPlacedResult.PlacementReason switch {
 				AppointmentPlacedResult.ReasonTooLong => "Appointment is too long and would overlap another appointment or blockout.  Automatically shortened to fit.",
 				AppointmentPlacedResult.ReasonBlockout => "Appointment type cannot be scheduled on this blockout.  Moving appointment to pinboard.",

@@ -2612,7 +2612,7 @@ namespace OpenPmsDental{
 			{
 				//Adjusts _appointment.Pattern directly when necessary.
 				if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: the save does it, and says so
-					_isPlaceFittedFromChart=Routed_IsStartFree();
+					_isPlaceFittedFromChart=true;
 				}
 				else if(ControlAppt.TryAdjustAppointmentPattern(_appointment,ControlApptPanel.GetListOpsVisible())) {
 					MsgBox.Show(this,"Appointment is too long and would overlap another appointment or blockout.  Automatically shortened to fit.");

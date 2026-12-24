@@ -34,6 +34,9 @@ namespace OpenPmsDental {
 		///<summary>Do Not Bill to Ins was clicked; how the box was before the first click.</summary>
 		private bool _isNoBillInsClicked;
 		private bool? _isNoBillInsAtLoad;
+		///<summary>The account's quick charge of several codes: instead of saving, Save gives what it would send, and what is left to do on this computer once that is stored. A
+		///window that a signature of this computer or another signer goes with saves by itself.</summary>
+		public Action<ProcedureSave,Action> ActionCollect;
 		private string _canadaLabFeesAtLoad="";
 
 		///<summary>A new procedure of which nothing is stored yet.</summary>
@@ -58,8 +61,8 @@ namespace OpenPmsDental {
 		private Procedure _procedureStoredFirst;
 
 		///<summary>Referral, Add Estimate, Add Adjustment, Add Existing Adj and an estimate's own window need the number of the procedure, which the program's new procedure has from
-		///the start. Here it is stored when the first of them is used: as planned until Save, and Cancel deletes it with what was added. False when it was refused, which the user
-		///has been told.</summary>
+		///the start. Here it is stored when the first of them is used: as a planned draft until Save, and Cancel takes it back with what was added. False when it was refused, which
+		///the user has been told.</summary>
 		private bool Routed_TryStoreFirst() {
 			if(!ProceduresArea.IsOn() || !IsUnsaved) {
 				return true;
@@ -82,13 +85,12 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>Cancel after Routed_TryStoreFirst: as the program's Cancel of a new procedure, the adjustments on it go, then the procedure with its estimates and referrals.</summary>
+		///<summary>Cancel after Routed_TryStoreFirst: as the program's Cancel of a new procedure, it goes with its estimates and the adjustments made on it, without a permission or a
+		///line in the Audit Trail. One with a referral, a prescription or the like stays, as in the program.</summary>
 		private void CancelStoredFirst() {
 			if(!ProceduresQuestionL.TrySave(this,() => {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				foreach(Adjustment adjustment in Adjustments.GetForProcs(new List<long> { _procedureStoredFirst.ProcNum })) {
-					Adjustments.Delete(adjustment);
-				}
+				ExistingAdj_PutBack();
 				ProcedureSaves.CancelStored(_procedureStoredFirst);
 			})) {
 				MsgBox.Show(this,"The new procedure could not be taken back. Delete it in the Chart.");
@@ -153,6 +155,7 @@ namespace OpenPmsDental {
 				Signer=_apiSigners.Get(),
 				Source=IsUnsaved ? SourceEntry : null,
 				SalesTaxProcNums=IsUnsaved ? ListProcNumsTaxed : null,
+				LabFees=isLabFeesChanged ? new List<decimal> { (decimal)labFee1,(decimal)labFee2 } : null,
 			};
 			if(IsUnsaved && IsSecondSalesTaxConfirmed) {
 				procedureSave.Answers["sales_tax_exists"]=ProcedureCalls.Yes;
@@ -162,7 +165,7 @@ namespace OpenPmsDental {
 			}
 			//A Topaz pad's or a digital signature is encrypted on this computer, with the key of the note once it is stored.
 			bool isSignedAfter=isSigned && procedureSave.Signature==null;
-			//A locked note is not signed any more: then the lock comes last.
+			//A locked note is not signed any more: then the lock goes with the signature.
 			bool isLockedAfter=isSignedAfter && _procedure.IsLocked && !_procedureOld.IsLocked;
 			if(isLockedAfter) {
 				_procedure.IsLocked=false;
@@ -193,6 +196,23 @@ namespace OpenPmsDental {
 				procedureSave.ClaimNumsSeen=_listClaimProcs.Select(x => x.ClaimNum).Where(x => x>0).Distinct().ToList();
 			}
 			ProcStat procStatOld=_procedureOld.ProcStatus;
+			bool isSurf=_procedureCode.TreatArea==TreatmentArea.Surf;
+			string surfDisplayed=textSurfaces.Text;
+			Procedure procedure=_procedure;
+			void AfterStored() {
+				if(isSurf) {
+					//LINGUAL-V: the API does not keep this table yet, so the program writes it after the save.
+					ProcLingualClassVs.SetFromDisplay(procedure.ProcNum,procedure.Surf,surfDisplayed);
+				}
+				if(_isNoBillInsClicked && AutomationDoNotBillIns.DoesFire(_isNoBillInsAtLoad,procedure.NoBillIns)) {
+					AutomationL.Trigger(EnumAutomationTrigger.DoNotBillInsuranceCheck,null,procedure.PatNum,triggerObj:procedure);
+				}
+			}
+			if(ActionCollect!=null && IsUnsaved && !isSignedAfter && _apiSigners.Get()==null) {
+				ActionCollect(procedureSave,AfterStored);
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
@@ -219,19 +239,10 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 			}
 			_apiSigners.LogWaiting(_procedure.ProcNum);
-			if((!isSignedAfter || SignAfterSave()) && isLockedAfter) {
-				LockAfterSave();
+			if(isSignedAfter && SignAfterSave(isSameSave:isTextChanged,isLocked:isLockedAfter)) {
+				_procedure.IsLocked|=isLockedAfter;
 			}
-			if(isLabFeesChanged) {
-				SaveLabFees(listProceduresLab,labFee1,labFee2);
-			}
-			if(_procedureCode.TreatArea==TreatmentArea.Surf) {
-				//LINGUAL-V: the API does not keep this table yet, so the program writes it after the save.
-				ProcLingualClassVs.SetFromDisplay(_procedure.ProcNum,_procedure.Surf,textSurfaces.Text);
-			}
-			if(_isNoBillInsClicked && AutomationDoNotBillIns.DoesFire(_isNoBillInsAtLoad,_procedure.NoBillIns)) {
-				AutomationL.Trigger(EnumAutomationTrigger.DoNotBillInsuranceCheck,null,_procedure.PatNum,triggerObj:_procedure);
-			}
+			AfterStored();
 			if(procStatOld!=ProcStat.C && _procedure.ProcStatus==ProcStat.C && !_isQuickAdd) {
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,new List<string> { ProcedureCodes.GetStringProcCode(_procedure.CodeNum) },_procedure.PatNum);
 			}
@@ -239,37 +250,14 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 
-		///<summary>The lab fees typed on the Canada tab. The procedure is saved whatever happens here; the user is told what was not.</summary>
-		private void SaveLabFees(List<Procedure> listProceduresLab,double labFee1,double labFee2) {
-			try {
-				LabFeesApi.Save(_procedure,listProceduresLab,labFee1,labFee2,fee => Procedures.MakeCanadaLab(_procedure,fee));
-			}
-			catch(ApiException ex) {
-				MessageBox.Show(this,Lan.g(this,"The procedure was saved, but not all of its lab fees.")+"\r\n"+ProcedureCalls.GetUserText(ex));
-			}
-		}
-
-		///<summary>Lock, once the signature this computer encrypts is on the note.</summary>
-		private void LockAfterSave() {
-			Procedure procedureOld=_procedure.Copy();
-			_procedure.IsLocked=true;
-			try {
-				ProcedureSaves.Save(new ProcedureSave(_procedure,procedureOld),null);
-			}
-			catch(ApiException ex) {
-				_procedure.IsLocked=false;
-				MessageBox.Show(this,Lan.g(this,"The procedure was saved and signed, but not locked.")+"\r\n"+ProcedureCalls.GetUserText(ex));
-			}
-		}
-
-		///<summary>Signs the note just saved with the signature this computer encrypts. The procedure is saved whatever happens here; the user is told when the note is
-		///not signed, and it is false then.</summary>
-		private bool SignAfterSave() {
+		///<summary>Signs the note with the signature this computer encrypts, and locks the procedure with it. isSameSave: the note was saved a moment ago, and its row takes the
+		///signature. The procedure is saved whatever happens here; the user is told when the note is not signed, and it is false then: it is not locked either.</summary>
+		private bool SignAfterSave(bool isSameSave,bool isLocked) {
 			string reason;
 			try {
 				bool isTopaz=signatureBoxWrapper.GetSigIsTopaz();
 				List<ProcNoteSignResult> listResults=ProcedureNotesApi.SignAsStored(new List<long> { _procedure.ProcNum },
-					keyText => (signatureBoxWrapper.GetSignature(keyText),isTopaz),apiSigner:_apiSigners.Get());
+					keyText => (signatureBoxWrapper.GetSignature(keyText),isTopaz),apiSigner:_apiSigners.Get(),isSameSave:isSameSave,isLocked:isLocked);
 				if(listResults[0].IsSigned) {
 					return true;
 				}
@@ -281,7 +269,8 @@ namespace OpenPmsDental {
 			catch(Helper32Exception ex) {
 				reason=ex.Message;
 			}
-			MessageBox.Show(this,Lan.g(this,"The procedure was saved, but its note was not signed.")+"\r\n"+reason);
+			MessageBox.Show(this,Lan.g(this,isLocked ? "The procedure was saved, but its note was not signed, and it was not locked." : "The procedure was saved, but its note was not signed.")
+				+"\r\n"+reason);
 			return false;
 		}
 

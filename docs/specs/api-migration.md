@@ -122,14 +122,14 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   permissions, questions and texts. Each difference found has one of three verdicts in the area's port note: **a bug of the program** that the move fixes (named, with its number in the design's section 9), **a decision of the
   owner** (linked), or **to close**, by the API or by the program. "Different when routed" without a verdict is not one. An area with a row "to close" is not switched on.
 
-  Compared with the service at `c591d7e` on 2026-12-23, difference by difference:
+  Compared with the service at `c591d7e` on 2026-12-23, difference by difference ("specified": in the specification at `a71cb52`, used by the program, and waiting for the service's commit):
 
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
   | [Setup lists](../port-notes/MA-ROUTE-1.md#parity), at `a8e55bd` | 16 | 9 | 5 | 2 | 0 |
-  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 29 | 5 | 7 | 17 | 0 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 29 | 5 | 7 | 17: 13 specified, 4 not | 0 |
   | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 16 | 10 | 4 | 1 | 1 |
-  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity), at `db3b082` | 23 | 10 | 3 | 10 | 0 |
+  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity), at `db3b082` | 23 | 10 | 3 | 10: 6 specified, 4 not | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program), at `db3b082` | 19 | 10 | 4 | 5 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity); of the 15 to close, 11 are specified at `a71cb52` | 30 | 10 | 5 | 15 | 0 |
 

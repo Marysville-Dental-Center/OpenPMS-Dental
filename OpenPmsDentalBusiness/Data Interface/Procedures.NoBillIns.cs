@@ -112,7 +112,8 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			if(ProceduresArea.IsRouted()) {//MA-ROUTE-PROC: logged there; it may be refused (Api.ApiException)
-				return ProcedureSaves.ClearNoBillIns(procedure,ClaimProcs.RefreshForProc(procedure.ProcNum));
+				ProcedureSaves.ClearNoBillIns(procedure);
+				return true;
 			}
 			UpdateNoBillIns(procedure.ProcNum,false);
 			procedure.NoBillIns=false;

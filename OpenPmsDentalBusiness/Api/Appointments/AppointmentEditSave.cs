@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>Where one set to Broken goes: "Stay", "Unscheduled" or "Pinboard"; "" for one that is not.</summary>
 		public string Then { get; set; }="";
 		///<summary>It is fitted into its place: shorter where it is too long; off the schedule where it starts on a blockout it may not sit on or, a new one, under another
-		///appointment.</summary>
+		///appointment. One that was there and starts under another keeps its place and its length.</summary>
 		public bool IsPlaceFitted { get; set; }
 		///<summary>With IsPlaceFitted, for a window of the Chart or of the patient's appointments: only made shorter.</summary>
 		public bool IsFromChart { get; set; }
@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		///<summary>Stores a new appointment as its window opens, as the program does, so that its time is taken from then on: a draft, without an entry in the Audit Trail. Cancel
 		///takes it back (CancelNew), Save enters it. funcAsk: the questions of a new appointment there, the patient's prospective status. False when the API does not take it as it
-		///is yet, for a missing procedure or a specialty among others: the window's own Save checks those, and stores it then. Throws when the API cannot be used, or the user may
+		///is, for a specialty among others: the window's own Save checks those, and stores it then. Procedures are not asked for before the second save. Throws when the API cannot be used, or the user may
 		///not make appointments.</summary>
 		public static bool StoreDraft(Appointment appointment,Func<ApiQuestion,string?>? funcAsk) {
 			AppointmentEditSave appointmentEditSave=new AppointmentEditSave(appointment,null) { IsDraft=true,IsNew=true };

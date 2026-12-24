@@ -20,11 +20,13 @@ namespace OpenPmsApi.Tests {
 		private ApiTransport _transport=null!;
 		private ApiSession _session=null!;
 		private bool _isServed;
+		private PrefsFilled _prefsFilled=null!;
 		private readonly List<B.ClaimProc> _listClaimProcsDb=new List<B.ClaimProc>();
 		private FakeClaimsApi Fake => _server.Claims!;
 
 		[TestInitialize]
 		public void TestInitialize() {
+			_prefsFilled=new PrefsFilled();
 			_server=ApiTestKit.StartServer();
 			_server.Claims=new FakeClaimsApi();
 			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
@@ -41,6 +43,7 @@ namespace OpenPmsApi.Tests {
 			B.ClaimEstimatesRouted.FuncReadForProcsOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiClaims.FuncGetSessionOverride=null;
+			_prefsFilled.Dispose();
 			_transport.Dispose();
 			_server.Dispose();
 		}

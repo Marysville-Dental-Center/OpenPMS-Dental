@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	///<summary>Insurance History: two dates per row (Open Dental 25.1), each with Edit (date picker) and Remove (25.2), also on the right-click menu of
@@ -338,9 +339,14 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.OK;
 				return;
 			}
-			List<string> listMessages=InsHistDates.ApplyActions(_patient,_insSub,listActions,_listClaimProcsForEoAndCProcs);
-			List<Procedure> listProceduresAfter=InsHistDates.GetProcsForInsSub(_patient.PatNum,_insSub.InsSubNum,out List<ClaimProc> _);
-			listMessages.AddRange(InsHistDates.GetNotesForHiddenDates(listActions,listProceduresAfter));
+			List<string> listMessages=new List<string>();
+			if(!ProceduresQuestionL.TrySave(this,() => listMessages=InsHistDates.ApplyActions(_patient,_insSub,listActions,_listClaimProcsForEoAndCProcs))) {//MA-ROUTE-PROC
+				return;
+			}
+			if(!ProceduresArea.IsOn()) {//else they came with the save's answer
+				List<Procedure> listProceduresAfter=InsHistDates.GetProcsForInsSub(_patient.PatNum,_insSub.InsSubNum,out List<ClaimProc> _);
+				listMessages.AddRange(InsHistDates.GetNotesForHiddenDates(listActions,listProceduresAfter));
+			}
 			if(listMessages.Count>0) {
 				MessageBox.Show(string.Join("\r\n",listMessages));
 			}

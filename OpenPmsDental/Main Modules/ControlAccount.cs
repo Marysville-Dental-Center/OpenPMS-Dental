@@ -1857,6 +1857,10 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,$"{Lan.g(this,"Cannot add the following procedures because they are in a hidden category")}: {string.Join(",",listHiddenProcCodes)}");
 				return;
 			}
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: one save, with its one line
+				QuickCharge_Routed(stringArrayProcCodes);
+				return;
+			}
 			List<string> listProcCodesAdded=new List<string>();
 			Provider provider=Providers.GetProv(_patient.PriProv);
 			for(int i=0;i<stringArrayProcCodes.Length;i++) {
@@ -1865,11 +1869,9 @@ namespace OpenPmsDental {
 				}
 			}
 			if(listProcCodesAdded.Count>0) {
-				if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: else the API logged each with it
-					SecurityLogs.MakeLogEntry(EnumPermType.AccountProcsQuickAdd,_patient.PatNum
-						,Lan.g(this,"The following procedures were added via the Quick Charge button from the Account module")
-							+": "+string.Join(",",listProcCodesAdded));
-				}
+				SecurityLogs.MakeLogEntry(EnumPermType.AccountProcsQuickAdd,_patient.PatNum
+					,Lan.g(this,"The following procedures were added via the Quick Charge button from the Account module")
+						+": "+string.Join(",",listProcCodesAdded));
 				ModuleSelected(_patient.PatNum);
 			}
 		}
@@ -4297,7 +4299,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Private Other
 		///<summary>Validated the procedure code using FormProcEdit and prompts user for input if required.</summary>
-		private bool AddProcAndValidate(string procString,Provider provider) {
+		private bool AddProcAndValidate(string procString,Provider provider,Action<ProcedureSave,Action> actionCollect=null) {
 			ProcedureCode procedurecode=ProcedureCodes.GetProcCode(procString);
 			if(procedurecode.CodeNum==0) {
 				MsgBox.Show(Lan.g(this,"Invalid Procedure Code:")+" "+procString);
@@ -4351,12 +4353,16 @@ namespace OpenPmsDental {
 			formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
 			formProcEdit.IsNew=true;
 			formProcEdit.SourceEntry=ProcedureSources.QuickCharge;//for the OpenPMS API
+			formProcEdit.ActionCollect=actionCollect;
 			formProcEdit.ShowDialog();
 			if(formProcEdit.DialogResult!=DialogResult.OK) {
 				if(!ProceduresArea.IsOn()) {
 					Procedures.Delete(procedure.ProcNum);
 				}
 				return false;
+			}
+			if(procedure.ProcNum==ProcedureSaves.PROCNUM_UNSAVED) {//collected: QuickCharge_Routed stores it with the others
+				return true;
 			}
 			if(procedure.ProcStatus==ProcStat.C) {
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,new List<string>() { ProcedureCodes.GetStringProcCode(procedure.CodeNum) },_patient.PatNum);

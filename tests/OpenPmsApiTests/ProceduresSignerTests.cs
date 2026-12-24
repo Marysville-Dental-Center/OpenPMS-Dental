@@ -269,6 +269,7 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests();
 			ProcedureSaves.MarkCpoeInBackground(41,apiSignersTaken).Wait();
 			CollectionAssert.AreEqual(new[] { "Bearer "+token },GetSignerHeaders());
+			AssertJson("{'ProcNums':[41],'Source':'EditProcedure'}",_kit.GetBody());//with its line in the Audit Trail
 			_kit.AssertRequests("POST /procedurelogs/Cpoe","POST /auth/sessions/SignOut");
 		}
 

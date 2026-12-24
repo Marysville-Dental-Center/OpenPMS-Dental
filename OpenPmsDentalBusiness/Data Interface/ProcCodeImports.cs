@@ -642,12 +642,13 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Saves the plan: inserts the new codes (creating categories by name as needed), updates descriptions and abbreviations, and moves
 		///codes to the hidden Obsolete category (created if missing). Never deletes a code. Makes ProcCodeEdit log entries for every code and one for the
 		///run. The caller refreshes the procedure code and definition caches and sends the signals.</summary>
-		public static ProcCodeImportResult Apply(ProcCodeImportPlan procCodeImportPlan) {
+		///<param name="isRunEntered">MA-ROUTE-PROC: an earlier tool of the same run entered the run in the Audit Trail.</param>
+		public static ProcCodeImportResult Apply(ProcCodeImportPlan procCodeImportPlan,bool isRunEntered=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<ProcCodeImportResult>(MethodBase.GetCurrentMethod(),procCodeImportPlan);
+				return Meth.GetObject<ProcCodeImportResult>(MethodBase.GetCurrentMethod(),procCodeImportPlan,isRunEntered);
 			}
 			if(Api.Procs.ProceduresArea.IsRouted()) {
-				Api.Procs.ProcedureCodeImportDone procedureCodeImportDone=Api.Procs.ProcedureCodesApi.ApplyImport(procCodeImportPlan);
+				Api.Procs.ProcedureCodeImportDone procedureCodeImportDone=Api.Procs.ProcedureCodesApi.ApplyImport(procCodeImportPlan,isRunEntered);
 				return new ProcCodeImportResult { CountAdded=procedureCodeImportDone.Result.CountAdded,
 					CountDescriptionsUpdated=procedureCodeImportDone.Result.CountDescriptionsUpdated,CountAbbrsFilled=procedureCodeImportDone.Result.CountAbbrsFilled,
 					CountMovedToObsolete=procedureCodeImportDone.Result.CountMovedToObsolete,ListRefused=procedureCodeImportDone.ListRefused };

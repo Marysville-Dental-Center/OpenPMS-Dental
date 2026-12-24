@@ -146,6 +146,16 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				() => ReadETag(appointmentOld,ColumnsOfPlace.Append(nameof(Appointment.Confirmed)),apiOperation),appointment);
 		}
 
+		///<summary>Puts an appointment of the Unscheduled List where the schedule was double clicked, whatever is there: it is made shorter to fit, or goes back to the list when its
+		///start is taken or on a blockout it may not sit on (PlacementReason).</summary>
+		public static AppointmentPlacedResult Place(Appointment appointment,Appointment appointmentOld,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=MakePlaceBody(appointment,appointmentOld);
+			body["FitPlace"]=true;
+			ApiOperation apiOperation=ApiOperations.MoveAppointment;
+			return SavePlaced(appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
+				() => ReadETag(appointmentOld,ColumnsOfPlace.Append(nameof(Appointment.Confirmed)),apiOperation),appointment);
+		}
+
 		///<summary>Schedules the planned appointment: a copy of it at the place appointment says, with its custom fields, its lab cases and those of its procedures that
 		///are on no other appointment. appointment, which was the planned one with its new place, becomes the new one.</summary>
 		public static AppointmentPlacedResult SchedulePlanned(Appointment appointment,Appointment appointmentPlanned,Func<ApiQuestion,string?>? funcAsk,object saved) {
@@ -170,7 +180,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return body;
 		}
 
-		///<summary>A recall's appointment, with the recall's length and procedures: on the unscheduled list (for the pinboard), or at a place. recallNum: 0 for the
+		///<summary>A recall's appointment, with the recall's length and procedures: on the unscheduled list (for the pinboard), or at a place, where it is fitted as Place does. recallNum: 0 for the
 		///prophy or perio recall that is due.</summary>
 		public static AppointmentPlacedResult CreateRecall(long patNum,long recallNum,DateTime dateTimeAppt=default(DateTime),long opNum=0,
 			Func<ApiQuestion,string?>? funcAsk=null)
@@ -182,6 +192,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(dateTimeAppt.Year>1880) {
 				body["AptDateTime"]=AppointmentCalls.ToDateTime(dateTimeAppt);
 				body["Op"]=opNum;
+				body["FitPlace"]=true;
 			}
 			return SavePlaced(new object(),ApiOperations.CreateRecallAppointment,body,funcAsk,null,null,null,isCreating:true);
 		}

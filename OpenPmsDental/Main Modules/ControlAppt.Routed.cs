@@ -19,19 +19,14 @@ namespace OpenPmsDental {
 
 		#region Edit Appointment
 		///<summary>Before Edit Appointment opens on an appointment of the schedule: its save fits it into its place, as this module did after it, whatever its status there. One whose
-		///start another appointment covers was there before, and stays with its length; the API is not asked to fit it, since it would leave it one step long.</summary>
+		///start another appointment covers was there before, and stays with its length, which the user is told.</summary>
 		private void Routed_PrepareEdit(FormApptEdit formApptEdit) {
 			if(!AppointmentCalls.IsOn()) {
 				return;
 			}
 			_textPlacement="";
-			bool isStartTaken=false;
-			formApptEdit.FuncIsPlaceFitted=x => {
-				bool isStartCovered=CanScheduleAppointmentTypeOnBlockoutType(x) && !HasValidStartTime(x);
-				isStartTaken=isStartCovered && x.AptStatus==ApptStatus.Scheduled;
-				return !isStartCovered;
-			};
-			formApptEdit.FormClosed+=(sender,e) => _textPlacement=isStartTaken && formApptEdit.DialogResult==DialogResult.OK ? TEXT_START_TAKEN : formApptEdit.TextPlacement;
+			formApptEdit.FuncIsPlaceFitted=x => true;
+			formApptEdit.FormClosed+=(sender,e) => _textPlacement=formApptEdit.TextPlacement;
 		}
 
 		///<summary>Says what the save did with the appointment's place, and puts it on the pinboard when it could not stay there.</summary>

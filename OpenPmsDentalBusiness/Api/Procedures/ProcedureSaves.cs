@@ -47,6 +47,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public string? Source { get; set; }
 		///<summary>With ProcedureSources.SalesTax: the completed procedures taxed.</summary>
 		public List<long>? SalesTaxProcNums { get; set; }
+		///<summary>Canada: the two lab fee boxes when the user changed one, 0 for an empty one; null when they did not. The API changes, makes, attaches or takes away the lab
+		///procedures with the save.</summary>
+		public List<decimal>? LabFees { get; set; }
 
 		public ProcedureSave(Procedure procedure,Procedure procedureOld) {
 			Procedure=procedure;
@@ -111,6 +114,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				ClaimNumsSeen=procedureSave.ClaimNumsSeen,
 				IsLocked=ToTrue(procedure.IsLocked && !procedureSave.ProcedureOld.IsLocked),
 				NoBillIns=procedureSave.NoBillIns,
+				LabFees=procedureSave.LabFees,
 				Answers=procedureSave.Answers.Count==0 ? null : procedureSave.Answers,
 			};
 			JsonObject body=ProcedureCalls.ToBody(saveProcedureRequest);
@@ -135,42 +139,20 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			}
 		}
 
-		///<summary>The procedure's own Do Not Bill to Ins mark, cleared because an estimate of it is billed again. listClaimProcs: its rows as they are stored. saveProcedure
-		///takes the mark off all its estimates; the program takes it off the one the user changed, so while another is still marked nothing is sent and the mark stays.
-		///Returns whether it was cleared.</summary>
-		public static bool ClearNoBillIns(Procedure procedure,List<OpenPmsDentalBusiness.ClaimProc> listClaimProcs) {
-			if(listClaimProcs.Any(x => x.NoBillIns && (x.Status==ClaimProcStatus.Estimate || x.Status==ClaimProcStatus.CapClaim || x.Status==ClaimProcStatus.CapEstimate))) {
-				return false;
-			}
-			Procedure procedureOld=procedure.Copy();
-			procedure.NoBillIns=false;
-			try {
-				Save(new ProcedureSave(procedure,procedureOld) { NoBillIns=false },x => x.Code=="prosthesis_date" || x.Code=="drug_quantity" ? ProcedureCalls.Yes : null);
-				return true;
-			}
-			catch(ApiException) {
-				procedure.NoBillIns=true;
-				throw;
-			}
+		///<summary>The procedure's own Do Not Bill to Ins mark, cleared because an estimate of it is billed again. Its other estimates keep theirs, and nothing is computed.
+		///</summary>
+		public static void ClearNoBillIns(Procedure procedure) {
+			JsonObject body=new JsonObject { ["NoBillIns"]=false,["IsNoBillInsOwnOnly"]=true };
+			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(procedure,ApiOperations.SaveProcedure,body,null,ProcedureCalls.Path("ProcNum",procedure.ProcNum),
+				() => ReadETag(procedure,procedure,new JsonObject()));
+			TakeStored(procedure,apiResponse.Value!,ApiOperations.SaveProcedure.OperationId);
 		}
 
 		///<summary>Saves the new procedure of an Edit Procedure window, of which nothing is stored yet (PROCNUM_UNSAVED); its number and columns are put into
 		///it.</summary>
 		public static void Create(ProcedureSave procedureSave,Func<ApiQuestion,string?>? funcAsk) {
 			Procedure procedure=procedureSave.Procedure;
-			JsonObject jsonObjectEntry=ToEntry(procedure);
-			if(!string.IsNullOrEmpty(procedureSave.Note)) {
-				jsonObjectEntry["Note"]=procedureSave.Note;
-			}
-			JsonObject jsonObjectEdited=ProcedureCalls.ToBody(new ProcedureEntryEdited {
-				ProvNumOpened=procedureSave.ProcedureOld.ProvNum!=procedure.ProvNum && procedureSave.ProcedureOld.ProvNum>0 ? procedureSave.ProcedureOld.ProvNum : (long?)null,
-				Signature=procedureSave.Signature,
-				IsQuickAdd=ToTrue(procedureSave.IsQuickAdd),
-				IsLocked=ToTrue(procedure.IsLocked),
-				NoBillIns=procedureSave.NoBillIns,
-				Answers=procedureSave.Answers.Count==0 ? null : procedureSave.Answers,
-			});
-			JsonObject body=new JsonObject { ["PatNum"]=procedure.PatNum,["Entries"]=new JsonArray(jsonObjectEntry),["Edited"]=jsonObjectEdited };
+			JsonObject body=new JsonObject { ["PatNum"]=procedure.PatNum,["Entries"]=new JsonArray(MakeEntry(procedureSave)),["Edited"]=MakeEdited(procedureSave) };
 			if(procedureSave.TreatPlanNums.Count>0) {
 				body["TreatPlanNums"]=ToArray(procedureSave.TreatPlanNums);
 			}
@@ -186,9 +168,94 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			AfterStatusesChanged(new List<(Procedure,ProcStat)> { (procedure,ProcStat.D) });
 		}
 
-		///<summary>Stores the new procedure of an open Edit Procedure window before its Save, for what needs its number (a referral, an estimate, an adjustment): as planned, until
-		///the Save says what it is. procedure gets its number and what the API alone fills in, and keeps everything else the window has. Returns it as stored, which the
-		///window's Save compares with. The window's Cancel deletes it again (CancelStored). No auto code is taken: that is asked at the Save.</summary>
+		private static JsonObject MakeEntry(ProcedureSave procedureSave) {
+			JsonObject jsonObjectEntry=ToEntry(procedureSave.Procedure);
+			if(!string.IsNullOrEmpty(procedureSave.Note)) {
+				jsonObjectEntry["Note"]=procedureSave.Note;
+			}
+			return jsonObjectEntry;
+		}
+
+		private static JsonObject MakeEdited(ProcedureSave procedureSave) {
+			Procedure procedure=procedureSave.Procedure;
+			return ProcedureCalls.ToBody(new ProcedureEntryEdited {
+				ProvNumOpened=procedureSave.ProcedureOld.ProvNum!=procedure.ProvNum && procedureSave.ProcedureOld.ProvNum>0 ? procedureSave.ProcedureOld.ProvNum : (long?)null,
+				Signature=procedureSave.Signature,
+				IsQuickAdd=ToTrue(procedureSave.IsQuickAdd),
+				IsLocked=ToTrue(procedure.IsLocked),
+				NoBillIns=procedureSave.NoBillIns,
+				LabFees=procedureSave.LabFees,
+				Answers=procedureSave.Answers.Count==0 ? null : procedureSave.Answers,
+			});
+		}
+
+		///<summary>The codes of one quick charge of the account, each checked by its own Edit Procedure window: one request, so that the Audit Trail has one line that names them
+		///all. A question the user does not answer leaves its procedure out. Refused as a whole, each goes alone, so that one does not keep the others out, as the program
+		///stores them; each then has its own line. Throws when the one request got no answer.</summary>
+		public static ProceduresEntered CreateQuickCharges(List<ProcedureSave> listProcedureSaves,Func<ApiQuestion,Procedure,string?> funcAsk) {
+			ProceduresEntered proceduresEntered=new ProceduresEntered();
+			List<ProcedureSave> listLeft=listProcedureSaves.ToList();
+			while(listLeft.Count>1) {//one alone is Create's
+				List<Procedure> listProcedures=listLeft.ConvertAll(x => x.Procedure);
+				JsonObject body=new JsonObject { ["PatNum"]=listProcedures[0].PatNum,["Source"]=ProcedureSources.QuickCharge,
+					["Entries"]=new JsonArray(listLeft.Select(x => (JsonNode?)MakeEntry(x)).ToArray()),
+					["EditedEntries"]=new JsonArray(listLeft.Select(x => (JsonNode?)MakeEdited(x)).ToArray()) };
+				int entryDeclined=-1;
+				try {
+					ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(listProcedureSaves,ApiOperations.CreateProcedures,body,apiQuestion => {
+						int entry=Math.Min(Math.Max(apiQuestion.Entry,0),listLeft.Count-1);
+						string? answer=funcAsk(apiQuestion,listLeft[entry].Procedure);
+						if(!ProcedureCalls.IsGoingOn(apiQuestion,answer)) {
+							entryDeclined=entry;
+						}
+						return answer;
+					},isCreating:true);
+					List<JsonObject> listItems=GetItems(apiResponse.Value!,ApiOperations.CreateProcedures.OperationId,listLeft.Count);
+					for(int i=0;i<listLeft.Count;i++) {
+						TakeStored(listProcedures[i],listItems[i],ApiOperations.CreateProcedures.OperationId);
+					}
+					AfterStatusesChanged(listProcedures.Select(x => (x,ProcStat.D)).ToList());
+					proceduresEntered.Entered.AddRange(listProcedures);
+					return proceduresEntered;
+				}
+				catch(SetupLists.ApiConfirmDeclinedException) when(entryDeclined>=0) {
+					proceduresEntered.Declined.Add(listLeft[entryDeclined].Procedure);
+					listLeft.RemoveAt(entryDeclined);
+				}
+				catch(ApiException ex) when(IsRefusal(ex)) {
+					break;
+				}
+			}
+			for(int i=0;i<listLeft.Count;i++) {
+				ProcedureSave procedureSave=listLeft[i];
+				try {
+					procedureSave.Source=ProcedureSources.QuickCharge;
+					Create(procedureSave,x => funcAsk(x,procedureSave.Procedure));
+					proceduresEntered.Entered.Add(procedureSave.Procedure);
+				}
+				catch(SetupLists.ApiConfirmDeclinedException) {
+					proceduresEntered.Declined.Add(procedureSave.Procedure);
+				}
+				catch(ApiException ex) {
+					proceduresEntered.Refused.Add((procedureSave.Procedure,ex));
+					if(!IsRefusal(ex)) {//away: neither can the others be entered
+						proceduresEntered.Refused.AddRange(listLeft.Skip(i+1).Select(x => (x.Procedure,ex)));
+						break;
+					}
+				}
+			}
+			return proceduresEntered;
+		}
+
+		///<summary>The API said no, to what was sent: it is there, and another request can be taken.</summary>
+		private static bool IsRefusal(ApiException apiException) {
+			return !(apiException is SetupLists.ApiConfirmDeclinedException) && apiException.Status>=400 && apiException.Status<500 && apiException.Status!=401
+				&& apiException.Status!=429;
+		}
+
+		///<summary>Stores the new procedure of an open Edit Procedure window before its Save, for what needs its number (a referral, an estimate, an adjustment): as a planned
+		///draft, until the Save says what it is. procedure gets its number and what the API alone fills in, and keeps everything else the window has. Returns it as stored,
+		///which the window's Save compares with. The window's Cancel takes it back (CancelStored). No code is suggested: that is asked at the Save.</summary>
 		public static Procedure StoreNew(Procedure procedure,List<long> listTreatPlanNums) {
 			Procedure procedureStored=procedure.Copy();
 			procedureStored.ProcStatus=ProcStat.TP;
@@ -196,13 +263,12 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			procedureStored.IsLocked=false;
 			JsonObject jsonObjectEntry=ToEntry(procedureStored);
 			jsonObjectEntry.Remove(nameof(Procedure.ProcFee));//the plan's fee; the window's goes with its Save
-			JsonObject body=new JsonObject { ["PatNum"]=procedure.PatNum,["Entries"]=new JsonArray(jsonObjectEntry) };
+			JsonObject body=new JsonObject { ["PatNum"]=procedure.PatNum,["Entries"]=new JsonArray(jsonObjectEntry),["IsDraft"]=true };
 			if(listTreatPlanNums.Count>0) {
 				body["TreatPlanNums"]=ToArray(listTreatPlanNums);
 			}
 			string operationId=ApiOperations.CreateProcedures.OperationId;
-			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(procedure,ApiOperations.CreateProcedures,body,
-				x => x.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null,isCreating:true);
+			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(procedure,ApiOperations.CreateProcedures,body,isCreating:true);
 			TakeStored(procedureStored,GetItems(apiResponse.Value!,operationId,1)[0],operationId);
 			foreach(ApiRowField apiRowField in ApiRowTables.Get<Procedure>().Fields.Where(x => !IsSent(x,ApiRowUse.Update))) {
 				FieldInfo fieldInfo=_arrayFields.First(x => x.Name==apiRowField.Column.Name);
@@ -211,10 +277,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return procedureStored;
 		}
 
-		///<summary>Cancel in the window of a procedure that StoreNew stored: it is deleted, with its estimates.</summary>
+		///<summary>Cancel in the window of a procedure that StoreNew stored: it is taken back, with its estimates and the adjustments made on it, without a permission or a line in
+		///the Audit Trail.</summary>
 		public static void CancelStored(Procedure procedureStored) {
-			ProcedureCalls.Save<ApiEmpty>(procedureStored,ApiOperations.DeleteProcedure,null,null,ProcedureCalls.Path("ProcNum",procedureStored.ProcNum),
-				() => ReadStored(procedureStored.ProcNum).ETag);
+			ProcedureCalls.Save<ApiEmpty>(procedureStored,ApiOperations.CancelNewProcedure,null,null,ProcedureCalls.Path("ProcNum",procedureStored.ProcNum));
 			RefreshMultiVisits();
 		}
 
@@ -237,9 +303,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>Adds procedures as one click of the chart or of the Treatment Plan module's Add Procedures does. Each row holds what was entered and the
 		///program's defaults (its provider, fee, place of service, ...), its Note the first note; its ProcNum and columns are set to what is stored.
 		///listMultiVisitGroups: groups of places in listProcedures. source: who enters them (ProcedureSources), null for the chart.
-		///dateAppt: with ProcedureSources.Appointment, the day of the appointment.</summary>
+		///dateAppt: with ProcedureSources.Appointment, the day of the appointment. listTeethSelected: the chart's, which the Audit Trail names for a completed one; null for each
+		///procedure's own.</summary>
 		public static void Add(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,List<List<int>>? listMultiVisitGroups,string? source,
-			Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt=default(DateTime))
+			Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt=default(DateTime),List<string>? listTeethSelected=null)
 		{
 			if(listProcedures.Count==0) {
 				return;
@@ -258,6 +325,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			}
 			if(dateAppt.Year>1880) {
 				body["AptDate"]=dateAppt.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+			}
+			if(listTeethSelected!=null && listProcedures.Exists(x => x.ProcStatus==ProcStat.C)) {
+				body["TeethSelected"]=new JsonArray(listTeethSelected.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
 			}
 			if(listTreatPlanNums!=null && listTreatPlanNums.Count>0) {
 				body["TreatPlanNums"]=ToArray(listTreatPlanNums);
@@ -278,7 +348,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///the one request. funcAsk: puts a question about a procedure to the user, null for the answer to stop: a declined auto code leaves that procedure out. Throws when
 		///the one request got no answer; when the API goes away later, those not entered yet are among the refused.</summary>
 		public static ProceduresEntered EnterClick(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,Func<List<Procedure>,List<List<int>>?> funcGetGroups,
-			Func<ApiQuestion,Procedure,string?> funcAsk)
+			Func<ApiQuestion,Procedure,string?> funcAsk,List<string>? listTeethSelected=null)
 		{
 			ProceduresEntered proceduresEntered=new ProceduresEntered();
 			List<Procedure> listLeft=listProcedures.ToList();
@@ -293,7 +363,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 							entryDeclined=entry;
 						}
 						return answer;
-					});
+					},listTeethSelected:listTeethSelected);
 					proceduresEntered.Entered.AddRange(listLeft);
 					proceduresEntered.IsGrouped=listGroups!=null && listGroups.Count>0;
 					return proceduresEntered;
@@ -302,7 +372,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 					proceduresEntered.Declined.Add(listLeft[entryDeclined]);
 					listLeft.RemoveAt(entryDeclined);
 				}
-				catch(ApiException ex) when(!(ex is SetupLists.ApiConfirmDeclinedException) && ex.Status>=400 && ex.Status<500 && ex.Status!=401 && ex.Status!=429) {
+				catch(ApiException ex) when(IsRefusal(ex)) {
 					if(listLeft.Count==1) {
 						proceduresEntered.Refused.Add((listLeft[0],ex));
 						return proceduresEntered;
@@ -313,7 +383,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			for(int i=0;i<listLeft.Count;i++) {
 				Procedure procedure=listLeft[i];
 				try {
-					Add(patNum,new List<Procedure> { procedure },listTreatPlanNums,null,null,x => funcAsk(x,procedure));
+					Add(patNum,new List<Procedure> { procedure },listTreatPlanNums,null,null,x => funcAsk(x,procedure),listTeethSelected:listTeethSelected);
 					proceduresEntered.Entered.Add(procedure);
 				}
 				catch(SetupLists.ApiConfirmDeclinedException ex) {
@@ -454,7 +524,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		///<summary>Approves radiology orders. A failure throws; the callers without a user action log it (MarkCpoeInBackground).</summary>
 		public static void SetCpoe(List<long> listProcNums) {
-			foreach(long[] arrayProcNums in listProcNums.Distinct().Chunk(500)) {//the most one request takes
+			foreach(long[] arrayProcNums in listProcNums.Distinct().Chunk(10000)) {//the most one request takes
 				ProcedureCalls.Save<JsonObject>(new object(),ApiOperations.SetProceduresCpoe,new JsonObject { ["ProcNums"]=ToArray(arrayProcNums) });
 			}
 		}
@@ -465,7 +535,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			ApiSession apiSession=ProcedureCalls.GetSession();//of the user signed in now
 			return System.Threading.Tasks.Task.Run(() => {
 				try {
-					ApiCall apiCall=new ApiCall(ApiOperations.SetProceduresCpoe) { Body=new JsonObject { ["ProcNums"]=new JsonArray(procNum) },
+					//With the line of a procedure flagged by itself, as the program writes it.
+					ApiCall apiCall=new ApiCall(ApiOperations.SetProceduresCpoe) { Body=new JsonObject { ["ProcNums"]=new JsonArray(procNum),["Source"]="EditProcedure" },
 						IdempotencyKey=Guid.NewGuid().ToString("N") };
 					ApiSigner.Put(apiCall,apiSigners?.Get());
 					apiSession.Send<JsonObject>(apiCall);
@@ -503,8 +574,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		private static (List<Procedure>,List<string>) SendMany(List<Procedure> listProcedures,ApiOperation apiOperation,JsonObject body,Func<ApiQuestion,string?>? funcAsk,
 			bool isSubset=false)
 		{
-			JsonObject jsonObjectAnswer=(apiOperation==ApiOperations.DiscountProcedures
-				? ProcedureCalls.Save<JsonObject>(listProcedures,apiOperation,body,funcAsk) : SaveMany<JsonObject>(listProcedures,apiOperation,body,funcAsk)).Value!;
+			JsonObject jsonObjectAnswer=SaveMany<JsonObject>(listProcedures,apiOperation,body,funcAsk).Value!;
 			List<Procedure> listStored=GetItems(jsonObjectAnswer,apiOperation.OperationId,isSubset ? -1 : listProcedures.Count)
 				.Select(x => (Procedure)ApiRowValues.FromJson(ApiRowTables.Get<Procedure>(),x,apiOperation.OperationId)).ToList();
 			return (listStored,GetWarnings(jsonObjectAnswer));

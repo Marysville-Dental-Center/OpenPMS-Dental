@@ -169,7 +169,7 @@ namespace BPROCTests {
 				StringAssert.Contains(checkFirst,"||",methodName+" stops when either permission is missing.");
 			}
 			StringAssert.Contains(code,"ProcCodeImports.IsYearEndWindow(DateTime.Today)");
-			StringAssert.Contains(code,"CodeGroupResets.Reset(codeSystem,doKeepUnmatched:hasUnmatched)");
+			StringAssert.Contains(code,"CodeGroupResets.Reset(codeSystem,doKeepUnmatched:hasUnmatched,");
 			StringAssert.Contains(code,"ProceduresQuestionL.SetInvalid(InvalidType.CodeGroups)");//DataValid.SetInvalid, unless the OpenPMS API signals it (MA-ROUTE-PROC)
 			Assert.IsFalse(code.Contains("WebClient") || code.Contains("http"),"Codes come from a file the office supplies, never a download.");
 		}

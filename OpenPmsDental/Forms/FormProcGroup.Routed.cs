@@ -56,7 +56,7 @@ namespace OpenPmsDental {
 				if(IsUnsaved) {
 					GroupNotesApi.Create(ProcedureGroup,ListProcedures.Select(x => x.ProcNum).Distinct().ToList(),
 						ListProceduresOld.Where(x => !string.IsNullOrWhiteSpace(x.Note)).Select(x => x.ProcNum).Distinct().ToList(),//their notes are in it (GroupNoteL.Insert)
-						ProcedureGroup.IsLocked,procNoteSignature,procNoteSignature2,_apiSigners.Get(),_apiSigners.Get(2));
+						ProcedureGroup.IsLocked,procNoteSignature,procNoteSignature2,_apiSigners.Get(),_apiSigners.Get(2),ListProceduresOld.Select(x => x.ProcNum).Distinct().ToList());
 				}
 				else {
 					GroupNotesApi.Save(ProcedureGroup,GetGroupNoteSave(isTextChanged,isSigned,isSigned2,procNoteSignature,procNoteSignature2),
@@ -76,9 +76,11 @@ namespace OpenPmsDental {
 				return;//the window stays open with everything typed
 			}
 			_apiSigners.LogWaiting(ProcedureGroup.ProcNum);
-			bool isSignedNow=!isSignedAfter || SignAfterSave(signatureBoxWrapper,1);
+			//The row of the note saved a moment ago takes the signatures; else, and for the second signature after the first, a new one, as the program writes it.
+			bool isNoteStored=isTextChanged || procNoteSignature!=null || procNoteSignature2!=null;
+			bool isSignedNow=!isSignedAfter || SignAfterSave(signatureBoxWrapper,1,isNoteStored);
 			if(isSignedAfter2) {
-				isSignedNow&=SignAfterSave(signatureBoxWrapper2,2);
+				isSignedNow&=SignAfterSave(signatureBoxWrapper2,2,isNoteStored || isSignedAfter);
 			}
 			if(isLockedAfter && isSignedNow) {
 				LockAfterSave();
@@ -142,12 +144,12 @@ namespace OpenPmsDental {
 
 		///<summary>Signs the group note just saved with the signature this computer encrypts. The note is saved whatever happens here; the user is told when it is not
 		///signed, and it is false then.</summary>
-		private bool SignAfterSave(OpenPmsDental.UI.SignatureBoxWrapper signatureBox,int box) {
+		private bool SignAfterSave(OpenPmsDental.UI.SignatureBoxWrapper signatureBox,int box,bool isSameSave) {
 			string reason;
 			try {
 				bool isTopaz=signatureBox.GetSigIsTopaz();
 				List<ProcNoteSignResult> listResults=ProcedureNotesApi.SignAsStored(new List<long> { ProcedureGroup.ProcNum },
-					keyText => (signatureBox.GetSignature(keyText),isTopaz),box,_apiSigners.Get(box));
+					keyText => (signatureBox.GetSignature(keyText),isTopaz),box,_apiSigners.Get(box),isSameSave);
 				if(listResults[0].IsSigned) {
 					return true;
 				}

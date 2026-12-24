@@ -365,7 +365,7 @@ namespace OpenPmsApi.Tests {
 			AssertJson("{'ProcNums':[41],'ProcDate':'2026-12-20','ProvNum':4,'ClinicNum':0,'Answers':{'appointment_date':'Yes'}}",GetBodyBesideETags());
 			_kit.ServeMany(ApiOperations.DiscountProcedures,(body,jsonObject) => jsonObject["Discount"]=12);
 			ProcedureSaves.Discount(listProcedures,12.5m,null);
-			AssertJson("{'ProcNums':[41],'Percent':12.5}",_kit.GetBody());
+			AssertJson("{'ProcNums':[41],'Percent':12.5}",GetBodyBesideETags());
 			_kit.Api.Serve(ApiOperations.UpdateTreatPlanFees,call => new JsonObject { ["Items"]=new JsonArray(),["Warnings"]=new JsonArray() });
 			ProcedureSaves.UpdateTreatPlanFees(5,61);
 			AssertJson("{'PatNum':5,'TreatPlanNum':61}",_kit.GetBody());

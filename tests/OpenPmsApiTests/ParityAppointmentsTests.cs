@@ -234,6 +234,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("TP",(string?)entry["ProcStatus"]);
 			Assert.IsFalse(entry.ContainsKey("ProcFee"));
 			Assert.IsFalse(entry.ContainsKey("Note"),"It goes with the Save.");
+			Assert.IsTrue((bool)body["IsDraft"]!,"The API knows it as one whose window is open.");
 			ProceduresApiKit.AssertJson("[7]",body["TreatPlanNums"]);
 			Assert.AreEqual(procedureStored.ProcNum,procedure.ProcNum);
 			Assert.IsTrue(procedure.ProcNum>0);
@@ -253,9 +254,9 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ANewProcedure_StoredFirst_IsDeletedByCancel_AndNotAddedTwice() {
+		public void ANewProcedure_StoredFirst_IsTakenBackByCancel_AndNotAddedTwice() {
 			_kit.ServeCreate();
-			_kit.Api.Serve(ApiOperations.DeleteProcedure,call => null,call => "/procedurelogs/"+call.Values[0]);
+			_kit.Api.Serve(ApiOperations.CancelNewProcedure,call => null);
 			B.Procedure procedure=MakeNew("3");
 			_kit.Api.CountAnswersToLose=3;//and of the retries
 			Assert.Throws<ApiException>(() => ProcedureSaves.StoreNew(procedure,new List<long>()));
@@ -264,7 +265,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,_kit.Api.Documents.Keys.Count(x => x.StartsWith("/procedurelogs/",StringComparison.Ordinal)));
 			_kit.TakeRequests();
 			ProcedureSaves.CancelStored(procedureStored);
-			_kit.AssertRequests("GET /procedurelogs/"+procedureStored.ProcNum,"DELETE /procedurelogs/"+procedureStored.ProcNum);
+			_kit.AssertRequests("POST /procedurelogs/"+procedureStored.ProcNum+"/CancelNew");
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"referral_attached","Not allowed to delete a procedure with referrals attached.");
+			Assert.Throws<ApiException>(() => ProcedureSaves.CancelStored(procedureStored),"As in the program: the user is told, and it stays.");
 		}
 		#endregion 31: what a new procedure's window needs the number for
 

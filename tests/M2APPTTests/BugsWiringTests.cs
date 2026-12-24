@@ -74,12 +74,29 @@ namespace M2APPTTests {
 		public void RoundTwo_EditAppointment_OneSaveForItsPlaceAndItsLabCases() {
 			string method=Method("Forms","FormApptEdit.cs","UpdateListAndDB");
 			AssertInOrder(method.Substring(Math.Max(method.IndexOf("_isPlaceFittedFromChart=false;",StringComparison.Ordinal),0)),"_isPlaceFittedFromChart=false;","GetApptStatusSelected()!=ApptStatus.UnschedList",
-				"_isPlaceFittedFromChart=Routed_IsStartFree();","ControlAppt.TryAdjustAppointmentPattern(");
+				"_isPlaceFittedFromChart=true;","ControlAppt.TryAdjustAppointmentPattern(");
 			AssertInOrder(Method("Forms","FormApptEdit.cs","butLab_Click"),"Routed_PickLabCases()","return;","LabCases.AttachToAppt(");
 			AssertInOrder(Method("Forms","FormApptEdit.Routed.cs","Routed_PickLabCases"),"ApptEditRules.IsProcMissing(","formLabCaseSelect.ShowDialog()","UpdateListAndDB(isClosing:false)");
 			AssertInOrder(Method("Forms","FormApptEdit.Routed.cs","Routed_Cancelled"),"if(aptNum==0)","AppointmentEdits.CancelUnsaved(","AppointmentEdits.CancelNew(");
 			AssertInOrder(Method("Forms","FormApptViews.cs","butCopy_Click"),"ApptViews.MakeCopy(","formApptViewEdit.ApptViewNumCopied=","formApptViewEdit.ShowDialog()");
 			AssertInOrder(Method("Forms","FormProvEdit.cs","butSave_Click"),"Providers.Update(ProviderCur);","Providers.RemoveProvFromFutureSchedule(");
+		}
+
+		///<summary>MA-ROUTE-APPT and MA-ROUTE-PROC, round three: what the API is specified to do is no longer done beside it.</summary>
+		[TestMethod]
+		public void RoundThree_NothingIsDoneBesideTheApi() {
+			string method=ControlAppt("DeleteWebSchedAsapBlockout_Click");
+			AssertInOrder(method,"Security.IsAuthorized(EnumPermType.BlockoutDelete)","AppointmentL.TrySave(this,() => Schedules.DeleteBlockout(schedule,BlockoutAction.Delete));");
+			Assert.IsFalse(method.Contains("KeepDirect"));
+			AssertInOrder(Method("Forms","FormApptsOther.Routed.cs","Routed_PlaceUnscheduled"),"AppointmentSaves.Place(","TextPlacement=AppointmentL.GetPlacementText(");
+			AssertInOrder(Method("Forms","FormApptsOther.Routed.cs","Routed_MakeRecallAtPlace"),"AppointmentL.CreateRecallRouted(","TextPlacement=AppointmentL.GetPlacementText(");
+			Assert.IsFalse(Method("Forms","FormProcEdit.Routed.cs","CancelStoredFirst").Contains("Adjustments.Delete("));
+			AssertInOrder(Method("Forms","FormProcEdit.Routed.cs","CancelStoredFirst"),"ExistingAdj_PutBack();","ProcedureSaves.CancelStored(");
+			method=Method("Forms","FormProcEdit.Routed.cs","SaveRouted");
+			AssertInOrder(method,"LabFees=isLabFeesChanged","ActionCollect(procedureSave,AfterStored);","ProcedureSaves.Create(","SignAfterSave(isSameSave:isTextChanged,isLocked:isLockedAfter)");
+			method=Method("Forms","FormProcTools.cs","butRun_Click");
+			AssertInOrder(method,"_isRunEntered=false;","ImportProcCodes(","_isRunEntered=ProceduresArea.IsOn();","ProcedureCodes.TcodesClear(_isRunEntered)","if(!_isRunEntered) {","New Customer Procedure codes tool was run.");
+			AssertInOrder(Method("Main Modules","ControlAccount.cs","menuItemQuickProcs_Click"),"QuickCharge_Routed(stringArrayProcCodes);","List<string> listProcCodesAdded","AddProcAndValidate(","SecurityLogs.MakeLogEntry(");
 		}
 
 		///<summary>PARITY (docs/port-notes/MA-ROUTE-PROC.md, 31): what needs the number of a new procedure stores it first.</summary>
@@ -88,7 +105,7 @@ namespace M2APPTTests {
 			AssertInOrder(Method("Forms","FormProcEdit.cs","butReferral_Click"),"Routed_TryStoreFirst()","ProcNum=_procedure.ProcNum");
 			AssertInOrder(Method("Forms","FormProcEdit.cs","butAddEstimate_Click"),"formInsPlanSelect.ShowDialog()","Routed_TryStoreFirst()","AddEstimate(_procedure");
 			AssertInOrder(Method("Forms","FormProcEdit.cs","butAddAdjust_Click"),"EnumPermType.ProcCompleteAddAdj","Routed_TryStoreFirst()","adjustment.ProcNum=_procedure.ProcNum");
-			AssertInOrder(Method("Forms","FormProcEdit.cs","butAddExistAdj_Click"),"formAdjustmentPicker.ShowDialog()","Routed_TryStoreFirst()","AdjustmentSelected.ProcNum=_procedure.ProcNum");
+			AssertInOrder(Method("Forms","FormProcEdit.cs","butAddExistAdj_Click"),"formAdjustmentPicker.ShowDialog()","Routed_TryStoreFirst()","ExistingAdj_Attach(formAdjustmentPicker.AdjustmentSelected)");
 			AssertInOrder(Method("Forms","FormProcEdit.Routed.cs","ClosedRouted"),"CancelStoredFirst()","MarkCpoeInBackground(");
 		}
 

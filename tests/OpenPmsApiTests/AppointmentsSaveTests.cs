@@ -320,7 +320,7 @@ namespace OpenPmsApi.Tests {
 			AssertJson("{'PatNum':5}",_kit.GetBody());
 			Assert.AreNotEqual(0,appointmentPlacedResult.Appointment!.AptNum);
 			AppointmentSaves.CreateRecall(5,8,new DateTime(2026,12,28,11,0,0),2);
-			AssertJson("{'PatNum':5,'RecallNum':8,'AptDateTime':'2026-12-28T11:00:00','Op':2}",_kit.GetBody());
+			AssertJson("{'PatNum':5,'RecallNum':8,'AptDateTime':'2026-12-28T11:00:00','Op':2,'FitPlace':true}",_kit.GetBody());
 		}
 
 		[TestMethod]

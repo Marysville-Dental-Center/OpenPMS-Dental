@@ -194,12 +194,13 @@ namespace OpenPmsDentalBusiness {
 		///doKeepUnmatched is false, nothing is changed and the result's IsDone is false. Order: insert the defaults, move benefits, retire the kept
 		///groups, delete the rest, so that an interruption never leaves a benefit pointing to a deleted group; running the tool again finishes the
 		///job. Makes a ProcCodeEdit log entry. The caller refreshes the code group cache and sends the InvalidType.CodeGroups signal.</summary>
-		public static CodeGroupResetResult Reset(EnumDentalCodeSystem codeSystem,bool doKeepUnmatched) {
+		///<param name="isRunEntered">MA-ROUTE-PROC: an earlier tool of the same run entered the run in the Audit Trail.</param>
+		public static CodeGroupResetResult Reset(EnumDentalCodeSystem codeSystem,bool doKeepUnmatched,bool isRunEntered=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<CodeGroupResetResult>(MethodBase.GetCurrentMethod(),codeSystem,doKeepUnmatched);
+				return Meth.GetObject<CodeGroupResetResult>(MethodBase.GetCurrentMethod(),codeSystem,doKeepUnmatched,isRunEntered);
 			}
 			if(Api.Procs.ProceduresArea.IsRouted()) {
-				return Api.Procs.ProcedureCodesApi.ResetCodeGroups(codeSystem,doKeepUnmatched);
+				return Api.Procs.ProcedureCodesApi.ResetCodeGroups(codeSystem,doKeepUnmatched,isRunEntered);
 			}
 			CodeGroupResetPlan codeGroupResetPlan=CreatePlanFromDb(codeSystem);
 			CodeGroupResetResult codeGroupResetResult=new CodeGroupResetResult();

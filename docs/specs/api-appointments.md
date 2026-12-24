@@ -688,7 +688,8 @@ Where it differs from the design above:
   `cancelNewAppointment`. `createAppointment` and `createPlannedAppointment` are not used: they write the entry at once. One the API does not take yet (`AppointmentEdits.StoreDraft`) is stored by Save. For a patient who was there already the program inserts
   nothing before Save, and neither is a draft made; Lab, Requirements, a custom field and a task then store one, Lab with the cases picked before (`LabCaseNums`).
   The Cancel of one that was never stored is entered with `cancelUnsavedAppointment`.
-- **The three checks after a save** are `FitPlace`, and `FitFrom` `Chart` for the Chart's shortening; the program words what happened from the answer's `PlacementReason`.
+- **The three checks after a save** are `FitPlace`, and `FitFrom` `Chart` for the Chart's shortening; the program words what happened from the answer's `PlacementReason`. One that was there and whose start is taken keeps its place and length (`Kept`, `StartTaken`). A recall's
+  appointment and one of the Unscheduled List, put where the schedule was double clicked, are fitted in the same way.
 - **Two people, one appointment** (4.3, 4.4): the row the schedule drew is compared with the stored one before any question; then the ETag goes with the save. Both ways the second person is told and the schedule is read again.
 - **Moves, drops and breaks** (4.3 to 4.6): the module no longer asks about double booking, overlap, frequency, specialty, prospective status, the confirmation's reset and provider fees; the API does, in the same words. Term dates and the choices of provider and
   length are still the module's. The broken procedure's window comes before the save, and again with what was typed when that is refused; the adjustment, the commlog entry and the automation come after it.

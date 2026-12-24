@@ -234,26 +234,19 @@ namespace OpenPmsApi.Tests {
 			AssertJson("{'ProcNums':[43],'Source':'EditClaim','Prosthesis':'I','DateOriginalProsth':null}",listBodies[1]);
 		}
 		[TestMethod]
-		public void AnEstimateBilledAgain_ClearsTheProceduresMark_UnlessAnotherIsStillMarked() {
+		public void AnEstimateBilledAgain_ClearsTheProceduresOwnMark_AndNoOther() {
 			B.Procedure procedure=Store(41,x => x.NoBillIns=true);
-			_kit.ServeSave((call,jsonObject) => {
-				if(call.Body["Answers"]?["prosthesis_date"]==null) {
-					throw Question("prosthesis_date","Prosthesis date not entered. Continue anyway?");
-				}
-				jsonObject["NoBillIns"]=call.Body["NoBillIns"]!.DeepClone();
-			});
-			B.ClaimProc claimProcBilled=new B.ClaimProc { ClaimProcNum=1,ProcNum=41,Status=B.ClaimProcStatus.Estimate };
-			B.ClaimProc claimProcMarked=new B.ClaimProc { ClaimProcNum=2,ProcNum=41,Status=B.ClaimProcStatus.Estimate,NoBillIns=true };
-			Assert.IsFalse(ProcedureSaves.ClearNoBillIns(procedure,new List<B.ClaimProc> { claimProcBilled,claimProcMarked }));
-			Assert.IsTrue(procedure.NoBillIns);
-			_kit.AssertRequests();
-			claimProcMarked.Status=B.ClaimProcStatus.Received;
-			Assert.IsTrue(ProcedureSaves.ClearNoBillIns(procedure,new List<B.ClaimProc> { claimProcBilled,claimProcMarked }));
-			AssertJson("{'NoBillIns':false,'Answers':{'prosthesis_date':'Yes'}}",_kit.GetBody());
+			_kit.ServeSave((call,jsonObject) => jsonObject["NoBillIns"]=call.Body["NoBillIns"]!.DeepClone());
+			B.ClaimProc claimProcOld=new B.ClaimProc { ClaimProcNum=1,ProcNum=41,Status=B.ClaimProcStatus.Estimate,NoBillIns=true };
+			B.ClaimProc claimProcNew=claimProcOld.Copy();
+			claimProcNew.NoBillIns=false;
+			Assert.IsTrue(B.Procedures.ClearNoBillInsForBilledClaimProc(procedure,claimProcOld,claimProcNew));
+			AssertJson("{'NoBillIns':false,'IsNoBillInsOwnOnly':true}",_kit.GetBody());
+			_kit.AssertRequests("GET /procedurelogs/41","POST /procedurelogs/41/Save");
 			Assert.IsFalse(procedure.NoBillIns);
 			procedure=Store(41,x => x.NoBillIns=true);
-			_kit.Api.RefusalNext=Refused(403,"not_granted","Not authorized for Insurance Write-off Edit.");
-			Assert.ThrowsExactly<ApiForbiddenException>(() => ProcedureSaves.ClearNoBillIns(procedure,new List<B.ClaimProc>()));
+			_kit.Api.RefusalNext=Refused(409,"not_billed","None of its estimates is billed.");
+			Assert.ThrowsExactly<ApiException>(() => ProcedureSaves.ClearNoBillIns(procedure));
 			Assert.IsTrue(procedure.NoBillIns);
 		}
 		#endregion Edit Claim
@@ -270,34 +263,21 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void LabFeesOfEditProcedure_ChangeAddAndDelete_AsTheProgramDoes() {
+		public void LabFeesOfEditProcedure_GoWithItsSave_AndWithANewOne() {
 			B.Procedure procedure=Store(41);
-			B.Procedure procedureLab=Store(42,x => { x.ProcFee=50; x.ProcNumLab=41; });
-			_kit.ServeSave();
-			_kit.ServeCreate();
-			_kit.Api.Serve(ApiOperations.AttachProcedureLab,call => new JsonObject { ["Items"]=new JsonArray(),["Warnings"]=new JsonArray() });
-			B.Procedure MakeLab(double fee) {
-				return MakeProcedure(0,x => { x.ProcFee=fee; x.ProcNumLab=41; });
-			}
-			List<B.Procedure> listLabs=new List<B.Procedure> { procedureLab.Copy() };
+			B.Procedure procedureOld=procedure.Copy();
+			List<B.Procedure> listLabs=new List<B.Procedure> { new B.Procedure { ProcNum=42,ProcFee=50,ProcNumLab=41 } };
 			Assert.IsTrue(LabFeesApi.IsAdding(listLabs,60,20));
 			Assert.IsFalse(LabFeesApi.IsAdding(listLabs,0,0));
-			LabFeesApi.Save(procedure,listLabs,60,20,MakeLab);
-			_kit.AssertRequests("GET /procedurelogs/42","POST /procedurelogs/42/Save","POST /procedurelogs/Batch","POST /procedurelogs/41/AttachLab");
-			Assert.AreEqual("60",_kit.GetStored(42)["ProcFee"]!.ToJsonString());
-			//The same again: nothing to save.
-			LabFeesApi.Save(procedure,listLabs,60,0,MakeLab);
-			_kit.AssertRequests();
-			//Emptied: deleted, or without a fee where it may not be.
-			_kit.Api.Serve(ApiOperations.DeleteProcedure,call => null,call => "/procedurelogs/"+call.Values[0]);
-			_kit.Api.RefusalNext=Refused(409,"on_claim","It is on a claim.");
-			LabFeesApi.Save(procedure,listLabs,0,0,MakeLab);
-			_kit.AssertRequests("GET /procedurelogs/42","DELETE /procedurelogs/42","GET /procedurelogs/42","POST /procedurelogs/42/Save");
-			Assert.AreEqual("0",_kit.GetStored(42)["ProcFee"]!.ToJsonString());
-			//Entered but not on its procedure: staff are told where to put it there.
-			_kit.Api.ActionBeforeWrite=() => _kit.Api.ActionBeforeWrite=() => _kit.Api.RefusalNext=Refused(409,"on_claim","It is on a claim.");
-			Assert.AreEqual("The lab fee was entered, but it is not on its procedure. Attach it in the Chart.",ProcedureCalls.GetUserText(
-				Assert.ThrowsExactly<ApiException>(() => LabFeesApi.Save(procedure,new List<B.Procedure>(),20,0,MakeLab))));
+			_kit.ServeSave();
+			ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld) { LabFees=new List<decimal> { 60,0 } },null);
+			AssertJson("{'LabFees':[60,0]}",_kit.GetBody());
+			_kit.AssertRequests("GET /procedurelogs/41","POST /procedurelogs/41/Save");
+			_kit.ServeCreate();
+			B.Procedure procedureNew=MakeProcedure(ProcedureSaves.PROCNUM_UNSAVED);
+			ProcedureSaves.Create(new ProcedureSave(procedureNew,procedureNew.Copy()) { LabFees=new List<decimal> { 25.5m,0 } },null);
+			AssertJson("{'LabFees':[25.5,0]}",_kit.GetBody()["Edited"]);
+			_kit.AssertRequests("POST /procedurelogs/Batch");
 		}
 		#endregion Canada's lab fees
 

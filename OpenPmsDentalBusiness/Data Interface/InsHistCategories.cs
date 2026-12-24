@@ -368,6 +368,9 @@ namespace OpenPmsDentalBusiness {
 				if(!HasValidHistProcCode(insHistCategory)) {
 					return InsHistSaveResult.InvalidCode;
 				}
+				if(Api.Procs.ProceduresArea.IsRouted()) {//MA-ROUTE-PROC: with its InsHist row and the recalls
+					return Api.Procs.InsuranceHistoryApi.SaveOne(patient.PatNum,insSubNum,insHistCategory,0,date);
+				}
 				Procedure procedureNew=CreateProcedure(patient,date,insHistCategory);
 				Procedures.Insert(procedureNew);
 				//CLAIMS-MOVE-12 (F7): with the claims area served, when the OpenPMS API cannot make the procedure's InsHist row the new procedure is
@@ -381,6 +384,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(procedure.ProcStatus!=ProcStat.EO || date.Date==procedure.ProcDate.Date) {
 				return InsHistSaveResult.Unchanged;
+			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				InsHistSaveResult insHistSaveResult=Api.Procs.InsuranceHistoryApi.SaveOne(patient.PatNum,insSubNum,insHistCategory,procedure.ProcNum,date);
+				procedure.ProcDate=date;
+				return insHistSaveResult;
 			}
 			Procedure procedureOld=procedure.Copy();
 			procedure.ProcDate=date;
