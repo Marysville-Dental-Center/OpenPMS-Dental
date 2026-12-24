@@ -130,6 +130,18 @@ namespace CodeBase {
 			return EnumUiColor.Text;
 		}
 
+		///<summary>SURF-CHOSEN (docs/specs/surface-buttons-chosen.md; owner, 2026-12-23: "Accent tint"): a toggle button that is chosen (a chosen
+		///surface of the Chart's and Edit Procedure's surface buttons), filled AccentSubtle with a 1 px Accent border and the button's corners; the
+		///focus ring when isFocused. Returns the token of its text, TextSelected.</summary>
+		public static EnumUiColor DrawButtonChosen(Graphics g,Rectangle rectangle,bool isFocused,float scale) {
+			Fill(g,EnumUiColor.AccentSubtle,rectangle,UiTheme.CORNER_CONTROL,scale);
+			Outline(g,EnumUiColor.Accent,rectangle,UiTheme.GetLineWidth(scale),UiTheme.CORNER_CONTROL,scale);
+			if(isFocused) {
+				FocusRing(g,rectangle,UiTheme.CORNER_CONTROL,scale);
+			}
+			return EnumUiColor.TextSelected;
+		}
+
 		///<summary>The fill of a button in a state (section 3.6): SurfaceRaised, ButtonHover, ButtonPressed; Accent, AccentHover, AccentPressed for the
 		///default button; ButtonHover (#F5F5F5) when disabled.</summary>
 		public static EnumUiColor GetButtonFill(EnumUiButtonState buttonState,bool isPrimary) {

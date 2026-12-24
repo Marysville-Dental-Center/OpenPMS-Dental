@@ -329,7 +329,6 @@ CODE_HAND_FIRST = {
                                  "(its own enabled state, drawn by the toggle itself; the report designer keeps its own toolbar, section 7's UI-11 row)",
 }
 INPUT_NAMES = re.compile(r"^(?:base|text\w*|textBox\w*|listControls\[i\])$")
-SURFACE_BUTTONS = re.compile(r"^but(?:M|OI|L|L5|V|BF|D|B|F|I|O)$")
 
 
 def decide_code(r):
@@ -341,8 +340,6 @@ def decide_code(r):
         return "a deliberate status colour: a warning, an error or a note in colour"
     if prop == "ForeColor" and value in DEFAULT_TEXT | {"SystemColors.WindowText"}:
         return "a status colour's reset to the default text colour (Windows' ControlText, which every label and box draws in)"
-    if prop == "BackColor" and SURFACE_BUTTONS.match(ctl) and value in ("SystemColors.Control", "Color.White", "Color.FromName(\"Control\")"):
-        return "a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)"
     if prop == "BackColor" and INPUT_NAMES.match(ctl) and value in ("SystemColors.Control", "SystemColors.Window", "Color.White"):
         return "an input's state: the read-only or locked grey, or the editable box (SystemColors.Window, SurfaceRaised's high-contrast partner)"
     if prop == "BackColor" and value in ("Color.Red", "Color.FromArgb(255,255,192)"):

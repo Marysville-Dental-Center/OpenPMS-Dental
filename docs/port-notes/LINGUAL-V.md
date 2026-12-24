@@ -24,8 +24,8 @@ to B5"; "Build it"). How-to: [Chart a lingual Class V](../how-to/chart-a-lingual
 ## Found, not fixed here
 
 The program's buttons draw from the theme since UI-4a and ignore `BackColor`, so the surface buttons in Enter Treatment and Edit Procedure no
-longer show which surfaces are chosen (Open Dental draws them white). How a chosen surface button should look is asked of the owner with the
-gallery.
+longer show which surfaces are chosen (Open Dental draws them white). Asked with the gallery, the owner chose an accent tint (2026-12-23); fixed
+in [SURF-CHOSEN](SURF-CHOSEN.md).
 
 ## Tests
 
@@ -43,4 +43,5 @@ gallery.
 G-LINGUAL-V, 100% and 150%: `tests/UiRefreshTests/LingualClassVGallery.cs` (`OPMS_LINGUAL_V_GALLERY`): Enter Treatment's and Edit
 Procedure's surface buttons with B5 and with L5 chosen, and on a scratch database the Chart and Edit Procedure of a fictional patient with
 L5, B5 and F5 fillings; `tests/ToothChartImageTests/LingualClassVToothGallery.cs`: the tooth chart with L (before) and L5 (after) on #19 and
-#9. The before pictures of the buttons were drawn from the program before this package.
+#9. The before pictures of the buttons were drawn from the program before this package. Approved by the owner on 2026-12-23; its fourteen
+after pictures are in approved.tsv.

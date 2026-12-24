@@ -3,7 +3,7 @@
 Status (2026-12-22): **built** ([port note](../port-notes/LINGUAL-V.md); how-to: [Chart a lingual Class V](../how-to/chart-a-lingual-class-v.md)),
 from the owner's request and answers of 2026-12-22
 ([owner-questions.md](../decisions/owner-questions.md#lingual-v-a-lingual-class-v-surface-and-v-shown-as-b5-2026-12-22)); the mock gallery was
-approved for building ("Build it").
+approved for building ("Build it"), and gallery G-LINGUAL-V of the build on 2026-12-23.
 
 ## Why
 

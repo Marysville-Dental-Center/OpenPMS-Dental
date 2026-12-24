@@ -39,4 +39,4 @@ offset: 4 rows).
 G-PATSELECT-SORT (`tests/UiRefreshTests/PatientSelectSortGallery.cs`, `OPMS_PATSELECT_SORT_GALLERY`), 100% and 150%: Select Patient with
 synthetic patients in the usual order, by Age ascending and by PatNum descending. The arrow is shown through `SetSortArrow` when the build has
 it, so the same file drew the before pictures (no arrow) on the build without the grid and window changes; the usual order is the same picture
-before and after. With the owner.
+before and after. Approved by the owner on 2026-12-23; its six after pictures are in approved.tsv.

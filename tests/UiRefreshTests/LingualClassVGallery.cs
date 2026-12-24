@@ -65,7 +65,7 @@ namespace UiRefreshTests {
 										}
 									}
 									Control butPressed=FindByName(rootBuilt,state=="b5" ? "butV" : "butL5");
-									butPressed.BackColor=Color.White;//pressed, as the surface buttons show a chosen surface
+									SetChosen(butPressed);
 									if(scale!=1f) {
 										builtWindow.LayOutAt(scale);
 									}
@@ -196,6 +196,17 @@ namespace UiRefreshTests {
 				}
 			}
 			return procedureLingual;
+		}
+
+		///<summary>The button drawn as a chosen surface: IsChosen where the build has it (SURF-CHOSEN), else white as the code set it before, so the
+		///same file draws SURF-CHOSEN's before pictures.</summary>
+		private static void SetChosen(Control control) {
+			System.Reflection.PropertyInfo propertyInfo=control.GetType().GetProperty("IsChosen");
+			if(propertyInfo!=null) {
+				propertyInfo.SetValue(control,true);
+				return;
+			}
+			control.BackColor=Color.White;
 		}
 
 		private static Control FindByName(Control root,string name) {

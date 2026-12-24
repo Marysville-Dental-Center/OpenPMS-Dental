@@ -3631,6 +3631,16 @@ Taken without asking (routine, said in the answer): L and L5 exclude each other;
 draws neither Class V, as before; on the lower first premolars, whose lingual surface reaches the gum line, L still paints the whole lingual
 surface, the band included.
 
+## G-LINGUAL-V and G-PATSELECT-SORT approved; a chosen surface button in an accent tint (2026-12-23)
+
+Asked as cards: gallery G-LINGUAL-V of the build: "Approve (Recommended)"; gallery G-PATSELECT-SORT: "Approve (Recommended)". Their after
+pictures are rows of approved.tsv.
+
+Found while drawing G-LINGUAL-V: since UI-4a the program's buttons draw from the theme and ignore their background colour, so the surface
+buttons of Enter Treatment and Edit Procedure no longer show which surfaces are chosen (Open Dental draws them white). Asked how a chosen one
+should look: "Accent tint (Recommended)": a light accent fill with an accent border, like a selected toggle, from the theme's colours
+([SURF-CHOSEN](../port-notes/SURF-CHOSEN.md)).
+
 ## The API inventories' questions (2026-12-22)
 
 The questions of section 10 of the seven inventories (setup lists 1 and 2, procedures, patients, appointments, treatment plans, insurance setup) were put to the owner as one list with a

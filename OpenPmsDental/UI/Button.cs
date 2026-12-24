@@ -296,10 +296,35 @@ namespace OpenPmsDental.UI {
 			Graphics g=p.Graphics;
 			EnumUiButtonState buttonState=GetUiButtonState();
 			bool isPrimary=IsPrimary;
+			if(IsChosen && buttonState==EnumUiButtonState.Normal && !isPrimary) {//SURF-CHOSEN: a chosen toggle, in the accent tint
+				EnumUiColor uiColorTextChosen=UiControlPaint.DrawButtonChosen(g,ClientRectangle,IsFocusRingShown,LayoutManager.ScaleMy());
+				g.SmoothingMode=SmoothingMode.HighQuality;
+				DrawTextAndImage(g,uiColorTextChosen,UiTheme.GetColor(EnumUiColor.AccentSubtle));
+				return;
+			}
 			EnumUiColor uiColorText=UiControlPaint.DrawButton(g,ClientRectangle,buttonState,isPrimary,IsFocusRingShown,LayoutManager.ScaleMy());
 			g.SmoothingMode=SmoothingMode.HighQuality;
 			DrawTextAndImage(g,uiColorText,UiTheme.GetColor(UiControlPaint.GetButtonFill(buttonState,isPrimary)));
 		}
+
+		///<summary>SURF-CHOSEN (docs/specs/surface-buttons-chosen.md; owner, 2026-12-23): a toggle button that is chosen, such as a chosen surface of
+		///the Chart's and Edit Procedure's surface buttons, draws in the accent tint (UiControlPaint.DrawButtonChosen) while enabled and not hovered
+		///or pressed. Set by code only; false by default.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public bool IsChosen {
+			get {
+				return _isChosen;
+			}
+			set {
+				if(_isChosen==value) {
+					return;
+				}
+				_isChosen=value;
+				Invalidate();
+			}
+		}
+		private bool _isChosen;
 
 		///<summary>The state the button draws in: disabled wins, then pressed and hover.</summary>
 		private EnumUiButtonState GetUiButtonState() {

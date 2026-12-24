@@ -11,7 +11,8 @@ a band at the gum line.
 2. Click **L5** for a lingual Class V, or **B5** for a facial (buccal) Class V. Other surfaces can be added as usual (for example L5 with M).
 3. Pick the procedure (for example a one-surface composite).
 
-**L** and **L5** exclude each other: L is the whole lingual surface, L5 only its gum-line band. Clicking one releases the other.
+**L** and **L5** exclude each other: L is the whole lingual surface, L5 only its gum-line band. Clicking one releases the other. A chosen
+surface's button is tinted blue.
 
 In **Edit Procedure** the same **B5** and **L5** buttons are under **Surfaces**, and the surface box takes them typed: `L5`, `B5`, `F5` (and
 `V`, as before).

@@ -2031,11 +2031,11 @@ namespace OpenPmsDental {
 			if(_toothChartRelay.SelectedTeeth.Count==0) {
 				return;
 			}
-			if(butBF.BackColor==Color.White) {
-				butBF.BackColor=SystemColors.Control;
+			if(butBF.IsChosen) {
+				butBF.IsChosen=false;
 			}
 			else {
-				butBF.BackColor=Color.White;
+				butBF.IsChosen=true;
 			}
 			UpdateSurf();
 		}
@@ -2044,11 +2044,11 @@ namespace OpenPmsDental {
 			if(_toothChartRelay.SelectedTeeth.Count==0) {
 				return;
 			}
-			if(butD.BackColor==Color.White) {
-				butD.BackColor=SystemColors.Control;
+			if(butD.IsChosen) {
+				butD.IsChosen=false;
 			}
 			else {
-				butD.BackColor=Color.White;
+				butD.IsChosen=true;
 			}
 			UpdateSurf();
 		}
@@ -2057,12 +2057,12 @@ namespace OpenPmsDental {
 			if(_toothChartRelay.SelectedTeeth.Count==0) {
 				return;
 			}
-			if(butL.BackColor==Color.White) {
-				butL.BackColor=SystemColors.Control;
+			if(butL.IsChosen) {
+				butL.IsChosen=false;
 			}
 			else {
-				butL.BackColor=Color.White;
-				butL5.BackColor=SystemColors.Control;//L and L5 exclude each other (LINGUAL-V)
+				butL.IsChosen=true;
+				butL5.IsChosen=false;//L and L5 exclude each other (LINGUAL-V)
 			}
 			UpdateSurf();
 		}
@@ -2072,12 +2072,12 @@ namespace OpenPmsDental {
 			if(_toothChartRelay.SelectedTeeth.Count==0) {
 				return;
 			}
-			if(butL5.BackColor==Color.White) {
-				butL5.BackColor=SystemColors.Control;
+			if(butL5.IsChosen) {
+				butL5.IsChosen=false;
 			}
 			else {
-				butL5.BackColor=Color.White;
-				butL.BackColor=SystemColors.Control;
+				butL5.IsChosen=true;
+				butL.IsChosen=false;
 			}
 			UpdateSurf();
 		}
@@ -2086,11 +2086,11 @@ namespace OpenPmsDental {
 			if(_toothChartRelay.SelectedTeeth.Count==0) {
 				return;
 			}
-			if(butM.BackColor==Color.White) {
-				butM.BackColor=SystemColors.Control;
+			if(butM.IsChosen) {
+				butM.IsChosen=false;
 			}
 			else {
-				butM.BackColor=Color.White;
+				butM.IsChosen=true;
 			}
 			UpdateSurf();
 		}
@@ -2099,11 +2099,11 @@ namespace OpenPmsDental {
 			if(_toothChartRelay.SelectedTeeth.Count==0) {
 				return;
 			}
-			if(butOI.BackColor==Color.White) {
-				butOI.BackColor=SystemColors.Control;
+			if(butOI.IsChosen) {
+				butOI.IsChosen=false;
 			}
 			else {
-				butOI.BackColor=Color.White;
+				butOI.IsChosen=true;
 			}
 			UpdateSurf();
 		}
@@ -2116,11 +2116,11 @@ namespace OpenPmsDental {
 			if(_toothChartRelay.SelectedTeeth.Count==0) {
 				return;
 			}
-			if(butV.BackColor==Color.White) {
-				butV.BackColor=SystemColors.Control;
+			if(butV.IsChosen) {
+				butV.IsChosen=false;
 			}
 			else {
-				butV.BackColor=Color.White;
+				butV.IsChosen=true;
 			}
 			UpdateSurf();
 		}
@@ -8699,13 +8699,13 @@ namespace OpenPmsDental {
 
 		private void ClearButtons() {
 			//unfortunately, these colors no longer show since the XP button style was introduced.
-			butM.BackColor=Color.FromName("Control"); ;
-			butOI.BackColor=Color.FromName("Control");
-			butD.BackColor=Color.FromName("Control");
-			butL.BackColor=Color.FromName("Control");
-			butL5.BackColor=Color.FromName("Control");
-			butBF.BackColor=Color.FromName("Control");
-			butV.BackColor=Color.FromName("Control");
+			butM.IsChosen=false;
+			butOI.IsChosen=false;
+			butD.IsChosen=false;
+			butL.IsChosen=false;
+			butL5.IsChosen=false;
+			butBF.IsChosen=false;
+			butV.IsChosen=false;
 			textSurf.Text="";
 			listDx.SelectedIndex=-1;
 			//listProcButtons.SelectedIndex=-1;
@@ -9493,10 +9493,10 @@ namespace OpenPmsDental {
 			if(_toothChartRelay.SelectedTeeth.Count==0) {
 				return;
 			}
-			if(butM.BackColor==Color.White) {
+			if(butM.IsChosen) {
 				textSurf.AppendText("M");
 			}
-			if(butOI.BackColor==Color.White) {
+			if(butOI.IsChosen) {
 				if(ToothGraphic.IsAnterior(_toothChartRelay.SelectedTeeth[0])) {
 					textSurf.AppendText("I");
 				}
@@ -9504,10 +9504,10 @@ namespace OpenPmsDental {
 					textSurf.AppendText("O");
 				}
 			}
-			if(butD.BackColor==Color.White) {
+			if(butD.IsChosen) {
 				textSurf.AppendText("D");
 			}
-			if(butV.BackColor==Color.White) {
+			if(butV.IsChosen) {
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 					textSurf.AppendText("5");
 				}
@@ -9518,7 +9518,7 @@ namespace OpenPmsDental {
 					textSurf.AppendText("B5");
 				}
 			}
-			if(butBF.BackColor==Color.White) {
+			if(butBF.IsChosen) {
 				if(ToothGraphic.IsAnterior(_toothChartRelay.SelectedTeeth[0])) {
 					if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 						textSurf.AppendText("V");//vestibular
@@ -9531,10 +9531,10 @@ namespace OpenPmsDental {
 					textSurf.AppendText("B");
 				}
 			}
-			if(butL.BackColor==Color.White) {
+			if(butL.IsChosen) {
 				textSurf.AppendText("L");
 			}
-			if(butL5.BackColor==Color.White) {
+			if(butL5.IsChosen) {
 				textSurf.AppendText("L5");//LINGUAL-V: the lingual Class V, saved as L with the procedure's mark
 			}
 		}

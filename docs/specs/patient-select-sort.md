@@ -1,7 +1,8 @@
 # Select Patient sorted by a column header (PATSELECT-SORT)
 
 Status (2026-12-22): **built** ([port note PATSELECT-SORT](../port-notes/PATSELECT-SORT.md)), from the owner's request and answers of 2026-12-22
-([owner-questions.md](../decisions/owner-questions.md#patselect-sort-select-patient-sorted-by-a-column-header-2026-12-22)).
+([owner-questions.md](../decisions/owner-questions.md#patselect-sort-select-patient-sorted-by-a-column-header-2026-12-22)); its gallery
+G-PATSELECT-SORT approved on 2026-12-23.
 
 ## Why
 

@@ -736,16 +736,16 @@ namespace OpenPmsDental {
 				hasFacialClassV=text.Contains("B5") || text.Contains("F5") || text.Contains("V");
 				text=text.Replace("B5","").Replace("F5","");
 			}
-			butBF.BackColor=(text.Contains("B") || text.Contains("F"))?Color.White:SystemColors.Control;
+			butBF.IsChosen=text.Contains("B") || text.Contains("F");
 			if(isCanadian) {
-				if(text.Contains("V")) butBF.BackColor=Color.White;
+				if(text.Contains("V")) butBF.IsChosen=true;
 			}
-			butOI.BackColor=(text.Contains("O") || text.Contains("I"))?Color.White:SystemColors.Control;
-			butM.BackColor=text.Contains("M")?Color.White:SystemColors.Control;
-			butD.BackColor=text.Contains("D")?Color.White:SystemColors.Control;
-			butL.BackColor=text.Contains("L")?Color.White:SystemColors.Control;
-			butL5.BackColor=hasLingualClassV?Color.White:SystemColors.Control;
-			butV.BackColor=hasFacialClassV?Color.White:SystemColors.Control;
+			butOI.IsChosen=text.Contains("O") || text.Contains("I");
+			butM.IsChosen=text.Contains("M");
+			butD.IsChosen=text.Contains("D");
+			butL.IsChosen=text.Contains("L");
+			butL5.IsChosen=hasLingualClassV;
+			butV.IsChosen=hasFacialClassV;
 		}
 
 		///<summary>Called on open and after changing code.  Sets the visibilities and the data of all the fields in the upper left panel.</summary>
@@ -2134,10 +2134,10 @@ namespace OpenPmsDental {
 			}
 			errorProvider2.SetError(textSurfaces,"");
 			textSurfaces.Text="";
-			if(butM.BackColor==Color.White) {
+			if(butM.IsChosen) {
 				textSurfaces.AppendText("M");
 			}
-			if(butOI.BackColor==Color.White) {
+			if(butOI.IsChosen) {
 				//if(ToothGraphic.IsAnterior(Tooth.FromInternat(textTooth.Text))) {
 				if(Tooth.IsAnterior(Tooth.Parse(textTooth.Text))) {
 					textSurfaces.AppendText("I");
@@ -2146,10 +2146,10 @@ namespace OpenPmsDental {
 					textSurfaces.AppendText("O");
 				}
 			}
-			if(butD.BackColor==Color.White) {
+			if(butD.IsChosen) {
 				textSurfaces.AppendText("D");
 			}
-			if(butV.BackColor==Color.White) {
+			if(butV.IsChosen) {
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 					textSurfaces.AppendText("5");
 				}
@@ -2160,7 +2160,7 @@ namespace OpenPmsDental {
 					textSurfaces.AppendText("B5");
 				}
 			}
-			if(butBF.BackColor==Color.White) {
+			if(butBF.IsChosen) {
 				//if(ToothGraphic.IsAnterior(Tooth.FromInternat(textTooth.Text))) {
 				if(Tooth.IsAnterior(Tooth.Parse(textTooth.Text))) {
 					if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
@@ -2174,83 +2174,83 @@ namespace OpenPmsDental {
 					textSurfaces.AppendText("B");
 				}
 			}
-			if(butL.BackColor==Color.White) {
+			if(butL.IsChosen) {
 				textSurfaces.AppendText("L");
 			}
-			if(butL5.BackColor==Color.White) {
+			if(butL5.IsChosen) {
 				textSurfaces.AppendText("L5");//LINGUAL-V: the lingual Class V, saved as L with the procedure's mark
 			}
 		}
 
 		private void butM_Click(object sender,EventArgs e) {
-			if(butM.BackColor==Color.White) {
-				butM.BackColor=SystemColors.Control;
+			if(butM.IsChosen) {
+				butM.IsChosen=false;
 			}
 			else {
-				butM.BackColor=Color.White;
+				butM.IsChosen=true;
 			}
 			UpdateSurf();
 		}
 
 		private void butOI_Click(object sender,EventArgs e) {
-			if(butOI.BackColor==Color.White) {
-				butOI.BackColor=SystemColors.Control;
+			if(butOI.IsChosen) {
+				butOI.IsChosen=false;
 			}
 			else {
-				butOI.BackColor=Color.White;
+				butOI.IsChosen=true;
 			}
 			UpdateSurf();
 		}
 
 		private void butL_Click(object sender,EventArgs e) {
-			if(butL.BackColor==Color.White) {
-				butL.BackColor=SystemColors.Control;
+			if(butL.IsChosen) {
+				butL.IsChosen=false;
 			}
 			else {
-				butL.BackColor=Color.White;
-				butL5.BackColor=SystemColors.Control;//L and L5 exclude each other (LINGUAL-V)
+				butL.IsChosen=true;
+				butL5.IsChosen=false;//L and L5 exclude each other (LINGUAL-V)
 			}
 			UpdateSurf();
 		}
 
 		///<summary>The lingual Class V (LINGUAL-V): L5, saved as L with the procedure's mark. L and L5 exclude each other.</summary>
 		private void butL5_Click(object sender,EventArgs e) {
-			if(butL5.BackColor==Color.White) {
-				butL5.BackColor=SystemColors.Control;
+			if(butL5.IsChosen) {
+				butL5.IsChosen=false;
 			}
 			else {
-				butL5.BackColor=Color.White;
-				butL.BackColor=SystemColors.Control;
+				butL5.IsChosen=true;
+				butL.IsChosen=false;
 			}
 			UpdateSurf();
 		}
 
 		private void butV_Click(object sender,EventArgs e) {
-			if(butV.BackColor==Color.White) {
-				butV.BackColor=SystemColors.Control;
+			if(butV.IsChosen) {
+				butV.IsChosen=false;
 			}
 			else {
-				butV.BackColor=Color.White;
+				butV.IsChosen=true;
 			}
 			UpdateSurf();
 		}
 
 		private void butBF_Click(object sender,EventArgs e) {
-			if(butBF.BackColor==Color.White) {
-				butBF.BackColor=SystemColors.Control;
+			if(butBF.IsChosen) {
+				butBF.IsChosen=false;
 			}
 			else {
-				butBF.BackColor=Color.White;
+				butBF.IsChosen=true;
 			}
 			UpdateSurf();
 		}
 
 		private void butD_Click(object sender,EventArgs e) {
-			if(butD.BackColor==Color.White) {
-				butD.BackColor=SystemColors.Control;
+			if(butD.IsChosen) {
+				butD.IsChosen=false;
 			}
 			else {
-				butD.BackColor=Color.White;
+				butD.IsChosen=true;
 			}
 			UpdateSurf();
 		}

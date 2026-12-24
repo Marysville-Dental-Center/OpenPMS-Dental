@@ -40,6 +40,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   5). Surfaces read B5, F5 and L5 everywhere they are shown; claims still send L, and B or F
   ([how-to](../how-to/chart-a-lingual-class-v.md); [LINGUAL-V](../specs/lingual-class-v.md)). A new table of the program's own,
   `proclingualclassv` (step 2026122201).
+- **Chosen surfaces show again:** in Enter Treatment and Edit Procedure a chosen surface's button is tinted in the accent colour. Since the new
+  look, a chosen surface's button looked like the others ([SURF-CHOSEN](../port-notes/SURF-CHOSEN.md)).
 - **Dictate a chart note** ([how-to](../how-to/dictate-a-note.md)): **Dictate** beside Auto Note in the Group Note and Append Note windows, and on the
   right-click menu of a group note typed in Progress Notes. In Edit Procedure it opens the visit's group note and records into it. Speak, press Stop and Send, check the text, add it to the note. Dictations not
   reviewed yet wait in **Dictations (n)** on the main toolbar. A provider's worn microphone and buttons start and stop it without touching the
