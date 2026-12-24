@@ -987,6 +987,12 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
 69. `DI/RepeatCharges.cs` `GetRepeatChargeChangeString`: the lines of a repeating charge that was made or deleted had its note's whole text in the Audit Trail. **Fixed**: "Has a note" or "No note". Lines already written stay.
 70. `DI/Payments.cs`, `AlterLinkedEntries`: when a payment's accounting transaction got another asset account, the other entry's `Splits` went on naming the old one. **Fixed in the program:** it is written anew, as the API does.
 
+71. `F/FormPayPlan.cs`, `F/FormPayPlanChargeSelection.cs`, `F/FormPayPlanDynamic.cs`, `MM/ControlAccount.cs`: the Audit Trail's lines of a payment plan's charge said "Deleted.", "Added.", "Principal and interest zeroed out." or
+    what changed, and neither the plan nor the charge; several charges had one line together, the last charge of a plan none, and a charge added without a change none. **Fixed**: `B/Logic/PayPlanChargeLog.cs`, one line for each charge, under
+    its own patient and with the plan as its key: "Payment plan #<number>, charge of <date>: added, principal <0.00>, interest <0.00>.", "... deleted, principal <0.00>, interest <0.00>.", "... principal and interest zeroed
+    out, from <0.00> and <0.00>." or "... <what changed> changed.". The date is the charge's before the change, as every line of the log has dates. The API writes the same words. With it: Add Charge put the new charge's
+    number into its `PayPlanNum` in memory.
+
 Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charges (2.1); the spelling "Amout" (a message, for the texts' own pass).
 
 ## 10. Questions for the owner

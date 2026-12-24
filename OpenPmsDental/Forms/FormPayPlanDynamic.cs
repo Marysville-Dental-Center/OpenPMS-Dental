@@ -238,8 +238,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"The selected charge couldn't be deleted. Down payments cannot be deleted."));
 				return;
 			}
-			PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges,doDelete:true);
-			SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,listPayPlanCharges[0].PatNum,"Deleted.");
+			List<PayPlanCharge> listPayPlanChargesNotDeleted=PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges,doDelete:true);
+			listPayPlanCharges.FindAll(x => !listPayPlanChargesNotDeleted.Exists(y => y.PayPlanChargeNum==x.PayPlanChargeNum))
+				.ForEach(x => PayPlanChargeLog.MakeEntry(x,PayPlanChargeLog.GetDeleted(x)));
 			LoadPayDataFromDB();
 			FillCharges(isSilent:true);
 			FillProduction();
@@ -284,6 +285,7 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
+				PayPlanCharge payPlanChargeOld=listPayPlanCharges[0].Copy();
 				using FormPayPlanChargeEdit formPayPlanChargeEdit=new FormPayPlanChargeEdit(listPayPlanCharges[0],_dynamicPaymentPlanData.PayPlan,_dynamicPaymentPlanData);
 				formPayPlanChargeEdit.ShowDialog();
 				if(formPayPlanChargeEdit.DialogResult==DialogResult.Cancel) {
@@ -292,24 +294,28 @@ namespace OpenPmsDental {
 				//FormPayPlanChargeEdit sets PayPlanChargeCur to null when the user clicks the delete button on the form.
 				if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 					PayPlanCharges.Delete(listPayPlanCharges[0]);
-					SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,listPayPlanCharges[0].PatNum,"Deleted.");
+					PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 				}
 				else {
-					if(!formPayPlanChargeEdit.ListChangeLog.IsNullOrEmpty()) {
-						string log=PayPlans.GetChangeLog(formPayPlanChargeEdit.ListChangeLog);
-						SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,listPayPlanCharges[0].PatNum,log);
-					}
-					if(formPayPlanChargeEdit.PayPlanChargeCur.PayPlanChargeNum==0) {
-						PayPlanCharges.Insert(listPayPlanCharges[0]);
-					}
-					else {
-						PayPlanCharges.Update(listPayPlanCharges[0]);
-					}
+					SaveEditedCharge(listPayPlanCharges[0],payPlanChargeOld,formPayPlanChargeEdit.ListChangeLog);
 				}
 			}
 			LoadPayDataFromDB();
 			FillCharges(isSilent:true);
 			FillProduction();
+		}
+
+		///<summary>What Edit Payment Plan Charge left, with its line in the Audit Trail (bug 71).</summary>
+		private void SaveEditedCharge(PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeOld,List<string> listChanges) {
+			if(payPlanCharge.PayPlanChargeNum==0) {
+				payPlanCharge.PayPlanChargeNum=PayPlanCharges.Insert(payPlanCharge);
+				PayPlanChargeLog.MakeEntry(payPlanCharge,PayPlanChargeLog.GetAdded(payPlanCharge));
+				return;
+			}
+			PayPlanCharges.Update(payPlanCharge);
+			if(!listChanges.IsNullOrEmpty()) {
+				PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetChanged(payPlanChargeOld,listChanges));
+			}
 		}
 
 		private void FillUiForSavedPayPlan() {
@@ -978,6 +984,7 @@ namespace OpenPmsDental {
 					}
 				}
 				else {
+					PayPlanCharge payPlanChargeOld=listPayPlanCharges[0].Copy();
 					using FormPayPlanChargeEdit formPayPlanChargeEdit=new FormPayPlanChargeEdit(listPayPlanCharges[0],_dynamicPaymentPlanData.PayPlan,_dynamicPaymentPlanData);
 					formPayPlanChargeEdit.ShowDialog();
 					if(formPayPlanChargeEdit.DialogResult==DialogResult.Cancel) {
@@ -986,19 +993,10 @@ namespace OpenPmsDental {
 					//FormPayPlanChargeEdit sets PayPlanChargeCur to null when the user clicks the delete button on the form.
 					if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 						PayPlanCharges.Delete(listPayPlanCharges[0]);
-						SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,listPayPlanCharges[0].PatNum,"Deleted.");
+						PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 					}
 					else {
-						if(!formPayPlanChargeEdit.ListChangeLog.IsNullOrEmpty()) {
-							string log=PayPlans.GetChangeLog(formPayPlanChargeEdit.ListChangeLog);
-							SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,listPayPlanCharges[0].PatNum,log);
-						}
-						if(listPayPlanCharges[0].PayPlanChargeNum==0){ //Pay plan charge is new
-							listPayPlanCharges[0].PayPlanNum=PayPlanCharges.Insert(listPayPlanCharges[0]);
-						}
-						else { // Pay plan charge exists
-							PayPlanCharges.Update(listPayPlanCharges[0]);
-						}
+						SaveEditedCharge(listPayPlanCharges[0],payPlanChargeOld,formPayPlanChargeEdit.ListChangeLog);
 					}
 				}
 			}
@@ -1088,12 +1086,9 @@ namespace OpenPmsDental {
 			if(formPayPlanChargeEdit.DialogResult==DialogResult.Cancel) {
 				return;
 			}
-			if(!formPayPlanChargeEdit.ListChangeLog.IsNullOrEmpty()) {
-				string log=PayPlans.GetChangeLog(formPayPlanChargeEdit.ListChangeLog);
-				SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,payPlanChargeNext.PatNum,log);
-			}
 			//Insert the charge.
-			payPlanChargeNext.PayPlanNum=PayPlanCharges.Insert(payPlanChargeNext);
+			payPlanChargeNext.PayPlanChargeNum=PayPlanCharges.Insert(payPlanChargeNext);
+			PayPlanChargeLog.MakeEntry(payPlanChargeNext,PayPlanChargeLog.GetAdded(payPlanChargeNext));
 			//Refresh the charges grid
 			LoadPayDataFromDB();
 			FillCharges();

@@ -56,7 +56,8 @@ namespace OpenPmsDental{
 		///<summary>BUGS-LEDGER: the ones a print or a signature has inserted already. They go with a new plan that is then cancelled.</summary>
 		private List<Adjustment> _listAdjustmentsInserted=new List<Adjustment>();
 		///<summary>List of Audit Trail log messages to be inserted if changes are finalized.</summary>
-		private List<string> _listLogs=new List<string>();
+		///<summary>What was done to charges in this window, one line each, written with the save. The charge as it was then.</summary>
+		private List<(PayPlanCharge payPlanCharge,string logText)> _listLogs=new List<(PayPlanCharge payPlanCharge,string logText)>();
 		///<summary>25.2: sum of the down payment charges when the plan was loaded or last logged, for the "Down Payment Changed" entry.</summary>
 		private double _downPaymentChargesLogged;
 
@@ -592,6 +593,7 @@ namespace OpenPmsDental{
 			if(gridCharges.ListGridRows[e.Row].Tag.GetType()==typeof(PayPlanCharge)) {
 				PayPlanCharge payPlanCharge=(PayPlanCharge)gridCharges.ListGridRows[e.Row].Tag;
 				double payPlanChargeOldAmt=payPlanCharge.Principal;
+				PayPlanCharge payPlanChargeOld=payPlanCharge.Copy();
 				using FormPayPlanChargeEdit formPayPlanChargeEdit=new FormPayPlanChargeEdit(payPlanCharge,_payPlan);//This automatically takes care of our in-memory list because the Tag is referencing our list of objects.
 				formPayPlanChargeEdit.ShowDialog();
 				if(formPayPlanChargeEdit.DialogResult==DialogResult.Cancel) {
@@ -599,7 +601,7 @@ namespace OpenPmsDental{
 				}
 				if(formPayPlanChargeEdit.PayPlanChargeCur==null) {//The user deleted the payplancharge.
 					_listPayPlanCharges.Remove(payPlanCharge);//We know the payPlanCharge object is inside _listPayPlanCharges.
-					_listLogs.Add("Deleted.");
+					_listLogs.Add((payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld)));
 					if(payPlanCharge.Principal<0) {//adjustment
 						textAmount.Text=(PIn.Double(textAmount.Text)-(payPlanChargeOldAmt)).ToStringNetFx("f");//charge will be negative, - to add the amount back
 					}
@@ -620,8 +622,7 @@ namespace OpenPmsDental{
 					textAmount.Text=(PIn.Double(textAmount.Text)+(amtChanged)).ToStringNetFx("f");
 				}
 				if(!formPayPlanChargeEdit.ListChangeLog.IsNullOrEmpty()) {
-					string log=PayPlans.GetChangeLog(formPayPlanChargeEdit.ListChangeLog);
-					_listLogs.Add(log);
+					_listLogs.Add((payPlanChargeOld,PayPlanChargeLog.GetChanged(payPlanChargeOld,formPayPlanChargeEdit.ListChangeLog)));
 				}
 			}
 			else if(gridCharges.ListGridRows[e.Row].Tag.GetType()==typeof(PaySplit)) {
@@ -667,7 +668,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			_listPayPlanCharges.Add(payPlanCharge);
-			_listLogs.Add("Added.");
+			_listLogs.Add((payPlanCharge.Copy(),PayPlanChargeLog.GetAdded(payPlanCharge)));
 			FillCharges();
 			//fills signature. Most likely will invalidate the signature due to changes to PP
 			FillSignatureBox();
@@ -1288,9 +1289,7 @@ namespace OpenPmsDental{
 				_listPayPlanCharges[i].ProvNum=comboProv.GetSelectedProvNum();
 			}
 			PayPlanCharges.Sync(_listPayPlanCharges,_payPlan.PayPlanNum);
-			if(_listPayPlanCharges.Count>0) {
-				SecurityLogs.MakeLogEntries(EnumPermType.PayPlanChargeEdit,_listPayPlanCharges[0].PatNum,_listLogs);
-			}
+			_listLogs.ForEach(x => PayPlanChargeLog.MakeEntry(x.payPlanCharge,x.logText));
 			_listLogs.Clear();//In case we save multiple times.
 		}
 

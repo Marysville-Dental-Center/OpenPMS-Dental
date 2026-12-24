@@ -209,3 +209,10 @@ the rest skipped. (In that run one new test, `Run_DatedInLockedTime_IsRefused`, 
 - "The Card Number has more digits than a card number. Enter the card number only."
 - "This patient already has a card payment of this amount today. Charge again?"
 - "These procedures have a sales tax adjustment already, so none was added:" and the procedures by date, code, tooth and description.
+
+## Afterwards: bug 71
+
+The Audit Trail's lines of a payment plan's charge name the plan and the charge ([section 9](../specs/api-ledger.md#9-bugs-found)): `PayPlanChargeLog`, from every window that adds, changes, zeroes or deletes one. Tests:
+`PayPlanChargeLogTests` in `tests/BPAYTests`. Lines already written stay as they are.
+
+For the release notes: "The Audit Trail says which payment plan and which charge was added, changed, zeroed or deleted, with the amounts; before, it said only that one was."

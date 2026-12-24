@@ -77,19 +77,19 @@ namespace OpenPmsDental {
 				}
 				if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 					PayPlanCharges.Delete(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex]);
-					SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,_listPayPlanCharges[0].PatNum,"Deleted.");
+					PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 					_listPayPlanCharges.RemoveAt(listBoxPayPlanCharges.SelectedIndex);
 				}
 				else {
 					if(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex].PayPlanChargeNum==0){ //Pay plan charge is new
 						_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex].PayPlanChargeNum=PayPlanCharges.Insert(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex]);
+						PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetAdded(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex]));
 					}
 					else { //Pay plan charge existed
 						PayPlanCharges.Update(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex],payPlanChargeOld);
-					}
-					if(!formPayPlanChargeEdit.ListChangeLog.IsNullOrEmpty()) {
-						string log=PayPlans.GetChangeLog(formPayPlanChargeEdit.ListChangeLog);
-						SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,_listPayPlanCharges[0].PatNum,log);
+						if(!formPayPlanChargeEdit.ListChangeLog.IsNullOrEmpty()) {
+							PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetChanged(payPlanChargeOld,formPayPlanChargeEdit.ListChangeLog));
+						}
 					}
 				}
 				FillListBox();//Refreshes the list box
@@ -106,8 +106,8 @@ namespace OpenPmsDental {
 				_listPayPlanCharges[i].Principal=0;
 				_listPayPlanCharges[i].Interest=0;
 				PayPlanCharges.Update(_listPayPlanCharges[i],payPlanChargeOld);
+				PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetZeroed(payPlanChargeOld));
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,_listPayPlanCharges[0].PatNum,"Principal and interest zeroed out.");
 		}
 
 		private void butOK_Click(object sender,EventArgs e) {
@@ -121,14 +121,13 @@ namespace OpenPmsDental {
 				}
 				if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 					PayPlanCharges.Delete(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex]);
-					SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,_listPayPlanCharges[0].PatNum,"Deleted.");
+					PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 					_listPayPlanCharges.RemoveAt(listBoxPayPlanCharges.SelectedIndex);
 				}
 				else {
 					PayPlanCharges.Update(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex],payPlanChargeOld);
 					if(!formPayPlanChargeEdit.ListChangeLog.IsNullOrEmpty()) {
-						string log=PayPlans.GetChangeLog(formPayPlanChargeEdit.ListChangeLog);
-						SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,_listPayPlanCharges[0].PatNum,log);
+						PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetChanged(payPlanChargeOld,formPayPlanChargeEdit.ListChangeLog));
 					}
 				}
 				FillListBox();//Refreshes the list box
