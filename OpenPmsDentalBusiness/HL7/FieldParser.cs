@@ -49,9 +49,28 @@ namespace OpenPmsDentalBusiness.HL7 {
 					//do nothing, minute will remain 0
 				}
 			}
+			if(year<1 || month<1 || month>12 || day<1 || day>DateTime.DaysInMonth(year,month)) {
+				return DateTime.MinValue;//a date that does not exist (month 13, day 0) is none
+			}
+			if(hour<0 || hour>23) {
+				hour=0;
+				minute=0;
+			}
+			if(minute<0 || minute>59) {
+				minute=0;
+			}
 			//skip seconds and any trailing numbers
 			DateTime retVal=new DateTime(year,month,day,hour,minute,0);
 			return retVal;
+		}
+
+		///<summary>The birth date a message gives, or birthdateStored when it gives none or one that does not exist.  A message clears it only with "" in the field, HL7's word for deleting.</summary>
+		public static DateTime BirthdateParse(string str,DateTime birthdateStored) {
+			if(str=="\"\"") {
+				return DateTime.MinValue;
+			}
+			DateTime birthdate=DateTimeParse(str);
+			return birthdate.Year<1880 ? birthdateStored : birthdate;
 		}
 
 		///<summary>The start, stop and length of an appointment message's timing field (SCH.11), whole or not at all: hasTime false when the field has no start. Throws

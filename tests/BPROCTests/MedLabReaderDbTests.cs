@@ -1,4 +1,4 @@
-// The reader of medical lab messages (docs/specs/api-hl7.md, section 8, bugs 16, 17 and 22 to 35; docs/port-notes/BUGS-MEDLAB.md): each bug with a message made here, read into this run's scratch
+// The reader of medical lab messages (docs/specs/api-hl7.md, section 8, bugs 16, 17 and 22 to 41; docs/port-notes/BUGS-MEDLAB.md): each bug with a message made here, read into this run's scratch
 // database and a scratch image folder. Synthetic data only: fictional patients, 555-01xx phones.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -304,6 +304,57 @@ namespace BPROCTests {
 			List<MedLab> listMedLabs=Read(Message(Orc(),Seg("OBR",(1,"1"),(4,"T1^Test T1^L")),Obx("R1"),Orc(),Obr("T2",""),Orc(),Obr("T3","C"),Orc()));
 			CollectionAssert.AreEqual(new[] { ResultStatus.F,ResultStatus.F,ResultStatus.C,ResultStatus.F },listMedLabs.Select(x => x.ResultStatus).ToList());
 		}
+
+		///<summary>Bug 37: every test order of an order segment is an order of its own.</summary>
+		[TestMethod]
+		public void ASecondTestOrder_IsAnOrderOfItsOwn() {
+			List<MedLab> listMedLabs=Read(Message(Nte("Of the patient"),Orc(),Nte("Of ORC"),Obr("T1"),Nte("N1"),Obx("R1"),Spm("A"),Obr("T2","P"),Nte("N2"),Obx("R2"),Zef(Pdf("two")),Obr("T3"),Zef(Pdf("three")),Orc(),Obr("T4"),Obx("R4")));
+			CollectionAssert.AreEqual(new[] { "T1 F Of ORC\r\nN1 R1 A","T2 P N2 R2 ","T3 F   ","T4 F  R4 " },listMedLabs.Select(x => x.ObsTestID+" "+x.ResultStatus+" "+x.NoteLab+" "
+				+string.Join(",",x.ListMedLabResults.Select(y => y.ObsID))+" "+Scalar("SELECT COALESCE(GROUP_CONCAT(SpecimenID),'') FROM medlabspecimen WHERE MedLabNum="+x.MedLabNum)).ToList());
+			Assert.IsTrue(listMedLabs.All(x => x.SpecimenID==_specimen && x.SpecimenIDFiller==_specimen && x.OrderingProvNPI=="1111111111" && x.OrderingProvFName=="GREG" && x.NotePat=="Of the patient"
+				&& x.SendingApp=="1100" && x.PatAccountNum=="99990001"));
+			Assert.AreEqual(Pdf("two"),GetText(listMedLabs[1].ListMedLabResults.Single().DocNum));
+			Assert.AreEqual(Pdf("three"),GetText(listMedLabs[2].ListMedLabResults.Single().DocNum));
+		}
+
+		private static List<GridRow> GetGridRows(List<MedLab> listMedLabs) {
+			List<GridRow> listGridRows=new List<GridRow>();
+			WindowRig.Run(() => {
+				using FormMedLabEdit formMedLabEdit=new FormMedLabEdit { ListMedLabs=listMedLabs };
+				Assert.AreNotEqual(IntPtr.Zero,formMedLabEdit.Handle);
+				WindowRig.Call(formMedLabEdit,"FormMedLabEdit_Load");
+				listGridRows=WindowRig.Get<GridOD>(formMedLabEdit,"gridResults").ListGridRows.ToList();
+			});
+			return listGridRows;
+		}
+
+		private static List<string> GetReport(MedLab medLab,string column="obsIDValue") {
+			return OpenPmsDentalBusiness.SheetFramework.SheetDataTableUtil.GetDataTableForGridType(null,null,"MedLabResults",null,medLab).Rows.Cast<DataRow>().Select(x => x[column].ToString()!).ToList();
+		}
+
+		///<summary>Bug 39: two laboratories with one footnote number.</summary>
+		[TestMethod]
+		public void AResultOfTwoLaboratories_ShowsBoth() {
+			List<MedLab> listMedLabs=Read(Message(Orc(),Obr("T1"),Obx("R1"),Obx("R2").Replace("|01","|02"))
+				+"\r"+Seg("ZPS",(1,"2"),(2,"01"),(3,"Second Laboratory"),(4,"2 Main St^^Salem^OR^97301"))+"\r"+Seg("ZPS",(1,"3"),(2,"02"),(3,"Second Laboratory"),(4,"2 Main St^^Salem^OR^97301")));
+			List<GridRow> listGridRows=GetGridRows(listMedLabs);
+			CollectionAssert.AreEqual(new[] { "01, 02","02" },listGridRows.Select(x => x.Cells[4].Text.Trim()).ToList());
+			CollectionAssert.AreEqual(new[] { "01, 02","02" },GetReport(listMedLabs[0],"facilityID").Select(x => x.Trim()).ToList());
+			CollectionAssert.AreEqual(new[] { "Sample Laboratory","Second Laboratory" },MedLabFacilities.GetFacilityList(listMedLabs,out _).Select(x => x.FacilityName).ToList());
+		}
+
+		///<summary>Bug 41: a result the report leaves out does not take the heading along.</summary>
+		[TestMethod]
+		public void AnOrderWhoseFirstResultIsEmpty_KeepsItsHeading() {
+			List<MedLab> listMedLabs=Read(Message(Orc(),Obr("T1"),Obx("R1",""),Obx("R2"),Obx("R3")));
+			List<string> listRows=GetGridRows(listMedLabs).Select(x => x.Cells[0].Text).ToList();
+			Assert.AreEqual(2,listRows.Count);
+			StringAssert.StartsWith(listRows[0],"Test T1\r\n    Result R2");
+			StringAssert.StartsWith(listRows[1],"    Result R3");
+			listRows=GetReport(listMedLabs[0]);
+			StringAssert.StartsWith(listRows[0],"Test T1\r\n  Result R2");
+			StringAssert.StartsWith(listRows[1],"  Result R3");
+		}
 		#endregion Orders, results, notes, specimens
 
 		#region What cannot be read
@@ -364,10 +415,56 @@ namespace BPROCTests {
 			Assert.AreEqual(1,Directory.GetFiles(Path.Combine(_atoZ,"MedLabEmbeddedFiles")).Length);
 			Assert.AreEqual("T1 0",GetFiles(Message(Orc(),Obr("T1"),Obx("T1")),"MedLabHL7/a.txt",out countFilesNotStored));
 			Assert.AreEqual(0,countFilesNotStored,"Of this message.");
-			//Images in the database: the message is not archived, so what is no PDF is kept as it came, or it would be gone. One that cannot be decoded is no file at all.
+			//Images in the database: the message is not archived, so this would be the last copy: what is no PDF is kept as it came, and of a damaged file its segments.
 			PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.InDatabase);
-			Assert.AreEqual("R1 1,R2 0,R3 0,R4 1",GetFiles(message,"",out countFilesNotStored));
-			Assert.AreEqual(2,countFilesNotStored);
+			string securityLogNum=Scalar("SELECT COALESCE(MAX(SecurityLogNum),0) FROM securitylog");
+			Assert.AreEqual("R1 1,R2 1,R3 1,R4 1",GetFiles(message,"",out countFilesNotStored));
+			Assert.AreEqual(0,countFilesNotStored);
+			List<Document> listDocuments=OpenPmsDentalBusiness.Crud.DocumentCrud.SelectMany("SELECT document.* FROM document INNER JOIN medlabresult ON medlabresult.DocNum=document.DocNum "
+				+"WHERE document.RawBase64<>'' ORDER BY medlabresult.ObsID");
+			CollectionAssert.AreEqual(new[] { ".bin",".txt",".txt",".pdf" },listDocuments.Select(x => x.FileName).ToList());
+			List<string> listTexts=listDocuments.Select(x => Encoding.UTF8.GetString(Convert.FromBase64String(x.RawBase64))).ToList();
+			Assert.AreEqual("II* a picture",listTexts[0]);
+			Assert.AreEqual("ZEF|1|no base64!",listTexts[1]);
+			Assert.AreEqual(Zef(Pdf("a"),1)+"\r\n"+Zef("b",3),listTexts[2]);
+			Assert.AreEqual(Pdf("good"),listTexts[3]);
+			List<string> listLogs=DataCore.GetTable("SELECT LogText FROM securitylog WHERE SecurityLogNum>"+securityLogNum+" ORDER BY SecurityLogNum").Rows.Cast<DataRow>().Select(x => x[0].ToString()!).ToList();
+			Assert.AreEqual(3,listLogs.Count);
+			for(int i=0;i<3;i++) {
+				StringAssert.Contains(listLogs[i],"DocNum "+listDocuments[i].DocNum);
+			}
+			//With a patient the document has a name of its own.
+			Patient patient=NewPatient();
+			MedLab medLabOfPatient=Read(string.Join("\r",Msh(),Pid(patient.PatNum.ToString()),Orc(),Obr("T1"),Zef("II* a picture"),Zps())).Single();
+			StringAssert.EndsWith(Documents.GetByNum(medLabOfPatient.ListMedLabResults.Single().DocNum).FileName,".bin");
+		}
+
+		///<summary>Bug 40: with cloud storage the PDF of a lab without a patient is put into the storage, not left on the computer that read it. The storage here is one that takes nothing.</summary>
+		[TestMethod]
+		public void CloudStorage_AFileThatCannotBePutThere_IsNotSaidToBeStored() {
+			PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.DropboxAtoZ);
+			MedLab medLab=MedLabs.GetOne(MessageParserMedLab.Process(new MessageHL7(Message(Orc(),Obr("T1"),Obx("R1"),Zef(Pdf("one")))),"MedLabHL7/a.txt",false,out int countFilesNotStored).Single());
+			Assert.AreEqual(1,countFilesNotStored);
+			Assert.AreEqual(0,medLab.ListMedLabResults.Single().DocNum);
+			Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM document WHERE PatNum=0"));
+		}
+
+		///<summary>Bug 40: a file the storage did not move keeps its document as it was; every file of the folder was moved before, and the document renamed whatever happened.</summary>
+		[TestMethod]
+		public void CloudStorage_AFileThatCannotBeMoved_KeepsItsDocument() {
+			List<MedLab> listMedLabs=Read(Message(Orc(),Obr("T1"),Obx("R1"),Zef(Pdf("one"))));
+			Document document=Documents.GetByNum(listMedLabs[0].ListMedLabResults.Single().DocNum);
+			Patient patient=NewPatient("Cloud");
+			PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.DropboxAtoZ);
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormMedLabEdit formMedLabEdit=new FormMedLabEdit { ListMedLabs=listMedLabs };
+				Assert.AreNotEqual(IntPtr.Zero,formMedLabEdit.Handle);
+				WindowRig.Call(formMedLabEdit,"FormMedLabEdit_Load");
+				formMedLabEdit.PatCur=patient;
+				WindowRig.Call(formMedLabEdit,"butSave_Click");
+			});
+			Assert.AreEqual("0 "+document.FileName,Scalar("SELECT CONCAT(PatNum,' ',FileName) FROM document WHERE DocNum="+document.DocNum));
+			Assert.IsTrue(listMessages.Any(x => x.Contains("Number of files not moved: 1")),string.Join(" | ",listMessages));
 		}
 		#endregion What cannot be read
 
@@ -408,6 +505,22 @@ namespace BPROCTests {
 			Assert.AreEqual(patientOther.PatNum,GetPatNumOf(Pid(patientOther.PatNum.ToString())),"With the number.");
 			Merge(patientOther,patient,DateTime.Now.AddDays(-1),PatientStatus.Patient);
 			Assert.AreEqual(patient.PatNum,GetPatNumOf(Pid()),"One patient, whose old chart was not archived.");
+		}
+
+		///<summary>Bug 36: a clone has the name and birth date of its original.</summary>
+		[TestMethod]
+		public void AClone_CountsAsItsOriginal() {
+			Patient patient=NewPatient();
+			Patient patientClone=Patients.CreateClone(patient);
+			Patient patientCloneSecond=Patients.CreateClone(patient);
+			Assert.AreEqual(patient.PatNum,GetPatNumOf(Pid()));
+			Assert.AreEqual(patientClone.PatNum,GetPatNumOf(Pid(patientClone.PatNum.ToString())),"The clone's own number decides.");
+			DataCore.NonQ("UPDATE patient SET LName='Renamed' WHERE PatNum IN("+patient.PatNum+","+patientCloneSecond.PatNum+")");
+			Assert.AreEqual(patient.PatNum,GetPatNumOf(Pid()),"Only the clone has the name.");
+			DataCore.NonQ("UPDATE patient SET PatStatus="+(int)PatientStatus.Archived+" WHERE PatNum="+patient.PatNum);
+			Assert.AreEqual(patientClone.PatNum,GetPatNumOf(Pid()),"The original is archived.");
+			NewPatient();
+			Assert.AreEqual(0,GetPatNumOf(Pid()),"Another patient of that name.");
 		}
 
 		///<summary>Bug 31: the patient's number is that of a chart merged into another.</summary>
@@ -503,6 +616,54 @@ namespace BPROCTests {
 			}
 			Assert.AreEqual(1,MedLabs.Reconcile());
 			Assert.AreEqual("0 Old,"+patient.PatNum+" T1,"+patient.PatNum+" T1",Scalar("SELECT GROUP_CONCAT(CONCAT(PatNum,' ',ObsTestID) ORDER BY PatNum) FROM medlab"));
+		}
+
+		///<summary>Bug 38: the image folder cannot be reached: nothing is done, and it is tried again the next time.</summary>
+		[TestMethod]
+		public void MedicalLabs_WithoutTheImageFolder_DoesNotCountTheOldMessagesAsRead() {
+			string fileName=Archive(Message(Orc(),Obr("T1"),Obx("R1")));
+			MedLab medLab=new MedLab { PatNum=0,SpecimenID=_specimen,SpecimenIDFiller=_specimen,ObsTestID="Old",FileName=fileName };
+			MedLab medLabLost=new MedLab { PatNum=0,SpecimenID=_specimen,SpecimenIDFiller=_specimen,ObsTestID="Lost",FileName="MedLabHL7/gone.txt" };
+			MedLabs.Insert(medLab);
+			MedLabs.Insert(medLabLost);
+			PrefT.UpdateBool(PrefName.MedLabReconcileDone,false);
+			List<string> OpenMedicalLabs() {
+				return WindowRig.Run(() => {
+					using FormMedLabs formMedLabs=new FormMedLabs();
+					Assert.AreNotEqual(IntPtr.Zero,formMedLabs.Handle);
+					WindowRig.Call(formMedLabs,"FormMedLabs_Load");
+				},form => {
+					System.Windows.Forms.Button? button=GetButtons(form).FirstOrDefault(x => x.Text.Replace("&","")=="Yes");
+					if(button==null) {
+						return false;
+					}
+					form.BeginInvoke(new Action(() => button.PerformClick()));
+					return true;
+				});
+			}
+			string folderAway=_atoZ+"_away";
+			Directory.Move(_atoZ,folderAway);
+			List<string> listMessages;
+			try {
+				listMessages=OpenMedicalLabs();
+			}
+			finally {
+				Directory.Move(folderAway,_atoZ);
+			}
+			Prefs.RefreshCache();
+			Assert.IsFalse(PrefC.GetBool(PrefName.MedLabReconcileDone));
+			Assert.AreEqual("Old,Lost",Scalar("SELECT GROUP_CONCAT(ObsTestID ORDER BY MedLabNum) FROM medlab"));
+			Assert.IsTrue(listMessages.Any(x => x.Contains("image folder")),string.Join(" | ",listMessages));
+			//The folder is back: one message is read, the other one's file is missing, which counts as failed.
+			listMessages=OpenMedicalLabs();
+			Prefs.RefreshCache();
+			Assert.IsTrue(PrefC.GetBool(PrefName.MedLabReconcileDone));
+			Assert.AreEqual("Lost,T1",Scalar("SELECT GROUP_CONCAT(ObsTestID ORDER BY ObsTestID) FROM medlab"));
+			Assert.IsTrue(listMessages.Any(x => x.Contains("Number failed: 1")),string.Join(" | ",listMessages));
+		}
+
+		private static IEnumerable<System.Windows.Forms.Button> GetButtons(Control control) {
+			return control.Controls.Cast<Control>().SelectMany(x => GetButtons(x)).Concat(control.Controls.OfType<System.Windows.Forms.Button>());
 		}
 		#endregion The one-time reading, and Delete
 	}

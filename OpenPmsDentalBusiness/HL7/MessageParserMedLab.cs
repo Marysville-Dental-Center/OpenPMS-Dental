@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.FileIO;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
 
 namespace OpenPmsDentalBusiness.HL7 {
@@ -60,7 +61,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 		private static HL7Def GetDefEnabled() {
 			HL7Def def=HL7Defs.GetOneDeepEnabled(true);
 			if(def==null) {
-				throw new Exception(REFUSED+"No MedLab HL7 definition is enabled.");
+				throw new ODException(REFUSED+"No MedLab HL7 definition is enabled.");
 			}
 			return def;
 		}
@@ -174,20 +175,31 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//MedLab objects created to each of the MedLabFacilities referenced by the ZPSs
 			ProcessSeg(hl7defmsg,listZpsSegs,msg);
 			_isFirstObr=true;
+			SegmentHL7 orcSegCur=null;
+			bool hasObr=false;//of the current order
+			void StartOrder() {
+				//for every repetition of the order observation, process the MSH, PID and PID level NTE segments for a new MedLab object
+				ProcessSeg(hl7defmsg,new List<SegmentHL7> { mshSegCur },msg);//instatiates a new MedLab object _medLabCur and inserts to get PK
+				ProcessSeg(hl7defmsg,new List<SegmentHL7> { pidSegCur },msg);
+				if(listNteSegs.Count>0) {
+					ProcessSeg(hl7defmsg,listNteSegs,msg,SegmentNameHL7.PID);
+				}
+				ProcessSeg(hl7defmsg,new List<SegmentHL7> { orcSegCur },msg);
+				hasObr=false;
+			}
 			SegmentNameHL7 prevSegName=SegmentNameHL7.ORC;//the last segment of the order that is not a note: it says whose the notes after it are
 			for(int i=indexFirstOrc;i<indexFirstZps;i++) {
 				SegmentNameHL7 segName=msg.Segments[i].Name;
 				switch(segName) {
 					case SegmentNameHL7.ORC:
-						//for every repetition of the order observation, process the MSH, PID and PID level NTE segments for a new MedLab object
-						ProcessSeg(hl7defmsg,new List<SegmentHL7> { mshSegCur },msg);//instatiates a new MedLab object _medLabCur and inserts to get PK
-						ProcessSeg(hl7defmsg,new List<SegmentHL7> { pidSegCur },msg);
-						if(listNteSegs.Count>0) {
-							ProcessSeg(hl7defmsg,listNteSegs,msg,SegmentNameHL7.PID);
-						}
-						ProcessSeg(hl7defmsg,new List<SegmentHL7> { msg.Segments[i] },msg);
+						orcSegCur=msg.Segments[i];
+						StartOrder();
 						break;
 					case SegmentNameHL7.OBR:
+						if(hasObr) {//a second test under one ORC: a medlab row has one test, so it is an order of its own with the fields of the same ORC
+							StartOrder();
+						}
+						hasObr=true;
 						SaveResult();//what follows is not of the result before it
 						ProcessSeg(hl7defmsg,new List<SegmentHL7> { msg.Segments[i] },msg);
 						break;
@@ -270,7 +282,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//If there is no entry in the oidexternals table, we will attempt to match by name and birthdate alone.
 			//If a patient is found, an entry will be made in the oidexternals table with IDExternal=PID.4, rootExternal=MedLabv2_3.Patient,
 			//IDType=IdentifierType.Patient, and IDInternal=PatNum if one does not already exist.
-			//A chart that was merged into another stands for the patient it was merged into, and a deleted one is not found (GetPatOrMergedInto).
+			//A chart that was merged into another stands for the patient it was merged into, and a deleted one is not found (HL7PatientFinder).
 			long patNum=0;
 			long patNumFromAlt=0;
 			string altPatID="";
@@ -316,7 +328,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			//We now have patNum, patNumFromAlt, patLName, patFName, and birthdate so locate pat
-			Patient patCur=GetPatOrMergedInto(patNum);//will be null if not found or patNum=0
+			Patient patCur=HL7PatientFinder.GetPat(patNum);//will be null if not found or patNum=0
 			#region Upsert the oidexternals Table
 			//insert/update the altPatID and labPatID in the oidexternals table if a patient was found and the patient's name and birthdate match the message
 			if(patCur!=null && IsMatchEither(patCur,patNum,patLName,patFName,birthdate)) {
@@ -340,7 +352,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			#endregion Upsert the oidexternals Table
 			//patCur is null so try to find a patient from the altPatID (PID.4)
 			if(patCur==null && patNumFromAlt>0) {
-				patCur=GetPatOrMergedInto(patNumFromAlt);
+				patCur=HL7PatientFinder.GetPat(patNumFromAlt);
 				//We will only trust the altPatID if the name and birthdate of the patient match the name and birthdate in the message.
 				if(!IsMatchEither(patCur,patNumFromAlt,patLName,patFName,birthdate)) {
 					patCur=null;
@@ -348,23 +360,12 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			//if we haven't located a patient yet, attempt with name and birthdate
 			if(patCur==null && patLName!="" && patFName!="" && birthdate>DateTime.MinValue) {
-				List<Patient> listPatsByName=Patients.GetListPatNumsByNameAndBirthday(patLName,patFName,birthdate).Select(x => GetPatOrMergedInto(x)).Where(x => x!=null)
-					.GroupBy(x => x.PatNum).Select(x => x.First()).ToList();
+				List<Patient> listPatsByName=HL7PatientFinder.GetPatsByNameAndBirthday(patLName,patFName,birthdate);
 				if(listPatsByName.Count==1) {//Two patients: neither.  The lab waits without a patient in Medical Labs, where a person attaches it.
 					patCur=listPatsByName[0];
 				}
 			}
 			return patCur;
-		}
-
-		///<summary>The patient, or the one its chart was merged into, whatever the status of the chart merged from.  Null when there is none, or it was deleted: a deleted chart cannot be opened.</summary>
-		private static Patient GetPatOrMergedInto(long patNum) {
-			if(patNum<=0) {
-				return null;
-			}
-			long patNumInto=PatientLinks.GetPatNumMergedInto(patNum);
-			Patient patient=Patients.GetPat(patNumInto>0 ? patNumInto : patNum);
-			return patient==null || patient.PatStatus==PatientStatus.Deleted ? null : patient;
 		}
 
 		///<summary>IsMatchNameBirthdate for the patient or, after a merge, for the chart with the number the message has: the laboratory may still use the name of that one.</summary>
@@ -968,8 +969,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 		///base64 text version of the PDF.  Then converts the base64 string into a PDF file and stores it in the patients image folder.  This will use
 		///the image category stored in the def, or if not set in the def it will use the first image category in the list.  An entry is then made in
 		///the document table and the DocNum for the imported PDF is stored in the MedLabResult.DocNum field.
-		///A file of an order without a result gets a MedLabResult row of its own (InsertResultForFile).  One that is no PDF, or not whole, is not stored, but counted (SetFileNotStored).</summary>
+		///A file of an order without a result gets a MedLabResult row of its own (InsertResultForFile).  One that is no PDF, or damaged, is not stored, but counted (SetFileNotStored); when the message is not archived,
+		///which it is not with images kept in the database, it is kept all the same, as a .bin document or the text of its segments: it would be the last copy.</summary>
 		public static void ProcessZEF(HL7DefSegment segDef,List<SegmentHL7> listSegs) {
+			string textSegs=string.Join("\r\n",listSegs.Select(x => x.ToString()));//as they came
 			//first make sure the list of segments is complete by ordering them by sequence number, ZEF.1, and making sure there are no gaps in the sequence
 			int sequenceNumIndex=-1;
 			int base64TextIndex=-1;
@@ -984,18 +987,18 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			if(listSegs.Count>1 && sequenceNumIndex<0) {//cannot determine the order of the segs without a sequenceNum field, so don't process the ZEFs
-				SetFileNotStored("The ZEF segment definition in the enabled MedLab HL7 definition does not contain a sequenceNum field, so the ZEF segments cannot be ordered.");
+				KeepDamagedFile(textSegs,"The ZEF segment definition in the enabled MedLab HL7 definition does not contain a sequenceNum field, so the ZEF segments cannot be ordered.");
 				return;
 			}
 			if(base64TextIndex<0) {//cannot process the ZEF segs if there is no base64File field to process
-				SetFileNotStored("The ZEF segment definition in the enabled MedLab HL7 definition does not contain a base64File field.");
+				KeepDamagedFile(textSegs,"The ZEF segment definition in the enabled MedLab HL7 definition does not contain a base64File field.");
 				return;
 			}
 			foreach(SegmentHL7 seg in listSegs) {
 				seg.SequenceNumIndex=sequenceNumIndex;
 				//the seq num is a field in the seg that we attempt to parse to an int, but parsing may fail and the seq num will be -1
 				if(listSegs.Count>1 && seg.SequenceNum<0) {
-					SetFileNotStored("A ZEF segment had a sequence number that was invalid or not present.");
+					KeepDamagedFile(textSegs,"A ZEF segment had a sequence number that was invalid or not present.");
 					return;
 				}
 			}
@@ -1013,7 +1016,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				//If only one ZEF segment the following if statement won't run
 				if(listSegs[i].SequenceNum!=listSegs[i-1].SequenceNum+1) {//i>=1, so index i-1 is guaranteed to exist
 					//if the current sequence number is not the previous sequence number plus 1, there must be a missing ZEF segment
-					SetFileNotStored("The message was missing ZEF segment(s) based on missing sequence numbers.");
+					KeepDamagedFile(textSegs,"The message was missing ZEF segment(s) based on missing sequence numbers.");
 					return;
 				}
 			}
@@ -1026,21 +1029,48 @@ namespace OpenPmsDentalBusiness.HL7 {
 			catch(FormatException ex) {
 				ex.DoNothing();//stays null, which is no PDF
 			}
-			if(!DxcPdfAttachment.HasPdfHeader(byteArray)) {//by its content: a picture, for example, would be stored as a .pdf nobody can open
-				if(!string.IsNullOrEmpty(_msgArchiveFilePath) || byteArray==null) {
-					SetFileNotStored("It is not a PDF.");
-					return;
-				}
-				//Messages are not archived when images are kept in the database, so this would be the last copy of it.
-				WriteLog("An embedded file of the MedLab HL7 message is not a PDF (MedLabNum "+_medLabCur.MedLabNum.ToString()+").  The message is not archived, so the file was stored as it came.",
-					EventLogEntryType.Warning);
+			if(byteArray==null) {
+				KeepDamagedFile(textSegs,"Its base64 text cannot be decoded.");
+				return;
 			}
+			if(DxcPdfAttachment.HasPdfHeader(byteArray)) {
+				StoreFile(byteArray,".pdf");
+				return;
+			}
+			//By its content it is no PDF: a picture, for example, would be stored as a .pdf nobody can open.
+			if(!string.IsNullOrEmpty(_msgArchiveFilePath)) {
+				SetFileNotStored("It is not a PDF.");
+				return;
+			}
+			LogLastCopy(StoreFile(byteArray,".bin"),"is not a PDF.  The message is not archived, so it was kept as it came.");
+		}
+
+		///<summary>A file that cannot be put together.  The message has it, or, when that is not archived, a document with its segments.</summary>
+		private static void KeepDamagedFile(string textSegs,string reason) {
+			if(!string.IsNullOrEmpty(_msgArchiveFilePath)) {
+				SetFileNotStored(reason);
+				return;
+			}
+			LogLastCopy(StoreFile(Encoding.UTF8.GetBytes(textSegs),".txt"),"could not be put together.  The message is not archived, so its segments were kept as text.  "+reason);
+		}
+
+		///<summary>In the Audit Trail, numbers only.</summary>
+		private static void LogLastCopy(long docNum,string what) {
+			if(docNum==0) {//could not be stored either, which is logged and counted
+				return;
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,_patCur==null ? 0 : _patCur.PatNum,"A file in a medical lab message "+what+"  MedLabNum "+_medLabCur.MedLabNum.ToString()
+				+", DocNum "+docNum.ToString()+".",LogSources.HL7);
+		}
+
+		///<summary>Makes the document of an embedded file and links it to its result.  Returns its DocNum, or 0 when it could not be stored, which is counted.</summary>
+		private static long StoreFile(byte[] byteArray,string extension) {
 			//If storing images in the db, save the base64 PDF in the document table with PatNum=0 if no pat was found or PatNum=_patCur.PatNum if found.
 			//Save PDF in the image folder in the MedLabEmbeddedFiles directory or in the document table if storing images in the db
 			//If a pat has been located, move the embedded PDF into the pat's image folder or assign document.PatNum=PatCur.PatNum if storing images in db
 			//If a pat has not been located, move the PDF into the MedLabEmbeddedFiles\Unassigned dir or leave document.PatNum=0 if storing images in db
 			Document doc=new Document();
-			doc.FileName=".pdf";
+			doc.FileName=extension;
 			doc.ImgType=ImageType.Document;
 			doc.DateCreated=DateTime.Now;
 			doc.DocCategory=Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum;//put it in the first category
@@ -1048,10 +1078,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				doc.DocCategory=_defCur.LabResultImageCat;
 			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {//saving to db
-				doc.RawBase64=sb.ToString();
+				doc.RawBase64=Convert.ToBase64String(byteArray);
 				if(_patCur==null) {
 					//doc.PatNum will be 0 until the user manually attaches to a patient
-					doc.DocNum=Documents.Insert(doc);//filename will remain ".pdf" until the user manually attaches to a patient
+					doc.DocNum=Documents.Insert(doc);//filename will remain the extension until the user manually attaches to a patient
 				}
 				else {
 					doc.PatNum=_patCur.PatNum;
@@ -1061,10 +1091,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 			else {//Using AtoZ folder (or Cloud)--------------------------------------------------------------------
 				string embeddedFile="";
 				try {
-					embeddedFile=ODFileUtils.CreateRandomFile(GetEmbeddedFilesFolder(),".pdf");
+					embeddedFile=ODFileUtils.CreateRandomFile(GetEmbeddedFilesFolder(),extension);
 					File.WriteAllBytes(embeddedFile,byteArray);
 					if(_patCur==null) {
 						doc.FileName=Path.GetFileName(embeddedFile);
+						if(CloudStorage.IsCloudStorage) {//Medical Lab Edit looks for it there; it was only in this computer's temporary folder
+							CloudStorage.Upload(ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"MedLabEmbeddedFiles",'/'),doc.FileName,byteArray,hasExceptions:true);
+							File.Delete(embeddedFile);
+						}
 						doc.DocNum=Documents.Insert(doc);//PatNum will be 0, this will indicate that we should look in the MedLabEmbeddedFiles folder for the PDF
 					}
 					else {
@@ -1083,15 +1117,16 @@ namespace OpenPmsDentalBusiness.HL7 {
 					Documents.Delete(doc);//delete the doc since the MedLabResult will not be pointing to it
 					//The file may exist in the MedLabEmbeddedFiles directory, but no OD object will be referencing it.  It would have to be recreated from the
 					//HL7 message or manually imported into the patient's image folder.
-					SetFileNotStored("Error saving it ("+ex.GetType().Name+").  The PDF located here "+embeddedFile+" will need to be manually imported into the correct patient's image folder.");
-					return;
+					SetFileNotStored("Error saving it ("+ex.GetType().Name+").  The file located here "+embeddedFile+" will need to be manually imported into the correct patient's image folder.");
+					return 0;
 				}
 			}
 			if(_medLabResultCur!=null && _medLabResultCur.DocNum==0) {
 				_medLabResultCur.DocNum=doc.DocNum;
-				return;
+				return doc.DocNum;
 			}
 			InsertResultForFile(doc.DocNum);
+			return doc.DocNum;
 		}
 
 		///<summary>For a file of an order without a result, or whose result has a file already: a row of its own under the order, by which Edit MedLab moves and deletes the file.  Nobody sees a line for it
@@ -1118,17 +1153,17 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>The file of a lab without a patient, once its document is deleted.  False when it could not be deleted.</summary>
 		public static bool DeleteEmbeddedFile(string fileName) {
-			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ || string.IsNullOrEmpty(fileName) || Path.GetFileName(fileName)!=fileName || Path.GetFileNameWithoutExtension(fileName)=="") {
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase || string.IsNullOrEmpty(fileName) || Path.GetFileName(fileName)!=fileName || Path.GetFileNameWithoutExtension(fileName)=="") {
 				return true;//no file of its own, or not in this folder
 			}
-			string path=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"MedLabEmbeddedFiles",fileName);
 			try {
-				if(File.Exists(path)) {
-					File.Delete(path);
+				string path=FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),"MedLabEmbeddedFiles",fileName);
+				if(FileAtoZ.Exists(path)) {
+					FileAtoZ.Delete(path);
 				}
 				return true;
 			}
-			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+			catch(Exception ex) {//of the file system, or any of the cloud storage
 				ex.DoNothing();//the caller counts it
 				return false;
 			}

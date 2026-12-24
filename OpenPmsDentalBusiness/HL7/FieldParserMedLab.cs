@@ -8,53 +8,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 		///<summary>yyyyMMdd[[[HH]mm]ss].  Hours, minutes, and seconds are optional.  Can have more precision than seconds and won't break.
 		///If less than 8 digits, or for a date that does not exist (month 13, day 0), returns MinVal.  An hour or minute that does not exist is left out.</summary>
 		public static DateTime DateTimeParse(string str) {
-			if(str.Length<8) {
-				return DateTime.MinValue;
-			}
-			int year=0;
-			int month=0;
-			int day=0;
-			int hour=0;
-			int minute=0;
-			try {
-				year=PIn.Int(str.Substring(0,4));
-				month=PIn.Int(str.Substring(4,2));
-				day=PIn.Int(str.Substring(6,2));
-			}
-			catch(Exception ex) {//PIn.Int could fail if not able to parse into an Int32
-				ex.DoNothing();
-				return DateTime.MinValue;
-			}
-			if(str.Length>=10) {
-				try {
-					hour=PIn.Int(str.Substring(8,2));
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-					//do nothing, hour will remain 0
-				}
-			}
-			if(str.Length>=12) {
-				try {
-					minute=PIn.Int(str.Substring(10,2));
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-					//do nothing, minute will remain 0
-				}
-			}
-			if(year<1 || month<1 || month>12 || day<1 || day>DateTime.DaysInMonth(year,month)) {
-				return DateTime.MinValue;
-			}
-			if(hour<0 || hour>23) {
-				hour=0;
-				minute=0;
-			}
-			if(minute<0 || minute>59) {
-				minute=0;
-			}
-			//skip seconds and any trailing numbers
-			return new DateTime(year,month,day,hour,minute,0);
+			return FieldParser.DateTimeParse(str);
 		}
 
 		///<summary>Converts the value in the MedLab HL7 message field to its corresponding AbnormalFlag enumeration.

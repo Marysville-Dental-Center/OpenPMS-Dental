@@ -167,7 +167,8 @@ namespace OpenPmsDentalBusiness{
 		///something like PatientAustin375.pdf and the document.FileName column will be the current name.</para>
 		///<para>If storing images in the db, the document table rows will contain the base64 text version of the PDFs with PatNum=0 and will be updated
 		///with the correct PatNum once associated.  The FileName will be just the extension ".pdf" until it is associated with a patient at which time it
-		///will be updated to something like PatientAustin375.pdf.</para></summary>
+		///will be updated to something like PatientAustin375.pdf.</para>
+		///<para>Throws ODException when the image folder cannot be reached, or no MedLab definition is enabled: it is then still to be done.</para></summary>
 		public static int Reconcile() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod());
@@ -176,6 +177,9 @@ namespace OpenPmsDentalBusiness{
 			List<MedLab> listMedLabs=Crud.MedLabCrud.SelectMany(command);
 			if(listMedLabs.Count<1) {
 				return 0;
+			}
+			if(!IsImageFolderThere()) {
+				throw GetExceptionNoFolder();
 			}
 			List<long> listMedLabNumsNew=new List<long>();//used to delete old MedLab objects after creating these new ones from the HL7 message text
 			int failedCount=0;
@@ -189,9 +193,14 @@ namespace OpenPmsDentalBusiness{
 					listPathsFailed.Add(relativePath);
 				}
 			}
+			if(listPathsFailed.Count>0 && !IsImageFolderThere()) {//it went away while they were read: nothing is written yet
+				throw GetExceptionNoFolder();
+			}
+			bool isFolderGone=false;
 			foreach(string relativePath in listPaths.FindAll(x => !listPathsFailed.Contains(x))) {
-				MessageHL7 messageHL7=ReadArchivedMessage(relativePath);
+				MessageHL7 messageHL7=isFolderGone ? null : ReadArchivedMessage(relativePath);
 				if(messageHL7==null) {//not there any more
+					isFolderGone=isFolderGone || !IsImageFolderThere();//the messages left stay as they are, for the next time
 					failedCount++;
 					listPathsFailed.Add(relativePath);
 					continue;
@@ -207,7 +216,35 @@ namespace OpenPmsDentalBusiness{
 			foreach(MedLab medLab in listMedLabs) {
 				failedCount+=DeleteLabsAndResults(medLab,listMedLabNumsNew);
 			}
+			if(listPathsFailed.Count>0) {
+				List<long> listMedLabNumsFailed=listMedLabs.FindAll(x => listPathsFailed.Contains(x.FileName)).Select(x => x.MedLabNum).OrderBy(x => x).ToList();
+				Logger.WriteLine("The one-time reading of old medical lab messages could not read the messages of MedLabNum "+string.Join(", ",listMedLabNumsFailed)+".","MedLabReconcile");
+			}
+			if(isFolderGone) {
+				throw GetExceptionNoFolder();
+			}
 			return failedCount;
+		}
+
+		///<summary>The A to Z folder itself.  With cloud storage, whether the storage answers.</summary>
+		private static bool IsImageFolderThere() {
+			Meth.NoCheckMiddleTierRole();//Private method.
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+				return true;//there is none, and no message is archived
+			}
+			try {
+				string path=ImageStore.GetPreferredAtoZpath();
+				return !string.IsNullOrEmpty(path) && FileAtoZ.DirectoryExists(path);
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//the caller says that it is not there
+				return false;
+			}
+		}
+
+		private static ODException GetExceptionNoFolder() {
+			Meth.NoCheckMiddleTierRole();//Private method.
+			return new ODException(Lans.g("MedLabs","The image folder cannot be reached, so the old messages of the medical labs were not all read. They are read the next time Medical Labs is opened."));
 		}
 
 		///<summary>Null when it cannot be read.</summary>

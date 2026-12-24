@@ -403,6 +403,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			List<MedLab> listMedLabs=MedLabs.GetForPatAndSpecimen(medLab.PatNum,medLab.SpecimenID,medLab.SpecimenIDFiller);//should always be at least one MedLab
 			MedLabFacilities.GetFacilityList(listMedLabs,out _listResults);//refreshes and sorts the classwide _listResults variable
 			string obsDescriptPrev="";
+			long medLabNumPrev=0;//of the last result that is shown
 			for(int i = 0;i<_listResults.Count;i++) {
 				//LabCorp requested that these non-performance results not be displayed on the report
 				if((_listResults[i].ResultStatus==ResultStatus.F || _listResults[i].ResultStatus==ResultStatus.X)
@@ -412,7 +413,8 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				}
 				string obsDescript="";
 				MedLab medLabCur=listMedLabs.FirstOrDefault(x => x.MedLabNum==_listResults[i].MedLabNum);
-				if(i==0 || _listResults[i].MedLabNum!=_listResults[i-1].MedLabNum) {
+				if(_listResults[i].MedLabNum!=medLabNumPrev) {
+					medLabNumPrev=_listResults[i].MedLabNum;
 					if(medLabCur!=null && medLabCur.ActionCode!=ResultAction.G) {
 						if(obsDescriptPrev==medLabCur.ObsTestDescript) {
 							obsDescript=".";

@@ -1585,6 +1585,17 @@ namespace OpenPmsDentalBusiness {
 			return pat;
 		}
 
+		///<summary>Every chart with this number, whatever its status.</summary>
+		public static List<long> GetPatNumsByChartNumber(string chartNumber) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),chartNumber);
+			}
+			if(string.IsNullOrEmpty(chartNumber)) {
+				return new List<long>();
+			}
+			return Db.GetListLong("SELECT PatNum FROM patient WHERE ChartNumber='"+POut.String(chartNumber)+"' ORDER BY PatNum");
+		}
+
 		///<summary>Will return null if not found.</summary>
 		public static Patient GetPatBySSN(string ssn) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -3495,7 +3506,7 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetTable(command);
 		}
 
-		///<summary>Will return 0 if can't find exact matching pat.</summary>
+		///<summary>Will return 0 if can't find exact matching pat.  The first of several: to put a message or document into a chart, use HL7PatientFinder.GetPatsByNameAndBirthday.</summary>
 		public static long GetPatNumByNameAndBirthday(string lName,string fName,DateTime birthdate) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),lName,fName,birthdate);

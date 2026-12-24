@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 
@@ -42,14 +43,26 @@ namespace OpenPmsDental {
 					return;
 				}
 				Cursor=Cursors.WaitCursor;
-				int reconcileFailedCount=MedLabs.Reconcile();
+				int reconcileFailedCount=0;
+				string reasonNotDone="";
+				try {
+					reconcileFailedCount=MedLabs.Reconcile();
+				}
+				catch(ODException ex) {
+					reasonNotDone=ex.Message;
+				}
 				Cursor=Cursors.Default;
+				if(reasonNotDone!="") {
+					MessageBox.Show(this,reasonNotDone);
+				}
 				if(reconcileFailedCount>0) {
 					MessageBox.Show(this,Lan.g(this,"Some of the MedLab objects in the database could not be reconciled.\r\nThis may be due to an issue "
 						+"processing the original HL7 message text file.\r\nNumber failed")+": "+reconcileFailedCount);
 				}
-				Prefs.UpdateBool(PrefName.MedLabReconcileDone,true);
-				DataValid.SetInvalid(InvalidType.Prefs);
+				if(reasonNotDone=="") {//else it is still to be done
+					Prefs.UpdateBool(PrefName.MedLabReconcileDone,true);
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
 			}
 			_listClinicsLabAcct=new List<Clinic>();
 			_listClinicsUser=new List<Clinic>();

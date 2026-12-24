@@ -5,6 +5,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -203,10 +204,20 @@ namespace BPROCTests {
 		///<summary>Bug 72: labs without a patient whose message cannot be read again.</summary>
 		[TestMethod]
 		public void Reconcile_AMessageThatCannotBeRead_KeepsItsLab() {
+			string folder=Path.Combine(Path.GetTempPath(),"bproc_reconcile_"+Guid.NewGuid().ToString("N"));//an image folder that is there, without the message
+			Directory.CreateDirectory(Path.Combine(folder,"A"));
+			PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.LocalAtoZ);
+			PrefT.UpdateString(PrefName.DocPath,folder);
 			MedLab medLab=new MedLab { PatNum=0,SpecimenID=_root,SpecimenIDFiller=_root,FileName="NoSuchFolder\\"+Guid.NewGuid().ToString("N")+".txt",ObsTestDescript="Glucose" };
 			MedLabs.Insert(medLab);
 			MedLabResults.Insert(new MedLabResult { MedLabNum=medLab.MedLabNum,ObsValue="95" });
-			Assert.IsTrue(MedLabs.Reconcile()>=1);
+			try {
+				Assert.IsTrue(MedLabs.Reconcile()>=1);
+			}
+			finally {
+				PrefT.RevertPrefChanges();
+				Directory.Delete(folder,true);
+			}
 			Assert.AreEqual("1",Scalar("SELECT COUNT(*) FROM medlab WHERE MedLabNum="+medLab.MedLabNum));
 			Assert.AreEqual("1",Scalar("SELECT COUNT(*) FROM medlabresult WHERE MedLabNum="+medLab.MedLabNum));
 		}

@@ -58,17 +58,21 @@ namespace OpenPmsDentalBusiness{
 			listMedLabResults.OrderBy(x => x.MedLabNum).ThenBy(x => x.MedLabResultNum);
 			//listResults will now only contain the most recent or most final/corrected results, sorted by the order inserted in the db
 			List<MedLabFacAttach> listMedLabFacAttaches=MedLabFacAttaches.GetAllForResults(listMedLabResults.Select(x => x.MedLabResultNum).Distinct().ToList());
-			Dictionary<long,long> dictionaryResultNumFacNum=listMedLabFacAttaches.ToDictionary(x => x.MedLabResultNum,x => x.MedLabFacilityNum);
 			List<MedLabFacility> listMedLabFacilities=new List<MedLabFacility>();
 			for(int i=0;i<listMedLabResults.Count;i++) {
-				if(!dictionaryResultNumFacNum.ContainsKey(listMedLabResults[i].MedLabResultNum)) {
-					continue;
+				long medLabResultNum=listMedLabResults[i].MedLabResultNum;
+				//Usually one.  Two when the message has two laboratories with the footnote ID of the result.
+				List<long> listFacilityNums=listMedLabFacAttaches.FindAll(x => x.MedLabResultNum==medLabResultNum).OrderBy(x => x.MedLabFacAttachNum).Select(x => x.MedLabFacilityNum).Distinct().ToList();
+				List<string> listFacilityIds=new List<string>();
+				foreach(long facilityNum in listFacilityNums) {
+					if(!listMedLabFacilities.Exists(x => x.MedLabFacilityNum==facilityNum)) {
+						listMedLabFacilities.Add(MedLabFacilities.GetOne(facilityNum));
+					}
+					listFacilityIds.Add((listMedLabFacilities.FindIndex(x => x.MedLabFacilityNum==facilityNum)+1).ToString().PadLeft(2,'0'));
 				}
-				long facilityNum=dictionaryResultNumFacNum[listMedLabResults[i].MedLabResultNum];
-				if(!listMedLabFacilities.Exists(x => x.MedLabFacilityNum==facilityNum)) {
-					listMedLabFacilities.Add(MedLabFacilities.GetOne(facilityNum));
+				if(listFacilityIds.Count>0) {
+					listMedLabResults[i].FacilityID=string.Join(", ",listFacilityIds);
 				}
-				listMedLabResults[i].FacilityID=(listMedLabFacilities.Select(x => x.MedLabFacilityNum).ToList().IndexOf(facilityNum)+1).ToString().PadLeft(2,'0');
 			}
 			return listMedLabFacilities;
 		}

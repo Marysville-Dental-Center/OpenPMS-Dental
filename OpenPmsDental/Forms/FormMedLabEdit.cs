@@ -134,6 +134,7 @@ namespace OpenPmsDental {
 			gridResults.ListGridRows.Clear();
 			GridRow row;
 			string obsDescriptPrev="";
+			long medLabNumPrev=0;//of the last result that is shown
 			for(int i=0;i<_listMedlabResults.Count;i++) {
 				//LabCorp requested that these non-performance results not be displayed on the report
 				if((_listMedlabResults[i].ResultStatus==ResultStatus.F || _listMedlabResults[i].ResultStatus==ResultStatus.X)
@@ -145,7 +146,8 @@ namespace OpenPmsDental {
 				string obsDescript="";
 				MedLab medLab=MedLabs.GetOne(_listMedlabResults[i].MedLabNum);
 				//Only dipslay full medLabCur.ObsTestDescript if different than previous Descript.
-				if(i==0 || _listMedlabResults[i].MedLabNum!=_listMedlabResults[i-1].MedLabNum) {
+				if(_listMedlabResults[i].MedLabNum!=medLabNumPrev) {
+					medLabNumPrev=_listMedlabResults[i].MedLabNum;
 					if(medLab.ActionCode!=ResultAction.G) {
 						if(obsDescriptPrev==medLab.ObsTestDescript) {
 							obsDescript=".";
@@ -468,7 +470,7 @@ namespace OpenPmsDental {
 				atozTo=ImageStore.GetPatientFolder(PatCur,atozPath);
 			}
 			else if(CloudStorage.IsCloudStorage) {
-				atozFrom=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"MedLabEmbeddedFiles",'/');
+				atozFrom=patOld==null ? ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"MedLabEmbeddedFiles",'/') : ImageStore.GetPatientFolder(patOld,"");
 				atozTo=ImageStore.GetPatientFolder(PatCur,"");
 			}
 			//get list of all DocNums of files referenced by MedLabResults which were embedded in the MedLab HL7 message as base64 text
@@ -527,8 +529,21 @@ namespace OpenPmsDental {
 					progressWin.ShowCancelButton=false;
 					//We do not allow users to cancel from here due to the limitations of the current feature for figuring out which files were moved successfully.
 					progressWin.StartingMessage="Uploading...";
-					progressWin.ActionMain=() => CloudStorage.Move(atozFrom,atozTo);
+					//This file alone, and with the name the document gets: the folder holds the files of other labs, or all images of the patient the lab is moved from.
+					bool isMoved=false;
+					progressWin.ActionMain=() => {
+						try {
+							isMoved=CloudStorage.Move(ODFileUtils.CombinePaths(atozFrom,document.FileName,'/'),ODFileUtils.CombinePaths(atozTo,destFileName,'/'),hasExceptions:true);
+						}
+						catch(Exception ex) {
+							ex.DoNothing();//counted below
+						}
+					};
 					progressWin.ShowDialog();
+					if(!isMoved) {
+						fileMoveFailures++;
+						continue;
+					}
 				}
 				//if we get here the file was copied successfully or not storing images in the database, so update the document row
 				//Safe to update the document FileName and PatNum to PatCur and new file name
