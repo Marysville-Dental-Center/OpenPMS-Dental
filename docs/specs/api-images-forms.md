@@ -783,7 +783,7 @@ Found in the mounts (2026-12-23; [BUGS-IMAGES](../port-notes/BUGS-IMAGES.md#find
     `FieldValue` of a static text with the same number differs. Once per save, never for a new layout. The program leaves `RevID` to it.
 54. `ImagingCapture/Session/CaptureSessionController.Retake.cs` 93 (`SetSlotRotation`, "Always rotate this slot"): the layout's slot, this mount's slot and the Setup line are three writes. When the second fails the first
     stays, with a notice; when the line cannot be written both are put back, by two more writes that can fail too.
-    **Fixed in the API**, not in the program: both slots and the `Setup` line in one transaction, or none of them. The slot of this mount is the one of the same `ItemOrder`; without one in the layout: 422, nothing written.
+    **Fixed in the API**, not in the program: both slots and the `Setup` line, or none of them: the tables know no rollback, so what was written is taken back. The slot of this mount is the one of the same `ItemOrder`; without one in the layout: 422, nothing written.
 
 55. `B/Imaging/ImageHelper.cs` 119 (`ApplyDocumentSettingsToImage`, second of two ways to window an 8-bit image): a stored `WindowingMax` above 255 on an ordinary image was used as it is, on the transparency too, so a claim's
     picture, a thumbnail, a patient's picture on a sheet and what the AI service gets came out darker, and a claim's JPEG darkened it once more. The display and e-mails limited it to 255. Nothing in the program stores such a value for an ordinary image (both sliders, right-drag,
