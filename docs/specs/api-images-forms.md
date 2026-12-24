@@ -843,6 +843,8 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     it again and logs an edit. **Fixed with the move**: the same minute is the same date (`EFormWindowSave`), and a form in which nothing differs is not sent.
 69. `DI/ChartLetters.cs` `SaveNewVersion`: the permission to edit a chart letter is asked when it is opened, not when a version is stored, so a user who lost it since, or was hidden, still stores versions. Rare.
     **Fixed in the API**: `saveChartLetterVersion` checks it at each save; the edited file is kept, and staff are told where.
+70. `OpenPmsDental/User Controls/ControlImageDisplay.cs` `DeleteDocument`: after a delete that failed (the file is in use, a sheet shows the image) the message came, and the picture left the screen, or its
+    slot in the mount, as if it were gone. **Fixed in the program**: it stays (`MountFindingsMoveDbTests.ADeleteThatIsRefused_LeavesTheImageInItsSlot`, which fails without the fix).
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

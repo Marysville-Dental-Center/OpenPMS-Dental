@@ -57,6 +57,8 @@ namespace OpenPmsApi.Tests {
 		public int CountAnswersToLose { get; set; }
 		///<summary>The next write is refused with this, before anything is done.</summary>
 		public Refusal? RefusalNext { get; set; }
+		///<summary>As RefusalNext, for the next read.</summary>
+		public Refusal? RefusalNextRead { get; set; }
 		///<summary>Runs once before the next write: a change made elsewhere between the program's read and its write.</summary>
 		public Action? ActionBeforeWrite { get; set; }
 
@@ -79,6 +81,11 @@ namespace OpenPmsApi.Tests {
 		public (int,string,string,string,bool,bool) Answer(RecordedRequest recordedRequest,string method,string path) {
 			lock(_lock) {
 				if(method=="GET") {
+					if(RefusalNextRead!=null) {
+						Refusal refusalRead=RefusalNextRead;
+						RefusalNextRead=null;
+						return Refuse(refusalRead);
+					}
 					if(!Documents.TryGetValue(path,out JsonObject? document)) {
 						return Refuse(new Refusal(404,"not_found","No such item."));
 					}

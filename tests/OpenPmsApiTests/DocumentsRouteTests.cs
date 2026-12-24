@@ -120,6 +120,35 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion New
 
+		#region The store cannot be reached
+		private static FakeSetupListsApi.Refusal StoreUnavailable() {
+			return new FakeSetupListsApi.Refusal(503,"store_unavailable","Service unavailable");
+		}
+
+		///<summary>503 is "try again later", never "not there": a delete whose read gets it deletes nothing and says so.</summary>
+		[TestMethod]
+		public void AStoreOutOfReach_OnARead_IsNotTakenForAnImageThatIsGone() {
+			B.Document document=Stored();
+			_kit.Api.Serve(ApiOperations.DeleteDocument,call => throw new AssertFailedException("nothing is deleted"));
+			_kit.Api.RefusalNextRead=StoreUnavailable();
+			ApiException ex=Assert.Throws<ApiException>(() => B.ImageStore.DeleteDocuments(new List<B.Document> { document },""));
+			Assert.AreEqual(503,ex.Status);
+			StringAssert.StartsWith(ex.Message,"The image store cannot be reached right now");
+			Assert.IsTrue(_kit.Api.Documents.ContainsKey("/documents/81"));
+		}
+
+		///<summary>The file goes out again under the same key, so that it is there once whatever became of the first try.</summary>
+		[TestMethod]
+		public void AStoreOutOfReach_OnASave_KeepsTheFilesKey_AndTriesAgainWithIt() {
+			_kit.Api.Serve(ApiOperations.DiscardDocumentFile,call => throw new AssertFailedException("the file is not taken back: the save may come"));
+			_kit.Api.RefusalNext=StoreUnavailable();
+			ApiException ex=Assert.Throws<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile)));
+			StringAssert.StartsWith(ex.Message,"The image store cannot be reached right now");
+			Assert.AreEqual(81,DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile)).DocNum);
+			Assert.AreEqual(1,_kit.Api.ListFiles.Select(x => (string)x.body["FileKey"]!).Distinct().Count());
+		}
+		#endregion The store cannot be reached
+
 		#region Changes
 		[TestMethod]
 		public void AGesture_SendsItsReasonAndItsColumns_AndNothingForNothing() {

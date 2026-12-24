@@ -620,6 +620,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 - Move to Patient keeps everything on the image: teeth, provider, date, note, signature, filters, drawings. It is refused, with the reason, for an image attached to a task or lab order, shown on a
   sheet, or belonging to a statement or a signed treatment plan.
+- An image that could not be deleted, because its file is in use or a form shows it, stays on the screen and in its slot; before, it looked deleted.
 - Pasting an image or mount copies everything on it but the signature, drawings too (not after Copy without drawings), and also works with images stored in the database.
 - Drawing on an image needs Image Edit, and Signed Image Edit on a signed image.
 - Unmount and Remount need Image Edit, and Signed Image Edit for a signed image; Remount no longer shifts the drawings made on the image itself.

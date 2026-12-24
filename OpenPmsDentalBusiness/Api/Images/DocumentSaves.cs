@@ -225,6 +225,38 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 		#endregion A file kept in the note
 
+		#region Brightness, contrast, filters, a video's trim
+		///<summary>Saves an image's window and filters, null for what did not change. The last of two who change the same wins, as always. False when the user may not change the
+		///image (any more), or it is gone.</summary>
+		public static bool Adjust(long docNum,(int min,int max)? window,ImageAdjustSettings? imageAdjustSettings) {
+			JsonObject item=new JsonObject();
+			if(window!=null) {
+				item[nameof(Document.WindowingMin)]=window.Value.min;
+				item[nameof(Document.WindowingMax)]=window.Value.max;
+			}
+			if(imageAdjustSettings!=null) {
+				item["Filters"]=new JsonObject { ["Gamma"]=imageAdjustSettings.Gamma,["Sharpen"]=imageAdjustSettings.Sharpen,["Smooth"]=imageAdjustSettings.Smooth.ToString(),
+					["IsAutoContrast"]=imageAdjustSettings.IsAutoContrast,["IsInverted"]=imageAdjustSettings.IsInverted };
+			}
+			return item.Count==0 || SaveAdjustment(docNum,item);
+		}
+
+		///<summary>Which part of a video plays; both 0 for all of it.</summary>
+		public static bool Trim(long docNum,int startMs,int endMs) {
+			return SaveAdjustment(docNum,new JsonObject { ["Trim"]=new JsonObject { ["StartMs"]=startMs,["EndMs"]=endMs } });
+		}
+
+		private static bool SaveAdjustment(long docNum,JsonObject item) {
+			item[_pathName]=docNum;
+			ImageAdjustmentsSaved imageAdjustmentsSaved=ImagesCalls.Save<ImageAdjustmentsSaved>(new object(),ApiOperations.SaveImageAdjustments,
+				new JsonObject { ["Items"]=new JsonArray(item) }).Value!;
+			if(imageAdjustmentsSaved.Items.Count!=1) {
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.SaveImageAdjustments.OperationId,"Items");
+			}
+			return imageAdjustmentsSaved.Items[0].Saved;
+		}
+		#endregion Brightness, contrast, filters, a video's trim
+
 		#region Worked out from the pixels
 		///<summary>Stores the crop of an image from an old version of the program, converted (ImageHelper.ConvertCropIfNeeded). Nobody waits for it: the image shows right
 		///without it, and it is stored the next time else.</summary>

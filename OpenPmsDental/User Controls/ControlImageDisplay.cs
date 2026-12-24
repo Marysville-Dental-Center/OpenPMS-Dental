@@ -453,6 +453,8 @@ Here is the desired behavior:
 			}
 			catch(Exception ex) {  //Image could not be deleted, in use.
 				MessageBox.Show(this,ex.Message);
+				EventFillTree?.Invoke(this,true);//of a pair the other image may be gone
+				return;//it is still there, and stays on the screen
 			}
 			if(IsDocumentShowing()){
 				EventFillTree?.Invoke(this,false);
@@ -1719,7 +1721,7 @@ Here is the desired behavior:
 			if(document==null){
 				return;
 			}
-			bool isSaved=CanEditImage(idx,suppressMessage:false) && ImageEnhance.SaveWindow(document,PatFolder);
+			bool isSaved=CanEditImage(idx,suppressMessage:false) && TrySaveAdjust(() => ImageEnhance.SaveWindow(document,PatFolder),out _);
 			if(!isSaved){
 				Document documentSaved=Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true);
 				if(documentSaved!=null){
@@ -1751,12 +1753,13 @@ Here is the desired behavior:
 		///<summary>Saves document as the Enhance window set it (ImageEnhance.Save, which checks the permission again), then shows it: the cache of
 		///its filters, the single image's thumbnail (a mount's is left, as the windowing slider leaves it), the module's slider, the image viewer
 		///window. By document, not by index, so a change waiting while the selection moved still goes to its own image. False when nothing was
-		///saved (no permission).</summary>
-		public bool SaveAdjust(Document document,Document documentOld,ImageAdjustSettings settingsOld,ImageAdjustSettings settingsNew){
+		///saved (no permission). isFailed: with the OpenPMS API, that it could not be saved now, and the user was told; the change can be saved later.</summary>
+		public bool SaveAdjust(Document document,Document documentOld,ImageAdjustSettings settingsOld,ImageAdjustSettings settingsNew,out bool isFailed){
+			isFailed=false;
 			if(_isShowingOriginal){
 				InvalidateSettingsColor();//IMG-P3c: the thumbnail is made from the picture showing, never the original
 			}
-			if(!ImageEnhance.Save(document,documentOld,settingsOld,settingsNew,PatientCur.PatNum,PatFolder)){
+			if(!TrySaveAdjust(() => ImageEnhance.Save(document,documentOld,settingsOld,settingsNew,PatientCur.PatNum,PatFolder),out isFailed)){
 				return false;
 			}
 			_dictAdjustSettings[document.DocNum]=settingsNew?.Copy();
@@ -1866,9 +1869,12 @@ Here is the desired behavior:
 					document.WindowingMin=windowingMin;
 					document.WindowingMax=windowingMax;
 				}
-				if(!ImageEnhance.Save(document,documentOld,settingsOld,imageAdjustSettings,PatientCur.PatNum,PatFolder)){
+				if(!TrySaveAdjust(() => ImageEnhance.Save(document,documentOld,settingsOld,imageAdjustSettings,PatientCur.PatNum,PatFolder),out bool isFailed)){
 					document.WindowingMin=documentOld.WindowingMin;
 					document.WindowingMax=documentOld.WindowingMax;
+					if(isFailed){//said once, not for each image
+						break;
+					}
 					continue;
 				}
 				_dictAdjustSettings[document.DocNum]=imageAdjustSettings?.Copy();
@@ -1967,7 +1973,7 @@ Here is the desired behavior:
 			}
 			//Only the window: the filters as saved (the Enhance window may be previewing a change it saves itself).
 			ImageAdjustSettings imageAdjustSettingsSaved=DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings();
-			bool isSaved=ImageEnhance.Save(document,_documentDragOld,imageAdjustSettingsSaved,imageAdjustSettingsSaved,PatientCur.PatNum,PatFolder);
+			bool isSaved=TrySaveAdjust(() => ImageEnhance.Save(document,_documentDragOld,imageAdjustSettingsSaved,imageAdjustSettingsSaved,PatientCur.PatNum,PatFolder),out _);
 			if(!isSaved){
 				document.WindowingMin=_documentDragOld.WindowingMin;
 				document.WindowingMax=_documentDragOld.WindowingMax;

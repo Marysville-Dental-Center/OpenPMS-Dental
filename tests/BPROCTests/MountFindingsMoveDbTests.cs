@@ -65,7 +65,7 @@ namespace BPROCTests {
 			return document.DocNum;
 		}
 
-		private void OnDisplay(Action<ControlImageDisplay> action) {
+		private void OnDisplay(Action<ControlImageDisplay> action,string messageExpected="") {
 			List<string> listMessages=WindowRig.Run(() => {
 				using Form form=new Form { Size=new Size(700,600) };
 				ControlImageDisplay controlImageDisplay=new ControlImageDisplay { PatientCur=_patient,Size=new Size(600,500) };
@@ -77,6 +77,10 @@ namespace BPROCTests {
 				controlImageDisplay.ZoomSliderValue=100;
 				action(controlImageDisplay);
 			});
+			if(messageExpected!="") {
+				StringAssert.Contains(listMessages.Single(),messageExpected);
+				return;
+			}
 			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
@@ -99,6 +103,23 @@ namespace BPROCTests {
 		private void AssertDisplayUpToDate(ControlImageDisplay controlImageDisplay) {
 			CollectionAssert.AreEqual(ImageDraws.RefreshForMount(_mount.MountNum).OrderBy(x => x.ImageDrawNum).Select(x => x.DrawingSegment).ToList(),
 				WindowRig.Get<List<ImageDraw>>(controlImageDisplay,"_listImageDraws").OrderBy(x => x.ImageDrawNum).Select(x => x.DrawingSegment).ToList());
+		}
+
+		///<summary>MA-ROUTE-IMAGES, bug 70: a delete that was refused, here because a sheet shows the image, said so and emptied the slot on the screen all the same.</summary>
+		[TestMethod]
+		public void ADeleteThatIsRefused_LeavesTheImageInItsSlot() {
+			long docNum=MakeImage(_listSlots[0]);
+			Sheet sheet=new Sheet { IsNew=true,PatNum=_patient.PatNum,DateTimeSheet=DateTime.Now,SheetType=SheetTypeEnum.PatientLetter,Description="Letter",FontName="Arial",FontSize=9,
+				Width=850,Height=1100,InternalNote="" };
+			SheetFields.Insert(new SheetField { SheetNum=Sheets.Insert(sheet),FieldType=SheetFieldType.PatImage,FieldName="0",FieldValue=docNum.ToString(),FontName="",RadioButtonGroup="",
+				RadioButtonValue="",ReportableName="",UiLabelMobile="",UiLabelMobileRadioButton="" });
+			OnDisplay(x => {
+				WindowRig.Set(x,"_idxSelectedInMount",0);
+				Assert.IsTrue(x.IsMountItemSelected());
+				x.DeleteDocument(isVerbose:false,doSecurityCheck:false,x.GetDocumentShowing(0));
+				Assert.IsNotNull(Documents.GetByNum(docNum,doReturnNullIfNotFound:true),"It was not deleted.");
+				Assert.AreEqual(docNum,x.GetDocumentShowing(0)?.DocNum??0,"So it is still shown.");
+			},"it is referenced by sheets");
 		}
 
 		[TestMethod]

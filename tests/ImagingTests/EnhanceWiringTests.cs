@@ -59,7 +59,7 @@ namespace ImagingTests {
 			string display=Display();
 			StringAssert.Contains(MethodBody(display,"public bool CanEditImage("),"ImageSignaturePermissions.IsAuthorizedToEdit(document,suppressMessage);");
 			string body=MethodBody(display,"public bool SaveAdjust(Document document,");
-			StringAssert.Contains(body,"if(!ImageEnhance.Save(document,documentOld,settingsOld,settingsNew,PatientCur.PatNum,PatFolder)){");
+			StringAssert.Contains(body,"if(!TrySaveAdjust(() => ImageEnhance.Save(document,documentOld,settingsOld,settingsNew,PatientCur.PatNum,PatFolder),out isFailed)){");
 			Assert.IsFalse(body.Contains("ThumbnailRefresh();\r\n\t\t\tSetWindowingSlider") && !body.Contains("if(!IsMountShowing()){"),"A mount's thumbnail is left.");
 			string save=MethodBody(Read("OpenPmsDentalBusiness","Imaging","ImageEnhance.cs"),"public static bool Save(");
 			Assert.IsTrue(save.IndexOf("ImageSignaturePermissions.IsAuthorizedToEdit(document,suppressMessage:true)")<save.IndexOf("Documents.Update("),
@@ -70,8 +70,8 @@ namespace ImagingTests {
 			string window=Window();
 			StringAssert.Contains(window,"_isEditable=_controlImageDisplay.CanEditImage(_idx,suppressMessage:true);");
 			string bodySave=MethodBody(window,"private bool SaveIfChanged(");
-			StringAssert.Contains(bodySave,"_controlImageDisplay.SaveAdjust(_document,_documentOld,_settingsOld,_settings);","By document, not by index.");
-			StringAssert.Contains(bodySave,"ImageEnhance.Save(_document,_documentOld,_settingsOld,_settings,_document.PatNum,patFolder);","Without the display.");
+			StringAssert.Contains(bodySave,"_controlImageDisplay.SaveAdjust(_document,_documentOld,_settingsOld,_settings,out isFailed);","By document, not by index.");
+			StringAssert.Contains(bodySave,"ImageEnhance.Save(_document,_documentOld,_settingsOld,_settings,_document.PatNum,patFolder)","Without the display.");
 		}
 
 		///<summary>FB-4d (docs/specs/fb4-revisions.md, section 5): while a slider moves, every preview has every setting (the image never flashes its

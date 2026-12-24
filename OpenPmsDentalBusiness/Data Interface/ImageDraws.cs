@@ -11,6 +11,7 @@ namespace OpenPmsDentalBusiness{
 		#region Methods - Get
 		///<summary>All drawings for a single document.</summary>
 		public static List<ImageDraw> RefreshForDoc(long docNum){
+			SettleDrawings();
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ImageDraw>>(MethodBase.GetCurrentMethod(),docNum);
 			}
@@ -20,11 +21,19 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>All drawings for a single mount.</summary>
 		public static List<ImageDraw> RefreshForMount(long mountNum){
+			SettleDrawings();
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ImageDraw>>(MethodBase.GetCurrentMethod(),mountNum);
 			}
 			string command="SELECT * FROM imagedraw WHERE MountNum = "+POut.Long(mountNum);
 			return Crud.ImageDrawCrud.SelectMany(command);
+		}
+
+		///<summary>MA-ROUTE-IMAGES: before the drawings are read: those of this screen are stored first, or the user gave them up.</summary>
+		private static void SettleDrawings() {
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {
+				Api.ImagesArea.DrawingSaves.Settle();
+			}
 		}
 		/*
 		///<summary>Gets one ImageDraw from the db.</summary>
@@ -38,6 +47,10 @@ namespace OpenPmsDentalBusiness{
 		#region Methods - Modify
 		///<summary></summary>
 		public static long Insert(ImageDraw imageDraw){
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: behind the screen, one after the other
+				Api.ImagesArea.DrawingSaves.Insert(imageDraw);
+				return imageDraw.ImageDrawNum;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				imageDraw.ImageDrawNum=Meth.GetLong(MethodBase.GetCurrentMethod(),imageDraw);
 				return imageDraw.ImageDrawNum;
@@ -47,6 +60,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Update(ImageDraw imageDraw){
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				Api.ImagesArea.DrawingSaves.Update(imageDraw);
+				return;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),imageDraw);
 				return;
@@ -56,6 +73,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Delete(long imageDrawNum) {
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				Api.ImagesArea.DrawingSaves.Delete(imageDrawNum);
+				return;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),imageDrawNum);
 				return;
@@ -65,6 +86,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void DeleteByDocNum(long docNum) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("ImageDraws.DeleteByDocNum");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum);
 				return;
@@ -75,6 +97,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void DeleteByDocNumAndVendor(long docNum,EnumImageAnnotVendor enumImageAnnotVendor) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("ImageDraws.DeleteByDocNumAndVendor");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum,enumImageAnnotVendor);
 				return;

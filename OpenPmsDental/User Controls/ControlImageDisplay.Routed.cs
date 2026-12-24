@@ -41,6 +41,24 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>ImageEnhance's save. False when the user may not change the image, or, with isFailed, when it could not be saved now and the message said so.</summary>
+		internal static bool TrySaveAdjust(System.Func<bool> funcSave,out bool isFailed) {
+			bool isSaved=false;
+			isFailed=!SetupListsL.TrySave(() => isSaved=funcSave());
+			return isSaved;
+		}
+
+		///<summary>After drawings that could not be saved were given up: shows those that are stored.</summary>
+		public void ReloadDrawings() {
+			if(IsMountShowing()) {
+				_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+			}
+			else if(GetDocumentShowing(0)!=null) {
+				_listImageDraws=ImageDraws.RefreshForDoc(GetDocumentShowing(0).DocNum);
+			}
+			panelMain.Invalidate();
+		}
+
 		///<summary>Before crop, flip and rotation.</summary>
 		private Size GetOriginalSize(Document document,int idx) {
 			Bitmap? bitmap=idx>=0 ? _bitmapArrayShowing[idx] : null;

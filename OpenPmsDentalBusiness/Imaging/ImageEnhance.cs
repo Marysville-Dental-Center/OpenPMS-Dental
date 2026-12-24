@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 		///the row before), the documentadjust row (a video's trim kept), the security log (ImageEdit, with the old and new values, and
 		///SignedImageEdit for a signed image) and, with patFolder, the thumbnail removed so it is made again. Checks Image Edit (and Signed Image
 		///Edit for a signed image) again first, without a message: false when the user may not change the image, and nothing is saved. Works
-		///without the module's display, so a change still waiting when the display goes away is not lost.</summary>
+		///without the module's display, so a change still waiting when the display goes away is not lost. Through the OpenPMS API it throws ApiException when the save failed.</summary>
 		public static bool Save(Document document,Document documentOld,ImageAdjustSettings settingsOld,ImageAdjustSettings settingsNew,long patNum,
 			string patFolder)
 		{
@@ -60,6 +60,18 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			settingsNew=settingsNew??new ImageAdjustSettings();
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: with its line in the security log
+				bool isWindowChanged=document.WindowingMin!=documentOld.WindowingMin || document.WindowingMax!=documentOld.WindowingMax;
+				if(!Api.ImagesArea.DocumentSaves.Adjust(document.DocNum,isWindowChanged ? ((int,int)?)(document.WindowingMin,document.WindowingMax) : null,
+					Describe(settingsOld)==Describe(settingsNew) ? null : settingsNew))
+				{
+					return false;
+				}
+				if(!string.IsNullOrEmpty(patFolder)) {
+					ImageStore.DeleteThumbnailImage(document,patFolder);
+				}
+				return true;
+			}
 			if(document.WindowingMin!=documentOld.WindowingMin || document.WindowingMax!=documentOld.WindowingMax) {
 				Documents.Update(document,documentOld);
 			}

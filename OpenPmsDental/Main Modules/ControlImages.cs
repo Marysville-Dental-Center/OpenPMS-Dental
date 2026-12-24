@@ -128,6 +128,7 @@ namespace OpenPmsDental{
 			toolBarPaint.SetImageListIcons(ArrayIconsImageList);//UI-9b-2: the lists of icons, one for each toolbar
 			toolBarDraw.SetImageListIcons(ArrayIconsImageList);
 			Disposed+=(sender,e) => _imageListTree?.Dispose();
+			WatchDrawings();//MA-ROUTE-IMAGES
 			Logger.LogToPath("InitializeComponent",LogPath.Startup,LogPhase.End);
 			imageSelector=new WpfControls.UI.ImageSelector();
 			elementHostImageSelector.Child=imageSelector;
@@ -569,6 +570,7 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public void ModuleUnselected(){
 			_controlCameraSession?.End(isModuleLeft:true);//leaving the Imaging module releases the camera
+			SettleDrawings();//MA-ROUTE-IMAGES: what was drawn is stored, or the user is asked, before the module is left
 			controlImageDock.ControlImageDisplay_?.StopVideo();//and stops a video playing in it (floaters keep theirs)
 			_familyCur=null;
 			//We will not close any undocked floaters here.

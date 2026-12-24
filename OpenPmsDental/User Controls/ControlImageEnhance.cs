@@ -647,14 +647,18 @@ namespace OpenPmsDental {
 				return true;
 			}
 			bool isSaved;
+			bool isFailed;
 			if(_controlImageDisplay!=null && !_controlImageDisplay.IsDisposed){
-				isSaved=_controlImageDisplay.SaveAdjust(_document,_documentOld,_settingsOld,_settings);
+				isSaved=_controlImageDisplay.SaveAdjust(_document,_documentOld,_settingsOld,_settings,out isFailed);
 			}
 			else{
 				//The display went away (another image opened in its place) with a change still waiting: saved without it.
 				Patient patient=Patients.GetPat(_document.PatNum);
 				string patFolder=patient==null ? null : ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-				isSaved=ImageEnhance.Save(_document,_documentOld,_settingsOld,_settings,_document.PatNum,patFolder);
+				isSaved=ControlImageDisplay.TrySaveAdjust(() => ImageEnhance.Save(_document,_documentOld,_settingsOld,_settings,_document.PatNum,patFolder),out isFailed);
+			}
+			if(isFailed){
+				return false;//the change stays in the window, and is saved with the next one
 			}
 			if(!isSaved){
 				//The permission changed (for example the image was signed): nothing saved, and the window stops changing it.

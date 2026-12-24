@@ -352,7 +352,17 @@ namespace OpenPmsDental {
 				ShowMessage(Lan.g(this,error));
 				return;
 			}
-			try {
+			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: with its line in the security log
+				bool isSaved=false;
+				if(!SetupListsL.TrySave(() => isSaved=OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Trim(_document.DocNum,trimStartMs,trimEndMs))) {
+					return;
+				}
+				if(!isSaved) {
+					ShowMessage(Lan.g(this,"The trim could not be saved")+".");
+					return;
+				}
+			}
+			else try {
 				DocumentAdjust documentAdjust=DocumentAdjusts.GetForDoc(_document.DocNum)??DocumentAdjust.FromSettings(_document.DocNum,new ImageAdjustSettings());
 				documentAdjust.TrimStartMs=trimStartMs;
 				documentAdjust.TrimEndMs=trimEndMs;

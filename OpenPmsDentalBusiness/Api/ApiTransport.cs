@@ -199,6 +199,9 @@ namespace OpenPmsDentalBusiness.Api {
 	public sealed class ApiTransport:IDisposable {
 		public static readonly TimeSpan DefaultTimeout=TimeSpan.FromSeconds(30);
 		public const int MaxAnswerBytes=16*1024*1024;
+		///<summary>503: the store of the practice's images and files does not answer the API. Try again later; never a sign that something is missing or was deleted.</summary>
+		public const string CodeStoreUnavailable="store_unavailable";
+		private const string MessageStoreUnavailable="The image store cannot be reached right now, so this was not finished. Nothing is lost: try again in a few minutes.";
 		private const string MediaJson="application/json";
 		private const string MediaProblem="application/problem+json";
 		///<summary>API-EVENTS: the event stream's answer (streamEvents).</summary>
@@ -695,7 +698,7 @@ namespace OpenPmsDentalBusiness.Api {
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)) {
 						UserDetail=GetUserDetail(apiOperation,code,problem),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
 			}
-			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
+			string message=status==503 && code==CodeStoreUnavailable ? MessageStoreUnavailable : title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
 				string detailInUse=GetUserDetail(apiOperation,code,problem);//MA-ROUTE-INS: "Not allowed to delete a carrier that has plans..." and what else it lists
 				throw Fail(new ApiInUseException(apiOperation.OperationId,requestId,message,GetInUseReferences(problem),problem?.Count) {

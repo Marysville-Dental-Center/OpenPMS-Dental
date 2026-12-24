@@ -91,7 +91,7 @@ namespace ImagingTests {
 			StringAssert.Contains(bodyDrag,"if(!CanEditImage(idx,suppressMessage:true)){");
 			StringAssert.Contains(bodyDrag,"InvalidateSettingsColor(doApplyAdjust:false);","Fast while it moves.");
 			string bodyEnd=MethodBody(display,"private void RightDragEnd(");
-			StringAssert.Contains(bodyEnd,"bool isSaved=ImageEnhance.Save(document,_documentDragOld,");
+			StringAssert.Contains(bodyEnd,"bool isSaved=TrySaveAdjust(() => ImageEnhance.Save(document,_documentDragOld,");
 			Assert.IsTrue(bodyEnd.IndexOf("if(!isSaved){")<bodyEnd.IndexOf("EventWindowDragged?.Invoke("),"No events after a refused save.");
 			StringAssert.Contains(bodyEnd,"EventWindowDragged?.Invoke(this,EventArgs.Empty);","The Enhance window follows.");
 			StringAssert.Contains(bodyDrag,"panelMain.ContextMenuStrip=null;","No menu after a drag.");
@@ -117,7 +117,7 @@ namespace ImagingTests {
 			StringAssert.Contains(MethodBody(window,"public void SetTarget("),"_stackUndo.Clear();","History per image.");
 			StringAssert.Contains(MethodBody(window,"private void butAllInMount_Click("),"if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,");
 			string bodyMount=MethodBody(Display(),"public int ApplyAdjustToMount(");
-			StringAssert.Contains(bodyMount,"if(!ImageEnhance.Save(document,documentOld,settingsOld,imageAdjustSettings,PatientCur.PatNum,PatFolder)){",
+			StringAssert.Contains(bodyMount,"if(!TrySaveAdjust(() => ImageEnhance.Save(document,documentOld,settingsOld,imageAdjustSettings,PatientCur.PatNum,PatFolder),out bool isFailed)){",
 				"Each image's permission.");
 			StringAssert.Contains(bodyMount,"if(!isDicom && !(windowingMin==0 && windowingMax==0)){","A DICOM window stays.");
 		}

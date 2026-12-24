@@ -50,7 +50,8 @@ namespace OpenPmsApi.Tests {
 			B.UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<B.UserGroupAttach> {
 				new B.UserGroupAttach { UserGroupAttachNum=1,UserNum=UserNumMe,UserGroupNum=3 } },"UserGroupAttach"));
 			B.GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new[] { B.EnumPermType.SheetEdit,B.EnumPermType.SheetDelete,B.EnumPermType.EFormEdit,
-				B.EnumPermType.EFormDelete,B.EnumPermType.Setup,B.EnumPermType.ProcComplCreate,B.EnumPermType.ProcCompleteNote,B.EnumPermType.ImageCreate,B.EnumPermType.ImageDelete }
+				B.EnumPermType.EFormDelete,B.EnumPermType.Setup,B.EnumPermType.ProcComplCreate,B.EnumPermType.ProcCompleteNote,B.EnumPermType.ImageCreate,B.EnumPermType.ImageDelete,
+				B.EnumPermType.ImageEdit }
 				.Select((x,i) => new B.GroupPermission { GroupPermNum=i+1,UserGroupNum=3,PermType=x }).ToList(),"GroupPermission"));
 			B.Security.CurUser=new B.Userod { UserNum=UserNumMe,UserName="Example" };
 			B.Userods.FillCacheFromTable(B.Crud.UserodCrud.ListToTable(new List<B.Userod> { B.Security.CurUser },"Userod"));
