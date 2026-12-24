@@ -131,6 +131,29 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return body;
 		}
 
+		///<summary>The payment a card transaction makes or completes when the card company approves it. PayDate, type, splits and account are checked by the API now, before money moves.</summary>
+		internal static JsonObject ToDraft(PaymentToSave paymentToSave) {
+			Payment payment=paymentToSave.PaymentCur;
+			JsonObject jsonObject=new JsonObject();
+			if(paymentToSave.PaymentOld!=null) {
+				jsonObject["PayNum"]=paymentToSave.PaymentOld.PayNum;
+			}
+			jsonObject["PatNum"]=payment.PatNum;
+			jsonObject["PayDate"]=ToDate(payment.PayDate);
+			if(payment.PayType!=0) {//left out: the card company's type of the setup
+				jsonObject["PayType"]=payment.PayType;
+			}
+			jsonObject["ClinicNum"]=payment.ClinicNum;
+			jsonObject["Splits"]=ToSplits(paymentToSave.ListPaySplits,paymentToSave.FuncIsEditAnyway);
+			if(paymentToSave.AccountNumDeposit!=-1) {
+				jsonObject["DepositAccountNum"]=ToKey(paymentToSave.AccountNumDeposit);
+			}
+			if(paymentToSave.IsFromCollections) {
+				jsonObject["IsFromCollections"]=true;
+			}
+			return jsonObject;
+		}
+
 		///<summary>The ETag of the payment with its splits. Throws when someone else changed the payment or a split since the window read them: the program would have written over it.</summary>
 		private static string CheckUnchanged(ApiOperation apiOperation,Payment paymentOld,List<PaySplit> listPaySplitsOld) {
 			(PaymentStored paymentStored,string eTag)=Read(paymentOld.PayNum);

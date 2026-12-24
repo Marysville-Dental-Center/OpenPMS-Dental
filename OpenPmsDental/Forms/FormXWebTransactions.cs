@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 using PayConnectService=OpenPmsDentalBusiness.PayConnectService;
@@ -270,6 +271,14 @@ namespace OpenPmsDental {
 					+Lan.g(this,"Transaction ID:")+" "+_tableTrans.Rows[gridMain.SelectedIndices[0]]["TransactionID"].ToString()+"\r\n"
 					+Lan.g(this,"Card Number:")+" "+CardNumberMask.Mask(_tableTrans.Rows[gridMain.SelectedIndices[0]]["MaskedAcctNum"].ToString())+"\r\n"
 					+Lan.g(this,"Processed:")+" "+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString();
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+					Cursor=Cursors.Default;
+					if(VoidXWebRouted(patNum,responseNum,PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()),payNote)) {
+						MsgBox.Show(this,"Void successful");
+						FillGrid();
+					}
+					return;
+				}
 				XWebResponse xWebResponseVoid;
 				try {
 					xWebResponseVoid=XWebs.VoidPayment(patNum,payNote,responseNum); 
@@ -295,6 +304,17 @@ namespace OpenPmsDental {
 			Cursor=Cursors.Default;
 			MsgBox.Show(this,"Void successful");
 			FillGrid();
+		}
+
+		private bool VoidXWebRouted(long patNum,long xWebResponseNum,long payNum,string payNote) {
+			XWebResponse xWebResponse=XWebResponses.GetOne(xWebResponseNum);
+			if(xWebResponse==null) {
+				return false;
+			}
+			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,xWebResponse.ClinicNum,(decimal)Math.Abs(xWebResponse.Amount)) { PatNum=patNum,OriginalPayNum=payNum };
+			return LedgerL.TrySave(this,() => cardStart.OriginalTransactionNum=payNum==0 ? 0 : CardTransactionCalls.GetNumToVoid(payNum))
+				&& CardRunL.RunXWeb(this,cardStart,() => XWebs.VoidPayment(patNum,payNote,xWebResponseNum),
+					isPositive:xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction)!=null;
 		}
 
 		private void processReturnToolStripMenuItem_Click(object sender,EventArgs e) {
@@ -323,6 +343,14 @@ namespace OpenPmsDental {
 				double amt=PIn.Double(_tableTrans.Rows[gridMain.SelectedIndices[0]]["Amount"].ToString());
 				using FormXWeb formXWeb=new FormXWeb(patNum,listCreditCards.FirstOrDefault(),XWebTransactionType.CreditReturnTransaction,createPayment:false,amt);
 				formXWeb.LockCardInfo=true;
+				formXWeb.FuncMakeCardStart=x => new CardStart(CardKinds.Refund,CreditCardSource.XWeb,payment?.ClinicNum??0,x) { PatNum=patNum,OriginalPayNum=payment?.PayNum??0,
+					CreditCardNum=listCreditCards[0].CreditCardNum };
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: recorded with X-Web's answer
+					if(formXWeb.ShowDialog()==DialogResult.OK) {
+						FillGrid();
+					}
+					return;
+				}
 				if(formXWeb.ShowDialog()==DialogResult.OK) {
 					Payment paymentReturn=Payments.InsertReturnXWebPayment(payment,formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount));
 					formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;

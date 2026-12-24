@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System.Text.RegularExpressions;
 using System.Linq;
 using System.IO;
@@ -42,6 +43,21 @@ namespace OpenPmsDental {
 		}
 		///<summary>BUGS-LEDGER: the transaction of this window whose result is not known, or null.</summary>
 		public CardChargeDoubt ChargeDoubtOut;
+		///<summary>MA-ROUTE-LEDGER, set by the opener while the ledger is saved through the OpenPMS API: called just before PaySimple is asked, with the kind, the amount and whether it is a bank account.
+		///False: it must not be asked. The opener ends the transaction when this window is closed.</summary>
+		public Func<string,decimal,bool,bool> FuncStartCard;
+		///<summary>With FuncStartCard: the card or bank account to save with the transaction's result, null for none.</summary>
+		public CreditCard CreditCardToSave;
+		private bool _isStarted;
+
+		///<summary>Once for each window: a second request, for a customer that PaySimple no longer has, is the same transaction.</summary>
+		private bool StartCard(string kind,bool isAch) {
+			if(FuncStartCard==null || _isStarted) {
+				return true;
+			}
+			_isStarted=FuncStartCard(kind,PIn.Decimal(isAch ? textAmountACH.Text : textAmount.Text),isAch);
+			return _isStarted;
+		}
 
 		private Patient _patient;
 		private MagstripCardParser _magstripCardParser=null;
@@ -371,6 +387,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Cannot add a new ACH payment.");
 				return null;
 			}
+			if(!StartCard(_isAddingCard ? CardKinds.SaveCard : CardKinds.Sale,isAch:true)) {
+				return null;
+			}
 			_wasSent=true;
 			try {
 				if(_isAddingCard) {
@@ -433,6 +452,10 @@ namespace OpenPmsDental {
 			_creditCard.Zip=textZipCode.Text;
 			_creditCard.PaySimpleToken=apiResponse.PaySimpleToken;
 			_creditCard.CCSource=creditCardSource;
+			if(FuncStartCard!=null) {//MA-ROUTE-LEDGER: with the transaction's result
+				CreditCardToSave=_creditCard;
+				return;
+			}
 			if(_creditCard.IsNew) {
 				_creditCard.ClinicNum=_clinicNum;
 				_creditCard.Procedures=PrefC.GetString(PrefName.DefaultCCProcs);
@@ -597,6 +620,9 @@ namespace OpenPmsDental {
 			try {
 				switch(_transType) {
 					case PaySimple.TransType.SALE:
+						if(!StartCard(CardKinds.Sale,isAch:false)) {
+							return null;
+						}
 						_wasSent=true;
 						//If _patCur is null or the PatNum is 0, we will make a one time payment for an UNKNOWN patient.  
 						//This is currently only intended for prepaid insurance cards.
@@ -604,6 +630,9 @@ namespace OpenPmsDental {
 							,new DateTime(expYear,expMonth,1),checkOneTimePayment.Checked,textZipCode.Text,textSecurityCode.Text,_clinicNum,_carrierName);
 						break;
 					case PaySimple.TransType.AUTH:
+						if(!StartCard(_isAddingCard ? CardKinds.SaveCard : CardKinds.Authorize,isAch:false)) {
+							return null;
+						}
 						_wasSent=true;
 						//Will retreive a new customer id from PaySimple if the patient doesn't exist already.
 						//An insurance payment has no patient: a new customer id every time.
@@ -625,6 +654,9 @@ namespace OpenPmsDental {
 						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"You are about to return a payment.  This action is irreversible.  Continue?")) {
 							throw new ODException(Lan.g(this,"Payment return was cancelled by user."));
 						}
+						if(!StartCard(CardKinds.Refund,isAch:false)) {
+							return null;
+						}
 						_wasSent=true;
 						apiResponseRetVal=PaySimple.ReversePayment(textRefNumber.Text,_clinicNum);
 						break;
@@ -634,6 +666,9 @@ namespace OpenPmsDental {
 						}
 						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"You are about to void a payment.  This action is irreversible.  Continue?")) {
 							throw new ODException(Lan.g(this,"Payment void was cancelled by user."));
+						}
+						if(!StartCard(CardKinds.Void,isAch:false)) {
+							return null;
 						}
 						_wasSent=true;
 						apiResponseRetVal=PaySimple.VoidPayment(textRefNumber.Text,_clinicNum);

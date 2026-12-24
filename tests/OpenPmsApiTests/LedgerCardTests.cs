@@ -1,0 +1,392 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.2, 4.23, 4.26 and 4.27): card transactions, saved cards, terminals and X-Charge's report through the OpenPMS API against the fake one: the three calls of
+// a card, the question about the same amount, an answer that does not reach the API and is kept without card data until it does, a void, and what is refused. No card company is ever contacted. No
+// database exists in this suite. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using CodeBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+using B=OpenPmsDentalBusiness;
+using static OpenPmsApi.Tests.LedgerApiKit;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class LedgerCardTests {
+		private const long CARD=41;
+		private const string TOKEN="tok-synthetic-1";
+		private LedgerApiKit _kit=null!;
+		private string _folder=null!;
+		private readonly List<string> _listMessages=new List<string>();
+		private DialogResult _dialogResult=DialogResult.No;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new LedgerApiKit();
+			_kit.ServePayments();
+			_kit.ServeCards();
+			_folder=Path.Combine(Path.GetTempPath(),"cardresults_"+Guid.NewGuid().ToString("N"));
+			CardResultsKept.FolderOverride=_folder;
+			CardRunL.FuncShowOverride=(text,messageBoxButtons) => {
+				_listMessages.Add(text);
+				return messageBoxButtons==MessageBoxButtons.OK ? DialogResult.OK : _dialogResult;
+			};
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			CardRunL.FuncShowOverride=null;
+			CardResultsKept.FolderOverride=null;
+			_kit.Dispose();
+			if(Directory.Exists(_folder)) {
+				Directory.Delete(_folder,true);
+			}
+		}
+
+		private static CardStart MakeStart(string kind=CardKinds.Sale,decimal amount=50) {
+			B.Payment payment=new B.Payment { PatNum=5,PayDate=new DateTime(2026,12,1),PayType=61,PayAmt=(double)amount,ClinicNum=3 };
+			B.PaySplit paySplit=new B.PaySplit { PatNum=5,SplitAmt=(double)amount,ProvNum=2,ClinicNum=3,ProcNum=41 };
+			return new CardStart(kind,B.CreditCardSource.PayConnect,3,amount) { PatNum=5,TerminalID="T-1",CreditCardNum=CARD,
+				Payment=new PaymentToSave(payment,null,new List<B.PaySplit> { paySplit },new List<B.PaySplit>()) { AccountNumDeposit=9 } };
+		}
+
+		private static CardOutcome MakeApproved() {
+			return new CardOutcome(CardOutcome.Approved) { TransactionID="R-1001",Amount=50,PayNote="Front desk\r\nRef Number: R-1001",Receipt="RECEIPT",MerchantFee=1.5m };
+		}
+
+		#region The three calls
+		[TestMethod]
+		public void ASale_IsStarted_Sent_AndRecorded() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			AssertJson("{'Kind':'Sale','Source':'PayConnect','ClinicNum':3,'PatNum':5,'ComputerName':'"+ODEnvironment.MachineName+"','Amount':50,'TerminalID':'T-1','CreditCardNum':41,"
+				+"'Payment':{'PatNum':5,'PayDate':'2026-12-01','PayType':61,'ClinicNum':3,'Splits':[{'PatNum':5,'SplitAmt':50,'ProvNum':2,'ClinicNum':3,'ProcNum':41,'AdjNum':null,'PayPlanNum':null,"
+				+"'PayPlanChargeNum':null,'PayPlanDebitType':'Unknown','UnearnedType':null}],'DepositAccountNum':9}}",_kit.GetBodies()[0]);
+			_kit.AssertRequests("POST /cardtransactions/Start","POST /cardtransactions/"+cardRun.CardTransactionNum+"/Send");
+			Assert.AreEqual(0,_kit.GetPayments().Count,"No payment before an approval.");
+			B.CreditCard creditCard=new B.CreditCard { PayConnectToken=TOKEN,PayConnectTokenExp=new DateTime(2029,5,31),CCNumberMasked="4111111111111111",CCExpiration=new DateTime(2029,5,31),Zip="00000",
+				CardHolderName="Pat Example" };
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.CardToSave=creditCard;
+			Assert.IsTrue(CardTransactionCalls.TryRecord(cardRun,cardOutcome,out ApiException? exception));
+			Assert.IsNull(exception);
+			AssertJson("{'Reference':'"+cardRun.Reference+"','Result':'Approved','TransactionID':'R-1001','Amount':50,'MerchantFee':1.5,'PayNote':'Front desk\\r\\nRef Number: R-1001','Receipt':'RECEIPT',"
+				+"'SavedCard':{'Token':'"+TOKEN+"','TokenExpiration':'2029-05-31','MaskedNumber':'XXXXXXXXXXXX1111','Expiration':'2029-05-31','Zip':'00000','CardHolderName':'Pat Example'}}",_kit.GetBody());
+			_kit.AssertRequests("POST /cardtransactions/"+cardRun.CardTransactionNum+"/Result");
+			Assert.AreEqual(1,_kit.GetPayments().Count);
+			Assert.AreNotEqual(0,cardRun.Recorded!.PayNum);
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+			Assert.IsFalse(_kit.ListLog.Any(x => x.Contains(TOKEN)));
+		}
+
+		///<summary>The API asks about the same amount twice in a day, in the program's words; a No runs no card.</summary>
+		[TestMethod]
+		public void TheSameAmountToday_IsAskedByTheApi_AndANoRunsNoCard() {
+			_kit.Api.RefusalNext=ProceduresApiKit.Question(CardTransactionCalls.CodeSameAmountToday,"The API's words.");
+			Assert.IsNull(CardRunL.Start(null,MakeStart()));
+			CollectionAssert.AreEqual(new[] { "This patient already has a card payment of this amount today. Charge again?" },_listMessages);
+			_kit.AssertRequests("POST /cardtransactions/Start");
+			_dialogResult=DialogResult.Yes;
+			_kit.Api.RefusalNext=ProceduresApiKit.Question(CardTransactionCalls.CodeSameAmountToday,"The API's words.");
+			CardRun cardRun=CardRunL.Start(null,MakeStart())!;
+			AssertJson("{'same_amount_today':'Yes'}",_kit.GetBody()["Answers"]);
+			_kit.AssertRequests("POST /cardtransactions/Start","POST /cardtransactions/Start","POST /cardtransactions/"+cardRun.CardTransactionNum+"/Send");
+		}
+
+		[TestMethod]
+		public void Refused_OrNotReached_RunsNoCard_AndSaysSo() {
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"accounting_locked","The accounting is locked for this date.");
+			Assert.IsNull(CardRunL.Start(null,MakeStart()));
+			StringAssert.Contains(_listMessages.Single(),"The accounting is locked for this date.");
+			StringAssert.Contains(_listMessages.Single(),"The card was not run.");
+			_kit.AssertRequests("POST /cardtransactions/Start");
+		}
+
+		///<summary>Started, and whether it was marked as sent is not known: the card company is not asked, and the API is told so.</summary>
+		[TestMethod]
+		public void WhenSendIsNotAnswered_TheCardIsNotRun_AndTheApiIsTold() {
+			_kit.ServeCards(actionSend:() => _kit.Api.CountAnswersToLose=10);
+			Assert.Throws<ApiException>(() => CardTransactionCalls.Start(MakeStart(),_kit.Yes));
+			_kit.Api.CountAnswersToLose=0;
+			CardResultsKept.SendAll();
+			Assert.AreEqual(CardOutcome.NotSent,(string?)_kit.GetBody()["Result"]);
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+			Assert.AreEqual(0,_kit.GetPayments().Count);
+		}
+		#endregion The three calls
+
+		#region An answer the API does not have
+		///<summary>The money rule: an approval is never lost. The window keeps it and sends the same request again, this computer keeps it without card data, and there is one payment.</summary>
+		[TestMethod]
+		public void AnApproval_ThatDoesNotReachTheApi_IsKept_AndSentAgain_AsTheSameRequest() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			_kit.TakeRequests();
+			_kit.Api.CountAnswersToLose=100;
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.CardToSave=new B.CreditCard { PayConnectToken=TOKEN,CCNumberMasked="XXXXXXXXXXXX1111" };
+			Assert.IsFalse(CardRunL.Record(null,cardRun,cardOutcome));
+			StringAssert.StartsWith(_listMessages.Single(),"The card was charged. The payment is not recorded yet. Do not run the card again.");
+			string text=File.ReadAllText(Directory.GetFiles(_folder).Single());
+			StringAssert.Contains(text,"R-1001");
+			StringAssert.Contains(text,cardRun.Reference);
+			foreach(string part in new[] { TOKEN,"1111","Front desk","RECEIPT","PatNum" }) {
+				Assert.IsFalse(text.Contains(part),part+" is kept on this computer.");
+			}
+			_kit.Api.CountAnswersToLose=0;
+			Assert.IsTrue(CardRunL.RecordAgain(null,cardRun));
+			Assert.AreEqual(1,_kit.GetPayments().Count);
+			Assert.AreEqual(1,_kit.GetKeys().Distinct().Count());
+			Assert.AreEqual(TOKEN,(string?)_kit.GetBody()["SavedCard"]!["Token"]);
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+			_kit.TakeRequests();
+			Assert.IsTrue(CardRunL.RecordAgain(null,cardRun),"Recorded once.");
+			_kit.AssertRequests();
+		}
+
+		///<summary>The window or the program was closed since: the next card, or the next payment window, sends it.</summary>
+		[TestMethod]
+		public void AnApproval_OfAClosedWindow_IsSentByTheNextCard() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+			CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _);
+			Assert.AreEqual(1,CardResultsKept.GetCount());
+			_kit.TakeRequests();
+			CardRun cardRun2=CardRunL.Start(null,MakeStart(amount:20))!;
+			_kit.AssertRequests("POST /cardtransactions/"+cardRun.CardTransactionNum+"/Result","POST /cardtransactions/Start","POST /cardtransactions/"+cardRun2.CardTransactionNum+"/Send");
+			Assert.AreEqual(1,_kit.GetPayments().Count);
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+		}
+
+		///<summary>An end that the API has already is no reason to keep one here.</summary>
+		[TestMethod]
+		public void AResult_ThatTheApiHasInAnotherWay_IsForgotten() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardResultsKept.Keep(cardRun,new CardOutcome(CardOutcome.Unknown));
+			Assert.AreEqual(1,CardResultsKept.GetCount());
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"card_transaction_state","It has another end.");
+			Assert.AreEqual(0,CardResultsKept.SendAll());
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+		}
+
+		///<summary>A decline that does not reach the API bothers nobody: it goes with the next card.</summary>
+		[TestMethod]
+		public void ADecline_MakesNoPayment_AndNoMessage() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			Assert.IsTrue(CardRunL.Record(null,cardRun,new CardOutcome(CardOutcome.Declined)));
+			AssertJson("{'Reference':'"+cardRun.Reference+"','Result':'Declined'}",_kit.GetBody());
+			Assert.AreEqual(0,_kit.GetPayments().Count);
+			Assert.AreEqual(0,_listMessages.Count);
+		}
+		#endregion An answer the API does not have
+
+		#region What the API says of an approval
+		[TestMethod]
+		public void WhatAPersonHasToDo_IsSaid() {
+			_kit.ServeCards(x => { x["AccountState"]="NeedsPerson"; x["PayNum"]=null; });
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			Assert.IsTrue(CardRunL.Record(null,cardRun,MakeApproved()));
+			StringAssert.Contains(_listMessages.Single(),"someone has to check it first");
+			StringAssert.Contains(_listMessages.Single(),cardRun.Reference);
+			_listMessages.Clear();
+			_kit.ServeCards(x => { x["AccountingTransactionSkipped"]=true; x["IsCardSaved"]=false; });
+			cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.CardToSave=new B.CreditCard { XChargeToken=TOKEN,CCNumberMasked="XXXXXXXXXXXX1111" };
+			Assert.IsTrue(CardRunL.Record(null,cardRun,cardOutcome));
+			Assert.AreEqual(2,_listMessages.Count);
+			StringAssert.Contains(_listMessages[0],"The card could not be saved with the patient.");
+			StringAssert.Contains(_listMessages[1],"by hand");
+		}
+		#endregion What the API says of an approval
+
+		#region Void
+		[TestMethod]
+		public void AVoid_NamesTheTransactionOfThePayment_OrThePaymentAlone() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _);
+			long payNum=cardRun.Recorded!.PayNum!.Value;
+			Assert.AreEqual(cardRun.CardTransactionNum,CardTransactionCalls.GetNumToVoid(payNum));
+			_kit.TakeRequests();
+			CardRun cardRunVoid=CardTransactionCalls.Start(new CardStart(CardKinds.Void,B.CreditCardSource.PayConnect,3,50) { PatNum=5,OriginalTransactionNum=cardRun.CardTransactionNum,
+				OriginalPayNum=payNum },_kit.Yes);
+			JsonObject body=_kit.GetBodies()[0];
+			Assert.AreEqual(cardRun.CardTransactionNum,(long)body["OriginalTransactionNum"]!);
+			Assert.IsFalse(body.ContainsKey("OriginalPayNum"));
+			Assert.IsFalse(body.ContainsKey("Payment"));
+			Assert.AreEqual("R-1001",cardRunVoid.OriginalTransactionID);
+			//a payment of before there were card transactions
+			_kit.StorePayment(new B.Payment { PayNum=71,PatNum=5,PayAmt=50,PayDate=new DateTime(2026,12,1) });
+			Assert.AreEqual(0,CardTransactionCalls.GetNumToVoid(71));
+			_kit.TakeRequests();
+			CardTransactionCalls.Start(new CardStart(CardKinds.Void,B.CreditCardSource.PayConnect,3,50) { PatNum=5,OriginalPayNum=71 },_kit.Yes);
+			Assert.AreEqual(71,(long)_kit.GetBodies()[0]["OriginalPayNum"]!);
+		}
+
+		///<summary>An insurer's card has no patient and no payment.</summary>
+		[TestMethod]
+		public void AnInsurersCard_NamesTheCarrier() {
+			CardRun cardRun=CardTransactionCalls.Start(new CardStart(CardKinds.Sale,B.CreditCardSource.XServer,0,73.25m) { ClaimPaymentCarrier="Example Dental Plan",PayDate=new DateTime(2026,12,1) },_kit.Yes);
+			AssertJson("{'Kind':'Sale','Source':'XServer','ClinicNum':0,'PatNum':null,'ComputerName':'"+ODEnvironment.MachineName+"','Amount':73.25,'ClaimPaymentCarrier':'Example Dental Plan',"
+				+"'PayDate':'2026-12-01'}",_kit.GetBodies()[0]);
+			CardTransactionCalls.TryRecord(cardRun,new CardOutcome(CardOutcome.Approved) { Amount=73.25m },out _);
+			Assert.AreEqual(cardRun.Reference,(string?)_kit.GetBody()["TransactionID"],"The card company gave no number of its own.");
+			Assert.AreEqual(0,_kit.GetPayments().Count);
+		}
+		#endregion Void
+
+		#region X-Web
+		[TestMethod]
+		public void AnXWebVoid_IsStartedFirst_AndRecordedWithItsRow() {
+			CardStart cardStart=new CardStart(CardKinds.Void,B.CreditCardSource.XWeb,3,50) { PatNum=5,OriginalPayNum=71 };
+			B.XWebResponse? xWebResponse=CardRunL.RunXWeb(null,cardStart,() => {
+				Assert.AreEqual(2,_kit.TakeRequests().Count,"The API knows of it before X-Web is asked.");
+				return new B.XWebResponse { XWebResponseNum=8,TransactionID="000000001234",Amount=50,PayNote="Void",MaskedAcctNum="************1111",ResponseDescription="Approval" };
+			});
+			Assert.IsNotNull(xWebResponse);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual(8,(long)body["XWebResponseNum"]!);
+			Assert.AreEqual("000000001234",(string?)body["TransactionID"]);
+			Assert.AreEqual(0,_listMessages.Count);
+		}
+
+		[TestMethod]
+		public void AnXWebFailure_IsADecline_NotSent_OrNotKnown() {
+			foreach((Exception exception,string result) in new (Exception,string)[] { (new ODException("Refused.",ODException.ErrorCodes.XWebDTGFailed),CardOutcome.Declined),
+				(new ODException("Not set up.",ODException.ErrorCodes.XWebProgramProperties),CardOutcome.NotSent),(new System.Net.WebException("Lost."),CardOutcome.Unknown),
+				(new ODException("No answer."),CardOutcome.Unknown) })
+			{
+				_listMessages.Clear();
+				Assert.IsNull(CardRunL.RunXWeb(null,new CardStart(CardKinds.Refund,B.CreditCardSource.XWeb,3,50) { PatNum=5,OriginalPayNum=71 },() => throw exception));
+				Assert.AreEqual(result,(string?)_kit.GetBody()["Result"]);
+				Assert.AreEqual(result==CardOutcome.Unknown ? 2 : 1,_listMessages.Count);
+			}
+			Assert.AreEqual(0,_kit.GetPayments().Count);
+		}
+		#endregion X-Web
+
+		#region Saved cards
+		private static B.CreditCard MakeCard(Action<B.CreditCard>? action=null) {
+			B.CreditCard creditCard=new B.CreditCard { CreditCardNum=CARD,PatNum=5,ClinicNum=3,CCNumberMasked="XXXXXXXXXXXX1111",CCExpiration=new DateTime(2029,5,1),Address="1 Example St",Zip="00000",
+				Note="",ChargeAmt=25,DateStart=new DateTime(2026,12,1),PayPlanNum=0,ChargeFrequency="0|1,15",Procedures="D0120,D1110",CardHolderName="",IsRecurringActive=true,PayConnectToken=TOKEN };
+			action?.Invoke(creditCard);
+			return creditCard;
+		}
+
+		[TestMethod]
+		public void ANewCard_AndACopy_AreOneRequest_WithoutAToken() {
+			B.CreditCard creditCard=MakeCard(x => { x.CreditCardNum=0; x.CCNumberMasked="4111111111111111"; x.ChargeFrequency="1|2|1"; });
+			CreditCardSaves.Create(creditCard,null,new[] { CreditCardSaves.CodeStopBeforeStart },_kit.Yes);
+			AssertJson("{'CCNumberMasked':'XXXXXXXXXXXX1111','CCExpiration':'2029-05-01','CardHolderName':'','Address':'1 Example St','Zip':'00000','Note':'','PaymentType':null,'ChargeAmt':25,"
+				+"'DateStart':'2026-12-01','DateStop':null,'PayPlanNum':null,'ChargeFrequency':{'WeekDay':{'Frequency':'First','Day':'Monday'}},'Procedures':['D0120','D1110'],'ExcludeProcSync':false,"
+				+"'CanChargeWhenNoBal':false,'IsRecurringActive':true,'PatNum':5,'ClinicNum':3,'Answers':{'stop_before_start':'Yes'}}",_kit.GetBody());
+			Assert.AreNotEqual(0,creditCard.CreditCardNum);
+			_kit.AssertRequests("POST /creditcards");
+			CreditCardSaves.Create(MakeCard(),MakeCard(),Array.Empty<string>(),_kit.Yes);
+			Assert.AreEqual(CARD,(long)_kit.GetBody()["CopyOfCreditCardNum"]!);
+			Assert.IsFalse(_kit.GetBody().ToJsonString().Contains(TOKEN));
+		}
+
+		[TestMethod]
+		public void AChangedCard_SendsWhatChanged_WithTheETag() {
+			_kit.StoreCard(MakeCard());
+			CreditCardSaves.Update(MakeCard(x => { x.ChargeAmt=30; x.ChargeFrequency="0|1"; x.PayConnectToken=""; }),MakeCard(),Array.Empty<string>(),_kit.Yes);
+			AssertJson("{'ChargeAmt':30,'ChargeFrequency':{'DaysOfMonth':[1]}}",_kit.GetBody());
+			_kit.AssertRequests("GET /creditcards/41","PUT /creditcards/41");
+			CreditCardSaves.Update(MakeCard(),MakeCard(),Array.Empty<string>(),_kit.Yes);
+			_kit.AssertRequests();
+			//someone else changed what this window changes too
+			ApiException exception=Assert.ThrowsExactly<ApiPreconditionFailedException>(() => CreditCardSaves.Update(MakeCard(x => x.ChargeAmt=40),MakeCard(),Array.Empty<string>(),_kit.Yes));
+			StringAssert.Contains(LedgerCalls.GetUserText(exception),"credit card");
+			_kit.AssertRequests("GET /creditcards/41");
+			//and something that this one leaves alone
+			CreditCardSaves.Update(MakeCard(x => x.Zip="00001"),MakeCard(),Array.Empty<string>(),_kit.Yes);
+			AssertJson("{'Zip':'00001'}",_kit.GetBody());
+		}
+
+		[TestMethod]
+		public void Delete_Move_Order_AndTheDefaultProcedures() {
+			_kit.StoreCard(MakeCard());
+			CreditCardSaves.SetOrder(this,5,new List<B.CreditCard> { MakeCard(x => x.CreditCardNum=42),MakeCard() });
+			AssertJson("{'PatNum':5,'CreditCardNums':[42,41]}",_kit.GetBody());
+			CreditCardSaves.Move(MakeCard(),6);
+			AssertJson("{'PatNum':6}",_kit.GetBody());
+			B.CreditCards.SyncDefaultProcs(new List<string> { "D0120" });
+			AssertJson("{'ProcCodes':['D0120']}",_kit.GetBody());
+			CreditCardSaves.Delete(MakeCard(),xWebResponseNum:8);
+			_kit.AssertRequests("POST /creditcards/Order","GET /creditcards/41","POST /creditcards/41/Move","POST /creditcards/DefaultProcedures","GET /creditcards/41",
+				"DELETE /creditcards/41?XWebResponseNum=8");
+			Assert.IsFalse(_kit.IsStored("creditcards",CARD));
+		}
+
+		///<summary>What the direct code did beside a card's save stops instead of writing.</summary>
+		[TestMethod]
+		public void DirectWriters_Stop() {
+			AssertStops("CreditCards.Insert",() => B.CreditCards.Insert(MakeCard()));
+			AssertStops("CreditCards.Update",() => B.CreditCards.Update(MakeCard()));
+			AssertStops("CreditCards.Delete",() => B.CreditCards.Delete(CARD));
+			AssertStops("CreditCards.RemoveRecurringCharges",() => B.CreditCards.RemoveRecurringCharges(12));
+			AssertStops("XChargeTransactions.Insert",() => B.XChargeTransactions.Insert(new B.XChargeTransaction()));
+			AssertStops("XChargeTransactions.Delete",() => B.XChargeTransactions.Delete(1));
+			_kit.AssertRequests();
+		}
+		#endregion Saved cards
+
+		#region Terminals and X-Charge's report
+		[TestMethod]
+		public void Terminals_AreRowsOfTheApi() {
+			B.PayTerminal payTerminal=new B.PayTerminal { Name="Front desk",ClinicNum=3,TerminalID="T-1" };
+			B.PayTerminals.Insert(payTerminal);
+			Assert.AreEqual("T-1",(string?)_kit.GetStored("payterminals",payTerminal.PayTerminalNum)["TerminalID"]);
+			payTerminal.Name="Back office";
+			B.PayTerminals.Update(payTerminal);
+			Assert.AreEqual("Back office",(string?)_kit.GetStored("payterminals",payTerminal.PayTerminalNum)["Name"]);
+			B.PayTerminals.Delete(payTerminal.PayTerminalNum);
+			Assert.IsFalse(_kit.IsStored("payterminals",payTerminal.PayTerminalNum));
+		}
+
+		[TestMethod]
+		public void TheReportOfXCharge_IsOneRequest_WithMaskedNumbers() {
+			CreditCardSaves.ImportXChargeTransactions(new List<B.XChargeTransaction> {
+				new B.XChargeTransaction { TransType="CCPurchase",Amount=50,PatNum=5,Result="AP",ResultCode="000",CreditCardNum="4111111111111111",BatchNum="12",ItemNum="3",
+					TransactionDateTime=new DateTime(2026,12,1,9,30,15) },new B.XChargeTransaction { TransType="CCReturn",Amount=-5,Result="AP",BatchNum="12",ItemNum="4",TransactionDateTime=new DateTime(2026,12,1,9,31,0) } });
+			JsonArray jsonArray=_kit.GetBody()["Rows"]!.AsArray();
+			Assert.AreEqual(2,jsonArray.Count);
+			Assert.AreEqual("XXXXXXXXXXXX1111",(string?)jsonArray[0]!["CreditCardNum"]);
+			StringAssert.StartsWith((string?)jsonArray[0]!["TransactionDateTime"],"2026-12-01T09:30:15");
+			_kit.AssertRequests("POST /xchargetransactions/Import");
+		}
+		#endregion Terminals and X-Charge's report
+
+		#region The list, and CareCredit
+		[TestMethod]
+		public void TheList_AndASettledTransaction() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardTransactionCalls.TryRecord(cardRun,new CardOutcome(CardOutcome.Unknown),out _);
+			_kit.TakeRequests();
+			Assert.AreEqual(0,CardTransactionCalls.List(5,"InDoubt",dateFrom:new DateTime(2026,12,1)).Count);
+			CardTransactionCalls.Settle(new object(),cardRun.CardTransactionNum,CardTransactionCalls.SettleCharged,"R-1001",50,0,_kit.Yes);
+			AssertJson("{'Action':'Charged','TransactionID':'R-1001','Amount':50}",_kit.GetBody());
+			_kit.AssertRequests("GET /cardtransactions?PatNum=5&State=InDoubt&DateFrom=2026-12-01","POST /cardtransactions/"+cardRun.CardTransactionNum+"/Settle");
+			Assert.AreEqual(1,_kit.GetPayments().Count);
+		}
+
+		[TestMethod]
+		public void CareCreditsPage_TakesThePaymentAsADraft() {
+			_kit.Api.Serve(ApiOperations.OpenCareCreditPage,call => new JsonObject { ["CareCreditWebResponseNum"]=5,["CardTransactionNum"]=6,["PageUrl"]="https://carecredit.example.com/page" });
+			SystemCareCreditPage systemCareCreditPage=CardTransactionCalls.OpenCareCreditPage(MakeStart().Payment!,new SystemCareCreditPageRequest { LandingPage="PR",ServiceType="C",PatNum=5,ClinicNum=3,
+				PurchaseAmount=50 },_kit.Yes);
+			Assert.AreEqual(5,systemCareCreditPage.CareCreditWebResponseNum);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual(50m,(decimal)body["Payment"]!["Splits"]![0]!["SplitAmt"]!);
+			Assert.IsNull(body["PayNum"]);
+			Assert.AreEqual(0,_kit.GetPayments().Count,"Nothing is on the account before the purchase is made.");
+		}
+		#endregion The list, and CareCredit
+	}
+}

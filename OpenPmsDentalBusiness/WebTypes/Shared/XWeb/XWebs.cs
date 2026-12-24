@@ -59,7 +59,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 		///<summary>Copies the Decline Minimizer's card information from a payment's answer onto creditCard, and returns true if anything changed.
 		///Only a real value is copied: an answer with no expiry, or one that can't be read, leaves the card's expiry as it is, and a blank masked
 		///number leaves the card's (owner, 2026-12-13, CARD-DESK B4).</summary>
-		internal static bool ApplyDeclineMinimizer(CreditCard creditCard,XWebResponse response) {
+		public static bool ApplyDeclineMinimizer(CreditCard creditCard,XWebResponse response) {
 			bool isChanged=false;
 			if(XWebResponse.TryConvertExpDate(response.ExpDate,out DateTime dateExpiration) && creditCard.CCExpiration!=dateExpiration) {
 				creditCard.CCExpiration=dateExpiration;
@@ -485,6 +485,9 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 				//Verify result and set response.PayNote.
 				base.PostProcessOutput(response);
 				response.Alias=_cc.XChargeToken;
+				if(Api.Ledger.LedgerCalls.IsOn()) {
+					return;//MA-ROUTE-LEDGER: CardRunL sends the result, with the card where X-Web renewed it
+				}
 				if(InsertPaymentOnApproval) { //Insert Payment, PaySplit, and set FK.					
 					response.PaymentNum=OpenPmsDentalBusiness.Payments.InsertFromXWeb(
 						_patNum,_provNum,_clinicNum,
@@ -542,6 +545,9 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 			protected override void PostProcessOutput(XWebResponse response) {
 				//Verify result and set response.PayNote.
 				base.PostProcessOutput(response);
+				if(Api.Ledger.LedgerCalls.IsOn()) {
+					return;//MA-ROUTE-LEDGER: CardRunL sends the result
+				}
 				//Insert Payment, PaySplit, and set FK.
 				response.PaymentNum=OpenPmsDentalBusiness.Payments.InsertFromXWeb(
 					_patNum,_provNum,_clinicNum,
@@ -599,7 +605,9 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 				base.PostProcessOutput(response);
 				response.Alias="";//the token of a card that is gone (owner, 2026-12-23: "Yes, remove"); older rows: fork step 2026122310
 				response.PayNote="Deleted CreditCard: "+_cc.CreditCardNum.ToString();//not the card itself: it holds the token
-				CreditCards.DeleteAndRefresh(_cc,_logSource);
+				if(!Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the window deletes the card through the API, once X-Web has forgotten it
+					CreditCards.DeleteAndRefresh(_cc,_logSource);
+				}
 			}
 		}
 		#endregion

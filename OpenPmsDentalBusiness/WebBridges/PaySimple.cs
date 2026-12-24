@@ -440,7 +440,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				cc.PaySimpleToken=apiResponse.PaySimpleToken;
 				//If the user doesn't want Open Dental to store their account id, we will let them continue entering their CC info.
-				if(!isOneTimePayment && cc.CreditCardNum>0) {
+				if(!isOneTimePayment && cc.CreditCardNum>0 && !Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with the area on it goes with the transaction's result
 					CreditCards.Update(cc);
 				}
 			}

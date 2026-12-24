@@ -302,6 +302,12 @@ namespace OpenPmsDental{
 			return Security.IsAuthorized(IsNew || IsFinalizePayment ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit,dateCheck);
 		}
 
+		///<summary>MA-ROUTE-LEDGER: who pays by card, and for which day.</summary>
+		private void SetInsurersCard(FormPayment formPayment) {
+			formPayment.CarrierNameOfCard=textCarrierName.Text;
+			formPayment.DatePayOfCard=PIn.Date(textDate.Text);
+		}
+
 		///<summary>The contents of this event mimic FormPayment.panelXcharge_MouseClick().</summary>
 		private void panelXcharge_MouseClick(object sender,MouseEventArgs e) {
 			if(e.Button != MouseButtons.Left) {
@@ -318,6 +324,7 @@ namespace OpenPmsDental{
 			Payment payment=new Payment();
 			payment.ClinicNum=GetClinicNumSelected();
 			FormPayment formPayment=new FormPayment(new Patient(),new Family(),payment,false);
+			SetInsurersCard(formPayment);
 			string tranDetail=null;
 			try {
 				tranDetail=formPayment.MakeXChargeTransaction(PIn.Double(textAmount.Text));
@@ -349,6 +356,7 @@ namespace OpenPmsDental{
 			Patient patient=new Patient();
 			Family family=new Family();
 			using FormPayment formPayment=new FormPayment(patient,family,payment,doPreferCurrentPat:false);
+			SetInsurersCard(formPayment);
 			string tranDetail=formPayment.MakePayConnectTransaction(PIn.Double(textAmount.Text));
 			if(tranDetail!=null) {
 				if(textNote.Text!="") {
@@ -375,6 +383,7 @@ namespace OpenPmsDental{
 			Patient patient=new Patient();
 			Family family=new Family();
 			using FormPayment formPayment=new FormPayment(patient,family,payment,doPreferCurrentPat:false);
+			SetInsurersCard(formPayment);
 			string tranDetail=formPayment.MakePaySimpleTransaction(PIn.Double(textAmount.Text),textCarrierName.Text);
 			if(tranDetail!=null) {
 				if(textNote.Text!="") {
@@ -401,6 +410,7 @@ namespace OpenPmsDental{
 			Patient patient=new Patient();
 			Family family=new Family();
 			using FormPayment formPayment=new FormPayment(patient,family,payment,doPreferCurrentPat:false);
+			SetInsurersCard(formPayment);
 			string tranDetail=null;
 			try {
 				tranDetail=formPayment.MakeEdgeExpressTransaction(PIn.Double(textAmount.Text),payment.ClinicNum);

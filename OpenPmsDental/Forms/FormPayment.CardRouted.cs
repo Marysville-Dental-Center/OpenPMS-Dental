@@ -1,0 +1,399 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.2): the card transactions of Edit Payment through the OpenPMS API. Each processor's request is started (StartCard) just before it is sent and ends
+// (EndCard) with what came of it: the API then writes the payment with its splits, the void, the saved card and the log. The program talks to the card companies as before. An approval that the API
+// does not have yet stays with this window and on this computer; Save and the next card try to record it again, and nothing is written beside the API.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
+
+namespace OpenPmsDental {
+	public partial class FormPayment {
+		///<summary>Set by the insurance payment's window: who pays by card, and the insurance payment's day.</summary>
+		public string CarrierNameOfCard="";
+		public DateTime DatePayOfCard=DateTime.Today;
+
+		///<summary>The transaction that was started and has no result yet, null for none.</summary>
+		private CardRun? _cardRun;
+		///<summary>An approved one that the API does not have yet.</summary>
+		private CardRun? _cardRunUnrecorded;
+		///<summary>_cardRunUnrecorded is not this payment's: another payment's, which it makes, or a void.</summary>
+		private bool _isUnrecordedOther;
+		///<summary>The last approved one of this payment, for its void.</summary>
+		private CardRun? _cardRunApproved;
+		///<summary>The one that the first save after it follows: nothing about that day or its accounting refuses that save.</summary>
+		private long _cardTransactionNumToSave;
+		///<summary>The payment that a recorded transaction made, while it could not be read.</summary>
+		private long _payNumToRead;
+		///<summary>An approval that someone has to check first: this window must not make a payment of it.</summary>
+		private bool _isCardToSettle;
+		///<summary>A card to save with the transaction's result: a new one, or one whose token, number or expiration was renewed.</summary>
+		private CreditCard? _creditCardToSave;
+		private bool _isInsurersCard;
+		private bool _isVoidingOnClose;
+
+		///<summary>An insurer's card has no payment here: the insurance payment's window saves it.</summary>
+		private bool IsInsurersCard() {
+			return LedgerCalls.IsOn() ? _isInsurersCard : _payment.PayNum==0;
+		}
+
+		#region Start
+		///<summary>Just before the card company is asked. False: don't ask it; the user was told why. Always true with the area off. amount: positive. creditCard: the saved card that is charged.</summary>
+		private bool StartCard(string kind,CreditCardSource creditCardSource,decimal amount,string terminalID="",CreditCard? creditCard=null) {
+			if(!LedgerCalls.IsOn()) {
+				return true;
+			}
+			EndCardUnknown(isShown:true);//one that nothing ended: a mistake of the program, but the card may have been charged
+			if(!RecordUnrecorded()) {
+				return false;
+			}
+			amount=Math.Abs(amount);
+			CardStart cardStart=new CardStart(kind,creditCardSource,_payment.ClinicNum,amount) { TerminalID=terminalID,CreditCardNum=creditCard?.CreditCardNum??0 };
+			if(IsInsurersCard()) {
+				cardStart.ClaimPaymentCarrier=CarrierNameOfCard;
+				cardStart.PayDate=DatePayOfCard;
+			}
+			else {
+				cardStart.PatNum=_payment.PatNum;
+				if(kind==CardKinds.Void) {
+					if(!SetOriginal(cardStart)) {
+						return false;
+					}
+				}
+				else {
+					cardStart.Payment=MakeCardDraft(kind,creditCardSource,amount);
+					if(kind==CardKinds.Refund && PayNumRefunded!=0 && _approvedPaymentState==null) {//Add Refund, given back to the card
+						cardStart.OriginalPayNum=PayNumRefunded;
+					}
+				}
+			}
+			_creditCardToSave=null;
+			_cardRun=CardRunL.Start(this,cardStart);
+			return _cardRun!=null;
+		}
+
+		///<summary>What a void undoes: the transaction of this window, or the one the stored payment has. What was typed since the charge is saved first, because the void gives back what is stored.
+		///</summary>
+		private bool SetOriginal(CardStart cardStart) {
+			if(_payment.PayNum==0 && _cardRunApproved==null) {
+				MsgBox.Show(this,"Open the payment that the card was charged on, and void it there. A void typed as a new payment is not recorded.");
+				return false;
+			}
+			if(_payment.PayNum!=0 && IsNew && !_isVoidingOnClose && !SavePaymentToDb()) {
+				return false;
+			}
+			if(_cardRunApproved!=null) {
+				cardStart.OriginalTransactionNum=_cardRunApproved.CardTransactionNum;
+				return true;
+			}
+			cardStart.OriginalPayNum=_payment.PayNum;
+			return LedgerL.TrySave(this,() => cardStart.OriginalTransactionNum=CardTransactionCalls.GetNumToVoid(_payment.PayNum));
+		}
+
+		///<summary>The payment as an approval is to write it: this window's, or, when that one has an approved charge already, another one of today.</summary>
+		private PaymentToSave MakeCardDraft(string kind,CreditCardSource creditCardSource,decimal amount) {
+			bool isOwn=_approvedPaymentState!=null;
+			DateTime datePay=PIn.Date(textDate.Text);
+			long payType=GetPayTypeForRun(creditCardSource);
+			Payment payment=new Payment { PatNum=_payment.PatNum,ClinicNum=_payment.ClinicNum,PayAmt=(double)(kind==CardKinds.Refund ? -amount : amount),PayType=payType,
+				PayDate=isOwn || datePay.Year<1880 ? DateTime.Today : datePay };
+			List<PaySplit> listPaySplits=_listPaySplits.FindAll(x => !CompareDouble.IsZero(x.SplitAmt));
+			if(listPaySplits.Count==0) {
+				listPaySplits.Add(MakeOneSplit());
+			}
+			listPaySplits=Payments.GetSplitsForAmount(listPaySplits,payment.PayAmt);
+			if(isOwn) {
+				listPaySplits.ForEach(x => x.SplitNum=0);
+			}
+			return new PaymentToSave(payment,isOwn ? null : _paymentStored,listPaySplits,_listPaySplitsStored) {
+				FuncIsEditAnyway=x => _hashSetEditAnyway.Contains(new PaySplitHelper(x)),
+				AccountNumDeposit=isOwn ? GetAccountNumOfAutoPay(payType) : GetAccountNumForPayType(payType),
+				IsFromCollections=IsFromCollections
+			};
+		}
+
+		///<summary>X-Charge's transaction types, by their place in its window.</summary>
+		private static string GetXChargeKind(int tranType) {
+			switch(tranType) {
+				case 1:
+				case 3:
+					return CardKinds.Refund;
+				case 2:
+					return CardKinds.DebitSale;
+				case 4:
+					return CardKinds.Force;
+				case 5:
+					return CardKinds.Authorize;
+				case 7:
+					return CardKinds.Void;
+				default:
+					return CardKinds.Sale;
+			}
+		}
+
+		private static string GetEdgeExpressKind(EdgeExpressTransType edgeExpressTransType) {
+			switch(edgeExpressTransType) {
+				case EdgeExpressTransType.CreditReturn:
+				case EdgeExpressTransType.DebitReturn:
+					return CardKinds.Refund;
+				case EdgeExpressTransType.DebitSale:
+					return CardKinds.DebitSale;
+				case EdgeExpressTransType.CreditVoid:
+					return CardKinds.Void;
+				case EdgeExpressTransType.CreditAuth:
+					return CardKinds.Authorize;
+				case EdgeExpressTransType.CreditOnlineCapture:
+					return CardKinds.Force;
+				default:
+					return CardKinds.Sale;
+			}
+		}
+		#endregion Start
+
+		#region End
+		///<summary>Records what came of the transaction that was started; nothing when there is none, or with the area off. False when the API does not have it yet.</summary>
+		private bool EndCard(CardOutcome cardOutcome,bool isOther=false) {
+			CardRun? cardRun=_cardRun;
+			if(cardRun==null) {
+				return true;
+			}
+			_cardRun=null;
+			if(CardRunL.Record(this,cardRun,cardOutcome)) {
+				return true;
+			}
+			if(cardOutcome.Result==CardOutcome.Approved) {
+				_cardRunUnrecorded=cardRun;
+				_isUnrecordedOther=isOther;
+			}
+			return false;
+		}
+
+		private void EndCard(string result) {
+			EndCard(new CardOutcome(result));
+		}
+
+		///<summary>A transaction that was sent and that nothing has ended.</summary>
+		private void EndCardUnknown(bool isShown) {
+			CardRun? cardRun=_cardRun;
+			_cardRun=null;
+			if(cardRun!=null) {
+				CardRunL.RecordUnknown(this,cardRun,isShown);
+			}
+		}
+
+		///<summary>The processor's number, from its answer.</summary>
+		private string GetTransactionID(string answer) {
+			if(_payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal && !string.IsNullOrEmpty(_payment.ExternalId)) {
+				return _payment.ExternalId;
+			}
+			CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(answer,Lan.g("PaySimple","PaySimple Transaction Number"));
+			return new[] { cardTransaction.RefNum,cardTransaction.TransactionId,cardTransaction.PaySimplePaymentId }.FirstOrDefault(x => x!="")??"";
+		}
+
+		private CardOutcome MakeApproved(string answer,double amount,string note,string receipt) {
+			bool hasSurcharge=_payment.PaymentSource==CreditCardSource.PayConnect && PayConnect2.GetIntegrationType(_payment.ClinicNum)==1;
+			return new CardOutcome(CardOutcome.Approved) {
+				TransactionID=GetTransactionID(answer),Amount=(decimal)Math.Abs(amount),PayNote=note,Receipt=receipt,MerchantFee=hasSurcharge ? (decimal)Math.Abs(_payment.MerchantFee) : 0,
+				PaymentStatus=_payment.PaymentSource==CreditCardSource.PaySimpleACH ? PaymentStatus.PaySimpleAchPosted : PaymentStatus.None,
+				XWebResponseNum=_payment.PaymentSource==CreditCardSource.EdgeExpressCNP && _xWebResponse!=null ? _xWebResponse.XWebResponseNum : 0,CardToSave=_creditCardToSave
+			};
+		}
+
+		///<summary>RecordCardCharge with the area on: the API writes the payment, or, when this window's has an approved charge already, another one.</summary>
+		private void RecordCardRouted() {
+			if(_cardRun==null) {
+				return;
+			}
+			if(IsInsurersCard()) {
+				EndCard(MakeApproved(_cardAnswer,(double)(_cardRun.Start.Amount??0),"",""));
+				return;
+			}
+			ApprovedPaymentState? state=_approvedPaymentState;
+			string note=textNote.Text;
+			if(state!=null) {
+				state.Result=CardRunResult.OwnPayment;
+				note=(note.StartsWith(state.Note,StringComparison.Ordinal) ? note.Substring(state.Note.Length) : note).Trim();
+			}
+			CardRun cardRun=_cardRun;
+			if(EndCard(MakeApproved(_cardAnswer,PIn.Double(textAmount.Text),note,_payment.Receipt??""),isOther:state!=null)) {
+				TakeRecorded(cardRun,state);
+			}
+		}
+
+		///<summary>An insurer's card charged or voided: the text goes into the insurance payment's note.</summary>
+		private void RecordInsurersCard(string answer) {
+			if(_cardRun!=null) {
+				EndCard(MakeApproved(answer,(double)(_cardRun.Start.Amount??0),"",""));
+			}
+		}
+
+		///<summary>An authorization moves no money and makes no payment: the first save takes its number.</summary>
+		private void RecordAuthorization(string answer) {
+			CardRun? cardRun=_cardRun;
+			if(cardRun==null) {
+				return;
+			}
+			if(!EndCard(MakeApproved(answer,PIn.Double(textAmount.Text),"",_payment.Receipt??""),isOther:_approvedPaymentState!=null)) {
+				return;
+			}
+			if(_approvedPaymentState==null) {
+				_cardRunApproved=cardRun;
+				_cardTransactionNumToSave=cardRun.CardTransactionNum;
+			}
+		}
+
+		///<summary>InsertVoidPayment with the area on. Returns the void for the messages; the API has written it, its splits and its accounting transaction.</summary>
+		private Payment RecordVoidRouted(Payment payment,string receipt,string payNote,double payAmt) {
+			double amount=Math.Abs(payAmt!=0 ? payAmt : payment.PayAmt);
+			CardOutcome cardOutcome=MakeApproved(payNote,amount,payNote,receipt);
+			cardOutcome.MerchantFee=0;//the original's goes back with it
+			cardOutcome.PaymentStatus=PaymentStatus.None;
+			CardRun? cardRun=_cardRun;
+			EndCard(cardOutcome,isOther:true);
+			return new Payment { PayNum=cardRun?.Recorded?.PayNum??0,PatNum=payment.PatNum,ClinicNum=payment.ClinicNum,PayDate=DateTime.Today,PayAmt=payment.PayAmt<0 ? amount : -amount };
+		}
+
+		///<summary>The payment that the API made of an approval becomes this window's, as it is stored. state: not null when it is another payment than the one in this window.</summary>
+		private void TakeRecorded(CardRun cardRun,ApprovedPaymentState? state) {
+			long payNum=cardRun.Recorded?.PayNum??0;
+			if(payNum==0) {
+				_isCardToSettle=state==null;
+				return;
+			}
+			if(state!=null) {
+				LedgerL.TrySave(this,() => state.PaymentOwn=PaymentSaves.Read(payNum).paymentStored.PaymentCur);
+				return;
+			}
+			_cardRunApproved=cardRun;
+			_cardTransactionNumToSave=cardRun.CardTransactionNum;
+			_payment.PayNum=payNum;
+			_payNumToRead=payNum;
+			ReadRecorded();
+		}
+
+		private bool ReadRecorded() {
+			if(_payNumToRead==0) {
+				return true;
+			}
+			PaymentStored? paymentStored=null;
+			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Read(_payNumToRead).paymentStored) || paymentStored==null) {
+				return false;
+			}
+			_payNumToRead=0;
+			TakeStored(paymentStored);
+			_payment.PayDate=paymentStored.PaymentCur.PayDate;
+			_payment.PayType=paymentStored.PaymentCur.PayType;
+			_payment.IsSplit=paymentStored.PaymentCur.IsSplit;
+			_payment.PaymentSource=paymentStored.PaymentCur.PaymentSource;
+			_payment.ProcessStatus=paymentStored.PaymentCur.ProcessStatus;
+			_payment.IsCcCompleted=paymentStored.PaymentCur.IsCcCompleted;
+			_datePayRecorded=_payment.PayDate;
+			textAmount.Text=paymentStored.PaymentCur.PayAmt.ToStringNetFx("F");
+			_loadData.ListSplits.Clear();//the window's splits from before, which had no payment yet: the stored ones take their place
+			Reinitialize();
+			textSplitTotal.Text=_listPaySplits.Sum(x => x.SplitAmt).ToStringNetFx("f");
+			return true;
+		}
+
+		///<summary>Before a save and before another card: an approval that the API does not have yet is sent again. False while it does not have it, or while someone has to check it.</summary>
+		private bool RecordUnrecorded() {
+			if(_isCardToSettle) {
+				MsgBox.Show(this,"Someone has to check this payment's card transaction first; an alert says so. Close this window: nothing is lost.");
+				return false;
+			}
+			CardRun? cardRun=_cardRunUnrecorded;
+			if(cardRun!=null) {
+				if(!CardRunL.RecordAgain(this,cardRun)) {
+					return false;
+				}
+				_cardRunUnrecorded=null;
+				if(cardRun.Start.Kind==CardKinds.Authorize && !_isUnrecordedOther) {
+					_cardRunApproved=cardRun;
+					_cardTransactionNumToSave=cardRun.CardTransactionNum;
+				}
+				else if(!_isUnrecordedOther) {
+					TakeRecorded(cardRun,null);
+				}
+				if(_isCardToSettle) {
+					return false;
+				}
+			}
+			return ReadRecorded();
+		}
+		#endregion End
+
+		#region Closing the window
+		///<summary>Closing with an approval that the API does not have, or that someone has to check: there is nothing here to void. True when the window may close, null for any other payment.</summary>
+		private bool? IsCloseAllowedUnrecorded() {
+			EndCardUnknown(isShown:true);
+			if(_isCardToSettle) {
+				return true;
+			}
+			if(_cardRunUnrecorded==null && _payNumToRead==0) {
+				return null;
+			}
+			CardRun? cardRun=_cardRunUnrecorded;
+			if(RecordUnrecorded()) {
+				return null;
+			}
+			if(cardRun==null) {//recorded, and not read
+				return true;
+			}
+			return MessageBox.Show(this,CardRunL.GetNotRecordedText(cardRun)+"\r\n\r\n"+Lan.g(this,"This computer keeps it and sends it as soon as the OpenPMS API can be reached. The note you typed is "
+				+"not kept. Close this window?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+		}
+
+		///<summary>Before the void of a closing window: what was typed since the charge is saved, as before; an authorization has no payment to save.</summary>
+		private bool SaveBeforeVoidOnClose() {
+			_isVoidingOnClose=true;
+			_listAnswered.Clear();
+			return _paymentStored==null || SaveRouted(-1);
+		}
+		#endregion Closing the window
+
+		#region X-Web
+		///<summary>The refund of this payment through X-Web: today, with the payment's splits turned round.</summary>
+		private CardStart MakeXWebReturn(decimal amount,CreditCard creditCard) {
+			return new CardStart(CardKinds.Refund,CreditCardSource.XWeb,_payment.ClinicNum,amount) { PatNum=_payment.PatNum,OriginalPayNum=_payment.PayNum,CreditCardNum=creditCard.CreditCardNum };
+		}
+
+		private bool VoidXWebRouted(string payNote) {
+			bool isRefund=_xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction || _xWebResponse.XTransactionType==XWebTransactionType.DebitReturnTransaction;
+			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,_payment.ClinicNum,(decimal)Math.Abs(_xWebResponse.Amount)) { PatNum=_payment.PatNum,
+				OriginalPayNum=_xWebResponse.PaymentNum };
+			return LedgerL.TrySave(this,() => cardStart.OriginalTransactionNum=CardTransactionCalls.GetNumToVoid(_xWebResponse.PaymentNum))
+				&& CardRunL.RunXWeb(this,cardStart,() => XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum),isPositive:isRefund)!=null;
+		}
+		#endregion X-Web
+
+		#region CareCredit
+		///<summary>CareCredit with the area on: the purchase page is opened with the payment as a draft. The API writes the payment when CareCredit has the purchase, also when the patient finishes it days
+		///later. Closes the window when the payment is there or may still come.</summary>
+		private void RunCareCreditRouted(long provNum,double payAmt) {
+			PaymentToSave paymentToSave=MakeCardDraft(CardKinds.Sale,CreditCardSource.CareCredit,(decimal)payAmt);
+			paymentToSave.PaymentCur.PayType=listPayType.SelectedIndex<0 ? 0 : _listDefsPaymentType[listPayType.SelectedIndex].DefNum;
+			paymentToSave.AccountNumDeposit=GetAccountNumForPayType(paymentToSave.PaymentCur.PayType);
+			SystemCareCreditPage? systemCareCreditPage=CareCreditL.GetPurchasePageForDraft(this,_patient,provNum,_payment.ClinicNum,payAmt,paymentToSave);
+			if(systemCareCreditPage==null) {
+				return;//told already
+			}
+			using FormCareCreditWeb formCareCreditWeb=new FormCareCreditWeb(systemCareCreditPage.PageUrl,_patient,systemCareCreditPage.CareCreditWebResponseNum);
+			formCareCreditWeb.ShowDialog();
+			SystemCareCreditResponse? systemCareCreditResponse=CareCreditL.Pullback(systemCareCreditPage.CareCreditWebResponseNum,isApplyingResults:true);
+			if(systemCareCreditResponse?.ProcessingStatus==nameof(CareCreditWebStatus.Completed)) {
+				DialogResult=DialogResult.OK;//the payment is on the account
+				return;
+			}
+			MsgBox.Show(this,"CareCredit has not finished this purchase. If the patient finishes it later, the payment is put on the account by itself: do not enter it by hand.");
+			DialogResult=DialogResult.Cancel;
+		}
+		#endregion CareCredit
+	}
+}

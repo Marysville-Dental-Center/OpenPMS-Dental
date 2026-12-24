@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 
@@ -44,6 +45,16 @@ namespace OpenPmsDental {
 		///<summary>Runs a card transaction from this window. When the payment has an approved charge already, that payment is shown afterwards as it was charged, whatever became of the new
 		///transaction. prepaidAmt: an insurer's card, which has no payment here.</summary>
 		private string? RunCardTransaction(double prepaidAmt,Func<string?> funcRun) {
+			_isInsurersCard=prepaidAmt!=0;
+			try {
+				return RunOneCardTransaction(prepaidAmt,funcRun);
+			}
+			finally {
+				EndCardUnknown(isShown:true);//MA-ROUTE-LEDGER: nothing is left when the run came to an end of its own
+			}
+		}
+
+		private string? RunOneCardTransaction(double prepaidAmt,Func<string?> funcRun) {
 			if(prepaidAmt!=0 || _approvedPaymentState!=null || !HasApprovedCharge()) {
 				return funcRun();
 			}
@@ -199,6 +210,9 @@ namespace OpenPmsDental {
 		///<summary>Before a void: the payment charged in this window is stored with what was typed since. When Save refuses that, it stays as it was charged, and the void is recorded all the same: the
 		///processor has made it. False when nothing was charged, so there is nothing to void.</summary>
 		private bool SaveBeforeVoid() {
+			if(LedgerCalls.IsOn()) {
+				return true;//saved before the void was sent (SetOriginal)
+			}
 			if(SavePaymentToDb()) {
 				return true;
 			}

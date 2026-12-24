@@ -15,6 +15,7 @@ namespace OpenPmsDentalBusiness{
 				xChargeTransaction.XChargeTransactionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),xChargeTransaction);
 				return xChargeTransaction.XChargeTransactionNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("XChargeTransactions.Insert");
 			return Crud.XChargeTransactionCrud.Insert(xChargeTransaction);
 		}
 
@@ -57,6 +58,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),xChargeTransactionNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("XChargeTransactions.Delete");
 			string command= "DELETE FROM xchargetransaction WHERE XChargeTransactionNum = "+POut.Long(xChargeTransactionNum);
 			Db.NonQ(command);
 		}

@@ -1,0 +1,316 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.2): a card transaction at the desk through the OpenPMS API, in three calls: Start checks everything that could refuse the payment, asks its questions
+// and gives the reference; Send comes just before the card company is asked; Record brings its answer, and an approval is then the payment, with its splits, its accounting transaction and the
+// saved card, written by the API. The program talks to the card company, as before. An approval is never lost: its result is kept on this computer until the API has it (CardResultsKept).
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.VendorDirect;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	///<summary>CardTransactionKind of the specification.</summary>
+	public static class CardKinds {
+		public const string Sale="Sale";
+		///<summary>Holds an amount: no money moves, and there is no payment until one is saved.</summary>
+		public const string Authorize="Authorize";
+		public const string Force="Force";
+		public const string DebitSale="DebitSale";
+		public const string Refund="Refund";
+		public const string Void="Void";
+		public const string SaveCard="SaveCard";
+	}
+
+	///<summary>What a card transaction is started with.</summary>
+	public sealed class CardStart {
+		public string Kind { get; }
+		public CreditCardSource Source { get; }
+		public long ClinicNum { get; }
+		///<summary>Positive, for a refund and a void too; null for SaveCard.</summary>
+		public decimal? Amount { get; }
+		///<summary>0 for an insurer's card.</summary>
+		public long PatNum { get; set; }
+		public string TerminalID { get; set; }="";
+		///<summary>The saved card that is charged, 0 for none.</summary>
+		public long CreditCardNum { get; set; }
+		///<summary>The payment as it would be saved; its splits are the ones an approval is written with. Null for a void, for a card that is only saved, and for an insurer's card.</summary>
+		public PaymentToSave? Payment { get; set; }
+		///<summary>What a void or a refund undoes: its card transaction, else the payment, 0 for none.</summary>
+		public long OriginalTransactionNum { get; set; }
+		public long OriginalPayNum { get; set; }
+		///<summary>An insurer's card: who pays, and the day of the insurance payment.</summary>
+		public string ClaimPaymentCarrier { get; set; }="";
+		public DateTime PayDate { get; set; }
+
+		public CardStart(string kind,CreditCardSource creditCardSource,long clinicNum,decimal? amount) {
+			Kind=kind;
+			Source=creditCardSource;
+			ClinicNum=clinicNum;
+			Amount=amount;
+		}
+	}
+
+	///<summary>The answer of the card company.</summary>
+	public sealed class CardOutcome {
+		public const string Approved="Approved";
+		public const string Declined="Declined";
+		///<summary>The card company was not asked.</summary>
+		public const string NotSent="NotSent";
+		///<summary>It was asked, and nobody knows what became of it.</summary>
+		public const string Unknown="Unknown";
+
+		public string Result { get; }
+		///<summary>The card company's number, for an approval.</summary>
+		public string TransactionID { get; set; }="";
+		///<summary>What was approved.</summary>
+		public decimal? Amount { get; set; }
+		public decimal MerchantFee { get; set; }
+		///<summary>The payment's note with what staff typed. Never kept on this computer.</summary>
+		public string PayNote { get; set; }="";
+		public string Receipt { get; set; }="";
+		///<summary>The xwebresponse row of X-Web or of Global Payments V1's page, 0 for none.</summary>
+		public long XWebResponseNum { get; set; }
+		public PaymentStatus PaymentStatus { get; set; }
+		///<summary>The card, when it is to be saved with the patient, or its token was renewed. Its token is in this request only.</summary>
+		public CreditCard? CardToSave { get; set; }
+
+		public CardOutcome(string result) {
+			Result=result;
+		}
+	}
+
+	///<summary>A card transaction that was started, until its answer is recorded.</summary>
+	public sealed class CardRun {
+		public CardStart Start { get; }
+		public long CardTransactionNum { get; }
+		///<summary>For the card company, as the order, invoice or reference number; never used twice.</summary>
+		public string Reference { get; }
+		///<summary>The card company's number of what a void or refund undoes, "" when it is not known.</summary>
+		public string OriginalTransactionID { get; }
+		///<summary>What came of it, once that is recorded, or is kept to be.</summary>
+		public CardOutcome? Outcome { get; internal set; }
+		///<summary>As the API has it since the answer was recorded; null while it was not.</summary>
+		public CardTransaction? Recorded { get; internal set; }
+
+		public CardRun(CardStart cardStart,long cardTransactionNum,string reference,string originalTransactionID) {
+			Start=cardStart;
+			CardTransactionNum=cardTransactionNum;
+			Reference=reference;
+			OriginalTransactionID=originalTransactionID;
+		}
+	}
+
+	public static class CardTransactionCalls {
+		public const string What="card transaction";
+		public const string CodeSameAmountToday="same_amount_today";
+		public const string AccountStateNeedsPerson="NeedsPerson";
+		private const string CodeState="card_transaction_state";
+
+		///<summary>Asks whether the card may be run, and says that it is now being sent. Throws ApiException, ApiConfirmDeclinedException for a No: the card company was not asked then, and must not be.
+		///</summary>
+		public static CardRun Start(CardStart cardStart,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=new JsonObject { ["Kind"]=cardStart.Kind,["Source"]=cardStart.Source.ToString(),["ClinicNum"]=cardStart.ClinicNum,
+				["PatNum"]=PaymentSaves.ToKey(cardStart.PatNum),["ComputerName"]=ODEnvironment.MachineName };
+			if(cardStart.Amount!=null) {
+				body["Amount"]=Math.Abs(cardStart.Amount.Value);
+			}
+			if(cardStart.TerminalID!="") {
+				body["TerminalID"]=cardStart.TerminalID;
+			}
+			if(cardStart.CreditCardNum!=0) {
+				body["CreditCardNum"]=cardStart.CreditCardNum;
+			}
+			if(cardStart.Payment!=null) {
+				body["Payment"]=PaymentSaves.ToDraft(cardStart.Payment);
+			}
+			if(cardStart.OriginalTransactionNum!=0) {
+				body["OriginalTransactionNum"]=cardStart.OriginalTransactionNum;
+			}
+			else if(cardStart.OriginalPayNum!=0) {
+				body["OriginalPayNum"]=cardStart.OriginalPayNum;
+			}
+			if(cardStart.ClaimPaymentCarrier!="") {
+				body["ClaimPaymentCarrier"]=cardStart.ClaimPaymentCarrier;
+			}
+			if(cardStart.PayDate.Year>1880) {
+				body["PayDate"]=PaymentSaves.ToDate(cardStart.PayDate);
+			}
+			if(cardStart.Payment!=null) {
+				foreach(string code in cardStart.Payment.ListAnswered) {
+					LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
+				}
+			}
+			CardTransactionStarted cardTransactionStarted=LedgerCalls.Save<CardTransactionStarted>(cardStart,ApiOperations.StartCardTransaction,body,funcAsk,isCreating:true,what:What).Value!;
+			CardRun cardRun=new CardRun(cardStart,cardTransactionStarted.CardTransaction.CardTransactionNum,cardTransactionStarted.CardTransaction.Reference,
+				cardTransactionStarted.OriginalTransactionID??"");
+			try {
+				LedgerCalls.Save<CardTransaction>(cardRun,ApiOperations.SendCardTransaction,null,null,LedgerCalls.Path("CardTransactionNum",cardRun.CardTransactionNum),what:What);
+			}
+			catch(ApiException) {
+				//The card company is not asked. The API may think it was: it is told, now or later.
+				CardResultsKept.Keep(cardRun,new CardOutcome(CardOutcome.NotSent));
+				CardResultsKept.SendAll();
+				throw;
+			}
+			return cardRun;
+		}
+
+		///<summary>Records what the card company answered. The result is kept on this computer first, without card data, and is sent until the API has it: also by the next payment window, and after a
+		///start. False when the API does not have it yet; exception is then why. cardRun.Outcome is set in every case.</summary>
+		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
+			cardRun.Outcome=cardOutcome;
+			CardResultsKept.Keep(cardRun,cardOutcome);
+			return TryRecordAgain(cardRun,out exception);
+		}
+
+		///<summary>The same result once more, after a try that did not reach the API.</summary>
+		public static bool TryRecordAgain(CardRun cardRun,out ApiException? exception) {
+			exception=null;
+			if(cardRun.Recorded!=null) {
+				return true;
+			}
+			try {
+				cardRun.Recorded=LedgerCalls.Save<CardTransaction>(cardRun,ApiOperations.RecordCardTransactionResult,ToBody(cardRun.Reference,cardRun.Outcome!),null,
+					LedgerCalls.Path("CardTransactionNum",cardRun.CardTransactionNum),what:What).Value!;
+				CardResultsKept.Forget(cardRun.CardTransactionNum);
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-LEDGER: the result of card transaction "+cardRun.CardTransactionNum+" is not recorded yet: "+ex.ToLogLine());
+				exception=ex;
+				return false;
+			}
+		}
+
+		///<summary>A result from CardResultsKept: true when the API has it, or has another end of this transaction already, which its alert names.</summary>
+		internal static bool TrySendKept(long cardTransactionNum,string reference,CardOutcome cardOutcome) {
+			try {
+				LedgerCalls.Save<CardTransaction>(new object(),ApiOperations.RecordCardTransactionResult,ToBody(reference,cardOutcome),null,LedgerCalls.Path("CardTransactionNum",cardTransactionNum),
+					what:What);
+				return true;
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeState) {
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-LEDGER: the kept result of card transaction "+cardTransactionNum+" is not recorded yet: "+ex.ToLogLine());
+				return false;
+			}
+		}
+
+		private static JsonObject ToBody(string reference,CardOutcome cardOutcome) {
+			JsonObject body=new JsonObject { ["Reference"]=reference,["Result"]=cardOutcome.Result };
+			if(cardOutcome.TransactionID!="") {
+				body["TransactionID"]=cardOutcome.TransactionID;
+			}
+			else if(cardOutcome.Result==CardOutcome.Approved) {
+				body["TransactionID"]=reference;//the card company gave no number of its own
+			}
+			if(cardOutcome.Amount!=null) {
+				body["Amount"]=Math.Abs(cardOutcome.Amount.Value);
+			}
+			if(cardOutcome.MerchantFee!=0) {
+				body["MerchantFee"]=cardOutcome.MerchantFee;
+			}
+			if(cardOutcome.PayNote!="") {
+				body["PayNote"]=cardOutcome.PayNote;
+			}
+			if(cardOutcome.Receipt!="") {
+				body["Receipt"]=cardOutcome.Receipt;
+			}
+			if(cardOutcome.XWebResponseNum!=0) {
+				body["XWebResponseNum"]=cardOutcome.XWebResponseNum;
+			}
+			if(cardOutcome.PaymentStatus!=PaymentStatus.None) {
+				body["PaymentStatus"]=cardOutcome.PaymentStatus.ToString();
+			}
+			CreditCard? creditCard=cardOutcome.CardToSave;
+			string token=creditCard==null ? "" : GetToken(creditCard);
+			if(creditCard!=null && token!="") {
+				body["SavedCard"]=new JsonObject { ["Token"]=token,["TokenExpiration"]=ToDateOrNull(creditCard.PayConnectTokenExp),
+					["MaskedNumber"]=CardNumberMask.Mask(creditCard.CCNumberMasked??""),["Expiration"]=ToDateOrNull(creditCard.CCExpiration),["Zip"]=creditCard.Zip??"",
+					["CardHolderName"]=creditCard.CardHolderName??"" };
+			}
+			return body;
+		}
+
+		private static JsonNode? ToDateOrNull(DateTime date) {
+			return date.Year<1880 ? null : PaymentSaves.ToDate(date);
+		}
+
+		private static string GetToken(CreditCard creditCard) {
+			return new[] { creditCard.XChargeToken,creditCard.PayConnectToken,creditCard.PaySimpleToken }.FirstOrDefault(x => !string.IsNullOrEmpty(x))??"";
+		}
+
+		///<summary>The card transaction that a void of this stored payment undoes, 0 when it has none: it is from before there were card transactions, or was not made by card.</summary>
+		public static long GetNumToVoid(long payNum) {
+			PaymentWhole paymentWhole=LedgerCalls.Read<PaymentWhole>(ApiOperations.GetPaymentWhole,LedgerCalls.Path("PayNum",payNum)).Value!;
+			foreach(long cardTransactionNum in paymentWhole.CardTransactionNums??new List<long>()) {
+				CardTransaction cardTransaction=LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",cardTransactionNum)).Value!;
+				if(cardTransaction.State==CardOutcome.Approved && cardTransaction.PayNum==payNum && cardTransaction.VoidedByTransactionNum==null
+					&& cardTransaction.Kind!=CardKinds.Void && cardTransaction.Kind!=CardKinds.Authorize && cardTransaction.Kind!=CardKinds.SaveCard)
+				{
+					return cardTransactionNum;
+				}
+			}
+			return 0;
+		}
+
+		#region The list
+		///<summary>Every try at the desk, newest first: the only place where a declined one is listed. A filter that is 0 or "" is left out.</summary>
+		public static List<CardTransaction> List(long patNum=0,string state="",string accountState="",DateTime dateFrom=default,DateTime dateTo=default) {
+			List<(string name,string value)> listQuery=new List<(string name,string value)>();
+			void Add(string name,string value) {
+				if(value!="") {
+					listQuery.Add((name,value));
+				}
+			}
+			Add("PatNum",patNum==0 ? "" : ProcedureCalls.ToText(patNum));
+			Add("State",state);
+			Add("AccountState",accountState);
+			Add("DateFrom",dateFrom.Year<1880 ? "" : PaymentSaves.ToDate(dateFrom).GetValue<string>());
+			Add("DateTo",dateTo.Year<1880 ? "" : PaymentSaves.ToDate(dateTo).GetValue<string>());
+			return LedgerCalls.Read<CardTransactionList>(ApiOperations.ListCardTransactions,null,listQuery.ToArray()).Value!.Items;
+		}
+
+		public const string SettleCharged="Charged";
+		public const string SettleNotCharged="NotCharged";
+		public const string SettleLink="Link";
+		public const string SettleWrite="Write";
+		public const string SettleClose="Close";
+
+		///<summary>What a person found at the card company about a transaction whose answer is not known, or decides about an approval that needs one. saved: the window's row. transactionID and
+		///amount: with Charged. payNum: the payment that is this transaction's, with Link or Charged; 0 for none.</summary>
+		public static CardTransaction Settle(object saved,long cardTransactionNum,string action,string transactionID,decimal? amount,long payNum,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=new JsonObject { ["Action"]=action };
+			if(transactionID!="") {
+				body["TransactionID"]=transactionID;
+			}
+			if(amount!=null) {
+				body["Amount"]=amount.Value;
+			}
+			if(payNum!=0) {
+				body["PayNum"]=payNum;
+			}
+			return LedgerCalls.Save<CardTransaction>(saved,ApiOperations.SettleCardTransaction,body,funcAsk,LedgerCalls.Path("CardTransactionNum",cardTransactionNum),what:What).Value!;
+		}
+		#endregion The list
+
+		#region CareCredit
+		///<summary>CareCredit's page for a purchase: the payment goes with it as a draft and is written once CareCredit says that the purchase was made, also days later. No payment is there
+		///before.</summary>
+		public static SystemCareCreditPage OpenCareCreditPage(PaymentToSave paymentToSave,SystemCareCreditPageRequest systemCareCreditPageRequest,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=ProcedureCalls.ToBody(systemCareCreditPageRequest);
+			body.Remove("PayNum");
+			body["Payment"]=PaymentSaves.ToDraft(paymentToSave);
+			foreach(string code in paymentToSave.ListAnswered) {
+				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
+			}
+			return LedgerCalls.Save<SystemCareCreditPage>(new object(),ApiOperations.OpenCareCreditPage,body,funcAsk,what:What).Value!;
+		}
+		#endregion CareCredit
+	}
+}

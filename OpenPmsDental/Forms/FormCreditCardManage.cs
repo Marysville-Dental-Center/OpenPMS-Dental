@@ -7,6 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 using System.Text.RegularExpressions;
 using OpenPmsDental.Bridges;
@@ -81,7 +82,9 @@ namespace OpenPmsDental {
 				//_listCreditCards is filled / displayed in descending order. 
 				if(creditCard.ItemOrder!=(_listCreditCards.Count-1-i)) {
 					creditCard.ItemOrder=(_listCreditCards.Count-1-i);
-					CreditCards.Update(creditCard);
+					if(!LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API keeps the order with each save, and showing the list writes nothing
+						CreditCards.Update(creditCard);
+					}
 				}
 				row=new GridRow();
 				string strCardNum=CardNumberMask.Mask(creditCard.CCNumberMasked);
@@ -265,6 +268,10 @@ namespace OpenPmsDental {
 				}
 				bool doUseRCM=MsgBox.Show("EdgeExpress",MsgBoxButtons.YesNo,"Would you like to add this card via the terminal?\r\n"
 					+"No will require the card information be typed manually.");
+				CardRun cardRun=null;
+				if(!StartSaveCard(doUseRCM ? CreditCardSource.EdgeExpressRCM : CreditCardSource.EdgeExpressCNP,ref cardRun)) {
+					return;
+				}
 				Cursor=Cursors.WaitCursor;
 				try {
 					if(doUseRCM) {
@@ -275,6 +282,7 @@ namespace OpenPmsDental {
 						}
 						creditCard=CreditCards.CreateNewOpenEdgeCard(_patient.PatNum,Clinics.ClinicNum,rcmResponse.ALIAS,rcmResponse.EXPMONTH,rcmResponse.EXPYEAR,
 							rcmResponse.ACCOUNT,CreditCardSource.EdgeExpressRCM);
+						EndSaveCard(ref cardRun,CardOutcome.Approved,creditCard);
 					}
 					//Card Not Present API
 					else {
@@ -286,6 +294,12 @@ namespace OpenPmsDental {
 							returnUrl => EdgeExpress.CNP.GetUrlForCreditCardAlias(_patient.PatNum,CreditCardSource.EdgeExpressCNP,isWebPayment:false,
 								doUseCurrentClinicNum:true,clinicNum:clinicNumSession,returnUrl:returnUrl),
 							paymentExisting:null,doCreatePayment:false);
+						if(LedgerCalls.IsOn() && xWebResponseProcessed.TransactionStatus.In(XWebTransactionStatus.EdgeExpressCompleteAliasCreated,XWebTransactionStatus.EdgeExpressCompletePaymentApproved)
+							&& !string.IsNullOrEmpty(xWebResponseProcessed.Alias))
+						{
+							CreditCard creditCardNew=CreditCards.MakeFromXWeb(xWebResponseProcessed);
+							EndSaveCard(ref cardRun,creditCardNew==null ? CardOutcome.NotSent : CardOutcome.Approved,creditCardNew,xWebResponseProcessed.XWebResponseNum);
+						}
 						string userMessage=EdgeExpress.CNP.GetUserMessage(xWebResponseProcessed);
 						if(userMessage!="") {
 							MessageBox.Show(this,userMessage);
@@ -304,6 +318,7 @@ namespace OpenPmsDental {
 					Cursor=Cursors.Default;
 					FriendlyException.Show(Lans.g(this,"There was a problem adding the credit card.  Please try again."),ex);
 				}
+				EndSaveCard(ref cardRun,CardOutcome.Declined);
 			}
 			if(hasXCharge) {
 				Program program=Programs.GetCur(ProgramName.Xcharge);
@@ -350,6 +365,10 @@ namespace OpenPmsDental {
 				processStartInfo.Arguments+="/SMALLWINDOW ";
 				processStartInfo.Arguments+="/NORESULTDIALOG ";
 				processStartInfo.Arguments+="/TOOLBAREXITBUTTON ";
+				CardRun cardRun=null;
+				if(!StartSaveCard(CreditCardSource.XServer,ref cardRun)) {
+					return;
+				}
 				Cursor=Cursors.WaitCursor;
 				Process process=new Process();
 				process.StartInfo=processStartInfo;
@@ -392,6 +411,7 @@ namespace OpenPmsDental {
 					if(insertCard && xChargeToken!="") {//Might not be necessary but we've had successful charges with no tokens returned before.
 						creditCard=CreditCards.CreateNewOpenEdgeCard(_patient.PatNum,Clinics.ClinicNum,xChargeToken,exp.Substring(0,2),exp.Substring(2,2),
 							accountMasked,CreditCardSource.XServer);//writes the Audit Trail
+						EndSaveCard(ref cardRun,CardOutcome.Approved,creditCard);
 					}
 				}
 				catch(Exception ex) {
@@ -403,6 +423,7 @@ namespace OpenPmsDental {
 						FriendlyException.Show(errMsg,ex);
 					}
 				}
+				EndSaveCard(ref cardRun,CardOutcome.Declined);
 			}
 			if(hasPayConnect) {
 				Program program=Programs.GetCur(ProgramName.PayConnect);
@@ -413,10 +434,15 @@ namespace OpenPmsDental {
 						+"PayConnect, and try again.");
 				}
 				else if(payconnectVersion==PayConnect.Version2) {
+					CardRun cardRun=null;
+					if(!StartSaveCard(CreditCardSource.PayConnect,ref cardRun)) {
+						return;
+					}
 					using FormPayConnect2iFrame formPayConnect2IFrame=new FormPayConnect2iFrame(Clinics.ClinicNum,isAddingCard:true);
 					formPayConnect2IFrame.ShowDialog();
 					PayConnect2.PayConnect2Response response=formPayConnect2IFrame.GetResponse();
 					if(response==null) {
+						EndSaveCard(ref cardRun,CardOutcome.NotSent);
 						return;
 					}
 					else if(response.ResponseType==PayConnect2.ResponseType.IFrame && !response.iFrameResponse.Response.CardToken.IsNullOrEmpty()) {
@@ -424,6 +450,7 @@ namespace OpenPmsDental {
 						//Only a token is ever stored. FormPayConnect2iFrame already refuses a card number inside track data; raw track data that still got
 						//here is refused too, never stored.
 						if(PayConnect2.IsTrackTwoData(cardData.CardToken)) {
+							EndSaveCard(ref cardRun,CardOutcome.Declined);
 							MsgBox.Show(this,"The card reader returned card data instead of a token, so the card was not saved. Key the card in instead.");
 							FillGrid();
 							return;
@@ -431,6 +458,7 @@ namespace OpenPmsDental {
 						if(!int.TryParse(cardData.ExpiryYear,out int expiryYearParsed) || !int.TryParse(cardData.ExpiryMonth,out int expiryMonthParsed)
 							|| expiryMonthParsed<1 || expiryMonthParsed>12 || expiryYearParsed<1)
 						{
+							EndSaveCard(ref cardRun,CardOutcome.Declined);
 							MsgBox.Show(this,"PayConnect did not return a valid expiration date, so the card was not saved. Try again.");
 							FillGrid();
 							return;
@@ -455,9 +483,15 @@ namespace OpenPmsDental {
 						PayConnect2.SetCardHolderNameFromVendor(newCreditCard,cardData.CardHolder,wasCardEntered:true);//25.1: keep the name on the card.
 						newCreditCard.ClinicNum=Clinics.ClinicNum;
 						newCreditCard.Procedures=PrefC.GetString(PrefName.DefaultCCProcs);
-						CreditCards.Insert(newCreditCard);
-						SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,_patient.PatNum,"Credit Card Added");
+						if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+							EndSaveCard(ref cardRun,CardOutcome.Approved,newCreditCard);
+						}
+						else {
+							CreditCards.Insert(newCreditCard);
+							SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,_patient.PatNum,"Credit Card Added");
+						}
 					}
+					EndSaveCard(ref cardRun,CardOutcome.NotSent);//the page was closed without a card
 				}
 			}
 			if(hasPaySimple && !PaySimple.HasCredentials(Clinics.ClinicNum)) {
@@ -466,7 +500,13 @@ namespace OpenPmsDental {
 			}
 			else if(hasPaySimple) {
 				using FormPaySimple formPaySimple=new FormPaySimple(Clinics.ClinicNum,_patient,(decimal)0.01,creditCard,isAddingCard:true);
+				CardRun cardRun=null;
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+					formPaySimple.FuncStartCard=(kind,amount,isAch) => StartSaveCard(isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple,ref cardRun);
+				}
 				formPaySimple.ShowDialog();
+				EndSaveCard(ref cardRun,formPaySimple.CreditCardToSave!=null ? CardOutcome.Approved : formPaySimple.WasPaymentAttempted ? CardOutcome.Declined : CardOutcome.NotSent,
+					formPaySimple.CreditCardToSave);
 			}
 			FillGrid();
 			if(gridMain.ListGridRows.Count>0 && creditCard!=null) {
@@ -474,6 +514,39 @@ namespace OpenPmsDental {
 			}
 			return;
 		}
+
+		#region MA-ROUTE-LEDGER
+		///<summary>Before a card company is asked to store a card: false when it must not be, which was told. Always true with the area off.</summary>
+		private bool StartSaveCard(CreditCardSource creditCardSource,ref CardRun cardRun) {
+			if(!LedgerCalls.IsOn()) {
+				return true;
+			}
+			cardRun=CardRunL.Start(this,new CardStart(CardKinds.SaveCard,creditCardSource,Clinics.ClinicNum,null) { PatNum=_patient.PatNum });
+			return cardRun!=null;
+		}
+
+		///<summary>What came of it, once; the API saves the card and writes the log.</summary>
+		private void EndSaveCard(ref CardRun cardRun,string result,CreditCard creditCard=null,long xWebResponseNum=0) {
+			if(cardRun==null) {
+				return;
+			}
+			CardRun cardRunEnded=cardRun;
+			cardRun=null;
+			CardRunL.Record(this,cardRunEnded,new CardOutcome(result) { CardToSave=creditCard,XWebResponseNum=xWebResponseNum });
+		}
+
+		private void SwapRouted(int index,int indexOther) {
+			List<CreditCard> listCreditCards=new List<CreditCard>(_listCreditCards);
+			(listCreditCards[index],listCreditCards[indexOther])=(listCreditCards[indexOther],listCreditCards[index]);
+			//The cards of the web pages of a practice's portal are not in this window; they keep their places after these.
+			listCreditCards.AddRange(CreditCards.RefreshAll(_patient.PatNum).FindAll(x => !_listCreditCards.Exists(y => y.CreditCardNum==x.CreditCardNum)));
+			if(!LedgerL.TrySave(this,() => CreditCardSaves.SetOrder(this,_patient.PatNum,listCreditCards))) {
+				return;
+			}
+			FillGrid();
+			gridMain.SetSelected(indexOther,true);
+		}
+		#endregion MA-ROUTE-LEDGER
 
 		private void butMoveTo_Click(object sender,EventArgs e) {
 			if(gridMain.GetSelectedIndex()<0) {
@@ -496,6 +569,13 @@ namespace OpenPmsDental {
 			int selectedIndex=gridMain.GetSelectedIndex();
 			CreditCard creditCard=_listCreditCards[selectedIndex];
 			long patNum=creditCard.PatNum;
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with both log lines
+				if(LedgerL.TrySave(this,() => CreditCardSaves.Move(creditCard,frmPatientSelect.PatNumSelected))) {
+					FillGrid();
+					MsgBox.Show(this,"Credit card moved successfully");
+				}
+				return;
+			}
 			creditCard.PatNum=frmPatientSelect.PatNumSelected;
 			creditCard.ItemOrder=CreditCards.GetMaxItemOrderForPat(frmPatientSelect.PatNumSelected)+1;
 			CreditCards.Update(creditCard);
@@ -515,6 +595,10 @@ namespace OpenPmsDental {
 			}
 			if(selectedIndex==0) {
 				return;//can't move up any more
+			}
+			if(LedgerCalls.IsOn()) {
+				SwapRouted(selectedIndex,selectedIndex-1);
+				return;
 			}
 			int idxOld;
 			int idxNew;
@@ -544,6 +628,10 @@ namespace OpenPmsDental {
 			}
 			if(selectedIndex==_listCreditCards.Count-1) {
 				return;//can't move down any more
+			}
+			if(LedgerCalls.IsOn()) {
+				SwapRouted(selectedIndex,selectedIndex+1);
+				return;
 			}
 			int idxOld;
 			int idxNew;

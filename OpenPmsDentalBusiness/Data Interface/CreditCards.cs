@@ -93,6 +93,7 @@ namespace OpenPmsDentalBusiness{
 				creditCard.CreditCardNum=Meth.GetLong(MethodBase.GetCurrentMethod(),creditCard);
 				return creditCard.CreditCardNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("CreditCards.Insert");
 			creditCard.CCNumberMasked=CardNumberMask.Mask(creditCard.CCNumberMasked);//A whole card number is never stored, whoever saves the card (owner, 2026-12-12).
 			return Crud.CreditCardCrud.Insert(creditCard);
 		}
@@ -114,6 +115,20 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Creates a new credit card from the XWebResponse if it doesn't exist. Returns CreditCardNum of new or existing card.</summary>
 		public static void InsertFromXWeb(XWebResponse xWebResponse) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.Ledger.LedgerCalls.IsOn()) {
+				return;//MA-ROUTE-LEDGER: the window sends the card with the transaction's result
+			}
+			CreditCard creditCard=MakeFromXWeb(xWebResponse);
+			if(creditCard==null) {
+				return;
+			}
+			Insert(creditCard);
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,xWebResponse.PatNum,"Credit Card Added");
+		}
+
+		///<summary>The card of a web page's answer, not saved; null when it is saved already.</summary>
+		public static CreditCard MakeFromXWeb(XWebResponse xWebResponse) {
+			Meth.NoCheckMiddleTierRole();
 			List<CreditCardSource> listCreditCardSources=new List<CreditCardSource>();
 			listCreditCardSources.Add(CreditCardSource.XWeb);
 			listCreditCardSources.Add(CreditCardSource.XWebPortalLogin);
@@ -128,7 +143,7 @@ namespace OpenPmsDentalBusiness{
 			//Prevent duplicates.
 			if(GetTokenCount(xWebResponse.Alias,listCreditCardSources)>0) {
 				GetCardsByToken(xWebResponse.Alias,listCreditCardSources);
-				return;
+				return null;
 			}
 			//EdgeExpress doesn't mask a couple of the beginning numbers, so we'll go through and mask it appropriately. Doesn't hurt to do this for other card sources too.
 			int idxLast4Digits=(xWebResponse.MaskedAcctNum.Length-4);
@@ -152,8 +167,7 @@ namespace OpenPmsDentalBusiness{
 			creditCard.PayConnectTokenExp=DateTime.MinValue;
 			creditCard.PaySimpleToken="";
 			creditCard.Procedures="";
-			Insert(creditCard);
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,xWebResponse.PatNum,"Credit Card Added");
+			return creditCard;
 		}
 
 		///<summary>Inserts entry into audit trail if any credit card field has been edited</summary>
@@ -248,6 +262,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),creditCard);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("CreditCards.Update");
 			//A whole card number is never stored, whoever saves the card (owner, 2026-12-12). One that an earlier version stored stays while nobody changes it: X-Charge may still charge by it.
 			if(CardNumberMask.Mask(creditCard.CCNumberMasked)!=(creditCard.CCNumberMasked??"") && GetOne(creditCard.CreditCardNum)?.CCNumberMasked!=creditCard.CCNumberMasked) {
 				creditCard.CCNumberMasked=CardNumberMask.Mask(creditCard.CCNumberMasked);
@@ -261,6 +276,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),creditCardNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("CreditCards.Delete");
 			string command= "DELETE FROM creditcard WHERE CreditCardNum = "+POut.Long(creditCardNum);
 			Db.NonQ(command);
 		}
@@ -316,6 +332,10 @@ namespace OpenPmsDentalBusiness{
 		public static void SyncDefaultProcs(List<string> listProcCodes) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listProcCodes);
+				return;
+			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				Api.Ledger.CreditCardSaves.SetDefaultProcedures(listProcCodes);
 				return;
 			}
 			string command="UPDATE creditcard SET Procedures='"+string.Join(",",listProcCodes.Select(x => POut.String(x)))+"'"
@@ -1026,6 +1046,9 @@ namespace OpenPmsDentalBusiness{
 			creditCard.Procedures=PrefC.GetString(PrefName.DefaultCCProcs);
 			creditCard.CCSource=creditCardSource;
 			creditCard.ClinicNum=clinicNum;
+			if(Api.Ledger.LedgerCalls.IsOn()) {
+				return creditCard;//MA-ROUTE-LEDGER: not saved here; the window sends it with the transaction's result
+			}
 			Insert(creditCard);
 			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,patNum,"Credit Card Added");
 			return creditCard;
@@ -1036,6 +1059,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("CreditCards.RemoveRecurringCharges");
 			List<CreditCard> listCreditCards=GetForPayPlan(payPlanNum);
 			string command=$"UPDATE creditcard "+
 				$"SET PayPlanNum=0,ChargeAmt=0,DateStart={POut.Date(DateTime.MinValue)},DateStop={POut.Date(DateTime.MinValue)},ChargeFrequency='' "+

@@ -449,6 +449,7 @@ namespace BPAYTests {
 		public void CancelledRefund_TheVoidedRefundIsNotDeleted() {
 			string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","ControlAccount.cs")));
 			int index=source.IndexOf("MakeNegativePaymentsRefund(paymentExisting)",StringComparison.Ordinal);
+			index=source.IndexOf("if(formPayment.ShowDialog()!=DialogResult.OK)",index,StringComparison.Ordinal);//after the part for the ledger saved through the API, which stored nothing before
 			string body=source.Substring(index,source.IndexOf("ModuleSelected(",index,StringComparison.Ordinal)-index);
 			StringAssert.Contains(body,"Adjustments.Delete(");
 			Assert.IsFalse(body.Contains("Payments.Delete("),body);

@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 
@@ -27,6 +28,8 @@ namespace OpenPmsDental {
 		private double _payAmtOriginal;
 		///<summary>The XWebResponse from the transaction. Will be null if the transaction was not successful.</summary>
 		public XWebResponse XWebResponse_;
+		///<summary>MA-ROUTE-LEDGER: what the return is started with, for its amount. The payment is then made by the OpenPMS API with X-Web's answer.</summary>
+		public Func<decimal,CardStart> FuncMakeCardStart;
 
 		public FormXWeb(long patNum,CreditCard creditCard,XWebTransactionType xWebTransactionType,bool createPayment,double payAmtOriginal=0) {
 			InitializeComponent();
@@ -129,6 +132,11 @@ namespace OpenPmsDental {
 		///<summary>Processes the selected XWeb transaction. Returns true if the payment was successful, false otherwise.</summary>
 		private bool ProcessSelectedTransaction() {			
 			double amount=PIn.Double(textAmount.Text);
+			if(LedgerCalls.IsOn() && _xWebTransactionType==XWebTransactionType.CreditReturnTransaction) {
+				XWebResponse_=CardRunL.RunXWeb(this,FuncMakeCardStart((decimal)amount),() => XWebs.ReturnPayment(_creditCard.PatNum,textPayNote.Text,amount,_creditCard.CreditCardNum,_createPayment),
+					creditCard:_creditCard);
+				return XWebResponse_!=null;
+			}
 			Cursor=Cursors.WaitCursor;
 			if(_xWebTransactionType==XWebTransactionType.CreditReturnTransaction) {
 				try {

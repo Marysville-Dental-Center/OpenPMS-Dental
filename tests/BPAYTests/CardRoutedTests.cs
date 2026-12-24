@@ -1,0 +1,396 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.2; docs/port-notes/MA-ROUTE-LEDGER.md): the payment window's cards with the ledger saved through the OpenPMS API, against the fake API and the fake
+// processors of CardChargeWindowTests.cs: the API knows of a transaction before the processor is asked; an approval is the API's payment, and is never lost; nothing is written to the database.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using DataConnectionBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsApi.Tests;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+using VendorDirectTests;
+
+namespace BPAYTests {
+	public partial class CardChargeWindowTests {
+		#region The rig
+		///<summary>With the ledger's area on, against a fake API that serves payments and card transactions.</summary>
+		private void WithApi(Action<LedgerApiKit> action) {
+			Func<ApiArea,bool>? funcWas=ApiRouting.FuncIsRoutedOverride;
+			CardResultsKept.FolderOverride=System.IO.Path.Combine(_folder,"kept");
+			ApiTestKit.MakeCertificates();
+			try {
+				using LedgerApiKit kit=new LedgerApiKit(Security.CurUser);
+				kit.ServePayments();
+				kit.ServeCards();
+				action(kit);
+			}
+			finally {
+				ApiTestKit.AssemblyCleanup();
+				CardResultsKept.FolderOverride=null;
+				ApiRouting.FuncIsRoutedOverride=funcWas;
+			}
+		}
+
+		///<summary>A new payment as the Account module makes it with the area on: it is not stored.</summary>
+		private Payment MakeUnstored(Patient patient) {
+			Payment payment=new Payment { PatNum=patient.PatNum,PayDate=DateTime.Today,DateEntry=DateTime.Today,PayType=_payType,PayNote="",CheckNum="",BankBranch="",Receipt="",ExternalId="" };
+			Payments.InsertForWindow(payment);
+			Assert.AreEqual(0,payment.PayNum);
+			return payment;
+		}
+
+		private static List<string> GetRequests(LedgerApiKit kit) {
+			return kit.Server.GetRequests().Select(x => x.Method+" "+x.PathAndQuery.Substring("/api/v1".Length)).ToList();
+		}
+
+		private static List<JsonObject> GetBodies(LedgerApiKit kit,string path) {
+			return kit.Server.GetRequests().Where(x => x.Body!="" && x.PathAndQuery.EndsWith(path,StringComparison.Ordinal)).Select(x => JsonNode.Parse(x.Body)!.AsObject()).ToList();
+		}
+
+		private static List<decimal> GetAmounts(LedgerApiKit kit) {
+			return kit.GetPayments().Select(x => decimal.Parse(x["Payment"]!["PayAmt"]!.ToJsonString(),CultureInfo.InvariantCulture)).ToList();
+		}
+
+		///<summary>Nothing of a card with the area on goes to the database: no payment, no split, no card, no line of a card in the Audit Trail.</summary>
+		private static void AssertNothingInTheDatabase(Patient patient,string message) {
+			CollectionAssert.AreEqual(new List<double>(),Amounts(patient.PatNum),message);
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM paysplit WHERE PatNum="+POut.Long(patient.PatNum)),message);
+			Assert.AreEqual("",TerminalLog(patient.PatNum),message);
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE PermType="+POut.Int((int)EnumPermType.PaymentCreate)+" AND PatNum="+POut.Long(patient.PatNum)),message);
+			Assert.IsTrue(CreditCards.RefreshAll(patient.PatNum).Count<=1,message);
+		}
+
+		private void AnswerSales(Action? actionAsked=null) {
+			_fakeHttpHandler.SetDefault((request,ct) => {
+				if(request.Method!=HttpMethod.Get) {
+					actionAsked?.Invoke();
+				}
+				return System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,request.RequestUri!.Host.Contains("paysimple") ? PAYSIMPLE_SALE
+					: PayConnectJson(REF_NUM,request.Method==HttpMethod.Put ? "Voided" : "Processed")));
+			});
+		}
+
+		private const string PAYSIMPLE_SALE="{\"Meta\":{\"Errors\":null,\"HttpStatus\":\"OK\",\"HttpStatusCode\":200,\"PagingDetails\":null},\"Response\":{\"Id\":29124047,\"CustomerId\":1,"
+			+"\"AccountId\":7300000001,\"ReferenceId\":0,\"Status\":\"Authorized\",\"PaymentType\":\"CC\",\"PaymentSubType\":\"Moto\",\"ProviderAuthCode\":\"Approved\",\"Amount\":50.00,"
+			+"\"OrderId\":null,\"PaymentDate\":\"2026-10-01T06:00:00Z\"}}";
+
+		///<summary>Runs a sale of 50.00 from a new payment and what follows in the open window.</summary>
+		private List<string> Sell(Patient patient,Action<FormPayment> actionCharge,Action<FormPayment> actionAfter,Action? actionAsked=null,Func<string,DialogResult?>? funcAnswer=null) {
+			Payment payment=MakeUnstored(patient);
+			AnswerSales(actionAsked);
+			return WithRcm(() => {
+				actionAsked?.Invoke();
+				return RcmJson("'RESULT':'0','RESULTMSG':'Success','APPROVEDAMOUNT':'50.00','TRANSACTIONID':'T94'");
+			},() => LedgerWindowRig.Run(() => {
+				FormPayment formPayment=Open(patient,payment);
+				LedgerWindowRig.WithOpen(formPayment,() => {
+					LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="50.00";
+					actionCharge(formPayment);
+					actionAfter(formPayment);
+				});
+			},funcAnswer,PressSaveOnAny));
+		}
+		#endregion The rig
+
+		[TestMethod]
+		public void Routed_ASaleOfEveryProcessor_IsStartedFirst_AndIsTheApisPayment() {
+			foreach(string processor in new[] { "PayConnect","PaySimple","X-Charge","Global Payments V1" }) {
+				Patient patient=BPayDb.CreatePatient("Routed");
+				BPayDb.CreateProcedure(patient,ProcStat.C,200);
+				Action<FormPayment> action=SetUpEveryProcessor(patient)[processor];
+				WithApi(kit => {
+					int countWhenAsked=-1;
+					List<string> listMessages=Sell(patient,action,x => {
+						Assert.AreEqual(1,kit.GetPayments().Count,processor+": recorded at once.");
+						LedgerWindowRig.Call(x,"butSave_Click");
+						Assert.AreEqual(DialogResult.OK,x.DialogResult,processor);
+					},() => countWhenAsked=countWhenAsked<0 ? kit.Server.GetRequests().Count : countWhenAsked);
+					string messages=processor+"\n"+string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+					if(processor!="X-Charge") {//a program of its own: it can't be asked
+						Assert.AreEqual(2,countWhenAsked,"Started and marked as sent before the processor is asked. "+messages);
+					}
+					JsonObject bodyStart=GetBodies(kit,"/Start").Single();
+					Assert.AreEqual("Sale",(string?)bodyStart["Kind"],messages);
+					Assert.AreEqual(50m,(decimal)bodyStart["Payment"]!["Splits"]!.AsArray().Sum(x => (decimal)x!["SplitAmt"]!),messages);
+					JsonObject bodyResult=GetBodies(kit,"/Result").Single();
+					Assert.AreEqual("Approved",(string?)bodyResult["Result"],messages);
+					Assert.AreNotEqual("",(string?)bodyResult["TransactionID"]??"",messages);
+					Assert.IsNotNull(GetBodies(kit,"/payments/Save").Single()["CardTransactionNum"],messages);
+					CollectionAssert.AreEqual(new List<decimal> { 50m },GetAmounts(kit),messages);
+					AssertNothingInTheDatabase(patient,messages);
+				});
+			}
+		}
+
+		///<summary>The money rule: the card was charged, and the API can't be reached. The window says so, keeps the answer, and Save records it; there is one payment.</summary>
+		[TestMethod]
+		public void Routed_AnApprovalTheApiDoesNotGet_IsRecordedLater_Once() {
+			Patient patient=BPayDb.CreatePatient("Lost");
+			Action<FormPayment> action=SetUpEveryProcessor(patient)["PayConnect"];
+			WithApi(kit => {
+				List<string> listMessages=Sell(patient,action,x => {
+					Assert.AreEqual(1,CardResultsKept.GetCount(),"Kept on this computer.");
+					LedgerWindowRig.Call(x,"butSave_Click");
+					Assert.AreEqual(DialogResult.None,x.DialogResult,"Not saved while the API does not have it.");
+					kit.Api.CountAnswersToLose=0;
+					LedgerWindowRig.Call(x,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,x.DialogResult);
+				},() => kit.Api.CountAnswersToLose=1000,text => text.Contains("Try to record it again now?") ? DialogResult.No : (DialogResult?)null);
+				Assert.AreEqual(2,listMessages.Count(x => x.Contains("The card was charged. The payment is not recorded yet. Do not run the card again.")),string.Join("\n",listMessages));
+				CollectionAssert.AreEqual(new List<decimal> { 50m },GetAmounts(kit));
+				Assert.AreEqual(1,GetBodies(kit,"/Start").Count);
+				Assert.AreEqual(1,kit.Server.GetRequests().Where(x => x.PathAndQuery.EndsWith("/Result",StringComparison.Ordinal)).Select(x => x.GetHeader("Idempotency-Key")).Distinct().Count(),"One save.");
+				Assert.AreEqual(0,CardResultsKept.GetCount());
+				AssertNothingInTheDatabase(patient,"");
+			});
+		}
+
+		///<summary>The window closes without a void: there is nothing recorded to void. This computer keeps the answer.</summary>
+		[TestMethod]
+		public void Routed_ClosingWithAnApprovalTheApiDoesNotHave_KeepsIt_AndVoidsNothing() {
+			Patient patient=BPayDb.CreatePatient("Close");
+			Action<FormPayment> action=SetUpEveryProcessor(patient)["PayConnect"];
+			WithApi(kit => {
+				List<string> listMessages=Sell(patient,action,x => x.Close(),() => kit.Api.CountAnswersToLose=1000,
+					text => text.Contains("Try to record it again now?") ? DialogResult.No : text.Contains("Close this window?") ? DialogResult.Yes : (DialogResult?)null);
+				Assert.IsTrue(listMessages.Any(x => x.Contains("This computer keeps it")),string.Join("\n",listMessages));
+				Assert.AreEqual(1,CardResultsKept.GetCount());
+				Assert.AreEqual(0,_fakeHttpHandler.Requests.Count(x => x.Method==HttpMethod.Put),"Nothing is voided.");
+				kit.Api.CountAnswersToLose=0;
+				Assert.AreEqual(0,CardResultsKept.SendAll());
+				CollectionAssert.AreEqual(new List<decimal> { 50m },GetAmounts(kit));
+			});
+		}
+
+		[TestMethod]
+		public void Routed_CancelAfterACharge_VoidsIt_AsATransactionOfItsOwn() {
+			Patient patient=BPayDb.CreatePatient("Void");
+			Action<FormPayment> action=SetUpEveryProcessor(patient)["PayConnect"];
+			WithApi(kit => {
+				List<string> listMessages=Sell(patient,action,x => x.Close(),null,text => text.Contains("This will void the transaction") ? DialogResult.Yes : (DialogResult?)null);
+				string messages=string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+				List<JsonObject> listStarts=GetBodies(kit,"/Start");
+				CollectionAssert.AreEqual(new[] { "Sale","Void" },listStarts.Select(x => (string?)x["Kind"]).ToArray(),messages);
+				Assert.IsNotNull(listStarts[1]["OriginalTransactionNum"],messages);
+				Assert.AreEqual(50m,(decimal)listStarts[1]["Amount"]!,messages);
+				CollectionAssert.AreEqual(new List<decimal> { 50m,-50m },GetAmounts(kit),messages);
+				StringAssert.Contains(_fakeHttpHandler.Requests.Single(x => x.RequestUri.AbsolutePath.EndsWith("/voids")).Body,REF_NUM);
+				AssertNothingInTheDatabase(patient,messages);
+			});
+		}
+
+		[TestMethod]
+		public void Routed_RefusedByTheApi_NoCardIsRun() {
+			foreach(string processor in new[] { "PayConnect","PaySimple","X-Charge","Global Payments V1" }) {
+				Patient patient=BPayDb.CreatePatient("Refused");
+				Action<FormPayment> action=SetUpEveryProcessor(patient)[processor];
+				WithApi(kit => {
+					int countSent=0;
+					kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"card_transaction_open","A transaction of this amount is still open.");
+					List<string> listMessages=Sell(patient,action,x => { },() => countSent++);
+					string messages=processor+"\n"+string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+					Assert.IsTrue(listMessages.Any(x => x.Contains("A transaction of this amount is still open.") && x.Contains("The card was not run.")),messages);
+					Assert.AreEqual(0,countSent,messages);
+					Assert.IsFalse(System.IO.File.Exists(System.IO.Path.Combine(_folder,"ran.txt")),messages);
+					Assert.AreEqual(0,kit.GetPayments().Count,messages);
+				});
+			}
+		}
+
+		[TestMethod]
+		public void Routed_NoAnswer_IsNotKnown_AndMakesNoPayment() {
+			Patient patient=BPayDb.CreatePatient("Unknown");
+			SetUpPayConnect();
+			CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:"tok-1");
+			WithApi(kit => {
+				Payment payment=MakeUnstored(patient);
+				_fakeHttpHandler.SetDefault((request,ct) => request.Method==HttpMethod.Post ? throw Lost() : System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,"[]")));
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormPayment formPayment=Open(patient,payment);
+					LedgerWindowRig.WithOpen(formPayment,() => {
+						LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="50.00";
+						formPayment.MakePayConnectTransaction();
+					});
+				},funcDialog:PressSaveOn<FormPayConnect2>);
+				Assert.AreEqual("Unknown",(string?)GetBodies(kit,"/Result").Single()["Result"],string.Join("\n",listMessages));
+				Assert.IsTrue(listMessages.Any(x => x.Contains("before you run the card again")),string.Join("\n",listMessages));
+				Assert.AreEqual(0,kit.GetPayments().Count);
+				AssertNothingInTheDatabase(patient,"");
+			});
+		}
+
+		[TestMethod]
+		public void Routed_Declined_IsInTheList_AndMakesNoPayment() {
+			Patient patient=BPayDb.CreatePatient("Declined");
+			SetUpPaySimple();
+			CreateCard(patient,CreditCardSource.PaySimple,paySimpleToken:"7300000001");
+			WithApi(kit => {
+				Payment payment=MakeUnstored(patient);
+				_fakeHttpHandler.SetDefault((request,ct) => System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.Created,
+					"{\"Meta\":{\"Errors\":null,\"HttpStatus\":\"Created\",\"HttpStatusCode\":201,\"PagingDetails\":null},\"Response\":{\"Id\":29124043,\"CustomerId\":1,\"AccountId\":7300000001,"
+					+"\"ReferenceId\":0,\"Status\":\"Failed\",\"PaymentType\":\"CC\",\"PaymentSubType\":\"Moto\",\"ProviderAuthCode\":\"DECLINE\",\"Amount\":50.00,\"OrderId\":null,"
+					+"\"PaymentDate\":\"2026-10-01T06:00:00Z\",\"FailureData\":{\"Code\":\"D5\",\"Description\":\"Insufficient funds (synthetic)\",\"MerchantActionText\":\"\",\"IsDecline\":true}}}")));
+				LedgerWindowRig.Run(() => {
+					FormPayment formPayment=Open(patient,payment);
+					LedgerWindowRig.WithOpen(formPayment,() => {
+						LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="50.00";
+						formPayment.MakePaySimpleTransaction();
+						LedgerWindowRig.Call(formPayment,"butSave_Click");
+					});
+				},YesWhenDeclined,PressSaveOn<FormPaySimple>);
+				Assert.AreEqual("Declined",(string?)GetBodies(kit,"/Result").Single()["Result"]);
+				Assert.AreEqual(0,kit.GetPayments().Count);
+				AssertNothingInTheDatabase(patient,"");
+			});
+		}
+
+		///<summary>A second card on a payment with an approved charge is a payment of its own, through the API too.</summary>
+		[TestMethod]
+		public void Routed_AnotherSale_IsAPaymentOfItsOwn() {
+			Patient patient=BPayDb.CreatePatient("Another");
+			BPayDb.CreateProcedure(patient,ProcStat.C,200);
+			Action<FormPayment> action=SetUpEveryProcessor(patient)["Global Payments V1"];
+			WithApi(kit => {
+				List<string> listMessages=Sell(patient,action,x => {
+					action(x);
+					LedgerWindowRig.Call(x,"butSave_Click");
+				});
+				string messages=string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+				Assert.AreEqual(2,GetBodies(kit,"/Start").Count,messages);
+				Assert.IsNull(GetBodies(kit,"/Start")[1]["Payment"]!["PayNum"],messages);
+				CollectionAssert.AreEqual(new List<decimal> { 50m,50m },GetAmounts(kit),messages);
+				Assert.IsTrue(listMessages.Any(x => x.Contains("the new one was saved as a payment of its own")),messages);
+				AssertNothingInTheDatabase(patient,messages);
+			});
+		}
+
+		///<summary>Add Refund for work that was not performed, given back to the card: the refund is recorded with the card company's answer, its adjustments with Save.</summary>
+		[TestMethod]
+		public void Routed_ARefundToTheCard_SavesItsAdjustmentsOnce() {
+			Patient patient=BPayDb.CreatePatient("Refund");
+			SetUpPayConnect();
+			CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:"tok-1");
+			WithApi(kit => {
+				kit.StorePayment(new Payment { PayNum=71,PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today });
+				kit.Api.Serve(ApiOperations.CreateAdjustments,call => new JsonObject { ["Items"]=new JsonArray(call.Body["Items"]!.AsArray()
+					.Select(x => (JsonNode?)kit.Add<Adjustment>("adjustments",x!.AsObject()).DeepClone()).ToArray()) });
+				Payment payment=MakeUnstored(patient);
+				payment.PayAmt=-50;
+				AnswerSales();
+				DialogResult dialogResult=DialogResult.None;
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormPayment formPayment=Open(patient,payment);
+					formPayment.PayNumRefunded=71;
+					formPayment.ListPaySplitsRefund=new List<PaySplit> { new PaySplit { PatNum=patient.PatNum,SplitAmt=-50,DatePay=DateTime.Today } };
+					formPayment.ListAdjustmentsRefund=new List<Adjustment> { new Adjustment { PatNum=patient.PatNum,AdjDate=DateTime.Today,AdjAmt=-50 } };
+					LedgerWindowRig.WithOpen(formPayment,() => {
+						LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="-50.00";
+						formPayment.MakePayConnectTransaction();
+						Assert.AreEqual(0,GetRequests(kit).Count(x => x.StartsWith("POST /adjustments",StringComparison.Ordinal)),"Cancel may still void it.");
+						LedgerWindowRig.Call(formPayment,"butSave_Click");
+						dialogResult=formPayment.DialogResult;
+					});
+				},funcDialog:form => {
+					if(!(form is FormPayConnect2)) {
+						return false;
+					}
+					LedgerWindowRig.Get<RadioButton>(form,"radioRefund").Checked=true;
+					LedgerWindowRig.Get<Control>(form,"textRefNumber").Text=REF_NUM;
+					return PressSaveOn<FormPayConnect2>(form);
+				});
+				string messages=string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+				Assert.AreEqual(DialogResult.OK,dialogResult,messages);
+				JsonObject body=GetBodies(kit,"/Start").Single();
+				Assert.AreEqual("Refund",(string?)body["Kind"],messages);
+				Assert.AreEqual(71,(long)body["OriginalPayNum"]!,messages);
+				Assert.AreEqual(1,GetRequests(kit).Count(x => x.StartsWith("POST /adjustments",StringComparison.Ordinal)),messages);
+				Assert.IsFalse(GetRequests(kit).Any(x => x.EndsWith("/Refund",StringComparison.Ordinal)),messages);
+				CollectionAssert.AreEquivalent(new List<decimal> { 50m,-50m },GetAmounts(kit),messages);
+				AssertNothingInTheDatabase(patient,messages);
+			});
+		}
+
+		///<summary>The insurance payment's window: no patient, no payment, and the text for its note.</summary>
+		[TestMethod]
+		public void Routed_AnInsurersCard_MakesNoPayment() {
+			SetUpXCharge("RESULT=SUCCESS","TYPE=Purchase","XCTRANSACTIONID=15042617","ACCOUNT=XXXXXXXXXXXX1111","EXPIRATION=1230","APPROVEDAMOUNT=73.25");
+			WithApi(kit => {
+				LedgerWindowRig.Run(() => {
+					using FormPayment formPayment=new FormPayment(new Patient(),new Family(),new Payment(),false) { CarrierNameOfCard="Example Dental Plan" };
+					StringAssert.Contains(formPayment.MakeXChargeTransaction(73.25)??"","15042617");
+				});
+				JsonObject body=GetBodies(kit,"/Start").Single();
+				Assert.AreEqual("Example Dental Plan",(string?)body["ClaimPaymentCarrier"]);
+				Assert.IsNull(body["PatNum"]);
+				Assert.AreEqual("15042617",(string?)GetBodies(kit,"/Result").Single()["TransactionID"]);
+				Assert.AreEqual(73.25m,(decimal)GetBodies(kit,"/Result").Single()["Amount"]!);
+				Assert.AreEqual(0,kit.GetPayments().Count);
+			});
+		}
+
+		///<summary>Bug 72: the void of an insurer's card at Global Payments V1's terminal stored a void payment that belonged to no patient. The insurance payment's note gets the text.</summary>
+		[TestMethod]
+		public void AnInsurersCard_VoidedAtTheTerminal_MakesNoPayment() {
+			string json=RcmJson("'RESULT':'0','RESULTMSG':'Success','APPROVEDAMOUNT':'50.00','TRANSACTIONID':'T95'");
+			WithTerminal(json,() => LedgerWindowRig.Run(() => {
+				using FormPayment formPayment=new FormPayment(new Patient(),new Family(),new Payment(),false);
+				StringAssert.Contains((string?)LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionRCM",EdgeExpressTransType.CreditVoid,50d,false,"","T94",0m,null)??"","T95");
+			}));
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM payment WHERE PatNum=0"));
+		}
+
+		///<summary>Bug 73: Global Payments V1's web page approved less than was typed: the payment had the typed amount.</summary>
+		[TestMethod]
+		public void AWebPage_ThatApprovedLess_GivesThePaymentThatAmount() {
+			(Patient patient,Payment payment)=NewPayment();
+			List<string> listMessages=LedgerWindowRig.Run(() => {
+				FormPayment formPayment=Open(patient,payment);
+				LedgerWindowRig.WithOpen(formPayment,() => {
+					LedgerWindowRig.Call(formPayment,"SetAmountOfPayPage",new XWebResponse { Amount=50 },50d);
+					Assert.AreEqual("50.00",LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text);
+					LedgerWindowRig.Call(formPayment,"SetAmountOfPayPage",new XWebResponse { Amount=40 },50d);
+					Assert.AreEqual("40.00",LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text);
+				});
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("does not match the approved amount returned")),string.Join("\n",listMessages));
+		}
+
+		///<summary>Bug 74: PayConnect's payment form charged the card, and its message never reached the window. Closing it asks PayConnect by the order number.</summary>
+		[TestMethod]
+		public void PayConnect_AFormThatChargedWithoutSayingSo_KeepsTheWindowOpen() {
+			SetUpPayConnect();
+			(Patient patient,Payment _)=NewPayment();
+			CreditCard creditCard=CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:"tok-1");//so that no payment form is loaded here
+			foreach(bool isCharged in new[] { true,false }) {
+				bool isOpen=false;
+				_fakeHttpHandler.SetDefault((request,ct) => System.Threading.Tasks.Task.FromResult(isCharged ? FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PayConnectJson(REF_NUM))
+					: FakeHttpHandler.MakeResponse(HttpStatusCode.NotFound,"{\"message\":\"Not found\"}")));
+				List<string> listResults=new List<string>();
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormPayConnect2 formPayConnect2=new FormPayConnect2(0,patient,creditCard,50) { ActionEndCard=x => listResults.Add(x) };
+					LedgerWindowRig.WithOpen(formPayConnect2,() => {
+						LedgerWindowRig.Set(formPayConnect2,"_isHostedFormStarted",true);
+						LedgerWindowRig.Set(formPayConnect2,"_embedOrderId","ORDER-1");
+						formPayConnect2.Close();
+						isOpen=!formPayConnect2.IsDisposed && formPayConnect2.Visible;
+						LedgerWindowRig.Set(formPayConnect2,"_isHostedFormStarted",false);
+						LedgerWindowRig.Set(formPayConnect2,"_didHostedFormSucceed",false);
+					});
+				});
+				Assert.AreEqual(isCharged,isOpen,string.Join("\n",listMessages));
+				Assert.AreEqual(isCharged ? 1 : 0,listMessages.Count(x => x.Contains("has charged the card")),string.Join("\n",listMessages));
+				CollectionAssert.AreEqual(isCharged ? new List<string>() : new List<string> { CardOutcome.NotSent },listResults);
+			}
+		}
+	}
+}

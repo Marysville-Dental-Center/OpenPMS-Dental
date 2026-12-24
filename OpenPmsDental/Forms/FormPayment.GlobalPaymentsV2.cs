@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using CodeBase.VendorDirect;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
 
 namespace OpenPmsDental {
@@ -89,6 +90,11 @@ namespace OpenPmsDental {
 			decimal amount=Math.Abs(PIn.Decimal(textAmount.Text));
 			using FormGlobalPaymentsV2 formGlobalPaymentsV2=new FormGlobalPaymentsV2(_patient,_payment.ClinicNum,amount,creditCardV2,canUseNewCard,
 				transactionIdVoid,(decimal)_paymentOld.PayAmt) { PayNumFrom=_payment.PayNum };
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+				formGlobalPaymentsV2.FuncStartCard=(kind,amountRun,terminalID,creditCardRun) => StartCard(kind,CreditCardSource.MeetInTheCloudTerminal,amountRun,terminalID,creditCardRun)
+					? _cardRun.Reference : null;
+				formGlobalPaymentsV2.ActionEndCard=EndCard;
+			}
 			if(formGlobalPaymentsV2.ShowDialog()!=DialogResult.OK || formGlobalPaymentsV2.ResultOut==null || !formGlobalPaymentsV2.ResultOut.IsApproved) {
 				if(formGlobalPaymentsV2.ChargeDoubtOut!=null) {//the window has told the user and written the Audit Trail
 					TakeCardChargeDoubt(formGlobalPaymentsV2.ChargeDoubtOut,isShown:true,isLogged:true);
@@ -117,8 +123,10 @@ namespace OpenPmsDental {
 				}
 				_payment.IsSplit=_listPaySplits.Count>1;
 				Payment paymentVoid=InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,note,CreditCardSource.MeetInTheCloudTerminal);
-				SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "
-					+paymentVoid.PayAmt.ToStringNetFx("c")+", "+GlobalPaymentsV2.DisplayName+" "+Lan.g(this,"void"));
+				if(!LedgerCalls.IsOn()) {
+					SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "
+						+paymentVoid.PayAmt.ToStringNetFx("c")+", "+GlobalPaymentsV2.DisplayName+" "+Lan.g(this,"void"));
+				}
 				if(config.PrintReceipt && receipt!="") {
 					PrintReceipt(receipt,Lan.g(this,"Global Payments V2 receipt printed"));
 				}
@@ -150,6 +158,9 @@ namespace OpenPmsDental {
 				}
 				SetComboDepositAccounts();
 			}
+			if(LedgerCalls.IsOn() && doSaveCard && result.TransType==GpV2TransType.Sale) {
+				_creditCardToSave=GlobalPaymentsV2.MakeCard(_patient.PatNum,_payment.ClinicNum,result);
+			}
 			RecordCardCharge();
 			if(!string.IsNullOrEmpty(receipt)) {
 				butPrintReceipt.Visible=true;
@@ -172,12 +183,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Global Payments didn't return a card reference, so the card couldn't be saved.");
 				return;
 			}
-			CreditCard creditCard=GlobalPaymentsV2.SaveCard(_patient.PatNum,_payment.ClinicNum,result);
-			if(creditCard==null) {
+			if(!LedgerCalls.IsOn() && GlobalPaymentsV2.SaveCard(_patient.PatNum,_payment.ClinicNum,result)==null) {
 				return;
 			}
 			List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
-			AddCreditCardsToCombo(listCreditCards,x => x.CreditCardNum==creditCard.CreditCardNum);
+			AddCreditCardsToCombo(listCreditCards,x => x.XChargeToken==result.PaymentMethodId);
 		}
 
 		///<summary>Hook in FormPayment_FormClosing, after the payment was saved, when the user cancels a payment that holds a completed card transaction:
@@ -190,6 +200,9 @@ namespace OpenPmsDental {
 			string transactionId=string.IsNullOrWhiteSpace(_payment.ExternalId) ? GlobalPaymentsV2.GetTransactionIdFromNote(_payment.PayNote) : _payment.ExternalId;
 			if(transactionId=="") {
 				return false;
+			}
+			if(!StartCard(CardKinds.Void,CreditCardSource.MeetInTheCloudTerminal,(decimal)_payment.PayAmt)) {
+				return true;
 			}
 			GlobalPaymentsV2Config config=GlobalPaymentsV2.GetConfig(_payment.ClinicNum);
 			GlobalPaymentsV2Result result=null;
@@ -214,8 +227,11 @@ namespace OpenPmsDental {
 				result.Amount=(decimal)Math.Abs(_payment.PayAmt);
 				result.Outcome=GpV2Outcome.Unknown;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_payment.PatNum,GlobalPaymentsV2.BuildLogText(result));
+			if(!LedgerCalls.IsOn()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_payment.PatNum,GlobalPaymentsV2.BuildLogText(result));
+			}
 			if(!result.IsApproved) {
+				EndCard(FormGlobalPaymentsV2.GetCardResult(result));
 				MessageBox.Show(Lan.g(this,"The Global Payments V2 transaction could not be voided, so the payment was kept.")+" "+result.Message+"\r\n"
 					+Lan.g(this,"Void or refund it from this payment, or in the Global Payments merchant portal."));
 				return true;
@@ -223,8 +239,7 @@ namespace OpenPmsDental {
 			string receipt=GlobalPaymentsV2.BuildReceipt(result,CreditCardUtils.AddClinicToReceipt(_payment.ClinicNum),_patient.GetNameFLnoPref(),DateTime.Now);
 			Payment paymentVoid=InsertVoidPayment(_payment,_listPaySplits,receipt,GlobalPaymentsV2.BuildPayNote(result),
 				CreditCardSource.MeetInTheCloudTerminal);
-			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "
-				+paymentVoid.PayAmt.ToStringNetFx("c"));
+			LogVoidPayment(paymentVoid);
 			if(config.PrintReceipt) {
 				PrintReceipt(receipt,Lan.g(this,"Global Payments V2 receipt printed"));
 			}

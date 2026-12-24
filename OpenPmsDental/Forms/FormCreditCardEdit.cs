@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDental {
@@ -30,6 +31,8 @@ namespace OpenPmsDental {
 		private bool _isGlobalPaymentsV2Enabled;
 		/// <summary></summary>
 		private bool _isDuplicate;
+		///<summary>MA-ROUTE-LEDGER: the questions this window has asked and that were answered with Yes.</summary>
+		private readonly HashSet<string> _hashSetAnswered=new HashSet<string>();
 		public FormCreditCardEdit(Patient patient, bool isDuplicate=false) {
 			InitializeComponent();
 			InitializeLayoutManager();
@@ -201,6 +204,7 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"The recurring charge start date is after the stop date.  Continue?")) {
 					return false;
 				}
+				_hashSetAnswered.Add(CreditCardSaves.CodeStopBeforeStart);
 			}
 			if(_isEdgeExpressEnabled || _isXChargeEnabled || _isPayConnectEnabled || _isPaySimpleEnabled || _isGlobalPaymentsV2Enabled) {//Only validate recurring setup if using X-Charge, PayConnect, PaySimple, or Global Payments V1 or V2.
 				if(textDateStart.Text.IsNullOrEmpty() && !textChargeAmt.Text.IsNullOrEmpty()){
@@ -497,6 +501,7 @@ namespace OpenPmsDental {
 					+"account. Adding the procedure to this card will result in the patient being charged twice for this procedure. Add this procedure?")) {
 					return;
 				}
+				_hashSetAnswered.Add(CreditCardSaves.CodeProcedureOnOtherCard);
 			}
 			if(CreditCardCur.Procedures!="") {
 				CreditCardCur.Procedures+=",";
@@ -524,6 +529,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to delete this credit card?")) {
 				return;
 			}
+			long xWebResponseNum=0;
 			bool hasDuplicatePaySimple=CreditCards.HasDuplicatePaySimpleToken(CreditCardCur);
 			bool hasDuplicateXCharge=CreditCards.HasDuplicateXChargeToken(CreditCardCur);
 			//Currently we don't send a delete request to Payconnect, but here if we need to do so in the future so this pattern isn't missed.
@@ -533,7 +539,7 @@ namespace OpenPmsDental {
 			if(!hasDuplicateXCharge && ((_isEdgeExpressEnabled || _isXChargeEnabled) && CreditCardCur.XChargeToken!="")) {
 				if(CreditCardCur.IsXWeb()) {
 					try {
-						OpenPmsDentalBusiness.WebTypes.Shared.XWeb.XWebs.DeleteCreditCard(_patient.PatNum,CreditCardCur.CreditCardNum);//Also deletes cc from db
+						xWebResponseNum=OpenPmsDentalBusiness.WebTypes.Shared.XWeb.XWebs.DeleteCreditCard(_patient.PatNum,CreditCardCur.CreditCardNum).XWebResponseNum;//Also deletes cc from db
 					}
 					catch(ODException ex) {
 						//A refusal, or no clear answer from the card processor (CARD-DESK): the card stays on file.
@@ -576,6 +582,12 @@ namespace OpenPmsDental {
 			}
 			#endregion
 			if(!hasDuplicatePaySimple && !DeletePaySimpleToken()) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with the order of the others and the log line
+				if(LedgerL.TrySave(this,() => CreditCardSaves.Delete(CreditCardCur,xWebResponseNum))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			CreditCards.DeleteAndRefresh(CreditCardCur);
@@ -724,6 +736,12 @@ namespace OpenPmsDental {
 				CreditCardCur.ItemOrder=listCreditCards.Count;
 				CreditCardCur.CCSource=CreditCardSource.None;
 				CreditCardCur.ClinicNum=Clinics.ClinicNum;
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+					if(LedgerL.TrySave(this,() => CreditCardSaves.Create(CreditCardCur,null,_hashSetAnswered,LedgerL.Ask))) {
+						DialogResult=DialogResult.OK;
+					}
+					return;
+				}
 				CreditCards.Insert(CreditCardCur);
 				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,_patient.PatNum,"Credit Card Added");
 			}
@@ -875,6 +893,19 @@ namespace OpenPmsDental {
 					CreditCardCur.PaySimpleToken="";
 				}
 				#endregion
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+					if(LedgerL.TrySave(this,() => {
+						if(_isDuplicate) {
+							CreditCardSaves.Create(CreditCardCur,_creditCard,_hashSetAnswered,LedgerL.Ask);
+						}
+						else {
+							CreditCardSaves.Update(CreditCardCur,_creditCard,_hashSetAnswered,LedgerL.Ask);
+						}
+					})) {
+						DialogResult=DialogResult.OK;
+					}
+					return;
+				}
 				if(_isDuplicate) {
 					CreditCards.Insert(CreditCardCur);
 					SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,_patient.PatNum,"Credit Card Added");

@@ -221,6 +221,10 @@ namespace OpenPmsDental{
 			CreditCard creditCardOld=creditCard.Copy();
 			listProcsOnCard.Add(_repeatCharge.ProcCode);
 			creditCard.Procedures=String.Join(",",listProcsOnCard);
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+				LedgerL.TrySave(this,() => CreditCardSaves.Update(creditCard,creditCardOld,new string[0],LedgerL.Ask));
+				return;
+			}
 			CreditCards.Update(creditCard);
 			CreditCards.InsertAuditTrailEntry(creditCard,creditCardOld);
 		}

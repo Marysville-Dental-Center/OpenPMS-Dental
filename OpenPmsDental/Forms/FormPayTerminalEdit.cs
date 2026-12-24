@@ -49,8 +49,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(MsgBox.Show(MsgBoxButtons.YesNo,Lans.g(this,"Are you sure you would like to delete this payment terminal?"))) {
-				PayTerminals.Delete(_payTerminalCur.PayTerminalNum);
-				Close();
+				if(LedgerL.TrySave(this,() => PayTerminals.Delete(_payTerminalCur.PayTerminalNum))) {
+					Close();
+				}
 			}
 		}
 
@@ -62,11 +63,15 @@ namespace OpenPmsDental {
 			_payTerminalCur.Name=textName.Text;
 			_payTerminalCur.TerminalID=textId.Text.Trim();
 			_payTerminalCur.ClinicNum=comboClinic.ClinicNumSelected;
-			if(_isNew) {
-				PayTerminals.Insert(_payTerminalCur);
-			}
-			else {
-				PayTerminals.Update(_payTerminalCur);
+			if(!LedgerL.TrySave(this,() => {
+				if(_isNew) {
+					PayTerminals.Insert(_payTerminalCur);
+				}
+				else {
+					PayTerminals.Update(_payTerminalCur);
+				}
+			})) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

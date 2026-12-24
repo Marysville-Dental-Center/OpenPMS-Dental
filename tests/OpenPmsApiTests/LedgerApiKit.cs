@@ -25,20 +25,23 @@ namespace OpenPmsApi.Tests {
 		///<summary>The codes of the questions put to the user, in their order.</summary>
 		public List<string> ListAsked { get; }=new List<string>();
 
-		public LedgerApiKit() {
+		private readonly B.Userod? _userodWas=B.Security.CurUser;
+
+		///<summary>userod: who is signed in, for a test with a database; null for an example.</summary>
+		public LedgerApiKit(B.Userod? userod=null) {
 			Server=ApiTestKit.StartServer();
 			Server.SetupLists=Api;
 			_transport=ApiTestKit.CreateTransport(Server.Address,ListLog);
 			ApiSession apiSession=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
 			ApiRows.FuncGetSessionOverride=() => apiSession;
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Ledger;
-			B.Security.CurUser=new B.Userod { UserNum=7,UserName="Example" };
+			B.Security.CurUser=userod??new B.Userod { UserNum=7,UserName="Example" };
 			Server.ClearRequests();
 		}
 
 		public void Dispose() {
 			SynchronizationContext.SetSynchronizationContext(_synchronizationContext);
-			B.Security.CurUser=null;
+			B.Security.CurUser=_userodWas;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRows.FuncGetSessionOverride=null;
 			_prefsFilled.Dispose();
@@ -290,6 +293,106 @@ namespace OpenPmsApi.Tests {
 			Api.Serve(ApiOperations.SignPayPlan,call => new JsonObject { ["IsSigned"]=call.Body["Clear"]==null,["Valid"]=null,["KeyText"]="" },call => "/payplans/"+call.Values[0]+"/Whole");
 		}
 		#endregion Payment plans
+
+		#region Card transactions, saved cards and terminals
+		private static readonly string[] _arrayCardMembers={ "Kind","Source","PatNum","ClinicNum","Amount","TerminalID","ComputerName","CreditCardNum","OriginalTransactionNum" };
+
+		///<summary>startCardTransaction, sendCardTransaction, recordCardTransactionResult, settleCardTransaction and the list. An approval of a patient's card writes the payment of the start, a void or a
+		///refund without one a payment of its own. actionRecorded changes the answer to a result.</summary>
+		public void ServeCards(Action<JsonObject>? actionRecorded=null,Action? actionSend=null) {
+			Dictionary<long,JsonObject> dictDrafts=new Dictionary<long,JsonObject>();
+			Api.Documents["/cardtransactions"]=new JsonObject { ["Items"]=new JsonArray() };
+			Api.Serve(ApiOperations.StartCardTransaction,call => {
+				long cardTransactionNum=Api.NextKey();
+				JsonObject jsonObject=new JsonObject { ["CardTransactionNum"]=cardTransactionNum,["Reference"]="OP"+cardTransactionNum.ToString(CultureInfo.InvariantCulture),["State"]="Prepared",
+					["AccountState"]="Nothing",["UserNum"]=7,["DateTimeStarted"]="2026-12-01T09:00:00-08:00",["PayNum"]=null };
+				foreach(string member in _arrayCardMembers) {
+					jsonObject[member]=call.Body[member]?.DeepClone();
+				}
+				if(call.Body["Payment"] is JsonObject jsonObjectDraft) {
+					dictDrafts[cardTransactionNum]=jsonObjectDraft.DeepClone().AsObject();
+				}
+				Api.Documents[PathOf("cardtransactions",cardTransactionNum)]=jsonObject;
+				long numOriginal=(long?)call.Body["OriginalTransactionNum"]??0;
+				return new JsonObject { ["CardTransaction"]=jsonObject.DeepClone(),
+					["OriginalTransactionID"]=numOriginal==0 ? "" : (string?)Api.Documents[PathOf("cardtransactions",numOriginal)]["TransactionID"] };
+			});
+			Api.Serve(ApiOperations.SendCardTransaction,call => {
+				actionSend?.Invoke();
+				Api.Documents["/cardtransactions/"+call.Values[0]]["State"]="Sent";
+				return Api.Documents["/cardtransactions/"+call.Values[0]].DeepClone();
+			});
+			JsonNode Approve(FakeSetupListsApi.Call call,string result) {
+				JsonObject jsonObject=Api.Documents["/cardtransactions/"+call.Values[0]];
+				if((string?)jsonObject["State"]=="Approved") {//the same result once more, for example after a restart, with another key: answered as it is
+					return jsonObject.DeepClone();
+				}
+				jsonObject["State"]=result=="Unknown" ? "InDoubt" : result;
+				string kind=(string)jsonObject["Kind"]!;
+				if(result=="Approved") {
+					jsonObject["TransactionID"]=(string?)call.Body["TransactionID"];
+					jsonObject["AmountApproved"]=call.Body["Amount"]?.DeepClone();
+					jsonObject["IsCardSaved"]=call.Body["SavedCard"]!=null;
+				}
+				if(result=="Approved" && kind!="Authorize" && kind!="SaveCard" && jsonObject["PatNum"]!=null) {
+					decimal amount=(decimal)call.Body["Amount"]!;
+					JsonObject jsonObjectPayment=dictDrafts.TryGetValue((long)jsonObject["CardTransactionNum"]!,out JsonObject? draft) ? draft.DeepClone().AsObject()
+						: new JsonObject { ["PatNum"]=jsonObject["PatNum"]!.DeepClone(),["PayDate"]=DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
+							["Splits"]=new JsonArray(new JsonObject { ["PatNum"]=jsonObject["PatNum"]!.DeepClone(),["SplitAmt"]=-amount }) };
+					jsonObjectPayment["PayAmt"]=kind=="Refund" || kind=="Void" ? -amount : amount;
+					jsonObjectPayment["PayNote"]=(string?)call.Body["PayNote"]??"";
+					jsonObjectPayment["Receipt"]=(string?)call.Body["Receipt"]??"";
+					jsonObjectPayment["IsCcCompleted"]=true;
+					jsonObjectPayment["PaymentSource"]=(string?)jsonObject["Source"];
+					long payNum=(long?)jsonObjectPayment["PayNum"]??Api.NextKey();
+					SavePayment(jsonObjectPayment,payNum)["CardTransactionNums"]=new JsonArray(jsonObject["CardTransactionNum"]!.DeepClone());
+					jsonObject["PayNum"]=payNum;
+					jsonObject["AccountState"]="Written";
+				}
+				actionRecorded?.Invoke(jsonObject);
+				return jsonObject.DeepClone();
+			}
+			Api.Serve(ApiOperations.RecordCardTransactionResult,call => Approve(call,(string)call.Body["Result"]!));
+			Api.Serve(ApiOperations.SettleCardTransaction,call => Approve(call,(string?)call.Body["Action"]=="NotCharged" ? "NotCharged" : "Approved"));
+			JsonObject ToCard(JsonObject body,long creditCardNum,long patNum) {
+				JsonObject jsonObject=body.DeepClone().AsObject();
+				jsonObject.Remove("Answers");
+				jsonObject.Remove("CopyOfCreditCardNum");
+				jsonObject["CreditCardNum"]=creditCardNum;
+				jsonObject["PatNum"]=patNum;
+				jsonObject["ItemOrder"]=0;
+				jsonObject["CCSource"]="None";
+				jsonObject["HasToken"]=false;
+				return jsonObject;
+			}
+			Api.Serve(ApiOperations.CreateCreditCard,call => {
+				long creditCardNum=Api.NextKey();
+				Api.Documents[PathOf("creditcards",creditCardNum)]=ToCard(call.Body,creditCardNum,(long)call.Body["PatNum"]!);
+				return Api.Documents[PathOf("creditcards",creditCardNum)].DeepClone();
+			});
+			ServeUpdate(ApiOperations.UpdateCreditCard,"creditcards");
+			ServeUpdate(ApiOperations.MoveCreditCard,"creditcards");
+			ServeDelete(ApiOperations.DeleteCreditCard,"creditcards");
+			Api.Serve(ApiOperations.SetCreditCardOrder,call => new JsonObject { ["Items"]=new JsonArray() });
+			Api.Serve(ApiOperations.SetDefaultCardProcedures,call => new JsonObject { ["Changed"]=1 });
+			ApiRowTable apiRowTable=ApiRowTables.Get<B.PayTerminal>();
+			ServeCreate<B.PayTerminal>(apiRowTable.Create!,"payterminals");
+			ServeUpdate(apiRowTable.Update!,"payterminals");
+			ServeDelete(apiRowTable.Delete!,"payterminals");
+			Api.Serve(ApiOperations.ImportXChargeTransactions,call => new JsonObject { ["Added"]=call.Body["Rows"]!.AsArray().Count,["Replaced"]=0,["Unchanged"]=0 });
+		}
+
+		///<summary>A saved card, as getCreditCard answers it: never with its token.</summary>
+		public void StoreCard(B.CreditCard creditCard) {
+			JsonObject jsonObject=B.Api.Ledger.CreditCardSaves.ToBody(creditCard);
+			jsonObject["CreditCardNum"]=creditCard.CreditCardNum;
+			jsonObject["PatNum"]=creditCard.PatNum;
+			jsonObject["ItemOrder"]=creditCard.ItemOrder;
+			jsonObject["CCSource"]=creditCard.CCSource.ToString();
+			jsonObject["HasToken"]=true;
+			Api.Documents[PathOf("creditcards",creditCard.CreditCardNum)]=jsonObject;
+		}
+		#endregion Card transactions, saved cards and terminals
 
 		#region Requests
 		///<summary>"METHOD path" of every request since the last call, and forgets them.</summary>

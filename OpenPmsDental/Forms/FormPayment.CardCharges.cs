@@ -9,6 +9,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
 
@@ -44,7 +45,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,TextVoidOnly);
 				return false;
 			}
-			if(isVoid || _payment.PayNum==0) {//an insurer's card has no payment here: the insurance payment's window checks its own date
+			if(isVoid || IsInsurersCard()) {//an insurer's card has no payment here: the insurance payment's window checks its own date
 				return true;
 			}
 			if(!isSamePayment && HasApprovedCharge()) {
@@ -76,9 +77,10 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>Before a sale: false when the patient's card was charged this amount today already and the user says No. An insurer's card (PayNum 0) isn't asked about.</summary>
+		///<summary>Before a sale: false when the patient's card was charged this amount today already and the user says No. An insurer's card (PayNum 0) isn't asked about. With the ledger saved through
+		///the OpenPMS API the API asks it, when the transaction is started.</summary>
 		private bool AskSameAmount(decimal amount) {
-			return _payment.PayNum==0 || CardSameAmountL.Confirm(this,_payment.PatNum,amount,_payment.PayNum);
+			return LedgerCalls.IsOn() || _payment.PayNum==0 || CardSameAmountL.Confirm(this,_payment.PatNum,amount,_payment.PayNum);
 		}
 
 		private long GetPayTypeForRun(CreditCardSource creditCardSource) {
@@ -130,7 +132,10 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Every void this window makes of a stored payment: the void payment and, where the payment has an accounting transaction, the opposite one.</summary>
-		private static Payment InsertVoidPayment(Payment payment,List<PaySplit> listPaySplits,string receipt,string payNote,CreditCardSource creditCardSource,double payAmt=0) {
+		private Payment InsertVoidPayment(Payment payment,List<PaySplit> listPaySplits,string receipt,string payNote,CreditCardSource creditCardSource,double payAmt=0) {
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+				return RecordVoidRouted(payment,receipt,payNote,payAmt);
+			}
 			Payment paymentVoid=Payments.InsertVoidPayment(payment,listPaySplits,receipt,payNote,creditCardSource,payAmt:payAmt);
 			CardVoidL.MakeAccountingTransaction(payment.PayNum,paymentVoid);
 			return paymentVoid;
@@ -172,6 +177,10 @@ namespace OpenPmsDental {
 		///once"), so it is on the account whatever happens to this window. Save writes it again with what staff changed; Cancel voids it, which is a payment of its own.</summary>
 		private void RecordCardCharge(string transaction="") {
 			_isCCDeclined=false;
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+				RecordCardRouted();
+				return;
+			}
 			if(_payment.PayNum==0) {
 				return;//an insurer's card: the insurance payment's window stores it
 			}
@@ -286,7 +295,10 @@ namespace OpenPmsDental {
 
 		///<summary>The processor did not approve the transaction. The try is in the Audit Trail; the payment gets nothing of it, and an earlier approved charge on it stays.</summary>
 		private void TakeCardDecline(string processor,string transaction,decimal amount,string reference) {
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,CardTransactionLog.GetNotApproved(processor,transaction,amount,reference));
+			EndCard(CardOutcome.Declined);
+			if(!LedgerCalls.IsOn()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,CardTransactionLog.GetNotApproved(processor,transaction,amount,reference));
+			}
 			if(_approvedPaymentState!=null) {
 				_approvedPaymentState.Result=CardRunResult.Declined;
 			}
@@ -344,11 +356,12 @@ namespace OpenPmsDental {
 			_isCCDeclined=false;
 			_indexPayTypeDeclined=-2;
 			string text=cardChargeDoubt.GetLogText();
-			if(!isLogged) {
+			EndCard(CardOutcome.Unknown);
+			if(!isLogged && !LedgerCalls.IsOn()) {
 				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,text);
 			}
 			textNote.Text+=(textNote.Text=="" ? "" : Environment.NewLine)+text;
-			if(_payment.PayNum>0) {
+			if(_payment.PayNum>0 && !LedgerCalls.IsOn()) {//through the API it is in the list of card transactions, with an alert
 				//Now, so that it is there if the program ends before Save; the note alone, because the window keeps in _payment what it works with (PayAmt is what its splits leave over).
 				Payment paymentWithNote=_paymentOld.Clone();
 				paymentWithNote.PayNote=textNote.Text;
@@ -368,12 +381,19 @@ namespace OpenPmsDental {
 		}
 
 		private static void LogVoidPayment(Payment paymentVoid) {
+			if(LedgerCalls.IsOn()) {
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "
 				+paymentVoid.PayAmt.ToStringNetFx("c"));
 		}
 
-		///<summary>A void the processor refused or did not answer: the payment stays as it is.</summary>
-		private void LogVoidNotDone(string processor,string reference) {
+		///<summary>A void the processor refused or did not answer: the payment stays as it is. isRefused: it answered.</summary>
+		private void LogVoidNotDone(string processor,string reference,bool isRefused=false) {
+			EndCard(isRefused ? CardOutcome.Declined : CardOutcome.Unknown);
+			if(LedgerCalls.IsOn()) {
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,processor+" did not confirm the void of "+reference+", "+_payment.PayAmt.ToStringNetFx("c")
 				+". The payment was kept.");
 		}

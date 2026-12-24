@@ -12,6 +12,7 @@ using Microsoft.Web.WebView2.Core;
 using Newtonsoft.Json;
 using OpenPmsDental.Bridges;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.PayConnectService;
 using OpenPmsDentalBusiness.VendorDirect;
 using static OpenPmsDentalBusiness.PayConnect2;
@@ -58,6 +59,15 @@ namespace OpenPmsDental {
 		private int _amountInCentsConfirmed=-1;
 		///<summary>BUGS-LEDGER: the transaction of this window whose result is not known, or null. The payment window tells the user and writes the Audit Trail.</summary>
 		public CardChargeDoubt ChargeDoubtOut;
+		///<summary>MA-ROUTE-LEDGER, set by the payment window while the ledger is saved through the OpenPMS API: called just before PayConnect is asked, with the kind, the amount and the terminal.
+		///False: the card must not be run.</summary>
+		public Func<string,decimal,string,bool> FuncStartCard;
+		///<summary>With FuncStartCard: what came of a transaction that this window ends itself. Any other goes to the payment window.</summary>
+		public Action<string> ActionEndCard;
+		///<summary>With FuncStartCard: the card to save with the transaction's result, null for none.</summary>
+		public CreditCard CreditCardToSave;
+		///<summary>The payment form is shown: the card may be charged on it at any time.</summary>
+		private bool _isHostedFormStarted;
 
 		public FormPayConnect2(long clinicNum,Patient patient,CreditCard creditCard,decimal amount,bool isAddingCard=false) {
 			_clinicNum=clinicNum;
@@ -217,6 +227,9 @@ namespace OpenPmsDental {
 							request.TransType=TransactionType.AuthorizeOnly;
 							TransType=PayConnectService.transType.AUTH;
 					}
+					if(!StartCard(radioAuthorization.Checked ? CardKinds.Authorize : CardKinds.Sale,amountInCents,terminalId)) {
+						return false;
+					}
 					//The library sends a correlation ID as invoiceNumber and, if the answer is lost, looks the transaction up by it.
 					request.InvoiceNumber=PayConnect2.NewCorrelationId();
 					RememberTerminal(terminalId);
@@ -237,6 +250,7 @@ namespace OpenPmsDental {
 						return false;
 					}
 					if(progressOD.IsCancelled){
+						ActionEndCard?.Invoke(CardOutcome.Unknown);
 						return false;
 					}
 					if(!CheckOutcome(_payConnect2Response,request.InvoiceNumber)) {
@@ -308,11 +322,15 @@ namespace OpenPmsDental {
 					}
 					//We have a saved card with a token
 					else {
+						if(!StartCard(CardKinds.Sale,amountInCents,"")) {
+							return false;
+						}
 						_didChargeSavedToken=true;
 						try {
 							_payConnect2Response=PayConnect2.PostCreateTransactionByToken(_patient,_creditCard,amountInCents,_clinicNum);
 						}
 						catch(Exception ex) {
+							ActionEndCard?.Invoke(CardOutcome.NotSent);
 							PayConnect2.LogException("sale",_clinicNum,GetPatNumForLog(),amountInCents,"",ex);
 							MsgBox.Show(this,"Invalid data, unable to send sale transaction");
 							return false;
@@ -332,11 +350,15 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"Amount must be greater than 0.00");
 						return false;
 					}
+					if(!StartCard(CardKinds.Authorize,amountInCents,"")) {
+						return false;
+					}
 					_didChargeSavedToken=true;
 					try {
 						_payConnect2Response=PayConnect2.PostCreateTransactionByToken(_patient,_creditCard,amountInCents,_clinicNum,PayConnect2.TransactionType.AuthorizeOnly);
 					}
 					catch(Exception ex) {
+							ActionEndCard?.Invoke(CardOutcome.NotSent);
 							PayConnect2.LogException("authorize",_clinicNum,GetPatNumForLog(),amountInCents,"",ex);
 							MsgBox.Show(this,"Invalid data, unable to send auth transaction");
 							return false;
@@ -357,6 +379,9 @@ namespace OpenPmsDental {
 					if(amountInCents>0) {
 						refundReferenceIDRequest.Amount=amountInCents;
 					}
+					if(!StartCard(CardKinds.Refund,amountInCents,"")) {
+						return false;
+					}
 					_payConnect2Response=PayConnect2.PostRefundWithReferenceID(refundReferenceIDRequest,_clinicNum,GetPatNumForLog());
 					if(!CheckOutcome(_payConnect2Response,"")) {
 						return false;
@@ -370,6 +395,9 @@ namespace OpenPmsDental {
 					}
 					VoidReferenceIDRequest voidReferenceIDRequest=new VoidReferenceIDRequest();
 					voidReferenceIDRequest.ReferenceId=textRefNumber.Text;
+					if(!StartCard(CardKinds.Void,amountInCents,"")) {
+						return false;
+					}
 					_payConnect2Response=PayConnect2.PutVoidWithReferenceID(voidReferenceIDRequest,_clinicNum,GetPatNumForLog());
 					if(!CheckOutcome(_payConnect2Response,"")) {
 						return false;
@@ -423,6 +451,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(payConnect2Response.ErrorResponse?.Message??Lan.g(this,"Could not reach PayConnect. No charge was made."));
 				_response=PayConnect2.ApiResponseToPayConnectResponse(payConnect2Response);
 				WasPaymentAttempted=_wasPaymentAttemptedBefore;
+				ActionEndCard?.Invoke(CardOutcome.NotSent);
 				return false;
 			}
 			if(payConnect2Response.Outcome==PayConnectRequestOutcome.SentNoResponse
@@ -457,7 +486,58 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The payment form has charged the card. Click Save to put it on the payment.");
 				return;
 			}
+			if(DialogResult!=DialogResult.OK && !LeaveHostedForm()) {//charged after all
+				e.Cancel=true;
+				DialogResult=DialogResult.None;
+				return;
+			}
 			base.OnFormClosing(e);
+		}
+
+		private bool StartCard(string kind,int amountInCents,string terminalId) {
+			if(FuncStartCard==null) {
+				return true;
+			}
+			return LeaveHostedForm() && FuncStartCard(kind,amountInCents/100m,terminalId);
+		}
+
+		///<summary>Bug 74: the payment form is left without its success message. It charges the card by itself, so PayConnect is asked by the order ID what became of it. False when the card was charged: the
+		///window goes on with it, as with a message.</summary>
+		private bool LeaveHostedForm() {
+			if(!_isHostedFormStarted) {
+				return true;
+			}
+			if(_didHostedFormSucceed) {
+				return false;
+			}
+			PayConnect2Response payConnect2Response=null;
+			try {
+				if(_embedOrderId!="") {
+					payConnect2Response=PayConnect2.GetTransactionStatus(_clinicNum,"",orderId:_embedOrderId,patNum:GetPatNumForLog());
+				}
+			}
+			catch(Exception ex) {
+				PayConnect2.LogException("status",_clinicNum,GetPatNumForLog(),0,"",ex);
+			}
+			if(payConnect2Response?.ResponseType==ResponseType.GetStatus && payConnect2Response.GetStatusResponse!=null) {
+				if(PayConnect2.ChargeResponseToPayConnectResponse(payConnect2Response).StatusCode=="0") {
+					_payConnect2Response=payConnect2Response;
+					_didHostedFormSucceed=true;
+					MsgBox.Show(this,"The payment form has charged the card. Click Save to put it on the payment.");
+					return false;
+				}
+				EndHostedForm(CardOutcome.Declined);
+				return true;
+			}
+			bool isAnswered=payConnect2Response!=null && payConnect2Response.Outcome!=PayConnectRequestOutcome.NotSent && payConnect2Response.Outcome!=PayConnectRequestOutcome.SentNoResponse
+				&& payConnect2Response.Outcome!=PayConnectRequestOutcome.ResponseUnreadable;
+			EndHostedForm(isAnswered ? CardOutcome.NotSent : CardOutcome.Unknown);//PayConnect knows no transaction of this order
+			return true;
+		}
+
+		private void EndHostedForm(string result) {
+			_isHostedFormStarted=false;
+			ActionEndCard?.Invoke(result);
 		}
 
 		private void SetChargeDoubt(string reference,string message) {
@@ -531,6 +611,10 @@ namespace OpenPmsDental {
 			_creditCard.CCSource=CreditCardSource.PayConnect;
 			//25.1: keep the name on the card, so later charges (recurring ones too) can print it. Only for a card the cardholder just entered.
 			PayConnect2.SetCardHolderNameFromVendor(_creditCard,cardPaymentMethod.CardHolder,!_didChargeSavedToken);
+			if(FuncStartCard!=null) {//MA-ROUTE-LEDGER: with the transaction's result
+				CreditCardToSave=_creditCard;
+				return;
+			}
 			if(_creditCard.IsNew) {
 				_creditCard.ClinicNum=_clinicNum;
 				_creditCard.Procedures=PrefC.GetString(PrefName.DefaultCCProcs);
@@ -581,11 +665,27 @@ namespace OpenPmsDental {
 				}
 			}
 			string url = "";
+			if(FuncStartCard!=null && !_isAddingCard) {//MA-ROUTE-LEDGER
+				if(amountInCents<=0) {
+					MsgBox.Show(this,"Please enter an amount first.");
+					return;
+				}
+				if(!StartCard(CardKinds.Sale,amountInCents,"")) {
+					return;
+				}
+			}
+			else if(!_isAddingCard && !LeaveHostedForm()) {
+				return;//the form shown before has charged the card
+			}
+			_isHostedFormStarted=!_isAddingCard;
 			Size=new Size(LayoutManager.Scale(959),LayoutManager.Scale(516));
 			try {
 				url=GetiFrameUrl(amountInCents);
 			}
 			catch(ODException ex) {
+				if(_isHostedFormStarted) {
+					EndHostedForm(CardOutcome.NotSent);
+				}
 				FriendlyException.Show("Error loading window.",ex);
 				return;
 			}
@@ -599,6 +699,9 @@ namespace OpenPmsDental {
 					await webViewMain.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(PayConnect2.GetHostedFormRelayScript());
 				});
 				if(!isInitialized) {
+					if(_isHostedFormStarted) {
+						EndHostedForm(CardOutcome.NotSent);
+					}
 					return;
 				}
 			}

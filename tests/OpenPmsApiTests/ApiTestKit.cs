@@ -47,9 +47,14 @@ namespace OpenPmsApi.Tests {
 		[AssemblyInitialize]
 		public static void AssemblyInitialize(TestContext testContext) {
 			OpenPmsDentalTests.TestCodePages.Register();
+			MakeCertificates();
+		}
+
+		///<summary>For another suite that uses the fake API (BPAYTests), which this assembly's own initialization is not for; it ends with AssemblyCleanup.</summary>
+		public static void MakeCertificates() {
 			//CA-GPO: no Group Policy root certificates, whatever the computer has, so a missing office CA means what it says.
 			DataConnectionBase.OfficeCaGroupPolicy.FuncRootsForTests=() => new System.Collections.Generic.List<System.Security.Cryptography.X509Certificates.X509Certificate2>();
-			_testPki=new TestPki();
+			_testPki??=new TestPki();
 		}
 
 		[AssemblyCleanup]

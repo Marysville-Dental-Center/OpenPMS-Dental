@@ -376,7 +376,9 @@ namespace OpenPmsDental{
 				payTerminal.Name=payConnectTerminalInfo.Name;
 				payTerminal.ClinicNum=clinicNum;
 				payTerminal.TerminalID=terminalId;
-				PayTerminals.Insert(payTerminal);
+				if(!LedgerL.TrySave(this,() => PayTerminals.Insert(payTerminal))) {
+					break;
+				}
 				listPayTerminals.Add(payTerminal);
 				countAdded++;
 			}

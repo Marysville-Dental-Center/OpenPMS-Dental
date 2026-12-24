@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.IO;
@@ -6,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using CodeBase;
 
 namespace OpenPmsDental {
@@ -38,6 +40,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			XChargeTransaction xChargeTransaction=new XChargeTransaction();
+			List<XChargeTransaction> listXChargeTransactions=new List<XChargeTransaction>();//MA-ROUTE-LEDGER
 			string[] stringArrayfields;
 			XChargeTransaction xChargeTransactionCheck;
 			using StreamReader streamReader=new StreamReader(importFilePath);
@@ -84,6 +87,12 @@ namespace OpenPmsDental {
 					.AddHoursNetFx(PIn.Double(stringArrayfields[15].Substring(0,2)))
 					.AddMinutesNetFx(PIn.Double(stringArrayfields[15].Substring(3,2)))
 					.AddSecondsNetFx(PIn.Double(stringArrayfields[15].Substring(6,2)));
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the whole file in one request; the API finds the rows that are there already
+					listXChargeTransactions.Add(xChargeTransaction);
+					xChargeTransaction=new XChargeTransaction();
+					line=streamReader.ReadLine();
+					continue;
+				}
 				xChargeTransactionCheck=XChargeTransactions.GetOneMatch(xChargeTransaction.BatchNum,xChargeTransaction.ItemNum,xChargeTransaction.PatNum,xChargeTransaction.TransactionDateTime,xChargeTransaction.TransType);
 				if(xChargeTransactionCheck!=null && xChargeTransaction.Result!="AP DUPE" 
 					&& CompareDouble.IsEqual(xChargeTransactionCheck.Amount,xChargeTransaction.Amount)
@@ -99,6 +108,9 @@ namespace OpenPmsDental {
 				line=streamReader.ReadLine();
 			}
 			Cursor=Cursors.Default;
+			if(LedgerCalls.IsOn() && !LedgerL.TrySave(this,() => CreditCardSaves.ImportXChargeTransactions(listXChargeTransactions))) {
+				return;
+			}
 			MsgBox.Show(this,"Done.");
 		}
 

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
 
@@ -38,6 +39,11 @@ namespace OpenPmsDental {
 		public string ReceiptOut="";
 		///<summary>True if the user asked to save the card (and was allowed to).</summary>
 		public bool DoSaveCard;
+		///<summary>MA-ROUTE-LEDGER, set by the payment window while the ledger is saved through the OpenPMS API: called just before Global Payments is asked, with the kind, the amount, the terminal
+		///and the saved card; the transaction's reference, or null when the card must not be run.</summary>
+		public Func<string,decimal,string,CreditCard,string> FuncStartCard;
+		///<summary>With FuncStartCard: what came of a run that was not approved. An approved one goes to the payment window.</summary>
+		public Action<string> ActionEndCard;
 		///<summary>The payment this window is opened from: it doesn't count as an earlier one of the same amount.</summary>
 		public long PayNumFrom;
 
@@ -194,7 +200,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Choose a card.");
 				return;
 			}
-			if(transType==GpV2TransType.Sale && _patient!=null && !CardSameAmountL.Confirm(this,_patient.PatNum,amount,PayNumFrom)) {
+			if(FuncStartCard==null && transType==GpV2TransType.Sale && _patient!=null && !CardSameAmountL.Confirm(this,_patient.PatNum,amount,PayNumFrom)) {
 				return;
 			}
 			if(ChargeDoubtOut!=null && MessageBox.Show(this,ChargeDoubtOut.GetAskAgainText(),GlobalPaymentsV2.DisplayName,MessageBoxButtons.YesNo)!=DialogResult.Yes) {
@@ -207,6 +213,14 @@ namespace OpenPmsDental {
 			}
 			if(isTerminal) {
 				RememberTerminal(payTerminal.TerminalID);
+			}
+			string referenceStarted=null;
+			if(FuncStartCard!=null) {
+				referenceStarted=FuncStartCard(transType==GpV2TransType.Void ? CardKinds.Void : transType==GpV2TransType.Refund ? CardKinds.Refund : CardKinds.Sale,amount,payTerminal?.TerminalID??"",
+					isTerminal || transType==GpV2TransType.Void ? null : _creditCardSaved);
+				if(referenceStarted==null) {
+					return;
+				}
 			}
 			_isRunning=true;
 			_cancellationTokenSource=new CancellationTokenSource();
@@ -224,7 +238,7 @@ namespace OpenPmsDental {
 					result=await System.Threading.Tasks.Task.Run(() => gpV2Transactions.RunTerminalAsync(_config,payTerminal,transType,amount,actionStatus,cancellationToken));
 				}
 				else {
-					string reference=GlobalPaymentsV2.NewReference(transType==GpV2TransType.Refund ? "RF" : "SL");
+					string reference=referenceStarted??GlobalPaymentsV2.NewReference(transType==GpV2TransType.Refund ? "RF" : "SL");
 					result=await System.Threading.Tasks.Task.Run(() => gpV2Transactions.RunSavedCardAsync(_config,_creditCardSaved,transType,amount,reference,isRecurring:false,
 						cancellationToken));
 				}
@@ -277,6 +291,10 @@ namespace OpenPmsDental {
 
 		private void FinishRun(GlobalPaymentsV2Result result) {
 			long patNum=_patient?.PatNum??0;
+			if(ActionEndCard!=null && !result.IsApproved) {
+				ActionEndCard(GetCardResult(result));
+			}
+			if(FuncStartCard==null)//with it the OpenPMS API writes the line
 			try {
 				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,patNum,GlobalPaymentsV2.BuildLogText(result));
 			}
@@ -305,6 +323,11 @@ namespace OpenPmsDental {
 					+"charged twice.")+(result.DeviceCommandId=="" ? "" : "\r\n"+Lan.g(this,"Terminal command")+": "+result.DeviceCommandId),
 					GlobalPaymentsV2.DisplayName,MessageBoxButtons.OK,MessageBoxIcon.Warning);
 			}
+		}
+
+		///<summary>A result that is not an approval, as a card transaction's.</summary>
+		public static string GetCardResult(GlobalPaymentsV2Result result) {
+			return result.IsInDoubt ? CardOutcome.Unknown : CardOutcome.Declined;
 		}
 
 		private void butCancel_Click(object sender,EventArgs e) {

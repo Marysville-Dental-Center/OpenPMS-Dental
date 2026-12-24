@@ -38,7 +38,7 @@ namespace OpenPmsDental {
 		///<summary>Syncs all the procedures currently in the proc list to all credit card not excluded.</summary>
 		private void butSync_Click(object sender,EventArgs e) {
 			Cursor=Cursors.WaitCursor;
-			CreditCards.SyncDefaultProcs(_listStrCCProcs);
+			LedgerL.TrySave(this,() => CreditCards.SyncDefaultProcs(_listStrCCProcs));
 			Cursor=Cursors.Default;
 		}
 

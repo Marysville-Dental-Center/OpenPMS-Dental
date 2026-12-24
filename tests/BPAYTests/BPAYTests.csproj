@@ -31,5 +31,7 @@
     <!-- For PayPlanL.MakeSecLogEntries and PayPlanL.AdvanceAuditBaseline (static methods). No window is ever shown. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
+    <!-- MA-ROUTE-LEDGER: the fake OpenPMS API, for the payment window with the ledger saved through it (CardRoutedTests). -->
+    <ProjectReference Include="..\OpenPmsApiTests\OpenPmsApiTests.csproj" />
   </ItemGroup>
 </Project>

@@ -208,7 +208,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Delete this terminal? It will no longer be offered when taking payments.")) {
 				return;
 			}
-			PayTerminals.Delete(payTerminal.PayTerminalNum);
+			LedgerL.TrySave(this,() => PayTerminals.Delete(payTerminal.PayTerminalNum));
 			FillGridTerminals();
 		}
 

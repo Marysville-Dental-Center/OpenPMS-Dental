@@ -172,6 +172,9 @@ namespace OpenPmsDentalBusiness{
 				payTerminal.PayTerminalNum=Meth.GetLong(MethodBase.GetCurrentMethod(),payTerminal);
 				return payTerminal.PayTerminalNum;
 			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Rows.ApiRows.Insert(payTerminal);
+			}
 			return Crud.PayTerminalCrud.Insert(payTerminal);
 		}
 
@@ -181,6 +184,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payTerminal);
 				return;
 			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				Api.Rows.ApiRows.Update(payTerminal);
+				return;
+			}
 			Crud.PayTerminalCrud.Update(payTerminal);
 		}
 
@@ -188,6 +195,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long payTerminalNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payTerminalNum);
+				return;
+			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				Api.Rows.ApiRows.Delete(new PayTerminal { PayTerminalNum=payTerminalNum });
 				return;
 			}
 			Crud.PayTerminalCrud.Delete(payTerminalNum);

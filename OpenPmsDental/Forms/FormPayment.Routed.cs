@@ -34,6 +34,9 @@ namespace OpenPmsDental {
 		private void SetStoredAtLoad() {
 			_paymentStored=_payment.PayNum==0 ? null : _paymentOld;
 			_listPaySplitsStored=_payment.PayNum==0 ? new List<PaySplit>() : _listPaySplitsOld;
+			if(LedgerCalls.IsOn()) {
+				CardResultsKept.SendAll();//what a card company answered and the API does not have yet
+			}
 		}
 
 		private void RememberEditAnyway(PaySplit paySplit,bool isEditAnyway) {
@@ -56,7 +59,8 @@ namespace OpenPmsDental {
 				FuncIsEditAnyway=x => _hashSetEditAnyway.Contains(new PaySplitHelper(x)),
 				AccountNumDeposit=accountNum,
 				IsFromCollections=IsFromCollections,
-				IsOverpaymentOnPrincipal=_isOverpaymentOnPrincipal
+				IsOverpaymentOnPrincipal=_isOverpaymentOnPrincipal,
+				CardTransactionNum=_cardTransactionNumToSave
 			};
 			if(IsNew && checkRecurring.Checked) {
 				paymentToSave.CreditCardNum=comboCreditCards.GetSelected<CreditCard>()?.CreditCardNum??0;
@@ -76,6 +80,9 @@ namespace OpenPmsDental {
 			if(PayNumRefunded!=0 && _paymentStored==null && !SaveRefundRouted(accountNum)) {
 				return false;
 			}
+			if(!SaveRefundAdjustments()) {
+				return false;
+			}
 			PaymentStored? paymentStored=null;
 			bool isRefundStored=PayNumRefunded!=0;
 			if(isRefundStored && !IsRefundToFinish()) {
@@ -88,6 +95,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			TakeStored(paymentStored);
+			_cardTransactionNumToSave=0;
 			if(paymentStored.IsAccountingSkipped) {
 				TellAccountingSkipped();
 			}
@@ -114,6 +122,20 @@ namespace OpenPmsDental {
 		///<summary>The refund as staff typed it, for what refundPayment does not take: a check's number and bank, and a surcharge. They follow in a second save.</summary>
 		private Payment? _paymentRefundTyped;
 
+		///<summary>A refund to the card was recorded with the card company's answer: the adjustments that go with it are saved with the first Save after it, once. Not before the void of a closing
+		///window: work that is not refunded after all keeps its price.</summary>
+		private bool SaveRefundAdjustments() {
+			if(PayNumRefunded==0 || _paymentStored==null || _paymentRefundTyped!=null || ListAdjustmentsRefund.Count==0 || _isVoidingOnClose) {
+				return true;
+			}
+			if(!LedgerL.TrySave(this,() => AdjustmentSaves.CreateMany(ListAdjustmentsRefund,_payment.PatNum,ListAdjustmentsRefund,false,ListAnsweredRefund,LedgerL.Ask))) {
+				MsgBox.Show(this,"The refund to the card is saved. The adjustments that go with it are not yet: press Save again.");
+				return false;
+			}
+			ListAdjustmentsRefund=new List<Adjustment>();
+			return true;
+		}
+
 		private bool SaveRefundRouted(long accountNum) {
 			string problem=PaymentSaves.GetRefundProblem(_payment);
 			if(problem!="") {
@@ -129,6 +151,7 @@ namespace OpenPmsDental {
 			}
 			TakeStored(paymentStored);
 			_paymentRefundTyped=paymentTyped;
+			ListAdjustmentsRefund=new List<Adjustment>();//saved with it
 			return true;
 		}
 

@@ -1,0 +1,192 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.2): a card transaction of any window with the ledger saved through the OpenPMS API: started before the card company is asked, and recorded with its
+// answer. An approval that the API does not have yet stays with the window and on this computer, staff are told, and it is sent again.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
+
+namespace OpenPmsDental {
+	public static class CardRunL {
+		private const string LAN="CardRunL";
+		///<summary>Tests only: the user's answer to a message, in place of the message.</summary>
+		public static Func<string,MessageBoxButtons,DialogResult>? FuncShowOverride;
+
+		private static DialogResult Show(IWin32Window? owner,string text,MessageBoxButtons messageBoxButtons=MessageBoxButtons.OK) {
+			return FuncShowOverride!=null ? FuncShowOverride(text,messageBoxButtons) : MessageBox.Show(owner,text,"",messageBoxButtons);
+		}
+
+		///<summary>Null when the card must not be run: refused by the API, not reached, or a question answered with No. The reason is shown. The results of this computer that the API does not have yet go
+		///first.</summary>
+		public static CardRun? Start(IWin32Window? owner,CardStart cardStart) {
+			try {
+				Cursor.Current=Cursors.WaitCursor;
+				CardResultsKept.SendAll();
+				return CardTransactionCalls.Start(cardStart,Ask);
+			}
+			catch(ApiException ex) {
+				if(ex is ApiConfirmDeclinedException) {
+					return null;
+				}
+				Show(owner,LedgerCalls.GetUserText(ex)+"\r\n\r\n"+Lan.g(LAN,"The card was not run."));
+				return null;
+			}
+			finally {
+				Cursor.Current=Cursors.Default;
+			}
+		}
+
+		///<summary>The API's question about the same amount in the program's own words; any other as the ledger's windows ask it.</summary>
+		public static string? Ask(ApiQuestion apiQuestion) {
+			if(apiQuestion.Code!=CardTransactionCalls.CodeSameAmountToday) {
+				return LedgerL.Ask(apiQuestion);
+			}
+			return Show(null,CardSameAmountL.GetText(),MessageBoxButtons.YesNo)==DialogResult.Yes ? LedgerCalls.Yes : null;
+		}
+
+		///<summary>Records the card company's answer. False when the API does not have it yet: for an approval the user was asked to try again and stopped; the window keeps cardRun and tries again
+		///(RecordAgain), and this computer keeps the answer in any case.</summary>
+		public static bool Record(IWin32Window? owner,CardRun cardRun,CardOutcome cardOutcome) {
+			ApiException? exception;
+			bool isRecorded;
+			using(new WaitCursor()) {
+				isRecorded=CardTransactionCalls.TryRecord(cardRun,cardOutcome,out exception);
+			}
+			return isRecorded ? TellRecorded(owner,cardRun) : AskUntilRecorded(owner,cardRun,exception);
+		}
+
+		public static bool RecordAgain(IWin32Window? owner,CardRun cardRun) {
+			ApiException? exception;
+			bool isRecorded;
+			using(new WaitCursor()) {
+				isRecorded=CardTransactionCalls.TryRecordAgain(cardRun,out exception);
+			}
+			return isRecorded ? TellRecorded(owner,cardRun) : AskUntilRecorded(owner,cardRun,exception);
+		}
+
+		private static bool AskUntilRecorded(IWin32Window? owner,CardRun cardRun,ApiException? exception) {
+			if(cardRun.Outcome!.Result!=CardOutcome.Approved) {
+				return false;//no money moved, or nobody knows: the window has told staff what to do, and the answer goes with the next card
+			}
+			while(Show(owner,GetNotRecordedText(cardRun)+"\r\n\r\n"+(exception==null ? "" : LedgerCalls.GetUserText(exception)+"\r\n\r\n")+Lan.g(LAN,"Try to record it again now?"),
+				MessageBoxButtons.YesNo)==DialogResult.Yes)
+			{
+				bool isRecorded;
+				using(new WaitCursor()) {
+					isRecorded=CardTransactionCalls.TryRecordAgain(cardRun,out exception);
+				}
+				if(isRecorded) {
+					return TellRecorded(owner,cardRun);
+				}
+			}
+			return false;
+		}
+
+		public static string GetNotRecordedText(CardRun cardRun) {
+			switch(cardRun.Start.Kind) {
+				case CardKinds.Void:
+					return Lan.g(LAN,"The card transaction was voided. The void is not recorded yet. Do not void it again.");
+				case CardKinds.Refund:
+					return Lan.g(LAN,"The money was given back to the card. The refund is not recorded yet. Do not run the card again.");
+				case CardKinds.Authorize:
+					return Lan.g(LAN,"The amount is held on the card. That is not recorded yet. Do not run the card again.");
+				case CardKinds.SaveCard:
+					return Lan.g(LAN,"The card company has stored the card. It is not saved with the patient yet.");
+				default:
+					return Lan.g(LAN,"The card was charged. The payment is not recorded yet. Do not run the card again.");
+			}
+		}
+
+		///<summary>What staff have to know of a recorded answer. Always true.</summary>
+		private static bool TellRecorded(IWin32Window? owner,CardRun cardRun) {
+			CardTransaction cardTransaction=cardRun.Recorded!;
+			if(cardTransaction.AccountState==CardTransactionCalls.AccountStateNeedsPerson) {
+				Show(owner,Lan.g(LAN,"The card company approved this transaction, but it is not on the account: someone has to check it first. An alert says so. Do not run the card again.")
+					+"\r\n\r\n"+Lan.g(LAN,"Card transaction")+" "+cardRun.Reference);
+				return true;
+			}
+			if(cardRun.Outcome!.CardToSave!=null && cardTransaction.IsCardSaved!=true) {
+				Show(owner,Lan.g(LAN,"The card could not be saved with the patient. Add it again in Credit Card Manage."));
+			}
+			if(cardTransaction.AccountingTransactionSkipped==true) {
+				Show(owner,cardRun.Start.Kind==CardKinds.Void
+					? Lan.g("CardVoidL","The void has gone through, so it is saved, but its accounting transaction could not be made. Do that by hand in Accounting.")
+					: Lan.g("FormPayment","The card transaction has gone through, so the payment is saved, but its accounting transaction could not be made or changed. Do that by hand in "
+						+"Accounting."));
+			}
+			return true;
+		}
+
+		///<summary>When a window closes, or at the end of a run, a transaction that was sent and has no result yet: nobody knows it.</summary>
+		public static void RecordUnknown(IWin32Window? owner,CardRun cardRun,bool isShown) {
+			Record(owner,cardRun,new CardOutcome(CardOutcome.Unknown));
+			if(isShown) {
+				Show(owner,Lan.g(LAN,"Nobody knows whether this card transaction went through. Check with the card company before you run the card again. An alert says so.")+"\r\n\r\n"
+					+Lan.g(LAN,"Card transaction")+" "+cardRun.Reference);
+			}
+		}
+
+		#region X-Web
+		///<summary>A void or a return through X-Web. funcRun asks X-Web; its own row stays the program's, the payment is the API's. Null when it was not done, which is shown. creditCard: the card of a
+		///return, whose renewed expiration or number is saved with it. isPositive: the void of a refund.</summary>
+		public static XWebResponse? RunXWeb(IWin32Window? owner,CardStart cardStart,Func<XWebResponse> funcRun,bool isPositive=false,CreditCard? creditCard=null) {
+			CardRun? cardRun=Start(owner,cardStart);
+			if(cardRun==null) {
+				return null;
+			}
+			XWebResponse xWebResponse;
+			try {
+				xWebResponse=funcRun();
+			}
+			catch(Exception ex) {
+				string result=GetResult(ex);
+				Record(owner,cardRun,new CardOutcome(result));
+				Show(owner,ex.Message);
+				if(result==CardOutcome.Unknown) {
+					Show(owner,Lan.g(LAN,"Nobody knows whether this card transaction went through. Check with the card company before you run the card again. An alert says so."));
+				}
+				return null;
+			}
+			CreditCard? creditCardChanged=creditCard?.Copy();
+			CardOutcome cardOutcome=new CardOutcome(CardOutcome.Approved) { TransactionID=xWebResponse.TransactionID??"",Amount=(decimal)Math.Abs(xWebResponse.Amount),
+				PayNote=xWebResponse.GetFormattedNote(isPositive),XWebResponseNum=xWebResponse.XWebResponseNum,
+				CardToSave=creditCardChanged!=null && XWebs.ApplyDeclineMinimizer(creditCardChanged,xWebResponse) ? creditCardChanged : null };
+			Record(owner,cardRun,cardOutcome);
+			return xWebResponse;
+		}
+
+		///<summary>What an X-Web call that failed leaves: refused by X-Web, not sent, or not known.</summary>
+		internal static string GetResult(Exception exception) {
+			if(!(exception is ODException oDException)) {
+				return CardOutcome.Unknown;
+			}
+			switch((ODException.ErrorCodes)oDException.ErrorCode) {
+				case ODException.ErrorCodes.XWebDTGFailed:
+					return CardOutcome.Declined;
+				case ODException.ErrorCodes.OtkArgsInvalid:
+				case ODException.ErrorCodes.XWebProgramProperties:
+				case ODException.ErrorCodes.MaxRequestDataExceeded:
+					return CardOutcome.NotSent;
+				default:
+					return CardOutcome.Unknown;
+			}
+		}
+		#endregion X-Web
+
+		private sealed class WaitCursor:IDisposable {
+			public WaitCursor() {
+				Cursor.Current=Cursors.WaitCursor;
+			}
+
+			public void Dispose() {
+				Cursor.Current=Cursors.Default;
+			}
+		}
+	}
+}

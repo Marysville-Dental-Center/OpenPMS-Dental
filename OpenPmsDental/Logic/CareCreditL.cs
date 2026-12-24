@@ -5,6 +5,7 @@ using CodeBase.VendorDirect;
 using Microsoft.Web.WebView2.Core;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Bridges;
 
@@ -51,6 +52,27 @@ namespace OpenPmsDental {
 		{
 			return TryLaunchCareCreditPage("PR","C",patient,provNum,clinicNum,CareCredit.IsMerchantNumberByProv,purchaseAmt:purchaseAmt,
 				estimatedFeeAmt:estimatedFeeAmt,invoiceNumber:invoiceNum,noteMemo:practiceMemo,promoCode:promoCode,payNum:payNum,doShowPage:false);
+		}
+
+		///<summary>MA-ROUTE-LEDGER: the purchase page of a payment that is not stored: it goes with the request, and the OpenPMS API writes it once CareCredit has the purchase. Not shown; null after
+		///telling the user why not.</summary>
+		public static SystemCareCreditPage GetPurchasePageForDraft(System.Windows.Forms.IWin32Window owner,Patient patient,long provNum,long clinicNum,double purchaseAmt,
+			PaymentToSave paymentToSave)
+		{
+			if(!IsEnabledShowMessage()) {
+				return null;
+			}
+			SystemCareCreditPageRequest systemCareCreditPageRequest=ProgramLinkRules.GetCareCreditPageRequest("PR","C",patient.PatNum,clinicNum,provNum,CareCredit.IsMerchantNumberByProv,null,
+				purchaseAmt,0,purchaseAmt,null,null,null,0);
+			SystemCareCreditPage systemCareCreditPage=null;
+			if(!LedgerL.TrySave(owner,() => systemCareCreditPage=CardTransactionCalls.OpenCareCreditPage(paymentToSave,systemCareCreditPageRequest,CardRunL.Ask))) {
+				return null;
+			}
+			if(!CareCredit.IsHostedPageUrl(systemCareCreditPage.PageUrl)) {
+				MsgBox.Show("CareCreditL","The CareCredit page address is not on the hosted-page host set in CareCredit Setup.");
+				return null;
+			}
+			return systemCareCreditPage;
 		}
 
 		///<summary>The QuickScreen request page, not shown: its row and address, or null. The API sends the patient's original batch reference.</summary>

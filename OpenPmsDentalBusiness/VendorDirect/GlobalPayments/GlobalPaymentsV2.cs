@@ -396,6 +396,19 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 		///kept. Returns the new card, or null when there was nothing to save or the same token is already saved for the patient.</summary>
 		public static CreditCard SaveCard(long patNum,long clinicNum,GlobalPaymentsV2Result result) {
 			Meth.NoCheckMiddleTierRole();
+			CreditCard creditCard=MakeCard(patNum,clinicNum,result);
+			if(creditCard==null) {
+				return null;
+			}
+			CreditCards.Insert(creditCard);
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,patNum,DisplayName+" "+Lans.g("GlobalPayments","card added, ending")+" "
+				+result.CardLast4);
+			return creditCard;
+		}
+
+		///<summary>SaveCard's card, not saved.</summary>
+		public static CreditCard MakeCard(long patNum,long clinicNum,GlobalPaymentsV2Result result) {
+			Meth.NoCheckMiddleTierRole();
 			if(result==null || !result.IsApproved || string.IsNullOrWhiteSpace(result.PaymentMethodId) || patNum==0) {
 				return null;
 			}
@@ -414,9 +427,6 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 			creditCard.Procedures=PrefC.GetString(PrefName.DefaultCCProcs);
 			creditCard.CCSource=CreditCardSource.MeetInTheCloudTerminal;
 			creditCard.ClinicNum=clinicNum;
-			CreditCards.Insert(creditCard);
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardEdit,patNum,DisplayName+" "+Lans.g("GlobalPayments","card added, ending")+" "
-				+result.CardLast4);
 			return creditCard;
 		}
 		#endregion Cards

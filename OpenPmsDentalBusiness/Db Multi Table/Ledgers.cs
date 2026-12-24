@@ -160,6 +160,9 @@ namespace OpenPmsDentalBusiness{
 		///Returns error message if someone is currently computing aging. Otherwise returns empty string.</summary>
 		public static string ComputeAgingForPaysplitsAllocatedToDiffPats(long patNum,List<PaySplit> listPaySplits) {
 			Meth.NoCheckMiddleTierRole();;
+			if(Api.Ledger.LedgerCalls.IsOn()) {
+				return "";//MA-ROUTE-LEDGER: the API works the aging out with the save
+			}
 			List<long> listFamPatNums=Patients.GetFamily(patNum).ListPats.Select(x => x.PatNum).ToList();
 			//Get all PatNums not in the patient's family
 			List<long> listPatNumsAssociatedToDiffFam=listPaySplits.Where(x => !listFamPatNums.Contains(x.PatNum)).Select(y => y.PatNum).Distinct().ToList();
