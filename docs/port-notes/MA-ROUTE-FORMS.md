@@ -97,8 +97,9 @@ number in the list below), or **CLOSE (program)**.
 | 21 | A layout that is used, deleted | the program's words for each use | the API's words with the names | CLOSE (API), 5 |
 | 22 | Sheets sent to the kiosk: the order of their rows | fields, then parameters | parameters first, as in Fill Sheet | no effect: the signature is made later, over the order stored |
 | 23 | An empty signature box of an eForm | stored as `0` | stored empty | no effect: both read as not signed |
+| 24 | Save of an eForm nobody changed, the first time after it was made | written again without the seconds of its date, with a line that it was edited | read, and nothing is saved or logged | BUG 68 |
 
-23 rows: 10 bugs of the program, 6 of the owner, 5 to close by the API (one of them also the owner's), 2 without effect, none by the program.
+24 rows: 11 bugs of the program, 6 of the owner, 5 to close by the API (one of them also the owner's), 2 without effect, none by the program.
 
 The same, although it is done another way:
 
@@ -138,4 +139,24 @@ with `PatNum` null (an anonymous screening); the lines of `deleteScreenGroup` fo
 
 ## Tests
 
-TESTS_PLACEHOLDER
+The gate (Debug, x64, 2026-12-24): the full build with analyzers, then 22 suites, 6,488 tests: 6,358 passed, 129 skipped (galleries, and tests of a signature pad, the password vault or a recorded build), 1 failed.
+
+| Suite | Total | Passed | Skipped | Suite | Total | Passed | Skipped |
+|---|---|---|---|---|---|---|---|
+| OpenPmsApiTests | 2,346 | 2,322 (run again) | 24 | EFormTests | 77 | 77 | 0 |
+| UnitTests | 1,725 | 1,722 | 3 | BPRINTTests | 71 | 71 | 0 |
+| UiRefreshTests | 599 | 506 | 93 | SignatureTests | 55 | 55 | 0 |
+| ImagingTests | 223 | 223 | 0 | M2SHEETSTests | 53 | 53 | 0 |
+| ODOPTSTests | 219 | 219 | 0 | M2EFTests | 46 | 46 | 0 |
+| ProjectFileTests | 172 | 171 | 1 | ChartLetterTests | 45 | 45 | 0 |
+| BPROCTests | 161 | 161 | 0 | S0FTests | 36 | 36 | 0 |
+| BCLAIMTests | 159 | 158 | 1 | SheetTests | 31 | 31 | 0 |
+| MiddleTierMockTests | 152 | 152 | 0 | BDBMTests | 30 | 30 | 0 |
+| NoHqTests | 147 | 147 | 0 | FormatParityTests | 21 | 21 | 0 |
+| BINBTests | 107 | 100 | 7 | EFormPrintTests | 13 | 13 | 0 |
+
+The one failure was `ProceduresSignerTests.OperationsThatTakeNoSigner_AreNeverSentOne`: its list of the operations that take a signer lacked `saveSheet`, which the client of this specification has. The list was
+corrected and OpenPmsApiTests run again whole: 2,322 passed, 24 skipped, none failed. The other suites were not run again; only that test and documents changed.
+
+New: 54 tests of the four classes above, and those of the program's own path: `BPROCTests/SheetFillWindowDbTests` (60), `EFormTests/EFormMoveAndCutDbTests` (61, 62) and
+`ImagingTests/EobAmendmentFilesDbTests` (24, and who may delete an EOB).

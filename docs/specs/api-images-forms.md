@@ -809,6 +809,8 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     **Fixed in the API**: 404, and the window stays open.
 67. `IS` `DeleteEobAttach`: the EOB of a file that is in use loses its row, and the file stays in the EOBs folder for good.
     **Fixed in the API**: `deleteEobAttach` answers 409 `file_in_use` and deletes neither.
+68. `Frm/FrmEFormFillEdit.xaml.cs` `TryToSaveData`: the window shows the form's date without seconds and compares it with the stored one, so Save of a form nobody changed, the first time after it was made, writes
+    it again and logs an edit. **Fixed with the move**: the same minute is the same date (`EFormWindowSave`), and a form in which nothing differs is not sent.
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 
