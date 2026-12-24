@@ -124,6 +124,9 @@ namespace OpenPmsDentalBusiness {
 			if(dateConversion.Year<1880) {
 				throw new ApplicationException(Lans.g("FormDatabaseMaintenance","Enter a valid conversion date."));
 			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Ledger.LedgerMaintenance.MoveToConversionDate(listPayNums,dateConversion);
+			}
 			Dictionary<long,DbmConvPaymentDateRow> dictRows=GetConversionPaymentDateRows(dateConversion).ToDictionary(x => x.PayNum);
 			List<DbmLog> listDbmLogs=new List<DbmLog>();
 			int countChanged=0;

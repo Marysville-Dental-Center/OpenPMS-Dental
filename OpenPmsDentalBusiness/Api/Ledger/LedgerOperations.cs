@@ -32,11 +32,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ApiOperations.GetRepeatCharge,ApiOperations.SaveRepeatCharge,ApiOperations.DeleteRepeatCharge,ApiOperations.AddRepeatChargeNow,ApiOperations.UpdateRepeatChargeAmounts,
 			ApiOperations.DeletePendingRecurringCharge,ApiOperations.RunFinanceCharges,ApiOperations.UndoFinanceCharges,ApiOperations.RunLateCharges,ApiOperations.UndoLateCharges,
 			ApiOperations.GetBillingChargeRun,ApiOperations.CancelWorkflowRun,
-			//saved cards and card transactions, the card companies' terminals, X-Charge's report
+			//Database Maintenance
+			ApiOperations.RunLedgerMaintenanceCheck,ApiOperations.DetachInvalidPayPlanPayments,ApiOperations.MoveConversionIncomeTransfers,
+			//saved cards and card transactions, X-Charge's report; the terminals are plain rows
 			ApiOperations.StartCardTransaction,ApiOperations.SendCardTransaction,ApiOperations.RecordCardTransactionResult,ApiOperations.SettleCardTransaction,ApiOperations.GetCardTransaction,
 			ApiOperations.ListCardTransactions,ApiOperations.GetCreditCard,ApiOperations.CreateCreditCard,ApiOperations.UpdateCreditCard,ApiOperations.DeleteCreditCard,ApiOperations.MoveCreditCard,
-			ApiOperations.SetCreditCardOrder,ApiOperations.SetDefaultCardProcedures,ApiOperations.GetPayTerminal,ApiOperations.CreatePayTerminal,ApiOperations.UpdatePayTerminal,
-			ApiOperations.DeletePayTerminal,ApiOperations.ImportXChargeTransactions,ApiOperations.OpenCareCreditPage,
+			ApiOperations.SetCreditCardOrder,ApiOperations.SetDefaultCardProcedures,ApiOperations.ImportXChargeTransactions,ApiOperations.OpenCareCreditPage,
 		};
 
 		///<summary>The operations the area's saves use; the server must list them all.</summary>

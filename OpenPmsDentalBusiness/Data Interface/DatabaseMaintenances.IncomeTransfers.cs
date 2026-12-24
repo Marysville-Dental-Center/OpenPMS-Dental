@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaymentIncomeTransferIssues),verbose);
+			}
 			List<DbmIncomeTransferRow> listRowsWithPayType=GetIncomeTransfersWithPayType();
 			List<DbmIncomeTransferRow> listRowsManual=GetIncomeTransfersNotBalanced();
 			List<DbmIncomeTransferRow> listRowsWithAmount=listRowsManual.FindAll(x => x.HasAmount);

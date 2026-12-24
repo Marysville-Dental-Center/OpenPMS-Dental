@@ -5135,6 +5135,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(InsPayPlanWithNonZeroGuarantor),verbose);
+			}
 			//Gets a list of payplans of type insurance that have a guarantor that is greater than 0 
 			//Insurance Payment Plans gathered based on PlanNum and InsSubNum, which should only be populated for non-Insurance Payment Plans
 			//as per our Database Documentation.
@@ -5174,6 +5177,9 @@ namespace OpenPmsDentalBusiness {
 		public static string InsPayPlanWithPatientPayments(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(InsPayPlanWithPatientPayments),verbose);
 			}
 			//Gets a list of payplans of type insurance that have patient payments attached to them and no insurance payments attached
 			string command=@"SELECT payplan.PayPlanNum 
@@ -7448,6 +7454,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaymentDetachMissingDeposit),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -7487,6 +7496,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PaymentMissingPaySplit(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaymentMissingPaySplit),verbose);
 			}
 			string log="";
 			string command;
@@ -7622,6 +7634,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PayPlanChargeWithInvalidPayPlanNum),verbose);
+			}
 			string command="SELECT COUNT(DISTINCT PayPlanNum) FROM (SELECT PayPlanNum FROM payplancharge WHERE PayPlanNum NOT IN(SELECT PayPlanNum FROM payplan) "
 				+"UNION SELECT PayPlanNum FROM creditcard WHERE PayPlanNum>0 AND PayPlanNum NOT IN(SELECT PayPlanNum FROM payplan)) A";
 			int count=PIn.Int(Db.GetCount(command));
@@ -7669,6 +7684,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PaySplitAttachedToDeletedProc(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaySplitAttachedToDeletedProc),verbose);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
@@ -7747,6 +7765,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaySplitAttachedToItself),verbose);
+			}
 			string command="SELECT * FROM paysplit WHERE FSplitNum=SplitNum";
 			DataTable table=Db.GetTable(command);
 			if(table.Rows.Count==0 && !verbose) {
@@ -7781,6 +7802,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PaySplitTransfersWithNoUnearnedType(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaySplitTransfersWithNoUnearnedType),verbose);
 			}
 			string log="";
 			string methodName=MethodBase.GetCurrentMethod().Name;
@@ -7829,6 +7853,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PaySplitUnearnedAttachedToCompletedProcedures(bool verbose,DbmMode dbmMode,long patNum=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
+			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaySplitUnearnedAttachedToCompletedProcedures),verbose,patNum);
 			}
 			string log="";
 			//Find every completed procedure that has a unearned payment splits associated that do not balance out.
@@ -7891,6 +7918,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PaySplitWithInvalidPayNum(bool verbose,DbmMode dbmMode,long patNum=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
+			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaySplitWithInvalidPayNum),verbose,patNum);
 			}
 			string log="";
 			//Get the unique PayNums for orphaned paysplits.
@@ -8009,6 +8039,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaySplitWithInvalidPayPlanChargeNum),verbose);
+			}
 			string log="";
 			string command="SELECT paysplit.SplitNum FROM paysplit WHERE paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum!=0";
 			List<long> listSplitNums=Db.GetListLong(command);
@@ -8045,6 +8078,9 @@ namespace OpenPmsDentalBusiness {
 		public static string PaySplitWithInvalidPayPlanNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PaySplitWithInvalidPayPlanNum),verbose);
 			}
 			string log="";
 			string command;
@@ -12509,6 +12545,9 @@ HAVING cnt>1";
 		public static string DetachInvalidPaymentPlanPayments() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
+			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Ledger.LedgerMaintenance.DetachInvalidPayments();
 			}
 			string resultsMsg="";
 			DataTable table=GetPaySplitsAttachedToInsurancePaymentPlan();
