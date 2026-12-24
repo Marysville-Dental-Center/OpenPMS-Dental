@@ -406,6 +406,7 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrEmpty(fieldNameOld) || string.IsNullOrEmpty(fieldNameNew) || fieldNameNew==fieldNameOld) {
 				return 0;
 			}
+			OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.CheckDirect("EFormPatFields.UpdateDbLinksForRename");//MA-ROUTE-FORMS: the API's rename of a patient field does it
 			string dbLinkNew=POut.String(ToDbLink(fieldNameNew));
 			string dbLinkOld=POut.String(ToDbLink(fieldNameOld));
 			string command="UPDATE eformfielddef SET DbLink='"+dbLinkNew+"' WHERE DbLink='"+dbLinkOld+"'";

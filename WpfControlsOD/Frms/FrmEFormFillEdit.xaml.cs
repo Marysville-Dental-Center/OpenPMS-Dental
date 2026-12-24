@@ -14,6 +14,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
 using CodeBase;
 using OpenPmsDental.Drawing;
@@ -54,6 +55,7 @@ namespace OpenPmsDental {
 		private void FrmEFormFillEdit_Load(object sender, EventArgs e) {
 			_listEFormFieldsOld=EFormFields.GetDeepCopy(EFormCur.ListEFormFields);
 			_patNumOld=EFormCur.PatNum;
+			_eFormWindowSave=ImagesCalls.IsOn() ? new EFormWindowSave(EFormCur) : null;//MA-ROUTE-FORMS
 			Lang.F(this);
 			ctrlEFormFill.ListEFormFields=EFormCur.ListEFormFields;//two references to same list of objects
 			ctrlEFormFill.PatNum=EFormCur.PatNum;//Patient List and Ins Pick fields read this patient's family
@@ -109,6 +111,12 @@ namespace OpenPmsDental {
 			}
 			if(EFormCur.IsNew){
 				IsDialogCancel=true;
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: with its fields and the security log's line
+				if(SetupListsL.TrySave(() => EForms.Delete(EFormCur.EFormNum,_patNumOld))) {
+					IsDialogOK=true;
+				}
 				return;
 			}
 			EFormCur.PatNum=_patNumOld;//a Change Patient that was not saved: the form is deleted from the chart it is in, and logged there
@@ -364,7 +372,9 @@ namespace OpenPmsDental {
 			}
 			isChanged|=EFormCur.DateTimeSubmitted!=dateTimeSubmitted;
 			//Open Dental 26.1: a signature that is new or changed gets the server time; a cleared one loses its time.
-			EFormFields.SetDateTimeSigs(EFormCur.ListEFormFields,_listEFormFieldsOld,() => MiscData.GetNowDateTime());
+			if(_eFormWindowSave==null) {//MA-ROUTE-FORMS: else the API does it with the save
+				EFormFields.SetDateTimeSigs(EFormCur.ListEFormFields,_listEFormFieldsOld,() => MiscData.GetNowDateTime());
+			}
 			isChanged|=EFormFields.IsAnyChanged(EFormCur.ListEFormFields,_listEFormFieldsOld);
 			//Auto Import fields (Open Dental 25.1) are written into the patient record only by the save that first inserts the form. A form that was
 			//already in the database, whether saved here earlier or filled by Open Dental, is never imported again by opening and saving it.
@@ -372,6 +382,14 @@ namespace OpenPmsDental {
 			bool doAutoImport=EFormImport.ShouldAutoImportOnSave(EFormCur);
 			if(!isChanged){
 				_wasUnchanged=true;
+				return;
+			}
+			if(!OkToSaveBecauseNoOtherEdits()) {
+				_wasError=true;
+				return;
+			}
+			if(_eFormWindowSave!=null) {//MA-ROUTE-FORMS: the whole form in one save, see FrmEFormFillEdit.Routed.cs
+				SaveRouted(dateTimeShown,dateTimeSubmitted,saveImageCategory);
 				return;
 			}
 			_listEFormFieldsOld=EFormFields.GetDeepCopy(EFormCur.ListEFormFields);

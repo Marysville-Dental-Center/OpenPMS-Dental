@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -65,6 +66,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static long Insert(EForm eForm){
+			ImagesCalls.CheckDirect("EForms.Insert");//MA-ROUTE-FORMS: an eForm is saved whole (EFormWindowSave)
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				eForm.EFormNum=Meth.GetLong(MethodBase.GetCurrentMethod(),eForm);
 				return eForm.EFormNum;
@@ -74,6 +76,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<Summary>Saves a list of eForms, including their fields, to the Database. Only saves new eForms, ignores eForms that are not new.</Summary>
 		public static void SaveNewEForms(List<EForm> listEForms) {
+			ImagesCalls.CheckDirect("EForms.SaveNewEForms");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listEForms);
 				return;
@@ -94,6 +97,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Update(EForm eForm){
+			ImagesCalls.CheckDirect("EForms.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eForm);
 				return;
@@ -101,10 +105,27 @@ namespace OpenPmsDentalBusiness{
 			Crud.EFormCrud.Update(eForm);
 		}
 
+		///<summary>True when somebody else saved the form since this copy of it was read (or last saved here), so that saving it writes over their answers: another computer, or the
+		///patient on the website or the tablet. False for a new form, or one that is gone.</summary>
+		public static bool IsChangedSinceRead(EForm eForm) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),eForm);
+			}
+			if(eForm.IsNew || eForm.EFormNum==0) {
+				return false;
+			}
+			EForm eFormDb=Crud.EFormCrud.SelectOne(eForm.EFormNum);
+			return eFormDb!=null && eFormDb.DateTEdited>eForm.DateTEdited;
+		}
+
 		///<summary></summary>
 		public static void Delete(long eFormNum,long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eFormNum,patNum);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: with its fields and the security log's line
+				EFormSaves.Delete(eFormNum);
 				return;
 			}
 //todo: mark deleted instead, just like sheets

@@ -12,6 +12,7 @@ using System.Windows.Documents;
 using Newtonsoft.Json;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -28,6 +29,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static long Insert(EFormField eFormField){
+			ImagesCalls.CheckDirect("EFormFields.Insert");//MA-ROUTE-FORMS: an answer is saved with its form alone, as it is part of what was signed
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				eFormField.EFormFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),eFormField);
 				return eFormField.EFormFieldNum;
@@ -180,6 +182,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void DeleteForForm(long eFormNum) {
+			ImagesCalls.CheckDirect("EFormFields.DeleteForForm");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eFormNum);
 				return;

@@ -451,6 +451,19 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>MA-ROUTE-FORMS: the program's box of each signature field, to be read for a save through the OpenPMS API.</summary>
+		public List<(EFormField eFormField,OpenPmsDental.UI.SignatureBoxWrapper signatureBoxWrapper)> GetSignatureBoxes(){
+			List<(EFormField,OpenPmsDental.UI.SignatureBoxWrapper)> listBoxes=new List<(EFormField,OpenPmsDental.UI.SignatureBoxWrapper)>();
+			for(int i=0;i<ListEFormFields.Count;i++){
+				if(ListEFormFields[i].FieldType==EnumEFormFieldType.SigBox
+					&& ((ListEFormFields[i].TagOD as Border)?.Child as StackPanel)?.Children.OfType<WpfControls.UI.SignatureBoxWrapper>().FirstOrDefault() is WpfControls.UI.SignatureBoxWrapper signatureBoxWrapper)
+				{
+					listBoxes.Add((ListEFormFields[i],signatureBoxWrapper.signatureBoxWrapper));
+				}
+			}
+			return listBoxes;
+		}
+
 		///<summary>True when the form still holds a signature that was there when the fields were laid out (the form was opened, or shown anew) and that nobody changed since: a save must leave the answers as they are, because they are part of that signature.</summary>
 		public bool IsEarlierSignatureKept(){
 			for(int i=0;i<ListEFormFields.Count;i++){
