@@ -2,7 +2,7 @@
 
 The bugs of [api-preferences.md](../specs/api-preferences.md), section 6, found when the preferences were listed for the OpenPMS API. Fixed in the program: 1 to 8, 10 to 13, 15 and 17 to 21, and of 16 the part that belongs
 to the main window. Two are the API's, because only one operation for the whole window can hold them: 9 (one save) and the rest of 16 (a log line that names what changed); their exact rules are in section 6.1 there. 14 (three
-settings that nothing reads) is left as it is until the owner has said whether they are hidden.
+settings that nothing reads) is not fixed here: the owner decided on 2026-12-24 that they are to work ([settings-made-to-work.md](../specs/settings-made-to-work.md)).
 
 No schema change, no layout change. No setting has another meaning or another default.
 
