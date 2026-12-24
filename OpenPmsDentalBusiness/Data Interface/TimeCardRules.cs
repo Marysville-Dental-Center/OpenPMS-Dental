@@ -866,7 +866,9 @@ namespace OpenPmsDentalBusiness{
 			if(errors!="") {
 				throw new Exception(Employees.GetNameFL(employee)+" has the following errors:\r\n"+errors);
 			}
-			//first, delete all existing non manual overtime entries
+			//Worked out first without the automatic adjustments: when it can't be, they stay as they are (number 37).
+			GetWeeklyOvertime(employee,MergeClockEventAndTimeAdjust(listClockEvents,listTimeAdjusts.FindAll(x => !x.IsAuto)));
+			//then, delete all existing non manual overtime entries
 			for(int i=0;i<listTimeAdjusts.Count;i++) {
 				if(listTimeAdjusts[i].IsAuto) {
 					TimeAdjusts.Delete(listTimeAdjusts[i]);
@@ -876,8 +878,19 @@ namespace OpenPmsDentalBusiness{
 			}
 			//refresh list after it has been cleaned up.
 			listTimeAdjusts=TimeAdjusts.Refresh(employee.EmployeeNum,dateStart,dateTime);
-			ArrayList arrayListMerged=MergeClockEventAndTimeAdjust(listClockEvents,listTimeAdjusts);
-			//then, fill grid
+			List<TimeAdjust> listTimeAdjustsNew=GetWeeklyOvertime(employee,MergeClockEventAndTimeAdjust(listClockEvents,listTimeAdjusts));
+			for(int i=0;i<listTimeAdjustsNew.Count;i++) {
+				listTimeAdjustsNew[i].SecuUserNumEntry=Security.CurUser.UserNum;
+				TimeAdjusts.Insert(listTimeAdjustsNew[i]);
+				SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,
+					"Weekly overtime was calculated. "+TimeCardLog.GetTimeAdjustCreated(listTimeAdjustsNew[i]),listTimeAdjustsNew[i].TimeAdjustNum,DateTime.MinValue);
+			}
+		}
+
+		///<summary>The automatic adjustments Calc Weekly makes, one for each week over 40 hours and clinic. Writes nothing; throws when a clinic's hours of a week are below zero.</summary>
+		private static List<TimeAdjust> GetWeeklyOvertime(Employee employee,ArrayList arrayListMerged) {
+			List<TimeAdjust> listTimeAdjustsNew=new List<TimeAdjust>();
+			//fill grid
 			Calendar calendar=CultureInfo.CurrentCulture.Calendar;
 			CalendarWeekRule calendarWeekRule=CalendarWeekRule.FirstFullWeek;//CultureInfo.CurrentCulture.DateTimeFormat.CalendarWeekRule;
 			//rule=CalendarWeekRule.FirstFullWeek;//CalendarWeekRule is an Enum. For these calculations, we want to use FirstFullWeek, not FirstDay;
@@ -968,13 +981,11 @@ namespace OpenPmsDentalBusiness{
 					timeAdjust.RegHours=-timeAdjust.OTimeHours;
 					timeAdjust.ClinicNum=listClinicNums[c];
 					timeAdjust.IsUnpaidProtectedLeave=false;
-					timeAdjust.SecuUserNumEntry=Security.CurUser.UserNum;
-					TimeAdjusts.Insert(timeAdjust);
-					SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,
-						"Weekly overtime was calculated. "+TimeCardLog.GetTimeAdjustCreated(timeAdjust),timeAdjust.TimeAdjustNum,DateTime.MinValue);
+					listTimeAdjustsNew.Add(timeAdjust);
 				}
 				weekIdx++;
 			}
+			return listTimeAdjustsNew;
 		}
 
 		///<summary>Merges a list of ClockEvent and a list of TimeAdjust, sorted by ClockEvent.TimeDisplayed1 and TimeAdjust.TimeEntry</summary>

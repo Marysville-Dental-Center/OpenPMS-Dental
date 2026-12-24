@@ -329,7 +329,12 @@ namespace OpenPmsDentalBusiness {
 				if(clockEvent.IsWorkingHome!=isAtHome) { //If coming back from break, and switching locations between home / office
 					//This Sleep will ensure that the end of the break is before the end of the clockevent, otherwise it would break calc daily functionality.
 					System.Threading.Thread.Sleep(1000); 
-					ClockOut(employeeNum,TimeClockStatus.Home); //Home means not lunch or break is being counted.
+					ClockEvent clockEventWorked=ClockEvents.GetLastEvent(employeeNum);
+					if(clockEventWorked!=null && clockEventWorked.ClockStatus!=TimeClockStatus.Break
+						&& (clockEventWorked.TimeDisplayed2.Year<1880 || HasFutureClockOut(clockEventWorked)))
+					{//not when a correction of the time card has clocked them out during the break: there is nothing to end then
+						ClockOut(employeeNum,TimeClockStatus.Home); //Home means not lunch or break is being counted.
+					}
 					//This Sleep will ensure that New clockevent starts a second after the first clockevent ends, otherwise it causes incorrect employee status.
 					System.Threading.Thread.Sleep(1000); 
 					ClockIn(employeeNum,isAtHome);//Clock in to start new clockEvent from new location.

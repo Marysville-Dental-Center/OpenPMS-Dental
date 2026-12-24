@@ -946,10 +946,12 @@ namespace OpenPmsDentalBusiness {
 			listTablesToCheck.Add("claim");
 			listTablesToCheck.Add("claimpayment");
 			listTablesToCheck.Add("claimproc");
+			listTablesToCheck.Add("clockevent");
 			listTablesToCheck.Add("histappointment");
 			listTablesToCheck.Add("patient");
 			listTablesToCheck.Add("procedurelog");
 			listTablesToCheck.Add("smstomobile");
+			listTablesToCheck.Add("timeadjust");
 			string command="SELECT CountInvalid,TableName FROM (\r\n"+string.Join("\r\nUNION ALL\r\n",listTablesToCheck.Select(x => 
 					$"SELECT COUNT(*) CountInvalid,'{x}' TableName FROM {x} WHERE ClinicNum < 0"))+"\r\n"+
 				") invalid WHERE CountInvalid > 0";

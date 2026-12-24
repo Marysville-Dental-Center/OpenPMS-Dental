@@ -479,6 +479,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   seconds off hours entered by hand.
 - Pay periods: one that lies inside another is refused as overlapping, and one with a clock event on its last day cannot be deleted with Delete Selected.
 - Printed time cards show the week of January 1 as one week.
+- Clocking in at another place (home or office) after a break works also when the time card was corrected to a clock-out during the break; it ended the break with an error, and the employee was not clocked in.
+- Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
+- Database Maintenance: the check of clinic numbers below zero looks at clock events and time adjustments too.
 - Accounting: a transaction needs at least two entries. A transaction with any entry on a locked reconcile cannot be deleted, and a payment linked to one cannot be moved to another account. A payment changed to 0.00 and back keeps its debit and
   its credit in their own entries.
 - The receivables graph computes the running month each time. Months that were stored too early by an earlier version are corrected once you use "refresh your AR reports" on that graph.

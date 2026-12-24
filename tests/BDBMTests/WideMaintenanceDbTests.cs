@@ -85,6 +85,19 @@ namespace BDBMTests {
 			Assert.AreEqual("0",Scalar("SELECT ClinicNum FROM appointment WHERE AptNum="+aptNum));
 		}
 
+		///<summary>Clock events and time adjustments have a clinic too; the check left them out.</summary>
+		[TestMethod]
+		public void ClinicNumNegative_LooksAtTimeCardsToo() {
+			DatabaseMaintenances.TablesWithClinicNumNegative(false,DbmMode.Fix);
+			long clockEventNum=ClockEventCrud.Insert(new ClockEvent { EmployeeNum=1,Note="",ClinicNum=-1 });
+			long timeAdjustNum=TimeAdjustCrud.Insert(new TimeAdjust { EmployeeNum=1,TimeEntry=DateTime.Now,Note="",ClinicNum=-1 });
+			string log=DatabaseMaintenances.TablesWithClinicNumNegative(false,DbmMode.Check);
+			StringAssert.Contains(log,"clockevent: 1");
+			StringAssert.Contains(log,"timeadjust: 1");
+			DatabaseMaintenances.TablesWithClinicNumNegative(false,DbmMode.Fix);
+			Assert.AreEqual("0 0",Scalar("SELECT ClinicNum FROM clockevent WHERE ClockEventNum="+clockEventNum)+" "+Scalar("SELECT ClinicNum FROM timeadjust WHERE TimeAdjustNum="+timeAdjustNum));
+		}
+
 		[TestMethod]
 		public void TheToolsOverNotes_LeaveTheRoutedColumns_AndDoTheRest() {
 			Patient patient=BDbmDb.CreatePatient("WideNotes");

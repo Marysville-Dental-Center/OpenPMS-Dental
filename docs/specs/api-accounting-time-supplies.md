@@ -906,6 +906,16 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
 35. `F/FormAccounting.cs`, Lock: "Accounting Lock Changed" is logged also when the date is the same. *API*: only a change.
     **In the API.**
 
+**Found when the API's time clock was compared** (service `527b3abb`)
+
+36. `DI/ClockEvents.cs`, `ClockIn`: back from a break at another place (home or office), after a correction of the time card had clocked the employee out during the break: the break ended, then "Already clocked out" was shown, and nobody
+    was clocked in. *Program.*
+    **Fixed:** they are clocked in at the new place.
+37. `DI/TimeCardRules.cs`, `CalculateWeeklyOvertime`: when more hours were taken off by hand in a clinic than were worked there, Calc Weekly stopped with an error after it had deleted the period's automatic overtime. *Program.*
+    **Fixed:** everything is worked out before anything is deleted.
+38. `DI/DatabaseMaintenances.cs`, `TablesWithClinicNumNegative`: clock events and time adjustments were not looked at. *Program.*
+    **Fixed.**
+
 ## 10. Questions the owner answered
 
 All as recommended (owner, 2026-12-23; [owner-questions.md](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)).

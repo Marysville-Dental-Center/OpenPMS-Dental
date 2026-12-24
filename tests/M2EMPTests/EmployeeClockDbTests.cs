@@ -155,6 +155,20 @@ namespace M2EMPTests {
 			Assert.AreEqual("Working",Employees.GetEmpFromDB(employeeNum).ClockStatus);
 		}
 
+		///<summary>Back from a break at another place, when a correction has clocked them out meanwhile: they are clocked in there. The break was ended and then an error shown, with nobody clocked in.</summary>
+		[TestMethod]
+		public void ClockIn_FromABreakToAnotherPlace_AfterACorrectionClockedThemOut() {
+			long employeeNum=AddEmployee("Emery");
+			DateTime now=GetNow();
+			AddClockEvent(employeeNum,TimeClockStatus.Home,now.AddMinutes(-3),now.AddMinutes(-2));
+			long clockEventNumBreak=AddClockEvent(employeeNum,TimeClockStatus.Break,now.AddMinutes(-1),DateTime.MinValue);
+			ClockEvents.ClockIn(employeeNum,isAtHome:true);
+			Assert.IsTrue(ClockEvents.GetOne(clockEventNumBreak).TimeDisplayed2.Year>1880);
+			ClockEvent clockEvent=ClockEvents.GetLastEvent(employeeNum);
+			Assert.IsTrue(clockEvent.IsWorkingHome && clockEvent.TimeDisplayed2.Year<1880);
+			Assert.AreEqual("3",DataCore.GetScalar("SELECT COUNT(*) FROM clockevent WHERE EmployeeNum="+POut.Long(employeeNum)));
+		}
+
 		[TestMethod]
 		public void ClockButtons_FutureClockOut_CountsAsClockedIn() {
 			long employeeNum=AddEmployee("Devon");

@@ -207,6 +207,18 @@ namespace BTIMETests {
 			Assert.IsFalse(Card(employee).Contains("auto"));
 		}
 
+		///<summary>More hours taken off by hand in a clinic than were worked there: Calc Weekly stops, and the overtime it made before is still there. It had deleted it by then.</summary>
+		[TestMethod]
+		public void Bug37_CalcWeeklyThatStops_LeavesTheAutomaticOvertime() {
+			Employee employee=NewWeekOf46Hours("Ira");
+			CalcWeekly(employee);
+			Adjust(employee,4,"12:00",-1,clinicNum:1);
+			string card=Card(employee);
+			StringAssert.Contains(card,"auto reg -6:00 ot 6:00");
+			StringAssert.Contains(Assert.Throws<Exception>(() => CalcWeekly(employee)).Message,"negative number of hours for a clinic");
+			Assert.AreEqual(card,Card(employee));
+		}
+
 		[TestMethod]
 		public void CalcWeekly_NoAdjustment_OrOneOfHours_LeaveOrTimeOff_AsBefore() {
 			Employee employee=NewWeekOf46Hours("Gus");
