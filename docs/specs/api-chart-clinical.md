@@ -475,12 +475,12 @@ Permission `ChartModule`.
    `medlabspecimen`, `medlabfacattach` (and `medlabfacility`) rows; for each file inside it a `document` and the file, in the patient's folder or, without a patient, in `MedLabEmbeddedFiles`. The new orders keep the
    message's `FileName`.
 4. *Then* the old orders of the messages that were read are deleted, with the orders without a patient of the same specimen that are not new: attachments, specimens, results, orders, then their documents and files.
-   A file that another document names stays. An order whose message cannot be read, or is refused because it is built wrong, **stays as it is** (bug 72) and counts as failed. When no HL7 definition is on, it stops before
-   anything is written, and the preference stays off.
+   A file that another document names stays. An order whose message cannot be read, or is refused because it is built wrong, **stays as it is** (bug 72) and counts as failed. When no HL7 definition is on, or
+   the image folder cannot be reached, it stops before anything is written, and the preference stays off (HL7, bug 38).
 5. *Last:* `MedLabReconcileDone` is set, also when some messages failed, and signal Prefs. Stopped in the middle, it can be run again: orders of the first run that have no patient are read and replaced like the old ones;
    those it gave to a patient must not be made a second time (the program makes them twice).
 6. *Answer:* the orders read, the orders made, the messages that failed, the files that could not be stored or deleted. The window shows the sum of the failures after `Number failed:`.
-7. *Log:* the program writes no line. The API writes one, for no patient, with the four numbers, as for its other deletes
+7. *Log:* the program writes the MedLabNum of the labs whose message could not be read, in one line of its log file. The API writes one, for no patient, with the four numbers, as for its other deletes
    ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)); never a path or a name.
 
 **4.12 Requirements of an appointment, Save** (`DI/ReqStudents.cs:170`) → **`saveAppointmentRequirements`** `{AptNum, Items[]}`: removed rows deleted; all of the appointment

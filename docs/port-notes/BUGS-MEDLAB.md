@@ -1,11 +1,11 @@
-# BUGS-MEDLAB: the bugs of the medical lab reader
+# BUGS-MEDLAB: the bugs of the medical lab reader, and whose an HL7 message is
 
 The bugs of the reader of medical lab messages (`OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs`), found with the OpenPMS API's reader and settled on 2026-12-24: the program and the API do the same. What each bug
-did and its rule are in [api-hl7.md](../specs/api-hl7.md#8-bugs-found), section 8, 16, 17 and 22 to 35. The reader is used by the HL7 service and by the one-time reading of old messages in Medical Labs.
+did and its rule are in [api-hl7.md](../specs/api-hl7.md#8-bugs-found), section 8, 16, 17 and 22 to 44. The reader is used by the HL7 service and by the one-time reading of old messages in Medical Labs.
 
 ## Fixed
 
-`B/` is `OpenPmsDentalBusiness/`, `DI/` is `B/Data Interface/`. All tests are in `BPROCTests`, `MedLabReaderDbTests`: a message of its own for each bug, read into a scratch database and image folder. Each failed before the fix,
+`B/` is `OpenPmsDentalBusiness/`, `DI/` is `B/Data Interface/`. The tests are in `BPROCTests`, `MedLabReaderDbTests`, and `Hl7PatientDbTests` for 42 to 44: a message of its own for each bug, read into a scratch database and image folder. Each failed before the fix,
 but `ARowWithOnlyAFile_IsNotShown`, which proves that the new rows are not seen.
 
 | Bug | What changed | Where | Test |
@@ -15,7 +15,7 @@ but `ARowWithOnlyAFile_IsNotShown`, which proves that the new rows are not seen.
 | 22 | Notes and files of an order without a result; every file kept, no line for a row that only has a file | `SaveResult`, `ProcessNTE`, `InsertResultForFile`, `DI/MedLabFacilities.cs` | `AnOrderWithoutAResult_...`, `EveryFileOfAnOrder_IsKept`, `ARowWithOnlyAFile_...` (2) |
 | 23 | Each segment read once | `ProcessMessage` | `SegmentsThatRepeatToTheEnd_...` |
 | 24, 28 | The whole message checked before the first write | `GetRefusal` | `AMessageBuiltWrong_...` |
-| 25, 31 | Whose lab it is: two of one name, merged and deleted charts | `GetPatFromPID`, `DI/PatientLinks.cs` (`GetPatNumMergedInto`, taken from the X-ray recovery, which now calls it) | `TwoPatients...`, `TheNumberOfAMergedChart_...`, `ADeletedPatient_...` |
+| 25, 31, 36 | Whose lab it is: two of one name, merged and deleted charts, clones | `GetPatFromPID`, `B/HL7/HL7PatientFinder.cs` (new), `DI/PatientLinks.cs` (`GetPatNumMergedInto`, taken from the X-ray recovery, which now calls it) | `TwoPatients...`, `TheNumberOfAMergedChart_...`, `ADeletedPatient_...`, `AClone_...` |
 | 26 | Impossible dates; orders without a reported date are listed | `B/HL7/FieldParserMedLab.cs`, `FormMedLabPatSelect`, `DI/MedLabs.cs` (`GetOrdersForPatient`) | `AnImpossibleDate_...` |
 | 27 | No status is Final | `ProcessMSH`, `ProcessOBX` | `AnOrderWithoutAStatus_IsFinal` |
 | 29 | A file that is no PDF | `ProcessZEF` | `AFileThatIsNoPdf_...` |
@@ -23,6 +23,17 @@ but `ARowWithOnlyAFile_IsNotShown`, which proves that the new rows are not seen.
 | 32 | The one-time reading checks all messages first | `DI/MedLabs.cs` (`Reconcile`) | `Reconcile_AMessageBuiltWrong_...` |
 | 33, 34 | Notes after `ORC` and `SPM`, specimens after `OBR` | `GetSegDefForNote`, `ProcessMessage` | `ANoteAfterTheOrder...`, `ASpecimenAfterTheOrder_...` |
 | 35 | One message at a time | `Process` | `TwoMessagesAtOnce_...` |
+| 37 | A second test under one `ORC` | `ProcessMessage` | `ASecondTestOrder_...` |
+| 38 | The image folder out of reach | `DI/MedLabs.cs` (`Reconcile`), `FormMedLabs` | `MedicalLabs_WithoutTheImageFolder_...` |
+| 39 | Two laboratories of one result | `DI/MedLabFacilities.cs` | `AResultOfTwoLaboratories_...` |
+| 40 | Cloud storage | `StoreFile`, `DeleteEmbeddedFile`, `FormMedLabEdit` | `CloudStorage_...` (2) |
+| 41 | The heading of an order | `FormMedLabEdit`, `SheetDataTableUtil` | `AnOrderWhoseFirstResultIsEmpty_...` |
+| 42 | Merged and deleted charts, the ordinary and the older reader | `B/HL7/MessageParser.cs`, `B/HL7old/`, `HL7PatientFinder` | `OurNumberOfAMergedChart_...`, `AnotherProgramsNumber...`, `TheChartNumber...`, `ADeletedChart_...`, `OlderReader_Merged...` |
+| 43 | Impossible dates, and birth dates | `B/HL7/FieldParser.cs`, `EcwSegmentPID` | `AnImpossibleBirthDate_...`, `OlderReader_Merged...` |
+| 44 | Two patients of one name and birth date | as 42, `B/Misc/EhrCCD.cs` | `TwoPatients...` (2), `TwoGuarantors...`, `ACloneAndItsOriginal_...`, `OlderReader_TwoPatients...`, `ASummaryOfCare_...` |
+
+The cloud storage of 40 was tried with one that takes nothing (Dropbox, which was removed from the program): a file that is not taken is counted, and a document whose file is not moved stays. Uploading and moving one file over SFTP was not
+tried: the tests have no SFTP server.
 
 `Process` keeps its signature; a second one says how many files were not stored. A line in the Windows log that cannot be written (the log's source is made by the HL7 service) no longer stops a message.
 
@@ -66,11 +77,14 @@ WHERE EXISTS (SELECT * FROM patient o WHERE o.LName=p.LName AND o.FName=p.FName 
 
 ## Left as they are
 
-- **The ordinary HL7 reader** (`B/HL7/MessageParser.cs`, `B/HL7old/`) has the same harm for a merged chart (a message with its number changes the archived chart), for two patients of one name and birth date
-  (`Patients.GetPatNumByNameAndBirthday`: the patient, the guarantor, and the older eClinicalWorks reader; also `Misc/EhrCCD.cs`), and for an impossible date (`FieldParser.DateTimeParse`). It is replaced by the API's reader ([api-hl7.md](../specs/api-hl7.md)).
-- A second `OBR` under one `ORC` still overwrites the first one's test in the order.
+- **The rest of the ordinary HL7 reader** (`B/HL7/MessageParser.cs`, `B/HL7old/`): the other bugs of section 8 are fixed in the API, which replaces it ([api-hl7.md](../specs/api-hl7.md)). So the same text sent again after a refusal is still answered as taken
+  (bug 1), and the row stays failed; the next message, with a new text, is read.
+- With eClinicalWorks tight or full, the other program gives the patient's number, so a name is never looked for.
 
 ## Gate (2026-12-24)
 
-Full build, and passed: `BPROCTests` 196, `ImagingTests` 239, `ImagingCaptureTests` 1,032, 9 skipped of 1,041, `EhrTests` 328, 2 skipped of 330, `MiddleTierMockTests` 152, `NoHqTests` 147, `ProjectFileTests` 171, 1 skipped of 172,
+For 16, 17 and 22 to 35, full build, and passed: `BPROCTests` 196, `ImagingTests` 239, `ImagingCaptureTests` 1,032, 9 skipped of 1,041, `EhrTests` 328, 2 skipped of 330, `MiddleTierMockTests` 152, `NoHqTests` 147, `ProjectFileTests` 171, 1 skipped of 172,
 `UnitTests` 1,722, 3 skipped of 1,725.
+
+For 36 to 44: full build, and passed: `BPROCTests` 215, `ImagingTests` 239, `EhrTests` 328, 2 skipped of 330, `MiddleTierMockTests` 152, `NoHqTests` 147, `OpenPmsApiTests` 2,287, 24 skipped of 2,311, `ProjectFileTests` 171,
+1 skipped of 172, `UnitTests` 1,722, 3 skipped of 1,725.

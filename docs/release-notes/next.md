@@ -504,8 +504,19 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   - An order that comes without a status is Final, no longer Corrected. The ordering provider's first name no longer replaces the last name.
   - A message without results is read; it ended with an error. A date that does not exist is left blank, and Medical Labs always lists an order without a reported date.
   - A message that is built wrong is refused before anything is stored; it could leave part of its orders, or lose some without a word.
-  - A file in a message that is not a PDF is no longer stored as a PDF that does not open; it stays in the message's own file.
-- Medical Labs: the one-time reading of old messages no longer stops half way at a message that is built wrong, and deletes the old PDFs it replaces. A PDF another document uses stays, also when you delete a lab.
+  - A file in a message that is not a PDF is no longer stored as a PDF that does not open; it stays in the message's own file. With images kept in the database, where messages are not kept, it is stored as it came, and the Audit Trail names it.
+  - A second test ordered under the same order is an order of its own; it replaced the first one's name and took its results.
+  - A patient and their clones count as one: a lab without a number goes to the original.
+  - A result two laboratories worked on opens and shows both, and an order whose first result is empty keeps its heading.
+  - With images in cloud storage, attaching a lab to a patient moves its own PDF only. It moved the PDFs of all labs without a patient, or all images of the patient it came from.
+- Medical Labs: the one-time reading of old messages no longer stops half way at a message that is built wrong, and deletes the old PDFs it replaces. A PDF another document uses stays, also when you delete a lab. When the image folder cannot be reached
+  it says so and is done the next time; it counted as done.
+- **HL7 messages** ([port note](../port-notes/BUGS-MEDLAB.md)), for a practice that builds the HL7 service:
+  - A message with the number of a chart that was merged into another changes the patient it was merged into, not the archived chart.
+  - A message with the number of a deleted chart, or whose patient or guarantor could be two patients of one name and birth date, is refused before anything is changed, and HL7 Messages (Setup, HL7) says why. It changed the deleted chart, or the first of
+    the two.
+  - A birth date that is missing or does not exist no longer clears the one in the chart, and no longer stops the message half way.
+- E-mail: a summary of care whose patient could be two of one name and birth date comes in without a patient, for you to attach. The first of the two got it.
 - Problem list: deleting a problem needs the permission, and a code picked and then cancelled is not saved.
 - Screenings: Delete in a new screening no longer deletes the one before, and the next child no longer gets the birth date, age or grade of the one before.
 - Evaluations: a typed overall grade number is saved, and a cancelled new evaluation is not left in the list.
