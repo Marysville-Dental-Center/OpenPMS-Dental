@@ -146,6 +146,7 @@ namespace OpenPmsDental {
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Do you want to set this code as the default encounter code?")) {
 					Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeValue,codeValue);
 					Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeSystem,EncCodeSystem);
+					DataValid.SetInvalid(InvalidType.Prefs);
 				}
 			}
 			DialogResult=DialogResult.OK;

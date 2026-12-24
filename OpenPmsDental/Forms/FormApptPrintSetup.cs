@@ -110,25 +110,34 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>Only the time counts: the same time on another date is no change.</summary>
+		private static bool UpdateTime(PrefName prefName,DateTime dateTime) {
+			return PrefEdits.GetTimeText(PrefC.GetDateT(prefName))!=PrefEdits.GetTimeText(dateTime) && Prefs.UpdateDateT(prefName,dateTime);
+		}
+
 		private void SaveChanges(bool suppressMessage) {
 			if(ValidEntries()) {
-				Prefs.UpdateDateT(PrefName.ApptPrintTimeStart,PIn.DateT(comboStart.GetSelected<string>()));
-				Prefs.UpdateDateT(PrefName.ApptPrintTimeStop,PIn.DateT(comboStop.GetSelected<string>()));
-				Prefs.UpdateString(PrefName.ApptPrintFontSize,textFontSize.Text);
-				Prefs.UpdateInt(PrefName.ApptPrintColumnsPerPage,PIn.Int(textColumnsPerPage.Text));
+				bool isChanged=false;
+				isChanged|=UpdateTime(PrefName.ApptPrintTimeStart,PIn.DateT(comboStart.GetSelected<string>()));
+				isChanged|=UpdateTime(PrefName.ApptPrintTimeStop,PIn.DateT(comboStop.GetSelected<string>()));
+				isChanged|=Prefs.UpdateString(PrefName.ApptPrintFontSize,textFontSize.Text);
+				isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColumnsPerPage,PIn.Int(textColumnsPerPage.Text));
 				IsLandscape=radioLandscape.Checked;
-				Prefs.UpdateBool(PrefName.ApptPrintIsLandscape,IsLandscape);
+				isChanged|=Prefs.UpdateBool(PrefName.ApptPrintIsLandscape,IsLandscape);
 				if(radioFullColor.Checked) {
-					Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.FullColor);
+					isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.FullColor);
 					ApptPrintColorBehavior_=ApptPrintColorBehavior.FullColor;
 				}
 				else if(radioLessColor.Checked) {
-					Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.LessColor);
+					isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.LessColor);
 					ApptPrintColorBehavior_=ApptPrintColorBehavior.LessColor;
 				}
 				else {
-					Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.Grayscale);
+					isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.Grayscale);
 					ApptPrintColorBehavior_=ApptPrintColorBehavior.Grayscale;
+				}
+				if(isChanged) {
+					DataValid.SetInvalid(InvalidType.Prefs);
 				}
 				if(!suppressMessage) {
 					MsgBox.Show(this,"Settings saved.");

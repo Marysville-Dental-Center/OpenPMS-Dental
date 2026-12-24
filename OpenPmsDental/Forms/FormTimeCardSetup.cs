@@ -268,7 +268,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"ADP Company Code must be two or three alpha-numeric characters.\r\nFix or clear before continuing.");
 				e.Cancel=true;
 			}
-			if(Prefs.UpdateString(PrefName.ADPCompanyCode,textADPCompanyCode.Text)) {
+			else if(Prefs.UpdateString(PrefName.ADPCompanyCode,textADPCompanyCode.Text)) {
 				_hasChanged=true;
 			}
 			if(Prefs.UpdateString(PrefName.ADPRunIID,textADPRunIID.Text)) {

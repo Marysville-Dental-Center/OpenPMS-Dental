@@ -241,9 +241,13 @@ namespace OpenPmsDental {
 			gridInsPlans.Enabled=false;
 			butSave.Enabled=false;
 			Cursor=Cursors.WaitCursor;
-			Prefs.UpdateBool(PrefName.Ins834DropExistingPatPlans,checkDropExistingIns.Checked);
-			Prefs.UpdateBool(PrefName.Ins834IsPatientCreate,checkIsPatientCreate.Checked);
-			Prefs.UpdateBool(PrefName.Ins834IsEmployerCreate,checkIsEmployerCreate.Checked);
+			bool isChanged=false;
+			isChanged|=Prefs.UpdateBool(PrefName.Ins834DropExistingPatPlans,checkDropExistingIns.Checked);
+			isChanged|=Prefs.UpdateBool(PrefName.Ins834IsPatientCreate,checkIsPatientCreate.Checked);
+			isChanged|=Prefs.UpdateBool(PrefName.Ins834IsEmployerCreate,checkIsEmployerCreate.Checked);
+			if(isChanged) {
+				DataValid.SetInvalid(InvalidType.Prefs);
+			}
 			Action<int, Patient> actionStatus=(idxRow,patient) => {
 				ShowStatus("Progress "+(idxRow).ToString().PadLeft(6)+"/"+gridInsPlans.ListGridRows.Count.ToString().PadLeft(6)
 					+"  Importing plans for patient "+patient.GetNameLF());

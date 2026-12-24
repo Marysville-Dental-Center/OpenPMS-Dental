@@ -677,7 +677,9 @@ namespace OpenPmsDental {
 				}
 				if(string.IsNullOrWhiteSpace(PrefC.GetString(PrefName.ArchiveKey))) {//If archive key isn't set, generate a new one.
 					string archiveKey=MiscUtils.CreateRandomAlphaNumericString(10);
-					Prefs.UpdateString(PrefName.ArchiveKey,archiveKey);
+					if(Prefs.UpdateString(PrefName.ArchiveKey,archiveKey)) {
+						DataValid.SetInvalid(InvalidType.Prefs);
+					}
 				}
 			}
 			#endregion

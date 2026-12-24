@@ -468,7 +468,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormRpProcNotBilledIns_FormClosing(object sender,FormClosingEventArgs e) {
-			Prefs.UpdateBool(PrefName.ClaimProcsNotBilledToInsAutoGroup,checkAutoGroupProcs.Checked);
+			if(Prefs.UpdateBool(PrefName.ClaimProcsNotBilledToInsAutoGroup,checkAutoGroupProcs.Checked)) {
+				DataValid.SetInvalid(InvalidType.Prefs);
+			}
 		}
 
 		public delegate void OnPostClaimCreationHandler();

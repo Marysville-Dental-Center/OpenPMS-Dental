@@ -113,7 +113,9 @@ namespace OpenPmsDental {
 			if(!frmRecallMessageEdit.IsDialogOK) {
 				return;
 			}
-			Prefs.UpdateString(prefName,frmRecallMessageEdit.MessageVal);
+			if(Prefs.UpdateString(prefName,frmRecallMessageEdit.MessageVal)) {
+				DataValid.SetInvalid(InvalidType.Prefs);
+			}
 			//Prefs.RefreshCache();//above line handles it.
 			FillGrid();
 		}

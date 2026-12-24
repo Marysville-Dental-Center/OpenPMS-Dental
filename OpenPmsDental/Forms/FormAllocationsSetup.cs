@@ -187,7 +187,7 @@ namespace OpenPmsDental {
 			_didChange|=Prefs.UpdateBool(PrefName.AdjustmentsOffsetEachOther,checkAdjustmentsOffset.Checked);
 			if(_didChange){
 				DataValid.SetInvalid(InvalidType.Prefs);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Auto Codes");
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Allocations Setup");
 			}
 			DialogResult=DialogResult.OK;
 		}

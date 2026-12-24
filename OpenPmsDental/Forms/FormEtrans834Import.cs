@@ -180,7 +180,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Invalid import path.");
 				return;
 			}
-			Prefs.UpdateString(PrefName.Ins834ImportPath,textImportPath.Text);
+			if(Prefs.UpdateString(PrefName.Ins834ImportPath,textImportPath.Text)) {
+				DataValid.SetInvalid(InvalidType.Prefs);
+			}
 			if(_x12object==null) {
 				MsgBox.Show(this,"No files to import.");
 				return;

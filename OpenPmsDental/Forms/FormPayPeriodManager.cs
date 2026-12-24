@@ -523,27 +523,31 @@ namespace OpenPmsDental {
 			for(int i=0;i<_listPayPeriods.Count;i++) {//PayPeriods are always new in this form.
 				PayPeriods.Insert(_listPayPeriods[i]);
 			}
+			bool isChanged=false;
 			//Save Preferences
 			if(radioWeekly.Checked) {
-				Prefs.UpdateInt(PrefName.PayPeriodIntervalSetting,(int)PayPeriodInterval.Weekly);
+				isChanged|=Prefs.UpdateInt(PrefName.PayPeriodIntervalSetting,(int)PayPeriodInterval.Weekly);
 			}
 			else if(radioBiWeekly.Checked) {
-				Prefs.UpdateInt(PrefName.PayPeriodIntervalSetting,(int)PayPeriodInterval.BiWeekly);
+				isChanged|=Prefs.UpdateInt(PrefName.PayPeriodIntervalSetting,(int)PayPeriodInterval.BiWeekly);
 			}
 			else if(radioMonthly.Checked) {
-				Prefs.UpdateInt(PrefName.PayPeriodIntervalSetting,(int)PayPeriodInterval.Monthly);
+				isChanged|=Prefs.UpdateInt(PrefName.PayPeriodIntervalSetting,(int)PayPeriodInterval.Monthly);
 			}
 			else {
-				Prefs.UpdateInt(PrefName.PayPeriodIntervalSetting,(int)PayPeriodInterval.SemiMonthly);
+				isChanged|=Prefs.UpdateInt(PrefName.PayPeriodIntervalSetting,(int)PayPeriodInterval.SemiMonthly);
 			}
-			Prefs.UpdateInt(PrefName.PayPeriodPayDay,comboDay.SelectedIndex);
-			Prefs.UpdateInt(PrefName.PayPeriodPayAfterNumberOfDays,PIn.Int(textDaysAfterPayPeriod.Text));
-			Prefs.UpdateBool(PrefName.PayPeriodPayDateExcludesWeekends,checkExcludeWeekends.Checked);
+			isChanged|=Prefs.UpdateInt(PrefName.PayPeriodPayDay,comboDay.SelectedIndex);
+			isChanged|=Prefs.UpdateInt(PrefName.PayPeriodPayAfterNumberOfDays,PIn.Int(textDaysAfterPayPeriod.Text));
+			isChanged|=Prefs.UpdateBool(PrefName.PayPeriodPayDateExcludesWeekends,checkExcludeWeekends.Checked);
 			if(radioPayBefore.Checked) {
-				Prefs.UpdateBool(PrefName.PayPeriodPayDateBeforeWeekend,true);
+				isChanged|=Prefs.UpdateBool(PrefName.PayPeriodPayDateBeforeWeekend,true);
 			}
 			else if(radioPayAfter.Checked) {
-				Prefs.UpdateBool(PrefName.PayPeriodPayDateBeforeWeekend,false);
+				isChanged|=Prefs.UpdateBool(PrefName.PayPeriodPayDateBeforeWeekend,false);
+			}
+			if(isChanged) {
+				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			DialogResult=DialogResult.OK;
 		}

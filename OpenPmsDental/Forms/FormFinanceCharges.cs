@@ -346,10 +346,8 @@ namespace OpenPmsDental{
 			else if(radioBillingCharge.Checked) {
 				if(Prefs.UpdateString(PrefName.BillingChargeAmount,textBillingCharge.Text)
 					| Prefs.UpdateString(PrefName.BillingChargeLastRun,POut.Date(date,false))
-					| Prefs.UpdateString(PrefName.BillingChargeOrFinanceIsDefault,"Billing")
-					| Prefs.UpdateBool(PrefName.BillingExcludeInsPending,checkExcludeInsPending.Checked)
-					| Prefs.UpdateInt(PrefName.BillingDaysExcludeInsPending,textDaysInsPendingExclude.Value))
-				{
+					| Prefs.UpdateString(PrefName.BillingChargeOrFinanceIsDefault,"Billing"))
+				{//The two boxes about pending insurance count for this run only: their preferences are the statements' defaults (Billing Options).
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
 			}

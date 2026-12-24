@@ -250,7 +250,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butResetReplicationFailureAtServer_id_Click(object sender,EventArgs e) {
-			Prefs.UpdateInt(PrefName.ReplicationFailureAtServer_id,0);
+			if(Prefs.UpdateInt(PrefName.ReplicationFailureAtServer_id,0)) {
+				DataValid.SetInvalid(InvalidType.Prefs);
+			}
 		}
 
 		private void FormReplicationSetup_FormClosing(object sender,FormClosingEventArgs e) {

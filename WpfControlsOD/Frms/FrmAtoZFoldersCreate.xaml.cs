@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 				//set "use A to Z folders" check-box to checked.
 				Prefs.UpdateString(PrefName.DocPath,rootDir);
 				Prefs.UpdateString(PrefName.AtoZfolderUsed,"1");
-				Cache.Refresh(InvalidType.Prefs);
+				DataValid.SetInvalid(InvalidType.Prefs);//refreshes this computer and tells the others, which else would go on storing images in the old folder
 				//Prefs_client.RefreshClient();
 			}
 			catch(Exception ex) {

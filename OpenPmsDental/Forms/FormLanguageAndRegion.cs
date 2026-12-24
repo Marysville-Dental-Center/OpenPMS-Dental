@@ -50,6 +50,7 @@ namespace OpenPmsDental {
 			}
 			//_cultureCur=_listAllCultures[comboLanguageAndRegion.SelectedIndex];
 			if(Prefs.UpdateString(PrefName.LanguageAndRegion,_listCultureInfos[comboLanguageAndRegion.SelectedIndex].Name)) {
+				DataValid.SetInvalid(InvalidType.Prefs);
 				MsgBox.Show(this,"Program must be restarted for changes to take full effect.");
 			}
 			ComputerPrefs.LocalComputer.NoShowLanguage=checkNoShow.Checked;
