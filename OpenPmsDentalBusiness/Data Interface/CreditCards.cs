@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -92,6 +93,7 @@ namespace OpenPmsDentalBusiness{
 				creditCard.CreditCardNum=Meth.GetLong(MethodBase.GetCurrentMethod(),creditCard);
 				return creditCard.CreditCardNum;
 			}
+			creditCard.CCNumberMasked=CardNumberMask.Mask(creditCard.CCNumberMasked);//A whole card number is never stored, whoever saves the card (owner, 2026-12-12).
 			return Crud.CreditCardCrud.Insert(creditCard);
 		}
 
@@ -167,8 +169,10 @@ namespace OpenPmsDentalBusiness{
 			if(creditCardNew.XChargeToken != creditCardOld.XChargeToken) {
 				stringBuilder.AppendLine("XChargeToken changed.");//never the token itself: it charges the card
 			}
-			if(creditCardNew.CCNumberMasked != creditCardOld.CCNumberMasked) {
-				stringBuilder.AppendLine($"CCNumberMasked changed from: {creditCardOld.CCNumberMasked} to {creditCardNew.CCNumberMasked}.");
+			string numberOld=CardNumberMask.Mask(creditCardOld.CCNumberMasked);//never the whole number, also one that an earlier version stored
+			string numberNew=CardNumberMask.Mask(creditCardNew.CCNumberMasked);
+			if(numberNew!=numberOld) {
+				stringBuilder.AppendLine($"CCNumberMasked changed from: {numberOld} to {numberNew}.");
 			}
 			if((creditCardNew.CCExpiration.Date.Month != creditCardOld.CCExpiration.Date.Month) || (creditCardNew.CCExpiration.Date.Year != creditCardOld.CCExpiration.Date.Year)) {
 				stringBuilder.AppendLine($"CCExpiration changed from: {creditCardOld.CCExpiration.ToString("MMyy")} to {creditCardNew.CCExpiration.ToString("MMyy")}.");
@@ -244,6 +248,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),creditCard);
 				return;
 			}
+			//A whole card number is never stored, whoever saves the card (owner, 2026-12-12). One that an earlier version stored stays while nobody changes it: X-Charge may still charge by it.
+			if(CardNumberMask.Mask(creditCard.CCNumberMasked)!=(creditCard.CCNumberMasked??"") && GetOne(creditCard.CreditCardNum)?.CCNumberMasked!=creditCard.CCNumberMasked) {
+				creditCard.CCNumberMasked=CardNumberMask.Mask(creditCard.CCNumberMasked);
+			}
 			Crud.CreditCardCrud.Update(creditCard);
 		}
 
@@ -287,7 +295,7 @@ namespace OpenPmsDentalBusiness{
 				if(i>0) {
 					result+=", ";
 				}
-				result+=listCreditCardsMonthly[i].CCNumberMasked+" exp:"+listCreditCardsMonthly[i].CCExpiration.ToString("MM/yy");
+				result+=CardNumberMask.Mask(listCreditCardsMonthly[i].CCNumberMasked)+" exp:"+listCreditCardsMonthly[i].CCExpiration.ToString("MM/yy");
 			}
 			return result;
 		}

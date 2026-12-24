@@ -132,15 +132,10 @@ namespace OpenPmsDental {
 			//User selected a credit card from drop down.
 			if(_creditCard.CCNumberMasked!="") {
 				if(_creditCard.IsPaySimpleACH()) {
-					textCheckSaveNumber.Text=_creditCard.CCNumberMasked;
+					textCheckSaveNumber.Text=CardNumberMask.Mask(_creditCard.CCNumberMasked);
 				}
 				else {
-					string ccNum=_creditCard.CCNumberMasked;
-					if(Regex.IsMatch(ccNum,"^\\d{12}(\\d{0,7})")) { //Minimum of 12 digits, maximum of 19
-						int idxLast4Digits=(ccNum.Length-4);
-						ccNum=(new string('X',12))+ccNum.Substring(idxLast4Digits);//replace the first 12 with 12 X's
-					}
-					textCardNumber.Text=ccNum;
+					textCardNumber.Text=CardNumberMask.Mask(_creditCard.CCNumberMasked);
 				}
 			}
 			if(_creditCard.CCExpiration!=null && _creditCard.CCExpiration.Year>2005) {

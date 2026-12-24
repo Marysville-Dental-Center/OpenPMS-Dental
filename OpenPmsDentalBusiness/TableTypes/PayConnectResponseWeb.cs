@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>This table will never delete records, only upsert.  PayConnectResponseWeb rows are records of all payments made from the
@@ -132,7 +133,7 @@ namespace OpenPmsDentalBusiness {
 				dateTimeProcessed=DateTime.Now;
 			}
 			return Lans.g(this,"Amount:")+" "+(keepAmountPositive ? Amount : -Amount).ToStringNetFx("f")+"\r\n"
-				+Lans.g(this,"Card Number:")+" "+responseValues.CreditCardNumber+"\r\n"
+				+Lans.g(this,"Card Number:")+" "+CardNumberMask.Mask(responseValues.CreditCardNumber)+"\r\n"
 				+Lans.g(this,"Transaction ID:")+" "+responseValues.TransactionID+"\r\n"
 				+Lans.g(this,"Processed:")+" "+dateTimeProcessed.ToShortDateString()+" "+dateTimeProcessed.ToShortTimeString()+"\r\n"
 				+Lans.g(this,"Note:")+" "+PayNote;

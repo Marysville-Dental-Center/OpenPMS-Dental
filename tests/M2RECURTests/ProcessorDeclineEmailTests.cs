@@ -364,6 +364,22 @@ namespace M2RECURTests {
 			StringAssert.Contains(listPayments[0].Receipt,35m.ToString("c"),"The receipt shows the approved amount.");
 			Assert.AreEqual(0,_listPayConnectLogLines.Count,"An approval is not an error.");
 		}
+
+		///<summary>A card that an earlier version stored with its whole number (the card networks' published test number): the payment's note has the last four digits only
+		///(docs/specs/api-ledger.md, section 9, bug 56).</summary>
+		[TestMethod]
+		public void PayConnect_Approved_ACardStoredWithItsNumber_IsMaskedInTheNote() {
+			SetUpPayConnect(PayConnectCreateAnswer("Processed",3500));
+			RecurringChargeData chargeData=MakeCharge(RecurDb.CreatePatient("PcNumber",email:"pc.number@example.com"),35,CreditCardSource.PayConnect);
+			DataCore.NonQ("UPDATE creditcard SET CCNumberMasked='4111111111111111' WHERE CreditCardNum="+POut.Long(chargeData.RecurringCharge.CreditCardNum));
+			StringBuilder stringBuilder=new StringBuilder();
+			_testChargerator.SendPayConnect(chargeData,false,stringBuilder);
+			string payNote=DataCore.GetScalar("SELECT PayNote FROM payment WHERE PatNum="+POut.Long(chargeData.RecurringCharge.PatNum));
+			foreach(string text in new[] { payNote,stringBuilder.ToString() }) {//the payment's note and the batch's result file
+				StringAssert.Contains(text,"ACCOUNT=XXXXXXXXXXXX1111");
+				Assert.IsFalse(text.Contains("4111111111111111"),text);
+			}
+		}
 		#endregion PayConnect 2
 	}
 }

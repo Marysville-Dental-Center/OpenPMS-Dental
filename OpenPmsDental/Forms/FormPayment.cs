@@ -1090,11 +1090,7 @@ namespace OpenPmsDental {
 		private void AddCreditCardsToCombo(List<CreditCard> listCreditCards,Func<CreditCard,bool> funcSelectCard = null) {
 			comboCreditCards.Items.Clear();
 			for(int i = 0;i<listCreditCards.Count;i++) {
-				string cardNum=listCreditCards[i].CCNumberMasked;
-				if(Regex.IsMatch(cardNum,"^\\d{12}(\\d{0,7})")) { //Credit cards can have a minimum of 12 digits, maximum of 19
-					int idxLast4Digits=(cardNum.Length-4);
-					cardNum=(new string('X',12))+cardNum.Substring(idxLast4Digits);//replace the first 12 with 12 X's
-				}
+				string cardNum=CardNumberMask.Mask(listCreditCards[i].CCNumberMasked);
 				if(listCreditCards[i].IsXWeb()) {
 					cardNum+=" (XWeb)";
 				}
@@ -2256,7 +2252,7 @@ namespace OpenPmsDental {
 						tranText+="/AUTOPROCESS ";
 						tranText+="/GETXCACCOUNTIDSTATUS ";
 					}
-					if(isNotRecurring && creditCard!=null) {
+					if(isNotRecurring && creditCard!=null && CardNumberMask.IsWholeNumber(creditCard.CCNumberMasked)) {//Else the card is read or typed in X-Charge.
 						tranText+="/ACCOUNT:"+creditCard.CCNumberMasked+" ";
 						tranText+="/AUTOPROCESS ";
 					}
@@ -2268,7 +2264,7 @@ namespace OpenPmsDental {
 						tranText+="/AUTOPROCESS ";
 						tranText+="/GETXCACCOUNTIDSTATUS ";
 					}
-					if(isNotRecurring) {
+					if(isNotRecurring && CardNumberMask.IsWholeNumber(creditCard.CCNumberMasked)) {//Else the card is read or typed in X-Charge.
 						tranText+="/ACCOUNT:"+creditCard.CCNumberMasked+" ";
 						tranText+="/AUTOPROCESS ";
 					}
@@ -2290,7 +2286,7 @@ namespace OpenPmsDental {
 						tranText+="/AUTOPROCESS ";
 						tranText+="/GETXCACCOUNTIDSTATUS ";
 					}
-					if(isNotRecurring) {
+					if(isNotRecurring && CardNumberMask.IsWholeNumber(creditCard.CCNumberMasked)) {//Else the card is read or typed in X-Charge.
 						tranText+="/ACCOUNT:"+creditCard.CCNumberMasked+" ";
 						tranText+="/AUTOPROCESS ";
 					}
@@ -3595,14 +3591,14 @@ namespace OpenPmsDental {
 					if(resultText!="") {
 						resultText+="\r\n";
 					}
-					resultText+=line;
+					resultText+=CardNumberMask.MaskLine(line);
 				}
 				if(line.StartsWith("RESULT=")) {
 					if(line!="RESULT=SUCCESS") {
 						//Void was a failure and there might be a description as to why it failed. Continue to loop through line.
 						while(line!=null) {
 							line=textReader.ReadLine();
-							resultText+="\r\n"+line;
+							resultText+="\r\n"+CardNumberMask.MaskLine(line);
 						}
 						break;
 					}
@@ -4352,7 +4348,7 @@ namespace OpenPmsDental {
 					if(resultText!="") {
 						resultText+="\r\n";
 					}
-					resultText+=line;
+					resultText+=CardNumberMask.MaskLine(line);
 				}
 				if(line.StartsWith("RESULT=")) {
 					hasResult=true;
@@ -4361,7 +4357,7 @@ namespace OpenPmsDental {
 						while(line!=null) {
 							line=textReader.ReadLine();
 							if(line!=null && !line.StartsWith("RECEIPT=")) {//Don't include the receipt string in the PayNote
-								resultText+="\r\n"+line;
+								resultText+="\r\n"+CardNumberMask.MaskLine(line);
 							}
 						}
 						doNeedToken=false;//Don't update CCard due to failure
@@ -4394,7 +4390,7 @@ namespace OpenPmsDental {
 					xChargeToken=PIn.String(line.Substring(12));
 				}
 				if(line.StartsWith("ACCOUNT=")) {
-					accountMasked=PIn.String(line.Substring(8));
+					accountMasked=CardNumberMask.Mask(PIn.String(line.Substring(8)));
 				}
 				if(line.StartsWith("EXPIRATION=")) {
 					expiration=PIn.String(line.Substring(11));
@@ -4421,7 +4417,7 @@ namespace OpenPmsDental {
 					doUpdateCard=true;
 				}
 				if(line.StartsWith("ACCOUNT=")) {
-					newAccount=line.Substring("ACCOUNT=".Length);
+					newAccount=CardNumberMask.Mask(line.Substring("ACCOUNT=".Length));
 				}
 				if(line.StartsWith("EXPIRATION=")) {
 					string expStr=line.Substring("EXPIRATION=".Length);//Expiration should be MMYY
@@ -4473,8 +4469,8 @@ namespace OpenPmsDental {
 				if(textNote.Text!="") {
 					textNote.Text+="\r\n";
 				}
-				if(creditCard.CCNumberMasked != newAccount) {
-					textNote.Text+=Lan.g(this,"Account number changed from")+" "+creditCard.CCNumberMasked+" "
+				if(CardNumberMask.Mask(creditCard.CCNumberMasked)!=newAccount) {
+					textNote.Text+=Lan.g(this,"Account number changed from")+" "+CardNumberMask.Mask(creditCard.CCNumberMasked)+" "
 						+Lan.g(this,"to")+" "+newAccount;
 				}
 				if(creditCard.CCExpiration != dateNewExpiration) {

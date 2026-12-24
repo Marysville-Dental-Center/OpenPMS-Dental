@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Collections;
 using OpenPmsDentalBusiness.SheetFramework;
 using CodeBase;
+using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDentalBusiness {
 	public class SheetFiller {
@@ -4058,7 +4059,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "ccNumberMaskedWithExp":
 						field.FieldValue=listCreditCard.IsNullOrEmpty() ? "" : 
-							string.Join(", ",listCreditCard.Select(x => $"{x.CCNumberMasked} Exp {x.CCExpiration.ToString("MM/yy")}"));
+							string.Join(", ",listCreditCard.Select(x => $"{CardNumberMask.Mask(x.CCNumberMasked)} Exp {x.CCExpiration.ToString("MM/yy")}"));
 						break;
 					case "TermsAndConditions":
 						field.FieldValue=PayPlans.GetTermsAndConditionsString(payPlan,pat,PatGuar);

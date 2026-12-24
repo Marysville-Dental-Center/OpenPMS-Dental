@@ -113,12 +113,7 @@ namespace OpenPmsDental {
 			if(CreditCardCur.IsNew) { 
 				return; 
 			}
-			string strCardNum=CreditCardCur.CCNumberMasked;
-			if(Regex.IsMatch(strCardNum,"^\\d{12}(\\d{0,7})")) {	//Credit cards can have a minimum of 12 digits, maximum of 19
-				int idxLast4Digits=(strCardNum.Length-4);
-				strCardNum=(new string('X',12))+strCardNum.Substring(idxLast4Digits);//replace the first 12 with 12 X's
-			}
-			textCardNumber.Text=strCardNum;
+			textCardNumber.Text=CardNumberMask.Mask(CreditCardCur.CCNumberMasked);
 			textAddress.Text=CreditCardCur.Address;
 			if(CreditCardCur.CCExpiration.Year>1800) {
 				textExpDate.Text=CreditCardCur.CCExpiration.ToString("MMyy");
@@ -180,6 +175,10 @@ namespace OpenPmsDental {
 		private bool VerifyData() {
 			if(textCardNumber.Text.Trim().Length<5) {
 				MsgBox.Show(this,"Invalid Card Number.");
+				return false;
+			}
+			if(CardNumberMask.IsTooLong(textCardNumber.Text)) {//With the expiration date or the security code behind it: which digits are the number is not known.
+				MsgBox.Show(this,"The Card Number has more digits than a card number. Enter the card number only.");
 				return false;
 			}
 			try {
@@ -697,6 +696,10 @@ namespace OpenPmsDental {
 			}
 			CreditCardCur.ExcludeProcSync=checkExcludeProcSync.Checked;
 			CreditCardCur.Address=textAddress.Text;
+			if(CardNumberMask.IsWholeNumber(textCardNumber.Text)) {//A whole card number is never stored (owner, 2026-12-12).
+				textCardNumber.Text=CardNumberMask.Mask(textCardNumber.Text);
+				MsgBox.Show(this,"Only the last four digits of the card number are saved.");
+			}
 			CreditCardCur.CCNumberMasked=textCardNumber.Text;
 			CreditCardCur.PatNum=_patient.PatNum;
 			CreditCardCur.Zip=textZip.Text;
@@ -727,7 +730,7 @@ namespace OpenPmsDental {
 			else {
 				#region EdgeExpress
 				if(_isEdgeExpressEnabled && CreditCardCur.XChargeToken!="" 
-					&& (_creditCard.CCNumberMasked!=CreditCardCur.CCNumberMasked || _creditCard.CCExpiration!=CreditCardCur.CCExpiration)) 
+					&& (!CardNumberMask.IsSameNumber(_creditCard.CCNumberMasked,CreditCardCur.CCNumberMasked) || _creditCard.CCExpiration!=CreditCardCur.CCExpiration)) 
 				{
 					Cursor=Cursors.WaitCursor;
 					try {
@@ -760,7 +763,7 @@ namespace OpenPmsDental {
 				#region X-Charge
 				//Special logic for had a token and changed number or expiration date X-Charge
 				else if(_isXChargeEnabled && CreditCardCur.XChargeToken!=""
-					&& (_creditCard.CCNumberMasked!=CreditCardCur.CCNumberMasked || _creditCard.CCExpiration!=CreditCardCur.CCExpiration)) 
+					&& (!CardNumberMask.IsSameNumber(_creditCard.CCNumberMasked,CreditCardCur.CCNumberMasked) || _creditCard.CCExpiration!=CreditCardCur.CCExpiration)) 
 				{ 
 					Program program=Programs.GetCur(ProgramName.Xcharge);
 					string path=Programs.GetProgramPath(program);

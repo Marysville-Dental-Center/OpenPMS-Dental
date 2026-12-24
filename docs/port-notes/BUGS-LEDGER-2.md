@@ -1,6 +1,6 @@
 # Port note: BUGS-LEDGER-2, one payment for each approved charge, and adjustments
 
-The bugs that came out when the API's session read [api-ledger.md](../specs/api-ledger.md) point by point: numbers 46 to 54 and 59 to 69 of its section 9, each with a test that failed on the code as it was (57 and 58, the deposit's log lines, are left for the API). After
+The bugs that came out when the API's session read [api-ledger.md](../specs/api-ledger.md) point by point: numbers 46 to 56 and 59 to 69 of its section 9, each with a test that failed on the code as it was (57 and 58, the deposit's log lines, are left for the API). After
 [BUGS-LEDGER](BUGS-LEDGER.md) and [ANS-LEDGER](ANS-LEDGER.md), and before the area moves to the API. The same reading corrected the document in some twenty places.
 
 No schema change, no layout change. New texts are listed at the end.
@@ -85,6 +85,54 @@ ORDER BY d.DateDeposit,d.DepositNum;
 
 The tests of 46: `tests/BPAYTests/OwnPaymentTests.cs`, for PayConnect, PaySimple, X-Charge and Global Payments V1 and V2, on fake processors.
 
+## Card numbers (55, 56)
+
+A whole card number is never stored (owner, 2026-12-12). Edit Credit Card stored what was typed, though, and a PayConnect recurring charge copied it into the payment's note.
+
+- `OpenPmsDentalBusiness/VendorDirect/CardNumberMask.cs` (new) is the one place for the rule: 12 to 19 digits, whatever stands between them, become twelve X's and the last four.
+- `CreditCards.Insert` and `Update` use it, so no caller can store a number. Edit Credit Card masks what was typed and says so; more than 19 digits (a number with the expiration date or the security code
+  behind it) are refused.
+- The same last four digits are the same card: typing the number over the masked one no longer makes X-Charge or Global Payments V1 change the card's token.
+- Masked too: the account line of X-Charge's and Global Payments V1's answers and of a PayConnect recurring charge, "Account number changed from ... to ...", the Audit Trail of a changed card, the recurring charges' result
+  file and log, the tag [MonthlyCardsOnFile] in statement e-mails and claim notes, the payment plan's sheet, X-Web Transactions, X-Web's and PayConnect's web payment notes, and every window that shows a card.
+- Receipts and declined-card e-mails had the last four digits only already.
+
+Tests: `CardNumberMaskTests.cs` (`tests/VendorDirectTests/CardNumbers`), `tests/BPAYTests/CardNumberTests.cs`, `PayConnect_Approved_ACardStoredWithItsNumber_IsMaskedInTheNote` (`tests/M2RECURTests`).
+
+**What still uses a stored number:** only a sale, refund or authorization by X-Charge on a saved card without an X-Charge token (`/ACCOUNT:` on its command line). After it X-Charge gives the card a token, and the
+number is replaced by the masked one. For a card with a masked number and no token, X-Charge's window now opens for the card to be read or typed; before, it was sent the X's. Recurring charges by X-Charge always go by
+token, and the other processors never use the number.
+
+**Numbers stored by earlier versions** are not changed by the update; one is masked when its card is saved in Edit Credit Card. For an administrator, read-only: how many there are, counts only, never a number.
+The first count is the saved cards, the second the payments whose note has a whole number on a line "ACCOUNT=", the third the payments with any 12 to 19 digits in the note that pass the card check digit (one in ten other long
+numbers passes it too).
+
+```sql
+WITH RECURSIVE found AS (
+	SELECT PayNum,PayNote AS Rest,REGEXP_SUBSTR(PayNote,'(?<![0-9])[0-9](?:[ -]?[0-9]){11,18}(?![0-9])') AS Num
+	FROM payment
+	WHERE PayNote REGEXP '[0-9](?:[ -]?[0-9]){11}'
+	UNION ALL
+	SELECT PayNum,SUBSTRING(Rest,LOCATE(Num,Rest)+CHAR_LENGTH(Num)),
+		REGEXP_SUBSTR(SUBSTRING(Rest,LOCATE(Num,Rest)+CHAR_LENGTH(Num)),'(?<![0-9])[0-9](?:[ -]?[0-9]){11,18}(?![0-9])')
+	FROM found
+	WHERE Num<>''
+), pos AS (
+	SELECT 1 AS n UNION ALL SELECT n+1 FROM pos WHERE n<19
+), checked AS (
+	SELECT f.PayNum,f.Digits,SUM(IF(MOD(CHAR_LENGTH(f.Digits)-pos.n,2)=1,
+		(2*SUBSTRING(f.Digits,pos.n,1)) DIV 10+MOD(2*SUBSTRING(f.Digits,pos.n,1),10),SUBSTRING(f.Digits,pos.n,1))) AS CheckSum
+	FROM (SELECT DISTINCT PayNum,REGEXP_REPLACE(Num,'[^0-9]','') AS Digits FROM found WHERE Num<>'') f
+	INNER JOIN pos ON pos.n<=CHAR_LENGTH(f.Digits)
+	GROUP BY f.PayNum,f.Digits
+)
+SELECT 'Saved cards with a whole number' AS What,COUNT(*) AS HowMany FROM creditcard WHERE CHAR_LENGTH(REGEXP_REPLACE(CCNumberMasked,'[^0-9]',''))>=12
+UNION ALL
+SELECT 'Payment notes with a whole number after ACCOUNT=',COUNT(*) FROM payment WHERE PayNote REGEXP '(?m)^ACCOUNT=[ -]*[0-9](?:[ -]?[0-9]){11}'
+UNION ALL
+SELECT 'Payment notes with digits that pass the card check digit',COUNT(DISTINCT PayNum) FROM checked WHERE MOD(CheckSum,10)=0;
+```
+
 ## Payments that bug 46 may have overwritten
 
 For an administrator, read-only. An overwritten payment has the answers of more than one transaction in its note, so this lists the payments whose note names two or more transaction numbers. It shows
@@ -137,6 +185,8 @@ main since `d6b0cd926`).
 
 ## Proposed release-note lines
 
+- **A whole card number is never stored.** Edit Credit Card keeps only the last four digits of a number typed there, and says so; before, it stored the number and only showed it masked. Payment notes,
+  statement e-mails, the Audit Trail and the recurring charges' log never show a whole number either, also for cards saved earlier.
 - **Changing the provider of an adjustment** needs the right to change the payment of every split on it, not only of the first; a payment in a locked month doesn't change.
 - **Add Multiple Adjustments** asks about Transworld for each kind of adjustment type in the list, and keeps to the global lock date also for amounts of $0.00.
 - **Payment plans in locked time.** A payment plan whose date is in the locked time can no longer be saved or deleted by typing a newer date first.
@@ -154,4 +204,6 @@ main since `d6b0cd926`).
 - "This payment already had an approved card transaction, so the new one was saved as a payment of its own: $x, (date). The payment in this window stays as it was. To void the new one, open it from the
   account."
 - "This payment already has an approved card transaction. Enter the CareCredit purchase as a new payment."
+- "Only the last four digits of the card number are saved."
+- "The Card Number has more digits than a card number. Enter the card number only."
 - "These procedures have a sales tax adjustment already, so none was added:" and the procedures by date, code, tooth and description.

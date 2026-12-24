@@ -84,11 +84,7 @@ namespace OpenPmsDental {
 					CreditCards.Update(creditCard);
 				}
 				row=new GridRow();
-				string strCardNum=creditCard.CCNumberMasked;
-				if(Regex.IsMatch(strCardNum,"^\\d{12}(\\d{0,7})")) {	//Credit cards can have a minimum of 12 digits, maximum of 19
-					int idxLast4Digits=(strCardNum.Length-4);
-					strCardNum=(new string('X',16))+strCardNum.Substring(idxLast4Digits);//replace the first 16 with 16 X's
-				}
+				string strCardNum=CardNumberMask.Mask(creditCard.CCNumberMasked);
 				row.Cells.Add(strCardNum);//1: Card Number
 				if(PrefC.HasClinicsEnabled) {
 					string abbrCardClinic=Clinics.GetAbbr(creditCard.ClinicNum);
@@ -386,7 +382,7 @@ namespace OpenPmsDental {
 							xChargeToken=PIn.String(line.Substring(12));
 						}
 						if(line.StartsWith("ACCOUNT=")) {
-							accountMasked=PIn.String(line.Substring(8));
+							accountMasked=CardNumberMask.Mask(PIn.String(line.Substring(8)));
 						}
 						if(line.StartsWith("EXPIRATION=")) {
 							exp=PIn.String(line.Substring(11));

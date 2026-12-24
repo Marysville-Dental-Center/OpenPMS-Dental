@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 
 namespace OpenPmsDental {
@@ -47,7 +48,7 @@ namespace OpenPmsDental {
 				radioReturn.Checked=true;
 			}
 			if(_creditCard!=null) {
-				textCardNumber.Text=_creditCard.CCNumberMasked;
+				textCardNumber.Text=CardNumberMask.Mask(_creditCard.CCNumberMasked);
 				textExpDate.Text=_creditCard.CCExpiration.ToString("MMy");
 				textZipCode.Text=_creditCard.Zip;
 			}

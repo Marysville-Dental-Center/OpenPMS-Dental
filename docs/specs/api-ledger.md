@@ -641,6 +641,11 @@ Checks: 3.7 and 3.9. "One per family" becomes the API's check (409 `duplicate`),
 - `updateCreditCard` sends only what the window changed, never a token it read; the token is set only by a card attempt or `createCreditCard`. `UnitLock` `card.<n>`, so a
   running recurring charge isn't changed under it. The answer: masked number, expiry, source, and whether a token exists. **The token itself goes only to a program that is about
   to charge:** `startCardTransaction` answers it for the chosen card.
+- **Never a whole number** (owner, 2026-12-12). A `CCNumberMasked` with 12 to 19 digits, whatever stands between them, becomes twelve X's and the last four digits, in `createCreditCard`, `updateCreditCard`
+  and every other writer of the column; more than 19 digits are refused ("The Card Number has more digits than a card number. Enter the card number only."). The number goes into no log line, message or error. The program does it
+  the same way (`B/VendorDirect/CardNumberMask.cs`, bugs 55 and 56), and the window says "Only the last four digits of the card number are saved.". The same last four digits are the same card: the processor's
+  alias is not changed for them. A whole number that an earlier version stored stays until somebody saves that card in its window or X-Charge gives it a token; every answer, list, log line, note and message has it
+  masked. X-Charge alone can charge by such a number, for a card without a token; without one, the card is read or typed in X-Charge.
 
 ### 4.24 Repeating charge (`F/FormRepeatChargeEdit.cs:378`; Add Manual 226; Edit Multi) → `saveRepeatCharge`, `deleteRepeatCharge`, `addRepeatChargeNow`, `updateRepeatChargeAmounts`
 
@@ -953,6 +958,11 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
 53. `F/FormAdjMulti.cs`: a list of nothing but zeros went through in locked time. **Fixed**: the global lock holds for zeros too, as in Edit Adjustment.
 54. `DI/GroupPermissions.cs` `HasPermissionForAdjType`: rows were counted, not groups. A group with a row for every type and one for this type: its user was allowed the type, and a user who was also in a
     group that allows it was refused. **Fixed**: denied only when every group of the user denies it. (The Security window never stores both rows; an older or a central database can have them.)
+55. `F/FormCreditCardEdit.cs`: whatever was typed in Card Number was stored, also a whole number, and only shown masked afterwards; `CreditCards.Insert` and `Update` stored it for every other caller. **Fixed**: 4.23.
+    Numbers stored by earlier versions are not changed; the port note has a query that counts them.
+56. `DI/RecurringCharges.cs` (PayConnect: "ACCOUNT="), and the Audit Trail of a changed card, the tag [MonthlyCardsOnFile] (statement e-mails and claim notes), the payment plan's sheet and "Account number changed from" in a
+    payment's note: `CCNumberMasked` as stored, so a whole number typed earlier stood in all of them. **Fixed**: masked there, and so is the account line of every processor's answer before it goes into a note, a log
+    or the recurring charges' result file.
 57. `F/FormDepositEdit.cs`, Save: a new deposit is logged only when it makes an accounting transaction. **Left for the API**: always "<date> New <amount>" under `DepositSlips` (4.25).
 58. `F/FormDepositEdit.cs`, Delete: no line is written. **Left for the API**: one under `DepositSlips` with the date, the amount and how many payments were taken off (4.25).
 59. `DI/ClaimPayments.cs` `HasAutoDeposit`: a deposit with one insurance payment counted as an automatic one whatever else was on it. With `ShowAutoDeposit` on, a deposit slip with one check and patient payments got the

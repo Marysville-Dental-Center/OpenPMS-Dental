@@ -778,7 +778,7 @@ namespace OpenPmsDentalBusiness {
 					string line=reader.ReadLine();
 					while(line!=null) {
 						if(!line.StartsWith("RECEIPT=")) {//Don't include the receipt string in the PayNote
-							strBuilderResultText.AppendLine(line);
+							strBuilderResultText.AppendLine(CardNumberMask.MaskLine(line));
 						}
 						if(line.StartsWith("RESULT=")) {
 							if(line=="RESULT=SUCCESS") {
@@ -793,7 +793,7 @@ namespace OpenPmsDentalBusiness {
 							Updated++;
 						}
 						else if(line.StartsWith("ACCOUNT=")) {
-							newAccount=line.Substring("ACCOUNT=".Length);
+							newAccount=CardNumberMask.Mask(line.Substring("ACCOUNT=".Length));
 						}
 						else if(line.StartsWith("EXPIRATION=")) {
 							string expStr=line.Substring("EXPIRATION=".Length);//Expiration should be MMYY
@@ -836,8 +836,8 @@ namespace OpenPmsDentalBusiness {
 			if(updateCard && newAccount!="" && newExpiration.Year>1880) {
 				CreditCard creditCardCur=CreditCards.GetOne(creditCardNum);
 				//Update the payment note with the changes.
-				if(creditCardCur.CCNumberMasked != newAccount) {
-					strBuilderResultText.AppendLine(Lans.g(_lanThis,"Account number changed from")+" "+creditCardCur.CCNumberMasked+" "
+				if(CardNumberMask.Mask(creditCardCur.CCNumberMasked)!=newAccount) {
+					strBuilderResultText.AppendLine(Lans.g(_lanThis,"Account number changed from")+" "+CardNumberMask.Mask(creditCardCur.CCNumberMasked)+" "
 						+Lans.g(_lanThis,"to")+" "+newAccount);
 				}
 				if(creditCardCur.CCExpiration != newExpiration) {
@@ -1041,7 +1041,7 @@ namespace OpenPmsDentalBusiness {
 				strBuilderResultText.AppendLine("CLERK="+Security.CurUser.UserName);
 				strBuilderResultText.AppendLine("TRANSACTION NUMBER="+payConnectResponse.RefNumber);
 				if(ccCur!=null) {
-					strBuilderResultText.AppendLine("ACCOUNT="+ccCur.CCNumberMasked);//XXXXXXXXXXXX1234, all but last four numbers replaced with X's
+					strBuilderResultText.AppendLine("ACCOUNT="+CardNumberMask.Mask(ccCur.CCNumberMasked));//XXXXXXXXXXXX1234, all but last four numbers replaced with X's
 				}
 				if(payConnectResponse.PaymentToken!=null && payConnectResponse.TokenExpiration>DateTime.MinValue) {
 					strBuilderResultText.AppendLine("EXPIRATION="+payConnectResponse.TokenExpiration.ToString("MMyy"));

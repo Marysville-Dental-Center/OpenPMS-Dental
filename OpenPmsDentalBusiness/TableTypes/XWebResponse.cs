@@ -6,6 +6,7 @@ using System.Xml;
 using System.Xml.Linq;
 using System.Xml.Serialization;
 using CodeBase;
+using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Received as XML output from XWeb gateway. Not all fields are available for all method calls. This is a combination of all possible output fields. 
@@ -217,7 +218,7 @@ namespace OpenPmsDentalBusiness {
 			string retVal="";
 			if(!isErrorMessage) {
 				retVal=Lans.g(this,"Amount:")+" "+(keepAmountPositive ? Amount : -Amount).ToStringNetFx("f")+"\r\n"
-				+Lans.g(this,"Card Number:")+" "+MaskedAcctNum+"\r\n"
+				+Lans.g(this,"Card Number:")+" "+CardNumberMask.Mask(MaskedAcctNum)+"\r\n"
 				+Lans.g(this,"Transaction ID:")+" "+TransactionID+"\r\n";
 			}
 			retVal+=Lans.g(this,"Response:")+" "+ResponseDescription+"\r\n"

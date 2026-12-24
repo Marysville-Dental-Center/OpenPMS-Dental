@@ -18,6 +18,7 @@ using CodeBase.VendorDirect;
 using Newtonsoft.Json;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 using WebServiceSerializer;
+using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDentalBusiness {
 	public class EdgeExpress {
@@ -149,7 +150,7 @@ namespace OpenPmsDentalBusiness {
 					{
 						continue;
 					}
-					strbNote.AppendLine(fi.Name+": "+value);
+					strbNote.AppendLine(CardNumberMask.MaskLine(fi.Name+": "+value));
 				}
 				return strbNote.ToString();
 			}
@@ -1398,7 +1399,7 @@ namespace OpenPmsDentalBusiness {
 				stringBuilder.AppendLine(Lans.g("EdgeExpress","Order ID:")+" "+xWebResponse.OrderId);
 				stringBuilder.AppendLine(Lans.g("EdgeExpress","Transaction ID:")+" "+xWebResponse.TransactionID);
 				stringBuilder.AppendLine(Lans.g("EdgeExpress","Approval code:")+" "+xWebResponse.ApprovalCode);
-				stringBuilder.AppendLine(Lans.g("EdgeExpress","Card:")+" "+xWebResponse.MaskedAcctNum);
+				stringBuilder.AppendLine(Lans.g("EdgeExpress","Card:")+" "+CardNumberMask.Mask(xWebResponse.MaskedAcctNum));
 				stringBuilder.AppendLine(Lans.g("EdgeExpress","Amount:")+" "+xWebResponse.Amount.ToStringNetFx("c"));
 				if(payNumOld!=0) {
 					stringBuilder.AppendLine(Lans.g("EdgeExpress","The payment window had payment number")+" "+POut.Long(payNumOld)+" "

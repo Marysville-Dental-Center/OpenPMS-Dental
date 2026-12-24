@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 using PayConnectService=OpenPmsDentalBusiness.PayConnectService;
 
@@ -113,7 +114,7 @@ namespace OpenPmsDental {
 					//This is actually the PayConnectResponseWeb.TransType
 					row.Cells.Add(_tableTrans.Rows[i]["TransactionStatus"].ToString());
 				}
-				row.Cells.Add(_tableTrans.Rows[i]["MaskedAcctNum"].ToString());
+				row.Cells.Add(CardNumberMask.Mask(_tableTrans.Rows[i]["MaskedAcctNum"].ToString()));
 				row.Cells.Add(_tableTrans.Rows[i]["ExpDate"].ToString());
 				if(PrefC.HasClinicsEnabled) {
 					row.Cells.Add(_tableTrans.Rows[i]["Clinic"].ToString());
@@ -267,7 +268,7 @@ namespace OpenPmsDental {
 				string payNote=Lan.g(this,"Void XWeb payment made from within Open PMS - Dental")+"\r\n"
 					+Lan.g(this,"Amount:")+" "+PIn.Double(_tableTrans.Rows[gridMain.SelectedIndices[0]]["Amount"].ToString()).ToStringNetFx("f")+"\r\n"
 					+Lan.g(this,"Transaction ID:")+" "+_tableTrans.Rows[gridMain.SelectedIndices[0]]["TransactionID"].ToString()+"\r\n"
-					+Lan.g(this,"Card Number:")+" "+_tableTrans.Rows[gridMain.SelectedIndices[0]]["MaskedAcctNum"].ToString()+"\r\n"
+					+Lan.g(this,"Card Number:")+" "+CardNumberMask.Mask(_tableTrans.Rows[gridMain.SelectedIndices[0]]["MaskedAcctNum"].ToString())+"\r\n"
 					+Lan.g(this,"Processed:")+" "+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString();
 				XWebResponse xWebResponseVoid;
 				try {

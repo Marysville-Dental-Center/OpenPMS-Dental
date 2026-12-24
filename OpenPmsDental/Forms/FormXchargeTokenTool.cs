@@ -7,6 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.VendorDirect;
 using System.Text.RegularExpressions;
 
 namespace OpenPmsDental {
@@ -89,11 +90,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(_listCreditCards[i].PatNum.ToString());
 				row.Cells.Add(patient.FName);
 				row.Cells.Add(patient.LName);
-				string ccNum=_listCreditCards[i].CCNumberMasked;
-				if(Regex.IsMatch(ccNum,"^\\d{12}(\\d{0,7})")) {	//Minimum of 12 digits, maximum of 19
-					int idxLast4Digits=(ccNum.Length-4);
-					ccNum=(new string('X',12))+ccNum.Substring(idxLast4Digits);//replace the first 12 with 12 X's
-				}
+				string ccNum=CardNumberMask.Mask(_listCreditCards[i].CCNumberMasked);
 				row.Cells.Add(ccNum);
 				row.Cells.Add(_listCreditCards[i].CCExpiration.ToString("MMyy"));
 				row.Cells.Add(_listCreditCards[i].XChargeToken);
