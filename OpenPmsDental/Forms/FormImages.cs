@@ -308,11 +308,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(fileEntry.IsEob) {
+				if(!EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntry)) {
+					return;
+				}
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete EOB?")) {
 					return;
 				}
 				ClearShowing();//release the file
-				EobAmendmentFiles.DeleteEob(fileEntry);//file and row
+				SetupListsL.TrySave(() => EobAmendmentFiles.DeleteEob(fileEntry));//file and row
 			}
 			else {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete amendment?")) {

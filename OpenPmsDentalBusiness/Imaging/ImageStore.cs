@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
 	/// <summary></summary>
@@ -926,6 +927,12 @@ namespace OpenPmsDentalBusiness {
 			myEncoderParameters.Param[0] = myEncoderParameter;
 			//The row with its file name is one unit (S3a-1c): the insert is several commands, and a cancel between them would leave a row
 			//outside the try below, whose catch deletes the row when what follows fails or is cancelled.
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: the same picture; the API writes the file, the row and the security log's line
+				using Bitmap bitmap=new Bitmap(image);
+				using MemoryStream memoryStream=new MemoryStream();
+				bitmap.Save(memoryStream,myImageCodecInfo,myEncoderParameters);
+				return EobSaves.Attach(memoryStream.ToArray(),eob.FileName,eob.DateTCreated,eob.ClaimPaymentNum,eob.ClaimNumPreAuth,Guid.NewGuid());
+			}
 			ODCancellation.RunUncancellable(() => {
 				EobAttaches.Insert(eob);//creates filename and saves to db
 				eob=EobAttaches.GetOne(eob.EobAttachNum);
@@ -967,6 +974,9 @@ namespace OpenPmsDentalBusiness {
 				eob.FileName=Path.GetExtension(pathImportFrom);
 			}
 			eob.DateTCreated=File.GetLastWriteTime(pathImportFrom);
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				return EobSaves.Attach(File.ReadAllBytes(pathImportFrom),eob.FileName,eob.DateTCreated,eob.ClaimPaymentNum,eob.ClaimNumPreAuth,Guid.NewGuid());
+			}
 			//The row with its file name is one unit (S3a-1c): the insert is several commands, and a cancel between them would leave a row
 			//outside the try below, whose catch deletes the row when what follows fails or is cancelled.
 			ODCancellation.RunUncancellable(() => {
@@ -1458,6 +1468,31 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Also handles deletion of db object.</summary>
 		public static void DeleteEobAttach(EobAttach eob) {
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: a file in use is refused, and the EOB stays
+				EobSaves.Delete(eob.EobAttachNum);
+				return;
+			}
+			DeleteEobFile(eob);
+			//db
+			EobAttaches.Delete(eob.EobAttachNum);
+			LogPreAuthEob(EnumPermType.ImageDelete,eob);
+		}
+
+		///<summary>The EOBs, files and rows, of a new insurance payment whose entry is cancelled: call before the payment is deleted. It needs no permission of its own (owner,
+		///2026-12-24). Throws ApplicationException, with nothing deleted, when the payment cannot be deleted.
+		///MA-ROUTE-FORMS, not routed: the API is to do it with the payment's delete, and this stays direct until then (docs/port-notes/MA-ROUTE-FORMS.md).</summary>
+		public static void DeleteEobAttachesOfCancelledPayment(ClaimPayment claimPayment) {
+			string reason=ClaimPayments.GetReasonNotDeletable(claimPayment.ClaimPaymentNum);
+			if(reason!="") {
+				throw new ApplicationException(reason);
+			}
+			foreach(EobAttach eobAttach in EobAttaches.Refresh(claimPayment.ClaimPaymentNum)) {
+				DeleteEobFile(eobAttach);
+				EobAttaches.DeleteOfCancelledPayment(eobAttach.EobAttachNum);
+			}
+		}
+
+		private static void DeleteEobFile(EobAttach eob) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string eobFolder=GetEobFolder();
 				string filePath=ODFileUtils.CombinePaths(eobFolder,eob.FileName);
@@ -1472,9 +1507,6 @@ namespace OpenPmsDentalBusiness {
 			else if(CloudStorage.IsCloudStorage) {
 				CloudStorage.Delete(ODFileUtils.CombinePaths(GetEobFolder(),eob.FileName,'/'));
 			}
-			//db
-			EobAttaches.Delete(eob.EobAttachNum);
-			LogPreAuthEob(EnumPermType.ImageDelete,eob);
 		}
 
 		///<summary>Deletes every EOB attached to a preauthorization: the files in the EOBs folder (or cloud) and the rows. Used when the preauthorization
@@ -1988,14 +2020,28 @@ namespace OpenPmsDentalBusiness {
 			ImageStore.CleanAmdAttach(fileNameOld);
 		}
 
-		///<summary>Deletes the EOB's file and its row (ImageStore.DeleteEobAttach). A preauthorization EOB logs ImageDelete. Does nothing when another
-		///workstation already deleted it.</summary>
+		///<summary>Whether the signed-in user may delete this EOB in the EOB window, with the usual message when not. Of an insurance payment, which stays: Insurance Payment Edit for
+		///the date of the payment (owner, 2026-12-24). A preauthorization's is not asked here.</summary>
+		public static bool IsAuthorizedToDeleteEob(FileEntry fileEntry,bool suppressMessage=false) {
+			EobAttach eobAttach=EobAttaches.GetOne(fileEntry.EobAttachNum);
+			if(eobAttach==null || eobAttach.ClaimPaymentNum<=0) {
+				return true;
+			}
+			return Security.IsAuthorized(EnumPermType.InsPayEdit,ClaimPayments.GetOne(eobAttach.ClaimPaymentNum)?.CheckDate??DateTime.MinValue,suppressMessage);
+		}
+
+		///<summary>Deletes the EOB's file and its row (ImageStore.DeleteEobAttach). A preauthorization EOB logs ImageDelete, an insurance payment's InsPayEdit (owner, 2026-12-24).
+		///Does nothing when another workstation already deleted it.</summary>
 		public static void DeleteEob(FileEntry fileEntry) {
 			EobAttach eobAttach=EobAttaches.GetOne(fileEntry.EobAttachNum);
 			if(eobAttach==null) {
 				return;
 			}
 			ImageStore.DeleteEobAttach(eobAttach);
+			if(eobAttach.ClaimPaymentNum>0 && !ImagesCalls.IsOn()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,eobAttach.ClaimPaymentNum))
+					+" EOB deleted: "+eobAttach.FileName);
+			}
 		}
 
 		///<summary>Deletes the amendment's file; the row stays, with an empty file name (ImageStore.DeleteAmdAttach).</summary>

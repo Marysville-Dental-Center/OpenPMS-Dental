@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -165,6 +166,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Set the extension before calling.  Inserts a new eobattach into db, creates a filename based on EobAttachNum, and then updates the db with this filename.  Should always refresh the eobattach after calling this method in order to get the correct filename for RemotingRole.ClientWeb.</summary>
 		public static long Insert(EobAttach eobAttach) {
+			ImagesCalls.CheckDirect("EobAttaches.Insert");//MA-ROUTE-FORMS: an EOB's row and file are one (EobSaves)
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				eobAttach.EobAttachNum=Meth.GetLong(MethodBase.GetCurrentMethod(),eobAttach);
 				return eobAttach.EobAttachNum;
@@ -181,6 +183,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Update(EobAttach eobAttach) {
+			ImagesCalls.CheckDirect("EobAttaches.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eobAttach);
 				return;
@@ -190,6 +193,12 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Delete(long eobAttachNum) {
+			ImagesCalls.CheckDirect("EobAttaches.Delete");
+			DeleteOfCancelledPayment(eobAttachNum);
+		}
+
+		///<summary>For ImageStore.DeleteEobAttachesOfCancelledPayment alone, which is not routed.</summary>
+		public static void DeleteOfCancelledPayment(long eobAttachNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eobAttachNum);
 				return;

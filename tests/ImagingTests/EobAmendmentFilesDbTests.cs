@@ -361,7 +361,9 @@ namespace ImagingTests {
 			EobAmendmentFiles.DeleteEob(fileEntryPay);
 			Assert.IsFalse(File.Exists(EobPath(eobPay.FileName)));
 			Assert.IsNull(EobAttaches.GetOne(eobPay.EobAttachNum));
-			Assert.AreEqual(countDeleteLogs+1,CountLogs(EnumPermType.ImageDelete,0),"A claim payment EOB logs nothing, as before.");
+			Assert.AreEqual(countDeleteLogs+1,CountLogs(EnumPermType.ImageDelete,0),"A claim payment EOB is no Image Delete.");
+			Assert.AreEqual(RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,claimPaymentNum))+" EOB deleted: "+eobPay.FileName,
+				ImagingDb.GetLogs(EnumPermType.InsPayEdit,0).Last().LogText);
 			EobAmendmentFiles.DeleteEob(fileEntryPay);//Already deleted, by another workstation say: nothing happens.
 			Assert.AreEqual(0,EobAmendmentFiles.GetFileEntries(EnumMode.PreAuth,0,claimNumPreAuth,null).Count);
 		}
@@ -374,6 +376,54 @@ namespace ImagingTests {
 			EobAmendmentFiles.DeleteEob(EobAmendmentFiles.GetFileEntry(eobPre));
 			Assert.IsNull(EobAttaches.GetOne(eobPre.EobAttachNum));
 			Assert.AreEqual("Preauth EOB deleted: "+eobPre.FileName,ImagingDb.GetLogs(EnumPermType.ImageDelete,patient.PatNum).Single().LogText);
+		}
+
+		///<summary>Owner, 2026-12-24: an EOB of an insurance payment that stays is deleted by who has Insurance Payment Edit, with its date limit against the payment's date. A
+		///preauthorization's is not asked here.</summary>
+		[TestMethod]
+		public void DeleteEob_OfAPayment_NeedsInsurancePaymentEdit_ForThePaymentsDate() {
+			Patient patient=ImagingDb.CreatePatient("eobperm");
+			long claimPaymentNum=ClaimPayments.Insert(new ClaimPayment { CheckDate=DateTime.Today.AddDays(-10),CheckAmt=1,CarrierName="Example Carrier",Note="",BankBranch="",CheckNum="" });
+			long claimNumPreAuth=ImagingDb.CreatePreAuth(patient,DateTime.Today);
+			FileEntry fileEntryPay=EobAmendmentFiles.GetFileEntry(EobAmendmentFiles.AddEob(MakePdfFile(),EnumMode.ClaimPayment,claimPaymentNum,0));
+			FileEntry fileEntryPre=EobAmendmentFiles.GetFileEntry(EobAmendmentFiles.AddEob(MakePdfFile(),EnumMode.PreAuth,0,claimNumPreAuth));
+			Userod userod=Security.CurUser;
+			try {
+				ImagingDb.LogInWithDays((EnumPermType.InsPayEdit,3),(EnumPermType.InsPayCreate,0),(EnumPermType.ImageDelete,0));
+				Assert.IsFalse(EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntryPay,suppressMessage:true),"The payment is older than the user's limit.");
+				Assert.IsTrue(EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntryPre,suppressMessage:true));
+				ImagingDb.LogInWithDays((EnumPermType.InsPayCreate,0),(EnumPermType.ImageDelete,0));
+				Assert.IsFalse(EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntryPay,suppressMessage:true));
+				ImagingDb.LogInWithDays((EnumPermType.InsPayEdit,0));
+				Assert.IsTrue(EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntryPay,suppressMessage:true));
+			}
+			finally {
+				Security.CurUser=userod;
+			}
+		}
+
+		///<summary>MA-ROUTE-FORMS, bug 24: cancelling a new insurance payment deleted the rows of its EOBs and left their files. It needs no permission of its own (owner,
+		///2026-12-24), and nothing is deleted when the payment cannot be.</summary>
+		[TestMethod]
+		public void CancelledPayment_TakesItsEobsAlong_FilesToo_ButNotWhenItCannotBeDeleted() {
+			UseAtoZ();
+			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=1,CarrierName="Example Carrier",Note="",BankBranch="",CheckNum="",DepositNum=987654 };
+			ClaimPayments.Insert(claimPayment);
+			EobAttach eobAttach=EobAmendmentFiles.AddEob(MakePdfFile(),EnumMode.ClaimPayment,claimPayment.ClaimPaymentNum,0);
+			int countLogs=CountLogs(EnumPermType.InsPayEdit,0);
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment));
+			StringAssert.Contains(ex.Message,"attached to a deposit");
+			Assert.IsTrue(File.Exists(EobPath(eobAttach.FileName)));
+			Assert.IsNotNull(EobAttaches.GetOne(eobAttach.EobAttachNum));
+			claimPayment.DepositNum=0;
+			ClaimPayments.Update(claimPayment);
+			ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);
+			Assert.IsFalse(File.Exists(EobPath(eobAttach.FileName)));
+			Assert.IsNull(EobAttaches.GetOne(eobAttach.EobAttachNum));
+			Assert.AreEqual(countLogs,CountLogs(EnumPermType.InsPayEdit,0),"The payment's own line says it.");
+			ClaimPayments.Delete(claimPayment);
+			AssertBefore(Read("OpenPmsDental","Forms","FormClaimEdit.cs"),"ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);",
+				"ShowProviderTransferWindow(claim,patient,family);");
 		}
 		#endregion Deleting EOBs
 
@@ -1018,7 +1068,8 @@ namespace ImagingTests {
 			StringAssert.Contains(MethodBody(source,"private bool ConfirmReplaceAmendmentFile()"),"\"This will delete your old file. Proceed?\"");
 			//Delete asks as before; Close returns OK.
 			string delete=MethodBody(source,"private void ToolBarDelete_Click(object sender,EventArgs e)");
-			AssertBefore(delete,"\"Delete EOB?\"","EobAmendmentFiles.DeleteEob(fileEntry);");
+			AssertBefore(delete,"EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntry)","\"Delete EOB?\"");
+			AssertBefore(delete,"\"Delete EOB?\"","EobAmendmentFiles.DeleteEob(fileEntry)");
 			AssertBefore(delete,"\"Delete amendment?\"","EobAmendmentFiles.DeleteAmendmentFile(_ehrAmendment);");
 			StringAssert.Contains(MethodBody(source,"private void ToolBarClose_Click(object sender,EventArgs e)"),"DialogResult=DialogResult.OK;");
 			//Copy logs through EobAmendmentFiles.

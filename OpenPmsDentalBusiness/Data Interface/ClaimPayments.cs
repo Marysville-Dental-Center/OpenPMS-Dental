@@ -315,6 +315,16 @@ namespace OpenPmsDentalBusiness{
 			return PIn.Int(Db.GetCount(command));
 		}
 
+		///<summary>Why Delete would refuse the payment, as it is stored, but for its EOBs: the text for the user, "" when it would not, or the payment is gone.</summary>
+		public static string GetReasonNotDeletable(long claimPaymentNum) {
+			Meth.NoCheckMiddleTierRole();
+			ClaimPayment claimPayment=GetOne(claimPaymentNum);
+			if(claimPayment!=null && claimPayment.DepositNum!=0 && !HasAutoDeposit(claimPayment)) {
+				return Lans.g("ClaimPayments","Not allowed to delete a payment attached to a deposit.");
+			}
+			return "";
+		}
+
 		///<summary>True when the payment's deposit was made for it alone: the ShowAutoDeposit preference is on, and this one insurance payment is all there is on the deposit. One with a patient payment or an
 		///accounting transaction is a deposit slip that staff made: its amount never follows the insurance payment's, and it is never deleted with it.</summary>
 		public static bool HasAutoDeposit(ClaimPayment claimPayment) {
