@@ -1,6 +1,6 @@
 # The preferences the program writes, for one operation of the OpenPMS API (API-MIGRATE)
 
-Status (2026-12-24): inventory and requirements; nothing is built. It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first.
+Status (2026-12-24): inventory and requirements; nothing is built. It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key: [api-preferences.tsv](api-preferences.tsv).
 
 Read against the program at `bda6a28dc` and the specification at `fe8ef7e`. Plan and rules: [api-migration.md](api-migration.md): "`preference` is one table with many owners: each key moves with the area whose behaviour it
 sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `FR/` `OpenPmsDental/Forms Reports/`, `UC/` `OpenPmsDental/User Controls/` (the window's pages are in its `Preferences/`), `MM/`
