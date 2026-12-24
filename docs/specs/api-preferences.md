@@ -1,6 +1,6 @@
 # The preferences the program writes, for one operation of the OpenPMS API (API-MIGRATE)
 
-Status (2026-12-24): inventory and requirements; nothing of the operation is built. The bugs of the program found on the way are fixed in it, or their rule for the API is written (section 6; [port note](../port-notes/BUGS-PREFERENCES.md)). It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key, from which the API's registry and log lines are generated: [api-preferences.tsv](api-preferences.tsv).
+Status (2026-12-24): inventory and requirements; the operation is specified (`savePreferences`, OpenPMS-Dental-API `1c86bf4`) and not served yet; the program saves through it, switched off (5.5; [port note MA-ROUTE-PREFS](../port-notes/MA-ROUTE-PREFS.md)). The bugs of the program found on the way are fixed in it, or their rule for the API is written (section 6; [port note](../port-notes/BUGS-PREFERENCES.md)). It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key, from which the API's registry and log lines are generated: [api-preferences.tsv](api-preferences.tsv).
 
 The columns of the list:
 
@@ -1379,6 +1379,21 @@ A key of the first three groups is still saved: nothing is cut, and an older pro
 | Which keys `updateProgramSettings` knows | The specification gives examples, not a list; `getSettingsCatalog` lists the API's own settings |
 | `AccountShowCompletedPaymentPlans`, `ProcCodeListShowHidden`, `AutoImportFolder`, `SpellCheckIsEnabled`, `ClaimProcsNotBilledToInsAutoGroup`, `DateDepositsStarted`, the days of the planned and unscheduled lists, appointment printing, `EmailMasterTemplate` | Set for the whole practice by any user, or by a permission of daily work. The move keeps that (parity); the registry says "any signed-in user" |
 
+### 5.5 In the program (MA-ROUTE-PREFS, switched off)
+
+`OpenPmsDentalBusiness/Api/Preferences`, `ApiArea.Preferences`; what is routed, the differences and what is to close are in the [port note](../port-notes/MA-ROUTE-PREFS.md).
+
+| Point | How |
+|---|---|
+| One way in | every writer of a preference asks `PreferenceSave.IsRouted`; the list, in the assembly, says whether the key is the API's |
+| One save | a window's save is collected and sent once, `Items` and `ProgramSettings`; `ValueOld` is what the window showed |
+| 6.1, one save (9) | the pages run their checks and give their values; the first that refuses ends it and nothing is sent. What the user said Yes to at a click, or for the treatment plans' note, is done before |
+| 6.1, the line (16) | the API's; the program writes none for a key of the API |
+| Another computer | the question of 1.1, in the words of the list |
+| Stay direct | the 28 keys of the servers, the archive and Central Manager, after the request; the 27 of other operations until their area is routed; the 25 of the program or a job |
+| With nobody signed in | `DomainObjectGuid`, `BackupReminderLastDateRun`, `SupplementalBackupEnabled`: used at once, sent after the sign-in |
+| When the API is away | the program starts and works; a save is refused with the reason, the window stays open or closes without saving |
+
 ## 6. Bugs found
 
 Fixed in the program ([port note](../port-notes/BUGS-PREFERENCES.md)) but for 9, 14 and 16. "What happens" is the program as it was read; "Now" is what it does. `F/FormPreferences.cs` and the pages unless said otherwise. A change of the user is kept in the operation as well: "Rule" holds there too.
@@ -1406,6 +1421,7 @@ Fixed in the program ([port note](../port-notes/BUGS-PREFERENCES.md)) but for 9,
 | 19 | `F/FormTimeCardSetup.cs:267-275` | An ADP company code that is refused ("Fix or clear before continuing.") is saved all the same | refuse before writing | **Fixed.** Refused before it is written |
 | 20 | `F/FormAllocationsSetup.cs:190` | A change of the allocation rules is logged as "Auto Codes" | the log names what changed | **Fixed.** "Allocations Setup"; its values are the API's to log (6.1) |
 | 21 | `F/FormFinanceCharges.cs:344-345` | Running billing charges overwrites two filters of the statements' defaults (`BillingExcludeInsPending`, `BillingDaysExcludeInsPending`) with that run's | a run does not change another window's defaults | **Fixed.** The run no longer writes them |
+| 22 | `B/Cache/PrefC.cs:202` | In a culture with a decimal comma (fr-CA) a number stored with a point, as `UpdateDouble` rounds it and as a new database has it, is read as 0: the default discount, the postcard's position, the balances of the A/R Manager; an appointment font size stops the module | a stored number is read as the number it is | **Fixed** with MA-ROUTE-PREFS. `PrefC.ParseStoredDouble`; the boxes show it with the comma |
 
 ### 6.1 What only the operation can do (bugs 9 and 16)
 
