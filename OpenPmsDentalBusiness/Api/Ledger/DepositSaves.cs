@@ -61,7 +61,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			body["DateDeposit"]=PaymentSaves.ToDate(deposit.DateDeposit);
 			body["BankAccountInfo"]=deposit.BankAccountInfo??"";
-			body["Memo"]=deposit.Memo??"";
+			body["Memo"]=VendorDirect.CardNote.WithoutCardNumbers(deposit.Memo,null);
 			body["Batch"]=deposit.Batch??"";
 			body["DepositAccountNum"]=deposit.DepositAccountNum;
 			if(depositToSave.ListPayments!=null) {

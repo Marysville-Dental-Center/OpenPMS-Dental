@@ -756,7 +756,7 @@ namespace AdoptionValidation.Tests {
 				StringAssert.Contains(failures,"changed (NewerDays); the fork migration moves only the Open Dental 25.3 PhoneExtension grants");
 				StringAssert.Contains(failures,"PermType 273, FKey 0, NewerDate 0001-01-01, NewerDays 7) was added");
 				StringAssert.Contains(failures,"No grouppermission row was added for the planned grant (user group ");
-				StringAssert.Contains(failures,"1 claimpayment note(s) changed; the fork migration only makes a NULL note empty.");
+				StringAssert.Contains(failures,"1 claimpayment note(s) changed; the fork migration only makes a NULL note empty and takes a card's token or number out of a note (step 2026122420).");
 				StringAssert.Contains(failures,"1 insverify.DateLastAssigned value(s) are not the original date at midnight.");
 				StringAssert.Contains(failures,"row(s) of carrier hold a value other than the default ('') in the new column PreAuthCodes.");
 				StringAssert.Contains(failures,"The new table deletedobj holds 1 row(s)");
@@ -913,7 +913,7 @@ namespace AdoptionValidation.Tests {
 				"of the "+Seed26_1.ListPrefDefaults.Count+" 25.4 and 26.1 preference(s) migration-preview lists added with their defaults (",
 				"grouppermission: 1 of the 1 Open Dental 25.3 PhoneExtension grant(s) moved from 272 to 274; BlockoutAdd granted to 2 of 2 user group(s), "
 					+"BlockoutDelete granted to 2 of 2 user group(s), as migration-preview lists",
-				"Changed columns: claimpayment.Note: 1 of the 1 NULL note(s) migration-preview counts now empty, every other note unchanged; "
+				"Changed columns: claimpayment.Note: 1 of the 1 NULL note(s) migration-preview counts now empty, 1 without a card's token or number, every other note unchanged; "
 					+"insverify.DateLastAssigned: the original date at midnight in all ",
 				"New tables and columns: 8 new table(s), all empty (deletedobj, glidewellacct, glidewellmsg, labcaseproduct, ",
 				"new column(s) in 24 table(s) hold their default in every row (insbluebook.DateTStamp: one time in every row, that of the ALTER TABLE)." })
@@ -1324,8 +1324,9 @@ namespace AdoptionValidation.Tests {
 				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(2),tampered);
 				Assert.IsTrue(result.Passed,string.Join("\r\n",result.ListFailures));
 				StringAssert.Contains(string.Join("\r\n",result.ListLines),"the Social Security numbers removed from the 2 entries migration-preview counts, nothing else "
-					+"in them changed; the card tokens removed from the 1 entry migration-preview counts, nothing else in them changed; no other existing row changed or removed.");
-				StringAssert.Contains(string.Join("\r\n",result.ListLines),"securityloghash: the 3 hash row(s) of those entries deleted");
+					+"in them changed; the card tokens removed from the 1 entry migration-preview counts, nothing else in them changed; "
+					+"the card numbers masked in the 1 entry migration-preview counts, nothing else in them changed; no other existing row changed or removed.");
+				StringAssert.Contains(string.Join("\r\n",result.ListLines),"securityloghash: the 4 hash row(s) of those entries deleted");
 				db.Use(tampered);
 				long numFirst=db.ScalarLong("SELECT MIN(SecurityLogNum) FROM securitylog WHERE CompName='SYNTHETIC'");
 				void AssertCaught(string what,string sqlTamper,string sqlUndo,string expected) {

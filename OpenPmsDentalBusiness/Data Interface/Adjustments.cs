@@ -358,6 +358,7 @@ namespace OpenPmsDentalBusiness{
 			Api.Ledger.LedgerCalls.CheckDirect("Adjustments.Insert");//the windows' saves are AdjustmentSaves'; the others make it with what it belongs to
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			adjustment.SecUserNumEntry=Security.CurUser.UserNum;
+			adjustment.AdjNote=VendorDirect.CardNote.WithoutCardNumbers(adjustment.AdjNote,null);//api-ledger.md, section 9, number 77
 			long adjNum=Crud.AdjustmentCrud.Insert(adjustment);
 			CreateOrUpdateSalesTaxIfNeeded(adjustment); //Do the update after the insert so the AvaTax API can include the new adjustment in the calculation
 			return adjNum;
@@ -501,6 +502,7 @@ namespace OpenPmsDentalBusiness{
 				Api.Ledger.AdjustmentSaves.Update(adjustment);
 				return;
 			}
+			adjustment.AdjNote=VendorDirect.CardNote.WithoutCardNumbers(adjustment.AdjNote,null);
 			Crud.AdjustmentCrud.Update(adjustment);
 			CreateOrUpdateSalesTaxIfNeeded(adjustment);
 		}

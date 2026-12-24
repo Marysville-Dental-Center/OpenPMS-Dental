@@ -522,6 +522,7 @@ namespace OpenPmsDentalBusiness{
 				return payPlan.PayPlanNum;
 			}
 			Api.Ledger.LedgerCalls.CheckDirect("PayPlans.Insert");//a plan is made by its window's save: PayPlanSaves
+			payPlan.Note=VendorDirect.CardNote.WithoutCardNumbers(payPlan.Note,null);//api-ledger.md, section 9, number 77
 			return Crud.PayPlanCrud.Insert(payPlan);
 		}
 
@@ -534,6 +535,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Api.Ledger.LedgerCalls.CheckDirect("PayPlans.InsertMany");
+			listPayPlans.ForEach(x => x.Note=VendorDirect.CardNote.WithoutCardNumbers(x.Note,null));
 			Crud.PayPlanCrud.InsertMany(listPayPlans);
 		}
 
@@ -604,6 +606,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Api.Ledger.LedgerCalls.CheckDirect("PayPlans.Update");
+			payPlan.Note=VendorDirect.CardNote.WithoutCardNumbers(payPlan.Note,null);
 			Crud.PayPlanCrud.Update(payPlan);
 		}
 		#endregion

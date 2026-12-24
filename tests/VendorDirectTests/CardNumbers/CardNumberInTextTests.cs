@@ -96,17 +96,17 @@ namespace VendorDirectTests.CardNumbers {
 		[DataRow("Status: paid with 4111111111111111","Status: paid with XXXXXXXXXXXX1111")]
 		[DataRow("Response: 4111111111111111","Response: XXXXXXXXXXXX1111")]
 		[DataRow("Transaction Type: SALE 4111111111111111","Transaction Type: SALE XXXXXXXXXXXX1111")]
-		[DataRow("HOSTRESPONSECODE: 4111111111111111","HOSTRESPONSECODE: XXXXXXXXXXXX1111")]
+		[DataRow("CARDCODERESPONSE: 4111111111111111","CARDCODERESPONSE: XXXXXXXXXXXX1111")]
 		[DataRow("Transaction ID: 5555555555554444\r\nNote: Ref Number: 4111111111111111","Transaction ID: 5555555555554444\r\nNote: Ref Number: XXXXXXXXXXXX1111")]
 		public void ANote_IsNoProcessorsLine_ByItsForm(string note,string stored) {
 			Assert.AreEqual(stored,CardNote.WithoutCardNumbers(note,note));
 		}
 
-		///<summary>The closed list of Global Payments V1's fields is the answer's own, less the account and what names a card, an expiration or a code.</summary>
+		///<summary>The closed list of Global Payments V1's fields is the answer's own, less the account and what names a card or its expiration.</summary>
 		[TestMethod]
 		public void TheFieldsOfGlobalPaymentsV1_AreTheOnesOfItsAnswer() {
 			string[] arrayExpected=typeof(OpenPmsDentalBusiness.EdgeExpress.RcmResponse).GetFields().Select(x => x.Name).Where(x => x==x.ToUpperInvariant() && x!="ACCOUNT" && x!="ALIAS" && x!="RECEIPTTEXT"
-				&& !x.Contains("CARD") && !x.StartsWith("EXP") && !x.Contains("CODE")).Append("TRANSACTIONTYPE").OrderBy(x => x,StringComparer.Ordinal).ToArray();
+				&& !x.Contains("CARD") && !x.StartsWith("EXP")).OrderBy(x => x,StringComparer.Ordinal).ToArray();
 			Assert.AreEqual(string.Join("|",arrayExpected),CardNote.FieldsGlobalPaymentsV1);
 		}
 

@@ -130,6 +130,33 @@ namespace BPAYTests {
 			Assert.IsFalse(LogTexts(patient).Contains("5555 5555"),LogTexts(patient));
 		}
 
+		///<summary>The notes of adjustments, payment plans and installment plans: only a new save masks, stored ones stay as they are.</summary>
+		[TestMethod]
+		public void WhoeverSavesAnAdjustmentOrAPlan_ACardNumberInItsNoteIsNotStored() {
+			const string TYPED="Call 425-555-0123, card 4111 1111 1111 1111 0530 123";
+			const string STORED="Call 425-555-0123, card XXXX XXXX XXXX 1111 0530 ***";
+			Patient patient=BPayDb.CreatePatient("PlanNotes");
+			string getText(string command) => DataCore.GetScalar(command);
+			Adjustment adjustment=new Adjustment { PatNum=patient.PatNum,AdjDate=DateTime.Today,ProcDate=DateTime.Today,AdjAmt=-5,AdjNote=TYPED };
+			Adjustments.Insert(adjustment);
+			Assert.AreEqual(STORED,getText("SELECT AdjNote FROM adjustment WHERE AdjNum="+POut.Long(adjustment.AdjNum)),"Adjustment, insert");
+			adjustment.AdjNote="Again "+TYPED;
+			Adjustments.Update(adjustment);
+			Assert.AreEqual("Again "+STORED,getText("SELECT AdjNote FROM adjustment WHERE AdjNum="+POut.Long(adjustment.AdjNum)),"Adjustment, update");
+			PayPlan payPlan=new PayPlan { PatNum=patient.PatNum,Guarantor=patient.PatNum,PayPlanDate=DateTime.Today,Note=TYPED,Signature="" };
+			PayPlans.Insert(payPlan);
+			Assert.AreEqual(STORED,getText("SELECT Note FROM payplan WHERE PayPlanNum="+POut.Long(payPlan.PayPlanNum)),"Payment plan, insert");
+			payPlan.Note="Again "+TYPED;
+			PayPlans.Update(payPlan);
+			Assert.AreEqual("Again "+STORED,getText("SELECT Note FROM payplan WHERE PayPlanNum="+POut.Long(payPlan.PayPlanNum)),"Payment plan, update");
+			InstallmentPlan installmentPlan=new InstallmentPlan { PatNum=patient.PatNum,DateAgreement=DateTime.Today,DateFirstPayment=DateTime.Today,MonthlyPayment=5,Note=TYPED };
+			InstallmentPlans.Insert(installmentPlan);
+			Assert.AreEqual(STORED,getText("SELECT Note FROM installmentplan WHERE InstallmentPlanNum="+POut.Long(installmentPlan.InstallmentPlanNum)),"Installment plan, insert");
+			installmentPlan.Note="Again "+TYPED;
+			InstallmentPlans.Update(installmentPlan);
+			Assert.AreEqual("Again "+STORED,getText("SELECT Note FROM installmentplan WHERE InstallmentPlanNum="+POut.Long(installmentPlan.InstallmentPlanNum)),"Installment plan, update");
+		}
+
 		private static Payment MakePaymentWithNote(Patient patient,string note) {
 			return new Payment { PatNum=patient.PatNum,PayDate=DateTime.Today,PayNote=note,Receipt="",ExternalId="5555555555554444",CheckNum="",BankBranch="" };
 		}

@@ -171,8 +171,8 @@ keeps it with a card's result (`CardNote`, `CardNumberMask.MaskText`); the OpenP
 - The value behind one of these labels, in any case: (XC)TRANSACTIONID, Transaction ID or Number (so PaySimple Transaction Number), Ref or Reference Number or ID, Auth Code, APPROVALCODE, Global Payments V2 transaction, Invoice
   or Order Number or ID, Terminal command; and behind their translations.
 - A line `NAME=value` in capitals, digits and underscores, but `ACCOUNT=`.
-- A line `NAME: value` for these fields of Global Payments V1's terminal only: APPROVEDAMOUNT, BATCHAMOUNT, BATCHNO, DATE_TIME, ENTRYTYPE, HOSTRESPONSEDESCRIPTION, LANGUAGE, RESPONSE, RESULT, RESULTMSG, TRANSACTIONID,
-  TRANSACTIONTYPE.
+- A line `NAME: value` for these fields of Global Payments V1's terminal only: APPROVALCODE, APPROVEDAMOUNT, BATCHAMOUNT, BATCHNO, DATE_TIME, ENTRYTYPE, HOSTRESPONSECODE, HOSTRESPONSEDESCRIPTION, LANGUAGE, RESPONSE, RESULT,
+  RESULTMSG, TRANSACTIONID.
 - Nothing in a line that begins with "Note:", which a person typed on a processor's web page.
 
 When a note is saved, a label or a line counts only if the same stood in the stored note already, or the card run has just written it (`ProcessorNote` of a payment and of an insurance payment, not a column).
@@ -188,11 +188,13 @@ notes, every third with a transaction number of sixteen digits, a statement took
 Two kinds of glued words, where a rule read another way may differ: a word for the code directly behind a code that is masked is a word of its own. "CID: 1234cvv 123" becomes "CID: \*\*\*\*cvv \*\*\*" (the
 codes of four digits first, then those of three), and "4111 1111 1111 1111 123CID: 1234" becomes "XXXX XXXX XXXX 1111 \*\*\*CID: \*\*\*\*". Behind digits that stay ("2788cvv 123") it is none.
 
-Not changed by the step, though people may type a card number there too: the notes of payment plans, adjustments and statements, account notes, commlogs and clinical notes.
+Not changed by the step, though people may type a card number there too: the notes of payment plans, installment plans, adjustments, repeating charges and statements, account notes, commlogs and clinical notes.
+New notes of adjustments, payment plans and installment plans are masked when they are saved.
 
 ## Before the area is switched on
 
 - With or after claims, procedures and appointments. The lists above; the card list's window; `DirectWriters.tsv`: these tables become `routed`.
+- **The API's masking of card numbers in notes must be in place first** (number 77): a second lock, for the program masks every note before it sends it.
 - **To try against the real service** and each card company's test account; the tests' stand-ins are not theirs:
   1. For each: a sale, a refund, a void of the same day and of a later one, a declined card, the network pulled after the card was read.
   2. The API stopped between a card's approval and its result, the program closed, and started again.

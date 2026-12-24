@@ -50,6 +50,7 @@ namespace ForkMigrationTests {
 		[TestMethod]
 		public void Step_MakesOfANoteWhatTheProgramMakesOfIt() {
 			Run("cases",database => {
+				int countCases=CardNumberCases.GetAll().Count;
 				List<string> listTexts=CardNumberCases.GetAll().Select(x => x.Typed).Concat(CardNumberCases.GetRandomMixed(3000)).Concat(CardNumberCases.GetRandomKept(3000)).ToList();
 				List<string> listStored=listTexts.ConvertAll(x => CardNumberMask.MaskText(x));
 				InsertNotes("payment",listTexts);
@@ -65,7 +66,13 @@ namespace ForkMigrationTests {
 				int countLeft=0;
 				for(int i=0;i<listTexts.Count;i++) {
 					string note=dictionaryClaimNotes[i+1];
-					Assert.IsTrue(note==listStored[i] || note==listTexts[i],listTexts[i]+" => "+note);
+					if(i<countCases) {
+						Assert.IsTrue(note==listStored[i] || note==listTexts[i],listTexts[i]+" => "+note);
+					}
+					else {//Of several numbers in a note, those may stay that nothing says are a card's: nothing is masked that the program doesn't mask, and nothing in another way.
+						Assert.AreEqual(listTexts[i].Length,note.Length);
+						Assert.IsTrue(Enumerable.Range(0,note.Length).All(x => note[x]==listTexts[i][x] || note[x]==listStored[i][x]),listTexts[i]+" => "+note);
+					}
 					countLeft+=note==listStored[i] ? 0 : 1;
 					if(dictionaryClaimNotes.TryGetValue(i+100001,out string? noteOfACard)) {
 						Assert.AreEqual(CardNumberMask.MaskText("Visa "+listTexts[i]),noteOfACard);
@@ -165,7 +172,7 @@ namespace ForkMigrationTests {
 				("CARD: "+VISA+", CVV: 123","CARD: "+VISA_MASKED+", CVV: ***"),
 				("Status: paid with "+VISA,"Status: paid with "+VISA_MASKED),
 				("Response: "+VISA,"Response: "+VISA_MASKED),
-				("HOSTRESPONSECODE: "+VISA,"HOSTRESPONSECODE: "+VISA_MASKED),
+				("CARDCODERESPONSE: "+VISA,"CARDCODERESPONSE: "+VISA_MASKED),
 				("XC2_ID="+VISA+"\r\nRESULTMSG: "+VISA,"XC2_ID="+VISA+"\r\nRESULTMSG: "+VISA),
 				("Transaction ID: "+VISA+"\r\nNote: Ref Number: "+VISA+", order ID "+VISA,"Transaction ID: "+VISA+"\r\nNote: Ref Number: "+VISA_MASKED+", order ID "+VISA_MASKED),
 			};

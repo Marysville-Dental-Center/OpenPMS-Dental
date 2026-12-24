@@ -139,6 +139,7 @@ namespace OpenPmsDentalBusiness{
 				installmentPlan.InstallmentPlanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),installmentPlan);
 				return installmentPlan.InstallmentPlanNum;
 			}
+			installmentPlan.Note=VendorDirect.CardNote.WithoutCardNumbers(installmentPlan.Note,null);//api-ledger.md, section 9, number 77
 			if(Api.Ledger.LedgerCalls.IsRouted()) {
 				return Api.Rows.ApiRows.Insert(installmentPlan);//and its log line
 			}
@@ -151,6 +152,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),installmentPlan);
 				return;
 			}
+			installmentPlan.Note=VendorDirect.CardNote.WithoutCardNumbers(installmentPlan.Note,null);
 			if(Api.Ledger.LedgerCalls.IsRouted()) {
 				Api.Rows.ApiRows.Update(installmentPlan);
 				return;

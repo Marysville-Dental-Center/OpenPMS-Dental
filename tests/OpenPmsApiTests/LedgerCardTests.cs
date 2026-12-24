@@ -312,6 +312,44 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_listMessages.Count,string.Join("\n",_listMessages));
 		}
 
+		///<summary>The API no longer recognizes the request of an earlier try (422 idempotency_mismatch): the result itself is all right and is sent again at once with a new key, from the window and
+		///from the kept file. Nobody is told anything, and only another refusal counts.</summary>
+		[TestMethod]
+		public void AResult_WhoseRequestTheApiNoLongerRecognizes_IsSentAgainWithANewKey() {
+			foreach(bool isKept in new[] { false,true }) {
+				CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+				if(isKept) {
+					_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+					Assert.IsFalse(CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _));
+				}
+				_kit.TakeRequests();
+				_kit.Api.RefusalNext=ProceduresApiKit.Refused(422,"idempotency_mismatch","The key was used for another request.");
+				if(isKept) {
+					CardRunL.SendKept(null);
+				}
+				else {
+					Assert.IsTrue(CardRunL.Record(null,cardRun,MakeApproved()));
+				}
+				string path="/cardtransactions/"+cardRun.CardTransactionNum+"/Result";
+				List<string> listKeys=_kit.Server.GetRequests().Where(x => x.PathAndQuery.EndsWith(path,StringComparison.Ordinal)).Select(x => x.GetHeader("Idempotency-Key")).ToList();
+				Assert.AreEqual(2,listKeys.Count,"Sent twice.");
+				Assert.AreNotEqual(listKeys[0],listKeys[1],"With a new key.");
+				Assert.AreEqual("R-1001",(string?)_kit.GetBody()["TransactionID"]);
+				Assert.AreEqual(0,CardResultsKept.GetCount());
+				Assert.AreEqual(0,_listMessages.Count,string.Join("\n",_listMessages));
+			}
+			foreach(string code in new[] { "idempotency_mismatch","card_number" }) {
+				CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+				_kit.Api.RefusalNext=ProceduresApiKit.Refused(422,"idempotency_mismatch","The key was used for another request.");
+				_kit.Api.ActionBeforeWrite=() => _kit.Api.ActionBeforeWrite=() => _kit.Api.RefusalNext=ProceduresApiKit.Refused(422,code,"This result can't be taken.");
+				Assert.IsFalse(CardRunL.Record(null,cardRun,MakeApproved()));
+				StringAssert.Contains(_listMessages.Single(),"This result can't be taken.",code);
+				Assert.IsFalse(_listMessages[0].Contains("changed since"),_listMessages[0]);
+				Assert.IsNotNull(cardRun.Refused,code);
+				_listMessages.Clear();
+			}
+		}
+
 		///<summary>A computer that also works with a test database: each result goes to its own API, also with the same number.</summary>
 		[TestMethod]
 		public void AResultOfAnotherDatabase_IsNotSentHere() {

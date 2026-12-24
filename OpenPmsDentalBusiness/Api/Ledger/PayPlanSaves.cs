@@ -129,7 +129,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			body["APR"]=(decimal)payPlan.APR;
 			body["DownPayment"]=PaymentSaves.ToMoney(payPlan.DownPayment);
 			body["DateInterestStart"]=payPlan.DateInterestStart.Year<1880 ? null : PaymentSaves.ToDate(payPlan.DateInterestStart);
-			body["Note"]=payPlan.Note??"";
+			body["Note"]=VendorDirect.CardNote.WithoutCardNumbers(payPlan.Note,null);
 			body["PlanCategory"]=payPlan.PlanCategory;
 			body["SheetDefNum"]=payPlan.SheetDefNum;
 			if(payPlanToSave.IsClosing) {
@@ -174,7 +174,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				jsonObject["IsDownPayment"]=true;//its note says so, in the API's words
 			}
 			else {
-				jsonObject["Note"]=payPlanCharge.Note??"";
+				jsonObject["Note"]=VendorDirect.CardNote.WithoutCardNumbers(payPlanCharge.Note,null);
 			}
 			jsonObject["ProcNum"]=PaymentSaves.ToKey(payPlanCharge.ProcNum);
 			return jsonObject;

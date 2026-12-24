@@ -231,10 +231,22 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				if(first+length<=end) {
 					return IsBehindCard(_digits.Substring(first+length,end-first-length),GetCodeLength(length));
 				}
-				if(_listPositions[first]>0 && _arrayRead[_listPositions[first]-1]=='X') {//The last digits of a number that is masked begin no other.
+				if(IsBehindMask(_listPositions[first])) {//The last digits of a number that is masked begin no other.
 					return false;
 				}
 				return _arrayGroupings.Any(x => x.Sum()==length && _listGroups.Skip(idxGroup).Take(x.Length).Select(y => y.End-y.First).SequenceEqual(x));
+			}
+
+			///<summary>True when ten X's or more stand directly before the position, spaces and dashes aside: the shortest masked number has ten. Fewer are letters that somebody typed.</summary>
+			private bool IsBehindMask(int position) {
+				if(position==0 || _arrayRead[position-1]!='X') {
+					return false;
+				}
+				int count=0;
+				for(int i=position-1;i>=0 && (_arrayRead[i]=='X' || _arrayRead[i]==' ' || _arrayRead[i]=='-');i--) {
+					count+=_arrayRead[i]=='X' ? 1 : 0;
+				}
+				return count>=10;
 			}
 
 			///<summary>What may follow a card number in its own group of digits: nothing, an expiration, a code, or both.</summary>

@@ -31,7 +31,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			body["DateStart"]=PaymentSaves.ToDate(repeatCharge.DateStart);
 			body["DateStop"]=repeatCharge.DateStop.Year<1880 ? null : PaymentSaves.ToDate(repeatCharge.DateStop);
 			body["Frequency"]=repeatCharge.Frequency.ToString();
-			body["Note"]=repeatCharge.Note??"";
+			body["Note"]=VendorDirect.CardNote.WithoutCardNumbers(repeatCharge.Note,null);
 			body["CopyNoteToProc"]=repeatCharge.CopyNoteToProc;
 			body["CreatesClaim"]=repeatCharge.CreatesClaim;
 			body["IsEnabled"]=repeatCharge.IsEnabled;
@@ -72,7 +72,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Add Manual: one completed procedure of today, with the family's prepayments moved onto it when the charge uses them. repeatCharge: the charge as the window shows it, which is not
 		///saved by this. saved: the window.</summary>
 		public static void AddNow(object saved,RepeatCharge repeatCharge) {
-			LedgerCalls.Save<RepeatChargeAdded>(saved,ApiOperations.AddRepeatChargeNow,new JsonObject { ["ChargeAmt"]=PaymentSaves.ToMoney(repeatCharge.ChargeAmt),["Note"]=repeatCharge.Note??"",
+			LedgerCalls.Save<RepeatChargeAdded>(saved,ApiOperations.AddRepeatChargeNow,new JsonObject { ["ChargeAmt"]=PaymentSaves.ToMoney(repeatCharge.ChargeAmt),["Note"]=VendorDirect.CardNote.WithoutCardNumbers(repeatCharge.Note,null),
 				["CopyNoteToProc"]=repeatCharge.CopyNoteToProc,["UsePrepay"]=repeatCharge.UsePrepay,["UnearnedTypes"]=ToTypes(repeatCharge.UnearnedTypes) },null,
 				LedgerCalls.Path("RepeatChargeNum",repeatCharge.RepeatChargeNum),isCreating:true,what:What);
 		}

@@ -803,7 +803,7 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   button(s) migration-preview lists deleted (ToolButItemNum ...); no other row changed, added or removed", or "identical row by row ...",
   with the Trojan Express Collect buttons the same way: normally "1 of the 1 Trojan Express Collect toolbar button(s) migration-preview
   lists deleted (ToolButItemNum N)", after the DXC part if there is one), "Changed columns:" ("claimpayment.Note: N of the N NULL note(s)
-  migration-preview counts now empty, every other note unchanged", and `insverify` and `insverifyhist.DateLastAssigned` "the original date at
+  migration-preview counts now empty, N without a card's token or number, every other note unchanged", and `insverify` and `insverifyhist.DateLastAssigned` "the original date at
   midnight in all N row(s)"), "New tables and columns:" ("8 new table(s), all empty (...); 35 new column(s) in 24 table(s) hold their default
   in every row (insbluebook.DateTStamp: one time in every row, that of the ALTER TABLE)."), "Fork tables:" ("19 new table(s) of this program, all empty (documentadjust, ehrcode, forksetting, imageadjustpreset, imagingdevicesetting, maintfield, maintitem, maintrecord, maintrecordvalue,
   maintstep, mountitemdefguide, mountitemguide, sshhostkey, supplycount, supplycountline, supplylot, supplyproccode, supplyprocpending, supplysetting).": the routine maintenance

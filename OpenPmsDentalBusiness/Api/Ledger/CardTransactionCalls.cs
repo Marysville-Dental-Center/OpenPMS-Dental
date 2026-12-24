@@ -200,8 +200,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				return true;
 			}
 			try {
-				cardRun.Recorded=LedgerCalls.Save<CardTransaction>(cardRun,ApiOperations.RecordCardTransactionResult,ToBody(cardRun.Reference,cardRun.Outcome!),null,
-					LedgerCalls.Path("CardTransactionNum",cardRun.CardTransactionNum),what:What).Value!;
+				cardRun.Recorded=SendResult(cardRun,cardRun.CardTransactionNum,cardRun.Reference,cardRun.Outcome!);
 				CardResultsKept.Forget(cardRun.CardTransactionNum);
 				return true;
 			}
@@ -220,8 +219,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			recorded=null;
 			exception=null;
 			try {
-				recorded=LedgerCalls.Save<CardTransaction>(new object(),ApiOperations.RecordCardTransactionResult,ToBody(reference,cardOutcome),null,
-					LedgerCalls.Path("CardTransactionNum",cardTransactionNum),what:What).Value;
+				recorded=SendResult(new object(),cardTransactionNum,reference,cardOutcome);
 				return true;
 			}
 			catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeState) {
@@ -231,6 +229,25 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				ApiLog.Write("MA-ROUTE-LEDGER: the kept result of card transaction "+cardTransactionNum+" is not recorded yet: "+ex.ToLogLine());
 				exception=ex;
 				return false;
+			}
+		}
+
+		///<summary>The API knows a result by its transaction and Reference, not by the request's Idempotency-Key. When it no longer recognizes the request of an earlier try (it renews what it recognizes
+		///them by), nothing is wrong with the result: it is sent again at once, with a new key.</summary>
+		private static CardTransaction SendResult(object saved,long cardTransactionNum,string reference,CardOutcome cardOutcome) {
+			CardTransaction send() => LedgerCalls.Save<CardTransaction>(saved,ApiOperations.RecordCardTransactionResult,ToBody(reference,cardOutcome),null,
+				LedgerCalls.Path("CardTransactionNum",cardTransactionNum),what:What).Value!;
+			try {
+				return send();
+			}
+			catch(ApiException ex) when(ex.Code==LedgerCalls.CodeIdempotencyMismatch) {
+				ApiLog.Write("MA-ROUTE-LEDGER: the result of card transaction "+cardTransactionNum+" is sent again with a new key: "+ex.ToLogLine());
+			}
+			try {
+				return send();
+			}
+			catch(ApiException ex) when(ex.Code==LedgerCalls.CodeIdempotencyMismatch && ex.InnerException is ApiException) {
+				throw (ApiException)ex.InnerException;//the API's own words
 			}
 		}
 

@@ -156,9 +156,9 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///"PaySimple Transaction Number" ends in one of them.</summary>
 		private const string _labelsNumbers="(?:XC)?TRANSACTIONID|Transaction (?:ID|Number)|Ref(?:erence)? (?:Number|ID)|Auth Code|APPROVALCODE|Global Payments V2 transaction|(?:Invoice|Order) (?:Number|ID)"
 			+"|Terminal command";
-		///<summary>The fields of Global Payments V1's terminal in a note (EdgeExpress.RcmResponse.GetPayNote), less the account and those that name a card, an expiration or a code. A closed list: staff
-		///type "VISA: ..." and "CC: ..." in capitals too.</summary>
-		public const string FieldsGlobalPaymentsV1="APPROVEDAMOUNT|BATCHAMOUNT|BATCHNO|DATE_TIME|ENTRYTYPE|HOSTRESPONSEDESCRIPTION|LANGUAGE|RESPONSE|RESULT|RESULTMSG|TRANSACTIONID|TRANSACTIONTYPE";
+		///<summary>The fields of Global Payments V1's terminal in a note (EdgeExpress.RcmResponse.GetPayNote), less the account and those that name a card or its expiration. A closed list, the OpenPMS API's
+		///too: staff type "VISA: ..." and "CC: ..." in capitals as well.</summary>
+		public const string FieldsGlobalPaymentsV1="APPROVALCODE|APPROVEDAMOUNT|BATCHAMOUNT|BATCHNO|DATE_TIME|ENTRYTYPE|HOSTRESPONSECODE|HOSTRESPONSEDESCRIPTION|LANGUAGE|RESPONSE|RESULT|RESULTMSG|TRANSACTIONID";
 		///<summary>A line that a processor's terminal wrote: "NAME=value" (X-Charge), all but its account line, and one of the fields above.</summary>
 		private static readonly Regex _regexLines=new Regex("(?<![^\\r\\n])(?:(?!ACCOUNT=)[A-Z][A-Z0-9_]*=|(?:"+FieldsGlobalPaymentsV1+"): )[^\\r\\n]*",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexNumbers=GetRegexNumbers(_labelsNumbers);

@@ -83,6 +83,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return paymentStored;
 		}
 
+		///<summary>The note without a card number that somebody typed into it (owner, 2026-12-12: no card number reaches the API). A processor's number stays when the window read it behind its label or
+		///in its line, or a card run has written it since; the payment's rows are not read for it, so another number that looks like a card's is masked.</summary>
+		private static string GetNoteToSend(Payment payment,Payment? paymentOld) {
+			return VendorDirect.CardNote.WithoutCardNumbers(payment.PayNote,payment.ProcessorNote+"\n"+paymentOld?.PayNote,payment.ExternalId);
+		}
+
 		private static JsonObject ToBody(PaymentToSave paymentToSave) {
 			Payment payment=paymentToSave.PaymentCur;
 			JsonObject body=new JsonObject();
@@ -96,7 +102,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			body["PayAmt"]=ToMoney(payment.PayAmt);
 			body["CheckNum"]=payment.CheckNum??"";
 			body["BankBranch"]=payment.BankBranch??"";
-			body["PayNote"]=payment.PayNote??"";//The API masks a card number that somebody typed (number 77): it has the rows whose numbers stay.
+			body["PayNote"]=GetNoteToSend(payment,paymentToSave.PaymentOld);
 			if(payment.PaymentSource==CreditCardSource.None && (paymentToSave.PaymentOld==null || !CompareDouble.IsEqual(payment.MerchantFee,paymentToSave.PaymentOld.MerchantFee))) {
 				body["MerchantFee"]=ToMoney(payment.MerchantFee);
 			}
@@ -250,7 +256,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///is given back. Returns what is stored.</summary>
 		public static PaymentStored Refund(long payNumRefunded,PaymentToSave paymentToSave,List<Adjustment> listAdjustments,Func<ApiQuestion,string?>? funcAsk) {
 			Payment payment=paymentToSave.PaymentCur;
-			JsonObject body=new JsonObject { ["PayAmt"]=ToMoney(Math.Abs(payment.PayAmt)),["PayNote"]=payment.PayNote??"",
+			JsonObject body=new JsonObject { ["PayAmt"]=ToMoney(Math.Abs(payment.PayAmt)),["PayNote"]=GetNoteToSend(payment,null),
 				["Splits"]=ToSplits(paymentToSave.ListPaySplits,paymentToSave.FuncIsEditAnyway) };
 			if(payment.PayType!=0) {
 				body["PayType"]=payment.PayType;

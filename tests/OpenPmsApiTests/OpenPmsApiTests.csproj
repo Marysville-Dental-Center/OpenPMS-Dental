@@ -12,6 +12,10 @@
     <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
   </PropertyGroup>
   <ItemGroup>
+    <!-- What each card company writes into a payment's note. -->
+    <Compile Include="..\Shared\CardNumberCases.cs" Link="Shared\CardNumberCases.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Kestrel for the fake API: ASP.NET Core's shared framework, no package. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

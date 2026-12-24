@@ -17,7 +17,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public const string Yes="Yes";
 		public const string CodeSaveStopped="save_stopped";
 		public const string CodeRecordBusy="record_busy";
-		private const string CodeIdempotencyMismatch="idempotency_mismatch";
+		internal const string CodeIdempotencyMismatch="idempotency_mismatch";
 		private const int QUESTIONS_MAX=20;
 
 		#region Whether the area is routed
@@ -187,11 +187,19 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,rowNew),ApiRowValues.FromField(x,rowOld))).ToList();
 		}
 
-		///<summary>A request's members from these columns of the row.</summary>
+		///<summary>The columns with what people type.</summary>
+		private static readonly string[] _arrayColumnsNote={ nameof(Adjustment.AdjNote),nameof(PayPlanCharge.Note) };
+
+		///<summary>A request's members from these columns of the row. A card number that somebody typed into a note never reaches the API (owner, 2026-12-12), here and in every other request of the
+		///ledger: CardNote.WithoutCardNumbers masks it before it is sent.</summary>
 		public static JsonObject ToBody<T>(T row,IEnumerable<ApiRowField> enumerableFields) where T:TableBase {
 			JsonObject jsonObject=new JsonObject();
 			foreach(ApiRowField apiRowField in enumerableFields) {
-				jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(ApiRowTables.Get<T>(),apiRowField,row);
+				JsonNode? jsonNode=ApiRowValues.ToSend(ApiRowTables.Get<T>(),apiRowField,row);
+				if(_arrayColumnsNote.Contains(apiRowField.Column.Name) && jsonNode is JsonValue jsonValue && jsonValue.TryGetValue(out string? text)) {
+					jsonNode=JsonValue.Create(VendorDirect.CardNote.WithoutCardNumbers(text,null));
+				}
+				jsonObject[apiRowField.Column.Name]=jsonNode;
 			}
 			return jsonObject;
 		}

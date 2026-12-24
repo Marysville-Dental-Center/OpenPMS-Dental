@@ -116,6 +116,38 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PaymentSaves.Save(paymentToSave2,_kit.Yes));
 		}
 
+		///<summary>No whole card number reaches the API (number 77; owner, 2026-12-12). A processor's number that looks like one arrives when it stood in the stored note behind its label, when a card run
+		///has just written it, and when it is the payment's own.</summary>
+		[TestMethod]
+		public void Save_SendsNoCardNumberThatWasTyped_AndKeepsTheProcessorsNumber() {
+			const string TYPED="\r\nCard 5555 5555 5555 4444 0530 123, Ref Number: 6011111111111117";
+			const string MASKED="\r\nCard XXXX XXXX XXXX 4444 0530 ***, Ref Number: XXXXXXXXXXXX1117";
+			PaymentSaves.Save(MakeNew(x => x.PayNote="Ref Number: 4111111111111111"+TYPED),_kit.Yes);
+			Assert.AreEqual("Ref Number: XXXXXXXXXXXX1111"+MASKED,(string?)_kit.GetBody()["PayNote"],"Typed.");
+			PaymentSaves.Save(MakeNew(x => { x.PayNote="Ref Number: 4111111111111111"+TYPED; x.ProcessorNote="Ref Number: 4111111111111111\n"; }),_kit.Yes);
+			Assert.AreEqual("Ref Number: 4111111111111111"+MASKED,(string?)_kit.GetBody()["PayNote"],"A card run's.");
+			PaymentSaves.Save(MakeNew(x => { x.PayNote="Paid 4111111111111111"+TYPED; x.ExternalId="4111111111111111"; }),_kit.Yes);
+			Assert.AreEqual("Paid 4111111111111111"+MASKED,(string?)_kit.GetBody()["PayNote"],"The payment's own.");
+			PaymentToSave paymentToSave=Open(x => x.PayNote="Ref Number: 4111111111111111");
+			paymentToSave.PaymentCur.PayNote+=TYPED;
+			PaymentSaves.Save(paymentToSave,_kit.Yes);
+			Assert.AreEqual("Ref Number: 4111111111111111"+MASKED,(string?)_kit.GetBody()["PayNote"],"The stored note's.");
+		}
+
+		///<summary>An old payment by X-Charge, PayConnect or Global Payments V1's terminal has the processor's number in its note only. Staff edit the note: the request has the number still, though it looks
+		///like a card's, and a void finds it there; the card they typed is masked.</summary>
+		[TestMethod]
+		public void Save_OfAnEditedNote_KeepsEveryCompanysNumber_AndAVoidFindsIt() {
+			foreach((string company,string note,string number) in CardNumberTests.CardNumberCases.GetCompanyNotes()) {
+				PaymentToSave paymentToSave=Open(x => x.PayNote=note.TrimEnd());
+				paymentToSave.PaymentCur.PayNote+="\r\nCard 6011 1111 1111 1117";
+				PaymentSaves.Save(paymentToSave,_kit.Yes);
+				string sent=(string?)_kit.GetBody()["PayNote"]??"";
+				Assert.AreEqual(note.TrimEnd()+"\r\nCard XXXX XXXX XXXX 1117",sent,company);
+				Assert.AreEqual(number,CardNumberTests.CardNumberCases.GetNumberToVoid(sent),company);
+			}
+		}
+
 		///<summary>What only some payments send: an income transfer without a type and an account, no account, a recurring charge, one from the collection agency, a plan's overpayment, one from online.
 		///</summary>
 		[TestMethod]
