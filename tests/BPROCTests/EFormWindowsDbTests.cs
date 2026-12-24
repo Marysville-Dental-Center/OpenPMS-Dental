@@ -82,11 +82,11 @@ namespace BPROCTests {
 		public void TwoPageBreaksInARow_StopTheDesignersSave() {
 			(int countBreaks,bool isClosed) Save(int countBreaks,List<string> listMessages) {
 				EFormDef eFormDef=new EFormDef { Description="Example",MaxWidth=450,ListEFormFieldDefs=new List<EFormFieldDef>() };
-				eFormDef.ListEFormFieldDefs.Add(MakeFieldDef(1,EnumEFormFieldType.Label));
+				eFormDef.ListEFormFieldDefs.Add(MakeFieldDef(1,EnumEFormFieldType.TextField));
 				for(int i=0;i<countBreaks;i++) {
 					eFormDef.ListEFormFieldDefs.Add(MakeFieldDef(2+i,EnumEFormFieldType.PageBreak));
 				}
-				eFormDef.ListEFormFieldDefs.Add(MakeFieldDef(9,EnumEFormFieldType.Label));
+				eFormDef.ListEFormFieldDefs.Add(MakeFieldDef(9,EnumEFormFieldType.TextField));
 				bool isDialogOK=false;
 				listMessages.AddRange(WindowRig.Run(() => {
 					FrmEFormDefEdit frmEFormDefEdit=new FrmEFormDefEdit { EFormDefCur=eFormDef,Width=1000,Height=700 };
@@ -104,7 +104,7 @@ namespace BPROCTests {
 		}
 
 		private static EFormFieldDef MakeFieldDef(long eFormFieldDefNum,EnumEFormFieldType fieldType) {
-			return new EFormFieldDef { EFormFieldDefNum=eFormFieldDefNum,FieldType=fieldType,ValueLabel=fieldType==EnumEFormFieldType.Label ? "Welcome" : "",DbLink="",PickListVis="",
+			return new EFormFieldDef { EFormFieldDefNum=eFormFieldDefNum,FieldType=fieldType,ValueLabel=fieldType==EnumEFormFieldType.TextField ? "Notes" : "",DbLink="",PickListVis="",
 				PickListDb="",ConditionalParent="",ConditionalValue="",ReportableName="",ItemOrder=(int)eFormFieldDefNum,FontScale=100 };
 		}
 	}
