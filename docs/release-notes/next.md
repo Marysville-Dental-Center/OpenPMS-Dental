@@ -492,6 +492,14 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   - **Accounting Edit Entry**, for whoever adds, changes, locks, unlocks or deletes a reconcile, adds, changes or deletes an account in the chart of accounts, or uses Accounting's Setup menu (also QuickBooks). QuickBooks Online asks it at Connect and Disconnect too, also when opened from Program Links. Accounting alone was enough before; it
     still opens all of it to read. The date limit of Accounting Edit Entry and the lock date do not matter for these.
   - **Edit All Time Cards**, to change the note of another employee's pay period. One's own note can be changed when one's own time card can be.
+- **Reconciles: the Audit Trail shows who locked one or took its lock off, and when**, with the reconcile's date and account. The line is made when Save stores the change.
+
+### Supplies
+
+([port note](../port-notes/MA-ROUTE-ACCT.md#a-suppliers-website-password))
+
+- **A supplier's website password is hidden.** Edit Supplier shows dots; **Show** beside the box shows it, for users with the permission Supplier Edit (the one that opens the list), and each look is in the Audit Trail. The list of suppliers no longer shows passwords. Passwords
+  stay as they are; nothing has to be entered again.
 
 ### Chart and clinical
 

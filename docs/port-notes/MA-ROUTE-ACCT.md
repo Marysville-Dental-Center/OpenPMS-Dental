@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-ACCT, the time clock, supplies and accounting through the OpenPMS API, switched off
 
 Design: [api-accounting-time-supplies.md](../specs/api-accounting-time-supplies.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A
-feature of the fork's own. Specification: OpenPMS-Dental-API `7e03c22`.
+feature of the fork's own. Specification: OpenPMS-Dental-API `7e03c22`; since then `303ada7`.
 **The program is unchanged:** `ApiArea.TimeClock`, `ApiArea.Supplies` and `ApiArea.Accounting` are not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. They are three areas, each
 switched on by itself: the time clock whenever it is served, supplies with procedures or before them, accounting together with deposits and payments.
 
@@ -30,7 +30,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, Frm/ 
 | maintenance: `ClockEventInFuture`, `TimeCardRuleEmployeeNumInvalid`, `EmployeeMissingSupervisor`, `PreferenceTimeCardOvertimeFirstDayOfWeek`, and these tables' part of `DatesNoZeros` and `TablesWithClinicNumNegative` | DI/`DatabaseMaintenances`; `WideMaintenance` | `runTimeCardMaintenanceCheck` | T |
 | **Supplies** | | | |
 | `supply` with `supplysetting`, its opening stock and its place; the quantity to order; Up and Down; Delete | F/FormSupplyEdit, FormSupplies | `saveSupply`, `getSupply`, `updateSupply`, `moveSupplies`, `deleteSupply` | S |
-| `supplier`, with the sign-in to its website | F/FormSupplierEdit | create, get, update, delete | S |
+| `supplier`, with the sign-in to its website; a look at the password | F/FormSupplierEdit | create, get, update, delete; `showSupplierPassword` | S |
 | `supplyneeded` | Frm/FrmSupplyNeededEdit | create, get, update, delete | S |
 | `supplyorder`, `supplyorderitem`, the total, the lines in the log | F/FormSupplyOrders, FormSupplyOrderEdit, FormSupplyOrderItemEdit, FormSupplies | `createSupplyOrder`, `createSupplyOrders`, `addSupplyOrderItems`, get, update, delete of each | S |
 | receiving, adjusting, on hand, the repair | `InventoryTracking.Receive`, `Adjust`, `SetOnHand`, `Repair` | `receiveSupplies`, `adjustSupplyStock`, `setSupplyOnHand`, `repairSupplyStock` | S |
@@ -38,6 +38,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, Frm/ 
 | a stock count | F/FormSupplyCount; `InventoryTracking` | `saveSupplyCountLine`, `getSupplyCountLine`, `deleteSupplyCountLine`, `postSupplyCount`, `resumeSupplyCount`, `discardSupplyCount` | S |
 | `supplylot`: number and date | F/FormSupplyStock | get, `updateSupplyLot` | S |
 | `supplyproccode`: a code's default materials | F/FormSupplyProcCodes | `replaceSupplyProcCodes` | S |
+| maintenance: eight supplies' tables' part of `DatesNoZeros` | `WideMaintenance` | `runSuppliesMaintenanceCheck` | `TasksAlertTests` |
 | **Accounting** | | | |
 | `transaction` with `journalentry` and `transactioninvoice`; Delete | F/FormJournal, FormTransactionEdit | `getTransactionWhole`, `saveTransaction`, `deleteTransaction` | A, W |
 | `reconcile` with the entries it clears; Delete | F/FormReconciles, FormReconcileEdit | `getReconcileWhole`, `saveReconcile`, `deleteReconcile` | A, W |
@@ -52,7 +53,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, Frm/ 
 A punch is one call, at the server's time. When the API does not answer within 3 seconds, or cannot be reached, the punch is kept in a file of its own, encrypted for the Windows user (DPAPI), in the user's local application
 data, with the time it was made; the window says that it waits. A thread of the program sends what waits every 30 seconds, each employee's oldest first, with the same key, so that none is recorded twice. This is no periodic
 work of the practice, which is the API's: it sends again what this computer alone has. A punch that is refused is tried for 15 minutes, because another computer's may have to come first; then it is sent once more so that the
-API tells those who may correct the time card, and is given up. A file of another practice's database, or one that cannot be read, is left alone.
+API tells those who may correct the time card, and is given up. **Only an answer with the punch's rows, or with `IsGivenUp`, removes its file**; on every other one (the alert could not be stored, for example) it stays. A file of another practice's database, or one that cannot be read, is left alone.
 
 ## Not routed
 
@@ -63,7 +64,6 @@ API tells those who may correct the time card, and is given up. A file of anothe
 | Inventory setup | the settings, and the permission it grants | `updateProgramSettings`, with the setup lists |
 | Materials of a procedure that is completed, reopened or deleted (`InventoryTracking.OnProcSetComplete`, `OnProcNoLongerComplete`; `SupplyProcPendings`) | `supplyprocpending`, `supplyledger`, the sums | with procedures ([design, 8](../specs/api-accounting-time-supplies.md#8-ties-to-other-areas)). Both writers add rows and keep the sums in one statement, so they may live side by side |
 | `childroomlog` | the row of a child care worker who leaves | no area has the child care tables |
-| `DatesNoZeros` for the supplies' tables | those tables | no operation has them (to close, 3) |
 | QuickBooks Online's setup | `program`, `programproperty` | a program link ([setup lists](MA-ROUTE-1.md)) |
 
 ## Parity
@@ -85,8 +85,6 @@ below) or by the program. There is none to close by the program.
 | The same materials confirmed on two computers at once | deducted twice | once | BUG 24 |
 | A lot renamed to a number the supply has already | taken; the log has the new number alone | refused; the log has both | BUG 25 |
 | A lot typed in Materials Used, then Cancel | an empty lot stays | none is made before Save | BUG 32 |
-| A stock count is posted: how many were adjusted | as many as were written | as many as differ in the window: the answer has no number | CLOSE (API) 4 |
-| `DatesNoZeros` for the supplies' tables | fixed | fixed by the program, directly | CLOSE (API) 3 |
 | A new transaction or reconcile whose window is open | stored, empty, from the moment it opens; stays when the program stops then | not stored before Save | BUG 33 |
 | A transaction's document attached or detached, then Cancel | stored or deleted all the same | nothing is | BUG 22 |
 | Locked ticked in a reconcile, then Cancel | the entries are saved all the same | nothing is | BUG 19 |
@@ -96,17 +94,21 @@ below) or by the program. There is none to close by the program.
 | A comma in a name of the QuickBooks setup | stored, and read as two names | refused | BUG 34 |
 | Accounting, Lock, saved without a change | "Accounting Lock Changed" in the log | no line | BUG 35 |
 
-Locking a reconcile and taking the lock off have no line in the log on either side, so that is no difference; whether they should have one is a question for the owner.
-
 The same, done another way: the program waits a second after each punch so that no two have one time, and the API tells them apart by their key; the supplies list is numbered with the next save or move and not when it opens, and
-shows in the same order; a reconcile that is unlocked and deleted in one sitting is two calls, so a stop between them leaves it unlocked.
+shows in the same order; a reconcile that is unlocked and deleted in one sitting is two calls, so a stop between them leaves it unlocked, and the Audit Trail has a line for the lock.
 
 ## To close by the API
 
 1. The capabilities do not name the areas' features yet: the program expects `TimeClockArea` on `/clockevents`, `SuppliesArea` on `/supplies` and `AccountingArea` on `/transactions`, each when all its operations are served.
-2. (Not one: neither side logs the lock of a reconcile; above.)
-3. A maintenance operation that has `DatesNoZeros` for the supplies' tables.
-4. `postSupplyCount`: the number of lines adjusted, in the answer.
+2. (Closed at `303ada7`: the lock of a reconcile is logged in the program's words, `runSuppliesMaintenanceCheck` has `DatesNoZeros`, `postSupplyCount` answers `LinesAdjusted`, `showSupplierPassword` logs a look and
+   answers the password. The program calls them; they wait for the service's commit like the others.)
+
+## A supplier's website password
+
+Owner, 2026-12-24 ([decision](../decisions/owner-questions.md#supplier-passwords-settings-without-effect-payment-plan-charges-labs-and-reconciles-2026-12-24)), in the program now, with the area off too. Edit Supplier shows dots in the Password box, and
+**Show** beside it (Hide once it shows). Show asks **Supplier Edit** (`SupplierEdit`), the permission that opens the list of suppliers, and each look at a stored password is a line in the Audit Trail: `Supplier #<number>: website password shown.`
+Windows copies nothing out of such a box, so a copy is a look too. The list of suppliers had a Password column; it is gone, and nothing else of the program shows or prints the password. What is typed for a new supplier is
+nobody's secret yet: showing it leaves no line. The database keeps it as it was typed, as before.
 
 ## Before an area is switched on
 
@@ -121,11 +123,15 @@ shows in the same order; a reconcile that is unlocked and deleted in one sitting
 
 ## Tests
 
-New in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types, and without a database, so that a routed save that touches one fails: `TimeClockTests` (14), `SupplySavesTests` (12),
-`AccountingSavesTests` (11). New in `FB2Tests`, the windows themselves on a scratch database with an API that does not answer: `AccountingRoutedWindowTests` (2): a new transaction and a reconcile store nothing before Save, a
+New in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types, and without a database, so that a routed save that touches one fails: `TimeClockTests` (15), `SupplySavesTests` (13),
+`AccountingSavesTests` (12). New in `FB2Tests`, the windows themselves on a scratch database with an API that does not answer: `AccountingRoutedWindowTests` (2): a new transaction and a reconcile store nothing before Save, a
 refused Save leaves the window as it was. **The windows of the time clock and of supplies were built and read, not driven with their area on.**
 
 Gate of 2026-12-24, a full build with analyzers and 18 suites: 6,808 tests, 6,676 passed, 132 skipped (galleries, devices), none failed: `OpenPmsApiTests` 2,382, 24 skipped of 2,406; `UnitTests` 1,722, 3 skipped of 1,725;
 `UiRefreshTests` 506, 93 skipped of 599; `FB2Tests` 438, 2 skipped of 440; `EhrTests` 328, 2 skipped of 330; `BPAYTests` 217; `BPROCTests` 204; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged);
 `MiddleTierMockTests` 152; `NoHqTests` 147; `BINBTests` 100, 7 skipped of 107; `InventoryTests` 87; `BTIMETests` 60; `BDBMTests` 40; `AccountingTests` 35; `M2EMPTests` 35; `BMEDTests` 31; `FormatParityTests` 21. Not run:
 `WindowChecksTests`, and `-Mode Full`.
+
+**The lock of a reconcile, a supplier's password, late punches:** two tests in `FB2Tests` (`TimeCardAndAccountingRightsTests`, the windows themselves, the area off) and one in `TimeClockTests`; each failed before the change. Pictures:
+`SupplierPasswordGallery`, drawn by FitGallery (`FormSupplierEdit#supplier-before`, `#supplier-hidden`, `#supplier-shown`, `FormSuppliers#supplier-before`, `#supplier-list`) at 100% and 150%. Gate of 2026-12-24, a full build with
+analyzers and 16 suites: 6,755 tests, 6,606 passed, 148 skipped, 1 failed: `BINBTests`, `FormSheetFillEdit_ChecksTopazSignaturesBeforeItWritesTheSheet`, which pins the source of a window that this work does not touch.

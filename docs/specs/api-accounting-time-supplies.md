@@ -64,6 +64,7 @@ The Accounting window needs `Accounting` (`MM/ControlManage.cs:62`). Inside it (
 date `SecurityAdmin`; and **`AccountingEdit`, without a date** (neither its date limit nor the lock date is looked at: a locked month is still reconciled), is needed to add, change,
 lock, unlock and delete a reconcile, to add, change and delete an account, and for the Setup menu (the accounting setup, QuickBooks, QuickBooks Online). It is asked before the window
 lets the user type and again at every save (`AccountingAccess.IsEditAllowed`): "Not authorized.\r\nA user with the SecurityAdmin permission must grant you access for:\r\n<permission>".
+**Locking a reconcile and taking the lock off** leave a line when Save stores it (owner, 2026-12-24): `AccountingEdit`, `Reconcile #<number> of <short date>, account <description>: locked.` or `...: unlocked.`
 A reconcile still opens without it, to read, print and export. Reading the chart of accounts, journals and reports needs `Accounting` alone. No log line, no signal unless named.
 
 | Table | Writer | Called by | Rule |
@@ -601,7 +602,8 @@ included), 5 served, 109 not; 26 missing.
 - `payperiods`, `timecardrules`: `Setup` **or** `TimecardsEditAll` (Manage Time Cards' own Setup menu).
 - `supplycounts`, `supplycountlines`: counting needs nothing; `InventoryAdjust` for Post and Discard only. Adjusting stock with tracking off (`setSupplyOnHand`) needs nothing.
 - `suppliers`: right (`SupplierEdit`), but the window also shows and saves **the sign-in to the supplier's website** (`UserName`, `Password`), which the API leaves out: a routed
-  save would lose it. Add both to create and update, never to an answer, and `getSupplierSignIn` with `SupplierEdit`.
+  save would lose it. Add both to create and update, never to an answer, and `getSupplierSignIn` with `SupplierEdit`. The window hides the password until Show (owner, 2026-12-24), each look a line of `SupplierEdit`,
+  `Supplier #<number>: website password shown.`: `showSupplierPassword` writes that line and then answers it; 409 `no_password`, without a line, when none is kept.
 
 ### 5.2 Other differences
 
