@@ -30,13 +30,7 @@ ORDER BY l.DateTStamp, l.FKey;
 - Whom the plans covered is not in a log: the drop writes none. A backup from before the time in `DateTStamp` has it (`patplan`, `inssub`). Nothing is repaired by the program.
 - A plan that `ALLPLANS.TXT` overwrote is not found: that save has no entry in the edit log.
 
-## Proposed release notes
-
-- **Trojan:** a line without a Trojan ID in Trojan's list of deleted plans no longer takes patients off their insurance. Before, such a line dropped the insurance of every patient whose plan is not from Trojan. If you use Trojan, ask your administrator to run the check in the
-  notes of this change.
-- **Trojan:** a line that is not complete no longer stops the list; the program says how many lines it skipped. Plans that you do not have no longer add insurance companies to your list.
-- **834 import:** an insurance company without a name in the file is not imported; the result says so, and its patients stay in the file.
-- An insurance company needs a name: spaces alone are refused.
+The release notes are in [next.md](../release-notes/next.md), "Insurance plans and fees".
 
 ## Tests
 

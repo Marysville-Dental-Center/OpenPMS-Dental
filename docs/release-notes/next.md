@@ -269,6 +269,10 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-INSURANCE.md))
 
+- **Trojan:** a line without a Trojan ID in Trojan's list of deleted plans no longer takes patients off their insurance. Before, such a line dropped the insurance of every patient whose plan is not from Trojan. If you use Trojan, an administrator can check whether it happened ([how](../port-notes/BUGS-INSURANCE-3.md)).
+- **Trojan:** a line that is not complete no longer stops the list; the program says how many lines it skipped. Plans that you do not have no longer add insurance companies to your list.
+- **834 import:** an insurance company without a name in the file is not imported; the result says so, and its patients stay in the file.
+- An insurance company needs a name: spaces alone are refused.
 - Import Ins Plans 834: a file without a group number no longer empties the plan's.
 - **Global Update Fees** uses the plans' own exclusions. It looked up the wrong ones, so where a plan's rule for excluded procedures is the UCR fee, some planned procedures kept the plan's fee, or got the UCR fee by
   chance. **The first run after this release can change fees on treatment plans**, those of inactive plans too, in clinics that were left out.
