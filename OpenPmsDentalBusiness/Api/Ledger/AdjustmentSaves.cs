@@ -34,26 +34,27 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			LedgerCalls.TakeStored(adjustment,LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation));
 		}
 
-		///<summary>Edit Adjustment's Save: what differs from the adjustment as the window read it. One that nobody changed is sent too: the program writes the same columns and its log line again.
-		///</summary>
-		public static void Update(Adjustment adjustment,Adjustment adjustmentOld,decimal? percentOfFee,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk) {
+		///<summary>Edit Adjustment's Save: what differs from the adjustment as the window read it. False when nothing does: the API takes no save without a change, so nothing is sent, and the
+		///window writes the log line that the program writes for every Save.</summary>
+		public static bool Update(Adjustment adjustment,Adjustment adjustmentOld,decimal? percentOfFee,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk) {
 			ApiOperation apiOperation=ApiOperations.UpdateAdjustment;
 			JsonObject body=LedgerCalls.ToBody(adjustment,LedgerCalls.GetChanged(adjustment,adjustmentOld));
+			if(body.Count==0) {
+				return false;
+			}
 			SetPercent(body,percentOfFee);
 			SetAnswered(body,listAnswered);
 			Dictionary<string,long> pathValues=LedgerCalls.Path("AdjNum",adjustmentOld.AdjNum);
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(adjustment,apiOperation,body,funcAsk,pathValues,
 				() => LedgerCalls.CheckUnchanged(apiOperation,ApiOperations.GetAdjustment,pathValues,adjustment,adjustmentOld,What),what:What).Value!;
 			LedgerCalls.TakeStored(adjustment,LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation));
+			return true;
 		}
 
 		///<summary>Adjustments.Update for a caller without the row as it was read (Procedure Info puts an existing adjustment on its procedure): what differs from what is stored now.</summary>
 		public static void Update(Adjustment adjustment) {
 			Adjustment adjustmentStored=LedgerCalls.ToRow<Adjustment>(LedgerCalls.Read<JsonObject>(ApiOperations.GetAdjustment,LedgerCalls.Path("AdjNum",adjustment.AdjNum)).Value,
 				ApiOperations.GetAdjustment);
-			if(LedgerCalls.GetChanged(adjustment,adjustmentStored).Count==0) {
-				return;
-			}
 			Update(adjustment,adjustmentStored,null,Array.Empty<string>(),null);
 		}
 

@@ -165,6 +165,19 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_kit.IsStored(ADJUSTMENTS,adjustment.AdjNum));
 		}
 
+		///<summary>Stopped part-way, and what it wrote was changed or the save was closed by a person since: every further Save keeps its key, or a second adjustment would be made.</summary>
+		[TestMethod]
+		public void Create_StoppedAndThenChanged_NeverMakesASecondOne() {
+			_kit.ServeCreate<B.Adjustment>(ApiOperations.CreateAdjustment,ADJUSTMENTS);
+			B.Adjustment adjustment=MakeAdjustment();
+			foreach((int status,string code) in new[] { (500,"save_stopped"),(409,"record_changed"),(409,"save_closed"),(409,"record_changed") }) {
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(status,code,"The record was changed since");
+				Assert.Throws<ApiException>(() => AdjustmentSaves.Create(adjustment,null,false,_arrayNone,_kit.Yes));
+			}
+			Assert.AreEqual(4,_kit.GetKeys().Count);
+			Assert.AreEqual(1,_kit.GetKeys().Distinct().Count());
+		}
+
 		[TestMethod]
 		public void Create_Refused_ShowsTheWords_AndLogsNone() {
 			_kit.ServeCreate<B.Adjustment>(ApiOperations.CreateAdjustment,ADJUSTMENTS);
@@ -190,13 +203,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(-30,(double)_kit.GetStored(ADJUSTMENTS,ADJ)["AdjAmt"]!);
 		}
 
-		///<summary>The program writes the row and its log line also when nothing was changed.</summary>
+		///<summary>The API refuses a save without a change (400), so none is sent, and Edit Adjustment writes the log line that the program writes for every Save.</summary>
 		[TestMethod]
-		public void Update_WithNothingChanged_IsStillASave() {
+		public void Update_WithNothingChanged_SendsNothing_AndTheWindowWritesItsLine() {
 			(B.Adjustment adjustment,B.Adjustment adjustmentOld)=Open();
-			AdjustmentSaves.Update(adjustment,adjustmentOld,null,_arrayNone,_kit.Yes);
-			AssertJson("{}",_kit.GetBody());
-			_kit.AssertRequests("GET /adjustments/81","PUT /adjustments/81");
+			Assert.IsFalse(AdjustmentSaves.Update(adjustment,adjustmentOld,20,new[] { AdjustmentSaves.CodeCollectionsSynched },_kit.Yes));
+			_kit.AssertRequests();
+			adjustment.AdjNote="Changed";
+			Assert.IsTrue(AdjustmentSaves.Update(adjustment,adjustmentOld,null,_arrayNone,_kit.Yes));
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormAdjust.cs");
+			int index=source.IndexOf("if(!AdjustmentSaves.Update(",StringComparison.Ordinal);
+			StringAssert.Contains(source.Substring(index,400),"SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,");
+			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormInstallmentPlanEdit.cs"),"ApiRows.Update(InstallmentPlanCur,_installmentPlanOld);");
 		}
 
 		[TestMethod]

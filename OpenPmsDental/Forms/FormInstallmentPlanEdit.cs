@@ -7,12 +7,15 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.Rows;
 using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormInstallmentPlanEdit:FormODBase {
 		public InstallmentPlan InstallmentPlanCur;
 		public bool IsNew;
+		///<summary>As the window opened with it.</summary>
+		private InstallmentPlan _installmentPlanOld;
 
 		public FormInstallmentPlanEdit() {
 			InitializeComponent();
@@ -21,6 +24,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormInstallmentPlanEdit_Load(object sender,EventArgs e) {
+			_installmentPlanOld=InstallmentPlanCur.Copy();
 			textDateAgreement.Text=InstallmentPlanCur.DateAgreement.ToShortDateString();
 			textDateFirstPay.Text=InstallmentPlanCur.DateFirstPayment.ToShortDateString();
 			textMonthlyPayment.Text=InstallmentPlanCur.MonthlyPayment.ToStringNetFx("f");
@@ -69,7 +73,8 @@ namespace OpenPmsDental {
 						InstallmentPlanCur.InstallmentPlanNum=InstallmentPlans.Insert(InstallmentPlanCur);
 						return;
 					}
-					InstallmentPlans.Update(InstallmentPlanCur);
+					LedgerCalls.IsRouted();//throws when the API cannot be used
+					ApiRows.Update(InstallmentPlanCur,_installmentPlanOld);//refused when someone else changed the same since
 				})) {
 					DialogResult=DialogResult.OK;
 				}

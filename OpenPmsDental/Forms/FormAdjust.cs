@@ -505,7 +505,10 @@ namespace OpenPmsDental {
 				AdjustmentSaves.Create(_adjustment,percentOfFee,_isTsiAdj,listAnswered,LedgerL.Ask);
 				return;
 			}
-			AdjustmentSaves.Update(_adjustment,_adjustmentOld,percentOfFee,listAnswered,LedgerL.Ask);
+			if(!AdjustmentSaves.Update(_adjustment,_adjustmentOld,percentOfFee,listAnswered,LedgerL.Ask)) {//nothing changed: only the line, as without the API
+				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_adjustment.PatNum,RecordReferenceText.Of(RecordKind.Patient,_adjustment.PatNum)+", "+_adjustment.AdjAmt.ToStringNetFx("c")
+					+GetPercentOfFeeLogNote(),0,_adjustment.SecDateTEdit);
+			}
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {

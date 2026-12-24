@@ -18,6 +18,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public const string CodeSaveStopped="save_stopped";
 		public const string CodeRecordBusy="record_busy";
 		internal const string CodeIdempotencyMismatch="idempotency_mismatch";
+		///<summary>A save that had stopped part-way cannot be finished: what it wrote was changed since, or a person closed it.</summary>
+		private const string CodeRecordChanged="record_changed";
+		private const string CodeSaveClosed="save_closed";
 		private const int QUESTIONS_MAX=20;
 
 		#region Whether the area is routed
@@ -89,6 +92,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				}
 				catch(ApiException ex) when(ex.Code==CodeIdempotencyMismatch && apiKeptSaveOther!=null) {
 					apiSession.KeptSaves.Keep(saved,apiKeptSaveOther);//it is there: a third Save must not make a second one either
+					throw;
+				}
+				catch(ApiException ex) when(isCreating && (ex.Code==CodeRecordChanged || ex.Code==CodeSaveClosed)) {
+					apiSession.KeptSaves.Keep(saved,apiKeptSave);//part of it is there: a new key would make a second one
 					throw;
 				}
 				catch(ApiPreconditionFailedException ex) {//changed between the read and the save
