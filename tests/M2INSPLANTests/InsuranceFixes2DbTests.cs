@@ -179,6 +179,34 @@ namespace M2INSPLANTests {
 			Assert.AreEqual(1,InsSubs.MoveSubscribers(plan.PlanNum,planTo.PlanNum));
 			Assert.AreEqual(planTo.PlanNum,GetPlanOfAppt(aptNum));
 		}
+
+		///<summary>BUGS-PREFERENCES (docs/specs/api-preferences.md, bug 17): "Allow estimates to be created for backdated completed procedures" is the practice's setting, not a
+		///switch of this run: off for a moment, it stayed off when the run failed, and other computers could read it.</summary>
+		[TestMethod]
+		public void MoveSubscribers_NeverWritesThePracticesSetting() {
+			InsPlan plan=NewPlan();
+			InsPlan planTo=NewPlan();
+			Covered covered=Cover(plan.PlanNum);
+			string valueOld=PrefC.GetString(PrefName.ClaimProcsAllowedToBackdate);
+			Prefs.UpdateString(PrefName.ClaimProcsAllowedToBackdate,"1");
+			long codeNum=PIn.Long(DataCore.GetScalar("SELECT MIN(CodeNum) FROM procedurecode"));
+			long procNumCompleted=OpenPmsDentalBusiness.Crud.ProcedureCrud.Insert(new Procedure { PatNum=covered.Patient.PatNum,CodeNum=codeNum,ProcStatus=ProcStat.C,ProcFee=100,
+				ProcDate=DateTime.Today.AddDays(-30),DateTP=DateTime.Today.AddDays(-30) });
+			_listProcNums.Add(procNumCompleted);
+			long procNumPlanned=NewProc(covered.Patient,0,codeNum,100);
+			DataCore.NonQ("CREATE TRIGGER synthetic_setting BEFORE UPDATE ON preference FOR EACH ROW IF NEW.PrefName='ClaimProcsAllowedToBackdate' THEN "
+				+"SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='the setting was written'; END IF");
+			try {
+				Assert.AreEqual(1,InsSubs.MoveSubscribers(plan.PlanNum,planTo.PlanNum));
+			}
+			finally {
+				DataCore.NonQ("DROP TRIGGER synthetic_setting");
+				Prefs.RefreshCache();
+				Prefs.UpdateString(PrefName.ClaimProcsAllowedToBackdate,valueOld);
+			}
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM claimproc WHERE ProcNum="+POut.Long(procNumCompleted)),"A completed procedure of before today still gets no estimate.");
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM claimproc WHERE ProcNum="+POut.Long(procNumPlanned)));
+		}
 		#endregion The plans of the appointments (48)
 
 		#region Trojan (48, 53)

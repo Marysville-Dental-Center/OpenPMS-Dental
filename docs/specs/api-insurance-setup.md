@@ -101,7 +101,7 @@ complete unless `hasCompletedProcs` (then the rows of a complete procedure that 
 | `ComputeEstimatesForApptsOnPlan(plan, today, done)` (same OK, InsPlanEdit only) | covered by the plan, with a `Scheduled` appointment from today on, less those done | no |
 | `PatPlans.Delete` (every drop, subscriber delete, plan delete) | the patient | **yes**, and Canadian lab fees not skipped |
 | `ComputeEstimatesForTrojanPlan` | covered by the plan | no |
-| `InsSubs.MoveSubscribers` | each patient moved: `TP` and `TPi` procedures only, `ClaimProcsAllowedToBackdate` forced off; no `SetHasIns` | no |
+| `InsSubs.MoveSubscribers` | each patient moved: `TP` and `TPi` procedures only, whatever `ClaimProcsAllowedToBackdate` says; no `SetHasIns` | no |
 | `InsPendings.RecomputeForPatient`, sheet import, super family, clone sync | the patient, every procedure, then `HasIns` | yes |
 | 834 import adding or changing coverage, bulk plan changes, merges, Combine Carriers, every fee tool but Update Write-offs, Substitution Codes | none; the estimates stay as they were | |
 

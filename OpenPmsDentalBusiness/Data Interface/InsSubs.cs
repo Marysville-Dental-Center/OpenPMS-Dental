@@ -544,11 +544,7 @@ namespace OpenPmsDentalBusiness{
 						}
 					}
 					//Now that the plan has changed for the current subscriber, recalculate estimates.
-					bool prefChanged=false;
-					//Forcefully set pref false to prevent creating new estimates for all procs (including completed, sent procs)
-					if(Prefs.UpdateBool(PrefName.ClaimProcsAllowedToBackdate,false)) {
-						prefChanged=true;//We will turn the preference back on for the user after we finish our computations.
-					}
+					//Of treatment planned procedures only: a completed one, also one before today, gets no new estimate, whatever ClaimProcsAllowedToBackdate says.
 					Family family=Patients.GetFamily(patNum);
 					Patient patient=family.GetPatient(patNum);
 					List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(patNum);
@@ -558,9 +554,6 @@ namespace OpenPmsDentalBusiness{
 					List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
 					List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
 					Procedures.ComputeEstimatesForAll(patNum,listClaimProcs,listProcedures,listInsPlans,listPatPlans,listBenefits,patient.Age,listInsSubs);
-					if(prefChanged) {
-						Prefs.UpdateBool(PrefName.ClaimProcsAllowedToBackdate,true);//set back to original value if changed.
-					}
 					Appointments.UpdateInsPlansForPat(patNum);//api-insurance-setup.md, bug 48
 				}
 			}
