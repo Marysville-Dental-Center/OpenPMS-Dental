@@ -380,6 +380,21 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **Overcharged Payment Plans report:** one plan whose procedure is no longer in the database doesn't stop it any more.
 - **Adjustment of $0:** no "Not authorized" message for users who may create adjustments.
 
+### Card charges, insurance deposits and sales tax
+
+([port note](../port-notes/BUGS-LEDGER-2.md))
+
+- **A second card charge or a refund no longer replaces the first payment.** When a payment already has an approved card transaction, the new one is saved as a payment of its own, dated today, and the program says so. Before, with
+  the card buttons left on for completed payments, $50.00 charged and then refunded became one payment of -$50.00, and the charge was gone from the account.
+- **A void is recorded** also when the payment it belongs to can't be saved yet, for example because its splits don't add up.
+- **A PaySimple payment is recorded as PaySimple's** also when the saved card has a token of another card company.
+- **A payment on a deposit keeps its accounting transaction** when someone tries to delete it.
+- **Insurance checks on a deposit slip.** With "Insurance payments create auto deposit" on, a deposit slip with one insurance check and patient payments is no longer treated as the check's own deposit: editing the
+  check doesn't change the slip's amount, and the check can't be deleted together with the slip. Checks on slips with several payments can be saved again.
+- **No stray automatic deposits.** The automatic deposit of an insurance payment is stored only when the payment is; before, answering Cancel to a question left a deposit without a payment, and the next Save made
+  a second one. A change of its amount is in the Audit Trail.
+- **Apply Sales Tax adds the tax once.** Procedures that have it already are named and left alone.
+
 ### Time cards and accounting
 
 ([port note](../port-notes/BUGS-TIME.md))
