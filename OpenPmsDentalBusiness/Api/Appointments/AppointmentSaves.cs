@@ -284,18 +284,22 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			TakeStored(appointment,jsonObject,apiOperation.OperationId);
 		}
 
-		public static void SetPriority(IReadOnlyCollection<long> listAptNums,ApptPriority apptPriority,AppointmentPriorityPlace appointmentPriorityPlace) {
+		///<summary>automationNum: the automation that does it, 0 for a person. For what an automation does to the appointment its user just made no permission is asked.</summary>
+		public static void SetPriority(IReadOnlyCollection<long> listAptNums,ApptPriority apptPriority,AppointmentPriorityPlace appointmentPriorityPlace,long automationNum=0) {
 			foreach(long[] arrayAptNums in listAptNums.Where(x => x>0).Distinct().Chunk(APPOINTMENTS_MAX)) {
-				AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.SetAppointmentsPriority,new JsonObject { ["AptNums"]=AppointmentCalls.ToArray(arrayAptNums),
-					["Priority"]=apptPriority.ToString(),["Source"]=appointmentPriorityPlace.ToString() });
+				JsonObject body=new JsonObject { ["AptNums"]=AppointmentCalls.ToArray(arrayAptNums),["Priority"]=apptPriority.ToString(),["Source"]=appointmentPriorityPlace.ToString() };
+				if(automationNum>0) {
+					body["AutomationNum"]=automationNum;
+				}
+				AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.SetAppointmentsPriority,body);
 			}
 		}
 
 		///<summary>An automation's appointment type: its color, its length, and those of its procedures the appointment does not have.</summary>
-		public static void SetType(Appointment appointment,long appointmentTypeNum) {
+		public static void SetType(Appointment appointment,long appointmentTypeNum,long automationNum) {
 			ApiOperation apiOperation=ApiOperations.SetAppointmentType;
-			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(appointment,apiOperation,new JsonObject { ["AppointmentTypeNum"]=appointmentTypeNum },null,
-				AppointmentCalls.Path("AptNum",appointment.AptNum)).Value!;
+			JsonObject body=new JsonObject { ["AppointmentTypeNum"]=appointmentTypeNum,["AutomationNum"]=automationNum };
+			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(appointment,apiOperation,body,null,AppointmentCalls.Path("AptNum",appointment.AptNum)).Value!;
 			TakeStored(appointment,jsonObject,apiOperation.OperationId);
 		}
 

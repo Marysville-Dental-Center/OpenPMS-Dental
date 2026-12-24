@@ -255,6 +255,25 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("POST /appointments/62/CancelNew");
 		}
 
+		///<summary>The API asks no permission for what an automation does to the appointment its user just made: it is told which one it is.</summary>
+		[TestMethod]
+		public void AnAutomation_NamesItself_APersonDoesNot() {
+			(B.Appointment appointment,B.Appointment _)=_kit.Open();
+			_kit.Api.Serve(ApiOperations.SetAppointmentsPriority,call => new JsonObject { ["AptNums"]=call.Body["AptNums"]!.DeepClone() });
+			B.Appointments.SetPriority(appointment,B.ApptPriority.ASAP,AppointmentPriorityPlace.Automation,automationNum:15);
+			ProceduresApiKit.AssertJson("{'AptNums':["+appointment.AptNum+"],'Priority':'ASAP','Source':'Automation','AutomationNum':15}",_kit.GetBody());
+			B.Appointments.SetPriority(appointment,B.ApptPriority.ASAP);
+			Assert.IsFalse(_kit.GetBody().ContainsKey("AutomationNum"));
+			_kit.Api.Serve(ApiOperations.SetAppointmentType,call => {
+				JsonObject jsonObject=(JsonObject)_kit.Api.Documents["/appointments/"+appointment.AptNum].DeepClone();
+				jsonObject["AppointmentTypeNum"]=call.Body["AppointmentTypeNum"]!.DeepClone();
+				return jsonObject;
+			});
+			AppointmentSaves.SetType(appointment,9,16);
+			ProceduresApiKit.AssertJson("{'AppointmentTypeNum':9,'AutomationNum':16}",_kit.GetBody());
+			Assert.AreEqual(9,appointment.AppointmentTypeNum);
+		}
+
 		[TestMethod]
 		public void AWebSchedAsapBlockout_IsDeletedAsAnyOther() {
 			B.Schedule schedule=new B.Schedule { ScheduleNum=25,SchedType=B.ScheduleType.WebSchedASAP,SchedDate=new DateTime(2026,12,28),StartTime=new TimeSpan(9,0,0),StopTime=new TimeSpan(10,0,0),Note="",

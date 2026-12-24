@@ -998,7 +998,10 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
 32. `F/FormRepeatChargeEdit.cs`: Manual, on a repeating charge whose code belongs to the patient's orthodontic case, left out the discount because the case has its own fees, and then did not link the procedure to the
     case. **Fixed**: linked, with the case's fee (`RepeatCharges.AddManualCharge`), as the API does.
 33. `F/FormProcEdit.cs` (`FormProcEdit_FormClosing`): Cancel of a new procedure deletes the adjustments on it, also one that was there before and was put on it with Add Existing Adj. **Fixed**: that one is
-    of no procedure again (`FormProcEdit.ExistingAdj.cs`). The API: `cancelNewProcedure` refuses with `adjusted` while such an adjustment is on it, so the program takes it off first.
+    of no procedure again (`FormProcEdit.ExistingAdj.cs`). The API does the same with `cancelNewProcedure` (`ProcNum` 0, `ProcDate` its own date), specified at `6a93664`, so
+    that the program sends nothing beside it.
+34. `F/FormProcCodes2.cs` (`ImportProcCodes`): a code of an imported file with a text longer than its column was imported with the text cut off by the database, without a word. **Fixed**: it is left out and listed with
+    the others (`ProcedureCodes.GetTextsTooLongError`), as `applyProcedureCodeImport` refuses it.
 
 ## 10. Questions for the owner
 

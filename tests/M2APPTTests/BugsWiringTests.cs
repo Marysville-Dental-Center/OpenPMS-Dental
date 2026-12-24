@@ -91,7 +91,9 @@ namespace M2APPTTests {
 			AssertInOrder(Method("Forms","FormApptsOther.Routed.cs","Routed_PlaceUnscheduled"),"AppointmentSaves.Place(","TextPlacement=AppointmentL.GetPlacementText(");
 			AssertInOrder(Method("Forms","FormApptsOther.Routed.cs","Routed_MakeRecallAtPlace"),"AppointmentL.CreateRecallRouted(","TextPlacement=AppointmentL.GetPlacementText(");
 			Assert.IsFalse(Method("Forms","FormProcEdit.Routed.cs","CancelStoredFirst").Contains("Adjustments.Delete("));
-			AssertInOrder(Method("Forms","FormProcEdit.Routed.cs","CancelStoredFirst"),"ExistingAdj_PutBack();","ProcedureSaves.CancelStored(");
+			Assert.IsFalse(Method("Forms","FormProcEdit.Routed.cs","CancelStoredFirst").Contains("ExistingAdj_PutBack("));//the API puts it back
+			method=RepoFiles.StripLineComments(RepoFiles.GetMethod(RepoFiles.Read("OpenPmsDentalBusiness","Data Interface","Automations.cs"),"Trigger<T>"));
+			AssertInOrder(method,"AppointmentPriorityPlace.Automation,listAutomations[i].AutomationNum);","AppointmentSaves.SetType(appointmentNew,listAutomations[i].AppointmentTypeNum,listAutomations[i].AutomationNum);");
 			method=Method("Forms","FormProcEdit.Routed.cs","SaveRouted");
 			AssertInOrder(method,"LabFees=isLabFeesChanged","ActionCollect(procedureSave,AfterStored);","ProcedureSaves.Create(","SignAfterSave(isSameSave:isTextChanged,isLocked:isLockedAfter)");
 			method=Method("Forms","FormProcTools.cs","butRun_Click");

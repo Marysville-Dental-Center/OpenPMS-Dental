@@ -3335,16 +3335,16 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Set the priority of the appointment.  Inserts an invalid appointment signalod.
-		///appointmentPriorityPlace: for the OpenPMS API, which writes the Audit Trail of the ASAP List itself.</summary>
+		///appointmentPriorityPlace: for the OpenPMS API, which writes the Audit Trail of the ASAP List itself. automationNum: for it too, the automation that does it.</summary>
 		public static void SetPriority(Appointment appointment,ApptPriority apptPriority,
-			Api.AppointmentsArea.AppointmentPriorityPlace appointmentPriorityPlace=Api.AppointmentsArea.AppointmentPriorityPlace.Schedule)
+			Api.AppointmentsArea.AppointmentPriorityPlace appointmentPriorityPlace=Api.AppointmentsArea.AppointmentPriorityPlace.Schedule,long automationNum=0)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,apptPriority,appointmentPriorityPlace);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,apptPriority,appointmentPriorityPlace,automationNum);
 				return;
 			}
 			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
-				Api.AppointmentsArea.AppointmentSaves.SetPriority(new List<long> { appointment.AptNum },apptPriority,appointmentPriorityPlace);
+				Api.AppointmentsArea.AppointmentSaves.SetPriority(new List<long> { appointment.AptNum },apptPriority,appointmentPriorityPlace,automationNum);
 				appointment.Priority=apptPriority;
 				return;
 			}

@@ -41,7 +41,24 @@ namespace OpenPmsDentalBusiness {
 			return listProcedureCodes.GroupBy(x => x.ProcCode).Select(x => x.First()).ToList();
 		}
 
-		///<summary>For code imports: returns the codes whose text is allowed, in the same order, and puts one message per refused code in
+		///<summary>"" when the code's texts fit their columns in the database, else why not, ready to show. The database would cut a longer one without a word.</summary>
+		public static string GetTextsTooLongError(ProcedureCode procedureCode) {
+			Meth.NoCheckMiddleTierRole();
+			(string name,string text,int max)[] arrayTexts=new[] {
+				("Description",procedureCode.Descript,255),("Abbreviation",procedureCode.AbbrDesc,50),("Time pattern",procedureCode.ProcTime,24),
+				("Alternate code",procedureCode.AlternateCode1,15),("Medical code",procedureCode.MedicalCode,15),("Layman's term",procedureCode.LaymanTerm,255),
+				("Substitution code",procedureCode.SubstitutionCode,25),("Drug NDC",procedureCode.DrugNDC,255),("Revenue code",procedureCode.RevenueCodeDefault,255),
+				("Tax code",procedureCode.TaxCode,16),("Paint text",procedureCode.PaintText,255),("Diagnostic codes",procedureCode.DiagnosticCodes,255),
+			};
+			foreach((string name,string text,int max) in arrayTexts) {
+				if(text!=null && text.Length>max) {
+					return procedureCode.ProcCode+": "+Lans.g("ProcedureCodes",name)+" "+Lans.g("ProcedureCodes","can't be longer than")+" "+max+" "+Lans.g("ProcedureCodes","characters.");
+				}
+			}
+			return "";
+		}
+
+		///<summary>For code imports: returns the codes whose text is allowed and whose texts fit, in the same order, and puts one message per refused code in
 		///listErrors.</summary>
 		public static List<ProcedureCode> GetCodesWithAllowedText(List<ProcedureCode> listProcedureCodes,out List<string> listErrors) {
 			Meth.NoCheckMiddleTierRole();
@@ -52,6 +69,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			for(int i=0;i<listProcedureCodes.Count;i++) {
 				string error=GetProcCodeTextError(listProcedureCodes[i].ProcCode);
+				if(error=="") {
+					error=GetTextsTooLongError(listProcedureCodes[i]);
+				}
 				if(error!="") {
 					listErrors.Add(error);
 					continue;

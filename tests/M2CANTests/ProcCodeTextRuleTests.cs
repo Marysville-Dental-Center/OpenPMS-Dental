@@ -72,6 +72,21 @@ namespace M2CANTests {
 			}
 		}
 
+		///<summary>Bug 34 of docs/specs/api-procedures.md: a text longer than its column was cut by the database, and the code imported so, without a word.</summary>
+		[TestMethod]
+		public void GetCodesWithAllowedText_ReportsATextTooLongForItsColumn() {
+			using(new CultureScope("en-US")) {
+				List<ProcedureCode> listProcedureCodes=new List<ProcedureCode> {
+					new ProcedureCode { ProcCode="Z9901",Descript=new string('a',255),AbbrDesc=new string('b',50),TaxCode=new string('c',16) },
+					new ProcedureCode { ProcCode="Z9902",LaymanTerm=new string('a',256) },
+					new ProcedureCode { ProcCode="Z9903",AbbrDesc=new string('b',51) },
+				};
+				List<ProcedureCode> listAllowed=ProcedureCodes.GetCodesWithAllowedText(listProcedureCodes,out List<string> listErrors);
+				CollectionAssert.AreEqual(new[] { "Z9901" },listAllowed.Select(x => x.ProcCode).ToArray());
+				CollectionAssert.AreEqual(new[] { "Z9902: Layman's term can't be longer than 255 characters.","Z9903: Abbreviation can't be longer than 50 characters." },listErrors);
+			}
+		}
+
 		[TestMethod]
 		public void GetCodesWithSeparators_FindsOnlyTheSeparators() {
 			List<ProcedureCode> listProcedureCodes=new List<ProcedureCode> {

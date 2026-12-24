@@ -295,7 +295,7 @@ namespace OpenPmsDentalBusiness{
 						}
 						if(Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT
 							try {
-								Appointments.SetPriority(appointmentNew,ApptPriority.ASAP,Api.AppointmentsArea.AppointmentPriorityPlace.Automation);
+								Appointments.SetPriority(appointmentNew,ApptPriority.ASAP,Api.AppointmentsArea.AppointmentPriorityPlace.Automation,listAutomations[i].AutomationNum);
 							}
 							catch(Api.ApiException ex) {
 								actionShowMsg?.Invoke(Api.Procs.ProcedureCalls.GetUserText(ex));
@@ -316,7 +316,7 @@ namespace OpenPmsDentalBusiness{
 						if(Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with the type's color, length and missing procedures
 							try {
 								Api.AppointmentsArea.AppointmentCalls.IsRouted();//throws when the API cannot be used
-								Api.AppointmentsArea.AppointmentSaves.SetType(appointmentNew,listAutomations[i].AppointmentTypeNum);
+								Api.AppointmentsArea.AppointmentSaves.SetType(appointmentNew,listAutomations[i].AppointmentTypeNum,listAutomations[i].AutomationNum);
 							}
 							catch(Api.ApiException ex) {
 								actionShowMsg?.Invoke(Api.Procs.ProcedureCalls.GetUserText(ex));

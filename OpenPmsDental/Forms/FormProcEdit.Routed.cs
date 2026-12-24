@@ -86,11 +86,10 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Cancel after Routed_TryStoreFirst: as the program's Cancel of a new procedure, it goes with its estimates and the adjustments made on it, without a permission or a
-		///line in the Audit Trail. One with a referral, a prescription or the like stays, as in the program.</summary>
+		///line in the Audit Trail, and one that was there before is of no procedure again. One with a referral, a prescription or the like stays, as in the program.</summary>
 		private void CancelStoredFirst() {
 			if(!ProceduresQuestionL.TrySave(this,() => {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				ExistingAdj_PutBack();
 				ProcedureSaves.CancelStored(_procedureStoredFirst);
 			})) {
 				MsgBox.Show(this,"The new procedure could not be taken back. Delete it in the Chart.");

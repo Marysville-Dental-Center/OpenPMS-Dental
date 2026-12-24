@@ -230,6 +230,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Set Complete in the Chart sets the patient's first visit date; a broken appointment does not.
 - Edit Procedure: Cancel after clicking Do Not Bill to Ins now puts it back, with the estimates; the procedure stayed unbilled before.
 - Edit Procedure: Cancel in the window of a new procedure no longer deletes an adjustment that was there before and was put on it with Add Existing Adj; it is of no procedure again.
+- Procedure Codes, Import: a code with a text too long for the database is left out and listed; it was imported with the text cut off.
 - Edit Procedure: a refused or cancelled save no longer leaves changed payments, adjustments, claim dates or a first visit date behind.
 - Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
 - Update Fees gives the discount plan's amounts of the new fees at once.
