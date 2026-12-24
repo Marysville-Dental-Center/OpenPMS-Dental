@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			Api.Ledger.LedgerCalls.CheckDirect("CreditCards.Insert");
 			creditCard.CCNumberMasked=CardNumberMask.Mask(creditCard.CCNumberMasked);//A whole card number is never stored, whoever saves the card (owner, 2026-12-12).
-			creditCard.Note=CardNote.WithoutCardNumbers(creditCard.Note);
+			creditCard.Note=CardNote.WithoutCardNumbers(creditCard.Note,null);
 			return Crud.CreditCardCrud.Insert(creditCard);
 		}
 
@@ -205,7 +205,7 @@ namespace OpenPmsDentalBusiness{
 				stringBuilder.AppendLine($"DateStop changed from: {creditCardOld.DateStop.Date} to {creditCardNew.DateStop.Date}.");
 			}
 			if(creditCardNew.Note != creditCardOld.Note) {
-				stringBuilder.AppendLine($"Note changed from: {CardNote.WithoutCardNumbers(creditCardOld.Note)} to {CardNote.WithoutCardNumbers(creditCardNew.Note)}.");
+				stringBuilder.AppendLine($"Note changed from: {CardNote.WithoutCardNumbers(creditCardOld.Note,null)} to {CardNote.WithoutCardNumbers(creditCardNew.Note,null)}.");
 			}
 			if(creditCardNew.PayPlanNum != creditCardOld.PayPlanNum) {
 				stringBuilder.AppendLine($"PayPlanNum changed from: {creditCardOld.PayPlanNum} to {creditCardNew.PayPlanNum}.");
@@ -268,7 +268,7 @@ namespace OpenPmsDentalBusiness{
 			if(CardNumberMask.Mask(creditCard.CCNumberMasked)!=(creditCard.CCNumberMasked??"") && GetOne(creditCard.CreditCardNum)?.CCNumberMasked!=creditCard.CCNumberMasked) {
 				creditCard.CCNumberMasked=CardNumberMask.Mask(creditCard.CCNumberMasked);
 			}
-			creditCard.Note=CardNote.WithoutCardNumbers(creditCard.Note);
+			creditCard.Note=CardNote.WithoutCardNumbers(creditCard.Note,null);
 			Crud.CreditCardCrud.Update(creditCard);
 		}
 

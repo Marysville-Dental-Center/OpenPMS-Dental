@@ -46,6 +46,9 @@ namespace OpenPmsDentalBusiness{
 		public DateTime SecDateTEdit;
 		///<summary>FK to definition.DefNum.  The payment group for this claim payment.</summary>
 		public long PayGroup;
+		///<summary>Not a database column. What a card run has written into Note since it was read (as Payment.ProcessorNote).</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public string ProcessorNote;
 
 		///<summary>Returns a copy of this ClaimPayment.</summary>
 		public ClaimPayment Copy(){

@@ -74,6 +74,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>The payment's note with what staff typed.</summary>
 		public string PayNote { get; set; }="";
 		public string Receipt { get; set; }="";
+		///<summary>What the card run has written into the note, for the numbers that stay in it (CardNote.WithoutCardNumbers); neither sent nor kept.</summary>
+		public string ProcessorNote { get; set; }="";
 		///<summary>The notes of the adjustments a refund was started with, in their order: the API does not keep them from the start.</summary>
 		public List<string> AdjustmentNotes { get; set; }=new List<string>();
 		///<summary>The xwebresponse row of X-Web or of Global Payments V1's page, 0 for none.</summary>
@@ -171,9 +173,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
 			cardOutcome.TransactionID=GetOwnNumber(cardRun,cardOutcome.TransactionID);
 			string?[] arrayNumbers=cardRun.Start.ListNumbersOriginal.Append(cardRun.OriginalTransactionID).Append(cardRun.Reference).Append(cardOutcome.TransactionID).ToArray();
-			cardOutcome.PayNote=CardNote.WithoutCardData(cardOutcome.PayNote,arrayNumbers);
-			cardOutcome.Receipt=CardNote.WithoutCardData(cardOutcome.Receipt,arrayNumbers);
-			cardOutcome.AdjustmentNotes=cardOutcome.AdjustmentNotes.ConvertAll(x => CardNote.WithoutCardData(x,arrayNumbers));
+			cardOutcome.PayNote=CardNote.WithoutCardData(cardOutcome.PayNote,cardOutcome.ProcessorNote+"\n"+cardRun.Start.Payment?.PaymentOld?.PayNote,arrayNumbers);
+			cardOutcome.Receipt=CardNote.WithoutCardData(cardOutcome.Receipt,cardOutcome.Receipt,arrayNumbers);//a processor's text
+			cardOutcome.AdjustmentNotes=cardOutcome.AdjustmentNotes.ConvertAll(x => CardNote.WithoutCardData(x,null,arrayNumbers));
 			cardRun.Outcome=cardOutcome;
 			CardResultsKept.Keep(cardRun,cardOutcome);
 			return TryRecordAgain(cardRun,out exception);

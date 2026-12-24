@@ -162,7 +162,7 @@ namespace OpenPmsDentalBusiness {
 		///the API keeps it, partial when the amount no longer equals the attached rows').</summary>
 		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment,bool isUpdate=false,bool isPartialSent=false) {
 			ClaimPaymentToUpdate claimPaymentUpdate=new ClaimPaymentToUpdate { CheckDate=Date(claimPayment.CheckDate),CheckAmt=Money(claimPayment.CheckAmt),
-				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.CheckNum),ClinicNum=claimPayment.ClinicNum,
+				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=ClaimPayments.GetNoteToStore(claimPayment),ClinicNum=claimPayment.ClinicNum,
 				CarrierName=claimPayment.CarrierName,DateIssued=Date(claimPayment.DateIssued),PayType=claimPayment.PayType,PayGroup=claimPayment.PayGroup };
 			//CLAIMS-MOVE-13 (S7): createClaimPayment takes the deposit too (the automatic deposit Edit Insurance Payment's OK inserted first).
 			if(isUpdate || claimPayment.DepositNum!=0) {

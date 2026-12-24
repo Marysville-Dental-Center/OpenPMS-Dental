@@ -266,7 +266,7 @@ namespace OpenPmsDental {
 			}
 			CreditCard? creditCardChanged=creditCard?.Copy();
 			CardOutcome cardOutcome=new CardOutcome(CardOutcome.Approved) { TransactionID=xWebResponse.TransactionID??"",Amount=(decimal)Math.Abs(xWebResponse.Amount),
-				PayNote=xWebResponse.GetFormattedNote(isPositive),XWebResponseNum=xWebResponse.XWebResponseNum,
+				PayNote=xWebResponse.GetFormattedNote(isPositive),ProcessorNote=xWebResponse.GetFormattedNote(isPositive),XWebResponseNum=xWebResponse.XWebResponseNum,
 				CardToSave=creditCardChanged!=null && XWebs.ApplyDeclineMinimizer(creditCardChanged,xWebResponse) ? creditCardChanged : null };
 			Record(owner,cardRun,cardOutcome);
 			return xWebResponse;

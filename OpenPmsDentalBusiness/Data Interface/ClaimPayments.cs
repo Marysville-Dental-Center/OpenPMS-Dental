@@ -211,15 +211,36 @@ namespace OpenPmsDentalBusiness{
 			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			claimPayment.SecUserNumEntry=Security.CurUser.UserNum;
-			MaskCardNumbers(claimPayment);
+			claimPayment.Note=GetNoteToStore(claimPayment);
 			return Crud.ClaimPaymentCrud.Insert(claimPayment);
 		}
 
-		///<summary>A whole card number that somebody typed into the note is never stored (docs/specs/api-ledger.md, section 9, number 77); the check's own number stays.</summary>
-		private static void MaskCardNumbers(ClaimPayment claimPayment) {
-			if(claimPayment.Note!=null) {
-				claimPayment.Note=VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.CheckNum);
+		///<summary>The note as it is stored: a whole card number that somebody typed into it is not (docs/specs/api-ledger.md, section 9, number 77). The check's number stays, those of the electronic
+		///remittance advice and of the PaySuite payment it came from, and those that stood behind a processor's label in the stored note or that a card run wrote there.</summary>
+		public static string GetNoteToStore(ClaimPayment claimPayment) {
+			Meth.NoCheckMiddleTierRole();
+			if(claimPayment.Note==null) {
+				return null;
 			}
+			string note=VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.ProcessorNote,claimPayment.CheckNum);
+			if(note==claimPayment.Note || claimPayment.ClaimPaymentNum==0) {
+				return note;
+			}
+			return VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.ProcessorNote+"\n"+GetOne(claimPayment.ClaimPaymentNum)?.Note,
+				GetNumbers(claimPayment.ClaimPaymentNum).Append(claimPayment.CheckNum).ToArray());
+		}
+
+		///<summary>The numbers that the payment's own rows have: those of its electronic remittance advice (835) and of PaySuite.</summary>
+		private static List<string> GetNumbers(long claimPaymentNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),claimPaymentNum);
+			}
+			string num=POut.Long(claimPaymentNum);
+			string command="SELECT etrans835.TransRefNum FROM claimproc INNER JOIN etrans835attach ON etrans835attach.ClaimNum=claimproc.ClaimNum "
+				+"INNER JOIN etrans835 ON etrans835.EtransNum=etrans835attach.EtransNum WHERE claimproc.ClaimPaymentNum="+num
+				+" UNION SELECT PaymentId FROM paysuitepayment WHERE ClaimPaymentNum="+num+" UNION SELECT PaymentReference FROM paysuitepayment WHERE ClaimPaymentNum="+num
+				+" UNION SELECT AssociatedPaymentId FROM paysuitepayment WHERE ClaimPaymentNum="+num;
+			return Db.GetListString(command);
 		}
 
 		///<summary>If trying to change the amount and attached to a deposit, it will throw an error, so surround with try catch.</summary>
@@ -261,7 +282,7 @@ namespace OpenPmsDentalBusiness{
 					throw new ApplicationException(Lans.g("ClaimPayments","Not allowed to change the amount on checks attached to deposits."));
 				}
 			}
-			MaskCardNumbers(claimPayment);
+			claimPayment.Note=GetNoteToStore(claimPayment);
 			Crud.ClaimPaymentCrud.Update(claimPayment);
 		}
 

@@ -169,7 +169,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The payment's note, which the answer keeps a copy of, without a whole card number that somebody typed into it (docs/specs/api-ledger.md, section 9, number 77).</summary>
 		private static void MaskCardNumbers(XWebResponse xWebResponse) {
 			if(xWebResponse.PayNote!=null) {
-				xWebResponse.PayNote=VendorDirect.CardNote.WithoutCardNumbers(xWebResponse.PayNote,xWebResponse.TransactionID,xWebResponse.OrderId);
+				xWebResponse.PayNote=VendorDirect.CardNote.WithoutCardNumbers(xWebResponse.PayNote,null,xWebResponse.TransactionID,xWebResponse.OrderId);
 			}
 		}
 

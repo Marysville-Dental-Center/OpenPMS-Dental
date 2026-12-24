@@ -51,16 +51,20 @@ namespace VendorDirectTests.CardNumbers {
 			}
 		}
 
-		///<summary>The number a void needs stays in every company's note, though it looks like a card's, and the void still finds it. A card that staff typed below it is masked.</summary>
+		///<summary>The number a void needs stays in every company's note, though it looks like a card's, and the void still finds it: when the note is stored with a card run's text, and when staff edit the
+		///stored note. A card that staff type below it is masked.</summary>
 		[TestMethod]
 		public void ANote_KeepsTheProcessorsNumber_AndTheVoidFindsIt() {
 			foreach((string company,string note,string number) in CardNumberCases.GetCompanyNotes()) {
 				Assert.AreEqual(number,CardNumberCases.GetNumberToVoid(note),"Before: "+company);
-				string typed=note.TrimEnd()+"\r\nPaid with 6011 1111 1111 1117 0530 123";
-				string stored=note.TrimEnd()+"\r\nPaid with XXXX XXXX XXXX 1117 0530 ***";
-				Assert.AreEqual(stored,CardNote.WithoutCardNumbers(typed),company);
-				Assert.AreEqual(stored,CardNote.WithoutCardData(typed),company);
+				string typed="Front desk\r\n"+note.TrimEnd()+"\r\nPaid with 6011 1111 1111 1117 0530 123";
+				string stored="Front desk\r\n"+note.TrimEnd()+"\r\nPaid with XXXX XXXX XXXX 1117 0530 ***";
+				Assert.AreEqual(stored,CardNote.WithoutCardNumbers(typed,note),company);
+				Assert.AreEqual(stored,CardNote.WithoutCardData(typed,note),company);
 				Assert.AreEqual(number,CardNumberCases.GetNumberToVoid(stored),company);
+				Assert.AreEqual(stored+", later",CardNote.WithoutCardNumbers(stored+", later",stored),"Edited: "+company);
+				Assert.AreEqual(stored,CardNote.WithoutCardNumbers(typed,null,number),"The rows have the number: "+company);
+				Assert.IsFalse(CardNote.WithoutCardNumbers(typed,"Another note").Contains(number),"Nobody knows it: "+company);
 			}
 		}
 
@@ -69,22 +73,57 @@ namespace VendorDirectTests.CardNumbers {
 		[DataRow("AUTH CODE=000064\r\nTRANSACTION NUMBER=4111111111111111\r\nACCOUNT=XXXXXXXXXXXX1111")]
 		[DataRow("PayConnect gave no result for a card sale of $1.00, terminal T1, invoice number 4111111111111111. It may or may not have gone through.")]
 		[DataRow("order ID 378282246310005, order number 5555555555554444")]
-		public void ANote_KeepsWhatStandsBehindAProcessorsLabel(string note) {
-			Assert.AreEqual(note,CardNote.WithoutCardNumbers(note));
+		[DataRow("Terminal command: 4111111111111111\r\nReference Number: 5555555555554444")]
+		[DataRow("XC2_ID=4111111111111111\r\nRESULTMSG: 5555555555554444")]
+		public void ANote_KeepsWhatStoodBehindAProcessorsLabel_AndMasksWhatStaffTypeThere(string note) {
+			Assert.AreEqual(note,CardNote.WithoutCardNumbers(note,note));
+			Assert.AreEqual(note+"\r\nCall 425-555-0123",CardNote.WithoutCardNumbers(note+"\r\nCall 425-555-0123","Earlier\r\n"+note));
+			foreach(string number in new[] { "4111111111111111","5555555555554444","378282246310005" }) {
+				string typed=note.Replace("4111111111111111",number).Replace("5555555555554444",number).Replace("378282246310005",number);
+				Assert.IsFalse(CardNote.WithoutCardNumbers(typed,null).Contains(number),"Typed behind the label: "+typed);
+				Assert.IsFalse(CardNote.WithoutCardNumbers(typed,"Ref Number: 6011111111111117").Contains(number),"Another number was known: "+typed);
+			}
+		}
+
+		///<summary>These are no processor's lines, whatever they look like: a typed card is masked even where the text was known. A line that begins with "Note:" holds what a person typed on a processor's
+		///web page.</summary>
+		[TestMethod]
+		[DataRow("VISA: 4111111111111111","VISA: XXXXXXXXXXXX1111")]
+		[DataRow("CC: 4111 1111 1111 1111 0530 123","CC: XXXX XXXX XXXX 1111 0530 ***")]
+		[DataRow("CARD NUMBER: 4111-1111-1111-1111","CARD NUMBER: XXXX-XXXX-XXXX-1111")]
+		[DataRow("CARD: 4111111111111111, CVV: 123","CARD: XXXXXXXXXXXX1111, CVV: ***")]
+		[DataRow("ACCOUNT=4111111111111111","ACCOUNT=XXXXXXXXXXXX1111")]
+		[DataRow("Status: paid with 4111111111111111","Status: paid with XXXXXXXXXXXX1111")]
+		[DataRow("Response: 4111111111111111","Response: XXXXXXXXXXXX1111")]
+		[DataRow("Transaction Type: SALE 4111111111111111","Transaction Type: SALE XXXXXXXXXXXX1111")]
+		[DataRow("HOSTRESPONSECODE: 4111111111111111","HOSTRESPONSECODE: XXXXXXXXXXXX1111")]
+		[DataRow("Transaction ID: 5555555555554444\r\nNote: Ref Number: 4111111111111111","Transaction ID: 5555555555554444\r\nNote: Ref Number: XXXXXXXXXXXX1111")]
+		public void ANote_IsNoProcessorsLine_ByItsForm(string note,string stored) {
+			Assert.AreEqual(stored,CardNote.WithoutCardNumbers(note,note));
+		}
+
+		///<summary>The closed list of Global Payments V1's fields is the answer's own, less the account and what names a card, an expiration or a code.</summary>
+		[TestMethod]
+		public void TheFieldsOfGlobalPaymentsV1_AreTheOnesOfItsAnswer() {
+			string[] arrayExpected=typeof(OpenPmsDentalBusiness.EdgeExpress.RcmResponse).GetFields().Select(x => x.Name).Where(x => x==x.ToUpperInvariant() && x!="ACCOUNT" && x!="ALIAS" && x!="RECEIPTTEXT"
+				&& !x.Contains("CARD") && !x.StartsWith("EXP") && !x.Contains("CODE")).Append("TRANSACTIONTYPE").OrderBy(x => x,StringComparer.Ordinal).ToArray();
+			Assert.AreEqual(string.Join("|",arrayExpected),CardNote.FieldsGlobalPaymentsV1);
 		}
 
 		[TestMethod]
 		public void ANote_KeepsTheProcessorsNumber_BehindALabelInTheUsersLanguage() {
-			string note="Numero: 4111111111111111\r\nTarjeta: 4111111111111111";
-			Assert.AreEqual("Numero: 4111111111111111\r\nTarjeta: XXXXXXXXXXXX1111",CardNote.WithoutCardNumbers(note,Array.Empty<string?>(),
-				(classType,label) => classType=="FormPayment" ? label.Replace("Ref Number","Numero") : label));
+			string note="Numero: 4111111111111111\r\nTarjeta: 4111111111111111\r\nNota: Numero: 5555555555554444";
+			string translate(string classType,string label) => classType=="FormPayment" ? label.Replace("Ref Number","Numero") : label.Replace("Note:","Nota:");
+			string masked="Numero: 4111111111111111\r\nTarjeta: XXXXXXXXXXXX1111\r\nNota: Numero: XXXXXXXXXXXX4444";
+			Assert.AreEqual(masked,CardNote.WithoutCardNumbers(note,note,Array.Empty<string?>(),translate));
+			Assert.AreEqual(masked.Replace("Numero: 4111111111111111","Numero: XXXXXXXXXXXX1111"),CardNote.WithoutCardNumbers(note,null,Array.Empty<string?>(),translate));
 		}
 
 		///<summary>A processor's own account line is masked by its label, whatever number stands there; a note that staff typed is not: a bank account is no card.</summary>
 		[TestMethod]
 		public void AnAccountLine_IsMaskedInAnAnswer_NotInWhatStaffTyped() {
-			Assert.AreEqual("Account: XXXXXXXXXXXX9012",CardNote.WithoutCardData("Account: 123456789012"));
-			Assert.AreEqual("Account: 123456789012",CardNote.WithoutCardNumbers("Account: 123456789012"));
+			Assert.AreEqual("Account: XXXXXXXXXXXX9012",CardNote.WithoutCardData("Account: 123456789012",null));
+			Assert.AreEqual("Account: 123456789012",CardNote.WithoutCardNumbers("Account: 123456789012",null));
 		}
 	}
 }

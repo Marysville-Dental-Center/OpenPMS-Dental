@@ -156,36 +156,58 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///"PaySimple Transaction Number" ends in one of them.</summary>
 		private const string _labelsNumbers="(?:XC)?TRANSACTIONID|Transaction (?:ID|Number)|Ref(?:erence)? (?:Number|ID)|Auth Code|APPROVALCODE|Global Payments V2 transaction|(?:Invoice|Order) (?:Number|ID)"
 			+"|Terminal command";
+		///<summary>The fields of Global Payments V1's terminal in a note (EdgeExpress.RcmResponse.GetPayNote), less the account and those that name a card, an expiration or a code. A closed list: staff
+		///type "VISA: ..." and "CC: ..." in capitals too.</summary>
+		public const string FieldsGlobalPaymentsV1="APPROVEDAMOUNT|BATCHAMOUNT|BATCHNO|DATE_TIME|ENTRYTYPE|HOSTRESPONSEDESCRIPTION|LANGUAGE|RESPONSE|RESULT|RESULTMSG|TRANSACTIONID|TRANSACTIONTYPE";
+		///<summary>A line that a processor's terminal wrote: "NAME=value" (X-Charge), all but its account line, and one of the fields above.</summary>
+		private static readonly Regex _regexLines=new Regex("(?<![^\\r\\n])(?:(?!ACCOUNT=)[A-Z][A-Z0-9_]*=|(?:"+FieldsGlobalPaymentsV1+"): )[^\\r\\n]*",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexNumbers=GetRegexNumbers(_labelsNumbers);
 		///<summary>Those labels that are written in the user's language, with the class that writes them.</summary>
 		private static readonly (string ClassType,string Text)[] _arrayLabelsTranslated={ ("FormPayment","Ref Number"),("FormPayment","\r\nRef Number: "),("FormPayment","Auth Code"),
 			("PayConnectResponseWeb","Ref Number"),("PayConnectResponseWeb","Auth Code"),("PayConnectResponseWeb","Transaction ID:"),("XWebResponse","Transaction ID:"),
 			("PaySimple","PaySimple Transaction Number"),("PaySimple","Auth Code"),("GlobalPayments","Auth Code"),("GlobalPayments","Terminal command") };
+		///<summary>What a person typed stands behind it in the notes of a processor's web page.</summary>
+		private const string LABEL_TYPED="Note:";
 
 		private static Regex GetRegexNumbers(string labels) {
 			return new Regex("(?<![A-Za-z0-9_])(?:"+labels+")[ \\t]*[:=]?[ \\t]*[^\\s,]+",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 		}
 
-		///<summary>A note that staff type or read (a payment's, an insurance payment's, a saved card's), with every whole card number in it masked and its security code too (CardNumberMask.MaskText).
-		///The processors' own numbers stay: those behind their labels, and arrayNumbers, which the row itself has.</summary>
-		public static string WithoutCardNumbers(string? text,params string?[] arrayNumbers) {
-			return WithoutCardNumbers(text,arrayNumbers,(classType,label) => Lans.g(classType,label));
+		///<summary>A note that staff type into (a payment's, an insurance payment's, a saved card's), with every whole card number in it masked and its security code too (CardNumberMask.MaskText).
+		///A processor's own numbers stay: arrayNumbers, which the rows of the payment have, and what stands behind a processor's label or in a processor's line, if it stood there in textKnown already:
+		///the note as it was stored, and what a card run has written into it since. A number that staff type behind such a label is masked like any other.</summary>
+		public static string WithoutCardNumbers(string? text,string? textKnown,params string?[] arrayNumbers) {
+			return WithoutCardNumbers(text,textKnown,arrayNumbers,(classType,label) => Lans.g(classType,label));
 		}
 
 		///<summary>translate gives a class's text in the user's language.</summary>
-		internal static string WithoutCardNumbers(string? text,string?[] arrayNumbers,Func<string,string,string> translate) {
-			List<Regex> listRegexes=new List<Regex> { _regexNumbers };
+		internal static string WithoutCardNumbers(string? text,string? textKnown,string?[] arrayNumbers,Func<string,string,string> translate) {
+			if(string.IsNullOrEmpty(text)) {
+				return "";
+			}
+			HashSet<string> setKnown=new HashSet<string>(GetProcessorsPlaces(textKnown??"",translate).Select(x => textKnown!.Substring(x.First,x.Length)),StringComparer.Ordinal);
+			return CardNumberMask.MaskText(text,GetProcessorsPlaces(text,translate).Where(x => setKnown.Contains(text.Substring(x.First,x.Length))),arrayNumbers);
+		}
+
+		///<summary>Where the text has a processor's line or a number behind a processor's label; not in a line that begins with "Note:".</summary>
+		private static List<(int First,int Length)> GetProcessorsPlaces(string text,Func<string,string,string> translate) {
+			List<Regex> listRegexes=new List<Regex> { _regexLines,_regexNumbers };
 			List<string> listTranslated=_arrayLabelsTranslated.Select(x => (x.Text,Translated:translate(x.ClassType,x.Text))).Where(x => x.Text!=x.Translated).Select(x => x.Translated.Trim().TrimEnd(':').Trim())
 				.Where(x => x!="").Distinct().ToList();
 			if(listTranslated.Count>0) {
 				listRegexes.Add(GetRegexNumbers(string.Join("|",listTranslated.Select(Regex.Escape))));
 			}
-			return CardNumberMask.MaskText(text,listRegexes,arrayNumbers);
+			string[] arrayLabelsTyped={ LABEL_TYPED,translate("XWebResponse",LABEL_TYPED),translate("PayConnectResponseWeb",LABEL_TYPED) };
+			bool isTyped(int position) {
+				int start=position==0 ? 0 : text.LastIndexOfAny(new[] { '\r','\n' },position-1)+1;
+				return arrayLabelsTyped.Any(x => string.CompareOrdinal(text,start,x,0,x.Length)==0);
+			}
+			return listRegexes.SelectMany(x => x.Matches(text)).Where(x => !isTyped(x.Index)).Select(x => (x.Index,x.Length)).ToList();
 		}
 
 		///<summary>A payment's note or a receipt without a whole card number, on an account line (also a receipt's "Account....") or anywhere else (WithoutCardNumbers), and without a saved card's token
-		///(X-Charge's, PaySimple's). Everything else stays, the line ends too. arrayNumbers are the transaction's own.</summary>
-		public static string WithoutCardData(string? text,params string?[] arrayNumbers) {
+		///(X-Charge's, PaySimple's). Everything else stays, the line ends too. textKnown and arrayNumbers as in WithoutCardNumbers.</summary>
+		public static string WithoutCardData(string? text,string? textKnown,params string?[] arrayNumbers) {
 			if(string.IsNullOrEmpty(text)) {
 				return "";
 			}
@@ -199,7 +221,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				}
 				arrayLines[i]=Regex.Replace(line,@"^(\s*(?:XCACCOUNTID=|PaySimple Account ID: *))\S.*$","$1"+CardNumberMask.Removed,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)+end;
 			}
-			return WithoutCardNumbers(string.Join("\n",arrayLines),arrayNumbers);
+			return WithoutCardNumbers(string.Join("\n",arrayLines),textKnown,arrayNumbers);
 		}
 	}
 

@@ -142,6 +142,7 @@ namespace OpenPmsDental {
 			decimal amountSigned=(result.TransType==GpV2TransType.Refund) ? -result.Amount : result.Amount;
 			textAmount.Text=amountSigned.ToString("F2");
 			textNote.Text+=((textNote.Text=="") ? "" : Environment.NewLine)+note;
+			AddProcessorNote(note);
 			textNote.SelectionStart=textNote.TextLength;
 			textNote.ScrollToCaret();
 			_payment.PayNote=textNote.Text;

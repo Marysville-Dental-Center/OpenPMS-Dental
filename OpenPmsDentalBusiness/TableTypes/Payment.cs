@@ -63,6 +63,10 @@ namespace OpenPmsDentalBusiness{
 		public bool IsCcCompleted;
 		///<summary>Stores any additional fees charged to the customer during a transaction. For display purposes only.</summary>
 		public double MerchantFee;
+		///<summary>Not a database column. What a card run has written into PayNote and Receipt since they were read: the processor's numbers in it stay when the payment is saved, though one may look like
+		///a card number (CardNote.WithoutCardNumbers).</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public string ProcessorNote;
 
 		public Payment Clone() {
 			return (Payment)this.MemberwiseClone();

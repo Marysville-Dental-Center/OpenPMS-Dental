@@ -92,9 +92,16 @@ namespace ForkMigrationTests {
 				(VISA+" 123",VISA_MASKED+" ***"),
 				(VISA+"0530123",VISA_MASKED+"0530***"),
 				("Claim 4111 1111 1111 1111","Claim XXXX XXXX XXXX 1111"),
+				("VISA: "+VISA,"VISA: "+VISA_MASKED),
+				("CC: 4111 1111 1111 1111 0530 123","CC: XXXX XXXX XXXX 1111 0530 ***"),
+				("Virtual card, trace 378282246310005, card "+VISA,"Virtual card, trace 378282246310005, card "+VISA_MASKED),
 			};
 			Run("claims",database => {
 				InsertNotes("claimpayment",arrayNotes.Select(x => x.Before).ToList());
+				//The last one came with an electronic remittance advice that has the trace number.
+				DataCore.NonQ("SET STATEMENT sql_mode='' FOR INSERT INTO etrans835 (EtransNum,TransRefNum) VALUES (9,'378282246310005')");
+				DataCore.NonQ("SET STATEMENT sql_mode='' FOR INSERT INTO etrans835attach (EtransNum,ClaimNum) VALUES (9,8)");
+				DataCore.NonQ("SET STATEMENT sql_mode='' FOR INSERT INTO claimproc (ClaimNum,ClaimPaymentNum) VALUES (8,"+arrayNotes.Length+")");
 				DataCore.NonQ("UPDATE claimpayment SET CheckNum='"+VISA+"',SecDateTEdit=SecDateTEdit WHERE ClaimPaymentNum=4");
 				RunStep(database);
 				Dictionary<int,string> dictionaryNotes=GetNotes("claimpayment","Note");
@@ -147,6 +154,28 @@ namespace ForkMigrationTests {
 			});
 		}
 		#endregion Card numbers
+
+		///<summary>What only looks like a processor's line: staff type in capitals too, and a line that begins with "Note:" is what a person typed on a processor's web page.</summary>
+		[TestMethod]
+		public void Step_MasksACardThatWasTyped_WhereALineLooksLikeAProcessors() {
+			(string Before,string After)[] arrayNotes={
+				("VISA: "+VISA,"VISA: "+VISA_MASKED),
+				("CC: 4111 1111 1111 1111 0530 123","CC: XXXX XXXX XXXX 1111 0530 ***"),
+				("CARD NUMBER: 4111-1111-1111-1111","CARD NUMBER: XXXX-XXXX-XXXX-1111"),
+				("CARD: "+VISA+", CVV: 123","CARD: "+VISA_MASKED+", CVV: ***"),
+				("Status: paid with "+VISA,"Status: paid with "+VISA_MASKED),
+				("Response: "+VISA,"Response: "+VISA_MASKED),
+				("HOSTRESPONSECODE: "+VISA,"HOSTRESPONSECODE: "+VISA_MASKED),
+				("XC2_ID="+VISA+"\r\nRESULTMSG: "+VISA,"XC2_ID="+VISA+"\r\nRESULTMSG: "+VISA),
+				("Transaction ID: "+VISA+"\r\nNote: Ref Number: "+VISA+", order ID "+VISA,"Transaction ID: "+VISA+"\r\nNote: Ref Number: "+VISA_MASKED+", order ID "+VISA_MASKED),
+			};
+			Run("typed",database => {
+				InsertNotes("payment",arrayNotes.Select(x => x.Before).ToList());
+				RunStep(database);
+				CollectionAssert.AreEqual(arrayNotes.Select(x => x.After).ToList(),GetNotes("payment","PayNote").Values.ToList());
+				Assert.AreEqual(0,RunStep(database).Count);
+			});
+		}
 
 		///<summary>The answers of X-Web and PayConnect keep a copy of the payment's note: the answer's own number stays in it, and the note of a deleted card's answer stays as it is.</summary>
 		[TestMethod]
@@ -297,7 +326,7 @@ namespace ForkMigrationTests {
 			try {
 				TestDb.Connect(database);
 				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false)).Replace("\r\n","\n");
-				foreach(string table in new[] { "payment","claimpayment","creditcard","xwebresponse","payconnectresponseweb","carecreditwebresponse","paysuitepayment","languageforeign","securitylog","securityloghash" }) {
+				foreach(string table in new[] { "payment","claimpayment","creditcard","xwebresponse","payconnectresponseweb","carecreditwebresponse","paysuitepayment","etrans835","etrans835attach","claimproc","languageforeign","securitylog","securityloghash" }) {
 					int index=sql.IndexOf("CREATE TABLE `"+table+"` (",StringComparison.Ordinal);
 					Assert.IsTrue(index>=0,table);
 					DataCore.NonQ(sql.Substring(index,sql.IndexOf(";\n",index,StringComparison.Ordinal)-index));

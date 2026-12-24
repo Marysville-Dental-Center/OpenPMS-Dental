@@ -1334,6 +1334,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			paymentCur.PayAmt=amount;
 			paymentCur.PayNote=note;
+			paymentCur.ProcessorNote=note;
 			paymentCur.IsRecurringCC=true;
 			paymentCur.PaymentSource=ccSource;
 			paymentCur.Receipt=receipt;

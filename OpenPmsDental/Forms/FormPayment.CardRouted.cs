@@ -211,7 +211,7 @@ namespace OpenPmsDental {
 		private CardOutcome MakeApproved(string answer,double amount,string note,string receipt) {
 			bool hasSurcharge=_payment.PaymentSource==CreditCardSource.PayConnect && PayConnect2.GetIntegrationType(_payment.ClinicNum)==1;
 			return new CardOutcome(CardOutcome.Approved) {
-				TransactionID=GetTransactionID(answer),Amount=(decimal)Math.Abs(amount),PayNote=note,Receipt=receipt,MerchantFee=hasSurcharge ? (decimal)Math.Abs(_payment.MerchantFee) : 0,
+				TransactionID=GetTransactionID(answer),Amount=(decimal)Math.Abs(amount),PayNote=note,Receipt=receipt,ProcessorNote=_payment.ProcessorNote??"",MerchantFee=hasSurcharge ? (decimal)Math.Abs(_payment.MerchantFee) : 0,
 				PaymentStatus=_payment.PaymentSource==CreditCardSource.PaySimpleACH ? PaymentStatus.PaySimpleAchPosted : PaymentStatus.None,
 				XWebResponseNum=_payment.PaymentSource==CreditCardSource.EdgeExpressCNP && _xWebResponse!=null ? _xWebResponse.XWebResponseNum : 0,CardToSave=_creditCardToSave
 			};

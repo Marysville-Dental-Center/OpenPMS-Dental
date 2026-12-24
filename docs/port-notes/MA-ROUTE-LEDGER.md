@@ -164,9 +164,22 @@ Every operation above waits for the service's commit: they are specified at `7e0
 Bugs 76 and 77 of [section 9](../specs/api-ledger.md#9-bugs-found) have the rule. A note loses a card's token and every whole card number, with the security code beside it, wherever the program stores it, sends it or
 keeps it with a card's result (`CardNote`, `CardNumberMask.MaskText`); the OpenPMS API does the same by the same rule.
 
-**Fork step 2026122420** does it to the notes that are stored: payments (note and receipt), the copies of such notes in the answers of X-Web and PayConnect, insurance payments, saved cards, and the audit trail entries that quote a saved card's note. It can't be undone, so it leaves more than
-the program does: a processor's line, all but the account line; numbers behind a processor's label, also a translated one; every number in the rows of the patient's card transactions; and, in an insurance payment's note, where claim, check and
-trace numbers are typed, a number in one group that nothing says is a card's (an expiration or a code behind it, an account label, or a word such as card or Visa in its line).
+**What stays**, the same in the program, the step and the API, as whole numbers from 14 digits on:
+
+- The numbers in the payment's rows: `payment.ExternalId`, `xwebresponse.TransactionID` and `OrderId`, `payconnectresponseweb.RefNumber`, `carecreditwebresponse.RefNumber`; for an insurance payment `claimpayment.CheckNum`,
+  `paysuitepayment.PaymentId`, `PaymentReference` and `AssociatedPaymentId`, and `etrans835.TransRefNum` of the 835 its claims are attached to.
+- The value behind one of these labels, in any case: (XC)TRANSACTIONID, Transaction ID or Number (so PaySimple Transaction Number), Ref or Reference Number or ID, Auth Code, APPROVALCODE, Global Payments V2 transaction, Invoice
+  or Order Number or ID, Terminal command; and behind their translations.
+- A line `NAME=value` in capitals, digits and underscores, but `ACCOUNT=`.
+- A line `NAME: value` for these fields of Global Payments V1's terminal only: APPROVEDAMOUNT, BATCHAMOUNT, BATCHNO, DATE_TIME, ENTRYTYPE, HOSTRESPONSEDESCRIPTION, LANGUAGE, RESPONSE, RESULT, RESULTMSG, TRANSACTIONID,
+  TRANSACTIONTYPE.
+- Nothing in a line that begins with "Note:", which a person typed on a processor's web page.
+
+When a note is saved, a label or a line counts only if the same stood in the stored note already, or the card run has just written it (`ProcessorNote` of a payment and of an insurance payment, not a column).
+
+**Fork step 2026122420** does it to the notes that are stored: payments (note and receipt), the copies of such notes in the answers of X-Web and PayConnect, insurance payments, saved cards, and the audit trail entries that quote a saved
+card's note. It can't be undone and can't tell who typed what stands behind a label, so every label and line counts there, and the rows of all the patient's card transactions. In an insurance payment's note, where claim, check and trace numbers are typed, a
+number in one group stays when nothing says that it is a card's (an expiration or a code behind it, an account label, or a word such as card or Visa in its line).
 
 It is plain SQL, without a stored function: one expression has the companies' first digits, lengths and groups, and named groups in it read the digits one by one and carry the check digit's sum. So a plain
 client runs it, and the log and the adoption check count what it changes. `CardNotesStepTests` and the program's tests are held to the same cases (`tests/Shared/CardNumberCases.cs`), and to thousands of random notes. With 200,000

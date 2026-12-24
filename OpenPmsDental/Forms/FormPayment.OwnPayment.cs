@@ -149,7 +149,7 @@ namespace OpenPmsDental {
 			Payment payment=new Payment {
 				PatNum=_payment.PatNum,ClinicNum=_payment.ClinicNum,PayDate=DateTime.Today,DateEntry=DateTime.Today,PayAmt=PIn.Double(textAmount.Text),PayType=GetPayTypeForCharge(),
 				PayNote=(textNote.Text.StartsWith(state.Note,StringComparison.Ordinal) ? textNote.Text.Substring(state.Note.Length) : textNote.Text).Trim(),
-				CheckNum="",BankBranch="",Receipt=_payment.Receipt??"",PaymentSource=_payment.PaymentSource,ProcessStatus=ProcessStat.OfficeProcessed,IsCcCompleted=true,
+				ProcessorNote=_payment.ProcessorNote,CheckNum="",BankBranch="",Receipt=_payment.Receipt??"",PaymentSource=_payment.PaymentSource,ProcessStatus=ProcessStat.OfficeProcessed,IsCcCompleted=true,
 				ExternalId=isAch || _payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal ? _payment.ExternalId??"" : "",PaymentStatus=isAch ? PaymentStatus.PaySimpleAchPosted : PaymentStatus.None,
 				MerchantFee=hasSurcharge ? _payment.MerchantFee : 0
 			};

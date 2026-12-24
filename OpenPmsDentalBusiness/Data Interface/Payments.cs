@@ -295,14 +295,28 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PaymentCrud.Insert(pay);
 		}
 
-		///<summary>A whole card number that somebody typed into the note is never stored (docs/specs/api-ledger.md, section 9, number 77); the payment's own numbers stay.</summary>
+		///<summary>A whole card number that somebody typed into the note is never stored (docs/specs/api-ledger.md, section 9, number 77). The processors' own numbers stay: those of the payment's rows, and
+		///those that stood behind their label in the stored note or that a card run wrote there. A receipt is a processor's text.</summary>
 		private static void MaskCardNumbers(Payment payment) {
 			if(payment.PayNote!=null) {
-				payment.PayNote=VendorDirect.CardNote.WithoutCardNumbers(payment.PayNote,payment.ExternalId);
+				string payNote=VendorDirect.CardNote.WithoutCardNumbers(payment.PayNote,payment.ProcessorNote,payment.ExternalId);
+				if(payNote!=payment.PayNote && payment.PayNum>0) {//Only then the stored rows are read.
+					payNote=VendorDirect.CardNote.WithoutCardNumbers(payment.PayNote,payment.ProcessorNote+"\n"+GetPayment(payment.PayNum)?.PayNote,GetProcessorNumbers(payment).ToArray());
+				}
+				payment.PayNote=payNote;
 			}
 			if(payment.Receipt!=null) {
-				payment.Receipt=VendorDirect.CardNote.WithoutCardNumbers(payment.Receipt,payment.ExternalId);
+				payment.Receipt=VendorDirect.CardNote.WithoutCardNumbers(payment.Receipt,payment.Receipt,payment.ExternalId);
 			}
+		}
+
+		///<summary>The numbers that the payment's own rows have from the processors.</summary>
+		private static List<string> GetProcessorNumbers(Payment payment) {
+			Meth.NoCheckMiddleTierRole();//only the saves above ask, which run on the server
+			string payNum=POut.Long(payment.PayNum);
+			string command="SELECT TransactionID FROM xwebresponse WHERE PaymentNum="+payNum+" UNION SELECT OrderId FROM xwebresponse WHERE PaymentNum="+payNum
+				+" UNION SELECT RefNumber FROM payconnectresponseweb WHERE PayNum="+payNum+" UNION SELECT RefNumber FROM carecreditwebresponse WHERE PayNum="+payNum;
+			return Db.GetListString(command).Append(payment.ExternalId).ToList();
 		}
 
 		///<summary>Before Edit Payment opens on a new payment. The direct save needs the payment stored first; through the OpenPMS API there is none before it is saved (MA-ROUTE-LEDGER).
@@ -390,6 +404,7 @@ namespace OpenPmsDentalBusiness{
 				ProcessStatus=ProcessStat.OnlinePending,
 				Receipt=receipt,
 				PayNote=payNote,
+				ProcessorNote=payNote,
 			};
 			if(PrefC.GetBool(PrefName.OnlinePaymentsMarkAsProcessed)) {
 				payment.ProcessStatus=ProcessStat.OnlineProcessed;
@@ -423,6 +438,7 @@ namespace OpenPmsDentalBusiness{
 				ProcessStatus=ProcessStat.OnlinePending,
 				Receipt=receipt,
 				PayNote=payNote,
+				ProcessorNote=payNote,
 				MerchantFee=merchantFee,
 			};
 			if(PrefC.GetBool(PrefName.OnlinePaymentsMarkAsProcessed)) {
@@ -452,6 +468,7 @@ namespace OpenPmsDentalBusiness{
 				ProgramProperties.PropertyDescs.CareCredit.CareCreditPaymentType,clinicNum));
 			payment.ProcessStatus=ProcessStat.OnlinePending;
 			payment.PayNote=payNote;
+			payment.ProcessorNote=payNote;
 			payment.MerchantFee=merchantFee;
 			payment.IsCcCompleted=true;
 			if(PrefC.GetBool(PrefName.OnlinePaymentsMarkAsProcessed)) {
@@ -483,6 +500,7 @@ namespace OpenPmsDentalBusiness{
 			payment.PayType=PIn.Long(ProgramProperties.GetPropVal(Programs.GetCur(ProgramName.PaySimple).ProgramNum,strPayType,clinicNum));
 			payment.ProcessStatus=ProcessStat.OnlinePending;
 			payment.PayNote=payNote;
+			payment.ProcessorNote=payNote;
 			payment.IsCcCompleted=true;
 			if(PrefC.GetBool(PrefName.OnlinePaymentsMarkAsProcessed)) {
 				payment.ProcessStatus=ProcessStat.OnlineProcessed;
@@ -512,6 +530,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			paymentReturn.Receipt="";//no receipt returned
 			paymentReturn.PayNote=payNote;
+			paymentReturn.ProcessorNote=payNote;
 			if(paymentReturn.PayNote!="") {
 				paymentReturn.PayNote+="\r\n";
 			}
@@ -554,6 +573,7 @@ namespace OpenPmsDentalBusiness{
 			paymentVoid.PayAmt=payment.PayAmt<0 ? amtVoided : -amtVoided;
 			paymentVoid.Receipt=receipt;
 			paymentVoid.PayNote=payNote;
+			paymentVoid.ProcessorNote=payNote;
 			if(paymentVoid.PayNote!="") {
 				paymentVoid.PayNote+="\r\n";
 			}

@@ -96,11 +96,11 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///right, and is one group of digits or grouped as the company does it. arrayExempt are numbers that stay whatever they look like: a transaction's own, by which a void finds it. The OpenPMS
 		///API has the same rule. Masking a masked text changes nothing.</summary>
 		public static string MaskText(string? text,params string?[] arrayExempt) {
-			return MaskText(text,Array.Empty<Regex>(),arrayExempt);
+			return MaskText(text,Array.Empty<(int First,int Length)>(),arrayExempt);
 		}
 
-		///<summary>The same; what the expressions find stays as well.</summary>
-		internal static string MaskText(string? text,IEnumerable<Regex> listExempt,IEnumerable<string?> listNumbersExempt) {
+		///<summary>The same; what stands at these places of the text stays as well.</summary>
+		internal static string MaskText(string? text,IEnumerable<(int First,int Length)> listPlacesExempt,IEnumerable<string?> listNumbersExempt) {
 			if(string.IsNullOrEmpty(text)) {
 				return "";
 			}
@@ -110,8 +110,8 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 					arrayRead[i]=char.IsAsciiDigit(arrayRead[i]) ? 'x' : arrayRead[i];
 				}
 			}
-			foreach(Match match in listExempt.SelectMany(x => x.Matches(text))) {
-				setExempt(match.Index,match.Length);
+			foreach((int first,int length) in listPlacesExempt) {
+				setExempt(first,length);
 			}
 			foreach(string exempt in listNumbersExempt.Select(x => (x??"").Trim()).Where(x => x.Count(char.IsAsciiDigit)>=DIGITS_MIN_COMPANY)) {//A shorter one is no card, and could be a part of one.
 				//the whole number, also where it is written in groups
@@ -230,6 +230,9 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				}
 				if(first+length<=end) {
 					return IsBehindCard(_digits.Substring(first+length,end-first-length),GetCodeLength(length));
+				}
+				if(_listPositions[first]>0 && _arrayRead[_listPositions[first]-1]=='X') {//The last digits of a number that is masked begin no other.
+					return false;
 				}
 				return _arrayGroupings.Any(x => x.Sum()==length && _listGroups.Skip(idxGroup).Take(x.Length).Select(y => y.End-y.First).SequenceEqual(x));
 			}

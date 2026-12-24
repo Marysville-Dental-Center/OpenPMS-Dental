@@ -77,11 +77,11 @@ namespace AdoptionValidation {
 		}
 
 		private static List<string> GetTables(string sql) {
-			return Regex.Matches(sql,@"\b(?:FROM|JOIN) `([a-z]+)`").Select(x => x.Groups[1].Value).ToList();
+			return Regex.Matches(sql,@"\b(?:FROM|JOIN) `([a-z0-9]+)`").Select(x => x.Groups[1].Value).ToList();
 		}
 
 		private static string Qualify(string sql,string database) {
-			return Regex.Replace(sql,@"\b(FROM|JOIN) (`[a-z]+`)","$1 `"+database+"`.$2");
+			return Regex.Replace(sql,@"\b(FROM|JOIN) (`[a-z0-9]+`)","$1 `"+database+"`.$2");
 		}
 
 		///<summary>What stands in the column of an original's row when the step runs: an audit trail entry and an X-Web answer's note without what the earlier steps take out of them.</summary>

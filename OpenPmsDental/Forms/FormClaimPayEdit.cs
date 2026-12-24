@@ -339,6 +339,7 @@ namespace OpenPmsDental{
 					textNote.Text+="\r\n";
 				}
 				textNote.Text+=tranDetail;
+				ClaimPaymentCur.ProcessorNote+=tranDetail+"\n";//its numbers stay in the note (CardNote.WithoutCardNumbers)
 			}
 		}
 
@@ -363,6 +364,7 @@ namespace OpenPmsDental{
 					textNote.Text+="\r\n";
 				}
 				textNote.Text+=tranDetail;
+				ClaimPaymentCur.ProcessorNote+=tranDetail+"\n";//its numbers stay in the note (CardNote.WithoutCardNumbers)
 			}
 		}
 
@@ -390,6 +392,7 @@ namespace OpenPmsDental{
 					textNote.Text+="\r\n";
 				}
 				textNote.Text+=tranDetail;
+				ClaimPaymentCur.ProcessorNote+=tranDetail+"\n";//its numbers stay in the note (CardNote.WithoutCardNumbers)
 			}
 		}
 
@@ -423,6 +426,7 @@ namespace OpenPmsDental{
 					textNote.Text+="\r\n";
 				}
 				textNote.Text+=tranDetail;
+				ClaimPaymentCur.ProcessorNote+=tranDetail+"\n";//its numbers stay in the note (CardNote.WithoutCardNumbers)
 			}
 		}
 

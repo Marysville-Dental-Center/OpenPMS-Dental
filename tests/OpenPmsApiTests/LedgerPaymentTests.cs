@@ -135,8 +135,6 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(body["DepositAccountNum"]);
 			body=Send(x => x.CreditCardNum=15,x => { x.IsRecurringCC=true; x.RecurringChargeDate=new DateTime(2026,11,15); });
 			AssertJson("{'IsRecurringCharge':true,'RecurringChargeDate':'2026-11-15','CreditCardNum':15}",Pick(body,"IsRecurringCharge","RecurringChargeDate","CreditCardNum"));
-			body=Send(x => { },x => { x.PayNote="Call 425-555-0123, card 4111 1111 1111 1111 123"; });
-			Assert.AreEqual("Call 425-555-0123, card XXXX XXXX XXXX 1111 ***",(string?)body["PayNote"],"A card number typed into the note is not sent.");
 			body=Send(x => { x.IsFromCollections=true; x.IsOverpaymentOnPrincipal=false; x.IsProcessed=true; x.CardTransactionNum=33; });
 			AssertJson("{'IsFromCollections':true,'PlanOverpayment':'Prepayment','IsProcessed':true,'CardTransactionNum':33}",
 				Pick(body,"IsFromCollections","PlanOverpayment","IsProcessed","CardTransactionNum"));

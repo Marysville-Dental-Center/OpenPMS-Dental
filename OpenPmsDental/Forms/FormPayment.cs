@@ -913,6 +913,7 @@ namespace OpenPmsDental {
 				_paymentOld.PaymentStatus=paymentDb.PaymentStatus;
 				if(noteLinesNew!="") {
 					textNote.Text+=((textNote.Text=="") ? "" : Environment.NewLine)+noteLinesNew;
+					AddProcessorNote(noteLinesNew);
 				}
 			}
 			FillPaySimpleAchStatus();
@@ -2338,6 +2339,7 @@ namespace OpenPmsDental {
 					textAmount.Text=approvedAmt.ToStringNetFx("F");//Voiding a refund. Payment amount should be positive.
 				}
 				textNote.Text+=payNote;
+				AddProcessorNote(payNote);
 				_payment.Receipt=receipt;
 				RecordVoid(payNote,creditCardSource);
 				if(_doPrintReceipt && receipt!="") {
@@ -2622,6 +2624,7 @@ namespace OpenPmsDental {
 				return payNote;
 			}
 			textNote.AppendText(rcmResponse.GetPayNote());
+			AddProcessorNote(rcmResponse.GetPayNote());
 			_payment.Receipt=receipt;
 			_payment.PaymentSource=CreditCardSource.EdgeExpressRCM;
 			if(rcmResponse.IsSuccess) {
@@ -2719,6 +2722,7 @@ namespace OpenPmsDental {
 					_xWebResponse=xWebResponseProcessed;
 					_payment.Receipt=EdgeExpress.CNP.BuildReceiptString(xWebResponseProcessed,false);
 					textNote.Text+=payNote;
+					AddProcessorNote(payNote);
 					if(xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.Approval) {
 						_payment.IsCcCompleted=true;
 						_creditCardToSave=GetCardOfPayPage(xWebResponseProcessed);
@@ -2756,6 +2760,7 @@ namespace OpenPmsDental {
 						TakeCardDecline("Global Payments V1","authorization",(decimal)amt,GetReference("order number",xWebResponseProcessed.OrderId));
 					}
 					textNote.Text+=payNote;
+					AddProcessorNote(payNote);
 					break;
 				case EdgeExpressTransType.CreditReturn:
 					xWebResponse=EdgeExpress.CNP.ReturnTransaction(_patient.PatNum,transactionId,amt,false);
@@ -2769,6 +2774,7 @@ namespace OpenPmsDental {
 						_wasCreditCardSuccessful=true;//void it on cancel, as the terminal's: the window must not forget it
 						_cardAnswer=payNote;
 						textNote.Text+=payNote;
+						AddProcessorNote(payNote);
 						_payment.PaymentSource=CreditCardSource.EdgeExpressCNP;
 						RecordCardCharge();
 						if(_doPrintReceipt) {
@@ -2793,11 +2799,13 @@ namespace OpenPmsDental {
 						}
 						_payment.IsCcCompleted=true;
 						textNote.Text+=payNote;
+						AddProcessorNote(payNote);
 						HandleVoidPayment(xWebResponse.GetFormattedNote(isVoidingRefund,true),xWebResponse.Amount,EdgeExpress.CNP.BuildReceiptString(xWebResponse,false,isVoidingRefund:isVoidingRefund),CreditCardSource.EdgeExpressCNP,isVoidingRefund:isVoidingRefund);
 					}
 					//Not an approval response and also not an insurance payment.
 					else if(prepaidAmount==0) {
 						textNote.Text=xWebResponse.GetFormattedNote(false,true,true);
+						AddProcessorNote(textNote.Text);
 						TakeCardDecline("Global Payments V1","void",(decimal)amt,GetReference("transaction",transactionId));
 					}
 					else {
@@ -2816,6 +2824,7 @@ namespace OpenPmsDental {
 						_cardAnswer=payNote;
 					}
 					textNote.Text+=payNote;
+					AddProcessorNote(payNote);
 					if(xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.Approval) {// only print receipt if its an approved transaction
 						_payment.IsCcCompleted=true;
 						RecordCardCharge();
@@ -3880,6 +3889,7 @@ namespace OpenPmsDental {
 				//User canceled or just didn't run a transaction - nothing to process.
 				if(payConnectResponse.RefNumber.IsNullOrEmpty()) {
 					textNote.Text=Lan.g(this,"Response from PayConnect:\r\nStatus: ")+(payConnectResponse.StatusCode??"")+Lan.g(this,"\r\nDescription: ")+payConnectResponse.Description??"";
+					AddProcessorNote(textNote.Text);
 					if(formPayConnect2.WasPaymentAttempted){
 						if(!PrefC.GetBool(PrefName.PaymentsPromptForPayType)) {
 							string paytype=ProgramProperties.GetPropVal(program.ProgramNum,"PaymentType",_payment.ClinicNum);//paytype could be an empty string
@@ -3901,6 +3911,7 @@ namespace OpenPmsDental {
 					textNote.Text=Lan.g(this,"Response from PayConnect:\r\nStatus: Error ")+(payConnectResponse.StatusCode??"")
 						+Lan.g(this,"\r\nDescription: ")+(payConnectResponse.Description??"")
 						+Lan.g(this,"\r\nRef Number: ")+(payConnectResponse.RefNumber??"");
+					AddProcessorNote(textNote.Text);
 					if(formPayConnect2.WasPaymentAttempted){
 						TakeCardDecline("PayConnect",GetPayConnectTransactionName(formPayConnect2.TransType),amount,GetReference("reference number",payConnectResponse.RefNumber));
 					}
@@ -4034,6 +4045,7 @@ namespace OpenPmsDental {
 						}
 					}
 					textNote.Text+=((textNote.Text=="")?"":Environment.NewLine)+resultNote;
+					AddProcessorNote(resultNote);
 					textNote.SelectionStart=textNote.TextLength;
 					textNote.ScrollToCaret();//Scroll to the end of the text box to see the newest notes.
 					_payment.PayNote=textNote.Text;
@@ -4219,6 +4231,7 @@ namespace OpenPmsDental {
 			}
 			if(!string.IsNullOrWhiteSpace(resultNote)) {
 				textNote.Text+=((textNote.Text=="") ? "" : Environment.NewLine)+resultNote;
+				AddProcessorNote(resultNote);
 			}
 			textNote.SelectionStart=textNote.TextLength;
 			textNote.ScrollToCaret();//Scroll to the end of the text box to see the newest notes.
@@ -4678,6 +4691,7 @@ namespace OpenPmsDental {
 				textNote.Text+="\r\n";
 			}
 			textNote.Text+=resultText;
+			AddProcessorNote(resultText);
 			XchargeMilestone="Receipt";
 			_payment.Receipt=receipt;
 			if(isApproved && tranType!=5) {//a pre-authorization moves no money: stored with Save

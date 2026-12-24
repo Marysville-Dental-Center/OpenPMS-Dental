@@ -18,7 +18,14 @@ namespace OpenPmsDental {
 		///<summary>The last card transaction run from this window whose result is not known. Null when there is none.</summary>
 		private CardChargeDoubt? _cardChargeDoubt;
 		///<summary>What the processor answered to the transaction charged in this window, as it goes into the note; the note itself can be edited.</summary>
-		private string _cardAnswer="";
+		private string _cardAnswer {
+			get => _cardAnswerLast;
+			set {
+				_cardAnswerLast=value;
+				AddProcessorNote(value);
+			}
+		}
+		private string _cardAnswerLast="";
 		///<summary>The CareCredit page opened for this payment while its result is not known (carecreditwebresponse), else 0.</summary>
 		private long _careCreditWebResponseNumOpen;
 
@@ -139,6 +146,13 @@ namespace OpenPmsDental {
 			Payment paymentVoid=Payments.InsertVoidPayment(payment,listPaySplits,receipt,payNote,creditCardSource,payAmt:payAmt);
 			CardVoidL.MakeAccountingTransaction(payment.PayNum,paymentVoid);
 			return paymentVoid;
+		}
+
+		///<summary>A card run has written this into the note: the processor's numbers in it stay when the payment is saved (CardNote.WithoutCardNumbers).</summary>
+		private void AddProcessorNote(string? text) {
+			if(!string.IsNullOrEmpty(text)) {
+				_payment.ProcessorNote+=text+"\n";
+			}
 		}
 
 		///<summary>The new payment is a void: its date is the day of the void (owner, 2026-12-23), whatever was typed.</summary>
@@ -361,10 +375,12 @@ namespace OpenPmsDental {
 				SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,text);
 			}
 			textNote.Text+=(textNote.Text=="" ? "" : Environment.NewLine)+text;
+			AddProcessorNote(text);
 			if(_payment.PayNum>0 && !LedgerCalls.IsOn()) {//through the API it is in the list of card transactions, with an alert
 				//Now, so that it is there if the program ends before Save; the note alone, because the window keeps in _payment what it works with (PayAmt is what its splits leave over).
 				Payment paymentWithNote=_paymentOld.Clone();
 				paymentWithNote.PayNote=textNote.Text;
+				paymentWithNote.ProcessorNote=_payment.ProcessorNote;
 				Payments.Update(paymentWithNote,_paymentOld);
 			}
 			if(!isShown) {
