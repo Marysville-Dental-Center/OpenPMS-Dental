@@ -102,6 +102,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayPlanLinks,payPlanNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanLinks.Sync");
 			List<PayPlanLink> listDB=GetListForPayplan(payPlanNum);
 			Crud.PayPlanLinkCrud.Sync(listPayPlanLinks,listDB);
 		}
@@ -114,6 +115,7 @@ namespace OpenPmsDentalBusiness{
 				payPlanLink.PayPlanLinkNum=Meth.GetLong(MethodBase.GetCurrentMethod(),payPlanLink);
 				return payPlanLink.PayPlanLinkNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanLinks.Insert");//an ortho case's: with the procedure, by the procedures area
 			return Crud.PayPlanLinkCrud.Insert(payPlanLink);
 		}
 
@@ -126,6 +128,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanLink);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanLinks.Update");
 			Crud.PayPlanLinkCrud.Update(payPlanLink);
 		}
 		#endregion Update
@@ -137,6 +140,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanLinkNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanLinks.Delete");
 			Crud.PayPlanLinkCrud.Delete(payPlanLinkNum);
 		}
 		#endregion Delete

@@ -65,6 +65,7 @@ namespace OpenPmsDentalBusiness {
 			if(listPayPlanChargeNumsSaved.Count==0) {
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanPeriodsSkipped.MarkForCharges");//routed, the API marks the period with the delete or the move
 			Db.NonQ("INSERT IGNORE INTO payplanperiodskipped (PayPlanNum,PeriodDate,SecUserNumEntry,SecDateTEntry) "
 				+"SELECT DISTINCT payplancharge.PayPlanNum,payplancharge.ChargeDate,"+POut.Long(Security.CurUser?.UserNum??0)+",NOW() "
 				+"FROM payplancharge "
@@ -79,6 +80,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanPeriodsSkipped.DeleteForPayPlan");
 			Db.NonQ("DELETE FROM payplanperiodskipped WHERE PayPlanNum="+POut.Long(payPlanNum));
 		}
 	}

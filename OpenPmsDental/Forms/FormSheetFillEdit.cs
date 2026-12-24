@@ -14,6 +14,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.Ledger;
 using PdfSharp.Drawing;
 
 namespace OpenPmsDental {
@@ -166,7 +167,9 @@ namespace OpenPmsDental {
 				if(!AreTopazSignaturesReachable()) {//S3a-14f: the form stays open for a lost Topaz signature
 					return;
 				}
-				SaveSignaturePayPlan();
+				if(!SaveSignaturePayPlan()) {
+					return;
+				}
 			}
 			else {
 				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
@@ -246,7 +249,9 @@ namespace OpenPmsDental {
 				if(!AreTopazSignaturesReachable()) {//S3a-14f: the form stays open for a lost Topaz signature
 					return;
 				}
-				SaveSignaturePayPlan();
+				if(!SaveSignaturePayPlan()) {
+					return;
+				}
 			}
 			else {
 				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
@@ -306,7 +311,9 @@ namespace OpenPmsDental {
 				if(!AreTopazSignaturesReachable()) {//S3a-14f: the form stays open for a lost Topaz signature
 					return;
 				}
-				SaveSignaturePayPlan();
+				if(!SaveSignaturePayPlan()) {
+					return;
+				}
 			}
 			else {
 				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
@@ -358,7 +365,9 @@ namespace OpenPmsDental {
 				if(!AreTopazSignaturesReachable()) {//S3a-14f: the form stays open for a lost Topaz signature
 					return;
 				}
-				SaveSignaturePayPlan();
+				if(!SaveSignaturePayPlan()) {
+					return;
+				}
 			}
 			else {
 				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
@@ -505,7 +514,9 @@ namespace OpenPmsDental {
 				if(!AreTopazSignaturesReachable()) {//S3a-14f: the form stays open for a lost Topaz signature
 					return;
 				}
-				SaveSignaturePayPlan();
+				if(!SaveSignaturePayPlan()) {
+					return;
+				}
 				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString());
 				DialogResult=DialogResult.OK;
 				Close();
@@ -2611,7 +2622,8 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		private void SaveSignaturePayPlan() {
+		///<summary>False when the OpenPMS API refused the signature, which is shown: the window stays open with it.</summary>
+		private bool SaveSignaturePayPlan() {
 			PayPlan payPlan=(PayPlan)SheetParameter.GetParamByName(SheetCur.Parameters,"payplan").ParamValue;
 			string keyData=(string)SheetParameter.GetParamByName(SheetCur.Parameters,"keyData").ParamValue;
 			bool isValidSig=true;
@@ -2626,6 +2638,18 @@ namespace OpenPmsDental {
 				OpenPmsDental.UI.SignatureBoxWrapper signatureBoxWrapper=(OpenPmsDental.UI.SignatureBoxWrapper)panelMain.Controls[i];
 				if(!signatureBoxWrapper.IsValid) {//invalid sig. Do not save signature.
 					isValidSig=signatureBoxWrapper.IsValid;
+					continue;
+				}
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: only a signature that was made or cleared here is sent
+					if(!signatureBoxWrapper.GetSigChanged()) {
+						continue;
+					}
+					TreatPlanSignBox signBox=new TreatPlanSignBox { IsBoxChanged=true,FuncGetSignature=signatureBoxWrapper.GetSignature,FuncGetIsTopaz=signatureBoxWrapper.GetSigIsTopaz,
+						FuncGetStrokes=() => (signatureBoxWrapper.GetStrokes(out SizeF sizeBox),sizeBox) };
+					if(!LedgerL.TrySave(this,() => PayPlanSaves.Sign(payPlan,signBox,keyData))) {
+						return false;
+					}
+					hasSigChanged=true;
 					continue;
 				}
 				//S3a-14g: a Topaz box on the 32-bit helper's path whose signature did not change is not read again; the plan keeps its stored signature
@@ -2661,7 +2685,7 @@ namespace OpenPmsDental {
 					}
 					else {
 						MsgBox.Show(this,"Error saving document. Unable to find image category.");
-						return;
+						return true;
 					}
 				}
 				string filePathAndName=PrefC.GetRandomTempFile(".pdf");
@@ -2673,7 +2697,7 @@ namespace OpenPmsDental {
 				}
 				catch {
 					MsgBox.Show(this,"Error saving document.");
-					return;
+					return true;
 				}
 				document.Description="PPArchive"+document.DocNum+"_"+DateTime.Now.ToShortDateString();
 				document.ImgType=ImageType.Document;
@@ -2685,6 +2709,7 @@ namespace OpenPmsDental {
 				}
 				catch { }
 			}
+			return true;
 		}
 
 		///<summary>Save the document as PDF in every non-hidden image category with the supplied usage.  genericFileName should typically relate to the SheetType.</summary>

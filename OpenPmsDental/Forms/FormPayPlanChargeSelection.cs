@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System.Linq;
 
 namespace OpenPmsDental {
@@ -75,7 +76,10 @@ namespace OpenPmsDental {
 				if(formPayPlanChargeEdit.DialogResult==DialogResult.Cancel) {
 					return;
 				}
-				if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
+				if(LedgerCalls.IsOn()) {
+					SaveRouted(payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);
+				}
+				else if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 					PayPlanCharges.Delete(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex]);
 					PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 					_listPayPlanCharges.RemoveAt(listBoxPayPlanCharges.SelectedIndex);
@@ -96,8 +100,28 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>MA-ROUTE-LEDGER: the selected charge, changed or deleted. Refused, the list has it as it was.</summary>
+		private void SaveRouted(PayPlanCharge payPlanChargeOld,bool isDeleted) {
+			int index=listBoxPayPlanCharges.SelectedIndex;
+			if(!LedgerL.TrySavePayPlanCharge(this,_listPayPlanCharges[index],payPlanChargeOld,isDeleted)) {
+				_listPayPlanCharges[index]=payPlanChargeOld;
+			}
+			else if(isDeleted) {
+				_listPayPlanCharges.RemoveAt(index);
+			}
+		}
+
 		private void butZeroOutCharges_Click(object sender,EventArgs e) {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"You are about to zero out all charges for this charge date. Do you still want to continue?")) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {
+				if(LedgerL.TrySave(this,() => PayPlanSaves.ZeroCharges(_payPlan,_listPayPlanCharges[0].ChargeDate))) {
+					for(int i=0;i<_listPayPlanCharges.Count;i++) {
+						_listPayPlanCharges[i].Principal=0;
+						_listPayPlanCharges[i].Interest=0;
+					}
+				}
 				return;
 			}
 			//Zeros out all charges from inside of the _listPayPlanCharges list. 
@@ -119,7 +143,10 @@ namespace OpenPmsDental {
 				if(formPayPlanChargeEdit.DialogResult==DialogResult.Cancel) {
 					return;
 				}
-				if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
+				if(LedgerCalls.IsOn()) {
+					SaveRouted(payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);
+				}
+				else if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 					PayPlanCharges.Delete(_listPayPlanCharges[listBoxPayPlanCharges.SelectedIndex]);
 					PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 					_listPayPlanCharges.RemoveAt(listBoxPayPlanCharges.SelectedIndex);

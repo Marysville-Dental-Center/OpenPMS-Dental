@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDental.UI;
 using System.Linq;
@@ -937,7 +938,10 @@ namespace OpenPmsDental {
 			using FormPayPlanDynamic formPayPlanDynamic=new FormPayPlanDynamic(_payPlanPatient,false);
 			formPayPlanDynamic.ListOrthoCaseProcsForNewPayPlan=listProcedures;
 			formPayPlanDynamic.ShowDialog();
-			if(formPayPlanDynamic.DialogResult==DialogResult.Cancel && _payPlanPatient.IsNew) {
+			if(LedgerCalls.IsOn() && _payPlanPatient.IsNew) {//MA-ROUTE-LEDGER: there was no plan before it was saved; null when it was not
+				_payPlanPatient=formPayPlanDynamic.PayPlanNumSaved==0 ? null : PayPlans.GetOne(formPayPlanDynamic.PayPlanNumSaved);
+			}
+			else if(formPayPlanDynamic.DialogResult==DialogResult.Cancel && _payPlanPatient.IsNew) {
 				try {
 					PayPlans.Delete(_payPlanPatient);
 					_payPlanPatient=null;
@@ -965,7 +969,9 @@ namespace OpenPmsDental {
 			_payPlanPatient.CompletedAmt=0;
 			_payPlanPatient.IsDynamic=true;
 			_payPlanPatient.ChargeFrequency=PayPlanFrequency.Monthly;
-			_payPlanPatient.PayPlanNum=PayPlans.Insert(_payPlanPatient);
+			if(!LedgerCalls.IsOn()) {
+				_payPlanPatient.PayPlanNum=PayPlans.Insert(_payPlanPatient);
+			}
 		}
 
 		private void ButCloseOrthoCase_Click(object sender,EventArgs e) {

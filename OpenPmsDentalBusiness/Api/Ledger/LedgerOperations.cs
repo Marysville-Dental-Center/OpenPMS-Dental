@@ -20,6 +20,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ApiOperations.SavePayment,ApiOperations.GetPaymentWhole,ApiOperations.DeletePayment,ApiOperations.RefundPayment,ApiOperations.CreateIncomeTransfer,
 			//deposits; an insurance payment's automatic deposit is the claims area's createClaimPayment and updateClaimPayment
 			ApiOperations.SaveDeposit,ApiOperations.GetDepositWhole,ApiOperations.DeleteDeposit,
+			//payment plans
+			ApiOperations.GetPayPlanWhole,ApiOperations.SaveStaticPayPlan,ApiOperations.SaveDynamicPayPlan,ApiOperations.DeletePayPlan,ApiOperations.ClosePaidPayPlans,
+			ApiOperations.RemovePayPlanProduction,ApiOperations.IssueNextPayPlanCharge,ApiOperations.GetPayPlanCharge,ApiOperations.UpdatePayPlanCharge,
+			ApiOperations.DeletePayPlanCharges,ApiOperations.ZeroPayPlanCharges,ApiOperations.OffsetOverchargedPayPlans,ApiOperations.GetPayPlanSignature,ApiOperations.SignPayPlan,
 		};
 
 		///<summary>The operations the area's saves use; the server must list them all.</summary>

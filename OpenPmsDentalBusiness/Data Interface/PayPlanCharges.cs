@@ -249,6 +249,7 @@ namespace OpenPmsDentalBusiness{
 				charge.PayPlanChargeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),charge);
 				return charge.PayPlanChargeNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.Insert");
 			return Crud.PayPlanChargeCrud.Insert(charge);
 		}
 		
@@ -261,6 +262,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayPlanCharges);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.InsertMany");
 			Crud.PayPlanChargeCrud.InsertMany(listPayPlanCharges);
 		}
 		#endregion
@@ -275,6 +277,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),proc);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.UpdateAttachedPayPlanCharges");//with the procedure, by the procedures area
 			#region PayPlanCharge.ChargeDate
 			List<PayPlanCharge> listCharges=GetFromProc(proc.ProcNum);
 			List<PayPlan> listPayPlans=PayPlans.GetAllForCharges(listCharges);
@@ -312,6 +315,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payplan);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.UpdateInsPlanPayPlanCharges");
 			string command=$"UPDATE payplancharge SET Principal={POut.Double(payplan.CompletedAmt)} " +
 				$"WHERE PayPlanNum={POut.Long(payplan.PayPlanNum)} AND ChargeType={POut.Enum(PayPlanChargeType.Credit)}";
 			Db.NonQ(command);
@@ -323,6 +327,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),charge);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.Update");
 			Crud.PayPlanChargeCrud.Update(charge);
 		}
 
@@ -332,6 +337,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanCharge,payPlanChargeOld);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.Update");
 			if(payPlanCharge.ChargeDate.Date!=payPlanChargeOld.ChargeDate.Date) {
 				PayPlanPeriodsSkipped.MarkForCharges(new List<long> { payPlanCharge.PayPlanChargeNum });
 			}
@@ -344,6 +350,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayPlanCharges,payPlanNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.Sync");
 			List<PayPlanCharge> listDB=PayPlanCharges.GetForPayPlan(payPlanNum);
 			Crud.PayPlanChargeCrud.Sync(listPayPlanCharges,listDB);
 		}
@@ -356,6 +363,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.DeleteForProc");//with the procedure, by the procedures area
 			if(procNum==0) {
 				return;
 			}
@@ -371,6 +379,9 @@ namespace OpenPmsDentalBusiness{
 			List<PayPlanCharge> listPayPlanChargesNotDeleted=new List<PayPlanCharge>();
 			if(listCharges.IsNullOrEmpty()) {
 				return listPayPlanChargesNotDeleted;
+			}
+			if(doDelete && Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Ledger.PayPlanSaves.DeleteCharges(listCharges);
 			}
 			//Do not allow deleting payment plan charges with payments attached.
 			List<long> listPayPlanChargeNumsPreserve=PaySplits.GetForPayPlanCharges(listCharges.Where(x=>x.PayPlanChargeNum!=0).Select(x=>x.PayPlanChargeNum).ToList())
@@ -398,6 +409,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),charge);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.Delete");
 			PayPlanPeriodsSkipped.MarkForCharges(new List<long> { charge.PayPlanChargeNum });
 			string command= "DELETE from payplancharge WHERE PayPlanChargeNum = '"
 				+POut.Long(charge.PayPlanChargeNum)+"'";
@@ -413,6 +425,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listCharges);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlanCharges.DeleteMany");
 			string command=$"DELETE from payplancharge WHERE PayPlanChargeNum IN ({string.Join(",",listCharges.Select(x => POut.Long(x)))})";
 			Db.NonQ(command);
 		}

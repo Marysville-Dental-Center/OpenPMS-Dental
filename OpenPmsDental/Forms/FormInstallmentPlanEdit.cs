@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using CodeBase;
 
 namespace OpenPmsDental {
@@ -35,7 +36,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure you would like to delete this installment plan?")) {
 				return;
 			}
-			InstallmentPlans.Delete(InstallmentPlanCur.InstallmentPlanNum);
+			if(!LedgerL.TrySave(this,() => InstallmentPlans.Delete(InstallmentPlanCur.InstallmentPlanNum))) {
+				return;
+			}
+			if(!LedgerCalls.IsOn())
 			InstallmentPlans.MakeLogEntry(InstallmentPlanCur,isDeleted:true);
 			DialogResult=DialogResult.Cancel;
 		}
@@ -59,6 +63,18 @@ namespace OpenPmsDental {
 			InstallmentPlanCur.MonthlyPayment=PIn.Double(textMonthlyPayment.Text);
 			InstallmentPlanCur.APR=PIn.Float(textAPR.Text);
 			InstallmentPlanCur.Note=PIn.String(textNote.Text);
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with its log line
+				if(LedgerL.TrySave(this,() => {
+					if(IsNew) {
+						InstallmentPlanCur.InstallmentPlanNum=InstallmentPlans.Insert(InstallmentPlanCur);
+						return;
+					}
+					InstallmentPlans.Update(InstallmentPlanCur);
+				})) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(IsNew) {
 				InstallmentPlanCur.InstallmentPlanNum=InstallmentPlans.Insert(InstallmentPlanCur);
 				InstallmentPlans.MakeLogEntry(InstallmentPlanCur);

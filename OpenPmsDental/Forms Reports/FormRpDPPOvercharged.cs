@@ -8,6 +8,7 @@ using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 
 
 namespace OpenPmsDental {
@@ -261,6 +262,16 @@ namespace OpenPmsDental {
 			//If no rows are selected, select them all
 			if(listSelectedGridRows.Count==0) {
 				listSelectedGridRows=gridMain.ListGridRows;
+			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API works each amount out again at the save
+				List<(long,PayPlanLinkType,long)> listItems=listSelectedGridRows.Select(x => (DataRow)x.Tag)
+					.Select(x => (PIn.Long(x["PayPlanNum"].ToString()),PIn.Enum<PayPlanLinkType>(x["LinkType"].ToString()),PIn.Long(x["FKey"].ToString()))).ToList();
+				int countNotOffset=0;
+				if(LedgerL.TrySave(this,() => countNotOffset=PayPlanSaves.OffsetOvercharged(gridMain,listItems)) && countNotOffset>0) {
+					MessageBox.Show(this,countNotOffset+" "+Lan.g(this,"of the items got no offset: they are not overcharged any more, or their plan is being saved by someone else."));
+				}
+				FillGrid();
+				return;
 			}
 			List<PayPlanCharge> listChargesToInsert=new List<PayPlanCharge>();
 			List<long> listPatNums=listSelectedGridRows.Select(x => (DataRow)x.Tag)

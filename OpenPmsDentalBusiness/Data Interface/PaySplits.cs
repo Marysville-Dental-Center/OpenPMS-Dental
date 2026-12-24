@@ -275,6 +275,7 @@ namespace OpenPmsDentalBusiness{
 					+"FROM paysplit "
 					+"LEFT JOIN payment ON paysplit.PayNum=payment.PayNum "
 					+"WHERE paysplit.PayPlanNum="+POut.Long(payPlanNum)+" "
+					+(payPlanNum==0 ? "AND FALSE " : "")//a plan that is not stored yet has none (MA-ROUTE-LEDGER); 0 is every split without a plan
 					+"ORDER BY DatePay";
 			DataTable tableSplits=Db.GetTable(command);
 			return tableSplits;

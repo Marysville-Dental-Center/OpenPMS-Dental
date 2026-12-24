@@ -2,6 +2,7 @@
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.WebTypes;
 using PdfSharp.Pdf;
 using System;
@@ -238,7 +239,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"The selected charge couldn't be deleted. Down payments cannot be deleted."));
 				return;
 			}
-			List<PayPlanCharge> listPayPlanChargesNotDeleted=PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges,doDelete:true);
+			List<PayPlanCharge> listPayPlanChargesNotDeleted=null;
+			if(!LedgerL.TrySave(this,() => listPayPlanChargesNotDeleted=PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges,doDelete:true))) {
+				return;
+			}
 			listPayPlanCharges.FindAll(x => !listPayPlanChargesNotDeleted.Exists(y => y.PayPlanChargeNum==x.PayPlanChargeNum))
 				.ForEach(x => PayPlanChargeLog.MakeEntry(x,PayPlanChargeLog.GetDeleted(x)));
 			LoadPayDataFromDB();
@@ -292,7 +296,10 @@ namespace OpenPmsDental {
 					return;
 				}
 				//FormPayPlanChargeEdit sets PayPlanChargeCur to null when the user clicks the delete button on the form.
-				if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
+				if(LedgerCalls.IsOn()) {
+					LedgerL.TrySavePayPlanCharge(this,listPayPlanCharges[0],payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);//refused: the grid shows what is stored
+				}
+				else if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 					PayPlanCharges.Delete(listPayPlanCharges[0]);
 					PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 				}
@@ -768,7 +775,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<PayPlanProductionEntry> listPayPlanProductionEntriesSelected=gridLinkedProduction.SelectedTags<PayPlanProductionEntry>();
-			_dynamicPaymentPlanData=PayPlanEdit.RemoveProductionFromDynamicPaymentPlan(listPayPlanProductionEntriesSelected,_dynamicPaymentPlanData);
+			if(!LedgerL.TrySave(this,() => _dynamicPaymentPlanData=PayPlanEdit.RemoveProductionFromDynamicPaymentPlan(listPayPlanProductionEntriesSelected,_dynamicPaymentPlanData))) {
+				return;
+			}
 			if(_dynamicPaymentPlanData.ListPayPlanProductionEntries.Exists(x=>listPayPlanProductionEntriesSelected.Any(y=>x.PriKey==y.PriKey && x.LinkType==y.LinkType))) {
 				MsgBox.Show(this,"Some production was not able to be removed due to having patient payments attached. Remove those first.");
 			}
@@ -991,7 +1000,10 @@ namespace OpenPmsDental {
 						return;
 					}
 					//FormPayPlanChargeEdit sets PayPlanChargeCur to null when the user clicks the delete button on the form.
-					if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
+					if(LedgerCalls.IsOn()) {
+						LedgerL.TrySavePayPlanCharge(this,listPayPlanCharges[0],payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);//refused: the grid shows what is stored
+					}
+					else if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 						PayPlanCharges.Delete(listPayPlanCharges[0]);
 						PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 					}
@@ -1079,11 +1091,19 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"No more charges can be created."));
 				return;
 			}
+			PayPlanCharge payPlanChargeProjected=payPlanChargeNext.Copy();
 			//Open the charge to be edited.
 			using FormPayPlanChargeEdit formPayPlanChargeEdit=new FormPayPlanChargeEdit(payPlanChargeNext,_dynamicPaymentPlanData.PayPlan,_dynamicPaymentPlanData);
 			formPayPlanChargeEdit.ShowDialog();
 			//If the user canceled editing / creating the charge, return.
 			if(formPayPlanChargeEdit.DialogResult==DialogResult.Cancel) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: refused, the grid shows what is stored
+				LedgerL.TrySave(this,() => PayPlanSaves.IssueNext(_dynamicPaymentPlanData.PayPlan,payPlanChargeNext,payPlanChargeProjected,_dynamicPaymentPlanData.ListPayPlanChargesDb));
+				LoadPayDataFromDB();
+				FillCharges();
+				FillProduction();
 				return;
 			}
 			//Insert the charge.
@@ -1109,7 +1129,10 @@ namespace OpenPmsDental {
 			}
 			Sheet sheet=null;
 			sheet=PayPlanToSheet(_dynamicPaymentPlanData.PayPlan);
-			string keyData=PayPlans.GetKeyDataForSignature(_dynamicPaymentPlanData.PayPlan);
+			string keyData="";
+			if(!LedgerL.TrySave(this,() => keyData=LedgerCalls.IsOn() ? PayPlanSaves.ReadKeyData(_dynamicPaymentPlanData.PayPlan.PayPlanNum) : PayPlans.GetKeyDataForSignature(_dynamicPaymentPlanData.PayPlan))) {
+				return;
+			}
 			SheetParameter.SetParameter(sheet,"keyData",keyData);
 			SheetUtil.CalculateHeights(sheet);
 			using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit();
@@ -1359,6 +1382,12 @@ namespace OpenPmsDental {
 			if(!FillCharges(isCloseout:true)) {
 				return;
 			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API works out the closing charges and moves the prepayments, in the same save
+				if(SaveRouted(terms,isClosing:true)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			_dynamicPaymentPlanData=PayPlanEdit.CloseOutDynamicPaymentPlan(
 				terms,
 				_dynamicPaymentPlanData,
@@ -1488,7 +1517,7 @@ namespace OpenPmsDental {
 		///isUiValid is false when another method has run TryGetTermsFromUI and returned false, 
 		///meaning an error message has been presented and we don't want to present another here.</summary>
 		private bool SaveData(bool isPrinting=false,bool isUiValid=true) {
-			if(PayPlans.GetOne(_dynamicPaymentPlanData.PayPlan.PayPlanNum)==null) {
+			if(_dynamicPaymentPlanData.PayPlan.PayPlanNum!=0 && PayPlans.GetOne(_dynamicPaymentPlanData.PayPlan.PayPlanNum)==null) {//0: not stored before this save (MA-ROUTE-LEDGER)
 				//The payment plan no longer exists in the database. 
 				MsgBox.Show(this,"This payment plan has been deleted by another user.");
 				return false;
@@ -1513,6 +1542,14 @@ namespace OpenPmsDental {
 			bool isUnlocking=IsUnlocking();
 			if(isUnlocking && !Security.IsAuthorized(EnumPermType.PayPlanUnlock)) {
 				return false;
+			}
+			if(LedgerCalls.IsOn()) {
+				if(!SaveRouted(terms)) {
+					return false;
+				}
+				LoadPayDataFromDB();
+				FillUiForSavedPayPlan();
+				return true;
 			}
 			try {
 				_dynamicPaymentPlanData=PayPlanEdit.SaveDynamicPaymentPlanAndTerms(
@@ -1549,6 +1586,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete payment plan? All debits and credits will also be deleted, and all recurring charges associated to the payment plan will stop and their settings will be cleared.")) {
 				return;
 			}
+			if(LedgerCalls.IsOn()) {
+				if(LedgerL.TrySave(this,() => PayPlanSaves.Delete(_dynamicPaymentPlanData.PayPlan,_payPlanOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			try {
 				PayPlans.Delete(_dynamicPaymentPlanData.PayPlan);
 				//Delete log here since this button doesn't call SaveData().
@@ -1582,8 +1625,13 @@ namespace OpenPmsDental {
 
 		private void FormPayPlanDynamic_Closing(object sender,CancelEventArgs e) {
 			signatureBoxWrapper?.SetTabletState(0);
+			if(!LedgerCalls.IsOn())
 			Signalods.SetInvalid(InvalidType.BillingList);
 			if(DialogResult==DialogResult.OK) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {//there is no plan before it is saved, so there is none to delete
+				e.Cancel=!LedgerL.IsCloseConfirmed(this,_dynamicPaymentPlanData.PayPlan);
 				return;
 			}
 			if(!_dynamicPaymentPlanData.PayPlan.IsNew){

@@ -35,12 +35,19 @@ namespace OpenPmsDentalBusiness{
 				payPlanTemplate.PayPlanTemplateNum=Meth.GetLong(MethodBase.GetCurrentMethod(),payPlanTemplate);
 				return payPlanTemplate.PayPlanTemplateNum;
 			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Rows.ApiRows.Insert(payPlanTemplate);
+			}
 			return Crud.PayPlanTemplateCrud.Insert(payPlanTemplate);
 		}
 		///<summary></summary>
 		public static void Update(PayPlanTemplate payPlanTemplate) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanTemplate);
+				return;
+			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				Api.Rows.ApiRows.Update(payPlanTemplate);
 				return;
 			}
 			Crud.PayPlanTemplateCrud.Update(payPlanTemplate);

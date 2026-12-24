@@ -1309,6 +1309,7 @@ namespace OpenPmsDentalBusiness{
 				+"FROM claimproc "
 				+"LEFT JOIN claimpayment ON claimproc.ClaimPaymentNum=claimpayment.ClaimPaymentNum "
 				+"WHERE PayPlanNum="+POut.Long(payPlanNum)+" "
+				+(payPlanNum==0 ? "AND FALSE " : "")//a plan that is not stored yet has none (MA-ROUTE-LEDGER); 0 is every claim procedure without a plan
 				+"AND claimproc.Status IN ("+POut.Long((long)ClaimProcStatus.Received)+","+POut.Long((long)ClaimProcStatus.Supplemental)+","+POut.Long((long)ClaimProcStatus.CapClaim)+") "
 				+"GROUP BY claimproc.ClaimNum,claimproc.DateCP,claimproc.ClaimPaymentNum,claimproc.ProvNum "
 				+"ORDER BY claimproc.DateCP";

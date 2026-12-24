@@ -26,8 +26,11 @@ namespace OpenPmsDentalBusiness {
 			return GetStart(payPlanChargeOld)+PayPlans.GetChangeLog(listChanges);
 		}
 
-		///<summary>Under the charge's own patient, with the plan as the line's key.</summary>
+		///<summary>Under the charge's own patient, with the plan as the line's key. With the ledger saved through the OpenPMS API the API writes it.</summary>
 		public static void MakeEntry(PayPlanCharge payPlanCharge,string logText) {
+			if(Api.Ledger.LedgerCalls.IsOn()) {
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,payPlanCharge.PatNum,logText,payPlanCharge.PayPlanNum,DateTime.MinValue);
 		}
 

@@ -139,6 +139,9 @@ namespace OpenPmsDentalBusiness{
 				installmentPlan.InstallmentPlanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),installmentPlan);
 				return installmentPlan.InstallmentPlanNum;
 			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Rows.ApiRows.Insert(installmentPlan);//and its log line
+			}
 			return Crud.InstallmentPlanCrud.Insert(installmentPlan);
 		}
 
@@ -148,6 +151,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),installmentPlan);
 				return;
 			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				Api.Rows.ApiRows.Update(installmentPlan);
+				return;
+			}
 			Crud.InstallmentPlanCrud.Update(installmentPlan);
 		}
 
@@ -155,6 +162,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long installmentPlanNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),installmentPlanNum);
+				return;
+			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				Api.Rows.ApiRows.Delete(new InstallmentPlan { InstallmentPlanNum=installmentPlanNum });
 				return;
 			}
 			string command= "DELETE FROM installmentplan WHERE InstallmentPlanNum = "+POut.Long(installmentPlanNum);

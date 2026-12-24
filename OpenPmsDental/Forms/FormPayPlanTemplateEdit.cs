@@ -204,12 +204,15 @@ namespace OpenPmsDental {
 			_payPlanTemplate.DynamicPayPlanTPOption=GetSelectedTreatmentPlannedOption();
 			_payPlanTemplate.IsHidden=checkHidden.Checked;
 			_payPlanTemplate.SheetDefNum=GetSelectedSheetDefNum();
-			if(_payPlanTemplate.IsNew) {
-				PayPlanTemplates.Insert(_payPlanTemplate);
-				DialogResult=DialogResult.OK;
+			if(!LedgerL.TrySave(this,() => {
+				if(_payPlanTemplate.IsNew) {
+					PayPlanTemplates.Insert(_payPlanTemplate);
+					return;
+				}
+				PayPlanTemplates.Update(_payPlanTemplate);
+			})) {
 				return;
 			}
-			PayPlanTemplates.Update(_payPlanTemplate);
 			DialogResult=DialogResult.OK;
 		}
 

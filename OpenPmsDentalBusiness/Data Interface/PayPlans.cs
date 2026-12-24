@@ -301,6 +301,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<double>(MethodBase.GetCurrentMethod(),payPlan);
 			}
+			if(payPlan.PayPlanNum==0) {//not stored yet (MA-ROUTE-LEDGER); 0 is every split without a plan
+				return 0;
+			}
 			string command;
 			if(payPlan.PlanNum==0) {//Patient payment plan
 				command="SELECT SUM(paysplit.SplitAmt) FROM paysplit "
@@ -518,6 +521,7 @@ namespace OpenPmsDentalBusiness{
 				payPlan.PayPlanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),payPlan);
 				return payPlan.PayPlanNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlans.Insert");//a plan is made by its window's save: PayPlanSaves
 			return Crud.PayPlanCrud.Insert(payPlan);
 		}
 
@@ -529,6 +533,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayPlans);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlans.InsertMany");
 			Crud.PayPlanCrud.InsertMany(listPayPlans);
 		}
 
@@ -547,6 +552,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayPlans,auditTrigger);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlans.UpdateTreatmentCompletedAmt");//with the procedure, by the procedures area
 			foreach(PayPlan payPlanCur in listPayPlans) {
 				if(payPlanCur.IsDynamic) {
 					//B-PAY: callers find plans through their charges (PayPlanCharges.GetFromProc), which also matches a dynamic plan's debits. 24.3 wrote 0
@@ -576,6 +582,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPayPlans,auditTrigger);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlans.UpdateTreatmentCompletedAmtsDynamicPaymentPlan");//with the procedure, by the procedures area
 			List<PayPlan> listPayPlansUnique=listPayPlans.FindAll(x=>x.IsDynamic).DistinctBy(x=>x.PayPlanNum).ToList();
 			List<PayPlanLink> listPayPlanLinks=PayPlanLinks.GetForPayPlans(listPayPlans.Select(x=>x.PayPlanNum).ToList());
 			foreach(PayPlan payPlanCur in listPayPlansUnique) {
@@ -596,6 +603,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlan);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("PayPlans.Update");
 			Crud.PayPlanCrud.Update(payPlan);
 		}
 		#endregion
@@ -605,6 +613,12 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(PayPlan plan){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),plan);
+				return;
+			}
+			if(Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with its charges, links, claim procedures, saved cards and log line. One that was never stored has nothing
+				if(plan.PayPlanNum!=0) {
+					Api.Ledger.PayPlanSaves.Delete(plan,plan);
+				}
 				return;
 			}
 			string command;
@@ -750,6 +764,9 @@ namespace OpenPmsDentalBusiness{
 		public static long AutoClose(bool canIncludeOldPaymentPlans=false,bool canIncludeInsPaymentPlans=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),canIncludeOldPaymentPlans,canIncludeInsPaymentPlans);
+			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Ledger.PayPlanSaves.ClosePaid(canIncludeOldPaymentPlans,canIncludeInsPaymentPlans);
 			}
 			string command="";
 			DataTable table;

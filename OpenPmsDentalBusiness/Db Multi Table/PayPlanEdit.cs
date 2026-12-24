@@ -2226,6 +2226,9 @@ namespace OpenPmsDentalBusiness {
 		///Returns the list of production that was removed. The list of entries to remove MUST come from dynamicPaymentPlanModuleData since they are compaired via reference for removal.</summary>
 		public static DynamicPaymentPlanModuleData RemoveProductionFromDynamicPaymentPlan(List<PayPlanProductionEntry> listPayPlanProductionEntriesToRemove,DynamicPaymentPlanModuleData dynamicPaymentPlanModuleData) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.Ledger.LedgerCalls.IsOn()) {
+				return RemoveProductionRouted(listPayPlanProductionEntriesToRemove,dynamicPaymentPlanModuleData);
+			}
 			//The return value needs to be items from listPayPlanProductionEntriesToRemove.
 			List<PayPlanLinkType> listPayPlanLinkTypes=listPayPlanProductionEntriesToRemove.Select(x => x.LinkType).Distinct().ToList();
 			List<PayPlanCharge> listPayPlanChargesForEntry = new List<PayPlanCharge>();
@@ -2263,6 +2266,26 @@ namespace OpenPmsDentalBusiness {
 				dynamicPaymentPlanModuleData.ListPayPlanLinks.Remove(listPayPlanProductionEntriesToRemove[i].LinkedCredit);
 				dynamicPaymentPlanModuleData.ListPayPlanProductionEntries.Remove(listPayPlanProductionEntriesToRemove[i]);
 				dynamicPaymentPlanModuleData.ListPayPlanChargesDb=PayPlanCharges.GetForPayPlan(dynamicPaymentPlanModuleData.PayPlan.PayPlanNum).OrderBy(x => x.ChargeDate).ToList();
+			}
+			return dynamicPaymentPlanModuleData;
+		}
+
+		///<summary>MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.17): what is stored goes through removePayPlanProduction, and what this window has only added is taken off its lists. Throws
+		///ApiException: nothing was taken off then, or the same Remove finishes it.</summary>
+		private static DynamicPaymentPlanModuleData RemoveProductionRouted(List<PayPlanProductionEntry> listPayPlanProductionEntriesToRemove,DynamicPaymentPlanModuleData dynamicPaymentPlanModuleData) {
+			List<long> listPayPlanLinkNums=listPayPlanProductionEntriesToRemove.Select(x => x.LinkedCredit.PayPlanLinkNum).Where(x => x!=0).ToList();
+			HashSet<long> hashSetNotRemoved=new HashSet<long>();
+			if(listPayPlanLinkNums.Count>0) {
+				(HashSet<long> hashSet,Api.Ledger.PayPlanStored payPlanStored)=Api.Ledger.PayPlanSaves.RemoveProduction(dynamicPaymentPlanModuleData.PayPlan,listPayPlanLinkNums);
+				hashSetNotRemoved=hashSet;
+				dynamicPaymentPlanModuleData.ListPayPlanChargesDb=payPlanStored.ListCharges.OrderBy(x => x.ChargeDate).ToList();
+			}
+			for(int i=0;i<listPayPlanProductionEntriesToRemove.Count;i++) {
+				if(hashSetNotRemoved.Contains(listPayPlanProductionEntriesToRemove[i].LinkedCredit.PayPlanLinkNum)) {
+					continue;
+				}
+				dynamicPaymentPlanModuleData.ListPayPlanLinks.Remove(listPayPlanProductionEntriesToRemove[i].LinkedCredit);
+				dynamicPaymentPlanModuleData.ListPayPlanProductionEntries.Remove(listPayPlanProductionEntriesToRemove[i]);
 			}
 			return dynamicPaymentPlanModuleData;
 		}

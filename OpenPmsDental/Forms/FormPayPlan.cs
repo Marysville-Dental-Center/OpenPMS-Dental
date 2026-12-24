@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System.Linq;
 using CodeBase;
 using System.Text;
@@ -106,6 +107,7 @@ namespace OpenPmsDental{
 			}
 			else {
 				_listPayPlanCharges=PayPlanCharges.GetForPayPlan(_payPlan.PayPlanNum);
+				_listPayPlanChargesStored=_listPayPlanCharges.Select(x => x.Copy()).ToList();
 				_downPaymentChargesLogged=PayPlanAudits.SumDownPaymentCharges(_listPayPlanCharges);
 				if(_payPlan.DateInterestStart.Year>=1880) {
 					textDateInterestStart.Text=_payPlan.DateInterestStart.ToShortDateString();
@@ -680,6 +682,7 @@ namespace OpenPmsDental{
 			}
 			textAmount.Text=_totPrinc.ToStringNetFx("f");//give the total amount back it's original value w/o adjustments.
 			_listPayPlanCharges.RemoveAll(x => x.ChargeType==PayPlanChargeType.Debit); 
+			_isNewSchedule=true;
 			textDateFirstPay.ReadOnly=false;
 			textInterestDelay.ReadOnly=false;
 			textDateInterestStart.ReadOnly=false;
@@ -693,11 +696,16 @@ namespace OpenPmsDental{
 			if(HasErrors(allowNoCharges:true)) {
 				return;
 			}
-			SaveData();
+			if(!SaveData()) {
+				return;
+			}
 			Sheet sheet=null;
 			sheet=PayPlanToSheet(_payPlan);
 			_payPlan.IsNew=IsNew;
-			string keyData=PayPlans.GetKeyDataForSignature(_payPlan);
+			string keyData="";
+			if(!LedgerL.TrySave(this,() => keyData=LedgerCalls.IsOn() ? PayPlanSaves.ReadKeyData(_payPlan.PayPlanNum) : PayPlans.GetKeyDataForSignature(_payPlan))) {
+				return;
+			}
 			SheetParameter.SetParameter(sheet,"keyData",keyData);
 			SheetUtil.CalculateHeights(sheet);
 			using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit();
@@ -725,7 +733,9 @@ namespace OpenPmsDental{
 			if(HasErrors(allowNoCharges:true)) {
 				return;
 			}
-			SaveData(true);
+			if(!SaveData(true)) {
+				return;
+			}
 			if(PrefC.GetBool(PrefName.PayPlansUseSheets)) {
 				Sheet sheet=null;
 				sheet=PayPlanToSheet(_payPlan);
@@ -880,6 +890,9 @@ namespace OpenPmsDental{
 			if (!MsgBox.Show(MsgBoxButtons.YesNo,prompt)) {
 				return false;
 			}
+			if(LedgerCalls.IsOn()) {
+				return true;//MA-ROUTE-LEDGER: the API works out the closing charge
+			}
 			PayPlanCharge payPlanChargeCloseout=PayPlanEdit.CalculatePatPayPlanCloseoutCharge(_listPayPlanCharges,listCreditedProcedures,_payPlan,DateTime.Today);
 			_listPayPlanCharges.RemoveAll(x => x.ChargeDate > DateTime.Today.Date); //also removes TP Procs
 			_listPayPlanCharges.Add(payPlanChargeCloseout);
@@ -890,6 +903,9 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Closing out an insurance payment plan will change the Tx Completed Amt to match the amount insurance actually paid.  Do you want to continue?")) {
 				return false;
 			}
+			if(LedgerCalls.IsOn()) {
+				return true;//MA-ROUTE-LEDGER: the API works out the amount
+			}
 			double insPaidTotal=0;
 			for(int i=0;i < _tableClaimProcsBundled.Rows.Count;i++) {
 				insPaidTotal+=PIn.Double(_tableClaimProcsBundled.Rows[i]["InsPayAmt"].ToString());
@@ -899,6 +915,12 @@ namespace OpenPmsDental{
 		}
 
 		private void ClosePayPlan(PayPlan payPlan) {
+			if(LedgerCalls.IsOn()) {
+				if(SaveData(isClosing:true)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			butClosePlan.Enabled=false;
 			payPlan.IsClosed=true;
 			FillCharges();
@@ -954,6 +976,7 @@ namespace OpenPmsDental{
 		///<summary>Creates the amortization schedule. Uses the textfield term values and not the ones stored in the database.</summary>
 		private void CreateOrRecalculateScheduleCharges(bool isRecalculate) {
 			PayPlanTerms payPlanTerms=GetTermsFromUI();
+			_isNewSchedule=true;//MA-ROUTE-LEDGER
 			if(isRecalculate) {
 				PayPlanEdit.PayPlanRecalculationData payPlanRecalculationData=PayPlanEdit.PayPlanRecalculationData.CreateRecalculationData(payPlanTerms,_payPlan,_family
 					,comboProv.GetSelectedProvNum(),comboClinic.ClinicNumSelected,_listPayPlanCharges,_listPaySplits,_formPayPlanRecalculate.IsPrepay,
@@ -1201,11 +1224,13 @@ namespace OpenPmsDental{
 					return false;
 				}
 			}
+			_listAnswered.Clear();
 			//insurance payment plans use the CompletedAmt text box, regular payment plans use totalTxAmt text box for validation.
 			if(IsInsPayPlan && PIn.Double(textCompletedAmt.Text)!=PIn.Double(textAmount.Text)) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Tx Completed Amt and Total Amount do not match, continue?")) {
 					return false;
 				}
+				_listAnswered.Add(PayPlanSaves.CodeAmountsDiffer);
 			}
 			else if(!IsInsPayPlan && PIn.Double(textTotalTxAmt.Text)!=PIn.Double(textAmount.Text) 
 				&& PrefC.GetInt(PrefName.PayPlansVersion)!=(int)PayPlanVersions.NoCharges) //Credits do not matter in ppv4
@@ -1213,14 +1238,17 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Total Tx Amt and Total Amount do not match, continue?")) {
 					return false;
 				}
+				_listAnswered.Add(PayPlanSaves.CodeAmountsDiffer);
 			}
-			SaveData();
+			if(!SaveData()) {
+				return false;
+			}
 			Plugins.HookAddCode(this,"FormPaymentPlan.butOK_Click_end",_patient,_payPlan,IsNew);
 			return true;
 		}
 
 		///<summary></summary>
-		private void SaveData(bool isPrinting=false) {
+		private bool SaveData(bool isPrinting=false,bool isClosing=false) {
 			if(textAPR.Text=="") {
 				textAPR.Text="0";
 			}
@@ -1255,10 +1283,13 @@ namespace OpenPmsDental{
 				//addCharge.ClinicNum=0; //handled below
 				_listPayPlanCharges.Add(payPlanChargeAdd);
 			}
+			if(LedgerCalls.IsOn()) {
+				return SaveRouted(isClosing);
+			}
 			if(PayPlans.GetOne(_payPlan.PayPlanNum)==null) {
 				//The payment plan no longer exists in the database. 
 				MsgBox.Show(this,"This payment plan has been deleted by another user.");
-				return;
+				return true;//as before: the window goes on
 			}
 			if(_listAdjustments.Count>0) {
 				for(int i=0;i<_listAdjustments.Count;i++) {
@@ -1291,6 +1322,7 @@ namespace OpenPmsDental{
 			PayPlanCharges.Sync(_listPayPlanCharges,_payPlan.PayPlanNum);
 			_listLogs.ForEach(x => PayPlanChargeLog.MakeEntry(x.payPlanCharge,x.logText));
 			_listLogs.Clear();//In case we save multiple times.
+			return true;
 		}
 
 		private void butDelete_Click(object sender,System.EventArgs e) {
@@ -1298,6 +1330,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete payment plan? All debits and credits will also be deleted, and all recurring charges associated to the payment plan will stop and their settings will be cleared.")) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {
+				if(LedgerL.TrySave(this,() => PayPlanSaves.Delete(_payPlan,_payPlanOld))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			//later improvement if needed: possibly prevent deletion of some charges like older ones.
@@ -1324,9 +1362,13 @@ namespace OpenPmsDental{
 
 		private void FormPayPlan_Closing(object sender,System.ComponentModel.CancelEventArgs e) {
 			signatureBoxWrapper?.SetTabletState(0);
+			if(LedgerCalls.IsOn() && DialogResult!=DialogResult.OK && !CloseRouted()) {
+				e.Cancel=true;
+				return;
+			}
 			_formPayPlanRecalculate.Dispose();
 			_formPayPlanOptions.Dispose();
-			if(DialogResult==DialogResult.OK) {
+			if(DialogResult==DialogResult.OK || LedgerCalls.IsOn()) {
 				return;
 			}
 			if(!IsNew){

@@ -1226,7 +1226,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			//FormPayPlanChargeEdit sets PayPlanChargeCur to null when the user clicks the delete button on the form.
-			if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
+			if(LedgerCalls.IsOn()) {
+				LedgerL.TrySavePayPlanCharge(this,payPlanCharge,payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);
+			}
+			else if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 				PayPlanCharges.Delete(payPlanCharge);
 				PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld));
 			}
@@ -1251,7 +1254,10 @@ namespace OpenPmsDental {
 				listSelectedPayPlanChargeNums.Add(payPlanChargeNum);
 			}
 			List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetMany(listSelectedPayPlanChargeNums);
-			List<PayPlanCharge> listPayPlanChargesNotDeleted=PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges);
+			List<PayPlanCharge> listPayPlanChargesNotDeleted=null;
+			if(!LedgerL.TrySave(this,() => listPayPlanChargesNotDeleted=PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges))) {
+				return;
+			}
 			if(listPayPlanChargesNotDeleted.Count > 0) {
 				string msgString="Cannot delete";
 				if(listPayPlanChargesNotDeleted.Exists(x=>x.Note.ToLower().Contains("down payment"))) {
@@ -4948,18 +4954,30 @@ namespace OpenPmsDental {
 			if(payPlanMode.HasFlag(PayPlanModes.Dynamic)) {
 				payPlan.IsDynamic=true;
 				payPlan.ChargeFrequency=PayPlanFrequency.Monthly;
-				payPlan.PayPlanNum=PayPlans.Insert(payPlan);
+				if(!LedgerCalls.IsOn()) {//through the OpenPMS API there is no plan before it is saved (MA-ROUTE-LEDGER)
+					payPlan.PayPlanNum=PayPlans.Insert(payPlan);
+				}
 				using FormPayPlanDynamic formPayPlanDynamic=new FormPayPlanDynamic(payPlan);
+				formPayPlanDynamic.IsSuspendConfirmed=isTsiPayplan;
 				formPayPlanDynamic.ShowDialog();
+				if(LedgerCalls.IsOn()) {
+					payPlan.PayPlanNum=formPayPlanDynamic.PayPlanNumSaved;
+				}
 				patNumGoto=formPayPlanDynamic.PatNumGoto;
 			}
 			else {
-				payPlan.PayPlanNum=PayPlans.Insert(payPlan);
+				if(!LedgerCalls.IsOn()) {
+					payPlan.PayPlanNum=PayPlans.Insert(payPlan);
+				}
 				using FormPayPlan formPayPlan=new FormPayPlan(payPlan);
 				formPayPlan.TotalAmt=_patient.EstBalance;
 				formPayPlan.IsNew=true;
 				formPayPlan.IsInsPayPlan=true;
+				formPayPlan.IsSuspendConfirmed=isTsiPayplan;
 				formPayPlan.ShowDialog();
+				if(LedgerCalls.IsOn()) {
+					payPlan.PayPlanNum=formPayPlan.PayPlanNumSaved;
+				}
 				patNumGoto=formPayPlan.PatNumGoto;
 			}
 			if(patNumGoto!=0) {

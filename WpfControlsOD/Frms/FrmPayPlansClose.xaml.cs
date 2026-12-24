@@ -8,6 +8,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -26,7 +28,14 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			long plansClosed=PayPlans.AutoClose(checkOldPaymentPlans.Checked==true,checkInsPaymentPlans.Checked==true);
+			long plansClosed;
+			try {
+				plansClosed=PayPlans.AutoClose(checkOldPaymentPlans.Checked==true,checkInsPaymentPlans.Checked==true);
+			}
+			catch(ApiException ex) {//the window stays open; pressed again, it closes the others
+				MsgBox.Show(LedgerCalls.GetUserText(ex));
+				return;
+			}
 			string msgText;
 			if(plansClosed>0) {
 				msgText=Lans.g(this,"Success.")+"  "+plansClosed+" "+Lans.g(this,"plan(s) closed.");

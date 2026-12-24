@@ -1,0 +1,379 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.15 to 4.20): payment plans through the OpenPMS API: the saves of both plan windows, closing, deleting, a dynamic plan's production and charges,
+// the overcharged plans, Close Payment Plans, and the signature. There is no plan before it is saved. A dynamic plan's charges are the API's own work: the program sends none. The API writes the
+// plan, its charges and links, the adjustments and transfers that go with it and the security log, and works out the aging.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	using Adjustment=OpenPmsDentalBusiness.Adjustment;
+	using PayPlan=OpenPmsDentalBusiness.PayPlan;
+	using PayPlanCharge=OpenPmsDentalBusiness.PayPlanCharge;
+	using PayPlanLink=OpenPmsDentalBusiness.PayPlanLink;
+
+	///<summary>A plan with its charges and links as they are stored.</summary>
+	public sealed class PayPlanStored {
+		public PayPlan PayPlanCur { get; }
+		public List<PayPlanCharge> ListCharges { get; }
+		public List<PayPlanLink> ListLinks { get; }
+
+		public PayPlanStored(PayPlan payPlan,List<PayPlanCharge> listCharges,List<PayPlanLink> listLinks) {
+			PayPlanCur=payPlan;
+			ListCharges=listCharges;
+			ListLinks=listLinks;
+		}
+	}
+
+	///<summary>What one of the two plan windows saves.</summary>
+	public sealed class PayPlanToSave {
+		public PayPlan PayPlanCur { get; }
+		///<summary>The plan as the window read it; null for a new one.</summary>
+		public PayPlan? PayPlanOld { get; }
+		///<summary>The older window: every charge the plan has after the save, and those it had when the window read it.</summary>
+		public List<PayPlanCharge> ListCharges { get; set; }=new List<PayPlanCharge>();
+		public List<PayPlanCharge> ListChargesOld { get; set; }=new List<PayPlanCharge>();
+		public long ProvNum { get; set; }
+		public long ClinicNum { get; set; }
+		///<summary>The older window: the amounts of the new adjustments that go to the account.</summary>
+		public List<Adjustment> ListAdjustments { get; set; }=new List<Adjustment>();
+		///<summary>The schedule was made anew, recalculated or cleared, so charges with payments may be left out.</summary>
+		public bool IsNewSchedule { get; set; }
+		///<summary>The dynamic window: all production on the plan.</summary>
+		public List<PayPlanLink> ListLinks { get; set; }=new List<PayPlanLink>();
+		///<summary>The dynamic window's Locked box.</summary>
+		public bool IsLocked { get; set; }
+		///<summary>Close Plan: closes it in the same save.</summary>
+		public bool IsClosing { get; set; }
+		public List<string> ListAnswered { get; }=new List<string>();
+
+		public PayPlanToSave(PayPlan payPlan,PayPlan? payPlanOld) {
+			PayPlanCur=payPlan;
+			PayPlanOld=payPlanOld;
+		}
+	}
+
+	public static class PayPlanSaves {
+		///<summary>What a refusal calls what someone else changed.</summary>
+		public const string What="payment plan";
+		//The questions the program's windows ask before they save.
+		public const string CodeAmountsDiffer="amounts_differ";
+		public const string CodeCollectionsSuspended="collections_suspended";
+
+		#region Save
+		///<summary>The window for insurance payment plans and older patient plans.</summary>
+		public static PayPlanStored SaveStatic(PayPlanToSave payPlanToSave,Func<ApiQuestion,string?>? funcAsk) {
+			PayPlan payPlan=payPlanToSave.PayPlanCur;
+			bool isInsurance=payPlan.PlanNum!=0;
+			JsonObject body=ToTerms(payPlanToSave);
+			body["Guarantor"]=payPlan.Guarantor;
+			body["PlanNum"]=payPlan.PlanNum;
+			body["InsSubNum"]=payPlan.InsSubNum;
+			body["ProvNum"]=payPlanToSave.ProvNum;
+			body["ClinicNum"]=payPlanToSave.ClinicNum;
+			body["PaySchedule"]=payPlan.PaySchedule.ToString();
+			body["NumberOfPayments"]=payPlan.NumberOfPayments;
+			body["PayAmt"]=PaymentSaves.ToMoney(payPlan.PayAmt);
+			if(isInsurance) {
+				body["CompletedAmt"]=PaymentSaves.ToMoney(payPlan.CompletedAmt);
+			}
+			body["Charges"]=new JsonArray(payPlanToSave.ListCharges.Where(x => !isInsurance || x.ChargeType==PayPlanChargeType.Debit).Select(x => (JsonNode?)ToCharge(x)).ToArray());
+			if(payPlanToSave.ListAdjustments.Count>0) {
+				body["Adjustments"]=new JsonArray(payPlanToSave.ListAdjustments.Select(x => (JsonNode?)new JsonObject { ["AdjAmt"]=PaymentSaves.ToMoney(x.AdjAmt) }).ToArray());
+			}
+			if(payPlanToSave.IsNewSchedule) {
+				body["IsNewSchedule"]=true;
+			}
+			return Save(ApiOperations.SaveStaticPayPlan,payPlanToSave,body,funcAsk,payPlanStored => {
+				//The window sends every charge: one that somebody else added would be deleted, one they changed changed back.
+				HashSet<string> hashSetCharges=new HashSet<string>(payPlanToSave.ListChargesOld.Select(ToText),StringComparer.Ordinal);
+				return hashSetCharges.SetEquals(payPlanStored.ListCharges.Select(ToText))
+					&& (!isInsurance || CodeBase.CompareDouble.IsEqual(payPlanStored.PayPlanCur.CompletedAmt,payPlanToSave.PayPlanOld!.CompletedAmt));
+			});
+		}
+
+		///<summary>The dynamic plan's window.</summary>
+		public static PayPlanStored SaveDynamic(PayPlanToSave payPlanToSave,Func<ApiQuestion,string?>? funcAsk) {
+			PayPlan payPlan=payPlanToSave.PayPlanCur;
+			JsonObject body=ToTerms(payPlanToSave);
+			if(payPlan.Guarantor!=0) {
+				body["Guarantor"]=payPlan.Guarantor;
+			}
+			body["DatePayPlanStart"]=PaymentSaves.ToDate(payPlan.DatePayPlanStart);
+			body["ChargeFrequency"]=payPlan.ChargeFrequency.ToString();
+			body["PayAmt"]=PaymentSaves.ToMoney(payPlan.PayAmt);
+			body["DynamicPayPlanTPOption"]=payPlan.DynamicPayPlanTPOption.ToString();
+			body["IsLocked"]=payPlanToSave.IsLocked;
+			body["Links"]=new JsonArray(payPlanToSave.ListLinks.Select(x => (JsonNode?)ToLink(x)).ToArray());
+			return Save(ApiOperations.SaveDynamicPayPlan,payPlanToSave,body,funcAsk,payPlanStored => {
+				//The window takes production off only by RemoveProduction: a stored link it does not have was added by somebody else, and would be deleted.
+				HashSet<long> hashSetLinks=new HashSet<long>(payPlanToSave.ListLinks.Select(x => x.PayPlanLinkNum));
+				return payPlanStored.ListLinks.All(x => hashSetLinks.Contains(x.PayPlanLinkNum));
+			});
+		}
+
+		private static JsonObject ToTerms(PayPlanToSave payPlanToSave) {
+			PayPlan payPlan=payPlanToSave.PayPlanCur;
+			JsonObject body=new JsonObject();
+			if(payPlanToSave.PayPlanOld!=null) {
+				body["PayPlanNum"]=payPlanToSave.PayPlanOld.PayPlanNum;
+			}
+			body["PatNum"]=payPlan.PatNum;
+			body["PayPlanDate"]=PaymentSaves.ToDate(payPlan.PayPlanDate);
+			body["APR"]=(decimal)payPlan.APR;
+			body["DownPayment"]=PaymentSaves.ToMoney(payPlan.DownPayment);
+			body["DateInterestStart"]=payPlan.DateInterestStart.Year<1880 ? null : PaymentSaves.ToDate(payPlan.DateInterestStart);
+			body["Note"]=payPlan.Note??"";
+			body["PlanCategory"]=payPlan.PlanCategory;
+			body["SheetDefNum"]=payPlan.SheetDefNum;
+			if(payPlanToSave.IsClosing) {
+				body["Close"]=true;
+			}
+			else if(payPlanToSave.PayPlanOld!=null && payPlanToSave.PayPlanOld.IsClosed && !payPlan.IsClosed) {
+				body["IsClosed"]=false;
+			}
+			foreach(string code in payPlanToSave.ListAnswered) {
+				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
+			}
+			return body;
+		}
+
+		///<summary>funcIsUnchanged: whether the stored charges or links are the ones the window read.</summary>
+		private static PayPlanStored Save(ApiOperation apiOperation,PayPlanToSave payPlanToSave,JsonObject body,Func<ApiQuestion,string?>? funcAsk,Func<PayPlanStored,bool> funcIsUnchanged) {
+			PayPlan? payPlanOld=payPlanToSave.PayPlanOld;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payPlanToSave.PayPlanCur,apiOperation,body,funcAsk,null,
+				payPlanOld==null ? (Func<string>?)null : () => {
+					(PayPlanStored payPlanStored,string eTag)=Read(payPlanOld.PayPlanNum);
+					if(LedgerCalls.GetChanged(payPlanStored.PayPlanCur,payPlanOld).Count>0 || !funcIsUnchanged(payPlanStored)) {
+						throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
+					}
+					return eTag;
+				},isCreating:payPlanOld==null,what:What).Value!;
+			PayPlanStored payPlanStoredNow=ToStored(jsonObject,apiOperation);
+			LedgerCalls.TakeStored(payPlanToSave.PayPlanCur,payPlanStoredNow.PayPlanCur);
+			payPlanToSave.PayPlanCur.IsNew=false;
+			return payPlanStoredNow;
+		}
+
+		private static JsonObject ToCharge(PayPlanCharge payPlanCharge) {
+			JsonObject jsonObject=new JsonObject();
+			if(payPlanCharge.PayPlanChargeNum!=0) {
+				jsonObject["PayPlanChargeNum"]=payPlanCharge.PayPlanChargeNum;
+			}
+			jsonObject["ChargeType"]=payPlanCharge.ChargeType.ToString();
+			jsonObject["ChargeDate"]=IsUndated(payPlanCharge) ? null : PaymentSaves.ToDate(payPlanCharge.ChargeDate);
+			jsonObject["Principal"]=PaymentSaves.ToMoney(payPlanCharge.Principal);
+			jsonObject["Interest"]=PaymentSaves.ToMoney(payPlanCharge.Interest);
+			if(payPlanCharge.IsDownPayment) {
+				jsonObject["IsDownPayment"]=true;//its note says so, in the API's words
+			}
+			else {
+				jsonObject["Note"]=payPlanCharge.Note??"";
+			}
+			jsonObject["ProcNum"]=PaymentSaves.ToKey(payPlanCharge.ProcNum);
+			return jsonObject;
+		}
+
+		///<summary>The credit of a procedure that is not completed: the program dates it at the end of time.</summary>
+		private static bool IsUndated(PayPlanCharge payPlanCharge) {
+			return payPlanCharge.ChargeDate.Date==DateTime.MaxValue.Date || payPlanCharge.ChargeDate.Year<1880;
+		}
+
+		///<summary>A charge as a save sends it, to compare two.</summary>
+		private static string ToText(PayPlanCharge payPlanCharge) {
+			return ToCharge(payPlanCharge).ToJsonString();
+		}
+
+		private static JsonObject ToLink(PayPlanLink payPlanLink) {
+			JsonObject jsonObject=new JsonObject();
+			if(payPlanLink.PayPlanLinkNum!=0) {
+				jsonObject["PayPlanLinkNum"]=payPlanLink.PayPlanLinkNum;
+			}
+			jsonObject["LinkType"]=payPlanLink.LinkType.ToString();
+			jsonObject["FKey"]=payPlanLink.FKey;
+			jsonObject["AmountOverride"]=PaymentSaves.ToMoney(payPlanLink.AmountOverride);
+			return jsonObject;
+		}
+
+		private static PayPlanStored ToStored(JsonObject jsonObject,ApiOperation apiOperation) {
+			List<PayPlanCharge> listCharges=LedgerCalls.ToRows<PayPlanCharge>(jsonObject["Charges"],apiOperation);
+			foreach(PayPlanCharge payPlanCharge in listCharges.Where(x => x.ChargeType==PayPlanChargeType.Credit && IsUndated(x))) {
+				payPlanCharge.ChargeDate=DateTime.MaxValue.Date;
+			}
+			return new PayPlanStored(LedgerCalls.ToRow<PayPlan>(jsonObject["PayPlan"],apiOperation),listCharges,LedgerCalls.ToRows<PayPlanLink>(jsonObject["Links"],apiOperation));
+		}
+
+		///<summary>The plan with its charges and links as they are stored now, with the ETag that every save of the plan takes.</summary>
+		public static (PayPlanStored payPlanStored,string eTag) Read(long payPlanNum) {
+			ApiOperation apiOperation=ApiOperations.GetPayPlanWhole;
+			ApiResponse<JsonObject> apiResponse=LedgerCalls.Read<JsonObject>(apiOperation,LedgerCalls.Path("PayPlanNum",payPlanNum));
+			if(apiResponse.ETag=="") {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"its ETag");
+			}
+			return (ToStored(apiResponse.Value!,apiOperation),apiResponse.ETag);
+		}
+		#endregion Save
+
+		///<summary>Delete of both plan windows. isCanceled: a new plan that was stored to be printed or signed, and whose window is then closed without saving: its adjustments go with it.</summary>
+		public static void Delete(PayPlan payPlan,PayPlan payPlanOld,bool isCanceled=false) {
+			ApiOperation apiOperation=ApiOperations.DeletePayPlan;
+			LedgerCalls.Delete(payPlan,apiOperation,LedgerCalls.Path("PayPlanNum",payPlanOld.PayPlanNum),() => {
+				(PayPlanStored payPlanStored,string eTag)=Read(payPlanOld.PayPlanNum);
+				if(LedgerCalls.GetChanged(payPlanStored.PayPlanCur,payPlanOld).Count>0) {
+					throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
+				}
+				return eTag;
+			},What,isCanceled ? ("Canceled","true") : ((string,string)?)null);
+		}
+
+		#region Production and charges of a dynamic plan
+		///<summary>Takes stored production off the plan. Returns the links that stay because something is paid on them, and the plan's charges and links as they are now.</summary>
+		public static (HashSet<long> hashSetNotRemoved,PayPlanStored payPlanStored) RemoveProduction(PayPlan payPlan,List<long> listPayPlanLinkNums) {
+			ApiOperation apiOperation=ApiOperations.RemovePayPlanProduction;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payPlan,apiOperation,new JsonObject { ["PayPlanLinkNums"]=ToArray(listPayPlanLinkNums) },null,
+				LedgerCalls.Path("PayPlanNum",payPlan.PayPlanNum),() => Read(payPlan.PayPlanNum).eTag,what:What).Value!;
+			return (ToKeys(jsonObject["NotRemoved"]),ToStored(jsonObject,apiOperation));
+		}
+
+		private static JsonArray ToArray(IEnumerable<long> enumerableKeys) {
+			return new JsonArray(enumerableKeys.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+		}
+
+		private static HashSet<long> ToKeys(JsonNode? jsonNode) {
+			return new HashSet<long>((jsonNode as JsonArray??new JsonArray()).Select(x => x!.GetValue<long>()));
+		}
+
+		///<summary>Deletes charges. Returns the ones that stay: with a payment, or the down payment's.</summary>
+		public static List<PayPlanCharge> DeleteCharges(List<PayPlanCharge> listPayPlanCharges) {
+			PayPlanChargesDeleted payPlanChargesDeleted=LedgerCalls.Save<PayPlanChargesDeleted>(listPayPlanCharges,ApiOperations.DeletePayPlanCharges,
+				new JsonObject { ["PayPlanChargeNums"]=ToArray(listPayPlanCharges.Select(x => x.PayPlanChargeNum)) },what:"charge").Value!;
+			HashSet<long> hashSetNotDeleted=new HashSet<long>(payPlanChargesDeleted.NotDeleted.Select(x => x.PayPlanChargeNum));
+			return listPayPlanCharges.FindAll(x => hashSetNotDeleted.Contains(x.PayPlanChargeNum));
+		}
+
+		///<summary>Edit Payment Plan Charge's Save: what differs from the charge as the window read it.</summary>
+		public static void UpdateCharge(PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeOld) {
+			List<ApiRowField> listChanged=LedgerCalls.GetChanged(payPlanCharge,payPlanChargeOld);
+			if(listChanged.Count==0) {
+				return;//the program writes the same row again, without a log line
+			}
+			ApiOperation apiOperation=ApiOperations.UpdatePayPlanCharge;
+			Dictionary<string,long> pathValues=LedgerCalls.Path("PayPlanChargeNum",payPlanChargeOld.PayPlanChargeNum);
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payPlanCharge,apiOperation,LedgerCalls.ToBody(payPlanCharge,listChanged),null,pathValues,
+				() => LedgerCalls.CheckUnchanged(apiOperation,ApiOperations.GetPayPlanCharge,pathValues,payPlanCharge,payPlanChargeOld,"charge"),what:"charge").Value!;
+			LedgerCalls.TakeStored(payPlanCharge,LedgerCalls.ToRow<PayPlanCharge>(jsonObject,apiOperation));
+		}
+
+		///<summary>Add Charge: the plan's next charge, posted now. payPlanCharge: as staff left it; payPlanChargeNext: as it was projected. listChargesShown: the plan's charges when it was projected: when
+		///there are others by now, the next one is another.</summary>
+		public static void IssueNext(PayPlan payPlan,PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeNext,List<PayPlanCharge> listChargesShown) {
+			ApiOperation apiOperation=ApiOperations.IssueNextPayPlanCharge;
+			string[] arrayTaken=new[] { nameof(PayPlanCharge.Principal),nameof(PayPlanCharge.Interest),nameof(PayPlanCharge.Note),nameof(PayPlanCharge.ProvNum),nameof(PayPlanCharge.ClinicNum) };
+			JsonObject body=LedgerCalls.ToBody(payPlanCharge,LedgerCalls.GetChanged(payPlanCharge,payPlanChargeNext).Where(x => arrayTaken.Contains(x.Column.Name)));
+			body["ChargeDate"]=PaymentSaves.ToDate(payPlanCharge.ChargeDate);
+			foreach(string member in new[] { nameof(PayPlanCharge.ProvNum),nameof(PayPlanCharge.ClinicNum) }) {
+				if(body.ContainsKey(member) && body[member]==null) {
+					body[member]=0;//none
+				}
+			}
+			LedgerCalls.Save<JsonObject>(payPlanCharge,apiOperation,body,null,LedgerCalls.Path("PayPlanNum",payPlan.PayPlanNum),() => {
+				(PayPlanStored payPlanStored,string eTag)=Read(payPlan.PayPlanNum);
+				if(!new HashSet<long>(payPlanStored.ListCharges.Select(x => x.PayPlanChargeNum)).SetEquals(listChargesShown.Select(x => x.PayPlanChargeNum))) {
+					throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
+				}
+				return eTag;
+			},isCreating:true,what:What);
+		}
+
+		///<summary>Zero Out Charges: every charge of the plan on that date.</summary>
+		public static void ZeroCharges(PayPlan payPlan,DateTime chargeDate) {
+			LedgerCalls.Save<JsonObject>(payPlan,ApiOperations.ZeroPayPlanCharges,new JsonObject { ["PayPlanNum"]=payPlan.PayPlanNum,["ChargeDate"]=PaymentSaves.ToDate(chargeDate) },null,null,
+				() => Read(payPlan.PayPlanNum).eTag,what:What);
+		}
+		#endregion Production and charges of a dynamic plan
+
+		#region Several plans
+		///<summary>The Fix of the Overcharged Payment Plans report: the API works each amount out itself. saved: the window. Returns how many of the items got no offset, because they are no longer
+		///overcharged or are being saved by someone else.</summary>
+		public static int OffsetOvercharged(object saved,List<(long payPlanNum,PayPlanLinkType linkType,long fKey)> listItems) {
+			JsonObject body=new JsonObject { ["Items"]=new JsonArray(listItems.Select(x => (JsonNode?)new JsonObject { ["PayPlanNum"]=x.payPlanNum,["LinkType"]=x.linkType.ToString(),
+				["FKey"]=x.fKey }).ToArray()) };
+			return LedgerCalls.Save<PayPlansOffset>(saved,ApiOperations.OffsetOverchargedPayPlans,body,what:What).Value!.NotOffset.Count;
+		}
+
+		///<summary>Close Payment Plans in Setup. Returns how many it closed. Run again after a failure it closes the others: a closed plan is never closed twice.</summary>
+		public static long ClosePaid(bool isOlderPlans,bool isInsurancePlans) {
+			long countClosed=0;
+			long? payPlanNumAfter=null;
+			do {
+				JsonObject body=new JsonObject { ["OlderPlans"]=isOlderPlans,["InsurancePlans"]=isInsurancePlans };
+				if(payPlanNumAfter!=null) {
+					body["AfterPayPlanNum"]=payPlanNumAfter.Value;
+				}
+				PayPlansClosed payPlansClosed=LedgerCalls.Save<PayPlansClosed>(new object(),ApiOperations.ClosePaidPayPlans,body,what:What).Value!;
+				countClosed+=payPlansClosed.PayPlanNums.Count;
+				if(payPlansClosed.NextAfterPayPlanNum!=null && payPlansClosed.NextAfterPayPlanNum<=(payPlanNumAfter??0)) {
+					throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ClosePaidPayPlans.OperationId,"NextAfterPayPlanNum");//it would never end
+				}
+				payPlanNumAfter=payPlansClosed.NextAfterPayPlanNum;
+			} while(payPlanNumAfter!=null);
+			return countClosed;
+		}
+		#endregion Several plans
+
+		#region Signature
+		///<summary>The 16 characters a signature of the stored plan is made with. Read when the sheet opens, and sent with the signature: the API refuses a signature when they are others by then.
+		///</summary>
+		public static string ReadKeyData(long payPlanNum) {
+			PayPlanSignatureState payPlanSignatureState=LedgerCalls.Read<PayPlanSignatureState>(ApiOperations.GetPayPlanSignature,LedgerCalls.Path("PayPlanNum",payPlanNum)).Value!;
+			return Encoding.ASCII.GetString(Convert.FromBase64String(payPlanSignatureState.KeyText));
+		}
+
+		///<summary>What was drawn in the box of the plan's sheet, or that it was cleared; nothing else of the plan is written. keyData: ReadKeyData's when the sheet was opened. The plan gets the
+		///signature as the box has it.</summary>
+		public static void Sign(PayPlan payPlan,TreatPlanSignBox signBox,string keyData) {
+			JsonObject body=new JsonObject();
+			bool isTopaz=signBox.FuncGetIsTopaz();
+			string signature=signBox.FuncGetSignature(keyData);
+			if(signature=="") {
+				body["Clear"]=true;
+			}
+			else {
+				body["KeyText"]=Convert.ToBase64String(Encoding.ASCII.GetBytes(keyData));
+				(List<List<PointF>>? listStrokes,SizeF sizeBox)=isTopaz ? (null,SizeF.Empty) : signBox.FuncGetStrokes();
+				if(isTopaz) {
+					body["Device"]=new JsonObject { ["Signature"]=signature };
+				}
+				else if(listStrokes==null) {
+					body["Digital"]=true;
+				}
+				else {
+					body["Strokes"]=new JsonArray(listStrokes.Select(x => (JsonNode?)new JsonArray(x.Select(y => (JsonNode?)new JsonArray(ToCoordinate(y.X),ToCoordinate(y.Y))).ToArray())).ToArray());
+					body["BoxWidth"]=(decimal)sizeBox.Width;
+					body["BoxHeight"]=(decimal)sizeBox.Height;
+				}
+			}
+			LedgerCalls.Save<JsonObject>(payPlan,ApiOperations.SignPayPlan,body,null,LedgerCalls.Path("PayPlanNum",payPlan.PayPlanNum),() => {
+				(PayPlanStored payPlanStored,string eTag)=Read(payPlan.PayPlanNum);
+				if(LedgerCalls.GetChanged(payPlanStored.PayPlanCur,payPlan).Count>0) {
+					throw SetupListCalls.MakeChangedElsewhere(ApiOperations.SignPayPlan,What);//what was signed is no longer the plan
+				}
+				return eTag;
+			},what:What);
+			payPlan.Signature=signature;
+			payPlan.SigIsTopaz=signature!="" && isTopaz;
+		}
+
+		///<summary>A point just outside the box, which a pen can reach, is on its edge.</summary>
+		private static JsonNode ToCoordinate(float value) {
+			return JsonValue.Create(Math.Round((decimal)Math.Clamp(value,0f,100000f),1));
+		}
+		#endregion Signature
+	}
+}

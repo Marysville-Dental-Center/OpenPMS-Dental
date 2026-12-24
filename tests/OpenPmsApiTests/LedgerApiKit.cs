@@ -219,6 +219,78 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Payments and deposits
 
+		#region Payment plans
+		///<summary>Production that removePayPlanProduction leaves, because something is paid on it.</summary>
+		public List<long> ListLinkNumsPaid { get; }=new List<long>();
+
+		public void StorePayPlan(B.PayPlan payPlan,List<B.PayPlanCharge> listCharges,List<B.PayPlanLink> listLinks) {
+			Api.Documents[WholeOf("payplans",payPlan.PayPlanNum)]=new JsonObject { ["PayPlan"]=ApiRowValues.ToJson(ApiRowTables.Get<B.PayPlan>(),payPlan),
+				["Charges"]=new JsonArray(listCharges.Select(x => {
+					JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<B.PayPlanCharge>(),x);
+					if(x.ChargeDate.Date==DateTime.MaxValue.Date) {
+						jsonObject["ChargeDate"]=null;
+					}
+					return (JsonNode?)jsonObject;
+				}).ToArray()),
+				["Links"]=new JsonArray(listLinks.Select(x => (JsonNode?)ApiRowValues.ToJson(ApiRowTables.Get<B.PayPlanLink>(),x)).ToArray()),["AmountPaid"]=0,["IsUnfinished"]=false };
+		}
+
+		private JsonArray ToPlanRows<T>(JsonArray jsonArray,long payPlanNum) where T:B.TableBase,new() {
+			return new JsonArray(jsonArray.Select(x => {
+				JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<T>(),new T());
+				Merge(jsonObject,x!.AsObject());
+				jsonObject["PayPlanNum"]=payPlanNum;
+				if(x![ApiRowTables.Get<T>().Key]==null) {
+					jsonObject[ApiRowTables.Get<T>().Key]=Api.NextKey();
+				}
+				return (JsonNode?)jsonObject;
+			}).ToArray());
+		}
+
+		private JsonNode SavePayPlan(FakeSetupListsApi.Call call) {
+			long payPlanNum=call.Body["PayPlanNum"]==null ? Api.NextKey() : (long)call.Body["PayPlanNum"]!;
+			string path=WholeOf("payplans",payPlanNum);
+			JsonObject jsonObject=Api.Documents.TryGetValue(path,out JsonObject? stored) ? stored.DeepClone().AsObject() : new JsonObject {
+				["PayPlan"]=ApiRowValues.ToJson(ApiRowTables.Get<B.PayPlan>(),new B.PayPlan { Signature="" }),["Charges"]=new JsonArray(),["Links"]=new JsonArray(),["AmountPaid"]=0,["IsUnfinished"]=false };
+			Merge(jsonObject["PayPlan"]!.AsObject(),call.Body);
+			jsonObject["PayPlan"]!["PayPlanNum"]=payPlanNum;
+			if((bool?)call.Body["Close"]==true) {
+				jsonObject["PayPlan"]!["IsClosed"]=true;
+			}
+			if(call.Body["Charges"]!=null) {
+				jsonObject["Charges"]=ToPlanRows<B.PayPlanCharge>(call.Body["Charges"]!.AsArray(),payPlanNum);
+			}
+			if(call.Body["Links"]!=null) {
+				jsonObject["Links"]=ToPlanRows<B.PayPlanLink>(call.Body["Links"]!.AsArray(),payPlanNum);
+			}
+			Api.Documents[path]=jsonObject;
+			JsonObject jsonObjectAnswer=jsonObject.DeepClone().AsObject();
+			jsonObjectAnswer["LedgerSaveNum"]=1;
+			return jsonObjectAnswer;
+		}
+
+		public void ServePayPlans() {
+			Api.Serve(ApiOperations.SaveDynamicPayPlan,SavePayPlan,call => WholeOf("payplans",call.Body["PayPlanNum"]));
+			Api.Serve(ApiOperations.SaveStaticPayPlan,SavePayPlan,call => WholeOf("payplans",call.Body["PayPlanNum"]));
+			Api.Serve(ApiOperations.DeletePayPlan,call => {
+				Api.Documents.Remove("/payplans/"+call.Values[0]+"/Whole");
+				return null;
+			},call => "/payplans/"+call.Values[0]+"/Whole");
+			Api.Serve(ApiOperations.RemovePayPlanProduction,call => {
+				JsonObject jsonObject=Api.Documents["/payplans/"+call.Values[0]+"/Whole"];
+				List<long> listNums=call.Body["PayPlanLinkNums"]!.AsArray().Select(x => (long)x!).ToList();
+				jsonObject["Links"]=new JsonArray(jsonObject["Links"]!.AsArray().Where(x => !listNums.Contains((long)x!["PayPlanLinkNum"]!) || ListLinkNumsPaid.Contains((long)x!["PayPlanLinkNum"]!))
+					.Select(x => x!.DeepClone()).ToArray());
+				JsonObject jsonObjectAnswer=jsonObject.DeepClone().AsObject();
+				jsonObjectAnswer["NotRemoved"]=new JsonArray(listNums.Where(x => ListLinkNumsPaid.Contains(x)).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+				return jsonObjectAnswer;
+			},call => "/payplans/"+call.Values[0]+"/Whole");
+			Api.Serve(ApiOperations.IssueNextPayPlanCharge,call => Api.Documents["/payplans/"+call.Values[0]+"/Whole"].DeepClone(),call => "/payplans/"+call.Values[0]+"/Whole");
+			Api.Serve(ApiOperations.ZeroPayPlanCharges,call => Api.Documents[WholeOf("payplans",call.Body["PayPlanNum"])].DeepClone(),call => WholeOf("payplans",call.Body["PayPlanNum"]));
+			Api.Serve(ApiOperations.SignPayPlan,call => new JsonObject { ["IsSigned"]=call.Body["Clear"]==null,["Valid"]=null,["KeyText"]="" },call => "/payplans/"+call.Values[0]+"/Whole");
+		}
+		#endregion Payment plans
+
 		#region Requests
 		///<summary>"METHOD path" of every request since the last call, and forgets them.</summary>
 		public List<string> TakeRequests() {
