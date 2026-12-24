@@ -234,6 +234,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Settings changed in other windows (appointment printing, the A to Z folder, the archive, language, perio colors, EHR, confirmations, pay periods, insurance plan import) reach the other computers at once. Before, they went on with
   the old value until they were started again: with the A to Z folder, they stored images in the old one.
 - Time Card Setup: an ADP company code that is refused is no longer saved.
+- "Lock includes administrators" changed in Preferences, Enterprise is in the Audit Trail under the global lock, as when it is changed in the Global Lock window.
+- Signing in with a domain account: the identifier of the domain is stored when a user with Security Admin signs in; until then each computer finds it by itself.
 - On a computer that writes decimals with a comma, a setting stored with a point (a sales tax percentage from another computer, for example) is read as that number; it was read as 0.
 - Running billing charges no longer changes the two pending insurance filters among the defaults of statements.
 
