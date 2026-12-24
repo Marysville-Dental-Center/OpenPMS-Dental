@@ -52,7 +52,7 @@ namespace BDBMTests {
 			AssertBefore(base64,"MessageBox.Show(msg","DatabaseMaintenances.CreateDocumentsFromBase64Notes()");
 			string invalidChars=MethodBody(source,"private void InvalidCharsGdiFix()");
 			AssertBefore(invalidChars,"VerifyPermissionToRunReplicationUnsafeMethods()","new FormDatabaseMaintInvalidChars(canFix)");
-			StringAssert.Contains(invalidChars,"_isReplicationPasswordEntered");
+			StringAssert.Contains(invalidChars,"_isReplicationUnsafeAllowed");
 			StringAssert.Contains(invalidChars,"_isCacheInvalid=true");
 		}
 

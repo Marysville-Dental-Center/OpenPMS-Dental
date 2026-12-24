@@ -399,16 +399,12 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
-		///<summary>Make user enter password before allowing them to add patients through OD since this could be dangerous</summary>
+		///<summary>Patients added here are not known to the other program.</summary>
 		private void RadioAddPts_Click(object sender,EventArgs e) {
-			InputBox password=new InputBox("In our online manual, on the HL7 page, look for the password and enter it below.");
-			password.ShowDialog();
-			if(password.IsDialogCancel) {
-				SetShowRadioButtons();
-				return;
-			}
-			if(password.StringResult!="hl7") {
-				MessageBox.Show("Wrong password.");
+			if(HL7DefCur.ShowDemographics!=HL7ShowDemographics.ChangeAndAdd
+				&& !RiskyStepL.Confirm("Patients can then be added in this program while another program sends them too. A patient added here is not in the other program, and can get a second chart when it sends that patient later.\r\n\r\n"
+					+"Allow adding patients here?"))
+			{
 				SetShowRadioButtons();
 			}
 		}
@@ -645,6 +641,9 @@ namespace OpenPmsDental {
 				}
 			}
 			#endregion Save
+			if(checkEnabled.Checked && HL7DefCur.ShowDemographics==HL7ShowDemographics.ChangeAndAdd && hL7DefOld.ShowDemographics!=HL7ShowDemographics.ChangeAndAdd) {
+				RiskyStepL.Log("HL7 definition "+HL7DefCur.Description+": patients can be added in this program.");
+			}
 			DialogResult=DialogResult.OK;
 		}
 

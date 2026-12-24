@@ -65,22 +65,9 @@ namespace OpenPmsDental{
 		}
 
 		private void checkEnableClinics_Click(object sender,EventArgs e) {
-			if (!GetPasswordFromUser()) {
+			if(checkEnableClinics.Checked!=_isClinicsEnabledInDb && !RiskyStepL.ConfirmClinics(checkEnableClinics.Checked)) {
 				RestoreClinicCheckBox();
 			}
-		}
-
-		private bool GetPasswordFromUser() {
-			InputBox inputBoxPassword=new InputBox("To prevent accidental changes, please enter password.  It can be found in our manual.");
-			inputBoxPassword.ShowDialog();
-			if(inputBoxPassword.IsDialogCancel) {
-				return false;
-			}
-			if(inputBoxPassword.StringResult!="abracadabra") {
-				MsgBox.Show(this,"Incorrect password.");
-				return false;
-			}
-			return true;
 		}
 
 		private void checkEhr_Click(object sender,EventArgs e) {
@@ -143,7 +130,7 @@ namespace OpenPmsDental{
 			}
 			try {
 				//Turn clinics on/off locally and send the signal to other workstations.
-				Prefs.UpdateBool(PrefName.EasyNoClinics,!checkEnableClinics.Checked);
+				RiskyStepL.UpdateClinics(checkEnableClinics.Checked);
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			catch(Exception ex) {

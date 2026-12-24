@@ -11,7 +11,7 @@ namespace OpenPmsDental {
 			if(_isUsingReplication || !_hasReplicationPermission) {
 				VerifyPermissionToRunReplicationUnsafeMethods();
 			}
-			bool canFix=_hasReplicationPermission && (!_isUsingReplication || _isReplicationPasswordEntered);
+			bool canFix=_hasReplicationPermission && (!_isUsingReplication || _isReplicationUnsafeAllowed);
 			using FormDatabaseMaintConvPayDates formDatabaseMaintConvPayDates=new FormDatabaseMaintConvPayDates(canFix);
 			formDatabaseMaintConvPayDates.ShowDialog();
 			if(formDatabaseMaintConvPayDates.HasFixed) {

@@ -153,17 +153,11 @@ namespace OpenPmsDental {
 		}
 
 		private void checkDisableBackupReminder_Click(object sender,EventArgs e) {
-			InputBox inputbox = new InputBox("Please enter password");
-			inputbox.SetTitle("Change Backup Reminder Settings");
-			inputbox.ShowDialog();
-			if(inputbox.IsDialogCancel) {
-				checkDisableBackupReminder.Checked=!checkDisableBackupReminder.Checked;
-				return;
-			}
-			if(inputbox.StringResult!="abracadabra") {
-				checkDisableBackupReminder.Checked=!checkDisableBackupReminder.Checked;
-				MsgBox.Show(this,"Wrong password");
-				return;
+			//The window opens with Security Admin only. Turning the reminder on again needs no warning.
+			if(checkDisableBackupReminder.Checked && !RiskyStepL.ConfirmWarning("The program then no longer reminds anyone each month to make a backup, on any computer. Without a backup, everything since the last one is lost when the "
+				+"server fails.\r\n\r\nTurn the reminder off?"))
+			{
+				checkDisableBackupReminder.Checked=false;
 			}
 		}
 

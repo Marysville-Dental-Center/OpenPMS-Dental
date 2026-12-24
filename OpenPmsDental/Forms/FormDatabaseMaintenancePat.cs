@@ -25,8 +25,8 @@ namespace OpenPmsDental {
 		///This is used to populate gridOld.</summary>
 		private List<MethodInfo> _listMethodInfosOld;
 		private long _patNum;
-		///<summary>True if the user has been prompted to enter a password, and successfully entered the password for replication DBMs. False otherwise.</summary>
-		private bool _isReplicationPasswordEntered=false;
+		///<summary>True once a Security Admin has allowed the fixes that are not safe with replication, while this window is open.</summary>
+		private bool _isReplicationUnsafeAllowed=false;
 		///<summary>Set on load, true if we detect the office is using replication. Otherwise false.</summary>
 		private bool _isUsingReplication=false;
 		///<summary>True if the MySQL user has the privileges necessary to determine if the database is using replication (REPLICATION CLIENT and SUPER). Otherwise, false.</summary>
@@ -196,7 +196,7 @@ namespace OpenPmsDental {
 					if(!_hasReplicationPermission){
 						return "Replication unsafe method, requires MySQL privilege REPLICATION CLIENT or SUPER";
 					}
-					if(_isUsingReplication && !_isReplicationPasswordEntered) {
+					if(_isUsingReplication && !_isReplicationUnsafeAllowed) {
 						return "Replication unsafe method, unable to run without authorization.";
 					}
 				}
@@ -221,7 +221,7 @@ namespace OpenPmsDental {
 		}
 
 		private void VerifyPermissionToRunReplicationUnsafeMethods() {
-			if(_isReplicationPasswordEntered) {
+			if(_isReplicationUnsafeAllowed) {
 				return;
 			}
 			if(!_hasReplicationPermission) {
@@ -229,42 +229,10 @@ namespace OpenPmsDental {
 					" At least one dbm method is not safe to run when replication is enabled. Unsafe methods will be skipped.");
 				return;
 			}
-			if(PrefC.GetBool(PrefName.DatabaseGlobalVariablesDontSet)) {
-				InputBoxParam inputBoxParam=new InputBoxParam();
-				inputBoxParam.InputBoxType_=InputBoxType.CheckBox;
-				inputBoxParam.LabelText="Replication might be enabled. Running unsafe replication methods may cause database damage. Additional steps must be taken before running unsafe database methods.";
-				inputBoxParam.Text="I have taken the special published process provided by the software support team.";
-				inputBoxParam.SizeParam=new System.Windows.Size(400,40);
-				InputBox inputBox=new InputBox(inputBoxParam);
-				inputBox.SetTitle("Replication Warning");
-				inputBox.ShowDialog();
-				if(inputBox.IsDialogCancel){
-					return;
-				}
-				if(!inputBox.BoolResult) {
-					return;
-				}
+			if(!RiskyStepL.ConfirmReplicationUnsafe()) {
+				return;
 			}
-			else {
-				if(!MsgBox.Show(MsgBoxButtons.YesNo,"At least one dbm method is not safe to run when replication is enabled. Would you like to continue?")) {
-					return;
-				}
-				InputBoxParam inputBoxParam=new InputBoxParam();
-				inputBoxParam.InputBoxType_=InputBoxType.TextBox;
-				inputBoxParam.LabelText="Please enter password";
-				//inputBoxParam.IsPassswordCharStar=true;//silly to hide this password
-				InputBox inputBox=new InputBox(inputBoxParam);
-				inputBox.SetTitle("Run Replication Unsafe DBMs");
-				inputBox.ShowDialog();
-				if(inputBox.IsDialogCancel) {
-					return;
-				}
-				if(inputBox.StringResult!="abracadabra") {
-					MsgBox.Show(this,"Wrong password");
-					return;
-				}
-			}
-			_isReplicationPasswordEntered=true;
+			_isReplicationUnsafeAllowed=true;
 		}
 
 		///<summary>Returns true if any of the selected gridrows have a method tag that is marked as IsReplicationUnsafe and the office is running replication. Otherwise false.</summary>

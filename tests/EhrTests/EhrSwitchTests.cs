@@ -74,11 +74,11 @@ namespace EhrTests {
 			StringAssert.Contains(TestPaths.ReadSource(@"OpenPmsDental\Forms\FormShowFeatures.Designer.cs"),
 				"this.checkEhr.Click += new System.EventHandler(this.checkEhr_Click);");
 			StringAssert.Contains(TestPaths.ReadSource(PATH_WIZARD_DESIGNER),"this.checkEhr.Click += new System.EventHandler(this.checkEhr_Click);");
-			//The shared method asks through ConfirmEhrOn, the one public confirmation, and with no password.
+			//The shared method asks through ConfirmEhrOn, the one public confirmation, and without Security Admin.
 			string handle=CSharpSource.GetBlock(showFeatures,"public static bool HandleEhrClick(");
 			StringAssert.Contains(handle,"if(isChecked && !ConfirmEhrOn(funcConfirm)) {");
 			StringAssert.Contains(CSharpSource.GetBlock(showFeatures,"public static bool ConfirmEhrOn("),"return funcConfirm(GetEhrOnConfirmationText());");
-			foreach(string forbidden in new[] { "GetPasswordFromUser","InputBox","abracadabra" }) {
+			foreach(string forbidden in new[] { "RiskyStepL","InputBox" }) {
 				Assert.IsFalse(handle.Contains(forbidden),forbidden);
 				Assert.IsFalse(CSharpSource.GetBlock(wizard,"private void checkEhr_Click(").Contains(forbidden),forbidden);
 			}
@@ -94,8 +94,8 @@ namespace EhrTests {
 				"Prefs.UpdateBool(PrefName.ShowFeatureEhr,checkEhr.Checked)");
 			StringAssert.Contains(CSharpSource.GetBlock(TestPaths.ReadSource(PATH_WIZARD),"private void ControlDone("),
 				"Prefs.UpdateBool(PrefName.ShowFeatureEhr,checkEhr.Checked)");
-			//Open Dental asked for a password for clinics only.
-			StringAssert.Contains(CSharpSource.GetBlock(TestPaths.ReadSource(PATH_SHOW_FEATURES),"private void checkEnableClinics_Click("),"GetPasswordFromUser()");
+			//Clinics need Security Admin (RISKY-STEPS); EHR does not.
+			StringAssert.Contains(CSharpSource.GetBlock(TestPaths.ReadSource(PATH_SHOW_FEATURES),"private void checkEnableClinics_Click("),"RiskyStepL.ConfirmClinics(");
 		}
 
 		[TestMethod]

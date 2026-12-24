@@ -25,18 +25,11 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers
 		private void checkClaimProcsAllowEstimatesOnCompl_Click(object sender,EventArgs e) {
-			if(checkClaimProcsAllowEstimatesOnCompl.Checked) {//user is attempting to Allow Estimates to be created for backdated complete procedures
-				InputBox inputBox=new InputBox("Please enter password");
-				inputBox.ShowDialog();
-				if(inputBox.IsDialogCancel) {
-					checkClaimProcsAllowEstimatesOnCompl.Checked=false;
-					return;
-				}
-				if(inputBox.StringResult!="abracadabra") {//To prevent unaware users from clicking this box
-					checkClaimProcsAllowEstimatesOnCompl.Checked=false;
-					MsgBox.Show(this,"Wrong password");
-					return;
-				}
+			if(checkClaimProcsAllowEstimatesOnCompl.Checked //the user turns it on
+				&& !RiskyStepL.Confirm("Insurance estimates are then also made for completed procedures with an earlier date. Changing or adding such a procedure can change what patients owe for visits that were settled long ago.\r\n\r\n"
+					+"Allow it?"))
+			{
+				checkClaimProcsAllowEstimatesOnCompl.Checked=false;
 			}
 		}
 
@@ -92,7 +85,9 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateBool(PrefName.AllowSettingProcsComplete,checkAllowSettingProcsComplete.Checked,checkAllowSettingProcsComplete.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ProcLockingIsAllowed,checkProcLockingIsAllowed.Checked,checkProcLockingIsAllowed.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ProcEditRequireAutoCodes,checkProcEditRequireAutoCode.Checked,checkProcEditRequireAutoCode.Text);
-			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimProcsAllowedToBackdate,checkClaimProcsAllowEstimatesOnCompl.Checked,checkClaimProcsAllowEstimatesOnCompl.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimProcsAllowedToBackdate,checkClaimProcsAllowEstimatesOnCompl.Checked,checkClaimProcsAllowEstimatesOnCompl.Text,
+				() => OdOptions.LogChange(EnumPermType.SecurityAdmin,checkClaimProcsAllowEstimatesOnCompl.Text,PrefName.ClaimProcsAllowedToBackdate.ToString(),
+					OdOptions.GetOnOff(!checkClaimProcsAllowEstimatesOnCompl.Checked),OdOptions.GetOnOff(checkClaimProcsAllowEstimatesOnCompl.Checked)));
 			Changed|=EditedPrefs.UpdateLong(PrefName.ProcFeeUpdatePrompt,comboProcFeeUpdatePrompt.SelectedIndex,labelProcFeeUpdatePrompt.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ProcProvChangesClaimProcWithClaim,checkProcProvChangesCp.Checked,checkProcProvChangesCp.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.ProcNoteSigsBlockedAutoNoteIncomplete,checkProcNoteSigsBlocked.Checked,checkProcNoteSigsBlocked.Text);

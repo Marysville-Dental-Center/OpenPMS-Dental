@@ -211,6 +211,7 @@
 			this.checkNoClinics.Size = new System.Drawing.Size(198, 20);
 			this.checkNoClinics.TabIndex = 26;
 			this.checkNoClinics.Text = "Clinics (multiple office locations)";
+			this.checkNoClinics.Click += new System.EventHandler(this.checkNoClinics_Click);
 			// 
 			// checkClinical
 			// 

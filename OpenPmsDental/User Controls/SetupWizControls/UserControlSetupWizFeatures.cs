@@ -55,6 +55,13 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			checkEhr.Checked=FormShowFeatures.HandleEhrClick(checkEhr.Checked);
 		}
 
+		///<summary>The same question as Show Features'.</summary>
+		private void checkNoClinics_Click(object sender,EventArgs e) {
+			if(checkNoClinics.Checked!=PrefC.HasClinicsEnabled && !RiskyStepL.ConfirmClinics(checkNoClinics.Checked)) {
+				checkNoClinics.Checked=PrefC.HasClinicsEnabled;
+			}
+		}
+
 		private void butAdvanced_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.ShowFeatures)) {
 				return;
@@ -71,7 +78,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 					| Prefs.UpdateBool(PrefName.EasyHideMedicaid,!checkMedicaid.Checked)
 					| Prefs.UpdateBool(PrefName.EasyHideInsurance,!checkInsurance.Checked)
 					| Prefs.UpdateBool(PrefName.EasyHideClinical,!checkClinical.Checked)
-					| Prefs.UpdateBool(PrefName.EasyNoClinics,!checkNoClinics.Checked)
+					| RiskyStepL.UpdateClinics(checkNoClinics.Checked)
 					| Prefs.UpdateBool(PrefName.ShowFeatureMedicalInsurance,checkMedicalIns.Checked)
 					| Prefs.UpdateBool(PrefName.ShowFeatureEhr,checkEhr.Checked)
 				) {

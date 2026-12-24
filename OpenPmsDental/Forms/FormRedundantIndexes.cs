@@ -83,6 +83,7 @@ namespace OpenPmsDental {
 			string logText="";
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => logText=DatabaseMaintenances.DropRedundantIndexes(gridMain.SelectedTags<DataRow>());
+			string indexes=string.Join(", ",gridMain.SelectedTags<DataRow>().Select(x => PIn.String(x["TABLE_NAME"].ToString())+"."+PIn.String(x["INDEX_NAME"].ToString())));
 			try{
 				progressOD.ShowDialog();
 			}
@@ -93,6 +94,7 @@ namespace OpenPmsDental {
 			if(progressOD.IsCancelled){
 				return;
 			}
+			RiskyStepL.Log("Database Maintenance: redundant indexes dropped: "+indexes+".");
 			if(checkLogAddStatements.Checked) {
 				try {
 					SaveLogToFile(logText);

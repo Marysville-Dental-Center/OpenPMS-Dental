@@ -42,7 +42,7 @@ namespace P262ToolsTests {
 			StringAssert.Contains(fillGridTools,"row.Tag=new Action(ConversionPaymentDatesFix);");
 			string handler=MethodBody(Read("OpenPmsDental","Forms","FormDatabaseMaintenance.Tools262.cs"),"private void ConversionPaymentDatesFix()");
 			AssertBefore(handler,"VerifyPermissionToRunReplicationUnsafeMethods()","new FormDatabaseMaintConvPayDates(canFix)");
-			StringAssert.Contains(handler,"_isReplicationPasswordEntered");
+			StringAssert.Contains(handler,"_isReplicationUnsafeAllowed");
 			StringAssert.Contains(handler,"SaveLogToFile(formDatabaseMaintConvPayDates.LogText)");
 		}
 

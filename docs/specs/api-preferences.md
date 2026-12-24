@@ -108,7 +108,7 @@ The marks W1 to W27 are used in section 2. "At the click" happens **before** Sav
 | W10 | six security keys | Saved only with **SecurityAdmin**, else silently left. Log, SecurityAdmin, for each that changed: `<words> (<PrefName>) changed from '<old>' to '<new>'.` | with the save |
 | W11 | `TreatmentPlanNote` | At Save, changed, and unsaved plans have the old text: "Unsaved treatment plans found with default notes: " n / "Would you like to change them now?" Yes changes the plans, then the key; Cancel stops the save | `replaceTreatPlanNotes`, then the save |
 | W12 | `ProcLockingIsAllowed` | At the click, ticked: "This option is not normally used, because all notes are already locked internally, ... Continue anyway?"; unticked: "Turning off this option will not affect any procedures that are already locked or invalidated." | program |
-| W13 | `ClaimProcsAllowedToBackdate` | At the click that ticks it: "Please enter password"; another answer: "Wrong password", and the box is off again | program |
+| W13 | `ClaimProcsAllowedToBackdate` | At the click that ticks it: Security Admin is asked for, then a warning with Yes and No, No the default; without either the box is off again | program |
 | W14 | `ShowAccountFamilyCommEntries`, `TreatPlanSortByTooth`; `ShowFeaturePatientClone` | "You will need to restart the program for the change to take effect." at the click; "You will need to restart Open PMS - Dental for this change to take effect." at Save | program |
 | W15 | `RigorousAccounting`, `RigorousAdjustments` | Log, Setup: "Rigorous accounting changed from " old " to " new "."; "Rigorous adjustments changed from ..." | with the save |
 | W16 | `IncomeTransfersLimitToPatPayments` | Log, Setup: "'Limit manual income transfers to the amount of patient payments' changed to on." or "off." | with the save |
@@ -503,7 +503,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `AllowSettingProcsComplete` | bool | "Allow setting procedures complete" | `0` |  | Setup | B |  |
 | `ProcLockingIsAllowed` | bool | "Procedure locking is allowed" | `0` | W12 | Setup | B |  |
 | `ProcEditRequireAutoCodes` | bool | "Require use of suggested auto codes" | `0` |  | Setup | B |  |
-| `ClaimProcsAllowedToBackdate` | bool | "Allow estimates to be created for backdated completed procedures" | `0` | W13 | Setup | F |  |
+| `ClaimProcsAllowedToBackdate` | bool | "Allow estimates to be created for backdated completed procedures" | `0` | W13; log line under SecurityAdmin | Setup; SecurityAdmin too to turn it on | F |  |
 | `ProcFeeUpdatePrompt` | int | 0 no prompt, don't change fee; 1 no prompt, always change fee; 2 prompt when the patient portion changes; 3 prompt always | `0` |  | Setup | B |  |
 | `ProcProvChangesClaimProcWithClaim` | bool | "Changing treating provider updates Claim Proc provider" | `1` |  | Setup | B |  |
 | `ProcNoteSigsBlockedAutoNoteIncomplete` | bool | "Block procedure note signatures when there are uncompleted auto note prompts" | `0` |  | Setup | B |  |
@@ -888,7 +888,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 |---|---|---|---|---|---|---|
 | `ImageWindowingMin` ° | int | 0 to 255 | `64` | Setup | F/FormImagingSetup.cs:118 | – |
 | `ImageWindowingMax` ° | int | 0 to 255 | `192` | Setup | F/FormImagingSetup.cs:119 | – |
-| `AtoZfolderUsed` | enum | `DataStorageType`: 0 InDatabase, 1 LocalAtoZ, 2 DropboxAtoZ, 3 SftpAtoZ | `1` | Setup | F/FormPath.cs:428; Frm/FrmAtoZFoldersCreate.xaml.cs:81 | – |
+| `AtoZfolderUsed` | enum | `DataStorageType`: 0 InDatabase, 1 LocalAtoZ, 2 DropboxAtoZ, 3 SftpAtoZ; log line under SecurityAdmin | `1` | Setup; SecurityAdmin too for 0 | F/FormPath.cs:428; Frm/FrmAtoZFoldersCreate.xaml.cs:81 | – |
 | `DocPath` | text | the image folder: must exist with folders A to Z | `C:\OpenPmsImages\` | Setup | F/FormPath.cs:429; Frm/FrmAtoZFoldersCreate.xaml.cs:80 | – |
 | `ExportPath` ° | text | a folder | `C:\OpenDentalExports\` | Setup | F/FormPath.cs:430 | – |
 | `LetterMergePath` ° | text | a folder | `C:\OpenDentalLetters\` | Setup | F/FormPath.cs:431 | – |
@@ -1050,7 +1050,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `ReplicationUserQueryServer` ° | key | `replicationserver`; 0 = none | `0` | ReplicationSetup | F/FormReplicationEdit.cs:59, 128, 133 | – |
 | `ReplicationFailureAtServer_id` ° | int | only ever set to 0 |  | ReplicationSetup | F/FormReplicationSetup.cs:253 | – |
 | `PayPlansIncludeInGlobalLock` | bool | stored the other way round: "Payment plans are not affected by the global lock" ticked = 0; no row = 1; logged (SecurityGlobal) | no row | SecurityAdmin | F/FormSecurityLock.cs:101 | – |
-| `EasyNoClinics` ° | bool | the box unticked = 1; a click asks for a password; saved and signalled before the others; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:143; UC/UserControlSetupWizFeatures.cs:70 | – |
+| `EasyNoClinics` ° | bool | the box unticked = 1; a click asks for Security Admin with a warning; saved and signalled before the others; log line under SecurityAdmin; asks to restart | `1` | SecurityAdmin, and ShowFeatures or SetupWizard for the window | F/FormShowFeatures.cs:143; UC/UserControlSetupWizFeatures.cs:70 | – |
 | `EasyHideCapitation` ° | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:160; UC/UserControlSetupWizFeatures.cs:66 | – |
 | `EasyHideMedicaid` ° | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:161; UC/UserControlSetupWizFeatures.cs:67 | – |
 | `EasyHidePublicHealth` | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures | F/FormShowFeatures.cs:162 | – |

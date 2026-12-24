@@ -272,15 +272,10 @@ namespace OpenPmsDental{
 
 		private void radioDatabaseStorage_Click(object sender,EventArgs e) {
 			if(radioDatabaseStorage.Checked && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase){//user attempting to use db to store images
-				InputBox inputbox=new InputBox("Please enter password");
-				inputbox.ShowDialog();
-				if(inputbox.IsDialogCancel){
+				if(!RiskyStepL.Confirm("New images and documents are then stored in the database, on every computer. The ones in the image folder are not moved: the program no longer shows them. The database and its backups grow by the size of "
+					+"every image.\r\n\r\nStore images in the database?"))
+				{
 					SetRadioButtonChecked(_dataStorageType);
-					return;
-				}
-				if(inputbox.StringResult!="abracadabra"){//to keep ignorant people from clicking this box.
-					SetRadioButtonChecked(_dataStorageType);
-					MsgBox.Show(this,"Wrong password");
 					return;
 				}
 			}
@@ -428,8 +423,12 @@ namespace OpenPmsDental{
 				}
 			}
 			isChanged=false;
+			DataStorageType dataStorageTypeOld=PrefC.AtoZfolderUsed;
 			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
-				isChanged|=Prefs.UpdateInt(PrefName.AtoZfolderUsed,(int)_dataStorageType);
+				if(Prefs.UpdateInt(PrefName.AtoZfolderUsed,(int)_dataStorageType)) {
+					isChanged=true;
+					OdOptions.LogChange(EnumPermType.SecurityAdmin,"Where images are stored",PrefName.AtoZfolderUsed.ToString(),dataStorageTypeOld.ToString(),_dataStorageType.ToString());
+				}
 				isChanged|=Prefs.UpdateString(PrefName.DocPath,textDocPath.Text);
 				isChanged|=Prefs.UpdateString(PrefName.ExportPath,textExportPath.Text);
 				isChanged|=Prefs.UpdateString(PrefName.LetterMergePath,textLetterMergePath.Text);

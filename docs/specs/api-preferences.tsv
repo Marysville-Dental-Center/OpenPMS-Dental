@@ -235,7 +235,7 @@ ProcPromptForAutoNote	M-B	window	Setup	bool	0, 1	1				page Chart: Procedures	Pro
 AllowSettingProcsComplete	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures	Allow setting procedures complete	
 ProcLockingIsAllowed	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures; question at the click	Procedure locking is allowed	
 ProcEditRequireAutoCodes	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures	Require use of suggested auto codes	
-ClaimProcsAllowedToBackdate	M-F	window	Setup	bool	0, 1	0				page Chart: Procedures; question at the click	Allow estimates to be created for backdated completed procedures	
+ClaimProcsAllowedToBackdate	M-F	window	Setup	bool	0, 1	0		log line under SecurityAdmin		page Chart: Procedures; turning it on needs SecurityAdmin too, asked at the click with a warning; turning it off needs Setup alone	Allow estimates to be created for backdated completed procedures	
 ProcFeeUpdatePrompt	M-B	window	Setup	int	0 no prompt, don't change fee; 1 no prompt, always change fee; 2 prompt when the patient portion changes; 3 prompt always	0				page Chart: Procedures	Procedure fee update behavior	
 ProcProvChangesClaimProcWithClaim	M-B	window	Setup	bool	0, 1	1				page Chart: Procedures	Changing treating provider updates Claim Proc provider	
 ProcNoteSigsBlockedAutoNoteIncomplete	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures	Block procedure note signatures when there are uncompleted auto note prompts	
@@ -462,7 +462,7 @@ RxHasProc	M-G	other	Setup	bool	0, 1	0			F/FormRxSetup.cs:98		Procedure code requ
 DirectX11ToothChartUseIfAvail	M-G	other	GraphicsEdit	bool	0, 1	1			WPF/ToothChartRelay.cs:345	on for every computer	3D Tooth Chart on all computers	
 ImageWindowingMin	M-H	other	Setup	int	0 to 255	64			F/FormImagingSetup.cs:118		Default pixel windowing for new radiographs: minimum	
 ImageWindowingMax	M-H	other	Setup	int	0 to 255	192			F/FormImagingSetup.cs:119		Default pixel windowing for new radiographs: maximum	
-AtoZfolderUsed	M-H	other	Setup	enum	DataStorageType: 0 InDatabase, 1 LocalAtoZ, 2 DropboxAtoZ, 3 SftpAtoZ	1			F/FormPath.cs:428; Frm/FrmAtoZFoldersCreate.xaml.cs:81		Where images and documents are stored	
+AtoZfolderUsed	M-H	other	Setup	enum	DataStorageType: 0 InDatabase, 1 LocalAtoZ, 2 DropboxAtoZ, 3 SftpAtoZ	1		log line under SecurityAdmin	F/FormPath.cs:428; Frm/FrmAtoZFoldersCreate.xaml.cs:81	0 (InDatabase) needs SecurityAdmin too, asked at the click with a warning	Where images and documents are stored	
 DocPath	M-H	other	Setup	string	the image folder: must exist with folders A to Z	C:\\OpenPmsImages\\			F/FormPath.cs:429; Frm/FrmAtoZFoldersCreate.xaml.cs:80		A to Z Images Folder: Path	
 ExportPath	M-H	other	Setup	string	a folder	C:\\OpenDentalExports\\			F/FormPath.cs:430		Export Path	
 LetterMergePath	M-H	other	Setup	string	a folder	C:\\OpenDentalLetters\\			F/FormPath.cs:431		Letter Merge Path	
@@ -609,7 +609,7 @@ InsBillingProv	M-K	other	Setup	long	0 the practice's, -1 the treating provider, 
 ReplicationUserQueryServer	M-K	other	ReplicationSetup	long	replicationserver; 0 = none	0			F/FormReplicationEdit.cs:59, 128, 133		Replication: Temp Tables Allowed Server	
 ReplicationFailureAtServer_id	M-K	other	ReplicationSetup	int	only ever set to 0				F/FormReplicationSetup.cs:253		Replication Failure at Server_id	
 PayPlansIncludeInGlobalLock	M-K	other	SecurityAdmin	bool	0, 1			log line	F/FormSecurityLock.cs:101	no row = 1; logged (SecurityGlobal); no row in a new database; the box is stored the other way round	Payment plans are not affected by the global lock	1
-EasyNoClinics	M-K	other	ShowFeatures|SetupWizard	bool	0, 1	1		restart message	F/FormShowFeatures.cs:143; UC/UserControlSetupWizFeatures.cs:70	the box is stored the other way round; a click asks for a password; saved and signalled before the others; asks to restart	Show Features: Clinics (multiple office locations)	1
+EasyNoClinics	M-K	other	SecurityAdmin	bool	0, 1	1		restart message; log line under SecurityAdmin	F/FormShowFeatures.cs:143; UC/UserControlSetupWizFeatures.cs:70	the window needs ShowFeatures or SetupWizard too; the box is stored the other way round; a click asks for SecurityAdmin with a warning; saved and signalled before the others; asks to restart	Show Features: Clinics (multiple office locations)	1
 EasyHideCapitation	M-K	other	ShowFeatures|SetupWizard	bool	0, 1	1		restart message	F/FormShowFeatures.cs:160; UC/UserControlSetupWizFeatures.cs:66	the box is stored the other way round; asks to restart	Show Features: Capitation	1
 EasyHideMedicaid	M-K	other	ShowFeatures|SetupWizard	bool	0, 1	1		restart message	F/FormShowFeatures.cs:161; UC/UserControlSetupWizFeatures.cs:67	the box is stored the other way round; asks to restart	Show Features: Medicaid	1
 EasyHidePublicHealth	M-K	other	ShowFeatures	bool	0, 1	1		restart message	F/FormShowFeatures.cs:162	the box is stored the other way round; asks to restart	Show Features: Public Health	1

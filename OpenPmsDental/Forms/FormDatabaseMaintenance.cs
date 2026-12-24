@@ -41,10 +41,8 @@ namespace OpenPmsDental {
 		private ODThread _threadRunDBM=null;
 		/// <summary>Flag to have the RunDBM thread exit early. This should ONLY be set within the main thread and read by the worker thread.</summary>
 		private volatile bool _isCancelled;
-		///<summary>So the user doesn't have to enter the password to remove redundant indexes multiple times while the form is open.</summary>
-		private bool _isRedundantPasswordEntered=false;
-		///<summary>True if the user has been prompted to enter a password, and successfully entered the password for replication DBMs. False otherwise.</summary>
-		private bool _isReplicationPasswordEntered=false;
+		///<summary>True once a Security Admin has allowed the fixes that are not safe with replication, while this window is open.</summary>
+		private bool _isReplicationUnsafeAllowed=false;
 		///<summary>Set on load, true if we detect the office is using replication. Otherwise false.</summary>
 		private bool _isUsingReplication=false;
 		///<summary>True if the MySQL user has the privileges necessary to determine if the database is using replication (REPLICATION CLIENT and SUPER). Otherwise, false.</summary>
@@ -452,18 +450,9 @@ namespace OpenPmsDental {
 		}
 
 		private void SpecCharFix() {
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This is only used if your mobile sync or middle tier is failing.  This cannot be undone.  "
-				+"Do you wish to continue?"))
+			if(!RiskyStepL.Confirm("This removes special characters, such as symbols and pictures, from the notes and other text of the whole database. It is only for a mobile sync or a middle tier that fails because of them. "
+				+"It cannot be undone.\r\n\r\nRemove them?"))
 			{
-				return;
-			}
-			InputBox inputBox=new InputBox("In our online manual, on the database maintenance page, look for the password and enter it below.");
-			inputBox.ShowDialog();
-			if(inputBox.IsDialogCancel) {
-				return;
-			}
-			if(inputBox.StringResult!="fix") {
-				MessageBox.Show("Wrong password.");
 				return;
 			}
 			string logSigned="";
@@ -480,6 +469,7 @@ namespace OpenPmsDental {
 			else {
 				MsgBox.Show(this,"Done.");
 			}
+			RiskyStepL.Log("Database Maintenance: Spec Char removed the special characters from the database.");
 			_isCacheInvalid=true;//Definitions are cached and could have been changed from above DBM.
 		}
 
@@ -673,23 +663,8 @@ namespace OpenPmsDental {
 		}
 
 		private void RedundantIndexesFix() {
-			if(!_isRedundantPasswordEntered) {
-				InputBoxParam inputBoxParam=new InputBoxParam();
-				inputBoxParam.InputBoxType_=InputBoxType.TextBox;
-				inputBoxParam.LabelText="Please enter password";
-				inputBoxParam.IsPassswordCharStar=true;
-				InputBox inputBox=new InputBox(inputBoxParam);
-				inputBox.SetTitle("Remove Redundant Indexes");
-				inputBox.ShowDialog();
-				if(inputBox.IsDialogCancel) {
-					return;
-				}
-				if(inputBox.StringResult!="abracadabra") {
-					_isRedundantPasswordEntered=false;
-					MsgBox.Show(this,"Wrong password");
-					return;
-				}
-				_isRedundantPasswordEntered=true;
+			if(!RiskyStepL.Confirm("This finds indexes of the database that others make unnecessary, and drops the ones you select. A wrong choice makes the program slow. Make a backup first.\r\n\r\nOpen the list?")) {
+				return;
 			}
 			using FormRedundantIndexes formRedundantIndexes=new FormRedundantIndexes();
 			formRedundantIndexes.ShowDialog();			
@@ -923,7 +898,7 @@ namespace OpenPmsDental {
 					if(!_hasReplicationPermission){
 						return "Replication unsafe method, requires MySQL privilege REPLICATION CLIENT or SUPER";
 					}
-					if(_isUsingReplication && !_isReplicationPasswordEntered) {
+					if(_isUsingReplication && !_isReplicationUnsafeAllowed) {
 						return "Replication unsafe method, unable to run without authorization.";
 					}
 				}
@@ -988,7 +963,7 @@ namespace OpenPmsDental {
 		}
 
 		private void VerifyPermissionToRunReplicationUnsafeMethods() {
-			if(_isReplicationPasswordEntered) {
+			if(_isReplicationUnsafeAllowed) {
 				return;
 			}
 			if(!_hasReplicationPermission) {
@@ -996,42 +971,10 @@ namespace OpenPmsDental {
 					" At least one dbm method is not safe to run when replication is enabled. Unsafe methods will be skipped.");
 				return;
 			}
-			if(PrefC.GetBool(PrefName.DatabaseGlobalVariablesDontSet)) {
-				InputBoxParam inputBoxParam=new InputBoxParam();
-				inputBoxParam.InputBoxType_=InputBoxType.CheckBox;
-				inputBoxParam.LabelText="Replication might be enabled. Running unsafe replication methods may cause database damage. Additional steps must be taken before running unsafe database methods.";
-				inputBoxParam.Text="I have taken the special published process provided by the software support team.";
-				inputBoxParam.SizeParam=new System.Windows.Size(400,40);
-				InputBox inputBox=new InputBox(inputBoxParam);
-				inputBox.SetTitle("Replication Warning");
-				inputBox.ShowDialog();
-				if(inputBox.IsDialogCancel){
-					return;
-				}
-				if(!inputBox.BoolResult) {
-					return;
-				}
+			if(!RiskyStepL.ConfirmReplicationUnsafe()) {
+				return;
 			}
-			else {
-				if(!MsgBox.Show(MsgBoxButtons.YesNo,"At least one dbm method is not safe to run when replication is enabled. Would you like to continue?")) {
-					return;
-				}
-				InputBoxParam inputBoxParam=new InputBoxParam();
-				inputBoxParam.InputBoxType_=InputBoxType.TextBox;
-				inputBoxParam.LabelText="Please enter password";
-				inputBoxParam.IsPassswordCharStar=true;
-				InputBox inputBox=new InputBox(inputBoxParam);
-				inputBox.SetTitle("Run Replication Unsafe DBMs");
-				inputBox.ShowDialog();
-				if(inputBox.IsDialogCancel) {
-					return;
-				}
-				if(inputBox.StringResult!="abracadabra") {
-					MsgBox.Show(this,"Wrong password");
-					return;
-				}
-			}
-			_isReplicationPasswordEntered=true;
+			_isReplicationUnsafeAllowed=true;
 		}
 
 		///<summary>Runs the DBM method passed in and displays the results in a non-modal MsgBoxCopyPaste window.

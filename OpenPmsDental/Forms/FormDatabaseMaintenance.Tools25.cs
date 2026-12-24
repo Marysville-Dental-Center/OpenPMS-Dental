@@ -17,7 +17,7 @@ namespace OpenPmsDental {
 			if(_isUsingReplication || !_hasReplicationPermission) {
 				VerifyPermissionToRunReplicationUnsafeMethods();
 			}
-			bool canFix=_hasReplicationPermission && (!_isUsingReplication || _isReplicationPasswordEntered);
+			bool canFix=_hasReplicationPermission && (!_isUsingReplication || _isReplicationUnsafeAllowed);
 			using FormDatabaseMaintInvalidChars formDatabaseMaintInvalidChars=new FormDatabaseMaintInvalidChars(canFix);
 			formDatabaseMaintInvalidChars.ShowDialog();
 			if(formDatabaseMaintInvalidChars.HasFixed) {
