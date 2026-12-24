@@ -143,7 +143,11 @@ namespace ImagingTests {
 			string logic=Read("OpenPmsDental","Logic","ClaimAttachDicomL.cs");
 			StringAssert.Contains(logic,"ClaimAttachDicom.Render(document,bitmapDicom,ImageDraws.RefreshForDoc(document.DocNum),imageAdjustSettings);");
 			StringAssert.Contains(logic,"ClaimAttachDicom.Render(document,bitmapDicom,imageAdjustSettings);");
-			StringAssert.Contains(logic,"ClaimAttachDicom.Render(document,bitmapDicom,GetAdjustSettings(document));");
+			StringAssert.Contains(logic,"ClaimAttachDicom.Render(document,bitmapDicom,DocumentAdjusts.GetSettings(document));");
+			StringAssert.Contains(logic,"ImageAdjustSettings imageAdjustSettings=DocumentAdjusts.GetSettings(document);");
+			//The copies made for a claim without a window of their own: the image picker and the automatic attachments.
+			StringAssert.Contains(Read("OpenPmsDental","Forms","FormImageSelectClaimAttach.cs"),"ClaimAttachDicom.BuildClaimAttachFile(document,patientFolder,DocumentAdjusts.GetSettings(document))");
+			StringAssert.Contains(Read("OpenPmsDentalBusiness","Eclaims","ProcedureAttachmentsClaim.cs"),"ClaimAttachDicom.BuildClaimAttachFile(document,patFolder,DocumentAdjusts.GetSettings(document))");
 			StringAssert.Contains(Read("OpenPmsDentalBusiness","Imaging","ClaimAttachDicom.cs"),"ImageAdjust.WindowDicom(bitmapDicom,documentCopy.WindowingMin,documentCopy.WindowingMax,imageAdjustSettings);");
 		}
 	}
