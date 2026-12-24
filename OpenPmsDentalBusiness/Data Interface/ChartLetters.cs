@@ -9,6 +9,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Chart letters (Open Dental 24.4): long clinical notes written as word processing documents from a letter merge template. Each one is a
@@ -182,6 +184,9 @@ namespace OpenPmsDentalBusiness {
 			if(dateCreated>DateTime.Now) {
 				throw new ApplicationException(Lans.g("ChartLetters","A chart letter cannot be dated in the future."));
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				return ChartLetterSaves.Create(patient.PatNum,fileBytes,NormalizeExtension(fileExtension),description??"",provNum,dateCreated);
+			}
 			Document document=new Document();
 			document.PatNum=patient.PatNum;
 			document.DateCreated=dateCreated;
@@ -205,6 +210,15 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			if(fileBytes==null || fileBytes.Length==0) {
 				throw new ApplicationException(Lans.g("ChartLetters","The chart letter has no content."));
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				CheckSameUser(userNum);
+				try {
+					return ChartLetterSaves.SaveNewVersion(documentCurrent.DocNum,fileBytes);
+				}
+				catch(ApiException ex) {
+					throw new ApplicationException(ChartLetterSaves.GetText(ex),ex);
+				}
 			}
 			Document documentDb=Documents.GetByNum(documentCurrent.DocNum,doReturnNullIfNotFound:true);
 			if(documentDb==null || GetStatus(documentDb)!=EnumChartLetterStatus.Current) {
@@ -238,9 +252,23 @@ namespace OpenPmsDentalBusiness {
 			return documentNew;
 		}
 
+		///<summary>MA-ROUTE-FORMS: the API records the signed-in user. A letter opened by somebody who signed off since is not stored as another user's work: the edited copy stays on
+		///this computer and is offered for storing the next time the patient's chart is opened.</summary>
+		private static void CheckSameUser(long userNum) {
+			if(Security.CurUser==null || Security.CurUser.UserNum!=userNum) {
+				throw new ApplicationException(Lans.g("ChartLetters","The user who opened this letter is no longer signed in. The edit is kept on this computer; you are asked to "
+					+"store it the next time the patient's chart is opened here."));
+			}
+		}
+
 		///<summary>Flags the letter as deleted. The row and its file are kept and show with Audit checked.</summary>
 		public static void Delete(Document document,long userNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				ChartLetterSaves.Delete(document.DocNum);
+				document.ChartLetterStatus=(byte)EnumChartLetterStatus.Deleted;
+				return;
+			}
 			Document documentDb=Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true);
 			if(documentDb==null || !IsChartLetter(documentDb)) {
 				throw new ApplicationException(Lans.g("ChartLetters","The chart letter no longer exists."));
@@ -260,6 +288,7 @@ namespace OpenPmsDentalBusiness {
 		///changed.</summary>
 		public static bool UpdateProperties(Document document,Document documentOld,long userNum) {
 			Meth.NoCheckMiddleTierRole();
+			ImagesCalls.CheckDirect("ChartLetters.UpdateProperties");//MA-ROUTE-FORMS: ChartLetterSaves.Update, with what was done in the signature box
 			if(document.DateCreated>DateTime.Now) {
 				throw new ApplicationException(Lans.g("ChartLetters","A chart letter cannot be dated in the future."));
 			}
@@ -288,6 +317,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Logs that the file no longer produces its stored hash, so it was edited outside the program.</summary>
 		public static void LogHashMismatch(Document document,long userNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				ChartLetterSaves.LogMismatch(document.DocNum);
+				return;
+			}
 			MakeLog(EnumPermType.ImageEdit,document,Lans.g("ChartLetters","Chart letter edited outside the program (hash mismatch detected)"),userNum);
 		}
 
@@ -337,6 +370,10 @@ namespace OpenPmsDentalBusiness {
 			byte[] fileBytes=ChartLetterEditSession.ReadShared(chartLetterOrphanedEdit.WorkingFilePath);
 			if(fileBytes.Length==0) {
 				throw new ApplicationException(Lans.g("ChartLetters","The chart letter has no content."));
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: the API decides whether it is the next version or a letter of its own
+				return ChartLetterSaves.Recover(patient.PatNum,chartLetterOrphanedEdit.BaseDocNum,Path.GetFileNameWithoutExtension(chartLetterOrphanedEdit.WorkingFilePath),
+					NormalizeExtension(Path.GetExtension(chartLetterOrphanedEdit.WorkingFilePath)),fileBytes);
 			}
 			Document documentBase=Documents.GetByNum(chartLetterOrphanedEdit.BaseDocNum,doReturnNullIfNotFound:true);
 			if(documentBase!=null && documentBase.PatNum!=patient.PatNum) {

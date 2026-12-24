@@ -27,6 +27,7 @@ namespace OpenPmsApi.Tests {
 		private readonly ApiTransport _transport;
 		private readonly PrefsFilled _prefsFilled=new PrefsFilled();
 		private readonly B.Userod? _userodWas=B.Security.CurUser;
+		private readonly bool _isUnitTestWas=CodeBase.ODBuild.IsUnitTest;
 		private readonly BackgroundSaves _backgroundSavesWas=ImagesCalls.Background;
 		public FakeApiServer Server { get; }
 		public FakeSetupListsApi Api { get; }=new FakeSetupListsApi();
@@ -42,6 +43,7 @@ namespace OpenPmsApi.Tests {
 			ApiRows.FuncGetSessionOverride=() => apiSession;
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Images;
 			ImagesCalls.Background=new BackgroundSaves(action => action());//at once
+			CodeBase.ODBuild.IsUnitTest=true;//a message box fails the test instead of waiting for a click
 			SetupListsL.ActionShowOverride=ListShown.Add;
 			B.Clinics.FillCacheFromTable(B.Crud.ClinicCrud.ListToTable(new List<B.Clinic>()));
 			B.UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<B.UserGroupAttach> {
@@ -60,6 +62,7 @@ namespace OpenPmsApi.Tests {
 		public void Dispose() {
 			B.Security.CurUser=_userodWas;
 			ImagesCalls.Background=_backgroundSavesWas;
+			CodeBase.ODBuild.IsUnitTest=_isUnitTestWas;
 			SetupListsL.ActionShowOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRows.FuncGetSessionOverride=null;

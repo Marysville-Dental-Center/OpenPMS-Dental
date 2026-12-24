@@ -4419,6 +4419,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.ImagesArea.ImagesMaintenance.IsCheckRouted(dbmMode)) {//MA-ROUTE-FORMS: through runImagesMaintenanceCheck
+				return Api.ImagesArea.ImagesMaintenance.RunCheck(MethodBase.GetCurrentMethod().Name,verbose);
+			}
 			//Gets a list of documents with dates that are invalid (0001-01-01). The list should be blank. If not, then the document's date will be set to 001-01-02 which will allow deletion.
 			string command="SELECT COUNT(*) FROM document WHERE DateCreated="+POut.Date(new DateTime(1,1,1));
 			int numFound=PIn.Int(Db.GetCount(command));
@@ -4446,6 +4449,9 @@ namespace OpenPmsDentalBusiness {
 		public static string DocumentWithNoCategory(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.ImagesArea.ImagesMaintenance.IsCheckRouted(dbmMode)) {//MA-ROUTE-FORMS: through runImagesMaintenanceCheck
+				return Api.ImagesArea.ImagesMaintenance.RunCheck(MethodBase.GetCurrentMethod().Name,verbose);
 			}
 			string command="SELECT DocNum FROM document WHERE DocCategory=0 AND ChartLetterStatus=0";//Chart letters have no category on purpose.
 			DataTable table=Db.GetTable(command);
@@ -10606,6 +10612,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.ImagesArea.ImagesMaintenance.IsCheckRouted(dbmMode)) {//MA-ROUTE-FORMS: through runImagesMaintenanceCheck
+				return Api.ImagesArea.ImagesMaintenance.RunCheck(MethodBase.GetCurrentMethod().Name,verbose);
+			}
 			string command="SELECT SheetNum FROM sheet WHERE SheetType="+POut.Int((int)SheetTypeEnum.DepositSlip);
 			DataTable table=Db.GetTable(command);
 			string log="";
@@ -10637,6 +10646,9 @@ namespace OpenPmsDentalBusiness {
 		public static string SheetFieldsWithEmptyItemColor(bool verbose,DbmMode dbmMode){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 			return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.ImagesArea.ImagesMaintenance.IsCheckRouted(dbmMode)) {//MA-ROUTE-FORMS: through runImagesMaintenanceCheck
+				return Api.ImagesArea.ImagesMaintenance.RunCheck(MethodBase.GetCurrentMethod().Name,verbose);
 			}
 		 	string command=$@"SELECT SUM(c) FROM (SELECT COUNT(*) c FROM sheetfield WHERE ItemColor={POut.Int(Color.Empty.ToArgb())} 
 				UNION ALL
@@ -10670,6 +10682,9 @@ namespace OpenPmsDentalBusiness {
 		public static string SheetsWithNoSheetFields(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.ImagesArea.ImagesMaintenance.IsCheckRouted(dbmMode)) {//MA-ROUTE-FORMS: through runImagesMaintenanceCheck
+				return Api.ImagesArea.ImagesMaintenance.RunCheck(MethodBase.GetCurrentMethod().Name,verbose);
 			}
 			string command=@"SELECT sheet.SheetNum 
 				FROM sheet 

@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	public partial class FormDatabaseMaintenance {
@@ -82,7 +83,8 @@ namespace OpenPmsDental {
 			}
 			string strResult="";
 			ProgressWin progressOD=new ProgressWin();
-			progressOD.ActionMain=() => strResult=DatabaseMaintenances.CreateDocumentsFromBase64Notes().GetLog();
+			progressOD.ActionMain=() => strResult=ImagesMaintenance.IsCheckRouted(DbmMode.Fix) ? ImagesMaintenance.RunCheck("CreateDocumentsFromBase64Notes",verbose:true)
+				: DatabaseMaintenances.CreateDocumentsFromBase64Notes().GetLog();//MA-ROUTE-FORMS
 			try {
 				progressOD.ShowDialog();
 			}

@@ -180,6 +180,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public static string ETagOf(JsonNode jsonNode) {
+			if(jsonNode["IsAutoImportDue"]!=null) {//of saveEForm's answer: says something of the save, not of the form
+				jsonNode=jsonNode.DeepClone();
+				jsonNode.AsObject().Remove("IsAutoImportDue");
+			}
 			return "\""+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(jsonNode.ToJsonString()))).Substring(0,16)+"\"";
 		}
 	}

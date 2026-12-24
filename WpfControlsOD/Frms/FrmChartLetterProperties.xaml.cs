@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Input;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -174,6 +175,7 @@ namespace OpenPmsDental {
 			_document.DateCreated=dateTimeEntered;
 			_document.Description=textDescript.Text;
 			_document.ProvNum=comboProv.GetSelectedProvNum();
+			System.Text.Json.Nodes.JsonObject jsonObjectSignature=null;//what was done in the box, for the API
 			if(_isSignatureChanged) {
 				//S3a-14g: a Topaz signature the 32-bit helper lost stops the save here, with the message, before the letter is written (SigIsBlank and
 				//GetSignature throw for it); the window stays open, so the user can clear the box and sign again. Before, the program ended.
@@ -182,6 +184,7 @@ namespace OpenPmsDental {
 						signatureBoxWrapper.CheckTopazSignatureReachable();
 					}
 					if(signatureBoxWrapper.SigIsBlank) {
+						jsonObjectSignature=_documentOld.Signature=="" ? null : FormSignatures.MakeCleared();
 						_document.Signature="";
 						_document.SigIsTopaz=false;
 					}
@@ -191,6 +194,11 @@ namespace OpenPmsDental {
 								+"to store a new version first.");
 							return;
 						}
+						if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: the API seals it over the file it reads itself
+							List<List<System.Drawing.PointF>> listStrokes=signatureBoxWrapper.GetStrokes(out System.Drawing.SizeF sizeBox);
+							jsonObjectSignature=ChartLetterSaves.ToSent(false,signatureBoxWrapper.GetSigIsTopaz(),signatureBoxWrapper.GetSignature,listStrokes,sizeBox,
+								ChartLetters.GetSignatureKeyData(_arrayFileBytes));
+						}
 						_document.Signature=signatureBoxWrapper.GetSignature(ChartLetters.GetSignatureKeyData(_arrayFileBytes));
 						_document.SigIsTopaz=signatureBoxWrapper.GetSigIsTopaz();
 					}
@@ -199,6 +207,12 @@ namespace OpenPmsDental {
 					MsgBox.Show(ex.Message);
 					return;
 				}
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				if(SetupListsL.TrySave(() => ChartLetterSaves.Update(_document,_documentOld,jsonObjectSignature))) {
+					IsDialogOK=true;
+				}
+				return;
 			}
 			try {
 				ChartLetters.UpdateProperties(_document,_documentOld,Security.CurUser.UserNum);

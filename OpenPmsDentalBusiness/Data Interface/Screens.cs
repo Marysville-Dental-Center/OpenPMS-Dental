@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
   ///<summary></summary>
@@ -69,6 +70,9 @@ namespace OpenPmsDentalBusiness{
 			if(screen==null) {
 				screen=new Screen();
 				screen.ScreenGroupNum=(long)SheetParameter.GetParamByName(sheet.Parameters,"ScreenGroupNum").ParamValue;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: the API takes the values from the sheet as it is stored
+				return ScreenSaves.SaveFromSheet(sheet.SheetNum,screen.ScreenPatNum);
 			}
 			screen.SheetNum=sheet.SheetNum;
 			if(sheet.SheetFields.Exists(x => x.FieldName=="Age")) {
@@ -473,6 +477,10 @@ namespace OpenPmsDentalBusiness{
 				screen.ScreenNum=Meth.GetLong(MethodBase.GetCurrentMethod(),screen);
 				return screen.ScreenNum;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				ScreenSaves.Add(screen);
+				return screen.ScreenNum;
+			}
 			return Crud.ScreenCrud.Insert(screen);
 		}
 
@@ -480,6 +488,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Update(OpenPmsDentalBusiness.Screen screen){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),screen);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				ScreenSaves.Update(screen);
 				return;
 			}
 			Crud.ScreenCrud.Update(screen);
@@ -491,12 +503,17 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),screen);
 				return;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				ScreenSaves.Delete(screen.ScreenNum);
+				return;
+			}
 			string command = "DELETE from screen WHERE ScreenNum = '"+POut.Long(screen.ScreenNum)+"'";
 			Db.NonQ(command);
 		}
 
 		///<summary>Deletes a Screen that has the attached sheetNum.  Deleting screen sheets are the same as deleting the screen itself.</summary>
 		public static void DeleteForSheet(long sheetNum) {
+			ImagesCalls.CheckDirect("Screens.DeleteForSheet");//MA-ROUTE-FORMS: a sheet's screening goes with it
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheetNum);
 				return;
@@ -512,6 +529,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(), listScreenNums);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				listScreenNums.ForEach(ScreenSaves.Delete);
 				return;
 			}
 			string command="DELETE FROM screen WHERE ScreenNum IN ("+string.Join(",",listScreenNums.Select(x => POut.Long(x)))+")";

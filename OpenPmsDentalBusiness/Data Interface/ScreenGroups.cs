@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
   ///<summary></summary>
@@ -36,11 +37,17 @@ namespace OpenPmsDentalBusiness{
 				screenGroup.ScreenGroupNum=Meth.GetLong(MethodBase.GetCurrentMethod(),screenGroup);
 				return screenGroup.ScreenGroupNum;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				screenGroup.ScreenGroupNum=0;//it can be a copy of the last one
+				ScreenSaves.SaveGroup(screenGroup,new List<ScreenPat>());
+				return screenGroup.ScreenGroupNum;
+			}
 			return Crud.ScreenGroupCrud.Insert(screenGroup);
 		}
 
 		///<summary></summary>
 		public static void Update(ScreenGroup screenGroup){
+			ImagesCalls.CheckDirect("ScreenGroups.Update");//MA-ROUTE-FORMS: with its patients (ScreenSaves.SaveGroup)
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),screenGroup);
 				return;
@@ -52,6 +59,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(ScreenGroup screenGroup){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),screenGroup);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				ScreenSaves.DeleteGroup(screenGroup.ScreenGroupNum);
 				return;
 			}
 			string command="SELECT SheetNum FROM screen WHERE ScreenGroupNum="+POut.Long(screenGroup.ScreenGroupNum)+" AND SheetNum!=0";

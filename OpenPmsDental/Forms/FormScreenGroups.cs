@@ -128,7 +128,7 @@ namespace OpenPmsDental{
 				MessageBox.Show("Not allowed to delete a screening group with items in it.");
 				return;
 			}
-			ScreenGroups.Delete(screenGroup);
+			SetupListsL.TrySave(() => ScreenGroups.Delete(screenGroup));
 			FillGrid();
 		}
 

@@ -216,8 +216,10 @@ namespace OpenPmsDental{
 			if(ScreenPatCur!=null) {
 				ScreenPatCur.PatScreenPerm=PatScreenPerm.Unknown;
 			}
+			if(!SetupListsL.TrySave(() => Screens.Delete(ScreenCur))) {
+				return;
+			}
 			IsDeleted=true;
-			Screens.Delete(ScreenCur);
 			DialogResult=DialogResult.Cancel;
 		}
 
@@ -258,11 +260,16 @@ namespace OpenPmsDental{
 			ScreenCur.MissingAllTeeth=GetCheckState(checkMissingAllTeeth);
 			ScreenCur.Birthdate=PIn.Date(textBirthdate.Text);//"" is OK
 			ScreenCur.Comments=textComments.Text;
-			if(IsNew) {
-				Screens.Insert(ScreenCur);
-			}
-			else {
-				Screens.Update(ScreenCur);
+			if(!SetupListsL.TrySave(() => {
+				if(IsNew) {
+					Screens.Insert(ScreenCur);
+				}
+				else {
+					Screens.Update(ScreenCur);
+				}
+			}))
+			{
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

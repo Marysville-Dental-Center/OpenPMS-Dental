@@ -91,6 +91,7 @@ namespace OpenPmsDentalBusiness {
 		///workstation, like the Images module, because it writes files through this computer's A to Z folder path.</summary>
 		public static Base64DocumentsResult CreateDocumentsFromBase64Notes() {
 			Meth.NoCheckMiddleTierRole();
+			Api.ImagesArea.ImagesCalls.CheckDirect("DatabaseMaintenances.CreateDocumentsFromBase64Notes");//MA-ROUTE-FORMS: runImagesMaintenanceCheck
 			Base64DocumentsResult result=new Base64DocumentsResult();
 			List<long> listDocNums=GetDocNumsWithBase64Notes();
 			result.CountFound=listDocNums.Count;

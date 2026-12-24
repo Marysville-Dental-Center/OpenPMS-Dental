@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -11,6 +12,10 @@ namespace OpenPmsDentalBusiness {
 		public static long Insert(ScreenPat screenPat) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				screenPat.ScreenPatNum=Meth.GetLong(MethodBase.GetCurrentMethod(),screenPat);
+				return screenPat.ScreenPatNum;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				ScreenSaves.AddPatient(screenPat);
 				return screenPat.ScreenPatNum;
 			}
 			return Crud.ScreenPatCrud.Insert(screenPat);
@@ -27,6 +32,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Inserts, updates, or deletes rows to reflect changes between listScreenPats and stale listScreenPatsOld.</summary>
 		public static bool Sync(List<ScreenPat> listScreenPats,List<ScreenPat> listScreenPatsOld) {
+			ImagesCalls.CheckDirect("ScreenPats.Sync");//MA-ROUTE-FORMS
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listScreenPats,listScreenPatsOld);
 			}

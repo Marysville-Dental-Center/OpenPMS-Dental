@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using System.Linq;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental{
@@ -35,8 +36,11 @@ namespace OpenPmsDental{
 		}
 
 		private void FormScreenGroup_Load(object sender, System.EventArgs e) {
-			if(_screenGroup.IsNew) {
-				ScreenGroups.Insert(_screenGroup);
+			if(_screenGroup.IsNew && !SetupListsL.TrySave(() => ScreenGroups.Insert(_screenGroup))) {
+				_screenGroup.IsNew=false;//there is nothing to delete as the window closes
+				DialogResult=DialogResult.Cancel;
+				Close();
+				return;
 			}
 			_listScreenPats=ScreenPats.GetForScreenGroup(_screenGroup.ScreenGroupNum);
 			_listScreenPatsOld=_listScreenPats.Select(x => x.Clone()).ToList();
@@ -188,7 +192,9 @@ namespace OpenPmsDental{
 				}
 				MsgBox.Show($"Screening sheet mismatch(es) encountered, removing the sheet(s) for {removedSheetPatientNames} from the screening group." );
 				List<long> listScreenNumsToRemove=listScreensToDelete.Select(x=>x.ScreenNum).ToList();
-				Screens.DeleteScreens(listScreenNumsToRemove);
+				if(!SetupListsL.TrySave(() => Screens.DeleteScreens(listScreenNumsToRemove))) {
+					return;
+				}
 				_listScreens.RemoveAll(x=>listScreenNumsToRemove.Contains(x.ScreenNum));
 			}
 			gridMain.Title=Lan.g(this,"Screenings")+" - "+_listScreens.Count;
@@ -278,7 +284,9 @@ namespace OpenPmsDental{
 				if(formSheetFillEdit.DialogResult!=DialogResult.OK) {
 					return;
 				}
-				Screens.CreateScreenFromSheet(sheet,screen);
+				if(!SetupListsL.TrySave(() => Screens.CreateScreenFromSheet(sheet,screen))) {
+					return;
+				}
 				screen.ScreenGroupOrder++;
 				FillGrid();
 			}
@@ -427,7 +435,9 @@ namespace OpenPmsDental{
 					break;
 				}
 				if(formSheetFillEdit.SheetCur!=null) {//It wasn't deleted, create a screen.
-					Screens.CreateScreenFromSheet(sheet,screen);
+					if(!SetupListsL.TrySave(() => Screens.CreateScreenFromSheet(sheet,screen))) {
+						break;
+					}
 					//Now try and process the screening chart for treatment planned sealants.
 					if(ProcedureCodes.GetCodeNum("D1351")==0) {
 						MsgBox.Show(this,"The required sealant code is not present in the database.  The screening chart will not be processed.");
@@ -515,7 +525,7 @@ namespace OpenPmsDental{
 				}
 				ShowProceduresRefused(Screens.ProcessScreenChart(sheet,ScreenChartType.TP|ScreenChartType.C,provNum,formSheetFillEdit.SheetCur.SheetNum,listSheetFieldsChartOrigVals,listSheetFieldsProcOrigVals));						
 			}
-			_listScreens[gridMain.GetSelectedIndex()]=Screens.CreateScreenFromSheet(sheet,_listScreens[gridMain.GetSelectedIndex()]);
+			SetupListsL.TrySave(() => _listScreens[gridMain.GetSelectedIndex()]=Screens.CreateScreenFromSheet(sheet,_listScreens[gridMain.GetSelectedIndex()]));
 		}
 
 		private void patContextMenuItem_Click(object sender,EventArgs e) {
@@ -615,7 +625,7 @@ namespace OpenPmsDental{
 				if (patient.GradeLevel!=0) {
 					_listScreens[i].GradeLevel=patient.GradeLevel;
 				}
-				Screens.Update(_listScreens[i]);
+				SetupListsL.TrySave(() => Screens.Update(_listScreens[i]));
 				FillGrid();
 			}
 		}
@@ -651,7 +661,9 @@ namespace OpenPmsDental{
 			screenPat.PatNum=frmPatientSelect.PatNumSelected;
 			screenPat.PatScreenPerm=PatScreenPerm.Unknown;
 			screenPat.ScreenGroupNum=_screenGroup.ScreenGroupNum;
-			ScreenPats.Insert(screenPat);
+			if(!SetupListsL.TrySave(() => ScreenPats.Insert(screenPat))) {
+				return;
+			}
 			_listScreenPats.Add(screenPat);
 			_listScreenPatsOld.Add(screenPat.Clone());
 			FillScreenPats();
@@ -670,7 +682,9 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to delete this screening group? All screenings in this group will be deleted.")) {
 				return;
 			}
-			ScreenGroups.Delete(_screenGroup);//Also deletes screens.
+			if(!SetupListsL.TrySave(() => ScreenGroups.Delete(_screenGroup))) {//Also deletes screens.
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -721,6 +735,12 @@ namespace OpenPmsDental{
 			else {
 				_screenGroup.SheetDefNum=_listSheetDefsScreening[comboSheetDefs.SelectedIndex-1].SheetDefNum;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				if(SetupListsL.TrySave(() => ScreenSaves.SaveGroup(_screenGroup,_listScreenPats))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			ScreenPats.Sync(_listScreenPats,_listScreenPatsOld);
 			ScreenGroups.Update(_screenGroup);
 			DialogResult=DialogResult.OK;
@@ -728,7 +748,7 @@ namespace OpenPmsDental{
 
 		private void FormScreenGroupEdit_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_screenGroup.IsNew && DialogResult==DialogResult.Cancel) {
-				ScreenGroups.Delete(_screenGroup);//Also deletes screens.
+				SetupListsL.TrySave(() => ScreenGroups.Delete(_screenGroup));//Also deletes screens.
 			}
 		}
 

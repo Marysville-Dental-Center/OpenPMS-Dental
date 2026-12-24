@@ -1,0 +1,272 @@
+// MA-ROUTE-FORMS (docs/specs/api-images-forms.md, 3.8, 3.13, 3.14 and section 11): chart letters, EOBs, school screenings and the area's maintenance checks through the
+// OpenPMS API: a file goes out once with its key and fingerprint, a refusal in the program's words, a signature over the file, and that every writer of the area's tables
+// asks whether the area is routed.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class LettersAndEobsRouteTests {
+		private static readonly byte[] _arrayFile=Encoding.UTF8.GetBytes("A synthetic letter.");
+		private static readonly DateTime _dateTime=new DateTime(2026,3,4,9,30,0);
+		private FormsKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new FormsKit();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		#region Chart letters
+		private static JsonObject Letter(long docNum,bool isSigned=false,bool isState=false) {
+			JsonObject letter=new JsonObject { ["DocNum"]=docNum,["PatNum"]=11,["DateCreated"]=FormsKit.ToText(_dateTime),["Description"]="Referral",["ProvNum"]=3,["UserNum"]=7,
+				["FileName"]="Letter_"+docNum+".docx",["Status"]="Current",["ChartLetterHash"]=B.ChartLetters.ComputeHash(_arrayFile),["IsSigned"]=isSigned,["ETag"]="\"e"+docNum+"\"" };
+			if(isState) {
+				letter["File"]="Match";
+				letter["FileHash"]=B.ChartLetters.ComputeHash(_arrayFile);
+				letter["Valid"]=null;
+			}
+			return letter;
+		}
+
+		private static B.Document DocumentOf(long docNum) {
+			return new B.Document { DocNum=docNum,PatNum=11,DateCreated=_dateTime,Description="Referral",ProvNum=3,UserNum=7,FileName="Letter_"+docNum+".docx",
+				ChartLetterStatus=(byte)B.EnumChartLetterStatus.Current,ChartLetterHash=B.ChartLetters.ComputeHash(_arrayFile),Signature="",Note="" };
+		}
+
+		[TestMethod]
+		public void ANewLetter_IsItsRecordAndItsFile() {
+			_kit.Api.Serve(ApiOperations.CreateChartLetter,call => Letter(71));
+			B.Document document=B.ChartLetters.CreateLetter(new B.Patient { PatNum=11 },_arrayFile,"DOCX","Referral",3,7,_dateTime,"");
+			_kit.AssertRequests("POST /documents/ChartLetters");
+			CollectionAssert.AreEqual(_arrayFile,_kit.Api.ListFiles.Single().file);
+			JsonObject letter=_kit.Api.ListFiles.Single().body;
+			Assert.AreEqual(".docx",(string?)letter["Extension"]);
+			Assert.AreEqual(64,((string)letter["Sha256"]!).Length);
+			Assert.IsTrue(Guid.TryParse((string?)letter["FileKey"],out _));
+			Assert.AreEqual("71 Letter_71.docx "+B.EnumChartLetterStatus.Current,document.DocNum+" "+document.FileName+" "+B.ChartLetters.GetStatus(document));
+			Assert.AreEqual(_dateTime,document.DateCreated);
+		}
+
+		[TestMethod]
+		public void ASavedEdit_IsTheNextVersion_TheSameEditHasTheSameKey_AnotherHasAnother() {
+			_kit.Api.Serve(ApiOperations.SaveChartLetterVersion,call => Letter(72));
+			Assert.AreEqual(72,B.ChartLetters.SaveNewVersion(DocumentOf(71),new B.Patient { PatNum=11 },_arrayFile,7,"")!.DocNum);
+			B.ChartLetters.SaveNewVersion(DocumentOf(71),new B.Patient { PatNum=11 },_arrayFile,7,"");
+			B.ChartLetters.SaveNewVersion(DocumentOf(71),new B.Patient { PatNum=11 },Encoding.UTF8.GetBytes("Another"),7,"");
+			_kit.AssertRequests("POST /documents/71/ChartLetter/Versions","POST /documents/71/ChartLetter/Versions","POST /documents/71/ChartLetter/Versions");
+			List<string> listKeys=_kit.Api.ListFiles.Select(x => (string)x.body["FileKey"]!).ToList();
+			Assert.AreEqual(listKeys[0],listKeys[1]);
+			Assert.AreNotEqual(listKeys[0],listKeys[2]);
+			_kit.Api.Serve(ApiOperations.SaveChartLetterVersion,call => Letter(71));
+			Assert.IsNull(B.ChartLetters.SaveNewVersion(DocumentOf(71),new B.Patient { PatNum=11 },_arrayFile,7,""),"the current version has these bytes");
+		}
+
+		[TestMethod]
+		public void AnEditSomebodyElseCameBefore_IsRefusedInTheProgramsWords_AndAnotherUsersEditIsNotStoredAsOnesOwn() {
+			_kit.Api.Serve(ApiOperations.SaveChartLetterVersion,call => Letter(72));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,ChartLetterSaves.CodeNotCurrent,"Not current");
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.ChartLetters.SaveNewVersion(DocumentOf(71),new B.Patient { PatNum=11 },_arrayFile,7,""));
+			StringAssert.StartsWith(ex.Message,"This chart letter was changed or deleted by another user.");
+			_kit.TakeRequests();
+			ex=Assert.ThrowsExactly<ApplicationException>(() => B.ChartLetters.SaveNewVersion(DocumentOf(71),new B.Patient { PatNum=11 },_arrayFile,8,""));
+			StringAssert.Contains(ex.Message,"no longer signed in");
+			_kit.AssertRequests();
+		}
+
+		[TestMethod]
+		public void Properties_SendWhatDiffers_ASignatureWithIt_AndNothingForNothing() {
+			_kit.Api.Documents["/documents/71/ChartLetter"]=Letter(71,isState:true);
+			_kit.Api.Serve(ApiOperations.UpdateChartLetter,call => Letter(71),call => null!);
+			B.Document document=DocumentOf(71);
+			Assert.IsFalse(ChartLetterSaves.Update(document,DocumentOf(71),null));
+			_kit.AssertRequests();
+			document.Description="Referral 2";
+			string keyText=B.ChartLetters.GetSignatureKeyData(_arrayFile);
+			JsonObject signature=ChartLetterSaves.ToSent(false,true,x => "AB12",null,SizeF.Empty,keyText);
+			Assert.IsTrue(ChartLetterSaves.Update(document,DocumentOf(71),signature));
+			FormsKit.AssertJson("{'Device':{'Signature':'AB12','KeyText':'"+keyText+"'},'Description':'Referral 2'}",_kit.GetBody());
+			Assert.AreEqual("\"e71\"",_kit.Server.GetRequests().Last().GetHeader("If-Match"));
+			_kit.AssertRequests("GET /documents/71/ChartLetter","PUT /documents/71/ChartLetter");
+			B.Document documentStale=DocumentOf(71);
+			documentStale.Description="Older";
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => ChartLetterSaves.Update(document,documentStale,null));
+			_kit.AssertRequests("GET /documents/71/ChartLetter");
+		}
+
+		[TestMethod]
+		public void Delete_AndAChangedFile_AreOneCallEach() {
+			_kit.Api.Documents["/documents/71/ChartLetter"]=Letter(71,isState:true);
+			_kit.Api.Serve(ApiOperations.DeleteChartLetter,call => null,call => null!);
+			_kit.Api.Serve(ApiOperations.LogChartLetterMismatch,call => new JsonObject { ["Logged"]=true });
+			B.Document document=DocumentOf(71);
+			B.ChartLetters.Delete(document,7);
+			Assert.AreEqual(B.EnumChartLetterStatus.Deleted,B.ChartLetters.GetStatus(document));
+			_kit.AssertRequests("GET /documents/71/ChartLetter","DELETE /documents/71/ChartLetter");
+			B.ChartLetters.LogHashMismatch(document,7);
+			_kit.AssertRequests("POST /documents/71/ChartLetter/LogMismatch");
+		}
+
+		[TestMethod]
+		public void AnEditFoundOnThisComputer_BecomesWhatTheApiSays() {
+			string path=Path.Combine(Path.GetTempPath(),"opms-letter-"+Guid.NewGuid().ToString("N")+".docx");
+			File.WriteAllBytes(path,_arrayFile);
+			try {
+				B.ChartLetterOrphanedEdit chartLetterOrphanedEdit=new B.ChartLetterOrphanedEdit { PatNum=11,BaseDocNum=71,WorkingFilePath=path };
+				_kit.Api.Serve(ApiOperations.RecoverChartLetterEdit,call => new JsonObject { ["Result"]="SeparateLetter",["Letter"]=Letter(73) });
+				Assert.AreEqual(73,B.ChartLetters.RecoverOrphanedEdit(chartLetterOrphanedEdit,new B.Patient { PatNum=11 },7,"")!.DocNum);
+				JsonObject edit=_kit.Api.ListFiles.Single().body;
+				Assert.AreEqual("71 .docx "+Path.GetFileNameWithoutExtension(path),edit["BaseDocNum"]+" "+edit["Extension"]+" "+edit["Title"]);
+				_kit.Api.Serve(ApiOperations.RecoverChartLetterEdit,call => new JsonObject { ["Result"]="Unchanged",["Letter"]=Letter(71) });
+				Assert.IsNull(B.ChartLetters.RecoverOrphanedEdit(chartLetterOrphanedEdit,new B.Patient { PatNum=11 },7,""));
+			}
+			finally {
+				File.Delete(path);
+			}
+		}
+		#endregion Chart letters
+
+		#region EOBs
+		[TestMethod]
+		public void AnEob_IsSentWithItsFile_AndDeletedWithIt_OneInUseStays() {
+			JsonObject eob=FormsKit.ToJson(new B.EobAttach { EobAttachNum=61,ClaimNumPreAuth=7,FileName="20260304_093000_61.pdf",DateTCreated=_dateTime });
+			_kit.Api.Serve(ApiOperations.AttachEob,call => eob.DeepClone());
+			B.EobAttach eobAttach=EobSaves.Attach(_arrayFile,".pdf",_dateTime,0,7,Guid.NewGuid());
+			JsonObject body=_kit.Api.ListFiles.Single().body;
+			Assert.IsNull(body["ClaimPaymentNum"]);
+			Assert.AreEqual(7,(long)body["ClaimNumPreAuth"]!);
+			Assert.AreEqual("20260304_093000_61.pdf",eobAttach.FileName);
+			_kit.TakeRequests();
+			_kit.Api.Documents["/eobattaches/61"]=eob;
+			_kit.Api.Serve(ApiOperations.DeleteEobAttach,call => null,call => "/eobattaches/61");
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"file_in_use","The file is in use.");
+			Assert.AreEqual("file_in_use",Assert.ThrowsExactly<ApiException>(() => B.ImageStore.DeleteEobAttach(eobAttach)).Code);
+			B.ImageStore.DeleteEobAttach(eobAttach);
+			_kit.AssertRequests("GET /eobattaches/61","DELETE /eobattaches/61","GET /eobattaches/61","DELETE /eobattaches/61");
+		}
+		#endregion EOBs
+
+		#region Screenings
+		[TestMethod]
+		public void AGroup_IsSavedWithItsPatients_AndAPatientIsAddedToWhatIsStored() {
+			_kit.Api.Serve(ApiOperations.SaveScreenGroup,call => {
+				long num=(long?)call.Body["ScreenGroupNum"]??81;
+				JsonObject group=FormsKit.ToJson(new B.ScreenGroup { ScreenGroupNum=num });
+				FormsKit.Take(group,call.Body);
+				group["ScreenGroupNum"]=num;
+				group["Patients"]=new JsonArray(call.Body["Patients"]!.AsArray().Select(x => {
+					JsonObject patient=FormsKit.ToJson(new B.ScreenPat { ScreenPatNum=_kit.Api.NextKey(),ScreenGroupNum=num });
+					FormsKit.Take(patient,x!.AsObject());
+					return (JsonNode?)patient;
+				}).ToArray());
+				_kit.Api.Documents["/screengroups/"+num+"/Whole"]=group;
+				return group.DeepClone();
+			},call => call.Body["ScreenGroupNum"]==null ? "" : "/screengroups/"+call.Body["ScreenGroupNum"]+"/Whole");
+			B.ScreenGroup screenGroup=new B.ScreenGroup { ScreenGroupNum=80,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" };
+			B.ScreenGroups.Insert(screenGroup);//a copy of the last one is a new group
+			Assert.AreEqual(81,screenGroup.ScreenGroupNum);
+			_kit.AssertRequests("POST /screengroups/Save");
+			B.ScreenPat screenPat=new B.ScreenPat { PatNum=11,ScreenGroupNum=81 };
+			B.ScreenPats.Insert(screenPat);
+			_kit.AssertRequests("GET /screengroups/81/Whole","POST /screengroups/Save");
+			B.ScreenPat screenPat2=new B.ScreenPat { PatNum=12,ScreenGroupNum=81 };
+			B.ScreenPats.Insert(screenPat2);
+			Assert.AreEqual(2,_kit.GetBody()["Patients"]!.AsArray().Count);
+			Assert.IsTrue(screenPat.ScreenPatNum>0 && screenPat2.ScreenPatNum>screenPat.ScreenPatNum);
+		}
+
+		[TestMethod]
+		public void AScreening_IsAdded_Changed_Deleted_AndTakenFromItsSheet() {
+			_kit.Api.Serve(ApiOperations.CreateScreen,call => {
+				JsonObject screenNew=FormsKit.ToJson(new B.Screen { ScreenNum=91 });
+				FormsKit.Take(screenNew,call.Body);
+				return _kit.Api.Documents["/screens/91"]=screenNew;
+			});
+			_kit.Api.Serve(ApiOperations.UpdateScreen,call => _kit.Api.Documents["/screens/91"].DeepClone(),call => "/screens/91");
+			_kit.Api.Serve(ApiOperations.DeleteScreen,call => null,call => "/screens/91");
+			_kit.Api.Serve(ApiOperations.SaveScreenFromSheet,call => FormsKit.ToJson(new B.Screen { ScreenNum=92,SheetNum=(long)call.Body["SheetNum"]!,Age=8 }));
+			B.Screen screen=new B.Screen { ScreenGroupNum=81,Age=7,Comments="" };
+			B.Screens.Insert(screen);
+			Assert.AreEqual(91,screen.ScreenNum);
+			_kit.AssertRequests("POST /screens");
+			screen.Age=8;
+			B.Screens.Update(screen);
+			FormsKit.AssertJson("{'Age':8}",_kit.GetBody());
+			B.Screens.Delete(screen);
+			_kit.AssertRequests("GET /screens/91","PUT /screens/91","GET /screens/91","DELETE /screens/91");
+			B.Sheet sheet=new B.Sheet { SheetNum=31,SheetType=B.SheetTypeEnum.Screening,SheetFields=new List<B.SheetField>(),
+				Parameters=new List<B.SheetParameter> { new B.SheetParameter(true,"ScreenGroupNum") { ParamValue=81L } } };
+			Assert.AreEqual(92,B.Screens.CreateScreenFromSheet(sheet,new B.Screen { ScreenPatNum=5 }).ScreenNum);
+			FormsKit.AssertJson("{'SheetNum':31,'ScreenPatNum':5}",_kit.GetBody());
+		}
+		#endregion Screenings
+
+		#region The whole area
+		[TestMethod]
+		public void MaintenanceChecks_FixThroughTheApi_ARefusalIsALineOfTheLog() {
+			_kit.Api.Serve(ApiOperations.RunImagesMaintenanceCheck,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Log"]="Fixed: 2\r\n",["Mode"]="Fix",["NumberFound"]=2 });
+			Func<bool,B.DbmMode,string>[] arrayChecks=new Func<bool,B.DbmMode,string>[] { B.DatabaseMaintenances.DocumentWithInvalidDate,B.DatabaseMaintenances.DocumentWithNoCategory,
+				B.DatabaseMaintenances.SheetDepositSlips,B.DatabaseMaintenances.SheetFieldsWithEmptyItemColor,B.DatabaseMaintenances.SheetsWithNoSheetFields };
+			foreach(Func<bool,B.DbmMode,string> funcCheck in arrayChecks) {
+				Assert.AreEqual("Fixed: 2\r\n",funcCheck(false,B.DbmMode.Fix));
+				Assert.AreEqual(funcCheck.Method.Name,(string?)_kit.GetBody()["Check"]);
+			}
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"no_image_category","There is no image category.");
+			StringAssert.StartsWith(B.DatabaseMaintenances.DocumentWithNoCategory(true,B.DbmMode.Fix),"DocumentWithNoCategory: not fixed:");
+		}
+
+		///<summary>Every public writer of the forms' tables is routed or stops: a method of these classes that runs a write without asking first is a new way past the API. The one
+		///exception is listed in docs/port-notes/MA-ROUTE-FORMS.md.</summary>
+		[TestMethod]
+		public void EveryWriterOfTheFormsTables_AsksWhetherTheAreaIsRouted() {
+			string folder=Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDentalBusiness","Data Interface");
+			int countWriters=0;
+			List<string> listNotAsking=new List<string>();
+			foreach(string name in new[] { "Sheets","SheetFields","SheetDefs","SheetFieldDefs","EForms","EFormFields","EFormDefs","EFormFieldDefs","EobAttaches","Screens","ScreenGroups",
+				"ScreenPats" })
+			{
+				string text=Regex.Replace(File.ReadAllText(Path.Combine(folder,name+".cs")).Replace("\r\n","\n"),@"/\*.*?\*/","",RegexOptions.Singleline);
+				foreach(string method in Regex.Split(text,@"\n(?=\t\t(?:public|private|internal) static )").Skip(1)) {
+					if(method.TrimStart().StartsWith("private",StringComparison.Ordinal)
+						|| !Regex.IsMatch(method,@"Crud\.\w+Crud\.(Insert|InsertMany|Update|Delete|DeleteMany|Sync)\(|Db\.NonQ"))
+					{
+						continue;
+					}
+					countWriters++;
+					if(!Regex.IsMatch(method,@"ImagesCalls\.(IsRouted|IsOn|CheckDirect)\(")) {
+						listNotAsking.Add(name+": "+Regex.Match(method,@"(\w+)\(").Groups[1].Value);
+					}
+				}
+			}
+			Assert.AreEqual("EobAttaches: DeleteOfCancelledPayment",string.Join(", ",listNotAsking));
+			Assert.IsTrue(countWriters>30,countWriters.ToString());
+		}
+
+		[TestMethod]
+		public void TheAreaIsOffInThisBuild_AndNamesItsOperationsOnce() {
+			Assert.IsFalse(ApiRouting.AreasInThisBuild.Contains(ApiArea.Images));
+			CollectionAssert.AllItemsAreUnique(ImagesOperations.OperationIds.ToList());
+			ApiRouting.FuncIsRoutedOverride=null;
+			Assert.IsFalse(ImagesCalls.IsOn());
+			Assert.IsFalse(ImagesCalls.IsRouted());
+			ImagesCalls.CheckDirect("A test");
+		}
+		#endregion The whole area
+	}
+}
