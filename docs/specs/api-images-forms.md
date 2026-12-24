@@ -1,6 +1,7 @@
 # Images, sheets and forms onto the OpenPMS API (API-MIGRATE, track M-H)
 
-Status (2026-12-22): inventory and design from the code, nothing built. Section 9 lists the bugs found, section 10 the owner's questions and answers.
+Status (2026-12-24): sheets, eForms, their layouts, chart letters, EOBs, screenings and the maintenance checks are routed, switched off ([7.1](#71-as-built-the-forms-half-switched-off-ma-route-forms-2026-12-24);
+[port note](../port-notes/MA-ROUTE-FORMS.md)); documents, mounts and captures are designed. Section 9 lists the bugs found, section 10 the owner's questions and answers.
 
 Read against the program at `617fed054`, the specification at `8e375d1` and the service at `653ad02`. Paths: `B/` is `OpenPmsDentalBusiness/`, `DI/` is `B/Data Interface/`, `IS`
 is `B/Imaging/ImageStore.cs`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `CID` is `OpenPmsDental/User Controls/ControlImageDisplay.cs`, `CI` is
@@ -205,7 +206,9 @@ the row stays `Polling` for good (bug 28).
 ### 3.8 `eobattach`
 
 Scan, import, paste in the EOB window (`F/FormImages.cs:387, 477, 623, 734`): one owner exactly ("An EOB must belong to exactly one insurance payment or one preauthorization.").
-Pre-authorization EOBs log `ImageCreate` / `ImageDelete` `Preauth EOB attached: <file>` / `Preauth EOB deleted: <file>`; a payment's log nothing. The window checks no permission;
+Pre-authorization EOBs log `ImageCreate` / `ImageDelete` `Preauth EOB attached: <file>` / `Preauth EOB deleted: <file>`; a payment's log nothing when they are attached. **Deleting the EOB of a
+payment that stays** needs `InsPayEdit` for the payment's `CheckDate` and logs `InsPayEdit` `Insurance payment #<n> EOB deleted: <file>` (owner, 2026-12-24); cancelling a new payment takes its EOBs along without
+either. Else the window checks no permission;
 its openers are Insurance Payment, Edit Claim and Enter Estimates. Delete: "Delete EOB?", file (a locked file is passed over silently), row. Deleting a pre-authorization deletes
 its EOBs with `ImageDelete` for the oldest one's date (`DI/EobAttaches.cs:157`).
 
@@ -489,7 +492,7 @@ S served, N specified but not served, X missing. The program is right where the 
 - `imagedraws` create, update, delete: `ImageEdit` in the specification; so does the program since the owner's answer to question 3 (3.6), with
   `SignedImageEdit` on a signed image and the mount's date on a mount; an AI vendor's by `saveImageAnalysis`, with `ImagingModule`.
 - `mountitems` writes and `updateMount`: `ImageEdit` with the mount's date; the program does the same in Mount Info since bug 12.
-- `eobattaches`: `InsPayEdit`; the program's window checks nothing, and is also opened with `ClaimView` for a pre-authorization. Use `InsPayEdit` **or** `ClaimView` for a
+- `eobattaches` (since 2026-12-24 decided for deleting a payment's: `InsPayEdit` with the date limit against the payment's date, and a log line; 3.8): `InsPayEdit`; the program's window checks nothing, and is also opened with `ClaimView` for a pre-authorization. Use `InsPayEdit` **or** `ClaimView` for a
   pre-authorization's, `InsPayEdit` or `InsPayCreate` for a payment's (`InsPayCreate`: not verified which each opener asks).
 - `eformdefs`, `eformfielddefs`: `EFormEdit` or `Setup` in the specification; the program: `Setup` alone. Use `Setup`.
 - `deleteDocument`: `saved_treatment_plan` (409) goes (parity, 2026-12-23): the program lets a user with `ImageDelete` delete the PDF of a saved plan, and is made for it: the plan
@@ -599,6 +602,18 @@ By hand: everything else. No list of this area is a plain "replace the list": ea
 8. **When the API is away:** images and forms can be read; captures wait (4.2); a form being filled stays open with "The form could not be saved. ... Try again." and its answers;
    the kiosk keeps the patient's answers on screen, as closing would lose them; signing, moving and deleting are refused with the usual words.
 
+### 7.1 As built: the forms' half, switched off (MA-ROUTE-FORMS, 2026-12-24)
+
+`B/Api/Images`: `ImagesCalls` (whether the area is routed, a save with its key, a file with its record), `FormTables` (the rows), `FormSignatures`, and a class for each kind of save. What differs from section 4:
+
+- **`saveSheet`, `saveEForm`** as specified at `fe8ef7e`: signatures sit at their fields, there is no `Reason`, and the API works out what a save was; `RequiredSkipped`, `ToKiosk` and `InKiosk` say what it needs.
+- **The key of a pad's signature** is worked out here, as the API will store the values: the stored rows by their numbers with the values as they will be, then the new ones in the order sent. New fields go in the
+  order `SheetFieldCrud.Sync` writes them, so the rows are those of today.
+- **What somebody else saved meanwhile** is read with the ETag just before the save, and asked as before; Fill eForm asks it now too, in both paths (bug 61).
+- **eForm layouts** are read through the API when the designer opens, and its field windows work on a draft (`EFormDefDraft`), reached through `EFormFieldDefs` and `LanguagePats`, so that they did not have to change.
+- **Files** (letters, EOBs) go to the API with their record; the program writes none of them. The key of an edited letter is made of its version and content.
+- Unlock sends nothing; the API logs that signatures were cleared with the save that clears them.
+
 ## 8. Ties to other areas
 
 | Save | Other area | Until it has moved |
@@ -679,7 +694,7 @@ numbers are those before the fixes. Section 3 describes the program with them.
 23. `CID` 2757-2772: a bitmap that cannot be pasted into a mount shows its message, then fails on a null document. **Program**.
     **Fixed**. After the message nothing more is done.
 24. `F/FormClaimEdit.cs:2551-2554`: cancelling a new payment deletes the rows of its EOBs, and leaves the scanned files in the EOBs folder. **API** (`deleteEobAttach`).
-    **Fixed in the API**, not in the program: cancelling a new payment calls `deleteEobAttach`, which deletes the file too.
+    **Fixed** in the program (2026-12-24): the files go too, and nothing goes when the payment cannot be deleted (a deposit). The API is to do it with the payment's delete.
 25. `CI` 1728-1733 and 4298-4305: a photo of the Video window, and an image of the plain TWAIN loop, are dropped when their save fails (the second has its journal copy).
     **Program**, with 4.2's folder.
     **Fixed** (`ImagingCapture/Save/UnsavedImageKeeper.cs`). How an image is stored is unchanged; only a save that fails is new. A photo goes to `Photos\unsaved` with its patient, category and slot, and Camera, Unsaved photos files it; an X-ray goes to `Capture\quarantine\<guid>`, pixels unchanged, with patient, mount, slot, teeth, category and device, and Unassigned captures assigns it. The message says which.
@@ -775,6 +790,25 @@ item's place differs, it is a plain shift, and the size is not needed. A documen
 - An unmounted image keeps its findings in the coordinates of its unmounted item. For Unmount and Retake that item is a copy of the slot's place and size.
 - **A pair** (`documentpair`): findings are on the working image (`DocNumDisplay`), which is in the slot and is what the AI service gets. The 16-bit original has no mount item; only what was drawn on it itself is on it.
 - When the program sends the moved findings (4.3), they are these.
+
+Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FORMS.md), 2026-12-24):
+
+60. `DI/Sheets.cs` `IsChangedSinceRead`: a sheet deleted on another computer while it was open came back with the save, without a word: deleting does not touch `DateTSheetEdited`.
+    **Fixed**. The question of bug 20 is asked for it too; restoring a sheet that opened as deleted asks nothing.
+61. `Frm/FrmEFormFillEdit.xaml.cs` `TryToSaveData`: a form that another computer, or the patient on the website or the tablet, saved meanwhile was written over without a question.
+    **Fixed**. "There have been changes to this form since it was loaded. ...", as Fill Sheet asks (`EForms.IsChangedSinceRead`).
+62. `Frm/FrmEFormDefEdit.xaml.cs` `butSave_Click`: "Cannot have two page breaks back to back." was shown, and the form saved all the same.
+    **Fixed**. The designer stays open.
+63. The eForm designer stores translations, and an empty row for each new field, while you work: after Cancel, or when the program stops, they stay.
+    **Fixed in the API's path**: `saveEFormDef` with a draft. The rule: nothing is stored before Save, and a field goes with its translations.
+64. `F/FormPatientForms.cs:374`, `Forms Reports/FormRpTreatmentFinder.cs:212`: sheets sent to the kiosk, and letters kept by Treatment Finder, have no line in the Audit Trail.
+    **Fixed in the API**: `createSheets` writes `<Description> from <date>` under `SheetEdit` for each.
+65. `F/FormSheetFillEdit.cs:2346`: a referral letter kept as a PDF also stores its signature boxes, but not the fields they were made over, so the stored signature can never be valid.
+    **Fixed in the API**: such a sheet has its parameters alone; the signature is on the PDF.
+66. `Frm/FrmEFormFillEdit.xaml.cs:400`: an eForm deleted elsewhere while it is filled in is saved into nothing: no form, and rows of `eformfield` that belong to none.
+    **Fixed in the API**: 404, and the window stays open.
+67. `IS` `DeleteEobAttach`: the EOB of a file that is in use loses its row, and the file stays in the EOBs folder for good.
+    **Fixed in the API**: `deleteEobAttach` answers 409 `file_in_use` and deletes neither.
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

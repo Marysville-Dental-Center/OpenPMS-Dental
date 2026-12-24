@@ -1,0 +1,141 @@
+# Port note: MA-ROUTE-FORMS, sheets, eForms, layouts, chart letters, EOBs and screenings through the OpenPMS API, switched off
+
+Design: [api-images-forms.md](../specs/api-images-forms.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the
+fork's own. Specification: OpenPMS-Dental-API `fe8ef7e`. The API does not serve these operations yet: the specification alone says what they do.
+**The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is one area for the whole of images: documents, mounts and captures
+add their operations to `ImagesOperations`, and it is switched on whole. Changed with the area off too: bugs 24, 60, 61 and 62 ([section 9](../specs/api-images-forms.md#9-bugs-found)) and who may delete the EOB of
+an insurance payment.
+
+Routed, a save makes no direct write of these tables, signals nothing and writes no log line. A refusal is shown and nothing is saved; the window stays open with what was typed and signed.
+
+## Tables and saves
+
+DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, MM/ `OpenPmsDental/Main Modules/`, Frm/ `WpfControlsOD/Frms/`, IS `OpenPmsDentalBusiness/Imaging/ImageStore.cs`. The code is in
+`OpenPmsDentalBusiness/Api/Images`; the tests are in `tests/OpenPmsApiTests`: **S** `SheetsRouteTests`, **E** `EFormsRouteTests`, **L** `LayoutsRouteTests`, **F** `LettersAndEobsRouteTests`.
+
+| Table or save | Method or window routed | Operation | Test |
+|---|---|---|---|
+| `sheet`, `sheetfield`: OK, Save, Print, PDF, E-mail, To Kiosk, Restore, the kiosk; signed with a pen, a pad, electronically, after Change User | F/FormSheetFillEdit (`.Routed.cs`), `SheetWindowSave` | `getSheetWhole`, `saveSheet` | S |
+| a referral letter with a chart or a table of procedures | the same: its PDF is filed first | `saveSheet` with `DocNum` | not driven |
+| sheets sent to the kiosk without opening them | F/FormPatientForms | `createSheets`, one call | S |
+| letters kept by Treatment Finder | DI/`Sheets.SaveNewSheetList` | `createSheets`, 200 a call | S |
+| the kiosk's queue | DI/`Sheets.ClearFromTerminal` | `clearKioskSheets` | S |
+| a sheet deleted: Fill Sheet, the Chart, a screening group | DI/`Sheets.Delete` | `deleteSheet` | S |
+| "pdf was created"; the kiosk's copy that failed | F/FormSheetFillEdit | `logSheetOutput`, in the background | S |
+| `eform`, `eformfield`: Save, Save Image | Frm/FrmEFormFillEdit (`.Routed.cs`), `EFormWindowSave` | `getEFormWhole`, `saveEForm` | E |
+| an eForm deleted | DI/`EForms.Delete` | `deleteEForm` | E |
+| `sheetdef`, `sheetfielddef`: the designer | F/FormSheetDefEdit, `SheetDefWindowSave` | `getSheetDefWhole`, `saveSheetDef` | L |
+| copied, duplicated, imported, dashboards | DI/`SheetDefs.InsertOrUpdate` | `saveSheetDef` | L |
+| deleted; an old dashboard at sign-in | DI/`SheetDefs.DeleteObject`; MM/FormOpenDental | `deleteSheetDef`; `convertUserDashboard` | L |
+| `eformdef`, `eformfielddef` with their `languagepat` rows: the designer, Add, Duplicate, Delete | Frm/FrmEFormDefs (`.Routed.cs`), `EFormDefWindowSave`, `EFormDefDraft` | `getEFormDefWhole`, `saveEFormDef`, `deleteEFormDef` | L |
+| Import; the built-in forms at the first opening | `EFormDefImport`; DI/`EForms.InsertInternalToDb` | `createEFormDefs` | L |
+| chart letters: made, each save in the word processor, an edit found later | DI/`ChartLetters` | `createChartLetter`, `saveChartLetterVersion`, `recoverChartLetterEdit` | F |
+| their properties with the signature; deleted; a file changed outside | Frm/FrmChartLetterProperties; DI/`ChartLetters` | `getChartLetter`, `updateChartLetter`, `deleteChartLetter`, `logChartLetterMismatch` | F |
+| `eobattach`: scanned, imported, pasted, deleted | IS `ImportEobAttach`, `DeleteEobAttach` | `attachEob`, `getEobAttach`, `deleteEobAttach` | F |
+| `screengroup`, `screenpat`: opened new, saved, a patient added, deleted | F/FormScreenGroupEdit, DI/`ScreenGroups`, `ScreenPats` | `getScreenGroupWhole`, `saveScreenGroup`, `deleteScreenGroup` | F |
+| `screen`: typed in, changed, deleted, taken from its sheet | F/FormScreenEdit, DI/`Screens` | `getScreen`, `createScreen`, `updateScreen`, `deleteScreen`, `saveScreenFromSheet` | F |
+| Database Maintenance: 6 checks | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runImagesMaintenanceCheck` | F |
+
+12 tables are the API's then, beside those of documents: `sheet`, `sheetfield`, `sheetdef`, `sheetfielddef`, `eform`, `eformfield`, `eformdef`, `eformfielddef`, `eobattach`, `screen`, `screengroup`, `screenpat`.
+Every method that writes one of them is routed or starts with `ImagesCalls.CheckDirect` and stops when the area is on (F, `EveryWriterOfTheFormsTables_AsksWhetherTheAreaIsRouted`).
+
+- **A signature is valid after the save exactly where it is today.** The API is sent the pen strokes and seals them over the values as it stores them; a pad encrypts here, over the values in the order the API
+  will store them, and its fingerprint goes with it. Tested both ways: signed by the program and saved through the API, signed through the API and shown by the program's own box.
+- **A signed form stays as it is to the letter.** Line ends a text box gives back as its own are no change. An unlocked form says so (`ClearSignatures`); in the kiosk that is never said.
+- **Only what differs is sent.** An existing field goes by its number, which never changes.
+- **A save whose answer was lost** is finished first when Save is pressed again, so that no second form is made and what was typed since is saved.
+- **The eForm designer edits a draft.** New fields have numbers of the designer's own and translations stay in the window until Save.
+- **An edited chart letter** needs nothing kept beside it: the key of its save is made of the version and the content, so the same edit sent again is the same version.
+
+## Not routed
+
+| Part | Tables | What is missing |
+|---|---|---|
+| The EOBs of a new insurance payment that is cancelled (`ImageStore.DeleteEobAttachesOfCancelledPayment`) | `eobattach` | the API is to do it with the payment's delete (below, 1). Direct until then, also with the area on: the one marked block |
+| The file of an amendment | `ehramendment` | an operation that takes the file; the table is the EHR's |
+| eForm import rules | `eformimportrule` | nothing: no import reads them and their window is not opened. They stay direct |
+| The Central Manager's transfer to another office | `sheet`, `sheetfield` of the other office's database | nothing: it is [designed anew](../specs/api-images-forms.md#10-questions-for-the-owner); it has a writer of its own (`SaveNewSheetListOtherOffice`) |
+| Merging image categories (`Defs`), renaming a patient field, deleting an auto note | columns of these tables | nothing: the API does it with those saves. They stop, or write beside it, when their own area is still off (see the last section) |
+| Lists and reads | none written | they move with [the reads](../specs/api-migration.md#7-reads) |
+
+## Mixed saves
+
+| Save | Written directly | If the other part fails |
+|---|---|---|
+| A referral letter kept as a PDF | before it: the PDF (`ImageStore.Import`, with the documents' half routed too) | refused: the PDF is deleted again. No answer: it is kept and used by the next try, unless the letter was changed |
+| The copy of a sheet or an eForm in Images | after it: the document | shown as today; the form is saved |
+| A new eForm with answers that import by themselves | after it: the chart, by the areas those belong to | shown as today |
+| A screening from its sheet | after it: the procedures ticked | the user is told which ones are not in the chart |
+
+## Parity
+
+Every difference from the program, each a **BUG** the move fixes (its number in section 9 of the [design](../specs/api-images-forms.md#9-bugs-found)), **OWNER**, a decision of the owner, **CLOSE (API)** (its
+number in the list below), or **CLOSE (program)**.
+
+| # | What | The program | Routed | Verdict |
+|---|---|---|---|---|
+| 1 | The API does not answer | (the database is there) | the save is refused, the answers stay on the screen, in the kiosk too | OWNER ("Unavailable until back", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| 2 | A layout, an eForm layout or a letter's properties someone else changed since the window opened | the last save wins | refused, with a message | OWNER ("Refuse with a message", the same day) |
+| 3 | A sheet or an eForm someone else saved between the question and the save | written over | refused, and the next save asks | OWNER, as 2 |
+| 4 | Audit Trail, every line | words in the computer's language | English | OWNER ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
+| 5 | A sheet signed on another computer while it is filled in the kiosk | after the question the answers are written over, and the signature with them | refused: a signed sheet can only be signed in the kiosk | OWNER (2026-12-22, bug 19) |
+| 6 | An eForm's save | all answers deleted and inserted again | updated in place | BUG 15 |
+| 7 | Save of an exam sheet, Print and E-mail, with a change | no line in the Audit Trail | a line | BUG 21 |
+| 8 | A copied, duplicated or imported sheet layout | other computers do not see it | they do | BUG 22 |
+| 9 | Duplicate of an eForm layout | loses the translations | keeps them | BUG 16 |
+| 10 | Translations typed in the eForm designer, and new fields, after Cancel or a stop | stay in the database | nothing was stored | BUG 63 |
+| 11 | Sheets sent to the kiosk or kept by Treatment Finder | no line in the Audit Trail | one each | BUG 64 |
+| 12 | A referral letter kept as a PDF | its signature is also stored on the sheet, without the fields it was made over, so it can never be valid | on the PDF alone | BUG 65 |
+| 13 | An eForm deleted elsewhere while it is filled in | saved into nothing, without a word | refused | BUG 66 |
+| 14 | An EOB whose file is in use, deleted | the row goes, the file stays for good | refused, and it stays whole | BUG 67 |
+| 15 | A signature cleared by a changed answer | no word in the Audit Trail | with the save's line | OWNER (section 10 of the design, "Decided, not asked") |
+| 16 | A chart letter saved in the word processor after the user who opened it signed off | a version by that user | kept on this computer, with a message, and offered the next time the chart is opened | CLOSE (API), 2 |
+| 17 | A referral letter deleted in the Chart | no permission | Sheet Delete | BUG (fixed in the program by another track: the Chart asks Sheet Delete) |
+| 18 | The EOB of an insurance payment that stays, deleted | Insurance Payment Edit for the payment's date, and a line | the same in the program; the API takes Insurance Payment Create too and writes no line | OWNER (2026-12-24); CLOSE (API), 3 |
+| 19 | The EOBs of a new payment that is cancelled | deleted with it, files too, without a permission of their own | the same, by the program | CLOSE (API), 1 |
+| 20 | A file over 16 MB: a scanned EOB of many pages, a letter with pictures | saved | refused, with a text | CLOSE (API), 4 |
+| 21 | A layout that is used, deleted | the program's words for each use | the API's words with the names | CLOSE (API), 5 |
+| 22 | Sheets sent to the kiosk: the order of their rows | fields, then parameters | parameters first, as in Fill Sheet | no effect: the signature is made later, over the order stored |
+| 23 | An empty signature box of an eForm | stored as `0` | stored empty | no effect: both read as not signed |
+
+23 rows: 10 bugs of the program, 6 of the owner, 5 to close by the API (one of them also the owner's), 2 without effect, none by the program.
+
+The same, although it is done another way:
+
+- **OK on a sheet that was not changed** sends nothing, and the program writes the line it always wrote for OK.
+- **The question** "There have been changes to this sheet since it was loaded. ..." is asked at the same moment, before the save.
+- **The revision of a layout** is the API's, by the same rule.
+- **Deleting a sheet or an eForm** asks what it asked, and the queue of the kiosk closes up.
+
+## To close by the API
+
+1. **`deleteClaimPayment`: take the EOBs of a new payment that is cancelled along**, files too, all checks (the deposit) before anything is deleted, without Insurance Payment Edit: a parameter for that cancel. The
+   delete of a payment that stays goes on refusing one with EOBs.
+2. **`saveChartLetterVersion`: a version by a user who has signed off.** The word processor saves whenever it likes, and the program records who opened the letter. Take that user (vouched for by the client's
+   certificate, as for captures), or say that the version is the signed-in user's.
+3. **`deleteEobAttach` of an insurance payment** (owner, 2026-12-24): Insurance Payment Edit with its date limit against the payment's `CheckDate`, not Insurance Payment Create; and a line under it that names the payment
+   and the file, by number and file name: `Insurance payment #<n> EOB deleted: <file>`.
+4. **The largest file** `attachEob`, `createChartLetter`, `saveChartLetterVersion` and `recoverChartLetterEdit` take: name it in the specification. The program's client stops at 16 MB; scanned EOBs of many pages can be larger.
+5. **`deleteSheetDef`, `in_use`:** a `Kind` for each use (referral, automation, laboratory, default, clinic, shared device), so that the program can say its own sentence.
+6. **`saveScreenGroup`: a new group without a description.** The program stores the group as its window opens, and its screenings need the number; only Save asks for the description.
+7. An operation for the **file of an amendment** (`ehramendments`): the specification only deletes it.
+8. The capabilities do not name the area's feature yet: the program expects `ImagesArea` on `/documents`.
+
+To confirm when they are served, no difference expected: a field's `FontSize` with half points; a `PatImage` field without an image (`FieldValue` ""); a sheet of a layout that was deleted; `saveSheet` of a new sheet
+with `PatNum` null (an anonymous screening); the lines of `deleteScreenGroup` for the sheets it takes along (the program writes none); a chart letter whose `DateCreated` has seconds.
+
+## Before the area is switched on
+
+- With the documents' half, and with or after **setup lists** (auto notes, languages, image categories) and **patients** (a patient field renamed): with those off, deleting an auto note that a layout uses and renaming a
+  patient field stop with an error, and a merged image category is written beside the API.
+- Every operation of `ImagesOperations` served, and the list to close. `DirectWriters.tsv`: the tables above become `routed`.
+- **To try against the real service**; the tests' stand-in is not the service:
+  1. A sheet and an eForm signed with a mouse, a pad and electronically, by the program and through the API, each opened, printed and unlocked by the other.
+  2. A signed sheet in the kiosk: the second signature, and nothing else.
+  3. Two computers on one sheet, one eForm, one layout.
+  4. The API stopped in the middle of a save, then Save again; a chart letter saved in the word processor meanwhile.
+  5. Each kind of save by the program and by the API, the rows compared.
+
+## Tests
+
+TESTS_PLACEHOLDER

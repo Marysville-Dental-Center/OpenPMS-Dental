@@ -567,6 +567,11 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes made on another computer.
 - PDFs and letters the program saves to Images no longer leave an empty document behind when the save fails, and are in the Audit Trail.
 - A mount shown on a sheet can no longer be deleted.
+- **Deleting the EOB of an insurance payment needs Insurance Payment Edit**, with its date limit against the payment's date, and is in the Audit Trail. Nobody was asked before. Give it (Setup, Security) to staff who take
+  wrong scans off a payment. Cancelling a new payment still needs no more than entering it, and now deletes the scanned files of its EOBs too, not only their entries.
+- Sheets: saving a sheet that was deleted on another computer asks first, instead of bringing it back.
+- eForms: saving a form that the patient or another computer saved meanwhile asks first, instead of writing over it.
+- eForm setup: a form with two page breaks in a row is no longer saved after the message that it cannot be.
 - Lab results: the PDF of a lab without a patient is kept with the practice's images, so it can be attached later.
 - AI findings stay on their teeth when an X-ray in a mount is dragged to another slot, swapped, moved or sized, turned, flipped or retaken, when a slot is moved in the mount's layout, and when an image goes into a mount
   or out of one, also a turned, flipped or cropped one. Before, they could show over the empty slot or over another X-ray.
