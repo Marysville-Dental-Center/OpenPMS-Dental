@@ -297,6 +297,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **Trojan:** a line that is not complete no longer stops the list; the program says how many lines it skipped. Plans that you do not have no longer add insurance companies to your list.
 - **834 import:** an insurance company without a name in the file is not imported; the result says so, and its patients stay in the file.
 - An insurance company needs a name: spaces alone are refused.
+- **Insurance plan, History of electronic benefits:** Import no longer gives this patient another family member's deductible, maximum or percentages. From another dependent's answer it takes only the family's benefits, and says whose plan to open for the rest.
+  **Please check** plans where a dependent has individual benefits of their own that look like a brother's or sister's: the estimates use them. An administrator can list them ([how](../port-notes/BUGS-INSURANCE-4.md)).
 - Import Ins Plans 834: a file without a group number no longer empties the plan's.
 - **Global Update Fees** uses the plans' own exclusions. It looked up the wrong ones, so where a plan's rule for excluded procedures is the UCR fee, some planned procedures kept the plan's fee, or got the UCR fee by
   chance. **The first run after this release can change fees on treatment plans**, those of inactive plans too, in clinics that were left out.

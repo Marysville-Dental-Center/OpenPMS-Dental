@@ -19,8 +19,10 @@ namespace OpenPmsDental {
 		private Patient[] _patientArray;
 		private long _subPatNum;
 		private long _carrierNum;
+		///<summary>The patient whose insurance plan is open.</summary>
+		private long _patNumPlan;
 
-		public FormBenefitElectHistory(long planNum,long patPlanNum,long subNum,long subPatNum,long carrierNum) {
+		public FormBenefitElectHistory(long planNum,long patPlanNum,long subNum,long subPatNum,long carrierNum,long patNumPlan) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
@@ -29,6 +31,7 @@ namespace OpenPmsDental {
 			_subNum=subNum;
 			_subPatNum=subPatNum;
 			_carrierNum=carrierNum;
+			_patNumPlan=patNumPlan;
 		}
 
 		private void FormBenefitElectHistory_Load(object sender,EventArgs e) {
@@ -86,6 +89,7 @@ namespace OpenPmsDental {
 				Carrier carrier=Carriers.GetCarrier(_carrierNum);
 				using FormEtrans270Edit formEtrans270Edit=new FormEtrans270Edit(_patPlanNum,_planNum,_subNum,isDependent,_subPatNum,carrier.IsCoinsuranceInverted);
 				formEtrans270Edit.EtransCur=etrans;
+				formEtrans270Edit.PatNumPlan=_patNumPlan;
 				formEtrans270Edit.ListBenefits=ListBenefits;
 				formEtrans270Edit.ShowDialog();
 			}

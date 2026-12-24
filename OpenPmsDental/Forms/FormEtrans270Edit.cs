@@ -21,6 +21,8 @@ namespace OpenPmsDental {
 		//public bool IsNew;//this makes no sense.  A 270 will never be new.  Always created, saved, and sent ahead of time.
 		///<summary>True if the 270 and response have just been created and are being viewed for the first time.</summary>
 		public bool IsInitialResponse;
+		///<summary>With an answer of the plan's history: the patient whose insurance plan is open, who the individual benefits are imported for.</summary>
+		public long PatNumPlan;
 		///<summary>The list of EB objects parsed from the 270.</summary>
 		private List<EB271> _listEB271s;
 		///<summary>List of user imported EB segments. Reset each time a user click's 'Import'.</summary>
@@ -325,22 +327,15 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			Benefit benefit;
-			ListEB271sImported=new List<EB271>();
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				EB271 EB271Selected=_listEB271s[gridMain.SelectedIndices[i]];
-				benefit=EB271Selected.Benefitt;
-				if(_isDependent && benefit.CoverageLevel!=BenefitCoverageLevel.Family) {//Dependent level benefit, set all benefits as patient overrides.
-					benefit.PlanNum=0;//Must be 0 when setting PatPlanNum.
-					benefit.PatPlanNum=_patPlanNum;
-				}
-				else {
-					benefit.PlanNum=_planNum;
-				}
-				ListEB271sImported.Add(EB271Selected);
-			}
+			List<EB271> listEB271sPicked=gridMain.SelectedIndices.Select(x => _listEB271s[x]).ToList();
+			//The first answer to a request is always about this patient. One of the plan's history can be about another family member.
+			long patNumAnswer=EtransCur.PatNum==0 ? _patNum : EtransCur.PatNum;
+			ListEB271sImported=BenefitImport.SetOwners(listEB271sPicked,_planNum,_patPlanNum,_isDependent,isForItsPatient:IsInitialResponse || patNumAnswer==PatNumPlan,out int countLeftOut);
 			RemoveDuplicateBenefits(ListEB271sImported);
 			FillGridBen();
+			if(countLeftOut>0) {
+				MessageBox.Show(this,BenefitImport.GetTextLeftOut(Patients.GetLim(patNumAnswer).GetNameFL()));
+			}
 		}
 
 		private void butShowRequest_Click(object sender,EventArgs e) {

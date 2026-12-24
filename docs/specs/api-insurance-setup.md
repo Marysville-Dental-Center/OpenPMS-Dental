@@ -971,6 +971,12 @@ Found when the rows were compared with the service `842ec40dd`:
 59. Edit Fee, a new fee whose box is emptied, then Save: two lines for a fee of 0 that never was, made before the window opened and deleted then (`FormFeeEdit.cs:54`). **Fixed in the API's path**, not in the direct one: nothing is
     stored and nothing entered.
 
+Found afterwards, about money ([port note](../port-notes/BUGS-INSURANCE-4.md)):
+
+60. **History of electronic benefits: another family member's benefits were imported for this patient** (`FormBenefitElectHistory.cs`, `FormEtrans270Edit.cs`, Import). The list has the answers about every member on the plan, and the individual benefits
+    of a dependent's answer became overrides of the patient whose window was open, so estimates used another member's deductible or maximum. **Fixed** (`BenefitImport.SetOwners`): of another member's answer only the family's benefits are imported, and a
+    message says whose plan to open for the rest. The program picks the benefits; the API stores what the window saves, so there is nothing to change there.
+
 ## 10. Questions for the owner
 
 **Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).

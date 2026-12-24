@@ -2087,7 +2087,8 @@ namespace OpenPmsDental {
 
 		private void butHistoryElect_Click(object sender,EventArgs e) {
 			//button not visible if SubCur is null
-			using FormBenefitElectHistory formBenefitElectHistory=new FormBenefitElectHistory(_insPlan.PlanNum,_patPlan.PatPlanNum,_insSub.InsSubNum,_insSub.Subscriber,_insPlan.CarrierNum);
+			using FormBenefitElectHistory formBenefitElectHistory=new FormBenefitElectHistory(_insPlan.PlanNum,_patPlan.PatPlanNum,_insSub.InsSubNum,_insSub.Subscriber,_insPlan.CarrierNum,
+				_patPlan.PatNum);
 			formBenefitElectHistory.ListBenefits=_listBenefits;
 			formBenefitElectHistory.ShowDialog();
 			DateTime dateLast270=Etranss.GetLastDate270(_insPlan.PlanNum);
