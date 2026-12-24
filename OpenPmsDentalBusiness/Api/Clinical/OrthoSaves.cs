@@ -18,7 +18,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		///<summary>Today's rows without a value go. The chart stays the user's. apiSigner: who signs since Change User, null for the signed-in user.</summary>
 		public static void CloseDay(long patNum,ApiSigner? apiSigner=null) {
-			ClinicalCalls.Save<OrthoChartWhole>(new object(),ApiOperations.StartOrthoChartDay,new StartOrthoChartDayRequest { PatNum=patNum,Do="Close" },apiSigner:apiSigner);
+			ClinicalCalls.Save<OrthoChartWhole>(new object(),ApiOperations.StartOrthoChartDay,new StartOrthoChartDayRequest { PatNum=patNum,Do="Close" },
+				listSigners:apiSigner==null ? null : new[] { apiSigner });
 		}
 
 		///<summary>A copy of the rows with their cells, to tell later what changed.</summary>
@@ -27,40 +28,37 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				ProvNum=x.ProvNum,Signature=x.Signature,ListOrthoCharts=x.ListOrthoCharts.Select(y => y.Clone()).ToList() }).ToList();
 		}
 
+		///<summary>How many people the save takes who signed in with Change User.</summary>
+		public const int MAX_SIGNERS=10;
+
 		///<summary>Saves what changed since the chart was loaded (listLoaded, from CopyRows), of the columns there are now; the API keeps no row without a value. A row with a
-		///number below 1 is new. isTakenOver: another user has just taken the chart, and it stays theirs. saved: the window. apiSigner: who signs since Change User, null for the
-		///signed-in user: the rows whose UserNum is theirs are entered and signed by them, the others by the signed-in user.</summary>
+		///number below 1 is new. isTakenOver: another user has just taken the chart, and it stays theirs. saved: the window. apiSigners: who signed in there with Change User: each
+		///row that changed names its own person, by its UserNum.</summary>
 		public static void SaveChart(object saved,long patNum,List<OrthoChartRow> listOrthoChartRows,List<OrthoChartRow> listLoaded,List<DisplayField> listDisplayFields,
-			bool isTakenOver=false,TimeSpan? timeout=null,ApiSigner? apiSigner=null)
+			bool isTakenOver=false,TimeSpan? timeout=null,ApiSigners? apiSigners=null)
 		{
-			SaveOrthoChartRequest saveOrthoChartRequest=MakeRequest(patNum,listOrthoChartRows,listLoaded,listDisplayFields,apiSigner?.UserNum??0);
+			SaveOrthoChartRequest saveOrthoChartRequest=MakeRequest(patNum,listOrthoChartRows,listLoaded,listDisplayFields);
 			if(isTakenOver) {
 				saveOrthoChartRequest.TakenOver=true;
 			}
-			ClinicalCalls.Save<OrthoChartWhole>(saved,ApiOperations.SaveOrthoChart,saveOrthoChartRequest,timeout:timeout,apiSigner:apiSigner);
-		}
-
-		///<summary>Whether there is anything to save.</summary>
-		public static bool HasChanges(List<OrthoChartRow> listOrthoChartRows,List<OrthoChartRow> listLoaded,List<DisplayField> listDisplayFields) {
-			SaveOrthoChartRequest saveOrthoChartRequest=MakeRequest(0,listOrthoChartRows,listLoaded,listDisplayFields);
-			return saveOrthoChartRequest.Rows.Count>0 || saveOrthoChartRequest.DeletedRows?.Count>0;
-		}
-
-		///<summary>The row of the chart read after a save that orthoChartRow, as it was sent, has become; null when it was not kept.</summary>
-		public static OrthoChartRow? FindSaved(List<OrthoChartRow> listSaved,OrthoChartRow orthoChartRow) {
-			if(orthoChartRow.OrthoChartRowNum>0) {
-				return listSaved.Find(x => x.OrthoChartRowNum==orthoChartRow.OrthoChartRowNum);
+			List<ApiSigner> listSigners=apiSigners?.GetAll()??new List<ApiSigner>();
+			if(listSigners.Count>0) {
+				long userNumSignedIn=ClinicalCalls.GetSession().UserNum;
+				long userNumNow=apiSigners!.Get()?.UserNum??userNumSignedIn;
+				foreach(OrthoChartRowSave orthoChartRowSave in saveOrthoChartRequest.Rows) {
+					if(orthoChartRowSave.SignerUserNum!=userNumSignedIn && !listSigners.Exists(x => x.UserNum==orthoChartRowSave.SignerUserNum)) {
+						orthoChartRowSave.SignerUserNum=userNumNow;//a stored row of somebody else
+					}
+				}
 			}
-			string GetCells(OrthoChartRow row) {
-				return string.Join("\n",row.ListOrthoCharts.Where(x => !string.IsNullOrEmpty(x.FieldValue)).Select(x => x.FieldName+"\t"+x.FieldValue).OrderBy(x => x,StringComparer.Ordinal));
+			else {
+				saveOrthoChartRequest.Rows.ForEach(x => x.SignerUserNum=null);
 			}
-			string cells=GetCells(orthoChartRow);
-			return cells=="" ? null : listSaved.FindLast(x => x.DateTimeService==orthoChartRow.DateTimeService && GetCells(x)==cells);
+			ClinicalCalls.Save<OrthoChartWhole>(saved,ApiOperations.SaveOrthoChart,saveOrthoChartRequest,timeout:timeout,listSigners:listSigners);
 		}
 
-		private static SaveOrthoChartRequest MakeRequest(long patNum,List<OrthoChartRow> listOrthoChartRows,List<OrthoChartRow> listLoaded,List<DisplayField> listDisplayFields,
-			long userNumSigner=0)
-		{
+		///<summary>SignerUserNum of each row is the one it has in the program.</summary>
+		private static SaveOrthoChartRequest MakeRequest(long patNum,List<OrthoChartRow> listOrthoChartRows,List<OrthoChartRow> listLoaded,List<DisplayField> listDisplayFields) {
 			SaveOrthoChartRequest saveOrthoChartRequest=new SaveOrthoChartRequest { PatNum=patNum,
 				DeletedRows=listLoaded.Where(x => !listOrthoChartRows.Exists(y => y.OrthoChartRowNum==x.OrthoChartRowNum)).Select(x => x.OrthoChartRowNum).ToList() };
 			//The signature and the provider are the row's own, not cells.
@@ -68,7 +66,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				StringComparer.Ordinal);
 			foreach(OrthoChartRow orthoChartRow in listOrthoChartRows) {
 				OrthoChartRow? orthoChartRowLoaded=orthoChartRow.OrthoChartRowNum>0 ? listLoaded.Find(x => x.OrthoChartRowNum==orthoChartRow.OrthoChartRowNum) : null;
-				OrthoChartRowSave orthoChartRowSave=new OrthoChartRowSave { Cells=GetChangedCells(orthoChartRow,orthoChartRowLoaded,hashSetColumns) };
+				OrthoChartRowSave orthoChartRowSave=new OrthoChartRowSave { SignerUserNum=orthoChartRow.UserNum,
+					Cells=GetChangedCells(orthoChartRow,orthoChartRowLoaded,hashSetColumns) };
 				if((orthoChartRow.Signature??"")!=(orthoChartRowLoaded?.Signature??"")) {
 					orthoChartRowSave.Signature=ToSignature(orthoChartRow.Signature);
 				}
@@ -83,9 +82,6 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				}
 				if(orthoChartRow.ProvNum!=(orthoChartRowLoaded?.ProvNum??0) && orthoChartRow.ProvNum>0) {
 					orthoChartRowSave.ProvNum=orthoChartRow.ProvNum;
-				}
-				if(userNumSigner!=0 && orthoChartRow.UserNum!=userNumSigner) {
-					orthoChartRowSave.IsSigners=false;//entered before Change User
 				}
 				if(orthoChartRowLoaded==null || orthoChartRowSave.Cells.Count>0 || orthoChartRowSave.Signature!=null || orthoChartRowSave.ProvNum!=null) {
 					saveOrthoChartRequest.Rows.Add(orthoChartRowSave);

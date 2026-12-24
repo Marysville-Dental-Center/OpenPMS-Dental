@@ -42,20 +42,21 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>One save. saved: what the program saves (a window's row or list), with which the save's Idempotency-Key is kept while no answer came, so that Save
 		///pressed again does nothing twice. pathValues: the record in the path, null for none. funcReadETag: reads the ETag of what is saved, and throws when someone
 		///else changed it since; called unless the same save is sent again. isCreating: a new record: the key of a try without an answer goes with it, also when it was
-		///changed since. what: what a refusal calls what someone else changed. apiSigner: who signs instead of the signed-in user, null for them.</summary>
+		///changed since. what: what a refusal calls what someone else changed. listSigners: who signs instead of the
+		///signed-in user, null or empty for them alone.</summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,object? body,IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,
-			bool isCreating=false,string what="item",TimeSpan? timeout=null,bool isBackground=false,ApiSigner? apiSigner=null) where T:class
+			bool isCreating=false,string what="item",TimeSpan? timeout=null,bool isBackground=false,IReadOnlyList<ApiSigner>? listSigners=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
 			JsonObject? jsonObjectBody=body==null ? null : body as JsonObject??ProcedureCalls.ToBody(body);
 			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ProcedureCalls.ToText(x.Value)))+" "
-				+jsonObjectBody?.ToJsonString()+(apiSigner==null ? "" : " "+ProcedureCalls.ToText(apiSigner.UserNum));
+				+jsonObjectBody?.ToJsonString()+string.Concat((listSigners??new ApiSigner[0]).Select(x => " "+ProcedureCalls.ToText(x.UserNum)));
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}
 			ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=jsonObjectBody==null ? null : apiKeptSave.Body,IsBackground=isBackground };
-			ApiSigner.Put(apiCall,apiSigner);
+			ApiSigner.PutSeveral(apiCall,listSigners??new ApiSigner[0]);
 			if(apiKeptSave.ETag!="") {
 				apiCall.IfMatch=apiKeptSave.ETag;
 			}

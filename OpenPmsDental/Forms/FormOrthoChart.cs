@@ -1141,10 +1141,10 @@ namespace OpenPmsDental {
 			if(formLogOnChangeUser.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			if(!CanSignerChange(formLogOnChangeUser.UserodSimpleSwitch,formLogOnChangeUser.IsDomainAuthenticated,ref idxRow)) {
+			if(!CanSignerChange(formLogOnChangeUser.UserodSimpleSwitch,formLogOnChangeUser.IsDomainAuthenticated)) {
 				return;
 			}
-			if(formLogOnChangeUser.IsDomainAuthenticated) {
+			if(formLogOnChangeUser.IsDomainAuthenticated && !ClinicalCalls.IsOn()) {//else the API writes it
 				SecurityLogs.MakeLogEntry(EnumPermType.OrthoChartEditUser,_patient.PatNum,
 					DomainLogin.GetSwitchLogText(Lan.g(this,"Ortho chart"),_userodCurUser,formLogOnChangeUser.UserodSimpleSwitch,isDomainAuthenticated:true));
 			}
@@ -1173,47 +1173,18 @@ namespace OpenPmsDental {
 			//Decided that the above line was too complex.  Because then we would need to FillGrid followed by adding new OrthoChartRow.
 		}
 
-		///<summary>MA-ROUTE-CHART: whether this user signs here from now on: through the OpenPMS API they sign in there too, for this window. One save names one such person, so
-		///before a second change of user what was entered until then is saved. idxRow: the row to sign, which the save can move.</summary>
-		private bool CanSignerChange(Userod userod,bool isDomainAuthenticated,ref int idxRow) {
+		///<summary>MA-ROUTE-CHART: whether this user signs here from now on: through the OpenPMS API they sign in there too, for this window. The save names everyone who entered or
+		///signed a row.</summary>
+		private bool CanSignerChange(Userod userod,bool isDomainAuthenticated) {
 			if(!ClinicalCalls.IsOn() || userod.UserNum==_userodCurUser.UserNum) {
 				return true;
 			}
-			if(_apiSigners.Get()!=null && !SaveBeforeNextSigner(ref idxRow)) {
+			List<ApiSigner> listSigners=_apiSigners.GetAll();
+			if(listSigners.Count>=OrthoSaves.MAX_SIGNERS && userod.UserNum!=Security.CurUser.UserNum && !listSigners.Exists(x => x.UserNum==userod.UserNum)) {
+				MsgBox.Show(this,"Ten people have signed in here already. Save this chart and open it again.");
 				return false;
 			}
-			return SignerL.TryChange(this,_apiSigners,1,_userodCurUser,userod,isDomainAuthenticated,patNum:_patient.PatNum,apiArea:ApiArea.Clinical);
-		}
-
-		///<summary>False when it was refused, or when the row to sign was not kept: the user is told, and nobody is changed.</summary>
-		private bool SaveBeforeNextSigner(ref int idxRow) {
-			OrthoChartRow orthoChartRow=(OrthoChartRow)gridMain.ListGridRows[idxRow].Tag;
-			try {
-				SaveSignatureToDict(idxRow);
-			}
-			catch(Helper32Exception ex) {
-				MessageBox.Show(this,ex.Message);//S3a-14g: a Topaz signature the 32-bit helper lost; nothing was written
-				return false;
-			}
-			if(!OrthoSaves.HasChanges(_listOrthoChartRows,_listOrthoChartRowsLoaded,_listDisplayFieldsOrth)) {
-				return true;
-			}
-			if(!ClinicalL.TrySave(() => SaveToDb(isSignatureInDict:true))) {//the signature was put in the row above
-				return false;
-			}
-			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum).OrderBy(x => x.DateTimeService).ToList();
-			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
-			_hasChanged=false;
-			int idxCol=Math.Max(gridMain.SelectedCell.X,1);
-			FillGrid();
-			OrthoChartRow orthoChartRowSaved=OrthoSaves.FindSaved(_listOrthoChartRows,orthoChartRow);
-			idxRow=gridMain.ListGridRows.FindIndex(x => x.Tag==orthoChartRowSaved);
-			if(orthoChartRowSaved==null || idxRow==-1) {
-				MsgBox.Show(this,"What was entered is saved. Select the row to sign, and click Change User again.");
-				return false;
-			}
-			gridMain.SetSelected(new Point(idxCol,idxRow));
-			return true;
+			return SignerL.TryChange(this,_apiSigners,1,_userodCurUser,userod,isDomainAuthenticated,ApiSignerPlace.OrthoChart,_patient.PatNum,apiArea:ApiArea.Clinical);
 		}
 
 		private void EnableSignatureBox(Userod userodCurUser) {
@@ -1425,7 +1396,7 @@ namespace OpenPmsDental {
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: what changed, in one save; the API keeps no row without a value. Taken over, the window is not held longer than this.
 				OrthoSaves.SaveChart(this,_patient.PatNum,_listOrthoChartRows,_listOrthoChartRowsLoaded,_listDisplayFieldsOrth,isTakenOver,
-					isTakenOver ? TimeSpan.FromSeconds(10) : (TimeSpan?)null,_apiSigners.Get());
+					isTakenOver ? TimeSpan.FromSeconds(10) : (TimeSpan?)null,_apiSigners);
 				return;
 			}
 			List<OrthoChart> listOrthoChartsNew=new List<OrthoChart>();

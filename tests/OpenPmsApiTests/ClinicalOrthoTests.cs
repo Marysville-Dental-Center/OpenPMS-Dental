@@ -156,31 +156,52 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(new OpenPmsDental.FormOrthoChart.OrthoSignature("0:abc").IsTopaz);
 		}
 
-		///<summary>User 8 signs since Change User: the rows they entered are theirs, one the signed-in user (7) changed before is not.</summary>
+		///<summary>Users 8 and 9 signed in with Change User, one after the other: one save, in which each row has its own person.</summary>
 		[TestMethod]
-		public void AfterChangeUser_TheSaveNamesWhoSigns_AndWhoseRowsAreWhose() {
+		public void AfterChangeUser_OneSaveNamesEveryone_AndWhoseRowsAreWhose() {
 			using ApiSigners apiSigners=new ApiSigners();
 			apiSigners.Change(1,8,isDomainAuthenticated:false);
-			List<B.OrthoChartRow> listLoaded=new List<B.OrthoChartRow> { MakeRow(1,new DateTime(2026,1,5),("Wire","14")),MakeRow(2,new DateTime(2026,1,6),("Wire","14")) };
+			apiSigners.Change(1,9,isDomainAuthenticated:false);
+			CollectionAssert.AreEqual(new[] { 9L,8L },apiSigners.GetAll().Select(x => x.UserNum).ToList(),"First who signs now.");
+			List<B.OrthoChartRow> listLoaded=new[] { 1,2,3,4 }.Select(x => MakeRow(x,new DateTime(2026,1,x),("Wire","14"))).ToList();
+			listLoaded[3].UserNum=55;
 			List<B.OrthoChartRow> listNow=OrthoSaves.CopyRows(listLoaded);
 			listNow[0].ListOrthoCharts[0].FieldValue="16";
 			listNow[1].Signature="0:xyz";
 			listNow[1].UserNum=8;
-			Assert.IsTrue(OrthoSaves.HasChanges(listNow,listLoaded,_listDisplayFields));
-			Assert.IsFalse(OrthoSaves.HasChanges(listLoaded,listLoaded,_listDisplayFields));
+			listNow[2].Signature="0:abc";
+			listNow[2].UserNum=9;
+			listNow[3].ProvNum=4;
 			_kit.Api.Serve(ApiOperations.SaveOrthoChart,call => new JsonObject { ["PatNum"]=5,["Rows"]=new JsonArray() });
+			RecordedRequest Save(ApiSigners? apiSignersOfWindow) {
+				_kit.Server.ClearRequests();
+				OrthoSaves.SaveChart(new object(),5,listNow,listLoaded,_listDisplayFields,apiSigners:apiSignersOfWindow);
+				return _kit.Server.GetRequests().Single();
+			}
+			string header=Save(apiSigners).GetHeader("Openpms-Signer");
+			CollectionAssert.AreEqual(new long[] { 7,8,9,9 },_kit.GetBody()["Rows"]!.AsArray().Select(x => (long)x!["SignerUserNum"]!).ToList(),"One of nobody here goes to who signs now.");
+			string[] arraySessions=header.Split(new[] { ", " },StringSplitOptions.None);
+			Assert.AreEqual(2,arraySessions.Distinct().Count());
+			Assert.IsTrue(arraySessions.All(x => x.StartsWith("Bearer ") && !x.Contains(",")));
+			apiSigners.Change(1,7,isDomainAuthenticated:false);
+			Assert.IsNull(apiSigners.Get());
+			Assert.AreEqual(header,Save(apiSigners).GetHeader("Openpms-Signer"),"The rows of the others are still theirs.");
+			Assert.AreEqual(7,(long)_kit.GetBody()["Rows"]![3]!["SignerUserNum"]!);
+			apiSigners.Change(1,8,isDomainAuthenticated:false);
+			CollectionAssert.AreEqual(new[] { 8L,9L },apiSigners.GetAll().Select(x => x.UserNum).ToList(),"Each person once.");
+			Assert.AreEqual("",Save(null).GetHeader("Openpms-Signer"));
+			Assert.IsFalse(_kit.GetBody()["Rows"]![0]!.AsObject().ContainsKey("SignerUserNum"));
+		}
+
+		[TestMethod]
+		public void ChangeUser_AfterADomainSignIn_IsLoggedAtOnce_WithoutAProcedure() {
+			using ApiSigners apiSigners=new ApiSigners();
+			_kit.Api.Serve(ApiOperations.LogSignerChange,call => null);
+			apiSigners.Change(1,8,isDomainAuthenticated:true,ApiSignerPlace.OrthoChart,patNum:5,procNum:0,userNumFrom:7);
+			ClinicalKit.AssertJson("{\"Place\":\"OrthoChart\",\"PatNum\":5,\"FromUserNum\":7}",_kit.GetBody());
 			_kit.Server.ClearRequests();
-			OrthoSaves.SaveChart(new object(),5,listNow,listLoaded,_listDisplayFields,apiSigner:apiSigners.Get());
-			JsonArray jsonArray=_kit.GetBody()["Rows"]!.AsArray();
-			Assert.IsFalse((bool)jsonArray[0]!["IsSigners"]!);
-			Assert.IsFalse(jsonArray[1]!.AsObject().ContainsKey("IsSigners"));
-			RecordedRequest recordedRequest=_kit.Server.GetRequests().Single();
-			StringAssert.StartsWith(recordedRequest.GetHeader("Openpms-Signer"),"Bearer ");
-			Assert.AreNotEqual(recordedRequest.GetHeader("Authorization"),recordedRequest.GetHeader("Openpms-Signer"));
-			_kit.Server.ClearRequests();
-			OrthoSaves.SaveChart(new object(),5,listNow,listLoaded,_listDisplayFields);
-			Assert.AreEqual("",_kit.Server.GetRequests().Single().GetHeader("Openpms-Signer"));
-			Assert.IsFalse(_kit.GetBody()["Rows"]![0]!.AsObject().ContainsKey("IsSigners"));
+			apiSigners.Change(1,9,isDomainAuthenticated:false,ApiSignerPlace.OrthoChart,patNum:5,procNum:0,userNumFrom:8);
+			Assert.IsFalse(_kit.Server.GetRequests().Any(x => x.PathAndQuery.Contains("LogSignerChange")),"Only after the domain's sign-in, as the program.");
 		}
 
 		[TestMethod]
@@ -194,14 +215,6 @@ namespace OpenPmsApi.Tests {
 			OrthoSaves.CloseDay(5,apiSigners.Get());
 			OpenPmsDentalBusiness.Api.PatientsArea.PatientSaves.SetOrthoLock(5,B.PatientNotes.ORTHO_LOCK_LOCAL_SWITCH,apiSigners.Get());
 			CollectionAssert.AreEqual(new[] { true,true,false },_kit.Server.GetRequests().Select(x => x.GetHeader("Openpms-Signer")!="").ToList(),"The switch is the signed-in user's.");
-		}
-
-		[TestMethod]
-		public void AfterASave_TheRowToSignIsFoundAgain() {
-			List<B.OrthoChartRow> listSaved=new List<B.OrthoChartRow> { MakeRow(1,new DateTime(2026,1,5),("Wire","14")),MakeRow(9,new DateTime(2026,1,6),("Wire","16"),("Elastics","II")) };
-			Assert.AreEqual(1,OrthoSaves.FindSaved(listSaved,MakeRow(1,new DateTime(2026,1,5)))!.OrthoChartRowNum);
-			Assert.AreEqual(9,OrthoSaves.FindSaved(listSaved,MakeRow(-1,new DateTime(2026,1,6),("Elastics","II"),("Wire","16"),("Gone","")))!.OrthoChartRowNum);
-			Assert.IsNull(OrthoSaves.FindSaved(listSaved,MakeRow(-2,new DateTime(2026,1,6))),"An empty row is not kept.");
 		}
 
 		[TestMethod]

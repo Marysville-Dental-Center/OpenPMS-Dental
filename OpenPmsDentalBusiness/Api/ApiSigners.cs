@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using CodeBase;
 
@@ -13,6 +14,7 @@ namespace OpenPmsDentalBusiness.Api {
 		ProcedureNote,
 		GroupNote,
 		GroupNoteSignature2,
+		OrthoChart,
 	}
 
 	///<summary>A person who signs instead of the signed-in user. Their token leaves this class only on a call, by Put.</summary>
@@ -32,6 +34,12 @@ namespace OpenPmsDentalBusiness.Api {
 			apiCall.TokenSigner2=apiSigner2?.GetToken(apiCall.Operation);
 		}
 
+		///<summary>The same for an operation that takes several persons (x-signer: many): first who signs now.</summary>
+		public static void PutSeveral(ApiCall apiCall,IReadOnlyList<ApiSigner> listSigners) {
+			Put(apiCall,listSigners.FirstOrDefault());
+			apiCall.ArrayTokensSignerMore=listSigners.Skip(1).Select(x => x.GetToken(apiCall.Operation)).ToArray();
+		}
+
 		private string GetToken(ApiOperation apiOperation) {
 			try {
 				return _apiSession.GetAccessToken();
@@ -49,6 +57,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly object _lock=new object();
 		private List<ApiSession> _listSessions=new List<ApiSession>();
 		private readonly Dictionary<int,ApiSigner> _dictSigners=new Dictionary<int,ApiSigner>();
+		///<summary>Everyone who signed in, each once with the last sign-in, by box; the last one last.</summary>
+		private readonly List<(int box,ApiSigner apiSigner)> _listEveryone=new List<(int box,ApiSigner apiSigner)>();
 		///<summary>Changes in the window of a procedure that is not stored yet: logged once it has its number.</summary>
 		private readonly List<(ApiSignerPlace place,long patNum,long userNumFrom,ApiSigner apiSigner)> _listNotLogged
 			=new List<(ApiSignerPlace,long,long,ApiSigner)>();
@@ -57,6 +67,14 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiSigner? Get(int box=1) {
 			lock(_lock) {
 				return _dictSigners.TryGetValue(box,out ApiSigner? apiSigner) ? apiSigner : null;
+			}
+		}
+
+		///<summary>Everyone who signed in this box while the window is open, also those who do not sign now: first who signs now, when that is not the signed-in user.</summary>
+		public List<ApiSigner> GetAll(int box=1) {
+			lock(_lock) {
+				_dictSigners.TryGetValue(box,out ApiSigner? apiSignerNow);
+				return _listEveryone.Where(x => x.box==box).Select(x => x.apiSigner).Reverse().OrderByDescending(x => x==apiSignerNow).ToList();
 			}
 		}
 
@@ -83,7 +101,7 @@ namespace OpenPmsDentalBusiness.Api {
 				apiSigner=new ApiSigner(apiSessionSigner);
 			}
 			if(place!=null && isDomainAuthenticated) {
-				if(procNum>0) {
+				if(procNum>0 || place==ApiSignerPlace.OrthoChart) {//the orthodontic chart has no procedure
 					Log(place.Value,patNum,procNum,userNumFrom,apiSigner);
 				}
 				else {
@@ -98,6 +116,8 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				else {
 					_dictSigners[box]=apiSigner;
+					_listEveryone.RemoveAll(x => x.box==box && x.apiSigner.UserNum==userNum);
+					_listEveryone.Add((box,apiSigner));
 				}
 			}
 		}
@@ -121,7 +141,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		private static void Log(ApiSignerPlace place,long patNum,long procNum,long userNumFrom,ApiSigner apiSigner) {
 			ApiCall apiCall=new ApiCall(ApiOperations.LogSignerChange) {
-				Body=new LogSignerChangeRequest { Place=place.ToString(),PatNum=patNum,ProcNum=procNum,FromUserNum=userNumFrom } };
+				Body=new LogSignerChangeRequest { Place=place.ToString(),PatNum=patNum,ProcNum=procNum>0 ? procNum : (long?)null,FromUserNum=userNumFrom } };
 			ApiSigner.Put(apiCall,apiSigner);
 			GetSession().Send<ApiEmpty>(apiCall);
 		}
@@ -138,6 +158,8 @@ namespace OpenPmsDentalBusiness.Api {
 					apiSigners._dictSigners[keyValuePair.Key]=keyValuePair.Value;
 				}
 				_dictSigners.Clear();
+				apiSigners._listEveryone.AddRange(_listEveryone);
+				_listEveryone.Clear();
 				apiSigners._listSessions=_listSessions;
 				_listSessions=new List<ApiSession>();
 			}
@@ -151,6 +173,7 @@ namespace OpenPmsDentalBusiness.Api {
 				listSessions=_listSessions;
 				_listSessions=new List<ApiSession>();
 				_dictSigners.Clear();
+				_listEveryone.Clear();
 				_listNotLogged.Clear();
 			}
 			foreach(ApiSession apiSession in listSessions) {

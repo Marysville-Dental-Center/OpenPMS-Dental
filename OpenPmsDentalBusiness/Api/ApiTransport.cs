@@ -49,6 +49,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///takes them (ApiOperation.Signers). Sent in their headers and nowhere else: never logged, kept or put in a message.</summary>
 		internal string? TokenSigner { get; set; }
 		internal string? TokenSigner2 { get; set; }
+		///<summary>With TokenSigner: the others who sign, for an operation that takes several persons in Openpms-Signer (ApiSigner.PutSeveral).</summary>
+		internal string[]? ArrayTokensSignerMore { get; set; }
 		public string? IdempotencyKey { get; set; }
 		///<summary>The call's time limit; null for ApiTransport.DefaultTimeout.</summary>
 		public TimeSpan? Timeout { get; set; }
@@ -455,7 +457,8 @@ namespace OpenPmsDentalBusiness.Api {
 				httpRequestMessage.Headers.Authorization=new AuthenticationHeaderValue("Bearer",apiCall.AccessToken);
 			}
 			if(apiCall.TokenSigner!=null) {
-				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderSigner,"Bearer "+apiCall.TokenSigner);
+				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderSigner,"Bearer "+apiCall.TokenSigner
+					+string.Concat((apiCall.ArrayTokensSignerMore??new string[0]).Select(x => ", Bearer "+x)));
 			}
 			if(apiCall.TokenSigner2!=null) {
 				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderSigner2,"Bearer "+apiCall.TokenSigner2);

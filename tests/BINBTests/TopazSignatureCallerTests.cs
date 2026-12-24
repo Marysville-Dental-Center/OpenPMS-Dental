@@ -132,7 +132,7 @@ namespace BINBTests {
 				}
 				Assert.IsTrue(listTryBlocks.Exists(x => x.Item1.Trim()==textCall),"FormOrthoChart: "+textCall+" at "+match.Index+" is alone in a try with "+CATCH_HELPER);
 			}
-			Assert.AreEqual(6,countCalls,"Six calls, one before a second Change User (update this test if that changed).");
+			Assert.AreEqual(5,countCalls,"Five calls (update this test if that changed).");
 			//SaveToDb reads the signature before it writes; every caller catches its failure or put the signature in first.
 			string textSaveToDb=GetMethodText(source,"private void SaveToDb(bool isSignatureInDict=false,bool isTakenOver=false){");
 			AssertBefore(textSaveToDb,"SaveSignatureToDict(gridMain.SelectedCell.Y);",new[] { "OrthoSaves.SaveChart(","OrthoCharts.Sync(","OrthoChartRows.Sync(" },"FormOrthoChart.SaveToDb");
@@ -144,7 +144,7 @@ namespace BINBTests {
 				}
 				Assert.IsTrue(listTryBlocks.Exists(x => x.Item1.Contains(match.Value.Trim())),"FormOrthoChart: SaveToDb at "+match.Index+" is in a try with "+CATCH_HELPER);
 			}
-			Assert.AreEqual(4,countSaves,"The lock timer, OK, FormClosing and a second Change User (update this test if that changed).");
+			Assert.AreEqual(3,countSaves,"The lock timer, OK and FormClosing (update this test if that changed).");
 			string textOk=GetMethodText(source,"private void butSave_Click(object sender,EventArgs e) {");
 			AssertInHelperTry(textOk,"SaveSignatureToDict(gridMain.SelectedCell.Y);","return;","FormOrthoChart.butSave_Click");
 			AssertBefore(textOk,"SaveSignatureToDict(gridMain.SelectedCell.Y);",new[] { "FreeLock();","SaveToDb(isSignatureInDict:true)" },
