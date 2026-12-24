@@ -121,7 +121,8 @@ namespace BAPPTTests {
 			StringAssert.Contains(other,"ApptTasks.GetApptNumsWithOpenTask(");
 			string tree=Read("OpenPmsDental","User Controls","UserControlTasks.cs");
 			StringAssert.Contains(GetMethodBody(tree,"private void Copy_Clicked("),"ApptTasks.IsCopyBlocked(PrefC.GetBool(PrefName.TasksForApptAllowMultiple),taskCur)");
-			StringAssert.Contains(GetMethodBody(tree,"private void Paste_Clicked("),"ApptTasks.IsClipboardClearedAfterPaste(PrefC.GetBool(PrefName.TasksForApptAllowMultiple),_taskClip,_wasCut)");
+			StringAssert.Contains(GetMethodBody(tree,"private void Paste_Clicked("),"ClearClipboardAfterPaste();");//MA-ROUTE-TASKS: after a paste through the OpenPMS API too
+			StringAssert.Contains(GetMethodBody(tree,"private void ClearClipboardAfterPaste("),"ApptTasks.IsClipboardClearedAfterPaste(PrefC.GetBool(PrefName.TasksForApptAllowMultiple),_taskClip,_wasCut)");
 		}
 	}
 }

@@ -950,17 +950,12 @@ namespace OpenPmsDental {
 				}
 				//loop through list and add back any that meet criteria.
 				changeMade=false;
-				bool alreadyExists;
+				TaskDateType taskDateType=tabControl.SelectedTab==tabDate ? TaskDateType.Day : tabControl.SelectedTab==tabWeek ? TaskDateType.Week : TaskDateType.Month;
+				//Every copy counts, not only those shown here: one that is done, archived or filtered out was made again with every refresh.
+				List<long> listFromNumsLists=TaskLists.GetFromNumsDated(dateTime,taskDateType);
+				List<long> listFromNumsTasks=Tasks.GetFromNumsDated(dateTime,taskDateType);
 				for(int i=0;i<listTaskListsRepeating.Count;i++) {
-					//if already exists, skip
-					alreadyExists=false;
-					for(int j=0;j<_listTaskLists.Count;j++) {//loop through Main list
-						if(_listTaskLists[j].FromNum==listTaskListsRepeating[i].TaskListNum) {
-							alreadyExists=true;
-							break;
-						}
-					}
-					if(alreadyExists) {
+					if(listFromNumsLists.Contains(listTaskListsRepeating[i].TaskListNum)) {
 						continue;
 					}
 					//otherwise, duplicate the list
@@ -973,15 +968,7 @@ namespace OpenPmsDental {
 					changeMade=true;
 				}
 				for(int i=0;i<tasksRepeating.Count;i++) {
-					//if already exists, skip
-					alreadyExists=false;
-					for(int j=0;j<_listTasks.Count;j++) {//loop through Main list
-						if(_listTasks[j].FromNum==tasksRepeating[i].TaskNum) {
-							alreadyExists=true;
-							break;
-						}
-					}
-					if(alreadyExists) {
+					if(listFromNumsTasks.Contains(tasksRepeating[i].TaskNum)) {
 						continue;
 					}
 					//otherwise, duplicate the task

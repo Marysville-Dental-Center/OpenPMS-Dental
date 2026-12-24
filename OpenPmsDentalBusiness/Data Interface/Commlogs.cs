@@ -140,7 +140,7 @@ namespace OpenPmsDentalBusiness{
 				CommlogSaves.InsertMany(commlog,new List<Commlog> { commlog },commlogOrigin);
 				return commlog.CommlogNum;
 			}
-			return Crud.CommlogCrud.Insert(commlog);
+			return Insert(commlog);
 		}
 
 		///<summary>Several entries of one action, in one call through the OpenPMS API.</summary>
@@ -354,15 +354,17 @@ namespace OpenPmsDentalBusiness{
 				CommlogSaves.UndoRecall(date,count);
 				return;
 			}
-			RecallUndo(date);
+			RecallUndoDirect(date);
 			SecurityLogs.MakeLogEntry(EnumPermType.CommlogEdit,0,"Recall list undo tool ran");
 		}
 
-		private static void RecallUndo(DateTime date) {
+		///<summary>Without the line in the security log: RecallUndo.</summary>
+		public static void RecallUndoDirect(DateTime date) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),date);
 				return;
 			}
+			TaskCalls.CheckDirect("Commlogs.RecallUndoDirect");
 			string command="DELETE FROM commlog "
 				+"WHERE "+DbHelper.DtimeToDate("CommDateTime")+" = "+POut.Date(date)+" "
 				+"AND (SELECT ItemValue FROM definition WHERE definition.DefNum=commlog.CommType) ='"+CommItemTypeAuto.RECALL.ToString()+"'";

@@ -81,9 +81,12 @@ namespace M2MISCTests {
 		public void TaskEdit_OpensAttachmentsNonModal_AndClosesThemWithTheTask() {
 			string code=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormTaskEdit.cs");
 			string method=GetMethod(code,"private void butAttachmnents_Click(");
-			StringAssert.Contains(method,"TaskAttachmentWindows.ShowAttachments(this,TaskCur,checkIsReadOnly.Checked,OnTaskAttachmentsChanged);");
+			StringAssert.Contains(method,"TaskAttachmentWindows.ShowAttachments(this,TaskCur,checkIsReadOnly.Checked,OnTaskAttachmentsChanged,"
+				+"IsPending ? _taskPending : null);");//MA-ROUTE-TASKS: those of a new task without a row
 			Assert.IsFalse(method.Contains("ShowDialog"),"The Task Attachments window is shown modally again.");
-			StringAssert.Contains(code,"FormClosed+=(sender,e) => TaskAttachmentWindows.CloseForTask(TaskCur.TaskNum);");
+			string closed=code.Substring(code.IndexOf("FormClosed+=(sender,e) => {",StringComparison.Ordinal),300);
+			StringAssert.Contains(closed,"TaskAttachmentWindows.CloseForTask(TaskCur.TaskNum);");
+			StringAssert.Contains(closed,"TaskAttachmentWindows.CloseForTask(_taskPending.NumOfWindows);");//MA-ROUTE-TASKS: of a new task without a row
 			StringAssert.Contains(GetMethod(code,"private void SetFormToDeletedMode("),"TaskAttachmentWindows.SetTaskDeleted(TaskCur.TaskNum);");
 			//The changes still refresh the task window and the task lists.
 			string methodChanged=GetMethod(code,"private void OnTaskAttachmentsChanged(");

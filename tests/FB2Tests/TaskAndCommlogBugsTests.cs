@@ -296,6 +296,49 @@ namespace FB2Tests {
 			});
 		}
 
+		///<summary>The copy of the day that is done, with Show Finished off, or archived: each refresh of the tab made another one.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug42_ADatedTab_MakesNoSecondCopy_OfWhatItDoesNotShow() {
+			Run(new[] { EnumPermType.TaskEdit },userod => {
+				bool isRepeatingBefore=PrefC.GetBool(PrefName.TasksUseRepeating);
+				Prefs.UpdateBool(PrefName.TasksUseRepeating,true);
+				try {
+					Task task=NewTask(0,userod.UserNum,x => { x.IsRepeating=true; x.DateType=TaskDateType.Day; });
+					long taskListNum=TaskLists.Insert(new TaskList { Descript="Repeating "+task.TaskNum,IsRepeating=true,DateType=TaskDateType.Day,DateTimeEntry=DateTime.Now });
+					long CountTasks() {
+						return long.Parse(Fb2Db.Scalar("SELECT COUNT(*) FROM task WHERE FromNum="+task.TaskNum)!);
+					}
+					long CountLists() {
+						return long.Parse(Fb2Db.Scalar("SELECT COUNT(*) FROM tasklist WHERE FromNum="+taskListNum)!);
+					}
+					using Form form=new Form { Size=new Size(900,600) };
+					UserControlTasks userControlTasks=new UserControlTasks { Dock=DockStyle.Fill };
+					form.Controls.Add(userControlTasks);
+					Show(form);
+					userControlTasks.InitializeOnStartup();
+					object tabControl=typeof(UserControlTasks).GetField("tabControl",FLAGS)!.GetValue(userControlTasks)!;
+					tabControl.GetType().GetProperty("SelectedTab")!.SetValue(tabControl,typeof(UserControlTasks).GetField("tabDate",FLAGS)!.GetValue(userControlTasks));
+					void Refresh() {
+						typeof(UserControlTasks).GetMethod("FillGrid",FLAGS)!.Invoke(userControlTasks,new object?[] { null,false,false });
+					}
+					Refresh();
+					Assert.AreEqual("1 1",CountTasks()+" "+CountLists());
+					//The list's copy is worked on, so that a refresh does not take it away, and archived; the task's is done.
+					long taskListNumCopy=long.Parse(Fb2Db.Scalar("SELECT TaskListNum FROM tasklist WHERE FromNum="+taskListNum)!);
+					NewTask(taskListNumCopy,userod.UserNum,x => x.TaskStatus=TaskStatusEnum.Done);
+					Fb2Db.Scalar("UPDATE tasklist SET TaskListStatus="+(int)TaskListStatusEnum.Archived+" WHERE TaskListNum="+taskListNumCopy);
+					Fb2Db.Scalar("UPDATE task SET TaskStatus="+(int)TaskStatusEnum.Done+",DateTimeFinished=NOW() WHERE FromNum="+task.TaskNum);
+					Refresh();
+					Refresh();
+					Assert.AreEqual("1 1",CountTasks()+" "+CountLists());
+				}
+				finally {
+					Prefs.UpdateBool(PrefName.TasksUseRepeating,isRepeatingBefore);
+				}
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void Bug14_APastedTasksHistory_KeepsItsAuthor() {
@@ -480,12 +523,16 @@ namespace FB2Tests {
 				Cache.Refresh(InvalidType.Referral);
 				Commlog commlog=NewCommlog(0,"Asked for a brochure");
 				commlogNum=Commlogs.Insert(commlog);
-				FrmReferralEdit frmReferralEdit=new FrmReferralEdit(new Referral { LName=lName,FName="Lee" });
+				FrmReferralEdit frmReferralEdit=new FrmReferralEdit(new Referral());
 				frmReferralEdit.IsNew=true;
 				((List<Commlog>)typeof(FrmReferralEdit).GetField("_listCommlogIsNews",FLAGS)!.GetValue(frmReferralEdit)!).Add(commlog);
 				frmReferralEdit.Show();
 				((Form)typeof(FrmODBase).GetField("_formFrame",FLAGS)!.GetValue(frmReferralEdit)!).Location=new Point(-10000,-10000);
 				Settle();
+				foreach((string field,string text) in new[] { ("textLName",lName),("textFName","Lee") }) {
+					object textBox=typeof(FrmReferralEdit).GetField(field,FLAGS)!.GetValue(frmReferralEdit)!;
+					textBox.GetType().GetProperty("Text")!.SetValue(textBox,text);
+				}
 				typeof(FrmReferralEdit).GetMethod("butSave_Click",FLAGS)!.Invoke(frmReferralEdit,new object?[] { null,EventArgs.Empty });
 				Settle();
 				Assert.AreEqual("0",Fb2Db.Scalar("SELECT COUNT(*) FROM commlog WHERE CommlogNum="+commlogNum));

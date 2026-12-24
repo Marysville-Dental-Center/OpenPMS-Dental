@@ -464,9 +464,12 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - A task reaches you once, also when you are subscribed to its list and to a list above it: one pop-up, and the right number on the Tasks button.
 - Cancel after adding a note to a finished task no longer saves the other changes made in the window.
 - Opening a dated task tab after Cut no longer moves the repeating list.
+- A finished repeating task of a dated tab is no longer made again with every refresh of the tab while finished tasks are not shown.
 - Task history opens also for tasks that had no priority, and task lists show them when no priority is the default.
 - A task attachment whose image was deleted can be saved again.
 - Commlogs: when the program closes, only those you changed are saved, and an entry you chose not to save is not kept. An entry of a type that is hidden now keeps its type.
+- A commlog that could not be saved when the program was closed for you (all workstations shut down, an automatic log off) is no longer lost: it is kept on that computer and offered when you sign in there again.
+- A new referral that is not added after all, because one of the same name exists, no longer leaves its commlogs behind.
 - Recall List, Commlog for several patients: nothing is entered for the others when you delete the entry, and a signature is not copied to them.
 - **Central Manager:** syncing users no longer deletes alert subscriptions in the practices' databases. Subscriptions lost in an earlier sync have to be set again in Edit User, Alert Subs.
 - A new database no longer asks to run a one-time routine when Tasks is opened (step 2026122210).

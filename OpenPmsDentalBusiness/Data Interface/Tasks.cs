@@ -1063,6 +1063,17 @@ namespace OpenPmsDentalBusiness{
 			return TableToList(table);
 		}
 
+		///<summary>The repeating tasks that have a copy in the day, week or month of this date, whatever became of the copy: also one that is done, or that a filter hides.</summary>
+		public static List<long> GetFromNumsDated(DateTime date,TaskDateType taskDateType) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),date,taskDateType);
+			}
+			(DateTime dateFrom,DateTime dateTo)=TaskLists.GetDatedRange(date,taskDateType);
+			string command="SELECT DISTINCT FromNum FROM task WHERE FromNum!=0 AND IsRepeating=0 AND DateType="+POut.Int((int)taskDateType)
+				+" AND DateTask>="+POut.Date(dateFrom)+" AND DateTask<="+POut.Date(dateTo);
+			return Db.GetListLong(command);
+		}
+
 		///<summary>Builds JOIN clauses appropriate to the type of GlobalFilterType.  Returns empty string if not filtering.</summary>
 		private static string BuildFilterJoins(bool hasPatientJoinAlready,List<long> listClinicNumsFilter=null,
 			List<long> listDefNumsRegionFilter=null,DateTime dateStartFilter=new DateTime(),DateTime dateEndFilter=new DateTime(),Patient patientFilter=null) {

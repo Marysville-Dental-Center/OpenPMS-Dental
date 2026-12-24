@@ -211,6 +211,31 @@ namespace OpenPmsDentalBusiness{
 			return TableToList(Db.GetTable(command));
 		}
 
+		///<summary>The first and last day of the day, the week (from Sunday) or the month of this date.</summary>
+		public static (DateTime dateFrom,DateTime dateTo) GetDatedRange(DateTime date,TaskDateType taskDateType) {
+			Meth.NoCheckMiddleTierRole();
+			if(taskDateType==TaskDateType.Week) {
+				DateTime dateSunday=date.AddDays(-(int)date.DayOfWeek);
+				return (dateSunday,dateSunday.AddDays(6));
+			}
+			if(taskDateType==TaskDateType.Month) {
+				DateTime dateFirst=new DateTime(date.Year,date.Month,1);
+				return (dateFirst,dateFirst.AddMonths(1).AddDays(-1));
+			}
+			return (date,date);
+		}
+
+		///<summary>The repeating lists that have a copy in the day, week or month of this date, also one that is archived and so not shown.</summary>
+		public static List<long> GetFromNumsDated(DateTime date,TaskDateType taskDateType) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),date,taskDateType);
+			}
+			(DateTime dateFrom,DateTime dateTo)=GetDatedRange(date,taskDateType);
+			string command="SELECT DISTINCT FromNum FROM tasklist WHERE FromNum!=0 AND IsRepeating=0 AND DateType="+POut.Int((int)taskDateType)
+				+" AND DateTL>="+POut.Date(dateFrom)+" AND DateTL<="+POut.Date(dateTo);
+			return Db.GetListLong(command);
+		}
+
 		///<summary>Gets all task lists for one of the 3 dated trunks.  filterClinicFkey and filterRegionFkey are only used for NewTaskCount and do not 
 		///affect which TaskLists are returned by this method.  Pass filterClinicFkey=0 and filterRegionFkey=0 to intentionally bypass filtering.</summary>
 		public static List<TaskList> RefreshDatedTrunk(DateTime date,TaskDateType taskDateType,long userNum,long filterClinicFkey=0,long filterRegionFkey=0)
