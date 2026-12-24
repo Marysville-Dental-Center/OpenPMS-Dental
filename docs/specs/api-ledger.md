@@ -1,6 +1,7 @@
 # The ledger onto the OpenPMS API (M-J): inventory and design
 
-Status: inventory (track M-J of [api-migration.md](api-migration.md), wave 4). Read against the program's `main` of 2026-12-22, the specification at `682c7be`
+Status (2026-12-24): built and **switched off** ([port note MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md); section 7.5 says what was built and where it differs from the design). Before that: inventory (track M-J of
+[api-migration.md](api-migration.md), wave 4). Read against the program's `main` of 2026-12-22, the specification at `682c7be`
 (`tools/catalog`) and the service at `55c67c6` (`crates/api/src/routes/core`, `crates/core/src`). Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `PE` is
 `OpenPmsDentalBusiness/Db Multi Table/PaymentEdit.cs`, `PPE` is `OpenPmsDentalBusiness/Db Multi Table/PayPlanEdit.cs`, `B/` is `OpenPmsDentalBusiness/`, `F/` is
 `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `Frm/` is `WpfControlsOD/Frms/`, `L/` is `OpenPmsDental/Logic/`. `C` after an amount means the currency format of
@@ -794,6 +795,26 @@ No cache holds these tables but the definitions and preferences. The one signal 
 plan's Print (bug 12). Timers: none in the program; the reconcile job of Global Payments V1 is the service's already (`crates/api/src/workflow/edgeexpress_reconcile.rs`), so
 `EdgeExpress.ReconcilePending` 1305 has no work left at a practice.
 
+### 7.5 As built, switched off (MA-ROUTE-LEDGER, 2026-12-24)
+
+Sections 4.1 to 4.28 and the maintenance checks of 3.17 are routed, as specified at `7e03c22`; the code is in `OpenPmsDentalBusiness/Api/Ledger`, and every table, save, method, operation and test is in the
+[port note](../port-notes/MA-ROUTE-LEDGER.md). The area is one switch (`ApiArea.Ledger`), off. Different from the design above:
+
+- **The windows keep their direct code**, with the routed save as one call beside it, in a part of the class of its own (`.Routed.cs`, `FormPayment.CardRouted.cs`), instead of one client for both.
+- **Names.** What the design calls an attempt is a card transaction: `startCardTransaction`, `sendCardTransaction`, `recordCardTransactionResult`. `closePayPlan` is part of `saveStaticPayPlan` and
+  `saveDynamicPayPlan` (`Close`). Terminals, templates and installment plans are plain rows.
+- **An approval waits on this computer** when the API can't be reached (`CardResultsKept`): 4.2 has the client keep it, without saying where. It is sent with the next card, the next payment window or the next result.
+- **After an approval the window shows the payment as the API stored it**, its splits too, and its first save names the card transaction, so that nothing about that day or its accounting refuses it.
+- **A void is recorded on the payment it undoes.** What was typed since the charge is saved before the void is sent, not after it. A void typed as a new payment, and X-Charge's Adjustment, are refused before
+  anything is sent: the API has no request for them yet.
+- **The references.** Global Payments V2's saved cards get the transaction's reference; the other processors keep the program's own invoice and order numbers, which are in the message when nobody knows.
+- **The list of card transactions** (7.2, `FormCardTransactionsInDoubt`) is not built: its two requests are there, the window needs its own design and gallery.
+- **`patientlink` of PaySimple's customers** (8) stays with the patients area.
+
+**Every difference from the program**, each with its verdict, what the API still has to close, and what is to be tried against the real service before the area is switched on are in the port note:
+[differences](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), [to close](../port-notes/MA-ROUTE-LEDGER.md#to-close-by-the-api),
+[to try](../port-notes/MA-ROUTE-LEDGER.md#before-the-area-is-switched-on).
+
 ## 8. Ties to other areas
 
 | Save | Other area | Until it has moved |
@@ -987,12 +1008,20 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
 68. `F/FormFinanceCharges.cs`, `F/FormLateCharges.cs`: the global lock was never asked, so a run dated in locked time added adjustments there, and Undo deleted them there. **Fixed**: both ask it before anything is written.
 69. `DI/RepeatCharges.cs` `GetRepeatChargeChangeString`: the lines of a repeating charge that was made or deleted had its note's whole text in the Audit Trail. **Fixed**: "Has a note" or "No note". Lines already written stay.
 70. `DI/Payments.cs`, `AlterLinkedEntries`: when a payment's accounting transaction got another asset account, the other entry's `Splits` went on naming the old one. **Fixed in the program:** it is written anew, as the API does.
-
 71. `F/FormPayPlan.cs`, `F/FormPayPlanChargeSelection.cs`, `F/FormPayPlanDynamic.cs`, `MM/ControlAccount.cs`: the Audit Trail's lines of a payment plan's charge said "Deleted.", "Added.", "Principal and interest zeroed out." or
     what changed, and neither the plan nor the charge; several charges had one line together, the last charge of a plan none, and a charge added without a change none. **Fixed**: `B/Logic/PayPlanChargeLog.cs`, one line for each charge, under
     its own patient and with the plan as its key: "Payment plan #<number>, charge of <date>: added, principal <0.00>, interest <0.00>.", "... deleted, principal <0.00>, interest <0.00>.", "... principal and interest zeroed
     out, from <0.00> and <0.00>." or "... <what changed> changed.". The date is the charge's before the change, as every line of the log has dates. The API writes the same words. With it: Add Charge put the new charge's
     number into its `PayPlanNum` in memory.
+
+Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and fixed in the program with it:
+72. `F/FormPayment.cs`: an insurer's card voided at Global Payments V1's terminal from the insurance payment's window stored a void payment of its own, which belonged to no patient. **Fixed**: nothing is stored; the
+    insurance payment's note gets the text, as it did for the web page.
+73. `F/FormPayment.cs`: Global Payments V1's web page approved less than the amount typed, and the payment was stored with the amount typed. **Fixed**: the amount approved, and staff are told, as for the terminal.
+74. `F/FormPayConnect2.cs`: PayConnect's payment form charges the card by itself; when its success message did not reach the window, closing the window forgot the charge. **Fixed**: PayConnect is asked by the order
+    number first; when the card was charged the window stays open and says so.
+
+The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date
     they changed: the plan then had both. **Fixed** (owner, 2026-12-24: "Stays deleted"), by period and not by item: the period gets a row in the program's own table `payplanperiodskipped` (step 2026122401,
     `db/migrations/2026122401_pay_plan_periods_skipped.sql`; `DI/PayPlanPeriodsSkipped.cs`), and from then on it counts like a period that has its charge, wherever that is asked: when today's charges are made, for the next period only, in

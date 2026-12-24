@@ -1,0 +1,165 @@
+# Port note: MA-ROUTE-LEDGER, the ledger through the OpenPMS API, switched off
+
+Design: [api-ledger.md](../specs/api-ledger.md) (7.5 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own.
+Specification: OpenPMS-Dental-API `7e03c22`.
+**The program is unchanged:** `ApiArea.Ledger` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 72 to 74
+([section 9](../specs/api-ledger.md#9-bugs-found)).
+
+Routed, a save makes no direct write of these tables, signals nothing, works out no aging and writes no log line; the API does all of it. A refusal is shown in the API's words, nothing is saved, and the window stays open.
+
+## The rules for money
+
+- **A new payment, plan or deposit is not stored before it is saved.** The program made the row first and deleted it on Cancel; routed, there is none until the save (a deposit slip that is printed first is a draft of the API).
+- **An approved card is never lost.** Before a card company is asked the transaction is started (`startCardTransaction`: every check and question) and marked as sent (`sendCardTransaction`); what it answered follows
+  (`recordCardTransactionResult`), and the API then writes the payment. When that answer does not reach the API, or is refused, the window says "The card was charged. The payment is not recorded yet. Do not run
+  the card again.", keeps it, and tries again with Save and with the next card. This computer keeps it too (`CardResults` in the program's local folder: the transaction's numbers and the amount; no patient, no
+  note, no card, no token), and sends it with the next card, the next payment window or the next result, also after a restart. Nothing is written beside the API.
+- **A save sent again is the same save.** Each keeps its Idempotency-Key until its answer came; an insert changed since is refused rather than made twice. A card's result is known by the transaction's reference.
+- **Nobody knows** (no answer, or a window closed on a payment form) is recorded as that, with the API's alert; it is never a decline.
+- Permissions, dates, locks, Transworld and the amounts are asked by the windows as before, before anything is sent, and the answers go with the save. The one question that moved is the same amount twice in a day: the API
+  asks it when a card is started, in the program's words, and the program does not ask it a second time. An insurer's card is not asked, by either.
+
+## Tables and saves
+
+DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The code is in `OpenPmsDentalBusiness/Api/Ledger`. The tests are in `tests/OpenPmsApiTests`: **A** `LedgerAdjustmentTests`, **P**
+`LedgerPaymentTests`, **L** `LedgerPayPlanTests`, **C** `LedgerChargeTests`, **K** `LedgerCardTests`, **M** `LedgerMaintenanceTests`; **W** is `CardRoutedTests` in `tests/BPAYTests`, on Edit Payment itself.
+
+| Table or save | Method or window routed | Operation | Test |
+|---|---|---|---|
+| `adjustment`: one, with its changes to splits; Delete | F/FormAdjust; DI/`Adjustments` | `createAdjustment`, `updateAdjustment`, `deleteAdjustment` | A |
+| many at once; sales tax | F/FormAdjMulti; the Account module | `createAdjustments`, `createSalesTaxAdjustments` | A |
+| `payment` with all its `paysplit` rows, its accounting transaction, its recurring charge, a plan's overpayment; Delete | F/FormPayment | `savePayment`, `getPaymentWhole`, `deletePayment` | P, W |
+| a refund with the adjustments of work not performed | the Account module, F/FormPayment | `refundPayment` | P |
+| Income Transfer Manager | F/FormIncomeTransferManage | `createIncomeTransfer` | P |
+| `deposit` with its payments; the QuickBooks mark; Delete | F/FormDepositEdit | `saveDeposit`, `getDepositWhole`, `deleteDeposit` | P |
+| an insurance payment's automatic deposit | F/FormClaimPayEdit | `createClaimPayment`, `updateClaimPayment` (claims) | P |
+| `payplan`, `payplancharge`, `payplanlink`: a dynamic plan; Close; Delete | F/FormPayPlanDynamic | `saveDynamicPayPlan`, `getPayPlanWhole`, `deletePayPlan` | L |
+| an insurance plan or an older patient plan, with its charges and adjustments | F/FormPayPlan | `saveStaticPayPlan` | L |
+| production off a plan; the next charge now; one charge changed, deleted, zeroed | the same windows, F/FormPayPlanChargeSelection, the Account module | `removePayPlanProduction`, `issueNextPayPlanCharge`, `updatePayPlanCharge`, `deletePayPlanCharges`, `zeroPayPlanCharges` | L |
+| Close Paid Payment Plans; Overcharged Payment Plans, Fix | `FrmPayPlansClose`; F/FormRpDPPOvercharged | `closePaidPayPlans`, `offsetOverchargedPayPlans` | L |
+| a plan's signature | F/FormSheetFillEdit | `getPayPlanSignature`, `signPayPlan` | L |
+| `payplantemplate`, `installmentplan`: a row | DI/ each class's `Insert`, `Update`, `Delete` | create, get, update, delete of each | L |
+| `repeatcharge` with `patient.BillingCycleDay`; Add Manual; Edit Multiple | F/FormRepeatChargeEdit, FormRepeatChargeEditMulti; the Account module | `saveRepeatCharge`, `deleteRepeatCharge`, `addRepeatChargeNow`, `updateRepeatChargeAmounts` | C |
+| `recurringcharge`: Delete Pending | F/FormRecurringChargesHistory | `deletePendingRecurringCharge` | C |
+| Billing/Finance Charges, Late Charges: Run and Undo | F/FormFinanceCharges, FormLateCharges | `runFinanceCharges`, `undoFinanceCharges`, `runLateCharges`, `undoLateCharges`, `getBillingChargeRun`, `cancelWorkflowRun` | C |
+| a card at the desk: sale, force, debit, authorization, refund, void | F/FormPayment with X-Charge, PayConnect, PaySimple, Global Payments V1 (terminal, web page) and V2; X-Web in F/FormPayment and FormXWebTransactions | `startCardTransaction`, `sendCardTransaction`, `recordCardTransactionResult`, `getCardTransaction` | K, W |
+| an insurer's card | F/FormClaimPayEdit | the same | K, W |
+| CareCredit's purchase | F/FormPayment | `openCareCreditPage` with the payment as a draft | K |
+| `creditcard`: a new one, a copy, changes, Delete, Move, the order | F/FormCreditCardEdit, FormCreditCardManage, FormRepeatChargeEdit | `createCreditCard`, `updateCreditCard`, `getCreditCard`, `deleteCreditCard`, `moveCreditCard`, `setCreditCardOrder` | K |
+| a card stored by a card company, alone or with a sale | F/FormCreditCardManage; the card windows | a `SaveCard` transaction; the sale's result | K |
+| the default procedures on every card | DI/`CreditCards.SyncDefaultProcs` | `setDefaultCardProcedures` | K |
+| `payterminal`: a row | DI/`PayTerminals` | create, get, update, delete of it | K |
+| `xchargetransaction`: a report | F/FormXChargeReconcile | `importXChargeTransactions` | K |
+| Database Maintenance: 13 checks, Detach Invalid Payment Plan Payments, Conversion Payment Dates | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runLedgerMaintenanceCheck`, `detachInvalidPayPlanPayments`, `moveConversionIncomeTransfers` | M |
+
+Every other writer of these tables starts with `LedgerCalls.CheckDirect` and stops when the area is on (`Writers_ThatWouldWriteBesideTheApi_Stop` in A, P, L, C; `DirectWriters_Stop` in K).
+
+The list of card transactions and its settling (`listCardTransactions`, `settleCardTransaction`) are in `CardTransactionCalls` with a test; the window for them is to come (below).
+
+## Not routed
+
+| Part | What it is | What it needs |
+|---|---|---|
+| The card transactions' list: who tried what, declined ones, settling one that nobody knows | a new window, beside CC Recurring Charges' own list ([design, 7.2](../specs/api-ledger.md#72-windows)) | a design with a gallery that the owner approves. Until then the API's alert names each one |
+| `xwebresponse` | the row of X-Web and of Global Payments V1's page while its answer is awaited, and the answer | stays the program's; its number goes with the result, and the API links the payment to it |
+| Payments and splits that other saves make: completing, reopening or deleting a procedure, breaking an appointment, receiving a claim | their guards stop them | the areas of procedures, appointments and claims, on before or with this one |
+| Database Maintenance's three checks over every table (dates of zeros, negative clinics, special characters) and Clean Up Whitespace, for these tables | written directly | the checks' names in `runLedgerMaintenanceCheck`, as in the other areas' |
+| Family Balancer | its guard stops it (`Payments.Insert`) | nothing calls it from a window; `createIncomeTransfer` when it is needed |
+| X-Charge's own reference | the receipt number stays `Pat<number>`, by which the reconcile window finds the patient | nothing: the transaction's reference is in the message and the alert |
+
+## Mixed saves
+
+| Save | Beside it | If the other part fails |
+|---|---|---|
+| Any card | the card company, between `sendCardTransaction` and the result | as above: kept, and sent again |
+| Card, Cancel after a charge | what was typed since is saved first, then the void is started, asked for and recorded | the window stays open, or the payment stays charged; staff are told which |
+| A refund with a check number, a bank or a surcharge | a second save (`savePayment`), because `refundPayment` does not take them | the refund is stored; "press Save again" |
+| A refund to the card, for work not performed | the refund with the card company's answer, its adjustments with the first Save after it; none when Cancel voids the refund | the refund is stored; "press Save again" |
+| Edit Deposit Slip, Send to QuickBooks | QuickBooks first or last, as before; then the mark | the mark is set by the next Save |
+| Edit Credit Card, Delete | the card company forgets the card first, then the API deletes it | Delete again; the card company says that it does not know the card, which is as good |
+| Finance and Late Charges | a run of the API's job, watched by the window | the run goes on; the window says so |
+
+## Every difference from the program
+
+Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-ledger.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API or by the program (its number in the lists below).
+
+| What | The program | Routed | Verdict |
+|---|---|---|---|
+| Someone else changed the same payment, split, plan, charge, deposit or card since the window opened | the last save wins | refused, with a message | OWNER ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| The API does not answer | (the database is there) | the save is refused; what was entered stays | OWNER ("Unavailable until back", the same day) |
+| Two people save payments of one family at the same moment | both | the second is asked to press Save again | OWNER (the first row's rule) |
+| A card run without an answer, or a program stopped in between | a line in the Audit Trail; nothing when the program stopped | the API knows of it from before it was sent: the list, an alert | BUG 4 |
+| A declined card | a line in the Audit Trail | in the list of card transactions, and a line | OWNER ("Only in the card list", [2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
+| The splits of a card approved for less than was asked | the window keeps the typed ones, and Save asks to correct them | the window shows them as they were stored, cut to the amount | BUG 1's rule: what is stored is shown |
+| Global Payments V1's web page approves less | the payment has the amount typed | the amount approved | BUG 73 |
+| A void typed as a new payment (the card was charged on another one) | recorded as a payment of its own | refused before the card company is asked: "Open the payment that the card was charged on, and void it there." | CLOSE (API) 1 |
+| X-Charge's Adjustment | changes the payment's amount | refused before X-Charge is started | CLOSE (API) 2 |
+| The surcharge of a void | the opposite of the payment's | not sent; the API turns the payment round | CLOSE (API) 3 |
+| A card whose charge was declined, but whose token came with it | saved | not saved | CLOSE (API) 4 |
+| Procedures of a card saved with a sale | the default ones; none for one from Global Payments V1's page | what the API gives it | CLOSE (API) 5 |
+| PayConnect's payment form without an amount | the payer types it | the amount comes first | CLOSE (API) 6 |
+| PayConnect's payment form closed without its success message | nothing is said | PayConnect is asked by the order number: charged, the window stays open; not known, an alert | BUG 74 |
+| CareCredit: the payment before the purchase is made | stored, and deleted or kept by the window | none, until CareCredit has the purchase, days later too | BUG 5, OWNER (section 10, 2) |
+| A new repeating charge entered by a distributor | its three columns are saved | not taken | CLOSE (API) 7 |
+| Add Refund with another day, a check number, a bank or a surcharge | one save | the day is refused with a message; the rest is a second save | CLOSE (API) 8 |
+| Finance or late charges stopped part-way by the network | everything again | the run goes on; only a run this window stopped can be continued from it | CLOSE (API) 9 |
+| Receiving a claim that overpays, with automatic income transfers on | the transfer is made | not made by the program; not described in the claim's operation | CLOSE (API) 10 |
+| Audit Trail, every line | words, dates and money in the computer's language | English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) | OWNER; dates and money as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
+| A deposit made or deleted | logged only with an accounting transaction; never | always | BUG 57, 58 |
+| Adjustment, Delete, when a split was added meanwhile | the split loses its adjustment | refused | BUG 18 |
+| A stored payment changed to an income transfer without splits | deleted without a line | deleted, with its line | BUG 20 |
+| A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | made again, until the API knows the table | CLOSE (API) 15 |
+| A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
+
+Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
+closing charges are worked out by the API, by the same rule. Everything else in the windows was kept: the order of the checks, the questions and their words, the permissions and their dates, the amounts to the cent, what is printed and when.
+
+## To close by the API
+
+1. A `Void` with a draft (`Payment`), for a charge that no payment here has.
+2. A kind for X-Charge's Adjustment: the approved amount of a charge changed on its own payment.
+3. The void of a payment with a surcharge: its `MerchantFee` is the opposite of the original's. The document does not say so.
+4. `SavedCard` with a `Declined` result.
+5. The procedures of a card saved by a transaction: the setting `DefaultCCProcs`, but none for one from Global Payments V1's page.
+6. A `Sale` without an `Amount`, given with the result.
+7. `saveRepeatCharge`: the columns of a distributor's charge.
+8. `refundPayment`: `PayDate`, `CheckNum`, `BankBranch` and `MerchantFee`.
+9. `run_stopped`: the run's number in the problem, so that any window can go on with it.
+10. `receiveClaim` and the insurance payment: the automatic income transfer of an overpaid claim (`PaymentEdit.MakeIncomeTransferForClaimProcs`).
+11. Whether the splits of a `Refund` in a card's draft are negative, as in `refundPayment`: the program sends them so.
+12. A `Void` of an insurer's card: without an original, because no payment here has it.
+13. The same approval once more, after a restart and so with another `Idempotency-Key`, and without the note, the receipt and the token: answered with what is there, no second payment. The document says that the client
+    sends it "until it is answered, also after its next start", and names only the same request.
+14. The adjustments of a refund that a card transaction makes, in its draft, as `refundPayment` takes them: until then they are a save of their own after it.
+15. The skipped periods of dynamic plans, `payplanperiodskipped` ([number 75](../specs/api-ledger.md#9-bugs-found)), written with a charge's delete or a change of its date, read by the job and by the projection, and deleted with the plan.
+16. The capability of the area's feature: the program expects `LedgerArea` on `/payments`, and the two jobs `FinanceCharges` and `LateCharges` on `/workflow/jobs`.
+
+Every operation above waits for the service's commit: they are specified at `7e03c22`; the program is built for them and tested against the stand-in.
+
+## Before the area is switched on
+
+- With or after claims, procedures and appointments. The lists above; the card list's window; `DirectWriters.tsv`: these tables become `routed`.
+- **To try against the real service** and each card company's test account; the tests' stand-ins are not theirs:
+  1. For each: a sale, a refund, a void of the same day and of a later one, a declined card, the network pulled after the card was read.
+  2. The API stopped between a card's approval and its result, the program closed, and started again.
+  3. A sale approved for less than was asked.
+  4. A payment on two families' procedures, on a dynamic plan with an overpayment, and with each accounting setting.
+  5. The same payment saved on two computers.
+  6. Finance and late charges on a copy of a practice's database, by the program and by the API, the rows compared.
+
+## Tests
+
+New in `OpenPmsApiTests`, against the stand-in (`LedgerApiKit`), whose bodies are read by the generated request types: `LedgerAdjustmentTests` (17), `LedgerPaymentTests` (17), `LedgerPayPlanTests` (12), `LedgerChargeTests` (8),
+`LedgerCardTests` (21) and `LedgerMaintenanceTests` (3). They test the saves. New in `BPAYTests`: `CardRoutedTests` (13), which drives Edit Payment itself against the stand-in and a scratch database that must stay empty: a sale, a
+decline, a void, a refund, an answer that does not reach the API, and bugs 72 to 74 with the area off. `BPAYTests` references `OpenPmsApiTests` for it.
+
+**Not driven against the stand-in:** every other window (deposits, payment plans, adjustments, finance and late charges, saved cards); they were built, and the saves they call are tested. No card company was called, and nothing was
+tried against the real service.
+
+Found by these tests and fixed: the window's splits stood twice after a recorded card; a refund to the card lost its adjustments.
+
+Gate of 2026-12-24, together with number 75: a full build with analyzers and 30 suites, 8,098 tests, 7,970 passed, 128 skipped (galleries, devices), none failed. (In the first run two failed: a helper of these tests that read an amount
+as the wrong number type, and a row too many in `DirectWriters.tsv`, now as it was. Both corrected, and their suites run again with `OpenPmsApiTests` and `NoHqTests`.) Among them: `OpenPmsApiTests` 2,463 passed, 24 skipped of 2,487;
+`UnitTests` 1,722, 3 skipped of 1,725; `VendorDirectTests` 900; `UiRefreshTests` 506, 93 skipped of 599; `FB2Tests` 438, 2 skipped of 440; `BPAYTests` 242; `ProjectFileTests` 171, 1 skipped of 172; `MiddleTierMockTests` 152;
+`NoHqTests` 147. After the settings' routing (MA-ROUTE-PREFS) came to the same windows, a full build and 11 suites once more: 4,286
+tests, 4,167 passed, 119 skipped, none failed. Not run: `WindowChecksTests`, and `-Mode Full`.
