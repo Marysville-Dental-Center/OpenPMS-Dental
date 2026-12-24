@@ -56,7 +56,7 @@ namespace OpenPmsApi.Tests {
 			listBodies=_kit.Serve(ApiOperations.DropDiscountPlanSub);
 			DiscountPlanSubs.DropForInsurance(discountPlanSub);
 			_kit.AssertRequests("POST /discountplansubs/71/Drop");
-			Assert.AreEqual("{\"SaveNote\":true}",listBodies.Single().ToJsonString(),"The note as it is stored.");
+			Assert.AreEqual("{\"ForInsurance\":true}",listBodies.Single().ToJsonString(),"All of the patient's, with their notes, and the entry says that it was automatic.");
 			DiscountPlanCalls.DropSub(71,isNoteKept:true,"Typed, not saved.");
 			Assert.AreEqual("{\"SaveNote\":true,\"SubNote\":\"Typed, not saved.\"}",InsuranceKit.Sorted(listBodies[1]));
 			DiscountPlanCalls.DropSub(71,isNoteKept:false,"Not to keep.");

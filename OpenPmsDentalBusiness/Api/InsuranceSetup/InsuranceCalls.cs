@@ -138,7 +138,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		///<summary>Deletes a row the program knows only by its key. Nothing is done for one that is gone already.</summary>
-		public static void Delete<T>(long key) where T:TableBase {
+		public static void Delete<T>(long key,IReadOnlyList<KeyValuePair<string,string>>? listQuery=null) where T:TableBase {
 			ApiRowTable apiRowTable=ApiRowTables.Get<T>();
 			string eTag;
 			try {
@@ -147,7 +147,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			catch(ApiException ex) when(ex.Status==404) {
 				return;
 			}
-			SetupListCalls.Send<ApiEmpty>(new ApiCall(apiRowTable.Delete!) { PathValues=SetupListCalls.Path(apiRowTable.Key,key),IfMatch=eTag });
+			SetupListCalls.Send<ApiEmpty>(new ApiCall(apiRowTable.Delete!) { PathValues=SetupListCalls.Path(apiRowTable.Key,key),Query=listQuery,IfMatch=eTag });
 		}
 		#endregion Requests
 

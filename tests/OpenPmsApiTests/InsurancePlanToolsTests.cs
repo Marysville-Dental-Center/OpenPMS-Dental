@@ -33,6 +33,12 @@ namespace OpenPmsApi.Tests {
 			patPlan.OrthoAutoNextClaimDate=new DateTime(2027,1,1);
 			PatPlans.Update(patPlan);
 			Assert.AreEqual("{\"OrthoAutoNextClaimDate\":\"2027-01-01\"}",_kit.GetBody());
+			patPlan.Ordinal=2;//two coverages at one position: this one gives way
+			PatPlans.Update(patPlan);
+			Assert.AreEqual("{\"Ordinal\":2}",_kit.GetBody(),"What a change of anything else would do, estimates and edit log, the API leaves out for these two alone.");
+			_kit.TakeRequests();
+			patPlan.OrthoAutoNextClaimDate=new DateTime(2027,2,1);
+			PatPlans.Update(patPlan);
 			string path="/patplans/"+patPlan.PatPlanNum;
 			_kit.AssertRequests("GET "+path,"PUT "+path);
 			PatPlans.Delete(patPlan.PatPlanNum);
@@ -54,6 +60,20 @@ namespace OpenPmsApi.Tests {
 			InsPlan insPlan=_kit.Add(new InsPlan { CarrierNum=3 });
 			InsPlans.DeleteAndUpdateAppts(insPlan);
 			Assert.IsNull(_kit.Get<InsPlan>(insPlan.PlanNum));
+		}
+
+		///<summary>The entry of the audit trail is on the patient whose window it was, and on none from the list of plans.</summary>
+		[TestMethod]
+		public void DeletedPlanOrSubscription_SaysWhoseWindowItWas() {
+			InsSub insSub=_kit.Add(new InsSub { PlanNum=5,Subscriber=10 });
+			InsSubs.DeleteAndUpdateAppts(insSub.InsSubNum,11);
+			Assert.AreEqual("DELETE /inssubs/"+insSub.InsSubNum+"?PatNum=11",_kit.TakeRequests().Last());
+			InsPlan insPlan=_kit.Add(new InsPlan { CarrierNum=3 });
+			InsPlans.DeleteAndUpdateAppts(insPlan,11);
+			Assert.AreEqual("DELETE /insplans/"+insPlan.PlanNum+"?PatNum=11",_kit.TakeRequests().Last());
+			insPlan=_kit.Add(new InsPlan { CarrierNum=3 });
+			InsPlans.DeleteAndUpdateAppts(insPlan);
+			Assert.AreEqual("DELETE /insplans/"+insPlan.PlanNum+"?PatNum=0",_kit.TakeRequests().Last());
 		}
 
 		///<summary>Done while the program reads: with the API away the read goes on, and it is done at the next.</summary>
@@ -156,7 +176,9 @@ namespace OpenPmsApi.Tests {
 		public void Merge_SaysWhichPlansStayed_AndAStopIsNoSuccess() {
 			_kit.Serve(ApiOperations.MergeInsPlans,"{\"PlanNum\":5,\"MergedPlanNums\":[6],\"Refused\":[{\"PlanNum\":7,\"Reason\":\"Plan 7 changed.\"}]}");
 			List<InsPlan> listInsPlans=new[] { 5,6,7 }.Select(x => new InsPlan { PlanNum=x }).ToList();
-			InsPlanMergeResult insPlanMergeResult=InsPlans.Merge(listInsPlans,listInsPlans[0]);
+			InsPlanMergeResult insPlanMergeResult=InsPlans.Merge(new List<InsPlan> { listInsPlans[2],listInsPlans[0],listInsPlans[1] },listInsPlans[0]);
+			Assert.AreEqual("[7,6]",JsonNode.Parse(_kit.GetBody())!["PlanNums"]!.ToJsonString(),"As they were selected: the audit trail names them so.");
+			insPlanMergeResult=InsPlans.Merge(listInsPlans,listInsPlans[0]);
 			Assert.AreEqual("{\"PlanNums\":[6,7],\"Answers\":{\"blue_book_rows_deleted\":\"Yes\"}}",_kit.GetBody());
 			Assert.AreEqual((6L,"Plan 7 changed."),(insPlanMergeResult.ListPlanNumsMerged.Single(),insPlanMergeResult.ListErrors.Single()));
 			_kit.Lists.RefusalNext=InsuranceKit.Refused(409,"conflict","Another merge is running.");

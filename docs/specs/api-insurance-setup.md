@@ -1,6 +1,6 @@
 # Insurance setup and fees onto the OpenPMS API (API-MIGRATE, track M-F)
 
-Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: ten are still to close, all in the API). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
+Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: fifteen are still to close, all in the API, eleven of them specified at `a71cb52`). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
 
 Inventory and design, 2026-12-22, read from the program's source; section 7 says what was built. Part of [the plan](api-migration.md). Short names: **BIZ**
 `OpenPmsDentalBusiness/Data Interface`, **FRM** `OpenPmsDental/Forms`, **FRW** `WpfControlsOD/Frms`, **MOD** `OpenPmsDental/Main Modules`. `plan #81` in a log text is the
@@ -231,8 +231,7 @@ logged**; its verification row; each later coverage's `Ordinal` less 1, logged; 
 
 **`fee`** (BIZ/Fees.cs). No signal: fees are not cached between computers. Two rows with the same schedule, code, clinic, provider and start date are refused:
 `A fee with the same fee schedule, procedure code, clinic, provider and effective date already exists. (fee schedule S, code C, clinic A, provider P, 2027-01-01)`;
-`no start date` for a fee always in effect. The database has no unique key. Deleting a fee sets `securitylog.FKey` to 0 for `PermType` 154, except in `DeleteFees` and
-`DeleteFeesOnOrAfter`.
+`no start date` for a fee always in effect. The database has no unique key. Deleting a fee sets `securitylog.FKey` to 0 for `PermType` 154, except in `DeleteFees`.
 
 **Fee schedule groups** (`ShowFeeSchedGroups` on). Writing a fee for a clinic of a group writes the same amount and start date for the group's other clinics first
 (`UpsertGroupFees`: insert the missing, update the different, no log); deleting one deletes theirs (`DeleteGroupFees`). The group is the schedule's first that holds the clinic
@@ -938,7 +937,7 @@ Found while fixing these:
     lists filled the query failed. **Fixed**. The API: the right benefits.
 42. **Global Update Fees leaves out a clinic with inactive planned procedures only** (Procedures.cs:3010): the batches were counted from `TP`, though they read `TPi` too. **Fixed**. The API: the same.
 
-Found while comparing the program with the API for parity ([port note](../port-notes/MA-ROUTE-INS.md#every-difference-with-its-verdict)). All are **fixed in the API**, or by saving through it. Those that lose or falsify data (43, 47, 48, and 53 with them) are fixed in the program too ([port note](../port-notes/BUGS-INSURANCE-2.md)); it keeps the others until the area is switched on:
+Found while comparing the program with the API for parity ([port note](../port-notes/MA-ROUTE-INS.md#parity)). All are **fixed in the API**, or by saving through it. Those that lose or falsify data (43, 47, 48, and 53 with them) are fixed in the program too ([port note](../port-notes/BUGS-INSURANCE-2.md)); it keeps the others until the area is switched on:
 
 43. **Copying a fee schedule deletes the target's fees first**: a copy that stops leaves it empty, and a fee that stays the same gets a new number, which its log entries do not have. The API changes and adds, then deletes what has no counterpart.
     **Fixed** in the program too: every copied fee is written with its log entry before anything is deleted. A fee that is there already, with the same amount and start date, keeps its number and has no entry.

@@ -33,6 +33,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>With CarrierTyped: the carrier that was shown before it was typed over, the plan's or one picked. The new one takes what the window does not show from
 		///it.</summary>
 		public long CarrierNumShown;
+		///<summary>The window was started over with "Blank Plan" and shows the subscription's own plan as an empty one: CarrierNumShown is 0, or the carrier picked since.</summary>
+		public bool IsBlankPlan;
 		public string EmployerName="";
 		///<summary>The two "last verified" dates (none is DateTime.MinValue); null when the user did not change them.</summary>
 		public DateTime? DateBenefitsVerified;
@@ -178,11 +180,17 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			insPlan.SecUserNumEntry=request.PlanOriginal.SecUserNumEntry;//a plan started over with "Blank Plan" has none, and it is not the window's to change
 			insPlan.SecDateEntry=request.PlanOriginal.SecDateEntry;
 			insPlan.SecDateTEdit=request.PlanOriginal.SecDateTEdit;
+			if(request.IsBlankPlan) {
+				jsonObjectBody[nameof(SaveInsPlanEditRequest.IsBlankPlan)]=true;
+			}
 			if(request.CarrierTyped!=null) {
 				insPlan.CarrierNum=request.CarrierNumShown==0 ? request.PlanOriginal.CarrierNum : request.CarrierNumShown;
 				jsonObjectBody[nameof(SaveInsPlanEditRequest.Carrier)]=InsuranceCalls.ToBody(CarrierCalls.ToDetails(request.CarrierTyped));
 			}
 			List<ApiRowField> listChanged=PatientCalls.GetChanged(apiRowTable,insPlan,request.PlanOriginal);
+			if(request.IsBlankPlan && (request.CarrierTyped==null || request.CarrierNumShown!=0) && !listChanged.Exists(x => x.Column.Name==nameof(InsPlan.CarrierNum))) {
+				listChanged.Add(apiRowTable.Fields.First(x => x.Column.Name==nameof(InsPlan.CarrierNum)));//the carrier the plan had, chosen again
+			}
 			if(listChanged.Count>0) {
 				jsonObjectBody[nameof(SaveInsPlanEditRequest.Plan)]=PatientCalls.ToBody(apiRowTable,insPlan,listChanged);
 			}

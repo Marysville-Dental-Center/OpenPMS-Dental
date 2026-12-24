@@ -176,7 +176,7 @@ namespace OpenPmsDentalBusiness {
 		public static void DropForInsurance(DiscountPlanSub discountPlanSub) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				DiscountPlanCalls.DropSub(discountPlanSub.DiscountSubNum,isNoteKept:true);
+				DiscountPlanCalls.DropForInsurance(discountPlanSub.DiscountSubNum);
 				return;
 			}
 			UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub> { discountPlanSub },isDiscountPlanSubBeingDeleted:true);

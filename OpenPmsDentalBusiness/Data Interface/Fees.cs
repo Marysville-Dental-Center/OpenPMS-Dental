@@ -969,22 +969,6 @@ namespace OpenPmsDentalBusiness{
 			DeleteMany(listFeeNums);
 		}
 
-		///<summary>Deletes the fees with the exact specified FeeSchedule, ClinicNum, and ProvNum combination that start on or after dateFrom. A dateFrom
-		///before 1880 deletes every row of the combination, like DeleteFees. Without a caller since a copy writes its fees before it deletes any (FeeScheds.CopyFeeSchedule).</summary>
-		public static void DeleteFeesOnOrAfter(long feeSched,long clinicNum,long provNum,DateTime dateFrom) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSched,clinicNum,provNum,dateFrom);
-				return;
-			}
-			InsuranceCalls.CheckDirect("Fees.DeleteFeesOnOrAfter");
-			string command="DELETE FROM fee WHERE "
-				+"FeeSched="+POut.Long(feeSched)+" AND ClinicNum="+POut.Long(clinicNum)+" AND ProvNum="+POut.Long(provNum);
-			if(dateFrom.Year>1880) {
-				command+=" AND DateEffective>="+POut.Date(dateFrom);
-			}
-			Db.NonQ(command);
-		}
-
 		/// <summary>Deletes all fees with the exact specified FeeSchedule, ClinicNum, and ProvNum combination, whatever their start date.</summary>
 		public static void DeleteFees(long feeSched,long clinicNum,long provNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

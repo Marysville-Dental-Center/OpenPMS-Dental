@@ -984,7 +984,8 @@ namespace OpenPmsDental {
 			if(!IsNewPlan && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to use the selected plan?  You should NOT use this if the patient is changing insurance.  Use the Drop button instead.")) {
 				return;
 			}
-			if(frmInsPlanSelect.InsPlanSelected.PlanNum==0) {//user clicked Blank
+			_isBlankPlan=frmInsPlanSelect.InsPlanSelected.PlanNum==0;
+			if(_isBlankPlan) {//user clicked Blank
 				_insPlan=new InsPlan();
 				_insPlan.PlanNum=_insPlanOld.PlanNum;
 				textInsPlanNum.Text=_insPlan.PlanNum.ToString();
@@ -1634,7 +1635,7 @@ namespace OpenPmsDental {
 
 					//detach subscriber.
 					try {
-						InsSubs.DeleteAndUpdateAppts(_insSub.InsSubNum);//Checks dependencies first;  If none, deletes the inssub, claimprocs, patplans, and recomputes all estimates.
+						InsSubs.DeleteAndUpdateAppts(_insSub.InsSubNum,_patPlan?.PatNum??0);//Checks dependencies first;  If none, deletes the inssub, claimprocs, patplans, and recomputes all estimates.
 					}
 					catch(ApplicationException ex) {
 						MessageBox.Show(InsuranceCalls.GetUserText(ex));
@@ -1663,7 +1664,7 @@ namespace OpenPmsDental {
 			}
 			DateTime dateTimePrevious=_insPlan.SecDateTEdit;
 			try {
-				InsPlans.DeleteAndUpdateAppts(_insPlan);//Checks dependencies first;  If none, deletes insplan, inssub, benefits, claimprocs, patplans, and recomputes all estimates.
+				InsPlans.DeleteAndUpdateAppts(_insPlan,_patPlan?.PatNum??0);//Checks dependencies first;  If none, deletes insplan, inssub, benefits, claimprocs, patplans, and recomputes all estimates.
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(InsuranceCalls.GetUserText(ex));

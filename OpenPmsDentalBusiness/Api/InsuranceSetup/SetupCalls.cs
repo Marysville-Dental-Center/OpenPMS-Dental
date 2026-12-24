@@ -35,6 +35,16 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			}
 		}
 
+		///<summary>The patient has a discount plan and insurance: every discount plan of theirs goes, the notes are kept, and the audit trail says that it was automatic.</summary>
+		public static void DropForInsurance(long discountSubNum) {
+			try {
+				InsuranceCalls.Post<ApiEmpty>(ApiOperations.DropDiscountPlanSub,new DropDiscountPlanSubRequest { ForInsurance=true },nameof(DiscountPlanSub.DiscountSubNum),discountSubNum);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				//The operation that added insurance dropped it.
+			}
+		}
+
 		public static void Merge(long discountPlanNumInto,long discountPlanNumFrom) {
 			InsuranceCalls.Post<JsonObject>(ApiOperations.MergeDiscountPlans,new MergeDiscountPlansRequest { FromDiscountPlanNum=discountPlanNumFrom },
 				nameof(DiscountPlan.DiscountPlanNum),discountPlanNumInto);

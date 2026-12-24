@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		private Carrier? _carrierTyped;
 		///<summary>With IsNewPatPlan: addSuperFamilyInsurance wrote the audit entry of the new coverage, one for the family.</summary>
 		public bool IsCoverageLogged;
+		///<summary>"Blank Plan" was chosen last: the window shows the plan it opened on as an empty one.</summary>
+		private bool _isBlankPlan;
 		private InsPlanEditResult? _insPlanEditResult;
 
 		///<summary>Whether a new carrier, employer or fee schedule is left to the API, which makes it with the save.</summary>
@@ -50,6 +52,7 @@ namespace OpenPmsDental {
 			request.ListSubstitutionLinksOriginal=_listSubstitutionLinksOld;
 			request.CarrierTyped=_carrierTyped;
 			request.CarrierNumShown=_carrier.CarrierNum;
+			request.IsBlankPlan=_isBlankPlan && !IsNewPlan;//a new plan is an empty one
 			request.EmployerName=textEmployer.Text;
 			if(PIn.Date(textDateLastVerifiedBenefits.Text).Date!=_dateTimeInsPlanLastVerified.Date) {
 				request.DateBenefitsVerified=PIn.Date(textDateLastVerifiedBenefits.Text);

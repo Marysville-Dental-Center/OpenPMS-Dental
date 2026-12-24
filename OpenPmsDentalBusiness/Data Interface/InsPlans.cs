@@ -1399,12 +1399,12 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Delete, then brings the plans of the appointments of every patient the plan covered up to date. They are found first: once the
-		///coverage is deleted nothing says whom it covered. Throws as Delete does.</summary>
-		public static void DeleteAndUpdateAppts(InsPlan insPlan) {
+		///coverage is deleted nothing says whom it covered. Throws as Delete does. patNumWindow: as in InsSubs.DeleteAndUpdateAppts.</summary>
+		public static void DeleteAndUpdateAppts(InsPlan insPlan,long patNumWindow=0) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
 				InsuranceCalls.CheckFirst(() => ThrowIfCannotDelete(insPlan.PlanNum));
-				CoverageCalls.DeletePlan(insPlan.PlanNum);//the appointments too
+				CoverageCalls.DeletePlan(insPlan.PlanNum,patNumWindow);//the appointments too
 				return;
 			}
 			List<InsSub> listInsSubs=InsSubs.GetListForPlanNum(insPlan.PlanNum);

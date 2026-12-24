@@ -264,12 +264,12 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Delete, then brings the plans of the appointments of every patient the subscription covered up to date. They are found first: once it is
-		///deleted nothing says whom it covered. Throws as Delete does.</summary>
-		public static void DeleteAndUpdateAppts(long insSubNum) {
+		///deleted nothing says whom it covered. Throws as Delete does. patNumWindow: whose window it was (0 for none), which only the OpenPMS API needs, for the entry it writes in the audit trail.</summary>
+		public static void DeleteAndUpdateAppts(long insSubNum,long patNumWindow=0) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
 				InsuranceCalls.CheckFirst(() => ThrowIfInUse(insSubNum));
-				CoverageCalls.DeleteSubscription(insSubNum);//the appointments too
+				CoverageCalls.DeleteSubscription(insSubNum,patNumWindow);//the appointments too
 				return;
 			}
 			List<PatPlan> listPatPlans=PatPlans.GetListByInsSubNums(new List<long> { insSubNum });

@@ -184,6 +184,30 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(SaveAndTakeBody(request).ContainsKey("Plan"),"The plan's own.");
 		}
 
+		///<summary>"Blank Plan" starts the subscription's own plan over: no carrier was shown, so a new one takes nothing from the old, and the one it had must be named when it
+		///is chosen again.</summary>
+		[TestMethod]
+		public void PlanSave_AfterBlankPlan_SaysSo_AndAlwaysNamesTheCarrier() {
+			InsPlanEditRequest request=MakeEdit();
+			request.IsBlankPlan=true;
+			request.CarrierNumShown=3;
+			JsonObject body=SaveAndTakeBody(request);
+			Assert.IsTrue((bool)body["IsBlankPlan"]!);
+			Assert.AreEqual(3L,(long)body["Plan"]!["CarrierNum"]!,"The stored one, chosen again.");
+			request=MakeEdit();
+			request.IsBlankPlan=true;
+			request.CarrierTyped=new Carrier { CarrierName="Example Dental",Address="2 Test St" };
+			body=SaveAndTakeBody(request);
+			Assert.AreEqual("Example Dental",(string?)body["Carrier"]!["CarrierName"]);
+			Assert.IsFalse(body.ContainsKey("Plan"));
+			request=MakeEdit();
+			request.IsBlankPlan=true;
+			request.CarrierTyped=new Carrier { CarrierName="Example Dental",Address="2 Test St" };
+			request.CarrierNumShown=3;
+			Assert.AreEqual("{\"CarrierNum\":3}",SaveAndTakeBody(request)["Plan"]!.ToJsonString(),"Picked after Blank Plan, then typed over: the new one is made from it.");
+			Assert.IsFalse(SaveAndTakeBody(MakeEdit()).ContainsKey("IsBlankPlan"));
+		}
+
 		///<summary>A family that joins a super family has one audit entry for its new coverage, which the operation that made it wrote.</summary>
 		[TestMethod]
 		public void PlanSave_CoverageLoggedAlready_SaysSo_ForNewCoverageAlone() {

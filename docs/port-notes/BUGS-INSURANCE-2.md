@@ -16,8 +16,7 @@ closes itself in Load, under .NET 10. The number is kept in the list, struck.
 ## Still open
 
 - Between the read of a patient's procedures and the write of their estimates, Update Write-offs can still meet a procedure completed in that moment: the estimates are written row by row by the common code, which has no condition for it.
-- `Fees.DeleteFeesOnOrAfter` has no caller any more. It stays until the list of direct writes (`tests/ProjectFileTests/DirectWriters.tsv`) is next made shorter.
-- The API logs a fee that a copy left as it was; the program does not any more. It is number 10 of the differences to close in [MA-ROUTE-INS](MA-ROUTE-INS.md#to-close).
+- The API logs a fee that a copy left as it was; the program does not any more. It is number 10 of the differences to close in [MA-ROUTE-INS](MA-ROUTE-INS.md#parity).
 
 ## Release notes
 

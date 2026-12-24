@@ -142,7 +142,7 @@ M-F	covspan	2	2
 M-F	discountplan	3	0
 M-F	discountplansub	3	3
 M-F	electid	3	0
-M-F	fee	8	5
+M-F	fee	8	4
 M-F	feesched	3	8
 M-F	feeschedgroup	4	0
 M-F	feeschednote	3	2

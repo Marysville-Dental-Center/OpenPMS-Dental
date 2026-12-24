@@ -43,14 +43,20 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			InsuranceCalls.Rows<PatPlan>().Update(patPlan);
 		}
 
-		///<summary>Deletes a subscription with every coverage of it. Throws ApplicationException when something refers to it.</summary>
-		public static void DeleteSubscription(long insSubNum) {
-			InsuranceCalls.Refusing(() => InsuranceCalls.Delete<InsSub>(insSubNum));
+		///<summary>Deletes a subscription with every coverage of it. patNum: whose window it was, for the audit trail; 0 for none. Throws ApplicationException when something
+		///refers to it.</summary>
+		public static void DeleteSubscription(long insSubNum,long patNum) {
+			InsuranceCalls.Refusing(() => InsuranceCalls.Delete<InsSub>(insSubNum,GetWindowOf(patNum)));
 		}
 
-		///<summary>Deletes a plan, with its only subscription. Throws ApplicationException when something refers to it.</summary>
-		public static void DeletePlan(long planNum) {
-			InsuranceCalls.Refusing(() => InsuranceCalls.Delete<InsPlan>(planNum));
+		///<summary>Deletes a plan, with its only subscription. patNum: whose window it was, for the audit trail; 0 from the list of plans. Throws ApplicationException when
+		///something refers to it.</summary>
+		public static void DeletePlan(long planNum,long patNum) {
+			InsuranceCalls.Refusing(() => InsuranceCalls.Delete<InsPlan>(planNum,GetWindowOf(patNum)));
+		}
+
+		private static KeyValuePair<string,string>[] GetWindowOf(long patNum) {
+			return new[] { new KeyValuePair<string,string>(nameof(Patient.PatNum),InsuranceCalls.ToText(patNum)) };
 		}
 
 		///<summary>A subscription whose plan is gone is deleted, or put on a plan of UNKNOWN CARRIER. The program does this while it reads: with the API away it is
