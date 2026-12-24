@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -49,7 +50,9 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Abort;
 				return;
 			}
-			PayPeriods.Delete(_payPeriod);
+			if(!SetupListsL.TrySave(() => PayPeriods.Delete(_payPeriod))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -91,6 +94,12 @@ namespace OpenPmsDental{
 			}
 			if(!IsSaveToDb) {
 				DialogResult=DialogResult.OK;
+				return;
+			}
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT
+				if(SetupListsL.TrySave(() => TimeClockCalls.Area.SaveRow(_payPeriod,_payPeriodOld,IsNew))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			if(IsNew){

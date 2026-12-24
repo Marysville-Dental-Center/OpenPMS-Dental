@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using System.Collections.Generic;
 using CodeBase;
 
@@ -354,6 +355,12 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this clock event?")){
 				return;
 			}
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT
+				if(SetupListsL.TrySave(() => ClockEvents.Delete(_clockEvent.ClockEventNum))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			ClockEvent clockEventStored=ClockEvents.GetOne(_clockEvent.ClockEventNum);
 			ClockEvents.Delete(_clockEvent.ClockEventNum);
 			Employees.UpdateClockStatus(_clockEvent.EmployeeNum);
@@ -504,7 +511,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//timeEntered2 is largely taken care of, except for this one situation
-			if(textTimeDisplayed2.Text!="" && textTimeEntered2.Text=="") {
+			if(!TimeClockCalls.IsOn() && textTimeDisplayed2.Text!="" && textTimeEntered2.Text=="") {
 				_clockEvent.TimeEntered2=MiscData.GetNowDateTime();
 			}
 			_clockEvent.TimeDisplayed1=timeDisplayed1;
@@ -531,6 +538,12 @@ namespace OpenPmsDental{
 			_clockEvent.IsWorkingHome=checkIsWorkingHome.Checked;
 			if(PrefC.HasClinicsEnabled) {
 				_clockEvent.ClinicNum=comboClinic.ClinicNumSelected;
+			}
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: what differs, refused when someone changed the row meanwhile
+				if(SetupListsL.TrySave(() => TimeClockSaves.UpdateClockEvent(_clockEvent,_clockEventOld,clockEventFutureDate==EnumClockEventFutureDate.ClockOutConfirm))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			//What the row holds now, not what it held when the window opened: Update writes the whole row, so a clock-out made meanwhile is changed too.
 			ClockEvent clockEventStored=ClockEvents.GetOne(_clockEvent.ClockEventNum);

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using System.Timers;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -214,6 +215,7 @@ namespace OpenPmsDentalBusiness {
 				clockEvent.ClockEventNum=Meth.GetLong(MethodBase.GetCurrentMethod(),clockEvent);
 				return clockEvent.ClockEventNum;
 			}
+			TimeClockCalls.CheckDirect("ClockEvents.Insert");//routed, Punches.Make
 			long clockEventNum=0;
 			clockEventNum=Crud.ClockEventCrud.Insert(clockEvent);
 			if(PrefC.GetBool(PrefName.LocalTimeOverridesServerTime)) {
@@ -230,6 +232,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clockEvent);
 				return;
 			}
+			TimeClockCalls.CheckDirect("ClockEvents.Update");//routed, TimeClockSaves.UpdateClockEvent and Calculate
 			Crud.ClockEventCrud.Update(clockEvent);
 		}
 
@@ -237,6 +240,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(long clockEventNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clockEventNum);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockCalls.Area.DeleteRow<ClockEvent>(clockEventNum);
 				return;
 			}
 			string command= "DELETE FROM clockevent WHERE ClockEventNum = "+POut.Long(clockEventNum);

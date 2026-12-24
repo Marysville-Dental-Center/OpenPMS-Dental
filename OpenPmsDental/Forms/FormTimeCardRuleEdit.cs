@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace OpenPmsDental {
 	public partial class FormTimeCardRuleEdit:FormODBase {
@@ -99,8 +100,19 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to delete this time card rule?")){
 				return;
 			}
-			TimeCardRules.Delete(_timeCardRule.TimeCardRuleNum);
+			if(!SetupListsL.TrySave(() => TimeCardRules.Delete(_timeCardRule.TimeCardRuleNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Other computers are told, by the OpenPMS API when it saved them.</summary>
+		internal static void SetInvalidRules() {
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT
+				DataValid.SetInvalidNoSignal(InvalidType.TimeCardRules);
+				return;
+			}
+			DataValid.SetInvalid(InvalidType.TimeCardRules);
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -201,9 +213,12 @@ namespace OpenPmsDental {
 					_timeCardRule.MinClockInTime=timeSpanMinClockIn;
 					listTimeCardRulesNew.Add(_timeCardRule.Clone());
 				}
-				TimeCardRules.InsertMany(listTimeCardRulesNew);
+				if(!SetupListsL.TrySave(() => TimeCardRules.InsertMany(listTimeCardRulesNew))) {
+					return;
+				}
 			}
 			else {//Update single entry.
+				TimeCardRule timeCardRuleOld=_timeCardRule.Clone();
 				_timeCardRule.EmployeeNum=0;
 				if(listEmp.SelectedIndex!=0) {//Not 'All'
 					_timeCardRule.EmployeeNum=_listEmployees[listEmp.SelectedIndex-1].EmployeeNum;//-1 for All
@@ -214,9 +229,16 @@ namespace OpenPmsDental {
 				_timeCardRule.HasWeekendRate3=checkUseRate3.Checked;
 				_timeCardRule.IsOvertimeExempt=checkIsOvertimeExempt.Checked;
 				_timeCardRule.MinClockInTime=timeSpanMinClockIn;
-				TimeCardRules.Update(_timeCardRule);
+				if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT
+					if(!SetupListsL.TrySave(() => TimeClockCalls.Area.SaveRow(_timeCardRule,timeCardRuleOld,isNew:false),_timeCardRule,timeCardRuleOld)) {
+						return;
+					}
+				}
+				else {
+					TimeCardRules.Update(_timeCardRule);
+				}
 			}
-			DataValid.SetInvalid(InvalidType.TimeCardRules);
+			SetInvalidRules();
 			DialogResult=DialogResult.OK;
 		}
 

@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Procs;
 using DataConnectionBase;
@@ -4145,6 +4146,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClockEventInFuture(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(TimeClockMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-ACCT: through runTimeCardMaintenanceCheck
+				return TimeClockMaintenance.Run(nameof(ClockEventInFuture),verbose);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
@@ -8384,6 +8388,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(TimeClockMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-ACCT: through runTimeCardMaintenanceCheck
+				return TimeClockMaintenance.Run(nameof(PreferenceTimeCardOvertimeFirstDayOfWeek),verbose);
+			}
 			string log="";
 			switch(dbmMode) {
 				case DbmMode.Check:
@@ -11125,6 +11132,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(TimeClockMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-ACCT: through runTimeCardMaintenanceCheck
+				return TimeClockMaintenance.Run(nameof(TimeCardRuleEmployeeNumInvalid),verbose);
+			}
 			string log="";
 			string command;
 			switch(dbmMode) {
@@ -11957,7 +11967,7 @@ HAVING cnt>1";
 				return listCharsSpecialFound.Distinct().ToList();
 			}
 			string log="";
-			foreach(Api.WideArea wideArea in Api.WideMaintenance.GetAreas(DbmMode.Fix)) {//MA-ROUTE-TASKS: the routed areas' columns, with these characters and the character 0
+			foreach(Api.WideArea wideArea in Api.WideMaintenance.GetAreas(DbmMode.Fix).FindAll(x => x.HasNotesCheck)) {//MA-ROUTE-TASKS: the routed areas' columns, with these characters and the character 0
 				log+=Api.WideMaintenance.RunFix(wideArea,nameof(SpecialCharactersInNotes)).Log;
 			}
 			if(Api.WideMaintenance.IsColumnRouted("definition")) {

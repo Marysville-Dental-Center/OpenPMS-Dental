@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -213,8 +214,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<long> listTimeCardRuleNums=gridRules.SelectedTags<TimeCardRule>().Select(x => x.TimeCardRuleNum).ToList();
-			TimeCardRules.DeleteMany(listTimeCardRuleNums);
-			DataValid.SetInvalid(InvalidType.TimeCardRules);
+			if(!SetupListsL.TrySave(() => TimeCardRules.DeleteMany(listTimeCardRuleNums))) {
+				return;
+			}
+			FormTimeCardRuleEdit.SetInvalidRules();
 			FillRules();
 		}
 
@@ -250,8 +253,15 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Actual deletion logic below.
-			for(int i=0;i<listPayPeriodsSelected.Count;i++) {
-				PayPeriods.Delete(listPayPeriodsSelected[i]);
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: all or none
+				if(!SetupListsL.TrySave(() => TimeClockSaves.DeletePayPeriods(listPayPeriodsSelected.ConvertAll(x => x.PayPeriodNum)))) {
+					return;
+				}
+			}
+			else {
+				for(int i=0;i<listPayPeriodsSelected.Count;i++) {
+					PayPeriods.Delete(listPayPeriodsSelected[i]);
+				}
 			}
 			FillGrid();
 		}
@@ -275,6 +285,11 @@ namespace OpenPmsDental{
 				_hasChanged=true;
 			}
 			if(_hasChanged) {
+				if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: the API told the other computers of the periods and rules; the options are still written here
+					DataValid.SetInvalid(InvalidType.Prefs);
+					DataValid.SetInvalidNoSignal(InvalidType.Employees,InvalidType.TimeCardRules);
+					return;
+				}
 				DataValid.SetInvalid(InvalidType.Employees,InvalidType.Prefs,InvalidType.TimeCardRules);
 			}
 		}

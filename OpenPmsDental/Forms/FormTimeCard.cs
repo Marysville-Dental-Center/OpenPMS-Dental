@@ -135,7 +135,9 @@ namespace OpenPmsDental{
 			if(IdxPayPeriodSelected==0){
 				return;
 			}
-			SaveNoteToDb();
+			if(!SaveNoteToDb()) {
+				return;
+			}
 			IdxPayPeriodSelected--;
 			FillUi();
 		}
@@ -144,7 +146,9 @@ namespace OpenPmsDental{
 			if(IdxPayPeriodSelected==_listPayPeriods.Count-1) {
 				return;
 			}
-			SaveNoteToDb();
+			if(!SaveNoteToDb()) {
+				return;
+			}
 			IdxPayPeriodSelected++;
 			FillUi();
 		}
@@ -760,7 +764,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
-			SaveNoteToDb();
+			if(!SaveNoteToDb()) {
+				return;
+			}
 			_linesPrinted=0;
 			PrintoutOrientation printoutOrientation=PrintoutOrientation.Portrait;
 			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
@@ -929,7 +935,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butBrowseEmp_Click(object sender,EventArgs e) {
-			SaveNoteToDb();
+			if(!SaveNoteToDb()) {
+				return;
+			}
 			int empIndex=0;
 			for(int i=0;i<_listEmployees.Count;i++) {
 				//find current employee index by Employeenum
@@ -953,17 +961,25 @@ namespace OpenPmsDental{
 			return TimeCardAccess.GetRefusal(EmployeeCur.EmployeeNum,IdxPayPeriodSelected==PayPeriods.GetForDate(DateTime.Today));
 		}
 
-		private void SaveNoteToDb() {
+		///<summary>False when the note could not be saved now (MA-ROUTE-ACCT), which the user was told: it stays on the screen. A user who may not change it is told so, and the
+		///stored note shows again.</summary>
+		private bool SaveNoteToDb() {
 			if(TimeCardLog.IsSameNote(textNote.Text,_timeAdjustNote.Note)) {
-				return;
+				return true;
 			}
 			string refusal=GetNoteRefusal();
 			if(refusal!="") {
 				MessageBox.Show(this,refusal);
 				textNote.Text=_timeAdjustNote.Note;
-				return;
+				return true;
 			}
-			TimeAdjusts.SavePayPeriodNote(_timeAdjustNote,textNote.Text);
+			try {
+				return SetupListsL.TrySave(() => TimeAdjusts.SavePayPeriodNote(_timeAdjustNote,textNote.Text));
+			}
+			catch(ODException ex) {
+				MessageBox.Show(this,ex.Message);
+				return false;
+			}
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {

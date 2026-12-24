@@ -64,6 +64,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-FORMS: the whole of images: sheets, eForms, their layouts, chart letters, EOBs and screenings, and with the documents' half documents, mounts and
 		///captures (docs/specs/api-images-forms.md, saves in Api/Images). Not in AreasInThisBuild: switched on whole.</summary>
 		Images,
+		///<summary>MA-ROUTE-ACCT: clock events, time adjustments, pay periods, time card rules and employees (docs/specs/api-accounting-time-supplies.md, saves in Api/TimeClock).
+		///Not in AreasInThisBuild: it shares nothing with another area and can be switched on by itself.</summary>
+		TimeClock,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -168,6 +171,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Clinical:
 				case ApiArea.TasksCommlog:
 				case ApiArea.Images:
+				case ApiArea.TimeClock:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -208,6 +212,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "tasks, commlogs and alerts";
 				case ApiArea.Images:
 					return "images, sheets and forms";
+				case ApiArea.TimeClock:
+					return "the time clock";
 				default:
 					return apiArea.ToString();
 			}
@@ -249,6 +255,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return TasksArea.TaskOperations.OperationIds;
 				case ApiArea.Images:
 					return ImagesArea.ImagesOperations.OperationIds;
+				case ApiArea.TimeClock:
+					return TimeClock.TimeClockOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -288,6 +296,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (TasksArea.TaskOperations.ResourcePath,TasksArea.TaskOperations.FeatureTasksCommlogArea);
 				case ApiArea.Images://the same
 					return (ImagesArea.ImagesOperations.ResourcePath,ImagesArea.ImagesOperations.FeatureImagesArea);
+				case ApiArea.TimeClock://the same
+					return (TimeClock.TimeClockOperations.ResourcePath,TimeClock.TimeClockOperations.FeatureTimeClockArea);
 				default:
 					return null;
 			}

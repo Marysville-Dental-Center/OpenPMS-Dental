@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using OpenPmsDental.UI;
 using System.Collections.Generic;
 
@@ -166,15 +167,20 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Schedules may be lost.  Continue?")){
 				return;
 			}
-			for(int i=0;i<_listEmployeesShowing.Count;i++){
-				try{
-					Employees.Delete(_listEmployeesShowing[i].EmployeeNum);
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: those in use are kept, as below
+				SetupListsL.TrySave(() => TimeClockSaves.DeleteUnusedEmployees(_listEmployeesShowing.ConvertAll(x => x.EmployeeNum)));
+			}
+			else {
+				for(int i=0;i<_listEmployeesShowing.Count;i++){
+					try{
+						Employees.Delete(_listEmployeesShowing[i].EmployeeNum);
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Status!=409) {//MA-ROUTE-APPT: away or not allowed, so none of the others can be deleted either
+						ProceduresQuestionL.ShowRefusal(this,ex);
+						break;
+					}
+					catch{}
 				}
-				catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Status!=409) {//MA-ROUTE-APPT: away or not allowed, so none of the others can be deleted either
-					ProceduresQuestionL.ShowRefusal(this,ex);
-					break;
-				}
-				catch{}
 			}
 			Employees.RefreshCache();
 			FillGrid();
@@ -186,6 +192,10 @@ namespace OpenPmsDental{
 
 		private void FormEmployee_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(_isChanged){
+				if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: the API told the other computers with each save
+					DataValid.SetInvalidNoSignal(InvalidType.Employees);
+					return;
+				}
 				DataValid.SetInvalid(InvalidType.Employees);
 			}
 		}

@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using System.Linq;
 
 namespace OpenPmsDental {
@@ -770,13 +771,18 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			string aggregateErrors="";
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				try {
-					TimeCardRules.CalculateDailyOvertime(Employees.GetEmp(PIn.Long(_tableMain.Rows[gridMain.SelectedIndices[i]]["EmployeeNum"].ToString()))
-						,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
-				}
-				catch(Exception ex) {
-					aggregateErrors+=ex.Message+"\r\n";
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: everyone in one call, each on their own
+				aggregateErrors=CalculateRouted(isWeekly:false);
+			}
+			else {
+				for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
+					try {
+						TimeCardRules.CalculateDailyOvertime(Employees.GetEmp(PIn.Long(_tableMain.Rows[gridMain.SelectedIndices[i]]["EmployeeNum"].ToString()))
+							,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
+					}
+					catch(Exception ex) {
+						aggregateErrors+=ex.Message+"\r\n";
+					}
 				}
 			}
 			Cursor=Cursors.Default;
@@ -797,6 +803,20 @@ namespace OpenPmsDental {
 			}
 		}
 
+		private List<long> GetEmployeeNumsSelected() {
+			return gridMain.SelectedIndices.Select(x => PIn.Long(_tableMain.Rows[x]["EmployeeNum"].ToString())).ToList();
+		}
+
+		///<summary>What has to be corrected first, a text for each employee it is about; or why nothing was calculated.</summary>
+		private string CalculateRouted(bool isWeekly) {
+			try {
+				return string.Concat(TimeClockSaves.Calculate(GetEmployeeNumsSelected(),PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text),isWeekly).Select(x => x+"\r\n"));
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				return SetupListsL.GetText(ex)+"\r\n";
+			}
+		}
+
 		private void butWeekly_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.TimecardsEditAll)) {
 				return;
@@ -809,13 +829,18 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			string aggregateErrors="";
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				try {
-					TimeCardRules.CalculateWeeklyOvertime(Employees.GetEmp(PIn.Long(_tableMain.Rows[gridMain.SelectedIndices[i]]["EmployeeNum"].ToString()))
-						,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
-				}
-				catch(Exception ex) {
-					aggregateErrors+=ex.Message+"\r\n";
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: everyone in one call, each on their own
+				aggregateErrors=CalculateRouted(isWeekly:true);
+			}
+			else {
+				for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
+					try {
+						TimeCardRules.CalculateWeeklyOvertime(Employees.GetEmp(PIn.Long(_tableMain.Rows[gridMain.SelectedIndices[i]]["EmployeeNum"].ToString()))
+							,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
+					}
+					catch(Exception ex) {
+						aggregateErrors+=ex.Message+"\r\n";
+					}
 				}
 			}
 			Cursor=Cursors.Default;
@@ -842,12 +867,19 @@ namespace OpenPmsDental {
 				return;
 			}
 			//List<Employee> employeesList = new List<Employee>();
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				try {
-					TimeCardRules.ClearManual(PIn.Long(_tableMain.Rows[gridMain.SelectedIndices[i]]["EmployeeNum"].ToString()),PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: everyone in one call
+				if(gridMain.SelectedIndices.Length>0) {
+					SetupListsL.TrySave(() => TimeClockSaves.Clear(GetEmployeeNumsSelected(),PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text),isAuto:false));
 				}
-				catch(Exception ex) {
-					MessageBox.Show(ex.Message);
+			}
+			else {
+				for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
+					try {
+						TimeCardRules.ClearManual(PIn.Long(_tableMain.Rows[gridMain.SelectedIndices[i]]["EmployeeNum"].ToString()),PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
+					}
+					catch(Exception ex) {
+						MessageBox.Show(ex.Message);
+					}
 				}
 			}
 			//Cach selected indicies, fill grid, reselect indicies.
@@ -865,12 +897,19 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This cannot be undone, but you can run the Calc buttons again later.  Would you like to continue?")) {
 				return;
 			}
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				try {
-					TimeCardRules.ClearAuto(PIn.Long(_tableMain.Rows[gridMain.SelectedIndices[i]]["EmployeeNum"].ToString()),PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: everyone in one call
+				if(gridMain.SelectedIndices.Length>0) {
+					SetupListsL.TrySave(() => TimeClockSaves.Clear(GetEmployeeNumsSelected(),PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text),isAuto:true));
 				}
-				catch(Exception ex) {
-					MessageBox.Show(ex.Message);
+			}
+			else {
+				for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
+					try {
+						TimeCardRules.ClearAuto(PIn.Long(_tableMain.Rows[gridMain.SelectedIndices[i]]["EmployeeNum"].ToString()),PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
+					}
+					catch(Exception ex) {
+						MessageBox.Show(ex.Message);
+					}
 				}
 			}
 			//Cach selected indicies, fill grid, reselect indicies.

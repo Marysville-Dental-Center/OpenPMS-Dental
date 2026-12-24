@@ -17,6 +17,7 @@ using System.Windows.Shapes;
 using CodeBase;
 using OpenPmsDental.Drawing;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -487,23 +488,30 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Begin clock out
-			OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin();
-			progressWin.ShowCancelButton=false;
-			progressWin.ActionMain=() => {
-				ClockEvents.ClockOut(employee.EmployeeNum,timeClockStatus);
-				Thread.Sleep(200);//Wait briefly so that if they quickly clock out again, the timestamps will be far enough apart.
-			};
-			progressWin.StartingMessage="Processing clock event...";
-			try {
-				progressWin.ShowDialog();
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: with the employee's status, the log and the signal
+				if(PunchL.Make(employee.EmployeeNum,PunchL.ToKind(timeClockStatus))==null) {
+					return;
+				}
 			}
-			catch(Exception ex) {
-				MsgBox.Show(ex.Message);
-				return;
+			else {
+				OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin();
+				progressWin.ShowCancelButton=false;
+				progressWin.ActionMain=() => {
+					ClockEvents.ClockOut(employee.EmployeeNum,timeClockStatus);
+					Thread.Sleep(200);//Wait briefly so that if they quickly clock out again, the timestamps will be far enough apart.
+				};
+				progressWin.StartingMessage="Processing clock event...";
+				try {
+					progressWin.ShowDialog();
+				}
+				catch(Exception ex) {
+					MsgBox.Show(ex.Message);
+					return;
+				}
+				Employee employeeOld=employee.Copy();
+				employee.ClockStatus=timeClockStatus.GetDescription();;
+				Employees.UpdateChanged(employee,employeeOld,doInvalidate:true);
 			}
-			Employee employeeOld=employee.Copy();
-			employee.ClockStatus=timeClockStatus.GetDescription();;
-			Employees.UpdateChanged(employee,employeeOld,doInvalidate:true);
 			Employees.RefreshCache();//So fill grid can see updated status
 			//Create a log to show the employee going to the unassigned grid
 			ChildRoomLog childRoomLog=new ChildRoomLog();
@@ -540,23 +548,30 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Begin clock in
-			OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin();
-			progressWin.ShowCancelButton=false;
-			progressWin.ActionMain=() => {
-				ClockEvents.ClockIn(employee.EmployeeNum,isAtHome:false);
-				Thread.Sleep(1000);//Wait one second so that if they quickly clock out again, the timestamps will be far enough apart.
-			};
-			progressWin.StartingMessage="Processing clock event...";
-			try {
-				progressWin.ShowDialog();
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: with the employee's status, the log and the signal
+				if(PunchL.Make(employee.EmployeeNum,PunchKind.In)==null) {
+					return;
+				}
 			}
-			catch(Exception ex) {
-				MsgBox.Show(ex.Message);
-				return;
+			else {
+				OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin();
+				progressWin.ShowCancelButton=false;
+				progressWin.ActionMain=() => {
+					ClockEvents.ClockIn(employee.EmployeeNum,isAtHome:false);
+					Thread.Sleep(1000);//Wait one second so that if they quickly clock out again, the timestamps will be far enough apart.
+				};
+				progressWin.StartingMessage="Processing clock event...";
+				try {
+					progressWin.ShowDialog();
+				}
+				catch(Exception ex) {
+					MsgBox.Show(ex.Message);
+					return;
+				}
+				Employee employeeOld=employee.Copy();
+				employee.ClockStatus="Working";
+				Employees.UpdateChanged(employee,employeeOld,doInvalidate:true);
 			}
-			Employee employeeOld=employee.Copy();
-			employee.ClockStatus="Working";
-			Employees.UpdateChanged(employee,employeeOld,doInvalidate:true);
 			Employees.RefreshCache();//So fill grid can see updated status
 			FillGridTeachersUnassigned();
 			Signalods.SetInvalid(InvalidType.Children);
@@ -709,23 +724,30 @@ namespace OpenPmsDental {
 			if(employee.ClockStatus=="Working") {
 				return;//Already clocked in
 			}
-			OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin();
-			progressWin.ShowCancelButton=false;
-			progressWin.ActionMain=() => {
-				ClockEvents.ClockIn(employee.EmployeeNum,isAtHome:false);
-				Thread.Sleep(1000);//Wait one second so that if they quickly clock out again, the timestamps will be far enough apart.
-			};
-			progressWin.StartingMessage="Processing clock event...";
-			try {
-				progressWin.ShowDialog();
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: with the employee's status, the log and the signal
+				if(PunchL.Make(employee.EmployeeNum,PunchKind.In)==null) {
+					return;
+				}
 			}
-			catch(Exception ex) {
-				MsgBox.Show(ex.Message);
-				return;
+			else {
+				OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin();
+				progressWin.ShowCancelButton=false;
+				progressWin.ActionMain=() => {
+					ClockEvents.ClockIn(employee.EmployeeNum,isAtHome:false);
+					Thread.Sleep(1000);//Wait one second so that if they quickly clock out again, the timestamps will be far enough apart.
+				};
+				progressWin.StartingMessage="Processing clock event...";
+				try {
+					progressWin.ShowDialog();
+				}
+				catch(Exception ex) {
+					MsgBox.Show(ex.Message);
+					return;
+				}
+				Employee employeeOld=employee.Copy();
+				employee.ClockStatus="Working";
+				Employees.UpdateChanged(employee,employeeOld,doInvalidate:true);
 			}
-			Employee employeeOld=employee.Copy();
-			employee.ClockStatus="Working";
-			Employees.UpdateChanged(employee,employeeOld,doInvalidate:true);
 			Employees.RefreshCache();
 			Signalods.SetInvalid(InvalidType.Children);
 		}

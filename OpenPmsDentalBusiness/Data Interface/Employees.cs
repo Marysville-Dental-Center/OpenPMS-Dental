@@ -5,6 +5,8 @@ using System.Data;
 using System.Drawing;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -19,6 +21,7 @@ namespace OpenPmsDentalBusiness{
 			if(employee.LName=="" && employee.FName=="") {
 				throw new ApplicationException(Lans.g("FormEmployeeEdit","Must include either first name or last name"));
 			}
+			TimeClockCalls.CheckDirect("Employees.Update");//routed, UpdateChanged
 			Crud.EmployeeCrud.Update(employee);
 		}
 
@@ -30,6 +33,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(employee.LName=="" && employee.FName=="") {
 				throw new ApplicationException(Lans.g("FormEmployeeEdit","Must include either first name or last name"));
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				ApiRows.Update(employee,employeeOld);
+				return;
 			}
 			if(Crud.EmployeeCrud.Update(employee,employeeOld) && doInvalidate) {
 				Signalods.SetInvalid(InvalidType.Employees);
@@ -43,6 +50,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),employeeNum);
 				return;
 			}
+			TimeClockCalls.CheckDirect("Employees.UpdateClockStatus");//the API writes it with each change of a clock event
 			//Get the last clockevent for the employee. Will include clockevent with "in" before NOW, and "out" at any time.
 			//Open Dental 26.1.63 (M2-EMP): a clock-out can be dated after today, so "out" is no longer limited to 23:59:59 of TODAY. Such an event sorts
 			//first and shows as a manual entry below, the way a clock-out later today already did: the employee stays clocked in until then.
@@ -176,6 +184,9 @@ namespace OpenPmsDentalBusiness{
 			if(employee.LName=="" && employee.FName=="") {
 				throw new ApplicationException(Lans.g("FormEmployeeEdit","Must include either first name or last name"));
 			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return ApiRows.Insert(employee);
+			}
 			return Crud.EmployeeCrud.Insert(employee);
 		}
 
@@ -187,6 +198,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//MA-ROUTE-APPT: it writes appointments and the schedule
 				Api.AppointmentsArea.AppointmentSetupSaves.DeleteEmployee(employeeNum);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockSaves.DeleteEmployee(employeeNum);
 				return;
 			}
 			//appointment.Assistant will not block deletion

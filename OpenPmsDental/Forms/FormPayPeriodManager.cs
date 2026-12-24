@@ -2,6 +2,8 @@ using System;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
+using PayPeriodSettings=OpenPmsDentalBusiness.Api.PayPeriodSettings;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -517,6 +519,19 @@ namespace OpenPmsDental {
 			//overlapping logic
 			if(PayPeriods.AreAnyOverlapping(PayPeriods.GetDeepCopy(),_listPayPeriods)) {
 				MsgBox.Show(this,"You have created pay periods that would overlap with existing pay periods. Please fix those pay periods first.");
+				return;
+			}
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: the periods and the settings in one save
+				PayPeriodSettings payPeriodSettings=new PayPeriodSettings { PayPeriodPayDay=comboDay.SelectedIndex,PayPeriodPayAfterNumberOfDays=PIn.Int(textDaysAfterPayPeriod.Text),
+					PayPeriodPayDateExcludesWeekends=checkExcludeWeekends.Checked,
+					PayPeriodPayDateBeforeWeekend=radioPayBefore.Checked ? true : radioPayAfter.Checked ? false : (bool?)null,
+					PayPeriodIntervalSetting=(radioWeekly.Checked ? PayPeriodInterval.Weekly : radioBiWeekly.Checked ? PayPeriodInterval.BiWeekly : radioMonthly.Checked
+						? PayPeriodInterval.Monthly : PayPeriodInterval.SemiMonthly).ToString() };
+				if(!SetupListsL.TrySave(() => TimeClockSaves.CreatePayPeriods(_listPayPeriods,payPeriodSettings))) {
+					return;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.Employees,InvalidType.Prefs);
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			//Save payperiods

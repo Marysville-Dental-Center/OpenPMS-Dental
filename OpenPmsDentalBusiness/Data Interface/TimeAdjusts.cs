@@ -1,4 +1,6 @@
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -105,6 +107,9 @@ namespace OpenPmsDentalBusiness{
 				timeAdjust.TimeAdjustNum=Meth.GetLong(MethodBase.GetCurrentMethod(),timeAdjust);
 				return timeAdjust.TimeAdjustNum;
 			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return ApiRows.Insert(timeAdjust);
+			}
 			return Crud.TimeAdjustCrud.Insert(timeAdjust);
 		}
 
@@ -114,6 +119,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),timeAdjust);
 				return;
 			}
+			TimeClockCalls.CheckDirect("TimeAdjusts.Update");//routed, with the old row
 			Crud.TimeAdjustCrud.Update(timeAdjust);
 		}
 
@@ -123,12 +129,20 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),timeAdjust,timeAdjustOld);
 				return;
 			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				ApiRows.Update(timeAdjust,timeAdjustOld);
+				return;
+			}
 			Crud.TimeAdjustCrud.Update(timeAdjust,timeAdjustOld);
 		}
 
 		///<summary>Saves the text of a pay period's note (GetPayPeriodNote; a new row when TimeAdjustNum is 0) and logs that it changed, not what it says.</summary>
 		public static void SavePayPeriodNote(TimeAdjust timeAdjust,string note) {
 			Meth.NoCheckMiddleTierRole();
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: with its line in the log
+				TimeClockSaves.SavePayPeriodNote(timeAdjust,note);
+				return;
+			}
 			TimeAdjust timeAdjustOld=timeAdjust.Copy();
 			timeAdjust.Note=note;
 			if(timeAdjust.TimeAdjustNum==0) {
@@ -144,6 +158,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(TimeAdjust timeAdjust) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),timeAdjust);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockCalls.Area.DeleteRow<TimeAdjust>(timeAdjust.TimeAdjustNum);
 				return;
 			}
 			string command= "DELETE FROM timeadjust WHERE TimeAdjustNum = "+POut.Long(timeAdjust.TimeAdjustNum);

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -100,6 +101,12 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: with its line in the log
+				if(SetupListsL.TrySave(() => TimeAdjusts.Delete(_timeAdjust))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			TimeAdjusts.Delete(_timeAdjust);
 			if(_timeAdjust.TimeAdjustNum!=0) {//If we are deleting a time card adjustment that is in the DB, log this action.
 				MakeLogEntry(TimeCardLog.GetTimeAdjustDeleted(_timeAdjustOld),_timeAdjustOld.IsUnpaidProtectedLeave);
@@ -177,6 +184,12 @@ namespace OpenPmsDental{
 			}
 			_timeAdjust.Note=textNote.Text;
 			_timeAdjust.IsUnpaidProtectedLeave=checkUnpaidProtectedLeave.Checked;
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: with its line in the log
+				if(SetupListsL.TrySave(() => TimeClockCalls.Area.SaveRow(_timeAdjust,_timeAdjustOld,IsNew))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(IsNew){
 				_timeAdjust.SecuUserNumEntry=Security.CurUser.UserNum;
 				TimeAdjusts.Insert(_timeAdjust);

@@ -12,6 +12,7 @@ using OpenPmsDentalStorage;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Api.TasksArea;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace OpenPmsDental{
 
@@ -158,6 +159,10 @@ namespace OpenPmsDental{
 				SelectEmpI(-1);
 				return;
 			}
+			if(TimeClockCalls.IsOn()) {
+				ClockInRouted();
+				return;
+			}
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ShowCancelButton=false;//safe because this is guaranteed to be only one second, more like a fancy wait cursor
 			progressOD.ActionMain=() => {
@@ -200,6 +205,10 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select a status first.");
 				return;
 			}
+			if(TimeClockCalls.IsOn()) {
+				ClockOutRouted(_listTimeClockStatusesShown[listBoxStatus.SelectedIndex]);
+				return;
+			}
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ShowCancelButton=false;//safe because this is guaranteed to be only one second, more like a fancy wait cursor
 			progressOD.ActionMain=() => {
@@ -231,6 +240,52 @@ namespace OpenPmsDental{
 				childRoomLog.DateTEntered=DateTime.Now;
 				childRoomLog.DateTDisplayed=DateTime.Now;
 				childRoomLog.EmployeeNum=_employee.EmployeeNum;
+				childRoomLog.ChildRoomNum=0;
+				ChildRoomLogs.Insert(childRoomLog);
+				Signalods.SetInvalid(InvalidType.Children);
+			}
+		}
+
+		///<summary>MA-ROUTE-ACCT: the OpenPMS API writes the clock event, the employee's status, the log and the signal; no wait of a second is needed.</summary>
+		private void ClockInRouted() {
+			PunchResult punchResult=PunchL.Make(_employee.EmployeeNum,PunchKind.In,() => {
+				bool[] isAuthorized=new bool[1] { false };
+				if(Plugins.HookMethod(this,"ContrStaff.butClockIn_Click_ClockIn",isAuthorized,_employee) && !isAuthorized[0]) {
+					throw new Exception(Lans.g(this,"You need to authenticate to clock-in"));
+				}
+			});
+			if(punchResult==null) {
+				return;
+			}
+			ModuleSelected(_patNum);
+			if(!punchResult.HasPayPeriod) {
+				MsgBox.Show(this,"No dates exist for this pay period.  Time clock events will not display until pay periods have been created for this date range");
+			}
+			if(PrefC.GetBoolSilent(PrefName.ChildDaycare,false)) {
+				//So teacher has their status updated when they clock in
+				Signalods.SetInvalid(InvalidType.Children);
+			}
+		}
+
+		private void ClockOutRouted(TimeClockStatus timeClockStatus) {
+			long employeeNum=_employee.EmployeeNum;
+			PunchResult punchResult=PunchL.Make(employeeNum,PunchL.ToKind(timeClockStatus),() => {
+				bool[] boolArrayAuth=new bool[1] { false };
+				if(Plugins.HookMethod(this,"ContrStaff.butClockOut_Click_ClockOut",boolArrayAuth,_employee,timeClockStatus) && !boolArrayAuth[0]) {
+					throw new Exception(Lans.g(this,"You need to authenticate to clock-out"));
+				}
+			});
+			if(punchResult==null) {
+				return;
+			}
+			DataValid.SetInvalid(InvalidType.PhoneEmpDefaults);
+			ModuleSelected(_patNum);
+			//Automatically create a leaving log when an employee clocks out
+			if(PrefC.GetBoolSilent(PrefName.ChildDaycare,false)) {
+				ChildRoomLog childRoomLog=new ChildRoomLog();
+				childRoomLog.DateTEntered=DateTime.Now;
+				childRoomLog.DateTDisplayed=DateTime.Now;
+				childRoomLog.EmployeeNum=employeeNum;
 				childRoomLog.ChildRoomNum=0;
 				ChildRoomLogs.Insert(childRoomLog);
 				Signalods.SetInvalid(InvalidType.Children);
@@ -823,6 +878,7 @@ namespace OpenPmsDental{
 			gridEmp.Columns.Add(col);
 			gridEmp.ListGridRows.Clear();
 			GridRow row;
+			List<Punch> listPunchesWaiting=TimeClockCalls.IsOn() ? Punches.ForThisComputer().GetWaiting() : new List<Punch>();
 			if(PrefC.HasClinicsEnabled) {
 				_listEmployees=Employees.GetEmpsForClinic(Clinics.ClinicNum,false,true);
 			}
@@ -840,7 +896,9 @@ namespace OpenPmsDental{
 				}
 				row=new GridRow();
 				row.Cells.Add(Employees.GetNameFL(_listEmployees[i]));
-				row.Cells.Add(ConvertClockStatus(_listEmployees[i].ClockStatus));//Translated in function.
+				Punch punchWaiting=listPunchesWaiting.LastOrDefault(x => x.EmployeeNum==_listEmployees[i].EmployeeNum);
+				string clockStatus=punchWaiting==null ? _listEmployees[i].ClockStatus : PunchL.GetStatus(punchWaiting.Kind);
+				row.Cells.Add(ConvertClockStatus(clockStatus));//Translated in function.
 				row.Tag=_listEmployees[i];
 				gridEmp.ListGridRows.Add(row);
 			}
@@ -945,6 +1003,15 @@ namespace OpenPmsDental{
 			}
 			gridEmp.SetSelected(index,true);
 			_employee=(Employee)gridEmp.ListGridRows[index].Tag;
+			if(TimeClockCalls.IsOn() && Punches.ForThisComputer().GetWaiting(_employee.EmployeeNum).Count>0) {//MA-ROUTE-ACCT: what is stored is not all, so either can be right; PunchL.Make asks
+				butClockIn.Enabled=true;
+				butClockOut.Enabled=true;
+				butTimeCard.Enabled=true;
+				butBreaks.Enabled=true;
+				listBoxStatus.SelectedIndex=_listTimeClockStatusesShown.IndexOf(TimeClockStatus.Home);
+				listBoxStatus.Enabled=true;
+				return;
+			}
 			ClockEvent clockEvent=ClockEvents.GetLastEvent(_employee.EmployeeNum);
 			if(clockEvent==null) {//new employee.  They need to clock in.
 				butClockIn.Enabled=true;

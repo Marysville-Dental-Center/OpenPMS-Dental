@@ -17,10 +17,13 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiOperation Operation { get; }
 		///<summary>The tables that only the API writes once the area is routed.</summary>
 		public IReadOnlyCollection<string> Tables { get; }
+		///<summary>Whether one of its tables has a column that SpecialCharactersInNotes cleans; the operation has that check only then.</summary>
+		public bool HasNotesCheck { get; }
 
-		internal WideArea(ApiArea apiArea,ApiOperation apiOperation,string tables) {
+		internal WideArea(ApiArea apiArea,ApiOperation apiOperation,string tables,bool hasNotesCheck=true) {
 			Area=apiArea;
 			Operation=apiOperation;
+			HasNotesCheck=hasNotesCheck;
 			Tables=new HashSet<string>(tables.Split(' '),StringComparer.OrdinalIgnoreCase);
 		}
 
@@ -52,6 +55,7 @@ namespace OpenPmsDentalBusiness.Api {
 				+"periomeasure toothinitial orthochart orthochartrow orthocharttab orthocharttablink orthohardware orthohardwarespec orthorx"),
 			new WideArea(ApiArea.TasksCommlog,ApiOperations.RunTasksMaintenanceCheck,"alertcategory alertcategorylink alertitem alertread alertsub commlog commloghist sigmessage signalod "
 				+"smsfrommobile smstomobile task taskancestor taskattachment taskhist tasklist tasknote tasksubscription taskunread"),
+			new WideArea(ApiArea.TimeClock,ApiOperations.RunTimeCardMaintenanceCheck,"clockevent employee payperiod timeadjust timecardrule",hasNotesCheck:false),
 		};
 
 		///<summary>Tests only: answers in place of the API.</summary>

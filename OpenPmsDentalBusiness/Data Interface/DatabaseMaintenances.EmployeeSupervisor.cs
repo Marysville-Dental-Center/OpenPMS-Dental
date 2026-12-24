@@ -12,6 +12,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(Api.TimeClock.TimeClockMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-ACCT: through runTimeCardMaintenanceCheck
+				return Api.TimeClock.TimeClockMaintenance.Run(nameof(EmployeeMissingSupervisor),verbose);
+			}
 			//A self join, because MySQL can't update a table that a subquery of the same statement reads.
 			string command="SELECT employee.EmployeeNum FROM employee "
 				+"LEFT JOIN employee supervisor ON supervisor.EmployeeNum=employee.ReportsTo "

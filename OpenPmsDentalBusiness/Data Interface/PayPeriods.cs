@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -87,6 +89,9 @@ namespace OpenPmsDentalBusiness{
 				pp.PayPeriodNum=Meth.GetLong(MethodBase.GetCurrentMethod(),pp);
 				return pp.PayPeriodNum;
 			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return ApiRows.Insert(pp);
+			}
 			return Crud.PayPeriodCrud.Insert(pp);
 		}
 
@@ -96,6 +101,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pp);
 				return;
 			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				ApiRows.Update(pp);
+				return;
+			}
 			Crud.PayPeriodCrud.Update(pp);
 		}
 
@@ -103,6 +112,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(PayPeriod pp) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pp);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockCalls.Area.DeleteRow<PayPeriod>(pp.PayPeriodNum);
 				return;
 			}
 			string command= "DELETE FROM payperiod WHERE PayPeriodNum = "+POut.Long(pp.PayPeriodNum);

@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using System.IO;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Softphone;
 
@@ -86,6 +87,16 @@ namespace OpenPmsDental{
 			EmployeeCur.IsWorkingHome=checkIsWorkingHome.Checked;
 			EmployeeCur.ReportsTo=comboReportsTo.GetSelectedKey<Employee>(x=>x.EmployeeNum);
 			EmployeeCur.Title=comboTitle.GetSelectedDefNum();
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT
+				if(EmployeeCur.LName=="" && EmployeeCur.FName=="") {
+					MsgBox.Show(Lan.g(this,"Must include either first name or last name"));
+					return;
+				}
+				if(SetupListsL.TrySave(() => TimeClockCalls.Area.SaveRow(EmployeeCur,employeeOld,IsNew),EmployeeCur,employeeOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(IsNew) {
 				try {
 					Employees.Insert(EmployeeCur);

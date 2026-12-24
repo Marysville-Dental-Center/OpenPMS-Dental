@@ -6,6 +6,8 @@ using System.Text;
 using System.Collections;
 using System.Globalization;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -116,6 +118,9 @@ namespace OpenPmsDentalBusiness{
 				timeCardRule.TimeCardRuleNum=Meth.GetLong(MethodBase.GetCurrentMethod(),timeCardRule);
 				return timeCardRule.TimeCardRuleNum;
 			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				return ApiRows.Insert(timeCardRule);
+			}
 			return Crud.TimeCardRuleCrud.Insert(timeCardRule);
 		}
 		
@@ -123,6 +128,10 @@ namespace OpenPmsDentalBusiness{
 		public static void InsertMany(List<TimeCardRule> listTimeCardRules){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listTimeCardRules);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockSaves.CreateTimeCardRules(listTimeCardRules);
 				return;
 			}
 			Crud.TimeCardRuleCrud.InsertMany(listTimeCardRules);
@@ -134,6 +143,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),timeCardRule);
 				return;
 			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				ApiRows.Update(timeCardRule);
+				return;
+			}
 			Crud.TimeCardRuleCrud.Update(timeCardRule);
 		}
 
@@ -141,6 +154,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long timeCardRuleNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),timeCardRuleNum);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockCalls.Area.DeleteRow<TimeCardRule>(timeCardRuleNum);
 				return;
 			}
 			string command= "DELETE FROM timecardrule WHERE TimeCardRuleNum = "+POut.Long(timeCardRuleNum);
@@ -155,6 +172,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listTimeCardRuleNums);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockSaves.DeleteTimeCardRules(listTimeCardRuleNums);
 				return;
 			}
 			string command="DELETE FROM timecardrule WHERE TimeCardRuleNum IN ("+string.Join(",",listTimeCardRuleNums.Select(x => POut.Long(x)))+")";
@@ -256,6 +277,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),employeeNum,dateStart,dateStop);
 				return;
 			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockSaves.Clear(new List<long> { employeeNum },dateStart,dateStop,isAuto:true);
+				return;
+			}
 			List<ClockEvent> listClockEvents=ClockEvents.GetSimpleList(employeeNum,dateStart,dateStop);
 			for(int i=0;i<listClockEvents.Count;i++) {
 				listClockEvents[i].AdjustAuto=TimeSpan.Zero;
@@ -276,6 +301,10 @@ namespace OpenPmsDentalBusiness{
 		public static void ClearManual(long employeeNum,DateTime dateStart,DateTime dateStop) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),employeeNum,dateStart,dateStop);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				TimeClockSaves.Clear(new List<long> { employeeNum },dateStart,dateStop,isAuto:false);
 				return;
 			}
 			//Only the clock events with hours entered by hand: the others have nothing to clear.
@@ -498,6 +527,13 @@ namespace OpenPmsDentalBusiness{
 		public static void CalculateDailyOvertime(Employee employee,DateTime dateStart,DateTime dateStop) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {//Middle tier check here just to save trips.  No call to the db.
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),employee,dateStart,dateStop);
+				return;
+			}
+			if(TimeClockCalls.IsRouted()) {//MA-ROUTE-ACCT
+				List<string> listErrors=TimeClockSaves.Calculate(new List<long> { employee.EmployeeNum },dateStart,dateStop,isWeekly:false);
+				if(listErrors.Count>0) {
+					throw new Exception(listErrors[0]);
+				}
 				return;
 			}
 			#region Fill Lists, validate data sets, generate error messages.
@@ -796,6 +832,13 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Calculates weekly overtime and inserts TimeAdjustments accordingly.</summary>
 		public static void CalculateWeeklyOvertime(Employee employee,DateTime dateStart,DateTime dateTime) {
+			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT
+				List<string> listErrors=TimeClockSaves.Calculate(new List<long> { employee.EmployeeNum },dateStart,dateTime,isWeekly:true);
+				if(listErrors.Count>0) {
+					throw new Exception(listErrors[0]);
+				}
+				return;
+			}
 			TimeCardRule timeCardRule=GetTimeCardRule(employee);
 			if(timeCardRule!=null && timeCardRule.IsOvertimeExempt) {
 				return;
