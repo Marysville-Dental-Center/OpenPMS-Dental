@@ -1,6 +1,7 @@
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -546,6 +547,7 @@ namespace OpenPmsDental {
 					return;//The UI is in an invalid state so no new adjustments can be created. This preserves old behavior
 				}
 			}
+			List<string> listAnswered=new List<string>();//MA-ROUTE-LEDGER: the questions answered here
 			EnumAdjustmentBlockOrWarn enumAdjustmentBlockOrWarn=PrefC.GetEnum<EnumAdjustmentBlockOrWarn>(PrefName.AdjustmentBlockNegativeExceedingPatPortion);
 			if(enumAdjustmentBlockOrWarn!=EnumAdjustmentBlockOrWarn.Allow){
 				int count=0;
@@ -567,6 +569,7 @@ namespace OpenPmsDental {
 						if(!MsgBox.Show(MsgBoxButtons.YesNo,Lan.g(this,"There are")+" "+count+" "+Lan.g(this,"procedure(s) with negative amounts.")+" "+Lan.g(this,"Proceed?"))) {
 							return;
 						}
+						listAnswered.Add(AdjustmentSaves.CodeOverpaidProcedures);
 					}
 					if(enumAdjustmentBlockOrWarn==EnumAdjustmentBlockOrWarn.Block) {
 						MsgBox.Show(count+ " " +Lan.g(this,"procedure(s) cannot have their adjustments updated due to negative remaining values.")+" "+Lan.g(this,"Please fix to save"));
@@ -587,6 +590,12 @@ namespace OpenPmsDental {
 						+" This balance adjustment could result in a TSI charge for collection. Continue?"))
 				{
 					return;
+				}
+				if(_listAdjustments.Exists(x => _listExcludedAdjTypeNums.Contains(x.AdjType))) {
+					listAnswered.Add(AdjustmentSaves.CodeCollectionsExcluded);
+				}
+				if(_listAdjustments.Exists(x => !_listExcludedAdjTypeNums.Contains(x.AdjType))) {
+					listAnswered.Add(AdjustmentSaves.CodeCollectionsSynched);
 				}
 			}
 			//Now we should be guaranteed to have adjustments.
@@ -612,6 +621,12 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Amount has to be 0.00 due to security permission.");
 					return;
 				}
+			}
+			if(LedgerCalls.IsOn()) {
+				if(LedgerL.TrySave(this,() => AdjustmentSaves.CreateMany(this,_patient.PatNum,_listAdjustments,radioIncludeAll.Checked,listAnswered,LedgerL.Ask))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			List<string> listStringAdjustmentAmounts=new List<string>();
 			for(int i=0;i<_listAdjustments.Count;i++) { 

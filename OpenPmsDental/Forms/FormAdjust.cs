@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Reflection;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -33,6 +34,8 @@ namespace OpenPmsDental {
 		private Program _program;
 		private Patient _patientGuar;
 		private bool _isTsiAdj;
+		///<summary>The adjustment as the window read it (MA-ROUTE-LEDGER).</summary>
+		private Adjustment _adjustmentOld;
 		///<summary>The fee a Percent of Fee amount is a percentage of: the attached procedure's total fee. 0 when no procedure is attached.</summary>
 		private double _feeForPercent;
 		///<summary>True while the window itself switches between Fixed Amount and Percent of Fee, so the radio button handler does nothing.</summary>
@@ -44,6 +47,7 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			_patient=patient;
 			_adjustment=adjustment;
+			_adjustmentOld=adjustment.Clone();
 			_program=Programs.GetCur(ProgramName.Transworld);
 			_patientGuar=Patients.GetGuarForPat(_adjustment.PatNum);
 			_isTsiAdj=isTsiAdj;
@@ -382,6 +386,10 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			List<string> listAnswered=new List<string>();//MA-ROUTE-LEDGER: the questions answered here
+			if(_adjRemAmt<0 && _isNegativeAdjustment) {
+				listAnswered.Add(AdjustmentSaves.CodeOverpaidProcedure);
+			}
 			bool changeAdjSplit=false;
 			List<PaySplit> listPaySplitsForAdjust=new List<PaySplit>();
 			if(IsNew){
@@ -448,8 +456,18 @@ namespace OpenPmsDental {
 				if(!checkOnlyTsiExcludedAdjTypes.Checked && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance and you have selected an adjustment type that will be synched with TSI. This balance adjustment could result in a TSI charge for collection. Continue?")){
 					return;
 				}
+				listAnswered.Add(checkOnlyTsiExcludedAdjTypes.Checked ? AdjustmentSaves.CodeCollectionsExcluded : AdjustmentSaves.CodeCollectionsSynched);
 			}
 			_adjustment.AdjNote=textNote.Text;
+			if(LedgerCalls.IsOn()) {
+				if(changeAdjSplit) {
+					listAnswered.Add(AdjustmentSaves.CodeSplitProviderChanged);
+				}
+				if(LedgerL.TrySave(this,() => SaveRouted(listAnswered))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(IsNew) {
 				try{
 					Adjustments.Insert(_adjustment);
@@ -480,6 +498,16 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 
+		///<summary>MA-ROUTE-LEDGER: the save through the OpenPMS API, with the splits' provider, the collection agency's line, the log line and the aging.</summary>
+		private void SaveRouted(List<string> listAnswered) {
+			decimal? percentOfFee=radioPercentOfFee.Checked && Adjustments.TryParsePercentInput(textAmount.Text,CultureInfo.CurrentCulture,out decimal percent) ? percent : (decimal?)null;
+			if(IsNew) {
+				AdjustmentSaves.Create(_adjustment,percentOfFee,_isTsiAdj,listAnswered,LedgerL.Ask);
+				return;
+			}
+			AdjustmentSaves.Update(_adjustment,_adjustmentOld,percentOfFee,listAnswered,LedgerL.Ask);
+		}
+
 		private void butDelete_Click(object sender, System.EventArgs e) {
 			if(IsNew){
 				DialogResult=DialogResult.Cancel;
@@ -497,6 +525,12 @@ namespace OpenPmsDental {
 			if(_listPaySplitsForAdjustment.Count>0 
 				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"There are payment splits associated to this adjustment.  Do you want to continue deleting?")) 
 			{//There are splits for this adjustment
+				return;
+			}
+			if(LedgerCalls.IsOn()) {
+				if(LedgerL.TrySave(this,() => AdjustmentSaves.Delete(_adjustment,_adjustmentOld))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_adjustment.PatNum

@@ -1,0 +1,238 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, sections 4, 5 and 7): what the saves of the ledger through the OpenPMS API share: whether the area is routed, a save with its
+// Idempotency-Key kept until its answer came, the API's questions, a delete that is known by its ETag, rows of an answer, and a refusal in words for the user.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	///<summary>The area's calls, in the signed-in user's session, the one ApiRows uses. Each throws ApiException.</summary>
+	public static class LedgerCalls {
+		private const string LAN="Ledger";
+		public const string Yes="Yes";
+		public const string CodeSaveStopped="save_stopped";
+		public const string CodeRecordBusy="record_busy";
+		private const int QUESTIONS_MAX=20;
+
+		#region Whether the area is routed
+		///<summary>Whether a save goes to the API. Throws ApiAreaUnavailableException when it cannot be used: nothing is then written directly.</summary>
+		public static bool IsRouted() {
+			return ApiRouting.IsRouted(ApiArea.Ledger);
+		}
+
+		///<summary>Whether the area is saved through the API in this build, answered without the API: for a window that opens, and for what is not a save.</summary>
+		public static bool IsOn() {
+			return ApiRouting.FuncIsRoutedOverride!=null ? ApiRouting.FuncIsRoutedOverride(ApiArea.Ledger) : ApiRouting.AreasInThisBuild.Contains(ApiArea.Ledger);
+		}
+
+		///<summary>First in a writer that no routed save calls: were it called, it would write beside the API, so it stops and names itself.</summary>
+		public static void CheckDirect(string method) {
+			if(IsOn()) {
+				throw new InvalidOperationException(method+" writes the database, and the ledger is saved through the OpenPMS API.");
+			}
+		}
+		#endregion Whether the area is routed
+
+		#region Calls
+		public static ApiSession GetSession() {
+			IsRouted();//throws when the API cannot be used
+			return SetupListCalls.GetSession();
+		}
+
+		public static ApiResponse<T> Read<T>(ApiOperation apiOperation,IReadOnlyDictionary<string,long>? pathValues=null,params (string name,string value)[] arrayQuery) where T:class {
+			ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues };
+			if(arrayQuery.Length>0) {
+				apiCall.Query=arrayQuery.Select(x => new KeyValuePair<string,string>(x.name,x.value)).ToArray();
+			}
+			return GetSession().Send<T>(apiCall);
+		}
+
+		///<summary>One save of the ledger. saved: what the program saves (a window's row, or the window), with which the save's Idempotency-Key is kept while no answer came or the save stopped
+		///part-way: the same Save pressed again is then the same request, which the API finishes, and nothing is there twice. A new record's key goes with it also when it was changed since
+		///(isCreating): the API then refuses it instead of making a second one. funcAsk: puts a question of the API to the user and returns the choice's value, null to stop.
+		///pathValues: the record in the path, null for none. funcReadETag: the ETag of what is saved; it throws when someone else changed it since; called unless the same save is sent again.
+		///what: what a refusal calls what someone else changed. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.</summary>
+		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,object? body,Func<ApiQuestion,string?>? funcAsk=null,IReadOnlyDictionary<string,long>? pathValues=null,
+			Func<string>? funcReadETag=null,bool isCreating=false,string what="item",TimeSpan? timeout=null) where T:class
+		{
+			ApiSession apiSession=GetSession();
+			JsonObject? jsonObjectBody=body==null ? null : body as JsonObject??ProcedureCalls.ToBody(body);
+			string signature=GetSignature(apiOperation,pathValues)+" "+jsonObjectBody?.ToJsonString();
+			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
+				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
+			}
+			HashSet<string> hashSetAsked=new HashSet<string>(StringComparer.Ordinal);
+			while(true) {
+				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=jsonObjectBody==null ? null : apiKeptSave.Body };
+				if(apiKeptSave.ETag!="") {
+					apiCall.IfMatch=apiKeptSave.ETag;
+				}
+				if(timeout!=null) {
+					apiCall.Timeout=timeout;
+				}
+				try {
+					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
+					apiSession.KeptSaves.Forget(saved);
+					return apiResponse;
+				}
+				catch(ApiPreconditionFailedException ex) {//changed between the read and the save
+					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,what);
+				}
+				catch(ApiException ex) when(ex.Question!=null && funcAsk!=null && jsonObjectBody!=null && hashSetAsked.Count<QUESTIONS_MAX && hashSetAsked.Add(ex.Question.Code)) {
+					string? value=funcAsk(ex.Question);
+					if(value==null) {
+						throw new ApiConfirmDeclinedException(ex);
+					}
+					//Refused, so nothing was done with its key: the answered request is another request, with a key of its own.
+					JsonObject jsonObjectAnswered=(JsonObject)apiKeptSave.Body.DeepClone();
+					SetAnswer(jsonObjectAnswered,ex.Question.Code,value);
+					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,jsonObjectAnswered);
+				}
+			}
+		}
+
+		private static string GetSignature(ApiOperation apiOperation,IReadOnlyDictionary<string,long>? pathValues) {
+			return apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ProcedureCalls.ToText(x.Value)));
+		}
+
+		///<summary>Puts an answer into a request that has Answers.</summary>
+		public static void SetAnswer(JsonObject body,string code,string value) {
+			if(!(body["Answers"] is JsonObject jsonObjectAnswers)) {
+				jsonObjectAnswers=new JsonObject();
+				body["Answers"]=jsonObjectAnswers;
+			}
+			jsonObjectAnswers[code]=value;
+		}
+
+		///<summary>A delete, which the API knows by the record and its ETag instead of a key. saved: the window's row. A try that got no answer, or stopped part-way, is sent again with the same
+		///ETag, and the API finishes it. One that is gone already is no failure. query: null for none.</summary>
+		public static void Delete(object saved,ApiOperation apiOperation,IReadOnlyDictionary<string,long> pathValues,Func<string> funcReadETag,string what,(string name,string value)? query=null) {
+			ApiSession apiSession=GetSession();
+			string signature=GetSignature(apiOperation,pathValues);
+			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			try {
+				if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
+					apiKeptSave=new ApiKeptSave(signature,funcReadETag(),new JsonObject());
+				}
+				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,IfMatch=apiKeptSave.ETag };
+				if(query!=null) {
+					apiCall.Query=new[] { new KeyValuePair<string,string>(query.Value.name,query.Value.value) };
+				}
+				apiSession.KeptSaves.Keep(saved,apiKeptSave);
+				apiSession.Send<ApiEmpty>(apiCall);
+				apiSession.KeptSaves.Forget(saved);
+			}
+			catch(ApiPreconditionFailedException ex) {
+				apiSession.KeptSaves.Forget(saved);
+				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,what);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				apiSession.KeptSaves.Forget(saved);
+			}
+			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500) {
+				apiSession.KeptSaves.Forget(saved);
+				throw;
+			}
+		}
+
+		///<summary>Whether a save of this object got no answer, or stopped part-way: it may have been done, or done in part. Asked when a window closes without saving.</summary>
+		public static bool IsUnfinished(object saved) {
+			return IsOn() && (ApiRows.FuncGetSessionOverride??ApiConnection.GetSession)().KeptSaves.Get(saved)!=null;
+		}
+
+		public static Dictionary<string,long> Path(string name,long key) {
+			return SetupListCalls.Path(name,key);
+		}
+		#endregion Calls
+
+		#region Rows
+		///<summary>A row of an answer as the program's class.</summary>
+		public static T ToRow<T>(JsonNode? jsonNode,ApiOperation apiOperation) where T:TableBase {
+			if(!(jsonNode is JsonObject jsonObject)) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,typeof(T).Name);
+			}
+			return (T)ApiRowValues.FromJson(ApiRowTables.Get<T>(),jsonObject,apiOperation.OperationId);
+		}
+
+		public static List<T> ToRows<T>(JsonNode? jsonNode,ApiOperation apiOperation) where T:TableBase {
+			if(!(jsonNode is JsonArray jsonArray)) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,typeof(T).Name);
+			}
+			return jsonArray.Select(x => ToRow<T>(x,apiOperation)).ToList();
+		}
+
+		///<summary>The columns that differ between the two rows and that the operation takes.</summary>
+		public static List<ApiRowField> GetChanged<T>(T rowNew,T rowOld,ApiRowUse apiRowUse=ApiRowUse.Update) where T:TableBase {
+			return ApiRowTables.Get<T>().Fields.Where(x => x.Column.Uses.HasFlag(apiRowUse) && x.Column.Name!=ApiRowTables.Get<T>().Key
+				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,rowNew),ApiRowValues.FromField(x,rowOld))).ToList();
+		}
+
+		///<summary>A request's members from these columns of the row.</summary>
+		public static JsonObject ToBody<T>(T row,IEnumerable<ApiRowField> enumerableFields) where T:TableBase {
+			JsonObject jsonObject=new JsonObject();
+			foreach(ApiRowField apiRowField in enumerableFields) {
+				jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(ApiRowTables.Get<T>(),apiRowField,row);
+			}
+			return jsonObject;
+		}
+
+		///<summary>Every column a new row takes, but for stamps, which the API makes.</summary>
+		public static JsonObject ToCreate<T>(T row) where T:TableBase {
+			return ToBody(row,ApiRowTables.Get<T>().Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create) && !x.IsStamp && !x.IsStampOnInsert));
+		}
+
+		///<summary>Puts what is stored into the window's row.</summary>
+		public static void TakeStored<T>(T row,T rowStored) where T:TableBase {
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<T>().Fields) {
+				apiRowField.FieldInfo.SetValue(row,apiRowField.FieldInfo.GetValue(rowStored));
+			}
+		}
+
+		///<summary>The ETag of the stored row, for a save of what the window read as rowOld and has as rowNew. Throws when someone else changed one of the columns since: the program would have
+		///written over that change. compared: the columns looked at, null for all that the operation takes.</summary>
+		public static string CheckUnchanged<T>(ApiOperation apiOperation,ApiOperation apiOperationRead,IReadOnlyDictionary<string,long> pathValues,T rowNew,T rowOld,string what) where T:TableBase {
+			ApiResponse<JsonObject> apiResponse=Read<JsonObject>(apiOperationRead,pathValues);
+			if(apiResponse.ETag=="") {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperationRead.OperationId,"its ETag");
+			}
+			T rowStored=ToRow<T>(apiResponse.Value,apiOperationRead);
+			HashSet<string> hashSetElsewhere=new HashSet<string>(GetChanged(rowStored,rowOld).Select(x => x.Column.Name),StringComparer.Ordinal);
+			hashSetElsewhere.IntersectWith(GetChanged(rowStored,rowNew).Select(x => x.Column.Name));//stored as this save would have it: no conflict
+			if(hashSetElsewhere.Count>0) {
+				throw SetupListCalls.MakeChangedElsewhere(apiOperation,what);
+			}
+			return apiResponse.ETag;
+		}
+		#endregion Rows
+
+		#region Refusals
+		///<summary>A refusal with the program's own message, made here: nothing was sent.</summary>
+		public static ApiException MakeRefused(ApiOperation apiOperation,string code,string message) {
+			ApiException apiException=new ApiException(apiOperation.OperationId,409,code,"",message);
+			ApiLog.Write("MA-ROUTE-LEDGER: "+apiException.ToLogLine());
+			return apiException;
+		}
+
+		///<summary>A refusal in words for the user: the program's own words, which the API gives, else the problem's title. "" for a save the user stopped.</summary>
+		public static string GetUserText(ApiException apiException) {
+			switch(apiException.Code) {
+				case CodeSaveStopped:
+					return Lans.g(LAN,"This was saved only in part. Press the same button again to finish it: nothing is saved twice. If you close the window instead, an alert asks someone to "
+						+"finish it.");
+				case CodeRecordBusy:
+					return Lans.g(LAN,"This family's account is being saved by someone else at the moment. Nothing was saved. Try again.");
+			}
+			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
+				return apiException.Message+"\r\n\r\n"+Lans.g(LAN,"It may have been saved all the same. Press the same button again: nothing is saved twice.");
+			}
+			return ProcedureCalls.GetUserText(apiException);
+		}
+		#endregion Refusals
+	}
+}

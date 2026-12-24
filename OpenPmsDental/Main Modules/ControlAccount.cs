@@ -11,6 +11,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.Procs;
 using CodeBase;
 using OpenPmsDentalBusiness.WebTypes;
@@ -1998,9 +1999,18 @@ namespace OpenPmsDental {
 			}
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNumsSelected,false);
 			//Once per procedure, as the automatic sales tax: each time adds the whole tax.
-			List<long> listProcNumsTaxed=SalesTaxProcs.GetProcNumsWithSalesTaxAdjustment(listProcNumsSelected);
+			bool isRouted=LedgerCalls.IsOn();
+			List<long> listProcNumsTaxed=new List<long>();
+			if(isRouted) {
+				if(!LedgerL.TrySave(this,() => listProcNumsTaxed=AdjustmentSaves.CreateSalesTax(_dataSetMain,listProcNumsSelected))) {
+					return;
+				}
+			}
+			else {
+				listProcNumsTaxed=SalesTaxProcs.GetProcNumsWithSalesTaxAdjustment(listProcNumsSelected);
+			}
 			List<Procedure> listProceduresTaxed=listProcedures.FindAll(x => listProcNumsTaxed.Contains(x.ProcNum));
-			for(int i=0;i<listProcedures.Count;i++) {
+			for(int i=0;i<listProcedures.Count && !isRouted;i++) {
 				if(!listProceduresTaxed.Contains(listProcedures[i])) {
 					Adjustments.CreateAdjustmentForSalesTax(listProcedures[i],true);
 				}
@@ -2011,7 +2021,9 @@ namespace OpenPmsDental {
 					return x.ProcDate.ToShortDateString()+"  "+procedureCode.ProcCode+(x.ToothNum=="" ? "" : "  #"+Tooth.Display(x.ToothNum))+"  "+procedureCode.Descript;
 				})));
 			}
-			Signalods.SetInvalid(InvalidType.BillingList);
+			if(!isRouted) {
+				Signalods.SetInvalid(InvalidType.BillingList);
+			}
 			ModuleSelected(_patient.PatNum);
 		}
 

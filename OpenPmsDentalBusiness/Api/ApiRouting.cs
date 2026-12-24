@@ -77,6 +77,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-PREFS: the practice's settings kept as preferences, each window's Save one request (docs/specs/api-preferences.md, saves in Api/Preferences). Not in
 		///AreasInThisBuild: switched on with the setup lists or after them.</summary>
 		Preferences,
+		///<summary>MA-ROUTE-LEDGER: the ledger: adjustment, payment, paysplit, payplan, payplancharge, payplanlink, payplantemplate, deposit, installmentplan, creditcard, recurringcharge,
+		///repeatcharge, payterminal, tsitranslog and the card transactions (docs/specs/api-ledger.md, section 7). Not in AreasInThisBuild until the service serves it.</summary>
+		Ledger,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -185,6 +188,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Supplies:
 				case ApiArea.Accounting:
 				case ApiArea.Preferences:
+				case ApiArea.Ledger:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -233,6 +237,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "accounting";
 				case ApiArea.Preferences:
 					return "saving the practice's settings";
+				case ApiArea.Ledger:
+					return "payments, adjustments and payment plans";
 				default:
 					return apiArea.ToString();
 			}
@@ -282,6 +288,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return AccountingArea.AccountingOperations.OperationIds;
 				case ApiArea.Preferences:
 					return PreferencesArea.PreferenceOperations.OperationIds;
+				case ApiArea.Ledger:
+					return Ledger.LedgerOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -329,6 +337,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (AccountingArea.AccountingOperations.ResourcePath,AccountingArea.AccountingOperations.FeatureAccountingArea);
 				case ApiArea.Preferences://the same
 					return (PreferencesArea.PreferenceOperations.ResourcePath,PreferencesArea.PreferenceOperations.FeaturePreferencesArea);
+				case ApiArea.Ledger://the same
+					return (Ledger.LedgerOperations.ResourcePath,Ledger.LedgerOperations.FeatureLedgerArea);
 				default:
 					return null;
 			}

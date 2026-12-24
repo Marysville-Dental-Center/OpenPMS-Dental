@@ -1,0 +1,31 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, section 5): the operations the ledger calls, which the server must list all before the area is served, and its features.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	public static class LedgerOperations {
+		///<summary>Where the capabilities list the area's feature, which says that the API does every write of it.</summary>
+		public const string ResourcePath="/payments";
+		public const string FeatureLedgerArea="LedgerArea";
+
+		private static readonly ApiOperation[] _arrayOperations=new[] {
+			//adjustments
+			ApiOperations.GetAdjustment,ApiOperations.CreateAdjustment,ApiOperations.UpdateAdjustment,ApiOperations.DeleteAdjustment,ApiOperations.CreateAdjustments,
+			ApiOperations.CreateSalesTaxAdjustments,
+		};
+
+		///<summary>The operations the area's saves use; the server must list them all.</summary>
+		public static IReadOnlyList<string> OperationIds { get; }=_arrayOperations.Select(x => x.OperationId).Distinct().ToArray();
+
+		private static readonly HashSet<string> _hashSetOperationIds=new HashSet<string>(OperationIds,StringComparer.Ordinal);
+
+		///<summary>Whether a refusal of the operation says why in the problem's detail, in the program's words, which are then shown to the user.</summary>
+		public static bool IsDetailForUser(string operationId) {
+			return _hashSetOperationIds.Contains(operationId);
+		}
+	}
+}

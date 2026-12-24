@@ -127,6 +127,9 @@ namespace OpenPmsApi.Tests {
 					else if(pathDocument=="" ? ifMatch!="" : ifMatch=="") {
 						throw new Refusal(422,"validation_failed","If-Match is wrong for this request.");
 					}
+					if(pathDocument!="" && ifMatch!="*" && !Documents.ContainsKey(pathDocument)) {
+						throw new Refusal(404,"not_found","No such item.");
+					}
 					if(pathDocument!="" && ifMatch!="*" && ifMatch!=ETagOf(Documents[pathDocument])) {
 						throw new Refusal(412,"precondition_failed","It changed.");
 					}

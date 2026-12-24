@@ -355,6 +355,7 @@ namespace OpenPmsDentalBusiness{
 				adjustment.AdjNum=Meth.GetLong(MethodBase.GetCurrentMethod(),adjustment);
 				return adjustment.AdjNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Adjustments.Insert");//the windows' saves are AdjustmentSaves'; the others make it with what it belongs to
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			adjustment.SecUserNumEntry=Security.CurUser.UserNum;
 			long adjNum=Crud.AdjustmentCrud.Insert(adjustment);
@@ -496,6 +497,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),adjustment);
 				return;
 			}
+			if(Api.Ledger.LedgerCalls.IsOn()) {
+				Api.Ledger.AdjustmentSaves.Update(adjustment);
+				return;
+			}
 			Crud.AdjustmentCrud.Update(adjustment);
 			CreateOrUpdateSalesTaxIfNeeded(adjustment);
 		}
@@ -529,6 +534,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),adjustment);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Adjustments.Delete");
 			Crud.AdjustmentCrud.Delete(adjustment.AdjNum);
 			CreateOrUpdateSalesTaxIfNeeded(adjustment);
 			PaySplits.UnlinkForAdjust(adjustment);
@@ -541,6 +547,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Adjustments.DeleteForProcedure");//with the procedure, by the procedures area
 			//Create log for each adjustment that is going to be deleted.
 			string command="SELECT * FROM adjustment WHERE ProcNum = "+POut.Long(procNum); //query for all adjustments of a procedure 
 			List<Adjustment> listAdjustments=Crud.AdjustmentCrud.SelectMany(command);
@@ -661,6 +668,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ChargeUndoData>(MethodBase.GetCurrentMethod(),dateUndo,isBillingCharges);
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Adjustments.UndoFinanceOrBillingCharges");
 			string adjTypeStr="Finance";
 			long adjTypeDefNum=PrefC.GetLong(PrefName.FinanceChargeAdjustmentType);
 			if(isBillingCharges) {
@@ -723,6 +731,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ChargeUndoData>(MethodBase.GetCurrentMethod(),dateUndo);
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("Adjustments.UndoLateCharges");
 			string command=@$"
 				SELECT adjustment.AdjNum,adjustment.AdjAmt,adjustment.PatNum,(CASE WHEN paysplit.SplitNum IS NULL THEN 0 ELSE 1 END) AS 'HasPaySplits', 
 				(CASE WHEN payplanlink.PayPlanLinkNum IS NULL THEN 0 ELSE 1 END) AS 'HasPayPlan'

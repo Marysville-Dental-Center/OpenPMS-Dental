@@ -719,7 +719,8 @@ namespace OpenPmsDentalBusiness.Api {
 			return CodesWithUserDetail.Contains(code) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
 				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId)
 				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId)
-				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId) ? CleanText(problem?.Detail,1000) : "";
+				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)
+				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId) ? CleanText(problem?.Detail,1000) : "";
 		}
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks

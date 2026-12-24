@@ -1,0 +1,112 @@
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.10 to 4.13): adjustments through the OpenPMS API: one added, changed or deleted, several at once, and the sales tax of procedures. The API
+// checks, writes the adjustment, the splits' provider, the line that keeps one from the collection agency and the security log, and works out the family's aging.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	public static class AdjustmentSaves {
+		///<summary>What a refusal calls what someone else changed.</summary>
+		public const string What="adjustment";
+		//The questions the program's windows ask before they save; the answer goes with the request, so nobody is asked twice.
+		public const string CodeOverpaidProcedure="overpaid_procedure";
+		public const string CodeOverpaidProcedures="overpaid_procedures";
+		public const string CodeCollectionsExcluded="collections_excluded";
+		public const string CodeCollectionsSynched="collections_synched";
+		public const string CodeSplitProviderChanged="split_provider_changed";
+
+		///<summary>Add Adjustment's Save. percentOfFee: the percentage staff typed, for the log line, null for an amount. isFromCollections: from a payment received through the collection agency.
+		///listAnswered: the questions the window has asked and that were answered with Yes. The adjustment gets its number and what is stored.</summary>
+		public static void Create(Adjustment adjustment,decimal? percentOfFee,bool isFromCollections,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=ToCreate(adjustment);
+			SetPercent(body,percentOfFee);
+			if(isFromCollections) {
+				body["IsFromCollections"]=true;
+			}
+			SetAnswered(body,listAnswered);
+			ApiOperation apiOperation=ApiOperations.CreateAdjustment;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(adjustment,apiOperation,body,funcAsk,isCreating:true,what:What).Value!;
+			LedgerCalls.TakeStored(adjustment,LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation));
+		}
+
+		///<summary>Edit Adjustment's Save: what differs from the adjustment as the window read it. One that nobody changed is sent too: the program writes the same columns and its log line again.
+		///</summary>
+		public static void Update(Adjustment adjustment,Adjustment adjustmentOld,decimal? percentOfFee,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk) {
+			ApiOperation apiOperation=ApiOperations.UpdateAdjustment;
+			JsonObject body=LedgerCalls.ToBody(adjustment,LedgerCalls.GetChanged(adjustment,adjustmentOld));
+			SetPercent(body,percentOfFee);
+			SetAnswered(body,listAnswered);
+			Dictionary<string,long> pathValues=LedgerCalls.Path("AdjNum",adjustmentOld.AdjNum);
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(adjustment,apiOperation,body,funcAsk,pathValues,
+				() => LedgerCalls.CheckUnchanged(apiOperation,ApiOperations.GetAdjustment,pathValues,adjustment,adjustmentOld,What),what:What).Value!;
+			LedgerCalls.TakeStored(adjustment,LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation));
+		}
+
+		///<summary>Adjustments.Update for a caller without the row as it was read (Procedure Info puts an existing adjustment on its procedure): what differs from what is stored now.</summary>
+		public static void Update(Adjustment adjustment) {
+			Adjustment adjustmentStored=LedgerCalls.ToRow<Adjustment>(LedgerCalls.Read<JsonObject>(ApiOperations.GetAdjustment,LedgerCalls.Path("AdjNum",adjustment.AdjNum)).Value,
+				ApiOperations.GetAdjustment);
+			if(LedgerCalls.GetChanged(adjustment,adjustmentStored).Count==0) {
+				return;
+			}
+			Update(adjustment,adjustmentStored,null,Array.Empty<string>(),null);
+		}
+
+		///<summary>Edit Adjustment's Delete.</summary>
+		public static void Delete(Adjustment adjustment,Adjustment adjustmentOld) {
+			Dictionary<string,long> pathValues=LedgerCalls.Path("AdjNum",adjustmentOld.AdjNum);
+			LedgerCalls.Delete(adjustment,ApiOperations.DeleteAdjustment,pathValues,
+				() => LedgerCalls.CheckUnchanged(ApiOperations.DeleteAdjustment,ApiOperations.GetAdjustment,pathValues,adjustmentOld,adjustmentOld,What),What);
+		}
+
+		///<summary>Add Multiple Adjustments' Save: all of them or none. isAllCredits: which credits count for what is left of a procedure, as the window's choice says. They get their numbers and
+		///what is stored.</summary>
+		public static void CreateMany(object saved,long patNum,List<Adjustment> listAdjustments,bool isAllCredits,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk) {
+			JsonObject body=new JsonObject { ["PatNum"]=patNum,["Items"]=new JsonArray(listAdjustments.Select(x => (JsonNode?)ToCreate(x)).ToArray()),
+				["CountCredits"]=isAllCredits ? "All" : "Allocated" };
+			SetAnswered(body,listAnswered);
+			ApiOperation apiOperation=ApiOperations.CreateAdjustments;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,isCreating:true,what:What).Value!;
+			List<Adjustment> listAdjustmentsStored=LedgerCalls.ToRows<Adjustment>(jsonObject["Items"],apiOperation);
+			if(listAdjustmentsStored.Count!=listAdjustments.Count) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Items");
+			}
+			for(int i=0;i<listAdjustments.Count;i++) {
+				LedgerCalls.TakeStored(listAdjustments[i],listAdjustmentsStored[i]);
+			}
+		}
+
+		///<summary>The Account module's Apply Sales Tax. Returns the procedures that have a sales tax adjustment already, which get none; the practice's own sales tax procedure gets none
+		///either, without a word, as in the program.</summary>
+		public static List<long> CreateSalesTax(object saved,List<long> listProcNums) {
+			AdjustmentsMade adjustmentsMade=LedgerCalls.Save<AdjustmentsMade>(saved,ApiOperations.CreateSalesTaxAdjustments,
+				new JsonObject { ["ProcNums"]=ProcedureSaves.ToArray(listProcNums) },isCreating:true,what:What).Value!;
+			return adjustmentsMade.Skipped.Where(x => x.Reason=="AlreadyTaxed").Select(x => x.ProcNum).ToList();
+		}
+
+		///<summary>What a new adjustment takes. The invoice and the tax transaction are not a window's.</summary>
+		public static JsonObject ToCreate(Adjustment adjustment) {
+			JsonObject jsonObject=LedgerCalls.ToCreate(adjustment);
+			jsonObject.Remove(nameof(Adjustment.StatementNum));
+			jsonObject.Remove(nameof(Adjustment.TaxTransID));
+			return jsonObject;
+		}
+
+		private static void SetPercent(JsonObject body,decimal? percentOfFee) {
+			if(percentOfFee!=null) {
+				body["PercentOfFee"]=percentOfFee.Value;
+			}
+		}
+
+		private static void SetAnswered(JsonObject body,IEnumerable<string> listAnswered) {
+			foreach(string code in listAnswered) {
+				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
+			}
+		}
+	}
+}
