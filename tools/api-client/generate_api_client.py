@@ -83,7 +83,10 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 # MA-ROUTE-10: tasks, commlogs, alerts and staff messages (Task is .NET's name too).
                 "AlertCategory": "ApiAlertCategory", "AlertItem": "ApiAlertItem", "AlertSub": "ApiAlertSub", "Commlog": "ApiCommlog",
                 "SigMessage": "ApiSigMessage", "Task": "ApiTask", "TaskAttachment": "ApiTaskAttachment", "TaskList": "ApiTaskList",
-                "TaskNote": "ApiTaskNote", "TaskSubscription": "ApiTaskSubscription"}
+                "TaskNote": "ApiTaskNote", "TaskSubscription": "ApiTaskSubscription",
+                # MA-ROUTE-12: images.
+                "Document": "ApiDocument", "DocumentPair": "ApiDocumentPair", "EhrLabImage": "ApiEhrLabImage",
+                "ImageAdjustPreset": "ApiImageAdjustPreset", "ImageDraw": "ApiImageDraw", "Mount": "ApiMount", "MountItem": "ApiMountItem"}
 
 
 def read_pin():

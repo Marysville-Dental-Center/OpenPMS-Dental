@@ -62,7 +62,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		private static JsonObject Send(object saved,JsonObject body) {
-			return ProcedureCalls.Save<JsonObject>(saved,ProceduresArea.SaveProcedureInsuranceHistory,body).Value!;
+			return ProcedureCalls.Save<JsonObject>(saved,ApiOperations.SaveProcedureInsuranceHistory,body).Value!;
 		}
 
 		private static List<string> GetWarnings(JsonObject jsonObject) {

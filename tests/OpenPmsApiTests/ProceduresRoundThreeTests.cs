@@ -135,7 +135,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void InsuranceHistory_IsOneSave_AndSaysWhatItLeft() {
-			_kit.Api.Serve(ProceduresArea.SaveProcedureInsuranceHistory,call => new JsonObject { ["ProcNumsCreated"]=new JsonArray(61),["ProcNumsUpdated"]=new JsonArray(),
+			_kit.Api.Serve(ApiOperations.SaveProcedureInsuranceHistory,call => new JsonObject { ["ProcNumsCreated"]=new JsonArray(61),["ProcNumsUpdated"]=new JsonArray(),
 				["ProcNumsDeleted"]=new JsonArray(),["Warnings"]=new JsonArray("Exams: could not remove 1/5/2026.") });
 			B.InsHistCategory categoryExam=new B.InsHistCategory { CodeGroupNum=7,Description="Exams" };
 			B.InsHistCategory categoryPerio=new B.InsHistCategory { CodeGroupNum=8,Quadrant="UL",Description="Perio, UL" };
@@ -156,7 +156,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void AnEligibilityAnswersDate_IsSavedOrItsReasonIsReported() {
-			_kit.Api.Serve(ProceduresArea.SaveProcedureInsuranceHistory,call => new JsonObject { ["ProcNumsCreated"]=new JsonArray(),
+			_kit.Api.Serve(ApiOperations.SaveProcedureInsuranceHistory,call => new JsonObject { ["ProcNumsCreated"]=new JsonArray(),
 				["ProcNumsUpdated"]=(call.Body["Items"]![0]!["ProcNum"]==null ? new JsonArray() : new JsonArray(42)),["ProcNumsDeleted"]=new JsonArray(),["Warnings"]=new JsonArray("Exams: not saved.") });
 			B.InsHistCategory insHistCategory=new B.InsHistCategory { CodeGroupNum=7,HistProcCode="Z0001",ProcCodes="Z0001" };
 			B.Procedure procedure=ProceduresApiKit.MakeProcedure(42,x => x.ProcStatus=B.ProcStat.EO);

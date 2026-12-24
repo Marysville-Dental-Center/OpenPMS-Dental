@@ -103,8 +103,10 @@
 # signers of one orthodontic chart, and a new procedure taken back; specified before the service serves them.
 # MA-ROUTE-11 to bbb503c with the points tasks and commlogs still needed (docs/port-notes/MA-ROUTE-TASKS.md: one of a mark and a status, a note on a done task, a pad's
 # signature, a new task's own times, the signals of a delete), and the operations of labs the chart track routes later.
+# MA-ROUTE-12 to 9ad162c with images: documents, mounts and captures (docs/specs/api-images-forms.md, section 5; docs/specs/xray-16bit-originals.md, section 12), and the
+# last points of procedures, appointments and commlogs (bbb503c to 6a93664 and e1c4914), specified before the service serves them.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=bbb503cba1d5181a4393d61d46e5f99e53e5ad23
+commit=9ad162c9588139789de6ce030801716266539095
 version=1.0.0-draft
-bundle-sha256=a2361f8b129a6869b6a7c601e6311953637fe3c0f0ab36944cd8e43eb16d34b0
+bundle-sha256=5405812f22f667065c23b986e24884c686b24c37e3e677e47af517daaa29de98
