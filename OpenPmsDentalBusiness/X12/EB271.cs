@@ -977,14 +977,23 @@ namespace OpenPmsDentalBusiness
 					listClaimProcsForProc=listClaimProcsForInsHistProcs.FindAll(x => x.ProcNum==procedure.ProcNum);
 				}
 				InsHistSaveResult insHistSaveResult;
+				bool isExistingOther=procedure!=null && procedure.ProcStatus==ProcStat.EO;
+				DateTime dateOld=procedure==null ? DateTime.MinValue : procedure.ProcDate;
+				void LogMoved() {//the API writes the line with its own save
+					if(isExistingOther && procedure.ProcDate!=dateOld && !Api.Procs.ProceduresArea.IsOn()) {
+						InsHistDates.LogDateChanged(patNum,insHistCategory,procedure,dateOld,procedure.ProcDate);
+					}
+				}
 				try {
 					insHistSaveResult=InsHistCategories.InsertOrUpdateProcedure(patient,insHistCategory,dateInsHist,insSub.PlanNum,
 						insSub.InsSubNum,procedure,listClaimProcsForProc,etransNum271:etransNum271);
 				}
 				catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F7): the OpenPMS API could not save the history row; skipped with its words.
+					LogMoved();//a moved procedure keeps its new date
 					LogSkippedInsHist(listSkipped,patNum,listEb271s[i],dateInsHist,ex.Message);
 					continue;
 				}
+				LogMoved();
 				if(insHistSaveResult==InsHistSaveResult.InvalidCode) {
 					LogSkippedInsHist(listSkipped,patNum,listEb271s[i],dateInsHist,
 						Lans.g("EB271","the History Proc Code of")+" '"+insHistCategory.Description+"' "+Lans.g("EB271","is not a valid procedure code"));

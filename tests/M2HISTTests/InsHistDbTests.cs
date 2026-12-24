@@ -188,6 +188,28 @@ namespace M2HISTTests {
 			Assert.IsTrue(listClaimProcs.All(x => x.Status==ClaimProcStatus.InsHist));
 		}
 
+		///<summary>api-procedures.md, section 9, 37: a date an eligibility answer moves was in no line of the Audit Trail; one moved in the Insurance History window is.</summary>
+		[TestMethod]
+		public void Eligibility_ADateItMoves_IsInTheAuditTrail() {
+			AddGroup("Fluoride",CODE_FLUORIDE,CODE_FLUORIDE);
+			Patient patient=CreatePatientWithPlan(out InsSub insSub);
+			void Import(string date) {
+				Assert.AreEqual(1,EB271.SetInsuranceHistoryDates(new List<EB271> { EligibilityInsHistTests.MakeEb271("EB*F*IND*4"+new string('*',10)+"AD:"+CODE_FLUORIDE,
+					"DTP*304*D8*"+date,"MSG*FLUORIDE") },patient.PatNum,insSub));
+			}
+			List<string> GetLines() {
+				return DataCore.GetTable("SELECT PermType,LogText FROM securitylog WHERE PatNum="+patient.PatNum+" AND LogText LIKE 'Insurance History%'").Rows
+					.Cast<System.Data.DataRow>().Select(x => x["PermType"]+" "+x["LogText"]).ToList();
+			}
+			Import("20250611");
+			Assert.AreEqual(0,GetLines().Count,"A new date has no line in the window either.");
+			Import("20251104");
+			Import("20251104");//the same day again changes nothing
+			Assert.AreEqual((int)EnumPermType.ProcExistingEdit+" Insurance History, M2HIST Fluoride: "+CODE_FLUORIDE+" date changed from "+new DateTime(2025,6,11).ToShortDateString()+" to "
+				+new DateTime(2025,11,4).ToShortDateString(),GetLines().Single());
+			Assert.AreEqual(new DateTime(2025,11,4),GetHistoryProcs(patient,insSub,out List<ClaimProc> _).Single().ProcDate);
+		}
+
 		[TestMethod]
 		public void FrequencyCodes_ComeFromTheHistoryGroup_NotTheObsoletePreference() {
 			CodeGroup codeGroup=SetFixedGroup(EnumCodeGroupFixed.BW,CODE_BW+","+CODE_BW_ALT,CODE_BW_HIST);

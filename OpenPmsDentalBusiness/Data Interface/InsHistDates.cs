@@ -156,9 +156,7 @@ namespace OpenPmsDentalBusiness {
 					catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F7): the procedure's date is saved (logged below); its claim procedures are not.
 						listMessages.Add(category+": "+Lans.g("InsHistDates","the date was saved, but not on the insurance claim procedures")+". "+ex.GetUserText());
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.ProcExistingEdit,patient.PatNum,Lans.g("InsHistDates","Insurance History")+", "+category+": "
-						+procCode+" "+Lans.g("InsHistDates","date changed from")+" "+dateOld.ToShortDateString()+" "+Lans.g("InsHistDates","to")+" "
-						+insHistAction.DateNew.ToShortDateString());
+					LogDateChanged(patient.PatNum,insHistAction.InsHistCategory,procedure,dateOld,insHistAction.DateNew);
 					isChanged=true;
 					continue;
 				}
@@ -181,6 +179,15 @@ namespace OpenPmsDentalBusiness {
 				Recalls.Synch(patient.PatNum);//Removing or moving a date changes recall due dates, as adding one does.
 			}
 			return listMessages;
+		}
+
+		///<summary>The Audit Trail's line of a date moved, by the window or by an eligibility answer, as the OpenPMS API writes it: the row, the code and the dates; the line's own
+		///columns have the patient's and the user's number.</summary>
+		public static void LogDateChanged(long patNum,InsHistCategory insHistCategory,Procedure procedure,DateTime dateOld,DateTime dateNew) {
+			Meth.NoCheckMiddleTierRole();
+			SecurityLogs.MakeLogEntry(EnumPermType.ProcExistingEdit,patNum,Lans.g("InsHistDates","Insurance History")+", "+insHistCategory.Description+": "
+				+ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false)+" "+Lans.g("InsHistDates","date changed from")+" "+dateOld.ToShortDateString()+" "
+				+Lans.g("InsHistDates","to")+" "+dateNew.ToShortDateString());
 		}
 
 		///<summary>Notes for dates that were saved but that the row does not show after saving, because DATES_PER_CATEGORY more recent procedures are

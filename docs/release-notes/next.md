@@ -308,6 +308,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - An insurance company needs a name: spaces alone are refused.
 - **Insurance plan, History of electronic benefits:** Import no longer gives this patient another family member's deductible, maximum or percentages. From another dependent's answer it takes only the family's benefits, and says whose plan to open for the rest.
   **Please check** plans where a dependent has individual benefits of their own that look like a brother's or sister's: the estimates use them. An administrator can list them ([how](../port-notes/BUGS-INSURANCE-4.md)).
+- **Insurance history:** when an eligibility answer changes a date of a patient's insurance history, the Audit Trail says so, as it does for a change made in the Insurance History window.
 - Import Ins Plans 834: a file without a group number no longer empties the plan's.
 - **Global Update Fees** uses the plans' own exclusions. It looked up the wrong ones, so where a plan's rule for excluded procedures is the UCR fee, some planned procedures kept the plan's fee, or got the UCR fee by
   chance. **The first run after this release can change fees on treatment plans**, those of inactive plans too, in clinics that were left out.
