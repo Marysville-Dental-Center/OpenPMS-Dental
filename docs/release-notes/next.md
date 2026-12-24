@@ -433,6 +433,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **The Audit Trail no longer has the text of a repeating charge's note,** only whether there is one.
 - **An adjustment of $0.00 on an older day** can be saved by everyone who has Adjustment Edit Zero, not only by users without Adjustment Create.
 - **Adjustment types denied to a user group** are denied to a user only when all the user's groups deny them.
+- **The Audit Trail names the payment plan and the charge** that was added, changed, set to zero or deleted, with the amounts, one line for each charge. Before, it said only "Deleted.", once for several.
 
 ### Time cards and accounting
 
