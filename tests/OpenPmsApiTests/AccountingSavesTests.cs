@@ -104,6 +104,23 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void ARefusedTransaction_IsInTheProgramsWords() {
+			foreach((int status,string code,string text) in new[] { (409,"accounting_locked","Locked by Administrator."),(422,"not_balanced","Debits and Credits must be equal."),
+				(422,"too_few_entries","A transaction needs at least two entries. To remove it, use Delete."),
+				(422,"account_not_found","An account of this transaction was deleted on another computer. Please select another account."),
+				(422,"deposit_not_found","The attached deposit was deleted on another computer. Detach it, or attach another one."),
+				(422,"payment_not_given","A payment cannot be attached here, only detached."),
+				(422,"invoice_storage","The way invoices are kept was changed on another computer. Detach the invoice, then attach it again."),
+				(422,"invoice_too_large","Invoice cannot be greater than about 12MB."),(409,"reconciled","The API's own words") })
+			{
+				_kit.Api.Serve(ApiOperations.SaveTransaction,call => throw new FakeSetupListsApi.Refusal(status,code,"The API's own words"),call => "");
+				ApiException ex=Assert.Throws<ApiException>(() => AccountingSaves.SaveTransaction(new B.Transaction(),null,new List<B.JournalEntry> { MakeEntry(0,3,0,5),MakeEntry(0,4,5,0) },
+					new List<B.JournalEntry>(),3,_date,false,InvoiceChange.None,null));
+				Assert.AreEqual(text+" "+status+" "+code,ex.Message+" "+ex.Status+" "+ex.Code);
+			}
+		}
+
+		[TestMethod]
 		public void ATransaction_ChangedElsewhere_IsNeitherSavedNorDeleted() {
 			ServeSave();
 			_kit.Api.Serve(ApiOperations.DeleteTransaction,call => null,call => "/transactions/9/Whole");

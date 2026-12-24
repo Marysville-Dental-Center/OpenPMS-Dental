@@ -85,10 +85,40 @@ namespace OpenPmsDentalBusiness.Api.AccountingArea {
 				jsonObjectBody["Invoice"]=jsonObjectInvoice;
 			}
 			jsonObjectBody["Entries"]=new JsonArray(listJournalEntries.Select(x => (JsonNode?)ToBody(x)).ToArray());
-			TransactionWhole transactionWhole=AccountingCalls.Area.Save<TransactionWhole>(transaction,ApiOperations.SaveTransaction,jsonObjectBody,
-				funcReadETag:isNew ? (Func<string>?)null : () => ReadTransactionETag(transactionOld!,listJournalEntriesOld),isCreating:isNew,what:"transaction").Value!;
+			TransactionWhole transactionWhole;
+			try {
+				transactionWhole=AccountingCalls.Area.Save<TransactionWhole>(transaction,ApiOperations.SaveTransaction,jsonObjectBody,
+					funcReadETag:isNew ? (Func<string>?)null : () => ReadTransactionETag(transactionOld!,listJournalEntriesOld),isCreating:isNew,what:"transaction").Value!;
+			}
+			catch(ApiException ex) when(GetRefusal(ex.Code)!="") {
+				throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,GetRefusal(ex.Code),inner:ex);
+			}
 			transaction.TransactionNum=transactionWhole.Transaction.TransactionNum??0;
 			transaction.TransactionInvoiceNum=transactionWhole.Transaction.TransactionInvoiceNum??0;
+		}
+
+		///<summary>What the window says when the save is refused, "" for the API's own words.</summary>
+		private static string GetRefusal(string code) {
+			switch(code) {
+				case "accounting_locked":
+					return Lans.g("Security","Locked by Administrator.");
+				case "too_few_entries":
+					return Lans.g("FormTransactionEdit","A transaction needs at least two entries. To remove it, use Delete.");
+				case "not_balanced":
+					return Lans.g("FormTransactionEdit","Debits and Credits must be equal.");
+				case "account_not_found":
+					return Lans.g("FormTransactionEdit","An account of this transaction was deleted on another computer. Please select another account.");
+				case "deposit_not_found":
+					return Lans.g("FormTransactionEdit","The attached deposit was deleted on another computer. Detach it, or attach another one.");
+				case "payment_not_given":
+					return Lans.g("FormTransactionEdit","A payment cannot be attached here, only detached.");
+				case "invoice_storage":
+					return Lans.g("FormTransactionEdit","The way invoices are kept was changed on another computer. Detach the invoice, then attach it again.");
+				case "invoice_too_large":
+					return Lans.g("FormTransactionEdit","Invoice cannot be greater than about 12MB.");
+				default:
+					return "";
+			}
 		}
 
 		private static JsonObject ToBody(JournalEntry journalEntry) {
