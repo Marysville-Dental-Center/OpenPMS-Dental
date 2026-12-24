@@ -167,7 +167,9 @@ namespace ImagingTests {
 			Document documentDisplay=MakeXray(listMountItems[1].MountItemNum);
 			Document documentOriginal=MakeXray(grey:200);
 			DocumentPairs.Insert(new DocumentPair { DocNumOriginal=documentOriginal.DocNum,DocNumDisplay=documentDisplay.DocNum });
-			//At 45,5 in the mount: 5,5 in the image, which fills its 40 x 30 slot at 40,0.
+			//At 45,5 in the mount, 15 left of and 10 above the middle of the 40 x 30 slot at 40,0. The crop, 20 wide, shows twice as large: 7.5 and 5 in the
+			//image as it is turned; with the crop's middle at 3,4 that is 4.5 left of and 9 above the image's own middle. Turned back by 90 degrees: 9 left of
+			//and 4.5 below it; flipped back: 9 right. The middle of the 40 x 30 image is 20,15.
 			InsertLine(documentDisplay.DocNum,mount.MountNum,EnumImageAnnotVendor.Pearl,new PointF(45,5),new PointF(50,9));
 			Assert.AreEqual("",ImageTransfer.Move(new List<Document> { documentOriginal },null,_patientFrom,_patientTo).Error);
 			Document documentNow=Documents.GetByNum(documentDisplay.DocNum);
@@ -176,7 +178,7 @@ namespace ImagingTests {
 			Assert.AreEqual(_patientFrom.PatNum,Mounts.GetByNum(mount.MountNum).PatNum);
 			ImageDraw imageDraw=ImageDraws.RefreshForDoc(documentDisplay.DocNum).Single(x => x.ImageAnnotVendor==EnumImageAnnotVendor.Pearl);
 			Assert.AreEqual(0,imageDraw.MountNum);
-			Assert.AreEqual(new PointF(5,5),imageDraw.GetPoints()[0]);
+			Assert.AreEqual(new PointF(29,19.5f),imageDraw.GetPoints()[0]);
 		}
 
 		[TestMethod]

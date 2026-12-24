@@ -37,13 +37,15 @@ namespace ImagingCapture.Tests {
 			_harness.Expose();//slot 1 saved, the enable for slot 2 posted
 			_harness.Status(TwainCaptureState.WaitingForImage,isSafeDisableInEffect:false);
 			Assert.IsTrue(Controller.CanExecute(CaptureSessionAction.Retake));
+			MountItem mountItemSlot=Controller.MountSlots.ListMountItems.Single(x => x.ItemOrder==1);
+			mountItemSlot.Xpos=40;//the kit's slots all have the place 0,0
+			mountItemSlot.Ypos=20;
 			Assert.IsTrue(_harness.Execute(CaptureSessionAction.Retake));
 			//The rejected document went to a new unmounted item of the mount (ItemOrder -1, at the slot's own place and size, so that the image's AI
 			//findings, which are in the mount's coordinates, stay right), labelled "Retake: <slot>".
 			MountItem mountItemUnmounted=_harness.RadiographStore.ListMountItemsInserted.Single();
 			Assert.AreEqual(MountPlacement.ItemOrderUnmounted,mountItemUnmounted.ItemOrder);
-			MountItem mountItemSlot=Controller.MountSlots.ListMountItems.Single(x => x.ItemOrder==1);
-			Assert.AreEqual(new Rectangle(mountItemSlot.Xpos,mountItemSlot.Ypos,mountItemSlot.Width,mountItemSlot.Height),
+			Assert.AreEqual(new Rectangle(40,20,200,300),
 				new Rectangle(mountItemUnmounted.Xpos,mountItemUnmounted.Ypos,mountItemUnmounted.Width,mountItemUnmounted.Height));
 			Assert.AreEqual(7,mountItemUnmounted.MountNum);
 			Assert.AreEqual("",mountItemUnmounted.TextShowing);

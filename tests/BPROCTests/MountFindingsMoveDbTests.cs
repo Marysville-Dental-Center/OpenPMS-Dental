@@ -115,21 +115,27 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
-		public void Swapped_EachFindingGoesWithItsImage() {
-			foreach(EnumCropPanAdj enumCropPanAdj in new[] { EnumCropPanAdj.Pan,EnumCropPanAdj.Adj }) {
-				TestInitialize();
-				long docNum1=MakeImage(_listSlots[0]);
-				long docNum2=MakeImage(_listSlots[1],180,cropSide:70);//the drag takes its crop away
-				OnDisplay(x => {
-					x.SetCropPanAdj(enumCropPanAdj);
-					Drag(x,new PointF(90,100),new PointF(250,100));
-					AssertDisplayUpToDate(x);
-				});
-				Assert.AreEqual(_listSlots[1].MountItemNum,Documents.GetByNum(docNum1).MountItemNum,"They were swapped, "+enumCropPanAdj);
-				Assert.AreEqual(_listSlots[0].MountItemNum,Documents.GetByNum(docNum2).MountItemNum);
-				FindingPicture.AssertFindingOnImage(docNum1,"Swapped, first, "+enumCropPanAdj);
-				FindingPicture.AssertFindingOnImage(docNum2,"Swapped, second, "+enumCropPanAdj);
-			}
+		public void Swapped_InViewingMode_EachFindingGoesWithItsImage() {
+			Swap(EnumCropPanAdj.Pan);
+		}
+
+		[TestMethod]
+		public void Swapped_InAdjustMode_EachFindingGoesWithItsImage() {
+			Swap(EnumCropPanAdj.Adj);
+		}
+
+		private void Swap(EnumCropPanAdj enumCropPanAdj) {
+			long docNum1=MakeImage(_listSlots[0]);
+			long docNum2=MakeImage(_listSlots[1],180,cropSide:70);//the drag takes its crop away
+			OnDisplay(x => {
+				x.SetCropPanAdj(enumCropPanAdj);
+				Drag(x,new PointF(90,100),new PointF(250,100));
+				AssertDisplayUpToDate(x);
+			});
+			Assert.AreEqual(_listSlots[1].MountItemNum,Documents.GetByNum(docNum1).MountItemNum,"They were swapped");
+			Assert.AreEqual(_listSlots[0].MountItemNum,Documents.GetByNum(docNum2).MountItemNum);
+			FindingPicture.AssertFindingOnImage(docNum1,"Swapped, first");
+			FindingPicture.AssertFindingOnImage(docNum2,"Swapped, second");
 		}
 
 		[TestMethod]

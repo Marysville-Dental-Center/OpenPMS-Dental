@@ -106,7 +106,10 @@ finding shows only within its image's slot.
 Tests: where a finding must be is told by the program's own drawing of a picture with two marks (`tests/Shared/FindingPicture.cs`), not by a second formula. `MountRegroupTests` (the function at 0, 90, 180, 270, 30 and 358 degrees,
 flipped, cropped, not square, in, out, and between all of them), `MountFindingsDbTests`, `MountFindingsMoveDbTests` (`BPROCTests`, on the display itself), `PhotoSessionDbTests`, `CaptureSessionRetakeTests`,
 `PearlSendDbTests`. Run on the code before the fixes, 13 failed: five of
-`MountFindingsDbTests`, all five of `MountFindingsMoveDbTests`, and one each of `PhotoSessionDbTests`, `CaptureSessionRetakeTests` and `PearlSendDbTests`.
+`MountFindingsDbTests`, all of `MountFindingsMoveDbTests`, and one each of `PhotoSessionDbTests`, `CaptureSessionRetakeTests` and `PearlSendDbTests`. The slot moved in Layout and the size of a
+DICOM file are new functions; their tests fail with the fix taken out. `ImageTransferDbTests` had pinned a finding at the old, wrong place of an image that is turned, flipped and cropped; corrected.
+
+Targeted gate (full build with analyzers, 11 suites): 4,670 tests, 4,634 passed, 36 skipped, none failed.
 
 ## Fixed in the API, not in the program
 
