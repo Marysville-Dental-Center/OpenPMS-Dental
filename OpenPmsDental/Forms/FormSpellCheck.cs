@@ -9,9 +9,12 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDental.UI;
 using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormSpellCheck:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<DictCustom> _listDictCustoms;
 
 		public FormSpellCheck() {
@@ -129,8 +132,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormSpellCheck_FormClosing(object sender,FormClosingEventArgs e) {
-			if(Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,checkBox1.Checked)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,checkBox1.Checked)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				e.Cancel=true;
+				return;
 			}
 		}
 

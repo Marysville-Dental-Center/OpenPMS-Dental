@@ -8,10 +8,13 @@ using MySqlConnector;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormBillingOptions : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		//private FormQuery FormQuery2;
 		private List<Dunning> _listDunnings;
 		public List<long> ListClinicNumsSelected=new List<long>();
@@ -170,7 +173,7 @@ namespace OpenPmsDental{
 				checkShowNegative.Checked=!PrefC.GetBool(PrefName.BillingExcludeNegative);
 				checkExcludeInsPending.Checked=PrefC.GetBool(PrefName.BillingExcludeInsPending);
 				checkExcludeIfProcs.Checked=PrefC.GetBool(PrefName.BillingExcludeIfUnsentProcs);
-				textExcludeLessThan.Text=PrefC.GetString(PrefName.BillingExcludeLessThan);
+				textExcludeLessThan.Text=PrefC.GetDoubleText(PrefName.BillingExcludeLessThan);
 				checkIgnoreInPerson.Checked=PrefC.GetBool(PrefName.BillingIgnoreInPerson);
 				checkBoxBillShowTransSinceZero.Checked=PrefC.GetBool(PrefName.BillingShowTransSinceBalZero);
 				if(!isTextNoteExcluded) {
@@ -317,22 +320,26 @@ namespace OpenPmsDental{
 			List<long> listClinicNums = comboClinic.ListClinicNumsSelected;
 			if(listClinicNums.Count != 1 || listClinicNums[0]<=0)//Clinics not enabled (count 0) or multiple selected(>1) or 'Unassigned' selected.
 			{
-				if(Prefs.UpdateBool(PrefName.BillingIncludeChanged,checkIncludeChanged.Checked)
-					|Prefs.UpdateString(PrefName.BillingSelectBillingTypes,selectedBillingTypes)
-					|Prefs.UpdateString(PrefName.BillingAgeOfAccount,ageOfAccount)
-					|Prefs.UpdateInt(PrefName.BillingDaysExcludeInsPending,textDaysInsPendingExclude.Value)
-					|Prefs.UpdateBool(PrefName.BillingExcludeBadAddresses,checkBadAddress.Checked)
-					|Prefs.UpdateBool(PrefName.BillingExcludeInactive,checkExcludeInactive.Checked)
-					|Prefs.UpdateBool(PrefName.BillingExcludeNegative,!checkShowNegative.Checked)
-					|Prefs.UpdateBool(PrefName.BillingExcludeInsPending,checkExcludeInsPending.Checked)
-					|Prefs.UpdateBool(PrefName.BillingExcludeIfUnsentProcs,checkExcludeIfProcs.Checked)
-					|Prefs.UpdateString(PrefName.BillingExcludeLessThan,textExcludeLessThan.Text)
-					|Prefs.UpdateBool(PrefName.BillingIgnoreInPerson,checkIgnoreInPerson.Checked)
-					|Prefs.UpdateString(PrefName.BillingDefaultsNote,textNote.Text)
-					|Prefs.UpdateString(PrefName.BillingSelectInsFilingCodes,selectedInsFilingCodes)
-					|Prefs.UpdateBool(PrefName.BillingDefaultServiceDateView,checkServiceDateView.Checked))//Practice-wide only (M2-SDV).
-				{
-					DataValid.SetInvalid(InvalidType.Prefs);
+				if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+					if(Prefs.UpdateBool(PrefName.BillingIncludeChanged,checkIncludeChanged.Checked)
+						|Prefs.UpdateString(PrefName.BillingSelectBillingTypes,selectedBillingTypes)
+						|Prefs.UpdateString(PrefName.BillingAgeOfAccount,ageOfAccount)
+						|Prefs.UpdateInt(PrefName.BillingDaysExcludeInsPending,textDaysInsPendingExclude.Value)
+						|Prefs.UpdateBool(PrefName.BillingExcludeBadAddresses,checkBadAddress.Checked)
+						|Prefs.UpdateBool(PrefName.BillingExcludeInactive,checkExcludeInactive.Checked)
+						|Prefs.UpdateBool(PrefName.BillingExcludeNegative,!checkShowNegative.Checked)
+						|Prefs.UpdateBool(PrefName.BillingExcludeInsPending,checkExcludeInsPending.Checked)
+						|Prefs.UpdateBool(PrefName.BillingExcludeIfUnsentProcs,checkExcludeIfProcs.Checked)
+						|Prefs.UpdateString(PrefName.BillingExcludeLessThan,textExcludeLessThan.Text)
+						|Prefs.UpdateBool(PrefName.BillingIgnoreInPerson,checkIgnoreInPerson.Checked)
+						|Prefs.UpdateString(PrefName.BillingDefaultsNote,textNote.Text)
+						|Prefs.UpdateString(PrefName.BillingSelectInsFilingCodes,selectedInsFilingCodes)
+						|Prefs.UpdateBool(PrefName.BillingDefaultServiceDateView,checkServiceDateView.Checked))//Practice-wide only (M2-SDV).
+					{
+						DataValid.SetInvalid(InvalidType.Prefs);
+					}
+				})) {
+					return;
 				}
 				MsgBox.Show(this,"Settings saved.");
 				return;

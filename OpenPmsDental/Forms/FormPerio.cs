@@ -892,7 +892,10 @@ namespace OpenPmsDental{
 				}
 				val--;
 			}
-			Prefs.UpdateLong(prefName,val);
+			if(!PrefsL.TrySave(() => Prefs.UpdateLong(prefName,val))) {//MA-ROUTE-PREFS
+				Cursor=Cursors.Default;
+				return;
+			}
 			//pref.ValueString=currentValue.ToString();
 			//Prefs.Update(pref);
 			_isLocalDefsChanged=true;
@@ -935,7 +938,9 @@ namespace OpenPmsDental{
 			Cursor=Cursors.WaitCursor;
 			int? redAttGingOld=PerioMeasures.GetRedAttGing();
 			int? redAttGing=PerioMeasures.GetRedAttGingNext(redAttGingOld,isUp:e.Y<8);
-			if(PerioMeasures.SetRedAttGing(redAttGing)) {
+			bool isAttGingChanged=false;
+			PrefsL.TrySave(() => isAttGingChanged=PerioMeasures.SetRedAttGing(redAttGing));//MA-ROUTE-PREFS
+			if(isAttGingChanged && PerioMeasures.GetRedAttGing()==redAttGing) {
 				OdOptions.LogChange(EnumPermType.Setup,"Perio Chart: auto Att Ging red if at or below",PerioMeasures.PrefNameRedAttGing,
 					PerioMeasures.GetRedAttGingValue(redAttGingOld),PerioMeasures.GetRedAttGingValue(redAttGing));
 				_isLocalDefsChanged=true;

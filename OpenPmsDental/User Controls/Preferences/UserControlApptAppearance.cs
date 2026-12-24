@@ -97,7 +97,7 @@ namespace OpenPmsDental {
 			comboWeekViewStartDay.Items.Add(Lan.g(this,"Sunday"));
 			comboWeekViewStartDay.Items.Add(Lan.g(this,"Monday"));
 			comboWeekViewStartDay.SetSelected(PrefC.GetInt(PrefName.ApptWeekViewStartDay));
-			textApptFontSize.Text=PrefC.GetString(PrefName.ApptFontSize);
+			textApptFontSize.Text=PrefC.GetDoubleText(PrefName.ApptFontSize);
 			textApptProvbarWidth.Text=PrefC.GetString(PrefName.ApptProvbarWidth);
 			comboTimeArrived.Items.AddDefNone();
 			comboTimeArrived.SelectedIndex=0;

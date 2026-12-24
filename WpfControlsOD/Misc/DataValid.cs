@@ -13,6 +13,10 @@ namespace OpenPmsDental{
 
 		///<summary>Triggers an event that causes a signal to be sent to all other computers telling them what kind of locally stored data needs to be updated.  Either supply a set of flags for the types, or supply a date if the appointment screen needs to be refreshed.  Yes, this does immediately refresh the local data, too.  The AllLocal override does all types except appointment date for the local computer only, such as when starting up. If you only want to refresh local data, use the RefreshCache() method of your s class. This works on MT.</summary>
 		public static void SetInvalid(params InvalidType[] arrayITypes) {
+			if(OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.IsCollecting) {//MA-ROUTE-PREFS: nothing is saved yet
+				OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.AfterSaved(() => SetInvalid(arrayITypes));
+				return;
+			}
 			ValidEventArgs e=new ValidEventArgs(DateTime.MinValue,arrayITypes,false,0);
 			EventInvalid?.Invoke(null,e);
 			//FormOpenDental.S_DataValid_BecomeInvalid();

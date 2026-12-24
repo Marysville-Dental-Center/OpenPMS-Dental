@@ -9,9 +9,12 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FrmEmailMasterTemplate:FrmODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		public FrmEmailMasterTemplate() {
 			InitializeComponent();
@@ -31,8 +34,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateString(PrefName.EmailMasterTemplate,textMaster.Text)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateString(PrefName.EmailMasterTemplate,textMaster.Text)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			IsDialogOK=true;
 		}

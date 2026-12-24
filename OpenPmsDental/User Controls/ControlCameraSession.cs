@@ -729,13 +729,19 @@ namespace OpenPmsDental {
 					listErrors.Add(error);
 				}
 			}
+			bool isCategorySaved=false;
 			if(formCameraSettings.CategoryDefNum!=categoryDefNumOld) {
 				try {
-					Prefs.UpdateLong(PrefName.VideoImageCategoryDefault,formCameraSettings.CategoryDefNum);
+					if(!PrefsL.TrySave(() => Prefs.UpdateLong(PrefName.VideoImageCategoryDefault,formCameraSettings.CategoryDefNum))) {
+						throw new ApplicationException(Lan.g(this,"The camera photo category was not changed."));
+					}
 					DataValid.SetInvalid(InvalidType.Prefs);
-					string categoryName=formCameraSettings.CategoryDefNum==0 ? "not set"
-						: Defs.GetName(DefCat.ImageCats,formCameraSettings.CategoryDefNum);
-					listChanges.Add("Camera photo category: "+categoryName);
+					isCategorySaved=true;
+					if(!PrefsL.IsOn()) {//else the OpenPMS API writes its line
+						string categoryName=formCameraSettings.CategoryDefNum==0 ? "not set"
+							: Defs.GetName(DefCat.ImageCats,formCameraSettings.CategoryDefNum);
+						listChanges.Add("Camera photo category: "+categoryName);
+					}
 					if(_mount==null && formCameraSettings.CategoryDefNum>0) {
 						_categoryDefNum=formCameraSettings.CategoryDefNum;//this quick-photo session saves there from now on
 					}
@@ -758,7 +764,7 @@ namespace OpenPmsDental {
 				ShowAlert(Lan.g(this,"Some settings could not be saved")+": "+string.Join(" ",listErrors));
 				return;
 			}
-			ShowInfo(listChanges.Count>0 ? Lan.g(this,"Camera settings saved.") : "");
+			ShowInfo(listChanges.Count>0 || isCategorySaved ? Lan.g(this,"Camera settings saved.") : "");
 		}
 
 		///<summary>Design 8.7: the camera's picture settings on the session's camera, live; Save keeps them in capture.ini [Camera.Settings], which

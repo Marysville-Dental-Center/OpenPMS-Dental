@@ -10,9 +10,12 @@ using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormEmailAddresses:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		public bool IsSelectionMode;
 		public long EmailAddressNum;
 		///<summary>If true, a signal for invalid Email cache will be sent out upon closing.</summary>
@@ -116,8 +119,12 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"User email address cannot be set as the default.");
 				return;
 			}
-			if(Prefs.UpdateLong(PrefName.EmailDefaultAddressNum,selectedAddress.EmailAddressNum)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateLong(PrefName.EmailDefaultAddressNum,selectedAddress.EmailAddressNum)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			FillGrid();
 		}
@@ -132,8 +139,12 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"User email address cannot be set as WebMail Notify.");
 				return;
 			}
-			if(Prefs.UpdateLong(PrefName.EmailNotifyAddressNum,selectedAddress.EmailAddressNum)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateLong(PrefName.EmailNotifyAddressNum,selectedAddress.EmailAddressNum)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			FillGrid();
 		}
@@ -168,10 +179,14 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Inbox check interval must be between 1 and 60 inclusive.");
 					return;
 				}
-				if(Prefs.UpdateInt(PrefName.EmailInboxCheckInterval,inboxCheckIntervalMinuteCount)
-					| Prefs.UpdateBool(PrefName.EmailDisclaimerIsOn,checkEmailDisclaimer.Checked)) 
-				{
-					DataValid.SetInvalid(InvalidType.Prefs);
+				if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+					if(Prefs.UpdateInt(PrefName.EmailInboxCheckInterval,inboxCheckIntervalMinuteCount)
+						| Prefs.UpdateBool(PrefName.EmailDisclaimerIsOn,checkEmailDisclaimer.Checked)) 
+					{
+						DataValid.SetInvalid(InvalidType.Prefs);
+					}
+				})) {
+					return;
 				}
 			}
 			DialogResult=DialogResult.OK;

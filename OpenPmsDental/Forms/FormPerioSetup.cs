@@ -5,9 +5,12 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormPerioSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		public FormPerioSetup() {
 			InitializeComponent();
@@ -120,7 +123,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			DataValid.SetInvalid(InvalidType.Prefs);
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Perio Setup: Recession term "+(checkUseRecessionTerm.Checked ? "on" : "off"));
+			if(!PrefsL.IsOn()) {//the OpenPMS API writes the line
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Perio Setup: Recession term "+(checkUseRecessionTerm.Checked ? "on" : "off"));
+			}
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -131,21 +136,24 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,PerioAutoSave.TextInvalid);
 				return;
 			}
-			PerioAutoSave.SaveSeconds(autoSaveSeconds);//signals the other computers
-			SaveUseRecessionTerm();
-			if(textF1.Text=="" && textF32.Text=="" && textL1.Text=="" && textL32.Text=="") {
-				if(Prefs.UpdateString(PrefName.PerioDefaultProbeDepths,"")) {
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				PerioAutoSave.SaveSeconds(autoSaveSeconds);//signals the other computers
+				SaveUseRecessionTerm();
+				if(textF1.Text=="" && textF32.Text=="" && textL1.Text=="" && textL32.Text=="") {
+					if(Prefs.UpdateString(PrefName.PerioDefaultProbeDepths,"")) {
+						DataValid.SetInvalid(InvalidType.Prefs);
+					}
+					return;
+				}
+				string formattedPerioMesureRow=textF1.Text.Replace(",","");
+				formattedPerioMesureRow+=textL1.Text.Replace(",","");
+				formattedPerioMesureRow+=textL32.Text.Replace(",","");
+				formattedPerioMesureRow+=textF32.Text.Replace(",","");
+				if(Prefs.UpdateString(PrefName.PerioDefaultProbeDepths,formattedPerioMesureRow)) {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-				DialogResult=DialogResult.OK;
+			})) {
 				return;
-			}
-			string formattedPerioMesureRow=textF1.Text.Replace(",","");
-			formattedPerioMesureRow+=textL1.Text.Replace(",","");
-			formattedPerioMesureRow+=textL32.Text.Replace(",","");
-			formattedPerioMesureRow+=textF32.Text.Replace(",","");
-			if(Prefs.UpdateString(PrefName.PerioDefaultProbeDepths,formattedPerioMesureRow)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			DialogResult=DialogResult.OK;
 		}

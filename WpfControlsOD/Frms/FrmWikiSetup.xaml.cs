@@ -16,10 +16,13 @@ using System.Windows.Shapes;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmWikiSetup:FrmODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>The master page as loaded, to tell whether Save changed it.</summary>
 		private string _masterPageOld="";
 		///<summary>The read-only copy settings need the Setup permission: the copy holds every wiki page and goes wherever the folder points.</summary>
@@ -161,15 +164,19 @@ namespace OpenPmsDental {
 				}
 			}
 			bool isReadOnlyChanged=false;
-			if(_canEditReadOnlyCopy) {
-				//Settings of the program's own (FORKSET-2): ForkSettings.Save writes the security-log entry and the preference signal.
-				isReadOnlyChanged=WikiStaticExport.SaveSettings(exportPath,checkReadOnlyAuto.Checked==true);
-			}
-			//Prefs
-			if(Prefs.UpdateBool(PrefName.WikiDetectLinks,(bool)checkDetectLinks.Checked)
-				| Prefs.UpdateBool(PrefName.WikiCreatePageFromLink,(bool)checkCreatePageFromLinks.Checked))
-			{
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(_canEditReadOnlyCopy) {
+					//Settings of the program's own (FORKSET-2): ForkSettings.Save writes the security-log entry and the preference signal.
+					isReadOnlyChanged=WikiStaticExport.SaveSettings(exportPath,checkReadOnlyAuto.Checked==true);
+				}
+				//Prefs
+				if(Prefs.UpdateBool(PrefName.WikiDetectLinks,(bool)checkDetectLinks.Checked)
+					| Prefs.UpdateBool(PrefName.WikiCreatePageFromLink,(bool)checkCreatePageFromLinks.Checked))
+				{
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			//Master Page
 			WikiPage wikiPage=WikiPages.WikiPageMaster;

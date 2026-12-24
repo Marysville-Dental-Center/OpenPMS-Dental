@@ -9,10 +9,13 @@ using CodeBase;
 using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormPath : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>If this is set to true before opening this form, then the program cannot find the AtoZ path and needs user input.</summary>
 		public bool IsStartingUp;
 		private string _errorMsg="";
@@ -425,13 +428,18 @@ namespace OpenPmsDental{
 				}
 			}
 			isChanged=false;
-			isChanged|=Prefs.UpdateInt(PrefName.AtoZfolderUsed,(int)_dataStorageType);
-			isChanged|=Prefs.UpdateString(PrefName.DocPath,textDocPath.Text);
-			isChanged|=Prefs.UpdateString(PrefName.ExportPath,textExportPath.Text);
-			isChanged|=Prefs.UpdateString(PrefName.LetterMergePath,textLetterMergePath.Text);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				isChanged|=Prefs.UpdateInt(PrefName.AtoZfolderUsed,(int)_dataStorageType);
+				isChanged|=Prefs.UpdateString(PrefName.DocPath,textDocPath.Text);
+				isChanged|=Prefs.UpdateString(PrefName.ExportPath,textExportPath.Text);
+				isChanged|=Prefs.UpdateString(PrefName.LetterMergePath,textLetterMergePath.Text);
+			})) {
+				return;
+			}
 			if(isChanged) { 
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
+			bool isOwnPathChanged=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath!=textLocalPath.Text || ReplicationServers.GetAtoZpath()!=textServerPath.Text;
 			if(OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath!=textLocalPath.Text) {//if local path changed
 				OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath=textLocalPath.Text;
 				//ComputerPref compPref=ComputerPrefs.GetForLocalComputer();
@@ -444,7 +452,9 @@ namespace OpenPmsDental{
 				ReplicationServers.Update(replicationServer);
 				DataValid.SetInvalid(InvalidType.ReplicationServers);
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Data Path");
+			if(!PrefsL.IsOn() || radioSftp.Checked || isOwnPathChanged) {//the OpenPMS API's line names the preferences
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Data Path");
+			}
 			DialogResult=DialogResult.OK;
 		}
 

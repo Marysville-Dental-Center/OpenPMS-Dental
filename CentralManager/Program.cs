@@ -22,6 +22,8 @@ namespace CentralManager {
 			System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
 			Application.EnableVisualStyles();
 			Application.SetCompatibleTextRenderingDefault(false);
+			//MA-ROUTE-PREFS: it writes the preferences of its own database and of the practices', each over a connection of its own, never through an OpenPMS API.
+			OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.IsOtherProgram=true;
 			Application.Run(new FormCentralManager());
 		}
 	}

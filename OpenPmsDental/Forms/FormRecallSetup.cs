@@ -14,10 +14,13 @@ using System.Xml;
 using System.Text.RegularExpressions;
 using System.IO;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormRecallSetup : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<RecallType> listRecallTypesCache;
 		private string _languageSelected;
 
@@ -313,7 +316,7 @@ namespace OpenPmsDental{
 		
 		///<summary>Updates the preference value directly if practice's language is selected. If an alternate language is selected, a translation in LanguagePat is either updated if it exists or created if it doesn't yet exist. Updates cache</summary>
 		private void UpsertPrefTranslation(PrefName prefName,string message) {
-			if(!SetupSaveL.TrySave(() => LanguagePats.UpsertPrefTranslation(prefName,_languageSelected,message))) {
+			if(!SetupSaveL.TrySave(() => LanguagePats.UpsertPrefTranslation(prefName,_languageSelected,message))) {//in the practice's language, a preference
 				return;
 			}
 			Signalods.SetInvalid(InvalidType.Languages);
@@ -385,60 +388,64 @@ namespace OpenPmsDental{
 				}
 			}
 			//End of Validation
-			if(Prefs.UpdateString(PrefName.RecallPostcardsPerSheet,textPostcardsPerSheet.Text)) {
-				if(textPostcardsPerSheet.Text=="1") {
-					MsgBox.Show(this,"If using 1 postcard per sheet, you must adjust the position, and also the preview will not work");
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateString(PrefName.RecallPostcardsPerSheet,textPostcardsPerSheet.Text)) {
+					if(textPostcardsPerSheet.Text=="1") {
+						MsgBox.Show(this,"If using 1 postcard per sheet, you must adjust the position, and also the preview will not work");
+					}
 				}
+				Prefs.UpdateBool(PrefName.RecallCardsShowReturnAdd,checkReturnAdd.Checked);
+				Prefs.UpdateBool(PrefName.RecallGroupByFamily,checkGroupFamilies.Checked);
+				if(string.IsNullOrEmpty(textDaysPast.Text)) {
+					Prefs.UpdateLong(PrefName.RecallDaysPast,-1);
+				}
+				else {
+					Prefs.UpdateLong(PrefName.RecallDaysPast,textDaysPast.Value);
+				}
+				if(string.IsNullOrEmpty(textDaysFuture.Text)) {
+					Prefs.UpdateLong(PrefName.RecallDaysFuture,-1);
+				}
+				else {
+					Prefs.UpdateLong(PrefName.RecallDaysFuture,textDaysFuture.Value);
+				}
+				Prefs.UpdateBool(PrefName.RecallExcludeIfAnyFutureAppt,radioExcludeFutureYes.Checked);
+				Prefs.UpdateDouble(PrefName.RecallAdjustRight,PIn.Double(textRight.Text));
+				Prefs.UpdateDouble(PrefName.RecallAdjustDown,PIn.Double(textDown.Text));
+				//combo boxes These have already been checked for -1
+				Prefs.UpdateLong(PrefName.RecallStatusEmailed,comboStatusEmailedRecall.GetSelected<Def>().DefNum);
+				Prefs.UpdateLong(PrefName.RecallStatusMailed,comboStatusMailedRecall.GetSelected<Def>().DefNum);
+				Prefs.UpdateLong(PrefName.RecallStatusTexted,comboStatusTextedRecall.GetSelected<Def>().DefNum);
+				Prefs.UpdateLong(PrefName.RecallStatusEmailedTexted,comboStatusEmailTextRecall.GetSelected<Def>().DefNum);
+				string recalltypes = string.Join(",",listTypes.SelectedIndices.OfType<int>().Select(x => listRecallTypesCache[x].RecallTypeNum));
+				Prefs.UpdateString(PrefName.RecallTypesShowingInList,recalltypes);
+				if(string.IsNullOrEmpty(textDaysFirstReminder.Text)) {
+					Prefs.UpdateLong(PrefName.RecallShowIfDaysFirstReminder,-1);
+				}
+				else {
+					Prefs.UpdateLong(PrefName.RecallShowIfDaysFirstReminder,textDaysFirstReminder.Value);
+				}
+				if(string.IsNullOrEmpty(textDaysSecondReminder.Text)) {
+					Prefs.UpdateLong(PrefName.RecallShowIfDaysSecondReminder,-1);
+				}
+				else {
+					Prefs.UpdateLong(PrefName.RecallShowIfDaysSecondReminder,textDaysSecondReminder.Value);
+				}
+				if(string.IsNullOrEmpty(textMaxReminders.Text)) {//""= infinite, 0=disabled;
+					Prefs.UpdateLong(PrefName.RecallMaxNumberReminders,-1);
+				}
+				else {
+					Prefs.UpdateLong(PrefName.RecallMaxNumberReminders,textMaxReminders.Value);
+				}
+				if(string.IsNullOrEmpty(textMaxAutoReminders.Text)) {//""= infinite, 0=disabled;
+					Prefs.UpdateLong(PrefName.RecallMaxNumberAutoReminders,-1);
+				}
+				else {
+					Prefs.UpdateLong(PrefName.RecallMaxNumberAutoReminders,textMaxAutoReminders.Value);
+				}
+				Prefs.UpdateBool(PrefName.RecallUseEmailIfHasEmailAddress,radioUseEmailTrue.Checked);
+			})) {
+				return;
 			}
-			Prefs.UpdateBool(PrefName.RecallCardsShowReturnAdd,checkReturnAdd.Checked);
-			Prefs.UpdateBool(PrefName.RecallGroupByFamily,checkGroupFamilies.Checked);
-			if(string.IsNullOrEmpty(textDaysPast.Text)) {
-				Prefs.UpdateLong(PrefName.RecallDaysPast,-1);
-			}
-			else {
-				Prefs.UpdateLong(PrefName.RecallDaysPast,textDaysPast.Value);
-			}
-			if(string.IsNullOrEmpty(textDaysFuture.Text)) {
-				Prefs.UpdateLong(PrefName.RecallDaysFuture,-1);
-			}
-			else {
-				Prefs.UpdateLong(PrefName.RecallDaysFuture,textDaysFuture.Value);
-			}
-			Prefs.UpdateBool(PrefName.RecallExcludeIfAnyFutureAppt,radioExcludeFutureYes.Checked);
-			Prefs.UpdateDouble(PrefName.RecallAdjustRight,PIn.Double(textRight.Text));
-			Prefs.UpdateDouble(PrefName.RecallAdjustDown,PIn.Double(textDown.Text));
-			//combo boxes These have already been checked for -1
-			Prefs.UpdateLong(PrefName.RecallStatusEmailed,comboStatusEmailedRecall.GetSelected<Def>().DefNum);
-			Prefs.UpdateLong(PrefName.RecallStatusMailed,comboStatusMailedRecall.GetSelected<Def>().DefNum);
-			Prefs.UpdateLong(PrefName.RecallStatusTexted,comboStatusTextedRecall.GetSelected<Def>().DefNum);
-			Prefs.UpdateLong(PrefName.RecallStatusEmailedTexted,comboStatusEmailTextRecall.GetSelected<Def>().DefNum);
-			string recalltypes = string.Join(",",listTypes.SelectedIndices.OfType<int>().Select(x => listRecallTypesCache[x].RecallTypeNum));
-			Prefs.UpdateString(PrefName.RecallTypesShowingInList,recalltypes);
-			if(string.IsNullOrEmpty(textDaysFirstReminder.Text)) {
-				Prefs.UpdateLong(PrefName.RecallShowIfDaysFirstReminder,-1);
-			}
-			else {
-				Prefs.UpdateLong(PrefName.RecallShowIfDaysFirstReminder,textDaysFirstReminder.Value);
-			}
-			if(string.IsNullOrEmpty(textDaysSecondReminder.Text)) {
-				Prefs.UpdateLong(PrefName.RecallShowIfDaysSecondReminder,-1);
-			}
-			else {
-				Prefs.UpdateLong(PrefName.RecallShowIfDaysSecondReminder,textDaysSecondReminder.Value);
-			}
-			if(string.IsNullOrEmpty(textMaxReminders.Text)) {//""= infinite, 0=disabled;
-				Prefs.UpdateLong(PrefName.RecallMaxNumberReminders,-1);
-			}
-			else {
-				Prefs.UpdateLong(PrefName.RecallMaxNumberReminders,textMaxReminders.Value);
-			}
-			if(string.IsNullOrEmpty(textMaxAutoReminders.Text)) {//""= infinite, 0=disabled;
-				Prefs.UpdateLong(PrefName.RecallMaxNumberAutoReminders,-1);
-			}
-			else {
-				Prefs.UpdateLong(PrefName.RecallMaxNumberAutoReminders,textMaxAutoReminders.Value);
-			}
-			Prefs.UpdateBool(PrefName.RecallUseEmailIfHasEmailAddress,radioUseEmailTrue.Checked);
 			//If we want to take the time to check every Update and see if something changed 
 			//then we could move this to a FormClosing event later.
 			DataValid.SetInvalid(InvalidType.Prefs);

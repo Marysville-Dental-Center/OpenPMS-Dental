@@ -50,7 +50,9 @@ namespace OpenPmsDental {
 				}
 			}
 			//For now, only one user group can be defined as the default security group for students/instructors.
-			Prefs.UpdateLong(PrefName.SecurityGroupForStudents,frmUserGroupPicker.UserGroupSelected.UserGroupNum);
+			if(!PrefsL.TrySave(() => Prefs.UpdateLong(PrefName.SecurityGroupForStudents,frmUserGroupPicker.UserGroupSelected.UserGroupNum))) {//MA-ROUTE-PREFS
+				return;
+			}
 			textStudents.Text=frmUserGroupPicker.UserGroupSelected.Description;
 			DataValid.SetInvalid(InvalidType.Prefs);
 		}
@@ -80,7 +82,9 @@ namespace OpenPmsDental {
 				}
 			}
 			//For now, only one user group can be defined as the default security group for students/instructors.
-			Prefs.UpdateLong(PrefName.SecurityGroupForInstructors,frmUserGroupPicker.UserGroupSelected.UserGroupNum);
+			if(!PrefsL.TrySave(() => Prefs.UpdateLong(PrefName.SecurityGroupForInstructors,frmUserGroupPicker.UserGroupSelected.UserGroupNum))) {//MA-ROUTE-PREFS
+				return;
+			}
 			textInstructors.Text=frmUserGroupPicker.UserGroupSelected.Description;
 			DataValid.SetInvalid(InvalidType.Prefs);
 		}

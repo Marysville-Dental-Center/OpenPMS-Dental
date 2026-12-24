@@ -95,8 +95,12 @@ namespace OpenPmsDental{
 		}
 
 		private void checkProcCodeRequired_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateBool(PrefName.RxHasProc,checkProcCodeRequired.Checked)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateBool(PrefName.RxHasProc,checkProcCodeRequired.Checked)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				checkProcCodeRequired.Checked=PrefC.GetBool(PrefName.RxHasProc);
 			}
 		}
 

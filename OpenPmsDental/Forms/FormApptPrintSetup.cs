@@ -8,9 +8,12 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormApptPrintSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		public DateTime DateTimeApptPrintStart;
 		public DateTime DateTimeApptPrintStop;
 		public int ApptPrintFontSize;
@@ -118,23 +121,27 @@ namespace OpenPmsDental {
 		private void SaveChanges(bool suppressMessage) {
 			if(ValidEntries()) {
 				bool isChanged=false;
-				isChanged|=UpdateTime(PrefName.ApptPrintTimeStart,PIn.DateT(comboStart.GetSelected<string>()));
-				isChanged|=UpdateTime(PrefName.ApptPrintTimeStop,PIn.DateT(comboStop.GetSelected<string>()));
-				isChanged|=Prefs.UpdateString(PrefName.ApptPrintFontSize,textFontSize.Text);
-				isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColumnsPerPage,PIn.Int(textColumnsPerPage.Text));
-				IsLandscape=radioLandscape.Checked;
-				isChanged|=Prefs.UpdateBool(PrefName.ApptPrintIsLandscape,IsLandscape);
-				if(radioFullColor.Checked) {
-					isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.FullColor);
-					ApptPrintColorBehavior_=ApptPrintColorBehavior.FullColor;
-				}
-				else if(radioLessColor.Checked) {
-					isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.LessColor);
-					ApptPrintColorBehavior_=ApptPrintColorBehavior.LessColor;
-				}
-				else {
-					isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.Grayscale);
-					ApptPrintColorBehavior_=ApptPrintColorBehavior.Grayscale;
+				if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+					isChanged|=UpdateTime(PrefName.ApptPrintTimeStart,PIn.DateT(comboStart.GetSelected<string>()));
+					isChanged|=UpdateTime(PrefName.ApptPrintTimeStop,PIn.DateT(comboStop.GetSelected<string>()));
+					isChanged|=Prefs.UpdateString(PrefName.ApptPrintFontSize,textFontSize.Text);
+					isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColumnsPerPage,PIn.Int(textColumnsPerPage.Text));
+					IsLandscape=radioLandscape.Checked;
+					isChanged|=Prefs.UpdateBool(PrefName.ApptPrintIsLandscape,IsLandscape);
+					if(radioFullColor.Checked) {
+						isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.FullColor);
+						ApptPrintColorBehavior_=ApptPrintColorBehavior.FullColor;
+					}
+					else if(radioLessColor.Checked) {
+						isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.LessColor);
+						ApptPrintColorBehavior_=ApptPrintColorBehavior.LessColor;
+					}
+					else {
+						isChanged|=Prefs.UpdateInt(PrefName.ApptPrintColorBehavior,(int)ApptPrintColorBehavior.Grayscale);
+						ApptPrintColorBehavior_=ApptPrintColorBehavior.Grayscale;
+					}
+				})) {
+					return;
 				}
 				if(isChanged) {
 					DataValid.SetInvalid(InvalidType.Prefs);

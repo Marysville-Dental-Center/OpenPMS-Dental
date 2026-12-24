@@ -98,7 +98,7 @@ namespace OpenPmsDental {
 		private void ContrAppt_Resize(object sender,EventArgs e) {
 			//This handles dpi changes, and the property is designed to ignore if no change.
 			if(_hasInitializedOnStartup) {
-				contrApptPanel.SizeFont=float.Parse(PrefC.GetString(PrefName.ApptFontSize));
+				contrApptPanel.SizeFont=(float)PrefC.GetDouble(PrefName.ApptFontSize);
 			}
 			//LayoutPanels();
 			//if(groupSearch.Visible){
@@ -2992,7 +2992,7 @@ namespace OpenPmsDental {
 			Color colorBlockText=listDefs[4].ItemColor;
 			Color colorTimeLine=PrefC.GetColor(PrefName.AppointmentTimeLineColor);
 			contrApptPanel.SetColors(colorOpen,colorClosed,colorHoliday,colorBlockText,colorTimeLine);
-			contrApptPanel.SizeFont=float.Parse(PrefC.GetString(PrefName.ApptFontSize));
+			contrApptPanel.SizeFont=(float)PrefC.GetDouble(PrefName.ApptFontSize);
 			contrApptPanel.WidthProvOnAppt=float.Parse(PrefC.GetString(PrefName.ApptProvbarWidth));
 			SetWeeklyView(contrApptPanel.IsWeeklyView,skipModuleSelection:true);//in case they changed the pref for start day of week
 			RefreshModuleDataPatient(patNum);

@@ -1,0 +1,86 @@
+// MA-ROUTE-PREFS (docs/port-notes/MA-ROUTE-PREFS.md): a window that saves preferences: its Save is one request to the OpenPMS API once the area is on, with a question when
+// another computer changed the same settings, and a refusal shown with the window left open. While the area is off, the save runs as it is written.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
+
+namespace OpenPmsDental {
+	public static class PrefsL {
+		///<summary>Tests only: takes the text of a refusal instead of the message box.</summary>
+		public static Action<string>? ActionShowOverride { get; set; }
+
+		///<summary>Tests only: answers a question instead of the message box.</summary>
+		public static Func<string,bool>? FuncAskOverride { get; set; }
+
+		///<summary>Whether the OpenPMS API saves the settings: it then writes the lines of the security log.</summary>
+		public static bool IsOn() {
+			return PreferenceSave.IsOn();
+		}
+
+		///<summary>Runs a window's save. prefsShown: a field of the window, made with it. False when it was refused, which was shown: the window stays open and nothing is saved.
+		///</summary>
+		public static bool TrySave(PrefsShown prefsShown,Action actionSave) {
+			return TrySave(prefsShown,prefsShown,() => {
+				actionSave();
+				return true;
+			});
+		}
+
+		///<summary>For a click that saves by itself, compared with what this computer has now.</summary>
+		public static bool TrySave(Action actionSave) {
+			return TrySave(null,new object(),() => {
+				actionSave();
+				return true;
+			});
+		}
+
+		///<summary>funcSave returns false when it saved nothing (a page refused, the user answered No). saved: the window, or what is kept as long as it.</summary>
+		public static bool TrySave(PrefsShown? prefsShown,object saved,Func<bool> funcSave) {
+			if(!IsOn()) {
+				return funcSave();
+			}
+			try {
+				return PreferenceSave.Run(prefsShown,saved,funcSave,AskIsMine);
+			}
+			catch(ApiException ex) {
+				ShowRefusal(ex);
+				return false;
+			}
+		}
+
+		///<summary>For a window that saves as it closes. True when it may close: the save is done, or the user closes without it.</summary>
+		public static bool TrySaveClosing(PrefsShown prefsShown,Action actionSave) {
+			return TrySave(prefsShown,actionSave) || Ask(Lans.g("PrefsL","The settings of this window were not saved. Close it without saving them?"));
+		}
+
+		private static bool AskIsMine(List<string> listWords) {
+			return Ask(PrefEdits.GetConflictQuestion(listWords));
+		}
+
+		private static bool Ask(string question) {
+			if(FuncAskOverride!=null) {
+				return FuncAskOverride(question);
+			}
+			return MsgBox.Show(MsgBoxButtons.YesNo,question);
+		}
+
+		public static void ShowRefusal(ApiException apiException) {
+			string text=SetupListsL.GetText(apiException);
+			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
+				text+="\r\n"+Lans.g("PrefsL","It is not known whether the settings were saved. Save again to be sure.");//the same request, which does nothing twice
+			}
+			else if(apiException.Status==0) {
+				text+="\r\n"+Lans.g("PrefsL","Nothing was saved. The program goes on with the settings as they are.");
+			}
+			if(ActionShowOverride!=null) {
+				ActionShowOverride(text);
+				return;
+			}
+			MsgBox.Show(text);
+		}
+	}
+}

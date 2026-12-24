@@ -5,10 +5,13 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormFinanceCharges : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		//private ArrayList ALPosIndices;
 		private List<Def> _listDefsBillingType;
 		///<summary>Filtered list of providers based on the current clinic--used to populate the Combo Box Providers.</summary>
@@ -56,8 +59,8 @@ namespace OpenPmsDental{
 			textDate.Text=DateTime.Today.ToShortDateString();		
 			textAPR.MaxVal=100;
 			textAPR.MinVal=0;
-			textAPR.Text=PrefC.GetString(PrefName.FinanceChargeAPR);
-			textBillingCharge.Text=PrefC.GetString(PrefName.BillingChargeAmount);
+			textAPR.Text=PrefC.GetDoubleText(PrefName.FinanceChargeAPR);
+			textBillingCharge.Text=PrefC.GetDoubleText(PrefName.BillingChargeAmount);
 			for(int i=0;i<_listDefsBillingType.Count;i++) {
 				listBillType.Items.Add(_listDefsBillingType[i].ItemName);
 				listBillType.SetSelected(i);
@@ -75,8 +78,8 @@ namespace OpenPmsDental{
 				textDateLastRun.Text=GetDateTimeForDisplay(PrefC.GetDate(PrefName.BillingChargeLastRun));
 				textDateUndo.Text=GetDateTimeForDisplay(PrefC.GetDate(PrefName.BillingChargeLastRun));
 			}
-			textAtLeast.Text=PrefC.GetString(PrefName.FinanceChargeAtLeast);
-			textOver.Text=PrefC.GetString(PrefName.FinanceChargeOnlyIfOver);
+			textAtLeast.Text=PrefC.GetDoubleText(PrefName.FinanceChargeAtLeast);
+			textOver.Text=PrefC.GetDoubleText(PrefName.FinanceChargeOnlyIfOver);
 			checkExcludeInsPending.Checked=PrefC.GetBool(PrefName.BillingExcludeInsPending);
 			if(checkExcludeInsPending.Checked) {
 				textDaysInsPendingExclude.Value=PrefC.GetInt(PrefName.BillingDaysExcludeInsPending);
@@ -333,23 +336,27 @@ namespace OpenPmsDental{
 				return;
 			}
 			FinanceChargeAudit.LogRun(GetFinanceChargeRun(date,isCancelled:false));
-			if(radioFinanceCharge.Checked) {
-				if(Prefs.UpdateString(PrefName.FinanceChargeAPR,textAPR.Text) 
-					| Prefs.UpdateString(PrefName.FinanceChargeLastRun,POut.Date(date,false))
-					| Prefs.UpdateString(PrefName.FinanceChargeAtLeast,textAtLeast.Text)
-					| Prefs.UpdateString(PrefName.FinanceChargeOnlyIfOver,textOver.Text)
-					| Prefs.UpdateString(PrefName.BillingChargeOrFinanceIsDefault,"Finance"))
-				{
-					DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request; ...ChargeLastRun is runFinanceCharges'
+				if(radioFinanceCharge.Checked) {
+					if(Prefs.UpdateString(PrefName.FinanceChargeAPR,textAPR.Text) 
+						| Prefs.UpdateString(PrefName.FinanceChargeLastRun,POut.Date(date,false))
+						| Prefs.UpdateString(PrefName.FinanceChargeAtLeast,textAtLeast.Text)
+						| Prefs.UpdateString(PrefName.FinanceChargeOnlyIfOver,textOver.Text)
+						| Prefs.UpdateString(PrefName.BillingChargeOrFinanceIsDefault,"Finance"))
+					{
+						DataValid.SetInvalid(InvalidType.Prefs);
+					}
 				}
-			}
-			else if(radioBillingCharge.Checked) {
-				if(Prefs.UpdateString(PrefName.BillingChargeAmount,textBillingCharge.Text)
-					| Prefs.UpdateString(PrefName.BillingChargeLastRun,POut.Date(date,false))
-					| Prefs.UpdateString(PrefName.BillingChargeOrFinanceIsDefault,"Billing"))
-				{//The two boxes about pending insurance count for this run only: their preferences are the statements' defaults (Billing Options).
-					DataValid.SetInvalid(InvalidType.Prefs);
+				else if(radioBillingCharge.Checked) {
+					if(Prefs.UpdateString(PrefName.BillingChargeAmount,textBillingCharge.Text)
+						| Prefs.UpdateString(PrefName.BillingChargeLastRun,POut.Date(date,false))
+						| Prefs.UpdateString(PrefName.BillingChargeOrFinanceIsDefault,"Billing"))
+					{//The two boxes about pending insurance count for this run only: their preferences are the statements' defaults (Billing Options).
+						DataValid.SetInvalid(InvalidType.Prefs);
+					}
 				}
+			})) {
+				DataValid.SetInvalid(InvalidType.Prefs);//the day of the run is written all the same, by the program
 			}
 			MessageBox.Show(Lan.g(this,chargeType+" charges added")+": "+_chargesAdded);
 			if(!RunAgingEnterprise()) {

@@ -301,7 +301,7 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			Prefs.UpdateInt(PrefName.ItransImportFields,(int)itransImportFields);
+			PrefsL.TrySave(() => Prefs.UpdateInt(PrefName.ItransImportFields,(int)itransImportFields));//MA-ROUTE-PREFS: refused, the import goes on
 			DataValid.SetInvalid(InvalidType.Prefs);
 			string errorMsg=ItransNCpl.TryCarrierUpdate(false,itransImportFields);
 			if(!string.IsNullOrEmpty(errorMsg)) {

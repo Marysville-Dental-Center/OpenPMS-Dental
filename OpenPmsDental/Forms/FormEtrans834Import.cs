@@ -5,9 +5,12 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans834Import:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		private ODThread _thread=null;
 		private delegate void Update834Delegate();
@@ -180,9 +183,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Invalid import path.");
 				return;
 			}
-			if(Prefs.UpdateString(PrefName.Ins834ImportPath,textImportPath.Text)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: refused, the import goes on
+				if(Prefs.UpdateString(PrefName.Ins834ImportPath,textImportPath.Text)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			if(_x12object==null) {
 				MsgBox.Show(this,"No files to import.");
 				return;

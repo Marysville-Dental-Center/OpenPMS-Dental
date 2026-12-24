@@ -144,9 +144,11 @@ namespace OpenPmsDental {
 			MessageBox.Show(Lan.g("FormEncounterTool","Number of encounters inserted:")+" "+insertedEncs.ToString());
 			if(PrefC.GetString(PrefName.CQMDefaultEncounterCodeValue)=="none") {
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Do you want to set this code as the default encounter code?")) {
-					Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeValue,codeValue);
-					Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeSystem,EncCodeSystem);
-					DataValid.SetInvalid(InvalidType.Prefs);
+					PrefsL.TrySave(() => {//MA-ROUTE-PREFS: one request
+						Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeValue,codeValue);
+						Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeSystem,EncCodeSystem);
+						DataValid.SetInvalid(InvalidType.Prefs);
+					});
 				}
 			}
 			DialogResult=DialogResult.OK;

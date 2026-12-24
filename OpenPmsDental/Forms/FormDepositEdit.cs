@@ -849,7 +849,7 @@ namespace OpenPmsDental{
 			else{
 				textBankAccountInfo.Text=Clinics.GetClinic(comboClinic.ClinicNumSelected).BankNumber;
 			}
-			_isChanged |= Prefs.UpdateString(PrefName.DateDepositsStarted,POut.Date(PIn.Date(textDateStart.Text),false));
+			PrefsL.TrySave(() => _isChanged |= Prefs.UpdateString(PrefName.DateDepositsStarted,POut.Date(PIn.Date(textDateStart.Text),false)));//MA-ROUTE-PREFS
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {

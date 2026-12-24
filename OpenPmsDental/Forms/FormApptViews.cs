@@ -6,12 +6,15 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	/// <summary>
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormApptViews : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _changed;
 		private List<ApptView> _listApptViews;
 
@@ -223,8 +226,13 @@ namespace OpenPmsDental{
 			if(radioTen.Checked) {
 				newIncrement=10;
 			}
-			if(Prefs.UpdateInt(PrefName.AppointmentTimeIncrement,newIncrement)){
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateInt(PrefName.AppointmentTimeIncrement,newIncrement)){
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				e.Cancel=true;
+				return;
 			}
 			if(_changed){
 				AppointmentL.SetInvalid(InvalidType.Views);

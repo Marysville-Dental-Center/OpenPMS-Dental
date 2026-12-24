@@ -6,9 +6,12 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormScheduledProcesses:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		//INSCHECK-TIME (docs/specs/consistency-fixes.md, section 3): the OpenPMS API's insurance check runs at the Ins Verify Batch rows' times; the
 		//line over the grid, the rows' last run and the boxes the API does not do come from InsuranceCheckSchedule.GetView.
 		private List<ScheduledProcess> _listScheduledProcesses=new List<ScheduledProcess>();
@@ -185,11 +188,16 @@ namespace OpenPmsDental {
 				return;
 			}
 			bool isChanged=false;
-			isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCheckAnnualMax, checkCheckAnnualMax.Checked);
-			isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCheckDeductible, checkCheckDeductable.Checked);
-			isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCreateAdjustments, checkCreateAdjustments.Checked);
-			isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyChangeInsHist, checkChangeInsHist.Checked);
-			isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyChangeEffectiveDates, checkChangeEffectiveDates.Checked);
+			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCheckAnnualMax, checkCheckAnnualMax.Checked);
+				isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCheckDeductible, checkCheckDeductable.Checked);
+				isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCreateAdjustments, checkCreateAdjustments.Checked);
+				isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyChangeInsHist, checkChangeInsHist.Checked);
+				isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyChangeEffectiveDates, checkChangeEffectiveDates.Checked);
+			})) {
+				e.Cancel=true;
+				return;
+			}
 			if(isChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}

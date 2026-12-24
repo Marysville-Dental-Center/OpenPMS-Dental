@@ -6,12 +6,15 @@ using System.Collections.Generic;
 using OpenPmsDental.UI;
 using System.Globalization;
 using System.Threading.Tasks;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	/// <summary>
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormClearinghouses:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _listHasChanged;
 		private List<Clearinghouse> _listClearinghousesHq;
 		///<summary>CH-AUTO: the line under the report computer's settings; null until first shown.</summary>
@@ -383,13 +386,17 @@ namespace OpenPmsDental{
 				return;
 			}
 			bool isInvalid=false;
-			if(PrefC.GetLong(PrefName.ClearinghouseDefaultEligibility)==0
-				&& Prefs.UpdateLong(PrefName.ClearinghouseDefaultEligibility,ch.ClearinghouseNum)) 
-			{
-				isInvalid=true;
-			}
-			if(Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,ch.ClearinghouseNum)) {
-				isInvalid=true;
+			if(!PrefsL.TrySave(() => {
+				if(PrefC.GetLong(PrefName.ClearinghouseDefaultEligibility)==0
+					&& Prefs.UpdateLong(PrefName.ClearinghouseDefaultEligibility,ch.ClearinghouseNum)) 
+				{
+					isInvalid=true;
+				}
+				if(Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,ch.ClearinghouseNum)) {
+					isInvalid=true;
+				}
+			})) {
+				return;
 			}
 			if(isInvalid) {
 				DataValid.SetInvalid(InvalidType.Prefs);
@@ -408,13 +415,17 @@ namespace OpenPmsDental{
 				return;
 			}
 			bool isInvalid=false;
-			if(PrefC.GetLong(PrefName.ClearinghouseDefaultEligibility)==0
-				&& Prefs.UpdateLong(PrefName.ClearinghouseDefaultEligibility,clearinghouse.ClearinghouseNum)) 
-			{
-				isInvalid=true;
-			}
-			if(Prefs.UpdateLong(PrefName.ClearinghouseDefaultMed,clearinghouse.ClearinghouseNum)) {
-				isInvalid=true;
+			if(!PrefsL.TrySave(() => {
+				if(PrefC.GetLong(PrefName.ClearinghouseDefaultEligibility)==0
+					&& Prefs.UpdateLong(PrefName.ClearinghouseDefaultEligibility,clearinghouse.ClearinghouseNum)) 
+				{
+					isInvalid=true;
+				}
+				if(Prefs.UpdateLong(PrefName.ClearinghouseDefaultMed,clearinghouse.ClearinghouseNum)) {
+					isInvalid=true;
+				}
+			})) {
+				return;
 			}
 			if(isInvalid) {
 				DataValid.SetInvalid(InvalidType.Prefs);
@@ -428,8 +439,12 @@ namespace OpenPmsDental{
 					return;
 			}
 			Clearinghouse clearinghouse=((Clearinghouse[])gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag)[0];//CLAIMS-MOVE: the row's own (rows may be left out)
-			if(Prefs.UpdateLong(PrefName.ClearinghouseDefaultEligibility,clearinghouse.ClearinghouseNum)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateLong(PrefName.ClearinghouseDefaultEligibility,clearinghouse.ClearinghouseNum)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			FillGrid();
 		}
@@ -487,28 +502,32 @@ namespace OpenPmsDental{
 			}
 			bool doRestartToShowChanges=false;
 			bool doInvalidateCache=false;
-			if(Prefs.UpdateString(PrefName.ClaimReportComputerName,textReportComputerName.Text)) {
-				doRestartToShowChanges=true;
-				//No point in invalidating prefs since this only affects a workstation on startup.
-			}
-			if(Prefs.UpdateInt(PrefName.ClaimReportReceiveInterval,reportCheckIntervalMinuteCount)) {
-				doInvalidateCache=true;
-			}
-			if(radioTime.Checked) {
-				if(Prefs.UpdateDateT(PrefName.ClaimReportReceiveTime,PIn.DateT(textReportCheckTime.Text))) {
-					doInvalidateCache=true;
-				}
-			}
-			else if(textReportCheckTime.Text=="" && Prefs.UpdateDateT(PrefName.ClaimReportReceiveTime,DateTime.MinValue)) {
-				doInvalidateCache=true;
-			}
-			if(Prefs.UpdateBool(PrefName.ClaimReportReceivedByService,checkReceiveReportsService.Checked)) {
-				if(checkReceiveReportsService.Checked) {
-					doInvalidateCache=true;
-				}
-				else {
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateString(PrefName.ClaimReportComputerName,textReportComputerName.Text)) {
 					doRestartToShowChanges=true;
+					//No point in invalidating prefs since this only affects a workstation on startup.
 				}
+				if(Prefs.UpdateInt(PrefName.ClaimReportReceiveInterval,reportCheckIntervalMinuteCount)) {
+					doInvalidateCache=true;
+				}
+				if(radioTime.Checked) {
+					if(Prefs.UpdateDateT(PrefName.ClaimReportReceiveTime,PIn.DateT(textReportCheckTime.Text))) {
+						doInvalidateCache=true;
+					}
+				}
+				else if(textReportCheckTime.Text=="" && Prefs.UpdateDateT(PrefName.ClaimReportReceiveTime,DateTime.MinValue)) {
+					doInvalidateCache=true;
+				}
+				if(Prefs.UpdateBool(PrefName.ClaimReportReceivedByService,checkReceiveReportsService.Checked)) {
+					if(checkReceiveReportsService.Checked) {
+						doInvalidateCache=true;
+					}
+					else {
+						doRestartToShowChanges=true;
+					}
+				}
+			})) {
+				return;
 			}
 			if(doRestartToShowChanges) {
 				MsgBox.Show(this,"You will need to restart the program for changes to take effect.");

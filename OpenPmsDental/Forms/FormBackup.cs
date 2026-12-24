@@ -12,9 +12,12 @@ using DataConnectionBase;
 using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormBackup : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		//private bool usesInternalImages;
 		private double _amtCopied = 0; // used for reporting amount copied for backup and restore of ODI in recursive calls
 		///<summary></summary>
@@ -95,13 +98,19 @@ namespace OpenPmsDental {
 
 		private bool SaveTabPrefs() {
 			bool hasChanged=false;
-			hasChanged |= Prefs.UpdateBool(PrefName.BackupExcludeImageFolder,checkExcludeImages.Checked);
-			hasChanged |= Prefs.UpdateBool(PrefName.ArchiveDoBackupFirst,checkArchiveDoBackupFirst.Checked);
-			hasChanged |= Prefs.UpdateString(PrefName.BackupFromPath,textBackupFromPath.Text);
-			hasChanged |= Prefs.UpdateString(PrefName.BackupToPath,textBackupToPath.Text);
-			hasChanged |= Prefs.UpdateString(PrefName.BackupRestoreFromPath,textBackupRestoreFromPath.Text);
-			hasChanged |= Prefs.UpdateString(PrefName.BackupRestoreToPath,textBackupRestoreToPath.Text);
-			hasChanged |= Prefs.UpdateString(PrefName.BackupRestoreAtoZToPath,textBackupRestoreAtoZToPath.Text);
+			//MA-ROUTE-PREFS: one request. Refused, a backup still runs with the folders shown; those of the archive (Archive...) stay with the program.
+			bool isSaved=PrefsL.TrySave(_prefsShown,() => {
+				hasChanged |= Prefs.UpdateBool(PrefName.BackupExcludeImageFolder,checkExcludeImages.Checked);
+				hasChanged |= Prefs.UpdateBool(PrefName.ArchiveDoBackupFirst,checkArchiveDoBackupFirst.Checked);
+				hasChanged |= Prefs.UpdateString(PrefName.BackupFromPath,textBackupFromPath.Text);
+				hasChanged |= Prefs.UpdateString(PrefName.BackupToPath,textBackupToPath.Text);
+				hasChanged |= Prefs.UpdateString(PrefName.BackupRestoreFromPath,textBackupRestoreFromPath.Text);
+				hasChanged |= Prefs.UpdateString(PrefName.BackupRestoreToPath,textBackupRestoreToPath.Text);
+				hasChanged |= Prefs.UpdateString(PrefName.BackupRestoreAtoZToPath,textBackupRestoreAtoZToPath.Text);
+			});
+			if(!isSaved) {
+				hasChanged=false;
+			}
 			hasChanged |= Prefs.UpdateString(PrefName.ArchiveServerName,textArchiveServerName.Text);
 			hasChanged |= Prefs.UpdateString(PrefName.ArchiveUserName,textArchiveUser.Text);
 			string encryptedPassword;

@@ -4,9 +4,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormDefaultCCProcs:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		/// <summary>A comma-separated list of procedure codes.</summary>
 		private string _defaultCCProcs;
 		/// <summary>A list of procedure codes from _defaultCCProcs.</summary>
@@ -66,8 +69,12 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			_defaultCCProcs=string.Join(",",_listStrCCProcs);
-			if(Prefs.UpdateString(PrefName.DefaultCCProcs,_defaultCCProcs)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateString(PrefName.DefaultCCProcs,_defaultCCProcs)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

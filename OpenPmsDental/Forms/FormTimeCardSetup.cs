@@ -10,10 +10,13 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.TimeClock;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormTimeCardSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _hasChanged;
 
 		///<summary>Locally cached list of pay periods.</summary>
@@ -181,20 +184,32 @@ namespace OpenPmsDental{
 		}
 
 		private void checkUseDecimal_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateBool(PrefName.TimeCardsUseDecimalInsteadOfColon,checkUseDecimal.Checked)) {
-				_hasChanged=true;
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateBool(PrefName.TimeCardsUseDecimalInsteadOfColon,checkUseDecimal.Checked)) {
+					_hasChanged=true;
+				}
+			})) {
+				checkUseDecimal.Checked=PrefC.GetBool(PrefName.TimeCardsUseDecimalInsteadOfColon);
 			}
 		}
 
 		private void checkAdjOverBreaks_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateBool(PrefName.TimeCardsMakesAdjustmentsForOverBreaks,checkAdjOverBreaks.Checked)) {
-				_hasChanged=true;
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateBool(PrefName.TimeCardsMakesAdjustmentsForOverBreaks,checkAdjOverBreaks.Checked)) {
+					_hasChanged=true;
+				}
+			})) {
+				checkAdjOverBreaks.Checked=PrefC.GetBool(PrefName.TimeCardsMakesAdjustmentsForOverBreaks);
 			}
 		}
 
 		private void checkShowSeconds_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateBool(PrefName.TimeCardShowSeconds,checkShowSeconds.Checked)) {
-				_hasChanged=true;
+			if(!PrefsL.TrySave(() => {
+				if(Prefs.UpdateBool(PrefName.TimeCardShowSeconds,checkShowSeconds.Checked)) {
+					_hasChanged=true;
+				}
+			})) {
+				checkShowSeconds.Checked=PrefC.GetBool(PrefName.TimeCardShowSeconds);
 			}
 		}
 
@@ -274,15 +289,20 @@ namespace OpenPmsDental{
 				MessageBox.Show(errors);
 				e.Cancel=true;
 			}
-			if(textADPCompanyCode.Text!="" && !Regex.IsMatch(textADPCompanyCode.Text,"^[a-zA-Z0-9]{2,3}$")) {
+			bool isAdpCodeValid=textADPCompanyCode.Text=="" || Regex.IsMatch(textADPCompanyCode.Text,"^[a-zA-Z0-9]{2,3}$");
+			if(!isAdpCodeValid) {
 				MsgBox.Show(this,"ADP Company Code must be two or three alpha-numeric characters.\r\nFix or clear before continuing.");
 				e.Cancel=true;
 			}
-			else if(Prefs.UpdateString(PrefName.ADPCompanyCode,textADPCompanyCode.Text)) {
-				_hasChanged=true;
-			}
-			if(Prefs.UpdateString(PrefName.ADPRunIID,textADPRunIID.Text)) {
-				_hasChanged=true;
+			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(isAdpCodeValid && Prefs.UpdateString(PrefName.ADPCompanyCode,textADPCompanyCode.Text)) {
+					_hasChanged=true;
+				}
+				if(Prefs.UpdateString(PrefName.ADPRunIID,textADPRunIID.Text)) {
+					_hasChanged=true;
+				}
+			})) {
+				e.Cancel=true;
 			}
 			if(_hasChanged) {
 				if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: the API told the other computers of the periods and rules; the options are still written here

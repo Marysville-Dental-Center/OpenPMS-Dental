@@ -5,12 +5,15 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Text;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	/// <summary>
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormSecurityLock:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary></summary>
 		public FormSecurityLock()
 		{
@@ -95,14 +98,20 @@ namespace OpenPmsDental{
 			string textDaysOld=PrefC.GetInt(PrefName.SecurityLockDays).ToString();
 			bool includesAdminOld=PrefC.GetBool(PrefName.SecurityLockIncludesAdmin);
 			bool payPlansExcludedOld=PayPlanGlobalLock.IsOn();
-			if(Prefs.UpdateString(PrefName.SecurityLockDate,POut.Date(date,false))
-				| Prefs.UpdateInt(PrefName.SecurityLockDays,days)
-				| Prefs.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkAdmin.Checked)
-				| PayPlanGlobalLock.Save(checkPayPlansExcluded.Checked)  )
-			{
-				DataValid.SetInvalid(InvalidType.Prefs);
-				string log=CreateSecurityLog(textDateOld,textDaysOld,days,includesAdminOld,payPlansExcludedOld);
-				SecurityLogs.MakeLogEntry(EnumPermType.SecurityGlobal,0,log.ToString());
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateString(PrefName.SecurityLockDate,POut.Date(date,false))
+					| Prefs.UpdateInt(PrefName.SecurityLockDays,days)
+					| Prefs.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkAdmin.Checked)
+					| PayPlanGlobalLock.Save(checkPayPlansExcluded.Checked)  )
+				{
+					DataValid.SetInvalid(InvalidType.Prefs);
+					if(!PrefsL.IsOn()) {//the OpenPMS API writes the line
+						string log=CreateSecurityLog(textDateOld,textDaysOld,days,includesAdminOld,payPlansExcludedOld);
+						SecurityLogs.MakeLogEntry(EnumPermType.SecurityGlobal,0,log.ToString());
+					}
+				}
+			})) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

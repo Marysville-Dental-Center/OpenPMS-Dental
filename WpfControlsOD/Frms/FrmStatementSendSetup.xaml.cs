@@ -6,11 +6,14 @@ using System.Collections.Generic;
 using System.Windows.Input;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	///<summary>Whether statements are sent by e-mail and by text when billing creates them: Never, Ask or Always (StatementAutoSendMode). Texts
 	///need a texting provider, which this program does not have; the window says so.</summary>
 	public partial class FrmStatementSendSetup:FrmODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>The modes in the order of the combo boxes.</summary>
 		private static readonly List<StatementAutoSendMode> _listModes=new List<StatementAutoSendMode> {
 			StatementAutoSendMode.Never,StatementAutoSendMode.Ask,StatementAutoSendMode.Always };
@@ -47,16 +50,20 @@ namespace OpenPmsDental {
 			StatementAutoSendMode modeEmail=_listModes[Math.Max(0,comboEmail.SelectedIndex)];
 			StatementAutoSendMode modeSms=_listModes[Math.Max(0,comboSms.SelectedIndex)];
 			bool isChanged=false;
-			if(StatementAutoSend.SetModes(modeEmail,modeSms)) {
-				OdOptions.LogChange(EnumPermType.Setup,"Statement Send Setup: by e-mail",StatementAutoSend.PREF_EMAIL,
-					StatementAutoSend.GetDescription(modeEmailOld),StatementAutoSend.GetDescription(modeEmail));
-				OdOptions.LogChange(EnumPermType.Setup,"Statement Send Setup: by text",StatementAutoSend.PREF_SMS,
-					StatementAutoSend.GetDescription(modeSmsOld),StatementAutoSend.GetDescription(modeSms));
-				isChanged=true;
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(StatementAutoSend.SetModes(modeEmail,modeSms)) {
+					OdOptions.LogChange(EnumPermType.Setup,"Statement Send Setup: by e-mail",StatementAutoSend.PREF_EMAIL,
+						StatementAutoSend.GetDescription(modeEmailOld),StatementAutoSend.GetDescription(modeEmail));
+					OdOptions.LogChange(EnumPermType.Setup,"Statement Send Setup: by text",StatementAutoSend.PREF_SMS,
+						StatementAutoSend.GetDescription(modeSmsOld),StatementAutoSend.GetDescription(modeSms));
+					isChanged=true;
+				}
+				//The first save here: from now on Always means Always (until then a stored Always is used as Ask).
+				//A setting of the program's own (FORKSET-2): ForkSettings.Save writes its security-log entry and the preference signal.
+				StatementAutoSend.SetSetupSavedHere();
+			})) {
+				return;
 			}
-			//The first save here: from now on Always means Always (until then a stored Always is used as Ask).
-			//A setting of the program's own (FORKSET-2): ForkSettings.Save writes its security-log entry and the preference signal.
-			StatementAutoSend.SetSetupSavedHere();
 			if(isChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}

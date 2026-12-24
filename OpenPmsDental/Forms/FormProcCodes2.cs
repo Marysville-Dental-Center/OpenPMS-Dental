@@ -1143,8 +1143,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Set the Show Hidden checkbox to default to current status?")){
 				return;
 			}
-			if(Prefs.UpdateBool(PrefName.ProcCodeListShowHidden,checkShowHidden.Checked)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateBool(PrefName.ProcCodeListShowHidden,checkShowHidden.Checked)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			MsgBox.Show(this,"Done");
 		}

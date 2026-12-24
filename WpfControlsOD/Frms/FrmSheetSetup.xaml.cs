@@ -9,10 +9,13 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmSheetSetup:FrmODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		private bool _isChanged;
 
@@ -34,8 +37,12 @@ namespace OpenPmsDental {
 		}
 		
 		private void butSave_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateBool(PrefName.PatientFormsShowConsent,(bool)checkPatientFormsShowConsent.Checked)) {
-				_isChanged=true;
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateBool(PrefName.PatientFormsShowConsent,(bool)checkPatientFormsShowConsent.Checked)) {
+					_isChanged=true;
+				}
+			})) {
+				return;
 			}
 			if(_isChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);

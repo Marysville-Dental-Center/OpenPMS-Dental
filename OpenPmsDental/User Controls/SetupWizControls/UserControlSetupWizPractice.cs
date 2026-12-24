@@ -12,9 +12,12 @@ using OpenPmsDental.UI;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental.User_Controls.SetupWizard {
 	public partial class UserControlSetupWizPractice:SetupWizControl {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>Deep copy of the short providers cache.  Refilled every time FillControls() is invoked.</summary>
 		private List<Provider> _listProviders;
 
@@ -108,21 +111,25 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 				}
 			}
 			bool changed = false;
-			if(Prefs.UpdateString(PrefName.PracticeTitle,textPracticeTitle.Text)
-				| Prefs.UpdateString(PrefName.PracticeAddress,textAddress.Text)
-				| Prefs.UpdateString(PrefName.PracticeAddress2,textAddress2.Text)
-				| Prefs.UpdateString(PrefName.PracticeCity,textCity.Text)
-				| Prefs.UpdateString(PrefName.PracticeST,textST.Text)
-				| Prefs.UpdateString(PrefName.PracticeZip,textZip.Text)
-				| Prefs.UpdateString(PrefName.PracticePhone,phone)
-				| Prefs.UpdateString(PrefName.PracticeFax,fax))
-			{
-				changed=true;
-			}
-			if(listProvider.SelectedIndex!=-1) {
-				if(Prefs.UpdateLong(PrefName.PracticeDefaultProv,_listProviders[listProvider.SelectedIndex].ProvNum)) {
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateString(PrefName.PracticeTitle,textPracticeTitle.Text)
+					| Prefs.UpdateString(PrefName.PracticeAddress,textAddress.Text)
+					| Prefs.UpdateString(PrefName.PracticeAddress2,textAddress2.Text)
+					| Prefs.UpdateString(PrefName.PracticeCity,textCity.Text)
+					| Prefs.UpdateString(PrefName.PracticeST,textST.Text)
+					| Prefs.UpdateString(PrefName.PracticeZip,textZip.Text)
+					| Prefs.UpdateString(PrefName.PracticePhone,phone)
+					| Prefs.UpdateString(PrefName.PracticeFax,fax))
+				{
 					changed=true;
 				}
+				if(listProvider.SelectedIndex!=-1) {
+					if(Prefs.UpdateLong(PrefName.PracticeDefaultProv,_listProviders[listProvider.SelectedIndex].ProvNum)) {
+						changed=true;
+					}
+				}
+			})) {
+				return;
 			}
 			if(changed) {
 				DataValid.SetInvalid(InvalidType.Prefs);

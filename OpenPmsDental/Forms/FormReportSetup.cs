@@ -15,9 +15,12 @@ using System.Collections;
 using System.Diagnostics;
 using System.Threading;
 using System.Net;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormReportSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _hasChanged;
 		///<summary>Either the currently logged in user or the user of a group selected in the Security window.</summary>
 		private long _userGroupNum;
@@ -298,30 +301,37 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<string> listAllExcludeCodes=GetIncompleteProcsExcludeCodes();
-			_hasChanged |=Prefs.UpdateInt(PrefName.ReportsPPOwriteoffDefaultToProcDate,comboReportWriteoff.SelectedIndex);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportsShowPatNum,checkReportsShowPatNum.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportPandIschedProdSubtractsWO,checkReportProdWO.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportPandIhasClinicInfo,checkReportPIClinicInfo.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportPandIhasClinicBreakdown,checkReportPIClinic.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ProviderPayrollAllowToday,checkProviderPayrollAllowToday.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.NetProdDetailUseSnapshotToday,checkNetProdDetailUseSnapshotToday.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportsWrapColumns,checkReportPrintWrapColumns.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportsIncompleteProcsNoNotes,checkReportsIncompleteProcsNoNotes.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportsIncompleteProcsUnsigned,checkReportsIncompleteProcsUnsigned.Checked);
-			_hasChanged |=RpProcNote.SetAllNoNotesDefault(checkReportsIncompleteProcsAllNoNotes.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.TreatFinderProcsAllGeneral,checkBenefitAssumeGeneral.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportsShowHistory,checkReportsShowHistory.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.OutstandingInsReportDateFilterTab,checkOutstandingRpDateTab.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.ReportsDoShowHiddenTPPrepayments,checkReportDisplayUnearnedTP.Checked);
-			_hasChanged |=Prefs.UpdateBool(PrefName.UserQueryDefaultRaw,checkUserQueryDefaultRaw.Checked);
-			_hasChanged |=Prefs.UpdateString(PrefName.ReportsIncompleteProcsExcludeCodes,string.Join(",",listAllExcludeCodes));
-			if(UpdateReportingServer()) {
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				_hasChanged |=Prefs.UpdateInt(PrefName.ReportsPPOwriteoffDefaultToProcDate,comboReportWriteoff.SelectedIndex);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportsShowPatNum,checkReportsShowPatNum.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportPandIschedProdSubtractsWO,checkReportProdWO.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportPandIhasClinicInfo,checkReportPIClinicInfo.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportPandIhasClinicBreakdown,checkReportPIClinic.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ProviderPayrollAllowToday,checkProviderPayrollAllowToday.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.NetProdDetailUseSnapshotToday,checkNetProdDetailUseSnapshotToday.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportsWrapColumns,checkReportPrintWrapColumns.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportsIncompleteProcsNoNotes,checkReportsIncompleteProcsNoNotes.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportsIncompleteProcsUnsigned,checkReportsIncompleteProcsUnsigned.Checked);
+				_hasChanged |=RpProcNote.SetAllNoNotesDefault(checkReportsIncompleteProcsAllNoNotes.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.TreatFinderProcsAllGeneral,checkBenefitAssumeGeneral.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportsShowHistory,checkReportsShowHistory.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.OutstandingInsReportDateFilterTab,checkOutstandingRpDateTab.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.ReportsDoShowHiddenTPPrepayments,checkReportDisplayUnearnedTP.Checked);
+				_hasChanged |=Prefs.UpdateBool(PrefName.UserQueryDefaultRaw,checkUserQueryDefaultRaw.Checked);
+				_hasChanged |=Prefs.UpdateString(PrefName.ReportsIncompleteProcsExcludeCodes,string.Join(",",listAllExcludeCodes));
+			})) {
+				return;
+			}
+			bool isServerChanged=UpdateReportingServer();//how the program reaches a database stays with the program
+			if(isServerChanged) {
 				_hasChanged=true;
 				DataValid.SetInvalid(InvalidType.ConnectionStoreClear);
 			}
 			if(_hasChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Report settings have been changed.");
+				if(!PrefsL.IsOn() || isServerChanged) {//the OpenPMS API's line names the others
+					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Report settings have been changed.");
+				}
 			}
 			if(Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
 				if(GroupPermissions.Sync(userControlReportSetup.ListGroupPermissionsForReports,userControlReportSetup.ListGroupPermissionsOld)) {

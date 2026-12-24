@@ -12,10 +12,13 @@ using System.Drawing.Printing;
 using System.Globalization;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormRpProcNotBilledIns : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>The pictures of the window's old list by index (UI-9b-4, docs/port-notes/UI-9b.md, section 5), as icons. Nothing showed this list; kept at its indexes (never cut).</summary>
 		public static readonly EnumIcons[] ArrayIconsImageListCalendar=new EnumIcons[] { EnumIcons.ChevronDown,EnumIcons.ChevronUp };
 		private ReportComplex _myReport;
@@ -468,8 +471,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormRpProcNotBilledIns_FormClosing(object sender,FormClosingEventArgs e) {
-			if(Prefs.UpdateBool(PrefName.ClaimProcsNotBilledToInsAutoGroup,checkAutoGroupProcs.Checked)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateBool(PrefName.ClaimProcsNotBilledToInsAutoGroup,checkAutoGroupProcs.Checked)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				e.Cancel=true;
+				return;
 			}
 		}
 

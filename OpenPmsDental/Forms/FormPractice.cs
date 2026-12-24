@@ -7,10 +7,13 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Collections.Generic;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormPractice : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<Def> _listDefsBillingType;
 
 		///<summary></summary>
@@ -127,46 +130,50 @@ namespace OpenPmsDental{
 				return;
 			}
 			bool isChanged=false;
-			isChanged|=Prefs.UpdateBool(PrefName.PracticeIsMedicalOnly,checkIsMedicalOnly.Checked);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeTitle,textPracticeTitle.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeAddress,textAddress.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeAddress2,textAddress2.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeCity,textCity.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeST,textST.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeZip,textZip.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticePhone,phone);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeFax,fax);
-			isChanged|=Prefs.UpdateBool(PrefName.UseBillingAddressOnClaims,checkUseBillingAddressOnClaims.Checked);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeBillingAddress,textBillingAddress.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeBillingAddress2,textBillingAddress2.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeBillingCity,textBillingCity.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeBillingST,textBillingST.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeBillingZip,textBillingZip.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeBillingPhone,billingPhone);
-			isChanged|=Prefs.UpdateString(PrefName.PracticePayToAddress,textPayToAddress.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticePayToAddress2,textPayToAddress2.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticePayToCity,textPayToCity.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticePayToST,textPayToST.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticePayToZip,textPayToZip.Text);
-			isChanged|=Prefs.UpdateString(PrefName.PracticePayToPhone,payTophone);
-			isChanged|=Prefs.UpdateString(PrefName.PracticeBankNumber,textBankNumber.Text);
-			if(CultureInfo.CurrentCulture.Name.EndsWith("CH")) {//CH is for switzerland. eg de-CH
-				isChanged|=Prefs.UpdateString(PrefName.BankRouting,textBankRouting.Text);
-				isChanged|=Prefs.UpdateString(PrefName.BankAddress,textBankAddress.Text);
-			}
-			isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultProv,comboProv.GetSelectedProvNum());
-			if(listBillType.SelectedIndex!=-1){
-				isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultBillType,_listDefsBillingType[listBillType.SelectedIndex].DefNum);
-			}
-			isChanged|=Prefs.UpdateLong(PrefName.DefaultProcedurePlaceService,listPlaceService.SelectedIndex);
-			if(radioInsBillingProvDefault.Checked){//default=0
-				isChanged|=Prefs.UpdateLong(PrefName.InsBillingProv,0);
-			}
-			else if(radioInsBillingProvTreat.Checked){//treat=-1
-				isChanged|=Prefs.UpdateLong(PrefName.InsBillingProv,-1);
-			}
-			else{
-				isChanged|=Prefs.UpdateLong(PrefName.InsBillingProv,comboInsBillingProv.GetSelectedProvNum());
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				isChanged|=Prefs.UpdateBool(PrefName.PracticeIsMedicalOnly,checkIsMedicalOnly.Checked);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeTitle,textPracticeTitle.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeAddress,textAddress.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeAddress2,textAddress2.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeCity,textCity.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeST,textST.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeZip,textZip.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticePhone,phone);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeFax,fax);
+				isChanged|=Prefs.UpdateBool(PrefName.UseBillingAddressOnClaims,checkUseBillingAddressOnClaims.Checked);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeBillingAddress,textBillingAddress.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeBillingAddress2,textBillingAddress2.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeBillingCity,textBillingCity.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeBillingST,textBillingST.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeBillingZip,textBillingZip.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeBillingPhone,billingPhone);
+				isChanged|=Prefs.UpdateString(PrefName.PracticePayToAddress,textPayToAddress.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticePayToAddress2,textPayToAddress2.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticePayToCity,textPayToCity.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticePayToST,textPayToST.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticePayToZip,textPayToZip.Text);
+				isChanged|=Prefs.UpdateString(PrefName.PracticePayToPhone,payTophone);
+				isChanged|=Prefs.UpdateString(PrefName.PracticeBankNumber,textBankNumber.Text);
+				if(CultureInfo.CurrentCulture.Name.EndsWith("CH")) {//CH is for switzerland. eg de-CH
+					isChanged|=Prefs.UpdateString(PrefName.BankRouting,textBankRouting.Text);
+					isChanged|=Prefs.UpdateString(PrefName.BankAddress,textBankAddress.Text);
+				}
+				isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultProv,comboProv.GetSelectedProvNum());
+				if(listBillType.SelectedIndex!=-1){
+					isChanged|=Prefs.UpdateLong(PrefName.PracticeDefaultBillType,_listDefsBillingType[listBillType.SelectedIndex].DefNum);
+				}
+				isChanged|=Prefs.UpdateLong(PrefName.DefaultProcedurePlaceService,listPlaceService.SelectedIndex);
+				if(radioInsBillingProvDefault.Checked){//default=0
+					isChanged|=Prefs.UpdateLong(PrefName.InsBillingProv,0);
+				}
+				else if(radioInsBillingProvTreat.Checked){//treat=-1
+					isChanged|=Prefs.UpdateLong(PrefName.InsBillingProv,-1);
+				}
+				else{
+					isChanged|=Prefs.UpdateLong(PrefName.InsBillingProv,comboInsBillingProv.GetSelectedProvNum());
+				}
+			})) {
+				return;
 			}
 			if(isChanged){
 				DataValid.SetInvalid(InvalidType.Prefs);

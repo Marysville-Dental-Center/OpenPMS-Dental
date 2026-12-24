@@ -79,12 +79,14 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1 {
 						commands.Add("INSERT INTO preference VALUES ('"
 							+ MyAllocator1_ProviderPayment.Pref_AllocatorProvider1_Use + "','0')");
 					}
-					if(commands.Count != 0) {
+					if(commands.Count != 0 && !PrefsL.IsOn()) {//MA-ROUTE-PREFS: the OpenPMS API makes a missing row
 						Db.NonQOld(commands.ToArray());
 						Cache.Refresh(InvalidType.Prefs);
 					}
-					Prefs.UpdateRaw(MyAllocator1_ProviderPayment.Pref_AllocatorProvider1_ToolHasRun,"1");
-					Prefs.UpdateRaw(MyAllocator1_ProviderPayment.Pref_AllocatorProvider1_Use,"1");
+					PrefsL.TrySave(() => {
+						Prefs.UpdateRaw(MyAllocator1_ProviderPayment.Pref_AllocatorProvider1_ToolHasRun,"1");
+						Prefs.UpdateRaw(MyAllocator1_ProviderPayment.Pref_AllocatorProvider1_Use,"1");
+					});
 				}
 			}
 			RefreshForm();

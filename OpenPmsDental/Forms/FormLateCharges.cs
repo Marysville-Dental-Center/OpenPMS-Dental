@@ -8,10 +8,13 @@ using OpenPmsDentalBusiness;
 using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormLateCharges:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary></summary>
 		public FormLateCharges() {
 			InitializeComponent();
@@ -56,10 +59,10 @@ namespace OpenPmsDental {
 			textDateNewCharges.Text=DateTime.Today.ToShortDateString();
 			checkExcludeAccountNoTil.Checked=PrefC.GetBool(PrefName.LateChargeExcludeAccountNoTil);
 			checkExcludeExistingLateCharges.Checked=PrefC.GetBool(PrefName.LateChargeExcludeExistingLateCharges);
-			textExcludeLessThan.Text=PrefC.GetString(PrefName.LateChargeExcludeBalancesLessThan);
+			textExcludeLessThan.Text=PrefC.GetDoubleText(PrefName.LateChargeExcludeBalancesLessThan);
 			textChargePercent.Text=PrefC.GetString(PrefName.LateChargePercent);
-			textMinCharge.Text=PrefC.GetString(PrefName.LateChargeMin);
-			textMaxCharge.Text=PrefC.GetString(PrefName.LateChargeMax);
+			textMinCharge.Text=PrefC.GetDoubleText(PrefName.LateChargeMin);
+			textMaxCharge.Text=PrefC.GetDoubleText(PrefName.LateChargeMax);
 			textDateRangeEnd.Text=PrefC.GetString(PrefName.LateChargeDateRangeEnd);
 			textDateRangeStart.Text=PrefC.GetString(PrefName.LateChargeDateRangeStart);
 			if(dateLastRun.Year<1880) {//Has never been run.
@@ -166,18 +169,20 @@ namespace OpenPmsDental {
 				selectedBillingTypes=string.Join(",",listBillType.GetListSelected<Def>().Select(x => x.DefNum));
 			}
 			//Using Prefs.UpdateString instead of Prefs.UpdateDouble or Prefs.UpdateInt becuase we need to destenguish between a blank string and 0.
-			if(Prefs.UpdateString(PrefName.LateChargeDefaultBillingTypes,selectedBillingTypes)//comma delimited list of DefNums.
-				| Prefs.UpdateBool(PrefName.LateChargeExcludeAccountNoTil,checkExcludeAccountNoTil.Checked)
-				| Prefs.UpdateBool(PrefName.LateChargeExcludeExistingLateCharges,checkExcludeExistingLateCharges.Checked)
-				| Prefs.UpdateString(PrefName.LateChargeExcludeBalancesLessThan,textExcludeLessThan.Text)
-				| Prefs.UpdateString(PrefName.LateChargePercent,textChargePercent.Text)
-				| Prefs.UpdateString(PrefName.LateChargeMin,textMinCharge.Text)
-				| Prefs.UpdateString(PrefName.LateChargeMax,textMaxCharge.Text)
-				| Prefs.UpdateString(PrefName.LateChargeDateRangeEnd,textDateRangeEnd.Text)
-				| Prefs.UpdateString(PrefName.LateChargeDateRangeStart,textDateRangeStart.Text))
-			{
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateString(PrefName.LateChargeDefaultBillingTypes,selectedBillingTypes)//comma delimited list of DefNums.
+					| Prefs.UpdateBool(PrefName.LateChargeExcludeAccountNoTil,checkExcludeAccountNoTil.Checked)
+					| Prefs.UpdateBool(PrefName.LateChargeExcludeExistingLateCharges,checkExcludeExistingLateCharges.Checked)
+					| Prefs.UpdateString(PrefName.LateChargeExcludeBalancesLessThan,textExcludeLessThan.Text)
+					| Prefs.UpdateString(PrefName.LateChargePercent,textChargePercent.Text)
+					| Prefs.UpdateString(PrefName.LateChargeMin,textMinCharge.Text)
+					| Prefs.UpdateString(PrefName.LateChargeMax,textMaxCharge.Text)
+					| Prefs.UpdateString(PrefName.LateChargeDateRangeEnd,textDateRangeEnd.Text)
+					| Prefs.UpdateString(PrefName.LateChargeDateRangeStart,textDateRangeStart.Text))
+				{
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 		}
 
 		///<summary>Returns the Specific Provider if one is set, otherwise returns priProvNum.</summary>

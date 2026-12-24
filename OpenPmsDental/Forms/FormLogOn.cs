@@ -150,7 +150,9 @@ namespace OpenPmsDental {
 			textPassword.Text="";
 			if(!string.IsNullOrEmpty(domainSwitchResult.DomainObjectGuidDiscovered)) {
 				//Domain login was set up before Open Dental recorded the domain's ObjectGuid. Save it now, as program start does.
-				Prefs.UpdateString(PrefName.DomainObjectGuid,domainSwitchResult.DomainObjectGuidDiscovered);
+				if(!OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.KeepUntilSignIn(PrefName.DomainObjectGuid,domainSwitchResult.DomainObjectGuidDiscovered)) {
+					Prefs.UpdateString(PrefName.DomainObjectGuid,domainSwitchResult.DomainObjectGuidDiscovered);
+				}
 			}
 			if(!domainSwitchResult.IsSuccess) {
 				MessageBox.Show(this,domainSwitchResult.Message);

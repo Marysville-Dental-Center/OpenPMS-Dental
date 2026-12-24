@@ -7,9 +7,12 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormAllocationsSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _didChange;
 		private YN _yNPrePayAllowedForTpProcs;
 
@@ -156,38 +159,48 @@ namespace OpenPmsDental {
 			if(radioPayDont.Checked){
 				rigorousAccounting=RigorousAccounting.DontEnforce;
 			}
-			int prefRigorousAccounting=PrefC.GetInt(PrefName.RigorousAccounting);
-			if(Prefs.UpdateInt(PrefName.RigorousAccounting,(int)rigorousAccounting)) {
-				_didChange=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous accounting changed from "+
-					((RigorousAccounting)prefRigorousAccounting).GetDescription()+" to "
-					+rigorousAccounting.GetDescription()+".");
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				int prefRigorousAccounting=PrefC.GetInt(PrefName.RigorousAccounting);
+				if(Prefs.UpdateInt(PrefName.RigorousAccounting,(int)rigorousAccounting)) {
+					_didChange=true;
+					if(!PrefsL.IsOn()) {//the OpenPMS API writes the lines
+						SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous accounting changed from "+
+							((RigorousAccounting)prefRigorousAccounting).GetDescription()+" to "
+							+rigorousAccounting.GetDescription()+".");
+					}
+				}
+				RigorousAdjustments rigorousAdjustments=RigorousAdjustments.EnforceFully;
+				if(radioAdjustLink.Checked){
+					rigorousAdjustments=RigorousAdjustments.LinkOnly;
+				}
+				if(radioAdjustDont.Checked){
+					rigorousAdjustments=RigorousAdjustments.DontEnforce;
+				}
+				int prefRigorousAdjustments=PrefC.GetInt(PrefName.RigorousAdjustments);
+				if(Prefs.UpdateInt(PrefName.RigorousAdjustments,(int)rigorousAdjustments)) {
+					_didChange=true;
+					if(!PrefsL.IsOn()) {
+						SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous adjustments changed from "+
+							((RigorousAdjustments)prefRigorousAdjustments).GetDescription()+" to "
+							+rigorousAdjustments.GetDescription()+".");
+					}
+				}
+				_didChange|=Prefs.UpdateBool(PrefName.PaymentWindowDefaultHideSplits,checkHidePaysplits.Checked);
+				_didChange|=Prefs.UpdateBool(PrefName.ShowIncomeTransferManager,checkShowIncomeTransferManager.Checked);
+				_didChange|=Prefs.UpdateBool(PrefName.ClaimPayByTotalSplitsAuto,checkClaimPayByTotalSplitsAuto.Checked);
+				_didChange|=Prefs.UpdateYN(PrefName.PrePayAllowedForTpProcs,_yNPrePayAllowedForTpProcs);
+				_didChange|=Prefs.UpdateYN(PrefName.IncomeTransfersMadeUponClaimReceived,checkIncomeTransfersMadeUponClaimReceived.CheckState);
+				_didChange|=Prefs.UpdateLong(PrefName.TpUnearnedType,comboTpUnearnedType.GetSelectedDefNum());
+				_didChange|=Prefs.UpdateBool(PrefName.TpPrePayIsNonRefundable,checkIsRefundable.Checked);
+				_didChange|=Prefs.UpdateBool(PrefName.AdjustmentsOffsetEachOther,checkAdjustmentsOffset.Checked);
+			})) {
+				return;
 			}
-			RigorousAdjustments rigorousAdjustments=RigorousAdjustments.EnforceFully;
-			if(radioAdjustLink.Checked){
-				rigorousAdjustments=RigorousAdjustments.LinkOnly;
-			}
-			if(radioAdjustDont.Checked){
-				rigorousAdjustments=RigorousAdjustments.DontEnforce;
-			}
-			int prefRigorousAdjustments=PrefC.GetInt(PrefName.RigorousAdjustments);
-			if(Prefs.UpdateInt(PrefName.RigorousAdjustments,(int)rigorousAdjustments)) {
-				_didChange=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous adjustments changed from "+
-					((RigorousAdjustments)prefRigorousAdjustments).GetDescription()+" to "
-					+rigorousAdjustments.GetDescription()+".");
-			}
-			_didChange|=Prefs.UpdateBool(PrefName.PaymentWindowDefaultHideSplits,checkHidePaysplits.Checked);
-			_didChange|=Prefs.UpdateBool(PrefName.ShowIncomeTransferManager,checkShowIncomeTransferManager.Checked);
-			_didChange|=Prefs.UpdateBool(PrefName.ClaimPayByTotalSplitsAuto,checkClaimPayByTotalSplitsAuto.Checked);
-			_didChange|=Prefs.UpdateYN(PrefName.PrePayAllowedForTpProcs,_yNPrePayAllowedForTpProcs);
-			_didChange|=Prefs.UpdateYN(PrefName.IncomeTransfersMadeUponClaimReceived,checkIncomeTransfersMadeUponClaimReceived.CheckState);
-			_didChange|=Prefs.UpdateLong(PrefName.TpUnearnedType,comboTpUnearnedType.GetSelectedDefNum());
-			_didChange|=Prefs.UpdateBool(PrefName.TpPrePayIsNonRefundable,checkIsRefundable.Checked);
-			_didChange|=Prefs.UpdateBool(PrefName.AdjustmentsOffsetEachOther,checkAdjustmentsOffset.Checked);
 			if(_didChange){
 				DataValid.SetInvalid(InvalidType.Prefs);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Allocations Setup");
+				if(!PrefsL.IsOn()) {
+					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Allocations Setup");
+				}
 			}
 			DialogResult=DialogResult.OK;
 		}

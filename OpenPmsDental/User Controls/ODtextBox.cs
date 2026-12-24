@@ -550,7 +550,9 @@ namespace OpenPmsDental {
 					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will disable spell checking.  To re-enable, go to Setup | Spell Check and check the \"Spell Check Enabled\" box.")) {
 						break;
 					}
-					Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,false);
+					if(!PrefsL.TrySave(() => Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,false))) {//MA-ROUTE-PREFS
+						break;
+					}
 					DataValid.SetInvalid(InvalidType.Prefs);
 					ClearWavyLines();
 					break;

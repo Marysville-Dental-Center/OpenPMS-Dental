@@ -7,9 +7,12 @@ using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans834Preview:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		private ODThread _thread=null;
 		private X834 _x834;
@@ -242,12 +245,14 @@ namespace OpenPmsDental {
 			butSave.Enabled=false;
 			Cursor=Cursors.WaitCursor;
 			bool isChanged=false;
-			isChanged|=Prefs.UpdateBool(PrefName.Ins834DropExistingPatPlans,checkDropExistingIns.Checked);
-			isChanged|=Prefs.UpdateBool(PrefName.Ins834IsPatientCreate,checkIsPatientCreate.Checked);
-			isChanged|=Prefs.UpdateBool(PrefName.Ins834IsEmployerCreate,checkIsEmployerCreate.Checked);
-			if(isChanged) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request; refused, the import goes on with what the boxes show
+				isChanged|=Prefs.UpdateBool(PrefName.Ins834DropExistingPatPlans,checkDropExistingIns.Checked);
+				isChanged|=Prefs.UpdateBool(PrefName.Ins834IsPatientCreate,checkIsPatientCreate.Checked);
+				isChanged|=Prefs.UpdateBool(PrefName.Ins834IsEmployerCreate,checkIsEmployerCreate.Checked);
+				if(isChanged) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			Action<int, Patient> actionStatus=(idxRow,patient) => {
 				ShowStatus("Progress "+(idxRow).ToString().PadLeft(6)+"/"+gridInsPlans.ListGridRows.Count.ToString().PadLeft(6)
 					+"  Importing plans for patient "+patient.GetNameLF());

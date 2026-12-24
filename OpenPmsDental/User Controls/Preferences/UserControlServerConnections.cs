@@ -231,7 +231,8 @@ namespace OpenPmsDental {
 		public void WritePrefs() {
 			string[] arrayValues=GetReadOnlyServerValues();
 			Changed|=EditedPrefs.Save("ReadOnlyServer",string.Join("\n",arrayValues),
-				() => string.Join("\n",_arrayReadOnlyServerPrefs.Select(x => PrefC.GetString(x))),() => SaveReadOnlyServer(arrayValues),checkUseReadOnlyServer.Text);
+				() => string.Join("\n",_arrayReadOnlyServerPrefs.Select(x => PrefC.GetString(x))),() => SaveReadOnlyServer(arrayValues),checkUseReadOnlyServer.Text,
+				isProgramOwn:true);
 			int readDelayMs=textReplicationReadDelayMs.Value;
 			int signalLookbackMs=textReplicationSignalLookbackMs.Value;
 			EditedPrefs.Save(ReplicationDelay.PREF_READ_DELAY_MS,readDelayMs+","+signalLookbackMs,
@@ -264,6 +265,13 @@ namespace OpenPmsDental {
 
 		///<summary>B-SERVER (v25_2-server-replication-delay): stores the read and write delays and writes an Audit Trail entry when they change.</summary>
 		private bool SaveReplicationDelays(int readDelayMs,int signalLookbackMs) {
+			if(OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.IsCollecting) {
+				//MA-ROUTE-PREFS: the write delay is a setting of the program's own and goes with the request; the read delay stays with the program, which writes it afterwards.
+				ReplicationDelay.SaveSettings(ReplicationDelay.GetReadDelayMs(),signalLookbackMs);
+				OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.AfterSaved(() => SaveReplicationDelays(readDelayMs,signalLookbackMs));
+				Changed=true;
+				return true;
+			}
 			int readDelayMsOld=ReplicationDelay.GetReadDelayMs();
 			if(!ReplicationDelay.SaveSettings(readDelayMs,signalLookbackMs)) {
 				return false;

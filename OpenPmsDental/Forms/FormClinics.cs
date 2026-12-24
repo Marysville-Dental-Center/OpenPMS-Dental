@@ -6,12 +6,15 @@ using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness; 
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	/// <summary>
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormClinics:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		#region Private Variables
 		///<summary>Set to true to open the form in selection mode. This will cause the 'Show hidden' checkbox to be hidden.</summary>
@@ -433,8 +436,13 @@ namespace OpenPmsDental {
 			if(IsSelectionMode) {
 				return;
 			}
-			if(Prefs.UpdateBool(PrefName.ClinicListIsAlphabetical,checkOrderAlphabetical.Checked)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateBool(PrefName.ClinicListIsAlphabetical,checkOrderAlphabetical.Checked)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				e.Cancel=true;
+				return;
 			}
 			_clinicChanged|=Clinics.Sync(ListClinics,_listClinicsOld);//returns true if clinics were updated/inserted/deleted
 			_clinicChanged|=CorrectItemOrders();

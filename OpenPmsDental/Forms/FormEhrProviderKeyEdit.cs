@@ -34,7 +34,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
-			string error=EhrProvKeys.DeleteChecked(_keyCur,out bool isPrefChanged);
+			string error="";
+			bool isPrefChanged=false;
+			PrefsL.TrySave(() => error=EhrProvKeys.DeleteChecked(_keyCur,out isPrefChanged));//MA-ROUTE-PREFS: the preference it turns off
 			if(error!="") {
 				MessageBox.Show(error);
 				return;
@@ -66,7 +68,9 @@ namespace OpenPmsDental {
 			ehrProvKey.FName=textFName.Text;
 			ehrProvKey.YearValue=PIn.Int(textYear.Text);
 			ehrProvKey.ProvKey=textKey.Text;
-			string error=EhrProvKeys.SaveChecked(ehrProvKey,_keyCur,out bool isPrefChanged);
+			string error="";
+			bool isPrefChanged=false;
+			PrefsL.TrySave(() => error=EhrProvKeys.SaveChecked(ehrProvKey,_keyCur,out isPrefChanged));//MA-ROUTE-PREFS: the preference it turns on
 			if(error!="") {
 				MessageBox.Show(error);
 				return;

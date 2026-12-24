@@ -2,12 +2,15 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	/// <summary>
 	/// Interaction logic for FrmFamilyBalancerAutoSettingsEdit.xaml
 	/// </summary>
 	public partial class FrmFamilyBalancerSetup : FrmODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		public FrmFamilyBalancerSetup() {
 			InitializeComponent();
 			Load+=FrmFamilyBalancerAutoEdit_Load;
@@ -79,14 +82,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			bool changed=false;
-			changed|=Prefs.UpdateBool(PrefName.FamilyBalancerEnabled,checkEnabled.Checked==true);
-			changed|=Prefs.UpdateBool(PrefName.FamilyBalancerUseFIFO,radioFIFO.Checked);
-			changed|=Prefs.UpdateBool(PrefName.FamilyBalancerChangedSinceUseLastDayRun,radioLastRunDate.Checked);
-			changed|=Prefs.UpdateDateT(PrefName.FamilyBalancerTimeRun,dateTimeRun);
-			if(radioDaysBefore.Checked==true) {
-				changed|=Prefs.UpdateLong(PrefName.FamilyBalancerChangedSinceNumDays,textVIntDays.Value);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				changed|=Prefs.UpdateBool(PrefName.FamilyBalancerEnabled,checkEnabled.Checked==true);
+				changed|=Prefs.UpdateBool(PrefName.FamilyBalancerUseFIFO,radioFIFO.Checked);
+				changed|=Prefs.UpdateBool(PrefName.FamilyBalancerChangedSinceUseLastDayRun,radioLastRunDate.Checked);
+				changed|=Prefs.UpdateDateT(PrefName.FamilyBalancerTimeRun,dateTimeRun);
+				if(radioDaysBefore.Checked==true) {
+					changed|=Prefs.UpdateLong(PrefName.FamilyBalancerChangedSinceNumDays,textVIntDays.Value);
+				}
+				changed|=Prefs.UpdateBool(PrefName.FamilyBalancerDeleteAllTransfers,checkDeleteAll.Checked==true);
+			})) {
+				return;
 			}
-			changed|=Prefs.UpdateBool(PrefName.FamilyBalancerDeleteAllTransfers,checkDeleteAll.Checked==true);
 			if(changed) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}

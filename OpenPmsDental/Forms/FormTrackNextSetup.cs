@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormTrackNextSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		public FormTrackNextSetup() {
 			InitializeComponent();
@@ -54,8 +57,12 @@ namespace OpenPmsDental {
 			}
 			//End of validation-------------------------------------------------------
 			bool hasPrefChanged = false;
-			hasPrefChanged |= Prefs.UpdateInt(PrefName.PlannedApptDaysPast,daysPast);
-			hasPrefChanged |= Prefs.UpdateInt(PrefName.PlannedApptDaysFuture,daysFuture);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				hasPrefChanged |= Prefs.UpdateInt(PrefName.PlannedApptDaysPast,daysPast);
+				hasPrefChanged |= Prefs.UpdateInt(PrefName.PlannedApptDaysFuture,daysFuture);
+			})) {
+				return;
+			}
 			if(hasPrefChanged){
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}

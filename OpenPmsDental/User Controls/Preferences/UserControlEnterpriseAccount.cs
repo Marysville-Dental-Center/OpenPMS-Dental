@@ -239,11 +239,11 @@ namespace OpenPmsDental {
 				() => SaveClaimReportReceive(timeReceive,interval),radioReceiveAtAnInterval.Text+" / "+radioReceiveAtASetTime.Text);
 			RigorousAccounting rigorousAccountingOld=(RigorousAccounting)PrefC.GetInt(PrefName.RigorousAccounting);
 			Changed|=EditedPrefs.UpdateInt(PrefName.RigorousAccounting,comboRigorousAccounting.SelectedIndex,label39.Text,
-				() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous accounting changed from "+rigorousAccountingOld.GetDescription()+" to "
+				() => LogChange("Rigorous accounting changed from "+rigorousAccountingOld.GetDescription()+" to "
 					+((RigorousAccounting)comboRigorousAccounting.SelectedIndex).GetDescription()+"."));
 			RigorousAdjustments rigorousAdjustmentsOld=(RigorousAdjustments)PrefC.GetInt(PrefName.RigorousAdjustments);
 			Changed|=EditedPrefs.UpdateInt(PrefName.RigorousAdjustments,comboRigorousAdjustments.SelectedIndex,label41.Text,
-				() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous adjustments changed from "+rigorousAdjustmentsOld.GetDescription()+" to "
+				() => LogChange("Rigorous adjustments changed from "+rigorousAdjustmentsOld.GetDescription()+" to "
 					+((RigorousAdjustments)comboRigorousAdjustments.SelectedIndex).GetDescription()+"."));
 			Changed|=EditedPrefs.UpdateBool(PrefName.PaymentWindowDefaultHideSplits,checkPaymentWindowDefaultHideSplits.Checked,checkPaymentWindowDefaultHideSplits.Text);
 			//(synced) Changed|=Prefs.UpdateInt(PrefName.PayPlansVersion,(int)comboPayPlansVersion.GetSelected<PayPlanVersions>());
@@ -270,5 +270,12 @@ namespace OpenPmsDental {
 			textBillingElectBatchMax.Value=PIn.Int(prefValSync.PrefVal);
 		}
 		#endregion Methods - Public
+
+		///<summary>MA-ROUTE-PREFS: the OpenPMS API writes the line of a setting it saves.</summary>
+		private static void LogChange(string logText) {
+			if(!PrefsL.IsOn()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logText);
+			}
+		}
 	}
 }

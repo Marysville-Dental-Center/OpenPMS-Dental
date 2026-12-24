@@ -14,10 +14,13 @@ using CodeBase;
 using Microsoft.Win32;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FrmEFormSetup : FrmODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary></summary>
 		public FrmEFormSetup() {
 			InitializeComponent();
@@ -42,21 +45,25 @@ namespace OpenPmsDental {
 				return;
 			}
 			bool changed=false;
-			changed|=Prefs.UpdateInt(PrefName.EformsSpaceBelowEachField,textVIntSpaceBelowEachField.Value);
-			changed|=Prefs.UpdateInt(PrefName.EformsSpaceToRightEachField,textVIntSpaceToRightEachField.Value);
-			bool isAllergiesAsOtherOld=EFormImport.IsAllergiesAsOther();
-			bool isAllergiesAsOther=checkImportAllergiesAsOther.Checked==true;
-			if(EFormImport.SetAllergiesAsOther(isAllergiesAsOther)) {
-				changed=true;
-				OdOptions.LogChange(EnumPermType.Setup,"eForm import: unmatched allergies as Other",EFormImport.PREF_ALLERGIES_AS_OTHER,
-					OdOptions.GetOnOff(isAllergiesAsOtherOld),OdOptions.GetOnOff(isAllergiesAsOther));
-			}
-			bool isProblemsAsOtherOld=EFormImport.IsProblemsAsOther();
-			bool isProblemsAsOther=checkImportProblemsAsOther.Checked==true;
-			if(EFormImport.SetProblemsAsOther(isProblemsAsOther)) {
-				changed=true;
-				OdOptions.LogChange(EnumPermType.Setup,"eForm import: unmatched problems as Other",EFormImport.PREF_PROBLEMS_AS_OTHER,
-					OdOptions.GetOnOff(isProblemsAsOtherOld),OdOptions.GetOnOff(isProblemsAsOther));
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				changed|=Prefs.UpdateInt(PrefName.EformsSpaceBelowEachField,textVIntSpaceBelowEachField.Value);
+				changed|=Prefs.UpdateInt(PrefName.EformsSpaceToRightEachField,textVIntSpaceToRightEachField.Value);
+				bool isAllergiesAsOtherOld=EFormImport.IsAllergiesAsOther();
+				bool isAllergiesAsOther=checkImportAllergiesAsOther.Checked==true;
+				if(EFormImport.SetAllergiesAsOther(isAllergiesAsOther)) {
+					changed=true;
+					OdOptions.LogChange(EnumPermType.Setup,"eForm import: unmatched allergies as Other",EFormImport.PREF_ALLERGIES_AS_OTHER,
+						OdOptions.GetOnOff(isAllergiesAsOtherOld),OdOptions.GetOnOff(isAllergiesAsOther));
+				}
+				bool isProblemsAsOtherOld=EFormImport.IsProblemsAsOther();
+				bool isProblemsAsOther=checkImportProblemsAsOther.Checked==true;
+				if(EFormImport.SetProblemsAsOther(isProblemsAsOther)) {
+					changed=true;
+					OdOptions.LogChange(EnumPermType.Setup,"eForm import: unmatched problems as Other",EFormImport.PREF_PROBLEMS_AS_OTHER,
+						OdOptions.GetOnOff(isProblemsAsOtherOld),OdOptions.GetOnOff(isProblemsAsOther));
+				}
+			})) {
+				return;
 			}
 			if(changed){
 				DataValid.SetInvalid(InvalidType.Prefs);

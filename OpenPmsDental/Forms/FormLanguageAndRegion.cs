@@ -4,9 +4,12 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormLanguageAndRegion:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<CultureInfo> _listCultureInfos;
 
 		public FormLanguageAndRegion() {
@@ -49,7 +52,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			//_cultureCur=_listAllCultures[comboLanguageAndRegion.SelectedIndex];
-			if(Prefs.UpdateString(PrefName.LanguageAndRegion,_listCultureInfos[comboLanguageAndRegion.SelectedIndex].Name)) {
+			bool isRegionChanged=false;
+			if(!PrefsL.TrySave(_prefsShown,() => isRegionChanged=Prefs.UpdateString(PrefName.LanguageAndRegion,_listCultureInfos[comboLanguageAndRegion.SelectedIndex].Name))) {
+				return;//MA-ROUTE-PREFS
+			}
+			if(isRegionChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 				MsgBox.Show(this,"Program must be restarted for changes to take full effect.");
 			}

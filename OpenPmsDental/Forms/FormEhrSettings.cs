@@ -7,9 +7,12 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormEhrSettings:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<string> ListRecEncCodes;
 		private List<string> ListRecPregCodes;
 		private int OldEncListSelectedIdx;
@@ -393,22 +396,26 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			bool isChanged=false;
-			isChanged|=Prefs.UpdateBool(PrefName.EhrRxAlertHighSeverity,checkAlertHighSeverity.Checked);
-			isChanged|=Prefs.UpdateInt(PrefName.MeaningfulUseTwo,comboMU2.SelectedIndex);
-			isChanged|=Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeSystem,NewEncCodeSystem);
-			isChanged|=Prefs.UpdateString(PrefName.PregnancyDefaultCodeSystem,NewPregCodeSystem);
-			isChanged|=Prefs.UpdateBool(PrefName.AutomaticSummaryOfCareWebmail,checkAutoWebmails.Checked);
-			if(comboEncCodes.SelectedIndex==-1) {
-				isChanged|=Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeValue,textEncCodeValue.Text);
-			}
-			else {
-				isChanged|=Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeValue,comboEncCodes.SelectedItem.ToString());
-			}
-			if(comboPregCodes.SelectedIndex==-1) {
-				isChanged|=Prefs.UpdateString(PrefName.PregnancyDefaultCodeValue,textPregCodeValue.Text);
-			}
-			else {
-				isChanged|=Prefs.UpdateString(PrefName.PregnancyDefaultCodeValue,comboPregCodes.SelectedItem.ToString());
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				isChanged|=Prefs.UpdateBool(PrefName.EhrRxAlertHighSeverity,checkAlertHighSeverity.Checked);
+				isChanged|=Prefs.UpdateInt(PrefName.MeaningfulUseTwo,comboMU2.SelectedIndex);
+				isChanged|=Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeSystem,NewEncCodeSystem);
+				isChanged|=Prefs.UpdateString(PrefName.PregnancyDefaultCodeSystem,NewPregCodeSystem);
+				isChanged|=Prefs.UpdateBool(PrefName.AutomaticSummaryOfCareWebmail,checkAutoWebmails.Checked);
+				if(comboEncCodes.SelectedIndex==-1) {
+					isChanged|=Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeValue,textEncCodeValue.Text);
+				}
+				else {
+					isChanged|=Prefs.UpdateString(PrefName.CQMDefaultEncounterCodeValue,comboEncCodes.SelectedItem.ToString());
+				}
+				if(comboPregCodes.SelectedIndex==-1) {
+					isChanged|=Prefs.UpdateString(PrefName.PregnancyDefaultCodeValue,textPregCodeValue.Text);
+				}
+				else {
+					isChanged|=Prefs.UpdateString(PrefName.PregnancyDefaultCodeValue,comboPregCodes.SelectedItem.ToString());
+				}
+			})) {
+				return;
 			}
 			if(isChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);

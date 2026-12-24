@@ -4,9 +4,12 @@ using System.Windows.Forms;
 using OpenPmsDental.Bridges;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.AccountingArea;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormQuickBooksSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<string> _listDepositAccountsQB;
 		private List<string> _listIncomeAccountsQB;
 		///<summary>The list of currently available QuickBook classes.  Stored in a preference.</summary>
@@ -123,9 +126,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Browse to your QuickBooks company file first.");
 				return;
 			}
-			if(Prefs.UpdateString(PrefName.QuickBooksCompanyFile,textCompanyFileQB.Text)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateString(PrefName.QuickBooksCompanyFile,textCompanyFileQB.Text)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			List<string> listClasses=new List<string>();
 			try {
 				listClasses=QuickBooks.GetListOfClasses();
@@ -177,9 +182,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Browse to your QuickBooks company file first.");
 				return null;
 			}
-			if(Prefs.UpdateString(PrefName.QuickBooksCompanyFile,textCompanyFileQB.Text)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateString(PrefName.QuickBooksCompanyFile,textCompanyFileQB.Text)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			using FormAccountPick formAccountPick=new FormAccountPick();
 			formAccountPick.IsQuickBooks=true;
 			formAccountPick.ShowDialog();
@@ -242,12 +249,16 @@ namespace OpenPmsDental {
 				}
 				classStr+=listBoxClassRefsQB.Items.GetTextShowingAt(i);
 			}
-			if(Prefs.UpdateString(PrefName.QuickBooksCompanyFile,textCompanyFileQB.Text)
-				| Prefs.UpdateString(PrefName.QuickBooksDepositAccounts,depStr)
-				| Prefs.UpdateString(PrefName.QuickBooksIncomeAccount,incomeStr)
-				| Prefs.UpdateBool(PrefName.QuickBooksClassRefsEnabled,checkQuickBooksClassRefsEnabled.Checked)
-				| Prefs.UpdateString(PrefName.QuickBooksClassRefs,classStr)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateString(PrefName.QuickBooksCompanyFile,textCompanyFileQB.Text)
+					| Prefs.UpdateString(PrefName.QuickBooksDepositAccounts,depStr)
+					| Prefs.UpdateString(PrefName.QuickBooksIncomeAccount,incomeStr)
+					| Prefs.UpdateBool(PrefName.QuickBooksClassRefsEnabled,checkQuickBooksClassRefsEnabled.Checked)
+					| Prefs.UpdateString(PrefName.QuickBooksClassRefs,classStr)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

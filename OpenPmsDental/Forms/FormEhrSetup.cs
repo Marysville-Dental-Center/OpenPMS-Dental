@@ -97,6 +97,14 @@ namespace OpenPmsDental {
 		}
 
 		private void butEmergencyNow_Click(object sender,EventArgs e) {
+			if(PrefsL.IsOn()) {//MA-ROUTE-PREFS: the colour follows what is saved
+				bool isNow=!PrefC.GetBool(PrefName.EhrEmergencyNow);
+				if(PrefsL.TrySave(() => Prefs.UpdateBool(PrefName.EhrEmergencyNow,isNow))) {
+					panelEmergencyNow.BackColor=isNow ? Color.Red : Color.Empty;
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+				return;
+			}
 			if(PrefC.GetBool(PrefName.EhrEmergencyNow)) {
 				panelEmergencyNow.BackColor=Color.Empty;//UI-11: the parent's colour
 				Prefs.UpdateBool(PrefName.EhrEmergencyNow,false);

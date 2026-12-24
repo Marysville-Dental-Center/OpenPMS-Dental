@@ -6,9 +6,12 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormConfirmationSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<Def> _listDefsApptConfirmed;
 
 		public FormConfirmationSetup() {
@@ -113,9 +116,11 @@ namespace OpenPmsDental {
 			if(!frmRecallMessageEdit.IsDialogOK) {
 				return;
 			}
-			if(Prefs.UpdateString(prefName,frmRecallMessageEdit.MessageVal)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(() => {
+				if(Prefs.UpdateString(prefName,frmRecallMessageEdit.MessageVal)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			//Prefs.RefreshCache();//above line handles it.
 			FillGrid();
 		}
@@ -125,9 +130,13 @@ namespace OpenPmsDental {
 
 
 		private void butSave_Click(object sender,System.EventArgs e) {
-			Prefs.UpdateLong(PrefName.ConfirmStatusEmailed,comboStatusEmailedConfirm.GetSelectedDefNum());
-			Prefs.UpdateLong(PrefName.ConfirmStatusTextMessaged,comboStatusTextMessagedConfirm.GetSelectedDefNum());
-			Prefs.UpdateBool(PrefName.ConfirmGroupByFamily,checkGroupFamilies.Checked);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				Prefs.UpdateLong(PrefName.ConfirmStatusEmailed,comboStatusEmailedConfirm.GetSelectedDefNum());
+				Prefs.UpdateLong(PrefName.ConfirmStatusTextMessaged,comboStatusTextMessagedConfirm.GetSelectedDefNum());
+				Prefs.UpdateBool(PrefName.ConfirmGroupByFamily,checkGroupFamilies.Checked);
+			})) {
+				return;
+			}
 			//If we want to take the time to check every Update and see if something changed 
 			//then we could move this to a FormClosing event later.
 			DataValid.SetInvalid(InvalidType.Prefs);

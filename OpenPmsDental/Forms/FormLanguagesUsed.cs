@@ -7,10 +7,13 @@ using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormLanguagesUsed:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<CultureInfo> _listCultureInfo;
 		private List<string> _listLangsUsed;
 
@@ -145,12 +148,19 @@ namespace OpenPmsDental{
 				}
 				str+=_listLangsUsed[i];
 			}
-			Prefs.UpdateString(PrefName.LanguagesUsedByPatients,str);
-			if(comboLanguagesIndicateNone.SelectedIndex==-1) {
-				Prefs.UpdateString(PrefName.LanguagesIndicateNone,"");
-			}
-			else {
-				Prefs.UpdateString(PrefName.LanguagesIndicateNone,comboLanguagesIndicateNone.SelectedItem.ToString());
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				Prefs.UpdateString(PrefName.LanguagesUsedByPatients,str);
+				if(comboLanguagesIndicateNone.SelectedIndex==-1) {
+					Prefs.UpdateString(PrefName.LanguagesIndicateNone,"");
+				}
+				else {
+					Prefs.UpdateString(PrefName.LanguagesIndicateNone,comboLanguagesIndicateNone.SelectedItem.ToString());
+				}
+				if(PrefsL.IsOn() && comboLanguagesIndicateNone.SelectedIndex!=-1 && !str.Contains(comboLanguagesIndicateNone.SelectedItem.ToString())) {
+					Prefs.UpdateString(PrefName.LanguagesIndicateNone,"");//as when the window closes, in the same request
+				}
+			})) {
+				return;
 			}
 			//prefs refresh handled by the calling form.
 			DialogResult=DialogResult.OK;
@@ -159,7 +169,9 @@ namespace OpenPmsDental{
 		private void FormLanguagesUsed_FormClosing(object sender,FormClosingEventArgs e) {
 			//if LanguagesUsedByPatients does not contain LanguagesIndicateNone clear LanguagesIndicateNone
 			if(!PrefC.GetString(PrefName.LanguagesUsedByPatients).Contains(PrefC.GetString(PrefName.LanguagesIndicateNone))) {
-				Prefs.UpdateString(PrefName.LanguagesIndicateNone,"");
+				PrefsL.TrySave(() => {
+					Prefs.UpdateString(PrefName.LanguagesIndicateNone,"");
+				});
 			}
 		}
 

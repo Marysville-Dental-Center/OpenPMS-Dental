@@ -5,9 +5,12 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormUnschedListSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		public FormUnschedListSetup() {
 			InitializeComponent();
@@ -40,8 +43,12 @@ namespace OpenPmsDental {
 			if(!string.IsNullOrWhiteSpace(textDaysFuture.Text)) {
 				unschedDaysFutureValue=PIn.Int(textDaysFuture.Text,false);
 			}
-			isPrefsInvalid=Prefs.UpdateInt(PrefName.UnschedDaysPast,unschedDaysPastValue) 
-				| Prefs.UpdateInt(PrefName.UnschedDaysFuture,unschedDaysFutureValue);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				isPrefsInvalid=Prefs.UpdateInt(PrefName.UnschedDaysPast,unschedDaysPastValue) 
+					| Prefs.UpdateInt(PrefName.UnschedDaysFuture,unschedDaysFutureValue);
+			})) {
+				return;
+			}
 			if(isPrefsInvalid) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}

@@ -6,9 +6,12 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormSheetDefDefaults:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>Used to keep track of the previously selected clinic. When the clinic is changed, this is used to decide what clinic the sheetdefs should be updated under</summary>
 		private long _clinicNumPrevSelected;
 
@@ -153,9 +156,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			UpdateDefaultSheets();
-			long sheetDefNum=comboLabel.GetSelectedKey<SheetDef>(x => x.SheetDefNum);
-			Prefs.UpdateLong(PrefName.LabelPatientDefaultSheetDefNum,sheetDefNum);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				UpdateDefaultSheets();
+				long sheetDefNum=comboLabel.GetSelectedKey<SheetDef>(x => x.SheetDefNum);
+				Prefs.UpdateLong(PrefName.LabelPatientDefaultSheetDefNum,sheetDefNum);
+			})) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.Prefs);
 			//Invalidate the clinicPref cache
 			DataValid.SetInvalid(InvalidType.ClinicPrefs);

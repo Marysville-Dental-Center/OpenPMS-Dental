@@ -8,12 +8,15 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	/// <summary>
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormRecallTypeEdit:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		public RecallType RecallTypeCur;
 		private List<RecallTrigger> _listRecallTriggers;
 		private Interval _intervalDefaultlOld;
@@ -321,7 +324,7 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Please fix data entry errors first.");
 					return;
 				}
-				if(Prefs.UpdateInt(PrefName.RecallAgeAdult,PIn.Int(textRecallAgeAdult.Text))) {
+				if(!PrefsL.IsOn() && Prefs.UpdateInt(PrefName.RecallAgeAdult,PIn.Int(textRecallAgeAdult.Text))) {//MA-ROUTE-PREFS: with the special types below
 					hasChanged=true;
 				}
 				_listRecallTriggers.Clear();//triggers for child prophy special type are handled by the prophy special type
@@ -368,58 +371,68 @@ namespace OpenPmsDental{
 				return;
 			}
 			//The combo for special type is allowed to be changed by user.  But since the field is in the pref table instead of in the RecallType table, there's extra work involved in saving the selection.
-			if(comboSpecial.SelectedIndex==0){//none:  If this recall type is now not any special type
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==RecallTypeCur.RecallTypeNum){//and it used to be the special prophy type
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialProphy,0);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(PrefsL.IsOn() && comboSpecial.SelectedIndex==2 && Prefs.UpdateInt(PrefName.RecallAgeAdult,PIn.Int(textRecallAgeAdult.Text))) {
 					hasChanged=true;
 				}
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialChildProphy)==RecallTypeCur.RecallTypeNum){
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialChildProphy,0);
-					hasChanged=true;
+				if(comboSpecial.SelectedIndex==0){//none:  If this recall type is now not any special type
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==RecallTypeCur.RecallTypeNum){//and it used to be the special prophy type
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialProphy,0);
+						hasChanged=true;
+					}
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialChildProphy)==RecallTypeCur.RecallTypeNum){
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialChildProphy,0);
+						hasChanged=true;
+					}
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==RecallTypeCur.RecallTypeNum){
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialPerio,0);
+						hasChanged=true;
+					}
 				}
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==RecallTypeCur.RecallTypeNum){
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialPerio,0);
-					hasChanged=true;
+				else if(comboSpecial.SelectedIndex==1){//Prophy: If this recall type is now the prophy type.
+					if(Prefs.UpdateLong(PrefName.RecallTypeSpecialProphy,RecallTypeCur.RecallTypeNum)){//and it was already the prophy type
+						hasChanged=true;
+					}
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialChildProphy)==RecallTypeCur.RecallTypeNum){//but it used to be the childprophy type.
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialChildProphy,0);
+						hasChanged=true;
+					}
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==RecallTypeCur.RecallTypeNum){
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialPerio,0);
+						hasChanged=true;
+					}
 				}
-			}
-			else if(comboSpecial.SelectedIndex==1){//Prophy: If this recall type is now the prophy type.
-				if(Prefs.UpdateLong(PrefName.RecallTypeSpecialProphy,RecallTypeCur.RecallTypeNum)){//and it was already the prophy type
-					hasChanged=true;
+				else if(comboSpecial.SelectedIndex==2){//ChildProphy
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==RecallTypeCur.RecallTypeNum){
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialProphy,0);
+						hasChanged=true;
+					}
+					if(Prefs.UpdateLong(PrefName.RecallTypeSpecialChildProphy,RecallTypeCur.RecallTypeNum)){
+						hasChanged=true;
+					}
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==RecallTypeCur.RecallTypeNum){
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialPerio,0);
+						hasChanged=true;
+					}
 				}
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialChildProphy)==RecallTypeCur.RecallTypeNum){//but it used to be the childprophy type.
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialChildProphy,0);
-					hasChanged=true;
+				else if(comboSpecial.SelectedIndex==3){//Perio
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==RecallTypeCur.RecallTypeNum){
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialProphy,0);
+						hasChanged=true;
+					}
+					if(PrefC.GetLong(PrefName.RecallTypeSpecialChildProphy)==RecallTypeCur.RecallTypeNum){
+						Prefs.UpdateLong(PrefName.RecallTypeSpecialChildProphy,0);
+						hasChanged=true;
+					}
+					if(Prefs.UpdateLong(PrefName.RecallTypeSpecialPerio,RecallTypeCur.RecallTypeNum)){
+						hasChanged=true;
+					}
 				}
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==RecallTypeCur.RecallTypeNum){
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialPerio,0);
-					hasChanged=true;
-				}
-			}
-			else if(comboSpecial.SelectedIndex==2){//ChildProphy
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==RecallTypeCur.RecallTypeNum){
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialProphy,0);
-					hasChanged=true;
-				}
-				if(Prefs.UpdateLong(PrefName.RecallTypeSpecialChildProphy,RecallTypeCur.RecallTypeNum)){
-					hasChanged=true;
-				}
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialPerio)==RecallTypeCur.RecallTypeNum){
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialPerio,0);
-					hasChanged=true;
-				}
-			}
-			else if(comboSpecial.SelectedIndex==3){//Perio
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialProphy)==RecallTypeCur.RecallTypeNum){
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialProphy,0);
-					hasChanged=true;
-				}
-				if(PrefC.GetLong(PrefName.RecallTypeSpecialChildProphy)==RecallTypeCur.RecallTypeNum){
-					Prefs.UpdateLong(PrefName.RecallTypeSpecialChildProphy,0);
-					hasChanged=true;
-				}
-				if(Prefs.UpdateLong(PrefName.RecallTypeSpecialPerio,RecallTypeCur.RecallTypeNum)){
-					hasChanged=true;
-				}
+			})) {
+				//The recall type is saved: Save pressed again saves the same one.
+				RecallTypeCur.IsNew=false;
+				_intervalDefaultlOld=RecallTypeCur.DefaultInterval;
+				return;
 			}
 			DataValid.SetInvalid(InvalidType.RecallTypes);
 			if(hasChanged){

@@ -9,10 +9,13 @@ using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormPatFieldDefs:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		public PatFieldDef PatFieldDefSelected;
 		///<summary>This is not for tracking the pref.</summary>
 		private bool _hasChanged;
@@ -153,8 +156,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormPatFieldDefs_FormClosing(object sender,FormClosingEventArgs e) {
-			if(Prefs.UpdateBool(PrefName.DisplayRenamedPatFields,checkDisplayRenamed.Checked)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateBool(PrefName.DisplayRenamedPatFields,checkDisplayRenamed.Checked)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				e.Cancel=true;
+				return;
 			}
 			if(_hasChanged) {
 				SetupListsL.SetInvalid(InvalidType.PatFields);

@@ -914,7 +914,9 @@ How to use the TextRich control:
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will disable spell checking.  To re-enable, go to Setup | Spell Check and check the \"Spell Check Enabled\" box.")) {
 					return;
 				}
-				Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,false);
+				if(!OpenPmsDental.PrefsL.TrySave(() => Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,false))) {//MA-ROUTE-PREFS
+					return;
+				}
 				OpenPmsDental.DataValid.SetInvalid(InvalidType.Prefs);
 				SpellCheck();//to remove the red
 				return;

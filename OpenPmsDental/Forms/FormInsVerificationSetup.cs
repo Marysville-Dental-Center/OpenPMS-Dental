@@ -4,9 +4,12 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormInsVerificationSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _hasChanged;
 
 		public FormInsVerificationSetup() {
@@ -92,22 +95,26 @@ namespace OpenPmsDental {
 			int pastDueDaysMedicaid=PIn.Int(textPastDueDaysMedicaid.Text);
 			List<long> listInsFilingCodeNums=listBoxInsFilingCodes.GetListSelected<InsFilingCode>().Select(x=>x.InsFilingCodeNum).ToList();
 			string insVerifyMedicaidFilingCodes=String.Join(",",listInsFilingCodeNums);
-			if(Prefs.UpdateInt(PrefName.InsVerifyBenefitEligibilityDays,insBenefitEligibilityDaysStandard)
-				| Prefs.UpdateInt(PrefName.InsVerifyPatientEnrollmentDays,patientEnrollmentDaysStandard)
-				| Prefs.UpdateInt(PrefName.InsVerifyAppointmentScheduledDays,scheduledAppointmentDaysStandard)
-				| Prefs.UpdateInt(PrefName.InsVerifyDaysFromPastDueAppt,pastDueDaysStandard)
-				| Prefs.UpdateInt(PrefName.InsVerifyBenefitEligibilityDaysMedicaid,insBenefitEligibilityDaysMedicaid)
-				| Prefs.UpdateInt(PrefName.InsVerifyPatientEnrollmentDaysMedicaid,patientEnrollmentDaysMedicaid)
-				| Prefs.UpdateInt(PrefName.InsVerifyAppointmentScheduledDaysMedicaid,scheduledAppointmentDaysMedicaid)
-				| Prefs.UpdateInt(PrefName.InsVerifyDaysFromPastDueApptMedicaid,pastDueDaysMedicaid)
-				| Prefs.UpdateString(PrefName.InsVerifyMedicaidFilingCodes,insVerifyMedicaidFilingCodes)
-				| Prefs.UpdateBool(PrefName.InsVerifyExcludePatVerify,checkInsVerifyExcludePatVerify.Checked)
-				| Prefs.UpdateBool(PrefName.InsVerifyFutureDateBenefitYear,checkFutureDateBenefitYear.Checked)
-				| Prefs.UpdateBool(PrefName.InsVerifyFutureDatePatEnrollmentYear,checkFutureDatePatEnrollmentYear.Checked)
-				| Prefs.UpdateBool(PrefName.InsVerifyExcludePatientClones,checkExcludePatientClones.Checked)
-				| Prefs.UpdateBool(PrefName.InsVerifyDefaultToCurrentUser,checkInsVerifyUseCurrentUser.Checked)) 
-			{
-				_hasChanged=true;
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateInt(PrefName.InsVerifyBenefitEligibilityDays,insBenefitEligibilityDaysStandard)
+					| Prefs.UpdateInt(PrefName.InsVerifyPatientEnrollmentDays,patientEnrollmentDaysStandard)
+					| Prefs.UpdateInt(PrefName.InsVerifyAppointmentScheduledDays,scheduledAppointmentDaysStandard)
+					| Prefs.UpdateInt(PrefName.InsVerifyDaysFromPastDueAppt,pastDueDaysStandard)
+					| Prefs.UpdateInt(PrefName.InsVerifyBenefitEligibilityDaysMedicaid,insBenefitEligibilityDaysMedicaid)
+					| Prefs.UpdateInt(PrefName.InsVerifyPatientEnrollmentDaysMedicaid,patientEnrollmentDaysMedicaid)
+					| Prefs.UpdateInt(PrefName.InsVerifyAppointmentScheduledDaysMedicaid,scheduledAppointmentDaysMedicaid)
+					| Prefs.UpdateInt(PrefName.InsVerifyDaysFromPastDueApptMedicaid,pastDueDaysMedicaid)
+					| Prefs.UpdateString(PrefName.InsVerifyMedicaidFilingCodes,insVerifyMedicaidFilingCodes)
+					| Prefs.UpdateBool(PrefName.InsVerifyExcludePatVerify,checkInsVerifyExcludePatVerify.Checked)
+					| Prefs.UpdateBool(PrefName.InsVerifyFutureDateBenefitYear,checkFutureDateBenefitYear.Checked)
+					| Prefs.UpdateBool(PrefName.InsVerifyFutureDatePatEnrollmentYear,checkFutureDatePatEnrollmentYear.Checked)
+					| Prefs.UpdateBool(PrefName.InsVerifyExcludePatientClones,checkExcludePatientClones.Checked)
+					| Prefs.UpdateBool(PrefName.InsVerifyDefaultToCurrentUser,checkInsVerifyUseCurrentUser.Checked)) 
+				{
+					_hasChanged=true;
+				}
+			})) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

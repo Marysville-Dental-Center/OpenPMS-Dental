@@ -39,10 +39,12 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void SavePassword() {
-			if(_canEditPassword && Prefs.UpdateString(PrefName.TerminalClosePassword,textPassword.Text)) {
-				Signalods.SetInvalid(InvalidType.Prefs);
-			}
+		private bool SavePassword() {
+			return PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+				if(_canEditPassword && Prefs.UpdateString(PrefName.TerminalClosePassword,textPassword.Text)) {
+					OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.AfterSaved(() => Signalods.SetInvalid(InvalidType.Prefs));
+				}
+			});
 		}
 
 		public override void ProcessSignalODs(List<Signalod> listSignalods) {
@@ -223,7 +225,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			SavePassword();
+			if(!SavePassword()) {
+				return;
+			}
 			MsgBox.Show(this,"Done.");
 		}
 

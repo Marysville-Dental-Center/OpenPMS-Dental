@@ -69,9 +69,11 @@ namespace OpenPmsDental {
 			textLocalTime.Text=_timeLocal==DateTime.MinValue ? "" : _timeLocal.ToString("hh:mm:ss.fff tt");
 			textServerTime.Text=_timeServer==DateTime.MinValue ? "" : _timeServer.ToString("hh:mm:ss.fff tt");
 			textNistTime.Text=_timeNist==DateTime.MinValue ? "" : _timeNist.ToString("hh:mm:ss.fff tt");
-			if(_ntpResultLast!=null && _ntpResultLast.IsValid && Prefs.UpdateString(PrefName.NistTimeServerUrl,textNistUrl.Text)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+				if(_ntpResultLast!=null && _ntpResultLast.IsValid && Prefs.UpdateString(PrefName.NistTimeServerUrl,textNistUrl.Text)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			RefreshSetButton();
 		}
 

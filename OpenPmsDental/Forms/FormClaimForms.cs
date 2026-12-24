@@ -250,8 +250,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			ClaimForm claimForm=(ClaimForm)gridCustom.ListGridRows[gridCustom.GetSelectedIndex()].Tag;
-			if(Prefs.UpdateLong(PrefName.DefaultClaimForm,claimForm.ClaimFormNum)){
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateLong(PrefName.DefaultClaimForm,claimForm.ClaimFormNum)){
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			FillGridCustom();
 		}

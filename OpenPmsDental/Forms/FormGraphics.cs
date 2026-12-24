@@ -3,6 +3,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	///<summary>File > Graphics, the tooth chart settings, on Open Dental's layout (TC-8b, docs/specs/wpf-tooth-chart-plan.md section 10, rows ENG-1,
@@ -13,6 +14,8 @@ namespace OpenPmsDental{
 	///give on this computer. The settings and the save rule are the relay's (ToothChartRelay), so this window names no engine. Opened from Setup >
 	///Computers for another computer, it saves without testing, as before.</summary>
 	public partial class FormGraphics : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		public ComputerPref ComputerPrefCur;
 		///<summary>True when we are editing another computers ComputerPrefs.</summary>
 		private bool _isRemoteEdit;
@@ -147,9 +150,15 @@ namespace OpenPmsDental{
 			if(!SetupSaveL.TrySave(() => ComputerPrefs.Update(ComputerPrefCur,computerPrefOld),ComputerPrefCur,computerPrefOld)) {
 				return;
 			}
-			if(ToothChartRelay.SetChart3DOnAllComputers(isChart3DOnAllComputers)) {
-				SecurityLogs.MakeLogEntry(EnumPermType.GraphicsEdit,0,"3D Tooth Chart on all computers set to "
-					+(isChart3DOnAllComputers ? "Use if available" : "Do not use"));
+			bool isChart3DChanged=false;
+			if(!PrefsL.TrySave(_prefsShown,() => isChart3DChanged=ToothChartRelay.SetChart3DOnAllComputers(isChart3DOnAllComputers))) {//MA-ROUTE-PREFS
+				return;
+			}
+			if(isChart3DChanged) {
+				if(!PrefsL.IsOn()) {//the OpenPMS API writes the line
+					SecurityLogs.MakeLogEntry(EnumPermType.GraphicsEdit,0,"3D Tooth Chart on all computers set to "
+						+(isChart3DOnAllComputers ? "Use if available" : "Do not use"));
+				}
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			DialogResult=DialogResult.OK;

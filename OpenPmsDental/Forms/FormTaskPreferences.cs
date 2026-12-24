@@ -4,9 +4,12 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormTaskPreferences:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		public FormTaskPreferences() {
 			InitializeComponent();
@@ -128,16 +131,20 @@ namespace OpenPmsDental {
 				return;
 			}
 			bool isChanged=false;
-			isChanged |= Prefs.UpdateBool(PrefName.TaskListAlwaysShowsAtBottom,checkTaskListAlwaysShow.Checked);
-			isChanged |= Prefs.UpdateBool(PrefName.TasksUseRepeating,checkShowLegacyRepeatingTasks.Checked);
-			isChanged |= Prefs.UpdateBool(PrefName.TasksNewTrackedByUser,checkTasksNewTrackedByUser.Checked);
-			isChanged |= Prefs.UpdateBool(PrefName.TasksShowOpenTickets,checkShowOpenTickets.Checked);
-			isChanged |= Prefs.UpdateBool(PrefName.TaskSortApptDateTime,checkTaskSortApptDateTime.Checked);
-			isChanged |= Prefs.UpdateBool(PrefName.TasksForApptAllowMultiple,checkTaskToApptOneToOne.Checked);
-			//Turning this off only hides the Category drop-down and column. Task categories already assigned are kept.
-			isChanged |= Prefs.UpdateBool(PrefName.TaskCategoryShow,checkTaskCategoryShow.Checked);
-			isChanged |= Prefs.UpdateInt(PrefName.TasksGlobalFilterType,(int)comboFilterDefault.GetSelected<EnumTaskFilterType>());
-			isChanged |= Prefs.UpdateLong(PrefName.TaskAttachmentCategory,comboImageCategoryFolders.GetSelected<Def>()?.DefNum??0);//If 'none' is selected, def will be null so set the pref to 0
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				isChanged |= Prefs.UpdateBool(PrefName.TaskListAlwaysShowsAtBottom,checkTaskListAlwaysShow.Checked);
+				isChanged |= Prefs.UpdateBool(PrefName.TasksUseRepeating,checkShowLegacyRepeatingTasks.Checked);
+				isChanged |= Prefs.UpdateBool(PrefName.TasksNewTrackedByUser,checkTasksNewTrackedByUser.Checked);
+				isChanged |= Prefs.UpdateBool(PrefName.TasksShowOpenTickets,checkShowOpenTickets.Checked);
+				isChanged |= Prefs.UpdateBool(PrefName.TaskSortApptDateTime,checkTaskSortApptDateTime.Checked);
+				isChanged |= Prefs.UpdateBool(PrefName.TasksForApptAllowMultiple,checkTaskToApptOneToOne.Checked);
+				//Turning this off only hides the Category drop-down and column. Task categories already assigned are kept.
+				isChanged |= Prefs.UpdateBool(PrefName.TaskCategoryShow,checkTaskCategoryShow.Checked);
+				isChanged |= Prefs.UpdateInt(PrefName.TasksGlobalFilterType,(int)comboFilterDefault.GetSelected<EnumTaskFilterType>());
+				isChanged |= Prefs.UpdateLong(PrefName.TaskAttachmentCategory,comboImageCategoryFolders.GetSelected<Def>()?.DefNum??0);//If 'none' is selected, def will be null so set the pref to 0
+			})) {
+				return;
+			}
 			if(ComputerPrefs.LocalComputer.TaskKeepListHidden!=checkBoxTaskKeepListHidden.Checked) {
 				ComputerPrefs.LocalComputer.TaskKeepListHidden=checkBoxTaskKeepListHidden.Checked;
 				isChanged=true;//needed to trigger screen refresh

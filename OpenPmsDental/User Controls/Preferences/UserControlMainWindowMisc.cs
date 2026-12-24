@@ -209,7 +209,7 @@ namespace OpenPmsDental {
 			if(EditedPrefs.IsRecording || checkAuditTrailUseReportingServer.Visible) {
 				hasChanged |=EditedPrefs.UpdateBool(PrefName.AuditTrailUseReportingServer,checkAuditTrailUseReportingServer.Checked,checkAuditTrailUseReportingServer.Text);
 			}
-			if(hasChanged){
+			if(hasChanged && !PrefsL.IsOn()){//MA-ROUTE-PREFS: the window tells of its settings once, when it is saved
 				//ComputerPrefs may not need to be invalidated here, since task computer settings moved to FormTaskSetup.  Leaving here for now just in case.
 				DataValid.SetInvalid(InvalidType.Prefs, InvalidType.Computers);
 				ComputerPrefs.Update(ComputerPrefs.LocalComputer);

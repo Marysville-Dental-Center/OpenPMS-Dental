@@ -6,12 +6,15 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	///<summary>Edits the UdsPlusDentalLineCodes preference: one row per UDS dental service line with the procedure codes counted on it. HRSA revises
 	///the lines every year and this program ships no codes, so the office enters them from the UDS manual of the reporting year. Needs the Setup
 	///permission (the same as Report Setup); saving logs a Setup entry.</summary>
 	public partial class FormRpUdsPlusSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private const int COLUMN_LINE=0;
 		private const int COLUMN_DESCRIPTION=1;
 		private const int COLUMN_CODES=2;
@@ -115,10 +118,16 @@ namespace OpenPmsDental {
 			}
 			string json=udsPlusLineMap.ToJson();
 			if(json!=_jsonOld) {
-				if(Prefs.UpdateString(PrefName.UdsPlusDentalLineCodes,json)) {
-					DataValid.SetInvalid(InvalidType.Prefs);
+				if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS
+					if(Prefs.UpdateString(PrefName.UdsPlusDentalLineCodes,json)) {
+						DataValid.SetInvalid(InvalidType.Prefs);
+					}
+				})) {
+					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"UDS+ report setup changed: "+udsPlusLineMap.ListLines.Count+" UDS lines.");
+				if(!PrefsL.IsOn()) {//the OpenPMS API writes the line
+					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"UDS+ report setup changed: "+udsPlusLineMap.ListLines.Count+" UDS lines.");
+				}
 			}
 			DialogResult=DialogResult.OK;
 		}

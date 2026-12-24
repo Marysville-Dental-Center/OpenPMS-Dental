@@ -13,10 +13,13 @@ using System.Net;
 using System.Xml;
 using System.Text.RegularExpressions;
 using System.IO;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 ///<summary></summary>
 	public partial class FormReactivationSetup : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		///<summary></summary>
 		public FormReactivationSetup(){
@@ -113,9 +116,11 @@ namespace OpenPmsDental {
 			if(!frmRecallMessageEdit.IsDialogOK) {
 				return;
 			}
-			if(Prefs.UpdateString(prefName,frmRecallMessageEdit.MessageVal)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(() => {
+				if(Prefs.UpdateString(prefName,frmRecallMessageEdit.MessageVal)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			FillGrid();
 		}
 
@@ -140,34 +145,38 @@ namespace OpenPmsDental {
 			}
 			//End of Validation
 			bool didChange=false;
-			didChange |= Prefs.UpdateString(PrefName.ReactivationPostcardsPerSheet,textPostcardsPerSheet.Text);
-			if(didChange) {
-				if(textPostcardsPerSheet.Text=="1") {
-					MsgBox.Show(this,"If using 1 postcard per sheet, you must adjust the position, and also the preview will not work");
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				didChange |= Prefs.UpdateString(PrefName.ReactivationPostcardsPerSheet,textPostcardsPerSheet.Text);
+				if(didChange) {
+					if(textPostcardsPerSheet.Text=="1") {
+						MsgBox.Show(this,"If using 1 postcard per sheet, you must adjust the position, and also the preview will not work");
+					}
 				}
+				didChange |= Prefs.UpdateBool(PrefName.ReactivationGroupByFamily,checkGroupFamilies.Checked);
+				if(textDaysPast.Value==0){//or empty
+					didChange |= Prefs.UpdateLong(PrefName.ReactivationDaysPast,-1);
+				}
+				else{
+					didChange |= Prefs.UpdateLong(PrefName.ReactivationDaysPast,textDaysPast.Value);
+				}
+				if(textDaysContactInterval.Value==0){
+					didChange |= Prefs.UpdateLong(PrefName.ReactivationContactInterval,-1);
+				}
+				else{
+					didChange |= Prefs.UpdateLong(PrefName.ReactivationContactInterval,textDaysContactInterval.Value);
+				}
+				if(string.IsNullOrEmpty(textMaxReminders.Text)) {//""= infinite, 0=disabled; 
+					didChange |= Prefs.UpdateLong(PrefName.ReactivationCountContactMax,-1);
+				}
+				else {
+					didChange |= Prefs.UpdateLong(PrefName.ReactivationCountContactMax,textMaxReminders.Value);
+				}
+				//combo boxes These have already been checked for -1
+				didChange |= Prefs.UpdateLong(PrefName.ReactivationStatusEmailed,comboStatusEmailedReactivation.GetSelected<Def>().DefNum);
+				didChange |= Prefs.UpdateLong(PrefName.ReactivationStatusMailed,comboStatusMailedReactivation.GetSelected<Def>().DefNum);
+			})) {
+				return;
 			}
-			didChange |= Prefs.UpdateBool(PrefName.ReactivationGroupByFamily,checkGroupFamilies.Checked);
-			if(textDaysPast.Value==0){//or empty
-				didChange |= Prefs.UpdateLong(PrefName.ReactivationDaysPast,-1);
-			}
-			else{
-				didChange |= Prefs.UpdateLong(PrefName.ReactivationDaysPast,textDaysPast.Value);
-			}
-			if(textDaysContactInterval.Value==0){
-				didChange |= Prefs.UpdateLong(PrefName.ReactivationContactInterval,-1);
-			}
-			else{
-				didChange |= Prefs.UpdateLong(PrefName.ReactivationContactInterval,textDaysContactInterval.Value);
-			}
-			if(string.IsNullOrEmpty(textMaxReminders.Text)) {//""= infinite, 0=disabled; 
-				didChange |= Prefs.UpdateLong(PrefName.ReactivationCountContactMax,-1);
-			}
-			else {
-				didChange |= Prefs.UpdateLong(PrefName.ReactivationCountContactMax,textMaxReminders.Value);
-			}
-			//combo boxes These have already been checked for -1
-			didChange |= Prefs.UpdateLong(PrefName.ReactivationStatusEmailed,comboStatusEmailedReactivation.GetSelected<Def>().DefNum);
-			didChange |= Prefs.UpdateLong(PrefName.ReactivationStatusMailed,comboStatusMailedReactivation.GetSelected<Def>().DefNum);
 			if(didChange) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}

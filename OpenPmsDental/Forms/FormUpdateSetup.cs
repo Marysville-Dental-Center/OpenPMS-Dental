@@ -155,7 +155,8 @@ namespace OpenPmsDental{
 			}
 			_dateTimeUpdate=formTimePick.DateTimeSelected;
 			textUpdateTime.Text=_dateTimeUpdate.ToString();
-			if(!Prefs.UpdateDateT(PrefName.UpdateDateTime,_dateTimeUpdate)) {
+			bool isTimeChanged=false;
+			if(!PrefsL.TrySave(() => isTimeChanged=Prefs.UpdateDateT(PrefName.UpdateDateTime,_dateTimeUpdate)) || !isTimeChanged) {//MA-ROUTE-PREFS
 				return;
 			}
 			//Updating to db now in case the user does not have enough permission to click the OK button on this form.			

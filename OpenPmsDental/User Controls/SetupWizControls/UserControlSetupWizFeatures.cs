@@ -2,10 +2,13 @@
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 
 namespace OpenPmsDental.User_Controls.SetupWizard {
 	public partial class UserControlSetupWizFeatures:SetupWizControl {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>The pictures of the information labels' list by index (UI-9b-3, docs/port-notes/UI-9b.md, section 4): 0 an information label, 1 the selected one as icons, 16 px
 		///as the old list; a label draws its picture at its own size.</summary>
 		public static readonly OpenPmsDental.UI.EnumIcons[] ArrayIconsImageList=new OpenPmsDental.UI.EnumIcons[] { OpenPmsDental.UI.EnumIcons.Info,OpenPmsDental.UI.EnumIcons.InfoSelected };
@@ -62,17 +65,19 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		}
 
 		private void ControlDone(object sender, EventArgs e) {
-			if(
-				Prefs.UpdateBool(PrefName.EasyHideCapitation,!checkCapitation.Checked)
-				| Prefs.UpdateBool(PrefName.EasyHideMedicaid,!checkMedicaid.Checked)
-				| Prefs.UpdateBool(PrefName.EasyHideInsurance,!checkInsurance.Checked)
-				| Prefs.UpdateBool(PrefName.EasyHideClinical,!checkClinical.Checked)
-				| Prefs.UpdateBool(PrefName.EasyNoClinics,!checkNoClinics.Checked)
-				| Prefs.UpdateBool(PrefName.ShowFeatureMedicalInsurance,checkMedicalIns.Checked)
-				| Prefs.UpdateBool(PrefName.ShowFeatureEhr,checkEhr.Checked)
-			) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(
+					Prefs.UpdateBool(PrefName.EasyHideCapitation,!checkCapitation.Checked)
+					| Prefs.UpdateBool(PrefName.EasyHideMedicaid,!checkMedicaid.Checked)
+					| Prefs.UpdateBool(PrefName.EasyHideInsurance,!checkInsurance.Checked)
+					| Prefs.UpdateBool(PrefName.EasyHideClinical,!checkClinical.Checked)
+					| Prefs.UpdateBool(PrefName.EasyNoClinics,!checkNoClinics.Checked)
+					| Prefs.UpdateBool(PrefName.ShowFeatureMedicalInsurance,checkMedicalIns.Checked)
+					| Prefs.UpdateBool(PrefName.ShowFeatureEhr,checkEhr.Checked)
+				) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 		}
 	}
 }

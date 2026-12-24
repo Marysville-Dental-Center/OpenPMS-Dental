@@ -771,7 +771,9 @@ namespace OpenPmsDental{
 				FrmBackupReminder frmBackupReminder=new FrmBackupReminder();
 				frmBackupReminder.ShowDialog();
 				if(frmBackupReminder.IsDialogOK) {
-					Prefs.UpdateDateT(PrefName.BackupReminderLastDateRun,DateTime.Today);
+					if(!OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.KeepUntilSignIn(PrefName.BackupReminderLastDateRun,POut.DateT(DateTime.Today,false))) {//MA-ROUTE-PREFS
+						Prefs.UpdateDateT(PrefName.BackupReminderLastDateRun,DateTime.Today);
+					}
 				}
 				else {
 					Application.Exit();
@@ -5020,7 +5022,7 @@ namespace OpenPmsDental{
 			//Also after Cancel: some boxes change things at the click, and a save that a page refused has written the pages before it.
 			FillPatientButton(Patients.GetPat(PatNumCur));
 			RefreshCurrentModule(true);
-			if(isSaved) {
+			if(isSaved && !PrefsL.IsOn()) {//MA-ROUTE-PREFS: the OpenPMS API's line names what changed
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Preferences");
 			}
 		}
@@ -6609,6 +6611,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			ODException.SwallowAnyException(() => {
+				if(PrefsL.IsOn()) {//MA-ROUTE-PREFS: with its line
+					if(PrefC.GetBool(PrefName.SupplementalBackupEnabled)) {
+						OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.KeepUntilSignIn(PrefName.SupplementalBackupEnabled,"0");
+					}
+					return;
+				}
 				if(Prefs.UpdateBool(PrefName.SupplementalBackupEnabled,false)) {
 					SecurityLogs.MakeLogEntry(EnumPermType.SupplementalBackup,0,
 						"Supplemental backup has been Disabled, because it uploaded the database to Open Dental HQ, which this build does not use.");
@@ -6899,7 +6907,9 @@ namespace OpenPmsDental{
 						string domainGuidPref=PrefC.GetString(PrefName.DomainObjectGuid);
 						if(domainGuidPref.IsNullOrEmpty()) {
 							//Domain login was setup before we started recording the domain's ObjectGuid. We will save it now for future use.
-							Prefs.UpdateString(PrefName.DomainObjectGuid,domainGuid);
+							if(!OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.KeepUntilSignIn(PrefName.DomainObjectGuid,domainGuid)) {//MA-ROUTE-PREFS: nobody is signed in yet
+								Prefs.UpdateString(PrefName.DomainObjectGuid,domainGuid);
+							}
 							domainGuidPref=domainGuid;
 						}
 						//All LDAP servers must expose a special entry, called the root DSE. This gets the current user's domain path.

@@ -10,6 +10,7 @@ using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental
 {
@@ -17,6 +18,8 @@ namespace OpenPmsDental
 	/// Summary description for FormRpApptWithPhones.
 	/// </summary>
 	public partial class FormRpBirthday : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private int pagesPrinted;
 		private ErrorProvider errorProvider1=new ErrorProvider();
 		private DataTable BirthdayTable;
@@ -101,9 +104,11 @@ namespace OpenPmsDental
 		}
 		
 		private void butSave_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateString(PrefName.BirthdayPostcardMsg,textPostcardMsg.Text)){
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateString(PrefName.BirthdayPostcardMsg,textPostcardMsg.Text)){
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 		}
 
 		private void butPostcards_Click(object sender,EventArgs e) {

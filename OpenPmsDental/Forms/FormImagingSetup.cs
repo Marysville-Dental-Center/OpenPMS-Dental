@@ -8,10 +8,13 @@ using OpenPmsDental.UI;
 using CodeBase;
 using System.Diagnostics;
 using System.Collections.Generic;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormImagingSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _showScanDocSelectSourceOld;
 		//private ComputerPref computerPrefs;
 
@@ -115,8 +118,12 @@ namespace OpenPmsDental{
 			ComputerPrefs.LocalComputer.ScanDocResolution=PIn.Int(textScanDocResolution.Text);
 			ComputerPrefs.LocalComputer.ScanDocQuality=PIn.Byte(textScanDocQuality.Text);
 			//Prefs.UpdateLong(PrefName.ScannerCompression,PIn.Long(textScanDocQuality.Text));
-			Prefs.UpdateLong(PrefName.ImageWindowingMin,slider.MinVal);
-			Prefs.UpdateLong(PrefName.ImageWindowingMax,slider.MaxVal);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				Prefs.UpdateLong(PrefName.ImageWindowingMin,slider.MinVal);
+				Prefs.UpdateLong(PrefName.ImageWindowingMax,slider.MaxVal);
+			})) {
+				return;
+			}
 			//Prefs.UpdateBool(PrefName.ScannerSuppressDialog,checkScanDocShowOptions.Checked);
 			//Prefs.UpdateLong(PrefName.ScannerResolution,PIn.Long(textScanDocResolution.Text));
 			ComputerPrefs.Update(ComputerPrefs.LocalComputer);

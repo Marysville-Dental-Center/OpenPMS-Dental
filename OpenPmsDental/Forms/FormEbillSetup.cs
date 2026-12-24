@@ -11,9 +11,12 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class FormEbillSetup:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private List<Ebill> _listEbills;
 		///<summary>Stale deep copy of _listEbills to use with sync.</summary>
 		private List<Ebill> _listEbillsOld;
@@ -335,19 +338,23 @@ namespace OpenPmsDental {
 			if(methodIndex==1 && string.IsNullOrEmpty(textStatementURL.Text)) {
 				textStatementURL.Text=EbillSettings.DXC_URL_DEFAULT;
 			}
-			if(Prefs.UpdateString(PrefName.BillingUseElectronic,billingUseElectronic)
-				| Prefs.UpdateString(PrefName.BillingElectVendorId,textVendorId.Text)
-				| Prefs.UpdateString(PrefName.BillingElectVendorPMSCode,textVendorPMScode.Text)
-				| Prefs.UpdateString(PrefName.BillingElectCreditCardChoices,creditCard)
-				| Prefs.UpdateBool(PrefName.BillingElectCreatePDF,checkCreatePDF.Checked)
-				| (methodIndex==1 && Prefs.UpdateString(PrefName.BillingElectStmtUploadURL,textStatementURL.Text))
-				| (methodIndex==2 && Prefs.UpdateString(PrefName.BillingElectStmtOutputPathPos,textStatementURL.Text))
-				| (methodIndex==2 && Prefs.UpdateBool(PrefName.BillingElectIncludeClinicNums,checkIncludeClinicNum.Checked))
-				| (methodIndex==3 && Prefs.UpdateString(PrefName.BillingElectStmtOutputPathClaimX,textStatementURL.Text))
-				| (methodIndex==4 && Prefs.UpdateString(PrefName.BillingElectStmtOutputPathEds,textStatementURL.Text))
-				| Prefs.UpdateBool(PrefName.BillingElectIncludeAdjustDescript,checkIncludeAdjust.Checked))
-			{
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateString(PrefName.BillingUseElectronic,billingUseElectronic)
+					| Prefs.UpdateString(PrefName.BillingElectVendorId,textVendorId.Text)
+					| Prefs.UpdateString(PrefName.BillingElectVendorPMSCode,textVendorPMScode.Text)
+					| Prefs.UpdateString(PrefName.BillingElectCreditCardChoices,creditCard)
+					| Prefs.UpdateBool(PrefName.BillingElectCreatePDF,checkCreatePDF.Checked)
+					| (methodIndex==1 && Prefs.UpdateString(PrefName.BillingElectStmtUploadURL,textStatementURL.Text))
+					| (methodIndex==2 && Prefs.UpdateString(PrefName.BillingElectStmtOutputPathPos,textStatementURL.Text))
+					| (methodIndex==2 && Prefs.UpdateBool(PrefName.BillingElectIncludeClinicNums,checkIncludeClinicNum.Checked))
+					| (methodIndex==3 && Prefs.UpdateString(PrefName.BillingElectStmtOutputPathClaimX,textStatementURL.Text))
+					| (methodIndex==4 && Prefs.UpdateString(PrefName.BillingElectStmtOutputPathEds,textStatementURL.Text))
+					| Prefs.UpdateBool(PrefName.BillingElectIncludeAdjustDescript,checkIncludeAdjust.Checked))
+				{
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			if(_isApiWay) {
 				if(!SaveEbillsThroughApi()) {

@@ -26,7 +26,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormTreatmentPlanDiscount_Load(object sender,EventArgs e) {
-			textPercentage.Text=PrefC.GetString(PrefName.TreatPlanDiscountPercent);
+			textPercentage.Text=PrefC.GetDoubleText(PrefName.TreatPlanDiscountPercent);
 		}
 
 		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, W24): the discount of all of them through the OpenPMS API, in one call with its log; those of an ortho case

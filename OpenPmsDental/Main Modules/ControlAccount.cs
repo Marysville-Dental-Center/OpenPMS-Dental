@@ -265,9 +265,11 @@ namespace OpenPmsDental {
 		}
 
 		private void checkShowCompletePayPlans_Click(object sender,EventArgs e) {
-			if(Prefs.UpdateBool(PrefName.AccountShowCompletedPaymentPlans,checkShowCompletePayPlans.Checked)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+				if(Prefs.UpdateBool(PrefName.AccountShowCompletedPaymentPlans,checkShowCompletePayPlans.Checked)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			FillPaymentPlans();
 			RefreshModuleScreen(false); //so the grids get redrawn if the payment plans grid hides/shows itself.
 		}

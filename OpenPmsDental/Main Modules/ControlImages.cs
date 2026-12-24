@@ -870,7 +870,7 @@ namespace OpenPmsDental{
 			}
 			if(textImportAuto.Text==""){
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Set as default?")){
-					Prefs.UpdateString(PrefName.AutoImportFolder,folderBrowserDialog.SelectedPath);
+					PrefsL.TrySave(() => Prefs.UpdateString(PrefName.AutoImportFolder,folderBrowserDialog.SelectedPath));//MA-ROUTE-PREFS
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
 			}

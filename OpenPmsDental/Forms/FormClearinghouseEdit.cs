@@ -13,12 +13,15 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental{
 	/// <summary>
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormClearinghouseEdit : FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary></summary>
 		public bool IsNew;
 		private Clearinghouse _clearinghouseClin;
@@ -731,9 +734,11 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.OK;
 				return;
 			}
-			if(Clearinghouses.ClearDefaults(ClearinghouseHq.ClearinghouseNum)) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(() => {
+				if(Clearinghouses.ClearDefaults(ClearinghouseHq.ClearinghouseNum)) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 			ClearinghouseCur=null;
 			DialogResult=DialogResult.OK;
 		}
@@ -796,20 +801,22 @@ namespace OpenPmsDental{
 		///<summary>The window's settings that are no part of the clearinghouse.</summary>
 		private void SavePreferences() {
 			//If the DXC attachment saving preferences changed send a signal to have all clients update their preference cache.
-			bool hasPrefChanged=Prefs.UpdateBool(PrefName.SaveDXCSOAPAsXML,checkSaveDXCSoap.Checked);//Can't do this in the if check or we risk not running the right side of the OR.
-			//The partner identity is a setting of the program's own: ForkSettings.Save writes its security-log entry (no values) and the signal.
-			if(_isPartnerIdentityLoaded) {
-				DxcPartnerIdentity.Save(textPartnerClient.Text,textPartnerServiceID.Text);
-			}
-			if(ClearinghouseCur.CommBridge==EclaimsCommBridge.ClaimConnect) {
-				hasPrefChanged|=Prefs.UpdateBool(PrefName.SaveDXCAttachments,checkSaveAttachments.Checked);
-			}
-			else if(ClearinghouseCur.CommBridge==EclaimsCommBridge.EDS) {
-				hasPrefChanged|=Prefs.UpdateBool(PrefName.SaveEDSAttachments,checkSaveAttachments.Checked);
-			}
-  		if(hasPrefChanged) {
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
+			PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				bool hasPrefChanged=Prefs.UpdateBool(PrefName.SaveDXCSOAPAsXML,checkSaveDXCSoap.Checked);//Can't do this in the if check or we risk not running the right side of the OR.
+				//The partner identity is a setting of the program's own: ForkSettings.Save writes its security-log entry (no values) and the signal.
+				if(_isPartnerIdentityLoaded) {
+					DxcPartnerIdentity.Save(textPartnerClient.Text,textPartnerServiceID.Text);
+				}
+				if(ClearinghouseCur.CommBridge==EclaimsCommBridge.ClaimConnect) {
+					hasPrefChanged|=Prefs.UpdateBool(PrefName.SaveDXCAttachments,checkSaveAttachments.Checked);
+				}
+				else if(ClearinghouseCur.CommBridge==EclaimsCommBridge.EDS) {
+					hasPrefChanged|=Prefs.UpdateBool(PrefName.SaveEDSAttachments,checkSaveAttachments.Checked);
+				}
+	  		if(hasPrefChanged) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			});
 		}
 
 	}

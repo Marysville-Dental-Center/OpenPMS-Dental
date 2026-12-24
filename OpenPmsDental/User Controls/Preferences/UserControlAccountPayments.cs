@@ -150,7 +150,7 @@ namespace OpenPmsDental {
 			Changed|=EditedPrefs.UpdateBool(PrefName.AllowEmailCCReceipt,checkAllowEmailCCReceipt.Checked,checkAllowEmailCCReceipt.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.IncomeTransfersTreatNegativeProductionAsIncome,checkIncTxfrTreatNegProdAsIncome.Checked,checkIncTxfrTreatNegProdAsIncome.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,checkIncomeTransfersLimitToPatPayments.Checked,
-				checkIncomeTransfersLimitToPatPayments.Text,() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,
+				checkIncomeTransfersLimitToPatPayments.Text,() => LogChange(
 					"'Limit manual income transfers to the amount of patient payments' changed to "+(checkIncomeTransfersLimitToPatPayments.Checked ? "on" : "off")+"."));
 			Changed|=EditedPrefs.UpdateBool(PrefName.PaymentsCompletedDisableMerchantButtons,checkPaymentCompletedDisableMerchantButtons.Checked,checkPaymentCompletedDisableMerchantButtons.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.AllowPrepayProvider,checkAllowPrepayProvider.Checked,checkAllowPrepayProvider.Text);
@@ -182,5 +182,12 @@ namespace OpenPmsDental {
 			}
 		}
 		#endregion Methods - Public
+
+		///<summary>MA-ROUTE-PREFS: the OpenPMS API writes the line of a setting it saves.</summary>
+		private static void LogChange(string logText) {
+			if(!PrefsL.IsOn()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logText);
+			}
+		}
 	}
 }

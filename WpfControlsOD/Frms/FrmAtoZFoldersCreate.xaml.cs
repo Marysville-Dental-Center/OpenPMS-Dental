@@ -13,10 +13,13 @@ using System.Windows.Media.Imaging;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
 	public partial class FrmAtoZFoldersCreate : FrmODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 
 		///<summary></summary>
 		public FrmAtoZFoldersCreate()
@@ -77,8 +80,10 @@ namespace OpenPmsDental {
 				}
 				//Save new image path into the DocPath and 
 				//set "use A to Z folders" check-box to checked.
-				Prefs.UpdateString(PrefName.DocPath,rootDir);
-				Prefs.UpdateString(PrefName.AtoZfolderUsed,"1");
+				PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+					Prefs.UpdateString(PrefName.DocPath,rootDir);
+					Prefs.UpdateString(PrefName.AtoZfolderUsed,"1");
+				});
 				DataValid.SetInvalid(InvalidType.Prefs);//refreshes this computer and tells the others, which else would go on storing images in the old folder
 				//Prefs_client.RefreshClient();
 			}

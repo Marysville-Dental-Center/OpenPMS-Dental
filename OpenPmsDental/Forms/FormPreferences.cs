@@ -473,6 +473,24 @@ namespace OpenPmsDental {
 			//Only what the user changed is written (PrefEdits), compared with the values as they are now, which another computer may have changed.
 			Prefs.RefreshCache();
 			_prefEdits.StartSave();
+			if(!PrefsL.TrySave(null,_prefEdits,SavePages)) {
+				if(PrefsL.IsOn()) {
+					_prefEdits.UndoSave();//MA-ROUTE-PREFS: nothing of any page is saved
+				}
+				return;
+			}
+//todo: add DataValid.SetInvalid(InvalidType.Prefs); here when we remove FormClosing
+			//Special case. If server connection settings were updated, clear the dictionary of connections so it reinitializes all connections the next time it is accessed.
+			if(userControlServerConnections.DoClearConnectionDictionary) {
+				DataValid.SetInvalid(InvalidType.ConnectionStoreClear);
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Read-Only Server settings have been changed.");
+			}
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>All pages, then what another computer changed as well. False when a page refused. Through the OpenPMS API it is one request (docs/specs/api-preferences.md, 6.1).
+		///</summary>
+		private bool SavePages() {
 			if(!userControlMainWindow.SaveMainWindow()
 				||!userControlMainWindowMisc.SaveMainWindowMisc()
 				||!userControlApptGeneral.SaveApptGeneral()
@@ -503,7 +521,7 @@ namespace OpenPmsDental {
 				|| !userControlExperimentalPrefs.SaveExperimentalPrefs()
 				|| !SaveSyncedPrefs())
 			{
-				return;
+				return false;
 			}
 			if(_prefEdits.ListConflicts.Count>0) {
 				try {
@@ -511,21 +529,21 @@ namespace OpenPmsDental {
 				}
 				catch(ApplicationException ex) {//one of the program's own settings (ForkSettings.Save)
 					MessageBox.Show(ex.Message);
-					return;
+					return false;
 				}
 			}
-//todo: add DataValid.SetInvalid(InvalidType.Prefs); here when we remove FormClosing
-			//Special case. If server connection settings were updated, clear the dictionary of connections so it reinitializes all connections the next time it is accessed.
-			if(userControlServerConnections.DoClearConnectionDictionary) {
-				DataValid.SetInvalid(InvalidType.ConnectionStoreClear);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Read-Only Server settings have been changed.");
-			}
-			DialogResult=DialogResult.OK;
+			return true;
 		}
 
 		private void FormPreferences_FormClosing(object sender,FormClosingEventArgs e) {
 			//todo: this entire method needs to go away.
 			//Changed should be a local variable within the various Save methods.
+			if(PrefsL.IsOn()) {//MA-ROUTE-PREFS: the pages' Changed is also true for a save that was refused
+				if(_prefEdits.HasWritten) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+				return;
+			}
 			if(userControlMainWindow.Changed
 				|| userControlMainWindowMisc.Changed
 				|| userControlApptGeneral.Changed

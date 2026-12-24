@@ -153,7 +153,7 @@ namespace OpenPmsDental {
 		public void WritePrefs() {
 			ReportingServerPrefs reportingServerPrefs=GetServerPrefs();
 			Changed|=EditedPrefs.Save(ReportingServerPrefs.KEY,reportingServerPrefs.ToText(),() => ReportingServerPrefs.GetStored().ToText(),
-				() => SaveServerPrefs(reportingServerPrefs),checkReportingServerCompNameOrURI.Text);
+				() => SaveServerPrefs(reportingServerPrefs),checkReportingServerCompNameOrURI.Text,isProgramOwn:true);
 		}
 
 		///<summary>What the page shows. The certificate is set in Report Setup: it stays with a direct connection, and goes with the server otherwise.</summary>

@@ -40,6 +40,9 @@ namespace ImagingCapture.UI {
 				if(Prefs.UpdateLong(PrefName.VideoImageCategoryDefault,defNumNew)) {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
+				if(OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.IsOn()) {
+					return true;//MA-ROUTE-PREFS: the OpenPMS API writes the line
+				}
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Camera photo category changed from "+GetLogName(imageCategoryRule,defNumOld)
 					+" to "+GetLogName(imageCategoryRule,defNumNew)+" "+where+".");
 			}

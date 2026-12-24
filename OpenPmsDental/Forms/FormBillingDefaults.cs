@@ -9,6 +9,7 @@ using System.Linq;
 using OpenPmsDentalBusiness;
 using System.IO;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	///<summary>Billing Defaults. Since Open Dental 26.2 (P262-BILLING, docs/port-notes/P262-BILLING.md) the electronic billing settings have their own
@@ -16,6 +17,8 @@ namespace OpenPmsDental {
 	///while clinics are on (BillingDefaultsByClinic). The Statements box stays practice-wide. Saving a clinic writes only what changed for it
 	///(BillingDefaultsByClinic.SaveSettings with the settings as read), so a message it has no row for keeps following the practice defaults.</summary>
 	public partial class FormBillingDefaults:FormODBase {
+		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
+		private readonly PrefsShown _prefsShown=new PrefsShown();
 		///<summary>Key: ClinicNum (0 = the practice defaults). The settings as they were read, for the clinics shown so far.</summary>
 		private Dictionary<long,BillingDefaultsSettings> _dictionarySettingsOld=new Dictionary<long,BillingDefaultsSettings>();
 		///<summary>Key: ClinicNum (0 = the practice defaults). The settings as edited, for the clinics shown so far.</summary>
@@ -261,13 +264,22 @@ namespace OpenPmsDental {
 			if(!IsBillingEmailBodyValid()) {
 				return;
 			}
-			if(Prefs.UpdateLong(PrefName.BillingDefaultsLastDays,PIn.Long(textDays.Text))
-				| Prefs.UpdateBool(PrefName.BillingDefaultsIntermingle,checkIntermingled.Checked)
-				| Prefs.UpdateBool(PrefName.BillingDefaultsSinglePatient,checkSinglePatient.Checked)
-				| Prefs.UpdateBool(PrefName.BillingShowTransSinceBalZero,checkBoxBillShowTransSinceZero.Checked)
-				| StatementInserterBarcode.SetEnabled(checkInserterBarcode.Checked))//25.3
-			{
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+				if(Prefs.UpdateLong(PrefName.BillingDefaultsLastDays,PIn.Long(textDays.Text))
+					| Prefs.UpdateBool(PrefName.BillingDefaultsIntermingle,checkIntermingled.Checked)
+					| Prefs.UpdateBool(PrefName.BillingDefaultsSinglePatient,checkSinglePatient.Checked)
+					| Prefs.UpdateBool(PrefName.BillingShowTransSinceBalZero,checkBoxBillShowTransSinceZero.Checked)
+					| StatementInserterBarcode.SetEnabled(checkInserterBarcode.Checked))//25.3
+				{
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+				if(PrefsL.IsOn() && _dictionarySettings.ContainsKey(0) && !_dictionarySettings[0].IsSameAs(_dictionarySettingsOld[0])
+					&& BillingDefaultsByClinic.SaveSettings(_dictionarySettings[0],_dictionarySettingsOld[0]))
+				{
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
+			})) {
+				return;
 			}
 			//The messages: the practice defaults first, then each clinic that changed (P262-BILLING).
 			bool isPrefChanged=false;
@@ -276,6 +288,9 @@ namespace OpenPmsDental {
 				BillingDefaultsSettings settings=_dictionarySettings[clinicNum];
 				if(settings.IsSameAs(_dictionarySettingsOld[clinicNum])) {
 					continue;
+				}
+				if(clinicNum==0 && PrefsL.IsOn()) {
+					continue;//saved above, with the other preferences
 				}
 				if(!BillingDefaultsByClinic.SaveSettings(settings,_dictionarySettingsOld[clinicNum])) {
 					continue;

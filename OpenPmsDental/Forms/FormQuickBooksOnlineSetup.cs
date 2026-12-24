@@ -591,8 +591,10 @@ namespace OpenPmsDental {
 			if(!_progOld.Enabled && _progCur.Enabled
 				&& MsgBox.Show(MsgBoxButtons.YesNo,"You have enabled QuickBooks Online. Would you like to set it as your Deposit Software?"))
 			{
-				Prefs.UpdateInt(PrefName.AccountingSoftware,(int)AccountingSoftware.QuickBooksOnline);
-				DataValid.SetInvalid(InvalidType.Prefs);
+				PrefsL.TrySave(() => {//MA-ROUTE-PREFS
+					Prefs.UpdateInt(PrefName.AccountingSoftware,(int)AccountingSoftware.QuickBooksOnline);
+					DataValid.SetInvalid(InvalidType.Prefs);
+				});
 			}
 			DialogResult=DialogResult.OK;
 		}

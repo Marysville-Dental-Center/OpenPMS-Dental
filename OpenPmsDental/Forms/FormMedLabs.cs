@@ -60,7 +60,7 @@ namespace OpenPmsDental {
 						+"processing the original HL7 message text file.\r\nNumber failed")+": "+reconcileFailedCount);
 				}
 				if(reasonNotDone=="") {//else it is still to be done
-					Prefs.UpdateBool(PrefName.MedLabReconcileDone,true);
+					PrefsL.TrySave(() => Prefs.UpdateBool(PrefName.MedLabReconcileDone,true));//MA-ROUTE-PREFS
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
 			}
