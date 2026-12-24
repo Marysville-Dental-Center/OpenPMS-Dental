@@ -18,6 +18,15 @@ namespace OpenPmsDentalBusiness {
 			return Crud.DocumentAdjustCrud.SelectOne("SELECT * FROM documentadjust WHERE DocNum="+POut.Long(docNum));
 		}
 
+		///<summary>The saved filters of the image, or null when it has none or is not saved yet.</summary>
+		public static ImageAdjustSettings GetSettings(Document document) {
+			Meth.NoCheckMiddleTierRole();
+			if(document==null || document.DocNum==0) {
+				return null;
+			}
+			return GetForDoc(document.DocNum)?.ToSettings();
+		}
+
 		///<summary>The rows of these images, in one query. An image without a row has none in the list.</summary>
 		public static List<DocumentAdjust> GetForDocs(List<long> listDocNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

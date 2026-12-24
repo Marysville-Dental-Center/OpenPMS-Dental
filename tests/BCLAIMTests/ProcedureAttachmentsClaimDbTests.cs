@@ -13,6 +13,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalTests;
 using UnitTestsCore;
 using ProcedureAttachments=OpenPmsDentalBusiness.Api.ProcedureAttachments;
 using ProcedureAttachmentsClient=OpenPmsDentalBusiness.Api.Clearinghouse.ProcedureAttachmentsClient;
@@ -70,6 +71,27 @@ namespace BCLAIMTests {
 			Assert.IsTrue(File.Exists(Path.Combine(EmailAttaches.GetAttachPath(),claimAttach.ActualFileName)),"Written where Attach Images writes.");
 			Assert.AreEqual("Synthetic narrative one.\r\nSynthetic narrative two.",claimSaved.Narrative);
 			Assert.AreEqual(1,ClaimAttachKinds.GetRadiographFileNames(new List<string> { claimAttach.ActualFileName }).Count,"Recorded as a radiograph.");
+		}
+
+		///<summary>The copy of a DICOM image on a claim shows it as the Imaging module does, its saved filters included (it left them out).</summary>
+		[TestMethod]
+		public void MakeClaimFile_ADicomImage_HasItsSavedFilters() {
+			BClaimDb.SetStorage(DataStorageType.LocalAtoZ);
+			ClaimScenario scenario=ClaimScenario.Create("Z9788");
+			Document document=CreatePicture(scenario.Patient_);
+			Document documentOld=document.Copy();
+			document.FileName=Path.ChangeExtension(document.FileName,".dcm");
+			Documents.Update(document,documentOld);
+			File.WriteAllBytes(Path.Combine(ImageStore.GetPatientFolder(scenario.Patient_,ImageStore.GetPreferredAtoZpath()),document.FileName),SmallDicom.Create(32,32));
+			int GetGrey() {
+				ProcedureAttachmentsClaimFile? claimFile=ProcedureAttachmentsClaim.MakeClaimFile(Documents.GetByNum(document.DocNum));
+				Assert.IsNotNull(claimFile);
+				using Bitmap bitmap=new Bitmap(Path.Combine(EmailAttaches.GetAttachPath(),claimFile!.ClaimAttach.ActualFileName));
+				return bitmap.GetPixel(16,16).R;
+			}
+			Assert.AreEqual(64,GetGrey(),2,"No filters.");
+			DocumentAdjusts.Upsert(new DocumentAdjust { DocNum=document.DocNum,Gamma=1,IsInverted=true });
+			Assert.AreEqual(191,GetGrey(),2,"Inverted, as the module shows it.");
 		}
 
 		///<summary>PROC-ATTACH-UX: a crown and its build-up completed with one shared choice: the shared picture and the shared narrative are on the claim

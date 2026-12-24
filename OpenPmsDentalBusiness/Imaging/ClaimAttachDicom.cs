@@ -225,14 +225,16 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The file Edit Claim attaches for a DICOM document (FormImageSelectClaimAttach): the 8-bit copy (Render) as a JPEG, and the name
 		///to show. Throws an ODException with GetUnreadableMessage when the file cannot be read. Nothing is written; the caller stores the
 		///bytes in the EmailAttachments folder under a new .jpg name.</summary>
-		public static ClaimAttachDicomFile BuildClaimAttachFile(Document document,string patFolder) {
+		///<param name="imageAdjustSettings">The document's saved adjust filters (DocumentAdjusts.GetSettings), or null for none. Not optional, so that no
+		///caller leaves them out by oversight: the copy must show the image as the Imaging module does.</param>
+		public static ClaimAttachDicomFile BuildClaimAttachFile(Document document,string patFolder,ImageAdjustSettings imageAdjustSettings) {
 			BitmapDicom bitmapDicom=ReadDocument(document,patFolder);
-			return BuildClaimAttachFile(document,bitmapDicom);
+			return BuildClaimAttachFile(document,bitmapDicom,imageAdjustSettings);
 		}
 
 		///<summary>BuildClaimAttachFile for pixels already read.</summary>
-		public static ClaimAttachDicomFile BuildClaimAttachFile(Document document,BitmapDicom bitmapDicom) {
-			using Bitmap bitmap=Render(document,bitmapDicom);
+		public static ClaimAttachDicomFile BuildClaimAttachFile(Document document,BitmapDicom bitmapDicom,ImageAdjustSettings imageAdjustSettings) {
+			using Bitmap bitmap=Render(document,bitmapDicom,imageAdjustSettings);
 			if(bitmap==null) {
 				throw new ODException(GetUnreadableMessage(document?.FileName));
 			}

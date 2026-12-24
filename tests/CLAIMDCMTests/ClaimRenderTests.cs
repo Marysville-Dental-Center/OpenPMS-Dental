@@ -170,7 +170,7 @@ namespace CLAIMDCMTests {
 			foreach(bool isTwelveBit in new[] { false,true }) {
 				string fileName=isTwelveBit ? "Xray12.dcm" : "Xray16.dcm";
 				Document document=TestSupport.SaveDocument(_patFolder,fileName,isTwelveBit ? TestSupport.Write12() : TestSupport.Write16());
-				ClaimAttachDicomFile claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder);
+				ClaimAttachDicomFile claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder,null);
 				Assert.AreEqual(Path.ChangeExtension(fileName,".jpg"),claimAttachDicomFile.DisplayedFileName,"Edit Claim shows the .jpg that is attached");
 				Assert.AreEqual(TestSupport.Width,claimAttachDicomFile.Width);
 				Assert.AreEqual(TestSupport.Height,claimAttachDicomFile.Height);
@@ -195,7 +195,7 @@ namespace CLAIMDCMTests {
 			string hashBefore=TestSupport.Hash(path);
 			string settingsBefore=TestSupport.Settings(document);
 			string[] arrayFilesBefore=Directory.GetFiles(_patFolder,"*",SearchOption.AllDirectories);
-			ClaimAttachDicomFile claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder);
+			ClaimAttachDicomFile claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder,null);
 			Assert.AreEqual(40,claimAttachDicomFile.Width,"the crop's size");
 			Assert.AreEqual(20,claimAttachDicomFile.Height);
 			Assert.IsFalse(ClaimAttachDicom.IsDicomBytes(claimAttachDicomFile.FileBytes),"the copy, not the DICOM file");
@@ -212,7 +212,7 @@ namespace CLAIMDCMTests {
 			Assert.IsTrue(ImageHelper.IsDicomFileName(document.FileName),"dicom-fix: the module and ImageStore.OpenBitmapDicom open this name too (one DICOM test, ImageHelper.IsDicomPath)");
 			Assert.IsTrue(ClaimAttachDicom.IsDicomFileName(document.FileName),"ImageStore.Import does import it as DICOM");
 			CollectionAssert.AreEqual(DicomSubsetReader.Read(arrayBytes).BitmapDicom.ArrayDataRaw,ClaimAttachDicom.ReadDocument(document,_patFolder).ArrayDataRaw);
-			Assert.AreEqual("UPPER.jpg",ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder).DisplayedFileName);
+			Assert.AreEqual("UPPER.jpg",ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder,null).DisplayedFileName);
 		}
 
 		[TestMethod]

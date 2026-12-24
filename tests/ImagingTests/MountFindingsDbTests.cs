@@ -6,9 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.IO;
 using System.Linq;
-using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalTests;
@@ -61,40 +59,6 @@ namespace ImagingTests {
 		private static void Drop(Document document,Mount mount,MountItem? mountItem,Document? documentInSlot=null) {
 			Assert.AreEqual("",MountRegroup.ApplyDrop(new MountRegroup.DropRequest { DocumentSeen=document,MountNum=mount.MountNum,MountItemNumSlot=mountItem?.MountItemNum??0,
 				DocumentInSlotSeen=documentInSlot,FuncSizeBitmap=x => FindingPicture.SizeImage }).Error);
-		}
-
-		///<summary>A small 16-bit DICOM file, explicit little endian, all grey.</summary>
-		private static byte[] MakeDicom(int width,int height) {
-			using MemoryStream memoryStream=new MemoryStream();
-			using BinaryWriter binaryWriter=new BinaryWriter(memoryStream);
-			void Write(ushort group,ushort element,string vr,byte[] arrayValue) {
-				binaryWriter.Write(group);
-				binaryWriter.Write(element);
-				binaryWriter.Write(Encoding.ASCII.GetBytes(vr));
-				if(vr=="OW") {
-					binaryWriter.Write((ushort)0);
-					binaryWriter.Write(arrayValue.Length);
-				}
-				else {
-					binaryWriter.Write((ushort)arrayValue.Length);
-				}
-				binaryWriter.Write(arrayValue);
-			}
-			byte[] arraySyntax=Encoding.ASCII.GetBytes("1.2.840.10008.1.2.1\0");
-			binaryWriter.Write(new byte[128]);
-			binaryWriter.Write(Encoding.ASCII.GetBytes("DICM"));
-			Write(0x0002,0x0000,"UL",BitConverter.GetBytes(8+arraySyntax.Length));
-			Write(0x0002,0x0010,"UI",arraySyntax);
-			Write(0x0028,0x0002,"US",BitConverter.GetBytes((ushort)1));
-			Write(0x0028,0x0004,"CS",Encoding.ASCII.GetBytes("MONOCHROME2 "));
-			Write(0x0028,0x0010,"US",BitConverter.GetBytes((ushort)height));
-			Write(0x0028,0x0011,"US",BitConverter.GetBytes((ushort)width));
-			Write(0x0028,0x0100,"US",BitConverter.GetBytes((ushort)16));
-			Write(0x0028,0x0101,"US",BitConverter.GetBytes((ushort)16));
-			Write(0x0028,0x0102,"US",BitConverter.GetBytes((ushort)15));
-			Write(0x0028,0x0103,"US",BitConverter.GetBytes((ushort)0));
-			Write(0x7FE0,0x0010,"OW",Enumerable.Repeat((byte)0x40,width*height*2).ToArray());
-			return memoryStream.ToArray();
 		}
 
 		private static ImageDraw GetFinding(long docNum) {
@@ -232,7 +196,7 @@ namespace ImagingTests {
 			Assert.AreEqual(FindingPicture.SizeImage,ImageStore.GetImageSize(document),"Not turned.");
 			Document documentOld=document.Copy();
 			document.FileName="finding.dcm";
-			document.RawBase64=Convert.ToBase64String(MakeDicom(6,4));
+			document.RawBase64=Convert.ToBase64String(SmallDicom.Create(6,4));
 			Documents.Update(document,documentOld);
 			Assert.AreEqual(new Size(6,4),ImageStore.GetImageSize(document));
 			documentOld=document.Copy();

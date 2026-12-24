@@ -36,7 +36,7 @@ namespace CLAIMDCMTests {
 				string path=Path.Combine(_patFolder,fileName);
 				string hashBefore=TestSupport.Hash(path);
 				//Edit Claim (FormImageSelectClaimAttach): no copy is built, so no claimattach row or file is made.
-				AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder),fileName),fileName);
+				AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder,null),fileName),fileName);
 				//The DentalXChange image picker and the windows' preview read the document the same way.
 				AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.ReadDocument(document,_patFolder),fileName),fileName);
 				//Send File, Add Image and Paste read the file from disk; Edit Claim's Import checks it before importing.
@@ -48,16 +48,16 @@ namespace CLAIMDCMTests {
 		[TestMethod]
 		public void MalformedDcm_UpperCaseName_IsRefusedCleanly() {
 			Document document=TestSupport.SaveDocument(_patFolder,"BROKEN.DCM",new byte[] { 0,1,2,3 });
-			AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder),"BROKEN.DCM"),"BROKEN.DCM");
+			AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder,null),"BROKEN.DCM"),"BROKEN.DCM");
 		}
 
 		[TestMethod]
 		public void MissingOrEmptyDcm_IsRefusedCleanly() {
 			Document documentMissing=new Document { FileName="gone.dcm",WindowingMax=255 };
-			AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.BuildClaimAttachFile(documentMissing,_patFolder),"missing"),"gone.dcm");
+			AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.BuildClaimAttachFile(documentMissing,_patFolder,null),"missing"),"gone.dcm");
 			AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.ReadFile(Path.Combine(_patFolder,"gone.dcm")),"missing"),"gone.dcm");
 			Document documentEmpty=TestSupport.SaveDocument(_patFolder,"empty.dcm",new byte[0]);
-			AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.BuildClaimAttachFile(documentEmpty,_patFolder),"empty"),"empty.dcm");
+			AssertClearMessage(TestSupport.AssertThrowsOD(() => ClaimAttachDicom.BuildClaimAttachFile(documentEmpty,_patFolder,null),"empty"),"empty.dcm");
 			TestSupport.AssertThrowsOD(() => ClaimAttachDicom.ReadDocument(null,_patFolder),"no document");
 			Assert.IsNull(ClaimAttachDicom.Render(null,null));
 			Assert.IsNull(ClaimAttachDicom.RenderFile(null));

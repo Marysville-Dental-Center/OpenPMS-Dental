@@ -19,6 +19,7 @@
     <Compile Include="..\ForkMigrationTests\TestDb.cs">
       <Link>TestDb.cs</Link>
     </Compile>
+    <Compile Include="..\Shared\SmallDicom.cs" Link="Shared\SmallDicom.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

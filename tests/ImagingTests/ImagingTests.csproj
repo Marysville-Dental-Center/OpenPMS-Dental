@@ -19,6 +19,7 @@
     </Compile>
     <!-- Marks on a picture, and where the program draws them in a mount. -->
     <Compile Include="..\Shared\FindingPicture.cs" Link="Shared\FindingPicture.cs" />
+    <Compile Include="..\Shared\SmallDicom.cs" Link="Shared\SmallDicom.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

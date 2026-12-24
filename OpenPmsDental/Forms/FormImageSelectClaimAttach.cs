@@ -337,7 +337,7 @@ namespace OpenPmsDental{
 			try {
 				byte[] arrayBytes;
 				if(ClaimAttachDicom.IsDicomFileName(document.FileName)) {
-					arrayBytes=ClaimAttachDicom.BuildClaimAttachFile(document,patFolder)?.FileBytes;
+					arrayBytes=ClaimAttachDicom.BuildClaimAttachFile(document,patFolder,DocumentAdjusts.GetSettings(document))?.FileBytes;
 				}
 				else {
 					if(!ImageHelper.HasImageExtension(document.FileName)) {
@@ -689,14 +689,14 @@ namespace OpenPmsDental{
 				if(CloudStorage.IsCloudStorage) {
 					UI.ProgressWin progressWinDownload=new UI.ProgressWin();
 					progressWinDownload.StartingMessage="Downloading...";
-					progressWinDownload.ActionMain=() => claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,patientFolder);
+					progressWinDownload.ActionMain=() => claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,patientFolder,DocumentAdjusts.GetSettings(document));
 					progressWinDownload.ShowDialog();
 					if(progressWinDownload.IsCancelled) {
 						return;
 					}
 				}
 				else {
-					claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,patientFolder);
+					claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,patientFolder,DocumentAdjusts.GetSettings(document));
 				}
 			}
 			catch(ODException ex) {

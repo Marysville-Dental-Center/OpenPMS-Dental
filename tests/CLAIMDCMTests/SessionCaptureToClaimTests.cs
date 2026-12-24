@@ -169,7 +169,7 @@ namespace CLAIMDCMTests {
 			string hashBefore=TestSupport.Hash(path);
 			string settingsBefore=TestSupport.Settings(document);
 			//Edit Claim (FormImageSelectClaimAttach.SaveAttachmentDicom): the JPEG copy, named .jpg.
-			ClaimAttachDicomFile claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder);
+			ClaimAttachDicomFile claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,_patFolder,null);
 			Assert.AreEqual(Path.ChangeExtension(document.FileName,".jpg"),claimAttachDicomFile.DisplayedFileName,label);
 			using(Bitmap bitmap=TestSupport.DecodeJpeg(claimAttachDicomFile.FileBytes)) {
 				AssertBands(bitmap,arrayExpected,label+" Edit Claim");

@@ -165,7 +165,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				string displayedFileName=document.FileName;
 				string extension;
 				if(ClaimAttachDicom.IsDicomFileName(document.FileName)) {
-					ClaimAttachDicomFile? claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,patFolder);
+					ClaimAttachDicomFile? claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,patFolder,DocumentAdjusts.GetSettings(document));
 					arrayBytes=claimAttachDicomFile?.FileBytes;
 					displayedFileName=claimAttachDicomFile?.DisplayedFileName??document.FileName;
 					extension=ClaimAttachDicom.JpegExtension;

@@ -524,4 +524,5 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Lab results: the PDF of a lab without a patient is kept with the practice's images, so it can be attached later.
 - AI findings stay on their teeth when an X-ray in a mount is dragged to another slot, swapped, moved or sized, turned, flipped or retaken, when a slot is moved in the mount's layout, and when an image goes into a mount
   or out of one, also a turned, flipped or cropped one. Before, they could show over the empty slot or over another X-ray.
+- A DICOM X-ray attached to a claim has the filters saved for it in Enhance, as it shows in the Imaging module.
 - AI findings that arrive after the X-ray was moved are drawn where it is now, and those of an unmounted X-ray no longer show on the picture of the mount sent with a claim or shown on a sheet.

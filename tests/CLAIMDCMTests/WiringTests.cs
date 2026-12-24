@@ -35,7 +35,7 @@ namespace CLAIMDCMTests {
 			AssertBefore(save,"SaveAttachmentDicom(document,patientfolder);","ClaimAttachImage.BuildFileBytes(",
 				"The DICOM branch returns before the original file is read and attached (CLAIM-DCM 1: every other file is read as bytes).");
 			string saveDicom=MethodBody(source,"private void SaveAttachmentDicom(Document document,string patientFolder) {");
-			StringAssert.Contains(saveDicom,"ClaimAttachDicom.BuildClaimAttachFile(document,patientFolder)");
+			StringAssert.Contains(saveDicom,"ClaimAttachDicom.BuildClaimAttachFile(document,patientFolder,DocumentAdjusts.GetSettings(document))");
 			StringAssert.Contains(saveDicom,"+ClaimAttachDicom.JpegExtension;");
 			StringAssert.Contains(saveDicom,"ClaimAttachNew.DisplayedFileName=claimAttachDicomFile.DisplayedFileName;");
 			StringAssert.Contains(saveDicom,"CloudStorage.Upload(attachPath,newName,claimAttachDicomFile.FileBytes)");
