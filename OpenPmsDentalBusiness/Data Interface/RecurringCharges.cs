@@ -62,6 +62,7 @@ namespace OpenPmsDentalBusiness {
 				recurringCharge.RecurringChargeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),recurringCharge);
 				return recurringCharge.RecurringChargeNum;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("RecurringCharges.Insert");//with the payment, or by the API's run
 			return Crud.RecurringChargeCrud.Insert(recurringCharge);
 		}
 
@@ -71,6 +72,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),recurringCharge);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("RecurringCharges.Update");
 			Crud.RecurringChargeCrud.Update(recurringCharge);
 		}
 
@@ -80,12 +82,16 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),recurringChargeNum);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("RecurringCharges.Delete");
 			Crud.RecurringChargeCrud.Delete(recurringChargeNum);
 		}
 
 		///<summary>Deletes a recurring charge that is pending, with a line in the Audit Trail. False when it is no longer pending: nothing is deleted.</summary>
 		public static bool DeletePending(long recurringChargeNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Ledger.RepeatChargeSaves.DeletePendingRecurring(recurringChargeNum);
+			}
 			RecurringCharge recurringCharge=GetOne(recurringChargeNum);
 			if(recurringCharge==null || recurringCharge.ChargeStatus!=RecurringChargeStatus.NotYetCharged) {
 				return false;
@@ -105,6 +111,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listRecurringCharges);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("RecurringCharges.DeleteMany");
 			string command=@"DELETE FROM recurringcharge
 				WHERE RecurringChargeNum IN("+string.Join(",",listRecurringCharges.Select(x => POut.Long(x.RecurringChargeNum)))+")";
 			Db.NonQ(command);

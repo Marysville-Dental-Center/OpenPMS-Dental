@@ -350,6 +350,8 @@ namespace OpenPmsDentalBusiness.Api {
 			switch(apiArea) {
 				case ApiArea.Statements:
 					return ApiStatements.JobFeatures;
+				case ApiArea.Ledger:
+					return Ledger.LedgerOperations.JobFeatures;
 				default:
 					return Array.Empty<(string,string)>();
 			}

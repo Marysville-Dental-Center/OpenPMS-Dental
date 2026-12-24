@@ -51,6 +51,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),charge);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("RepeatCharges.Update");//the window's save is RepeatChargeSaves.Save
 			Crud.RepeatChargeCrud.Update(charge);
 		}
 
@@ -59,6 +60,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),repeatChargeNum,chargeAmt);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("RepeatCharges.UpdateChargeAmt");
 			string command="UPDATE repeatcharge SET ChargeAmt="+POut.Double(chargeAmt)+" "
 				+"WHERE RepeatChargeNum="+POut.Long(repeatChargeNum);
 			Db.NonQ(command);
@@ -70,6 +72,9 @@ namespace OpenPmsDentalBusiness {
 				charge.RepeatChargeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),charge);
 				return charge.RepeatChargeNum;
 			}
+			if(Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Ledger.RepeatChargeSaves.Insert(charge);//and its log line
+			}
 			return Crud.RepeatChargeCrud.Insert(charge);
 		}
 
@@ -79,6 +84,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),charge);
 				return;
 			}
+			Api.Ledger.LedgerCalls.CheckDirect("RepeatCharges.Delete");
 			string command="DELETE FROM repeatcharge WHERE RepeatChargeNum ="+POut.Long(charge.RepeatChargeNum);
 			Db.NonQ(command);
 		}
@@ -88,6 +94,9 @@ namespace OpenPmsDentalBusiness {
 		{
 			bool hasChanges=false;
 			Meth.NoCheckMiddleTierRole();
+			if(Api.Ledger.LedgerCalls.IsOn()) {
+				return;//the API writes it with the charge (MA-ROUTE-LEDGER)
+			}
 			string secLogText="";
 			//RepeatChargeNum
 			string newVal="";

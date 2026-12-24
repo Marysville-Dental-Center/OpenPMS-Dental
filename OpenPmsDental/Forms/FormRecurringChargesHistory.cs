@@ -219,7 +219,11 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			if(!RecurringCharges.DeletePending(recurringCharge.RecurringChargeNum)) {
+			bool isDeleted=false;
+			if(!LedgerL.TrySave(this,() => isDeleted=RecurringCharges.DeletePending(recurringCharge.RecurringChargeNum))) {
+				return;
+			}
+			if(!isDeleted) {
 				MsgBox.Show(this,"This recurring charge is no longer pending. Unable to delete.");
 				return;
 			}

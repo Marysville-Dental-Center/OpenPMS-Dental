@@ -7,6 +7,7 @@ using System.Text;
 using System.IO;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using CodeBase;
 using System.Text.RegularExpressions;
@@ -81,6 +82,19 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This cannot be undone. Do you wish to continue?")) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the amounts, the commlogs and the log lines, in one save
+				HashSet<long> hashSetChanged=new HashSet<long>();
+				bool? isEnabled=comboIsEnabled.SelectedIndex==2 ? (bool?)null : comboIsEnabled.SelectedIndex==0;
+				if(!LedgerL.TrySave(this,() => hashSetChanged=RepeatChargeSaves.ChangeAmounts(this,PIn.String(textProcCode.Text),PIn.Double(textChargeAmount.Text),PIn.Double(textChargeAmountNew.Text),
+					PIn.Long(textPatNumSuperFamilyHead.Text),PIn.Date(textDateStart.Text),isEnabled)))
+				{
+					return;
+				}
+				_listRepeatCharges.RemoveAll(x => !hashSetChanged.Contains(x.RepeatChargeNum));//somebody else changed it at the same moment
+				_listRepeatCharges.ForEach(x => x.ChargeAmt=PIn.Double(textChargeAmountNew.Text));
+				WriteToDesktop();
 				return;
 			}
 			if(TaskCalls.IsOn() && !SetupListsL.TrySave(() => Commlogs.InsertMany(_listRepeatCharges.Select(MakeCommlog).ToList(),CommlogOrigin.RepeatingCharge))) {

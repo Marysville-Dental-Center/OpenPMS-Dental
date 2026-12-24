@@ -1942,7 +1942,10 @@ namespace OpenPmsDental {
 			repeatCharge.DateStart=DateTime.Today;
 			repeatCharge.DateStop=DateTime.Today.AddMonths(11);
 			repeatCharge.IsEnabled=true;
-			repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge);
+			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+				ModuleSelected(_patient.PatNum);
+				return;
+			}
 			RepeatCharges.InsertRepeatChargeChangeSecurityLogEntry(repeatCharge,EnumPermType.RepeatChargeCreate,_patient,isAutomated:false);
 			repeatCharge=new RepeatCharge();
 			repeatCharge.PatNum=_patient.PatNum;
@@ -1950,7 +1953,10 @@ namespace OpenPmsDental {
 			repeatCharge.ChargeAmt=119;
 			repeatCharge.DateStart=DateTime.Today.AddYears(1);
 			repeatCharge.IsEnabled=true;
-			repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge);
+			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+				ModuleSelected(_patient.PatNum);
+				return;
+			}
 			RepeatCharges.InsertRepeatChargeChangeSecurityLogEntry(repeatCharge,EnumPermType.RepeatChargeCreate,_patient,isAutomated:false);
 			ModuleSelected(_patient.PatNum);
 		}
@@ -1966,7 +1972,10 @@ namespace OpenPmsDental {
 			repeatCharge.ChargeAmt=89;
 			repeatCharge.DateStart=DateTime.Today;
 			repeatCharge.IsEnabled=true;
-			repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge);
+			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+				ModuleSelected(_patient.PatNum);
+				return;
+			}
 			RepeatCharges.InsertRepeatChargeChangeSecurityLogEntry(repeatCharge,EnumPermType.RepeatChargeCreate,_patient,isAutomated:false);
 			ModuleSelected(_patient.PatNum);
 		}
@@ -1983,7 +1992,10 @@ namespace OpenPmsDental {
 			repeatCharge.DateStart=DateTime.Today;
 			repeatCharge.DateStop=DateTime.Today.AddMonths(11);
 			repeatCharge.IsEnabled=true;
-			repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge);
+			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+				ModuleSelected(_patient.PatNum);
+				return;
+			}
 			RepeatCharges.InsertRepeatChargeChangeSecurityLogEntry(repeatCharge,EnumPermType.RepeatChargeCreate,_patient,isAutomated:false);
 			repeatCharge=new RepeatCharge();
 			repeatCharge.PatNum=_patient.PatNum;
@@ -1991,7 +2003,10 @@ namespace OpenPmsDental {
 			repeatCharge.ChargeAmt=129;
 			repeatCharge.DateStart=DateTime.Today.AddYears(1);
 			repeatCharge.IsEnabled=true;
-			repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge);
+			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+				ModuleSelected(_patient.PatNum);
+				return;
+			}
 			RepeatCharges.InsertRepeatChargeChangeSecurityLogEntry(repeatCharge,EnumPermType.RepeatChargeCreate,_patient,isAutomated:false);
 			ModuleSelected(_patient.PatNum);
 		}

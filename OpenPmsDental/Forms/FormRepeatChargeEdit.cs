@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.Procs;
 using CodeBase;
 
@@ -17,6 +18,8 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		private RepeatCharge _repeatCharge;
 		private RepeatCharge _repeatChargeOld;
+		///<summary>The questions that were answered with Yes, sent with the save.</summary>
+		private readonly List<string> _listAnswered=new List<string>();
 		private bool _isErx;
 
 		///<summary>The eService that this procedure is associated to if it associated to one.</summary>
@@ -251,6 +254,12 @@ namespace OpenPmsDental{
 			if(!UpdateRepeatCharge(chargeManual)) {
 				return;
 			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the procedure and the prepayments moved onto it, in one save
+				if(LedgerL.TrySave(this,() => RepeatChargeSaves.AddNow(this,chargeManual))) {
+					MsgBox.Show(this,"Procedure added.");
+				}
+				return;
+			}
 			if(ProceduresArea.IsOn()) {
 				AddManualRouted(chargeManual);
 				return;
@@ -324,6 +333,12 @@ namespace OpenPmsDental{
 		}
 
 		private void butDelete_Click(object sender, EventArgs e) {
+			if(LedgerCalls.IsOn()) {
+				if(_repeatChargeOld.RepeatChargeNum==0 || LedgerL.TrySave(this,() => RepeatChargeSaves.Delete(_repeatCharge,_repeatChargeOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			Patient patientOld=Patients.GetPat(_repeatCharge.PatNum);
 			RepeatCharges.InsertRepeatChargeChangeSecurityLogEntry(_repeatCharge,EnumPermType.RepeatChargeDelete,patientOld,isAutomated:false);
 			RepeatCharges.Delete(_repeatCharge);
@@ -359,6 +374,7 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"The start date is after the stop date.  Continue?")) {
 					return false;
 				}
+				_listAnswered.Add(RepeatChargeSaves.CodeStartAfterStop);
 			}
 			if(_isErx && !Regex.IsMatch(textNpi.Text,"^[0-9]{10}$")) {
 				MsgBox.Show(this,"Invalid NPI.  Must be 10 digits.");
@@ -404,6 +420,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, EventArgs e){
+			_listAnswered.Clear();
 			if(!UpdateRepeatCharge(_repeatCharge)) {
 				return;
 			}
@@ -416,6 +433,13 @@ namespace OpenPmsDental{
 			Patient patientNewChange=patientOldChange.Copy();
 			if(patientNewChange.PatStatus==PatientStatus.Deleted) {
 				MsgBox.Show("Patient has been deleted by another user.");
+				return;
+			}
+			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the patient's billing day and the charge, in one save
+				int billingDay=PrefC.GetBool(PrefName.BillingUseBillingCycleDay) ? PIn.Int(textBillingDay.Text,hasExceptions:false) : 0;
+				if(LedgerL.TrySave(this,() => RepeatChargeSaves.Save(_repeatCharge,IsNew ? null : _repeatChargeOld,billingDay==0 ? (int?)null : billingDay,_listAnswered,LedgerL.Ask))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay) && textBillingDay.Text!="") {

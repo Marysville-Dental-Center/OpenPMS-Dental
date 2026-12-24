@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
@@ -315,6 +316,10 @@ namespace OpenPmsDental {
 			if(MessageBox.Show(this,stringMessageConfirm,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
+			if(LedgerCalls.IsOn()) {
+				UndoRouted(PIn.Date(textDateUndo.Text));
+				return;
+			}
 			Adjustments.ChargeUndoData chargeUndoDataLate=new Adjustments.ChargeUndoData();
 			DateTime dateUndo=PIn.Date(textDateUndo.Text);
 			ProgressWin progressOD=new ProgressWin();
@@ -360,6 +365,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Run Late Charges?")) {
+				return;
+			}
+			if(LedgerCalls.IsOn()) {
+				RunRouted();
 				return;
 			}
 			List<StatementData> listStatementDatas=new List<StatementData>();

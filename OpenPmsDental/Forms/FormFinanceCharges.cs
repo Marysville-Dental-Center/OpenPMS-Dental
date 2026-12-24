@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Api.PreferencesArea;
 
@@ -216,6 +217,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			bool isBillingCharge=radioBillingCharge.Checked;
+			if(LedgerCalls.IsOn()) {
+				UndoRouted(dateUndo,chargeType);
+				return;
+			}
 			Adjustments.ChargeUndoData chargeUndoData=new Adjustments.ChargeUndoData();
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => chargeUndoData=Adjustments.UndoFinanceOrBillingCharges(dateUndo,isBillingCharge);
@@ -270,15 +275,18 @@ namespace OpenPmsDental{
 			if(Security.IsGlobalDateLock(EnumPermType.AdjustmentCreate,date)) {
 				return;
 			}
+			List<string> listAnswered=new List<string>();//MA-ROUTE-LEDGER: the questions answered here
 			if(PrefC.GetDate(PrefName.FinanceChargeLastRun).AddDays(25)>date && radioFinanceCharge.Checked) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Warning.  Finance charges should not be run more than once per month.  Continue?")) {
 					return;
 				}
+				listAnswered.Add(AccountChargeRuns.CodeChargedRecently);
 			} 
 			else if(PrefC.GetDate(PrefName.BillingChargeLastRun).AddDays(25)>date && radioBillingCharge.Checked) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Warning.  Billing charges should not be run more than once per month.  Continue?")) {
 					return;
 				}
+				listAnswered.Add(AccountChargeRuns.CodeChargedRecently);
 			}
 			if(listBillType.SelectedIndices.Count==0) {
 				MsgBox.Show(this,"Please select at least one billing type first.");
@@ -288,8 +296,15 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"The APR is much lower than normal. Do you wish to proceed?")) {
 					return;
 				}
+				if(radioFinanceCharge.Checked) {
+					listAnswered.Add(AccountChargeRuns.CodeLowApr);
+				}
 			}
 			string chargeType=(radioFinanceCharge.Checked?"Finance":"Billing");//For display only
+			if(LedgerCalls.IsOn()) {
+				RunRouted(date,chargeType,listAnswered);
+				return;
+			}
 			_chargesAdded=0;//Counts are per run, so a run after a cancelled one reports and logs only its own charges.
 			_chargesProcessed=0;
 			lock(_lockCharges) {
