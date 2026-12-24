@@ -1004,6 +1004,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
     the others (`ProcedureCodes.GetTextsTooLongError`), as `applyProcedureCodeImport` refuses it.
 35. `DI/DatabaseMaintenances.cs`, Notes White Space and Spec Char: changed signed procedure notes, whose signature was invalid then. **Fixed**: a `procnote` row with `Signature` or `Signature2` stays as it is and is named in the
     log ([BUGS-SIGNED-NOTES](../port-notes/BUGS-SIGNED-NOTES.md)). The API: the exact rule is in [tasks and commlogs](api-tasks-commlog.md#9-bugs-found), 48 and 49.
+36. `M/ControlChart.cs:8506`: a procedure entered as complete in the Chart through its Edit Procedure window is in the Audit Trail twice, once by the window with the procedure's own tooth and once by the Chart with the teeth
+    selected. **Fixed in the API**, not in the program: `createProcedures` writes one line.
 
 ## 10. Questions for the owner
 

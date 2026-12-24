@@ -676,7 +676,7 @@ namespace OpenPmsDentalBusiness.Api {
 					throw Fail(new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId) { ProcNums=GetProcNums(arrayAnswer) });
 				case 403:
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)) {
-						UserDetail=GetUserDetail(apiOperation,code,problem) });
+						UserDetail=GetUserDetail(apiOperation,code,problem),Entry=GetEntry(arrayAnswer) });
 			}
 			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
@@ -687,6 +687,7 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
 			apiException.Question=GetQuestion(problem,arrayAnswer);
+			apiException.Entry=GetEntry(arrayAnswer);
 			if(status==409 && code==SetupLists.SetupListCalls.CodeConfirmRequired) {
 				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
 			}
@@ -745,9 +746,14 @@ namespace OpenPmsDentalBusiness.Api {
 			//G15: the claims it names, positive, each once, bounded.
 			List<long> listClaimNums=(problemQuestion.ClaimNums??new List<long>()).Where(x => x>0).Distinct().Take(ApiQuestion.ClaimNumsMax).ToList();
 			return new ApiQuestion(code,CleanText(problemQuestion.Text,1000),listChoices,listClaimNums) {
-				CodeNum=GetMember(arrayAnswer,"CodeNum",0),Entry=(int)Math.Min(GetMember(arrayAnswer,"Entry",-1),int.MaxValue),
+				CodeNum=GetMember(arrayAnswer,"CodeNum",0),Entry=GetEntry(arrayAnswer),
 				ProcNoteNum=GetMember(arrayAnswer,"ProcNoteNum",0),
 			};
+		}
+
+		///<summary>The place of the entry that a problem names, from 0; -1 for none.</summary>
+		private static int GetEntry(byte[]? arrayAnswer) {
+			return (int)Math.Min(GetMember(arrayAnswer,"Entry",-1),int.MaxValue);
 		}
 
 		///<summary>MA-ROUTE-PROC: a whole number, 0 or more, beside a problem's question, which the operations describe and the specification's Problem does

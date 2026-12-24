@@ -81,7 +81,8 @@ namespace OpenPmsDental {
 
 		///<summary>CLAIMS-MOVE-7: ClaimEdit.UpdateClaim through saveClaimEdit: the claim, its attachments with the kinds recorded since the window
 		///opened, the value and condition codes, Mark All Received's rows and the claim procedures' clinic. Then the procedures' place of service, the
-		///program's own table, as UpdateClaim writes it. Null when refused (shown) or a question cancelled: nothing written.</summary>
+		///program's own table, as UpdateClaim writes it; with the procedures through the API too it goes first, since this save may mark the claim as sent
+		///(MA-ROUTE-PROC, 34). Null when refused (shown) or a question cancelled: nothing written.</summary>
 		private ClaimEdit.UpdateData? UpdateClaimRouted(List<Procedure> listProceduresToUpdatePlaceOfService) {
 			Dictionary<long,ClaimProc> dictClaimProcs=new Dictionary<long,ClaimProc>();
 			foreach(ClaimProc claimProc in _listClaimProcsReceivedPending) {
@@ -93,20 +94,33 @@ namespace OpenPmsDental {
 				}
 				dictClaimProcs[claimProc.ClaimProcNum].ClinicNum=_claim.ClinicNum;//ClaimProcs.UpdateClinicNumForClaim
 			}
-			if(!ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
-				ClaimsApiQuestionL.Ask,out string errorText,out _eTagSaved,isNew:IsNew && _isOkSave,
-				claimSeen:_claimSeen))
-			{
+			bool SaveClaim() {
+				if(ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
+					ClaimsApiQuestionL.Ask,out string errorText,out _eTagSaved,isNew:IsNew && _isOkSave,
+					claimSeen:_claimSeen))
+				{
+					return true;
+				}
 				if(errorText!="") {
 					MessageBox.Show(this,errorText);
 				}
+				return false;
+			}
+			bool isSaved=false;
+			if(OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {
+				ProceduresQuestionL.TrySave(this,() => isSaved=OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.SaveClaimWithPlace(listProceduresToUpdatePlaceOfService,
+					_claim.PlaceService,SaveClaim));
+			}
+			else if(SaveClaim()) {
+				isSaved=true;
+				Procedures.UpdatePlaceServiceOfClaim(listProceduresToUpdatePlaceOfService,_claim.PlaceService);
+			}
+			if(!isSaved) {
 				_isClaimSaveRefused=true;
 				return null;
 			}
 			_listClaimProcsReceivedPending.Clear();
 			_dictImageTypesPending.Clear();
-			//MA-ROUTE-PROC: refused, the claim is saved and its procedures keep their place of service.
-			ProceduresQuestionL.TrySave(this,() => Procedures.UpdatePlaceServiceOfClaim(listProceduresToUpdatePlaceOfService,_claim.PlaceService));
 			ClaimEdit.UpdateData updateData=new ClaimEdit.UpdateData();
 			updateData.ListSendQueueItems=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);
 			return updateData;

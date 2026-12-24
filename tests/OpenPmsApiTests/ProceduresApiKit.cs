@@ -142,9 +142,14 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
-		///<summary>A refusal with the program's words as its detail.</summary>
-		public static FakeSetupListsApi.Refusal Refused(int status,string code,string words) {
-			return new FakeSetupListsApi.Refusal(status,code,"The procedure cannot be changed this way",x => x["detail"]=words);
+		///<summary>A refusal with the program's words as its detail. entry: the place of the entry it names, -1 for none.</summary>
+		public static FakeSetupListsApi.Refusal Refused(int status,string code,string words,int entry=-1) {
+			return new FakeSetupListsApi.Refusal(status,code,"The procedure cannot be changed this way",x => {
+				x["detail"]=words;
+				if(entry>=0) {
+					x["Entry"]=entry;
+				}
+			});
 		}
 
 		///<summary>"METHOD path" of every request since the last call, and forgets them.</summary>

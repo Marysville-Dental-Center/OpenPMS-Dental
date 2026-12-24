@@ -193,6 +193,41 @@ namespace OpenPmsApi.Tests {
 		#endregion Sources
 
 		#region Edit Claim
+		///<summary>Edit Claim may mark the claim as sent with the save that changes its place of service: the procedures go first, while it is not sent. A claim that is not saved leaves
+		///them as they were, and a place that is refused leaves the claim.</summary>
+		[TestMethod]
+		public void EditClaim_ThePlaceOfService_GoesBeforeTheClaim_AndBackWhenTheClaimIsNotSaved() {
+			B.Procedure procedure1=Store(41,x => x.PlaceService=B.PlaceOfService.Office);
+			B.Procedure procedure2=Store(42,x => x.PlaceService=B.PlaceOfService.InpatHospital);
+			List<B.Procedure> listProcedures=new List<B.Procedure> { procedure1,procedure2 };
+			string GetPlaces() {
+				Assert.IsTrue(listProcedures.All(x => (string?)_kit.GetStored(x.ProcNum)["PlaceService"]==x.PlaceService.ToString()),"The window has what is stored.");
+				return string.Join(" ",listProcedures.Select(x => x.PlaceService));
+			}
+			bool isClaimSent=false;
+			_kit.ServeMany(ApiOperations.UpdateProcedures,(body,jsonObject) => {
+				if(isClaimSent) {
+					throw Refused(403,"permission_denied","Not authorized for: Claim Sent Edit");
+				}
+				jsonObject["PlaceService"]=body["PlaceService"]!.DeepClone();
+			});
+			Assert.IsFalse(ProcedureSaves.SaveClaimWithPlace(listProcedures,B.PlaceOfService.PatientsHome,() => {
+				Assert.AreEqual("PatientsHome PatientsHome",GetPlaces());
+				return false;//refused, or a question of it cancelled
+			}));
+			Assert.AreEqual("Office InpatHospital",GetPlaces());
+			Assert.IsTrue(ProcedureSaves.SaveClaimWithPlace(listProcedures,B.PlaceOfService.PatientsHome,() => isClaimSent=true));
+			Assert.AreEqual("PatientsHome PatientsHome",GetPlaces());
+			Assert.ThrowsExactly<ApiForbiddenException>(() => ProcedureSaves.SaveClaimWithPlace(listProcedures,B.PlaceOfService.Office,() => {
+				Assert.Fail("The claim is not saved.");
+				return true;
+			}));
+			Assert.AreEqual("PatientsHome PatientsHome",GetPlaces());
+			//The window
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs");
+			StringAssert.Contains(source,"ProcedureSaves.SaveClaimWithPlace(listProceduresToUpdatePlaceOfService,");
+		}
+
 		[TestMethod]
 		public void EditClaim_PlaceOfServiceAndProsthesis_AreOneCallForThoseThatGetTheSame() {
 			B.Procedure procedure1=Store(41);

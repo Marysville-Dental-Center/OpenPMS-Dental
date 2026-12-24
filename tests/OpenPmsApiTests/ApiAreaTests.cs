@@ -116,6 +116,19 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>A sheet or an eForm that is imported changes the patient and the medical history: with the chart's area on too it is one save with one line in the Audit Trail, as the
+		///program writes; with patients alone it is two.</summary>
+		[TestMethod]
+		public void Patients_IsNotSwitchedOnWithoutTheChart() {
+			Assert.IsTrue(!ApiRouting.AreasInThisBuild.Contains(ApiArea.Patients) || ApiRouting.AreasInThisBuild.Contains(ApiArea.Clinical),
+				"Switch the chart's area on with patients, or before it (docs/port-notes/MA-ROUTE-PAT.md).");
+		}
+
+		///<summary>A source file of the repository, for what a window does that no test can drive.</summary>
+		internal static string ReadSource(params string[] arrayParts) {
+			return System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot(),System.IO.Path.Combine(arrayParts)));
+		}
+
 		private static string FindRepoRoot() {
 			System.IO.DirectoryInfo? directoryInfo=new System.IO.DirectoryInfo(AppContext.BaseDirectory);
 			while(directoryInfo!=null && !System.IO.Directory.Exists(System.IO.Path.Combine(directoryInfo.FullName,"db","migrations"))) {

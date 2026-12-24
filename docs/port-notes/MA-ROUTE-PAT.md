@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-PAT, patients and families through the OpenPMS API, switched off
 
 Design: [api-patients.md](../specs/api-patients.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `b6429d1`; `682c7be` for the imports, the maintenance checks and the masked numbers, `720d4db` for the image folder, the family's note and the order of a procedure's referrals.
-**The program is unchanged:** `ApiArea.Patients` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with insurance plans, and only when no `PatientCalls.KeepDirect` is left.
+**The program is unchanged:** `ApiArea.Patients` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with insurance plans, with [the chart's area](MA-ROUTE-CHART.md) or after it (`Patients_IsNotSwitchedOnWithoutTheChart`), and only when no `PatientCalls.KeepDirect` is left.
 
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes. A refusal is shown and the window stays open; nothing unsaved is shown as saved. Someone else's change of the same field is refused with the
 field's name; of another field it is kept, and the save goes through.
@@ -94,7 +94,6 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 10 | An invalid head of a super family, repaired | Counted and logged rightly | BUG 38 |
 | 11 | Edit Patient, a relationship without a family member picked | Refused; the program stores a relative without a name | BUG 39 |
 | 12 | The Trophy folder, when two computers open the same patient at once | Both use the folder the first one stored; in the program the last one wins, and the images are in two folders | BUG 44 |
-| 15 | Import of a filled sheet or eForm, while the chart's clinical records are still saved directly | Two lines in the Audit Trail: the API's for the patient and the insurance, the program's for the medical history and the vital signs it saves after it. With both areas on, one save and one line | CLOSE (program): switch the two areas on together |
 | 17 | Provider Setup, Reassign | A patient whose provider was changed since the count keeps it | OWNER: as "Refuse with a message" (row 2) |
 | 18 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Patient` is served. Bugs 35 and 36 go with it | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 
@@ -105,7 +104,7 @@ Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 | The billing type of a new primary plan asks for Edit Billing Type alone | `updatePatient` with `BillingType` and nothing else, as F/FormInsPlan.cs (`SaveBillingTypeOfPlan`) sends it | the service's |
 | The Trophy bridge asks for no permission | `setPatientTrophyFolder` in place of `updatePatient` (`Patients.SetTrophyFolder`) | `TrophyFolder_IsItsOwnSave_...` |
 | The archived copy of a changed popup has the new end date | `updatePopup` takes it from the same save | `Popup_New_Changed_AndDeleted` |
-| Import writes one line in the Audit Trail | `importPatientForm` with `OtherChanges` (the insurance rows, saved before it) and `Health` (the medical history and the vital signs, once the chart area is on) | `Form_WithItsHistory_...`, `Window_BothAreasOn_...` |
+| Import writes one line in the Audit Trail | `importPatientForm` with `OtherChanges` (the insurance rows, saved before it) and `Health` (the medical history and the vital signs). With the chart's area off the program would write a second line for these, so patients is not switched on without it | `Form_WithItsHistory_...`, `Window_BothAreasOn_...` |
 | Reassign can be cancelled part way, and changes the patients staff were shown | `Patients` of `reassignPrimaryProviders`, one call for each | `Reassign_GoesOneByOne_...` |
 | The orthodontic chart taken after Change User is the user's changed to | `Openpms-Signer` on `setOrthoChartLock` ([MA-ROUTE-CHART](MA-ROUTE-CHART.md)) | `ClinicalOrthoTests` |
 | The Audit Trail has the computer's name and source None | the session's `SessionName` or `LogComputerName`, and `LogSource`; the service writes every line of this area with them (`log_patient`) | `ApiTransportTests` |

@@ -811,6 +811,8 @@ Found by the API's builder and by the parity audit (2026-12-23):
     does not tell them either (Employees.cs:183, FormEmployeeSelect.cs:171). **Fixed in the API**, not in the program: `removeProvidersFromSchedule`, `deleteEmployee`.
 36. Edit Appointment opened from the Chart or the patient's appointments shortens an appointment that overlaps also when it is being sent to the Unscheduled List (FormApptEdit.cs:2599), where nothing is in its way.
     **Fixed**: it keeps its length.
+37. A resize on the schedule that ends at the length there was (the lower edge clicked, or dragged back) is stored as a change: a row of the appointment's history and the line "Appointment resized from the appointment module."
+    (`ControlApptPanel.cs:1250`). **Fixed in the API**, not in the program: nothing changed, so nothing is written.
 
 ## 10. Questions for the owner
 

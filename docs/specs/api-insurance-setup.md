@@ -1,6 +1,6 @@
 # Insurance setup and fees onto the OpenPMS API (API-MIGRATE, track M-F)
 
-Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: the API closed its fifteen, service `842ec40dd`; one is left, in the program). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
+Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: the API closed its fifteen, service `842ec40dd`, and none is left). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
 
 Inventory and design, 2026-12-22, read from the program's source; section 7 says what was built. Part of [the plan](api-migration.md). Short names: **BIZ**
 `OpenPmsDentalBusiness/Data Interface`, **FRM** `OpenPmsDental/Forms`, **FRW** `WpfControlsOD/Frms`, **MOD** `OpenPmsDental/Main Modules`. `plan #81` in a log text is the
@@ -965,6 +965,11 @@ Found when the difference table was gone through again. All are **fixed** in the
 56. Every plan in `ALLPLANS.TXT` that is not in use here made a carrier. **Fixed**: the plan is looked for first. `applyTrojanPlan` makes none without a plan.
 57. **834 import made a carrier without a name** for a payer without one, and the next such payer's patients got its plans. **Fixed**: the payer is refused, named by its tax ID, and its members stay in the file.
 58. A carrier could be named with only spaces, in Edit Carrier and in the plan window. **Fixed**.
+
+Found when the rows were compared with the service `842ec40dd`:
+
+59. Edit Fee, a new fee whose box is emptied, then Save: two lines for a fee of 0 that never was, made before the window opened and deleted then (`FormFeeEdit.cs:54`). **Fixed in the API's path**, not in the direct one: nothing is
+    stored and nothing entered.
 
 ## 10. Questions for the owner
 

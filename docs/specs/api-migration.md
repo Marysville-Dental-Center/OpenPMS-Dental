@@ -80,6 +80,7 @@ Each row is one track: one design, one area feature, one subagent in its own wor
 
 Inventories and designs, as each is ready: setup lists, [part 1](api-setup-lists-1.md) and [part 2](api-setup-lists-2.md) (M-A); [procedures](api-procedures.md) (M-B); [patients and family](api-patients.md) (M-C);
 [appointments and schedule](api-appointments.md) (M-D); [treatment plans](api-treatment-plans.md) (M-E); [insurance setup and fees](api-insurance-setup.md) (M-F); [chart and clinical](api-chart-clinical.md) (M-G); [images, sheets and forms](api-images-forms.md) (M-H); [tasks, commlog and alerts](api-tasks-commlog.md) (M-I).
+Patients and family is switched on with the chart's area or after it: a sheet or an eForm that is imported changes both, and is one save with one line in the Audit Trail then.
 HL7 messages write the tables of most of these areas, so they have a design of their own: [HL7 messages](api-hl7.md). Its first step lets the areas be switched on at practices without HL7.
 
 **What the inventories changed:** M-B, M-D and M-E write each other's rows in ordinary use (reading the Treatment Plan module brings the plans in step with the procedures; moving an appointment re-dates its procedures), and cloning
@@ -128,11 +129,11 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
   | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 15 | 9 | 5 | 1 | 0 |
-  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 22 | 6 | 7 | 6 | 3 |
-  | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 15 | 10 | 4 | 0 | 1 |
-  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 10 | 3 | 1 | 1 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 21 | 7 | 7 | 7 | 0 |
+  | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 14 | 10 | 4 | 0 | 0 |
+  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 19 | 10 | 4 | 5 | 0 |
-  | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 10 | 5 | 0 | 1 |
+  | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 11 | 5 | 0 | 0 |
   | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 30 | 21 | 7 | 2 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
 

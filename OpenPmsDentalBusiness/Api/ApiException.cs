@@ -33,6 +33,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public string UserDetail { get; internal set; }="";
 		///<summary>createPatientClone (docs/specs/api-patients.md, 7.1): the clone that was made though the call failed after it, 0 for none.</summary>
 		public long PatNumClone { get; internal set; }
+		///<summary>MA-ROUTE-PROC: the place, from 0, of the entry the refusal is about, when the request had several (createProcedures); -1 when it names none.</summary>
+		public int Entry { get; internal set; }=-1;
 		///<summary>NAMES (record-names.md, section 8): the records the problem's texts name by number (Problem.references), checked; shown by their
 		///names where the refusal is shown to staff (ClaimsAreaRouted.GetUserText), never logged with names.</summary>
 		public IReadOnlyList<RecordReference> References { get; internal set; }=Array.Empty<RecordReference>();

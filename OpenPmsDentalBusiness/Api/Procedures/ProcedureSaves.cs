@@ -190,61 +190,63 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		///<summary>The codes of one quick charge of the account, each checked by its own Edit Procedure window: one request, so that the Audit Trail has one line that names them
-		///all. A question the user does not answer leaves its procedure out. Refused as a whole, each goes alone, so that one does not keep the others out, as the program
-		///stores them; each then has its own line. Throws when the one request got no answer.</summary>
+		///all. A question the user does not answer leaves its procedure out, and so does a refusal, which names the entry it is about: the others go again in one request. All
+		///are checked before the first is stored, so a refusal has stored nothing. One that names no entry is of them all. Throws when the API cannot be reached for several.</summary>
 		public static ProceduresEntered CreateQuickCharges(List<ProcedureSave> listProcedureSaves,Func<ApiQuestion,Procedure,string?> funcAsk) {
 			ProceduresEntered proceduresEntered=new ProceduresEntered();
 			List<ProcedureSave> listLeft=listProcedureSaves.ToList();
-			while(listLeft.Count>1) {//one alone is Create's
+			while(listLeft.Count>0) {
 				List<Procedure> listProcedures=listLeft.ConvertAll(x => x.Procedure);
-				JsonObject body=new JsonObject { ["PatNum"]=listProcedures[0].PatNum,["Source"]=ProcedureSources.QuickCharge,
-					["Entries"]=new JsonArray(listLeft.Select(x => (JsonNode?)MakeEntry(x)).ToArray()),
-					["EditedEntries"]=new JsonArray(listLeft.Select(x => (JsonNode?)MakeEdited(x)).ToArray()) };
 				int entryDeclined=-1;
-				try {
-					ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(listProcedureSaves,ApiOperations.CreateProcedures,body,apiQuestion => {
-						int entry=Math.Min(Math.Max(apiQuestion.Entry,0),listLeft.Count-1);
-						string? answer=funcAsk(apiQuestion,listLeft[entry].Procedure);
-						if(!ProcedureCalls.IsGoingOn(apiQuestion,answer)) {
-							entryDeclined=entry;
-						}
-						return answer;
-					},isCreating:true);
-					List<JsonObject> listItems=GetItems(apiResponse.Value!,ApiOperations.CreateProcedures.OperationId,listLeft.Count);
-					for(int i=0;i<listLeft.Count;i++) {
-						TakeStored(listProcedures[i],listItems[i],ApiOperations.CreateProcedures.OperationId);
+				string? Ask(ApiQuestion apiQuestion) {
+					int entry=Math.Min(Math.Max(apiQuestion.Entry,0),listLeft.Count-1);
+					string? answer=funcAsk(apiQuestion,listLeft[entry].Procedure);
+					if(!ProcedureCalls.IsGoingOn(apiQuestion,answer)) {
+						entryDeclined=entry;
 					}
-					AfterStatusesChanged(listProcedures.Select(x => (x,ProcStat.D)).ToList());
+					return answer;
+				}
+				try {
+					if(listLeft.Count==1) {
+						listLeft[0].Source=ProcedureSources.QuickCharge;
+						Create(listLeft[0],Ask);
+					}
+					else {
+						CreateTogether(listProcedureSaves,listLeft,Ask);
+					}
 					proceduresEntered.Entered.AddRange(listProcedures);
-					return proceduresEntered;
-				}
-				catch(SetupLists.ApiConfirmDeclinedException) when(entryDeclined>=0) {
-					proceduresEntered.Declined.Add(listLeft[entryDeclined].Procedure);
-					listLeft.RemoveAt(entryDeclined);
-				}
-				catch(ApiException ex) when(IsRefusal(ex)) {
 					break;
 				}
-			}
-			for(int i=0;i<listLeft.Count;i++) {
-				ProcedureSave procedureSave=listLeft[i];
-				try {
-					procedureSave.Source=ProcedureSources.QuickCharge;
-					Create(procedureSave,x => funcAsk(x,procedureSave.Procedure));
-					proceduresEntered.Entered.Add(procedureSave.Procedure);
+				catch(SetupLists.ApiConfirmDeclinedException) when(entryDeclined>=0 || listLeft.Count==1) {
+					int entry=Math.Max(entryDeclined,0);
+					proceduresEntered.Declined.Add(listProcedures[entry]);
+					listLeft.RemoveAt(entry);
 				}
-				catch(SetupLists.ApiConfirmDeclinedException) {
-					proceduresEntered.Declined.Add(procedureSave.Procedure);
-				}
-				catch(ApiException ex) {
-					proceduresEntered.Refused.Add((procedureSave.Procedure,ex));
-					if(!IsRefusal(ex)) {//away: neither can the others be entered
-						proceduresEntered.Refused.AddRange(listLeft.Skip(i+1).Select(x => (x.Procedure,ex)));
+				catch(ApiException ex) when(IsRefusal(ex) || listLeft.Count==1) {
+					int entry=listLeft.Count==1 ? 0 : ex.Entry;
+					if(entry<0 || entry>=listLeft.Count) {
+						proceduresEntered.Refused.AddRange(listProcedures.Select(x => (x,ex)));
 						break;
 					}
+					proceduresEntered.Refused.Add((listProcedures[entry],ex));
+					listLeft.RemoveAt(entry);
 				}
 			}
 			return proceduresEntered;
+		}
+
+		///<summary>Several quick charges in one request. saved: what its Idempotency-Key is kept with while no answer came.</summary>
+		private static void CreateTogether(object saved,List<ProcedureSave> listProcedureSaves,Func<ApiQuestion,string?> funcAsk) {
+			List<Procedure> listProcedures=listProcedureSaves.ConvertAll(x => x.Procedure);
+			JsonObject body=new JsonObject { ["PatNum"]=listProcedures[0].PatNum,["Source"]=ProcedureSources.QuickCharge,
+				["Entries"]=new JsonArray(listProcedureSaves.Select(x => (JsonNode?)MakeEntry(x)).ToArray()),
+				["EditedEntries"]=new JsonArray(listProcedureSaves.Select(x => (JsonNode?)MakeEdited(x)).ToArray()) };
+			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(saved,ApiOperations.CreateProcedures,body,funcAsk,isCreating:true);
+			List<JsonObject> listItems=GetItems(apiResponse.Value!,ApiOperations.CreateProcedures.OperationId,listProcedureSaves.Count);
+			for(int i=0;i<listProcedures.Count;i++) {
+				TakeStored(listProcedures[i],listItems[i],ApiOperations.CreateProcedures.OperationId);
+			}
+			AfterStatusesChanged(listProcedures.Select(x => (x,ProcStat.D)).ToList());
 		}
 
 		///<summary>The API said no, to what was sent: it is there, and another request can be taken.</summary>
@@ -495,6 +497,24 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				EditClaim(grouping.Select(x => x.procedureOld).ToList(),null,grouping.Key.Item1,grouping.Key.Item2);
 				listSaved.AddRange(grouping);
 			}
+		}
+
+		///<summary>Edit Claim's place of service, stored before the claim: the save of the claim may mark it as sent, and what is on a sent claim is changed only by who may edit
+		///one. listProcedures: those of the claim with another place. funcSaveClaim: false when the claim was not saved, which the user was told: the procedures then have their places
+		///back. False also when a place is refused, by an ApiException that is the caller's to show: the claim is not saved then.</summary>
+		public static bool SaveClaimWithPlace(List<Procedure> listProcedures,PlaceOfService placeOfService,Func<bool> funcSaveClaim) {
+			List<(PlaceOfService placeOfService,List<Procedure> listProcedures)> listBefore=listProcedures.GroupBy(x => x.PlaceService).Select(x => (x.Key,x.ToList())).ToList();
+			Procedures.UpdatePlaceServiceOfClaim(listProcedures,placeOfService);
+			if(funcSaveClaim()) {
+				return true;
+			}
+			try {
+				listBefore.ForEach(x => Procedures.UpdatePlaceServiceOfClaim(x.listProcedures,x.placeOfService));
+			}
+			catch(ApiException ex) {//the window stays open, and its next save sends the claim's place again
+				ApiLog.Write("MA-ROUTE-PROC: a claim was not saved, and its procedures keep the new place of service: "+ex.ToLogLine());
+			}
+			return false;
 		}
 
 		///<summary>Canada: puts lab fees on the procedure they are of. Returns what the API left undone.</summary>

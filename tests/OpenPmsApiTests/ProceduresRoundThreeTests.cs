@@ -68,29 +68,54 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void QuickCharge_OneIsRefused_TheOthersAreEntered_AndOneTheUserStopsIsLeftOut() {
+		public void QuickCharge_OneIsRefused_TheOthersAreEnteredTogether_AndOneTheUserStopsIsLeftOut() {
+			foreach(int status in new[] { 403,409 }) {//a permission's refusal is read by itself
+				_kit.ServeCreate(call => {
+					int entry=IndexOf(call.Body,"B");
+					if(entry>=0) {
+						throw ProceduresApiKit.Refused(status,"refused_here","Not authorized for: Edit Completed Procedure",entry);
+					}
+				});
+				ProceduresEntered proceduresEnteredOthers=ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A"),MakeCharge("B"),MakeCharge("C") },(x,procedure) => null);
+				CollectionAssert.AreEqual(new[] { "A","C" },proceduresEnteredOthers.Entered.Select(x => x.BillingNote).ToArray());
+				CollectionAssert.AreEqual(new[] { "B" },proceduresEnteredOthers.Refused.Select(x => x.procedure.BillingNote).ToArray());
+				StringAssert.Contains(ProcedureSaves.GetTextRefused(proceduresEnteredOthers.Refused),"Not entered: Z0001 #3");
+				Assert.AreEqual(2,_kit.GetBody()["Entries"]!.AsArray().Count,"In one request, so that the click has one line in the Audit Trail.");
+				_kit.AssertRequests("POST /procedurelogs/Batch","POST /procedurelogs/Batch");
+			}
 			_kit.ServeCreate(call => {
-				if(call.Body["Entries"]!.AsArray().Any(x => (string?)x!["BillingNote"]=="B")) {
-					throw ProceduresApiKit.Refused(403,"permission_denied","Not authorized for: Edit Completed Procedure");
-				}
-			});
-			ProceduresEntered proceduresEntered=ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A"),MakeCharge("B"),MakeCharge("C") },(x,procedure) => null);
-			CollectionAssert.AreEqual(new[] { "A","C" },proceduresEntered.Entered.Select(x => x.BillingNote).ToArray());
-			StringAssert.Contains(ProcedureSaves.GetTextRefused(proceduresEntered.Refused),"Not entered: Z0001 #3");
-			_kit.TakeRequests();
-			_kit.ServeCreate(call => {
-				JsonArray jsonArray=call.Body["Entries"]!.AsArray();
-				int entry=jsonArray.Select((x,i) => (string?)x!["BillingNote"]=="B" ? i : -1).Max();
+				int entry=IndexOf(call.Body,"B");
 				if(entry>=0) {
 					throw ProceduresApiKit.Question("drug_quantity","Drug quantity and unit are not entered.  Continue anyway?",("Entry",entry));
 				}
 			});
-			proceduresEntered=ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A"),MakeCharge("B"),MakeCharge("C") },(x,procedure) => "No");
+			ProceduresEntered proceduresEntered=ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A"),MakeCharge("B"),MakeCharge("C") },(x,procedure) => "No");
 			CollectionAssert.AreEqual(new[] { "A","C" },proceduresEntered.Entered.Select(x => x.BillingNote).ToArray());
 			CollectionAssert.AreEqual(new[] { "B" },proceduresEntered.Declined.Select(x => x.BillingNote).ToArray());
 			_kit.AssertRequests("POST /procedurelogs/Batch","POST /procedurelogs/Batch");
 			ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A") },(x,procedure) => null);
 			Assert.IsTrue(_kit.GetBody().ContainsKey("Edited"),"One alone is sent as before.");
+		}
+
+		private static int IndexOf(JsonObject body,string billingNote) {
+			return body["Entries"]!.AsArray().Select((x,i) => (string?)x!["BillingNote"]==billingNote ? i : -1).Max();
+		}
+
+		///<summary>What is refused of the whole request is not tried again for each: nothing is entered, and each is named once with the one reason.</summary>
+		[TestMethod]
+		public void QuickCharge_RefusedAsAWhole_OrAllButOne() {
+			_kit.ServeCreate(call => throw ProceduresApiKit.Refused(403,"permission_denied","Not authorized for: Account Procs Quick Add"));
+			ProceduresEntered proceduresEntered=ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A"),MakeCharge("B") },(x,procedure) => null);
+			Assert.AreEqual("0 2",proceduresEntered.Entered.Count+" "+proceduresEntered.Refused.Count);
+			_kit.AssertRequests("POST /procedurelogs/Batch");
+			_kit.ServeCreate(call => {
+				if(IndexOf(call.Body,"A")>=0) {
+					throw ProceduresApiKit.Refused(409,"future_date","Completed procedures cannot be set for future dates.",0);
+				}
+			});
+			proceduresEntered=ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A"),MakeCharge("B") },(x,procedure) => null);
+			Assert.AreEqual("B A",proceduresEntered.Entered.Single().BillingNote+" "+proceduresEntered.Refused.Single().procedure.BillingNote);
+			Assert.AreEqual("QuickCharge",(string?)_kit.GetBody()["Source"]);
 		}
 		#endregion 16: a quick charge of several codes
 
