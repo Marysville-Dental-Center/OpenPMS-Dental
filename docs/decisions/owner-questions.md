@@ -3793,3 +3793,12 @@ Asked as cards after the design ([xray-16bit-originals.md](../specs/xray-16bit-o
 - **A copy of an X-ray, also into another patient's chart, brings its 16-bit original: "Yes, bring it (Recommended)"**.
 
 And for images kept in Dropbox through the OpenPMS API: the set-up asks for no confirmation of a team plan and a signed agreement for patient data: **"Only show a reminder"**. (Recommended was to require it.)
+
+## Card charges and EOBs (2026-12-24)
+
+Asked as cards while the ledger and the images area were specified ([api-ledger.md](../specs/api-ledger.md), 4.2; [api-images-forms.md](../specs/api-images-forms.md)):
+
+- **The same amount charged to a patient's card a second time on one day: "Yes, always ask (Recommended)"**, for every card company: one question before the charge, never a refusal. Before, only Global
+  Payments V2 asked.
+- **Who may delete the scanned EOB of an insurance payment: "Insurance Payment Edit (Recommended)"**, and it is logged. Before, whoever could open the window. The EOB of a new payment that is cancelled goes
+  with it; the EOB of a pre-authorization stays under Image Delete.
