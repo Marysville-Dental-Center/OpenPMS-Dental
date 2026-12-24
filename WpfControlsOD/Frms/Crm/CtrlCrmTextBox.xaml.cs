@@ -746,8 +746,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			string how=textOptOutHow.Text.Trim();
+			CommOptOutRecorded commOptOutRecorded;
 			try {
-				await CrmUi.RunAsync(this,() => crmUi.Client.RecordTextOptOut(phone!,how));
+				commOptOutRecorded=await CrmUi.RunAsync(this,() => crmUi.Client.RecordTextOptOut(phone!,how));
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ArgumentException) {
 				_message=CrmUi.GetMessage(ex);
@@ -762,6 +763,7 @@ namespace OpenPmsDental {
 			CloseOptOut();
 			OptOutRecorded?.Invoke(this,EventArgs.Empty);
 			await RefreshAsync();
+			OptOutTextL.Show(commOptOutRecorded.OptOutText?.State,commOptOutRecorded.OptOutText?.Reason);
 		}
 
 		private void linkOpenChart_LinkClicked(object? sender,EventArgs e) {

@@ -147,9 +147,9 @@ namespace OpenPmsDental {
 			this.checkDoSendOptOutText.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkDoSendOptOutText.Location = new System.Drawing.Point(8, 47);
 			this.checkDoSendOptOutText.Name = "checkDoSendOptOutText";
-			this.checkDoSendOptOutText.Size = new System.Drawing.Size(393, 20);
+			this.checkDoSendOptOutText.Size = new System.Drawing.Size(458, 20);
 			this.checkDoSendOptOutText.TabIndex = 310;
-			this.checkDoSendOptOutText.Text = "Send opt-out msg when changing \'Text OK\' status from \'Yes\' to \'No\'";
+			this.checkDoSendOptOutText.Text = "Text the patient once to confirm it when staff change \'Text OK\' from \'Yes\' to \'No\'";
 			// 
 			// checkAutoFillPatEmail
 			// 

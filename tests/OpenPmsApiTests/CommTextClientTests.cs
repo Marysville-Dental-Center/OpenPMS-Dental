@@ -206,6 +206,16 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void AskedNotToBeTexted_TheAnswerSaysWhatBecameOfTheText() {
+			using Rig rig=new Rig();
+			Assert.IsNull(rig.Client.RecordTextOptOut(rig.Contact.Phone!,"").OptOutText,"An API that does not say.");
+			rig.Comm.OptOutTextNext=new CommOptOutRecordedOptOutText { State="Failed",Reason="ProviderUnavailable",TextNum=77 };
+			CommOptOutRecorded commOptOutRecorded=rig.Client.RecordTextOptOut(rig.Contact.Phone!,"");
+			Assert.AreEqual("OptedOut",commOptOutRecorded.State);
+			Assert.AreEqual("Texts are off for this patient. The text that confirms it was not sent: the text service could not be reached.",OptOutTexts.GetMessage(commOptOutRecorded.OptOutText!.State,commOptOutRecorded.OptOutText.Reason));
+		}
+
+		[TestMethod]
 		public void Pictures_ReadAsImage_AnotherTypeRefusedAsAWhole() {
 			using Rig rig=new Rig();
 			CommText commText=rig.Comm.AddText(rig.Contact.ContactNum,"Inbound","My insurance card",rig.Comm.ServerNow,"Received");

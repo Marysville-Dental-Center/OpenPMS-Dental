@@ -141,11 +141,27 @@ namespace OpenPmsDental{
 					retVal+=" - "+patient.Birthdate.ToShortDateString();
 				}
 			}
-			if(patient.SiteNum!=0) {
-				retVal+=" - "+Sites.GetDescription(patient.SiteNum);
-			}
+			retVal+=GetTitleSite(patient);
 			retVal+=MainTitleUpdateCountdown();
 			return retVal;
+		}
+
+		///<summary>THREE-SETTINGS (docs/specs/settings-made-to-work.md, section 1): the site's part of both titles, as the preferences are now; "" for none.</summary>
+		public static string GetTitleSite(Patient patient) {
+			if(patient.SiteNum==0) {
+				return "";
+			}
+			return GetTitleSite(PrefC.GetBool(PrefName.TitleBarShowSite),!PrefC.GetBool(PrefName.EasyHidePublicHealth),Sites.GetDescription(patient.SiteNum));
+		}
+
+		///<summary>The site shows with the box Show Site on, Public Health on, and a description: a site that is gone has none.</summary>
+		public static string GetTitleSite(bool isBoxOn,bool isPublicHealthOn,string description) {
+			return isBoxOn && isPublicHealthOn && !string.IsNullOrWhiteSpace(description) ? " - "+description : "";
+		}
+
+		///<summary>The main title for the same patient and clinic, made anew: after the preferences were read again.</summary>
+		public static string GetMainTitleAnew() {
+			return GetMainTitle(_patientSelected,_clinicNumSelected);
 		}
 
 		///<summary>Used to update the main title bar when neither the patient nor the clinic need to change. 
@@ -187,9 +203,7 @@ namespace OpenPmsDental{
 					retVal+=" - "+_patientSelected.Birthdate.ToShortDateString();
 				}
 			}
-			if(_patientSelected.SiteNum!=0) {
-				retVal+=" - "+Sites.GetDescription(_patientSelected.SiteNum);
-			}
+			retVal+=GetTitleSite(_patientSelected);
 			retVal+=MainTitleUpdateCountdown();
 			//Now check to see if this database has been put into "Testing Mode"
 			if(Introspection.IsTestingMode) {

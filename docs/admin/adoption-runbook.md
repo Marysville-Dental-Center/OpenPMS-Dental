@@ -774,7 +774,8 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   `preference` (the markers added, "N of the N 25.4 and 26.1
   preference(s) migration-preview lists added with their defaults", `DataBaseVersion` and `ProgramVersion` set to 99.0.0.0, the preferences of
   the "Blanked" line blanked, on a database where Open Dental's one-time task routine never ran "the one-time task routine of Open Dental 5.5
-  marked done" (step 2026122210), "no other row changed or removed"), `documentmisc` (the update-file rows deleted, "0 other row(s) deleted; 0
+  marked done" (step 2026122210), on one with Public Health on and patients with a site "Show Site in the title bar ticked, since sites are used"
+  (step 2026122410), "no other row changed or removed"), `documentmisc` (the update-file rows deleted, "0 other row(s) deleted; 0
   added; 0 changed"), `securitylog` ("1 entry added (1 adoption); no existing row changed or removed"; where step 0.2 counted Social Security
   numbers, "the Social Security numbers removed from the N entries migration-preview counts, nothing else in them changed; no other existing
   row changed or removed", and the same words for "the card tokens"), `securityloghash` ("identical row by row (the program no longer writes it)", or

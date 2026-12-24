@@ -2982,6 +2982,8 @@ End of Checklist================================================================
 				if(messageHL7!="" && ODBuild.IsDebug()) {
 					MsgBox.Show(this,messageHL7);
 				}
+				Cursor=Cursors.Default;
+				OptOutTextL.Show(patientEditRequest.OptOutText?.State,patientEditRequest.OptOutText?.Reason);//saved, whatever became of the text
 				return true;
 			}
 			catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {

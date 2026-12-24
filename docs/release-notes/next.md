@@ -238,6 +238,10 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Signing in with a domain account: the identifier of the domain is stored when a user with Security Admin signs in; until then each computer finds it by itself.
 - On a computer that writes decimals with a comma, a setting stored with a point (a sales tax percentage from another computer, for example) is read as that number; it was read as 0.
 - Running billing charges no longer changes the two pending insurance filters among the defaults of statements.
+- **Show Site counts** ([port note](../port-notes/THREE-SETTINGS.md)): the patient's site is in the main window's title only with the box "Show Site" (Setup, Preferences, Main Window - General) on and Public Health on. It showed for every patient
+  with a site, whatever the box said. The update ticks the box once where Public Health is on and patients have sites, so nothing disappears there; with Public Health off, the site no longer shows.
+- The box about a text when Text OK goes from Yes to No (Family - General) says what it is for, and is greyed: no text was ever sent. It needs the OpenPMS API and comes with a later release.
+- The box "In eClipboard and ODTouch, save signed Payment Plans as PDF" (Account - Payments) is gone until patients can sign a payment plan on a tablet or at home. A plan signed at the desk is saved to Images as before.
 
 ### Procedures and treatment plans
 

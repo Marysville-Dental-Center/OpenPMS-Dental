@@ -1,6 +1,7 @@
 # Three settings made to work
 
-> **Status:** designed 2026-12-24, nothing is built. Owner, 2026-12-24, on three settings of Preferences that are saved and that nothing reads: "Make them work"
+> **Status:** designed 2026-12-24. The program's part is built ([port note](../port-notes/THREE-SETTINGS.md)): Show Site with its step, the message and the greyed box of the text, the payment plan box hidden. The text itself waits
+> for the API, the signing of payment plans for its own design. Owner, 2026-12-24, on three settings of Preferences that are saved and that nothing reads: "Make them work"
 > ([owner-questions.md](../decisions/owner-questions.md)). The four choices are answered (section 5).
 
 They are bug 14 of [api-preferences.md](api-preferences.md) (section 6). All three are off in a new database, are changed with the `Setup` permission, and hold for the whole practice.
@@ -15,7 +16,7 @@ Sources for Open Dental's behaviour: its public manual and release notes, read o
 
 ## 1. Show Site
 
-### What there is
+### What there was
 
 - **Open Dental.** The [Site List page](https://www.opendental.com/manual/sites.html) says Show Site, in Preferences, shows the patient's site in the main title bar, and that sites exist only with Public Health on
   (Show Features). When the setting came and what it does for a patient without a site was not found.
@@ -71,7 +72,7 @@ From this come the four rules: **one text, at once or never, nothing in it but t
 | The change | A text? | Why |
 |---|---|---|
 | Staff save Edit Patient, Yes to No (`savePatientEdit`) | **Yes, one** | the patient asked at the desk or on the phone, and has nothing in writing |
-| The same, with "Same for entire family" | one, not one for each person | the box copies the mobile number too, so it is one number; a member who had another number before gets none (condition 2 below) |
+| The same, with "Same for entire family" | one, not one for each person | the box copies the mobile number too, so it is one number. Only the patient's own change from Yes to No counts: when it only changes a member, no text goes |
 | Staff record "Asked not to be texted?" in Calls and Texts (`createCommOptOut`, source Staff), and a chart with the number said Yes | **Yes, one** | the same request, kept in another place |
 | Any other staff save through the API that sets Yes to No (`updatePatient` for a signed-in member of staff) | Yes, one | the rule is the API's, not one window's |
 | A texted STOP, or an opt-out the provider reports | no | it is confirmed already |
@@ -89,7 +90,7 @@ family copy sets several charts). Read afterwards, both would always say that th
 2. The number can take texts and is the number the chart had before the save. A new number never got texts, so it gets no farewell.
 3. The number got no such text earlier the same day: neither this confirmation (a box clicked back and forth gives one text) nor the API's answer to a STOP or START it texted.
 4. Sending is on (`workflow/sending`), the test list allows the number, the daily limit is not reached.
-5. It is outside the quiet hours of the workflow calendar (`workflow/calendar`), not the other quiet hours the API keeps. Whether that calendar goes by clinic is being checked; if it does, the patient's clinic counts.
+5. It is outside the quiet hours of the workflow calendar (`workflow/calendar`), not the other quiet hours the API keeps. That calendar is the practice's; there is none by clinic.
 6. Right before sending the API looks again: no STOP or START was texted from the number since the change, by the STOP list and by the number's own texts. If one was, nothing goes: it has its own answer.
 7. No more than five minutes have passed since the change. Its time is kept with the request, so when the same request comes again after a stop or a lost answer, it is sent only within the five minutes, and is
    "too late" after them.
@@ -120,7 +121,9 @@ A patient who answers our text with STOP is answered once, as today: that is the
 | ... the number | "the number cannot take texts" |
 | ... more than five minutes | "it is too late, more than five minutes after the change" |
 | ... anything the API could not check (one reason for all) | "Open PMS could not check whether a text may go" |
-| ... `Failed` | "the text service refused it" |
+| ... `Failed`, refused | "the text service refused it" |
+| ... `Failed`, not reached | "the text service could not be reached" |
+| ... a reason this version of the program does not know | "Texts are off for this patient. The text that confirms it was not sent." |
 | `Unknown` | "Texts are off for this patient. The text that confirms it was handed over, but the text service has not answered yet. The patient's texts show whether it went. Do not send another." |
 
 ### The API's part, permissions, the log
@@ -128,14 +131,15 @@ A patient who answers our text with STOP is answered once, as today: that is the
 - **One function of its own** sends this text. Its words are fixed in the API and no request can bring a body, so nothing else can ever pass a chart's No by this way. Only the three saves call it: `savePatientEdit`,
   `updatePatient` and `createCommOptOut`. It runs every check of the ordinary send but the chart's No: the test list, the sending switch, the STOP list, a STOP in the
   number's own texts, the quiet hours, the daily limit. The STOP list counts as it was before the save, and with what was texted since: the entry `createCommOptOut` makes itself does not stop its own text.
-- The answer of the three saves gains `OptOutText`: `State` (`NotDue`, `Sent`, `Failed`, `Unknown`, `NotSent`), `Reason`, `TextNum`. The program sends nothing and asks nothing. The API reads the setting from the
+- The answer of the three saves has `OptOutText` (specified at `ecfd239`; feature `OptOutText` on `/comm/optouts`): `State` (`NotDue`, `Sent`, `Failed`, `Unknown`, `NotSent`), `Reason`, `TextNum`. The program sends nothing and asks nothing. The API reads the setting from the
   practice's preferences.
 - **Once:** the text's key is made from the number and the day, so a repeated save, or two members of staff at once, gives one. The answers to a texted STOP and START of that day count too (condition 3).
+  A text the provider refused counts as well: a second change on the same day does not try again.
 - **Permissions:** `PatientEdit` to change Text OK (or `TextMessageSend` for the opt-out), as today. None for the text: the person decides that texts are off, the practice's setting decides that it is confirmed.
 - **The log:** the Text OK line as today, and "Text confirming that texts are off: sent.", "not sent (<reason>)." or "no answer yet." under the same user, for the patient. The text is in the patient's conversation with the
   purpose `OptOutConfirmation`, as the practice's automatic text, so it counts as no reply by staff. Service logs carry IDs only.
-- **Clinics:** only the quiet hours can differ by clinic (condition 5). The line is the practice's line for texts.
-- **Without the API** nothing can be sent: the box is greyed, with the tool tip "Needs the OpenPMS API." It ships with a release in which the patients area runs through the API.
+- **Clinics:** nothing goes by clinic: the quiet hours are the practice's (condition 5), and the line is the practice's line for texts.
+- **Without the API**, or with one that does not list the feature, nothing can be sent: the box is greyed, with the tool tip "Needs the OpenPMS API." It ships with a release in which the patients area runs through the API.
 
 ### Tests and what stays out
 

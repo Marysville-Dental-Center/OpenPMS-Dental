@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Email;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -44,6 +45,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>Staff said to delete the future appointments of a patient set to Deceased; the caller deletes them once the patient is saved.</summary>
 		public bool IsDeletingFutureAppts;
 		public bool IsSavedWithRequiredFieldsMissing;
+		///<summary>Set by the save: what became of the text that confirms that the patient's texts are off. Null when the API does not say.</summary>
+		public PatientEditOptOutText? OptOutText;
 	}
 
 	public static class PatientEditRouted {
@@ -73,6 +76,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 						apiKeptSave,new ApiCall(ApiOperations.SavePatientEdit) { PathValues=dictPath,Body=apiKeptSave.Body,IfMatch=apiKeptSave.ETag }).Value!);
 					request.Patient.EmployerNum=SetupListsApi.GetLong((jsonObject["Patient"] as JsonObject)?[nameof(Patient.EmployerNum)]);
 					List<long> listChanged=(jsonObject["MembersChanged"] as JsonArray??new JsonArray()).Select(x => SetupListsApi.GetLong(x)).ToList();
+					request.OptOutText=ReadOptOutText(jsonObject);
 					apiSession.KeptSaves.Forget(request.Patient);
 					return listChanged;
 				}
@@ -90,6 +94,17 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 					request.IsDeletingFutureAppts|=ex.Code==CodeFutureAppointments;
 					i--;//an answer, not another try
 				}
+			}
+		}
+
+		///<summary>Never throws: the patient is saved. One that cannot be read counts as a state nobody knows, for which staff are told not to send another text.</summary>
+		private static PatientEditOptOutText? ReadOptOutText(JsonObject jsonObjectAnswer) {
+			try {
+				return jsonObjectAnswer["OptOutText"]?.Deserialize<PatientEditOptOutText>(ApiJson.Options);
+			}
+			catch(Exception ex) when(ex is JsonException || ex is InvalidOperationException) {
+				ApiLog.Write("savePatientEdit: OptOutText could not be read.");
+				return new PatientEditOptOutText();
 			}
 		}
 

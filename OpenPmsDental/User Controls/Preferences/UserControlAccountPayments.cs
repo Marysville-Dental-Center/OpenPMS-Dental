@@ -95,6 +95,7 @@ namespace OpenPmsDental {
 			checkAllowPrepayProvider.Checked=PrefC.GetBool(PrefName.AllowPrepayProvider);
 			comboDppUnearnedType.Items.AddDefs(Defs.GetHiddenUnearnedDefs(true));
 			comboDppUnearnedType.SetSelectedDefNum(PrefC.GetLong(PrefName.DynamicPayPlanPrepaymentUnearnedType));
+			//Hidden until patients can sign a payment plan on a tablet or in the portal (settings-made-to-work.md, section 3): nothing reads it. Its stored value stays.
 			checkPayPlanSaveSignedPdf.Checked=PrefC.GetBool(PrefName.PayPlanSaveSignedToPdf);
 			checkHideDueNow.Checked=PrefC.GetBool(PrefName.PayPlanHideDueNow);//shown and saved with one of the plan versions only (FillSynced)
 			checkPayPlansExcludePastActivity.Checked=PrefC.GetBool(PrefName.PayPlansExcludePastActivity);

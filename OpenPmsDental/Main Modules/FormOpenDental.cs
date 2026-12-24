@@ -1542,6 +1542,13 @@ namespace OpenPmsDental{
 			this.InvokeIfRequired(() => RefreshLocalDataPostCleanup(arrayITypes));
 		}
 
+		///<summary>The preferences were read again: what they show in the title (the site, the number, the specialty) changes without choosing the patient again.</summary>
+		private void SetTitleAnew() {
+			if(Security.IsUserLoggedIn) {
+				Text=PatientL.GetMainTitleAnew();
+			}
+		}
+
 		///<summary>Performs a few tasks that must be done when local data is changed.</summary>
 		private void RefreshLocalDataPostCleanup(params InvalidType[] arrayITypes) {//This is where the flickering and reset of windows happens
 			bool isAll=arrayITypes.Contains(InvalidType.AllLocal);
@@ -1554,6 +1561,7 @@ namespace OpenPmsDental{
 			#endregion
 			#region InvalidType.Prefs
 			if(arrayITypes.Contains(InvalidType.Prefs) || isAll) {
+				SetTitleAnew();
 				if(PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
 					_menuItemSites.Available=false;
 					_menuItemCounties.Available=false;
@@ -3594,6 +3602,7 @@ namespace OpenPmsDental{
 			}
 			if(listSignalods.Exists(x => x.IType==InvalidType.Prefs)) {
 				PrefC.InvalidateVerboseLogging();
+				SetTitleAnew();
 			}
 			if(listSignalods.Exists(x => x.IType==InvalidType.Appointment)) {
 				_dictationHost?.AppointmentChanged();//SCRIBE-8b: set complete on another computer, the visit's recording ends

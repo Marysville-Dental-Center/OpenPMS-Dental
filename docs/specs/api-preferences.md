@@ -165,7 +165,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `MainWindowTitle` ° | text | any; the main window's title | `Open PMS - Dental` |  | Setup | K |  |
 | `ShowIDinTitleBar` ° | int | 0 none, 1 patient number, 3 birthdate; a stored 2 (chart number) shows as 1 and is saved as 1 | `1` |  | Setup | K |  |
 | `TitleBarShowSpecialty` ° | bool | "Show patient specialty in main title bar and Account, Select Patient area" | `0` |  | Setup | K |  |
-| `TitleBarShowSite` ° | bool | "Show Site (public health must also be turned on)" | `0` | nothing reads it (4.3) | Setup | K |  |
+| `TitleBarShowSite` ° | bool | "Show Site (public health must also be turned on)" | `0` | the site in the main window's title | Setup | K |  |
 | `TitleBarClinicUseAbbr` ° | bool | "Use clinic abbreviation in main title bar (clinics must be turned on)" | `0` |  | Setup | K |  |
 | `PatientSelectUsesSearchButton` ° | bool | stored the other way round: "New computers default to 'Refresh while typing'" ticked = 0 | `0` |  | Setup | C |  |
 | `PatientSelectUseFNameForPreferred` ° | bool | "Search for preferred name in first name field in Select Patient window" | `0` |  | Setup | C |  |
@@ -264,7 +264,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
 | `TextMsgOkStatusTreatAsNo` ° | bool | "Text Msg OK, assume default is 'No' for patients with no selection" | `0` |  | Setup | CM |  |
-| `TextOptOutSendNotification` ° | bool | "Send opt-out msg when changing 'Text OK' status from 'Yes' to 'No'" | `0` | nothing reads it (4.3) | Setup | CM |  |
+| `TextOptOutSendNotification` ° | bool | "Text the patient once to confirm it when staff change 'Text OK' from 'Yes' to 'No'" | `0` | the API reads it (coming): one text with the save; greyed until the API saves patients and lists the feature `OptOutText` | Setup | CM |  |
 | `FamPhiAccess` ° | bool | "Allow guarantor access to family health information in the Patient Portal" | `1` |  | Setup | C |  |
 | `ShowFeatureGoogleMaps` ° | bool | "Show Google Maps in Patient Edit window" | `1` |  | Setup | C |  |
 | `PriProvDefaultToSelectProv` | bool | "Pri Prov defaults to 'Select Provider' in Patient Edit and Add Family windows" | `0` |  | Setup | C |  |
@@ -396,7 +396,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `PayPlanHideDueNow` ° | bool | "Hide "Due Now" in Payment Plans Grid"; shown and saved only with plan version 2 | `0` |  | Setup | J |  |
 | `DynamicPayPlanRunTime` ° | time (datetime) | a valid time, needed; the date is the day it was changed | `2019-01-01 09:00:00` | W23 | Setup | J |  |
 | `DynamicPayPlanPrepaymentUnearnedType` ° | key | `definition` PaySplitUnearnedType, a hidden kind | `313` | W23 | Setup | J |  |
-| `PayPlanSaveSignedToPdf` ° | bool | "In eClipboard and ODTouch, save signed Payment Plans as PDF" | `0` | nothing reads it (4.3) | Setup | J |  |
+| `PayPlanSaveSignedToPdf` ° | bool | "In eClipboard and ODTouch, save signed Payment Plans as PDF"; the box is hidden | `0` | nothing reads it (4.3) | Setup | J |  |
 | `PayPlanTermsAndConditions` ° | text | any, with replacement tags | `I agree to the terms of this payment…` |  | Setup | J |  |
 | `StoreCCtokens` ° | bool | "Automatically store credit card tokens" | `1` |  | Setup | J |  |
 | `AllowEmailCCReceipt` ° | bool | "Allow emailing credit card receipts" | `1` |  | Setup | J |  |
@@ -1323,7 +1323,7 @@ The lines `DI/Clearinghouses.cs:513, 855` and those of aging and the charges run
 
 | Group | Keys |
 |---|---|
-| **A box of the Preferences window that nothing reads** | `TitleBarShowSite`, `TextOptOutSendNotification`, `AddFamilyInheritsEmail` (its box is disabled), `PayPlanSaveSignedToPdf`. All but the third are to work: [settings-made-to-work.md](settings-made-to-work.md) |
+| **A box of the Preferences window that nothing reads** | `AddFamilyInheritsEmail` (its box is disabled), `PayPlanSaveSignedToPdf` (its box is hidden until patients can sign payment plans: [settings-made-to-work.md](settings-made-to-work.md), section 3) |
 | Written by the window's save, read by nothing else | `ApptConfirmByodEnabled`, `ApptConfirmExcludeArrivalSend`, `ApptConfirmExcludeArrivalResponse`, `ApptConfirmExcludeEclipboard`, `ApptConfirmExcludeGeneralMessage` |
 | Saved by another window, read by no other code | `ReportsShowHistory`, `RecallMaxNumberAutoReminders` |
 | Only written | `TransworldDateTimeLastUpdated`, `SupplementalBackupEnabled`, `RepeatingChargesLastDateTime`, `DynamicPayPlanLastDateTime`, `DatabaseConvertedForMySql41` |
@@ -1413,7 +1413,7 @@ Fixed in the program ([port note](../port-notes/BUGS-PREFERENCES.md)) but for 9,
 | 11 | `MM/FormOpenDental.cs:5023-5026` | "Previously" is read after the window has closed, so the two are always equal and the Tasks list is never started anew; the menu's way (4614) has no such code at all | the setting works after OK | **Fixed.** Read before the window opens; the menu and an alert run the same code |
 | 12 | `UserControlAccountPayments.cs:133, 160-178` | `PayPlanHideDueNow`: a tick is lost when any synced key changes afterwards, on any page (the box is filled again from the cache), and every Save writes 0 while the plan version is not 2 | a tick stays; a hidden box is not saved | **Fixed.** The box is filled once and saved only while it is shown |
 | 13 | `UserControlApptAppearance.cs:66-71, 209-235` | Every Save adds the arrived status to `ApptConfirmByodEnabled` again, also after it was taken out on purpose; the old status is never taken out of the nine lists; two triggers set to none put a `0` into them; the ten keys do not count as changed | only a changed trigger changes the lists | **Fixed.** W4. The old status stays in the lists on purpose: no window shows them, and a patient whose appointment still has that status should get no reminder |
-| 14 | section 4.3 | "Show Site", "Send opt-out msg when changing 'Text OK' status from 'Yes' to 'No'" and "save signed Payment Plans as PDF" do nothing: no code reads them. The second leads staff to believe that a patient was told | a setting works, or is not shown | **Designed, not built.** Owner, 2026-12-24: "Make them work"; [settings-made-to-work.md](settings-made-to-work.md) |
+| 14 | section 4.3 | "Show Site", "Send opt-out msg when changing 'Text OK' status from 'Yes' to 'No'" and "save signed Payment Plans as PDF" do nothing: no code reads them. The second leads staff to believe that a patient was told | a setting works, or is not shown | **Show Site: fixed**, with fork step 2026122410. The text: the box is greyed until the API sends it. The PDF: the box is hidden until patients can sign payment plans. Owner, 2026-12-24: "Make them work"; [settings-made-to-work.md](settings-made-to-work.md), [THREE-SETTINGS](../port-notes/THREE-SETTINGS.md) |
 | 15 | `UserControlApptAppearance.cs:38` | The time line's colour opens on the waiting room's colour | its own colour | **Fixed.** |
 | 16 | `MM/FormOpenDental.cs:4631, 5019-5038` | The log line `Preferences` comes after Cancel too, and never says what changed; of the 358 keys, only those of W10, W15, W16, W19, W21 and W27 are named in the log. Money rules (tax, unearned types, write-offs) change without a trace of the old value | the log names what changed | **The API's** (6.1). In the program, no line after Cancel |
 | 17 | `DI/InsSubs.cs:549-562` | **Money.** Moving subscribers turns `ClaimProcsAllowedToBackdate` off in the database for each patient and back on. If the estimates fail, it stays **off for the practice**; a computer that reads its preferences at that moment works without it | a setting is not a switch of one run | **Fixed.** The setting is no longer touched. The estimates made there are of treatment planned procedures only; the setting is read for completed ones |

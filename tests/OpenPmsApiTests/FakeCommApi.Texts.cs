@@ -25,6 +25,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>Inside quiet hours: the check says NeedsQuietHoursConfirmation, a send without AllowQuietHours is refused (409 quiet_hours).</summary>
 		public bool IsQuietHours { get; set; }
 		public int? RemainingToday { get; set; }
+		///<summary>What createCommOptOut says of the text that confirms it; null: nothing, as an older API.</summary>
+		public CommOptOutRecordedOptOutText? OptOutTextNext { get; set; }
 		///<summary>The provider's verdict of the next sends: Sent, Delivered, Failed (with ErrorCode) or Unknown.</summary>
 		public string SendState { get; set; }="Sent";
 		public string? SendErrorCode { get; set; }
@@ -249,6 +251,7 @@ namespace OpenPmsApi.Tests {
 			}
 			CommOptOutRecorded commOptOut=new CommOptOutRecorded { OptOutNum=_listOptOuts.Count+1,Channel=commOptOutCreate.Channel,Address=commOptOutCreate.Address,
 				State=commOptOutCreate.State,Source="Staff",UserNum=userNum,Note=commOptOutCreate.Note,DateTimeChanged=ServerNow,PatNums=new List<long>() };
+			commOptOut.OptOutText=OptOutTextNext;
 			_listOptOuts.Add(commOptOut);
 			foreach(CommContact commContact in _dictContacts.Values.Where(x => x.Phone==commOptOutCreate.Address)) {
 				commContact.IsOptedOut=true;

@@ -10,7 +10,11 @@ namespace OpenPmsDental {
 	public partial class UserControlFamilyGeneral:UserControl,IPrefsPage {
 		
 		#region Fields - Private
+		public const string TIP_OPT_OUT_TEXT="Not in the quiet hours, and not when the patient texted STOP, which is confirmed already.";
+		public const string TIP_NEEDS_API="Needs the OpenPMS API.";
 		private bool _doUsePhonenumTable=false;
+		private ToolTip _toolTipOptOutText;
+		private bool _isOptOutTextTipShown;
 		#endregion Fields - Private
 
 		#region Fields - Public
@@ -24,6 +28,11 @@ namespace OpenPmsDental {
 		public UserControlFamilyGeneral() {
 			InitializeComponent();
 			Font=LayoutManagerForms.FontInitial;
+			_toolTipOptOutText=new ToolTip { AutoPopDelay=20000 };
+			Disposed+=(sender,e) => _toolTipOptOutText.Dispose();
+			//A greyed box gets no mouse of its own: the group around it shows its tip.
+			groupBoxPatientEdit.MouseMove+=groupBoxPatientEdit_MouseMove;
+			groupBoxPatientEdit.MouseLeave+=(sender,e) => ShowOptOutTextTip(false);
 		}
 		#endregion Constructors
 
@@ -36,6 +45,22 @@ namespace OpenPmsDental {
 			if(SyncPhoneNums()) {
 				MsgBox.Show(this,"Done");
 			}
+		}
+
+		private void groupBoxPatientEdit_MouseMove(object sender,MouseEventArgs e) {
+			ShowOptOutTextTip(!checkDoSendOptOutText.Enabled && checkDoSendOptOutText.Bounds.Contains(e.Location));
+		}
+
+		private void ShowOptOutTextTip(bool isShown) {
+			if(isShown==_isOptOutTextTipShown) {
+				return;
+			}
+			_isOptOutTextTipShown=isShown;
+			if(isShown) {
+				_toolTipOptOutText.Show(TIP_NEEDS_API,groupBoxPatientEdit,checkDoSendOptOutText.Left,checkDoSendOptOutText.Bottom);
+				return;
+			}
+			_toolTipOptOutText.Hide(groupBoxPatientEdit);
 		}
 
 		#region Methods - Event Handlers Sync
@@ -114,6 +139,9 @@ namespace OpenPmsDental {
 		public void FillFamilyGeneral() {
 			checkTextMsgOkStatusTreatAsNo.Checked=PrefC.GetBool(PrefName.TextMsgOkStatusTreatAsNo);
 			checkDoSendOptOutText.Checked=PrefC.GetBool(PrefName.TextOptOutSendNotification);
+			//settings-made-to-work.md, section 2: the OpenPMS API sends the text with the save of Edit Patient, so without it nothing can.
+			checkDoSendOptOutText.Enabled=OptOutTextL.IsServed();
+			_toolTipOptOutText.SetToolTip(checkDoSendOptOutText,TIP_OPT_OUT_TEXT);
 			checkFamPhiAccess.Checked=PrefC.GetBool(PrefName.FamPhiAccess);
 			checkGoogleAddress.Checked=PrefC.GetBool(PrefName.ShowFeatureGoogleMaps);
 			checkSelectProv.Checked=PrefC.GetBool(PrefName.PriProvDefaultToSelectProv);
