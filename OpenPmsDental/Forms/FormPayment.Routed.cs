@@ -35,7 +35,7 @@ namespace OpenPmsDental {
 			_paymentStored=_payment.PayNum==0 ? null : _paymentOld;
 			_listPaySplitsStored=_payment.PayNum==0 ? new List<PaySplit>() : _listPaySplitsOld;
 			if(LedgerCalls.IsOn()) {
-				CardResultsKept.SendAll();//what a card company answered and the API does not have yet
+				CardRunL.SendKept(this);//what a card company answered and the API does not have yet
 			}
 		}
 

@@ -803,7 +803,8 @@ Sections 4.1 to 4.28 and the maintenance checks of 3.17 are routed, as specified
 - **The windows keep their direct code**, with the routed save as one call beside it, in a part of the class of its own (`.Routed.cs`, `FormPayment.CardRouted.cs`), instead of one client for both.
 - **Names.** What the design calls an attempt is a card transaction: `startCardTransaction`, `sendCardTransaction`, `recordCardTransactionResult`. `closePayPlan` is part of `saveStaticPayPlan` and
   `saveDynamicPayPlan` (`Close`). Terminals, templates and installment plans are plain rows.
-- **An approval waits on this computer** when the API can't be reached (`CardResultsKept`): 4.2 has the client keep it, without saying where. It is sent with the next card, the next payment window or the next result.
+- **An approval waits on this computer** when the API can't be reached (`CardResultsKept`): 4.2 has the client keep it, without saying where. It is sent with the next card, the next payment window or the next result. The file is protected by
+  Windows for the Windows user and has the note and the receipt too, without card data, never the card that was to be saved: staff are told to add that one again.
 - **After an approval the window shows the payment as the API stored it**, its splits too, and its first save names the card transaction, so that nothing about that day or its accounting refuses it.
 - **A void is recorded on the payment it undoes.** What was typed since the charge is saved before the void is sent, not after it. A void typed as a new payment, and X-Charge's Adjustment, are refused before
   anything is sent: the API has no request for them yet.

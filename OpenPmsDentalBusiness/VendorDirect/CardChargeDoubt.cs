@@ -151,6 +151,25 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			MatchCollection matchCollection=Regex.Matches(note??"",@"^\s*(?:TRANSACTION ?TYPE: *|TYPE=)([^\r\n]*)",RegexOptions.IgnoreCase|RegexOptions.Multiline|RegexOptions.CultureInvariant);
 			return matchCollection.Count>0 && matchCollection.All(x => x.Groups[1].Value.Contains("auth",StringComparison.OrdinalIgnoreCase));
 		}
+
+		///<summary>A payment's note or a receipt without a whole card number on an account line (also a receipt's "Account....") and without a saved card's token (X-Charge's, PaySimple's). Everything
+		///else stays, the line ends too.</summary>
+		public static string WithoutCardData(string? text) {
+			if(string.IsNullOrEmpty(text)) {
+				return "";
+			}
+			string[] arrayLines=text.Split('\n');
+			for(int i=0;i<arrayLines.Length;i++) {
+				string end=arrayLines[i].EndsWith('\r') ? "\r" : "";
+				string line=CardNumberMask.MaskLine(arrayLines[i].Substring(0,arrayLines[i].Length-end.Length));
+				Match match=Regex.Match(line,@"^(\s*account\W*)(\d.*)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+				if(match.Success && CardNumberMask.GetIsNumberToMask(match.Groups[2].Value)) {
+					line=match.Groups[1].Value+CardNumberMask.Mask(match.Groups[2].Value);
+				}
+				arrayLines[i]=Regex.Replace(line,@"^(\s*(?:XCACCOUNTID=|PaySimple Account ID: *))\S.*$","$1"+CardNumberMask.Removed,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)+end;
+			}
+			return string.Join("\n",arrayLines);
+		}
 	}
 
 	///<summary>What X-Charge says about a card it was asked to forget or a transaction it was asked to void.</summary>

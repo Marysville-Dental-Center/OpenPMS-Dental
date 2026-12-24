@@ -68,7 +68,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>What was approved.</summary>
 		public decimal? Amount { get; set; }
 		public decimal MerchantFee { get; set; }
-		///<summary>The payment's note with what staff typed. Never kept on this computer.</summary>
+		///<summary>The payment's note with what staff typed.</summary>
 		public string PayNote { get; set; }="";
 		public string Receipt { get; set; }="";
 		///<summary>The xwebresponse row of X-Web or of Global Payments V1's page, 0 for none.</summary>
@@ -152,15 +152,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			catch(ApiException) {
 				//The card company is not asked. The API may think it was: it is told, now or later.
 				CardResultsKept.Keep(cardRun,new CardOutcome(CardOutcome.NotSent));
-				CardResultsKept.SendAll();
+				CardResultsKept.SendOne(cardRun.CardTransactionNum);
 				throw;
 			}
 			return cardRun;
 		}
 
 		///<summary>Records what the card company answered. The result is kept on this computer first, without card data, and is sent until the API has it: also by the next payment window, and after a
-		///start. False when the API does not have it yet; exception is then why. cardRun.Outcome is set in every case.</summary>
+		///start. False when the API does not have it yet; exception is then why. cardRun.Outcome is set in every case. The note and the receipt lose their card data before the first try: every later
+		///one sends the same values.</summary>
 		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
+			cardOutcome.PayNote=CardNote.WithoutCardData(cardOutcome.PayNote);
+			cardOutcome.Receipt=CardNote.WithoutCardData(cardOutcome.Receipt);
 			cardRun.Outcome=cardOutcome;
 			CardResultsKept.Keep(cardRun,cardOutcome);
 			return TryRecordAgain(cardRun,out exception);
@@ -186,10 +189,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>A result from CardResultsKept: true when the API has it, or has another end of this transaction already, which its alert names.</summary>
-		internal static bool TrySendKept(long cardTransactionNum,string reference,CardOutcome cardOutcome) {
+		internal static bool TrySendKept(long cardTransactionNum,string reference,CardOutcome cardOutcome,out CardTransaction? recorded) {
+			recorded=null;
 			try {
-				LedgerCalls.Save<CardTransaction>(new object(),ApiOperations.RecordCardTransactionResult,ToBody(reference,cardOutcome),null,LedgerCalls.Path("CardTransactionNum",cardTransactionNum),
-					what:What);
+				recorded=LedgerCalls.Save<CardTransaction>(new object(),ApiOperations.RecordCardTransactionResult,ToBody(reference,cardOutcome),null,
+					LedgerCalls.Path("CardTransactionNum",cardTransactionNum),what:What).Value;
 				return true;
 			}
 			catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeState) {

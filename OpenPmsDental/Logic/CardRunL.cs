@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
@@ -17,6 +18,8 @@ namespace OpenPmsDental {
 		private const string LAN="CardRunL";
 		///<summary>Tests only: the user's answer to a message, in place of the message.</summary>
 		public static Func<string,MessageBoxButtons,DialogResult>? FuncShowOverride;
+		///<summary>Tests only: a patient's name without a database.</summary>
+		public static Func<long,string>? FuncGetNameOverride;
 
 		private static DialogResult Show(IWin32Window? owner,string text,MessageBoxButtons messageBoxButtons=MessageBoxButtons.OK) {
 			return FuncShowOverride!=null ? FuncShowOverride(text,messageBoxButtons) : MessageBox.Show(owner,text,"",messageBoxButtons);
@@ -27,7 +30,7 @@ namespace OpenPmsDental {
 		public static CardRun? Start(IWin32Window? owner,CardStart cardStart) {
 			try {
 				Cursor.Current=Cursors.WaitCursor;
-				CardResultsKept.SendAll();
+				SendKept(owner);
 				return CardTransactionCalls.Start(cardStart,Ask);
 			}
 			catch(ApiException ex) {
@@ -40,6 +43,38 @@ namespace OpenPmsDental {
 			finally {
 				Cursor.Current=Cursors.Default;
 			}
+		}
+
+		///<summary>Sends the results of this computer that the API does not have yet. When a card was to be saved with one, staff are told once: its token is never kept.</summary>
+		public static void SendKept(IWin32Window? owner) {
+			List<KeptResultSent> listToTell=new List<KeptResultSent>();
+			using(new WaitCursor()) {
+				CardResultsKept.SendAll(listToTell);
+			}
+			foreach(KeptResultSent keptResultSent in listToTell) {
+				Show(owner,GetCardNotSavedText(keptResultSent));
+			}
+		}
+
+		private static string GetCardNotSavedText(KeptResultSent keptResultSent) {
+			CardTransaction cardTransaction=keptResultSent.Recorded;
+			long patNum=cardTransaction.PatNum??0;
+			string name=patNum==0 ? "" : FuncGetNameOverride!=null ? FuncGetNameOverride(patNum) : Patients.GetLim(patNum).GetNameFL();
+			string amount=(cardTransaction.AmountApproved??cardTransaction.Amount??0).ToString("c");
+			string text;
+			if(cardTransaction.Kind==CardKinds.SaveCard) {
+				return Lan.g(LAN,"The card company stored a card for")+" "+name+", "+Lan.g(LAN,"but it could not be saved with the patient. Add it again in Credit Card Manage.");
+			}
+			if(cardTransaction.AccountState==CardTransactionCalls.AccountStateNeedsPerson) {
+				text=Lan.g(LAN,"A card transaction of")+" "+amount+" "+Lan.g(LAN,"for")+" "+name+" "+Lan.g(LAN,"was approved earlier. It is not on the account: someone has to check it first. An alert says so.");
+			}
+			else {
+				text=Lan.g(LAN,"A card transaction of")+" "+amount+" "+Lan.g(LAN,"for")+" "+name+" "+Lan.g(LAN,"was approved earlier and could not be recorded then. It is recorded now.");
+			}
+			if(!keptResultSent.HasTexts) {
+				text+=" "+Lan.g(LAN,"The card company's note and the receipt are not on it.");
+			}
+			return text+"\r\n\r\n"+Lan.g(LAN,"The card was not saved with the patient. Add it again in Credit Card Manage.");
 		}
 
 		///<summary>The API's question about the same amount in the program's own words; any other as the ledger's windows ask it.</summary>

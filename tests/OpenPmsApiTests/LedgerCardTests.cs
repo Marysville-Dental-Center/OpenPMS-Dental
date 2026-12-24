@@ -7,6 +7,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using CodeBase;
@@ -34,6 +36,7 @@ namespace OpenPmsApi.Tests {
 			_kit.ServeCards();
 			_folder=Path.Combine(Path.GetTempPath(),"cardresults_"+Guid.NewGuid().ToString("N"));
 			CardResultsKept.FolderOverride=_folder;
+			CardRunL.FuncGetNameOverride=patNum => "Patient "+patNum;
 			CardRunL.FuncShowOverride=(text,messageBoxButtons) => {
 				_listMessages.Add(text);
 				return messageBoxButtons==MessageBoxButtons.OK ? DialogResult.OK : _dialogResult;
@@ -43,7 +46,9 @@ namespace OpenPmsApi.Tests {
 		[TestCleanup]
 		public void TestCleanup() {
 			CardRunL.FuncShowOverride=null;
+			CardRunL.FuncGetNameOverride=null;
 			CardResultsKept.FolderOverride=null;
+			CardResultsKept.FuncProtectOverride=null;
 			_kit.Dispose();
 			if(Directory.Exists(_folder)) {
 				Directory.Delete(_folder,true);
@@ -132,10 +137,8 @@ namespace OpenPmsApi.Tests {
 			cardOutcome.CardToSave=new B.CreditCard { PayConnectToken=TOKEN,CCNumberMasked="XXXXXXXXXXXX1111" };
 			Assert.IsFalse(CardRunL.Record(null,cardRun,cardOutcome));
 			StringAssert.StartsWith(_listMessages.Single(),"The card was charged. The payment is not recorded yet. Do not run the card again.");
-			string text=File.ReadAllText(Directory.GetFiles(_folder).Single());
-			StringAssert.Contains(text,"R-1001");
-			StringAssert.Contains(text,cardRun.Reference);
-			foreach(string part in new[] { TOKEN,"1111","Front desk","RECEIPT","PatNum" }) {
+			string text=Encoding.Latin1.GetString(File.ReadAllBytes(Directory.GetFiles(_folder).Single()));
+			foreach(string part in new[] { TOKEN,"1111","Front desk","RECEIPT","PatNum","R-1001",cardRun.Reference }) {
 				Assert.IsFalse(text.Contains(part),part+" is kept on this computer.");
 			}
 			_kit.Api.CountAnswersToLose=0;
@@ -161,6 +164,116 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("POST /cardtransactions/"+cardRun.CardTransactionNum+"/Result","POST /cardtransactions/Start","POST /cardtransactions/"+cardRun2.CardTransactionNum+"/Send");
 			Assert.AreEqual(1,_kit.GetPayments().Count);
 			Assert.AreEqual(0,CardResultsKept.GetCount());
+		}
+
+		///<summary>The program was closed between the approval and its result: the repeat has the values of the first try, with the note and the receipt, and no card.</summary>
+		[TestMethod]
+		public void AfterARestart_TheNoteAndTheReceiptArrive_AndStaffAreToldOnceAboutTheCard() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.CardToSave=new B.CreditCard { PayConnectToken=TOKEN,CCNumberMasked="XXXXXXXXXXXX1111" };
+			_kit.TakeRequests();
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+			Assert.IsFalse(CardTransactionCalls.TryRecord(cardRun,cardOutcome,out _));
+			JsonObject bodyFirst=_kit.GetBody();
+			_kit.TakeRequests();
+			CardRunL.SendKept(null);
+			JsonObject bodyAgain=_kit.GetBody();
+			Assert.AreEqual("Front desk\r\nRef Number: R-1001",(string?)bodyAgain["PayNote"]);
+			Assert.AreEqual("RECEIPT",(string?)bodyAgain["Receipt"]);
+			Assert.IsTrue(bodyFirst.Remove("SavedCard"));
+			Assert.IsTrue(JsonNode.DeepEquals(bodyFirst,bodyAgain),bodyFirst+"\n"+bodyAgain);
+			Assert.AreEqual(0,Directory.GetFiles(_folder).Length,"Gone as soon as the API has it.");
+			JsonObject payment=_kit.GetPayments().Single()["Payment"]!.AsObject();
+			Assert.AreEqual("RECEIPT",(string?)payment["Receipt"]);
+			string message=_listMessages.Single();
+			StringAssert.StartsWith(message,"A card transaction of "+50m.ToString("c")+" for Patient 5 was approved earlier and could not be recorded then. It is recorded now.");
+			StringAssert.Contains(message,"The card was not saved with the patient. Add it again in Credit Card Manage.");
+			Assert.IsFalse(message.Contains("receipt"),message);
+			CardRunL.SendKept(null);
+			Assert.AreEqual(1,_listMessages.Count,"Once.");
+		}
+
+		///<summary>No card was to be saved, or the first try did reach the API with it: nobody is told anything.</summary>
+		[TestMethod]
+		public void AfterARestart_WithNoCardToAddAgain_NothingIsSaid() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+			CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _);
+			CardRunL.SendKept(null);
+			cardRun=CardTransactionCalls.Start(MakeStart(amount:20),_kit.Yes);
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.Amount=20;
+			cardOutcome.CardToSave=new B.CreditCard { PayConnectToken=TOKEN,CCNumberMasked="XXXXXXXXXXXX1111" };
+			_kit.Api.CountAnswersToLose=100;
+			CardTransactionCalls.TryRecord(cardRun,cardOutcome,out _);
+			_kit.Api.CountAnswersToLose=0;
+			CardRunL.SendKept(null);
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+			Assert.AreEqual(2,_kit.GetPayments().Count);
+			Assert.AreEqual(0,_listMessages.Count,string.Join("\n",_listMessages));
+		}
+
+		///<summary>Windows can't protect the file: the numbers and the amount are kept, and never the texts.</summary>
+		[TestMethod]
+		public void WhenTheFileCannotBeProtected_TheTextsAreNotKept_AndStaffAreTold() {
+			CardResultsKept.FuncProtectOverride=x => throw new CryptographicException("Synthetic.");
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.CardToSave=new B.CreditCard { PayConnectToken=TOKEN,CCNumberMasked="XXXXXXXXXXXX1111" };
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+			CardTransactionCalls.TryRecord(cardRun,cardOutcome,out _);
+			string text=File.ReadAllText(Directory.GetFiles(_folder).Single());
+			StringAssert.Contains(text,"R-1001");
+			foreach(string part in new[] { TOKEN,"1111","Front desk","RECEIPT" }) {
+				Assert.IsFalse(text.Contains(part),part+" is kept in plain.");
+			}
+			_kit.TakeRequests();
+			CardRunL.SendKept(null);
+			AssertJson("{'Reference':'"+cardRun.Reference+"','Result':'Approved','TransactionID':'R-1001','Amount':50,'MerchantFee':1.5}",_kit.GetBody());
+			StringAssert.Contains(_listMessages.Single(),"The card company's note and the receipt are not on it.");
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+		}
+
+		[TestMethod]
+		public void AFileOfTheFirstBuilds_IsStillSent() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			Directory.CreateDirectory(_folder);
+			File.WriteAllText(Path.Combine(_folder,cardRun.CardTransactionNum+".json"),"{\"CardTransactionNum\":"+cardRun.CardTransactionNum+",\"Reference\":\""+cardRun.Reference
+				+"\",\"Result\":\"Approved\",\"TransactionID\":\"R-1001\",\"Amount\":50,\"MerchantFee\":0,\"XWebResponseNum\":0,\"PaymentStatus\":\"None\"}");
+			Assert.AreEqual(1,CardResultsKept.GetCount());
+			_kit.TakeRequests();
+			CardRunL.SendKept(null);
+			AssertJson("{'Reference':'"+cardRun.Reference+"','Result':'Approved','TransactionID':'R-1001','Amount':50}",_kit.GetBody());
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+			Assert.AreEqual(1,_kit.GetPayments().Count);
+			Assert.AreEqual(0,_listMessages.Count);
+		}
+
+		///<summary>A file that nobody can read, for example one copied from another Windows user, stops nothing.</summary>
+		[TestMethod]
+		public void AFileThatCannotBeRead_IsLeftAlone() {
+			Directory.CreateDirectory(_folder);
+			File.WriteAllBytes(Path.Combine(_folder,"77.json"),new byte[] { 1,2,3,4 });
+			Assert.AreEqual(0,CardResultsKept.SendAll());
+			Assert.AreEqual(1,Directory.GetFiles(_folder).Length);
+		}
+
+		///<summary>What the card company or staff put into the note: neither the first try nor the kept file has a whole number or a token.</summary>
+		[TestMethod]
+		public void TheNoteAndTheReceipt_LoseCardData_BeforeTheFirstTry() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.PayNote="ACCOUNT=4111111111111111\r\nXCACCOUNTID="+TOKEN+"\r\nPaySimple Account ID: 7300000001\r\nCall 555-0100";
+			cardOutcome.Receipt="Account.......4111111111111111\r\nTotal Amt.....50.00";
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+			CardTransactionCalls.TryRecord(cardRun,cardOutcome,out _);
+			foreach(int i in new[] { 1,2 }) {
+				JsonObject body=_kit.GetBody();
+				Assert.AreEqual("ACCOUNT=XXXXXXXXXXXX1111\r\nXCACCOUNTID=(not kept)\r\nPaySimple Account ID: (not kept)\r\nCall 555-0100",(string?)body["PayNote"],"Try "+i);
+				Assert.AreEqual("Account.......XXXXXXXXXXXX1111\r\nTotal Amt.....50.00",(string?)body["Receipt"],"Try "+i);
+				CardRunL.SendKept(null);
+			}
 		}
 
 		///<summary>An end that the API has already is no reason to keep one here.</summary>

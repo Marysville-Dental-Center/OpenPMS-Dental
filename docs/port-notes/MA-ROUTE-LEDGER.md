@@ -12,8 +12,9 @@ Routed, a save makes no direct write of these tables, signals nothing, works out
 - **A new payment, plan or deposit is not stored before it is saved.** The program made the row first and deleted it on Cancel; routed, there is none until the save (a deposit slip that is printed first is a draft of the API).
 - **An approved card is never lost.** Before a card company is asked the transaction is started (`startCardTransaction`: every check and question) and marked as sent (`sendCardTransaction`); what it answered follows
   (`recordCardTransactionResult`), and the API then writes the payment. When that answer does not reach the API, or is refused, the window says "The card was charged. The payment is not recorded yet. Do not run
-  the card again.", keeps it, and tries again with Save and with the next card. This computer keeps it too (`CardResults` in the program's local folder: the transaction's numbers and the amount; no patient, no
-  note, no card, no token), and sends it with the next card, the next payment window or the next result, also after a restart. Nothing is written beside the API.
+  the card again.", keeps it, and tries again with Save and with the next card. This computer keeps it too (`CardResults` in the program's local folder), and sends it with the next card, the next payment window or the next result, also after a restart: a file for each, protected by
+  Windows for the Windows user, with the transaction's numbers, the amount, the payment's note and the receipt; no patient, no whole card number, no token. When Windows can't protect it, the file has the numbers and the
+  amount alone. A card that was to be saved can't be kept: staff are told once, with the patient's name, to add it again. Nothing is written beside the API.
 - **A save sent again is the same save.** Each keeps its Idempotency-Key until its answer came; an insert changed since is refused rather than made twice. A card's result is known by the transaction's reference.
 - **Nobody knows** (no answer, or a window closed on a payment form) is recorded as that, with the API's alert; it is never a decline.
 - Permissions, dates, locks, Transworld and the amounts are asked by the windows as before, before anything is sent, and the answers go with the save. The one question that moved is the same amount twice in a day: the API
@@ -128,8 +129,8 @@ closing charges are worked out by the API, by the same rule. Everything else in 
 10. `receiveClaim` and the insurance payment: the automatic income transfer of an overpaid claim (`PaymentEdit.MakeIncomeTransferForClaimProcs`).
 11. Whether the splits of a `Refund` in a card's draft are negative, as in `refundPayment`: the program sends them so.
 12. A `Void` of an insurer's card: without an original, because no payment here has it.
-13. The same approval once more, after a restart and so with another `Idempotency-Key`, and without the note, the receipt and the token: answered with what is there, no second payment. The document says that the client
-    sends it "until it is answered, also after its next start", and names only the same request.
+13. The same result once more, after a restart and so with another `Idempotency-Key`: "the same" is `CardTransactionNum` with `Reference`, never `TransactionID`. It has the values of the first try (amount, fee, note, receipt),
+    but never the card to save, and no note and receipt when they could not be kept: what is missing blanks nothing, and what is sent and differs is refused. Answered with what is there, no second payment.
 14. The adjustments of a refund that a card transaction makes, in its draft, as `refundPayment` takes them: until then they are a save of their own after it.
 15. The skipped periods of dynamic plans, `payplanperiodskipped` ([number 75](../specs/api-ledger.md#9-bugs-found)), written with a charge's delete or a change of its date, read by the job and by the projection, and deleted with the plan.
 16. The capability of the area's feature: the program expects `LedgerArea` on `/payments`, and the two jobs `FinanceCharges` and `LateCharges` on `/workflow/jobs`.
