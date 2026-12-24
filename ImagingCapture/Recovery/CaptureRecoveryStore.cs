@@ -67,19 +67,7 @@ namespace ImagingCapture.Recovery {
 		}
 
 		public long GetMergedIntoPatNum(long patNum) {
-			long patNumInto=0;
-			HashSet<long> hashSetSeen=new HashSet<long>();
-			long patNumFrom=patNum;
-			while(patNumFrom>0 && hashSetSeen.Add(patNumFrom)) {
-				List<PatientLink> listMergeLinks=PatientLinks.GetLinks(patNumFrom,PatientLinkType.Merge);
-				if(!PatientLinks.WasPatientMerged(patNumFrom,listMergeLinks)) {
-					break;
-				}
-				long patNumLinkFrom=patNumFrom;
-				patNumFrom=listMergeLinks.Where(x => x.PatNumFrom==patNumLinkFrom).OrderBy(x => x.DateTimeLink).Last().PatNumTo;//the latest merge
-				patNumInto=patNumFrom;
-			}
-			return patNumInto;
+			return PatientLinks.GetPatNumMergedInto(patNum);
 		}
 
 		public Mount GetMount(long mountNum) {

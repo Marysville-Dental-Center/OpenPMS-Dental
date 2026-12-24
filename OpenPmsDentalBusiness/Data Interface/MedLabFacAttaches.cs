@@ -119,6 +119,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MedLabFacAttach>>(MethodBase.GetCurrentMethod(),listMedLabResultNums);
 			}
+			if(listMedLabResultNums.Count==0) {//a lab without a result
+				return new List<MedLabFacAttach>();
+			}
 			string command="SELECT * FROM medlabfacattach WHERE MedLabResultNum IN("+String.Join(",",listMedLabResultNums)+")";
 			return Crud.MedLabFacAttachCrud.SelectMany(command);
 		}

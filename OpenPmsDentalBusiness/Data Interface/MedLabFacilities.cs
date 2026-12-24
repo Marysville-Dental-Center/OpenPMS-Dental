@@ -45,6 +45,8 @@ namespace OpenPmsDentalBusiness{
 		public static List<MedLabFacility> GetFacilityList(List<MedLab> listMedLabs,out List<MedLabResult> listMedLabResults) {
 			Meth.NoCheckMiddleTierRole();
 			listMedLabResults=listMedLabs.SelectMany(x => x.ListMedLabResults).ToList();
+			//A row that only has an embedded file (MessageParserMedLab.InsertResultForFile) is no result: it has no line, and must not take the heading of its order or the place of a result.
+			listMedLabResults.RemoveAll(x => x.DocNum>0 && x.ObsID=="" && x.ObsText=="" && x.ObsValue=="" && x.Note=="");
 			for(int i=listMedLabResults.Count-1;i>-1;i--) {//loop through backward and only keep the most final/most recent result
 				if(i==0) {
 					break;

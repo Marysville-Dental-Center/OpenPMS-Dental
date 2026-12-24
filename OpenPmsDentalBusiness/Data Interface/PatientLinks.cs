@@ -271,6 +271,24 @@ namespace OpenPmsDentalBusiness{
 			return true;//This patient has been merged into another patient.
 		}
 
+		///<summary>The patient patNum was merged into (WasPatientMerged), following later merges of that patient, never in a circle, or 0 when patNum is not a merged patient.</summary>
+		public static long GetPatNumMergedInto(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			long patNumInto=0;
+			HashSet<long> hashSetSeen=new HashSet<long>();
+			long patNumFrom=patNum;
+			while(patNumFrom>0 && hashSetSeen.Add(patNumFrom)) {
+				List<PatientLink> listMergeLinks=GetLinks(patNumFrom,PatientLinkType.Merge);
+				if(!WasPatientMerged(patNumFrom,listMergeLinks)) {
+					break;
+				}
+				long patNumLinkFrom=patNumFrom;
+				patNumFrom=listMergeLinks.Where(x => x.PatNumFrom==patNumLinkFrom).OrderBy(x => x.DateTimeLink).Last().PatNumTo;//the latest merge
+				patNumInto=patNumFrom;
+			}
+			return patNumInto;
+		}
+
 		#endregion
 
 		/*

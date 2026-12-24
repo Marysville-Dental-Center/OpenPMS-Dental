@@ -2,8 +2,10 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
 
 namespace OpenPmsDentalBusiness.HL7 {
 	///<summary>This is the engine that will parse our incoming HL7 messages for MedLab interfaces.</summary>
@@ -22,6 +24,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 		private static string _medicaidIdCur;
 		private static bool _isFirstObr;
 		private static bool _isObsValueNte;
+		private static int _countFilesNotStored;
+		private const string REFUSED="Could not process the MedLab HL7 message.  ";
+		///<summary>What is being read is kept in the static fields above, so one message at a time: the HL7 service reads one after another, but a middle tier server can be asked for two at once.</summary>
+		private static readonly object _lock=new object();
 
 		///<summary>Processes the msg and creates the MedLab, MedLabResult, MedLabSpecimen, MedLabFacility, and MedLabAttach objects.
 		///Stores the msgArchiveFileName for each MedLab object created from the inbound message.
@@ -33,40 +39,122 @@ namespace OpenPmsDentalBusiness.HL7 {
 		///the original message PID segment info and the user has now manually selected a patient.  The ZEF segments would not have been processed if a
 		///patient could not be located and once the user selects the patient we will need to re-process the message to create the embedded PDFs.</summary>
 		public static List<long> Process(MessageHL7 msg,string msgArchiveFilePath,bool isVerboseLogging,Patient selectedPat=null) {
+			return Process(msg,msgArchiveFilePath,isVerboseLogging,out int _,selectedPat);
+		}
+
+		///<summary>As the other one, and says how many embedded files could not be stored: no PDF, or not whole.  The log has a line with the reason for each, and the message's own file keeps them.
+		///A message that is built wrong is refused with an exception before anything is written.</summary>
+		public static List<long> Process(MessageHL7 msg,string msgArchiveFilePath,bool isVerboseLogging,out int countFilesNotStored,Patient selectedPat=null) {
+			lock(_lock) {
+				List<long> listMedLabNums=ProcessMessage(msg,msgArchiveFilePath,isVerboseLogging,selectedPat);
+				countFilesNotStored=_countFilesNotStored;
+				return listMedLabNums;
+			}
+		}
+
+		///<summary>Why Process would refuse this message, in its words, or null when it would read it.  Writes nothing.  Throws when no MedLab definition is enabled.</summary>
+		public static string GetRefusal(MessageHL7 msg) {
+			return GetRefusal(GetDefMessage(GetDefEnabled(),msg),msg);
+		}
+
+		private static HL7Def GetDefEnabled() {
+			HL7Def def=HL7Defs.GetOneDeepEnabled(true);
+			if(def==null) {
+				throw new Exception(REFUSED+"No MedLab HL7 definition is enabled.");
+			}
+			return def;
+		}
+
+		///<summary>Null when there is none.  For now there are only incoming ORU messages supported, so there should only be one defined message type and it should be inbound.</summary>
+		private static HL7DefMessage GetDefMessage(HL7Def def,MessageHL7 msg) {
+			return def.hl7DefMessages.Find(x => x.MessageType==msg.MsgType && x.InOrOut==InOutHL7.Incoming);
+		}
+
+		///<summary>The whole message is checked before the first write.  For MedLab interfaces, we limit the ability to rearrange the message structure: MSH and PID first, then the optional NK1 and the notes of
+		///the patient, then the orders, each beginning with its ORC, and at the end one or more ZPS.</summary>
+		private static string GetRefusal(HL7DefMessage hl7defmsg,MessageHL7 msg) {
+			if(hl7defmsg==null) {//No message definition matches this message's MessageType and is Incoming
+				return REFUSED+"There is no definition for this type of message in the enabled MedLab HL7Def.";
+			}
+			if(hl7defmsg.ListHL7DefSegments.Count<2 || msg.Segments.Count<2) {
+				return REFUSED+"The message or message definition for this type of message does not contain the correct number of segments.";
+			}
+			if(hl7defmsg.ListHL7DefSegments[1].SegmentName!=SegmentNameHL7.PID || msg.Segments[1].Name!=SegmentNameHL7.PID) {
+				return REFUSED+"The second segment in the message or message definition is not the PID segment.";
+			}
+			if(hl7defmsg.ListHL7DefSegments[0].SegmentName!=SegmentNameHL7.MSH || msg.Segments[0].Name!=SegmentNameHL7.MSH) {
+				return REFUSED+"The first segment in the message or the message definition is not the MSH segment.";
+			}
+			bool hasOrc=false;
+			bool hasZps=false;
+			for(int i=2;i<msg.Segments.Count;i++) {
+				SegmentNameHL7 segName=msg.Segments[i].Name;
+				SegmentNameHL7 prevSegName=msg.Segments[i-1].Name;
+				if(hasZps && segName!=SegmentNameHL7.ZPS) {
+					return REFUSED+"There is a "+segName.ToString()+" segment after a ZPS segment.  Incorrect message structure.";
+				}
+				switch(segName) {
+					case SegmentNameHL7.MSH:
+					case SegmentNameHL7.PID://the orders after it are perhaps another patient's
+						return REFUSED+"There is a second "+segName.ToString()+" segment.  Incorrect message structure.";
+					case SegmentNameHL7.NK1:
+						if(prevSegName!=SegmentNameHL7.PID) {
+							return REFUSED+"The NK1 segment was in the wrong position.  Incorrect message structure.";
+						}
+						continue;
+					case SegmentNameHL7.NTE:
+						//the PID level NTE segments can follow after the PID segment, the optional NK1 segment, or other repetitions of the NTE segment
+						if(!hasOrc && prevSegName!=SegmentNameHL7.PID && prevSegName!=SegmentNameHL7.NK1 && prevSegName!=SegmentNameHL7.NTE) {
+							return REFUSED+"Found a NTE segment before an ORC segment but after a "+prevSegName.ToString()+" segment.  Incorrect message structure.";
+						}
+						continue;
+					case SegmentNameHL7.ORC:
+						hasOrc=true;
+						continue;
+					case SegmentNameHL7.OBR:
+					case SegmentNameHL7.OBX:
+					case SegmentNameHL7.ZEF:
+					case SegmentNameHL7.SPM:
+						if(!hasOrc) {
+							return REFUSED+"There is a "+segName.ToString()+" segment before the first ORC segment.  Incorrect message structure.";
+						}
+						continue;
+					case SegmentNameHL7.ZPS:
+						hasZps=true;
+						continue;
+				}
+			}
+			if(!hasOrc) {
+				return REFUSED+"There is no ORC segment.  Incorrect message structure.";
+			}
+			if(!hasZps) {
+				return REFUSED+"There is no ZPS segment.  Incorrect message structure.";
+			}
+			foreach(SegmentNameHL7 segName in new[] { SegmentNameHL7.ORC,SegmentNameHL7.OBR,SegmentNameHL7.OBX,SegmentNameHL7.ZPS }) {
+				if(msg.Segments.Exists(x => x.Name==segName) && GetSegDefByName(hl7defmsg,segName,SegmentNameHL7.Unknown)==null) {
+					return REFUSED+"The message definition for this type of message did not contain a "+segName.ToString()+" segment definition.";
+				}
+			}
+			return null;
+		}
+
+		private static List<long> ProcessMessage(MessageHL7 msg,string msgArchiveFilePath,bool isVerboseLogging,Patient selectedPat) {
 			_isVerboseLogging=isVerboseLogging;
+			_countFilesNotStored=0;
 			_msgArchiveFilePath=msgArchiveFilePath;
 			_medLabNumList=new List<long>();
 			_medLabCur=null;//make sure the last medlab object is cleared out
 			_medLabResultCur=null;
 			_patCur=null;
-			HL7Def def=HL7Defs.GetOneDeepEnabled(true);
-			if(def==null) {
-				throw new Exception("Could not process the MedLab HL7 message.  No MedLab HL7 definition is enabled.");
-			}
-			_defCur=def;
-			HL7DefMessage hl7defmsg=null;
-			for(int i=0;i<def.hl7DefMessages.Count;i++) {
-				//for now there are only incoming ORU messages supported, so there should only be one defined message type and it should be inbound
-				if(def.hl7DefMessages[i].MessageType==msg.MsgType && def.hl7DefMessages[i].InOrOut==InOutHL7.Incoming) {
-					hl7defmsg=def.hl7DefMessages[i];
-					break;
-				}
-			}
-			if(hl7defmsg==null) {//No message definition matches this message's MessageType and is Incoming
-				throw new Exception("Could not process the MedLab HL7 message.  There is no definition for this type of message in the enabled MedLab HL7Def.");
+			_defCur=GetDefEnabled();
+			HL7DefMessage hl7defmsg=GetDefMessage(_defCur,msg);
+			string refusal=GetRefusal(hl7defmsg,msg);
+			if(refusal!=null) {
+				throw new Exception(refusal);
 			}
 			#region Locate Patient
-			//for MedLab interfaces, we limit the ability to rearrange the message structure, so the PID segment is always in position 1
-			if(hl7defmsg.ListHL7DefSegments.Count<2 || msg.Segments.Count<2) {
-				throw new Exception("Could not process the MedLab HL7 message.  "
-					+"The message or message definition for this type of message does not contain the correct number of segments.");
-			}
 			HL7DefSegment pidSegDef=hl7defmsg.ListHL7DefSegments[1];
 			SegmentHL7 pidSegCur=msg.Segments[1];
-			if(pidSegDef.SegmentName!=SegmentNameHL7.PID || pidSegCur.Name!=SegmentNameHL7.PID) {
-				throw new Exception("Could not process the MedLab HL7 message.  "
-					+"The second segment in the message or message definition is not the PID segment.");
-			}
 			if(selectedPat==null) {
 				//get the patient from the PID segment
 				_patCur=GetPatFromPID(pidSegDef,pidSegCur);
@@ -75,101 +163,99 @@ namespace OpenPmsDentalBusiness.HL7 {
 				_patCur=selectedPat;//selectedPat could be null as well, but null _patCur is handled
 			}
 			#endregion Locate Patient
-			#region Validate Message Structure
-			if(hl7defmsg.ListHL7DefSegments.Count<1 || msg.Segments.Count<1) {
-				throw new Exception("Could not process the MedLab HL7 message.  "
-					+"The message or message definition for this type of message does not contain the correct number of segments.");
-			}
 			SegmentHL7 mshSegCur=msg.Segments[0];
-			if(hl7defmsg.ListHL7DefSegments[0].SegmentName!=SegmentNameHL7.MSH || mshSegCur.Name!=SegmentNameHL7.MSH) {
-				throw new Exception("Could not process the MedLab HL7 message.  "
-					+"The first segment in the message or the message definition is not the MSH segment.");
-			}
-			SegmentHL7 nk1SegCur=null;
-			List<SegmentHL7> listNteSegs=new List<SegmentHL7>();
-			List<SegmentHL7> listZpsSegs=new List<SegmentHL7>();
-			int indexFirstOrc=0;
-			int indexFirstZps=0;
-			//the third item could be the optional NK1 segment, followed by an optional and repeatable NTE segment, so the first ORC segment
-			//could be anywhere after the PID segment in position 2.  This will tell us where the first ORC (order) repeatable group begins.
-			for(int i=2;i<msg.Segments.Count;i++) {
-				if(indexFirstZps>0 && msg.Segments[i].Name!=SegmentNameHL7.ZPS) {
-					throw new Exception("Could not process the MedLab HL7 message.  There is a "+msg.Segments[i].Name.ToString()
-						+" segment after a ZPS segment.  Incorrect message structure.");
-				}
-				if(msg.Segments[i].Name==SegmentNameHL7.NK1) {
-					//the NK1 segment must come after the PID segment
-					if(msg.Segments[i-1].Name!=SegmentNameHL7.PID) {
-						throw new Exception("Could not process the MedLab HL7 message.  The NK1 segment was in the wrong position.  Incorrect message structure.");
-					}
-					nk1SegCur=msg.Segments[i];
-					continue;
-				}
-				if(indexFirstOrc==0 && msg.Segments[i].Name==SegmentNameHL7.NTE) {//if we find an ORC segment, the NTEs that follow won't be at the PID level
-					//the PID level NTE segments can follow after the PID segment, the optional NK1 segment, or other repetitions of the NTE segment
-					if(msg.Segments[i-1].Name!=SegmentNameHL7.PID
-						&& msg.Segments[i-1].Name!=SegmentNameHL7.NK1
-						&& msg.Segments[i-1].Name!=SegmentNameHL7.NTE) 
-					{
-						throw new Exception("Could not process the MedLab HL7 message.  Found a NTE segment before an ORC segment but after a "
-							+msg.Segments[i-1].Name.ToString()+" segment.  Incorrect message structure.");
-					}
-					listNteSegs.Add(msg.Segments[i]);
-					continue;
-				}
-				if(msg.Segments[i].Name==SegmentNameHL7.ZPS) {
-					if(indexFirstZps==0) {//this is the first ZPS segment we've encountered, set the index
-						indexFirstZps=i;
-					}
-					listZpsSegs.Add(msg.Segments[i]);
-					continue;
-				}
-				if(indexFirstOrc==0 && msg.Segments[i].Name==SegmentNameHL7.ORC) {//this is the first ORC segment we've encountered, set the index
-					indexFirstOrc=i;
-				}
-			}
-			#endregion Validate Message Structure
+			//The first ORC (order) repeatable group begins after the PID segment, the optional NK1 segment, which is not processed, and the optional and repeatable NTE segment.
+			int indexFirstOrc=msg.Segments.FindIndex(x => x.Name==SegmentNameHL7.ORC);
+			int indexFirstZps=msg.Segments.FindIndex(x => x.Name==SegmentNameHL7.ZPS);
+			List<SegmentHL7> listNteSegs=msg.Segments.Take(indexFirstOrc).Where(x => x.Name==SegmentNameHL7.NTE).ToList();
+			List<SegmentHL7> listZpsSegs=msg.Segments.Skip(indexFirstZps).ToList();
 			#region Process Order Observations
 			//We can process the ZPS segments before any of the other segments and then link each of the
 			//MedLab objects created to each of the MedLabFacilities referenced by the ZPSs
 			ProcessSeg(hl7defmsg,listZpsSegs,msg);
-			List<SegmentHL7> listRepeatSegs=new List<SegmentHL7>();
 			_isFirstObr=true;
+			SegmentNameHL7 prevSegName=SegmentNameHL7.ORC;//the last segment of the order that is not a note: it says whose the notes after it are
 			for(int i=indexFirstOrc;i<indexFirstZps;i++) {
-				//for every repetition of the order observation, process the MSH, PID, NK1 and PID level NTE segments for a new MedLab object
-				if(msg.Segments[i].Name==SegmentNameHL7.ORC) {
-					ProcessSeg(hl7defmsg,new List<SegmentHL7> { mshSegCur },msg);//instatiates a new MedLab object _medLabCur and inserts to get PK
-					ProcessSeg(hl7defmsg,new List<SegmentHL7> { pidSegCur },msg);
-					//ProcessSeg(hl7defmsg,new List<SegmentHL7> { nk1SegCur },msg);
-					if(listNteSegs.Count>0) {
-						ProcessSeg(hl7defmsg,listNteSegs,msg,SegmentNameHL7.PID);
-					}
-					listRepeatSegs=new List<SegmentHL7>();
-				}
-				if(msg.Segments[i].Name==SegmentNameHL7.NTE
-					|| msg.Segments[i].Name==SegmentNameHL7.ZEF
-					|| msg.Segments[i].Name==SegmentNameHL7.SPM)
-				{
-					SegmentNameHL7 prevSegName=msg.Segments[i-1].Name;
-					listRepeatSegs.Add(msg.Segments[i]);
-					for(int j=i+1;j<indexFirstZps;j++) {
-						if(msg.Segments[j].Name!=msg.Segments[i].Name) {
-							i=j-1;
+				SegmentNameHL7 segName=msg.Segments[i].Name;
+				switch(segName) {
+					case SegmentNameHL7.ORC:
+						//for every repetition of the order observation, process the MSH, PID and PID level NTE segments for a new MedLab object
+						ProcessSeg(hl7defmsg,new List<SegmentHL7> { mshSegCur },msg);//instatiates a new MedLab object _medLabCur and inserts to get PK
+						ProcessSeg(hl7defmsg,new List<SegmentHL7> { pidSegCur },msg);
+						if(listNteSegs.Count>0) {
+							ProcessSeg(hl7defmsg,listNteSegs,msg,SegmentNameHL7.PID);
+						}
+						ProcessSeg(hl7defmsg,new List<SegmentHL7> { msg.Segments[i] },msg);
+						break;
+					case SegmentNameHL7.OBR:
+						SaveResult();//what follows is not of the result before it
+						ProcessSeg(hl7defmsg,new List<SegmentHL7> { msg.Segments[i] },msg);
+						break;
+					case SegmentNameHL7.OBX:
+						//ProcessOBX will instantiate a new MedLabResult object, one for each repetition of the OBX, ZEF, NTE group
+						ProcessSeg(hl7defmsg,new List<SegmentHL7> { msg.Segments[i] },msg);
+						break;
+					case SegmentNameHL7.NTE:
+					case SegmentNameHL7.ZEF:
+					case SegmentNameHL7.SPM:
+						List<SegmentHL7> listRepeatSegs=new List<SegmentHL7>();
+						while(msg.Segments[i].Name==segName) {//ends at the first ZPS at the latest
+							listRepeatSegs.Add(msg.Segments[i]);
+							i++;
+						}
+						i--;//the last one of them
+						if(segName!=SegmentNameHL7.NTE) {
+							ProcessSeg(hl7defmsg,listRepeatSegs,msg);
 							break;
 						}
-						listRepeatSegs.Add(msg.Segments[j]);
-					}
-					ProcessSeg(hl7defmsg,listRepeatSegs,msg,prevSegName);
-					listRepeatSegs=new List<SegmentHL7>();//clear out list for next repeatable segment
-					continue;
+						HL7DefSegment segDefNte=GetSegDefForNote(hl7defmsg,prevSegName);
+						if(segDefNte!=null) {//do not process the NTE segment if it's not defined
+							ProcessNTE(segDefNte,listRepeatSegs,msg);
+						}
+						continue;
+					default:
+						continue;//not read, and as if it was not there
 				}
-				//if the segment is an OBX, ProcessOBX will instantiate a new MedLabResult object, one for each repetition of the OBX, ZEF, NTE group
-				ProcessSeg(hl7defmsg,new List<SegmentHL7> { msg.Segments[i] },msg);
+				prevSegName=segName;
 			}
 			MedLabs.Update(_medLabCur);
-			MedLabResults.Update(_medLabResultCur);
+			SaveResult();
 			#endregion Process Order Observations
 			return _medLabNumList;
+		}
+
+		///<summary>Saves the changes to the current result, if there is one.  After this the order has no current result: a file or note that follows is not that result's.</summary>
+		private static void SaveResult() {
+			if(_medLabResultCur!=null) {
+				MedLabResults.Update(_medLabResultCur);
+			}
+			_medLabResultCur=null;
+		}
+
+		///<summary>The definition of the notes after prevSegName.  Where the message definition has none for that place (after an ORC or a SPM) they are the order's, or the result's after a result.</summary>
+		private static HL7DefSegment GetSegDefForNote(HL7DefMessage msgDef,SegmentNameHL7 prevSegName) {
+			HL7DefSegment segDef=GetSegDefByName(msgDef,SegmentNameHL7.NTE,prevSegName);
+			if(segDef!=null) {
+				return segDef;
+			}
+			bool isOfResult=_medLabResultCur!=null && (prevSegName==SegmentNameHL7.OBX || prevSegName==SegmentNameHL7.ZEF);
+			return GetSegDefByName(msgDef,SegmentNameHL7.NTE,isOfResult ? SegmentNameHL7.OBX : SegmentNameHL7.OBR);
+		}
+
+		///<summary>Does not stop the message: the event log's source can be missing on a computer that is not the HL7 service's, and making it needs an administrator.  IDs only, never a name.</summary>
+		private static void WriteLog(string text,EventLogEntryType eventLogEntryType) {
+			try {
+				EventLog.WriteEntry("MedLabHL7",text,eventLogEntryType);
+			}
+			catch(Exception ex) when(ex is System.Security.SecurityException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) {
+				ex.DoNothing();//the caller still gets the number of files not stored
+			}
+		}
+
+		private static void SetFileNotStored(string reason) {
+			_countFilesNotStored++;
+			WriteLog("An embedded file of the MedLab HL7 message was not stored (MedLabNum "+_medLabCur.MedLabNum.ToString()+").  "+reason
+				+(string.IsNullOrEmpty(_msgArchiveFilePath) ? "" : "  It is still in the message: "+_msgArchiveFilePath),EventLogEntryType.Warning);
 		}
 
 		///<summary>Finds a patient from the information in the PID segment, using the PID segment definition in the enabled HL7 def.
@@ -184,6 +270,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//If there is no entry in the oidexternals table, we will attempt to match by name and birthdate alone.
 			//If a patient is found, an entry will be made in the oidexternals table with IDExternal=PID.4, rootExternal=MedLabv2_3.Patient,
 			//IDType=IdentifierType.Patient, and IDInternal=PatNum if one does not already exist.
+			//A chart that was merged into another stands for the patient it was merged into, and a deleted one is not found (GetPatOrMergedInto).
 			long patNum=0;
 			long patNumFromAlt=0;
 			string altPatID="";
@@ -209,7 +296,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						continue;
 					case "patBirthdateAge":
 						//LabCorp sends the birthdate and age in years, months, and days like yyyyMMdd^YYY^MM^DD
-						birthdate=FieldParser.DateTimeParse(pidSeg.GetFieldComponent(fieldDefCur.OrdinalPos));
+						birthdate=FieldParserMedLab.DateTimeParse(pidSeg.GetFieldComponent(fieldDefCur.OrdinalPos));
 						continue;
 					default:
 						continue;
@@ -229,10 +316,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			//We now have patNum, patNumFromAlt, patLName, patFName, and birthdate so locate pat
-			Patient patCur=Patients.GetPat(patNum);//will be null if not found or patNum=0
+			Patient patCur=GetPatOrMergedInto(patNum);//will be null if not found or patNum=0
 			#region Upsert the oidexternals Table
 			//insert/update the altPatID and labPatID in the oidexternals table if a patient was found and the patient's name and birthdate match the message
-			if(patCur!=null && IsMatchNameBirthdate(patCur,patLName,patFName,birthdate)) {
+			if(patCur!=null && IsMatchEither(patCur,patNum,patLName,patFName,birthdate)) {
 				//the altPatID field was populated in the PID segment (usually PID.4) and the altPatID isn't stored in the oidexternals table as IDExternal
 				if(altPatID!="") {
 					if(patNumFromAlt==0) { //if the altPatID isn't stored in the oidexternals table as IDExternal, insert
@@ -253,20 +340,37 @@ namespace OpenPmsDentalBusiness.HL7 {
 			#endregion Upsert the oidexternals Table
 			//patCur is null so try to find a patient from the altPatID (PID.4)
 			if(patCur==null && patNumFromAlt>0) {
-				patCur=Patients.GetPat(patNumFromAlt);
+				patCur=GetPatOrMergedInto(patNumFromAlt);
 				//We will only trust the altPatID if the name and birthdate of the patient match the name and birthdate in the message.
-				if(!IsMatchNameBirthdate(patCur,patLName,patFName,birthdate)) {
+				if(!IsMatchEither(patCur,patNumFromAlt,patLName,patFName,birthdate)) {
 					patCur=null;
 				}
 			}
 			//if we haven't located a patient yet, attempt with name and birthdate
 			if(patCur==null && patLName!="" && patFName!="" && birthdate>DateTime.MinValue) {
-				long patNumByName=Patients.GetPatNumByNameAndBirthday(patLName,patFName,birthdate);
-				if(patNumByName>0) {
-					patCur=Patients.GetPat(patNumByName);
+				List<Patient> listPatsByName=Patients.GetListPatNumsByNameAndBirthday(patLName,patFName,birthdate).Select(x => GetPatOrMergedInto(x)).Where(x => x!=null)
+					.GroupBy(x => x.PatNum).Select(x => x.First()).ToList();
+				if(listPatsByName.Count==1) {//Two patients: neither.  The lab waits without a patient in Medical Labs, where a person attaches it.
+					patCur=listPatsByName[0];
 				}
 			}
 			return patCur;
+		}
+
+		///<summary>The patient, or the one its chart was merged into, whatever the status of the chart merged from.  Null when there is none, or it was deleted: a deleted chart cannot be opened.</summary>
+		private static Patient GetPatOrMergedInto(long patNum) {
+			if(patNum<=0) {
+				return null;
+			}
+			long patNumInto=PatientLinks.GetPatNumMergedInto(patNum);
+			Patient patient=Patients.GetPat(patNumInto>0 ? patNumInto : patNum);
+			return patient==null || patient.PatStatus==PatientStatus.Deleted ? null : patient;
+		}
+
+		///<summary>IsMatchNameBirthdate for the patient or, after a merge, for the chart with the number the message has: the laboratory may still use the name of that one.</summary>
+		private static bool IsMatchEither(Patient patCur,long patNumInMessage,string lname,string fname,DateTime birthdate) {
+			return patCur!=null && (IsMatchNameBirthdate(patCur,lname,fname,birthdate)
+				|| (patCur.PatNum!=patNumInMessage && IsMatchNameBirthdate(Patients.GetPat(patNumInMessage),lname,fname,birthdate)));
 		}
 
 		///<summary>Compare the first and last name of the patient to the string values.  The string value for lname cannot exceed 25 chars,
@@ -401,6 +505,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>This will insert a new MedLab object and set _medLabCur.</summary>
 		public static void ProcessMSH(HL7DefSegment segDef,SegmentHL7 mshSeg,MessageHL7 msg) {
+			SaveResult();//of the order before this one
 			string firstObrClinicalInfo="";
 			if(_medLabCur!=null) {
 				//if _medLabCur already exists and we are about to start another ORC/OBR group, save the changes to _medLabCur before instantiating a new one
@@ -408,6 +513,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				firstObrClinicalInfo=_medLabCur.ClinicalInfo;//this is populated with processing the OBR segment of the first OBR in the message
 			}
 			_medLabCur=new MedLab();
+			_medLabCur.ResultStatus=ResultStatus.F;//as FieldParserMedLab.ResultStatusParse, for an order whose OBR ends before its status: 0 is C, corrected
 			_medLabCur.FileName=_msgArchiveFilePath;
 			_medLabCur.ClinicalInfo=firstObrClinicalInfo;//the clinical information from the first OBR, will be on each report generated by this message
 			for(int i=0;i<segDef.hl7DefFields.Count;i++) {
@@ -458,6 +564,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 						}
 						continue;
 					case "obsNote":
+						if(_medLabResultCur==null) {//the order has no result: the note is the order's
+							goto case "labNote";
+						}
 						for(int j=0;j<listSegs.Count;j++) {
 							if(!string.IsNullOrEmpty(_medLabResultCur.Note)) {
 								_medLabResultCur.Note+="\r\n";
@@ -619,12 +728,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>This will insert a new MedLabResult object and set _medLabResultCur.</summary>
 		public static void ProcessOBX(HL7DefSegment segDef,SegmentHL7 obxSeg) {
-			if(_medLabResultCur!=null) {
-				//if _medLabResultCur already exists and we're about to start another OBX, save the changes to _medLabResultCur before instantiating a new one
-				MedLabResults.Update(_medLabResultCur);
-			}
+			SaveResult();//if _medLabResultCur already exists and we're about to start another OBX, save the changes to _medLabResultCur before instantiating a new one
 			_medLabResultCur=new MedLabResult();
 			_medLabResultCur.MedLabNum=_medLabCur.MedLabNum;
+			_medLabResultCur.ResultStatus=ResultStatus.F;
 			_isObsValueNte=false;
 			for(int i=0;i<segDef.hl7DefFields.Count;i++) {
 				HL7DefField fieldDefCur=segDef.hl7DefFields[i];
@@ -726,7 +833,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						}
 						j=0;
 						while(_medLabCur.OrderingProvFName=="" && j<fieldCur.ListRepeatFields.Count) {//if FName is not present in first repetition, check others
-							_medLabCur.OrderingProvLName=fieldCur.ListRepeatFields[j].GetComponentVal(2).Trim();
+							_medLabCur.OrderingProvFName=fieldCur.ListRepeatFields[j].GetComponentVal(2).Trim();
 							j++;
 						}
 						#region Locate Provider
@@ -860,7 +967,8 @@ namespace OpenPmsDentalBusiness.HL7 {
 		///<summary>Appends all base64 fields from all repetitions of the ZEF segments in this repetition of the observation result group into a single
 		///base64 text version of the PDF.  Then converts the base64 string into a PDF file and stores it in the patients image folder.  This will use
 		///the image category stored in the def, or if not set in the def it will use the first image category in the list.  An entry is then made in
-		///the document table and the DocNum for the imported PDF is stored in the MedLabResult.DocNum field.</summary>
+		///the document table and the DocNum for the imported PDF is stored in the MedLabResult.DocNum field.
+		///A file of an order without a result gets a MedLabResult row of its own (InsertResultForFile).  One that is no PDF, or not whole, is not stored, but counted (SetFileNotStored).</summary>
 		public static void ProcessZEF(HL7DefSegment segDef,List<SegmentHL7> listSegs) {
 			//first make sure the list of segments is complete by ordering them by sequence number, ZEF.1, and making sure there are no gaps in the sequence
 			int sequenceNumIndex=-1;
@@ -876,33 +984,23 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			if(listSegs.Count>1 && sequenceNumIndex<0) {//cannot determine the order of the segs without a sequenceNum field, so don't process the ZEFs
-				EventLog.WriteEntry("MedLabHL7","The ZEF segment definition in the enabled MedLab HL7 definition does not contain a sequenceNum field.  "
-					+"Since the segments cannot be ordered without the sequenceNum field, the ZEF segments were not processed.",EventLogEntryType.Information);
+				SetFileNotStored("The ZEF segment definition in the enabled MedLab HL7 definition does not contain a sequenceNum field, so the ZEF segments cannot be ordered.");
 				return;
 			}
 			if(base64TextIndex<0) {//cannot process the ZEF segs if there is no base64File field to process
-				EventLog.WriteEntry("MedLabHL7","The ZEF segment definition in the enabled MedLab HL7 definition does not contain a base64File field.  "
-					+"Since the PDF file is generated from the base64 text, the ZEF segments were not processed.",EventLogEntryType.Information);
+				SetFileNotStored("The ZEF segment definition in the enabled MedLab HL7 definition does not contain a base64File field.");
 				return;
 			}
 			foreach(SegmentHL7 seg in listSegs) {
 				seg.SequenceNumIndex=sequenceNumIndex;
 				//the seq num is a field in the seg that we attempt to parse to an int, but parsing may fail and the seq num will be -1
 				if(listSegs.Count>1 && seg.SequenceNum<0) {
-					EventLog.WriteEntry("MedLabHL7","A ZEF segment had a sequence number that was invalid or not present.  "
-						+"The ZEF segments were not processed and the embedded PDF was not created.");
+					SetFileNotStored("A ZEF segment had a sequence number that was invalid or not present.");
 					return;
 				}
 			}
 			if(listSegs.Count>1) {//only sort the segs and validate the sequential order of the sequence numbers if there are more than one ZEF segment
-				//sort the segments by sequence number
-				try {
-					listSegs.Sort(SortSegsBySeqNum);
-				}
-				catch(Exception ex) {
-					EventLog.WriteEntry("MedLabHL7",ex.Message,EventLogEntryType.Information);
-					return;
-				}
+				listSegs.Sort(SortSegsBySeqNum);//sort the segments by sequence number
 			}
 			//Loop through ZEF segments and make sure the sequence numbers are sequential, no segments are missing
 			//Append all repetitions together into a single base64 text string to generate the PDF from
@@ -915,13 +1013,28 @@ namespace OpenPmsDentalBusiness.HL7 {
 				//If only one ZEF segment the following if statement won't run
 				if(listSegs[i].SequenceNum!=listSegs[i-1].SequenceNum+1) {//i>=1, so index i-1 is guaranteed to exist
 					//if the current sequence number is not the previous sequence number plus 1, there must be a missing ZEF segment
-					EventLog.WriteEntry("MedLabHL7","The MedLab HL7 message was missing ZEF segment(s) based on missing sequence numbers.  "
-						+"The ZEF segments were not processed and the embedded PDF was not created.");
+					SetFileNotStored("The message was missing ZEF segment(s) based on missing sequence numbers.");
 					return;
 				}
 			}
 			//If we reach this point, the segments were ordered and no sequence numbers were missing and the base64 text has been appended
 			//to the string builder sb, now convert to a PDF and save.
+			byte[] byteArray=null;
+			try {
+				byteArray=Convert.FromBase64String(sb.ToString());
+			}
+			catch(FormatException ex) {
+				ex.DoNothing();//stays null, which is no PDF
+			}
+			if(!DxcPdfAttachment.HasPdfHeader(byteArray)) {//by its content: a picture, for example, would be stored as a .pdf nobody can open
+				if(!string.IsNullOrEmpty(_msgArchiveFilePath) || byteArray==null) {
+					SetFileNotStored("It is not a PDF.");
+					return;
+				}
+				//Messages are not archived when images are kept in the database, so this would be the last copy of it.
+				WriteLog("An embedded file of the MedLab HL7 message is not a PDF (MedLabNum "+_medLabCur.MedLabNum.ToString()+").  The message is not archived, so the file was stored as it came.",
+					EventLogEntryType.Warning);
+			}
 			//If storing images in the db, save the base64 PDF in the document table with PatNum=0 if no pat was found or PatNum=_patCur.PatNum if found.
 			//Save PDF in the image folder in the MedLabEmbeddedFiles directory or in the document table if storing images in the db
 			//If a pat has been located, move the embedded PDF into the pat's image folder or assign document.PatNum=PatCur.PatNum if storing images in db
@@ -949,7 +1062,6 @@ namespace OpenPmsDentalBusiness.HL7 {
 				string embeddedFile="";
 				try {
 					embeddedFile=ODFileUtils.CreateRandomFile(GetEmbeddedFilesFolder(),".pdf");
-					byte[] byteArray=Convert.FromBase64String(sb.ToString());
 					File.WriteAllBytes(embeddedFile,byteArray);
 					if(_patCur==null) {
 						doc.FileName=Path.GetFileName(embeddedFile);
@@ -971,12 +1083,55 @@ namespace OpenPmsDentalBusiness.HL7 {
 					Documents.Delete(doc);//delete the doc since the MedLabResult will not be pointing to it
 					//The file may exist in the MedLabEmbeddedFiles directory, but no OD object will be referencing it.  It would have to be recreated from the
 					//HL7 message or manually imported into the patient's image folder.
-					EventLog.WriteEntry("MedLabHL7","Error saving the embedded PDF when processing a MedLab HL7 message.\r\nThe PDF located here "+embeddedFile
-						+" will need to be manually imported into the correct patient's image folder.\r\n"+ex.Message,EventLogEntryType.Information);
+					SetFileNotStored("Error saving it ("+ex.GetType().Name+").  The PDF located here "+embeddedFile+" will need to be manually imported into the correct patient's image folder.");
 					return;
 				}
 			}
-			_medLabResultCur.DocNum=doc.DocNum;
+			if(_medLabResultCur!=null && _medLabResultCur.DocNum==0) {
+				_medLabResultCur.DocNum=doc.DocNum;
+				return;
+			}
+			InsertResultForFile(doc.DocNum);
+		}
+
+		///<summary>For a file of an order without a result, or whose result has a file already: a row of its own under the order, by which Edit MedLab moves and deletes the file.  Nobody sees a line for it
+		///(MedLabFacilities.GetFacilityList leaves it out).</summary>
+		private static void InsertResultForFile(long docNum) {
+			MedLabResult medLabResult=new MedLabResult();
+			medLabResult.MedLabNum=_medLabCur.MedLabNum;
+			medLabResult.ObsID="";
+			medLabResult.ObsText="";
+			medLabResult.ObsLoinc="";
+			medLabResult.ObsLoincText="";
+			medLabResult.ObsIDSub="";
+			medLabResult.ObsValue="";
+			medLabResult.ObsSubType=DataSubtype.PDF;
+			medLabResult.ObsUnits="";
+			medLabResult.ReferenceRange="";
+			medLabResult.AbnormalFlag=AbnormalFlag.None;
+			medLabResult.ResultStatus=ResultStatus.F;
+			medLabResult.FacilityID="";
+			medLabResult.DocNum=docNum;
+			medLabResult.Note="";
+			MedLabResults.Insert(medLabResult);
+		}
+
+		///<summary>The file of a lab without a patient, once its document is deleted.  False when it could not be deleted.</summary>
+		public static bool DeleteEmbeddedFile(string fileName) {
+			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ || string.IsNullOrEmpty(fileName) || Path.GetFileName(fileName)!=fileName || Path.GetFileNameWithoutExtension(fileName)=="") {
+				return true;//no file of its own, or not in this folder
+			}
+			string path=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"MedLabEmbeddedFiles",fileName);
+			try {
+				if(File.Exists(path)) {
+					File.Delete(path);
+				}
+				return true;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				ex.DoNothing();//the caller counts it
+				return false;
+			}
 		}
 
 		///<summary>Where the PDF of a lab result is written: MedLabEmbeddedFiles in the image folder, made when it is missing, which is where Edit MedLab looks for the PDF of a lab no patient was found for. With cloud storage a temporary folder.</summary>
@@ -1024,7 +1179,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			if(facIdIndex<0 || facNameIndex<0 || facAddrIndex<0) {
-				EventLog.WriteEntry("MessageParserMedLab","The MedLab HL7 definition does not contain a field definition for facilityID, facilityName, or "
+				WriteLog("The MedLab HL7 definition does not contain a field definition for facilityID, facilityName, or "
 					+"facilityAddress with a valid item order.  There will not be any MedLabFacility objects created and linked to the MedLabResult objects.",
 					EventLogEntryType.Warning);
 				return;

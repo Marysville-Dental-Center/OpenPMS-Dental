@@ -6,7 +6,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 	public class FieldParserMedLab {
 
 		///<summary>yyyyMMdd[[[HH]mm]ss].  Hours, minutes, and seconds are optional.  Can have more precision than seconds and won't break.
-		///If less than 8 digits, returns MinVal.</summary>
+		///If less than 8 digits, or for a date that does not exist (month 13, day 0), returns MinVal.  An hour or minute that does not exist is left out.</summary>
 		public static DateTime DateTimeParse(string str) {
 			if(str.Length<8) {
 				return DateTime.MinValue;
@@ -42,6 +42,16 @@ namespace OpenPmsDentalBusiness.HL7 {
 					ex.DoNothing();
 					//do nothing, minute will remain 0
 				}
+			}
+			if(year<1 || month<1 || month>12 || day<1 || day>DateTime.DaysInMonth(year,month)) {
+				return DateTime.MinValue;
+			}
+			if(hour<0 || hour>23) {
+				hour=0;
+				minute=0;
+			}
+			if(minute<0 || minute>59) {
+				minute=0;
 			}
 			//skip seconds and any trailing numbers
 			return new DateTime(year,month,day,hour,minute,0);

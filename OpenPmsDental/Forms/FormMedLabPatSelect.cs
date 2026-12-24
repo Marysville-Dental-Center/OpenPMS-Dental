@@ -112,7 +112,7 @@ namespace OpenPmsDental {
 							continue;
 						case "patBirthdateAge":
 							//LabCorp sends the birthdate and age in years, months, and days like yyyyMMdd^YYY^MM^DD
-							birthdate=FieldParser.DateTimeParse(listFieldHL7s[itemOrder].GetComponentVal(0)).ToShortDateString();
+							birthdate=FieldParserMedLab.DateTimeParse(listFieldHL7s[itemOrder].GetComponentVal(0)).ToShortDateString();
 							continue;
 						case "pat.Gender":
 							gender=Lan.g("enumPatientGender",FieldParser.GenderParse(listFieldHL7s[itemOrder].GetComponentVal(0)).ToString());
