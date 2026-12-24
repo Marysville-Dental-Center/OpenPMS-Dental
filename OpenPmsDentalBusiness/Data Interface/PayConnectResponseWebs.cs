@@ -42,12 +42,20 @@ namespace OpenPmsDentalBusiness{
 		#endregion Get Methods
 
 		#region Insert
+		///<summary>The payment's note, which the answer keeps a copy of, without a whole card number that somebody typed into it (docs/specs/api-ledger.md, section 9, number 77).</summary>
+		private static void MaskCardNumbers(PayConnectResponseWeb payConnectResponseWeb) {
+			if(payConnectResponseWeb.PayNote!=null) {
+				payConnectResponseWeb.PayNote=VendorDirect.CardNote.WithoutCardNumbers(payConnectResponseWeb.PayNote,payConnectResponseWeb.RefNumber);
+			}
+		}
+
 		///<summary></summary>
 		public static long Insert(PayConnectResponseWeb payConnectResponseWeb){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				payConnectResponseWeb.PayConnectResponseWebNum=Meth.GetLong(MethodBase.GetCurrentMethod(),payConnectResponseWeb);
 				return payConnectResponseWeb.PayConnectResponseWebNum;
 			}
+			MaskCardNumbers(payConnectResponseWeb);
 			return Crud.PayConnectResponseWebCrud.Insert(payConnectResponseWeb);
 		}
 		#endregion Insert
@@ -59,6 +67,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payConnectResponseWeb);
 				return;
 			}
+			MaskCardNumbers(payConnectResponseWeb);
 			Crud.PayConnectResponseWebCrud.Update(payConnectResponseWeb);
 		}
 		#endregion Update

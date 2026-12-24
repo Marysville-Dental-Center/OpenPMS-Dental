@@ -83,7 +83,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				["CardHolderName"]=creditCard.CardHolderName??"",
 				["Address"]=creditCard.Address??"",
 				["Zip"]=creditCard.Zip??"",
-				["Note"]=creditCard.Note??"",
+				["Note"]=CardNote.WithoutCardNumbers(creditCard.Note),
 				["PaymentType"]=PaymentSaves.ToKey(creditCard.PaymentType),
 				["ChargeAmt"]=PaymentSaves.ToMoney(creditCard.ChargeAmt),
 				["DateStart"]=ToDateOrNull(creditCard.DateStart),

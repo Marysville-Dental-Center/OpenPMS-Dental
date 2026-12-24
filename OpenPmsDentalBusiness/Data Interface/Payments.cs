@@ -291,7 +291,18 @@ namespace OpenPmsDentalBusiness{
 			Api.Ledger.LedgerCalls.CheckDirect("Payments.Insert");//the windows' saves are PaymentSaves'; every other payment is made with what it belongs to
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			pay.SecUserNumEntry=Security.CurUser.UserNum;
+			MaskCardNumbers(pay);
 			return Crud.PaymentCrud.Insert(pay);
+		}
+
+		///<summary>A whole card number that somebody typed into the note is never stored (docs/specs/api-ledger.md, section 9, number 77); the payment's own numbers stay.</summary>
+		private static void MaskCardNumbers(Payment payment) {
+			if(payment.PayNote!=null) {
+				payment.PayNote=VendorDirect.CardNote.WithoutCardNumbers(payment.PayNote,payment.ExternalId);
+			}
+			if(payment.Receipt!=null) {
+				payment.Receipt=VendorDirect.CardNote.WithoutCardNumbers(payment.Receipt,payment.ExternalId);
+			}
 		}
 
 		///<summary>Before Edit Payment opens on a new payment. The direct save needs the payment stored first; through the OpenPMS API there is none before it is saved (MA-ROUTE-LEDGER).
@@ -312,6 +323,7 @@ namespace OpenPmsDentalBusiness{
 			Api.Ledger.LedgerCalls.CheckDirect("Payments.Insert");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			pay.SecUserNumEntry=Security.CurUser.UserNum;
+			MaskCardNumbers(pay);
 			return Crud.PaymentCrud.Insert(pay,useExistingPK);
 		}
 
@@ -357,6 +369,7 @@ namespace OpenPmsDentalBusiness{
 			Api.Ledger.LedgerCalls.CheckDirect("Payments.InsertMany");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			listPayments.ForEach(x => x.SecUserNumEntry=Security.CurUser.UserNum);
+			listPayments.ForEach(x => MaskCardNumbers(x));
 			Crud.PaymentCrud.InsertMany(listPayments);
 		}
 
@@ -662,6 +675,7 @@ namespace OpenPmsDentalBusiness{
 					&& PIn.PDouble(table.Rows[0][1].ToString())!=PayAmt) {//and PayAmt changes
 				throw new ApplicationException(Lans.g("Payments","Not allowed to change the amount on payments attached to deposits."));
 			}*/
+			MaskCardNumbers(pay);
 			Crud.PaymentCrud.Update(pay);
 			if(!excludeDepositNum) {
 				string command="UPDATE payment SET DepositNum="+POut.Long(pay.DepositNum)+" WHERE PayNum = "+POut.Long(pay.PayNum);
@@ -690,6 +704,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Api.Ledger.LedgerCalls.CheckDirect("Payments.Update");
+			MaskCardNumbers(payNew);
 			Crud.PaymentCrud.Update(payNew,payOld);
 		}
 		#endregion

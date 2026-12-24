@@ -1,9 +1,13 @@
 // A card number as the program keeps and shows it: twelve X's and the last four digits, never the whole number (BUGS-LEDGER-2; docs/specs/api-ledger.md, section 9, bugs 55 and 56).
-// The one place for this rule: saved cards, payment notes, the Audit Trail, statements and what the windows show all use it.
+// The one place for this rule: saved cards, payment notes, the Audit Trail, statements and what the windows show all use it. A card number that people type into a note is found and masked
+// here too (section 9, number 77).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace OpenPmsDentalBusiness.VendorDirect {
 	///<summary>Masks card numbers. A text that is not a whole number (masked already, a processor's text, a short bank account) is left as it is.</summary>
@@ -73,5 +77,218 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			}
 			return masked1.Length>4 && masked2.Length>4 && masked1.Substring(masked1.Length-4).All(char.IsAsciiDigit) && masked1.Substring(masked1.Length-4)==masked2.Substring(masked2.Length-4);
 		}
+
+		#region Card numbers in a text (api-ledger.md, section 9, number 77)
+		///<summary>The fewest digits of the companies' numbers: Diners Club's.</summary>
+		private const int DIGITS_MIN_COMPANY=14;
+		private const string _separator="[ -]{1,3}";
+		///<summary>Groups of digits, up to three spaces or dashes between two of them.</summary>
+		private static readonly Regex _regexRow=new Regex("[0-9]+(?:"+_separator+"[0-9]+)*",RegexOptions.CultureInvariant);
+		private static readonly Regex _regexDigits=new Regex("[0-9]+",RegexOptions.CultureInvariant);
+		///<summary>The security code after a word for it. The longer code first, each its own pass, as the fork step for older notes does it (2026122420).</summary>
+		private static readonly Regex[] _arrayRegexCodes=new[] { 4,3 }.Select(x => new Regex("(?<![A-Za-z0-9_])((?:cvv2?|cvc2?|cid|security code)[^A-Za-z0-9\\r\\n]{0,5})[0-9]{"+x+"}(?![0-9])",
+			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)).ToArray();
+		///<summary>How the companies group their numbers.</summary>
+		private static readonly int[][] _arrayGroupings={ new[] { 4,4,4,4 },new[] { 4,4,4,4,3 },new[] { 4,6,5 },new[] { 4,6,4 } };
+
+		///<summary>A text that people or a processor wrote, with every whole card number in it masked (each digit an X, the last four stay) and the security code beside such a number too (***).
+		///Everything else stays as it is: dates, telephone numbers, amounts, expirations, postal codes. A card number has a company's first digits, that company's length and a check digit that is
+		///right, and is one group of digits or grouped as the company does it. arrayExempt are numbers that stay whatever they look like: a transaction's own, by which a void finds it. The OpenPMS
+		///API has the same rule. Masking a masked text changes nothing.</summary>
+		public static string MaskText(string? text,params string?[] arrayExempt) {
+			return MaskText(text,Array.Empty<Regex>(),arrayExempt);
+		}
+
+		///<summary>The same; what the expressions find stays as well.</summary>
+		internal static string MaskText(string? text,IEnumerable<Regex> listExempt,IEnumerable<string?> listNumbersExempt) {
+			if(string.IsNullOrEmpty(text)) {
+				return "";
+			}
+			char[] arrayRead=text.ToCharArray();//what is read: an exempt number has no digits here
+			void setExempt(int first,int length) {
+				for(int i=first;i<first+length;i++) {
+					arrayRead[i]=char.IsAsciiDigit(arrayRead[i]) ? 'x' : arrayRead[i];
+				}
+			}
+			foreach(Match match in listExempt.SelectMany(x => x.Matches(text))) {
+				setExempt(match.Index,match.Length);
+			}
+			foreach(string exempt in listNumbersExempt.Select(x => (x??"").Trim()).Where(x => x.Count(char.IsAsciiDigit)>=DIGITS_MIN_COMPANY)) {//A shorter one is no card, and could be a part of one.
+				//the whole number, also where it is written in groups
+				string pattern="(?<![0-9])"+Regex.Replace(Regex.Escape(exempt),"([0-9])(?=[0-9])","$1[ -]{0,3}")+"(?![0-9])";
+				foreach(Match match in Regex.Matches(text,pattern,RegexOptions.CultureInvariant)) {
+					setExempt(match.Index,match.Length);
+				}
+			}
+			char[] arrayResult=text.ToCharArray();
+			bool hasCard=false;
+			foreach(Match match in _regexRow.Matches(new string(arrayRead))) {
+				hasCard|=new DigitRow(match,arrayRead,arrayResult).MaskCards();
+			}
+			if(!hasCard) {
+				return text;
+			}
+			string result=new string(arrayResult);
+			foreach(Regex regex in _arrayRegexCodes) {
+				result=regex.Replace(result,x => x.Groups[1].Value+new string('*',x.Length-x.Groups[1].Length));
+			}
+			return result;
+		}
+
+		///<summary>The lengths of the card numbers that begin like this; empty when no company's do.</summary>
+		private static int[] GetLengths(string digits) {
+			int first(int count) => digits.Length<count ? -1 : int.Parse(digits.Substring(0,count),NumberStyles.None,CultureInfo.InvariantCulture);
+			int first2=first(2);
+			int first3=first(3);
+			int first4=first(4);
+			if(digits[0]=='4' || first4==6011 || (first3>=644 && first3<=649) || first2==65 || first2==62) {//Visa, Discover, UnionPay
+				return new[] { 16,19 };
+			}
+			if((first2>=51 && first2<=55) || (first4>=2221 && first4<=2720) || (first4>=3528 && first4<=3589)) {//Mastercard, JCB
+				return new[] { 16 };
+			}
+			if(first2==34 || first2==37) {//American Express
+				return new[] { 15 };
+			}
+			return (first3>=300 && first3<=305) || first2==36 || first2==38 || first2==39 ? new[] { 14 } : Array.Empty<int>();//Diners Club
+		}
+
+		private static bool IsCheckDigitRight(string digits) {
+			int sum=0;
+			for(int i=0;i<digits.Length;i++) {
+				int digit=digits[digits.Length-1-i]-'0';
+				sum+=i%2==0 ? digit : digit>4 ? digit*2-9 : digit*2;
+			}
+			return sum%10==0;
+		}
+
+		private static bool IsMonth(string digits) {
+			return digits.Length==2 && string.CompareOrdinal(digits,"01")>=0 && string.CompareOrdinal(digits,"12")<=0;
+		}
+
+		///<summary>MMYY or MM20YY.</summary>
+		private static bool IsExpiration(string digits) {
+			return (digits.Length==4 || (digits.Length==6 && digits.Substring(2,2)=="20")) && IsMonth(digits.Substring(0,2));
+		}
+
+		///<summary>One row of digits in a text.</summary>
+		private sealed class DigitRow {
+			private readonly char[] _arrayRead;
+			private readonly char[] _arrayResult;
+			///<summary>The row's digits alone.</summary>
+			private readonly string _digits;
+			///<summary>Where each of them is in the text.</summary>
+			private readonly List<int> _listPositions=new List<int>();
+			///<summary>The groups, by the numbers of their digits: the first, and the one after the last.</summary>
+			private readonly List<(int First,int End)> _listGroups=new List<(int First,int End)>();
+
+			public DigitRow(Match match,char[] arrayRead,char[] arrayResult) {
+				_arrayRead=arrayRead;
+				_arrayResult=arrayResult;
+				foreach(Match matchGroup in _regexDigits.Matches(match.Value)) {
+					_listGroups.Add((_listPositions.Count,_listPositions.Count+matchGroup.Length));
+					_listPositions.AddRange(Enumerable.Range(match.Index+matchGroup.Index,matchGroup.Length));
+				}
+				_digits=new string(_listPositions.Select(x => arrayRead[x]).ToArray());
+			}
+
+			///<summary>Masks the cards of the row, and a code that ends it. False when there is no card.</summary>
+			public bool MaskCards() {
+				bool hasCard=false;
+				int idx=0;
+				while(idx<_listGroups.Count) {
+					int first=_listGroups[idx].First;
+					int length=Array.Find(GetLengths(_digits.Substring(first)),x => IsCard(idx,x));
+					if(length==0) {
+						idx++;
+						continue;
+					}
+					hasCard=true;
+					Write(first,first+length-4,'X');
+					int end=first+length;
+					if(length==16 && GetLengths(_digits.Substring(first)).Contains(19) && IsCard(idx,19)) {//Both are right: the three behind the 16 are a code or the number's end.
+						Write(end,end+3,'*');
+						end+=3;
+					}
+					MaskCode(end,GetCodeLength(length));
+					while(idx<_listGroups.Count && _listGroups[idx].First<end) {
+						idx++;
+					}
+				}
+				return hasCard;
+			}
+
+			private static int GetCodeLength(int length) {
+				return length==15 ? 4 : 3;
+			}
+
+			///<summary>True when a card number of this length begins with the group: the whole group or its beginning, or the company's groups.</summary>
+			private bool IsCard(int idxGroup,int length) {
+				(int first,int end)=_listGroups[idxGroup];
+				if(first+length>_digits.Length || !IsCheckDigitRight(_digits.Substring(first,length))) {
+					return false;
+				}
+				if(first+length<=end) {
+					return IsBehindCard(_digits.Substring(first+length,end-first-length),GetCodeLength(length));
+				}
+				return _arrayGroupings.Any(x => x.Sum()==length && _listGroups.Skip(idxGroup).Take(x.Length).Select(y => y.End-y.First).SequenceEqual(x));
+			}
+
+			///<summary>What may follow a card number in its own group of digits: nothing, an expiration, a code, or both.</summary>
+			private static bool IsBehindCard(string digits,int lengthCode) {
+				return digits=="" || digits.Length==lengthCode || IsExpiration(digits)
+					|| (digits.Length>lengthCode && IsExpiration(digits.Substring(0,digits.Length-lengthCode)));
+			}
+
+			///<summary>Masks the security code behind a card number: the row's last group after the number and its expiration, if there is one. After an expiration a postal code may follow it. A
+			///group that an amount begins with is none.</summary>
+			private void MaskCode(int end,int lengthCode) {
+				List<(int First,int End)> listParts=_listGroups.Where(x => x.End>end).Select(x => (First:Math.Max(x.First,end),x.End)).ToList();
+				if(listParts.Count==0) {
+					return;
+				}
+				string part=Get(listParts[0]);
+				bool isGlued=!_listGroups.Any(x => x.First==listParts[0].First);
+				int idxCode;
+				if(IsExpiration(part)) {
+					idxCode=1;
+				}
+				else if(isGlued && part.Length>lengthCode && IsExpiration(part.Substring(0,part.Length-lengthCode))) {
+					listParts[0]=(listParts[0].End-lengthCode,listParts[0].End);
+					idxCode=0;
+				}
+				else if(IsMonth(part) && listParts.Count>1 && (Get(listParts[1]).Length==2 || Get(listParts[1]).Length==4)) {
+					idxCode=2;
+				}
+				else {
+					if((listParts.Count==1 || isGlued) && part.Length==lengthCode && !IsAmount(listParts[0])) {
+						Write(listParts[0].First,listParts[0].End,'*');
+					}
+					return;
+				}
+				int countBehind=listParts.Count-idxCode-1;
+				if(countBehind<0 || countBehind>1 || Get(listParts[idxCode]).Length!=lengthCode || (countBehind==1 && Get(listParts[idxCode+1]).Length!=5) || IsAmount(listParts[listParts.Count-1])) {
+					return;
+				}
+				Write(listParts[idxCode].First,listParts[idxCode].End,'*');
+			}
+
+			private string Get((int First,int End) part) {
+				return _digits.Substring(part.First,part.End-part.First);
+			}
+
+			///<summary>True when a point and digits follow.</summary>
+			private bool IsAmount((int First,int End) part) {
+				int position=_listPositions[part.End-1]+1;
+				return position+1<_arrayRead.Length && _arrayRead[position]=='.' && char.IsAsciiDigit(_arrayRead[position+1]);
+			}
+
+			private void Write(int first,int end,char mask) {
+				for(int i=first;i<end;i++) {
+					_arrayResult[_listPositions[i]]=mask;
+				}
+			}
+		}
+		#endregion Card numbers in a text
 	}
 }

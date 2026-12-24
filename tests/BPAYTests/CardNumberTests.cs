@@ -87,6 +87,61 @@ namespace BPAYTests {
 			Assert.AreEqual("XXXXXXXXXXXX0002",CreditCards.GetOne(creditCard.CreditCardNum).CCNumberMasked,"Update");
 		}
 
+		///<summary>A card number typed into a note (number 77): whoever saves a payment, an insurance payment or a saved card, it is not stored, and the Audit Trail does not get it. The numbers that a
+		///processor or the check has stay.</summary>
+		[TestMethod]
+		public void WhoeverSavesANote_ACardNumberInItIsNotStored() {
+			const string TYPED="Call 425-555-0123, card 4111-1111-1111-1111 0530 123\r\nRef Number: "+CARD_NUMBER;
+			const string STORED="Call 425-555-0123, card XXXX-XXXX-XXXX-1111 0530 ***\r\nRef Number: "+CARD_NUMBER;
+			Patient patient=BPayDb.CreatePatient("Notes");
+			Payment makePayment(string note) => new Payment { PatNum=patient.PatNum,PayDate=DateTime.Today,PayNote=note,Receipt=note,ExternalId="5555555555554444",CheckNum="",BankBranch="" };
+			string getNotes(long payNum) => string.Join("|",DataCore.GetTable("SELECT PayNote,Receipt FROM payment WHERE PayNum="+POut.Long(payNum)).Rows[0].ItemArray);
+			Payment payment=makePayment(TYPED);
+			Payments.Insert(payment);
+			Assert.AreEqual(STORED+"|"+STORED,getNotes(payment.PayNum),"Insert");
+			payment.PayNote="Paid 5555555555554444, card "+CARD_NUMBER;
+			payment.Receipt="";
+			Payments.Update(payment,true);
+			Assert.AreEqual("Paid 5555555555554444, card "+CARD_MASKED+"|",getNotes(payment.PayNum),"Update");
+			Payment paymentOld=payment.Clone();
+			payment.PayNote=TYPED;
+			Payments.Update(payment,paymentOld);
+			Assert.AreEqual(STORED+"|",getNotes(payment.PayNum),"Update, what changed");
+			payment=makePayment(TYPED);
+			Payments.InsertMany(new List<Payment> { payment });
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM payment WHERE PatNum="+POut.Long(patient.PatNum)+" AND PayNote LIKE '%4111-%'"),"InsertMany");
+			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=50,CheckNum="378282246310005",BankBranch="",CarrierName="",Note="Check 378282246310005, "+TYPED };
+			ClaimPayments.Insert(claimPayment);
+			string getNote() => DataCore.GetScalar("SELECT Note FROM claimpayment WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum));
+			Assert.AreEqual("Check 378282246310005, "+STORED,getNote(),"Insurance payment, insert");
+			claimPayment.Note=TYPED;
+			ClaimPayments.Update(claimPayment);
+			Assert.AreEqual(STORED,getNote(),"Insurance payment, update");
+			//The copies of a payment's note in the answers of X-Web and PayConnect; the answer's own number stays.
+			XWebResponse xWebResponse=new XWebResponse { PatNum=patient.PatNum,TransactionID="5555555555554444",PayNote="Paid 5555555555554444, card "+CARD_NUMBER };
+			XWebResponses.Insert(xWebResponse);
+			Assert.AreEqual("Paid 5555555555554444, card "+CARD_MASKED,XWebResponses.GetOne(xWebResponse.XWebResponseNum).PayNote,"X-Web, insert");
+			xWebResponse.PayNote=TYPED;
+			XWebResponses.Update(xWebResponse);
+			Assert.AreEqual(STORED,XWebResponses.GetOne(xWebResponse.XWebResponseNum).PayNote,"X-Web, update");
+			PayConnectResponseWeb payConnectResponseWeb=new PayConnectResponseWeb { PatNum=patient.PatNum,RefNumber="5555555555554444",PayNote="Paid 5555555555554444, card "+CARD_NUMBER };
+			PayConnectResponseWebs.Insert(payConnectResponseWeb);
+			Assert.AreEqual("Paid 5555555555554444, card "+CARD_MASKED,PayConnectResponseWebs.GetOne(payConnectResponseWeb.PayConnectResponseWebNum).PayNote,"PayConnect, insert");
+			payConnectResponseWeb.PayNote=TYPED;
+			PayConnectResponseWebs.Update(payConnectResponseWeb);
+			Assert.AreEqual(STORED,PayConnectResponseWebs.GetOne(payConnectResponseWeb.PayConnectResponseWebNum).PayNote,"PayConnect, update");
+			CreditCard creditCard=new CreditCard { PatNum=patient.PatNum,CCNumberMasked=CARD_MASKED,CCExpiration=DateTime.Today.AddYears(2),Procedures="",Note=TYPED };
+			CreditCards.Insert(creditCard);
+			CreditCard creditCardOld=CreditCards.GetOne(creditCard.CreditCardNum);
+			Assert.AreEqual(STORED,creditCardOld.Note,"Saved card, insert");
+			creditCard.Note="Now 5555 5555 5555 4444";
+			CreditCards.InsertAuditTrailEntry(creditCard,creditCardOld);
+			CreditCards.Update(creditCard);
+			Assert.AreEqual("Now XXXX XXXX XXXX 4444",CreditCards.GetOne(creditCard.CreditCardNum).Note,"Saved card, update");
+			StringAssert.Contains(LogTexts(patient),"to Now XXXX XXXX XXXX 4444.");
+			Assert.IsFalse(LogTexts(patient).Contains("5555 5555"),LogTexts(patient));
+		}
+
 		///<summary>Another field of a card that an earlier version stored with its number: the number is left as it is, and nothing shows or logs it.</summary>
 		[TestMethod]
 		public void AStoredWholeNumber_StaysAsItIs_AndIsNeitherShownNorLogged() {

@@ -211,7 +211,15 @@ namespace OpenPmsDentalBusiness{
 			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			claimPayment.SecUserNumEntry=Security.CurUser.UserNum;
+			MaskCardNumbers(claimPayment);
 			return Crud.ClaimPaymentCrud.Insert(claimPayment);
+		}
+
+		///<summary>A whole card number that somebody typed into the note is never stored (docs/specs/api-ledger.md, section 9, number 77); the check's own number stays.</summary>
+		private static void MaskCardNumbers(ClaimPayment claimPayment) {
+			if(claimPayment.Note!=null) {
+				claimPayment.Note=VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.CheckNum);
+			}
 		}
 
 		///<summary>If trying to change the amount and attached to a deposit, it will throw an error, so surround with try catch.</summary>
@@ -253,6 +261,7 @@ namespace OpenPmsDentalBusiness{
 					throw new ApplicationException(Lans.g("ClaimPayments","Not allowed to change the amount on checks attached to deposits."));
 				}
 			}
+			MaskCardNumbers(claimPayment);
 			Crud.ClaimPaymentCrud.Update(claimPayment);
 		}
 

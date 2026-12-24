@@ -40,6 +40,7 @@
     <Compile Include="..\Helper32Tests\Support\HelperCopy.cs">
       <Link>Helper32\HelperCopy.cs</Link>
     </Compile>
+    <Compile Include="..\Shared\CardNumberCases.cs" Link="Shared\CardNumberCases.cs" />
     <Compile Include="..\Helper32Tests\Support\ProcessList.cs">
       <Link>Helper32\ProcessList.cs</Link>
     </Compile>

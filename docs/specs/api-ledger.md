@@ -1023,6 +1023,16 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
     number first; when the card was charged the window stays open and says so.
 76. `F/FormPayment.cs`, `B/WebBridges/PaySimple.cs`: the note of a payment by X-Charge or PaySimple had the token of the card in it ("XCACCOUNTID=", "PaySimple Account ID"). **Fixed**: X-Charge's line says "(not kept)"
     (`CardNumberMask.MaskLine`), PaySimple's is gone. Notes already written stay as they are.
+77. A whole card number that people type into the note of a payment, an insurance payment or a saved card was stored as typed, with the security code beside it. **Fixed**: `CardNumberMask.MaskText` masks it
+    wherever the program stores the note (`Payments`, `ClaimPayments`, `CreditCards`, the Audit Trail's line of a card's note), sends it to the OpenPMS API, or keeps a card's result on the computer.
+    - **The rule**, the same in the API: a card number has a company's first digits, that company's length and a check digit that is right (Visa, Discover and UnionPay 16 or 19 digits, Mastercard and JCB 16, American
+      Express 15, Diners Club 14; 16 is tried before 19). It is one group of digits, alone or with nothing but an expiration (MMYY, MM20YY), a security code or both glued behind it, or it stands in the company's own groups
+      (4-4-4-4, with 3 more for 19; 4-6-5; 4-6-4) with up to three spaces or dashes between them. Each digit becomes an X, the last four stay. Where a card was found, the code behind it or behind a word for it (CVV,
+      CVC, CID, security code) becomes `***`. Telephone numbers, dates, amounts and postal codes stay.
+    - **Never masked:** the transaction's own numbers, which a void or a refund reads back (`CardTransactionToVoid.Parse`): those behind a processor's label ("Ref Number", "XCTRANSACTIONID", also in the user's language)
+      and those the row or the transaction itself has (`CardNote.WithoutCardNumbers`).
+    - **Known:** a claim or check number alone that begins like a card number and has its length is taken for one, one time in ten.
+    - Commlogs are not masked, nor is a commlog that is kept on the computer after an interrupted save (encrypted for the Windows user, deleted once it is stored).
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date

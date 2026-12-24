@@ -152,9 +152,40 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			return matchCollection.Count>0 && matchCollection.All(x => x.Groups[1].Value.Contains("auth",StringComparison.OrdinalIgnoreCase));
 		}
 
-		///<summary>A payment's note or a receipt without a whole card number on an account line (also a receipt's "Account....") and without a saved card's token (X-Charge's, PaySimple's). Everything
-		///else stays, the line ends too.</summary>
-		public static string WithoutCardData(string? text) {
+		///<summary>The labels before a processor's own number in a payment's note, as this program and Open Dental's have written them: a void or a refund reads the number back. PaySimple's
+		///"PaySimple Transaction Number" ends in one of them.</summary>
+		private const string _labelsNumbers="(?:XC)?TRANSACTIONID|Transaction (?:ID|Number)|Ref(?:erence)? (?:Number|ID)|Auth Code|APPROVALCODE|Global Payments V2 transaction|(?:Invoice|Order) (?:Number|ID)"
+			+"|Terminal command";
+		private static readonly Regex _regexNumbers=GetRegexNumbers(_labelsNumbers);
+		///<summary>Those labels that are written in the user's language, with the class that writes them.</summary>
+		private static readonly (string ClassType,string Text)[] _arrayLabelsTranslated={ ("FormPayment","Ref Number"),("FormPayment","\r\nRef Number: "),("FormPayment","Auth Code"),
+			("PayConnectResponseWeb","Ref Number"),("PayConnectResponseWeb","Auth Code"),("PayConnectResponseWeb","Transaction ID:"),("XWebResponse","Transaction ID:"),
+			("PaySimple","PaySimple Transaction Number"),("PaySimple","Auth Code"),("GlobalPayments","Auth Code"),("GlobalPayments","Terminal command") };
+
+		private static Regex GetRegexNumbers(string labels) {
+			return new Regex("(?<![A-Za-z0-9_])(?:"+labels+")[ \\t]*[:=]?[ \\t]*[^\\s,]+",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+		}
+
+		///<summary>A note that staff type or read (a payment's, an insurance payment's, a saved card's), with every whole card number in it masked and its security code too (CardNumberMask.MaskText).
+		///The processors' own numbers stay: those behind their labels, and arrayNumbers, which the row itself has.</summary>
+		public static string WithoutCardNumbers(string? text,params string?[] arrayNumbers) {
+			return WithoutCardNumbers(text,arrayNumbers,(classType,label) => Lans.g(classType,label));
+		}
+
+		///<summary>translate gives a class's text in the user's language.</summary>
+		internal static string WithoutCardNumbers(string? text,string?[] arrayNumbers,Func<string,string,string> translate) {
+			List<Regex> listRegexes=new List<Regex> { _regexNumbers };
+			List<string> listTranslated=_arrayLabelsTranslated.Select(x => (x.Text,Translated:translate(x.ClassType,x.Text))).Where(x => x.Text!=x.Translated).Select(x => x.Translated.Trim().TrimEnd(':').Trim())
+				.Where(x => x!="").Distinct().ToList();
+			if(listTranslated.Count>0) {
+				listRegexes.Add(GetRegexNumbers(string.Join("|",listTranslated.Select(Regex.Escape))));
+			}
+			return CardNumberMask.MaskText(text,listRegexes,arrayNumbers);
+		}
+
+		///<summary>A payment's note or a receipt without a whole card number, on an account line (also a receipt's "Account....") or anywhere else (WithoutCardNumbers), and without a saved card's token
+		///(X-Charge's, PaySimple's). Everything else stays, the line ends too. arrayNumbers are the transaction's own.</summary>
+		public static string WithoutCardData(string? text,params string?[] arrayNumbers) {
 			if(string.IsNullOrEmpty(text)) {
 				return "";
 			}
@@ -168,7 +199,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				}
 				arrayLines[i]=Regex.Replace(line,@"^(\s*(?:XCACCOUNTID=|PaySimple Account ID: *))\S.*$","$1"+CardNumberMask.Removed,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)+end;
 			}
-			return string.Join("\n",arrayLines);
+			return WithoutCardNumbers(string.Join("\n",arrayLines),arrayNumbers);
 		}
 	}
 

@@ -166,12 +166,20 @@ namespace OpenPmsDentalBusiness{
 			return Db.NonQ(command)>0;
 		}
 
+		///<summary>The payment's note, which the answer keeps a copy of, without a whole card number that somebody typed into it (docs/specs/api-ledger.md, section 9, number 77).</summary>
+		private static void MaskCardNumbers(XWebResponse xWebResponse) {
+			if(xWebResponse.PayNote!=null) {
+				xWebResponse.PayNote=VendorDirect.CardNote.WithoutCardNumbers(xWebResponse.PayNote,xWebResponse.TransactionID,xWebResponse.OrderId);
+			}
+		}
+
 		///<summary></summary>
 		public static long Insert(XWebResponse xWebResponse) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				xWebResponse.XWebResponseNum=Meth.GetLong(MethodBase.GetCurrentMethod(),xWebResponse);
 				return xWebResponse.XWebResponseNum;
 			}
+			MaskCardNumbers(xWebResponse);
 			return Crud.XWebResponseCrud.Insert(xWebResponse);
 		}
 
@@ -181,6 +189,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),xWebResponse);
 				return;
 			}
+			MaskCardNumbers(xWebResponse);
 			Crud.XWebResponseCrud.Update(xWebResponse);
 		}
 

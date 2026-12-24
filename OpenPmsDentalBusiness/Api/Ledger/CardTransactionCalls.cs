@@ -170,9 +170,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///one sends the same values.</summary>
 		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
 			cardOutcome.TransactionID=GetOwnNumber(cardRun,cardOutcome.TransactionID);
-			cardOutcome.PayNote=CardNote.WithoutCardData(cardOutcome.PayNote);
-			cardOutcome.Receipt=CardNote.WithoutCardData(cardOutcome.Receipt);
-			cardOutcome.AdjustmentNotes=cardOutcome.AdjustmentNotes.ConvertAll(x => CardNote.WithoutCardData(x));
+			string?[] arrayNumbers=cardRun.Start.ListNumbersOriginal.Append(cardRun.OriginalTransactionID).Append(cardRun.Reference).Append(cardOutcome.TransactionID).ToArray();
+			cardOutcome.PayNote=CardNote.WithoutCardData(cardOutcome.PayNote,arrayNumbers);
+			cardOutcome.Receipt=CardNote.WithoutCardData(cardOutcome.Receipt,arrayNumbers);
+			cardOutcome.AdjustmentNotes=cardOutcome.AdjustmentNotes.ConvertAll(x => CardNote.WithoutCardData(x,arrayNumbers));
 			cardRun.Outcome=cardOutcome;
 			CardResultsKept.Keep(cardRun,cardOutcome);
 			return TryRecordAgain(cardRun,out exception);

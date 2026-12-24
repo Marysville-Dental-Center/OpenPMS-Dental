@@ -346,6 +346,27 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>A card number that staff typed (number 77) goes neither to the API nor into the kept file; the numbers of the transaction, of what it undoes and ours stay, whatever they look like.</summary>
+		[TestMethod]
+		public void TheNoteAndTheReceipt_LoseATypedCardNumber_AndKeepTheTransactionsNumbers() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.TransactionID="4111111111111111";
+			cardOutcome.PayNote="Card 5555 5555 5555 4444 0530 123\r\nPaid 4111111111111111 "+cardRun.Reference;
+			cardOutcome.Receipt="Phone 425-555-0123 425-555-0145, 378282246310005\r\nPaid 4111111111111111";
+			cardOutcome.AdjustmentNotes=new List<string> { "Visa 4000000000000002" };
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+			CardTransactionCalls.TryRecord(cardRun,cardOutcome,out _);
+			Assert.AreEqual("Visa XXXXXXXXXXXX0002",cardOutcome.AdjustmentNotes[0]);
+			foreach(int i in new[] { 1,2 }) {
+				JsonObject body=_kit.GetBody();
+				Assert.AreEqual("4111111111111111",(string?)body["TransactionID"],"Try "+i);
+				Assert.AreEqual("Card XXXX XXXX XXXX 4444 0530 ***\r\nPaid 4111111111111111 "+cardRun.Reference,(string?)body["PayNote"],"Try "+i);
+				Assert.AreEqual("Phone 425-555-0123 425-555-0145, XXXXXXXXXXX0005\r\nPaid 4111111111111111",(string?)body["Receipt"],"Try "+i);
+				CardRunL.SendKept(null);
+			}
+		}
+
 		///<summary>An end that the API has already is no reason to keep one here.</summary>
 		[TestMethod]
 		public void AResult_ThatTheApiHasInAnotherWay_IsForgotten() {

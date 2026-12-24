@@ -96,7 +96,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			body["PayAmt"]=ToMoney(payment.PayAmt);
 			body["CheckNum"]=payment.CheckNum??"";
 			body["BankBranch"]=payment.BankBranch??"";
-			body["PayNote"]=payment.PayNote??"";
+			body["PayNote"]=VendorDirect.CardNote.WithoutCardNumbers(payment.PayNote,payment.ExternalId);
 			if(payment.PaymentSource==CreditCardSource.None && (paymentToSave.PaymentOld==null || !CompareDouble.IsEqual(payment.MerchantFee,paymentToSave.PaymentOld.MerchantFee))) {
 				body["MerchantFee"]=ToMoney(payment.MerchantFee);
 			}
@@ -250,7 +250,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///is given back. Returns what is stored.</summary>
 		public static PaymentStored Refund(long payNumRefunded,PaymentToSave paymentToSave,List<Adjustment> listAdjustments,Func<ApiQuestion,string?>? funcAsk) {
 			Payment payment=paymentToSave.PaymentCur;
-			JsonObject body=new JsonObject { ["PayAmt"]=ToMoney(Math.Abs(payment.PayAmt)),["PayNote"]=payment.PayNote??"",
+			JsonObject body=new JsonObject { ["PayAmt"]=ToMoney(Math.Abs(payment.PayAmt)),["PayNote"]=VendorDirect.CardNote.WithoutCardNumbers(payment.PayNote,payment.ExternalId),
 				["Splits"]=ToSplits(paymentToSave.ListPaySplits,paymentToSave.FuncIsEditAnyway) };
 			if(payment.PayType!=0) {
 				body["PayType"]=payment.PayType;
