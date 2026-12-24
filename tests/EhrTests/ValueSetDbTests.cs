@@ -327,7 +327,7 @@ namespace EhrTests {
 			Assert.IsTrue(click.IndexOf("Security.IsAuthorized(EnumPermType.Setup)",StringComparison.Ordinal)<click.IndexOf("GetValueSetLicensePrompt()",StringComparison.Ordinal));
 			Assert.IsTrue(click.IndexOf("GetValueSetLicensePrompt()",StringComparison.Ordinal)<click.IndexOf("new OpenFileDialog()",StringComparison.Ordinal));
 			Assert.IsTrue(click.IndexOf("new OpenFileDialog()",StringComparison.Ordinal)<click.IndexOf("EhrValueSetImport.Import(",StringComparison.Ordinal));
-			StringAssert.Contains(click,"DataValid.SetInvalid(InvalidType.EhrCodes,InvalidType.Prefs)");
+			StringAssert.Contains(click,"ClinicalL.SetInvalid(InvalidType.EhrCodes,InvalidType.Prefs)");//DataValid.SetInvalid, unless the API signals (MA-ROUTE-CHART)
 			string cpt=window.Substring(window.IndexOf("private void butImport_Click",StringComparison.Ordinal));
 			Assert.IsTrue(cpt.IndexOf("Security.IsAuthorized(EnumPermType.Setup)",StringComparison.Ordinal)<cpt.IndexOf("new OpenFileDialog()",StringComparison.Ordinal),
 				"The CPT import needs Setup too (section 5.1).");

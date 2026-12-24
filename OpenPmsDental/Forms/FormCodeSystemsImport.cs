@@ -251,7 +251,7 @@ namespace OpenPmsDental {
 			if(error!="" && areRowsReplaced) {
 				//The rows are the new ones, but the release record was not saved (it may be half written): not "Import failed".
 				MsgBox.Show(error);
-				DataValid.SetInvalid(InvalidType.EhrCodes,InvalidType.Prefs);
+				ClinicalL.SetInvalid(InvalidType.EhrCodes,InvalidType.Prefs);
 				SetStatusValueSets(Lan.g("CodeSystemImporter","Codes replaced, release not recorded")+"! -- "+error);
 				FillGridStatus();
 				return;
@@ -260,12 +260,12 @@ namespace OpenPmsDental {
 				MsgBox.Show(error);
 				SetStatusValueSets(Lan.g("CodeSystemImporter","Import failed")+"! -- "+error);
 				//The rows may have changed before the failure: every workstation reads them again.
-				DataValid.SetInvalid(InvalidType.EhrCodes);
+				ClinicalL.SetInvalid(InvalidType.EhrCodes);
 				FillGridStatus();
 				return;
 			}
 			//Reads the codes again here (the IsInDb flags too) and tells the other workstations and the Middle Tier server to.
-			DataValid.SetInvalid(InvalidType.EhrCodes,InvalidType.Prefs);
+			ClinicalL.SetInvalid(InvalidType.EhrCodes,InvalidType.Prefs);
 			SetStatusValueSets(Lan.g("CodeSystemImporter","Import complete")+"! -- "+Lan.g("CodeSystemImporter","Number of codes imported")+": "
 				+pick.FileValueSets.ListEhrCodes.Count+" "+Lan.g("CodeSystemImporter","in")+" "+pick.FileValueSets.CountValueSets+" "
 				+Lan.g("CodeSystemImporter","value sets")+", "+pick.ListEhrCodesDirect.Count+" "+Lan.g("CodeSystemImporter","direct reference codes"));
@@ -592,7 +592,7 @@ namespace OpenPmsDental {
 		private void FormCodeSystemsImport_FormClosing(object sender,FormClosingEventArgs e) {
 			if(!UpdateCodeSystemThread.IsRunning) { //All done, exit.
 				if(_hasImported) {
-					DataValid.SetInvalid(InvalidType.EhrCodes);//Update in-memory list of codes for all other workstations
+					ClinicalL.SetInvalid(InvalidType.EhrCodes);//Update in-memory list of codes for all other workstations
 				}
 				return;
 			}

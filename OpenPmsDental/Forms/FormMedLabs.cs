@@ -31,7 +31,8 @@ namespace OpenPmsDental {
 			}
 			textDateStart.Text=DateTime.Today.AddMonths(-3).ToShortDateString();//default list to start with showing the last three months
 			//One time reconcile may need to be run to create embedded PDFs for MedLabs that are not attached to a patient.
-			if(!PrefC.GetBool(PrefName.MedLabReconcileDone) && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
+			//It writes every order again, which only the HL7 messages' own area can do through the OpenPMS API (MA-ROUTE-CHART): not while the labs are the API's.
+			if(!OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn() && !PrefC.GetBool(PrefName.MedLabReconcileDone) && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
 				int countMedLabs=MedLabs.GetCountForPatient(0);
 				if(MessageBox.Show(this,Lan.g(this,"There are MedLabs in the database that have not been associated with a patient.\r\nA one time "
 					+"reconciliation must be performed that will reprocess the HL7 messages for these MedLabs.  This can take some time.\r\nDo you want to "

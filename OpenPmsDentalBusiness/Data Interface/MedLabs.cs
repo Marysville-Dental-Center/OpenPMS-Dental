@@ -145,6 +145,7 @@ namespace OpenPmsDentalBusiness{
 			if(listMedLabNums.Count<1) {
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("MedLabs.UpdateAllPatNums");//routed, LabSaves.MoveMedLabs
 			string command="UPDATE medlab SET PatNum="+POut.Long(patNum)+" WHERE MedLabNum IN("+String.Join(",",listMedLabNums)+")";
 			Db.NonQ(command);
 		}
@@ -214,6 +215,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),medLab,listExcludeMedLabNums);
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("MedLabs.DeleteLabsAndResults");//routed, LabSaves.DeleteMedLabReport
 			List<MedLab> listMedLabsOld=MedLabs.GetForPatAndSpecimen(medLab.PatNum,medLab.SpecimenID,medLab.SpecimenIDFiller);//patNum could be 0
 			if(listExcludeMedLabNums!=null) {
 				listMedLabsOld=listMedLabsOld.FindAll(x => !listExcludeMedLabNums.Contains(x.MedLabNum));

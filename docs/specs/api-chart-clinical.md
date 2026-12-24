@@ -614,8 +614,8 @@ there is.
 
 ### 7.1 As built, switched off (MA-ROUTE-CHART, 2026-12-23)
 
-G1 to G4 and the maintenance checks are routed; the code is in `OpenPmsDentalBusiness/Api/Clinical`, and every table, save, method, operation and test is in the [port note](../port-notes/MA-ROUTE-CHART.md). **G5, G6 and
-G7 are not served yet**, so nothing of them is routed. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
+G1 to G4 and the maintenance checks are routed; the code is in `OpenPmsDentalBusiness/Api/Clinical`, and every table, save, method, operation and test is in the [port note](../port-notes/MA-ROUTE-CHART.md). Of G6 the
+lab orders and medical labs are routed, of G5 the two imports of the Code System Importer, as specified at `fe8ef7e`. **The rest of G5 and G6, and G7,** are not routed. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
 
 - **The windows keep their direct code**, with the routed save as one call beside it, instead of one business method for both. A click on the tooth chart is the exception: `ToothSaves.Run` gathers what the program's own loops
   write into one `setToothMarks`.
@@ -624,7 +624,9 @@ G7 are not served yet**, so nothing of them is routed. The area is one switch (`
 - **The tooth chart** reads its marks again after a click, as before, instead of taking them from the answer.
 - **Problems and Tabs**: a list changed elsewhere is refused with a message and the window stays open; it is not loaded again over what was entered.
 - **A row that did not change** is not sent; the window writes its `... edited` line itself, so the Audit Trail is as before (5.2 had taken that for a difference).
-- **Vital signs, "not performed"**: its own window has no operation; the reason is taken off with `saveVitalsign`.
+- **Vital signs, "not performed"**: its own window takes the reason off with `saveVitalsign`, until the client has what `deleteEhrNotPerformed` asks for.
+- **Lab orders** (4.11): `saveEhrLab` takes `Source` and `IsNewOrder` instead of `Event`: the API tells a laboratory order from a radiology order itself. The window reads the order again when it opens.
+- **The two imports** (4.17): this computer reads the files, and the API gets the codes in one request, not as a job with progress.
 - **`ehrmeasureevent`**: only the events that belong to a routed save are the API's. The plain ones wait for G5, which also changes and deletes them.
 
 **Every difference from the program**, each with its verdict, what the API still has to close, and what is to be tried against the real service before the area is switched on are in the port note:
@@ -799,6 +801,10 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     computers are not told. Rule: all or nothing.
 66. **S** `DI/CodeSystems.cs:98-100`: "codes updated" also counts texts that were left alone because the table has them from a later year. Rule: only what changed.
 67. **S** `DI/Cpts.cs:107`: a row without a version gets ",2026". Rule: "2026".
+68. **S** `F/FormEhrLabOrders.cs`, Import: when the user is a provider with a reporting key, an order of the window's list is marked as ordered by a provider (`IsCpoe`), not the imported one, and with fewer
+    orders in the list the import stops with an error. Rule: the imported order, by the API. Not fixed in the program, as 69 and 70.
+69. **S** `F/FormEhrLabOrderEdit2014.cs`, `FormEhrLabOrders.butAdd_Click`: Delete in the window of a new order closes it as Save does, so an empty order is stored and counted as ordered. Rule: nothing is stored.
+70. **S** `DI/EhrLabs.cs`, `GetNextOrderNum`: two computers that save a new order at the same moment give both the same number, and the second save replaces the first order. Rule: the API gives the number.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

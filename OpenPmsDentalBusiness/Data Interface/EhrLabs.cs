@@ -664,6 +664,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EhrLab>(MethodBase.GetCurrentMethod(),ehrLab);
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("EhrLabs.SaveToDB");//routed, LabSaves.SaveWindow and SaveMessage
 			//check for existing EhrLab by universal identifier. 
 			if(GetByGUID(ehrLab.PlacerOrderUniversalID,ehrLab.PlacerOrderNum)!=null) {
 				ehrLab.EhrLabNum=GetByGUID(ehrLab.PlacerOrderUniversalID,ehrLab.PlacerOrderNum).EhrLabNum;//identified by placer order num... should be the case
@@ -962,6 +963,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrLabNum);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("EhrLabs.Delete");//routed, LabSaves.Delete
 			string command= "DELETE FROM ehrlab WHERE EhrLabNum = "+POut.Long(ehrLabNum);
 			Db.NonQ(command);
 			EhrLabNotes.DeleteForLab(ehrLabNum);

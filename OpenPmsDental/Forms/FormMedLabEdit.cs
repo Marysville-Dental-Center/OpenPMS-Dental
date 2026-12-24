@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormMedLabEdit:FormODBase {
@@ -303,13 +304,18 @@ namespace OpenPmsDental {
 				}
 			}
 			Provider provider=Providers.GetProv(frmProviderPick.ProvNumSelected);
+			if(ClinicalCalls.IsOn() && !ClinicalL.TrySave(() => LabSaves.SetMedLabProvider(_medLab.MedLabNum,provider.ProvNum))) {//MA-ROUTE-CHART: all orders of the specimen
+				return;
+			}
 			for(int i=0;i<ListMedLabs.Count;i++) {
 				ListMedLabs[i].OrderingProvLName=provider.LName;
 				ListMedLabs[i].OrderingProvFName=provider.FName;
 				ListMedLabs[i].OrderingProvNPI=provider.NationalProvID;
 				ListMedLabs[i].OrderingProvLocalID=provider.ProvNum.ToString();
 				ListMedLabs[i].ProvNum=provider.ProvNum;
-				MedLabs.Update(ListMedLabs[i]);
+				if(!ClinicalCalls.IsOn()) {
+					MedLabs.Update(ListMedLabs[i]);
+				}
 			}
 			string provName=provider.LName;
 			if(provName!="" && provider.FName!="") {
@@ -329,7 +335,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(PatCur.PatNum>0 && _medLab.PatNum!=PatCur.PatNum) {//save the current patient attached to the MedLab if it has been changed
-				MoveLabsAndImagesHelper();
+				if(!MoveLabsAndImagesHelper()) {
+					return;
+				}
 			}
 			Cursor=Cursors.WaitCursor;
 			SheetDef sheetDef=SheetUtil.GetMedLabResultsSheetDef();
@@ -427,11 +435,21 @@ namespace OpenPmsDental {
 		///<summary>Moves all MedLab objects and any embedded PDFs tied to the MedLabResults to the PatCur.
 		///If the MedLab objects were not originally attached to a patient, any embedded PDFs will be in the image folder in a directory called
 		///"MedLabEmbeddedFiles" and will be moved to PatCur's image folder.
-		///If PatCur is null or the MedLabs are already attached to PatCur, does nothing.</summary>
-		private void MoveLabsAndImagesHelper() {
+		///If PatCur is null or the MedLabs are already attached to PatCur, does nothing.  False when it was refused (MA-ROUTE-CHART), which the user was told.</summary>
+		private bool MoveLabsAndImagesHelper() {
 			//if they have selected the same patient, nothing to do
 			if(PatCur==null || PatCur.PatNum==_medLab.PatNum) {
-				return;
+				return true;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with the files
+				int countNotMoved=0;
+				if(!ClinicalL.TrySave(() => countNotMoved=LabSaves.MoveMedLabs(_medLab.MedLabNum,PatCur.PatNum))) {
+					return false;
+				}
+				ListMedLabs.ForEach(x => x.PatNum=PatCur.PatNum);
+				_medLab=ListMedLabs[0];
+				ShowFilesNotMoved(countNotMoved);
+				return true;
 			}
 			//if the MedLab object(s) were attached to a patient and they are being moved to another patient, move the associated documents
 			Patient patOld=Patients.GetPat(_medLab.PatNum);
@@ -520,6 +538,11 @@ namespace OpenPmsDental {
 			}
 			ListMedLabs.ForEach(x => x.PatNum=PatCur.PatNum);//update local list, done after moving files
 			_medLab=ListMedLabs[0];
+			ShowFilesNotMoved(fileMoveFailures);
+			return true;
+		}
+
+		private void ShowFilesNotMoved(int fileMoveFailures) {
 			if(fileMoveFailures>0) {//will never be > 0 if storing images in the db
 				MessageBox.Show(Lan.g(this,"Some files attached to the MedLab objects could not be moved.")+"\r\n"
 					+Lan.g(this,"This could be due to a missing file, a file being open, or a permission issue on the file which is preventing the move.")+"\r\n"
@@ -537,7 +560,15 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			int failedCount=MedLabs.DeleteLabsAndResults(_medLab);
+			int failedCount=0;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!ClinicalL.TrySave(() => failedCount=LabSaves.DeleteMedLabReport(_medLab.MedLabNum))) {
+					return;
+				}
+			}
+			else {
+				failedCount=MedLabs.DeleteLabsAndResults(_medLab);
+			}
 			if(failedCount>0) {
 				MessageBox.Show(this,Lans.g(this,"Some images referenced by the MedLabResults could not be deleted and will have to be removed manually.")
 					+"\r\n"+Lans.g(this,"Number failed")+": "+failedCount);
@@ -547,7 +578,9 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			if(PatCur!=null && PatCur.PatNum>0 && _medLab.PatNum!=PatCur.PatNum) {
-				MoveLabsAndImagesHelper();
+				if(!MoveLabsAndImagesHelper()) {
+					return;
+				}
 			}
 			DialogResult=DialogResult.OK;
 		}

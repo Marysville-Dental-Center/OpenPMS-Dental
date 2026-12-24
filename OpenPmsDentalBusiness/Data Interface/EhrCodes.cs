@@ -2621,7 +2621,9 @@ namespace OpenPmsDentalBusiness {
 				return Lans.g(LANS,"The pick is not the release's three files as MakePick reads them. Nothing was imported, and the value sets in the "
 					+"database are unchanged.");
 			}
-			EhrValueSetFile file=pick.FileValueSets;
+			if(Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				return ImportRouted(pick,out areRowsReplaced);
+			}
 			List<EhrCode> listEhrCodes=pick.ListEhrCodesAll.Select(x => x.Copy()).ToList();
 			try {
 				DropLeftoverTables();
@@ -2657,25 +2659,7 @@ namespace OpenPmsDentalBusiness {
 			DropTableQuietly(tableOld);
 			try {
 				ActionBeforeRecord?.Invoke();
-				EhrValueSetRelease release=new EhrValueSetRelease();
-				release.Label=RELEASE_LABEL;
-				release.FileName=file.FileName;
-				release.Sha256=file.Sha256;
-				release.DateImportedUtc=DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ",CultureInfo.InvariantCulture);
-				release.CountCodes=listEhrCodes.Count;
-				release.CountValueSets=file.CountValueSets;
-				release.CountManifestFound=file.ListManifestOidsFound.Count;
-				release.CountManifest=GetManifest().Count;
-				release.MeasureCheck=GetMeasureCheckText(file);
-				release.MeasureCheckDirectCodes=GetMeasureCheckText(pick.FileDirectCodes);
-				release.CountDirectCodes=pick.ListEhrCodesDirect.Count;
-				foreach(EhrValueSetFile filePicked in new[] { pick.FileValueSets,pick.FileDirectCodes,pick.FileCodeSystemVersions }) {
-					release.ListFiles.Add(new EhrValueSetReleaseFile { Kind=filePicked.Kind,FileName=filePicked.FileName,Sha256=filePicked.Sha256,
-						CountBytes=filePicked.CountBytes });
-				}
-				release.ListCodeSystemVersions=pick.FileCodeSystemVersions.ListCodeSystemVersions.ToList();
-				release.ListCodeSystemVersionsUsed=pick.ListCodeSystemVersionsUsed;
-				release.ListRoles=pick.ListRoles.ToList();
+				EhrValueSetRelease release=MakeRelease(pick);
 				//The program's setting (FORKSET-2): one Setup security-log entry, the import's summary followed by "EHR value-set import record:
 				//changed" (the record itself is not logged).
 				ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_RELEASE,SettingValue=JsonConvert.SerializeObject(release) } },
@@ -2685,6 +2669,47 @@ namespace OpenPmsDentalBusiness {
 				return GetRecordFailedText(ex.Message);
 			}
 			return "";
+		}
+
+		///<summary>MA-ROUTE-CHART: the import through the OpenPMS API, which adds the new codes, deletes the others, records the release and tells the other computers.</summary>
+		private static string ImportRouted(EhrValueSetPick pick,out bool areRowsReplaced) {
+			areRowsReplaced=false;
+			try {
+				Api.Clinical.CodeImports.ImportValueSets(pick.ListEhrCodesAll,MakeRelease(pick));
+			}
+			catch(Api.ApiException ex) when(ex.Code==Api.Clinical.CodeImports.CodeReleaseNotRecorded) {
+				areRowsReplaced=true;
+				return GetRecordFailedText(ex.Message);
+			}
+			catch(Api.ApiException ex) {
+				return ex.Message;
+			}
+			areRowsReplaced=true;
+			return "";
+		}
+
+		///<summary>What is recorded of an import, as of now.</summary>
+		private static EhrValueSetRelease MakeRelease(EhrValueSetPick pick) {
+			EhrValueSetRelease release=new EhrValueSetRelease();
+			release.Label=RELEASE_LABEL;
+			release.FileName=pick.FileValueSets.FileName;
+			release.Sha256=pick.FileValueSets.Sha256;
+			release.DateImportedUtc=DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ",CultureInfo.InvariantCulture);
+			release.CountCodes=pick.ListEhrCodesAll.Count;
+			release.CountValueSets=pick.FileValueSets.CountValueSets;
+			release.CountManifestFound=pick.FileValueSets.ListManifestOidsFound.Count;
+			release.CountManifest=GetManifest().Count;
+			release.MeasureCheck=GetMeasureCheckText(pick.FileValueSets);
+			release.MeasureCheckDirectCodes=GetMeasureCheckText(pick.FileDirectCodes);
+			release.CountDirectCodes=pick.ListEhrCodesDirect.Count;
+			foreach(EhrValueSetFile filePicked in new[] { pick.FileValueSets,pick.FileDirectCodes,pick.FileCodeSystemVersions }) {
+				release.ListFiles.Add(new EhrValueSetReleaseFile { Kind=filePicked.Kind,FileName=filePicked.FileName,Sha256=filePicked.Sha256,
+					CountBytes=filePicked.CountBytes });
+			}
+			release.ListCodeSystemVersions=pick.FileCodeSystemVersions.ListCodeSystemVersions.ToList();
+			release.ListCodeSystemVersionsUsed=pick.ListCodeSystemVersionsUsed;
+			release.ListRoles=pick.ListRoles.ToList();
+			return release;
 		}
 
 		///<summary>The result of an import whose rows replaced the old ones but whose release record (the EhrValueSetRelease setting, or the

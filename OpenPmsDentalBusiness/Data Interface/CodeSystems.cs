@@ -61,8 +61,14 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			codeSystem.VersionCur=versionID;
+			if(Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: stored with the codes
+				return;
+			}
 			Crud.CodeSystemCrud.Update(codeSystem);
 		}
+
+		///<summary>A line of the CPT file: the code, and its text.</summary>
+		private const string REGEX_CPT=@"^([\d]{4}[\d\w])\s+(.+?)$";
 
 		///<summary>Called after user provides resource file.  Throws exceptions.  It is assumed that this is called from a worker thread.  Progress delegate will be called every 100th iteration to inform thread of current progress. Quit flag can be set at any time in order to quit importing prematurely.
 		///No UpdateExisting parameter because we force users to accept new descriptions.</summary>
@@ -72,8 +78,19 @@ namespace OpenPmsDentalBusiness{
 			if(tempFileName==null) {
 				return;
 			}
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: every line in one request, which stores all of it or nothing
+				string[] stringArrayLinesAll=File.ReadAllLines(tempFileName);
+				if(quit) {
+					throw new ODException(Lans.g("CodeSystemImporter","The import was stopped. Nothing was imported."));
+				}
+				progressArgs(0,stringArrayLinesAll.Length);
+				Api.ImportCptsResponse importCptsResponse=Api.Clinical.CodeImports.ImportCpts(stringArrayLinesAll,new Regex(REGEX_CPT),versionID);
+				numCodesImported=importCptsResponse.Added;
+				numCodesUpdated=importCptsResponse.Updated;
+				return;
+			}
 			Dictionary<string,string> dictionaryCodes=Cpts.GetAll().ToDictionary(x=> x.CptCode,x => x.Description);
-			Regex regex=new Regex(@"^([\d]{4}[\d\w])\s+(.+?)$");//Regex = "At the beginning of the string, find five numbers, followed by a white space (tab or space) followed by one or more characters (but as few as possible) to the end of the line."
+			Regex regex=new Regex(REGEX_CPT);//Regex = "At the beginning of the string, find five numbers, followed by a white space (tab or space) followed by one or more characters (but as few as possible) to the end of the line."
 			string[] stringArrayLines=File.ReadAllLines(tempFileName);
 			string[] stringArrayCpts;
 			bool isHeader=true;

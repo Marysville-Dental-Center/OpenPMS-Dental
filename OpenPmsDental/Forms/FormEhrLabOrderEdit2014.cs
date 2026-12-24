@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 using System.Collections.Generic;
 using EhrLaboratories;
@@ -25,6 +26,8 @@ namespace OpenPmsDental {
 		public bool IsNew;
 		public bool IsImport;
 		public bool IsViewOnly;
+		///<summary>MA-ROUTE-CHART: the stored order as this window read it, which its save and its delete name to the OpenPMS API.</summary>
+		private string _eTag="";
 
 		public FormEhrLabOrderEdit2014() {
 			InitializeComponent();
@@ -35,6 +38,9 @@ namespace OpenPmsDental {
 		private void FormLabPanelEdit_Load(object sender,EventArgs e) {
 			Height=System.Windows.Forms.Screen.GetWorkingArea(this).Height;
 			this.SetDesktopLocation(DesktopLocation.X,0);
+			if(ClinicalCalls.IsOn() && !IsNew && !IsImport && !IsViewOnly) {//MA-ROUTE-CHART: refused, or the API is away: to look at only
+				IsViewOnly=!ClinicalL.TrySave(() => EhrLabCur=LabSaves.GetWhole(EhrLabCur.EhrLabNum,out _eTag));
+			}
 			if(IsNew) {
 				checkAutoID.Checked=true;
 				checkAutoID.Visible=true;
@@ -410,6 +416,13 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will delete the entire lab order and all attached lab results. This cannot be undone. Would you like to continue?")) {
 				return;
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!IsNew && !ClinicalL.TrySave(() => LabSaves.Delete(EhrLabCur.EhrLabNum,_eTag))) {
+					return;
+				}
+				DialogResult=IsNew ? DialogResult.Cancel : DialogResult.OK;
+				return;
+			}
 			EhrLabs.Delete(EhrLabCur.EhrLabNum);
 			DialogResult=DialogResult.OK;
 		}
@@ -548,7 +561,7 @@ namespace OpenPmsDental {
 			//}
 			//EhrLabCur.OrderControlCode=((HL70119)comb);//TODO:UI and this value.
 			if(checkAutoID.Checked) {
-				EhrLabCur.PlacerOrderNum=EhrLabs.GetNextOrderNum().ToString();
+				EhrLabCur.PlacerOrderNum=ClinicalCalls.IsOn() ? "" : EhrLabs.GetNextOrderNum().ToString();//MA-ROUTE-CHART: the API gives the next one
 				EhrLabCur.PlacerOrderNamespace="";
 				EhrLabCur.PlacerOrderUniversalID=OIDInternals.GetForType(IdentifierType.LabOrder).IDRoot;
 				EhrLabCur.PlacerOrderUniversalIDType="ISO";
@@ -615,7 +628,14 @@ namespace OpenPmsDental {
 			//EhrLabCur.TQ1SetId=//TODO:this
 			EhrLabCur.TQ1DateTimeStart=EhrLab.formatDateToHL7(textTQ1Start.Text);
 			EhrLabCur.TQ1DateTimeEnd=EhrLab.formatDateToHL7(textTQ1Stop.Text);
-			EhrLabs.SaveToDB(EhrLabCur);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!ClinicalL.TrySave(() => LabSaves.SaveWindow(EhrLabCur,IsNew,checkAutoID.Checked,_eTag))) {
+					return;
+				}
+			}
+			else {
+				EhrLabs.SaveToDB(EhrLabCur);
+			}
 			Patient patCur=Patients.GetPat(EhrLabCur.PatNum);
 			for(int i=0;i<EhrLabCur.ListEhrLabResults.Count;i++) {
 				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).LabTestCDS) {

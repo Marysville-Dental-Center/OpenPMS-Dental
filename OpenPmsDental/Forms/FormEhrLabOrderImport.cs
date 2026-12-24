@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using CodeBase;
@@ -150,12 +151,50 @@ namespace OpenPmsDental {
 			FillPatientPicker();
 		}
 
+		///<summary>MA-ROUTE-CHART: Import through the OpenPMS API, one order after the other; one whose stored results are newer is passed over with the same words. False when it was
+		///refused: the window stays open, and Import again replaces what was stored before.</summary>
+		private bool SaveRouted() {
+			for(int i=0;i<ListEhrLabs.Count;i++) {
+				EhrLab ehrLab=ListEhrLabs[i];
+				ehrLab.PatNum=PatCur.PatNum;
+				try {
+					LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Code==LabSaves.CodeNewerResult) {
+					MsgBox.Show(this,"This lab already exists in the database and has a more recent timestamp.");
+					continue;
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					SetupListsL.ShowRefusal(ex);
+					return false;
+				}
+				ShowInterventions(ehrLab);
+			}
+			return true;
+		}
+
+		private void ShowInterventions(EhrLab ehrLab) {
+			for(int j=0;j<ehrLab.ListEhrLabResults.Count;j++) {//EHR TRIGGER
+				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).LabTestCDS) {
+					using FormCDSIntervention FormCDSI=new FormCDSIntervention();
+					FormCDSI.ListCDSInterventions=EhrTriggers.TriggerMatch(ehrLab.ListEhrLabResults[j],PatCur);
+					FormCDSI.ShowIfRequired();
+				}
+			}
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			if(PatCur==null) {
 				MsgBox.Show(this,"Please attach to patient first.");
 				return;
 			}
 			//Check lab dates to see if these labs already exist.
+			if(ClinicalCalls.IsOn()) {
+				if(SaveRouted()) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			for(int i=0;i<ListEhrLabs.Count;i++) {
 				EhrLab tempLab=null;//lab from DB if it exists.
 				tempLab=EhrLabs.GetByGUID(ListEhrLabs[i].PlacerOrderUniversalID,ListEhrLabs[i].PlacerOrderNum);
@@ -180,13 +219,7 @@ namespace OpenPmsDental {
 					ListEhrLabs[i].IsCpoe=true;
 				}
 				ListEhrLabs[i]=EhrLabs.SaveToDB(ListEhrLabs[i]);//SAVE
-				for(int j=0;j<ListEhrLabs[i].ListEhrLabResults.Count;j++) {//EHR TRIGGER
-					if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).LabTestCDS) {
-						using FormCDSIntervention FormCDSI=new FormCDSIntervention();
-						FormCDSI.ListCDSInterventions=EhrTriggers.TriggerMatch(ListEhrLabs[i].ListEhrLabResults[j],PatCur);
-						FormCDSI.ShowIfRequired();
-					}
-				}
+				ShowInterventions(ListEhrLabs[i]);
 			}
 			DialogResult=DialogResult.OK;
 			//Done!

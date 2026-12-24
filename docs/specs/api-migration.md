@@ -123,7 +123,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   permissions, questions and texts. Each difference found has one of three verdicts in the area's port note: **a bug of the program** that the move fixes (named, with its number in the design's section 9), **a decision of the
   owner** (linked), or **to close**, by the API or by the program. "Different when routed" without a verdict is not one. An area with a row "to close" is not switched on.
 
-  Compared with the service at `c591d7e` on 2026-12-23, difference by difference ("specified": in the specification, `a71cb52` or `6a93664`, used by the program, and waiting for the service's commit; "in its code": written there without a word of the specification, and waiting as well):
+  Compared with the service at `c591d7e` on 2026-12-23, difference by difference ("specified": in the specification, `a71cb52`, `6a93664` or `fe8ef7e`, used by the program, and waiting for the service's commit; "in its code": written there without a word of the specification, and waiting as well):
 
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
@@ -133,6 +133,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity), at `db3b082` | 23 | 10 | 3 | 10: 8 specified, 1 in its code, 1 open | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program), at `db3b082` | 19 | 10 | 4 | 5 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity); of the 15 to close, 13 are specified at `fe8ef7e` | 30 | 10 | 5 | 15 | 0 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program); the bugs 20 and 63 to 70 and the lines for deleted labs are specified at `fe8ef7e` | 33 | 24 | 6 | 2 | 1 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
 
   Setup lists wait for the program's next release: auto notes are served with it. Beside that one line of the log has a date in another form, and what is to be tried on a test system is in

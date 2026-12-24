@@ -47,6 +47,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrLabNum,isWaiting,docNums);
 				return;
 			}
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				Api.Clinical.LabSaves.SetImages(ehrLabNum,isWaiting,docNums);
+				return;
+			}
 			//Delete existing rows for this EhrLabNum.
 			DeleteForLab(ehrLabNum);
 			//Create the waiting flag if necessary

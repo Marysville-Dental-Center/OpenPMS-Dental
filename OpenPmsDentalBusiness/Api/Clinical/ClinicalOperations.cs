@@ -30,6 +30,11 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			//Orthodontics
 			ApiOperations.StartOrthoChartDay,ApiOperations.SaveOrthoChart,ApiOperations.ReplaceOrthoChartTabs,ApiOperations.SaveOrthoChartColumns,ApiOperations.AddOrthoHardwares,
 			ApiOperations.SetOrthoHardwaresHidden,ApiOperations.DeleteOrthoHardwares,ApiOperations.ReorderOrthoHardwareSpecs,ApiOperations.ReorderOrthoRxs,
+			//Lab orders and medical labs
+			ApiOperations.GetEhrLabWhole,ApiOperations.SaveEhrLab,ApiOperations.DeleteEhrLab,ApiOperations.SetEhrLabImages,ApiOperations.SetMedLabProvider,
+			ApiOperations.MoveMedLabsToPatient,ApiOperations.DeleteMedLabReport,
+			//The Code System Importer
+			ApiOperations.ImportCpts,ApiOperations.ImportEhrValueSets,
 			//Database Maintenance
 			ApiOperations.RunClinicalMaintenanceCheck,
 			//Perio

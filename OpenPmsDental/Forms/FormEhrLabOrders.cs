@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 using CodeBase;
 
@@ -112,11 +113,19 @@ namespace OpenPmsDental {
 					//TODO: The code above works, but ignores more recent lab results. Although the lab order my be unchanged there may be updated lab results.
 					//It would be better to check for updated results, unfortunately results have no unique identifiers.
 				}
-				Provider prov=Providers.GetProv(Security.CurUser.ProvNum);
-				if(Security.CurUser.ProvNum!=0 && EhrProvKeys.GetKeysByFLName(prov.LName,prov.FName).Count>0) {//The user who is currently logged in is a provider and has a valid EHR key.
-					ListEhrLabs[i].IsCpoe=true;
+				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API knows whether the user orders as a provider
+					EhrLab ehrLab=listEhrLabs[i];
+					if(!ClinicalL.TrySave(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true))) {
+						break;
+					}
 				}
-				listEhrLabs[i]=EhrLabs.SaveToDB(listEhrLabs[i]);//SAVE
+				else {
+					Provider prov=Providers.GetProv(Security.CurUser.ProvNum);
+					if(Security.CurUser.ProvNum!=0 && EhrProvKeys.GetKeysByFLName(prov.LName,prov.FName).Count>0) {//The user who is currently logged in is a provider and has a valid EHR key.
+						ListEhrLabs[i].IsCpoe=true;
+					}
+					listEhrLabs[i]=EhrLabs.SaveToDB(listEhrLabs[i]);//SAVE
+				}
 				for(int j=0;j<listEhrLabs[i].ListEhrLabResults.Count;j++) {//EHR TRIGGER
 					if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).LabTestCDS) {
 						using FormCDSIntervention FormCDSI=new FormCDSIntervention();
@@ -137,18 +146,20 @@ namespace OpenPmsDental {
 			if(FormLOE.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			EhrMeasureEvent newMeasureEvent=new EhrMeasureEvent();
-			newMeasureEvent.DateTEvent=DateTime.Now;
-			newMeasureEvent.EventType=EhrMeasureEventType.CPOE_LabOrdered;//default
-			Loinc loinc=Loincs.GetByCode(FormLOE.EhrLabCur.UsiID);
-			if(loinc!=null && loinc.ClassType=="RAD") {//short circuit logic
-				newMeasureEvent.EventType=EhrMeasureEventType.CPOE_RadOrdered;
+			if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: else the API counted the order with its save
+				EhrMeasureEvent newMeasureEvent=new EhrMeasureEvent();
+				newMeasureEvent.DateTEvent=DateTime.Now;
+				newMeasureEvent.EventType=EhrMeasureEventType.CPOE_LabOrdered;//default
+				Loinc loinc=Loincs.GetByCode(FormLOE.EhrLabCur.UsiID);
+				if(loinc!=null && loinc.ClassType=="RAD") {//short circuit logic
+					newMeasureEvent.EventType=EhrMeasureEventType.CPOE_RadOrdered;
+				}
+				newMeasureEvent.PatNum=FormLOE.EhrLabCur.PatNum;
+				newMeasureEvent.MoreInfo="";
+				newMeasureEvent.FKey=FormLOE.EhrLabCur.EhrLabNum;
+				EhrMeasureEvents.Insert(newMeasureEvent);
+				EhrLabs.SaveToDB(FormLOE.EhrLabCur);
 			}
-			newMeasureEvent.PatNum=FormLOE.EhrLabCur.PatNum;
-			newMeasureEvent.MoreInfo="";
-			newMeasureEvent.FKey=FormLOE.EhrLabCur.EhrLabNum;
-			EhrMeasureEvents.Insert(newMeasureEvent);
-			EhrLabs.SaveToDB(FormLOE.EhrLabCur);
 			for(int i=0;i<FormLOE.EhrLabCur.ListEhrLabResults.Count;i++) {
 				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).LabTestCDS) {
 					using FormCDSIntervention FormCDSI=new FormCDSIntervention();
