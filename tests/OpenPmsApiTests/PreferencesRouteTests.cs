@@ -193,6 +193,9 @@ namespace OpenPmsApi.Tests {
 				foreach(string path in Directory.EnumerateFiles(Path.Combine(root,folder),"*.cs",SearchOption.AllDirectories).Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar))) {
 					string source=string.Join("\n",File.ReadLines(path).Where(x => !x.TrimStart().StartsWith("//")));
 					List<string> listNames=regexWrite.Matches(source).Select(x => x.Groups[1].Value).Distinct().ToList();
+					if(source.Contains("RiskyStepL.UpdateClinics(")) {
+						listNames.Add(nameof(PrefName.EasyNoClinics));//its windows show the refusal
+					}
 					foreach(string prefName in listNames.Where(x => PreferenceKeys.GetWay(x)==PreferenceWay.Unknown)) {
 						listProblems.Add(Path.GetFileName(path)+": "+prefName+" is not in docs/specs/api-preferences.tsv");
 					}
@@ -213,6 +216,7 @@ namespace OpenPmsApi.Tests {
 			"FormLogOn.cs",//KeepUntilSignIn: sent in the background
 			"FormOpenDental.cs",//the same
 			"ToothChartRelay.cs",//its caller, FormGraphics, shows it
+			"RiskyStepL.cs",//its callers, Show Features and the Setup Wizard, show it
 			"DefL.cs",//only while the setup lists are not the API's (hideDefinition moves it)
 			"FormDefEditImages.cs",//the same (updateDefinition clears it)
 		};
@@ -226,6 +230,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>The functions that store a setting for its window, each with the window's call, which passes the tick as it is.</summary>
 		private static readonly (string prefName,Action<bool> actionSave,string call)[] _arrayTickFunctions=new (string,Action<bool>,string)[] {
 			(ModuleSwitchBlur.PREF_NAME,x => ModuleSwitchBlur.Save(x),"ModuleSwitchBlur.Save(checkModuleSwitchBlur.Checked)"),
+			(nameof(PrefName.EasyNoClinics),x => RiskyStepL.UpdateClinics(x),"RiskyStepL.UpdateClinics(checkEnableClinics.Checked)"),
 			(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,x => ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,x),
 				"ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,checkProvTimeOnOpBackground.Checked)"),
 			(ApptTimeBars.PREF_SECONDARY_COLOR_NO_PROV_TIME,x => ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_SECONDARY_COLOR_NO_PROV_TIME,x),
