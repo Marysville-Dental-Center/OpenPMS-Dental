@@ -1001,8 +1001,10 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
       Selection and the Account module. For dynamic plans only, never for a down payment. Not when a procedure is deleted, when production is taken off the plan, or when the plan is closed.
     - Deleting the plan deletes its rows, after the plan. **Add Charge** pays no attention to them and leaves them: it is how the charge comes back.
     - **Not a fault:** a charge moved onto another period's date and deleted there skips both periods, and one moved there and back again skips that other period, since each date had its charge and lost it.
-    - In the API: `deletePayPlanCharges` and an `updatePayPlanCharge` that changes the date write the row in the same transaction, `issueDynamicPayPlanCharges`, `listProjectedPayPlanCharges` and `createPayPlanCharge` with `Next` read it, and
+    - In the API: `deletePayPlanCharges` and an `updatePayPlanCharge` that changes the date write the row before, `issueDynamicPayPlanCharges`, `listProjectedPayPlanCharges` and `createPayPlanCharge` with `Next` read it, and
       `deletePayPlan` deletes the plan's.
+    - **Missed periods** (catching up after downtime is the API's alone; the program only makes periods that are not before today): they begin after the latest of the plan's stored charges, down payments left out, and of its
+      skipped periods. A row stands where a charge stood, and that charge had moved the start already: deleting or moving it must not bring an older period back. What was not charged stays owed and goes into later periods.
 
 Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charges (2.1); the spelling "Amout" (a message, for the texts' own pass).
 
