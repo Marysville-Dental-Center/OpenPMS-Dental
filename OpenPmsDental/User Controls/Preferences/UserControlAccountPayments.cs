@@ -12,7 +12,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlAccountPayments:UserControl {
+	public partial class UserControlAccountPayments:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		private string _payPlanTermsAndConditions;
@@ -20,6 +20,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -47,11 +49,9 @@ namespace OpenPmsDental {
 		private void comboPayPlansVersion_SelectionChangeCommitted(object sender,EventArgs e) {
 			if(comboPayPlansVersion.SelectedIndex==(int)PayPlanVersions.AgeCreditsAndDebits-1) {//Minus 1 because the enum starts at 1.
 				checkHideDueNow.Visible=true;
-				checkHideDueNow.Checked=PrefC.GetBool(PrefName.PayPlanHideDueNow);
 			}
 			else {
 				checkHideDueNow.Visible=false;
-				checkHideDueNow.Checked=false;
 			}
 			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PayPlansVersion);
 			prefValSync.PrefVal=POut.Int(comboPayPlansVersion.SelectedIndex+1);//PrefVal is the enum which starts at 1 so add 1 to SelectedIndex to get Enum
@@ -96,6 +96,7 @@ namespace OpenPmsDental {
 			comboDppUnearnedType.Items.AddDefs(Defs.GetHiddenUnearnedDefs(true));
 			comboDppUnearnedType.SetSelectedDefNum(PrefC.GetLong(PrefName.DynamicPayPlanPrepaymentUnearnedType));
 			checkPayPlanSaveSignedPdf.Checked=PrefC.GetBool(PrefName.PayPlanSaveSignedToPdf);
+			checkHideDueNow.Checked=PrefC.GetBool(PrefName.PayPlanHideDueNow);//shown and saved with one of the plan versions only (FillSynced)
 			checkPayPlansExcludePastActivity.Checked=PrefC.GetBool(PrefName.PayPlansExcludePastActivity);
 			checkPayPlansUseSheets.Checked=PrefC.GetBool(PrefName.PayPlansUseSheets);
 			checkPayPlanRequireLockForAPR.Checked=PrefC.GetBool(PrefName.PayPlanRequireLockForAPR);
@@ -127,34 +128,39 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Payment plan time must be a valid time.");
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.PayPlansUseSheets,checkPayPlansUseSheets.Checked);
+			WritePrefs();
+			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.PayPlansUseSheets,checkPayPlansUseSheets.Checked,checkPayPlansUseSheets.Text);
 			//(synced) Changed|=Prefs.UpdateInt(PrefName.PayPlansVersion,comboPayPlansVersion.SelectedIndex+1);
-			Changed|=Prefs.UpdateBool(PrefName.PayPlansExcludePastActivity,checkPayPlansExcludePastActivity.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PayPlanHideDueNow,checkHideDueNow.Checked);
-			Changed|=Prefs.UpdateDateT(PrefName.DynamicPayPlanRunTime,PIn.DateT(textDynamicPayPlan.Text));
-			Changed|=Prefs.UpdateLong(PrefName.DynamicPayPlanPrepaymentUnearnedType,comboDppUnearnedType.GetSelectedDefNum());
-			Changed|=Prefs.UpdateBool(PrefName.PayPlanSaveSignedToPdf,checkPayPlanSaveSignedPdf.Checked);
-			Changed|=Prefs.UpdateString(PrefName.PayPlanTermsAndConditions,_payPlanTermsAndConditions);
-			Changed|=Prefs.UpdateBool(PrefName.StoreCCtokens,checkStoreCCTokens.Checked);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PayPlansExcludePastActivity,checkPayPlansExcludePastActivity.Checked,checkPayPlansExcludePastActivity.Text);
+			if(EditedPrefs.IsRecording || checkHideDueNow.Visible) {
+				Changed|=EditedPrefs.UpdateBool(PrefName.PayPlanHideDueNow,checkHideDueNow.Checked,checkHideDueNow.Text);
+			}
+			Changed|=EditedPrefs.UpdateTime(PrefName.DynamicPayPlanRunTime,PIn.DateT(textDynamicPayPlan.Text),label59.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.DynamicPayPlanPrepaymentUnearnedType,comboDppUnearnedType.GetSelectedDefNum(),label39.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PayPlanSaveSignedToPdf,checkPayPlanSaveSignedPdf.Checked,checkPayPlanSaveSignedPdf.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.PayPlanTermsAndConditions,_payPlanTermsAndConditions,butPayPlanTermsAndConditions.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.StoreCCtokens,checkStoreCCTokens.Checked,checkStoreCCTokens.Text);
 			//(synced) Changed|=Prefs.UpdateInt(PrefName.PaymentClinicSetting,comboPaymentClinicSetting.SelectedIndex);
 			//(synced) Changed|=Prefs.UpdateBool(PrefName.PaymentsPromptForPayType,checkPaymentsPromptForPayType.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AllowEmailCCReceipt,checkAllowEmailCCReceipt.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.IncomeTransfersTreatNegativeProductionAsIncome,checkIncTxfrTreatNegProdAsIncome.Checked);
-			if(Prefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,checkIncomeTransfersLimitToPatPayments.Checked)) {
-				Changed=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"'Limit manual income transfers to the amount of patient payments' changed to "
-					+(checkIncomeTransfersLimitToPatPayments.Checked ? "on" : "off")+".");
-			}
-			Changed|=Prefs.UpdateBool(PrefName.PaymentsCompletedDisableMerchantButtons,checkPaymentCompletedDisableMerchantButtons.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AllowPrepayProvider,checkAllowPrepayProvider.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ShowAllocateUnearnedPaymentPrompt,checkShowAllocateUnearnedPaymentPrompt.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.OnlinePaymentsMarkAsProcessed,checkOnlinePaymentsMarkAsProcessed.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PayPlanRequireLockForAPR,checkPayPlanRequireLockForAPR.Checked);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AllowEmailCCReceipt,checkAllowEmailCCReceipt.Checked,checkAllowEmailCCReceipt.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.IncomeTransfersTreatNegativeProductionAsIncome,checkIncTxfrTreatNegProdAsIncome.Checked,checkIncTxfrTreatNegProdAsIncome.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,checkIncomeTransfersLimitToPatPayments.Checked,
+				checkIncomeTransfersLimitToPatPayments.Text,() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,
+					"'Limit manual income transfers to the amount of patient payments' changed to "+(checkIncomeTransfersLimitToPatPayments.Checked ? "on" : "off")+"."));
+			Changed|=EditedPrefs.UpdateBool(PrefName.PaymentsCompletedDisableMerchantButtons,checkPaymentCompletedDisableMerchantButtons.Checked,checkPaymentCompletedDisableMerchantButtons.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AllowPrepayProvider,checkAllowPrepayProvider.Checked,checkAllowPrepayProvider.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ShowAllocateUnearnedPaymentPrompt,checkShowAllocateUnearnedPaymentPrompt.Checked,checkShowAllocateUnearnedPaymentPrompt.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.OnlinePaymentsMarkAsProcessed,checkOnlinePaymentsMarkAsProcessed.Checked,checkOnlinePaymentsMarkAsProcessed.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PayPlanRequireLockForAPR,checkPayPlanRequireLockForAPR.Checked,checkPayPlanRequireLockForAPR.Text);
 			if(comboUnallocatedSplits.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateLong(PrefName.PrepaymentUnearnedType,comboUnallocatedSplits.GetSelectedDefNum());
+				Changed|=EditedPrefs.UpdateLong(PrefName.PrepaymentUnearnedType,comboUnallocatedSplits.GetSelectedDefNum(),label28.Text);
 			}
-			Changed|=Prefs.UpdateBool(PrefName.PayPlanItemDateShowProc,checkPayPlanItemDateShowProc.Checked);
-			return true;
+			Changed|=EditedPrefs.UpdateBool(PrefName.PayPlanItemDateShowProc,checkPayPlanItemDateShowProc.Checked,checkPayPlanItemDateShowProc.Text);
 		}
 
 		public void FillSynced(){
@@ -170,11 +176,9 @@ namespace OpenPmsDental {
 			label27.Visible=PayPlanChargeLogic.IsLegacyMode(PIn.Int(prefValSync.PrefVal));
 			if(comboPayPlansVersion.SelectedIndex==(int)PayPlanVersions.AgeCreditsAndDebits-1) {//Minus 1 because the enum starts at 1.
 				checkHideDueNow.Visible=true;
-				checkHideDueNow.Checked=PrefC.GetBool(PrefName.PayPlanHideDueNow);
 			} 
 			else {
 				checkHideDueNow.Visible=false;
-				checkHideDueNow.Checked=false;
 			}
 		}
 		#endregion Methods - Public

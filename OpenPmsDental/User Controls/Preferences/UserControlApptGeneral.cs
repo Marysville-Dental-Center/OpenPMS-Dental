@@ -11,7 +11,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlApptGeneral:UserControl {
+	public partial class UserControlApptGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		private List<Def> _listDefsPosAdjTypes;
@@ -20,6 +20,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -129,33 +131,40 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.BrokenApptAdjustment,checkBrokenApptAdjustment.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.BrokenApptCommLog,checkBrokenApptCommLog.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.BrokenApptProcedure,(int)_listBrokenApptProcedures[comboBrokenApptProc.SelectedIndex]);
-			Changed|=Prefs.UpdateInt(PrefName.AppointmentSearchBehavior,comboSearchBehavior.SelectedIndex);
-			Changed|=Prefs.UpdateBool(PrefName.AppointmentTimeIsLocked,checkAppointmentTimeIsLocked.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AppointmentClinicTimeReset,checkApptTimeReset.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptModuleAdjustmentsInProd,checkApptModuleAdjInProd.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptModuleProductionUsesOps,checkApptModuleProductionUsesOps.Checked);
-			//Changed|=Prefs.UpdateBool(PrefName.ApptsRequireProc,checkApptsRequireProc.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptAllowFutureComplete,checkApptAllowFutureComplete.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptAllowEmptyComplete,checkApptAllowEmptyComplete.Checked);
-			Changed|=Prefs.UpdateString(PrefName.AppointmentWithoutProcsDefaultLength,textApptWithoutProcsDefaultLength.Text);
-			Changed|=Prefs.UpdateBool(PrefName.UnscheduledListNoRecalls,checkUnscheduledListNoRecalls.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.ApptModuleProviderPrompt,comboApptProvChangePrompt.SelectedIndex);
-			Changed|=Prefs.UpdateString(PrefName.ApptAutoRefreshRange,textApptAutoRefreshRange.Text);
-			Changed|=Prefs.UpdateBool(PrefName.ApptPreventChangesToCompleted,checkPreventChangesToComplAppts.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptsAllowOverlap,checkApptsAllowOverlap.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptMirrorSecondary,checkApptMirrorSecondary.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.BrokenApptRequiredOnMove,checkBrokenApptRequiredOnMove.Checked);
-			if(comboBrokenApptAdjType.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateLong(PrefName.BrokenAppointmentAdjustmentType,comboBrokenApptAdjType.GetSelectedDefNum());
-			}
-			Changed|=Prefs.UpdateBool(PrefName.AppointmentMakeRecallSearchesOpenings,checkAppointmentMakeRecallSearchesOpenings.Checked);//26.1
-			if(comboScheduleProvUnassigned.SelectedIndex!=-1) {//26.1: a hidden provider stays until another one is picked, as in the old Edit Day combo.
-				Changed|=Prefs.UpdateLong(PrefName.ScheduleProvUnassigned,comboScheduleProvUnassigned.GetSelectedProvNum());
-			}
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.BrokenApptAdjustment,checkBrokenApptAdjustment.Checked,checkBrokenApptAdjustment.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.BrokenApptCommLog,checkBrokenApptCommLog.Checked,checkBrokenApptCommLog.Text);
+			if(comboBrokenApptProc.SelectedIndex!=-1) {//-1: the stored choice needs a procedure code that is gone; it stays until another is chosen
+				Changed|=EditedPrefs.UpdateInt(PrefName.BrokenApptProcedure,(int)_listBrokenApptProcedures[comboBrokenApptProc.SelectedIndex],label37.Text);
+			}
+			Changed|=EditedPrefs.UpdateInt(PrefName.AppointmentSearchBehavior,comboSearchBehavior.SelectedIndex,label13.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AppointmentTimeIsLocked,checkAppointmentTimeIsLocked.Checked,checkAppointmentTimeIsLocked.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AppointmentClinicTimeReset,checkApptTimeReset.Checked,checkApptTimeReset.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptModuleAdjustmentsInProd,checkApptModuleAdjInProd.Checked,checkApptModuleAdjInProd.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptModuleProductionUsesOps,checkApptModuleProductionUsesOps.Checked,checkApptModuleProductionUsesOps.Text);
+			//Changed|=Prefs.UpdateBool(PrefName.ApptsRequireProc,checkApptsRequireProc.Checked);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptAllowFutureComplete,checkApptAllowFutureComplete.Checked,checkApptAllowFutureComplete.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptAllowEmptyComplete,checkApptAllowEmptyComplete.Checked,checkApptAllowEmptyComplete.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.AppointmentWithoutProcsDefaultLength,textApptWithoutProcsDefaultLength.Text,labelApptWithoutProcsDefaultLength.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.UnscheduledListNoRecalls,checkUnscheduledListNoRecalls.Checked,checkUnscheduledListNoRecalls.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ApptModuleProviderPrompt,comboApptProvChangePrompt.SelectedIndex,labelApptProvChangePrompt.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.ApptAutoRefreshRange,textApptAutoRefreshRange.Text,labelApptAutoRefreshRange.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptPreventChangesToCompleted,checkPreventChangesToComplAppts.Checked,checkPreventChangesToComplAppts.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptsAllowOverlap,checkApptsAllowOverlap.Checked,checkApptsAllowOverlap.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptMirrorSecondary,checkApptMirrorSecondary.Checked,checkApptMirrorSecondary.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.BrokenApptRequiredOnMove,checkBrokenApptRequiredOnMove.Checked,checkBrokenApptRequiredOnMove.Text);
+			if(comboBrokenApptAdjType.SelectedIndex!=-1) {
+				Changed|=EditedPrefs.UpdateLong(PrefName.BrokenAppointmentAdjustmentType,comboBrokenApptAdjType.GetSelectedDefNum(),label7.Text);
+			}
+			Changed|=EditedPrefs.UpdateBool(PrefName.AppointmentMakeRecallSearchesOpenings,checkAppointmentMakeRecallSearchesOpenings.Checked,checkAppointmentMakeRecallSearchesOpenings.Text);//26.1
+			if(comboScheduleProvUnassigned.SelectedIndex!=-1) {//26.1: a hidden provider stays until another one is picked, as in the old Edit Day combo.
+				Changed|=EditedPrefs.UpdateLong(PrefName.ScheduleProvUnassigned,comboScheduleProvUnassigned.GetSelectedProvNum(),labelScheduleProvUnassigned.Text);
+			}
 		}
 
 		public void FillSynced() {

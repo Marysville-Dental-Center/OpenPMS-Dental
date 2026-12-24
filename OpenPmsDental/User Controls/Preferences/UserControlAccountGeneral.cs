@@ -11,13 +11,15 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlAccountGeneral:UserControl {
+	public partial class UserControlAccountGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -92,21 +94,26 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Automated Aging Run Time must be blank or a valid time of day.");
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.BalancesDontSubtractIns,checkBalancesDontSubtractIns.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ShowAccountFamilyCommEntries,checkShowFamilyCommByDefault.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.CommLogAutoSave,checkCommLogAutoSave.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AccountShowPaymentNums,checkAccountShowPaymentNums.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InvoicePaymentsGridShowNetProd,checkStatementInvoiceGridShowWriteoffs.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.FutureTransDatesAllowed,checkAllowFutureTrans.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AllowFutureInsPayments,checkAllowFuturePayments.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AccountAllowFutureDebits,checkAllowFutureDebits.Checked);
+			WritePrefs();
+			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.BalancesDontSubtractIns,checkBalancesDontSubtractIns.Checked,checkBalancesDontSubtractIns.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ShowAccountFamilyCommEntries,checkShowFamilyCommByDefault.Checked,checkShowFamilyCommByDefault.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.CommLogAutoSave,checkCommLogAutoSave.Checked,checkCommLogAutoSave.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AccountShowPaymentNums,checkAccountShowPaymentNums.Checked,checkAccountShowPaymentNums.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InvoicePaymentsGridShowNetProd,checkStatementInvoiceGridShowWriteoffs.Checked,checkStatementInvoiceGridShowWriteoffs.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.FutureTransDatesAllowed,checkAllowFutureTrans.Checked,checkAllowFutureTrans.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AllowFutureInsPayments,checkAllowFuturePayments.Checked,checkAllowFuturePayments.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AccountAllowFutureDebits,checkAllowFutureDebits.Checked,checkAllowFutureDebits.Text);
 			//if(autoAgingRunTime==DateTime.MinValue) {
 			//	Changed|=Prefs.UpdateString(PrefName.AgingServiceTimeDue,"");
 			//}
 			//else {
 			//	Changed|=Prefs.UpdateString(PrefName.AgingServiceTimeDue,POut.DateT(autoAgingRunTime,false));
 			//}
-			return true;
 		}
 
 		public void FillSynced(){

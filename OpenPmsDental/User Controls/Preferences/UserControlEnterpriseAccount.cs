@@ -12,7 +12,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlEnterpriseAccount:UserControl {
+	public partial class UserControlEnterpriseAccount:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		private int _claimReportReceiveInterval;
@@ -20,6 +20,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -208,34 +210,45 @@ namespace OpenPmsDental {
 			if(!ValidateEntries()) {
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.AgingCalculateOnBatchClaimReceipt,checkAgingCalculateOnBatchClaimReceipt.Checked);
+			WritePrefs();
+			return true;
+		}
+
+		private static bool SaveClaimReportReceive(DateTime timeReceive,int interval) {
+			bool isChanged=false;
+			if(PrefEdits.GetTimeText(PrefC.GetDateT(PrefName.ClaimReportReceiveTime))!=PrefEdits.GetTimeText(timeReceive)) {//only the time counts
+				isChanged|=Prefs.UpdateDateT(PrefName.ClaimReportReceiveTime,timeReceive);
+			}
+			isChanged|=Prefs.UpdateInt(PrefName.ClaimReportReceiveInterval,interval);
+			return isChanged;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.AgingCalculateOnBatchClaimReceipt,checkAgingCalculateOnBatchClaimReceipt.Checked,checkAgingCalculateOnBatchClaimReceipt.Text);
 			//(synced) Changed|=Prefs.UpdateInt(PrefName.PaymentClinicSetting,comboPaymentClinicSetting.SelectedIndex);
 			//(synced) Changed|= Prefs.UpdateBool(PrefName.PaymentsPromptForPayType,checkPaymentsPromptForPayType.Checked);
-			Changed|= Prefs.UpdateBool(PrefName.BillingShowTransSinceBalZero,checkBillingShowTransSinceBalZero.Checked);
+			Changed|= EditedPrefs.UpdateBool(PrefName.BillingShowTransSinceBalZero,checkBillingShowTransSinceBalZero.Checked,checkBillingShowTransSinceBalZero.Text);
 			//Changed|=Prefs.UpdateString(PrefName.ClaimIdPrefix,textClaimIdPrefix.Text);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimReportReceivedByService,checkClaimReportReceivedByService.Checked);
-			Changed|=Prefs.UpdateDateT(PrefName.ClaimReportReceiveTime,PIn.DateT(textClaimReportReceiveTime.Text));
-			Changed|=Prefs.UpdateInt(PrefName.ClaimReportReceiveInterval,PIn.Int(textClaimReportReceiveInterval.Text));
-			int prefRigorousAccounting=PrefC.GetInt(PrefName.RigorousAccounting);
-			//Copied logging for RigorousAccounting and RigorousAdjustments from FormModuleSetup.
-			if(Prefs.UpdateInt(PrefName.RigorousAccounting,comboRigorousAccounting.SelectedIndex)) {
-				Changed=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous accounting changed from "+
-					((RigorousAccounting)prefRigorousAccounting).GetDescription()+" to "
-					+((RigorousAccounting)comboRigorousAccounting.SelectedIndex).GetDescription()+".");
-			}
-			int prefRigorousAdjustments=PrefC.GetInt(PrefName.RigorousAdjustments);
-			if(Prefs.UpdateInt(PrefName.RigorousAdjustments,comboRigorousAdjustments.SelectedIndex)) {
-				Changed=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous adjustments changed from "+
-					((RigorousAdjustments)prefRigorousAdjustments).GetDescription()+" to "
-					+((RigorousAdjustments)comboRigorousAdjustments.SelectedIndex).GetDescription()+".");
-			}
-			Changed|=Prefs.UpdateBool(PrefName.PaymentWindowDefaultHideSplits,checkPaymentWindowDefaultHideSplits.Checked);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimReportReceivedByService,checkClaimReportReceivedByService.Checked,checkClaimReportReceivedByService.Text);
+			//At an interval or at a time: the two belong together.
+			DateTime timeReceive=PIn.DateT(textClaimReportReceiveTime.Text);
+			int interval=PIn.Int(textClaimReportReceiveInterval.Text,false);
+			Changed|=EditedPrefs.Save(PrefName.ClaimReportReceiveInterval.ToString(),interval+","+PrefEdits.GetTimeText(timeReceive),
+				() => PrefC.GetInt(PrefName.ClaimReportReceiveInterval)+","+PrefEdits.GetTimeText(PrefC.GetDateT(PrefName.ClaimReportReceiveTime)),
+				() => SaveClaimReportReceive(timeReceive,interval),radioReceiveAtAnInterval.Text+" / "+radioReceiveAtASetTime.Text);
+			RigorousAccounting rigorousAccountingOld=(RigorousAccounting)PrefC.GetInt(PrefName.RigorousAccounting);
+			Changed|=EditedPrefs.UpdateInt(PrefName.RigorousAccounting,comboRigorousAccounting.SelectedIndex,label39.Text,
+				() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous accounting changed from "+rigorousAccountingOld.GetDescription()+" to "
+					+((RigorousAccounting)comboRigorousAccounting.SelectedIndex).GetDescription()+"."));
+			RigorousAdjustments rigorousAdjustmentsOld=(RigorousAdjustments)PrefC.GetInt(PrefName.RigorousAdjustments);
+			Changed|=EditedPrefs.UpdateInt(PrefName.RigorousAdjustments,comboRigorousAdjustments.SelectedIndex,label41.Text,
+				() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Rigorous adjustments changed from "+rigorousAdjustmentsOld.GetDescription()+" to "
+					+((RigorousAdjustments)comboRigorousAdjustments.SelectedIndex).GetDescription()+"."));
+			Changed|=EditedPrefs.UpdateBool(PrefName.PaymentWindowDefaultHideSplits,checkPaymentWindowDefaultHideSplits.Checked,checkPaymentWindowDefaultHideSplits.Text);
 			//(synced) Changed|=Prefs.UpdateInt(PrefName.PayPlansVersion,(int)comboPayPlansVersion.GetSelected<PayPlanVersions>());
 			//Changed|=Prefs.UpdateInt(PrefName.BillingElectBatchMax,PIn.Int(textBillingElectBatchMax.Text));
 			//Changed|=Prefs.UpdateBool(PrefName.BillingShowSendProgress,checkBillingShowSendProgress.Checked);
-			return true;
 		}
 
 		public void FillSynced(){

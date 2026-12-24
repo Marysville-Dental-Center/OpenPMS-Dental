@@ -73,7 +73,7 @@ namespace M2PAYWTests {
 			Assert.AreEqual("Limit manual income transfers to the amount of patient payments",controlText,"The label the release note gives.");
 			string code=Read("OpenPmsDental","User Controls","Preferences","UserControlAccountPayments.cs");
 			StringAssert.Contains(code,controlName+".Checked=PrefC.GetBool(PrefName.IncomeTransfersLimitToPatPayments);");
-			StringAssert.Contains(code,"Prefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,"+controlName+".Checked)");
+			StringAssert.Contains(code,"Prefs.UpdateBool(PrefName.IncomeTransfersLimitToPatPayments,"+controlName+".Checked,");
 			StringAssert.Contains(code,"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,");
 		}
 	}

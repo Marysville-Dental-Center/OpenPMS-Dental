@@ -108,8 +108,8 @@ namespace M2IMGTests {
 			string source=Read("OpenPmsDental","User Controls","Preferences","UserControlImagingGeneral.cs");
 			StringAssert.Contains(MethodBody(source,"public void FillImagingGeneral()"),
 				"checkImagingAllowPdfJavascript.Checked=PrefC.GetBool(PrefName.ImagingAllowPdfJavascript);");
-			StringAssert.Contains(MethodBody(source,"public bool SaveImagingGeneral()"),
-				"Changed|=Prefs.UpdateBool(PrefName.ImagingAllowPdfJavascript,checkImagingAllowPdfJavascript.Checked);");
+			StringAssert.Contains(MethodBody(source,"public void WritePrefs()"),
+				"Changed|=EditedPrefs.UpdateBool(PrefName.ImagingAllowPdfJavascript,checkImagingAllowPdfJavascript.Checked,");
 		}
 
 		[TestMethod]

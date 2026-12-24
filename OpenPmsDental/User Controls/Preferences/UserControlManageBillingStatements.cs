@@ -11,13 +11,15 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlManageBillingStatements:UserControl {
+	public partial class UserControlManageBillingStatements:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -85,27 +87,23 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.StatementShowReturnAddress,checkStatementShowReturnAddress.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.StatementShowNotes,checkStatementShowNotes.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.StatementShowAdjNotes,checkStatementShowAdjNotes.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.StatementShowProcBreakdown,checkStatementShowProcBreakdown.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.StatementAccountsUseChartNumber,comboUseChartNum.SelectedIndex==1);
-			Changed|=Prefs.UpdateLong(PrefName.PayPlansBillInAdvanceDays,PIn.Long(textPayPlansBillInAdvanceDays.Text));
-			Changed|=Prefs.UpdateBool(PrefName.IntermingleFamilyDefault,checkIntermingleDefault.Checked);
+			WritePrefs();
+			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.StatementShowReturnAddress,checkStatementShowReturnAddress.Checked,checkStatementShowReturnAddress.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.StatementShowNotes,checkStatementShowNotes.Checked,checkStatementShowNotes.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.StatementShowAdjNotes,checkStatementShowAdjNotes.Checked,checkStatementShowAdjNotes.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.StatementShowProcBreakdown,checkStatementShowProcBreakdown.Checked,checkStatementShowProcBreakdown.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.StatementAccountsUseChartNumber,comboUseChartNum.SelectedIndex==1,label10.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.PayPlansBillInAdvanceDays,PIn.Long(textPayPlansBillInAdvanceDays.Text,false),label18.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.IntermingleFamilyDefault,checkIntermingleDefault.Checked,checkIntermingleDefault.Text);
 			//Changed|=Prefs.UpdateInt(PrefName.BillingElectBatchMax,PIn.Int(textBillingElectBatchMax.Text));
 			//Changed|=Prefs.UpdateBool(PrefName.BillingShowSendProgress,checkBillingShowSendProgress.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PrintStatementsAlphabetically,checkStatementsAlphabetically.Checked);
-			if(textStatementsCalcDueDate.Text=="") {
-				if(Prefs.UpdateLong(PrefName.StatementsCalcDueDate,-1)) {
-					Changed=true;
-				}
-			} 
-			else {
-				if(Prefs.UpdateLong(PrefName.StatementsCalcDueDate,PIn.Long(textStatementsCalcDueDate.Text))) {
-					Changed=true;
-				}
-			}
-		return true;
+			Changed|=EditedPrefs.UpdateBool(PrefName.PrintStatementsAlphabetically,checkStatementsAlphabetically.Checked,checkStatementsAlphabetically.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.StatementsCalcDueDate,textStatementsCalcDueDate.Text=="" ? -1 : PIn.Long(textStatementsCalcDueDate.Text,false),label2.Text);
 		}
 
 		public void FillSynced() {

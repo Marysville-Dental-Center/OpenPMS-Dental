@@ -12,7 +12,7 @@ using ImagingCapture.Photo;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlImagingGeneral:UserControl {
+	public partial class UserControlImagingGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		///<summary>Helps store and set the default Image Category to import to in the Image Module.</summary>
@@ -25,6 +25,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -120,7 +122,6 @@ namespace OpenPmsDental {
 			}
 			int index=comboCameraButtonMountDef.SelectedIndex;
 			if(index<0 || index>=_listPhotoMountDefs.Count) {
-				MsgBox.Show(this,"Pick the photo mount layout the Camera button opens.");
 				return null;
 			}
 			return new CameraButtonChoice(CameraButtonOpens.PhotoMount,_listPhotoMountDefs[index].MountDefNum);
@@ -154,30 +155,38 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return false;
 			}
-			CameraButtonChoice cameraButtonChoice=GetCameraButtonChoice();
-			if(cameraButtonChoice==null) {
+			if(GetCameraButtonChoice()==null) {
+				MsgBox.Show(this,"Pick the photo mount layout the Camera button opens.");
 				return false;
 			}
-			Changed|=Prefs.UpdateString(PrefName.DefaultImageImportFolder,textDefaultImageImportFolder.Text);
-			Changed|=Prefs.UpdateString(PrefName.AutoImportFolder,textAutoImportFolder.Text);
-			Changed|=Prefs.UpdateBool(PrefName.PdfLaunchWindow,checkPDFLaunchWindow.Checked);
-			Changed|=Prefs.UpdateLong(PrefName.ImageCategoryDefault,_imageCategoryDefault);
-			Changed|=Prefs.UpdateLong(PrefName.VideoImageCategoryDefault,_videoImageCategoryDefault);
-			string scaleValue=MountDefs.SetScale((float)textScale.Value,textDecimals.Value,textUnits.Text);
-			Changed|=Prefs.UpdateString(PrefName.ImagingDefaultScaleValue,scaleValue);
-			Changed|=Prefs.UpdateBool(PrefName.ImagingOrderDescending,checkImagingOrderDescending.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ImagingAllowPdfJavascript,checkImagingAllowPdfJavascript.Checked);
-			//IMG-CAMBUTTON: the program's own setting (forksetting), saved and logged under Setup by ForkSettings, which also signals the change.
 			try {
-				if(CameraButtonSetting.Save(_cameraButtonChoiceOld,cameraButtonChoice,GetPhotoMountDefName)) {
-					_cameraButtonChoiceOld=cameraButtonChoice;
-				}
+				WritePrefs();
 			}
-			catch(ApplicationException ex) {
+			catch(ApplicationException ex) {//ForkSettings.Save refused; the page's other settings are written
 				MessageBox.Show(Lan.g(this,"The Camera button setting was not saved:")+" "+ex.Message);
 				return false;
 			}
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateString(PrefName.DefaultImageImportFolder,textDefaultImageImportFolder.Text,label61.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.AutoImportFolder,textAutoImportFolder.Text,label15.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PdfLaunchWindow,checkPDFLaunchWindow.Checked,checkPDFLaunchWindow.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.ImageCategoryDefault,_imageCategoryDefault,labelDefaultImageCategory.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.VideoImageCategoryDefault,_videoImageCategoryDefault,label41.Text);
+			string scaleValue=MountDefs.SetScale((float)textScale.Value,textDecimals.Value,textUnits.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.ImagingDefaultScaleValue,scaleValue,label34.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ImagingOrderDescending,checkImagingOrderDescending.Checked,checkImagingOrderDescending.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ImagingAllowPdfJavascript,checkImagingAllowPdfJavascript.Checked,checkImagingAllowPdfJavascript.Text);
+			//IMG-CAMBUTTON: ForkSettings.Save (Setup) writes the security-log entry and the preference signal; throws when it refuses.
+			CameraButtonChoice cameraButtonChoice=GetCameraButtonChoice();
+			if(cameraButtonChoice==null) {
+				return;//Save has asked for it
+			}
+			EditedPrefs.Save(CameraButtonSetting.KEY_NAME,CameraButtonSetting.Format(cameraButtonChoice),() => CameraButtonSetting.Format(CameraButtonSetting.Get()),
+				() => CameraButtonSetting.Save(CameraButtonSetting.Get(),cameraButtonChoice,GetPhotoMountDefName),labelCameraButtonOpens.Text);
 		}
 		#endregion Methods - Public
 	}

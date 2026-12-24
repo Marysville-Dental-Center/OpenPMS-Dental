@@ -12,13 +12,15 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlAccountClaimReceive:UserControl {
+	public partial class UserControlAccountClaimReceive:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -84,33 +86,48 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Edit Claim: the minutes must be a whole number from 1 to 60.");
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.ProviderIncomeTransferShows,checkProviderIncomeShows.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AllowProcAdjFromClaim,checkAllowProcAdjFromClaim.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.ClaimProcAllowCreditsGreaterThanProcFee,comboClaimCredit.SelectedIndex);
-			//Changed|=Prefs.UpdateString(PrefName.ClaimIdPrefix,textClaimIdPrefix.Text);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimTrackingStatusExcludesNone,checkClaimTrackingExcludeNone.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsPayNoWriteoffMoreThanProc,checkInsPayNoWriteoffMoreThanProc.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsPayNoInitialPrimaryMoreThanProc,checkNoInitialPrimaryInsMoreThanProc.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PromptForSecondaryClaim,checkPromptForSecondaryClaim.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsEstRecalcReceived,checkInsEstRecalcReceived.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimEditShowPayTracking,checkShowClaimPayTracking.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimEditShowPatResponsibility,checkShowClaimPatResp.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimPrimaryRecievedForceSecondaryStatus,checkClaimPrimaryRecievedForceSecondaryStatus.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsAutoReceiveNoAssign,checkInsAutoReceiveNoAssign.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimPaymentPickStatementType,checkClaimPaymentPickStatementType.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimFinalizeWarning,checkClaimFinalizeWarning.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimPrimaryReceivedRecalcSecondary,checkClaimPrimaryReceivedRecalcSecondary.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimMedReceivedPromptForPrimaryClaim,checkClaimMedReceivedPromptForPrimaryClaim.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimMedReceivedForcePrimaryStatus,checkClaimMedReceivedForcePrimaryStatus.Checked);
-			Changed|=ClaimAttaches.SetMedicalEobPromptEnabled(checkClaimMedReceivedPromptForMedicalEob.Checked);
-			bool isUpdateFeeForSecondaryOld=ClaimFeeForSecondary.IsEnabled();
-			if(ClaimFeeForSecondary.SetEnabled(checkClaimUpdateFeeForSecondary.Checked)) {
-				Changed=true;
-				OdOptions.LogChange(EnumPermType.Setup,ClaimFeeForSecondary.LABEL,ClaimFeeForSecondary.PREF_NAME,OdOptions.GetOnOff(isUpdateFeeForSecondaryOld),
-					OdOptions.GetOnOff(checkClaimUpdateFeeForSecondary.Checked));
-			}
-			Changed|=ClaimEditLocks.SaveFreeMinutes(textClaimEditLockMinutes.Value);//FB-2d-1 part C; ForkSettings.Save logs it
+			WritePrefs();
 			return true;
+		}
+
+		private bool SaveClaimUpdateFeeForSecondary() {
+			bool isUpdateFeeForSecondaryOld=ClaimFeeForSecondary.IsEnabled();
+			if(!ClaimFeeForSecondary.SetEnabled(checkClaimUpdateFeeForSecondary.Checked)) {
+				return false;
+			}
+			OdOptions.LogChange(EnumPermType.Setup,ClaimFeeForSecondary.LABEL,ClaimFeeForSecondary.PREF_NAME,OdOptions.GetOnOff(isUpdateFeeForSecondaryOld),
+				OdOptions.GetOnOff(checkClaimUpdateFeeForSecondary.Checked));
+			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.ProviderIncomeTransferShows,checkProviderIncomeShows.Checked,checkProviderIncomeShows.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AllowProcAdjFromClaim,checkAllowProcAdjFromClaim.Checked,checkAllowProcAdjFromClaim.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ClaimProcAllowCreditsGreaterThanProcFee,comboClaimCredit.SelectedIndex,labelClaimCredit.Text);
+			//Changed|=Prefs.UpdateString(PrefName.ClaimIdPrefix,textClaimIdPrefix.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimTrackingStatusExcludesNone,checkClaimTrackingExcludeNone.Checked,checkClaimTrackingExcludeNone.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsPayNoWriteoffMoreThanProc,checkInsPayNoWriteoffMoreThanProc.Checked,checkInsPayNoWriteoffMoreThanProc.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsPayNoInitialPrimaryMoreThanProc,checkNoInitialPrimaryInsMoreThanProc.Checked,checkNoInitialPrimaryInsMoreThanProc.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PromptForSecondaryClaim,checkPromptForSecondaryClaim.Checked,checkPromptForSecondaryClaim.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsEstRecalcReceived,checkInsEstRecalcReceived.Checked,checkInsEstRecalcReceived.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimEditShowPayTracking,checkShowClaimPayTracking.Checked,checkShowClaimPayTracking.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimEditShowPatResponsibility,checkShowClaimPatResp.Checked,checkShowClaimPatResp.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimPrimaryRecievedForceSecondaryStatus,checkClaimPrimaryRecievedForceSecondaryStatus.Checked,checkClaimPrimaryRecievedForceSecondaryStatus.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsAutoReceiveNoAssign,checkInsAutoReceiveNoAssign.Checked,checkInsAutoReceiveNoAssign.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimPaymentPickStatementType,checkClaimPaymentPickStatementType.Checked,checkClaimPaymentPickStatementType.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimFinalizeWarning,checkClaimFinalizeWarning.Checked,checkClaimFinalizeWarning.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimPrimaryReceivedRecalcSecondary,checkClaimPrimaryReceivedRecalcSecondary.Checked,checkClaimPrimaryReceivedRecalcSecondary.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimMedReceivedPromptForPrimaryClaim,checkClaimMedReceivedPromptForPrimaryClaim.Checked,checkClaimMedReceivedPromptForPrimaryClaim.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimMedReceivedForcePrimaryStatus,checkClaimMedReceivedForcePrimaryStatus.Checked,checkClaimMedReceivedForcePrimaryStatus.Text);
+			Changed|=EditedPrefs.Save(ClaimAttaches.PREF_NAME_MEDICAL_EOB_PROMPT,POut.Bool(checkClaimMedReceivedPromptForMedicalEob.Checked),
+				() => POut.Bool(ClaimAttaches.IsMedicalEobPromptEnabled()),
+				() => ClaimAttaches.SetMedicalEobPromptEnabled(checkClaimMedReceivedPromptForMedicalEob.Checked),checkClaimMedReceivedPromptForMedicalEob.Text);
+			Changed|=EditedPrefs.Save(ClaimFeeForSecondary.PREF_NAME,POut.Bool(checkClaimUpdateFeeForSecondary.Checked),
+				() => POut.Bool(ClaimFeeForSecondary.IsEnabled()),SaveClaimUpdateFeeForSecondary,checkClaimUpdateFeeForSecondary.Text);
+			//FB-2d-1 part C; ForkSettings.Save logs it
+			Changed|=EditedPrefs.Save(ClaimEditLocks.KEY_FREE_MINUTES,POut.Int(textClaimEditLockMinutes.Value),() => POut.Int(ClaimEditLocks.GetFreeMinutes()),
+				() => ClaimEditLocks.SaveFreeMinutes(textClaimEditLockMinutes.Value),labelClaimEditLockMinutes.Text);
 		}
 		#endregion Methods - Public
 	}

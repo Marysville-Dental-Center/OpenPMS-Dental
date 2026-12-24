@@ -142,9 +142,9 @@ namespace M2CLAIMRCVTests {
 			StringAssert.Contains(designer,"this.checkClaimPrimaryReceivedRecalcSecondary.Text = \"Auto update next insurance claim estimates when a claim is received\";");
 			//The preference names stay; only the labels change.
 			string control=Read(Path.Combine("OpenPmsDental","User Controls","Preferences","UserControlAccountClaimReceive.cs"));
-			StringAssert.Contains(control,"Prefs.UpdateBool(PrefName.PromptForSecondaryClaim,checkPromptForSecondaryClaim.Checked)");
-			StringAssert.Contains(control,"Prefs.UpdateBool(PrefName.ClaimPrimaryRecievedForceSecondaryStatus,checkClaimPrimaryRecievedForceSecondaryStatus.Checked)");
-			StringAssert.Contains(control,"Prefs.UpdateBool(PrefName.ClaimPrimaryReceivedRecalcSecondary,checkClaimPrimaryReceivedRecalcSecondary.Checked)");
+			StringAssert.Contains(control,"Prefs.UpdateBool(PrefName.PromptForSecondaryClaim,checkPromptForSecondaryClaim.Checked,");
+			StringAssert.Contains(control,"Prefs.UpdateBool(PrefName.ClaimPrimaryRecievedForceSecondaryStatus,checkClaimPrimaryRecievedForceSecondaryStatus.Checked,");
+			StringAssert.Contains(control,"Prefs.UpdateBool(PrefName.ClaimPrimaryReceivedRecalcSecondary,checkClaimPrimaryReceivedRecalcSecondary.Checked,");
 		}
 	}
 }

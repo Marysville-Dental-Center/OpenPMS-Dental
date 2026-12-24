@@ -12,7 +12,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlOrtho:UserControl {
+	public partial class UserControlOrtho:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		///<summary>Set to the OrthoAutoProcCodeNum Pref value on load.  Can be changed by the user via this form.</summary>
@@ -23,6 +23,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -135,26 +137,31 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Default months treatment must be between 0 and 255 months.");
 				return false;
 			}
-			if(PrefC.GetBool(PrefName.ShowFeaturePatientClone)!=checkPatClone.Checked) {
+			if(PIn.Bool(EditedPrefs.GetShown(PrefName.ShowFeaturePatientClone))!=checkPatClone.Checked) {
 				MsgBox.Show(this,"You will need to restart Open PMS - Dental for this change to take effect.");
 			}
-			Changed|=Prefs.UpdateBool(PrefName.OrthoShowInChart,checkOrthoShowInChart.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.OrthoEnabled,checkOrthoEnabled.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.OrthoCaseInfoInOrthoChart,checkOrthoFinancialInfoInChart.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.OrthoClaimMarkAsOrtho,checkOrthoClaimMarkAsOrtho.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.OrthoClaimUseDatePlacement,checkOrthoClaimUseDatePlacement.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.OrthoDebondProcCompletedSetsMonthsTreat,checkDebondOverridesMonthsTreat.Checked);
-			Changed|=Prefs.UpdateByte(PrefName.OrthoDefaultMonthsTreat,PIn.Byte(textOrthoMonthsTreat.Text));
-			Changed|=Prefs.UpdateBool(PrefName.ApptModuleShowOrthoChartItem,checkApptModuleShowOrthoChartItem.Checked);
-			//Changed|=Prefs.UpdateBool(PrefName.ShowFeaturePatientClone,checkPatClone.Checked);
-			Changed|=Prefs.UpdateLong(PrefName.OrthoAutoProcCodeNum,_orthoAutoProcCodeNum);
-			Changed|=Prefs.UpdateBool(PrefName.OrthoInsPayConsolidated,checkConsolidateInsPayment.Checked);
-			Changed|=Prefs.UpdateString(PrefName.OrthoPlacementProcsList,string.Join(",",_listOrthoPlacementCodeNums));
-			Changed|=Prefs.UpdateString(PrefName.OrthoBandingCodes,PIn.String(textBandingCodes.Text));
-			Changed|=Prefs.UpdateString(PrefName.OrthoVisitCodes,PIn.String(textVisitCodes.Text));
-			Changed|=Prefs.UpdateString(PrefName.OrthoDebondCodes,PIn.String(textDebondCodes.Text));
-			Changed|=Prefs.UpdateBool(PrefName.OrthoChartLoggingOn,checkOrthoChartLoggingOn.Checked);
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoShowInChart,checkOrthoShowInChart.Checked,checkOrthoShowInChart.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoEnabled,checkOrthoEnabled.Checked,checkOrthoEnabled.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoCaseInfoInOrthoChart,checkOrthoFinancialInfoInChart.Checked,checkOrthoFinancialInfoInChart.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoClaimMarkAsOrtho,checkOrthoClaimMarkAsOrtho.Checked,checkOrthoClaimMarkAsOrtho.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoClaimUseDatePlacement,checkOrthoClaimUseDatePlacement.Checked,checkOrthoClaimUseDatePlacement.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoDebondProcCompletedSetsMonthsTreat,checkDebondOverridesMonthsTreat.Checked,checkDebondOverridesMonthsTreat.Text);
+			Changed|=EditedPrefs.UpdateByte(PrefName.OrthoDefaultMonthsTreat,PIn.Byte(textOrthoMonthsTreat.Text),label1.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptModuleShowOrthoChartItem,checkApptModuleShowOrthoChartItem.Checked,checkApptModuleShowOrthoChartItem.Text);
+			//Changed|=Prefs.UpdateBool(PrefName.ShowFeaturePatientClone,checkPatClone.Checked);
+			Changed|=EditedPrefs.UpdateLong(PrefName.OrthoAutoProcCodeNum,_orthoAutoProcCodeNum,label3.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoInsPayConsolidated,checkConsolidateInsPayment.Checked,checkConsolidateInsPayment.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.OrthoPlacementProcsList,string.Join(",",_listOrthoPlacementCodeNums),label29.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.OrthoBandingCodes,PIn.String(textBandingCodes.Text),labelBandingCodes.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.OrthoVisitCodes,PIn.String(textVisitCodes.Text),labelVisitCodes.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.OrthoDebondCodes,PIn.String(textDebondCodes.Text),labelDebondCodes.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.OrthoChartLoggingOn,checkOrthoChartLoggingOn.Checked,checkOrthoChartLoggingOn.Text);
 		}
 
 		public void FillSynced(){

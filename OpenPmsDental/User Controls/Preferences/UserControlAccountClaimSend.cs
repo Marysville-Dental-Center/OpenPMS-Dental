@@ -12,13 +12,15 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlAccountClaimSend:UserControl {
+	public partial class UserControlAccountClaimSend:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -92,21 +94,26 @@ namespace OpenPmsDental {
 		}
 
 		public bool SaveAccountClaimSend() {
-			Changed|=Prefs.UpdateBool(PrefName.InsPpoAlwaysUseUcrFee,checkPpoUseUcr.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimFormTreatDentSaysSigOnFile,checkClaimFormTreatDentSaysSigOnFile.Checked);
-			Changed|=Prefs.UpdateString(PrefName.ClaimAttachExportPath,textClaimAttachPath.Text);
-			Changed|=Prefs.UpdateBool(PrefName.EclaimsSeparateTreatProv,checkEclaimsSeparateTreatProv.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.EclaimsSubscIDUsesPatID,checkEclaimsSubscIDUsesPatID.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimsValidateACN,checkClaimsValidateACN.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimMedTypeIsInstWhenInsPlanIsMedical,checkClaimMedTypeIsInstWhenInsPlanIsMedical.Checked);
-			Changed|=Prefs.UpdateString(PrefName.InsWriteoffDescript,textInsWriteoffDescript.Text);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimMedProvTreatmentAsOrdering,checkEclaimsMedicalProvTreatmentAsOrdering.Checked);
-			//Changed|=Prefs.UpdateString(PrefName.ClaimIdPrefix,textClaimIdPrefix.Text);
-			Changed|=Prefs.UpdateInt(PrefName.ClaimZeroDollarProcBehavior,comboZeroDollarProcClaimBehavior.SelectedIndex);
-			Changed|=Prefs.UpdateBool(PrefName.CanadaCreatePpoLabEst,checkCanadianPpoLabEst.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PriClaimAllowSetToHoldUntilPriReceived,checkPriClaimAllowSetToHoldUntilPriReceived.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimEditRequireNoMissingData,checkClaimEditRequireNoMissingData.Checked);
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsPpoAlwaysUseUcrFee,checkPpoUseUcr.Checked,checkPpoUseUcr.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimFormTreatDentSaysSigOnFile,checkClaimFormTreatDentSaysSigOnFile.Checked,checkClaimFormTreatDentSaysSigOnFile.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.ClaimAttachExportPath,textClaimAttachPath.Text,labelClaimAttachmentExportPath.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.EclaimsSeparateTreatProv,checkEclaimsSeparateTreatProv.Checked,checkEclaimsSeparateTreatProv.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.EclaimsSubscIDUsesPatID,checkEclaimsSubscIDUsesPatID.Checked,checkEclaimsSubscIDUsesPatID.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimsValidateACN,checkClaimsValidateACN.Checked,checkClaimsValidateACN.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimMedTypeIsInstWhenInsPlanIsMedical,checkClaimMedTypeIsInstWhenInsPlanIsMedical.Checked,checkClaimMedTypeIsInstWhenInsPlanIsMedical.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.InsWriteoffDescript,textInsWriteoffDescript.Text,label17.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimMedProvTreatmentAsOrdering,checkEclaimsMedicalProvTreatmentAsOrdering.Checked,checkEclaimsMedicalProvTreatmentAsOrdering.Text);
+			//Changed|=Prefs.UpdateString(PrefName.ClaimIdPrefix,textClaimIdPrefix.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ClaimZeroDollarProcBehavior,comboZeroDollarProcClaimBehavior.SelectedIndex,labelCreatingClaimsZeroProcedures.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.CanadaCreatePpoLabEst,checkCanadianPpoLabEst.Checked,checkCanadianPpoLabEst.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PriClaimAllowSetToHoldUntilPriReceived,checkPriClaimAllowSetToHoldUntilPriReceived.Checked,checkPriClaimAllowSetToHoldUntilPriReceived.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimEditRequireNoMissingData,checkClaimEditRequireNoMissingData.Checked,checkClaimEditRequireNoMissingData.Text);
 		}
 
 		public void FillSynced() {

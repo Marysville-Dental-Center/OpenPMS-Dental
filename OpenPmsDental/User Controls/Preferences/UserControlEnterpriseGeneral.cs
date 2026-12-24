@@ -12,7 +12,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlEnterpriseGeneral:UserControl {
+	public partial class UserControlEnterpriseGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		private bool _doUsePhonenumTable=false;
@@ -20,6 +20,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -108,11 +110,11 @@ namespace OpenPmsDental {
 			if(!_doUsePhonenumTable && checkPatientPhoneUsePhonenumberTable.Checked) {
 				string msgText="When enabling the use of the phonenumber table a one-time sync of patient phone numbers needs to take place.  This could "+
 					"take a couple minutes.  Continue?";
-				if(MsgBox.Show(this,MsgBoxButtons.OKCancel,msgText)) {
-					if(SyncPhoneNums()) {
-						MsgBox.Show(this,"Done");
-					}
+				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,msgText) || !SyncPhoneNums()) {
+					checkPatientPhoneUsePhonenumberTable.Checked=false;//without its numbers a search by phone would miss patients
+					return;
 				}
+				MsgBox.Show(this,"Done");
 			}
 			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PatientPhoneUsePhonenumberTable);
 			prefValSync.PrefVal=POut.Bool(checkPatientPhoneUsePhonenumberTable.Checked);
@@ -303,30 +305,44 @@ namespace OpenPmsDental {
 			if(!ValidateEntries()) {
 				return false;
 			}
+			WritePrefs();
+			return true;
+		}
+
+		///<summary>BUGS-ACCESS: one of the settings that decide how people sign in; SecuritySettings logs it under Security Admin.</summary>
+		private bool SaveSecurity(PrefName prefName,string valueNew,Func<bool> funcWrite,string label) {
+			return EditedPrefs.Save(prefName.ToString(),valueNew,() => PrefC.GetRawOrDefault(prefName.ToString(),null),funcWrite,label);
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
 			if(SecuritySettings.IsAuthorized()) {
-				Changed|=SecuritySettings.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked,SecuritySettings.LABEL_MUST_BE_STRONG);
-				Changed|=SecuritySettings.UpdateBool(PrefName.PasswordsStrongIncludeSpecial,checkPasswordsStrongIncludeSpecial.Checked,SecuritySettings.LABEL_STRONG_SPECIAL);
-				Changed|=SecuritySettings.UpdateBool(PrefName.PasswordsWeakChangeToStrong,checkPasswordsWeakChangeToStrong.Checked,SecuritySettings.LABEL_WEAK_TO_STRONG);
-				Changed|=SecuritySettings.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkSecurityLockIncludesAdmin.Checked,"Lock includes administrators");
-				Changed|=SecuritySettings.UpdateInt(PrefName.SecurityLogOffAfterMinutes,PIn.Int(textSecurityLogOffAfterMinutes.Text),SecuritySettings.LABEL_LOG_OFF_MINUTES);
-				Changed|=SecuritySettings.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked,SecuritySettings.LABEL_MANUAL_ENTRY);
+				Changed|=SaveSecurity(PrefName.PasswordsMustBeStrong,POut.Bool(checkPasswordsMustBeStrong.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked,SecuritySettings.LABEL_MUST_BE_STRONG),checkPasswordsMustBeStrong.Text);
+				Changed|=SaveSecurity(PrefName.PasswordsStrongIncludeSpecial,POut.Bool(checkPasswordsStrongIncludeSpecial.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsStrongIncludeSpecial,checkPasswordsStrongIncludeSpecial.Checked,SecuritySettings.LABEL_STRONG_SPECIAL),checkPasswordsStrongIncludeSpecial.Text);
+				Changed|=SaveSecurity(PrefName.PasswordsWeakChangeToStrong,POut.Bool(checkPasswordsWeakChangeToStrong.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsWeakChangeToStrong,checkPasswordsWeakChangeToStrong.Checked,SecuritySettings.LABEL_WEAK_TO_STRONG),checkPasswordsWeakChangeToStrong.Text);
+				Changed|=SaveSecurity(PrefName.SecurityLockIncludesAdmin,POut.Bool(checkSecurityLockIncludesAdmin.Checked),() => SecuritySettings.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkSecurityLockIncludesAdmin.Checked,"Lock includes administrators"),checkSecurityLockIncludesAdmin.Text);
+				Changed|=SaveSecurity(PrefName.SecurityLogOffAfterMinutes,POut.Int(PIn.Int(textSecurityLogOffAfterMinutes.Text,false)),() => SecuritySettings.UpdateInt(PrefName.SecurityLogOffAfterMinutes,PIn.Int(textSecurityLogOffAfterMinutes.Text,false),SecuritySettings.LABEL_LOG_OFF_MINUTES),label10.Text);
+				Changed|=SaveSecurity(PrefName.UserNameManualEntry,POut.Bool(checkUserNameManualEntry.Checked),() => SecuritySettings.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked,SecuritySettings.LABEL_MANUAL_ENTRY),checkUserNameManualEntry.Text);
 			}
 			//(synced) Changed|=Prefs.UpdateLong(PrefName.SignalInactiveMinutes,PIn.Long(textSignalInactiveMinutes.Text));
 			//(synced) Changed|=Prefs.UpdateLong(PrefName.ProcessSigsIntervalInSecs,PIn.Long(textProcessSigsIntervalInSecs.Text));
-			Changed|=Prefs.UpdateInt(PrefName.PatientSelectSearchMinChars,PIn.Int(textPatientSelectSearchMinChars.Text));
-			Changed|=Prefs.UpdateInt(PrefName.PatientSelectSearchPauseMs,PIn.Int(textPatientSelectSearchPauseMs.Text));
-			if(checkPatientSelectSearchWithEmptyParams.CheckState!=CheckState.Indeterminate) {
-				Changed|=Prefs.UpdateInt(PrefName.PatientSelectSearchWithEmptyParams,(int)(checkPatientSelectSearchWithEmptyParams.Checked ? YN.Yes : YN.No));
+			Changed|=EditedPrefs.UpdateInt(PrefName.PatientSelectSearchMinChars,PIn.Int(textPatientSelectSearchMinChars.Text,false),labelPatSelectMinChars.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.PatientSelectSearchPauseMs,PIn.Int(textPatientSelectSearchPauseMs.Text,false),labelPatSelectPauseMs.Text);
+			if(EditedPrefs.IsRecording || checkPatientSelectSearchWithEmptyParams.CheckState!=CheckState.Indeterminate) {
+				YN ynSearchWithEmptyParams=checkPatientSelectSearchWithEmptyParams.Checked ? YN.Yes : YN.No;
+				if(checkPatientSelectSearchWithEmptyParams.CheckState==CheckState.Indeterminate) {
+					ynSearchWithEmptyParams=YN.Unknown;
+				}
+				Changed|=EditedPrefs.UpdateInt(PrefName.PatientSelectSearchWithEmptyParams,(int)ynSearchWithEmptyParams,checkPatientSelectSearchWithEmptyParams.Text);
 			}
 			//Changed|=Prefs.UpdateBool(PrefName.PatientPhoneUsePhonenumberTable,checkPatientPhoneUsePhonenumberTable.Checked);
 			//Changed|=Prefs.UpdateBool(PrefName.PatientSelectFilterRestrictedClinics,checkPatientSelectFilterRestrictedClinics.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.EnterpriseExactMatchPhoneNumDigits,PIn.Int(textEnterpriseExactMatchPhoneNumDigits.Text));
-			Changed|=Prefs.UpdateBool(PrefName.EnterpriseExactMatchPhone,checkEnterpriseExactMatchPhone.Checked);
+			Changed|=EditedPrefs.UpdateInt(PrefName.EnterpriseExactMatchPhoneNumDigits,PIn.Int(textEnterpriseExactMatchPhoneNumDigits.Text,false),label2.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseExactMatchPhone,checkEnterpriseExactMatchPhone.Checked,checkEnterpriseExactMatchPhone.Text);
 			//Changed|=Prefs.UpdateBool(PrefName.EnterpriseAllowRefreshWhileTyping,checkEnterpriseAllowRefreshWhileTyping.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.EnableEmailAddressAutoComplete,checkEnableEmailAddressAutoComplete.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.EnterpriseCommlogOmitDefaults,checkEnterpriseCommlogOmitDefaults.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.DatabaseGlobalVariablesDontSet,checkDatabaseGlobalVariablesDontSet.Checked);
-			return true;
+			Changed|=EditedPrefs.UpdateBool(PrefName.EnableEmailAddressAutoComplete,checkEnableEmailAddressAutoComplete.Checked,checkEnableEmailAddressAutoComplete.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseCommlogOmitDefaults,checkEnterpriseCommlogOmitDefaults.Checked,checkEnterpriseCommlogOmitDefaults.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.DatabaseGlobalVariablesDontSet,checkDatabaseGlobalVariablesDontSet.Checked,checkDatabaseGlobalVariablesDontSet.Text);
 		}
 
 		public void FillSynced(){

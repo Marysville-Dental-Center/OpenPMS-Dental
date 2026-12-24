@@ -11,13 +11,15 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlExperimentalPrefs:UserControl {
+	public partial class UserControlExperimentalPrefs:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -39,8 +41,13 @@ namespace OpenPmsDental {
 		}
 
 		public bool SaveExperimentalPrefs() {
-			Changed|=Prefs.UpdateYN(PrefName.AgingProcLifo,checkAgingProcLifo.CheckState);
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateYN(PrefName.AgingProcLifo,checkAgingProcLifo.CheckState,checkAgingProcLifo.Text);
 		}
 		#endregion Methods - Public
 	}

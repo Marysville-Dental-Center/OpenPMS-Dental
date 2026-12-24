@@ -13,13 +13,15 @@ using DataConnectionBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlEnterpriseReports:UserControl {
+	public partial class UserControlEnterpriseReports:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -126,6 +128,9 @@ namespace OpenPmsDental {
 
 		#region Methods - Public
 		public void FillEnterpriseReports() {
+			//Before the check box: SetReportServerUIEnabled reads the two.
+			radioReportServerMiddleTier.Checked=PrefC.GetString(PrefName.ReportingServerURI)!="";
+			radioReportServerDirect.Checked=!radioReportServerMiddleTier.Checked;
 			checkReportingServerCompNameOrURI.Checked=(PrefC.GetString(PrefName.ReportingServerCompName)!="" || PrefC.GetString(PrefName.ReportingServerURI)!="");
 			//textReportingServerCompName.Text=PrefC.GetString(PrefName.ReportingServerCompName);
 			comboReportingServerDbName.Text=PrefC.GetString(PrefName.ReportingServerDbName);
@@ -139,61 +144,48 @@ namespace OpenPmsDental {
 		}
 
 		public bool SaveEnterpriseReports() {
-			string oldReportingServerCompName=PrefC.GetStringSilent(PrefName.ReportingServerCompName);
-			string oldReportingServerDbName=PrefC.GetStringSilent(PrefName.ReportingServerDbName);
-			string oldReportingServerMySqlUser=PrefC.GetStringSilent(PrefName.ReportingServerMySqlUser);
-			string oldReportingServerURI=PrefC.GetStringSilent(PrefName.ReportingServerURI);
+			WritePrefs();
+			return true;
+		}
+
+		///<summary>The server is one setting. Called when the window has been filled, to remember it, and by Save (PrefEdits). FormPreferences keeps the server's
+		///name and address for the pages that ask whether there is one, but only this page saves them.</summary>
+		public void WritePrefs() {
+			ReportingServerPrefs reportingServerPrefs=GetServerPrefs();
+			Changed|=EditedPrefs.Save(ReportingServerPrefs.KEY,reportingServerPrefs.ToText(),() => ReportingServerPrefs.GetStored().ToText(),
+				() => SaveServerPrefs(reportingServerPrefs),checkReportingServerCompNameOrURI.Text);
+		}
+
+		///<summary>What the page shows. The certificate is set in Report Setup: it stays with a direct connection, and goes with the server otherwise.</summary>
+		private ReportingServerPrefs GetServerPrefs() {
+			ReportingServerPrefs reportingServerPrefs=new ReportingServerPrefs();
 			if(!checkReportingServerCompNameOrURI.Checked) {
-				Changed|=Prefs.UpdateString(PrefName.ReportingServerCompName,"");
-				Changed|=Prefs.UpdateString(PrefName.ReportingServerDbName,"");
-				Changed|=Prefs.UpdateString(PrefName.ReportingServerMySqlUser,"");
-				Changed|=Prefs.UpdateString(PrefName.ReportingServerMySqlPassHash,"");
-				Changed|=Prefs.UpdateString(PrefName.ReportingServerURI,"");
+				return reportingServerPrefs;//off: all of it is blank
 			}
-			else {
-				if(radioReportServerDirect.Checked) {
-					string reportingServerMySqlPassHash;
-					Secrets.Encrypt(textMysqlPass.Text,out reportingServerMySqlPassHash);
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerCompName,textReportingServerCompName.Text);
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerDbName,comboReportingServerDbName.Text);
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerMySqlUser,textReportingServerMySqlUser.Text);
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerMySqlPassHash,reportingServerMySqlPassHash);
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerURI,"");
-				}
-				else {
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerCompName,"");
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerDbName,"");
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerMySqlUser,"");
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerMySqlPassHash,"");
-					Changed|=Prefs.UpdateString(PrefName.ReportingServerURI,textReportingServerURI.Text);
-				}
+			if(!radioReportServerDirect.Checked) {
+				reportingServerPrefs.URI=textReportingServerURI.Text;
+				return reportingServerPrefs;
 			}
-			if(Changed) {
-				string logEntry="";
-				DataValid.SetInvalid(InvalidType.ConnectionStoreClear);
-				if(radioReportServerDirect.Checked) {
-					if(oldReportingServerCompName!=PrefC.GetStringSilent(PrefName.ReportingServerCompName)) {
-						logEntry+="Server Name changed from "+oldReportingServerCompName
-							+" to "+PrefC.GetStringSilent(PrefName.ReportingServerCompName)+"\n";
-					}
-					if(oldReportingServerDbName!=PrefC.GetStringSilent(PrefName.ReportingServerDbName)) {
-						logEntry+="Database changed from "+oldReportingServerDbName
-						+" to "+PrefC.GetStringSilent(PrefName.ReportingServerDbName)+"\n";
-					}
-					if(oldReportingServerMySqlUser!=PrefC.GetStringSilent(PrefName.ReportingServerMySqlUser)) {
-						logEntry+="MySQL User changed from "+oldReportingServerMySqlUser
-							+" to "+PrefC.GetStringSilent(PrefName.ReportingServerMySqlUser)+"\n";
-					}
-				}
-				else {
-					if(oldReportingServerURI!=PrefC.GetStringSilent(PrefName.ReportingServerURI)) {
-						logEntry+="URI changed from "+oldReportingServerURI
-							+" to "+PrefC.GetStringSilent(PrefName.ReportingServerURI);
-					}
-				}
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logEntry);
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Report settings have been changed.");
+			reportingServerPrefs.CompName=textReportingServerCompName.Text;
+			reportingServerPrefs.DbName=comboReportingServerDbName.Text;
+			reportingServerPrefs.MySqlUser=textReportingServerMySqlUser.Text;
+			Secrets.Encrypt(textMysqlPass.Text,out string mySqlPassHash);
+			reportingServerPrefs.MySqlPassHash=mySqlPassHash??"";
+			reportingServerPrefs.SslCa=PrefC.GetStringSilent(PrefName.ReportingServerSslCa);
+			return reportingServerPrefs;
+		}
+
+		private static bool SaveServerPrefs(ReportingServerPrefs reportingServerPrefs) {
+			ReportingServerPrefs reportingServerPrefsOld=ReportingServerPrefs.GetStored();
+			if(!reportingServerPrefs.Save()) {
+				return false;
 			}
+			DataValid.SetInvalid(InvalidType.ConnectionStoreClear);
+			string logText=ReportingServerPrefs.GetLogText(reportingServerPrefsOld,reportingServerPrefs);
+			if(logText!="") {
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logText);
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Report settings have been changed.");
 			return true;
 		}
 

@@ -13,14 +13,19 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlTreatPlanGeneral:UserControl {
+	public partial class UserControlTreatPlanGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		private List<Def> _listDefsNegAdjTypes;
+		private string _discountPercentShown;
+		///<summary>The default note as it was stored when the page was filled: unsaved plans have it word for word.</summary>
+		private string _treatNoteStored;
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -54,10 +59,12 @@ namespace OpenPmsDental {
 		#region Methods - Public
 		public void FillTreatPlanGeneral() {
 			textDiscountPercentage.Text=PrefC.GetDouble(PrefName.TreatPlanDiscountPercent).ToStringNetFx();
+			_discountPercentShown=textDiscountPercentage.Text;
 			_listDefsNegAdjTypes=Defs.GetNegativeAdjTypes();
 			comboProcDiscountType.Items.AddDefs(_listDefsNegAdjTypes);
 			comboProcDiscountType.SetSelectedDefNum(PrefC.GetLong(PrefName.TreatPlanDiscountAdjustmentType));
-			textTreatNote.Text=PrefC.GetString(PrefName.TreatmentPlanNote);
+			_treatNoteStored=PrefC.GetString(PrefName.TreatmentPlanNote);
+			textTreatNote.Text=_treatNoteStored;
 			checkTreatPlanShowCompleted.Checked=PrefC.GetBool(PrefName.TreatPlanShowCompleted);
 			if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)) {
 				checkTreatPlanShowCompleted.Visible=false;
@@ -75,21 +82,24 @@ namespace OpenPmsDental {
 		}
 
 		public bool SaveTreatPlanGeneral() {
-			float percent=0;
-			if(!float.TryParse(textDiscountPercentage.Text,out percent)) {
+			if(!PercentText.TryParse(textDiscountPercentage.Text,out double percent)) {
 				MsgBox.Show(this,"Procedure discount percent is invalid. Please enter a valid number to continue.");
 				return false;
 			}
-			if(PrefC.GetString(PrefName.TreatmentPlanNote)!=textTreatNote.Text) {
+			if(!PercentText.IsInRange(percent) && textDiscountPercentage.Text!=_discountPercentShown) {//a stored one out of range does not stop the other settings
+				MsgBox.Show(this,"Procedure discount percent must be from 0 to 100.");
+				return false;
+			}
+			if(EditedPrefs.GetShown(PrefName.TreatmentPlanNote)!=textTreatNote.Text) {//the user changed the note
 				List<long> listTreatPlanNums=null;
 				int countTreatPlans=0;
 				if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API counts them, and replaces the notes below
-					if(!TreatPlansL.TrySave(this,() => countTreatPlans=TreatPlanSaves.CountNotes(PrefC.GetString(PrefName.TreatmentPlanNote)))) {
+					if(!TreatPlansL.TrySave(this,() => countTreatPlans=TreatPlanSaves.CountNotes(_treatNoteStored))) {
 						return false;
 					}
 				}
 				else {
-					listTreatPlanNums=TreatPlans.GetNumsByNote(PrefC.GetString(PrefName.TreatmentPlanNote));//Find active/inactive TP's that match exactly.
+					listTreatPlanNums=TreatPlans.GetNumsByNote(_treatNoteStored);//Find active/inactive TP's that match exactly.
 					countTreatPlans=listTreatPlanNums.Count;
 				}
 				if(countTreatPlans>0) {
@@ -101,7 +111,7 @@ namespace OpenPmsDental {
 						case DialogResult.Yes:
 						case DialogResult.OK:
 							if(TreatPlanCalls.IsOn()) {
-								if(!TreatPlansL.TrySave(this,() => TreatPlanSaves.ReplaceNotes(PrefC.GetString(PrefName.TreatmentPlanNote),textTreatNote.Text))) {
+								if(!TreatPlansL.TrySave(this,() => TreatPlanSaves.ReplaceNotes(_treatNoteStored,textTreatNote.Text))) {
 									return false;
 								}
 								break;
@@ -114,17 +124,23 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			if(comboProcDiscountType.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateLong(PrefName.TreatPlanDiscountAdjustmentType,comboProcDiscountType.GetSelectedDefNum());
-			}
-			Changed|=Prefs.UpdateString(PrefName.TreatmentPlanNote,textTreatNote.Text);
-			Changed|=Prefs.UpdateBool(PrefName.TreatPlanShowCompleted,checkTreatPlanShowCompleted.Checked);
-			Changed|=Prefs.UpdateDouble(PrefName.TreatPlanDiscountPercent,percent);
-			Changed|=Prefs.UpdateBool(PrefName.TreatPlanItemized,checkTreatPlanItemized.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.TreatPlanSaveSignedToPdf,checkTPSaveSigned.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.TreatPlanSortByTooth,radioTreatPlanSortTooth.Checked || PrefC.RandomKeys);
-			Changed|=Prefs.UpdateBool(PrefName.TreatPlanPromptSave, checkPromptSaveTP.Checked);
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			PercentText.TryParse(textDiscountPercentage.Text,out double percent);//Save has checked it
+			if(comboProcDiscountType.SelectedIndex!=-1) {
+				Changed|=EditedPrefs.UpdateLong(PrefName.TreatPlanDiscountAdjustmentType,comboProcDiscountType.GetSelectedDefNum(),label19.Text);
+			}
+			Changed|=EditedPrefs.UpdateString(PrefName.TreatmentPlanNote,textTreatNote.Text,label1.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.TreatPlanShowCompleted,checkTreatPlanShowCompleted.Checked,checkTreatPlanShowCompleted.Text);
+			Changed|=EditedPrefs.UpdateDouble(PrefName.TreatPlanDiscountPercent,percent,labelDiscountPercentage.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.TreatPlanItemized,checkTreatPlanItemized.Checked,checkTreatPlanItemized.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.TreatPlanSaveSignedToPdf,checkTPSaveSigned.Checked,checkTPSaveSigned.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.TreatPlanSortByTooth,radioTreatPlanSortTooth.Checked || PrefC.RandomKeys,groupTreatPlanSort.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.TreatPlanPromptSave,checkPromptSaveTP.Checked,checkPromptSaveTP.Text);
 		}
 		#endregion Methods - Public
 	}

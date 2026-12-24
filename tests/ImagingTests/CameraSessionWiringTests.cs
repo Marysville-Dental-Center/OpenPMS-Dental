@@ -66,7 +66,7 @@ namespace ImagingTests {
 			Assert.IsFalse(click.Contains("_mountDefNumCameraLast==0"),"The last session's rule lives in CameraButtonDecision.");
 			string page=Read("OpenPmsDental","User Controls","Preferences","UserControlImagingGeneral.cs");
 			StringAssert.Contains(MethodBody(page,"public void FillImagingGeneral("),"FillCameraButton();");
-			StringAssert.Contains(MethodBody(page,"public bool SaveImagingGeneral("),"CameraButtonSetting.Save(_cameraButtonChoiceOld,cameraButtonChoice,");
+			StringAssert.Contains(MethodBody(page,"public void WritePrefs("),"CameraButtonSetting.Save(CameraButtonSetting.Get(),cameraButtonChoice,");
 			StringAssert.Contains(MethodBody(page,"private void FillCameraButton("),"new OdPhotoStore().GetPhotoMountDefs()");
 		}
 

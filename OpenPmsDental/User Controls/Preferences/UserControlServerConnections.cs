@@ -18,7 +18,7 @@ using DataConnectionBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlServerConnections:UserControl {
+	public partial class UserControlServerConnections:UserControl,IPrefsPage {
 
 		#region Fields - Private
 
@@ -26,8 +26,14 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public bool DoClearConnectionDictionary;
 		#endregion Fields - Public
+
+		///<summary>The read-only server's settings. They are saved together.</summary>
+		private static readonly PrefName[] _arrayReadOnlyServerPrefs=new[] { PrefName.ReadOnlyServerCompName,PrefName.ReadOnlyServerDbName,
+			PrefName.ReadOnlyServerMySqlUser,PrefName.ReadOnlyServerMySqlPassHash,PrefName.ReadOnlyServerURI,PrefName.ReadOnlyServerSslCa };
 
 		#region Constructors
 		public UserControlServerConnections() {
@@ -216,55 +222,57 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Replication delays must be whole numbers from 0 to 60000 milliseconds.");
 				return false;
 			}
-			if(!checkUseReadOnlyServer.Checked) {
-				Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerCompName,"");
-				Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerDbName,"");
-				Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerMySqlUser,"");
-				Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerMySqlPassHash,"");
-				Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerURI,"");
-				Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerSslCa,"");
-			}
-			else {
-				if(radioReadOnlyServerDirect.Checked) {
-					string encryptedPass;
-					Secrets.Encrypt(textMysqlPass.Text,out encryptedPass);
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerCompName,comboServerName.Text);
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerDbName,comboDatabase.Text);
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerMySqlUser,textMysqlUser.Text);
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerMySqlPassHash,encryptedPass);
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerURI,"");
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerSslCa,textSslCaPem.Text);
-				}
-				else {
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerCompName,"");
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerDbName,"");
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerMySqlUser,"");
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerMySqlPassHash,"");
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerSslCa,"");
-					Changed |=Prefs.UpdateString(PrefName.ReadOnlyServerURI,textMiddleTierURI.Text);
-				}
-			}
-			if(Changed) {
-				DoClearConnectionDictionary=true;
-			}
-			SaveReplicationDelays();//After the check above: the delays do not change any connection.
+			WritePrefs();
 			return true;
 		}
 
-		///<summary>B-SERVER (v25_2-server-replication-delay): stores the read and write delays and writes an Audit Trail entry when they change.</summary>
-		private void SaveReplicationDelays() {
-			int readDelayMsOld=ReplicationDelay.GetReadDelayMs();
+		///<summary>Each setting with the value its box shows, the read-only server as one. Called when the window has been filled, to remember them, and by Save
+		///(PrefEdits).</summary>
+		public void WritePrefs() {
+			string[] arrayValues=GetReadOnlyServerValues();
+			Changed|=EditedPrefs.Save("ReadOnlyServer",string.Join("\n",arrayValues),
+				() => string.Join("\n",_arrayReadOnlyServerPrefs.Select(x => PrefC.GetString(x))),() => SaveReadOnlyServer(arrayValues),checkUseReadOnlyServer.Text);
 			int readDelayMs=textReplicationReadDelayMs.Value;
 			int signalLookbackMs=textReplicationSignalLookbackMs.Value;
-			if(!ReplicationDelay.SaveSettings(readDelayMs,signalLookbackMs)) {
-				return;
+			EditedPrefs.Save(ReplicationDelay.PREF_READ_DELAY_MS,readDelayMs+","+signalLookbackMs,
+				() => ReplicationDelay.GetReadDelayMs()+","+ReplicationDelay.GetSignalLookbackMs(),() => SaveReplicationDelays(readDelayMs,signalLookbackMs),
+				labelReplicationReadDelay.Text+", "+labelReplicationSignalLookback.Text);
+		}
+
+		///<summary>What the page shows of the read-only server, in the order of _arrayReadOnlyServerPrefs. All blank when it is off.</summary>
+		private string[] GetReadOnlyServerValues() {
+			if(!checkUseReadOnlyServer.Checked) {
+				return new[] { "","","","","","" };
 			}
-			//The write delay for signals is the program's own setting: ForkSettings.Save logged it (FORKSET-2). The read delay is Open Dental's.
+			if(!radioReadOnlyServerDirect.Checked) {
+				return new[] { "","","","",textMiddleTierURI.Text,"" };
+			}
+			Secrets.Encrypt(textMysqlPass.Text,out string encryptedPass);
+			return new[] { comboServerName.Text,comboDatabase.Text,textMysqlUser.Text,encryptedPass??"","",textSslCaPem.Text };
+		}
+
+		private bool SaveReadOnlyServer(string[] arrayValues) {
+			bool isChanged=false;
+			for(int i=0;i<_arrayReadOnlyServerPrefs.Length;i++) {
+				isChanged|=Prefs.UpdateString(_arrayReadOnlyServerPrefs[i],arrayValues[i]);
+			}
+			if(isChanged) {
+				DoClearConnectionDictionary=true;//The delays below do not change any connection.
+			}
+			return isChanged;
+		}
+
+		///<summary>B-SERVER (v25_2-server-replication-delay): stores the read and write delays and writes an Audit Trail entry when they change.</summary>
+		private bool SaveReplicationDelays(int readDelayMs,int signalLookbackMs) {
+			int readDelayMsOld=ReplicationDelay.GetReadDelayMs();
+			if(!ReplicationDelay.SaveSettings(readDelayMs,signalLookbackMs)) {
+				return false;
+			}
 			if(readDelayMsOld!=readDelayMs) {
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Replication read delay after write changed from "+readDelayMsOld+" to "+readDelayMs+" ms");
 			}
-			//Changed makes Preferences signal InvalidType.Prefs on close, so other workstations reload the values.
 			Changed=true;
+			return true;
 		}
 		#endregion Methods - Public
 

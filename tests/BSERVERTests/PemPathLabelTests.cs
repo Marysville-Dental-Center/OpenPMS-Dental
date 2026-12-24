@@ -49,7 +49,7 @@ namespace BSERVERTests {
 			StringAssert.Contains(ReadRepoFile(new[] { "OpenPmsDental","Forms","FormReportSetup.cs" }),
 				"Prefs.UpdateString(PrefName.ReportingServerSslCa,textSslCaPem.Text);");
 			StringAssert.Contains(ReadRepoFile(new[] { "OpenPmsDental","User Controls","Preferences","UserControlServerConnections.cs" }),
-				"Prefs.UpdateString(PrefName.ReadOnlyServerSslCa,textSslCaPem.Text);");
+				"return new[] { comboServerName.Text,comboDatabase.Text,textMysqlUser.Text,encryptedPass??\"\",\"\",textSslCaPem.Text };");//ReadOnlyServerSslCa is the last of the six
 		}
 	}
 }

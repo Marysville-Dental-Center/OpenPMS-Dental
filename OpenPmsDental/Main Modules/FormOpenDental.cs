@@ -4608,23 +4608,7 @@ namespace OpenPmsDental{
 
 		//Setup
 		private void menuItemPreferences_Click(object sender,EventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.Setup)) {
-				return;
-			}	
-			using FormPreferences formPreferences=new FormPreferences();
-			if(formPreferences.ShowDialog()==DialogResult.OK) {
-				if(PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)==0){
-					timerSignals.Enabled=false;
-					_onlyProcessHighPrioritySignals=true;
-				}
-				else{
-					timerSignals.Interval=PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)*1000;
-					timerSignals.Enabled=true;
-				}
-			}
-			FillPatientButton(Patients.GetPat(PatNumCur));
-			RefreshCurrentModule(true);
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Preferences");
+			LaunchPrerencesWithMenuItem(0);
 		}
 
 		private void menuItemApptFieldDefs_Click(object sender,EventArgs e) {
@@ -5017,24 +5001,27 @@ namespace OpenPmsDental{
 			using FormPreferences formPreferences=new FormPreferences();
 			formPreferences.SelectedNode=selectedTreeNode;
 			formPreferences.SelectedNodeChild=selectedTreeNodeChild;//PAYER-FREQ: a page under the node (Treat Plan's Frequency Limitations)
-			if(formPreferences.ShowDialog()!=DialogResult.OK) {
-				return;
+			bool isManualRefreshOld=PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists);//before the window changes it
+			bool isSaved=formPreferences.ShowDialog()==DialogResult.OK;
+			if(isSaved) {
+				if(userControlTasks1.Visible && PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists)!=isManualRefreshOld) {
+					userControlTasks1.InitializeOnStartup();
+				}
+				if(PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)==0){
+					timerSignals.Enabled=false;
+					_onlyProcessHighPrioritySignals=true;
+				}
+				else{
+					timerSignals.Interval=PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)*1000;
+					timerSignals.Enabled=true;
+				}
 			}
-			bool isManualRefreshEnabledPreviously=PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists);
-			if(userControlTasks1.Visible && PrefC.GetBool(PrefName.EnterpriseManualRefreshMainTaskLists) != isManualRefreshEnabledPreviously) {
-				userControlTasks1.InitializeOnStartup();
-			}
-			if(PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)==0){
-				timerSignals.Enabled=false;
-				_onlyProcessHighPrioritySignals=true;
-			}
-			else{
-				timerSignals.Interval=PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)*1000;
-				timerSignals.Enabled=true;
-			}
+			//Also after Cancel: some boxes change things at the click, and a save that a page refused has written the pages before it.
 			FillPatientButton(Patients.GetPat(PatNumCur));
 			RefreshCurrentModule(true);
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Preferences");
+			if(isSaved) {
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Preferences");
+			}
 		}
 
 		private void menuItemOperatories_Click(object sender, System.EventArgs e) {

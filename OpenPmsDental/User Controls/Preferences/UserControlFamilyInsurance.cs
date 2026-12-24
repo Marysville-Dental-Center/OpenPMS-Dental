@@ -14,13 +14,15 @@ using System.Diagnostics;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
-	public partial class UserControlFamilyInsurance:UserControl {
+	public partial class UserControlFamilyInsurance:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -145,26 +147,31 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"'Per Visit' Procedure Codes must be different.");
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.InsurancePlansShared,checkInsurancePlansShared.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsDefaultPPOpercent,checkPPOpercentage.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.CoPay_FeeSchedule_BlankLikeZero,checkCoPayFeeScheduleBlankLikeZero.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.FixedBenefitBlankLikeZero,checkFixedBenefitBlankLikeZero.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsOutOfNetworkBlankLikeZero,checkOutOfNetworkBlankLikeZero.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsDefaultShowUCRonClaims,checkInsDefaultShowUCRonClaims.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsDefaultAssignBen,checkInsDefaultAssignmentOfBenefits.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsPPOsecWriteoffs,checkInsPPOsecWriteoffs.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimPrintProcChartedDesc,checkClaimUseOverrideProcDescript.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimTrackingRequiresError,checkClaimTrackingRequireError.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsPlanExclusionsMarkDoNotBillIns,checkInsPlanExclusionsMarkDoNotBill.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsPlanUseUcrFeeForExclusions,checkInsPlanExclusionsUseUCR.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PatInitBillingTypeFromPriInsPlan,checkPatInitBillingTypeFromPriInsPlan.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsPlansZeroWriteOffsOnAnnualMax,checkEnableZeroWriteoffOnAnnualMax.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.InsPlansZeroWriteOffsOnFreqOrAging,checkEnableZeroWriteoffOnLimitations.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.InsDefaultCobRule,comboCobRule.SelectedIndex);
-			Changed|=Prefs.UpdateInt(PrefName.ClaimCobInsPaidBehavior,(int)comboCobSendPaidByInsAt.GetSelected<EclaimCobInsPaidBehavior>());
-			Changed|=Prefs.UpdateString(PrefName.PerVisitPatAmountProcCode,textPerVisitPatAmountProcCode.Text);
-			Changed|=Prefs.UpdateString(PrefName.PerVisitInsAmountProcCode,textPerVisitInsAmountProcCode.Text);
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsurancePlansShared,checkInsurancePlansShared.Checked,checkInsurancePlansShared.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsDefaultPPOpercent,checkPPOpercentage.Checked,checkPPOpercentage.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.CoPay_FeeSchedule_BlankLikeZero,checkCoPayFeeScheduleBlankLikeZero.Checked,checkCoPayFeeScheduleBlankLikeZero.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.FixedBenefitBlankLikeZero,checkFixedBenefitBlankLikeZero.Checked,checkFixedBenefitBlankLikeZero.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsOutOfNetworkBlankLikeZero,checkOutOfNetworkBlankLikeZero.Checked,checkOutOfNetworkBlankLikeZero.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsDefaultShowUCRonClaims,checkInsDefaultShowUCRonClaims.Checked,checkInsDefaultShowUCRonClaims.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsDefaultAssignBen,checkInsDefaultAssignmentOfBenefits.Checked,checkInsDefaultAssignmentOfBenefits.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsPPOsecWriteoffs,checkInsPPOsecWriteoffs.Checked,checkInsPPOsecWriteoffs.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimPrintProcChartedDesc,checkClaimUseOverrideProcDescript.Checked,checkClaimUseOverrideProcDescript.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimTrackingRequiresError,checkClaimTrackingRequireError.Checked,checkClaimTrackingRequireError.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsPlanExclusionsMarkDoNotBillIns,checkInsPlanExclusionsMarkDoNotBill.Checked,checkInsPlanExclusionsMarkDoNotBill.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsPlanUseUcrFeeForExclusions,checkInsPlanExclusionsUseUCR.Checked,checkInsPlanExclusionsUseUCR.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PatInitBillingTypeFromPriInsPlan,checkPatInitBillingTypeFromPriInsPlan.Checked,checkPatInitBillingTypeFromPriInsPlan.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsPlansZeroWriteOffsOnAnnualMax,checkEnableZeroWriteoffOnAnnualMax.Checked,checkEnableZeroWriteoffOnAnnualMax.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.InsPlansZeroWriteOffsOnFreqOrAging,checkEnableZeroWriteoffOnLimitations.Checked,checkEnableZeroWriteoffOnLimitations.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.InsDefaultCobRule,comboCobRule.SelectedIndex,labelCobRule.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ClaimCobInsPaidBehavior,(int)comboCobSendPaidByInsAt.GetSelected<EclaimCobInsPaidBehavior>(),labelCobSendPaidByOtherInsAt.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.PerVisitPatAmountProcCode,textPerVisitPatAmountProcCode.Text,labelPerVisitPatCopay.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.PerVisitInsAmountProcCode,textPerVisitInsAmountProcCode.Text,labelPerVisitInsAmount.Text);
 		}
 		#endregion Methods - Public
 	}

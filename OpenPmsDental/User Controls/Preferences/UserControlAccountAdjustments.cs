@@ -12,15 +12,18 @@ using OpenPmsDentalBusiness;
 
 
 namespace OpenPmsDental {
-	public partial class UserControlAccountAdjustments:UserControl {
+	public partial class UserControlAccountAdjustments:UserControl,IPrefsPage {
 		
 		#region Fields - Private
 		private List<Def> _listDefsPosAdjTypes;
 		private List<Def> _listDefsNegAdjTypes;
+		private string _taxPercentShown;
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -85,6 +88,7 @@ namespace OpenPmsDental {
 			comboRefundAdjustmentType.Visible=false;
 			labelRefundAdjustmentType.Visible=false;
 			textTaxPercent.Text=PrefC.GetDouble(PrefName.SalesTaxPercentage).ToStringNetFx();
+			_taxPercentShown=textTaxPercent.Text;
 			string[] arrayDefNums=PrefC.GetString(PrefName.BadDebtAdjustmentTypes).Split(new char[] { ',' }); //comma-delimited list.
 			List<long> listBadAdjDefNums=new List<long>();
 			foreach(string strDefNum in arrayDefNums) {
@@ -104,44 +108,50 @@ namespace OpenPmsDental {
 		}
 
 		public bool SaveAccountAdjustments() {
-			double taxPercent=0;
-			if(!double.TryParse(textTaxPercent.Text,out taxPercent)) {
+			if(!PercentText.TryParse(textTaxPercent.Text,out double taxPercent)) {
 				MsgBox.Show(this,"Sales Tax percent is invalid.  Please enter a valid number to continue.");
 				return false;
 			}
-			if(taxPercent<0) {
-				MsgBox.Show(this,"Sales Tax percent cannot be a negative number.");
+			if(!PercentText.IsInRange(taxPercent) && textTaxPercent.Text!=_taxPercentShown) {//a stored one out of range does not stop the other settings
+				MsgBox.Show(this,"Sales Tax percent must be from 0 to 100.");
 				return false;
 			}
 			if(!SalesTaxProcs.IsValidSetting(textSalesTaxProcCode.Text)) {
 				MsgBox.Show(this,"Please enter a valid 'Sales Tax procedure code', or leave it blank.");
 				return false;
 			}
+			WritePrefs();
+			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			PercentText.TryParse(textTaxPercent.Text,out double taxPercent);//Save has checked it
 			string strListBadDebtAdjTypes=string.Join(",",listboxBadDebtAdjs.Items.GetAll<Def>().Select(x => x.DefNum));
-			Changed|=Prefs.UpdateDouble(PrefName.SalesTaxPercentage,taxPercent,false);//Do not round this double for Hawaii
-			Changed|=Prefs.UpdateString(PrefName.BadDebtAdjustmentTypes,strListBadDebtAdjTypes);
-			Changed|=Prefs.UpdateLong(PrefName.SalesTaxDefaultProvider,comboSalesTaxDefaultProvider.GetSelectedProvNum());
-			Changed|=Prefs.UpdateBool(PrefName.SalesTaxDoAutomate,checkAutomateSalesTax.Checked);
-			Changed|=SalesTaxProcs.SaveProcCodeSetting(textSalesTaxProcCode.Text);
+			Changed|=EditedPrefs.UpdateDouble(PrefName.SalesTaxPercentage,taxPercent,labelSalesTaxPercentage.Text,doRounding:false);//Do not round this double for Hawaii
+			Changed|=EditedPrefs.UpdateString(PrefName.BadDebtAdjustmentTypes,strListBadDebtAdjTypes,labelCurrentBadDebtAdjTypes.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.SalesTaxDefaultProvider,comboSalesTaxDefaultProvider.GetSelectedProvNum(),labelSalesTaxDefaultProvider.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.SalesTaxDoAutomate,checkAutomateSalesTax.Checked,checkAutomateSalesTax.Text);
+			Changed|=EditedPrefs.Save(SalesTaxProcs.PREF_PROC_CODE,textSalesTaxProcCode.Text.Trim(),() => SalesTaxProcs.GetProcCodeSetting(),
+				() => SalesTaxProcs.SaveProcCodeSetting(textSalesTaxProcCode.Text),labelSalesTaxProcCode.Text);
 			if(comboFinanceChargeAdjType.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateLong(PrefName.FinanceChargeAdjustmentType,comboFinanceChargeAdjType.GetSelectedDefNum());
+				Changed|=EditedPrefs.UpdateLong(PrefName.FinanceChargeAdjustmentType,comboFinanceChargeAdjType.GetSelectedDefNum(),labelFinanceChargeAdjustmentType.Text);
 			}
 			if(comboBillingChargeAdjType.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateLong(PrefName.BillingChargeAdjustmentType,comboBillingChargeAdjType.GetSelectedDefNum());
+				Changed|=EditedPrefs.UpdateLong(PrefName.BillingChargeAdjustmentType,comboBillingChargeAdjType.GetSelectedDefNum(),labelBillingChargeAdjustmentType.Text);
 			}
 			if(comboLateChargeAdjType.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateLong(PrefName.LateChargeAdjustmentType,comboLateChargeAdjType.GetSelectedDefNum());
+				Changed|=EditedPrefs.UpdateLong(PrefName.LateChargeAdjustmentType,comboLateChargeAdjType.GetSelectedDefNum(),labelLateChargeAdjType.Text);
 			}
 			if(comboSalesTaxAdjType.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateLong(PrefName.SalesTaxAdjustmentType,comboSalesTaxAdjType.GetSelectedDefNum());
+				Changed|=EditedPrefs.UpdateLong(PrefName.SalesTaxAdjustmentType,comboSalesTaxAdjType.GetSelectedDefNum(),labelSalesTaxAdjType.Text);
 			}
 			if(comboPayPlanAdj.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateLong(PrefName.PayPlanAdjType,comboPayPlanAdj.GetSelectedDefNum());
+				Changed|=EditedPrefs.UpdateLong(PrefName.PayPlanAdjType,comboPayPlanAdj.GetSelectedDefNum(),labelPaymentPlanAdjType.Text);
 			}
 			if(comboNegativeAdjustments.SelectedIndex!=-1) {
-				Changed|=Prefs.UpdateInt(PrefName.AdjustmentBlockNegativeExceedingPatPortion,(int)comboNegativeAdjustments.GetSelected<EnumAdjustmentBlockOrWarn>());
+				Changed|=EditedPrefs.UpdateInt(PrefName.AdjustmentBlockNegativeExceedingPatPortion,(int)comboNegativeAdjustments.GetSelected<EnumAdjustmentBlockOrWarn>(),labelNegativeAdjustments.Text);
 			}
-			return true;
 		}
 		#endregion Methods - Public
 	}

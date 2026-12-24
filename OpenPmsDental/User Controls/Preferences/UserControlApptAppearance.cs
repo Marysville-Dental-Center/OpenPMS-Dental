@@ -11,7 +11,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlApptAppearance:UserControl {
+	public partial class UserControlApptAppearance:UserControl,IPrefsPage {
 		
 		#region Fields - Private
 		private ColorDialog _colorDialog=new ColorDialog();
@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Private
 
@@ -35,7 +37,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers
 		private void butApptLineColor_Click(object sender,EventArgs e) {
-			_colorDialog.Color=butColor.BackColor;//Pre-select current pref color
+			_colorDialog.Color=butApptLineColor.BackColor;//Pre-select current pref color
 			if(_colorDialog.ShowDialog()==DialogResult.OK) {
 				butApptLineColor.BackColor=_colorDialog.Color;
 			}
@@ -63,11 +65,10 @@ namespace OpenPmsDental {
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
-		private List<string> UpdateDefNumsList(PrefName pref, List<string> listAppend) {
-			listAppend.Remove("0");
-			return PrefC.GetString(pref).Split(',')
-				.Where(x => !string.IsNullOrWhiteSpace(x) && x!="0")
-				.Union(listAppend).ToList();
+		///<summary>One of the three statuses that stamp a time. Only a change of it adds the new status to the lists that follow them.</summary>
+		private bool UpdateTrigger(PrefName prefName,UI.ComboBox comboBox,string label) {
+			long defNum=comboBox.SelectedIndex>0 ? comboBox.GetSelectedDefNum() : 0;
+			return EditedPrefs.UpdateLong(prefName,defNum,label,() => ApptStatusTriggers.AddToLists(prefName,defNum));
 		}
 		#endregion Methods - Private
 
@@ -138,7 +139,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			float apptFontSize=0;
-			if(!float.TryParse(textApptFontSize.Text,out apptFontSize)){
+			if(!float.TryParse(textApptFontSize.Text,out apptFontSize) || !float.IsFinite(apptFontSize)){
 				MsgBox.Show(this,"Appt Font Size invalid.");
 				return false;
 			}
@@ -161,79 +162,40 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Waiting room alert time is invalid.");
 				return false;
 			}
-			Changed|=Prefs.UpdateInt(PrefName.AppointmentBubblesNoteLength,noteLength);
-			Changed|=Prefs.UpdateBool(PrefName.AppointmentBubblesDisabled,checkAppointmentBubblesDisabled.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptBubbleDelay,checkApptBubbleDelay.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.SolidBlockouts,checkSolidBlockouts.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptExclamationShowForUnsentIns,checkApptExclamation.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ApptModuleRefreshesEveryMinute,checkApptRefreshEveryMinute.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.WaitingRoomAlertColor,butColor.BackColor.ToArgb());
-			Changed|=Prefs.UpdateInt(PrefName.AppointmentTimeLineColor,butApptLineColor.BackColor.ToArgb());
-			Changed|=Prefs.UpdateBool(PrefName.ApptModuleDefaultToWeek,checkApptModuleDefaultToWeek.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.ApptWeekViewStartDay,comboWeekViewStartDay.SelectedIndex);
-			Changed|=Prefs.UpdateDouble(PrefName.FormClickDelay,comboDelay.GetSelected<double>(),doUseEnUSFormat:true);
-			Changed|=Prefs.UpdateString(PrefName.ApptFontSize,apptFontSize.ToStringNetFx());
-			Changed|=Prefs.UpdateInt(PrefName.ApptProvbarWidth,PIn.Int(textApptProvbarWidth.Text));
-			Changed|=Prefs.UpdateBool(PrefName.WaitingRoomFilterByView,checkWaitingRoomFilterByView.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.WaitingRoomAlertTime,waitingRoomAlertTime);
-			//Changed|=Prefs.UpdateBool(PrefName.ApptSecondaryProviderConsiderOpOnly,checkApptSecondaryProviderConsiderOpOnly.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.ApptSchedEnforceSpecialty,comboApptSchedEnforceSpecialty.SelectedIndex);
-			Changed|=Prefs.UpdateBool(PrefName.ReplaceExistingBlockout,checkReplaceBlockouts.Checked);
-			Changed|=ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,checkProvTimeOnOpBackground.Checked);
-			Changed|=ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_SECONDARY_COLOR_NO_PROV_TIME,checkTimeBarSecondaryColor.Checked);
-			long timeArrivedTrigger=0;
-			if(comboTimeArrived.SelectedIndex>0){
-				timeArrivedTrigger=comboTimeArrived.GetSelectedDefNum();
-			}
-			List<string> listTriggerNewNums=new List<string>();
-			if(Prefs.UpdateLong(PrefName.AppointmentTimeArrivedTrigger,timeArrivedTrigger)){
-				listTriggerNewNums.Add(POut.Long(timeArrivedTrigger));
-				Changed=true;
-			}
-			long timeSeatedTrigger=0;
-			if(comboTimeSeated.SelectedIndex>0){
-				timeSeatedTrigger=comboTimeSeated.GetSelectedDefNum();
-			}
-			if(Prefs.UpdateLong(PrefName.AppointmentTimeSeatedTrigger,timeSeatedTrigger)){
-				listTriggerNewNums.Add(POut.Long(timeSeatedTrigger));
-				Changed=true;
-			}
-			long timeDismissedTrigger=0;
-			if(comboTimeDismissed.SelectedIndex>0){
-				timeDismissedTrigger=comboTimeDismissed.GetSelectedDefNum();
-			}
-			if(Prefs.UpdateLong(PrefName.AppointmentTimeDismissedTrigger,timeDismissedTrigger)){
-				listTriggerNewNums.Add(POut.Long(timeDismissedTrigger));
-				Changed=true;
-			}
-			if(listTriggerNewNums.Count>0) {
-				//Adds the appointment triggers to the list of confirmation statuses excluded from sending eConfirms,eReminders, and eThankYous.
-				List<string> listEConfirm=UpdateDefNumsList(PrefName.ApptConfirmExcludeEConfirm,listTriggerNewNums);
-				List<string> listESend=UpdateDefNumsList(PrefName.ApptConfirmExcludeESend,listTriggerNewNums);
-				List<string> listERemind=UpdateDefNumsList(PrefName.ApptConfirmExcludeERemind,listTriggerNewNums);
-				List<string> listEThanks=UpdateDefNumsList(PrefName.ApptConfirmExcludeEThankYou,listTriggerNewNums);
-				List<string> listExcludeEclipboard=UpdateDefNumsList(PrefName.ApptConfirmExcludeEclipboard,listTriggerNewNums);
-				List<string> listArrivalSMS=UpdateDefNumsList(PrefName.ApptConfirmExcludeArrivalSend,listTriggerNewNums);
-				List<string> listArrivalResponse=UpdateDefNumsList(PrefName.ApptConfirmExcludeArrivalResponse,listTriggerNewNums);
-				List<string> listGeneralMessage=UpdateDefNumsList(PrefName.ApptConfirmExcludeGeneralMessage,listTriggerNewNums);
-				List<string> listNewPatEThanks=UpdateDefNumsList(PrefName.ApptConfirmExcludeNewPatThankYou,listTriggerNewNums);
-				//Update new Value strings in database.  We don't remove the old ones.
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeEConfirm,string.Join(",",listEConfirm));
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeESend,string.Join(",",listESend));
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeERemind,string.Join(",",listERemind));
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeEThankYou,string.Join(",",listEThanks));
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeEclipboard,string.Join(",",listExcludeEclipboard));
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeArrivalSend,string.Join(",",listArrivalSMS));
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeArrivalResponse,string.Join(",",listArrivalResponse));
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeNewPatThankYou,string.Join(",",listNewPatEThanks));
-				//Don't include dismissed trigger.
-				listGeneralMessage=listGeneralMessage.Where(x => x!=timeDismissedTrigger.ToString()).ToList();
-				Prefs.UpdateString(PrefName.ApptConfirmExcludeGeneralMessage,string.Join(",",listGeneralMessage));
-			}
-			List<string> listByod=UpdateDefNumsList(PrefName.ApptConfirmByodEnabled,new List<string> { timeArrivedTrigger.ToString() });
-			//Only needs to be updated with the arrival trigger
-			Prefs.UpdateString(PrefName.ApptConfirmByodEnabled,string.Join(",",listByod));
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			float.TryParse(textApptFontSize.Text,out float apptFontSize);//Save has checked it
+			Changed|=EditedPrefs.UpdateInt(PrefName.AppointmentBubblesNoteLength,PIn.Int(textApptBubNoteLength.Text,false),label21.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AppointmentBubblesDisabled,checkAppointmentBubblesDisabled.Checked,checkAppointmentBubblesDisabled.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptBubbleDelay,checkApptBubbleDelay.Checked,checkApptBubbleDelay.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.SolidBlockouts,checkSolidBlockouts.Checked,checkSolidBlockouts.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptExclamationShowForUnsentIns,checkApptExclamation.Checked,checkApptExclamation.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptModuleRefreshesEveryMinute,checkApptRefreshEveryMinute.Checked,checkApptRefreshEveryMinute.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.WaitingRoomAlertColor,butColor.BackColor.ToArgb(),label23.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.AppointmentTimeLineColor,butApptLineColor.BackColor.ToArgb(),label25.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ApptModuleDefaultToWeek,checkApptModuleDefaultToWeek.Checked,checkApptModuleDefaultToWeek.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ApptWeekViewStartDay,comboWeekViewStartDay.SelectedIndex,label45.Text);
+			Changed|=EditedPrefs.UpdateDouble(PrefName.FormClickDelay,comboDelay.GetSelected<double>(),apptClickDelay.Text,doUseEnUSFormat:true);
+			Changed|=EditedPrefs.UpdateString(PrefName.ApptFontSize,apptFontSize.ToStringNetFx(),label54.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ApptProvbarWidth,PIn.Int(textApptProvbarWidth.Text,false),label58.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.WaitingRoomFilterByView,checkWaitingRoomFilterByView.Checked,checkWaitingRoomFilterByView.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.WaitingRoomAlertTime,PIn.Int(textWaitRoomWarn.Text,false),label22.Text);
+			//Changed|=Prefs.UpdateBool(PrefName.ApptSecondaryProviderConsiderOpOnly,checkApptSecondaryProviderConsiderOpOnly.Checked);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ApptSchedEnforceSpecialty,comboApptSchedEnforceSpecialty.SelectedIndex,labelApptSchedEnforceSpecialty.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ReplaceExistingBlockout,checkReplaceBlockouts.Checked,checkReplaceBlockouts.Text);
+			Changed|=EditedPrefs.Save(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,POut.Bool(checkProvTimeOnOpBackground.Checked),
+				() => POut.Bool(ApptTimeBars.IsProvTimeOnOpBackground()),
+				() => ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,checkProvTimeOnOpBackground.Checked),checkProvTimeOnOpBackground.Text);
+			Changed|=EditedPrefs.Save(ApptTimeBars.PREF_SECONDARY_COLOR_NO_PROV_TIME,POut.Bool(checkTimeBarSecondaryColor.Checked),
+				() => POut.Bool(ApptTimeBars.IsSecondaryColorNoProvTime()),
+				() => ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_SECONDARY_COLOR_NO_PROV_TIME,checkTimeBarSecondaryColor.Checked),checkTimeBarSecondaryColor.Text);
+			Changed|=UpdateTrigger(PrefName.AppointmentTimeDismissedTrigger,comboTimeDismissed,label6.Text);//first: general messages go to this one
+			Changed|=UpdateTrigger(PrefName.AppointmentTimeArrivedTrigger,comboTimeArrived,label3.Text);
+			Changed|=UpdateTrigger(PrefName.AppointmentTimeSeatedTrigger,comboTimeSeated,label5.Text);
 		}
 
 		public void FillSynced() {

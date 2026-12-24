@@ -151,9 +151,9 @@ namespace M2APPTTests {
 			string methodFill=RepoFiles.GetMethod(source,"FillApptGeneral");
 			StringAssert.Contains(methodFill,"checkAppointmentMakeRecallSearchesOpenings.Checked=PrefC.GetBool(PrefName.AppointmentMakeRecallSearchesOpenings)");
 			StringAssert.Contains(methodFill,"comboScheduleProvUnassigned.SetSelectedProvNum(PrefC.GetLong(PrefName.ScheduleProvUnassigned))");
-			string methodSave=RepoFiles.GetMethod(source,"SaveApptGeneral");
-			StringAssert.Contains(methodSave,"Prefs.UpdateBool(PrefName.AppointmentMakeRecallSearchesOpenings,checkAppointmentMakeRecallSearchesOpenings.Checked)");
-			StringAssert.Contains(methodSave,"Prefs.UpdateLong(PrefName.ScheduleProvUnassigned,comboScheduleProvUnassigned.GetSelectedProvNum())");
+			string methodSave=RepoFiles.GetMethod(source,"WritePrefs");
+			StringAssert.Contains(methodSave,"Prefs.UpdateBool(PrefName.AppointmentMakeRecallSearchesOpenings,checkAppointmentMakeRecallSearchesOpenings.Checked,");
+			StringAssert.Contains(methodSave,"Prefs.UpdateLong(PrefName.ScheduleProvUnassigned,comboScheduleProvUnassigned.GetSelectedProvNum(),");
 		}
 
 		[TestMethod]

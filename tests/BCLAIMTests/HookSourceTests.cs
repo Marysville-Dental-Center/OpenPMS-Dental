@@ -182,7 +182,7 @@ namespace BCLAIMTests {
 		public void Preferences_MedicalEobCheckboxUsesTheForkOwnedRow() {
 			string source=Read("OpenPmsDental","User Controls","Preferences","UserControlAccountClaimReceive.cs");
 			StringAssert.Contains(source,"checkClaimMedReceivedPromptForMedicalEob.Checked=ClaimAttaches.IsMedicalEobPromptEnabled();");
-			StringAssert.Contains(source,"Changed|=ClaimAttaches.SetMedicalEobPromptEnabled(checkClaimMedReceivedPromptForMedicalEob.Checked);");
+			StringAssert.Contains(source,"() => ClaimAttaches.SetMedicalEobPromptEnabled(checkClaimMedReceivedPromptForMedicalEob.Checked),");
 			Assert.IsFalse(source.Contains("checkClaimMedReceivedPromptForMedicalEob.Visible"),"The checkbox is always shown.");
 			string designer=Read("OpenPmsDental","User Controls","Preferences","UserControlAccountClaimReceive.Designer.cs");
 			StringAssert.Contains(designer,"this.groupBoxClaimsMedical.Controls.Add(this.checkClaimMedReceivedPromptForMedicalEob);");

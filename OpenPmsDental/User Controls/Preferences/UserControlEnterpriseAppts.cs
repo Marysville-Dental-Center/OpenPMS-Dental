@@ -12,13 +12,15 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlEnterpriseAppts:UserControl {
+	public partial class UserControlEnterpriseAppts:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -66,19 +68,16 @@ namespace OpenPmsDental {
 		}
 
 		public bool SaveEnterpriseAppts() {
-			bool hasChangesViews=false;
-			//Changed|=Prefs.UpdateBool(PrefName.ApptsRequireProc,checkApptsRequireProc.Checked);
-			//Changed|=Prefs.UpdateBool(PrefName.ApptSecondaryProviderConsiderOpOnly,checkApptSecondaryProviderConsiderOpOnly.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.EnterpriseApptList,checkEnterpriseApptList.Checked);
-			if(Prefs.UpdateBool(PrefName.EnterpriseNoneApptViewDefaultDisabled,checkEnterpriseNoneApptViewDefaultDisabled.Checked)) {
-				Changed=true;
-				hasChangesViews=true;
-			}
-			Changed|=Prefs.UpdateBool(PrefName.EnterpriseHygProcUsePriProvFee,checkEnterpriseHygProcUsePriProvFee.Checked);
-			if(Changed && hasChangesViews) {
-				DataValid.SetInvalid(InvalidType.Views);
-			}
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseApptList,checkEnterpriseApptList.Checked,checkEnterpriseApptList.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseNoneApptViewDefaultDisabled,checkEnterpriseNoneApptViewDefaultDisabled.Checked,
+				checkEnterpriseNoneApptViewDefaultDisabled.Text,() => DataValid.SetInvalid(InvalidType.Views));
+			Changed|=EditedPrefs.UpdateBool(PrefName.EnterpriseHygProcUsePriProvFee,checkEnterpriseHygProcUsePriProvFee.Checked,checkEnterpriseHygProcUsePriProvFee.Text);
 		}
 
 		public void FillSynced() {

@@ -66,8 +66,8 @@ namespace OpenPmsDental {
 		private List<PrefInf> _listPrefInfs=new List<PrefInf>();
 		///<summary>A reference to this list is passed to each panel that needs it. This just syncs about 15 prefs that are present in multiple panels.</summary>
 		private List<PrefValSync> _listPrefValSyncs;
-		///<summary>Only tracks the 15 synced prefs.</summary>
-		private bool _changed;
+		///<summary>What the user changed since the window opened, for all the pages and the synced prefs.</summary>
+		private readonly PrefEdits _prefEdits=new PrefEdits();
 		private FormWebBrowserPrefs formWebBrowserPrefs;
 		private List<TreeNodeAndControls> _listTreeNodeAndControls=new List<TreeNodeAndControls>();
 		#endregion Fields - Private
@@ -470,6 +470,9 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender,EventArgs e) {
 			//validation is done within each save.
 			//One save to db might succeed, and then a subsequent save can fail to validate. That's ok.
+			//Only what the user changed is written (PrefEdits), compared with the values as they are now, which another computer may have changed.
+			Prefs.RefreshCache();
+			_prefEdits.StartSave();
 			if(!userControlMainWindow.SaveMainWindow()
 				||!userControlMainWindowMisc.SaveMainWindowMisc()
 				||!userControlApptGeneral.SaveApptGeneral()
@@ -501,6 +504,15 @@ namespace OpenPmsDental {
 				|| !SaveSyncedPrefs())
 			{
 				return;
+			}
+			if(_prefEdits.ListConflicts.Count>0) {
+				try {
+					_prefEdits.SaveConflicts(MsgBox.Show(MsgBoxButtons.YesNo,PrefEdits.GetConflictQuestion(_prefEdits.ListConflicts)));
+				}
+				catch(ApplicationException ex) {//one of the program's own settings (ForkSettings.Save)
+					MessageBox.Show(ex.Message);
+					return;
+				}
 			}
 //todo: add DataValid.SetInvalid(InvalidType.Prefs); here when we remove FormClosing
 			//Special case. If server connection settings were updated, clear the dictionary of connections so it reinitializes all connections the next time it is accessed.
@@ -541,7 +553,8 @@ namespace OpenPmsDental {
 				|| userControlEnterpriseReports.Changed
 				|| userControlServerConnections.Changed
 				|| userControlExperimentalPrefs.Changed
-				|| userControlImagingGeneral.Changed)
+				|| userControlImagingGeneral.Changed
+				|| _prefEdits.HasWritten)//the synced prefs as well
 			{
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
@@ -851,7 +864,46 @@ namespace OpenPmsDental {
 			userControlFamilyGeneral.HasApiAddress=hasApiAddress;
 			userControlEnterpriseFamily.HasApiAddress=hasApiAddress;
 			FillSynced();
+			RememberShown();
 			ClaimSnapshot_Read(hasApiAddress);
+		}
+
+		///<summary>From here on _prefEdits knows what the window shows, so that Save writes only what the user changes.</summary>
+		private void RememberShown() {
+			foreach(TreeNode treeNode in GetListNodesFlat()) {
+				if(treeNode.Tag is IPrefsPage prefsPage) {
+					RememberPage(prefsPage,GetPageTitle(treeNode));
+				}
+			}
+			//The Enterprise pages are filled and saved without being in the tree.
+			foreach(IPrefsPage prefsPage in GetEnterprisePages()) {
+				if(prefsPage.EditedPrefs!=_prefEdits) {
+					RememberPage(prefsPage,"Enterprise");
+				}
+			}
+			_prefEdits.StartRecording("");
+			SaveSyncedPrefs();
+			_prefEdits.EndRecording();
+		}
+
+		private void RememberPage(IPrefsPage prefsPage,string title) {
+			prefsPage.EditedPrefs=_prefEdits;
+			_prefEdits.StartRecording(title);
+			prefsPage.WritePrefs();
+			_prefEdits.EndRecording();
+		}
+
+		private IPrefsPage[] GetEnterprisePages() {
+			return new IPrefsPage[] { userControlEnterpriseGeneral,userControlEnterpriseAccount,userControlEnterpriseAppts,userControlEnterpriseFamily,
+				userControlEnterpriseManage,userControlEnterpriseReports };
+		}
+
+		///<summary>"Appointment, Appearance" for a page under Appointment - General; a page of the first level has its own name.</summary>
+		private static string GetPageTitle(TreeNode treeNode) {
+			if(treeNode.Parent==null) {
+				return treeNode.Text;
+			}
+			return treeNode.Parent.Text.Replace(" - General","")+", "+treeNode.Text;
 		}
 
 		///<summary>OS-DATA (od-service-jobs-api.md, section 4): with an API address, reads the OpenPMS API's claim snapshot job off the UI thread for the
@@ -913,51 +965,46 @@ namespace OpenPmsDental {
 			userControlOrtho.FillSynced();
 		}
 
+		///<summary>The reporting server's name and address are in the list for the pages that ask whether there is one; Enterprise - Reports saves them.</summary>
 		private bool SaveSyncedPrefs(){
-			PrefValSync prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ProcessSigsIntervalInSecs);
-			_changed|=Prefs.UpdateString(PrefName.ProcessSigsIntervalInSecs,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.SignalInactiveMinutes);
-			_changed|=Prefs.UpdateString(PrefName.SignalInactiveMinutes,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.PatientPhoneUsePhonenumberTable);
-			_changed|=Prefs.UpdateString(PrefName.PatientPhoneUsePhonenumberTable,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.PatientSelectFilterRestrictedClinics);
-			_changed|=Prefs.UpdateString(PrefName.PatientSelectFilterRestrictedClinics,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.EnterpriseAllowRefreshWhileTyping);
-			_changed|=Prefs.UpdateString(PrefName.EnterpriseAllowRefreshWhileTyping,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.AgingServiceTimeDue);
-			_changed|=Prefs.UpdateString(PrefName.AgingServiceTimeDue,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.PaymentClinicSetting);
-			_changed|=Prefs.UpdateString(PrefName.PaymentClinicSetting,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.PaymentsPromptForPayType);
-			_changed|=Prefs.UpdateString(PrefName.PaymentsPromptForPayType,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimIdPrefix);
-			_changed|=Prefs.UpdateString(PrefName.ClaimIdPrefix,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.PayPlansVersion);
-			_changed|=Prefs.UpdateString(PrefName.PayPlansVersion,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.BillingElectBatchMax);
-			_changed|=Prefs.UpdateString(PrefName.BillingElectBatchMax,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ApptsRequireProc);
-			_changed|=Prefs.UpdateString(PrefName.ApptsRequireProc,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ApptSecondaryProviderConsiderOpOnly);
-			_changed|=Prefs.UpdateString(PrefName.ApptSecondaryProviderConsiderOpOnly,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotRunTime);
-			_changed|=Prefs.UpdateString(PrefName.ClaimSnapshotRunTime,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotTriggerType);
-			_changed|=Prefs.UpdateString(PrefName.ClaimSnapshotTriggerType,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotEnabled);
-			_changed|=Prefs.UpdateString(PrefName.ClaimSnapshotEnabled,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ShowFeatureSuperfamilies);
-			_changed|=Prefs.UpdateString(PrefName.ShowFeatureSuperfamilies,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.CloneCreateSuperFamily);
-			_changed|=Prefs.UpdateString(PrefName.CloneCreateSuperFamily,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ReportingServerCompName);
-			_changed|=Prefs.UpdateString(PrefName.ReportingServerCompName,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ReportingServerURI);
-			_changed|=Prefs.UpdateString(PrefName.ReportingServerURI,prefValSync.PrefVal);
-			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ShowFeaturePatientClone);
-			_changed|=Prefs.UpdateString(PrefName.ShowFeaturePatientClone,prefValSync.PrefVal);
+			SaveSyncedPref(PrefName.ProcessSigsIntervalInSecs,Lan.g(this,"Process signal interval in seconds"));
+			SaveSyncedPref(PrefName.SignalInactiveMinutes,Lan.g(this,"Disable signal interval after this many minutes of user inactivity"));
+			SaveSyncedPref(PrefName.PatientPhoneUsePhonenumberTable,Lan.g(this,"Store patient phone numbers in a separate table for patient search"));
+			SaveSyncedPref(PrefName.PatientSelectFilterRestrictedClinics,Lan.g(this,"Hide patients from restricted clinics when viewing \"All\" clinics"));
+			SaveSyncedPref(PrefName.EnterpriseAllowRefreshWhileTyping,Lan.g(this,"Allow Refresh While Typing in Select Patient Window"));
+			SaveSyncedPref(PrefName.AgingServiceTimeDue,Lan.g(this,"Automated aging run time"));
+			SaveSyncedPref(PrefName.PaymentClinicSetting,Lan.g(this,"Default Clinic for patient payments"));
+			SaveSyncedPref(PrefName.PaymentsPromptForPayType,Lan.g(this,"Payments prompt for Payment Type"));
+			SaveSyncedPref(PrefName.ClaimIdPrefix,Lan.g(this,"Claim Identification Prefix"));
+			SaveSyncedPref(PrefName.PayPlansVersion,Lan.g(this,"Pay Plan charge logic"));
+			SaveSyncedPref(PrefName.BillingElectBatchMax,Lan.g(this,"Max number of statements per batch"));
+			SaveSyncedPref(PrefName.ApptsRequireProc,Lan.g(this,"Appointments require procedures"));
+			SaveSyncedPref(PrefName.ApptSecondaryProviderConsiderOpOnly,Lan.g(this,"Force op's hygiene provider as secondary provider"));
+			SaveSyncedPref(PrefName.ClaimSnapshotRunTime,Lan.g(this,"Claim Snapshot, Service Run Time"));
+			SaveSyncedPref(PrefName.ClaimSnapshotTriggerType,Lan.g(this,"Claim Snapshot Trigger"));
+			SaveSyncedPref(PrefName.ClaimSnapshotEnabled,Lan.g(this,"Claim Snapshot Enabled"));
+			SaveSyncedPref(PrefName.ShowFeatureSuperfamilies,Lan.g(this,"Super Families"));
+			SaveSyncedPref(PrefName.CloneCreateSuperFamily,Lan.g(this,"New patient clones use super family instead of regular family"));
+			SaveSyncedPref(PrefName.ShowFeaturePatientClone,Lan.g(this,"Patient Clone"));
 			return true;//todo: all the similar methods return true like this.
 			//But that's wrong. See notes in FormClosing and butSave_Click.
+		}
+
+		private void SaveSyncedPref(PrefName prefName,string label) {
+			string prefVal=_listPrefValSyncs.Find(x => x.PrefName_==prefName).PrefVal;
+			_prefEdits.Save(prefName.ToString(),GetSyncedComparable(prefName,prefVal),() => GetSyncedComparable(prefName,PrefC.GetString(prefName)),
+				() => Prefs.UpdateString(prefName,prefVal),label);
+		}
+
+		///<summary>What counts of a synced value. Leaving a box writes its value anew: a time gets today's date, a blank number 0.</summary>
+		private static string GetSyncedComparable(PrefName prefName,string prefVal) {
+			if(prefName.In(PrefName.AgingServiceTimeDue,PrefName.ClaimSnapshotRunTime)) {
+				return PrefEdits.GetTimeText(PIn.DateT(prefVal));
+			}
+			if(prefName.In(PrefName.ProcessSigsIntervalInSecs,PrefName.SignalInactiveMinutes,PrefName.BillingElectBatchMax)) {
+				return POut.Int(PIn.Int(prefVal,false));
+			}
+			return prefVal;
 		}
 		#endregion Methods - Private
 	}

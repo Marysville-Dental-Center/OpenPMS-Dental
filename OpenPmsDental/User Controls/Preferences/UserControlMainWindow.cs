@@ -12,13 +12,15 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlMainWindow:UserControl {
+	public partial class UserControlMainWindow:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -69,6 +71,13 @@ namespace OpenPmsDental {
 			return index==2 ? 3 : 0;
 		}
 
+		///<summary>The time span of the two boxes, a blank one as none. False when it is not valid.</summary>
+		private bool TryGetPopupsTimeSpan(out TimeSpan timeSpan) {
+			string days=string.IsNullOrWhiteSpace(textPopupsDisableDays.Text) ? "0" : textPopupsDisableDays.Text;
+			string time=string.IsNullOrWhiteSpace(textPopupsDisableTimeSpan.Text) ? "00:00:00" : textPopupsDisableTimeSpan.Text;
+			return TimeSpan.TryParseExact(days+"."+time,"%d\\.hh\\:mm\\:ss",CultureInfo.InvariantCulture,out timeSpan);
+		}
+
 		#endregion Methods - Private
 
 		#region Methods - Public
@@ -102,40 +111,29 @@ namespace OpenPmsDental {
 		}
 
 		public bool SaveMainWindow() {
-			TimeSpan timeSpanPopup=TimeSpan.Zero;
-			string popupsDisableDays=textPopupsDisableDays.Text;
-			string popupsDisableTimeSpan=textPopupsDisableTimeSpan.Text;
-			if(String.IsNullOrWhiteSpace(popupsDisableDays)) {
-				popupsDisableDays="0";
-			}
-			if(String.IsNullOrWhiteSpace(popupsDisableTimeSpan)) {
-				popupsDisableTimeSpan="00:00:00";
-			}
-			try {
-				timeSpanPopup=TimeSpan.ParseExact(popupsDisableDays+"."+popupsDisableTimeSpan,"%d\\.hh\\:mm\\:ss",CultureInfo.InvariantCulture);
-			}
-			catch {
+			if(!TryGetPopupsTimeSpan(out _)) {
 				MessageBox.Show(Lan.g(this,"Popups Disable Timespan is invalid."));
 				return false;
 			}
-			Changed |=Prefs.UpdateString(PrefName.MainWindowTitle,textMainWindowTitle.Text);
-			Changed |=Prefs.UpdateLong(PrefName.ShowIDinTitleBar,GetShowIdValue(comboShowID.SelectedIndex));
-			Changed |=Prefs.UpdateBool(PrefName.TitleBarShowSpecialty,checkTitleBarShowSpecialty.Checked);
-			Changed |=Prefs.UpdateBool(PrefName.TitleBarShowSite, checkTitleBarShowSite.Checked);
-			Changed |=Prefs.UpdateBool(PrefName.TitleBarClinicUseAbbr,checkUseClinicAbbr.Checked);
-			Changed |=Prefs.UpdateBool(PrefName.PatientSelectUsesSearchButton,!checkRefresh.Checked);
-			Changed |=Prefs.UpdateBool(PrefName.PatientSelectUseFNameForPreferred,checkPrefFName.Checked);
-			//Changed |=Prefs.UpdateBool(PrefName.PatientSelectFilterRestrictedClinics,checkPatientSelectFilterRestrictedClinics.Checked);
-			Changed |=Prefs.UpdateBool(PrefName.PatientSelectShowInactive,checkShowInactivePatientsDefault.Checked);
-			//Changed |=Prefs.UpdateBool(PrefName.EnterpriseAllowRefreshWhileTyping,checkEnterpriseAllowRefreshWhileTyping.Checked);
-			Changed |=Prefs.UpdateBool(PrefName.PatientSelectWindowShowGetAll,checkPatientSelectWindowShowGetAll.Checked);
-			if(timeSpanPopup==TimeSpan.Zero) {
-				Changed|=Prefs.UpdateString(PrefName.PopupsDisableTimeSpan,"");
-			}
-			else {
-				Changed|=Prefs.UpdateString(PrefName.PopupsDisableTimeSpan,timeSpanPopup.ToString("c"));
-			}
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed |=EditedPrefs.UpdateString(PrefName.MainWindowTitle,textMainWindowTitle.Text,label15.Text);
+			Changed |=EditedPrefs.UpdateLong(PrefName.ShowIDinTitleBar,GetShowIdValue(comboShowID.SelectedIndex),label17.Text);
+			Changed |=EditedPrefs.UpdateBool(PrefName.TitleBarShowSpecialty,checkTitleBarShowSpecialty.Checked,checkTitleBarShowSpecialty.Text);
+			Changed |=EditedPrefs.UpdateBool(PrefName.TitleBarShowSite,checkTitleBarShowSite.Checked,checkTitleBarShowSite.Text);
+			Changed |=EditedPrefs.UpdateBool(PrefName.TitleBarClinicUseAbbr,checkUseClinicAbbr.Checked,checkUseClinicAbbr.Text);
+			Changed |=EditedPrefs.UpdateBool(PrefName.PatientSelectUsesSearchButton,!checkRefresh.Checked,checkRefresh.Text);
+			Changed |=EditedPrefs.UpdateBool(PrefName.PatientSelectUseFNameForPreferred,checkPrefFName.Checked,checkPrefFName.Text);
+			//Changed |=Prefs.UpdateBool(PrefName.PatientSelectFilterRestrictedClinics,checkPatientSelectFilterRestrictedClinics.Checked);
+			Changed |=EditedPrefs.UpdateBool(PrefName.PatientSelectShowInactive,checkShowInactivePatientsDefault.Checked,checkShowInactivePatientsDefault.Text);
+			//Changed |=Prefs.UpdateBool(PrefName.EnterpriseAllowRefreshWhileTyping,checkEnterpriseAllowRefreshWhileTyping.Checked);
+			Changed |=EditedPrefs.UpdateBool(PrefName.PatientSelectWindowShowGetAll,checkPatientSelectWindowShowGetAll.Checked,checkPatientSelectWindowShowGetAll.Text);
+			TryGetPopupsTimeSpan(out TimeSpan timeSpanPopup);//Save has checked it
+			Changed|=EditedPrefs.UpdateString(PrefName.PopupsDisableTimeSpan,timeSpanPopup==TimeSpan.Zero ? "" : timeSpanPopup.ToString("c"),labelDays.Text);
 		}
 
 		public void FillSynced(){

@@ -12,13 +12,15 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlManageGeneral:UserControl {
+	public partial class UserControlManageGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -127,31 +129,38 @@ namespace OpenPmsDental {
 				MessageBox.Show(errorEraCarcs);
 				return false;
 			}
-			Changed|=Prefs.UpdateInt(PrefName.TimeCardOvertimeFirstDayOfWeek,comboTimeCardOvertimeFirstDayOfWeek.SelectedIndex);
-			Changed|=Prefs.UpdateBool(PrefName.TimeCardADPExportIncludesName,checkTimeCardADP.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimsSendWindowValidatesOnLoad,checkClaimsSendWindowValidateOnLoad.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ScheduleProvEmpSelectAll,checkScheduleProvEmpSelectAll.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClockEventAllowBreak,checkClockEventAllowBreak.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.EraAllowTotalPayments,checkEraAllowTotalPayment.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.ClaimPaymentNoShowZeroDate,(textClaimsReceivedDays.Text=="")?-1:(PIn.Int(textClaimsReceivedDays.Text)-1));
-			Changed|=Prefs.UpdateBool(PrefName.ClaimPaymentBatchOnly,checkClaimPaymentBatchOnly.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.EraPrintOneClaimPerPage,checkEraOneClaimPerPage.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.EraIncludeWOPercCoPay,checkIncludeEraWOPercCoPay.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ShowAutoDeposit,checkShowAutoDeposit.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.EraAutomationBehavior,(int)comboEraAutomation.GetSelected<EraAutomationMode>());
-			Changed|=Prefs.UpdateInt(PrefName.AccountingSoftware,(int)comboDepositSoftware.GetSelected<AccountingSoftware>());
-			Changed|=Prefs.UpdateBool(PrefName.RxHideProvsWithoutDEA,checkRxHideProvsWithoutDEA.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AccountingInvoiceAttachmentsSaveInDatabase,checkAccountingInvoiceAttachmentsSaveInDatabase.Checked);
-			Changed|=Prefs.UpdateLong(PrefName.EraChkPaymentType, comboEraCheckPaymentType.GetSelectedDefNum());
-			Changed|=Prefs.UpdateLong(PrefName.EraAchPaymentType, comboAchPaymentType.GetSelectedDefNum());
-			Changed|=Prefs.UpdateLong(PrefName.EraFwtPaymentType, comboFwtPaymentType.GetSelectedDefNum());
-			Changed|=Prefs.UpdateLong(PrefName.EraDefaultPaymentType, comboEraDefaultPaymentType.GetSelectedDefNum());
-			Changed|=Prefs.UpdateInt(PrefName.EraAutoPostWriteOff,(int)comboEraWriteoff.GetSelected<EnumEraAutoPostWriteOff>());
-			Changed|=Prefs.UpdateBool(PrefName.LocalTimeOverridesServerTime,checkTimeCardUseLocal.Checked);
-			Changed|=Prefs.UpdateString(PrefName.EraNoAutoProcessCarcCodes,textEraNoAutoProcessCarcCodes.Text);
-			//B-ERA (25.1): only meaningful with codes listed; an empty list turns it off.
-			Changed|=EraAutoSplit.SetEnabled(checkEraAutoSplitCarcDenials.Checked && !string.IsNullOrWhiteSpace(textEraNoAutoProcessCarcCodes.Text));
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateInt(PrefName.TimeCardOvertimeFirstDayOfWeek,comboTimeCardOvertimeFirstDayOfWeek.SelectedIndex,label16.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.TimeCardADPExportIncludesName,checkTimeCardADP.Checked,checkTimeCardADP.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimsSendWindowValidatesOnLoad,checkClaimsSendWindowValidateOnLoad.Checked,checkClaimsSendWindowValidateOnLoad.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ScheduleProvEmpSelectAll,checkScheduleProvEmpSelectAll.Checked,checkScheduleProvEmpSelectAll.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClockEventAllowBreak,checkClockEventAllowBreak.Checked,checkClockEventAllowBreak.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.EraAllowTotalPayments,checkEraAllowTotalPayment.Checked,checkEraAllowTotalPayment.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ClaimPaymentNoShowZeroDate,(textClaimsReceivedDays.Text=="")?-1:(PIn.Int(textClaimsReceivedDays.Text,false)-1),labelClaimsReceivedDays.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimPaymentBatchOnly,checkClaimPaymentBatchOnly.Checked,checkClaimPaymentBatchOnly.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.EraPrintOneClaimPerPage,checkEraOneClaimPerPage.Checked,checkEraOneClaimPerPage.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.EraIncludeWOPercCoPay,checkIncludeEraWOPercCoPay.Checked,checkIncludeEraWOPercCoPay.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ShowAutoDeposit,checkShowAutoDeposit.Checked,checkShowAutoDeposit.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.EraAutomationBehavior,(int)comboEraAutomation.GetSelected<EraAutomationMode>(),labelEraAutomation.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.AccountingSoftware,(int)comboDepositSoftware.GetSelected<AccountingSoftware>(),labelDepositSoftware.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RxHideProvsWithoutDEA,checkRxHideProvsWithoutDEA.Checked,checkRxHideProvsWithoutDEA.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AccountingInvoiceAttachmentsSaveInDatabase,checkAccountingInvoiceAttachmentsSaveInDatabase.Checked,checkAccountingInvoiceAttachmentsSaveInDatabase.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.EraChkPaymentType,comboEraCheckPaymentType.GetSelectedDefNum(),labelCHK.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.EraAchPaymentType,comboAchPaymentType.GetSelectedDefNum(),labelACH.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.EraFwtPaymentType,comboFwtPaymentType.GetSelectedDefNum(),labelFWT.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.EraDefaultPaymentType,comboEraDefaultPaymentType.GetSelectedDefNum(),labelERADefault.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.EraAutoPostWriteOff,(int)comboEraWriteoff.GetSelected<EnumEraAutoPostWriteOff>(),labelWriteOffs.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.LocalTimeOverridesServerTime,checkTimeCardUseLocal.Checked,checkTimeCardUseLocal.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.EraNoAutoProcessCarcCodes,textEraNoAutoProcessCarcCodes.Text,labelEraNoAutoProcessCarcCodes.Text);
+			//B-ERA (25.1): only meaningful with codes listed; an empty list turns it off.
+			bool isAutoSplit=checkEraAutoSplitCarcDenials.Checked && !string.IsNullOrWhiteSpace(textEraNoAutoProcessCarcCodes.Text);
+			Changed|=EditedPrefs.Save(EraAutoSplit.PREF_NAME,POut.Bool(isAutoSplit),() => POut.Bool(EraAutoSplit.IsEnabled()),
+				() => EraAutoSplit.SetEnabled(isAutoSplit),checkEraAutoSplitCarcDenials.Text);
 		}
 		#endregion Methods - Public
 	}

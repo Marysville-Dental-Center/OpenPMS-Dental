@@ -13,7 +13,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlChartGeneral:UserControl {
+	public partial class UserControlChartGeneral:UserControl,IPrefsPage {
 		
 		#region Fields - Private
 		///<summary>Helps store and set the Prefs for desease, medications, and alergies in the Chart Module when clicking OK on those forms.</summary>
@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -157,37 +159,34 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Days until medication order stop date cannot be a negative number.");
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.AutoResetTPEntryStatus,checkAutoClearEntryStatus.Checked);
-			Changed|=Prefs.UpdateLong(PrefName.ProblemsIndicateNone,_diseaseDefNum);
-			Changed|=Prefs.UpdateLong(PrefName.MedicationsIndicateNone,_medicationNum);
-			Changed|=Prefs.UpdateLong(PrefName.AllergiesIndicateNone,_alergyDefNum);
-			Changed|=Prefs.UpdateLong(PrefName.UseInternationalToothNumbers,comboToothNomenclature.SelectedIndex);
-			Changed|=Prefs.UpdateBool(PrefName.MedicalFeeUsedForNewProcs,checkMedicalFeeUsedForNewProcs.Checked);
-			Changed|=Prefs.UpdateByte(PrefName.DxIcdVersion,(byte)(checkDxIcdVersion.Checked?10:9));
-			Changed|=Prefs.UpdateString(PrefName.ICD9DefaultForNewProcs,textICD9DefaultForNewProcs.Text);
-			Changed|=Prefs.UpdateBool(PrefName.ChartNonPatientWarn,checkChartNonPatientWarn.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.MedDefaultStopDays,daysStop);
-			Changed|=Prefs.UpdateBool(PrefName.UseProviderColorsInChart,checkProvColorChart.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PerioSkipMissingTeeth,checkPerioSkipMissingTeeth.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PerioTreatImplantsAsNotMissing,checkPerioTreatImplantsAsNotMissing.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ScreeningsUseSheets,checkScreeningsUseSheets.Checked);
-			Changed|=Prefs.UpdateInt(PrefName.ProcCodeListSortOrder,comboProcCodeListSort.SelectedIndex);
-			Changed|=Prefs.UpdateBool(PrefName.ElectronicRxClinicUseSelected,checkBoxRxClinicUseSelected.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.IsAlertRadiologyProcsEnabled,checkIsAlertRadiologyProcsEnabled.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ShowPlannedAppointmentPrompt,checkShowPlannedApptPrompt.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ChartOrthoTabAutomaticCheckboxes,checkChartOrthoTabAutomaticCheckboxes.Checked);
-			SaveToothChartExtractionGraphic();
+			WritePrefs();
 			return true;
 		}
 
-		///<summary>Open Dental 26.2's extraction graphic (O-20, TC-5): a setting of the program's own (ToothChartExtractionGraphic, FORKSET-2). Its
-		///save writes the audit-trail entry and the preference signal (ForkSettings.Save); a change also sets Changed, so the Preferences window
-		///refreshes this workstation and the charts redraw.</summary>
-		private void SaveToothChartExtractionGraphic() {
-			if(!ToothChartExtractionGraphic.Save(checkToothChartShowCompletedExtractions.Checked)) {
-				return;
-			}
-			Changed=true;
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.AutoResetTPEntryStatus,checkAutoClearEntryStatus.Checked,checkAutoClearEntryStatus.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.ProblemsIndicateNone,_diseaseDefNum,label8.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.MedicationsIndicateNone,_medicationNum,label9.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.AllergiesIndicateNone,_alergyDefNum,label14.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.UseInternationalToothNumbers,comboToothNomenclature.SelectedIndex,labelToothNomenclature.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.MedicalFeeUsedForNewProcs,checkMedicalFeeUsedForNewProcs.Checked,checkMedicalFeeUsedForNewProcs.Text);
+			Changed|=EditedPrefs.UpdateByte(PrefName.DxIcdVersion,(byte)(checkDxIcdVersion.Checked?10:9),checkDxIcdVersion.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.ICD9DefaultForNewProcs,textICD9DefaultForNewProcs.Text,labelIcdCodeDefault.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ChartNonPatientWarn,checkChartNonPatientWarn.Checked,checkChartNonPatientWarn.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.MedDefaultStopDays,PIn.Int(textMedDefaultStopDays.Text,false),label11.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.UseProviderColorsInChart,checkProvColorChart.Checked,checkProvColorChart.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PerioSkipMissingTeeth,checkPerioSkipMissingTeeth.Checked,checkPerioSkipMissingTeeth.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PerioTreatImplantsAsNotMissing,checkPerioTreatImplantsAsNotMissing.Checked,checkPerioTreatImplantsAsNotMissing.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ScreeningsUseSheets,checkScreeningsUseSheets.Checked,checkScreeningsUseSheets.Text);
+			Changed|=EditedPrefs.UpdateInt(PrefName.ProcCodeListSortOrder,comboProcCodeListSort.SelectedIndex,label32.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ElectronicRxClinicUseSelected,checkBoxRxClinicUseSelected.Checked,checkBoxRxClinicUseSelected.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.IsAlertRadiologyProcsEnabled,checkIsAlertRadiologyProcsEnabled.Checked,checkIsAlertRadiologyProcsEnabled.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ShowPlannedAppointmentPrompt,checkShowPlannedApptPrompt.Checked,checkShowPlannedApptPrompt.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ChartOrthoTabAutomaticCheckboxes,checkChartOrthoTabAutomaticCheckboxes.Checked,checkChartOrthoTabAutomaticCheckboxes.Text);
+			Changed|=EditedPrefs.Save(ToothChartExtractionGraphic.KEY_NAME,POut.Bool(checkToothChartShowCompletedExtractions.Checked),
+				() => POut.Bool(ToothChartExtractionGraphic.IsOn()),() => ToothChartExtractionGraphic.Save(checkToothChartShowCompletedExtractions.Checked),
+				checkToothChartShowCompletedExtractions.Text);//FORKSET-2: Save writes the audit line, under Setup
 		}
 		#endregion Methods - Public
 	}

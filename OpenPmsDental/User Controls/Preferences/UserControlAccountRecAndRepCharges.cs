@@ -12,7 +12,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.ForkMigrations.Seeds26_1;
 
 namespace OpenPmsDental {
-	public partial class UserControlAccountRecAndRepCharges:UserControl {
+	public partial class UserControlAccountRecAndRepCharges:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		///<summary>The failure e-mail template being edited, as the preferences store it (blank uses the default text). Saved with the other
@@ -23,6 +23,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -133,22 +135,27 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Repeating charge time must be a valid time.");
 				return false;
 			}
-			Changed|=Prefs.UpdateBool(PrefName.RecurringChargesUsePriProv,checkRecurChargPriProv.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.RecurringChargesUseTransDate,checkRecurringChargesUseTransDate.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.RecurringChargesShowInactive,checkRecurringChargesShowInactive.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.RecurringChargesAutomatedEnabled,checkRecurringChargesAutomated.Checked);
-			Changed|=Prefs.UpdateDateT(PrefName.RecurringChargesAutomatedTime,PIn.DateT(textRecurringChargesTime.Text));
-			Changed|=Prefs.UpdateBool(PrefName.RepeatingChargesAutomated,checkRepeatingChargesAutomated.Checked);
-			Changed|=Prefs.UpdateDateT(PrefName.RepeatingChargesAutomatedTime,PIn.DateT(textRepeatingChargesAutomatedTime.Text));
-			Changed|=Prefs.UpdateBool(PrefName.RepeatingChargesRunAging,checkRepeatingChargesRunAging.Checked);
-			Changed|=Prefs.UpdateLong(PrefName.RecurringChargesPayTypeCC,comboRecurringChargePayType.GetSelectedDefNum());
-			Changed|=Prefs.UpdateBool(PrefName.RecurringChargesAllowedWhenNoPatBal,checkRecurPatBal0.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.RecurringChargesInactivateDeclinedCards,checkRecurringChargesInactivateDeclinedCards.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.RecurringChargesFailEmailEnabled,checkRecurringChargesFailEmailEnabled.Checked);
-			Changed|=Prefs.UpdateString(PrefName.RecurringChargesFailEmailSubject,_failEmailSubject);
-			Changed|=Prefs.UpdateString(PrefName.RecurringChargesFailEmailBody,_failEmailBody);
-			Changed|=Prefs.UpdateBool(PrefName.RepeatingChargesAllowBackdating,checkRepeatingChargesAllowBackdating.Checked);
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.RecurringChargesUsePriProv,checkRecurChargPriProv.Checked,checkRecurChargPriProv.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RecurringChargesUseTransDate,checkRecurringChargesUseTransDate.Checked,checkRecurringChargesUseTransDate.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RecurringChargesShowInactive,checkRecurringChargesShowInactive.Checked,checkRecurringChargesShowInactive.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RecurringChargesAutomatedEnabled,checkRecurringChargesAutomated.Checked,checkRecurringChargesAutomated.Text);
+			Changed|=EditedPrefs.UpdateTime(PrefName.RecurringChargesAutomatedTime,PIn.DateT(textRecurringChargesTime.Text),labelRecurringChargesAutomatedTime.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RepeatingChargesAutomated,checkRepeatingChargesAutomated.Checked,checkRepeatingChargesAutomated.Text);
+			Changed|=EditedPrefs.UpdateTime(PrefName.RepeatingChargesAutomatedTime,PIn.DateT(textRepeatingChargesAutomatedTime.Text),labelRepeatingChargesAutomatedTime.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RepeatingChargesRunAging,checkRepeatingChargesRunAging.Checked,checkRepeatingChargesRunAging.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.RecurringChargesPayTypeCC,comboRecurringChargePayType.GetSelectedDefNum(),label56.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RecurringChargesAllowedWhenNoPatBal,checkRecurPatBal0.Checked,checkRecurPatBal0.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RecurringChargesInactivateDeclinedCards,checkRecurringChargesInactivateDeclinedCards.Checked,checkRecurringChargesInactivateDeclinedCards.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RecurringChargesFailEmailEnabled,checkRecurringChargesFailEmailEnabled.Checked,checkRecurringChargesFailEmailEnabled.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.RecurringChargesFailEmailSubject,_failEmailSubject,butRecurringChargesFailEmailTemplate.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.RecurringChargesFailEmailBody,_failEmailBody,butRecurringChargesFailEmailTemplate.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.RepeatingChargesAllowBackdating,checkRepeatingChargesAllowBackdating.Checked,checkRepeatingChargesAllowBackdating.Text);
 		}
 		#endregion Methods - Public
 	}

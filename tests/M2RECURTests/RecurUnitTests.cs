@@ -307,10 +307,10 @@ namespace M2RECURTests {
 				StringAssert.Contains(designer,"this."+controlName+".Name = \""+controlName+"\";");
 				StringAssert.Contains(designer,"this."+controlName+".Text = \""+controlText+"\";","The label matches the hover help.");
 				StringAssert.Contains(code,controlName+".Checked=PrefC.GetBool(PrefName."+prefName+");");
-				StringAssert.Contains(code,"Prefs.UpdateBool(PrefName."+prefName+","+controlName+".Checked);");
+				StringAssert.Contains(code,"Prefs.UpdateBool(PrefName."+prefName+","+controlName+".Checked,");
 			}
-			StringAssert.Contains(code,"Prefs.UpdateString(PrefName.RecurringChargesFailEmailSubject,_failEmailSubject);");
-			StringAssert.Contains(code,"Prefs.UpdateString(PrefName.RecurringChargesFailEmailBody,_failEmailBody);");
+			StringAssert.Contains(code,"Prefs.UpdateString(PrefName.RecurringChargesFailEmailSubject,_failEmailSubject,");
+			StringAssert.Contains(code,"Prefs.UpdateString(PrefName.RecurringChargesFailEmailBody,_failEmailBody,");
 			StringAssert.Contains(designer,"this.butRecurringChargesFailEmailTemplate.Click += new System.EventHandler(this.butRecurringChargesFailEmailTemplate_Click);");
 			//The stored template text is loaded as it is, so saving the window with a blank template keeps it blank.
 			StringAssert.Contains(code,"_failEmailSubject=PrefC.GetStringSilent(PrefName.RecurringChargesFailEmailSubject);");

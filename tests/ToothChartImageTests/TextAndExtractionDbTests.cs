@@ -118,11 +118,11 @@ namespace ToothChartImageTests {
 		public void PreferencesPage_ShowsAndSavesTheSetting_WithAnAuditLineAndTheSignal() {
 			string code=SourceText.ReadCode("OpenPmsDental/User Controls/Preferences/UserControlChartGeneral.cs");
 			StringAssert.Contains(code,"checkToothChartShowCompletedExtractions.Checked=ToothChartExtractionGraphic.IsOn();");
-			StringAssert.Contains(code,"if(!ToothChartExtractionGraphic.Save(checkToothChartShowCompletedExtractions.Checked)) {");
-			StringAssert.Contains(code,"Changed=true;");
+			StringAssert.Contains(code,"Changed|=EditedPrefs.Save(ToothChartExtractionGraphic.KEY_NAME,");
+			StringAssert.Contains(code,"() => ToothChartExtractionGraphic.Save(checkToothChartShowCompletedExtractions.Checked),");
 			//FORKSET-2: the audit line and the signal are written by ForkSettings.Save, under Setup.
 			StringAssert.Contains(SourceText.ReadCode("OpenPmsDentalBusiness/Logic/ToothChartExtractionGraphic.cs"),"EnumPermType.Setup");
-			StringAssert.Contains(code,"SaveToothChartExtractionGraphic();\n\t\t\treturn true;");
+			StringAssert.Contains(code,"WritePrefs();\n\t\t\treturn true;");
 			string designer=SourceText.Read("OpenPmsDental/User Controls/Preferences/UserControlChartGeneral.Designer.cs");
 			StringAssert.Contains(designer,"this.checkToothChartShowCompletedExtractions.Text = \"Show completed extractions with an X on the tooth chart\";");
 			StringAssert.Contains(designer,"this.Controls.Add(this.checkToothChartShowCompletedExtractions);");

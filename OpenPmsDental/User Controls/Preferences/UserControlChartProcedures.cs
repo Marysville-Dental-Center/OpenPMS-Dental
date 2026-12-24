@@ -5,13 +5,15 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlChartProcedures:UserControl {
+	public partial class UserControlChartProcedures:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		#endregion Fields - Private
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		#endregion Fields - Public
 
 		#region Constructors
@@ -76,20 +78,27 @@ namespace OpenPmsDental {
 		}
 
 		public bool SaveChartProcedures() {
-			Changed|=Prefs.UpdateBool(PrefName.ProcGroupNoteDoesAggregate,checkProcGroupNoteDoesAggregate.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.SignatureAllowDigital,checkSignatureAllowDigital.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ProcNoteConcurrencyMerge,checkProcNoteConcurrencyMerge.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.NotesProviderSignatureOnly,checkNotesProviderSigOnly.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ProcPromptForAutoNote,checkProcsPromptForAutoNote.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AllowSettingProcsComplete,checkAllowSettingProcsComplete.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ProcLockingIsAllowed,checkProcLockingIsAllowed.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ProcEditRequireAutoCodes,checkProcEditRequireAutoCode.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClaimProcsAllowedToBackdate,checkClaimProcsAllowEstimatesOnCompl.Checked);
-			Changed|=Prefs.UpdateLong(PrefName.ProcFeeUpdatePrompt,comboProcFeeUpdatePrompt.SelectedIndex);
-			Changed|=Prefs.UpdateBool(PrefName.ProcProvChangesClaimProcWithClaim,checkProcProvChangesCp.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ProcNoteSigsBlockedAutoNoteIncomplete,checkProcNoteSigsBlocked.Checked);
-			Changed|=ChartNoteSettings.Save(checkGroupNoteSecondSignature.Checked);//FB-2a; FB-3a removed the double-click setting
+			WritePrefs();
 			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.ProcGroupNoteDoesAggregate,checkProcGroupNoteDoesAggregate.Checked,checkProcGroupNoteDoesAggregate.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.SignatureAllowDigital,checkSignatureAllowDigital.Checked,checkSignatureAllowDigital.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ProcNoteConcurrencyMerge,checkProcNoteConcurrencyMerge.Checked,checkProcNoteConcurrencyMerge.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.NotesProviderSignatureOnly,checkNotesProviderSigOnly.Checked,checkNotesProviderSigOnly.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ProcPromptForAutoNote,checkProcsPromptForAutoNote.Checked,checkProcsPromptForAutoNote.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AllowSettingProcsComplete,checkAllowSettingProcsComplete.Checked,checkAllowSettingProcsComplete.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ProcLockingIsAllowed,checkProcLockingIsAllowed.Checked,checkProcLockingIsAllowed.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ProcEditRequireAutoCodes,checkProcEditRequireAutoCode.Checked,checkProcEditRequireAutoCode.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClaimProcsAllowedToBackdate,checkClaimProcsAllowEstimatesOnCompl.Checked,checkClaimProcsAllowEstimatesOnCompl.Text);
+			Changed|=EditedPrefs.UpdateLong(PrefName.ProcFeeUpdatePrompt,comboProcFeeUpdatePrompt.SelectedIndex,labelProcFeeUpdatePrompt.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ProcProvChangesClaimProcWithClaim,checkProcProvChangesCp.Checked,checkProcProvChangesCp.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ProcNoteSigsBlockedAutoNoteIncomplete,checkProcNoteSigsBlocked.Checked,checkProcNoteSigsBlocked.Text);
+			Changed|=EditedPrefs.Save(ChartNoteSettings.KEY_GROUP_NOTE_SECOND_SIGNATURE,POut.Bool(checkGroupNoteSecondSignature.Checked),
+				() => POut.Bool(ChartNoteSettings.IsGroupNoteSecondSignatureShown()),() => ChartNoteSettings.Save(checkGroupNoteSecondSignature.Checked),
+				checkGroupNoteSecondSignature.Text);//FB-2a; FB-3a removed the double-click setting
 		}
 		#endregion Methods - Public
 	}

@@ -12,7 +12,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlMainWindowMisc:UserControl {
+	public partial class UserControlMainWindowMisc:UserControl,IPrefsPage {
 
 		#region Fields - Private
 		private List<string> _listTrackLastClinicBys;
@@ -20,6 +20,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Public
 
@@ -155,12 +157,12 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return false;
 			}
-			if(string.IsNullOrWhiteSpace(textProcessSigsIntervalInSecs.Text) && PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)!=0) {
+			if(string.IsNullOrWhiteSpace(textProcessSigsIntervalInSecs.Text) && PIn.Long(EditedPrefs.GetShown(PrefName.ProcessSigsIntervalInSecs))!=0) {
 				bool proceed=MsgBox.Show(MsgBoxButtons.YesNo,"Disabling the process signal interval prevents the use of kiosks.\r\n"
 					+"This should not be done if there are multiple workstations in the office.\r\n"
 					+"Proceed?");
 				if (!proceed) {
-					textProcessSigsIntervalInSecs.Text=PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs).ToString();
+					textProcessSigsIntervalInSecs.Text=PIn.Long(EditedPrefs.GetShown(PrefName.ProcessSigsIntervalInSecs)).ToString();
 					return false;
 				}
 			}
@@ -174,6 +176,12 @@ namespace OpenPmsDental {
 			if(comboTrackClinic.SelectedIndex<0) {
 				comboTrackClinic.SelectedIndex=0;
 			}
+			WritePrefs();
+			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
 			bool hasChanged=false;
 			//if(textProcessSigsIntervalInSecs.Text==""){
 			//	hasChanged |=Prefs.UpdateLong(PrefName.ProcessSigsIntervalInSecs,0);
@@ -187,36 +195,25 @@ namespace OpenPmsDental {
 			//else {
 			//	hasChanged |=Prefs.UpdateLong(PrefName.SignalInactiveMinutes,PIn.Long(textSignalInactiveMinutes.Text));
 			//}
-			if(textAlertInterval.Text=="") {
-				hasChanged|=Prefs.UpdateLong(PrefName.AlertCheckFrequencySeconds,0);
-			}
-			else {
-				hasChanged|=Prefs.UpdateLong(PrefName.AlertCheckFrequencySeconds,PIn.Long(textAlertInterval.Text));
-			}
-			if(textInactiveAlert.Text=="") {
-				hasChanged|=Prefs.UpdateLong(PrefName.AlertInactiveMinutes,0);
-			}
-			else {
-				hasChanged|=Prefs.UpdateLong(PrefName.AlertInactiveMinutes,PIn.Long(textInactiveAlert.Text));
-			}
-			hasChanged |=Prefs.UpdateBool(PrefName.ImeCompositionCompatibility,checkImeCompositionCompatibility.Checked);
-			hasChanged |=Prefs.UpdateString(PrefName.CentralManagerSyncCode,textSyncCode.Text);
-			hasChanged |=Prefs.UpdateString(PrefName.WebServiceServerName,textWebServiceServerName.Text);
-			hasChanged |=Prefs.UpdateString(PrefName.ClinicTrackLast,_listTrackLastClinicBys[comboTrackClinic.SelectedIndex]);
-			hasChanged |=Prefs.UpdateString(PrefName.AuditTrailEntriesDisplayed,textAuditEntries.Text);
-			hasChanged |=Prefs.UpdateBool(PrefName.BackupIndexesDisabled,checkBackupIndexesDisabled.Checked);
-			if(checkModuleSwitchBlur.Checked!=ModuleSwitchBlur.IsEnabled()) {
-				hasChanged |=ModuleSwitchBlur.Save(checkModuleSwitchBlur.Checked);
-			}
-			if(checkAuditTrailUseReportingServer.Visible) {
-				hasChanged |=Prefs.UpdateBool(PrefName.AuditTrailUseReportingServer,checkAuditTrailUseReportingServer.Checked);
+			hasChanged|=EditedPrefs.UpdateLong(PrefName.AlertCheckFrequencySeconds,PIn.Long(textAlertInterval.Text,false),label11.Text);//blank is 0
+			hasChanged|=EditedPrefs.UpdateLong(PrefName.AlertInactiveMinutes,PIn.Long(textInactiveAlert.Text,false),label10.Text);
+			hasChanged |=EditedPrefs.UpdateBool(PrefName.ImeCompositionCompatibility,checkImeCompositionCompatibility.Checked,checkImeCompositionCompatibility.Text);
+			hasChanged |=EditedPrefs.UpdateString(PrefName.CentralManagerSyncCode,textSyncCode.Text,label8.Text);
+			hasChanged |=EditedPrefs.UpdateString(PrefName.WebServiceServerName,textWebServiceServerName.Text,label2.Text);
+			hasChanged |=EditedPrefs.UpdateString(PrefName.ClinicTrackLast,_listTrackLastClinicBys[comboTrackClinic.SelectedIndex],labelTrackClinic.Text);
+			hasChanged |=EditedPrefs.UpdateString(PrefName.AuditTrailEntriesDisplayed,textAuditEntries.Text,label9.Text);
+			hasChanged |=EditedPrefs.UpdateBool(PrefName.BackupIndexesDisabled,checkBackupIndexesDisabled.Checked,checkBackupIndexesDisabled.Text);
+			hasChanged |=EditedPrefs.Save(ModuleSwitchBlur.PREF_NAME,POut.Bool(checkModuleSwitchBlur.Checked),() => POut.Bool(ModuleSwitchBlur.IsEnabled()),
+				() => checkModuleSwitchBlur.Checked!=ModuleSwitchBlur.IsEnabled() && ModuleSwitchBlur.Save(checkModuleSwitchBlur.Checked),
+				checkModuleSwitchBlur.Text);
+			if(EditedPrefs.IsRecording || checkAuditTrailUseReportingServer.Visible) {
+				hasChanged |=EditedPrefs.UpdateBool(PrefName.AuditTrailUseReportingServer,checkAuditTrailUseReportingServer.Checked,checkAuditTrailUseReportingServer.Text);
 			}
 			if(hasChanged){
 				//ComputerPrefs may not need to be invalidated here, since task computer settings moved to FormTaskSetup.  Leaving here for now just in case.
 				DataValid.SetInvalid(InvalidType.Prefs, InvalidType.Computers);
 				ComputerPrefs.Update(ComputerPrefs.LocalComputer);
 			}
-			return true;
 		}
 
 		public void FillSynced(){

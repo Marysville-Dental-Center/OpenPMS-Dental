@@ -7,7 +7,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	public partial class UserControlFamilyGeneral:UserControl {
+	public partial class UserControlFamilyGeneral:UserControl,IPrefsPage {
 		
 		#region Fields - Private
 		private bool _doUsePhonenumTable=false;
@@ -15,6 +15,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public bool Changed;
+		///<summary>What the user changed since the window opened (set by FormPreferences for all its pages).</summary>
+		public PrefEdits EditedPrefs { get; set; }=new PrefEdits();
 		public List<PrefValSync> ListPrefValSyncs;
 		#endregion Fields - Private
 
@@ -41,11 +43,11 @@ namespace OpenPmsDental {
 			if(!_doUsePhonenumTable && checkPatientPhoneUsePhonenumberTable.Checked) {
 				string msgText="When enabling the use of the phonenumber table a one-time sync of patient phone numbers needs to take place.  This could "+
 					"take a couple minutes.  Continue?";
-				if(MsgBox.Show(this,MsgBoxButtons.OKCancel,msgText)) {
-					if(SyncPhoneNums()) {
-						MsgBox.Show(this,"Done");
-					}
+				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,msgText) || !SyncPhoneNums()) {
+					checkPatientPhoneUsePhonenumberTable.Checked=false;//without its numbers a search by phone would miss patients
+					return;
 				}
+				MsgBox.Show(this,"Done");
 			}
 			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.PatientPhoneUsePhonenumberTable);
 			prefValSync.PrefVal=POut.Bool(checkPatientPhoneUsePhonenumberTable.Checked);
@@ -171,26 +173,31 @@ namespace OpenPmsDental {
 			//	MsgBox.Show(this,"Done");
 			//}
 			//Changed|=Prefs.UpdateBool(PrefName.PatientPhoneUsePhonenumberTable,checkPatientPhoneUsePhonenumberTable.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.TextMsgOkStatusTreatAsNo,checkTextMsgOkStatusTreatAsNo.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.TextOptOutSendNotification,checkDoSendOptOutText.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.FamPhiAccess,checkFamPhiAccess.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ShowFeatureGoogleMaps,checkGoogleAddress.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PriProvDefaultToSelectProv,checkSelectProv.Checked);
-			if(groupBoxSuperFamily.Visible) {//don't save if the groupBox was hidden after editing
-				Changed|=Prefs.UpdateInt(PrefName.SuperFamSortStrategy,comboSuperFamSort.SelectedIndex);
-				Changed|=Prefs.UpdateBool(PrefName.PatientAllSuperFamilySync,checkSuperFamSync.Checked);
-				Changed|=Prefs.UpdateBool(PrefName.SuperFamNewPatAddIns,checkSuperFamAddIns.Checked);
+			WritePrefs();
+			return true;
+		}
+
+		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
+		public void WritePrefs() {
+			Changed|=EditedPrefs.UpdateBool(PrefName.TextMsgOkStatusTreatAsNo,checkTextMsgOkStatusTreatAsNo.Checked,checkTextMsgOkStatusTreatAsNo.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.TextOptOutSendNotification,checkDoSendOptOutText.Checked,checkDoSendOptOutText.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.FamPhiAccess,checkFamPhiAccess.Checked,checkFamPhiAccess.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ShowFeatureGoogleMaps,checkGoogleAddress.Checked,checkGoogleAddress.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PriProvDefaultToSelectProv,checkSelectProv.Checked,checkSelectProv.Text);
+			if(EditedPrefs.IsRecording || groupBoxSuperFamily.Visible) {//don't save if the groupBox was hidden after editing
+				Changed|=EditedPrefs.UpdateInt(PrefName.SuperFamSortStrategy,comboSuperFamSort.SelectedIndex,labelSuperFamSort.Text);
+				Changed|=EditedPrefs.UpdateBool(PrefName.PatientAllSuperFamilySync,checkSuperFamSync.Checked,checkSuperFamSync.Text);
+				Changed|=EditedPrefs.UpdateBool(PrefName.SuperFamNewPatAddIns,checkSuperFamAddIns.Checked,checkSuperFamAddIns.Text);
 			}
 			//Changed|=Prefs.UpdateBool(PrefName.CloneCreateSuperFamily,checkCloneCreateSuperFamily.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ShowPreferedReferrals,checkPreferredReferrals.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AddFamilyInheritsEmail,checkAutoFillPatEmail.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ClinicAllowPatientsAtHeadquarters,checkAllowPatsAtHQ.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PatientSSNMasked,checkPatientSSNMasked.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.PatientDOBMasked,checkPatientDOBMasked.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.SameForFamilyCheckboxesUnchecked,checkSameForFamily.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.ShowPreferredPronounsForPats,checkPreferredPronouns.Checked);
-			Changed|=Prefs.UpdateBool(PrefName.AddressVerifyWithUSPS,checkAddressVerifyWithUSPS.Checked);
-			return true;
+			Changed|=EditedPrefs.UpdateBool(PrefName.ShowPreferedReferrals,checkPreferredReferrals.Checked,checkPreferredReferrals.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AddFamilyInheritsEmail,checkAutoFillPatEmail.Checked,checkAutoFillPatEmail.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ClinicAllowPatientsAtHeadquarters,checkAllowPatsAtHQ.Checked,checkAllowPatsAtHQ.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PatientSSNMasked,checkPatientSSNMasked.Checked,checkPatientSSNMasked.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.PatientDOBMasked,checkPatientDOBMasked.Checked,checkPatientDOBMasked.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.SameForFamilyCheckboxesUnchecked,checkSameForFamily.Checked,checkSameForFamily.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.ShowPreferredPronounsForPats,checkPreferredPronouns.Checked,checkPreferredPronouns.Text);
+			Changed|=EditedPrefs.UpdateBool(PrefName.AddressVerifyWithUSPS,checkAddressVerifyWithUSPS.Checked,checkAddressVerifyWithUSPS.Text);
 		}
 
 		///<summary>OS-DATA (od-service-jobs-api.md, section 4): what this computer knows of the OpenPMS API's claim snapshot job, set by FormPreferences

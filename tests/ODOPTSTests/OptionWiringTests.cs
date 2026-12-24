@@ -164,7 +164,7 @@ namespace ODOPTSTests {
 			StringAssert.Contains(code,"string procCodeListed=InsHistCategories.FindProcCode(procCode);");
 			StringAssert.Contains(code,"InsHistCategories.SetPerioScalingCodeSetting(procCode)");
 			StringAssert.Contains(code,"OdOptions.LogChange(EnumPermType.Setup,\"Insurance History perio scaling procedure code\",");
-			StringAssert.Contains(code,"Changed|=UpdateInsHistPerioScalingCode(ref errorMessage);");
+			StringAssert.Contains(code,"() => SaveInsHistPerioScalingCode(procCode),");
 		}
 		#endregion InsHistPerioScalingCode
 
