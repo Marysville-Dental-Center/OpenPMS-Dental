@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>Which messages the HL7 service writes the area's tables for (docs/specs/api-hl7.md, 2.2). Every area is named here, so a new one is decided:
-		///the lab results' tables and the images are no area yet, and theirs is MedLab's.</summary>
+		///the lab results' tables are no area yet, and theirs is MedLab's.</summary>
 		public static IReadOnlyList<Hl7Exchange> GetWriters(ApiArea apiArea) {
 			switch(apiArea) {
 				case ApiArea.SetupLists://hl7msg and hl7def, with the older setup's properties of eClinicalWorks
@@ -57,6 +57,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return new[] { Hl7Exchange.Definition,Hl7Exchange.EcwOlder };
 				case ApiArea.Clinical:
 					return new[] { Hl7Exchange.Definition };
+				case ApiArea.Images://the PDFs of lab results
+					return new[] { Hl7Exchange.MedLab };
 				case ApiArea.Maintenance:
 				case ApiArea.Email:
 				case ApiArea.CommOptOut:

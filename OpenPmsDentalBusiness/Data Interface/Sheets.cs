@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.WebTypes.WebForms;
 using PdfSharp.Pdf;
 
@@ -49,6 +50,7 @@ namespace OpenPmsDentalBusiness{
 		///webforms, for example, when a sheet is retrieved from the web server and the sheet signatures have already been keyed to the field values and
 		///need to be inserted as-is into the user's db. Return the SheetNum in case we need to use it locally when using middle tier.</Summary>
 		public static long SaveNewSheet(Sheet sheet) {
+			ImagesCalls.CheckDirect("Sheets.SaveNewSheet");//MA-ROUTE-FORMS: the kiosk's sheets are saved together (SheetSaves.CreateMany)
 			//This remoting role check is technically unnecessary but it significantly speeds up the retrieval process for Middle Tier users due to looping.
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				sheet.SheetNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sheet);
@@ -108,6 +110,23 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSheets);
 				return;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				SheetSaves.CreateMany(listSheets,isToKiosk:false,hasParameters:false);
+				return;
+			}
+			InsertNewSheets(listSheets);
+		}
+
+		///<summary>The Central Manager's transfer into the database of another office's program, which no OpenPMS API of this one writes (docs/specs/api-images-forms.md, 2.1).</summary>
+		public static void SaveNewSheetListOtherOffice(List<Sheet> listSheets) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSheets);
+				return;
+			}
+			InsertNewSheets(listSheets);
+		}
+
+		private static void InsertNewSheets(List<Sheet> listSheets) {
 			for(int i=0;i<listSheets.Count;i++) {
 				if(!listSheets[i].IsNew) {
 					continue;
@@ -470,6 +489,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static long Insert(Sheet sheet) {
+			ImagesCalls.CheckDirect("Sheets.Insert");//MA-ROUTE-FORMS: a sheet is saved whole (SheetWindowSave)
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				sheet.SheetNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sheet);
 				return sheet.SheetNum;
@@ -479,6 +499,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Update(Sheet sheet) {
+			ImagesCalls.CheckDirect("Sheets.Update");//MA-ROUTE-FORMS
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheet);
 				return;
@@ -486,15 +507,16 @@ namespace OpenPmsDentalBusiness{
 			Crud.SheetCrud.Update(sheet);
 		}
 
-		///<summary>True when somebody else saved the sheet since this copy of it was read (or last saved here), so that saving it writes over their changes. False for a new sheet, or one that is gone.</summary>
-		public static bool IsChangedSinceRead(Sheet sheet) {
+		///<summary>True when somebody else saved the sheet since this copy of it was read (or last saved here), or deleted it, so that saving it writes over their changes. isDeletedAsRead: it was deleted already then, and is restored now. False for a new sheet, or one that is gone.</summary>
+		public static bool IsChangedSinceRead(Sheet sheet,bool isDeletedAsRead=false) {
 			Meth.NoCheckMiddleTierRole();
 			if(sheet.IsNew || sheet.SheetNum==0) {
 				return false;
 			}
 			Sheet sheetDb=GetOne(sheet.SheetNum);
 			//The DB sheet may not have truly had any changes for current sheet, but someone opened the sheet and clicked OK.
-			return sheetDb!=null && sheetDb.DateTSheetEdited>sheet.DateTSheetEdited;
+			//One that was deleted meanwhile keeps its time: without the question, the save would bring it back unnoticed.
+			return sheetDb!=null && (sheetDb.DateTSheetEdited>sheet.DateTSheetEdited || (sheetDb.IsDeleted && !sheet.IsDeleted && !isDeletedAsRead));
 		}
 
 		///<summary>BUGS-IMAGES 13: the two Audit Trail lines of a sheet saved for another patient than before, one in each patient's chart. Call after the save. Nothing when the patient is the same.</summary>
@@ -512,6 +534,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long sheetNum,long patNum=0,byte showInTerminal=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheetNum,patNum,showInTerminal);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: with its screening, the queue of the patient it is stored under, and the security log's line
+				SheetSaves.Delete(sheetNum);
 				return;
 			}
 			string command="UPDATE sheet SET IsDeleted=1,ShowInTerminal=0 WHERE SheetNum="+POut.Long(sheetNum);
@@ -535,7 +561,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>The sheet fields that SaveParameters inserts for the parameters of sheet, in the order it inserts them. Split from SaveParameters
 		///(S3a-14g) so that GetSignatureKeyAfterSave builds the same fields.</summary>
-		private static List<SheetField> GetParameterFieldsToSave(Sheet sheet){
+		internal static List<SheetField> GetParameterFieldsToSave(Sheet sheet){
 			List<SheetField> listSheetFields=new List<SheetField>();
 			for(int i=0;i<sheet.Parameters.Count;i++){
 				if(sheet.Parameters[i].ParamName.In("PatNum",
@@ -883,6 +909,10 @@ namespace OpenPmsDentalBusiness{
 		public static void ClearFromTerminal(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				SheetSaves.ClearKiosk(patNum);
 				return;
 			}
 			string command="UPDATE sheet SET ShowInTerminal=0 WHERE PatNum="+POut.Long(patNum);

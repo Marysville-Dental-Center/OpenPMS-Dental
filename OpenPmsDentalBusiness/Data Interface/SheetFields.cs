@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using CodeBase;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -10,6 +11,7 @@ namespace OpenPmsDentalBusiness{
 		#region Insert
 
 		public static void InsertMany(List<SheetField> listSheetFields) {
+			ImagesCalls.CheckDirect("SheetFields.InsertMany");//MA-ROUTE-FORMS: a field is saved with its sheet alone, as it is part of what was signed
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSheetFields);
 				return;
@@ -88,6 +90,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static long Insert(SheetField sheetField) {
+			ImagesCalls.CheckDirect("SheetFields.Insert");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				sheetField.SheetFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sheetField);
 				return sheetField.SheetFieldNum;
@@ -97,6 +100,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Update(SheetField sheetField) {
+			ImagesCalls.CheckDirect("SheetFields.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheetField);
 				return;
@@ -106,6 +110,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void DeleteObject(long sheetFieldNum) {
+			ImagesCalls.CheckDirect("SheetFields.DeleteObject");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheetFieldNum);
 				return;
@@ -115,6 +120,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Deletes all existing drawing fields for a sheet from the database and then adds back the list supplied.</summary>
 		public static void SetDrawings(List<SheetField> listSheetFields,long sheetNum) {
+			ImagesCalls.CheckDirect("SheetFields.SetDrawings");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSheetFields,sheetNum);
 				return;
@@ -238,6 +244,7 @@ namespace OpenPmsDentalBusiness{
 		///This function uses a DB comparison rather than a stale list because we are not worried about concurrency of a single sheet and enhancing the
 		///functions that call this would take a lot of restructuring.</summary>
 		public static void Sync(List<SheetField> listSheetFieldsNew,long sheetNum,bool isSigBoxOnly) {
+			ImagesCalls.CheckDirect("SheetFields.Sync");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSheetFieldsNew,sheetNum,isSigBoxOnly);
 				return;

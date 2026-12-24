@@ -265,7 +265,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>The parts of a multipart/form-data body by name: their content type and bytes.</summary>
-		private static Dictionary<string,(string,byte[])> ParseMultipart(string contentType,byte[] arrayBody) {
+		internal static Dictionary<string,(string contentType,byte[] bytes)> ParseMultipart(string contentType,byte[] arrayBody) {
 			Dictionary<string,(string,byte[])> dictParts=new Dictionary<string,(string,byte[])>(StringComparer.Ordinal);
 			string boundary=contentType.Split(';').Select(x => x.Trim()).First(x => x.StartsWith("boundary=",StringComparison.OrdinalIgnoreCase))
 				.Substring("boundary=".Length).Trim('"');

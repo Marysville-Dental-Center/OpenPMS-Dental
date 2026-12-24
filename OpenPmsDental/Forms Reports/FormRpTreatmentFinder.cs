@@ -209,7 +209,7 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.OK;
 			}
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to save the sheets for the selected patients?")) {
-					Sheets.SaveNewSheetList(listSheets);
+					SetupListsL.TrySave(() => Sheets.SaveNewSheetList(listSheets));
 			}
 		}
 

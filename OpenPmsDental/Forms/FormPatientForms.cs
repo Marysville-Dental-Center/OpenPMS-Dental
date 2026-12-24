@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.SheetFramework;
 
 namespace OpenPmsDental {
@@ -352,6 +353,7 @@ namespace OpenPmsDental {
 			}
 			SheetDef sheetDef;
 			Sheet sheet=null;//only useful if not Terminal
+			List<Sheet> listSheetsKiosk=new List<Sheet>();
 			for(int i=0;i<frmSheetPicker.ListSheetDefsSelected.Count;i++) {
 				sheetDef=frmSheetPicker.ListSheetDefsSelected[i];
 				sheet=SheetUtil.CreateSheet(sheetDef,PatNum);
@@ -370,10 +372,19 @@ namespace OpenPmsDental {
 				SheetUtil.CalculateHeights(sheet);
 				if(frmSheetPicker.DoKioskSend) {
 					sheet.InternalNote="";//because null not ok
+					if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: all of them in one save, below
+						listSheetsKiosk.Add(sheet);
+						continue;
+					}
 					sheet.ShowInTerminal=(byte)(Sheets.GetBiggestShowInTerminal(PatNum)+1);
 					Sheets.SaveNewSheet(sheet);//save each sheet.
 					Sheets.SaveParameters(sheet);
 				}
+			}
+			if(listSheetsKiosk.Count>0) {//MA-ROUTE-FORMS
+				SetupListsL.TrySave(() => SheetSaves.CreateMany(listSheetsKiosk,isToKiosk:true,hasParameters:true));
+				FillGrid(refreshFromDb:true);
+				return;
 			}
 			if(frmSheetPicker.DoKioskSend) {
 				//do not show a dialog now.  User will need to click the terminal button.

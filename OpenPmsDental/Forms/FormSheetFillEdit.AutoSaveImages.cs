@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	public partial class FormSheetFillEdit {
@@ -32,6 +33,9 @@ namespace OpenPmsDental {
 			}
 			try {
 				SaveAsDocument('U',"PatientForm");
+			}
+			catch(Exception) when(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				SheetSaves.LogOutput(SheetCur,isKioskCopyFailed:true);
 			}
 			catch(Exception ex) {
 				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString()

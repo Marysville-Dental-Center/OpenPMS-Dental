@@ -1,0 +1,439 @@
+// MA-ROUTE-FORMS (docs/specs/api-images-forms.md, 4.4 and section 11): sheets through the OpenPMS API: Fill Sheet's save with its fields and signatures, one signed before
+// by the program or by the API, what may change while it is signed, a save somebody else came before, a lost answer, the kiosk, batch letters, delete, and that
+// nothing touches the database.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text.Json.Nodes;
+using BPROCTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class SheetsRouteTests {
+		private const string ANSWER="Line one\r\nLine two ";
+		private FormsKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new FormsKit();
+			_kit.ServeSheets();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		#region A sheet
+		private static B.SheetField Field(B.SheetFieldType sheetFieldType,string name,string value,int y,int tabOrder=0) {
+			return new B.SheetField { FieldType=sheetFieldType,FieldName=name,FieldValue=value,FontName="Arial",FontSize=9,XPos=20,YPos=y,Width=300,Height=50,TabOrder=tabOrder,
+				RadioButtonValue="",RadioButtonGroup="",ReportableName="",UiLabelMobile="",UiLabelMobileRadioButton="" };
+		}
+
+		private static B.Sheet NewSheet(B.SheetTypeEnum sheetType=B.SheetTypeEnum.Consent) {
+			B.Sheet sheet=new B.Sheet { SheetType=sheetType,PatNum=11,DateTimeSheet=new DateTime(2026,3,2,9,30,0),FontName="Arial",FontSize=9,Width=850,Height=1100,
+				Description="Consent",InternalNote="",DateTSheetEdited=new DateTime(2026,3,2,9,31,0),IsNew=true };
+			sheet.SheetFields=new List<B.SheetField> { Field(B.SheetFieldType.InputField,"misc",ANSWER,20,tabOrder:1),Field(B.SheetFieldType.CheckBox,"misc","",80),
+				Field(B.SheetFieldType.Drawing,"","300,300;310,310",0),Field(B.SheetFieldType.PatImage,"0","",400),Field(B.SheetFieldType.SigBox,"sig1","",500),
+				Field(B.SheetFieldType.SigBox,"sig2","",600) };
+			sheet.Parameters=new List<B.SheetParameter> { new B.SheetParameter(true,"PatNum") { ParamValue=11L },new B.SheetParameter(false,"AptNum") { ParamValue=44L } };
+			return sheet;
+		}
+
+		///<summary>A stored sheet of 7 fields, the first one its parameter; signed by the program's own code in sig1.</summary>
+		private B.Sheet StoredSheet(bool isSigned=false,long sheetNum=31) {
+			B.Sheet sheet=NewSheet();
+			sheet.IsNew=false;
+			sheet.SheetNum=sheetNum;
+			sheet.SheetFields.Insert(0,Field(B.SheetFieldType.Parameter,"AptNum","44",0));
+			sheet=_kit.StoreSheet(sheet);
+			if(isSigned) {
+				Get(sheet,"sig1").FieldValue=FormsKit.SealInTheProgram(B.Sheets.GetSignatureKey(sheet));
+				sheet=_kit.StoreSheet(sheet);
+				Assert.IsTrue(_kit.IsSheetSignatureValid(sheetNum,"sig1"));
+			}
+			return sheet;
+		}
+
+		private static B.SheetField Get(B.Sheet sheet,string fieldName) {
+			return sheet.SheetFields.Single(x => x.FieldName==fieldName);
+		}
+
+		private static B.SheetField GetCheckBox(B.Sheet sheet) {
+			return sheet.SheetFields.Single(x => x.FieldType==B.SheetFieldType.CheckBox);
+		}
+
+		private static FormBoxSave Drawn(B.Sheet sheet,string fieldName) {
+			return new FormBoxSave(Get(sheet,fieldName),keyText => FormSignatures.ToSent(new List<List<PointF>> { new List<PointF> { new PointF(20,20),new PointF(80,40) } },
+				new SizeF(300,50)));
+		}
+
+		private static bool Save(SheetWindowSave sheetWindowSave,B.Sheet sheet,SheetSaveOptions options,params FormBoxSave[] arrayBoxes) {
+			bool isChangedElsewhere=sheetWindowSave.IsChangedElsewhere(sheet);
+			sheetWindowSave.Save(sheet,arrayBoxes.ToList(),options);
+			return isChangedElsewhere;
+		}
+		#endregion A sheet
+
+		#region New
+		[TestMethod]
+		public void ANewSheet_IsOneCall_ParametersFirst_SignedOverWhatIsStored() {
+			B.Sheet sheet=NewSheet();
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true },Drawn(sheet,"sig1"));
+			JsonArray jsonArrayFields=_kit.GetBody()["Fields"]!.AsArray();
+			_kit.AssertRequests("POST /sheets/Save");
+			CollectionAssert.AreEqual(new[] { "Parameter","InputField","CheckBox","Drawing","PatImage","SigBox","SigBox" },
+				jsonArrayFields.Select(x => (string)x!["FieldType"]!).ToArray());
+			FormsKit.AssertJson("{'Strokes':[[[20,20],[80,40]]],'BoxWidth':300,'BoxHeight':50}",jsonArrayFields[5]!["Signature"]);
+			Assert.IsFalse(jsonArrayFields[5]!.AsObject().ContainsKey("FieldValue"));
+			Assert.IsFalse(sheet.IsNew);
+			Assert.AreEqual(sheet.SheetNum,sheet.SheetFields[0].SheetNum);
+			Assert.AreEqual("AptNum",sheet.Parameters.Single().ParamName);
+			Assert.AreEqual(ANSWER,_kit.StoredSheet(sheet.SheetNum).SheetFields[1].FieldValue,"line ends and spaces as typed");
+			Assert.IsTrue(_kit.IsSheetSignatureValid(sheet.SheetNum,"sig1"));
+			Assert.IsFalse(_kit.IsSheetSignatureValid(sheet.SheetNum,"sig2"));
+		}
+
+		[TestMethod]
+		public void APadsSignature_IsMadeOverTheValuesAsTheApiWillHaveThem_NewAndLater() {
+			B.Sheet sheet=NewSheet();
+			string keyTextSigned="";
+			FormBoxSave Pad(string fieldName) {
+				return new FormBoxSave(Get(sheet,fieldName),keyText => {
+					keyTextSigned=keyText;
+					return new JsonObject { ["Device"]=new JsonObject { ["Signature"]="ABCDEF",["KeySha256"]=FormSignatures.GetKeySha256(keyText) } };
+				});
+			}
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true },Pad("sig1"));//the fake refuses another key, as the API does
+			Assert.AreEqual(B.Sheets.GetSignatureKey(_kit.StoredSheet(sheet.SheetNum)),keyTextSigned);
+			sheet.SheetFields.RemoveAll(x => x.FieldType==B.SheetFieldType.Drawing);
+			sheet.SheetFields.Insert(0,Field(B.SheetFieldType.Drawing,"","1,1;2,2",0));
+			GetCheckBox(sheet).FieldValue="X";
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true },Pad("sig1"),Pad("sig2"));
+			Assert.AreEqual("44"+ANSWER+"X1,1;2,2",keyTextSigned);
+			Assert.AreEqual("1ABCDEF",Get(_kit.StoredSheet(sheet.SheetNum),"sig2").FieldValue);
+		}
+
+		[TestMethod]
+		public void ALostAnswer_MakesNoSecondSheet_AndWhatWasTypedSinceIsSaved() {
+			B.Sheet sheet=NewSheet();
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			_kit.Api.CountAnswersToLose=2;//the transport sends it a second time by itself
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true },Drawn(sheet,"sig1")));
+			Assert.IsTrue(sheet.IsNew);
+			GetCheckBox(sheet).FieldValue="X";
+			Assert.IsFalse(Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true },Drawn(sheet,"sig1")),"its own save is nobody else's");
+			Assert.AreEqual(1,_kit.Api.Documents.Count);
+			Assert.AreEqual(7,_kit.StoredSheet(sheet.SheetNum).SheetFields.Count);
+			Assert.AreEqual("X",GetCheckBox(_kit.StoredSheet(sheet.SheetNum)).FieldValue);
+			Assert.IsTrue(_kit.IsSheetSignatureValid(sheet.SheetNum,"sig1"),"made again over the changed answers");
+		}
+
+		[TestMethod]
+		public void ALostAnswer_SavedAgainUnchanged_WritesNothingMore() {
+			B.Sheet sheet=NewSheet();
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			_kit.Api.CountAnswersToLose=2;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true },Drawn(sheet,"sig1")));
+			_kit.TakeRequests();
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true },Drawn(sheet,"sig1"));
+			_kit.AssertRequests("POST /sheets/Save");
+			Assert.AreEqual(7,sheet.SheetFields.Count);
+		}
+		#endregion New
+
+		#region Changed
+		[TestMethod]
+		public void AChange_SendsEveryNumber_AndOnlyWhatDiffers() {
+			B.Sheet sheet=StoredSheet();
+			GetCheckBox(sheet).FieldValue="X";
+			sheet.Description="Consent for surgery";
+			Assert.IsFalse(Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true }));
+			JsonObject body=_kit.GetBody();
+			_kit.AssertRequests("GET /sheets/31/Whole","POST /sheets/Save");
+			FormsKit.AssertJson("{'Description':'Consent for surgery'}",body["Sheet"]);
+			Assert.AreEqual(7,body["Fields"]!.AsArray().Count);
+			Assert.AreEqual(1,body["Fields"]!.AsArray().Count(x => x!.AsObject().Count==2));
+			Assert.IsFalse(body.ContainsKey("ClearSignatures"));
+		}
+
+		[TestMethod]
+		public void NothingChanged_NothingIsSent() {
+			B.Sheet sheet=StoredSheet(isSigned:true);
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			Assert.IsFalse(sheetWindowSave.IsChangedElsewhere(sheet));
+			Assert.IsFalse(sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions()),"so the program writes the line that OK always writes");
+			_kit.AssertRequests("GET /sheets/31/Whole");
+			Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
+		}
+
+		[TestMethod]
+		public void SignedByTheProgram_WhatIsNotPartOfIt_Changes_AndItStaysValid() {
+			B.Sheet sheet=StoredSheet(isSigned:true);
+			sheet.Description="Another name";
+			sheet.InternalNote="A note";
+			sheet.PatNum=12;
+			sheet.DateTimeSheet=new DateTime(2026,3,3,8,0,0);
+			sheet.SheetFields.ForEach(x => x.FontSize-=0.5f);
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions());
+			Assert.IsFalse(_kit.GetBody().ContainsKey("ClearSignatures"));
+			Assert.AreEqual(12,_kit.StoredSheet(31).PatNum);
+			Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
+		}
+
+		[TestMethod]
+		public void SignedByTheProgram_AnotherBoxSignedLater_BothAreValid() {
+			B.Sheet sheet=StoredSheet(isSigned:true);
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsInKiosk=true },Drawn(sheet,"sig2"));
+			Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
+			Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig2"));
+		}
+
+		[TestMethod]
+		public void Signed_AChangedAnswer_IsRefusedUntilUnlocked_ThenItsSignatureGoes() {
+			B.Sheet sheet=StoredSheet(isSigned:true);
+			GetCheckBox(sheet).FieldValue="X";
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions()));
+			Assert.AreEqual("signed",ex.Code);
+			Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
+			ex=Assert.ThrowsExactly<ApiException>(() => Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true,IsInKiosk=true }));
+			Assert.AreEqual("signed",ex.Code,"never in the kiosk");
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true });
+			Assert.AreEqual("",Get(_kit.StoredSheet(31),"sig1").FieldValue);
+		}
+
+		[TestMethod]
+		public void ALockedText_WrittenBackWithOtherLineEnds_IsNoChange() {
+			B.Sheet sheet=StoredSheet();
+			sheet.SheetFields.Single(x => x.FieldValue==ANSWER).IsLocked=true;
+			sheet=_kit.StoreSheet(sheet);
+			sheet.SheetFields.Single(x => x.FieldValue==ANSWER).FieldValue=ANSWER.Replace("\r\n","\n");
+			sheet.InternalNote="Read";
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true });
+			Assert.AreEqual(ANSWER,_kit.StoredSheet(31).SheetFields[1].FieldValue);
+		}
+
+		[TestMethod]
+		public void SavedElsewhereSince_IsAsked_AndWrittenOverOnlyAfterYes() {
+			B.Sheet sheet=StoredSheet();
+			B.Sheet sheetTheirs=_kit.StoredSheet(31);
+			sheetTheirs.DateTSheetEdited=sheet.DateTSheetEdited.AddMinutes(5);
+			Get(sheetTheirs,"sig1").FieldValue=FormsKit.SealInTheProgram(B.Sheets.GetSignatureKey(sheetTheirs));
+			_kit.StoreSheet(sheetTheirs);
+			GetCheckBox(sheet).FieldValue="X";
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			Assert.IsTrue(sheetWindowSave.IsChangedElsewhere(sheet));
+			_kit.AssertRequests("GET /sheets/31/Whole");
+			sheetWindowSave.Overwrite();
+			sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions());
+			Assert.AreEqual("X",GetCheckBox(_kit.StoredSheet(31)).FieldValue);
+			Assert.AreEqual("",Get(_kit.StoredSheet(31),"sig1").FieldValue,"never kept over other values");
+		}
+
+		[TestMethod]
+		public void SavedElsewhereBetweenTheReadAndTheSave_IsRefused_AndTheNextSaveAsks() {
+			B.Sheet sheet=StoredSheet();
+			sheet.Description="Mine";
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			_kit.Api.ActionBeforeWrite=() => {
+				B.Sheet sheetTheirs=_kit.StoredSheet(31);
+				sheetTheirs.Description="Theirs";
+				sheetTheirs.DateTSheetEdited=sheet.DateTSheetEdited.AddMinutes(5);
+				_kit.StoreSheet(sheetTheirs);
+			};
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true }));
+			Assert.AreEqual("Theirs",_kit.StoredSheet(31).Description);
+			Assert.IsTrue(sheetWindowSave.IsChangedElsewhere(sheet));
+		}
+
+		[TestMethod]
+		public void DeletedElsewhereSince_IsAsked_AndAYesRestoresIt() {
+			B.Sheet sheet=StoredSheet();
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			_kit.Api.Documents[FormsKit.PathSheet(31)]["Sheet"]!["IsDeleted"]=true;
+			Assert.IsTrue(sheetWindowSave.IsChangedElsewhere(sheet));
+			sheetWindowSave.Overwrite();
+			sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions { IsUnlocked=true });
+			FormsKit.AssertJson("{'IsDeleted':false}",_kit.GetBody()["Sheet"]);
+			Assert.IsFalse(_kit.StoredSheet(31).IsDeleted);
+		}
+
+		[TestMethod]
+		public void ToPrint_AndToTheKiosk_MayLeaveOutWhatIsRequired() {
+			B.Sheet sheet=StoredSheet();
+			sheet.InternalNote="x";
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true,IsRequiredSkipped=true });
+			Assert.IsTrue((bool)_kit.GetBody()["RequiredSkipped"]!);
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true,IsRequiredSkipped=true,IsToKiosk=true });
+			Assert.IsTrue((bool)_kit.GetBody()["ToKiosk"]!);
+			Assert.AreEqual(4,sheet.ShowInTerminal,"the number the API gave it");
+		}
+		#endregion Changed
+
+		#region Change User
+		[TestMethod]
+		public void WhoSignedWithChangeUser_IsNamedAtTheBox_AndSoIsTheOther() {
+			B.Sheet sheet=StoredSheet();
+			using ApiSigners apiSigners=new ApiSigners();
+			apiSigners.Change(2,9,isDomainAuthenticated:true);
+			FormBoxSave box1=Drawn(sheet,"sig1");
+			FormBoxSave box2=Drawn(sheet,"sig2");
+			box2.IsSignerChanged=true;
+			box2.IsSignerByDomain=true;
+			box2.Signer=apiSigners.Get(2);
+			_kit.Server.ClearRequests();
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true },box1,box2);
+			JsonArray jsonArrayFields=_kit.GetBody()["Fields"]!.AsArray();
+			Assert.AreEqual(7,(long)jsonArrayFields[5]!["Signature"]!["SignerUserNum"]!);
+			Assert.AreEqual(9,(long)jsonArrayFields[6]!["Signature"]!["SignerUserNum"]!);
+			Assert.IsTrue((bool)jsonArrayFields[6]!["Signature"]!["SignerByDomain"]!);
+			StringAssert.StartsWith(_kit.Server.GetRequests().Last().GetHeader("Openpms-Signer"),"Bearer ");
+		}
+		#endregion Change User
+
+		#region Without the window
+		[TestMethod]
+		public void SheetsForTheKiosk_GoTogether_WithTheirParameters_AndTheApiQueuesThem() {
+			List<B.Sheet> listSheets=new List<B.Sheet> { NewSheet(),NewSheet() };
+			SheetSaves.CreateMany(listSheets,isToKiosk:true,hasParameters:true);
+			JsonArray jsonArraySheets=_kit.GetBody()["Sheets"]!.AsArray();
+			_kit.AssertRequests("POST /sheets/SaveNew");
+			Assert.AreEqual(2,jsonArraySheets.Count);
+			Assert.IsTrue((bool)jsonArraySheets[0]!["ToKiosk"]!);
+			Assert.IsFalse(jsonArraySheets[0]!["Sheet"]!.AsObject().ContainsKey("ShowInTerminal"));
+			Assert.AreEqual("Parameter",(string?)jsonArraySheets[0]!["Fields"]![0]!["FieldType"]);
+			Assert.IsTrue(listSheets.All(x => x.SheetNum>0 && !x.IsNew));
+		}
+
+		[TestMethod]
+		public void BatchLetters_AreKept_InLotsOfTwoHundred_AndThoseThatAreSavedAreNotSentAgain() {
+			List<B.Sheet> listSheets=Enumerable.Range(0,201).Select(x => NewSheet(B.SheetTypeEnum.PatientLetter)).ToList();
+			B.Sheets.SaveNewSheetList(listSheets);
+			_kit.AssertRequests("POST /sheets/SaveNew","POST /sheets/SaveNew");
+			B.Sheets.SaveNewSheetList(listSheets);
+			_kit.AssertRequests();
+		}
+
+		[TestMethod]
+		public void Delete_ReadsAndDeletes_AndOneThatIsGoneIsNoError() {
+			StoredSheet(isSigned:true);
+			B.Sheets.Delete(31);
+			_kit.AssertRequests("GET /sheets/31/Whole","DELETE /sheets/31");
+			Assert.IsTrue(_kit.StoredSheet(31).IsDeleted);
+			B.Sheets.Delete(32);
+			_kit.AssertRequests("GET /sheets/32/Whole");
+		}
+
+		[TestMethod]
+		public void TheKiosksQueue_IsCleared_AndAPdfIsLogged() {
+			B.Sheets.ClearFromTerminal(11);
+			FormsKit.AssertJson("{'PatNum':11}",_kit.GetBody());
+			_kit.AssertRequests("POST /sheets/ClearKiosk");
+			SheetSaves.LogOutput(StoredSheet());
+			FormsKit.AssertJson("{'Kind':'PdfCreated','SheetNum':31}",_kit.GetBody());
+			B.Sheet sheet=NewSheet(B.SheetTypeEnum.Statement);
+			SheetSaves.LogOutput(sheet,isKioskCopyFailed:true);
+			FormsKit.AssertJson("{'Kind':'KioskCopyFailed','PatNum':11,'Description':'Consent','DateTimeSheet':'"+FormsKit.ToText(sheet.DateTimeSheet)+"'}",_kit.GetBody());
+		}
+
+		[TestMethod]
+		public void ADirectWriter_StopsWhileTheAreaIsOn() {
+			B.Sheet sheet=NewSheet();
+			foreach(Action action in new Action[] { () => B.Sheets.Insert(sheet),() => B.Sheets.Update(sheet),() => B.Sheets.SaveNewSheet(sheet),() => B.Sheets.SaveParameters(sheet),
+				() => B.SheetFields.Insert(sheet.SheetFields[0]),() => B.SheetFields.Update(sheet.SheetFields[0]),() => B.SheetFields.DeleteObject(1),
+				() => B.SheetFields.Sync(sheet.SheetFields,31,false) })
+			{
+				StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(action).Message,"OpenPMS API");
+			}
+			_kit.AssertRequests();
+		}
+		#endregion Without the window
+
+		#region The window
+		private static FormSheetFillEdit Open(B.Sheet sheet,bool isInTerminal=false) {
+			FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit { SheetCur=sheet,IsInTerminal=isInTerminal };
+			Assert.AreNotEqual(IntPtr.Zero,formSheetFillEdit.Handle);
+			WindowRig.Call(formSheetFillEdit,"FormSheetFillEdit_Load");
+			return formSheetFillEdit;
+		}
+
+		private static void AssertMayEdit(FormSheetFillEdit formSheetFillEdit) {
+			string reason="";
+			B.Security.IsAuthorized(B.EnumPermType.SheetEdit,formSheetFillEdit.SheetCur.DateTimeSheet,actionNotAuthorized:x => reason=x);
+			Assert.IsTrue(WindowRig.Get<System.Windows.Forms.Control>(formSheetFillEdit,"butOK").Enabled,"The test's user may edit: "+reason);
+		}
+
+		private static SignatureBoxWrapper Box(FormSheetFillEdit formSheetFillEdit,string fieldName) {
+			return WindowRig.Get<List<SignatureBoxWrapper>>(formSheetFillEdit,"_listSignatureBoxWrappers").Single(x => ((B.SheetField)x.Tag!).FieldName==fieldName);
+		}
+
+		[TestMethod]
+		public void Window_ANewSheet_SignedAndSaved_IsValidWhenOpenedAgain() {
+			long sheetNum=0;
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormSheetFillEdit formSheetFillEdit=Open(NewSheet());
+				FormsKit.Draw(Box(formSheetFillEdit,"sig1"));
+				WindowRig.Call(formSheetFillEdit,"butOK_Click");
+				sheetNum=formSheetFillEdit.SheetCur.SheetNum;
+				Assert.AreEqual(System.Windows.Forms.DialogResult.OK,formSheetFillEdit.DialogResult);
+			});
+			Assert.AreEqual("",string.Join("|",listMessages.Concat(_kit.ListShown)));
+			_kit.AssertRequests("POST /sheets/Save");
+			WindowRig.Run(() => {
+				Assert.IsTrue(_kit.IsSheetSignatureValid(sheetNum,"sig1"));
+				using FormSheetFillEdit formSheetFillEdit=Open(_kit.StoredSheet(sheetNum));
+				Assert.IsTrue(Box(formSheetFillEdit,"sig1").IsValid);
+				Assert.IsFalse(WindowRig.Get<System.Windows.Forms.Control>(formSheetFillEdit,"panelMain").Enabled,"signed: it opens locked");
+				WindowRig.Get<System.Windows.Forms.Control>(formSheetFillEdit,"textNote").Text="Read";
+				WindowRig.Call(formSheetFillEdit,"butOK_Click");
+				Assert.IsTrue(_kit.IsSheetSignatureValid(sheetNum,"sig1"));
+			});
+		}
+
+		[TestMethod]
+		public void Window_SignedByTheProgram_UnlockedAndChanged_LosesItsSignature_SignedAgainItIsValid() {
+			StoredSheet(isSigned:true);
+			WindowRig.Run(() => {
+				using FormSheetFillEdit formSheetFillEdit=Open(_kit.StoredSheet(31));
+				AssertMayEdit(formSheetFillEdit);
+				WindowRig.Call(formSheetFillEdit,"butUnlock_Click");
+				GetCheckBox(formSheetFillEdit.SheetCur).FieldValue="X";
+				WindowRig.Call(formSheetFillEdit,"ClearSigs");
+				FormsKit.Draw(Box(formSheetFillEdit,"sig2"));
+				WindowRig.Call(formSheetFillEdit,"butOK_Click");
+				Assert.AreEqual("",string.Join("|",_kit.ListShown));
+				Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig2"));
+				Assert.AreEqual("",Get(_kit.StoredSheet(31),"sig1").FieldValue);
+			});
+		}
+
+		[TestMethod]
+		public void Window_ARefusal_IsShown_AndTheWindowKeepsTheAnswersAndTheSignature() {
+			StoredSheet();
+			WindowRig.Run(() => {
+				using FormSheetFillEdit formSheetFillEdit=Open(_kit.StoredSheet(31));
+				FormsKit.Draw(Box(formSheetFillEdit,"sig1"));
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","Not authorized for Sheet Edit");
+				WindowRig.Call(formSheetFillEdit,"butOK_Click");
+				Assert.AreEqual(1,_kit.ListShown.Count);
+				Assert.AreNotEqual(System.Windows.Forms.DialogResult.OK,formSheetFillEdit.DialogResult);
+				Assert.IsTrue(Box(formSheetFillEdit,"sig1").GetSigChanged());
+				WindowRig.Call(formSheetFillEdit,"butOK_Click");
+				Assert.AreEqual(System.Windows.Forms.DialogResult.OK,formSheetFillEdit.DialogResult);
+				Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
+			});
+		}
+		#endregion The window
+	}
+}

@@ -195,7 +195,7 @@ namespace CentralManager {
 				sheet.PatNum=0;
 				sheet.IsNew=true;
 			}
-			Sheets.SaveNewSheetList(listSheets);
+			Sheets.SaveNewSheetListOtherOffice(listSheets);
 			return true;
 		}
 

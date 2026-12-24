@@ -248,7 +248,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDone_Click(object sender,EventArgs e) {
-			Sheets.ClearFromTerminal(PatNum);
+			if(!SetupListsL.TrySave(() => Sheets.ClearFromTerminal(PatNum))) {
+				return;
+			}
 			labelForms.Visible=false;
 			listForms.Visible=false;
 			butDone.Visible=false;

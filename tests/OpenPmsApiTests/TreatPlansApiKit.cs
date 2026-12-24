@@ -224,13 +224,13 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>tpsig::electronic.</summary>
-		private static string Electronic(string text) {
+		internal static string Electronic(string text) {
 			byte[] arrayBytes=Encoding.UTF8.GetBytes(text);
 			return "-2147483648,-2147483648;-2147483648,-2147483648;"+string.Join(";",arrayBytes.Chunk(2).Select(x => x[0]+","+(x.Length>1 ? x[1] : int.MinValue)));
 		}
 
 		///<summary>tpsig::points: scaled into 331 by 79, whole numbers, 0,0 after each stroke.</summary>
-		private static string Points(JsonArray jsonArrayStrokes,double width,double height) {
+		internal static string Points(JsonArray jsonArrayStrokes,double width,double height) {
 			double factor=Math.Min(331/width,79/height);
 			List<string> listPoints=new List<string>();
 			foreach(JsonNode? stroke in jsonArrayStrokes) {

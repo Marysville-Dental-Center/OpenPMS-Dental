@@ -61,6 +61,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-TASKS: tasks with their notes, attachments, lists, subscriptions, unread marks and history, commlogs, alerts with their categories and
 		///subscriptions, and staff messages (docs/specs/api-tasks-commlog.md, saves in Api/Tasks). Not in AreasInThisBuild: switched on with patients or after them.</summary>
 		TasksCommlog,
+		///<summary>MA-ROUTE-FORMS: the whole of images: sheets, eForms, their layouts, chart letters, EOBs and screenings, and with the documents' half documents, mounts and
+		///captures (docs/specs/api-images-forms.md, saves in Api/Images). Not in AreasInThisBuild: switched on whole.</summary>
+		Images,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -164,6 +167,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.TreatmentPlans:
 				case ApiArea.Clinical:
 				case ApiArea.TasksCommlog:
+				case ApiArea.Images:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -202,6 +206,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "the chart's clinical records";
 				case ApiArea.TasksCommlog:
 					return "tasks, commlogs and alerts";
+				case ApiArea.Images:
+					return "images, sheets and forms";
 				default:
 					return apiArea.ToString();
 			}
@@ -241,6 +247,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return Clinical.ClinicalOperations.OperationIds;
 				case ApiArea.TasksCommlog:
 					return TasksArea.TaskOperations.OperationIds;
+				case ApiArea.Images:
+					return ImagesArea.ImagesOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -278,6 +286,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (Clinical.ClinicalOperations.ResourcePath,Clinical.ClinicalOperations.FeatureClinicalArea);
 				case ApiArea.TasksCommlog://the same
 					return (TasksArea.TaskOperations.ResourcePath,TasksArea.TaskOperations.FeatureTasksCommlogArea);
+				case ApiArea.Images://the same
+					return (ImagesArea.ImagesOperations.ResourcePath,ImagesArea.ImagesOperations.FeatureImagesArea);
 				default:
 					return null;
 			}

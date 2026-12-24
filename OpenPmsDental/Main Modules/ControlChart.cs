@@ -21,6 +21,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
@@ -8800,6 +8801,12 @@ namespace OpenPmsDental {
 					sheet=Sheets.GetSheet(sheetNum);
 				}
 				//This specific sheet was saved as a document due to it having a procedure grid and cannot be deleted through FormSheetFillEdit
+				if(sheet!=null && ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: the API deletes the letter's PDF too, and writes the security log
+					if(SetupListsL.TrySave(() => Sheets.Delete(sheet.SheetNum)) && Documents.GetByNum(sheet.DocNum,true)!=null) {
+						MsgBox.Show(this,"The letter was deleted, but its PDF is still in Images: it is in use, or another sheet shows it.");
+					}
+					continue;
+				}
 				if(sheet!=null) {
 					Sheets.Delete(sheet.SheetNum);//just changes status instead of actually removing
 					SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,sheet.PatNum,sheet.Description

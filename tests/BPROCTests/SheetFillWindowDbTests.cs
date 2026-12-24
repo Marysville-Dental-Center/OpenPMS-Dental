@@ -258,5 +258,21 @@ namespace BPROCTests {
 			Assert.AreEqual("Changed elsewhere",sheetNow.Description);
 			Assert.AreEqual(0,sheetNow.ShowInTerminal);
 		}
+
+		///<summary>MA-ROUTE-FORMS, bug 60: a sheet deleted on another computer came back with the save, without a word. The question is answered with its X here, which is Cancel.
+		///Restoring a sheet that opened as deleted asks nothing.</summary>
+		[TestMethod]
+		public void ASheetDeletedElsewhere_IsAskedAbout_AndNotBroughtBackUnnoticed() {
+			Sheet sheet=NewSheet(isSigned:false);
+			List<string> listMessages=Fill(sheet.SheetNum,formSheetFillEdit => {
+				Sheets.Delete(sheet.SheetNum);
+				WindowRig.Call(formSheetFillEdit,"butOK_Click");
+			});
+			StringAssert.Contains(listMessages.Single(),"There have been changes to this sheet since it was loaded.");
+			Assert.IsTrue(Sheets.GetOne(sheet.SheetNum).IsDeleted);
+			listMessages=Fill(sheet.SheetNum,formSheetFillEdit => WindowRig.Call(formSheetFillEdit,"butRestore_Click"));
+			Assert.AreEqual(0,listMessages.Count,string.Join("|",listMessages));
+			Assert.IsFalse(Sheets.GetOne(sheet.SheetNum).IsDeleted);
+		}
 	}
 }

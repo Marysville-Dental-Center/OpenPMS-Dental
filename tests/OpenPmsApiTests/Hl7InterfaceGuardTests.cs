@@ -57,7 +57,7 @@ namespace OpenPmsApi.Tests {
 			foreach(ApiArea apiArea in Enum.GetValues<ApiArea>()) {
 				Assert.IsNotNull(Hl7InterfaceGuard.GetWriters(apiArea),apiArea.ToString());//throws for an area nobody decided
 			}
-			foreach(ApiArea apiArea in new[] { ApiArea.SetupLists,ApiArea.Patients,ApiArea.Appointments,ApiArea.Procedures,ApiArea.Clinical }) {
+			foreach(ApiArea apiArea in new[] { ApiArea.SetupLists,ApiArea.Patients,ApiArea.Appointments,ApiArea.Procedures,ApiArea.Clinical,ApiArea.Images }) {
 				SwitchOn(apiArea);
 				Assert.AreNotEqual("",Hl7InterfaceGuard.GetReasonServiceStops(),apiArea.ToString());
 			}

@@ -29,6 +29,9 @@
     <Compile Include="..\SpeechReaderTests\MadeUpPractice.cs">
       <Link>MadeUpPractice.cs</Link>
     </Compile>
+    <Compile Include="..\BPROCTests\WindowRig.cs">
+      <Link>WindowRig.cs</Link>
+    </Compile>
     <Compile Include="..\GroupNoteTests\ScratchDb.cs">
       <Link>Shared\GroupNoteScratchDb.cs</Link>
     </Compile>

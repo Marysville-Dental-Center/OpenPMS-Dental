@@ -391,7 +391,8 @@ namespace OpenPmsDentalBusiness.Api {
 			if((apiCall.TokenSigner!=null && apiOperation.Signers<1) || (apiCall.TokenSigner2!=null && apiOperation.Signers<2)) {
 				throw new ArgumentException(apiOperation.OperationId+" takes no signature of another user.",nameof(apiCall));
 			}
-			if(apiOperation.TypeRequest==null && apiCall.Body!=null) {
+			//A file goes with its record in an operation that takes nothing else: its request has no JSON type (SendMultipart).
+			if(apiOperation.TypeRequest==null && apiCall.Body!=null && !(apiCall.FilePart!=null && apiCall.Body is JsonObject)) {
 				throw new ArgumentException(apiOperation.OperationId+" takes no body.",nameof(apiCall));
 			}
 			if(apiOperation.TypeRequest!=null && (apiCall.Body==null || (apiCall.Body.GetType()!=apiOperation.TypeRequest && !(apiCall.Body is JsonObject)))) {

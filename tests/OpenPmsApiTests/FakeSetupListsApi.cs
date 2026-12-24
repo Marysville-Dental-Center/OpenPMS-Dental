@@ -51,6 +51,8 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>What a GET of the path answers, by path ("/lettermerges/5/Whole").</summary>
 		public Dictionary<string,JsonObject> Documents { get; }=new Dictionary<string,JsonObject>(StringComparer.Ordinal);
+		///<summary>Each file that came with its record (multipart/form-data): the JSON part and the file.</summary>
+		public List<(JsonObject body,byte[] file)> ListFiles { get; }=new List<(JsonObject,byte[])>();
 		///<summary>This many of the next writes are carried out and then their connection aborted.</summary>
 		public int CountAnswersToLose { get; set; }
 		///<summary>The next write is refused with this, before anything is done.</summary>
@@ -63,7 +65,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>Serves an operation. funcDocument: the path of the document whose ETag its If-Match must be ("" for a new record, which has none); null for an
-		///operation without. funcCarry does it and returns the answer (null: 204).</summary>
+		///operation without, and a function that gives null for one whose If-Match is looked at by the test. funcCarry does it and returns the answer (null: 204).</summary>
 		public void Serve(ApiOperation apiOperation,Func<Call,JsonNode?> funcCarry,Func<Call,string>? funcDocument=null) {
 			_listHandlers.RemoveAll(x => x.ApiOperation==apiOperation);
 			_listHandlers.Add(new Handler { ApiOperation=apiOperation,FuncCarry=funcCarry,FuncDocument=funcDocument,
@@ -82,7 +84,15 @@ namespace OpenPmsApi.Tests {
 					}
 					return (200,document.ToJsonString(),ETagOf(document),"application/json",false,false);
 				}
-				string request=method+" "+recordedRequest.PathAndQuery+"\n"+recordedRequest.Body;
+				JsonObject? bodyOfFile=null;
+				string bodyText=recordedRequest.Body;
+				if(recordedRequest.GetHeader("Content-Type").StartsWith("multipart/form-data",StringComparison.OrdinalIgnoreCase)) {
+					Dictionary<string,(string contentType,byte[] bytes)> dictParts=FakeCommApi.ParseMultipart(recordedRequest.GetHeader("Content-Type"),recordedRequest.BodyBytes);
+					bodyText=Encoding.UTF8.GetString(dictParts.Single(x => x.Key!="File").Value.bytes);
+					bodyOfFile=JsonNode.Parse(bodyText)!.AsObject();
+					ListFiles.Add((bodyOfFile,dictParts["File"].bytes));
+				}
+				string request=method+" "+recordedRequest.PathAndQuery+"\n"+bodyText;
 				string key=recordedRequest.GetHeader("Idempotency-Key");
 				try {
 					if(key!="" && _dictAnswers.TryGetValue(key,out (string request,int status,string body,string eTag) answerKept)) {
@@ -103,12 +113,18 @@ namespace OpenPmsApi.Tests {
 						??throw new Refusal(404,"not_served",method+" "+path+" is not served.");
 					Call call=new Call {
 						Values=handler.Regex.Match(path).Groups.Cast<Group>().Skip(1).Select(x => Uri.UnescapeDataString(x.Value)).ToArray(),
-						Body=ParseBody(handler.ApiOperation,recordedRequest.Body),
+						Body=bodyOfFile??ParseBody(handler.ApiOperation,recordedRequest.Body),
 						Confirm=GetConfirm(recordedRequest.PathAndQuery),
 					};
-					string pathDocument=handler.FuncDocument?.Invoke(call)??"";
+					string? pathDocumentGiven=handler.FuncDocument==null ? "" : handler.FuncDocument(call);
+					string pathDocument=pathDocumentGiven??"";
 					string ifMatch=recordedRequest.GetHeader("If-Match");
-					if(pathDocument=="" ? ifMatch!="" : ifMatch=="") {
+					if(pathDocumentGiven==null) {
+						if(ifMatch=="") {
+							throw new Refusal(422,"validation_failed","If-Match is wrong for this request.");
+						}
+					}
+					else if(pathDocument=="" ? ifMatch!="" : ifMatch=="") {
 						throw new Refusal(422,"validation_failed","If-Match is wrong for this request.");
 					}
 					if(pathDocument!="" && ifMatch!="*" && ifMatch!=ETagOf(Documents[pathDocument])) {

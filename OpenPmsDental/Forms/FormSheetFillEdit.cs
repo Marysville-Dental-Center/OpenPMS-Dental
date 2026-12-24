@@ -13,6 +13,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using PdfSharp.Drawing;
 
 namespace OpenPmsDental {
@@ -168,7 +169,7 @@ namespace OpenPmsDental {
 				SaveSignaturePayPlan();
 			}
 			else {
-				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData()) {
+				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
 					return;
 				}
 				if(hasSheetFromDb) {
@@ -248,7 +249,7 @@ namespace OpenPmsDental {
 				SaveSignaturePayPlan();
 			}
 			else {
-				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData()) {
+				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
 					return;
 				}
 				if(hasSheetFromDb && SheetCur.SheetType!=SheetTypeEnum.TreatmentPlan) {
@@ -275,7 +276,12 @@ namespace OpenPmsDental {
 				FriendlyException.Show(Lan.g(this,"Unable to open the file."),ex);
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString()+" pdf was created");
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
+				SheetSaves.LogOutput(SheetCur);
+			}
+			else {
+				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString()+" pdf was created");
+			}
 			if(SheetCur.SheetType==SheetTypeEnum.Statement && SaveStatementToDocDelegate!=null) {
 				SaveStatementToDocDelegate(StatementCur,SheetCur,DataSet_,filePathAndName);
 			}
@@ -303,7 +309,7 @@ namespace OpenPmsDental {
 				SaveSignaturePayPlan();
 			}
 			else {
-				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData()) {
+				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
 					return;
 				}
 				if(hasSheetFromDb) {
@@ -355,7 +361,7 @@ namespace OpenPmsDental {
 				SaveSignaturePayPlan();
 			}
 			else {
-				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData()) {
+				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
 					return;
 				}
 				if(hasSheetFromDb) {
@@ -530,6 +536,13 @@ namespace OpenPmsDental {
 			if(!OkToSaveBecauseNoOtherEdits()) {
 				return;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: the API puts it at the end of the queue, and writes the log's line
+				if(TryToSaveData(isRequiredSkipped:true,isToKiosk:true)) {
+					DialogResult=DialogResult.OK;
+					Close();
+				}
+				return;
+			}
 			//Sets terminal view number to max(ViewNumber)+1
 			int terminalNum=Sheets.GetMaxTerminalNum(SheetCur.PatNum)+1;
 			//If terminalNum>255, an exception will be thrown when it's saved because it's stored as a byte.
@@ -604,6 +617,7 @@ namespace OpenPmsDental {
 			//25.1: no "Autosave to Images" box. A save that changed the sheet copies it to Imaging when its layout says so, in a kiosk or terminal too (IsAutoSaveCopyDue).
 			_listPoints=new List<Point>();
 			_patNumOld=SheetCur.PatNum;
+			OpenRouted();
 			_uniqueFormIdentifier=MiscUtils.CreateRandomAlphaNumericString(15);//Thread safe random
 			Sheets.SetPageMargin(SheetCur,_marginsPrint);
 			if(SheetCur.IsNew || IsInTerminal) {
@@ -1899,6 +1913,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			Userod userod=formLogOn.UserodSimpleSwitch;
+			if(!SignerL.TryChange(this,_apiSigners,GetSignerBox(sheetField),signatureBoxWrapper.UserSig??Security.CurUser,userod,formLogOn.IsDomainAuthenticated,apiArea:OpenPmsDentalBusiness.Api.ApiArea.Images)) {
+				return;
+			}
 			signatureBoxWrapper.ClearSignature();
 			signatureBoxWrapper.UserSig=userod;
 			_dictSigBoxDomainAuth[signatureBoxWrapper]=formLogOn.IsDomainAuthenticated;
@@ -2208,6 +2225,9 @@ namespace OpenPmsDental {
 			SheetCur.DateTSheetEdited=DateTime.Now;//Will get overwritten on insert, but used for update.  Fill even if user did not make changes.
 			FillFieldsFromControls(isSave:true);//this does nothing
 			FillFieldsFromScreenings();
+			if(ImagesCalls.IsOn()) {
+				return TryToSaveRouted();//MA-ROUTE-FORMS: the whole sheet in one save, see FormSheetFillEdit.Routed.cs
+			}
 			bool isNewReferralLetterWithProcsOrChart=IsNewReferralLetterWithProcsOrChart();
 			//S3a-14g: the changed signatures are read here, before anything of the sheet is written, with the key the sheet will have once it is
 			//written. The helper could otherwise end between the check above and GetSignature below, after the sheet and its fields were written.
@@ -2727,6 +2747,16 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: with its screening, the queue and the security log's line, in the chart it is stored in
+				if(!SetupListsL.TrySave(() => Sheets.Delete(SheetCur.SheetNum))) {
+					return;
+				}
+				DisposeOfImages();
+				SheetCur=null;
+				DialogResult=DialogResult.OK;
+				Close();
+				return;
+			}
 			if(SheetCur.SheetType==SheetTypeEnum.Screening) {
 				Screens.DeleteForSheet(SheetCur.SheetNum);
 			}
@@ -2754,7 +2784,9 @@ namespace OpenPmsDental {
 			if(IsAutoSaveCopyDue()) {
 				SaveAsDocument('U',"PatientForm");
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString());
+			if(!ImagesCalls.IsOn() || _isNothingSent) {//MA-ROUTE-FORMS: else written by the API with the save
+				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString());
+			}
 			DialogResult=DialogResult.OK;
 			Close();
 		}
@@ -2764,10 +2796,14 @@ namespace OpenPmsDental {
 			if(IsStatement || !butOK.Enabled) {
 				return true;//TryToSaveData saves nothing
 			}
-			if(!Sheets.IsChangedSinceRead(SheetCur)){
+			if(!TryGetIsChangedElsewhere(out bool isChangedElsewhere)) {
+				return false;
+			}
+			if(!isChangedElsewhere) {
 				return true;
 			}
 			if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"There have been changes to this sheet since it was loaded.  If you continue those changes will be overwritten.  Continue anyway?")) {
+				_sheetWindowSave?.Overwrite();
 				return true;
 			}
 			return false;
