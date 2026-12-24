@@ -56,7 +56,7 @@ The service does not serve these yet; they are written directly whatever the are
 | Part | Tables | What is missing |
 |---|---|---|
 | EHR records and setup | `ehrmeasureevent` (update, delete; its plain inserts are left with them), `ehrnotperformed`, `ehrcareplan`, `encounter`, `intervention`, `ehramendment`, `ehraptobs`, `vaccinepat`, `vaccineobs`, `ehrsummaryccd`, `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic`, `cpt`, `codesystem`, `ehrcode`, `icd9` | every write but `createEhrMeasureEvent` |
-| Labs | `ehrlab` and its eight tables, `labpanel`, `labresult`, `medicalorder`, `medlab` and its four tables | every write |
+| Labs | `ehrlab` and its eight tables, `labpanel`, `labresult`, `medicalorder`, `medlab` and its four tables | to be routed with a later slice. Into the client: `getEhrLabWhole`, `saveEhrLab`, `setEhrLabImages`, `setMedLabProvider`, `deleteMedLabReport`, `moveMedLabsToPatient`, `deleteEhrLab`, and the plain rows of `labpanels`, `labresults` and `medicalorders`; what a lab message brings in is [HL7's](../specs/api-hl7.md) |
 | Dental school | `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | every write |
 | Public health screening | `screen`, `screengroup`, `screenpat` | every write; `saveScreenFromSheet` waits for the sheets area |
 | HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
@@ -72,7 +72,6 @@ or a reload there, as today between two computers.
 | vital signs | before it, in their own windows: what was not performed, interventions | a new exam that is cancelled leaves them, as today |
 | New prescription | after it, only when an old one is saved unchanged: the pharmacy's link to the clinic (setup lists) | shown; the prescription is saved |
 | the orthodontic chart | after it: the lock (patients area) | the chart is saved; the lock is freed by the next click of Take Control |
-| Change User on the orthodontic chart with a domain sign-in | before it: the line of the change in the Audit Trail | the line is there |
 | a dictated missing tooth | after it: the line "marked missing, entered from dictation." | the tooth is marked |
 
 ## Every difference from the program
@@ -99,44 +98,40 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | The default pregnancy definition, when the code is of a system the list has no column for | made, without a code | not made | bug 53 |
 | An orthodontic column taken off one tab and deleted while another tab shows it | gone from both | stays on the other | bug 55 |
 | Database Maintenance, educational resources without a problem | the first definition there is, also a hidden one | the first that is not hidden | bug 57 |
-| A second Change User on the orthodontic chart | all is saved with Save | what was entered until then is saved first: one save names one such person | to close, 1 |
-| Other changed to a listed definition, with other changes in the window | one line in the Audit Trail | two saves, with `... edited` before the conversion's line | to close, 2 |
-| Reconcile, an allergy the received record has as inactive | added as inactive | added, then set inactive, with one more line | to close, 3 |
-| A received record's medication | named as in the record | named as in the RxNorm table; a code that table lacks needs MedicationDefEdit | to close, 4 |
 | The import window's line in the Audit Trail for an eForm | only that `''` changed to `(add)` | names what was added, in a line of its own; a sheet's is the program's | bug 61 |
-| More than 200 allergies, problems or medications in one import; 5,000 medications in one file | imported | refused | to close, 6 |
-| A template's prescription changed again before its window closes (after printing the instructions) | the medication has the last values | the first ones | to close, 7 |
 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
-| Taking a "not performed" reason off an exam | the link alone changes | the exam's percentile and codes are worked out again too | to close, 8 |
-| Several prescriptions printed at once | `Printed as`, then the changed status | the other way round, in the same second | to close, 9 |
+| Taking a "not performed" reason off an exam | the link alone changes | the exam's percentile and codes are worked out again too | to close, by the program: `deleteEhrNotPerformed` is specified and has to come into the client |
 | Audit Trail, every line | words, dates and money in the computer's language | English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)), month/day/year | dates and money to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
 
 Bugs 43, 44, 46, 47, 48 and 56 put a wrong record into a patient's chart, or left one out; they are fixed in the program's direct code too, so they are no difference any more.
 
 Everything else was compared and is the same: rows and their order, defaults, dates (yesterday for what is stopped), questions, permissions and date limits, the refusals' words, the log lines, what an import skips, how eRx results are
-matched. Three things are done another way for that:
+matched. Two things are done another way for that:
 
 - **A save that changes nothing** sends nothing, and the window writes the `... edited` line it always wrote.
 - **A new medication that is hidden** gets its `hidden.` line from the program; the API writes one only for a change.
-- **An inactive allergy** of a received record is set inactive by the program after the reconciliation.
 
 ## To close by the API
 
-1. `saveOrthoChart`: more than one person who signed since Change User, each row naming theirs, so that the window need not save before a second change.
-2. `convertPatientAllergy`, `convertPatientProblem`: take the row's other fields (`DateAdverseReaction`, `SnomedReaction`, `StatusIsActive`, `Reaction`; `PatNote`, `DateStart`, `DateStop`, `ProbStatus`, `SnomedProblemType`,
-   `FunctionStatus`) with the conversion.
-3. `reconcilePatientAllergies`: `New[].StatusIsActive`.
-4. `findOrCreateMedication`: an optional `Name` for a code the RxNorm table lacks, and as the name of the new one.
-5. Bug 42, a definition made on the way: `reconcilePatientAllergies` (also with a `MedicationNum` no definition has) and `importHealthHistory` (`Unlisted` `Definition`) make a second definition when the one of the name is
-   hidden, or not linked to the medication; `reconcilePatientProblems` when the code is not in the list but the name is. Take the one of the name, not hidden first, before making one: alerts are kept by definition.
-6. `importHealthHistory`: the limit of 200 a list. `importMedications`: the limit of 5,000 rows.
-7. `updateRxPat`: carry a changed drug, sig, date and provider into the medication made with the prescription while its `ErxGuid` is `Unsent<n>` and it is of today.
-8. `deleteEhrNotPerformed`, which takes the link off the exam and changes nothing else of it.
-9. `printRxPats`: for several, `Printed as` before the status.
-10. `logSignerChange`: a `Place` for the orthodontic chart. The program writes its own line after a change with a domain sign-in.
-11. The capabilities do not name the area's feature yet: the program expects `ClinicalArea` on `/chartmodules`.
-12. `createPerioExam`: the specification names its answer `PerioExam`; the service answers `PerioExamWhole`, which the program reads. The schema should say so.
-13. The parts under "Not routed".
+1. The capabilities do not name the area's feature yet: the program expects `ClinicalArea` on `/chartmodules`.
+2. `deleteEhrNotPerformed` (specified: it takes the link off the exam and changes nothing else) into the client's `operations.txt`. Until then `saveVitalsign` does it.
+3. The parts under "Not routed".
+
+**Specified at `a71cb52`, waits for the service's commit.** The program is built for these and tested against the stand-in; against a service without them it would be refused, or lose what is in brackets:
+
+| What | Operation | The program | Test |
+|---|---|---|---|
+| Several people sign one orthodontic chart, each row with its own | `saveOrthoChart`: `Openpms-Signer` with several sessions, `SignerUserNum` (a row's person) | `ApiSigners.GetAll`, `OrthoSaves.SaveChart`; Cancel undoes everything again | `AfterChangeUser_OneSaveNamesEveryone_AndWhoseRowsAreWhose` |
+| The line of a change of user after a domain sign-in | `logSignerChange`, `Place` `OrthoChart` | `ApiSigners.Change`; the program writes none | `ChangeUser_AfterADomainSignIn_IsLoggedAtOnce_WithoutAProcedure` |
+| An "Other" entry converted together with the window's other changes | `convertPatientAllergy`, `convertPatientProblem`: the row's other fields (the changes) | `HealthSaves.Convert`: one save, one line | `ConvertAllergy_WithTheWindowsOtherChanges_InOneSave`, `ConvertProblem_SendsWhatChanged_TheTextWhenItIsKept` |
+| An allergy the received record has as inactive | `reconcilePatientAllergies`: `StatusIsActive` (it would be active) | `HealthSaves.Reconcile` | `ReconcileAllergies_EachWithItsDefinition_AndAnInactiveOneAsItIs` |
+| A received record's medication by its own name | `findOrCreateMedication`: `Name` (a code the RxNorm table lacks) | `HealthSaves.FindOrCreateMedication` | `FindOrCreateMedication_ByTheRecordsName_OrTheTables` |
+| A Yes on a sheet, by its name | `importHealthHistory`: hidden definitions too; with `Sheet` an inactive row is set active (a second row would be added) | `HealthImports.MakeSheetAllergy`, `MakeSheetProblem` | `AYesOnASheet_GoesByItsName` |
+| A definition of the name before one is made (bug 42) | `reconcilePatientAllergies`, `reconcilePatientProblems`, `importHealthHistory` | nothing to change | the service's |
+| Lists up to 5,000 items, a medication file up to 100,000 rows | the same, `importMedications` | nothing to change; the program has no limit of its own | the service's |
+| A template's prescription changed again while its window is open | `updateRxPat` carries it into the medication | nothing to change | the service's |
+| The order of the lines when several prescriptions are printed | `printRxPats` | nothing to change | the service's |
+| The answer of a new perio exam | `createPerioExam`: `PerioExamWhole` | `PerioSaves.Create` | `ClinicalPerioTests` |
 
 Closed by specification `7c43fd0` and service `db3b082`:
 
@@ -180,5 +175,8 @@ analyzers and 20 suites: 6,816 tests, 6,667 passed, 149 skipped, none failed; `B
 failed; the ones of the "Other" conversion and of the message for a wrong tooth need what was added. Gate of 2026-12-23, a full build with analyzers and 18 suites: 4,284 tests, 4,133 passed, 151 skipped, none failed;
 `BPROCTests` 149, `BMEDTests` 31, `EFormTests` 75, `SignatureTests` 55, `MiddleTierMockTests` 152, `OpenPmsApiTests` 2,166, 24 skipped of 2,190, `ProjectFileTests` 171, 1 skipped of 172. Change User was not tried in the
 window, neither against the stand-in nor the real service.
+
+**Round 3**, the client at specification `a71cb52`: the tests named in the table above, on the saves, not the windows. Gate of 2026-12-23, a full build with analyzers and 11 suites: 3,429 tests, 3,397 passed, 32 skipped, none failed;
+`OpenPmsApiTests` 2,197, 24 skipped of 2,221, `ProjectFileTests` 171, 1 skipped of 172, `BPROCTests` 159, `MiddleTierMockTests` 152, `EFormTests` 75, `SignatureTests` 55, `BMEDTests` 31.
 
 The release-note lines are in [next.md](../release-notes/next.md).

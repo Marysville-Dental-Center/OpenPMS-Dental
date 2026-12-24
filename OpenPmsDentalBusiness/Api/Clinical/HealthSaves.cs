@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.PatientsArea;
@@ -54,20 +55,20 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			foreach((Allergy allergy,AllergyDef allergyDef) in Pair(listReconciled,listNew,listDefs)) {
 				request.New.Add(new ReconcilePatientAllergiesRequestNewItem { MedicationNum=ClinicalCalls.ToKey(allergyDef.MedicationNum),Description=allergyDef.Description??"",
 					SnomedType=allergyDef.SnomedType.ToString(),Reaction=allergy.Reaction??"",SnomedReaction=allergy.SnomedReaction??"",
-					DateAdverseReaction=ClinicalCalls.ToDate(allergy.DateAdverseReaction) });
+					StatusIsActive=allergy.StatusIsActive,DateAdverseReaction=ClinicalCalls.ToDate(allergy.DateAdverseReaction) });
 			}
 			ReconciledAllergies reconciledAllergies=ClinicalCalls.Save<ReconciledAllergies>(listReconciled,ApiOperations.ReconcilePatientAllergies,request).Value!;
 			List<Allergy> listAdded=Pair(listReconciled,listNew,listDefs).Select(x => x.row).ToList();
 			for(int i=0;i<listAdded.Count && i<reconciledAllergies.Added.Count;i++) {
 				ApiAllergy? apiAllergy=reconciledAllergies.Items.Find(x => x.AllergyNum==reconciledAllergies.Added[i]);
 				listAdded[i].AllergyNum=reconciledAllergies.Added[i];
-				listAdded[i].AllergyDefNum=apiAllergy?.AllergyDefNum??listAdded[i].AllergyDefNum;
-				if(!listAdded[i].StatusIsActive) {//The API adds every one as active: a second save until it takes the status.
-					Allergy allergyActive=listAdded[i].Copy();
-					allergyActive.StatusIsActive=true;
-					ApiRows.Update(listAdded[i],allergyActive);
-				}
+				listAdded[i].AllergyDefNum=apiAllergy?.AllergyDefNum??GetStoredAllergy(reconciledAllergies.Added[i]).AllergyDefNum;//an inactive one is not in Items
 			}
+		}
+
+		private static Allergy GetStoredAllergy(long allergyNum) {
+			ApiOperation apiOperation=ApiRowTables.Get<Allergy>().Get!;
+			return ClinicalCalls.ToRow<Allergy>(ClinicalCalls.Read<JsonObject>(apiOperation,ClinicalCalls.Path("AllergyNum",allergyNum)).Value!,apiOperation);
 		}
 
 		///<summary>The same for the problems.</summary>
@@ -111,41 +112,41 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		#endregion Reconcile
 
 		#region An entry made as Other
-		///<summary>Gives an allergy entered as Other its listed definition. allergy has what the window shows beside it (the date, the reaction's code, active), which is
-		///saved first when it differs from allergyOld, the row as it was loaded: the conversion takes the definition alone. The row then is what is stored.</summary>
+		///<summary>Gives an allergy entered as Other its listed definition. allergy has what the window shows beside it (the text, the date, the reaction's code, active): what differs
+		///from allergyOld, the row as it was loaded, is saved with it. The row then is what is stored.</summary>
 		public static void Convert(Allergy allergy,Allergy allergyOld,long allergyDefNum,bool isTextKept,bool isMerge) {
-			ClinicalCalls.IsRouted();//throws when the API cannot be used
-			Allergy allergyBefore=allergy.Copy();
-			allergyBefore.AllergyDefNum=allergyOld.AllergyDefNum;
-			if(!isTextKept) {
-				allergyBefore.Reaction=allergyOld.Reaction;//it is cleared
-			}
-			ApiRows.Update(allergyBefore,allergyOld);
-			ApiOperation apiOperation=ApiOperations.ConvertPatientAllergy;
-			Allergy allergyStored=ClinicalCalls.ToRow<Allergy>(ClinicalCalls.Save<JsonObject>(allergy,apiOperation,
-				new ConvertPatientAllergyRequest { AllergyDefNum=allergyDefNum,KeepText=isTextKept,Merge=isMerge },ClinicalCalls.Path("AllergyNum",allergy.AllergyNum),
-				() => ClinicalCalls.ReadETag(allergyBefore,allergyBefore,"allergy"),what:"allergy").Value!,apiOperation);
-			allergy.AllergyDefNum=allergyStored.AllergyDefNum;
-			allergy.Reaction=allergyStored.Reaction;
-			allergy.StatusIsActive=allergyStored.StatusIsActive;
+			JsonObject jsonObjectBody=ProcedureCalls.ToBody(new ConvertPatientAllergyRequest { AllergyDefNum=allergyDefNum,KeepText=isTextKept,Merge=isMerge,
+				Reaction=isTextKept ? GetChanged(allergy.Reaction,allergyOld.Reaction) : null,SnomedReaction=GetChanged(allergy.SnomedReaction,allergyOld.SnomedReaction),
+				StatusIsActive=allergy.StatusIsActive==allergyOld.StatusIsActive ? (bool?)null : allergy.StatusIsActive });
+			PutChangedDate(jsonObjectBody,nameof(Allergy.DateAdverseReaction),allergy.DateAdverseReaction,allergyOld.DateAdverseReaction);
+			TakeStored(allergy,ClinicalCalls.Save<JsonObject>(allergy,ApiOperations.ConvertPatientAllergy,jsonObjectBody,ClinicalCalls.Path("AllergyNum",allergy.AllergyNum),
+				() => ClinicalCalls.ReadETag(allergy,allergyOld,"allergy"),what:"allergy").Value!,ApiOperations.ConvertPatientAllergy);
 		}
 
 		///<summary>The same for a problem entered as Other.</summary>
 		public static void Convert(Disease disease,Disease diseaseOld,long diseaseDefNum,bool isTextKept,bool isMerge) {
-			ClinicalCalls.IsRouted();
-			Disease diseaseBefore=disease.Copy();
-			diseaseBefore.DiseaseDefNum=diseaseOld.DiseaseDefNum;
-			if(!isTextKept) {
-				diseaseBefore.PatNote=diseaseOld.PatNote;
+			JsonObject jsonObjectBody=ProcedureCalls.ToBody(new ConvertPatientProblemRequest { DiseaseDefNum=diseaseDefNum,KeepText=isTextKept,Merge=isMerge,
+				PatNote=isTextKept ? GetChanged(disease.PatNote,diseaseOld.PatNote) : null,SnomedProblemType=GetChanged(disease.SnomedProblemType,diseaseOld.SnomedProblemType),
+				ProbStatus=disease.ProbStatus==diseaseOld.ProbStatus ? null : disease.ProbStatus.ToString(),
+				FunctionStatus=disease.FunctionStatus==diseaseOld.FunctionStatus ? null : disease.FunctionStatus.ToString() });
+			PutChangedDate(jsonObjectBody,nameof(Disease.DateStart),disease.DateStart,diseaseOld.DateStart);
+			PutChangedDate(jsonObjectBody,nameof(Disease.DateStop),disease.DateStop,diseaseOld.DateStop);
+			TakeStored(disease,ClinicalCalls.Save<JsonObject>(disease,ApiOperations.ConvertPatientProblem,jsonObjectBody,ClinicalCalls.Path("DiseaseNum",disease.DiseaseNum),
+				() => ClinicalCalls.ReadETag(disease,diseaseOld,"problem"),what:"problem").Value!,ApiOperations.ConvertPatientProblem);
+		}
+
+		///<summary>null takes a date away; one that did not change is left out.</summary>
+		private static void PutChangedDate(JsonObject jsonObjectBody,string name,DateTime date,DateTime dateOld) {
+			if(date.Date!=dateOld.Date) {
+				jsonObjectBody[name]=ClinicalCalls.ToDate(date) is DateOnly dateOnly ? dateOnly.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) : null;
 			}
-			ApiRows.Update(diseaseBefore,diseaseOld);
-			ApiOperation apiOperation=ApiOperations.ConvertPatientProblem;
-			Disease diseaseStored=ClinicalCalls.ToRow<Disease>(ClinicalCalls.Save<JsonObject>(disease,apiOperation,
-				new ConvertPatientProblemRequest { DiseaseDefNum=diseaseDefNum,KeepText=isTextKept,Merge=isMerge },ClinicalCalls.Path("DiseaseNum",disease.DiseaseNum),
-				() => ClinicalCalls.ReadETag(diseaseBefore,diseaseBefore,"problem"),what:"problem").Value!,apiOperation);
-			disease.DiseaseDefNum=diseaseStored.DiseaseDefNum;
-			disease.PatNote=diseaseStored.PatNote;
-			disease.ProbStatus=diseaseStored.ProbStatus;
+		}
+
+		private static void TakeStored<T>(T row,JsonObject jsonObjectStored,ApiOperation apiOperation) where T:TableBase {
+			T rowStored=ClinicalCalls.ToRow<T>(jsonObjectStored,apiOperation);
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<T>().Fields) {
+				apiRowField.FieldInfo.SetValue(row,apiRowField.FieldInfo.GetValue(rowStored));
+			}
 		}
 		#endregion An entry made as Other
 
@@ -232,25 +233,12 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				.ToList() }).Value!.Added;
 		}
 
-		///<summary>The medication with this RxNorm code, made when the list has none. nameOutside: what a received record calls it, its name when the practice's RxNorm table
-		///does not have the code; the user then needs the permission to add medications.</summary>
-		public static Medication FindOrCreateMedication(long rxCui,string nameOutside) {
-			try {
-				return FindOrCreateMedication(rxCui);
-			}
-			catch(ApiException ex) when(ex.Code=="unknown_code" && nameOutside!="") {
-				Medication medication=new Medication { MedName=nameOutside,RxCui=rxCui };
-				ApiRows.Insert(medication);
-				medication.GenericNum=medication.MedicationNum;
-				return medication;
-			}
-		}
-
-		///<summary>The medication with this RxNorm code, made when the list has none, by the name the practice's RxNorm table has.</summary>
-		public static Medication FindOrCreateMedication(long rxCui) {
+		///<summary>The medication with this RxNorm code, made when the list has none. nameOutside: what a received record calls it, its name then; "" for the name the practice's
+		///RxNorm table has.</summary>
+		public static Medication FindOrCreateMedication(long rxCui,string nameOutside="") {
 			ApiOperation apiOperation=ApiOperations.FindOrCreateMedication;
-			return ClinicalCalls.ToRow<Medication>(ClinicalCalls.Save<JsonObject>(new object(),apiOperation,new FindOrCreateMedicationRequest { RxCui=rxCui }).Value!,
-				apiOperation);
+			return ClinicalCalls.ToRow<Medication>(ClinicalCalls.Save<JsonObject>(new object(),apiOperation,
+				new FindOrCreateMedicationRequest { RxCui=rxCui,Name=string.IsNullOrWhiteSpace(nameOutside) ? null : nameOutside }).Value!,apiOperation);
 		}
 		#endregion The practice's lists
 	}

@@ -51,6 +51,17 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			return jsonObjectPart;
 		}
 
+		///<summary>A Yes on a sheet to an allergy that is not in the patient's list by that name: the definition of the name, also a hidden one, or one that is made; an inactive row of
+		///it is set active (SheetImportHealth.AddAllergy).</summary>
+		public static HealthImportAllergy MakeSheetAllergy(string name) {
+			return new HealthImportAllergy { Do=DoAdd,Name=name,Unlisted=UnlistedDefinition };
+		}
+
+		///<summary>The same for a problem.</summary>
+		public static HealthImportProblem MakeSheetProblem(string name) {
+			return new HealthImportProblem { Do=DoAdd,Name=name,Unlisted=UnlistedDefinition };
+		}
+
 		///<summary>One problem of a file bridge: its note added to the row the patient has (disease), or a new row with it.</summary>
 		public static void ImportBridgeProblem(long patNum,long diseaseDefNum,Disease? disease,string text) {
 			ImportHealthHistoryRequest request=MakeRequest("Bridge");
@@ -142,7 +153,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		}
 
 		private static bool IsSameName(string? name1,string name2) {
-			return (name1??"").ToLower()==name2.ToLower();
+			return string.Equals((name1??"").Trim(),name2.Trim(),StringComparison.OrdinalIgnoreCase);
 		}
 		#endregion eForm, by itself
 

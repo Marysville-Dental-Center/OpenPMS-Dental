@@ -152,17 +152,18 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ReconcileAllergies_EachWithItsDefinition_AndAnInactiveOneIsSetSo() {
-			B.Allergy allergyNew=new B.Allergy { PatNum=5,Reaction="Hives",StatusIsActive=false };
-			B.AllergyDef allergyDef=new B.AllergyDef { Description="Penicillin",MedicationNum=8,SnomedType=B.SnomedAllergy.DrugAllergy };
+		public void ReconcileAllergies_EachWithItsDefinition_AndAnInactiveOneAsItIs() {
+			B.Allergy allergyActive=new B.Allergy { PatNum=5,Reaction="Hives",StatusIsActive=true };
+			B.Allergy allergyInactive=new B.Allergy { PatNum=5,Reaction="",StatusIsActive=false };
 			_kit.Store(new B.Allergy { AllergyNum=51,PatNum=5,AllergyDefNum=3,Reaction="Hives",StatusIsActive=true });
-			_kit.ServeRow<B.Allergy>(ApiRowTables.Get<B.Allergy>().Update!);
-			_kit.Api.Serve(ApiOperations.ReconcilePatientAllergies,call => new JsonObject { ["Added"]=new JsonArray(51L),["Stopped"]=new JsonArray(),
+			_kit.Store(new B.Allergy { AllergyNum=52,PatNum=5,AllergyDefNum=4,Reaction="",StatusIsActive=false });
+			_kit.Api.Serve(ApiOperations.ReconcilePatientAllergies,call => new JsonObject { ["Added"]=new JsonArray(51L,52L),["Stopped"]=new JsonArray(),
 				["Items"]=new JsonArray(_kit.Api.Documents["/allergies/51"].DeepClone()) });
-			HealthSaves.Reconcile(5,new List<B.Allergy> { allergyNew },new List<B.Allergy> { allergyNew },new List<B.AllergyDef> { allergyDef });
-			CollectionAssert.AreEqual(new[] { "POST /allergies/Reconcile","GET /allergies/51","PUT /allergies/51" },_kit.TakeRequests());
-			Assert.IsFalse((bool)_kit.Api.Documents["/allergies/51"]["StatusIsActive"]!);
-			Assert.AreEqual(3,allergyNew.AllergyDefNum);
+			List<B.Allergy> listNew=new List<B.Allergy> { allergyActive,allergyInactive };
+			HealthSaves.Reconcile(5,listNew,listNew,new List<B.AllergyDef> { new B.AllergyDef { Description="Penicillin",MedicationNum=8 },new B.AllergyDef { Description="Latex" } });
+			CollectionAssert.AreEqual(new[] { true,false },_kit.GetBody()["New"]!.AsArray().Select(x => (bool)x!["StatusIsActive"]!).ToList());
+			CollectionAssert.AreEqual(new[] { "POST /allergies/Reconcile","GET /allergies/52" },_kit.TakeRequests(),"One save.");
+			Assert.AreEqual("51 3, 52 4",string.Join(", ",listNew.Select(x => x.AllergyNum+" "+x.AllergyDefNum)));
 		}
 
 		[TestMethod]
@@ -181,18 +182,34 @@ namespace OpenPmsApi.Tests {
 
 		#region An entry made as Other
 		[TestMethod]
-		public void ConvertAllergy_SavesTheWindowsOtherChangesFirst_ThenTheDefinition() {
-			B.Allergy allergyOld=new B.Allergy { AllergyNum=5,PatNum=5,AllergyDefNum=2,Reaction="shrimps",StatusIsActive=true,SnomedReaction="" };
+		public void ConvertAllergy_WithTheWindowsOtherChanges_InOneSave() {
+			B.Allergy allergyOld=new B.Allergy { AllergyNum=5,PatNum=5,AllergyDefNum=2,Reaction="shrimps",StatusIsActive=true,SnomedReaction="",
+				DateAdverseReaction=new DateTime(2020,5,6) };
 			_kit.Store(allergyOld);
-			_kit.ServeRow<B.Allergy>(ApiRowTables.Get<B.Allergy>().Update!);
 			_kit.ServeRow<B.Allergy>(ApiOperations.ConvertPatientAllergy,(call,jsonObject) => jsonObject["Reaction"]="");
 			B.Allergy allergy=allergyOld.Copy();
-			allergy.DateAdverseReaction=new DateTime(2020,5,6);
+			allergy.DateAdverseReaction=DateTime.MinValue;
+			allergy.SnomedReaction="247472004";
+			allergy.Reaction="shrimps and crab";
 			HealthSaves.Convert(allergy,allergyOld,9,isTextKept:false,isMerge:false);
-			CollectionAssert.AreEqual(new[] { "GET /allergies/5","PUT /allergies/5","GET /allergies/5","POST /allergies/5/Convert" },_kit.TakeRequests());
-			Assert.AreEqual(9,allergy.AllergyDefNum);
-			Assert.AreEqual("",allergy.Reaction);
-			Assert.AreEqual("2020-05-06",(string)_kit.Api.Documents["/allergies/5"]["DateAdverseReaction"]!);
+			ClinicalKit.AssertJson("{\"AllergyDefNum\":9,\"KeepText\":false,\"Merge\":false,\"SnomedReaction\":\"247472004\",\"DateAdverseReaction\":null}",_kit.GetBody());
+			CollectionAssert.AreEqual(new[] { "GET /allergies/5","POST /allergies/5/Convert" },_kit.TakeRequests());
+			Assert.AreEqual("9  247472004",allergy.AllergyDefNum+" "+allergy.Reaction+" "+allergy.SnomedReaction);
+			Assert.IsTrue(allergy.DateAdverseReaction.Year<1880);
+		}
+
+		[TestMethod]
+		public void ConvertProblem_SendsWhatChanged_TheTextWhenItIsKept() {
+			B.Disease diseaseOld=new B.Disease { DiseaseNum=6,PatNum=5,DiseaseDefNum=2,PatNote="sugar",SnomedProblemType="",ProbStatus=B.ProblemStatus.Active };
+			_kit.Store(diseaseOld);
+			_kit.ServeRow<B.Disease>(ApiOperations.ConvertPatientProblem);
+			B.Disease disease=diseaseOld.Copy();
+			disease.PatNote="sugar, type 2";
+			disease.DateStart=new DateTime(2024,2,3);
+			disease.ProbStatus=B.ProblemStatus.Resolved;
+			HealthSaves.Convert(disease,diseaseOld,9,isTextKept:true,isMerge:false);
+			ClinicalKit.AssertJson("{\"DiseaseDefNum\":9,\"KeepText\":true,\"Merge\":false,\"PatNote\":\"sugar, type 2\",\"ProbStatus\":\"Resolved\",\"DateStart\":\"2024-02-03\"}",_kit.GetBody());
+			Assert.AreEqual(9,disease.DiseaseDefNum);
 		}
 
 		[TestMethod]
@@ -272,12 +289,37 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void FindOrCreateMedication_ACodeNotInTheTable_IsAddedByTheRecordsName() {
-			_kit.Api.Serve(ApiOperations.FindOrCreateMedication,call => throw new FakeSetupListsApi.Refusal(422,"unknown_code","The practice's RxNorm table does not have this code"));
-			B.Medication medication=HealthSaves.FindOrCreateMedication(99,"Example cream");
-			CollectionAssert.AreEqual(new[] { "POST /medications/FindOrCreate","POST /medications" },_kit.TakeRequests());
-			Assert.IsTrue(medication.MedicationNum>0);
-			Assert.AreEqual("Example cream",(string)_kit.Rows.Get(ApiRowTables.Get<B.Medication>(),medication.MedicationNum)!["MedName"]!);
+		public void FindOrCreateMedication_ByTheRecordsName_OrTheTables() {
+			_kit.Api.Serve(ApiOperations.FindOrCreateMedication,call => ClinicalKit.ToJson(new B.Medication { MedicationNum=61,MedName="Example cream",RxCui=99,GenericNum=61 }));
+			Assert.AreEqual(61,HealthSaves.FindOrCreateMedication(99,"Example cream").MedicationNum);
+			ClinicalKit.AssertJson("{\"RxCui\":99,\"Name\":\"Example cream\"}",_kit.GetBody());
+			HealthSaves.FindOrCreateMedication(99);
+			ClinicalKit.AssertJson("{\"RxCui\":99}",_kit.GetBody());
+			CollectionAssert.AreEqual(new[] { "POST /medications/FindOrCreate","POST /medications/FindOrCreate" },_kit.TakeRequests());
+		}
+
+		///<summary>As the program (SheetImportHealth): found by the name, made when there is none; the API sets an inactive row active because the source is a sheet.</summary>
+		[TestMethod]
+		public void AYesOnASheet_GoesByItsName() {
+			ServeImport();
+			ImportHealthHistoryRequest request=HealthImports.MakeRequest("Sheet",sheetNum:12);
+			request.Allergies!.Add(HealthImports.MakeSheetAllergy("Latex"));
+			request.Problems!.Add(HealthImports.MakeSheetProblem("Asthma"));
+			HealthImports.Import(new object(),5,request);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("Sheet 12",body["Source"]+" "+body["SheetNum"]);
+			ClinicalKit.AssertJson("[{\"Do\":\"Add\",\"Name\":\"Latex\",\"Unlisted\":\"Definition\"}]",body["Allergies"]);
+			ClinicalKit.AssertJson("[{\"Do\":\"Add\",\"Name\":\"Asthma\",\"Unlisted\":\"Definition\"}]",body["Problems"]);
+		}
+
+		///<summary>A No beside a hidden and a shown definition of one name is about the shown one, as AllergyDefs.GetForName finds it, whatever spaces the name has.</summary>
+		[TestMethod]
+		public void EFormByItself_ANoStopsTheRowOfTheShownDefinition() {
+			ImportHealthHistoryRequest request=HealthImports.MakeEFormAuto(3,new List<B.EFormField> { MakeField("allergy:Latex ","N",B.EnumEFormFieldType.RadioButtons) },
+				new List<B.EFormField>(),new List<B.Allergy> { new B.Allergy { AllergyNum=71,AllergyDefNum=1 },new B.Allergy { AllergyNum=72,AllergyDefNum=2 } },
+				new[] { new B.AllergyDef { AllergyDefNum=1,Description="LATEX",IsHidden=true },new B.AllergyDef { AllergyDefNum=2,Description="latex" } }.OrderBy(x => x.IsHidden).ToList(),
+				new List<B.Disease>(),new List<B.DiseaseDef>(),true,true);
+			Assert.AreEqual("Stop 72",request.Allergies!.Single().Do+" "+request.Allergies!.Single().AllergyNum);
 		}
 		#endregion Lists
 

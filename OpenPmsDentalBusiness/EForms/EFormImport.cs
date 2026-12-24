@@ -326,7 +326,7 @@ namespace OpenPmsDentalBusiness {
 			try {
 				Api.HealthImportResult healthImportResult=Api.Clinical.HealthImports.Import(eForm,patNum,Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,
 					eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:true).OrderBy(x => x.IsHidden).ToList(),Diseases.Refresh(patNum,showActiveOnly:true),
-					DiseaseDefs.GetDeepCopy(),IsAllergiesAsOther(),IsProblemsAsOther()));
+					DiseaseDefs.GetDeepCopy().OrderBy(x => x.IsHidden).ToList(),IsAllergiesAsOther(),IsProblemsAsOther()));
 				if(healthImportResult==null) {
 					return new List<string>();
 				}

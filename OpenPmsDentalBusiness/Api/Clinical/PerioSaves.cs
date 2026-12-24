@@ -24,18 +24,10 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			long perioExamNumCopied=0)
 		{
 			ApiOperation apiOperation=ApiOperations.CreatePerioExam;
-			//The API answers the exam with its readings; the specification names it without them.
-			JsonObject jsonObjectAnswer=ClinicalCalls.Save<JsonObject>(saved,apiOperation,new PerioExamNew { PatNum=perioExam.PatNum,
+			PerioExamWhole perioExamWhole=ClinicalCalls.Save<PerioExamWhole>(saved,apiOperation,new PerioExamNew { PatNum=perioExam.PatNum,
 				ExamDate=ClinicalCalls.ToDate(perioExam.ExamDate),ProvNum=ClinicalCalls.ToKey(perioExam.ProvNum),Note=perioExam.Note??"",Kind=kind,
 				CopyFrom=ClinicalCalls.ToKey(perioExamNumCopied),SkippedTeeth=ToTeeth(listSkippedTeeth),
 				Measures=listPerioMeasures==null ? null : ToReadings(listPerioMeasures) }).Value!;
-			PerioExamWhole perioExamWhole;
-			try {
-				perioExamWhole=jsonObjectAnswer.Deserialize<PerioExamWhole>(ApiJson.Options)!;
-			}
-			catch(JsonException) {
-				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"its readings");
-			}
 			perioExam.PerioExamNum=perioExamWhole.PerioExamNum is long perioExamNum && perioExamNum>0 ? perioExamNum
 				: throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(PerioExam.PerioExamNum));
 			perioExam.DateTMeasureEdit=ToTime(perioExamWhole);
