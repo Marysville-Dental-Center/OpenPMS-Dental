@@ -11,7 +11,8 @@ The columns of the list:
 | `Type`, `Allowed`, `Default` | the value; `secret` is never shown, answered or logged |
 | `WrittenBy`, `ThenAtOnce`, `OtherWriters` | an operation of the API that writes it; what follows a change; the windows and code that write it |
 | `Notes` | the page of the Preferences window, conditions, how it is stored |
-| `Words` | what the window calls the setting, as staff read it, for a log line or a question: at most 100 characters, no two alike. Empty for the 25 keys the program writes and for `CentralManagerPassHash`, `MedLabReconcileDone`, `SupplementalBackupEnabled` and `UpdateInProgressOnComputerName`, which nobody sets in a window. A box whose tick is stored as 0 says so in `Notes`: the words are of the box, not of the value |
+| `Words` | what the window calls the setting, as staff read it, for a log line or a question: at most 100 characters, no two alike. Empty for the 25 keys the program writes and for `CentralManagerPassHash`, `MedLabReconcileDone`, `SupplementalBackupEnabled` and `UpdateInProgressOnComputerName`, which nobody sets in a window. |
+| `Reversed` | 1 when the box is stored the other way round (its tick is 0; 11 keys): `Words` are of the box, so a log line turns on and off round. `Notes` says it too |
 
 Read against the program at `bda6a28dc` (the lists, counts and line numbers; the words of sections 1 and 6 are of the program after the fixes) and the specification at `fe8ef7e`. Plan and rules: [api-migration.md](api-migration.md): "`preference` is one table with many owners: each key moves with the area whose behaviour it
 sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `FR/` `OpenPmsDental/Forms Reports/`, `UC/` `OpenPmsDental/User Controls/` (the window's pages are in its `Preferences/`), `MM/`
