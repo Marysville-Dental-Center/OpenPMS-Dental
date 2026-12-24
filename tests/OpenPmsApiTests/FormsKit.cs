@@ -46,6 +46,7 @@ namespace OpenPmsApi.Tests {
 			CodeBase.ODBuild.IsUnitTest=true;//a message box fails the test instead of waiting for a click
 			SetupListsL.ActionShowOverride=ListShown.Add;
 			B.Clinics.FillCacheFromTable(B.Crud.ClinicCrud.ListToTable(new List<B.Clinic>()));
+			B.UserGroups.FillCacheFromTable(B.Crud.UserGroupCrud.ListToTable(new List<B.UserGroup> { new B.UserGroup { UserGroupNum=3,Description="Everybody" } },"UserGroup"));
 			B.UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<B.UserGroupAttach> {
 				new B.UserGroupAttach { UserGroupAttachNum=1,UserNum=UserNumMe,UserGroupNum=3 } },"UserGroupAttach"));
 			B.GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new[] { B.EnumPermType.SheetEdit,B.EnumPermType.SheetDelete,B.EnumPermType.EFormEdit,

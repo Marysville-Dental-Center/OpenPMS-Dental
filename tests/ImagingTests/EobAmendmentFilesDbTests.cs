@@ -422,8 +422,6 @@ namespace ImagingTests {
 			Assert.IsNull(EobAttaches.GetOne(eobAttach.EobAttachNum));
 			Assert.AreEqual(countLogs,CountLogs(EnumPermType.InsPayEdit,0),"The payment's own line says it.");
 			ClaimPayments.Delete(claimPayment);
-			AssertBefore(Read("OpenPmsDental","Forms","FormClaimEdit.cs"),"ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);",
-				"ShowProviderTransferWindow(claim,patient,family);");
 		}
 		#endregion Deleting EOBs
 
@@ -894,6 +892,13 @@ namespace ImagingTests {
 
 		private static string ReadWindow() {
 			return Read("OpenPmsDental","Forms","FormImages.cs")+Read("OpenPmsDental","Forms","FormImages.designer.cs");
+		}
+
+		///<summary>MA-ROUTE-FORMS, bug 24: Edit Claim's cancel of a new payment takes the EOBs along through ImageStore, with their files.</summary>
+		[TestMethod]
+		public void CancelledPayment_DeletesItsEobsThroughImageStore() {
+			AssertBefore(Read("OpenPmsDental","Forms","FormClaimEdit.cs"),"ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);",
+				"ShowProviderTransferWindow(claim,patient,family);");
 		}
 
 		[TestMethod]

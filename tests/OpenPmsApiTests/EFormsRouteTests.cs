@@ -197,7 +197,7 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(Fill(frmEFormFillEditAgain).IsReadOnly);
 				Assert.IsTrue(Fill(frmEFormFillEditAgain).GetSignatureBoxes().Single().signatureBoxWrapper.IsValid);
 				WindowRig.Call(frmEFormFillEditAgain,"butSave_Click");
-				_kit.AssertRequests();
+				_kit.AssertRequests("GET /eforms/"+eForm.EFormNum+"/Whole");//the window's date has no seconds, so it reads the form; nothing differs, so nothing is saved
 				Assert.IsTrue(_kit.IsEFormSignatureValid(eForm.EFormNum));
 			});
 		}
