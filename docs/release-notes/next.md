@@ -212,6 +212,30 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - XDR setup opens on your own clinic.
 - The default procedure buttons and auto codes had three wrong codes and, in Canada, no Amalgam button; a reset now gives the right ones.
 
+### Setup, Preferences
+
+([port note](../port-notes/BUGS-PREFERENCES.md))
+
+- Save writes only what you changed in the window. Before, it could put an old value back over a setting that someone changed on another computer while the window was open, also on pages you never opened. When
+  you both changed the same setting, the window names it and asks whose value to keep.
+- **Check your sales tax and the default treatment plan discount** (Account - General, Adjustments; Treat Plan - General): any number was accepted, also below 0 or above 100. Now it must be from 0 to 100. A wrong one saved
+  earlier stays until you change it.
+- **Moving subscribers to another plan** no longer turns off "Allow estimates to be created for backdated completed procedures" for the whole practice while it runs. If you use that setting and have moved subscribers, check that it is still on.
+- Settings shown on two pages (automated aging's time, the signal interval, the claim ID prefix, the default clinic of payments, for example) take effect on the other computers at once, not only after some other change.
+- Enterprise, Reports: turning off the separate reporting server turns it off; before, reports still went to it. A Middle Tier address is shown as one, and no longer makes every computer connect anew with each Save. Check
+  the page if you ever turned the server off.
+- "Store patient phone numbers in a separate table": Cancel, or a sync that fails, leaves it off. Before, it was turned on without its numbers, and a search by phone missed patients.
+- Treat Plan, Frequency Limitations: with a code that does not exist, the question comes before anything is saved and says what Yes does: everything is saved but the lists with such codes.
+- Appointment - General: Save no longer stops with an error when the code of the chosen broken appointment procedure was removed; the choice stays.
+- Payment plans: "Hide Due Now in Payment Plans Grid" stays ticked when you change something on another page, and is kept while another plan version is chosen.
+- Appointment, Appearance: the statuses that get no reminder follow the arrived, seated and dismissed statuses only when you change one; the time line's color opens on its own color.
+- Enterprise, Manage: "Tasks, 'Main' and 'Reminders' tabs require manual refresh" works on your computer as soon as the window closes.
+- The Audit Trail has no line "Preferences" any more when the window was cancelled, no empty line for the reporting server, and "Allocations Setup" for a change made there, which said "Auto Codes".
+- Settings changed in other windows (appointment printing, the A to Z folder, the archive, language, perio colors, EHR, confirmations, pay periods, insurance plan import) reach the other computers at once. Before, they went on with
+  the old value until they were started again: with the A to Z folder, they stored images in the old one.
+- Time Card Setup: an ADP company code that is refused is no longer saved.
+- Running billing charges no longer changes the two pending insurance filters among the defaults of statements.
+
 ### Procedures and treatment plans
 
 ([port note](../port-notes/BUGS-PROCS.md))

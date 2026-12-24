@@ -71,7 +71,7 @@ ApptConfirmExcludeArrivalSend	communication	window	Setup	list	definition ApptCon
 ApptConfirmExcludeArrivalResponse	communication	window	Setup	list	definition ApptConfirmed; written by the save, not shown	22,246,25		follows the status triggers		page Appointment: Appearance; keys with commas
 ApptConfirmExcludeNewPatThankYou	communication	window	Setup	list	definition ApptConfirmed; written by the save, not shown	22,25,246		follows the status triggers		page Appointment: Appearance; keys with commas
 ApptConfirmExcludeGeneralMessage	communication	window	Setup	list	definition ApptConfirmed; written by the save, not shown	22,25		follows the status triggers		page Appointment: Appearance; keys with commas
-ApptConfirmByodEnabled	communication	window	Setup	list	definition ApptConfirmed; every save adds the arrived status (bug 13)	22		follows the status triggers		page Appointment: Appearance; keys with commas
+ApptConfirmByodEnabled	communication	window	Setup	list	definition ApptConfirmed; a changed arrived status is added	22		follows the status triggers		page Appointment: Appearance; keys with commas
 TextMsgOkStatusTreatAsNo	communication	window	Setup	bool	0, 1	0				page Family - General; "Text Msg OK, assume default is 'No' for patients with no selection"
 TextOptOutSendNotification	communication	window	Setup	bool	0, 1	0				page Family - General; "Send opt-out msg when changing 'Text OK' status from 'Yes' to 'No'"; nothing reads it
 FamPhiAccess	M-C	window	Setup	bool	0, 1	1				page Family - General; "Allow guarantor access to family health information in the Patient Portal"
@@ -107,7 +107,7 @@ InsDefaultCobRule	M-F	window	Setup	enum	EnumCobRule: 0 Basic, 1 Standard, 2 Carv
 ClaimCobInsPaidBehavior	claims	window	Setup	enum	EclaimCobInsPaidBehavior: 1 ClaimLevel, 2 ProcedureLevel, 3 Both (0 Default is a carrier's only)	1				page Family: Insurance
 PerVisitPatAmountProcCode	M-F	window	Setup	string	a code of procedurecode or blank; the two must differ					page Family: Insurance
 PerVisitInsAmountProcCode	M-F	window	Setup	string	a code of procedurecode or blank; the two must differ					page Family: Insurance
-SalesTaxPercentage	M-J	window	Setup	double	not below 0; not rounded; no upper limit (bug 8)	0				page Account: Adjustments
+SalesTaxPercentage	M-J	window	Setup	double	0 to 100; not rounded	0				page Account: Adjustments
 BadDebtAdjustmentTypes	M-J	window	Setup	list	definition AdjTypes, hidden ones too; blank = none					page Account: Adjustments; keys with commas
 SalesTaxDefaultProvider	M-J	window	Setup	long	provider; 0 = the default	0				page Account: Adjustments
 SalesTaxDoAutomate	M-J	window	Setup	bool	0, 1	0				page Account: Adjustments; "Automate Sales Tax"
@@ -160,8 +160,8 @@ ClaimCheckForMedicalEOB	claims	window	Setup	bool	0, 1					page Account: Claim - 
 ClaimUpdateFeeForSecondary	claims	window	Setup	bool	0, 1			log line		page Account: Claim - Receive; "Update the fee on unsent secondary claims when a procedure fee changes"; no row = 0; no row in a new database
 PayPlansUseSheets	M-J	window	Setup	bool	0, 1	0				page Account: Payments; "Pay Plans use Sheets for printing"
 PayPlansExcludePastActivity	M-J	window	Setup	bool	0, 1	0				page Account: Payments; "Payment Plans exclude past activity by default"
-PayPlanHideDueNow	M-J	window	Setup	bool	0, 1	0				page Account: Payments; "Hide "Due Now" in Payment Plans Grid"; 0 is saved whenever the plan version is not 2 (bug 12)
-DynamicPayPlanRunTime	M-J	window	Setup	time	a valid time, needed; the date is the day it was saved (bug 6)	2019-01-01 09:00:00		the API's jobs read it		page Account: Payments; stored yyyy-MM-dd HH:mm:ss, only the time counts
+PayPlanHideDueNow	M-J	window	Setup	bool	0, 1	0				page Account: Payments; "Hide "Due Now" in Payment Plans Grid"; shown and saved only with plan version 2
+DynamicPayPlanRunTime	M-J	window	Setup	time	a valid time, needed; the date is the day it was changed	2019-01-01 09:00:00		the API's jobs read it		page Account: Payments; stored yyyy-MM-dd HH:mm:ss, only the time counts
 DynamicPayPlanPrepaymentUnearnedType	M-J	window	Setup	long	definition PaySplitUnearnedType, a hidden kind	313		the API's jobs read it		page Account: Payments
 PayPlanSaveSignedToPdf	M-J	window	Setup	bool	0, 1	0				page Account: Payments; "In eClipboard and ODTouch, save signed Payment Plans as PDF"; nothing reads it
 PayPlanTermsAndConditions	M-J	window	Setup	string	any, with replacement tags	I agree to the terms of this payment plan at an interest rate of %[APR] and agree to pay an amount of [PaymentAmt] [ChargeFrequency]. I understand that the cost and duration of the loan may change if I change the 'Total Amount' of treatment financed.				page Account: Payments
@@ -194,7 +194,7 @@ RepeatingChargesAllowBackdating	M-J	window	Setup	bool	0, 1	1		the API's jobs rea
 TreatPlanDiscountAdjustmentType	M-E	window	Setup	long	definition AdjTypes, one that subtracts; none chosen: not saved	188				page Treat Plan - General
 TreatmentPlanNote	M-E	window	Setup	string	at most 32,767 characters	If you have dental insurance, please be aware that THIS IS AN ESTIMATE ONLY.  Coverage may be different if your deductible has not been met, annual maximum has been met, or if your coverage table is lower than average.		question: replaceTreatPlanNotes first		page Treat Plan - General
 TreatPlanShowCompleted	M-E	window	Setup	bool	0, 1	1				page Treat Plan - General; "Show completed work on graphical tooth chart"
-TreatPlanDiscountPercent	M-E	window	Setup	double	any number, 2 decimals; no limits (bug 8)	0				page Treat Plan - General
+TreatPlanDiscountPercent	M-E	window	Setup	double	0 to 100, 2 decimals	0				page Treat Plan - General
 TreatPlanItemized	M-E	window	Setup	bool	0, 1	1				page Treat Plan - General; "Show itemized fees"
 TreatPlanSaveSignedToPdf	M-E	window	Setup	bool	0, 1	0				page Treat Plan - General; "Save signed Treatment Plans to PDF"
 TreatPlanSortByTooth	M-E	window	Setup	bool	0, 1	1		restart message		page Treat Plan - General; two radio buttons: Tooth = 1, Order Entered = 0; always 1 with random keys
@@ -235,7 +235,7 @@ ProcPromptForAutoNote	M-B	window	Setup	bool	0, 1	1				page Chart: Procedures; "P
 AllowSettingProcsComplete	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures; "Allow setting procedures complete"
 ProcLockingIsAllowed	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures; "Procedure locking is allowed"; question at the click
 ProcEditRequireAutoCodes	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures; "Require use of suggested auto codes"
-ClaimProcsAllowedToBackdate	M-F	window	Setup	bool	0, 1	0			DI/InsSubs.cs:549, 562	page Chart: Procedures; "Allow estimates to be created for backdated completed procedures"; question at the click
+ClaimProcsAllowedToBackdate	M-F	window	Setup	bool	0, 1	0				page Chart: Procedures; "Allow estimates to be created for backdated completed procedures"; question at the click
 ProcFeeUpdatePrompt	M-B	window	Setup	int	0 no prompt, don't change fee; 1 no prompt, always change fee; 2 prompt when the patient portion changes; 3 prompt always	0				page Chart: Procedures
 ProcProvChangesClaimProcWithClaim	M-B	window	Setup	bool	0, 1	1				page Chart: Procedures; "Changing treating provider updates Claim Proc provider"
 ProcNoteSigsBlockedAutoNoteIncomplete	M-B	window	Setup	bool	0, 1	0				page Chart: Procedures; "Block procedure note signatures when there are uncompleted auto note prompts"
@@ -324,9 +324,9 @@ EraRefreshOnLoad	claims	window	Setup	bool	0, 1	1				page Enterprise: Manage; "ER
 EraStrictClaimMatching	claims	window	Setup	bool	0, 1	0		the API's jobs read it		page Enterprise: Manage; "ERA 835s use strict claim date matching"
 EraShowStatusAndClinic	claims	window	Setup	bool	0, 1	1				page Enterprise: Manage; "ERA 835s window show status and clinic information"
 EnterpriseManualRefreshMainTaskLists	M-I	window	Setup	bool	0, 1	0		main window: Tasks list anew		page Enterprise: Manage; "Tasks, 'Main' and 'Reminders' tabs require manual refresh"
-ReportingServerDbName	M-K	window	Setup	string	a database's name or blank			signal ConnectionStoreClear and a log line, after all five	F/FormReportSetup.cs:243, 254, 262	page Enterprise: Reports
-ReportingServerMySqlUser	M-K	window	Setup	string	an account's name or blank			signal ConnectionStoreClear and a log line, after all five	F/FormReportSetup.cs:244, 255, 263	page Enterprise: Reports
-ReportingServerMySqlPassHash	M-K	window	Setup	secret	stored concealed; blank = none			signal ConnectionStoreClear and a log line, after all five	F/FormReportSetup.cs:245, 256, 264	page Enterprise: Reports
+ReportingServerDbName	M-K	window	Setup	string	a database's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:243, 254, 262	page Enterprise: Reports
+ReportingServerMySqlUser	M-K	window	Setup	string	an account's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:244, 255, 263	page Enterprise: Reports
+ReportingServerMySqlPassHash	M-K	window	Setup	secret	stored concealed; blank = none			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:245, 256, 264	page Enterprise: Reports
 ReadOnlyServerCompName	M-K	window	Setup	string	a server's name or blank			signal ConnectionStoreClear and a log line, after all six		page Server Connections - General
 ReadOnlyServerDbName	M-K	window	Setup	string	a database's name or blank			signal ConnectionStoreClear and a log line, after all six		page Server Connections - General
 ReadOnlyServerMySqlUser	M-K	window	Setup	string	an account's name or blank			signal ConnectionStoreClear and a log line, after all six		page Server Connections - General
@@ -354,8 +354,8 @@ ClaimSnapshotTriggerType	claims	window	Setup	enum	ClaimSnapshotTrigger by name: 
 ClaimSnapshotEnabled	claims	window	Setup	bool	0, 1	1		the API's jobs read it		page The synced keys: shown on two pages, saved last; "Claim Snapshot Enabled". The same pages
 ShowFeatureSuperfamilies	M-C	window	Setup	bool	0, 1	0			F/FormShowFeatures.cs:171	page The synced keys: shown on two pages, saved last; "Super Families". Enterprise: Family (Family - General shows its group by it)
 CloneCreateSuperFamily	M-C	window	Setup	bool	0, 1	0				page The synced keys: shown on two pages, saved last; "New patient clones use super family instead of regular family". Family - General, Enterprise: Family
-ReportingServerCompName	M-K	window	Setup	string	a server's name or blank			signal ConnectionStoreClear and a log line, after all five	F/FormReportSetup.cs:242, 253, 261; UC/UserControlEnterpriseReports.cs:147, 157, 164	page The synced keys: shown on two pages, saved last
-ReportingServerURI	M-K	window	Setup	string	a Middle Tier address or blank			signal ConnectionStoreClear and a log line, after all five	F/FormReportSetup.cs:247, 258, 266; UC/UserControlEnterpriseReports.cs:151, 161, 168	page The synced keys: shown on two pages, saved last
+ReportingServerCompName	M-K	window	Setup	string	a server's name or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:242, 253, 261; UC/UserControlEnterpriseReports.cs:147, 157, 164	page The synced keys: shown on two pages, saved last
+ReportingServerURI	M-K	window	Setup	string	a Middle Tier address or blank			signal ConnectionStoreClear and log lines, after all six	F/FormReportSetup.cs:247, 258, 266; UC/UserControlEnterpriseReports.cs:151, 161, 168	page The synced keys: shown on two pages, saved last
 ShowFeaturePatientClone	M-C	window	Setup	bool	0, 1	0		restart message	F/FormShowFeatures.cs:172	page The synced keys: shown on two pages, saved last; "Patient Clone". Ortho, Enterprise: Family
 LanguagesUsedByPatients	M-A	other	Setup	list	3-letter language codes and names of the practice's own, with commas	Declined to Specify			F/FormLanguagesUsed.cs:148	
 LanguagesIndicateNone	M-A	other	Setup	string	one of the languages above, or blank	Declined to Specify			F/FormLanguagesUsed.cs:150, 153, 162	
@@ -628,7 +628,7 @@ TerminalClosePassword	M-K	other	Setup	secret	see 4.1				F/FormTerminalManager.cs
 UpdateDateTime	M-K	other	UpdateInstall	date	a time ahead, or 0001-01-01	0001-01-01 00:00:00			F/FormUpdateSetup.cs:158	date and time
 AllocatorProvider1_ToolHasRun	reports	other	Setup	bool	0, 1				O/FormInstallAllocator_Provider.cs:86	rows made by the install button; no row in a new database
 AllocatorProvider1_Use	reports	other	Setup	bool	0, 1				O/FormInstallAllocator_Provider.cs:87	rows made by the install button; no row in a new database
-ReportingServerSslCa	reports	other	Setup	string	a CA certificate as PEM text or blank				F/FormReportSetup.cs:246, 257, 265	
+ReportingServerSslCa	reports	other	Setup	string	a CA certificate as PEM text or blank				F/FormReportSetup.cs:246, 257, 265; UC/UserControlEnterpriseReports.cs (blank when the server is turned off or is a Middle Tier)	
 ReportsPPOwriteoffDefaultToProcDate	reports	other	Setup	int	0 insurance payment date, 1 procedure date, 2 claim date	0			F/FormReportSetup.cs:301	
 ReportsShowPatNum	reports	other	Setup	bool	0, 1	0			F/FormReportSetup.cs:302	
 ReportPandIschedProdSubtractsWO	reports	other	Setup	bool	0, 1	0			F/FormReportSetup.cs:303	

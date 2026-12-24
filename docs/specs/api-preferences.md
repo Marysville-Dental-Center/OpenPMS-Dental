@@ -1,8 +1,8 @@
 # The preferences the program writes, for one operation of the OpenPMS API (API-MIGRATE)
 
-Status (2026-12-24): inventory and requirements; nothing is built. It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key: [api-preferences.tsv](api-preferences.tsv).
+Status (2026-12-24): inventory and requirements; nothing of the operation is built. The bugs of the program found on the way are fixed in it, or their rule for the API is written (section 6; [port note](../port-notes/BUGS-PREFERENCES.md)). It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key: [api-preferences.tsv](api-preferences.tsv).
 
-Read against the program at `bda6a28dc` and the specification at `fe8ef7e`. Plan and rules: [api-migration.md](api-migration.md): "`preference` is one table with many owners: each key moves with the area whose behaviour it
+Read against the program at `bda6a28dc` (the lists, counts and line numbers; the words of sections 1 and 6 are of the program after the fixes) and the specification at `fe8ef7e`. Plan and rules: [api-migration.md](api-migration.md): "`preference` is one table with many owners: each key moves with the area whose behaviour it
 sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `FR/` `OpenPmsDental/Forms Reports/`, `UC/` `OpenPmsDental/User Controls/` (the window's pages are in its `Preferences/`), `MM/`
 `OpenPmsDental/Main Modules/`, `O/` another place in `OpenPmsDental/`, `DI/` `OpenPmsDentalBusiness/Data Interface/`, `B/` another place in `OpenPmsDentalBusiness/`, `Frm/` `WpfControlsOD/Frms/`, `WPF/` another place in `WpfControlsOD/`,
 `CM/` `CentralManager/`. "Signal X" is `InvalidType.X`; "log" is a line of the security log.
@@ -41,11 +41,13 @@ others), and every `UPDATE`, `INSERT` and `DELETE` on `preference`. Left out: th
 | Open | Setup, Preferences; and from an alert (Account, Family or Treat Plan page). Permission **Setup**. Nothing else is asked for the window | `MM/FormOpenDental.cs:4609, 5013` |
 | Fill | All 28 pages are filled at once from **this computer's cache**. An exception: "An error has occurred while attempting to load preferences.  Run database maintenance and try again.", and the window closes | `F/FormPreferences.cs:115, 698` |
 | Enterprise | The six Enterprise pages are in the tree only with `ShowFeatureEnterprise`. Without it they are **filled, checked and saved all the same** | 666 |
-| Synced keys | 21 keys are shown on two pages. Their values are kept in one list; a change on one page shows on the other. The list is saved last | 698-800, 916 |
-| Save | The 28 pages one after another, each checks its own fields and then writes. The first page that refuses stops the rest; what earlier pages wrote stays. Order: section 2's | 470-503 |
+| Synced keys | 21 keys are shown on two pages. Their values are kept in one list; a change on one page shows on the other. The list is saved last, but for the reporting server's name and address, which its own page saves | 698-800, 916 |
+| Remember | Each page's settings are read from its boxes once, right after the fill: what the box shows, and what is stored | `B/Logic/PrefEdits.cs` |
+| Save | The preferences are read again. Then the 28 pages one after another, each checks its own fields and then writes **what the user changed**: a box that shows something else than when the window opened. The first page that refuses stops the rest; what earlier pages wrote stays (bug 9). Order: section 2's | 470-503 |
+| Conflicts | A setting the user changed, and another computer as well, is not written by its page. After the last page, one question for all of them: "Another computer changed these settings while this window was open, and you changed them as well:", the list as "page: setting", "Save your values over the other computer's? No keeps the other computer's." No values are shown | `B/Logic/PrefEdits.cs` |
 | One key | `UPDATE preference SET ValueString=... WHERE PrefName=...`, **only when the value differs from this computer's cache**; then the cache. A key outside `PrefName` gets its row the first time | `DI/Prefs.cs:288-460`, `B/Cache/PrefC.cs:419` |
-| Close | Signal **Prefs** when any **page** wrote something, also when the window is cancelled after a refused Save | `F/FormPreferences.cs:514` |
-| After | The main window sets its signal timer (off when the interval is 0), fills the patient again and refreshes the module. Log, Setup: `Preferences`; from the menu also after Cancel, from an alert only after OK | `MM/FormOpenDental.cs:4614-4631, 5019-5038` |
+| Close | Signal **Prefs** when anything was written, also when the window is cancelled after a refused Save | `F/FormPreferences.cs:514` |
+| After | The main window sets its signal timer (off when the interval is 0), fills the patient again and refreshes the module. Log, Setup: `Preferences`, only after OK. Opened from the menu or from an alert, the same | `MM/FormOpenDental.cs:4614-4631, 5019-5038` |
 
 ### 1.2 What stops a save
 
@@ -61,12 +63,12 @@ The window stays open on the page that is shown, which need not be the one that 
 | | bar width; waiting room time | "Please fix data errors first."; "Waiting room alert time is invalid." |
 | Family - General; Enterprise: Family | snapshot time | "Service Snapshot Run Time must be a valid time value."; on the Enterprise page after "Please fix the following errors:" |
 | Family: Insurance | a per visit code not in the list; both the same | "Please enter a valid 'Patient copay procedure code'."; "Please enter a valid 'Insurance procedure code'."; "'Per Visit' Procedure Codes must be different." |
-| Account: Adjustments | sales tax | "Sales Tax percent is invalid.  Please enter a valid number to continue."; "Sales Tax percent cannot be a negative number."; "Please enter a valid 'Sales Tax procedure code', or leave it blank." |
+| Account: Adjustments | sales tax | "Sales Tax percent is invalid.  Please enter a valid number to continue."; "Sales Tax percent must be from 0 to 100." (when it was changed); "Please enter a valid 'Sales Tax procedure code', or leave it blank." |
 | Account - General | aging time | "Automated Aging Run Time must be blank or a valid time of day." |
 | Account: Claim - Receive | minutes of a claim's lock | "Edit Claim: the minutes must be a whole number from 1 to 60." |
 | Account: Payments | plan time | "Payment plan time must be a valid time." |
 | Account: Recurring and Repeating Charges | a time, while its box is ticked | "Recurring charge time must be a valid time."; "Repeating charge time must be a valid time." |
-| Treat Plan - General | discount | "Procedure discount percent is invalid. Please enter a valid number to continue." |
+| Treat Plan - General | discount | "Procedure discount percent is invalid. Please enter a valid number to continue."; "Procedure discount percent must be from 0 to 100." (when it was changed) |
 | Chart - General | stop days | "Days until medication order stop date entered was is invalid. Please enter a valid number to continue."; "Days until medication order stop date cannot be a negative number." |
 | Imaging - General | scale; photo mount not chosen | "Please fix data entry errors first."; "Pick the photo mount layout the Camera button opens."; and "The Camera button setting was not saved:" with the reason, after the page's keys were written |
 | Manage - General | days; reason codes | "Show claims received after days must be a positive integer (max 50,000) or blank."; the words of `EraCarcRules.IsValid` |
@@ -85,8 +87,8 @@ The marks W1 to W27 are used in section 2. "At the click" happens **before** Sav
 | W1 | `ProcessSigsIntervalInSecs` | At Save, blank while it was set: "Disabling the process signal interval prevents the use of kiosks." / "This should not be done if there are multiple workstations in the office." / "Proceed?" No puts the old number back and stops the save. After OK this computer's timer changes at once, the others' when they start | question: program |
 | W2 | `SignalInactiveMinutes` | At Save, not 0 and the interval is 5 + 60 × the minutes or more: "The inactive signal time is less than or equal to the signal refresh time." / "This could inadvertently cause signals to not correctly refresh.  Continue?" No stops the save | question: program |
 | W3 | `AppointmentTimeIsLocked` | At the click that ticks it: "Would you like to lock appointment times for all existing appointments?" Yes writes every appointment | `lockAllAppointmentTimes` |
-| W4 | the three status triggers | At Save, a new status is added to the nine `ApptConfirmExclude...` lists (the dismissed one is taken out of `...GeneralMessage` again); the old one stays in them | with the save |
-| W5 | `PatientPhoneUsePhonenumberTable` | At the click that ticks it: "When enabling the use of the phonenumber table a one-time sync of patient phone numbers needs to take place.  This could take a couple minutes.  Continue?" OK builds the table, then "Done", or "The patient phone number sync failed with the message:" ... "Please try again." | `rebuildPatientPhoneIndex` ([patients and family](api-patients.md)) |
+| W4 | the three status triggers | At Save, for each of the three that was **changed**, the dismissed one first: the new status is added to the nine `ApptConfirmExclude...` lists, once (the dismissed one is taken out of `...GeneralMessage` instead), and the arrived one to `ApptConfirmByodEnabled`; none (0) adds nothing, and a `0` in a list goes. The old status **stays** in them: a patient whose appointment still has it gets no reminder | with the save |
+| W5 | `PatientPhoneUsePhonenumberTable` | At the click that ticks it: "When enabling the use of the phonenumber table a one-time sync of patient phone numbers needs to take place.  This could take a couple minutes.  Continue?" OK builds the table, then "Done"; Cancel, or a sync that fails, takes the tick off: "The patient phone number sync failed with the message:" ... "Please try again." | `rebuildPatientPhoneIndex` ([patients and family](api-patients.md)) |
 | W6 | `InsDefaultAssignBen` | At the click, with InsPlanChangeAssign (without it nothing is asked): "Would you like to immediately change all plans to use assignment of benefits?" / "Warning: This will update all existing plans to render payment to the provider on all future claims.", or "... to not use ..." / "... to the patient ...". Yes writes every subscriber; "Plans affected:" n. Log, InsPlanChangeAssign: "The following count of plan(s) had their assignment of benefits updated in the Family tab in Module Preferences:" n | `setAllInsSubsAssignBen` |
 | W7 | `InsDefaultShowUCRonClaims` | At the click that ticks it: "Would you like to immediately change all plans to show the office's standard provider fees on claims?" Yes; "Plans affected:" n | `setAllInsPlans` |
 | W8 | `InsDefaultCobRule` | At the choice: "Would you like to change the COB rule for all existing insurance plans?" | `setAllInsPlans` |
@@ -102,12 +104,12 @@ The marks W1 to W27 are used in section 2. "At the click" happens **before** Sav
 | W18 | the page Main Window: Miscellaneous | Signals **Prefs** and **Computers** at once, in the middle of the save, and this computer's `computerpref` row is written | signal Prefs once; the row is not needed |
 | W19 | `InsHistPerioScalingCode`, `ClaimUpdateFeeForSecondary` | Log, Setup, as W10's: "Insurance History perio scaling procedure code (...)"; "Update the fee on unsent secondary claims when a procedure fee changes (...)" | with the save |
 | W20 | the six `ReadOnlyServer...` | Any of them changed: signal **ConnectionStoreClear** (every computer makes its connections anew); log, Setup: "Read-Only Server settings have been changed." | with the save |
-| W21 | the five `ReportingServer...` | The same signal, before the synced ones are saved; log, Setup: "Server Name changed from ... to ...", "Database changed from ...", "MySQL User changed from ..." or "URI changed from ...", and a second line "Report settings have been changed." | with the save |
+| W21 | the five `ReportingServer...` | The same signal; the six (with `ReportingServerSslCa`) are one setting. Log, Setup: "Server Name changed from ... to ...", "Database changed from ...", "MySQL User changed from ...", "MySQL Password changed", "URI changed from ...", "SSL CA certificate changed", one line for each that changed, and a second entry "Report settings have been changed." | with the save |
 | W22 | the two charge times | On leaving a box, both runs automatic and Repeating not earlier: "Recurring charges run time is currently set before Repeating charges run time." / "Consider setting repeating charges to automatically run before recurring charges." Only a hint | program |
 | W23 | keys the API's jobs read | The next run takes the new value: aging, statements, billing charges, claim snapshots, ERAs, radiology alerts. Nothing else follows | the API reads its own table |
 | W24 | `AccountingSoftware` | At the choice of QuickBooks Online while its link is off: "QuickBooks Online must be enabled in Program Links before it can be selected as your Deposit Software.", and the choice goes back | check it in the save too |
-| W25 | the page's eight code lists | A list with an unknown code is not saved, the others are. Then: "Invalid Treat' Plan procedure codes were detected and should be corrected before saving. The following codes need to be fixed:" the list "Do you want to save anyway?" No stops the save there | refuse the save, naming the codes |
-| W26 | `EnterpriseManualRefreshMainTaskLists` | Meant to start the Tasks list anew after OK; it does not (bug 11) | program |
+| W25 | the page's eight code lists | Before anything of the page is written, for a changed list with an unknown code: "These lists have procedure codes that do not exist:" the lists with their codes "Save everything but these lists? They stay as they were." Yes saves the rest; No stops the save there | refuse the save, naming the codes |
+| W26 | `EnterpriseManualRefreshMainTaskLists` | Changed: the main window's Tasks list starts anew when the window closes | program |
 | W27 | the two `ReplicationWriteReadDelay...` | Log, Setup: "Replication read delay after write changed from " old " to " new " ms" | with the save |
 
 ### 1.4 A stop half way, and another computer
@@ -117,8 +119,9 @@ The marks W1 to W27 are used in section 2. "At the click" happens **before** Sav
 | A page refuses, then Cancel | The pages before it are saved, with their log lines; that page and those after it are not, and **no synced key is**. The signal is sent |
 | The connection fails in the middle | The same: MyISAM, and no transaction. This computer's cache has the keys that were written |
 | Two computers change **different** keys, and the second one's cache has not heard of the first's change | Both changes stay |
-| Another computer changes a key while the window is open, and this computer hears of it (the usual case: the signal comes within seconds) | Save compares the boxes with the **new** cache, finds a difference, and writes the **old value back**, without a word (bug 2). It happens for every key of the 358, also those on pages that were never opened |
-| Two computers change the same key | The last save wins, without a word |
+| Another computer changes a key while the window is open that the user did not change here | The other computer's value stays |
+| Both change the same key while the window is open | The question of 1.1, unless both chose the same value |
+| Two computers change the same key, one window after the other | The last save wins |
 
 ## 2. The keys the window saves
 
@@ -240,7 +243,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ApptConfirmExcludeArrivalResponse` ° | list of keys | `definition` ApptConfirmed; written by the save, not shown | `22,246,25` | of W4 | Setup | CM |  |
 | `ApptConfirmExcludeNewPatThankYou` ° | list of keys | `definition` ApptConfirmed; written by the save, not shown | `22,25,246` | of W4 | Setup | CM |  |
 | `ApptConfirmExcludeGeneralMessage` ° | list of keys | `definition` ApptConfirmed; written by the save, not shown | `22,25` | of W4 | Setup | CM |  |
-| `ApptConfirmByodEnabled` ° | list of keys | `definition` ApptConfirmed; every save adds the arrived status (bug 13) | `22` | of W4 | Setup | CM |  |
+| `ApptConfirmByodEnabled` ° | list of keys | `definition` ApptConfirmed; a changed arrived status is added | `22` | of W4 | Setup | CM |  |
 
 #### Family - General (16 keys)
 
@@ -297,7 +300,7 @@ A page's table leaves out its synced keys: they are in the last table.
 
 | PrefName | Type | Values | New database | At once | Permission | Area | Others that write it |
 |---|---|---|---|---|---|---|---|
-| `SalesTaxPercentage` ° | double | not below 0; not rounded; no upper limit (bug 8) | `0` |  | Setup | J |  |
+| `SalesTaxPercentage` ° | double | 0 to 100; not rounded | `0` |  | Setup | J |  |
 | `BadDebtAdjustmentTypes` ° | list of keys | `definition` AdjTypes, hidden ones too; blank = none |  |  | Setup | J |  |
 | `SalesTaxDefaultProvider` | key | `provider`; 0 = the default | `0` |  | Setup | J |  |
 | `SalesTaxDoAutomate` | bool | "Automate Sales Tax" | `0` |  | Setup | J |  |
@@ -378,8 +381,8 @@ A page's table leaves out its synced keys: they are in the last table.
 |---|---|---|---|---|---|---|---|
 | `PayPlansUseSheets` ° | bool | "Pay Plans use Sheets for printing" | `0` |  | Setup | J |  |
 | `PayPlansExcludePastActivity` ° | bool | "Payment Plans exclude past activity by default" | `0` |  | Setup | J |  |
-| `PayPlanHideDueNow` ° | bool | "Hide "Due Now" in Payment Plans Grid"; 0 is saved whenever the plan version is not 2 (bug 12) | `0` |  | Setup | J |  |
-| `DynamicPayPlanRunTime` ° | time (datetime) | a valid time, needed; the date is the day it was saved (bug 6) | `2019-01-01 09:00:00` | W23 | Setup | J |  |
+| `PayPlanHideDueNow` ° | bool | "Hide "Due Now" in Payment Plans Grid"; shown and saved only with plan version 2 | `0` |  | Setup | J |  |
+| `DynamicPayPlanRunTime` ° | time (datetime) | a valid time, needed; the date is the day it was changed | `2019-01-01 09:00:00` | W23 | Setup | J |  |
 | `DynamicPayPlanPrepaymentUnearnedType` ° | key | `definition` PaySplitUnearnedType, a hidden kind | `313` | W23 | Setup | J |  |
 | `PayPlanSaveSignedToPdf` ° | bool | "In eClipboard and ODTouch, save signed Payment Plans as PDF" | `0` | nothing reads it (4.3) | Setup | J |  |
 | `PayPlanTermsAndConditions` ° | text | any, with replacement tags | `I agree to the terms of this payment…` |  | Setup | J |  |
@@ -426,7 +429,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `TreatPlanDiscountAdjustmentType` | key | `definition` AdjTypes, one that subtracts; none chosen: not saved | `188` |  | Setup | E |  |
 | `TreatmentPlanNote` | text | at most 32,767 characters | `If you have dental insurance, please…` | W11 | Setup | E |  |
 | `TreatPlanShowCompleted` ° | bool | "Show completed work on graphical tooth chart" | `1` |  | Setup | E |  |
-| `TreatPlanDiscountPercent` ° | double | any number, 2 decimals; no limits (bug 8) | `0` |  | Setup | E |  |
+| `TreatPlanDiscountPercent` ° | double | 0 to 100, 2 decimals | `0` |  | Setup | E |  |
 | `TreatPlanItemized` ° | bool | "Show itemized fees" | `1` |  | Setup | E |  |
 | `TreatPlanSaveSignedToPdf` | bool | "Save signed Treatment Plans to PDF" | `0` |  | Setup | E |  |
 | `TreatPlanSortByTooth` | bool | two radio buttons: Tooth = 1, Order Entered = 0; always 1 with random keys | `1` | W14 | Setup | E |  |
@@ -488,7 +491,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `AllowSettingProcsComplete` | bool | "Allow setting procedures complete" | `0` |  | Setup | B |  |
 | `ProcLockingIsAllowed` | bool | "Procedure locking is allowed" | `0` | W12 | Setup | B |  |
 | `ProcEditRequireAutoCodes` | bool | "Require use of suggested auto codes" | `0` |  | Setup | B |  |
-| `ClaimProcsAllowedToBackdate` | bool | "Allow estimates to be created for backdated completed procedures" | `0` | W13 | Setup | F | DI/InsSubs.cs:549, 562 |
+| `ClaimProcsAllowedToBackdate` | bool | "Allow estimates to be created for backdated completed procedures" | `0` | W13 | Setup | F |  |
 | `ProcFeeUpdatePrompt` | int | 0 no prompt, don't change fee; 1 no prompt, always change fee; 2 prompt when the patient portion changes; 3 prompt always | `0` |  | Setup | B |  |
 | `ProcProvChangesClaimProcWithClaim` | bool | "Changing treating provider updates Claim Proc provider" | `1` |  | Setup | B |  |
 | `ProcNoteSigsBlockedAutoNoteIncomplete` | bool | "Block procedure note signatures when there are uncompleted auto note prompts" | `0` |  | Setup | B |  |
@@ -702,7 +705,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `ReportingServerURI` ° | text | a Middle Tier address or blank |  | W21 | Setup | K | F/FormReportSetup.cs:247, 258, 266; UC/UserControlEnterpriseReports.cs:151, 161, 168 |
 | `ShowFeaturePatientClone` ° | bool | "Patient Clone". Ortho, Enterprise: Family | `0` | W14 | Setup | C | F/FormShowFeatures.cs:172 |
 
-`EnterpriseReports` also writes `ReportingServerCompName` and `ReportingServerURI` itself, and the synced list writes them again (bug 3).
+`EnterpriseReports` alone writes `ReportingServerCompName` and `ReportingServerURI`, with the four others of the reporting server: `ReportingServerSslCa` (section 3.1) goes blank there when the server is turned off or is a Middle Tier; Report Setup sets it.
 
 ### 2.2 Keys changed by a window that opens from a page
 
@@ -1301,7 +1304,7 @@ No user decides them; the operation of section 5 refuses them. Each belongs to t
 | `DateLastAging` | date as text | the last day all families were aged |  | ST | B/Ledgers.cs:53; B/BillingL.cs:576 | **`runAging`** |
 
 Beside these, a user's key can be written with no user: Database Maintenance puts right `PracticeDefaultBillType`, `PracticeDefaultProv`, `InsBillingProv`, `DateDepositsStarted`, `TimeCardOvertimeFirstDayOfWeek` and the three `...IndicateNone`; sign-in
-stores `DomainObjectGuid`; start-up sets `BackupReminderLastDateRun` and turns `SupplementalBackupEnabled` off; `InsSubs.MoveSubscribers` turns `ClaimProcsAllowedToBackdate` off and on again (bug 17). Every connection test also blanks `Comments` of the row `DataBaseVersion` (`DataConnectionBase/DataConnection.cs:818`).
+stores `DomainObjectGuid`; start-up sets `BackupReminderLastDateRun` and turns `SupplementalBackupEnabled` off. Every connection test also blanks `Comments` of the row `DataBaseVersion` (`DataConnectionBase/DataConnection.cs:818`).
 The lines `DI/Clearinghouses.cs:513, 855` and those of aging and the charges run only where the API does not do the work. `O/WebServiceRequest.cs`, the one writer of `RegistrationKeyIsDisabled`, has no caller.
 
 ### 4.3 Keys the program no longer reads
@@ -1346,8 +1349,8 @@ A key of the first three groups is still saved: nothing is cut, and an older pro
 | Point | Requirement |
 |---|---|
 | All or nothing | Every item is checked before the first write. MyISAM rolls nothing back: a stop in the middle is finished by the same request sent again |
-| Another computer | A key whose stored value is not `ValueOld` refuses the whole save, `409 changed_elsewhere`, naming the keys (not a credential's value). The window says so, shows the new values and keeps the user's other changes |
-| Log | One line for each permission, Setup or SecurityAdmin, that names every changed key: `<words> (<PrefName>) changed from '<old>' to '<new>'.`, the form of `OdOptions.GetChangeLogText`; texts of more than one line, certificates and credentials: `changed`. A key that names a row is written with its name. The lines of W10, W15, W16, W19 to W21 and W27 are then this line. The program's line `Preferences` at closing stays its own, only after OK (bug 16) |
+| Another computer | A key whose stored value is neither `ValueOld` nor the new `ValueString` refuses the whole save, `409 changed_elsewhere`, naming the keys with their stored values (not a credential's). The window asks the question of 1.1 for those keys and sends the save again: Yes, with the stored values as `ValueOld`; No, without those keys |
+| Log | One line for each permission, Setup or SecurityAdmin, that names every changed key: `<words> (<PrefName>) changed from '<old>' to '<new>'.`, the form of `OdOptions.GetChangeLogText`; exactly: 6.1. The lines of W10, W15, W16, W19 to W21 and W27 are then this line. The program's line `Preferences` at closing stays its own, only after OK (bug 16) |
 | Signals | **Prefs** once, when anything changed. **Views** with W17; **ConnectionStoreClear** with W20 and W21, after all keys are written. Event `preference.updated` |
 | What must follow in the same operation | W4 (the nine lists), W9 (`userod` marks), `ReplicationWriteReadDelayEnabled` with its milliseconds |
 | What stays an operation of its own, before the save, at the user's Yes | W3, W5 to W8, W11. To say in the design: they stay done when the save is refused, as today |
@@ -1366,31 +1369,56 @@ A key of the first three groups is still saved: nothing is cut, and an older pro
 
 ## 6. Bugs found
 
-Not fixed here. `F/FormPreferences.cs` and the pages unless said otherwise. "Rule" is what should hold.
+Fixed in the program ([port note](../port-notes/BUGS-PREFERENCES.md)) but for 9, 14 and 16. "What happens" is the program as it was read; "Now" is what it does. `F/FormPreferences.cs` and the pages unless said otherwise. A change of the user is kept in the operation as well: "Rule" holds there too.
 
-| # | Where | What happens | Rule |
-|---|---|---|---|
-| 1 | `F/FormPreferences.cs:70, 514, 916-958` | A change of the 21 synced keys alone (signal interval, aging time, claim ID prefix, claim snapshots, clinic of payments, restricted clinics...) sends **no signal**: `_changed` is set and never read. Other computers go on with the old value until some other change of a preference | a changed preference is signalled |
-| 2 | `DI/Prefs.cs:288-460`, `F/FormPreferences.cs:470` | A key another computer changed while the window was open is written back to the old value, although nobody touched it here (1.4) | a save writes only what was changed, and never over another's change |
-| 3 | `UserControlEnterpriseReports.cs:146-151`, `F/FormPreferences.cs:953-956` | "Use separate reporting server" unticked: database, user and password are blanked, and then the synced list puts the server's name and address **back**. Reports still go to that server, now without an account. The certificate stays as well. Report Setup does it right (`F/FormReportSetup.cs:242-247`) | off is off |
-| 4 | `UserControlEnterpriseReports.cs:128-138, 154-161, 172-195` | With a Middle Tier address the page always opens on Direct Connection: **every** Save of the window, on any page and with Enterprise hidden, blanks the address, tells every computer to connect anew, writes an **empty** line and "Report settings have been changed." to the log, and then the synced list puts the address back. The empty line also comes when only the password changed | show what is stored; log what changed |
-| 5 | `UserControlFamilyGeneral.cs:40-53`, `UserControlEnterpriseGeneral.cs:107-120` | Phone number table: Cancel in the question, or a failed sync, leaves the box ticked, and Save turns the table on without its numbers. Search by phone then misses patients | on only after the sync |
-| 6 | `UserControlAccountPayments.cs:134`, `UserControlAccountRecAndRepCharges.cs:140, 142`, `UserControlEnterpriseAccount.cs:217` | The time boxes are stored with the date of the day, so on any other day they count as changed: each Save writes three or four keys and signals, with nothing changed. (It also hides bug 1 on the first save of a day) | compare the time |
-| 7 | `UserControlApptGeneral.cs:69-83, 134` | `BrokenApptProcedure` names a choice whose code (D9986, D9987) is gone, while another choice is left: nothing is selected, and Save stops with an exception after the two pages before it were saved | keep the stored value |
-| 8 | `UserControlAccountAdjustments.cs:107-115, 121`, `UserControlTreatPlanGeneral.cs:78-82, 122` | **Money.** The sales tax percent has no upper limit; the treatment plan discount percent has neither limit, so -10 and 1000 are saved. Both take the text "NaN" as a number | 0 to 100 |
-| 9 | `F/FormPreferences.cs:470-503` | A page that refuses leaves the pages before it saved; Cancel does not undo them (a comment calls it "ok") | one save |
-| 10 | `UserControlTreatPlanFreqLimit.cs:65-81, 100-118` | "Do you want to save anyway?": Yes does not save the wrong lists and does not say so; No has saved the right ones already | the answer does what the question says |
-| 11 | `MM/FormOpenDental.cs:5023-5026` | "Previously" is read after the window has closed, so the two are always equal and the Tasks list is never started anew; the menu's way (4614) has no such code at all | the setting works after OK |
-| 12 | `UserControlAccountPayments.cs:133, 160-178` | `PayPlanHideDueNow`: a tick is lost when any synced key changes afterwards, on any page (the box is filled again from the cache), and every Save writes 0 while the plan version is not 2 | a tick stays; a hidden box is not saved |
-| 13 | `UserControlApptAppearance.cs:66-71, 209-235` | Every Save adds the arrived status to `ApptConfirmByodEnabled` again, also after it was taken out on purpose; the old status is never taken out of the nine lists; two triggers set to none put a `0` into them; the ten keys do not count as changed | only a changed trigger changes the lists |
-| 14 | section 4.3 | "Show Site", "Send opt-out msg when changing 'Text OK' status from 'Yes' to 'No'" and "save signed Payment Plans as PDF" do nothing: no code reads them. The second leads staff to believe that a patient was told | a setting works, or is not shown |
-| 15 | `UserControlApptAppearance.cs:38` | The time line's colour opens on the waiting room's colour | its own colour |
-| 16 | `MM/FormOpenDental.cs:4631, 5019-5038` | The log line `Preferences` comes after Cancel too, and never says what changed; of the 358 keys, only those of W10, W15, W16, W19, W21 and W27 are named in the log. Money rules (tax, unearned types, write-offs) change without a trace of the old value | the log names what changed |
-| 17 | `DI/InsSubs.cs:549-562` | **Money.** Moving subscribers turns `ClaimProcsAllowedToBackdate` off in the database for each patient and back on. If the estimates fail, it stays **off for the practice**; a computer that reads its preferences at that moment works without it | a setting is not a switch of one run |
-| 18 | `F/FormApptPrintSetup.cs:115`, `F/FormBackup.cs:680`, `F/FormConfirmationsSetup.cs:116`, `F/FormEhrSettings.cs:395`, `F/FormEncounterTool.cs:147`, `F/FormEtrans834Import.cs:183`, `F/FormEtrans834Preview.cs:244`, `F/FormLanguageAndRegion.cs:52`, `F/FormPayPeriodManager.cs:528`, `F/FormPerioGraphicalSetup.cs:89`, `F/FormProcCodes2.cs:1146`, `F/FormReplicationSetup.cs:253`, `FR/FormRpProcNotBilledIns.cs:471`, `MM/ControlAccount.cs:268`, `Frm/FrmAtoZFoldersCreate.xaml.cs:80` | No signal after a change. The last one changes the **image folder**: other computers store images in the old one until they start again | as 1 |
-| 19 | `F/FormTimeCardSetup.cs:267-275` | An ADP company code that is refused ("Fix or clear before continuing.") is saved all the same | refuse before writing |
-| 20 | `F/FormAllocationsSetup.cs:190` | A change of the allocation rules is logged as "Auto Codes" | the log names what changed |
-| 21 | `F/FormFinanceCharges.cs:344-345` | Running billing charges overwrites two filters of the statements' defaults (`BillingExcludeInsPending`, `BillingDaysExcludeInsPending`) with that run's | a run does not change another window's defaults |
+| # | Where | What happens | Rule | Now |
+|---|---|---|---|---|
+| 1 | `F/FormPreferences.cs:70, 514, 916-958` | A change of the 21 synced keys alone (signal interval, aging time, claim ID prefix, claim snapshots, clinic of payments, restricted clinics...) sends **no signal**: `_changed` is set and never read. Other computers go on with the old value until some other change of a preference | a changed preference is signalled | **Fixed.** Anything written is signalled |
+| 2 | `DI/Prefs.cs:288-460`, `F/FormPreferences.cs:470` | A key another computer changed while the window was open is written back to the old value, although nobody touched it here (1.4) | a save writes only what was changed, and never over another's change | **Fixed.** `PrefEdits`: a save writes only what was changed here; changed on both sides: the user is asked, and No keeps the other computer's (1.1) |
+| 3 | `UserControlEnterpriseReports.cs:146-151`, `F/FormPreferences.cs:953-956` | "Use separate reporting server" unticked: database, user and password are blanked, and then the synced list puts the server's name and address **back**. Reports still go to that server, now without an account. The certificate stays as well. Report Setup does it right (`F/FormReportSetup.cs:242-247`) | off is off | **Fixed.** Off, or a change to a Middle Tier, blanks all that is not of it, the certificate too |
+| 4 | `UserControlEnterpriseReports.cs:128-138, 154-161, 172-195` | With a Middle Tier address the page always opens on Direct Connection: **every** Save of the window, on any page and with Enterprise hidden, blanks the address, tells every computer to connect anew, writes an **empty** line and "Report settings have been changed." to the log, and then the synced list puts the address back. The empty line also comes when only the password changed | show what is stored; log what changed | **Fixed.** The page opens on what is stored; the server is saved, signalled and logged only when it was changed |
+| 5 | `UserControlFamilyGeneral.cs:40-53`, `UserControlEnterpriseGeneral.cs:107-120` | Phone number table: Cancel in the question, or a failed sync, leaves the box ticked, and Save turns the table on without its numbers. Search by phone then misses patients | on only after the sync | **Fixed.** Cancel, or a failed sync, takes the tick off, on both pages |
+| 6 | `UserControlAccountPayments.cs:134`, `UserControlAccountRecAndRepCharges.cs:140, 142`, `UserControlEnterpriseAccount.cs:217` | The time boxes are stored with the date of the day, so on any other day they count as changed: each Save writes three or four keys and signals, with nothing changed. (It also hides bug 1 on the first save of a day) | compare the time | **Fixed.** The time is compared; the stored text stays when the time is the same. Automated aging and claim snapshots too |
+| 7 | `UserControlApptGeneral.cs:69-83, 134` | `BrokenApptProcedure` names a choice whose code (D9986, D9987) is gone, while another choice is left: nothing is selected, and Save stops with an exception after the two pages before it were saved | keep the stored value | **Fixed.** With nothing selected the stored value stays |
+| 8 | `UserControlAccountAdjustments.cs:107-115, 121`, `UserControlTreatPlanGeneral.cs:78-82, 122` | **Money.** The sales tax percent has no upper limit; the treatment plan discount percent has neither limit, so -10 and 1000 are saved. Both take the text "NaN" as a number | 0 to 100 | **Fixed.** 0 to 100, "NaN" and infinity are no numbers, in both. They are the window's only percent boxes. A stored value out of range that was not touched stays and does not stop the save |
+| 9 | `F/FormPreferences.cs:470-503` | A page that refuses leaves the pages before it saved; Cancel does not undo them (a comment calls it "ok") | one save | **The API's** (6.1). The program still saves page by page; only what was changed is written |
+| 10 | `UserControlTreatPlanFreqLimit.cs:65-81, 100-118` | "Do you want to save anyway?": Yes does not save the wrong lists and does not say so; No has saved the right ones already | the answer does what the question says | **Fixed.** Asked before anything of the page is written, and in words that say what Yes does (W25) |
+| 11 | `MM/FormOpenDental.cs:5023-5026` | "Previously" is read after the window has closed, so the two are always equal and the Tasks list is never started anew; the menu's way (4614) has no such code at all | the setting works after OK | **Fixed.** Read before the window opens; the menu and an alert run the same code |
+| 12 | `UserControlAccountPayments.cs:133, 160-178` | `PayPlanHideDueNow`: a tick is lost when any synced key changes afterwards, on any page (the box is filled again from the cache), and every Save writes 0 while the plan version is not 2 | a tick stays; a hidden box is not saved | **Fixed.** The box is filled once and saved only while it is shown |
+| 13 | `UserControlApptAppearance.cs:66-71, 209-235` | Every Save adds the arrived status to `ApptConfirmByodEnabled` again, also after it was taken out on purpose; the old status is never taken out of the nine lists; two triggers set to none put a `0` into them; the ten keys do not count as changed | only a changed trigger changes the lists | **Fixed.** W4. The old status stays in the lists on purpose: no window shows them, and a patient whose appointment still has that status should get no reminder |
+| 14 | section 4.3 | "Show Site", "Send opt-out msg when changing 'Text OK' status from 'Yes' to 'No'" and "save signed Payment Plans as PDF" do nothing: no code reads them. The second leads staff to believe that a patient was told | a setting works, or is not shown | **Open.** They stay as they are; whether they are hidden is the owner's to say |
+| 15 | `UserControlApptAppearance.cs:38` | The time line's colour opens on the waiting room's colour | its own colour | **Fixed.** |
+| 16 | `MM/FormOpenDental.cs:4631, 5019-5038` | The log line `Preferences` comes after Cancel too, and never says what changed; of the 358 keys, only those of W10, W15, W16, W19, W21 and W27 are named in the log. Money rules (tax, unearned types, write-offs) change without a trace of the old value | the log names what changed | **The API's** (6.1). In the program, no line after Cancel |
+| 17 | `DI/InsSubs.cs:549-562` | **Money.** Moving subscribers turns `ClaimProcsAllowedToBackdate` off in the database for each patient and back on. If the estimates fail, it stays **off for the practice**; a computer that reads its preferences at that moment works without it | a setting is not a switch of one run | **Fixed.** The setting is no longer touched. The estimates made there are of treatment planned procedures only; the setting is read for completed ones |
+| 18 | `F/FormApptPrintSetup.cs:115`, `F/FormBackup.cs:680`, `F/FormConfirmationsSetup.cs:116`, `F/FormEhrSettings.cs:395`, `F/FormEncounterTool.cs:147`, `F/FormEtrans834Import.cs:183`, `F/FormEtrans834Preview.cs:244`, `F/FormLanguageAndRegion.cs:52`, `F/FormPayPeriodManager.cs:528`, `F/FormPerioGraphicalSetup.cs:89`, `F/FormProcCodes2.cs:1146`, `F/FormReplicationSetup.cs:253`, `FR/FormRpProcNotBilledIns.cs:471`, `MM/ControlAccount.cs:268`, `Frm/FrmAtoZFoldersCreate.xaml.cs:80` | No signal after a change. The last one changes the **image folder**: other computers store images in the old one until they start again | as 1 | **Fixed.** Each sends the signal when it changed something. Appointment printing compares its times by the time |
+| 19 | `F/FormTimeCardSetup.cs:267-275` | An ADP company code that is refused ("Fix or clear before continuing.") is saved all the same | refuse before writing | **Fixed.** Refused before it is written |
+| 20 | `F/FormAllocationsSetup.cs:190` | A change of the allocation rules is logged as "Auto Codes" | the log names what changed | **Fixed.** "Allocations Setup"; its values are the API's to log (6.1) |
+| 21 | `F/FormFinanceCharges.cs:344-345` | Running billing charges overwrites two filters of the statements' defaults (`BillingExcludeInsPending`, `BillingDaysExcludeInsPending`) with that run's | a run does not change another window's defaults | **Fixed.** The run no longer writes them |
+
+### 6.1 What only the operation can do (bugs 9 and 16)
+
+**One save (9).**
+
+| Step | Rule |
+|---|---|
+| Before the request | The program runs the checks of **all** pages and asks all their questions first. The first page that refuses, or a question answered with No, ends the save: nothing is sent. The page that refuses is the one shown |
+| The request | One, with every setting the user changed on any page, the synced keys and the `forksetting` rows among them, each with the value the window showed as `ValueOld`. No change at all: no request, no line, no signal; the window closes |
+| Refused | Any item that is refused refuses all of them. Nothing is written, logged or signalled, and the answer names **every** refused key with its reason, not the first one only. The window stays open with the user's changes |
+| Cancel | Nothing of the window is stored, also after a refused save, but what the user said Yes to at a click (W3, W5 to W8) or in a question that runs an operation of its own (W11) |
+| A stop in the middle | The same request with the same `Idempotency-Key` finishes it: the keys already written are not in conflict (the stored value is the new one), and one line and one signal cover the whole save |
+
+**The log line (16).**
+
+| Point | Rule |
+|---|---|
+| When | Once for a save, after every key is written; never for a save that was refused, cancelled or changed nothing |
+| How many | One line for each permission that has a changed key: `Setup`, and `SecurityAdmin` for the six of W10. `PatNum` 0; the user and computer of the request |
+| Text | The changed keys in the order of section 2 (then section 3), each `<words> (<PrefName>) changed from '<old>' to '<new>'.`, one blank between two. `<words>` are the setting's own words in the tables; a line longer than the column holds goes on in a second one, never cut |
+| `<old>` and `<new>` | `bool`: `on`, `off`. A choice from a list: the words of the choice. A number, a text of one line and a time (`HH:mm`): as it is. Blank, 0 for "none", or no row: `blank`. A key of a row: its number and its name, `22 (Arrived)`; a list of keys the same, with commas |
+| Only `<words> (<PrefName>) changed.` | A credential, a certificate, `PracticeBankNumber`, `BankRouting`, and a text of more than one line |
+| What follows from a key (W4, W9) | Each list that changed is named as a key of its own; the marks of `userod` as "the strong password flag of all users was reset" |
+| The program's line `Preferences` | It is written after OK only, and goes when the operation's line comes |
+| Other windows' keys (section 3) | The same line, with the words of their window: Allocations Setup (bug 20), for example, names the rule that changed |
 
 ## 7. Names of `PrefName` the program neither writes nor reads
 
