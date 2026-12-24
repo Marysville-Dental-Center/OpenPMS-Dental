@@ -120,6 +120,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return true;
 			}
+			if(Security.IsGlobalDateLock(EnumPermType.AdjustmentCreate,PIn.Date(textDateNewCharges.Text))) {
+				return true;
+			}
 			RoundDoubleFields();
 			if(AreRequiredFieldsBlank()) {
 				MsgBox.Show(this,"All fields other than the percentage must be filled out and at least one Billing Type must be selected.");
@@ -298,6 +301,9 @@ namespace OpenPmsDental {
 		private void butUndo_Click(object sender,EventArgs e) {
 			if(textDateUndo.Text=="") {
 				MsgBox.Show(this,"Late Charges have never been run. There are no late charge adjustments to undo.");
+				return;
+			}
+			if(Security.IsGlobalDateLock(EnumPermType.AdjustmentEdit,PIn.Date(textDateUndo.Text))) {
 				return;
 			}
 			string stringMessageConfirm=Lan.g(this,"Delete all Late Charge adjustments from")+" "+PIn.Date(textDateUndo.Text).ToShortDateString()+"?";

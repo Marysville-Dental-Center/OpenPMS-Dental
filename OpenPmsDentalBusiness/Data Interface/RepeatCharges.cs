@@ -168,6 +168,9 @@ namespace OpenPmsDentalBusiness {
 					return "";
 				}
 			}
+			else if(isNote) {
+				stringChange=string.IsNullOrEmpty(oldVal) ? "No note" : "Has a note";//Never its text in the log.
+			}
 			stringChange+="\r\n";
 			return stringChange;
 		}

@@ -1,6 +1,6 @@
 # Port note: BUGS-LEDGER-2, one payment for each approved charge, and adjustments
 
-The bugs that came out when the API's session read [api-ledger.md](../specs/api-ledger.md) point by point: numbers 46 to 54 and 59 to 63 of its section 9, each with a test that failed on the code as it was (57 and 58, the deposit's log lines, are left for the API). After
+The bugs that came out when the API's session read [api-ledger.md](../specs/api-ledger.md) point by point: numbers 46 to 54 and 59 to 69 of its section 9, each with a test that failed on the code as it was (57 and 58, the deposit's log lines, are left for the API). After
 [BUGS-LEDGER](BUGS-LEDGER.md) and [ANS-LEDGER](ANS-LEDGER.md), and before the area moves to the API. The same reading corrected the document in some twenty places.
 
 No schema change, no layout change. New texts are listed at the end.
@@ -76,6 +76,12 @@ ORDER BY d.DateDeposit,d.DepositNum;
 | 54 Adjustment types denied to a group: rows were counted, not groups | Denied only when every group of the user denies the type | `GroupPermissions.cs` | `AdjustmentTypeDenied_CountsGroups_NotRows` |
 | 62 A payment plan dated in locked time could be saved or deleted by typing a newer date first | The global lock holds for the stored date too, in both plan windows; closing a plan asks no lock, as before | `FormPayPlan.cs`, `FormPayPlanDynamic.cs` | `PlanStoredInLockedTime_TypingANewerDate_NeitherSavesNorDeletesIt` |
 | 63 A payment by PaySimple on a card that another company saved last had that company as its source | PaySimple's own source | `PaySimple.cs` | `AnotherSale_OnAPaymentWithAnApprovedCharge_IsAPaymentOfItsOwn_ForEveryProcessor` |
+| 64 A procedure on two payment plans: the Overcharged Payment Plans report counted both plans' charges against each | Each plan's own charges | `RpDPPOvercharged.cs` | `Overcharged_AProcedureOnTwoPlans_CountsEachPlansOwnCharges` |
+| 65 A procedure with payments on itself and on its adjustment was in that report twice, and Fix offset it twice | One line for each procedure or adjustment of the plan | `RpDPPOvercharged.cs` | `Overcharged_SplitsOnAProcedureAndOnItsAdjustment_AreOneLine` |
+| 66 The Close Payment Plans tool left a paid plan open for a fraction of a cent | Compared to the cent | `PayPlans.cs` | `AutoClose_ComparesToTheCent`, `AutoClose_ADynamicPlan_ComparesToTheCent` |
+| 67 The same tool left the closed plan's recurring charge on the saved card | Removed, as when the plan is closed in its window | `PayPlans.cs` | `AutoClose_RemovesTheRecurringChargeOfTheSavedCard` |
+| 68 Finance, billing and late charges could be run, and undone, in locked time | The global lock date is asked for the charge date and for the date undone | `FormFinanceCharges.cs`, `FormLateCharges.cs` | `Run_DatedInLockedTime_IsRefused`, `Undo_OfARunInLockedTime_IsRefused` |
+| 69 The Audit Trail had the whole note of a repeating charge that was made or deleted | Only whether there is one; lines already written stay | `RepeatCharges.cs` | `RepeatingCharge_TheLogHasNoNoteText` |
 
 The tests of 46: `tests/BPAYTests/OwnPaymentTests.cs`, for PayConnect, PaySimple, X-Charge and Global Payments V1 and V2, on fake processors.
 
@@ -134,6 +140,11 @@ main since `d6b0cd926`).
 - **Changing the provider of an adjustment** needs the right to change the payment of every split on it, not only of the first; a payment in a locked month doesn't change.
 - **Add Multiple Adjustments** asks about Transworld for each kind of adjustment type in the list, and keeps to the global lock date also for amounts of $0.00.
 - **Payment plans in locked time.** A payment plan whose date is in the locked time can no longer be saved or deleted by typing a newer date first.
+- **Overcharged Payment Plans report.** A procedure on two plans is compared with each plan's own charges, and a procedure whose adjustment was paid too is listed once, so Fix offsets it once.
+- **Close Payment Plans** closes a plan that is paid to the cent, and removes the recurring charge of the saved card with it, as closing the plan in its own window does. Before, a card could be charged on for a
+  closed plan.
+- **Finance, billing and late charges** keep to the global lock date: a run dated in the locked time is refused, and so is the undo of one.
+- **The Audit Trail no longer has the text of a repeating charge's note,** only whether there is one.
 - **An adjustment of $0.00 on an older day** can be saved by everyone who has Adjustment Edit Zero, not only by users without Adjustment Create.
 - **Adjustment types denied to a user group** are denied to a user only when all the user's groups deny them.
 

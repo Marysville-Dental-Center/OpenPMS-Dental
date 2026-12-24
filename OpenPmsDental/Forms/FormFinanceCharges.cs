@@ -203,6 +203,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"There are no previous billing/finance charges to undo.");
 				return;
 			}
+			if(Security.IsGlobalDateLock(EnumPermType.AdjustmentEdit,dateUndo)) {
+				return;
+			}
 			string chargeType=(radioFinanceCharge.Checked?"Finance":"Billing");
 			if(MessageBox.Show(Lan.g(this,"Undo all "+chargeType.ToLower()+" charges for")+" "+textDateUndo.Text+"?","",MessageBoxButtons.OKCancel)
 				!=DialogResult.OK)
@@ -259,6 +262,9 @@ namespace OpenPmsDental{
 			DateTime date=PIn.Date(textDate.Text);
 			if(date.Date > DateTime.Today.Date && !PrefC.GetBool(PrefName.FutureTransDatesAllowed)) {
 				MsgBox.Show(this,"Adjustments cannot be made for future dates");
+				return;
+			}
+			if(Security.IsGlobalDateLock(EnumPermType.AdjustmentCreate,date)) {
 				return;
 			}
 			if(PrefC.GetDate(PrefName.FinanceChargeLastRun).AddDays(25)>date && radioFinanceCharge.Checked) {

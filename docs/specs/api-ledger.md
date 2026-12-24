@@ -213,7 +213,7 @@ Checks: 4.23.
 
 `Insert`, `Update`, `Delete` from FormRepeatChargeEdit 408, 413, 301, FormRepeatChargeEditMulti 88, and three menu items of the Account module (`MM/ControlAccount.cs` 1919 to
 1968) whose menu, `contextMenuRepeat`, is on no button: unreachable. Log (`InsertRepeatChargeChangeSecurityLogEntry` 86): `RepeatChargeCreate`, `RepeatChargeUpdate` ("<field>
-'<old>' changed to '<new>'", "Note Edited"), `RepeatChargeDelete`. These three types are in the log only; no permission is asked.
+'<old>' changed to '<new>'", "Note Edited"), `RepeatChargeDelete`; a created or deleted one has "Has a note" or "No note", never the text (bug 69). These three types are in the log only; no permission is asked.
 
 ### 3.13 `payterminal`
 
@@ -257,7 +257,7 @@ the service does it at start (`setup_program_rows.rs`): the program's goes.
 `PayPlanChargeWithInvalidPayPlanNum` (charges, cards), `PaySplitAttachedToDeletedProc`, `PaySplitAttachedToItself`, `PaySplitTransfersWithNoUnearnedType`,
 `PaySplitUnearnedAttachedToCompletedProcedures`, `PaySplitWithInvalidPayNum` (makes a payment), `PaySplitWithInvalidPayPlanChargeNum`, `PaySplitWithInvalidPayPlanNum`,
 `DetachInvalidPaymentPlanPayments`, `DatabaseMaintenances.ConversionPayments.cs:136`, `DatabaseMaintenances.IncomeTransfers.cs:119`. Sixteen checks; each moves as a maintenance
-operation of the API with the check's name, as the other areas' do.
+operation of the API with the check's name, as the other areas' do. `DetachInvalidPaymentPlanPayments` writes one `PayPlanEdit` line for each payment it detaches.
 
 ### 3.18 Deleting the patient, the procedure, the claim
 
@@ -549,6 +549,9 @@ kind, charge date and families done, which Undo and "go on" use. The last run da
 month", and refuses nothing. While a stopped run stands, another of the same kind and charge date is refused (409) until it is undone or gone on with, for the families left out: today such a run charges the
 first families twice, and Undo can't reach the stopped one. The rules of 3.16, 3.19, 11. *Stop:* the run goes on at the next family; the run's record names
 the families done.
+**The global lock** (bug 68): asked for the run's charge date (`AdjustmentCreate`) and for the date undone (`AdjustmentEdit`), before anything is written: "Locked by Administrator. ...".
+**A late charge** notes the statement's items first and then makes the adjustment: today a run that stops between the two leaves a late charge that Undo, which goes by the statements, never finds.
+**Undo of finance or billing charges** takes every adjustment of the type and date, also one entered by hand, but none with a split on it or on a payment plan; those are named, as today.
 
 ### 4.15 Static and insurance payment plan (`F/FormPayPlan.cs:1171`, `SaveData` 1215) → `saveStaticPayPlan`
 
@@ -591,7 +594,7 @@ production was taken off looks the same. An alert names a save left unfinished.
 | Edit a charge (303, 997; account 1193; FormPayPlanChargeSelection) | "The selected charge hasn't been posted yet. Only posted charges can be edited."; "Charges with payments attached cannot be edited."; "Down payment charges cannot be altered. To make changes to the down payment, the current payment plan will need to be deleted and a new payment plan created in its place."; "Principal cannot be greater than the remaining production value of $<x>."; "The phrase 'Down Payment' cannot be used in the notes."; "Payment plan adjustments cannot have negative principal." | `updatePayPlanCharge`; `PayPlanChargeDateEdit` only for the date and an APR |
 | Delete charges (241, 294; account 1224) | "Cannot delete[ down payment charges, or] charges with payments attached." | `deletePayPlanCharges` `{PayPlanChargeNums}`, those that can't be named in the answer |
 | Zero out a date (FormPayPlanChargeSelection 99) | "You are about to zero out all charges for this charge date. Do you still want to continue?" | `updatePayPlanCharge` for each is N calls: `zeroPayPlanCharges` `{PayPlanNum, ChargeDate}` |
-| Overcharged plans report (`OpenPmsDental/Forms Reports/FormRpDPPOvercharged.cs:296`) | negative charges "Offsetting overcharge.", `IsOffset`; log (bug 22) | `offsetOverchargedPayPlans` `{list of plan, link}`: the amount worked out again by the API |
+| Overcharged plans report (`OpenPmsDental/Forms Reports/FormRpDPPOvercharged.cs:296`) | negative charges "Offsetting overcharge.", `IsOffset`; log (bug 22) | `offsetOverchargedPayPlans` `{list of plan, link}`: the amount worked out again by the API at the save (each plan's own charges, the splits by the item, bugs 64 and 65); what is no longer overcharged is left out, and the answer names it |
 
 ### 4.18 Delete a payment plan (`DI/PayPlans.cs:605`) → `deletePayPlan`
 
@@ -611,14 +614,14 @@ before `orthoplanlink`); log "Payment Plan deleted.".
 - `closePayPlan` `{TermsETag}` does the three by the plan's kind, after a save with the window's changes. Order: closing charges, transfer (the splits then name their charges,
   which today they don't), dates, plan. *Stop:* charges without `IsClosed`; the same request finishes.
 - The tool **Close Payment Plans** (`Setup`): `closePaidPayPlans`: "There were no plans to close.", "Success.  N plan(s) closed."; per plan `PayPlanEdit` "Patient Payment Plan
-  closed using Close Payment Plan tool.".
+  closed using Close Payment Plan tool.". "Paid" is compared to the cent (bug 66), and the recurring charge of the plan's saved card goes with every kind of plan (bug 67).
 
 ### 4.20 Signature (`F/FormSheetFillEdit.cs:2596`) → `signPayPlan`
 
 The sheet's window saves the signature on the plan and files the PDF in the images category marked A, else the first (M-H). The key today: MD5 over APR, number of payments,
 payment amount, frequency, the patient's and the guarantor's names (`DI/PayPlans.cs:656, 871-890`), so a renamed patient makes the signature invalid. Decided (owner,
 2026-12-22): the API seals; the present key and format are kept for older ones. `signPayPlan` `{Signature (points), IsTopaz, DocNum}` or clearing; the terms sealed are the
-stored ones, so Sign & Print saves first; `mobileappdevice` signing has no caller.
+stored ones, so Sign & Print saves first; the signature is stored alone, and refused when the plan changed after the key was made; `mobileappdevice` signing has no caller.
 
 ### 4.21 Templates → `createPayPlanTemplate`, `updatePayPlanTemplate`; 4.22 Installment plan → three generic operations
 
@@ -965,6 +968,13 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
     stored date too, in the same words; closing a plan still asks no lock.
 63. `B/WebBridges/PaySimple.cs`: a payment by PaySimple took its source from the saved card, which can have tokens of several companies: with a card last saved by another one, the payment was recorded as that company's.
     **Fixed**: always PaySimple's own source (card, bank account or its web page).
+64. `B/Reports/RpDPPOvercharged.cs`: the charges of an item were added up over all plans, so a procedure on two plans had both plans' charges against each, and both could be shown as overcharged. **Fixed**: each plan's own.
+65. The same report: a procedure with one payment on itself and one that names its adjustment too stood there twice, with wrong amounts, and Fix wrote two offsets. **Fixed**: one line for each item, a procedure's payments whatever
+    adjustment they name.
+66. `DI/PayPlans.cs` `AutoClose`: charges and payments were compared with all their digits, so a fraction of a cent of interest kept a paid plan open. **Fixed**: to the cent.
+67. `DI/PayPlans.cs` `AutoClose`: closing a static or an insurance plan with the tool left the recurring charge of the saved card that paid it. **Fixed**: removed, with its line, as when the plan is closed in its window.
+68. `F/FormFinanceCharges.cs`, `F/FormLateCharges.cs`: the global lock was never asked, so a run dated in locked time added adjustments there, and Undo deleted them there. **Fixed**: both ask it before anything is written.
+69. `DI/RepeatCharges.cs` `GetRepeatChargeChangeString`: the lines of a repeating charge that was made or deleted had its note's whole text in the Audit Trail. **Fixed**: "Has a note" or "No note". Lines already written stay.
 70. `DI/Payments.cs`, `AlterLinkedEntries`: when a payment's accounting transaction got another asset account, the other entry's `Splits` went on naming the old one. **Fixed in the program:** it is written anew, as the API does.
 
 Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charges (2.1); the spelling "Amout" (a message, for the texts' own pass).

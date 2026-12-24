@@ -770,7 +770,7 @@ namespace OpenPmsDentalBusiness{
 				+")cp ON cp.PayPlanNum = payplan.PayPlanNum "
 				+"WHERE payplan.IsClosed = 0 "
 				+"GROUP BY payplan.PayPlanNum "
-				+"HAVING Princ+Interest <= (TotPay + InsPay) AND LastDate <="+DbHelper.Curdate();
+				+"HAVING ROUND(Princ+Interest,2) <= ROUND(TotPay+InsPay,2) AND LastDate <="+DbHelper.Curdate();
 			table=Db.GetTable(command);
 			long[] arrayPayPlanNums=table.AsEnumerable().Select(x => (long)x["PayPlanNum"]).ToArray();
 			List<PayPlan> listPayPlans=PayPlans.GetMany(arrayPayPlanNums);
@@ -802,7 +802,7 @@ namespace OpenPmsDentalBusiness{
 						}
 						amountToPay+=(listPayPlanChargesExpected[k].Principal+listPayPlanChargesExpected[k].Interest);
 					}
-					if(totalPaidAmt<amountToPay) {
+					if(Math.Round(totalPaidAmt,2,MidpointRounding.AwayFromZero)<Math.Round(amountToPay,2,MidpointRounding.AwayFromZero)) {//to the cent, as paid
 						continue;
 					}
 					//"isLocked" here is passed into "isLocking" further down. We are not locking here because the user has not way to lock the dynamic payment plan from this UI.
@@ -825,6 +825,7 @@ namespace OpenPmsDentalBusiness{
 						PayPlanCharges.UpdateInsPlanPayPlanCharges(payPlan);
 					}
 					PayPlans.Update(payPlan);
+					CreditCards.RemoveRecurringCharges(payPlan.PayPlanNum);//as the plan's own window, and as a dynamic plan's closing
 					PayPlanAudits.LogCompletedAmtChange(payPlan,completedAmtOld,payPlan.CompletedAmt,"by the Close Payment Plan tool");//25.1
 					string logMessage=Lans.g("PayPlans","Patient Payment Plan closed using Close Payment Plan tool.");
 					if(payPlan.InsSubNum>0) {
