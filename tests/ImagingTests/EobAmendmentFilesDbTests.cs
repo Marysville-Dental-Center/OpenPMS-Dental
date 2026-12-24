@@ -402,23 +402,34 @@ namespace ImagingTests {
 			}
 		}
 
-		///<summary>MA-ROUTE-FORMS, bug 24: cancelling a new insurance payment deleted the rows of its EOBs and left their files. It needs no permission of its own (owner,
-		///2026-12-24), and nothing is deleted when the payment cannot be.</summary>
-		[TestMethod]
-		public void CancelledPayment_TakesItsEobsAlong_FilesToo_ButNotWhenItCannotBeDeleted() {
-			UseAtoZ();
-			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=1,CarrierName="Example Carrier",Note="",BankBranch="",CheckNum="",DepositNum=987654 };
+		private static ClaimPayment InsertPayment(long depositNum) {
+			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=1,CarrierName="Example Carrier",Note="",BankBranch="",CheckNum="",DepositNum=depositNum };
 			ClaimPayments.Insert(claimPayment);
+			return claimPayment;
+		}
+
+		///<summary>MA-ROUTE-FORMS, bug 24: nothing is deleted when the payment cannot be; before, its EOBs were gone and the payment stayed.</summary>
+		[TestMethod]
+		public void CancelledPayment_ThatCannotBeDeleted_KeepsItsEobs() {
+			UseAtoZ();
+			ClaimPayment claimPayment=InsertPayment(depositNum:987654);
 			EobAttach eobAttach=EobAmendmentFiles.AddEob(MakePdfFile(),EnumMode.ClaimPayment,claimPayment.ClaimPaymentNum,0);
-			int countLogs=CountLogs(EnumPermType.InsPayEdit,0);
 			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment));
 			StringAssert.Contains(ex.Message,"attached to a deposit");
 			Assert.IsTrue(File.Exists(EobPath(eobAttach.FileName)));
 			Assert.IsNotNull(EobAttaches.GetOne(eobAttach.EobAttachNum));
-			claimPayment.DepositNum=0;
-			ClaimPayments.Update(claimPayment);
+		}
+
+		///<summary>MA-ROUTE-FORMS, bug 24: cancelling a new insurance payment deleted the rows of its EOBs and left their files. It needs no permission of its own (owner,
+		///2026-12-24).</summary>
+		[TestMethod]
+		public void CancelledPayment_TakesItsEobsAlong_FilesToo() {
+			UseAtoZ();
+			ClaimPayment claimPayment=InsertPayment(depositNum:0);
+			EobAttach eobAttach=EobAmendmentFiles.AddEob(MakePdfFile(),EnumMode.ClaimPayment,claimPayment.ClaimPaymentNum,0);
+			int countLogs=CountLogs(EnumPermType.InsPayEdit,0);
 			ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);
-			Assert.IsFalse(File.Exists(EobPath(eobAttach.FileName)));
+			Assert.IsFalse(File.Exists(EobPath(eobAttach.FileName)),"The file goes too.");
 			Assert.IsNull(EobAttaches.GetOne(eobAttach.EobAttachNum));
 			Assert.AreEqual(countLogs,CountLogs(EnumPermType.InsPayEdit,0),"The payment's own line says it.");
 			ClaimPayments.Delete(claimPayment);

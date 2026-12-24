@@ -125,6 +125,10 @@ The same, although it is done another way:
 To confirm when they are served, no difference expected: a field's `FontSize` with half points; a `PatImage` field without an image (`FieldValue` ""); a sheet of a layout that was deleted; `saveSheet` of a new sheet
 with `PatNum` null (an anonymous screening); the lines of `deleteScreenGroup` for the sheets it takes along (the program writes none); a chart letter whose `DateCreated` has seconds.
 
+**Answered in the specification at 92ac81f** (2026-12-24; not served, and this program's client is older): 1, as `DeleteEobs`, for a payment the same user just made with Finalize Payment, Create Check or the ERA
+window's Batch, which are all the ways the program takes EOBs along; 3; 4, as `MaxFileBytes` of `getDocumentStore`; 5, as `UsedBy`; 6; 7, as three operations on `/ehramendments/{num}/File`; 8, listed once the API
+serves everything about images. The program takes 4 to 7 up with the client that has them. The direct delete of 1 waits for the service's commit.
+
 ## Before the area is switched on
 
 - With the documents' half, and with or after **setup lists** (auto notes, languages, image categories) and **patients** (a patient field renamed): with those off, deleting an auto note that a layout uses and renaming a
@@ -158,5 +162,24 @@ The gate (Debug, x64, 2026-12-24): the full build with analyzers, then 22 suites
 The one failure was `ProceduresSignerTests.OperationsThatTakeNoSigner_AreNeverSentOne`: its list of the operations that take a signer lacked `saveSheet`, which the client of this specification has. The list was
 corrected and OpenPmsApiTests run again whole: 2,322 passed, 24 skipped, none failed. The other suites were not run again; only that test and documents changed.
 
-New: 54 tests of the four classes above, and those of the program's own path: `BPROCTests/SheetFillWindowDbTests` (60), `EFormTests/EFormMoveAndCutDbTests` (61, 62) and
-`ImagingTests/EobAmendmentFilesDbTests` (24, and who may delete an EOB).
+New: 54 tests of the four classes above, and those of the program's own path, in the next table.
+
+### The tests of the bugs fixed in the program, on the old code
+
+Each was run on the program as it was before its fix (68d2d0f15) and on the fixed one, 2026-12-24. All failed on the old code, for the bug itself, and pass on the fixed code.
+
+| Bug | Test | On the old code |
+|---|---|---|
+| 24 | `ImagingTests/EobAmendmentFilesDbTests`: `CancelledPayment_TakesItsEobsAlong_FilesToo` | the file of the EOB was still there |
+| 24 | `CancelledPayment_ThatCannotBeDeleted_KeepsItsEobs` | nothing was refused: the EOB went although the payment could not |
+| 24 | `EobAmendmentWindowSourceTests.CancelledPayment_DeletesItsEobsThroughImageStore` | Edit Claim did not call it |
+| 60 | `BPROCTests/SheetFillWindowDbTests.ASheetDeletedElsewhere_IsAskedAbout_AndNotBroughtBackUnnoticed` | no question |
+| 61 | `BPROCTests/EFormWindowsDbTests.AnEFormSavedElsewhereMeanwhile_IsAskedAbout_AndNotWrittenOver` | the other computer's save was written over |
+| 62 | `BPROCTests/EFormWindowsDbTests.TwoPageBreaksInARow_StopTheDesignersSave` | the designer closed with OK |
+| who may delete an EOB (owner) | `EobAmendmentFilesDbTests`: `DeleteEob_OfAPayment_NeedsInsurancePaymentEdit_ForThePaymentsDate` | a user past the date limit was let through |
+| the same | `DeleteEob_AtoZ_FileAndRowGone_PreAuthLogsImageDelete_EvenWhileItShows` | no line in the Audit Trail |
+| the same | `EobAmendmentWindowSourceTests.Window_UsesTheImagingModulesParts` | the window did not ask |
+
+"Old code" is the whole old `FormImages.cs` and `FormClaimEdit.cs`, and in the other files the old lines alone: the tests of 24 and of the EOB rule call methods that did not exist before, so these had the old
+behaviour put into them. The proof changed two tests: the window part of 61 only compared places in the source and would have passed on the old code, so it and 62 open the windows now; and the test of 24 stopped
+before it looked for the file, so it is two.
