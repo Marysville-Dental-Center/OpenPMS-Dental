@@ -414,6 +414,12 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-CHART.md))
 
+- **Database Maintenance, Notes White Space and Spec Char** no longer change signed procedure notes and commlogs, which made their signatures show as invalid. The log names the signed ones that were left as they are. Signatures
+  an earlier run has broken are not repaired; an administrator can list them ([how](../port-notes/BUGS-SIGNED-NOTES.md#signatures-already-broken)).
+- Database Maintenance: zero dates are now repaired everywhere. In commlogs, payments, prescriptions and a dozen other places they came back after each Fix. A signed entry keeps its date and is named in the log.
+- Database Maintenance, Spec Char: symbols such as ☀ are now removed from appointment and address notes, instead of being found again with every check.
+- Deleting a referral letter from the Chart's progress notes needs Sheet Delete, and respects the lock date, as in the letter's own window.
+- The Delete key in the Chart's progress notes no longer deletes other sheets and prescription monitoring entries, which the menu never offered to delete.
 - Allergies: editing an allergy whose definition was hidden no longer changes it to another allergy.
 - Reconcile Medications no longer stops medications that stay in the list, opens for patients with medications from eRx, and a medication it stops is no longer active the same day.
 - Perio Chart: readings are also saved every minute while charting (Perio Setup, Save readings every; 0 is off). If another user changed the exam meanwhile, they are saved as a new exam,

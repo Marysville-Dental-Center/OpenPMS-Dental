@@ -718,6 +718,13 @@ Found while fixing (2026-12-22):
 38. `CI` 2060: Remount also shifted the drawings a person made on the image itself, which are in the image's own pixels, and wrote the whole rows of both images.
     **Fixed**. Only the AI drawings, which are in the mount's coordinates, move with the image; only the place of each image is written.
 
+39. `MM/ControlChart.cs:5563` (`CanDeleteRow`): Delete in the progress notes deleted a referral letter kept as a PDF, with its PDF, without asking for Sheet Delete and whatever the lock date.
+    **Fixed**. As the sheet's own window (`F/FormSheetFillEdit.cs:745`): `SheetDelete` for `sheet.DateTimeSheet`, with the lock date's exception of its layout (`sheetdef.BypassGlobalLock` BypassAlways, by
+    `sheet.SheetDefNum`); a letter without it is skipped and counted. The document needs no permission of its own. In the API: `deleteSheet` asks exactly this, also for a letter with a `DocNum`.
+40. The same, `DeleteRows`: the Delete key deleted any sheet of the progress notes, whatever its type and without a permission, and monitoring report entries (`rxpat.RxType` other than Rx), which the menu does not offer;
+    and all planned procedures of a preauthorization at once. **Fixed**. All are skipped with a message. **The API must** refuse to delete such an entry (`deleteRxPat`); its delete of procedures
+    already skips the last ones of a preauthorization (`Preauth`).
+
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 
 - Drawing on an image needs Image Edit, and Signed Image Edit on a signed image (3.6).

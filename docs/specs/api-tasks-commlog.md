@@ -795,6 +795,25 @@ Found while routing (MA-ROUTE-TASKS):
 47. The five places that add a task (3.2.3): its empty row is stored before the window opens, in list -1. When the program ends meanwhile it stays for good, in no list; Cancel writes a line that a task was deleted.
     **Fixed in the API**: the row is written with Save.
 
+In Database Maintenance ([BUGS-SIGNED-NOTES](../port-notes/BUGS-SIGNED-NOTES.md); 40 to 47 came with the area's routing), all of the program and **fixed**:
+
+48. `DI/DatabaseMaintenances.cs:604`, `NotesWithTooMuchWhiteSpace` (Notes White Space): trimmed signed notes too, whose signature is made over the text and then showed as invalid. **The API must** (`cleanNotesWhiteSpace`):
+    - never change a signed row: `commlog.Note` where `commlog.Signature!=''`; `procnote.Note` where `procnote.Signature!='' OR IFNULL(procnote.Signature2,'')!=''`. Each `procnote` row is one version of a note with its own
+      signature, so the condition is the row's own, whichever version is shown. NULL counts as not signed. The other six columns (`appointment.Note`, `patient.FamFinUrgNote`, `patient.AddrNote`, `patfield.FieldValue`,
+      `insplan.PlanNote`, `inssub.SubscNote`) are under no signature;
+    - leave signed rows out of the number found or fixed, and add a line for each column that has any that would have been changed by one of the four passes, each row counted once, also when nothing else was found:
+      `<table>.<column>: <count> signed, left as they are: <key column> <keys, by number, comma and space>`, at most 200 keys, then `, ...`.
+49. The same file, 11751, `FixSpecialCharacters` (Spec Char), and the check `SpecialCharactersInNotes` 503: removed the character 0 from signed notes, with the same result: a signed note with that character is valid as it is.
+    **The API must** (`cleanInvalidCharacters`, `runTasksMaintenanceCheck` and the other areas' `SpecialCharactersInNotes`): the same two conditions and the same lines, for the character 0 in `commlog.Note` and
+    `procnote.Note`; the number of special characters found is without them. The other 17 columns of `ListTableAndColumns`, and `appointment.ProcDescript`, `procedurelog.Surf`, are under no signature.
+50. The same file, 382, `DatesNoZeros`: set the column's own default, which is `0000-00-00` itself for 12 columns, `commlog.CommDateTime` among them, so the rows came back with the next check; three more columns have no
+    default. **The API must** write `0001-01-01` where the default is a zero date or a column that takes no NULL has none (the 15 are listed in the port note), and the default elsewhere. A signed row keeps its date
+    where the signature is made over it, is not counted, and gets the line of 48: `commlog.CommDateTime` with `Signature!=''`; `procedurelog.ProcDate` and `DateEntryC` of a procedure with the code `~GRP~` that has a `procnote`
+    signed as in 48; `treatplan.DateTP` with `IFNULL(Signature,'')!='' OR SignaturePractice!=''`; `orthochartrow.DateTimeService` with `Signature!=''`. `securitylog.LogDateTime` is repaired like any other: no hash of the log is
+    computed or checked.
+51. The same file, 11751: Spec Char put each character it had found through `POut.String`, which turns the symbols U+2600 to U+27FF into U+FFFD, so they were never removed from `appointment.ProcDescript`, `appointment.Note` and
+    `patient.AddrNote`, and the check named them every time. **Fixed**: the character is a query parameter. The API: the same.
+
 In the service: 5.2, rows 1 to 9.
 
 ## 10. Questions for the owner

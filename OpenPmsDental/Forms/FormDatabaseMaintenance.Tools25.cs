@@ -28,7 +28,7 @@ namespace OpenPmsDental {
 		///<summary>Runs DatabaseMaintenances.NotesWithTooMuchWhiteSpace in Fix mode after a confirmation and shows its log.</summary>
 		private void NotesWhiteSpaceFix() {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This tool trims excessive tabs, blank lines and spaces from appointment, communication, procedure, "
-				+"patient, patient field and insurance notes. This cannot be undone. Continue?"))
+				+"patient, patient field and insurance notes. Signed notes are left as they are. This cannot be undone. Continue?"))
 			{
 				return;
 			}

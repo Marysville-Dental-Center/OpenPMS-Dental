@@ -389,12 +389,13 @@ namespace OpenPmsDentalBusiness {
 			}
 			//dynamically get every single date, datetime, and timestamp column from all tables in the db.
 			string command = @"
-				SELECT cols.TABLE_NAME, cols.COLUMN_NAME, cols.COLUMN_DEFAULT
+				SELECT cols.TABLE_NAME, cols.COLUMN_NAME, cols.COLUMN_DEFAULT, cols.IS_NULLABLE, cols.DATA_TYPE
 				FROM information_schema.COLUMNS cols
 				WHERE cols.DATA_TYPE IN ('datetime','date','timestamp')
 				AND TABLE_SCHEMA = '"+DataConnection.GetDatabaseName()+"'";
 			DataTable table = Db.GetTable(command);
 			int countTotal=0;
+			string logSigned="";
 			List<string> listInvalidColNames = new List<string>();
 			List<string> listErrors=new List<string>();
 			//for each of those columns
@@ -416,7 +417,14 @@ namespace OpenPmsDentalBusiness {
 					}
 					string priKeyCol = tablePKs.Rows[0]["Column_name"].ToString();
 					//check to see if there are any invalid dates
-					command = "SELECT "+priKeyCol+" FROM "+tableName+" WHERE "+columnName+" = '0000-00-00'";//works for invalid dates, datetimes, and timestamps.
+					string whereZero=tableName+"."+columnName+" = '0000-00-00'";
+					string signedCondition=GetSignedDateCondition(tableName,columnName);
+					if(signedCondition!="") {//a signed row keeps its date, as the signature's key has it
+						List<long> listKeysSigned=Db.GetListLong("SELECT "+tableName+"."+priKeyCol+" FROM "+tableName+" WHERE "+whereZero+" AND ("+signedCondition+") ORDER BY 1");
+						logSigned+=GetSignedLog(tableName,columnName,priKeyCol,listKeysSigned);
+						whereZero+=" AND IFNULL(("+signedCondition+"),0)=0";
+					}
+					command = "SELECT "+tableName+"."+priKeyCol+" FROM "+tableName+" WHERE "+whereZero;//works for invalid dates, datetimes, and timestamps.
 					DataTable tableInvalid = Db.GetTable(command);
 					//and count them up.
 					countTotal+=tableInvalid.Rows.Count;
@@ -432,7 +440,8 @@ namespace OpenPmsDentalBusiness {
 							hasInsuranceRows=true;
 						}
 						else {
-							listDbCommands.Add("UPDATE "+tableName+" SET "+columnName+" = DEFAULT WHERE "+priKeyCol+" IN ("+priKeys+")");
+							string valueNew=GetValueForZeroDate(table.Rows[i]["COLUMN_DEFAULT"].ToString(),table.Rows[i]["IS_NULLABLE"].ToString()=="YES",table.Rows[i]["DATA_TYPE"].ToString());
+							listDbCommands.Add("UPDATE "+tableName+" SET "+columnName+" = "+valueNew+" WHERE "+priKeyCol+" IN ("+priKeys+")");
 						}
 					}
 				}
@@ -480,7 +489,42 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 			}
-			return log;
+			return log+(log!="" && logSigned!="" && !log.EndsWith("\r\n") ? "\r\n" : "")+logSigned;
+		}
+
+		///<summary>The SQL condition that marks a signed row whose signature is made over this date, too; empty for every other date. A note's text is GetInvalidCharTargets'. The
+		///security log's date is in no check: nothing computes or checks the log's hash any more (docs/specs/remove-security-log-hash.md).</summary>
+		public static string GetSignedDateCondition(string tableName,string columnName) {
+			Meth.NoCheckMiddleTierRole();
+			switch(tableName+"."+columnName) {
+				case "commlog.CommDateTime":
+					return "commlog.Signature!=''";
+				case "procedurelog.ProcDate"://of a group note only
+				case "procedurelog.DateEntryC":
+					return "procedurelog.CodeNum IN(SELECT procedurecode.CodeNum FROM procedurecode WHERE procedurecode.ProcCode='"+POut.String(ProcedureCodes.GroupProcCode)+"') "
+						+"AND procedurelog.ProcNum IN(SELECT procnote.ProcNum FROM procnote WHERE procnote.Signature!='' OR IFNULL(procnote.Signature2,'')!='')";
+				case "treatplan.DateTP":
+					return "IFNULL(treatplan.Signature,'')!='' OR treatplan.SignaturePractice!=''";
+				case "orthochartrow.DateTimeService":
+					return "orthochartrow.Signature!=''";
+				default:
+					return "";
+			}
+		}
+
+		///<summary>What DatesNoZeros writes in place of 0000-00-00: the column's default, as DEFAULT, but the program's own empty date where that default is itself the zero date
+		///(commlog.CommDateTime and eleven others: docs/port-notes/BUGS-SIGNED-NOTES.md) or there is none, which would put the zero date back, or be an error. A timestamp cannot
+		///hold the empty date and gets the time of the fix, the default of all of them.</summary>
+		public static string GetValueForZeroDate(string columnDefault,bool isNullable,string dataType) {
+			Meth.NoCheckMiddleTierRole();
+			bool hasDefault=!string.IsNullOrEmpty(columnDefault) && (isNullable || !string.Equals(columnDefault,"NULL",StringComparison.OrdinalIgnoreCase));
+			if(isNullable && !hasDefault) {
+				return "DEFAULT";//no value
+			}
+			if(hasDefault && !columnDefault.Contains("0000-00-00")) {
+				return "DEFAULT";
+			}
+			return string.Equals(dataType,"timestamp",StringComparison.OrdinalIgnoreCase) ? "NOW()" : "'0001-01-01'";
 		}
 
 		///<summary>Deprecated.</summary>
@@ -522,6 +566,7 @@ namespace OpenPmsDentalBusiness {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
 			string log="";
+			string logSigned="";
 			//this will run for fix or check, but will only fix if the special char button is used 
 			//Fix code is in a dedicated button "Spec Char"
 			string command="SELECT * FROM appointment WHERE (ProcDescript REGEXP '[^[:alnum:]^[:space:]^[:punct:]]+') OR (Note REGEXP '[^[:alnum:]^[:space:]^[:punct:]]+')";
@@ -584,14 +629,51 @@ namespace OpenPmsDentalBusiness {
 			for(int i = 0;i<ListTableAndColumns.Count;i+=2) {
 				string tableName=ListTableAndColumns[i];
 				string columnName=ListTableAndColumns[i+1];
-				command="SELECT COUNT(*) FROM "+tableName+" WHERE "+columnName+" LIKE '%"+POut.String("\0")+"%'";
+				string whereSpecial=columnName+" LIKE '%"+POut.String("\0")+"%'";
+				command="SELECT COUNT(*) FROM "+tableName+" WHERE "+whereSpecial+GetAndUnsigned(tableName,columnName);
 				countSpecialChar+=PIn.Int(Db.GetCount(command));
+				logSigned+=GetSignedLog(tableName,columnName,whereSpecial);
 			}
 			if(countSpecialChar!=0 || verbose) {
 				log+=countSpecialChar.ToString()+" "+Lans.g("FormDatabaseMaintenance","total special characters found.  The Spec Char tool will remove these characters.")+"\r\n";
 			}
-			return log;
+			return log+logSigned;
 		}
+
+		#region Signed notes
+		///<summary>At most this many rows are named for one column.</summary>
+		private const int COUNT_SIGNED_NAMED_MAX=200;
+
+		///<summary>The SQL condition that marks a signed row of this column, whose text a tool never changes because the signature is made over it; empty for a column no signature
+		///covers. The one list for all of these tools is GetInvalidCharTargets: of procnote each row is one version of the note with the signature of that version.</summary>
+		private static string GetSignedCondition(string tableName,string columnName) {
+			return GetInvalidCharTargets().Find(x => x.TableName==tableName && x.ColumnName==columnName)?.SignedCondition??"";
+		}
+
+		///<summary>For the end of a WHERE clause: the rows that are not signed.</summary>
+		private static string GetAndUnsigned(string tableName,string columnName) {
+			string signedCondition=GetSignedCondition(tableName,columnName);
+			return signedCondition=="" ? "" : " AND IFNULL(("+signedCondition+"),0)=0";
+		}
+
+		///<summary>How many signed rows of the column a tool would have changed, and which, or "" for none.</summary>
+		private static string GetSignedLog(string tableName,string columnName,string whereFound) {
+			string signedCondition=GetSignedCondition(tableName,columnName);
+			if(signedCondition=="") {
+				return "";
+			}
+			string keyName=GetInvalidCharTargets().Find(x => x.TableName==tableName && x.ColumnName==columnName).KeyName;
+			return GetSignedLog(tableName,columnName,keyName,Db.GetListLong("SELECT "+keyName+" FROM "+tableName+" WHERE ("+whereFound+") AND ("+signedCondition+") ORDER BY "+keyName));
+		}
+
+		private static string GetSignedLog(string tableName,string columnName,string keyName,List<long> listKeys) {
+			if(listKeys.Count==0) {
+				return "";
+			}
+			return tableName+"."+columnName+": "+listKeys.Count+" "+Lans.g("FormDatabaseMaintenance","signed, left as they are:")+" "+keyName+" "
+				+string.Join(", ",listKeys.Take(COUNT_SIGNED_NAMED_MAX))+(listKeys.Count>COUNT_SIGNED_NAMED_MAX ? ", ..." : "")+"\r\n";
+		}
+		#endregion Signed notes
 
 		private class TableColKey{
 			public string Table;
@@ -607,6 +689,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string command;
 			string logBreakdown="";
+			string logSigned="";
 			long countTotal=0;
 			string tooManyT=string.Join("",Enumerable.Repeat("\t",30));//Can't think of any good reason to have more than 30 tabs in a row
 			string tooManySP=string.Join("",Enumerable.Repeat(@" ",300));//Spaces are very easy to draw so only remove ridiculous amounts of them.
@@ -660,11 +743,14 @@ namespace OpenPmsDentalBusiness {
 				string tableName=listTableColKeys[i].Table;
 				string colName=listTableColKeys[i].Col;
 				string priKey=listTableColKeys[i].Key;
+				string andUnsigned=GetAndUnsigned(tableName,colName);
+				logSigned+=GetSignedLog(tableName,colName,colName+" LIKE '%"+POut.String(tooManyT)+"%' OR "+colName+" LIKE '%"+POut.String(tooManyRN)+"%' "
+					+"OR "+colName+" LIKE '%"+POut.String(tooManyN)+"%' OR "+colName+" LIKE '%"+POut.String(tooManySP)+"%' OR "+colName+" REGEXP '[[:space:]]{150,}'");
 				#region Tabs
 				switch(dbmMode) {
 					case DbmMode.Breakdown:
 					case DbmMode.Check:
-						command="SELECT COUNT(*) FROM "+POut.String(tableName)+" WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManyT)+"%'";
+						command="SELECT COUNT(*) FROM "+POut.String(tableName)+" WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManyT)+"%'"+andUnsigned;
 						int countLocal=PIn.Int(Db.GetCount(command));
 						countTotal+=countLocal;
 						if(dbmMode==DbmMode.Breakdown) {
@@ -673,7 +759,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						break;
 					case DbmMode.Fix:
-						command="SELECT "+priKey+","+colName+" FROM "+POut.String(tableName)+" WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManyT)+"%'";
+						command="SELECT "+priKey+","+colName+" FROM "+POut.String(tableName)+" WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManyT)+"%'"+andUnsigned;
 						DataTable table=Db.GetTable(command);
 						if(table.Rows.Count>0 || verbose) {
 							for(int j=0;j<table.Rows.Count;j++) {
@@ -693,8 +779,8 @@ namespace OpenPmsDentalBusiness {
 					case DbmMode.Breakdown:
 					case DbmMode.Check:
 						command="SELECT COUNT(*) FROM "+POut.String(tableName)+" "
-							+"WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManyRN)+"%' "
-							+"OR "+POut.String(colName)+" LIKE '%"+POut.String(tooManyN)+"%'";
+							+"WHERE ("+POut.String(colName)+" LIKE '%"+POut.String(tooManyRN)+"%' "
+							+"OR "+POut.String(colName)+" LIKE '%"+POut.String(tooManyN)+"%')"+andUnsigned;
 						int countLocal=PIn.Int(Db.GetCount(command));
 						countTotal+=countLocal;
 						if(dbmMode==DbmMode.Breakdown) {
@@ -704,8 +790,8 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case DbmMode.Fix:
 						command="SELECT "+priKey+","+colName+" FROM "+POut.String(tableName)+" "
-							+"WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManyRN)+"%' "
-							+"OR "+POut.String(colName)+" LIKE '%"+POut.String(tooManyN)+"%'";
+							+"WHERE ("+POut.String(colName)+" LIKE '%"+POut.String(tooManyRN)+"%' "
+							+"OR "+POut.String(colName)+" LIKE '%"+POut.String(tooManyN)+"%')"+andUnsigned;
 						DataTable table=Db.GetTable(command);
 						if(table.Rows.Count>0 || verbose) {
 							for(int j=0;j<table.Rows.Count;j++) {
@@ -726,7 +812,7 @@ namespace OpenPmsDentalBusiness {
 					case DbmMode.Breakdown:
 					case DbmMode.Check:
 						command=@"SELECT COUNT(*) FROM "+POut.String(tableName)+" "
-							+@"WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManySP)+"%' ";//This is Sparta!
+							+@"WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManySP)+"%'"+andUnsigned;//This is Sparta!
 						int countLocal=PIn.Int(Db.GetCount(command));
 						countTotal+=countLocal;
 						if(dbmMode==DbmMode.Breakdown) {
@@ -736,7 +822,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case DbmMode.Fix:
 						command="SELECT "+priKey+","+colName+" FROM "+POut.String(tableName)+" "
-							+"WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManySP)+"%' ";
+							+"WHERE "+POut.String(colName)+" LIKE '%"+POut.String(tooManySP)+"%'"+andUnsigned;
 						DataTable table=Db.GetTable(command);
 						if(table.Rows.Count>0 || verbose) {
 							for(int j=0;j<table.Rows.Count;j++) {
@@ -758,7 +844,7 @@ namespace OpenPmsDentalBusiness {
 				switch(dbmMode) {
 					case DbmMode.Breakdown:
 					case DbmMode.Check:
-						command=$"SELECT COUNT(*) FROM {POut.String(tableName)} WHERE {POut.String(colName)} REGEXP '[[:space:]]{{150,}}'";//finds any 150 consecutive spaces in a row
+						command=$"SELECT COUNT(*) FROM {POut.String(tableName)} WHERE {POut.String(colName)} REGEXP '[[:space:]]{{150,}}'"+andUnsigned;//finds any 150 consecutive spaces in a row
 						int countLocal=PIn.Int(Db.GetCount(command));
 						countTotal+=countLocal;
 						if(dbmMode==DbmMode.Breakdown) {
@@ -767,7 +853,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						break;
 					case DbmMode.Fix:
-						command=$"SELECT {POut.String(priKey)},{POut.String(colName)} FROM {POut.String(tableName)} WHERE {POut.String(colName)} REGEXP '[[:space:]]{{150,}}'";
+						command=$"SELECT {POut.String(priKey)},{POut.String(colName)} FROM {POut.String(tableName)} WHERE {POut.String(colName)} REGEXP '[[:space:]]{{150,}}'"+andUnsigned;
 						DataTable table=Db.GetTable(command);
 						if(table.Rows.Count>0 || verbose) {
 							for(int j=0;j<table.Rows.Count;j++) {
@@ -798,7 +884,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 				}
 			}
-			return log;
+			return log+logSigned;
 		}
 
 		[DbmMethodAttr]
@@ -11768,11 +11854,10 @@ HAVING cnt>1";
 		///<summary>Removes unsupported unicode characters from appointment.ProcDescript, appointment.Note, and patient.AddrNote.
 		///Also removes mysql null character ("\0" or CHAR(0)) from several columns from several tables.
 		///These null characters were causing the middle tier deserialization to fail as they are not UTF-16 supported characters.
-		///They are, however, allowed in UTF-8.</summary>
-		public static void FixSpecialCharacters() {
+		///They are, however, allowed in UTF-8. A signed note is left as it is, as the signature is made over its text; returns which ones, or "" for none.</summary>
+		public static string FixSpecialCharacters() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod());
-				return;
+				return Meth.GetString(MethodBase.GetCurrentMethod());
 			}
 			//helper method to find rows with invalid chars, and remove the invalid chars
 			void findAndReplace<T>(string regexPattern,params string[] stringArrayColumnNames) {
@@ -11783,8 +11868,9 @@ HAVING cnt>1";
 				List<string> listStrings=Db.GetListString(command);
 				List<char> listChars=getSpecialChars(listStrings);
 				for(int i=0;i<listChars.Count;i++){
-					command="UPDATE "+table+" SET "+string.Join(", ",stringArrayColumnNames.Select(x => x+"=REPLACE("+x+",'"+POut.String(listChars[i].ToString())+"','')"));
-					Db.NonQ(command);
+					command="UPDATE "+table+" SET "+string.Join(", ",stringArrayColumnNames.Select(x => x+"=REPLACE("+x+","+DbHelper.ParamChar+"paramChar,'')"));
+					//Not POut.String: it changes some of these characters itself, and then they were never replaced.
+					Db.NonQ(command,new OdSqlParameter("paramChar",OdDbType.Text,listChars[i].ToString()));
 				}
 			}
 			//helper method to find "special characters"
@@ -11806,15 +11892,19 @@ HAVING cnt>1";
 			findAndReplace<Patient>  ("[^[:alnum:]^[:space:]]+",nameof(Patient.AddrNote));
 			findAndReplace<Procedure>("[^[:alnum:]^[:space:]]+",nameof(Procedure.Surf));
 			#region \0 Char
+			string log="";
 			for(int i = 0;i<ListTableAndColumns.Count;i+=2) {
 				string tableName=ListTableAndColumns[i];
 				string columnName=ListTableAndColumns[i+1];
+				string whereSpecial=columnName+" LIKE '%"+POut.String("\0")+"%'";
 				string command="UPDATE "+tableName+" "
 					+"SET "+columnName+"=REPLACE("+columnName+",CHAR(0),'') "
-					+"WHERE "+columnName+" LIKE '%"+POut.String("\0")+"%'";
+					+"WHERE "+whereSpecial+GetAndUnsigned(tableName,columnName);
 				Db.NonQ(command);
+				log+=GetSignedLog(tableName,columnName,whereSpecial);
 			}
 			#endregion
+			return log;
 		}
 
 		///<summary>Replaces null strings with empty strings and returns the number of rows changed.</summary>

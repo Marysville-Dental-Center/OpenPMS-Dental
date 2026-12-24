@@ -217,6 +217,7 @@ namespace OpenPmsDental {
 			None,
 			Security,
 			RxSecurity,
+			SheetSecurity,
 			Complete,
 			Attached,
 			LinkedToOrthoCase,
@@ -5615,7 +5616,7 @@ namespace OpenPmsDental {
 						List<long> listProcNumsForClaim=Pd.ListClaimProcs.FindAll(x => x.ClaimNum==listClaimNums[i] && x.ProcNum!=0).Select(x => x.ProcNum).Distinct().ToList();
 						//Block the user if they are trying to delete all of the procedures associated with this claim.
 						if(listProcNumsForClaim.Except(listProcNumsSelected).Count()==0) {
-							return EnumSkippedRow.NoneButCannotDelete;
+							return EnumSkippedRow.AttachedToPreauth;
 						}
 					}
 				}
@@ -5637,6 +5638,10 @@ namespace OpenPmsDental {
 				return EnumSkippedRow.None;
 			}
 			if(sheet!=null && sheet.SheetType==SheetTypeEnum.ReferralLetter && sheet.DocNum!=0) {
+				//As FormSheetFillEdit asks for its Delete. Its PDF goes with it, without a permission of its own.
+				if(!Security.IsAuthorized(EnumPermType.SheetDelete,sheet.DateTimeSheet,suppressMsgBox:isSilent,suppressLockDateMessage:isSilent,0,-1,sheet.SheetDefNum,0)) {
+					return EnumSkippedRow.SheetSecurity;
+				}
 				return EnumSkippedRow.None;
 			}
 			//Not a proc or a prescription
@@ -8727,6 +8732,8 @@ namespace OpenPmsDental {
 			}
 			int countSkippedSecurity=0;
 			int countSkippedRxSecurity=0;
+			int countSkippedSheetSecurity=0;
+			int countSkippedCannotDelete=0;
 			int countSkippedC=0;
 			int countSkippedAttached=0;
 			int countSkippedLinkedToOrthoCase=0;
@@ -8767,6 +8774,9 @@ namespace OpenPmsDental {
 					case EnumSkippedRow.RxSecurity:
 						countSkippedRxSecurity++;
 						continue;
+					case EnumSkippedRow.SheetSecurity:
+						countSkippedSheetSecurity++;
+						continue;
 					case EnumSkippedRow.Complete:
 						countSkippedC++;
 						continue;
@@ -8779,7 +8789,9 @@ namespace OpenPmsDental {
 					case EnumSkippedRow.AttachedToPreauth:
 						countSkippedAttachedToPreauth++;
 						continue;
-					case EnumSkippedRow.NoneButCannotDelete:
+					case EnumSkippedRow.NoneButCannotDelete://the Delete key comes here for any row; the menu's Delete is off for these
+						countSkippedCannotDelete++;
+						continue;
 					case EnumSkippedRow.None:
 						break;
 				}
@@ -8857,6 +8869,14 @@ namespace OpenPmsDental {
 			if(countSkippedRxSecurity>0) {
 				MessageBox.Show(Lan.g(this,"Not allowed to delete Rx due to security.")+"\r"
 					+countSkippedRxSecurity.ToString()+" "+Lan.g(this,"item(s) skipped."));
+			}
+			if(countSkippedSheetSecurity>0) {
+				MessageBox.Show(Lan.g(this,"Not allowed to delete sheets due to security.")+"\r"
+					+countSkippedSheetSecurity.ToString()+" "+Lan.g(this,"item(s) skipped."));
+			}
+			if(countSkippedCannotDelete>0) {
+				MessageBox.Show(Lan.g(this,"Not a kind of item that is deleted from here.")+"\r"
+					+countSkippedCannotDelete.ToString()+" "+Lan.g(this,"item(s) skipped."));
 			}
 			if(countSkippedAttached>0) {
 				MessageBox.Show(Lan.g(this,"Not allowed to delete TP procedures with payments attached.")+"\r"

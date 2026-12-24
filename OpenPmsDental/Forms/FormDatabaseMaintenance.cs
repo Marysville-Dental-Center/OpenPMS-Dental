@@ -466,13 +466,20 @@ namespace OpenPmsDental {
 				MessageBox.Show("Wrong password.");
 				return;
 			}
+			string logSigned="";
 			ProgressWin progressOD=new ProgressWin();
-			progressOD.ActionMain=DatabaseMaintenances.FixSpecialCharacters;
+			progressOD.ActionMain=() => logSigned=DatabaseMaintenances.FixSpecialCharacters();
 			progressOD.ShowDialog();
 			if(progressOD.IsCancelled){
 				return;
 			}
-			MsgBox.Show(this,"Done.");
+			if(logSigned!="") {//the signed notes that keep their characters
+				SaveLogToFile(nameof(DatabaseMaintenances.FixSpecialCharacters)+":\r\n"+logSigned);
+				new MsgBoxCopyPaste(Lan.g(this,"Done.")+"\r\n"+logSigned).Show();
+			}
+			else {
+				MsgBox.Show(this,"Done.");
+			}
 			_isCacheInvalid=true;//Definitions are cached and could have been changed from above DBM.
 		}
 

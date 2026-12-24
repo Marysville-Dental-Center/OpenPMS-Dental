@@ -1002,6 +1002,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
     that the program sends nothing beside it.
 34. `F/FormProcCodes2.cs` (`ImportProcCodes`): a code of an imported file with a text longer than its column was imported with the text cut off by the database, without a word. **Fixed**: it is left out and listed with
     the others (`ProcedureCodes.GetTextsTooLongError`), as `applyProcedureCodeImport` refuses it.
+35. `DI/DatabaseMaintenances.cs`, Notes White Space and Spec Char: changed signed procedure notes, whose signature was invalid then. **Fixed**: a `procnote` row with `Signature` or `Signature2` stays as it is and is named in the
+    log ([BUGS-SIGNED-NOTES](../port-notes/BUGS-SIGNED-NOTES.md)). The API: the exact rule is in [tasks and commlogs](api-tasks-commlog.md#9-bugs-found), 48 and 49.
 
 ## 10. Questions for the owner
 

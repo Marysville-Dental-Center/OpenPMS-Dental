@@ -474,7 +474,7 @@ namespace DbGrantsTests {
 				}
 			}
 			Report.Note(listMethodInfos.Count+" maintenance methods, "+countAllowed+" of "+(2*listMethodInfos.Count)+" runs (Check and Fix) finished.");
-			Report.Allowed("Tool: Special Characters (FixSpecialCharacters)",DatabaseMaintenances.FixSpecialCharacters);
+			Report.Allowed("Tool: Special Characters (FixSpecialCharacters)",() => DatabaseMaintenances.FixSpecialCharacters());
 			Report.Allowed("Tool: Remove Nulls (MySqlRemoveNullStrings)",() => DatabaseMaintenances.MySqlRemoveNullStrings());
 			Report.Allowed("Tool: Etrans (ClearOldEtransMessageText: work table, ALTER TABLE ADD INDEX, DELETE, OPTIMIZE)",
 				DatabaseMaintenances.ClearOldEtransMessageText);
