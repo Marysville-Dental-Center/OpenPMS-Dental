@@ -3824,4 +3824,5 @@ Asked as cards while the areas move to the OpenPMS API; for the program and the 
 - **Card numbers typed elsewhere**, asked as a card: commlogs, tasks, appointment notes and the family's financial note hide them at saving, by the rule of payment notes: "Yes, in all four (Recommended)". Clinical notes and text messages stay as
   written. Old notes there are counted first, and the owner is asked again.
 - **A supplier's website password, hidden until Show** (gallery G-SUPPLIER-PASSWORD): "Yes"; its six after pictures are rows of approved.tsv.
+- **The pages of the three settings** (gallery G-THREE-SETTINGS: Account - Payments, Family - General, the title bar): "Approve (Recommended)"; its twelve after pictures are rows of approved.tsv.
 - **The windows for 16-bit X-rays** (single images saved with 16 bits, older originals added to the charts): "Approve (Recommended)".
