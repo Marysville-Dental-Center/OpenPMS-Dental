@@ -1,6 +1,17 @@
 # The preferences the program writes, for one operation of the OpenPMS API (API-MIGRATE)
 
-Status (2026-12-24): inventory and requirements; nothing of the operation is built. The bugs of the program found on the way are fixed in it, or their rule for the API is written (section 6; [port note](../port-notes/BUGS-PREFERENCES.md)). It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key: [api-preferences.tsv](api-preferences.tsv).
+Status (2026-12-24): inventory and requirements; nothing of the operation is built. The bugs of the program found on the way are fixed in it, or their rule for the API is written (section 6; [port note](../port-notes/BUGS-PREFERENCES.md)). It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key, from which the API's registry and log lines are generated: [api-preferences.tsv](api-preferences.tsv).
+
+The columns of the list:
+
+| Column | What it holds |
+|---|---|
+| `PrefName`, `OwnerArea`, `Kind` | the key; the area it moves with; `window` (section 2), `other` (section 3) or `program` (section 4.2) |
+| `Permission` | names of `EnumPermType`, joined by " and " or by "\|" (or); `any`: any signed-in user. A condition is in `Notes`. Where the tables below say it in other words ("the codes SecurityAdmin", "its menu"), this column holds. Empty: the operation takes the key from nobody (the 25 the program writes, and `CentralManagerPassHash`) |
+| `Type`, `Allowed`, `Default` | the value; `secret` is never shown, answered or logged |
+| `WrittenBy`, `ThenAtOnce`, `OtherWriters` | an operation of the API that writes it; what follows a change; the windows and code that write it |
+| `Notes` | the page of the Preferences window, conditions, how it is stored |
+| `Words` | what the window calls the setting, as staff read it, for a log line or a question: at most 100 characters, no two alike. Empty for the 25 keys the program writes and for `CentralManagerPassHash`, `MedLabReconcileDone`, `SupplementalBackupEnabled` and `UpdateInProgressOnComputerName`, which nobody sets in a window. A box whose tick is stored as 0 says so in `Notes`: the words are of the box, not of the value |
 
 Read against the program at `bda6a28dc` (the lists, counts and line numbers; the words of sections 1 and 6 are of the program after the fixes) and the specification at `fe8ef7e`. Plan and rules: [api-migration.md](api-migration.md): "`preference` is one table with many owners: each key moves with the area whose behaviour it
 sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `FR/` `OpenPmsDental/Forms Reports/`, `UC/` `OpenPmsDental/User Controls/` (the window's pages are in its `Preferences/`), `MM/`
@@ -1122,11 +1133,11 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `BillingIncludeChanged` ° | bool | 0, 1 | `1` | Billing | F/FormBillingOptions.cs:320 | – |
 | `BillingSelectBillingTypes` | list of keys | `definition` BillingTypes; blank = all |  | Billing; Setup | F/FormBillingOptions.cs:321; DI/Defs.cs:762 | **`mergeDefinitions`** moves a key in it |
 | `BillingAgeOfAccount` ° | text | blank (any), 30, 60 or 90 |  | Billing | F/FormBillingOptions.cs:322 | – |
-| `BillingDaysExcludeInsPending` ° | int | 0 to 50,000 days | `0` | Billing; Setup | F/FormBillingOptions.cs:323; F/FormFinanceCharges.cs:345 | – |
+| `BillingDaysExcludeInsPending` ° | int | 0 to 50,000 days | `0` | Billing | F/FormBillingOptions.cs:323 | – |
 | `BillingExcludeBadAddresses` ° | bool | 0, 1 |  | Billing | F/FormBillingOptions.cs:324 | – |
 | `BillingExcludeInactive` ° | bool | 0, 1 | `0` | Billing | F/FormBillingOptions.cs:325 | – |
 | `BillingExcludeNegative` ° | bool | the box "Show negative balances" unticked = 1 |  | Billing | F/FormBillingOptions.cs:326 | – |
-| `BillingExcludeInsPending` ° | bool | 0, 1 | `0` | Billing; Setup | F/FormBillingOptions.cs:327; F/FormFinanceCharges.cs:344 | – |
+| `BillingExcludeInsPending` ° | bool | 0, 1 | `0` | Billing | F/FormBillingOptions.cs:327 | – |
 | `BillingExcludeIfUnsentProcs` ° | bool | 0, 1 | `0` | Billing | F/FormBillingOptions.cs:328 | – |
 | `BillingExcludeLessThan` ° | amount as text | up to 100,000,000 or blank |  | Billing | F/FormBillingOptions.cs:329 | – |
 | `BillingIgnoreInPerson` ° | bool | 0, 1 | `0` | Billing | F/FormBillingOptions.cs:330 | – |
@@ -1413,7 +1424,7 @@ Fixed in the program ([port note](../port-notes/BUGS-PREFERENCES.md)) but for 9,
 |---|---|
 | When | Once for a save, after every key is written; never for a save that was refused, cancelled or changed nothing |
 | How many | One line for each permission that has a changed key: `Setup`, and `SecurityAdmin` for the six of W10. `PatNum` 0; the user and computer of the request |
-| Text | The changed keys in the order of section 2 (then section 3), each `<words> (<PrefName>) changed from '<old>' to '<new>'.`, one blank between two. `<words>` are the setting's own words in the tables; a line longer than the column holds goes on in a second one, never cut |
+| Text | The changed keys in the order of section 2 (then section 3), each `<words> (<PrefName>) changed from '<old>' to '<new>'.`, one blank between two. `<words>` is the column `Words` of the list; a line longer than the column holds goes on in a second one, never cut |
 | `<old>` and `<new>` | `bool`: `on`, `off`. A choice from a list: the words of the choice. A number, a text of one line and a time (`HH:mm`): as it is. Blank, 0 for "none", or no row: `blank`. A key of a row: its number and its name, `22 (Arrived)`; a list of keys the same, with commas |
 | Only `<words> (<PrefName>) changed.` | A credential, a certificate, `PracticeBankNumber`, `BankRouting`, and a text of more than one line |
 | What follows from a key (W4, W9) | Each list that changed is named as a key of its own; the marks of `userod` as "the strong password flag of all users was reset" |
