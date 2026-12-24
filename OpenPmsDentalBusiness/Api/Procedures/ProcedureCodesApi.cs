@@ -83,7 +83,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		///<summary>Deletes the unused T codes and puts the others away.</summary>
 		public static void ClearTCodes() {
-			ProcedureCalls.Save<ClearTCodesResponse>(new object(),ApiOperations.ClearTCodes,null);
+			ProcedureCalls.Save<ClearTCodesResponse>(new object(),ApiOperations.ClearTCodes,new JsonObject());
 		}
 		#endregion Tools
 

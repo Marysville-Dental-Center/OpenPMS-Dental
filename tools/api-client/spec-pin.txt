@@ -99,8 +99,10 @@
 # the session's log source and computer; the chart and clinical area's operations (docs/specs/api-chart-clinical.md, section 5) are in the same commit.
 # MA-ROUTE-9 to c8f097b with the setup lists' last points (docs/port-notes/MA-ROUTE-1.md: the catch-up's lease, a log line's text), the session's culture and format,
 # and an employer's Source.
+# MA-ROUTE-10 to a71cb52 with tasks, commlogs, alerts and staff messages (docs/specs/api-tasks-commlog.md, section 5), the medical history's import by name, several
+# signers of one orthodontic chart, and a new procedure taken back; specified before the service serves them.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=c8f097b2f38dd4c06be0251a8978f6106191cb63
+commit=a71cb524cacda99d96a31f921de70d7a440f8e28
 version=1.0.0-draft
-bundle-sha256=d151d97b23d667162cfae6338a4ed154e8caaefe2d568715867809e22329bbbc
+bundle-sha256=9572db5db2c10c375954b6bb4075f4e50d284f3b8bc7ac1006f91dd5d84ba7cf
