@@ -1,0 +1,10 @@
+{
+  "Source": "src-colour8.png",
+  "Use": "Email",
+  "Gamma": 1.3,
+  "Sharpen": 50,
+  "Smooth": 1,
+  "IsAutoContrast": true,
+  "IsInverted": true,
+  "ProgramCommit": "45e043d2a11613fb04cc78b256eb59fb703950f7"
+}

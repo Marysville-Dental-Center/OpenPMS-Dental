@@ -1,0 +1,9 @@
+{
+  "Source": "src-ramp16.dcm",
+  "CropX": 10,
+  "CropY": -5,
+  "CropW": 60,
+  "CropH": 80,
+  "DegreesRotated": 90,
+  "ProgramCommit": "45e043d2a11613fb04cc78b256eb59fb703950f7"
+}

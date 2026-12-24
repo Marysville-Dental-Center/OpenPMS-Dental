@@ -1,0 +1,11 @@
+{
+  "Source": "src-noise16.dcm",
+  "CropX": 31,
+  "CropY": 20,
+  "CropW": 71,
+  "CropH": 43,
+  "IsCropOld": true,
+  "DegreesRotated": 90,
+  "IsFlipped": true,
+  "ProgramCommit": "45e043d2a11613fb04cc78b256eb59fb703950f7"
+}

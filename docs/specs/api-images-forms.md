@@ -752,6 +752,10 @@ Found in the mounts (2026-12-23; [BUGS-IMAGES](../port-notes/BUGS-IMAGES.md#find
     and all planned procedures of a preauthorization at once. **Fixed**. All are skipped with a message. **The API must** refuse to delete such an entry (`deleteRxPat`); its delete of procedures
     already skips the last ones of a preauthorization (`Preauth`).
 
+51. `B/Imaging/ClaimAttachDicom.cs` 234: the copy of a DICOM image that Attach Images and a new claim put on a claim left out the image's saved filters, so it did not look as in the Imaging module; other images, and the picture
+    for DentalXChange, had them.
+    **Fixed**. `BuildClaimAttachFile` must be given them (`DocumentAdjusts.GetSettings`). What the program makes of an image for a claim or an e-mail, pixel for pixel: [golden-pictures.md](../develop/golden-pictures.md).
+
 **The rule for the findings of an image that goes elsewhere** (39 to 43). A single image's drawings, and its findings (`MountNum` 0), are in the pixels of the original image, before crop, flip and rotation. A finding of an
 image in a mount (`DocNum` and `MountNum` set) is in the mount's coordinates. For an image of `w` x `h` pixels, **never swapped**, a point `(x, y)` of the image is in the mount at:
 

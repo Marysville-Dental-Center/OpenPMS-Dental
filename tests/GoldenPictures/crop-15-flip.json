@@ -1,0 +1,10 @@
+{
+  "Source": "src-check16.dcm",
+  "CropX": 3,
+  "CropY": -4,
+  "CropW": 90,
+  "CropH": 70,
+  "DegreesRotated": 15,
+  "IsFlipped": true,
+  "ProgramCommit": "45e043d2a11613fb04cc78b256eb59fb703950f7"
+}

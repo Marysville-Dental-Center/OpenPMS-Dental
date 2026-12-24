@@ -33,6 +33,7 @@ Also here: the [roadmap](roadmap.md), [how Open PMS - Dental differs from Open D
 |---|---|
 | [building.md](develop/building.md) | Prerequisites, the build, the solution layout, a development copy |
 | [testing.md](develop/testing.md) | What the tests cover and how to run them |
+| [golden-pictures.md](develop/golden-pictures.md) | What the program makes of an image for a claim or an e-mail, as pictures to compare with, and what GDI+ does when it turns or flips one |
 | [manual-checks-modules-side-by-side.md](develop/manual-checks-modules-side-by-side.md) | Checks by hand for modules side by side (FB-2c): windows on two monitors, the right side |
 | [release-process.md](develop/release-process.md) | Versions, the release build, the setup, the version guard |
 | [repository-layout.md](develop/repository-layout.md) | What each folder holds, the branches |
