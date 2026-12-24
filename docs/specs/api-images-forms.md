@@ -841,6 +841,8 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     all their files first, then the rows.
 68. `Frm/FrmEFormFillEdit.xaml.cs` `TryToSaveData`: the window shows the form's date without seconds and compares it with the stored one, so Save of a form nobody changed, the first time after it was made, writes
     it again and logs an edit. **Fixed with the move**: the same minute is the same date (`EFormWindowSave`), and a form in which nothing differs is not sent.
+69. `DI/ChartLetters.cs` `SaveNewVersion`: the permission to edit a chart letter is asked when it is opened, not when a version is stored, so a user who lost it since, or was hidden, still stores versions. Rare.
+    **Fixed in the API**: `saveChartLetterVersion` checks it at each save; the edited file is kept, and staff are told where.
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

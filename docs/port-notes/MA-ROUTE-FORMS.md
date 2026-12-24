@@ -89,7 +89,7 @@ number in the list below), or **CLOSE (program)**.
 | 13 | An eForm deleted elsewhere while it is filled in | saved into nothing, without a word | refused | BUG 66 |
 | 14 | An EOB whose file is in use, deleted | the row goes, the file stays for good | refused, and it stays whole | BUG 67 |
 | 15 | A signature cleared by a changed answer | no word in the Audit Trail | with the save's line | OWNER (section 10 of the design, "Decided, not asked") |
-| 16 | A chart letter saved in the word processor after the user who opened it signed off | a version by that user | kept on this computer, with a message, and offered the next time the chart is opened | CLOSE (API), 2 |
+| 16 | A chart letter saved in the word processor after the user who opened it signed off | a version by that user | the same: sent in their name (below) | none |
 | 17 | A referral letter deleted in the Chart | no permission | Sheet Delete | BUG (fixed in the program by another track: the Chart asks Sheet Delete) |
 | 18 | The EOB of an insurance payment that stays, deleted | Insurance Payment Edit for the payment's date, and a line | the same in the program; the API takes Insurance Payment Create too and writes no line | OWNER (2026-12-24); CLOSE (API), 3 |
 | 19 | The EOBs of a new payment that is cancelled | deleted with it, files too, without a permission of their own | the same, by the program | CLOSE (API), 1 |
@@ -98,8 +98,9 @@ number in the list below), or **CLOSE (program)**.
 | 22 | Sheets sent to the kiosk: the order of their rows | fields, then parameters | parameters first, as in Fill Sheet | no effect: the signature is made later, over the order stored |
 | 23 | An empty signature box of an eForm | stored as `0` | stored empty | no effect: both read as not signed |
 | 24 | Save of an eForm nobody changed, the first time after it was made | written again without the seconds of its date, with a line that it was edited | read, and nothing is saved or logged | BUG 68 |
+| 25 | A chart letter's version when who opened it may no longer edit it (hidden, locked out, the permission or its date limit gone since) | stored: the permission is asked at opening alone | refused, and the edit is kept | BUG 69 |
 
-24 rows: 11 bugs of the program, 6 of the owner, 5 to close by the API (one of them also the owner's), 2 without effect, none by the program.
+25 rows: 12 bugs of the program, 6 of the owner, 4 to close by the API (one of them also the owner's), 2 without effect, 1 closed, none by the program.
 
 The same, although it is done another way:
 
@@ -112,8 +113,10 @@ The same, although it is done another way:
 
 1. **`deleteClaimPayment`: take the EOBs of a new payment that is cancelled along**, files too, all checks (the deposit) before anything is deleted, without Insurance Payment Edit: a parameter for that cancel. The
    delete of a payment that stays goes on refusing one with EOBs.
-2. **`saveChartLetterVersion`: a version by a user who has signed off.** The word processor saves whenever it likes, and the program records who opened the letter. Take that user (vouched for by the client's
-   certificate, as for captures), or say that the version is the signed-in user's.
+2. ~~`saveChartLetterVersion`: a version by a user who has signed off.~~ Closed, 2026-12-24, agreed with the API's session: it is sent in the name of who opened the letter. While they are signed in, in their
+   session; after that, or when it timed out, in a short one of theirs (`createAuthSession` without `LogSignIn`, so no line says that they logged on), which sends that save alone and is signed out whatever became
+   of it (`ChartLetterSaves.SendVersion`, private). Who opened it is kept in memory with the open letter (`ChartLetterOpener`, made from the sign-in of that moment), never read from the edited file's folder; an edit
+   of an earlier run is of whoever is signed in when it is found, as before. Refused, the edited file stays, and staff are told in which folder and how to store it.
 3. **`deleteEobAttach` of an insurance payment** (owner, 2026-12-24): Insurance Payment Edit with its date limit against the payment's `CheckDate`, not Insurance Payment Create; and a line under it that names the payment
    and the file, by number and file name: `Insurance payment #<n> EOB deleted: <file>`.
 4. **The largest file** `attachEob`, `createChartLetter`, `saveChartLetterVersion` and `recoverChartLetterEdit` take: name it in the specification. The program's client stops at 16 MB; scanned EOBs of many pages can be larger.
@@ -163,6 +166,8 @@ The one failure was `ProceduresSignerTests.OperationsThatTakeNoSigner_AreNeverSe
 corrected and OpenPmsApiTests run again whole: 2,322 passed, 24 skipped, none failed. The other suites were not run again; only that test and documents changed.
 
 New: 54 tests of the four classes above, and those of the program's own path, in the next table.
+
+The versions of a chart letter in the name of who opened it came after that gate: `LettersAndEobsRouteTests`, `SheetsRouteTests` and the signers' tests 53 of 53, `ChartLetterTests` (the program's own path) 45 of 45.
 
 ### The tests of the bugs fixed in the program, on the old code
 

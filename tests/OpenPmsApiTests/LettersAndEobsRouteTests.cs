@@ -90,6 +90,96 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests();
 		}
 
+		///<summary>A letter opened for editing in a folder of the test's own, by the user signed in (7); then the action.</summary>
+		private void EditLetter(Action<B.ChartLetterEditSession> action) {
+			string workingRoot=Path.Combine(Path.GetTempPath(),"opms-letters-"+Guid.NewGuid().ToString("N"));
+			B.Document document=DocumentOf(71);
+			document.RawBase64=Convert.ToBase64String(_arrayFile);//the images are in the database here
+			long docNum=71;
+			_kit.Api.Serve(ApiOperations.SaveChartLetterVersion,call => Letter(++docNum));
+			try {
+				using B.ChartLetterEditSession chartLetterEditSession=B.ChartLetterEditSession.Start(document,new B.Patient { PatNum=11 },"",7,workingRoot);
+				action(chartLetterEditSession);
+			}
+			finally {
+				Directory.Delete(workingRoot,recursive:true);
+			}
+		}
+
+		private static B.Document? SaveInTheWordProcessor(B.ChartLetterEditSession chartLetterEditSession,string text) {
+			File.WriteAllText(chartLetterEditSession.WorkingFilePath,text);
+			return chartLetterEditSession.CheckForChanges();
+		}
+
+		///<summary>As the program always recorded it: the version is of who opened the letter, whoever is signed in when the word processor saves.</summary>
+		[TestMethod]
+		public void AnEditAfterTheOpenerSignedOff_IsSentInTheirName_InASessionForThatAlone() {
+			EditLetter(chartLetterEditSession => {
+				Assert.AreEqual(72,SaveInTheWordProcessor(chartLetterEditSession,"Edit 1")!.DocNum);
+				string authorizationSignedIn=_kit.Server.GetRequests().Single().GetHeader("Authorization");
+				_kit.AssertRequests("POST /documents/71/ChartLetter/Versions");//still signed in: their own session
+				B.Security.CurUser=null;
+				Assert.AreEqual(73,SaveInTheWordProcessor(chartLetterEditSession,"Edit 2")!.DocNum);
+				JsonObject session=JsonNode.Parse(_kit.Server.GetRequests()[0].Body)!.AsObject();
+				Assert.AreEqual("Client 7",session["Method"]+" "+session["UserNum"]);
+				Assert.IsTrue(session["LogSignIn"]==null,"It is no sign-in: nothing says that the user logged on.");
+				Assert.AreNotEqual(authorizationSignedIn,_kit.Server.GetRequests()[1].GetHeader("Authorization"));
+				_kit.AssertRequests("POST /auth/sessions","POST /documents/72/ChartLetter/Versions","POST /auth/sessions/SignOut");
+				B.Security.CurUser=new B.Userod { UserNum=8,UserName="Another" };
+				Assert.AreEqual(74,SaveInTheWordProcessor(chartLetterEditSession,"Edit 3")!.DocNum);
+				Assert.AreEqual(7L,(long)JsonNode.Parse(_kit.Server.GetRequests()[0].Body)!["UserNum"]!);
+				_kit.AssertRequests("POST /auth/sessions","POST /documents/73/ChartLetter/Versions","POST /auth/sessions/SignOut");
+			});
+		}
+
+		[TestMethod]
+		public void AnOpenerWhoMayNoLonger_IsRefused_TheEditIsKept_AndStaffAreToldWhere() {
+			EditLetter(chartLetterEditSession => {
+				string folder=Path.GetDirectoryName(chartLetterEditSession.WorkingFilePath)!;
+				B.Security.CurUser=null;
+				void AssertRefused(string text) {
+					ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => SaveInTheWordProcessor(chartLetterEditSession,"Edited"));
+					StringAssert.StartsWith(ex.Message,text);
+					StringAssert.Contains(ex.Message,"kept on this computer in:\r\n"+folder+"\r\n");
+					StringAssert.Contains(ex.Message,"start it again and open the patient's chart");
+					Assert.AreEqual("Edited",File.ReadAllText(chartLetterEditSession.WorkingFilePath));
+				}
+				_kit.Server.RefuseSessionsCode="user_not_available";//hidden
+				AssertRefused("The user who opened this letter may no longer use the program.");
+				_kit.Server.RefuseSessionsCode="locked_out";
+				AssertRefused("The user who opened this letter is locked out.");
+				_kit.Server.RefuseSessionsCode="client_not_trusted_for_users";
+				AssertRefused("The OpenPMS API has not registered this computer's certificate");//the computer's fault, not the user's
+				_kit.AssertRequests("POST /auth/sessions","POST /auth/sessions","POST /auth/sessions");
+				_kit.Server.RefuseSessionsCode="";
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","Not granted");
+				AssertRefused("The user who opened this letter may not edit it any more");
+				_kit.AssertRequests("POST /auth/sessions","POST /documents/71/ChartLetter/Versions","POST /auth/sessions/SignOut");
+				Assert.AreEqual(72,chartLetterEditSession.CheckForChanges()!.DocNum,"The same edit is tried again.");
+			});
+		}
+
+		///<summary>Who opened a letter is known from the sign-in of that moment alone, and nothing but a letter's version goes this way.</summary>
+		[TestMethod]
+		public void OnlyALettersVersion_IsSavedForSomebodyWhoSignedOff() {
+			Assert.IsNotNull(ChartLetterOpener.OfSignedInUser(7));
+			Assert.IsNull(ChartLetterOpener.OfSignedInUser(8));
+			B.Security.CurUser=null;
+			Assert.IsNull(ChartLetterOpener.OfSignedInUser(7));
+			Assert.AreEqual(0,typeof(ChartLetterOpener).GetConstructors().Length);
+			string folderBusiness=Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDentalBusiness");
+			List<string> listFiles=Directory.GetFiles(folderBusiness,"*.cs",SearchOption.AllDirectories)
+				.Where(x => Regex.IsMatch(File.ReadAllText(x),@"\bApiSession\.Open\(")).Select(x => Path.GetFileName(x)!).OrderBy(x => x,StringComparer.Ordinal).ToList();
+			Assert.AreEqual("ApiConnection.cs ApiSigners.cs ChartLetterSaves.cs",string.Join(" ",listFiles));
+			string source=File.ReadAllText(Path.Combine(folderBusiness,"Api","Images","ChartLetterSaves.cs"));
+			Assert.AreEqual(1,Regex.Matches(source,@"\bApiSession\.Open\(").Count);
+			Assert.AreEqual(2,Regex.Matches(source,@"\bSendVersion\(").Count,"private, and called by SaveNewVersion alone");
+			Assert.AreEqual(1,Regex.Matches(source,@"MakeFileCall\(ApiOperations\.SaveChartLetterVersion,").Count);
+			Assert.AreEqual(3,Regex.Matches(source,@"\bapiSessionOpener\b").Count,"The opener's session is opened, sends that call, and is signed out: nothing else has it.");
+			StringAssert.Contains(source,"return ImagesCalls.SendFile<ChartLetter>(apiSessionOpener,apiCall);");
+			StringAssert.Contains(source,"apiSessionOpener.SignOut()");
+		}
+
 		[TestMethod]
 		public void Properties_SendWhatDiffers_ASignatureWithIt_AndNothingForNothing() {
 			_kit.Api.Documents["/documents/71/ChartLetter"]=Letter(71,isState:true);

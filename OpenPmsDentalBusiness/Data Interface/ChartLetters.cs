@@ -205,16 +205,20 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Writes a new version of the letter when the bytes differ from the current version's stored hash. The new row copies the letter's
 		///date, description and provider, takes the new file, hash and user, and has no signature. The row passed in becomes an old version.
-		///Returns null if the bytes are unchanged. Throws if the letter was deleted or replaced by someone else in the meantime.</summary>
-		public static Document SaveNewVersion(Document documentCurrent,Patient patient,byte[] fileBytes,long userNum,string patFolder) {
+		///Returns null if the bytes are unchanged. Throws if the letter was deleted or replaced by someone else in the meantime. chartLetterOpener: with the OpenPMS API, the
+		///proof that userNum opened the letter in this run; without it userNum must be signed in.</summary>
+		public static Document SaveNewVersion(Document documentCurrent,Patient patient,byte[] fileBytes,long userNum,string patFolder,ChartLetterOpener chartLetterOpener=null) {
 			Meth.NoCheckMiddleTierRole();
 			if(fileBytes==null || fileBytes.Length==0) {
 				throw new ApplicationException(Lans.g("ChartLetters","The chart letter has no content."));
 			}
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
-				CheckSameUser(userNum);
+				if(chartLetterOpener==null || chartLetterOpener.UserNum!=userNum) {
+					CheckSameUser(userNum);
+					chartLetterOpener=null;
+				}
 				try {
-					return ChartLetterSaves.SaveNewVersion(documentCurrent.DocNum,fileBytes);
+					return ChartLetterSaves.SaveNewVersion(documentCurrent.DocNum,fileBytes,chartLetterOpener);
 				}
 				catch(ApiException ex) {
 					throw new ApplicationException(ChartLetterSaves.GetText(ex),ex);
@@ -252,12 +256,10 @@ namespace OpenPmsDentalBusiness {
 			return documentNew;
 		}
 
-		///<summary>MA-ROUTE-FORMS: the API records the signed-in user. A letter opened by somebody who signed off since is not stored as another user's work: the edited copy stays on
-		///this computer and is offered for storing the next time the patient's chart is opened.</summary>
+		///<summary>MA-ROUTE-FORMS: the API records the signed-in user, so nobody's edit is stored as another user's work.</summary>
 		private static void CheckSameUser(long userNum) {
 			if(Security.CurUser==null || Security.CurUser.UserNum!=userNum) {
-				throw new ApplicationException(Lans.g("ChartLetters","The user who opened this letter is no longer signed in. The edit is kept on this computer; you are asked to "
-					+"store it the next time the patient's chart is opened here."));
+				throw new ApplicationException(Lans.g("ChartLetters","The user who opened this letter is no longer signed in."));
 			}
 		}
 
@@ -489,6 +491,8 @@ namespace OpenPmsDentalBusiness {
 		private readonly Patient _patient;
 		private readonly string _patFolder;
 		private readonly long _userNum;
+		///<summary>MA-ROUTE-FORMS: who opened the letter, when it was opened with the images area routed; null otherwise.</summary>
+		private readonly ChartLetterOpener _chartLetterOpener;
 		private string _hashLast;
 		private FileSystemWatcher _fileSystemWatcher;
 		private FileStream _fileStreamSidecar;
@@ -509,6 +513,7 @@ namespace OpenPmsDentalBusiness {
 			_patient=patient;
 			_patFolder=patFolder;
 			_userNum=userNum;
+			_chartLetterOpener=ImagesCalls.IsOn() ? ChartLetterOpener.OfSignedInUser(userNum) : null;
 		}
 
 		///<summary>Copies the current version's file into a new subfolder of workingRoot named "DocNum_timestamp", writes the session file next to
@@ -582,7 +587,12 @@ namespace OpenPmsDentalBusiness {
 					return null;
 				}
 				documentOld=DocumentCur;
-				documentNew=ChartLetters.SaveNewVersion(DocumentCur,_patient,fileBytes,_userNum,_patFolder);
+				try {
+					documentNew=ChartLetters.SaveNewVersion(DocumentCur,_patient,fileBytes,_userNum,_patFolder,_chartLetterOpener);
+				}
+				catch(Exception ex) when(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: staff are told where the edit is
+					throw new ApplicationException(ex.Message+"\r\n\r\n"+ChartLetterSaves.GetKeptText(Path.GetDirectoryName(WorkingFilePath)),ex);
+				}
 				_hashLast=hash;
 				if(documentNew!=null) {
 					DocumentCur=documentNew;

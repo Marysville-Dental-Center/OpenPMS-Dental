@@ -146,6 +146,17 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public static ApiResponse<T> SendFile<T>(ApiOperation apiOperation,string nameJsonPart,JsonObject record,byte[] arrayFile,Guid fileKey,
 			IReadOnlyDictionary<string,long>? pathValues=null) where T:class
 		{
+			ApiCall apiCall=MakeFileCall(apiOperation,nameJsonPart,record,arrayFile,fileKey,pathValues);
+			return SendFile<T>(GetSession(),apiCall);
+		}
+
+		internal static ApiResponse<T> SendFile<T>(ApiSession apiSession,ApiCall apiCall) where T:class {
+			return apiSession.SendMultipart<T>(apiCall,new[] { MediaFile });
+		}
+
+		internal static ApiCall MakeFileCall(ApiOperation apiOperation,string nameJsonPart,JsonObject record,byte[] arrayFile,Guid fileKey,
+			IReadOnlyDictionary<string,long>? pathValues)
+		{
 			if(arrayFile.Length==0) {
 				throw MakeRefused(apiOperation,422,"empty_file",Lans.g("ImagesCalls","The file is empty."));
 			}
@@ -156,9 +167,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			JsonObject body=record.DeepClone().AsObject();
 			body["FileKey"]=fileKey.ToString("D");
 			body["Sha256"]=Convert.ToHexString(SHA256.HashData(arrayFile)).ToLowerInvariant();
-			ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=body,MultipartJsonName=nameJsonPart,FilePart=new ApiFilePart("File",MediaFile,arrayFile),
+			return new ApiCall(apiOperation) { PathValues=pathValues,Body=body,MultipartJsonName=nameJsonPart,FilePart=new ApiFilePart("File",MediaFile,arrayFile),
 				Timeout=_timeoutFile };
-			return GetSession().SendMultipart<T>(apiCall,new[] { MediaFile });
 		}
 
 		public static Dictionary<string,long> Path(string name,long key) {

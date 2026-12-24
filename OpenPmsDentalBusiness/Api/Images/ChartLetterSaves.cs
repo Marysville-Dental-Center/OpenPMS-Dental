@@ -11,10 +11,29 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.ImagesArea {
+	///<summary>Who opened a chart letter for editing in this run of the program, while they were signed in: each save in the word processor is their version, also after they
+	///signed off, as the program always recorded it. Made only from the user signed in now and kept in memory with the open letter; never made from a file of an earlier run.</summary>
+	public sealed class ChartLetterOpener {
+		internal long UserNum { get; }
+		internal ApiAuthMethod AuthMethod { get; }
+
+		private ChartLetterOpener(Userod userod) {
+			UserNum=userod.UserNum;
+			AuthMethod=ApiConnection.GetAuthMethod(userod);
+		}
+
+		///<summary>Null when that is not the user signed in now.</summary>
+		public static ChartLetterOpener? OfSignedInUser(long userNum) {
+			Userod? userod=Security.CurUser;
+			return userod==null || userNum<=0 || userod.UserNum!=userNum ? null : new ChartLetterOpener(userod);
+		}
+	}
+
 	public static class ChartLetterSaves {
 		public const string What="chart letter";
 		public const string CodeNotCurrent="not_current";
@@ -29,11 +48,42 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		///<summary>Files the letter's next version: null when the current one has the same content. Refused with CodeNotCurrent when somebody else saved a version or deleted the
-		///letter meanwhile. The same edit of the same version sent again, after an answer that never came, is answered with the version that was made.</summary>
-		public static Document? SaveNewVersion(long docNum,byte[] arrayFile) {
-			ChartLetter chartLetter=ImagesCalls.SendFile<ChartLetter>(ApiOperations.SaveChartLetterVersion,"Version",new JsonObject(),arrayFile,MakeFileKey("version",docNum,arrayFile),
-				ImagesCalls.Path(_pathName,docNum)).Value!;
+		///letter meanwhile. The same edit of the same version sent again, after an answer that never came, is answered with the version that was made. It is the version of who
+		///opened the letter; chartLetterOpener null: of the user signed in.</summary>
+		public static Document? SaveNewVersion(long docNum,byte[] arrayFile,ChartLetterOpener? chartLetterOpener=null) {
+			ChartLetter chartLetter=SendVersion(docNum,arrayFile,chartLetterOpener).Value!;
 			return chartLetter.DocNum==docNum ? null : ToDocument(chartLetter);
+		}
+
+		///<summary>The one save that may be made in the name of somebody who is not signed in now (agreed with the API's session, 2026-12-24): through the opener's session
+		///while that is open, else through a short one of theirs, which sends this save alone and ends whatever became of it. It is no sign-in, so no line in the security log
+		///says one. The API refuses a hidden or locked-out user, and checks the permission. No other operation takes this way: it is private and builds the call itself
+		///(LettersAndEobsRouteTests, OnlyALettersVersion_IsSavedForSomebodyWhoSignedOff).</summary>
+		private static ApiResponse<ChartLetter> SendVersion(long docNum,byte[] arrayFile,ChartLetterOpener? chartLetterOpener) {
+			ApiCall apiCall=ImagesCalls.MakeFileCall(ApiOperations.SaveChartLetterVersion,"Version",new JsonObject(),arrayFile,MakeFileKey("version",docNum,arrayFile),
+				ImagesCalls.Path(_pathName,docNum));
+			if(chartLetterOpener==null || Security.CurUser?.UserNum==chartLetterOpener.UserNum) {
+				try {
+					ApiSession apiSession=ImagesCalls.GetSession();
+					if(chartLetterOpener==null || apiSession.UserNum==chartLetterOpener.UserNum) {//else somebody else signed in this moment
+						return ImagesCalls.SendFile<ChartLetter>(apiSession,apiCall);
+					}
+				}
+				catch(ApiException ex) when(chartLetterOpener!=null && ApiSession.IsTimedOutException(ex)) {
+					ApiLog.Write("MA-ROUTE-FORMS: the session timed out while a chart letter was edited; its version is sent in one of its own.");
+				}
+			}
+			ApiTransport apiTransport=ApiRows.FuncGetSessionOverride?.Invoke().Transport??ApiConnection.GetTransport();
+			ApiSession apiSessionOpener=ApiSession.Open(apiTransport,TimeProvider.System,chartLetterOpener!.UserNum,chartLetterOpener.AuthMethod,ODEnvironment.MachineName,
+				logComputerName:Security.GetComplexComputerName());
+			try {
+				return ImagesCalls.SendFile<ChartLetter>(apiSessionOpener,apiCall);
+			}
+			finally {
+				if(!apiSessionOpener.SignOut()) {
+					ApiLog.Write("MA-ROUTE-FORMS: the session of a chart letter's version could not be signed out; the API ends it by inactivity.");
+				}
+			}
 		}
 
 		///<summary>Files an edited copy found on this computer: as the next version, or as a letter of its own when its version is no longer current. Null when it was stored
@@ -115,7 +165,24 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(apiException.Code==CodeNotCurrent) {
 				return Lans.g("ChartLetters","This chart letter was changed or deleted by another user. Your edits were not saved as a new version.");
 			}
+			if(apiException.Code=="user_not_available") {
+				return Lans.g("ChartLetters","The user who opened this letter may no longer use the program.");
+			}
+			if(apiException.Code=="locked_out") {
+				return Lans.g("ChartLetters","The user who opened this letter is locked out.");
+			}
+			if(apiException.Status==403 && apiException.OperationId==ApiOperations.SaveChartLetterVersion.OperationId) {//not one of the session: this computer is refused then
+				return Lans.g("ChartLetters","The user who opened this letter may not edit it any more: the permission, or its date limit.");
+			}
 			return apiException.Message;
+		}
+
+		///<summary>Where an edit that was not stored is, and what to do. The scan that offers kept edits leaves out the letters that this program still follows, so it has to be
+		///started again first.</summary>
+		public static string GetKeptText(string folder) {
+			return Lans.g("ChartLetters","The edit is not lost. It is kept on this computer in:")+"\r\n"+folder+"\r\n\r\n"
+				+Lans.g("ChartLetters","To store it, close the program, start it again and open the patient's chart on this computer. Whoever may edit chart letters is then asked "
+				+"whether to store it.");
 		}
 
 		private static DateTime ToSecond(DateTime dateTime) {
