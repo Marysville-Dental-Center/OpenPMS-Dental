@@ -55,7 +55,7 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "Employer": "ApiEmployer", "Guardian": "ApiGuardian", "InsPlan": "ApiInsPlan", "InsSub": "ApiInsSub",
                 "OrthoCase": "ApiOrthoCase", "OrthoPlanLink": "ApiOrthoPlanLink", "OrthoProcLink": "ApiOrthoProcLink",
                 "OrthoSchedule": "ApiOrthoSchedule", "PatField": "ApiPatField", "PatPlan": "ApiPatPlan",
-                "PatRestriction": "ApiPatRestriction", "PatientEditSameForFamily": "ApiPatientEditSameForFamily",
+                "PatRestriction": "ApiPatRestriction", "EhrNotPerformed": "ApiEhrNotPerformed", "PatientEditSameForFamily": "ApiPatientEditSameForFamily",
                 "PatientLink": "ApiPatientLink", "PatientNote": "ApiPatientNote", "PatientRace": "ApiPatientRace",
                 "PayorType": "ApiPayorType", "Popup": "ApiPopup", "ProcCodeNote": "ApiProcCodeNote", "ProcMultiVisit": "ApiProcMultiVisit",
                 "ProcNote": "ApiProcNote", "Procedure": "ApiProcedure", "ProcedureCode": "ApiProcedureCode", "Provider": "ApiProvider", "Question": "ApiQuestionRow",

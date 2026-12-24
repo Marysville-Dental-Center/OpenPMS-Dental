@@ -161,3 +161,6 @@ ToothInitial
 OrthoHardware
 OrthoHardwareSpec
 OrthoRx
+MedicalOrder
+LabPanel
+LabResult

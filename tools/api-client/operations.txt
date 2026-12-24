@@ -1057,6 +1057,7 @@ runTasksMaintenanceCheck
 cancelNewProcedure
 # MA-ROUTE-11: lab orders, medical labs and what was not performed, for the chart and clinical area (docs/specs/api-chart-clinical.md), which routes them later
 deleteEhrNotPerformed
+getEhrNotPerformed
 saveEhrLab
 setEhrLabImages
 getEhrLabWhole
