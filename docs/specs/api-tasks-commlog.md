@@ -1,7 +1,8 @@
 # Tasks, commlog and alerts onto the OpenPMS API (API-MIGRATE, track M-I)
 
-Status (2026-12-22): inventory and design from the code; the API part is not built. The questions of section 10 are answered. The program's own bugs of section 9 are fixed
-([BUGS-TASKS](../port-notes/BUGS-TASKS.md)), and sections 2 to 4 say what the program does since then; line numbers are those of the commit below.
+Status (2026-12-23): the program's side is built and switched off (7.1, [MA-ROUTE-TASKS](../port-notes/MA-ROUTE-TASKS.md)), against the specification `bbb503c`; the API specifies every operation and does not serve
+them yet. The questions of section 10 are answered. The program's own bugs of section 9 are fixed ([BUGS-TASKS](../port-notes/BUGS-TASKS.md)), and sections 2 to 4 say what the program does since then; line
+numbers are those of the commit below.
 
 Read against the program at `617fed054`, the specification `8e375d1` and the service `653ad02`. Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `B/` is
 `OpenPmsDentalBusiness/`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `UC/` is `OpenPmsDental/User Controls/`, `Frm/` is `WpfControlsOD/Frms/`.
@@ -610,6 +611,24 @@ here is saved as a whole list from a window but the alert categories' links and 
   `TasksGlobalFilterType`, `TaskAttachmentCategory`, `TaskListAlwaysShowsAtBottom`, `CommLogAutoSave`,
   `AlertCheckFrequencySeconds`, `AlertInactiveMinutes`. Setup > Tasks saves nine of them in one `updateSettingValues`; its four `computerpref` columns with M-A's operation.
 
+### 7.1 As built, switched off (MA-ROUTE-TASKS, 2026-12-23)
+
+Every table, save, method, operation and test is in the [port note](../port-notes/MA-ROUTE-TASKS.md), with every [difference](../port-notes/MA-ROUTE-TASKS.md#parity), what is
+[to close](../port-notes/MA-ROUTE-TASKS.md#to-close-by-the-api) and [to try](../port-notes/MA-ROUTE-TASKS.md#before-the-area-is-switched-on). The code is in `OpenPmsDentalBusiness/Api/Tasks`. Built otherwise than
+planned above, or decided on the way:
+
+- **With patients, or after them.** The area is not switched on before the patients area: Add Family and a referral source's Save and Merge write commlogs in one step with rows that are the patients area's. Section 8's
+  "this area may move first" holds for the other ties.
+- **Done in a list** is `updateTask` with If-Match and not `finishTask`, so that a task someone else changed is refused as before; `finishTask` only takes the marks of one that is done already.
+- **`Notify`** is sent for Send To, for Reply, and when a window closes that added a note to a done task: those notes are stored with `KeepDone`, and the window opens the task again.
+- **`MarkRead` or `MarkUnread`** goes with every save of Edit Task, by its New box. Where new is the task's status, `markTaskRead` takes `Only`: `Status` in a list, `Mark` as a window closes.
+- **Pop-ups:** `task.popup` and `task.unread.updated` go to every computer, and each asks `getMyTasks` once for the tasks named; those not in the answer are not the user's. The refresh signals stay, and one that repeats
+  an event does not show the task twice. While the API does not answer the tasks are read from the database, and no mark and no line is written.
+- **The dated tabs** call `refreshDatedTasks` with a refresh of the tab and never because of an event: what it makes comes back as events, without a refresh signal, and would ask again for ever.
+- **A commlog when the program closes** without asking: 5 seconds for the save, then it is kept on this computer (bug 40) with the request and its Idempotency-Key, and sent or offered at the next sign-in.
+- **An alert** raised beside other work never stops it; one without an answer is sent again for up to a day.
+- **`listTaskListCounts`** has what the program's counts need; the program goes on reading them from the database until the reads move.
+
 ## 8. Ties to other areas
 
 | Tie | Until the other area has moved |
@@ -759,6 +778,22 @@ Found while fixing them, all of the program:
     list was refused with "altered by someone else". **Fixed.** Both to the second.
 39. `DI/Tasks.cs:1274` (found by the API's builder): archiving a list turns its tasks' reminders off and leaves their group, and finishing such a task still made a copy of it with the same date; finishing
     that one made another. **Fixed.** Only a Daily, Weekly, Monthly or Yearly reminder has a next one. The API: the same.
+
+Found while routing (MA-ROUTE-TASKS):
+
+40. `Frm/FrmCommItem.xaml.cs:441-450`: a close without asking (all workstations shut down, an automatic log off) saves an open entry, and one that cannot be saved then, because a date is half typed or the database does
+    not answer, was gone without a word. **Fixed**, in the program too: it is kept on this computer, protected by Windows for the Windows user, and offered when the same user signs in here again. A signature is made again.
+41. `Frm/FrmReferralEdit.xaml.cs:423`: a new referral source with commlogs, saved, and No to "Referral of same name exists. Add anyway?": the window closed and its commlogs stayed, of no referral and no patient.
+    **Fixed**, in the program too: they are deleted, as with Cancel.
+42. `UC/UserControlTasks.cs:973-985, 1475-1492` (found by the API's builder too), dated tabs: a repeating task or list is copied to the day, week or month unless a copy is **shown**. One that is not shown, because it is done
+    and Show Finished is off, because a clinic filter hides it, or because the list was archived, was copied again with every refresh of the tab. **Fixed**, in the program too: every copy counts
+    (`Tasks.GetFromNumsDated`, `TaskLists.GetFromNumsDated`), as `refreshDatedTasks` does.
+43. `UC/UserControlTasks.cs`, Copy and Paste: the task pasted is the one as it was when copied, also when somebody changed it since. **Fixed in the API**, not in the program: `copyTask` copies it as it is.
+44. `UC/UserControlTasks.cs:1892`: Edit Task List closed with Cancel signals the list as changed, and every computer reads it again. **Fixed in the API**: only a save signals.
+45. `MM/FormOpenDental.cs:4703`: opening and closing Setup > Alert Categories writes the line "Alert Categories", whether anything was changed or not. **Fixed in the API**: each save writes one.
+46. `MM/FormOpenDental.cs:6751`: closing a window opened from an alert signals AlertItems to a service that Open PMS does not have. **Fixed**: not sent with the area on.
+47. The five places that add a task (3.2.3): its empty row is stored before the window opens, in list -1. When the program ends meanwhile it stays for good, in no list; Cancel writes a line that a task was deleted.
+    **Fixed in the API**: the row is written with Save.
 
 In the service: 5.2, rows 1 to 9.
 

@@ -84,6 +84,7 @@ HL7 messages write the tables of most of these areas, so they have a design of t
 
 **What the inventories changed:** M-B, M-D and M-E write each other's rows in ordinary use (reading the Treatment Plan module brings the plans in step with the procedures; moving an appointment re-dates its procedures), and cloning
 or adding a whole family writes coverage. So M-B, M-D and M-E are switched on in one release, and M-C with M-F in one. They are still built and reviewed one by one.
+M-I (tasks, commlogs, alerts) is switched on with M-C or after it: Add Family and the referral sources write commlogs in one step with the patients area's rows.
 
 `preference` is one table with many owners: each key moves with the area whose behaviour it sets, and what is left moves with M-K. The security log is written by the API for what the API does from the
 first area on.
@@ -132,6 +133,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity), at `db3b082` | 23 | 10 | 3 | 10: 6 specified, 4 not | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program), at `db3b082` | 19 | 10 | 4 | 5 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity); of the 15 to close, 11 are specified at `a71cb52` | 30 | 10 | 5 | 15 | 0 |
+  | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), with the specification `bbb503c`, not served yet | 25 | 17 | 5 | 3 | 0 |
 
   Setup lists wait for the program's next release: auto notes are served with it. Beside that one line of the log has a date in another form, and what is to be tried on a test system is in
   [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).
