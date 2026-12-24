@@ -153,3 +153,5 @@ Round two (2026-12-23): `AppointmentsRoundTwoTests` (10) and one more in `Appoin
 windows' own steps are checked in the source (`BugsWiringTests`); none was driven against the stand-in or the real service. Gate: a full build with analyzers and 26 suites, 7,769 tests, 7,617 passed, 151 skipped (galleries, devices), 1 failed:
 `ProjectFileTests`, whose list of direct writers names 24 SQL writes of `appointment` where 22 are left (`DirectWriters.tsv`). Among them: `OpenPmsApiTests` 2,108, 24 skipped of 2,132; `M2APPTTests` 101; `UnitTests` 1,722, 3 skipped of 1,725;
 `BDBMTests` 30; `MaintenanceTests` 127.
+
+Round three (2026-12-23, `a71cb52`): `AppointmentsRoundThreeTests` (4) on the stand-in, the windows' steps in the source (`BugsWiringTests`); its gate is in [MA-ROUTE-PROC](MA-ROUTE-PROC.md#tests-run).

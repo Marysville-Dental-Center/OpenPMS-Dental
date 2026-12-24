@@ -131,3 +131,7 @@ against their classes.
   Nothing was tried against the real service.
 - The parity round (2026-12-23): `ParityProceduresTests`; its gate is in [MA-ROUTE-APPT](MA-ROUTE-APPT.md#tests).
 - MA-ROUTE-ROWS (2026-12-23): the N Codes in `ProceduresListsTests`; its gate is in [MA-ROUTE-PAT](MA-ROUTE-PAT.md#tests).
+- Round three (2026-12-23, `a71cb52`): `ProceduresRoundThreeTests` (9) on the stand-in; on a database, in the window itself, `EditProcedure_New_AddExistingAdj_ThenCancel_PutsTheAdjustmentBack` (bug 33). The windows' own steps (the quick charge, the run of Procedure Code Tools, the Insurance
+  History window) are checked in the source (`BugsWiringTests`, `FormLayoutTests`) or by the calls they make; none was driven against the stand-in or the real service. Gate: a full build with analyzers and 16 suites, 4,062 tests, 3,944 passed, 115 skipped (galleries, devices),
+  3 failed, all of `VisitBarsTests` in `UiRefreshTests` (502, 90 skipped of 595): they click bars on the screen, and fail while another program's window lies over the test's own. Among the others: `OpenPmsApiTests` 2,207, 24 skipped of 2,231; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged);
+  `BPROCTests` 160; `M2APPTTests` 102; `MiddleTierMockTests` 152; `NoHqTests` 147.

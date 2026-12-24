@@ -204,6 +204,7 @@ namespace UiRefreshTests {
 				formMain.Show();
 				Show(visitBars);
 				bool isSeen=false;
+				Exception exceptionTimer=null;
 				int countPressed=0;
 				visitBars.Pressed+=x => countPressed++;
 				using SampleForm formModal=new SampleForm(400,250);
@@ -219,12 +220,18 @@ namespace UiRefreshTests {
 						Assert.AreEqual(1,countPressed,"Stop is one click away behind a blocking window too.");
 						isSeen=true;
 					}
+					catch(Exception ex) {
+						exceptionTimer=ex;//thrown in a timer it would open a message box and hang the run
+					}
 					finally {
 						formModal.Close();
 					}
 				};
 				timer.Start();
 				formModal.ShowDialog(formMain);
+				if(exceptionTimer!=null) {
+					System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exceptionTimer).Throw();
+				}
 				Assert.IsTrue(isSeen);
 				Pump();
 				Show(visitBars);
