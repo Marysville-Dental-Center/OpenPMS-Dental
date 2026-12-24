@@ -1,7 +1,7 @@
 # Every X-ray keeps a 16-bit original (IMG-16ALL)
 
 > **Status (2026-12-23): design, not built.** Owner, 2026-12-23: "I want to have single images saved in 16-bit too, that's a change for Open PMS. All originals should have 16bit
-> originals" ([owner-questions.md](../decisions/owner-questions.md)). Two questions are open (section 14).
+> originals" ([owner-questions.md](../decisions/owner-questions.md)). Its two questions are answered (section 14).
 
 It changes the [capture design](imaging-capture-design.md) (7.8, 7.10, 7.12) and extends the pair of [xray-display-rendering.md](xray-display-rendering.md) to every target. No
 database change: `document` and `documentpair` hold all of it. "IO file" below is the DICOM file written today; "SC file" is the new one of section 2.
@@ -25,7 +25,7 @@ first.
 | Twain Multi (batch) | the same | through the session, the target's rule (slice 5); without saved settings unchanged |
 | File import, Import Automatically, a file dropped or pasted, files another program puts into the patient's folder | the file as it is, any depth (`ImageStore.Import(path)`, `Documents.InsertMissing`) | unchanged |
 | A picture pasted from the clipboard; scans | re-encoded at 8 bits per colour | unchanged: they have no more |
-| Copy and paste inside the program | the file's bytes, of the named image only | question 2 of section 14 |
+| Copy and paste inside the program | the file's bytes, of the named image only | the original comes along, linked (section 14, 2) |
 
 **No import loses depth in the file.** A 16-bit PNG or TIFF is stored byte for byte, but **shown** at 8 bits: the program opens both with GDI+, which gives 8 bits per colour
 (checked on 2026-12-23 with a grey 16-bit file of each). An imported 16-bit DICOM is shown through its window. How imported PNG and TIFF are shown does not change here.
@@ -195,7 +195,7 @@ Checked in the code on 2026-12-23 for a DICOM document outside a mount.
 | **Chart, image thumbnails** | the double-click hands the `.dcm` to Windows | **fix:** open it in Images, as any picture |
 | **Copy**, for other programs | the file on the clipboard is a picture **named `.dcm`** | **fix:** name it by what it is |
 | **Export** | always the DICOM file, even under a `.jpeg` name | **fix:** a JPEG as on screen (offered first), PNG, TIFF, BMP, or DICOM. Also in slots |
-| **Pearl, automatic** | 8-bit single images are sent, DICOM and extras never | question 1 of section 14 |
+| **Pearl, automatic** | 8-bit single images are sent, DICOM and extras never | **all are sent**, as the button's picture (section 14, 1) |
 | Pearl, by button | the picture through its window | none |
 | Patient portal category | the program only lists the documents | whoever serves the picture renders it (section 12) |
 | Other programs reading the image folder | `.png` for single images | they find `.dcm`: release note |
@@ -212,7 +212,7 @@ file's type and size, never its class. That fits this design. Still needed, or t
   one alone only for 8-bit devices, photos, videos and scans.
 - **`addCaptureOriginal`** (new, section 8), since `fileCapture` always makes a new display document: `{CaptureKey, DocNumDisplay, FileKey, DocCategory, window, Description,
   Rendering, CaptureId, LogText}`; `ImageCreate`; the patient is the display document's; 409 `already_paired`.
-- **`copyImages`** by the answer to question 2: today "of a pair only the image named" is copied.
+- **`copyImages`** copies both images of a pair and links the copies (section 14, 2); today "of a pair only the image named" is copied.
 - An answer that serves a **picture** renders a DICOM through the row's window; it never hands out the `.dcm` as a picture.
 
 **In the program's waiting folder:**
@@ -247,8 +247,8 @@ to 8" entries of [the capture questions](../decisions/imaging-capture-owner-ques
 
 | Slice | Content | Rough size (code + tests) |
 |---|---|---|
-| 1 | The five fixes of section 11; Pearl by question 1 | 350 + 450 lines, 7 files |
-| 2 | The SC writer; decision and planner for every target; the pair; session texts; Image Info; copies by question 2 | 700 + 900, 13 files |
+| 1 | The five fixes of section 11; Pearl (section 14, 1) | 350 + 450 lines, 7 files |
+| 2 | The SC writer; decision and planner for every target; the pair; session texts; Image Info; copies (section 14, 2) | 700 + 900, 13 files |
 | 3 | Assign, Reassign and journal recovery at 16 bits | 250 + 500, 4 files |
 | 4 | Adding the originals set aside | 350 + 400, 5 files |
 | 5 | Twain Multi through the session; only a fake source tests it until such a device is tried | 450 + 600, 7 files |
@@ -266,12 +266,9 @@ are not edited here. The same files, other methods: `ControlImageDisplay.cs` (`C
 | Counsel's review of 2026-11-07 covered the IO file's label and window | the SC file has the same window and claims less; counsel should be told. Patient use has its own sign-off (runbook, section 1) |
 | An added original in a wrong chart | it needs an identical picture there, compared before anything is written |
 
-## 14. Questions for the owner
+## 14. The owner's answers (2026-12-23)
 
-1. **Should 16-bit X-rays go to Pearl automatically?** In a category set for automatic sending, single X-rays go today, because they are 8-bit; 16-bit ones in a layout do not,
-   unless the sensor supplies its own display picture. Without a change, single X-rays would stop going. **Recommended: yes,** all of them, as the ordinary picture the button
-   sends; the 16-bit file never leaves the office. The other choice: only by the button. Until answered, single X-rays keep going and layouts stay as they are.
-2. **When staff copy an X-ray, also into another patient's chart, should the copy bring its 16-bit original?** Today, where the original is kept apart, only the picture staff
-   clicked is copied, and a copied layout holds only the pictures in its slots, without a link to any original; where the X-ray is itself the 16-bit file, the copy is 16-bit too.
-   **Recommended: yes.** By "all originals should have 16bit originals" no X-ray in a chart should be without one, and a copy in another chart cannot reach the first patient's.
-   It costs 3 to 5 MB for each copied X-ray. Copying the original itself still copies only that.
+1. **16-bit X-rays go to Pearl automatically: "All X-rays (Recommended)".** In a category set for automatic sending every X-ray goes, single ones and those in mounts, as the ordinary picture the button sends;
+   the 16-bit file never leaves the office. Before, a 16-bit X-ray was never sent by itself.
+2. **A copy brings its 16-bit original, also into another patient's chart: "Yes, bring it (Recommended)".** Where the original is kept apart, the copy gets a copy of it, linked as the first is; a copied mount
+   brings those of all its images. Copying the original itself still copies only that. It costs 3 to 5 MB for each copied X-ray.

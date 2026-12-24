@@ -3785,3 +3785,11 @@ computer's language, where a translation exists; the others are English today to
 **"I want to have single images saved in 16-bit too, that's a change for Open PMS. All originals should have 16bit originals"**. It replaces the capture design's rule that an X-ray without a mount slot, or in a
 slot whose teeth have no single view, is taken at 8 bits ([imaging-capture-design.md](../specs/imaging-capture-design.md), 7.8), and the rule of 2026-11-01 that a recovered or reassigned one is filed as an 8-bit
 copy. The check of a sensor with Test capture stays.
+
+Asked as cards after the design ([xray-16bit-originals.md](../specs/xray-16bit-originals.md)):
+
+- **Pearl, in a category set for automatic sending: "All X-rays (Recommended)"**, single ones and those in mounts, as an ordinary picture; the 16-bit file is never sent. It replaces the rule of 2026-11-01 that a
+  16-bit X-ray is not sent by itself.
+- **A copy of an X-ray, also into another patient's chart, brings its 16-bit original: "Yes, bring it (Recommended)"**.
+
+And for images kept in Dropbox through the OpenPMS API: the set-up asks for no confirmation of a team plan and a signed agreement for patient data: **"Only show a reminder"**. (Recommended was to require it.)
