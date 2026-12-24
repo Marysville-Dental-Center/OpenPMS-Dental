@@ -641,5 +641,6 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   Chart opens them in Imaging; Copy gives other programs a picture.
 - **Export of a DICOM X-ray** offers a JPEG first, or PNG, TIFF, BMP, as on the screen, or DICOM, the stored file. Before, it was the DICOM file even when it was named `.jpeg`. For every image, a file name
   ending in capitals (`.PNG`) now gives that kind of file.
+- An image's file name is checked before the file is used. When the stored name is not the name of a file, the program says that the file cannot be opened.
 - **Pearl gets every X-ray** of an image category set for automatic sending, 16-bit ones too, as an ordinary picture; the 16-bit file never leaves the practice. Send to Pearl from a mount no longer applies
   the brightness and contrast twice.

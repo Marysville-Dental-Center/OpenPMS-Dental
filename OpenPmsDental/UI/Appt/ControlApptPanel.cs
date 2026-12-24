@@ -4674,10 +4674,8 @@ namespace OpenPmsDental.UI{
 				{
 					try {
 						long patNum=PIn.Long(dataRow["PatNum"].ToString());
-						bitmapPatPict=Documents.GetPatPict(patNum,
-							ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),
-								imageFolder.Substring(0,1).ToUpper(),
-								imageFolder,""));
+						string patFolder=StoredFiles.TryGetPatientFolder(ImageStore.GetPreferredAtoZpath(),imageFolder,patNum);
+						bitmapPatPict=patFolder==null ? null : Documents.GetPatPict(patNum,patFolder);
 						object[] objectArray = { patNum, bitmapPatPict?.Clone() };
 						if(Plugins.HookMethod(null,"ControlApptPanel.BubbleDraw_bitmapPatPict",objectArray)){
 							bitmapPatPict?.Dispose();

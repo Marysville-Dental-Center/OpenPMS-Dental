@@ -135,7 +135,7 @@ namespace OpenPmsDentalBusiness {
 					if(!hasFiles) {
 						continue;
 					}
-					string pathFrom=FileAtoZ.CombinePaths(folderFrom,document.FileName);
+					string pathFrom=StoredFiles.GetPath(folderFrom,document);
 					string pathTo=FileAtoZ.CombinePaths(folderTo,fileNameNew);
 					CopyFileChecked(pathFrom,pathTo);
 					listFilesCopied.Add(pathTo);
@@ -190,7 +190,7 @@ namespace OpenPmsDentalBusiness {
 			WriteMoveLogs(listDocuments,listMoves,mountSeen,patientFrom.PatNum,patientTo.PatNum);
 			List<string> listFilesLeft=new List<string>();
 			foreach(Document document in listDocuments) {
-				if(hasFiles && !DeleteFile(FileAtoZ.CombinePaths(folderFrom,document.FileName))) {
+				if(hasFiles && !DeleteFile(StoredFiles.GetPath(folderFrom,document))) {
 					listFilesLeft.Add(document.FileName);
 				}
 				ImageStore.DeleteThumbnailOfDeletedDocument(document,folderFrom);
@@ -411,7 +411,7 @@ namespace OpenPmsDentalBusiness {
 		private static Document ImportCopy(Document documentFrom,string folderFrom,Patient patientTo,long docCategory) {
 			string textMissing=Lans.g("ContrImages","This image's file is missing:")+" "+documentFrom.FileName;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				string pathFrom=FileAtoZ.CombinePaths(folderFrom,documentFrom.FileName);
+				string pathFrom=StoredFiles.GetPath(folderFrom,documentFrom);
 				if(!FileAtoZ.Exists(pathFrom)) {
 					throw new FileNotFoundException(textMissing);
 				}

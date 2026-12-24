@@ -211,7 +211,16 @@ namespace OpenPmsDentalBusiness {
 				//imageStore = OpenPmsDental.Imaging.ImageStore.GetImageStore(pat);
 				//If stmt.DocNum==0, savedPdfPath will be "".  A blank savedPdfPath is fine for electronic statements.
 				Document documentStatement=Documents.GetByNum(statement.DocNum);
-				savedPdfPath=sendStatementsIO.FuncGetPatientPdfPath(tempPdfFile,ImageStore.GetFilePath(documentStatement,patFolder));
+				string pathStatement;
+				try {
+					pathStatement=ImageStore.GetFilePath(documentStatement,patFolder);
+				}
+				catch(ODException ex) {//its stored name is not used: this statement is skipped, the others go on
+					sendStatementsIO.AddSkippedPatient(statement.PatNum,SkipReason.Misc,ex.Message);
+					sendStatementsIO.FireStatementProgress(100);
+					continue;
+				}
+				savedPdfPath=sendStatementsIO.FuncGetPatientPdfPath(tempPdfFile,pathStatement);
 				if(statement.Mode_==StatementMode.InPerson || statement.Mode_==StatementMode.Mail) {
 					//Will be null by default to indicate no printing necessary.
 					sendStatementsIO.PdfMasterDocument=sendStatementsIO.PdfMasterDocument??new PdfDocument();

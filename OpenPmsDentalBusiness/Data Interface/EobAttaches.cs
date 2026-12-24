@@ -74,7 +74,7 @@ namespace OpenPmsDentalBusiness{
 			string eobFolderPath=ImageStore.GetEobFolder();
 			string filePath;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {//EOBs/filename in AtoZ
-				filePath=CodeBase.ODFileUtils.CombinePaths(eobFolderPath,eobAttach.FileName);
+				filePath=StoredFiles.TryGetPath(eobFolderPath,eobAttach)??"";
 			}
 			else if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {//Use RawBase64
 				//Some programs require a file on disk and cannot open in memory files. Save to temp file from DB.
@@ -83,6 +83,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			else {//Cloud storage
 				//Download file to temp directory
+				if(StoredFiles.TryGetPath(eobFolderPath,eobAttach)==null) {
+					return "";
+				}
 				byte[] byteArray=CloudStorage.Download(eobFolderPath,eobAttach.FileName);
 				filePath=PrefC.GetRandomTempFile(fileExt);
 				File.WriteAllBytes(filePath,byteArray);

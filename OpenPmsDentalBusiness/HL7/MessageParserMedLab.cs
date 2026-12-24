@@ -1186,7 +1186,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>The file of a lab without a patient, once its document is deleted.  False when it could not be deleted.</summary>
 		public static bool DeleteEmbeddedFile(string fileName) {
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase || string.IsNullOrEmpty(fileName) || Path.GetFileName(fileName)!=fileName || Path.GetFileNameWithoutExtension(fileName)=="") {
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase || !PathInside.IsFileName(fileName) || Path.GetFileNameWithoutExtension(fileName)=="") {
 				return true;//no file of its own, or not in this folder
 			}
 			try {

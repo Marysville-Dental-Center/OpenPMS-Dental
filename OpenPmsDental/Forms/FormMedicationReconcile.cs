@@ -148,6 +148,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The selected file is not a supported image type.");
 				return;
 			}
+			if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase && StoredFiles.TryGetPath(patFolder,document)==null) {
+				MessageBox.Show(this,StoredFiles.TextNotUsed);
+				return;
+			}
 			textDocDateDesc.Text=document.DateTStamp.ToShortDateString()+" - "+document.Description.ToString();
 			_bitmapOriginal?.Dispose();
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {

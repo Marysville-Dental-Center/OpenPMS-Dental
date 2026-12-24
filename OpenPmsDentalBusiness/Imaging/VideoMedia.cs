@@ -122,12 +122,12 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The path of a document's tree picture (Thumbnails\[file name] in the patient's folder), or null when the images are not in an
-		///A to Z folder (cloud or database storage keep no thumbnail files).</summary>
+		///A to Z folder (cloud or database storage keep no thumbnail files) or the stored name is not used (StoredFiles).</summary>
 		public static string GetThumbnailPath(Document document,string patFolder) {
 			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ || document==null || string.IsNullOrEmpty(document.FileName) || string.IsNullOrEmpty(patFolder)) {
 				return null;
 			}
-			return ODFileUtils.CombinePaths(patFolder,"Thumbnails",document.FileName);
+			return StoredFiles.TryGetThumbnailPath(patFolder,document);
 		}
 
 		///<summary>Saves the tree picture of a video. Never throws; false when it was not saved.</summary>

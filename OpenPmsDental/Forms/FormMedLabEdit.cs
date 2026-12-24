@@ -411,7 +411,7 @@ namespace OpenPmsDental {
 			string filePathAndName="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string patFolder=ImageStore.GetPatientFolder(Patients.GetPat(_medLab.PatNum),ImageStore.GetPreferredAtoZpath());
-				filePathAndName=ODFileUtils.CombinePaths(patFolder,document.FileName);
+				filePathAndName=StoredFiles.GetPath(patFolder,document);//named just now, by the import
 			}
 			else if(CloudStorage.IsCloudStorage) {
 				UI.ProgressWin progressWin=new UI.ProgressWin();
@@ -516,9 +516,13 @@ namespace OpenPmsDental {
 			int fileMoveFailures=0;
 			for(int i=0;i<listDocuments.Count;i++) {
 				Document document=listDocuments[i];
+				string fromFilePath=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.TryGetPath(atozFrom,document);
+				if(fromFilePath==null) {//no file, or its stored name is not used
+					fileMoveFailures++;
+					continue;
+				}
 				string destFileName=Documents.GetUniqueFileNameForPatient(PatCur,document.DocNum,Path.GetExtension(document.FileName));
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					string fromFilePath=ODFileUtils.CombinePaths(atozFrom,document.FileName);
 					if(!File.Exists(fromFilePath)) {
 						//the DocNum in the MedLabResults table is pointing to a file that either doesn't exist or is not accessible, can't move/copy it
 						fileMoveFailures++;
@@ -565,7 +569,7 @@ namespace OpenPmsDental {
 					bool isMoved=false;
 					progressWin.ActionMain=() => {
 						try {
-							isMoved=CloudStorage.Move(ODFileUtils.CombinePaths(atozFrom,document.FileName,'/'),ODFileUtils.CombinePaths(atozTo,destFileName,'/'),hasExceptions:true);
+							isMoved=CloudStorage.Move(fromFilePath.Replace(Path.DirectorySeparatorChar,'/'),ODFileUtils.CombinePaths(atozTo,destFileName,'/'),hasExceptions:true);
 						}
 						catch(Exception ex) {
 							ex.DoNothing();//counted below

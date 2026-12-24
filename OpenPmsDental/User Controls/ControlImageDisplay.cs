@@ -1152,7 +1152,12 @@ Here is the desired behavior:
 			#region PDFs
 			List<Document> listDocumentsPDF=listDocumentsCategory.FindAll(x => x.FileName.ToLower().EndsWith(".pdf"));
 			for(int i=0;i<listDocumentsPDF.Count;i++) {
-				pdfDocumentPage=PdfReader.Open(ODFileUtils.CombinePaths(filePath,listDocumentsPDF[i].FileName),PdfDocumentOpenMode.Import);
+				string pathPdf=StoredFiles.TryGetPath(filePath,listDocumentsPDF[i]);
+				if(pathPdf==null) {
+					ShowError=true;
+					continue;
+				}
+				pdfDocumentPage=PdfReader.Open(pathPdf,PdfDocumentOpenMode.Import);
 				for(int j=0;j<pdfDocumentPage.PageCount;j++) {
 					pdfDocument.AddPage(pdfDocumentPage.Pages[j]);
 				}
@@ -1170,12 +1175,11 @@ Here is the desired behavior:
 			_mountShowing=null;//Tells the drawing logic explicitly that we're working with a document.
 			for(int i=0;i<listDocuments.Count;i++) {
 				xg=XGraphics.FromPdfPage(pdfDocument.AddPage());
-				string fileName=FileAtoZ.CombinePaths(filePath,listDocuments[i].FileName);
-				bool isDicom=ImageHelper.IsDicomPath(fileName);//through its window, with its filters, as on the screen
+				bool isDicom=ImageHelper.IsDicomPath(listDocuments[i].FileName);//through its window, with its filters, as on the screen
 				_bitmapArrayShowing=new Bitmap[1];
 				MemoryStream memoryStream=null;
 				try {
-					_bitmapArrayShowing[0]=isDicom ? ImageHelper.LoadBitmap(listDocuments[i],filePath) : ImageHelper.GetBitmapPDF(fileName,memoryStream);
+					_bitmapArrayShowing[0]=isDicom ? ImageHelper.LoadBitmap(listDocuments[i],filePath) : ImageHelper.GetBitmapPDF(StoredFiles.GetPath(filePath,listDocuments[i]),memoryStream);
 				}
 				catch {
 					//File IO exception most likely, can't load bitmap
@@ -1277,9 +1281,12 @@ Here is the desired behavior:
 				if(_bitmapRaw==null && _bitmapDicomRaw==null) {
 					panelMain.Visible=false;
 					if(ImageHelper.HasImageExtension(document.FileName) || ImageHelper.IsDicomPath(document.FileName)) {
-						string srcFileName = ODFileUtils.CombinePaths(PatFolder,document.FileName);
+						string srcFileName=StoredFiles.TryGetPath(PatFolder,document);
 						if(_dicomNotShownMessage!="") {
 							MessageBox.Show(_dicomNotShownMessage+"\r\n"+document.FileName);
+						}
+						else if(srcFileName==null && PatFolder!="") {
+							MessageBox.Show(StoredFiles.TextNotUsed);
 						}
 						else if(File.Exists(srcFileName)) {
 							MessageBox.Show(Lan.g(this,"File found but cannot be opened, probably because it's too big:")+srcFileName);
@@ -2247,6 +2254,12 @@ Here is the desired behavior:
 				dbNameOrUri=RemotingClient.ServerURI;
 			}
 			Cursor=Cursors.WaitCursor;
+			Document documentCopied=IsMountItemSelected() ? GetDocumentShowing(_idxSelectedInMount) : IsMountShowing() ? null : GetDocumentShowing(0);
+			if(documentCopied!=null && !PathInside.IsFileName(documentCopied.FileName)) {//the file on the clipboard is named after it
+				Cursor=Cursors.Default;
+				MsgBox.Show(this,"Unable to copy, the image could not be opened.");
+				return;
+			}
 			if(IsMountItemSelected()){
 				if(ImageHelper.HasImageExtension(GetDocumentShowing(_idxSelectedInMount).FileName) || ImageHelper.IsDicomPath(GetDocumentShowing(_idxSelectedInMount).FileName))
 				{
@@ -2277,7 +2290,7 @@ Here is the desired behavior:
 				}
 				else{
 					//other files such as pdf will lack a bitmapCopy
-					fileName=FileAtoZ.CombinePaths(ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),GetDocumentShowing(_idxSelectedInMount).FileName);
+					fileName=StoredFiles.GetPath(ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),GetDocumentShowing(_idxSelectedInMount));
 				}
 			}
 			else if(IsMountShowing()){
@@ -2322,7 +2335,7 @@ Here is the desired behavior:
 				}
 				else{
 					//other files such as pdf will lack a bitmapCopy
-					fileName=FileAtoZ.CombinePaths(ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),GetDocumentShowing(0).FileName);
+					fileName=StoredFiles.GetPath(ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),GetDocumentShowing(0));
 				}
 			}
 			else{
@@ -4905,8 +4918,11 @@ Here is the desired behavior:
 					return;
 				}
 			}
-			string fileNameFull=Path.Combine(PatFolder,"Thumbnails",document.FileName);
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
+				string fileNameFull=StoredFiles.TryGetThumbnailPath(PatFolder,document);
+				if(fileNameFull==null) {
+					return;
+				}
 				if(File.Exists(fileNameFull)) {
 					try {
 						File.Delete(fileNameFull);
@@ -5914,7 +5930,7 @@ Here is the desired behavior:
 		///folder; for database storage a copy written there. As SetPdfFilePath, for any file type.</summary>
 		private string GetLocalMediaPath(Document document,string localPathImportedCloud) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				return ODFileUtils.CombinePaths(PatFolder,document.FileName);
+				return StoredFiles.GetPath(PatFolder,document);
 			}
 			string pathTemp=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),document.DocNum+(PatientCur!=null ? PatientCur.PatNum.ToString() : "")
 				+Path.GetExtension(document.FileName));
@@ -5923,7 +5939,7 @@ Here is the desired behavior:
 					return localPathImportedCloud;
 				}
 				if(!ODFileUtils.IsFileInUse(pathTemp)) {
-					FileAtoZ.Download(FileAtoZ.CombinePaths(PatFolder,document.FileName),pathTemp,"Downloading Video...");
+					FileAtoZ.Download(StoredFiles.GetPath(PatFolder,document),pathTemp,"Downloading Video...");
 				}
 				return pathTemp;
 			}
@@ -5960,8 +5976,13 @@ Here is the desired behavior:
 
 		private void SetPdfFilePath(string atoZFolder,string atoZFileName,string localPath,string downloadMessage) {
 			string pdfFilePath="";
+			string pathStored=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.TryGetPath(atoZFolder,GetDocumentShowing(0));
+			if(pathStored==null) {
+				_odWebView2FilePath="";//the caller says that there is no file
+				return;
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				pdfFilePath=ODFileUtils.CombinePaths(atoZFolder,atoZFileName);
+				pdfFilePath=pathStored;
 			}
 			else if(CloudStorage.IsCloudStorage) {
 				if(localPath!="") {
@@ -5972,7 +5993,7 @@ Here is the desired behavior:
 					pdfFilePath=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),GetDocumentShowing(0).DocNum+(PatientCur!=null ? PatientCur.PatNum.ToString() : "")+".pdf");
 					//Check to see if the PDF already exists in the temp directory and if it's already in use (likely loaded into the webview already).
 					if(!ODFileUtils.IsFileInUse(pdfFilePath)) {
-						FileAtoZ.Download(FileAtoZ.CombinePaths(atoZFolder,atoZFileName),pdfFilePath,downloadMessage);
+						FileAtoZ.Download(pathStored,pdfFilePath,downloadMessage);
 					}
 				}
 			}

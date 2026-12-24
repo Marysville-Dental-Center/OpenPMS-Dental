@@ -470,7 +470,8 @@ namespace OpenPmsDental{
 			if(StatementCur.DocNum!=0 && checkIsSent.Checked) {
 				Patient patient=Patients.GetPat(StatementCur.PatNum);
 				string filePathPatImg=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-				if(!FileAtoZ.Exists(ImageStore.GetFilePath(Documents.GetByNum(StatementCur.DocNum),filePathPatImg))) { 
+				string pathStatement=StoredFiles.TryGetPath(filePathPatImg,Documents.GetByNum(StatementCur.DocNum));
+				if(pathStatement==null || !FileAtoZ.Exists(pathStatement)) {
 					MsgBox.Show(this,"File not found: " + Documents.GetByNum(StatementCur.DocNum).FileName);
 					return;
 				}
@@ -732,8 +733,12 @@ namespace OpenPmsDental{
 				return false;
 			}
 			Patient patient=Patients.GetPat(StatementCur.PatNum);
+			string oldPath=StoredFiles.TryGetPath(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()),Documents.GetByNum(StatementCur.DocNum));
+			if(oldPath==null) {
+				MessageBox.Show(this,StoredFiles.TextNotUsed);
+				return false;
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				string oldPath=ODFileUtils.CombinePaths(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()),Documents.GetByNum(StatementCur.DocNum).FileName);
 				File.Copy(oldPath,filePathAndName);
 			}
 			else {//Cloud
@@ -997,8 +1002,8 @@ namespace OpenPmsDental{
 			}
 			string filePathPatFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 			Document document=Documents.GetByNum(StatementCur.DocNum);
-			string fileName=ImageStore.GetFilePath(document,filePathPatFolder);
-			if(!FileAtoZ.Exists(fileName)) {
+			string fileName=StoredFiles.TryGetPath(filePathPatFolder,document);
+			if(fileName==null || !FileAtoZ.Exists(fileName)) {
 				MessageBox.Show(Lan.g(this,"File not found:")+" "+document.FileName);
 				return;
 			}

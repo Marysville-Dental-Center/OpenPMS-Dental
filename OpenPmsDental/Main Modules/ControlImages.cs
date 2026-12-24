@@ -641,6 +641,7 @@ namespace OpenPmsDental{
 			ControlImageDisplay controlImageDisplay=CreateControlImageDisplay();
 			_familyCur=Patients.GetFamily(patNum);
 			_patient=_familyCur.GetPatient(patNum);
+			_patFolder="";//not the last patient's when this one's cannot be used, which throws
 			_patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
 			controlImageDisplay.PatientCur=_patient;
 			controlImageDisplay.PatFolder=_patFolder;
@@ -1363,7 +1364,6 @@ namespace OpenPmsDental{
 			//We allow anything which ends with a different extention to be viewed in the windows fax viewer.
 			//Specifically, multi-page faxes can be viewed more easily by one of our customers using the fax viewer.
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				string tempFile=ImageStore.GetFilePath(document,_patFolder);
 				try {
 					string filePath=ImageStore.GetFilePath(document,_patFolder);
 					ODFileUtils.ShellOpen(filePath);
@@ -1373,6 +1373,10 @@ namespace OpenPmsDental{
 				}
 			}
 			else {//Cloud
+				if(StoredFiles.TryGetPath(_patFolder,document)==null) {
+					MessageBox.Show(StoredFiles.TextNotUsed);
+					return;
+				}
 				//Download document into temp directory for displaying.
 				string tempFile=PrefC.GetRandomTempFile(Path.GetExtension(GetDocumentShowing(0).FileName));
 				ProgressWin progressWin=new UI.ProgressWin();
@@ -3809,6 +3813,7 @@ namespace OpenPmsDental{
 			}
 			_familyCur=Patients.GetFamily(patNum);
 			_patient=_familyCur.GetPatient(patNum);
+			_patFolder="";//not the last patient's when this one's cannot be used, which throws
 			_patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());//This is where the pat folder gets created if it does not yet exist.
 			SelectTreeNode1(null);//needs _patCur, etc.
 			if(_patNumLastSecurityLog!=patNum) {

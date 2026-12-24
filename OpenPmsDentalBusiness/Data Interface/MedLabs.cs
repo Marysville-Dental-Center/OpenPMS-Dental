@@ -171,7 +171,7 @@ namespace OpenPmsDentalBusiness{
 		public static string GetMessagePath(string fileName) {
 			Meth.NoCheckMiddleTierRole();
 			string folder=ImageStore.GetPreferredAtoZpath();
-			return ODZip.GetSafeExtractPath(folder,fileName)==null ? null : FileAtoZ.CombinePaths(folder,fileName);
+			return PathInside.GetPath(folder,fileName)==null ? null : FileAtoZ.CombinePaths(folder,fileName);
 		}
 
 		///<summary>Throws when the message cannot be read, also for a name that leaves the image folder.</summary>

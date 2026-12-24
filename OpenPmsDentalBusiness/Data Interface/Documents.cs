@@ -299,7 +299,8 @@ namespace OpenPmsDentalBusiness {
 			DocumentPairs.DeleteForDoc(document.DocNum);//IMG-DISP-2: no link to the 16-bit original or the working image outlives a document
 		}
 
-		///<summary>This is used by FormImageViewer to get a list of paths based on supplied list of DocNums. The reason is that later we will allow sharing of documents, so the paths may not be in the current patient folder.</summary>
+		///<summary>This is used by FormImageViewer to get a list of paths based on supplied list of DocNums. The reason is that later we will allow sharing of documents, so the paths may not be in the current patient folder.
+		///Null in place of a path when the stored name is not used (StoredFiles).</summary>
 		public static List<string> GetPaths(List<long> listDocNums,string atoZPath) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),listDocNums,atoZPath);
@@ -307,7 +308,7 @@ namespace OpenPmsDentalBusiness {
 			if(listDocNums.Count==0) {
 				return new List<string>();
 			}
-			string command="SELECT document.DocNum,document.FileName,patient.ImageFolder "
+			string command="SELECT document.DocNum,document.FileName,patient.ImageFolder,document.PatNum "
 				+"FROM document "
 				+"LEFT JOIN patient ON patient.PatNum=document.PatNum "
 				+"WHERE document.DocNum = '"+listDocNums[0].ToString()+"'";
@@ -323,11 +324,9 @@ namespace OpenPmsDentalBusiness {
 				//thumbnails are not visible from the chart module when A to Z are disabled,
 				//making it impossible to launch the form image viewer (the only place this
 				//function is called from).
-				hashtable.Add(PIn.Long(table.Rows[i][0].ToString()),
-					ODFileUtils.CombinePaths(new string[] {	atoZPath,
-						PIn.String(table.Rows[i][2].ToString()).Substring(0,1).ToUpper(),
-						PIn.String(table.Rows[i][2].ToString()),
-						PIn.String(table.Rows[i][1].ToString()),}));
+				long docNum=PIn.Long(table.Rows[i][0].ToString());
+				string patFolder=StoredFiles.TryGetPatientFolder(atoZPath,PIn.String(table.Rows[i][2].ToString()),PIn.Long(table.Rows[i][3].ToString()));
+				hashtable.Add(docNum,patFolder==null ? null : StoredFiles.TryGetPath(patFolder,PIn.String(table.Rows[i][1].ToString()),"DocNum "+docNum.ToString()));
 			}
 			List<string> listStrings=new List<string>();
 			for(int i=0;i<listDocNums.Count;i++) {
@@ -442,7 +441,10 @@ namespace OpenPmsDentalBusiness {
 			if(fileName.Length<1) {
 				return NoAvailablePhoto();
 			}
-			string fullName=ODFileUtils.CombinePaths(patFolder,fileName);
+			string fullName=StoredFiles.TryGetPath(patFolder,document);
+			if(fullName==null) {
+				return NoAvailablePhoto();
+			}
 			//If the document no longer exists, then there is no corresponding thumbnail image.
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !File.Exists(fullName)) {
 				return NoAvailablePhoto();
@@ -468,7 +470,7 @@ namespace OpenPmsDentalBusiness {
 					return NoAvailablePhoto();
 				}
 			}
-			string fileNameThumb=ODFileUtils.CombinePaths(patFolder,"Thumbnails",fileName);
+			string fileNameThumb=StoredFiles.TryGetThumbnailPath(patFolder,document);
 			//Use the existing thumbnail if it already exists and it was created after the last document modification.
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(fileNameThumb)) {
 				try {
@@ -977,7 +979,7 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				Patient patient=Patients.GetPat(listDocuments[i].PatNum);
-				string filePathAndName=ImageStore.GetFilePath(Documents.GetByNum(listDocuments[i].DocNum),atoZpath);
+				string filePathAndName=StoredFiles.TryGetPath(atoZpath,Documents.GetByNum(listDocuments[i].DocNum));
 				if(!File.Exists(filePathAndName)){
 					continue;
 				}
@@ -1013,7 +1015,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			string documentPath;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				documentPath=ImageStore.GetFilePath(document,ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()));
+				documentPath=StoredFiles.TryGetPath(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()),document);
+				if(documentPath==null) {
+					return StoredFiles.TextNotUsed;
+				}
 			}
 			else if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				//Some programs require a file on disk and cannot open in memory files. Save to temp file from DB.
@@ -1022,8 +1027,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {//Cloud storage
 				//Download file to temp directory
-				byte[] byteArray=CloudStorage.Download(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath())
-					,document.FileName);
+				string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
+				if(StoredFiles.TryGetPath(patFolder,document)==null) {
+					return StoredFiles.TextNotUsed;
+				}
+				byte[] byteArray=CloudStorage.Download(patFolder,document.FileName);
 				documentPath=PrefC.GetRandomTempFile(ImageStore.GetExtension(document));
 				File.WriteAllBytes(documentPath,byteArray);
 			}
@@ -1050,10 +1058,11 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				return File.Exists(ImageStore.GetFilePath(document,ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath())));
+				return File.Exists(StoredFiles.TryGetPath(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()),document));//false for null
 			}
 			else if(CloudStorage.IsCloudStorage) {
-				return CloudStorage.FileExists(ODFileUtils.CombinePaths(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()),document.FileName,'/'));
+				string path=StoredFiles.TryGetPath(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()),document);
+				return path!=null && CloudStorage.FileExists(path.Replace(Path.DirectorySeparatorChar,'/'));
 			}
 			return !string.IsNullOrEmpty(document.RawBase64);
 		}
@@ -1086,7 +1095,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			string documentPath;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				documentPath=ImageStore.GetFilePath(document,ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()));
+				documentPath=StoredFiles.TryGetPath(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()),document);
+				if(documentPath==null) {
+					return "";
+				}
 			}
 			else if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				//Some programs require a file on disk and cannot open in memory files. Save to temp file from DB.
@@ -1095,8 +1107,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {//Cloud storage
 				//Download file to temp directory
-				byte[] byteArray=CloudStorage.Download(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath())
-					,document.FileName);
+				string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
+				if(StoredFiles.TryGetPath(patFolder,document)==null) {
+					return "";
+				}
+				byte[] byteArray=CloudStorage.Download(patFolder,document.FileName);
 				documentPath=PrefC.GetRandomTempFile(ImageStore.GetExtension(document));
 				File.WriteAllBytes(documentPath,byteArray);
 			}

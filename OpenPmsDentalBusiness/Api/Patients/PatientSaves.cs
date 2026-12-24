@@ -66,7 +66,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		public static string EnsureImageFolder(long patNum) {
 			string imageFolder=PatientCalls.Post<PatientImageFolder>(ApiOperations.EnsurePatientImageFolder,null,"PatNum",patNum).ImageFolder;
 			//It becomes a part of a path: one folder's name and nothing else.
-			if(imageFolder.Trim(' ','.')=="" || imageFolder.IndexOfAny(System.IO.Path.GetInvalidFileNameChars())>=0) {
+			if(!CodeBase.PathInside.IsFileName(imageFolder) || imageFolder.IndexOfAny(System.IO.Path.GetInvalidFileNameChars())>=0) {
 				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.EnsurePatientImageFolder.OperationId,nameof(Patient.ImageFolder));
 			}
 			return imageFolder;

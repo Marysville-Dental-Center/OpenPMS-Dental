@@ -1262,9 +1262,13 @@ namespace OpenPmsDental{
 				return;
 			}
 			string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+			string pathAndFileName=StoredFiles.TryGetPath(patFolder,claimAttach);
+			if(pathAndFileName==null) {
+				MsgBox.Show(this,"Could not open the attachment.");
+				return;
+			}
 			if(CloudStorage.IsCloudStorage) {
-				string pathAndFileName=ODFileUtils.CombinePaths(patFolder,claimAttach.ActualFileName,'/');
-				if(!CloudStorage.FileExists(pathAndFileName)) {
+				if(!CloudStorage.FileExists(pathAndFileName.Replace(Path.DirectorySeparatorChar,'/'))) {
 					//Couldn't find file, display message and return
 					MsgBox.Show(this,"File no longer exists.");
 					return;
@@ -1286,7 +1290,6 @@ namespace OpenPmsDental{
 				ODFileUtils.ShellOpen(tempFile);
 			}
 			else {//Local storage
-				string pathAndFileName=ODFileUtils.CombinePaths(patFolder,claimAttach.ActualFileName);
 				try {
 					ODFileUtils.ShellOpen(pathAndFileName);
 				}

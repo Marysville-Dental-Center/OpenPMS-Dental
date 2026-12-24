@@ -48,7 +48,12 @@ namespace OpenPmsDental {
 					return;
 				}
 				string patFolder=ImageStore.GetPatientFolder(pat,ImageStore.GetPreferredAtoZpath());
-				FileAtoZ.OpenFile(ImageStore.GetFilePath(sheetDoc,patFolder));
+				string path=StoredFiles.TryGetPath(patFolder,sheetDoc);
+				if(path==null) {
+					MessageBox.Show(StoredFiles.TextNotUsed);
+					return;
+				}
+				FileAtoZ.OpenFile(path);
 			}
 			else {
 				FormSheetFillEdit.ShowForm(sheet,onFormClosing);

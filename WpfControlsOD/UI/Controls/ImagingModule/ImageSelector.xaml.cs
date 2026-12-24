@@ -1336,7 +1336,7 @@ Only used once in Imaging module.
 			string[] stringArray=new string[0];
 			if(_nodeObjTagSelected.NodeType==EnumImageNodeType.Document){
 				Document document=Documents.GetByNum(_nodeObjTagSelected.DocNum);
-				string filePath=ODFileUtils.CombinePaths(patFolder,document.FileName);
+				string filePath=StoredFiles.TryGetPath(patFolder,document);
 				if(!File.Exists(filePath)) {
 					return;
 				}

@@ -493,7 +493,7 @@ namespace OpenPmsDentalBusiness {
 			if(shortFileName.Length<1) {
 				throw new ODException("No image file associated with document.");
 			}
-			string fileNameFull=ODFileUtils.CombinePaths(patientFolder,shortFileName);
+			string fileNameFull=StoredFiles.GetPath(patientFolder,document);
 			//If the document no longer exists, then there is no corresponding thumbnail image.
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !File.Exists(fileNameFull)) {
 				throw new ODException("No image file found for document.");

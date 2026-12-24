@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 		private void PaintPreviewPicture() {
 			try {
 				Document doc=GetSelectedDocument();
-				string imagePath=FileAtoZ.CombinePaths(_patFolder,doc.FileName);
+				string imagePath=StoredFiles.GetPath(_patFolder,doc);
 				if(!FileAtoZ.Exists(imagePath)) {
 					throw new Exception("File not found");
 				}

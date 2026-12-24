@@ -873,7 +873,7 @@ namespace OpenPmsDental {
 				}
 				if(!ImageHelper.IsPicture(document.FileName)) {//Not a picture file, try to launch the process
 					try {
-						FileAtoZ.StartProcess(ODFileUtils.CombinePaths(_patFolder,document.FileName));
+						FileAtoZ.StartProcess(StoredFiles.GetPath(_patFolder,document));
 					}
 					catch(Exception ex) {
 						MessageBox.Show(ex.Message);
@@ -7265,6 +7265,7 @@ namespace OpenPmsDental {
 				SecurityLogs.MakeLogEntry(EnumPermType.ChartModule,patNum,"");
 			}
 			//_listSubstitutionLinks not filled here.
+			_patFolder="";//not the last patient's when this one's cannot be used
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
 				ODException.SwallowAnyException(() => {
 					_patFolder=ImageStore.GetPatientFolder(Pd.Patient,ImageStore.GetPreferredAtoZpath());

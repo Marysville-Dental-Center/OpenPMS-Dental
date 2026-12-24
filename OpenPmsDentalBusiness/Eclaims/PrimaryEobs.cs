@@ -229,7 +229,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				arrayBytes=Convert.FromBase64String(rawBase64);
 			}
 			else if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				string path=CodeBase.ODFileUtils.CombinePaths(ImageStore.GetEobFolder(),eobAttach.FileName);
+				string? path=StoredFiles.TryGetPath(ImageStore.GetEobFolder(),eobAttach);
+				if(path==null) {
+					refusal="its stored name is not the name of a file";
+					return null;
+				}
 				FileInfo fileInfo=new FileInfo(path);
 				if(!fileInfo.Exists) {
 					refusal="the file is not in the EOBs folder";
@@ -242,6 +246,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				arrayBytes=File.ReadAllBytes(path);
 			}
 			else {
+				if(StoredFiles.TryGetPath(ImageStore.GetEobFolder(),eobAttach)==null) {
+					refusal="its stored name is not the name of a file";
+					return null;
+				}
 				arrayBytes=CloudStorage.Download(ImageStore.GetEobFolder(),eobAttach.FileName);
 			}
 			if(arrayBytes==null || arrayBytes.Length==0) {

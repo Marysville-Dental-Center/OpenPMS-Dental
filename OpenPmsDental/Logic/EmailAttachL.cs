@@ -123,7 +123,12 @@ namespace OpenPmsDental {
 					}
 					else {//grab the file directly from A to Z folder, no manipulations needed
 						string patFolder = ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-						document.FileName=ODFileUtils.CombinePaths(patFolder,document.FileName);
+						string pathPdf=StoredFiles.TryGetPath(patFolder,document);
+						if(pathPdf==null) {
+							MessageBox.Show(StoredFiles.TextNotUsed);
+							return null;
+						}
+						document.FileName=pathPdf;
 						if(!CloudStorage.IsCloudStorage) {//PDF's in Cloud Storage won't need the byteArray
 							try {
 								byteArray=File.ReadAllBytes(document.FileName);

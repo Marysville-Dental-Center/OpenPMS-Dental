@@ -1,0 +1,331 @@
+// IMG-NAMES (docs/port-notes/IMG-NAMES.md): the name an image's row holds is checked before the file is used, for documents, EOBs, amendments, thumbnails
+// and the patient's folder: opening, exporting, copying, moving and deleting. A scratch database and scratch A to Z folders. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using CodeBase;
+using DataConnectionBase;
+using ForkMigrationTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+
+namespace ImagingTests {
+	[TestClass]
+	public class StoredFileNameDbTests {
+		private const string OTHER="other.png";
+		private string _root="";
+		private string _atoZ="";
+		private Patient _patient=new Patient();
+
+		[TestInitialize]
+		public void TestInitialize() {
+			ImagingDb.Begin();
+			_root=Path.Combine(Path.GetTempPath(),"aimg_names_"+Guid.NewGuid().ToString("N"));
+			_atoZ=Path.Combine(_root,"A to Z");
+			Directory.CreateDirectory(_atoZ);
+			ImagingDb.SetStorage(DataStorageType.LocalAtoZ,_atoZ);
+			_patient=ImagingDb.CreatePatient("names");
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			Security.CurUser=new Userod();
+			if(ImagingDb.SkipReason==null) {
+				ImagingDb.SetStorage(DataStorageType.InDatabase);
+				Directory.Delete(_root,true);
+			}
+		}
+
+		#region Records
+		private static byte[] Png() {
+			using Bitmap bitmap=new Bitmap(40,30);
+			using MemoryStream memoryStream=new MemoryStream();
+			bitmap.Save(memoryStream,ImageFormat.Png);
+			return memoryStream.ToArray();
+		}
+
+		private string Folder() {
+			return ImageStore.GetPatientFolder(_patient,_atoZ);
+		}
+
+		private Document InsertDocument(string fileName) {
+			Document document=new Document { PatNum=_patient.PatNum,FileName=fileName,DocCategory=ImagingDb.GetImageCategory(),DateCreated=DateTime.Today,Description="",Note="",
+				Signature="",ToothNumbers="",RawBase64="",ImgType=ImageType.Photo };
+			Documents.Insert(document);
+			return Documents.GetByNum(document.DocNum);
+		}
+
+		private static bool IsDocumentThere(Document document) {
+			return Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true)!=null;
+		}
+
+		///<summary>A file beside folder, and names of it that are not the name of a file in folder; and one of a file in a folder below it.</summary>
+		private static List<string> GetNamesNotUsed(string folder,out List<string> listFiles) {
+			string folderAbove=Path.GetDirectoryName(folder)!;
+			string pathOther=Path.Combine(folderAbove,OTHER);
+			File.WriteAllBytes(pathOther,Png());
+			Directory.CreateDirectory(Path.Combine(folder,"sub"));
+			string pathSub=Path.Combine(folder,"sub",OTHER);
+			File.WriteAllBytes(pathSub,Png());
+			listFiles=new List<string> { pathOther,pathSub };
+			return new List<string> { "..\\"+OTHER,"../"+OTHER,"sub\\..\\..\\"+OTHER,"sub\\"+OTHER,"sub/"+OTHER };
+		}
+
+		private static void AssertUnchanged(List<string> listFiles,string message) {
+			foreach(string path in listFiles) {
+				Assert.IsTrue(File.Exists(path),message);
+				CollectionAssert.AreEqual(Png(),File.ReadAllBytes(path),message);
+			}
+		}
+
+		private static T Throws<T>(Action action,string fileName) where T:Exception {
+			T exception=Assert.Throws<T>(action,fileName);
+			Assert.IsFalse(exception.Message.Contains(OTHER),"The message says what is wrong, not the name: "+exception.Message);
+			return exception;
+		}
+		#endregion Records
+
+		#region Names that work
+		///<summary>What the program, Open Dental and the files people put into the folder have made: all of them are opened, exported and deleted as before.</summary>
+		[TestMethod]
+		public void NamesOfFilesInTheFolder_OpenExportAndDelete() {
+			string folder=Folder();
+			List<string> listNames=new List<string> { "AimgSynthetic1234.png","x x1.png","M\u00FCller\u00D8\u5C71 12.png","Scan (2).png","a..b.png","..a.png",".a.png","_12_a.png","-a, b & c's #1 [x]=~!.png",
+				"3_Header_20260302_2.png","20260302_101112_55.png",new string('n',200)+".png","NULL1.png","CONNOR7.png","COM10.png","LPTest.png","TV_a_b_c1D2.png","a_t.png" };
+			foreach(string fileName in listNames) {
+				string path=Path.Combine(folder,fileName);
+				File.WriteAllBytes(path,Png());
+				Document document=InsertDocument(fileName);
+				Assert.AreEqual(path,ImageStore.GetFilePath(document,folder),fileName);
+				CollectionAssert.AreEqual(Png(),ImageStore.GetBytes(document,folder),fileName);
+				using(Bitmap? bitmap=ImageStore.OpenImage(document,folder)) {
+					Assert.IsNotNull(bitmap,fileName);
+				}
+				Assert.IsTrue(Documents.DocExists(document.DocNum),fileName);
+				Assert.AreEqual(path,Documents.GetPath(document.DocNum),fileName);
+				Documents.GetThumbnail(document,folder).Dispose();
+				Assert.IsTrue(File.Exists(Path.Combine(folder,"Thumbnails",fileName)),fileName);
+				string pathExport=Path.Combine(_root,"export.png");
+				ImageStore.Export(pathExport,document,_patient);
+				CollectionAssert.AreEqual(Png(),File.ReadAllBytes(pathExport),fileName);
+				ImageStore.DeleteDocuments(new List<Document> { document },folder);
+				Assert.IsFalse(File.Exists(path),fileName);
+				Assert.IsFalse(File.Exists(Path.Combine(folder,"Thumbnails",fileName)),fileName);
+				Assert.IsFalse(IsDocumentThere(document),fileName);
+			}
+		}
+
+		///<summary>The A to Z folder is spelled in many ways: with a separator at its end, as a share, with '/'.</summary>
+		[TestMethod]
+		public void TheFolderKeepsItsSpelling() {
+			Document document=new Document { DocNum=1,FileName="a (1).png" };
+			foreach(string folder in new[] { @"C:\Images\A\Aimg1",@"C:\Images\A\Aimg1\",@"\\server.example.com\Images\A\Aimg1",@"\\server.example.com\Images\A\Aimg1\","C:/Images/A/Aimg1/" }) {
+				Assert.AreEqual(ODFileUtils.CombinePaths(folder,document.FileName),ImageStore.GetFilePath(document,folder),folder);
+			}
+			Assert.AreEqual("a (1).png",ImageStore.GetFilePath(document,""),"Images in the database have no folder.");
+		}
+
+		[TestMethod]
+		public void AFolderWithASeparatorAtItsEnd_IsReadAndDeleted() {
+			ImagingDb.SetStorage(DataStorageType.LocalAtoZ,_atoZ+"\\");
+			string folder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath())+"\\";
+			File.WriteAllBytes(folder+"a.png",Png());
+			Document document=InsertDocument("a.png");
+			CollectionAssert.AreEqual(Png(),ImageStore.GetBytes(document,folder));
+			ImageStore.DeleteDocuments(new List<Document> { document },folder);
+			Assert.IsFalse(File.Exists(folder+"a.png"));
+		}
+		#endregion Names that work
+
+		#region Documents
+		[TestMethod]
+		public void Delete_AnotherName_RemovesTheRecordAlone() {
+			string folder=Folder();
+			foreach(string fileName in GetNamesNotUsed(folder,out List<string> listFiles).Append(Path.Combine(Path.GetDirectoryName(folder)!,OTHER)).Append("NUL").Append("..").Append("a.png:b")) {
+				Document document=InsertDocument(fileName);
+				ImageStore.DeleteThumbnailImage(document,folder);
+				ImageStore.DeleteDocuments(new List<Document> { document },folder);
+				Assert.IsFalse(IsDocumentThere(document),fileName);
+				AssertUnchanged(listFiles,fileName);
+			}
+		}
+
+		[TestMethod]
+		public void Read_AnotherName_IsNotOpened() {
+			string folder=Folder();
+			foreach(string fileName in GetNamesNotUsed(folder,out List<string> listFiles)) {
+				Document document=InsertDocument(fileName);
+				Assert.IsNull(ImageStore.OpenImage(document,folder),fileName);
+				Assert.AreEqual(0,ImageStore.GetBytes(document,folder).Length,fileName);
+				Assert.AreEqual(0,ImageStore.GetDocumentFileBytes(document,folder).Length,fileName);
+				Assert.IsTrue(ImageStore.GetImageSize(document,folder).IsEmpty,fileName);
+				Assert.IsFalse(Documents.DocExists(document.DocNum),fileName);
+				Assert.AreEqual("",Documents.GetPath(document.DocNum),fileName);
+				Assert.IsNull(Documents.GetPaths(new List<long> { document.DocNum },_atoZ).Single(),fileName);
+				StringAssert.Contains(Documents.OpenDoc(document.DocNum),"cannot be opened",fileName);
+				Throws<ODException>(() => ImageStore.GetFilePath(document,folder),fileName);
+				Throws<ODException>(() => ImageHelper.GetImageCropped(document,folder),fileName);
+				Documents.GetThumbnail(document,folder).Dispose();
+				Assert.IsNull(VideoMedia.GetThumbnailPath(document,folder),fileName);
+				AssertUnchanged(listFiles,fileName);
+				document.FileName=Path.ChangeExtension(fileName,".dcm");
+				DicomImageReadResult dicomImageReadResult=ImageStore.OpenBitmapDicomResult(document,folder);
+				Assert.AreEqual(DicomImageReadStatus.FileError,dicomImageReadResult.Status,fileName);
+			}
+			Assert.AreEqual(0,Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Count(x => Path.GetFileName(x)!=OTHER),"Nothing is written.");
+		}
+
+		[TestMethod]
+		public void Export_AnotherName_WritesNothing() {
+			string folder=Folder();
+			string pathExport=Path.Combine(_root,"export.png");
+			foreach(string fileName in GetNamesNotUsed(folder,out _)) {
+				Document document=InsertDocument(fileName);
+				Throws<ODException>(() => ImageStore.Export(pathExport,document,_patient),fileName);
+				Assert.IsFalse(File.Exists(pathExport),fileName);
+			}
+		}
+
+		[TestMethod]
+		public void Save_AnotherName_WritesNothing() {
+			string folder=Folder();
+			string pathSource=Path.Combine(_root,"source.png");
+			File.WriteAllBytes(pathSource,new byte[] { 1,2,3 });
+			using Bitmap bitmap=new Bitmap(5,5);
+			foreach(string fileName in GetNamesNotUsed(folder,out List<string> listFiles).Append("..\\new.png")) {
+				Document document=InsertDocument(fileName);
+				Throws<ODException>(() => ImageStore.SaveDocument(document,new byte[] { 1,2,3 },folder),fileName);
+				Throws<ODException>(() => ImageStore.SaveDocument(document,pathSource,folder),fileName);
+				Throws<ODException>(() => ImageStore.SaveDocument(document,bitmap,ImageFormat.Png,folder),fileName);
+				Throws<ODException>(() => ImageStore.SaveChartLetterFile(document,new byte[] { 1,2,3 },folder),fileName);
+				AssertUnchanged(listFiles,fileName);
+			}
+			Assert.IsFalse(File.Exists(Path.Combine(Path.GetDirectoryName(folder)!,"new.png")));
+		}
+
+		[TestMethod]
+		public void MoveAndCopy_AnotherName_ChangeNothing() {
+			string folder=Folder();
+			Patient patientTo=ImagingDb.CreatePatient("namesto");
+			foreach(string fileName in GetNamesNotUsed(folder,out List<string> listFiles)) {
+				Document document=InsertDocument(fileName);
+				ImageTransfer.MoveResult moveResult=ImageTransfer.Move(new List<Document> { document },null,_patient,patientTo);
+				StringAssert.Contains(moveResult.Error,"nothing was moved",fileName);
+				Assert.IsFalse(moveResult.Error.Contains(OTHER),moveResult.Error);
+				Assert.AreEqual(_patient.PatNum,Documents.GetByNum(document.DocNum).PatNum,fileName);
+				Assert.Throws<Exception>(() => ImageTransfer.CopyDocument(document,_patient,patientTo,ImagingDb.GetImageCategory(),null,doCopyDrawings:false),fileName);
+				Assert.AreEqual(0,Documents.GetAllWithPat(patientTo.PatNum).Length,fileName);
+				Assert.AreEqual(0,Directory.GetFiles(ImageStore.GetPatientFolder(patientTo,_atoZ)).Length,fileName);
+				AssertUnchanged(listFiles,fileName);
+			}
+		}
+
+		///<summary>With cloud storage nothing is asked of the storage for such a name: here there is none, and a call would fail.</summary>
+		[TestMethod]
+		public void CloudStorage_AnotherName_IsNotAskedFor() {
+			foreach(string fileName in new[] { "..\\"+OTHER,"../"+OTHER,"sub/"+OTHER,"" }) {
+				ImagingDb.SetStorage(DataStorageType.SftpAtoZ);
+				Document document=InsertDocument(fileName);
+				string folder="/Images/A/Aimg1";
+				Assert.IsNull(ImageStore.OpenImage(document,folder),fileName);
+				Assert.AreEqual(0,ImageStore.GetDocumentFileBytes(document,folder).Length,fileName);
+				ImageStore.DeleteThumbnailImage(document,folder);
+				ImageStore.DeleteDocuments(new List<Document> { document },folder);
+				Assert.IsFalse(IsDocumentThere(document),fileName);
+				if(fileName!="") {
+					Throws<ODException>(() => ImageStore.SaveDocument(document,new byte[] { 1 },folder),fileName);
+				}
+			}
+			Assert.AreEqual("/Images/A/Aimg1\\a.png",ImageStore.GetFilePath(new Document { FileName="a.png" },"/Images/A/Aimg1"),"As before: the storage call turns the separator.");
+		}
+		#endregion Documents
+
+		#region EOBs and amendments
+		[TestMethod]
+		public void Eob_AnotherName_IsNotUsed() {
+			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=1,CarrierName="",BankBranch="",CheckNum="",Note="" };
+			ClaimPayments.Insert(claimPayment);
+			string folder=ImageStore.GetEobFolder();
+			string pathExport=Path.Combine(_root,"export.png");
+			foreach(string fileName in GetNamesNotUsed(folder,out List<string> listFiles)) {
+				EobAttach eobAttach=new EobAttach { ClaimPaymentNum=claimPayment.ClaimPaymentNum,DateTCreated=DateTime.Today,FileName=fileName,RawBase64="" };
+				EobAttaches.Insert(eobAttach);
+				eobAttach=EobAttaches.GetOne(eobAttach.EobAttachNum);
+				Assert.AreEqual(fileName,eobAttach.FileName);
+				Throws<ApplicationException>(() => ImageStore.OpenImagesEob(eobAttach),fileName);
+				Throws<ApplicationException>(() => ImageStore.ExportEobAttach(pathExport,eobAttach),fileName);
+				Assert.AreEqual("",EobAttaches.GetPath(eobAttach.EobAttachNum),fileName);
+				using Bitmap bitmap=new Bitmap(5,5);
+				Throws<ApplicationException>(() => ImageStore.SaveEobAttach(eobAttach,Path.Combine(folder,"sub",OTHER),folder),fileName);
+				Assert.IsNull(OpenPmsDentalBusiness.Eclaims.PrimaryEobs.ReadScanBytes(eobAttach,out string refusal),fileName);
+				Assert.AreNotEqual("",refusal);
+				ImageStore.DeleteEobAttach(eobAttach);
+				Assert.IsNull(EobAttaches.GetOne(eobAttach.EobAttachNum),fileName);
+				Assert.IsFalse(File.Exists(pathExport),fileName);
+				AssertUnchanged(listFiles,fileName);
+			}
+		}
+
+		[TestMethod]
+		public void Amendment_AnotherName_IsNotUsed() {
+			string folder=ImageStore.GetAmdFolder();
+			string pathExport=Path.Combine(_root,"export.png");
+			foreach(string fileName in GetNamesNotUsed(folder,out List<string> listFiles)) {
+				EhrAmendment ehrAmendment=new EhrAmendment { PatNum=_patient.PatNum,Description="",SourceName="",FileName=fileName,RawBase64="",DateTRequest=DateTime.Today };
+				EhrAmendments.Insert(ehrAmendment);
+				Throws<ApplicationException>(() => ImageStore.OpenImagesAmd(ehrAmendment),fileName);
+				Throws<ApplicationException>(() => ImageStore.ExportAmdAttach(pathExport,ehrAmendment),fileName);
+				Throws<ApplicationException>(() => ImageStore.SaveAmdAttach(ehrAmendment,Path.Combine(folder,"sub",OTHER),folder),fileName);
+				ImageStore.CleanAmdAttach(fileName);
+				ImageStore.DeleteAmdAttach(ehrAmendment);
+				Assert.AreEqual("",EhrAmendments.GetOne(ehrAmendment.EhrAmendmentNum).FileName,fileName);
+				Assert.IsFalse(File.Exists(pathExport),fileName);
+				AssertUnchanged(listFiles,fileName);
+			}
+		}
+		#endregion EOBs and amendments
+
+		///<summary>tools/check_stored_file_names.sql counts what PathInside.IsFileName refuses, one name at a time, and changes nothing.</summary>
+		[TestMethod]
+		public void TheCheckOfADatabase_CountsWhatTheProgramDoesNotUse() {
+			string command=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("tools","check_stored_file_names.sql")));
+			Document document=InsertDocument("a.png");
+			long GetNotUsed(string place) {
+				return PIn.Long(DataCore.GetTable(command).Select("Place='"+place+"'").Single()["NotUsed"].ToString());
+			}
+			long countBefore=GetNotUsed("document.FileName");
+			foreach(string name in PathInsideTests.ArrayNames.Concat(PathInsideTests.ArrayNotNames).Where(x => x.Trim()!="")) {
+				DataCore.NonQ("UPDATE document SET FileName='"+POut.String(name)+"' WHERE DocNum="+POut.Long(document.DocNum));
+				Assert.AreEqual(name,Documents.GetByNum(document.DocNum).FileName);
+				Assert.AreEqual(PathInside.IsFileName(name) ? countBefore : countBefore+1,GetNotUsed("document.FileName"),name);
+			}
+			Assert.AreEqual(0,GetNotUsed("patient.ImageFolder"));
+		}
+
+		#region The patient's folder
+		[TestMethod]
+		public void PatientFolder_AnotherName_IsNotMadeOrUsed() {
+			foreach(string name in new[] { "..\\..\\Elsewhere","..","A/../../../Elsewhere","\\Elsewhere","A\\B","C:Elsewhere","NUL" }) {
+				Patient patientOld=_patient.Copy();
+				_patient.ImageFolder=name;
+				Patients.Update(_patient,patientOld);
+				ApplicationException applicationException=Assert.Throws<ApplicationException>(() => Folder(),name);
+				Assert.IsFalse(applicationException.Message.Contains("Elsewhere"),applicationException.Message);
+				Assert.AreEqual(0,Directory.GetDirectories(_atoZ).Length,name);
+				Assert.AreEqual(1,Directory.GetDirectories(_root).Length,name);
+				Assert.IsNull(Documents.GetPaths(new List<long> { InsertDocument("a.png").DocNum },_atoZ).Single(),name);
+			}
+			foreach(string name in new[] { "AimgSynthetic1","M\u00FCller12","\u5C71 2","a.b (3)" }) {
+				_patient.ImageFolder=name;
+				Assert.AreEqual(Path.Combine(_atoZ,name.Substring(0,1).ToUpper(),name),Folder());
+				Assert.IsTrue(Directory.Exists(Folder()));
+			}
+		}
+		#endregion The patient's folder
+	}
+}

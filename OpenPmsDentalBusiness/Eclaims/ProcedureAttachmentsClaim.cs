@@ -175,8 +175,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						ApiLog.Write("CH-AUTO-3: image "+document.DocNum+" was not carried: not an image file.");
 						return null;
 					}
-					byte[]? arrayBytesFile=CloudStorage.IsCloudStorage ? CloudStorage.Download(patFolder,document.FileName)
-						: File.ReadAllBytes(ODFileUtils.CombinePaths(patFolder,document.FileName));
+					string path=StoredFiles.GetPath(patFolder,document);
+					byte[]? arrayBytesFile=CloudStorage.IsCloudStorage ? CloudStorage.Download(patFolder,document.FileName) : File.ReadAllBytes(path);
 					arrayBytes=arrayBytesFile==null || arrayBytesFile.Length==0 ? null : ClaimAttachImage.BuildFileBytes(document,arrayBytesFile);
 					extension=ClaimAttachImage.GetAttachExtension(document);
 				}

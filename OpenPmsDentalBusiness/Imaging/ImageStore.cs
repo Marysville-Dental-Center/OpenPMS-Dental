@@ -23,7 +23,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Throw exceptions. Returns patient's AtoZ folder if local AtoZ used, blank if database is used, 
 		///or Cloud AtoZ path if CloudStorage.IsCloudStorage. Will validate that folder exists. Will create folder if needed. 
-		///It will set the pat.ImageFolder if pat.ImageFolder is blank.</summary>
+		///It will set the pat.ImageFolder if pat.ImageFolder is blank. Throws too when the name in pat.ImageFolder is not the name of a folder.</summary>
 		public static string GetPatientFolder(Patient pat,string AtoZpath) {
 			string retVal="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
@@ -37,17 +37,13 @@ namespace OpenPmsDentalBusiness {
 				pat.ImageFolder=GetNewImageFolderName(pat);
 			}
 			if(CloudStorage.IsCloudStorage) {
-				retVal=ODFileUtils.CombinePaths(AtoZpath,
-					pat.ImageFolder.Substring(0,1).ToUpper(),
-					pat.ImageFolder,'/');//use '/' char instead of Path.DirectorySeparatorChar
+				retVal=StoredFiles.GetPatientFolder(AtoZpath,pat).Replace(Path.DirectorySeparatorChar,'/');
 			}
 			else if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				object[] objectArray={pat,AtoZpath};
 				Plugins.HookAddCode(null,"ImageStore.GetPatientFolder_LocalAtoZ",objectArray);
 				AtoZpath=(string)objectArray[1];
-				retVal=ODFileUtils.CombinePaths(AtoZpath,
-					pat.ImageFolder.Substring(0,1).ToUpper(),
-					pat.ImageFolder);//use Path.DirectorySeparatorChar
+				retVal=StoredFiles.GetPatientFolder(AtoZpath,pat);
 				try {
 					if(string.IsNullOrEmpty(AtoZpath)) {
 						//If AtoZpath parameter was null or empty string and DataStorageType is LocalAtoZ, don't create a directory since retVal would then be
@@ -239,12 +235,14 @@ namespace OpenPmsDentalBusiness {
 			//This bug did not apply to CloudStorage, which always used the file and will continue to use the file.
 			byte[] textbytes;
 			byte[] filebytes=new byte[1];
+			string pathTemp=null;
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase){
 				patFolder=ODFileUtils.CombinePaths(Path.GetTempPath(),ProgramNames.TempFolderName);
 				byte[] rawData=Convert.FromBase64String(doc.RawBase64);
-				using(FileStream file=new FileStream(ODFileUtils.CombinePaths(patFolder,doc.FileName),FileMode.Create,FileAccess.Write)) {
+				pathTemp=StoredFiles.TryGetPath(patFolder,doc);
+				if(pathTemp!=null) {
+					using FileStream file=new FileStream(pathTemp,FileMode.Create,FileAccess.Write);
 					file.Write(rawData,0,rawData.Length);
-					file.Close();
 				}
 			}
 			else if(CloudStorage.IsCloudStorage) {
@@ -259,9 +257,9 @@ namespace OpenPmsDentalBusiness {
 			else {
 				textbytes = Encoding.UTF8.GetBytes(doc.Note);
 			}
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+			if(pathTemp!=null) {
 				try {
-					File.Delete(ODFileUtils.CombinePaths(patFolder,doc.FileName));//Delete temp file
+					File.Delete(pathTemp);//Delete temp file
 				}
 				catch { }//Should never happen since the file was just created and the permissions were there moments ago when the file was created.
 			}
@@ -287,8 +285,12 @@ namespace OpenPmsDentalBusiness {
 			if(doc==null || doc.FileName==null || !ImageHelper.IsDicomPath(doc.FileName)){
 				return new DicomImageReadResult(DicomImageReadStatus.NotDicom,"The document is not a .dcm file.",null,null);
 			}
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? null : StoredFiles.TryGetPath(patFolder,doc);
+			if(path==null && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
+				return new DicomImageReadResult(DicomImageReadStatus.FileError,StoredFiles.TextNotUsed,null,null);
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				return DicomHelper.ReadFileResult(ODFileUtils.CombinePaths(patFolder,doc.FileName));
+				return DicomHelper.ReadFileResult(path);
 			}
 			if(CloudStorage.IsCloudStorage) {
 				if(localPath!="") {
@@ -342,8 +344,8 @@ namespace OpenPmsDentalBusiness {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,patFolder,doc?.FileName);
 			//todo: use a stream so that the returned bitmap does not have a file lock.
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				string srcFileName = ODFileUtils.CombinePaths(patFolder,doc.FileName);
-				if(HasImageExtension(srcFileName)) {
+				string srcFileName=StoredFiles.TryGetPath(patFolder,doc);
+				if(srcFileName!=null && HasImageExtension(srcFileName)) {
 					//if(File.Exists(srcFileName) && HasImageExtension(srcFileName)) {
 					try {
 						return new Bitmap(srcFileName);
@@ -357,7 +359,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else if(CloudStorage.IsCloudStorage) {
-				if(HasImageExtension(doc.FileName)) {
+				if(HasImageExtension(doc.FileName) && StoredFiles.TryGetPath(patFolder,doc)!=null) {
 					Bitmap bmp=null;
 					if(localPath!="") {
 						bmp=new Bitmap(localPath);
@@ -393,7 +395,7 @@ namespace OpenPmsDentalBusiness {
 			Bitmap[] values = new Bitmap[1];
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string eobFolder=GetEobFolder();
-				string srcFileName = ODFileUtils.CombinePaths(eobFolder,eob.FileName);
+				string srcFileName=StoredFiles.GetPath(eobFolder,eob);
 				if(HasImageExtension(srcFileName)) {
 					if(File.Exists(srcFileName)) {
 						try {
@@ -413,6 +415,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else if(CloudStorage.IsCloudStorage) {
 				if(HasImageExtension(eob.FileName)) {
+					StoredFiles.GetPath(GetEobFolder(),eob);//throws for a name that is not used
 					Bitmap bmp=null;
 					try {
 						if(localPath!="") {
@@ -449,7 +452,7 @@ namespace OpenPmsDentalBusiness {
 			Bitmap[] values = new Bitmap[1];
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string amdFolder=GetAmdFolder();
-				string srcFileName = ODFileUtils.CombinePaths(amdFolder,amd.FileName);
+				string srcFileName=StoredFiles.GetPath(amdFolder,amd);
 				if(HasImageExtension(srcFileName)) {
 					if(File.Exists(srcFileName)) {
 						try {
@@ -469,6 +472,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else if(CloudStorage.IsCloudStorage) {
 				if(HasImageExtension(amd.FileName)) {
+					StoredFiles.GetPath(GetAmdFolder(),amd);//throws for a name that is not used
 					try {
 						byte[] byteArray=CloudStorage.Download(GetAmdFolder(),amd.FileName);
 						Bitmap bmp=null;
@@ -496,13 +500,17 @@ namespace OpenPmsDentalBusiness {
 			return values;
 		}
 
+		///<summary>Empty when there is no such file, or the document's name is not used (StoredFiles).</summary>
 		public static byte[] GetBytes(Document doc,string patFolder) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,patFolder,doc?.FileName);
+			string path=StoredFiles.TryGetPath(patFolder,doc);
+			if(path==null) {
+				return new byte[] { };
+			}
 			if(CloudStorage.IsCloudStorage) {
 				byte[] byteArray=CloudStorage.Download(patFolder.Replace("\\","/"),doc.FileName);
 				return byteArray;
 			}
-			string path = ODFileUtils.CombinePaths(patFolder,doc.FileName);
 			if(!File.Exists(path)) {
 				return new byte[] { };
 			}
@@ -555,11 +563,13 @@ namespace OpenPmsDentalBusiness {
 		///by a stray file gets an "x" prefix, as Documents.Insert does, so no file is ever overwritten; save the row afterwards. When images are
 		///stored in the database, fills doc.RawBase64. Does not log; ChartLetters logs chart letter changes itself.</summary>
 		public static void SaveChartLetterFile(Document doc,byte[] arrayBytes,string patFolder) {
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(patFolder,doc);
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				while(File.Exists(ODFileUtils.CombinePaths(patFolder,doc.FileName))) {
+				while(File.Exists(path)) {
 					doc.FileName="x"+doc.FileName;
+					path=StoredFiles.GetPath(patFolder,doc);
 				}
-				using(FileStream fileStream=new FileStream(ODFileUtils.CombinePaths(patFolder,doc.FileName),FileMode.CreateNew,FileAccess.Write)) {
+				using(FileStream fileStream=new FileStream(path,FileMode.CreateNew,FileAccess.Write)) {
 					fileStream.Write(arrayBytes,0,arrayBytes.Length);
 				}
 			}
@@ -849,7 +859,7 @@ namespace OpenPmsDentalBusiness {
 				if(CloudStorage.IsCloudStorage) {
 					//byte[] bytes=OpenPmsDentalBusiness.FileIO.FileAtoZ.ReadAllBytes(pathSourceFile);
 					//OpenPmsDentalBusiness.FileIO.FileAtoZ.WriteAllBytes(CloudStorage.PathTidy(ODFileUtils.CombinePaths(patFolder,doc.FileName)),bytes);
-					CloudStorage.Copy(pathSourceFile,CloudStorage.PathTidy(ODFileUtils.CombinePaths(patFolder,doc.FileName)));
+					CloudStorage.Copy(pathSourceFile,CloudStorage.PathTidy(StoredFiles.GetPath(patFolder,doc)));
 					ImageStore.LogDocument(Lans.g("ContrImages","Document Created")+": ",EnumPermType.ImageEdit,doc,DateTime.MinValue); //new doc, min date.
 				}
 				else {
@@ -1143,7 +1153,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else {//Using an AtoZ folder
-				string docPath=FileAtoZ.CombinePaths(GetPatientFolder(pat,GetPreferredAtoZpath()),doc.FileName);
+				string docPath=StoredFiles.GetPath(GetPatientFolder(pat,GetPreferredAtoZpath()),doc);
 				FileAtoZ.Copy(docPath,saveToPath,FileAtoZSourceDestination.AtoZToLocal,doOverwrite:true);
 			}
 		}
@@ -1156,7 +1166,7 @@ namespace OpenPmsDentalBusiness {
 				File.WriteAllBytes(saveToPath,GetRawBytes(eob.RawBase64,eob.FileName));
 			}
 			else {//Using an AtoZ folder
-				string eobPath=ODFileUtils.CombinePaths(GetEobFolder(),eob.FileName);
+				string eobPath=StoredFiles.GetPath(GetEobFolder(),eob);
 				FileAtoZ.Copy(eobPath,saveToPath,FileAtoZSourceDestination.AtoZToLocal,doOverwrite:true);
 			}
 		}
@@ -1169,7 +1179,7 @@ namespace OpenPmsDentalBusiness {
 				File.WriteAllBytes(saveToPath,GetRawBytes(amd.RawBase64,amd.FileName));
 			}
 			else {//Using an AtoZ folder
-				string eobPath=ODFileUtils.CombinePaths(GetAmdFolder(),amd.FileName);
+				string eobPath=StoredFiles.GetPath(GetAmdFolder(),amd);
 				FileAtoZ.Copy(eobPath,saveToPath,FileAtoZSourceDestination.AtoZToLocal,doOverwrite:true);
 			}
 		}
@@ -1234,11 +1244,11 @@ namespace OpenPmsDentalBusiness {
 		///The image format can be bmp, jpg, etc, but this overload does not allow specifying jpg compression quality.</summary>
 		public static void SaveDocument(Document doc,Bitmap image,ImageFormat format,string patFolder) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Write,patFolder,doc?.FileName);
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(patFolder,doc);
 			//Had to reassign image to new bitmap due to a possible C# bug. Would sometimes cause UE: "A generic error occurred in GDI+."
 			using(Bitmap bitmap=new Bitmap(image)) {
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					string pathFileOut = ODFileUtils.CombinePaths(patFolder,doc.FileName);
-					bitmap.Save(pathFileOut);
+					bitmap.Save(path);
 				}
 				else if(CloudStorage.IsCloudStorage) {
 					using(MemoryStream stream=new MemoryStream()) {
@@ -1260,10 +1270,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>If usingAtoZfoler, then patFolder must be fully qualified and valid.  If not usingAtoZ folder, this uploads to Cloud or fills the doc.RawBase64 which must then be updated to db.</summary>
 		public static void SaveDocument(Document doc,Bitmap image,ImageCodecInfo codec,EncoderParameters encoderParameters,string patFolder,bool uploadHasExceptions=false) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Write,patFolder,doc?.FileName);
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(patFolder,doc);
 			//Had to reassign image to new bitmap due to a possible C# bug. Would sometimes cause UE: "A generic error occurred in GDI+."
 			using(Bitmap bitmap=new Bitmap(image)) {
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {//if saving to AtoZ folder
-					bitmap.Save(ODFileUtils.CombinePaths(patFolder,doc.FileName),codec,encoderParameters);
+					bitmap.Save(path,codec,encoderParameters);
 				}
 				else if(CloudStorage.IsCloudStorage) {
 					using(MemoryStream stream=new MemoryStream()) {
@@ -1285,8 +1296,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>If using AtoZfolder, then patFolder must be fully qualified and valid.  If not using AtoZfolder, this uploads to Cloud or fills the eob.RawBase64 which must then be updated to db.</summary>
 		public static void SaveDocument(Document doc,string pathSourceFile,string patFolder) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Write,patFolder,doc?.FileName);
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(patFolder,doc);
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				File.Copy(pathSourceFile,ODFileUtils.CombinePaths(patFolder,doc.FileName));
+				File.Copy(pathSourceFile,path);
 			}
 			else if(CloudStorage.IsCloudStorage) {
 				CloudStorage.Upload(patFolder,doc.FileName,File.ReadAllBytes(pathSourceFile));
@@ -1301,8 +1313,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>If using AtoZfolder, then patFolder must be fully qualified and valid.  If not using AtoZfolder, this uploads to Cloud or fills the doc.RawBase64 which must then be updated to db.</summary>
 		public static void SaveDocument(Document doc,byte[] arrayBytes,string patFolder) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Write,patFolder,doc?.FileName);
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(patFolder,doc);
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				File.WriteAllBytes(ODFileUtils.CombinePaths(patFolder,doc.FileName),arrayBytes);
+				File.WriteAllBytes(path,arrayBytes);
 			}
 			else if(CloudStorage.IsCloudStorage) {
 				CloudStorage.Upload(patFolder,doc.FileName,arrayBytes);
@@ -1315,10 +1328,11 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>If using AtoZfolder, then patFolder must be fully qualified and valid.  If not using AtoZfolder, this fills the eob.RawBase64 which must then be updated to db.</summary>
 		public static void SaveEobAttach(EobAttach eob,Bitmap image,ImageCodecInfo codec,EncoderParameters encoderParameters,string eobFolder) {
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(eobFolder,eob);
 			//Had to reassign image to new bitmap due to a possible C# bug. Would sometimes cause UE: "A generic error occurred in GDI+."
 			using(Bitmap bitmap=new Bitmap(image)) {
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					bitmap.Save(ODFileUtils.CombinePaths(eobFolder,eob.FileName),codec,encoderParameters);
+					bitmap.Save(path,codec,encoderParameters);
 				}
 				else if(CloudStorage.IsCloudStorage) {
 					using(MemoryStream stream=new MemoryStream()) {
@@ -1339,10 +1353,11 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>If using AtoZfolder, then patFolder must be fully qualified and valid.  If not using AtoZfolder, this fills the eob.RawBase64 which must then be updated to db.</summary>
 		public static void SaveAmdAttach(EhrAmendment amd,Bitmap image,ImageCodecInfo codec,EncoderParameters encoderParameters,string amdFolder) {
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(amdFolder,amd);
 			//Had to reassign image to new bitmap due to a possible C# bug. Would sometimes cause UE: "A generic error occurred in GDI+."
 			using(Bitmap bitmap=new Bitmap(image)) {
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					bitmap.Save(ODFileUtils.CombinePaths(amdFolder,amd.FileName),codec,encoderParameters);
+					bitmap.Save(path,codec,encoderParameters);
 				}
 				else if(CloudStorage.IsCloudStorage) {
 					using(MemoryStream stream=new MemoryStream()) {
@@ -1364,8 +1379,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>If using AtoZfolder, then patFolder must be fully qualified and valid.  If not using AtoZfolder, this fills the eob.RawBase64 which must then be updated to db.</summary>
 		public static void SaveEobAttach(EobAttach eob,string pathSourceFile,string eobFolder) {
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(eobFolder,eob);
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				File.Copy(pathSourceFile,ODFileUtils.CombinePaths(eobFolder,eob.FileName));
+				File.Copy(pathSourceFile,path);
 			}
 			else if(CloudStorage.IsCloudStorage) {
 				CloudStorage.Upload(eobFolder,eob.FileName,File.ReadAllBytes(pathSourceFile));
@@ -1379,8 +1395,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>If using AtoZfolder, then patFolder must be fully qualified and valid.  If not using AtoZfolder, this fills the eob.RawBase64 which must then be updated to db.</summary>
 		public static void SaveAmdAttach(EhrAmendment amd,string pathSourceFile,string amdFolder) {
+			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : StoredFiles.GetPath(amdFolder,amd);
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				File.Copy(pathSourceFile,ODFileUtils.CombinePaths(amdFolder,amd.FileName));
+				File.Copy(pathSourceFile,path);
 			}
 			else if(CloudStorage.IsCloudStorage) {
 				CloudStorage.Upload(amdFolder,amd.FileName,File.ReadAllBytes(pathSourceFile));
@@ -1410,10 +1427,10 @@ namespace OpenPmsDentalBusiness {
 					}
 					throw new Exception(msgText);
 				}
-				//Attempt to delete the file.
-				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
+				//Attempt to delete the file. Without a path (StoredFiles) the row alone goes.
+				string filePath=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? null : StoredFiles.TryGetPath(patFolder,documents[i]);
+				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && filePath!=null) {
 					try {
-						string filePath = ODFileUtils.CombinePaths(patFolder,documents[i].FileName);
 						using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Delete,filePath);
 						if(File.Exists(filePath)) {
 							File.Delete(filePath);
@@ -1424,8 +1441,8 @@ namespace OpenPmsDentalBusiness {
 						throw new Exception(Lans.g("ContrImages","Could not delete file.  It may be in use by another program, flagged as read-only, or you might not have sufficient permissions."));
 					}
 				}
-				else if(CloudStorage.IsCloudStorage) {
-					CloudStorage.Delete(ODFileUtils.CombinePaths(patFolder,documents[i].FileName,'/'));
+				else if(CloudStorage.IsCloudStorage && filePath!=null) {
+					CloudStorage.Delete(filePath.Replace(Path.DirectorySeparatorChar,'/'));
 				}
 				//S0-F: the thumbnail too (a small copy of the image), which the Imaging module saved and nothing removed before.
 				DeleteThumbnailOfDeletedDocument(documents[i],patFolder);
@@ -1495,7 +1512,7 @@ namespace OpenPmsDentalBusiness {
 		private static void DeleteEobFile(EobAttach eob) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string eobFolder=GetEobFolder();
-				string filePath=ODFileUtils.CombinePaths(eobFolder,eob.FileName);
+				string filePath=StoredFiles.TryGetPath(eobFolder,eob);
 				if(File.Exists(filePath)) {
 					try {
 						File.Delete(filePath);
@@ -1505,7 +1522,10 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else if(CloudStorage.IsCloudStorage) {
-				CloudStorage.Delete(ODFileUtils.CombinePaths(GetEobFolder(),eob.FileName,'/'));
+				string filePath=StoredFiles.TryGetPath(GetEobFolder(),eob);
+				if(filePath!=null) {
+					CloudStorage.Delete(filePath.Replace(Path.DirectorySeparatorChar,'/'));
+				}
 			}
 		}
 
@@ -1523,7 +1543,7 @@ namespace OpenPmsDentalBusiness {
 		public static void DeleteAmdAttach(EhrAmendment amendment) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string amdFolder=GetAmdFolder();
-				string filePath=ODFileUtils.CombinePaths(amdFolder,amendment.FileName);
+				string filePath=StoredFiles.TryGetPath(amdFolder,amendment);
 				if(File.Exists(filePath)) {
 					try {
 						File.Delete(filePath);
@@ -1536,7 +1556,10 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else if(CloudStorage.IsCloudStorage) {
-				CloudStorage.Delete(ODFileUtils.CombinePaths(GetAmdFolder(),amendment.FileName,'/'));
+				string filePath=StoredFiles.TryGetPath(GetAmdFolder(),amendment);
+				if(filePath!=null) {
+					CloudStorage.Delete(filePath.Replace(Path.DirectorySeparatorChar,'/'));
+				}
 			}
 			//db
 			amendment.DateTAppend=DateTime.MinValue;
@@ -1565,7 +1588,7 @@ namespace OpenPmsDentalBusiness {
 		public static void CleanAmdAttach(string amdFileName) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string amdFolder=GetAmdFolder();
-				string filePath=ODFileUtils.CombinePaths(amdFolder,amdFileName);
+				string filePath=StoredFiles.TryGetPath(amdFolder,amdFileName,"The earlier file of an amendment");
 				if(File.Exists(filePath)) {
 					try {
 						File.Delete(filePath);
@@ -1578,7 +1601,10 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else if(CloudStorage.IsCloudStorage) {
-				CloudStorage.Delete(ODFileUtils.CombinePaths(GetAmdFolder(),amdFileName,'/'));
+				string filePath=StoredFiles.TryGetPath(GetAmdFolder(),amdFileName,"The earlier file of an amendment");
+				if(filePath!=null) {
+					CloudStorage.Delete(filePath.Replace(Path.DirectorySeparatorChar,'/'));
+				}
 			}
 		}
 
@@ -1603,7 +1629,7 @@ namespace OpenPmsDentalBusiness {
 			else {*/
 			//string patFolder=GetPatientFolder(pat);
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				string thumbnailFile=ODFileUtils.CombinePaths(patFolder,"Thumbnails",doc.FileName);
+				string thumbnailFile=StoredFiles.TryGetThumbnailPath(patFolder,doc);
 				if(File.Exists(thumbnailFile)) {
 					try {
 						File.Delete(thumbnailFile);
@@ -1614,7 +1640,10 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else if(CloudStorage.IsCloudStorage) {
-				CloudStorage.Delete(ODFileUtils.CombinePaths(patFolder,"Thumbnails",doc.FileName,'/'));
+				string thumbnailFile=StoredFiles.TryGetThumbnailPath(patFolder,doc);
+				if(thumbnailFile!=null) {
+					CloudStorage.Delete(thumbnailFile.Replace(Path.DirectorySeparatorChar,'/'));
+				}
 			}
 		}
 
@@ -1650,7 +1679,7 @@ namespace OpenPmsDentalBusiness {
 				return true;//No patient folder or no file name: no thumbnail of its own.
 			}
 			try {
-				if(fileName!=Path.GetFileName(fileName) || !Directory.Exists(patFolder)) {
+				if(!PathInside.IsFileName(fileName) || !Directory.Exists(patFolder)) {
 					return true;
 				}
 				string pathThumbnail=ODFileUtils.CombinePaths(patFolder,"Thumbnails",fileName);
@@ -1680,9 +1709,10 @@ namespace OpenPmsDentalBusiness {
 			return Path.GetExtension(doc.FileName).ToLower();
 		}
 
+		///<summary>Throws an ODException for a name that is not used (StoredFiles, which has a way without an exception too).</summary>
 		public static string GetFilePath(Document doc,string patFolder) {
 			//string patFolder=GetPatientFolder(pat);
-			return FileAtoZ.CombinePaths(patFolder,doc.FileName);
+			return StoredFiles.GetPath(patFolder,doc);
 		}
 
 		/*
@@ -2079,24 +2109,30 @@ namespace OpenPmsDentalBusiness {
 			string folder;
 			string fileName;
 			string rawBase64;
+			string pathStored="";
 			if(fileEntry.IsEob) {
 				EobAttach eobAttach=GetEobAttach(fileEntry);
 				fileName=eobAttach.FileName;
 				rawBase64=eobAttach.RawBase64;
 				folder=ImageStore.GetEobFolder();
+				if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
+					pathStored=StoredFiles.GetPath(folder,eobAttach);
+				}
 			}
 			else {
 				EhrAmendment ehrAmendment=GetEhrAmendment(fileEntry);
 				fileName=ehrAmendment.FileName;
 				rawBase64=ehrAmendment.RawBase64;
 				folder=ImageStore.GetAmdFolder();
+				if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
+					pathStored=StoredFiles.GetPath(folder,ehrAmendment);
+				}
 			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				string path=ODFileUtils.CombinePaths(folder,fileName);
-				if(!File.Exists(path)) {
-					throw new ApplicationException(Lans.g("ImageStore","File not found:")+" "+path);
+				if(!File.Exists(pathStored)) {
+					throw new ApplicationException(Lans.g("ImageStore","File not found:")+" "+pathStored);
 				}
-				return path;
+				return pathStored;
 			}
 			byte[] arrayBytes;
 			if(CloudStorage.IsCloudStorage) {

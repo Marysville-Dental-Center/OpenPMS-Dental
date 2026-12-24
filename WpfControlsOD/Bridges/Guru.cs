@@ -125,6 +125,10 @@ namespace OpenPmsDental.Bridges {
 					Patients.Update(pat,patOld);
 				}
 			}
+			if(!CodeBase.PathInside.IsFileName(pat.ImageFolder)) {
+				MessageBox.Show(StoredFiles.TextFolderNotUsed);
+				return;
+			}
 			string imagePath=CodeBase.ODFileUtils.CombinePaths(ProgramProperties.GetPropVal(ProgramCur.ProgramNum,"Guru image path"),pat.ImageFolder);
 			mvPatient.Directory = Tidy(imagePath,259);
 			if(MVSendPatient(mvPatient) != 0) {

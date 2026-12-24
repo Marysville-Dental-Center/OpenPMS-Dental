@@ -766,7 +766,7 @@ namespace OpenPmsDentalBusiness {
 							break;
 						}
 						List<string> paths=Documents.GetPaths(new List<long> { patDoc.DocNum },ImageStore.GetPreferredAtoZpath());
-						if(paths.Count < 1) {//No path was found so we cannot draw the image.
+						if(paths.Count < 1 || paths[0]==null) {//No path was found so we cannot draw the image.
 							return;
 						}
 						filePathAndName=paths[0];

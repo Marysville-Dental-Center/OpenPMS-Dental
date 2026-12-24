@@ -343,8 +343,8 @@ namespace OpenPmsDental{
 					if(!ImageHelper.HasImageExtension(document.FileName)) {
 						return null;
 					}
-					byte[] arrayBytesFile=CloudStorage.IsCloudStorage ? CloudStorage.Download(patFolder,document.FileName)
-						: File.ReadAllBytes(ODFileUtils.CombinePaths(patFolder,document.FileName));
+					string path=StoredFiles.GetPath(patFolder,document);
+					byte[] arrayBytesFile=CloudStorage.IsCloudStorage ? CloudStorage.Download(patFolder,document.FileName) : File.ReadAllBytes(path);
 					arrayBytes=arrayBytesFile==null ? null : ClaimAttachImage.BuildFileBytes(document,arrayBytesFile);
 				}
 				if(arrayBytes==null || arrayBytes.Length==0) {
@@ -512,7 +512,11 @@ namespace OpenPmsDental{
 			//CLAIM-DCM 1 (owner question, fixed on 2026-11-07): the file is read, an image with a crop, rotation, flip or brightness and contrast
 			//window gets them applied (ClaimAttachImage), and the result is always written where the attachment points, in the local images folder or
 			//in cloud storage alike. Before, an edited image in a local folder got an attachment row but no file, and cloud storage got the file unedited.
-			string oldPath=ODFileUtils.CombinePaths(patientfolder,document.FileName);
+			string oldPath=StoredFiles.TryGetPath(patientfolder,document);
+			if(oldPath==null) {
+				MessageBox.Show(this,StoredFiles.TextNotUsed);
+				return;
+			}
 			byte[] arrayBytesFile=null;
 			if(CloudStorage.IsCloudStorage) {
 				oldPath=oldPath.Replace("\\","/");

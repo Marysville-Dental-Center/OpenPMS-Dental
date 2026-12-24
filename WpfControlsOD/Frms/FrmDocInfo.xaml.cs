@@ -102,7 +102,7 @@ namespace OpenPmsDental {
 					this.Close();
 					return;
 				}
-				textFileName.Text=ODFileUtils.CombinePaths(patFolderName,_document.FileName);
+				SetFileNameText(StoredFiles.TryGetPath(patFolderName,_document));
 				if(File.Exists(textFileName.Text)) {
 					FileInfo fileInfo=new FileInfo(textFileName.Text);
 					textSize.Text=fileInfo.Length.ToString("n0");
@@ -115,7 +115,7 @@ namespace OpenPmsDental {
 					this.Close();
 					return;
 				}
-				textFileName.Text=ODFileUtils.CombinePaths(patFolderName,_document.FileName,'/');
+				SetFileNameText(StoredFiles.TryGetPath(patFolderName,_document)?.Replace(Path.DirectorySeparatorChar,'/'));
 				butOpen.Text="Open File";//Open Folder seems like a nice idea. Maybe someone could build that. But this indicates what it currently does.
 			}
 			else {
@@ -205,6 +205,12 @@ namespace OpenPmsDental {
 				patFolderName="";
 			}
 			return patFolderName;
+		}
+
+		///<summary>path is null when there is nothing to open: no name, or one that is not used (StoredFiles).</summary>
+		private void SetFileNameText(string path) {
+			textFileName.Text=path??(string.IsNullOrEmpty(_document.FileName) ? "" : StoredFiles.TextNotUsed);
+			butOpen.IsEnabled=path!=null;
 		}
 
 		private void Frm_KeyDown(object sender,KeyEventArgs e) {
