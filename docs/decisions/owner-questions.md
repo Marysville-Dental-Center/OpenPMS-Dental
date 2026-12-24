@@ -3823,4 +3823,5 @@ Asked as cards while the areas move to the OpenPMS API; for the program and the 
 - **Whole card numbers typed into older notes** ("should full card numbers in old notes be hidden too?"): "yes". Only the last four digits stay, by the rule for new notes; the rest of the note is not changed.
 - **Card numbers typed elsewhere**, asked as a card: commlogs, tasks, appointment notes and the family's financial note hide them at saving, by the rule of payment notes: "Yes, in all four (Recommended)". Clinical notes and text messages stay as
   written. Old notes there are counted first, and the owner is asked again.
+- **A supplier's website password, hidden until Show** (gallery G-SUPPLIER-PASSWORD): "Yes"; its six after pictures are rows of approved.tsv.
 - **The windows for 16-bit X-rays** (single images saved with 16 bits, older originals added to the charts): "Approve (Recommended)".
