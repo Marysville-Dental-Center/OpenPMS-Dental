@@ -1,6 +1,6 @@
 # Tasks, commlog and alerts onto the OpenPMS API (API-MIGRATE, track M-I)
 
-Status (2026-12-23): the program's side is built and switched off (7.1, [MA-ROUTE-TASKS](../port-notes/MA-ROUTE-TASKS.md)), against the specification `bbb503c`; the API specifies every operation and does not serve
+Status (2026-12-23): the program's side is built and switched off (7.1, [MA-ROUTE-TASKS](../port-notes/MA-ROUTE-TASKS.md)), against the specification `fe8ef7e`; the API specifies every operation and does not serve
 them yet. The questions of section 10 are answered. The program's own bugs of section 9 are fixed ([BUGS-TASKS](../port-notes/BUGS-TASKS.md)), and sections 2 to 4 say what the program does since then; line
 numbers are those of the commit below.
 
@@ -620,7 +620,8 @@ planned above, or decided on the way:
 - **With patients, or after them.** The area is not switched on before the patients area: Add Family and a referral source's Save and Merge write commlogs in one step with rows that are the patients area's. Section 8's
   "this area may move first" holds for the other ties.
 - **Done in a list** is `updateTask` with If-Match and not `finishTask`, so that a task someone else changed is refused as before; `finishTask` only takes the marks of one that is done already.
-- **`Notify`** is sent for Send To, for Reply, and when a window closes that added a note to a done task: those notes are stored with `KeepDone`, and the window opens the task again.
+- **`Notify`** is sent for Send To, for Reply, and when a window closes whose notes changed, unless the task is done: its notes are stored with `KeepDone`, which tells nobody and makes no history entry. `NotesChanged` goes
+  with the window's save or delete, or alone when it is closed without either, and makes the one entry. A done task that got a note is opened again as before.
 - **`MarkRead` or `MarkUnread`** goes with every save of Edit Task, by its New box. Where new is the task's status, `markTaskRead` takes `Only`: `Status` in a list, `Mark` as a window closes.
 - **Pop-ups:** `task.popup` and `task.unread.updated` go to every computer, and each asks `getMyTasks` once for the tasks named; those not in the answer are not the user's. The refresh signals stay, and one that repeats
   an event does not show the task twice. While the API does not answer the tasks are read from the database, and no mark and no line is written.

@@ -38,6 +38,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		public List<long> ListTaskListNumsCopyTo { get; set; }=new List<long>();
 		///<summary>It was sent or replied to: its readers are told again.</summary>
 		public bool IsNotify { get; set; }
+		///<summary>Notes were added, changed or deleted while the window was open (KeepDone): the task's history gets one entry for all of them.</summary>
+		public bool IsNotesChanged { get; set; }
 		public bool IsMarkRead { get; set; }
 		public bool IsMarkUnread { get; set; }
 		///<summary>The finished time was typed; otherwise a task finished now gets now.</summary>
@@ -130,7 +132,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			}
 			JsonObject body=TaskCalls.ToBody(task,listChanged);
 			PutCopies(body,options.ListTaskListNumsCopyTo);
-			foreach((string name,bool value) in new[] { ("Notify",options.IsNotify),("MarkRead",options.IsMarkRead),("MarkUnread",options.IsMarkUnread) }) {
+			foreach((string name,bool value) in new[] { ("Notify",options.IsNotify),("NotesChanged",options.IsNotesChanged),("MarkRead",options.IsMarkRead),("MarkUnread",options.IsMarkUnread) }) {
 				if(value) {
 					body[name]=true;
 				}
@@ -178,9 +180,41 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			return taskAnswer;
 		}
 
-		///<summary>Whatever anybody changed in it since.</summary>
-		public static void Delete(long taskNum) {
-			TaskCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteTask,null,TaskCalls.Path(_pathName,taskNum),() => ReadETag(taskNum,null),what:What);
+		///<summary>Whatever anybody changed in it since. isNotesChanged: as TaskChangeOptions has it, for a window that deletes the task.</summary>
+		public static void Delete(long taskNum,bool isNotesChanged=false) {
+			TaskCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteTask,null,TaskCalls.Path(_pathName,taskNum),() => ReadETag(taskNum,null),what:What,
+				query:isNotesChanged ? ((string,string)?)("NotesChanged","true") : null);
+		}
+
+		///<summary>The task's window closed without Save after its notes were changed: the history gets its one entry, and isNotify, its readers are told of the notes, which are stored
+		///already. Nothing of the task itself changes, whoever changed it since. In the background; without an answer it is sent again for up to a day while the program runs.</summary>
+		public static void CloseNotes(long taskNum,bool isNotify) {
+			object saved=new object();
+			JsonObject body=new JsonObject { ["NotesChanged"]=true };
+			if(isNotify) {
+				body["Notify"]=true;
+			}
+			void Send() {
+				for(int i=0;;i++) {
+					try {
+						TaskCalls.Save<JsonObject>(saved,ApiOperations.UpdateTask,body.DeepClone().AsObject(),TaskCalls.Path(_pathName,taskNum),() => ReadETag(taskNum,null),timeout:_timeoutMark,
+							isBackground:true);
+						return;
+					}
+					catch(ApiPreconditionFailedException) when(i<3) {
+						continue;//changed between the read and the save, and it does not matter
+					}
+				}
+			}
+			Background.Run(() => {
+				try {
+					Send();
+				}
+				catch(ApiUnavailableException ex) {
+					ApiLog.Write("MA-ROUTE-TASKS: the readers of a task's notes are not told yet: "+ex.ToLogLine());
+					System.Threading.Tasks.Task.Run(() => AlertSaves.SendLaterAsync(Send,"the readers of a task's notes"));
+				}
+			});
 		}
 		#endregion Changed
 
@@ -235,7 +269,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		#endregion Marks and lines
 
 		#region Notes
-		///<summary>The task is done and its window is open: the note is stored and logged, the task stays done and nobody is told; the window decides that as it closes.</summary>
+		///<summary>The task's window is open: the note is stored and logged, a done task stays done, nobody is told and the history gets no entry; the window does that as it closes,
+		///with TaskChangeOptions.IsNotesChanged.</summary>
 		private static void PutKeepDone(JsonObject body,bool isKeptDone) {
 			if(isKeptDone) {
 				body["KeepDone"]=true;

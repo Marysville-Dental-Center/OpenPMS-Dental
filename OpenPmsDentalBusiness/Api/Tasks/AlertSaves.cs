@@ -33,24 +33,25 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-TASKS: an alert was not raised: "+ex.ToLogLine());
 				if(ex is ApiUnavailableException) {
-					System.Threading.Tasks.Task.Run(() => RaiseLaterAsync(alertItem));
+					System.Threading.Tasks.Task.Run(() => SendLaterAsync(() => Insert(alertItem),"an alert"));
 				}
 			}
 		}
 
-		private static async System.Threading.Tasks.Task RaiseLaterAsync(AlertItem alertItem) {
+		///<summary>Sends again what got no answer, with the same key, until it is done, refused, or a day has gone by. what: for the log.</summary>
+		internal static async System.Threading.Tasks.Task SendLaterAsync(Action actionSend,string what) {
 			foreach(TimeSpan timeSpan in ArrayTimesRaiseAgain) {
 				await System.Threading.Tasks.Task.Delay(timeSpan).ConfigureAwait(false);
 				try {
-					Insert(alertItem);
-					ApiLog.Write("MA-ROUTE-TASKS: the alert was raised now.");
+					actionSend();
+					ApiLog.Write("MA-ROUTE-TASKS: sent now: "+what);
 					return;
 				}
 				catch(ApiUnavailableException ex) {
-					ApiLog.Write("MA-ROUTE-TASKS: an alert was not raised yet: "+ex.ToLogLine());
+					ApiLog.Write("MA-ROUTE-TASKS: not sent yet: "+what+": "+ex.ToLogLine());
 				}
 				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
-					ApiLog.Write("MA-ROUTE-TASKS: an alert was not raised, and is not sent again: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
+					ApiLog.Write("MA-ROUTE-TASKS: not sent, and not tried again: "+what+": "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
 					return;
 				}
 			}

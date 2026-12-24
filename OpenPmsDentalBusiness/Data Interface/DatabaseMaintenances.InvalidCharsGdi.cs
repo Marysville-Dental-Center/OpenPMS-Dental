@@ -57,9 +57,21 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DbmInvalidCharResult>>(MethodBase.GetCurrentMethod(),listLabels);
 			}
-			List<DbmInvalidCharResult> listResults=RunInvalidCharsGdi(listLabels,isFix:true,maxPreviews:0);
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetInvalidCharsGdiLogText(listResults));
-			return listResults;
+			//MA-ROUTE-TASKS: the columns of the routed areas in one call, first: refused, nothing is written. The API enters its columns in the security log.
+			List<DbmInvalidCharTarget> listTargets=GetInvalidCharTargets().FindAll(x => listLabels.Contains(x.Label));
+			List<string> listLabelsRouted=listTargets.FindAll(x => Api.WideMaintenance.IsColumnRouted(x.TableName)).Select(x => x.Label).ToList();
+			List<DbmInvalidCharResult> listResults=new List<DbmInvalidCharResult>();
+			if(listLabelsRouted.Count>0) {
+				listResults.AddRange(Api.WideMaintenance.CleanInvalidCharacters(listLabelsRouted).Columns.Select(x => new DbmInvalidCharResult { Label=x.Column,CountRows=x.CountRows,
+					CountChars=x.CountChars,CountRowsSigned=x.CountRowsSigned,CountRowsFixed=x.CountRowsFixed,CountRowsChanged=x.CountRowsChanged }));
+			}
+			List<string> listLabelsHere=listTargets.Select(x => x.Label).Except(listLabelsRouted).ToList();
+			if(listLabelsHere.Count>0 || listLabelsRouted.Count==0) {
+				List<DbmInvalidCharResult> listResultsHere=RunInvalidCharsGdi(listLabelsHere,isFix:true,maxPreviews:0);
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetInvalidCharsGdiLogText(listResultsHere));
+				listResults.AddRange(listResultsHere);
+			}
+			return listResults.OrderBy(x => listTargets.FindIndex(y => y.Label==x.Label)).ToList();
 		}
 
 		///<summary>The security log text for one Fix run: the totals, then one line per column that had anything.</summary>
@@ -72,6 +84,10 @@ namespace OpenPmsDentalBusiness {
 			for(int i=0;i<listResultsWithRows.Count;i++) {
 				logText+="\r\n"+listResultsWithRows[i].Label+": "+Lans.g("FormDatabaseMaintenance","fixed")+" "+listResultsWithRows[i].CountRowsFixed
 					+", "+Lans.g("FormDatabaseMaintenance","signed")+" "+listResultsWithRows[i].CountRowsSigned;
+			}
+			for(int i=0;i<listResults.Count;i++) {
+				string logChanged=GetChangedLog(listResults[i].Label,listResults[i].CountRowsChanged);
+				logText+=logChanged=="" ? "" : "\r\n"+logChanged.TrimEnd();
 			}
 			return logText;
 		}
@@ -180,6 +196,8 @@ namespace OpenPmsDentalBusiness {
 		public long CountRowsSigned;
 		///<summary>Rows changed by a fix. Always 0 after a scan.</summary>
 		public long CountRowsFixed;
+		///<summary>Rows the OpenPMS API left because somebody changed or signed them meanwhile.</summary>
+		public long CountRowsChanged;
 		public List<DbmInvalidCharPreview> ListPreviews=new List<DbmInvalidCharPreview>();
 	}
 

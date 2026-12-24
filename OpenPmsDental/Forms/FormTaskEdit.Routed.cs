@@ -35,7 +35,7 @@ namespace OpenPmsDental {
 
 		private void PrepareNoteWindow() {
 			_formTaskNoteEdit.ListTaskNotesPending=IsPending ? _taskPending.ListTaskNotes : null;
-			_formTaskNoteEdit.IsTaskDone=_taskOld.TaskStatus==TaskStatusEnum.Done;
+
 		}
 
 		#region Save
@@ -54,9 +54,9 @@ namespace OpenPmsDental {
 				else {
 					TaskChangeOptions taskChangeOptions=new TaskChangeOptions { ListTaskListNumsCopyTo=listTaskListNumsCopyTo,
 						IsDateTimeFinishedTyped=textDateTimeFinished.Text!="" && PIn.DateT(textDateTimeFinished.Text)!=_taskOld.DateTimeFinished };
-					//A note told nobody while the task was done (KeepDone), so this save does.
-					taskChangeOptions.IsNotify=(_isSending && (DidNotesChange || !TaskCur.Equals(_taskOld) || _hasStatusChanged))
-						|| (DidNotesChange && !isDone && _taskOld.TaskStatus==TaskStatusEnum.Done);
+					//A note told nobody while the window was open (KeepDone), so this save does. Of a task that is done nobody is told.
+					taskChangeOptions.IsNotify=(_isSending && (DidNotesChange || !TaskCur.Equals(_taskOld) || _hasStatusChanged)) || (DidNotesChange && !isDone);
+					taskChangeOptions.IsNotesChanged=DidNotesChange;
 					//By the New box; the API keeps a reminder due later unread, so that it pops up. Where new is shared by all, the user's own mark goes whatever the box says.
 					taskChangeOptions.IsMarkUnread=!isDone && isTrackedByUser && checkNew.Checked && !_startedInOthersInbox;
 					taskChangeOptions.IsMarkRead=!isDone && !taskChangeOptions.IsMarkUnread;
@@ -113,25 +113,31 @@ namespace OpenPmsDental {
 		///<summary>Returns false when the task was not deleted.</summary>
 		private bool Routed_Delete(out int countDocuments) {
 			countDocuments=GetTaskAttachments().Count(x => x.DocNum>0);
-			return IsPending || SetupListsL.TrySave(() => TaskSaves.Delete(TaskCur.TaskNum));
+			return IsPending || SetupListsL.TrySave(() => TaskSaves.Delete(TaskCur.TaskNum,isNotesChanged:DidNotesChange));
 		}
 
-		///<summary>The window closes. Where new is shared by all, the user's own mark goes, whatever the button. Without Save, a task that was done and got a note is opened again.
-		///</summary>
+		///<summary>The window closes. Where new is shared by all, the user's own mark goes, whatever the button. Without Save after its notes were changed: the readers are told and the
+		///history gets its entry; a task that was done is opened again.</summary>
 		private void Routed_Closing() {
 			if(!PrefC.GetBool(PrefName.TasksNewTrackedByUser) && !_isMarkTaken && !IsDeletedHere && Security.CurUser!=null) {
 				TaskSaves.TakeOwnMark(TaskCur,isBackground:true);
 			}
-			if(DialogResult==DialogResult.OK || IsNew || !DidNotesChange || _taskOld.TaskStatus!=TaskStatusEnum.Done || butRefresh.Visible || checkDone.Checked) {
+			if(DialogResult==DialogResult.OK || IsNew || !DidNotesChange || IsDeletedHere) {
+				return;
+			}
+			bool isDone=_taskOld.TaskStatus==TaskStatusEnum.Done;
+			if(!isDone || butRefresh.Visible || checkDone.Checked) {
+				TaskSaves.CloseNotes(TaskCur.TaskNum,isNotify:!isDone);
 				return;
 			}
 			Task taskReopened=_taskOld.Copy();
 			taskReopened.TaskStatus=TaskStatusEnum.Viewed;
 			try {
-				_listSignalNumsSaved=TaskSaves.Update(this,taskReopened,_taskOld,new TaskChangeOptions { IsNotify=true })?.ListSignalNums??new List<long>();
+				_listSignalNumsSaved=TaskSaves.Update(this,taskReopened,_taskOld,new TaskChangeOptions { IsNotify=true,IsNotesChanged=true })?.ListSignalNums??new List<long>();
 			}
 			catch(ApiException ex) {//as before: the user leaves a task that someone else changed
 				ApiLog.Write("MA-ROUTE-TASKS: a done task with a new note was not opened again: "+ex.ToLogLine());
+				TaskSaves.CloseNotes(TaskCur.TaskNum,isNotify:false);
 				return;
 			}
 			taskReopened.ParentDesc=TaskCur.ParentDesc;

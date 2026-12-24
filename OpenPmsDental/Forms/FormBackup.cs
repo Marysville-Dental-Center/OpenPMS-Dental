@@ -721,7 +721,8 @@ namespace OpenPmsDental {
 				}
 				if(checkTaskHist.Checked) {
 					RunDeleteStep(() => TaskHists.DeleteBeforeDate(dateTimeArchive.Value),
-						" TaskHist entries.",$"TaskHists on/before {dateTimeArchive.Value} deleted.");
+						" TaskHist entries.",OpenPmsDentalBusiness.Api.TasksArea.TaskCalls.IsOn() ? "" //MA-ROUTE-TASKS: the API writes it
+							: $"TaskHists on/before {dateTimeArchive.Value} deleted.");
 				}
 			};
 			try{

@@ -59,7 +59,7 @@ Each of these keeps writing the tables itself, inside `PatientCalls.KeepDirect`,
 | HL7 messages (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | the readers stop before the first row, and so does the HL7 service ([HL7-GUARD](HL7-GUARD.md)); the API takes the messages itself ([design](../specs/api-hl7.md)) |
 
 Also direct, and theirs to route: `HasIns` (`Patients.SetHasIns`, insurance); `DateFirstVisit` and the `refattach` rows of a deleted procedure (procedures); an 834 import, routed with insurance setup; a renamed county, merged billing types and renamed pick items (setup lists, whose operations
-do both); the checks of Database Maintenance that write any table (`DatesNoZeros`, `TablesWithClinicNumNegative`) and its removal of special characters, which `runPatientsMaintenanceCheck` does not have.
+do both). The checks and tools of Database Maintenance over every table: this area's part goes to the API ([MA-ROUTE-TASKS](MA-ROUTE-TASKS.md#checks-and-tools-over-every-table)).
 
 ## Mixed saves
 
@@ -95,7 +95,6 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 11 | Edit Patient, a relationship without a family member picked | Refused; the program stores a relative without a name | BUG 39 |
 | 12 | The Trophy folder, when two computers open the same patient at once | Both use the folder the first one stored; in the program the last one wins, and the images are in two folders | BUG 44 |
 | 15 | Import of a filled sheet or eForm, while the chart's clinical records are still saved directly | Two lines in the Audit Trail: the API's for the patient and the insurance, the program's for the medical history and the vital signs it saves after it. With both areas on, one save and one line | CLOSE (program): switch the two areas on together |
-| 16 | Database Maintenance: `DatesNoZeros`, `TablesWithClinicNumNegative`, removal of special characters | Still written by the program, for the area's tables too | CLOSE (API): with the last areas, as they write nearly every table |
 | 17 | Provider Setup, Reassign | A patient whose provider was changed since the count keeps it | OWNER: as "Refuse with a message" (row 2) |
 | 18 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Patient` is served. Bugs 35 and 36 go with it | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 
@@ -110,8 +109,9 @@ Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 | Reassign can be cancelled part way, and changes the patients staff were shown | `Patients` of `reassignPrimaryProviders`, one call for each | `Reassign_GoesOneByOne_...` |
 | The orthodontic chart taken after Change User is the user's changed to | `Openpms-Signer` on `setOrthoChartLock` ([MA-ROUTE-CHART](MA-ROUTE-CHART.md)) | `ClinicalOrthoTests` |
 | The Audit Trail has the computer's name and source None | the session's `SessionName` or `LogComputerName`, and `LogSource`; the service writes every line of this area with them (`log_patient`) | `ApiTransportTests` |
+| Database Maintenance's checks and tools over every table do this area's tables through the API | `runPatientsMaintenanceCheck`, `cleanNotesWhiteSpace`, `cleanInvalidCharacters` (specification `fe8ef7e`; [MA-ROUTE-TASKS](MA-ROUTE-TASKS.md#checks-and-tools-over-every-table)) | `TheChecksOverEveryTable_GoToEachRoutedArea`, `WideMaintenanceDbTests` |
 
-**To close by the API:** the dates and money of the log's lines, which are month/day/year where the program has the computer's format (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23); [MA-ROUTE-TP](MA-ROUTE-TP.md#to-close-by-the-api), 1); and row 16.
+**To close by the API:** the dates and money of the log's lines, which are month/day/year where the program has the computer's format (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23); [MA-ROUTE-TP](MA-ROUTE-TP.md#to-close-by-the-api), 1).
 
 In an import whose rows the API does not take for its line (more than 200, a value over 4,000 characters), the program writes the line of those rows, as before. The rows of the line are in the API's order: the patient's first.
 

@@ -12,8 +12,7 @@ namespace OpenPmsDental {
 	public partial class FormTaskNoteEdit {
 		///<summary>The notes of a new task that is not stored yet; null for a stored one.</summary>
 		public List<TaskNote>? ListTaskNotesPending { get; set; }
-		///<summary>The task was done when its window opened: the note leaves it so, and that window opens it again as it closes.</summary>
-		public bool IsTaskDone { get; set; }
+
 		///<summary>Started by Send to Me and Go To, which the security log says.</summary>
 		public bool IsReturnedCall { get; set; }
 		///<summary>What the API answered; null for a note that waits with its new task.</summary>
@@ -42,8 +41,8 @@ namespace OpenPmsDental {
 				Routed_Close(DialogResult.OK);
 				return;
 			}
-			if(!SetupListsL.TrySave(() => AnswerSaved=TaskNoteCur.IsNew ? TaskSaves.AddNote(TaskNoteCur,IsReturnedCall,IsTaskDone) : TaskSaves.UpdateNote(TaskNoteCur,taskNoteOld,IsTaskDone),
-				TaskNoteCur,taskNoteOld))
+			if(!SetupListsL.TrySave(() => AnswerSaved=TaskNoteCur.IsNew ? TaskSaves.AddNote(TaskNoteCur,IsReturnedCall,isKeptDone:true)
+				: TaskSaves.UpdateNote(TaskNoteCur,taskNoteOld,isKeptDone:true),TaskNoteCur,taskNoteOld))//the task's window is open behind this one
 			{
 				return;
 			}
@@ -54,7 +53,7 @@ namespace OpenPmsDental {
 			if(ListTaskNotesPending!=null) {
 				ListTaskNotesPending.Remove(TaskNoteCur);
 			}
-			else if(!SetupListsL.TrySave(() => AnswerSaved=TaskSaves.DeleteNote(TaskNoteCur,IsTaskDone))) {
+			else if(!SetupListsL.TrySave(() => AnswerSaved=TaskSaves.DeleteNote(TaskNoteCur,isKeptDone:true))) {
 				return;
 			}
 			Routed_Close(DialogResult.OK);

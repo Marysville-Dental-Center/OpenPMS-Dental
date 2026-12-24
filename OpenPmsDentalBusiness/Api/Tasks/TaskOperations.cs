@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			//Alerts, staff messages and the maintenance checks
 			ApiOperations.CreateAlertItem,ApiOperations.DeleteAlertItems,ApiOperations.MarkAlertItemsRead,ApiOperations.GetAlertCategory,ApiOperations.SaveAlertCategory,
 			ApiOperations.CopyAlertCategory,ApiOperations.DeleteAlertCategory,ApiOperations.ReplaceAlertSubs,ApiOperations.CreateSigMessage,ApiOperations.AckSigMessages,
-			ApiOperations.AckSigMessageButton,ApiOperations.RunTasksMaintenanceCheck,
+			ApiOperations.AckSigMessageButton,ApiOperations.RunTasksMaintenanceCheck,ApiOperations.CleanNotesWhiteSpace,ApiOperations.CleanInvalidCharacters,
 			//Tasks, their notes and attachments
 			ApiOperations.GetMyTasks,
 			ApiOperations.GetTask,ApiOperations.CreateTask,ApiOperations.UpdateTask,ApiOperations.FinishTask,ApiOperations.CopyTask,ApiOperations.DeleteTask,

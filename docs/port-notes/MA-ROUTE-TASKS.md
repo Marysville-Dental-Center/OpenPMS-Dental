@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-TASKS, tasks, commlogs, alerts and staff messages through the OpenPMS API, switched off
 
 Design: [api-tasks-commlog.md](../specs/api-tasks-commlog.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the
-fork's own. Specification: OpenPMS-Dental-API `bbb503c`. The API does not serve the area's operations yet but `createTask`, `finishTask` and four reads.
+fork's own. Specification: OpenPMS-Dental-API `fe8ef7e`. The API does not serve the area's operations yet but `createTask`, `finishTask` and four reads.
 **The program is unchanged:** `ApiArea.TasksCommlog` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 40, 41 and 42
 ([section 9](../specs/api-tasks-commlog.md#9-bugs-found)).
 
@@ -23,7 +23,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, MM/ `
 | `task`: Save, Send To, Reply, Done, opened again, the finished time typed | F/FormTaskEdit | `getTask`, `updateTask` | E |
 | `task`: Done, priority, Send to Me, cut and pasted, copied and pasted, deleted in a list; Done in the Chart and the Appointments module; Withdraw of a predetermination | UC/UserControlTasks, MM/ControlChart, MM/ControlAppt, DI/`PredetPreAuths` | `updateTask` with `Reason`, `finishTask`, `copyTask`, `deleteTask` | E |
 | `taskunread`: read, viewed, the user's own mark as a window closes | UC/UserControlTasks, F/FormTaskEdit | `markTaskRead`, with `Only` | E |
-| `tasknote`: added, changed, deleted, also on a task that is done | F/FormTaskNoteEdit | create, get, update, delete, with `KeepDone` | E |
+| `tasknote`: added, changed, deleted, also on a task that is done | F/FormTaskNoteEdit | create, get, update, delete, all with `KeepDone`; `updateTask` or `deleteTask` with `NotesChanged` as the task's window closes | E |
 | `taskattachment`: added, changed, deleted | F/FormTaskAttachmentEdit, FormTaskAttachments, `TaskAttachmentWindows` | create, get, update, delete | E |
 | the two lines without a write: a reminder shown, a task's text copied | MM/FormOpenDental, F/FormTaskEdit | `logTaskAction`, in the background | |
 | `tasklist`: added, changed, moved with all in it, archived, unarchived, deleted | DI/`TaskLists`, F/FormTaskListEdit, UC/UserControlTasks | create, get, update, `moveTaskList`, `archiveTaskList`, `unarchiveTaskList`, delete | L |
@@ -52,12 +52,25 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, MM/ `
 - **While the API does not answer** the user's tasks are read from the database, so reminders still pop up; no mark and no log line is written then.
 - **An alert never stops the work that raises it.** One without an answer is sent again for up to a day, with its key, while the program runs; one refused is logged.
 
+## Checks and tools over every table
+
+Some checks and tools of Database Maintenance write nearly every table. With an area routed, `Api/WideMaintenance.cs` gives the API that area's part and the program does the rest, for every routed area, not for this one alone:
+
+- **`DatesNoZeros`, `TablesWithClinicNumNegative`, Fix**: `runPatientsMaintenanceCheck`, `runProceduresMaintenanceCheck`, `runAppointmentsMaintenanceCheck`, `runClinicalMaintenanceCheck` (the first check only) and
+  `runTasksMaintenanceCheck`, each only when the program found rows in its tables; claims and insurance setup as before. The program's one line counts them all. A zero date the API leaves is not counted and is named:
+  `commlog.CommDateTime: 1 not fixed, left by the OpenPMS API.`
+- **Spec Char**: `SpecialCharactersInNotes`, Fix, of the same operations; `definition.ItemName` with the setup lists through `cleanInvalidCharacters`, which also takes out the other characters that do not print.
+- **Notes White Space, Invalid Characters (GDI+)**: `cleanNotesWhiteSpace` and `cleanInvalidCharacters` with the columns of the routed areas in one call, the rest by the program. A refusal of the first is a line of its log,
+  one of the second leaves everything as it was. The API enters its columns of the second in the security log, the program its own.
+
+Checking and scanning only read, and stay the program's. Tests: A, and `WideMaintenanceDbTests` in `BDBMTests`.
+
 ## Not routed
 
 | Part | Tables | What is missing |
 |---|---|---|
 | Reads of lists, counts, tabs, the commlogs of the Chart and the Account, the alerts menu | none written | they move with [the reads](../specs/api-migration.md#7-reads). `listTaskListCounts` was compared only |
-| Database Maintenance, the tools over notes (null characters, characters that do not print, blank lines) for commlogs | `commlog` | an operation, as they walk every note table ([MA-ROUTE-PAT](MA-ROUTE-PAT.md#parity), row 16) |
+| Database Maintenance, Invalid Characters (GDI+) for sheets and the wiki | `sheetfield`, `wikipage` | the API refuses these two columns until it writes their tables |
 | Setup > Tasks > Inboxes: `userod.TaskListInBox` | the users' area | theirs |
 | The Central Manager's sync | writes no `alertsub` (bug 24) | nothing |
 
@@ -96,25 +109,22 @@ number in the list below), or **CLOSE (program)**.
 | 16 | Marks and signals | the signal goes first | marks first | BUG 31 |
 | 17 | A task copied, changed by someone, then pasted | the text as it was when copied | as it is now | BUG 43 |
 | 18 | A new task while its window is open | an empty row, which stays for good when the program ends; Cancel deletes it with a line in the Audit Trail | no row and no line before Save | BUG 47 |
-| 19 | Several notes changed in one task window | one history entry as the window is saved | one for each note | CLOSE (API), 1 |
+| 19 | A note on a task that is not done: when its readers are told | as the note is saved | as the task's window closes, whatever closes it; not at all when the task is finished in the same window | CLOSE (API), 1 |
 | 20 | Edit Task List closed with Cancel | tells the other computers of a change | tells nobody, as nothing changed | BUG 44 |
 | 21 | Setup > Alert Categories opened and closed | a line in the Audit Trail | a line for each save, none for looking | BUG 45 |
 | 22 | Some alert windows closed (e-mail addresses, CareCredit) | a signal for a service that is gone | none | BUG 46 |
 | 23 | Alert subscriptions someone else changed since Edit User was opened | mixed with these | refused, the rest of the user is saved | OWNER, as 1 |
-| 24 | Database Maintenance, the note tools for commlogs | written by the program | still written by the program | CLOSE (API), 2 |
-| 25 | Old task history deleted in the backup window | the window's line `Backup` | the same line, by the program | CLOSE (API), 3: the operation must not write one too |
 
-25 differences: 17 bugs of the program, 5 of the owner, 3 to close by the API, none by the program. Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
+23 differences: 17 bugs of the program, 5 of the owner, 1 to close by the API, none by the program. Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
 the reminders' next ones, who gets a mark and a pop-up for each button, permissions and the date limit, the questions and refusals' words, what a paste does in each tab, the inbox rules.
 
 ## To close by the API
 
-1. **The history of a task's notes.** The program writes one `taskhist` row when the window is saved, with `IsNoteChange` for all notes changed in it; `createTaskNote`, `updateTaskNote` and `deleteTaskNote` write one each.
-   Either `KeepHistory`: false on the three, with the row written by the window's `updateTask` (a `NotesChanged`: true there), or the owner accepts a row for each note, which says more.
-2. **`runTasksMaintenanceCheck`: the tools over notes for `commlog`** (null characters, characters that do not print, blank lines). Best with one operation for every note table, as with the other areas'
-   ([MA-ROUTE-PAT](MA-ROUTE-PAT.md#parity), row 16). `PatientMissing` is the patients area's `runPatientsMaintenanceCheck`, which has commlogs too, by the program's own rule.
-3. **`deleteTaskHistory`: say that it writes no security-log line**: the backup window writes its own `Backup` line, which names all it removed.
-4. The capabilities do not name the area's feature yet: the program expects `TasksCommlogArea` on `/tasks`.
+1. **`KeepDone` on a note of a task that is not done: tell its readers at once.** The program does, as the note is saved: marks and pop-up. `KeepDone` tells nobody, so the program tells them with `Notify` as the window closes.
+   The rest of `KeepDone` is right: no history entry of its own, and a done task stays done and tells nobody.
+
+Closed by the specification `fe8ef7e`: one history entry for a window (`KeepDone` with each of its notes, then `NotesChanged` with the save, the delete, or an `updateTask` of its own when the window is closed without either);
+the tools over notes; the line of deleted task history, which the API writes, so the backup window does not; the area's feature, `TasksCommlogArea` on `/tasks`.
 
 Asked and answered by the API's session (2026-12-23), so no difference: `OfNewEntry`, and `Reason=AutosaveDiscarded` of a delete, are accepted for the user's own entry made since they signed in, or in the last 24 hours,
 so that a window that made its entry needs no Commlog Edit however long it is open, as in the program; a task's `IsReadOnly` changes only under the program's own rule (`Tasks.IsAuthorizedOrOwner`), and the program never sends
@@ -138,7 +148,7 @@ entry; `replaceAlertSubs` in a practice without clinics stores `ClinicNum` 0; `a
 
 ## Tests
 
-New in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types: `TasksCommlogTests` (20), `TasksEditTests` (14), `TasksListTests` (11), `TasksAlertTests` (10). The Commlog window was driven
+New in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types: `TasksCommlogTests` (20), `TasksEditTests` (16), `TasksListTests` (11), `TasksAlertTests` (12). The Commlog window was driven
 against the stand-in; the task windows and lists were built and their source rules checked, but **not driven against the stand-in**. New in `FB2Tests`, on the windows and a scratch database: one each for bugs 40, 41 and 42, each of which failed on the code before.
 
 Gate of 2026-12-23, a full build with analyzers and 55 suites: in 54 of them 10,995 tests, 10,906 passed, 82 skipped (galleries, devices), 7 failed. Two were source tests of a changed line, two the middle tier's rule
@@ -150,5 +160,10 @@ second line of the same source test (corrected, its suite's 10 attachment tests 
 **`UiRefreshTests` did not end in either run**: it stopped in `BlockingWindows_HaveTheirs_AndTheBarsBehindStillWork`, a test of the visit's bars, which click what is on the screen. Without that test: 594 tests, 502 passed,
 90 skipped, 2 failed, both of the same class. Another working tree failed the same three the same evening, and nothing they use was changed here. To be run again with the screen free. Not run: `WindowChecksTests`, and
 `-Mode Full`.
+
+**Round two (specification `fe8ef7e`)**: two tests in `TasksEditTests` for the notes of a window, two in `TasksAlertTests` and three in `BDBMTests` (`WideMaintenanceDbTests`, on a scratch database, with the API's part
+played) for the checks and tools over every table. Gate of 2026-12-24, a full build with analyzers and 8 suites: 5,027 tests, 4,996 passed, 30 skipped, 1 failed: `ProceduresSignerTests`' list of the operations that take a
+signer, which lacks the client's new `saveSheet` and is none of this area's. `OpenPmsApiTests` 2,271, 24 skipped of 2,296; `UnitTests` 1,722, 3 skipped of 1,725; `FB2Tests` 436, 2 skipped of 438; `ProjectFileTests` 171,
+1 skipped of 172; `MiddleTierMockTests` 152; `NoHqTests` 147; `BTASKTests` 57; `BDBMTests` 40. The task window was not driven against the stand-in.
 
 The release-note lines are in [next.md](../release-notes/next.md).

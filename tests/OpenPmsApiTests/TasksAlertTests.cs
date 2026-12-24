@@ -148,6 +148,41 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","No");
 			StringAssert.StartsWith(B.DatabaseMaintenances.SignalInFuture(false,B.DbmMode.Fix),"SignalInFuture: not fixed:");
 		}
+
+		///<summary>The checks and tools that write nearly every table: each routed area's part through its own operation, for a Fix alone.</summary>
+		[TestMethod]
+		public void TheChecksOverEveryTable_GoToEachRoutedArea() {
+			ApiRouting.FuncIsRoutedOverride=x => x!=ApiArea.Claims;
+			Assert.AreEqual(0,WideMaintenance.GetAreas(B.DbmMode.Check).Count+WideMaintenance.GetAreas(B.DbmMode.Breakdown).Count,"they only read");
+			List<WideArea> listWideAreas=WideMaintenance.GetAreas(B.DbmMode.Fix);
+			CollectionAssert.AreEqual(new[] { ApiArea.Patients,ApiArea.Procedures,ApiArea.Appointments,ApiArea.Clinical,ApiArea.TasksCommlog },listWideAreas.Select(x => x.Area).ToArray());
+			foreach(WideArea wideArea in listWideAreas) {
+				_kit.Api.Serve(wideArea.Operation,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["Log"]="Fixed",["NumberFound"]=3 });
+				foreach(string checkName in new[] { "DatesNoZeros","TablesWithClinicNumNegative","SpecialCharactersInNotes" }.Take(wideArea.Area==ApiArea.Clinical ? 1 : 3)) {
+					WideFix wideFix=WideMaintenance.RunFix(wideArea,checkName);
+					Assert.AreEqual("Fixed 3 False",wideFix.Log+" "+wideFix.NumberFixed+" "+wideFix.IsRefused);
+					_kit.AssertBody("{'Check':'"+checkName+"','Mode':'Fix'}");
+				}
+				Assert.AreEqual(0,listWideAreas.Where(x => x!=wideArea).SelectMany(x => x.Tables).Intersect(wideArea.Tables).Count(),"no table twice");
+			}
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","No");
+			WideFix wideFixRefused=WideMaintenance.RunFix(listWideAreas[4],"DatesNoZeros");
+			Assert.IsTrue(wideFixRefused.IsRefused);
+			StringAssert.StartsWith(wideFixRefused.Log,"DatesNoZeros (tasks, commlogs and alerts): not fixed:");
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.TasksCommlog || x==ApiArea.InsuranceSetup;
+			Assert.AreEqual("True True False False False",string.Join(" ",new[] { "commlog","insplan","patient","definition","sheetfield" }.Select(WideMaintenance.IsColumnRouted)));
+		}
+
+		[TestMethod]
+		public void TheToolsOverNotes_NameTheColumns() {
+			_kit.Api.Serve(ApiOperations.CleanNotesWhiteSpace,call => new JsonObject { ["Mode"]="Fix",["NumberFound"]=2,["Log"]="",["Columns"]=new JsonArray(new JsonObject {
+				["Column"]="commlog.Note",["Tabs"]=2,["Newlines"]=0,["Spaces"]=0,["Mixed"]=0,["RowsSigned"]=1,["RowsChanged"]=0 }) });
+			WhiteSpaceResult whiteSpaceResult=WideMaintenance.CleanWhiteSpace(new List<string> { "commlog.Note" });
+			_kit.AssertBody("{'Columns':['commlog.Note'],'Mode':'Fix'}");
+			Assert.AreEqual("2 1",whiteSpaceResult.NumberFound+" "+whiteSpaceResult.Columns.Single().RowsSigned);
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"not_served","No");
+			Assert.ThrowsExactly<ApiException>(() => WideMaintenance.CleanInvalidCharacters(new List<string> { "commlog.Note" }));
+		}
 		#endregion Staff messages, maintenance
 
 		#region The whole area

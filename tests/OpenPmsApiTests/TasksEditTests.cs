@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using B=OpenPmsDentalBusiness;
 
@@ -281,6 +282,52 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /tasknotes/901","DELETE /tasknotes/901?KeepDone=true","GET /tasks/31");
 			TaskSaves.AddNote(new B.TaskNote { TaskNum=31,Note="Plain" });
 			_kit.AssertBody("{'TaskNum':31,'Note':'Plain'}");
+		}
+
+		///<summary>One entry in the task's history for a window, whatever closes it.</summary>
+		[TestMethod]
+		public void AWindowWhoseNotesChanged_SaysSoOnce_WithSave_WithoutIt_AndWithDelete() {
+			B.Task taskOld=StoredTask();
+			TaskSaves.Update(new object(),taskOld.Copy(),taskOld,new TaskChangeOptions { IsNotesChanged=true,IsNotify=true,IsMarkRead=true });
+			_kit.AssertBody("{'Notify':true,'NotesChanged':true,'MarkRead':true}");
+			BackgroundSaves backgroundSavesWas=TaskSaves.Background;
+			TaskSaves.Background=new BackgroundSaves(action => action());
+			try {
+				StoredTask(x => x.Descript="Theirs");//nobody's change is in its way
+				_kit.TakeRequests();
+				TaskSaves.CloseNotes(31,isNotify:true);
+				_kit.AssertBody("{'NotesChanged':true,'Notify':true}");
+				_kit.AssertRequests("GET /tasks/31","PUT /tasks/31");
+				_kit.Api.ActionBeforeWrite=() => StoredTask(x => x.Descript="Theirs again");
+				TaskSaves.CloseNotes(31,isNotify:false);
+				_kit.AssertBody("{'NotesChanged':true}");
+				_kit.AssertRequests("GET /tasks/31","PUT /tasks/31","GET /tasks/31","PUT /tasks/31");
+			}
+			finally {
+				TaskSaves.Background=backgroundSavesWas;
+			}
+			TaskSaves.Delete(31,isNotesChanged:true);
+			_kit.AssertRequests("GET /tasks/31","DELETE /tasks/31?NotesChanged=true");
+		}
+
+		[TestMethod]
+		public void TellingTheReaders_WithoutAnAnswer_IsSentAgain() {
+			IReadOnlyList<TimeSpan> arrayTimesWere=AlertSaves.ArrayTimesRaiseAgain;
+			AlertSaves.ArrayTimesRaiseAgain=new[] { TimeSpan.FromMilliseconds(1),TimeSpan.FromMilliseconds(1) };
+			try {
+				StoredTask();
+				int countWrites=0;
+				_kit.ServeRow<B.Task>(ApiOperations.UpdateTask,(call,row) => { countWrites++; Answered(call,row); });
+				_kit.Api.CountAnswersToLose=2;
+				TaskSaves.CloseNotes(31,isNotify:true);
+				//The transport sends it twice, then the same request goes again.
+				Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => _kit.Server.GetRequests().Count(x => x.Method=="PUT")==3,TimeSpan.FromSeconds(20)));
+				_kit.AssertRequests("GET /tasks/31","PUT /tasks/31","PUT /tasks/31","PUT /tasks/31");
+				Assert.AreEqual(1,countWrites,"carried out once");
+			}
+			finally {
+				AlertSaves.ArrayTimesRaiseAgain=arrayTimesWere;
+			}
 		}
 
 		[TestMethod]
