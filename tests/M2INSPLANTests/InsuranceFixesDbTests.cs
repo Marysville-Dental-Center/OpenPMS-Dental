@@ -68,7 +68,7 @@ namespace M2INSPLANTests {
 			long benefitNumPatPlan=NewExclusion(0,patPlanNum);
 			long planNumOther=plan.PlanNum+500000;
 			NewExclusion(0,planNumOther);//a patient's plan whose number is that of the plan asked for
-			NewExclusion(patPlanNum+500000,0);
+			NewExclusion(patPlanNum+900000,0);//never planNumOther, also when the two numbers are equal
 			List<long> Get(List<long> listPlanNums,List<long> listPatPlanNums) {
 				return Benefits.GetAllForPlanNumsAndPatPlanNums(listPlanNums,listPatPlanNums).Select(x => x.BenefitNum).OrderBy(x => x).ToList();
 			}

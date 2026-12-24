@@ -59,6 +59,17 @@ The release note says it: sales tax and discount outside 0 to 100; "Allow estima
 
 Tests that read the pages' source look for the new lines: `EditedPrefs.Update...` has the setting's name after its value. In BCLAIMTests, BSERVERTests, ImagingTests, M2APPTTests, M2CLAIMRCVTests, M2IMGTests, M2PAYWTests, M2RECURTests, ODOPTSTests and ToothChartImageTests.
 
+`BenefitsForPlansAndPatPlans_ThoseOfTheListsGiven_OneListMayBeEmpty` (M2INSPLANTests) failed whenever a plan and a patient's plan had the same number, which the new test before it brought about; its made-up numbers can no longer meet.
+
+## Tests run
+
+- On the code before the fixes: 37 of the 48 new Preferences tests failed, and `MoveSubscribers_NeverWritesThePracticesSetting` with "the setting was written". The 11 that passed are the rules by themselves (8 of `PrefEditsTests`) and the
+  controls `ATimeThatIsChanged_IsSaved`, `Percents_InRange_AreSaved` and `APercentStoredOutOfRange_DoesNotStopTheOtherSettings`.
+- On the fixed code: a full build with analyzers, then AttributionTests 54, BACCTTests 50, BAPPTTests 61, BCLAIMTests 159 (1 skipped), BERATests 75, BPAYTests 187, BSERVERTests 57, BSHELLTests 91, BTIMETests 60, EhrTests 330 (2 skipped),
+  FB2Tests 438 (2 skipped), ImagingTests 233, InsuranceTests 50, M2APPTTests 102, M2CLAIMRCVTests 54, M2IMGTests 25, M2INSPLANTests 101, M2MISCTests 101, M2PAYWTests 33, M2RECURTests 55, M2TERMTests 21, MiddleTierMockTests 152,
+  NoHqTests 147, ODOPTSTests 267, OpenPmsApiTests 2297 (24 skipped), ProjectFileTests 172 (1 skipped), StatementTests 16 (1 skipped), ToothChartImageTests 276 (8 skipped), UiRefreshTests 599 (93 skipped), UnitTests 1725 (3 skipped): all
+  passed; M2INSPLANTests 100 of 101 in that run (the test above), and all of them when it was run again.
+
 ## New texts
 
 - "Another computer changed these settings while this window was open, and you changed them as well:" ... "Save your values over the other computer's? No keeps the other computer's."
