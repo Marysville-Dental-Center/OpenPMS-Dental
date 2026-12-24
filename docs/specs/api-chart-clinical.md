@@ -825,7 +825,7 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 70. **W** `DI/EhrLabs.cs`, `GetNextOrderNum`, `SaveToDB`: the window's save takes an order with the number of a stored one for that one and replaces it: when two computers save a new order at the same moment, when the next
     number is one that was typed in before, and when a number is typed that another order has. Rule: the next number no order has; a number another order has is refused, and the window says which order has it.
     **Fixed** (`EhrLabs.SaveWindow`: the number is taken and the order stored under a `GET_LOCK`). A message with an order's number still replaces that order. Rule for the API: also with `IsNewOrder`, 409
-    `order_number_taken`, with the `EhrLabNum` of the stored order: so since the service `842ec40dd`. The program still asks before it sends, which an older service needs.
+    `order_number_taken`, with the `EhrLabNum` of the stored order: so since the service `842ec40dd`; the program asks nothing before it sends.
 71. **W** `F/FormEhrLabOrderImport.cs`, `DI/EhrLabs.cs`: an imported message with the number of another patient's order moves that order to the chosen patient, on purpose, but without a word. Rule: a line in the
     security log of both, `Lab order <number> moved to patient #<n> by an imported lab message.` and `... moved from patient #<n> ...`, and the window names the patient it was taken from (the name in the message
     box alone). The order's images stay the old patient's documents, attached to the order; the window says how many, so that a person looks at them and moves them in Images or detaches them. **Fixed.** Rule for the API:

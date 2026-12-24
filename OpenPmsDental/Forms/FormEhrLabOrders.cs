@@ -103,22 +103,10 @@ namespace OpenPmsDental {
 
 		private void ImportLabs(List<EhrLab> listEhrLabs) {
 			for(int i=0;i<listEhrLabs.Count;i++) {
-				EhrLab tempLab=null;//lab from DB if it exists.
-				tempLab=EhrLabs.GetByGUID(listEhrLabs[i].PlacerOrderUniversalID,listEhrLabs[i].PlacerOrderNum);
-				if(tempLab==null){
-					tempLab=EhrLabs.GetByGUID(listEhrLabs[i].FillerOrderUniversalID,listEhrLabs[i].FillerOrderNum);
-				}
-				if(tempLab!=null) {
-					//Date validation.
-					//if(tempLab.ResultDateTime.CompareTo(listEhrLabs[i].ResultDateTime)<=0) {//string compare dates will return 1+ if tempLab Date is greater.
-					//	MsgBox.Show(this,"This lab already exists in the database and has a more recent timestamp.");
-					//	continue;
-					//}
-					//TODO: The code above works, but ignores more recent lab results. Although the lab order my be unchanged there may be updated lab results.
-					//It would be better to check for updated results, unfortunately results have no unique identifiers.
-				}
-				long? patNumFrom=null;
-				int? countImagesLeft=null;
+				//The order's results may be older than the stored ones, and are imported all the same: the order may be unchanged while its results are updated.
+				//It would be better to check for updated results, unfortunately results have no unique identifiers.
+				long patNumFrom=0;
+				int countImagesLeft=-1;
 				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API knows whether the user orders as a provider
 					EhrLab ehrLab=listEhrLabs[i];
 					if(!ClinicalL.TrySave(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true,out patNumFrom,out countImagesLeft))) {
@@ -130,9 +118,10 @@ namespace OpenPmsDental {
 					if(Security.CurUser.ProvNum!=0 && EhrProvKeys.GetKeysByFLName(prov.LName,prov.FName).Count>0) {//The user who is currently logged in is a provider and has a valid EHR key.
 						listEhrLabs[i].IsCpoe=true;
 					}
+					patNumFrom=EhrLabs.GetStored(listEhrLabs[i])?.PatNum??0;
 					listEhrLabs[i]=EhrLabs.SaveToDB(listEhrLabs[i]);//SAVE
 				}
-				FormEhrLabOrderImport.ShowMoved(listEhrLabs[i],patNumFrom??tempLab?.PatNum??0,countImagesLeft);
+				FormEhrLabOrderImport.ShowMoved(listEhrLabs[i],patNumFrom,countImagesLeft);
 				for(int j=0;j<listEhrLabs[i].ListEhrLabResults.Count;j++) {//EHR TRIGGER
 					if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).LabTestCDS) {
 						using FormCDSIntervention FormCDSI=new FormCDSIntervention();

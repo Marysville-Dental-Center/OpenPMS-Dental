@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json.Nodes;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
@@ -19,6 +20,7 @@ namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class ClinicalLabTests {
 		private const string PATH_WHOLE="/ehrlabs/5/Whole";
+		private const BindingFlags MEMBER=BindingFlags.Instance|BindingFlags.NonPublic;
 		private ClinicalKit _kit=null!;
 		private int _numberLast;
 
@@ -150,10 +152,9 @@ namespace OpenPmsApi.Tests {
 			ServeSave();
 			B.EhrLab ehrLab=new B.EhrLab { PatNum=3,PlacerOrderNum="7",PlacerOrderUniversalID="1.2.3" };
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"newer_result","The stored results are newer");
-			Assert.AreEqual(LabSaves.CodeNewerResult,Assert.ThrowsExactly<ApiException>(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out long? _,out int? _)).Code);
+			Assert.AreEqual(LabSaves.CodeNewerResult,Assert.ThrowsExactly<ApiException>(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out long _,out int _)).Code);
 			Assert.AreEqual(0,ehrLab.EhrLabNum);
-			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true,out long? patNumFrom,out int? countImagesLeft);
-			Assert.IsTrue(patNumFrom==null && countImagesLeft==null,"An API that does not say it: the window finds out by itself.");
+			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true,out _,out _);
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual("Message true",body["Source"]+" "+body["EvenIfOlder"]);
 			Assert.IsFalse(body.ContainsKey("IsNewOrder"));
@@ -169,11 +170,42 @@ namespace OpenPmsApi.Tests {
 				jsonObject["ImagesLeftCount"]=2;
 			});
 			B.EhrLab ehrLab=new B.EhrLab { PatNum=3,PlacerOrderNum="7",PlacerOrderUniversalID="1.2.3" };
-			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out long? patNumFrom,out int? countImagesLeft);
+			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out long patNumFrom,out int countImagesLeft);
 			Assert.AreEqual("8 2 3",patNumFrom+" "+countImagesLeft+" "+ehrLab.PatNum);
 			ServeSave(jsonObject => jsonObject["MovedFromPatNum"]=null);
 			LabSaves.SaveMessage(ehrLab,isEvenIfOlder:false,out patNumFrom,out _);
 			Assert.AreEqual(0L,patNumFrom);
+		}
+
+		///<summary>The windows ask the database nothing before an order is saved (there is none here): the API says from whose chart it was taken, and refuses a number another order
+		///has.</summary>
+		[TestMethod]
+		public void TheWindows_AskNothingBeforeTheSave() {
+			SynchronizationContext? synchronizationContext=SynchronizationContext.Current;
+			OpenPmsDental.SetupListsL.ActionShowOverride=x => Assert.Fail(x);
+			try {
+				ServeSave(jsonObject => jsonObject["MovedFromPatNum"]=null);
+				List<B.EhrLab> listEhrLabs=new List<B.EhrLab> { new B.EhrLab { PatNum=3,PlacerOrderNum="7",PlacerOrderUniversalID="1.2.3" } };
+				using OpenPmsDental.FormEhrLabOrderImport formEhrLabOrderImport=new OpenPmsDental.FormEhrLabOrderImport { PatCur=new B.Patient { PatNum=3 } };
+				typeof(OpenPmsDental.FormEhrLabOrderImport).GetField("ListEhrLabs",MEMBER)!.SetValue(formEhrLabOrderImport,listEhrLabs);
+				Assert.IsTrue((bool)typeof(OpenPmsDental.FormEhrLabOrderImport).GetMethod("SaveRouted",MEMBER)!.Invoke(formEhrLabOrderImport,null)!);
+				Assert.IsFalse((bool)_kit.GetBody()["EvenIfOlder"]!);
+				using OpenPmsDental.FormEhrLabOrders formEhrLabOrders=new OpenPmsDental.FormEhrLabOrders();
+				//After the save the grid is filled again, which stops here: the window has no patient.
+				Assert.ThrowsExactly<TargetInvocationException>(() => typeof(OpenPmsDental.FormEhrLabOrders).GetMethod("ImportLabs",MEMBER)!.Invoke(formEhrLabOrders,new object[] { listEhrLabs }));
+				Assert.IsTrue((bool)_kit.GetBody()["EvenIfOlder"]!);
+				Assert.AreEqual(2,_kit.TakeRequests().Count);
+			}
+			finally {
+				OpenPmsDental.SetupListsL.ActionShowOverride=null;
+				SynchronizationContext.SetSynchronizationContext(synchronizationContext);
+			}
+			//Edit Lab Order reads the practice's registered identifiers before it saves, so its Save is not driven here.
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormEhrLabOrderEdit2014.cs");
+			int start=source.IndexOf("if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART",source.IndexOf("void butSave_Click(",StringComparison.Ordinal),StringComparison.Ordinal);
+			string routed=source.Substring(start,source.IndexOf("else {",start,StringComparison.Ordinal)-start);
+			StringAssert.Contains(routed,"TrySaveRouted()");
+			Assert.IsFalse(routed.Contains("ShowNumberTaken"),routed);
 		}
 
 		///<summary>Its answer lost, Save again must not order it a second time.</summary>

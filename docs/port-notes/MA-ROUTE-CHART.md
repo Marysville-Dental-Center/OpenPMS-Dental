@@ -141,8 +141,8 @@ matched, which lab message is older, the counts and texts of the value-set impor
 
 Closed by the API at `842ec40dd`:
 
-- 3: `saveEhrLab`, an order that a message takes from another patient (bug 71): the two lines of the security log in the program's words, and `MovedFromPatNum` and `ImagesLeftCount` in the answer.
-- 4: a new order from the window with a number another order has, whoever numbers it, is refused under a lock of the orders: 409 `order_number_taken`, with the `EhrLabNum` of the other (bug 70).
+- 3: `saveEhrLab`, an order that a message takes from another patient (bug 71): the two lines of the security log in the program's words, and `MovedFromPatNum` and `ImagesLeftCount` in the answer. The windows ask the database no longer (`TheWindows_AskNothingBeforeTheSave`).
+- 4: a new order from the window with a number another order has, whoever numbers it, is refused under a lock of the orders: 409 `order_number_taken`, with the `EhrLabNum` of the other (bug 70). Edit Lab Order no longer asks before it sends; it names the other order after the refusal.
 - The dates and money of the security log's lines, in the computer's format.
 
 **Specified at `a71cb52`, served at `842ec40dd`**, read in the service's code. The program is built for these and tested against the stand-in; against a service without them it would be refused, or lose what is in brackets:
@@ -228,5 +228,8 @@ saves, not the windows. **Bugs 68 to 73 in the direct code**: nine tests in `Lab
 build with analyzers and 11 suites: 5,686 tests, 5,562 passed, 123 skipped, 1 failed: `OperationsThatTakeNoSigner_AreNeverSentOne` (procedures), whose list did not have the new client's `saveSheet` yet; it is corrected on
 `main` by `d6b0cd926`, which this branch did not have. `OpenPmsApiTests` 2,281, 24 skipped of 2,306, `UnitTests` 1,722, 3 skipped of 1,725, `UiRefreshTests` 506, 93 skipped of 599, `EhrTests` 328, 2 skipped of 330,
 `ProjectFileTests` 171, 1 skipped of 172, `BPROCTests` 169, `MiddleTierMockTests` 152, `NoHqTests` 147, `BMEDTests` 31, `M2MEDTests` 28, `FORKSETTests` 27.
+
+**Lab orders without questions before the save** (2026-12-24): `TheWindows_AskNothingBeforeTheSave` runs the import window's save and Lab Orders' import against the stand-in, without a database, and reads Edit Lab Order's from the source; with the look into the database put back it
+failed. Its gate is in [MA-ROUTE-PROC](MA-ROUTE-PROC.md#tests-run).
 
 The release-note lines are in [next.md](../release-notes/next.md).

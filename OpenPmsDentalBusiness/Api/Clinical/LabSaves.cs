@@ -45,14 +45,14 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		///<summary>An order of an imported message, new or in place of the stored one with its numbers. isEvenIfOlder: also when the stored results are newer; else ApiException
 		///with CodeNewerResult, and nothing is stored. ehrLab then is what is stored. patNumFrom: the patient whose chart had the order, 0 when it was not moved;
-		///countImagesLeft: its images that stayed there. Both null while the API does not answer them (section 9, 71).</summary>
-		public static void SaveMessage(P.EhrLab ehrLab,bool isEvenIfOlder,out long? patNumFrom,out int? countImagesLeft) {
+		///countImagesLeft: its images that stayed there.</summary>
+		public static void SaveMessage(P.EhrLab ehrLab,bool isEvenIfOlder,out long patNumFrom,out int countImagesLeft) {
 			JsonObject jsonObjectBody=MakeBody(ehrLab,"Message");
 			jsonObjectBody["EvenIfOlder"]=isEvenIfOlder;
 			jsonObjectBody["EhrLabNum"]=null;//found by its numbers, as SaveToDB does; one that was saved before the next one was refused has a key by now
 			JsonObject jsonObjectAnswer=Save(ehrLab,jsonObjectBody,"");
-			patNumFrom=jsonObjectAnswer.ContainsKey("MovedFromPatNum") ? jsonObjectAnswer["MovedFromPatNum"]?.Deserialize<long>()??0 : (long?)null;
-			countImagesLeft=jsonObjectAnswer.ContainsKey("ImagesLeftCount") ? jsonObjectAnswer["ImagesLeftCount"]?.Deserialize<int>()??0 : (int?)null;
+			patNumFrom=jsonObjectAnswer["MovedFromPatNum"]?.Deserialize<long>()??0;
+			countImagesLeft=jsonObjectAnswer["ImagesLeftCount"]?.Deserialize<int>()??0;
 		}
 
 		private static JsonObject Save(P.EhrLab ehrLab,JsonObject jsonObjectBody,string eTag) {

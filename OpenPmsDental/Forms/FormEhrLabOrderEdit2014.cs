@@ -657,10 +657,7 @@ namespace OpenPmsDental {
 			EhrLabCur.TQ1DateTimeStart=EhrLab.formatDateToHL7(textTQ1Start.Text);
 			EhrLabCur.TQ1DateTimeEnd=EhrLab.formatDateToHL7(textTQ1Stop.Text);
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
-				if(IsNew && !checkAutoID.Checked && ShowNumberTaken()) {//the API takes a new order with the number of a stored one for that one
-					return;
-				}
-				if(!TrySaveRouted()) {
+				if(!TrySaveRouted()) {//also when another order has its number
 					return;
 				}
 			}
