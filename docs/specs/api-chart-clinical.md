@@ -753,7 +753,7 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 42. **W** `F/FormReconcileAllergy.cs`: an allergy gets a new definition also when one of the same name is there, and the prescription alerts and decision support rules on the first one do not fire for the patient. The same
    in `F/FormReconcileProblem.cs` for a problem whose code the list lacks, in `F/FormSheetImport.cs` and `B/EForms/EFormImport.cs` for a checked allergy that is hidden in the list (two problems of one name: the hidden
    one could be taken), and with Add while an "Other" entry is converted. Rule: the definition of that name, one that is not hidden first; a hidden one is used and stays hidden (`AllergyDefs.GetForName`,
-   `DiseaseDefs.GetForName`). A name that a patient types and that matches a hidden allergy stays an "Other" entry, as before. **Fixed** (`Reconcile_AnAllergyThePracticeHasByName_KeepsItsAlert`,
+   `DiseaseDefs.GetForName`). The same for a name that a patient types into an eForm (with 62). **Fixed** (`Reconcile_AnAllergyThePracticeHasByName_KeepsItsAlert`,
    `Reconcile_AProblemThePracticeHasByName_KeepsItsAlert`, `EForm_ACheckedAllergyOrProblemThatIsHidden_KeepsItsAlert`, `OtherConversion_AddOfANameTheListHas_TakesThatOne`).
 43. **W** `F/FormReconcileMedication.cs`: a medication without a code is matched with the first medication that has none either, so a wrong medication is charted. Rule: by its name, else a new one. **Fixed**
    (`Reconcile_AMedicationWithoutACode_IsFoundByItsName_ElseAdded`).
