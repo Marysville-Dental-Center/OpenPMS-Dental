@@ -23,10 +23,12 @@ namespace OpenPmsApi.Tests {
 		public void TestInitialize() {
 			_kit=new ProceduresApiKit();
 			_apiSigners=new ApiSigners();
+			B.ProcedureCodes.FillCacheFromTable(B.Crud.ProcedureCodeCrud.ListToTable(new List<B.ProcedureCode> { new B.ProcedureCode { CodeNum=31,ProcCode="Z0001" } },"ProcedureCode"));
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
+			B.ProcedureCodes.ClearCache();
 			_apiSigners.Dispose();
 			_kit.Dispose();
 		}
@@ -257,9 +259,60 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual(1,_kit.Server.CountSignOuts);
 			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormProcEdit.Routed.cs");
-			StringAssert.Contains(source,"if(ActionCollect!=null && IsUnsaved && !isSignedAfter) {");
+			StringAssert.Contains(source,"if(ActionCollect!=null && IsUnsaved) {");
 			StringAssert.Contains(source,"procedureSave.Signers=apiSigners;");
 			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Main Modules","ControlAccount.QuickCharge.cs"),"listProcedureSaves.ForEach(x => x.Signers?.Dispose());");
+		}
+
+		///<summary>A pad's or digital signature is made in the window, with the key its note will have, and put on the note rows of the one save after it: the click keeps its one line.
+		///One whose note was stored with another text is not used, and the user is told.</summary>
+		[TestMethod]
+		public void QuickCharge_SignedOnAPad_GoesWithTheOthers_AndIsSignedAfterTheOneSave() {
+			ChangeUser(8);
+			_kit.TakeRequests();
+			_kit.ServeCreate();
+			_kit.Api.Serve(ApiOperations.SignProcedureNotes,call => new JsonObject { ["Signed"]=new JsonArray(),["Skipped"]=new JsonArray() });
+			ProcedureSave MakeSigned(string billingNote,string note,ApiSigner? apiSigner,bool isLocked) {
+				ProcedureSave procedureSave=MakeCharge(billingNote,apiSigner);
+				procedureSave.Signature=null;
+				procedureSave.Note=note;
+				procedureSave.SignatureMade=new ProcNoteSignatureMade(ProcedureNotesApi.GetKeyTextToStore(note,apiSigner?.UserNum??7),"sealed "+billingNote,isTopaz:billingNote=="A");
+				procedureSave.IsLockedWithSignature=isLocked;
+				return procedureSave;
+			}
+			//The numbers the stand-in gives next. The third note was stored with another text than the one signed.
+			foreach((long procNum,string keyText) in new[] { (901L,"Seen.\nTwice.8"),(902L,"Seen.7"),(903L,"Changed.7") }) {
+				_kit.Api.Documents["/procedurelogs/"+procNum+"/SignatureKey"]=new JsonObject { ["ProcNoteNum"]=procNum-830,["KeyText"]=keyText };
+			}
+			List<ProcedureSave> listProcedureSaves=new List<ProcedureSave> { MakeSigned("A","Seen.\r\nTwice.",_apiSigners.Get(),isLocked:true),MakeSigned("B","Seen.",null,isLocked:false),
+				MakeSigned("C","Seen.",null,isLocked:true),MakeCharge("D",null) };
+			ProceduresEntered proceduresEntered=ProcedureSaves.CreateQuickCharges(listProcedureSaves,(x,procedure) => null);
+			Assert.AreEqual(4,proceduresEntered.Entered.Count);
+			List<JsonObject> listBodies=_kit.GetBodies();
+			Assert.AreEqual(4,listBodies[0]["Entries"]!.AsArray().Count);
+			AssertJson("{'IsLocked':true,'IsSameSave':true,'ProcNums':[901],'Signatures':[{'ProcNoteNum':71,'ProcNum':901,'SigIsTopaz':true,'Signature':'sealed A'}]}",listBodies[1]);
+			AssertJson("{'IsSameSave':true,'ProcNums':[902],'Signatures':[{'ProcNoteNum':72,'ProcNum':902,'SigIsTopaz':false,'Signature':'sealed B'}]}",listBodies[2]);
+			CollectionAssert.AreEqual(new[] { true,true,true,false,false,false },GetSignerHeaders().Select(x => x!="").ToArray(),"The one save, and what user 8 signs, with its key.");
+			_kit.AssertRequests("POST /procedurelogs/Batch","GET /procedurelogs/901/SignatureKey","POST /procedurelogs/SignNotes","GET /procedurelogs/902/SignatureKey",
+				"POST /procedurelogs/SignNotes","GET /procedurelogs/903/SignatureKey");
+			CollectionAssert.AreEqual(new[] { true,false,false,false },listProcedureSaves.Select(x => x.Procedure.IsLocked).ToArray(),"Locked only with its signature.");
+			Assert.AreEqual("The procedure was saved, but its note was not signed: Z0001 #3 MO\r\nThe note was stored with another text than the one signed.",
+				ProcedureSaves.GetTextNotSigned(proceduresEntered.NotSigned));
+		}
+
+		[TestMethod]
+		public void QuickCharge_ASignatureTheApiRefuses_LeavesTheChargeEntered_AndIsNamed() {
+			_kit.ServeCreate();
+			_kit.Api.Serve(ApiOperations.SignProcedureNotes,call => throw Refused(403,"providers_only","Notes can only be signed by providers."));
+			_kit.Api.Documents["/procedurelogs/901/SignatureKey"]=new JsonObject { ["ProcNoteNum"]=71,["KeyText"]="Seen.7" };
+			ProcedureSave procedureSave=MakeCharge("A",null);
+			procedureSave.Signature=null;
+			procedureSave.SignatureMade=new ProcNoteSignatureMade("Seen.7","sealed",isTopaz:true);
+			ProceduresEntered proceduresEntered=ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { procedureSave },(x,procedure) => null);
+			Assert.AreEqual((1,0,1),(proceduresEntered.Entered.Count,proceduresEntered.Refused.Count,proceduresEntered.NotSigned.Count));
+			StringAssert.Contains(proceduresEntered.NotSigned[0].reason,"Notes can only be signed by providers.");
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Main Modules","ControlAccount.QuickCharge.cs");
+			StringAssert.Contains(source,"ProcedureSaves.GetTextNotSigned(proceduresEntered.NotSigned)");
 		}
 		#endregion A quick charge of several, of different persons
 

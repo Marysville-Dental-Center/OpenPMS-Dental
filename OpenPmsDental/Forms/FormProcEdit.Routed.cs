@@ -207,12 +207,22 @@ namespace OpenPmsDental {
 					AutomationL.Trigger(EnumAutomationTrigger.DoNotBillInsuranceCheck,null,procedure.PatNum,triggerObj:procedure);
 				}
 			}
-			if(ActionCollect!=null && IsUnsaved && !isSignedAfter) {
+			if(ActionCollect!=null && IsUnsaved) {
+				if(isSignedAfter) {
+					procedureSave.SignatureMade=TryMakeSignature();
+					if(procedureSave.SignatureMade==null) {
+						_procedure.IsLocked|=isLockedAfter;
+						return;//the window stays open
+					}
+					procedureSave.IsLockedWithSignature=isLockedAfter;
+				}
 				ApiSigners apiSigners=_apiSigners.HandOver();//this window closes before the procedure is stored
 				procedureSave.Signers=apiSigners;
+				Action actionDictationSaved=_dictationNoteBox?.SavedLater(_procedure.Note);
 				ActionCollect(procedureSave,() => {
 					apiSigners.LogWaiting(procedure.ProcNum);
 					AfterStored();
+					actionDictationSaved?.Invoke();
 				});
 				DialogResult=DialogResult.OK;
 				return;
@@ -252,6 +262,20 @@ namespace OpenPmsDental {
 			}
 			_dictationNoteBox?.Saved(_procedure.Note);
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>The pad's or digital signature of a procedure that is stored once this window is closed, made with the key its note will have. Null, after a message, when the
+		///pad's software is gone.</summary>
+		private ProcNoteSignatureMade TryMakeSignature() {
+			string keyText=ProcedureNotesApi.GetKeyTextToStore(textNotes.Text,_Userod.UserNum);
+			try {
+				string signature=_signatureRead!=null && _keyDataSignatureRead==keyText ? _signatureRead : signatureBoxWrapper.GetSignature(keyText);
+				return new ProcNoteSignatureMade(keyText,signature,signatureBoxWrapper.GetSigIsTopaz());
+			}
+			catch(Helper32Exception ex) {
+				MessageBox.Show(this,ex.Message);
+				return null;
+			}
 		}
 
 		///<summary>Signs the note with the signature this computer encrypts, and locks the procedure with it. isSameSave: the note was saved a moment ago, and its row takes the

@@ -6,6 +6,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness.Api.Speech;
@@ -176,6 +177,18 @@ namespace OpenPmsDental {
 			if(_dictationNoteInserts.Count>0) {
 				_dictationHost?.NoteSaved(_dictationNoteInserts.TakeAccepted(noteTextSaved,noteTextOutside));
 			}
+		}
+
+		///<summary>The same for a record that is stored only after this window closed (a quick charge of several): called once it is stored, the action accepts the dictations. Never
+		///called, they stay in My dictations.</summary>
+		public Action SavedLater(string noteTextSaved) {
+			DictationHost? dictationHost=_dictationHost;
+			List<long> listJobNums=_dictationNoteInserts.Count>0 ? _dictationNoteInserts.TakeAccepted(noteTextSaved) : new List<long>();
+			return () => {
+				if(listJobNums.Count>0) {
+					dictationHost?.NoteSaved(listJobNums);
+				}
+			};
 		}
 
 		private void End() {

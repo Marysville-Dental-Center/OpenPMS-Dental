@@ -52,8 +52,10 @@ namespace OpenPmsDental {
 				}
 			}
 			string textRefused=ProcedureSaves.GetTextRefused(proceduresEntered.Refused);
-			if(textRefused!="") {
-				MessageBox.Show(this,textRefused);
+			string textNotSigned=ProcedureSaves.GetTextNotSigned(proceduresEntered.NotSigned);
+			string text=string.Join("\r\n\r\n",new[] { textRefused,textNotSigned }.Where(x => x!=""));
+			if(text!="") {
+				MessageBox.Show(this,text);
 			}
 			if(isAdded || proceduresEntered.Entered.Count>0) {
 				ModuleSelected(_patient.PatNum);
