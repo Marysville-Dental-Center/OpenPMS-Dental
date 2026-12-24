@@ -757,7 +757,8 @@ and delete of a payment write both sides**; every check of the accounting side r
 | new payment with an account, or an old one that gets its first | the payment's date |
 | payment's amount or account changed, or its type to one without an account | the dates of its transaction's entries |
 | anything else of a payment (note, date, splits), an income transfer, a payment whose type has no account | nothing |
-| voids, refunds, repeating charges, payment plans, insurance payments, transfers made by the program | nothing: they make no accounting transaction |
+| the void of a payment that has an accounting transaction | none: it makes the opposite transaction on the day of the void ([api-ledger.md](api-ledger.md), 4.2; owner, 2026-12-23: "Yes, make it") |
+| refunds, repeating charges, payment plans, insurance payments, transfers made by the program, and the void of a payment without one | nothing: they make no accounting transaction |
 | a transaction edited or deleted in Accounting | 3.1.1 |
 
 None of them writes an accounting log line. Match the entries by what they are (the asset account's, and the other), not by their amount (the program does so only at an old amount of 0, bug 22). **Until M-J has moved:**
