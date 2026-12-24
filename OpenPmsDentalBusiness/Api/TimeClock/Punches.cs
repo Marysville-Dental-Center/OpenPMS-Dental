@@ -211,7 +211,7 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 		}
 
 		private static ClockEventPunched Send(Punch punch,bool isLate,bool isGivingUp) {
-			PunchClockEventRequest punchClockEventRequest=new PunchClockEventRequest { PunchKey=punch.PunchKey,EmployeeNum=punch.EmployeeNum,Punch=punch.Kind.ToString() };
+			PunchClockEventRequest punchClockEventRequest=new PunchClockEventRequest { PunchKey=Guid.ParseExact(punch.PunchKey,"N").ToString("D"),EmployeeNum=punch.EmployeeNum,Punch=punch.Kind.ToString() };
 			if(punch.Kind==PunchKind.In) {
 				punchClockEventRequest.IsWorkingHome=punch.IsWorkingHome;
 				punchClockEventRequest.ClinicNum=punch.ClinicNum;
@@ -251,7 +251,7 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 					return null;
 				}
 				Punch? punch=JsonSerializer.Deserialize<Punch>(ProtectedData.Unprotect(File.ReadAllBytes(path),_arrayEntropy,DataProtectionScope.CurrentUser));
-				return punch!=null && Path.GetFileNameWithoutExtension(path)==punch.PunchKey ? punch : null;
+				return punch!=null && Path.GetFileNameWithoutExtension(path)==punch.PunchKey && Guid.TryParseExact(punch.PunchKey,"N",out Guid _) ? punch : null;
 			}
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is CryptographicException || ex is JsonException) {
 				Logger.WriteError("A punch kept on this computer could not be read: "+ex.GetType().Name,"TimeClock");

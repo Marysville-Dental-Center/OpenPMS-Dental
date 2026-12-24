@@ -55,6 +55,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(new DateTime(2026,3,4,8,2,3),punchResult.DateTimeMade);
 			JsonObject body=_kit.GetBody();
 			CollectionAssert.AreEquivalent(new[] { "PunchKey","EmployeeNum","Punch","IsWorkingHome","ClinicNum" },body.Select(x => x.Key).ToList(),"The server's clock counts.");
+			StringAssert.Matches((string)body["PunchKey"]!,new System.Text.RegularExpressions.Regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"),"A UUID with its hyphens: the API refuses any other.");
 			Make(PunchKind.Lunch);
 			CollectionAssert.AreEquivalent(new[] { "PunchKey","EmployeeNum","Punch" },_kit.GetBody().Select(x => x.Key).ToList());
 			Assert.AreEqual("Lunch",(string)_kit.GetBody()["Punch"]!);
@@ -88,7 +89,7 @@ namespace OpenPmsApi.Tests {
 			_kit.Server.ClearRequests();
 			Assert.AreEqual(2,Punches.ForThisComputer().SendWaiting());
 			List<JsonObject> listBodies=_kit.Server.GetRequests().Select(x => JsonNode.Parse(x.Body)!.AsObject()).ToList();
-			CollectionAssert.AreEqual(listPunches.Select(x => x.PunchKey).ToList(),listBodies.Select(x => (string)x["PunchKey"]!).ToList());
+			CollectionAssert.AreEqual(listPunches.Select(x => Guid.Parse(x.PunchKey)).ToList(),listBodies.Select(x => Guid.Parse((string)x["PunchKey"]!)).ToList());
 			Assert.IsTrue(listBodies.All(x => (bool)x["IsLate"]! && (long)x["PressedByUserNum"]==AreaKit.UserNumMe));
 			StringAssert.StartsWith((string)listBodies[0]["DateTime"]!,"2026-03-04T08:02:00");
 			StringAssert.StartsWith((string)listBodies[1]["DateTime"]!,"2026-03-04T12:00:00");
