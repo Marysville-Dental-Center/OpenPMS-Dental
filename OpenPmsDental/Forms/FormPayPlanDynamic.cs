@@ -1498,6 +1498,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"This payment plan has been deleted by another user.");
 				return false;
 			}
+			if(IsStoredDateLocked()) {//the typed date is checked with the terms
+				return false;
+			}
 			if(textAPR.Text=="") {
 				textAPR.Text="0";
 			}
@@ -1539,8 +1542,13 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>True, with the message, when the plan was stored with a date in the locked time: typing a newer date opens no locked plan.</summary>
+		private bool IsStoredDateLocked() {
+			return !_payPlanOld.IsNew && Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,_payPlanOld.PayPlanDate);
+		}
+
 		private void butDelete_Click(object sender,System.EventArgs e) {
-			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text))) {
+			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text)) || IsStoredDateLocked()) {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete payment plan? All debits and credits will also be deleted, and all recurring charges associated to the payment plan will stop and their settings will be cleared.")) {

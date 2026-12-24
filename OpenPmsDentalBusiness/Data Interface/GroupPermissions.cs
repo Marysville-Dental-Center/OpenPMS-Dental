@@ -476,8 +476,8 @@ namespace OpenPmsDentalBusiness{
 			List<long> listUserGroupNums=listUserGroupsForUserWithAdjTypeDeny.Select(x => x.UserGroupNum).ToList();
 			List<GroupPermission> listGroupPermissions=GetForUserGroups(listUserGroupNums, EnumPermType.AdjustmentTypeDeny)
 				.FindAll(x => x.FKey==defAdjType.DefNum || x.FKey==0);// Fkey of 0 means all adjTypeDefs were selected
-			//Return true when not all the user's groups with AdjustmentTypeDeny have the adjTypeDef.DefNum checked or have the Fkey value of 0 so the adjustment is not blocked.
-			if(listGroupPermissions.IsNullOrEmpty() || listGroupPermissions.Count!=listUserGroupsForUser.Count ) {
+			//Denied only when every one of the user's groups has the adjTypeDef.DefNum checked or an FKey of 0. The groups are counted, not the rows: a group can have a row of each kind.
+			if(listGroupPermissions.IsNullOrEmpty() || !listUserGroupsForUser.All(x => listGroupPermissions.Exists(y => y.UserGroupNum==x.UserGroupNum))) {
         return true;
 			}
 			if(suppressMessage) {

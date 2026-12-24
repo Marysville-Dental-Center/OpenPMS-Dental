@@ -1,6 +1,6 @@
-# Port note: BUGS-LEDGER-2, one payment for each approved charge
+# Port note: BUGS-LEDGER-2, one payment for each approved charge, and adjustments
 
-The bugs that came out when the API's session read [api-ledger.md](../specs/api-ledger.md) point by point: numbers 46 to 49, 59 to 61 and 63 of its section 9, each with a test that failed on the code as it was (57 and 58, the deposit's log lines, are left for the API). After
+The bugs that came out when the API's session read [api-ledger.md](../specs/api-ledger.md) point by point: numbers 46 to 54 and 59 to 63 of its section 9, each with a test that failed on the code as it was (57 and 58, the deposit's log lines, are left for the API). After
 [BUGS-LEDGER](BUGS-LEDGER.md) and [ANS-LEDGER](ANS-LEDGER.md), and before the area moves to the API. The same reading corrected the document in some twenty places.
 
 No schema change, no layout change. New texts are listed at the end.
@@ -69,6 +69,12 @@ ORDER BY d.DateDeposit,d.DepositNum;
 | 47 Charged, then voided in the same window, while Save refused the payment: the void was not recorded | Recorded all the same; the payment stays as it was charged | `FormPayment.cs`, `FormPayment.OwnPayment.cs` | `ChargedThenVoided_WhenSaveRefuses_TheVoidIsRecorded` |
 | 48 Deleting a payment that was put on a deposit meanwhile deleted its accounting transaction and kept the payment | The deposit is read first | `FormPayment.cs` | `Delete_OfAPaymentDepositedMeanwhile_KeepsItsAccountingTransaction` |
 | 49 Apply Sales Tax pressed twice taxed twice | Once for each procedure; those that have it are named | `ControlAccount.cs` | `ApplySalesTax_Twice_TaxesOnce_AndNamesTheProcedure` |
+| 50 With a changed provider, only some of the splits' payments were checked | All of them | `FormAdjust.cs` | `ProviderChanged_EverySplitsPaymentHasToBeOpen` |
+| 51 Add Multiple Adjustments asked one of the two questions about Transworld | Each that applies | `FormAdjMulti.cs` | `AddMultiple_ExcludedAndNotExcluded_AsksBothQuestions` |
+| 52 An adjustment of 0 on an older day was refused to who may create adjustments of the last days | Edit Zero is enough, whatever the day; the global lock holds | `FormAdjust.cs` | `AdjustmentOfZero_OnAnotherDay_NeedsOnlyEditZero` |
+| 53 A list of zeros went through in locked time | The global lock holds for zeros too | `FormAdjMulti.cs` | `AddMultiple_ZerosInLockedTime_AreRefused` |
+| 54 Adjustment types denied to a group: rows were counted, not groups | Denied only when every group of the user denies the type | `GroupPermissions.cs` | `AdjustmentTypeDenied_CountsGroups_NotRows` |
+| 62 A payment plan dated in locked time could be saved or deleted by typing a newer date first | The global lock holds for the stored date too, in both plan windows; closing a plan asks no lock, as before | `FormPayPlan.cs`, `FormPayPlanDynamic.cs` | `PlanStoredInLockedTime_TypingANewerDate_NeitherSavesNorDeletesIt` |
 | 63 A payment by PaySimple on a card that another company saved last had that company as its source | PaySimple's own source | `PaySimple.cs` | `AnotherSale_OnAPaymentWithAnApprovedCharge_IsAPaymentOfItsOwn_ForEveryProcessor` |
 
 The tests of 46: `tests/BPAYTests/OwnPaymentTests.cs`, for PayConnect, PaySimple, X-Charge and Global Payments V1 and V2, on fake processors.
@@ -122,6 +128,14 @@ the same payment (`ASale_AfterAnAuthorizationOnly_IsTheSamePayment`). No card pr
 **Gate** (2026-12-24): full build, no errors. AccountingTests 34, BACCTTests 50, BPAYTests 187, M2CLAIMRCVTests 54, M2ERATests 56, M2PAYWTests 33, M2RECURTests 55, MiddleTierMockTests 152, NoHqTests 147, S3aM1Tests 68,
 VendorDirectTests 876 and VGPTests 78, all passed; ProjectFileTests 171 of 172 (1 skipped); OpenPmsApiTests 2267 of 2292 (24 skipped; `OperationsThatTakeNoSigner_AreNeverSentOne` failed on the base too and is fixed on
 main since `d6b0cd926`).
+
+## Proposed release-note lines
+
+- **Changing the provider of an adjustment** needs the right to change the payment of every split on it, not only of the first; a payment in a locked month doesn't change.
+- **Add Multiple Adjustments** asks about Transworld for each kind of adjustment type in the list, and keeps to the global lock date also for amounts of $0.00.
+- **Payment plans in locked time.** A payment plan whose date is in the locked time can no longer be saved or deleted by typing a newer date first.
+- **An adjustment of $0.00 on an older day** can be saved by everyone who has Adjustment Edit Zero, not only by users without Adjustment Create.
+- **Adjustment types denied to a user group** are denied to a user only when all the user's groups deny them.
 
 ## New texts
 

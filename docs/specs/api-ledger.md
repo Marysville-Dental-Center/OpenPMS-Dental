@@ -425,7 +425,7 @@ answer to a card's deletion, where it is empty and the note is "Deleted CreditCa
 **One payment for each approved charge** (bug 46). A payment has one approved charge or refund at most. A further sale or refund started from a payment that has one makes a payment of its own: same patient and clinic, the
 draft's splits, the processor's payment type, dated today, its own accounting transaction when the type is linked; the first one doesn't change. An authorization isn't a charge: the sale or capture that
 follows completes the same payment. CareCredit's page is refused for such a payment: "This payment already has an approved card transaction. Enter the CareCredit purchase as a new payment."
-**The same amount twice in a day** (owner, 2026-12-24: "Yes, always ask"; [owner-questions.md](../decisions/owner-questions.md), "Card charges and EOBs (2026-12-24)"). Before a sale by any card company, when the patient has a
+**The same amount twice in a day** (owner, 2026-12-24: "Yes, always ask"; [owner-questions.md](../decisions/owner-questions.md#card-charges-and-eobs-2026-12-24)). Before a sale by any card company, when the patient has a
 completed card payment of exactly that amount dated today, from any of them: "This patient already has a card payment of this amount today. Charge again?" (409 `question`, `same_amount_today`). One question,
 never a refusal; not for a refund, a void, an authorization, an insurer's card or a recurring charge, which has a rule of its own. The payment the sale is started from doesn't count.
 **A late approval** (after `NotCharged`, or after the window gave up) always makes the attempt `Approved` and raises an alert. A payment of that patient and amount, dated from the attempt's day on, that belongs to
@@ -557,14 +557,15 @@ the families done.
 provider must be selected first."; "Payment plan date cannot be set for the future."; "An insurance plan must be selected."; "All treatment credits (excluding adjustments) must
 have a procedure."; "Not allowed to change the guarantor because payments are attached."; "Not allowed to change the guarantor without first clearing the amortization
 schedule."; questions "Tx Completed Amt and Total Amount do not match, continue?", "Total Tx Amt and Total Amount do not match, continue?", "Change term Total Amount to match
-Total Tx Amount?"; lock. Schedule: "Please enter an amount first."; "Please enter a term or payment amount first."; "Payment cannot be 0."; "Please choose either Number of
+Total Tx Amount?"; lock, on the typed date and on the date the plan is stored with (bug 62). Schedule: "Please enter an amount first."; "Please enter a term or payment amount first."; "Payment cannot be 0."; "Please choose either Number of
 Payments or Payment Amt."; "Term cannot be less than 1."; "Down payment must be less than or equal to total amount."; "Replace existing amortization schedule?"; "This payment
 plan will never be paid off. ...". Recalculate: "Insurance payment plans can't be recalculated."; "The payment plan has been completely paid and can't be recalculated.".
 
 **Writes today:** the pre-made row; adjustments of the plan (`Adjustments.Insert`, `tsitranslog`, log "Adjustment created from payment plan for <ref>, <C>"), once each
 (bug 11), after "This payment plan has been deleted by another user."; signal; plan; log lines (3.5); sheet change log; charges with the plan's provider and clinic; `Sync`;
 charge log lines. **`saveStaticPayPlan`** `{PayPlanNum or none, the plan's fields, Charges (whole list, key required), Adjustments (new ones only)}`: check; new: plan first;
-charges; adjustments; plan; log. *Stop:* a plan whose charges are the old ones; the same request ends it. **No pre-made row:** production, templates and Sign & Print save first
+charges; adjustments; plan; log. *Stop:* a plan whose charges are the old ones; the same request ends it. **A new static patient plan does not exist** (422): the program makes new patient plans as dynamic ones only;
+a static one is opened, saved, closed and deleted. **Clear, Recalculate and Close delete charges that have payments** and leave their splits with the number of a charge that is gone; the API keeps such a split on the plan, with `PayPlanChargeNum` 0. **No pre-made row:** production, templates and Sign & Print save first
 and get the number. The ortho case window does the same (M-B's `saveOrthoCase` takes `PayPlanNum`).
 
 ### 4.16 Dynamic payment plan (`F/FormPayPlanDynamic.cs:1494`, `PPE` 2057) → `saveDynamicPayPlan`
@@ -572,12 +573,12 @@ and get the number. The ortho case window does the same (M-B's `saveOrthoCase` t
 Load: `issueDynamicPayPlanCharges` and `listProjectedPayPlanCharges` (served). Terms (`PPE` 1988, each line that applies): "Please enter a payment amount."; "Please enter a term
 or payment amount first."; "Payment plan date cannot be set for the future."; "Payment cannot be 0."; "Please choose either Number of Payments or Payment Amt."; "Term cannot be
 less than 1."; "Down payment must be less than or equal to total amount."; "Payment plans with APR must be locked. Remove the APR or check the Locked box."
-(`PayPlanRequireLockForAPR`); the global lock's words. "The payment plan terms have been changed. You should use the Create Schedule button before saving. Continue anyway?";
+(`PayPlanRequireLockForAPR`); the global lock's words, on the typed date and on the stored one (bug 62). "The payment plan terms have been changed. You should use the Create Schedule button before saving. Continue anyway?";
 `PayPlanUnlock` to unlock: "Not authorized to unlock payment plans."; "Not allowed to change the guarantor when charges have been created."
 
 **Order today:** new: down payment charges; the charges due until today; then `AmountOverride` on every link when locking; plan; links `Sync`; completed amount's log; unlock's
 log; the plan's log lines. **`saveDynamicPayPlan`** `{PayPlanNum or none, terms, Links (whole, key required), IsLocked, TemplateNum}`: check; new: plan, then links, down payment
-charges, charges due; existing: links, then plan. The charges are the API's own calculation, as its job's. *Stop:* a new plan without its first charges: the nightly run issues
+charges, charges due; existing: links, then plan. 409 `on_other_plan` only for production added in this save: a procedure may be on an insurance plan and on one other, and what was on two before stays. The charges are the API's own calculation, as its job's. *Stop:* a new plan without its first charges: the nightly run issues
 those due; the down payment only the same request, and never the job: the program issues it only in a new plan's first save, and a plan whose
 production was taken off looks the same. An alert names a save left unfinished.
 
@@ -586,7 +587,7 @@ production was taken off looks the same. An alert names a save left unfinished.
 | Window step | Today | Operation |
 |---|---|---|
 | Remove production (`PPE` 2218) | "The selected item will be permanently deleted from the Payment Plan.\r\n..."; charges and links deleted at once; "Some production was not able to be removed due to having patient payments attached. Remove those first."; log (bug 13) | `removePayPlanProduction` `{PayPlanLinkNums}`: only this plan's charges of each item without splits; `PayPlanChargeEdit` log |
-| Issue the next charge early (1096) | "No more charges can be created."; log | `createPayPlanCharge` with `Next` true: the API's projected charge, one per call |
+| Issue the next charge early, Add Charge (1096) | "No more charges can be created."; the log has only the charges whose date or amount staff changed afterwards; the API writes a line for every added charge, with its date and amount | `createPayPlanCharge` with `Next` true: the API's projected charge, one per call |
 | Edit a charge (303, 997; account 1193; FormPayPlanChargeSelection) | "The selected charge hasn't been posted yet. Only posted charges can be edited."; "Charges with payments attached cannot be edited."; "Down payment charges cannot be altered. To make changes to the down payment, the current payment plan will need to be deleted and a new payment plan created in its place."; "Principal cannot be greater than the remaining production value of $<x>."; "The phrase 'Down Payment' cannot be used in the notes."; "Payment plan adjustments cannot have negative principal." | `updatePayPlanCharge`; `PayPlanChargeDateEdit` only for the date and an APR |
 | Delete charges (241, 294; account 1224) | "Cannot delete[ down payment charges, or] charges with payments attached." | `deletePayPlanCharges` `{PayPlanChargeNums}`, those that can't be named in the answer |
 | Zero out a date (FormPayPlanChargeSelection 99) | "You are about to zero out all charges for this charge date. Do you still want to continue?" | `updatePayPlanCharge` for each is N calls: `zeroPayPlanCharges` `{PayPlanNum, ChargeDate}` |
@@ -594,7 +595,7 @@ production was taken off looks the same. An alert names a save left unfinished.
 
 ### 4.18 Delete a payment plan (`DI/PayPlans.cs:605`) → `deletePayPlan`
 
-`PayPlanEdit`. "You cannot delete a payment plan with patient payments attached.  Unattach the payments first."; "... insurance payments attached ...". Question "Delete payment
+`PayPlanEdit`; the global lock on the typed and on the stored date (bug 62; closing asks no lock). "You cannot delete a payment plan with patient payments attached.  Unattach the payments first."; "... insurance payments attached ...". Question "Delete payment
 plan? All debits and credits will also be deleted, and all recurring charges associated to the payment plan will stop and their settings will be cleared." Order: prepayments
 taken off (log), claim procedures (`detachClaimProcsFromPayPlan`, the service's own code), charges, links, `orthoplanlink`, cards' recurring settings, then the plan last (today
 before `orthoplanlink`); log "Payment Plan deleted.".
@@ -941,6 +942,14 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
     stays as it was charged, and its void is recorded.
 48. `F/FormPayment.cs`, Delete: a payment that someone else put on a deposit while its window was open lost its accounting transaction, and was then refused and kept. **Fixed**: the deposit is read first.
 49. `MM/ControlAccount.cs`, Add Sales Tax: pressed twice, it taxed twice. **Fixed**: 4.13.
+50. `F/FormAdjust.cs`: with a changed provider, only the payments of the splits up to the first with another provider were checked for `PaymentEdit`, and all the splits were changed, also one of a payment in a
+    locked month. **Fixed**: every split's payment.
+51. `F/FormAdjMulti.cs`: with an excluded type among others, staff were asked only about the excluded one, not that the others could result in a charge by Transworld. **Fixed**: each question that applies.
+52. `F/FormAdjust.cs`: a new adjustment of 0 on a day past the user's limit for `AdjustmentCreate` was refused to a user with `AdjustmentEditZero`, though one without `AdjustmentCreate` could save it.
+    **Fixed**: 4.10.
+53. `F/FormAdjMulti.cs`: a list of nothing but zeros went through in locked time. **Fixed**: the global lock holds for zeros too, as in Edit Adjustment.
+54. `DI/GroupPermissions.cs` `HasPermissionForAdjType`: rows were counted, not groups. A group with a row for every type and one for this type: its user was allowed the type, and a user who was also in a
+    group that allows it was refused. **Fixed**: denied only when every group of the user denies it. (The Security window never stores both rows; an older or a central database can have them.)
 57. `F/FormDepositEdit.cs`, Save: a new deposit is logged only when it makes an accounting transaction. **Left for the API**: always "<date> New <amount>" under `DepositSlips` (4.25).
 58. `F/FormDepositEdit.cs`, Delete: no line is written. **Left for the API**: one under `DepositSlips` with the date, the amount and how many payments were taken off (4.25).
 59. `DI/ClaimPayments.cs` `HasAutoDeposit`: a deposit with one insurance payment counted as an automatic one whatever else was on it. With `ShowAutoDeposit` on, a deposit slip with one check and patient payments got the
@@ -952,6 +961,8 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
 61. `DI/ClaimPayments.cs` `Update`, with `ShowAutoDeposit` on: patient and insurance payments of the deposit were joined and added up together, so each amount counted once for every payment of the other kind, and the sums were compared to
     the last bit. A check on a slip with several payments could not be saved, though nothing about its amount had changed. **Fixed**: each kind added up by itself, compared to half a cent; a check that keeps its
     deposit and its amount is never refused. `updateClaimPayment` and `createClaimPayment` need the same sums.
+62. `F/FormPayPlan.cs`, `F/FormPayPlanDynamic.cs`, Save and Delete: the global lock was asked for the date typed in the window only, so a plan dated in locked time was saved or deleted by typing a newer date. **Fixed**: for the
+    stored date too, in the same words; closing a plan still asks no lock.
 63. `B/WebBridges/PaySimple.cs`: a payment by PaySimple took its source from the saved card, which can have tokens of several companies: with a card last saved by another one, the payment was recorded as that company's.
     **Fixed**: always PaySimple's own source (card, bank account or its web page).
 70. `DI/Payments.cs`, `AlterLinkedEntries`: when a payment's accounting transaction got another asset account, the other entry's `Splits` went on naming the old one. **Fixed in the program:** it is written anew, as the API does.

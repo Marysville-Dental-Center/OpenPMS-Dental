@@ -923,10 +923,15 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Payment plan date cannot be set for the future.");
 				return true;
 			}
-			if(!isClosingPlan && Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text))) {
+			if(!isClosingPlan && (Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text)) || IsStoredDateLocked())) {
 				return true;
 			}
 			return false;
+		}
+
+		///<summary>True, with the message, when the plan was stored with a date in the locked time: typing a newer date opens no locked plan.</summary>
+		private bool IsStoredDateLocked() {
+			return !IsNew && Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,_payPlanOld.PayPlanDate);
 		}
 
 		private PayPlanFrequency GetFrequencyForFormPaymentPlanOptions(FormPaymentPlanOptions formPaymentPlanOptions) {
@@ -1290,7 +1295,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butDelete_Click(object sender,System.EventArgs e) {
-			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text))) {
+			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text)) || IsStoredDateLocked()) {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete payment plan? All debits and credits will also be deleted, and all recurring charges associated to the payment plan will stop and their settings will be cleared.")) {

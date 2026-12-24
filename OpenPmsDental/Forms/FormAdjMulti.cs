@@ -575,15 +575,17 @@ namespace OpenPmsDental {
 				}
 			}
 			if(_program.Enabled && Patients.IsGuarCollections(_patientGuar.PatNum) && _listExcludedAdjTypeNums.Any(x => x>0)) {
-				List<Adjustment> listAdjustmentsPosExcluded=_listAdjustments.FindAll(x=>_listExcludedAdjTypeNums.Contains(x.AdjType));
-				List<Adjustment> listAdjustmentsNegExcluded=_listAdjustments.FindAll(x=>_listExcludedAdjTypeNums.Contains(x.AdjType));
-				string msgTxt="The guarantor of this family has been sent to TSI for a past due balance and you have selected an adjustment type that will be synched with TSI."
-					+" This balance adjustment could result in a TSI charge for collection. Continue?";
-				if(listAdjustmentsPosExcluded.Count()>0 || listAdjustmentsNegExcluded.Count()>0) {
-					msgTxt="The guarantor of this family has been sent to TSI for a past due balance and you have selected an adjustment type that is excluded from being synched with TSI."
-						+" This will not reduce the balance sent for collection by TSI. Continue?";
+				//The list can have both kinds: each question that applies.
+				if(_listAdjustments.Exists(x => _listExcludedAdjTypeNums.Contains(x.AdjType))
+					&& !MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance and you have selected an adjustment type that is excluded from being synched with TSI."
+						+" This will not reduce the balance sent for collection by TSI. Continue?"))
+				{
+					return;
 				}
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,msgTxt)) {
+				if(_listAdjustments.Exists(x => !_listExcludedAdjTypeNums.Contains(x.AdjType))
+					&& !MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance and you have selected an adjustment type that will be synched with TSI."
+						+" This balance adjustment could result in a TSI charge for collection. Continue?"))
+				{
 					return;
 				}
 			}
@@ -596,6 +598,13 @@ namespace OpenPmsDental {
 				listPatNums:ListTools.FromSingle(_patient.PatNum),
 				isIncomeTxfr:!radioIncludeAll.Checked,
 				loadData:loadData,hasInsOverpay:true);
+			//The global lock holds for amounts of zero too, as in Edit Adjustment; the user's own date limit doesn't.
+			List<DateTime> listDatesAdj=_listAdjustments.Select(x => x.AdjDate.Date).Distinct().ToList();
+			for(int i=0;i<listDatesAdj.Count;i++) {
+				if(Security.IsGlobalDateLock(EnumPermType.AdjustmentEdit,listDatesAdj[i])) {
+					return;
+				}
+			}
 			if(!Security.IsAuthorized(EnumPermType.AdjustmentCreate,PIn.Date(dateAdjustment.Text),true) 
 				||_listAdjustments.Any(x =>!Security.IsAuthorized(EnumPermType.AdjustmentCreate,x.AdjDate,true))) {//User does not have full edit permission.
 				//Therefore the user only has the ability to edit $0 adjustments (see Load()).

@@ -387,7 +387,9 @@ namespace OpenPmsDental {
 			if(IsNew){
 				//prevents backdating of initial adjustment
 				if(!Security.IsAuthorized(EnumPermType.AdjustmentCreate,PIn.Date(textAdjDate.Text),true)){//Give message later.
-					if(!_checkZeroAmount) {//Let user create as long as Amount is zero and has edit zero permissions.  This was checked on load.
+					//An amount of zero needs only that permission, whatever its date (above). _checkZeroAmount: the user has no AdjustmentCreate at all, checked on load; the amount is checked below.
+					bool isZeroAllowed=GetAmountEntered()==0 && Security.IsAuthorized(EnumPermType.AdjustmentEditZero,true);
+					if(!_checkZeroAmount && !isZeroAllowed) {
 						MessageBox.Show(Lans.g("Security","Not authorized for")+"\r\n"+GroupPermissions.GetDesc(EnumPermType.AdjustmentCreate));
 						return;
 					}
@@ -406,8 +408,7 @@ namespace OpenPmsDental {
 							return;
 						}
 						if(comboProv.GetSelectedProvNum()!=listPaySplitsForAdjust[i].ProvNum && PrefC.GetInt(PrefName.RigorousAccounting)==(int)RigorousAdjustments.EnforceFully) {
-							changeAdjSplit=true;
-							break;
+							changeAdjSplit=true;//Go on: all the splits are changed, so each one's payment has to be open.
 						}
 					}
 					if(changeAdjSplit

@@ -98,6 +98,47 @@ namespace BPAYTests {
 			Assert.AreEqual(1,Count("adjustment","PatNum="+POut.Long(patient.PatNum)),"-25.00 once, not -50.00.");
 		}
 
+		///<summary>A plan dated 30 days ago, the books locked until 10 days ago (docs/specs/api-ledger.md, section 9, bug 62): typing today's date lets nobody save or delete it. Closing it asks no lock.</summary>
+		[TestMethod]
+		public void PlanStoredInLockedTime_TypingANewerDate_NeitherSavesNorDeletesIt() {
+			DateTime dateLocked=DateTime.Today.AddDays(-30);
+			Prefs.UpdateString(PrefName.SecurityLockDate,POut.Date(DateTime.Today.AddDays(-10),false));
+			Prefs.UpdateString(PrefName.SecurityLockIncludesAdmin,"1");
+			Cache.Refresh(InvalidType.Prefs);
+			try {
+				foreach(bool isDynamic in new[] { false,true }) {
+					Patient patient=BPayDb.CreatePatient("PlanLock");
+					PayPlan payPlan=isDynamic ? NewDynamicPlan(patient,new List<Procedure> { BPayDb.CreateProcedure(patient,ProcStat.C,100) }) : NewStaticPlan(patient);
+					DataCore.NonQ("UPDATE payplan SET PayPlanDate="+POut.Date(dateLocked)+" WHERE PayPlanNum="+POut.Long(payPlan.PayPlanNum));
+					payPlan=PayPlans.GetOne(payPlan.PayPlanNum);
+					payPlan.IsNew=false;
+					bool isClosingRefused=true;
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						Form form=isDynamic ? (Form)new FormPayPlanDynamic(payPlan) : new FormPayPlan(payPlan);
+						LedgerWindowRig.WithOpen(form,() => {
+							LedgerWindowRig.Get<Control>(form,"textDate").Text=DateTime.Today.ToShortDateString();
+							if(!isDynamic) {
+								isClosingRefused=(bool)LedgerWindowRig.Call(form,"HasErrors",true,true)!;
+							}
+							LedgerWindowRig.Call(form,"butSave_Click");
+							LedgerWindowRig.Call(form,"butDelete_Click");
+						});
+					},text => text.Contains("&Yes") ? DialogResult.Yes : DialogResult.OK);
+					string messages=(isDynamic ? "Dynamic" : "Static")+"\n"+string.Join("\n",listMessages);
+					PayPlan payPlanAfter=PayPlans.GetOne(payPlan.PayPlanNum);
+					Assert.IsNotNull(payPlanAfter,messages);
+					Assert.AreEqual(dateLocked,payPlanAfter.PayPlanDate,messages);
+					Assert.AreEqual(2,listMessages.Count(x => x.Contains("Locked by Administrator")),messages);
+					Assert.AreEqual(isDynamic,isClosingRefused,"Closing asks no lock.\n"+messages);
+				}
+			}
+			finally {
+				Prefs.UpdateString(PrefName.SecurityLockDate,"");
+				Prefs.UpdateString(PrefName.SecurityLockIncludesAdmin,"0");
+				Cache.Refresh(InvalidType.Prefs);
+			}
+		}
+
 		[TestMethod]
 		public void OldPlan_DeletedByAnother_AdjustsNothing() {
 			Patient patient=BPayDb.CreatePatient("PlanGone");

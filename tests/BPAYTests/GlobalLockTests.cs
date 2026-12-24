@@ -165,8 +165,9 @@ namespace BPAYTests {
 		[TestMethod]
 		public void ListedCallSites_AllRouteThroughIsGlobalDateLock() {
 			//The spec lists the direct callers; each must keep calling Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,...) so the setting reaches it.
-			AssertCallCount(Path.Combine("OpenPmsDental","Forms","FormPayPlan.cs"),4);
-			AssertCallCount(Path.Combine("OpenPmsDental","Forms","FormPayPlanDynamic.cs"),1);
+			//One more in each plan window with BUGS-LEDGER-2 (bug 62): the date the plan is stored with, besides the typed one.
+			AssertCallCount(Path.Combine("OpenPmsDental","Forms","FormPayPlan.cs"),5);
+			AssertCallCount(Path.Combine("OpenPmsDental","Forms","FormPayPlanDynamic.cs"),2);
 			AssertCallCount(Path.Combine("OpenPmsDental","Forms","FormPayPlanCredits.cs"),2);
 			AssertCallCount(Path.Combine("OpenPmsDentalBusiness","Db Multi Table","PayPlanEdit.cs"),1);
 			string security=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDentalBusiness","Db Multi Table","Security.cs")));
