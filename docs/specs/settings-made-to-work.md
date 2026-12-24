@@ -63,14 +63,15 @@ From this come the four rules: **one text, at once or never, nothing in it but t
 - **The program.** Staff turn Text OK to No in Edit Patient; "Same for entire family" copies the mobile number and Text OK to the family. The program sends no text itself ([crm.md](crm.md), section 14).
 - **The API.** It is the only sender. Its ordinary send refuses a number when any chart with it says No (`no_text_consent`) or it replied STOP (`opted_out`); so No on one chart stops the number for the whole family.
   A texted STOP is recorded, sets No on every chart with the number, files a staff task, and is **already answered** by the API, once: "<practice>: you will no longer receive texts from us. Reply START to resubscribe."
-  A texted START turns every chart with the number back to Yes.
+  A texted START is recorded whatever came before it, a STOP or not, and turns Text OK to Yes on **every** chart with that mobile number, also a family member's whom staff had set to No separately. It is answered once, and
+  staff get a task that says so. That is how START works today, and this design does not change it.
 
 ### Who changed it decides
 
 | The change | A text? | Why |
 |---|---|---|
 | Staff save Edit Patient, Yes to No (`savePatientEdit`) | **Yes, one** | the patient asked at the desk or on the phone, and has nothing in writing |
-| The same, with "Same for entire family" | one for each number, never one for each person | |
+| The same, with "Same for entire family" | one, not one for each person | the box copies the mobile number too, so it is one number; a member who had another number before gets none (condition 2 below) |
 | Staff record "Asked not to be texted?" in Calls and Texts (`createCommOptOut`, source Staff), and a chart with the number said Yes | **Yes, one** | the same request, kept in another place |
 | Any other staff save through the API that sets Yes to No (`updatePatient` for a signed-in member of staff) | Yes, one | the rule is the API's, not one window's |
 | A texted STOP, or an opt-out the provider reports | no | it is confirmed already |
@@ -81,44 +82,69 @@ From this come the four rules: **one text, at once or never, nothing in it but t
 
 ### When it goes
 
-After the save is stored, in the same call, the API sends it if all of these hold, and otherwise never, not even later:
+**Before the save** the API reads what the save itself is about to change: whether a chart with the number said No already, and whether the number is on the STOP list (`createCommOptOut` puts it there itself, and a
+family copy sets several charts). Read afterwards, both would always say that the texts had stopped. **After the save is stored**, in the same call, one text goes if all of these hold, and otherwise never, not even later:
 
-1. The setting is on, and no other chart with the number said No before, and the number is not on the STOP list: otherwise its texts had stopped already.
+1. The setting is on. Before the save no chart with the number said No, and the number was not on the STOP list: otherwise its texts had stopped already.
 2. The number can take texts and is the number the chart had before the save. A new number never got texts, so it gets no farewell.
-3. No confirmation went to this number earlier the same day (a box clicked back and forth gives one text).
+3. The number got no such text earlier the same day: neither this confirmation (a box clicked back and forth gives one text) nor the API's answer to a STOP or START it texted.
 4. Sending is on (`workflow/sending`), the test list allows the number, the daily limit is not reached.
-5. It is outside the quiet hours of the patient's clinic (the practice's otherwise; 8 PM to 8 AM unless changed).
-6. The STOP list and the charts can be read. When the API cannot tell, it does not send.
+5. It is outside the quiet hours of the workflow calendar (`workflow/calendar`), not the other quiet hours the API keeps. Whether that calendar goes by clinic is being checked; if it does, the patient's clinic counts.
+6. Right before sending the API looks again: no STOP or START was texted from the number since the change, by the STOP list and by the number's own texts. If one was, nothing goes: it has its own answer.
+7. No more than five minutes have passed since the change. Its time is kept with the request, so when the same request comes again after a stop or a lost answer, it is sent only within the five minutes, and is
+   "too late" after them.
+8. All of this could be read. When the API cannot tell, it does not send.
 
 The text passes the one check it exists to pass, the chart's No, and no other. **In the quiet hours it is not kept for the morning:** by then the five minutes are long over and the patient hears from a practice they
-asked to stay silent. A provider that does not answer leaves the text `Unknown`, as every text; it is not tried again.
+asked to stay silent.
 
-A patient who answers our text with STOP is answered once, as today: that is their own new request. START turns texts on again; the API must do that also for a number that never sent STOP (a test holds it).
+**A slow text service does not hold up the save.** The save waits a few seconds at most, then answers `Unknown`; the text goes on by itself, and the patient's conversation shows what became of it. It is not sent a second
+time.
+
+A patient who answers our text with STOP is answered once, as today: that is their own new request. One who answers START gets texts again, by the rule above, also when they never sent STOP (a test holds it).
 
 ### The words
 
 - **The patient:** the same words as the answer to STOP, from the same place in the API, so there is one confirmation and not two kinds. They name the practice and nobody else, because a mobile number may be shared.
 - **The box:** "Text the patient once to confirm it when staff change 'Text OK' from 'Yes' to 'No'". Its tool tip: "Not in the quiet hours, and not when the patient texted STOP, which is confirmed already."
-- **Staff, after Save:** nothing when it went, or when none was due. When one was due and did not go: "Texts are off for this patient. The text that confirms it was not sent: <reason>.", with "it is outside the hours
-  for texts", "texts are stopped for the practice", "the practice has sent the most texts it sends in a day", "the number cannot take texts", or "the text service refused it". The save stands in every case.
+- **Staff, after Save:** nothing when it went, or when none was due (`NotDue`: the setting is off, the texts had stopped already, the number is new, a text of condition 3 went, or a STOP or START came meanwhile). Otherwise a
+  message. The save stands in every case.
+
+| What came of it | The words |
+|---|---|
+| `NotSent` or `Failed` | "Texts are off for this patient. The text that confirms it was not sent: <reason>." |
+| ... in the quiet hours | "it is outside the hours for texts" |
+| ... sending is stopped | "texts are stopped for the practice" |
+| ... the test list | "only the test numbers can be texted now" |
+| ... the daily limit | "the practice has sent the most texts it sends in a day" |
+| ... the number | "the number cannot take texts" |
+| ... more than five minutes | "it is too late, more than five minutes after the change" |
+| ... anything the API could not check (one reason for all) | "Open PMS could not check whether a text may go" |
+| ... `Failed` | "the text service refused it" |
+| `Unknown` | "Texts are off for this patient. The text that confirms it was handed over, but the text service has not answered yet. The patient's texts show whether it went. Do not send another." |
 
 ### The API's part, permissions, the log
 
-- `savePatientEdit`, `updatePatient` and `createCommOptOut` do it themselves, and their answer gains `OptOutText`: `State` (`NotDue`, `Sent`, `Failed`, `Unknown`, `NotSent`), `Reason`, `TextNum`. The program sends nothing
-  and asks nothing. The API reads the setting from the practice's preferences.
-- **Once:** the text's key is made from the number and the day, so a repeated save, or two members of staff at once, gives one.
+- **One function of its own** sends this text. Its words are fixed in the API and no request can bring a body, so nothing else can ever pass a chart's No by this way. Only the three saves call it: `savePatientEdit`,
+  `updatePatient` and `createCommOptOut`. It runs every check of the ordinary send but the chart's No: the test list, the sending switch, the STOP list, a STOP in the
+  number's own texts, the quiet hours, the daily limit. The STOP list counts as it was before the save, and with what was texted since: the entry `createCommOptOut` makes itself does not stop its own text.
+- The answer of the three saves gains `OptOutText`: `State` (`NotDue`, `Sent`, `Failed`, `Unknown`, `NotSent`), `Reason`, `TextNum`. The program sends nothing and asks nothing. The API reads the setting from the
+  practice's preferences.
+- **Once:** the text's key is made from the number and the day, so a repeated save, or two members of staff at once, gives one. The answers to a texted STOP and START of that day count too (condition 3).
 - **Permissions:** `PatientEdit` to change Text OK (or `TextMessageSend` for the opt-out), as today. None for the text: the person decides that texts are off, the practice's setting decides that it is confirmed.
-- **The log:** the Text OK line as today, and "Text confirming that texts are off: sent." or "not sent (<reason>)." under the same user, for the patient. The text is in the patient's conversation with the purpose
-  `OptOutConfirmation`, as the practice's automatic text, so it counts as no reply by staff. Service logs carry IDs only.
-- **Clinics:** the quiet hours follow the patient's clinic. The line is the practice's line for texts.
+- **The log:** the Text OK line as today, and "Text confirming that texts are off: sent.", "not sent (<reason>)." or "no answer yet." under the same user, for the patient. The text is in the patient's conversation with the
+  purpose `OptOutConfirmation`, as the practice's automatic text, so it counts as no reply by staff. Service logs carry IDs only.
+- **Clinics:** only the quiet hours can differ by clinic (condition 5). The line is the practice's line for texts.
 - **Without the API** nothing can be sent: the box is greyed, with the tool tip "Needs the OpenPMS API." It ships with a release in which the patients area runs through the API.
 
 ### Tests and what stays out
 
-- **API tests:** each row of the first table; each condition of the second list by itself; two charts with one number; a family copy; the same request twice; a STOP that arrives just before the save; START after a No by
-  staff; in the quiet hours nothing goes then **and nothing in the morning**; the words hold no patient's name.
-- **Program tests:** the message for each reason, none for `NotDue` and `Sent`; a save whose text failed is a saved save; the box greyed without the API.
-- **Stays out:** a text when Text OK becomes Yes; an e-mail instead; other languages than the answer to STOP has; words a practice writes itself; the outside programs a practice links for texting.
+- **API tests:** each row of the first table; each condition by itself; two charts with one number; a family copy, and `createCommOptOut`, which are due although the save itself sets the No and the STOP list; a STOP and a
+  START texted between the save and the text; a texted STOP or START answered earlier the same day; the same request twice, within five minutes (one text) and after them (none, "too late"); a text service that answers
+  late (`Unknown` within seconds, one text); START after a No by staff; in the quiet hours nothing goes then **and nothing in the morning**; no request can change the words; the words hold no patient's name.
+- **Program tests:** the message for each reason and for `Unknown`, none for `NotDue` and `Sent`; a save whose text failed is a saved save; the box greyed without the API.
+- **Stays out:** a text when Text OK becomes Yes; what START does to the other charts with the number; an e-mail instead; other languages than the answer to STOP has; words a practice writes itself; the outside programs a practice
+  links for texting.
 
 ## 3. Signed payment plans as PDF
 
@@ -186,7 +212,7 @@ Each part updates [api-preferences.md](api-preferences.md) (4.3 and bug 14), its
 
 1. **The site in the title bar.** It shows today for every patient who has one, although the box is off. Once the box counts, it would vanish.
    A, turn the box on once for practices that use public health and sites, so that nobody loses it **(recommended)**; B, leave the box off, and each practice turns it on.
-2. **The confirmation text.** A, it goes by itself when staff save the No, as the box says **(recommended)**; B, Open PMS asks staff each time.
+2. **The confirmation text.** A, it goes by itself when staff save the No, as the box says **(recommended)**; B, Open PMS asks staff each time. B needs the staff's answer as a field of its own in the save.
 3. **Payment plans signed on a tablet or in the portal.** Nobody can sign one there today, so the box has nothing to save. A, build that signing, after the ledger is on the API, and hide the box until then
    **(recommended)**; B, do not build it, and take the box away for good.
 4. **If 3 is A, where may it be signed?** A, on the office's tablet and at home in the portal, as treatment plans are **(recommended)**; B, only in the office, with staff there.
