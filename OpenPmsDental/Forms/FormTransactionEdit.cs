@@ -518,6 +518,10 @@ namespace OpenPmsDental{
 		private void butOpenInvoice_Click(object sender,EventArgs e) {
 			TransactionInvoice transactionInvoice=_transactionInvoiceNew??TransactionInvoices.GetOne(_transaction.TransactionInvoiceNum);
 			if(String.IsNullOrEmpty(transactionInvoice.FilePath)) {//FilePath is empty when Invoice contains base64 data.
+				if(!PathInside.IsFileName(transactionInvoice.FileName)) {
+					MessageBox.Show(this,StoredFiles.TextNotUsed);
+					return;
+				}
 				string fileExt=Path.GetExtension(transactionInvoice.FileName);
 				string prefix=transactionInvoice.FileName.Substring(0,transactionInvoice.FileName.Length-fileExt.Length);
 				string filePath=ODFileUtils.CreateRandomFile(PrefC.GetTempFolderPath(),fileExt,prefix);

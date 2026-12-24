@@ -1948,7 +1948,10 @@ namespace OpenPmsDental {
 				sheetField.BitmapLoaded=OpenPmsDentalBusiness.Properties.Resources.Patient_Info;
 				return;
 			}
-			string filePathAndName=ODFileUtils.CombinePaths(SheetUtil.GetImagePath(),sheetField.FieldName);
+			string filePathAndName=StoredFiles.TryGetSheetImagePath(sheetField.FieldName);
+			if(filePathAndName==null) {
+				return;//as for an image that is not there
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(filePathAndName)) {
 				Bitmap bitmap=(Bitmap)Image.FromFile(filePathAndName);
 				if (sheetField.Width<=0) {

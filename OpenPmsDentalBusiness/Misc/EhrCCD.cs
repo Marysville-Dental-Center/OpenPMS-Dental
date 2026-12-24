@@ -3472,7 +3472,10 @@ Vital Signs
 		}
 
 		public static bool IsCcdEmailAttachment(EmailAttach emailAttach) {
-			string strFilePathAttach=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),emailAttach.ActualFileName);
+			string strFilePathAttach=StoredFiles.TryGetAttachPath(emailAttach);
+			if(strFilePathAttach==null) {
+				return false;
+			}
 			if(Path.GetExtension(strFilePathAttach).ToLower()!=".xml") {
 				return false;
 			}

@@ -458,8 +458,8 @@ namespace OpenPmsDental {
 			gridAttachments.Columns.Add(new OpenPmsDental.UI.GridColumn("",90){ IsWidthDynamic=true });//No name column, since there is only one column.
 			for(int i=0;i<_emailMessage.Attachments.Count;i++) {
 				if(_emailMessage.Attachments[i].DisplayedFileName.ToLower()=="smime.p7s") {
-					if(!_isComposing) {
-						string smimeP7sFilePath=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),_emailMessage.Attachments[i].ActualFileName);
+					string smimeP7sFilePath=_isComposing ? null : StoredFiles.TryGetAttachPath(_emailMessage.Attachments[i]);
+					if(smimeP7sFilePath!=null) {
 						string localFile=PrefC.GetRandomTempFile(".p7s");
 						FileAtoZ.Copy(smimeP7sFilePath,localFile,FileAtoZSourceDestination.AtoZToLocal,doOverwrite:true);
 						SetSig(EmailMessages.GetEmailSignatureFromSmimeP7sFile(localFile));
@@ -534,7 +534,11 @@ namespace OpenPmsDental {
 
 		private void OpenFile() {
 			EmailAttach emailAttach=_listEmailAttachDisplayed[gridAttachments.SelectedIndices[0]];
-			string strFilePathAttach=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),emailAttach.ActualFileName);
+			string strFilePathAttach=StoredFiles.TryGetAttachPath(emailAttach);
+			if(strFilePathAttach==null) {
+				MessageBox.Show(StoredFiles.TextNotUsed);
+				return;
+			}
 			try {
 				if(EhrCCD.IsCcdEmailAttachment(emailAttach)) {
 					string strTextXml=FileAtoZ.ReadAllText(strFilePathAttach);
@@ -547,7 +551,7 @@ namespace OpenPmsDental {
 						//The stylesheet that came with the CCD, if any. DisplayCCD never reads or runs it; the CCD then opens in its window, shown as XML.
 						for(int i=0;i<_listEmailAttachDisplayed.Count;i++) {
 							if(Path.GetExtension(_listEmailAttachDisplayed[i].ActualFileName).ToLower()==".xsl") {
-								strAlterateFilPathXslCCD=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),_listEmailAttachDisplayed[i].ActualFileName);
+								strAlterateFilPathXslCCD=StoredFiles.TryGetAttachPath(_listEmailAttachDisplayed[i])??"";
 								break;
 							}
 						}
@@ -568,7 +572,7 @@ namespace OpenPmsDental {
 				}
 				//OpenFile copies the attachment to the temp folder under its displayed name: cleaned again here (no folders, no '..'), because an email
 				//received before names were cleaned can have a path in it. With no name left, the copy takes the saved file's (cleaned) name.
-				FileAtoZ.OpenFile(FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),emailAttach.ActualFileName),
+				FileAtoZ.OpenFile(strFilePathAttach,
 					EmailMessages.CleanReceivedFileName(emailAttach.DisplayedFileName)??"");
 			}
 			catch(Exception ex) {

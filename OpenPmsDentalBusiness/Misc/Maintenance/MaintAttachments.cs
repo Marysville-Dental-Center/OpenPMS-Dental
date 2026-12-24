@@ -36,13 +36,10 @@ namespace OpenPmsDentalBusiness {
 			return FileAtoZ.CombinePaths(pathAtoZ,GetFolderRelative(maintItemNum));
 		}
 
-		///<summary>The full path of a stored attachment. Null when attachments are not available.</summary>
+		///<summary>The full path of a stored attachment. Null when attachments are not available, or the stored name is not used (StoredFiles).</summary>
 		public static string GetFilePath(long maintItemNum,string fileName) {
 			string folder=GetFolder(maintItemNum);
-			if(folder==null || string.IsNullOrEmpty(fileName)) {
-				return null;
-			}
-			return FileAtoZ.CombinePaths(folder,fileName);
+			return StoredFiles.TryGetPath(folder,fileName,"An attachment of MaintItemNum "+maintItemNum.ToString(CultureInfo.InvariantCulture));
 		}
 
 		///<summary>The stored name of a file picked at dateTime: yyyyMMdd-HHmmss_ and the original name, with characters a file name cannot hold

@@ -82,9 +82,18 @@ namespace OpenPmsDental {
 			FillAttachments();
 		}
 
+		private void OpenAttachment(EmailAttach emailAttach) {
+			string path=StoredFiles.TryGetAttachPath(emailAttach);
+			if(path==null) {
+				MessageBox.Show(this,StoredFiles.TextNotUsed);
+				return;
+			}
+			FileAtoZ.OpenFile(path,emailAttach.DisplayedFileName);
+		}
+
 		private void gridAttachments_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			EmailAttach emailAttach=_listEmailAttachesDisplayed[gridAttachments.SelectedIndices[0]];
-			FileAtoZ.OpenFile(FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),emailAttach.ActualFileName),emailAttach.DisplayedFileName);
+			OpenAttachment(emailAttach);
 		}
 
 		private void butSubjectFields_Click(object sender,EventArgs e) {
@@ -140,7 +149,7 @@ namespace OpenPmsDental {
 
 		private void menuItemOpen_Click(object sender,EventArgs e) {
 			EmailAttach emailAttach=_listEmailAttachesDisplayed[gridAttachments.SelectedIndices[0]];
-			FileAtoZ.OpenFile(FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),emailAttach.ActualFileName),emailAttach.DisplayedFileName);
+			OpenAttachment(emailAttach);
 		}
 
 		private void menuItemRename_Click(object sender,EventArgs e) {

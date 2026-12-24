@@ -211,7 +211,11 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please enter a template file name first.");
 				return;
 			}
-			string templateFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),textTemplateName.Text);
+			string templateFile=PathInside.GetPathBelow(PrefC.GetString(PrefName.LetterMergePath),textTemplateName.Text);
+			if(templateFile==null) {
+				MsgBox.Show(this,"Please enter a template file name first.");
+				return;
+			}
 			if(File.Exists(templateFile)){
 				MsgBox.Show(this,"A file with that name already exists.  Choose a different name, or close this window to edit the template.");
 				return;
@@ -246,7 +250,11 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Letter merge path invalid");
 				return;
 			}
-			string templateFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),textTemplateName.Text);
+			string templateFile=PathInside.GetPathBelow(PrefC.GetString(PrefName.LetterMergePath),textTemplateName.Text);
+			if(templateFile==null) {
+				MsgBox.Show(this,"Please enter a template file name first.");
+				return;
+			}
 			if(File.Exists(templateFile)){
 				MsgBox.Show(this,"A file with that name already exists.  Choose a different name, or close this window to edit the template.");
 				return;

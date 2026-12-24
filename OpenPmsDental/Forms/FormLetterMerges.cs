@@ -235,8 +235,17 @@ namespace OpenPmsDental{
 				return;
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
-			string dataFile=PrefC.GetString(PrefName.LetterMergePath)+letterMerge.DataFileName;
+			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);//there: CreateData made it
 			ODFileUtils.ShellOpen(dataFile);
+		}
+
+		///<summary>False, with a message, when the letter has no data file name or one that is not used (StoredFiles).</summary>
+		private bool IsDataFileNameUsable(string dataFile) {
+			if(dataFile!=null) {
+				return true;
+			}
+			MessageBox.Show(this,Lan.g(this,"The data file's name in this letter's setup is not the name of a file."));
+			return false;
 		}
 
 		private bool CreateData(){
@@ -245,9 +254,12 @@ namespace OpenPmsDental{
 				return false;
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
-			string dataFile=PrefC.GetString(PrefName.LetterMergePath)+letterMerge.DataFileName;
+			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);
 			if(!Directory.Exists(PrefC.GetString(PrefName.LetterMergePath))){
 				MsgBox.Show(this,"Letter merge path not valid.");
+				return false;
+			}
+			if(!IsDataFileNameUsable(dataFile)) {
 				return false;
 			}
 			Cursor=Cursors.WaitCursor;
@@ -270,8 +282,8 @@ namespace OpenPmsDental{
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
 			letterMerge.ImageFolder=comboImageCategory.GetSelectedDefNum();
-			string templateFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),letterMerge.TemplateName);
-			string dataFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),letterMerge.DataFileName);
+			string templateFile=StoredFiles.TryGetLetterTemplatePath(letterMerge);
+			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);
 			if(!File.Exists(templateFile)){
 				MsgBox.Show(this,"Template file does not exist.");
 				return;
@@ -280,7 +292,7 @@ namespace OpenPmsDental{
 			if(!PrinterL.SetPrinter(printDocument,PrintSituation.Default,_patient.PatNum,"Letter merge "+letterMerge.Description+" printed")) {
 				return;
 			}
-			if(!CreateDataFile(dataFile,letterMerge)){
+			if(!IsDataFileNameUsable(dataFile) || !CreateDataFile(dataFile,letterMerge)){
 				return;
 			}
 			dynamic word_MailMerge;
@@ -355,13 +367,13 @@ namespace OpenPmsDental{
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
 			letterMerge.ImageFolder=comboImageCategory.GetSelectedDefNum();
-			string templateFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),letterMerge.TemplateName);
-			string dataFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),letterMerge.DataFileName);
+			string templateFile=StoredFiles.TryGetLetterTemplatePath(letterMerge);
+			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);
 			if(!File.Exists(templateFile)){
 				MsgBox.Show(this,"Template file does not exist.");
 				return;
 			}
-			if(!CreateDataFile(dataFile,letterMerge)){
+			if(!IsDataFileNameUsable(dataFile) || !CreateDataFile(dataFile,letterMerge)){
 				return;
 			}
 			dynamic word_MailMerge;
@@ -485,13 +497,13 @@ namespace OpenPmsDental{
 				return;
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
-			string templateFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),letterMerge.TemplateName);
-			string dataFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),letterMerge.DataFileName);
+			string templateFile=StoredFiles.TryGetLetterTemplatePath(letterMerge);
+			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);
 			if(!File.Exists(templateFile)){
-				MessageBox.Show(Lan.g(this,"Template file does not exist:")+"  "+templateFile);
+				MessageBox.Show(Lan.g(this,"Template file does not exist:")+"  "+(templateFile??letterMerge.TemplateName));
 				return;
 			}
-			if(!CreateDataFile(dataFile,letterMerge)){
+			if(!IsDataFileNameUsable(dataFile) || !CreateDataFile(dataFile,letterMerge)){
 				return;
 			}
 			//Create an instance of Word.

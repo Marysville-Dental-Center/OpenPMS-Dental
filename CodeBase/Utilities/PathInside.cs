@@ -43,6 +43,18 @@ namespace CodeBase {
 			return IsInside(folder,path) ? path : null;
 		}
 
+		///<summary>As GetFilePath, for a name that may have folders of its own before it (sub\a.png): every part must be a plain name, so there is no "..", no drive
+		///and no separator at its start. For a file a person may have put into a folder of their own under folder.</summary>
+		public static string? GetPathBelow(string? folder,string? relative) {
+			if(string.IsNullOrWhiteSpace(folder) || string.IsNullOrWhiteSpace(relative)
+				|| !ODFileUtils.RemoveTrailingSeparators(relative).Split('\\','/').All(x => IsFileName(x)))
+			{
+				return null;
+			}
+			string path=ODFileUtils.CombinePaths(folder,relative);
+			return IsInside(folder,path) ? path : null;
+		}
+
 		///<summary>The full path of relative under folder, or null when that path would not be inside folder: an empty name, an absolute or rooted path, a drive letter
 		///or other ':' (alternate data streams), a ".." that climbs out, a name that resolves to the folder itself, or a name that is not a valid path. Both '/' and '\'
 		///count as separators.</summary>

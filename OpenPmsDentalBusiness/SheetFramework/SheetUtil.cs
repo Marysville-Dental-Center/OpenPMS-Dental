@@ -33,7 +33,7 @@ namespace OpenPmsDentalBusiness{
 					bool isMount=false;
 					switch(field.FieldType) {
 						case SheetFieldType.Image:
-							filePathAndName=ODFileUtils.CombinePaths(GetClinicImagePath(field.FieldName),field.FieldName);
+							filePathAndName=StoredFiles.TryGetClinicSheetImagePath(field.FieldName);
 							break;
 						case SheetFieldType.PatImage:
 							if(field.FieldValue=="") {
@@ -65,7 +65,7 @@ namespace OpenPmsDentalBusiness{
 						continue;
 					}
 					if(CloudStorage.IsCloudStorage) {
-						if(CloudStorage.FileExists(filePathAndName)) {
+						if(filePathAndName!=null && CloudStorage.FileExists(filePathAndName)) {
 							continue;
 						}
 					}
@@ -487,7 +487,7 @@ namespace OpenPmsDentalBusiness{
 			if(PrefC.HasClinicsEnabled) {
 				//\\SERVER\OpenDentImages\SheetImages\5
 				string imagePathClinic=ODFileUtils.CombinePaths(imagePath,Clinics.ClinicNum.ToString());
-				if(File.Exists(ODFileUtils.CombinePaths(imagePathClinic,fileName))) {
+				if(File.Exists(PathInside.GetPathBelow(imagePathClinic,fileName))) {//false for null: a name that is not used
 					//File image path override exists for this clinic. Update the image path.
 					imagePath=imagePathClinic;
 				}

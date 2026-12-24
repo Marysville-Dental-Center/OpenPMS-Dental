@@ -763,7 +763,11 @@ namespace OpenPmsDental {
 				if(emailMessage.Attachments[i].DisplayedFileName.ToLower()!="smime.p7s") {
 					continue;
 				}
-				string smimeP7sFilePath=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),emailMessage.Attachments[i].ActualFileName);
+				string smimeP7sFilePath=StoredFiles.TryGetAttachPath(emailMessage.Attachments[i]);
+				if(smimeP7sFilePath==null) {
+					MessageBox.Show(this,StoredFiles.TextNotUsed);
+					return;
+				}
 				string localFile=PrefC.GetRandomTempFile(".p7s");
 				FileAtoZ.Copy(smimeP7sFilePath,localFile,FileAtoZSourceDestination.AtoZToLocal);
 				X509Certificate2 x509Certificate2=EmailMessages.GetEmailSignatureFromSmimeP7sFile(localFile);

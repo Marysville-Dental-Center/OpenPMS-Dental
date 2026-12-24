@@ -74,7 +74,7 @@ namespace OpenPmsDental {
 				if(displayedFileName!="") {
 					//A displayed name can come from a received e-mail. Keep only a plain file name, so the copy always stays in the temp folder.
 					string cleanName=ODFileUtils.CleanFileName(displayedFileName);
-					if(!string.IsNullOrWhiteSpace(cleanName) && cleanName.Trim('.')!="") {
+					if(PathInside.IsFileName(cleanName)) {
 						fileName=cleanName;
 					}
 				}

@@ -755,7 +755,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static List<FileInfo> GetInfoForAttachments(List<ClaimAttach> listAttachments) {
 			List<FileInfo> listFileInfos=new List<FileInfo>();
 			for(int i=0;i<listAttachments.Count;i++) {
-				string attachmentPath=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),listAttachments[i].ActualFileName);
+				string attachmentPath=StoredFiles.GetAttachPath(listAttachments[i]);
 				//Mimics WebFormL.LoadImagesToSheetDef()
 				if((PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !File.Exists(attachmentPath)) ||
 					(CloudStorage.IsCloudStorage && !CloudStorage.FileExists(attachmentPath)))

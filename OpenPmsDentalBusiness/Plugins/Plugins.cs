@@ -75,7 +75,10 @@ namespace OpenPmsDentalBusiness {
 			//Loop through all programs that are enabled with a plug-in dll name set.
 			List<Program> listPrograms=Programs.GetWhere(x => x.Enabled && !string.IsNullOrEmpty(x.PluginDllName));
 			for(int i=0;i<listPrograms.Count;i++) {
-				string dllPath=ODFileUtils.CombinePaths(Application.StartupPath,listPrograms[i].PluginDllName);
+				string dllPath=StoredFiles.TryGetPathBelow(Application.StartupPath,listPrograms[i].PluginDllName,"ProgramNum "+listPrograms[i].ProgramNum.ToString());
+				if(dllPath==null) {
+					continue;//the stored name is not the name of a file
+				}
 				if(RemotingClient.MiddleTierRole==MiddleTierRole.ServerMT) {
 					//The folder of this thread's request (it was HttpContext.Current.Server.MapPath(null)); throws on a thread that handles no request.
 					dllPath=ODFileUtils.CombinePaths(MiddleTierHost.GetRequestContentRoot(),listPrograms[i].PluginDllName);

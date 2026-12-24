@@ -290,21 +290,61 @@ namespace ImagingTests {
 		}
 		#endregion EOBs and amendments
 
-		///<summary>tools/check_stored_file_names.sql counts what PathInside.IsFileName refuses, one name at a time, and changes nothing.</summary>
+		///<summary>tools/check_stored_file_names.sql counts what the program does not use, one name at a time and by each of the three rules, and changes nothing.</summary>
 		[TestMethod]
 		public void TheCheckOfADatabase_CountsWhatTheProgramDoesNotUse() {
 			string command=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("tools","check_stored_file_names.sql")));
-			Document document=InsertDocument("a.png");
 			long GetNotUsed(string place) {
-				return PIn.Long(DataCore.GetTable(command).Select("Place='"+place+"'").Single()["NotUsed"].ToString());
+				return DataCore.GetTable(command).Select("Place='"+place+"'").Select(x => PIn.Long(x["NotUsed"].ToString())).SingleOrDefault();
 			}
-			long countBefore=GetNotUsed("document.FileName");
-			foreach(string name in PathInsideTests.ArrayNames.Concat(PathInsideTests.ArrayNotNames).Where(x => x.Trim()!="")) {
-				DataCore.NonQ("UPDATE document SET FileName='"+POut.String(name)+"' WHERE DocNum="+POut.Long(document.DocNum));
-				Assert.AreEqual(name,Documents.GetByNum(document.DocNum).FileName);
-				Assert.AreEqual(PathInside.IsFileName(name) ? countBefore : countBefore+1,GetNotUsed("document.FileName"),name);
+			List<string> listNames=PathInsideTests.ArrayNames.Concat(PathInsideTests.ArrayNotNames).Concat(PathInsideTests.ArrayNotNamesBelow).Concat(new[] { "In\\a.png","out/a.png","In\\","In\\sub\\a.png",
+				"sub\\a.png","sub/b/c d.png","A.rvg\\A0000012\\" }).Where(x => x.Trim()!="" && x.Length<250).Distinct().ToList();
+			void Compare(string place,string insert,Func<string,bool> funcIsUsed) {
+				long countBefore=GetNotUsed(place);
+				DataCore.NonQ(insert);
+				string table=place.Split('.')[0];
+				string column=place.Split('.')[1].Split(' ')[0];
+				string where=" WHERE "+column+"=";
+				string nameLast="for the check";
+				foreach(string name in listNames) {
+					DataCore.NonQ("UPDATE "+table+" SET "+column+"='"+POut.String(name)+"' WHERE BINARY "+column+"='"+POut.String(nameLast)+"'");
+					nameLast=name;
+					Assert.AreEqual(funcIsUsed(name) ? countBefore : countBefore+1,GetNotUsed(place),place+": "+name);
+				}
+				DataCore.NonQ("DELETE FROM "+table+" WHERE BINARY "+column+"='"+POut.String(nameLast)+"'");
 			}
-			Assert.AreEqual(0,GetNotUsed("patient.ImageFolder"));
+			Compare("eobattach.FileName","INSERT INTO eobattach (ClaimPaymentNum,DateTCreated,FileName,RawBase64,ClaimNumPreAuth) VALUES (1,NOW(),'for the check','',0)",PathInside.IsFileName);
+			Compare("emailattach.ActualFileName","INSERT INTO emailattach (EmailMessageNum,DisplayedFileName,ActualFileName,EmailTemplateNum) VALUES (1,'a','for the check',0)",StoredFiles.IsAttachName);
+			Compare("claimattach.ActualFileName","INSERT INTO claimattach (ClaimNum,DisplayedFileName,ActualFileName,ImageReferenceId) VALUES (1,'a','for the check',0)",StoredFiles.IsAttachName);
+			Compare("lettermerge.TemplateName","INSERT INTO lettermerge (Description,TemplateName,DataFileName,Category,ImageFolder) VALUES ('a','for the check','a.txt',0,0)",
+				x => PathInside.GetPathBelow("C:\\Letters",x)!=null);
+			//What the program itself puts into a new database; the other tests of this class leave such names in document and patient.
+			foreach(string place in new[] { "claimformitem.ImageFileName","sheetfielddef.FieldName (images)","medlab.FileName","program.PluginDllName" }) {
+				Assert.AreEqual(0,GetNotUsed(place),place);
+			}
+		}
+
+		///<summary>The images a wiki page or an e-mail template names in its text.</summary>
+		[TestMethod]
+		public void TheCheckOfADatabase_CountsTextsWithSuchAnImage() {
+			string command=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("tools","check_stored_file_names.sql")));
+			const string PLACE="emailtemplate.BodyText (images)";
+			long GetNotUsed() {
+				return DataCore.GetTable(command).Select("Place='"+PLACE+"'").Select(x => PIn.Long(x["NotUsed"].ToString())).SingleOrDefault();
+			}
+			long countBefore=GetNotUsed();
+			long emailTemplateNum=DataCore.NonQ("INSERT INTO emailtemplate (Subject,BodyText,Description,TemplateType) VALUES ('a','a','a',0)",getInsertID:true);
+			try {
+				foreach((string text,bool isUsed) in new[] { ("a [[img:logo (2).png]] b.. [[img:sub/a..b.png]]: c",true),("[[img:https://www.example.com/a.png]] ..\\x: ",true),("no image ..\\a:b",true),
+					("a [[img:..\\a.png]]",false),("[[img:logo.png]] [[img:sub/../../a.png]]",false),("[[img:C:\\a.png]]",false),("[[img:/a.png]]",false),("[[img:sub\\NUL]]",false) })
+				{
+					DataCore.NonQ("UPDATE emailtemplate SET BodyText='"+POut.String(text)+"' WHERE EmailTemplateNum="+POut.Long(emailTemplateNum));
+					Assert.AreEqual(isUsed ? countBefore : countBefore+1,GetNotUsed(),text);
+				}
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM emailtemplate WHERE EmailTemplateNum="+POut.Long(emailTemplateNum));
+			}
 		}
 
 		#region The patient's folder

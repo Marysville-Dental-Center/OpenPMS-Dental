@@ -1817,7 +1817,7 @@ namespace OpenPmsDental{
 				try {
 					string imagePath=ImageStore.GetPreferredAtoZpath();
 					string reportFolderName=PrefC.GetString(PrefName.ReportFolderName);
-					string reportDir=ODFileUtils.CombinePaths(imagePath,reportFolderName);
+					string reportDir=string.IsNullOrEmpty(reportFolderName) ? imagePath : StoredFiles.TryGetPathBelow(imagePath,reportFolderName,"The folder of the custom reports");
 					if(Directory.Exists(reportDir)) {
 						DirectoryInfo infoDir=new DirectoryInfo(reportDir);
 						FileInfo[] filesRdl=infoDir.GetFiles("*.rdl");

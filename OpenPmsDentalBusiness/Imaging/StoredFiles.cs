@@ -1,9 +1,10 @@
-// The path of a file an image's row names: a document's, an EOB's, an amendment's, their thumbnails', and the folder a patient's row names. Every read,
-// export, copy, move and delete of these files gets its path here, for a folder and for cloud storage alike, so the stored name is checked before the file
-// is used (docs/port-notes/IMG-NAMES.md). Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+// The path of a file a record names: a document's, an EOB's, an amendment's, their thumbnails', the attachments of e-mails and claims, the images of sheets,
+// claim forms, the wiki and e-mails, letter templates, and the folder a patient's row names. Every read, export, copy, move and delete of these files gets
+// its path here, for a folder and for cloud storage alike, so the stored name is checked before the file is used (docs/port-notes/IMG-NAMES.md). Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using CodeBase;
+using OpenPmsDentalBusiness.FileIO;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>TryGet... answers null when there is no name or it is not used; Get... throws an ODException a person can read when it is not used, and joins a blank name
@@ -72,6 +73,94 @@ namespace OpenPmsDentalBusiness {
 			return TryGetPath(patFolder,claimAttach.ActualFileName,"ClaimAttachNum "+claimAttach.ClaimAttachNum.ToString());
 		}
 		#endregion EOBs, amendments and claim attachments
+
+		#region Attachments of e-mails and claims
+		///<summary>The file of an e-mail's or a template's attachment in the e-mail attachments folder.</summary>
+		public static string? TryGetAttachPath(EmailAttach emailAttach) {
+			return TryGetAttachPath(emailAttach.ActualFileName,"EmailAttachNum "+emailAttach.EmailAttachNum.ToString());
+		}
+
+		///<summary>The file of a claim's attachment, which is kept in the e-mail attachments folder too.</summary>
+		public static string? TryGetAttachPath(ClaimAttach claimAttach) {
+			return TryGetAttachPath(claimAttach.ActualFileName,"ClaimAttachNum "+claimAttach.ClaimAttachNum.ToString());
+		}
+
+		public static string GetAttachPath(EmailAttach emailAttach) {
+			return TryGetAttachPath(emailAttach)??throw new ODException(TextNotUsed);
+		}
+
+		public static string GetAttachPath(ClaimAttach claimAttach) {
+			return TryGetAttachPath(claimAttach)??throw new ODException(TextNotUsed);
+		}
+
+		public static string? TryGetAttachPath(string? actualFileName,string record,Action<string>? actionLog=null) {
+			if(string.IsNullOrEmpty(actualFileName)) {
+				return null;
+			}
+			if(!IsAttachName(actualFileName)) {
+				WriteLog(record,actionLog);
+				return null;
+			}
+			return FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),actualFileName);
+		}
+
+		///<summary>True for a name the program gives an attachment: a plain name, or one in the In or Out folder it makes (EmailAttaches.CreateAttach).</summary>
+		public static bool IsAttachName(string actualFileName) {
+			string[] arrayParts=actualFileName.Split('\\','/');
+			bool isInFolder=arrayParts.Length==2 && (arrayParts[0].Equals("In",StringComparison.OrdinalIgnoreCase) || arrayParts[0].Equals("Out",StringComparison.OrdinalIgnoreCase));
+			return (arrayParts.Length==1 || isInFolder) && PathInside.IsFileName(arrayParts[^1]);
+		}
+		#endregion Attachments of e-mails and claims
+
+		#region Images and templates people put into a folder
+		///<summary>The background image of a claim form, in the A to Z folder.</summary>
+		public static string? TryGetClaimFormImagePath(ClaimFormItem claimFormItem) {
+			return TryGetImagePathBelow(ImageStore.GetPreferredAtoZpath(),claimFormItem.ImageFileName,"ClaimFormItemNum "+claimFormItem.ClaimFormItemNum.ToString());
+		}
+
+		///<summary>An image of a sheet or its layout, in the SheetImages folder.</summary>
+		public static string? TryGetSheetImagePath(string? fieldName) {
+			return TryGetImagePathBelow(SheetUtil.GetImagePath(),fieldName,"An image field of a sheet");
+		}
+
+		///<summary>TryGetSheetImagePath, or the clinic's own image of the same name when it has one.</summary>
+		public static string? TryGetClinicSheetImagePath(string? fieldName) {
+			string? path=TryGetSheetImagePath(fieldName);
+			return path==null ? null : TryGetImagePathBelow(SheetUtil.GetClinicImagePath(fieldName),fieldName,"An image field of a sheet");
+		}
+
+		///<summary>An image of the wiki by the name in the page's text, or of an e-mail by the one in its body.</summary>
+		public static string? TryGetMarkupImagePath(string? imageName,bool isEmail) {
+			return isEmail ? TryGetImagePathBelow(ImageStore.GetEmailImagePath(),imageName,"An image of an e-mail")
+				: TryGetImagePathBelow(WikiPages.GetWikiPath(),imageName,"An image of a wiki page");
+		}
+
+		public static string? TryGetLetterTemplatePath(LetterMerge letterMerge) {
+			return TryGetPathBelow(PrefC.GetString(PrefName.LetterMergePath),letterMerge.TemplateName,"LetterMergeNum "+letterMerge.LetterMergeNum.ToString()+", template");
+		}
+
+		public static string? TryGetLetterDataPath(LetterMerge letterMerge) {
+			return TryGetPathBelow(PrefC.GetString(PrefName.LetterMergePath),letterMerge.DataFileName,"LetterMergeNum "+letterMerge.LetterMergeNum.ToString()+", data file");
+		}
+
+		///<summary>For a name that may have folders of its own (PathInside.GetPathBelow). As TryGetPath else.</summary>
+		public static string? TryGetPathBelow(string? folder,string? relative,string record,Action<string>? actionLog=null) {
+			if(string.IsNullOrEmpty(relative) || string.IsNullOrWhiteSpace(folder)) {
+				return null;
+			}
+			string? path=PathInside.GetPathBelow(folder,relative);
+			if(path==null) {
+				WriteLog(record,actionLog);
+			}
+			return path;
+		}
+
+		///<summary>With the '/' of cloud storage, when images are there.</summary>
+		private static string? TryGetImagePathBelow(string? folder,string? relative,string record) {
+			string? path=TryGetPathBelow(folder,relative,record);
+			return path==null ? null : CloudStorage.PathTidy(path);
+		}
+		#endregion Images and templates people put into a folder
 
 		#region The patient's folder
 		///<summary>The image folder of a patient under the A to Z folder, by the name in the patient's row: [its first letter]\[the name].</summary>

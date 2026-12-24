@@ -41,6 +41,32 @@ namespace ImagingTests {
 			Assert.IsNull(PathInside.GetFilePath(null,"a.jpg"));
 		}
 
+		///<summary>Letters, images of sheets and claim forms, the wiki: a person may keep them in a folder of their own under the program's.</summary>
+		[TestMethod]
+		public void GetPathBelow_TakesFoldersOfTheirOwn() {
+			foreach(string name in ArrayNames.Concat(new[] { "sub\\a.jpg","sub/a.jpg","A.rvg\\A0000012","A.rvg\\A0000012\\","MedLabHL7\\Processed\\in 1.txt" })) {
+				Assert.AreEqual(ODFileUtils.CombinePaths("C:\\Images\\",name),PathInside.GetPathBelow("C:\\Images\\",name),name);
+			}
+			foreach(string name in ArrayNotNames.Where(x => x.IndexOfAny(new[] { '\\','/' })<0).Concat(ArrayNotNamesBelow)) {
+				Assert.IsNull(PathInside.GetPathBelow("C:\\Images",name),name);
+			}
+			Assert.IsNull(PathInside.GetPathBelow("","a.jpg"));
+		}
+
+		internal static readonly string[] ArrayNotNamesBelow=new[] { "\\a.jpg","/a.jpg","..\\a.jpg","sub/../a.jpg","sub\\..\\..\\a.jpg","sub\\.\\a.jpg","sub\\\\a.jpg","C:\\a.jpg","sub\\a.jpg:b",
+			"\\\\server.example.com\\share\\a.jpg","NUL\\a.jpg","sub/COM1.jpg","\\","sub\\ \\a.jpg" };
+
+		[TestMethod]
+		public void IsAttachName_InTheFolderOrInAndOut() {
+			foreach(string name in ArrayNames) {
+				Assert.IsTrue(StoredFiles.IsAttachName(name) && StoredFiles.IsAttachName("In\\"+name) && StoredFiles.IsAttachName("Out/"+name) && StoredFiles.IsAttachName("out\\"+name),name);
+				Assert.IsFalse(StoredFiles.IsAttachName("Sent\\"+name) || StoredFiles.IsAttachName("In\\Out\\"+name) || StoredFiles.IsAttachName("\\"+name),name);
+			}
+			foreach(string name in ArrayNotNames.Concat(new[] { "","..\\In\\a.jpg" })) {
+				Assert.IsFalse(StoredFiles.IsAttachName(name) || StoredFiles.IsAttachName("In\\"+name),name);
+			}
+		}
+
 		[TestMethod]
 		public void GetPath_TakesARelativePathInside() {
 			Assert.AreEqual("C:\\Images\\MedLabHL7\\in.txt",PathInside.GetPath("C:\\Images\\","MedLabHL7/in.txt"));

@@ -256,7 +256,10 @@ namespace OpenPmsDental{
 				extension=".gif";
 			}
 			else {
-				string fileName=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),claimFormItem.ImageFileName);
+				string fileName=StoredFiles.TryGetClaimFormImagePath(claimFormItem);
+				if(fileName==null) {
+					return null;
+				}
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 					if(!File.Exists(fileName)) {
 						return null;
@@ -884,14 +887,15 @@ namespace OpenPmsDental{
 					if(ClaimFormItems.IsUnshippedBackground(_claimForm.Items[i].ImageFileName)) {
 						continue;//Pre-printed form; no background is printed.
 					}
-					string fileName=FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),_claimForm.Items[i].ImageFileName);
+					string fileName=_claimForm.Items[i].ImageFileName;//of the image below; the program's own has no file
 					Image image=null;
 					switch(_claimForm.Items[i].ImageFileName) {
 						case "1500_02_12.gif":
 							image=Properties.Resources._1500_02_12;
 							break;
 						default:
-							if(!FileAtoZ.Exists(fileName)) {
+							fileName=StoredFiles.TryGetClaimFormImagePath(_claimForm.Items[i]);
+							if(fileName==null || !FileAtoZ.Exists(fileName)) {
 								MsgBox.Show(this,"File not found.");
 								continue;
 							}

@@ -2870,11 +2870,11 @@ namespace OpenPmsDental{
 				}
 			}
 			for(int i=0;i<_claim.Attachments.Count;i++){
-				string curAttachPath=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),_claim.Attachments[i].ActualFileName);
+				string curAttachPath=StoredFiles.TryGetAttachPath(_claim.Attachments[i]);
 				string newFilePath=ODFileUtils.CombinePaths(claimAttachExportPath,
 					_patient.FName+_patient.LName+_patient.PatNum+"_"+i+Path.GetExtension(_claim.Attachments[i].ActualFileName));
-				if(!FileAtoZ.Exists(curAttachPath)) {
-					MessageBox.Show(Lan.g(this,"The attachment file")+" "+curAttachPath+" "+Lan.g(this,"has been moved, deleted or is inaccessible."));
+				if(curAttachPath==null || !FileAtoZ.Exists(curAttachPath)) {
+					MessageBox.Show(Lan.g(this,"The attachment file")+" "+(curAttachPath??_claim.Attachments[i].DisplayedFileName)+" "+Lan.g(this,"has been moved, deleted or is inaccessible."));
 					return;
 				}
 				try {
@@ -3015,8 +3015,16 @@ namespace OpenPmsDental{
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
 				selectedIndex=listCanadianAttachments.SelectedIndex;
 			}
-			FileAtoZ.OpenFile(FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),_claim.Attachments[selectedIndex].ActualFileName),
-				_claim.Attachments[selectedIndex].DisplayedFileName);
+			OpenAttachment(_claim.Attachments[selectedIndex]);
+		}
+
+		private void OpenAttachment(ClaimAttach claimAttach) {
+			string path=StoredFiles.TryGetAttachPath(claimAttach);
+			if(path==null) {
+				MessageBox.Show(this,StoredFiles.TextNotUsed);
+				return;
+			}
+			FileAtoZ.OpenFile(path,claimAttach.DisplayedFileName);
 		}
 
 		private void menuItemRename_Click(object sender,EventArgs e) {
@@ -3051,8 +3059,7 @@ namespace OpenPmsDental{
 			if(listAttachments.SelectedIndex==-1) {
 				return;
 			}
-			FileAtoZ.OpenFile(FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),_claim.Attachments[listAttachments.SelectedIndex].ActualFileName),
-				_claim.Attachments[listAttachments.SelectedIndex].DisplayedFileName);
+			OpenAttachment(_claim.Attachments[listAttachments.SelectedIndex]);
 		}		
 
 		private void listAttachments_MouseDown(object sender,MouseEventArgs e) {
@@ -3069,8 +3076,7 @@ namespace OpenPmsDental{
 			if(listCanadianAttachments.SelectedIndex==-1) {
 				return;
 			}
-			FileAtoZ.OpenFile(FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),_claim.Attachments[listCanadianAttachments.SelectedIndex].ActualFileName),
-				_claim.Attachments[listCanadianAttachments.SelectedIndex].DisplayedFileName);
+			OpenAttachment(_claim.Attachments[listCanadianAttachments.SelectedIndex]);
 		}		
 
 		private void listCanadianAttachments_MouseDown(object sender,MouseEventArgs e) {

@@ -71,9 +71,9 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(ChartLetters.PERM_CREATE,DateTime.Today)) {
 				return null;
 			}
-			string templateFile=ODFileUtils.CombinePaths(PrefC.GetString(PrefName.LetterMergePath),letterMerge.TemplateName);
+			string templateFile=StoredFiles.TryGetLetterTemplatePath(letterMerge);
 			if(!File.Exists(templateFile)) {
-				MsgBox.Show(Lan.g(LAN,"Template file does not exist:")+" "+templateFile);
+				MsgBox.Show(Lan.g(LAN,"Template file does not exist:")+" "+(templateFile??letterMerge.TemplateName));
 				return null;
 			}
 			DataTable tableReadable;

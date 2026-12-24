@@ -125,7 +125,7 @@ namespace OpenPmsDental {
 				bool isCancel=false;
 				string stringResult=inputBox.StringResult;
 				while(true){
-					if(!string.IsNullOrWhiteSpace(stringResult) && !FileAtoZ.Exists(FileAtoZ.CombinePaths(_imageFolder,stringResult))){
+					if(PathInside.IsFileName(stringResult) && !FileAtoZ.Exists(FileAtoZ.CombinePaths(_imageFolder,stringResult))){
 						break;
 					}
 					MsgBox.Show(this,"File name cannot be blank or in use.");

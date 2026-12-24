@@ -132,12 +132,7 @@ namespace OpenPmsDental {
 			if(comboFieldName.Text=="") {
 				return;
 			}
-			if(CloudStorage.IsCloudStorage) {
-				textFullPath.Text=CloudStorage.PathTidy(ODFileUtils.CombinePaths(SheetUtil.GetImagePath(),comboFieldName.Text));
-			}
-			else {
-				textFullPath.Text=ODFileUtils.CombinePaths(SheetUtil.GetImagePath(),comboFieldName.Text);
-			}
+			textFullPath.Text=StoredFiles.TryGetSheetImagePath(comboFieldName.Text)??"";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(textFullPath.Text)){
 				GC.Collect();
 				try {
@@ -155,6 +150,9 @@ namespace OpenPmsDental {
 			else if(CloudStorage.IsCloudStorage) {
 				if(comboFieldName.Text==SheetFieldDefCur.FieldName && SheetFieldDefCur.ImageField != null) {
 					pictureBox.Image=new Bitmap(SheetFieldDefCur.ImageField);
+				}
+				else if(textFullPath.Text=="") {//not the name of a file
+					pictureBox.Image=null;
 				}
 				else {
 					UI.ProgressWin progressWin=new UI.ProgressWin();
@@ -297,7 +295,7 @@ namespace OpenPmsDental {
 					}
 				}
 				else if(CloudStorage.IsCloudStorage) {
-					if(!CloudStorage.FileExists(textFullPath.Text)) {
+					if(textFullPath.Text=="" || !CloudStorage.FileExists(textFullPath.Text)) {
 						MsgBox.Show(this,"Image file does not exist.");
 						return;
 					}

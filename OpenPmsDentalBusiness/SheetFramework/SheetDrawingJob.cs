@@ -740,7 +740,10 @@ namespace OpenPmsDentalBusiness {
 				#region Get the path for the image
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
-						filePathAndName=ODFileUtils.CombinePaths(SheetUtil.GetClinicImagePath(field.FieldName),field.FieldName);
+						filePathAndName=StoredFiles.TryGetClinicSheetImagePath(field.FieldName);
+						if(filePathAndName==null) {
+							return;//as for an image that is not there
+						}
 						break;
 					case SheetFieldType.PatImage:
 						if(field.FieldValue=="") {

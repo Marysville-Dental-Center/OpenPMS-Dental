@@ -163,7 +163,10 @@ namespace OpenPmsDentalBusiness{
 				Document document=new Document();
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
-						filePathAndName=FileAtoZ.CombinePaths(SheetUtil.GetClinicImagePath(field.FieldName),field.FieldName);
+						filePathAndName=StoredFiles.TryGetClinicSheetImagePath(field.FieldName);
+						if(filePathAndName==null) {
+							continue;//as for an image that is not there
+						}
 						break;
 					case SheetFieldType.PatImage:
 						continue;

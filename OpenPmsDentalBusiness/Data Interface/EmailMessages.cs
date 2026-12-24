@@ -1856,8 +1856,11 @@ namespace OpenPmsDentalBusiness {
 				if(Path.GetExtension(emailMessage.Attachments[i].ActualFileName).ToLower()!=".xml") {
 					continue;
 				}
-				string strAttachPath=EmailAttaches.GetAttachPath();
-				string strAttachText=FileAtoZ.ReadAllText(FileAtoZ.CombinePaths(strAttachPath,emailMessage.Attachments[i].ActualFileName));
+				string pathAttach=StoredFiles.TryGetAttachPath(emailMessage.Attachments[i]);
+				if(pathAttach==null) {
+					continue;
+				}
+				string strAttachText=FileAtoZ.ReadAllText(pathAttach);
 				if(EhrCCD.IsCCD(strAttachText)) {
 					if(emailMessage.PatNum==0) {
 						try {
@@ -2123,7 +2126,7 @@ namespace OpenPmsDentalBusiness {
 				try {
 					//Access the bitmap via passed in actualFilePath and actualFileName from EmailAttach obj, since we strip out embedded images from emails
 					//and save them separately as attachments.
-					bitmap=FileAtoZ.GetImage(FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),sourceFileName));
+					bitmap=FileAtoZ.GetImage(StoredFiles.GetAttachPath(new EmailAttach { ActualFileName=sourceFileName }));
 				}
 				catch(Exception ex) {
 					//Something went wrong fetching image from file. Attempt to get from mimePartForImage, in case we didn't extract it during download.
@@ -2365,8 +2368,8 @@ namespace OpenPmsDentalBusiness {
 			catch(Exception) {
 				//Failed to extract all attachments from the email message.  Cleanup the attachments which were successfully extracted.
 				for(int i=0;i<emailMessage.Attachments.Count;i++) {
-					string attachFilePath=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),emailMessage.Attachments[i].ActualFileName);
-					if(!FileAtoZ.Exists(attachFilePath)) {
+					string attachFilePath=StoredFiles.TryGetAttachPath(emailMessage.Attachments[i]);
+					if(attachFilePath==null || !FileAtoZ.Exists(attachFilePath)) {
 						continue;
 					}
 					try {
@@ -2528,7 +2531,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Returns a list of attachments for the given od email message. The first item in the tuple is the full path to the attachment and
-		///the second item is the display name. Downloads the attachments to ensure they are accessible before returning.</summary>
+		///the second item is the display name. Downloads the attachments to ensure they are accessible before returning. Throws an ODException for one whose stored
+		///name is not used (StoredFiles).</summary>
 		public static List<BasicEmailAttachment> GetListAttachmentsAndDownload(params EmailAttach[] emailAttachArray) {
 			Meth.NoCheckMiddleTierRole();
 			List<BasicEmailAttachment> listBasicEmailAttachmentsFilePaths=new List<BasicEmailAttachment>();
@@ -2537,14 +2541,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			string attachPath=EmailAttaches.GetAttachPath();
 			for(int i=0;i<emailAttachArray.Count();i++) {
-				string attachFullPath;
+				string attachFullPath=StoredFiles.GetAttachPath(emailAttachArray[i]);
 				if(CloudStorage.IsCloudStorage) {
 					byte[] byteArray=CloudStorage.Download(attachPath,emailAttachArray[i].ActualFileName);
 					attachFullPath=PrefC.GetRandomTempFile(Path.GetExtension(emailAttachArray[i].ActualFileName));
 					File.WriteAllBytes(attachFullPath,byteArray);
-				}
-				else {
-					attachFullPath=ODFileUtils.CombinePaths(attachPath,emailAttachArray[i].ActualFileName);
 				}
 				BasicEmailAttachment basicEmailAttachment=new BasicEmailAttachment(attachFullPath,emailAttachArray[i].DisplayedFileName);
 				listBasicEmailAttachmentsFilePaths.Add(basicEmailAttachment);
@@ -2668,6 +2669,9 @@ namespace OpenPmsDentalBusiness {
 				//MarkupEdit.TranslateToXhtml(...) changes "&"  to "&amp;", we need to change it back before we set the image path. 
 				string imagePath=matchCollection[i].Result("$1").Replace("&amp;","&");
 				string imgName=Path.GetFileName(imagePath);
+				if(!PathInside.IsFileName(imgName)) {
+					continue;//no file of ours: the tag stays as it is, as for a file that is not found
+				}
 				string imageDir=ImageStore.GetEmailImagePath();
 				string imagePathLocal=FileAtoZ.CombinePaths(imageDir,imgName);
 				imgName=HttpUtility.UrlEncode(imgName);//File names with spaces won't show as embedded image without doing this.
@@ -2677,8 +2681,12 @@ namespace OpenPmsDentalBusiness {
 					}
 					else {
 						//The attachment needs to be a local file, so we download the images to temp files.	
+						string pathImage=StoredFiles.TryGetMarkupImagePath(imagePath,isEmail:true);
+						if(pathImage==null) {
+							continue;
+						}
 						string tempFile=PrefC.GetRandomTempFile(Path.GetExtension(imagePathLocal));
-						FileAtoZ.Copy(FileAtoZ.CombinePaths(imageDir,imagePath),tempFile,FileAtoZSourceDestination.AtoZToLocal);
+						FileAtoZ.Copy(pathImage,tempFile,FileAtoZSourceDestination.AtoZToLocal);
 						imagePathLocal=tempFile;
 					}
 				}
@@ -3145,9 +3153,8 @@ namespace OpenPmsDentalBusiness {
 				listMimeEntitiesPart.Add(mimeEntityBodyText);
 			}
 			if(hasAttachments && emailMessage.Attachments!=null && emailMessage.Attachments.Count>0) {
-				string strAttachPath=EmailAttaches.GetAttachPath();
 				for(int i=0;i<emailMessage.Attachments.Count;i++) {
-					string strAttachFile=FileAtoZ.CombinePaths(strAttachPath,emailMessage.Attachments[i].ActualFileName);
+					string strAttachFile=StoredFiles.GetAttachPath(emailMessage.Attachments[i]);
 					//We always attach with base64 encoding, so that we do not have to worry about violating the RFC822 email format with binary characters or invalid newlines.
 					Health.Direct.Common.Mime.MimeEntity mimeEntityAttach=new Health.Direct.Common.Mime.MimeEntity(Convert.ToBase64String(FileAtoZ.ReadAllBytes(strAttachFile)));
 					mimeEntityAttach.ContentTransferEncoding="base64";

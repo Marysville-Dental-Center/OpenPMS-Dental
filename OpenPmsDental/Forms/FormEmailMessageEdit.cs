@@ -702,14 +702,13 @@ namespace OpenPmsDental {
 				string imgName=bodyTextRemaining.Substring(0,bodyTextRemaining.IndexOf(imageClosingTag));
 				string fullPath;
 				try {
-					fullPath=ImageStore.GetEmailImagePath();
+					fullPath=StoredFiles.TryGetMarkupImagePath(imgName,isEmail:true);
 				}
 				catch(Exception ex) {
 					MessageBox.Show(Lan.g(this,ex.Message));
 					return false;
 				}
-				fullPath=FileAtoZ.CombinePaths(fullPath,POut.String(imgName));
-				if(!FileAtoZ.Exists(fullPath)) {
+				if(fullPath==null || !FileAtoZ.Exists(fullPath)) {
 					MessageBox.Show(Lan.g(this,$"{imgName} could not be found."));
 					return false;
 				}

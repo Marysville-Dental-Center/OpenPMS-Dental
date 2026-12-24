@@ -96,11 +96,12 @@ namespace OpenPmsDental {
 				}
 				if(isForSaving) {
 					for(int i=0;i<matchCollection.Count;i++) {
-						string imgPath=FileAtoZ.CombinePaths(wikiImagePath,matchCollection[i].Value.Substring(6).Trim(']'));
-						if(!FileAtoZ.Exists(imgPath)) {
+						string imageNameWiki=matchCollection[i].Value.Substring(6).Trim(']');
+						string imgPath=wikiImagePath=="" ? null : StoredFiles.TryGetMarkupImagePath(imageNameWiki,isEmail:false);
+						if(imgPath==null || !FileAtoZ.Exists(imgPath)) {
 							if(showMsgBox) {
 								MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "
-									+Lans.g(_lanThis,"Not allowed to save because image does not exist:")+" "+imgPath);
+									+Lans.g(_lanThis,"Not allowed to save because image does not exist:")+" "+(imgPath??imageNameWiki));
 							}
 							return false;
 						}
@@ -124,11 +125,11 @@ namespace OpenPmsDental {
 						if(MiscUtils.IsValidHttpUri(imageName)) {
 							continue;
 						}
-						string imgPath=FileAtoZ.CombinePaths(emailImagePath,imageName);
-						if(!FileAtoZ.Exists(imgPath)) {
+						string imgPath=emailImagePath=="" ? null : StoredFiles.TryGetMarkupImagePath(imageName,isEmail:true);
+						if(imgPath==null || !FileAtoZ.Exists(imgPath)) {
 							if(showMsgBox) {
 								MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "
-									+Lans.g(_lanThis,"Not allowed to save because image does not exist: ")+" "+imgPath);
+									+Lans.g(_lanThis,"Not allowed to save because image does not exist: ")+" "+(imgPath??imageName));
 							}
 							return false;
 						}

@@ -115,16 +115,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				else {
 					//Not a url. An A-Z image.
-					string imagePath="";
-					try {
-						imagePath=ImageStore.GetEmailImagePath();
-					}
-					catch(Exception ex) {
-						ex.DoNothing();
-						throw;
-					}
-					fullPath=FileAtoZ.CombinePaths(imagePath,POut.String(imgName));
-					if(CloudStorage.IsCloudStorage) {				
+					fullPath=StoredFiles.TryGetMarkupImagePath(imgName,isEmail:true)??"";//no picture for a name that is not used
+					if(CloudStorage.IsCloudStorage && fullPath!="") {				
 						//Sending the email attaches its images from local files (this html, EmailMessages.FindAndReplaceImageTags), so we download the images
 						//to temp files; the preview loads them from there too (GetImageFolders).
 						byte[] byteArray=CloudStorage.Download(Path.GetDirectoryName(fullPath),Path.GetFileName(fullPath));
@@ -261,15 +253,7 @@ namespace OpenPmsDentalBusiness {
 				matches=Regex.Matches(s,_odWikiImage);
 				foreach(Match match in matches) {
 					string imgName = match.Value.Substring(match.Value.IndexOf(":")+1).TrimEnd("]".ToCharArray());
-					string wikiPath="";
-					try {
-						wikiPath=WikiPages.GetWikiPath();
-					}
-					catch(Exception ex) {
-						ex.DoNothing();
-						throw;
-					}
-					string fullPath=FileAtoZ.CombinePaths(wikiPath,POut.String(imgName));
+					string fullPath=StoredFiles.TryGetMarkupImagePath(imgName,isEmail:false)??throw new ODException(StoredFiles.TextNotUsed);
 					Image image;
 					if(CloudStorage.IsCloudStorage) {
 						//The browser loads the page's images by their file: address (ODWebView2.NavigateToHtml). A downloaded image stays in memory: it gets

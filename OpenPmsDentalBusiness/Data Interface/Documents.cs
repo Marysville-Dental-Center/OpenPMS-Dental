@@ -599,7 +599,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Document>(MethodBase.GetCurrentMethod(),claimAttach);
 			}
-			string command=$"SELECT * FROM document WHERE FileName='{claimAttach.ActualFileName}'";
+			string command="SELECT * FROM document WHERE FileName='"+POut.String(claimAttach.ActualFileName)+"'";
 			return Crud.DocumentCrud.SelectOne(command);
 		}
 

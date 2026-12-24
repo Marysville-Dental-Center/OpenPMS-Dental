@@ -107,7 +107,8 @@ then change:
 				return "";
 			}
 			string aToZFullPath=ODFileUtils.RemoveTrailingSeparators(ImageStore.GetPreferredAtoZpath());
-			return Path.Combine(aToZFullPath,DateTime.Now.ToString("MM_dd_yy_H_mm_ss_fff")+"."+printer.FileExtension);
+			return StoredFiles.TryGetPath(aToZFullPath,DateTime.Now.ToString("MM_dd_yy_H_mm_ss_fff")+"."+printer.FileExtension,
+				"PrinterNum "+printer.PrinterNum.ToString())??"";//blank: the callers say that the printer is not set up
 		}
 
 		///<summary>Launches FormPrintPreview for the given printDoc.  Returns true if dialog result was OK; Otherwise false.</returns>

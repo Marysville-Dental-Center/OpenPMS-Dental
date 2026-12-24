@@ -373,6 +373,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 				if(emailAttach.EmailAttachNum!=0 || string.IsNullOrEmpty(emailAttach.ActualFileName) || IsInSubfolder(emailAttach.ActualFileName)) {
 					continue;
 				}
+				string pathOld=StoredFiles.GetAttachPath(emailAttach);
 				string displayedFileName=string.IsNullOrEmpty(emailAttach.DisplayedFileName) ? System.IO.Path.GetFileName(emailAttach.ActualFileName)
 					: emailAttach.DisplayedFileName;
 				EmailAttachAllocation emailAttachAllocation=emailApiClient.AllocateAttach(displayedFileName);
@@ -380,7 +381,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 				attachPath??=EmailAttaches.GetAttachPath();
 				string filePathNew=FileAtoZ.CombinePaths(attachPath,actualFileName);
 				CreateFolderFor(filePathNew);
-				FileAtoZ.Move(FileAtoZ.CombinePaths(attachPath,emailAttach.ActualFileName),filePathNew);
+				FileAtoZ.Move(pathOld,filePathNew);
 				emailAttach.ActualFileName=actualFileName;
 			}
 		}
@@ -390,7 +391,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		public static string CheckAllocatedName(string actualFileName) {
 			string name=(actualFileName??"").Replace('\\','/');
 			string[] arrayParts=name.Split('/');
-			bool isValid=arrayParts.Length==2 && arrayParts[0]=="Out" && arrayParts[1]!="" && arrayParts[1]!="." && arrayParts[1]!=".."
+			bool isValid=arrayParts.Length==2 && arrayParts[0]=="Out" && CodeBase.PathInside.IsFileName(arrayParts[1])
 				&& arrayParts[1].IndexOfAny(System.IO.Path.GetInvalidFileNameChars())<0 && !name.Contains(':');
 			if(!isValid) {
 				throw new ApiException(ApiOperations.AllocateEmailAttach.OperationId,200,"invalid_answer","",

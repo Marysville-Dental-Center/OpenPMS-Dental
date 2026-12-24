@@ -70,7 +70,11 @@ namespace OpenPmsDental.Bridges{
 				patFolder=ODFileUtils.CombinePaths(storagePath,patFolder);
 			}
 			else {//pat.TrophyFolder was already previously entered.
-				patFolder=ODFileUtils.CombinePaths(storagePath,pat.TrophyFolder);
+				patFolder=StoredFiles.TryGetPathBelow(storagePath,pat.TrophyFolder,"PatNum "+pat.PatNum.ToString()+", Trophy folder");
+				if(patFolder==null) {
+					MessageBox.Show(StoredFiles.TextFolderNotUsed);
+					return;
+				}
 			}
 			HookSkipPatFolderCreate:
 			//can't do this because the folder won't exist yet for new patients.

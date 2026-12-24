@@ -12858,24 +12858,23 @@ HAVING cnt>1";
 			if(CloudStorage.IsCloudStorage || PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				return Lans.g("DatabaseMaintenance","This tool will not remove attachments using cloud storage or AtoZ folders."); 
 			}
-			string command="SELECT ActualFileName FROM emailattach WHERE EmailMessageNum NOT IN (SELECT EmailMessageNum FROM emailmessage)";
+			string command="SELECT EmailAttachNum,ActualFileName FROM emailattach WHERE EmailMessageNum NOT IN (SELECT EmailMessageNum FROM emailmessage)";
 			ODEvent.Fire(ODEventType.ProgressBar,Lans.g("DatabaseMaintenance","Getting attachments not linked to an email message from the database..."));
-			List<string> listAttachmentFilesToDelete=Db.GetListString(command);
-			if(listAttachmentFilesToDelete.Count==0) {
+			DataTable tableAttachments=Db.GetTable(command);
+			if(tableAttachments.Rows.Count==0) {
 				return Lans.g("DatabaseMaintenance","There are no attachments that need to be deleted.");
 			}
-			//Safe to use this method since already checked if using cloud storage.
-			string attachPath=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"EmailAttachments");
 			int countErrors=0;
 			int countDeleted=0;
 			//Delete all the attachment files within the images folder that aren't linked to a email message.
 			ODEvent.Fire(ODEventType.ProgressBar,Lans.g("DatabaseMaintenance","Deleting unlinked attachments in the EmailAttachments folder..."));
-			for(int i=0;i<listAttachmentFilesToDelete.Count;i++) {
+			for(int i=0;i<tableAttachments.Rows.Count;i++) {
 				//Run from Database Maintenance's progress window that the user cancelled: delete no further file (S3a-1b). A no-op elsewhere.
 				ODCancellation.ThrowIfCancellationRequested();
 				try {
-					string attachFilePath=FileAtoZ.CombinePaths(attachPath,listAttachmentFilesToDelete[i]);
-					if(FileAtoZ.Exists(attachFilePath)) {
+					string attachFilePath=StoredFiles.TryGetAttachPath(PIn.String(tableAttachments.Rows[i]["ActualFileName"].ToString())
+						,"EmailAttachNum "+tableAttachments.Rows[i]["EmailAttachNum"].ToString());
+					if(attachFilePath!=null && FileAtoZ.Exists(attachFilePath)) {
 						FileAtoZ.Delete(attachFilePath);
 						countDeleted++;
 					}
@@ -12894,7 +12893,7 @@ HAVING cnt>1";
 			}
 			string strResults=Lans.g("DatabaseMaintenance","Done.  No clean up required.");
 			if(countDeleted>0 || countErrors>0) {
-				strResults=Lans.g("DatabaseMaintenance","Total attachments considered")+": "+listAttachmentFilesToDelete.Count.ToString()+"\r\n"
+				strResults=Lans.g("DatabaseMaintenance","Total attachments considered")+": "+tableAttachments.Rows.Count.ToString()+"\r\n"
 					+Lans.g("DatabaseMaintenance","Email Attaches successfully deleted")+": "+countDeleted.ToString()+"\r\n"
 					+Lans.g("DatabaseMaintenance","Email Attaches that failed to be deleted")+": "+countErrors.ToString();
 			}
