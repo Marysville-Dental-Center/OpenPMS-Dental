@@ -86,7 +86,12 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "TaskNote": "ApiTaskNote", "TaskSubscription": "ApiTaskSubscription",
                 # MA-ROUTE-12: images.
                 "Document": "ApiDocument", "DocumentPair": "ApiDocumentPair", "EhrLabImage": "ApiEhrLabImage",
-                "ImageAdjustPreset": "ApiImageAdjustPreset", "ImageDraw": "ApiImageDraw", "Mount": "ApiMount", "MountItem": "ApiMountItem"}
+                "ImageAdjustPreset": "ApiImageAdjustPreset", "ImageDraw": "ApiImageDraw", "Mount": "ApiMount", "MountItem": "ApiMountItem",
+                # MA-ROUTE-13: sheets, eForms, EOBs and screenings.
+                "EForm": "ApiEForm", "EFormDef": "ApiEFormDef", "EFormField": "ApiEFormField", "EFormFieldDef": "ApiEFormFieldDef",
+                "EFormImportRule": "ApiEFormImportRule", "EobAttach": "ApiEobAttach", "Screen": "ApiScreen",
+                "ScreenGroup": "ApiScreenGroup", "ScreenPat": "ApiScreenPat", "Sheet": "ApiSheet", "SheetDef": "ApiSheetDef",
+                "SheetField": "ApiSheetField", "SheetFieldDef": "ApiSheetFieldDef"}
 
 
 def read_pin():

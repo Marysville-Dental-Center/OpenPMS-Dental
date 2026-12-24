@@ -105,8 +105,10 @@
 # signature, a new task's own times, the signals of a delete), and the operations of labs the chart track routes later.
 # MA-ROUTE-12 to 9ad162c with images: documents, mounts and captures (docs/specs/api-images-forms.md, section 5; docs/specs/xray-16bit-originals.md, section 12), and the
 # last points of procedures, appointments and commlogs (bbb503c to 6a93664 and e1c4914), specified before the service serves them.
+# MA-ROUTE-13 to fe8ef7e with the rest of images (sheets, eForms, layouts, letters, EOBs and screenings, and a 16-bit original for every X-ray), the tools over notes, a task's
+# notes in one row of its history, and the chart's imports of CPT codes and value sets (docs/specs/api-chart-clinical.md, section 9, 63 to 67).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=9ad162c9588139789de6ce030801716266539095
+commit=fe8ef7e12d18601d52245d87e4ec4bed5089bd33
 version=1.0.0-draft
-bundle-sha256=5405812f22f667065c23b986e24884c686b24c37e3e677e47af517daaa29de98
+bundle-sha256=3b0a812ff8fd741354ff90d5d3ec865442208cbf488597b13dba8a6d6e43f86f
