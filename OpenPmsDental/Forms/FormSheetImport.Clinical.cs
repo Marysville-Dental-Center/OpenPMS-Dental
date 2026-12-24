@@ -36,8 +36,8 @@ namespace OpenPmsDental {
 			return request;
 		}
 
-		///<summary>A Yes or No of a medical history: the patient's row set active or inactive; a Yes without one adds the definition of that very name, and nothing when the
-		///list has none.</summary>
+		///<summary>A Yes or No of a medical history: the patient's row set active or inactive; a Yes without one adds the definition of that name, also a hidden one, which is made
+		///when the list has none.</summary>
 		private static void AddSheetRow(ImportHealthHistoryRequest request,ImportRow importRow,bool isYes) {
 			string doRow=isYes ? HealthImports.DoReactivate : HealthImports.DoStop;
 			if(importRow.TypeObj==typeof(Allergy)) {
@@ -45,9 +45,11 @@ namespace OpenPmsDental {
 					request.Allergies.Add(new HealthImportAllergy { Do=doRow,AllergyNum=allergy.AllergyNum });
 					return;
 				}
-				AllergyDef allergyDef=isYes ? AllergyDefs.GetAll(false).Find(x => x.Description==((SheetField)importRow.NewValObj).FieldName.Remove(0,8)) : null;
-				if(allergyDef!=null) {
-					request.Allergies.Add(new HealthImportAllergy { Do=HealthImports.DoAdd,AllergyDefNum=allergyDef.AllergyDefNum });
+				if(isYes) {
+					string name=((SheetField)importRow.NewValObj).FieldName.Remove(0,8);
+					AllergyDef allergyDef=AllergyDefs.GetForName(name);
+					request.Allergies.Add(allergyDef==null ? new HealthImportAllergy { Do=HealthImports.DoAdd,Name=name,Unlisted=HealthImports.UnlistedDefinition }
+						: new HealthImportAllergy { Do=HealthImports.DoAdd,AllergyDefNum=allergyDef.AllergyDefNum });
 				}
 			}
 			else if(importRow.TypeObj==typeof(MedicationPat)) {
@@ -65,9 +67,11 @@ namespace OpenPmsDental {
 					request.Problems.Add(new HealthImportProblem { Do=doRow,DiseaseNum=disease.DiseaseNum,KeepDateStop=isYes ? (bool?)null : true });
 					return;
 				}
-				DiseaseDef diseaseDef=isYes ? DiseaseDefs.GetDeepCopy(true).Find(x => x.DiseaseName==((SheetField)importRow.NewValObj).FieldName.Remove(0,8)) : null;
-				if(diseaseDef!=null) {
-					request.Problems.Add(new HealthImportProblem { Do=HealthImports.DoAdd,DiseaseDefNum=diseaseDef.DiseaseDefNum });
+				if(isYes) {
+					string name=((SheetField)importRow.NewValObj).FieldName.Remove(0,8);
+					DiseaseDef diseaseDef=DiseaseDefs.GetForName(name);
+					request.Problems.Add(diseaseDef==null ? new HealthImportProblem { Do=HealthImports.DoAdd,Name=name,Unlisted=HealthImports.UnlistedDefinition }
+						: new HealthImportProblem { Do=HealthImports.DoAdd,DiseaseDefNum=diseaseDef.DiseaseDefNum });
 				}
 			}
 		}

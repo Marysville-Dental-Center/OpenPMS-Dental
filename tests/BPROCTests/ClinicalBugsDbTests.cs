@@ -1039,6 +1039,60 @@ namespace BPROCTests {
 			Import(NewEForm(patNum,allergy,Unique("Asthma")));
 			Assert.AreEqual(1,Allergies.GetAll(patNum,true).Count,"Checked in the form, and there already.");
 		}
-		#endregion Prescription alerts and the definitions made on the way (bugs 42, 59, 60)
+
+		///<summary>Bug 42, for a name the patient types into an eForm: a hidden one became "Other", without its alert.</summary>
+		[TestMethod]
+		public void EForm_ATypedAllergyThatIsHidden_KeepsItsAlert() {
+			foreach(bool isWindow in new[] { true,false }) {
+				long patNum=NewPatient();
+				string allergy=Unique("Latex");
+				long rxDefNum=NewRxDefWithAlert(allergyDefNum:AllergyDefT.CreateAllergyDef(allergy,isHidden:true).AllergyDefNum);
+				EForm eForm=new EForm { PatNum=patNum,ListEFormFields=new List<EFormField> {
+					new EFormField { FieldType=EnumEFormFieldType.TextField,DbLink="allergiesOther",ValueString=allergy.ToLower()+", "+Unique("Unknown"),ValueLabel="" } } };
+				if(isWindow) {
+					Import(eForm);
+				}
+				else {
+					typeof(EFormImport).GetMethod("ImportAllergies",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!
+						.Invoke(null,new object[] { eForm.ListEFormFields,eForm.ListEFormFields,patNum,new List<string>() });
+				}
+				string what=isWindow ? "the window" : "the form";
+				StringAssert.Contains(GetAlert(patNum,rxDefNum),allergy,what);
+				Assert.AreEqual(2,Allergies.GetAll(patNum,true).Count,what+": the unknown one is an Other entry, as before.");
+			}
+		}
+
+		///<summary>Bug 62: a Yes on a medical history sheet to an allergy or problem that is hidden in the list, or written in another case, or no longer in it, was imported as nothing, and nobody
+		///was told.</summary>
+		[TestMethod]
+		public void MedicalHistorySheet_AYes_IsNeverLeftOut() {
+			long patNum=NewPatient();
+			string hidden=Unique("Latex");
+			string otherCase=Unique("Pollen");
+			string gone=Unique("Dust");
+			long rxDefNumHidden=NewRxDefWithAlert(allergyDefNum:AllergyDefT.CreateAllergyDef(hidden,isHidden:true).AllergyDefNum);
+			AllergyDefT.CreateAllergyDef(otherCase);
+			string problemHidden=Unique("Diabetes");
+			string problemGone=Unique("Asthma");
+			long rxDefNumProblem=NewRxDefWithAlert(diseaseDefNum:NewDiseaseDef(problemHidden,isHidden:true).DiseaseDefNum);
+			SheetField Yes(string fieldName) {
+				return new SheetField { FieldType=SheetFieldType.CheckBox,FieldName=fieldName,FieldValue="X",RadioButtonValue="Y" };
+			}
+			for(int i=0;i<2;i++) {//imported again, nothing is added twice
+				Sheet sheet=new Sheet { SheetType=SheetTypeEnum.MedicalHistory,PatNum=patNum,DateTimeSheet=DateTime.Now,Description="Synthetic history",SheetFields=new List<SheetField> {
+					Yes("allergy:"+hidden),Yes("allergy:"+otherCase.ToUpper()),Yes("allergy:"+gone),Yes("problem:"+problemHidden),Yes("problem:"+problemGone) } };
+				WindowRig.Run(() => {
+					using FormSheetImport formSheetImport=new FormSheetImport { SheetCur=sheet };
+					Load(formSheetImport,"FormSheetImport_Load");
+					WindowRig.Call(formSheetImport,"butImport_Click");
+				});
+				DiseaseDefs.RefreshCache();
+				CollectionAssert.AreEquivalent(new[] { hidden,otherCase,gone },Allergies.GetAll(patNum,true).ConvertAll(x => AllergyDefs.GetDescription(x.AllergyDefNum)));
+				CollectionAssert.AreEquivalent(new[] { problemHidden,problemGone },Diseases.Refresh(patNum).ConvertAll(x => DiseaseDefs.GetName(x.DiseaseDefNum)));
+			}
+			StringAssert.Contains(GetAlert(patNum,rxDefNumHidden),hidden);
+			StringAssert.Contains(GetAlert(patNum,rxDefNumProblem),problemHidden);
+		}
+		#endregion Prescription alerts and the definitions made on the way (bugs 42, 59, 60, 62)
 	}
 }

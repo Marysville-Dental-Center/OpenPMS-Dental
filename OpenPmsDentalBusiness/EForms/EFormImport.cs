@@ -325,7 +325,7 @@ namespace OpenPmsDentalBusiness {
 		private static List<string> ImportHealthRouted(EForm eForm,List<EFormField> listEFormFields,long patNum,List<string> listNotImported) {
 			try {
 				Api.HealthImportResult healthImportResult=Api.Clinical.HealthImports.Import(eForm,patNum,Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,
-					eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:false),Diseases.Refresh(patNum,showActiveOnly:true),
+					eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:true).OrderBy(x => x.IsHidden).ToList(),Diseases.Refresh(patNum,showActiveOnly:true),
 					DiseaseDefs.GetDeepCopy(),IsAllergiesAsOther(),IsProblemsAsOther()));
 				if(healthImportResult==null) {
 					return new List<string>();
@@ -372,7 +372,7 @@ namespace OpenPmsDentalBusiness {
 						if(listStrAllergiesChecks.Contains(listStrsInput[a])) {
 							continue;//covered by a checkbox or radio button
 						}
-						AllergyDef allergyDef=listAllergyDefs.Find(x=>x.Description.ToLower()==listStrsInput[a].ToLower());
+						AllergyDef allergyDef=AllergyDefs.GetForName(listStrsInput[a]);//also a hidden one, whose alerts the patient needs too
 						if(allergyDef==null && !IsAllergiesAsOther()) {
 							//ODOPTS: EFormImportAllergiesAsOther off, an unmatched allergy is not imported, but it is recorded and shown.
 							listNotImported.Add(GetAllergyNotImportedText(listStrsInput[a]));

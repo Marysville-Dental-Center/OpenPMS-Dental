@@ -434,6 +434,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   prescribe. It got a second definition of the same name, without the alerts. Check the lists of allergies and problems for two of one name, and merge them.
 - Reconcile Problems: a problem that comes without a code is found by its name, or added; it was charted as another problem. Check the problems of patients whose lists were reconciled with such a problem.
 - Importing an eForm works for a patient who has an allergy that is hidden in the list.
+- **Importing a medical history sheet:** a Yes to an allergy or problem that is hidden in your list, spelled in another case, or renamed or removed since the sheet was made, is stored in the patient's chart. Nothing was
+  stored before, though the window and the Audit Trail said it was. Compare the check boxes of your medical history sheets with your lists of allergies and problems; where one did not match, ask those patients again.
+- An allergy typed into an eForm goes on the allergy of that name also when it is hidden in your list, so that its prescription alerts appear.
 - Orthodontic chart, Hardware: when a prescription has a tooth number that is not valid, a message says which prescription and which tooth; the message was empty.
 - Prescriptions: one made from a template is in the patient's medications also when you print it, or its patient instructions, and then press Cancel.
 - DoseSpot: a prescription deleted there no longer comes back in the patient's medications.

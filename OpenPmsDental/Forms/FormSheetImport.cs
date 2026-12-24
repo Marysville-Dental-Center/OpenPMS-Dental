@@ -1679,7 +1679,7 @@ namespace OpenPmsDental {
 							//We have decided in that case to depend on the checkbox/radiobutton and ignore whatever happens in this box.
 							continue;
 						}
-						AllergyDef allergyDef=listAllergyDefs.Find(x=>x.Description.ToLower()==listStrsInput[a].ToLower());
+						AllergyDef allergyDef=AllergyDefs.GetForName(listStrsInput[a]);//also a hidden one
 						if(allergyDef==null){
 							//this allergy that they typed in does not have any matching allergyDef, so we will use "Other".
 							//So we have to check if it exists as an "Other" allergy
@@ -3276,19 +3276,7 @@ namespace OpenPmsDental {
 							continue;
 						}
 						//Allergy does not exist for this patient yet so create one.
-						List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(false);
-						SheetField sheetFieldAllergy=(SheetField)_listImportRows[i].NewValObj;
-						//Find what allergy user wants to import.
-						for(int j=0;j<listAllergyDefs.Count;j++) {
-							if(listAllergyDefs[j].Description==sheetFieldAllergy.FieldName.Remove(0,8)) {
-								Allergy allergyNew=new Allergy();
-								allergyNew.AllergyDefNum=listAllergyDefs[j].AllergyDefNum;
-								allergyNew.PatNum=_patient.PatNum;
-								allergyNew.StatusIsActive=true;
-								Allergies.Insert(allergyNew);
-								break;
-							}
-						}
+						SheetImportHealth.AddAllergy(_patient.PatNum,((SheetField)_listImportRows[i].NewValObj).FieldName.Remove(0,8));
 					}
 					#endregion Allergies (sheets)
 					#region Medications (sheets)
@@ -3345,19 +3333,7 @@ namespace OpenPmsDental {
 							continue;
 						}
 						//Problem does not exist for this patient yet so create one.
-						SheetField sheetFieldDisease=(SheetField)_listImportRows[i].NewValObj;
-						List<DiseaseDef> listDiseaseDefs=DiseaseDefs.GetDeepCopy(true);
-						//Find what allergy user wants to import.
-						for(int j=0;j<listDiseaseDefs.Count;j++) {
-							if(listDiseaseDefs[j].DiseaseName==sheetFieldDisease.FieldName.Remove(0,8)) {
-								Disease diseaseNew=new Disease();
-								diseaseNew.PatNum=_patient.PatNum;
-								diseaseNew.DiseaseDefNum=listDiseaseDefs[j].DiseaseDefNum;
-								diseaseNew.ProbStatus=ProblemStatus.Active;
-								Diseases.Insert(diseaseNew);
-								break;
-							}
-						}
+						SheetImportHealth.AddProblem(_patient.PatNum,((SheetField)_listImportRows[i].NewValObj).FieldName.Remove(0,8));
 					}
 					#endregion Diseases (sheets)
 				}
@@ -3383,10 +3359,7 @@ namespace OpenPmsDental {
 					}
 					if(_listImportRows[i].DoAdd){
 						//The allergy could be here from checking a box or typing it in.
-						AllergyDef allergyDef=listAllergyDefs.Find(x=>x.Description.ToLower()==_listImportRows[i].NewValDisplay.ToLower());
-						if(allergyDef==null && _listImportRows[i].IsDefToAdd){
-							allergyDef=AllergyDefs.GetForName(_listImportRows[i].NewValDisplay);//a hidden one
-						}
+						AllergyDef allergyDef=AllergyDefs.GetForName(_listImportRows[i].NewValDisplay);//also a hidden one
 						if(allergyDef==null && _listImportRows[i].IsDefToAdd){
 							allergyDef=new AllergyDef();
 							allergyDef.Description=_listImportRows[i].NewValDisplay;
