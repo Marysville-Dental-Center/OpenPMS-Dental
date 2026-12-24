@@ -992,3 +992,7 @@ deleteOrthoHardwares
 reorderOrthoHardwareSpecs
 reorderOrthoRxs
 runClinicalMaintenanceCheck
+
+# MA-ROUTE-9: the lease of the predetermination catch-up (docs/port-notes/MA-ROUTE-1.md, row 30)
+takeWorkflowPredeterminationCatchUp
+releaseWorkflowPredeterminationCatchUp

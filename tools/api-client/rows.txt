@@ -70,6 +70,7 @@ PatField
 PatRestriction
 EhrPatient
 Employer
+Employer+Source the 834 import, for its log line (Employers.Insert)
 PayorType
 Question
 FormPat

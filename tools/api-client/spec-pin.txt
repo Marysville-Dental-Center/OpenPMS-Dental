@@ -97,8 +97,10 @@
 # MA-ROUTE-6 to 831d0d4 with the treatment plans' ten points and insurance setup's seven (the same documents, "as built").
 # MA-ROUTE-7 to 7c43fd0 with appointments round two (docs/specs/api-appointments.md), the parity points of setup lists, patients, chart and treatment plans, and
 # the session's log source and computer; the chart and clinical area's operations (docs/specs/api-chart-clinical.md, section 5) are in the same commit.
+# MA-ROUTE-9 to c8f097b with the setup lists' last points (docs/port-notes/MA-ROUTE-1.md: the catch-up's lease, a log line's text), the session's culture and format,
+# and an employer's Source.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=7c43fd055ca4de3a6f0b55584ae7de3625f861ce
+commit=c8f097b2f38dd4c06be0251a8978f6106191cb63
 version=1.0.0-draft
-bundle-sha256=0efedf4ec9c188b0a9854b68306e962d37219634bc63d53449f6de9f57150ae7
+bundle-sha256=d151d97b23d667162cfae6338a4ed154e8caaefe2d568715867809e22329bbbc
