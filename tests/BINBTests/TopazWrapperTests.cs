@@ -725,7 +725,7 @@ namespace BINBTests {
 			//The payment plan's save writes the plan with its signature (SaveSignaturePayPlan): the check comes first there too.
 			string textButSave=GetMethodText(source,"private void butSave_Click(object sender,EventArgs e) {");
 			int indexCheckPayPlan=textButSave.IndexOf("if(!AreTopazSignaturesReachable()) {",StringComparison.Ordinal);
-			int indexSavePayPlan=textButSave.IndexOf("SaveSignaturePayPlan();",StringComparison.Ordinal);
+			int indexSavePayPlan=textButSave.IndexOf("if(!SaveSignaturePayPlan()) {",StringComparison.Ordinal);
 			Assert.IsTrue(indexCheckPayPlan>=0 && indexCheckPayPlan<indexSavePayPlan,"The payment plan's save checks the Topaz signatures first.");
 			//Third round: VerifyRequiredFields (OK, the exam sheet's and the payment plan's save) reads a required box's SigIsBlank, which throws for
 			//a lost signature: the check comes first and stops it.
@@ -736,8 +736,8 @@ namespace BINBTests {
 			Assert.IsTrue(indexCheckVerify>=0 && indexCheckVerify<indexSigIsBlank,"VerifyRequiredFields checks the Topaz signatures before SigIsBlank.");
 			//Every SaveSignaturePayPlan in the file (the save, Email, PDF, Print, Print or Email) comes right after a check that returns.
 			int countSavePayPlan=0;
-			for(int index=source.IndexOf("SaveSignaturePayPlan();",StringComparison.Ordinal);index>=0;
-				index=source.IndexOf("SaveSignaturePayPlan();",index+1,StringComparison.Ordinal))
+			for(int index=source.IndexOf("if(!SaveSignaturePayPlan()) {",StringComparison.Ordinal);index>=0;
+				index=source.IndexOf("if(!SaveSignaturePayPlan()) {",index+1,StringComparison.Ordinal))
 			{
 				countSavePayPlan++;
 				int indexCheckBefore=source.LastIndexOf("if(!AreTopazSignaturesReachable()) {",index,StringComparison.Ordinal);
@@ -752,12 +752,14 @@ namespace BINBTests {
 			//S3a-14g: the check above skips boxes whose signature did not change, so SaveSignaturePayPlan must not read them either: an unchanged
 			//Topaz box read back from a helper that ended since the sheet opened was "", saved with no message. Each box goes through
 			//SignatureBoxSaves.SetPayPlanSignature, which leaves an unchanged box's plan as it is, and only a box it read is saved.
-			string textSavePayPlan=GetMethodText(source,"private void SaveSignaturePayPlan() {");
+			string textSavePayPlan=GetMethodText(source,"private bool SaveSignaturePayPlan() {");
 			Assert.IsFalse(textSavePayPlan.Contains(".GetSignature("),"SaveSignaturePayPlan reads no box itself: "+textSavePayPlan);
 			StringAssert.Contains(textSavePayPlan,"if(!SignatureBoxSaves.SetPayPlanSignature(payPlan,signatureBoxWrapper,keyData)) {\n\t\t\t\t\tcontinue;\n\t\t\t\t}\n");
 			Assert.IsTrue(textSavePayPlan.IndexOf("SetPayPlanSignature(",StringComparison.Ordinal)<textSavePayPlan.IndexOf("PayPlans.Update(",StringComparison.Ordinal),
 				"The plan is saved only after a box was read.");
 			Assert.AreEqual(1,Regex.Matches(textSavePayPlan,@"PayPlans\.Update\(").Count);
+			//MA-ROUTE-LEDGER: with the ledger saved through the OpenPMS API a box that did not change is not read either; the read of the others is a function it is given.
+			StringAssert.Contains(textSavePayPlan,"if(!signatureBoxWrapper.GetSigChanged()) {\n\t\t\t\t\t\tcontinue;\n\t\t\t\t\t}\n");
 			//S3a-14n: a box that was read sets the changed flag as before S3a-14g (the last box read decides, as on main).
 			StringAssert.Contains(textSavePayPlan,"hasSigChanged=signatureBoxWrapper.GetSigChanged();\n\t\t\t\tPayPlans.Update(payPlan);");
 			string sourceSaves=TestPaths.ReadSource("OpenPmsDentalBusiness","UI","SignatureBoxSaves.cs").Replace("\r\n","\n");
