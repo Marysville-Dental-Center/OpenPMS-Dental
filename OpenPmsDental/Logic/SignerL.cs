@@ -1,10 +1,11 @@
-// Change User of a signature box while the procedures area, or treatment plans, are saved through the OpenPMS API (docs/specs/api-procedures.md, 7.1, "Signatures"): the other person
+// Change User of a signature box while the procedures area, treatment plans or the orthodontic chart are saved through the OpenPMS API (docs/specs/api-procedures.md, 7.1, "Signatures"): the other person
 // signs in there too, for the window's boxes only, and is signed out when the window closes, however it closes.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
@@ -24,7 +25,7 @@ namespace OpenPmsDental {
 		public static bool TryChange(Form form,ApiSigners apiSigners,int box,Userod userodFrom,Userod userodTo,bool isDomainAuthenticated,ApiSignerPlace? place=null,
 			long patNum=0,long procNum=0,ApiArea apiArea=ApiArea.Procedures)
 		{
-			if(!(apiArea==ApiArea.TreatmentPlans ? TreatPlanCalls.IsOn() : ProceduresArea.IsOn())) {
+			if(!(apiArea==ApiArea.TreatmentPlans ? TreatPlanCalls.IsOn() : apiArea==ApiArea.Clinical ? ClinicalCalls.IsOn() : ProceduresArea.IsOn())) {
 				return true;
 			}
 			form.Cursor=Cursors.WaitCursor;

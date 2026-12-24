@@ -136,16 +136,19 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			};
 		}
 
-		///<summary>Returns what is stored then.</summary>
-		public static long SetOrthoLock(long patNum,long userNum) {
+		///<summary>Returns what is stored then. apiSigner: the person changed to in the chart's window, when they take the chart; null for the signed-in user.</summary>
+		public static long SetOrthoLock(long patNum,long userNum,ApiSigner? apiSigner=null) {
 			string holder=userNum switch {
 				PatientNotes.ORTHO_LOCK_NONE => "Free",
 				PatientNotes.ORTHO_LOCK_SAME_USER_TAKEOVER => "SameUserTakeover",
 				PatientNotes.ORTHO_LOCK_LOCAL_SWITCH => "LocalSwitch",
-				_ => "User",//the signed-in user, the only one the program ever sets
+				_ => "User",//the signed-in user, or apiSigner
 			};
-			return ToUserNum(PatientCalls.Post<OrthoChartLock>(ApiOperations.SetOrthoChartLock,new SetOrthoChartLockRequest { Holder=holder },"PatNum",patNum),
-				ApiOperations.SetOrthoChartLock);
+			ApiCall apiCall=new ApiCall(ApiOperations.SetOrthoChartLock) { Body=new SetOrthoChartLockRequest { Holder=holder },PathValues=SetupListCalls.Path("PatNum",patNum) };
+			if(holder=="User") {
+				ApiSigner.Put(apiCall,apiSigner);
+			}
+			return ToUserNum(SetupListCalls.Send<OrthoChartLock>(apiCall).Value!,ApiOperations.SetOrthoChartLock);
 		}
 		#endregion The orthodontic chart's lock
 
