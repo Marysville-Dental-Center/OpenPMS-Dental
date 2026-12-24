@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using System.Xml;
 using System.Xml.Serialization;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.Linq;
@@ -153,7 +154,7 @@ namespace OpenPmsDental{
 			sheetDef.Description=sheetDef.Description+"2";
 			SheetDefs.GetFieldsAndParameters(sheetDef);
 			sheetDef.IsNew=true;
-			SheetDefs.InsertOrUpdate(sheetDef,isOldSheetDuplicate:sheetDef.DateTCreated.Year < 1880);
+			SetupListsL.TrySave(() => SheetDefs.InsertOrUpdate(sheetDef,isOldSheetDuplicate:sheetDef.DateTCreated.Year < 1880));
 			FillGrid2(sheetDef.SheetDefNum);
 		}
 
@@ -165,7 +166,9 @@ namespace OpenPmsDental{
 			SheetDef sheetDef=grid1.SelectedTag<SheetDef>();
 			sheetDef.IsNew=true;
 			sheetDef.RevID=1;
-			SheetDefs.InsertOrUpdate(sheetDef);
+			if(!SetupListsL.TrySave(() => SheetDefs.InsertOrUpdate(sheetDef))) {
+				return;
+			}
 			if(sheetDef.SheetType==SheetTypeEnum.MedicalHistory
 				&& (sheetDef.Description=="Medical History New Patient" || sheetDef.Description=="Medical History Update")) 
 			{
@@ -221,7 +224,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormSheetDefs_FormClosing(object sender,FormClosingEventArgs e) {
-			if(_isChanged){
+			if(_isChanged && !ImagesCalls.IsOn()){//MA-ROUTE-FORMS: else the API told the other computers with each save
 				DataValid.SetInvalid(InvalidType.Sheets);
 			}
 		}

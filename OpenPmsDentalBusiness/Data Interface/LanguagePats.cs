@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Linq;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -210,6 +211,9 @@ namespace OpenPmsDentalBusiness{
 			if(eFormFieldDefNum==0) {
 				return new List<LanguagePat>();//the translations of preferences have no field
 			}
+			if(EFormDefDraft.Current!=null) {//MA-ROUTE-FORMS
+				return EFormDefDraft.Current.GetForField(eFormFieldDefNum);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LanguagePat>>(MethodBase.GetCurrentMethod(),eFormFieldDefNum);
 			}
@@ -223,6 +227,10 @@ namespace OpenPmsDentalBusiness{
 				LanguagePat languagePat=listLanguagePats[i].Copy();
 				languagePat.LanguagePatNum=0;
 				languagePat.EFormFieldDefNum=eFormFieldDefNum;
+				if(EFormDefDraft.Current!=null) {//MA-ROUTE-FORMS
+					EFormDefDraft.Current.SetTranslation(eFormFieldDefNum,languagePat.Language,languagePat.Translation);
+					continue;
+				}
 				Insert(languagePat);
 			}
 		}
@@ -263,6 +271,9 @@ namespace OpenPmsDentalBusiness{
 			if(threeLetterISO.IsNullOrEmpty()){
 				return defaultText;
 			}
+			if(EFormDefDraft.Current!=null) {//MA-ROUTE-FORMS
+				return EFormDefDraft.Current.GetTranslation(eFormFieldDefNum,threeLetterISO)??defaultText;
+			}
 			LanguagePat languagePat=GetFirstOrDefault(x=>x.EFormFieldDefNum==eFormFieldDefNum && x.Language==threeLetterISO);
 			if(languagePat==null){
 				return defaultText;
@@ -277,6 +288,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			string threeLetterISO=GetLang3LetterFromDisplay(langDisplay);
 			if(threeLetterISO.IsNullOrEmpty()){
+				return false;
+			}
+			if(EFormDefDraft.Current!=null) {//MA-ROUTE-FORMS: stored with the layout, when its designer saves
+				EFormDefDraft.Current.SetTranslation(eFormFieldDefNum,threeLetterISO,foreignText);
 				return false;
 			}
 			LanguagePat languagePat=GetFirstOrDefault(x=>x.EFormFieldDefNum==eFormFieldDefNum && x.Language==threeLetterISO);

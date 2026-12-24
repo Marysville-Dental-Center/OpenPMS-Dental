@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -98,6 +99,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static long Insert(EFormDef eFormDef){
+			ImagesCalls.CheckDirect("EFormDefs.Insert");//MA-ROUTE-FORMS: a layout is saved whole (LayoutSaves)
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				eFormDef.EFormDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),eFormDef);
 				return eFormDef.EFormDefNum;
@@ -107,6 +109,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Update(EFormDef eFormDef){
+			ImagesCalls.CheckDirect("EFormDefs.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eFormDef);
 				return;
@@ -116,6 +119,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Delete(long eFormDefNum) {
+			ImagesCalls.CheckDirect("EFormDefs.Delete");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eFormDefNum);
 				return;

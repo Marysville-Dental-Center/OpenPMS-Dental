@@ -503,6 +503,9 @@ namespace OpenPmsDentalBusiness{
 				return false;//eFormDefs already exist in the db, no need to copy internal into db.
 			}
 			List<EFormDef> listEFormDefsInternal=EFormInternal.GetAllInternal();
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: none when another computer was first
+				return LayoutSaves.AddEFormDefs(listEFormDefsInternal,isOnlyIfNone:true)>0;
+			}
 			for(int i=0;i<listEFormDefsInternal.Count;i++){
 				listEFormDefsInternal[i].DateTCreated=DateTime.Now;
 				EFormDefs.Insert(listEFormDefsInternal[i]);

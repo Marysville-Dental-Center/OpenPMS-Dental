@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -238,6 +239,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static long Insert(SheetFieldDef sheetFieldDef) {
+			ImagesCalls.CheckDirect("SheetFieldDefs.Insert");//MA-ROUTE-FORMS
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				sheetFieldDef.SheetFieldDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sheetFieldDef);
 				return sheetFieldDef.SheetFieldDefNum;
@@ -247,6 +249,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Update(SheetFieldDef sheetFieldDef) {
+			ImagesCalls.CheckDirect("SheetFieldDefs.Update");//MA-ROUTE-FORMS
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheetFieldDef);
 				return;
@@ -256,6 +259,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Delete(long sheetFieldDefNum) {
+			ImagesCalls.CheckDirect("SheetFieldDefs.Delete");//MA-ROUTE-FORMS
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheetFieldDefNum);
 				return;
@@ -267,6 +271,7 @@ namespace OpenPmsDentalBusiness{
 		///This function uses a DB comparison rather than a stale list because we are not worried about concurrency of a single sheet and enhancing the
 		///functions that call this would take a lot of restructuring.</summary>
 		public static void Sync(List<SheetFieldDef> listSheetFieldDefs,long sheetDefNum) {
+			ImagesCalls.CheckDirect("SheetFieldDefs.Sync");//MA-ROUTE-FORMS
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSheetFieldDefs,sheetDefNum);//never pass DB list through the web service
 				return;

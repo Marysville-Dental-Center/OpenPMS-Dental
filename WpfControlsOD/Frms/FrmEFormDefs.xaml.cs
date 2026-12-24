@@ -13,6 +13,7 @@ using System.Xml.Serialization;
 using CodeBase;
 using Microsoft.Win32;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -155,7 +156,8 @@ namespace OpenPmsDental {
 
 		///<summary>Whenever this form loads and there are no EFormDefs in the db, then this will copy all of the internal forms into the db. Users will never see internal forms after that unless they click the Add button. Also used in FormEServicesEClipboard</summary>
 		private void InsertInternalEFormsIfNeeded(){
-			bool didInsertInternal=EForms.InsertInternalToDb();
+			bool didInsertInternal=false;
+			SetupListsL.TrySave(() => didInsertInternal=EForms.InsertInternalToDb());
 			if(!didInsertInternal){
 				return;//Custom EForms already exist in the db.
 			}
@@ -195,6 +197,10 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		private void grid_CellDoubleClick(object sender,GridClickEventArgs e) {
 			EFormDef eFormDef=_listEFormDefs[e.Row];
+			if(ImagesCalls.IsOn()) {
+				EditRouted(eFormDef.EFormDefNum);//MA-ROUTE-FORMS, see FrmEFormDefs.Routed.cs
+				return;
+			}
 			eFormDef.ListEFormFieldDefs=EFormFieldDefs.GetDeepCopy().FindAll(x=>x.EFormDefNum==eFormDef.EFormDefNum);
 			FrmEFormDefEdit frmEFormDefEdit=new FrmEFormDefEdit();
 			frmEFormDefEdit.EFormDefCur=eFormDef;
@@ -309,6 +315,10 @@ namespace OpenPmsDental {
 			//The form will have all fields attached, whether it's internal or blank
 			//In both cases, we must add the eForm and all fields to the db right now
 			//so that we have PKs available to attach languagepats to.
+			if(ImagesCalls.IsOn()) {
+				AddRouted(eFormDef);
+				return;
+			}
 			eFormDef.DateTCreated=DateTime.Now;
 			EFormDefs.Insert(eFormDef);
 			for(int i=0;i<eFormDef.ListEFormFieldDefs.Count;i++){//emptly list for blank form
@@ -353,6 +363,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			EFormDef eFormDef=_listEFormDefs[idx];
+			if(ImagesCalls.IsOn()) {
+				DuplicateRouted(eFormDef.EFormDefNum);
+				return;
+			}
 			eFormDef.ListEFormFieldDefs=EFormFieldDefs.GetDeepCopy().FindAll(x=>x.EFormDefNum==eFormDef.EFormDefNum);
 			//List<EFormFieldDef> listEFormFieldDef=EFormFieldDefs.GetWhere(x => x.EFormDefNum==_listEFormDefsCustom[idx].EFormDefNum);
 			eFormDef.Description+=" Copy";
@@ -371,7 +385,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmEFormDefs_FormClosed(object sender,EventArgs e) {
-			if(_isChanged){
+			if(_isChanged && !ImagesCalls.IsOn()){//MA-ROUTE-FORMS: else the API told the other computers with each save
 				DataValid.SetInvalid(InvalidType.Sheets);
 			}
 		}

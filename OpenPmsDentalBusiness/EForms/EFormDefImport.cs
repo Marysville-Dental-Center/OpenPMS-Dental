@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Xml;
 using System.Xml.Serialization;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Open Dental 25.4: Setup, eForms, Import accepts several exported eForm files at once. Files are imported in name order; a file that
@@ -16,6 +18,9 @@ namespace OpenPmsDentalBusiness {
 		public static EFormDefImportResult ImportFiles(List<string> listFilePaths) {
 			EFormDefImportResult result=new EFormDefImportResult();
 			List<string> listFilePathsSorted=SortByFileName(listFilePaths);
+			if(ImagesCalls.IsOn()) {
+				return ImportRouted(listFilePathsSorted);//MA-ROUTE-FORMS
+			}
 			List<string> listDescriptionsTaken=EFormDefs.GetDeepCopy().Select(x => x.Description??"").ToList();
 			for(int i=0;i<listFilePathsSorted.Count;i++) {
 				string fileName=Path.GetFileName(listFilePathsSorted[i]);
@@ -34,6 +39,34 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,0,"eForm "+eFormDef.Description+" imported from file "+fileName);
+				result.ListEFormDefsImported.Add(eFormDef);
+			}
+			if(result.ListEFormDefsImported.Count>0) {
+				EFormDefs.RefreshCache();
+				EFormFieldDefs.RefreshCache();
+			}
+			return result;
+		}
+
+		///<summary>Each file that is an eForm goes to the OpenPMS API by itself, so that one that is refused is listed and the others go on. The API numbers a description that is
+		///taken and writes the security log.</summary>
+		private static EFormDefImportResult ImportRouted(List<string> listFilePaths) {
+			EFormDefImportResult result=new EFormDefImportResult();
+			foreach(string filePath in listFilePaths) {
+				string fileName=Path.GetFileName(filePath);
+				EFormDef eFormDef=ReadFile(filePath,out string error);
+				if(eFormDef==null) {
+					result.ListFailures.Add(fileName+": "+error);
+					continue;
+				}
+				eFormDef.Description=eFormDef.Description.Trim();
+				try {
+					LayoutSaves.AddEFormDefs(new List<EFormDef> { eFormDef },isOnlyIfNone:false,new List<string> { fileName });
+				}
+				catch(ApiException ex) {
+					result.ListFailures.Add(fileName+": "+ex.Message);
+					continue;
+				}
 				result.ListEFormDefsImported.Add(eFormDef);
 			}
 			if(result.ListEFormDefsImported.Count>0) {

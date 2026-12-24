@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -109,6 +110,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static long Insert(EFormFieldDef eFormFieldDef){
+			if(EFormDefDraft.Current!=null) {//MA-ROUTE-FORMS: a number of the designer's own until it saves
+				return eFormFieldDef.EFormFieldDefNum=EFormDefDraft.Current.AddField();
+			}
+			ImagesCalls.CheckDirect("EFormFieldDefs.Insert");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				eFormFieldDef.EFormFieldDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),eFormFieldDef);
 				return eFormFieldDef.EFormFieldDefNum;
@@ -118,6 +123,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static void Update(EFormFieldDef eFormFieldDef){
+			ImagesCalls.CheckDirect("EFormFieldDefs.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eFormFieldDef);
 				return;
@@ -127,6 +133,11 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>This also deletes all LanguagePats which are linked to it.</summary>
 		public static void Delete(long eFormFieldDefNum) {
+			if(EFormDefDraft.Current!=null) {//MA-ROUTE-FORMS
+				EFormDefDraft.Current.DeleteField(eFormFieldDefNum);
+				return;
+			}
+			ImagesCalls.CheckDirect("EFormFieldDefs.Delete");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eFormFieldDefNum);
 				return;
@@ -149,6 +160,7 @@ namespace OpenPmsDentalBusiness{
 		///This function uses a DB comparison rather than a stale list because we are not worried about concurrency of a single EForm and enhancing the
 		///functions that call this would take a lot of restructuring.</summary>
 		public static void Sync(List<EFormFieldDef> listEFormFieldDefs,long eFormDefNum) {
+			ImagesCalls.CheckDirect("EFormFieldDefs.Sync");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listEFormFieldDefs,eFormDefNum);//never pass DB list through the web service
 				return;

@@ -285,7 +285,9 @@ namespace OpenPmsDental {
 			}
 			SheetDef sheetDef=gridInternal.SelectedTag<SheetDef>().Copy(); 
 			sheetDef.IsNew=true;
-			SheetDefs.InsertOrUpdate(sheetDef);
+			if(!SetupListsL.TrySave(() => SheetDefs.InsertOrUpdate(sheetDef))) {
+				return;
+			}
 			SheetDefs.RefreshCache();
 			_hasChanged=true;
 			ToggleDashboardPermission(comboUserGroup.GetSelected<UserGroup>(),sheetDef);
@@ -303,7 +305,9 @@ namespace OpenPmsDental {
 			sheetDef.Description=sheetDef.Description+"2";
 			SheetDefs.GetFieldsAndParameters(sheetDef);
 			sheetDef.IsNew=true;
-			SheetDefs.InsertOrUpdate(sheetDef);
+			if(!SetupListsL.TrySave(() => SheetDefs.InsertOrUpdate(sheetDef))) {
+				return;
+			}
 			SheetDefs.RefreshCache();
 			_hasChanged=true;
 			ToggleDashboardPermission(comboUserGroup.GetSelected<UserGroup>(),sheetDef);
@@ -342,7 +346,7 @@ namespace OpenPmsDental {
 			if(GroupPermissions.Sync(_listGroupPermissions,_listGroupPermissionsOld)) {
 				DataValid.SetInvalid(InvalidType.Security);
 			}
-			if(_hasChanged) {
+			if(_hasChanged && !OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: else the API told the other computers with each save
 				DataValid.SetInvalid(InvalidType.Sheets);
 			}
 		}

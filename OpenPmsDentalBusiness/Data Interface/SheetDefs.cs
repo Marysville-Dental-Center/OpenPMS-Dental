@@ -7,6 +7,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -175,6 +176,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Updates the SheetDef only.  Does not included attached fields.</summary>
 		public static long Update(SheetDef sheetDef){
+			ImagesCalls.CheckDirect("SheetDefs.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				sheetDef.SheetDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sheetDef);
 				return sheetDef.SheetDefNum;
@@ -189,6 +191,13 @@ namespace OpenPmsDentalBusiness{
 		public static long InsertOrUpdate(SheetDef sheetDef,bool isOldSheetDuplicate=false){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				sheetDef.SheetDefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),sheetDef,isOldSheetDuplicate);
+				return sheetDef.SheetDefNum;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: a layout that exists is saved by its designer alone (SheetDefWindowSave)
+				if(!sheetDef.IsNew) {
+					ImagesCalls.CheckDirect("SheetDefs.InsertOrUpdate");
+				}
+				LayoutSaves.AddSheetDef(sheetDef,isOldSheetDuplicate);
 				return sheetDef.SheetDefNum;
 			}
 			if(sheetDef.IsNew){
@@ -211,6 +220,10 @@ namespace OpenPmsDentalBusiness{
 		public static void DeleteObject(long sheetDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheetDefNum);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: with the same checks, and the security log's line
+				LayoutSaves.DeleteSheetDef(sheetDefNum);
 				return;
 			}
 			//validate that not already in use by a refferral.
@@ -294,6 +307,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Payment plans and payment plan templates that chose this sheet def go back to the default payment plan sheet (SheetDefNum 0), so
 		///they never point at a deleted sheet. Called when a sheet def is deleted.</summary>
 		public static void ClearPayPlanSheetDefNum(long sheetDefNum) {
+			ImagesCalls.CheckDirect("SheetDefs.ClearPayPlanSheetDefNum");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sheetDefNum);
 				return;

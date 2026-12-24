@@ -32,6 +32,9 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 		///<summary>This is used instead of the Windows clipboard for cut/copy/paste so that the Windows clipboard doesn't get altered by what we're doing here.</summary>
 		private List<EFormField> _listEFormFieldsClipboard;
 		///<summary>The translations of each field of _listEFormFieldsClipboard, in the same order, as they were when it was cut or copied.</summary>
+		///<summary>MA-ROUTE-FORMS: saves the layout through the OpenPMS API, when it is; false when it was refused, and the designer stays open. Otherwise the parent saves it once
+		///this window is closed.</summary>
+		public Func<bool> FuncSaveRouted;
 		private List<List<LanguagePat>> _listLanguagePatsClipboard=new List<List<LanguagePat>>();
 
 		#region Constructor
@@ -766,6 +769,7 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 					&& ctrlEFormFill.ListEFormFields[i+1].FieldType==EnumEFormFieldType.PageBreak)
 				{
 					MsgBox.Show(this,"Cannot have two page breaks back to back.");
+					return;
 				}
 			}
 			//End of validation
@@ -780,6 +784,9 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 				eFormFieldDef.ItemOrder=i;//only place where this is fixed
 				//EFormFieldDefs.Update(eFormFieldDef);//this happens in parent
 				EFormDefCur.ListEFormFieldDefs.Add(eFormFieldDef);
+			}
+			if(FuncSaveRouted!=null && !FuncSaveRouted()) {
+				return;
 			}
 			IsDialogOK=true;
 		}
@@ -870,7 +877,7 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 				eFormField.EFormFieldDefNum=eFormFieldDef.EFormFieldDefNum;
 				if(_listLanguagePatsClipboard[i].Count>0){
 					LanguagePats.InsertCopiesForEFormFieldDef(_listLanguagePatsClipboard[i],eFormFieldDef.EFormFieldDefNum);
-					_isChangedLanCache=true;
+					_isChangedLanCache|=OpenPmsDentalBusiness.Api.ImagesArea.EFormDefDraft.Current==null;
 				}
 				eFormField.IsNew=true;
 				listEFormFieldsInsert.Add(eFormField);

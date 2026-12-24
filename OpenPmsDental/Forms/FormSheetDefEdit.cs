@@ -13,6 +13,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using CodeBase;
 using OpenPmsDental.UI;
 using System.Threading;
@@ -118,7 +119,11 @@ namespace OpenPmsDental {
 			InitializeComponentSheetEditMobile();
 			Lan.F(this);
 			SheetDef_=sheetDef;
+			_sheetDefWindowSave=ImagesCalls.IsOn() ? new SheetDefWindowSave(sheetDef) : null;//MA-ROUTE-FORMS
 		}
+
+		///<summary>Null while the area is off.</summary>
+		private readonly SheetDefWindowSave _sheetDefWindowSave;
 		#endregion Constructor
 
 		#region Properties
@@ -338,6 +343,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete entire sheet?")) {
 				return;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: with the security log's line
+				if(SetupListsL.TrySave(() => SheetDefs.DeleteObject(SheetDef_.SheetDefNum))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			try {
 				SheetDefs.DeleteObject(SheetDef_.SheetDefNum);
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,Lan.g(this,"SheetDef")+" "+SheetDef_.Description+" "+Lan.g(this,"was deleted."));
@@ -411,6 +422,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!_sheetEditMobileCtrl.MergeMobileSheetFieldDefs(SheetDef_,true,new Action<string>((err) => { MsgBox.Show(this,err); }))) {
+				return;
+			}
+			if(_sheetDefWindowSave!=null) {//MA-ROUTE-FORMS: the API raises the revision
+				if(!SetupListsL.TrySave(() => _sheetDefWindowSave.Save(SheetDef_))) {
+					return;
+				}
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			if(!UpdateRevisionID()) {

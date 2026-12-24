@@ -112,7 +112,10 @@ namespace OpenPmsDental {
 				//which Image Category Definition is set as PatImage
 				SheetDefs.SetPatImageFieldNames(sheetDef);
 			}
-			SheetDefs.InsertOrUpdate(sheetDef,isOldSheetDuplicate:sheetDef.DateTCreated.Year < 1880);
+			if(!SetupListsL.TrySave(() => SheetDefs.InsertOrUpdate(sheetDef,isOldSheetDuplicate:sheetDef.DateTCreated.Year < 1880))) {
+				Cursor=Cursors.Default;
+				return false;
+			}
 			HasSheetsChanged=true;//Flag as true so we know to refresh the grid in FormSheetDefs.cs
 			SheetDefNumImported=sheetDef.SheetDefNum;//Set this so when we return to FormSheetDefs.cs we can select that row.
 			Cursor=Cursors.Default;

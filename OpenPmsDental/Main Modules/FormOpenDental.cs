@@ -38,6 +38,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDentalBusiness.Api.Workflow;
 using OpenPmsDentalBusiness.UI;
@@ -6551,6 +6552,17 @@ namespace OpenPmsDental{
 					UserOdPrefs.Delete(userOdPrefDashboard.UserOdPrefNum);//Otherwise, be safe and only delete this one userpref.
 				}
 				DataValid.SetInvalid(InvalidType.UserOdPrefs);
+			}
+			else if(sheetDefDashboard.SheetType==SheetTypeEnum.PatientDashboard && ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: the same, in one step
+				try {
+					userOdPrefDashboard.Fkey=LayoutSaves.ConvertUserDashboard();
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the next sign-in does it
+					OpenPmsDentalBusiness.Api.ApiLog.Write("MA-ROUTE-FORMS: the dashboard's old layout was not converted: "+ex.ToLogLine());
+					return null;
+				}
+				DataValid.SetInvalidNoSignal(InvalidType.Sheets,InvalidType.UserOdPrefs);
+				return SheetDefs.GetFirstOrDefault(x => x.SheetDefNum==userOdPrefDashboard.Fkey);
 			}
 			else if(sheetDefDashboard.SheetType==SheetTypeEnum.PatientDashboard) {
 				//Previously, users could open multiple Patient Dashboard SheetDefs as UserControlDashboardWidgets within the UserControlDashboard container.
