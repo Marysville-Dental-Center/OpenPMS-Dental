@@ -26,4 +26,5 @@ the code set 75 colours).
 
 G-SURF-CHOSEN, 100% and 150%, drawn by `tests/UiRefreshTests/LingualClassVGallery.cs` (`OPMS_LINGUAL_V_GALLERY`; it sets `IsChosen` where the
 build has it, else the old white): Enter Treatment's and Edit Procedure's surface buttons with B5 and with L5 chosen, and Edit Procedure of a
-fictional L5 filling. Before: the pictures of G-LINGUAL-V, approved on 2026-12-23. With the owner.
+fictional L5 filling. Before: the pictures of G-LINGUAL-V, approved on 2026-12-23. Approved by the owner on 2026-12-23 ("Approve"); its ten
+after pictures are in approved.tsv, after G-LINGUAL-V's rows of the same names.

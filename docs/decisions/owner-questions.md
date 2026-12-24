@@ -3639,7 +3639,7 @@ pictures are rows of approved.tsv.
 Found while drawing G-LINGUAL-V: since UI-4a the program's buttons draw from the theme and ignore their background colour, so the surface
 buttons of Enter Treatment and Edit Procedure no longer show which surfaces are chosen (Open Dental draws them white). Asked how a chosen one
 should look: "Accent tint (Recommended)": a light accent fill with an accent border, like a selected toggle, from the theme's colours
-([SURF-CHOSEN](../port-notes/SURF-CHOSEN.md)).
+([SURF-CHOSEN](../port-notes/SURF-CHOSEN.md)). Its gallery G-SURF-CHOSEN: "Approve (Recommended)".
 
 ## The API inventories' questions (2026-12-22)
 
