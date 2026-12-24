@@ -103,6 +103,15 @@ namespace OpenPmsDentalBusiness {
 			return Crud.DocumentCrud.SelectMany(command);
 		}
 
+		///<summary>True when another document of the same patient, or of none, names the document's file, which then stays when this one is deleted.</summary>
+		public static bool IsFileOfAnother(Document document) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),document);
+			}
+			string command="SELECT COUNT(*) FROM document WHERE FileName='"+POut.String(document.FileName)+"' AND PatNum="+POut.Long(document.PatNum)+" AND DocNum!="+POut.Long(document.DocNum);
+			return Db.GetCount(command)!="0";
+		}
+
 		public static Document[] Fill(DataTable table){
 			Meth.NoCheckMiddleTierRole();
 			if(table==null){

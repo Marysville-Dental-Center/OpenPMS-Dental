@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Get unique MedLab orders, grouped by PatNum, ProvNum, and SpecimenID.  Also returns the most recent DateTime the results
-		///were released from the lab and a list of test descriptions ordered.  If includeNoPat==true, the lab orders not attached to a patient will be 
+		///were released from the lab and a list of test descriptions ordered.  Orders without that DateTime are always included.  If includeNoPat==true, the lab orders not attached to a patient will be 
 		///included.  Filtered by MedLabs for the list of clinics supplied based on the medlab.PatAccountNum=clinic.MedLabAccountNum.  ClinicNum 0 will
 		///be for those medlabs with PatAccountNum that does not match any of the MedLabAccountNums set for a clinic.  listSelectedClinics is already
 		///filtered to only those clinics for which the current user has permission to access based on ClinicIsRestricted.  If clinics are not enabled,
@@ -86,6 +86,7 @@ namespace OpenPmsDentalBusiness{
 					+"WHERE ("+patNumClause+") " //Ex: WHERE (medlab.PatNum>0 OR medlab.Patnum=0)
 					+"GROUP BY PatNum,ProvNum,SpecimenID "
 					+"HAVING "+DbHelper.DtimeToDate("MAX(DateTimeReported)")+" BETWEEN "+POut.Date(dateReportedStart)+" AND "+POut.Date(dateReportedEnd)
+						+" OR MAX(DateTimeReported)<'1880-01-01' "//without a date it would be in no list
 				+") maxDate ON maxDate.PatNum=medlab.PatNum AND maxDate.ProvNum=medlab.ProvNum AND maxDate.SpecimenID=medlab.SpecimenID ";
 			if(PrefC.HasClinicsEnabled && listWhereClauseStrs.Count>0) {
 				command+="WHERE ("+string.Join(" OR ",listWhereClauseStrs)+") ";
@@ -179,26 +180,24 @@ namespace OpenPmsDentalBusiness{
 			List<long> listMedLabNumsNew=new List<long>();//used to delete old MedLab objects after creating these new ones from the HL7 message text
 			int failedCount=0;
 			List<string> listPathsFailed=new List<string>();//the MedLabs of these messages are kept
-			foreach(string relativePath in listMedLabs.Select(x => x.FileName).Distinct().ToList()) {
-				string fileText="";
-				try {
-					if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
-						fileText=FileAtoZ.ReadAllText(FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),relativePath));
-					}
+			List<string> listPaths=listMedLabs.Select(x => x.FileName).Distinct().ToList();
+			//All messages are read and checked before the first one is written, so that a message that is refused does not leave the reading half done.
+			foreach(string relativePath in listPaths) {
+				MessageHL7 messageHL7=ReadArchivedMessage(relativePath);
+				if(messageHL7==null || MessageParserMedLab.GetRefusal(messageHL7)!=null) {//throws when no definition is enabled
+					failedCount++;
+					listPathsFailed.Add(relativePath);
 				}
-				catch(Exception ex) {
-					ex.DoNothing();//To avoid a warning message.  The ex is needed to ensure all exceptions are caught.
+			}
+			foreach(string relativePath in listPaths.FindAll(x => !listPathsFailed.Contains(x))) {
+				MessageHL7 messageHL7=ReadArchivedMessage(relativePath);
+				if(messageHL7==null) {//not there any more
 					failedCount++;
 					listPathsFailed.Add(relativePath);
 					continue;
 				}
-				MessageHL7 messageHL7=new MessageHL7(fileText);
-				List<long> listMedLabNums=MessageParserMedLab.Process(messageHL7,relativePath,false);//re-creates the documents from the ZEF segments
-				if(listMedLabNums==null || listMedLabNums.Count<1) {
-					failedCount++;
-					listPathsFailed.Add(relativePath);
-					continue;//not sure what to do, just move on?
-				}
+				List<long> listMedLabNums=MessageParserMedLab.Process(messageHL7,relativePath,false,out int countFilesNotStored);//re-creates the documents from the ZEF segments
+				failedCount+=countFilesNotStored;
 				listMedLabNumsNew.AddRange(listMedLabNums);
 				MedLabs.UpdateFileNames(listMedLabNums,relativePath);
 			}
@@ -211,8 +210,23 @@ namespace OpenPmsDentalBusiness{
 			return failedCount;
 		}
 
+		///<summary>Null when it cannot be read.</summary>
+		private static MessageHL7 ReadArchivedMessage(string relativePath) {
+			Meth.NoCheckMiddleTierRole();//Private method.
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {//messages are not archived
+				return null;
+			}
+			try {
+				return new MessageHL7(FileAtoZ.ReadAllText(FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),relativePath)));
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//To avoid a warning message.  The ex is needed to ensure all exceptions are caught.
+				return null;
+			}
+		}
+
 		///<summary>Cascading delete that deletes all MedLab, MedLabResult, MedLabSpecimen, and MedLabFacAttach.
-		///Also deletes any embedded PDFs that are linked to by the MedLabResults.
+		///Also deletes any embedded PDFs that are linked to by the MedLabResults, but not a file another document names too.
 		///The MedLabs and all associated results, specimens, and FacAttaches referenced by the MedLabNums in listExcludeMedLabNums will not be deleted.
 		///Used for deleting old entries and keeping new ones.  The list may be empty and then all will be deleted.</summary>
 		public static int DeleteLabsAndResults(MedLab medLab,List<long> listExcludeMedLabNums=null) {
@@ -235,20 +249,39 @@ namespace OpenPmsDentalBusiness{
 			MedLabResults.DeleteAllForMedLabs(listLabNumsOld);//MedLabResults have a FK to MedLabNum
 			MedLabs.DeleteAll(listLabNumsOld);
 			foreach(Document document in Documents.GetByNums(listMedLabResultsOld.Select(x => x.DocNum).ToList())) {
-				Patient patient=Patients.GetPat(document.PatNum);
-				if(patient==null) {
-					Documents.Delete(document);
-					continue;
-				}
-				try {
-					ImageStore.DeleteDocuments(new List<Document> { document },ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()));
-				}
-				catch(Exception ex) {
-					ex.DoNothing();//To avoid a warning message.  The ex is needed to ensure all exceptions are caught.
+				if(!DeleteDocument(document)) {
 					failedCount++;
 				}
 			}
 			return failedCount;
+		}
+
+		///<summary>The document of an embedded PDF with its file, unless another document names the file.  False when it could not be deleted.</summary>
+		private static bool DeleteDocument(Document document) {
+			Meth.NoCheckMiddleTierRole();//Private method.
+			bool isFileOfAnother=Documents.IsFileOfAnother(document);
+			Patient patient=Patients.GetPat(document.PatNum);
+			if(patient==null) {
+				Documents.Delete(document);
+				//Without a patient the file is in MedLabEmbeddedFiles.
+				return document.PatNum!=0 || isFileOfAnother || MessageParserMedLab.DeleteEmbeddedFile(document.FileName);
+			}
+			if(isFileOfAnother) {//ImageStore.DeleteDocuments would delete the file
+				if(Sheets.GetForDocument(document.DocNum).Count>0) {//as there
+					return false;
+				}
+				Documents.Delete(document);
+				ImageDraws.DeleteByDocNum(document.DocNum);
+				return true;
+			}
+			try {
+				ImageStore.DeleteDocuments(new List<Document> { document },ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()));
+				return true;
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//To avoid a warning message.  The ex is needed to ensure all exceptions are caught.
+				return false;
+			}
 		}
 
 		///<summary>Translates enum values into human readable strings.</summary>
