@@ -11,6 +11,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;
 using System.Drawing.Imaging;
 using CodeBase.Controls;
@@ -448,7 +449,7 @@ Here is the desired behavior:
 			//SelectTreeNode(null);//Release access to current image so it may be properly deleted.
 			Document[] documentArray=new[] { document }.Concat(listPartners).ToArray();
 			try {
-				ImageStore.DeleteDocuments(documentArray,PatFolder);
+				ImageStore.DeleteDocuments(documentArray,PatFolder,isCancelled:!isVerbose && !doSecurityCheck);//without both: Item Info of a new document was closed without saving
 			}
 			catch(Exception ex) {  //Image could not be deleted, in use.
 				MessageBox.Show(this,ex.Message);
@@ -2103,7 +2104,12 @@ Here is the desired behavior:
 				return;
 			}
 			string toothNumbersNew=formToothPicker.ToothNumbers;
-			if(toothNumbersNew!=document.ToothNumbers){
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the image and its slot in one save
+				if(!SaveTeethRouted(document,mountItem,toothNumbersNew,formToothPicker.IsSlotChanged)) {
+					return;
+				}
+			}
+			else if(toothNumbersNew!=document.ToothNumbers){
 				Document documentOld=document.Copy();
 				document.ToothNumbers=toothNumbersNew;
 				Documents.Update(document,documentOld);
@@ -2666,13 +2672,9 @@ Here is the desired behavior:
 				else if(GetDocumentShowing(0).DegreesRotated==270){
 					GetDocumentShowing(0).DegreesRotated=90;
 				}
-				Documents.Update(GetDocumentShowing(0),documentOld);
-				ImageStore.DeleteThumbnailImage(GetDocumentShowing(0),PatFolder);
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,GetDocumentShowing(0).DocCategory);
-				string logText="Document Edited: "+GetDocumentShowing(0).FileName+" with category "
-					+defDocCategory.ItemName+" flipped horizontally";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(GetDocumentShowing(0),"flipped horizontally");//24.4
+				if(!SaveGesture(GetDocumentShowing(0),documentOld,DocumentGesture.Flip,-1,"flipped horizontally")) {
+					return;
+				}
 			}
 			if(IsMountItemSelected()){ 
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(_documentArrayShowing[_idxSelectedInMount])) {
@@ -2686,14 +2688,9 @@ Here is the desired behavior:
 				else if(_documentArrayShowing[_idxSelectedInMount].DegreesRotated==270){
 					_documentArrayShowing[_idxSelectedInMount].DegreesRotated=90;
 				}
-				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
-				MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
-				ImageStore.DeleteThumbnailImage(_documentArrayShowing[_idxSelectedInMount],PatFolder);
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
-				string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
-					+_mountShowing.Description+" with category "+defDocCategory.ItemName+" flipped horizontally";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[_idxSelectedInMount],"flipped horizontally");//24.4
+				if(!SaveGesture(_documentArrayShowing[_idxSelectedInMount],documentOld,DocumentGesture.Flip,_idxSelectedInMount,"flipped horizontally")) {
+					return;
+				}
 			}
 			ThumbnailRefresh();
 			panelMain.Invalidate();
@@ -2824,11 +2821,7 @@ Here is the desired behavior:
 					}
 					Document doc=null;
 					try {
-						doc=ImageStore.Import(bitmapPaste,GetCurrentCategory(),ImageType.Photo,PatientCur);//Makes log
-						Document docOld=doc.Copy();
-						doc.MountItemNum=_listMountItems[_idxSelectedInMount].MountItemNum;
-						doc.ToothNumbers=_listMountItems[_idxSelectedInMount].ToothNumbers;
-						Documents.Update(doc,docOld);
+						doc=ImageStore.Import(bitmapPaste,GetCurrentCategory(),ImageType.Photo,PatientCur,actionFields:x => SetSlot(x,_listMountItems[_idxSelectedInMount]));//Makes log
 					}
 					catch(Exception ex) {
 						Cursor=Cursors.Default;
@@ -2856,7 +2849,7 @@ Here is the desired behavior:
 							//fileName is full path
 							if(CloudStorage.IsCloudStorage) {
 								ProgressWin progressOD=new ProgressWin();
-								progressOD.ActionMain=() => doc=ImageStore.Import(stringArrayfileNames[i],GetCurrentCategory(),PatientCur);;
+								progressOD.ActionMain=() => doc=ImageStore.Import(stringArrayfileNames[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listAvail[i]));
 								progressOD.ShowDialog();
 								if(progressOD.IsCancelled){
 									Cursor=Cursors.Default;
@@ -2864,12 +2857,8 @@ Here is the desired behavior:
 								}
 							}
 							else{
-								doc=ImageStore.Import(stringArrayfileNames[i],GetCurrentCategory(),PatientCur);//Makes log
+								doc=ImageStore.Import(stringArrayfileNames[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listAvail[i]));//Makes log
 							}
-							Document docOld=doc.Copy();
-							doc.MountItemNum=listAvail[i].MountItemNum;
-							doc.ToothNumbers=listAvail[i].ToothNumbers;
-							Documents.Update(doc,docOld);
 						}
 						catch(Exception ex) {
 							Cursor=Cursors.Default;
@@ -3067,14 +3056,10 @@ Here is the desired behavior:
 				while(GetDocumentShowing(0).DegreesRotated<0) {
 					GetDocumentShowing(0).DegreesRotated+=360;
 				}
-				Documents.Update(GetDocumentShowing(0),documentOld);
-				ImageStore.DeleteThumbnailImage(GetDocumentShowing(0),PatFolder);
+				if(!SaveGesture(GetDocumentShowing(0),documentOld,DocumentGesture.RotateLeft,-1,"rotated left 90 degrees")) {
+					return;
+				}
 				SetZoomSliderToFit();
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,GetDocumentShowing(0).DocCategory);
-				string logText="Document Edited: "+GetDocumentShowing(0).FileName+" with category "
-					+defDocCategory.ItemName+" rotated left 90 degrees";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(GetDocumentShowing(0),"rotated left 90 degrees");//24.4
 			}
 			if(IsMountItemSelected()) {
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(_documentArrayShowing[_idxSelectedInMount])) {
@@ -3098,16 +3083,11 @@ Here is the desired behavior:
 				while(_documentArrayShowing[_idxSelectedInMount].DegreesRotated<0) {
 					_documentArrayShowing[_idxSelectedInMount].DegreesRotated+=360;
 				}
-				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
-				MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
-				ImageStore.DeleteThumbnailImage(_documentArrayShowing[_idxSelectedInMount],PatFolder);
+				if(!SaveGesture(_documentArrayShowing[_idxSelectedInMount],documentOld,DocumentGesture.RotateLeft,_idxSelectedInMount,"rotated left 90 degrees")) {
+					return;
+				}
 				//probably not necessary with existing crop because scale hasn't changed.
 				LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
-				string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
-					+_mountShowing.Description+" with category "+defDocCategory.ItemName+" rotated left 90 degrees";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[_idxSelectedInMount],"rotated left 90 degrees");//24.4
 			}
 			ThumbnailRefresh();
 			panelMain.Invalidate();
@@ -3127,14 +3107,10 @@ Here is the desired behavior:
 				Document documentOld=GetDocumentShowing(0).Copy();
 				GetDocumentShowing(0).DegreesRotated+=90;
 				GetDocumentShowing(0).DegreesRotated%=360;
-				Documents.Update(GetDocumentShowing(0),documentOld);
-				ImageStore.DeleteThumbnailImage(GetDocumentShowing(0),PatFolder);
+				if(!SaveGesture(GetDocumentShowing(0),documentOld,DocumentGesture.RotateRight,-1,"rotated right 90 degrees")) {
+					return;
+				}
 				SetZoomSliderToFit();
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,GetDocumentShowing(0).DocCategory);
-				string logText="Document Edited: "+GetDocumentShowing(0).FileName+" with category "
-					+defDocCategory.ItemName+" rotated right 90 degrees";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(GetDocumentShowing(0),"rotated right 90 degrees");//24.4
 			}
 			if(IsMountItemSelected()) {
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(_documentArrayShowing[_idxSelectedInMount])) {
@@ -3156,15 +3132,10 @@ Here is the desired behavior:
 				}
 				_documentArrayShowing[_idxSelectedInMount].DegreesRotated+=90;
 				_documentArrayShowing[_idxSelectedInMount].DegreesRotated%=360;
-				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
-				MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
-				ImageStore.DeleteThumbnailImage(_documentArrayShowing[_idxSelectedInMount],PatFolder);
+				if(!SaveGesture(_documentArrayShowing[_idxSelectedInMount],documentOld,DocumentGesture.RotateRight,_idxSelectedInMount,"rotated right 90 degrees")) {
+					return;
+				}
 				LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
-				string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
-					+_mountShowing.Description+" with category "+defDocCategory.ItemName+" rotated right 90 degrees";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[_idxSelectedInMount],"rotated right 90 degrees");//24.4
 			}
 			ThumbnailRefresh();
 			panelMain.Invalidate();
@@ -3188,14 +3159,10 @@ Here is the desired behavior:
 				else{
 					GetDocumentShowing(0).DegreesRotated+=180;
 				}
-				Documents.Update(GetDocumentShowing(0),documentOld);
-				ImageStore.DeleteThumbnailImage(GetDocumentShowing(0),PatFolder);
+				if(!SaveGesture(GetDocumentShowing(0),documentOld,DocumentGesture.Rotate180,-1,"rotated 180 degrees")) {
+					return;
+				}
 				SetZoomSliderToFit();
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,GetDocumentShowing(0).DocCategory);
-				string logText="Document Edited: "+GetDocumentShowing(0).FileName+" with category "
-					+defDocCategory.ItemName+" rotated 180 degrees";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(GetDocumentShowing(0),"rotated 180 degrees");//24.4
 			}
 			if(IsMountItemSelected()) {
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(_documentArrayShowing[_idxSelectedInMount])) {
@@ -3214,15 +3181,10 @@ Here is the desired behavior:
 				else{
 					_documentArrayShowing[_idxSelectedInMount].DegreesRotated+=180;
 				}
-				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
-				MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
-				ImageStore.DeleteThumbnailImage(_documentArrayShowing[_idxSelectedInMount],PatFolder);
+				if(!SaveGesture(_documentArrayShowing[_idxSelectedInMount],documentOld,DocumentGesture.Rotate180,_idxSelectedInMount,"rotated 180 degrees")) {
+					return;
+				}
 				//LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);//no change to scale
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
-				string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
-					+_mountShowing.Description+" with category "+defDocCategory.ItemName+" rotated 180 degrees";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[_idxSelectedInMount],"rotated 180 degrees");//24.4
 			}
 			ThumbnailRefresh();
 			panelMain.Invalidate();
@@ -3249,11 +3211,13 @@ Here is the desired behavior:
 				if(frmDocumentSize.IsDialogOK) {
 					EventFillTree?.Invoke(this,true);
 					EventSelectTreeNode?.Invoke(this,null);
-					Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[0].DocCategory);
-					string logText="Document Edited: "+_documentArrayShowing[0].FileName+" with category "
-						+defDocCategory.ItemName+" was adjusted using the Size button";
-					SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-					ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[0],"was adjusted using the Size button");//24.4
+					if(!ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: else the API logged the window's save
+						Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[0].DocCategory);
+						string logText="Document Edited: "+_documentArrayShowing[0].FileName+" with category "
+							+defDocCategory.ItemName+" was adjusted using the Size button";
+						SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
+						ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[0],"was adjusted using the Size button");//24.4
+					}
 				}
 			}
 			if(IsMountItemSelected()){
@@ -3273,11 +3237,13 @@ Here is the desired behavior:
 				if(frmDocumentSizeMount.IsDialogOK){
 					MoveFindings(documentOld,_idxSelectedInMount,_idxSelectedInMount);
 					LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.IdxAndRaw);
-					Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
-					string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
-						+_mountShowing.Description+" with category "+defDocCategory.ItemName+" was adjusted using the Size button";
-					SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-					ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[_idxSelectedInMount],"was adjusted using the Size button");//24.4
+					if(!ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+						Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
+						string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
+							+_mountShowing.Description+" with category "+defDocCategory.ItemName+" was adjusted using the Size button";
+						SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
+						ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[_idxSelectedInMount],"was adjusted using the Size button");//24.4
+					}
 				}
 			}
 			ThumbnailRefresh();
@@ -3467,24 +3433,20 @@ Here is the desired behavior:
 					if(CloudStorage.IsCloudStorage) {
 						//this will flicker because multiple progress bars.  Improve later.
 						ProgressWin progressOD=new ProgressWin();
-						progressOD.ActionMain=() => document=ImageStore.Import(stringArrayFiles[i],GetCurrentCategory(),PatientCur);
+						progressOD.ActionMain=() => document=ImageStore.Import(stringArrayFiles[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listMountItemsAvail[i]));
 						progressOD.ShowDialog();
 						if(progressOD.IsCancelled){
 							return;
 						}
 					}
 					else{
-						document=ImageStore.Import(stringArrayFiles[i],GetCurrentCategory(),PatientCur);//Makes log
+						document=ImageStore.Import(stringArrayFiles[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listMountItemsAvail[i]));//Makes log
 					}
 				}
 				catch(Exception ex) {
 					MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayFiles[i]);
 					continue;
 				}
-				Document documentOld=document.Copy();
-				document.MountItemNum=listMountItemsAvail[i].MountItemNum;
-				document.ToothNumbers=listMountItemsAvail[i].ToothNumbers;
-				Documents.Update(document,documentOld);
 				if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(document.DocCategory)) {
 					OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(PatientCur,document,filePath:stringArrayFiles[i],mountItem:listMountItemsAvail[i]);
 					pearl?.SendOnThread();
@@ -4604,15 +4566,13 @@ Here is the desired behavior:
 					_documentArrayShowing[_idxSelectedInMount].CropX=0;
 					_documentArrayShowing[_idxSelectedInMount].CropY=0;
 				}
-				Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
-				MoveFindings(documentOld,idxOldPos,_idxSelectedInMount);//from where it was before the drag, with the crop it had then
 				_isDraggingMount=false;
+				if(!SaveGesture(_documentArrayShowing[_idxSelectedInMount],documentOld,DocumentGesture.Adjust,_idxSelectedInMount,"was moved using the Adjust button",
+					idxFrom:idxOldPos))//from where it was before the drag, with the crop it had then
+				{
+					return;
+				}
 				ThumbnailRefresh();
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
-				string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
-					+_mountShowing.Description+" with category "+defDocCategory.ItemName+" was moved using the Adjust button";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[_idxSelectedInMount],"was moved using the Adjust button");//24.4
 				panelMain.Invalidate();
 				return;
 			}
@@ -4664,17 +4624,13 @@ Here is the desired behavior:
 				GetDocumentShowing(0).CropY=(int)Math.Round(-pointFCrop1.Y-height/2);//flip sign here for our center coord system
 				GetDocumentShowing(0).CropW=(int)Math.Round(width);
 				GetDocumentShowing(0).CropH=(int)Math.Round(height);
-				Documents.Update(GetDocumentShowing(0),documentOld);
-				ImageStore.DeleteThumbnailImage(GetDocumentShowing(0),PatFolder);
+				if(!SaveGesture(GetDocumentShowing(0),documentOld,DocumentGesture.Crop,-1,"was changed using the Crop button")) {
+					return;
+				}
 				LoadBitmap(0,EnumLoadBitmapType.IdxAndRaw);
 				SetZoomSliderToFit();
 				_pointTranslation=new Point();
 				_rectangleCrop=new Rectangle();
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[0].DocCategory);
-				string logText="Document Edited: "+_documentArrayShowing[0].FileName
-					+" with category "+defDocCategory.ItemName+" was changed using the Crop button";
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
-				ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[0],"was changed using the Crop button");//24.4
 				panelMain.Invalidate();
 				ThumbnailRefresh();
 			}
@@ -5003,6 +4959,11 @@ Here is the desired behavior:
 				progressOD.ActionMain=() => {
 					webClient.DownloadFile(url,tempFileName);
 					progressOD.CancellationToken.ThrowIfCancellationRequested();//Cancelled during the download: nothing is imported (S3a-1b).
+					if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the document stays, and gets the file
+						documentImported=DocumentSaves.ConvertNote(document,ImageFile.Of(tempFileName),Path.GetExtension(tempFileName));
+						File.Delete(tempFileName);
+						return;
+					}
 					documentImported=ImageStore.Import(tempFileName,document.DocCategory,PatientCur);
 					File.Delete(tempFileName);
 				};
@@ -5015,6 +4976,10 @@ Here is the desired behavior:
 				string tempFileName=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),PatientCur.PatNum.ToString()+extension);
 				progressOD.StartingMessage=Lan.g(this,"Converting file from base64")+"...";
 				progressOD.ActionMain=() => {
+					if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API has the note, and makes the file of it
+						documentImported=DocumentSaves.ConvertNote(document,null,"");
+						return;
+					}
 					File.WriteAllBytes(tempFileName,byteArray);
 					progressOD.CancellationToken.ThrowIfCancellationRequested();//Cancelled: nothing is imported (S3a-1b).
 					documentImported=ImageStore.Import(tempFileName,document.DocCategory,PatientCur);
@@ -5031,15 +4996,17 @@ Here is the desired behavior:
 			if(progressOD.IsCancelled) {
 				return;
 			}
-			Documents.Delete(document);
-			documentImported.Description=document.Description;
-			documentImported.DocCategory=document.DocCategory;
-			documentImported.ImgType=document.ImgType;
-			documentImported.DateCreated=document.DateCreated;
-			documentImported.ToothNumbers=document.ToothNumbers;
-			documentImported.ProvNum=document.ProvNum;
-			documentImported.PrintHeading=document.PrintHeading;
-			Documents.Update(documentImported);
+			if(!ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: else it is the same document
+				Documents.Delete(document);
+				documentImported.Description=document.Description;
+				documentImported.DocCategory=document.DocCategory;
+				documentImported.ImgType=document.ImgType;
+				documentImported.DateCreated=document.DateCreated;
+				documentImported.ToothNumbers=document.ToothNumbers;
+				documentImported.ProvNum=document.ProvNum;
+				documentImported.PrintHeading=document.PrintHeading;
+				Documents.Update(documentImported);
+			}
 			EventFillTree?.Invoke(this,false);//updates tree to immediately include new file
 			NodeTypeAndKey nodeTypeAndKey2=new NodeTypeAndKey(EnumImageNodeType.Document,documentImported.DocNum);
 			EventSelectTreeNode?.Invoke(this,nodeTypeAndKey2);
@@ -5530,6 +5497,10 @@ Here is the desired behavior:
 		///<summary>After an image of the mount was saved at another place or with another crop, rotation or flip, and the display's arrays say so: its AI
 		///findings follow it (MountRegroup.MoveAiDrawings). documentOld: the document as it was, in the slot idxFrom; it is in idxTo now.</summary>
 		private void MoveFindings(Document documentOld,int idxFrom,int idxTo){
+			if(ImagesCalls.IsOn()){//MA-ROUTE-IMAGES: the API moved them in the image's own save
+				_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+				return;
+			}
 			Bitmap bitmap=_bitmapArrayShowing[idxTo];
 			MountRegroup.MoveAiDrawings(documentOld,_listMountItems[idxFrom],_documentArrayShowing[idxTo],_listMountItems[idxTo],
 				x => bitmap==null ? ImageStore.GetImageSize(x,PatFolder) : bitmap.Size);
@@ -6170,24 +6141,20 @@ Here is the desired behavior:
 					if(CloudStorage.IsCloudStorage) {
 						//this will flicker because multiple progress bars.  Improve later.
 						ProgressWin progressOD=new ProgressWin();
-						progressOD.ActionMain=() => document=ImageStore.Import(stringArrayFileNames[i],GetCurrentCategory(),PatientCur);
+						progressOD.ActionMain=() => document=ImageStore.Import(stringArrayFileNames[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listMountItemsAvail[i]));
 						progressOD.ShowDialog();
 						if(progressOD.IsCancelled){
 							return;
 						}
 					}
 					else{
-						document=ImageStore.Import(stringArrayFileNames[i],GetCurrentCategory(),PatientCur);//Makes log
+						document=ImageStore.Import(stringArrayFileNames[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listMountItemsAvail[i]));//Makes log
 					}
 				}
 				catch(Exception ex) {
 					MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayFileNames[i]);
 					continue;
 				}
-				Document documentOld=document.Copy();
-				document.MountItemNum=listMountItemsAvail[i].MountItemNum;
-				document.ToothNumbers=listMountItemsAvail[i].ToothNumbers;
-				Documents.Update(document,documentOld);
 				if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(document.DocCategory)) {
 					OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(PatientCur,document,filePath:stringArrayFileNames[i],mountItem:listMountItemsAvail[i]);
 					pearl?.SendOnThread();

@@ -195,6 +195,11 @@ namespace OpenPmsDentalBusiness {
 			if(!document.IsCropOld){
 				return;
 			}
+			if(doSave && Api.ImagesArea.ImagesCalls.IsOn()){//MA-ROUTE-IMAGES
+				ConvertCropIfNeeded(document,sizeBitmap,doSave:false);
+				Api.ImagesArea.DocumentSaves.PrepareCrop(document);
+				return;
+			}
 			if(document.CropW==0 || document.CropH==0){
 				document.IsCropOld=false;
 				if(doSave){

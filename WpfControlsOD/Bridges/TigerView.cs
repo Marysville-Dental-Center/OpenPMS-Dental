@@ -296,6 +296,12 @@ namespace OpenPmsDental.Bridges {
 			docCur.ImgType=ImageType.Photo;
 			docCur.DateCreated=DateTime.Now;
 			docCur.Description=newFileName;
+			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API names the file; it goes from here once it is stored
+				docCur.FileName=".tig";
+				OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Create(docCur,OpenPmsDentalBusiness.Api.ImagesArea.ImageFile.Of(fullPath));
+				System.IO.File.Delete(fullPath);
+				return;
+			}
 			System.IO.File.Move(fullPath,newpath);
 			Documents.Insert(docCur,patCur);
 		}

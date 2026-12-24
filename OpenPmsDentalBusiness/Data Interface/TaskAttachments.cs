@@ -196,6 +196,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			Document documentOld=document.Copy();
 			document.Description=description;
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				Api.ImagesArea.DocumentSaves.Change(document,documentOld,Api.ImagesArea.DocumentGesture.ItemInfo);
+				return;
+			}
 			Documents.Update(document,documentOld);
 		}
 

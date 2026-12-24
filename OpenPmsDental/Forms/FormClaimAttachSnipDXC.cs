@@ -392,12 +392,9 @@ namespace OpenPmsDental {
 				defNumImageType=defClaimAttachCat.DefNum;
 			}
 			if(PrefC.GetBool(PrefName.SaveDXCAttachments)) {
-				Document documentCur=ImageStore.Import(_claimConnectImageAttachment.ImageFileAsBase64,defNumImageType,ImageType.Attachment,Patient);
+				Document documentCur=ImageStore.Import(_claimConnectImageAttachment.ImageFileAsBase64,defNumImageType,ImageType.Attachment,Patient,
+					actionFields:x => x.Description=_claimConnectImageAttachment.ImageFileNameDisplay);
 				_claimConnectImageAttachment.ImageFileNameActual=documentCur.FileName;
-				//Set description of newly created document
-				Document documentOld=documentCur.Copy();
-				documentCur.Description=_claimConnectImageAttachment.ImageFileNameDisplay;
-				Documents.Update(documentCur,documentOld);
 			}
 			//Create attachment objects
 			List<ClaimAttach> listClaimAttaches=new List<ClaimAttach>();

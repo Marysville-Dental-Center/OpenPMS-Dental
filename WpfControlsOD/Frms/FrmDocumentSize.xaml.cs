@@ -59,7 +59,9 @@ namespace OpenPmsDental {
 			DocumentCur.CropY=0;
 			DocumentCur.CropW=0;
 			DocumentCur.CropH=0;
-			Documents.Update(DocumentCur,documentOld);
+			if(!DocumentSizeSave.Save(DocumentCur,documentOld)) {
+				return;
+			}
 			IsDialogOK=true;
 		}
 
@@ -71,7 +73,9 @@ namespace OpenPmsDental {
 			DocumentCur.CropH=0;
 			DocumentCur.DegreesRotated=0;
 			DocumentCur.IsFlipped=false;
-			Documents.Update(DocumentCur,documentOld);
+			if(!DocumentSizeSave.Save(DocumentCur,documentOld)) {
+				return;
+			}
 			IsDialogOK=true;
 		}
 
@@ -106,7 +110,9 @@ namespace OpenPmsDental {
 				Document documentOld=DocumentCur.Copy();
 				DocumentCur.IsFlipped=(checkIsFlipped.Checked==true);
 				DocumentCur.DegreesRotated=degreesRotated;
-				Documents.Update(DocumentCur,documentOld);
+				if(!DocumentSizeSave.Save(DocumentCur,documentOld)) {
+					return;
+				}
 				IsDialogOK=true;
 			}
 			else {

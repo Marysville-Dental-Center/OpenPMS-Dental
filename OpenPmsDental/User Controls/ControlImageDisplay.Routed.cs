@@ -1,0 +1,71 @@
+// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 3.3 and 4.3): the saves of the images module's display. A gesture is one save through the OpenPMS API, which also moves an
+// analysis service's findings and writes the security log; refused, the image goes back to how it was. Without the API the same writes as always, in their order.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System.Drawing;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+
+namespace OpenPmsDental {
+	public partial class ControlImageDisplay {
+		///<summary>Saves a gesture that was applied to the document shown already. documentOld: as it was before. idx: its slot, -1 for a single image; idxFrom: the slot it was
+		///in before the gesture, when that is another. action: in words, for the security log. False when it was refused, and the image is as it was.</summary>
+		private bool SaveGesture(Document document,Document documentOld,DocumentGesture documentGesture,int idx,string action,int idxFrom=-1) {
+			bool isInMount=idx>=0;
+			if(ImagesCalls.IsOn()) {
+				if(!SetupListsL.TrySave(() => DocumentSaves.Change(document,documentOld,documentGesture,funcGetSize:() => GetOriginalSize(document,idx)))) {
+					DocumentSaves.PutBack(document,documentOld);
+					ThumbnailRefresh();
+					panelMain.Invalidate();
+					return false;
+				}
+				if(documentGesture!=DocumentGesture.Adjust) {
+					ImageStore.DeleteThumbnailImage(document,PatFolder);
+				}
+				if(isInMount) {
+					_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+				}
+				return true;
+			}
+			Documents.Update(document,documentOld);
+			if(isInMount) {
+				MoveFindings(documentOld,idxFrom>=0 ? idxFrom : idx,idx);
+			}
+			if(documentGesture!=DocumentGesture.Adjust) {//its thumbnail stays, as always
+				ImageStore.DeleteThumbnailImage(document,PatFolder);
+			}
+			string logText="Document Edited: "+document.FileName+(isInMount ? " within mount "+_mountShowing.Description : "")+" with category "
+				+Defs.GetDef(DefCat.ImageCats,document.DocCategory).ItemName+" "+action;
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
+			ImageSignaturePermissions.LogSignedImageEdited(document,action);//24.4
+			return true;
+		}
+
+		///<summary>Before crop, flip and rotation.</summary>
+		private Size GetOriginalSize(Document document,int idx) {
+			Bitmap? bitmap=idx>=0 ? _bitmapArrayShowing[idx] : null;
+			return bitmap==null ? ImageStore.GetImageSize(document,PatFolder) : bitmap.Size;
+		}
+
+		///<summary>The teeth of an image, and of its slot when the picker's check box says so, in one save. False when it was refused.</summary>
+		private bool SaveTeethRouted(Document document,MountItem? mountItem,string toothNumbersNew,bool isSlotChanged) {
+			bool isSlotTeethToo=isSlotChanged && mountItem!=null && mountItem.ToothNumbers!=toothNumbersNew;
+			Document documentOld=document.Copy();
+			document.ToothNumbers=toothNumbersNew;
+			if(!SetupListsL.TrySave(() => DocumentSaves.Change(document,documentOld,DocumentGesture.Teeth,isSlotTeethToo))) {
+				DocumentSaves.PutBack(document,documentOld);
+				return false;
+			}
+			if(isSlotTeethToo) {//EditTeeth then has nothing left to save for the slot
+				mountItem!.ToothNumbers=toothNumbersNew;
+			}
+			return true;
+		}
+
+		///<summary>What an image that is imported into a slot gets from it.</summary>
+		private static void SetSlot(Document document,MountItem mountItem) {
+			document.MountItemNum=mountItem.MountItemNum;
+			document.ToothNumbers=mountItem.ToothNumbers;
+		}
+	}
+}

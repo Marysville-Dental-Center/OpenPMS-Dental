@@ -388,7 +388,10 @@ namespace OpenPmsDental {
 			//create doc--------------------------------------------------------------------------------------
 			OpenPmsDentalBusiness.Document document=null;
 			try {
-				document=ImageStore.Import(tempPath,category,Patients.GetPat(_medLab.PatNum));
+				document=ImageStore.Import(tempPath,category,Patients.GetPat(_medLab.PatNum),actionFields:x => {
+					x.Description=Lan.g(this,"MedLab Result");
+					x.DateCreated=DateTime.Now;
+				});
 			}
 			catch(Exception ex) {
 				ex.DoNothing();
@@ -405,9 +408,6 @@ namespace OpenPmsDental {
 					//Do nothing.  This file will likely get cleaned up later.
 				}
 			}
-			document.Description=Lan.g(this,"MedLab Result");
-			document.DateCreated=DateTime.Now;
-			Documents.Update(document);
 			string filePathAndName="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string patFolder=ImageStore.GetPatientFolder(Patients.GetPat(_medLab.PatNum),ImageStore.GetPreferredAtoZpath());

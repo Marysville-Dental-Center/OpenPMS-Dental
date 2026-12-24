@@ -1,4 +1,5 @@
-// MA-ROUTE-FORMS (docs/specs/api-images-forms.md, section 5): the rows of sheets, eForms, their layouts, EOBs and screenings as the OpenPMS API has them.
+// MA-ROUTE-FORMS and MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, section 5): the rows of sheets, eForms, their layouts, EOBs, screenings, documents and mounts as the
+// OpenPMS API has them.
 // tools/api-client/rows.txt does not describe them, because each is saved with its parent; reading an answer and comparing a row work as for every other table
 // (Rows.ApiRowValues).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -268,11 +269,76 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				new ApiRowColumn("SheetDefNum",ApiRowKind.Key,BOTH,isNullable:true),
 			});
 
+		///<summary>PatNum, FileName and MountItemNum are given once, with the file. The note and the signature are signDocument's, the window saveImageAdjustments'.</summary>
+		public static ApiRowTable Document { get; }=new ApiRowTable(typeof(Document),"document","/documents","DocNum",new[] {
+				new ApiRowColumn("DocNum",ApiRowKind.Key,ApiRowUse.None),
+				new ApiRowColumn("Description",ApiRowKind.Text,BOTH),
+				new ApiRowColumn("DateCreated",ApiRowKind.DateTime,BOTH,isNullable:true),
+				new ApiRowColumn("DocCategory",ApiRowKind.Key,BOTH,isNullable:true),
+				new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
+				new ApiRowColumn("FileName",ApiRowKind.Text,ApiRowUse.Create),
+				new ApiRowColumn("ImgType",ApiRowKind.Enum,BOTH,apiRowEnum:EnumOf<ImageType>()),
+				new ApiRowColumn("IsFlipped",ApiRowKind.YesNo,BOTH),
+				new ApiRowColumn("DegreesRotated",ApiRowKind.Number,BOTH),
+				new ApiRowColumn("ToothNumbers",ApiRowKind.Text,BOTH),
+				new ApiRowColumn("Note",ApiRowKind.Text,ApiRowUse.Create),
+				new ApiRowColumn("SigIsTopaz",ApiRowKind.YesNo,ApiRowUse.None),
+				new ApiRowColumn("Signature",ApiRowKind.Text,ApiRowUse.None),
+				new ApiRowColumn("CropX",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("CropY",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("CropW",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("CropH",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("WindowingMin",ApiRowKind.Whole,ApiRowUse.Create),
+				new ApiRowColumn("WindowingMax",ApiRowKind.Whole,ApiRowUse.Create),
+				new ApiRowColumn("MountItemNum",ApiRowKind.Key,ApiRowUse.Create,isNullable:true),
+				new ApiRowColumn("DateTStamp",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
+				new ApiRowColumn("ExternalGUID",ApiRowKind.Text,ApiRowUse.None),
+				new ApiRowColumn("ProvNum",ApiRowKind.Key,BOTH,isNullable:true),
+				new ApiRowColumn("IsCropOld",ApiRowKind.YesNo,ApiRowUse.None),
+				new ApiRowColumn("OcrResponseData",ApiRowKind.Text,ApiRowUse.None),
+				new ApiRowColumn("ImageCaptureType",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:EnumOf<EnumOcrCaptureType>()),
+				new ApiRowColumn("PrintHeading",ApiRowKind.YesNo,BOTH),
+				new ApiRowColumn("ChartLetterStatus",ApiRowKind.Whole,ApiRowUse.None),
+				new ApiRowColumn("UserNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+			});
+
+		public static ApiRowTable Mount { get; }=new ApiRowTable(typeof(Mount),"mount","/mounts","MountNum",new[] {
+				new ApiRowColumn("MountNum",ApiRowKind.Key,ApiRowUse.None),
+				new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+				new ApiRowColumn("DocCategory",ApiRowKind.Key,BOTH,isNullable:true),
+				new ApiRowColumn("DateCreated",ApiRowKind.DateTime,BOTH,isNullable:true),
+				new ApiRowColumn("Description",ApiRowKind.Text,BOTH),
+				new ApiRowColumn("Note",ApiRowKind.Text,BOTH),
+				new ApiRowColumn("Width",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("Height",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("ColorBack",ApiRowKind.Colour,BOTH),
+				new ApiRowColumn("ProvNum",ApiRowKind.Key,BOTH,isNullable:true),
+				new ApiRowColumn("ColorFore",ApiRowKind.Colour,BOTH),
+				new ApiRowColumn("ColorTextBack",ApiRowKind.Colour,BOTH),
+				new ApiRowColumn("FlipOnAcquire",ApiRowKind.YesNo,BOTH),
+				new ApiRowColumn("AdjModeAfterSeries",ApiRowKind.YesNo,BOTH),
+			});
+
+		public static ApiRowTable MountItem { get; }=new ApiRowTable(typeof(MountItem),"mountitem","/mountitems","MountItemNum",new[] {
+				new ApiRowColumn("MountItemNum",ApiRowKind.Key,ApiRowUse.None),
+				new ApiRowColumn("MountNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+				new ApiRowColumn("Xpos",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("Ypos",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("ItemOrder",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("Width",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("Height",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("RotateOnAcquire",ApiRowKind.Whole,BOTH),
+				new ApiRowColumn("ToothNumbers",ApiRowKind.Text,BOTH),
+				new ApiRowColumn("TextShowing",ApiRowKind.Text,BOTH),
+				new ApiRowColumn("FontSize",ApiRowKind.Number,BOTH),
+			});
+
 		public static ApiRowTable Get<T>() where T:TableBase {
 			return All.First(x => x.TypeRow==typeof(T));
 		}
 
-		public static IReadOnlyList<ApiRowTable> All { get; }=new[] { Sheet,SheetField,SheetDef,SheetFieldDef,EForm,EFormField,EFormDef,EFormFieldDef,EobAttach,Screen,ScreenPat,ScreenGroup };
+		public static IReadOnlyList<ApiRowTable> All { get; }=new[] { Sheet,SheetField,SheetDef,SheetFieldDef,EForm,EFormField,EFormDef,EFormFieldDef,EobAttach,Screen,ScreenPat,ScreenGroup,Document,Mount,
+			MountItem };
 
 		///<summary>The specification names the members of these enums as the program does.</summary>
 		private static ApiRowEnum EnumOf<T>() where T:struct,Enum {

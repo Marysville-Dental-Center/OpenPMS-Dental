@@ -82,6 +82,22 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>False when it was refused: the window stays open with the note and the signature.</summary>
+		private bool SaveRouted() {
+			System.Text.Json.Nodes.JsonObject signature=null;
+			if(_isSignatureChanged) {
+				if(!signatureBoxWrapper.SigIsBlank) {
+					System.Collections.Generic.List<System.Collections.Generic.List<System.Drawing.PointF>> listStrokes=signatureBoxWrapper.GetStrokes(out System.Drawing.SizeF sizeBox);
+					signature=OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.ToSent(false,signatureBoxWrapper.GetSigIsTopaz(),signatureBoxWrapper.GetSignature,listStrokes,sizeBox,
+						ImageStore.GetHashString(_document,_patFolderName));
+				}
+				else if((_documentOld.Signature??"")!="") {
+					signature=OpenPmsDentalBusiness.Api.ImagesArea.FormSignatures.MakeCleared();
+				}
+			}
+			return SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Sign(_document,_documentOld,signature));
+		}
+
 		private void signatureBoxWrapper_SignatureChanged(object sender,EventArgs e) {
 			_isSignatureChanged=true;
 		}
@@ -106,6 +122,12 @@ namespace OpenPmsDental {
 			catch(Helper32Exception ex) {
 				_document.Note=noteOld;
 				MsgBox.Show(ex.Message);
+				return;
+			}
+			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API seals the signature over the file it reads itself
+				if(SaveRouted()) {
+					IsDialogOK=true;
+				}
 				return;
 			}
 			Documents.Update(_document);

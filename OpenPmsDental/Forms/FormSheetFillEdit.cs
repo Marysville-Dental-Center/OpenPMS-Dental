@@ -2696,16 +2696,23 @@ namespace OpenPmsDental {
 				//create doc--------------------------------------------------------------------------------------
 				OpenPmsDentalBusiness.Document document=null;
 				try {
-					document=ImageStore.Import(filePathAndName,category,Patients.GetPat(payPlan.PatNum));
+					if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: a document of this type and date, with its number in its description
+						ImageStore.ImportArchive(filePathAndName,category,Patients.GetPat(payPlan.PatNum),docNum => "PPArchive"+docNum+"_"+DateTime.Now.ToShortDateString());
+					}
+					else {
+						document=ImageStore.Import(filePathAndName,category,Patients.GetPat(payPlan.PatNum));
+					}
 				}
 				catch {
 					MsgBox.Show(this,"Error saving document.");
 					return true;
 				}
-				document.Description="PPArchive"+document.DocNum+"_"+DateTime.Now.ToShortDateString();
-				document.ImgType=ImageType.Document;
-				document.DateCreated=DateTime.Now;
-				Documents.Update(document);
+				if(document!=null) {
+					document.Description="PPArchive"+document.DocNum+"_"+DateTime.Now.ToShortDateString();
+					document.ImgType=ImageType.Document;
+					document.DateCreated=DateTime.Now;
+					Documents.Update(document);
+				}
 				//remove temp file---------------------------------------------------------------------------------
 				try {
 					System.IO.File.Delete(filePathAndName);

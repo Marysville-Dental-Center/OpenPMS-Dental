@@ -18,6 +18,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>A file's part of a request: the record beside it says what the file is.</summary>
 		private const string MediaFile="application/octet-stream";
 		private static readonly TimeSpan _timeoutFile=TimeSpan.FromMinutes(2);
+		///<summary>A large file, a video, has more time: as long as this much of it a second takes.</summary>
+		private const long _bytesPerSecondSlowest=1024*1024;
+		///<summary>What the store takes, by the session it was read in.</summary>
+		private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ApiSession,DocumentStore> _conditionalWeakTableStores
+			=new System.Runtime.CompilerServices.ConditionalWeakTable<ApiSession,DocumentStore>();
 
 		///<summary>What nobody waits for: a line in the security log.</summary>
 		public static BackgroundSaves Background { get; set; }=new BackgroundSaves();
@@ -52,7 +57,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///pressed again does nothing twice. pathValues: the record in the path, null for none. eTag: of what is saved, "" for a new record. what: what a refusal calls
 		///what someone else changed. listSigners: who signed with Change User, first who signs now.</summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject? body,IReadOnlyDictionary<string,long>? pathValues=null,string eTag="",
-			string what="item",IReadOnlyList<ApiSigner>? listSigners=null,TimeSpan? timeout=null,bool isBackground=false) where T:class
+			string what="item",IReadOnlyList<ApiSigner>? listSigners=null,TimeSpan? timeout=null,bool isBackground=false,IReadOnlyList<KeyValuePair<string,string>>? query=null)
+			where T:class
 		{
 			ApiSession apiSession=GetSession();
 			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ProcedureCalls.ToText(x.Value)))+" "
@@ -62,6 +68,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				apiKeptSave=new ApiKeptSave(signature,eTag,body??new JsonObject());
 			}
 			ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=body==null ? null : apiKeptSave.Body,IsBackground=isBackground,Timeout=timeout };
+			if(query!=null) {
+				apiCall.Query=query.ToArray();
+			}
 			PutETag(apiCall,apiKeptSave.ETag);
 			ApiSigner.PutSeveral(apiCall,listSigners??Array.Empty<ApiSigner>());
 			return Send<T>(apiSession,saved,apiKeptSave,apiCall,what);
@@ -169,6 +178,39 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			body["Sha256"]=Convert.ToHexString(SHA256.HashData(arrayFile)).ToLowerInvariant();
 			return new ApiCall(apiOperation) { PathValues=pathValues,Body=body,MultipartJsonName=nameJsonPart,FilePart=new ApiFilePart("File",MediaFile,arrayFile),
 				Timeout=_timeoutFile };
+		}
+
+		///<summary>As the other one, for a file that is read while it is sent and may be as large as the server's store takes. The caller's record says which file it is.</summary>
+		public static ApiResponse<T> SendFile<T>(ApiOperation apiOperation,string nameJsonPart,JsonObject record,ImageFile imageFile,Guid fileKey) where T:class {
+			ApiSession apiSession=GetSession();
+			if(imageFile.Length==0) {
+				throw MakeRefused(apiOperation,422,"empty_file",Lans.g("ImagesCalls","The file is empty."));
+			}
+			long lengthMax=GetMaxFileBytes(apiSession);
+			if(imageFile.Length>lengthMax) {
+				throw MakeRefused(apiOperation,422,"file_too_large",Lans.g("ImagesCalls","The file is too large to be saved. The most, in megabytes, is")+" "
+					+(lengthMax/1024/1024)+".");
+			}
+			JsonObject body=record.DeepClone().AsObject();
+			body["FileKey"]=fileKey.ToString("D");
+			body["Sha256"]=imageFile.Sha256;
+			return SendFile<T>(apiSession,new ApiCall(apiOperation) { Body=body,MultipartJsonName=nameJsonPart,
+				FilePart=new ApiFilePart("File",MediaFile,imageFile.Open,imageFile.Length,lengthMax),
+				Timeout=_timeoutFile+TimeSpan.FromSeconds(imageFile.Length/_bytesPerSecondSlowest) });
+		}
+
+		///<summary>The largest file the server takes (getDocumentStore), read once in a session. A server that names none decides by itself when it gets the file.</summary>
+		private static long GetMaxFileBytes(ApiSession apiSession) {
+			if(!_conditionalWeakTableStores.TryGetValue(apiSession,out DocumentStore? documentStore)) {
+				documentStore=apiSession.Send<DocumentStore>(new ApiCall(ApiOperations.GetDocumentStore)).Value!;
+				_conditionalWeakTableStores.AddOrUpdate(apiSession,documentStore);
+			}
+			return documentStore.MaxFileBytes??long.MaxValue;
+		}
+
+		///<summary>Whether a save that failed may have been done all the same: no answer came, or none that says what became of it.</summary>
+		public static bool IsWithoutAnswer(ApiException apiException) {
+			return apiException.Status==0 || apiException.Status>=500;
 		}
 
 		public static Dictionary<string,long> Path(string name,long key) {

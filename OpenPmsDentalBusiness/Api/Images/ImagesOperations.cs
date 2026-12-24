@@ -12,6 +12,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public const string FeatureImagesArea="ImagesArea";
 
 		private static readonly ApiOperation[] _arrayOperations=new[] {
+			//Files and documents
+			ApiOperations.GetDocumentStore,ApiOperations.UploadDocumentFile,ApiOperations.DiscardDocumentFile,ApiOperations.GetDocument,ApiOperations.CreateDocument,
+			ApiOperations.UpdateDocument,ApiOperations.DeleteDocument,ApiOperations.PrepareDocumentImage,ApiOperations.AdoptPatientFiles,
+			ApiOperations.SignDocument,ApiOperations.ConvertDocumentNote,
 			//Sheets
 			ApiOperations.GetSheetWhole,ApiOperations.SaveSheet,ApiOperations.CreateSheets,ApiOperations.ClearKioskSheets,ApiOperations.DeleteSheet,
 			ApiOperations.LogSheetOutput,

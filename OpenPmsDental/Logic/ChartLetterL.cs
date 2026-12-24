@@ -581,11 +581,10 @@ namespace OpenPmsDental {
 			}
 			Document documentCopy;
 			try {
-				documentCopy=ImageStore.Import(pathImport,defNumImageCat,patient);
-				Document documentCopyOld=documentCopy.Copy();
-				documentCopy.Description=ChartLetters.GetProgNoteDescription(document.Description,(byte)EnumChartLetterStatus.Current);
-				documentCopy.ProvNum=document.ProvNum;
-				Documents.Update(documentCopy,documentCopyOld);
+				documentCopy=ImageStore.Import(pathImport,defNumImageCat,patient,actionFields:x => {
+					x.Description=ChartLetters.GetProgNoteDescription(document.Description,(byte)EnumChartLetterStatus.Current);
+					x.ProvNum=document.ProvNum;
+				});
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lan.g(LAN,"The copy could not be stored in the Imaging module."),ex);

@@ -408,11 +408,10 @@ namespace OpenPmsDental {
 			Document documentPhoto;
 			using(bitmap) {
 				try {
-					documentPhoto=ImageStore.Import(bitmap,_document.DocCategory,ImageType.Photo,_patient);
-					Document documentOld=documentPhoto.Copy();
-					documentPhoto.Description=VideoMedia.GetFrameDescription(_document.DocNum,positionMs);
-					documentPhoto.ToothNumbers=_document.ToothNumbers??"";
-					Documents.Update(documentPhoto,documentOld);
+					documentPhoto=ImageStore.Import(bitmap,_document.DocCategory,ImageType.Photo,_patient,actionFields:x => {
+						x.Description=VideoMedia.GetFrameDescription(_document.DocNum,positionMs);
+						x.ToothNumbers=_document.ToothNumbers??"";
+					});
 				}
 				catch(Exception ex) {
 					ShowMessage(Lan.g(this,"The photo could not be saved")+": "+ex.Message);

@@ -1,0 +1,213 @@
+// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 3.1 to 3.4, 4.1 and section 11): files and documents through the OpenPMS API: a new file with all its fields in one save, that
+// is there once however often it is sent, each gesture with its reason and its own columns, what somebody else changed, signing, and delete. No database exists in this suite,
+// so a routed writer that touches one fails. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class DocumentsRouteTests {
+		private static readonly byte[] _arrayFile=Encoding.UTF8.GetBytes("A synthetic picture.");
+		private static readonly DateTime _dateTime=new DateTime(2026,3,4,9,30,0);
+		private FormsKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new FormsKit();
+			_kit.Api.Documents["/documents/Store"]=new JsonObject { ["Kind"]="Folder",["AcceptsFiles"]=true,["MaxFileBytes"]=100 };
+			_kit.Api.Serve(ApiOperations.UploadDocumentFile,call => new JsonObject { ["PatNum"]=11,["Folder"]="S/SampleJane11",["FileName"]="File_1.pdf",
+				["Path"]="S/SampleJane11/File_1.pdf",["FileKey"]=call.Body["FileKey"]!.DeepClone(),["Size"]=20,["Sha256"]=call.Body["Sha256"]!.DeepClone() });
+			_kit.Api.Serve(ApiOperations.CreateDocument,call => {
+				JsonObject document=FormsKit.ToJson(new B.Document { DocNum=81 });
+				FormsKit.Take(document,call.Body);
+				return document;
+			});
+			_kit.Api.Serve(ApiOperations.DiscardDocumentFile,call => null);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		private static B.Document NewDocument() {
+			return new B.Document { PatNum=11,FileName=".pdf",DateCreated=_dateTime,DocCategory=5,ImgType=B.ImageType.Document,Description="Letter",ToothNumbers="3" };
+		}
+
+		///<summary>Document 81 as the API has it.</summary>
+		private B.Document Stored(Action<B.Document>? action=null) {
+			B.Document document=new B.Document { DocNum=81,PatNum=11,FileName="File_1.jpg",DateCreated=_dateTime,DocCategory=5,ImgType=B.ImageType.Photo,Description="Face",
+				ToothNumbers="",Note="",Signature="",ExternalGUID="",OcrResponseData="",RawBase64="",Thumbnail="",ChartLetterHash="" };
+			action?.Invoke(document);
+			_kit.Api.Documents["/documents/81"]=FormsKit.ToJson(document);
+			_kit.Api.Serve(ApiOperations.UpdateDocument,call => {
+				JsonObject stored=_kit.Api.Documents["/documents/81"];
+				FormsKit.Take(stored,call.Body);
+				return stored.DeepClone();
+			},call => "/documents/81");
+			return document;
+		}
+
+		#region New
+		[TestMethod]
+		public void ANewDocument_IsItsFile_ThenItsRecordWithEveryField() {
+			B.Document document=DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile));
+			JsonObject record=_kit.GetBody();
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents");
+			CollectionAssert.AreEqual(_arrayFile,_kit.Api.ListFiles.Single().file);
+			JsonObject file=_kit.Api.ListFiles.Single().body;
+			string sha256=Convert.ToHexString(SHA256.HashData(_arrayFile)).ToLowerInvariant();
+			Assert.AreEqual("11 .pdf "+sha256,file["PatNum"]+" "+file["Extension"]+" "+file["Sha256"]);
+			Assert.AreEqual("File_1.pdf 5 Letter 3 Document "+sha256,record["FileName"]+" "+record["DocCategory"]+" "+record["Description"]+" "+record["ToothNumbers"]+" "
+				+record["ImgType"]+" "+record["Sha256"]);
+			Assert.AreEqual("81 File_1.pdf Letter 3",document.DocNum+" "+document.FileName+" "+document.Description+" "+document.ToothNumbers);
+			Assert.AreEqual("",document.RawBase64);
+			//The store's limit is read once in a session.
+			DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile));
+			_kit.AssertRequests("POST /documents/Files","POST /documents");
+		}
+
+		///<summary>The file is sent from the disk, and what the store cannot take is not sent at all.</summary>
+		[TestMethod]
+		public void AFileOnDisk_IsSentAsItIs_AndOneThatIsTooLargeIsRefusedBefore() {
+			string path=Path.Combine(Path.GetTempPath(),"opms-image-"+Guid.NewGuid().ToString("N")+".pdf");
+			try {
+				File.WriteAllBytes(path,_arrayFile);
+				DocumentSaves.Create(NewDocument(),ImageFile.Of(path));
+				CollectionAssert.AreEqual(_arrayFile,_kit.Api.ListFiles.Single().file);
+				_kit.TakeRequests();
+				File.WriteAllBytes(path,new byte[101]);
+				ApiException ex=Assert.ThrowsExactly<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(path)));
+				Assert.AreEqual("file_too_large",ex.Code);
+				_kit.AssertRequests();
+			}
+			finally {
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void ALostAnswer_AndTheSameFileAgain_IsTheSameFile_AnotherIsAnother() {
+			_kit.Api.CountAnswersToLose=5;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile)));
+			_kit.Api.CountAnswersToLose=0;
+			DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile));
+			DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile));
+			List<string> listKeys=_kit.Api.ListFiles.Select(x => (string)x.body["FileKey"]!).ToList();
+			Assert.AreEqual(1,listKeys.SkipLast(1).Distinct().Count(),"the one that got no answer, and the same again");
+			Assert.AreNotEqual(listKeys[0],listKeys.Last(),"stored since: imported once more on purpose");
+		}
+
+		[TestMethod]
+		public void ARefusedRecord_TakesItsFileBack() {
+			_kit.Api.Serve(ApiOperations.CreateDocument,call => throw new FakeSetupListsApi.Refusal(422,"category_invalid","No such category"));
+			ApiException ex=Assert.Throws<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile)));
+			Assert.AreEqual("category_invalid",ex.Code);
+			Assert.AreEqual((string?)_kit.Api.ListFiles.Single().body["FileKey"],(string?)_kit.GetBody()["FileKey"]);
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents","POST /documents/Files/Discard");
+		}
+		#endregion New
+
+		#region Changes
+		[TestMethod]
+		public void AGesture_SendsItsReasonAndItsColumns_AndNothingForNothing() {
+			B.Document documentOld=Stored();
+			B.Document document=documentOld.Copy();
+			Assert.IsFalse(DocumentSaves.Change(document,documentOld,DocumentGesture.Flip));
+			_kit.AssertRequests();
+			document.IsFlipped=true;
+			Assert.IsTrue(DocumentSaves.Change(document,documentOld,DocumentGesture.Flip));
+			FormsKit.AssertJson("{'IsFlipped':true,'Reason':'Flip'}",_kit.GetBody());
+			_kit.AssertRequests("GET /documents/81","PUT /documents/81");
+			document.Description="Another";
+			Assert.ThrowsExactly<InvalidOperationException>(() => DocumentSaves.Change(document,documentOld,DocumentGesture.Flip));
+			_kit.AssertRequests();
+		}
+
+		[TestMethod]
+		public void WhatSomebodyElseChanged_IsRefusedWhenItIsTheSame_AndKeptWhenItIsNot() {
+			B.Document documentOld=Stored(x => x.Description="Theirs");
+			documentOld=documentOld.Copy();
+			documentOld.Description="Face";//as this window read it before
+			B.Document document=documentOld.Copy();
+			document.Description="Mine";
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => DocumentSaves.Change(document,documentOld,DocumentGesture.ItemInfo));
+			_kit.AssertRequests("GET /documents/81");
+			document.Description="Face";
+			document.ToothNumbers="8";
+			Assert.IsTrue(DocumentSaves.Change(document,documentOld,DocumentGesture.ItemInfo));
+			Assert.AreEqual("Theirs 8",_kit.Api.Documents["/documents/81"]["Description"]+" "+_kit.Api.Documents["/documents/81"]["ToothNumbers"]);
+		}
+
+		///<summary>An analysis service's findings move with the image; the API asks for a size that it cannot read itself.</summary>
+		[TestMethod]
+		public void ASizeTheApiDoesNotKnow_IsGivenOnce_AndTheGestureSentAgain() {
+			B.Document documentOld=Stored(x => x.MountItemNum=7);
+			_kit.Api.Serve(ApiOperations.PrepareDocumentImage,call => _kit.Api.Documents["/documents/81"].DeepClone());
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"image_size_required","The size is not known");
+			B.Document document=documentOld.Copy();
+			document.IsFlipped=true;
+			Assert.IsTrue(DocumentSaves.Change(document,documentOld,DocumentGesture.Flip,funcGetSize:() => new Size(600,800)));
+			_kit.AssertRequests("GET /documents/81","PUT /documents/81","POST /documents/81/Prepare","PUT /documents/81");
+		}
+		#endregion Changes
+
+		#region Signature, note
+		[TestMethod]
+		public void Signing_SendsTheNoteAndTheStrokes_AndShowsWhatWasStored() {
+			B.Document documentOld=Stored();
+			_kit.Api.Serve(ApiOperations.SignDocument,call => {
+				JsonObject stored=_kit.Api.Documents["/documents/81"];
+				stored["Note"]=call.Body["Note"]!.DeepClone();
+				stored["Signature"]="SEALED";
+				return stored.DeepClone();
+			},call => "/documents/81");
+			B.Document document=documentOld.Copy();
+			Assert.IsFalse(DocumentSaves.Sign(document,documentOld,null));
+			document.Note="Seen";
+			JsonObject signature=DocumentSaves.ToSent(false,false,x => "",new List<List<PointF>> { new List<PointF> { new PointF(1,2),new PointF(3,4) } },new SizeF(362,79),"");
+			Assert.IsTrue(DocumentSaves.Sign(document,documentOld,signature));
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("Seen",(string?)body["Note"]);
+			Assert.AreEqual(2,body["Strokes"]![0]!.AsArray().Count);
+			Assert.AreEqual("SEALED",document.Signature);
+			_kit.AssertRequests("GET /documents/81","POST /documents/81/Sign");
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => DocumentSaves.Sign(document.Copy(),documentOld,signature),"somebody signed it since");
+		}
+
+		///<summary>A pad encrypts over the 16 characters the program makes of the file and the note; they are sent as they are, in base 64.</summary>
+		[TestMethod]
+		public void APadsSignature_IsSentWithItsKey() {
+			JsonObject sent=DocumentSaves.ToSent(false,true,x => "AB12",null,SizeF.Empty,"0123456789abcde?");
+			FormsKit.AssertJson("{'Device':{'Signature':'AB12','KeyText':'"+Convert.ToBase64String(Encoding.ASCII.GetBytes("0123456789abcde?"))+"'}}",sent);
+		}
+		#endregion Signature, note
+
+		[TestMethod]
+		public void Delete_SaysWhenItIsACancelledImport_AndOneThatIsGoneIsNoError() {
+			B.Document document=Stored();
+			_kit.Api.Serve(ApiOperations.DeleteDocument,call => {
+				_kit.Api.Documents.Remove("/documents/81");
+				return null;
+			},call => "/documents/81");
+			B.ImageStore.DeleteDocuments(new List<B.Document> { document },"");
+			B.ImageStore.DeleteDocuments(new List<B.Document> { document },"");
+			_kit.AssertRequests("GET /documents/81","DELETE /documents/81","GET /documents/81");
+			Stored();
+			B.ImageStore.DeleteDocuments(new List<B.Document> { document },"",isCancelled:true);
+			_kit.AssertRequests("GET /documents/81","DELETE /documents/81?Reason=Cancelled");
+		}
+	}
+}

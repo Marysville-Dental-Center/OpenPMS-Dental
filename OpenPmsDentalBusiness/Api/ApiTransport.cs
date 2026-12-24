@@ -85,12 +85,28 @@ namespace OpenPmsDentalBusiness.Api {
 	public sealed class ApiFilePart {
 		public string Name { get; }
 		public string MediaType { get; }
-		public byte[] Bytes { get; }
+		public long Length { get; }
+		///<summary>The most bytes the part may have.</summary>
+		public long MaxLength { get; }
+		private readonly Func<System.IO.Stream> _funcOpen;
 
-		public ApiFilePart(string name,string mediaType,byte[] bytes) {
+		public ApiFilePart(string name,string mediaType,byte[] bytes)
+			:this(name,mediaType,() => new System.IO.MemoryStream(bytes,writable:false),bytes.Length,ApiTransport.MaxAnswerBytes) {
+		}
+
+		///<summary>MA-ROUTE-IMAGES: a file that is read while it is sent, never whole in memory. funcOpen: opens it from its start, once for each try. maxLength: what the server
+		///takes (getDocumentStore, MaxFileBytes).</summary>
+		public ApiFilePart(string name,string mediaType,Func<System.IO.Stream> funcOpen,long length,long maxLength) {
 			Name=name;
 			MediaType=mediaType;
-			Bytes=bytes;
+			Length=length;
+			MaxLength=maxLength;
+			_funcOpen=funcOpen;
+		}
+
+		///<summary>The file from its start; who opens it disposes it.</summary>
+		public System.IO.Stream Open() {
+			return _funcOpen();
 		}
 	}
 
@@ -235,7 +251,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>CRM-2 (docs/specs/crm.md, 14.12): sends the call's body as multipart/form-data: the body as a JSON part named MultipartJsonName and
-		///FilePart as a file part, whose media type must be one of mediaTypesAllowed and whose size is at most MaxAnswerBytes (refused before anything is
+		///FilePart as a file part, whose media type must be one of mediaTypesAllowed and whose size is at most its MaxLength (refused before anything is
 		///sent otherwise). The answer, failures, retries (with the same Idempotency-Key) and the log as for Send; the file is never logged.</summary>
 		public ApiResponse<T> SendMultipart<T>(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) where T:class {
 			ApiFilePart? apiFilePart=apiCall.FilePart;
@@ -246,8 +262,8 @@ namespace OpenPmsDentalBusiness.Api {
 			if(!mediaTypesAllowed.Any(x => string.Equals(x,apiFilePart.MediaType,StringComparison.OrdinalIgnoreCase))) {
 				throw new ArgumentException(apiCall.Operation.OperationId+": the file is not "+string.Join(" or ",mediaTypesAllowed)+".",nameof(apiCall));
 			}
-			if(apiFilePart.Bytes.Length==0 || apiFilePart.Bytes.Length>MaxAnswerBytes || string.IsNullOrWhiteSpace(apiFilePart.Name)) {
-				throw new ArgumentException(apiCall.Operation.OperationId+": the file is empty, has no part name, or is larger than "+MaxAnswerBytes+" bytes.",
+			if(apiFilePart.Length<=0 || apiFilePart.Length>apiFilePart.MaxLength || string.IsNullOrWhiteSpace(apiFilePart.Name)) {
+				throw new ArgumentException(apiCall.Operation.OperationId+": the file is empty, has no part name, or is larger than "+apiFilePart.MaxLength+" bytes.",
 					nameof(apiCall));
 			}
 			return SendChecked<T>(apiCall);
@@ -492,10 +508,11 @@ namespace OpenPmsDentalBusiness.Api {
 					//CRM-2: the JSON part and the file part (SendMultipart checked both); the request message disposes the content.
 					MultipartFormDataContent multipartFormDataContent=new MultipartFormDataContent();
 					multipartFormDataContent.Add(byteArrayContent,apiCall.MultipartJsonName);
-					ByteArrayContent byteArrayContentFile=new ByteArrayContent(apiCall.FilePart.Bytes);
-					byteArrayContentFile.Headers.ContentType=new MediaTypeHeaderValue(apiCall.FilePart.MediaType);
+					StreamContent streamContentFile=new StreamContent(apiCall.FilePart.Open());//disposed with the request message
+					streamContentFile.Headers.ContentLength=apiCall.FilePart.Length;
+					streamContentFile.Headers.ContentType=new MediaTypeHeaderValue(apiCall.FilePart.MediaType);
 					string extension=apiCall.FilePart.MediaType.EndsWith("png",StringComparison.OrdinalIgnoreCase) ? ".png" : ".jpg";
-					multipartFormDataContent.Add(byteArrayContentFile,apiCall.FilePart.Name,apiCall.FilePart.Name.ToLowerInvariant()+extension);
+					multipartFormDataContent.Add(streamContentFile,apiCall.FilePart.Name,apiCall.FilePart.Name.ToLowerInvariant()+extension);
 					httpRequestMessage.Content=multipartFormDataContent;
 				}
 			}

@@ -49,9 +49,14 @@ namespace ImagingTests {
 			Assert.AreEqual(0,Regex.Matches(source,@"Security\.IsAuthorized\(EnumPermType\.ImageEdit,(?!_mountShowing)").Count,
 				"Every document ImageEdit check goes through ImageSignaturePermissions.IsAuthorizedToEdit.");
 			Assert.AreEqual(13,Count(source,"ImageSignaturePermissions.IsAuthorizedToEdit("),"Flip, rotate L/R/180 and size (doc and mount item), crop, teeth (IMG-P2), enhance (IMG-P3b, CanEditImage; its save checks again in ImageEnhance.Save).");
-			Assert.AreEqual(13,Count(source,"ImageSignaturePermissions.LogSignedImageEdited("),"One SignedImageEdit log per ImageEdit log (enhance logs in ImageEnhance.Save).");
+			//MA-ROUTE-IMAGES: the gestures (flip, rotate, crop, adjust) save and log in SaveGesture; teeth and size log in the display.
+			int countGestures=Count(source,"if(!SaveGesture(");
+			Assert.AreEqual(13,countGestures+Count(source,"ImageSignaturePermissions.LogSignedImageEdited("),"One SignedImageEdit log per ImageEdit log (enhance logs in ImageEnhance.Save).");
 			Assert.AreEqual(Count(source,"SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);"),
 				Count(source,"ImageSignaturePermissions.LogSignedImageEdited("));
+			string saveGesture=MethodBody(Read("OpenPmsDental","User Controls","ControlImageDisplay.Routed.cs"),"private bool SaveGesture(");
+			AssertBefore(saveGesture,"Documents.Update(document,documentOld);","SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);");
+			AssertBefore(saveGesture,"SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);","ImageSignaturePermissions.LogSignedImageEdited(document,action);");
 			StringAssert.Contains(source,"ImageSignaturePermissions.IsAuthorizedToDelete(document)");
 			StringAssert.Contains(source,"ImageSignaturePermissions.IsAuthorizedForSigned(_documentArrayShowing)");
 			StringAssert.Contains(source,"ImageSignaturePermissions.IsAuthorizedForSigned(new List<Document> { _documentArrayShowing[_idxSelectedInMount],documentSwapped })");

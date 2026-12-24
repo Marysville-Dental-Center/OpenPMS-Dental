@@ -1290,11 +1290,21 @@ namespace OpenPmsDental{
 					logText+=" "+Lan.g(this,"with description")+" "+docDescript;
 				}
 				logText+=" "+Lan.g(this,"from category")+" "+docOldCat+" "+Lan.g(this,"to category")+" "+docNewCat;
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,document.PatNum,logText,document.DocNum,document.DateTStamp);
 				Document docOld=document.Copy();
-				document.DocCategory=e.DefNumNew;
-				Documents.Update(document,docOld);
-				ImageSignaturePermissions.LogSignedImageEdited(document,"moved to category "+docNewCat);//24.4
+				if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+					document.DocCategory=e.DefNumNew;
+					if(!SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Change(document,docOld,
+						OpenPmsDentalBusiness.Api.ImagesArea.DocumentGesture.Category)))
+					{
+						document.DocCategory=docOld.DocCategory;//the drag snaps back
+					}
+				}
+				else {
+					SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,document.PatNum,logText,document.DocNum,document.DateTStamp);
+					document.DocCategory=e.DefNumNew;
+					Documents.Update(document,docOld);
+					ImageSignaturePermissions.LogSignedImageEdited(document,"moved to category "+docNewCat);//24.4
+				}
 			}
 			else if(e.MountNum!=0){
 				Mount mountShowing=GetMountShowing();

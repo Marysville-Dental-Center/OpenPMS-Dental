@@ -290,11 +290,7 @@ namespace OpenPmsDental {
 		}
 
 		public static Document File(Sheet sheet,long patNum,string description,long defNumCategory) {
-			Document document=ImageStore.Import(MakePdf(sheet),defNumCategory,ImageType.Document,Patients.GetPat(patNum),fileExtension:".pdf");
-			Document documentOld=document.Copy();
-			document.Description=description;
-			Documents.Update(document,documentOld);
-			return document;
+			return ImageStore.Import(MakePdf(sheet),defNumCategory,ImageType.Document,Patients.GetPat(patNum),fileExtension:".pdf",actionFields:x => x.Description=description);
 		}
 
 		public static byte[] MakePdf(Sheet sheet) {
