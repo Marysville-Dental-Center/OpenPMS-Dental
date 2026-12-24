@@ -214,3 +214,14 @@ the rest skipped. (In that run one new test, `Run_DatedInLockedTime_IsRefused`, 
 
 The Audit Trail's lines of a payment plan's charge name the plan and the charge ([section 9](../specs/api-ledger.md#9-bugs-found)): `PayPlanChargeLog`, from every window that adds, changes, zeroes or deletes one. Tests:
 `PayPlanChargeLogTests` in `tests/BPAYTests`. Lines already written stay as they are.
+
+## Afterwards: number 75
+
+A payment plan's charge that staff delete on the day it is dated stays deleted (owner, 2026-12-24; [section 9](../specs/api-ledger.md#9-bugs-found)), and a charge moved to another date is not made a second time for the date it had.
+
+- **Schema:** the SQL step `db/migrations/2026122401_pay_plan_periods_skipped.sql` creates the program's own table `payplanperiodskipped`, declared in `PayPlanPeriodSkippedTables`; `new-database.sql` regenerated, 474 tables; the
+  adoption rules and the runbook name it. No Open Dental table changes, no layout change, no new text.
+- **Code:** `PayPlanPeriodsSkipped` alone reads and writes it. `PayPlanCharges.Delete`, `DeleteDebitsWithoutPayments` and the `Update` that takes the charge as it was mark the period, so every window does; `DeleteMany` and the other
+  `Update` mark nothing. `PayPlanEdit.GetListExpectedCharges` and `IssueChargesDueForDynamicPaymentPlans` leave a marked period out.
+- **Tests:** `PayPlanPeriodsSkippedTests` in `tests/BPAYTests` and `PayPlanPeriodSkippedStepTests` in `tests/ForkMigrationTests`. Without the marking, 9 of the 12 in BPAYTests
+  failed; the other three are controls (what marks nothing, and a scan of the windows). With it, all 12 pass, with the 20 other payment plan tests of BPAYTests and the step's 5.

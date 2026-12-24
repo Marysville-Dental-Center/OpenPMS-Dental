@@ -52,7 +52,7 @@ The rows of the Charges tab are:
   the window opened);
 - **the payments**, from the database, as now;
 - **the charges to come**, from `listProjectedPayPlanCharges`. A projected charge on the date of a charge already made (not the down
-  payment) is left out, as the program's calculation did.
+  payment) is left out, as the program's calculation did. The API leaves out a period whose charge staff deleted or moved ([number 75](api-ledger.md#9-bugs-found)).
 
 Every column and total stays: Date, Description, Principal, Interest, Due, Payment, Balance, the sums of what has come due, Total Cost (the
 production plus all interest), Accumulated Due and Principal Paid. The Production tab's attached principal and interest, the next charge

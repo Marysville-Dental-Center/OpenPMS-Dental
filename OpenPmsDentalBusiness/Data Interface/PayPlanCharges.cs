@@ -317,7 +317,7 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
-		///<summary></summary>
+		///<summary>For a save that leaves the charge's date alone, or that is no person's change of it: nothing is marked as skipped. What staff changed goes through the other one.</summary>
 		public static void Update(PayPlanCharge charge){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),charge);
@@ -326,11 +326,14 @@ namespace OpenPmsDentalBusiness{
 			Crud.PayPlanChargeCrud.Update(charge);
 		}
 
-		///<summary></summary>
+		///<summary>What staff changed on a charge. When its date changed, the period it leaves gets no other charge (PayPlanPeriodsSkipped).</summary>
 		public static void Update(PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanCharge,payPlanChargeOld);
 				return;
+			}
+			if(payPlanCharge.ChargeDate.Date!=payPlanChargeOld.ChargeDate.Date) {
+				PayPlanPeriodsSkipped.MarkForCharges(new List<long> { payPlanCharge.PayPlanChargeNum });
 			}
 			Crud.PayPlanChargeCrud.Update(payPlanCharge,payPlanChargeOld);
 		}
@@ -362,7 +365,7 @@ namespace OpenPmsDentalBusiness{
 			PayPlans.UpdateTreatmentCompletedAmt(listPayPlans,"after the credit for procedure #"+procNum+" was removed");//25.1
 		}
 
-		///<summary>Returns a list of payment plan charges that are not safe to delete (either they are credits, or are charges with payments attached). If doDelete is true, all debits passed in will be deleted if they are safe to be deleted. Calling methods should use the list of charges returned to know which ones were not deleted.</summary>
+		///<summary>Returns a list of payment plan charges that are not safe to delete (either they are credits, or are charges with payments attached). If doDelete is true, all debits passed in will be deleted if they are safe to be deleted, and their periods get no other charge (PayPlanPeriodsSkipped): it is a person who deletes them. Calling methods should use the list of charges returned to know which ones were not deleted.</summary>
 		public static List<PayPlanCharge> DeleteDebitsWithoutPayments(List<PayPlanCharge> listCharges, bool doDelete=true) {
 			Meth.NoCheckMiddleTierRole();
 			List<PayPlanCharge> listPayPlanChargesNotDeleted=new List<PayPlanCharge>();
@@ -382,23 +385,26 @@ namespace OpenPmsDentalBusiness{
 			//Actually delete the charges from the database if calling method requests it.
 			if(doDelete) {
 				List<PayPlanCharge> listPayPlanChargesToDelete=listCharges.FindAll(x => !listPayPlanChargeNumsPreserve.Contains(x.PayPlanChargeNum));
+				PayPlanPeriodsSkipped.MarkForCharges(listPayPlanChargesToDelete.Select(x => x.PayPlanChargeNum).ToList());
 				DeleteMany(listPayPlanChargesToDelete.Select(x => x.PayPlanChargeNum).ToList());
 			}
 			//Return the list of charges that were not deleted.
 			return listCharges.FindAll(x => listPayPlanChargeNumsPreserve.Contains(x.PayPlanChargeNum));
 		}
 
-		///<summary></summary>
+		///<summary>For a charge that a person deletes: its period gets no other charge (PayPlanPeriodsSkipped).</summary>
 		public static void Delete(PayPlanCharge charge){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),charge);
 				return;
 			}
+			PayPlanPeriodsSkipped.MarkForCharges(new List<long> { charge.PayPlanChargeNum });
 			string command= "DELETE from payplancharge WHERE PayPlanChargeNum = '"
 				+POut.Long(charge.PayPlanChargeNum)+"'";
  			Db.NonQ(command);
 		}	
 
+		///<summary>Marks no period as skipped: for charges that go with their production.</summary>
 		public static void DeleteMany(List<long> listCharges) {
 			if(listCharges.IsNullOrEmpty()) {
 				return;

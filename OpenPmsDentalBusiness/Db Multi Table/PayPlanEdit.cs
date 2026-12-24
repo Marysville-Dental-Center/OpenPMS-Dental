@@ -1070,6 +1070,8 @@ namespace OpenPmsDentalBusiness {
 				.Distinct()
 				.ToList();
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,includeNote:false);
+			//A period whose charge staff deleted or moved away counts like one that has its charge (number 75 of docs/specs/api-ledger.md). A down payment is no period's charge.
+			List<DateTime> listDatesSkipped=isForDownPaymentCharge ? new List<DateTime>() : PayPlanPeriodsSkipped.GetDates(payplan.PayPlanNum);
 			//Iterates over the periods.
 			while(sumPrincipalNotYetCharged > 0 && chargesCount < maxPayPlanCharges) { 
 				DateTime periodDate=CalcNextPeriodDate(terms.DateFirstPayment,periodCount,terms.Frequency);
@@ -1110,7 +1112,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					chargeCur=CreateDebitChargeDynamic(payplan,famCur,entry.ProvNum,entry.ClinicNum,principalForCharge,interestForPeriod
 						,periodDate,"",entry.PriKey,entry.LinkType);
-					if(listChargesInDB.Exists(x => x.ChargeDate==chargeCur.ChargeDate && !x.IsDownPayment)) {
+					if(listChargesInDB.Exists(x => x.ChargeDate==chargeCur.ChargeDate && !x.IsDownPayment) || listDatesSkipped.Contains(chargeCur.ChargeDate.Date)) {
 						principalForPeriod-=chargeCur.Principal;
 						continue;
 					}
@@ -1194,6 +1196,7 @@ namespace OpenPmsDentalBusiness {
 				Dictionary<long,List<PayPlanProductionEntry>> dictProdEntrys=PayPlanProductionEntry.GetProductionForLinks(listPayPlanLinksAll)
 					.GroupBy(x=>x.PayPlanNum)
 					.ToDictionary(x => x.Key,x => x.ToList());
+				List<PayPlanPeriodSkipped> listPayPlanPeriodsSkipped=PayPlanPeriodsSkipped.GetForPayPlans(listDynamicPayPlans.Select(x => x.PayPlanNum).ToList());
 				//Make a list of distinct pat nums for each payment plan.
 				List<long> listPatNums=listDynamicPayPlans.Select(x => x.PatNum).Distinct().ToList();
 				//Get every family for each pat num found.
@@ -1224,6 +1227,9 @@ namespace OpenPmsDentalBusiness {
 						//Any prepayments should be automatically applied to charges that are due today.
 						ApplyPrepaymentsToCharges(payplan,listPayPlanChargesExpected,listPaySplits,log);
 						continue;
+					}
+					if(nextExpectedDate==DateTime_.Today && listPayPlanPeriodsSkipped.Exists(x => x.PayPlanNum==payplan.PayPlanNum && x.PeriodDate.Date==nextExpectedDate.Date)) {
+						continue;//Staff deleted today's charge or moved it to another date. Going on would step over today and store the next period's charge early.
 					}
 					if(nextExpectedDate.Date > DateTime_.Today) {
 						continue;//it is not yet time to add another charge. Skip the other logic.

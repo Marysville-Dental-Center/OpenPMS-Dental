@@ -642,6 +642,7 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 			command="DELETE FROM payplan WHERE PayPlanNum ="+POut.Long(plan.PayPlanNum);
 			Db.NonQ(command);
+			PayPlanPeriodsSkipped.DeleteForPayPlan(plan.PayPlanNum);
 			command=$"DELETE FROM orthoplanlink WHERE orthoplanlink.FKey={POut.Long(plan.PayPlanNum)} " +
 				$"AND orthoplanlink.LinkType IN ({POut.Enum<OrthoPlanLinkType>(OrthoPlanLinkType.PatPayPlan)}," +
 				$"{POut.Enum<OrthoPlanLinkType>(OrthoPlanLinkType.InsPayPlan)})";

@@ -909,6 +909,9 @@ person reads them all):
 - this program's own table of lingual Class V procedures (step 2026122201, a SQL step, LINGUAL-V): `TableAdded` for `proclingualclassv`
   (0 rows: Enter Treatment and Edit Procedure write a row for each procedure charted with L5); step 4's row check prints it under
   "Fork tables:", empty;
+- this program's own table of payment plans' skipped periods (step 2026122401, a SQL step, BUGS-LEDGER-75): `TableAdded` for
+  `payplanperiodskipped` (0 rows: deleting a payment plan's charge, or moving it to another date, writes a row); step 4's row check prints
+  it under "Fork tables:", empty;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no

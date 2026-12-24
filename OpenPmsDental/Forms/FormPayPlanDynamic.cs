@@ -312,7 +312,7 @@ namespace OpenPmsDental {
 				PayPlanChargeLog.MakeEntry(payPlanCharge,PayPlanChargeLog.GetAdded(payPlanCharge));
 				return;
 			}
-			PayPlanCharges.Update(payPlanCharge);
+			PayPlanCharges.Update(payPlanCharge,payPlanChargeOld);
 			if(!listChanges.IsNullOrEmpty()) {
 				PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetChanged(payPlanChargeOld,listChanges));
 			}

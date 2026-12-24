@@ -293,6 +293,7 @@ M-J	payment	5	8
 M-J	payplan	3	8
 M-J	payplancharge	5	5
 M-J	payplanlink	4	1
+M-J	payplanperiodskipped	0	2
 M-J	payplantemplate	2	1
 M-J	paysplit	5	16
 M-J	payterminal	3	1

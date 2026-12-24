@@ -1218,7 +1218,7 @@ namespace OpenPmsDental {
 				if(!formPayPlanChargeEdit.ListChangeLog.IsNullOrEmpty()) {
 					PayPlanChargeLog.MakeEntry(payPlanChargeOld,PayPlanChargeLog.GetChanged(payPlanChargeOld,formPayPlanChargeEdit.ListChangeLog));
 				}
-				PayPlanCharges.Update(payPlanCharge);
+				PayPlanCharges.Update(payPlanCharge,payPlanChargeOld);
 			}
 			ModuleSelected(_patient.PatNum);
 		}

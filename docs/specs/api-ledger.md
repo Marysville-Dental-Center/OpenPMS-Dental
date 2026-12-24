@@ -32,6 +32,7 @@ the computer (`ToStringNetFx("c")`).
 | `paysplit` | kept | the same; splits carry `ProcNum`, `AdjNum`, `PayPlanNum`, `PayPlanChargeNum`, `UnearnedType` |
 | `payplan` | kept | static, insurance, dynamic; `InsSubNum` and `PlanNum` are also changed by InsPlans and InsSubs (M-F) |
 | `payplancharge` | kept | dynamic plans' due charges are already issued by the API (`issueDynamicPayPlanCharges`); the program still writes the rest |
+| `payplanperiodskipped` | new, the program's own | the periods of dynamic plans whose charge staff deleted or moved (section 9, number 75). Written with the delete or the move, by whoever does it; the API's account needs SELECT, INSERT and DELETE on it |
 | `payplanlink` | kept | dynamic plans' production; also `OrthoCaseProcedureLinker` (M-B) |
 | `payplantemplate` | kept | hidden, never deleted |
 | `deposit` | kept | also the automatic deposit of a claim payment and of an ERA (claims) |
@@ -591,8 +592,8 @@ production was taken off looks the same. An alert names a save left unfinished.
 |---|---|---|
 | Remove production (`PPE` 2218) | "The selected item will be permanently deleted from the Payment Plan.\r\n..."; charges and links deleted at once; "Some production was not able to be removed due to having patient payments attached. Remove those first."; log (bug 13) | `removePayPlanProduction` `{PayPlanLinkNums}`: only this plan's charges of each item without splits; `PayPlanChargeEdit` log |
 | Issue the next charge early, Add Charge (1096) | "No more charges can be created."; the log has only the charges whose date or amount staff changed afterwards; the API writes a line for every added charge, with its date and amount | `createPayPlanCharge` with `Next` true: the API's projected charge, one per call |
-| Edit a charge (303, 997; account 1193; FormPayPlanChargeSelection) | "The selected charge hasn't been posted yet. Only posted charges can be edited."; "Charges with payments attached cannot be edited."; "Down payment charges cannot be altered. To make changes to the down payment, the current payment plan will need to be deleted and a new payment plan created in its place."; "Principal cannot be greater than the remaining production value of $<x>."; "The phrase 'Down Payment' cannot be used in the notes."; "Payment plan adjustments cannot have negative principal." | `updatePayPlanCharge`; `PayPlanChargeDateEdit` only for the date and an APR |
-| Delete charges (241, 294; account 1224) | "Cannot delete[ down payment charges, or] charges with payments attached." | `deletePayPlanCharges` `{PayPlanChargeNums}`, those that can't be named in the answer |
+| Edit a charge (303, 997; account 1193; FormPayPlanChargeSelection) | "The selected charge hasn't been posted yet. Only posted charges can be edited."; "Charges with payments attached cannot be edited."; "Down payment charges cannot be altered. To make changes to the down payment, the current payment plan will need to be deleted and a new payment plan created in its place."; "Principal cannot be greater than the remaining production value of $<x>."; "The phrase 'Down Payment' cannot be used in the notes."; "Payment plan adjustments cannot have negative principal." | `updatePayPlanCharge`; `PayPlanChargeDateEdit` only for the date and an APR; a changed date skips the period it leaves (number 75) |
+| Delete charges (241, 294; account 1224) | "Cannot delete[ down payment charges, or] charges with payments attached." | `deletePayPlanCharges` `{PayPlanChargeNums}`, those that can't be named in the answer; the periods are skipped from then on (number 75) |
 | Zero out a date (FormPayPlanChargeSelection 99) | "You are about to zero out all charges for this charge date. Do you still want to continue?" | `updatePayPlanCharge` for each is N calls: `zeroPayPlanCharges` `{PayPlanNum, ChargeDate}` |
 | Overcharged plans report (`OpenPmsDental/Forms Reports/FormRpDPPOvercharged.cs:296`) | negative charges "Offsetting overcharge.", `IsOffset`; log (bug 22) | `offsetOverchargedPayPlans` `{list of plan, link}`: the amount worked out again by the API at the save (each plan's own charges, the splits by the item, bugs 64 and 65); what is no longer overcharged is left out, and the answer names it |
 
@@ -600,8 +601,8 @@ production was taken off looks the same. An alert names a save left unfinished.
 
 `PayPlanEdit`; the global lock on the typed and on the stored date (bug 62; closing asks no lock). "You cannot delete a payment plan with patient payments attached.  Unattach the payments first."; "... insurance payments attached ...". Question "Delete payment
 plan? All debits and credits will also be deleted, and all recurring charges associated to the payment plan will stop and their settings will be cleared." Order: prepayments
-taken off (log), claim procedures (`detachClaimProcsFromPayPlan`, the service's own code), charges, links, `orthoplanlink`, cards' recurring settings, then the plan last (today
-before `orthoplanlink`); log "Payment Plan deleted.".
+taken off (log), claim procedures (`detachClaimProcsFromPayPlan`, the service's own code), charges, links, `orthoplanlink`, cards' recurring settings, then the plan (today
+before `orthoplanlink`) and its rows of `payplanperiodskipped`; log "Payment Plan deleted.".
 
 ### 4.19 Closing → `closePayPlan`, `closePaidPayPlans`
 
@@ -641,9 +642,9 @@ Checks: 3.7 and 3.9. "One per family" becomes the API's check (409 `duplicate`),
 - `updateCreditCard` sends only what the window changed, never a token it read; the token is set only by a card attempt or `createCreditCard`. `UnitLock` `card.<n>`, so a
   running recurring charge isn't changed under it. The answer: masked number, expiry, source, and whether a token exists. **The token itself goes only to a program that is about
   to charge:** `startCardTransaction` answers it for the chosen card.
-- **Never a whole number** (owner, 2026-12-12). A `CCNumberMasked` with 12 to 19 digits, whatever stands between them, becomes twelve X's and the last four digits, in `createCreditCard`, `updateCreditCard`
-  and every other writer of the column; more than 19 digits are refused ("The Card Number has more digits than a card number. Enter the card number only."). The number goes into no log line, message or error. The program does it
-  the same way (`B/VendorDirect/CardNumberMask.cs`, bugs 55 and 56), and the window says "Only the last four digits of the card number are saved.". The same last four digits are the same card: the processor's
+- **Never a whole number** (owner, 2026-12-12). The API refuses a `CCNumberMasked` with 12 or more digits, whatever stands between them (422, `card_number`), in `createCreditCard`, `updateCreditCard` and every
+  other operation that takes one. So the program masks before it sends, as before it stores (`B/VendorDirect/CardNumberMask.cs`, bugs 55 and 56): 12 to 19 digits become twelve X's and the last four digits, and the window refuses
+  more than 19 ("The Card Number has more digits than a card number. Enter the card number only."). The number goes into no log line, message or error, and the window says "Only the last four digits of the card number are saved.". The same last four digits are the same card: the processor's
   alias is not changed for them. A whole number that an earlier version stored stays until somebody saves that card in its window or X-Charge gives it a token; every answer, list, log line, note and message has it
   masked. X-Charge alone can charge by such a number, for a card without a token; without one, the card is read or typed in X-Charge.
 
@@ -992,6 +993,16 @@ Found when the API's session read this document (2026-12-23), and fixed with [BU
     its own patient and with the plan as its key: "Payment plan #<number>, charge of <date>: added, principal <0.00>, interest <0.00>.", "... deleted, principal <0.00>, interest <0.00>.", "... principal and interest zeroed
     out, from <0.00> and <0.00>." or "... <what changed> changed.". The date is the charge's before the change, as every line of the log has dates. The API writes the same words. With it: Add Charge put the new charge's
     number into its `PayPlanNum` in memory.
+75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date
+    they changed: the plan then had both. **Fixed** (owner, 2026-12-24: "Stays deleted"), by period and not by item: the period gets a row in the program's own table `payplanperiodskipped` (step 2026122401,
+    `db/migrations/2026122401_pay_plan_periods_skipped.sql`; `DI/PayPlanPeriodsSkipped.cs`), and from then on it counts like a period that has its charge, wherever that is asked: when today's charges are made, for the next period only, in
+    the charges to come and in the plan's window. The amount stays owed, and the plan ends a period later.
+    - **Written** (one row for a plan and date, however often) before a person's delete of a charge, and before a save that moves a charge to another date, for the date the charge had: from the dynamic plan's window, Payment Plan Charge
+      Selection and the Account module. For dynamic plans only, never for a down payment. Not when a procedure is deleted, when production is taken off the plan, or when the plan is closed.
+    - Deleting the plan deletes its rows, after the plan. **Add Charge** pays no attention to them and leaves them: it is how the charge comes back.
+    - **Not a fault:** a charge moved onto another period's date and deleted there skips both periods, and one moved there and back again skips that other period, since each date had its charge and lost it.
+    - In the API: `deletePayPlanCharges` and an `updatePayPlanCharge` that changes the date write the row in the same transaction, `issueDynamicPayPlanCharges`, `listProjectedPayPlanCharges` and `createPayPlanCharge` with `Next` read it, and
+      `deletePayPlan` deletes the plan's.
 
 Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charges (2.1); the spelling "Amout" (a message, for the texts' own pass).
 
