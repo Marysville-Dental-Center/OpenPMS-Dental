@@ -436,6 +436,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **An adjustment of $0.00 on an older day** can be saved by everyone who has Adjustment Edit Zero, not only by users without Adjustment Create.
 - **Adjustment types denied to a user group** are denied to a user only when all the user's groups deny them.
 - **The Audit Trail names the payment plan and the charge** that was added, changed, set to zero or deleted, with the amounts, one line for each charge. Before, it said only "Deleted.", once for several.
+- **A payment plan's charge that you delete on the day it is dated stays deleted.** Before, it was made again the same day, with the plan's terms of that moment. The amount is still owed and the plan ends one period later;
+  to have the charge back, use Add Charge. The same holds for a charge whose date you change: it is no longer made a second time for the old date. This needs an OpenPMS API that knows of it, because the API makes the
+  charges of dynamic payment plans.
 
 ### Time cards and accounting
 
