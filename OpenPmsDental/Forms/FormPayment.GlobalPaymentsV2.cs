@@ -101,6 +101,7 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
+			AddNumberOriginal(transactionIdVoid);
 			ApplyGlobalPaymentsV2Result(formGlobalPaymentsV2.ResultOut,formGlobalPaymentsV2.ReceiptOut,formGlobalPaymentsV2.DoSaveCard,config);
 		}
 
@@ -204,6 +205,7 @@ namespace OpenPmsDental {
 			if(!StartCard(CardKinds.Void,CreditCardSource.MeetInTheCloudTerminal,(decimal)_payment.PayAmt)) {
 				return true;
 			}
+			AddNumberOriginal(transactionId);
 			GlobalPaymentsV2Config config=GlobalPaymentsV2.GetConfig(_payment.ClinicNum);
 			GlobalPaymentsV2Result result=null;
 			UI.ProgressWin progressWin=new UI.ProgressWin();

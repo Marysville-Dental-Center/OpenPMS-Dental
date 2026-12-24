@@ -2566,6 +2566,7 @@ namespace OpenPmsDental {
 			if(!StartCard(GetEdgeExpressKind(edgeExpressTransType),CreditCardSource.EdgeExpressRCM,(decimal)amt,creditCard:creditCard)) {
 				return null;
 			}
+			AddNumberOriginal(transactionId);
 			try {
 				rcmResponse=EdgeExpress.RCM.SendEdgeExpressRequest(_patient,_payment.ClinicNum,edgeExpressTransType,false,amt,
 					_doPromptSignature,doCreateToken,aliasToken,transactionId,cashBackAmt);
@@ -2697,6 +2698,7 @@ namespace OpenPmsDental {
 			if(!StartCard(GetEdgeExpressKind(edgeExpressTransType),CreditCardSource.EdgeExpressCNP,(decimal)amt,creditCard:creditCard)) {
 				return null;
 			}
+			AddNumberOriginal(transactionId);
 			_isPayPageWaiting=edgeExpressTransType==EdgeExpressTransType.CreditSale || edgeExpressTransType==EdgeExpressTransType.CreditAuth;
 			switch(edgeExpressTransType) {
 				case EdgeExpressTransType.CreditSale:
@@ -3415,6 +3417,7 @@ namespace OpenPmsDental {
 			if(!StartCard(CardKinds.Void,CreditCardSource.EdgeExpressRCM,(decimal)_payment.PayAmt)) {
 				return;
 			}
+			AddNumberOriginal(transactionId);
 			Cursor=Cursors.WaitCursor;
 			bool hasVoided=false;
 			if(EdgeExpress.RCM.IsRCMRunning) {
@@ -3485,6 +3488,7 @@ namespace OpenPmsDental {
 			if(!StartCard(CardKinds.Void,CreditCardSource.PayConnect,(decimal)_payment.PayAmt)) {
 				return;
 			}
+			AddNumberOriginal(refNum);
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
 				//A void is never retried. If its answer is lost, the transaction's status decides; an unknown outcome records nothing.
@@ -3552,6 +3556,7 @@ namespace OpenPmsDental {
 			if(!StartCard(CardKinds.Void,_payment.PaymentSource,(decimal)_payment.PayAmt)) {
 				return;
 			}
+			AddNumberOriginal(refNum);
 			Cursor=Cursors.WaitCursor;
 			try {
 				apiResponse=PaySimple.VoidPayment(refNum,_payment.ClinicNum);
@@ -3641,6 +3646,7 @@ namespace OpenPmsDental {
 			if(!StartCard(CardKinds.Void,CreditCardSource.XServer,(decimal)_payment.PayAmt)) {
 				return;
 			}
+			AddNumberOriginal(transID);
 			Cursor=Cursors.WaitCursor;
 			Process process=new Process();
 			process.StartInfo=processStartInfo;
@@ -3859,6 +3865,7 @@ namespace OpenPmsDental {
 				}
 				DialogResult dialogResultPayConnect=formPayConnect2.ShowDialog();
 				_creditCardToSave=formPayConnect2.CreditCardToSave;
+				AddNumberOriginal(formPayConnect2.NumberOriginal);
 				if(dialogResultPayConnect!=DialogResult.OK && !formPayConnect2.WasPaymentAttempted) {
 					EndCard(CardOutcome.NotSent);
 					return null;
@@ -4099,6 +4106,7 @@ namespace OpenPmsDental {
 			}
 			formPaySimple.ShowDialog();
 			_creditCardToSave=formPaySimple.CreditCardToSave;
+			AddNumberOriginal(formPaySimple.NumberOriginal);
 			if(formPaySimple.ApiResponseOut==null && formPaySimple.ChargeDoubtOut==null && !formPaySimple.WasPaymentAttempted) {
 				EndCard(CardOutcome.NotSent);
 			}

@@ -41,6 +41,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>What a void or a refund undoes: its card transaction, else the payment, 0 for none.</summary>
 		public long OriginalTransactionNum { get; set; }
 		public long OriginalPayNum { get; set; }
+		///<summary>The card company's numbers of what a void or a refund undoes, as the window knows them: what it asked the company with. Some companies answer with that number again; it is not the
+		///void's own.</summary>
+		public List<string> ListNumbersOriginal { get; }=new List<string>();
 		///<summary>An insurer's card: who pays, and the day of the insurance payment.</summary>
 		public string ClaimPaymentCarrier { get; set; }="";
 		public DateTime PayDate { get; set; }
@@ -162,11 +165,23 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///start. False when the API does not have it yet; exception is then why. cardRun.Outcome is set in every case. The note and the receipt lose their card data before the first try: every later
 		///one sends the same values.</summary>
 		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
+			cardOutcome.TransactionID=GetOwnNumber(cardRun,cardOutcome.TransactionID);
 			cardOutcome.PayNote=CardNote.WithoutCardData(cardOutcome.PayNote);
 			cardOutcome.Receipt=CardNote.WithoutCardData(cardOutcome.Receipt);
 			cardRun.Outcome=cardOutcome;
 			CardResultsKept.Keep(cardRun,cardOutcome);
 			return TryRecordAgain(cardRun,out exception);
+		}
+
+		///<summary>The card company's number of this transaction itself, "" when it gave none: our reference is sent then. A void or a refund whose answer has the number of the charge it undoes has none
+		///of its own; PaySimple's 0 is none either.</summary>
+		private static string GetOwnNumber(CardRun cardRun,string transactionID) {
+			string number=(transactionID??"").Trim();
+			if(number=="0") {
+				return "";
+			}
+			bool isUndoing=cardRun.Start.Kind==CardKinds.Void || cardRun.Start.Kind==CardKinds.Refund;
+			return isUndoing && cardRun.Start.ListNumbersOriginal.Append(cardRun.OriginalTransactionID).Any(x => (x??"").Trim()==number) ? "" : number;
 		}
 
 		///<summary>The same result once more, after a try that did not reach the API.</summary>

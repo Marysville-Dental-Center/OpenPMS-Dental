@@ -66,6 +66,8 @@ namespace OpenPmsDental {
 		public Action<string> ActionEndCard;
 		///<summary>With FuncStartCard: the card to save with the transaction's result, null for none.</summary>
 		public CreditCard CreditCardToSave;
+		///<summary>MA-ROUTE-LEDGER: the number of the charge that a void or refund was asked for, as staff typed it.</summary>
+		public string NumberOriginal => textRefNumber.Text;
 		///<summary>The payment form is shown: the card may be charged on it at any time.</summary>
 		private bool _isHostedFormStarted;
 

@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 
 namespace OpenPmsDental {
@@ -76,6 +77,9 @@ namespace OpenPmsDental {
 			}
 			_creditCardToSave=null;
 			_cardRun=CardRunL.Start(this,cardStart);
+			if(kind==CardKinds.Void) {
+				AddNumberOriginal(_cardRunApproved?.Outcome?.TransactionID);
+			}
 			return _cardRun!=null;
 		}
 
@@ -188,10 +192,17 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The processor's number, from its answer.</summary>
+		///<summary>The charge that a void or refund was asked for, by the number the processor was asked with. Nothing with the area off, or when nothing was started.</summary>
+		private void AddNumberOriginal(string? number) {
+			if(_cardRun!=null && !string.IsNullOrWhiteSpace(number)) {
+				_cardRun.Start.ListNumbersOriginal.Add(number);
+			}
+		}
+
+		///<summary>The processor's number, from its answer. CardTransactionCalls takes it out again when it is the number of the charge that a void or refund undoes.</summary>
 		private string GetTransactionID(string answer) {
-			if(_payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal && !string.IsNullOrEmpty(_payment.ExternalId)) {
-				return _payment.ExternalId;
+			if(_cardRun?.Start.Source==CreditCardSource.MeetInTheCloudTerminal) {//the payment's own number is the charge's, not the void's
+				return _cardRun.Start.Kind==CardKinds.Void ? GlobalPaymentsV2.GetTransactionIdFromNote(answer) : _payment.ExternalId??"";
 			}
 			CardTransactionToVoid cardTransaction=CardTransactionToVoid.Parse(answer,Lan.g("PaySimple","PaySimple Transaction Number"));
 			return new[] { cardTransaction.RefNum,cardTransaction.TransactionId,cardTransaction.PaySimplePaymentId }.FirstOrDefault(x => x!="")??"";
@@ -346,8 +357,7 @@ namespace OpenPmsDental {
 			if(cardRun==null) {//recorded, and not read
 				return true;
 			}
-			return MessageBox.Show(this,CardRunL.GetNotRecordedText(cardRun)+"\r\n\r\n"+Lan.g(this,"This computer keeps it and sends it as soon as the OpenPMS API can be reached. The note you typed is "
-				+"not kept. Close this window?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+			return MessageBox.Show(this,CardRunL.GetNotRecordedText(cardRun)+"\r\n\r\n"+Lan.g(this,"This computer keeps it and sends it as soon as the OpenPMS API can be reached. Close this window?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
 		}
 
 		///<summary>Before the void of a closing window: what was typed since the charge is saved, as before; an authorization has no payment to save.</summary>
@@ -368,6 +378,7 @@ namespace OpenPmsDental {
 			bool isRefund=_xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction || _xWebResponse.XTransactionType==XWebTransactionType.DebitReturnTransaction;
 			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,_payment.ClinicNum,(decimal)Math.Abs(_xWebResponse.Amount)) { PatNum=_payment.PatNum,
 				OriginalPayNum=_xWebResponse.PaymentNum };
+			cardStart.ListNumbersOriginal.Add(_xWebResponse.TransactionID);
 			return LedgerL.TrySave(this,() => cardStart.OriginalTransactionNum=CardTransactionCalls.GetNumToVoid(_xWebResponse.PaymentNum))
 				&& CardRunL.RunXWeb(this,cardStart,() => XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum),isPositive:isRefund)!=null;
 		}

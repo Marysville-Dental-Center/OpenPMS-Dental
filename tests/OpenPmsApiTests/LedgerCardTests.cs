@@ -341,6 +341,31 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(71,(long)_kit.GetBodies()[0]["OriginalPayNum"]!);
 		}
 
+		///<summary>A void or refund that the card company answers with the number of the charge itself has none of its own: ours is sent, also from the kept file.</summary>
+		[TestMethod]
+		public void AVoid_AnsweredWithTheOriginalsNumber_SendsOurReference() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _);
+			foreach((string kind,long numOriginal,string numberAsked,string answered,bool isOwn) in new[] {
+				(CardKinds.Void,cardRun.CardTransactionNum,"","R-1001",false),//as the API knows it
+				(CardKinds.Void,0L,"R-900","R-900",false),//as the window asked for it
+				(CardKinds.Refund,0L,"R-900","R-900",false),
+				(CardKinds.Refund,0L,"R-900","0",false),//PaySimple's
+				(CardKinds.Void,cardRun.CardTransactionNum,"R-900","R-1002",true) })
+			{
+				CardStart cardStart=new CardStart(kind,B.CreditCardSource.PayConnect,3,50) { PatNum=5,OriginalTransactionNum=numOriginal };
+				cardStart.ListNumbersOriginal.Add(numberAsked);
+				CardRun cardRunVoid=CardTransactionCalls.Start(cardStart,_kit.Yes);
+				_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+				CardTransactionCalls.TryRecord(cardRunVoid,new CardOutcome(CardOutcome.Approved) { TransactionID=answered,Amount=50 },out _);
+				string expected=isOwn ? answered : cardRunVoid.Reference;
+				Assert.AreEqual(expected,(string?)_kit.GetBody()["TransactionID"],kind+" "+answered);
+				_kit.TakeRequests();
+				CardResultsKept.SendAll();
+				Assert.AreEqual(expected,(string?)_kit.GetBody()["TransactionID"],kind+" "+answered+", kept");
+			}
+		}
+
 		///<summary>An insurer's card has no patient and no payment.</summary>
 		[TestMethod]
 		public void AnInsurersCard_NamesTheCarrier() {

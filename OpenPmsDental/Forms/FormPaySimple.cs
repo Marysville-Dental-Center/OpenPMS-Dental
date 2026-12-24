@@ -48,6 +48,8 @@ namespace OpenPmsDental {
 		public Func<string,decimal,bool,bool> FuncStartCard;
 		///<summary>With FuncStartCard: the card or bank account to save with the transaction's result, null for none.</summary>
 		public CreditCard CreditCardToSave;
+		///<summary>MA-ROUTE-LEDGER: the number of the charge that a void or refund was asked for, as staff typed it.</summary>
+		public string NumberOriginal => textRefNumber.Text;
 		private bool _isStarted;
 
 		///<summary>Once for each window: a second request, for a customer that PaySimple no longer has, is the same transaction.</summary>

@@ -18,6 +18,7 @@ using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
 using VendorDirectTests;
 
 namespace BPAYTests {
@@ -187,6 +188,65 @@ namespace BPAYTests {
 				StringAssert.Contains(_fakeHttpHandler.Requests.Single(x => x.RequestUri.AbsolutePath.EndsWith("/voids")).Body,REF_NUM);
 				AssertNothingInTheDatabase(patient,messages);
 			});
+		}
+
+		///<summary>PayConnect, PaySimple and Global Payments V1 answer a void with the number of the charge here, as a company may: it is not sent as the void's own.</summary>
+		[TestMethod]
+		public void Routed_AVoid_NeverHasTheNumberOfItsCharge() {
+			foreach(string processor in new[] { "PayConnect","PaySimple","Global Payments V1" }) {
+				bool isGlobalPayments=processor=="Global Payments V1";
+				Patient patient=BPayDb.CreatePatient("VoidNumber");
+				Action<FormPayment> action=SetUpEveryProcessor(patient)[processor];
+				WithApi(kit => {
+					List<string> listMessages=Sell(patient,action,x => {
+						if(processor=="PaySimple") {
+							_fakeHttpHandler.SetDefault((request,ct) => System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PAYSIMPLE_SALE.Replace("Authorized","Voided"))));
+						}
+						if(isGlobalPayments) {//The terminal's program, which voids, does not run here: its answer.
+							Assert.AreEqual(true,LedgerWindowRig.Call(x,"StartCard",CardKinds.Void,CreditCardSource.EdgeExpressRCM,50m,"",null));
+							LedgerWindowRig.Call(x,"AddNumberOriginal","T94");
+							LedgerWindowRig.Call(x,"HandleVoidPaymentForFormClosing","RESULTMSG: Success\r\nTRANSACTIONID: T94\r\n","",false,50d,CreditCardSource.EdgeExpressRCM);
+							return;
+						}
+						x.Close();
+					},null,text => text.Contains("This will void the transaction") ? DialogResult.Yes : (DialogResult?)null);
+					string messages=processor+"\n"+string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+					List<JsonObject> listResults=GetBodies(kit,"/Result");
+					Assert.AreEqual(2,listResults.Count,messages);
+					Assert.AreNotEqual((string?)listResults[0]["Reference"],(string?)listResults[0]["TransactionID"],"The charge has the company's number. "+messages);
+					Assert.AreEqual((string?)listResults[1]["Reference"],(string?)listResults[1]["TransactionID"],messages);
+				});
+			}
+		}
+
+		///<summary>Global Payments V2: the void has the number of its own answer, not the one of the payment it undoes; ours when the answer has none of its own.</summary>
+		[TestMethod]
+		public void Routed_AVoid_AtGlobalPaymentsV2_HasItsOwnNumber() {
+			foreach(string numberVoid in new[] { "TRN_10","TRN_9" }) {
+				Patient patient=BPayDb.CreatePatient("VoidV2");
+				BPayDb.CreateProcedure(patient,ProcStat.C,200);
+				WithApi(kit => {
+					Payment payment=MakeUnstored(patient);
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						FormPayment formPayment=Open(patient,payment);
+						LedgerWindowRig.WithOpen(formPayment,() => {
+							LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="50.00";
+							void Run(GpV2TransType gpV2TransType,string kind,string number) {
+								Assert.AreEqual(true,LedgerWindowRig.Call(formPayment,"StartCard",kind,CreditCardSource.MeetInTheCloudTerminal,50m,"",null));
+								LedgerWindowRig.Call(formPayment,"ApplyGlobalPaymentsV2Result",new GlobalPaymentsV2Result { TransType=gpV2TransType,Outcome=GpV2Outcome.Approved,Amount=50m,TransactionId=number },
+									"",false,new GlobalPaymentsV2Config());
+							}
+							Run(GpV2TransType.Sale,CardKinds.Sale,"TRN_9");
+							Run(GpV2TransType.Void,CardKinds.Void,numberVoid);
+						});
+					});
+					string messages=string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+					List<JsonObject> listResults=GetBodies(kit,"/Result");
+					Assert.AreEqual(2,listResults.Count,messages);
+					Assert.AreEqual("TRN_9",(string?)listResults[0]["TransactionID"],messages);
+					Assert.AreEqual(numberVoid=="TRN_10" ? "TRN_10" : (string?)listResults[1]["Reference"],(string?)listResults[1]["TransactionID"],messages);
+				});
+			}
 		}
 
 		[TestMethod]

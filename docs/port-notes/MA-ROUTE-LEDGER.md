@@ -130,10 +130,30 @@ closing charges are worked out by the API, by the same rule. Everything else in 
 11. Whether the splits of a `Refund` in a card's draft are negative, as in `refundPayment`: the program sends them so.
 12. A `Void` of an insurer's card: without an original, because no payment here has it.
 13. The same result once more, after a restart and so with another `Idempotency-Key`: "the same" is `CardTransactionNum` with `Reference`, never `TransactionID`. It has the values of the first try (amount, fee, note, receipt),
-    but never the card to save, and no note and receipt when they could not be kept: what is missing blanks nothing, and what is sent and differs is refused. Answered with what is there, no second payment.
+    but never the card to save, and no note and receipt when they could not be kept: what is missing blanks nothing, and what is sent and differs is refused. Answered with what is there, no second payment. Which number each company gives is in [the table below](#the-card-companies-numbers).
 14. The adjustments of a refund that a card transaction makes, in its draft, as `refundPayment` takes them: until then they are a save of their own after it.
 15. The skipped periods of dynamic plans, `payplanperiodskipped` ([number 75](../specs/api-ledger.md#9-bugs-found)), written with a charge's delete or a change of its date, read by the job and by the projection, and deleted with the plan.
 16. The capability of the area's feature: the program expects `LedgerArea` on `/payments`, and the two jobs `FinanceCharges` and `LateCharges` on `/workflow/jobs`.
+
+### The card companies' numbers
+
+`TransactionID` of a result, read in the program's code (`GetTransactionID` in F/FormPayment.CardRouted.cs, `CardTransactionCalls.GetOwnNumber`). "Ours": the company gave none, and the transaction's `Reference` is sent in its
+place. A void or a refund never sends the number it was asked for, nor the one the API has for the original: if the answer has that one, ours goes. Whether a company ever uses a number twice, the code can't tell.
+
+| Company and way | Sale, force, debit, authorization | Refund | Void |
+|---|---|---|---|
+| X-Charge | the line `XCTRANSACTIONID=` of its result file; ours when the line is missing | the same | the same line. The code can't tell whether it is the void's or the charge's |
+| PayConnect: web service, payment form, terminal (version 1 is gone) | `referenceId` of the answer, or of the status that is read when the answer is lost | `referenceId`. The code can't tell whether it is the refund's | `referenceId`, the same doubt. When the answer is lost, the status of **the charge** is read: the charge's number, so ours |
+| PaySimple, card | the payment's `Id`. An authorization only stores the card there and has no number: ours | `ReferenceId`, which by PaySimple's documentation links to the original, or 0: ours | `Id` of the payment that the request named: the charge's, so ours |
+| PaySimple, ACH | the payment's `Id` | as the card's | as the card's |
+| Global Payments V1, terminal | `TRANSACTIONID` of the answer; ours when it has none | the same | the same. The code can't tell whose it is |
+| Global Payments V1, web page | `TRANSACTIONID`. For the capture of an authorization ("force") the code can't tell whether it is the authorization's; it is sent as it comes | the same | the same. The code can't tell whose it is |
+| Global Payments V2 | the transaction's `id`; no authorization or force here | the refund's `id` | `id` of the answer. When it has none the program's code puts the charge's in: ours |
+| X-Web | not run at the desk | `TransactionID` of the answer | the same. The code can't tell whose it is |
+| CareCredit | no card transaction of the program's: the API has the purchase | the same | none |
+
+A card that is only saved (`SaveCard`) has no number: ours, for every company. With the program in another language the label of the number in PayConnect's text and in that of Global Payments V1's web page is translated and not found:
+ours then too. Until 2026-12-24 a void at Global Payments V2 always sent the charge's number, and one at PayConnect or PaySimple when the answer had it.
 
 Every operation above waits for the service's commit: they are specified at `7e03c22`; the program is built for them and tested against the stand-in.
 
