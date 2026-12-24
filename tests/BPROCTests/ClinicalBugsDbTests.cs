@@ -1093,6 +1093,51 @@ namespace BPROCTests {
 			StringAssert.Contains(GetAlert(patNum,rxDefNumHidden),hidden);
 			StringAssert.Contains(GetAlert(patNum,rxDefNumProblem),problemHidden);
 		}
+
+		///<summary>Bug 62: an old inactive row beside the active one stays as it is; only inactive ones: one is set active.</summary>
+		[TestMethod]
+		public void MedicalHistorySheet_AYes_LeavesOneActiveRow() {
+			long patNum=NewPatient();
+			string allergy=Unique("Latex");
+			long allergyDefNum=AllergyDefT.CreateAllergyDef(allergy).AllergyDefNum;
+			Allergies.Insert(new Allergy { PatNum=patNum,AllergyDefNum=allergyDefNum,StatusIsActive=false });
+			WindowRig.Run(() => SheetImportHealth.AddAllergy(patNum,allergy));
+			Assert.AreEqual("True",string.Join(",",Allergies.GetAll(patNum,true).ConvertAll(x => x.StatusIsActive)));
+			Allergies.Insert(new Allergy { PatNum=patNum,AllergyDefNum=allergyDefNum,StatusIsActive=true });
+			Allergy allergyFirst=Allergies.GetAll(patNum,true)[0];
+			allergyFirst.StatusIsActive=false;
+			Allergies.Update(allergyFirst);
+			WindowRig.Run(() => SheetImportHealth.AddAllergy(patNum,allergy));
+			CollectionAssert.AreEquivalent(new[] { false,true },Allergies.GetAll(patNum,true).ConvertAll(x => x.StatusIsActive));
+		}
+
+		///<summary>Bug 42: a hidden "Other" is used for what the list does not have, by the window and by the form itself; it got a second one.</summary>
+		[TestMethod]
+		public void EForm_AnUnknownAllergy_TakesTheHiddenOther() {
+			AllergyDef allergyDefOther=AllergyDefs.GetForName("Other")??AllergyDefT.CreateAllergyDef("Other");
+			bool isHiddenOld=allergyDefOther.IsHidden;
+			string countBefore=CountDefs("allergydef","Description","Other");
+			try {
+				DataCore.NonQ("UPDATE allergydef SET IsHidden=1 WHERE Description='Other'");
+				foreach(bool isWindow in new[] { true,false }) {
+					long patNum=NewPatient();
+					EForm eForm=new EForm { PatNum=patNum,ListEFormFields=new List<EFormField> {
+						new EFormField { FieldType=EnumEFormFieldType.TextField,DbLink="allergiesOther",ValueString=Unique("Unknown"),ValueLabel="" } } };
+					if(isWindow) {
+						Import(eForm);
+					}
+					else {
+						typeof(EFormImport).GetMethod("ImportAllergies",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!
+							.Invoke(null,new object[] { eForm.ListEFormFields,eForm.ListEFormFields,patNum,new List<string>() });
+					}
+					Assert.AreEqual("Other",AllergyDefs.GetDescription(Allergies.GetAll(patNum,true).Single().AllergyDefNum));
+					Assert.AreEqual(countBefore,CountDefs("allergydef","Description","Other"),isWindow ? "the window" : "the form");
+				}
+			}
+			finally {
+				DataCore.NonQ("UPDATE allergydef SET IsHidden="+(isHiddenOld ? "1" : "0")+" WHERE AllergyDefNum="+allergyDefOther.AllergyDefNum);
+			}
+		}
 		#endregion Prescription alerts and the definitions made on the way (bugs 42, 59, 60, 62)
 	}
 }

@@ -788,9 +788,10 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
    (`EFormImport_OpensForAPatientWithAHiddenAllergy`).
 61. **S** `F/FormSheetImport.cs`: the line of an eForm's import in the Audit Trail says only that `''` changed to `(add)` for an allergy, medication or problem. Rule: it names what was added.
 62. **S** `F/FormSheetImport.cs`: a Yes on a medical history sheet to an allergy or problem that is hidden in the list, written in another case, or no longer in it, was imported as nothing, while the window and the Audit
-   Trail said it was. Rule: the definition of that name in any case, one that is not hidden first; one the list does not have is added, as an eForm's check box does; an inactive one of the patient is set active, and nothing
-   is added twice. A name typed into an eForm (`allergiesOther`) finds a hidden definition too, instead of becoming "Other" without its alerts (bug 42). **Fixed** (`SheetImportHealth`, `EFormImport`;
-   `ClinicalBugsDbTests.MedicalHistorySheet_AYes_IsNeverLeftOut`, `EForm_ATypedAllergyThatIsHidden_KeepsItsAlert`).
+   Trail said it was. Rule: the definition of that name in any case, one that is not hidden first; one the list does not have is added, as an eForm's check box does; an inactive one of the patient is set active when no row of it
+   is active, and nothing is added twice. A name typed into an eForm (`allergiesOther`) finds a hidden definition too, instead of becoming "Other" without its alerts (bug 42), and what the list does not have uses a hidden "Other" too. An eForm does not bring an inactive row of the patient back, on
+   purpose: it stays as history beside the new one. **Fixed** (`SheetImportHealth`, `EFormImport`;
+   `ClinicalBugsDbTests.MedicalHistorySheet_AYes_IsNeverLeftOut`, `..._LeavesOneActiveRow`, `EForm_ATypedAllergyThatIsHidden_KeepsItsAlert`, `EForm_AnUnknownAllergy_TakesTheHiddenOther`).
 
 ## 10. Questions for the owner
 

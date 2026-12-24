@@ -380,7 +380,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						if(allergyDef==null) {
 							//No matching definition: the catch-all "Other" definition, with the typed text in Reaction.
-							AllergyDef allergyDefOther=listAllergyDefs.Find(x=>x.Description=="Other");
+							AllergyDef allergyDefOther=AllergyDefs.GetForName("Other");//also a hidden one, instead of making a second one
 							if(allergyDefOther==null) {
 								allergyDefOther=new AllergyDef();
 								allergyDefOther.Description="Other";

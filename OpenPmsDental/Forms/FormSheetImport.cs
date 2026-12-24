@@ -1683,7 +1683,7 @@ namespace OpenPmsDental {
 						if(allergyDef==null){
 							//this allergy that they typed in does not have any matching allergyDef, so we will use "Other".
 							//So we have to check if it exists as an "Other" allergy
-							AllergyDef allergyDefOther=listAllergyDefs.Find(x=>x.Description=="Other");
+							AllergyDef allergyDefOther=AllergyDefs.GetForName("Other");//also a hidden one, instead of making a second one
 							if(allergyDefOther!=null){
 								if(listAllergiesPat.Exists(x=>x.AllergyDefNum==allergyDefOther.AllergyDefNum && IsSameName(x.Reaction,listStrsInput[a]))){
 									//this is common because of prefill
@@ -3369,7 +3369,7 @@ namespace OpenPmsDental {
 						if(allergyDef==null){
 							//This allergy that they typed in does not have any matching allergyDef, so we will use "Other".
 							//This won't happen for checkboxes, because their def was just added.
-							AllergyDef allergyDefOther=listAllergyDefs.Find(x=>x.Description=="Other");
+							AllergyDef allergyDefOther=AllergyDefs.GetForName("Other");//also a hidden one, instead of making a second one
 							if(allergyDefOther==null){//this will only happen once, and then all patients will reuse it for years.
 								allergyDefOther=new AllergyDef();
 								allergyDefOther.Description="Other";

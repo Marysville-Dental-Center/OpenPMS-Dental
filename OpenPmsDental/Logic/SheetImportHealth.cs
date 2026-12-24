@@ -14,14 +14,14 @@ namespace OpenPmsDental {
 				allergyDef=new AllergyDef { Description=name };
 				AllergyDefs.Insert(allergyDef);
 			}
-			Allergy? allergy=Allergies.GetAll(patNum,showInactive:true).Find(x => x.AllergyDefNum==allergyDef.AllergyDefNum);
-			if(allergy==null) {
+			List<Allergy> listAllergies=Allergies.GetAll(patNum,showInactive:true).FindAll(x => x.AllergyDefNum==allergyDef.AllergyDefNum);
+			if(listAllergies.Count==0) {
 				Allergies.Insert(new Allergy { PatNum=patNum,AllergyDefNum=allergyDef.AllergyDefNum,StatusIsActive=true });
 				return;
 			}
-			if(!allergy.StatusIsActive) {
-				allergy.StatusIsActive=true;
-				Allergies.Update(allergy);
+			if(!listAllergies.Exists(x => x.StatusIsActive)) {
+				listAllergies[0].StatusIsActive=true;
+				Allergies.Update(listAllergies[0]);
 			}
 		}
 
