@@ -12,7 +12,7 @@ PopupsDisableTimeSpan	M-C	window	Setup	string	blank = none, else d.hh:mm:ss					
 AlertCheckFrequencySeconds	M-I	window	Setup	int	1 to 1,000,000 seconds; blank = 0 = off	180				page Main Window: Miscellaneous
 AlertInactiveMinutes	M-I	window	Setup	int	1 to 1,000,000 minutes; blank = 0 = never	0				page Main Window: Miscellaneous
 ImeCompositionCompatibility	M-K	window	Setup	bool	0, 1	0				page Main Window: Miscellaneous; "Text boxes use foreign language Input Method Editor (IME) composition"
-CentralManagerSyncCode	M-K	window	Setup	string	shown, and Clear blanks it; made by Central Manager				CM/CentralSyncHelper.cs:238, 311, 376; CM/FormCentralManager.cs:271	page Main Window: Miscellaneous
+CentralManagerSyncCode	M-K	window	Setup	secret	shown, and Clear blanks it; made by Central Manager				CM/CentralSyncHelper.cs:238, 311, 376; CM/FormCentralManager.cs:271	page Main Window: Miscellaneous
 WebServiceServerName	M-K	window	Setup	string	a computer's name; blank = none					page Main Window: Miscellaneous
 ClinicTrackLast	M-K	window	Setup	string	None, Workstation, User, in English; shown with clinics	Workstation				page Main Window: Miscellaneous
 AuditTrailEntriesDisplayed	M-K	window	Setup	int	1 to 10,000	500				page Main Window: Miscellaneous; as typed
@@ -600,8 +600,8 @@ PracticePayToCity	M-K	other	Setup	string	any				F/FormPractice.cs:148
 PracticePayToST	M-K	other	Setup	string	any				F/FormPractice.cs:149	
 PracticePayToZip	M-K	other	Setup	string	any				F/FormPractice.cs:150	
 PracticePayToPhone	M-K	other	Setup	string	10 digits or blank (US and Canada)				F/FormPractice.cs:151	
-PracticeBankNumber	M-K	other	Setup	string	any; a bank account's numbers: not in a log line				F/FormPractice.cs:152	
-BankRouting	M-K	other	Setup	string	any; a bank account's numbers: not in a log line				F/FormPractice.cs:154	
+PracticeBankNumber	M-K	other	Setup	string	any; a bank account's numbers: not in a log line				F/FormPractice.cs:152	never in full in a log line
+BankRouting	M-K	other	Setup	string	any; a bank account's numbers: not in a log line				F/FormPractice.cs:154	never in full in a log line
 BankAddress	M-K	other	Setup	string	any				F/FormPractice.cs:155	
 PracticeDefaultProv	M-K	other	Setup|SetupWizard	long	provider, needed, with a fee schedule	1			F/FormPractice.cs:157; UC/UserControlSetupWizPractice.cs:123; DI/DatabaseMaintenances.cs:8433	
 PracticeDefaultBillType	M-K	other	Setup	long	definition BillingTypes, needed	40	mergeDefinitions moves it		F/FormPractice.cs:159; DI/DatabaseMaintenances.cs:1822; DI/Defs.cs:752	
