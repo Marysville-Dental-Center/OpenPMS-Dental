@@ -241,9 +241,20 @@ namespace UiRefreshTests {
 			});
 		}
 
+		///<summary>Windows takes no click on, and the bars do not count as seen, what a window of another program lies over, an invisible one of Windows' own included (its file
+		///picker's covers the whole screen): then the test can say nothing.</summary>
+		private static void SkipWhenCovered(Control control) {
+			IntPtr handle=NativeMethods.WindowFromPoint(control.PointToScreen(new Point(control.Width/2,control.Height/2)));
+			if(NativeMethods.GetWindowThreadProcessId(handle,out uint processId)!=0 && processId!=Environment.ProcessId) {
+				using Process process=Process.GetProcessById((int)processId);
+				Assert.Inconclusive("A window of "+process.ProcessName+" lies over the test's windows.");
+			}
+		}
+
 		///<summary>As the mouse does it: the messages of a click at the button's middle.</summary>
 		private static void Press(VisitBar visitBar,VisitBarButton visitBarButton) {
 			Control control=visitBar.Controls.Cast<Control>().Single(x => x.Name=="but"+visitBarButton);
+			SkipWhenCovered(control);
 			IntPtr lParam=new IntPtr((control.Height/2<<16) | (control.Width/2));
 			NativeMethods.SendMessage(control.Handle,0x0201,new IntPtr(1),lParam);
 			NativeMethods.SendMessage(control.Handle,0x0202,IntPtr.Zero,lParam);
@@ -511,6 +522,7 @@ namespace UiRefreshTests {
 				Show(visitBars);
 				visitBars.Look();
 				AssertBar(visitBars,sampleForm.Handle,"Restored");
+				SkipWhenCovered(visitBar);
 				Assert.IsNull(visitBars.BarOnScreen,"Its own bar is seen again.");
 				sampleForm.Hide();
 				Show(visitBars);
@@ -703,6 +715,9 @@ namespace UiRefreshTests {
 
 			[DllImport("kernel32.dll")]
 			internal static extern uint GetCurrentThreadId();
+
+			[DllImport("user32.dll")]
+			internal static extern IntPtr WindowFromPoint(Point point);
 
 			[DllImport("user32.dll")]
 			[return: MarshalAs(UnmanagedType.Bool)]
