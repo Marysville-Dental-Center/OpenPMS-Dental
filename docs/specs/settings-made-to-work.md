@@ -1,7 +1,7 @@
 # Three settings made to work
 
 > **Status:** designed 2026-12-24, nothing is built. Owner, 2026-12-24, on three settings of Preferences that are saved and that nothing reads: "Make them work"
-> ([owner-questions.md](../decisions/owner-questions.md)). Four choices are still the owner's (section 5).
+> ([owner-questions.md](../decisions/owner-questions.md)). The four choices are answered (section 5).
 
 They are bug 14 of [api-preferences.md](api-preferences.md) (section 6). All three are off in a new database, are changed with the `Setup` permission, and hold for the whole practice.
 
@@ -209,6 +209,8 @@ Until then the box is **not shown**: a box that does nothing leads staff to beli
 Each part updates [api-preferences.md](api-preferences.md) (4.3 and bug 14), its table, the release notes and the how-to it changes. Pictures of the three pages come with the packages.
 
 ## 5. The owner's choices
+
+All four answered on 2026-12-24, each as recommended: 1 "Yes, tick it for them", 2 "By itself", 3 "Yes, later", 4 "Tablet and at home".
 
 1. **The site in the title bar.** It shows today for every patient who has one, although the box is off. Once the box counts, it would vanish.
    A, turn the box on once for practices that use public health and sites, so that nobody loses it **(recommended)**; B, leave the box off, and each practice turns it on.
