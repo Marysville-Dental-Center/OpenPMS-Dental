@@ -227,11 +227,11 @@ namespace OpenPmsDentalBusiness{
 				return note;
 			}
 			return VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.ProcessorNote+"\n"+GetOne(claimPayment.ClaimPaymentNum)?.Note,
-				GetNumbers(claimPayment.ClaimPaymentNum).Append(claimPayment.CheckNum).ToArray());
+				GetNumbersOfRows(claimPayment.ClaimPaymentNum).Append(claimPayment.CheckNum).ToArray());
 		}
 
 		///<summary>The numbers that the payment's own rows have: those of its electronic remittance advice (835) and of PaySuite.</summary>
-		private static List<string> GetNumbers(long claimPaymentNum) {
+		public static List<string> GetNumbersOfRows(long claimPaymentNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),claimPaymentNum);
 			}

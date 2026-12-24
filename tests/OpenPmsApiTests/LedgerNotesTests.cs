@@ -21,6 +21,8 @@ namespace OpenPmsApi.Tests {
 		[TestInitialize]
 		public void TestInitialize() {
 			_kit=new LedgerApiKit();
+			_kit.ServePayments();
+			_kit.StorePayment(new B.Payment { PayNum=71,PatNum=5,PayAmt=50,PayDate=new DateTime(2026,12,1) });
 		}
 
 		[TestCleanup]

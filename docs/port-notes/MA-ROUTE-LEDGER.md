@@ -188,6 +188,9 @@ notes, every third with a transaction number of sixteen digits, a statement took
 Two kinds of glued words, where a rule read another way may differ: a word for the code directly behind a code that is masked is a word of its own. "CID: 1234cvv 123" becomes "CID: \*\*\*\*cvv \*\*\*" (the
 codes of four digits first, then those of three), and "4111 1111 1111 1111 123CID: 1234" becomes "XXXX XXXX XXXX 1111 \*\*\*CID: \*\*\*\*". Behind digits that stay ("2788cvv 123") it is none.
 
+**Number 78** (which transaction a void takes out of the note): with the old way inside the new method (the last number wins, English labels only), three of the five tests of
+`CardTransactionToVoidTests` fail: `TwoDifferentNumbers_NoneIsTaken`, `AnAuthorization_GivesWayToTheChargeBehindIt_AndToNothingElse` and `LabelsInTheUsersLanguage_AreRead`.
+
 Not changed by the step, though people may type a card number there too: the notes of payment plans, installment plans, adjustments, repeating charges and statements, account notes, commlogs and clinical notes.
 New notes of adjustments, payment plans and installment plans are masked when they are saved.
 

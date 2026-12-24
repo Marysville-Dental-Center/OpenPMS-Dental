@@ -242,11 +242,8 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 				return _arrayGroupings.Any(x => x.Sum()==length && _listGroups.Skip(idxGroup).Take(x.Length).Select(y => y.End-y.First).SequenceEqual(x));
 			}
 
-			///<summary>True when ten X's or more stand directly before the position, spaces and dashes aside: the shortest masked number has ten. Fewer are letters that somebody typed.</summary>
+			///<summary>True when ten X's or more stand before the position, spaces and dashes aside: the shortest masked number has ten. Fewer are letters that somebody typed.</summary>
 			private bool IsBehindMask(int position) {
-				if(position==0 || _arrayRead[position-1]!='X') {
-					return false;
-				}
 				int count=0;
 				for(int i=position-1;i>=0 && (_arrayRead[i]=='X' || _arrayRead[i]==' ' || _arrayRead[i]=='-');i--) {
 					count+=_arrayRead[i]=='X' ? 1 : 0;

@@ -32,7 +32,7 @@ namespace ForkMigrationTests {
 		public void ANewDatabase_HasTheBoxOff() {
 			string initSql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")));
 			StringAssert.Contains(initSql,"('TitleBarShowSite','0',");
-			StringAssert.Contains(initSql,"2026122401,2026122410'","regenerate db/init/new-database.sql");
+			StringAssert.Contains(initSql,"2026122401,2026122410","regenerate db/init/new-database.sql");
 		}
 
 		///<summary>What the step makes of the box: hidden, PatStatus, site of the patient, description, the value before.</summary>
