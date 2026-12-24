@@ -188,6 +188,15 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(B.InsHistSaveResult.Updated,B.InsHistCategories.InsertOrUpdateProcedure(new B.Patient { PatNum=5 },insHistCategory,new DateTime(2026,2,1),9,6,procedure,
 				new List<B.ClaimProc>()));
 			Assert.AreEqual(new DateTime(2026,2,1),procedure.ProcDate);
+			Assert.IsFalse(_kit.GetBody().ContainsKey("EtransNum"),"A date a person entered.");
+			//With the stored answer's own number the API reads the date there, and moves the procedure whichever coverage it is history of.
+			B.InsHistCategories.InsertOrUpdateProcedure(new B.Patient { PatNum=5 },insHistCategory,new DateTime(2026,3,1),9,6,procedure,new List<B.ClaimProc>(),etransNum271:77);
+			AssertJson("{'PatNum':5,'InsSubNum':6,'Items':[{'CodeGroupNum':7,'ProcNum':42,'ProcDate':'2026-03-01'}],'EtransNum':77}",_kit.GetBody());
+			foreach((string folder,string file) in new[] { ("OpenPmsDental/Forms","FormInsPlan.cs"),("OpenPmsDentalBusiness/Data Interface","InsVerifies.cs") }) {
+				string source=ApiAreaTests.ReadSource(folder,file);
+				int index=source.IndexOf("EB271.SetInsuranceHistoryDates(",StringComparison.Ordinal);
+				StringAssert.Contains(source.Substring(index,source.IndexOf(';',index)-index),".AckEtransNum",file+": the answer's number, not the request's.");
+			}
 			Assert.AreEqual("Exams: not saved.",Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => InsuranceHistoryApi.SaveOne(5,6,insHistCategory,0,new DateTime(2026,2,1))).Message);
 			_kit.Api.RefusalNext=ProceduresApiKit.Refused(403,"permission_denied","Not authorized for: Insurance Plan Edit");
 			Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => InsuranceHistoryApi.SaveOne(5,6,insHistCategory,0,new DateTime(2026,2,1)));

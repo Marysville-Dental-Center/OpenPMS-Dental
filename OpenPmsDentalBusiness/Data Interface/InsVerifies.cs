@@ -749,7 +749,8 @@ namespace OpenPmsDentalBusiness{
 									}
 									bool doSetInsuranceHistoryDates=PrefC.GetBool(PrefName.InsBatchVerifyChangeInsHist);
 									if(doSetInsuranceHistoryDates) {
-										EB271.SetInsuranceHistoryDates(listEb271s,listInsVerifyGridObjects[i].GetPatNum(),InsSubs.GetOne(listInsVerifyGridObjects[i].InsVerifyPat.InsSubNum));
+										EB271.SetInsuranceHistoryDates(listEb271s,listInsVerifyGridObjects[i].GetPatNum(),InsSubs.GetOne(listInsVerifyGridObjects[i].InsVerifyPat.InsSubNum),
+											etransNum271:etransRequest.AckEtransNum);
 									}
 								}
 							}

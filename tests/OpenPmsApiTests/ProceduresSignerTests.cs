@@ -186,6 +186,83 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The session
 
+		#region A quick charge of several, of different persons
+		private static ProcedureSave MakeCharge(string billingNote,ApiSigner? apiSigner) {
+			B.Procedure procedure=MakeProcedure(ProcedureSaves.PROCNUM_UNSAVED,x => { x.ProcStatus=B.ProcStat.C; x.BillingNote=billingNote; });
+			return new ProcedureSave(procedure,procedure.Copy()) { IsQuickAdd=true,Note="Seen.",Signature=MakeSignature(),Signer=apiSigner };
+		}
+
+		///<summary>Whoever signs, it is one request and so one line in the Audit Trail: every entry says whose it is, and the header has the persons the entries name, each once.</summary>
+		[TestMethod]
+		public void QuickCharge_OfDifferentPersons_IsOneRequest_ThatNamesEachEntrysOwn() {
+			string token8=ChangeUser(8);
+			ApiSigner apiSigner8=_apiSigners.Get()!;
+			string token9=ChangeUser(9);
+			ApiSigner apiSigner9=_apiSigners.Get()!;
+			string token8Again=ChangeUser(8);//in another window
+			ApiSigner apiSigner8Again=_apiSigners.Get()!;
+			_kit.TakeRequests();
+			_kit.ServeCreate(call => {
+				JsonArray jsonArray=call.Body["Entries"]!.AsArray();
+				int entry=jsonArray.Select((x,i) => (string?)x!["BillingNote"]=="C" ? i : -1).Max();
+				if(entry>=0) {
+					throw Refused(409,"future_date","Completed procedures cannot be set for future dates.",entry);
+				}
+			});
+			ProceduresEntered proceduresEntered=ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A",apiSigner8),MakeCharge("B",null),MakeCharge("C",apiSigner9),
+				MakeCharge("D",apiSigner8Again) },(x,procedure) => null);
+			CollectionAssert.AreEqual(new[] { "A","B","D" },proceduresEntered.Entered.Select(x => x.BillingNote).ToArray());
+			List<JsonObject> listBodies=_kit.GetBodies();
+			CollectionAssert.AreEqual(new[] { "8 7 9 8","8 7 8" },listBodies.Select(x => string.Join(" ",x["EditedEntries"]!.AsArray().Select(y => (long)y!["SignerUserNum"]!))).ToArray());
+			CollectionAssert.AreEqual(new[] { "Bearer "+token8Again+", Bearer "+token9,"Bearer "+token8Again },GetSignerHeaders(),"Nobody whom no entry names.");
+			Assert.AreNotEqual(token8,token8Again);
+			_kit.AssertRequests("POST /procedurelogs/Batch","POST /procedurelogs/Batch");
+			//Without another person nothing is said of it.
+			_kit.ServeCreate();
+			ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeCharge("A",null),MakeCharge("B",null) },(x,procedure) => null);
+			Assert.IsTrue(_kit.GetBody()["EditedEntries"]!.AsArray().All(x => !x!.AsObject().ContainsKey("SignerUserNum")));
+			Assert.AreEqual("",GetSignerHeaders().Single());
+		}
+
+		[TestMethod]
+		public void QuickCharge_OfMorePersonsThanOneRequestTakes_TheOthersGoAlone() {
+			_kit.ServeCreate();
+			List<ProcedureSave> listProcedureSaves=new List<ProcedureSave>();
+			for(int i=0;i<ApiSigner.MAX_SEVERAL+1;i++) {
+				_apiSigners.Change(1,20+i,isDomainAuthenticated:false);
+				listProcedureSaves.Add(MakeCharge("Of "+(20+i),_apiSigners.Get()));
+			}
+			_kit.TakeRequests();
+			Assert.AreEqual(ApiSigner.MAX_SEVERAL+1,ProcedureSaves.CreateQuickCharges(listProcedureSaves,(x,procedure) => null).Entered.Count);
+			CollectionAssert.AreEquivalent(new[] { 1,ApiSigner.MAX_SEVERAL },_kit.GetBodies().Select(x => x["Entries"]!.AsArray().Count).ToArray());
+			CollectionAssert.AreEquivalent(new[] { 1,ApiSigner.MAX_SEVERAL },GetSignerHeaders().Select(x => x.Split(',').Length).ToArray());
+			_kit.AssertRequests("POST /procedurelogs/Batch","POST /procedurelogs/Batch");
+		}
+
+		///<summary>The window of a quick charge closes before its procedure is stored: its people stay signed in until then, and a change after a domain sign-in is logged with
+		///the number the procedure gets.</summary>
+		[TestMethod]
+		public void HandedOver_TheySignAndAreLoggedAfterTheWindowClosed() {
+			_kit.Api.Serve(ApiOperations.LogSignerChange,call => null);
+			_apiSigners.Change(1,8,isDomainAuthenticated:true,ApiSignerPlace.ProcedureNote,5,ProcedureSaves.PROCNUM_UNSAVED,7);
+			ApiSigner apiSigner=_apiSigners.Get()!;
+			using(ApiSigners apiSigners=_apiSigners.HandOver()) {
+				_apiSigners.Dispose();
+				Assert.AreEqual(0,_kit.Server.CountSignOuts);
+				_kit.ServeCreate();
+				ProcedureSave procedureSave=MakeCharge("A",apiSigner);
+				ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { procedureSave,MakeCharge("B",null) },(x,procedure) => null);
+				apiSigners.LogWaiting(procedureSave.Procedure.ProcNum);
+				Assert.AreEqual(procedureSave.Procedure.ProcNum,(long)_kit.GetBody()["ProcNum"]!);
+			}
+			Assert.AreEqual(1,_kit.Server.CountSignOuts);
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormProcEdit.Routed.cs");
+			StringAssert.Contains(source,"if(ActionCollect!=null && IsUnsaved && !isSignedAfter) {");
+			StringAssert.Contains(source,"procedureSave.Signers=apiSigners;");
+			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Main Modules","ControlAccount.QuickCharge.cs"),"listProcedureSaves.ForEach(x => x.Signers?.Dispose());");
+		}
+		#endregion A quick charge of several, of different persons
+
 		#region What they sign
 		[TestMethod]
 		public void Save_WithAnotherSigner_SaysWhoInTheHeaderAlone() {

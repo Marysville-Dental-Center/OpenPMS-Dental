@@ -43,6 +43,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public bool? NoBillIns { get; set; }
 		///<summary>Whose note and signature it is, null for the signed-in user (Change User).</summary>
 		public ApiSigner? Signer { get; set; }
+		///<summary>With a procedure that is stored after its window closed (a quick charge of several): the window's people, whom whoever stores it signs out.</summary>
+		public ApiSigners? Signers { get; set; }
 		///<summary>Who enters a new procedure (ProcedureSources), null for the chart.</summary>
 		public string? Source { get; set; }
 		///<summary>With ProcedureSources.SalesTax: the completed procedures taxed.</summary>
@@ -190,11 +192,19 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		///<summary>The codes of one quick charge of the account, each checked by its own Edit Procedure window: one request, so that the Audit Trail has one line that names them
-		///all. A question the user does not answer leaves its procedure out, and so does a refusal, which names the entry it is about: the others go again in one request. All
+		///all, also when the user was changed in some of the windows. A question the user does not answer leaves its procedure out, and so does a refusal, which names the entry it is about: the others go again in one request. All
 		///are checked before the first is stored, so a refusal has stored nothing. One that names no entry is of them all. Throws when the API cannot be reached for several.</summary>
 		public static ProceduresEntered CreateQuickCharges(List<ProcedureSave> listProcedureSaves,Func<ApiQuestion,Procedure,string?> funcAsk) {
 			ProceduresEntered proceduresEntered=new ProceduresEntered();
-			List<ProcedureSave> listLeft=listProcedureSaves.ToList();
+			//One request takes so many people: those of any more go by themselves.
+			List<long> listUserNumsTogether=GetSigners(listProcedureSaves).Take(ApiSigner.MAX_SEVERAL).Select(x => x.UserNum).ToList();
+			List<ProcedureSave> listLeft=listProcedureSaves.FindAll(x => x.Signer==null || listUserNumsTogether.Contains(x.Signer.UserNum));
+			foreach(ProcedureSave procedureSave in listProcedureSaves.Except(listLeft).ToList()) {
+				ProceduresEntered proceduresEnteredAlone=CreateQuickCharges(new List<ProcedureSave> { procedureSave },funcAsk);
+				proceduresEntered.Entered.AddRange(proceduresEnteredAlone.Entered);
+				proceduresEntered.Declined.AddRange(proceduresEnteredAlone.Declined);
+				proceduresEntered.Refused.AddRange(proceduresEnteredAlone.Refused);
+			}
 			while(listLeft.Count>0) {
 				List<Procedure> listProcedures=listLeft.ConvertAll(x => x.Procedure);
 				int entryDeclined=-1;
@@ -241,12 +251,24 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			JsonObject body=new JsonObject { ["PatNum"]=listProcedures[0].PatNum,["Source"]=ProcedureSources.QuickCharge,
 				["Entries"]=new JsonArray(listProcedureSaves.Select(x => (JsonNode?)MakeEntry(x)).ToArray()),
 				["EditedEntries"]=new JsonArray(listProcedureSaves.Select(x => (JsonNode?)MakeEdited(x)).ToArray()) };
-			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(saved,ApiOperations.CreateProcedures,body,funcAsk,isCreating:true);
+			List<ApiSigner> listSigners=GetSigners(listProcedureSaves);
+			if(listSigners.Count>0) {//then every entry says whose it is, the signed-in user's too; the header has nobody whom none names
+				long userNum=ProcedureCalls.GetSession().UserNum;
+				for(int i=0;i<listProcedureSaves.Count;i++) {
+					body["EditedEntries"]![i]![nameof(ProcedureEntryEdited.SignerUserNum)]=listProcedureSaves[i].Signer?.UserNum??userNum;
+				}
+			}
+			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(saved,ApiOperations.CreateProcedures,body,funcAsk,isCreating:true,listSigners:listSigners);
 			List<JsonObject> listItems=GetItems(apiResponse.Value!,ApiOperations.CreateProcedures.OperationId,listProcedureSaves.Count);
 			for(int i=0;i<listProcedures.Count;i++) {
 				TakeStored(listProcedures[i],listItems[i],ApiOperations.CreateProcedures.OperationId);
 			}
 			AfterStatusesChanged(listProcedures.Select(x => (x,ProcStat.D)).ToList());
+		}
+
+		///<summary>The people other than the signed-in user who sign these, each once: one who was changed to in several windows has a session of each.</summary>
+		private static List<ApiSigner> GetSigners(List<ProcedureSave> listProcedureSaves) {
+			return listProcedureSaves.Where(x => x.Signer!=null).Select(x => x.Signer!).GroupBy(x => x.UserNum).Select(x => x.Last()).ToList();
 		}
 
 		///<summary>The API said no, to what was sent: it is there, and another request can be taken.</summary>

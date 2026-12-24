@@ -849,7 +849,7 @@ sent with no strokes: the signature goes and the text stays.
 
 **Change User.** Once the program has checked the other person's password (its own, or the domain's), it opens an API session for them on this computer's client, for this window only. Their access token goes in `Openpms-Signer` (`Openpms-Signer2` for a
 group note's second box) of the calls that take one (`ApiOperation.Signers`, from `x-signer`; the transport refuses any other), and nowhere else: not in the kept saves, a log or a message. The signed-in user's permissions decide, the note and signature
-are the other person's. After a domain sign-in `logSignerChange` writes the program's log line, for a new procedure or group note once it is stored. The session is signed out when the window closes and when it is disposed, which an exception does too;
+are the other person's. Quick charges of several persons go in one request (specification `55490c0`): the header has each, at most 10, and each entry names its own (`SignerUserNum`). After a domain sign-in `logSignerChange` writes the program's log line, for a new procedure or group note once it is stored. The session is signed out when the window closes, or once a quick charge is stored whose window closed before, and when it is disposed, which an exception does too;
 a CPOE mark still being sent at the close takes the session with it and signs it out after. When it ended by itself meanwhile, the save says so and Change User is clicked again.
 
 **Mixed saves, written by the program after the API's answer:** the Canadian lingual surfaces (`proclingualclassv`; `IsLingualClassV` waits for the table's schema step, in a release), the unearned money of a manual

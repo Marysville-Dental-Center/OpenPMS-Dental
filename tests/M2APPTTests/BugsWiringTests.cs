@@ -95,7 +95,7 @@ namespace M2APPTTests {
 			method=RepoFiles.StripLineComments(RepoFiles.GetMethod(RepoFiles.Read("OpenPmsDentalBusiness","Data Interface","Automations.cs"),"Trigger<T>"));
 			AssertInOrder(method,"AppointmentPriorityPlace.Automation,listAutomations[i].AutomationNum);","AppointmentSaves.SetType(appointmentNew,listAutomations[i].AppointmentTypeNum,listAutomations[i].AutomationNum);");
 			method=Method("Forms","FormProcEdit.Routed.cs","SaveRouted");
-			AssertInOrder(method,"LabFees=isLabFeesChanged","ActionCollect(procedureSave,AfterStored);","ProcedureSaves.Create(","SignAfterSave(isSameSave:isTextChanged,isLocked:isLockedAfter)");
+			AssertInOrder(method,"LabFees=isLabFeesChanged","_apiSigners.HandOver();","ActionCollect(procedureSave,","LogWaiting(procedure.ProcNum);","AfterStored();","ProcedureSaves.Create(","SignAfterSave(isSameSave:isTextChanged,isLocked:isLockedAfter)");
 			method=Method("Forms","FormProcTools.cs","butRun_Click");
 			AssertInOrder(method,"_isRunEntered=false;","ImportProcCodes(","_isRunEntered=ProceduresArea.IsOn();","ProcedureCodes.TcodesClear(_isRunEntered)","if(!_isRunEntered) {","New Customer Procedure codes tool was run.");
 			AssertInOrder(Method("Main Modules","ControlAccount.cs","menuItemQuickProcs_Click"),"QuickCharge_Routed(stringArrayProcCodes);","List<string> listProcCodesAdded","AddProcAndValidate(","SecurityLogs.MakeLogEntry(");

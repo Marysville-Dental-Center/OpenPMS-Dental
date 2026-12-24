@@ -2017,7 +2017,7 @@ namespace OpenPmsDental {
 					formEtrans270Edit.IsInitialResponse=true;
 					formEtrans270Edit.ListBenefits=_listBenefits;
 					if(formEtrans270Edit.ShowDialog()==DialogResult.OK) {
-						EB271.SetInsuranceHistoryDates(formEtrans270Edit.ListEB271sImported,_patPlan.PatNum,_insSub);
+						EB271.SetInsuranceHistoryDates(formEtrans270Edit.ListEB271sImported,_patPlan.PatNum,_insSub,etransNum271:etrans.AckEtransNum);
 						#region Plan Notes
 						string patName=Patients.GetNameLF(_patPlan.PatNum);
 						DateTime dateTimePlanEnd=DateTime.MinValue;

@@ -26,11 +26,16 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		///<summary>One date of a row: a new one, or with procNum the new date of that existing-other procedure. A failure throws ClaimsAreaFailedException, as it does without the
-		///API, which the reader of an eligibility answer reports with the line.</summary>
-		public static InsHistSaveResult SaveOne(long patNum,long insSubNum,InsHistCategory insHistCategory,long procNum,DateTime date) {
+		///API, which the reader of an eligibility answer reports with the line. etransNum271: the stored answer the date comes from, 0 for none: the API reads it there, and then
+		///moves the procedure whichever coverage it is history of, as the program does.</summary>
+		public static InsHistSaveResult SaveOne(long patNum,long insSubNum,InsHistCategory insHistCategory,long procNum,DateTime date,long etransNum271=0) {
 			JsonObject jsonObject;
 			try {
-				jsonObject=Send(new object(),MakeBody(patNum,insSubNum,new[] { MakeItem(insHistCategory,procNum,date) }));
+				JsonObject body=MakeBody(patNum,insSubNum,new[] { MakeItem(insHistCategory,procNum,date) });
+				if(etransNum271>0) {
+					body[nameof(SaveProcedureInsuranceHistoryRequest.EtransNum)]=etransNum271;
+				}
+				jsonObject=Send(new object(),body);
 			}
 			catch(ApiException ex) {
 				throw new ClaimsAreaFailedException(ProcedureCalls.GetPlainText(ex),ex);

@@ -358,9 +358,10 @@ namespace OpenPmsDentalBusiness {
 		///A new procedure needs a valid HistProcCode; without one nothing is saved and InvalidCode is returned. doSynchRecalls false leaves the recall to
 		///the caller, which synchs it once after several dates (InsHistDates.ApplyActions).
 		///CLAIMS-MOVE-12 (F7): with the claims area served, a failure of the OpenPMS API's part throws ClaimsAreaFailedException in its words: for a
-		///new procedure after deleting it again; for a moved one after the recall (its date is saved, its claimprocs keep theirs).</summary>
+		///new procedure after deleting it again; for a moved one after the recall (its date is saved, its claimprocs keep theirs).
+		///etransNum271: the stored eligibility answer the date comes from, 0 for none.</summary>
 		public static InsHistSaveResult InsertOrUpdateProcedure(Patient patient,InsHistCategory insHistCategory,DateTime date,long planNum,long insSubNum,
-			Procedure procedure,List<ClaimProc> listClaimProcsForProc,bool doSynchRecalls=true)
+			Procedure procedure,List<ClaimProc> listClaimProcsForProc,bool doSynchRecalls=true,long etransNum271=0)
 		{
 			Meth.NoCheckMiddleTierRole();
 			listClaimProcsForProc=listClaimProcsForProc??new List<ClaimProc>();
@@ -369,7 +370,7 @@ namespace OpenPmsDentalBusiness {
 					return InsHistSaveResult.InvalidCode;
 				}
 				if(Api.Procs.ProceduresArea.IsRouted()) {//MA-ROUTE-PROC: with its InsHist row and the recalls
-					return Api.Procs.InsuranceHistoryApi.SaveOne(patient.PatNum,insSubNum,insHistCategory,0,date);
+					return Api.Procs.InsuranceHistoryApi.SaveOne(patient.PatNum,insSubNum,insHistCategory,0,date,etransNum271);
 				}
 				Procedure procedureNew=CreateProcedure(patient,date,insHistCategory);
 				Procedures.Insert(procedureNew);
@@ -386,7 +387,7 @@ namespace OpenPmsDentalBusiness {
 				return InsHistSaveResult.Unchanged;
 			}
 			if(Api.Procs.ProceduresArea.IsRouted()) {
-				InsHistSaveResult insHistSaveResult=Api.Procs.InsuranceHistoryApi.SaveOne(patient.PatNum,insSubNum,insHistCategory,procedure.ProcNum,date);
+				InsHistSaveResult insHistSaveResult=Api.Procs.InsuranceHistoryApi.SaveOne(patient.PatNum,insSubNum,insHistCategory,procedure.ProcNum,date,etransNum271);
 				procedure.ProcDate=date;
 				return insHistSaveResult;
 			}

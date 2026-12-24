@@ -19,6 +19,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 	///<summary>A person who signs instead of the signed-in user. Their token leaves this class only on a call, by Put.</summary>
 	public sealed class ApiSigner {
+		///<summary>How many people Openpms-Signer takes, for an operation that takes several.</summary>
+		public const int MAX_SEVERAL=10;
 		public const string CodeSignerSession="signer_session";
 		private readonly ApiSession _apiSession;
 		public long UserNum => _apiSession.UserNum;
@@ -150,7 +152,8 @@ namespace OpenPmsDentalBusiness.Api {
 			return (Rows.ApiRows.FuncGetSessionOverride??ApiConnection.GetSession)();
 		}
 
-		///<summary>These people, to be signed out by whoever takes them: a call that is still running when the window closes.</summary>
+		///<summary>These people, to be signed out by whoever takes them: a call that is still running when the window closes, or that is made after it. What is not logged yet goes
+		///along.</summary>
 		public ApiSigners HandOver() {
 			ApiSigners apiSigners=new ApiSigners();
 			lock(_lock) {
@@ -160,6 +163,8 @@ namespace OpenPmsDentalBusiness.Api {
 				_dictSigners.Clear();
 				apiSigners._listEveryone.AddRange(_listEveryone);
 				_listEveryone.Clear();
+				apiSigners._listNotLogged.AddRange(_listNotLogged);
+				_listNotLogged.Clear();
 				apiSigners._listSessions=_listSessions;
 				_listSessions=new List<ApiSession>();
 			}

@@ -15,6 +15,16 @@ namespace OpenPmsDental {
 		private void QuickCharge_Routed(string[] arrayProcCodes) {
 			Provider provider=Providers.GetProv(_patient.PriProv);
 			List<ProcedureSave> listProcedureSaves=new List<ProcedureSave>();
+			try {
+				EnterQuickCharge(arrayProcCodes,provider,listProcedureSaves);
+			}
+			finally {
+				listProcedureSaves.ForEach(x => x.Signers?.Dispose());//who signed in with Change User in one of the windows
+			}
+		}
+
+		///<summary>listProcedureSaves: empty, gets what the windows leave to be stored together.</summary>
+		private void EnterQuickCharge(string[] arrayProcCodes,Provider provider,List<ProcedureSave> listProcedureSaves) {
 			Dictionary<Procedure,Action> dictActionsAfter=new Dictionary<Procedure,Action>();
 			bool isAdded=false;
 			foreach(string procCode in arrayProcCodes) {

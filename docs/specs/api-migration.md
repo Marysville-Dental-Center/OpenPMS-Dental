@@ -129,7 +129,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
   | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 15 | 9 | 5 | 1 | 0 |
-  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 21 | 7 | 7 | 7 | 0 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 22 | 7 | 7 | 7 | 1 |
   | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 14 | 10 | 4 | 0 | 0 |
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 19 | 10 | 4 | 5 | 0 |

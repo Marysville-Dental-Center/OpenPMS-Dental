@@ -946,8 +946,9 @@ namespace OpenPmsDentalBusiness
 		///<param name="patNum">The patNum for the given EB segments.</param>
 		///<param name="insSub">The patients InsSub associated to the plan of the retrieved 271 EB segments.</param>
 		///<param name="listSkipped">Optional. Gets one line per skipped history line.</param>
+		///<param name="etransNum271">The stored answer's own number (the request's AckEtransNum), which the OpenPMS API reads the dates from; 0 when it is not known.</param>
 		///<returns>Count of inserted/updated insurance histories from given list of EB segments.</returns>
-		public static int SetInsuranceHistoryDates(List<EB271> listEb271s,long patNum,InsSub insSub,List<string> listSkipped=null) {
+		public static int SetInsuranceHistoryDates(List<EB271> listEb271s,long patNum,InsSub insSub,List<string> listSkipped=null,long etransNum271=0) {
 			if(listEb271s==null || listEb271s.Count==0){//Avoid queries.
 				return 0;
 			}
@@ -978,7 +979,7 @@ namespace OpenPmsDentalBusiness
 				InsHistSaveResult insHistSaveResult;
 				try {
 					insHistSaveResult=InsHistCategories.InsertOrUpdateProcedure(patient,insHistCategory,dateInsHist,insSub.PlanNum,
-						insSub.InsSubNum,procedure,listClaimProcsForProc);
+						insSub.InsSubNum,procedure,listClaimProcsForProc,etransNum271:etransNum271);
 				}
 				catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F7): the OpenPMS API could not save the history row; skipped with its words.
 					LogSkippedInsHist(listSkipped,patNum,listEb271s[i],dateInsHist,ex.Message);

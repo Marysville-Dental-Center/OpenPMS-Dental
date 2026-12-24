@@ -207,8 +207,13 @@ namespace OpenPmsDental {
 					AutomationL.Trigger(EnumAutomationTrigger.DoNotBillInsuranceCheck,null,procedure.PatNum,triggerObj:procedure);
 				}
 			}
-			if(ActionCollect!=null && IsUnsaved && !isSignedAfter && _apiSigners.Get()==null) {
-				ActionCollect(procedureSave,AfterStored);
+			if(ActionCollect!=null && IsUnsaved && !isSignedAfter) {
+				ApiSigners apiSigners=_apiSigners.HandOver();//this window closes before the procedure is stored
+				procedureSave.Signers=apiSigners;
+				ActionCollect(procedureSave,() => {
+					apiSigners.LogWaiting(procedure.ProcNum);
+					AfterStored();
+				});
 				DialogResult=DialogResult.OK;
 				return;
 			}
