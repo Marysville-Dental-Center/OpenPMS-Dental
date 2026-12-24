@@ -13,8 +13,10 @@ Routed, a save makes no direct write of these tables, signals nothing, works out
 - **An approved card is never lost.** Before a card company is asked the transaction is started (`startCardTransaction`: every check and question) and marked as sent (`sendCardTransaction`); what it answered follows
   (`recordCardTransactionResult`), and the API then writes the payment. When that answer does not reach the API, or is refused, the window says "The card was charged. The payment is not recorded yet. Do not run
   the card again.", keeps it, and tries again with Save and with the next card. This computer keeps it too (`CardResults` in the program's local folder), and sends it with the next card, the next payment window or the next result, also after a restart: a file for each, protected by
-  Windows for the Windows user, with the transaction's numbers, the amount, the payment's note and the receipt; no patient, no whole card number, no token. When Windows can't protect it, the file has the numbers and the
-  amount alone. A card that was to be saved can't be kept: staff are told once, with the patient's name, to add it again. Nothing is written beside the API.
+  Windows for the Windows user, with the transaction's numbers, the amount, the payment's note, the receipt and the notes of a refund's adjustments; no patient, no whole card number, no token. When Windows can't protect it, the file has the numbers and the
+  amount alone. A card that was to be saved can't be kept: staff are told once, with the patient's name, to add it again.
+  A result goes only to the database it was made with. One that the API refuses for good (400, 404, 422) is not sent by itself any more, and staff are told at once, with the patient, the amount, the company's number and the
+  time, to enter it by hand. Nothing is written beside the API.
 - **A save sent again is the same save.** Each keeps its Idempotency-Key until its answer came; an insert changed since is refused rather than made twice. A card's result is known by the transaction's reference.
 - **Nobody knows** (no answer, or a window closed on a payment form) is recorded as that, with the API's alert; it is never a decline.
 - Permissions, dates, locks, Transworld and the amounts are asked by the windows as before, before anything is sent, and the answers go with the save. The one question that moved is the same amount twice in a day: the API

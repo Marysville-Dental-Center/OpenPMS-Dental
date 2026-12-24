@@ -1,7 +1,8 @@
 // MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.2, "What a stop leaves", 4): the answers of a card company that the OpenPMS API does not have yet, kept on this computer until it has them, also when
-// the program or the computer stops in between. Each is a small file, protected by Windows for the Windows user: the transaction's numbers, its amount, the payment's note and the receipt, both
-// without card data (CardNote.WithoutCardData). Never a token, a whole card number or a patient: the API knows the patient from the start of the transaction. The card that was to be saved can't be
-// kept, only that there was one. When Windows can't protect the file, it holds the numbers and the amount alone, as those of the first builds do.
+// the program or the computer stops in between. Each is a small file, protected by Windows for the Windows user: the transaction's numbers, its amount, the payment's note, the receipt and the notes of
+// a refund's adjustments, without card data (CardNote.WithoutCardData). Never a token or a whole card number. The card that was to be saved can't be kept, only that there was one. When Windows can't
+// protect the file, it holds the numbers and the amount alone, as those of the first builds do. A result is only sent for the practice's database it was made with; one that the API refuses for good is
+// no longer sent, and staff are told.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -12,7 +13,9 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CodeBase;
+using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
 	///<summary>A kept result that the API has now, and what is missing with it: staff are told.</summary>
@@ -27,6 +30,19 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 	}
 
+	///<summary>An approval that the API refused for good: staff are told once, with what they need to enter it by hand.</summary>
+	public sealed class KeptResultRefused {
+		public string Kind { get; internal set; }="";
+		public string Source { get; internal set; }="";
+		public decimal? Amount { get; internal set; }
+		///<summary>The card company's number, else ours.</summary>
+		public string Number { get; internal set; }="";
+		public DateTime DateTimeAnswered { get; internal set; }
+		///<summary>0 when it is not known.</summary>
+		public long PatNum { get; internal set; }
+		public string Reason { get; internal set; }="";
+	}
+
 	public static class CardResultsKept {
 		private sealed class KeptResult {
 			public long CardTransactionNum { get; set; }
@@ -37,58 +53,84 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			public decimal MerchantFee { get; set; }
 			public long XWebResponseNum { get; set; }
 			public string PaymentStatus { get; set; }="";
-			///<summary>Null in a file that is not protected.</summary>
-			public string? PayNote { get; set; }
-			public string? Receipt { get; set; }
+			///<summary>The database it is for. "" in a file of the first builds.</summary>
+			public string Practice { get; set; }="";
+			public string Kind { get; set; }="";
+			public string Source { get; set; }="";
+			public DateTime DateTimeAnswered { get; set; }
 			///<summary>A card was to be saved with it. Its token is never kept, so the card has to be added again.</summary>
 			public bool IsCardToSave { get; set; }
+			///<summary>The API refused it for good: it is not sent by itself any more.</summary>
+			public bool IsRefused { get; set; }
+			//Null in a file that is not protected.
+			public string? PayNote { get; set; }
+			public string? Receipt { get; set; }
+			public List<string>? AdjustmentNotes { get; set; }
+			public long? PatNum { get; set; }
+			[JsonIgnore]
+			public string Path { get; set; }="";
 		}
 
 		private const string EXTENSION=".json";
 		private const long BYTES_MAX=1024*1024;
 		private static readonly byte[] _arrayEntropy=Encoding.ASCII.GetBytes("Open PMS - Dental card results kept, v1");
+		private static readonly JsonSerializerOptions _jsonSerializerOptions=new JsonSerializerOptions { DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull };
 		///<summary>Tests only: the folder in place of the user's own.</summary>
 		public static string? FolderOverride { get; set; }
 		///<summary>Tests only: in place of Windows' protection.</summary>
 		public static Func<byte[],byte[]>? FuncProtectOverride { get; set; }
+		///<summary>Tests only: the database in place of the one the program works with.</summary>
+		public static string? PracticeOverride { get; set; }
 		private static readonly object _lock=new object();
 
 		private static string GetFolder() {
 			return FolderOverride??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),ProgramNames.LocalAppDataFolderName,"CardResults");
 		}
 
+		private static string GetPractice() {
+			return PracticeOverride??DataConnection.GetServerName()+"/"+DataConnection.GetDatabaseName();
+		}
+
+		///<summary>Two databases may have the same number: the name says whose it is.</summary>
 		private static string GetPath(long cardTransactionNum) {
-			return Path.Combine(GetFolder(),cardTransactionNum.ToString(CultureInfo.InvariantCulture)+EXTENSION);
+			string practice=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(GetPractice().ToLowerInvariant()))).Substring(0,12);
+			return Path.Combine(GetFolder(),cardTransactionNum.ToString(CultureInfo.InvariantCulture)+"-"+practice+EXTENSION);
 		}
 
 		///<summary>Never throws: a disk that refuses the file does not stop the result from being sent.</summary>
 		public static void Keep(CardRun cardRun,CardOutcome cardOutcome) {
-			KeptResult keptResult=new KeptResult { CardTransactionNum=cardRun.CardTransactionNum,Reference=cardRun.Reference,Result=cardOutcome.Result,TransactionID=cardOutcome.TransactionID,
+			Write(new KeptResult { CardTransactionNum=cardRun.CardTransactionNum,Reference=cardRun.Reference,Result=cardOutcome.Result,TransactionID=cardOutcome.TransactionID,
 				Amount=cardOutcome.Amount,MerchantFee=cardOutcome.MerchantFee,XWebResponseNum=cardOutcome.XWebResponseNum,PaymentStatus=cardOutcome.PaymentStatus.ToString(),
-				PayNote=cardOutcome.PayNote,Receipt=cardOutcome.Receipt,IsCardToSave=cardOutcome.CardToSave!=null };
+				Practice=GetPractice(),Kind=cardRun.Start.Kind,Source=cardRun.Start.Source.ToString(),DateTimeAnswered=DateTime.Now,PatNum=cardRun.Start.PatNum,
+				PayNote=cardOutcome.PayNote,Receipt=cardOutcome.Receipt,IsCardToSave=cardOutcome.CardToSave!=null,AdjustmentNotes=cardOutcome.AdjustmentNotes,
+				Path=GetPath(cardRun.CardTransactionNum) });
+		}
+
+		private static void Write(KeptResult keptResult) {
 			lock(_lock) {
 				try {
 					Directory.CreateDirectory(GetFolder());
-					string path=GetPath(cardRun.CardTransactionNum);
-					File.WriteAllBytes(path+".new",ToBytes(keptResult));
-					File.Move(path+".new",path,overwrite:true);
+					File.WriteAllBytes(keptResult.Path+".new",ToBytes(keptResult));
+					File.Move(keptResult.Path+".new",keptResult.Path,overwrite:true);
 				}
 				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
-					ApiLog.Write("MA-ROUTE-LEDGER: the result of card transaction "+cardRun.CardTransactionNum+" could not be kept on this computer ("+ex.GetType().Name+").");
+					ApiLog.Write("MA-ROUTE-LEDGER: the result of card transaction "+keptResult.CardTransactionNum+" could not be kept on this computer ("+ex.GetType().Name+").");
 				}
 			}
 		}
 
 		private static byte[] ToBytes(KeptResult keptResult) {
 			try {
-				byte[] arrayBytes=JsonSerializer.SerializeToUtf8Bytes(keptResult);
+				byte[] arrayBytes=JsonSerializer.SerializeToUtf8Bytes(keptResult,_jsonSerializerOptions);
 				return FuncProtectOverride!=null ? FuncProtectOverride(arrayBytes) : ProtectedData.Protect(arrayBytes,_arrayEntropy,DataProtectionScope.CurrentUser);
 			}
 			catch(CryptographicException ex) {
 				ApiLog.Write("MA-ROUTE-LEDGER: the result of card transaction "+keptResult.CardTransactionNum+" is kept without its note and receipt: Windows could not protect them ("+ex.GetType().Name+").");
 				keptResult.PayNote=null;
 				keptResult.Receipt=null;
-				return JsonSerializer.SerializeToUtf8Bytes(keptResult);
+				keptResult.AdjustmentNotes=null;
+				keptResult.PatNum=null;
+				return JsonSerializer.SerializeToUtf8Bytes(keptResult,_jsonSerializerOptions);
 			}
 		}
 
@@ -100,23 +142,32 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		public static void Forget(long cardTransactionNum) {
+			foreach(KeptResult keptResult in Read().Where(x => x.CardTransactionNum==cardTransactionNum)) {
+				Delete(keptResult);
+			}
+		}
+
+		private static void Delete(KeptResult keptResult) {
 			lock(_lock) {
 				try {
-					File.Delete(GetPath(cardTransactionNum));
+					File.Delete(keptResult.Path);
 				}
 				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
-					ApiLog.Write("MA-ROUTE-LEDGER: the kept result of card transaction "+cardTransactionNum+" could not be removed ("+ex.GetType().Name+"); it is sent again, which changes nothing.");
+					ApiLog.Write("MA-ROUTE-LEDGER: the kept result of card transaction "+keptResult.CardTransactionNum+" could not be removed ("+ex.GetType().Name+"); it is sent again, which changes "
+						+"nothing.");
 				}
 			}
 		}
 
-		///<summary>How many results of this computer the API does not have yet.</summary>
+		///<summary>How many results of this computer the API does not have, for the database the program works with; those it refused too.</summary>
 		public static int GetCount() {
 			return Read().Count;
 		}
 
+		///<summary>Those of the database the program works with; a file of the first builds doesn't say and counts as its.</summary>
 		private static List<KeptResult> Read() {
 			List<KeptResult> listKeptResults=new List<KeptResult>();
+			string practice=GetPractice();
 			lock(_lock) {
 				if(!Directory.Exists(GetFolder())) {
 					return listKeptResults;
@@ -124,7 +175,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				foreach(string path in Directory.GetFiles(GetFolder(),"*"+EXTENSION)) {
 					try {
 						KeptResult? keptResult=new FileInfo(path).Length>BYTES_MAX ? null : FromBytes(File.ReadAllBytes(path));
-						if(keptResult!=null && keptResult.CardTransactionNum>0) {
+						if(keptResult!=null && keptResult.CardTransactionNum>0 && (keptResult.Practice=="" || string.Equals(keptResult.Practice,practice,StringComparison.OrdinalIgnoreCase))) {
+							keptResult.Path=path;
 							listKeptResults.Add(keptResult);
 						}
 					}
@@ -136,32 +188,66 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return listKeptResults.OrderBy(x => x.CardTransactionNum).ToList();
 		}
 
-		///<summary>Sends every kept result, before a card is run and when a payment window opens, with the values of the first try. listToTell gets those whose card could not be saved. Returns how many
-		///the API still does not have. Never throws.</summary>
-		public static int SendAll(List<KeptResultSent>? listToTell=null) {
-			return Send(Read(),listToTell);
+		///<summary>Refused for good: the API doesn't know the transaction, or takes no such request. Everything else may be taken later, or from another user.</summary>
+		public static bool IsRefusedForGood(ApiException apiException) {
+			return apiException.Status==400 || apiException.Status==404 || apiException.Status==422;
+		}
+
+		///<summary>Marks the kept result as refused for good, so that it is not sent by itself any more. Returns what staff have to know; null for a result that moved no money, which is thrown away, and
+		///when nothing is kept.</summary>
+		internal static KeptResultRefused? MarkRefused(long cardTransactionNum,string reason) {
+			KeptResult? keptResult=Read().Find(x => x.CardTransactionNum==cardTransactionNum);
+			return keptResult==null ? null : MarkRefused(keptResult,reason);
+		}
+
+		private static KeptResultRefused? MarkRefused(KeptResult keptResult,string reason) {
+			if(keptResult.Result!=CardOutcome.Approved) {
+				Delete(keptResult);
+				return null;
+			}
+			KeptResultRefused keptResultRefused=new KeptResultRefused { Kind=keptResult.Kind,Source=keptResult.Source,Amount=keptResult.Amount,
+				Number=keptResult.TransactionID=="" ? keptResult.Reference : keptResult.TransactionID,DateTimeAnswered=keptResult.DateTimeAnswered,PatNum=keptResult.PatNum??0,Reason=reason };
+			keptResult.IsRefused=true;
+			Write(keptResult);
+			return keptResultRefused;
+		}
+
+		///<summary>Sends every kept result but the refused ones, before a card is run and when a payment window opens, with the values of the first try. listToTell gets those whose card could not be
+		///saved, listRefused those the API refused for good now. Returns how many the API still does not have. Never throws.</summary>
+		public static int SendAll(List<KeptResultSent>? listToTell=null,List<KeptResultRefused>? listRefused=null) {
+			return Send(Read(),listToTell,listRefused);
 		}
 
 		///<summary>The kept result of one transaction.</summary>
 		internal static void SendOne(long cardTransactionNum) {
-			Send(Read().FindAll(x => x.CardTransactionNum==cardTransactionNum),null);
+			Send(Read().FindAll(x => x.CardTransactionNum==cardTransactionNum),null,null);
 		}
 
-		private static int Send(List<KeptResult> listKeptResults,List<KeptResultSent>? listToTell) {
+		private static int Send(List<KeptResult> listKeptResults,List<KeptResultSent>? listToTell,List<KeptResultRefused>? listRefused) {
 			int countLeft=0;
 			foreach(KeptResult keptResult in listKeptResults) {
+				if(keptResult.IsRefused) {
+					countLeft++;
+					continue;
+				}
 				CardOutcome cardOutcome=new CardOutcome(keptResult.Result) { TransactionID=keptResult.TransactionID,Amount=keptResult.Amount,MerchantFee=keptResult.MerchantFee,
 					XWebResponseNum=keptResult.XWebResponseNum,PaymentStatus=Enum.TryParse(keptResult.PaymentStatus,out PaymentStatus paymentStatus) ? paymentStatus : PaymentStatus.None,
-					PayNote=keptResult.PayNote??"",Receipt=keptResult.Receipt??"" };
-				if(CardTransactionCalls.TrySendKept(keptResult.CardTransactionNum,keptResult.Reference,cardOutcome,out CardTransaction? recorded)) {
-					Forget(keptResult.CardTransactionNum);
+					PayNote=keptResult.PayNote??"",Receipt=keptResult.Receipt??"",AdjustmentNotes=keptResult.AdjustmentNotes??new List<string>() };
+				if(CardTransactionCalls.TrySendKept(keptResult.CardTransactionNum,keptResult.Reference,cardOutcome,out CardTransaction? recorded,out ApiException? exception)) {
+					Delete(keptResult);
 					if(keptResult.IsCardToSave && keptResult.Result==CardOutcome.Approved && recorded!=null && recorded.IsCardSaved!=true) {
 						listToTell?.Add(new KeptResultSent(recorded,keptResult.PayNote!=null));
 					}
+					continue;
 				}
-				else {
-					countLeft++;
+				if(exception!=null && IsRefusedForGood(exception)) {
+					KeptResultRefused? keptResultRefused=MarkRefused(keptResult,LedgerCalls.GetUserText(exception));
+					if(keptResultRefused==null) {
+						continue;//no money moved: thrown away
+					}
+					listRefused?.Add(keptResultRefused);
 				}
+				countLeft++;
 			}
 			return countLeft;
 		}

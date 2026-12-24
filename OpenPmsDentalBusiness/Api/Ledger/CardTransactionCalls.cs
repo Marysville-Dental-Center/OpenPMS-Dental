@@ -74,6 +74,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>The payment's note with what staff typed.</summary>
 		public string PayNote { get; set; }="";
 		public string Receipt { get; set; }="";
+		///<summary>The notes of the adjustments a refund was started with, in their order: the API does not keep them from the start.</summary>
+		public List<string> AdjustmentNotes { get; set; }=new List<string>();
 		///<summary>The xwebresponse row of X-Web or of Global Payments V1's page, 0 for none.</summary>
 		public long XWebResponseNum { get; set; }
 		public PaymentStatus PaymentStatus { get; set; }
@@ -97,6 +99,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public CardOutcome? Outcome { get; internal set; }
 		///<summary>As the API has it since the answer was recorded; null while it was not.</summary>
 		public CardTransaction? Recorded { get; internal set; }
+		///<summary>The API refused the approval for good, with the last try; else null.</summary>
+		public KeptResultRefused? Refused { get; internal set; }
 
 		public CardRun(CardStart cardStart,long cardTransactionNum,string reference,string originalTransactionID) {
 			Start=cardStart;
@@ -168,6 +172,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			cardOutcome.TransactionID=GetOwnNumber(cardRun,cardOutcome.TransactionID);
 			cardOutcome.PayNote=CardNote.WithoutCardData(cardOutcome.PayNote);
 			cardOutcome.Receipt=CardNote.WithoutCardData(cardOutcome.Receipt);
+			cardOutcome.AdjustmentNotes=cardOutcome.AdjustmentNotes.ConvertAll(x => CardNote.WithoutCardData(x));
 			cardRun.Outcome=cardOutcome;
 			CardResultsKept.Keep(cardRun,cardOutcome);
 			return TryRecordAgain(cardRun,out exception);
@@ -187,6 +192,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>The same result once more, after a try that did not reach the API.</summary>
 		public static bool TryRecordAgain(CardRun cardRun,out ApiException? exception) {
 			exception=null;
+			cardRun.Refused=null;
 			if(cardRun.Recorded!=null) {
 				return true;
 			}
@@ -199,13 +205,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-LEDGER: the result of card transaction "+cardRun.CardTransactionNum+" is not recorded yet: "+ex.ToLogLine());
 				exception=ex;
+				if(CardResultsKept.IsRefusedForGood(ex)) {
+					cardRun.Refused=CardResultsKept.MarkRefused(cardRun.CardTransactionNum,LedgerCalls.GetUserText(ex));
+				}
 				return false;
 			}
 		}
 
-		///<summary>A result from CardResultsKept: true when the API has it, or has another end of this transaction already, which its alert names.</summary>
-		internal static bool TrySendKept(long cardTransactionNum,string reference,CardOutcome cardOutcome,out CardTransaction? recorded) {
+		///<summary>A result from CardResultsKept: true when the API has it, or has another end of this transaction already, which its alert names. exception: why not.</summary>
+		internal static bool TrySendKept(long cardTransactionNum,string reference,CardOutcome cardOutcome,out CardTransaction? recorded,out ApiException? exception) {
 			recorded=null;
+			exception=null;
 			try {
 				recorded=LedgerCalls.Save<CardTransaction>(new object(),ApiOperations.RecordCardTransactionResult,ToBody(reference,cardOutcome),null,
 					LedgerCalls.Path("CardTransactionNum",cardTransactionNum),what:What).Value;
@@ -216,6 +226,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-LEDGER: the kept result of card transaction "+cardTransactionNum+" is not recorded yet: "+ex.ToLogLine());
+				exception=ex;
 				return false;
 			}
 		}
@@ -239,6 +250,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			if(cardOutcome.Receipt!="") {
 				body["Receipt"]=cardOutcome.Receipt;
+			}
+			if(cardOutcome.AdjustmentNotes.Count>0) {
+				body["AdjustmentNotes"]=new JsonArray(cardOutcome.AdjustmentNotes.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
 			}
 			if(cardOutcome.XWebResponseNum!=0) {
 				body["XWebResponseNum"]=cardOutcome.XWebResponseNum;

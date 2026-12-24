@@ -45,21 +45,89 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Sends the results of this computer that the API does not have yet. When a card was to be saved with one, staff are told once: its token is never kept.</summary>
+		///<summary>Sends the results of this computer that the API does not have yet. Staff are told once when a card was to be saved with one, whose token is never kept, and when the API refused one for
+		///good.</summary>
 		public static void SendKept(IWin32Window? owner) {
 			List<KeptResultSent> listToTell=new List<KeptResultSent>();
+			List<KeptResultRefused> listRefused=new List<KeptResultRefused>();
 			using(new WaitCursor()) {
-				CardResultsKept.SendAll(listToTell);
+				CardResultsKept.SendAll(listToTell,listRefused);
+			}
+			foreach(KeptResultRefused keptResultRefused in listRefused) {
+				Show(owner,GetRefusedText(keptResultRefused));
 			}
 			foreach(KeptResultSent keptResultSent in listToTell) {
 				Show(owner,GetCardNotSavedText(keptResultSent));
 			}
 		}
 
+		private static string GetName(long patNum) {
+			return patNum==0 ? "" : FuncGetNameOverride!=null ? FuncGetNameOverride(patNum) : Patients.GetLim(patNum).GetNameFL();
+		}
+
+		///<summary>What staff do with an approval that the API will never take: it is shown once, so it has everything.</summary>
+		private static string GetRefusedText(KeptResultRefused keptResultRefused) {
+			string what;
+			string action=Lan.g(LAN,"Enter it by hand in the patient's account, without running the card, and put the card company's number into the note.");
+			switch(keptResultRefused.Kind) {
+				case CardKinds.Void:
+					what=Lan.g(LAN,"The card transaction was voided, and the void is not on the account.");
+					break;
+				case CardKinds.Refund:
+					what=Lan.g(LAN,"The money was given back to the card, and the refund is not on the account.");
+					break;
+				case CardKinds.Authorize:
+					what=Lan.g(LAN,"The amount is held on the card, and that is not recorded.");
+					action=Lan.g(LAN,"Look it up at the card company, and void or charge it there.");
+					break;
+				case CardKinds.SaveCard:
+					what=Lan.g(LAN,"The card company has stored the card, and it is not saved with the patient.");
+					action=Lan.g(LAN,"Add it again in Credit Card Manage.");
+					break;
+				default:
+					what=Lan.g(LAN,"The card was charged, and the payment is not on the account.");
+					break;
+			}
+			string text=what+" "+Lan.g(LAN,"The OpenPMS API does not take it:")+" "+keptResultRefused.Reason+"\r\n\r\n";
+			string name=GetName(keptResultRefused.PatNum);
+			if(name!="") {
+				text+=name+"\r\n";
+			}
+			if(keptResultRefused.Amount!=null) {
+				text+=keptResultRefused.Amount.Value.ToString("c")+", ";
+			}
+			text+=GetCompanyName(keptResultRefused.Source)+", "+Lan.g(LAN,"number")+" "+keptResultRefused.Number;
+			if(keptResultRefused.DateTimeAnswered.Year>1880) {
+				text+=", "+keptResultRefused.DateTimeAnswered.ToShortDateString()+" "+keptResultRefused.DateTimeAnswered.ToShortTimeString();
+			}
+			return text+"\r\n\r\n"+Lan.g(LAN,"Do not run the card again.")+" "+action+" "+Lan.g(LAN,"Write this down: it is not shown again.");
+		}
+
+		private static string GetCompanyName(string source) {
+			switch(Enum.TryParse(source,out CreditCardSource creditCardSource) ? creditCardSource : CreditCardSource.None) {
+				case CreditCardSource.XServer:
+					return "X-Charge";
+				case CreditCardSource.PayConnect:
+					return "PayConnect";
+				case CreditCardSource.PaySimple:
+				case CreditCardSource.PaySimpleACH:
+					return "PaySimple";
+				case CreditCardSource.EdgeExpressRCM:
+				case CreditCardSource.EdgeExpressCNP:
+					return "Global Payments V1";
+				case CreditCardSource.MeetInTheCloudTerminal:
+					return "Global Payments V2";
+				case CreditCardSource.XWeb:
+					return "X-Web";
+				default:
+					return Lan.g(LAN,"card company");
+			}
+		}
+
 		private static string GetCardNotSavedText(KeptResultSent keptResultSent) {
 			CardTransaction cardTransaction=keptResultSent.Recorded;
 			long patNum=cardTransaction.PatNum??0;
-			string name=patNum==0 ? "" : FuncGetNameOverride!=null ? FuncGetNameOverride(patNum) : Patients.GetLim(patNum).GetNameFL();
+			string name=GetName(patNum);
 			string amount=(cardTransaction.AmountApproved??cardTransaction.Amount??0).ToString("c");
 			string text;
 			if(cardTransaction.Kind==CardKinds.SaveCard) {
@@ -109,6 +177,10 @@ namespace OpenPmsDental {
 			if(cardRun.Outcome!.Result!=CardOutcome.Approved) {
 				return false;//no money moved, or nobody knows: the window has told staff what to do, and the answer goes with the next card
 			}
+			if(cardRun.Refused!=null) {
+				Show(owner,GetRefusedText(cardRun.Refused));
+				return false;
+			}
 			while(Show(owner,GetNotRecordedText(cardRun)+"\r\n\r\n"+(exception==null ? "" : LedgerCalls.GetUserText(exception)+"\r\n\r\n")+Lan.g(LAN,"Try to record it again now?"),
 				MessageBoxButtons.YesNo)==DialogResult.Yes)
 			{
@@ -118,6 +190,10 @@ namespace OpenPmsDental {
 				}
 				if(isRecorded) {
 					return TellRecorded(owner,cardRun);
+				}
+				if(cardRun.Refused!=null) {
+					Show(owner,GetRefusedText(cardRun.Refused));
+					return false;
 				}
 			}
 			return false;

@@ -49,6 +49,7 @@ namespace OpenPmsApi.Tests {
 			CardRunL.FuncGetNameOverride=null;
 			CardResultsKept.FolderOverride=null;
 			CardResultsKept.FuncProtectOverride=null;
+			CardResultsKept.PracticeOverride=null;
 			_kit.Dispose();
 			if(Directory.Exists(_folder)) {
 				Directory.Delete(_folder,true);
@@ -257,6 +258,75 @@ namespace OpenPmsApi.Tests {
 			File.WriteAllBytes(Path.Combine(_folder,"77.json"),new byte[] { 1,2,3,4 });
 			Assert.AreEqual(0,CardResultsKept.SendAll());
 			Assert.AreEqual(1,Directory.GetFiles(_folder).Length);
+		}
+
+		///<summary>The API will never take it: it is not sent by itself any more, and staff get what they need to enter it by hand, once.</summary>
+		[TestMethod]
+		public void AnApproval_RefusedForGood_IsNotSentAgain_AndStaffAreToldAtOnce() {
+			int count=0;
+			foreach(int status in new[] { 400,404,422 }) {
+				CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+				_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+				CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _);
+				_kit.Api.RefusalNext=ProceduresApiKit.Refused(status,"refused","There is no such card transaction.");
+				CardRunL.SendKept(null);
+				count++;
+				string message=_listMessages.Single();
+				foreach(string part in new[] { "The card was charged, and the payment is not on the account.","There is no such card transaction.","Patient 5",50m.ToString("c"),"PayConnect","number R-1001",
+					DateTime.Today.ToShortDateString(),"Do not run the card again.","without running the card" })
+				{
+					StringAssert.Contains(message,part,status.ToString());
+				}
+				_listMessages.Clear();
+				_kit.TakeRequests();
+				CardRunL.SendKept(null);
+				_kit.AssertRequests();
+				Assert.AreEqual(0,_listMessages.Count,"Told once.");
+				Assert.AreEqual(count,CardResultsKept.GetCount(),"It stays, for whoever looks for it.");
+			}
+		}
+
+		///<summary>In the payment's own window: no "Try again?" for what can't be taken. A result that moved no money is thrown away, and one that may be taken later stays.</summary>
+		[TestMethod]
+		public void RefusedForGood_InTheWindow_AndWithoutMoney_AndNotForGood() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(CardKinds.Refund),_kit.Yes);
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(404,"not_found","There is no such card transaction.");
+			Assert.IsFalse(CardRunL.Record(null,cardRun,MakeApproved()));
+			StringAssert.StartsWith(_listMessages.Single(),"The money was given back to the card, and the refund is not on the account.");
+			Assert.AreEqual(1,CardResultsKept.GetCount());
+			_listMessages.Clear();
+			Assert.IsTrue(CardRunL.RecordAgain(null,cardRun),"Save may still try.");
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+			cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(404,"not_found","There is no such card transaction.");
+			Assert.IsFalse(CardRunL.Record(null,cardRun,new CardOutcome(CardOutcome.Declined)));
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+			Assert.AreEqual(0,_listMessages.Count);
+			foreach((int status,string code) in new[] { (403,"forbidden"),(409,"record_busy"),(503,"unavailable") }) {
+				cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+				_kit.Api.RefusalNext=ProceduresApiKit.Refused(status,code,"Not now.");
+				CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _);
+				CardRunL.SendKept(null);
+				Assert.AreEqual(0,CardResultsKept.GetCount(),code+": sent again, and taken.");
+			}
+			Assert.AreEqual(0,_listMessages.Count,string.Join("\n",_listMessages));
+		}
+
+		///<summary>A computer that also works with a test database: each result goes to its own API, also with the same number.</summary>
+		[TestMethod]
+		public void AResultOfAnotherDatabase_IsNotSentHere() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardResultsKept.PracticeOverride="test-server/practice_test";
+			CardResultsKept.Keep(cardRun,new CardOutcome(CardOutcome.Approved) { TransactionID="R-1",Amount=7 });
+			CardResultsKept.PracticeOverride="server/practice";
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+			CardResultsKept.Keep(cardRun,MakeApproved());
+			Assert.AreEqual(2,Directory.GetFiles(_folder).Length);
+			_kit.TakeRequests();
+			Assert.AreEqual(0,CardResultsKept.SendAll());
+			Assert.AreEqual("R-1001",(string?)_kit.GetBody()["TransactionID"]);
+			CardResultsKept.PracticeOverride="TEST-SERVER/practice_test";
+			Assert.AreEqual(1,CardResultsKept.GetCount(),"The other's stays for its own database.");
 		}
 
 		///<summary>What the card company or staff put into the note: neither the first try nor the kept file has a whole number or a token.</summary>
