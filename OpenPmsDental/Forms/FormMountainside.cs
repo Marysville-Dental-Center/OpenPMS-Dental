@@ -11,6 +11,8 @@ using System.Threading;
 using System.Xml;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary> </summary>
@@ -58,16 +60,23 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"HL7 out folder may not be blank.");
 				return false;
 			}
+			bool isPrefSaved=false;
 			bool isSaved=SetupListsL.TrySaveProgramLink(ProgramCur,() => {
 				ProgramCur.ProgDesc=textProgDesc.Text;
 				ProgramCur.Enabled=checkEnabled.Checked;
 				Programs.Update(ProgramCur);
+				isPrefSaved=ProgramLinkSave.SavePreferences(new ProgramLinkPreferences { HL7FolderOut=textHL7FolderOut.Text });
 			});
 			if(!isSaved) {
 				return false;
 			}
-			Prefs.UpdateString(PrefName.HL7FolderOut,textHL7FolderOut.Text);
-			DataValid.SetInvalid(InvalidType.Prefs);
+			if(isPrefSaved) {
+				SetupListsL.SetInvalid(InvalidType.Prefs);
+			}
+			else {
+				Prefs.UpdateString(PrefName.HL7FolderOut,textHL7FolderOut.Text);
+				DataValid.SetInvalid(InvalidType.Prefs);
+			}
 			SetupListsL.SetInvalid(InvalidType.Programs);
 			return true;
 		}

@@ -6,6 +6,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.Bridges;
 
 namespace OpenPmsDental {
@@ -694,6 +695,7 @@ namespace OpenPmsDental {
 			_listProgramProperties.FindAll(x => x.PropertyDesc==ProgramProperties.PropertyDescs.CareCredit.CareCreditOAuthToken)
 				.ForEach(x => x.PropertyValue="");
 			#region Save
+			bool isPrefSaved=false;
 			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
 				//Only update the program if the IsEnabled flag has changed
 				if(_program.Enabled!=checkEnabled.Checked) {
@@ -701,6 +703,8 @@ namespace OpenPmsDental {
 					Programs.Update(_program);
 				}
 				ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
+				isPrefSaved=ProgramLinkSave.SavePreferences(new ProgramLinkPreferences { CareCreditBatchProcessDateTime=ProgramLinkPrefs.ToTime(timeProcess),
+					CareCreditBatchPullbackDateTime=ProgramLinkPrefs.ToTime(timePullback) });
 			},out bool isLoggedByApi);
 			if(!isSaved) {
 				return;
@@ -710,10 +714,15 @@ namespace OpenPmsDental {
 				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s connection settings were altered. "
 					+string.Join("; ",listDestinationChanges),_program.ProgramNum,DateTime.Now);
 			}
-			bool isPrefChanged=Prefs.UpdateDateT(PrefName.CareCreditBatchProcessDateTime,CareCreditSettings.GetPrefValueForTime(timeProcess));
-			isPrefChanged|=Prefs.UpdateDateT(PrefName.CareCreditBatchPullbackDateTime,CareCreditSettings.GetPrefValueForTime(timePullback));
-			if(isPrefChanged) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			if(isPrefSaved) {
+				SetupListsL.SetInvalid(InvalidType.Prefs);
+			}
+			else {
+				bool isPrefChanged=Prefs.UpdateDateT(PrefName.CareCreditBatchProcessDateTime,CareCreditSettings.GetPrefValueForTime(timeProcess));
+				isPrefChanged|=Prefs.UpdateDateT(PrefName.CareCreditBatchPullbackDateTime,CareCreditSettings.GetPrefValueForTime(timePullback));
+				if(isPrefChanged) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
 			}
 			SetupListsL.SetInvalid(InvalidType.Programs);
 			bool hasCareCreditQSBatchEnabled=_listProgramProperties.Any(x => x.PropertyDesc==ProgramProperties.PropertyDescs.CareCredit.CareCreditQSBatchEnabled

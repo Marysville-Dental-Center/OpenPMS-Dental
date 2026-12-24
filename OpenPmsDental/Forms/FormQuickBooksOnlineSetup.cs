@@ -7,6 +7,7 @@ using CodeBase;
 using CodeBase.VendorDirect;
 using OpenPmsDental.VendorDirect;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.Qbo;
 
@@ -578,25 +579,37 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			//Asked before the save when the answer goes with it, else after it.
+			bool isAskedBefore=ProgramLinkPrefs.IsSentWithTheLink();
+			bool isDepositSoftware=isAskedBefore && !_progOld.Enabled && checkEnabled.Checked && AskDepositSoftware();
+			bool isPrefSaved=false;
 			bool isSaved=SetupListsL.TrySaveProgramLink(_progCur,() => {
 				_progCur.Enabled=checkEnabled.Checked;
 				Programs.Update(_progCur,_progOld);
 				QboSettings.SaveEntityLists(QuickBooksOnlineAccount.ListAccountsToString(_listDepositAccountsInOD),
 					QuickBooksOnlineAccount.ListAccountsToString(_listIncomeAccountsInOD),QuickBooksOnlineClassRef.ListClassRefsToString(_listClassRefsInOD));
+				if(isDepositSoftware) {
+					isPrefSaved=ProgramLinkSave.SavePreferences(new ProgramLinkPreferences { AccountingSoftware=AccountingSoftware.QuickBooksOnline.ToString() });
+				}
 			});
 			if(!isSaved) {
 				return;
 			}
 			SetupListsL.SetInvalid(InvalidType.Programs);
-			if(!_progOld.Enabled && _progCur.Enabled
-				&& MsgBox.Show(MsgBoxButtons.YesNo,"You have enabled QuickBooks Online. Would you like to set it as your Deposit Software?"))
-			{
+			if(isPrefSaved) {
+				SetupListsL.SetInvalid(InvalidType.Prefs);
+			}
+			else if(isDepositSoftware || (!isAskedBefore && !_progOld.Enabled && _progCur.Enabled && AskDepositSoftware())) {
 				PrefsL.TrySave(() => {//MA-ROUTE-PREFS
 					Prefs.UpdateInt(PrefName.AccountingSoftware,(int)AccountingSoftware.QuickBooksOnline);
 					DataValid.SetInvalid(InvalidType.Prefs);
 				});
 			}
 			DialogResult=DialogResult.OK;
+		}
+
+		private static bool AskDepositSoftware() {
+			return MsgBox.Show(MsgBoxButtons.YesNo,"You have enabled QuickBooks Online. Would you like to set it as your Deposit Software?");
 		}
 
 	}

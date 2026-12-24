@@ -12,6 +12,7 @@ using System.Xml;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary> </summary>
@@ -240,6 +241,8 @@ namespace OpenPmsDental{
 					}
 				}
 			}
+			string folderIn=radioModeStandalone.Checked ? "" : textHL7FolderIn.Text;
+			bool isPrefSaved=false;
 			bool isSaved=SetupListsL.TrySaveProgramLink(ProgramCur,() => {
 				ProgramCur.ProgDesc=textProgDesc.Text;
 				ProgramCur.Enabled=checkEnabled.Checked;
@@ -306,18 +309,19 @@ namespace OpenPmsDental{
 					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"ShowImagesModule","1");
 					ProgramProperties.SetProperty(ProgramCur.ProgramNum,"FeeSchedulesSetManually","0");
 				}
+				isPrefSaved=ProgramLinkSave.SavePreferences(new ProgramLinkPreferences { HL7FolderOut=textHL7FolderOut.Text,HL7FolderIn=folderIn });
 			});
 			if(!isSaved) {
 				return false;
 			}
-			Prefs.UpdateString(PrefName.HL7FolderOut,textHL7FolderOut.Text);
-			if(radioModeTight.Checked || radioModeFull.Checked) {
-				Prefs.UpdateString(PrefName.HL7FolderIn,textHL7FolderIn.Text);
+			if(isPrefSaved) {
+				SetupListsL.SetInvalid(InvalidType.Prefs);
 			}
-			else if(radioModeStandalone.Checked) {
-				Prefs.UpdateString(PrefName.HL7FolderIn,"");
+			else {
+				Prefs.UpdateString(PrefName.HL7FolderOut,textHL7FolderOut.Text);
+				Prefs.UpdateString(PrefName.HL7FolderIn,folderIn);
+				DataValid.SetInvalid(InvalidType.Prefs);
 			}
-			DataValid.SetInvalid(InvalidType.Prefs);
 			SetupListsL.SetInvalid(InvalidType.Programs);
 			return true;
 		}

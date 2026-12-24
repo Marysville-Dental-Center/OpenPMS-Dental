@@ -105,7 +105,7 @@ Closed by the API at `842ec40dd`; nothing changed in the program:
 
 - 32: the expiry date in the line of Bamboo's client certificate has the computer's format, as the session brings it (`LogFormat`), as every date of the log's lines.
 
-The service also takes the preferences of a program link's window with the link now (`Preferences` of `saveProgramLink`, where `/programs` lists `LinkPreferences`); the program still writes them after it ([MA-ROUTE-2](MA-ROUTE-2.md#program-links-erx-providers-and-settings)).
+The service also takes the preferences of a program link's window with the link now (`Preferences` of `saveProgramLink`, where `/programs` lists `LinkPreferences`), and the program sends them so ([MA-ROUTE-2](MA-ROUTE-2.md#program-links-erx-providers-and-settings)).
 
 The bugs of the designs' section 9 ([part 1](../specs/api-setup-lists-1.md#9-bugs-found), [part 2](../specs/api-setup-lists-2.md#9-bugs-found)) that are fixed in the program too are no difference, nor are the owner's answers it has already
 ([RULES-B](RULES-B.md)). Not differences either: a letter merge keeps the rows of its fields while their order allows it; definitions, display fields and patient fields are signalled by the API and by the

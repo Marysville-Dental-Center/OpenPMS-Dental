@@ -44,6 +44,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		private readonly List<Action> _listActionsLogOfApi=new List<Action>();
 		private List<ToolButItem>? _listToolButItems;
 		private string? _pathOverride;
+		private JsonObject? _jsonObjectPreferences;
 		private DbProgram? _programNew;
 
 		private ProgramLinkSave(DbProgram program) {
@@ -120,6 +121,16 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				return;
 			}
 			actionLog();
+		}
+
+		///<summary>The preferences the window saves with its link, called among its writes. True: they go with the link, in one request, and the window only reads its caches again. False
+		///(ProgramLinkPrefs.IsSentWithTheLink): nothing was done, and the window writes them itself once the link is saved.</summary>
+		public static bool SavePreferences(ProgramLinkPreferences preferences) {
+			if(_current==null || !ProgramLinkPrefs.IsSentWithTheLink()) {
+				return false;
+			}
+			_current._jsonObjectPreferences=ProgramLinkPrefs.GetChanged(preferences);
+			return true;
 		}
 
 		///<summary>Whether a window's save is being collected: what a writer reads back is then what it wrote.</summary>
@@ -228,11 +239,16 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#endregion Collecting
 
 		#region Sending
-		///<summary>Returns false when nothing differs from what is stored: nothing is sent then.</summary>
+		///<summary>Returns false when nothing of the link differs from what is stored: nothing is sent then, or its window's preferences alone, for which the API writes no line in the
+		///security log.</summary>
 		private bool Send() {
 			ApiSession apiSession=SetupListsApi.GetSession();
 			ApiResponse<JsonObject>? apiResponseRead=_program.ProgramNum==0 ? null : SetupListsApi.Read(apiSession,_apiWhole,_program.ProgramNum);
 			JsonObject jsonObjectBody=MakeBody(apiResponseRead?.Value);
+			bool isLinkChanged=jsonObjectBody.Count>0;
+			if(_jsonObjectPreferences!=null && _jsonObjectPreferences.Count>0) {
+				jsonObjectBody[nameof(SaveProgramLinkRequest.Preferences)]=_jsonObjectPreferences;
+			}
 			if(jsonObjectBody.Count==0) {
 				return false;
 			}
@@ -253,7 +269,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			_program.ProgramNum=programNum;
 			apiSession.KeptSaves.Forget(_program);
-			return true;
+			return isLinkChanged;
 		}
 
 		///<summary>What differs from the caches and is not what the API has already. Throws ApiPreconditionFailedException when the API has another value

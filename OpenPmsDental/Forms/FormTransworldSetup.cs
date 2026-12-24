@@ -7,6 +7,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>Transworld settings per clinic. OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the SFTP password is the OpenPMS API's
@@ -445,27 +446,34 @@ namespace OpenPmsDental {
 				}
 				_dictPasswordsTyped.Clear();
 			}
+			string timeDue=accountUpdatesRuntime==DateTime.MinValue ? "" : POut.Time(accountUpdatesRuntime.TimeOfDay,false);
+			string updateFreq=numericSendFrequency.Value+" "+(FrequencyUnit)comboSendFrequencyUnits.SelectedIndex;
+			bool isPrefSaved=false;
 			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
 				if(_program.Enabled!=checkEnabled.Checked) {//only update the program if the IsEnabled flag has changed
 					_program.Enabled=checkEnabled.Checked;
 					Programs.Update(_program);
 				}
 				ProgramProperties.Sync(_dictionaryClinicListProgProps.Where(x => _listClinicNumsUser.Contains(x.Key)).SelectMany(x => x.Value).ToList(),_program.ProgramNum,_listClinicNumsUser);
+				isPrefSaved=ProgramLinkSave.SavePreferences(new ProgramLinkPreferences { TransworldServiceTimeDue=timeDue,TransworldServiceSendFrequency=updateFreq,
+					TransworldPaidInFullBillingType=billTypePaidInFullDefNum });
 			},out bool isLoggedByApi);
 			if(!isSaved) {
 				return;
 			}
 			SetupListsL.SetInvalid(InvalidType.Programs);
-			string updateFreq=numericSendFrequency.Value+" "+(FrequencyUnit)comboSendFrequencyUnits.SelectedIndex;
-			bool hasChanged=false;
-			if(Prefs.UpdateString(PrefName.TransworldServiceTimeDue,accountUpdatesRuntime==DateTime.MinValue?"":POut.Time(accountUpdatesRuntime.TimeOfDay,false))
-				| Prefs.UpdateString(PrefName.TransworldServiceSendFrequency,updateFreq))
-			{
-				Prefs.UpdateDateT(PrefName.TransworldDateTimeLastUpdated,DateTime.MinValue);
-				hasChanged=true;
+			if(isPrefSaved) {
+				SetupListsL.SetInvalid(InvalidType.Prefs);
 			}
-			if(Prefs.UpdateLong(PrefName.TransworldPaidInFullBillingType,billTypePaidInFullDefNum) | hasChanged) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+			else {
+				bool hasChanged=false;
+				if(Prefs.UpdateString(PrefName.TransworldServiceTimeDue,timeDue) | Prefs.UpdateString(PrefName.TransworldServiceSendFrequency,updateFreq)) {
+					Prefs.UpdateDateT(PrefName.TransworldDateTimeLastUpdated,DateTime.MinValue);
+					hasChanged=true;
+				}
+				if(Prefs.UpdateLong(PrefName.TransworldPaidInFullBillingType,billTypePaidInFullDefNum) | hasChanged) {
+					DataValid.SetInvalid(InvalidType.Prefs);
+				}
 			}
 			//The code below is for audit trail purposes. Will create a security log whenever a high security property value is changed for a clinic.
 			for(int i=0;i<_listProgramProperties.Count;i++){//Iterates through the original properties for each clinic as found when we load this form

@@ -53,8 +53,19 @@ Tests: `SetupLists2Tests.Wholes`; what the same classes write while the area is 
 | Six fixes of Database Maintenance | `ProgramSettingsSave.FixByCheck` | runProgramLinksMaintenanceCheck | `EnsuredRows...` |
 
 A credential goes in the request's `Secrets`, as it was typed, only when it differs from the stored one; the API's answers never hold it. The billing credentials' second copy (`BillingChargesL.SendCredentialChanges`, PaySimple's own) is not sent
-when routed: `saveProgramLink` stores both. The preferences of CareCredit, Transworld, eClinicalWorks, Mountainside and QuickBooks Online are written after the link was saved. The service takes
-them with it since `842ec40dd` (`Preferences`, with the feature `LinkPreferences` on `/programs`); the program does not send them so yet.
+when routed: `saveProgramLink` stores both. The preferences that five of these windows save go in the same request (`Preferences`,
+service `842ec40dd`), so that nothing is half saved; only those that differ from the program's cache are sent:
+
+| Window | Preferences |
+|---|---|
+| CareCredit | `CareCreditBatchProcessDateTime`, `CareCreditBatchPullbackDateTime` |
+| Transworld | `TransworldServiceTimeDue`, `TransworldServiceSendFrequency`, `TransworldPaidInFullBillingType`; the API sets `TransworldDateTimeLastUpdated` back itself |
+| eClinicalWorks (Setup and Security Admin) | `HL7FolderOut`, `HL7FolderIn` |
+| Mountainside | `HL7FolderOut` |
+| QuickBooks Online | `AccountingSoftware`, after a Yes to its question, which is asked before the save then and not after it |
+
+`ProgramLinkSave.SavePreferences` puts them in the save being collected, where `/programs` lists the feature `LinkPreferences` (`ProgramLinkPrefs`). Without the feature, or with the area off, it says no and the window writes them after the link was saved, as before.
+A refused save has stored neither. Tests: `ProgramLinkPrefsTests`.
 
 ## Parity
 

@@ -41,7 +41,7 @@ others), and every `UPDATE`, `INSERT` and `DELETE` on `preference`. Left out: th
 |---|---|---|
 | `updateProgramSettings` (`POST /preferences/UpdateProgramSettings`) | up to 20 settings of the table **`forksetting`**, each with its permission, value check and log line known to the API; `ValueOld`; all or nothing | **none**: it does not write `preference`. The window saves five settings through it (2.3) |
 | `updatePreference` (`PUT /preferences/{PrefNum}`) | one key a call, `If-Match`; Setup, and SecurityAdmin for a security preference; a credential is refused (403) | specified for any key; no use for a window that saves many |
-| `saveProgramLink` | a link with its settings; it is to take the keys of the link's own window too | 8 (coming): marked in the tables |
+| `saveProgramLink` | a link with its settings and the keys of the link's own window (`Preferences`, feature `LinkPreferences`) | 8: marked in the tables |
 | Operations of an area that write a key with their own rows | | 14 keys of section 3 and 6 of section 2: marked in the tables |
 
 ## 1. How the window saves today
@@ -541,7 +541,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `EraIncludeWOPercCoPay` ° | bool | "ERA posts write-offs for Category Percentage and Medicaid/Flat Copay" | `1` |  | Setup | CL |  |
 | `ShowAutoDeposit` ° | bool | "Insurance payments create auto deposit" | `0` |  | Setup | J |  |
 | `EraAutomationBehavior` ° | enum | `EraAutomationMode`: 1 ReviewAll, 2 SemiAutomatic, 3 FullyAutomatic (0 UseGlobal is a carrier's only) | `1` | W23 | Setup | CL |  |
-| `AccountingSoftware` | enum | `AccountingSoftware`: 0 OpenDental (this program's own), 1 QuickBooks, 2 QuickBooksOnline | `0` | W24 | Setup | L | F/FormQuickBooksOnlineSetup.cs:587. **`saveProgramLink`** (coming): QuickBooks Online's own window |
+| `AccountingSoftware` | enum | `AccountingSoftware`: 0 OpenDental (this program's own), 1 QuickBooks, 2 QuickBooksOnline | `0` | W24 | Setup | L | F/FormQuickBooksOnlineSetup.cs:602. **`saveProgramLink`**: QuickBooks Online's own window |
 | `RxHideProvsWithoutDEA` ° | bool | "Hide providers without DEA number from making (non-electronic)  prescriptions" | `0` |  | Setup | G |  |
 | `AccountingInvoiceAttachmentsSaveInDatabase` | bool | "Save accounting invoice attachments in database" | `1` |  | Setup | L |  |
 | `EraChkPaymentType` | key | `definition` InsurancePaymentType; 0 = none | `0` | W23 | Setup | CL |  |
@@ -949,8 +949,8 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `ArManagerExcludedAgeOfAccount` ° | text | blank (any), 30, 60 or 90 | `90` | Billing | F/FormArManager.cs:651 | – |
 | `ArManagerExcludedDaysSinceLastPay` ° | int | 0 to 99,999 days | `90` | Billing | F/FormArManager.cs:652 | – |
 | `ArManagerExcludedMinBal` ° | amount as text | -999,999 to 999,999 | `25.00` | Billing | F/FormArManager.cs:653 | – |
-| `CareCreditBatchProcessDateTime` | time (datetime) | a 24-hour time | `0001-01-01 00:00:00` | Setup or SecurityAdmin (its menu) | F/FormCareCreditSetup.cs:713 | **`saveProgramLink`** (coming) |
-| `CareCreditBatchPullbackDateTime` | time (datetime) | a 24-hour time | `0001-01-01 00:00:00` | Setup or SecurityAdmin (its menu) | F/FormCareCreditSetup.cs:714 | **`saveProgramLink`** (coming) |
+| `CareCreditBatchProcessDateTime` | time (datetime) | a 24-hour time | `0001-01-01 00:00:00` | Setup or SecurityAdmin (its menu) | F/FormCareCreditSetup.cs:721 | **`saveProgramLink`** |
+| `CareCreditBatchPullbackDateTime` | time (datetime) | a 24-hour time | `0001-01-01 00:00:00` | Setup or SecurityAdmin (its menu) | F/FormCareCreditSetup.cs:722 | **`saveProgramLink`** |
 | `DateDepositsStarted` ° | date as text | the start date typed in a new deposit | `2006-02-13` | DepositSlips | F/FormDepositEdit.cs:852; DI/DatabaseMaintenances.cs:8263 | – |
 | `FinanceChargeAPR` ° | number as text | 0 to 255 | `18` | Setup | F/FormFinanceCharges.cs:331 | – |
 | `FinanceChargeLastRun` ° | date as text | set by a run |  | Setup | F/FormFinanceCharges.cs:332 | – |
@@ -969,9 +969,9 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `LateChargeDateRangeEnd` ° | int as text | days ago, 0 to 100,000,000 |  | Setup | F/FormLateCharges.cs:173 | – |
 | `LateChargeDateRangeStart` ° | int as text | days ago, 0 to 100,000,000 |  | Setup | F/FormLateCharges.cs:174 | – |
 | `LateChargeLastRunDate` ° | date | set by a run |  | Setup | F/FormLateCharges.cs:391 | – |
-| `TransworldServiceTimeDue` | time as text | a time or blank |  | SecurityAdmin or Setup (its menu) | F/FormTransworldSetup.cs:461 | **`saveProgramLink`** (coming) |
-| `TransworldServiceSendFrequency` | text | a number and `FrequencyUnit` |  | SecurityAdmin or Setup (its menu) | F/FormTransworldSetup.cs:462 | **`saveProgramLink`** (coming) |
-| `TransworldPaidInFullBillingType` | key | `definition` BillingTypes, needed | `0` | SecurityAdmin or Setup (its menu); Setup | F/FormTransworldSetup.cs:467; DI/Defs.cs:757 | **`saveProgramLink`** (coming); **`mergeDefinitions`** moves it |
+| `TransworldServiceTimeDue` | time as text | a time or blank |  | SecurityAdmin or Setup (its menu) | F/FormTransworldSetup.cs:470 | **`saveProgramLink`** |
+| `TransworldServiceSendFrequency` | text | a number and `FrequencyUnit` |  | SecurityAdmin or Setup (its menu) | F/FormTransworldSetup.cs:470 | **`saveProgramLink`** |
+| `TransworldPaidInFullBillingType` | key | `definition` BillingTypes, needed | `0` | SecurityAdmin or Setup (its menu); Setup | F/FormTransworldSetup.cs:474; DI/Defs.cs:757 | **`saveProgramLink`**; **`mergeDefinitions`** moves it |
 | `FamilyBalancerEnabled` ° | bool | 0, 1 | `0` | Database Maintenance's | Frm/FrmFamilyBalancerSetup.xaml.cs:82 | – |
 | `FamilyBalancerUseFIFO` ° | bool | 1 FIFO, 0 Rigorous | `1` | Database Maintenance's | Frm/FrmFamilyBalancerSetup.xaml.cs:83 | – |
 | `FamilyBalancerChangedSinceUseLastDayRun` ° | bool | 0, 1 | `0` | Database Maintenance's | Frm/FrmFamilyBalancerSetup.xaml.cs:84 | – |
@@ -1225,8 +1225,8 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 
 | PrefName | Type | Values | New database | Permission | Written by | Operation |
 |---|---|---|---|---|---|---|
-| `HL7FolderOut` | text | a folder; needed unless an HL7 definition is on |  | SecurityAdmin | F/FormEClinicalWorks.cs:313; F/FormMountainside.cs:69 | **`saveProgramLink`** (coming) |
-| `HL7FolderIn` | text | a folder; needed unless standalone |  | SecurityAdmin | F/FormEClinicalWorks.cs:315, 318 | **`saveProgramLink`** (coming) |
+| `HL7FolderOut` | text | a folder; needed unless an HL7 definition is on |  | SecurityAdmin | F/FormEClinicalWorks.cs:321; F/FormMountainside.cs:77 | **`saveProgramLink`** |
+| `HL7FolderIn` | text | a folder; needed unless standalone |  | SecurityAdmin | F/FormEClinicalWorks.cs:322 | **`saveProgramLink`** |
 | `MedLabReconcileDone` | bool | set once | `1` | none (at opening) | F/FormMedLabs.cs:50 | – |
 
 ### 3.2 The gap list
@@ -1251,7 +1251,7 @@ are named by no document; the operation of section 5 is theirs.
 | Recalls (routed) | 33 | `RecallAdjustDown`, `RecallAdjustRight`, `RecallAgeAdult`, `RecallCardsShowReturnAdd`, `RecallDaysFuture`, `RecallDaysPast`, `RecallEmailFamMsg`, `RecallEmailFamMsg2`, `RecallEmailFamMsg3`, `RecallEmailMessage`, `RecallEmailMessage2`, `RecallEmailMessage3`, `RecallEmailSubject`, `RecallEmailSubject2`, `RecallEmailSubject3`, `RecallExcludeIfAnyFutureAppt`, `RecallGroupByFamily`, `RecallMaxNumberAutoReminders`, `RecallMaxNumberReminders`, `RecallPostcardFamMsg`, `RecallPostcardFamMsg2`, `RecallPostcardFamMsg3`, `RecallPostcardMessage`, `RecallPostcardMessage2`, `RecallPostcardMessage3`, `RecallPostcardsPerSheet`, `RecallShowIfDaysFirstReminder`, `RecallShowIfDaysSecondReminder`, `RecallTypeSpecialChildProphy`, `RecallTypeSpecialPerio`, `RecallTypeSpecialProphy`, `RecallTypesShowingInList`, `RecallUseEmailIfHasEmailAddress` |
 | E-mail, texts and confirmations | 15 | `ConfirmEmailFamMessage`, `ConfirmEmailMessage`, `ConfirmEmailSubject`, `ConfirmGroupByFamily`, `ConfirmPostcardFamMessage`, `ConfirmPostcardMessage`, `ConfirmStatusEmailed`, `ConfirmStatusTextMessaged`, `ConfirmTextFamMessage`, `ConfirmTextMessage`, `EmailDefaultAddressNum`, `EmailDisclaimerIsOn`, `EmailInboxCheckInterval`, `EmailMasterTemplate`, `EmailNotifyAddressNum` |
 
-### 3.3 The keys `saveProgramLink` is to take, and who else writes them
+### 3.3 The keys `saveProgramLink` takes, and who else writes them
 
 | Key | The link's window | Also written by |
 |---|---|---|
@@ -1297,7 +1297,7 @@ No user decides them; the operation of section 5 refuses them. Each belongs to t
 | `RecurringChargesBeginDateTime` | datetime as text | lock while recurring charges run |  | J | DI/RecurringCharges.cs:435, 526 | the job leaves it blank |
 | `RepeatingChargesBeginDateTime` | datetime as text | lock while repeating charges run |  | J | DI/RepeatCharges.cs:242, 399 | the job leaves it blank |
 | `RepeatingChargesLastDateTime` | datetime | the last run | `0001-01-01 00:00:00` | J | DI/RepeatCharges.cs:401 | **the job** |
-| `TransworldDateTimeLastUpdated` | datetime | set back to 0001-01-01 when the time or the frequency changes |  | J | F/FormTransworldSetup.cs:464 | **`saveProgramLink`** (coming): follows the two |
+| `TransworldDateTimeLastUpdated` | datetime | set back to 0001-01-01 when the time or the frequency changes |  | J | F/FormTransworldSetup.cs:471 | **`saveProgramLink`**: follows the two |
 | `CorruptedDatabase` | bool | 1 while a conversion runs | `0` | K | O/PrefL.cs:186, 207; O/ClassConvertDatabase.cs:313, 338, 359, 369 | – |
 | `DataBaseVersion` | version | set by conversion and adoption | `99.0.0.0` | K | O/ClassConvertDatabase.cs:48; B/ConvertDatabases.cs:124; B/Adoption.cs:267 | the schema steps |
 | `DatabaseConvertedForMySql41` | bool | a row made once by a conversion of MySQL 4.0 | `1` | K | DI/Prefs.cs:513 | – |
