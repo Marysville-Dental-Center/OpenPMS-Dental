@@ -1,0 +1,76 @@
+# BUGS-MEDLAB: the bugs of the medical lab reader
+
+The bugs of the reader of medical lab messages (`OpenPmsDentalBusiness/HL7/MessageParserMedLab.cs`), found with the OpenPMS API's reader and settled on 2026-12-24: the program and the API do the same. What each bug
+did and its rule are in [api-hl7.md](../specs/api-hl7.md#8-bugs-found), section 8, 16, 17 and 22 to 35. The reader is used by the HL7 service and by the one-time reading of old messages in Medical Labs.
+
+## Fixed
+
+`B/` is `OpenPmsDentalBusiness/`, `DI/` is `B/Data Interface/`. All tests are in `BPROCTests`, `MedLabReaderDbTests`: a message of its own for each bug, read into a scratch database and image folder. Each failed before the fix,
+but `ARowWithOnlyAFile_IsNotShown`, which proves that the new rows are not seen.
+
+| Bug | What changed | Where | Test |
+|---|---|---|---|
+| 16 | The ordering provider's first name | `ProcessORC` | `OrderingProvider_WhoseFirstEntryHasNoFirstName_...` |
+| 17 | A message without results, and the lab's window for one | `ProcessMessage`, `DI/MedLabFacAttaches.cs` (`GetAllForResults`) | `AMessageWithoutResults_...` |
+| 22 | Notes and files of an order without a result; every file kept, no line for a row that only has a file | `SaveResult`, `ProcessNTE`, `InsertResultForFile`, `DI/MedLabFacilities.cs` | `AnOrderWithoutAResult_...`, `EveryFileOfAnOrder_IsKept`, `ARowWithOnlyAFile_...` (2) |
+| 23 | Each segment read once | `ProcessMessage` | `SegmentsThatRepeatToTheEnd_...` |
+| 24, 28 | The whole message checked before the first write | `GetRefusal` | `AMessageBuiltWrong_...` |
+| 25, 31 | Whose lab it is: two of one name, merged and deleted charts | `GetPatFromPID`, `DI/PatientLinks.cs` (`GetPatNumMergedInto`, taken from the X-ray recovery, which now calls it) | `TwoPatients...`, `TheNumberOfAMergedChart_...`, `ADeletedPatient_...` |
+| 26 | Impossible dates; orders without a reported date are listed | `B/HL7/FieldParserMedLab.cs`, `FormMedLabPatSelect`, `DI/MedLabs.cs` (`GetOrdersForPatient`) | `AnImpossibleDate_...` |
+| 27 | No status is Final | `ProcessMSH`, `ProcessOBX` | `AnOrderWithoutAStatus_IsFinal` |
+| 29 | A file that is no PDF | `ProcessZEF` | `AFileThatIsNoPdf_...` |
+| 30 | Files deleted with their document, not another's | `DI/MedLabs.cs`, `DI/Documents.cs` (`IsFileOfAnother`) | `Reconcile_DeletesTheOldFiles_...`, `DeleteOfAReport_...` |
+| 32 | The one-time reading checks all messages first | `DI/MedLabs.cs` (`Reconcile`) | `Reconcile_AMessageBuiltWrong_...` |
+| 33, 34 | Notes after `ORC` and `SPM`, specimens after `OBR` | `GetSegDefForNote`, `ProcessMessage` | `ANoteAfterTheOrder...`, `ASpecimenAfterTheOrder_...` |
+| 35 | One message at a time | `Process` | `TwoMessagesAtOnce_...` |
+
+`Process` keeps its signature; a second one says how many files were not stored. A line in the Windows log that cannot be written (the log's source is made by the HL7 service) no longer stops a message.
+
+## Why a row of its own for a file
+
+A document has no link to an order, only `medlabresult.DocNum` has one, and Medical Lab Edit moves and deletes files by it. Without a row the file would be in the database and nowhere on the screen. The row is not shown: its
+texts are empty and its status is F, a kind of row the report has always skipped, and the list the window and the report share leaves it out before that.
+
+## Labs already stored
+
+The reader cannot tell afterwards what it left out or put in the wrong place, but these queries find where to look. They only read, and give numbers and dates. **Show HL7** in the lab's window shows its message, unless images are kept in the
+database.
+
+Orders without a result that came after a result in the same message: the note of `ResultBefore` may have lines of this order, and a PDF of this order may be missing (bug 22):
+
+```sql
+SELECT m.MedLabNum,m.PatNum,DATE(m.DateTimeReported) AS DateReported,MAX(r.MedLabResultNum) AS ResultBefore
+FROM medlab m INNER JOIN medlab b ON b.FileName=m.FileName AND b.MedLabNum<m.MedLabNum INNER JOIN medlabresult r ON r.MedLabNum=b.MedLabNum
+WHERE m.FileName<>'' AND NOT EXISTS (SELECT * FROM medlabresult x WHERE x.MedLabNum=m.MedLabNum)
+GROUP BY m.MedLabNum,m.PatNum,DateReported ORDER BY DateReported DESC;
+```
+
+Orders whose provider has only a last name, or the same first and last name: the last name may be the first name (bug 16):
+
+```sql
+SELECT MedLabNum,PatNum,ProvNum,DATE(DateTimeReported) AS DateReported FROM medlab WHERE OrderingProvLName<>'' AND OrderingProvFName IN ('',OrderingProvLName) ORDER BY DateReported DESC;
+```
+
+Labs in a chart that was merged into another (bug 31), with the patient it was merged into. The lab's window, Medical Lab Edit, moves them (the **...** button of its Patient box):
+
+```sql
+SELECT m.MedLabNum,m.PatNum,l.PatNumTo,DATE(m.DateTimeReported) AS DateReported FROM medlab m INNER JOIN patientlink l ON l.PatNumFrom=m.PatNum AND l.LinkType=1 ORDER BY DateReported DESC;
+```
+
+Labs of patients who share name and birth date with another one (bug 25):
+
+```sql
+SELECT m.MedLabNum,m.PatNum,DATE(m.DateTimeReported) AS DateReported FROM medlab m INNER JOIN patient p ON p.PatNum=m.PatNum
+WHERE EXISTS (SELECT * FROM patient o WHERE o.LName=p.LName AND o.FName=p.FName AND o.Birthdate=p.Birthdate AND o.PatNum<>p.PatNum AND o.PatStatus NOT IN (3,4)) ORDER BY DateReported DESC;
+```
+
+## Left as they are
+
+- **The ordinary HL7 reader** (`B/HL7/MessageParser.cs`, `B/HL7old/`) has the same harm for a merged chart (a message with its number changes the archived chart), for two patients of one name and birth date
+  (`Patients.GetPatNumByNameAndBirthday`: the patient, the guarantor, and the older eClinicalWorks reader; also `Misc/EhrCCD.cs`), and for an impossible date (`FieldParser.DateTimeParse`). It is replaced by the API's reader ([api-hl7.md](../specs/api-hl7.md)).
+- A second `OBR` under one `ORC` still overwrites the first one's test in the order.
+
+## Gate (2026-12-24)
+
+Full build, and passed: `BPROCTests` 196, `ImagingTests` 239, `ImagingCaptureTests` 1,032, 9 skipped of 1,041, `EhrTests` 328, 2 skipped of 330, `MiddleTierMockTests` 152, `NoHqTests` 147, `ProjectFileTests` 171, 1 skipped of 172,
+`UnitTests` 1,722, 3 skipped of 1,725.

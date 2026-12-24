@@ -494,6 +494,15 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   them, and move them in Images or detach them), and the Audit Trail of both patients has a line.
 - Medical Labs: the one-time reading of old messages keeps the labs whose message cannot be read; it deleted them.
 - Medical Labs: a lab without results can be deleted; it ended with an error.
+- **Medical lab messages** ([port note](../port-notes/BUGS-MEDLAB.md), with lists an administrator can make of labs to look at):
+  - A note of an order that has no result yet stays with that order; it could be added to a result of the order before it. Its PDF is kept; it was left out. Notes after the order or a specimen, and specimens before the results, are kept too.
+  - When two patients have the same name and birth date, neither gets the lab: it waits in Medical Labs without a patient, for you to attach. The first of the two got it.
+  - A lab for a chart that was merged into another goes to the patient it was merged into; it went into the archived chart. One for a deleted chart waits in Medical Labs.
+  - An order that comes without a status is Final, no longer Corrected. The ordering provider's first name no longer replaces the last name.
+  - A message without results is read; it ended with an error. A date that does not exist is left blank, and Medical Labs always lists an order without a reported date.
+  - A message that is built wrong is refused before anything is stored; it could leave part of its orders, or lose some without a word.
+  - A file in a message that is not a PDF is no longer stored as a PDF that does not open; it stays in the message's own file.
+- Medical Labs: the one-time reading of old messages no longer stops half way at a message that is built wrong, and deletes the old PDFs it replaces. A PDF another document uses stays, also when you delete a lab.
 - Problem list: deleting a problem needs the permission, and a code picked and then cancelled is not saved.
 - Screenings: Delete in a new screening no longer deletes the one before, and the next child no longer gets the birth date, age or grade of the one before.
 - Evaluations: a typed overall grade number is saved, and a cancelled new evaluation is not left in the list.

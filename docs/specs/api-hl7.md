@@ -1,6 +1,6 @@
 # HL7 messages through the OpenPMS API (design)
 
-Status (2026-12-23): design; step 1 is built ([HL7-GUARD](../port-notes/HL7-GUARD.md)). Read against the program's `main` at `128d3ee79`, the specification at `7c43fd0` and the service at `db3b082`. Part of
+Status (2026-12-24): design; step 1 is built ([HL7-GUARD](../port-notes/HL7-GUARD.md)), and the program's reader of medical labs is put right ([BUGS-MEDLAB](../port-notes/BUGS-MEDLAB.md)). Read against the program's `main` at `128d3ee79`, the specification at `7c43fd0` and the service at `db3b082`. Part of
 [api-migration.md](api-migration.md); it closes the rows about HL7 in the parity tables of [setup lists](../port-notes/MA-ROUTE-1.md#parity), [procedures](../port-notes/MA-ROUTE-PROC.md#parity),
 [patients](../port-notes/MA-ROUTE-PAT.md#parity) and [appointments](../port-notes/MA-ROUTE-APPT.md#parity).
 
@@ -68,7 +68,7 @@ not part of the interface and stay as they are.
 - **Served:** the definitions (`saveHL7Def`, `deleteHL7Def`, `getHL7DefWhole`), the list of messages and their note; and the four saves the program's reader was to call one after another: `importHl7Patient`,
   `importHl7Appointment`, `importHealthHistory` and `createProcedures` with the source `Hl7`.
 - **Specified, not served:** `createHL7Msg` and `updateHL7Msg`, which any signed-in user may call; `createHL7ProcAttach`; every write of `medlab*` but the move to a patient.
-- **Missing:** `oidexternal` for patients, appointments and providers, the medical lab import, every outgoing message, any reading of HL7 text.
+- **Missing:** `oidexternal` for patients, appointments and providers, every outgoing message, any reading of HL7 text. The medical lab import is specified since (`importMedLabMessage`, 5.1), in the specification at `b00f88fcf1e0`.
 - **Of use:** a client of the kind Service with a user it acts as; jobs that follow the practice's own setup (`HieExport`, `EmailInbox`); shared folders the server may write to (`API_FILE_SHARES`); SFTP with
   checked host keys; alerts that name records.
 
@@ -155,7 +155,7 @@ Each lands switched off and leaves `main` releasable.
 | **3. Incoming** (service) | The reader with every definition but the lab's, `importHl7Message`, `processHL7Msg` | reading and testing messages without a connection |
 | **4. The job** (service), windows (program) | Folder, TCP, SFTP, settings, alerts; HL7 Defs, HL7 Messages; the feature `Hl7Interface` on `/hl7msgs` listed, and `getCapabilities` answered before a sign-in (5.1) | the same areas **at practices with a definition** |
 | **5. Older eClinicalWorks** (service) | 4.6; the feature `Hl7EcwOlder` | the same areas at practices with that setup |
-| **6. Medical labs** (service) | The lab reader and its import, with the chart's lab part and images; the feature `Hl7MedLab` | the lab part of the chart, and images, at practices with a lab interface |
+| **6. Medical labs** (service) | The lab reader (`importMedLabMessage`) and the job's call of it, with the chart's lab part and images; the feature `Hl7MedLab` | the lab part of the chart, and images, at practices with a lab interface |
 | **7. Clean-up** (program) | `OpenPmsDentalHL7`, `B/HL7`, `B/HL7old` but the EHR exports, and the C# writers go; `DirectWriters.tsv` has no `hl7*` or `medlab*` writer | |
 
 Each of the three has a feature of its own, because they come one after another: with one alone, the guard would let a practice with the older formats or a lab through at step 4.
@@ -167,7 +167,8 @@ Until step 4, 5 or 6 (whichever it uses), a practice with HL7 stays on the relea
 
 | Operation | Fields | Rules |
 |---|---|---|
-| **`importHl7Message`** `POST /hl7msgs/Import` | `MsgText`; `Interface` (`Practice`, `MedLab`). Answers `HL7MsgNum`, `Result` (`Taken`, `TakenBefore`, `Refused`), `Reason`, `PatNum`, `IsNewPatient`, `GuarantorPatNum`, `AptNum`, `ProcNums`, `MedLabNums`, `LeftOut[]` (`Segment`, `Sequence`, `Reason`, `Code`), `AckText` | 4.2; what the job itself calls. `Setup`, for trying an interface with a message by hand |
+| **`importHl7Message`** `POST /hl7msgs/Import` | `MsgText`. Answers `HL7MsgNum`, `Result` (`Taken`, `TakenBefore`, `Refused`), `Reason`, `PatNum`, `IsNewPatient`, `GuarantorPatNum`, `AptNum`, `ProcNums`, `LeftOut[]` (`Segment`, `Sequence`, `Reason`, `Code`), `AckText` | 4.2; what the job itself calls. `Setup`, for trying an interface with a message by hand. Not for a medical lab's message: that has a door of its own, the next one |
+| **`importMedLabMessage`** (specified) | A medical lab's message, whole. Answers its orders and how many files inside it could not be stored | The only door for these messages, called by the service that receives the files: the job of step 6. It checks the whole message, archives it in the image folder under a name made from its text, so the same text is taken in once, and logs one line. The one-time reading of old messages is **`reconcileMedLabs`** ([chart](api-chart-clinical.md), 4.11), called by Medical Labs: it checks all messages before the first write, and an order whose own message cannot be read stays. Both read as the program does (section 8, bugs 16, 17 and 22 to 35) |
 | **`processHL7Msg`** `POST /hl7msgs/{HL7MsgNum}/Process` | none; the same answer | `Setup`; an incoming failed message whose text is still there: 409 `already_taken`, `text_gone` |
 | **`resendHL7Msg`** `POST /hl7msgs/{HL7MsgNum}/Send` | none | `Setup`; an outgoing failed one only |
 | **`sendHl7Charges`** `POST /hl7msgs/Charges` | `Kind` (`Procedures`, `AppointmentNotes`, `TreatmentPlan`), `PatNum`, `AptNum`, `ProcNums`, `PdfBase64`, `Description`, `CountsAsSent` (Finish and Send: its button becomes Revise). Answers `HL7MsgNum` | DFT with its `hl7procattach` rows in one save. The program's checks and words (duplicates, missing notes and signatures); 409 `no_message_defined` with today's text |
@@ -185,7 +186,7 @@ The database account needs INSERT on `hl7msg`, `hl7procattach` and the lab table
   `sendHl7Charges` after the save. If that call gets no answer the save stands, the window says the message was not sent, and the button still offers it (`MessageWasSent` finds none).
 - **HL7 Defs:** the check of the connection, the allowed addresses, whether the interface runs. **HL7 Messages:** opens on failed ones from the alert, **Process Again**, **Send Again**, a plain reason. Both in their
   present windows, with a gallery and a how-to guide.
-- **Medical Labs** is unchanged; its one-time reading of old messages (`MedLabs.Reconcile`) goes through `importHl7Message` with the stored file.
+- **Medical Labs** is unchanged; its one-time reading of old messages (`MedLabs.Reconcile`) becomes one call of `reconcileMedLabs`.
 
 ## 7. Parity
 
@@ -213,7 +214,7 @@ patients; how a patient is found; races and marital states by the same words; no
 
 ## 8. Bugs found
 
-All read in the code. **All are fixed in the API** and, but for 8, not in the program, whose readers and writers are replaced and in no release. **D** marks those that lose or falsify data.
+All read in the code. **All are fixed in the API** and, but for 8, not in the program, whose readers and writers are replaced and in no release; those of the **medical lab reader** (16, 17, 22 to 35) are fixed in the program too, because the one-time reading of old messages in Medical Labs uses it, and the rule each names is the API's as well. **D** marks those that lose or falsify data.
 
 1. **D** Parser:30-36 with `DI/HL7Msgs.cs:164`: a message counts as "already in the db" also when the stored one **failed** (`GetOneExisting` asks for the text alone). So the next try, five seconds later in a folder,
    returns without doing anything; `S/ServiceHL7.cs:538` then deletes the file, and over TCP the sender gets "accepted" (801). Any passing error, such as a database restart, loses the message for good.
@@ -241,13 +242,39 @@ All read in the code. **All are fixed in the API** and, but for 8, not in the pr
     is never sent. With no SRR in the definition, Parser:506 fails after the change was saved, and the sender hears it was refused.
 14. `S/ServiceHL7.cs:230`: with SFTP nothing is sent; outgoing messages pile up as pending, and nobody is told. The API makes none for such a definition, and HL7 Defs says that it only receives.
 15. **D** `DI/HL7Msgs.cs:152`: the text of messages older than four months is blanked whatever their state: one that was still waiting (the service was off) is then sent empty and marked sent.
-16. **D** Lab parser:729: when the lab's first entry of the ordering provider has no first name, the first name of the next one is stored as the **last** name.
-17. **D** Lab parser:170, 429: a lab message is written as it is read and has no check for a copy. One that fails part way (one without any result does: `MedLabResults.Update(null)`) leaves its orders, and if the lab's
-    server still has the file it is read again each minute and adds them again. If the server deletes what was read, as the code expects, the results exist only as a file in the image folder, and nobody is told.
+16. **D** Lab parser, `ProcessORC`: when the lab's first entry of the ordering provider has no first name, the first name of the next one is stored as the **last** name. Rule: as the first name, as `ProcessOBR` does. **Fixed.**
+17. **D** Lab parser: a message without any result ends in an error after its orders are written (`MedLabResults.Update(null)`), and every other error also leaves what was written before it. If the lab's server still has the file it is read
+    again each minute and its orders are added again. Rule: such a message gives its orders, and the lab's window opens for them (it asked the database for no numbers, an SQL error);
+    what cannot be read is refused before the first write (24, 28). **Fixed.** Left to the API: a check for a copy (the same text is taken in once), and
+    telling staff of a message that was refused; the program only writes that to the log, and the message stays in the image folder.
 18. `FieldConstructor.cs:932`: the code system of a race is never added (the assignment inside `ForEach` has no effect), so the receiver, this program too (Parser:1540), reads the code as "other".
 19. Parser:396, 747, 1731 (and about 40 more, many of them only with verbose logging) and `B/HL7old/EcwSIU.cs:50`: patients' names go into the Windows log.
 20. `S/ServiceHL7.cs:501-506`: an error while listing the folder (a share away for a moment) is not caught in the timer's thread and ends the service.
 21. `S/ServiceHL7.cs:144`: the older reader runs only when eClinicalWorks is enabled. Mountainside, whose setup names a folder and nothing else reads it, has never been read.
+
+22. **D** Lab parser: the reader keeps the current result when the next order begins. A note at the level of a result, in an order without one (after its file), goes to the result of the **order before it**, or ends in an error when there is none;
+    a file after an order's `OBR`, or after any note, is dropped without a word. Rule: a **note** of an order without a result is the order's (`NoteLab`). A **file** goes to the result before it in its own order; when there is none, or that has a file
+    already, it gets a `medlabresult` row of its own under its order: `DocNum`, `ResultStatus` F, `ObsSubType` PDF, all texts empty. Move and Delete find it like any other. Nobody sees a line: `MedLabFacilities.GetFacilityList` leaves such a row out,
+    so it takes neither the heading of its order nor the place of a result. **Fixed.**
+23. Lab parser: the second and later of several notes, files or specimens in a row are looked at again when they run up to the first `ZPS`. Nothing is doubled with the built-in definition, which has no place for a note after a note; a definition of the
+    practice's own that has one doubles them. Rule: each segment once. **Fixed.**
+24. Lab parser: a message without a `ZPS`, which the definition requires, ends in an error of the program (an index), after the patient's outside number may have been stored. Rule: refused, in the reader's words. **Fixed.**
+25. **D** Lab parser, `GetPatFromPID`: of two patients with the same name and birth date the first the database gives gets the lab. Rule: neither; the lab waits without a patient in Medical Labs, where a person attaches it. **Fixed.**
+26. **D** `B/HL7/FieldParserMedLab.cs`: an impossible date (month 13, day 0) stops the message after rows are written; one in the birth date also stops the window that attaches a lab to a patient. Rule: stored blank; with a day that exists, an hour that does
+    not is midnight, and a minute that does not is 0. Medical Labs lists an order without a reported date whatever dates are asked for; it was in no list. **Fixed.**
+27. **D** Lab parser: an order whose `OBR` ends before its status, or that has no `OBR`, is stored as Corrected, because 0 is C. Rule: F, final, as `ResultStatusParse` says of itself. **Fixed.**
+28. **D** Lab parser: `OBR`, `OBX`, `ZEF` or `SPM` before the first `ORC` are dropped without a word; a message without any `ORC` becomes one order, however many it has; and after a second `MSH` or `PID` the orders go to the **first** patient. Rule: refused before
+    anything is written. **Fixed.**
+29. Lab parser: a file inside a message that is no PDF by its content is stored as a `.pdf` nobody can open. Rule: not stored, counted (`Process` says how many) and logged with the reason, as are files with a missing part or that cannot be decoded; the
+    message's own file has them. When the message is **not archived** (images kept in the database) a file that is no PDF is stored as it came, and logged: it would be the last copy. **Fixed.**
+30. `DI/MedLabs.cs`: the one-time reading leaves the files of the documents it replaces in `MedLabEmbeddedFiles`. Rule: deleted with the document; a file that another document of the same patient (or of none) names stays, also when a report is deleted. **Fixed.**
+31. **D** Lab parser, `GetPatFromPID`: a chart that was **merged** into another is archived, not deleted, and a lab with its number goes into it. Rule: the patient it was merged into, whatever the old chart's status, following further merges and never in a
+    circle (`PatientLinks.GetPatNumMergedInto`); the name of either chart counts as a match. Without a merge archived and deceased patients get their labs as before; a **deleted** one counts as not found. **Fixed.**
+32. **D** `DI/MedLabs.cs`, `Reconcile`: a message that is refused stops the reading half way: the labs read before it are there twice, and the next attempt ends at the same message. Rule: all messages are read and checked before the first write; one that is refused
+    is counted, and its labs stay. **Fixed.**
+33. **D** Lab parser: a note after an `ORC` or an `SPM` is dropped. Rule: the order's `NoteLab`. A segment the reader does not know, between a segment and its note, changes nothing. **Fixed.**
+34. **D** Lab parser: a specimen (`SPM`) directly after an `OBR` is dropped. Rule: kept, wherever it is in its order. **Fixed.**
+35. **D** Lab parser: what is being read is kept in static fields. The service reads one message after another, but a middle tier server can be asked for two one-time readings at once, which would mix two messages. Rule: one message at a time. **Fixed** (a lock).
 
 ## 9. Tests
 

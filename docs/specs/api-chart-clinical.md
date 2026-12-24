@@ -462,23 +462,24 @@ users to providers; the API does the matching, rows and lines of 3.5 in one call
 insert or update, one per root and number.
 
 **4.11 Lab order, Save** → **`saveEhrLab`**: the whole object (3.10), with `Event` Lab or Rad for a new one (`F/FormEhrLabOrders.cs:140`, by the LOINC class). 409 `newer_result`
-when the stored one is newer (bug 19). **`setEhrLabImages`**. Medical labs: **`importMedLabMessage`** (the HL7 service hands over the message; or the parser stays there and sends
-rows: the service's design decides), **`moveMedLabsToPatient`**, **`setMedLabProvider`**, **`deleteMedLabReport`**.
+when the stored one is newer (bug 19). **`setEhrLabImages`**. Medical labs: **`importMedLabMessage`** (the service that receives the files
+hands over the message, [HL7](api-hl7.md#51-operations-needed)), **`moveMedLabsToPatient`**, **`setMedLabProvider`**, **`deleteMedLabReport`**.
 
-**`reconcileMedLabs`** (to be specified; `MedLabs.Reconcile`, `F/FormMedLabs.cs:44`): the medical labs without a patient, read again from their messages, once in a database's life, for the files inside them. No body.
+**`reconcileMedLabs`** (specified at `b00f88fcf1e0`; `MedLabs.Reconcile`, `F/FormMedLabs.cs:44`): the medical labs without a patient, read again from their messages, once in a database's life, for the files inside them. No body.
 Permission `ChartModule`.
 
 1. *When:* the preference `MedLabReconcileDone` is off and images are not kept in the database (`AtoZfolderUsed`); else nothing is done (answer: zeros). The window asks first, with the number of labs without a patient.
-2. *Read:* every `medlab` with `PatNum` 0, and once for each different `FileName` the message's text, that path under the image folder.
+2. *Read:* every `medlab` with `PatNum` 0, and once for each different `FileName` the message's text, that path under the image folder. **All** messages are read and checked before the first is written
+   ([HL7](api-hl7.md#8-bugs-found), bug 32).
 3. *Each message* is handled as one that arrives now (`MessageParserMedLab.Process`, `importMedLabMessage`): the patient of its PID segment when there is one now, else none; new `medlab`, `medlabresult`,
    `medlabspecimen`, `medlabfacattach` (and `medlabfacility`) rows; for each file inside it a `document` and the file, in the patient's folder or, without a patient, in `MedLabEmbeddedFiles`. The new orders keep the
    message's `FileName`.
 4. *Then* the old orders of the messages that were read are deleted, with the orders without a patient of the same specimen that are not new: attachments, specimens, results, orders, then their documents and files.
-   An order whose message cannot be read, or gives no order, **stays as it is** (bug 72). An error of the message's handling itself (no HL7 definition is on, a message built wrong) stops it before anything is
-   deleted, and the preference stays off.
+   A file that another document names stays. An order whose message cannot be read, or is refused because it is built wrong, **stays as it is** (bug 72) and counts as failed. When no HL7 definition is on, it stops before
+   anything is written, and the preference stays off.
 5. *Last:* `MedLabReconcileDone` is set, also when some messages failed, and signal Prefs. Stopped in the middle, it can be run again: orders of the first run that have no patient are read and replaced like the old ones;
    those it gave to a patient must not be made a second time (the program makes them twice).
-6. *Answer:* the orders read, the orders made, the messages that failed, the files that could not be deleted. The window shows the sum of the last two after `Number failed:`.
+6. *Answer:* the orders read, the orders made, the messages that failed, the files that could not be stored or deleted. The window shows the sum of the failures after `Number failed:`.
 7. *Log:* the program writes no line. The API writes one, for no patient, with the four numbers, as for its other deletes
    ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)); never a path or a name.
 
