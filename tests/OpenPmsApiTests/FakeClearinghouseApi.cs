@@ -23,6 +23,10 @@ namespace OpenPmsApi.Tests {
 		public string Ack { get; set; }=MakeInterchange("FA","999");
 		///<summary>A batch is refused with this problem code (400), when set.</summary>
 		public string BatchProblemCode { get; set; }="";
+		///<summary>So many batches are refused as busy (409) before one is taken.</summary>
+		public int CountBatchBusy { get; set; }
+		///<summary>Batches are refused because another one has their numbers (409).</summary>
+		public bool IsBatchNumberInUse { get; set; }
 		///<summary>The next X12 answer is not X12 (a text the transport must refuse).</summary>
 		public bool IsNextAnswerNotX12 { get; set; }
 		///<summary>The reports, by number: their listing and their X12.</summary>
@@ -145,6 +149,13 @@ namespace OpenPmsApi.Tests {
 			}
 			if(BatchProblemCode!="") {
 				return FakeApiServer.Problem(400,BatchProblemCode,"The batch is not valid X12.");
+			}
+			if(CountBatchBusy>0) {
+				CountBatchBusy--;
+				return FakeApiServer.Problem(409,"record_busy","Another batch with these numbers is being taken in.");
+			}
+			if(IsBatchNumberInUse) {
+				return FakeApiServer.Problem(409,"batch_number_in_use","Another batch has these numbers.");
 			}
 			string idempotencyKey=recordedRequest.GetHeader("Idempotency-Key");
 			if(idempotencyKey!="" && _dictBatchesByKey.TryGetValue(idempotencyKey,out string? ackReplayed)) {

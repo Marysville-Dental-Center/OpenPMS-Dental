@@ -1,6 +1,6 @@
 # Insurance setup and fees onto the OpenPMS API (API-MIGRATE, track M-F)
 
-Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: fifteen are still to close, all in the API, eleven of them specified at `a71cb52`). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
+Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: fifteen are still to close, all in the API, thirteen of them specified at `fe8ef7e`). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
 
 Inventory and design, 2026-12-22, read from the program's source; section 7 says what was built. Part of [the plan](api-migration.md). Short names: **BIZ**
 `OpenPmsDentalBusiness/Data Interface`, **FRM** `OpenPmsDental/Forms`, **FRW** `WpfControlsOD/Frms`, **MOD** `OpenPmsDental/Main Modules`. `plan #81` in a log text is the
@@ -244,7 +244,7 @@ current clinic, or clinic 0 of a **global** schedule, else `User is clinic restr
 |---|---|---|
 | `SynchList` (653) | the Procedure Codes grid (FRM/FormProcCodes2.cs:389). Typed fees are kept and saved together on a change of schedule, on close and before every tool: insert, update and delete by comparing the list read with the list edited | ProcFeeEdit, FKey the code: `Procedure: C, Fee: $n, Fee Schedule: S[, effective d]. Manual edit in grid from Procedure Codes list.`; LogFeeEdit, FKey the fee: `Fee changed` |
 | `Insert`, then `Update` or `Delete` | Edit Fee, from Edit Procedure Code, More Fees and Edit Claim Procedure: a 0 fee is inserted **before** the window, deleted on Cancel; blank deletes | `Procedure: C, Fee: $n, Fee Schedule: S. Manual edit in Edit Fee window.`; `Fee Updated`. Edit Claim Procedure logs first `Procedure: C, Fee: $n, Fee Schedule: S. Manually launched Edit Fee window via Edit Claim Procedure window.` and `Fee Inserted` |
-| `SaveAllowedFeesFromClaimPayment` (FeeL.cs:122) | claims; the service has it (`allowed_fees.rs`) | as built |
+| `SaveAllowedFeesFromClaimPayment` (FeeL.cs:122) | claims; the service has it (`allowed_fees.rs`), in `receiveClaimPayment` and `receiveEraClaim`: there is no operation for these fees alone | as built |
 | `FeeL.ImportFees` (FeeL.cs:11) | the Setup Wizard's import only; no effective dates | ImportFees' texts, with `, , New Fee:` |
 | the fee tools | S17 | S17 |
 | `DeleteMany` | `ProcedureCodes.TcodesClear` (ProcedureCodes.cs:835; M-B), maintenance | none; `dbmlog` |

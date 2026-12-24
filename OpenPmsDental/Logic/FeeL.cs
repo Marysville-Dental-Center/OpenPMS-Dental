@@ -125,21 +125,11 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>MA-ROUTE-INS: false when the OpenPMS API refused the fee, which was shown.</summary>
-		private static bool TrySaveFee(Action actionSave) {
-			try {
-				actionSave();
-				return true;
-			}
-			catch(ClaimsAreaFailedException ex) {
-				InsuranceL.ShowRefusal(ex);
-				return false;
-			}
-		}
-
 		///<summary>The list of ClaimProcs passed in must all be for the same insurance plan.
-		///Updates fee schedules with the AllowedOverrides from the list of ClaimProcs.</summary>
+		///Updates fee schedules with the AllowedOverrides from the list of ClaimProcs. Only for a payment that the program itself saves: with the OpenPMS API's claims,
+		///receiveClaimPayment and receiveEraClaim ask and save the fees with the payment, in this window's words. A fee saved alone would be entered as one of Edit Fee.</summary>
 		public static void SaveAllowedFeesFromClaimPayment(List<ClaimProc> listClaimProcs,List<InsPlan> listInsPlans) {
+			InsuranceCalls.CheckDirect("FeeL.SaveAllowedFeesFromClaimPayment");
 			if(!Security.IsAuthorized(EnumPermType.FeeSchedEdit,true) && !Security.IsAuthorized(EnumPermType.AllowFeeEditWhileReceivingClaim,true)) {
 				return;
 			}
@@ -186,19 +176,12 @@ namespace OpenPmsDental {
 					fee.ClinicNum=(FeeScheds.GetFirst(x => x.FeeSchedNum==allowedFeeSchedNum).IsGlobal) ? 0 : procedure.ClinicNum;
 					fee.ProvNum=(FeeScheds.GetFirst(x => x.FeeSchedNum==allowedFeeSchedNum).IsGlobal) ? 0 : procedure.ProvNum;
 					fee.Amount=listClaimProcs[i].AllowedOverride;
-					if(!TrySaveFee(() => Fees.Insert(fee))) {
-						return;
-					}
+					Fees.Insert(fee);
 				}
 				else {
 					fee.Amount=listClaimProcs[i].AllowedOverride;
 					datePrevious=fee.SecDateTEdit;
-					if(!TrySaveFee(() => Fees.Update(fee))) {
-						return;
-					}
-				}
-				if(InsuranceCalls.IsOn()) {
-					continue;//MA-ROUTE-INS: the API wrote the audit trail
+					Fees.Update(fee);
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.ProcFeeEdit,0,Lan.g("FormClaimPayTotal","Procedure")+": "+ProcedureCodes.GetStringProcCode(fee.CodeNum)
 					+", "+Lan.g("FormClaimPayTotal","Fee")+": "+fee.Amount.ToStringNetFx("c")+", "+Lan.g("FormClaimPayTotal","Fee Schedule")+" "+FeeScheds.GetDescription(fee.FeeSched)

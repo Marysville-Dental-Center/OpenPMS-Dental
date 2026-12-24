@@ -84,6 +84,7 @@ namespace OpenPmsApi.Tests {
 				("ClaimFormItems.Insert",() => ClaimFormItems.Insert(new ClaimFormItem())),
 				("Clearinghouses.Insert",() => Clearinghouses.Insert(new Clearinghouse())),("Clearinghouses.Update",() => Clearinghouses.Update(new Clearinghouse(),new Clearinghouse())),
 				("InsPendings.DeleteForPatient",() => InsPendings.DeleteForPatient(10)),
+				("FeeL.SaveAllowedFeesFromClaimPayment",() => OpenPmsDental.FeeL.SaveAllowedFeesFromClaimPayment(new List<OpenPmsDentalBusiness.ClaimProc>(),new List<InsPlan>())),
 				("TrojanQueries.UpdatePlan",() => TrojanQueries.UpdatePlan(new TrojanObject(),1,false)) };
 			foreach((string name,Action action) in arrayWriters) {
 				InvalidOperationException ex=Assert.ThrowsExactly<InvalidOperationException>(action,name);

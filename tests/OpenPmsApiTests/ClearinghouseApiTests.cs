@@ -98,6 +98,31 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(error.Contains("Synthetic detail"),"The problem's detail is not shown.");
 		}
 
+		///<summary>Two computers can take the same batch number. While the API takes the other batch in, it is asked again, with the same key; then it says whether the number is free.
+		///</summary>
+		[TestMethod]
+		public void SendBatch_NumbersBusy_AreAskedForAgain_AndInUse_LeavesTheClaimsUnsent() {
+			using Rig rig=new Rig();
+			Clearinghouse clearinghouse=new Clearinghouse { ClearinghouseNum=3,HqClearinghouseNum=3,CommBridge=EclaimsCommBridge.OpenPmsApi };
+			string x837=FakeClearinghouseApi.MakeInterchange("HC","837",13);
+			List<TimeSpan> listWaits=new List<TimeSpan>();
+			bool Send(out string ack,out string error) => OpenPmsApiClearinghouse.SendBatch(rig.Client,clearinghouse,13,x837,out ack,out error,listWaits.Add);
+			rig.Fake.CountBatchBusy=2;
+			Assert.IsTrue(Send(out string ack,out string error));
+			Assert.AreEqual((rig.Fake.Ack,"",2,1),(ack,error,listWaits.Count,rig.Fake.ListBatches.Count));
+			Assert.AreEqual(1,rig.GetRequests("/clearinghouse/batches").Select(x => x.GetHeader("Idempotency-Key")).Distinct().Count());
+			listWaits.Clear();
+			rig.Fake.CountBatchBusy=100;
+			Assert.IsFalse(Send(out ack,out error),"Not for ever.");
+			Assert.AreEqual(5,listWaits.Count);
+			Assert.AreNotEqual("",error);
+			rig.Fake.CountBatchBusy=0;
+			rig.Fake.IsBatchNumberInUse=true;
+			Assert.IsFalse(Send(out ack,out error));
+			Assert.AreEqual(("",OpenPmsApiClearinghouse.MessageNumberInUse),(ack,error));
+			Assert.AreEqual(1,rig.Fake.ListBatches.Count);
+		}
+
 		[TestMethod]
 		public void SendBatch_ApiWithoutTheClearinghouse_IsRefusedBeforeSending() {
 			using Rig rig=new Rig(isServed:false);

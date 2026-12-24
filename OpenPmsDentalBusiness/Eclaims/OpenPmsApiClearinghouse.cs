@@ -143,20 +143,39 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				+Convert.ToHexString(arrayHash,0,8).ToLowerInvariant();
 		}
 
+		///<summary>Another batch under the same numbers is being taken in: the same one again, or another computer's. Asked again, the API can say which.</summary>
+		private const string CODE_BUSY="record_busy";
+		///<summary>Another batch with these numbers was taken in within the last 14 days. Nothing of this one was kept or sent.</summary>
+		private const string CODE_NUMBER_IN_USE="batch_number_in_use";
+		///<summary>How often a busy batch is asked for again, and how long it is waited before each.</summary>
+		private const int BUSY_TRIES=5;
+		private static readonly TimeSpan _timeSpanBusy=TimeSpan.FromSeconds(2);
+		public const string MessageNumberInUse="Another batch with the same number was sent in the last 14 days, so these claims were not sent. Send them again: they get the next batch number.";
+
 		///<summary>Sends the batch's 837 to the API. True with its acknowledgement (a 999 or TA1) in ack; false with the reason in error, and then the
-		///claims stay unsent.</summary>
+		///claims stay unsent. An acknowledgement is always this batch's own: the API refuses another one with the same numbers. actionWait: the wait before a busy batch is
+		///asked for again (tests).</summary>
 		public static bool SendBatch(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,int batchNum,string x837,out string ack,
-			out string error)
+			out string error,Action<TimeSpan>? actionWait=null)
 		{
 			ack="";
 			error="";
 			try {
-				ack=clearinghouseApiClient.SubmitBatch(x837,MakeBatchIdempotencyKey(clearinghouseClin.HqClearinghouseNum,batchNum,x837));
+				string key=MakeBatchIdempotencyKey(clearinghouseClin.HqClearinghouseNum,batchNum,x837);
+				for(int i=0;;i++) {
+					try {
+						ack=clearinghouseApiClient.SubmitBatch(x837,key);
+						break;
+					}
+					catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_BUSY && i<BUSY_TRIES) {
+						(actionWait??System.Threading.Thread.Sleep)(_timeSpanBusy);
+					}
+				}
 				ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" sent; acknowledgement received.");
 				return true;
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
-				error=GetFailureMessage(ex);
+				error=ex is ApiException apiException && apiException.Code==CODE_NUMBER_IN_USE ? MessageNumberInUse : GetFailureMessage(ex);
 				ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" not sent: "+ex.GetType().Name);
 				return false;
 			}
