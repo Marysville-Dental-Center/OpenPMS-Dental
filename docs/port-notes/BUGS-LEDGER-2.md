@@ -199,23 +199,6 @@ Gate (2026-12-24), once for these commits together: full build, no errors. BAUDI
 SWMAPTests 24, VendorDirectTests 900 and VGPTests 78, all passed; FB2Tests 436 of 438, OpenPmsApiTests 2273 of 2297, PayPlanTests 30 of 31, ProjectFileTests 171 of 172, StatementTests 15 of 16 and UnitTests 1722 of 1725,
 the rest skipped. (In that run one new test, `Run_DatedInLockedTime_IsRefused`, had filled in an amount the window refuses; corrected, and BPAYTests run again.)
 
-## Proposed release-note lines
-
-- **The program asks before a card is charged the same amount twice in a day,** for every card company: "This patient already has a card payment of this amount today. Charge again?". Before, only Global
-  Payments V2 asked.
-- **A whole card number is never stored.** Edit Credit Card keeps only the last four digits of a number typed there, and says so; before, it stored the number and only showed it masked. Payment notes,
-  statement e-mails, the Audit Trail and the recurring charges' log never show a whole number either, also for cards saved earlier.
-- **Changing the provider of an adjustment** needs the right to change the payment of every split on it, not only of the first; a payment in a locked month doesn't change.
-- **Add Multiple Adjustments** asks about Transworld for each kind of adjustment type in the list, and keeps to the global lock date also for amounts of $0.00.
-- **Payment plans in locked time.** A payment plan whose date is in the locked time can no longer be saved or deleted by typing a newer date first.
-- **Overcharged Payment Plans report.** A procedure on two plans is compared with each plan's own charges, and a procedure whose adjustment was paid too is listed once, so Fix offsets it once.
-- **Close Payment Plans** closes a plan that is paid to the cent, and removes the recurring charge of the saved card with it, as closing the plan in its own window does. Before, a card could be charged on for a
-  closed plan.
-- **Finance, billing and late charges** keep to the global lock date: a run dated in the locked time is refused, and so is the undo of one.
-- **The Audit Trail no longer has the text of a repeating charge's note,** only whether there is one.
-- **An adjustment of $0.00 on an older day** can be saved by everyone who has Adjustment Edit Zero, not only by users without Adjustment Create.
-- **Adjustment types denied to a user group** are denied to a user only when all the user's groups deny them.
-
 ## New texts
 
 - "This payment already has an approved card transaction. Another charge or refund is saved as a payment of its own, dated today, and this payment stays as it is. Continue?"
