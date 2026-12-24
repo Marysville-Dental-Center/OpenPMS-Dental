@@ -1020,6 +1020,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 73. `F/FormPayment.cs`: Global Payments V1's web page approved less than the amount typed, and the payment was stored with the amount typed. **Fixed**: the amount approved, and staff are told, as for the terminal.
 74. `F/FormPayConnect2.cs`: PayConnect's payment form charges the card by itself; when its success message did not reach the window, closing the window forgot the charge. **Fixed**: PayConnect is asked by the order
     number first; when the card was charged the window stays open and says so.
+76. `F/FormPayment.cs`, `B/WebBridges/PaySimple.cs`: the note of a payment by X-Charge or PaySimple had the token of the card in it ("XCACCOUNTID=", "PaySimple Account ID"). **Fixed**: X-Charge's line says "(not kept)"
+    (`CardNumberMask.MaskLine`), PaySimple's is gone. Notes already written stay as they are.
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date

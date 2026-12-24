@@ -389,6 +389,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   void.
 - **Audit Trail:** changes of installment plans, and of saved cards and their recurring charges wherever they are made, have a line. Delete Pending Charge needs the Payment Create permission. Card
   tokens in older entries, and in X-Web's answers for cards that were deleted, are removed by the update (step 2026122310).
+- **A card's token is no longer written into a payment's note** (X-Charge and PaySimple).
 
 ### Payments, deposits and payment plans
 

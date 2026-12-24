@@ -39,8 +39,21 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			return MASKED+(digits.Length>MaxDigits ? "XXXX" : digits.Substring(digits.Length-4));
 		}
 
-		///<summary>One line of a processor's answer or of a payment's note: the number of a line "ACCOUNT=" or "ACCOUNT:" is masked, every other line is left as it is.</summary>
+		///<summary>True when Mask changes it: a whole card number, or more digits than one has.</summary>
+		public static bool GetIsNumberToMask(string? text) {
+			return IsWholeNumber(text) || IsTooLong(text);
+		}
+
+		///<summary>What stands in a text where a saved card's token was.</summary>
+		public const string Removed="(not kept)";
+		private const string XCHARGE_TOKEN="XCACCOUNTID=";
+
+		///<summary>One line of a processor's answer or of a payment's note: the number of a line "ACCOUNT=" or "ACCOUNT:" is masked, and X-Charge's token of the card ("XCACCOUNTID=") is taken out; every
+		///other line is left as it is.</summary>
 		public static string MaskLine(string? line) {
+			if(line!=null && line.Length>XCHARGE_TOKEN.Length && line.StartsWith(XCHARGE_TOKEN,StringComparison.Ordinal)) {
+				return XCHARGE_TOKEN+Removed;
+			}
 			if(line==null || !line.StartsWith(ACCOUNT,StringComparison.OrdinalIgnoreCase) || line.Length<=ACCOUNT.Length || (line[ACCOUNT.Length]!='=' && line[ACCOUNT.Length]!=':')) {
 				return line??"";
 			}

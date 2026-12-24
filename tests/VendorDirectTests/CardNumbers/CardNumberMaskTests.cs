@@ -34,6 +34,8 @@ namespace VendorDirectTests.CardNumbers {
 		[DataRow("ACCOUNT","ACCOUNT")]
 		[DataRow("ACCOUNTTYPE=VISA","ACCOUNTTYPE=VISA")]
 		[DataRow("TRANSACTIONID=4111111111111111","TRANSACTIONID=4111111111111111")]
+		[DataRow("XCACCOUNTID=XAW3synthetic","XCACCOUNTID=(not kept)")]
+		[DataRow("XCACCOUNTIDUPDATED=T","XCACCOUNTIDUPDATED=T")]
 		[DataRow(null,"")]
 		public void MaskLine_MasksTheAccountLineOnly(string? line,string expected) {
 			Assert.AreEqual(expected,CardNumberMask.MaskLine(line));

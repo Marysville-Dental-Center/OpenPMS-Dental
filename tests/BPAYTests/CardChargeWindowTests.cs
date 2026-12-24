@@ -441,6 +441,22 @@ namespace BPAYTests {
 			Assert.AreEqual(1,CreditCards.Refresh(patient.PatNum).Count);
 			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE PermType="+POut.Int((int)EnumPermType.CreditCardEdit)+" AND PatNum="+POut.Long(patient.PatNum)));
 		}
+		///<summary>Bug 76: the payment's note had the saved card's token, X-Charge's and PaySimple's. The card itself is saved with it, as before.</summary>
+		[TestMethod]
+		public void ThePaymentsNote_HasNoTokenOfTheCard() {
+			SetUpXCharge("RESULT=SUCCESS","TYPE=Purchase","XCTRANSACTIONID=15042618","XCACCOUNTID=XAW3synthetic","ACCOUNT=XXXXXXXXXXXX1111","EXPIRATION=1230","APPROVEDAMOUNT=50.00");
+			(Patient patient,Payment payment)=NewPayment();
+			LedgerWindowRig.Run(() => {
+				FormPayment formPayment=Open(patient,payment);
+				LedgerWindowRig.WithOpen(formPayment,() => formPayment.MakeXChargeTransaction());
+			},funcDialog:PressSaveOnAny);
+			string note=StoredPayment(payment.PayNum)!["PayNote"].ToString()!;
+			StringAssert.Contains(note,"XCTRANSACTIONID=15042618");
+			Assert.IsFalse(note.Contains("XAW3synthetic"),note);
+			note=new PaySimple.ApiResponse { TransType=PaySimple.TransType.SALE,Status="Authorized",AuthCode="1",RefNumber="29124045",PaySimpleToken="7300000001",Amount=50 }.ToNoteString();
+			StringAssert.Contains(note,"29124045");
+			Assert.IsFalse(note.Contains("7300000001"),note);
+		}
 		#endregion X-Charge
 
 		///<summary>Edit Payment deletes an unsaved refund by itself. One whose card refund it voided is stored with its void: both stay, so that the account shows that nothing was given
