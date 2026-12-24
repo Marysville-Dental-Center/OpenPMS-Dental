@@ -190,7 +190,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-SETUP.md))
 
-- Opening a setup list or the Chart no longer saves the order of its rows, or a NewCrop provider record; only moving a row does.
+- Opening a setup list (also appointment views, filing codes, supplies, problems and the ortho lists) or the Chart, or closing Definitions, no longer saves the order of the rows, or a NewCrop provider record; only
+  a change to the list does.
 - XDR setup: a clinic without a location ID of its own is no longer saved with a blank one, and Save no longer puts back IDs changed on another computer.
 - Deleting an auto note no longer deletes the form fields of other auto notes.
 - PaySimple: a card of an insurance company that is only authorized, without a patient, is no longer put under the customer of the payment before it.
