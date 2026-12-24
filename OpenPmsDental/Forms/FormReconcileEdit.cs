@@ -180,6 +180,7 @@ namespace OpenPmsDental {
 				textStart.Enabled=true;
 				textEnd.Enabled=true;
 			}
+			_isUnlocked|=!checkLocked.Checked;
 			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: nothing is stored before Save
 				ShowEntriesForLock();
 				return;
@@ -190,6 +191,15 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
+		///<summary>A reconcile that is stored as locked was unlocked here, changed, and is locked again.</summary>
+		private bool IsReopened() {
+			if(_reconcileOld==null || !_reconcileOld.IsLocked || !_isUnlocked || !ReconcileCur.IsLocked) {
+				return false;
+			}
+			return _reconcileOld.DateReconcile!=ReconcileCur.DateReconcile || _reconcileOld.StartingBal!=ReconcileCur.StartingBal || _reconcileOld.EndingBal!=ReconcileCur.EndingBal
+				|| !_listJournalEntries.FindAll(x => x.ReconcileNum!=0).ConvertAll(x => x.JournalEntryNum).OrderBy(x => x).SequenceEqual(_listJournalEntryNumsOld.OrderBy(x => x));
+		}
+
 		///<summary>Locked shows the entries it clears alone, else those that are free too.</summary>
 		private void ShowEntriesForLock() {
 			if(checkLocked.Checked) {
@@ -198,7 +208,6 @@ namespace OpenPmsDental {
 				FillGrid();
 				return;
 			}
-			_isUnlocked=true;
 			if(_listJournalEntriesHidden==null) {//it was opened locked
 				_listJournalEntriesHidden=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:true,ReconcileCur.ReconcileNum).FindAll(x => x.ReconcileNum==0);
 			}
@@ -280,7 +289,7 @@ namespace OpenPmsDental {
 				string codeRefused="";
 				bool isSaved=SetupListsL.TrySave(() => {
 					try {
-						AccountingSaves.SaveReconcile(ReconcileCur,_reconcileOld,listJournalEntryNums,_listJournalEntryNumsOld,_isUnlocked);
+						AccountingSaves.SaveReconcile(ReconcileCur,_reconcileOld,listJournalEntryNums,_listJournalEntryNumsOld,IsReopened() || !ReconcileCur.IsLocked);
 					}
 					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 						codeRefused=ex.Code;
@@ -295,8 +304,10 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
+			Reconcile reconcileStored=Reconciles.GetOne(ReconcileCur.ReconcileNum);//another computer may have locked it since
 			Reconciles.Update(ReconcileCur);
 			SaveList();
+			Reconciles.LogLock(reconcileStored,ReconcileCur,IsReopened());
 			DialogResult=DialogResult.OK;
 		}
 

@@ -49,6 +49,22 @@ namespace OpenPmsDentalBusiness{
 			Crud.ReconcileCrud.Update(reconcile);
 		}
 
+		///<summary>After Save: who locked it or took the lock off is in the Audit Trail (owner, 2026-12-24). reconcileStored: as it was stored before, null for none. isReopened: the lock was
+		///taken off, something changed, and it was locked again before Save. Through the OpenPMS API the API writes the lines.</summary>
+		public static void LogLock(Reconcile reconcileStored,Reconcile reconcile,bool isReopened) {
+			Meth.NoCheckMiddleTierRole();
+			if(reconcileStored==null) {
+				return;
+			}
+			string text="Reconcile #"+reconcile.ReconcileNum+" of "+reconcile.DateReconcile.ToShortDateString()+", account "+Accounts.GetDescript(reconcile.AccountNum)+": ";
+			if(reconcileStored.IsLocked && (!reconcile.IsLocked || isReopened)) {
+				SecurityLogs.MakeLogEntry(EnumPermType.AccountingEdit,0,text+"unlocked.");
+			}
+			if(reconcile.IsLocked && (!reconcileStored.IsLocked || isReopened)) {
+				SecurityLogs.MakeLogEntry(EnumPermType.AccountingEdit,0,text+"locked.");
+			}
+		}
+
 		///<summary>Throws exception if Reconcile is in use.</summary>
 		public static void Delete(Reconcile reconcile) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

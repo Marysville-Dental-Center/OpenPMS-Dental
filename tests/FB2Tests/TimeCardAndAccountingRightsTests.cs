@@ -255,6 +255,69 @@ namespace FB2Tests {
 			return Fb2Db.Scalar("SELECT CONCAT(EndingBal,' ',IsLocked) FROM reconcile WHERE ReconcileNum="+reconcile.ReconcileNum)??"none";
 		}
 
+		///<summary>Owner, 2026-12-24: who locks a reconcile and who takes the lock off is in the Audit Trail, when Save stores it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void LockingAndUnlockingAReconcile_AreLogged_WhenTheyAreSaved() {
+			List<string> listMessages=Run(new[] { EnumPermType.Accounting,EnumPermType.AccountingEdit },() => {
+				Reconcile reconcile=NewReconcile(NewAccount("Checking (synthetic)",AccountType.Asset));
+				string line=EnumPermType.AccountingEdit+": Reconcile #"+reconcile.ReconcileNum+" of "+DateTime.Today.ToShortDateString()+", account Checking (synthetic): ";
+				FormReconcileEdit Open() {
+					FormReconcileEdit formReconcileEdit=new FormReconcileEdit(Reconciles.GetOne(reconcile.ReconcileNum));
+					Show(formReconcileEdit);
+					return formReconcileEdit;
+				}
+				void ClickLocked(FormReconcileEdit formReconcileEdit,bool isLocked) {
+					((OpenPmsDental.UI.CheckBox)Find(formReconcileEdit,"checkLocked")).Checked=isLocked;
+					Invoke(formReconcileEdit,"checkLocked_Click");
+				}
+				long securityLogNum=LastLog();
+				FormReconcileEdit formReconcileEditCur=Open();
+				ClickLocked(formReconcileEditCur,true);
+				formReconcileEditCur.Close();//without Save
+				Press(Open(),"butSave");//without a change
+				Assert.AreEqual("",LogsAfter(securityLogNum));
+				formReconcileEditCur=Open();
+				ClickLocked(formReconcileEditCur,true);
+				Press(formReconcileEditCur,"butSave");
+				Assert.AreEqual(line+"locked.",LogsAfter(securityLogNum));
+				securityLogNum=LastLog();
+				Press(Open(),"butSave");//locked, and stays so
+				formReconcileEditCur=Open();
+				ClickLocked(formReconcileEditCur,false);
+				Press(formReconcileEditCur,"butSave");
+				Assert.AreEqual(line+"unlocked.",LogsAfter(securityLogNum));
+				//Unlocked and locked again: nothing without a change, both lines with one.
+				formReconcileEditCur=Open();
+				ClickLocked(formReconcileEditCur,true);
+				Press(formReconcileEditCur,"butSave");
+				securityLogNum=LastLog();
+				formReconcileEditCur=Open();
+				ClickLocked(formReconcileEditCur,false);
+				ClickLocked(formReconcileEditCur,true);
+				Press(formReconcileEditCur,"butSave");
+				Assert.AreEqual("",LogsAfter(securityLogNum));
+				formReconcileEditCur=Open();
+				ClickLocked(formReconcileEditCur,false);
+				Find(formReconcileEditCur,"textStart").Text="5.00";
+				Find(formReconcileEditCur,"textEnd").Text="5.00";
+				ClickLocked(formReconcileEditCur,true);
+				Press(formReconcileEditCur,"butSave");
+				Assert.AreEqual(line+"unlocked.\n"+line+"locked.",LogsAfter(securityLogNum));
+				formReconcileEditCur=Open();
+				ClickLocked(formReconcileEditCur,false);
+				Press(formReconcileEditCur,"butSave");
+				//Opened before another computer locked it: this Save takes that lock off.
+				formReconcileEditCur=Open();
+				Fb2Db.Execute("UPDATE reconcile SET IsLocked=1 WHERE ReconcileNum="+reconcile.ReconcileNum);
+				securityLogNum=LastLog();
+				Press(formReconcileEditCur,"butSave");
+				Assert.AreEqual(line+"unlocked.",LogsAfter(securityLogNum));
+				Assert.AreEqual("0",Scalar("SELECT MAX(PatNum) FROM securitylog WHERE SecurityLogNum>"+securityLogNum));
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join("|",listMessages));
+		}
+
 		///<summary>With a lock date and the permission limited to new transactions: neither matters for a reconcile.</summary>
 		[TestMethod]
 		[Timeout(180000)]
