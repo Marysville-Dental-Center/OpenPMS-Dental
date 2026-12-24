@@ -111,7 +111,7 @@ Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 | The Audit Trail has the computer's name and source None | the session's `SessionName` or `LogComputerName`, and `LogSource`; the service writes every line of this area with them (`log_patient`) | `ApiTransportTests` |
 | Database Maintenance's checks and tools over every table do this area's tables through the API | `runPatientsMaintenanceCheck`, `cleanNotesWhiteSpace`, `cleanInvalidCharacters` (specification `fe8ef7e`; [MA-ROUTE-TASKS](MA-ROUTE-TASKS.md#checks-and-tools-over-every-table)) | `TheChecksOverEveryTable_GoToEachRoutedArea`, `WideMaintenanceDbTests` |
 
-**To close by the API:** the dates and money of the log's lines, which are month/day/year where the program has the computer's format (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23); [MA-ROUTE-TP](MA-ROUTE-TP.md#to-close-by-the-api), 1).
+The dates and money of the log's lines have the computer's format since the service `842ec40dd` (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)). Nothing is left to close by the API.
 
 In an import whose rows the API does not take for its line (more than 200, a value over 4,000 characters), the program writes the line of those rows, as before. The rows of the line are in the API's order: the patient's first.
 

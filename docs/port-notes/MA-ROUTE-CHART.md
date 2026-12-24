@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-CHART, the chart's clinical records through the OpenPMS API, switched off
 
 Design: [api-chart-clinical.md](../specs/api-chart-clinical.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the
-fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`.
+fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`; rounds 3 and 4 (specification `a71cb52`, `fe8ef7e`) with the service's code at `842ec40dd`.
 **The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Fixed
 with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 42, 43, 44, 46,
 47, 48, 56, 58, 59, 60, 62 and 68 to 73 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
@@ -58,14 +58,14 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 
 ## Not routed
 
-The service does not serve these yet; they are written directly whatever the area, and belong to no operation above:
+These are written directly whatever the area, and belong to no operation above. The service serves the first, third and fourth part at `842ec40dd` (but writes of `icd9`, and `saveScreenFromSheet`); the program's routing of them is not built:
 
 | Part | Tables | What is missing |
 |---|---|---|
-| EHR records and setup | `ehrmeasureevent` (update, delete; its plain inserts are left with them), `ehrnotperformed` (its window's Save), `ehrcareplan`, `encounter`, `intervention`, `ehramendment`, `ehraptobs`, `vaccinepat`, `vaccineobs`, `ehrsummaryccd`, `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic`, `icd9` | every write but `createEhrMeasureEvent` |
+| EHR records and setup | `ehrmeasureevent` (update, delete; its plain inserts are left with them), `ehrnotperformed` (its window's Save), `ehrcareplan`, `encounter`, `intervention`, `ehramendment`, `ehraptobs`, `vaccinepat`, `vaccineobs`, `ehrsummaryccd`, `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic`, `icd9` | the program's routing; `icd9` is read only |
 | Medical labs, what a message brings in | `medlab` and its four tables | [HL7's](../specs/api-hl7.md); the one-time reading of old messages: to close, 2 |
-| Dental school | `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | every write |
-| Public health screening | `screen`, `screengroup`, `screenpat` | every write; `saveScreenFromSheet` waits for the sheets area |
+| Dental school | `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | the program's routing |
+| Public health screening | `screen`, `screengroup`, `screenpat` | the program's routing; `saveScreenFromSheet` waits for the sheets area |
 | HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
 
 `eduresource`, `reminderrule`, `rxalert` and `ehrtrigger` are also changed by the API's merges, and `ehrnotperformed`, `ehrmeasureevent` and `encounter` by its saves; none of these changes a row the program is editing without a refusal
@@ -113,11 +113,10 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | A CPT import that is stopped | part of the codes, and their year counts as imported | nothing is imported; once the codes are on their way to the API it is finished | bug 65 |
 | CPT codes updated, the number shown | also texts that were left alone | what changed | bug 66 |
 | A CPT code without a year | gets `,2026` | `2026` | bug 67 |
-| An imported lab message that takes an order from another patient's chart | a line in the security log of both; the window names the patient and counts the images that stayed there | the window does; the lines are the API's, which does not write them yet | to close, by the API (3) |
-| Two computers save a new lab order with the same typed number at the same moment | the second is refused | the program asks before it sends, so within that moment the second replaces the first | to close, by the API (4) |
 | Medical Labs, opened for the first time where labs without a patient are stored | offers to read their messages again, for the files in them | does not offer it | to close, by the API (2) |
+| A medical lab with files moved to another patient or deleted, where the images are in Dropbox or on an SFTP server (F/FormMedLabEdit.cs:470) | the files are moved and deleted there | refused, before anything is written (409 `store_not_folder`) | to close, by the API (6) |
 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
-| Audit Trail, every line | words, dates and money in the computer's language | English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)), month/day/year | dates and money to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
+| Audit Trail, every line | the words in the computer's language | English; dates and money have the computer's format | decision ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
 
 Bugs 43, 44, 46, 47, 48, 56 and 68 to 73 put a wrong record into a patient's chart, left one out or lost one; they are fixed in the program's direct code too, so they are no difference any more.
 
@@ -132,15 +131,21 @@ matched, which lab message is older, the counts and texts of the value-set impor
 
 ## To close by the API
 
-1. The capabilities do not name the area's feature yet: the program expects `ClinicalArea` on `/chartmodules`.
+3 and 4 are closed (service `842ec40dd`), below.
+
+1. The capabilities do not name the area's feature yet (nor at `842ec40dd`): the program expects `ClinicalArea` on `/chartmodules`.
 2. The one-time reading of old medical lab messages (`MedLabReconcileDone`): `reconcileMedLabs`, not specified yet; what it has to do is in the design ([4.11](../specs/api-chart-clinical.md#4-saves)). Until it is there,
    Medical Labs does not offer the reading with the area on.
-3. `saveEhrLab`, an order that a message takes from another patient (bug 71): the two lines of the security log, and `MovedFromPatNum` and `ImagesLeftCount` in the answer. The program reads them when they are there, and finds
-   both by itself until then.
-4. `saveEhrLab` with `IsNewOrder` and a number another order has: refused, 409 `order_number_taken` (bug 70).
-5. The parts under "Not routed".
+5. The parts under "Not routed": what a lab message brings in, writes of `icd9`, and `saveScreenFromSheet`. The rest of them is served and waits for the program.
+6. `moveMedLabsToPatient` and `deleteMedLabReport`: the files of a practice whose images are in Dropbox or on an SFTP server (with the images area).
 
-**Specified at `a71cb52`, waits for the service's commit.** The program is built for these and tested against the stand-in; against a service without them it would be refused, or lose what is in brackets:
+Closed by the API at `842ec40dd`:
+
+- 3: `saveEhrLab`, an order that a message takes from another patient (bug 71): the two lines of the security log in the program's words, and `MovedFromPatNum` and `ImagesLeftCount` in the answer.
+- 4: a new order from the window with a number another order has, whoever numbers it, is refused under a lock of the orders: 409 `order_number_taken`, with the `EhrLabNum` of the other (bug 70).
+- The dates and money of the security log's lines, in the computer's format.
+
+**Specified at `a71cb52`, served at `842ec40dd`**, read in the service's code. The program is built for these and tested against the stand-in; against a service without them it would be refused, or lose what is in brackets:
 
 | What | Operation | The program | Test |
 |---|---|---|---|
@@ -156,7 +161,7 @@ matched, which lab message is older, the counts and texts of the value-set impor
 | The order of the lines when several prescriptions are printed | `printRxPats` | nothing to change | the service's |
 | The answer of a new perio exam | `createPerioExam`: `PerioExamWhole` | `PerioSaves.Create` | `ClinicalPerioTests` |
 
-**Specified at `fe8ef7e`, waits for the service's commit**, the same way:
+**Specified at `fe8ef7e`, served at `842ec40dd`**, the same way:
 
 | What | Operation | The program | Test |
 |---|---|---|---|

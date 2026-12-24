@@ -53,7 +53,8 @@ Tests: `SetupLists2Tests.Wholes`; what the same classes write while the area is 
 | Six fixes of Database Maintenance | `ProgramSettingsSave.FixByCheck` | runProgramLinksMaintenanceCheck | `EnsuredRows...` |
 
 A credential goes in the request's `Secrets`, as it was typed, only when it differs from the stored one; the API's answers never hold it. The billing credentials' second copy (`BillingChargesL.SendCredentialChanges`, PaySimple's own) is not sent
-when routed: `saveProgramLink` stores both. The preferences of CareCredit, Transworld, eClinicalWorks, Mountainside and QuickBooks Online are written after the link was saved.
+when routed: `saveProgramLink` stores both. The preferences of CareCredit, Transworld, eClinicalWorks, Mountainside and QuickBooks Online are written after the link was saved. The service takes
+them with it since `842ec40dd` (`Preferences`, with the feature `LinkPreferences` on `/programs`); the program does not send them so yet.
 
 ## Parity
 

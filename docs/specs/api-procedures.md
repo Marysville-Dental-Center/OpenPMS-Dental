@@ -871,7 +871,7 @@ repeating charge, and the HL7 message of a completed appointment.
 |---|---|
 | a completed procedure of a screening needs `ProcComplCreate` | shows the refusal in the screening window. The same without the API since [ANS-ACCESS](../port-notes/ANS-ACCESS.md), in the same words ([owner, 2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
 
-Closed by `a71cb52`: the procedure's own Do Not Bill to Ins mark (`IsNoBillInsOwnOnly`), the lab fees of a save (`LabFees`), one line for a click of several quick charges (`EditedEntries`), the ETags of `discountProcedures`, and one line for a run of several of Procedure Code
+Closed by `a71cb52`, served at `842ec40dd`: the procedure's own Do Not Bill to Ins mark (`IsNoBillInsOwnOnly`), the lab fees of a save (`LabFees`), one line for a click of several quick charges (`EditedEntries`), the ETags of `discountProcedures`, and one line for a run of several of Procedure Code
 Tools (`IsRunEntered`).
 
 Closed by `c4193ac`: the lock of one procedure, the removal of a signature, a pad's signature on added text, the size of a drawn signature (stored for the box of its own window), the sources, Edit Claim's permission and log line, the ETags, the second
@@ -998,8 +998,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
 32. `F/FormRepeatChargeEdit.cs`: Manual, on a repeating charge whose code belongs to the patient's orthodontic case, left out the discount because the case has its own fees, and then did not link the procedure to the
     case. **Fixed**: linked, with the case's fee (`RepeatCharges.AddManualCharge`), as the API does.
 33. `F/FormProcEdit.cs` (`FormProcEdit_FormClosing`): Cancel of a new procedure deletes the adjustments on it, also one that was there before and was put on it with Add Existing Adj. **Fixed**: that one is
-    of no procedure again (`FormProcEdit.ExistingAdj.cs`). The API does the same with `cancelNewProcedure` (`ProcNum` 0, `ProcDate` its own date), specified at `6a93664`, so
-    that the program sends nothing beside it.
+    of no procedure again (`FormProcEdit.ExistingAdj.cs`). The API does the same with `cancelNewProcedure` (service `842ec40dd`), so that the program sends nothing beside it, but
+    with the adjustment's own date as its `ProcDate`, where the program puts back the one it had ([MA-ROUTE-PROC](../port-notes/MA-ROUTE-PROC.md#parity), 31).
 34. `F/FormProcCodes2.cs` (`ImportProcCodes`): a code of an imported file with a text longer than its column was imported with the text cut off by the database, without a word. **Fixed**: it is left out and listed with
     the others (`ProcedureCodes.GetTextsTooLongError`), as `applyProcedureCodeImport` refuses it.
 35. `DI/DatabaseMaintenances.cs`, Notes White Space and Spec Char: changed signed procedure notes, whose signature was invalid then. **Fixed**: a `procnote` row with `Signature` or `Signature2` stays as it is and is named in the

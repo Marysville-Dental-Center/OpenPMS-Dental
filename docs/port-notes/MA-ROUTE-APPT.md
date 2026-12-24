@@ -1,6 +1,6 @@
 # Port note: MA-ROUTE-APPT, appointments and schedules through the OpenPMS API, switched off
 
-Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, the client's too; compared with the service `db3b082`.
+Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, the client's too; compared with the service `db3b082`, the rows to close by the API with `842ec40dd`.
 **The program is unchanged:** `ApiArea.Appointments` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and treatment plans, and only when no `AppointmentCalls.KeepDirect` is left:
 the API says so itself, by listing `AppointmentsArea` once its second round (lab cases inside Edit Appointment, the maintenance checks, HL7, the operatory tools) is served, as it is at `db3b082` but for the feature itself.
 
@@ -83,8 +83,8 @@ What the program does beside the API's part, always after it:
 
 ## Parity
 
-Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`); again with `db3b082` and `7c43fd0`, its round two; the rows to close once more at specification `a71cb52` (round three), whose
-service code is not published yet: what it specifies the program uses, tested on the stand-in (`AppointmentsRoundThreeTests`). Each difference has the verdict the
+Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`); again with `db3b082` and `7c43fd0`, its round two; the rows to close once more against the
+service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes the program sends already, tested on the stand-in (`AppointmentsRoundThreeTests`). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
@@ -101,22 +101,26 @@ service code is not published yet: what it specifies the program uses, tested on
 | 9 | Deleting a laboratory | Its turnaround times go with it | BUG 21 |
 | 10 | A blockout replaced by another | Its deletion is logged | BUG 29 |
 | 11 | A drag that resets the confirmation | The missing space in the line | BUG 30 |
-| 12 | Edit Appointment, an appointment that was there already, whose start is taken by another between the window's look at the schedule and the save | Made one step long, and still overlapping. When the start was taken before, the program does not ask to have it fitted, and it keeps its length, as in the program (bug 34) | CLOSE (API): specified at `a71cb52`, waits for the service's commit. It keeps its place and its length, and the answer says why (`Kept`, `StartTaken`); the program no longer looks at the schedule itself before the save |
-| 13 | A double click for a recall, or for an appointment of the Unscheduled List, on a time that is partly taken | **Refused** for the overlap, the blockout or double booking, and the frequency is asked; the program places it, then shortens it to fit or sends it to the pinboard (M/ControlAppt.cs:315, 4640) | CLOSE (API): specified at `a71cb52`, waits for the service's commit. Both go with `FitPlace`, and the schedule says what was done |
 | 14 | Arrival, by any path | **The visit's group note is not made** (BI/Appointments.cs:3417) | CLOSE (API): **not specified**: no operation that sets the arrival says that it makes the visit's group note, and `autonoteproccode` is not among its tables (the service's `on_arrival`) |
-| 15 | An automation that sets the type or the ASAP mark | Edit Appointment is asked of the user who set it off; the program asks nothing (BI/Automations.cs:288) | CLOSE (API): specified at `6a93664`, waits for the service's commit. Both are sent with the automation's number (`AutomationNum`), and nothing is asked when that automation is set to do just this at a new appointment, and the user made the appointment today and changed it last. [What that covers](#automations) |
-| 16 | Resize of a completed appointment on the schedule | Edit Completed Appointment is asked, and the line is under it; the program asks Resize Appointment alone and logs under Edit Appointment (`ControlApptPanel.cs:1162`) | CLOSE (API): specified at `a71cb52`, waits for the service's commit. `resizeAppointment` asks Resize Appointment alone; that the line is under Edit Appointment is in the API's code, not in the specification |
-| 21 | Pinboard, Change Provider | Move or Create Appointment is asked and a line written; the program does neither. The design decided it, not the owner | CLOSE (API): specified at `6a93664`, waits for the service's commit. `changeAppointmentProvider` asks for the Appointments module only, and writes no line. It refuses a complete appointment, which the program never puts on the pinboard (a drag, Copy to Pinboard, `OKtoSendToPinboard` and the lists all leave it out); one completed on another computer while it lies there is row 2. A drop on another provider's column is a move, not this operation |
-| 23 | A deleted patient who gets an appointment | Archived without its line; [bug 17 of patients](../specs/api-patients.md#9-bugs-found) wants it | CLOSE (API): written in the API's code, waits for the service's commit. The specification does not say it |
-| 26 | A new appointment by double click (new patient, patient note, planned) | Its time is held from the moment the window opens, and Cancel writes the "Create cancel" line, as in the program: `AppointmentEdits.StoreDraft`. **But** with `ApptsRequireProc` on (the default) the API refuses the draft while no procedure is selected; the window then opens without holding the time, Save stores it, and Cancel is entered all the same (`cancelUnsavedAppointment`) | CLOSE (API): specified at `a71cb52`, waits for the service's commit. The save that stores a new draft asks for no procedures, neither `ApptsRequireProc`'s nor the type's; the later ones do. The program sent it that way already |
-| 30 | Deleting a Web Sched ASAP blockout | Still written by the program (`AppointmentCalls.KeepDirect`): `deleteBlockout` finds blockouts alone | CLOSE (API): specified at `a71cb52`, waits for the service's commit. `deleteBlockout` takes that kind too, and the program deletes it as any other |
 | 31 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Appointment` is served | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
-| 32 | A planned appointment dropped on the schedule while some of its procedures are on another appointment: Cancel in the window that then opens | The new appointment **stays** on the schedule, and staff are told; the program takes it back. It was entered when it was made, and `cancelNewAppointment` takes only what was never entered (409 `not_new`) | CLOSE (API): specified at `a71cb52`, waits for the service's commit. One of which procedures are elsewhere (`ProcNumsElsewhere`) is entered by its window's save, and `cancelNewAppointment` takes it back |
 | 33 | A provider hidden, an employee deleted | The other computers read the schedule again; the employee's certifications go too, and nobody reports to the employee any more | BUG 35 |
+| 34 | A resize that ends at the length there was (the lower edge clicked, or dragged back) | Nothing is written; the program writes a row of the appointment's history and the line "Appointment resized from the appointment module." (`ControlApptPanel.cs:1250`) | CLOSE (program): write neither when the length stays |
 
 Closed by the program on 2026-12-23, each with a test on the stand-in (`ParityAppointmentsTests`): 27, the message about completed procedures of another provider is shown once; 28, a refused break offers the broken procedure's window again with what was
 typed (when someone else changed the appointment meanwhile, its notes are shown to copy); 29, Combine Operatories, Update Provs on Future Appts and the 15 fixes of Database Maintenance go through `mergeOperatories`,
 `updateOperatoryAppointmentProviders` and `runAppointmentsMaintenanceCheck`. Bug 34, an appointment that was there and starts under another one, is fixed in the program too.
+
+Closed by the API's round three (service `842ec40dd`), read in its code and used by the program already (`AppointmentsRoundThreeTests`):
+
+- 12: an appointment that was there and whose start is taken by another keeps its place and its length, and the answer says why (`Kept`, `StartTaken`).
+- 13: a recall's appointment, and one of the Unscheduled List, go where the schedule was double clicked, whatever is there (`FitPlace`), and are then made shorter or sent back; no frequency is asked.
+- 15: an automation asks nothing when it is set to do just this at a new appointment and the user changed the appointment last ([what that covers](#automations)).
+- 16: a resize asks Resize Appointment alone, of a completed appointment too, and its line is under Edit Appointment.
+- 21: the pinboard's Change Provider asks for the Appointments module only and writes no line. It refuses a complete appointment, which the program never puts there (one completed on another computer while it lies there is row 2).
+- 23: a deleted patient who gets an appointment is archived with a line, as [bug 17 of patients](../specs/api-patients.md#9-bugs-found) wants it; that is row 5 of [the patients' table](MA-ROUTE-PAT.md#parity).
+- 26: the save that stores a new draft asks for no procedure, neither `ApptsRequireProc`'s nor the type's; every later one does.
+- 30: `deleteBlockout` takes a Web Sched ASAP blockout, with Blockout Delete and the program's words.
+- 32: a planned appointment of which procedures are elsewhere is entered by its window's save, and `cancelNewAppointment` takes it back.
 
 Closed by the API's round two (`db3b082`) and used since (`AppointmentsRoundTwoTests`):
 
@@ -141,8 +145,8 @@ The program asks no permission for what an automation does to an appointment. Tw
 (`FormApptsOther.MakeAppointment`), and a double click for a patient just added, without and with the API (`ControlAppt`, `ControlAppt.Routed`). Every other trigger passes no appointment, so that the action only says "Invalid appointment for automation".
 
 - A new appointment, in all of them: covered, also when it is set complete in its window.
-- Make Appointment with one of the Unscheduled List, made on an earlier day or by somebody else: the API asks Edit Appointment, which the user has, since its window could not be saved without it.
-- **Not covered:** the same, set complete in that window by a user without Edit Completed Appointment. The appointment type is refused, with a message; the program sets it. The ASAP mark needs Edit Appointment only.
+- Make Appointment with one of the Unscheduled List, made on an earlier day or by somebody else: the appointment type is covered, since the user changed the appointment last and today, also when it was set complete in its window (service `842ec40dd`).
+  The ASAP mark asks Edit Appointment, which the user has, since the window could not be saved without it.
 
 What the other actions do is not the appointments': Change Pat Status goes through `setPatientStatus` with the reason `Automation` ([MA-ROUTE-PAT](MA-ROUTE-PAT.md)), the restriction of scheduling asks its permission in the program too, and the rest open a window or show a message.
 

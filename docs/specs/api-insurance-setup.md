@@ -1,6 +1,6 @@
 # Insurance setup and fees onto the OpenPMS API (API-MIGRATE, track M-F)
 
-Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: fifteen are still to close, all in the API, thirteen of them specified at `fe8ef7e`). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
+Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: the API closed its fifteen, service `842ec40dd`; one is left, in the program). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
 
 Inventory and design, 2026-12-22, read from the program's source; section 7 says what was built. Part of [the plan](api-migration.md). Short names: **BIZ**
 `OpenPmsDentalBusiness/Data Interface`, **FRM** `OpenPmsDental/Forms`, **FRW** `WpfControlsOD/Frms`, **MOD** `OpenPmsDental/Main Modules`. `plan #81` in a log text is the

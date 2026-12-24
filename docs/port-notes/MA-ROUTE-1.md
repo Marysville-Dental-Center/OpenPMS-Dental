@@ -49,7 +49,7 @@ None of it is seen by staff:
 ## Parity
 
 For the whole area, [part 2](MA-ROUTE-2.md) included. Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`; the rows
-to close by the API again at `a8e55bd`, specification `c8f097b`). Each difference has the verdict the
+to close by the API again at `a8e55bd`, specification `c8f097b`, and at `842ec40dd`). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
@@ -70,7 +70,6 @@ to close by the API again at `a8e55bd`, specification `c8f097b`). Each differenc
 | 13 | Every list | The other computers are told at each save. The program tells them when the list window closes, so until then, or for good when it ends first, they work with the old list | BUG 24 of part 2 |
 | 15 | Edit Auto Note: new, changed, deleted, dragged | **Refused:** `createAutoNote`, `updateAutoNote` and `deleteAutoNote` are not served yet | CLOSE (API): served with the program's next release, whose table `autonoteproccode` they need. The program's part is done: the note and its procedure codes (`ProcCodes`) are one save |
 | 29 | The HL7 Windows service | Does not run: it stops at its start, and no definition can be turned on | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
-| 32 | Bamboo's client certificate imported, or a stored one replaced | The expiry date in the line is month/day/year (`3/4/2027`); the program writes it in the computer's form (`03/04/2027`) | CLOSE (API): with the formats the session brings (`LogFormat`; `openpms_core::wording::date`), which no line uses yet (`setup_programs.rs:1126`) |
 
 Closed on 2026-12-23 in the program (their numbers are left out above):
 
@@ -102,13 +101,19 @@ Closed by the API with specification `c8f097b` (service files at `a8e55bd`), and
   version is kept out, and keeps the others out. The run has a session of its own for it, which ends after the lease is released, also when the user signed out meanwhile.
 - 31: a Transworld clinic's new setting that is the practice's leaves no line (`setup_programs.rs`, `as_the_practices`). Nothing changed in the program.
 
+Closed by the API at `842ec40dd`; nothing changed in the program:
+
+- 32: the expiry date in the line of Bamboo's client certificate has the computer's format, as the session brings it (`LogFormat`), as every date of the log's lines.
+
+The service also takes the preferences of a program link's window with the link now (`Preferences` of `saveProgramLink`, where `/programs` lists `LinkPreferences`); the program still writes them after it ([MA-ROUTE-2](MA-ROUTE-2.md#program-links-erx-providers-and-settings)).
+
 The bugs of the designs' section 9 ([part 1](../specs/api-setup-lists-1.md#9-bugs-found), [part 2](../specs/api-setup-lists-2.md#9-bugs-found)) that are fixed in the program too are no difference, nor are the owner's answers it has already
 ([RULES-B](RULES-B.md)). Not differences either: a letter merge keeps the rows of its fields while their order allows it; definitions, display fields and patient fields are signalled by the API and by the
 program, whose other areas still write some of them, and a list signalled twice is only read twice; no window changes a chart view's Orion statuses. The wiki stays as it is until the new one ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)).
 
 ## Before the area is switched on
 
-- Rows 15 and 32 of the table above: auto notes are served with the program's next release, 32 changes a date's form in one line.
+- Row 15 of the table above: auto notes are served with the program's next release.
 - The Central Manager's process answers `IsDirect` (it has no practice session).
 - `DirectWriters.tsv`: these tables become `routed`.
 - **To try on a test system**, with the real service and a copy of the database; the tests' stand-in is not the service:

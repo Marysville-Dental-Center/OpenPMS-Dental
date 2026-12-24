@@ -1,6 +1,6 @@
 # Port note: MA-ROUTE-INS, insurance setup and fees through the OpenPMS API, switched off
 
-Design: [api-insurance-setup.md](../specs/api-insurance-setup.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `fe8ef7e`; service `c591d7e`.
+Design: [api-insurance-setup.md](../specs/api-insurance-setup.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `fe8ef7e`; service `842ec40dd`.
 **The program is unchanged:** `ApiArea.InsuranceSetup` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with [patients](MA-ROUTE-PAT.md).
 
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes; this computer reads its own lists again. What the program checks before a save it still checks first, by reading, so staff read its own refusals
@@ -87,26 +87,11 @@ recompute nothing: `Procedures.ComputeEstimates` and the claims' new references 
 ## Parity
 
 Compared on 2026-12-23: the program's code against the service's (`c591d7e`), save by save, for rows, amounts, dates, log lines, permissions, questions, texts and order; the fixes of Database Maintenance were compared for their queries, log texts and
-`dbmlog` rows. The rows to close by the API were read again in the specification at `fe8ef7e`; the service's code for them is not published yet, so none is closed. Each difference has the verdict the [plan](../specs/api-migration.md) asks for: BUG with its
+`dbmlog` rows. The rows to close by the API were read again on 2026-12-24 in the service's code at `842ec40dd`, which closes them all. Each difference has the verdict the [plan](../specs/api-migration.md) asks for: BUG with its
 number in [section 9 of the design](../specs/api-insurance-setup.md#9-bugs-found), OWNER, or CLOSE. The area is not switched on while a row says CLOSE. With the area off nothing differs.
 
 | # | Save | Difference, routed | Verdict |
 |---|---|---|---|
-| 2 | The orthodontic fields, the next claim date, the repair of two coverages at one position (`updatePatPlan`) | Also lines in the coverage's edit log, and the estimates worked out again; the program writes the row alone | CLOSE (API): specified at `a71cb52`, waits for the service's commit. Only these columns are sent |
-| 3 | Delete of a subscription or plan (`deleteInsSub`, `deleteInsPlan`) | The log entry is on the first patient covered, or the subscriber; the program's is on the window's patient, on none from the list of plans | CLOSE (API): specified at `a71cb52`, waits for the service's commit (`PatNum`, sent) |
-| 4 | Edit Fee, a new fee left at 0 (`createFee`) | Two entries in the Audit Trail; the program has none | CLOSE (API): specified at `a71cb52`, waits for the service's commit |
-| 5 | A new or changed carrier (`createCarrier`, `updateCarrier`, a new one of `saveInsPlanEdit`) | The name is trimmed, the phone gets its format, a two letter state its capitals; the program stores what was typed | CLOSE (API): specified at `a71cb52`, waits for the service's commit |
-| 6 | The automatic drop of a discount plan (`dropDiscountPlanSub`) | `The discount plan ... was dropped.`, and the one named goes; the program says that it was automatic, and every discount plan of the patient goes | CLOSE (API): specified at `a71cb52`, waits for the service's commit (`ForInsurance`, sent) |
-| 7 | Sheet import with a new plan (`coverPatients`) | Insurance Plan Edit is asked; the program asks nothing when no plan was picked | CLOSE (API): specified at `fe8ef7e`, waits for the service's commit |
-| 8 | Blank Plan, then a carrier typed that shares the name or the electronic ID with the plan's old one (`saveInsPlanEdit`) | The new carrier takes the old one's other fields; in the program none | CLOSE (API): specified at `a71cb52`, waits for the service's commit (`IsBlankPlan`, sent) |
-| 9 | Combine Insurance Plans (`mergeInsPlans`) | The plans are merged and named in the order of their numbers; in the program in the order of the selection | CLOSE (API): specified at `a71cb52`, waits for the service's commit; they are sent in that order |
-| 10 | Copy fees (`startFeeToolRun`, `Copy`) | A fee that is there already, with the same amount and start date, is logged as copied; the program leaves it alone | CLOSE (API): specified at `fe8ef7e`, waits for the service's commit |
-| 11 | Combine Carriers (`combineCarriers`) | The Audit Trail names the carriers in the order of their numbers; the program by name | CLOSE (API): by name; not in the specification |
-| 12 | Edit Fee, a new fee (`createFee`) | The second entry says `Fee Inserted`; the program's says `Fee Updated` | CLOSE (API): `Fee Updated`; not in the specification |
-| 13 | Every line of the Audit Trail with an amount | The amount as in `en-US`; the program has the computer's format | CLOSE (API): specified (`LogFormat` of the session, sent), waits for the service's commit |
-| 14 | 834 import, a member without a subscriber ID (`importInsPlanMember`) | **Refused**; the program imports it | CLOSE (API): specified at `a71cb52`, waits for the service's commit |
-| 15 | The fee tools (`startFeeToolRun`) | Provider Fee Edit is asked for a provider's fees, and a user restricted to clinics may not take a group with another clinic; the program asks Fee Schedule Edit alone | CLOSE (API): specified at `a71cb52`, waits for the service's commit |
-| 16 | Database Maintenance, `DatesNoZeros`, Fix | The two edit logs and the verification history are left out | CLOSE (API): specified at `a71cb52`, waits for the service's commit |
 | 17 | Clear; Check Insurance Plan Fees; the plan type tools; perio frequency | The right clinic, column and words in the logs | BUGS 11, 12, 13, 23 |
 | 18 | A plan deleted or merged | Its substitutions and billing overrides go too | BUG 5 |
 | 19 | Combine Insurance Plans | The API's lock instead of `InsPlanMergeInProgress`, which a killed program leaves behind | BUG 16 |
@@ -122,8 +107,26 @@ number in [section 9 of the design](../specs/api-insurance-setup.md#9-bugs-found
 | 29 | The two edit logs and the Audit Trail | A patient is named by number, which the Audit Trail shows as the name | OWNER: [question 2 of the design](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22) |
 | 30 | Every line of the Audit Trail | No hash (`securityloghash`) | OWNER: ["Remove it for API"](../decisions/owner-questions.md#the-openpms-api-and-other-answers-2026-11-28) |
 | 31 | Every line of the Audit Trail | The words are English on every computer | OWNER: ["Yes, English is fine"](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23) |
+| 32 | Edit Fee, a new fee whose box is emptied, then Save | Nothing is stored and nothing entered; the program enters two lines for the fee of 0 it made before the window opened and deletes then (`FormFeeEdit.cs:54`) | CLOSE (program): no line for a fee that never was |
 
-Number 1 is closed by the API: an entry of the Audit Trail names the computer and has the source None, or the 834 import's (`7c43fd0`). There is nothing left to close in the program.
+Closed by the API and used since. 1 with `7c43fd0`: an entry of the Audit Trail names the computer and has the source None, or the 834 import's. The others with the service `842ec40dd`, read in its code:
+
+- 2: the orthodontic fields, the next claim date and the repair of two coverages at one position are written alone: no line in the coverage's edit log, no estimates.
+- 3: the entry of a deleted subscription or plan is on the window's patient (`PatNum`), on none from the list of plans.
+- 4 and 12: a new fee of Edit Fee has the entry `Fee Updated`, and none when it is left at 0.
+- 5: a carrier is stored as staff typed it. An application's own is formatted as before.
+- 6: the automatic drop of a discount plan (`ForInsurance`) says so, and takes every discount plan of the patient, their notes kept.
+- 7: a sheet's new plan asks for no permission.
+- 8: after Blank Plan (`IsBlankPlan`) a new carrier takes nothing from the plan's old one.
+- 9 and 11: merged plans are named in the order of the selection, combined carriers by name.
+- 10: Copy leaves a fee alone that is there with the same amount and start date, without an entry.
+- 13: dates and money have the computer's format (`LogFormat` of the session), else that of `en-US`.
+- 14: an 834 member without a subscriber ID is imported, and matched within the family.
+- 15: the fee tools ask Fee Schedule Edit alone, and take any fee schedule group.
+- 16: `DatesNoZeros` covers the two edit logs and the verification history.
+
+[Bugs 54 to 58](../specs/api-insurance-setup.md#9-bugs-found) are no difference either: at `842ec40dd` the API refuses a blank Trojan ID (54), looks for Trojan's plan before it makes a carrier (56), refuses an 834 payer without a name (57) and a carrier's name of spaces, in the
+plan's save too (58); 55 is about the file, which the program reads.
 
 The specification names the area's feature `InsuranceSetupArea` since `fe8ef7e`, as the program expects it, and says what `Plan.CarrierNum` beside `Carrier` means after Blank Plan, as the program sends it.
 

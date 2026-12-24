@@ -2,7 +2,7 @@
 
 Status (2026-12-23): built and **switched off** ([port note MA-ROUTE-TP](../port-notes/MA-ROUTE-TP.md); section 7.1 says what was built and where it differs from the design): `ApiArea.TreatmentPlans` is in no
 release, so the program works as before. The bugs of section 9 are fixed in the program, or in the API as their line says; the questions of section 10 are answered (owner, 2026-12-22): as recommended.
-Sections 1 to 4 were read from the program's code at `45d630055` (line numbers are of that day); section 5 is as the specification `7c43fd0` and the service `db3b082` serve it.
+Sections 1 to 4 were read from the program's code at `45d630055` (line numbers are of that day); section 5 is as the specification `7c43fd0` and the service `db3b082` serve it; what was still to close was read again at `842ec40dd` ([port note](../port-notes/MA-ROUTE-TP.md#to-close-by-the-api)).
 Paths: `Business/` is `OpenPmsDentalBusiness/`, `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `Forms/` is `OpenPmsDental/Forms/`, `Modules/` is `OpenPmsDental/Main Modules/`.
 
 ## 1. Summary

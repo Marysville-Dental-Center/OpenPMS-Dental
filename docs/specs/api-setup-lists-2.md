@@ -690,7 +690,7 @@ The eight `reorder` lists share one generic operation; mount slots are ordered i
 
 | Save | Also writes | Until that area moves |
 |---|---|---|
-| saveProgramLink from CareCredit, Transworld, eClinicalWorks, Mountainside, QuickBooks Online | `preference` | the API call first, then the preferences, and say what was not saved; then one operation with a `Preferences` part |
+| saveProgramLink from CareCredit, Transworld, eClinicalWorks, Mountainside, QuickBooks Online | `preference` | the API call first, then the preferences, and say what was not saved; the service takes them in the same call since `842ec40dd` (`Preferences`, feature `LinkPreferences`), which the program does not use yet |
 | eRx Setup | `clinicerx` (blank old keys) | after the call |
 | Clinics closing; `Clinics.Delete` | `programproperty` | `copyProgramPropertiesToClinics`; the delete stays in the clinic save (M-K), which must tell the API |
 | Billing type and image category merges | `programproperty` | the definitions' track (A1) does both when it moves; until then it calls `updateProgramProperty` |

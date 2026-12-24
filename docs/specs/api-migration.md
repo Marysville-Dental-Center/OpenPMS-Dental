@@ -123,21 +123,21 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   permissions, questions and texts. Each difference found has one of three verdicts in the area's port note: **a bug of the program** that the move fixes (named, with its number in the design's section 9), **a decision of the
   owner** (linked), or **to close**, by the API or by the program. "Different when routed" without a verdict is not one. An area with a row "to close" is not switched on.
 
-  Compared with the service at `c591d7e` on 2026-12-23, difference by difference ("specified": in the specification, `a71cb52`, `6a93664` or `fe8ef7e`, used by the program, and waiting for the service's commit; "in its code": written there without a word of the specification, and waiting as well):
+  Compared with the service at `c591d7e` on 2026-12-23, difference by difference, and what was to close by the API again with its code at `842ec40dd` on 2026-12-24 (read, not run):
 
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|
-  | [Setup lists](../port-notes/MA-ROUTE-1.md#parity), at `a8e55bd` | 16 | 9 | 5 | 2 | 0 |
-  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 29 | 6 | 7 | 16: 13 specified, 2 in its code, 1 open | 0 |
+  | [Setup lists](../port-notes/MA-ROUTE-1.md#parity) | 15 | 9 | 5 | 1 | 0 |
+  | [Procedures](../port-notes/MA-ROUTE-PROC.md#parity) | 22 | 6 | 7 | 6 | 3 |
   | [Patients and family](../port-notes/MA-ROUTE-PAT.md#parity), at `7c43fd0` | 15 | 10 | 4 | 0 | 1 |
-  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity), at `db3b082` | 23 | 10 | 3 | 10: 8 specified, 1 in its code, 1 open | 0 |
-  | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program), at `db3b082` | 19 | 10 | 4 | 5 | 0 |
-  | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity); of the 15 to close, 13 are specified at `fe8ef7e` | 30 | 10 | 5 | 15 | 0 |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program); the bugs 20 and 63 to 67 and the lines for deleted labs are specified at `fe8ef7e` | 31 | 21 | 6 | 4 | 0 |
+  | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 10 | 3 | 1 | 1 |
+  | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 19 | 10 | 4 | 5 | 0 |
+  | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 10 | 5 | 0 | 1 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 30 | 21 | 7 | 2 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
 
-  Setup lists wait for the program's next release: auto notes are served with it. Beside that one line of the log has a date in another form, and what is to be tried on a test system is in
-  [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).
+  Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).
+  What is to be tried on a test system before setup lists are switched on is in [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).
 
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
 
