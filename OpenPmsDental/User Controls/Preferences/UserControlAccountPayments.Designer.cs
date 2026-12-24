@@ -65,7 +65,7 @@ namespace OpenPmsDental {
 			this.groupBoxUnearnedIncome.Controls.Add(this.checkShowAllocateUnearnedPaymentPrompt);
 			this.groupBoxUnearnedIncome.Controls.Add(this.checkAllowPrepayProvider);
 			this.groupBoxUnearnedIncome.Controls.Add(this.label28);
-			this.groupBoxUnearnedIncome.Location = new System.Drawing.Point(8, 499);
+			this.groupBoxUnearnedIncome.Location = new System.Drawing.Point(8, 474);
 			this.groupBoxUnearnedIncome.Name = "groupBoxUnearnedIncome";
 			this.groupBoxUnearnedIncome.Size = new System.Drawing.Size(478, 111);
 			this.groupBoxUnearnedIncome.TabIndex = 323;
@@ -127,7 +127,7 @@ namespace OpenPmsDental {
 			this.groupBoxPayPlans.Controls.Add(this.label27);
 			this.groupBoxPayPlans.Location = new System.Drawing.Point(8, 238);
 			this.groupBoxPayPlans.Name = "groupBoxPayPlans";
-			this.groupBoxPayPlans.Size = new System.Drawing.Size(478, 253);
+			this.groupBoxPayPlans.Size = new System.Drawing.Size(478, 228);
 			this.groupBoxPayPlans.TabIndex = 322;
 			this.groupBoxPayPlans.Text = "Pay Plans";
 			// 
@@ -135,7 +135,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkPayPlanRequireLockForAPR.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkPayPlanRequireLockForAPR.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPayPlanRequireLockForAPR.Location = new System.Drawing.Point(8, 201);
+			this.checkPayPlanRequireLockForAPR.Location = new System.Drawing.Point(8, 176);
 			this.checkPayPlanRequireLockForAPR.Name = "checkPayPlanRequireLockForAPR";
 			this.checkPayPlanRequireLockForAPR.Size = new System.Drawing.Size(424, 20);
 			this.checkPayPlanRequireLockForAPR.TabIndex = 322;
@@ -153,7 +153,7 @@ namespace OpenPmsDental {
 			// labelTermsAndConditions
 			// 
 			this.labelTermsAndConditions.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.labelTermsAndConditions.Location = new System.Drawing.Point(24, 174);
+			this.labelTermsAndConditions.Location = new System.Drawing.Point(24, 149);
 			this.labelTermsAndConditions.Name = "labelTermsAndConditions";
 			this.labelTermsAndConditions.Size = new System.Drawing.Size(218, 23);
 			this.labelTermsAndConditions.TabIndex = 321;
@@ -163,7 +163,7 @@ namespace OpenPmsDental {
 			// butPayPlanTermsAndConditions
 			// 
 			this.butPayPlanTermsAndConditions.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.butPayPlanTermsAndConditions.Location = new System.Drawing.Point(248, 174);
+			this.butPayPlanTermsAndConditions.Location = new System.Drawing.Point(248, 149);
 			this.butPayPlanTermsAndConditions.Name = "butPayPlanTermsAndConditions";
 			this.butPayPlanTermsAndConditions.Size = new System.Drawing.Size(68, 23);
 			this.butPayPlanTermsAndConditions.TabIndex = 317;
@@ -194,7 +194,7 @@ namespace OpenPmsDental {
 			// label39
 			// 
 			this.label39.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.label39.Location = new System.Drawing.Point(24, 147);
+			this.label39.Location = new System.Drawing.Point(24, 122);
 			this.label39.Name = "label39";
 			this.label39.Size = new System.Drawing.Size(218, 23);
 			this.label39.TabIndex = 320;
@@ -214,7 +214,7 @@ namespace OpenPmsDental {
 			// comboDppUnearnedType
 			// 
 			this.comboDppUnearnedType.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.comboDppUnearnedType.Location = new System.Drawing.Point(248, 147);
+			this.comboDppUnearnedType.Location = new System.Drawing.Point(248, 122);
 			this.comboDppUnearnedType.Name = "comboDppUnearnedType";
 			this.comboDppUnearnedType.Size = new System.Drawing.Size(222, 23);
 			this.comboDppUnearnedType.TabIndex = 316;
@@ -224,7 +224,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkHideDueNow.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkHideDueNow.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkHideDueNow.Location = new System.Drawing.Point(8, 96);
+			this.checkHideDueNow.Location = new System.Drawing.Point(8, 71);
 			this.checkHideDueNow.Name = "checkHideDueNow";
 			this.checkHideDueNow.Size = new System.Drawing.Size(235, 20);
 			this.checkHideDueNow.TabIndex = 314;
@@ -233,7 +233,7 @@ namespace OpenPmsDental {
 			// label59
 			// 
 			this.label59.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.label59.Location = new System.Drawing.Point(24, 120);
+			this.label59.Location = new System.Drawing.Point(24, 95);
 			this.label59.Name = "label59";
 			this.label59.Size = new System.Drawing.Size(218, 23);
 			this.label59.TabIndex = 319;
@@ -249,11 +249,12 @@ namespace OpenPmsDental {
 			this.label27.TabIndex = 318;
 			this.label27.Text = "Pay Plan charge logic";
 			this.label27.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.label27.Visible = false;
 			// 
 			// textDynamicPayPlan
 			// 
 			this.textDynamicPayPlan.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.textDynamicPayPlan.Location = new System.Drawing.Point(248, 120);
+			this.textDynamicPayPlan.Location = new System.Drawing.Point(248, 95);
 			this.textDynamicPayPlan.Name = "textDynamicPayPlan";
 			this.textDynamicPayPlan.Size = new System.Drawing.Size(68, 20);
 			this.textDynamicPayPlan.TabIndex = 315;
@@ -370,7 +371,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkPayPlanItemDateShowProc.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkPayPlanItemDateShowProc.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkPayPlanItemDateShowProc.Location = new System.Drawing.Point(8, 225);
+			this.checkPayPlanItemDateShowProc.Location = new System.Drawing.Point(8, 200);
 			this.checkPayPlanItemDateShowProc.Name = "checkPayPlanItemDateShowProc";
 			this.checkPayPlanItemDateShowProc.Size = new System.Drawing.Size(240, 20);
 			this.checkPayPlanItemDateShowProc.TabIndex = 331;

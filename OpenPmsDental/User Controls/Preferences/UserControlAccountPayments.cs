@@ -175,6 +175,7 @@ namespace OpenPmsDental {
 			comboPayPlansVersion.Visible=false;
 			label27.Text=PayPlanChargeLogic.GetReadOnlyText(PIn.Int(prefValSync.PrefVal));
 			label27.Visible=PayPlanChargeLogic.IsLegacyMode(PIn.Int(prefValSync.PrefVal));
+			//The line of an old charge logic and the box share one row: the box is only for the logic of today, so one of the two shows.
 			if(comboPayPlansVersion.SelectedIndex==(int)PayPlanVersions.AgeCreditsAndDebits-1) {//Minus 1 because the enum starts at 1.
 				checkHideDueNow.Visible=true;
 			} 

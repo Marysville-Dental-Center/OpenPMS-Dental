@@ -2196,25 +2196,25 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	la
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	checkAllowFutureDebits	8,90	222,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	checkAllowFuturePayments	8,66	236,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountGeneral.Designer.cs	.		494,660	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	groupBoxUnearnedIncome	8,499	478,111	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	groupBoxUnearnedIncome	8,474	478,111	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkShowAllocateUnearnedPaymentPrompt	8,83	366,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkAllowPrepayProvider	8,23	275,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	comboUnallocatedSplits	248,51	222,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	label28	24,47	218,32	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	groupBoxPayPlans	8,238	478,253	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkPayPlanRequireLockForAPR	8,201	424,20	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	groupBoxPayPlans	8,238	478,228	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkPayPlanRequireLockForAPR	8,176	424,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkPayPlansExcludePastActivity	8,23	273,20	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	labelTermsAndConditions	24,174	218,23	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	butPayPlanTermsAndConditions	248,174	68,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	labelTermsAndConditions	24,149	218,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	butPayPlanTermsAndConditions	248,149	68,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkPayPlansUseSheets	8,47	200,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkPayPlanSaveSignedPdf	8,71	367,20	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	label39	24,147	218,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	label39	24,122	218,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	comboPayPlansVersion	246,71	194,21	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	comboDppUnearnedType	248,147	222,23	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkHideDueNow	8,96	235,20	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	label59	24,120	218,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	comboDppUnearnedType	248,122	222,23	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkHideDueNow	8,71	235,20	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	label59	24,95	218,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	label27	24,74	446,17	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	textDynamicPayPlan	248,120	68,20	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	textDynamicPayPlan	248,95	68,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	groupBoxPayments	8,8	478,222	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkOnlinePaymentsMarkAsProcessed	8,170	217,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkStoreCCTokens	8,23	229,20	
@@ -2225,7 +2225,7 @@ OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	c
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	label38	24,47	218,23	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkAllowEmailCCReceipt	8,98	210,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkPaymentsPromptForPayType	8,74	219,20	
-OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkPayPlanItemDateShowProc	8,225	240,20	
+OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	checkPayPlanItemDateShowProc	8,200	240,20	
 OpenPmsDental/User Controls/Preferences/UserControlAccountPayments.Designer.cs	.		494,660	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	groupRecurringCharges	8,8	478,277	
 OpenPmsDental/User Controls/Preferences/UserControlAccountRecAndRepCharges.Designer.cs	checkRecurringChargesShowInactive	8,71	301,20	

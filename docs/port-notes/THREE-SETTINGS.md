@@ -30,7 +30,8 @@ Design: [settings-made-to-work.md](../specs/settings-made-to-work.md), whose fou
 
 ## Signed payment plans as PDF
 
-The box is hidden in the designer and the rows below it move up by one (24 pixels), with the Unearned Income group. Nothing else changes: a plan signed at the desk is filed as a PDF as before, box or no box. The box comes back, with the words of the design's
+The box is hidden in the designer, and the rows below it move up, with the Unearned Income group. The line of an old charge logic and the box Hide "Due Now", of which only one ever shows, now share a row: the empty row there was before is gone too. Nothing
+else changes: a plan signed at the desk is filed as a PDF as before, box or no box. The box comes back, with the words of the design's
 section 3, when the signing is built.
 
 ## Tests
@@ -38,7 +39,8 @@ section 3, when the signing is built.
 - `tests/ODOPTSTests/ThreeSettingsTests.cs`: the design's table for the title, both titles alike, the title made anew, the greyed box and its tip, the hidden box and its value.
 - `tests/OpenPmsApiTests/OptOutTextsTests.cs`: the message for each state and reason, and the two saves whose text failed, which are saved.
 - `tests/ForkMigrationTests/TitleBarShowSiteStepTests.cs`: the step with and without public health and sites, a deleted patient, a second run, a new database.
-- The pictures: `tests/UiRefreshTests/ThreeSettingsGallery.cs` (`OPMS_THREE_SETTINGS_GALLERY`), G-THREE-SETTINGS, the two pages and the title before and after, at 100% and 150%.
+- The pictures: `tests/ODOPTSTests/ThreeSettingsGallery.cs` (`OPMS_THREE_SETTINGS_GALLERY`), G-THREE-SETTINGS: Setup > Preferences opened on a scratch database, and the main window's title bar as the program paints it, at 100% and 150%. The before
+  pictures are made by the same file with the code before the change.
 
 ## Tests run
 
@@ -47,3 +49,6 @@ Gate of 2026-12-24, a full build with analyzers and 13 suites; one new test fail
 `P262SchemaTests` 30, 4 skipped of 34, `FORKSETTests` 27, `InitSqlTests` 27.
 
 Not tried: a real save whose text did or did not go (the service does not send it yet), the title in the running program, and the adoption rehearsal with the new step (`tools/AdoptionValidation` was built, not run).
+
+**The shared row and the pictures of the windows as they run**: a full build and 5 suites on 2026-12-24: 1,236 tests, 1,140 passed, 96 skipped, none failed: `ODOPTSTests` 283, 2 skipped (the pictures, made on request) of 285, `UiRefreshTests` 506, 93
+skipped of 599, `ProjectFileTests` 171, 1 skipped of 172, `NoHqTests` 147, `M2PAYWTests` 33.

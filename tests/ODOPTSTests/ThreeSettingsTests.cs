@@ -155,6 +155,30 @@ namespace ODOPTSTests {
 			Assert.AreEqual("1",ScratchDb.GetPrefRaw("AllowEmailCCReceipt"));
 			Assert.AreEqual("1",ScratchDb.GetPrefRaw("PayPlanSaveSignedToPdf"));
 		}
+
+		///<summary>The line of an old charge logic and "Hide Due Now" have one row: one of them shows, so there is neither a gap nor one over the other.</summary>
+		[TestMethod]
+		public void ThePaymentPlanGroup_HasNoEmptyRow() {
+			foreach((string version,string shown,string hidden) in new[] { ("2","checkHideDueNow","label27"),("1","label27","checkHideDueNow"),("4","label27","checkHideDueNow") }) {
+				using PrefsFor prefsFor=new PrefsFor((PrefName.PayPlansVersion,version));
+				AccessRig.Run(() => {
+					using Form form=new Form { StartPosition=FormStartPosition.Manual,Location=new System.Drawing.Point(-4000,0),ShowInTaskbar=false };
+					UserControlAccountPayments userControlAccountPayments=new UserControlAccountPayments { ListPrefValSyncs=GetSyncs() };
+					form.Controls.Add(userControlAccountPayments);
+					userControlAccountPayments.FillAccountPayments();
+					userControlAccountPayments.FillSynced();
+					form.Show();
+					Assert.IsTrue(AccessRig.Get<Control>(userControlAccountPayments,shown).Visible,version);
+					Assert.IsFalse(AccessRig.Get<Control>(userControlAccountPayments,hidden).Visible,version);
+					List<int> listTops=AccessRig.Get<Control>(userControlAccountPayments,"groupBoxPayPlans").Controls.Cast<Control>().Where(x => x.Visible).Select(x => x.Top).Distinct()
+						.OrderBy(x => x).ToList();
+					for(int i=1;i<listTops.Count;i++) {
+						Assert.IsTrue(listTops[i]-listTops[i-1]<=27,"An empty row above "+listTops[i]+", charge logic "+version);
+					}
+					form.Close();
+				});
+			}
+		}
 		#endregion Signed payment plans as PDF
 
 		private static string FindRepoRoot() {
