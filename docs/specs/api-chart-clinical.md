@@ -792,6 +792,16 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
    is active, and nothing is added twice. A name typed into an eForm (`allergiesOther`) finds a hidden definition too, instead of becoming "Other" without its alerts (bug 42), and what the list does not have uses a hidden "Other" too. An eForm does not bring an inactive row of the patient back, on
    purpose: it stays as history beside the new one. **Fixed** (`SheetImportHealth`, `EFormImport`;
    `ClinicalBugsDbTests.MedicalHistorySheet_AYes_IsNeverLeftOut`, `..._LeavesOneActiveRow`, `EForm_ATypedAllergyThatIsHidden_KeepsItsAlert`, `EForm_AnUnknownAllergy_TakesTheHiddenOther`).
+63. **S** `DI/CodeSystems.cs:88-107`, the import of CPT codes: after the first code, a line that is no code (a blank or a closing one) is stored as a row with an empty code. Rule: it is skipped; a row
+    with an empty code that is there already stays. **Fixed in the API** (`importCpts`), not in the program, as 64 to 67.
+64. **S** `DI/CodeSystems.cs:75, 107`: a code that is twice in the file is inserted twice, and every later import then stops at the two equal keys. Rule: once, with the last text.
+65. **S** `DI/CodeSystems.cs:82`, `F/FormCodeSystemsImport.cs:550, 602`: an import that was stopped counts as finished, so its year becomes the current version with part of the codes, and the other
+    computers are not told. Rule: all or nothing.
+66. **S** `DI/CodeSystems.cs:98-100`: "codes updated" also counts texts that were left alone because the table has them from a later year. Rule: only what changed.
+67. **S** `DI/Cpts.cs:107`: a row without a version gets ",2026". Rule: "2026".
+
+The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
+the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.
 
 ## 10. Questions for the owner
 
