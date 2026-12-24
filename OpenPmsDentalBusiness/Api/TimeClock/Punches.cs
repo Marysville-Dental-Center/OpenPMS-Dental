@@ -94,6 +94,12 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 				}
 				try {
 					ClockEventPunched clockEventPunched=Send(punch,isLate:false,isGivingUp:false);
+					if(!IsDone(clockEventPunched)) {
+						if(isKept) {
+							return punchResultWaiting;
+						}
+						throw new ODException(Lans.g("ClockEvents","The punch was not recorded. Please try again."));
+					}
 					Delete(punch);
 					return new PunchResult { DateTimeMade=clockEventPunched.DateTime.DateTime,HasPayPeriod=clockEventPunched.HasPayPeriod };
 				}
@@ -106,6 +112,11 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 					throw new ODException(GetRefusal(ex,employeeNum),ex);
 				}
 			}
+		}
+
+		///<summary>Only its rows, or that those who can correct the time card were told, say that a punch is done with. It is kept on every other answer.</summary>
+		private static bool IsDone(ClockEventPunched clockEventPunched) {
+			return clockEventPunched.IsGivenUp || clockEventPunched.ClockEvents.Count>0;
 		}
 
 		///<summary>No answer, or one that is not about the punch: the API is down, starting, or too busy.</summary>
@@ -159,7 +170,9 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 							continue;//recorded by its button meanwhile
 						}
 						try {
-							Send(punch,isLate:true,isGivingUp:false);
+							if(!IsDone(Send(punch,isLate:true,isGivingUp:false))) {
+								break;
+							}
 						}
 						catch(ApiException ex) when(IsWithoutAnswer(ex)) {
 							return count;
@@ -189,8 +202,7 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 				return false;
 			}
 			try {
-				ClockEventPunched clockEventPunched=Send(punch,isLate:true,isGivingUp:true);
-				return clockEventPunched.IsGivenUp || clockEventPunched.ClockEvents.Count>0;
+				return IsDone(Send(punch,isLate:true,isGivingUp:true));
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-ACCT: a punch could not be given up: "+ex.ToLogLine());

@@ -34,7 +34,8 @@ namespace OpenPmsApi.Tests {
 
 		#region Punches
 		private void ServePunch(bool hasPayPeriod=true,bool isGivenUp=false) {
-			_kit.Api.Serve(ApiOperations.PunchClockEvent,call => new JsonObject { ["ClockEvents"]=new JsonArray(),["ClockStatus"]="Working",["DateTime"]="2026-03-04T08:02:03-08:00",
+			_kit.Api.Serve(ApiOperations.PunchClockEvent,call => new JsonObject { ["ClockEvents"]=isGivenUp ? new JsonArray()
+				: new JsonArray(new JsonObject { ["ClockEventNum"]=41 }),["ClockStatus"]="Working",["DateTime"]="2026-03-04T08:02:03-08:00",
 				["HasPayPeriod"]=hasPayPeriod,["IsGivenUp"]=isGivenUp });
 		}
 
@@ -128,12 +129,44 @@ namespace OpenPmsApi.Tests {
 				if((string?)call.Body["Punch"]=="Home" && call.Body["GiveUp"]==null) {
 					throw new FakeSetupListsApi.Refusal(409,"already_clocked_out","Refused");
 				}
-				return new JsonObject { ["ClockEvents"]=new JsonArray(),["ClockStatus"]="Home",["DateTime"]="2026-03-04T08:02:00-08:00",["HasPayPeriod"]=true,
-					["IsGivenUp"]=call.Body["GiveUp"]!=null };
+				bool isGivenUp=call.Body["GiveUp"]!=null;
+				return new JsonObject { ["ClockEvents"]=isGivenUp ? new JsonArray() : new JsonArray(new JsonObject { ["ClockEventNum"]=41 }),["ClockStatus"]="Home",
+					["DateTime"]="2026-03-04T08:02:00-08:00",["HasPayPeriod"]=true,["IsGivenUp"]=isGivenUp };
 			});
 			Assert.AreEqual(2,punches.SendWaiting());
 			Assert.AreEqual(3,_kit.TakeRequests().Count,"Refused, given up, and the next one.");
 			Assert.AreEqual(0,punches.GetWaiting().Count);
+		}
+
+		///<summary>Only its rows, or IsGivenUp, say that a punch is done with: at the button, late, and when it is given up (the alert could not be stored).</summary>
+		[TestMethod]
+		public void AnAnswerWithNeitherRowsNorTheAlert_KeepsThePunch() {
+			ManualTimeProvider timeProvider=new ManualTimeProvider();
+			Punches punches=new Punches(_kit.FolderPunches,"p",timeProvider,() => _kit.DateTimeNow);
+			void ServeNothing() {
+				_kit.Api.Serve(ApiOperations.PunchClockEvent,call => new JsonObject { ["ClockEvents"]=new JsonArray(),["ClockStatus"]="Home",["DateTime"]="2026-03-04T08:02:00-08:00",
+					["HasPayPeriod"]=true,["IsGivenUp"]=false });
+			}
+			ServeNothing();
+			Assert.IsTrue(punches.Make(5,PunchKind.In,false,2).IsWaiting);
+			_kit.DateTimeNow=_kit.DateTimeNow.AddMinutes(1);
+			punches.Make(5,PunchKind.Lunch,false,2);
+			_kit.Server.ClearRequests();
+			Assert.AreEqual(0,punches.SendWaiting());
+			Assert.AreEqual(1,_kit.TakeRequests().Count,"The later one stays behind it.");
+			Refuse(409,"already_clocked_in");
+			punches.SendWaiting();
+			timeProvider.Advance(TimeSpan.FromMinutes(16));
+			ServeRefusedUntilGivenUp();
+			Assert.AreEqual(0,punches.SendWaiting());
+			Assert.AreEqual(2,punches.GetWaiting().Count);
+			ServePunch();
+			Assert.AreEqual(2,punches.SendWaiting());
+			Assert.AreEqual(0,punches.GetWaiting().Count);
+			void ServeRefusedUntilGivenUp() {
+				_kit.Api.Serve(ApiOperations.PunchClockEvent,call => call.Body["GiveUp"]==null ? throw new FakeSetupListsApi.Refusal(409,"already_clocked_in","Refused")
+					: new JsonObject { ["ClockEvents"]=new JsonArray(),["ClockStatus"]="Home",["DateTime"]="2026-03-04T08:02:00-08:00",["HasPayPeriod"]=true,["IsGivenUp"]=false });
+			}
 		}
 
 		[TestMethod]
