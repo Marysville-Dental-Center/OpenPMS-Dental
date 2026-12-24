@@ -6904,14 +6904,8 @@ namespace OpenPmsDental{
 						DirectoryEntry directoryEntryLogin=new DirectoryEntry(loginPath);
 						string distinguishedName=directoryEntryLogin.Properties["distinguishedName"].Value.ToString();
 						string domainGuid=directoryEntryLogin.Guid.ToString();
-						string domainGuidPref=PrefC.GetString(PrefName.DomainObjectGuid);
-						if(domainGuidPref.IsNullOrEmpty()) {
-							//Domain login was setup before we started recording the domain's ObjectGuid. We will save it now for future use.
-							if(!OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.KeepUntilSignIn(PrefName.DomainObjectGuid,domainGuid)) {//MA-ROUTE-PREFS: nobody is signed in yet
-								Prefs.UpdateString(PrefName.DomainObjectGuid,domainGuid);
-							}
-							domainGuidPref=domainGuid;
-						}
+						//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
+						string domainGuidPref=DomainGuid.GetOrTake(domainGuid);
 						//All LDAP servers must expose a special entry, called the root DSE. This gets the current user's domain path.
 						DirectoryEntry directoryEntryRootDSE=new DirectoryEntry("LDAP://RootDSE");
 						string defaultNamingContext=directoryEntryRootDSE.Properties["defaultNamingContext"].Value.ToString();

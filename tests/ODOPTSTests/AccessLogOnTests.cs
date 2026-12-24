@@ -8,6 +8,7 @@ using System.Linq;
 using CodeBase;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
 using OpenPmsDentalBusiness;
 
 namespace ODOPTSTests {
@@ -57,6 +58,83 @@ namespace ODOPTSTests {
 			Assert.AreEqual("",StartupUser(GUID_OTHER+"\\jsmith"));
 			Assert.AreEqual("",StartupUser("jsmith"));
 			Assert.AreEqual("",StartupUser(GUID+"\\jsmith",distinguishedName:"DC=other,DC=local"));
+		}
+
+		///<summary>A directory that knows one account.</summary>
+		private sealed class OneAccountDirectory:IDomainDirectory {
+			public int CountGuidRead;
+
+			public bool ValidateCredentials(string ldapPath,string accountName,string password) {
+				return accountName=="jsmith" && password=="Synthetic-1";
+			}
+
+			public string GetDomainObjectGuid(string ldapPath) {
+				CountGuidRead++;
+				return GUID;
+			}
+		}
+
+		private static void SignIn(Userod userod) {
+			Security.IsUserLoggedIn=false;
+			Security.CurUser=userod;
+			Security.IsUserLoggedIn=true;
+		}
+
+		///<summary>A practice whose domain's identifier is not stored: nobody who may not decide on it stores it, and domain sign-in works all the same (MA-ROUTE-PREFS).</summary>
+		[TestMethod]
+		public void WithoutAStoredDomain_DomainSignInWorks_AndOnlySecurityAdminStoresIt() {
+			Userod userodWas=Security.CurUser;
+			using PrefsFor prefsFor=new PrefsFor((PrefName.DomainLoginEnabled,"1"),(PrefName.DomainLoginPath,"LDAP://"+DOMAIN),(PrefName.DomainObjectGuid,""));
+			DataCore.NonQ("UPDATE userod SET DomainUser=''");
+			Userod userod=AccessRig.NewUser("Synthetic-2",x => x.DomainUser=GUID+"\\jsmith",AccessRig.NewGroup(EnumPermType.Setup));
+			OneAccountDirectory oneAccountDirectory=new OneAccountDirectory();
+			DomainLogin.Directory=oneAccountDirectory;
+			DomainGuid.Forget();
+			Security.CurUser=null;
+			try {
+				for(int i=0;i<2;i++) {//two starts of the program: found anew each time
+					DomainGuid.Forget();
+					string domainUser=StartupUser("",domainGuidPref:DomainGuid.GetOrTake(GUID));
+					Assert.AreEqual(userod.UserNum,Userods.GetUsersByDomainUserNameNoCache(domainUser).Keys.Single());
+					SignIn(userod);
+					Assert.AreEqual("",ScratchDb.GetPrefRaw("DomainObjectGuid"),"This user may not store it.");
+					Prefs.RefreshCache();//another computer changed a setting
+					Assert.AreEqual(GUID,DomainGuid.Get());
+					//A signature box's Change User in the same run of the program.
+					DomainSwitchResult domainSwitchResult=DomainLogin.AuthenticateForSwitch("jsmith","Synthetic-1");
+					Assert.AreEqual(userod.UserNum,domainSwitchResult.ListUserods.Single().UserNum,domainSwitchResult.Message);
+				}
+				Assert.AreEqual(0,oneAccountDirectory.CountGuidRead,"What the start found.");
+				//Change User's own window, where the start was not by domain.
+				DomainGuid.Forget();
+				Userod userodSwitch=null!;
+				AccessRig.Run(() => {
+					using FormLogOn formLogOn=new FormLogOn(isSimpleSwitch:true);
+					AccessRig.Get<System.Windows.Forms.TextBox>(formLogOn,"textUser").Text="jsmith";
+					AccessRig.Get<System.Windows.Forms.TextBox>(formLogOn,"textPassword").Text="Synthetic-1";
+					AccessRig.Call(formLogOn,"SwitchWithDomainLogin");
+					userodSwitch=formLogOn.UserodSimpleSwitch;
+				});
+				Assert.AreEqual(userod.UserNum,userodSwitch.UserNum);
+				Assert.AreEqual(GUID,DomainGuid.Get());
+				Assert.AreEqual("",ScratchDb.GetPrefRaw("DomainObjectGuid"));
+				//Found at another path: not used, not stored.
+				Userod userodAdmin=AccessRig.NewUser("Synthetic-3",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+				ScratchDb.SetPrefRaw("DomainLoginPath","LDAP://DC=other,DC=local");
+				SignIn(userodAdmin);
+				Assert.AreEqual("",DomainGuid.Get());
+				Assert.AreEqual("",ScratchDb.GetPrefRaw("DomainObjectGuid"));
+				ScratchDb.SetPrefRaw("DomainLoginPath","LDAP://"+DOMAIN);
+				SignIn(userodAdmin);
+				Assert.AreEqual(GUID,ScratchDb.GetPrefRaw("DomainObjectGuid"));
+				Assert.AreEqual(GUID,DomainGuid.GetOrTake(GUID_OTHER),"The stored one counts: another domain gets the log-on window.");
+			}
+			finally {
+				DomainLogin.Directory=null;
+				DomainGuid.Forget();
+				Security.IsUserLoggedIn=false;
+				Security.CurUser=userodWas;
+			}
 		}
 
 		[TestMethod]

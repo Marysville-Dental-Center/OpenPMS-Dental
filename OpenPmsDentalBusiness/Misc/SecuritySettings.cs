@@ -1,6 +1,6 @@
 ﻿// BUGS-ACCESS (docs/port-notes/BUGS-ACCESS.md): one way to save a setting that decides how people sign in and what they may change, for the two windows
 // that have them (Global Security Settings, and Preferences, Enterprise - General). Each change is logged under Security Admin with the old and the new
-// value, and strong passwords turned off takes the users' marks off, in either window.
+// value (the global lock's under SecurityGlobal), and strong passwords turned off takes the users' marks off, in either window.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 
@@ -66,7 +66,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private static void Log(PrefName prefName,string label,string valueOld,string valueNew) {
-			OdOptions.LogChange(EnumPermType.SecurityAdmin,label,prefName.ToString(),valueOld,valueNew);
+			//A part of the global lock is logged where the Global Lock window logs it.
+			OdOptions.LogChange(prefName==PrefName.SecurityLockIncludesAdmin ? EnumPermType.SecurityGlobal : EnumPermType.SecurityAdmin,label,prefName.ToString(),valueOld,valueNew);
 		}
 	}
 }

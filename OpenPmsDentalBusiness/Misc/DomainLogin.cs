@@ -20,7 +20,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsEnabled;
 		///<summary>The DomainLoginPath preference, for example "LDAP://DC=example,DC=local".</summary>
 		public string LdapPath="";
-		///<summary>The DomainObjectGuid preference. Blank until the first domain login records it.</summary>
+		///<summary>The DomainObjectGuid preference. Blank until a user with SecurityAdmin is signed in after the first domain login; until then the
+		///one this computer found (DomainGuid).</summary>
 		public string DomainObjectGuid="";
 
 		///<summary>Domain login is turned on and has a path.</summary>
@@ -32,7 +33,7 @@ namespace OpenPmsDentalBusiness {
 			return new DomainLoginSettings {
 				IsEnabled=PrefC.GetBool(PrefName.DomainLoginEnabled),
 				LdapPath=PrefC.GetString(PrefName.DomainLoginPath),
-				DomainObjectGuid=PrefC.GetString(PrefName.DomainObjectGuid),
+				DomainObjectGuid=DomainGuid.Get(),
 			};
 		}
 	}
@@ -59,7 +60,8 @@ namespace OpenPmsDentalBusiness {
 		public List<Userod> ListUserods=new List<Userod>();
 		///<summary>The userod.DomainUser value that was looked up: "{DomainObjectGuid}\{account}".</summary>
 		public string DomainUser="";
-		///<summary>Set when the DomainObjectGuid preference was blank and the guid was read from the directory. The caller saves it, as startup does.</summary>
+		///<summary>Set when the DomainObjectGuid preference was blank and the guid was read from the directory. The caller gives it to
+		///DomainGuid, as startup does.</summary>
 		public string DomainObjectGuidDiscovered="";
 		///<summary>Text to show the user when Status is not Success.</summary>
 		public string Message="";

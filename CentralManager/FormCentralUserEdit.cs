@@ -98,7 +98,7 @@ namespace CentralManager {
 			}
 			using FormDomainUserPick FormDU=new FormDomainUserPick();
 			if(FormDU.ShowDialog()==DialogResult.OK && FormDU.SelectedDomainName!=null) { //only check for null, as empty string should clear the field
-				UserCur.DomainUser=$@"{PrefC.GetString(PrefName.DomainObjectGuid)}\{FormDU.SelectedDomainName}"; 
+				UserCur.DomainUser=$@"{DomainGuid.Get()}\{FormDU.SelectedDomainName}"; 
 				textDomainUser.Text=FormDU.SelectedDomainName;//only display username
 			}
 		}

@@ -153,10 +153,13 @@ namespace ODOPTSTests {
 			foreach(PrefName prefName in _arrayPrefNames) {
 				Assert.AreNotEqual("0",ScratchDb.GetPrefRaw(prefName.ToString()),prefName.ToString());
 			}
-			List<string> listTexts=AccessRig.LogTexts(_securityLogNum);
+			List<string> listTextsAdmin=AccessRig.LogTexts(_securityLogNum);
+			List<string> listTextsGlobal=AccessRig.LogTexts(_securityLogNum,EnumPermType.SecurityGlobal);
 			foreach(PrefName prefName in _arrayPrefNames) {
+				List<string> listTexts=prefName==PrefName.SecurityLockIncludesAdmin ? listTextsGlobal : listTextsAdmin;//as the Global Lock window logs it
 				Assert.AreEqual(1,listTexts.Count(x => x.Contains("("+prefName+") changed from")),prefName+"\r\n"+string.Join("\r\n",listTexts));
 			}
+			Assert.AreEqual(1,listTextsGlobal.Count);
 		}
 
 		[TestMethod]

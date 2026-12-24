@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -51,9 +52,10 @@ namespace OpenPmsApi.Tests {
 			};
 			_userodWas=Security.CurUser;
 			UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<UserGroupAttach> {
-				new UserGroupAttach { UserGroupAttachNum=1,UserNum=77,UserGroupNum=3 } },"UserGroupAttach"));
+				new UserGroupAttach { UserGroupAttachNum=1,UserNum=77,UserGroupNum=3 },new UserGroupAttach { UserGroupAttachNum=2,UserNum=78,UserGroupNum=4 } },"UserGroupAttach"));
 			GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new List<GroupPermission> {
-				new GroupPermission { GroupPermNum=1,UserGroupNum=3,PermType=EnumPermType.Setup } },"GroupPermission"));
+				new GroupPermission { GroupPermNum=1,UserGroupNum=3,PermType=EnumPermType.Setup },
+				new GroupPermission { GroupPermNum=2,UserGroupNum=4,PermType=EnumPermType.SecurityAdmin } },"GroupPermission"));
 			Security.CurUser=new Userod { UserNum=77,UserName="Synthetic" };
 			foreach(string prefName in Enum.GetNames(typeof(PrefName)).Where(x => x!=nameof(PrefName.TerminalClosePassword))) {
 				_dictStored[prefName]="0";
@@ -117,7 +119,7 @@ namespace OpenPmsApi.Tests {
 				string prefName=(string)item!["PrefName"]!;
 				Store(prefName,(string)item["ValueString"]!,PreferenceKeys.Find(prefName)?.Type=="secret");
 				if(prefName==nameof(PrefName.AppointmentTimeArrivedTrigger)) {
-					Store(nameof(PrefName.ApptConfirmExcludeERemind),_dictStored[nameof(PrefName.ApptConfirmExcludeERemind)]+","+(string)item["ValueString"]!);
+					_dictStored[nameof(PrefName.ApptConfirmExcludeERemind)]+=","+(string)item["ValueString"]!;//not in Changed: read again
 				}
 			}
 			JsonArray jsonArraySettings=new JsonArray();
@@ -214,6 +216,91 @@ namespace OpenPmsApi.Tests {
 			"DefL.cs",//only while the setup lists are not the API's (hideDefinition moves it)
 			"FormDefEditImages.cs",//the same (updateDefinition clears it)
 		};
+
+		///<summary>The value as a box's tick gives it, with the "!" of a box that is stored the other way round.</summary>
+		private const string TICK=@"(!?)\s*(?:\(bool\))?(?:POut\.Bool\()?(!?)\s*(?:\(bool\))?\w+\.Checked\b";
+		private static readonly Regex _regexTickSaved=new Regex(@"(?:Update\w*|UpsertRaw\w*|SaveSecurity)\(\s*PrefName\.(\w+)(?:\.ToString\(\))?\s*,\s*"+TICK);
+		///<summary>A setting that two pages of Preferences show.</summary>
+		private static readonly Regex _regexTickSynced=new Regex(@"PrefName_==PrefName\.(\w+)\s*\);\s*\w+\.PrefVal=\s*"+TICK);
+
+		///<summary>The functions that store a setting for its window, each with the window's call, which passes the tick as it is.</summary>
+		private static readonly (string prefName,Action<bool> actionSave,string call)[] _arrayTickFunctions=new (string,Action<bool>,string)[] {
+			(ModuleSwitchBlur.PREF_NAME,x => ModuleSwitchBlur.Save(x),"ModuleSwitchBlur.Save(checkModuleSwitchBlur.Checked)"),
+			(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,x => ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,x),
+				"ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_PROV_TIME_ON_OP_BACKGROUND,checkProvTimeOnOpBackground.Checked)"),
+			(ApptTimeBars.PREF_SECONDARY_COLOR_NO_PROV_TIME,x => ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_SECONDARY_COLOR_NO_PROV_TIME,x),
+				"ApptTimeBars.UpdateBoolPref(ApptTimeBars.PREF_SECONDARY_COLOR_NO_PROV_TIME,checkTimeBarSecondaryColor.Checked)"),
+			(ClaimAttaches.PREF_NAME_MEDICAL_EOB_PROMPT,x => ClaimAttaches.SetMedicalEobPromptEnabled(x),"SetMedicalEobPromptEnabled(checkClaimMedReceivedPromptForMedicalEob.Checked)"),
+			(ClaimFeeForSecondary.PREF_NAME,x => ClaimFeeForSecondary.SetEnabled(x),"ClaimFeeForSecondary.SetEnabled(checkClaimUpdateFeeForSecondary.Checked)"),
+			(EraAutoSplit.PREF_NAME,x => EraAutoSplit.SetEnabled(x),"bool isAutoSplit=checkEraAutoSplitCarcDenials.Checked && "),
+			(PerioMeasures.PrefNameUseRecessionTerm,x => PerioMeasures.SetUseRecessionTerm(x),"PerioMeasures.SetUseRecessionTerm(checkUseRecessionTerm.Checked)"),
+			(EFormImport.PREF_ALLERGIES_AS_OTHER,x => EFormImport.SetAllergiesAsOther(x),"bool isAllergiesAsOther=checkImportAllergiesAsOther.Checked==true;"),
+			(EFormImport.PREF_PROBLEMS_AS_OTHER,x => EFormImport.SetProblemsAsOther(x),"bool isProblemsAsOther=checkImportProblemsAsOther.Checked==true;"),
+			(DomainLogin.PREF_FOR_SIG_BOXES,x => DomainLogin.SetForSigBoxesSetting(x),"DomainLogin.SetForSigBoxesSetting(checkDomainLoginForSigBoxes.Checked)"),
+			(PayPlanGlobalLock.PREF_NAME,x => PayPlanGlobalLock.Save(x),"PayPlanGlobalLock.Save(checkPayPlansExcluded.Checked)"),
+			(nameof(PrefName.DirectX11ToothChartUseIfAvail),x => ToothChartRelay.SetChart3DOnAllComputers(x),"bool isChart3DOnAllComputers=radioChart3DAllUse.Checked;"),
+			(nameof(PrefName.BillingEmailIncludeAutograph),x => Prefs.UpdateString(PrefName.BillingEmailIncludeAutograph,
+				BillingDefaultsByClinic.GetValues(new BillingDefaultsSettings { IncludeAutograph=x }).Single(y => y.Key==PrefName.BillingEmailIncludeAutograph).Value),
+				"settings.IncludeAutograph=checkBillingEmailIncludeAutograph.Checked;"),
+		};
+
+		///<summary>Settings that no box of a window ticks: a button, a list, or Central Manager's own.</summary>
+		private static readonly string[] _arrayWithoutTick=new[] { "EhrEmergencyNow","StatementAccountsUseChartNumber","ApptPrintIsLandscape","PayPeriodPayDateBeforeWeekend",
+			"AllocatorProvider1_ToolHasRun","AllocatorProvider1_Use","ReplicationWriteReadDelayEnabled","CentralManagerSecurityLock","CentralManagerIsAutoLogon",
+			"CentralManagerUseDynamicMode" };
+
+		///<summary>Reversed of docs/specs/api-preferences.tsv, by which the API's log line turns on and off round: held against what the code stores for a ticked box. A yes-or-no
+		///setting this test does not find in the code has to be added to one of the two lists above.</summary>
+		[TestMethod]
+		public void EachBox_IsStoredAsTheListSays() {
+			string[] arrayLines=File.ReadAllLines(Path.Combine(FindRepoRoot(),"docs","specs","api-preferences.tsv"));
+			string[] arrayColumns=arrayLines[0].Split('\t');
+			StringBuilder stringBuilderSource=new StringBuilder();
+			foreach(string folder in new[] { "OpenPmsDental","WpfControlsOD" }) {
+				foreach(string path in Directory.EnumerateFiles(Path.Combine(FindRepoRoot(),folder),"*.cs",SearchOption.AllDirectories)
+					.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar)))
+				{
+					stringBuilderSource.Append(string.Join("\n",File.ReadLines(path).Where(x => !x.TrimStart().StartsWith("//")))).Append('\n');
+				}
+			}
+			string source=stringBuilderSource.ToString();
+			ILookup<string,bool> lookupReversed=_regexTickSaved.Matches(source).Concat(_regexTickSynced.Matches(source))
+				.ToLookup(x => x.Groups[1].Value,x => (x.Groups[2].Value=="!")!=(x.Groups[3].Value=="!"));
+			List<string> listProblems=new List<string>();
+			int countReversed=0;
+			foreach(string[] arrayCells in arrayLines.Skip(1).Select(x => x.Split('\t'))) {
+				string Cell(string column) {
+					return arrayCells[Array.IndexOf(arrayColumns,column)];
+				}
+				string prefName=Cell("PrefName");
+				bool isReversed=Cell("Reversed")=="1";
+				if(isReversed) {
+					countReversed++;
+					StringAssert.Contains(Cell("Notes"),"the other way round",prefName);
+				}
+				if(Cell("Type")!="bool" || Cell("Kind")=="program" || Cell("Words")=="") {
+					Assert.IsFalse(isReversed,prefName);
+					continue;
+				}
+				List<bool> listReversed=lookupReversed[prefName].ToList();
+				foreach((string _,Action<bool> actionSave,string call) in _arrayTickFunctions.Where(x => x.prefName==prefName)) {
+					StringAssert.Contains(source,call,prefName);
+					_dictStored[prefName]=isReversed ? "1" : "0";//as the list says a box without a tick is stored
+					ReadAgain();
+					actionSave(false);
+					actionSave(true);
+					listReversed.Add(_dictStored[prefName]=="0");
+				}
+				if(listReversed.Count==0 && !_arrayWithoutTick.Contains(prefName)) {
+					listProblems.Add(prefName+" is not found in the code");
+				}
+				if(listReversed.Any(x => x!=isReversed)) {
+					listProblems.Add(prefName+": a ticked box is stored as "+(isReversed ? "1" : "0"));
+				}
+			}
+			CollectionAssert.AreEqual(new string[0],listProblems,string.Join("\r\n",listProblems));
+			Assert.AreEqual(12,countReversed);
+		}
 
 		[TestMethod]
 		public void SwitchedOff_NothingIsAskedOfTheApi() {
@@ -476,17 +563,53 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void WhatIsSetBeforeTheSignIn_IsSentAfterIt() {
+			_dictStored[nameof(PrefName.SupplementalBackupEnabled)]="1";
+			ReadAgain();
 			Security.CurUser=null;
-			Assert.IsTrue(PreferenceSave.KeepUntilSignIn(PrefName.DomainObjectGuid,"synthetic-guid"));
-			Assert.AreEqual("synthetic-guid",PrefC.GetString(PrefName.DomainObjectGuid),"The sign-in itself uses it.");
+			Assert.IsTrue(PreferenceSave.KeepUntilSignIn(PrefName.SupplementalBackupEnabled,"0"));
+			Assert.IsTrue(PreferenceSave.KeepUntilSignIn(PrefName.BackupReminderLastDateRun,"2026-12-24 00:00:00"));
+			Assert.AreEqual(new DateTime(2026,12,24),PrefC.GetDate(PrefName.BackupReminderLastDateRun),"This computer uses it.");
 			Assert.AreEqual(0,_listBodies.Count);
 			Security.IsUserLoggedIn=true;//nobody yet
 			Assert.AreEqual(0,_listBodies.Count);
 			Security.CurUser=new Userod { UserNum=77,UserName="Synthetic" };
 			Security.IsUserLoggedIn=true;
-			Assert.AreEqual(Items(Item(PrefName.DomainObjectGuid,"synthetic-guid","0")),_listBodies.Single().ToJsonString());
+			CollectionAssert.AreEquivalent(new[] { Items(Item(PrefName.SupplementalBackupEnabled,"0","1")),Items(Item(PrefName.BackupReminderLastDateRun,"2026-12-24","0")) },
+				_listBodies.Select(x => x.ToJsonString()).ToList(),"Each by itself.");
 			Security.IsUserLoggedIn=true;
+			Assert.AreEqual(2,_listBodies.Count);
+		}
+
+		///<summary>Whoever stores the domain's identifier decides which domain the practice trusts.</summary>
+		[TestMethod]
+		public void TheDomainsIdentifier_IsUsedAtOnce_AndSentOnlyBySomeoneWithSecurityAdmin() {
+			DomainGuid.Forget();
+			_dictStored[nameof(PrefName.DomainObjectGuid)]="";
+			_dictStored[nameof(PrefName.DomainLoginPath)]="LDAP://DC=example,DC=local";
+			ReadAgain();
+			Security.CurUser=null;
+			Assert.AreEqual("synthetic-guid",DomainGuid.GetOrTake("synthetic-guid"));
+			Security.CurUser=new Userod { UserNum=77,UserName="Synthetic" };//Setup alone
+			Security.IsUserLoggedIn=true;
+			ReadAgain();//another computer's change
+			Assert.AreEqual("synthetic-guid",DomainGuid.Get(),"Still used here.");
+			Assert.AreEqual("synthetic-guid",DomainLoginSettings.FromPrefs().DomainObjectGuid);
+			Assert.AreEqual(0,_listBodies.Count);
+			Security.IsUserLoggedIn=false;
+			Security.CurUser=new Userod { UserNum=78,UserName="Synthetic-2" };//SecurityAdmin; the API refuses it
+			_server.SetupLists!.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not allowed.");
+			Security.IsUserLoggedIn=true;
+			Assert.AreEqual("",_dictStored[nameof(PrefName.DomainObjectGuid)]);
+			Assert.AreEqual(0,_listShown.Count,"Never a message.");
+			ReadAgain();
+			Assert.AreEqual("synthetic-guid",DomainGuid.Get());
+			Security.IsUserLoggedIn=true;
+			Assert.AreEqual(Items(Item(PrefName.DomainObjectGuid,"synthetic-guid","")),_listBodies.Single().ToJsonString());
+			Assert.AreEqual("synthetic-guid",PrefC.GetString(PrefName.DomainObjectGuid));
+			Security.IsUserLoggedIn=true;
+			Assert.AreEqual("synthetic-guid",DomainGuid.GetOrTake("another-guid"),"The stored one counts.");
 			Assert.AreEqual(1,_listBodies.Count);
+			DomainGuid.Forget();
 		}
 
 		[TestMethod]

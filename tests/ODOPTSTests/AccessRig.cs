@@ -106,10 +106,10 @@ namespace ODOPTSTests {
 			return PIn.Long(DataCore.GetScalar("SELECT COALESCE(MAX("+key+"),0) FROM "+table));
 		}
 
-		///<summary>The texts logged under Security Admin after an entry.</summary>
-		internal static List<string> LogTexts(long securityLogNumAfter) {
+		///<summary>The texts logged under Security Admin, or another permission, after an entry.</summary>
+		internal static List<string> LogTexts(long securityLogNumAfter,EnumPermType permType=EnumPermType.SecurityAdmin) {
 			DataTable table=DataCore.GetTable("SELECT LogText FROM securitylog WHERE SecurityLogNum>"+POut.Long(securityLogNumAfter)
-				+" AND PermType="+POut.Int((int)EnumPermType.SecurityAdmin)+" ORDER BY SecurityLogNum");
+				+" AND PermType="+POut.Int((int)permType)+" ORDER BY SecurityLogNum");
 			return table.Select().Select(x => x["LogText"].ToString()!).ToList();
 		}
 

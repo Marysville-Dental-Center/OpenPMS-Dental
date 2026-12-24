@@ -196,6 +196,28 @@ namespace ODOPTSTests {
 		}
 		#endregion The Preferences window
 
+		///<summary>What the API changes with a setting is not all in its answer: this computer reads the preferences again after every save.</summary>
+		[TestMethod]
+		public void AfterASave_ThisComputerHasWhatTheApiChangedWithIt() {
+			ScratchDb.SetPrefRaw("AppointmentTimeArrivedTrigger","0");
+			ScratchDb.SetPrefRaw("ApptConfirmExcludeERemind","5");
+			ScratchDb.SetPrefRaw("ApptConfirmByodEnabled","5");
+			PreferenceSave.ActionReadAgainOverride=null;
+			PreferenceSave.FuncAnswerOverride=body => {//the API writes the database
+				DataCore.NonQ("UPDATE preference SET ValueString='22' WHERE PrefName='AppointmentTimeArrivedTrigger'");
+				DataCore.NonQ("UPDATE preference SET ValueString='5,22' WHERE PrefName IN ('ApptConfirmExcludeERemind','ApptConfirmByodEnabled')");
+				return Answer(body);
+			};
+			Assert.IsTrue(PrefsL.TrySave(new PrefsShown(),() => {
+				if(Prefs.UpdateLong(PrefName.AppointmentTimeArrivedTrigger,22)) {
+					ApptStatusTriggers.AddToLists(PrefName.AppointmentTimeArrivedTrigger,22);
+				}
+			}));
+			CollectionAssert.AreEqual(new[] { "AppointmentTimeArrivedTrigger=22 (0)" },GetSent());
+			Assert.AreEqual("5,22",PrefC.GetString(PrefName.ApptConfirmExcludeERemind));
+			Assert.AreEqual("5,22",PrefC.GetString(PrefName.ApptConfirmByodEnabled));
+		}
+
 		#region Other windows
 		///<summary>A window filled and saved without being shown.</summary>
 		private static DialogResult SaveWindow<T>(Action<T> actionChange,string load) where T:Form,new() {

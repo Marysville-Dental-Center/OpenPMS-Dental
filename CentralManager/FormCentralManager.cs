@@ -260,6 +260,7 @@ namespace CentralManager {
 			if(!GetConfigAndConnect()) {
 				return;
 			}
+			DomainGuid.Save();//what the domain sign-in found, by a user with SecurityAdmin
 			string syncCodePref=PrefC.GetString(PrefName.CentralManagerSyncCode);
 			if(syncCodePref=="") {
 				//Generate new sync code of 10 alphanumeric characters.

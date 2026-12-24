@@ -260,7 +260,7 @@ namespace OpenPmsDental{
 			using FormDomainUserPick formDomainUserPick=new FormDomainUserPick();
 			formDomainUserPick.ShowDialog();
 			if(formDomainUserPick.DialogResult==DialogResult.OK && formDomainUserPick.SelectedDomainName!=null) { //only check for null, as empty string should clear the field
-				UserodCur.DomainUser=$@"{PrefC.GetString(PrefName.DomainObjectGuid)}\{formDomainUserPick.SelectedDomainName}";
+				UserodCur.DomainUser=$@"{DomainGuid.Get()}\{formDomainUserPick.SelectedDomainName}";
 				textDomainUser.Text=formDomainUserPick.SelectedDomainName;
 			}
 		}

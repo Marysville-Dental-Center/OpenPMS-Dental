@@ -12,7 +12,7 @@ The columns of the list:
 | `WrittenBy`, `ThenAtOnce`, `OtherWriters` | an operation of the API that writes it; what follows a change; the windows and code that write it |
 | `Notes` | the page of the Preferences window, conditions, how it is stored |
 | `Words` | what the window calls the setting, as staff read it, for a log line or a question: at most 100 characters, no two alike. Empty for the 25 keys the program writes and for `CentralManagerPassHash`, `MedLabReconcileDone`, `SupplementalBackupEnabled` and `UpdateInProgressOnComputerName`, which nobody sets in a window. |
-| `Reversed` | 1 when the box is stored the other way round (its tick is 0; 11 keys): `Words` are of the box, so a log line turns on and off round. `Notes` says it too |
+| `Reversed` | 1 when the box is stored the other way round (its tick is 0; 12 keys): `Words` are of the box, so a log line turns on and off round. `Notes` says it too |
 
 Read against the program at `bda6a28dc` (the lists, counts and line numbers; the words of sections 1 and 6 are of the program after the fixes) and the specification at `fe8ef7e`. Plan and rules: [api-migration.md](api-migration.md): "`preference` is one table with many owners: each key moves with the area whose behaviour it
 sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `FR/` `OpenPmsDental/Forms Reports/`, `UC/` `OpenPmsDental/User Controls/` (the window's pages are in its `Preferences/`), `MM/`
@@ -472,7 +472,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `AutoResetTPEntryStatus` ° | bool | "Reset entry status to 'TreatPlan' when switching patients" | `1` |  | Setup | G |  |
 | `ProblemsIndicateNone` | key | `diseasedef`; blank or 0 = none |  |  | Setup | G | DI/DatabaseMaintenances.cs:8364; DI/DiseaseDefs.cs:602. `mergeDiseaseDefs` moves it |
 | `MedicationsIndicateNone` | key | `medication`; blank or 0 = none |  |  | Setup | G | DI/DatabaseMaintenances.cs:8327. `mergeMedications` moves it |
-| `AllergiesIndicateNone` | key | `allergydef`; blank or 0 = none |  |  | Setup | G | DI/DatabaseMaintenances.cs:8230. `mergeAllergyDefs` moves it |
+| `AllergiesIndicateNone` | key | `allergydef`, hidden ones too; blank or 0 = none |  |  | Setup | G | DI/DatabaseMaintenances.cs:8230. `mergeAllergyDefs` moves it |
 | `UseInternationalToothNumbers` | enum | `ToothNumberingNomenclature`: 0 Universal, 1 FDI, 2 Haderup, 3 Palmer | `0` |  | Setup | G |  |
 | `MedicalFeeUsedForNewProcs` ° | bool | "Use medical fee for new procedures" | `0` |  | Setup | B |  |
 | `DxIcdVersion` | byte | 9 or 10 | `9` |  | Setup | B |  |
@@ -517,8 +517,8 @@ A page's table leaves out its synced keys: they are in the last table.
 | `DefaultImageImportFolder` ° | text | a folder; not checked |  |  | Setup | H |  |
 | `AutoImportFolder` ° | text | a folder; not checked |  |  | Setup | H | MM/ControlImages.cs:873 |
 | `PdfLaunchWindow` ° | bool | "PDF files always launch in a separate window" | `0` |  | Setup | H |  |
-| `ImageCategoryDefault` | key | `definition` ImageCats; 0 = the first | `0` |  | Setup | H | DI/Defs.cs:827. `mergeDefinitions` moves it |
-| `VideoImageCategoryDefault` | key | `definition` ImageCats; 0 = none | `0` |  | Setup | H | ImagingCapture/VideoCategoryPref.cs:40; UC/ControlCameraSession.cs:734; DI/Defs.cs:827. `mergeDefinitions` moves it |
+| `ImageCategoryDefault` | key | `definition` ImageCats, hidden ones too; 0 = the first | `0` |  | Setup | H | DI/Defs.cs:827. `mergeDefinitions` moves it |
+| `VideoImageCategoryDefault` | key | `definition` ImageCats, hidden ones too; 0 = none | `0` |  | Setup | H | ImagingCapture/VideoCategoryPref.cs:40; UC/ControlCameraSession.cs:734; DI/Defs.cs:827. `mergeDefinitions` moves it |
 | `ImagingDefaultScaleValue` ° | text | `scale decimals units`: scale -100,000,000 to 100,000,000, decimals 0 to 20; blank = none |  |  | Setup | H |  |
 | `ImagingOrderDescending` ° | bool | "Sort images by date descending" | `0` |  | Setup | H |  |
 | `ImagingAllowPdfJavascript` ° | bool | "Allow JavaScript when viewing PDFs" | `0` |  | Setup | H |  |
@@ -600,7 +600,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `PasswordsMustBeStrong` ° | bool | "Passwords must be strong" | `0` | W9, W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:228 |
 | `PasswordsStrongIncludeSpecial` ° | bool | "Strong passwords require special character" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:205 |
 | `PasswordsWeakChangeToStrong` ° | bool | "Force password change if not strong" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:206 |
-| `SecurityLockIncludesAdmin` | bool | "Lock includes administrators" | `0` | W10 | SecurityAdmin | K | CM/CentralSyncHelper.cs:253, 391; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:100 |
+| `SecurityLockIncludesAdmin` | bool | "Lock includes administrators"; logged (SecurityGlobal) | `0` | W10 | SecurityAdmin | K | CM/CentralSyncHelper.cs:253, 391; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:100 |
 | `SecurityLogOffAfterMinutes` ° | int | 0 or more minutes; blank = 0 = never | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:207 |
 | `UserNameManualEntry` ° | bool | "Manually enter log on credentials" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:203 |
 | `PatientSelectSearchMinChars` ° | int | 1 to 10 | `1` |  | Setup | C |  |
@@ -811,7 +811,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | PrefName | Type | Values | New database | Permission | Written by | Operation |
 |---|---|---|---|---|---|---|
 | `ItransImportFields` | flags | 1 Phone, 2 Address, 4 Name, 8 AddMissing | `0` | none | F/FormCarriers.cs:304 | – |
-| `DefaultClaimForm` | key | `claimform`, one of the practice's own | `1` | Setup | F/FormClaimForms.cs:253 | – |
+| `DefaultClaimForm` | key | `claimform`, hidden ones too, one of the practice's own | `1` | Setup | F/FormClaimForms.cs:253 | – |
 | `SaveDXCSOAPAsXML` | bool | 0, 1 | `0` | Setup | F/FormClearinghouseEdit.cs:799 | – |
 | `SaveDXCAttachments` | bool | 0, 1 | `1` | Setup | F/FormClearinghouseEdit.cs:805 | – |
 | `SaveEDSAttachments` | bool | 0, 1 | `1` | Setup | F/FormClearinghouseEdit.cs:808 | – |
@@ -910,7 +910,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 
 | PrefName | Type | Values | New database | Permission | Written by | Operation |
 |---|---|---|---|---|---|---|
-| `TaskAttachmentCategory` | key | `definition` ImageCats; 0 = none | `0` | DefEdit; Setup | F/FormDefEditImages.cs:243; F/FormTaskPreferences.cs:140 | `updateSettingValues` (designed); **`updateDefinition`** clears it |
+| `TaskAttachmentCategory` | key | `definition` ImageCats, hidden ones too; 0 = none | `0` | DefEdit; Setup | F/FormDefEditImages.cs:243; F/FormTaskPreferences.cs:140 | `updateSettingValues` (designed); **`updateDefinition`** clears it |
 | `TaskListAlwaysShowsAtBottom` | bool | 0, 1 | `0` | Setup | F/FormTaskPreferences.cs:131 | `updateSettingValues` (designed) |
 | `TasksUseRepeating` | bool | 0, 1 | `0` | Setup | F/FormTaskPreferences.cs:132 | `updateSettingValues` (designed) |
 | `TasksNewTrackedByUser` | bool | 0, 1 | `0` | Setup | F/FormTaskPreferences.cs:133 | `updateSettingValues` (designed) |
@@ -1004,7 +1004,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `CentralManagerPassHash` ° | credential | see 4.1 |  | the old password | CM/FormCentralPasswordChange.cs:27 | – |
 | `DomainLoginPath` ° | text | an LDAP address; logged |  | Central Manager: SecurityAdmin; SecurityAdmin | CM/FormCentralSecurity.cs:224; F/FormGlobalSecurity.cs:208 | – |
 | `DomainLoginEnabled` ° | bool | logged | `0` | Central Manager: SecurityAdmin; SecurityAdmin | CM/FormCentralSecurity.cs:225; F/FormGlobalSecurity.cs:209 | – |
-| `DomainObjectGuid` ° | text | read from the directory |  | Central Manager: SecurityAdmin; SecurityAdmin; none (sign-in) | CM/FormCentralSecurity.cs:227; F/FormGlobalSecurity.cs:210; F/FormLogOn.cs:153; MM/FormOpenDental.cs:6903; DI/Userods.cs:137 | – |
+| `DomainObjectGuid` ° | text | read from the directory; a domain sign-in finds it while it is blank, and it is stored once a user with SecurityAdmin is signed in |  | Central Manager: SecurityAdmin; SecurityAdmin | CM/FormCentralSecurity.cs:227; F/FormGlobalSecurity.cs:210; B/DomainGuid.cs:57 | – |
 | `ClinicListIsAlphabetical` ° | bool | 0, 1 | `0` | ClinicEdit (menu) | F/FormClinics.cs:436 | – |
 | `UpdateInProgressOnComputerName` ° | text | a computer's name; blank = none |  | Setup; none (at start) | F/FormDatabaseMaintenance.cs:378; F/FormUpdateInProgress.cs:70; O/PrefL.cs:185, 208, 385, 413; O/ClassConvertDatabase.cs:322; B/MiscData.cs:646, 662 | – |
 | `TimecardSecurityEnabled` | bool | logged | `0` | SecurityAdmin | F/FormGlobalSecurity.cs:198 | – |
@@ -1016,9 +1016,9 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `DefaultUserGroup` ° | key | `usergroup`; 0 = none; logged by the group's name | `0` | SecurityAdmin | F/FormGlobalSecurity.cs:218, 221 | – |
 | `SecurityLogOffAllowUserOverride` ° | bool | logged | `0` | SecurityAdmin | F/FormGlobalSecurity.cs:223 | – |
 | `PatientMaintainedOnUserChange` ° | bool | logged | `0` | SecurityAdmin | F/FormGlobalSecurity.cs:224 | – |
-| `BackupReminderLastDateRun` ° | date | 9999-11-30 = no reminder; at start the program sets the day it reminded; logged | `2011-04-27` | SecurityAdmin | F/FormGlobalSecurity.cs:234; MM/FormOpenDental.cs:773 | – |
+| `BackupReminderLastDateRun` ° | date | 9999-11-30 = no reminder; at start the program sets the day it reminded; logged | `2011-04-27` | SecurityAdmin; none for today's date alone, by itself in a save | F/FormGlobalSecurity.cs:234; MM/FormOpenDental.cs:773 | – |
 | `LanguageAndRegion` ° | text | a culture's name; asks to restart | `en-US` | Setup | F/FormLanguageAndRegion.cs:52 | – |
-| `SupplementalBackupEnabled` ° | bool | only ever turned off, at start | `1` | none | MM/FormOpenDental.cs:6613 | – |
+| `SupplementalBackupEnabled` ° | bool | only to 0: turned off at start, never on | `1` | none | MM/FormOpenDental.cs:6613 | – |
 | `PracticeIsMedicalOnly` ° | bool | 0, 1 | `0` | Setup | F/FormPractice.cs:130 | – |
 | `PracticeTitle` ° | text | any |  | Setup; SetupWizard | F/FormPractice.cs:131; UC/UserControlSetupWizPractice.cs:111 | – |
 | `PracticeAddress` ° | text | any |  | Setup; SetupWizard | F/FormPractice.cs:132; UC/UserControlSetupWizPractice.cs:112 | – |
@@ -1049,7 +1049,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `InsBillingProv` ° | key | 0 the practice's, -1 the treating provider, else `provider` | `0` | Setup | F/FormPractice.cs:163, 166, 169; DI/DatabaseMaintenances.cs:8296 | – |
 | `ReplicationUserQueryServer` ° | key | `replicationserver`; 0 = none | `0` | ReplicationSetup | F/FormReplicationEdit.cs:59, 128, 133 | – |
 | `ReplicationFailureAtServer_id` ° | int | only ever set to 0 |  | ReplicationSetup | F/FormReplicationSetup.cs:253 | – |
-| `PayPlansIncludeInGlobalLock` | bool | no row = 1; logged (SecurityGlobal) | no row | SecurityAdmin | F/FormSecurityLock.cs:101 | – |
+| `PayPlansIncludeInGlobalLock` | bool | stored the other way round: "Payment plans are not affected by the global lock" ticked = 0; no row = 1; logged (SecurityGlobal) | no row | SecurityAdmin | F/FormSecurityLock.cs:101 | – |
 | `EasyNoClinics` ° | bool | the box unticked = 1; a click asks for a password; saved and signalled before the others; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:143; UC/UserControlSetupWizFeatures.cs:70 | – |
 | `EasyHideCapitation` ° | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:160; UC/UserControlSetupWizFeatures.cs:66 | – |
 | `EasyHideMedicaid` ° | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:161; UC/UserControlSetupWizFeatures.cs:67 | – |
@@ -1212,8 +1212,8 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `ConfirmEmailFamMessage` ° | text | any, with tags; saved at once | `We would like to confirm your appoin…` | Setup | F/FormConfirmationsSetup.cs:116 | – |
 | `ConfirmTextMessage` ° | text | any, with tags; saved at once | `[NameF], we would like to confirm yo…` | Setup | F/FormConfirmationsSetup.cs:116 | – |
 | `ConfirmTextFamMessage` ° | text | any, with tags; saved at once | `We would like to confirm your appoin…` | Setup | F/FormConfirmationsSetup.cs:116 | – |
-| `ConfirmStatusEmailed` ° | key | `definition` ApptConfirmed; 0 = none | `252` | Setup | F/FormConfirmationsSetup.cs:126 | – |
-| `ConfirmStatusTextMessaged` ° | key | `definition` ApptConfirmed; 0 = none | `255` | Setup | F/FormConfirmationsSetup.cs:127 | – |
+| `ConfirmStatusEmailed` ° | key | `definition` ApptConfirmed, hidden ones too; 0 = none | `252` | Setup | F/FormConfirmationsSetup.cs:126 | – |
+| `ConfirmStatusTextMessaged` ° | key | `definition` ApptConfirmed, hidden ones too; 0 = none | `255` | Setup | F/FormConfirmationsSetup.cs:127 | – |
 | `ConfirmGroupByFamily` ° | bool | 0, 1 | `0` | Setup | F/FormConfirmationsSetup.cs:128 | – |
 | `EmailDefaultAddressNum` ° | key | `emailaddress`, not a user's own |  | Setup | F/FormEmailAddresses.cs:119 | – |
 | `EmailNotifyAddressNum` ° | key | `emailaddress`, not a user's own | `0` | Setup | F/FormEmailAddresses.cs:135 | – |
@@ -1315,8 +1315,8 @@ No user decides them; the operation of section 5 refuses them. Each belongs to t
 | `AgingBeginDateTime` | datetime as text | lock while aging runs; blank = free |  | ST | DI/RepeatCharges.cs:379, 385; B/Ledgers.cs:191, 197; B/BillingL.cs:569, 573 | `runAging` leaves it blank |
 | `DateLastAging` | date as text | the last day all families were aged |  | ST | B/Ledgers.cs:53; B/BillingL.cs:576 | **`runAging`** |
 
-Beside these, a user's key can be written with no user: Database Maintenance puts right `PracticeDefaultBillType`, `PracticeDefaultProv`, `InsBillingProv`, `DateDepositsStarted`, `TimeCardOvertimeFirstDayOfWeek` and the three `...IndicateNone`; sign-in
-stores `DomainObjectGuid`; start-up sets `BackupReminderLastDateRun` and turns `SupplementalBackupEnabled` off. Every connection test also blanks `Comments` of the row `DataBaseVersion` (`DataConnectionBase/DataConnection.cs:818`).
+Beside these, a user's key can be written with no user: Database Maintenance puts right `PracticeDefaultBillType`, `PracticeDefaultProv`, `InsBillingProv`, `DateDepositsStarted`, `TimeCardOvertimeFirstDayOfWeek` and the three `...IndicateNone`;
+start-up sets `BackupReminderLastDateRun` and turns `SupplementalBackupEnabled` off. Every connection test also blanks `Comments` of the row `DataBaseVersion` (`DataConnectionBase/DataConnection.cs:818`).
 The lines `DI/Clearinghouses.cs:513, 855` and those of aging and the charges run only where the API does not do the work. `O/WebServiceRequest.cs`, the one writer of `RegistrationKeyIsDisabled`, has no caller.
 
 ### 4.3 Keys the program no longer reads
@@ -1391,7 +1391,7 @@ A key of the first three groups is still saved: nothing is cut, and an older pro
 | 6.1, the line (16) | the API's; the program writes none for a key of the API |
 | Another computer | the question of 1.1, in the words of the list |
 | Stay direct | the 28 keys of the servers, the archive and Central Manager, after the request; the 27 of other operations until their area is routed; the 25 of the program or a job |
-| With nobody signed in | `DomainObjectGuid`, `BackupReminderLastDateRun`, `SupplementalBackupEnabled`: used at once, sent after the sign-in |
+| With nobody signed in | `DomainObjectGuid`, `BackupReminderLastDateRun`, `SupplementalBackupEnabled`: used at once, sent after the sign-in; `DomainObjectGuid` only when that user has SecurityAdmin (whoever stores it decides which domain the practice trusts), else it stays in memory (`DomainGuid`), with the area off too |
 | When the API is away | the program starts and works; a save is refused with the reason, the window stays open or closes without saving |
 
 ## 6. Bugs found

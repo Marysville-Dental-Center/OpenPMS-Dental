@@ -131,14 +131,8 @@ namespace OpenPmsDentalBusiness {
 				using DirectoryEntry directoryEntry=new DirectoryEntry(loginPath);
 				string distinguishedName=directoryEntry.Properties["distinguishedName"].Value.ToString();
 				string domainGuid=directoryEntry.Guid.ToString();
-				string domainGuidPref=PrefC.GetString(PrefName.DomainObjectGuid);
-				if(domainGuidPref.IsNullOrEmpty()) {
-					//Domain login was setup before we started recording the domain's ObjectGuid. We will save it now for future use.
-					if(!Api.PreferencesArea.PreferenceSave.KeepUntilSignIn(PrefName.DomainObjectGuid,domainGuid)) {//MA-ROUTE-PREFS: nobody is signed in yet
-						Prefs.UpdateString(PrefName.DomainObjectGuid,domainGuid);
-					}
-					domainGuidPref=domainGuid;
-				}
+				//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
+				string domainGuidPref=DomainGuid.GetOrTake(domainGuid);
 				//As program start: the Windows user, whose domain must be the one at the login path.
 				using DirectoryEntry directoryEntryRootDSE=new DirectoryEntry("LDAP://RootDSE");
 				string defaultNamingContext=directoryEntryRootDSE.Properties["defaultNamingContext"].Value.ToString();

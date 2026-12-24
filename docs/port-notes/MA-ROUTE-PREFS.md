@@ -18,9 +18,11 @@ Routed, a save makes no direct write of the preferences that are the API's, sign
 - **No answer.** Save pressed again sends the same request with the same key. `PrefEdits.UndoSave` and `PrefsShown` count nothing as saved until the answer is there.
 - **Refused.** The API's sentence is shown with what it says of each setting, for a missing permission as well: `ApiTransport` now keeps the `errors` of a `403`, which it had dropped.
 - **A credential** goes in without its old value; its value comes back in no answer, and no log line has it.
-- **Before anybody is signed in** (`KeepUntilSignIn`): the domain's number a sign-in reads (`DomainObjectGuid`), the day of the monthly backup reminder, and the switch of the supplemental backups. This computer uses them at once; they are sent in the background once a user is
-  signed in, as that user. The API away, the program starts and works, and sets them again at its next start.
-- **Reading is unchanged:** from the database, into the cache. After a save this computer has what the answer says and reads the preferences again.
+- **Before anybody is signed in** (`KeepUntilSignIn`): the day of the monthly backup reminder, and the switch of the supplemental backups (only to off). This computer uses them at once; they are sent in the background once a user is
+  signed in, as that user. The API away, the program starts and works, and sets them again at its next start. A refusal of these is a line in the program's log, never a message.
+- **The domain's identifier** (`DomainObjectGuid`, `DomainGuid`): a domain sign-in finds it while none is stored. Whoever stores it decides which domain the practice trusts, so it takes SecurityAdmin, also while it is blank and **with the area off too**: this
+  computer uses what it found, in memory and only with the login path it was found at, and stores it when a user with SecurityAdmin signs in; else it finds it again at the next start. A domain sign-in works on a computer where it is never stored.
+- **Reading is unchanged:** from the database, into the cache. After every save this computer has what the answer says and reads the preferences again: what the API changed with them (the lists of a new trigger status) need not be in `Changed`.
 
 ## What goes where
 
@@ -31,7 +33,7 @@ Routed, a save makes no direct write of the preferences that are the API's, sign
 | Stay with the program | 28 | written directly: `ReadOnlyServer...`, `ReportingServer...`, `Replication...`, `Archive...`, Central Manager's own, `UpdateInProgressOnComputerName` |
 | The program or a job alone | 25 | as today |
 
-`EveryPreferenceOfTheList_GoesTheRightWay` holds this against the list, and `EveryWriterInTheSource_IsInTheList_AndItsWindowShowsARefusal` finds a new writer that is not in it. **Central Manager** writes its own database and the practices' over connections of its own
+`EveryPreferenceOfTheList_GoesTheRightWay` holds this against the list, and `EveryWriterInTheSource_IsInTheList_AndItsWindowShowsARefusal` finds a new writer that is not in it. `EachBox_IsStoredAsTheListSays` holds `Reversed` against the code: the value a ticked box stores, for the functions that store a setting as well. **Central Manager** writes its own database and the practices' over connections of its own
 and is never routed (`PreferenceSave.IsOtherProgram`).
 
 ## Saves
@@ -68,25 +70,25 @@ Each is a **bug** the move fixes (its number in [section 6](../specs/api-prefere
 | Two computers change the same setting, in any window | the last save wins; a value this computer had not heard of is written over | the question of the Preferences window | bug 2 |
 | A box nobody touched, in a window other than Preferences, when another computer changed the setting meanwhile | written back to the old value | stays the other computer's | bug 2 |
 | The Audit Trail | a line of its own for some settings (`<words> changed from ... to ...`), "Preferences", "Allocations Setup", "Data Path", "Report settings have been changed." without the setting, and none for the most | one line for each permission, with every setting, its old and its new value | bugs 16, 20 |
-| The global lock's line | under the permission `SecurityGlobal` | under `SecurityAdmin` | to close by the API, 2 |
+| The global lock's line | under the permission `SecurityGlobal`, also for "Lock includes administrators" in Preferences, Enterprise - General (until this package under `SecurityAdmin`) | under `SecurityGlobal` | the same |
 | The 3D tooth chart's line | under `GraphicsEdit` | under its permission, `GraphicsEdit` | the same; its words are the list's (bug 16) |
 | "Do not include 'None' Appointment View..." | signals `Views` | the program goes on doing it, after the save | the same |
 | Preferences, Main Window - Miscellaneous | writes this computer's own row (`computerpref`) again, unchanged | does not | the same: nothing of it changes |
 | The API does not answer | (the database is there) | the save is refused, the window stays open; the program works with the settings as they are | decision ("Unavailable until back", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
 | A number in a culture with a decimal comma | stored as typed ("5,50"), or with a point, which was then read as 0 | stored with a point and read as the number | bug 22 |
 | The day of the backup reminder | `2026-12-24 00:00:00` | `2026-12-24` | the same: read alike |
-| The domain's number, the backup reminder, the supplemental backups | at once, before the sign-in | after it, in the background | the same: this computer uses them at once |
+| The domain's identifier, found by a domain sign-in while none is stored | in memory; stored when a user with SecurityAdmin signs in (until this package: at once, by nobody) | the same, in the background | the same |
+| The backup reminder, the supplemental backups | at once, before the sign-in | after it, in the background | the same: this computer uses them at once |
 | A new recall type refused for its settings | (cannot happen) | the type stays, and Save sends the settings again | the same outcome once saved |
-| A value the API refuses and the program does not check (a hidden definition or provider, a code that does not exist) | saved | refused, in the API's words; one that is stored already stays | to close by the API, 3 |
+| A value the API refuses and the program does not check (a hidden definition or provider, a code that does not exist) | saved | refused, in the API's words; one that is stored already stays | to close by the API, 2 |
 
-Seven differences: four bugs of the program (2, 9, 16 with 20, and 22), one decision, two to close by the API. The rows marked "the same" end as before.
+Six differences: four bugs of the program (2, 9, 16 with 20, and 22), one decision, one to close by the API. The rows marked "the same" end as before.
 
 ## To close by the API
 
 1. `savePreferences` is specified and not served, and the capabilities name no feature for the area: the program expects `PreferencesArea` on `/preferences`, listed when the service saves every preference of its table.
-2. The keys of the global lock (`SecurityLockDate`, `SecurityLockDays`, `SecurityLockIncludesAdmin`, `PayPlansIncludeInGlobalLock`): their line belongs under `SecurityGlobal`, where the Audit Trail has the earlier ones; the permission asked stays SecurityAdmin.
-3. The checks of values, compared with what each window lets the user choose: a value the program saves today and the API refuses is a difference. The program checks fewer of them (a folder, a code, a hidden record); the service's checks are to be compared window by window once they are there.
-4. The answer's `Changed` leaves out a key that had the new value already; the program takes what it sent. It is only a wish that `Changed` has every key of the request.
+2. The checks of values, compared with what each window lets the user choose: a value the program saves today and the API refuses is a difference. The program checks fewer of them (a folder, a code, a hidden record); the service's checks are to be compared window by window once they are there.
+3. The answer's `Changed` leaves out a key that had the new value already; the program takes what it sent. It is only a wish that `Changed` has every key of the request.
 
 ## Before the area is switched on
 
@@ -96,7 +98,7 @@ Seven differences: four bugs of the program (2, 9, 16 with 20, and 22), one deci
 - **To try against the real service**; the tests' stand-in is not the service:
   1. Preferences saved with one setting of every page; the rows, the line and the signals compared with the program's own save.
   2. Two computers, the same setting; Yes and No.
-  3. A sign-in with a domain account on a database without `DomainObjectGuid`.
+  3. A sign-in with a domain account on a database without `DomainObjectGuid`, by a user without SecurityAdmin and then by one with it.
   4. The program started with the API stopped: it opens, the reminder comes, a setting is refused with the reason.
   5. Each of the other windows once, with every box changed.
 
@@ -111,3 +113,7 @@ Gate of 2026-12-24, a full build with analyzers and 61 suites; three failed one 
 with `ODOPTSTests` and `ProjectFileTests`. In all 10,560 tests, 10,415 passed, 145 skipped, none failed: `OpenPmsApiTests` 2,362, 24 skipped of 2,386, `ODOPTSTests` 275, `UnitTests` 1,722, 3 skipped of 1,725, `ImagingCaptureTests` 1,032, 9 skipped of
 1,041, `UiRefreshTests` 506, 93 skipped of 599, `EhrTests` 328, 2 skipped of 330, `ToothChartImageTests` 268, 8 skipped of 276, `ProjectFileTests` 171, 1 skipped of 172, `NoHqTests` 147, `FormatParityTests` 21. The windows were tried
 against a stand-in for the answer on a scratch database (W), not against the real service, and not each of them.
+
+**The domain's identifier, the global lock's line and `Reversed`**: a full build and 6 suites on 2026-12-24: 3,174 tests, 3,148 passed, 25 skipped, 1 failed: `DirectWrites_AreExactlyThoseOfTheList_WhichOnlyGetsShorter` (`ProjectFileTests`), for the
+row `payplanperiodskipped` of `DirectWriters.tsv`, which this package does not write. `OpenPmsApiTests` 2,408, 24 skipped of 2,432, `ODOPTSTests` 277, `NoHqTests` 147, `BSHELLTests` 91, `SignatureTests` 55. The start of the program with a
+domain account was tried up to the directory's answer, which is made up; Central Manager's sign-in was not tried.
