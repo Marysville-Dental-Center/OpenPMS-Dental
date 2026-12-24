@@ -18,18 +18,23 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//	pat.PatNum=patNum;
 			//}
 			//else 
+			//The number of a chart that was merged into another is that patient's, who keeps their own account number.
+			bool isByOldChart=!isStandalone && pat.PatNum!=0 && pat.PatNum!=patNum && PatientLinks.GetPatNumMergedInto(patNum)==pat.PatNum;
+			if(isByOldChart) {
+				patNum=pat.PatNum;
+			}
 			if(!isStandalone //in standalone, the patnums won't match, so don't check
 				&& pat.PatNum!=0 && pat.PatNum!=patNum) 
 			{
 				throw new ApplicationException("Invalid patNum");
 			}
-			if(!isStandalone) {//when in tight integration mode
+			if(!isStandalone && !(isByOldChart && !string.IsNullOrEmpty(pat.ChartNumber))) {//when in tight integration mode
 				pat.ChartNumber=seg.GetFieldFullText(4);
 			}
 			pat.LName=seg.GetFieldComponent(5,0);
 			pat.FName=seg.GetFieldComponent(5,1);
 			pat.MiddleI=seg.GetFieldComponent(5,2);
-			pat.Birthdate=DateParse(seg.GetFieldFullText(7));
+			pat.Birthdate=BirthdateParse(seg.GetFieldFullText(7),pat.Birthdate);
 			pat.Gender=GenderParse(seg.GetFieldFullText(8));
 			if(patNum > 0) {
 				listPatRaces.Clear();
@@ -50,7 +55,8 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 		}
 
-		///<summary>If relationship is self, this loop does nothing.  A new pat will later change guarantor to be same as patnum. </summary>
+		///<summary>If relationship is self, this loop does nothing.  A new pat will later change guarantor to be same as patnum.
+		///Throws HL7RefusedException, before it writes, when it is not known who the guarantor is or their chart was deleted.</summary>
 		public static void ProcessGT1(Patient pat,SegmentHL7 seg,bool useChartNumber) {
 			long guarNum=PIn.Long(seg.GetFieldFullText(2));
 			if(guarNum==0) {//because we have an example where they sent us this (position 2 is empty): GT1|1||^^||^^^^||||||||
@@ -68,27 +74,34 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			Patient guar=null;
 			Patient guarOld=null;
+			bool isDeleted;
 			//So guarantor is someone else
 			if(useChartNumber) {
 				//try to find guarantor by using chartNumber
-				guar=Patients.GetPatByChartNumber(guarNum.ToString());
-				if(guar==null) {
+				guar=HL7PatientFinder.GetPatByChartNumber(guarNum.ToString(),out isDeleted);
+				if(guar==null && !isDeleted) {
 					//try to find the guarantor by using name and birthdate
 					string lName=seg.GetFieldComponent(3,0);
 					string fName=seg.GetFieldComponent(3,1);
 					DateTime birthdate=EcwSegmentPID.DateParse(seg.GetFieldFullText(8));
-					long guarNumByName=Patients.GetPatNumByNameAndBirthday(lName,fName,birthdate);
-					if(guarNumByName==0) {//guarantor does not exist in OD
-						//so guar will still be null, triggering creation of new guarantor further down.
+					List<Patient> listGuarsByName=HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthdate);
+					if(listGuarsByName.Count>1) {
+						throw new HL7RefusedException(HL7PatientFinder.GetReasonSeveral("guarantor",guarNum.ToString(),listGuarsByName));
 					}
-					else {
-						guar=Patients.GetPat(guarNumByName);
+					if(listGuarsByName.Count==1) {//if none, guar will still be null, triggering creation of new guarantor further down.
+						guar=listGuarsByName[0];
 						guar.ChartNumber=guarNum.ToString();//from now on, we will be able to find guar by chartNumber
 					}
 				}
 			}
 			else {
-				guar=Patients.GetPat(guarNum);
+				guar=HL7PatientFinder.GetPat(guarNum,out isDeleted);
+			}
+			if(isDeleted) {
+				throw new HL7RefusedException(HL7PatientFinder.GetReasonDeleted("guarantor",(useChartNumber ? "ChartNumber " : "PatNum ")+guarNum.ToString()));
+			}
+			if(!useChartNumber && guar!=null && guar.PatNum==pat.PatNum && guarNum!=pat.PatNum) {//the old chart of the patient: relationship is self
+				return;
 			}
 			//we can't necessarily set pat.Guarantor yet, because in Standalone mode, we might not know it yet.
 			bool isNewGuar= guar==null;
@@ -117,7 +130,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			guar.Zip=seg.GetFieldComponent(5,4);
 			guar.HmPhone=PhoneParse(seg.GetFieldFullText(6));
 			guar.WkPhone=PhoneParse(seg.GetFieldFullText(7));
-			guar.Birthdate=DateParse(seg.GetFieldFullText(8));
+			guar.Birthdate=BirthdateParse(seg.GetFieldFullText(8),guar.Birthdate);
 			guar.Gender=GenderParse(seg.GetFieldFullText(9));
 			//11. Guarantor relationship to patient.  We can't really do anything with this value
 			guar.SSN=seg.GetFieldFullText(12);
@@ -141,16 +154,31 @@ namespace OpenPmsDentalBusiness.HL7 {
 		//	}
 		//}
 
-		///<summary>yyyyMMdd.  If not in that format, it returns minVal.</summary>
+		///<summary>As FieldParser.BirthdateParse, for the format of DateParse.</summary>
+		private static DateTime BirthdateParse(string str,DateTime birthdateStored) {
+			return str.Length!=8 && str!="\"\"" ? birthdateStored : FieldParser.BirthdateParse(str,birthdateStored);
+		}
+
+		///<summary>A message that was refused before anything was written: it stays in HL7 Messages as failed, with the reason, once, however often the same text comes.  The other messages of this reader have
+		///no row there.</summary>
+		public static void SaveRefused(MessageHL7 message,HL7RefusedException ex) {
+			HL7Msg hL7Msg=new HL7Msg();
+			hL7Msg.HL7Status=HL7MessageStatus.InFailed;
+			hL7Msg.MsgText=message.ToString();
+			hL7Msg.Note="Could not process HL7 message.  "+ex.Message;
+			if(HL7Msgs.GetOneExisting(hL7Msg).Count>0) {
+				HL7Msgs.UpdateDateTStamp(hL7Msg);
+				return;
+			}
+			HL7Msgs.Insert(hL7Msg);
+		}
+
+		///<summary>yyyyMMdd.  If not in that format, or no date that exists, it returns minVal.</summary>
 		public static DateTime DateParse(string str) {
 			if(str.Length != 8) {
 				return DateTime.MinValue;
 			}
-			int year=PIn.Int(str.Substring(0,4));
-			int month=PIn.Int(str.Substring(4,2));
-			int day=PIn.Int(str.Substring(6));
-			DateTime retVal=new DateTime(year,month,day);
-			return retVal;
+			return FieldParser.DateTimeParse(str);
 		}
 
 		/// <summary>If it's exactly 10 digits and phone formatting is allowed, it will be formatted like this: (###)###-####.  Otherwise, no change.</summary>

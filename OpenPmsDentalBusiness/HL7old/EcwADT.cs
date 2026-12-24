@@ -8,6 +8,16 @@ namespace OpenPmsDentalBusiness.HL7 {
 	public class EcwADT {
 		public static void ProcessMessage(MessageHL7 message,bool isStandalone,bool isVerboseLogging) {
 			Api.Hl7InterfaceGuard.CheckMayWrite(Api.Hl7Exchange.EcwOlder);//HL7-GUARD: never beside the OpenPMS API (docs/specs/api-hl7.md, section 5)
+			try {
+				ProcessMessageOrRefuse(message,isStandalone,isVerboseLogging);
+			}
+			catch(HL7RefusedException ex) {
+				EcwSegmentPID.SaveRefused(message,ex);
+			}
+		}
+
+		///<summary>Throws HL7RefusedException, before anything is written, when it is not known whose the message is.</summary>
+		private static void ProcessMessageOrRefuse(MessageHL7 message,bool isStandalone,bool isVerboseLogging) {
 			/*string triggerevent=message.Segments[0].GetFieldComponent(8,1);
 			switch(triggerevent) {
 				case "A01"://Admit/Visit Information
@@ -32,25 +42,29 @@ namespace OpenPmsDentalBusiness.HL7 {
 			SegmentHL7 seg=message.GetSegment(SegmentNameHL7.PID,true);
 			long patNum=PIn.Long(seg.GetFieldFullText(2));
 			Patient pat=null;
+			bool isDeleted;
 			if(isStandalone) {
-				pat=Patients.GetPatByChartNumber(patNum.ToString());
-				if(pat==null) {
+				pat=HL7PatientFinder.GetPatByChartNumber(patNum.ToString(),out isDeleted);
+				if(pat==null && !isDeleted) {
 					//try to find the patient in question by using name and birthdate
 					string lName=seg.GetFieldComponent(5,0);
 					string fName=seg.GetFieldComponent(5,1);
 					DateTime birthdate=EcwSegmentPID.DateParse(seg.GetFieldFullText(7));
-					long patNumByName=Patients.GetPatNumByNameAndBirthday(lName,fName,birthdate);
-					if(patNumByName==0) {//patient does not exist in OD
-						//so pat will still be null, triggering creation of new patient further down.
+					List<Patient> listPatsByName=HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthdate);
+					if(listPatsByName.Count>1) {
+						throw new HL7RefusedException(HL7PatientFinder.GetReasonSeveral("patient",patNum.ToString(),listPatsByName));
 					}
-					else {
-						pat=Patients.GetPat(patNumByName);
+					if(listPatsByName.Count==1) {//if none, pat will still be null, triggering creation of new patient further down.
+						pat=listPatsByName[0];
 						pat.ChartNumber=patNum.ToString();//from now on, we will be able to find pat by chartNumber
 					}
 				}
 			}
 			else {
-				pat=Patients.GetPat(patNum);
+				pat=HL7PatientFinder.GetPat(patNum,out isDeleted);
+			}
+			if(isDeleted) {
+				throw new HL7RefusedException(HL7PatientFinder.GetReasonDeleted("patient",(isStandalone ? "ChartNumber " : "PatNum ")+patNum.ToString()));
 			}
 			Patient patOld=null;
 			bool isNewPat = pat==null;

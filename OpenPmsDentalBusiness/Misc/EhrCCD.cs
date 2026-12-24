@@ -3021,7 +3021,7 @@ Vital Signs
 		#region CCD Reading
 
 		///<summary>Returns the PatNum for the unique patient who matches the patient name and birthdate within the CCD document xmlDocCcd.
-		///Returns 0 if there are no patient matches.  Returns the first match if there are multiple matches (unlikely).</summary>
+		///Returns 0 if there are no patient matches, or several: a person attaches it.  A clone and its original are one patient.</summary>
 		public static long GetCCDpat(XmlDocument xmlDocCcd) {
 			XmlNodeList xmlNodeList=xmlDocCcd.GetElementsByTagName("patient");//According to the CCD documentation, there should be one patient node, or no patient node.
 			if(xmlNodeList.Count==0) {
@@ -3072,7 +3072,8 @@ Vital Signs
 			if(lName=="" || fName=="" || birthDate.Year<1880) {
 				return 0;
 			}
-			return Patients.GetPatNumByNameAndBirthday(lName,fName,birthDate);
+			List<Patient> listPatients=HL7.HL7PatientFinder.GetPatsByNameAndBirthday(lName,fName,birthDate);
+			return listPatients.Count==1 ? listPatients[0].PatNum : 0;
 		}
 
 		///<summary>Recursive. Returns all nodes matching the specified tag name (case insensitive) which also have all of the specified attributes (case sensitive names).
