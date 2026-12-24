@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -74,6 +75,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),referralNum);
 				return;
 			}
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				GetForReferral(referralNum).ForEach(x => CommlogSaves.Delete(x.CommlogNum));
+				return;
+			}
 			string command="DELETE FROM commlog WHERE ReferralNum="+POut.Long(referralNum);
 			Db.NonQ(command);
 		}
@@ -114,19 +119,50 @@ namespace OpenPmsDentalBusiness{
 			return Crud.CommlogCrud.SelectOne(command);
 		}
 
-		///<summary></summary>
+		///<summary>Direct writes only, for tools and tests: the program says what records the entry, with the other one.</summary>
 		public static long Insert(Commlog commlog) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				commlog.CommlogNum=Meth.GetLong(MethodBase.GetCurrentMethod(),commlog);
 				return commlog.CommlogNum;
 			}
+			TaskCalls.CheckDirect("Commlogs.Insert");
 			return Crud.CommlogCrud.Insert(commlog);
+		}
+
+		///<summary>commlogOrigin: what records it. Through the OpenPMS API it decides the permission and the line in the security log, which the API writes; the author is then
+		///the signed-in user. The Commlog window saves with a CommlogWindowSave there.</summary>
+		public static long Insert(Commlog commlog,CommlogOrigin commlogOrigin) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				commlog.CommlogNum=Meth.GetLong(MethodBase.GetCurrentMethod(),commlog,commlogOrigin);
+				return commlog.CommlogNum;
+			}
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				CommlogSaves.InsertMany(commlog,new List<Commlog> { commlog },commlogOrigin);
+				return commlog.CommlogNum;
+			}
+			return Crud.CommlogCrud.Insert(commlog);
+		}
+
+		///<summary>Several entries of one action, in one call through the OpenPMS API.</summary>
+		public static void InsertMany(List<Commlog> listCommlogs,CommlogOrigin commlogOrigin) {
+			Meth.NoCheckMiddleTierRole();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				CommlogSaves.InsertMany(listCommlogs,listCommlogs,commlogOrigin);
+				return;
+			}
+			for(int i=0;i<listCommlogs.Count;i++) {
+				Insert(listCommlogs[i],commlogOrigin);
+			}
 		}
 
 		///<summary></summary>
 		public static void Update(Commlog commlog) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),commlog);
+				return;
+			}
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				CommlogSaves.Update(commlog,null);
 				return;
 			}
 			Crud.CommlogCrud.Update(commlog);
@@ -137,6 +173,13 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),commlog,commlogOld);
 			}
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				if(TaskCalls.IsSame(commlog,commlogOld)) {
+					return false;
+				}
+				CommlogSaves.Update(commlog,commlogOld);
+				return true;
+			}
 			return Crud.CommlogCrud.Update(commlog,commlogOld);
 		}
 
@@ -144,6 +187,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Commlog commlog) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),commlog);
+				return;
+			}
+			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
+				CommlogSaves.Delete(commlog.CommlogNum);
 				return;
 			}
 			string command="SELECT COUNT(*) FROM smsfrommobile WHERE CommlogNum="+POut.Long(commlog.CommlogNum);
@@ -182,11 +229,8 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<Commlog>(MethodBase.GetCurrentMethod(),patNum,commItemMode,numberOfReminders,defNumNewStatus,commItemSource,userNum,
 					dateTimeNow,commItemTypeAuto,message);
 			}
+			TaskCalls.CheckDirect("Commlogs.InsertForRecallOrReactivation");//MA-ROUTE-TASKS: InsertForRecallsOrReactivations
 			long commType=Commlogs.GetTypeAuto(commItemTypeAuto);
-			string commTypeStr="Reactivation";
-			if(commItemTypeAuto==CommItemTypeAuto.RECALL){
-				commTypeStr="Recall";
-			}
 			Commlog commlog=GetTodayCommlog(patNum,commItemMode,commItemTypeAuto);
 			if(commlog!=null) {
 				return commlog;
@@ -197,28 +241,7 @@ namespace OpenPmsDentalBusiness{
 			commlog.CommType=commType;
 			commlog.Mode_=commItemMode;
 			commlog.SentOrReceived=CommSentOrReceived.Sent;
-			commlog.Note="";
-			if(numberOfReminders==0){
-				commlog.Note=Lans.g("FormRecallList",$"{commTypeStr} reminder.");
-			}
-			else if(numberOfReminders==1) {
-				commlog.Note=Lans.g("FormRecallList",$"Second {commTypeStr} reminder.");
-			}
-			else if(numberOfReminders==2) {
-				commlog.Note=Lans.g("FormRecallList",$"Third {commTypeStr} reminder.");
-			}
-			else {
-				commlog.Note=Lans.g("FormRecallList",$"{commTypeStr} reminder:")+" "+(numberOfReminders+1).ToString();
-			}
-			if(defNumNewStatus==0) {
-				commlog.Note+="  "+Lans.g("Commlogs","Status None");
-			}
-			else {
-				commlog.Note+="  "+Defs.GetName(DefCat.RecallUnschedStatus,defNumNewStatus);
-			}
-			if(!string.IsNullOrWhiteSpace(message)) {
-				commlog.Note+="\r\n"+message;
-			}
+			commlog.Note=GetRecallNote(numberOfReminders,defNumNewStatus,commItemTypeAuto,message);
 			commlog.UserNum=userNum;
 			commlog.CommSource=commItemSource;
 			commlog.CommlogNum=Insert(commlog);
@@ -233,6 +256,47 @@ namespace OpenPmsDentalBusiness{
 			ehrMeasureEventNew.MoreInfo=moreInfo;
 			EhrMeasureEvents.Insert(ehrMeasureEventNew);
 			return commlog;
+		}
+
+		///<summary>MA-ROUTE-TASKS: the same for all patients of a list, through the OpenPMS API: one a day for each patient and way, with the reminder of the EHR measures.</summary>
+		public static void InsertForRecallsOrReactivations(List<(long patNum,int numberOfReminders)> listReminders,CommItemMode commItemMode,long defNumNewStatus,
+			CommItemTypeAuto commItemTypeAuto)
+		{
+			Meth.NoCheckMiddleTierRole();
+			List<Commlog> listCommlogs=listReminders.Select(x => new Commlog { PatNum=x.patNum,Mode_=commItemMode,SentOrReceived=CommSentOrReceived.Sent,
+				Note=GetRecallNote(x.numberOfReminders,defNumNewStatus,commItemTypeAuto) }).ToList();
+			CommlogSaves.InsertMany(listReminders,listCommlogs,commItemTypeAuto==CommItemTypeAuto.RECALL ? CommlogOrigin.RecallList : CommlogOrigin.ReactivationList);
+		}
+
+		private static string GetRecallNote(int numberOfReminders,long defNumNewStatus,CommItemTypeAuto commItemTypeAuto,string message="") {
+			Meth.NoCheckMiddleTierRole();
+			string commTypeStr="Reactivation";
+			if(commItemTypeAuto==CommItemTypeAuto.RECALL){
+				commTypeStr="Recall";
+			}
+			string note;
+			if(numberOfReminders==0){
+				note=Lans.g("FormRecallList",$"{commTypeStr} reminder.");
+			}
+			else if(numberOfReminders==1) {
+				note=Lans.g("FormRecallList",$"Second {commTypeStr} reminder.");
+			}
+			else if(numberOfReminders==2) {
+				note=Lans.g("FormRecallList",$"Third {commTypeStr} reminder.");
+			}
+			else {
+				note=Lans.g("FormRecallList",$"{commTypeStr} reminder:")+" "+(numberOfReminders+1).ToString();
+			}
+			if(defNumNewStatus==0) {
+				note+="  "+Lans.g("Commlogs","Status None");
+			}
+			else {
+				note+="  "+Defs.GetName(DefCat.RecallUnschedStatus,defNumNewStatus);
+			}
+			if(!string.IsNullOrWhiteSpace(message)) {
+				note+="\r\n"+message;
+			}
+			return note;
 		}
 
 		///<summary>Gets an existing Commlog sent today for patNum, _mode, and type.  Returns null if not found or no defs are setup for type.</summary>
@@ -283,7 +347,18 @@ namespace OpenPmsDentalBusiness{
 			return PIn.Int(Db.GetScalar(command));
 		}
 
-		public static void RecallUndo(DateTime date) {
+		///<summary>Recall list undo, with its line in the security log. count: how many the user was shown.</summary>
+		public static void RecallUndo(DateTime date,int count) {
+			Meth.NoCheckMiddleTierRole();
+			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
+				CommlogSaves.UndoRecall(date,count);
+				return;
+			}
+			RecallUndo(date);
+			SecurityLogs.MakeLogEntry(EnumPermType.CommlogEdit,0,"Recall list undo tool ran");
+		}
+
+		private static void RecallUndo(DateTime date) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),date);
 				return;
@@ -364,6 +439,26 @@ namespace OpenPmsDentalBusiness{
 			}
 			return value;
 		}
+	}
+
+	///<summary>What records a commlog entry, by the names the OpenPMS API has for it (createCommlogs).</summary>
+	public enum CommlogOrigin {
+		///<summary>The Commlog window, by Save.</summary>
+		Window,
+		///<summary>The Commlog window, by itself.</summary>
+		Autosave,
+		RecallList,
+		ReactivationList,
+		TextMessage,
+		Appointment,
+		Postcard,
+		Letter,
+		DiscountPlan,
+		RepeatingCharge,
+		///<summary>What another program's file held.</summary>
+		Import,
+		///<summary>A referral source's entry.</summary>
+		Referral,
 	}
 
 	///<summary></summary>

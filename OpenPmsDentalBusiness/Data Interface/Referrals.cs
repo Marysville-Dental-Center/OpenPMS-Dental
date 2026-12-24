@@ -467,6 +467,7 @@ namespace OpenPmsDentalBusiness{
 				Api.PatientsArea.ReferralSaves.Merge(refNumInto,refNumFrom);
 				return true;
 			}
+			Api.TasksArea.TaskCalls.CheckDirect("Referrals.MergeReferrals");//MA-ROUTE-TASKS: commlog.ReferralNum below
 			string command;
 			//CLAIMS-MOVE-9 (G8): with the claims area served, claim.ReferringProv through reassignClaimReferences (Referral). CLAIMS-MOVE-12 (F2): first
 			//(the Referral kind reads none of the rows below), so a failure (ApplicationException in the API's words) stops the merge with nothing written.

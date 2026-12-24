@@ -89,7 +89,8 @@ namespace OpenPmsApi.Tests {
 			//API-ROWS, MA-ROUTE-3: the setup lists, procedures, patients, appointments and insurance setup are known to the routing and switched off until the service serves them.
 			CollectionAssert.AreEqual(arrayAreas.Append(ApiArea.Claims).Append(ApiArea.SetupLists).Append(ApiArea.Procedures)
 				.Append(ApiArea.Patients)
-				.Append(ApiArea.Appointments).Append(ApiArea.InsuranceSetup).Append(ApiArea.TreatmentPlans).Append(ApiArea.Clinical).ToArray(),Enum.GetValues(typeof(ApiArea)));
+				.Append(ApiArea.Appointments).Append(ApiArea.InsuranceSetup).Append(ApiArea.TreatmentPlans).Append(ApiArea.Clinical)
+				.Append(ApiArea.TasksCommlog).ToArray(),Enum.GetValues(typeof(ApiArea)));
 			CollectionAssert.AreEqual(arrayAreas,ApiRouting.AreasInThisBuild.ToList());
 			//MAINT-API-2 (owner, 2026-12-05): routed with its release, no switch; a test process has no API address, so maintenance is unavailable,
 			//never direct.

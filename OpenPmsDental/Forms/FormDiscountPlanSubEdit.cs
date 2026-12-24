@@ -102,7 +102,9 @@ namespace OpenPmsDental {
 				commlog.Note=Lans.g("Commlogs","Subscriber note from dropped discount plan, saved copy")+": ";
 				commlog.Note+=textSubNote.Text;
 				commlog.UserNum=Security.CurUser.UserNum;
-				Commlogs.Insert(commlog);
+				if(!SetupListsL.TrySave(() => Commlogs.Insert(commlog,CommlogOrigin.DiscountPlan))) {
+					return;//the plan stays while its note is not kept
+				}
 			}
 			DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub>{ DiscountPlanSubCur },true);
 			DiscountPlanSubs.Delete(DiscountPlanSubCur.DiscountSubNum);

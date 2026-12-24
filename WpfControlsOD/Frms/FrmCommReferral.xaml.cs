@@ -93,11 +93,16 @@ namespace OpenPmsDental {
 				CommlogCur.CommType=_listCommTypes[listType.SelectedIndex];
 			}
 			CommlogCur.Note=textNote.Text;
-			if(CommlogCur.IsNew) {
-				Commlogs.Insert(CommlogCur);
-			}
-			else {
-				Commlogs.Update(CommlogCur,_commlogOld);
+			if(!SetupListsL.TrySave(() => {//MA-ROUTE-TASKS: refused, the window stays open with what was typed
+				if(CommlogCur.IsNew) {
+					Commlogs.Insert(CommlogCur,CommlogOrigin.Referral);
+				}
+				else {
+					Commlogs.Update(CommlogCur,_commlogOld);
+				}
+			},CommlogCur,_commlogOld))
+			{
+				return;
 			}
 			IsDialogOK=true;
 		}

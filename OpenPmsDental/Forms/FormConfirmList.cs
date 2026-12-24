@@ -474,6 +474,7 @@ namespace OpenPmsDental{
 			if(!isDialogOk) { //dialog result not OK, postcards weren't sent to the printer.
 				return;
 			}
+			List<Commlog> listCommlogs=new List<Commlog>();
 			for(int i=0;i<_tableAddresses.Rows.Count;i++) { //loop through the address table and create commlog entries for all selected.
 				Commlog commlog=new Commlog();
 				commlog.CommDateTime=DateTime.Now;
@@ -490,8 +491,9 @@ namespace OpenPmsDental{
 				commlog.CommType=Commlogs.GetTypeAuto(CommItemTypeAuto.MISC);
 				commlog.SentOrReceived=CommSentOrReceived.Sent;
 				commlog.UserNum=Security.CurUser.UserNum;
-				Commlogs.Insert(commlog);
+				listCommlogs.Add(commlog);
 			}
+			CommlogL.TryRecord(listCommlogs,CommlogOrigin.Postcard,Lan.g(this,"The postcards are printed, but their commlogs were not made:"));
 		}
 
 		///<summary>raised for each page to be printed.</summary>

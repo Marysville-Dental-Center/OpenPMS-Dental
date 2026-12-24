@@ -23,8 +23,8 @@ namespace FB2Tests {
 
 		#region Helpers
 		///<summary>Runs a test on an STA thread, connected, with a user of these permissions and a priority to give new tasks. Message boxes are answered
-		///with their first button; their texts are returned.</summary>
-		private static List<string> Run(EnumPermType[] arrayPermTypes,Action<Userod> action) {
+		///with their first button, and those that contain textAnsweredNo with their second; their texts are returned.</summary>
+		private static List<string> Run(EnumPermType[] arrayPermTypes,Action<Userod> action,string textAnsweredNo="") {
 			List<string> listMessages=new List<string>();
 			StaRunner.Run(() => {
 				Fb2Db.Begin();
@@ -38,8 +38,9 @@ namespace FB2Tests {
 				timer.Tick+=(sender,e) => {
 					FormUiMessageBox? formUiMessageBox=Application.OpenForms.OfType<FormUiMessageBox>().LastOrDefault();
 					if(formUiMessageBox!=null) {
-						listMessages.Add(formUiMessageBox.AccessibleDescription??"");
-						formUiMessageBox.Controls.OfType<System.Windows.Forms.Button>().First().PerformClick();
+						string text=formUiMessageBox.AccessibleDescription??"";
+						listMessages.Add(text);
+						formUiMessageBox.Controls.OfType<System.Windows.Forms.Button>().Skip(textAnsweredNo!="" && text.Contains(textAnsweredNo) ? 1 : 0).First().PerformClick();
 					}
 				};
 				timer.Start();
@@ -436,6 +437,61 @@ namespace FB2Tests {
 				FireClose(isForced:true);
 				Assert.AreEqual("Before",Notes(patNumOther));
 			});
+		}
+
+		///<summary>With its date half typed, a new entry was lost, and an existing one stayed as it was.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug40_AForcedClose_KeepsAnEntryThatDoesNotSave_ForTheNextSignIn() {
+			string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"opms-fb2-commlogs-"+Guid.NewGuid().ToString("N"));
+			CommlogsKept.FolderOverride=folder;
+			try {
+				Run(new[] { EnumPermType.CommlogCreate,EnumPermType.CommlogEdit },userod => {
+					Prefs.UpdateBool(PrefName.CommLogAutoSave,false);
+					long patNum=PatientT.CreatePatient(lName:"Sampleton",fName:"HalfTyped").PatNum;
+					FrmCommItem frmCommItem=OpenCommlog(NewCommlog(patNum));
+					SetNote(frmCommItem,"Typed for ten minutes");
+					object textDateTime=typeof(FrmCommItem).GetField("textDateTime",FLAGS)!.GetValue(frmCommItem)!;
+					textDateTime.GetType().GetProperty("Text")!.SetValue(textDateTime,"3/4/20");
+					textDateTime.GetType().GetProperty("Text")!.SetValue(textDateTime,"not a date");
+					FireClose(isForced:true);
+					Assert.AreEqual("",Notes(patNum));
+					CommlogKept commlogKept=CommlogsKept.ForCurrentUser().GetAll().Single();
+					Assert.AreEqual("Typed for ten minutes "+patNum,commlogKept.Note+" "+commlogKept.PatNum);
+					Assert.IsFalse(System.Text.Encoding.UTF8.GetString(System.IO.File.ReadAllBytes(System.IO.Directory.GetFiles(folder).Single())).Contains("Typed"),"readable on the disk");
+				});
+			}
+			finally {
+				CommlogsKept.FolderOverride=null;
+				if(System.IO.Directory.Exists(folder)) {
+					System.IO.Directory.Delete(folder,recursive:true);
+				}
+			}
+		}
+
+		///<summary>No to "Add anyway?" closes the window without the referral source: its entries stayed behind, of nobody.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug41_ASecondReferralOfAName_NotAddedAfterAll_LeavesNoEntries() {
+			string lName="Sampleton"+Guid.NewGuid().ToString("N").Substring(0,8);
+			long commlogNum=0;
+			List<string> listMessages=Run(new[] { EnumPermType.CommlogCreate,EnumPermType.CommlogEdit,EnumPermType.ReferralAdd,EnumPermType.ReferralEdit },userod => {
+				Referrals.Insert(new Referral { LName=lName,FName="Lee" });
+				Cache.Refresh(InvalidType.Referral);
+				Commlog commlog=NewCommlog(0,"Asked for a brochure");
+				commlogNum=Commlogs.Insert(commlog);
+				FrmReferralEdit frmReferralEdit=new FrmReferralEdit(new Referral { LName=lName,FName="Lee" });
+				frmReferralEdit.IsNew=true;
+				((List<Commlog>)typeof(FrmReferralEdit).GetField("_listCommlogIsNews",FLAGS)!.GetValue(frmReferralEdit)!).Add(commlog);
+				frmReferralEdit.Show();
+				((Form)typeof(FrmODBase).GetField("_formFrame",FLAGS)!.GetValue(frmReferralEdit)!).Location=new Point(-10000,-10000);
+				Settle();
+				typeof(FrmReferralEdit).GetMethod("butSave_Click",FLAGS)!.Invoke(frmReferralEdit,new object?[] { null,EventArgs.Empty });
+				Settle();
+				Assert.AreEqual("0",Fb2Db.Scalar("SELECT COUNT(*) FROM commlog WHERE CommlogNum="+commlogNum));
+				Assert.AreEqual("1",Fb2Db.Scalar("SELECT COUNT(*) FROM referral WHERE LName='"+lName+"'"));
+			},textAnsweredNo:"same name exists");
+			Assert.IsTrue(listMessages.Exists(x => x.Contains("same name exists")),string.Join("|",listMessages));
 		}
 
 		[TestMethod]

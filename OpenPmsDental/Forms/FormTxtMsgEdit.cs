@@ -8,6 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
@@ -126,7 +127,9 @@ namespace OpenPmsDental {
 			commlog.SentOrReceived=CommSentOrReceived.Sent;
 			commlog.UserNum=Security.CurUser.UserNum;
 			commlog.DateTimeEnd=DateTime.Now;
-			Commlogs.Insert(commlog);
+			if(!CommlogL.TryRecord(commlog,CommlogOrigin.TextMessage,Lan.g(this,"The text was sent, but its commlog was not made:")) || TaskCalls.IsOn()) {//MA-ROUTE-TASKS: with its line
+				return true;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.CommlogEdit,commlog.PatNum,"Insert Text Message");
 			return true;
 		}

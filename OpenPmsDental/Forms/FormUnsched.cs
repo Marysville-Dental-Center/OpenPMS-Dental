@@ -213,6 +213,7 @@ namespace OpenPmsDental{
 					isNoteKept=true;
 				}
 				else if(dialogResult==DialogResult.Yes) {
+					List<Commlog> listCommlogs=new List<Commlog>();
 					for(int i = 0;i<listAppointmentsWithNote.Count;i++) {
 						Commlog commlog =new Commlog();
 						commlog.PatNum=listAppointmentsWithNote[i].PatNum;
@@ -225,7 +226,10 @@ namespace OpenPmsDental{
 						commlog.Note+=listAppointmentsWithNote[i].Note;
 						commlog.UserNum=Security.CurUser.UserNum;
 						//there is no dialog here because it is just a simple entry
-						Commlogs.Insert(commlog);
+						listCommlogs.Add(commlog);
+					}
+					if(!SetupListsL.TrySave(() => Commlogs.InsertMany(listCommlogs,CommlogOrigin.Appointment))) {
+						return;//nothing is deleted while its note is not kept
 					}
 				}
 			}

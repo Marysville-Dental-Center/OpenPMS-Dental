@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.IO;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using CodeBase;
 using System.Text.RegularExpressions;
 
@@ -81,6 +83,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This cannot be undone. Do you wish to continue?")) {
 				return;
 			}
+			if(TaskCalls.IsOn() && !SetupListsL.TrySave(() => Commlogs.InsertMany(_listRepeatCharges.Select(MakeCommlog).ToList(),CommlogOrigin.RepeatingCharge))) {
+				return;//MA-ROUTE-TASKS: all commlogs in one call, before any charge is changed
+			}
 			//Create a commlog, securitylog and update the charge amount for each patient in the list.
 			for(int i=0;i<_listRepeatCharges.Count;i++) {
 				CreateLogs(_listRepeatCharges[i]);
@@ -90,7 +95,7 @@ namespace OpenPmsDental {
 			WriteToDesktop();
 		}
 
-		private void CreateLogs(RepeatCharge repeatChargeOld) {
+		private Commlog MakeCommlog(RepeatCharge repeatChargeOld) {
 			Commlog commlogRepeatChargeMulti=new Commlog();
 			commlogRepeatChargeMulti.PatNum=repeatChargeOld.PatNum;
 			commlogRepeatChargeMulti.CommDateTime=DateTime.Now;
@@ -99,7 +104,13 @@ namespace OpenPmsDental {
 			commlogRepeatChargeMulti.UserNum=Security.CurUser.UserNum;
 			commlogRepeatChargeMulti.Note="From Multi Repeat Charge Edit: \nProcCode: "+textProcCode.Text+
 				", Old Charge Amount: "+textChargeAmount.Text+", New Charge Amount: "+textChargeAmountNew.Text;
-			Commlogs.Insert(commlogRepeatChargeMulti);
+			return commlogRepeatChargeMulti;
+		}
+
+		private void CreateLogs(RepeatCharge repeatChargeOld) {
+			if(!TaskCalls.IsOn()) {
+				Commlogs.Insert(MakeCommlog(repeatChargeOld),CommlogOrigin.RepeatingCharge);
+			}
 			RepeatCharge repeatChargeNew=repeatChargeOld.Copy();
 			repeatChargeNew.ChargeAmt=PIn.Double(textChargeAmountNew.Text);
 			Patient patient=Patients.GetPat(repeatChargeOld.PatNum);

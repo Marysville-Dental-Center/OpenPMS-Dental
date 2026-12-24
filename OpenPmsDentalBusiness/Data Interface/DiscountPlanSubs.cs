@@ -192,7 +192,7 @@ namespace OpenPmsDentalBusiness {
 				commlog.CommType=Commlogs.GetTypeAuto(CommItemTypeAuto.MISC);
 				commlog.Note=Lans.g("Commlogs","Subscriber note from dropped discount plan, saved copy")+": "+listDiscountPlanSubs[i].SubNote;
 				commlog.UserNum=Security.CurUser.UserNum;
-				Commlogs.Insert(commlog);
+				Commlogs.Insert(commlog,CommlogOrigin.DiscountPlan);
 			}
 			DeleteForPatient(discountPlanSub.PatNum);
 			string logText=Lans.g("ContrFamily","The discount plan")+" "+DiscountPlans.GetPlan(discountPlanSub.DiscountPlanNum)?.Description+" "

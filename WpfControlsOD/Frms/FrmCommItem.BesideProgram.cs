@@ -28,6 +28,9 @@ namespace OpenPmsDental {
 			if(_isNewAtOpen && _commlog.CommlogNum!=0) {
 				return true;//autosaved: closing without Save deletes it
 			}
+			if(_isKeptShown) {
+				return true;
+			}
 			if(_sigChanged) {
 				return true;
 			}

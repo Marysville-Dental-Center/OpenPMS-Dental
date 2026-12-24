@@ -10,6 +10,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Email;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental {
@@ -1155,8 +1156,17 @@ namespace OpenPmsDental {
 			int countStatusNotSet=0;
 			string messageStatusNotSet="";
 			List<PatRowTag> listPatRowTagsReact=new List<PatRowTag>();
+			bool isCommlogRouted=TaskCalls.IsOn();//MA-ROUTE-TASKS: all commlogs in one call
+			if(isCommlogRouted && !SetupListsL.TrySave(() => Commlogs.InsertForRecallsOrReactivations(listPatRowTagsSent.Select(x => (x.PatNum,x.NumReminders)).ToList(),
+				commItemMode,status,commItemTypeAuto)))
+			{
+				Cursor=Cursors.Default;
+				return;
+			}
 			for(int i=0;i<listPatRowTagsSent.Count;i++) {
-				Commlogs.InsertForRecallOrReactivation(listPatRowTagsSent[i].PatNum,commItemMode,listPatRowTagsSent[i].NumReminders,status,commItemTypeAuto);
+				if(!isCommlogRouted) {
+					Commlogs.InsertForRecallOrReactivation(listPatRowTagsSent[i].PatNum,commItemMode,listPatRowTagsSent[i].NumReminders,status,commItemTypeAuto);
+				}
 				if(commItemTypeAuto==CommItemTypeAuto.RECALL) { //RECALL
 					try {
 						Recalls.UpdateStatus(listPatRowTagsSent[i].PriKeyNum,status);//SP-RECALL: the OpenPMS API's setRecallStatus
@@ -1431,8 +1441,9 @@ namespace OpenPmsDental {
 				FillCurGrid();
 				return;
 			}
-			for(int i=1;i<listPatNums.Count;i++) {
-				Commlogs.Insert(Commlogs.GetCopyForPatient(commlog,listPatNums[i]));
+			if(listPatNums.Count>1) {
+				List<Commlog> listCommlogs=listPatNums.Skip(1).Select(x => Commlogs.GetCopyForPatient(commlog,x)).ToList();
+				CommlogL.TryRecord(listCommlogs,CommlogOrigin.Window,Lan.g(this,"The commlog of the first patient is saved, but those of the others are not:"));
 			}
 			FillCurGrid();
 		}

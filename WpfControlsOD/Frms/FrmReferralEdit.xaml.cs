@@ -31,7 +31,6 @@ namespace OpenPmsDental {
 		private List<ReferralClinicLink> _listReferralClinicLinks;
 		///<summary>Used to keep an in memory list of referral type commlogs. Only used when the referral IsNew.</summary>
 		private List<Commlog> _listCommlogIsNews=new List<Commlog>();
-		private bool _cancelSave=false;
 
 		///<summary></summary>
 		public FrmReferralEdit(Referral referral){
@@ -328,9 +327,7 @@ namespace OpenPmsDental {
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(IsNew) {
 				//User may have created referral commlogs. If so delete them.
-				for(int i=0;i<_listCommlogIsNews.Count;i++) {
-					Commlogs.Delete(_listCommlogIsNews[i]);
-				}
+				DeleteNewCommlogs();
 				IsDialogOK=false;
 				return;
 			}
@@ -421,7 +418,6 @@ namespace OpenPmsDental {
 			}
 			bool isDuplicate=IsNew && Referrals.GetExists(x => x.LName+x.FName==ReferralCur.LName+ReferralCur.FName);
 			if(isDuplicate && !AskDuplicate()) {
-				_cancelSave=true;
 				IsDialogOK=false;
 				return;
 			}
@@ -451,15 +447,19 @@ namespace OpenPmsDental {
 			if(IsDialogOK) {
 				return;
 			}
-			if(_cancelSave) {
-				return;
-			}
 			//User canceled out of form, but may have created referral commlogs. If so delete them.
 			if(IsNew) {
-				for(int i=0;i<_listCommlogIsNews.Count;i++) {
-					Commlogs.Delete(_listCommlogIsNews[i]);
-				}
+				DeleteNewCommlogs();
 			}
+		}
+
+		private void DeleteNewCommlogs() {
+			SetupListsL.TrySave(() => {
+				while(_listCommlogIsNews.Count>0) {
+					Commlogs.Delete(_listCommlogIsNews[0]);
+					_listCommlogIsNews.RemoveAt(0);
+				}
+			});
 		}
 
 	}

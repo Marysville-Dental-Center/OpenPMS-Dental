@@ -343,7 +343,7 @@ namespace OpenPmsDental{
 			commlog.PatNum=_patient.PatNum;
 			commlog.Note="Letter sent: "+letterMerge.Description+". ";
 			commlog.UserNum=Security.CurUser.UserNum;
-			Commlogs.Insert(commlog);
+			CommlogL.TryRecord(commlog,CommlogOrigin.Letter,Lan.g(this,"The letter is made, but its commlog is not:"));
 			DialogResult=DialogResult.OK;
 		}
 
@@ -451,7 +451,7 @@ namespace OpenPmsDental{
 			commlog.PatNum=_patient.PatNum;
 			commlog.Note="Letter sent: "+letterMerge.Description+". ";
 			commlog.UserNum=Security.CurUser.UserNum;
-			Commlogs.Insert(commlog);
+			CommlogL.TryRecord(commlog,CommlogOrigin.Letter,Lan.g(this,"The letter is made, but its commlog is not:"));
 #else
 			MessageBox.Show(this, "This version of Open PMS - Dental does not support Microsoft Word.");
 #endif

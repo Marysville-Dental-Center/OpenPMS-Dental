@@ -58,6 +58,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///tooth chart's marks and the orthodontic chart (docs/specs/api-chart-clinical.md, saves in Api/Clinical). Not in AreasInThisBuild: switched on together with
 		///procedures.</summary>
 		Clinical,
+		///<summary>MA-ROUTE-TASKS: tasks with their notes, attachments, lists, subscriptions, unread marks and history, commlogs, alerts with their categories and
+		///subscriptions, and staff messages (docs/specs/api-tasks-commlog.md, saves in Api/Tasks). Not in AreasInThisBuild: switched on with patients or after them.</summary>
+		TasksCommlog,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -160,6 +163,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.InsuranceSetup:
 				case ApiArea.TreatmentPlans:
 				case ApiArea.Clinical:
+				case ApiArea.TasksCommlog:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -196,6 +200,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "treatment plans";
 				case ApiArea.Clinical:
 					return "the chart's clinical records";
+				case ApiArea.TasksCommlog:
+					return "tasks, commlogs and alerts";
 				default:
 					return apiArea.ToString();
 			}
@@ -233,6 +239,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return TreatPlansArea.TreatPlanOperations.OperationIds;
 				case ApiArea.Clinical:
 					return Clinical.ClinicalOperations.OperationIds;
+				case ApiArea.TasksCommlog:
+					return TasksArea.TaskOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -268,6 +276,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (TreatPlansArea.TreatPlanOperations.ResourcePath,TreatPlansArea.TreatPlanOperations.FeatureTreatmentPlansArea);
 				case ApiArea.Clinical://the same
 					return (Clinical.ClinicalOperations.ResourcePath,Clinical.ClinicalOperations.FeatureClinicalArea);
+				case ApiArea.TasksCommlog://the same
+					return (TasksArea.TaskOperations.ResourcePath,TasksArea.TaskOperations.FeatureTasksCommlogArea);
 				default:
 					return null;
 			}

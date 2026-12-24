@@ -366,7 +366,7 @@ namespace OpenPmsDental.Bridges{
 			comm.Mode_=CommItemMode.None;
 			comm.Note=note;
 			comm.UserNum=Security.CurUser.UserNum;
-			Commlogs.Insert(comm);
+			CommlogL.TryRecord(comm,CommlogOrigin.Import,Lans.g("PaperlessTechnology","The import is done, but the commlog of what could not be imported was not made:"),isTyped:true);
 			MessageBox.Show("PT Dental import complete.");
 			return true;
 		}

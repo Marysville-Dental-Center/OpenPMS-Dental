@@ -46,8 +46,10 @@ namespace OpenPmsDental {
 			if(MessageBox.Show("Delete all "+labelCount.Text+" commlog entries?","",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
-			Commlogs.RecallUndo(date);
-			SecurityLogs.MakeLogEntry(EnumPermType.CommlogEdit,0,"Recall list undo tool ran");
+			if(!SetupListsL.TrySave(() => Commlogs.RecallUndo(date,PIn.Int(labelCount.Text)))) {//MA-ROUTE-TASKS: refused when there are not as many any more
+				odDatePicker_DateTextChanged(this,EventArgs.Empty);
+				return;
+			}
 			MsgBox.Show(this,"Done");
 			DialogResult=DialogResult.OK;
 		}

@@ -50,6 +50,7 @@ namespace OpenPmsDental {
 			_commlog=commlog;
 			_commlogOld=commlog.Copy();
 			_isNewAtOpen=commlog.IsNew;//FB-2d-2
+			_commlogWindowSave=OpenPmsDentalBusiness.Api.TasksArea.TaskCalls.IsOn() ? new OpenPmsDentalBusiness.Api.TasksArea.CommlogWindowSave(commlog) : null;//MA-ROUTE-TASKS
 			Load+=FrmCommItem_Load;
 			Load+=BesideProgram_Load;//FB-2d-2: after the window's own Load
 			textNote.TextChanged+=ClearSignature_Handler;
@@ -134,6 +135,7 @@ namespace OpenPmsDental {
 			}
 			textCommlogNum.Text=_commlog.CommlogNum.ToString();
 			if(IsPersistent) {
+				_commlogWindowSave?.StartAnother();
 				ODEvent.Fired+=PatientChangedEvent_Fired;
 			}
 			ODEvent.Fired+=CommItemSaveEvent_Fired;
@@ -282,15 +284,18 @@ namespace OpenPmsDental {
 
 		///<summary>Returns true if the commlog was able to save to the database. Otherwise returns false.
 		///Set showMsg to true to show a meaningful message when the commlog cannot be saved.</summary>
-		private bool SaveCommItem(bool showMsg) {
+		private bool SaveCommItem(bool showMsg,TimeSpan? timeout=null) {
 			if(!SyncCommlogWithUI(showMsg)) {
 				return false;
 			}
 			if(IsPersistent && string.IsNullOrWhiteSpace(_commlog.Note)) { //in persistent mode, we don't want to save empty commlogs
 				return false;
 			}
+			if(_commlogWindowSave!=null) {//MA-ROUTE-TASKS
+				return Routed_Save(showMsg,timeout);
+			}
 			if(_commlogOld.IsNew || IsPersistent) {
-				Commlogs.Insert(_commlog);
+				Commlogs.Insert(_commlog,CommlogOrigin.Window);
 				_commlog.IsNew=false;
 				_commlogOld=_commlog.Copy();
 				textCommlogNum.Text=_commlog.CommlogNum.ToString();
@@ -299,15 +304,7 @@ namespace OpenPmsDental {
 				if(!IsPersistent) {
 					return true;
 				}
-				if(_userOdPrefClearNote==null || PIn.Bool(_userOdPrefClearNote.ValueString)) {
-					ClearNote();
-				}
-				if(_userOdPrefEndDate==null || PIn.Bool(_userOdPrefEndDate.ValueString)) {
-					ClearDateTimeEnd();
-				}
-				ODException.SwallowAnyException(() => {
-				GlobalFormOpenDental.RefreshCurrentModule(isClinicRefresh:true);
-				});
+				AfterPersistentSave();
 				return true;
 			}
 			Commlogs.Update(_commlog);
@@ -315,10 +312,22 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		private void AfterPersistentSave() {
+			if(_userOdPrefClearNote==null || PIn.Bool(_userOdPrefClearNote.ValueString)) {
+				ClearNote();
+			}
+			if(_userOdPrefEndDate==null || PIn.Bool(_userOdPrefEndDate.ValueString)) {
+				ClearDateTimeEnd();
+			}
+			ODException.SwallowAnyException(() => {
+				GlobalFormOpenDental.RefreshCurrentModule(isClinicRefresh:true);
+			});
+		}
+
 		private void AutoSaveCommItem() {
 			if(_commlogOld.IsNew) {
 				//Insert
-				Commlogs.Insert(_commlog);
+				Commlogs.Insert(_commlog,CommlogOrigin.Autosave);
 				textCommlogNum.Text=this._commlog.CommlogNum.ToString();
 				SecurityLogs.MakeLogEntry(EnumPermType.CommlogCreate,_commlog.PatNum,"Autosave");
 				_commlog.IsNew=false;
@@ -354,6 +363,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(_commlogOld.Compare(_commlog)) {//They're equal, don't bother saving
+				return;
+			}
+			if(_commlogWindowSave!=null) {//MA-ROUTE-TASKS
+				Routed_AutoSave();
 				return;
 			}
 			bool doUpdateCommlogNum=false;
@@ -441,11 +454,15 @@ namespace OpenPmsDental {
 			if(!IsSavedOnClose(isShutdown)) {
 				return;
 			}
+			bool isSaved=false;
 			try {
-				SaveCommItem(false);
+				isSaved=SaveCommItem(false,_timeoutClosing);
 			}
 			catch(Exception ex) {//must not stop the other windows from saving, or the program from closing
 				Logger.WriteError("Commlog "+_commlog.CommlogNum+" was not saved when the program closed: "+ex.GetType().Name,"Commlog");
+			}
+			if(!isSaved) {//a field does not read, or nothing answered
+				KeepUnsaved();
 			}
 		}
 
@@ -485,6 +502,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
+			if(_commlogWindowSave!=null) {//MA-ROUTE-TASKS
+				if(Routed_Delete()) {
+					IsDialogOK=true;
+				}
+				return;
+			}
 			try {
 				DeleteCommlog(_commlog);
 				IsDeletedHere=true;
@@ -510,6 +533,7 @@ namespace OpenPmsDental {
 
 		private void FrmCommItem_FormClosing(object sender,CancelEventArgs e) {
 			signatureBoxWrapper?.SetTabletState(0);
+			_isClosedHere=true;
 			ODEvent.Fired-=CommItemSaveEvent_Fired;
 			if(IsPersistent) {
 				ODEvent.Fired-=PatientChangedEvent_Fired;
@@ -521,7 +545,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Only delete the commlog from the database when the user manually closes the form.
-			if(!IsDialogOK && _dispatcherTimerAutoSave.IsEnabled && !_commlogOld.IsNew && _isUserClosing) {
+			if(_commlogWindowSave!=null) {//MA-ROUTE-TASKS: also while an autosave is under way
+				if(!IsDialogOK && _dispatcherTimerAutoSave.IsEnabled && _isUserClosing) {
+					Routed_Discard();
+				}
+			}
+			else if(!IsDialogOK && _dispatcherTimerAutoSave.IsEnabled && !_commlogOld.IsNew && _isUserClosing) {
 				try {
 					DeleteCommlog(_commlog,"Autosaved Commlog Deleted");
 				}

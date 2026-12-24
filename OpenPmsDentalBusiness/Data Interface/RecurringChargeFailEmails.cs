@@ -249,7 +249,12 @@ namespace OpenPmsDentalBusiness {
 			commlog.CommSource=CommItemSource.User;
 			commlog.Note=Lans.g(LAN,"Recurring charge declined. E-mail sent to")+" "+emailMessage.ToAddress
 				+" ("+Lans.g(LAN,"card ending in")+" "+cardLast4+", "+recurringCharge.ChargeAmt.ToStringNetFx("c")+").";
-			Commlogs.Insert(commlog);
+			try {
+				Commlogs.Insert(commlog,CommlogOrigin.RepeatingCharge);
+			}
+			catch(Api.ApiException ex) {//MA-ROUTE-TASKS: the e-mail is sent
+				Api.ApiLog.Write("MA-ROUTE-TASKS: the commlog of a recurring charge's e-mail was not made: "+ex.ToLogLine());
+			}
 			return new RecurringChargeFailEmailResult(RecurringChargeFailEmailStatus.Sent,emailMessage.ToAddress);
 		}
 
