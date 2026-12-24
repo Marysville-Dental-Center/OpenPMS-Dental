@@ -83,6 +83,14 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return employerNum>0 ? employerNum : throw ApiRowValues.MakeInvalidAnswer(ApiOperations.FindOrCreateEmployer.OperationId,nameof(Employer.EmployerNum));
 		}
 
+		///<summary>A new employer an 834 enrollment file names: the API's line in the Audit Trail has the import as its source.</summary>
+		public static long CreateEmployerFromImport834(Employer employer) {
+			ApiEmployer apiEmployer=PatientCalls.Post<ApiEmployer>(ApiOperations.CreateEmployer,new EmployerNew { EmpName=employer.EmpName??"",Address=employer.Address??"",
+				Address2=employer.Address2??"",City=employer.City??"",State=employer.State??"",Zip=employer.Zip??"",Phone=employer.Phone??"",Source="Ins834" });
+			return apiEmployer.EmployerNum>0 ? apiEmployer.EmployerNum.Value
+				: throw ApiRowValues.MakeInvalidAnswer(ApiOperations.CreateEmployer.OperationId,nameof(Employer.EmployerNum));
+		}
+
 		///<summary>The changed columns: the program's list of employers has only their names.</summary>
 		public static void UpdateEmployer(Employer employer,Employer employerOld) {
 			PatientCalls.SaveChanged(ApiRowTables.Get<Employer>(),employer,PatientCalls.GetChanged(ApiRowTables.Get<Employer>(),employer,employerOld),employerOld,"employer");

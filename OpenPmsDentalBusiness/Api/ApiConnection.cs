@@ -132,6 +132,12 @@ namespace OpenPmsDentalBusiness.Api {
 
 		private const string MESSAGE_NO_ADDRESS="No OpenPMS API address is set on this computer (the connection settings tool, OpenPMS API).";
 
+		///<summary>A session of its own for the user signed in now, for work that has to end what it began after the user signed out (the lease of the predeterminations'
+		///catch-up). Whoever opens it signs it out. Throws ApiException.</summary>
+		public static ApiSession OpenApart() {
+			return OpenForUserSignedIn();
+		}
+
 		///<summary>Opens a session for the user signed in now (ApiSignInSession calls it outside its lock): the address, the user and the transport
 		///read under this class's lock, then createAuthSession.</summary>
 		private static ApiSession OpenForUserSignedIn() {

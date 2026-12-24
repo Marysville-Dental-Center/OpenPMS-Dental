@@ -260,7 +260,8 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   `DELETE /auth/sessions/{SessionNum}` (`revokeAuthSession`), which writes no log-off entry.
 - `AuthMethod` says how the program signed the user in: `Password` for its own sign-in, `OperatingSystem` for the Windows sign-in
   (`DomainLoginEnabled`). `SessionName` is the computer's name, as `computerpref` has it; `LogComputerName` the one the Audit Trail
-  has, two on a remote desktop; `LogSource` `None`: what is done in the session is logged as the program logs it itself (3.4). `ClinicNum` is the clinic the program works
+  has, two on a remote desktop; `LogSource` `None`: what is done in the session is logged as the program logs it itself (3.4); `LogCulture` and `LogFormat` how this
+  computer writes dates and amounts (`ApiLogFormats`: the culture with the program's short date and what the user set in Windows; sent always, en-US too). `ClinicNum` is the clinic the program works
   in when clinics are on; a later clinic change needs a new session, which the first package that routes an area with clinic data designs.
 - **When the session opens:** at sign-in, on every computer with an API address (the owner, 2026-12-10: "Yes, at sign-in
   (Recommended)"; [API-EVENTS](../port-notes/API-EVENTS.md)), so that the event stream runs from the start. It is opened off the UI

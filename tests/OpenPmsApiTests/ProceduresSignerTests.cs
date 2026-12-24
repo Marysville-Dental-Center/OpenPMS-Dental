@@ -57,7 +57,9 @@ namespace OpenPmsApi.Tests {
 			RecordedRequest recordedRequest=_kit.Server.GetRequests()[0];
 			JsonObject jsonObject=Without(JsonNode.Parse(recordedRequest.Body)!.AsObject(),"SessionName");
 			Assert.AreEqual(OpenPmsDentalBusiness.Security.GetComplexComputerName(),(string?)jsonObject["LogComputerName"],"The Audit Trail names the computer for them too.");
-			AssertJson("{'AuthMethod':'Password','LogSource':'None','Method':'Client','UserNum':8}",Without(jsonObject,"LogComputerName"));
+			Assert.IsTrue(jsonObject["LogFormat"]!.AsObject().Count>0,"As this computer writes dates and amounts, for them too.");
+			AssertJson("{'AuthMethod':'Password','LogSource':'None','Method':'Client','UserNum':8}",
+				Without(Without(Without(jsonObject,"LogComputerName"),"LogCulture"),"LogFormat"));
 			Assert.AreEqual(8,_apiSigners.Get()!.UserNum);
 			Assert.IsNull(_apiSigners.Get(2),"The other box is still the signed-in user's.");
 			_apiSigners.Dispose();

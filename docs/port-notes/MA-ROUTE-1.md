@@ -34,7 +34,7 @@ BI/ is `OpenPmsDentalBusiness/Data Interface/`. The tests are in `tests/OpenPmsA
 
 `zipcode` was routed with API-ROWS. Every writer above runs with no database in the suite, so one that still wrote directly would fail.
 
-**Not routed:** `autonoteproccode` (no operation: a changed list of codes is refused); the ortho chart's `displayfield` rows (with `orthocharttablink`, M-G); `dispsupply` (its writer has no caller). Rows of these tables that other
+**Not routed:** the ortho chart's `displayfield` rows (with `orthocharttablink`, M-G); `dispsupply` (its writer has no caller). Rows of these tables that other
 areas' merges and imports write stay theirs: `insplanpreference` of plans copied and merged (M-F), `automationcondition` of combined carriers (M-F), `equipment` and `dispsupply` of merged providers (M-K), the default lists of
 `definition` (procedure buttons: part 2; appointment procedures: M-B).
 
@@ -49,7 +49,7 @@ None of it is seen by staff:
 ## Parity
 
 For the whole area, [part 2](MA-ROUTE-2.md) included. Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`; the rows
-to close by the API again at `db3b082`, specification `7c43fd0`). Each difference has the verdict the
+to close by the API again at `a8e55bd`, specification `c8f097b`). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
@@ -68,13 +68,9 @@ to close by the API again at `db3b082`, specification `7c43fd0`). Each differenc
 | 11 | Procedure colours | The other computers are told | BUG 15 of part 2 |
 | 12 | The program's settings | One colon in the log line, not two | BUG 17 of part 2 |
 | 13 | Every list | The other computers are told at each save. The program tells them when the list window closes, so until then, or for good when it ends first, they work with the old list | BUG 24 of part 2 |
-| 15 | Edit Auto Note: new, changed, deleted, dragged | **Refused:** `createAutoNote`, `updateAutoNote` and `deleteAutoNote` are in the specification and not served; a note's procedure codes are not in `AutoNoteCreate` and `AutoNoteUpdate` either | CLOSE (API): serve the three, with a list of the codes (the table `autonoteproccode`), in the program's next release (`docs/core-writes.md` of the service, "Built only with the program's next release"); the delete takes the codes and the sheet fields that name the note with it. The program then sends the codes (BI/AutoNotes.cs:132) |
-| 17 | The SFTP password in Data Paths | A line in the Audit Trail, `SFTP's FTP Password was altered.`; the program writes none for it (F/FormPath.cs:356) | CLOSE (API): leave the change that `sftp(c)` lets through with Setup alone out of the lines too (`setup_programs.rs:546`, `857`) |
-| 18 | Prescription template opened from Select Prescription for its RxNorm | With Edit Rx alone the missing code is saved; anything else changed in the same window is refused, and with it the code. The program saves the whole window (F/FormRxSelect.cs:129) | CLOSE (API): in `saveRxDef`, Edit Rx for any change of a stored template whose `RxCui` is still 0, not only for the code (`setup_trees.rs:53`, `gives_the_code`) |
-| 20 | The record of an import of EHR value sets | Two lines in the Audit Trail: the API's, "EHR value-set import record: changed", and the program's with the import's summary. The program has both in one | CLOSE (API): with the import itself; or a text for the line in `updateProgramSettings` (`setup_settings.rs:151`, `505`) |
+| 15 | Edit Auto Note: new, changed, deleted, dragged | **Refused:** `createAutoNote`, `updateAutoNote` and `deleteAutoNote` are not served yet | CLOSE (API): served with the program's next release, whose table `autonoteproccode` they need. The program's part is done: the note and its procedure codes (`ProcCodes`) are one save |
 | 29 | The HL7 Windows service | Does not run: it stops at its start, and no definition can be turned on | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
-| 30 | The lease of the predetermination catch-up | Still written by the program (`PredetCatchUp.cs:107`): the API lists the claims due, takes the decisions and the reports, and has neither an operation for the lease nor a job that runs the catch-up | CLOSE (API): a job of its workflow that runs the catch-up; the program's run and its lease then go |
-| 31 | Transworld's settings marked high security, a clinic that gets its own | A line for each, also when the value is Headquarters'; the program writes one only for a value that differs | CLOSE (API): leave out of the lines a clinic's new row whose value is the practice's (`setup_programs.rs:760`, `857`). None of these is marked at the start but the SFTP password |
+| 32 | Bamboo's client certificate imported, or a stored one replaced | The expiry date in the line is month/day/year (`3/4/2027`); the program writes it in the computer's form (`03/04/2027`) | CLOSE (API): with the formats the session brings (`LogFormat`; `openpms_core::wording::date`), which no line uses yet (`setup_programs.rs:1126`) |
 
 Closed on 2026-12-23 in the program (their numbers are left out above):
 
@@ -97,15 +93,35 @@ Closed by the API with specification `7c43fd0` (service files as above, at `db3b
 - 23: the columns with their tabs, `saveOrthoChartColumns` (`ortho_setup.rs:324`), with the chart's area ([MA-ROUTE-CHART](MA-ROUTE-CHART.md)).
 - 25: the heartbeat goes with the computer's certificate alone (`workstations.rs:89`; `ApiWorkstations.RecordHeartbeat`, `ApiConnection.GetTransport`), so also at the log-on window and after a session has ended.
 
+Closed by the API with specification `c8f097b` (service files at `a8e55bd`), and used by the program:
+
+- 17: the SFTP password's change leaves no line (`setup_programs.rs:559`). Nothing changed in the program.
+- 18: a template without its RxNorm code is saved, and deleted, with Edit Rx alone in EHR mode, as the program opens it (`setup_trees.rs`, `may_change_template`). Nothing changed in the program.
+- 20: the import's summary goes with the record (`LogText`), and there is one line (`ForkSettings.Save`, `ProgramSettingsSave`).
+- 30: the lease is taken, renewed and released through the API (`PredetCatchUpLease.CreateForApi`). The service writes the same row in the same form, `owner|expiry`, by the database's clock (`catch_up.rs`), so a computer with an earlier
+  version is kept out, and keeps the others out. The run has a session of its own for it, which ends after the lease is released, also when the user signed out meanwhile.
+- 31: a Transworld clinic's new setting that is the practice's leaves no line (`setup_programs.rs`, `as_the_practices`). Nothing changed in the program.
+
 The bugs of the designs' section 9 ([part 1](../specs/api-setup-lists-1.md#9-bugs-found), [part 2](../specs/api-setup-lists-2.md#9-bugs-found)) that are fixed in the program too are no difference, nor are the owner's answers it has already
 ([RULES-B](RULES-B.md)). Not differences either: a letter merge keeps the rows of its fields while their order allows it; definitions, display fields and patient fields are signalled by the API and by the
 program, whose other areas still write some of them, and a list signalled twice is only read twice; no window changes a chart view's Orion statuses. The wiki stays as it is until the new one ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)).
 
 ## Before the area is switched on
 
-- Every row "CLOSE" of the table above, auto notes above all.
+- Rows 15 and 32 of the table above: auto notes are served with the program's next release, 32 changes a date's form in one line.
 - The Central Manager's process answers `IsDirect` (it has no practice session).
 - `DirectWriters.tsv`: these tables become `routed`.
+- **To try on a test system**, with the real service and a copy of the database; the tests' stand-in is not the service:
+  1. Each list once by the program and once by the API: added, changed, moved, hidden, deleted, refused while in use; the rows and the Audit Trail's lines compared.
+  2. An auto note with procedure codes: added, its codes changed and emptied, moved, deleted; then a visit with one of them arrives.
+  3. Every program link's setup window: opened, saved unchanged, saved with a new credential, and once by a user without Edit High Security Program Properties; the credentials read by the program and by the API afterwards.
+  4. QuickBooks Online used by a user without Setup until its token is replaced, on two computers.
+  5. Two computers signed in: a change on one is seen on the other; the same row changed on both, so the second is refused.
+  6. A new computer: its first heartbeat at the log-on window, its printers, its settings kept after a restart; Setup, Computers shows it as running, and Shut Down clears it.
+  7. The predeterminations' catch-up on two computers at once, one of them with the version before; and a user who logs off while it runs.
+  8. An import of the EHR value sets: one line in the Audit Trail, the release shown in the Code System Importer.
+  9. Database Maintenance: the fixes of the area's checks on a copy with such rows.
+  10. The API stopped: every list opens to read, Save says why it cannot, and the program starts, logs on and closes.
 
 ## Tests run
 
@@ -122,3 +138,6 @@ program, whose other areas still write some of them, and a list signalled twice 
 - Specification `7c43fd0` and the lists of other areas (2026-12-23): six tests more in `SetupListOrderDbTests`, one for each kind of list, each failing with the windows as they were; one more in `ProgramLinkSaveTests`, and more in
   the tests of the heartbeat, the definitions' order and the token. A full build with analyzers and 33 suites: 8,290 tests, 8,127 passed, 162 skipped, 1 failed: `DirectWriters.tsv` is to be made shorter, as `supply` has two
   writes less. The line of an import of EHR value sets and `QboTokenManager`'s own store were read through, not run routed; nothing ran against the real service.
+- Specification `c8f097b` (2026-12-23): `ApiLogFormatsTests` (7), two more in `PredetCatchUpTests` (the lease beside an earlier version's own), and more in the tests of the program's settings, the employers and the auto notes.
+  The generator of the API client takes a field the specification marks `x-beside` for no column. A full build with analyzers and 13 suites: 5,347 tests, 5,316 passed, 30 skipped, 1 failed: the number of workflow operations,
+  two more now, corrected. The sign-in thread's own session for the lease (`PredetL.RunCatchUp`) and the import of an 834 file were built and read through, not run routed; nothing ran against the real service.

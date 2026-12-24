@@ -108,6 +108,60 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(5001,predetDueRead.Items.Single().PatNum);
 		}
 
+		///<summary>MA-ROUTE-2: the lease through the API: taken, renewed before each patient and released, in the row and the form a computer with an earlier version writes
+		///itself, so each keeps the other out.</summary>
+		[TestMethod]
+		public void Lease_ThroughTheApi_AndAnEarlierVersionsOwn_KeepEachOtherOut() {
+			using Rig rig=new Rig();
+			rig.Waiting(5001,11,60);
+			rig.Waiting(5002,21,60);
+			ManualTimeProvider manualTimeProvider=new ManualTimeProvider();
+			rig.Fake.CatchUpNow=manualTimeProvider.GetUtcNow();
+			PredetCatchUpLease leaseOfEarlierVersion(string owner) {
+				return new PredetCatchUpLease(() => rig.Fake.CatchUpRow,(valueOld,valueNew) => {
+					if(rig.Fake.CatchUpRow!=valueOld) {
+						return false;
+					}
+					rig.Fake.CatchUpRow=valueNew;
+					return true;
+				},() => manualTimeProvider.GetUtcNow().UtcDateTime,owner);
+			}
+			List<string> listLog=new List<string>();
+			List<long> listPatNumsRun=new List<long>();
+			PredetCatchUpResult run(PredetCatchUpLease predetCatchUpLease) {
+				return PredetCatchUp.Run(predetCatchUpLease,() => rig.Client.ReadDue(QuietMinutes),patNum => {
+					listPatNumsRun.Add(patNum);
+					Assert.IsFalse(leaseOfEarlierVersion("WS-OLD/1/a").TryTake(),"An earlier version is kept out while it runs.");
+					return RunResultEmpty(patNum);
+				},listLog.Add);
+			}
+			Assert.IsTrue(run(PredetCatchUpLease.CreateForApi(() => rig.Session,"WS-A/1/a")).IsLeaseTaken);
+			CollectionAssert.AreEqual(new long[] { 5001,5002 },listPatNumsRun);
+			Assert.AreEqual(3,rig.Fake.ListCalls.Count(x => x.Contains("/TakeCatchUp",StringComparison.Ordinal)),"At the start and before each patient.");
+			Assert.AreEqual("",rig.Fake.CatchUpRow,"Released.");
+			//The other way: an earlier version holds it.
+			PredetCatchUpLease predetCatchUpLeaseOld=leaseOfEarlierVersion("WS-OLD/1/a");
+			Assert.IsTrue(predetCatchUpLeaseOld.TryTake());
+			string rowOld=rig.Fake.CatchUpRow!;
+			Assert.IsFalse(run(PredetCatchUpLease.CreateForApi(() => rig.Session,"WS-A/1/a")).IsLeaseTaken);
+			Assert.AreEqual(rowOld,rig.Fake.CatchUpRow,"Nothing is released that is not held.");
+			Assert.AreEqual(2,listPatNumsRun.Count);
+			//It ends by the server's clock.
+			rig.Fake.CatchUpNow=manualTimeProvider.GetUtcNow().AddMinutes(11);
+			Assert.IsTrue(PredetCatchUpLease.CreateForApi(() => rig.Session,"WS-A/1/a").TryTake());
+		}
+
+		[TestMethod]
+		public void Lease_TheApiRefuses_NothingRuns() {
+			using Rig rig=new Rig();
+			rig.Waiting(5001,11,60);
+			rig.Fake.UsersWithoutListPermission.Add(UserNum);
+			PredetCatchUpResult predetCatchUpResult=PredetCatchUp.Run(PredetCatchUpLease.CreateForApi(() => rig.Session,"WS-A/1/a"),
+				() => throw new InvalidOperationException("Not without the lease."),patNum => throw new InvalidOperationException("Not without the lease."),x => { });
+			Assert.IsFalse(predetCatchUpResult.IsLeaseTaken);
+			Assert.IsNull(rig.Fake.CatchUpRow);
+		}
+
 		[TestMethod]
 		public void Run_TwoPages_AreAllReadBeforeAnyPatientRuns_AndEachPatientRunsOnce() {
 			using Rig rig=new Rig();

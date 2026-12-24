@@ -129,10 +129,9 @@ namespace OpenPmsDentalBusiness {
 		public static void SaveWithProcCodes(AutoNote autoNote,AutoNote autoNoteOld,string procCodes,string procCodesOld) {
 			Meth.NoCheckMiddleTierRole();
 			bool isDirect=Api.SetupLists.SetupListCalls.IsDirect();
-			if(!isDirect && procCodes!=procCodesOld) {
-				//MA-ROUTE-1: the OpenPMS API does not serve autonoteproccode yet. Refused before anything is saved, not dropped in silence.
-				throw new Api.ApiException("updateAutoNote",0,"not_served","",Lans.g("FormAutoNoteEdit","The procedure codes of an auto note cannot be changed through the "
-					+"OpenPMS API yet. Nothing was saved."));
+			if(!isDirect && procCodes!=procCodesOld) {//MA-ROUTE-1: the note with its codes is one save; without a change of them, the row's
+				Api.SetupLists.ApiSetupRecords.SaveAutoNote(autoNote,autoNoteOld,procCodes,procCodesOld);
+				return;
 			}
 			if(autoNoteOld==null) {
 				Insert(autoNote);

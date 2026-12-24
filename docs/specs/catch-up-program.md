@@ -112,7 +112,10 @@ with the other sign-in threads in `FormOpenDentalThreads.SetThreads`; `PredetL.R
    none) on the database server's clock (`MiscData.GetNowDateTime`), renewed before each patient and set blank when the run ends. Another
    computer signing in while it is held skips. It holds 10 minutes without renewal (`PredetCatchUpLease.Duration`), so a program killed
    mid-run frees it; this is a technical bound, not a practice behaviour, so it is a constant, not a setting. A run whose lease was taken
-   over (it expired during one patient) stops before the next patient.
+   over (it expired during one patient) stops before the next patient. With the setup lists saved through the API
+   ([MA-ROUTE-1](../port-notes/MA-ROUTE-1.md#parity), 30) `takeWorkflowPredeterminationCatchUp` and
+   `releaseWorkflowPredeterminationCatchUp` write the same row in the same form (`PredetCatchUpLease.CreateForApi`), so versions on either
+   side of the change keep each other out.
 3. **The read:** `DecidedBefore` is the API's time less the quiet time (`PredetSettings.GetQuietMinutes`). The API's time is the
    `ServerDateTime` of a first answer (a request with a `DecidedBefore` of 2000-01-01, which lists nothing), never this computer's clock.
    It is sent in UTC with its `Z`, in whole seconds (`2026-12-13T09:00:00Z`); the API answers `400` to a time without an offset.

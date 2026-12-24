@@ -223,7 +223,7 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException("A save of the program's settings needs its security-log text.");
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//The API checks each setting, writes the log line and signals the other computers.
-				List<string> listKeysSaved=Api.SetupLists.ProgramSettingsSave.Save(listNew,x => GetCachedOrDefault(x,null));
+				List<string> listKeysSaved=Api.SetupLists.ProgramSettingsSave.Save(listNew,x => GetCachedOrDefault(x,null),logPrefix);
 				UpdateCache(listNew,listKeysSaved);
 				return listKeysSaved;
 			}

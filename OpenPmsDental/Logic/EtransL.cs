@@ -518,8 +518,7 @@ namespace OpenPmsDental {
 								employerLocal.State=employerState;
 								employerLocal.Zip=employerPostal;
 								employerLocal.Phone=employerPhone;
-								Employers.Insert(employerLocal);
-								Employers.MakeLog(employerLocal,LogSources.EmployerImport834);
+								Employers.InsertFromImport834(employerLocal);
 								Employers.RefreshCache();
 								importInsurancePlansReturnData.createdEmployerCount++;
 							}

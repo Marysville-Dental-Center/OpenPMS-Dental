@@ -62,7 +62,7 @@ Part 2 is in the area's one table, in [MA-ROUTE-1](MA-ROUTE-1.md#parity). The AP
 
 ## Not routed, and why
 
-Section 7.1 of the design: the wiki (it goes, [wiki-removal.md](../specs/wiki-removal.md)), the predetermination catch-up's lease, the HL7 Windows service, which stops ([HL7-GUARD](HL7-GUARD.md)).
+Section 7.1 of the design: the wiki (it goes, [wiki-removal.md](../specs/wiki-removal.md)), the HL7 Windows service, which stops ([HL7-GUARD](HL7-GUARD.md)).
 
 ## Tests
 

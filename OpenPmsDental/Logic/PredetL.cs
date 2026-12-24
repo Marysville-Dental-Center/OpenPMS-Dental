@@ -69,12 +69,31 @@ namespace OpenPmsDental {
 			}
 			PredetClient predetClient=new PredetClient(() => ApiConnection.GetSession(generationSignIn),ApiConnection.GetCapabilities,
 				ApiConnection.GetAddressText());
-			PredetCatchUpLease predetCatchUpLease=PredetCatchUpLease.CreateForDatabase(PredetCatchUpLease.GetOwner(ODEnvironment.MachineName,
-				Environment.ProcessId));
+			string owner=PredetCatchUpLease.GetOwner(ODEnvironment.MachineName,Environment.ProcessId);
 			int quietMinutes=PredetSettings.GetQuietMinutes();
-			return PredetCatchUp.Run(predetCatchUpLease,() => predetClient.ReadDue(quietMinutes),
-				patNum => PredetPreAuths.RunAndReport(predetClient,patNum,new List<long>(),DateTimeOffset.Now),ApiLog.Write,
-				() => ApiConnection.GetGenerationSignIn()==generationSignIn);
+			PredetCatchUpResult run(PredetCatchUpLease predetCatchUpLease) {
+				return PredetCatchUp.Run(predetCatchUpLease,() => predetClient.ReadDue(quietMinutes),
+					patNum => PredetPreAuths.RunAndReport(predetClient,patNum,new List<long>(),DateTimeOffset.Now),ApiLog.Write,
+					() => ApiConnection.GetGenerationSignIn()==generationSignIn);
+			}
+			if(OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
+				return run(PredetCatchUpLease.CreateForDatabase(owner));
+			}
+			//MA-ROUTE-2: the lease is in the settings' table, which the OpenPMS API writes.
+			ApiSession apiSessionLease;
+			try {
+				apiSessionLease=ApiConnection.OpenApart();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("PREDET: the catch-up at sign-in is skipped: no session for its lease: "+ex.ToLogLine());
+				return null;
+			}
+			try {
+				return run(PredetCatchUpLease.CreateForApi(() => apiSessionLease,owner));
+			}
+			finally {
+				apiSessionLease.SignOut();//never throws an ApiException
+			}
 		}
 	}
 }

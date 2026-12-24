@@ -153,7 +153,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Opens a session for the user the program signed in. sessionName is the computer's name as computerpref has it. logComputerName: as the program's Audit Trail
 		///names the computer, two names on a remote desktop (Security.GetComplexComputerName); sessionName without it. What is done in the session is logged as the program
-		///logs it itself (LogSource None). An API from before these two ignores them. Throws ApiException.</summary>
+		///logs it itself (LogSource None), with the dates and amounts of this computer's culture (ApiLogFormats), en-US too: its short date is the program's own. An API
+		///from before these ignores them. Throws ApiException.</summary>
 		public static ApiSession Open(ApiTransport apiTransport,TimeProvider timeProvider,long userNum,ApiAuthMethod apiAuthMethod,string sessionName,
 			long? clinicNum=null,string? logComputerName=null)
 		{
@@ -169,6 +170,8 @@ namespace OpenPmsDentalBusiness.Api {
 				SessionName=TrimTo(sessionName,100),
 				LogSource=LogSources.None.ToString(),
 				LogComputerName=string.IsNullOrEmpty(logComputerName) ? null : TrimTo(logComputerName,255),
+				LogCulture=ApiLogFormats.GetName(CultureInfo.CurrentCulture),
+				LogFormat=ApiLogFormats.Make(CultureInfo.CurrentCulture),
 			};
 			ApiCall apiCall=new ApiCall(ApiOperations.CreateAuthSession) { Body=createAuthSessionRequest };
 			ApiResponse<AuthSessionIssued> apiResponse=apiTransport.Send<AuthSessionIssued>(apiCall);

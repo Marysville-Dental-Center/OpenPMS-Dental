@@ -277,6 +277,18 @@ namespace OpenPmsDentalBusiness{
 			return _employerCache.GetWhere(x => x.EmpName.StartsWith(empName,StringComparison.CurrentCultureIgnoreCase));
 		}
 		
+		///<summary>A new employer an 834 file names, with its line in the Audit Trail (MakeLog), whose source is the import.</summary>
+		public static void InsertFromImport834(Employer employer) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.IsRouted();//throws when the API cannot be used
+				employer.EmployerNum=Api.PatientsArea.ReferralSaves.CreateEmployerFromImport834(employer);
+				return;
+			}
+			Insert(employer);
+			MakeLog(employer,LogSources.EmployerImport834);
+		}
+
 		public static void MakeLog(Employer employer,LogSources logSources=LogSources.None) {
 			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
 				return;//MA-ROUTE-PAT: the API wrote it with the insert

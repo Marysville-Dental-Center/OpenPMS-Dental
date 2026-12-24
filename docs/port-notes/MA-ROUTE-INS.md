@@ -95,7 +95,6 @@ owner, or **To close**. The area is not switched on while a row says To close.
 
 | # | Save | The program | Routed | By |
 |---|---|---|---|---|
-| 1 | Every log entry of the area (and of every area the API writes) | `CompName` is the computer; `LogSource` is None, or the 834 import's | the same, but for the 834 import's source: the session says the computer and the source (`LogComputerName`, `LogSource`, specification `7c43fd0`) | API, for the import |
 | 2 | The orthodontic fields, the next claim date, the repair of two coverages at one position (`updatePatPlan`) | writes the row alone | also lines in the coverage's edit log, and works the estimates out again | API |
 | 3 | Delete of a subscription or plan (`deleteInsSub`, `deleteInsPlan`) | the log entry is on the window's patient, on none from the list of plans | on the first patient covered, or the subscriber | API |
 | 4 | Edit Fee, a new fee (`createFee`) | the second entry says `Fee Updated`; a new fee left at 0 is stored without an entry | `Fee Inserted`; two entries for the 0 | API |

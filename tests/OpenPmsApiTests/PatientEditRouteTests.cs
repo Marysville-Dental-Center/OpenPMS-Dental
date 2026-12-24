@@ -446,6 +446,15 @@ namespace OpenPmsApi.Tests {
 			Employers.Delete(employer);
 			_kit.AssertRequests("GET /employers/33","DELETE /employers/33");
 			Employers.MakeLog(employer);//the API's line
+			//An employer an 834 file names: the API's line has the import as its source.
+			_kit.Serve(ApiOperations.CreateEmployer,new JsonObject { ["EmployerNum"]=34,["EmpName"]="Example Mills" });
+			employer=new Employer { EmpName="Example Mills",Address="2 Test St",City="Exampleton",State="WA",Zip="97000",Phone="5555550123" };
+			_kit.Server.ClearRequests();
+			Employers.InsertFromImport834(employer);
+			Assert.AreEqual(34,employer.EmployerNum);
+			ProceduresApiKit.AssertJson("{'Address':'2 Test St','Address2':'','City':'Exampleton','EmpName':'Example Mills','Phone':'5555550123','Source':'Ins834','State':'WA',"
+				+"'Zip':'97000'}",_kit.GetBody());
+			_kit.AssertRequests("POST /employers");
 		}
 		#endregion Referrals and employers
 

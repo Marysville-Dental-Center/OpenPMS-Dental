@@ -434,7 +434,7 @@ Owner = the track whose design moves the key. "Listed" keys show a display name 
 | `WikiReadOnlyExportPath`, `WikiReadOnlyAutoExport` | read-only copy | Setup; listed | this area |
 | `VisitAftercare<CodeNum>` | aftercare text of a code | Setup; `The practice's aftercare text for <codes>`, then `, taken away`; listed as `Text`, not logged | speech |
 | `DictationHoldToTalk<UserNum>`, `DictationShowFirst<UserNum>`, `DictationTemplate<UserNum>` | a user's own | none, no log, no signal (compare and set) | the user's own preference (M-K) |
-| `PredetCatchUpLease` | a lease, not a setting | none (compare and set) | claims; goes when the catch-up runs in the API |
+| `PredetCatchUpLease` | a lease, not a setting | none (compare and set; `takeWorkflowPredeterminationCatchUp`) | claims; goes when the catch-up runs in the API |
 
 **Design.** The rows stay in `forksetting`, and the API becomes their writer at once, not key by key: **`updateProgramSettings`** takes pairs and the values the caller read, and holds a **registry**: for each key (or family)
 its permission, its value check, its display name and format, its prefix. An unknown key is refused (`422 unknown_setting`). Dynamic prefixes (camera, aftercare, EHR import) are made by the server from the values, except the EHR
@@ -678,7 +678,7 @@ The eight `reorder` lists share one generic operation; mount slots are ordered i
 - **Editors.** `Api/SetupLists/` has one class for each record saved whole (`AutoCodeEdit`, `ProcButtonEdit`, `RxDefEdit`, `MountDefEdit`, `PatFieldDefEdit`, `HL7DefEdit`). Not routed, it writes each inner row at once, as before; routed, it keeps
   them in memory and saves once. `ProgramLinkSave` collects what a setup window's existing writers write (`Programs`, `ProgramProperties`, `ToolButItems`, `VendorCredentials`) into one `saveProgramLink`; a writer outside a window is a save of its own.
 - **A writer this inventory missed, twice:** the capture window's *Always rotate this slot* changes one `mountitemdef`, and *Add standard templates* inserts whole layouts (`ImagingCapture/Templates/StandardTemplateInstaller.cs`). Both are saves of the layout.
-- **Not routed:** the wiki; the lease of the predetermination catch-up in `forksetting`, which is no setting; the HL7 Windows service, which
+- **Not routed:** the wiki; the HL7 Windows service, which
   has no session of the API and does not run once the area is on ([HL7-GUARD](../port-notes/HL7-GUARD.md)); the old `clinicerx` keys eRx Setup blanks (another area); merges of definitions, allergies and problems that touch `programproperty` or `rxalert` (their areas).
 - **The super family grid's columns** (`displayfield`) are renamed with a patient field by `savePatFieldDef`; the program's second write finds nothing left to do, and is to go ([parity](../port-notes/MA-ROUTE-1.md#parity)).
 - **Part of a clinic's settings cannot be taken away:** `RemoveClinicNums` removes all of a clinic's rows of the link. No window asks for less; a writer that would is refused as a mistake.

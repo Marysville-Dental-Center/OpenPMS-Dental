@@ -42,6 +42,10 @@ namespace OpenPmsApi.Tests {
 		public HashSet<long> UsersWithoutListPermission { get; }=new HashSet<long>();
 		///<summary>PREDET-CATCHUP: the DecidedBefore of each listDueWorkflowPredeterminations request, in order.</summary>
 		public List<DateTimeOffset> ListDecidedBefore { get; }=new List<DateTimeOffset>();
+		///<summary>The row of the catch-up's lease (forksetting, PredetCatchUpLease), which takeWorkflowPredeterminationCatchUp and its release write in the service's form;
+		///null for no row. CatchUpNow: the database server's clock, UTC.</summary>
+		public string? CatchUpRow { get; set; }
+		public DateTimeOffset CatchUpNow { get; set; }=new DateTimeOffset(2026,12,13,18,0,0,TimeSpan.Zero);
 		///<summary>Every request's "METHOD pathAndQuery Idempotency-Key".</summary>
 		public List<string> ListCalls { get; }=new List<string>();
 		public List<string> ListBodies { get; }=new List<string>();
@@ -194,6 +198,27 @@ namespace OpenPmsApi.Tests {
 				}
 				if(method=="GET" && path=="/workflow/predeterminations/Due" && IsDueServed) {
 					return AnswerDue(dictQuery,userNum);
+				}
+				if(method=="POST" && (path=="/workflow/predeterminations/TakeCatchUp" || path=="/workflow/predeterminations/ReleaseCatchUp")) {
+					if(UsersWithoutListPermission.Contains(userNum)) {
+						return FakeApiServer.Problem(403,"forbidden","Not authorized for TPModule or AppointmentsModule.");
+					}
+					string owner=JsonSerializer.Deserialize<WorkflowPredeterminationCatchUpOwner>(recordedRequest.Body,ApiJson.Options)!.Owner;
+					string[] arrayRow=(CatchUpRow??"").Split('|');
+					bool isRead=DateTimeOffset.TryParse(arrayRow.Last(),CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTimeOffset dateTimeExpires);
+					if(path.EndsWith("ReleaseCatchUp",StringComparison.Ordinal)) {
+						if(isRead && arrayRow[0]==owner) {
+							CatchUpRow="";
+						}
+						return (204,"","","",false,false);
+					}
+					bool isTaken=!isRead || dateTimeExpires<=CatchUpNow || arrayRow[0]==owner;
+					DateTimeOffset dateTimeUntil=CatchUpNow.AddMinutes(10);
+					if(isTaken) {
+						CatchUpRow=owner+"|"+dateTimeUntil.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'0Z'",CultureInfo.InvariantCulture);
+					}
+					return (200,JsonSerializer.Serialize(new WorkflowPredeterminationCatchUp { IsTaken=isTaken,DateTExpires=isTaken ? dateTimeUntil : (DateTimeOffset?)null },
+						ApiJson.Options),"","application/json; charset=utf-8",false,false);
 				}
 				if(method=="POST" && path=="/workflow/predeterminations/Decide") {
 					ListBodies.Add(recordedRequest.Body);

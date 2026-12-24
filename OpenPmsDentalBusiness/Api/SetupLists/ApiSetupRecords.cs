@@ -293,6 +293,44 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#endregion Chart views
 
 		#region Auto notes
+		///<summary>The note with its procedure codes (AutoNoteProcCodes.Tidy's text), the changed fields alone. autoNoteOld is null for a new note, which gets its number.
+		///</summary>
+		public static void SaveAutoNote(AutoNote autoNote,AutoNote? autoNoteOld,string procCodes,string procCodesOld) {
+			if(autoNoteOld==null) {
+				AutoNoteCreate autoNoteCreate=new AutoNoteCreate { AutoNoteName=autoNote.AutoNoteName??"",MainText=autoNote.MainText??"",
+					Category=SetupListCalls.ToKey(autoNote.Category),ProcCodes=procCodes };
+				ApiAutoNote apiAutoNote=SetupListCalls.Save(new SetupListSave<ApiAutoNote>(autoNote,SetupListCalls.ToText(autoNoteCreate),"auto note",ApiOperations.CreateAutoNote,
+					x => autoNoteCreate))!.Value!;
+				autoNote.AutoNoteNum=apiAutoNote.AutoNoteNum>0 ? apiAutoNote.AutoNoteNum.Value
+					: throw Rows.ApiRowValues.MakeInvalidAnswer(ApiOperations.CreateAutoNote.OperationId,nameof(AutoNote.AutoNoteNum));
+				return;
+			}
+			JsonObject jsonObjectBody=new JsonObject();
+			if((autoNote.AutoNoteName??"")!=(autoNoteOld.AutoNoteName??"")) {
+				jsonObjectBody[nameof(AutoNoteUpdate.AutoNoteName)]=autoNote.AutoNoteName??"";
+			}
+			if((autoNote.MainText??"")!=(autoNoteOld.MainText??"")) {
+				jsonObjectBody[nameof(AutoNoteUpdate.MainText)]=autoNote.MainText??"";
+			}
+			if(autoNote.Category!=autoNoteOld.Category) {
+				jsonObjectBody[nameof(AutoNoteUpdate.Category)]=SetupListCalls.ToKey(autoNote.Category);
+			}
+			if(procCodes!=procCodesOld) {
+				jsonObjectBody[nameof(AutoNoteUpdate.ProcCodes)]=procCodes;
+			}
+			SetupListCalls.Save(new SetupListSave<ApiAutoNote>(autoNote,jsonObjectBody.ToJsonString(),"auto note",ApiOperations.UpdateAutoNote,x => jsonObjectBody) {
+				OperationRead=ApiOperations.GetAutoNote,
+				PathValues=SetupListCalls.Path("AutoNoteNum",autoNote.AutoNoteNum),
+				FuncIsAsWanted=x => IsSameAutoNote(x,autoNote,procCodes),
+				FuncIsAsLoaded=x => IsSameAutoNote(x,autoNoteOld,procCodesOld),
+			});
+		}
+
+		private static bool IsSameAutoNote(ApiAutoNote apiAutoNote,AutoNote autoNote,string procCodes) {
+			return (apiAutoNote.AutoNoteName??"")==(autoNote.AutoNoteName??"") && (apiAutoNote.MainText??"")==(autoNote.MainText??"")
+				&& (apiAutoNote.Category??0)==autoNote.Category && (apiAutoNote.ProcCodes??"")==procCodes;
+		}
+
 		///<summary>Only the category, whatever else someone changed: it is read and sent with the read's ETag.</summary>
 		public static void UpdateAutoNoteCategory(long autoNoteNum,long category) {
 			Dictionary<string,long> dictPath=SetupListCalls.Path("AutoNoteNum",autoNoteNum);

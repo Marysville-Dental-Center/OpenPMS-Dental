@@ -227,18 +227,40 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Changed elsewhere",(string)_kit.Rows.Get(ApiRowTables.Get(typeof(B.AutoNote)),key)!["MainText"]!);
 		}
 
+		///<summary>The note and its procedure codes are one save, with what changed alone; without a change of the codes it is the row's.</summary>
 		[TestMethod]
-		public void AutoNote_ItsProcedureCodesChanged_IsRefusedBeforeAnythingIsSaved() {
+		public void AutoNote_WithItsProcedureCodes_IsOneSave() {
+			const string PATH="/autonotes/41";
+			_kit.Lists.Serve(ApiOperations.CreateAutoNote,call => {
+				JsonObject jsonObject=call.Body.DeepClone().AsObject();
+				jsonObject["AutoNoteNum"]=41;
+				_kit.Lists.Documents[PATH]=jsonObject;
+				return jsonObject.DeepClone();
+			});
+			_kit.Lists.Serve(ApiOperations.UpdateAutoNote,call => {
+				foreach(KeyValuePair<string,JsonNode?> keyValuePair in call.Body) {
+					_kit.Lists.Documents[PATH][keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+				}
+				return _kit.Lists.Documents[PATH].DeepClone();
+			},call => PATH);
 			B.AutoNote autoNote=new B.AutoNote { AutoNoteName="Crown",MainText="Prep" };
-			ApiException ex=Assert.ThrowsExactly<ApiException>(() => B.AutoNotes.SaveWithProcCodes(autoNote,null,"D2740",""));
-			Assert.AreEqual("The procedure codes of an auto note cannot be changed through the OpenPMS API yet. Nothing was saved.",ex.Message);
-			Assert.AreEqual(0,_kit.TakeRequests().Count);
-			B.AutoNotes.SaveWithProcCodes(autoNote,null,"","");
-			Assert.IsTrue(autoNote.AutoNoteNum>0);
+			B.AutoNotes.SaveWithProcCodes(autoNote,null,"D2740-D2752","");
+			Assert.AreEqual(41,autoNote.AutoNoteNum);
+			ProceduresApiKit.AssertJson("{'AutoNoteName':'Crown','Category':null,'MainText':'Prep','ProcCodes':'D2740-D2752'}",_kit.GetBody());
 			B.AutoNote autoNoteOld=SetupListsKit.Copy(autoNote);
 			autoNote.MainText="Prep and seat";
-			B.AutoNotes.SaveWithProcCodes(autoNote,autoNoteOld,"D2740","D2740");//as loaded: nothing of them to save
-			Assert.AreEqual("Prep and seat",(string)_kit.Rows.Get(ApiRowTables.Get(typeof(B.AutoNote)),autoNote.AutoNoteNum)!["MainText"]!);
+			B.AutoNotes.SaveWithProcCodes(autoNote,autoNoteOld,"","D2740-D2752");
+			ProceduresApiKit.AssertJson("{'MainText':'Prep and seat','ProcCodes':''}",_kit.GetBody());
+			CollectionAssert.AreEqual(new[] { "POST /autonotes","GET "+PATH,"PUT "+PATH },_kit.TakeRequests());
+			//Someone else changed the codes meanwhile: refused, and nothing is sent.
+			_kit.Lists.Documents[PATH]["ProcCodes"]="D2950";
+			autoNoteOld=SetupListsKit.Copy(autoNote);
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.AutoNotes.SaveWithProcCodes(autoNote,autoNoteOld,"D2740",""));
+			CollectionAssert.AreEqual(new[] { "GET "+PATH },_kit.TakeRequests());
+			//A database that does not keep the codes yet: the API's words.
+			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,"not_available","The practice's database does not keep these yet.");
+			Assert.AreEqual("The practice's database does not keep these yet.",
+				Assert.ThrowsExactly<ApiException>(() => B.AutoNotes.SaveWithProcCodes(new B.AutoNote { AutoNoteName="Exam",MainText="" },null,"D0150","")).Message);
 		}
 
 		[TestMethod]

@@ -4,6 +4,7 @@
 # A database column of the class that the specification does not serve is named below its table, "Class.Column reason"; a save that would change it is
 # refused before it is sent.
 # What a table's create or update takes beside the columns is named there too, "Class+Field what it is": the adapter never sends it, a save of its own does.
+# A field the specification marks x-beside (AutoNote.ProcCodes: rows of autonoteproccode) needs no line: it is no column, and a save of its own sends it too.
 # Setup lists (docs/specs/api-migration.md, section 5). ZipCode is routed.
 ZipCode
 Site

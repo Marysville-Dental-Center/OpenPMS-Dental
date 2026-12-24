@@ -82,6 +82,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		private readonly Func<string?> _funcRead;
 		private readonly Func<string?,string,bool> _funcCompareAndSet;
 		private readonly Func<DateTime> _funcNowUtc;
+		///<summary>Through the OpenPMS API, which keeps the same row; null on the database.</summary>
+		private readonly Func<ApiSession>? _funcSession;
 		private string? _valueHeld;
 
 		///<summary>funcRead: the row's value, null when it has none. funcCompareAndSet(old, new): writes new only when the row still holds old (null:
@@ -92,6 +94,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			_funcCompareAndSet=funcCompareAndSet;
 			_funcNowUtc=funcNowUtc;
 			Owner=owner;
+		}
+
+		private PredetCatchUpLease(Func<ApiSession> funcSession,string owner)
+			:this(() => null,(valueOld,valueNew) => false,() => DateTime.MinValue,owner)
+		{
+			_funcSession=funcSession;
 		}
 
 		public string Owner { get; }
@@ -108,6 +116,13 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				() => MiscData.GetNowDateTime().ToUniversalTime(),owner);
 		}
 
+		///<summary>MA-ROUTE-2: the lease through the OpenPMS API (takeWorkflowPredeterminationCatchUp), which writes the same row in the same form by the database server's
+		///clock: a computer with an earlier version, which writes it itself, is kept out, and keeps this one out. The session is the run's own (ApiConnection.OpenApart):
+		///the lease is released also when the user signed out meanwhile.</summary>
+		public static PredetCatchUpLease CreateForApi(Func<ApiSession> funcSession,string owner) {
+			return new PredetCatchUpLease(funcSession,owner);
+		}
+
 		///<summary>An owner for this process: "{computer}/{process ID}/{random}", unique per process.</summary>
 		public static string GetOwner(string computerName,int processId) {
 			return computerName+"/"+processId.ToString(CultureInfo.InvariantCulture)+"/"+Guid.NewGuid().ToString("N");
@@ -116,6 +131,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>Takes the lease, or renews it when this owner holds it. False when another owner holds one that has not expired, or another
 		///computer wrote the row in between.</summary>
 		public bool TryTake() {
+			if(_funcSession!=null) {
+				return TryTakeThroughApi(_funcSession);
+			}
 			string? valueCurrent=_funcRead();
 			PredetCatchUpLeaseValue? predetCatchUpLeaseValue=PredetCatchUpLeaseValue.GetNext(valueCurrent,Owner,_funcNowUtc(),Duration);
 			if(predetCatchUpLeaseValue==null) {
@@ -131,12 +149,35 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return true;
 		}
 
+		///<summary>False also when the API refuses or does not answer, which is logged: nothing runs without the lease.</summary>
+		private bool TryTakeThroughApi(Func<ApiSession> funcSession) {
+			_valueHeld=null;
+			try {
+				bool isTaken=funcSession().Send<WorkflowPredeterminationCatchUp>(new ApiCall(ApiOperations.TakeWorkflowPredeterminationCatchUp) { IsBackground=true,
+					Body=new WorkflowPredeterminationCatchUpOwner { Owner=Owner } }).Value!.IsTaken;
+				if(isTaken) {
+					_valueHeld=Owner;
+				}
+				return isTaken;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("PREDET: the catch-up's lease could not be asked for: "+ex.ToLogLine());
+				return false;
+			}
+		}
+
 		///<summary>Frees the lease when this owner still holds it (the row is set blank); nothing when another took it after it expired.</summary>
 		public void Release() {
 			if(_valueHeld==null) {
 				return;
 			}
-			_funcCompareAndSet(_valueHeld,"");
+			if(_funcSession!=null) {
+				_funcSession().Send<ApiEmpty>(new ApiCall(ApiOperations.ReleaseWorkflowPredeterminationCatchUp) { IsBackground=true,
+					Body=new WorkflowPredeterminationCatchUpOwner { Owner=Owner } });
+			}
+			else {
+				_funcCompareAndSet(_valueHeld,"");
+			}
 			_valueHeld=null;
 		}
 	}

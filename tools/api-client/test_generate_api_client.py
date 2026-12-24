@@ -120,6 +120,15 @@ class RowTablesTests(unittest.TestCase):
         bundle["paths"]["/colorlists/{ColorListNum}"] = {"get": operation("getColorList", ref("ColorList"))}
         self.assert_stops("no plain save", lambda: describe(bundle))
 
+    def test_a_field_kept_beside_the_row_is_no_column(self):
+        #The answer, the create and the update have it, and the class does not: a save of its own sends it, and it needs no line in the list.
+        bundle = make_bundle({"Codes": {"type": "string", "x-beside": True}, "Note": {"type": "string"}}, lists=False)
+        for name in ("ColorList", "ColorListCreate"):  # the update takes the create's
+            self.assertIn("Codes", bundle["components"]["schemas"][name]["properties"])
+        row_tables = describe(bundle)
+        self.assertEqual([c[0] for c in row_tables.tables[0]["columns"]], ["ColorListNum", "Name", "ItemOrder", "Note"])
+        self.assertNotIn("Codes", gen.render_rows(PIN, row_tables))
+
     def test_the_list(self):
         self.assertEqual(gen.parse_rows("# x\nDef\nDef.Old no longer used # why\nDef+Confirm asked first\n"),
                          {"Def": {"Old": "no longer used", "+Confirm": "asked first"}})

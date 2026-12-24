@@ -444,7 +444,6 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("AutoNoteName",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 					new ApiRowColumn("MainText",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 					new ApiRowColumn("Category",ApiRowKind.Key,ApiRowUse.Create|ApiRowUse.Update,isNullable:true),
-					new ApiRowColumn("ProcCodes",ApiRowKind.Text,ApiRowUse.Create|ApiRowUse.Update),
 				},
 					get:new ApiOperation("getAutoNote","GET","/autonotes/{AutoNoteNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					create:new ApiOperation("createAutoNote","POST","/autonotes","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"AutoNoteQuickNoteEdit",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),

@@ -385,6 +385,11 @@ namespace OpenPmsApi.Tests {
 				_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"use_other_operation","This setting is changed elsewhere.");
 				Assert.AreEqual("This setting is changed elsewhere.",
 					Assert.ThrowsExactly<ApplicationException>(() => ForkSettings.Save(listSettings,EnumPermType.Setup,"CRM settings")).Message);
+				//The record of an import of EHR value sets: what it did begins the API's line, on one line; no other setting takes it.
+				CollectionAssert.AreEqual(new[] { "CrmRefreshSeconds" },ForkSettings.Save(new List<ForkSetting> {
+					new ForkSetting { SettingKey=EhrValueSetImport.KEY_RELEASE,SettingValue="{}" } },EnumPermType.Setup,"EHR value sets imported:\r\nSynthetic release"),
+					"The stand-in's answer.");
+				Assert.AreEqual("EHR value sets imported:  Synthetic release",(string)GetBodySent()["Items"]![0]!["LogText"]!);
 				//A user's own setting, compared and set.
 				string key="DictationShowFirst"+Security.CurUser.UserNum;
 				Assert.IsTrue(ForkSettings.UpdateValueIfUnchanged(key,null,"Text"));

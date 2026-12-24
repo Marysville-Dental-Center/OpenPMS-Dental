@@ -504,7 +504,11 @@ class RowTables:
                 sys.exit("rows.txt: " + name + ": an item of " + ops["ReplaceAll"]["id"] + " does not take " + ", ".join(left_out) + ".")
             place = "ItemOrder" if "ItemOrder" in props and "ItemOrder" not in fields["Replace"] else ""
         columns = []
+        # x-beside: a field the API keeps in a table of its own beside the row's, and answers with it. It is no column of the class: a save of its own sends it.
+        kept_beside = [x for x, x_schema in props.items() if g.resolve(x_schema).get("x-beside")]
         for column, column_schema in props.items():
+            if column in kept_beside:
+                continue
             where = name + "." + column
             if not RX_NAME.match(column):
                 sys.exit("rows.txt: " + where + " is not a column name.")

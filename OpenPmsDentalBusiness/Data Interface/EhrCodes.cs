@@ -2680,9 +2680,6 @@ namespace OpenPmsDentalBusiness {
 				//changed" (the record itself is not logged).
 				ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_RELEASE,SettingValue=JsonConvert.SerializeObject(release) } },
 					EnumPermType.Setup,GetLogText(release));
-				if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-2: the API's line says only that the record changed
-					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetLogText(release));
-				}
 			}
 			catch(Exception ex) {
 				return GetRecordFailedText(ex.Message);

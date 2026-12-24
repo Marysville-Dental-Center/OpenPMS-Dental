@@ -11,7 +11,7 @@ Paths are repo-relative. Short forms: **BI/** = `OpenPmsDentalBusiness/Data Inte
 ## 1. Summary
 
 - 39 tables: 37 kept, 1 whose writer has no caller (`dispsupply`), 1 written only by other areas' saves (`deflink`). About 125 reachable writer methods, raw SQL included.
-- The specification has the operations of section 5 for 38 of them; `autonoteproccode` has none.
+- The specification has the operations of section 5 for all of them; `autonoteproccode` is part of the auto note (`ProcCodes`, since `c8f097b`).
 - **Most tables are plain rows** and fit one generic layer (section 6). Only definitions, chart views, quick paste, auto note import and Setup > Computers write a log line with
   the write itself.
 - **Hard 1: definitions.** One table, 58 categories, each with its own value, hide and delete rule; 20 source files insert or change them, most outside this area.
@@ -31,7 +31,7 @@ Paths are repo-relative. Short forms: **BI/** = `OpenPmsDentalBusiness/Data Inte
 | `displayfield`, `chartview` | kept | lists saved whole; the ortho chart's fields are saved with `orthocharttablink` (M-G) |
 | `displayreport` | kept | a fixed set of rows; only name, order, hidden and submenu change |
 | `automation`, `automationcondition` | kept | one save |
-| `autonote`, `autonotecontrol`, `autonoteproccode` | kept | `autonoteproccode` is a fork table, **missing in the specification** (5.4) |
+| `autonote`, `autonotecontrol`, `autonoteproccode` | kept | `autonoteproccode` is a fork table, `ProcCodes` of the note in the specification (5.4) |
 | `quickpastecat`, `quickpastenote` | kept | one save of two lists |
 | `dictcustom` | kept | |
 | `dashboardlayout`, `dashboardcell` | kept | the Graphic Reports window, not the patient dashboards |
@@ -631,7 +631,7 @@ twice, a county's delete, and rows that are there already.
 
 | Gap | What the program does meanwhile, routed |
 |---|---|
-| `autonoteproccode` has no operation | An auto note is saved without them; when its procedure codes were changed the save is refused before anything is sent, and says so |
+| `autonoteproccode` | `ProcCodes` of `createAutoNote` and `updateAutoNote`, one save with the note (specification `c8f097b`); served with the program's next release |
 | `deleteAutoNote` asks nothing (no `Confirm`), and does not say that it deletes the note's procedure codes and the sheet fields that name it | The window asks as before; the program deletes neither itself |
 | `Problem` does not list `Reason`, which the operations describe | It is read from the answer as they describe it; without one, a question is shown as a refusal |
 | The `If-Match` of `deleteAutomation`, `deleteChartView`, `deleteLetterMerge` and `deletePharmacy` is not said to be the record's own `ETag` or that of `get...Whole` | That of `get...Whole` is sent |
