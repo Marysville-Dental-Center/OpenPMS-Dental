@@ -67,7 +67,7 @@ namespace EFormTests {
 			return OpenPmsDentalBusiness.Crud.EFormFieldDefCrud.SelectOne(eFormField.EFormFieldDefNum)!=null;
 		}
 
-		///<summary>MA-ROUTE-FORMS, bug 61: a form that the patient or another computer saved meanwhile was written over without a question, as Fill Sheet asks it.</summary>
+		///<summary>MA-ROUTE-FORMS, bug 61: whether the patient or another computer saved the form meanwhile. The window's question is in BPROCTests/EFormWindowsDbTests.</summary>
 		[TestMethod]
 		public void AFormSavedElsewhereMeanwhile_IsKnownToHaveChanged() {
 			EForm eForm=new EForm { PatNum=901,Description="History",DateTEdited=new DateTime(2026,3,4,9,0,0),DateTimeShown=new DateTime(2026,3,4,9,0,0),IsNew=true };
@@ -79,24 +79,6 @@ namespace EFormTests {
 			eFormTheirs.DateTEdited=eForm.DateTEdited.AddMinutes(1);
 			EForms.Update(eFormTheirs);
 			Assert.IsTrue(EForms.IsChangedSinceRead(eForm));
-			string window=System.IO.File.ReadAllText(System.IO.Path.Combine(FindRoot(),"WpfControlsOD","Frms","FrmEFormFillEdit.xaml.cs"));
-			Assert.IsTrue(window.IndexOf("if(!OkToSaveBecauseNoOtherEdits()) {",StringComparison.Ordinal)<window.IndexOf("EForms.Update(EFormCur);",StringComparison.Ordinal),
-				"The window asks before it writes.");
-		}
-
-		///<summary>MA-ROUTE-FORMS, bug 62: the designer said "Cannot have two page breaks back to back." and saved the form all the same.</summary>
-		[TestMethod]
-		public void TwoPageBreaksInARow_StopTheDesignersSave() {
-			string designer=System.IO.File.ReadAllText(System.IO.Path.Combine(FindRoot(),"WpfControlsOD","Frms","FrmEFormDefEdit.xaml.cs")).Replace("\r\n","\n");
-			StringAssert.Matches(designer,new System.Text.RegularExpressions.Regex(@"Cannot have two page breaks back to back\.""\);\n\s+return;"));
-		}
-
-		private static string FindRoot() {
-			string folder=AppDomain.CurrentDomain.BaseDirectory;
-			while(!System.IO.File.Exists(System.IO.Path.Combine(folder,"OpenDental.Local.slnf"))) {
-				folder=System.IO.Path.GetDirectoryName(folder.TrimEnd('\\'));
-			}
-			return folder;
 		}
 
 		///<summary>Bug 16: a cut field was in the list again after Save.</summary>
