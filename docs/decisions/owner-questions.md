@@ -3769,3 +3769,9 @@ Asked as cards after the design of HL7 messages through the API ([api-hl7.md](..
 
 **"Yes, English is fine"**: a line the OpenPMS API writes is in English on every computer, with dates and money in that computer's format. The program writes about 100 of its 1,100 kinds of lines partly in the
 computer's language, where a translation exists; the others are English today too. Nothing changes on a computer set to English.
+
+## Every X-ray keeps a 16-bit original (2026-12-23)
+
+**"I want to have single images saved in 16-bit too, that's a change for Open PMS. All originals should have 16bit originals"**. It replaces the capture design's rule that an X-ray without a mount slot, or in a
+slot whose teeth have no single view, is taken at 8 bits ([imaging-capture-design.md](../specs/imaging-capture-design.md), 7.8), and the rule of 2026-11-01 that a recovered or reassigned one is filed as an 8-bit
+copy. The check of a sensor with Test capture stays.
