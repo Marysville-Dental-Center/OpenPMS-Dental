@@ -3802,3 +3802,15 @@ Asked as cards while the ledger and the images area were specified ([api-ledger.
   Payments V2 asked.
 - **Who may delete the scanned EOB of an insurance payment: "Insurance Payment Edit (Recommended)"**, and it is logged. Before, whoever could open the window. The EOB of a new payment that is cancelled goes
   with it; the EOB of a pre-authorization stays under Image Delete.
+
+## Supplier passwords, settings without effect, payment plan charges, labs and reconciles (2026-12-24)
+
+Asked as cards while the areas move to the OpenPMS API; for the program and the API alike.
+
+- **A supplier's website password in Edit Supplier: "Show button (Recommended)"**: hidden until someone clicks Show, which needs the permission to edit suppliers; each look has a line in the Audit Trail.
+- **Three settings of Preferences that nothing reads ("Show Site", "Send opt-out msg when changing 'Text OK' status from 'Yes' to 'No'", saving signed payment plans as PDF): "Make them work"** (recommended was to hide them). Each gets a short
+  design first; the opt-out message then goes to the patient.
+- **A payment plan's charge that staff delete on the day it is dated: "Stays deleted (Recommended)"**. Until now it came back when the plan was opened again that day, or with that day's run. Whoever wants it back uses Add Charge.
+- **A medical lab that goes into a chart whose patient has another name or birth date: "Yes, an alert (Recommended)"**. The lab still goes into the chart ("Into the chart anyway", 2026-12-23); the alert lets a wrong number be noticed.
+- **Locking and unlocking a reconcile: "Yes, log both (Recommended)"**, one line each in the Audit Trail.
+- **The windows for 16-bit X-rays** (single images saved with 16 bits, older originals added to the charts): "Approve (Recommended)".
