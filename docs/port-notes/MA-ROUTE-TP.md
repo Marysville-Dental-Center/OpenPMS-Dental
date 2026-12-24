@@ -87,7 +87,8 @@ and their date limits, the refusals' words, the log lines of saved plans, their 
 
 ## To close by the API
 
-1. The security log, in every area: words and dates in the computer's language, as the program writes them (`Lan.g`, the short date of the computer); they are English and month/day/year.
+1. The security log, in every area: dates and money in the computer's format, as the program writes them; they are month/day/year, some without the leading zeros. The computer sends its format with the session
+   (`LogCulture`, `LogFormat`). The words stay English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)).
 2. `signTreatPlan`: the text of an electronic signature the same way: take the text the person saw, or its words and date form.
 3. `signTreatPlan`: file the PDF where the practice keeps its images (the database, cloud storage; with the images area), and take one over 11 MB.
 4. `saveTreatPlan`: `L5` from `proclingualclassv`, which the service reads once that table is released.

@@ -109,7 +109,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
 | Taking a "not performed" reason off an exam | the link alone changes | the exam's percentile and codes are worked out again too | to close, 8 |
 | Several prescriptions printed at once | `Printed as`, then the changed status | the other way round, in the same second | to close, 9 |
-| Audit Trail, every line | words and dates in the computer's language | English, month/day/year | to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
+| Audit Trail, every line | words, dates and money in the computer's language | English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)), month/day/year | dates and money to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
 
 Bugs 43, 44, 46, 47, 48 and 56 put a wrong record into a patient's chart, or left one out; they are fixed in the program's direct code too, so they are no difference any more.
 

@@ -111,7 +111,7 @@ Closed with specification `7c43fd0`, each with its test in `OpenPmsApiTests`:
 | The orthodontic chart taken after Change User is the user's changed to | `Openpms-Signer` on `setOrthoChartLock` ([MA-ROUTE-CHART](MA-ROUTE-CHART.md)) | `ClinicalOrthoTests` |
 | The Audit Trail has the computer's name and source None | the session's `SessionName` or `LogComputerName`, and `LogSource`; the service writes every line of this area with them (`log_patient`) | `ApiTransportTests` |
 
-**To close by the API:** the words and dates of the log's lines, which are English and month/day/year where the program has the computer's language and short date (all areas; [MA-ROUTE-TP](MA-ROUTE-TP.md#to-close-by-the-api), 1); and row 16.
+**To close by the API:** the dates and money of the log's lines, which are month/day/year where the program has the computer's format (all areas; the words stay English, [owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23); [MA-ROUTE-TP](MA-ROUTE-TP.md#to-close-by-the-api), 1); and row 16.
 
 In an import whose rows the API does not take for its line (more than 200, a value over 4,000 characters), the program writes the line of those rows, as before. The rows of the line are in the API's order: the patient's first.
 

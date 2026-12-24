@@ -3764,3 +3764,8 @@ Asked as cards after the design of HL7 messages through the API ([api-hl7.md](..
 - **The separate HL7 program**, which no setup installs: **"Yes"**, the API takes over its job, and the program is removed once the API does all of it. Practices that exchange such messages stay on the older version until
   then; all others go ahead.
 - **The Ortho Chart window's own trace** (`OrthoChartLoggingOn`): **"Yes, let it go"** when the chart is saved through the API, which records what it saves. Lines already written stay.
+
+## The language of the Audit Trail's lines (2026-12-23)
+
+**"Yes, English is fine"**: a line the OpenPMS API writes is in English on every computer, with dates and money in that computer's format. The program writes about 100 of its 1,100 kinds of lines partly in the
+computer's language, where a translation exists; the others are English today too. Nothing changes on a computer set to English.
