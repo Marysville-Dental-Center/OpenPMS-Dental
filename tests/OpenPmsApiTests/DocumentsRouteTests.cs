@@ -195,7 +195,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("403 not_granted Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.ImageCreate)+".",ex.Status+" "+ex.Code+" "+ex.Message);
 			Assert.IsTrue(_kit.TakeRequests().Contains("POST /documents/Files/Discard"));
 			ex=Assert.Throws<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:B.DocumentOrigin.Sheet));
-			Assert.AreEqual("Needs Sheet Edit",ex.Message);
+			StringAssert.StartsWith(ex.Message,"Needs Sheet Edit");//with the API's detail
 			B.Document documentOld=Stored();
 			B.Document document=documentOld.Copy();
 			document.Description="Mine";

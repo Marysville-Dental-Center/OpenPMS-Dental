@@ -111,7 +111,10 @@ namespace ODOPTSTests {
 			}
 			string predet=File.ReadAllText(Path.Combine(FindRepoRoot(),"OpenPmsDentalBusiness","Data Interface","PredetPreAuths.cs")).Replace("\r\n","\n");
 			string send=Method(predet,"public static PredetCheck Send(long claimNum)");
-			Assert.IsTrue(send.IndexOf("GetMayBeWithPayer(claimNum)",StringComparison.Ordinal)<send.IndexOf("SendBatch(",StringComparison.Ordinal),"The program by itself does not send it at all.");
+			int indexMayBeWithPayer=send.IndexOf("GetMayBeWithPayer(claimNum)",StringComparison.Ordinal);
+			Assert.IsTrue(indexMayBeWithPayer>=0 && send.IndexOf("SendChecked(",StringComparison.Ordinal)>indexMayBeWithPayer && !send.Contains("SendBatch(",StringComparison.Ordinal),"The program by itself does not send it at all.");
+			Assert.AreEqual(2,predet.Split("SendChecked(").Length-1,"Only Send, after its checks.");
+			StringAssert.Contains(Method(predet,"internal static PredetCheck SendChecked("),"Eclaims.Eclaims.SendBatch(");
 			string delivery=File.ReadAllText(Path.Combine(FindRepoRoot(),"OpenPmsDental","Forms","FormClaimEdit.Delivery.cs")).Replace("\r\n","\n");
 			StringAssert.Contains(Method(delivery,"private DialogResult Delivery_Ask("),"isWarning ? MessageBoxDefaultButton.Button2");
 			Assert.AreEqual(2,delivery.Split("OpenPmsApiClaimDelivery.IsWarned(_claimDeliveryState)").Length-1,"Send Later and Send Now.");
