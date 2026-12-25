@@ -28,11 +28,20 @@ namespace OpenPmsDental {
 		private string _problem="";
 		private bool _isLoaded;
 		private bool _hasClinics;
+		///<summary>The unfinished save that the window was opened for and that isn't in the list; 0 for none.</summary>
+		private long _ledgerSaveNumAwaited;
+		///<summary>How often the list is still read again by itself, a minute apart: a save that stopped can take a minute until the API lists it.</summary>
+		private int _looksLeft;
+		private const int LOOKS_AWAITED=3;
+		private readonly Timer _timerLook=new Timer { Interval=60000 };
 
 		public FormCardTransactions() {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			_timerLook.Tick+=timerLook_Tick;
+			Activated+=(sender,e) => LookAgain(1);//somebody comes back to it, perhaps from a save that has just failed
+			FormClosed+=(sender,e) => _timerLook.Dispose();
 		}
 
 		private void FormCardTransactions_Load(object sender,EventArgs e) {
@@ -63,6 +72,8 @@ namespace OpenPmsDental {
 		private void ShowStart() {
 			(CardRowKind kind,long num) key=LedgerSaveNumShown>0 ? (CardRowKind.LedgerSave,LedgerSaveNumShown) : RecurringChargeNumShown>0 ? (CardRowKind.Recurring,RecurringChargeNumShown)
 				: (CardRowKind.Transaction,CardTransactionNumShown);
+			_ledgerSaveNumAwaited=LedgerSaveNumShown;
+			LookAgain(LedgerSaveNumShown>0 ? LOOKS_AWAITED : 1);
 			CardTransactionNumShown=0;
 			RecurringChargeNumShown=0;
 			LedgerSaveNumShown=0;
@@ -85,12 +96,7 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
-			if(GetSelected()!=null) {
-				return;
-			}
-			CardRow? cardRowOfSave=key.kind==CardRowKind.LedgerSave ? _cardListRead.ListRows.Find(x => x.Transaction?.LedgerSaveNum==key.num) : null;
-			if(cardRowOfSave!=null) {//the save of a card payment is that transaction's row
-				SelectRow(cardRowOfSave.Key);
+			if(GetSelected()!=null || key.kind==CardRowKind.LedgerSave) {//a save that isn't listed yet is looked for again: the box says so
 				return;
 			}
 			if(key.kind==CardRowKind.Transaction) {//somebody has settled it since, or there was nothing to settle: it is on its day
@@ -107,8 +113,28 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			MsgBox.Show(this,key.kind==CardRowKind.LedgerSave ? "This was finished or settled already, or the server is finishing it." : "This was settled already.");
+			MsgBox.Show(this,"This was settled already.");
 		}
+
+		#region Looking again
+		///<summary>Reads the list again in a minute, this many times.</summary>
+		private void LookAgain(int count) {
+			_looksLeft=Math.Max(_looksLeft,count);
+			_timerLook.Stop();
+			_timerLook.Start();
+		}
+
+		private void timerLook_Tick(object? sender,EventArgs e) {
+			if(!CanFocus || !_isLoaded || !textDateFrom.IsValid() || !textDateTo.IsValid() || textDateFrom.Text=="" || textDateTo.Text=="") {
+				return;//another window is open in front of it, or somebody is typing: in a minute
+			}
+			_looksLeft--;
+			if(_looksLeft<=0) {
+				_timerLook.Stop();
+			}
+			FillGrid();
+		}
+		#endregion Looking again
 
 		#region The list
 		private void FillCombos() {
@@ -143,7 +169,7 @@ namespace OpenPmsDental {
 
 		///<summary>Reads the list and shows it, with the row selected that was, or key's. When the API can't be reached, the window says so and shows what this computer keeps.</summary>
 		private void FillGrid((CardRowKind kind,long num)? key=null) {
-			key??=GetSelected()?.Key;
+			key??=GetSelected()?.Key??(_ledgerSaveNumAwaited>0 ? (CardRowKind.LedgerSave,_ledgerSaveNumAwaited) : ((CardRowKind kind,long num)?)null);
 			CardListRead cardListRead;
 			string problem="";
 			Cursor=Cursors.WaitCursor;
@@ -236,6 +262,12 @@ namespace OpenPmsDental {
 
 		private void SelectRow((CardRowKind kind,long num)? key) {
 			int index=key==null ? (IsToSettle() ? 0 : -1) : _cardListRead.ListRows.FindIndex(x => x.Key==key.Value);
+			if(index<0 && key!=null && key.Value.kind==CardRowKind.LedgerSave) {
+				index=_cardListRead.ListRows.FindIndex(x => x.Transaction?.LedgerSaveNum==key.Value.num);//the save of a card payment is that transaction's row
+			}
+			if(index>=0) {
+				_ledgerSaveNumAwaited=0;
+			}
 			if(index>=0 && index<_cardListRead.ListRows.Count) {
 				gridMain.SetSelected(index,true);
 				gridMain.ScrollToIndex(index);
@@ -265,6 +297,9 @@ namespace OpenPmsDental {
 		private string GetTextOfTheList() {
 			if(_problem!="") {
 				return Lan.g(this,"The card transactions could not be read:")+" "+_problem;
+			}
+			if(_ledgerSaveNumAwaited>0) {
+				return UnfinishedSaveText.GetNotListed(_looksLeft>0);
 			}
 			if(_cardListRead.HasMore) {
 				return Lan.g(this,"There are more than these. Choose fewer days to see the others.");
@@ -298,6 +333,7 @@ namespace OpenPmsDental {
 				LayoutManager.LayoutControlBoundsAndFonts(tabPage);
 			}
 			if(_isLoaded) {
+				_ledgerSaveNumAwaited=0;
 				FillGrid();
 			}
 		}
@@ -337,6 +373,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_SelectionCommitted(object sender,EventArgs e) {
+			_ledgerSaveNumAwaited=0;//they look at something else now
 			ShowSelected();
 		}
 		#endregion The list

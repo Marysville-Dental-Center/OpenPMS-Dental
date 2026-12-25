@@ -160,6 +160,61 @@ namespace BPAYTests {
 			});
 		}
 
+		///<summary>Opened for a save that stopped a moment ago and that the API doesn't list yet: the window doesn't say what became of it, reads the list again by itself after a minute, and is on the row
+		///then. One that is never listed: after a few times it stops and says what may be.</summary>
+		[TestMethod]
+		public void CardTransactions_OpenedForASaveThatIsNotListedYet_LooksAgain() {
+			Patient patient=BPayDb.CreatePatient("NotYet");
+			foreach(bool isListedLater in new[] { true,false }) {
+				WithApi(kit => {
+					ServeList(kit);
+					kit.Api.Documents["/ledgersaves"]=new JsonObject { ["Items"]=new JsonArray() };
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						FormCardTransactions formCardTransactions=new FormCardTransactions { LedgerSaveNumShown=33 };
+						LedgerWindowRig.WithOpen(formCardTransactions,() => {
+							StringAssert.Contains(GetBox(formCardTransactions),"It can take a minute until it is listed.");
+							LedgerWindowRig.Call(formCardTransactions,"timerLook_Tick");
+							StringAssert.Contains(GetBox(formCardTransactions),"It can take a minute until it is listed.");
+							if(isListedLater) {
+								kit.Api.Documents["/cardtransactions"]["UnfinishedSaveCount"]=2;
+								kit.Api.Documents["/ledgersaves"]=new JsonObject { ["Items"]=new JsonArray(MakeSave(34,patient,"createAdjustment"),MakeSave(33,patient)) };
+							}
+							LedgerWindowRig.Call(formCardTransactions,"timerLook_Tick");
+							if(isListedLater) {
+								StringAssert.StartsWith(GetBox(formCardTransactions),"This payment was not saved.");
+								Assert.IsTrue(LedgerWindowRig.Get<Control>(formCardTransactions,"butSettle").Enabled);
+								return;
+							}
+							LedgerWindowRig.Call(formCardTransactions,"timerLook_Tick");
+							StringAssert.Contains(GetBox(formCardTransactions),"Look at the patient's account.");
+							Assert.IsFalse(LedgerWindowRig.Get<Timer>(formCardTransactions,"_timerLook").Enabled,"It doesn't ask the server for ever.");
+						});
+					});
+					Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+				});
+			}
+		}
+
+		///<summary>Opened from the menu right after a save had failed: a minute later the save is there and counted, without anybody pressing Refresh, and the row that was selected still is.</summary>
+		[TestMethod]
+		public void CardTransactions_ReadsTheListAgainAfterAMinute() {
+			Patient patient=BPayDb.CreatePatient("Minute");
+			WithApi(kit => {
+				ServeList(kit,MakeListed(12,patient,"InDoubt","Nothing","InDoubt"));
+				LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions();
+					LedgerWindowRig.WithOpen(formCardTransactions,() => {
+						kit.Api.Documents["/cardtransactions"]["UnfinishedSaveCount"]=1;
+						kit.Api.Documents["/ledgersaves"]=new JsonObject { ["Items"]=new JsonArray(MakeSave(33,patient)) };
+						LedgerWindowRig.Call(formCardTransactions,"timerLook_Tick");
+						Assert.AreEqual("To settle (2)",LedgerWindowRig.Get<OpenPmsDental.UI.TabPage>(formCardTransactions,"tabPageSettle").Text);
+						StringAssert.StartsWith(GetBox(formCardTransactions),"Nobody knows whether this card was charged.");
+						Assert.IsFalse(LedgerWindowRig.Get<Timer>(formCardTransactions,"_timerLook").Enabled,"Once is enough.");
+					});
+				});
+			});
+		}
+
 		///<summary>An alert names a card payment's save: it opens on that transaction's row, which is the only one.</summary>
 		[TestMethod]
 		public void CardTransactions_OpenedForACardPaymentsSave_ShowsTheTransaction() {

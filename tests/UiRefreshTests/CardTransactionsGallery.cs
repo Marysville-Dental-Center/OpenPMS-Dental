@@ -1,4 +1,4 @@
-// MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): Card Transactions and its Settle as FitGallery draws them, filled with fictional transactions (states cards-settle, cards-saves, cards-all,
+// MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): Card Transactions and its Settle as FitGallery draws them, filled with fictional transactions (states cards-settle, cards-saves, cards-notlisted, cards-all,
 // cards-kept of the window, and cardsettle-notknown, cardsettle-payment, cardsettle-todo, cardsettle-refused, cardsettle-since, cardsettle-save, cardsettle-savesince of Settle). Nothing is read from a database or the API.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -72,7 +72,13 @@ namespace UiRefreshTests {
 			comboClinic.IsTestModeNoDb=true;
 			comboClinic.GetType().GetMethod("FillClinics",FLAGS)!.Invoke(comboClinic,null);
 			comboClinic.IsAllSelected=true;
-			form.GetType().GetMethod("ShowRead",FLAGS)!.Invoke(form,new object?[] { cardListRead,cardListNames,"",cardListRead.ListRows[0].Key,state=="cards-kept" });
+			(CardRowKind kind,long num) key=cardListRead.ListRows[0].Key;
+			if(state=="cards-notlisted") {//opened for a save that the API doesn't list yet
+				key=(CardRowKind.LedgerSave,33);
+				form.GetType().GetField("_ledgerSaveNumAwaited",FLAGS)!.SetValue(form,33L);
+				form.GetType().GetField("_looksLeft",FLAGS)!.SetValue(form,3);
+			}
+			form.GetType().GetMethod("ShowRead",FLAGS)!.Invoke(form,new object?[] { cardListRead,cardListNames,"",key,state=="cards-kept" });
 		}
 
 		public static CardListNames MakeNames() {

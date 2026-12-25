@@ -43,8 +43,19 @@ cards: a payment can stop there too.
 | Type | by its operation: Payment, Refund, Adjustment, Installment plan, Payment plan, Income transfer, Deposit, Saved card, and "Account" for one that this build doesn't know |
 
 The box says in words what is on the account, what is missing, and who saved it when. A save that belongs to a card transaction is that transaction's row, never a second one: one that the server still finishes by itself is no row at
-all, and an alert that names the save of a card payment opens the transaction. A save that is still running is not listed. They stand under To settle only, not under All, which is about cards; the tab's count has them on both. The
+all, and an alert that names the save of a card payment opens the transaction. A save that is still running is not listed, and one that stopped can take a minute until it is, when the server died with it ([below](#listed-after-a-minute-at-the-latest)). They stand under To settle only, not under All, which is about cards; the tab's count has them on both. The
 filters by patient and clinic hold; with a card company chosen there are none. What the API withholds from the user (of a clinic that isn't theirs) is neither named nor opened.
+
+### Listed after a minute at the latest
+
+The API lists a save when it stopped, or when it stood still for a minute, and something of it is really missing (specification `40a8e1a`). So right after an error it may not be there yet, and the window never says then that nothing was
+saved or that it is finished:
+
+- The message after a save that stopped, or that got no answer, says that it is under To settle after a minute, if the window that saves is closed. Pressing the same button again is right at any time: it is the same request with the same
+  Idempotency-Key (`ApiKeptSaves`; an error of the server and no answer keep it).
+- Card Transactions reads its list again by itself, a minute after it was opened or came to the front, and keeps the selected row. It doesn't go on for ever, which would keep an idle sign-in alive.
+- Opened for a save that isn't listed (its alert), the box says "It can take a minute until it is listed. The list is read again by itself.", three times a minute apart, and the window goes to the row as soon as it is there. After that it says
+  that somebody may have finished or settled it, and to look at the account.
 
 ## What is asked
 
@@ -88,4 +99,4 @@ This part needed no choice of the owner's.
 
 `UnfinishedSave.cs` has the words (`UnfinishedSaveText`: every operation and step of the specification, a general word for one that this build doesn't know) and the questions (`UnfinishedSaveSettle`); `CardListReader` reads them;
 `CardRow` has the kind `LedgerSave`; the alert's target is `/ledgersaves/{n}`. When the answer brings up another question, `FormCardTransactionSettle` asks it in the same window (`LedgerQuestion.Next`). Tests: `UnfinishedSaveTests`
-(each operation in words, which are listed and counted, each answer, each refusal), `CardTransactionsWindowTests` (the windows). Pictures: `FitGallery`, states `cards-saves`, `cardsettle-save` and `cardsettle-savesince`.
+(each operation in words, which are listed and counted, each answer, each refusal), `CardTransactionsWindowTests` (the windows). Pictures: `FitGallery`, states `cards-saves`, `cards-notlisted`, `cardsettle-save` and `cardsettle-savesince`.

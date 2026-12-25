@@ -41,7 +41,7 @@ A yellow line at the top says that this computer still has an answer to send. It
 ## Finish what was saved only in part
 
 When the connection or the server stops while a payment, an adjustment, a payment plan, a deposit or a saved card is being saved, press **Save** again in the same window: it is finished, and nothing is saved twice. When that window is
-gone, the save is a row under **To settle**, and an alert opens it.
+gone, the save is a row under **To settle**, and an alert opens it. It can take a minute until it is listed; the window reads the list again by itself.
 
 1. Select the row. The box says what is on the account and what is missing.
 2. Click **Settle** and choose:

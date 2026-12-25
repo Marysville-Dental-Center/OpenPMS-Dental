@@ -153,6 +153,16 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.Contains(cardRowText.ListLines,"Entered since: $75.00, Check, Payment 72.");
 		}
 
+		///<summary>A stopped save can take a minute until it is listed: no message says before that what became of it.</summary>
+		[TestMethod]
+		public void WhatIsNotListedYet_IsNotSaidToBeDone() {
+			StringAssert.Contains(UnfinishedSaveText.GetNotListed(true),"It can take a minute until it is listed.");
+			foreach(string word in new[] { "finished","settled","nothing" }) {
+				Assert.IsFalse(UnfinishedSaveText.GetNotListed(true).Contains(word,StringComparison.OrdinalIgnoreCase),word);
+			}
+			StringAssert.Contains(LedgerCalls.GetUserText(new ApiException("savePayment",500,"save_stopped","","")),"It can take a minute until it is listed there.");
+		}
+
 		///<summary>What the API withholds from the user, for example of another clinic, is neither named nor opened.</summary>
 		[TestMethod]
 		public void WhatIsWithheld_IsNotNamed() {

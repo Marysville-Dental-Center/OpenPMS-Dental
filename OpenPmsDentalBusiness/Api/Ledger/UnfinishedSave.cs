@@ -114,6 +114,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		#region Words
+		///<summary>What Card Transactions says while the save that it was opened for is not in the list. The API lists one that stopped after a minute at the latest; so nothing is said about what became of it
+		///before that, and afterwards only what may be. isLookingAgain: the list is read again by itself.</summary>
+		public static string GetNotListed(bool isLookingAgain) {
+			return isLookingAgain ? G("The save that this window was opened for is not in the list yet. It can take a minute until it is listed. The list is read again by itself.")
+				: G("The save that this window was opened for is not in the list. Somebody may have finished or settled it, or the server is still finishing it. Look at the patient's account.");
+		}
+
 		public static string GetTypeName(LedgerSave ledgerSave) {
 			return GetWords(ledgerSave.Operation).type;
 		}

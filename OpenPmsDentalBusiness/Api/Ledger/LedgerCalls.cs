@@ -295,7 +295,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			switch(apiException.Code) {
 				case CodeSaveStopped:
 					return Lans.g(LAN,"This was saved only in part. Press the same button again to finish it: nothing is saved twice. If you close the window instead, it can be finished "
-						+"in Card Transactions, under To settle.");
+						+"in Card Transactions, under To settle. It can take a minute until it is listed there.");
 				case CodeEnteredSince:
 					return Lans.g(LAN,"This was not saved: another one was entered for this patient since the first try, and it may be the same one. Look at the account. If it is there, close this window "
 						+"without saving.");
@@ -303,7 +303,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					return Lans.g(LAN,"This family's account is being saved by someone else at the moment. Nothing was saved. Try again.");
 			}
 			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
-				return apiException.Message+"\r\n\r\n"+Lans.g(LAN,"It may have been saved all the same. Press the same button again: nothing is saved twice.");
+				return apiException.Message+"\r\n\r\n"+Lans.g(LAN,"It may have been saved all the same, or in part. Press the same button again: nothing is saved twice. If you close "
+					+"the window instead, look at the account. One that was saved only in part is in Card Transactions, under To settle, after a minute.");
 			}
 			return ProcedureCalls.GetUserText(apiException);
 		}
