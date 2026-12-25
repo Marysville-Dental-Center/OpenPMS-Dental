@@ -60,7 +60,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				body["DepositNum"]=depositToSave.DepositOld.DepositNum;
 			}
 			body["DateDeposit"]=PaymentSaves.ToDate(deposit.DateDeposit);
-			body["BankAccountInfo"]=GetBankAccountInfo(deposit.BankAccountInfo);
+			body["BankAccountInfo"]=GetBankAccountInfo(deposit.BankAccountInfo,depositToSave.DepositOld?.BankAccountInfo);
 			body["Memo"]=VendorDirect.CardNote.WithoutCardNumbers(deposit.Memo,null);
 			body["Batch"]=VendorDirect.CardNote.WithoutCardNumbers(deposit.Batch,null);
 			body["DepositAccountNum"]=deposit.DepositAccountNum;
@@ -86,14 +86,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return body;
 		}
 
-		///<summary>The practice's own bank number, or a clinic's, stays whole, also when it looks like a card's: the window fills the field with it, and the slip has it. Anything else in the field is masked
-		///like a note.</summary>
-		private static string GetBankAccountInfo(string? bankAccountInfo) {
+		///<summary>The practice's own bank number, or a clinic's, stays whole, also when it looks like a card's: the window fills the field with it, and the slip has it. So does what
+		///is stored, also when the setup has another number by now: a finished slip keeps the account that it was made for. Anything else in the field is masked like a note.</summary>
+		private static string GetBankAccountInfo(string? bankAccountInfo,string? bankAccountInfoStored) {
+			if(bankAccountInfo==bankAccountInfoStored) {
+				return bankAccountInfo??"";
+			}
 			string masked=VendorDirect.CardNote.WithoutCardNumbers(bankAccountInfo,null);
 			if(masked==(bankAccountInfo??"")) {
 				return masked;
 			}
-			return VendorDirect.CardNote.WithoutCardNumbers(bankAccountInfo,null,Clinics.GetDeepCopy().Select(x => x.BankNumber).Append(PrefC.GetString(PrefName.PracticeBankNumber)).ToArray());
+			return VendorDirect.CardNote.WithoutCardNumbers(bankAccountInfo,null,Clinics.GetDeepCopy().Select(x => x.BankNumber).Append(PrefC.GetString(PrefName.PracticeBankNumber)).Append(bankAccountInfoStored).ToArray());
 		}
 
 		///<summary>The ETag of the deposit with what is on it. Throws when someone else changed one of its own columns since the window read them.</summary>

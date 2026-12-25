@@ -45,6 +45,19 @@ namespace BPAYTests {
 			return Deposits.Insert(new Deposit { DateDeposit=DateTime.Today,Amount=amount,BankAccountInfo="",Memo="",Batch="" });
 		}
 
+		///<summary>The slip of a bank account that the setup no longer has: saving it again leaves its number whole.</summary>
+		[TestMethod]
+		public void AStoredDeposit_KeepsItsBankAccount() {
+			const string FORMER="4111111111111111";
+			Deposit deposit=Deposits.GetOne(Deposits.Insert(new Deposit { DateDeposit=DateTime.Today,Amount=50,BankAccountInfo=FORMER,Memo="",Batch="" }));
+			Deposit depositOld=deposit.Copy();
+			deposit.Memo="Wednesday";
+			Deposits.Update(deposit,depositOld);
+			deposit=Deposits.GetOne(deposit.DepositNum);
+			Assert.AreEqual(FORMER,deposit.BankAccountInfo);
+			Assert.AreEqual("Wednesday",deposit.Memo);
+		}
+
 		private ClaimPayment NewCheck(double amount,long depositNum=0) {
 			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=amount,CarrierName="Example Insurance",CheckNum="1001",BankBranch="",Note="",PayType=_payTypeIns,DepositNum=depositNum };
 			ClaimPayments.Insert(claimPayment);

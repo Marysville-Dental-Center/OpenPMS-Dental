@@ -111,7 +111,7 @@ namespace OpenPmsDental {
 			}
 			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,xWebResponse.ClinicNum,(decimal)Math.Abs(xWebResponse.Amount)) { PatNum=patNum,OriginalPayNum=payNum };
 			cardStart.ListNumbersOriginal.Add(xWebResponse.TransactionID);
-			return LedgerL.TrySave(owner,() => cardStart.OriginalTransactionNum=payNum==0 ? 0 : CardTransactionCalls.GetNumToVoid(payNum))
+			return CardVoidL.TrySetOriginal(owner,cardStart,payNum,xWebResponse.TransactionID)
 				&& CardRunL.RunXWeb(owner,cardStart,() => XWebs.VoidPayment(patNum,payNote,xWebResponseNum),
 					isPositive:xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction)!=null;
 		}

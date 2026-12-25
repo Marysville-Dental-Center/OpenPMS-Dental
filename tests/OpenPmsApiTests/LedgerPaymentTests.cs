@@ -364,6 +364,25 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The practice changed its bank: an older slip that is saved again keeps the account it was made for. A card number beside it, or in its place, is masked.</summary>
+		[TestMethod]
+		public void Deposit_KeepsTheStoredBankNumber_ThatTheSetupNoLongerHas() {
+			const string FORMER="4111111111111111";
+			_kit.StoreDeposit(MakeDeposit(x => { x.DepositNum=21; x.BankAccountInfo=FORMER; }));
+			string send(string bankAccountInfo) {
+				B.Deposit depositOld=MakeDeposit(x => { x.DepositNum=21; x.BankAccountInfo=FORMER; });
+				_kit.StoreDeposit(depositOld);
+				B.Deposit deposit=depositOld.Copy();
+				deposit.Memo="Wednesday";
+				deposit.BankAccountInfo=bankAccountInfo;
+				DepositSaves.Save(new DepositToSave(deposit,depositOld),_kit.Yes);
+				return (string)_kit.GetBody()["BankAccountInfo"]!;
+			}
+			Assert.AreEqual(FORMER,send(FORMER));
+			Assert.AreEqual(FORMER+", XXXXXXXXXXX0005",send(FORMER+", 378282246310005"));
+			Assert.AreEqual("XXXXXXXXXXXX4444",send("5555555555554444"));
+		}
+
 		///<summary>Print makes a draft; Save finishes it under the same number; QuickBooks comes after.</summary>
 		[TestMethod]
 		public void Deposit_ADraft_IsFinishedByTheSave() {

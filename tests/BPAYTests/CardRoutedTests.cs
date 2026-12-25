@@ -460,7 +460,7 @@ namespace BPAYTests {
 			}
 		}
 
-		///<summary>The number that Cancel voids: the card transaction's, then the payment's own, then its web pages' rows, and the note last. Two of them in one place: nothing is voided.</summary>
+		///<summary>The number that Cancel voids: the card transaction's, then its web pages' rows, then the payment's own, and the note last. Two of them in one place: nothing is voided.</summary>
 		[TestMethod]
 		public void Routed_TheNumberToVoid_ComesFromTheFirstPlaceThatHasOne() {
 			Patient patient=BPayDb.CreatePatient("VoidOrder");
@@ -489,7 +489,9 @@ namespace BPAYTests {
 					return number;
 				}
 				kit.StorePayment(new Payment { PayNum=71,PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today });
-				Assert.AreEqual("EXT-1",getNumber("EXT-1","Ref Number: 1\r\nRef Number: 2","ROW-1","ROW-2"));
+				Assert.AreEqual("EXT-1",getNumber("EXT-1","Ref Number: 1\r\nRef Number: 2"));
+				Assert.AreEqual("ROW-1",getNumber("EXT-1","Ref Number: 1","ROW-1"));
+				Assert.AreEqual("unclear",getNumber("EXT-1","Ref Number: 1","ROW-1","ROW-2"));
 				Assert.AreEqual("ROW-1",getNumber("","Ref Number: 1\r\nRef Number: 2","ROW-1"));
 				Assert.AreEqual("unclear",getNumber("","Ref Number: 1","ROW-1","ROW-2"));
 				Assert.AreEqual("",getNumber("","Ref Number: 1"),"The note's is taken as the note has it.");
@@ -509,7 +511,14 @@ namespace BPAYTests {
 				kit.GetWhole("payments",71)["CardTransactionNums"]=new JsonArray(12);
 				Assert.AreEqual("CARD-1",getNumber("EXT-1","Ref Number: 1","ROW-1"));
 				kit.Api.Documents["/cardtransactions/12"]["TransactionID"]="OP12";
-				Assert.AreEqual("EXT-1",getNumber("EXT-1","Ref Number: 1","ROW-1"),"The company gave none: our Reference is not its number.");
+				Assert.AreEqual("ROW-1",getNumber("EXT-1","Ref Number: 1","ROW-1"),"The company gave none: our Reference is not its number.");
+				Assert.AreEqual("EXT-1",getNumber("EXT-1","Ref Number: 1"));
+				kit.Api.Documents["/cardtransactions/12"]["TransactionID"]="CARD-1";
+				kit.Api.Documents["/cardtransactions/13"]=kit.Api.Documents["/cardtransactions/12"].DeepClone().AsObject();
+				kit.Api.Documents["/cardtransactions/13"]["CardTransactionNum"]=13;
+				kit.Api.Documents["/cardtransactions/13"]["TransactionID"]="CARD-2";
+				kit.GetWhole("payments",71)["CardTransactionNums"]=new JsonArray(12,13);
+				Assert.AreEqual("unclear",getNumber("EXT-1","Ref Number: 1","ROW-1"),"Two charges on one payment.");
 			});
 		}
 

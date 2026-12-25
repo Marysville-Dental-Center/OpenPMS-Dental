@@ -195,20 +195,18 @@ namespace OpenPmsDental {
 			AddCreditCardsToCombo(listCreditCards,x => x.XChargeToken==result.PaymentMethodId);
 		}
 
-		///<summary>The number of the payment's transaction: the payment's own, else the one its note names, "" for none. False, and staff are told, when the note names more than one (number 78).</summary>
+		///<summary>The number of the payment's transaction: the payment's own, else the one its note names, "" for none. With the ledger through the API its card transaction and the web pages' rows come
+		///first. False, and staff are told, when there is more than one (number 78).</summary>
 		private bool TryGetGlobalPaymentsV2Id(out string transactionId) {
-			transactionId=_payment.ExternalId??"";
+			CardTransactionToVoid cardTransactionToVoid;
+			if(!LedgerCalls.IsOn()) {
+				transactionId=_payment.ExternalId??"";
+			}
+			else if(!TryGetNumberToVoid(out transactionId,out cardTransactionToVoid)) {
+				return false;
+			}
 			if(!string.IsNullOrWhiteSpace(transactionId)) {
 				return true;
-			}
-			CardTransactionToVoid cardTransactionToVoid;
-			if(LedgerCalls.IsOn()) {
-				if(!TryGetNumberToVoid(out transactionId,out cardTransactionToVoid)) {
-					return false;
-				}
-				if(transactionId!="") {
-					return true;
-				}
 			}
 			cardTransactionToVoid=CardTransactionToVoid.ParseNote(_payment.PayNote);
 			transactionId=cardTransactionToVoid.GlobalPaymentsV2Id;

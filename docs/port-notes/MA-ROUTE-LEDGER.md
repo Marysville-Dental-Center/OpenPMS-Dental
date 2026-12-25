@@ -75,8 +75,6 @@ The list of card transactions and its settling (`listCardTransactions`, `settleC
 |---|---|---|
 | Any card | the card company, between `sendCardTransaction` and the result | as above: kept, and sent again |
 | Card, Cancel after a charge | what was typed since is saved first, then the void is started, asked for and recorded | the window stays open, or the payment stays charged; staff are told which |
-| A refund with a check number, a bank or a surcharge | a second save (`savePayment`), because `refundPayment` does not take them | the refund is stored; "press Save again" |
-| A refund to the card, for work not performed | the refund with the card company's answer, its adjustments with the first Save after it; none when Cancel voids the refund | the refund is stored; "press Save again" |
 | Edit Deposit Slip, Send to QuickBooks | QuickBooks first or last, as before; then the mark | the mark is set by the next Save |
 | Edit Credit Card, Delete | the card company forgets the card first, then the API deletes it | Delete again; the card company says that it does not know the card, which is as good |
 | Finance and Late Charges | a run of the API's job, watched by the window | the run goes on; the window says so |
@@ -152,8 +150,8 @@ With the area on each company gets our `Reference` as its order or invoice numbe
 
 ### Which charge a void undoes
 
-With the area on, Cancel after a charge asks these places in this order, and the first that has a number decides: the payment's card transaction, `payment.ExternalId`, its rows in `xwebresponse`, then in `payconnectresponseweb`
-(`CardNumbersOfPayment`), and the note last ([number 78](../specs/api-ledger.md#9-bugs-found)). Two different numbers in one place: nothing is voided and staff are told.
+With the area on, Cancel after a charge asks these places in this order, and the first that has a number decides: the payment's card transaction, its rows in `xwebresponse`, then in `payconnectresponseweb`
+(`CardNumbersOfPayment`), `payment.ExternalId`, and the note last ([number 78](../specs/api-ledger.md#9-bugs-found)). Two different numbers in one place, also two approved card transactions on one payment (old data): nothing is voided and staff are told.
 
 ### The card companies' numbers
 
@@ -202,7 +200,7 @@ keeps it with a card's result (`CardNote`, `CardNumberMask.MaskText`); the OpenP
 **What stays**, the same in the program, the step and the API, as whole numbers from 14 digits on:
 
 - The numbers in the payment's rows: `payment.ExternalId`, `xwebresponse.TransactionID` and `OrderId`, `payconnectresponseweb.RefNumber`, `carecreditwebresponse.RefNumber`; for an insurance payment `claimpayment.CheckNum`,
-  `paysuitepayment.PaymentId`, `PaymentReference` and `AssociatedPaymentId`, and `etrans835.TransRefNum` of the 835 its claims are attached to.
+  `etrans835.TransRefNum` of the 835 its claims are attached to, and `paysuitepayment.PaymentId`, `PaymentReference` and `AssociatedPaymentId`. The last three stay whole here only: the API doesn't read that table.
 - The value behind one of these labels, in any case: (XC)TRANSACTIONID, Transaction ID or Number (so PaySimple Transaction Number), Ref or Reference Number or ID, Auth Code, APPROVALCODE, Global Payments V2 transaction, Invoice
   or Order Number or ID, Terminal command; and behind their translations.
 - A line `NAME=value` in capitals, digits and underscores, but `ACCOUNT=`.
@@ -246,7 +244,7 @@ Not changed by the step, though people may type a card number there too: the not
 New notes of adjustments, payment plans and installment plans are masked when they are saved; so are commlogs, tasks, appointment notes and the family's financial note ([TYPED-NOTES](TYPED-NOTES.md)).
 
 **A deposit** through the API: its memo, batch and bank account are masked like a note, but the practice's own bank number and every clinic's (`PracticeBankNumber`, `clinic.BankNumber`) stay whole in the bank account, also when they
-look like a card's: the window fills the field with them, and the slip has them. A payment's check number and bank branch are fields of their own and stay as they are.
+look like a card's: the window fills the field with them, and the slip has them. So does the number that is stored, when the setup has another one by now. A payment's check number and bank branch are fields of their own and stay as they are.
 
 ## Card Transactions
 
@@ -262,6 +260,7 @@ window and menu item stay as they are until then. Its rules are without a window
 
 - With or after claims, procedures and appointments. The lists above; `DirectWriters.tsv`: these tables become `routed`.
 - **The API's masking of card numbers in notes must be in place first** (number 77): a second lock, for the program masks every note before it sends it.
+- **`openCareCreditPage` with a payment as a draft, and with `Answers`, must be built in the API** ([4.2](../specs/api-ledger.md)): the program sends both.
 - **To try against the real service** and each card company's test account; the tests' stand-ins are not theirs:
   1. For each: a sale, a refund, a void of the same day and of a later one, a declined card, the network pulled after the card was read.
   2. The API stopped between a card's approval and its result, the program closed, and started again.

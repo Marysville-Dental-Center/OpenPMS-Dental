@@ -1,5 +1,5 @@
 // MA-ROUTE-LEDGER (docs/specs/api-ledger.md, section 9, number 78): the card companies' numbers that a payment's rows of the web pages have, for a void with the ledger through the OpenPMS API. The
-// payment's card transaction and the payment itself are asked first, its note last. Read only.
+// payment's card transaction is asked first; after these rows the payment itself, and its note last. Read only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

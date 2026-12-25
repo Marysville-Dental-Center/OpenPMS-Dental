@@ -550,7 +550,8 @@ namespace OpenPmsApi.Tests {
 			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
 			CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _);
 			long payNum=cardRun.Recorded!.PayNum!.Value;
-			Assert.AreEqual(cardRun.CardTransactionNum,CardTransactionCalls.GetNumToVoid(payNum));
+			Assert.IsTrue(CardTransactionCalls.TryGetNumToVoid(payNum,null,out long numOriginal));
+			Assert.AreEqual(cardRun.CardTransactionNum,numOriginal);
 			_kit.TakeRequests();
 			CardRun cardRunVoid=CardTransactionCalls.Start(new CardStart(CardKinds.Void,B.CreditCardSource.PayConnect,3,50) { PatNum=5,OriginalTransactionNum=cardRun.CardTransactionNum,
 				OriginalPayNum=payNum },_kit.Yes);
@@ -561,10 +562,44 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("R-1001",cardRunVoid.OriginalTransactionID);
 			//a payment of before there were card transactions
 			_kit.StorePayment(new B.Payment { PayNum=71,PatNum=5,PayAmt=50,PayDate=new DateTime(2026,12,1) });
-			Assert.AreEqual(0,CardTransactionCalls.GetNumToVoid(71));
+			Assert.IsTrue(CardTransactionCalls.TryGetNumToVoid(71,"R-1001",out numOriginal));
+			Assert.AreEqual(0,numOriginal);
 			_kit.TakeRequests();
 			CardTransactionCalls.Start(new CardStart(CardKinds.Void,B.CreditCardSource.PayConnect,3,50) { PatNum=5,OriginalPayNum=71 },_kit.Yes);
 			Assert.AreEqual(71,(long)_kit.GetBodies()[0]["OriginalPayNum"]!);
+		}
+
+		///<summary>Old data: a payment with two approved charges. Neither is taken unless the charge's number is known; one that was voided, a try that was declined, and the same number twice don't count.</summary>
+		[TestMethod]
+		public void AVoid_OfAPaymentWithTwoCharges_TakesNone() {
+			void store(params (long Num,string Kind,string State,string TransactionID,long VoidedBy)[] arrayCards) {
+				_kit.StorePayment(new B.Payment { PayNum=71,PatNum=5,PayAmt=50,PayDate=new DateTime(2026,12,1) });
+				_kit.GetWhole("payments",71)["CardTransactionNums"]=new JsonArray(arrayCards.Select(x => (JsonNode?)JsonValue.Create(x.Num)).ToArray());
+				foreach((long num,string kind,string state,string transactionID,long voidedBy) in arrayCards) {
+					_kit.Api.Documents["/cardtransactions/"+num]=new JsonObject { ["CardTransactionNum"]=num,["Reference"]="OP"+num,["Kind"]=kind,["Source"]="PayConnect",["ClinicNum"]=0,["PatNum"]=5,
+						["Amount"]=50,["State"]=state,["AccountState"]="Written",["UserNum"]=7,["DateTimeStarted"]="2026-12-01T09:00:00-08:00",["PayNum"]=71,["TransactionID"]=transactionID,
+						["ComputerName"]="WORKSTATION-1",["VoidedByTransactionNum"]=voidedBy==0 ? null : (JsonNode?)JsonValue.Create(voidedBy) };
+				}
+			}
+			void assertVoids(bool isClear,long num,string number,string? numberKnown=null) {
+				Assert.AreEqual(isClear,CardTransactionCalls.TryGetNumToVoid(71,numberKnown,out long numOriginal));
+				Assert.AreEqual(num,numOriginal);
+				Assert.AreEqual(isClear,CardTransactionCalls.TryGetNumberToVoid(71,out string numberOriginal));
+				Assert.AreEqual(number,numberOriginal);
+			}
+			store((12,"Sale","Approved","77001",0),(13,"Sale","Approved","77002",0));
+			assertVoids(false,0,"");
+			assertVoids(false,0,"","77003");
+			Assert.IsTrue(CardTransactionCalls.TryGetNumToVoid(71,"77002",out long numKnown));
+			Assert.AreEqual(13,numKnown);
+			store((12,"Sale","Approved","77001",14),(13,"Sale","Approved","77002",0),(14,"Void","Approved","77003",0),(15,"Sale","Declined","77004",0));
+			assertVoids(true,13,"77002");
+			store((12,"Sale","Approved","77001",0),(13,"Sale","Approved","77001",0));
+			assertVoids(true,12,"77001");
+			store((12,"Sale","Approved","OP12",0),(13,"Sale","Approved","OP13",0));
+			assertVoids(false,0,"");
+			store((12,"Sale","Approved","OP12",0));
+			assertVoids(true,12,"");
 		}
 
 		///<summary>A void or refund that the card company answers with the number of the charge itself has none of its own: ours is sent, also from the kept file.</summary>

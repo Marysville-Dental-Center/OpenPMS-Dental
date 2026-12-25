@@ -113,7 +113,7 @@ namespace OpenPmsDental {
 				return true;
 			}
 			cardStart.OriginalPayNum=_payment.PayNum;
-			return LedgerL.TrySave(this,() => cardStart.OriginalTransactionNum=CardTransactionCalls.GetNumToVoid(_payment.PayNum));
+			return CardVoidL.TrySetOriginal(this,cardStart,_payment.PayNum,numberOriginal);
 		}
 
 		///<summary>The payment as an approval is to write it: this window's, or, when that one has an approved charge already, another one of today. A void and a refund are negative, unless amount is: the
@@ -233,8 +233,8 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>With the area on: the number of the charge that a void of this payment undoes, from the first source that has one: the payment's card transaction, the payment itself, its rows of the web
-		///pages, and its note last. False, and staff are told, when a source names more than one, or the API can't be asked.</summary>
+		///<summary>With the area on: the number of the charge that a void of this payment undoes, from the first source that has one: the payment's card transaction, its rows of the web pages, the payment
+		///itself, and its note last (the API's order). False, and staff are told, when a source names more than one, or the API can't be asked.</summary>
 		private bool TryGetNumberToVoid(out string number,out CardTransactionToVoid cardTransactionOfNote) {
 			cardTransactionOfNote=_cardAnswer=="" ? CardTransactionToVoid.ParseNote(textNote.Text) : CardTransactionToVoid.Parse(_cardAnswer);
 			string numberFound="";
@@ -242,21 +242,29 @@ namespace OpenPmsDental {
 			if(cardOutcome!=null) {//of this window
 				numberFound=cardOutcome.TransactionID;
 			}
-			else if(_payment.PayNum!=0 && !LedgerL.TrySave(this,() => numberFound=CardTransactionCalls.GetNumberToVoid(_payment.PayNum))) {
-				number="";
-				return false;
-			}
-			if(numberFound=="") {
-				numberFound=_payment.ExternalId??"";
+			else if(_payment.PayNum!=0) {
+				bool isClear=true;
+				if(!LedgerL.TrySave(this,() => isClear=CardTransactionCalls.TryGetNumberToVoid(_payment.PayNum,out numberFound))) {
+					number="";
+					return false;
+				}
+				if(!isClear) {
+					number="";
+					CardVoidL.ShowUnclear(this,_patient.PatNum,_payment.PayNum);
+					return false;
+				}
 			}
 			if(numberFound=="" && _payment.PayNum!=0) {
 				List<string> listNumbers=CardNumbersOfPayment.Get(_payment.PayNum);
 				if(listNumbers.Count>1) {
 					number="";
-					ShowVoidUnclear();
+					CardVoidL.ShowUnclear(this,_patient.PatNum,_payment.PayNum);
 					return false;
 				}
 				numberFound=listNumbers.FirstOrDefault()??"";
+			}
+			if(numberFound=="") {
+				numberFound=(_payment.ExternalId??"").Trim();
 			}
 			number=numberFound;
 			if(number=="" && cardTransactionOfNote.IsUnclear) {
@@ -463,7 +471,7 @@ namespace OpenPmsDental {
 			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,_payment.ClinicNum,(decimal)Math.Abs(_xWebResponse.Amount)) { PatNum=_payment.PatNum,
 				OriginalPayNum=_xWebResponse.PaymentNum };
 			cardStart.ListNumbersOriginal.Add(_xWebResponse.TransactionID);
-			return LedgerL.TrySave(this,() => cardStart.OriginalTransactionNum=CardTransactionCalls.GetNumToVoid(_xWebResponse.PaymentNum))
+			return CardVoidL.TrySetOriginal(this,cardStart,_xWebResponse.PaymentNum,_xWebResponse.TransactionID)
 				&& CardRunL.RunXWeb(this,cardStart,() => XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum),isPositive:isRefund)!=null;
 		}
 		#endregion X-Web

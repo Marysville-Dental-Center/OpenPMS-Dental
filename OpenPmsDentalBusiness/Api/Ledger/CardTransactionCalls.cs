@@ -351,29 +351,32 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return new[] { creditCard.XChargeToken,creditCard.PayConnectToken,creditCard.PaySimpleToken }.FirstOrDefault(x => !string.IsNullOrEmpty(x))??"";
 		}
 
-		///<summary>The card transaction that a void of this stored payment undoes, 0 when it has none: it is from before there were card transactions, or was not made by card.</summary>
-		public static long GetNumToVoid(long payNum) {
-			PaymentWhole paymentWhole=LedgerCalls.Read<PaymentWhole>(ApiOperations.GetPaymentWhole,LedgerCalls.Path("PayNum",payNum)).Value!;
-			foreach(long cardTransactionNum in paymentWhole.CardTransactionNums??new List<long>()) {
-				CardTransaction cardTransaction=LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",cardTransactionNum)).Value!;
-				if(cardTransaction.State==CardOutcome.Approved && cardTransaction.PayNum==payNum && cardTransaction.VoidedByTransactionNum==null
-					&& cardTransaction.Kind!=CardKinds.Void && cardTransaction.Kind!=CardKinds.Authorize && cardTransaction.Kind!=CardKinds.SaveCard && cardTransaction.Kind!=CardKinds.Adjust)
-				{
-					return cardTransactionNum;
-				}
-			}
-			return 0;
+		///<summary>The card transaction that a void of this stored payment undoes, 0 when it has none: it is from before there were card transactions, or was not made by card. number: the company's number
+		///of the charge that is to be voided, where the caller knows it. False when the payment has two different ones and the number names neither: nobody may guess (number 78).</summary>
+		public static bool TryGetNumToVoid(long payNum,string? number,out long cardTransactionNum) {
+			List<CardTransaction> listCardTransactions=GetListToVoid(payNum);
+			CardTransaction? cardTransaction=listCardTransactions.Count==1 ? listCardTransactions[0]
+				: listCardTransactions.FirstOrDefault(x => !string.IsNullOrWhiteSpace(number) && x.TransactionID==number!.Trim());
+			cardTransactionNum=cardTransaction?.CardTransactionNum??0;
+			return cardTransaction!=null || listCardTransactions.Count==0;
 		}
 
 		///<summary>The card company's number of the charge that a void of this stored payment undoes: its card transaction's; "" when it has none, or the company gave none (it is our Reference then).
-		///</summary>
-		public static string GetNumberToVoid(long payNum) {
-			long cardTransactionNum=GetNumToVoid(payNum);
-			if(cardTransactionNum==0) {
-				return "";
-			}
-			CardTransaction cardTransaction=LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",cardTransactionNum)).Value!;
-			return cardTransaction.TransactionID==cardTransaction.Reference ? "" : cardTransaction.TransactionID??"";
+		///False when the payment has two different ones.</summary>
+		public static bool TryGetNumberToVoid(long payNum,out string number) {
+			List<CardTransaction> listCardTransactions=GetListToVoid(payNum);
+			number=listCardTransactions.Count!=1 || listCardTransactions[0].TransactionID==listCardTransactions[0].Reference ? "" : listCardTransactions[0].TransactionID??"";
+			return listCardTransactions.Count<2;
+		}
+
+		///<summary>The approved charges and refunds of a stored payment that nothing has voided. The same number of the same company is the same charge.</summary>
+		private static List<CardTransaction> GetListToVoid(long payNum) {
+			PaymentWhole paymentWhole=LedgerCalls.Read<PaymentWhole>(ApiOperations.GetPaymentWhole,LedgerCalls.Path("PayNum",payNum)).Value!;
+			return (paymentWhole.CardTransactionNums??new List<long>())
+				.Select(x => LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",x)).Value!)
+				.Where(x => x.State==CardOutcome.Approved && x.PayNum==payNum && x.VoidedByTransactionNum==null
+					&& x.Kind!=CardKinds.Void && x.Kind!=CardKinds.Authorize && x.Kind!=CardKinds.SaveCard && x.Kind!=CardKinds.Adjust)
+				.GroupBy(x => (x.Source,string.IsNullOrEmpty(x.TransactionID) ? x.Reference : x.TransactionID)).Select(x => x.First()).ToList();
 		}
 
 		#region Settle
