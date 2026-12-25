@@ -32,7 +32,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			List<long> listAdjNums=listRows.SelectMany(x => x.Transaction?.KeptAdjNums??new List<long>()).Distinct().ToList();
 			foreach(Adjustment adjustment in listAdjNums.Count==0 ? new List<Adjustment>() : Adjustments.GetMany(listAdjNums)) {
-				cardListNames.DictAdjustments[adjustment.AdjNum]=adjustment.AdjDate.ToShortDateString()+", "+Defs.GetName(DefCat.AdjTypes,adjustment.AdjType)+", "+adjustment.AdjAmt.ToString("c");
+				cardListNames.DictAdjustments[adjustment.AdjNum]=adjustment.AdjDate.ToShortDateString()+", "+Defs.GetName(DefCat.AdjTypes,adjustment.AdjType)+", "+adjustment.AdjAmt.ToStringNetFx("c");
 			}
 			return cardListNames;
 		}
@@ -243,7 +243,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		public static string GetPayment((DateTime date,double amount) payment) {
-			return payment.date.ToShortDateString()+", "+payment.amount.ToString("n2");
+			return payment.date.ToShortDateString()+", "+payment.amount.ToStringNetFx("n2");
 		}
 		#endregion Cells
 

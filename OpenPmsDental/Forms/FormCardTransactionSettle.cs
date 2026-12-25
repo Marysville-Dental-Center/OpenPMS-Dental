@@ -102,7 +102,7 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Cells.Add(payment.PayDate.ToShortDateString());
 				row.Cells.Add(funcGetType(payment));
-				row.Cells.Add(payment.PayAmt.ToString("n2"));
+				row.Cells.Add(payment.PayAmt.ToStringNetFx("n2"));
 				row.Cells.Add(funcGetEnteredBy(payment));
 				row.Tag=payment;
 				gridPayments.ListGridRows.Add(row);
@@ -184,7 +184,7 @@ namespace OpenPmsDental {
 			if(payment==null) {
 				return LedgerL.Ask(apiQuestion);
 			}
-			string text=Lan.g(this,"A payment is on the account already:")+" "+payment.PayDate.ToShortDateString()+", "+payment.PayAmt.ToString("c")+"\r\n\r\n"
+			string text=Lan.g(this,"A payment is on the account already:")+" "+payment.PayDate.ToShortDateString()+", "+payment.PayAmt.ToStringNetFx("c")+"\r\n\r\n"
 				+Lan.g(this,"Is it this one? Click No to put another payment on the account.");
 			switch(MessageBox.Show(this,text,"",MessageBoxButtons.YesNoCancel)) {
 				case DialogResult.Yes:

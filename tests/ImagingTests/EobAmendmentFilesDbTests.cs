@@ -1112,7 +1112,7 @@ namespace ImagingTests {
 			StringAssert.Contains(write,"progressWin.StopNotAllowedMessage=");
 			//Without the Cancel button the progress window cannot be closed (its X shows the message instead) until the action is done.
 			string frmProgressAuto=Read("WpfControlsOD","UI","Progress","FrmProgressAuto.xaml.cs");
-			Assert.IsTrue(Regex.IsMatch(frmProgressAuto,@"if\(!ShowCancelButton\) \{//tried to close with X[^\n]*\n\s*MessageBox\.Show\(StopNotAllowedMessage\);[^\n]*\n\s*e\.Cancel=true;"),
+			Assert.IsTrue(Regex.IsMatch(frmProgressAuto,@"if\(!ShowCancelButton\) \{//tried to close with X[^\n]*\n\s*MessageBox\.Show\(StopNotAllowedMessage\);[^\n]*\n\s*//[^\n]*\n\s*e\.Cancel=!IsDialogOK && !_isForceClose;"),
 				"FrmProgressAuto refuses to close while the action runs when there is no Cancel button.");
 			//The reads stay cancellable.
 			StringAssert.Contains(MethodBody(source,"private bool RunWithCloudProgress(Action action,string startingMessage)"),"return !progressWin.IsCancelled;");
