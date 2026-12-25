@@ -91,7 +91,7 @@ namespace OpenPmsDental{
 				}
 			}
 			//security is handled on the Rx button click in the Chart module
-			textDate.Text=_rxPat.RxDate.ToString("d");
+			textDate.Text=_rxPat.RxDate.Year<1880 ? "" : _rxPat.RxDate.ToString("d");
 			checkControlled.Checked=_rxPat.IsControlled;
 			comboProcCode.Items.Clear();
 			if(PrefC.GetBool(PrefName.RxHasProc)) {
@@ -242,6 +242,10 @@ namespace OpenPmsDental{
 				|| (textDaysOfSupply.Text!="" && !textDaysOfSupply.IsValid())) 
 			{
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
+				return false;
+			}
+			if(textDate.Text=="" && (IsNew || _rxPatOld.RxDate.Year>=1880)) {//only one stored earlier has none, for example from an electronic prescription service
+				MessageBox.Show(Lan.g(this,"Please enter a date."));
 				return false;
 			}
 			long selectedProvNum=comboProv.GetSelectedProvNum();//zero if nothing selected

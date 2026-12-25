@@ -173,6 +173,138 @@ namespace BPROCTests {
 		}
 		#endregion Counted EHR events (bugs 83 and 84)
 
+		#region Deleted courses (bug 86)
+		///<summary>Bug 86: the forms and evaluations of a deleted course were in no list any more.</summary>
+		[TestMethod]
+		public void SchoolCourse_WithAFormOrAnEvaluation_IsNotDeleted_AndTheLostOnesShowAgain() {
+			long schoolCourseNum=SchoolCourses.Insert(new SchoolCourse { CourseID=Unique("C"),Descript="Course" });
+			long gradingScaleNum=GradingScales.Insert(new GradingScale { Description=Unique("Scale"),ScaleType=EnumScaleType.Percentage });
+			string title=Unique("Example");
+			long evaluationDefNum=EvaluationDefs.Insert(new EvaluationDef { SchoolCourseNum=schoolCourseNum,GradingScaleNum=gradingScaleNum,EvalTitle=title });
+			StringAssert.Contains(Assert.ThrowsExactly<Exception>(() => SchoolCourses.Delete(schoolCourseNum)).Message,"Course already in use by 'evaluation forms' table.");
+			EvaluationDefs.Delete(evaluationDefNum);
+			long provNum=NewProvider("ClinSchool");
+			long evaluationNum=Evaluations.Insert(new Evaluation { SchoolCourseNum=schoolCourseNum,GradingScaleNum=gradingScaleNum,EvalTitle=title,StudentNum=provNum,InstructNum=provNum,
+				DateEval=DateTime.Today,OverallGradeShowing="",Notes="" });
+			StringAssert.Contains(Assert.ThrowsExactly<Exception>(() => SchoolCourses.Delete(schoolCourseNum)).Message,"Course already in use by 'evaluations' table.");
+			//As a course could be deleted before.
+			evaluationDefNum=EvaluationDefs.Insert(new EvaluationDef { SchoolCourseNum=schoolCourseNum,GradingScaleNum=gradingScaleNum,EvalTitle=title });
+			DataCore.NonQ("DELETE FROM schoolcourse WHERE SchoolCourseNum="+POut.Long(schoolCourseNum));
+			string CourseOf(System.Data.DataTable table,string column,long num) {
+				return table.Select().Single(x => PIn.Long(x[column].ToString())==num)["CourseID"].ToString()!;
+			}
+			Assert.AreEqual("(deleted course)",CourseOf(EvaluationDefs.GetAllByCourse(0),"EvaluationDefNum",evaluationDefNum));
+			Assert.AreEqual("(deleted course)",CourseOf(Evaluations.GetFilteredList(DateTime.Today,DateTime.Today,"","",provNum,0,0),"EvaluationNum",evaluationNum));
+			Assert.AreEqual(1,Evaluations.GetFilteredList(new List<long>(),new List<long> { provNum }).Rows.Count);
+			//One that is new and not saved yet is in no list.
+			long evaluationDefNumNew=EvaluationDefs.Insert(new EvaluationDef());
+			Assert.IsFalse(EvaluationDefs.GetAllByCourse(0).Select().Any(x => PIn.Long(x["EvaluationDefNum"].ToString())==evaluationDefNumNew));
+			EvaluationDefs.Delete(evaluationDefNumNew);
+		}
+		#endregion Deleted courses (bug 86)
+
+		#region Dates that are asked for (bug 87)
+		private static string ReadForm(string file) {
+			string? folder=AppContext.BaseDirectory;
+			while(folder!=null && !System.IO.Directory.Exists(System.IO.Path.Combine(folder,"db","migrations"))) {
+				folder=System.IO.Path.GetDirectoryName(folder);
+			}
+			return System.IO.File.ReadAllText(System.IO.Path.Combine(folder!,"OpenPmsDental","Forms",file)).Replace("\r\n","\n");
+		}
+
+		///<summary>Bug 87: an empty box was stored as the year 1.</summary>
+		[TestMethod]
+		public void AnEmptyDate_IsAskedFor() {
+			Patient patient=Patients.GetPat(NewPatient());
+			long provNum=NewProvider("ClinDates");
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormEncounterEdit formEncounterEdit=new FormEncounterEdit(new Encounter { IsNew=true,PatNum=patient.PatNum,ProvNum=provNum,DateEncounter=DateTime.Today,CodeValue="D0120",
+					CodeSystem="CDT",Note="" });
+				Load(formEncounterEdit,"FormEncounters_Load");
+				WindowRig.Get<Control>(formEncounterEdit,"textDateEnc").Text="";
+				WindowRig.Call(formEncounterEdit,"butSave_Click");
+				using FormEhrMedicalOrderLabEdit formEhrMedicalOrderLabEdit=new FormEhrMedicalOrderLabEdit { IsNew=true,MedOrderCur=new MedicalOrder { PatNum=patient.PatNum,DateTimeOrder=DateTime.Now } };
+				using FormEhrMedicalOrderRadEdit formEhrMedicalOrderRadEdit=new FormEhrMedicalOrderRadEdit { IsNew=true,MedOrderCur=new MedicalOrder { PatNum=patient.PatNum,DateTimeOrder=DateTime.Now } };
+				foreach(Form form in new Form[] { formEhrMedicalOrderLabEdit,formEhrMedicalOrderRadEdit }) {
+					WindowRig.Get<Control>(form,"textDescription").Text="Synthetic";
+					WindowRig.Get<Control>(form,"textDateTime").Text="";
+					WindowRig.Call(form,"butSave_Click");
+				}
+				RxPat rxPat=new RxPat { PatNum=patient.PatNum,RxDate=DateTime.Today,Drug="Drug A",Sig="",Disp="10",Refills="0",Notes="",ProvNum=provNum };
+				using FormRxEdit formRxEdit=new FormRxEdit(patient,rxPat) { IsNew=true };
+				Load(formRxEdit,"FormRxEdit_Load");
+				WindowRig.Get<Control>(formRxEdit,"textDate").Text="";
+				WindowRig.Call(formRxEdit,"SaveRx");
+			});
+			Assert.AreEqual(4,listMessages.Count);
+			StringAssert.Contains(listMessages[0],"You must enter a valid date");
+			StringAssert.Contains(listMessages[1],"Please enter a Date Time");
+			StringAssert.Contains(listMessages[2],"Please enter a Date Time");
+			StringAssert.Contains(listMessages[3],"Please enter a date.");
+			foreach(string table in new[] { "encounter","medicalorder","rxpat" }) {
+				Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM "+table+" WHERE PatNum="+POut.Long(patient.PatNum)),table);
+			}
+			//Medical and the smoking window need the imported lists of codes, so their three clicks are read here.
+			foreach(string file in new[] { "FormMedical.cs","FormEhrPatientSmoking.cs" }) {
+				string source=ReadForm(file);
+				foreach((string box,int count) in new[] { ("PIn.DateT(textDateAssessed.Text);",2),("PIn.Date(textDateIntervention.Text);",1) }) {
+					Assert.AreEqual(count,System.Text.RegularExpressions.Regex.Matches(source,System.Text.RegularExpressions.Regex.Escape(box)+@"[^\n]*\n\t\t\tif\(\w+\.Year<1880\) \{").Count,file+" "+box);
+				}
+			}
+		}
+
+		///<summary>One that was stored without a date before can still be corrected in its other fields, and gets the date that is typed.</summary>
+		[TestMethod]
+		public void OneStoredWithoutADate_CanStillBeSaved_AndGetsADateThatIsTyped() {
+			Patient patient=Patients.GetPat(NewPatient());
+			long provNum=NewProvider("ClinDates");
+			long encounterNum=Encounters.Insert(new Encounter { PatNum=patient.PatNum,ProvNum=provNum,CodeValue="D0120",CodeSystem="CDT",Note="" });
+			long medicalOrderNum=MedicalOrders.Insert(new MedicalOrder { PatNum=patient.PatNum,ProvNum=provNum,Description="" });
+			long rxNum=RxPats.Insert(new RxPat { PatNum=patient.PatNum,Drug="Drug A",Sig="",Disp="10",Refills="0",Notes="",ProvNum=provNum });
+			long ehrMeasureEventNum=EhrMeasureEvents.Insert(new EhrMeasureEvent { PatNum=patient.PatNum,EventType=EhrMeasureEventType.TobaccoUseAssessed,MoreInfo="" });
+			(Form form,string load,string save,string boxDate,string boxText)[] Open() {
+				return new (Form,string,string,string,string)[] {
+					(new FormEncounterEdit(Encounters.GetOne(encounterNum)),"FormEncounters_Load","butSave_Click","textDateEnc","textNote"),
+					(new FormEhrMedicalOrderRadEdit { MedOrderCur=OpenPmsDentalBusiness.Crud.MedicalOrderCrud.SelectOne(medicalOrderNum) },"FormMedicalOrderRadEdit_Load","butSave_Click","textDateTime","textDescription"),
+					(new FormRxEdit(patient,RxPats.GetRx(rxNum)),"FormRxEdit_Load","SaveRx","textDate","textDisp"),
+					(new FormEhrMeasureEventEdit(OpenPmsDentalBusiness.Crud.EhrMeasureEventCrud.SelectOne(ehrMeasureEventNum)),"FormEhrMeasureEventEdit_Load","butSave_Click","textDateTime","textMoreInfo") };
+			}
+			string Stored(string columns) {
+				return string.Join(" ",new[] { ("Note","DateEncounter","encounter"),("Description","DateTimeOrder","medicalorder"),("Disp","RxDate","rxpat"),("MoreInfo","DateTEvent","ehrmeasureevent") }
+					.Select(x => Scalar("SELECT "+(columns=="date" ? "DATE_FORMAT("+x.Item2+",'%Y-%m-%d')" : x.Item1)+" FROM "+x.Item3+" WHERE PatNum="+POut.Long(patient.PatNum))));
+			}
+			void SaveAll(string text,string date) {
+				Assert.AreEqual("",string.Join(" | ",WindowRig.Run(() => {
+					foreach((Form form,string load,string save,string boxDate,string boxText) in Open()) {
+						using(form) {
+							Load(form,load);
+							Assert.AreEqual("",WindowRig.Get<Control>(form,boxDate).Text);
+							WindowRig.Get<Control>(form,boxText).Text=text;
+							WindowRig.Get<Control>(form,boxDate).Text=date;
+							WindowRig.Call(form,save);
+						}
+					}
+				})),"nothing is asked");
+			}
+			Userod? userodBefore=Security.CurUser;
+			long userGroupNum=UserGroupT.CreateUserGroup(Unique("Prescriptions"));
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.RxEdit,NewerDate=DateTime.MinValue });//a prescription's fields are locked without it
+			GroupPermissions.RefreshCache();
+			Security.CurUser=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum });
+			try {
+				SaveAll("11","");
+				Assert.AreEqual("11 11 11 11",Stored("text"));
+				Assert.AreEqual("0001-01-01 0001-01-01 0001-01-01 0001-01-01",Stored("date"));
+				SaveAll("12","3/4/2026");
+				Assert.AreEqual("12 12 12 12",Stored("text"));
+				Assert.AreEqual("2026-03-04 2026-03-04 2026-03-04 2026-03-04",Stored("date"));
+			}
+			finally {
+				Security.CurUser=userodBefore;
+			}
+		}
+		#endregion Dates that are asked for (bug 87)
+
 		#region Allergies (bug 1)
 		[TestMethod]
 		public void Allergy_WithAHiddenDefinition_KeepsItWhenSaved() {

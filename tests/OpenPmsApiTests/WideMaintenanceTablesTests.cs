@@ -1,0 +1,68 @@
+﻿// Database Maintenance's checks over every table (docs/port-notes/MA-ROUTE-TASKS.md, "Checks and tools over every table"; docs/specs/api-chart-clinical.md, section 9, number 88):
+// the tables an area leaves to the API are the tables the program writes there (tests/ProjectFileTests/DirectWriters.tsv), so that a table routed later is not forgotten.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class WideMaintenanceTablesTests {
+		///<summary>The tables of a track that no area leaves to the API, and why. One that is routed after all fails the test too.</summary>
+		private static readonly Dictionary<string,string> _dictLeft=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["cdcrec cvx hcpcs icd10 loinc rxnorm snomed sop ucum codesystem"]="lists of codes that only the program's importer writes; they have no date and no note",
+			["icd9"]="written by its own check alone (Icd9InvalidCodes)",
+			["oidexternal"]="the identifiers of patients, appointments, procedures and medical labs are still written by HL7",
+			["clinicerx ehrmeasure hiequeue orthochartlog"]="no save of the chart's area writes them",
+			["glidewellacct glidewellmsg"]="of the laboratory interface, which writes them itself",
+			["documentmisc eformimportrule"]="stay direct: neither is of the images' area's saves (MA-ROUTE-FORMS)",
+			["carecreditwebresponse payconnectresponseweb xwebresponse"]="of the card companies' web forms, whose answers the program writes itself",
+			["dashboardar"]="the aging of a day, no save of the accounting area",
+		};
+
+		[TestMethod]
+		public void EveryTableAnAreaWrites_IsLeftToTheApi() {
+			//The tracks whose operation has these checks. Setup lists, treatment plans and security have none; insurance setup and claims have lists of their own.
+			Dictionary<string,ApiArea[]> dictTracks=new Dictionary<string,ApiArea[]> { ["M-B"]=new[] { ApiArea.Procedures },["M-C"]=new[] { ApiArea.Patients },["M-D"]=new[] { ApiArea.Appointments },
+				["M-G"]=new[] { ApiArea.Clinical,ApiArea.Images },["M-H"]=new[] { ApiArea.Images },["M-I"]=new[] { ApiArea.TasksCommlog },["M-J"]=new[] { ApiArea.Ledger },
+				["M-L"]=new[] { ApiArea.Accounting,ApiArea.Supplies,ApiArea.TimeClock } };
+			Func<ApiArea,bool>? funcWas=ApiRouting.FuncIsRoutedOverride;
+			ApiRouting.FuncIsRoutedOverride=x => true;
+			List<WideArea> listWideAreas;
+			try {
+				listWideAreas=WideMaintenance.GetAreas(DbmMode.Fix);
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=funcWas;
+			}
+			HashSet<string> hashSetLeft=_dictLeft.Keys.SelectMany(x => x.Split(' ')).ToHashSet(StringComparer.Ordinal);
+			List<string> listMissing=new List<string>();
+			List<string> listNoGap=new List<string>();
+			HashSet<string> hashSetWritten=new HashSet<string>(StringComparer.Ordinal);
+			foreach(string[] arrayFields in File.ReadAllLines(Path.Combine(ApiAreaTests.FindRepoRoot(),"tests","ProjectFileTests","DirectWriters.tsv"))
+				.Where(x => x!="" && x[0]!='#').Select(x => x.Split('\t')))
+			{
+				hashSetWritten.Add(arrayFields[1]);
+				if(!dictTracks.TryGetValue(arrayFields[0],out ApiArea[]? arrayAreas)) {
+					continue;
+				}
+				bool isThere=listWideAreas.Any(x => arrayAreas.Contains(x.Area) && x.HasTable(arrayFields[1]));
+				if(!isThere && !hashSetLeft.Contains(arrayFields[1])) {
+					listMissing.Add(arrayFields[0]+" "+arrayFields[1]);
+				}
+				if(isThere && hashSetLeft.Contains(arrayFields[1])) {
+					listNoGap.Add(arrayFields[1]);
+				}
+			}
+			Assert.AreEqual("",string.Join(", ",listMissing),"Routed, but the program's own check would still write them (Api/WideMaintenance.cs).");
+			Assert.AreEqual("",string.Join(", ",listNoGap),"Named as a gap, and there.");
+			Assert.AreEqual("",string.Join(", ",hashSetLeft.Where(x => !hashSetWritten.Contains(x))),"No longer in DirectWriters.tsv.");
+			Assert.AreEqual("",string.Join(", ",listWideAreas.SelectMany(x => x.Tables).GroupBy(x => x).Where(x => x.Count()>1).Select(x => x.Key)),"One writer for each table.");
+		}
+	}
+}

@@ -504,6 +504,10 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
 - **Look at who may set up decision support** (EHR, Decision Support, Setup): the headings `Show i` and `Edit CDS` were exchanged, so a user who was to see the info button may have the right to change the triggers. The
   headings are right now; the marks are as they were stored.
+- **Dental school: evaluations of a deleted course are back.** A course could be deleted while evaluation forms and evaluations had it, and they were in no list any more. They show with "(deleted course)", and such a course can
+  no longer be deleted.
+- A new prescription, encounter, laboratory or radiology order and assessment of tobacco use can no longer be saved with an empty date, which was stored as the year 1. One stored that way before shows an empty date and can still
+  be corrected.
 - Setup, Chart, EHR: Internal OID Registry needs the Setup permission, as the other buttons that change something there.
 - EHR: the explanation of a measure (drug interaction checks, security risk analysis and three more) that was saved unchanged is no longer in the Audit Trail as a changed date.
 - EHR: deleting a counted event (a summary, reminder, electronic copy, education or reconciliation) from a list leaves a line in the Audit Trail, as from its own window.

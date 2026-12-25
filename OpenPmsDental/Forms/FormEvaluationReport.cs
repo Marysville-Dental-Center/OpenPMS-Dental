@@ -78,7 +78,7 @@ namespace OpenPmsDental {
 		private void FillStudents() {
 			List<long> listSchoolCourseNums=new List<long>();
 			List<long> listProvNumsInstructors=new List<long>();
-			for(int i=0;i<gridCourses.SelectedIndices.Length;i++) {
+			for(int i=0;i<gridCourses.SelectedIndices.Length && !checkAllCourses.Checked;i++) {//none: all, also those that were deleted
 				int index=gridCourses.SelectedIndices[i];
 				listSchoolCourseNums.Add(PIn.Long(gridCourses.ListGridRows[index].Tag.ToString()));
 			}
@@ -222,13 +222,13 @@ namespace OpenPmsDental {
 			ReportSimpleGrid reportSimpleGrid=new ReportSimpleGrid();
 			//Evaluations------------------------------------------------------------------------------
 			reportSimpleGrid.Query="SELECT "+DbHelper.Concat("students.LName","', '","students.FName")+" StudentName,evaluation.DateEval,"
-				+"courses.CourseID,"+DbHelper.Concat("instructors.LName","', '","instructors.FName")+" InstructorName,"
+				+SchoolCourses.GetSqlCourseID("courses")+","+DbHelper.Concat("instructors.LName","', '","instructors.FName")+" InstructorName,"
 			  +"evaluation.EvalTitle,gradeScales.ScaleType,evaluation.OverallGradeShowing,evaluation.OverallGradeNumber";
 			reportSimpleGrid.Query+=" FROM evaluation"
 			  +" INNER JOIN provider students ON evaluation.StudentNum=students.ProvNum"
 				+" INNER JOIN provider instructors ON evaluation.InstructNum=instructors.ProvNum"
 				+" INNER JOIN gradingscale gradeScales ON evaluation.GradingScaleNum=gradeScales.GradingScaleNum"
-				+" INNER JOIN schoolcourse courses ON evaluation.SchoolCourseNum=courses.SchoolCourseNum"
+				+" LEFT JOIN schoolcourse courses ON evaluation.SchoolCourseNum=courses.SchoolCourseNum"
 				+" WHERE evaluation.DateEval BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)
 				+whereCourses
 				+whereInstructors

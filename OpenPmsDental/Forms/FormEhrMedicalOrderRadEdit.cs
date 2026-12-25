@@ -16,7 +16,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMedicalOrderRadEdit_Load(object sender,EventArgs e) {
-			textDateTime.Text=MedOrderCur.DateTimeOrder.ToString();
+			textDateTime.Text=MedOrderCur.DateTimeOrder.Year<1880 ? "" : MedOrderCur.DateTimeOrder.ToString();
 			checkIsDiscontinued.Checked=MedOrderCur.IsDiscontinued;
 			_listProviders=Providers.GetDeepCopy(true);
 			for(int i=0;i<_listProviders.Count;i++) {
@@ -52,13 +52,14 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,"Please enter a description.");
 				return;
 			} 
-			MedicalOrder medicalOrderOld=MedOrderCur.Copy();
-			try {
-				MedOrderCur.DateTimeOrder=PIn.DateT(textDateTime.Text);
-			}
-			catch {
+			DateTime dateTimeOrder=PIn.DateT(textDateTime.Text);
+			bool isStoredWithoutDate=!IsNew && MedOrderCur.DateTimeOrder.Year<1880;
+			if(dateTimeOrder.Year<1880 && (textDateTime.Text!="" || !isStoredWithoutDate)) {//empty, or no date
 				MessageBox.Show(this,"Please enter a Date Time with format DD/MM/YYYY HH:mm AM/PM");
+				return;
 			}
+			MedicalOrder medicalOrderOld=MedOrderCur.Copy();
+			MedOrderCur.DateTimeOrder=dateTimeOrder;
 			MedOrderCur.Description=textDescription.Text;
 			MedOrderCur.IsDiscontinued=checkIsDiscontinued.Checked;
 			if(comboProv.SelectedIndex==-1) {

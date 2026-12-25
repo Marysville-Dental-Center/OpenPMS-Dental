@@ -102,9 +102,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),schoolCourseNum);
 			}
-			string command="SELECT evaluationdef.EvaluationDefNum, evaluationdef.EvalTitle, schoolcourse.CourseID FROM evaluationdef "
-				+"INNER JOIN schoolcourse ON schoolcourse.SchoolCourseNum=evaluationdef.SchoolCourseNum "
-				+"WHERE TRUE";
+			string command="SELECT evaluationdef.EvaluationDefNum, evaluationdef.EvalTitle, "+SchoolCourses.GetSqlCourseID()+" FROM evaluationdef "
+				+"LEFT JOIN schoolcourse ON schoolcourse.SchoolCourseNum=evaluationdef.SchoolCourseNum "
+				+"WHERE evaluationdef.SchoolCourseNum!=0";//0: a new one that is not saved yet
 			if(schoolCourseNum!=0) {
 				command+=" AND schoolcourse.SchoolCourseNum = '"+POut.Long(schoolCourseNum)+"'";
 			}

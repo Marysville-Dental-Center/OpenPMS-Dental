@@ -28,7 +28,7 @@ namespace OpenPmsDental {
 		public void FormEncounters_Load(object sender,EventArgs e) {
 			_patient=Patients.GetPat(_encounter.PatNum);
 			this.Text+=" - "+_patient.GetNameLF();
-			textDateEnc.Text=_encounter.DateEncounter.ToShortDateString();
+			textDateEnc.Text=_encounter.DateEncounter.Year<1880 ? "" : _encounter.DateEncounter.ToShortDateString();
 			_provNum=_encounter.ProvNum;
 			comboProv.Items.Clear();
 			_listProviders=Providers.GetDeepCopy(true);
@@ -160,8 +160,8 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			//TODO: valid date box, validation here.
-			if(!textDateEnc.IsValid()) {
+			bool isStoredWithoutDate=!_encounter.IsNew && _encounterOld.DateEncounter.Year<1880;
+			if(!textDateEnc.IsValid() || (textDateEnc.Text=="" && !isStoredWithoutDate)) {
 				MsgBox.Show(this,"You must enter a valid date");
 				return;
 			}

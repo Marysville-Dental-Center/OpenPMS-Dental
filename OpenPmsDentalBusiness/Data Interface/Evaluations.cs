@@ -32,10 +32,10 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,lastName,firstName,uniqueID,courseNum,instructorNum);
 			}
 			string command="SELECT evaluation.EvaluationNum,evaluation.EvalTitle,evaluation.DateEval,evaluation.StudentNum,evaluation.InstructNum,"
-			+"stu.LName,stu.FName,schoolcourse.CourseID,gradingscale.Description,evaluation.OverallGradeShowing FROM evaluation "
+			+"stu.LName,stu.FName,"+SchoolCourses.GetSqlCourseID()+",gradingscale.Description,evaluation.OverallGradeShowing FROM evaluation "
 				+"INNER JOIN provider ins ON ins.ProvNum=evaluation.InstructNum "
 				+"INNER JOIN provider stu ON stu.ProvNum=evaluation.StudentNum "
-				+"INNER JOIN schoolcourse ON schoolcourse.SchoolCourseNum=evaluation.SchoolCourseNum "
+				+"LEFT JOIN schoolcourse ON schoolcourse.SchoolCourseNum=evaluation.SchoolCourseNum "
 				+"INNER JOIN gradingscale ON gradingscale.GradingScaleNum=evaluation.GradingScaleNum "
 				+"WHERE TRUE";
 			if(!String.IsNullOrWhiteSpace(lastName)) {
@@ -66,7 +66,7 @@ namespace OpenPmsDentalBusiness{
 			string command="SELECT DISTINCT evaluation.StudentNum,stu.LName,stu.FName FROM evaluation "
 				+"INNER JOIN provider ins ON ins.ProvNum=evaluation.InstructNum "
 				+"INNER JOIN provider stu ON stu.ProvNum=evaluation.StudentNum "
-				+"INNER JOIN schoolcourse ON schoolcourse.SchoolCourseNum=evaluation.SchoolCourseNum "
+				+"LEFT JOIN schoolcourse ON schoolcourse.SchoolCourseNum=evaluation.SchoolCourseNum "
 				+"WHERE TRUE";
 			if(courseNums!=null && courseNums.Count!=0) {
 				command+=" AND schoolcourse.SchoolCourseNum IN (";

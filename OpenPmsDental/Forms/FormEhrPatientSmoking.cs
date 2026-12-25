@@ -301,6 +301,10 @@ namespace OpenPmsDental {
 			}
 			//Insert measure event if one does not already exist for this date
 			DateTime dateTEntered=PIn.DateT(textDateAssessed.Text);//will be set to DateTime.Now when form loads
+			if(dateTEntered.Year<1880) {
+				MsgBox.Show(this,"Please enter a valid date time.");//the status is kept; Assessed records it once there is a date
+				return;
+			}
 			EhrMeasureEvent eventCur;
 			foreach(GridRow row in gridAssessments.ListGridRows) {
 				eventCur=(EhrMeasureEvent)row.Tag;
@@ -445,6 +449,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			DateTime dateTEntered=PIn.DateT(textDateAssessed.Text);
+			if(dateTEntered.Year<1880) {
+				MsgBox.Show(this,"Please enter a valid date time.");
+				return;
+			}
 			EhrMeasureEvent meas=new EhrMeasureEvent();
 			meas.DateTEvent=dateTEntered;
 			meas.EventType=EhrMeasureEventType.TobaccoUseAssessed;
@@ -466,6 +474,10 @@ namespace OpenPmsDental {
 			}
 			EhrCode iCodeCur=_listInterventionCodes[comboInterventionCode.SelectedIndex];
 			DateTime dateCur=PIn.Date(textDateIntervention.Text);
+			if(dateCur.Year<1880) {
+				MsgBox.Show(this,"Please enter a date.");
+				return;
+			}
 			if(iCodeCur.CodeSystem=="RXNORM" && !checkPatientDeclined.Checked) {//if patient declines the medication, enter as a declined intervention
 				//codeVal will be RxCui of medication, see if it already exists in Medication table
 				Medication medCur=Medications.GetMedicationFromDbByRxCui(PIn.Long(iCodeCur.CodeValue));

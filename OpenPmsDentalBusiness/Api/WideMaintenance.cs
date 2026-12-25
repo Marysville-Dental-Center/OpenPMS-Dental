@@ -42,8 +42,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 	public static class WideMaintenance {
 		private static readonly TimeSpan _timeout=TimeSpan.FromMinutes(10);
-		///<summary>Claims and insurance setup have their own (ClaimsMaintenanceRouted, InsuranceMaintenance). Of the chart only the tables that are routed: the program still writes
-		///the others (docs/port-notes/MA-ROUTE-CHART.md, "Not routed").</summary>
+		///<summary>Claims and insurance setup have their own (ClaimsMaintenanceRouted, InsuranceMaintenance). Every table an area writes through the API belongs here, or into the test
+		///that compares this list with the program's writers (WideMaintenanceTablesTests), with the reason why not.</summary>
 		private static readonly WideArea[] _arrayAreas={
 			new WideArea(ApiArea.Patients,ApiOperations.RunPatientsMaintenanceCheck,"address custrefentry custreference ehrpatient employer formpat guardian patfield patient patientlink "
 				+"patientnote patientrace patrestriction payortype phonenumber popup question reactivation refattach referral referralcliniclink"),
@@ -52,13 +52,23 @@ namespace OpenPmsDentalBusiness.Api {
 			new WideArea(ApiArea.Appointments,ApiOperations.RunAppointmentsMaintenanceCheck,"appointment appointmentrule appointmenttype apptfield apptview apptviewitem histappointment labcase "
 				+"labcaseproduct laboratory labturnaround operatory plannedappt schedule scheduleop userodapptview"),
 			new WideArea(ApiArea.Clinical,ApiOperations.RunClinicalMaintenanceCheck,"allergy allergydef disease diseasedef medication medicationpat familyhealth vitalsign rxpat erxlog perioexam "
-				+"periomeasure toothinitial orthochart orthochartrow orthocharttab orthocharttablink orthohardware orthohardwarespec orthorx"),
+				+"periomeasure toothinitial orthochart orthochartrow orthocharttab orthocharttablink orthohardware orthohardwarespec orthorx "
+				+"cpt ehrcode ehrlab ehrlabclinicalinfo ehrlabimage ehrlabnote ehrlabresult ehrlabresultscopyto ehrlabspecimen ehrlabspecimencondition ehrlabspecimenrejectreason "
+				+"labpanel labresult medicalorder medlab medlabfacattach medlabfacility medlabresult medlabspecimen "
+				+"cdspermission drugmanufacturer drugunit eduresource ehramendment ehraptobs ehrcareplan ehrmeasureevent ehrnotperformed ehrprovkey ehrsummaryccd ehrtrigger encounter "
+				+"hieclinic intervention oidinternal reminderrule vaccinedef vaccineobs vaccinepat "
+				+"evaluation evaluationcriterion evaluationcriteriondef evaluationdef gradingscale gradingscaleitem reqneeded reqstudent schoolclass schoolcourse"),
+			new WideArea(ApiArea.Images,ApiOperations.RunImagesMaintenanceCheck,"document documentpair eform eformdef eformfield eformfielddef eobattach imagedraw mount mountitem mountitemguide "
+				+"pearlrequest screen screengroup screenpat sheet sheetdef sheetfield sheetfielddef",hasNotesCheck:false),
+			new WideArea(ApiArea.Ledger,ApiOperations.RunLedgerMaintenanceCheck,"adjustment creditcard deposit installmentplan payment payplan payplancharge payplanlink payplantemplate paysplit "
+				+"payterminal recurringcharge repeatcharge tsitranslog xchargetransaction"),
 			new WideArea(ApiArea.TasksCommlog,ApiOperations.RunTasksMaintenanceCheck,"alertcategory alertcategorylink alertitem alertread alertsub commlog commloghist sigmessage signalod "
 				+"smsfrommobile smstomobile task taskancestor taskattachment taskhist tasklist tasknote tasksubscription taskunread"),
 			new WideArea(ApiArea.TimeClock,ApiOperations.RunTimeCardMaintenanceCheck,"clockevent employee payperiod timeadjust timecardrule",hasNotesCheck:false),
 			new WideArea(ApiArea.Accounting,ApiOperations.RunAccountingMaintenanceCheck,"account accountingautopay journalentry reconcile transaction transactioninvoice",
 				hasNotesCheck:false),
-			new WideArea(ApiArea.Supplies,ApiOperations.RunSuppliesMaintenanceCheck,"supplycount supplycountline supplyledger supplylot supplyneeded supplyorder supplyorderitem supplyprocpending",
+			new WideArea(ApiArea.Supplies,ApiOperations.RunSuppliesMaintenanceCheck,"supplier supply supplycount supplycountline supplyledger supplylot supplyneeded supplyorder supplyorderitem "
+				+"supplyproccode supplyprocpending supplysetting",
 				hasNotesCheck:false),
 		};
 

@@ -131,6 +131,15 @@ namespace OpenPmsDentalBusiness{
 			if(PIn.String(table.Rows[0][0].ToString())!="0") {
 				throw new Exception(Lans.g("SchoolCourses","Course already in use by 'student requirements' table."));
 			}
+			//check for attached evaluation forms and evaluations: they would have a course that no longer exists---------
+			command="SELECT COUNT(*) FROM evaluationdef WHERE SchoolCourseNum = "+POut.Long(courseNum);
+			if(Db.GetCount(command)!="0") {
+				throw new Exception(Lans.g("SchoolCourses","Course already in use by 'evaluation forms' table."));
+			}
+			command="SELECT COUNT(*) FROM evaluation WHERE SchoolCourseNum = "+POut.Long(courseNum);
+			if(Db.GetCount(command)!="0") {
+				throw new Exception(Lans.g("SchoolCourses","Course already in use by 'evaluations' table."));
+			}
 			//delete---------------------------------------------------------------------------------------------
 			command= "DELETE from schoolcourse WHERE SchoolCourseNum = '"
 				+POut.Long(courseNum)+"'";
@@ -150,6 +159,12 @@ namespace OpenPmsDentalBusiness{
 		public static string GetDescript(SchoolCourse schoolCourse){
 			Meth.NoCheckMiddleTierRole();
 			return schoolCourse.CourseID+" "+schoolCourse.Descript;
+		}
+
+		///<summary>For a list of evaluations or their forms, joined with LEFT JOIN: the course's ID, or that it was deleted, which was possible while something still had it.</summary>
+		public static string GetSqlCourseID(string aliasCourse="schoolcourse") {
+			Meth.NoCheckMiddleTierRole();
+			return "IFNULL("+aliasCourse+".CourseID,'"+POut.String(Lans.g("SchoolCourses","(deleted course)"))+"') CourseID";
 		}
 
 		public static string GetCourseID(long schoolCourseNum) {

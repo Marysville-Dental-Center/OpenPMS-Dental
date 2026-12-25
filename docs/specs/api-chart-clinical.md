@@ -860,6 +860,15 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     box does not show. Rule: the date is compared to the second. **Fixed.**
 85. **W** `F/FormEhrSetup.cs`: without the Setup permission every button of Setup, Chart, EHR that changes something is hidden, but Internal OID Registry, which changes the practice's identifiers, stayed. Rule: it is
     hidden too; the lists of codes, which are only looked at, and Emergency Now stay for everybody. **Fixed**; `saveOidInternals` needs Setup.
+86. **W** `DI/SchoolCourses.cs`, `Delete`: a course is deleted while evaluation forms or evaluations have it, and the lists and the report join the course, so they are in no list any more. Rule: refused, `Course already in use
+    by 'evaluation forms' table.`, `Course already in use by 'evaluations' table.`; those that were lost show again with `(deleted course)`. **Fixed.** Rule for the API: `deleteSchoolCourse` refuses with the same words.
+87. **W** a date that a window asks for is stored as the year 1 when its box is empty (`IsValid()` is true for an empty box, `PIn.DateT` answers the year 1): an encounter (`F/FormEncounterEdit.cs`), an assessment and an
+    intervention of tobacco use (`F/FormMedical.cs`, `F/FormEhrPatientSmoking.cs`), a laboratory and a radiology order of 2011 (`F/FormEhrMedicalOrderLabEdit.cs`, `-RadEdit.cs`: a message, and stored all the same), a prescription
+    (`F/FormRxEdit.cs`). Rule: the date is asked for. One stored without a date earlier shows an empty box, which may stay empty when something else is corrected (a counted event too, `F/FormEhrMeasureEventEdit.cs`); a
+    prescription that comes from an electronic service is stored without one, as before. **Fixed.** Empty on purpose: a vaccine's times and expiry, an observation's date, a medication's start and stop, an allergy's reaction,
+    an amendment's dates, a requirement's completion.
+88. **S** `Api/WideMaintenance.cs`: of the chart only the tables routed first are left to the API by `DatesNoZeros`, and none of the images' and the ledger's, so its Fix would write the rest directly, beside the API. Rule: every
+    table an area writes through the API. **Fixed**; `WideMaintenanceTablesTests` compares the list with the program's writers.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

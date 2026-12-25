@@ -17,7 +17,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEhrMeasureEventEdit_Load(object sender,EventArgs e) {
-			textDateTime.Text=_measureEventCur.DateTEvent.ToString();
+			textDateTime.Text=_measureEventCur.DateTEvent.Year<1880 ? "" : _measureEventCur.DateTEvent.ToString();
 			Patient patCur=Patients.GetPat(_measureEventCur.PatNum);
 			if(patCur!=null) {
 				textPatient.Text=patCur.GetNameFL();
@@ -106,7 +106,8 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender,EventArgs e) {
 			//Updates, and inserts of an explanation that is given for no patient (FormEHR).
 			DateTime dateTEvent=PIn.DateT(textDateTime.Text);
-			if(dateTEvent==DateTime.MinValue) {
+			bool isStoredWithoutDate=!_measureEventCur.IsNew && _measureEventCur.DateTEvent.Year<1880;
+			if(dateTEvent.Year<1880 && (textDateTime.Text!="" || !isStoredWithoutDate)) {
 				MsgBox.Show(this,"Please enter a valid date time.");//because this must always be valid
 				return;
 			}

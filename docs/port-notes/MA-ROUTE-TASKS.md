@@ -56,14 +56,15 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, MM/ `
 
 Some checks and tools of Database Maintenance write nearly every table. With an area routed, `Api/WideMaintenance.cs` gives the API that area's part and the program does the rest, for every routed area, not for this one alone:
 
-- **`DatesNoZeros`, `TablesWithClinicNumNegative`, Fix**: `runPatientsMaintenanceCheck`, `runProceduresMaintenanceCheck`, `runAppointmentsMaintenanceCheck`, `runClinicalMaintenanceCheck` (the first check only) and
-  `runTasksMaintenanceCheck`, each only when the program found rows in its tables; claims and insurance setup as before. The program's one line counts them all. A zero date the API leaves is not counted and is named:
+- **`DatesNoZeros`, `TablesWithClinicNumNegative`, Fix**: `runPatientsMaintenanceCheck`, `runProceduresMaintenanceCheck`, `runAppointmentsMaintenanceCheck`, `runClinicalMaintenanceCheck` and `runImagesMaintenanceCheck` (the first check only),
+  `runLedgerMaintenanceCheck` and `runTasksMaintenanceCheck`, each only when the program found rows in its tables; claims and insurance setup as before. The program's one line counts them all. A zero date the API leaves is not counted and is named:
   `commlog.CommDateTime: 1 not fixed, left by the OpenPMS API.`
 - **Spec Char**: `SpecialCharactersInNotes`, Fix, of the same operations; `definition.ItemName` with the setup lists through `cleanInvalidCharacters`, which also takes out the other characters that do not print.
 - **Notes White Space, Invalid Characters (GDI+)**: `cleanNotesWhiteSpace` and `cleanInvalidCharacters` with the columns of the routed areas in one call, the rest by the program. A refusal of the first is a line of its log,
   one of the second leaves everything as it was. The API enters its columns of the second in the security log, the program its own.
 
-Checking and scanning only read, and stay the program's. Tests: A, and `WideMaintenanceDbTests` in `BDBMTests`.
+Checking and scanning only read, and stay the program's. Tests: A, `WideMaintenanceDbTests` in `BDBMTests`, and `WideMaintenanceTablesTests`, which compares the tables of each area with those the program writes there. The areas without
+such an operation keep the program's fix: setup lists, treatment plans, and those that every build has routed already (e-mail, recalls, statements, maintenance).
 
 ## Not routed
 
