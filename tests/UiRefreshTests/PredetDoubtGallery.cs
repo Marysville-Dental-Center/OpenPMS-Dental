@@ -61,6 +61,18 @@ namespace UiRefreshTests {
 			}
 		}
 
+		///<summary>The window as on a screen of that scale: WindowBuilder's LayOutAt for a window that is already filled.</summary>
+		private static void LayOutAt(FormODBase formODBase,float scale) {
+			LayoutManagerForms layoutManager=formODBase.GetLayoutManager();
+			layoutManager.SetScaleMS(scale);
+			Size sizeClient=new Size(layoutManager.Scale(layoutManager.SizeClientOriginal.Width),layoutManager.Scale(layoutManager.SizeClientOriginal.Height));
+			formODBase.Size=sizeClient+new Size(layoutManager.Scale(16),layoutManager.Scale(8)+layoutManager.GetHeightTitleBar());
+			layoutManager.LayoutFormBoundsAndFonts(formODBase);
+			formODBase.PanelClient.Size=sizeClient;//whole, also where the window is larger than this computer's screen
+			layoutManager.LayoutControlBoundsAndFonts(formODBase.PanelClient);
+			GridStyleGallery.ScaleFontsAsWindowsDoes(formODBase.PanelClient,scale);
+		}
+
 		///<summary>The cell and its hover text below it (Windows shows the tip only over a window on the screen).</summary>
 		private static void DrawHover(string path,string cell,string toolTip,float scale) {
 			using Font font=new Font(UiTheme.FontBody.FontFamily,UiTheme.FontBody.Size*scale,UiTheme.FontBody.Style);
@@ -119,7 +131,9 @@ namespace UiRefreshTests {
 					DataCore.NonQ("UPDATE etrans SET DateTimeTrans='2026-12-22 15:05:00' WHERE Note LIKE '"+UnconfirmedSends.NoteStart+"%'");
 					DesignSheetWindows.IsPrintingWithoutChildren=true;
 					try {
+						DesignSheetWindows.IsGridPaintedAtDpi=true;//at 150% the grids' text as large as Windows draws it
 						foreach(int percent in new[] { 100,150 }) {
+							DesignSheetWindows.PaintDpiScale=percent/100f;
 							DocScreenshots.Save(folder,"1-treatment-plan-"+percent,listSaved,listFailed,() => DocScreenshots.DrawModule(EnumModuleType.TreatPlan,new ControlTreat(),control => {
 								ControlTreat controlTreat=(ControlTreat)control;
 								controlTreat.InitializeOnStartup();
@@ -134,16 +148,20 @@ namespace UiRefreshTests {
 									}
 								}
 							},percent/100f));
-							DocScreenshots.Save(folder,"3-send-claims-"+percent,listSaved,listFailed,() => {
-								FormClaimsSend formClaimsSend=new FormClaimsSend();
-								formClaimsSend.GetLayoutManager().ZoomTest=percent;
-								return DocScreenshots.DrawDialog(formClaimsSend);
-							});
+							DocScreenshots.Save(folder,"3-send-claims-"+percent,listSaved,listFailed,() => DocScreenshots.DrawDialog(new FormClaimsSend(),form => {
+								if(percent!=100) {
+									LayOutAt(form,percent/100f);
+									form.GetType().GetMethod("FillGrid",FLAGS)!.Invoke(form,new object[] { false,false });//its rows and columns at the scale
+									form.GetType().GetMethod("FillHistory",FLAGS)!.Invoke(form,null);
+								}
+							}));
 							DrawHover(Path.Combine(folder,"2-hover-text-"+percent+".png"),listTips.Single().cell,listTips.Single().tip,percent/100f);
 						}
 					}
 					finally {
 						DesignSheetWindows.IsPrintingWithoutChildren=false;
+						DesignSheetWindows.IsGridPaintedAtDpi=false;
+						DesignSheetWindows.PaintDpiScale=1f;
 					}
 				},TimeSpan.FromMinutes(10));
 			}
