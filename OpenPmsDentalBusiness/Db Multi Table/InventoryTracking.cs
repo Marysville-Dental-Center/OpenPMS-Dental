@@ -1045,13 +1045,20 @@ namespace OpenPmsDentalBusiness {
 		///after every row. A snapshot is never read again: a saved count can stay open for days, and the program's quantity of today has the stock
 		///used since the line was counted in it, which posting again would count a second time. Instead each line takes the CountAdjust rows the post
 		///wrote for it (supplyledger.SupplyCountLineNum) into its snapshot (SupplyCountLines.TakeAdjustmentsIntoSnapshotsWhilePosting): a line the post
-		///adjusted shows no difference any more, and every other line keeps the program's quantity of when it was counted. Then a lot found in the
+		///adjusted shows no difference any more, and every other line keeps the program's quantity of when it was counted. Then LevelOnHand and
+		///QtyOnHand of the count's supplies and lots become what they must be, the sums of the ledger: the post may have stopped after its rows and
+		///before it set them, and posting again writes no row that would. Then a lot found in the
 		///count that exists by now (the post created it) becomes that lot's line, keeping its snapshot. So posting again writes exactly what the
 		///failed post did not, as an uninterrupted count would have. Running it again changes nothing; the count stays Posting when it fails part-way.
 		///</summary>
 		private static void ReopenAfterFailedPost(long supplyCountNum) {
 			SupplyCountLines.TakeAdjustmentsIntoSnapshotsWhilePosting(supplyCountNum);
-			foreach(SupplyCountLine supplyCountLine in SupplyCountLines.GetForCount(supplyCountNum).Where(x => x.IsLotFound())) {
+			List<SupplyCountLine> listSupplyCountLines=SupplyCountLines.GetForCount(supplyCountNum);
+			List<SupplyLedger> listSupplyLedgers=SupplyLedgers.GetForCountLines(listSupplyCountLines.Select(x => x.SupplyCountLineNum).ToList());
+			SupplyLedgers.RecomputeForSupplies(listSupplyCountLines.Select(x => x.SupplyNum).Concat(listSupplyLedgers.Select(x => x.SupplyNum)).Distinct().ToList());
+			SupplyLedgers.RecomputeForLots(listSupplyCountLines.Select(x => x.SupplyLotNum).Concat(listSupplyLedgers.Select(x => x.SupplyLotNum))
+				.Where(x => x>0).Distinct().ToList());
+			foreach(SupplyCountLine supplyCountLine in listSupplyCountLines.Where(x => x.IsLotFound())) {
 				SupplyLot supplyLot=FindLotByNumber(supplyCountLine.SupplyNum,supplyCountLine.LotNumber);
 				if(supplyLot!=null) {
 					SupplyCountLines.MoveLotFound(supplyCountNum,supplyCountLine.SupplyNum,supplyCountLine.LotNumber,supplyLot.SupplyLotNum,SupplyCountStatus.Posting);

@@ -413,8 +413,8 @@ namespace InventoryTests {
 			Assert.AreEqual(resultOnce,shelf.Result(),"The same as an uninterrupted count.");
 		}
 
-		///<summary>A post that fails before it writes any ledger row (here the supply table is gone for the moment, so PostCount cannot read the
-		///supplies) opens the count again with every line's snapshot as it was counted: stock used since does not change it. Posting again writes
+		///<summary>A post that fails before it writes any ledger row (here a trigger refuses the lot found in the count, which PostCount makes
+		///first) opens the count again with every line's snapshot as it was counted: stock used since does not change it. Posting again writes
 		///every difference once, as an uninterrupted count does (today's quantity as the snapshot would have written plain -1 instead of -2).
 		///</summary>
 		[TestMethod]
@@ -426,12 +426,12 @@ namespace InventoryTests {
 			List<SupplyCountLine> listSupplyCountLinesBefore=SupplyCountLines.GetForCount(supplyCountNum);
 			string loggerDirOld=CodeBase.Logger.LoggerDirOverride;
 			CodeBase.Logger.LoggerDirOverride=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"TestLogs");
-			DataCore.NonQ("RENAME TABLE supply TO supply_inv_off");
+			DataCore.NonQ("CREATE TRIGGER inv_off BEFORE INSERT ON supplylot FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Connection lost (test)'");
 			try {
 				InvData.Throws<Exception>(() => InventoryTracking.PostOpenCount(supplyCountNum,"Quarterly count"));
 			}
 			finally {
-				DataCore.NonQ("RENAME TABLE supply_inv_off TO supply");
+				DataCore.NonQ("DROP TRIGGER inv_off");
 				CodeBase.Logger.LoggerDirOverride=loggerDirOld;
 			}
 			Assert.AreEqual(SupplyCountStatus.Open,SupplyCounts.GetOne(supplyCountNum).CountStatus,"Opened again.");
@@ -494,6 +494,42 @@ namespace InventoryTests {
 			Assert.AreEqual(resultOnce,shelf.Result(),"The same as an uninterrupted count.");
 		}
 
+		///<summary>A post that stops after its ledger rows and before the numbers on hand are set, of the supplies or of the lots (a trigger refuses the
+		///update): the lines take their adjustments, so posting again writes nothing, and nothing else would set the numbers until the supply's next
+		///movement. Opening the count again sets them; until it can, the count stays Posting (docs/specs/api-accounting-time-supplies.md, section 9,
+		///number 40).</summary>
+		[TestMethod]
+		public void PostStoppedBetweenItsRowsAndTheNumbersOnHand_SetsThemWhenItIsResumed() {
+			DateTime dateExpiryFound=DateTime.Today.AddMonths(10);
+			string resultOnce=CountUninterrupted(dateExpiryFound);
+			foreach(string table in new[] { "supply","supplylot" }) {
+				Shelf shelf=Shelf.Make();
+				long supplyCountNum=CountShelf(shelf,dateExpiryFound);
+				string loggerDirOld=CodeBase.Logger.LoggerDirOverride;
+				CodeBase.Logger.LoggerDirOverride=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"TestLogs");
+				DataCore.NonQ("CREATE TRIGGER inv_off BEFORE UPDATE ON "+table+" FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Connection lost (test)'");
+				try {
+					InvData.Throws<Exception>(() => InventoryTracking.PostOpenCount(supplyCountNum,"Quarterly count"));
+				}
+				finally {
+					DataCore.NonQ("DROP TRIGGER inv_off");
+					CodeBase.Logger.LoggerDirOverride=loggerDirOld;
+				}
+				SupplyCountStatus supplyCountStatus=SupplyCounts.GetOne(supplyCountNum).CountStatus;
+				DataCore.NonQ("UPDATE supplycount SET DateTimeClosed=DATE_SUB(NOW(),INTERVAL 10 MINUTE) WHERE SupplyCountNum="+supplyCountNum);
+				Assert.AreEqual(SupplyCountStatus.Open,InventoryTracking.ResumeCount(supplyCountNum).CountStatus);
+				AssertShelfLinesPosted(shelf,supplyCountNum);
+				SupplyLot supplyLotFound=SupplyLots.GetForSupply(shelf.SupplyLotted.SupplyNum,isEmptyIncluded:true).Single(x => x.LotNumber==shelf.LotNumberFound);
+				Assert.AreEqual("7;12;3;7;2",InvData.OnHand(shelf.SupplyPlain.SupplyNum)+";"+InvData.OnHand(shelf.SupplyLotted.SupplyNum)+";"
+					+InvData.LotQty(shelf.SupplyLotSoon.SupplyLotNum)+";"+InvData.LotQty(shelf.SupplyLotLate.SupplyLotNum)+";"+InvData.LotQty(supplyLotFound.SupplyLotNum),
+					"The numbers on hand are the ledger's sums: "+table);
+				Assert.AreEqual(SupplyCountStatus.Posting,supplyCountStatus,"Not opened while the numbers could not be set: "+table);
+				Assert.AreEqual(0,InventoryTracking.PostOpenCount(supplyCountNum,"Quarterly count"));
+				UseFromShelf(shelf);
+				Assert.AreEqual(resultOnce,shelf.Result(),"The same as an uninterrupted count: "+table);
+			}
+		}
+
 		///<summary>A line the failed post adjusted is counted again (stock was used since), and the next post fails too, before it writes anything.
 		///The recount's new snapshot already includes the first adjustment, and QtyPosted says so, so opening the count again keeps the recount's
 		///snapshot: the third post writes the recount's difference once.</summary>
@@ -515,12 +551,12 @@ namespace InventoryTests {
 			Assert.AreEqual(-2,supplyCountLineAgain.QtyPosted,"Kept: the snapshot includes that adjustment.");
 			string loggerDirOld=CodeBase.Logger.LoggerDirOverride;
 			CodeBase.Logger.LoggerDirOverride=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"TestLogs");
-			DataCore.NonQ("RENAME TABLE supply TO supply_inv_off");
+			DataCore.NonQ("CREATE TRIGGER inv_off BEFORE INSERT ON supplyledger FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Connection lost (test)'");
 			try {
 				InvData.Throws<Exception>(() => InventoryTracking.PostOpenCount(supplyCountNum,"Count"));
 			}
 			finally {
-				DataCore.NonQ("RENAME TABLE supply_inv_off TO supply");
+				DataCore.NonQ("DROP TRIGGER inv_off");
 				CodeBase.Logger.LoggerDirOverride=loggerDirOld;
 			}
 			SupplyCountLine supplyCountLineSecond=SupplyCountLines.GetOne(supplyCountLine.SupplyCountLineNum);

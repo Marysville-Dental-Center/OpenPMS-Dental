@@ -176,7 +176,8 @@ Without transactions (`SupplyCounts`, `SupplyCountLines`, `InventoryTracking`):
    (`QtyProgram` plus their sum minus `QtyPosted`, then `QtyPosted` is that sum, in one `UPDATE` that sums the rows from the ledger itself,
    so running it again changes nothing). So a line the post adjusted now
    shows no difference and posting again writes nothing for it, and every other line keeps the snapshot of when it was counted, so posting
-   again writes exactly its difference: the same stock as an uninterrupted count, whatever was used meanwhile. A lot found in the count that
+   again writes exactly its difference: the same stock as an uninterrupted count, whatever was used meanwhile. The numbers on hand of the
+   count's supplies and lots are set to the sums of the ledger, since the post may have stopped before it did that. A lot found in the count that
    the post created becomes that lot's line. A line counted again afterwards gets a new snapshot as always, which includes what was written;
    `QtyPosted` keeps saying so, so a second failed post never takes the first one's rows for its own. When even opening it again fails (a lost
    connection, a crash, a power cut during the post), or everything was written and only closing the count failed, the count stays Posting;
@@ -407,7 +408,7 @@ ledger after a missed recompute, so a re-post writes nothing more; a lot below z
 recount replacing its line with a new snapshot, two workstations saving lines into the same open count at the same moment, a post after a
 resume giving the same results as an uninterrupted count, a failed post opened again and a post interrupted by a crash resumed (each with
 stock used between counting and the failure, and between the failure and the post again: the same stock and adjustments as an
-uninterrupted count), a post that failed before it wrote anything, a line counted again after a failed post followed by a second failed
+uninterrupted count), a post that stopped before it set the numbers on hand, a post that failed before it wrote anything, a line counted again after a failed post followed by a second failed
 post, a lot-tracked supply counted in one lot and resumed in the window (its other lot shown, a scan into the selected lot, Add without
 duplicates), a discard with its audit entry, and step 2026110213 on a database without the inventory tables and on one already migrated
 with stock, where it also adds the ledger's `SupplyCountLineNum` and keeps every row), deduct and restore

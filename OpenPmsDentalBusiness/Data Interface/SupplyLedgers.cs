@@ -75,6 +75,19 @@ namespace OpenPmsDentalBusiness {
 			return PIn.Double(Db.GetScalar("SELECT COALESCE(SUM(Quantity),0) FROM supplyledger WHERE SupplyNum="+POut.Long(supplyNum)));
 		}
 
+		///<summary>The CountAdjust rows that posting wrote for these lines of a saved count (SupplyCountLineNum), oldest first.</summary>
+		public static List<SupplyLedger> GetForCountLines(List<long> listSupplyCountLineNums) {
+			if(listSupplyCountLineNums.IsNullOrEmpty()) {
+				return new List<SupplyLedger>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<SupplyLedger>>(MethodBase.GetCurrentMethod(),listSupplyCountLineNums);
+			}
+			string command="SELECT * FROM supplyledger WHERE SupplyCountLineNum IN("+string.Join(",",listSupplyCountLineNums.Select(x => POut.Long(x)))+") "
+				+"AND LedgerType="+POut.Int((int)SupplyLedgerType.CountAdjust)+" ORDER BY SupplyLedgerNum";
+			return Crud.SupplyLedgerCrud.SelectMany(command);
+		}
+
 		///<summary>The supply's stock that has no lot: the sum of its ledger rows with SupplyLotNum 0.</summary>
 		public static double GetSumWithoutLot(long supplyNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

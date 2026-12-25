@@ -509,6 +509,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 - **A supplier's website password is hidden.** Edit Supplier shows dots; **Show** beside the box shows it, for users with the permission Supplier Edit (the one that opens the list), and each look is in the Audit Trail. The list of suppliers no longer shows passwords. Passwords
   stay as they are; nothing has to be entered again.
+- **Stock counts:** when posting a count was interrupted at one certain moment, the number on hand could stay the old one although the count was posted. Resuming the count now sets it. A number that is wrong from before is corrected by the
+  supply's next movement or by **Repair Stock from Ledger** (Supply Inventory, Inventory).
 
 ### Chart and clinical
 

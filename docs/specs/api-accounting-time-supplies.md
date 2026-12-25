@@ -915,6 +915,10 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
     **Fixed:** everything is worked out before anything is deleted.
 38. `DI/DatabaseMaintenances.cs`, `TablesWithClinicNumNegative`: clock events and time adjustments were not looked at. *Program.*
     **Fixed.**
+40. `B/Db Multi Table/InventoryTracking.cs`, `ReopenAfterFailedPost`: when posting a stock count stopped after its ledger rows and before the numbers on hand were set, the count was opened again without setting them. Its lines
+    showed no difference any more, so posting again wrote nothing, and the old number stayed until the supply's next movement or a repair. *Program and API.*
+    **Fixed.** Opening the count again sets `LevelOnHand` and `QtyOnHand` of the supplies and lots of its lines, and of the rows the post wrote for them, to the sums of the ledger. Doing it again changes nothing; if it fails, the
+    count stays Posting and is resumed later. In the API: the same when it opens a count again.
 
 ## 10. Questions the owner answered
 
