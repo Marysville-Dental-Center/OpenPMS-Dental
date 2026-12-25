@@ -67,14 +67,14 @@ namespace OpenPmsDentalBusiness {
 			return text1.Replace("\r\n","\n")==(text2??"").Replace("\r\n","\n");
 		}
 
-		///<summary>The digits alone: an ID may have letters, and a person may type it without them. Also each run of its digits: typed with its letters, a run that is long enough could pass as a card's
-		///number. The OpenPMS API reads an ID the same way.</summary>
+		///<summary>The digits alone: an ID may have letters, and a person may type it without them. Also the digits of each stretch between letters, dashes and spaces aside, and
+		///each run of digits: typed with its letters, one that is long enough could pass as a card's number. The OpenPMS API reads an ID the same way.</summary>
 		private static List<string> GetNumbers(long patNum,bool isFamily) {
 			if(patNum==0) {
 				return new List<string>();
 			}
 			return (FuncGetNumbersOverride??InsSubs.GetNumbersOfPlans)(patNum,isFamily)
-				.SelectMany(x => Regex.Split(x,"[^0-9]+").Append(new string(x.Where(char.IsAsciiDigit).ToArray()))).Where(x => x!="").Distinct().ToList();
+				.SelectMany(x => Regex.Split(x,"[^0-9]+").Concat(Regex.Split(x,@"\p{L}+")).Append(x)).Select(x => new string(x.Where(char.IsAsciiDigit).ToArray())).Where(x => x!="").Distinct().ToList();
 		}
 
 		private static long GetPatNum(Task? task) {
