@@ -220,11 +220,12 @@ namespace OpenPmsDental {
 			for(int i=0;i<listGuarantorNums.Count;i++){
 				listFamilyProdBalances.Add(new FamilyProdBalances(listGuarantorNums[i]));
 			}
+			HashSet<(ProductionType,long)> hashSetCounted=new HashSet<(ProductionType,long)>();//the items that a statement of this run has counted
 			//Create
 			List<long> listLateChargeAdjNums=new List<long>();
 			//Looping through each statement data (family) set to create late charges.
 			for(int i=0;i<listStatementDatas.Count;i++) {
-				decimal statementBalanceRemaining=CalcStatementBalanceRemaining(listStatementDatas[i],listFamilyProdBalances,
+				decimal statementBalanceRemaining=CalcStatementBalanceRemaining(listStatementDatas[i],listFamilyProdBalances,hashSetCounted,
 					out List<long> listProcNumsOnLateCharge,out List<long> listAdjNumsOnLateCharge,out List<long> listPayPlanChargeNumsOnLateCharge);
 				if(CompareDecimal.IsLessThanOrEqualToZero(statementBalanceRemaining)) {
 					continue;//None of the production items on this statement still have a balance, so do nothing.
@@ -248,7 +249,7 @@ namespace OpenPmsDental {
 
 		///<summary>Helper method that calculates the remaining balance for a statement.</summary>
 		private decimal CalcStatementBalanceRemaining(StatementData statementData,List<FamilyProdBalances> listFamilyProdBalances
-			,out List<long> listProcNumsOnLateCharge,out List<long> listAdjNumsOnLateCharge,out List<long> listPayPlanChargeNumsOnLateCharge)
+			,HashSet<(ProductionType,long)> hashSetCounted,out List<long> listProcNumsOnLateCharge,out List<long> listAdjNumsOnLateCharge,out List<long> listPayPlanChargeNumsOnLateCharge)
 		{
 			listProcNumsOnLateCharge=new List<long>();
 			listAdjNumsOnLateCharge=new List<long>();
@@ -256,7 +257,7 @@ namespace OpenPmsDental {
 			decimal statementBalanceRemaining=0;
 			for(int i=0;i<statementData.ListStatementProds.Count;i++) {
 				StatementProd statementProd=statementData.ListStatementProds[i];
-				decimal prodItemBalance=FindAndRemoveStatementProdBalance(statementProd,statementData.ListPatNumsGuarantor,listFamilyProdBalances);
+				decimal prodItemBalance=FindAndRemoveStatementProdBalance(statementProd,statementData.ListPatNumsGuarantor,listFamilyProdBalances,hashSetCounted);
 				if(CompareDecimal.IsLessThanOrEqualToZero(prodItemBalance)) {
 					continue;//Production item doesn't have a positive balance, we removed it, or it wasn't found, so no late charge can be assessed.
 				}
@@ -279,11 +280,14 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Helper method finds the balance of a specific production item and removes it from the FamilyProdBalances so that we don't make a late charge for it twice. Bug 85: on a super family's
-		///statement it can be any of its families' item. What is on a payment plan whose patient and guarantor are in different families is in both families' lists (PayPlans.GetForPats), so it is taken off
-		///every list, also of the families that this statement is not for: it counts on the oldest statement only.</summary>
+		///statement it can be any of its families' item. What is on a payment plan whose patient and guarantor are in different families is in both families' lists (PayPlans.GetForPats), so hashSetCounted has
+		///what was counted: it counts on the oldest statement only. One that an older statement has but did not count, because the patient is in another family now, still counts on that family's.</summary>
 		private decimal FindAndRemoveStatementProdBalance(StatementProd statementProd,List<long> listGuarantorPatNums
-			, List<FamilyProdBalances> listFamilyProdBalances)
+			, List<FamilyProdBalances> listFamilyProdBalances,HashSet<(ProductionType,long)> hashSetCounted)
 		{
+			if(hashSetCounted.Contains((statementProd.ProdType,statementProd.FKey))) {
+				return 0;
+			}
 			decimal amountFound=0;
 			for(int i=0;i<listGuarantorPatNums.Count;i++) {
 				FamilyProdBalances familyProdBalances=listFamilyProdBalances.Find(x=>x.GuarantorPatNum==listGuarantorPatNums[i]);
@@ -295,10 +299,8 @@ namespace OpenPmsDental {
 					amountFound=amount;
 				}
 			}
-			for(int i=0;i<listFamilyProdBalances.Count;i++) {
-				if(!listGuarantorPatNums.Contains(listFamilyProdBalances[i].GuarantorPatNum)) {
-					listFamilyProdBalances[i].GetAmountForStatementProdIfExists(statementProd);//only taken off
-				}
+			if(CompareDecimal.IsGreaterThanZero(amountFound)) {
+				hashSetCounted.Add((statementProd.ProdType,statementProd.FKey));
 			}
 			return amountFound;
 		}

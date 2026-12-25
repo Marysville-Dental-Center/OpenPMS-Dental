@@ -1062,7 +1062,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 85. `F/FormLateCharges.cs`, `FindAndRemoveStatementProdBalance`: on a super family's statement only the items of its first family counted for a late charge, because the search ended at the first family, also when that one doesn't have the
     item. **Fixed** (owner, 2026-12-25: "Yes, every family"): it goes on to the next family until the item is found. The late charges of such statements become higher, up to the maximum. The head of the super family is charged, as before. An
     item counts once, on the oldest of its statements. What is on a payment plan whose patient and guarantor are in different families is in both families' lists (`PayPlans.GetForPats`: by the plan's patient or its guarantor; with it the
-    plan's procedures and adjustments, `PE` 174), so a counted item is now taken off every family's list; two families' own statements charged it twice before. In the API: the same; its run works the items out itself.
+    plan's procedures and adjustments, `PE` 174), so the run remembers what it counted; two families' own statements charged it twice before. What an older statement
+    has but didn't count, because the patient is in another family now, still counts on that family's statement. In the API: the same; its run works the items out itself.
 86. `DI/StatementProds.cs`, `UpdateLateChargeAdjNumForMany`: when a late charge was for a procedure and also for an adjustment or a payment plan's charge, the two latter lost the late charge that an earlier statement of theirs had,
     because an `OR` stood without parentheses. Undo of the earlier day then didn't find that charge any more. **Fixed.** In the API: only items without a late charge are marked.
 

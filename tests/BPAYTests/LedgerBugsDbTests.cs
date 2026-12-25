@@ -449,6 +449,20 @@ namespace BPAYTests {
 			Assert.AreEqual("",RunLateCharges(patientHead,patientOther));
 		}
 
+		///<summary>A patient who is in another family now: the older statement, of the family before, has the item and can't count it. It counts on the statement of the family that owes it.</summary>
+		[TestMethod]
+		public void LateCharge_OfAPatientWhoChangedFamilies_CountsForTheFamilyThatOwesIt() {
+			UseLateChargeType();
+			Patient patientBefore=BPayDb.CreatePatient("FamilyBefore");
+			Patient patientNow=BPayDb.CreatePatient("FamilyNow");
+			long adjNumBefore=MakeOwed(patientBefore,25).AdjNum;
+			long adjNumMoved=MakeOwed(patientNow,40).AdjNum;
+			MakeStatement(patientBefore,DateTime.Today.AddDays(-35),0,adjNumBefore,adjNumMoved);
+			MakeStatement(patientNow,DateTime.Today.AddDays(-34),0,adjNumMoved);
+			Assert.AreEqual(patientBefore.PatNum+"=2.50 "+patientNow.PatNum+"=4.00",RunLateCharges(patientBefore,patientNow));
+			Assert.AreEqual("",RunLateCharges(patientBefore,patientNow));
+		}
+
 		///<summary>One family's statement is charged as before.</summary>
 		[TestMethod]
 		public void LateCharge_OfOneFamilysStatement_IsAsBefore() {
