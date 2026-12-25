@@ -1306,7 +1306,8 @@ namespace OpenPmsDental {
 				}
 				str=ReplaceTags.ReplaceExactTag(str,"[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
 				str=ReplaceTags.ReplaceExactTag(str,"[PracticePhone]",practicePhone);
-				g.DrawString(ReplaceTags.Finish(str),new Font(FontFamily.GenericSansSerif,10),Brushes.Black,new RectangleF(xPos+45,yPos+180,250,190));
+				str=ReplaceTags.Finish(str);
+				g.DrawString(str,new Font(FontFamily.GenericSansSerif,10),Brushes.Black,new RectangleF(xPos+45,yPos+180,250,190));
 				//Patient's Address-----------------------------------------------------------------------
 				if(DoGroupFamilies() && _tableAddress.Rows[patientsPrinted]["famList"].ToString()!="")//print family card
 				{
