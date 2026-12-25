@@ -140,8 +140,10 @@
 # and PaidSincePatNums), a charge that was made whose balances the server still ages (aging_unfinished), and the limits of the two windows' amounts. No operation added.
 # WIDE-MAINTENANCE to 7481d26 with the maintenance checks that go over every table for the setup lists (runSetupMaintenanceCheck), treatment plans and e-mail (DatesNoZeros, feature
 # EmailDateCheck on /emailmessages; docs/port-notes/MA-ROUTE-TASKS.md, "Checks and tools over every table").
+# RECURRING-UNREADABLE to f776281 with a recurring charge in doubt of which the server can't read what it kept (RecurringChargeInDoubt's DetailsUnreadable), and who may settle one
+# (docs/specs/card-transactions-window.md). No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=7481d26727974092226cf76d45cd8ed9c7f6bf4c
+commit=f77628133a074bf40373adb7e7e17a27da339014
 version=1.0.0-draft
-bundle-sha256=2678ef11ee2b28157bfd8299ed2b32730429ab5df6832422447e4f4ee2355ade
+bundle-sha256=8fbf29b907f21db15e26642501e250ee985eab21451d0c3a6cc9b59d456a6747
