@@ -167,7 +167,23 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(body["DepositAccountNum"]);
 			body=Send(x => x.CreditCardNum=15,x => { x.IsRecurringCC=true; x.RecurringChargeDate=new DateTime(2026,11,15); });
 			AssertJson("{'IsRecurringCharge':true,'RecurringChargeDate':'2026-11-15','CreditCardNum':15}",Pick(body,"IsRecurringCharge","RecurringChargeDate","CreditCardNum"));
-			//Unchecked and checked again for another month in the same window: the month alone.
+			//Marked on a stored payment, which must be joined to the card too, and marked again for another card.
+			PaymentToSave paymentToSaveMarked=Open(x => { });
+			paymentToSaveMarked.PaymentCur.IsRecurringCC=true;
+			paymentToSaveMarked.PaymentCur.RecurringChargeDate=new DateTime(2026,11,15);
+			paymentToSaveMarked.CreditCardNum=15;
+			PaymentSaves.Save(paymentToSaveMarked,_kit.Yes);
+			AssertJson("{'IsRecurringCharge':true,'RecurringChargeDate':'2026-11-15','CreditCardNum':15}",Pick(_kit.GetBody(),"IsRecurringCharge","RecurringChargeDate","CreditCardNum"));
+			paymentToSaveMarked=Open(x => { x.IsRecurringCC=true; x.RecurringChargeDate=new DateTime(2026,11,15); });
+			paymentToSaveMarked.CreditCardNum=16;
+			PaymentSaves.Save(paymentToSaveMarked,_kit.Yes);
+			AssertJson("{'IsRecurringCharge':true,'RecurringChargeDate':null,'CreditCardNum':16}",Pick(_kit.GetBody(),"IsRecurringCharge","RecurringChargeDate","CreditCardNum"));
+			//The mark taken off: no card.
+			paymentToSaveMarked=Open(x => { x.IsRecurringCC=true; x.RecurringChargeDate=new DateTime(2026,11,15); });
+			paymentToSaveMarked.PaymentCur.IsRecurringCC=false;
+			PaymentSaves.Save(paymentToSaveMarked,_kit.Yes);
+			AssertJson("{'IsRecurringCharge':false,'CreditCardNum':null}",Pick(_kit.GetBody(),"IsRecurringCharge","CreditCardNum"));
+			//Another month alone, without the card.
 			PaymentToSave paymentToSaveMonth=Open(x => { x.IsRecurringCC=true; x.RecurringChargeDate=new DateTime(2026,11,15); });
 			paymentToSaveMonth.PaymentCur.RecurringChargeDate=new DateTime(2026,12,15);
 			PaymentSaves.Save(paymentToSaveMonth,_kit.Yes);

@@ -115,12 +115,21 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | A deposit made or deleted | logged only with an accounting transaction; never | always | BUG 57, 58 |
 | Adjustment, Delete, when a split was added meanwhile | the split loses its adjustment | refused | BUG 18 |
 | A stored payment changed to an income transfer without splits | deleted without a line | deleted, with its line | BUG 20 |
-| A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | the same, once the service writes and reads the table | none, CLOSED 15 |
+| A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | made again: the API doesn't write or read the table yet | CLOSE (API) 15 |
 | A new adjustment with the clinic "Unassigned", or without a provider | stored so | with the clinic and the provider of the procedure, or of the patient (`adjustments.rs:258`) | CLOSE (API) 18 |
+| A dynamic plan that waits for treatment, with an item that is gone | each item by its own status | by its neighbour's | CLOSE (API) 19 |
+| An older plan is closed with a procedure of an inactive treatment plan on it | not owed | owed | CLOSE (API) 20 |
+| A new charge of an older plan whose guarantor is in the patient's family | stands with the patient | with the guarantor | CLOSE (API) 21 |
+| A new dynamic plan with a rate, a down payment and a first payment that is due already | interest without the down payment | with it | CLOSE (API) 22 |
+| A charge of a closed dynamic plan is changed, deleted or zeroed | done | refused until the plan is open | CLOSE (API) 23 |
+| A payment outside the plan on an adjustment since it was put on the plan, when the plan is saved or closed | not taken off its share | taken off | CLOSE (API) 24 |
+| Apply to Recurring Charge, checked on a stored payment | joined to the card that is chosen (number 90) | marked only: the card is charged again | CLOSE (API) 25 |
+| A new dynamic plan dated back | the charge of today's period | every period since | OWNER ([missed periods are charged](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13), 2026-12-13; to be confirmed for a plan that staff date back) |
 | A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
-closing charges are worked out by the API, by the same rule. Everything else in the windows was kept: the order of the checks, the questions and their words, the permissions and their dates, the amounts to the cent, what is printed and when.
+closing charges are worked out by the API, by the same rule; an older plan's schedule that is made anew has a line in the Audit Trail for each charge; more than 100 overcharged items go in several requests, one after the other: when one is
+refused, those before it stay done, the window says how many, and Fix again goes on with the list as it is then. Everything else in the windows was kept: the order of the checks, the questions and their words, the permissions and their dates, the amounts to the cent, what is printed and when.
 
 ## Closed by the API
 
@@ -142,7 +151,7 @@ What the first round left open is in the specification since `8bd0e09`, and the 
     but never the card to save, and no note and receipt when they could not be kept. A request that the API no longer recognizes (422 `idempotency_mismatch`) is sent again at once with a new key. Which number each company gives is in
     [the table below](#the-card-companies-numbers).
 14. `Adjustments` in the start of a refund, their notes again with the result.
-15. The skipped periods of dynamic plans, `payplanperiodskipped` ([number 75](../specs/api-ledger.md#9-bugs-found)).
+15. The skipped periods of dynamic plans, `payplanperiodskipped` ([number 75](../specs/api-ledger.md#9-bugs-found)): in the specification only, see [below](#to-close-by-the-api).
 16. The capabilities: `LedgerArea` on `/payments`, `FinanceCharges` and `LateCharges` on `/workflow/jobs`.
 
 17. The void of a refund takes off the adjustments that the refund's approval wrote and that were entered on the same day. Those of an earlier day, and those that somebody has changed, paid, put on a payment plan or
@@ -183,7 +192,16 @@ Every operation above waits for the service's commit: they are specified at `7e0
 
 ## To close by the API
 
+15. A charge of a dynamic plan that is deleted, or moved to another date, on its own day skips its period, and nothing makes a charge for a skipped one: not when the plan is opened, not in the nightly run, not in what is still to come.
 18. `createAdjustment` and `createAdjustments`: `0` for `ProvNum` or `ClinicNum` means none, as in `issueNextPayPlanCharge`; only a field that is left out gets the procedure's or the patient's.
+19. A dynamic plan that waits for treatment looks at each item's own procedure, also when another item's procedure is gone.
+20. The closing of an older patient plan leaves out every procedure that is not completed, those of inactive treatment plans too.
+21. A new debit of an older patient plan has the patient as its guarantor when the plan's guarantor is in the patient's family, as a dynamic plan's has.
+22. The first charges of a new dynamic plan have the interest that the window shows and the patient signs: what the down payment takes off carries none.
+23. A charge of a closed dynamic plan can be changed, deleted and zeroed, as in its window. No decision says otherwise.
+24. A payment on an adjustment counts for a plan's share by the day the adjustment was put on the plan (the stored link's own), not by today.
+25. `savePayment` of a stored payment with `CreditCardNum`: the row in `recurringcharge` for that card, once for a payment and a card, and the row of another card without its payment
+    ([number 90](../specs/api-ledger.md#9-bugs-found)). The program sends `IsRecurringCharge` and `CreditCardNum` whenever somebody checked the box.
 
 An insurance payment that is finished in the batch window belongs to the claims: [CLAIMS-MOVE-7](CLAIMS-MOVE-7.md#deviations-recorded-in-the-design).
 

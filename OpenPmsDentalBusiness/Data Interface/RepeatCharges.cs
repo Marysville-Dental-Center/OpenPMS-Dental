@@ -519,7 +519,8 @@ namespace OpenPmsDentalBusiness {
 			//--Scenario #3: The start day is before the stop day but before the billing day. Ex: Start: 11/25, Stop 11/27
 			//--Scenario #4: The start day is the same as the stop day but after the billing day. Ex: Start: 10/13, Stop 11/13
 			//--Scenario #5: The start day is the same as the stop day but before the billing day. Ex: Start: 11/10, Stop 12/10
-			//Each of these repeat charges will post a charge on 12/11 even though it is after the stop date.
+			//Each of these repeat charges will post a charge on 12/11 even though it is after the stop date. For monthly charges alone; the stop date itself holds for every frequency
+			//(docs/specs/api-ledger.md, section 9, number 87: until 2026-12-25 quarterly and yearly charges were billed up to three months after it).
 			if(repeatCharge.Frequency==EnumRepeatChargeFrequency.Monthly) {
 				if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay)) {
 					if(repeatCharge.DateStart.Day<billingCycleDay) {
@@ -537,9 +538,9 @@ namespace OpenPmsDentalBusiness {
 						}
 					}
 				}
-				if(repeatCharge.DateStop.Year>1880) {
-					retVal.RemoveAll(x => x > repeatCharge.DateStop.AddMonths(monthAdd));
-				}
+			}
+			if(repeatCharge.DateStop.Year>1880) {
+				retVal.RemoveAll(x => x > repeatCharge.DateStop.AddMonths(monthAdd));
 			}
 			retVal.Sort();//Order by oldest first
 			return retVal;

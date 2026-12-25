@@ -63,6 +63,9 @@ namespace OpenPmsDental {
 		private List<AccountEntry> _listAccountEntriesCharges=new List<AccountEntry>();
 		///<summary>Stored CreditCards for _patCur.</summary>
 		private List<CreditCard> _listCreditCards;
+		///<summary>The card whose recurring charge this payment pays, when Apply to Recurring Charge was checked in this window; else null. For a payment that was marked before, nobody knows the
+		///card here: the list of cards shows any.</summary>
+		private CreditCard _creditCardRecurring;
 		///<summary>List of all clinics.</summary>
 		private List<Clinic> _listClinics;
 		///<summary>List of paysplit that were deleted and need a securitylog entry.</summary>
@@ -754,30 +757,32 @@ namespace OpenPmsDental {
 				_payment.PayDate=_paymentOld.PayDate;
 				textDate.Text=_payment.PayDate.ToShortDateString();
 				_payment.RecurringChargeDate=DateTime.MinValue;
+				_creditCardRecurring=null;
 				return;
 			}
 			//User chose to have a recurring payment so we need to know if the card has recurring setup and which month to apply the payment to.
-			if(comboCreditCards.SelectedIndex==_listCreditCards.Count) {
+			CreditCard creditCard=comboCreditCards.GetSelected<CreditCard>();//not by its place in _listCreditCards: a card charged in this window may have been added to the list since
+			if(creditCard==null || creditCard.CreditCardNum==0) {
 				MsgBox.Show(this,"Cannot apply a recurring charge to a new card.");
 				checkRecurring.Checked=false;
 				return;
 			}
 			//Check if a recurring charge is setup for the selected card.
-			if(_listCreditCards[comboCreditCards.SelectedIndex].ChargeAmt==0
-				|| _listCreditCards[comboCreditCards.SelectedIndex].DateStart.Year < 1880) {
+			if(creditCard.ChargeAmt==0
+				|| creditCard.DateStart.Year < 1880) {
 				MsgBox.Show(this,"The selected credit card has not been setup for recurring charges.");
 				checkRecurring.Checked=false;
 				return;
 			}
 			//Check if a stop date was set and if that date falls in on today or in the past.
-			if(_listCreditCards[comboCreditCards.SelectedIndex].DateStop.Year > 1880
-				&& _listCreditCards[comboCreditCards.SelectedIndex].DateStop<=DateTime.Now) {
+			if(creditCard.DateStop.Year > 1880
+				&& creditCard.DateStop<=DateTime.Now) {
 				MsgBox.Show(this,"This card is no longer accepting recurring charges based on the stop date.");
 				checkRecurring.Checked=false;
 				return;
 			}
 			//Have the user decide what month to apply the recurring charge towards.
-			using FormCreditRecurringDateChoose formCreditRecurringDateChoose=new FormCreditRecurringDateChoose(_listCreditCards[comboCreditCards.SelectedIndex],_patient);
+			using FormCreditRecurringDateChoose formCreditRecurringDateChoose=new FormCreditRecurringDateChoose(creditCard,_patient);
 			formCreditRecurringDateChoose.ShowDialog();
 			if(formCreditRecurringDateChoose.DialogResult!=DialogResult.OK) {
 				checkRecurring.Checked=false;
@@ -792,6 +797,7 @@ namespace OpenPmsDental {
 			comboCreditCards.Enabled=false;
 			labelRecurringChargeWarning.Visible=true;
 			_payment.RecurringChargeDate=formCreditRecurringDateChoose.DatePay;
+			_creditCardRecurring=creditCard;
 		}
 
 		private void checkShowAll_Clicked(object sender,EventArgs e) {
@@ -3182,30 +3188,10 @@ namespace OpenPmsDental {
 			if(LedgerCalls.IsOn()) {
 				return SaveRouted(checkPayTypeNone.Checked ? -1 : accountingNewAcct);
 			}
-			if(IsNew && checkRecurring.Checked && !RecurringCharges.HasRecurringChargesForPayment(_payment.PayNum)) {
-				//This payment has been applied to a recurring charge, so create a recurringcharge entry if needed. Every payment must have a corresponding recurringcharge
-				//since the filtering logic in CreditCards.GetRecurringChargeList expects every recurring payment to be associated to a creditcard via recurringcharge.
-				double familyBalance=_family.Guarantor.BalTotal - _family.Guarantor.InsEst;
-				CreditCard creditCard=comboCreditCards.GetSelected<CreditCard>();
-				double payPlanBalance=0;
-				if(creditCard.PayPlanNum > 0) {
-					payPlanBalance=PayPlans.GetBalance(creditCard.PayPlanNum);
-				}
-				RecurringCharge recurringCharge=new RecurringCharge();
-				recurringCharge.PatNum=_payment.PatNum;
-				recurringCharge.ClinicNum=_payment.ClinicNum;
-				recurringCharge.DateTimeCharge=_payment.RecurringChargeDate;
-				recurringCharge.ChargeStatus=RecurringChargeStatus.ChargeSuccessful;
-				recurringCharge.FamBal=familyBalance;
-				recurringCharge.PayPlanDue=payPlanBalance;
-				recurringCharge.TotalDue=familyBalance+payPlanBalance;
-				recurringCharge.RepeatAmt=creditCard.ChargeAmt;
-				recurringCharge.ChargeAmt=_payment.PayAmt;
-				recurringCharge.UserNum=Security.CurUser.UserNum;
-				recurringCharge.PayNum=_payment.PayNum;
-				recurringCharge.CreditCardNum=creditCard.CreditCardNum;
-				recurringCharge.ErrorMsg="This recurring charge was created manually from the Payment window.";
-				RecurringCharges.Insert(recurringCharge);
+			if(checkRecurring.Checked && _creditCardRecurring!=null) {
+				//Every payment that is marked must have a corresponding recurringcharge, since the filtering logic in CreditCards.GetRecurringChargeList expects every recurring payment to be
+				//associated to a creditcard via recurringcharge. A stored payment too: until 2026-12-25 only a new one got it (docs/specs/api-ledger.md, section 9, number 90).
+				RecurringCharges.ApplyPayment(_payment,_creditCardRecurring,_family.Guarantor.BalTotal-_family.Guarantor.InsEst);
 			}
 			try {
 				Payments.Update(_payment,true);

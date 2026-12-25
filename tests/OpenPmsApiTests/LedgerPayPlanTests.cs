@@ -256,8 +256,101 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("POST /payplans/ClosePaid","POST /payplans/ClosePaid");
 			_kit.Api.Serve(ApiOperations.OffsetOverchargedPayPlans,call => new JsonObject { ["Offset"]=new JsonArray(),
 				["NotOffset"]=new JsonArray(new JsonObject { ["PayPlanNum"]=PLAN,["LinkType"]="Procedure",["FKey"]=41,["Reason"]="NotOvercharged" }) });
-			Assert.AreEqual(1,PayPlanSaves.OffsetOvercharged(new object(),new List<(long,B.PayPlanLinkType,long)> { (PLAN,B.PayPlanLinkType.Procedure,41) }));
+			OverchargedOffset offset=new OverchargedOffset();
+			PayPlanSaves.OffsetOvercharged(new object(),new List<(long,B.PayPlanLinkType,long)> { (PLAN,B.PayPlanLinkType.Procedure,41) },offset);
 			AssertJson("{'Items':[{'PayPlanNum':91,'LinkType':'Procedure','FKey':41}]}",_kit.GetBody());
+			Assert.AreEqual("1 of the items got no offset: they are not overcharged any more, or their plan is being saved by someone else.",offset.GetText());
+		}
+
+		///<summary>The Fix button's items and the API's own rule: never more than 100 in a request.</summary>
+		private static List<(long,B.PayPlanLinkType,long)> MakeItems(int count,int start=0) {
+			return Enumerable.Range(start,count).Select(x => ((long)(x/3+1),B.PayPlanLinkType.Procedure,(long)(1000+x))).ToList();
+		}
+
+		///<summary>Serves the Fix as the API does: at most 100 items, each offset once. Returns the FKeys that have an offset. isRefused: asked with the number of the request, from 1.</summary>
+		private List<long> ServeOffset(Func<int,bool>? isRefused=null) {
+			List<long> listOffset=new List<long>();
+			int countRequests=0;
+			_kit.Api.Serve(ApiOperations.OffsetOverchargedPayPlans,call => {
+				countRequests++;
+				JsonArray jsonArrayItems=call.Body["Items"]!.AsArray();
+				if(jsonArrayItems.Count<1 || jsonArrayItems.Count>100) {
+					throw new FakeSetupListsApi.Refusal(400,"validation_failed","Items: 1 to 100.");
+				}
+				if(isRefused?.Invoke(countRequests)==true) {
+					throw ProceduresApiKit.Refused(403,"forbidden","Not allowed.");
+				}
+				JsonArray jsonArrayNot=new JsonArray();
+				foreach(JsonNode? item in jsonArrayItems) {
+					if(listOffset.Contains((long)item!["FKey"]!)) {
+						jsonArrayNot.Add(new JsonObject { ["PayPlanNum"]=(long)item["PayPlanNum"]!,["LinkType"]="Procedure",["FKey"]=(long)item["FKey"]!,["Reason"]="NotOvercharged" });
+					}
+					else {
+						listOffset.Add((long)item["FKey"]!);
+					}
+				}
+				return new JsonObject { ["Offset"]=new JsonArray(),["NotOffset"]=jsonArrayNot };
+			});
+			return listOffset;
+		}
+
+		[TestMethod]
+		[DataRow(100,1)]
+		[DataRow(101,2)]
+		[DataRow(250,3)]
+		public void Offset_SendsAtMostAHundredItems_EachRequestWithItsOwnKey(int count,int countRequests) {
+			List<long> listOffset=ServeOffset();
+			OverchargedOffset offset=new OverchargedOffset();
+			PayPlanSaves.OffsetOvercharged(new object(),MakeItems(count),offset);
+			CollectionAssert.AreEqual(Enumerable.Range(1000,count).Select(x => (long)x).ToList(),listOffset);
+			Assert.AreEqual(countRequests,_kit.GetKeys().Distinct().Count());
+			Assert.AreEqual((count,count,0),(offset.Count,offset.CountDone,offset.CountNotOffset));
+			Assert.AreEqual("",offset.GetText());
+		}
+
+		[TestMethod]
+		public void Offset_RefusedInTheMiddle_LeavesWhatWasDone_AndSaysHowMuch() {
+			List<long> listOffset=ServeOffset(x => x==2);
+			OverchargedOffset offset=new OverchargedOffset();
+			object window=new object();
+			Assert.Throws<ApiException>(() => PayPlanSaves.OffsetOvercharged(window,MakeItems(250),offset));
+			Assert.AreEqual(100,listOffset.Count,"The third request isn't sent.");
+			Assert.AreEqual("100 of the items were done before it stopped. The list shows what is still overcharged: click Fix again to go on.",offset.GetText());
+			//Fix again, for the list that was read again
+			offset=new OverchargedOffset();
+			PayPlanSaves.OffsetOvercharged(window,MakeItems(150,100),offset);
+			Assert.AreEqual(250,listOffset.Distinct().Count());
+			Assert.AreEqual(250,listOffset.Count);
+			Assert.AreEqual("",offset.GetText());
+		}
+
+		[TestMethod]
+		public void Offset_RefusedAtOnce_SaysNothingMore() {
+			ServeOffset(x => true);
+			OverchargedOffset offset=new OverchargedOffset();
+			Assert.Throws<ApiException>(() => PayPlanSaves.OffsetOvercharged(new object(),MakeItems(250),offset));
+			Assert.AreEqual("",offset.GetText());
+		}
+
+		[TestMethod]
+		public void Offset_WhoseAnswerWasLost_OffsetsNothingTwice() {
+			List<long> listOffset=ServeOffset();
+			OverchargedOffset offset=new OverchargedOffset();
+			object window=new object();
+			_kit.Api.CountAnswersToLose=10;//the transport tries some times itself
+			Assert.Throws<ApiException>(() => PayPlanSaves.OffsetOvercharged(window,MakeItems(150),offset));
+			_kit.Api.CountAnswersToLose=0;
+			Assert.AreEqual(100,listOffset.Count,"It was done, and only the answer is missing.");
+			Assert.AreEqual(0,offset.CountDone);
+			//Fix again before the list could be read again: the same request, so the API answers what it did
+			PayPlanSaves.OffsetOvercharged(window,MakeItems(150),offset);
+			Assert.AreEqual(150,listOffset.Count);
+			Assert.AreEqual((150,150,0),(offset.Count,offset.CountDone,offset.CountNotOffset));
+			//and one of a list that has changed: worked out anew
+			offset=new OverchargedOffset();
+			PayPlanSaves.OffsetOvercharged(window,MakeItems(3,149),offset);
+			Assert.AreEqual(152,listOffset.Distinct().Count());
+			Assert.AreEqual("1 of the items got no offset: they are not overcharged any more, or their plan is being saved by someone else.",offset.GetText());
 		}
 		#endregion Delete, sign, several plans
 

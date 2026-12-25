@@ -266,11 +266,13 @@ namespace OpenPmsDental {
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API works each amount out again at the save
 				List<(long,PayPlanLinkType,long)> listItems=listSelectedGridRows.Select(x => (DataRow)x.Tag)
 					.Select(x => (PIn.Long(x["PayPlanNum"].ToString()),PIn.Enum<PayPlanLinkType>(x["LinkType"].ToString()),PIn.Long(x["FKey"].ToString()))).ToList();
-				int countNotOffset=0;
-				if(LedgerL.TrySave(this,() => countNotOffset=PayPlanSaves.OffsetOvercharged(gridMain,listItems)) && countNotOffset>0) {
-					MessageBox.Show(this,countNotOffset+" "+Lan.g(this,"of the items got no offset: they are not overcharged any more, or their plan is being saved by someone else."));
-				}
+				OverchargedOffset offset=new OverchargedOffset();
+				LedgerL.TrySave(this,() => PayPlanSaves.OffsetOvercharged(gridMain,listItems,offset));
 				FillGrid();
+				string text=offset.GetText();
+				if(text!="") {
+					MessageBox.Show(this,text);
+				}
 				return;
 			}
 			List<PayPlanCharge> listChargesToInsert=new List<PayPlanCharge>();

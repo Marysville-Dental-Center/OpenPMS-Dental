@@ -62,8 +62,8 @@ namespace OpenPmsDental {
 				IsOverpaymentOnPrincipal=_isOverpaymentOnPrincipal,
 				CardTransactionNum=_cardTransactionNumToSave
 			};
-			if(IsNew && checkRecurring.Checked) {
-				paymentToSave.CreditCardNum=comboCreditCards.GetSelected<CreditCard>()?.CreditCardNum??0;
+			if(checkRecurring.Checked) {
+				paymentToSave.CreditCardNum=_creditCardRecurring?.CreditCardNum??0;
 			}
 			if(_payment.ProcessStatus!=ProcessStat.OfficeProcessed) {
 				paymentToSave.IsProcessed=checkProcessed.Checked;

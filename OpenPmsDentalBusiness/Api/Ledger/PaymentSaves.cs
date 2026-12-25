@@ -29,7 +29,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public Func<PaySplit,bool> FuncIsEditAnyway { get; set; }=x => false;
 		///<summary>As Payments.AlterLinkedEntries takes it: -1 for no change, 0 for none, else the account the money is deposited to.</summary>
 		public long AccountNumDeposit { get; set; }=-1;
-		///<summary>The saved card of a recurring charge that this payment pays, 0 for none.</summary>
+		///<summary>The saved card whose recurring charge this payment pays, when the window's user has just said so; else 0.</summary>
 		public long CreditCardNum { get; set; }
 		public bool IsFromCollections { get; set; }
 		///<summary>What becomes of a plan's overpayment: true for principal, false for a prepayment, null when nothing is overpaid.</summary>
@@ -111,11 +111,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				body["DepositAccountNum"]=ToKey(paymentToSave.AccountNumDeposit);
 			}
 			bool isRecurringChanged=payment.IsRecurringCC!=(paymentToSave.PaymentOld?.IsRecurringCC??false);
-			if(isRecurringChanged) {
+			bool hasRecurringCard=payment.IsRecurringCC && paymentToSave.CreditCardNum!=0;//also on a stored payment, or for another card: the API joins the payment to it
+			if(isRecurringChanged || hasRecurringCard) {
 				body["IsRecurringCharge"]=payment.IsRecurringCC;
-				if(payment.IsRecurringCC && paymentToSave.CreditCardNum!=0) {
-					body["CreditCardNum"]=paymentToSave.CreditCardNum;
-				}
+			}
+			if(hasRecurringCard) {
+				body["CreditCardNum"]=paymentToSave.CreditCardNum;
 			}
 			//Also when the box was unchecked and checked again for another month in the same window.
 			if(payment.IsRecurringCC && payment.RecurringChargeDate.Year>1880 && (isRecurringChanged || payment.RecurringChargeDate.Date!=paymentToSave.PaymentOld?.RecurringChargeDate.Date)) {

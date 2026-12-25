@@ -142,7 +142,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program), the scans of amendments at `b716e25c` | 43 | 26 | 8 | 9 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021`, the typed notes at `b716e25c` | 24 | 17 | 5 | 2 | 0 |
   | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), served at `9cc367a98` (read on 2026-12-25) | 28 | 18 | 4 | 6 | 0 |
-  | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; the service has the first saves only (`527b3abb`) | 16 | 10 | 5 | 1 | 0 |
+  | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; plans and charges read in the service on 2026-12-25 | 25 | 10 | 6 | 9 | 0 |
   | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity), served at `527b3abb` | 5 | 4 | 1 | 0 | 0 |
   | [Users, user groups and permissions](../port-notes/MA-ROUTE-SECURITY.md#parity), the first half of M-K, by the specification `fa5e3f7` (not served yet) | 14 | 7 | 6 | 1 | 0 |
 

@@ -524,9 +524,15 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **An adjustment of $0.00 on an older day** can be saved by everyone who has Adjustment Edit Zero, not only by users without Adjustment Create.
 - **Adjustment types denied to a user group** are denied to a user only when all the user's groups deny them.
 - **The Audit Trail names the payment plan and the charge** that was added, changed, set to zero or deleted, with the amounts, one line for each charge. Before, it said only "Deleted.", once for several.
-- **A payment plan's charge that you delete on the day it is dated stays deleted.** Before, it was made again the same day, with the plan's terms of that moment. The amount is still owed and the plan ends one period later;
-  to have the charge back, use Add Charge. The same holds for a charge whose date you change: it is no longer made a second time for the old date. This needs an OpenPMS API that knows of it, because the API makes the
-  charges of dynamic payment plans.
+- **Together with the OpenPMS API's next version: a payment plan's charge that you delete on the day it is dated stays deleted.** The API makes the charges of dynamic payment plans, so until it is updated too, the charge is made again as
+  before, with the plan's terms of that moment. With both, the amount is still owed and the plan ends one period later; to have the charge back, use Add Charge. The same holds for a charge whose date you change: it is then no longer made
+  a second time for the old date.
+- **Repeating charges that are quarterly or yearly end with their stop date.** Before, only monthly ones did: a quarterly or yearly charge could be billed once more, up to three months after its stop date. The OpenPMS API runs the repeating
+  charges, so this too needs its next version. **What to look at:** quarterly and yearly repeating charges with a stop date, and a procedure of theirs that is dated after it. An administrator finds them with the first query in the
+  [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-numbers-87-and-90); nothing is changed by itself.
+- **Apply to Recurring Charge works on a payment that was saved before.** Before, checking the box on such a payment didn't tell the recurring charges which card it was for, so the card was charged again for the same month. Now the payment
+  counts for the card you choose, and that card isn't charged again. If you clear the box, the card is due again. **What to look at:** payments on which the box was checked later. An administrator finds them with the second query in the
+  [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-numbers-87-and-90), which also says how to put them right before the next run.
 
 ### Time cards and accounting
 

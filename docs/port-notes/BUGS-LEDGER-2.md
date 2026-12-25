@@ -217,7 +217,7 @@ The Audit Trail's lines of a payment plan's charge name the plan and the charge 
 
 ## Afterwards: number 75
 
-A payment plan's charge that staff delete on the day it is dated stays deleted (owner, 2026-12-24; [section 9](../specs/api-ledger.md#9-bugs-found)), and a charge moved to another date is not made a second time for the date it had.
+Together with the OpenPMS API's next version, which makes the charges of dynamic plans: a payment plan's charge that staff delete on the day it is dated stays deleted (owner, 2026-12-24; [section 9](../specs/api-ledger.md#9-bugs-found)), and a charge moved to another date is not made a second time for the date it had.
 
 - **Schema:** the SQL step `db/migrations/2026122401_pay_plan_periods_skipped.sql` creates the program's own table `payplanperiodskipped`, declared in `PayPlanPeriodSkippedTables`; `new-database.sql` regenerated, 474 tables; the
   adoption rules and the runbook name it. No Open Dental table changes, no layout change, no new text.
@@ -225,3 +225,48 @@ A payment plan's charge that staff delete on the day it is dated stays deleted (
   `Update` mark nothing. `PayPlanEdit.GetListExpectedCharges` and `IssueChargesDueForDynamicPaymentPlans` leave a marked period out.
 - **Tests:** `PayPlanPeriodsSkippedTests` in `tests/BPAYTests` and `PayPlanPeriodSkippedStepTests` in `tests/ForkMigrationTests`. Without the marking, 9 of the 12 in BPAYTests
   failed; the other three are controls (what marks nothing, and a scan of the windows). With it, all 12 pass, with the 20 other payment plan tests of BPAYTests and the step's 5.
+- **The program's part alone is not enough.** The API makes the charges that are due, when a plan is opened and in its nightly run. Until its next version reads the table, it makes the deleted charge again.
+
+## Afterwards: numbers 87 and 90
+
+Both of [section 9](../specs/api-ledger.md#9-bugs-found), 2026-12-25. No schema change, no layout change, no new text.
+
+**87, the stop date of quarterly and yearly repeating charges** (`RepeatCharges.GetBillingDatesHelper`). The dates that it works out are shown nowhere: the Account module and Edit Repeat Charge show the start date, the stop date and the
+frequency, and the window that starts the run shows what the API's run reports. The run itself is the API's, so its part must be there too. `StopDateTests` in `tests/M2RECURTests` (7): quarterly and yearly, without a stop date, the day
+before, on and after the billing date, with billing cycle days on and off, through the run too, and the monthly rule as it was. Without the fix all of them fail but the monthly one.
+
+These charges were billed after their stop date. For an administrator, read-only; the program changes nothing by itself:
+
+```sql
+SELECT r.PatNum,r.RepeatChargeNum,r.ProcCode,IF(r.Frequency=1,'quarterly','yearly') AS Frequency,r.DateStart,r.DateStop,p.ProcNum,p.ProcDate,p.ProcFee
+FROM repeatcharge r
+INNER JOIN procedurelog p ON p.RepeatChargeNum=r.RepeatChargeNum
+WHERE r.Frequency IN(1,2)
+AND r.DateStop>'1880-01-01'
+AND p.ProcDate>r.DateStop
+AND p.ProcStatus=2
+ORDER BY r.PatNum,p.ProcDate;
+```
+
+A charge whose stop date was typed later than the procedure is on the list too, and may be right. One whose repeating charge was deleted since is not.
+
+**90, Apply to Recurring Charge on a stored payment** (`FormPayment`, `RecurringCharges.ApplyPayment`). The card is the one that is chosen when the box is checked. Before, a new payment took the one that the list showed at Save, which is
+another one when a new card was charged and saved in between. The mark's own rule in the run is unchanged: only a marked payment above $0.00 with a row for the card counts. `RecurringMarkTests` in `tests/BPAYTests` (5) drives the window
+itself and asks the run's list of cards that are due. Without the fix all of them fail but the one of a new payment.
+
+These payments are marked and joined to no card, for patients with a card that is charged regularly. For an administrator, read-only:
+
+```sql
+SELECT p.PatNum,p.PayNum,p.PayDate,p.RecurringChargeDate,p.PayAmt
+FROM payment p
+LEFT JOIN recurringcharge r ON r.PayNum=p.PayNum
+WHERE p.IsRecurringCC=1
+AND p.PayAmt>0
+AND p.RecurringChargeDate>'1880-01-01'
+AND r.RecurringChargeNum IS NULL
+AND EXISTS(SELECT 1 FROM creditcard c WHERE c.PatNum=p.PatNum AND c.ChargeAmt>0)
+ORDER BY p.RecurringChargeDate DESC,p.PatNum;
+```
+
+For one of the last two months, before the next run: open the payment, clear Apply to Recurring Charge, choose the card, check the box again, choose the same date, and save. The next run may still charge the card otherwise. For an older
+one, look whether the card was charged for the same period as well: that payment is in the patient's account, made by the recurring charges.

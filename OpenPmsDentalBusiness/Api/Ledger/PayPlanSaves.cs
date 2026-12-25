@@ -31,6 +31,29 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 	}
 
+	///<summary>How far the Fix of the Overcharged Payment Plans report came. The API takes 100 items at a time, so a refusal, or no answer, may come after some of them were done.</summary>
+	public sealed class OverchargedOffset {
+		///<summary>How many items there were.</summary>
+		public int Count { get; internal set; }
+		///<summary>How many of them the API has answered for.</summary>
+		public int CountDone { get; internal set; }
+		///<summary>How many of these got no offset, because they are no longer overcharged or are being saved by someone else.</summary>
+		public int CountNotOffset { get; internal set; }
+
+		///<summary>What staff are told once the list has been read again; "" for nothing. A refusal has been shown already in its own words.</summary>
+		public string GetText() {
+			List<string> listTexts=new List<string>();
+			if(CountDone>0 && CountDone<Count) {
+				listTexts.Add(CountDone+" "+Lans.g("FormRpDPPOvercharged","of the items were done before it stopped.")+" "
+					+Lans.g("FormRpDPPOvercharged","The list shows what is still overcharged: click Fix again to go on."));
+			}
+			if(CountNotOffset>0) {
+				listTexts.Add(CountNotOffset+" "+Lans.g("FormRpDPPOvercharged","of the items got no offset: they are not overcharged any more, or their plan is being saved by someone else."));
+			}
+			return string.Join("\r\n",listTexts);
+		}
+	}
+
 	///<summary>What one of the two plan windows saves.</summary>
 	public sealed class PayPlanToSave {
 		public PayPlan PayPlanCur { get; }
@@ -299,12 +322,21 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		#endregion Production and charges of a dynamic plan
 
 		#region Several plans
-		///<summary>The Fix of the Overcharged Payment Plans report: the API works each amount out itself. saved: the window. Returns how many of the items got no offset, because they are no longer
-		///overcharged or are being saved by someone else.</summary>
-		public static int OffsetOvercharged(object saved,List<(long payPlanNum,PayPlanLinkType linkType,long fKey)> listItems) {
-			JsonObject body=new JsonObject { ["Items"]=new JsonArray(listItems.Select(x => (JsonNode?)new JsonObject { ["PayPlanNum"]=x.payPlanNum,["LinkType"]=x.linkType.ToString(),
-				["FKey"]=x.fKey }).ToArray()) };
-			return LedgerCalls.Save<PayPlansOffset>(saved,ApiOperations.OffsetOverchargedPayPlans,body,what:What).Value!.NotOffset.Count;
+		///<summary>The most items that offsetOverchargedPayPlans takes in one request.</summary>
+		public const int OFFSET_ITEMS_MAX=100;
+
+		///<summary>The Fix of the Overcharged Payment Plans report: the API works each amount out itself. saved: the window. Items beyond OFFSET_ITEMS_MAX go in requests of their own, one after the
+		///other, each with its own key. The first that is refused or gets no answer ends it: what was done before stays done, and offset tells how much that is. Fix again for the list as it is
+		///then goes on: an item that has its offset is not overcharged any more, so none is offset twice, also when the answer alone was lost.</summary>
+		public static void OffsetOvercharged(object saved,List<(long payPlanNum,PayPlanLinkType linkType,long fKey)> listItems,OverchargedOffset offset) {
+			offset.Count=listItems.Count;
+			foreach((long payPlanNum,PayPlanLinkType linkType,long fKey)[] arrayItems in listItems.Chunk(OFFSET_ITEMS_MAX)) {
+				JsonObject body=new JsonObject { ["Items"]=new JsonArray(arrayItems.Select(x => (JsonNode?)new JsonObject { ["PayPlanNum"]=x.payPlanNum,["LinkType"]=x.linkType.ToString(),
+					["FKey"]=x.fKey }).ToArray()) };
+				PayPlansOffset payPlansOffset=LedgerCalls.Save<PayPlansOffset>(saved,ApiOperations.OffsetOverchargedPayPlans,body,what:What).Value!;
+				offset.CountDone+=arrayItems.Length;
+				offset.CountNotOffset+=payPlansOffset.NotOffset.Count;
+			}
 		}
 
 		///<summary>Close Payment Plans in Setup. Returns how many it closed. Run again after a failure it closes the others: a closed plan is never closed twice.</summary>

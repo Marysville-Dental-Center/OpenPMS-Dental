@@ -47,13 +47,40 @@ namespace OpenPmsDentalBusiness {
 			return Crud.RecurringChargeCrud.SelectMany(command);
 		}
 
-		/// <summary>Returns true if the payment passed in has recurring charges, otherwise false.</summary>
-		public static bool HasRecurringChargesForPayment(long payNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),payNum);
+		///<summary>A person has marked a payment as the one that pays a card's recurring charge ("Apply to Recurring Charge"). The next charge of a card is worked out from the marked payments that
+		///a recurringcharge row joins to it (CreditCards.GetRecurringChargeList), so without this row the card would be charged again for the same period. One row for the payment and the card,
+		///however often it is saved. The row of another card, chosen before, is kept without its payment, as when the payment is deleted: with it that card would count as paid too.
+		///A payment that is not marked any more counts for no card, whatever rows it has. familyBalance: less the insurance estimate.</summary>
+		public static void ApplyPayment(Payment payment,CreditCard creditCard,double familyBalance) {
+			Meth.NoCheckMiddleTierRole();
+			List<RecurringCharge> listRecurringCharges=GetMany(SQLWhere.Create(nameof(RecurringCharge.PayNum),ComparisonOperator.Equals,payment.PayNum));
+			List<RecurringCharge> listRecurringChargesOther=listRecurringCharges.FindAll(x => x.CreditCardNum!=creditCard.CreditCardNum);
+			for(int i=0;i<listRecurringChargesOther.Count;i++) {
+				listRecurringChargesOther[i].PayNum=0;
+				Update(listRecurringChargesOther[i]);
 			}
-			string command="SELECT COUNT(*) FROM recurringcharge WHERE PayNum="+POut.Long(payNum);
-			return Db.GetCount(command)!="0";
+			if(listRecurringCharges.Exists(x => x.CreditCardNum==creditCard.CreditCardNum)) {
+				return;
+			}
+			double payPlanBalance=0;
+			if(creditCard.PayPlanNum > 0) {
+				payPlanBalance=PayPlans.GetBalance(creditCard.PayPlanNum);
+			}
+			RecurringCharge recurringCharge=new RecurringCharge();
+			recurringCharge.PatNum=payment.PatNum;
+			recurringCharge.ClinicNum=payment.ClinicNum;
+			recurringCharge.DateTimeCharge=payment.RecurringChargeDate;
+			recurringCharge.ChargeStatus=RecurringChargeStatus.ChargeSuccessful;
+			recurringCharge.FamBal=familyBalance;
+			recurringCharge.PayPlanDue=payPlanBalance;
+			recurringCharge.TotalDue=familyBalance+payPlanBalance;
+			recurringCharge.RepeatAmt=creditCard.ChargeAmt;
+			recurringCharge.ChargeAmt=payment.PayAmt;
+			recurringCharge.UserNum=Security.CurUser.UserNum;
+			recurringCharge.PayNum=payment.PayNum;
+			recurringCharge.CreditCardNum=creditCard.CreditCardNum;
+			recurringCharge.ErrorMsg="This recurring charge was created manually from the Payment window.";
+			Insert(recurringCharge);
 		}
 
 		///<summary></summary>
