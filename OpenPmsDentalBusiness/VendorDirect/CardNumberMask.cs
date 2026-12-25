@@ -132,9 +132,9 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		private static readonly Regex[] _arrayRegexCodes=new[] { 4,3 }.Select(x => new Regex("(?<![A-Za-z0-9_])((?:cvv2?|cvc2?|cid|security code)[^A-Za-z0-9\\r\\n]{0,5})[0-9]{"+x+"}(?![0-9])",
 			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeMax)).ToArray();
 		///<summary>The security code of three digits and of four behind a card number and its expiration with a slash (05/30, 5/2030), from the end of the number. A postal code of five may follow it; other
-		///digits, also those of an amount, say that it is none.</summary>
+		///digits, and a point with digits (an amount), say that it is none.</summary>
 		private static readonly Regex[] _arrayRegexCodesBehindSlash=new[] { 3,4 }.Select(x => new Regex("\\G"+_separator+"(?:0?[1-9]|1[0-2])/(?:[0-9]{4}|[0-9]{2})"+_separator
-			+"([0-9]{"+x+"})(?:"+_separator+"[0-9]{5})?(?![ -]{0,3}[0-9]|[.,/:][0-9])",RegexOptions.CultureInvariant,TimeMax)).ToArray();
+			+"([0-9]{"+x+"})(?:"+_separator+"[0-9]{5})?(?![ -]{0,3}[0-9]|\\.[0-9])",RegexOptions.CultureInvariant,TimeMax)).ToArray();
 		///<summary>How the companies group their numbers.</summary>
 		private static readonly int[][] _arrayGroupings={ new[] { 4,4,4,4 },new[] { 4,4,4,4,3 },new[] { 4,6,5 },new[] { 4,6,4 } };
 
