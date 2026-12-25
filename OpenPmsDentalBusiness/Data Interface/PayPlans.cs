@@ -699,9 +699,7 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			ReplaceTags.ReplaceOneTag(sb,"[APR]",plan.APR.ToStringNetFx(),emailType);
-			//ToString("C") formats such that 5 becomes "$5.00". We append an extra $ to escape "$" during a regex replacement, or else nonsense could happen (it'll look for grouping).
 			string strPayAmt=plan.PayAmt.ToStringNetFx("C");
-			strPayAmt=strPayAmt.Replace("$","$$");
 			ReplaceTags.ReplaceOneTag(sb,"[PaymentAmt]",strPayAmt,emailType);
 			ReplaceTags.ReplaceOneTag(sb,"[NumOfPayments]",plan.NumberOfPayments.ToString(),emailType);
 			frequency=Lans.g("PaymentPlanTermsAndCondtions",frequency);
