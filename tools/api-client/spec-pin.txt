@@ -125,8 +125,11 @@
 # MA-ROUTE-19 to c5d167a with the EHR's records as the program stores them (docs/port-notes/MA-ROUTE-CHART.md: a provider's key served and typed, events without a patient, an amendment before its
 # words, a dose that is a plain number, a tobacco assessment corrected with ChartModule), files with any ending that Windows allows and a document's own number in its description (FillDocNum;
 # docs/port-notes/MA-ROUTE-IMAGES.md, To close by the API). No operation added.
+# UNFINISHED-SAVES to a773682 with what an unfinished ledger save is about (LedgerSave's Amount, TypeDefNum, RecordDate, PatNum, ClinicNum and References) and their number
+# beside the card transactions (UnfinishedSaveCount; docs/specs/unfinished-ledger-saves.md), a stored payment's automatic deposit (AutoDeposit), where a document comes from
+# (the documents' Origin; docs/port-notes/MA-ROUTE-IMAGES.md), and what createMountFromDef answers for a key it has seen. No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=c5d167a5a6a3791d188e2b9704e64f32cf75f16c
+commit=a773682ad305005aff76345641cc0de449d14d52
 version=1.0.0-draft
-bundle-sha256=d7a00ae59e4b4fe1fb6138896c81456eefe3f66c1e819a54159fb2892cf639c7
+bundle-sha256=38cb04a3cd637c05fbb72e2575f75cd8fb1067a5f163853282529a79456f5516
