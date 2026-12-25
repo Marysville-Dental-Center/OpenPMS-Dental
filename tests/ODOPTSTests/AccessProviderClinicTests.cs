@@ -155,6 +155,90 @@ namespace ODOPTSTests {
 			UserClinics.RefreshCache();
 			Assert.AreEqual(a,UserClinics.GetForUser(userod.UserNum).Single().ClinicNum);
 		}
+
+		///<summary>Edit User, opened and saved, with whatever is changed between; what was said.</summary>
+		private static List<string> SaveInEditUser(Userod userod,Action<FormUserEdit>? actionChange=null) {
+			return AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=new FormUserEdit(userod);
+				AccessRig.Call(formUserEdit,"FormUserEdit_Load");
+				actionChange?.Invoke(formUserEdit);
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+		}
+
+		private static string GetClinicsOf(Userod userod) {
+			return string.Join(",",DataCore.GetTable("SELECT ClinicNum FROM userclinic WHERE UserNum="+POut.Long(userod.UserNum)+" ORDER BY ClinicNum").Rows.Cast<System.Data.DataRow>().Select(x => x[0]));
+		}
+
+		[TestMethod]
+		public void EditUser_SavedUnchanged_KeepsAHiddenClinic_AndARestrictionWithoutAClinic() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			long c=NewClinic(isHidden:true);
+			Userod userodHidden=NewClinicUser(true,a,a,c);
+			Userod userodNone=NewClinicUser(true,a);
+			Userod userodFree=NewClinicUser(false,a,c);
+			foreach(Userod userod in new[] { userodHidden,userodNone,userodFree }) {
+				Assert.AreEqual(0,SaveInEditUser(userod).Count,"Nothing is asked.");
+			}
+			Assert.AreEqual(a+" 1 "+a+","+c,UserClinicState(userodHidden)+" "+GetClinicsOf(userodHidden));
+			Assert.AreEqual(a+" 1 ",UserClinicState(userodNone)+" "+GetClinicsOf(userodNone));
+			Assert.AreEqual(a+" 0 ",UserClinicState(userodFree)+" "+GetClinicsOf(userodFree),"Not restricted: a row left from before goes, as it did.");
+		}
+
+		[TestMethod]
+		public void EditUser_AllClinics_TakesTheRestrictionOff() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			long c=NewClinic(isHidden:true);
+			Userod userod=NewClinicUser(true,a,a,c);
+			List<string> listMessages=SaveInEditUser(userod,x => {
+				AccessRig.Get<OpenPmsDental.UI.ListBox>(x,"listClinic").SelectedIndex=0;
+				AccessRig.Get<OpenPmsDental.UI.ListBox>(x,"listClinicMulti").SetAll(false);
+			});
+			Assert.AreEqual(0,listMessages.Count,"All was chosen, so nothing is asked.");
+			Assert.AreEqual("0 0 ",UserClinicState(userod)+" "+GetClinicsOf(userod));
+		}
+
+		[TestMethod]
+		public void EditUser_WithTheLastClinicTakenAway_AsksFirst() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			Userod userod=NewClinicUser(true,a,a);
+			List<string> listMessages=SaveInEditUser(userod,x => AccessRig.Get<OpenPmsDental.UI.ListBox>(x,"listClinicMulti").SetAll(false));
+			Assert.AreEqual(1,listMessages.Count);
+			StringAssert.Contains(listMessages[0],"sees every clinic");
+		}
+
+		[TestMethod]
+		public void EditUser_WithClinicsTurnedOff_LeavesTheClinicsOfTheUserAlone() {
+			long a;
+			Userod userod;
+			using(PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"))) {
+				a=NewClinic();
+				userod=NewClinicUser(true,a,a);
+			}
+			using PrefsFor prefsForOff=new PrefsFor((PrefName.EasyNoClinics,"1"));
+			Assert.AreEqual(0,SaveInEditUser(userod).Count);
+			Assert.AreEqual(a+" 1 "+a,UserClinicState(userod)+" "+GetClinicsOf(userod));
+		}
+
+		[TestMethod]
+		public void ApiSession_OfARestrictedUserWithoutAClinic_NamesNone() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.ClinicTrackLast,"None"));
+			long a=NewClinic();
+			try {
+				Security.CurUser=NewClinicUser(true,a);
+				Clinics.LoadClinicNumForUser();
+				Assert.IsNull(OpenPmsDentalBusiness.Api.ApiConnection.GetClinicNum());
+				Security.CurUser=NewClinicUser(true,a,a);
+				Clinics.LoadClinicNumForUser();
+				Assert.AreEqual(a,OpenPmsDentalBusiness.Api.ApiConnection.GetClinicNum());
+			}
+			finally {
+				Clinics.LoadClinicNumForUser("0");
+			}
+		}
 		#endregion Restriction to clinics (12)
 
 		#region Clinics (22, 29)

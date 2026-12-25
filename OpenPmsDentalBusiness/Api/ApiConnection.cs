@@ -179,11 +179,16 @@ namespace OpenPmsDentalBusiness.Api {
 			return isDomain ? ApiAuthMethod.OperatingSystem : ApiAuthMethod.Password;
 		}
 
-		///<summary>The clinic the program works in, when clinics are on; null otherwise.</summary>
+		///<summary>The clinic the program works in, when clinics are on; null otherwise, and for a user who is restricted to clinics and has none: such a user works in no clinic, and a session that
+		///named their default one would be refused.</summary>
 		public static long? GetClinicNum() {
 			long clinicNum=0;
-			ODException.SwallowAnyException(() => clinicNum=PrefC.HasClinicsEnabled ? Clinics.ClinicNum : 0);
+			ODException.SwallowAnyException(() => clinicNum=PrefC.HasClinicsEnabled && !IsRestrictedWithoutClinic(Security.CurUser) ? Clinics.ClinicNum : 0);
 			return clinicNum>0 ? (long?)clinicNum : null;
+		}
+
+		private static bool IsRestrictedWithoutClinic(Userod? userod) {
+			return userod!=null && userod.ClinicIsRestricted && Clinics.GetForUserod(userod).Count==0;
 		}
 
 		///<summary>Ends the signed-in user's session, if one is open (log off, user switch, exit): lets the queued recall syncs finish (RecallSyncs,

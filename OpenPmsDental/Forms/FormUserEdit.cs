@@ -398,9 +398,25 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<UserClinic> listUserClinics=new List<UserClinic>();
+			bool isStillRestricted=_userodOld.ClinicIsRestricted;//with clinics turned off nothing of this is shown, and it stays as it was
 			if(PrefC.HasClinicsEnabled) {//Check to see if users have restricted clinics set.
 				for(int i=0;i<listClinicMulti.SelectedIndices.Count;i++) {
 					listUserClinics.Add(new UserClinic(_listClinics[listClinicMulti.SelectedIndices[i]].ClinicNum,UserodCur.UserNum));
+				}
+				bool isForAll=listClinic.SelectedIndex==0;
+				List<UserClinic> listUserClinicsOld=UserClinics.GetForUser(UserodCur.UserNum);
+				if(_userodOld.ClinicIsRestricted && !isForAll) {
+					//The user's clinics that are hidden now are not in the list. They stay the user's.
+					listUserClinics.AddRange(listUserClinicsOld.FindAll(x => !_listClinics.Exists(y => y.ClinicNum==x.ClinicNum)).Select(x => new UserClinic(x.ClinicNum,UserodCur.UserNum)));
+				}
+				isStillRestricted=listUserClinics.Count>0;
+				if(!isStillRestricted && _userodOld.ClinicIsRestricted && !isForAll) {
+					if(listUserClinicsOld.Count==0 || _isFromCentralUserEdit) {
+						isStillRestricted=true;//restricted without a clinic, before and now: nobody chose that this user sees every clinic
+					}
+					else if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This user was restricted to clinics. With no clinic chosen the user sees every clinic. Continue?")) {
+						return;
+					}
 				}
 				//If they set the user up with a default clinic and it's not in the restricted list, return.
 				if(listUserClinics.Count>0 && (listClinic.SelectedIndex==0 || !listUserClinics.Exists(x => x.ClinicNum==_listClinics[listClinic.SelectedIndex-1].ClinicNum))) {
@@ -408,16 +424,10 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			if(!PrefC.HasClinicsEnabled || listClinic.SelectedIndex==0) {
-				UserodCur.ClinicNum=0;
+			if(PrefC.HasClinicsEnabled) {
+				UserodCur.ClinicNum=listClinic.SelectedIndex==0 ? 0 : _listClinics[listClinic.SelectedIndex-1].ClinicNum;
 			}
-			else {
-				UserodCur.ClinicNum=_listClinics[listClinic.SelectedIndex-1].ClinicNum;
-			}
-			UserodCur.ClinicIsRestricted=false;//This is kept in sync with their choice of "All".
-			if(listClinicMulti.SelectedIndices.Count>0) {
-				UserodCur.ClinicIsRestricted=true;
-			}
+			UserodCur.ClinicIsRestricted=isStillRestricted;
 			UserodCur.IsHidden=checkIsHidden.Checked;
 			UserodCur.IsPasswordResetRequired=checkRequireReset.Checked;
 			UserodCur.UserName=textUserName.Text;
@@ -524,7 +534,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 						" added to User group(s): "+string.Join(", ",listUserGroupsAdded.Select(x => x.Description).ToArray())+" by: "+Security.CurUser.UserName);
 				}
 			}
-			if(UserClinics.Sync(listUserClinics,UserodCur.UserNum)) {//Either syncs new list, or clears old list if no longer restricted.
+			if(PrefC.HasClinicsEnabled && UserClinics.Sync(listUserClinics,UserodCur.UserNum)) {//Either syncs new list, or clears old list if no longer restricted.
 				DataValid.SetInvalid(InvalidType.UserClinics);
 			}
 			bool isUserOdPrefCacheInvalid=false;

@@ -48,8 +48,11 @@ Restricted means the clinics chosen for the user, with or without a default clin
 - With clinics turned off nobody is restricted.
 - Database Maintenance gives a restricted user without a valid default clinic one of their clinics and keeps the restriction; a user without any is named in its log.
 - Edit User shows the clinics of a restricted user without a default clinic, and asks for a default before it saves.
+- Edit User keeps a user's clinics that are hidden now, and a restriction without any clinic; with clinics turned off it leaves both alone. A restriction ends when **All** is chosen as the default clinic, or
+  when the last clinic is taken away and the question that follows is answered with Yes.
+- The OpenPMS API's session of a restricted user without a clinic names none.
 
-Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseMaintenance_...`, `EditUser_ARestrictedUser_...`), `OpenPmsApiTests.RecordNamesTests`.
+Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseMaintenance_...`, `EditUser_...`, `ApiSession_...`), `OpenPmsApiTests.RecordNamesTests`.
 
 ## Providers and clinics
 
