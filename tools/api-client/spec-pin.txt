@@ -134,8 +134,10 @@
 # MA-ROUTE-21 to b1486fa with what the program stores in supplies and accounting (docs/port-notes/MA-ROUTE-ACCT.md, To close by the API; confirmSupplyMaterials' larger lists), card numbers
 # masked in accounting entries (docs/port-notes/TYPED-NOTES.md), a supply as a kind of named record (RecordReference's Supply), and two alerts of the work list: a claim on hold that nothing
 # sends, and a change of supplies that was not finished (docs/specs/alert-open-targets.md). No operation added.
+# CHARGES-NOT-FINISHED to 6f83ac7 with the patients whose charge could not be made or deleted in a run of finance, billing or late charges (WorkflowBillingChargeRun's Failures;
+# docs/specs/charges-not-finished.md) and the alert of such a run. No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=b1486faa8dd9b5220ba2635aec723ceb9c510ac4
+commit=6f83ac7fd083b9b18146805f3aa3d8fae9185e59
 version=1.0.0-draft
-bundle-sha256=b3a0782eed0ec38ec747fca61f355d6ef3e53a5cfa37ddd5af0833491354fa2f
+bundle-sha256=804adcb0ecd1622d25e07e888a54c623377ccf1e9fc88493891a8c0b4f6bbb0d
