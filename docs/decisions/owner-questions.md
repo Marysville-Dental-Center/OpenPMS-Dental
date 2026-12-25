@@ -3861,3 +3861,13 @@ Asked as cards; each answer is the recommended one.
 - **The headings Show i and Edit CDS of Decision Support Setup** (gallery G-CDS-HEADINGS), which were exchanged: "Approve (Recommended)". The stored marks stay as they are.
 - **Card Transactions, opened for a save that is not listed yet**, says so in its box: "Approve (Recommended)".
 - **Card Transactions, a recurring charge whose details the server can't read any more**: "Approve (Recommended)".
+
+## Ask the payer, a send without a file, and what a new clinic left without a clinic (2026-12-25)
+
+Asked as cards.
+
+- **Claims that may be with the payer:** every message says to ask the payer before the claim is sent again, none to look on the payer's site (gallery G-MAY-BE-WITH-PAYER, drawn again): "Approve (Recommended)".
+- **Legacy Open Dental claims, "Use Claim Export Path" off:** a connection that takes files gets none, so nothing leaves the computer. Such a send is refused with the reason, and the claims stay Waiting to Send, unless a plug-in does the sending:
+  "Yes, refuse it (Recommended)" ([legacy-claims-sending.md](../specs/legacy-claims-sending.md)).
+- **The own settings of new clinics** that were stored without a clinic by mistake (default billing type, benefits always to the patient, receive claims automatically) are removed by the update: "Yes remove." Nothing else that has no clinic is touched
+  ([port note](../port-notes/BUGS-ACCESS.md)).
