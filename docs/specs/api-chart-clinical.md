@@ -860,8 +860,9 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     box does not show. Rule: the date is compared to the second. **Fixed.**
 85. **W** `F/FormEhrSetup.cs`: without the Setup permission every button of Setup, Chart, EHR that changes something is hidden, but Internal OID Registry, which changes the practice's identifiers, stayed. Rule: it is
     hidden too; the lists of codes, which are only looked at, and Emergency Now stay for everybody. **Fixed**; `saveOidInternals` needs Setup.
-86. **W** `DI/SchoolCourses.cs`, `Delete`: a course is deleted while evaluation forms or evaluations have it, and the lists and the report join the course, so they are in no list any more. Rule: refused, `Course already in use
-    by 'evaluation forms' table.`, `Course already in use by 'evaluations' table.`; those that were lost show again with `(deleted course)`. **Fixed.** Rule for the API: `deleteSchoolCourse` refuses with the same words.
+86. **W** `DI/SchoolCourses.cs`, `Delete`: a course is deleted while evaluation forms or evaluations have it, and the lists and the report join the course, so they are in no list any more. Rule: refused, `Course is in use by
+    evaluation forms.`, `Course is in use by evaluations.`; those that were lost show again with `(deleted course)`. **Fixed.** `deleteSchoolCourse` names the kinds (`UsedBy`; specification `36d454b`), and
+    the program says its own sentence for the first of them, the same as without the API.
 87. **W** a date that a window asks for is stored as the year 1 when its box is empty (`IsValid()` is true for an empty box, `PIn.DateT` answers the year 1): an encounter (`F/FormEncounterEdit.cs`), an assessment and an
     intervention of tobacco use (`F/FormMedical.cs`, `F/FormEhrPatientSmoking.cs`), a laboratory and a radiology order of 2011 (`F/FormEhrMedicalOrderLabEdit.cs`, `-RadEdit.cs`: a message, and stored all the same), a prescription
     (`F/FormRxEdit.cs`). Rule: the date is asked for. One stored without a date earlier shows an empty box, which may stay empty when something else is corrected (a counted event too, `F/FormEhrMeasureEventEdit.cs`); a

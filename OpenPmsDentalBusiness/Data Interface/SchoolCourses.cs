@@ -5,6 +5,7 @@ using System.Data;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -107,38 +108,48 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
-		///<summary></summary>
+		///<summary>What keeps a course from being deleted, in the order it is said; the API's kinds.</summary>
+		private static readonly string[] _arrayKindsInUse=new[] { "ReqNeeded","ReqStudent","EvaluationDef","Evaluation" };
+
+		///<summary>"" for a kind the program does not know.</summary>
+		private static string GetTextInUse(string kind) {
+			switch(kind) {
+				case "ReqNeeded":
+					return Lans.g("SchoolCourses","Course already in use by 'requirements needed' table.");
+				case "ReqStudent":
+					return Lans.g("SchoolCourses","Course already in use by 'student requirements' table.");
+				case "EvaluationDef":
+					return Lans.g("SchoolCourses","Course is in use by evaluation forms.");
+				case "Evaluation":
+					return Lans.g("SchoolCourses","Course is in use by evaluations.");
+				default:
+					return "";
+			}
+		}
+
+		///<summary>Throws, with the reason for the user, while something has the course.</summary>
 		public static void Delete(long courseNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),courseNum);
 				return;
 			}
 			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: refused in the program's words while it is in use
-				HealthSaves.DeleteRow<SchoolCourse>(courseNum);
+				try {
+					HealthSaves.DeleteRow<SchoolCourse>(courseNum);
+				}
+				catch(Api.ApiInUseException ex) when(ex.UsedByKinds.Any(x => GetTextInUse(x.kind)!="")) {
+					string kind=_arrayKindsInUse.First(x => ex.UsedByKinds.Any(y => y.kind==x));
+					throw new Exception(GetTextInUse(kind),ex);
+				}
 				return;
 			}
-			//check for attached reqneededs---------------------------------------------------------------------
-			string command="SELECT COUNT(*) FROM reqneeded WHERE SchoolCourseNum = '"
-				+POut.Long(courseNum)+"'";
-			DataTable table=Db.GetTable(command);
-			if(PIn.String(table.Rows[0][0].ToString())!="0") {
-				throw new Exception(Lans.g("SchoolCourses","Course already in use by 'requirements needed' table."));
-			}
-			//check for attached reqstudents--------------------------------------------------------------------------
-			command="SELECT COUNT(*) FROM reqstudent WHERE SchoolCourseNum = '"
-				+POut.Long(courseNum)+"'";
-			table=Db.GetTable(command);
-			if(PIn.String(table.Rows[0][0].ToString())!="0") {
-				throw new Exception(Lans.g("SchoolCourses","Course already in use by 'student requirements' table."));
-			}
-			//check for attached evaluation forms and evaluations: they would have a course that no longer exists---------
-			command="SELECT COUNT(*) FROM evaluationdef WHERE SchoolCourseNum = "+POut.Long(courseNum);
-			if(Db.GetCount(command)!="0") {
-				throw new Exception(Lans.g("SchoolCourses","Course already in use by 'evaluation forms' table."));
-			}
-			command="SELECT COUNT(*) FROM evaluation WHERE SchoolCourseNum = "+POut.Long(courseNum);
-			if(Db.GetCount(command)!="0") {
-				throw new Exception(Lans.g("SchoolCourses","Course already in use by 'evaluations' table."));
+			string command;
+			//An evaluation form or an evaluation would have a course that no longer exists.
+			foreach(string kind in _arrayKindsInUse) {
+				command="SELECT COUNT(*) FROM "+kind.ToLowerInvariant()+" WHERE SchoolCourseNum = "+POut.Long(courseNum);//the kinds are the names of the tables
+				if(Db.GetCount(command)!="0") {
+					throw new Exception(GetTextInUse(kind));
+				}
 			}
 			//delete---------------------------------------------------------------------------------------------
 			command= "DELETE from schoolcourse WHERE SchoolCourseNum = '"

@@ -181,12 +181,12 @@ namespace BPROCTests {
 			long gradingScaleNum=GradingScales.Insert(new GradingScale { Description=Unique("Scale"),ScaleType=EnumScaleType.Percentage });
 			string title=Unique("Example");
 			long evaluationDefNum=EvaluationDefs.Insert(new EvaluationDef { SchoolCourseNum=schoolCourseNum,GradingScaleNum=gradingScaleNum,EvalTitle=title });
-			StringAssert.Contains(Assert.ThrowsExactly<Exception>(() => SchoolCourses.Delete(schoolCourseNum)).Message,"Course already in use by 'evaluation forms' table.");
+			StringAssert.Contains(Assert.ThrowsExactly<Exception>(() => SchoolCourses.Delete(schoolCourseNum)).Message,"Course is in use by evaluation forms.");
 			EvaluationDefs.Delete(evaluationDefNum);
 			long provNum=NewProvider("ClinSchool");
 			long evaluationNum=Evaluations.Insert(new Evaluation { SchoolCourseNum=schoolCourseNum,GradingScaleNum=gradingScaleNum,EvalTitle=title,StudentNum=provNum,InstructNum=provNum,
 				DateEval=DateTime.Today,OverallGradeShowing="",Notes="" });
-			StringAssert.Contains(Assert.ThrowsExactly<Exception>(() => SchoolCourses.Delete(schoolCourseNum)).Message,"Course already in use by 'evaluations' table.");
+			StringAssert.Contains(Assert.ThrowsExactly<Exception>(() => SchoolCourses.Delete(schoolCourseNum)).Message,"Course is in use by evaluations.");
 			//As a course could be deleted before.
 			evaluationDefNum=EvaluationDefs.Insert(new EvaluationDef { SchoolCourseNum=schoolCourseNum,GradingScaleNum=gradingScaleNum,EvalTitle=title });
 			DataCore.NonQ("DELETE FROM schoolcourse WHERE SchoolCourseNum="+POut.Long(schoolCourseNum));

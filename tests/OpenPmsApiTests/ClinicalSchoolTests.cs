@@ -46,6 +46,14 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiRowTables.Get<B.SchoolCourse>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"in_use","Course already in use by 'requirements needed' table."),
 				call => "/schoolcourses/3");
 			StringAssert.Contains(Assert.Throws<ApiException>(() => B.SchoolCourses.Delete(3)).Message,"Course already in use by 'requirements needed' table.");
+			//Its kinds are said in the program's words, the first of them as without the API; one it does not know leaves the API's sentence.
+			foreach((string[] arrayKinds,string text) in new[] { (new[] { "Evaluation","EvaluationDef" },"Course is in use by evaluation forms."),(new[] { "Evaluation" },"Course is in use by evaluations."),
+				(new[] { "Other" },"In use.") })
+			{
+				_kit.Api.Serve(ApiRowTables.Get<B.SchoolCourse>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"in_use","In use.",
+					x => x["UsedBy"]=new JsonArray(arrayKinds.Select(y => (JsonNode?)new JsonObject { ["Kind"]=y,["Count"]=1 }).ToArray())),call => "/schoolcourses/3");
+				StringAssert.Contains(Assert.Throws<Exception>(() => B.SchoolCourses.Delete(3)).Message,text);
+			}
 		}
 
 		[TestMethod]
