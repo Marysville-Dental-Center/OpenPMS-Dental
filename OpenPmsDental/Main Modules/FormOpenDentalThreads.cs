@@ -98,6 +98,7 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginPredetCatchUpThread",LogPath.Threads,() => BeginPredetCatchUpThread());//PREDET-CATCHUP
 					Logger.LogActionIfOverTimeLimit("BeginCommlogsKeptThread",LogPath.Threads,() => BeginCommlogsKeptThread());//MA-ROUTE-TASKS
 					Logger.LogActionIfOverTimeLimit("BeginPunchesThread",LogPath.Threads,() => BeginPunchesThread());//MA-ROUTE-ACCT
+					Logger.LogActionIfOverTimeLimit("BeginCardResultsKeptThread",LogPath.Threads,() => BeginCardResultsKeptThread());//MA-ROUTE-LEDGER
 					Logger.LogToPath("Started threads",LogPath.Threads,LogPhase.Unspecified);
 					return;
 				}
@@ -119,6 +120,7 @@ namespace OpenPmsDental {
 						case FormODThreadNames.ClaimReport:
 						case FormODThreadNames.LogOff:
 						case FormODThreadNames.PunchesWaiting:
+						case FormODThreadNames.CardResultsKept:
 						case FormODThreadNames.ODServiceMonitor:
 						case FormODThreadNames.Podium:
 						case FormODThreadNames.ReplicationMonitor:
@@ -774,7 +776,9 @@ namespace OpenPmsDental {
 			///</summary>
 			PredetCatchUp,
 			///<summary>MA-ROUTE-ACCT: sends the punches that wait on this computer for the OpenPMS API.</summary>
-			PunchesWaiting
+			PunchesWaiting,
+			///<summary>MA-ROUTE-LEDGER: sends the card companies' answers that this computer keeps to the OpenPMS API.</summary>
+			CardResultsKept
 		}
 	}
 }

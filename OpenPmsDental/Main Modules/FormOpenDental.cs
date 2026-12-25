@@ -38,6 +38,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDentalBusiness.Api.Workflow;
@@ -1588,6 +1589,9 @@ namespace OpenPmsDental{
 					_menuItemOnlinePayments.Available=false;
 					_menuItemPatPortalTransactions.Available=false;
 				}
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: Card Transactions has the cards of the desk too
+					_menuItemPatPortalTransactions.Available=CardListReader.IsUsed();
+				}
 				_menuItemFeeSchedGroups.Available=PrefC.GetBool(PrefName.ShowFeeSchedGroups);
 				bool isLateChargeFeatureActive=PrefC.GetBool(PrefName.ShowFeatureLateCharges);
 				if(isLateChargeFeatureActive) {
@@ -1677,6 +1681,9 @@ namespace OpenPmsDental{
 					Bridges.PaperlessTechnology.InitializeFileWatcher();
 				}
 				_menuItemCareCreditTransactions.Available=Programs.GetCur(ProgramName.CareCredit).Enabled;
+				if(LedgerCalls.IsOn()) {
+					_menuItemPatPortalTransactions.Available=CardListReader.IsUsed();
+				}
 				//Rule 7: the Advertising menu (Postcards) shows only while the PostcardMania program link is enabled.
 				_menuItemAdvertising.Available=VendorDirect.PostcardsMenu.IsAvailable();
 			}
@@ -6295,6 +6302,10 @@ namespace OpenPmsDental{
 		}
 
 		private void menuItemXWebTrans_Click(object sender,EventArgs e) {
+			if(LedgerCalls.IsOn()) {
+				OpenCardTransactions(0,0);
+				return;
+			}
 			if(_formXWebTransactions==null || _formXWebTransactions.IsDisposed) {
 				_formXWebTransactions=new FormXWebTransactions();
 				_formXWebTransactions.FormClosed+=new FormClosedEventHandler((o,e1) => { _formXWebTransactions=null; });

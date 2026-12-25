@@ -58,6 +58,7 @@ namespace OpenPmsDentalBusiness {
 				case RecordKind.Era:
 				case RecordKind.Delivery:
 				case RecordKind.Mailing:
+				case RecordKind.CardTransaction:
 					return true;
 				default:
 					return false;

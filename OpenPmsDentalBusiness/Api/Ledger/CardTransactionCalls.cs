@@ -126,6 +126,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 	public static class CardTransactionCalls {
 		public const string What="card transaction";
 		public const string CodeSameAmountToday="same_amount_today";
+		///<summary>Another of the same amount waits for its answer, or nobody knows it: the refusal names it.</summary>
+		public const string CodeOpen="card_transaction_open";
 		public const string AccountStateNeedsPerson="NeedsPerson";
 		private const string CodeState="card_transaction_state";
 
@@ -374,23 +376,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return cardTransaction.TransactionID==cardTransaction.Reference ? "" : cardTransaction.TransactionID??"";
 		}
 
-		#region The list
-		///<summary>Every try at the desk, newest first: the only place where a declined one is listed. A filter that is 0 or "" is left out.</summary>
-		public static List<CardTransaction> List(long patNum=0,string state="",string accountState="",DateTime dateFrom=default,DateTime dateTo=default) {
-			List<(string name,string value)> listQuery=new List<(string name,string value)>();
-			void Add(string name,string value) {
-				if(value!="") {
-					listQuery.Add((name,value));
-				}
-			}
-			Add("PatNum",patNum==0 ? "" : ProcedureCalls.ToText(patNum));
-			Add("State",state);
-			Add("AccountState",accountState);
-			Add("DateFrom",dateFrom.Year<1880 ? "" : PaymentSaves.ToDate(dateFrom).GetValue<string>());
-			Add("DateTo",dateTo.Year<1880 ? "" : PaymentSaves.ToDate(dateTo).GetValue<string>());
-			return LedgerCalls.Read<CardTransactionList>(ApiOperations.ListCardTransactions,null,listQuery.ToArray()).Value!.Items;
-		}
-
+		#region Settle
 		public const string SettleCharged="Charged";
 		public const string SettleNotCharged="NotCharged";
 		public const string SettleLink="Link";
@@ -412,7 +398,22 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			return LedgerCalls.Save<CardTransaction>(saved,ApiOperations.SettleCardTransaction,body,funcAsk,LedgerCalls.Path("CardTransactionNum",cardTransactionNum),what:What).Value!;
 		}
-		#endregion The list
+
+		///<summary>What a person found at the card company about a recurring charge that nobody knows. transactionID: the company's number, for one that was charged. saved: the window's row.</summary>
+		public static WorkflowRecurringChargeAttempt SettleRecurring(object saved,long recurringChargeNum,bool isCharged,string transactionID) {
+			JsonObject body=new JsonObject { ["Outcome"]=isCharged ? SettleCharged : SettleNotCharged };
+			if(isCharged) {
+				body["TransactionId"]=transactionID;
+			}
+			return LedgerCalls.Save<WorkflowRecurringChargeAttempt>(saved,ApiOperations.ResolveRecurringChargeInDoubt,body,null,LedgerCalls.Path("RecurringChargeNum",recurringChargeNum),
+				what:"recurring charge").Value!;
+		}
+
+		///<summary>Ends a save that wrote an account in part and can't go on: a person has put the account right by hand. Nothing is written to the ledger.</summary>
+		public static void CloseLedgerSave(object saved,long ledgerSaveNum) {
+			LedgerCalls.Save<LedgerSave>(saved,ApiOperations.SettleLedgerSave,new JsonObject { ["Action"]=SettleClose },null,LedgerCalls.Path("LedgerSaveNum",ledgerSaveNum),what:What);
+		}
+		#endregion Settle
 
 		#region CareCredit
 		///<summary>CareCredit's page for a purchase: the payment goes with it as a draft and is written once CareCredit says that the purchase was made, also days later. No payment is there

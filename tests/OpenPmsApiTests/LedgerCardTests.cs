@@ -729,14 +729,13 @@ namespace OpenPmsApi.Tests {
 
 		#region The list, and CareCredit
 		[TestMethod]
-		public void TheList_AndASettledTransaction() {
+		public void ASettledTransaction_IsRecorded() {
 			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
 			CardTransactionCalls.TryRecord(cardRun,new CardOutcome(CardOutcome.Unknown),out _);
 			_kit.TakeRequests();
-			Assert.AreEqual(0,CardTransactionCalls.List(5,"InDoubt",dateFrom:new DateTime(2026,12,1)).Count);
 			CardTransactionCalls.Settle(new object(),cardRun.CardTransactionNum,CardTransactionCalls.SettleCharged,"R-1001",50,0,_kit.Yes);
 			AssertJson("{'Action':'Charged','TransactionID':'R-1001','Amount':50}",_kit.GetBody());
-			_kit.AssertRequests("GET /cardtransactions?PatNum=5&State=InDoubt&DateFrom=2026-12-01","POST /cardtransactions/"+cardRun.CardTransactionNum+"/Settle");
+			_kit.AssertRequests("POST /cardtransactions/"+cardRun.CardTransactionNum+"/Settle");
 			Assert.AreEqual(1,_kit.GetPayments().Count);
 		}
 

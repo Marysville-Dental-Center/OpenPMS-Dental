@@ -1,7 +1,8 @@
 # Card Transactions: one window for every card tried, and for settling one that nobody knows
 
-Status (2026-12-24): design, not built; the owner's choices are answered (last section). Part of [the ledger's move to the OpenPMS API](api-ledger.md#72-windows) ([port note](../port-notes/MA-ROUTE-LEDGER.md)): the API keeps a list of
-every card transaction, and the program's calls for it exist (`CardTransactionCalls.List` and `Settle`).
+Status (2026-12-24): built, and shown once the ledger is saved through the OpenPMS API; the owner's choices are answered (last section). Part of [the ledger's move to the OpenPMS API](api-ledger.md#72-windows)
+([port note](../port-notes/MA-ROUTE-LEDGER.md)). For staff: [Settle a card transaction that nobody knows](../how-to/settle-a-card-transaction.md). The pictures here are the design's drawings; the last sections say what
+was built otherwise.
 
 **The jobs.** Staff ask "did this card go through?" and see the declined ones. And when an answer got lost, one person looks at the card company's site and tells the program what happened.
 
@@ -22,7 +23,7 @@ What is there today:
 | The Audit Trail | a line for each decline and each unknown | stays; it can't be settled there |
 | The Alerts window | the API's alert of a transaction nobody knows, a late approval, an accounting entry to make by hand | **Open** goes to Card Transactions, on that row |
 
-**Recommended: one window, Tools > Card Transactions**, in Patient Portal Transactions' place, as [U12](ui-organization.md#3-the-rules) asks: "what became of this card?" is one job, wherever the card was run. In the menu it stands
+**One window, Tools > Card Transactions**, in Patient Portal Transactions' place, as [U12](ui-organization.md#3-the-rules) asks: "what became of this card?" is one job, wherever the card was run. In the menu it stands
 before CareCredit Transactions, by the alphabet (U7). One shortcut (U5): when a card is refused because the same amount is still open for the patient, the message offers **Open Card Transactions**, on that row.
 
 **Rejected:**
@@ -49,7 +50,7 @@ An ordinary window that can stay open beside the program. Two tabs:
 | Patient | `PatNum` | for an insurer's card: "Example Dental Plan (insurer)" |
 | Amount | approved, else asked | a refund and a void with a minus |
 | When | started, in this computer's time | |
-| Type | `Kind` | Sale, Debit, Hold (an authorization), Sale by voice approval (a force), Refund, Void, Card saved, Recurring, Portal |
+| Type | `Kind` | Sale, Debit, Hold (an authorization), Voice approval (a force), Refund, Void, Card saved, Recurring, Portal |
 | Card Company | `Source` | X-Charge, PayConnect, PaySimple, Global Payments V1 or V2, X-Web |
 | Card | brand and last four | empty while the answer is not there, but for a saved card |
 | Who, Computer | `UserNum`, `ComputerName` | "(this)" behind this computer |
@@ -142,19 +143,32 @@ To be built with this window, and before the area is switched on:
 Nothing changes: the menu has Patient Portal Transactions, only with online payments on, as today. There is no list to show then; a decline is in the Audit Trail only. The release that switches the area on renames the item, and from
 then on it is there on every computer with a card company or online payments set up, not only with online payments. When the API can't be reached, the item is there, and the window says so, with what this computer keeps.
 
-## For the API's session
+## What the API gives
 
-1. The list says which rows have an alert to close (late, second charge, by hand): a field, or a filter "to settle" with all of them, so that the tab's count is one request.
-2. Filters by clinic and by card company; and the clinics a user may see hold for the list.
-3. The company's own number for the request, where the program keeps one (PayConnect's invoice or order number, PaySimple's `OrderId`): a field of `sendCardTransaction`, so that the box can say what to look for. Today it is only in the
-   message that staff saw. Better still, the program uses the transaction's `Reference` there, as it does for Global Payments V2's saved cards.
-4. `NotCharged` for a recurring charge from here must not charge the card with the next run by surprise: the answer says when it is due again.
+`listCardTransactions` has a filter for what somebody has to act on (`NeedsAction`), with every reason (`ActionReasons`) and their count (`ActionCount`), and filters by clinic, card company, patient, state and day. The recurring
+charges that nobody knows come with it in a list of their own, are counted too, and are settled by `resolveRecurringChargeInDoubt`, whose answer says when the card is due again. `ProcessorReference` is the company's own number of the
+order; everywhere else the company gets the transaction's `Reference`.
 
-## Building it
+## As it was built
 
-One package after the owner's answers: the rename and the two tabs in F/FormXWebTransactions (its rows of today stay the program's own read), `List` with its pages (100 a request; today's call reads the first only), the
-Settle window, the alert's target (`AlertOpenKind`), sending at sign-in and every five minutes, and the four points on refused answers. Tests: each state's word, what Settle sends for each answer, a kept row without Settle, a refusal
-for good shown and not sent again, another database's file left alone, the area off. A how-to guide, and a gallery at 100% and 150%.
+- **Two windows in the code, one for staff.** `FormCardTransactions` is new. While the ledger isn't the API's, `FormXWebTransactions` stays in the menu as it was; the void and return of a portal payment are one code for both
+  (`PortalPaymentL`). The release that switches the area on may remove the old one.
+- **The filters stand above the tabs,** for both of them. To settle doesn't use the days and the status.
+- **One button, Settle, for every yellow row,** in place of Done, Send Again, Copy and Remove from This Computer: they are answers in its window.
+
+| Row | The question | Answers | Sent |
+|---|---|---|---|
+| On the account, and something has to be looked at (late, charged twice, another result, an accounting transaction, a deposit's amount, notes, a voided refund's adjustments) | "Is this done?", with every reason | Yes, it is done | `Close`, which ends all of them |
+| On the account in part, and the server can't go on | "Is the account right now?" | Yes: it was put right by hand | `settleLedgerSave`, `Close` |
+| Refused by the server, on the computer that has the answer | the server's reason | Send it again; or take it off this computer, asked once more and logged | the result again; nothing |
+| A card that nobody knows to be stored | "The card company was asked to store a card, and its answer did not arrive." | Done: its token is gone either way, so the card is added again if it is wanted | `NotCharged` |
+
+- **The status "Approved, to check"** is for those that are on the account and yellow; "Approved, recorded in part" for the second row above.
+- **When the account has a payment that may be this one** (`payment_exists`), the program names the patient's payment of that amount. Yes links it, No makes another.
+- **`Write` can be refused** when the server no longer has what the payment was for: the window says to enter the payment by hand and settle the row again with Yes.
+- **An answer that this computer keeps** is sent at sign-in and every five minutes, but not one younger than two minutes: the window that got it is sending it.
+- **When the API can't be reached** the window says so and lists what this computer keeps.
+- **A card refused because the same amount is still open** offers this window on that row, and so does the name of a card transaction in a text.
 
 ## For the owner
 

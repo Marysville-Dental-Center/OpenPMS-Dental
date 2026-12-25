@@ -249,6 +249,12 @@ namespace OpenPmsDental {
 					case AlertOpenKind.CareCreditTransactions://OS-VENDOR: a batch's errors, CareCredit Transactions as the Reports menu opens it
 						menuItemCareCreditTrans_Click(this,EventArgs.Empty);
 						return;
+					case AlertOpenKind.CardTransaction://MA-ROUTE-LEDGER: one that nobody knows, or that somebody has to look at, on its row
+						OpenCardTransactions(alertOpenTarget.Num,0);
+						return;
+					case AlertOpenKind.RecurringChargeInDoubt:
+						OpenCardTransactions(0,alertOpenTarget.Num);
+						return;
 					case AlertOpenKind.Payment://OS-VENDOR: a PaySimple ACH payment that failed
 						OpenWorkflowAlertPayment(alertOpenTarget.Num);
 						return;
@@ -428,6 +434,9 @@ namespace OpenPmsDental {
 						return;
 					case RecordKind.Payment:
 						OpenWorkflowAlertPayment(recordName.Num);
+						return;
+					case RecordKind.CardTransaction:
+						OpenCardTransactions(recordName.Num,0);
 						return;
 					case RecordKind.Delivery:
 						using(FormClaimsHeld formClaimsHeld=new FormClaimsHeld()) {

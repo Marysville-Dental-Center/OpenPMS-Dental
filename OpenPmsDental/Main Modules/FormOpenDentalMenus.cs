@@ -433,6 +433,10 @@ namespace OpenPmsDental{
 			menuItemTools.Add("Audit Trail",menuItemAuditTrail_Click);
 			_menuItemFinanceCharges=new MenuItemOD("Billing/&Finance Charges",menuItemFinanceCharge_Click);
 			menuItemTools.Add(_menuItemFinanceCharges);
+			if(OpenPmsDentalBusiness.Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): in Patient Portal Transactions' place, by the alphabet
+				_menuItemPatPortalTransactions=new MenuItemOD("Card Transactions",menuItemXWebTrans_Click);
+				menuItemTools.Add(_menuItemPatPortalTransactions);
+			}
 			_menuItemCareCreditTransactions=new MenuItemOD("CareCredit Transactions",menuItemCareCreditTrans_Click);
 			menuItemTools.Add(_menuItemCareCreditTransactions);
 			menuItemTools.Add("CC Recurring Charges",menuItemCCRecurring_Click);
@@ -450,8 +454,10 @@ namespace OpenPmsDental{
 			menuItemTools.Add("Ortho Auto Claims",menuItemOrthoAuto_Click);
 			_menuItemPatDashboards=new MenuItemOD("Patient Dashboards");
 			menuItemTools.Add(_menuItemPatDashboards);
-			_menuItemPatPortalTransactions =new MenuItemOD("Patient Portal Transactions",menuItemXWebTrans_Click);
-			menuItemTools.Add(_menuItemPatPortalTransactions);
+			if(!OpenPmsDentalBusiness.Api.Ledger.LedgerCalls.IsOn()) {
+				_menuItemPatPortalTransactions=new MenuItemOD("Patient Portal Transactions",menuItemXWebTrans_Click);
+				menuItemTools.Add(_menuItemPatPortalTransactions);
+			}
 			_menuItemOnlinePayments=new MenuItemOD("&Online Payments",menuItemOnlinePayments_Click);
 			menuItemTools.Add(_menuItemOnlinePayments);
 			_menuItemPublicHealthScreening=new MenuItemOD("Public Health Screening",menuItemScreening_Click);

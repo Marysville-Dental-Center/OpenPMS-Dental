@@ -195,28 +195,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			openPaymentToolStripMenuItem.Visible=PIn.Bool(_tableTrans.Rows[idxSelected]["doesPaymentExist"].ToString());
-			voidPaymentToolStripMenuItem.Visible=false;
-			processReturnToolStripMenuItem.Visible=false;
-			if(IsXWebTransaction(idxSelected)) {
-				switch((XWebTransactionStatus)PIn.Int(_tableTrans.Rows[idxSelected]["TransactionStatus"].ToString())) {
-					case XWebTransactionStatus.DtgPaymentApproved:
-					case XWebTransactionStatus.HpfCompletePaymentApproved:
-					case XWebTransactionStatus.HpfCompletePaymentApprovedPartial:
-					case XWebTransactionStatus.DtgPaymentReturned:
-					case XWebTransactionStatus.EdgeExpressCompletePaymentApproved:
-					case XWebTransactionStatus.EdgeExpressCompletePaymentApprovedPartial:
-						voidPaymentToolStripMenuItem.Visible=true;
-						processReturnToolStripMenuItem.Visible=true;
-						break;
-				}
-				return;
-			}
-			switch(PIn.String(_tableTrans.Rows[idxSelected]["TransactionStatus"].ToString())) {
-				case "SALE":
-					voidPaymentToolStripMenuItem.Visible=true;
-					processReturnToolStripMenuItem.Visible=true;
-					break;
-			}
+			voidPaymentToolStripMenuItem.Visible=PortalPaymentL.CanVoid(_tableTrans.Rows[idxSelected]);
+			processReturnToolStripMenuItem.Visible=voidPaymentToolStripMenuItem.Visible;
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -239,138 +219,27 @@ namespace OpenPmsDental {
 			if(gridMain.SelectedIndices.Length<1) {
 				return;
 			}
-			Payment payment=Payments.GetPayment(PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()));
-			if(payment==null) {//The payment has been deleted
-				MsgBox.Show(this,"This payment no longer exists.");
-				return;
+			if(PortalPaymentL.OpenPayment(this,PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()))) {
+				FillGrid();
 			}
-			Patient patient=Patients.GetPat(payment.PatNum);
-			Family family=Patients.GetFamily(patient.PatNum);
-			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
-			formPayment.ShowDialog();
-			FillGrid();
 		}
 
 		private void voidPaymentToolStripMenuItem_Click(object sender,EventArgs e) {
-			//A new payment is being created upon clicking this menu item. The payment date is set to "DateTime.Now" in 
-			//PayConnectL.VoidOrRefundPayConnectPortalTransaction(...) and in XWebs.VoidPayment paynote
-			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
-				return;
-			}
-			if(gridMain.SelectedIndices.Length<1
-				|| !MsgBox.Show(this,MsgBoxButtons.YesNo,"Void this payment?"))
-			{
-				return;
-			}
-			Cursor=Cursors.WaitCursor;
-			if(IsXWebTransaction(gridMain.SelectedIndices[0])) {
-				long patNum=PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PatNum"].ToString());
-				long responseNum=PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["ResponseNum"].ToString());
-				string payNote=Lan.g(this,"Void XWeb payment made from within Open PMS - Dental")+"\r\n"
-					+Lan.g(this,"Amount:")+" "+PIn.Double(_tableTrans.Rows[gridMain.SelectedIndices[0]]["Amount"].ToString()).ToStringNetFx("f")+"\r\n"
-					+Lan.g(this,"Transaction ID:")+" "+_tableTrans.Rows[gridMain.SelectedIndices[0]]["TransactionID"].ToString()+"\r\n"
-					+Lan.g(this,"Card Number:")+" "+CardNumberMask.Mask(_tableTrans.Rows[gridMain.SelectedIndices[0]]["MaskedAcctNum"].ToString())+"\r\n"
-					+Lan.g(this,"Processed:")+" "+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString();
-				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
-					Cursor=Cursors.Default;
-					if(VoidXWebRouted(patNum,responseNum,PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()),payNote)) {
-						MsgBox.Show(this,"Void successful");
-						FillGrid();
-					}
-					return;
-				}
-				XWebResponse xWebResponseVoid;
-				try {
-					xWebResponseVoid=XWebs.VoidPayment(patNum,payNote,responseNum); 
-				}
-				catch(ODException ex) {
-					Cursor=Cursors.Default;
-					MessageBox.Show(ex.Message);
-					return;
-				}
-				Cursor=Cursors.Default;
-				CardVoidL.MakeAccountingTransaction(PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()),Payments.GetPayment(xWebResponseVoid.PaymentNum));
-			}
-			else {
-				Payment payment=Payments.GetPayment(PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()));
-				PayConnectResponseWeb payConnectResponseWeb=PayConnectResponseWebs.GetOne(PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["ResponseNum"].ToString()));
-				decimal amt=PIn.Decimal(_tableTrans.Rows[gridMain.SelectedIndices[0]]["Amount"].ToString());
-				string refNum=_tableTrans.Rows[gridMain.SelectedIndices[0]]["TransactionID"].ToString(); //This is actually PayConnectResponseWeb.RefNumber, it's just stored in the TransactionID column
-				if(!PayConnectL.VoidOrRefundPayConnectPortalTransaction(payConnectResponseWeb,payment,PayConnectService.transType.VOID,refNum,amt)) {
-					Cursor=Cursors.Default;
-					return;
-				}
-			}
-			Cursor=Cursors.Default;
-			MsgBox.Show(this,"Void successful");
-			FillGrid();
-		}
-
-		private bool VoidXWebRouted(long patNum,long xWebResponseNum,long payNum,string payNote) {
-			XWebResponse xWebResponse=XWebResponses.GetOne(xWebResponseNum);
-			if(xWebResponse==null) {
-				return false;
-			}
-			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,xWebResponse.ClinicNum,(decimal)Math.Abs(xWebResponse.Amount)) { PatNum=patNum,OriginalPayNum=payNum };
-			cardStart.ListNumbersOriginal.Add(xWebResponse.TransactionID);
-			return LedgerL.TrySave(this,() => cardStart.OriginalTransactionNum=payNum==0 ? 0 : CardTransactionCalls.GetNumToVoid(payNum))
-				&& CardRunL.RunXWeb(this,cardStart,() => XWebs.VoidPayment(patNum,payNote,xWebResponseNum),
-					isPositive:xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction)!=null;
-		}
-
-		private void processReturnToolStripMenuItem_Click(object sender,EventArgs e) {
-			//using DateTime.Today because this process will create a new payment (refund)
-			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
-				return;
-			}
 			if(gridMain.SelectedIndices.Length<1) {
 				return;
 			}
-			Payment payment=Payments.GetPayment(PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()));
-			if(IsXWebTransaction(gridMain.SelectedIndices[0])) {
-				long patNum=PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PatNum"].ToString());
-				string alias=_tableTrans.Rows[gridMain.SelectedIndices[0]]["Alias"].ToString();
-				List<CreditCard> listCreditCards=CreditCards.GetCardsByToken(alias,
-					new List<CreditCardSource> { CreditCardSource.XWeb, CreditCardSource.XWebPortalLogin, CreditCardSource.XWebPaymentPortal, CreditCardSource.XWebPaymentPortalGuest });
-				if(listCreditCards.Count==0) {
-					MsgBox.Show(this,"This credit card is no longer stored in the database. Return cannot be processed.");
-					return;
-				}
-				if(listCreditCards.Count>1) {
-					MsgBox.Show(this,"There is more than one card in the database with this token. Return cannot be processed due to the risk of charging the "+
-						"incorrect card.");
-					return;
-				}
-				double amt=PIn.Double(_tableTrans.Rows[gridMain.SelectedIndices[0]]["Amount"].ToString());
-				using FormXWeb formXWeb=new FormXWeb(patNum,listCreditCards.FirstOrDefault(),XWebTransactionType.CreditReturnTransaction,createPayment:false,amt);
-				formXWeb.LockCardInfo=true;
-				formXWeb.FuncMakeCardStart=x => new CardStart(CardKinds.Refund,CreditCardSource.XWeb,payment?.ClinicNum??0,x) { PatNum=patNum,OriginalPayNum=payment?.PayNum??0,
-					CreditCardNum=listCreditCards[0].CreditCardNum };
-				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: recorded with X-Web's answer
-					if(formXWeb.ShowDialog()==DialogResult.OK) {
-						FillGrid();
-					}
-					return;
-				}
-				if(formXWeb.ShowDialog()==DialogResult.OK) {
-					Payment paymentReturn=Payments.InsertReturnXWebPayment(payment,formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount));
-					formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;
-					XWebResponses.Update(formXWeb.XWebResponse_);
-					SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
-						RecordReferenceText.Of(RecordKind.Patient,paymentReturn.PatNum) + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
-					FillGrid();
-				}
-				return;
+			if(PortalPaymentL.Void(this,_tableTrans.Rows[gridMain.SelectedIndices[0]])) {
+				FillGrid();
 			}
-			PayConnectResponseWeb payConnectResponseWeb=PayConnectResponseWebs.GetOne(PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["ResponseNum"].ToString()));
-			decimal amount=PIn.Decimal(_tableTrans.Rows[gridMain.SelectedIndices[0]]["Amount"].ToString());
-			string refNum=_tableTrans.Rows[gridMain.SelectedIndices[0]]["TransactionID"].ToString(); //This is actually PayConnectResponseWeb.RefNumber, it's just stored in the TransactionID column
-			if(!PayConnectL.VoidOrRefundPayConnectPortalTransaction(payConnectResponseWeb,payment,PayConnectService.transType.RETURN,refNum,amount)) {
-				return;
-			}
-			MsgBox.Show("Return successful.");
-			FillGrid();
 		}
 
+		private void processReturnToolStripMenuItem_Click(object sender,EventArgs e) {
+			if(gridMain.SelectedIndices.Length<1) {
+				return;
+			}
+			if(PortalPaymentL.Return(this,_tableTrans.Rows[gridMain.SelectedIndices[0]])) {
+				FillGrid();
+			}
+		}
 	}
 }

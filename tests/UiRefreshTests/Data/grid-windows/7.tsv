@@ -119,3 +119,5 @@ OpenPmsDental.FormOrthoHardwareAdd	7	tool	UI-12-7 batch 3
 OpenPmsDental.FormOrthoHardwareSpecs	7	tool	UI-12-7 batch 3
 OpenPmsDental.FormOrthoRxSetup	7	tool	UI-12-7 batch 3
 OpenPmsDental.FormPatFieldDefEdit	7	tool	UI-12-7 batch 3
+OpenPmsDental.FormCardTransactions	7	tool	MA-ROUTE-LEDGER (Card Transactions, new)
+OpenPmsDental.FormCardTransactionSettle	7	tool	MA-ROUTE-LEDGER (Settle Card Transaction, new)

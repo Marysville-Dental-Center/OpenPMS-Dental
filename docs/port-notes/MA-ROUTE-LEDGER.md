@@ -57,13 +57,12 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 
 Every other writer of these tables starts with `LedgerCalls.CheckDirect` and stops when the area is on (`Writers_ThatWouldWriteBesideTheApi_Stop` in A, P, L, C; `DirectWriters_Stop` in K).
 
-The list of card transactions and its settling (`listCardTransactions`, `settleCardTransaction`) are in `CardTransactionCalls` with a test; the window for them is to come (below).
+The list of card transactions and its settling (`listCardTransactions`, `settleCardTransaction`, `resolveRecurringChargeInDoubt`) have [a window of their own](#card-transactions).
 
 ## Not routed
 
 | Part | What it is | What it needs |
 |---|---|---|
-| The card transactions' list: who tried what, declined ones, settling one that nobody knows | a new window, beside CC Recurring Charges' own list ([design, 7.2](../specs/api-ledger.md#72-windows)) | [its design](../specs/card-transactions-window.md), and the owner's answers. Until then the API's alert names each one |
 | `xwebresponse` | the row of X-Web and of Global Payments V1's page while its answer is awaited, and the answer | stays the program's; its number goes with the result, and the API links the payment to it |
 | Payments and splits that other saves make: completing, reopening or deleting a procedure, breaking an appointment, receiving a claim | their guards stop them | the areas of procedures, appointments and claims, on before or with this one |
 | Database Maintenance's three checks over every table (dates of zeros, negative clinics, special characters) and Clean Up Whitespace, for these tables | written directly | the checks' names in `runLedgerMaintenanceCheck`, as in the other areas' |
@@ -249,9 +248,19 @@ New notes of adjustments, payment plans and installment plans are masked when th
 **A deposit** through the API: its memo, batch and bank account are masked like a note, but the practice's own bank number and every clinic's (`PracticeBankNumber`, `clinic.BankNumber`) stay whole in the bank account, also when they
 look like a card's: the window fills the field with them, and the slip has them. A payment's check number and bank branch are fields of their own and stay as they are.
 
+## Card Transactions
+
+[The window](../specs/card-transactions-window.md) (Tools > Card Transactions, `FormCardTransactions`, `FormCardTransactionSettle`) is built and in the menu only with the area on, in the place of Patient Portal Transactions, whose
+window and menu item stay as they are until then. Its rules are without a window: `CardListReader` (what is read, and with which filters), `CardListText` (the words), `CardSettle` (the questions, the answers, and what each sends).
+
+- Tests: `CardListTests` (every state and reason in words, the filters, what each answer sends, a kept answer without Settle, one that was refused, another try at sign-in), `CardTransactionsWindowTests` of `CardChargeWindowTests`
+  (the windows against the fake API), `AlertOpenTests`. Pictures: `FitGallery`, states `cards-*` and `cardsettle-*` (`CardTransactionsGallery`).
+- An answer that the API refused for good is thrown away only here, by a person with Payment Create, with an audit trail entry of the program's own: the API never had it.
+- The program's own rows of the patient portal (`XWebResponses.GetApprovedTransactions`) are read from the database, as before.
+
 ## Before the area is switched on
 
-- With or after claims, procedures and appointments. The lists above; the card list's window; `DirectWriters.tsv`: these tables become `routed`.
+- With or after claims, procedures and appointments. The lists above; `DirectWriters.tsv`: these tables become `routed`.
 - **The API's masking of card numbers in notes must be in place first** (number 77): a second lock, for the program masks every note before it sends it.
 - **To try against the real service** and each card company's test account; the tests' stand-ins are not theirs:
   1. For each: a sale, a refund, a void of the same day and of a later one, a declined card, the network pulled after the card was read.

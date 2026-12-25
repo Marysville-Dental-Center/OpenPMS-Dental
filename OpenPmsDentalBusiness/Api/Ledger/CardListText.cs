@@ -1,0 +1,483 @@
+// MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): the words of the window Card Transactions: a row's cells, the box under the list, which says what happened, where to look and what to do,
+// and what a transaction is called for each of its states. Without a window; the names come from CardListNames.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using OpenPmsDentalBusiness.VendorDirect;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	///<summary>The records of the rows by their names, read from the database with one query for each kind.</summary>
+	public sealed class CardListNames {
+		public Dictionary<long,string> DictPatients { get; }=new Dictionary<long,string>();
+		///<summary>By PayNum: the payment's day and amount. One that isn't here was deleted.</summary>
+		public Dictionary<long,(DateTime date,double amount)> DictPayments { get; }=new Dictionary<long,(DateTime date,double amount)>();
+		///<summary>By AdjNum: its day, type and amount.</summary>
+		public Dictionary<long,string> DictAdjustments { get; }=new Dictionary<long,string>();
+		public Func<long,string> FuncGetUser { get; set; }=x => "";
+		public Func<long,string> FuncGetClinic { get; set; }=x => "";
+		///<summary>This computer, as the API has it.</summary>
+		public string ComputerName { get; set; }="";
+
+		public static CardListNames Read(IReadOnlyCollection<CardRow> listRows) {
+			CardListNames cardListNames=new CardListNames { FuncGetUser=x => Userods.GetName(x),FuncGetClinic=x => x==0 ? Lans.g(CardListText.LAN,"Unassigned") : Clinics.GetAbbr(x),
+				ComputerName=CodeBase.ODEnvironment.MachineName };
+			foreach(Patient patient in Patients.GetLimForPats(listRows.Select(x => x.PatNum).Where(x => x>0).Distinct().ToList())) {
+				cardListNames.DictPatients[patient.PatNum]=patient.GetNameLF();
+			}
+			foreach(Payment payment in Payments.GetPayments(listRows.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0).Distinct().ToList())) {
+				cardListNames.DictPayments[payment.PayNum]=(payment.PayDate,payment.PayAmt);
+			}
+			List<long> listAdjNums=listRows.SelectMany(x => x.Transaction?.KeptAdjNums??new List<long>()).Distinct().ToList();
+			foreach(Adjustment adjustment in listAdjNums.Count==0 ? new List<Adjustment>() : Adjustments.GetMany(listAdjNums)) {
+				cardListNames.DictAdjustments[adjustment.AdjNum]=adjustment.AdjDate.ToShortDateString()+", "+Defs.GetName(DefCat.AdjTypes,adjustment.AdjType)+", "+adjustment.AdjAmt.ToString("c");
+			}
+			return cardListNames;
+		}
+	}
+
+	///<summary>What the box under the list says of a row.</summary>
+	public sealed class CardRowText {
+		///<summary>In bold.</summary>
+		public string First { get; set; }="";
+		public List<string> ListLines { get; }=new List<string>();
+
+		public override string ToString() {
+			return First+string.Concat(ListLines.Select(x => "\r\n"+x));
+		}
+	}
+
+	public static class CardListText {
+		internal const string LAN="FormCardTransactions";
+
+		private static string G(string text) {
+			return Lans.g(LAN,text);
+		}
+
+		#region Cells
+		///<summary>What the state is called.</summary>
+		public static string GetStatus(CardRow cardRow) {
+			if(cardRow.Kept!=null) {
+				bool isApproved=cardRow.Kept.Result==CardOutcome.Approved;
+				if(cardRow.Kept.IsRefused) {
+					return G("Approved, refused by the server");
+				}
+				return isApproved ? G("Approved, kept here") : cardRow.Kept.Result==CardOutcome.Declined ? G("Declined, kept here") : G("Answer kept here");
+			}
+			switch(cardRow.Kind) {
+				case CardRowKind.Recurring:
+					return G("Not known");
+				case CardRowKind.Portal:
+					return CardListReader.IsPortalDeclined(cardRow) ? G("Declined") : G("Approved");
+			}
+			CardTransaction cardTransaction=cardRow.Transaction!;
+			switch(cardTransaction.State) {
+				case CardListReader.StatePrepared:
+					return G("Not sent yet");
+				case CardListReader.StateSent:
+					return G("Waiting for the answer");
+				case CardListReader.StateDeclined:
+					return G("Declined");
+				case CardListReader.StateNotSent:
+					return G("Not sent");
+				case CardListReader.StateInDoubt:
+					return G("Not known");
+				case CardListReader.StateNotCharged:
+					return G("Not charged");
+			}
+			if(cardTransaction.AccountState==CardTransactionCalls.AccountStateNeedsPerson) {
+				return G("Approved, not on account");
+			}
+			if(cardTransaction.AccountState==CardListReader.AccountStateUnfinished) {
+				return cardRow.IsToSettle ? G("Approved, recorded in part") : G("Approved, being recorded");
+			}
+			if(cardRow.IsToSettle) {
+				return G("Approved, to check");
+			}
+			if(cardTransaction.VoidedByTransactionNum>0) {
+				return G("Voided");
+			}
+			if(cardTransaction.AccountState==CardListReader.AccountStatePaymentDeleted) {
+				return G("Approved, payment deleted");
+			}
+			return cardTransaction.Kind==CardKinds.Authorize ? G("On hold") : G("Approved");
+		}
+
+		public static string GetPatient(CardRow cardRow,CardListNames cardListNames) {
+			if(cardRow.Kind==CardRowKind.Portal) {
+				return cardRow.Portal!["Patient"].ToString()??"";
+			}
+			if(!string.IsNullOrEmpty(cardRow.Transaction?.ClaimPaymentCarrier)) {
+				return cardRow.Transaction!.ClaimPaymentCarrier+" ("+G("insurer")+")";
+			}
+			return cardListNames.DictPatients.TryGetValue(cardRow.PatNum,out string? name) ? name : "";
+		}
+
+		///<summary>A refund and a void with a minus; "" while it isn't known.</summary>
+		public static string GetAmount(CardRow cardRow) {
+			if(cardRow.Amount==null) {
+				return "";
+			}
+			bool isBack=cardRow.TransactionKind==CardKinds.Refund || cardRow.TransactionKind==CardKinds.Void;
+			return (isBack ? -Math.Abs(cardRow.Amount.Value) : cardRow.Amount.Value).ToString("n2");
+		}
+
+		public static string GetWhen(CardRow cardRow) {
+			return cardRow.DateTimeStarted.ToShortDateString()+" "+cardRow.DateTimeStarted.ToShortTimeString();
+		}
+
+		public static string GetTypeName(CardRow cardRow) {
+			switch(cardRow.Kind) {
+				case CardRowKind.Recurring:
+					return G("Recurring");
+				case CardRowKind.Portal:
+					return G("Portal")+GetPortalType(cardRow);
+			}
+			switch(cardRow.TransactionKind) {
+				case CardKinds.Sale:
+					return G("Sale");
+				case CardKinds.DebitSale:
+					return G("Debit");
+				case CardKinds.Authorize:
+					return G("Hold");
+				case CardKinds.Force:
+					return G("Voice approval");
+				case CardKinds.Refund:
+					return G("Refund");
+				case CardKinds.Void:
+					return G("Void");
+				case CardKinds.SaveCard:
+					return G("Card saved");
+				case CardKinds.Adjust:
+					return G("Amount changed");
+				default:
+					return cardRow.TransactionKind;
+			}
+		}
+
+		///<summary>What the patient's own payment became later: a void or a return is a row of its own.</summary>
+		private static string GetPortalType(CardRow cardRow) {
+			string status=cardRow.Portal!["TransactionStatus"].ToString()??"";
+			bool isVoid=status=="VOID";
+			bool isReturn=status=="RETURN";
+			if(CardListReader.IsXWeb(cardRow)) {
+				isVoid=PIn.Int(status)==(int)XWebTransactionStatus.DtgPaymentVoided;
+				isReturn=PIn.Int(status)==(int)XWebTransactionStatus.DtgPaymentReturned;
+			}
+			return isVoid ? ", "+G("void") : isReturn ? ", "+G("return") : "";
+		}
+
+		public static string GetCompanyName(CardRow cardRow) {
+			if(cardRow.Kind==CardRowKind.Portal) {
+				return CardListReader.IsXWeb(cardRow) ? "X-Web" : "PayConnect";
+			}
+			return GetCompanyName(cardRow.Source);
+		}
+
+		///<summary>A company's name by its source: "card company" for one that this build doesn't know.</summary>
+		public static string GetCompanyName(string? source) {
+			CardCompany? cardCompany=CardListReader.GetCompany(source);
+			return cardCompany==null ? source==CreditCardSource.CareCredit.ToString() ? "CareCredit" : G("card company") : GetCompanyName(cardCompany.Value);
+		}
+
+		public static string GetCompanyName(CardCompany cardCompany) {
+			switch(cardCompany) {
+				case CardCompany.XCharge:
+					return "X-Charge";
+				case CardCompany.PayConnect:
+					return "PayConnect";
+				case CardCompany.PaySimple:
+					return "PaySimple";
+				case CardCompany.GlobalPaymentsV1:
+					return "Global Payments V1";
+				case CardCompany.GlobalPaymentsV2:
+					return "Global Payments V2";
+				default:
+					return "X-Web";
+			}
+		}
+
+		///<summary>The brand and the last four digits: "" while they aren't known.</summary>
+		public static string GetCard(CardRow cardRow) {
+			if(cardRow.Kind==CardRowKind.Portal) {
+				string masked=CardNumberMask.Mask(cardRow.Portal!["MaskedAcctNum"].ToString());
+				string digits=new string(masked.Where(char.IsAsciiDigit).ToArray());
+				return digits.Length>=4 ? digits.Substring(digits.Length-4) : "";
+			}
+			CardTransaction? cardTransaction=cardRow.Transaction;
+			return cardTransaction==null ? "" : ((cardTransaction.CardBrand??"")+" "+(cardTransaction.CardLast4??"")).Trim();
+		}
+
+		public static string GetWho(CardRow cardRow,CardListNames cardListNames) {
+			long userNum=cardRow.Transaction?.UserNum??cardRow.Recurring?.UserNum??0;
+			return userNum==0 ? "" : cardListNames.FuncGetUser(userNum);
+		}
+
+		public static string GetComputer(CardRow cardRow,CardListNames cardListNames) {
+			string name=cardRow.Kind==CardRowKind.Kept ? cardListNames.ComputerName : cardRow.Transaction?.ComputerName??"";
+			return name!="" && IsThisComputer(name,cardListNames) ? name+" ("+G("this")+")" : name;
+		}
+
+		private static bool IsThisComputer(string name,CardListNames cardListNames) {
+			return string.Equals(name,cardListNames.ComputerName,StringComparison.OrdinalIgnoreCase);
+		}
+
+		public static string GetClinic(CardRow cardRow,CardListNames cardListNames) {
+			if(cardRow.Kind==CardRowKind.Portal) {
+				return cardRow.Portal!["Clinic"].ToString()??"";
+			}
+			long? clinicNum=cardRow.Transaction?.ClinicNum??cardRow.Recurring?.ClinicNum;
+			return clinicNum==null ? "" : cardListNames.FuncGetClinic(clinicNum.Value);
+		}
+
+		public static string GetPayment(CardRow cardRow,CardListNames cardListNames) {
+			if(cardRow.Transaction?.AccountState==CardListReader.AccountStatePaymentDeleted) {
+				return G("Deleted");
+			}
+			if(cardRow.PayNum==0) {
+				return cardRow.Kind==CardRowKind.Portal && PIn.Long(cardRow.Portal!["PaymentNum"].ToString())!=0 ? G("Deleted") : "";
+			}
+			return cardListNames.DictPayments.TryGetValue(cardRow.PayNum,out (DateTime date,double amount) payment) ? GetPayment(payment) : G("Deleted");
+		}
+
+		public static string GetPayment((DateTime date,double amount) payment) {
+			return payment.date.ToShortDateString()+", "+payment.amount.ToString("n2");
+		}
+		#endregion Cells
+
+		#region The box
+		///<summary>The amount, positive, with the currency's sign; "" while it isn't known.</summary>
+		public static string GetAmountText(CardRow cardRow) {
+			return cardRow.Amount==null ? "" : Math.Abs(cardRow.Amount.Value).ToString("c");
+		}
+
+		///<summary>What somebody can look for in the card company's own list: the amount, the time, the terminal, the card and the numbers it was given.</summary>
+		public static string GetLookFor(CardRow cardRow) {
+			List<string> listParts=new List<string>();
+			void add(string label,string? text) {
+				if(!string.IsNullOrEmpty(text)) {
+					listParts.Add(label==""  ? text! : label+" "+text);
+				}
+			}
+			add("",GetAmountText(cardRow));
+			add("",GetWhen(cardRow));
+			add(G("terminal"),cardRow.Transaction?.TerminalID);
+			add(G("card ending"),cardRow.Transaction?.CardLast4);
+			add(G("number"),cardRow.Transaction?.TransactionID);
+			add(G("order number"),string.IsNullOrEmpty(cardRow.Transaction?.ProcessorReference) ? cardRow.Transaction?.Reference??cardRow.Recurring?.Reference : cardRow.Transaction!.ProcessorReference);
+			return string.Join(", ",listParts);
+		}
+
+		public static CardRowText GetBox(CardRow cardRow,CardListNames cardListNames) {
+			CardRowText cardRowText=new CardRowText();
+			List<string> listLines=cardRowText.ListLines;
+			string company=GetCompanyName(cardRow);
+			string lookFor=G("Look for it at")+" "+company+": "+GetLookFor(cardRow)+".";
+			if(cardRow.Kept!=null) {
+				cardRowText.First=cardRow.Kept.IsRefused ? G("The server doesn't take this answer:")+" "+cardRow.Kept.Reason : G("This computer has the card company's answer, and the server doesn't have it yet.");
+				if(cardRow.Kept.IsRefused) {
+					listLines.Add(GetApproved(cardRow.TransactionKind)+" "+G("That is not on the account."));
+					listLines.Add(GetKeptNumbers(cardRow));
+				}
+				else {
+					listLines.Add(G("It is sent again by itself. Send Now sends it at once."));
+				}
+				listLines.Add(G("Do not run the card again."));
+				return cardRowText;
+			}
+			if(cardRow.Kind==CardRowKind.Recurring) {
+				cardRowText.First=G("Nobody knows whether this card was charged.");
+				listLines.Add(G("It is a recurring charge. The card company was asked, and its answer did not arrive."));
+				listLines.Add(lookFor);
+				listLines.Add(G("Until it is settled, the card is left out of the recurring charges."));
+				return cardRowText;
+			}
+			if(cardRow.Kind==CardRowKind.Portal) {
+				cardRowText.First=CardListReader.IsPortalDeclined(cardRow) ? G("The patient tried to pay online, and the card company declined the card.") : G("A payment of the patient portal.");
+				listLines.Add(company+", "+G("number")+" "+cardRow.Portal!["TransactionID"]);
+				return cardRowText;
+			}
+			CardTransaction cardTransaction=cardRow.Transaction!;
+			switch(cardTransaction.State) {
+				case CardListReader.StatePrepared:
+					cardRowText.First=G("The card company was not asked yet.");
+					listLines.Add(G("If nobody runs the card, this ends by itself after a while."));
+					return cardRowText;
+				case CardListReader.StateSent:
+					cardRowText.First=G("The card company was asked, and its answer is not here yet.");
+					listLines.Add(G("Do not run the card again. If the answer doesn't come within a few minutes, this is under To settle."));
+					return cardRowText;
+				case CardListReader.StateDeclined:
+					cardRowText.First=G("The card company declined this.");
+					listLines.Add(G("No money moved, and nothing is on the account."));
+					return cardRowText;
+				case CardListReader.StateNotSent:
+					cardRowText.First=G("The card company was never asked.");
+					listLines.Add(G("No money moved, and nothing is on the account."));
+					return cardRowText;
+				case CardListReader.StateNotCharged:
+					cardRowText.First=G("The card was not charged.");
+					string userSettled=cardTransaction.SettledByUserNum>0 ? cardListNames.FuncGetUser(cardTransaction.SettledByUserNum.Value) : "";
+					if(userSettled!="") {
+						listLines.Add(userSettled+" "+G("looked it up at")+" "+company+".");
+					}
+					return cardRowText;
+				case CardListReader.StateInDoubt:
+					cardRowText.First=GetNotKnown(cardTransaction.Kind);
+					listLines.Add(G("The card company was asked, and its answer did not arrive."));
+					listLines.Add(lookFor);
+					if(!string.IsNullOrEmpty(cardTransaction.ComputerName) && !IsThisComputer(cardTransaction.ComputerName,cardListNames)) {
+						listLines.Add(G("If this computer is on, open Card Transactions there first, because it may have the answer:")+" "+cardTransaction.ComputerName);
+					}
+					if(cardTransaction.PatNum>0) {
+						listLines.Add(G("Until it is settled, the same amount cannot be run again for this patient."));
+					}
+					return cardRowText;
+			}
+			if(!cardRow.IsToSettle) {
+				cardRowText.First=GetApproved(cardTransaction.Kind);
+				if(cardTransaction.AccountState==CardListReader.AccountStateUnfinished) {
+					listLines.Add(G("The server is putting it on the account."));
+				}
+				else if(cardTransaction.VoidedByTransactionNum>0) {
+					listLines.Add(G("It was voided later."));
+				}
+				else if(cardTransaction.AccountState==CardListReader.AccountStatePaymentDeleted) {
+					listLines.Add(G("The payment was deleted, and the charge was kept."));
+				}
+				if(cardTransaction.IsPartial==true) {
+					listLines.Add(G("The card company approved less than was asked for:")+" "+(cardTransaction.Amount??0).ToString("c"));
+				}
+				listLines.Add(company+": "+GetLookFor(cardRow));
+				return cardRowText;
+			}
+			List<string> listToDo=GetToDo(cardRow,cardListNames);
+			cardRowText.First=listToDo[0];
+			listLines.AddRange(listToDo.Skip(1));
+			listLines.Add(company+": "+GetLookFor(cardRow));
+			return cardRowText;
+		}
+
+		public static string GetNotKnown(string kind) {
+			switch(kind) {
+				case CardKinds.Refund:
+					return G("Nobody knows whether the money was given back.");
+				case CardKinds.Void:
+					return G("Nobody knows whether the charge was voided.");
+				case CardKinds.Authorize:
+					return G("Nobody knows whether the amount is held on the card.");
+				case CardKinds.SaveCard:
+					return G("Nobody knows whether the card company stored the card.");
+				case CardKinds.Adjust:
+					return G("Nobody knows whether the amount of the charge was changed.");
+				default:
+					return G("Nobody knows whether this card was charged.");
+			}
+		}
+
+		public static string GetApproved(string kind) {
+			switch(kind) {
+				case CardKinds.Refund:
+					return G("The money was given back to the card.");
+				case CardKinds.Void:
+					return G("The charge was voided.");
+				case CardKinds.Authorize:
+					return G("The amount is held on the card.");
+				case CardKinds.SaveCard:
+					return G("The card company stored the card.");
+				case CardKinds.Adjust:
+					return G("The amount of the charge was changed.");
+				default:
+					return G("The card was charged.");
+			}
+		}
+
+		///<summary>What was approved, with the company's number, for a payment that is typed by hand.</summary>
+		public static string GetKeptNumbers(CardRow cardRow) {
+			KeptCardResult keptCardResult=cardRow.Kept!;
+			return (keptCardResult.Amount==null ? "" : keptCardResult.Amount.Value.ToString("c")+", ")+GetCompanyName(keptCardResult.Source)+", "+G("number")+" "+keptCardResult.Number
+				+(keptCardResult.DateTimeAnswered.Year<1880 ? "" : ", "+keptCardResult.DateTimeAnswered.ToShortDateString()+" "+keptCardResult.DateTimeAnswered.ToShortTimeString());
+		}
+
+		///<summary>What somebody has to do about an approval: a sentence or two for each reason, the ones that are answered with a question first.</summary>
+		public static List<string> GetToDo(CardRow cardRow,CardListNames cardListNames) {
+			CardTransaction cardTransaction=cardRow.Transaction!;
+			List<string> listToDo=new List<string>();
+			bool isKnown=false;
+			foreach(string reason in _arrayReasons) {
+				if(!cardRow.HasReason(reason)) {
+					continue;
+				}
+				isKnown=true;
+				listToDo.AddRange(GetToDo(reason,cardTransaction,cardListNames));
+			}
+			if(!isKnown) {//a reason that this build doesn't know
+				listToDo.Add(G("Somebody has to look at this card transaction and at the patient's account."));
+			}
+			return listToDo;
+		}
+
+		public const string ReasonInDoubt="InDoubt";
+		public const string ReasonNeedsPerson="NeedsPerson";
+		public const string ReasonUnfinished="Unfinished";
+		public const string ReasonLateApproval="LateApproval";
+		public const string ReasonSecondCharge="SecondCharge";
+		public const string ReasonResultDiffers="ResultDiffers";
+		public const string ReasonAccountingEntry="AccountingEntry";
+		public const string ReasonDepositAmount="DepositAmount";
+		public const string ReasonNotesMissing="NotesMissing";
+		public const string ReasonRefundAdjustments="RefundAdjustments";
+		private static readonly string[] _arrayReasons={ ReasonInDoubt,ReasonNeedsPerson,ReasonUnfinished,ReasonSecondCharge,ReasonLateApproval,ReasonResultDiffers,ReasonAccountingEntry,
+			ReasonDepositAmount,ReasonNotesMissing,ReasonRefundAdjustments };
+
+		private static List<string> GetToDo(string reason,CardTransaction cardTransaction,CardListNames cardListNames) {
+			string approved=(cardTransaction.AmountApproved??cardTransaction.Amount??0).ToString("c");
+			switch(reason) {
+				case ReasonInDoubt:
+					return new List<string> { GetNotKnown(cardTransaction.Kind) };
+				case ReasonNeedsPerson:
+					List<string> listTexts=new List<string> { GetApproved(cardTransaction.Kind)+" "+G("That is not on the account.") };
+					if(cardTransaction.PossiblePayNum>0 && cardListNames.DictPayments.TryGetValue(cardTransaction.PossiblePayNum.Value,out (DateTime date,double amount) payment)) {
+						listTexts.Add(G("A payment on the account may be this one already:")+" "+GetPayment(payment));
+					}
+					return listTexts;
+				case ReasonUnfinished:
+					return new List<string> { G("It is on the account in part only, and the server can't go on, because somebody has changed the account since."),G("Put the account right by hand. Then press Settle.") };
+				case ReasonSecondCharge:
+					return new List<string> { G("The card was charged twice for one payment."),G("Void one of the two, unless the patient meant to pay twice.") };
+				case ReasonLateApproval:
+					return new List<string> { G("The card company's answer came late, and the payment was put on the account then."),G("See that the payment is on the account only once.") };
+				case ReasonResultDiffers:
+					return new List<string> { G("Another result was reported later than the one recorded."),G("Look at the card company which one is right, and correct the account if it has to be.") };
+				case ReasonAccountingEntry:
+					return new List<string> { G("Its accounting transaction could not be made.")+GetSkipReason(cardTransaction.AccountingSkipReason),G("Make it by hand in Accounting.") };
+				case ReasonDepositAmount:
+					return new List<string> { G("The payment is on a deposit and kept its amount, though another one was approved:")+" "+approved,G("Correct the deposit and the payment.") };
+				case ReasonNotesMissing:
+					return new List<string> { G("The adjustments of this refund have no notes. Add them in the account.") };
+				case ReasonRefundAdjustments:
+					List<string> listAdjustments=new List<string> { G("The refund was voided, and these adjustments that were made with it are still on the account. Delete them if the work is not refunded:") };
+					listAdjustments.AddRange((cardTransaction.KeptAdjNums??new List<long>()).Where(x => cardListNames.DictAdjustments.ContainsKey(x)).Select(x => cardListNames.DictAdjustments[x]));
+					return listAdjustments;
+				default:
+					return new List<string>();
+			}
+		}
+
+		private static string GetSkipReason(string? reason) {
+			switch(reason) {
+				case "Locked":
+					return " "+G("The day is locked in Accounting.");
+				case "EntriesDiffer":
+					return " "+G("The payment's accounting transaction was changed by hand.");
+				case "AccountInactive":
+					return " "+G("The account is inactive.");
+				default:
+					return "";
+			}
+		}
+		#endregion The box
+	}
+}

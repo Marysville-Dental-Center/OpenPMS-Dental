@@ -43,6 +43,23 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public string Reason { get; internal set; }="";
 	}
 
+	///<summary>An answer that this computer keeps, for the window Card Transactions.</summary>
+	public sealed class KeptCardResult {
+		public long CardTransactionNum { get; internal set; }
+		public string Kind { get; internal set; }="";
+		public string Source { get; internal set; }="";
+		public string Result { get; internal set; }="";
+		public decimal? Amount { get; internal set; }
+		///<summary>The card company's number, else ours.</summary>
+		public string Number { get; internal set; }="";
+		public DateTime DateTimeAnswered { get; internal set; }
+		///<summary>0 when it is not known.</summary>
+		public long PatNum { get; internal set; }
+		///<summary>The API refused it for good, for this reason: it is not sent by itself any more.</summary>
+		public bool IsRefused { get; internal set; }
+		public string Reason { get; internal set; }="";
+	}
+
 	public static class CardResultsKept {
 		private sealed class KeptResult {
 			public long CardTransactionNum { get; set; }
@@ -62,6 +79,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			public bool IsCardToSave { get; set; }
 			///<summary>The API refused it for good: it is not sent by itself any more.</summary>
 			public bool IsRefused { get; set; }
+			///<summary>The API's words, which have no name.</summary>
+			public string Reason { get; set; }="";
 			//Null in a file that is not protected.
 			public string? PayNote { get; set; }
 			public string? Receipt { get; set; }
@@ -208,8 +227,46 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			KeptResultRefused keptResultRefused=new KeptResultRefused { Kind=keptResult.Kind,Source=keptResult.Source,Amount=keptResult.Amount,
 				Number=keptResult.TransactionID=="" ? keptResult.Reference : keptResult.TransactionID,DateTimeAnswered=keptResult.DateTimeAnswered,PatNum=keptResult.PatNum??0,Reason=reason };
 			keptResult.IsRefused=true;
+			keptResult.Reason=reason;
 			Write(keptResult);
 			return keptResultRefused;
+		}
+
+		///<summary>Every answer of this computer that the API doesn't have, those it refused too.</summary>
+		public static List<KeptCardResult> GetKept() {
+			return Read().ConvertAll(x => new KeptCardResult { CardTransactionNum=x.CardTransactionNum,Kind=x.Kind,Source=x.Source,Result=x.Result,Amount=x.Amount,
+				Number=x.TransactionID=="" ? x.Reference : x.TransactionID,DateTimeAnswered=x.DateTimeAnswered,PatNum=x.PatNum??0,IsRefused=x.IsRefused,Reason=x.Reason });
+		}
+
+		///<summary>Sends one that the API refused for good once more, because a person asked for it. Null when the API has it now; else as it is kept.</summary>
+		public static KeptCardResult? SendAgain(long cardTransactionNum) {
+			List<KeptResult> listKeptResults=Read().FindAll(x => x.CardTransactionNum==cardTransactionNum);
+			listKeptResults.ForEach(x => x.IsRefused=false);
+			foreach(KeptResult keptResult in listKeptResults) {
+				Write(keptResult);
+			}
+			Send(listKeptResults,null,null);
+			return GetKept().Find(x => x.CardTransactionNum==cardTransactionNum);
+		}
+
+		///<summary>Throws one away that the API refused for good: somebody has entered it by hand. The audit trail has it.</summary>
+		public static void Remove(long cardTransactionNum) {
+			KeptResult? keptResult=Read().Find(x => x.CardTransactionNum==cardTransactionNum && x.IsRefused);
+			if(keptResult==null) {
+				return;
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,keptResult.PatNum??0,RecordReferenceText.Of(RecordKind.CardTransaction,cardTransactionNum)+": the card company's answer was taken off computer "
+				+ODEnvironment.MachineName+" as entered by hand. "+keptResult.Source+", number "+(keptResult.TransactionID=="" ? keptResult.Reference : keptResult.TransactionID)
+				+(keptResult.Amount==null ? "" : ", "+keptResult.Amount.Value.ToString("0.00",CultureInfo.InvariantCulture))+".");
+			Delete(keptResult);
+		}
+
+		///<summary>An answer this young may be on its way from the window that got it.</summary>
+		private static readonly TimeSpan _ageOwn=TimeSpan.FromMinutes(2);
+
+		///<summary>Sends those that wait, on a thread of its own, at sign-in and every few minutes. Not the newest: the window that got the answer is sending it.</summary>
+		public static int SendWaiting(List<KeptResultSent> listToTell,List<KeptResultRefused> listRefused,DateTime dateTimeNow) {
+			return Send(Read().FindAll(x => !x.IsRefused && x.DateTimeAnswered<=dateTimeNow-_ageOwn),listToTell,listRefused);
 		}
 
 		///<summary>Sends every kept result but the refused ones, before a card is run and when a payment window opens, with the values of the first try. listToTell gets those whose card could not be

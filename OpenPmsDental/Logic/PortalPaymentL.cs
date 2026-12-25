@@ -1,0 +1,171 @@
+// The payments of the patient portal, by X-Web and PayConnect, one of which staff open, void or give back: from Patient Portal Transactions and, with the ledger saved through the OpenPMS API, from
+// Card Transactions (docs/specs/card-transactions-window.md). The code is Open Dental's, moved out of FormXWebTransactions.
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Windows.Forms;
+using CodeBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
+using PayConnectService=OpenPmsDentalBusiness.PayConnectService;
+
+namespace OpenPmsDental {
+	///<summary>dataRow: a row of XWebResponses.GetApprovedTransactions.</summary>
+	public static class PortalPaymentL {
+		public static bool IsXWeb(DataRow dataRow) {
+			return PIn.Int(dataRow["isXWeb"].ToString())==1;
+		}
+
+		///<summary>Whether there is something to void or to give back.</summary>
+		public static bool CanVoid(DataRow dataRow) {
+			if(IsXWeb(dataRow)) {
+				switch((XWebTransactionStatus)PIn.Int(dataRow["TransactionStatus"].ToString())) {
+					case XWebTransactionStatus.DtgPaymentApproved:
+					case XWebTransactionStatus.HpfCompletePaymentApproved:
+					case XWebTransactionStatus.HpfCompletePaymentApprovedPartial:
+					case XWebTransactionStatus.DtgPaymentReturned:
+					case XWebTransactionStatus.EdgeExpressCompletePaymentApproved:
+					case XWebTransactionStatus.EdgeExpressCompletePaymentApprovedPartial:
+						return true;
+				}
+				return false;
+			}
+			return PIn.String(dataRow["TransactionStatus"].ToString())=="SALE";
+		}
+
+		///<summary>False when the payment was deleted, which is shown.</summary>
+		public static bool OpenPayment(Form owner,long payNum) {
+			Payment payment=Payments.GetPayment(payNum);
+			if(payment==null) {//The payment has been deleted
+				MsgBox.Show(owner,"This payment no longer exists.");
+				return false;
+			}
+			Patient patient=Patients.GetPat(payment.PatNum);
+			Family family=Patients.GetFamily(patient.PatNum);
+			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
+			formPayment.ShowDialog();
+			return true;
+		}
+
+		///<summary>False when it was not voided: the reason was shown, or the user stopped.</summary>
+		public static bool Void(Form owner,DataRow dataRow) {
+			//A new payment is being created upon clicking this menu item. The payment date is set to "DateTime.Now" in 
+			//PayConnectL.VoidOrRefundPayConnectPortalTransaction(...) and in XWebs.VoidPayment paynote
+			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
+				return false;
+			}
+			if(!MsgBox.Show(owner,MsgBoxButtons.YesNo,"Void this payment?")) {
+				return false;
+			}
+			owner.Cursor=Cursors.WaitCursor;
+			if(IsXWeb(dataRow)) {
+				long patNum=PIn.Long(dataRow["PatNum"].ToString());
+				long responseNum=PIn.Long(dataRow["ResponseNum"].ToString());
+				string payNote=Lan.g(owner,"Void XWeb payment made from within Open PMS - Dental")+"\r\n"
+					+Lan.g(owner,"Amount:")+" "+PIn.Double(dataRow["Amount"].ToString()).ToStringNetFx("f")+"\r\n"
+					+Lan.g(owner,"Transaction ID:")+" "+dataRow["TransactionID"].ToString()+"\r\n"
+					+Lan.g(owner,"Card Number:")+" "+CardNumberMask.Mask(dataRow["MaskedAcctNum"].ToString())+"\r\n"
+					+Lan.g(owner,"Processed:")+" "+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString();
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
+					owner.Cursor=Cursors.Default;
+					if(VoidXWebRouted(owner,patNum,responseNum,PIn.Long(dataRow["PaymentNum"].ToString()),payNote)) {
+						MsgBox.Show(owner,"Void successful");
+						return true;
+					}
+					return false;
+				}
+				XWebResponse xWebResponseVoid;
+				try {
+					xWebResponseVoid=XWebs.VoidPayment(patNum,payNote,responseNum); 
+				}
+				catch(ODException ex) {
+					owner.Cursor=Cursors.Default;
+					MessageBox.Show(ex.Message);
+					return false;
+				}
+				owner.Cursor=Cursors.Default;
+				CardVoidL.MakeAccountingTransaction(PIn.Long(dataRow["PaymentNum"].ToString()),Payments.GetPayment(xWebResponseVoid.PaymentNum));
+			}
+			else {
+				Payment payment=Payments.GetPayment(PIn.Long(dataRow["PaymentNum"].ToString()));
+				PayConnectResponseWeb payConnectResponseWeb=PayConnectResponseWebs.GetOne(PIn.Long(dataRow["ResponseNum"].ToString()));
+				decimal amt=PIn.Decimal(dataRow["Amount"].ToString());
+				string refNum=dataRow["TransactionID"].ToString(); //This is actually PayConnectResponseWeb.RefNumber, it's just stored in the TransactionID column
+				if(!PayConnectL.VoidOrRefundPayConnectPortalTransaction(payConnectResponseWeb,payment,PayConnectService.transType.VOID,refNum,amt)) {
+					owner.Cursor=Cursors.Default;
+					return false;
+				}
+			}
+			owner.Cursor=Cursors.Default;
+			MsgBox.Show(owner,"Void successful");
+			return true;
+		}
+
+		private static bool VoidXWebRouted(Form owner,long patNum,long xWebResponseNum,long payNum,string payNote) {
+			XWebResponse xWebResponse=XWebResponses.GetOne(xWebResponseNum);
+			if(xWebResponse==null) {
+				return false;
+			}
+			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,xWebResponse.ClinicNum,(decimal)Math.Abs(xWebResponse.Amount)) { PatNum=patNum,OriginalPayNum=payNum };
+			cardStart.ListNumbersOriginal.Add(xWebResponse.TransactionID);
+			return LedgerL.TrySave(owner,() => cardStart.OriginalTransactionNum=payNum==0 ? 0 : CardTransactionCalls.GetNumToVoid(payNum))
+				&& CardRunL.RunXWeb(owner,cardStart,() => XWebs.VoidPayment(patNum,payNote,xWebResponseNum),
+					isPositive:xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction)!=null;
+		}
+
+		///<summary>False when nothing was given back: the reason was shown, or the user stopped.</summary>
+		public static bool Return(Form owner,DataRow dataRow) {
+			//using DateTime.Today because this process will create a new payment (refund)
+			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
+				return false;
+			}
+			Payment payment=Payments.GetPayment(PIn.Long(dataRow["PaymentNum"].ToString()));
+			if(IsXWeb(dataRow)) {
+				long patNum=PIn.Long(dataRow["PatNum"].ToString());
+				string alias=dataRow["Alias"].ToString();
+				List<CreditCard> listCreditCards=CreditCards.GetCardsByToken(alias,
+					new List<CreditCardSource> { CreditCardSource.XWeb, CreditCardSource.XWebPortalLogin, CreditCardSource.XWebPaymentPortal, CreditCardSource.XWebPaymentPortalGuest });
+				if(listCreditCards.Count==0) {
+					MsgBox.Show(owner,"This credit card is no longer stored in the database. Return cannot be processed.");
+					return false;
+				}
+				if(listCreditCards.Count>1) {
+					MsgBox.Show(owner,"There is more than one card in the database with this token. Return cannot be processed due to the risk of charging the "+
+						"incorrect card.");
+					return false;
+				}
+				double amt=PIn.Double(dataRow["Amount"].ToString());
+				using FormXWeb formXWeb=new FormXWeb(patNum,listCreditCards.FirstOrDefault(),XWebTransactionType.CreditReturnTransaction,createPayment:false,amt);
+				formXWeb.LockCardInfo=true;
+				formXWeb.FuncMakeCardStart=x => new CardStart(CardKinds.Refund,CreditCardSource.XWeb,payment?.ClinicNum??0,x) { PatNum=patNum,OriginalPayNum=payment?.PayNum??0,
+					CreditCardNum=listCreditCards[0].CreditCardNum };
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: recorded with X-Web's answer
+					if(formXWeb.ShowDialog()==DialogResult.OK) {
+						return true;
+					}
+					return false;
+				}
+				if(formXWeb.ShowDialog()==DialogResult.OK) {
+					Payment paymentReturn=Payments.InsertReturnXWebPayment(payment,formXWeb.XWebResponse_.GetFormattedNote(false),(-formXWeb.XWebResponse_.Amount));
+					formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;
+					XWebResponses.Update(formXWeb.XWebResponse_);
+					SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
+						RecordReferenceText.Of(RecordKind.Patient,paymentReturn.PatNum) + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
+					return true;
+				}
+				return false;
+			}
+			PayConnectResponseWeb payConnectResponseWeb=PayConnectResponseWebs.GetOne(PIn.Long(dataRow["ResponseNum"].ToString()));
+			decimal amount=PIn.Decimal(dataRow["Amount"].ToString());
+			string refNum=dataRow["TransactionID"].ToString(); //This is actually PayConnectResponseWeb.RefNumber, it's just stored in the TransactionID column
+			if(!PayConnectL.VoidOrRefundPayConnectPortalTransaction(payConnectResponseWeb,payment,PayConnectService.transType.RETURN,refNum,amount)) {
+				return false;
+			}
+			MsgBox.Show("Return successful.");
+			return true;
+		}
+	}
+}

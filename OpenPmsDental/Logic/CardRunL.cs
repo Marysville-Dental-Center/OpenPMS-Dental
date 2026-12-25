@@ -37,7 +37,15 @@ namespace OpenPmsDental {
 				if(ex is ApiConfirmDeclinedException) {
 					return null;
 				}
-				Show(owner,LedgerCalls.GetUserText(ex)+"\r\n\r\n"+Lan.g(LAN,"The card was not run."));
+				string text=LedgerCalls.GetUserText(ex)+"\r\n\r\n"+Lan.g(LAN,"The card was not run.");
+				if(ex.Code!=CardTransactionCalls.CodeOpen || ex.CardTransactionNum==0) {
+					Show(owner,text);
+					return null;
+				}
+				if(Show(owner,text+" "+Lan.g(LAN,"Open Card Transactions to settle the other one?"),MessageBoxButtons.YesNo)==DialogResult.Yes) {
+					using FormCardTransactions formCardTransactions=new FormCardTransactions { CardTransactionNumShown=ex.CardTransactionNum };
+					formCardTransactions.ShowDialog(owner);
+				}
 				return null;
 			}
 			finally {
@@ -53,6 +61,11 @@ namespace OpenPmsDental {
 			using(new WaitCursor()) {
 				CardResultsKept.SendAll(listToTell,listRefused);
 			}
+			Tell(owner,listToTell,listRefused);
+		}
+
+		///<summary>What staff have to know of the answers that were sent.</summary>
+		public static void Tell(IWin32Window? owner,List<KeptResultSent> listToTell,List<KeptResultRefused> listRefused) {
 			foreach(KeptResultRefused keptResultRefused in listRefused) {
 				Show(owner,GetRefusedText(keptResultRefused));
 			}
@@ -65,7 +78,7 @@ namespace OpenPmsDental {
 			return patNum==0 ? "" : FuncGetNameOverride!=null ? FuncGetNameOverride(patNum) : Patients.GetLim(patNum).GetNameFL();
 		}
 
-		///<summary>What staff do with an approval that the API will never take: it is shown once, so it has everything.</summary>
+		///<summary>What staff do with an approval that the API will never take: everything they need to enter it by hand.</summary>
 		private static string GetRefusedText(KeptResultRefused keptResultRefused) {
 			string what;
 			string action=Lan.g(LAN,"Enter it by hand in the patient's account, without running the card, and put the card company's number into the note.");
@@ -96,32 +109,11 @@ namespace OpenPmsDental {
 			if(keptResultRefused.Amount!=null) {
 				text+=keptResultRefused.Amount.Value.ToString("c")+", ";
 			}
-			text+=GetCompanyName(keptResultRefused.Source)+", "+Lan.g(LAN,"number")+" "+keptResultRefused.Number;
+			text+=CardListText.GetCompanyName(keptResultRefused.Source)+", "+Lan.g(LAN,"number")+" "+keptResultRefused.Number;
 			if(keptResultRefused.DateTimeAnswered.Year>1880) {
 				text+=", "+keptResultRefused.DateTimeAnswered.ToShortDateString()+" "+keptResultRefused.DateTimeAnswered.ToShortTimeString();
 			}
-			return text+"\r\n\r\n"+Lan.g(LAN,"Do not run the card again.")+" "+action+" "+Lan.g(LAN,"Write this down: it is not shown again.");
-		}
-
-		private static string GetCompanyName(string source) {
-			switch(Enum.TryParse(source,out CreditCardSource creditCardSource) ? creditCardSource : CreditCardSource.None) {
-				case CreditCardSource.XServer:
-					return "X-Charge";
-				case CreditCardSource.PayConnect:
-					return "PayConnect";
-				case CreditCardSource.PaySimple:
-				case CreditCardSource.PaySimpleACH:
-					return "PaySimple";
-				case CreditCardSource.EdgeExpressRCM:
-				case CreditCardSource.EdgeExpressCNP:
-					return "Global Payments V1";
-				case CreditCardSource.MeetInTheCloudTerminal:
-					return "Global Payments V2";
-				case CreditCardSource.XWeb:
-					return "X-Web";
-				default:
-					return Lan.g(LAN,"card company");
-			}
+			return text+"\r\n\r\n"+Lan.g(LAN,"Do not run the card again.")+" "+action+" "+Lan.g(LAN,"It stays under To settle in Tools, Card Transactions, on this computer.");
 		}
 
 		private static string GetCardNotSavedText(KeptResultSent keptResultSent) {

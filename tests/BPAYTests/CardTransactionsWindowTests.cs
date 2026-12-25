@@ -1,0 +1,154 @@
+// MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): the window Card Transactions and its Settle, off screen, against the fake API and a scratch database: what it opens on, what a person's
+// answer sends, what a refusal leaves open, and what it shows when the API can't be reached. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsApi.Tests;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+
+namespace BPAYTests {
+	public partial class CardChargeWindowTests {
+		private static JsonObject MakeListed(long num,Patient patient,string state,string accountState,params string[] arrayReasons) {
+			return new JsonObject { ["CardTransactionNum"]=num,["Reference"]="OP"+num,["Kind"]="Sale",["Source"]="PayConnect",["ClinicNum"]=0,["PatNum"]=patient.PatNum,["Amount"]=50,["State"]=state,
+				["AccountState"]=accountState,["UserNum"]=1,["DateTimeStarted"]=DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"),["ComputerName"]="DESK-2",["CardLast4"]="1111",
+				["ActionReasons"]=new JsonArray(arrayReasons.Select(x => (JsonNode?)x).ToArray()) };
+		}
+
+		private static void ServeList(LedgerApiKit kit,params JsonObject[] arrayTransactions) {
+			kit.Api.Documents["/cardtransactions"]=new JsonObject { ["Items"]=new JsonArray(arrayTransactions),["ActionCount"]=arrayTransactions.Count(x => x["ActionReasons"]!.AsArray().Count>0) };
+			foreach(JsonObject jsonObject in arrayTransactions) {
+				kit.Api.Documents["/cardtransactions/"+jsonObject["CardTransactionNum"]]=jsonObject.DeepClone().AsObject();
+			}
+		}
+
+		private static string GetBox(Form form) {
+			return LedgerWindowRig.Get<RichTextBox>(form,"textBox").Text;
+		}
+
+		///<summary>It opens on what has to be settled. One person's word is enough, asked once more when it is that the card was not charged.</summary>
+		[TestMethod]
+		public void CardTransactions_SettlesOneThatNobodyKnows() {
+			foreach(bool isCharged in new[] { true,false }) {
+				Patient patient=BPayDb.CreatePatient("Settle");
+				WithApi(kit => {
+					ServeList(kit,MakeListed(12,patient,"InDoubt","Nothing","InDoubt"));
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						FormCardTransactions formCardTransactions=new FormCardTransactions();
+						LedgerWindowRig.WithOpen(formCardTransactions,() => {
+							StringAssert.StartsWith(GetBox(formCardTransactions),"Nobody knows whether this card was charged.");
+							Assert.IsTrue(LedgerWindowRig.Get<Control>(formCardTransactions,"butSettle").Enabled);
+							Assert.IsFalse(LedgerWindowRig.Get<Control>(formCardTransactions,"butOpenPayment").Enabled);
+							Assert.AreEqual("To settle (1)",LedgerWindowRig.Get<OpenPmsDental.UI.TabPage>(formCardTransactions,"tabPageSettle").Text);
+							LedgerWindowRig.Call(formCardTransactions,"butSettle_Click");
+						});
+					},text => text.Contains("shows no such charge?") ? DialogResult.Yes : (DialogResult?)null,form => {
+						if(!(form is FormCardTransactionSettle)) {
+							return false;
+						}
+						Assert.IsFalse(LedgerWindowRig.Get<Control>(form,"butSave").Enabled,"Nothing is chosen beforehand.");
+						LedgerWindowRig.Get<RadioButton>(form,isCharged ? "radioAnswer1" : "radioAnswer2").Checked=true;
+						if(isCharged) {
+							LedgerWindowRig.Call(form,"butSave_Click");//without the number
+							Assert.AreEqual(0,GetBodies(kit,"/Settle").Count);
+							LedgerWindowRig.Get<Control>(form,"textNumber").Text="R-1001";
+						}
+						LedgerWindowRig.Call(form,"butSave_Click");
+						Assert.AreEqual(DialogResult.OK,form.DialogResult);
+						return true;
+					});
+					JsonObject body=GetBodies(kit,"/Settle").Single();
+					Assert.AreEqual(isCharged ? "Charged" : "NotCharged",(string?)body["Action"],string.Join("\n",listMessages));
+					Assert.AreEqual(isCharged ? "R-1001" : null,(string?)body["TransactionID"]);
+					Assert.AreEqual(isCharged ? 0 : 1,listMessages.Count(x => x.Contains("shows no such charge?")));
+				});
+			}
+		}
+
+		///<summary>An approval that is not on the account: the patient's payment of that amount is offered. When the server no longer has what the payment was for, the window says what to do and stays open.
+		///</summary>
+		[TestMethod]
+		public void CardTransactions_LinksThePaymentThatStaffEntered() {
+			Patient patient=BPayDb.CreatePatient("Link");
+			long payNum=OpenPmsDentalBusiness.Crud.PaymentCrud.Insert(new Payment { PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today,PayType=_payType });
+			WithApi(kit => {
+				ServeList(kit,MakeListed(12,patient,"Approved","NeedsPerson","NeedsPerson"));
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions();
+					LedgerWindowRig.WithOpen(formCardTransactions,() => LedgerWindowRig.Call(formCardTransactions,"butSettle_Click"));
+				},null,form => {
+					if(!(form is FormCardTransactionSettle)) {
+						return false;
+					}
+					LedgerWindowRig.Get<RadioButton>(form,"radioAnswer2").Checked=true;
+					kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"card_transaction_state","What it was for is no longer kept.");
+					LedgerWindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.None,form.DialogResult,"It stays open.");
+					LedgerWindowRig.Get<RadioButton>(form,"radioAnswer1").Checked=true;
+					LedgerWindowRig.Call(form,"butSave_Click");
+					return true;
+				});
+				Assert.IsTrue(listMessages.Any(x => x.Contains("Enter the payment in the patient's account, without running the card.")),string.Join("\n",listMessages));
+				JsonObject body=GetBodies(kit,"/Settle").Last();
+				Assert.AreEqual("Link",(string?)body["Action"]);
+				Assert.AreEqual(payNum,(long)body["PayNum"]!);
+			});
+		}
+
+		///<summary>Nothing to settle: it opens on today's. Opened for a row that was settled since, it shows that one on its day.</summary>
+		[TestMethod]
+		public void CardTransactions_OpensOnWhatIsAskedFor() {
+			Patient patient=BPayDb.CreatePatient("Open");
+			WithApi(kit => {
+				ServeList(kit,MakeListed(12,patient,"Declined","Nothing"));
+				LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions { CardTransactionNumShown=12 };
+					LedgerWindowRig.WithOpen(formCardTransactions,() => StringAssert.StartsWith(GetBox(formCardTransactions),"The card company declined this."));
+				});
+				ServeList(kit);
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions();
+					LedgerWindowRig.WithOpen(formCardTransactions,() => {
+						string box=GetBox(formCardTransactions);//the patient portal's payments of the other tests may be there
+						Assert.IsTrue(box=="No card transactions." || box=="Select a row to see what happened.",box);
+						Assert.IsTrue(LedgerWindowRig.Get<Control>(formCardTransactions,"comboStatus").Enabled,"All.");
+					});
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+			});
+		}
+
+		///<summary>The API can't be reached: the window says so, and has what this computer keeps, which it sends again when Send Now is pressed.</summary>
+		[TestMethod]
+		public void CardTransactions_WithoutTheApi_HasWhatThisComputerKeeps() {
+			Patient patient=BPayDb.CreatePatient("Kept");
+			WithApi(kit => {
+				CardResultsKept.Keep(new CardRun(new CardStart(CardKinds.Sale,CreditCardSource.PayConnect,0,50) { PatNum=patient.PatNum },12,"OP12",""),
+					new CardOutcome(CardOutcome.Approved) { TransactionID="R-1001",Amount=50 });
+				LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions();
+					kit.Api.Documents.Remove("/cardtransactions");//the list can't be read
+					LedgerWindowRig.WithOpen(formCardTransactions,() => {
+						StringAssert.StartsWith(GetBox(formCardTransactions),"This computer has the card company's answer");
+						Assert.IsTrue(LedgerWindowRig.Get<Control>(formCardTransactions,"panelKept").Visible);
+						Assert.IsFalse(LedgerWindowRig.Get<Control>(formCardTransactions,"butSettle").Enabled,"The answer is known.");
+						Assert.AreEqual("To settle",LedgerWindowRig.Get<OpenPmsDental.UI.TabPage>(formCardTransactions,"tabPageSettle").Text,"No count that nobody knows.");
+						ServeList(kit,MakeListed(12,patient,"InDoubt","Nothing","InDoubt"));
+						LedgerWindowRig.Call(formCardTransactions,"butSendNow_Click");
+						Assert.AreEqual(0,CardResultsKept.GetCount(),string.Join("\n",GetRequests(kit).Concat(kit.ListLog)));
+						Assert.IsFalse(LedgerWindowRig.Get<Control>(formCardTransactions,"panelKept").Visible);
+					});
+				});
+				Assert.AreEqual(0,CardResultsKept.GetCount());
+				Assert.AreEqual("R-1001",(string?)GetBodies(kit,"/Result").Single()["TransactionID"]);
+			});
+		}
+	}
+}

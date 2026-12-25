@@ -774,7 +774,7 @@ have no write operation of their own row by row, except the plan charge ones of 
 |---|---|
 | `F/FormPayment.cs` (4,700 lines, `.GlobalPaymentsV2.cs`) | opened with no row; `SavePaymentToDb` becomes checks + one call; the seven processors go through one path: start, send, charge, record; Cancel after a charge: a void attempt; Prepay, Auto Split unchanged |
 | `F/FormPayConnect2.cs`, `F/FormPaySimple.cs`, `F/FormGlobalPaymentsV2.cs`, `L/EdgeExpressL.cs`, the X-Charge part | take the attempt's reference instead of making one; give back a result, no `creditcard` write |
-| `F/FormXWebTransactions.cs`, Patient Portal Transactions, becomes Card Transactions | every try, look up, settle; from the alert too: [its design](card-transactions-window.md), for the owner's answers |
+| `F/FormXWebTransactions.cs`, Patient Portal Transactions, becomes Card Transactions | every try, look up, settle; from the alert too (built as `FormCardTransactions`): [its design](card-transactions-window.md), for the owner's answers |
 | `F/FormPaySplitEdit.cs` | returns the split; writes no log |
 | `F/FormClaimPayEdit.cs` | card buttons through the same path |
 | `F/FormAdjust.cs`, `F/FormAdjMulti.cs`, `F/FormFinanceCharges.cs`, `F/FormLateCharges.cs`, `F/FormIncomeTransferManage.cs`, `F/FormDepositEdit.cs` | section 4 |
@@ -810,8 +810,8 @@ Sections 4.1 to 4.28 and the maintenance checks of 3.17 are routed, as specified
   X-Charge's Adjustment changes the payment it is opened from.
 - **The references.** Every company but X-Charge and X-Web gets the transaction's `Reference` as its order or invoice number; PayConnect's payment form makes its own, which goes to the API with the send
   ([port note](../port-notes/MA-ROUTE-LEDGER.md#the-number-that-a-company-gets)).
-- **The number to void** comes from the payment's card transaction, the payment, its web rows and its note, in this order ([port note](../port-notes/MA-ROUTE-LEDGER.md#which-charge-a-void-undoes)).
-- **The list of card transactions** (7.2) is not built: its two requests are there, and the window has [its design](card-transactions-window.md).
+- **The number to void** comes from the payment's card transaction, its web rows, the payment and its note, in this order ([port note](../port-notes/MA-ROUTE-LEDGER.md#which-charge-a-void-undoes)).
+- **The list of card transactions** (7.2) is built: [the window](card-transactions-window.md), in the menu once the ledger is saved through the API.
 - **`patientlink` of PaySimple's customers** (8) stays with the patients area.
 
 **Every difference from the program**, each with its verdict, what the API still has to close, and what is to be tried against the real service before the area is switched on are in the port note:
