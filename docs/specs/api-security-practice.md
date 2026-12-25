@@ -1,6 +1,6 @@
 # Users, permissions, providers, clinics and the security log onto the OpenPMS API (M-K): inventory and design
 
-Status (2026-12-25): inventory and design. Served today: [5.1](#51-served-used-as-they-are). Users, passwords, user groups, permissions and own settings are specified (`ed55d3b`) and routed in the program, switched off
+Status (2026-12-25): inventory and design. Served today: [5.1](#51-served-used-as-they-are). Users, passwords, user groups, permissions and own settings are specified (`fa5e3f7`) and routed in the program, switched off
 ([7.6](#76-as-built-the-first-half), [port note](../port-notes/MA-ROUTE-SECURITY.md)); the preferences and the merge of providers are routed too. The rest is still to be specified and built.
 Read against the program at `894ce6a36`, the specification at `ddf94331e` and the service at `3fd7900fc`. It details track M-K of the [migration plan](api-migration.md). Three parts of the track have documents of their
 own: the two tables of grants ([fork-rows.md](fork-rows.md)), the preferences ([api-preferences.md](api-preferences.md)) and the program's own settings (`forksetting`, [setup lists, part 2](api-setup-lists-2.md), 3.14).

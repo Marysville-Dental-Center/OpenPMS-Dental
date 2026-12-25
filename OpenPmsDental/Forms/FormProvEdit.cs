@@ -463,6 +463,10 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"User Name cannot end with white space.");
 					return;
 				}
+				if(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text)!="") {
+					MessageBox.Show(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text));
+					return;
+				}
 			}
 			long provNumClaimBillingOverride=comboProv.GetSelectedProvNum();
 			if(provNumClaimBillingOverride!=0) {

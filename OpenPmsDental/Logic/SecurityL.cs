@@ -10,7 +10,22 @@ using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	public class SecurityL {
-		
+		///<summary>Shows the window for a password that Security.CurUser must change at sign-in. After a badge alone their present one is asked for first. Null when it is cancelled.</summary>
+		public static NewPassword AskNewPassword() {
+			bool isPresentPasswordAsked=UserLogOn.IsPresentPasswordAsked(Security.CurUser);
+			if(isPresentPasswordAsked) {
+				MessageBox.Show(Lan.g("FormUserPassword","You signed in with your badge and must choose a new password. Type your current password first.")+"\r\n"+UserLogOn.GetTextPasswordUnknown());
+			}
+			using FormUserPassword formUserPassword=new FormUserPassword(false,Security.CurUser.UserName,isPasswordReset:!isPresentPasswordAsked);
+			formUserPassword.IsAfterBadge=isPresentPasswordAsked;
+			formUserPassword.ShowDialog();
+			if(formUserPassword.DialogResult!=DialogResult.OK) {
+				return null;
+			}
+			return new NewPassword { Container=formUserPassword.PasswordContainer_,IsStrong=formUserPassword.IsPasswordStrong,Typed=formUserPassword.PasswordTyped,
+				IsPresentPasswordChecked=isPresentPasswordAsked };
+		}
+
 		///<summary>Called to change the password for Security.CurUser.
 		///Returns true if password was changed successfully.
 		///Set isForcedLogOff to force the program to log the user off if they cancel out of the Change Password window.  The user signs in then and must change a weak password: also true when the

@@ -59,8 +59,8 @@ It never waits for the API and never fails with it ([4.1](../specs/api-security-
 | a user whom eClinicalWorks names at the program's start | `FormOpenDental.ProcessCommandLine` |
 
 A password that must be changed, while the API is away or refuses it: the user is signed in with the old one and asked again at the next log on. Only a refusal of what was typed (`password_blank`, `password_not_strong`,
-`password_is_user_name`) keeps a user with a weak one in the log-on window, where another can be typed. After a badge the API takes no new password, since nobody has shown the present one; whether the window should ask for it then
-is the owner's to say, and one place decides it (`UserLogOn.IsPresentPasswordAsked`).
+`password_is_user_name`) keeps a user with a weak one in the log-on window, where another can be typed. After a badge alone the present password is asked for first
+([ANS-ACCESS](ANS-ACCESS.md#new-passwords)), and the new one is sent in a session that says so; the API takes none from a badge.
 
 ## Not routed, and why
 
@@ -95,14 +95,14 @@ off nothing differs.
 | 7 | Edit User, clinics | Hidden clinics that the user keeps are named after the save. The program keeps them and says nothing | BUG |
 | 9 | Permission tree | A new date for Existing Procedure Edit adds the three permissions that come with it, if the group lacks one. The program adds them only with the first tick | BUG |
 | 10 | Denied adjustment types | One line in the Audit Trail when something changed. The program writes one also when nothing did, and none after a double-click | BUG |
-| 11 | A password | One that is the user's own name is refused (`password_is_user_name`). The program takes it when strong passwords are not asked for | CLOSE (API) |
 | 12 | An older stored form renewed | At sign-in only, not when a signature asks for a password | OWNER: [2026-12-24](../decisions/owner-questions.md#card-transactions-claims-that-may-be-with-the-payer-and-the-way-back-in-for-an-administrator-2026-12-24) |
 | 13 | Dental School Setup | Says first how many users would get the group, and whether they can | OWNER: a step that changes the whole practice says so first ([RISKY-STEPS](RISKY-STEPS.md)) |
 | 14 | Create Users | The API makes the names by the program's rule. One that would end with a blank: the program refuses it; the specification does not say | CLOSE (API) |
 | 15 | Own settings | Rows that say the same twice go with the next change of that setting | BUG |
-| 16 | Oryx User Settings | The password box is empty and says that a password is stored; an empty box changes nothing | to the owner: accept, since the API answers no credential? |
+| 16 | Oryx User Settings | The password box is empty and says that a password is stored; an empty box changes nothing | OWNER: [2026-12-25](../decisions/owner-questions.md#passwords-a-badge-oryx-and-duplicates-in-the-audit-trail-2026-12-25) |
 
-BUG 7, OWNER 5 (rows 1, 2, 6, 12, 13), CLOSE by the API 2 (rows 11 and 14), by the program 0, to the owner 1 (row 16); what was row 8 is [fixed in the program](#fixed-in-the-program-with-it). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
+BUG 7, OWNER 6 (rows 1, 2, 6, 12, 13, 16), CLOSE by the API 1 (row 14), by the program 0; what was row 8 is [fixed in the program](#fixed-in-the-program-with-it), and what was row 11, a password that is the
+user's name, is [refused by the program too](ANS-ACCESS.md#new-passwords). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
 
 ## Fixed in the program with it
 
@@ -120,14 +120,14 @@ A user group whose new name was refused had the new name in the list until the w
 
 ## Tests
 
-New: 48 in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types (`SecurityUsersTests` 18, `SecurityGroupsTests` 10, `SecurityPasswordTests` 8, `SecuritySettingsTests` 12), without a database, so a routed
-writer that touches one fails; 13 in `SecurityRoutedWindowTests` (`ODOPTSTests`), the windows and signing in on a scratch database, where the checksums of the area's eight tables are the same after a save; 5 in `AccessUserTests` for
+New: 68 in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types (`SecurityUsersTests` 23, `SecurityGroupsTests` 10, `SecurityPasswordTests` 10, `SecuritySettingsTests` 18, `SecuritySignInTests` 7, through the
+real `ApiConnection`), without a database, so a routed writer that touches one fails; 18 in `SecurityRoutedWindowTests` (`ODOPTSTests`), the windows and signing in on a scratch database, where the checksums of the area's eight tables are the same after a save; 6 in `AccessUserTests` for
 the fixes. `EveryWriter_IsRouted_Stopped_OrNamedHere` reads the six classes and fails for a write that is neither routed, nor stopped, nor in its list with a reason. No test sends, logs or shows a password but the start password
-in its window. The six tests of the four fixes failed with the code before them.
+in its window. The tests of the fixes, and those of the review's findings, failed without them.
 
-Gate of 2026-12-25, on `main` with BUGS-ACCESS' corrections of Dashboard Setup and the provider windows: a full build with analyzers and 29 suites, 7,563 tests, 7,382 passed, 181 skipped (galleries, devices), none failed. Among them:
-`OpenPmsApiTests` 2,831, 24 skipped of 2,855; `UnitTests` 1,722, 3 skipped of 1,725; `UiRefreshTests` 507, 98 skipped of 605; `ODOPTSTests` 315, 4 skipped of 319; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is
+Gate of 2026-12-25, after the review and on `main` with LEGACY-LS4: a full build with analyzers and 29 suites, 7,659 tests, 7,477 passed, 182 skipped (galleries, devices), none failed. Among them:
+`OpenPmsApiTests` 2,883, 24 skipped of 2,907; `UnitTests` 1,722, 3 skipped of 1,725; `UiRefreshTests` 507, 98 skipped of 605; `ODOPTSTests` 357, 5 skipped of 362; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is
 shorter by two); `MiddleTierMockTests` 152; `NoHqTests` 147; `M2MISCTests` 102; `WindowChecksTests` 31, 48 skipped of 79.
 
-Not driven against the stand-in: the buttons of Report Setup, Dashboard Setup, Task Inboxes and Create Users, whose saves are tested. The pictures: `SecurityRoutedGallery` (`OPMS_ROUTE_SECURITY_GALLERY`), G-ROUTE-SECURITY, Oryx User
-Settings at 100% and 150%.
+Not driven against the stand-in: the buttons of Report Setup, Dashboard Setup and Task Inboxes, whose saves are tested. The pictures: `SecurityRoutedGallery` (`OPMS_ROUTE_SECURITY_GALLERY`), G-ROUTE-SECURITY, Oryx User
+Settings, and G-BADGE-PASSWORD, the window for a new password after a badge, at 100% and 150%.

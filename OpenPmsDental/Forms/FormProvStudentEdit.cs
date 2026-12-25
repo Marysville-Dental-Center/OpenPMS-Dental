@@ -114,6 +114,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fill in a user name.");
 				return;
 			}
+			if(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text)!="") {
+				MessageBox.Show(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text));
+				return;
+			}
 			ProviderStudent.FName=textFirstName.Text;
 			ProviderStudent.LName=textLastName.Text;
 			ProviderStudent.Abbr=textAbbr.Text;
@@ -143,6 +147,11 @@ namespace OpenPmsDental {
 				if(_autoUserName!=provNum) {
 					MsgBox.Show(this,"The default user name was already taken.  The next available user name was used.");
 					_autoUserName=provNum;
+					if(UserLogOn.GetRefusalOfPassword(textPassword.Text,_autoUserName.ToString())!="") {
+						textUserName.Text=_autoUserName.ToString();
+						MessageBox.Show(UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text));
+						return;
+					}
 				}
 				provNum=Providers.Insert(ProviderStudent);
 				if(provNum!=_autoUserName) {

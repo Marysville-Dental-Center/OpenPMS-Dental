@@ -422,6 +422,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Every user needs a password. The program opens by itself, as the first administrator, only in a new database: no passwords, no Windows accounts, no patients. In every other an administrator without a password is let in only while
   no administrator has a way to log on, and must choose one at once. Database Maintenance lists users without one.
 - Badges: the whole number of the card must be entered. Swipe the card in Edit User to fill the box.
+- A new password can't be the same as the user name. Passwords in use keep working.
+- Who signs in with a badge alone and must change their password types the current one first. An administrator gives a new one to somebody who doesn't know it.
 - Deleting old Audit Trail entries needs Security Admin, keeps the last 12 months, and is itself logged.
 - Screenings: completing procedures needs the same permission as in the Chart.
 

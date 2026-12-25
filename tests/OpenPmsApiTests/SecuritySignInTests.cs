@@ -96,6 +96,7 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"password_not_strong","Choose another one.");
 			Assert.ThrowsExactly<ApiException>(() => PasswordSaves.SetOwn(Security.CurUser,Authentication.GenerateLoginDetailsSHA512("Synthetic-1"),false,ApiAuthMethod.Password));
 			SignIn(9);
+			Assert.AreEqual(9,ApiConnection.GetSession().UserNum);
 			_kit.Server.ClearRequests();
 			PasswordSaves.SetOwn(Security.CurUser,Authentication.GenerateLoginDetailsSHA512("Synthetic-Pass-2"),true,ApiAuthMethod.Password);
 			RecordedRequest recordedRequest=_kit.Server.GetRequests().Single(x => x.PathAndQuery.EndsWith("/SetPasswordHash",StringComparison.Ordinal));

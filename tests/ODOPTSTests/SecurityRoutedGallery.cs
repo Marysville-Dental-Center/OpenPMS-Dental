@@ -19,6 +19,35 @@ namespace ODOPTSTests {
 	public class SecurityRoutedGallery {
 		public const string VARIABLE_FOLDER="OPMS_ROUTE_SECURITY_GALLERY";
 
+		///<summary>G-BADGE-PASSWORD: the window for a password that must be changed after signing in with a badge alone, whatever is routed.</summary>
+		[TestMethod]
+		public void PasswordAfterABadge() {
+			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";
+			if(folder=="") {
+				Assert.Inconclusive("Opt-in: "+VARIABLE_FOLDER+" names the folder for the pictures.");
+			}
+			ScratchDb.Begin();
+			foreach(bool isAfter in new[] { false,true }) {
+				string folderNow=Path.Combine(folder,isAfter ? "after" : "before");
+				Directory.CreateDirectory(folderNow);
+				foreach(int percent in new[] { 100,150 }) {
+					AccessRig.Run(() => {
+						using FormUserPassword formUserPassword=new FormUserPassword(false,"Jane Example",isPasswordReset:!isAfter) { IsAfterBadge=isAfter,StartPosition=FormStartPosition.Manual,
+							Location=new Point(-4000,0),ShowInTaskbar=false };
+						formUserPassword.GetLayoutManager().ZoomTest=percent;
+						formUserPassword.ShowDialog();
+					},actionWindow:form => {
+						Application.DoEvents();
+						Control panelClient=((FormODBase)form).PanelClient;
+						using Bitmap bitmap=new Bitmap(panelClient.Width,panelClient.Height);
+						panelClient.DrawToBitmap(bitmap,new Rectangle(Point.Empty,panelClient.Size));
+						bitmap.Save(Path.Combine(folderNow,"2-password-after-a-badge-"+percent+".png"),ImageFormat.Png);
+					});
+					Assert.IsTrue(File.Exists(Path.Combine(folderNow,"2-password-after-a-badge-"+percent+".png")));
+				}
+			}
+		}
+
 		[TestMethod]
 		public void OryxUserSettings() {
 			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";

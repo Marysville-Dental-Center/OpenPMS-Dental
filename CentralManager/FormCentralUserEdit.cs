@@ -110,6 +110,7 @@ namespace CentralManager {
 			}
 			using FormCentralUserPasswordEdit FormCPE=new FormCentralUserPasswordEdit(isCreate,UserCur.UserName);
 				FormCPE.IsInSecurityWindow=true;
+				FormCPE.IsUserNameFinal=false;//OK compares it with the name as it is then
 			FormCPE.ShowDialog();
 			if(FormCPE.DialogResult==DialogResult.Cancel){
 				return;
@@ -148,6 +149,10 @@ namespace CentralManager {
 			}
 			if(UserCur.IsNew && textUserName.Text!=textUserName.Text.TrimEnd()) {
 				MsgBox.Show(this,"User Name cannot end with white space.");
+				return;
+			}
+			if(UserLogOn.GetRefusalOfPassword(_passwordTyped,textUserName.Text)!="") {
+				OpenPmsDental.MessageBox.Show(UserLogOn.GetRefusalOfPassword(_passwordTyped,textUserName.Text));
 				return;
 			}
 			if(listUserGroup.SelectedIndices.Count==0) {

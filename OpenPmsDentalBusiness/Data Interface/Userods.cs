@@ -983,6 +983,10 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException(Lans.g("Userods","This user has the Security Admin permission. Only a user with Security Admin can change the user name or the password."));
 			}
 			if(isPasswordChanged) {
+				string refusal=UserLogOn.GetRefusalOfPassword(passwordTyped,userName);
+				if(refusal!="") {
+					throw new ApplicationException(refusal);
+				}
 				userodNew.SetPassword(Authentication.GenerateLoginDetailsSHA512(passwordTyped));
 				userodNew.PasswordIsStrong=IsPasswordStrong(passwordTyped)=="";
 			}

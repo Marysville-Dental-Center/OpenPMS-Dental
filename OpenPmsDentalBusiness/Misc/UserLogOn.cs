@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using CodeBase;
 
 namespace OpenPmsDentalBusiness {
 	public enum BadgeLogOnStatus {
@@ -51,12 +52,49 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public static class UserLogOn {
-		///<summary>Whether the window for a password that must be changed at sign-in asks for the present one first (FormUserPassword, NewPassword.IsPresentPasswordChecked). Never today, as always.
-		///After a badge nobody has shown that they know it, and the OpenPMS API then takes no new one (sign_in_again), so they are asked again at the next log on. If it is to be asked for after a
-		///badge, this is the one place to say so.</summary>
+		///<summary>Why a new password that was typed for this user name is refused, whatever else is asked of passwords; "" when it is not. The name itself is no password, compared without case and
+		///without white space around either. For new ones only: never at sign-in, and never for a start password (StartPasswords), which nobody typed.</summary>
+		public static string GetRefusalOfPassword(string password,string userName) {
+			Meth.NoCheckMiddleTierRole();
+			string passwordCompared=(password??"").Trim();
+			if(passwordCompared=="" || !string.Equals(passwordCompared,(userName??"").Trim(),StringComparison.OrdinalIgnoreCase)) {
+				return "";
+			}
+			return Lans.g("FormUserPassword","The password can't be the same as the user name. Choose another one.");
+		}
+
+		///<summary>Whether a password that must be changed at sign-in is asked for first (owner, 2026-12-25): after a badge alone nobody has shown that they know it. Not when none is stored.</summary>
 		public static bool IsPresentPasswordAsked(Userod userod) {
 			Meth.NoCheckMiddleTierRole();
-			return false;
+			return Api.ApiConnection.GetAuthMethod(userod)==Api.ApiAuthMethod.Badge && !Authentication.IsNoPassword(userod.Password);
+		}
+
+		///<summary>Checks the present password of the user, who signed in with a badge, as the log-on window would: a wrong one counts as a failed attempt, and after too many the user is locked.
+		///"" when it is right, else the text for the user.</summary>
+		public static string CheckPresentPassword(Userod userod,string passwordTyped) {
+			Meth.NoCheckMiddleTierRole();
+			bool isEcw=Programs.UsingEcwTightOrFullMode();
+			if(isEcw) {//as the log-on window
+				passwordTyped=Authentication.HashPasswordMD5(passwordTyped,true);
+			}
+			try {
+				if(Userods.CheckUserAndPassword(userod.UserName,passwordTyped,isEcw,hasExceptions:RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT)?.UserNum==userod.UserNum) {
+					return "";
+				}
+			}
+			catch(ODException ex) when(ex.ErrorCode==(int)ODException.ErrorCodes.CheckUserAndPasswordFailed) {
+				//said below
+			}
+			catch(ApplicationException ex) {//locked
+				return ex.Message;
+			}
+			return Lans.g("FormUserPassword","Current password incorrect.")+"\r\n"+GetTextPasswordUnknown();
+		}
+
+		///<summary>What somebody does who signed in with a badge and doesn't know their password.</summary>
+		public static string GetTextPasswordUnknown() {
+			Meth.NoCheckMiddleTierRole();
+			return Lans.g("FormUserPassword","If you don't know it, close this window without saving, which closes the program, and ask an administrator to give you a new one.");
 		}
 
 		///<summary>A badge number as it is compared: the whole number without the leading zeros the reader fills it up with. "" for no badge: a blank number, or one of
@@ -111,8 +149,9 @@ namespace OpenPmsDentalBusiness {
 			if(newPassword==null) {
 				return PasswordResetStatus.Cancelled;
 			}
+			Api.ApiAuthMethod apiAuthMethod=Api.ApiConnection.GetAuthMethod(userod);
 			if(newPassword.IsPresentPasswordChecked) {
-				Api.ApiConnection.NoteSignIn(userod,Api.ApiAuthMethod.Password);
+				Api.ApiConnection.NoteSignIn(userod,Api.ApiAuthMethod.Password);//for the new password's own session: they have just shown it
 			}
 			try {
 				if(isAdminWithoutPassword) {
@@ -129,6 +168,11 @@ namespace OpenPmsDentalBusiness {
 			catch(Exception ex) {//Validation and database failures alike: the row is as it was. The text goes to the user, as for every other save of a user.
 				message=ex.Message;
 				return PasswordResetStatus.NotSaved;
+			}
+			finally {
+				if(newPassword.IsPresentPasswordChecked) {
+					Api.ApiConnection.NoteSignIn(userod,apiAuthMethod);//the sign-in was the badge's
+				}
 			}
 			userod.IsPasswordResetRequired=false;
 			Security.PasswordTyped=newPassword.Typed;//the Middle Tier checks it at the next call

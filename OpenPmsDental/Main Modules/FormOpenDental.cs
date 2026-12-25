@@ -7038,18 +7038,6 @@ namespace OpenPmsDental{
 			Logger.LogToPath("ShowLogOn",LogPath.Startup,LogPhase.End);
 		}
 
-		///<summary>Shows the window for a new password. Null when it is cancelled.</summary>
-		private NewPassword AskNewPassword() {
-			bool isPresentPasswordAsked=UserLogOn.IsPresentPasswordAsked(Security.CurUser);
-			using FormUserPassword formUserPassword=new FormUserPassword(false,Security.CurUser.UserName,isPasswordReset:!isPresentPasswordAsked);
-			formUserPassword.ShowDialog();
-			if(formUserPassword.DialogResult!=DialogResult.OK) {
-				return null;
-			}
-			return new NewPassword { Container=formUserPassword.PasswordContainer_,IsStrong=formUserPassword.IsPasswordStrong,Typed=formUserPassword.PasswordTyped,
-				IsPresentPasswordChecked=isPresentPasswordAsked };
-		}
-
 		///<summary>Checks to see if the currently logged-in user needs to reset their password.  If they do, then this method will force the user to reset the password otherwise the program will exit.
 		///isAdminWithoutPassword: the log on window let in an administrator without a password, who must choose one whatever else is stored.
 		///False when the user cancelled: nobody is logged in then, and the program is closing.</summary>
@@ -7059,7 +7047,7 @@ namespace OpenPmsDental{
 			}
 			string passwordTyped="";
 			PasswordResetStatus passwordResetStatus=UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => {
-				NewPassword newPassword=AskNewPassword();
+				NewPassword newPassword=SecurityL.AskNewPassword();
 				passwordTyped=newPassword?.Typed;
 				return newPassword;
 			},out string message,isAdminWithoutPassword:isAdminWithoutPassword);

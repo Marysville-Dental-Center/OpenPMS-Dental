@@ -135,10 +135,14 @@ namespace OpenPmsApi.Tests {
 				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"sign_in_again","Sign in again.");
 				Assert.AreEqual(PasswordResetStatus.NotSaved,UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => MakeNewPassword(_passwordContainer),out _));
 				Assert.AreEqual(ApiAuthMethod.Badge,apiAuthMethod);
+				Assert.IsFalse(UserLogOn.IsPresentPasswordAsked(Security.CurUser),"None is stored.");
+				Security.CurUser.SetPassword(Authentication.GenerateLoginDetailsSHA512("Synthetic-1"));
+				Assert.IsTrue(UserLogOn.IsPresentPasswordAsked(Security.CurUser));
 				NewPassword newPassword=MakeNewPassword(_passwordContainer);
-				newPassword.IsPresentPasswordChecked=true;//were the window to ask for the present one after a badge
+				newPassword.IsPresentPasswordChecked=true;
 				Assert.AreEqual(PasswordResetStatus.Changed,UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => newPassword,out _));
-				Assert.AreEqual(ApiAuthMethod.Password,apiAuthMethod);
+				Assert.AreEqual(ApiAuthMethod.Password,apiAuthMethod,"They have just shown it.");
+				Assert.AreEqual(ApiAuthMethod.Badge,ApiConnection.GetAuthMethod(Security.CurUser),"The sign-in was the badge's all the same.");
 			}
 			finally {
 				ApiConnection.EndSession();

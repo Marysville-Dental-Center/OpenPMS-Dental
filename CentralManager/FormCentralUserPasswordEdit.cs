@@ -16,6 +16,8 @@ namespace CentralManager {
 		public bool IsPassWordStrong=false;
 		public PasswordContainer LoginDetails;
 		public string PasswordTyped;
+		///<summary>False where the user name can still change until the user is saved, and the caller compares the two then.</summary>
+		public bool IsUserNameFinal=true;
 
 		public FormCentralUserPasswordEdit(bool isCreate,string userName) {
 			InitializeComponent();
@@ -59,6 +61,11 @@ namespace CentralManager {
 			}
 			if(textPassword.Text==""){
 				MessageBox.Show(this,"Passwords cannot be blank.");
+				return;
+			}
+			string refusal=IsUserNameFinal ? UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text) : "";
+			if(refusal!="") {
+				MessageBox.Show(refusal);
 				return;
 			}
 			string explanation=Userods.IsPasswordStrong(textPassword.Text);

@@ -300,6 +300,7 @@ namespace OpenPmsDental{
 			bool isCreate=string.IsNullOrEmpty(UserodCur.PasswordHash);
 			using FormUserPassword formUserPassword=new FormUserPassword(isCreate,UserodCur.UserName);
 			formUserPassword.IsInSecurityWindow=true;
+			formUserPassword.IsUserNameFinal=false;//Save compares it with the name as it is then
 			formUserPassword.ShowDialog();
 			if(formUserPassword.DialogResult==DialogResult.Cancel){
 				return;
@@ -533,6 +534,10 @@ namespace OpenPmsDental{
 					MessageBox.Show(UserGroups.GetRefusalAddUser());
 					return;
 				}
+			}
+			if(!_isStartPassword && UserLogOn.GetRefusalOfPassword(_passwordTyped,textUserName.Text)!="") {
+				MessageBox.Show(UserLogOn.GetRefusalOfPassword(_passwordTyped,textUserName.Text));
+				return;
 			}
 			if(!IsValidLogOffMinutes()) {
 				return;
