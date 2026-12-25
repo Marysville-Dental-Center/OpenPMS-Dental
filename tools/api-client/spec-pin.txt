@@ -122,8 +122,11 @@
 # No operation added.
 # MA-ROUTE-18 to 152b9bd with the EHR's records and setup and the dental school (docs/port-notes/MA-ROUTE-CHART.md; their operations are older), a quick charge signed on a pad (DeviceSignature
 # and ExpectedKeyText in an entry of createProcedures, docs/port-notes/MA-ROUTE-PROC.md, 39), the note of a payment's draft and the splits a card's approval left out.
+# MA-ROUTE-19 to c5d167a with the EHR's records as the program stores them (docs/port-notes/MA-ROUTE-CHART.md: a provider's key served and typed, events without a patient, an amendment before its
+# words, a dose that is a plain number, a tobacco assessment corrected with ChartModule), files with any ending that Windows allows and a document's own number in its description (FillDocNum;
+# docs/port-notes/MA-ROUTE-IMAGES.md, To close by the API). No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=152b9bd87557c52b406d44ea7b2f963cc8f457d5
+commit=c5d167a5a6a3791d188e2b9704e64f32cf75f16c
 version=1.0.0-draft
-bundle-sha256=b9ae1354015463a8d105c246b1f77bd1fe3fd96a92c1ee0901c628e123c6a84a
+bundle-sha256=d7a00ae59e4b4fe1fb6138896c81456eefe3f66c1e819a54159fb2892cf639c7

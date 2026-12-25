@@ -226,7 +226,6 @@ CDSPermission
 ReminderRule
 EduResource
 EhrProvKey
-EhrProvKey.ProvKey the key's text, which the window takes as it is typed and nothing checks; not in the specification (docs/port-notes/MA-ROUTE-CHART.md)
 OIDInternal
 VaccineDef
 DrugManufacturer
