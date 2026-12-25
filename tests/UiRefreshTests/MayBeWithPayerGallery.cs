@@ -1,6 +1,6 @@
 // The gallery of MAY-BE-WITH-PAYER (docs/port-notes/MAY-BE-WITH-PAYER.md): the Account's list, Edit Claim opened on this run's scratch database and filled as the window fills it, each at
 // 100% and 150%, and the questions. The deliveries are what the API answers, read by the program's own GetState, so this file drawn with the code before the change makes the before
-// pictures: OPMS_MAYBEPAYER_GALLERY names the folder, one for before and one for after. Claims to Send is ClaimRetryGallery's (OPMS_CHRETRY_CLASS=2). Fictional data only.
+// pictures: OPMS_MAYBEPAYER_GALLERY names the folder, one for before and one for after. Claims to Send is drawn by FitGallery with ClaimRetryGallery's rows (OPMS_CHRETRY_CLASS=2). Fictional data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -79,7 +79,10 @@ namespace UiRefreshTests {
 					Dictionary<long,ClaimDeliveryState> dictStates=listClaims.ToDictionary(x => x.claimNum,x => OpenPmsApiClaimDelivery.GetState(MakeDelivery(x.check)));
 					DesignSheetWindows.IsPrintingWithoutChildren=true;
 					try {
+						DesignSheetWindows.IsGridPaintedAtDpi=true;//at 150% the grids' and the tabs' text as large as Windows draws it
+						DesignSheetWindows.IsTabControlPaintedAtDpi=true;
 						foreach(int percent in new[] { 100,150 }) {
+							DesignSheetWindows.PaintDpiScale=percent/100f;
 							DocScreenshots.Save(folder,"1-account-"+percent,listSaved,listFailed,() => DocScreenshots.DrawModule(EnumModuleType.Account,new ControlAccount(),control => {
 								((ControlAccount)control).InitializeOnStartup();
 								((ControlAccount)control).ModuleSelected(patNum);
@@ -88,14 +91,22 @@ namespace UiRefreshTests {
 							foreach((string name,string status,string check,long claimNum) in listClaims.Where(x => x.name=="looked-for" || x.name=="not-found-set-back")) {
 								DocScreenshots.Save(folder,"2-edit-claim-"+name+"-"+percent,listSaved,listFailed,() => {
 									FormClaimEdit formClaimEdit=new FormClaimEdit(Claims.GetClaim(claimNum),Patients.GetPat(patNum),Patients.GetFamily(patNum));
-									formClaimEdit.GetLayoutManager().ZoomTest=percent;
-									return DocScreenshots.DrawDialog(formClaimEdit,form => typeof(FormClaimEdit).GetMethod("Delivery_Show",FLAGS)!.Invoke(form,new object[] { dictStates[claimNum] }));
+									return DocScreenshots.DrawDialog(formClaimEdit,form => {
+										if(percent!=100) {
+											LayOutAt(form,percent/100f);
+											typeof(FormClaimEdit).GetMethod("FillGrids",FLAGS)!.Invoke(form,new object[] { false });//their rows and columns at the scale
+										}
+										typeof(FormClaimEdit).GetMethod("Delivery_Show",FLAGS)!.Invoke(form,new object[] { dictStates[claimNum] });
+									});
 								});
 							}
 						}
 					}
 					finally {
 						DesignSheetWindows.IsPrintingWithoutChildren=false;
+						DesignSheetWindows.IsTabControlPaintedAtDpi=false;
+						DesignSheetWindows.IsGridPaintedAtDpi=false;
+						DesignSheetWindows.PaintDpiScale=1f;
 					}
 				},TimeSpan.FromMinutes(15));
 			}
@@ -108,6 +119,59 @@ namespace UiRefreshTests {
 			}
 			Assert.AreEqual(0,listFailed.Count,string.Join("; ",listFailed));
 			Assert.AreEqual(6,listSaved.Count);
+		}
+
+		///<summary>The window as on a screen of that scale, as PredetDoubtGallery lays it out.</summary>
+		private static void LayOutAt(FormODBase formODBase,float scale) {
+			LayoutManagerForms layoutManager=formODBase.GetLayoutManager();
+			layoutManager.SetScaleMS(scale);
+			System.Drawing.Size sizeClient=new System.Drawing.Size(layoutManager.Scale(layoutManager.SizeClientOriginal.Width),layoutManager.Scale(layoutManager.SizeClientOriginal.Height));
+			formODBase.Size=sizeClient+new System.Drawing.Size(layoutManager.Scale(16),layoutManager.Scale(8)+layoutManager.GetHeightTitleBar());
+			layoutManager.LayoutFormBoundsAndFonts(formODBase);
+			formODBase.PanelClient.Size=sizeClient;//whole, also where the window is larger than this computer's screen
+			layoutManager.LayoutControlBoundsAndFonts(formODBase.PanelClient);
+			GridStyleGallery.ScaleFontsAsWindowsDoes(formODBase.PanelClient,scale);
+			ScaleComboBoxes(formODBase.PanelClient,scale);
+		}
+
+		///<summary>The program's drop-downs have their own font of the program's zoom, which Windows draws at the screen's dpi; those in a group box have the group box's, scaled above.</summary>
+		private static void ScaleComboBoxes(Control control,float scale) {
+			foreach(Control child in control.Controls) {
+				if(child is OpenPmsDental.UI.ComboBox && child.Font.Size<UiTheme.FontBody.Size*scale-0.5f) {
+					child.Font=new System.Drawing.Font(child.Font.FontFamily,child.Font.Size*scale,child.Font.Style);
+				}
+				ScaleComboBoxes(child,scale);
+			}
+		}
+
+		///<summary>Claims to Send's Failed, which FitGallery draws (ClaimRetryGallery's rows, OPMS_CHRETRY_CLASS=2), with its grid's text as large as Windows draws it.</summary>
+		[TestMethod]
+		public void Gallery_ClaimsToSend() {
+			string folder=Begin();
+			foreach(int percent in new[] { 100,150 }) {
+				string folderFit=Path.Combine(Path.GetTempPath(),"maybepayer-"+Guid.NewGuid().ToString("N"));
+				Dictionary<string,string?> dictVariables=new Dictionary<string,string?> { [FitGallery.VARIABLE_FOLDER]=folderFit,[FitGallery.VARIABLE_WINDOWS]=ClaimRetryGallery.WINDOW_HELD+"#"+ClaimRetryGallery.STATE,
+					[ClaimRetryGallery.VARIABLE_CLASS]="2",[FitGallery.VARIABLE_FONT]="program",[FitGallery.VARIABLE_FRAME]="1",["OPMS_UI_FIT_GALLERY_VISUAL_STYLES"]="1",
+					[FitGallery.VARIABLE_SCALE]=percent==100 ? null : "1.5" };
+				Dictionary<string,string?> dictBefore=dictVariables.Keys.ToDictionary(x => x,x => Environment.GetEnvironmentVariable(x));
+				try {
+					foreach(KeyValuePair<string,string?> keyValuePair in dictVariables) {
+						Environment.SetEnvironmentVariable(keyValuePair.Key,keyValuePair.Value);
+					}
+					DesignSheetWindows.IsGridPaintedAtDpi=true;//FitGallery takes it back after its windows
+					new FitGallery().Gallery_SliceWindows_InTheNewFont();
+					File.Copy(Directory.GetFiles(folderFit,"*.png").Single(),Path.Combine(folder,"3-claims-to-send-"+percent+".png"),overwrite:true);
+				}
+				finally {
+					DesignSheetWindows.IsGridPaintedAtDpi=false;
+					foreach(KeyValuePair<string,string?> keyValuePair in dictBefore) {
+						Environment.SetEnvironmentVariable(keyValuePair.Key,keyValuePair.Value);
+					}
+					if(Directory.Exists(folderFit)) {
+						Directory.Delete(folderFit,recursive:true);//this test's own temporary folder
+					}
+				}
+			}
 		}
 
 		[TestMethod]
