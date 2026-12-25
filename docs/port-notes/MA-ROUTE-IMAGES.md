@@ -217,7 +217,7 @@ format helpers, a test that compared the text of a window that had been changed,
 | VPEARL1Tests | 24 | 24 | 0 | FormatParityTests | 21 | 20, 1 failed | 0 |
 
 **Part 2** (mounts, moves, copies, findings, captures; bugs 71 and 72), with the area off and the client at `c5d167a`: the full build with analyzers and 29 suites on 2026-12-24, 8,889 tests: 8,744 passed, 141 skipped (as above),
-4 failed, all four in tests and not in the program: one sent an empty file, three looked for source text that this part changes. They were corrected; the suites that failed are repeated with the follow-ups.
+4 failed, all four in tests and not in the program: one sent an empty file, three looked for source text that this part changes. They were corrected, and pass since.
 
 | Suite | Total | Passed | Skipped | Suite | Total | Passed | Skipped |
 |---|---|---|---|---|---|---|---|
@@ -238,3 +238,14 @@ format helpers, a test that compared the text of a window that had been changed,
 | StatementTests | 16 | 15 | 1 | | | | |
 
 The tests of bugs 71 and 72 fail on the windows as they were, each for its own reason: the refusal that nothing caught, and the image in the first visible category.
+
+**Part 3** (bugs 73 and 74, `Origin` and `TaskNum`, the texts of refusals, the key of a new mount, a reassigned image with Image Edit alone, a photo in one save), with the area off, each time the full build with analyzers and the suites that
+the change affects, on 2026-12-25:
+
+| What | Client | Suites | Tests | Passed | Skipped | Failed |
+|---|---|---|---|---|---|---|
+| `Origin`, refusals, the mount's key | `a773682` | 10 | 4,110 | 4,070 | 40 | 0 |
+| Reassigned images, bug 74, a photo in one save | `24fecf4` | 10 | 6,506 | 6,469 | 37 | 0 |
+
+The second one: OpenPmsApiTests 2,757 (24 skipped), UnitTests 1,725 (3), ImagingCaptureTests 1,062 (9), ImagingTests 281, BPROCTests 262, ProjectFileTests 172 (1), NoHqTests 147, VPEARL2Tests 55, VPEARL1Tests 24, FormatParityTests 21. The
+tests of bugs 73 and 74, of the reassigned image, of the long reason and of the photo that says what it lacks fail on the code as it was. Nothing was run against the real service.
