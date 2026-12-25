@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
