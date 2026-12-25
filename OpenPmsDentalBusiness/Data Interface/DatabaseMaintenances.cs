@@ -10977,6 +10977,9 @@ namespace OpenPmsDentalBusiness {
 			if(dbmMode==DbmMode.Breakdown) {
 				return "";
 			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(SummaryOfCaresWithoutReferralsAttached),verbose);
+			}
 			string log="";
 			string command="SELECT * FROM refattach WHERE RefAttachNum NOT IN ("
 					+"SELECT FKey FROM ehrmeasureevent WHERE EventType="+POut.Int((int)EhrMeasureEventType.SummaryOfCareProvidedToDr)+" "
@@ -10986,6 +10989,7 @@ namespace OpenPmsDentalBusiness {
 			//We want to fix as many measure events as we can even if they aren't good enough to count towards the actual measure. 
 			//+"AND ProvNum!=0";//E.g. we will link measure events to refattaches even if the ref attach has no provider.  This way, they only have to fix the ref attach in order for their measures to show.
 			List<RefAttach> refAttaches=Crud.RefAttachCrud.SelectMany(command);
+			refAttaches.RemoveAll(x => x.RefDate.Year<1880);//without a date there is no day to compare, and AddDays(-3) throws
 			command="SELECT * FROM ehrmeasureevent "
 				+"WHERE FKey NOT IN (SELECT RefAttachNum FROM refattach WHERE RefType="+POut.Int((int)ReferralType.RefTo)+" AND IsTransitionOfCare=1) "
 				+"AND EventType="+POut.Int((int)EhrMeasureEventType.SummaryOfCareProvidedToDr)+" "

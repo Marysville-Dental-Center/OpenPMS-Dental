@@ -836,6 +836,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 74. **W** `DI/MedLabs.cs`, `Reconcile`, and `F/FormMedLabEdit.cs`, `butShowHL7_Click`: the stored name of a lab's message (`medlab.FileName`) is joined to the image folder without a look at it, so a name with
     `..`, a drive or a share could have another file read. Rule: a name that leaves the image folder is a message that cannot be read: the reading of 72 keeps its labs and counts it as failed, and the window says
     that the file could not be read. **Fixed** (`MedLabs.GetMessagePath`, on the check of the archives and the updates, `ODZip.GetSafeExtractPath`); `reconcileMedLabs` keeps the same rule.
+75. **W** `DI/DatabaseMaintenances.cs`, `SummaryOfCaresWithoutReferralsAttached`: a referral without a date (`RefDate` 0001-01-01) whose patient has a summary of care without a referral stops the whole check with an
+    error (`RefDate.AddDays(-3)`), so nobody's is repaired. Rule: such a referral gets no event; the others go on. **Fixed**; `runClinicalMaintenanceCheck` has the same rule.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

@@ -498,6 +498,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Clocking in at another place (home or office) after a break works also when the time card was corrected to a clock-out during the break; it ended the break with an error, and the employee was not clocked in.
 - Edit Clock Event: with hours at Rate 2 typed, an emptied Rate 3 box is stored as 0, and the other way round; the automatic hours of the other rate were added.
 - Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
+- **Database Maintenance, `SummaryOfCaresWithoutReferralsAttached`:** one referral without a date no longer stops the check with an error. That referral is left out and the others are repaired.
 - Database Maintenance: the check of clinic numbers below zero looks at clock events and time adjustments too.
 - The progress window of a task that can't be stopped could stay open for good when somebody had clicked its X. It closes now when the task is done.
 - Accounting: a transaction needs at least two entries. A transaction with any entry on a locked reconcile cannot be deleted, and a payment linked to one cannot be moved to another account. A payment changed to 0.00 and back keeps its debit and
