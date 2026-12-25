@@ -1,6 +1,6 @@
 // Gallery G-LAB-NAME (docs/port-notes/BUGS-MEDLAB.md, bug 45): Medical Lab Edit with a lab whose message has another name than the chart (state labname), and one without a patient (labname-none), drawn by
 // FitGallery at 100% and 150%: OPMS_UI_FIT_GALLERY_WINDOWS=OpenPmsDental.FormMedLabEdit#labname,OpenPmsDental.FormMedLabEdit#labname-none. The program's own text is used; the third state draws the
-// pictures before (state labname-before: the window without it). Nothing is shown; no database. Fictional values only.
+// pictures before (state labname-before: the window without it, in a build of the window as it was). Nothing is shown; no database. Fictional values only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -36,6 +36,7 @@ namespace UiRefreshTests {
 			Set("textPatMiddleI",isNone ? "" : "M");
 			Set("textBirthdate",isNone ? "" : "2/10/1980");
 			Set("textGender",isNone ? "" : "Female");
+			Set("textFasting","Yes");
 			Set("textPatSSN",isNone ? "" : "****-**-0000");
 			Set("textPhysicianName","Sample, Sam");
 			Set("textPhysicianNPI","1234567893");

@@ -36,6 +36,9 @@ but `ARowWithOnlyAFile_IsNotShown`, which proves that the new rows are not seen.
 The alert is of the type Generic, which every user with all alerts gets, so no setup or database step is needed; the window it opens is the program's own `FormType` 103 ([FORK-ENUMS](FORK-ENUMS.md)). `AlertItems.GetAlertsItemsForUser`
 leaves it out for a user without the Chart. Gallery G-LAB-NAME (`tests/UiRefreshTests/MedLabNameGallery.cs`): Medical Lab Edit at 100% and 150%, with the longest name a laboratory sends.
 
+The Gender box of Medical Lab Edit cut "Female" to "Fema", and Fasting the end of "Yes". The Patient group and the boxes under it are 40 px wider, and the three boxes on the right 16 px narrower; both words are translated (`enumPatientGender`, `enumYN`), as the Family
+module does it. `GridRulesTests` sets the words of `grid-runtime-texts` in a text box too now, and fails when one does not fit at 100% or 150%: a text box is measured only when it has rows there, because what staff type is of any length.
+
 The cloud storage of 40 was tried with one that takes nothing (Dropbox, which was removed from the program): a file that is not taken is counted, and a document whose file is not moved stays. Uploading and moving one file over SFTP was not
 tried: the tests have no SFTP server.
 

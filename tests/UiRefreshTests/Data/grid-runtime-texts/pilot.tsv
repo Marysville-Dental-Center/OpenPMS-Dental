@@ -4,3 +4,8 @@ window	control	text	width	why
 OpenPmsDental.FormInsPlan	labelCitySTZip	City,Prov,Post	81	the constructor, Canadian culture: the carrier's city row
 OpenPmsDental.FormInsPlan	labelCitySTZip	City,Postcode	80	the constructor, British culture (en-GB): the carrier's city row
 OpenPmsDental.FormInsPlan	labelGroupNum	Plan Number	77	the constructor, Canadian culture: the group number label
+OpenPmsDental.FormMedLabEdit	textGender	Unknown	58	RefreshPatientData, the patient's gender: the longest word in English (Setup, Translation), read-only
+OpenPmsDental.FormMedLabEdit	textGender	Desconocido	76	RefreshPatientData, the patient's gender: the longest word in Spanish (Setup, Translation), read-only
+OpenPmsDental.FormMedLabEdit	textGender	Masculin	55	RefreshPatientData, the patient's gender: the longest word in French (Setup, Translation), read-only
+OpenPmsDental.FormMedLabEdit	textFasting	Yes	24	SetFields, the lab's fasting answer: the longest word in English (Setup, Translation), read-only
+OpenPmsDental.FormMedLabEdit	textFasting	Non	30	SetFields, the lab's fasting answer: the longest word in French (Setup, Translation), read-only

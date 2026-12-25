@@ -11,6 +11,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -57,7 +58,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>UI-12 slice 1 (fix round 8): the texts a window's code gives a label or check box at run time (Data\grid-runtime-texts.tsv:
-		///window, control, text with \n for a line break, its width on one line at Segoe UI 9, why). The layout scripts size the control for the
+		///window, control, text with \n for a line break, its width on one line at Segoe UI 9, why), and the words it gives a text box (IsCutInBox). The layout scripts size the control for the
 		///widest of its texts (grid_hand.py's Hand.lw); the test sets each text and measures it in the laid-out control.</summary>
 		public static List<string[]> ReadRuntimeTexts() {
 			List<string[]> listRows=new List<string[]>();
@@ -98,7 +99,8 @@ namespace UiRefreshTests {
 					if(Math.Abs(width-int.Parse(arrayRow[3]))>2 && !control.Text.Contains("\r\n")) {
 						listFindings.Add(window+"\truntime-width\t"+control.Name+" measures "+width);
 					}
-					if(IsCut(control,out string detail)) {
+					string detail;
+					if(control is TextBox textBox ? IsCutInBox(textBox,out detail) : IsCut(control,out detail)) {
 						listFindings.Add(window+"\truntime-text\t"+control.Name);
 						ListTextDetails.Add(window+" "+control.Name+" (runtime) "+detail);
 					}
@@ -144,6 +146,26 @@ namespace UiRefreshTests {
 				return false;
 			}
 			return result.Kind==TextFitKind.Line || (result.Kind==TextFitKind.Width && (result.NeedWidth>=3 || result.NeedHeight>=3));
+		}
+
+		///<summary>What a single-line text box takes of its width beside the text, at 96 dpi, as the gallery's pictures show it: 6 px before the text and 3 after it.  A box that is not on the screen answers with less.</summary>
+		private const int TEXTBOX_AROUND=9;
+
+		///<summary>A single-line text box with a text (grid-runtime-texts.tsv) that is wider than its room, at 100% or at 150%: Windows then shows its beginning only (FormMedLabEdit's Gender showed "Fema").  What staff
+		///type is of any length, so only the boxes with rows are measured: those the code fills with one of a few words.</summary>
+		private static bool IsCutInBox(TextBox textBox,out string detail) {
+			detail="";
+			foreach(float scale in new float[] { 1f,1.5f }) {
+				using(Font font=new Font(textBox.Font.FontFamily,textBox.Font.Size*scale,textBox.Font.Style,textBox.Font.Unit)) {
+					int widthText=TextRenderer.MeasureText(TextFitMeasurer.GraphicsMeasure,textBox.Text,font,new Size(int.MaxValue,int.MaxValue),
+						TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine).Width;
+					int widthNeeded=widthText+(int)Math.Ceiling(TEXTBOX_AROUND*scale);
+					if(widthNeeded>(int)(textBox.Width*scale)) {
+						detail+="'"+textBox.Text+"' at "+scale.ToString("0%",CultureInfo.InvariantCulture)+" needs "+widthNeeded+" of "+(int)(textBox.Width*scale)+" px. ";
+					}
+				}
+			}
+			return detail!="";
 		}
 
 		///<summary>The measurements of the text findings, for the failure message.</summary>

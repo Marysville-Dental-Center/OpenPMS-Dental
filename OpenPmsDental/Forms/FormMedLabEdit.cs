@@ -49,7 +49,7 @@ namespace OpenPmsDental {
 			#region Patient and Patient Address Group Box
 			RefreshPatientData();
 			textSpecimenNumber.Text=_medLab.PatIDLab;
-			textFasting.Text=_medLab.PatFasting.ToString();
+			textFasting.Text=Lan.g("enumYN",_medLab.PatFasting.ToString());
 			if(_medLab.PatFasting==YN.Unknown) {
 				textFasting.Text="";
 			}
@@ -323,7 +323,7 @@ namespace OpenPmsDental {
 			if(PatCur.Birthdate.Year < 1880) {
 				textBirthdate.Text="";
 			}
-			textGender.Text=PatCur.Gender.ToString();
+			textGender.Text=Lan.g("enumPatientGender",PatCur.Gender.ToString());
 		}
 
 		private void butProvSelect_Click(object sender,EventArgs e) {

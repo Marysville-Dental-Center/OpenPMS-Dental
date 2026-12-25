@@ -555,6 +555,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   - With images in cloud storage, attaching a lab to a patient moves its own PDF only. It moved the PDFs of all labs without a patient, or all images of the patient it came from.
 - Medical Labs: the one-time reading of old messages no longer stops half way at a message that is built wrong, and deletes the old PDFs it replaces. A PDF another document uses stays, also when you delete a lab. When the image folder cannot be reached
   it says so and is done the next time; it counted as done.
+- Medical Lab Edit: Gender and Fasting are wide enough for their words, also in Spanish and French, and are shown in the program's language. "Female" showed as "Fema".
 - **HL7 messages** ([port note](../port-notes/BUGS-MEDLAB.md)), for a practice that builds the HL7 service:
   - A message with the number of a chart that was merged into another changes the patient it was merged into, not the archived chart.
   - A message with the number of a deleted chart, or whose patient or guarantor could be two patients of one name and birth date, is refused before anything is changed, and HL7 Messages (Setup, HL7) says why. It changed the deleted chart, or the first of

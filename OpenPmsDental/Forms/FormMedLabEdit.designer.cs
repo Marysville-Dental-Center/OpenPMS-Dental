@@ -94,7 +94,7 @@ namespace OpenPmsDental{
 			this.textTotVol.MaxLength = 100;
 			this.textTotVol.Name = "textTotVol";
 			this.textTotVol.ReadOnly = true;
-			this.textTotVol.Size = new System.Drawing.Size(128, 23);
+			this.textTotVol.Size = new System.Drawing.Size(168, 23);
 			this.textTotVol.TabIndex = 271;
 			// 
 			// textDateTCollect
@@ -104,7 +104,7 @@ namespace OpenPmsDental{
 			this.textDateTCollect.MaxLength = 100;
 			this.textDateTCollect.Name = "textDateTCollect";
 			this.textDateTCollect.ReadOnly = true;
-			this.textDateTCollect.Size = new System.Drawing.Size(128, 23);
+			this.textDateTCollect.Size = new System.Drawing.Size(168, 23);
 			this.textDateTCollect.TabIndex = 289;
 			// 
 			// labelDateTCollect
@@ -123,7 +123,7 @@ namespace OpenPmsDental{
 			this.textDateTReport.MaxLength = 100;
 			this.textDateTReport.Name = "textDateTReport";
 			this.textDateTReport.ReadOnly = true;
-			this.textDateTReport.Size = new System.Drawing.Size(128, 23);
+			this.textDateTReport.Size = new System.Drawing.Size(168, 23);
 			this.textDateTReport.TabIndex = 291;
 			// 
 			// labelDateTReport
@@ -142,7 +142,7 @@ namespace OpenPmsDental{
 			this.textDateEntered.MaxLength = 100;
 			this.textDateEntered.Name = "textDateEntered";
 			this.textDateEntered.ReadOnly = true;
-			this.textDateEntered.Size = new System.Drawing.Size(128, 23);
+			this.textDateEntered.Size = new System.Drawing.Size(168, 23);
 			this.textDateEntered.TabIndex = 293;
 			// 
 			// labelDateEntered
@@ -156,7 +156,7 @@ namespace OpenPmsDental{
 			// 
 			// labelAdditionalInfo
 			// 
-			this.labelAdditionalInfo.Location = new System.Drawing.Point(596, 8);
+			this.labelAdditionalInfo.Location = new System.Drawing.Point(612, 8);
 			this.labelAdditionalInfo.Name = "labelAdditionalInfo";
 			this.labelAdditionalInfo.Size = new System.Drawing.Size(132, 23);
 			this.labelAdditionalInfo.TabIndex = 294;
@@ -220,7 +220,7 @@ namespace OpenPmsDental{
 			// 
 			// labelTestsOrd
 			// 
-			this.labelTestsOrd.Location = new System.Drawing.Point(644, 132);
+			this.labelTestsOrd.Location = new System.Drawing.Point(660, 132);
 			this.labelTestsOrd.Name = "labelTestsOrd";
 			this.labelTestsOrd.Size = new System.Drawing.Size(84, 23);
 			this.labelTestsOrd.TabIndex = 313;
@@ -229,7 +229,7 @@ namespace OpenPmsDental{
 			// 
 			// labelGenComments
 			// 
-			this.labelGenComments.Location = new System.Drawing.Point(612, 70);
+			this.labelGenComments.Location = new System.Drawing.Point(628, 70);
 			this.labelGenComments.Name = "labelGenComments";
 			this.labelGenComments.Size = new System.Drawing.Size(116, 23);
 			this.labelGenComments.TabIndex = 321;
@@ -259,14 +259,14 @@ namespace OpenPmsDental{
 			this.groupPat.Controls.Add(this.textSpecimenNumber);
 			this.groupPat.Location = new System.Drawing.Point(8, 8);
 			this.groupPat.Name = "groupPat";
-			this.groupPat.Size = new System.Drawing.Size(558, 135);
+			this.groupPat.Size = new System.Drawing.Size(598, 135);
 			this.groupPat.TabIndex = 326;
 			this.groupPat.TabStop = false;
 			this.groupPat.Text = "Patient";
 			// 
 			// butPatSelect
 			// 
-			this.butPatSelect.Location = new System.Drawing.Point(523, 23);
+			this.butPatSelect.Location = new System.Drawing.Point(563, 23);
 			this.butPatSelect.Name = "butPatSelect";
 			this.butPatSelect.Size = new System.Drawing.Size(27, 23);
 			this.butPatSelect.TabIndex = 313;
@@ -276,18 +276,18 @@ namespace OpenPmsDental{
 			// textFasting
 			// 
 			this.textFasting.AutoSize = false;
-			this.textFasting.Location = new System.Drawing.Point(525, 77);
+			this.textFasting.Location = new System.Drawing.Point(557, 77);
 			this.textFasting.MaxLength = 100;
 			this.textFasting.Name = "textFasting";
 			this.textFasting.ReadOnly = true;
-			this.textFasting.Size = new System.Drawing.Size(24, 23);
+			this.textFasting.Size = new System.Drawing.Size(32, 23);
 			this.textFasting.TabIndex = 300;
 			// 
 			// labelFasting
 			// 
-			this.labelFasting.Location = new System.Drawing.Point(467, 77);
+			this.labelFasting.Location = new System.Drawing.Point(507, 77);
 			this.labelFasting.Name = "labelFasting";
-			this.labelFasting.Size = new System.Drawing.Size(52, 23);
+			this.labelFasting.Size = new System.Drawing.Size(44, 23);
 			this.labelFasting.TabIndex = 299;
 			this.labelFasting.Text = "Fasting";
 			this.labelFasting.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -299,7 +299,7 @@ namespace OpenPmsDental{
 			this.textGender.MaxLength = 100;
 			this.textGender.Name = "textGender";
 			this.textGender.ReadOnly = true;
-			this.textGender.Size = new System.Drawing.Size(36, 23);
+			this.textGender.Size = new System.Drawing.Size(80, 23);
 			this.textGender.TabIndex = 298;
 			// 
 			// labelGender
@@ -318,7 +318,7 @@ namespace OpenPmsDental{
 			this.textBirthdate.MaxLength = 100;
 			this.textBirthdate.Name = "textBirthdate";
 			this.textBirthdate.ReadOnly = true;
-			this.textBirthdate.Size = new System.Drawing.Size(128, 23);
+			this.textBirthdate.Size = new System.Drawing.Size(168, 23);
 			this.textBirthdate.TabIndex = 296;
 			// 
 			// labelBirthdate
@@ -337,7 +337,7 @@ namespace OpenPmsDental{
 			this.textPatSSN.MaxLength = 100;
 			this.textPatSSN.Name = "textPatSSN";
 			this.textPatSSN.ReadOnly = true;
-			this.textPatSSN.Size = new System.Drawing.Size(128, 23);
+			this.textPatSSN.Size = new System.Drawing.Size(168, 23);
 			this.textPatSSN.TabIndex = 292;
 			// 
 			// labelPatSSN
@@ -421,7 +421,7 @@ namespace OpenPmsDental{
 			this.textPatID.Location = new System.Drawing.Point(421, 23);
 			this.textPatID.Name = "textPatID";
 			this.textPatID.ReadOnly = true;
-			this.textPatID.Size = new System.Drawing.Size(96, 23);
+			this.textPatID.Size = new System.Drawing.Size(136, 23);
 			this.textPatID.TabIndex = 282;
 			// 
 			// labelSpecimenNum
@@ -559,12 +559,12 @@ namespace OpenPmsDental{
 			this.textGenComments.BackColor = System.Drawing.SystemColors.Control;
 			this.textGenComments.DetectLinksEnabled = false;
 			this.textGenComments.DetectUrls = false;
-			this.textGenComments.Location = new System.Drawing.Point(734, 70);
+			this.textGenComments.Location = new System.Drawing.Point(750, 70);
 			this.textGenComments.Name = "textGenComments";
 			this.textGenComments.QuickPasteType = OpenPmsDentalBusiness.EnumQuickPasteType.Lab;
 			this.textGenComments.ReadOnly = true;
 			this.textGenComments.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
-			this.textGenComments.Size = new System.Drawing.Size(232, 58);
+			this.textGenComments.Size = new System.Drawing.Size(216, 58);
 			this.textGenComments.TabIndex = 320;
 			this.textGenComments.Text = "";
 			// 
@@ -574,12 +574,12 @@ namespace OpenPmsDental{
 			this.textTestsOrd.BackColor = System.Drawing.SystemColors.Control;
 			this.textTestsOrd.DetectLinksEnabled = false;
 			this.textTestsOrd.DetectUrls = false;
-			this.textTestsOrd.Location = new System.Drawing.Point(734, 132);
+			this.textTestsOrd.Location = new System.Drawing.Point(750, 132);
 			this.textTestsOrd.Name = "textTestsOrd";
 			this.textTestsOrd.QuickPasteType = OpenPmsDentalBusiness.EnumQuickPasteType.Lab;
 			this.textTestsOrd.ReadOnly = true;
 			this.textTestsOrd.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
-			this.textTestsOrd.Size = new System.Drawing.Size(232, 58);
+			this.textTestsOrd.Size = new System.Drawing.Size(216, 58);
 			this.textTestsOrd.TabIndex = 312;
 			this.textTestsOrd.Text = "";
 			// 
@@ -589,20 +589,20 @@ namespace OpenPmsDental{
 			this.textAddlInfo.BackColor = System.Drawing.SystemColors.Control;
 			this.textAddlInfo.DetectLinksEnabled = false;
 			this.textAddlInfo.DetectUrls = false;
-			this.textAddlInfo.Location = new System.Drawing.Point(734, 8);
+			this.textAddlInfo.Location = new System.Drawing.Point(750, 8);
 			this.textAddlInfo.Name = "textAddlInfo";
 			this.textAddlInfo.QuickPasteType = OpenPmsDentalBusiness.EnumQuickPasteType.Lab;
 			this.textAddlInfo.ReadOnly = true;
 			this.textAddlInfo.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
-			this.textAddlInfo.Size = new System.Drawing.Size(232, 58);
+			this.textAddlInfo.Size = new System.Drawing.Size(216, 58);
 			this.textAddlInfo.TabIndex = 0;
 			this.textAddlInfo.Text = "";
 			// 
 			// labelMessagePatient
 			// 
-			this.labelMessagePatient.Location = new System.Drawing.Point(571, 198);
+			this.labelMessagePatient.Location = new System.Drawing.Point(605, 198);
 			this.labelMessagePatient.Name = "labelMessagePatient";
-			this.labelMessagePatient.Size = new System.Drawing.Size(395, 61);
+			this.labelMessagePatient.Size = new System.Drawing.Size(361, 61);
 			this.labelMessagePatient.TabIndex = 330;
 			this.labelMessagePatient.UseMnemonic = false;
 			this.labelMessagePatient.Visible = false;
