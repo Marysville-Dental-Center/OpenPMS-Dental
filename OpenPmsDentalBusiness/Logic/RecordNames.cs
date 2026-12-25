@@ -29,6 +29,8 @@ namespace OpenPmsDentalBusiness {
 		Clearinghouse,
 		///<summary>A card transaction of the OpenPMS API (MA-ROUTE-LEDGER): only the API can name it.</summary>
 		CardTransaction,
+		///<summary>A supply (specification b1486fa), named by its description.</summary>
+		Supply,
 		//NAMES-2 (record-names-2.md, section 3): the program's own kinds, named in stored texts; not kinds of the OpenPMS API's RecordReference.
 		///<summary>An image (document).</summary>
 		Image,
@@ -230,7 +232,7 @@ namespace OpenPmsDentalBusiness {
 		///as the OpenPMS API's (its record_names, API-Service e7af1a5): a claim or an ERA, ClaimView; a patient or a payment, the Account module; a
 		///procedure, the Chart, Treatment Plan or Account module; an appointment, the Appointments module; a delivery, ClaimSend or ClaimView; a
 		///mailing, ClaimSend; an insurance plan, the Family module, ClaimView or the Treatment Plan module; a carrier, the Family module or
-		///ClaimView. Empty for a kind any user may see by its name (a task, a task list, a provider, a user, a clearinghouse).</summary>
+		///ClaimView. Empty for a kind any user may see by its name (a task, a task list, a provider, a user, a clearinghouse, a supply).</summary>
 		public static EnumPermType[] GetPermissionsToSee(RecordKind recordKind) {
 			switch(recordKind) {
 				case RecordKind.Claim:

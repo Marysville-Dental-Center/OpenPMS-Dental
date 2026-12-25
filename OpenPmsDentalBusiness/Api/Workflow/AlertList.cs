@@ -426,7 +426,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			+@"|workflow/jobs|maintitems|supplies|providers|medlabs)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 		///<summary>OS-VENDOR: the program links' resources (a payment, a program link, CareCredit's rows with or without a row's number).</summary>
 		///<summary>NAMES: a Resource naming one record of the practice (/claims/{n}, /patients/{n}, ...).</summary>
-		private static readonly Regex _regexResourceRecord=new Regex(@"^(?:/api/v1)?/(claims|patients|appointments|procedures|tasks|payments|clearinghouse/deliveries|clearinghouse/mailings)/([1-9][0-9]{0,18})$",
+		private static readonly Regex _regexResourceRecord=new Regex(@"^(?:/api/v1)?/(claims|patients|appointments|procedures|tasks|payments|clearinghouse/deliveries|clearinghouse/mailings|supplies)/([1-9][0-9]{0,18})$",
 			RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
 		private static readonly Regex _regexResourceVendor=new Regex(@"^(?:/api/v1)?/(?:(payments|programlinks)/([1-9][0-9]{0,18})"
 			+@"|(carecredit/responses)(?:/[1-9][0-9]{0,18})?)$",RegexOptions.CultureInvariant);
@@ -619,7 +619,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>NAMES: the record a Resource names (/claims/{n}, /patients/{n}, /appointments/{n}, /procedures/{n}, /tasks/{n}, /payments/{n},
-		////clearinghouse/deliveries/{n}, /clearinghouse/mailings/{n}); null for any other.</summary>
+		////clearinghouse/deliveries/{n}, /clearinghouse/mailings/{n}, /supplies/{n}); null for any other.</summary>
 		public static (RecordKind kind,long num)? GetResourceKey(string? resource) {
 			Match match=(resource??"").Length<=80 ? _regexResourceRecord.Match(resource??"") : Match.Empty;
 			if(!match.Success || !long.TryParse(match.Groups[2].Value,NumberStyles.None,CultureInfo.InvariantCulture,out long num)) {
@@ -634,6 +634,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case "clearinghouse/deliveries": return (RecordKind.Delivery,num);
 				case "clearinghouse/mailings": return (RecordKind.Mailing,num);
 				case "patients": return (RecordKind.Patient,num);
+				case "supplies": return (RecordKind.Supply,num);
 				default: return null;
 			}
 		}

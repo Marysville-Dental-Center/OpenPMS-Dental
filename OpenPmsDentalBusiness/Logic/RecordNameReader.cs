@@ -99,6 +99,8 @@ namespace OpenPmsDentalBusiness {
 			AddPlain(recordNameBook,listRecords,RecordKind.Provider,x => Providers.GetProv(x)?.Abbr);
 			AddPlain(recordNameBook,listRecords,RecordKind.User,x => Userods.GetUser(x)?.UserName);
 			AddPlain(recordNameBook,listRecords,RecordKind.Clearinghouse,x => Clearinghouses.GetClearinghouse(x)?.Description);
+			AddEach(recordNameBook,Nums(listRecords,RecordKind.Supply),RecordKind.Supply,ReadList(listRecords,RecordKind.Supply,x => Supplies.GetMany(x)),x => x.SupplyNum,
+				x => RecordNames.GetPlainName(RecordKind.Supply,x.SupplyNum,x.Descript??""));
 			AddPlain(recordNameBook,listRecords,RecordKind.InsPlan,x => {
 				InsPlan? insPlan=InsPlans.GetPlan(x,null);
 				if(insPlan==null) {

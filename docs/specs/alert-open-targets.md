@@ -95,6 +95,16 @@ Medical Lab Edit on the lab, with the other orders of its specimen and its patie
 ([api-hl7.md](api-hl7.md), number 45); the Chart module's permission. Without the action or its number, the lab of the alert's `Resource`, `/medlabs/{n}`. A deleted lab: "This medical lab was deleted." It is on
 Patients and appointments (2026-12-24).
 
+### A claim on hold, and a change of supplies that was not finished
+
+Two alerts of the API since the specification `b1486fa` (2026-12-25); neither has an action of its own:
+
+- `claim_on_hold.<ClaimNum>` has `OpenClaim`: Edit Claim, on the **Claims** tab.
+- `stock_change_unfinished.<n>`: a change of supplies stopped with something written, more than an hour ago, and what is on hand may be wrong. It opens **Supply Inventory** on the supply of its `Resource`, `/supplies/{n}` (the first, when it
+  names several), on **Jobs and system** with the other alerts about supplies. It goes away by itself.
+
+Supplies are named by their description, not by number: `Supply` is a kind of record that the API's texts name ([record-names.md](record-names.md#4-how-each-record-is-named)), and a double-click on the name opens Supply Inventory as well.
+
 ## Back to the specification
 
 Sent to the API's session before the API sets any of these, and answered (2026-12-19): the first and fourth are in the specification since

@@ -539,6 +539,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   stay as they are; nothing has to be entered again.
 - **Stock counts:** when posting a count was interrupted at one certain moment, the number on hand could stay the old one although the count was posted. Resuming the count now sets it. A number that is wrong from before is corrected by the
   supply's next movement or by **Repair Stock from Ledger** (Supply Inventory, Inventory).
+- **Alerts of the OpenPMS API name a supply by its description**, not by a number. When a change of supplies stopped half way and nothing finished it, an alert says which supplies to count or what to enter; **Open** goes to Supply Inventory on the supply.
 
 ### Chart and clinical
 

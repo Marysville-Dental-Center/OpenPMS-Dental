@@ -743,5 +743,14 @@ namespace InventoryTests {
 			Assert.AreEqual(description,labelOpen);
 			Assert.AreEqual("Resume Count",buttonOpen);
 		}
+
+		///<summary>What staff read in place of "supply 12": its description, a hidden one's too; a deleted one says so.</summary>
+		[TestMethod]
+		public void ASupplyInAnAlert_IsReadByItsDescription() {
+			Supply supply=InvData.Supply(onHand:1);
+			RecordNameBook recordNameBook=RecordNameReader.Read(new[] { (RecordKind.Supply,supply.SupplyNum),(RecordKind.Supply,supply.SupplyNum+100000) });
+			Assert.AreEqual(supply.Descript,recordNameBook.Get(RecordKind.Supply,supply.SupplyNum).Full);
+			Assert.AreEqual("a deleted supply",recordNameBook.Get(RecordKind.Supply,supply.SupplyNum+100000).Full);
+		}
 	}
 }

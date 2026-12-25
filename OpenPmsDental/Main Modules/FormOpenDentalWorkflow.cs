@@ -231,10 +231,7 @@ namespace OpenPmsDental {
 						}
 						return;
 					case AlertOpenKind.Supply://OS-ALERTS: a stock alert, Supply Inventory with its Supplies list on the supply
-						using(FormSupplyInventory formSupplyInventory=new FormSupplyInventory()) {
-							formSupplyInventory.SupplyNumShown=alertOpenTarget.Num;
-							formSupplyInventory.ShowDialog();
-						}
+						OpenSupply(alertOpenTarget.Num);
 						return;
 					case AlertOpenKind.Provider://OS-ALERTS: a radiology orders alert, the user's Radiology Order List (as the program's alert opened it)
 						FormRadOrderList? formRadOrderListOpen=System.Windows.Forms.Application.OpenForms.OfType<FormRadOrderList>().FirstOrDefault();
@@ -424,6 +421,13 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Supply Inventory, its Supplies list on the supply.</summary>
+		private static void OpenSupply(long supplyNum) {
+			using FormSupplyInventory formSupplyInventory=new FormSupplyInventory();
+			formSupplyInventory.SupplyNumShown=supplyNum;
+			formSupplyInventory.ShowDialog();
+		}
+
 		///<summary>NAMES (record-names.md, section 6): a record whose name was double-clicked, opened where its own list opens it: a claim in Edit
 		///Claim, an ERA, a task, a payment, a delivery or a mailing as Open on their alert does; a patient in the Account module, a procedure in the
 		///patient's Chart, an appointment in the Appointments module on its day. Each says so when the record is gone.</summary>
@@ -444,6 +448,9 @@ namespace OpenPmsDental {
 						return;
 					case RecordKind.CardTransaction:
 						OpenCardTransactions(recordName.Num,0);
+						return;
+					case RecordKind.Supply:
+						OpenSupply(recordName.Num);
 						return;
 					case RecordKind.Delivery:
 						using(FormClaimsHeld formClaimsHeld=new FormClaimsHeld()) {

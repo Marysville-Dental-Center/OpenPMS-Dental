@@ -48,6 +48,7 @@ alert there, and it leaves the list by itself once its cause clears (the claim s
    - a held or failed claim: **Claims to Send** on that claim (in **Held** or **Failed**); send or retry it there;
    - a mailing to print: **Claims to Send** on **To mail**, the mailing selected; print it there, with the others if you like;
    - an unpaid claim: its follow-up task, or **Edit Claim**;
+   - a claim that stays on hold, so that nothing sends it: **Edit Claim**; send it from there, or save it with the status it should have;
    - an ERA not posted: the ERA's window;
    - a procedure waiting for its provider's attachments: **Attachments for the Claim**, where anyone may pick the images and type a
      draft, and the procedure's provider clicks **Complete**
@@ -55,6 +56,8 @@ alert there, and it leaves the list by itself once its cause clears (the claim s
    - an appointment: **Edit Appointment**, with its patient selected;
    - a patient: the patient's **Account**;
    - a medical lab with another name or birth date than its chart: **Medical Lab Edit**, which shows whom the laboratory's message is for;
+   - a supply that is low or expires, or a change of supplies that stopped half way: **Supply Inventory** on that supply. For a change that stopped, do what the alert says: count the supplies it
+     names, or enter again what is missing;
    - a setting to fix: its setup window, on the page or record the alert names (for example **Preferences**, **Account - General** for
      the aging time, **Edit Clearinghouse**, **Edit Carrier**, **Front Desk Devices** on **PINs**, **Definitions** on **Payment Types**).
      Each opens only if you may open it from its menu; an alert whose record was deleted says so.

@@ -77,6 +77,7 @@ built (the kinds of `RecordKind`):
 | Payment | the patient, the amount, the date | the payment of Sampleton, 'Al' Alex J, $120.00, 12/01/2026 |
 | Insurance plan | the carrier and the group: the group's name with its number in brackets, or its number alone | Example Dental Benefits, group Example Co (EX100) |
 | Carrier, clearinghouse, provider, user | their name: the carrier's name, the clearinghouse's description, the provider's abbreviation, the user's name ("a carrier with no name" when it is empty) | Example Dental Benefits; DDEV |
+| Supply (since 2026-12-25) | its description | Gloves, medium |
 
 A record that is gone is named by its kind ("a deleted claim"); a record the user may not see (section 8: the permission its window checks,
 or a clinic the user is restricted from) is named by its kind only ("the claim"), and so is one whose name the OpenPMS API withheld. Dates
@@ -211,8 +212,8 @@ record of clinic 0 is everyone's. With clinics off (`EasyNoClinics`, or no clini
   `RecordNames.GetPermissionsToSee` and `HideUnseen`), with the OpenPMS API's permissions, any one of which is enough (its `record_names`,
   API-Service e7af1a5): a claim or an ERA, ClaimView; a patient or a payment, the Account module; a procedure, the Chart, Treatment Plan or
   Account module; an appointment, the Appointments module; a delivery, ClaimSend or ClaimView; a mailing, ClaimSend; an insurance plan, the
-  Family module, ClaimView or the Treatment Plan module; a carrier, the Family module or ClaimView; a task, a task list, a provider, a user or
-  a clearinghouse, any user. A double-click opens by `Kind` and
+  Family module, ClaimView or the Treatment Plan module; a carrier, the Family module or ClaimView; a task, a task list, a provider, a user,
+  a clearinghouse or a supply, any user. A double-click opens by `Kind` and
   `Num` as before (a procedure the API named finds its patient when it opens).
 - **A withheld name and the clinic rule (0.5.1, section 8):** the client is pinned to the specification 78577c9, so a reference carries
   `Withheld` (`ApiRecordReference.Withheld`, `ProblemReferencesItem.Withheld`), kept as `RecordReference.IsWithheld`, which drops any name

@@ -43,7 +43,7 @@ namespace OpenPmsDentalBusiness {
 	///with "\n" only (a RichTextBox).</summary>
 	public static class RecordNameOpen {
 		///<summary>Whether a double-click on the name opens the record: a claim (Edit Claim), a patient (Account), an appointment (Appointments on its
-		///day), a procedure (the patient's Chart), a task, a payment, an ERA, a delivery or a mailing (Claims to Send); not a gone record.</summary>
+		///day), a procedure (the patient's Chart), a task, a payment, an ERA, a delivery or a mailing (Claims to Send), a supply (Supply Inventory); not a gone record.</summary>
 		public static bool CanOpen(RecordName? recordName) {
 			if(recordName==null || !recordName.IsFound) {
 				return false;
@@ -59,6 +59,7 @@ namespace OpenPmsDentalBusiness {
 				case RecordKind.Delivery:
 				case RecordKind.Mailing:
 				case RecordKind.CardTransaction:
+				case RecordKind.Supply:
 					return true;
 				default:
 					return false;
@@ -104,6 +105,7 @@ namespace OpenPmsDentalBusiness {
 			{ RecordKind.InsPlan,new[] { "plan","PlanNum" } },
 			{ RecordKind.Carrier,new[] { "carrier","CarrierNum" } },
 			{ RecordKind.Clearinghouse,new[] { "clearinghouse","ClearinghouseNum" } },
+			{ RecordKind.Supply,new[] { "supply","SupplyNum" } },
 		};
 
 		///<summary>At most this many references are taken from one API answer.</summary>

@@ -100,6 +100,7 @@ namespace OpenPmsDentalBusiness {
 			("payment",RecordKind.Payment),
 			("card transaction",RecordKind.CardTransaction),
 			("clinic",RecordKind.Clinic),
+			("supply",RecordKind.Supply),
 			("claim",RecordKind.Claim),
 			("image",RecordKind.Image),
 			("mount",RecordKind.Mount),
@@ -148,6 +149,7 @@ namespace OpenPmsDentalBusiness {
 			{ "ProvNum",RecordKind.Provider },
 			{ "UserNum",RecordKind.User },
 			{ "ClinicNum",RecordKind.Clinic },
+			{ "SupplyNum",RecordKind.Supply },
 		};
 
 		private static readonly Regex _regexLabel=new Regex(@"(?<![\w])(?<label>"+string.Join("|",_dictLabels.Keys.OrderByDescending(x => x.Length))
