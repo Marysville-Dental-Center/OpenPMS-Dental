@@ -737,7 +737,7 @@ namespace OpenPmsDental {
 				CreditCardCur.CCSource=CreditCardSource.None;
 				CreditCardCur.ClinicNum=Clinics.ClinicNum;
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
-					if(LedgerL.TrySave(this,() => CreditCardSaves.Create(CreditCardCur,null,_hashSetAnswered,LedgerL.Ask))) {
+					if(LedgerL.TrySave(this,() => CreditCardSaves.Create(CreditCardCur,null,_hashSetAnswered,LedgerL.Ask),x => DialogResult=DialogResult.OK)) {//the same one: the list shows it
 						DialogResult=DialogResult.OK;
 					}
 					return;
@@ -901,7 +901,7 @@ namespace OpenPmsDental {
 						else {
 							CreditCardSaves.Update(CreditCardCur,_creditCard,_hashSetAnswered,LedgerL.Ask);
 						}
-					})) {
+					},x => DialogResult=DialogResult.OK)) {
 						DialogResult=DialogResult.OK;
 					}
 					return;

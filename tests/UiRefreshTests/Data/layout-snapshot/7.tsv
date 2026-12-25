@@ -1002,5 +1002,6 @@ OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	gridPayments	24,252	55
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	radioAnswer2	8,352	568,34	
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	labelNotSure	8,390	568,23	
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butCopy	8,428	80,24	
+OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butOpen	96,428	80,24	
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butSave	496,428	80,24	
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	.			584,460

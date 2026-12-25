@@ -17,6 +17,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public const string Yes="Yes";
 		public const string CodeSaveStopped="save_stopped";
 		public const string CodeRecordBusy="record_busy";
+		///<summary>The save stopped before its payment, adjustment or saved card was there, and the same user then entered one for the same patient: a person says whether it is the same one.</summary>
+		public const string CodeEnteredSince="entered_since";
+		///<summary>Only the request has what is still to be written: it is sent again.</summary>
+		public const string CodeNeedsRequest="needs_request";
+		public const string SettleFinish="Finish";
+		public const string SettleClose="Close";
+		private const string STATE_CLOSED="Closed";
 		internal const string CodeIdempotencyMismatch="idempotency_mismatch";
 		///<summary>A save that had stopped part-way cannot be finished: what it wrote was changed since, or a person closed it.</summary>
 		private const string CodeRecordChanged="record_changed";
@@ -60,7 +67,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///part-way: the same Save pressed again is then the same request, which the API finishes, and nothing is there twice. A new record's key goes with it also when it was changed since
 		///(isCreating): the API then refuses it instead of making a second one. funcAsk: puts a question of the API to the user and returns the choice's value, null to stop.
 		///pathValues: the record in the path, null for none. funcReadETag: the ETag of what is saved; it throws when someone else changed it since; called unless the same save is sent again.
-		///what: what a refusal calls what someone else changed. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.</summary>
+		///what: what a refusal calls what someone else changed. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved; ApiSameEnteredException
+		///when the user said that the one entered since is the same: nothing more is saved, and the window shows that one.</summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,object? body,Func<ApiQuestion,string?>? funcAsk=null,IReadOnlyDictionary<string,long>? pathValues=null,
 			Func<string>? funcReadETag=null,bool isCreating=false,string what="item",TimeSpan? timeout=null) where T:class
 		{
@@ -74,6 +82,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}
 			HashSet<string> hashSetAsked=new HashSet<string>(StringComparer.Ordinal);
+			int countEnteredSince=0;
 			while(true) {
 				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=jsonObjectBody==null ? null : apiKeptSave.Body };
 				if(apiKeptSave.ETag!="") {
@@ -101,6 +110,20 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				catch(ApiPreconditionFailedException ex) {//changed between the read and the save
 					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,what);
 				}
+				catch(ApiException ex) when(ex.Code==CodeEnteredSince) {
+					apiSession.KeptSaves.Keep(saved,apiKeptSave);//the answer is about this very request, which is sent again after it: with a new key there would be two
+					if(ex.EnteredSince==null || funcAsk==null || countEnteredSince++>=QUESTIONS_MAX) {
+						throw;
+					}
+					string? value=funcAsk(new ApiQuestion(CodeEnteredSince,GetUserText(ex),Array.Empty<(string,string)>()) { EnteredSince=ex.EnteredSince,Saved=saved });
+					if(value==null) {
+						throw new ApiConfirmDeclinedException(ex);
+					}
+					if(SettleEnteredSince(ex.EnteredSince,value)==STATE_CLOSED && value==SettleClose) {//closed though both are meant: another person did, which the API says next
+						apiSession.KeptSaves.Forget(saved);
+						throw new ApiSameEnteredException(ex,ex.EnteredSince);
+					}
+				}
 				catch(ApiException ex) when(ex.Question!=null && funcAsk!=null && jsonObjectBody!=null && hashSetAsked.Count<QUESTIONS_MAX && hashSetAsked.Add(ex.Question.Code)) {
 					string? value=funcAsk(ex.Question);
 					if(value==null) {
@@ -110,6 +133,24 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					JsonObject jsonObjectAnswered=(JsonObject)apiKeptSave.Body.DeepClone();
 					SetAnswer(jsonObjectAnswered,ex.Question.Code,value);
 					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,jsonObjectAnswered);
+				}
+			}
+		}
+
+		///<summary>Tells the API what a person said about a save and the one entered since. action: SettleClose, it is the same one; SettleFinish, both are meant. Returns the save's state, "" while it is
+		///still to be finished by the same request sent again, which the caller does.</summary>
+		private static string SettleEnteredSince(EnteredSince enteredSince,string action) {
+			for(int i=0;;i++) {
+				try {
+					return Save<LedgerSave>(new object(),ApiOperations.SettleLedgerSave,new JsonObject { ["Action"]=action },null,Path("LedgerSaveNum",enteredSince.LedgerSaveNum)).Value!.State;
+				}
+				catch(ApiException ex) when(ex.Code==CodeNeedsRequest) {
+					return "";//the answer is kept, and only the request has the note
+				}
+				catch(ApiException ex) when(ex.Code==CodeEnteredSince) {//not asked about yet, or another one was entered since
+					if(i>0 || ex.EnteredSince?.Kind!=enteredSince.Kind || ex.EnteredSince.Num!=enteredSince.Num) {
+						return "";//the request sent again names it, and the user is asked about that one
+					}
 				}
 			}
 		}
@@ -254,6 +295,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				case CodeSaveStopped:
 					return Lans.g(LAN,"This was saved only in part. Press the same button again to finish it: nothing is saved twice. If you close the window instead, an alert asks someone to "
 						+"finish it.");
+				case CodeEnteredSince:
+					return Lans.g(LAN,"This was not saved: another one was entered for this patient since the first try, and it may be the same one. Look at the account. If it is there, close this window "
+						+"without saving.");
 				case CodeRecordBusy:
 					return Lans.g(LAN,"This family's account is being saved by someone else at the moment. Nothing was saved. Try again.");
 			}

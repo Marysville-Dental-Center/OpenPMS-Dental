@@ -43,6 +43,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public long RunNum { get; internal set; }
 		///<summary>MA-ROUTE-LEDGER: the card transaction that a refusal is about (card_transaction_open), 0 for none.</summary>
 		public long CardTransactionNum { get; internal set; }
+		///<summary>MA-ROUTE-LEDGER: with entered_since, what the same user entered after this save had stopped; null for every other answer.</summary>
+		public Ledger.EnteredSince? EnteredSince { get; internal set; }
 
 		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
 			:base(message,inner)
@@ -82,6 +84,9 @@ namespace OpenPmsDentalBusiness.Api {
 		public long CodeNum { get; internal set; }
 		public int Entry { get; internal set; }=-1;
 		public long ProcNoteNum { get; internal set; }
+		///<summary>MA-ROUTE-LEDGER: the question of entered_since, which the program makes itself: what was entered since, and what the window saves. Null for a question of the API's own.</summary>
+		public Ledger.EnteredSince? EnteredSince { get; internal set; }
+		public object? Saved { get; internal set; }
 
 		public ApiQuestion(string code,string text,IReadOnlyList<(string label,string value)> choices,IReadOnlyList<long>? claimNums=null) {
 			Code=code;

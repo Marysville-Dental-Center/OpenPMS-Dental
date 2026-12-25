@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 	}
 
-	public sealed class CardSettle {
+	public sealed class CardSettle:LedgerQuestion {
 		private const string LAN="FormCardTransactionSettle";
 		///<summary>The API asks it with Charged when the account has a payment that may be this one.</summary>
 		public const string CodePaymentExists="payment_exists";
@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		#region Words
-		public string GetQuestion() {
+		public override string GetQuestion() {
 			string company=CardListText.GetCompanyName(Row);
 			switch(Kind) {
 				case CardSettleKind.NotKnown:
@@ -108,8 +108,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 		}
 
-		///<summary>The lines between the question and the answers: a label and its text.</summary>
-		public List<(string label,string text)> GetFacts() {
+		public override List<(string label,string text)> GetFacts() {
 			List<(string label,string text)> listFacts=new List<(string label,string text)>();
 			void add(string label,string text) {
 				if(text!="") {
@@ -147,8 +146,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return string.Join(", ",listParts);
 		}
 
-		///<summary>The first answer.</summary>
-		public CardSettleAnswer GetAnswer1() {
+		public override CardSettleAnswer GetAnswer1() {
 			switch(Kind) {
 				case CardSettleKind.NotKnown:
 					switch(Row.TransactionKind) {
@@ -176,8 +174,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 		}
 
-		///<summary>The second one; null where there is only one.</summary>
-		public CardSettleAnswer? GetAnswer2() {
+		public override CardSettleAnswer? GetAnswer2() {
 			switch(Kind) {
 				case CardSettleKind.NotKnown:
 					switch(Row.TransactionKind) {
@@ -210,8 +207,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 		}
 
-		///<summary>Asked once more before the second answer is sent; "" for none.</summary>
-		public string GetAskAgain() {
+		public override string GetAskAgain() {
 			if(Kind==CardSettleKind.Refused) {
 				return G("Is it on the account? This computer has the only record of the card company's answer, and it is gone then.")+"\r\n\r\n"+CardListText.GetKeptNumbers(Row);
 			}
@@ -234,10 +230,14 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>The answer It was charged needs the company's number and the amount.</summary>
-		public bool HasNumber => Kind==CardSettleKind.NotKnown;
+		public override bool HasNumber => Kind==CardSettleKind.NotKnown;
 		///<summary>A recurring charge has its amount.</summary>
-		public bool HasAmount => Kind==CardSettleKind.NotKnown && Row.Kind!=CardRowKind.Recurring;
-		public bool HasPayments => Kind==CardSettleKind.NotOnAccount;
+		public override bool HasAmount => Kind==CardSettleKind.NotKnown && Row.Kind!=CardRowKind.Recurring;
+		public override bool HasPayments => Kind==CardSettleKind.NotOnAccount;
+
+		public override string GetNotSure() {
+			return Kind==CardSettleKind.NotKnown ? G("Not sure yet? Close this window: it stays in the list.") : "";
+		}
 		#endregion Words
 
 		#region Payments
@@ -263,11 +263,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		#endregion Payments
 
 		#region Send
-		///<summary>What happened, for the message after it; "" for nothing to say.</summary>
-		public string Said { get; private set; }="";
-
-		///<summary>The first answer. transactionID and amount: of HasNumber. payNum: the payment of the account that it is, 0 for none. Throws ApiException.</summary>
-		public void SendAnswer1(string transactionID,decimal? amount,long payNum,Func<ApiQuestion,string?>? funcAsk) {
+		public override void SendAnswer1(string transactionID,decimal? amount,long payNum,Func<ApiQuestion,string?>? funcAsk) {
 			Said="";
 			switch(Kind) {
 				case CardSettleKind.NotKnown:
@@ -297,7 +293,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 		}
 
-		public void SendAnswer2() {
+		public override void SendAnswer2() {
 			Said="";
 			switch(Kind) {
 				case CardSettleKind.NotKnown:

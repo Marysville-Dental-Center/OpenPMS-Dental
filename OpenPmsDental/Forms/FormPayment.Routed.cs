@@ -81,7 +81,7 @@ namespace OpenPmsDental {
 				return SaveRefundRouted(accountNum);
 			}
 			PaymentStored? paymentStored=null;
-			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Save(MakePaymentToSave(accountNum),LedgerL.Ask)) || paymentStored==null) {
+			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Save(MakePaymentToSave(accountNum),LedgerL.Ask),ShowSame) || paymentStored==null) {
 				return false;
 			}
 			TakeStored(paymentStored);
@@ -90,6 +90,16 @@ namespace OpenPmsDental {
 				TellAccountingSkipped();
 			}
 			return true;
+		}
+
+		///<summary>The payment that was entered since is the same one: this window closes, and that payment is shown.</summary>
+		private void ShowSame(EnteredSince enteredSince) {
+			PaymentStored? paymentStored=null;
+			if(LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Read(enteredSince.Num).paymentStored) && paymentStored!=null) {
+				LedgerCalls.TakeStored(_payment,paymentStored.PaymentCur);//for whoever opened this window
+			}
+			LedgerL.OpenEntered(this,enteredSince);
+			DialogResult=DialogResult.OK;
 		}
 
 		private void TakeStored(PaymentStored paymentStored) {
@@ -115,7 +125,7 @@ namespace OpenPmsDental {
 			PaymentToSave paymentToSave=MakePaymentToSave(accountNum);
 			paymentToSave.ListAnswered.AddRange(ListAnsweredRefund);
 			PaymentStored? paymentStored=null;
-			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Refund(PayNumRefunded,paymentToSave,ListAdjustmentsRefund,LedgerL.Ask)) || paymentStored==null) {
+			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Refund(PayNumRefunded,paymentToSave,ListAdjustmentsRefund,LedgerL.Ask),ShowSame) || paymentStored==null) {
 				return false;
 			}
 			TakeStored(paymentStored);

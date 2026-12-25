@@ -34,6 +34,7 @@ namespace OpenPmsDental {
 			this.radioAnswer2 = new System.Windows.Forms.RadioButton();
 			this.labelNotSure = new System.Windows.Forms.Label();
 			this.butCopy = new OpenPmsDental.UI.Button();
+			this.butOpen = new OpenPmsDental.UI.Button();
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			//
@@ -146,13 +147,23 @@ namespace OpenPmsDental {
 			this.butCopy.Text = "Copy";
 			this.butCopy.Click += new System.EventHandler(this.butCopy_Click);
 			//
+			// butOpen
+			//
+			this.butOpen.Anchor = (System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left);
+			this.butOpen.Location = new System.Drawing.Point(96, 428);
+			this.butOpen.Name = "butOpen";
+			this.butOpen.Size = new System.Drawing.Size(80, 24);
+			this.butOpen.TabIndex = 11;
+			this.butOpen.Text = "Open";
+			this.butOpen.Click += new System.EventHandler(this.butOpen_Click);
+			//
 			// butSave
 			//
 			this.butSave.Anchor = (System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right);
 			this.butSave.Location = new System.Drawing.Point(496, 428);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(80, 24);
-			this.butSave.TabIndex = 11;
+			this.butSave.TabIndex = 12;
 			this.butSave.Text = "Save";
 			this.butSave.Click += new System.EventHandler(this.butSave_Click);
 			//
@@ -160,6 +171,7 @@ namespace OpenPmsDental {
 			//
 			this.ClientSize = new System.Drawing.Size(584, 460);
 			this.Controls.Add(this.butSave);
+			this.Controls.Add(this.butOpen);
 			this.Controls.Add(this.butCopy);
 			this.Controls.Add(this.labelNotSure);
 			this.Controls.Add(this.radioAnswer2);
@@ -192,6 +204,7 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.RadioButton radioAnswer2;
 		private System.Windows.Forms.Label labelNotSure;
 		private OpenPmsDental.UI.Button butCopy;
+		private OpenPmsDental.UI.Button butOpen;
 		private OpenPmsDental.UI.Button butSave;
 	}
 }

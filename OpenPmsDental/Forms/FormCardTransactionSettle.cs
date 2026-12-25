@@ -1,5 +1,5 @@
 // MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md, "Settle"): one row of Card Transactions that somebody has to settle: a question and two answers, none chosen beforehand. CardSettle has the
-// words and sends the answer; a refusal is shown and the window stays open.
+// words and sends the answer; a refusal is shown and the window stays open. Also the question whether a payment, adjustment or saved card entered since is the same one (EnteredSinceQuestion).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -16,11 +16,14 @@ using OpenPmsDentalBusiness.Api.Ledger;
 
 namespace OpenPmsDental {
 	public partial class FormCardTransactionSettle:FormODBase {
-		private readonly CardSettle _cardSettle;
+		private readonly LedgerQuestion _ledgerQuestion;
+		///<summary>Null when no card transaction is asked about.</summary>
+		private readonly CardSettle? _cardSettle;
 		private const string CODE_STATE="card_transaction_state";
 
-		public FormCardTransactionSettle(CardSettle cardSettle) {
-			_cardSettle=cardSettle;
+		public FormCardTransactionSettle(LedgerQuestion ledgerQuestion) {
+			_ledgerQuestion=ledgerQuestion;
+			_cardSettle=ledgerQuestion as CardSettle;
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
@@ -28,7 +31,7 @@ namespace OpenPmsDental {
 
 		private void FormCardTransactionSettle_Load(object sender,EventArgs e) {
 			List<Payment> listPayments=new List<Payment>();
-			if(_cardSettle.HasPayments) {
+			if(_cardSettle!=null && _cardSettle.HasPayments) {
 				LedgerL.TrySave(this,() => listPayments=_cardSettle.GetPayments());
 			}
 			Fill(listPayments,x => x.PayType==0 ? Lan.g(this,"Income Transfer") : Defs.GetName(DefCat.PaymentTypes,x.PayType),x => Userods.GetName(x.SecUserNumEntry));
@@ -36,18 +39,24 @@ namespace OpenPmsDental {
 
 		///<summary>listPayments: what the account has that may be this transaction.</summary>
 		private void Fill(List<Payment> listPayments,Func<Payment,string> funcGetType,Func<Payment,string> funcGetEnteredBy) {
-			labelQuestion.Text=_cardSettle.GetQuestion();
-			textFacts.Text=string.Join("\n",_cardSettle.GetFacts().Select(x => x.label+"\t"+x.text.Replace("\r\n","\n\t")));
+			if(_cardSettle==null) {
+				Text=Lan.g(this,"Entered Since");
+			}
+			labelQuestion.Text=_ledgerQuestion.GetQuestion();
+			textFacts.Text=string.Join("\n",_ledgerQuestion.GetFacts().Select(x => x.label+"\t"+x.text.Replace("\r\n","\n\t")));
 			textFacts.SelectAll();
 			textFacts.SelectionTabs=new[] { LayoutManager.Scale(110) };
 			textFacts.SelectionHangingIndent=LayoutManager.Scale(110);
 			textFacts.Select(0,0);
-			radioAnswer1.Text=GetText(_cardSettle.GetAnswer1());
-			CardSettleAnswer? answer2=_cardSettle.GetAnswer2();
+			radioAnswer1.Text=GetText(_ledgerQuestion.GetAnswer1());
+			CardSettleAnswer? answer2=_ledgerQuestion.GetAnswer2();
 			radioAnswer2.Text=answer2==null ? "" : GetText(answer2);
-			textAmount.Text=_cardSettle.Row.Amount==null ? "" : Math.Abs(_cardSettle.Row.Amount.Value).ToString("n2");
-			butCopy.Visible=_cardSettle.Kind==CardSettleKind.Refused;
-			if(_cardSettle.HasPayments) {
+			textAmount.Text=_cardSettle?.Row.Amount==null ? "" : Math.Abs(_cardSettle.Row.Amount.Value).ToString("n2");
+			labelNotSure.Text=_ledgerQuestion.GetNotSure();
+			butCopy.Visible=_cardSettle?.Kind==CardSettleKind.Refused;
+			butOpen.Visible=_cardSettle==null;
+			LayoutManager.MoveLocation(butOpen,butCopy.Location);//one of the two at most
+			if(_ledgerQuestion.HasPayments) {
 				FillPayments(listPayments,funcGetType,funcGetEnteredBy);
 			}
 			LayOutAnswers(answer2!=null);
@@ -55,7 +64,7 @@ namespace OpenPmsDental {
 		}
 
 		private static string GetText(CardSettleAnswer cardSettleAnswer) {
-			return cardSettleAnswer.First+" "+cardSettleAnswer.Text;
+			return (cardSettleAnswer.First+" "+cardSettleAnswer.Text).Trim();
 		}
 
 		///<summary>Only what the question needs is shown, one below the other. The facts get as much of the room that is left as they need, and scroll only when that is not enough.</summary>
@@ -73,11 +82,11 @@ namespace OpenPmsDental {
 				}
 			}
 			show(true,radioAnswer1);
-			show(_cardSettle.HasNumber,labelNumber,textNumber);
-			show(_cardSettle.HasAmount,labelAmount,textAmount);
-			show(_cardSettle.HasPayments,gridPayments);
+			show(_ledgerQuestion.HasNumber,labelNumber,textNumber);
+			show(_ledgerQuestion.HasAmount,labelAmount,textAmount);
+			show(_ledgerQuestion.HasPayments,gridPayments);
 			show(hasAnswer2,radioAnswer2);
-			show(_cardSettle.Kind==CardSettleKind.NotKnown,labelNotSure);
+			show(labelNotSure.Text!="",labelNotSure);
 			int heightNeeded=textFacts.GetPositionFromCharIndex(textFacts.TextLength).Y+textFacts.Font.Height+LayoutManager.Scale(8);
 			int heightMost=butSave.Top-gap-heightAnswers-LayoutManager.Scale(8)-textFacts.Top;
 			LayoutManager.MoveHeight(textFacts,Math.Max(textFacts.Height,Math.Min(heightNeeded,heightMost)));
@@ -127,24 +136,31 @@ namespace OpenPmsDental {
 
 		///<summary>What a person needs to enter it by hand.</summary>
 		private void butCopy_Click(object sender,EventArgs e) {
-			ODClipboard.SetClipboard(CardListText.GetKeptNumbers(_cardSettle.Row));
+			ODClipboard.SetClipboard(CardListText.GetKeptNumbers(_cardSettle!.Row));
+		}
+
+		///<summary>The one that was entered since.</summary>
+		private void butOpen_Click(object sender,EventArgs e) {
+			if(_ledgerQuestion is EnteredSinceQuestion enteredSinceQuestion) {
+				LedgerL.OpenEntered(this,enteredSinceQuestion.Entered);
+			}
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
 			if(radioAnswer2.Checked) {
-				string askAgain=_cardSettle.GetAskAgain();
+				string askAgain=_ledgerQuestion.GetAskAgain();
 				if(askAgain!="" && MessageBox.Show(this,askAgain,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 					return;
 				}
-				if(!TrySend(() => _cardSettle.SendAnswer2())) {
+				if(!TrySend(() => _ledgerQuestion.SendAnswer2())) {
 					return;
 				}
 			}
 			else if(!SendAnswer1()) {
 				return;
 			}
-			if(_cardSettle.Said!="") {
-				MessageBox.Show(this,_cardSettle.Said);
+			if(_ledgerQuestion.Said!="") {
+				MessageBox.Show(this,_ledgerQuestion.Said);
 			}
 			DialogResult=DialogResult.OK;
 		}
@@ -152,18 +168,18 @@ namespace OpenPmsDental {
 		private bool SendAnswer1() {
 			decimal? amount=null;
 			long payNum=0;
-			if(_cardSettle.HasNumber && textNumber.Text.Trim()=="") {
+			if(_ledgerQuestion.HasNumber && textNumber.Text.Trim()=="") {
 				MsgBox.Show(this,"Enter the card company's transaction number.");
 				return false;
 			}
-			if(_cardSettle.HasAmount) {
+			if(_ledgerQuestion.HasAmount) {
 				if(!decimal.TryParse(textAmount.Text,NumberStyles.Currency,CultureInfo.CurrentCulture,out decimal amountEntered) || amountEntered<=0) {
 					MsgBox.Show(this,"Enter the amount.");
 					return false;
 				}
 				amount=amountEntered;
 			}
-			if(_cardSettle.HasPayments) {
+			if(_ledgerQuestion.HasPayments) {
 				payNum=gridPayments.SelectedTag<Payment>()?.PayNum??0;
 				if(payNum==0) {
 					MsgBox.Show(this,"No payment of this amount is on the account. Enter it there first, without running the card, or choose the other answer.");
@@ -171,16 +187,16 @@ namespace OpenPmsDental {
 				}
 			}
 			long payNumThis=0;
-			if(TrySend(() => _cardSettle.SendAnswer1(textNumber.Text.Trim(),amount,payNum,x => Ask(x,out payNumThis)))) {
+			if(TrySend(() => _ledgerQuestion.SendAnswer1(textNumber.Text.Trim(),amount,payNum,x => Ask(x,out payNumThis)))) {
 				return true;
 			}
-			return payNumThis>0 && TrySend(() => _cardSettle.SendAnswer1(textNumber.Text.Trim(),amount,payNumThis,LedgerL.Ask));
+			return payNumThis>0 && TrySend(() => _ledgerQuestion.SendAnswer1(textNumber.Text.Trim(),amount,payNumThis,LedgerL.Ask));
 		}
 
 		///<summary>The account has a payment that may be this charge already. payNumThis: it is, so it is linked and no other is made.</summary>
 		private string? Ask(ApiQuestion apiQuestion,out long payNumThis) {
 			payNumThis=0;
-			Payment? payment=apiQuestion.Code==CardSettle.CodePaymentExists ? _cardSettle.GetPayments().FirstOrDefault() : null;
+			Payment? payment=apiQuestion.Code==CardSettle.CodePaymentExists ? _cardSettle?.GetPayments().FirstOrDefault() : null;
 			if(payment==null) {
 				return LedgerL.Ask(apiQuestion);
 			}
@@ -204,7 +220,7 @@ namespace OpenPmsDental {
 				action();
 				return true;
 			}
-			catch(ApiException ex) when(ex.Code==CODE_STATE && _cardSettle.Kind==CardSettleKind.NotOnAccount && radioAnswer2.Checked) {
+			catch(ApiException ex) when(ex.Code==CODE_STATE && _cardSettle?.Kind==CardSettleKind.NotOnAccount && radioAnswer2.Checked) {
 				MsgBox.Show(this,"The server no longer has what this payment was for. Enter the payment in the patient's account, without running the card. Then settle this row again with Yes.");
 				return false;
 			}

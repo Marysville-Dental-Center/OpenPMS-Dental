@@ -522,6 +522,60 @@ namespace BPAYTests {
 			});
 		}
 
+		///<summary>A save stopped before its payment was there, and the same user entered it again elsewhere. Staff are asked in this window, with nothing chosen; "the same one" saves nothing more, shows
+		///the one that is there and closes; "two payments" saves this one too; no answer leaves the window open.</summary>
+		[TestMethod]
+		public void Routed_EnteredSince_IsAsked_AndTheSameOneIsShown() {
+			foreach(string answer in new[] { "radioAnswer1","radioAnswer2","" }) {
+				Patient patient=BPayDb.CreatePatient("Since");
+				long payNumSince=OpenPmsDentalBusiness.Crud.PaymentCrud.Insert(new Payment { PatNum=patient.PatNum,PayAmt=75,PayDate=DateTime.Today,PayType=_payType });
+				WithApi(kit => {
+					kit.StorePayment(Payments.GetPayment(payNumSince));
+					kit.Api.Serve(ApiOperations.SettleLedgerSave,call => new JsonObject { ["LedgerSaveNum"]=33,["Operation"]="savePayment",["UserNum"]=7,["State"]=(string?)call.Body["Action"]=="Close" ? "Closed" : "Finished",
+						["DateTimeStarted"]="2026-12-01T09:00:00-08:00",["PatNums"]=new JsonArray(patient.PatNum),["StepsDone"]=new JsonArray(),["StepsMissing"]=new JsonArray(),["Resources"]=new JsonArray() });
+					Payment payment=MakeUnstored(patient);
+					string facts="";
+					int countShown=0;
+					DialogResult dialogResult=DialogResult.None;
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						FormPayment formPayment=Open(patient,payment);
+						LedgerWindowRig.WithOpen(formPayment,() => {
+							LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="75.00";
+							kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"entered_since","Another one was entered since.",x => { x["Resource"]="/payments/"+payNumSince; x["LedgerSaveNum"]=33; });
+							LedgerWindowRig.Call(formPayment,"butSave_Click");
+							dialogResult=formPayment.DialogResult;
+						});
+					},text => text.Contains("Specify") || text.Contains("Continue") ? DialogResult.Yes : (DialogResult?)null,form => {
+						if(form is FormPayment) {
+							countShown++;
+							return false;
+						}
+						if(!(form is FormCardTransactionSettle)) {
+							return false;
+						}
+						facts=LedgerWindowRig.Get<Control>(form,"textFacts").Text;
+						Assert.IsFalse(LedgerWindowRig.Get<Control>(form,"butSave").Enabled,"Nothing is chosen beforehand.");
+						Assert.IsTrue(LedgerWindowRig.Get<Control>(form,"butOpen").Visible);
+						if(answer=="") {
+							return false;//its X
+						}
+						LedgerWindowRig.Get<RadioButton>(form,answer).Checked=true;
+						LedgerWindowRig.Call(form,"butSave_Click");
+						return true;
+					});
+					string messages=answer+"\n"+facts+"\n"+string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+					Assert.AreEqual(2,facts.Split(new[] { 75m.ToString("c",CultureInfo.GetCultureInfo("en-US")) },StringSplitOptions.None).Length-1,messages);
+					Assert.AreEqual(answer=="" ? DialogResult.None : DialogResult.OK,dialogResult,messages);
+					CollectionAssert.AreEqual(answer=="" ? new string[0] : new[] { answer=="radioAnswer1" ? "Close" : "Finish" },GetBodies(kit,"/Settle").Select(x => (string?)x["Action"]).ToArray(),messages);
+					Assert.AreEqual(answer=="radioAnswer2" ? 2 : 1,GetBodies(kit,"/payments/Save").Count,messages);
+					Assert.AreEqual(answer=="radioAnswer1" ? 1 : 0,countShown,messages);
+					if(answer=="radioAnswer1") {
+						Assert.AreEqual(payNumSince,payment.PayNum,"For whoever opened the window.");
+					}
+				});
+			}
+		}
+
 		///<summary>The insurance payment's window: no patient, no payment, and the text for its note.</summary>
 		[TestMethod]
 		public void Routed_AnInsurersCard_MakesNoPayment() {

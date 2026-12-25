@@ -69,6 +69,13 @@ The list of card transactions and its settling (`listCardTransactions`, `settleC
 | Family Balancer | its guard stops it (`Payments.Insert`) | nothing calls it from a window; `createIncomeTransfer` when it is needed |
 | X-Charge's own reference | the receipt number stays `Pat<number>`, by which the reconcile window finds the patient | nothing: the transaction's reference is in the message and the alert |
 
+## Entered again since
+
+A save stopped before its payment, adjustment or saved card was there, and the same user then entered one for the same patient by another request: the first request sent again is 409 `entered_since`. `LedgerCalls.Save` keeps its key and
+asks (`EnteredSinceQuestion`), with nothing chosen beforehand. **The same one:** `settleLedgerSave` `Close`, nothing more is saved, and the window closes and shows the one that is there. **Two:** `Finish`, also when it is answered 409
+`needs_request`, and the same request goes out once more with the same key. No answer: the window stays open. What the API names is taken only as `/payments/`, `/adjustments/` or `/creditcards/` and a number; else the refusal is said
+in words. [The design](../specs/unfinished-ledger-saves.md) has also what a card company's kept answer does.
+
 ## Mixed saves
 
 | Save | Beside it | If the other part fails |
@@ -261,6 +268,8 @@ window and menu item stay as they are until then. Its rules are without a window
 - With or after claims, procedures and appointments. The lists above; `DirectWriters.tsv`: these tables become `routed`.
 - **The API's masking of card numbers in notes must be in place first** (number 77): a second lock, for the program masks every note before it sends it.
 - **`openCareCreditPage` with a payment as a draft, and with `Answers`, must be built in the API** ([4.2](../specs/api-ledger.md)): the program sends both.
+- **Staff must be able to find and settle a ledger save that was never finished** ([the design](../specs/unfinished-ledger-saves.md)): today an alert names it, and only the window that saved it, or Card Transactions for a card,
+  can end it.
 - **To try against the real service** and each card company's test account; the tests' stand-ins are not theirs:
   1. For each: a sale, a refund, a void of the same day and of a later one, a declined card, the network pulled after the card was read.
   2. The API stopped between a card's approval and its result, the program closed, and started again.

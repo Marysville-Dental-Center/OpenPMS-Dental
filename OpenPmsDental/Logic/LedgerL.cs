@@ -13,11 +13,20 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDental {
 	public static class LedgerL {
 		///<summary>Runs a save or a delete through the API. A refusal is shown and false is returned: the window stays open, and the same button sends the same save again.</summary>
-		public static bool TrySave(IWin32Window? owner,Action actionSave) {
+		public static bool TrySave(IWin32Window? owner,Action actionSave,Action<EnteredSince>? actionSame=null) {
 			try {
 				Cursor.Current=Cursors.WaitCursor;
 				actionSave();
 				return true;
+			}
+			catch(ApiSameEnteredException ex) {
+				if(actionSame!=null) {
+					actionSame(ex.Entered);
+				}
+				else {
+					MessageBox.Show(owner,Lan.g("Ledger","The one that was entered since stays. What is in this window was not saved: close it without saving."));
+				}
+				return false;
 			}
 			catch(ApiException ex) {
 				ShowRefusal(owner,ex);
@@ -42,12 +51,46 @@ namespace OpenPmsDental {
 		///<summary>A question of the API that the window has not asked, for example because someone else changed the account while it was open: in the program's words, OK or Cancel; Yes and No, or a
 		///list, where the API offers them. Null to stop.</summary>
 		public static string? Ask(ApiQuestion apiQuestion) {
+			if(apiQuestion.EnteredSince!=null) {
+				EnteredSinceQuestion enteredSinceQuestion=EnteredSinceQuestion.Make(apiQuestion.EnteredSince,apiQuestion.Saved);
+				using FormCardTransactionSettle formCardTransactionSettle=new FormCardTransactionSettle(enteredSinceQuestion);
+				return formCardTransactionSettle.ShowDialog()==DialogResult.OK ? enteredSinceQuestion.Answer : null;
+			}
 			string title=apiQuestion.Code==AdjustmentSaves.CodeOverpaidProcedure || apiQuestion.Code==AdjustmentSaves.CodeOverpaidProcedures
 				? Lan.g("FormAdjust","Overpaid Procedure Warning") : "";
 			if(apiQuestion.Choices.Count==2 && apiQuestion.Choices[0].value==LedgerCalls.Yes) {//a No goes back, as Cancel
 				return MessageBox.Show(apiQuestion.Text,title,MessageBoxButtons.OKCancel)==DialogResult.OK ? LedgerCalls.Yes : null;
 			}
 			return ClaimsApiQuestionL.Ask(apiQuestion);
+		}
+
+		///<summary>Opens the payment, adjustment or saved card that was entered since.</summary>
+		public static void OpenEntered(Form owner,EnteredSince enteredSince) {
+			switch(enteredSince.Kind) {
+				case EnteredKind.Payment:
+					PortalPaymentL.OpenPayment(owner,enteredSince.Num);
+					return;
+				case EnteredKind.Adjustment:
+					Adjustment? adjustment=Adjustments.GetOne(enteredSince.Num);
+					if(adjustment==null) {
+						MsgBox.Show(owner,"This adjustment no longer exists.");
+						return;
+					}
+					using(FormAdjust formAdjust=new FormAdjust(Patients.GetPat(adjustment.PatNum),adjustment)) {
+						formAdjust.ShowDialog();
+					}
+					return;
+				default:
+					CreditCard? creditCard=CreditCards.GetOne(enteredSince.Num);
+					if(creditCard==null) {
+						MsgBox.Show(owner,"This card no longer exists.");
+						return;
+					}
+					using(FormCreditCardEdit formCreditCardEdit=new FormCreditCardEdit(Patients.GetPat(creditCard.PatNum)) { CreditCardCur=creditCard }) {
+						formCreditCardEdit.ShowDialog();
+					}
+					return;
+			}
 		}
 
 		///<summary>What Edit Payment Plan Charge left: the charge changed or deleted. False when it was refused, which is shown.</summary>

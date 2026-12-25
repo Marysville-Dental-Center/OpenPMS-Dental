@@ -463,7 +463,7 @@ namespace OpenPmsDental {
 				if(changeAdjSplit) {
 					listAnswered.Add(AdjustmentSaves.CodeSplitProviderChanged);
 				}
-				if(LedgerL.TrySave(this,() => SaveRouted(listAnswered))) {
+				if(LedgerL.TrySave(this,() => SaveRouted(listAnswered),ShowSame)) {
 					DialogResult=DialogResult.OK;
 				}
 				return;
@@ -509,6 +509,16 @@ namespace OpenPmsDental {
 				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_adjustment.PatNum,RecordReferenceText.Of(RecordKind.Patient,_adjustment.PatNum)+", "+_adjustment.AdjAmt.ToStringNetFx("c")
 					+GetPercentOfFeeLogNote(),0,_adjustment.SecDateTEdit);
 			}
+		}
+
+		///<summary>The adjustment that was entered since is the same one: this window closes, and that adjustment is shown.</summary>
+		private void ShowSame(EnteredSince enteredSince) {
+			Adjustment adjustmentStored=Adjustments.GetOne(enteredSince.Num);
+			if(adjustmentStored!=null) {
+				LedgerCalls.TakeStored(_adjustment,adjustmentStored);//for whoever opened this window
+			}
+			LedgerL.OpenEntered(this,enteredSince);
+			DialogResult=DialogResult.OK;
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {

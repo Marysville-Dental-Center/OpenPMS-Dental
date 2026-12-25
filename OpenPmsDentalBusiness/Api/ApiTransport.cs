@@ -718,6 +718,9 @@ namespace OpenPmsDentalBusiness.Api {
 			apiException.References=GetShownReferences(problem,message,apiException.UserDetail);
 			apiException.CardTransactionNum=problem?.References?.FirstOrDefault(x => (string?)x.Kind=="CardTransaction" && x.Num>0)?.Num??0;
 			apiException.RunNum=problem?.References?.FirstOrDefault(x => (string?)x.Kind=="WorkflowRun" && x.Num>0)?.Num??0;
+			if(status==409 && code==Ledger.LedgerCalls.CodeEnteredSince) {
+				apiException.EnteredSince=Ledger.EnteredSince.Parse(GetTextMember(arrayAnswer,"Resource"),GetMember(arrayAnswer,"LedgerSaveNum",0));
+			}
 			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
 			}
@@ -792,6 +795,18 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			catch(JsonException) {
 				return valueNone;
+			}
+		}
+
+		///<summary>A text beside the problem's own members; "" when there is none. Untrusted: whoever takes it checks it.</summary>
+		private static string GetTextMember(byte[]? arrayAnswer,string name) {
+			try {
+				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer??Array.Empty<byte>());
+				return jsonDocument.RootElement.ValueKind==JsonValueKind.Object && jsonDocument.RootElement.TryGetProperty(name,out JsonElement jsonElement)
+					&& jsonElement.ValueKind==JsonValueKind.String ? jsonElement.GetString()??"" : "";
+			}
+			catch(JsonException) {
+				return "";
 			}
 		}
 

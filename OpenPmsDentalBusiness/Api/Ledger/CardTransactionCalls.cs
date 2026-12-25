@@ -384,7 +384,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public const string SettleNotCharged="NotCharged";
 		public const string SettleLink="Link";
 		public const string SettleWrite="Write";
-		public const string SettleClose="Close";
+		public const string SettleClose=LedgerCalls.SettleClose;
 
 		///<summary>What a person found at the card company about a transaction whose answer is not known, or decides about an approval that needs one. saved: the window's row. transactionID and
 		///amount: with Charged. payNum: the payment that is this transaction's, with Link or Charged; 0 for none.</summary>

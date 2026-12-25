@@ -1,5 +1,5 @@
 // MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): Card Transactions and its Settle as FitGallery draws them, filled with fictional transactions (states cards-settle, cards-all, cards-kept of the
-// window, and cardsettle-notknown, cardsettle-payment, cardsettle-todo, cardsettle-refused of Settle). Nothing is read from a database or the API.
+// window, and cardsettle-notknown, cardsettle-payment, cardsettle-todo, cardsettle-refused, cardsettle-since of Settle). Nothing is read from a database or the API.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -28,16 +28,22 @@ namespace UiRefreshTests {
 			}
 			Form form=root as Form??root.FindForm()??throw new InvalidOperationException(window+" has no form.");
 			CardListNames cardListNames=MakeNames();
+			if(state=="cardsettle-since") {
+				form.GetType().GetField("_cardSettle",FLAGS)!.SetValue(form,null);
+				form.GetType().GetField("_ledgerQuestion",FLAGS)!.SetValue(form,new EnteredSinceQuestion(new EnteredSince(EnteredKind.Payment,71,33),"Rivera, Alex",
+					EnteredSinceQuestion.Describe(75,"Check",new DateTime(2026,12,24)),EnteredSinceQuestion.Describe(75,"Check",new DateTime(2026,12,24))));
+				form.GetType().GetMethod("Fill",FLAGS)!.Invoke(form,new object[] { new List<Payment>(),(Func<Payment,string>)(x => ""),(Func<Payment,string>)(x => "") });
+				return;
+			}
 			if(window==WINDOW_SETTLE) {
 				CardRow cardRow=state=="cardsettle-refused" ? new CardRow(MakeKept(true)) : MakeRows().First(x => x.Transaction!=null && (state=="cardsettle-notknown" ? x.Transaction.State=="InDoubt"
 					: state=="cardsettle-payment" ? x.Transaction.AccountState=="NeedsPerson" : x.HasReason(CardListText.ReasonRefundAdjustments)));
-				form.GetType().GetField("_cardSettle",FLAGS)!.SetValue(form,new CardSettle(cardRow,cardListNames));
+				CardSettle cardSettle=new CardSettle(cardRow,cardListNames);
+				form.GetType().GetField("_cardSettle",FLAGS)!.SetValue(form,cardSettle);
+				form.GetType().GetField("_ledgerQuestion",FLAGS)!.SetValue(form,cardSettle);
 				List<Payment> listPayments=new List<Payment> { new Payment { PayNum=71,PayDate=new DateTime(2026,12,24),PayAmt=120,PayType=61 },new Payment { PayNum=60,PayDate=new DateTime(2026,11,2),PayAmt=120,PayType=61 } };
 				form.GetType().GetMethod("Fill",FLAGS)!.Invoke(form,new object[] { listPayments,(Func<Payment,string>)(x => "Credit Card"),(Func<Payment,string>)(x => "Front1") });
-				if(state!="cardsettle-notknown") {
-					((RadioButton)form.GetType().GetField("radioAnswer1",FLAGS)!.GetValue(form)!).Checked=true;
-				}
-				return;
+				return;//nothing is chosen, as the window opens
 			}
 			CardListRead cardListRead=new CardListRead { CountToSettle=state=="cards-kept" ? 5 : 4 };
 			List<CardRow> listRows=MakeRows();
@@ -45,7 +51,7 @@ namespace UiRefreshTests {
 				CardRow cardRowKept=new CardRow(MakeKept(false));
 				listRows.Insert(0,cardRowKept);
 			}
-			cardListRead.ListRows.AddRange(state=="cards-all" ? listRows : listRows.Where(x => x.IsMarked));
+			cardListRead.ListRows.AddRange(state=="cards-all" ? listRows.Where(x => x.DateTimeStarted.Date==new DateTime(2026,12,24)) : listRows.Where(x => x.IsMarked));
 			OpenPmsDental.UI.TabControl tabControl=(OpenPmsDental.UI.TabControl)form.GetType().GetField("tabMain",FLAGS)!.GetValue(form)!;
 			tabControl.SelectedIndex=state=="cards-all" ? 1 : 0;
 			foreach((string name,string text) in new[] { ("textDateFrom","12/24/2026"),("textDateTo","12/24/2026"),("textPatient","All") }) {
