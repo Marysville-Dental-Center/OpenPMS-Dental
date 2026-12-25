@@ -85,6 +85,13 @@ namespace BWIKITests {
 			Assert.AreEqual("Index",listTitles.Last());
 		}
 
+		///<summary>A link shows the title of its page as it is, also one with a "$".</summary>
+		[TestMethod]
+		public void Links_ShowTheTitleAsItIs() {
+			long wikiPageNum=WikiScratchDb.InsertPage("Costs $1 $& $0","Costs");
+			Assert.AreEqual("a [[Costs $1 $& $0]] b",WikiPages.GetWikiPageContentWithWikiPageTitles("a [["+wikiPageNum+"]] b"));
+		}
+
 		[TestMethod]
 		public void Limit_WithIgnoreContent() {
 			CollectionAssert.AreEqual(_arrayExpectedAll.Take(5).ToList(),WikiPages.GetForSearch("server",ignoreContent:true));

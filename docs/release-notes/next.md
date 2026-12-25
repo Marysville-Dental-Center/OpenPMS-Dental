@@ -669,5 +669,12 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - E-mail: a picture in a folder of its own is the one that is sent. Before, a picture of the same file name directly in the e-mail pictures was sent in its place.
 - E-mail: Send names the pictures that are missing, and asks before it sends the message without them.
 - **The text of a received message is quoted as text** in a reply or a forward, also after Edit HTML or with an autograph in HTML. A quote with characters such as `<`, `[[` or `*` no longer comes out empty or changed.
+- **A name filled into an HTML e-mail shows as it is written**, with every character it has: in the templates of the e-mail window and in statements.
+- **A plain e-mail stays as it was typed** when it becomes HTML, in Edit HTML or because the autograph is HTML; only the autograph is HTML. A text that is meant to be HTML is a template, a Billing message or a
+  dunning message of the type HTML.
+- E-mail: a plain autograph in an HTML e-mail shows as it is written, also with an address in `<` and `>`.
+- A name, an address, a page title or a report's text with a `$` is filled in as it is, in e-mails, letters, texts, program links, the wiki and reports.
+- E-mail: a plain template inserted over an HTML message, and an HTML message changed with Edit Text, are sent as they show. The HTML from before was sent.
+- E-mail with the images in cloud storage: the pictures of an HTML message arrive.
 - **Pearl gets every X-ray** of an image category set for automatic sending, 16-bit ones too, as an ordinary picture; the 16-bit file never leaves the practice. Send to Pearl from a mount no longer applies
   the brightness and contrast twice.

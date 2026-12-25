@@ -340,7 +340,7 @@ namespace OpenPmsDental {
 
 		private void InsertAutograph(EmailAutograph emailAutograph) {
 			textContentEmail.SelectionLength=0;
-			textContentEmail.SelectedText=emailAutograph.AutographText;
+			textContentEmail.SelectedText=BillingEmailHtml.GetAutographFor(emailAutograph,checkIsRaw.Checked ? EmailType.RawHtml : EmailType.Html);
 		}
 
 		///<summary>This is called both when a user double clicks anywhere in the edit box, or when the click the Table button in the toolbar.  This ONLY 

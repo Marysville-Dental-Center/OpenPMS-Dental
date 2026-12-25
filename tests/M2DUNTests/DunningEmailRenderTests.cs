@@ -217,6 +217,53 @@ namespace M2DUNTests {
 			Assert.AreEqual("<p>Hello Ann&lt;x&gt;</p>",emailMessageRaw.HtmlText);
 		}
 
+		///<summary>EMAIL-VALUES: a name filled into an HTML e-mail shows as it is written, and a plain e-mail and every subject have the name itself.</summary>
+		[TestMethod]
+		public void TagValues_ShowAsTheyAreWritten_InEveryType() {
+			foreach(string name in new[] { "Ann & [[img:logo.png]]","<b>A</b>","#5 {|x|}","a||b!!c]]","&lt;$0 $1","Gr\u00FC\u00DFe \"A\" O'B" }) {
+				Patient patient=CreatePatient(name);
+				foreach(EmailType emailType in new[] { EmailType.Regular,EmailType.Html,EmailType.RawHtml }) {
+					Dunning dunning=InsertDunning("About [nameF]","<b>Hello</b> [nameF]<i>!</i>",emailType);
+					EmailMessage emailMessage=BuildEmail(InsertStatement(patient,dunning),patient);
+					string what=emailType+": "+name+"\r\n"+emailMessage.HtmlText;
+					Assert.AreEqual(emailType,emailMessage.HtmlType,what);
+					Assert.AreEqual("About "+name,emailMessage.Subject,what);
+					if(emailType==EmailType.Regular) {
+						Assert.AreEqual("<b>Hello</b> "+name+"<i>!</i>",emailMessage.BodyText);
+						continue;
+					}
+					string shown=System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(emailMessage.HtmlText,"(?<=</b> ).*(?=<i>)").Value);
+					Assert.AreEqual(name,shown.Replace("\u200B",""),what);
+					StringAssert.Contains(emailMessage.HtmlText,"<b>Hello</b>",what);
+				}
+			}
+		}
+
+		///<summary>EMAIL-VALUES: a plain e-mail that becomes HTML because the autograph is HTML keeps its text as it is; only the autograph is HTML.</summary>
+		[TestMethod]
+		public void Autograph_HtmlOnAPlainEmail_TheTextStaysText() {
+			SetBillingDefaults("Dear [nameF],\r\n* <b>not bold</b> [[img:logo.png]]",EmailType.Regular);
+			Patient patient=CreatePatient("<i>Ann</i>");
+			EmailMessage emailMessage=BuildEmail(InsertStatement(patient,null),patient);
+			Assert.IsTrue(BillingEmailHtml.TryInsertAutograph(emailMessage,new EmailAutograph { AutographText="<u>Front Desk</u>" }));
+			Assert.AreEqual(EmailType.Html,emailMessage.HtmlType);
+			StringAssert.Contains(emailMessage.HtmlText,"<u>Front Desk</u>");
+			foreach(string tag in new[] { "<i>","<b>","<img","<ul" }) {
+				Assert.IsFalse(emailMessage.HtmlText.Contains(tag),emailMessage.HtmlText);
+			}
+			string shown=System.Net.WebUtility.HtmlDecode(emailMessage.HtmlText).Replace("\u200B","");
+			StringAssert.Contains(shown,"Dear <i>Ann</i>,");
+			StringAssert.Contains(shown,"* <b>not bold</b> [[img:logo.png]]");
+			//The body that is kept gives the same HTML.
+			Assert.AreEqual(emailMessage.HtmlText,MarkupEdit.TranslateToXhtml(emailMessage.BodyText,isPreviewOnly:false,isEmail:true));
+			//An autograph that is no valid markup: the e-mail stays plain.
+			emailMessage=BuildEmail(InsertStatement(patient,null),patient);
+			string bodyText=emailMessage.BodyText;
+			Assert.IsFalse(BillingEmailHtml.TryInsertAutograph(emailMessage,new EmailAutograph { AutographText="<u>Front Desk</u> <br>" }));
+			Assert.AreEqual(EmailType.Regular,emailMessage.HtmlType);
+			Assert.AreEqual(bodyText,emailMessage.BodyText);
+		}
+
 		///<summary>The dunning message was edited after billing made the statement, so its override no longer matches: the statement's own text is
 		///sent as plain text, as before 26.1.</summary>
 		[TestMethod]

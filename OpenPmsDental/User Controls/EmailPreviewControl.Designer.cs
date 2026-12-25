@@ -447,7 +447,7 @@
 			this.textBodyText.Size = new System.Drawing.Size(884, 200);
 			this.textBodyText.TabIndex = 8;
 			this.textBodyText.Text = "";
-			this.textBodyText.KeyDown += new System.Windows.Forms.KeyEventHandler(this.textBodyText_KeyDown);
+			this.textBodyText.TextChanged += new System.EventHandler(this.textBodyText_TextChanged);
 			// 
 			// butAddImage
 			// 

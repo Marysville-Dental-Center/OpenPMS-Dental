@@ -122,6 +122,44 @@ namespace LibWebTests {
 			}
 		}
 
+		///<summary>EMAIL-VALUES: every field shows as it is written in an HTML template too: those of the patient, the guarantor, the family, the referral, the office.</summary>
+		[TestMethod]
+		public void EmailPreviewControl_ReplaceTemplateFields_ValuesShowAsTheyAreWritten() {
+			const string NAME="<b>[[img:a.png]]</b> & Co";
+			Patient pat=PatientT.CreatePatient(NAME);
+			Patient patOld=pat.Copy();
+			pat.FName=NAME;
+			pat.LName=NAME;
+			pat.Address=NAME;
+			Patients.Update(pat,patOld);
+			ReferralT.CreateReferral(pat.PatNum);
+			DataCore.NonQ("UPDATE referral SET FName='"+POut.String(NAME)+"',IsDoctor=1");
+			Referrals.RefreshCache();
+			foreach(string field in new[] { "[NameF]","[LName]","[NameFL]","[Address]","[GuarantorNameF]","[GuarantorAddress]","[FamilyList]","[ReferredFromProvInitialNameF]" }) {
+				string plain=EmailPreviewControl.ReplaceTemplateFields("x "+field+" x",pat,null,null);
+				StringAssert.Contains(plain,NAME,field);
+				string xhtml=MarkupEdit.TranslateToXhtml(EmailPreviewControl.ReplaceTemplateFields("x "+field+" x",pat,null,null,EmailType.Html),isPreviewOnly:false,isEmail:true,canAggregate:false);
+				Assert.IsFalse(xhtml.Contains("<b>") || xhtml.Contains("<img"),field+": "+xhtml);
+				StringAssert.Contains(System.Net.WebUtility.HtmlDecode(xhtml).Replace("\u200B",""),plain,field);
+				string html=EmailPreviewControl.ReplaceTemplateFields("x "+field+" x",pat,null,null,EmailType.RawHtml);
+				Assert.IsFalse(html.Contains("<") || html.Contains("[["),field+": "+html);
+				Assert.AreEqual(plain,System.Net.WebUtility.HtmlDecode(html),field);
+			}
+		}
+
+		///<summary>EMAIL-VALUES: a value with a "$" is filled in as it is elsewhere too: the practice's address in the disclaimer and a parameter of a report.</summary>
+		[TestMethod]
+		public void Values_WithADollarSign_AreFilledInAsTheyAre() {
+			PrefT.UpdateBool(PrefName.EmailDisclaimerIsOn,true);
+			PrefT.UpdateString(PrefName.EmailDisclaimerTemplate,"From [PostalAddress].");
+			PrefT.UpdateString(PrefName.PracticeTitle,"$0 $& $1 Dental");
+			StringAssert.StartsWith(EmailMessages.GetEmailDisclaimer(0),"From $0 $& $1 Dental\r\n");
+			OpenPmsDental.ReportingComplex.ParameterField parameterField=new OpenPmsDental.ReportingComplex.ParameterField("a",OpenPmsDental.ReportingComplex.FieldValueType.String,"","a","LName='?'");
+			parameterField.CurrentValues=new System.Collections.ArrayList { "$0 $& A" };
+			parameterField.ApplyParamValues();
+			Assert.AreEqual("( LName='$0 $& A')",parameterField.OutputValue);
+		}
+
 		///<summary>S0-T: [ClinicNumCur] in an e-mail is the currently selected clinic, as in a program link (ProgramL), and 0 when none is
 		///selected (clinics off).</summary>
 		[TestMethod]

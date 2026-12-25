@@ -23,12 +23,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>http:, https:, data:, cid: and the like. One letter before the colon is a drive.</summary>
 		private static readonly Regex _regexScheme=new Regex(@"^(?!file:)[a-z][a-z0-9+.-]+:",RegexOptions.IgnoreCase);
 
+		///<summary>The folder in the temp folder that holds one copy, and the name of the picture in it.</summary>
+		private static readonly Regex _regexTempCopy=new Regex(@"^EmailPicture-[0-9a-f]{32}\\(?<name>.+)$");
+
 		private enum Kind {
 			///<summary>Not a file of ours: the tag is left alone.</summary>
 			AsWritten,
 			///<summary>A name below the e-mail pictures' folder, or the full path of one.</summary>
 			Picture,
-			///<summary>A file directly in the program's temp folder.</summary>
+			///<summary>A file in the program's temp folder: a copy from cloud storage (MakeTempCopy), or one directly in it.</summary>
 			Temp,
 			Elsewhere,
 		}
@@ -75,7 +78,7 @@ namespace OpenPmsDentalBusiness {
 		public static string ToNames(string html) {
 			return ReplaceSources(html,(kind,name,path) => kind switch {
 				Kind.Picture => path.Replace('\\','/').Replace("&","&amp;"),
-				Kind.Temp => name.Replace("&","&amp;"),
+				Kind.Temp => (TryGetNameOfTempCopy(path)??name).Replace('\\','/').Replace("&","&amp;"),
 				_ => null,
 			});
 		}
@@ -120,7 +123,25 @@ namespace OpenPmsDentalBusiness {
 			if(below.Split('\\').All(x => PathInside.IsFileName(x))) {
 				return (Kind.Picture,name,below);
 			}
-			return (TryGetBelow(PrefC.GetTempFolderPath(),path)==name && PathInside.IsFileName(name) ? Kind.Temp : Kind.Elsewhere,name,path);
+			bool isTemp=(TryGetBelow(PrefC.GetTempFolderPath(),path)==name && PathInside.IsFileName(name)) || TryGetNameOfTempCopy(path)!=null;
+			return (isTemp ? Kind.Temp : Kind.Elsewhere,name,path);
+		}
+
+		///<summary>The name, below the e-mail pictures' folder, of the picture that path is a copy of (MakeTempCopy), or null.</summary>
+		private static string? TryGetNameOfTempCopy(string path) {
+			Match match=_regexTempCopy.Match(TryGetBelow(PrefC.GetTempFolderPath(),path)??"");
+			string name=match.Groups["name"].Value;
+			return match.Success && name.Split('\\').All(x => PathInside.IsFileName(x)) ? name : null;
+		}
+
+		///<summary>For cloud storage: writes a picture of the e-mail pictures' folder to a folder of its own in the temp folder, where the preview and a send of the program
+		///itself find it. The copy keeps the picture's name, which the OpenPMS API gets (ToNames). path is the picture's in cloud storage.</summary>
+		public static string MakeTempCopy(string path,byte[] arrayBytes) {
+			string name=TryGetBelow(TryGetEmailImagePath(),path.Replace('/','\\'))??Path.GetFileName(path);
+			string pathTemp=Path.Combine(PrefC.GetTempFolderPath(),"EmailPicture-"+Guid.NewGuid().ToString("N"),name);
+			Directory.CreateDirectory(Path.GetDirectoryName(pathTemp)!);
+			File.WriteAllBytes(pathTemp,arrayBytes);
+			return pathTemp;
 		}
 
 		///<summary>What follows folder in path, or null. Compares the text. Path.GetFullPath is no help here: for a short name (a~1) it asks the disk.</summary>
@@ -152,9 +173,7 @@ namespace OpenPmsDentalBusiness {
 			if(path==null || !CloudStorage.IsCloudStorage) {
 				return path;
 			}
-			string pathTemp=PrefC.GetRandomTempFile(Path.GetExtension(name));
-			FileAtoZ.Copy(path,pathTemp,FileAtoZSourceDestination.AtoZToLocal);
-			return pathTemp;
+			return MakeTempCopy(path,CloudStorage.Download(Path.GetDirectoryName(path),Path.GetFileName(path)));
 		}
 	}
 }

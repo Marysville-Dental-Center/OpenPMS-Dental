@@ -189,14 +189,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Replaces </summary>
-		public static string ReplaceMount(string stringOriginal,Mount mount,bool isHtmlEmail=false) {
+		public static string ReplaceMount(string stringOriginal,Mount mount,EmailType emailType=EmailType.Regular) {
 			if(mount==null) {
 				return stringOriginal;
 			}
 			StringBuilder stringBuilder=new StringBuilder(stringOriginal);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountDate]",mount.DateCreated.ToShortDateString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountDescript]",mount.Description,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountProv]",Providers.GetFormalName(mount.ProvNum),isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountDate]",mount.DateCreated.ToShortDateString(),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountDescript]",mount.Description,emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountProv]",Providers.GetFormalName(mount.ProvNum),emailType);
 			return stringBuilder.ToString();
 		}
 

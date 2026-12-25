@@ -20,15 +20,16 @@ namespace M2DUNTests {
 			return source.Substring(start,end-start);
 		}
 
-		///<summary>Every statement e-mail (billing, the statement window, the sheet window, the Account module) is built here, and gets the type of
-		///its body after the tags are replaced.</summary>
+		///<summary>Every statement e-mail (billing, the statement window, the sheet window, the Account module) is built here: the tags are replaced for the type of its
+		///body, and then it gets that type.</summary>
 		[TestMethod]
 		public void Statements_EmailForStatementAppliesTheEmailType() {
 			string body=GetMethodBody(ReadRepoFile(Path.Combine("OpenPmsDentalBusiness","Data Interface","Statements.cs")),
 				"public static EmailMessage GetEmailMessageForStatement(");
 			int indexReplace=body.IndexOf("emailMessage.BodyText=MessageTagReplacer.ReplaceTagsForStatement(");
-			int indexApply=body.IndexOf("BillingEmailHtml.ApplyEmailType(emailMessage,BillingEmailHtml.GetEmailTypeForStatement(statement,patient))");
-			Assert.IsTrue(indexReplace>=0);
+			int indexApply=body.IndexOf("BillingEmailHtml.ApplyEmailType(emailMessage,emailType)");
+			int indexType=body.IndexOf("EmailType emailType=BillingEmailHtml.GetEmailTypeForStatement(statement,patient);");
+			Assert.IsTrue(indexType>=0 && indexReplace>indexType);
 			Assert.IsTrue(indexApply>indexReplace,"The e-mail type must be applied after the body's tags are replaced.");
 		}
 

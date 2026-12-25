@@ -275,15 +275,19 @@ namespace OpenPmsDentalBusiness {
 			else {//Subject was not set.  Set str to the default billing email subject (the patient's clinic's own one since 26.2, P262-BILLING).
 				str=BillingDefaultsByClinic.GetString(PrefName.BillingEmailSubject,patient.ClinicNum);
 			}
-			emailMessage.Subject=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,isEmail:true);
+			emailMessage.Subject=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,EmailType.Regular);
 			if(statement.EmailBody!=null && statement.EmailBody!="") {
 				str=statement.EmailBody;//Set str to the email body if one was already set.
 			}
 			else {//Body was not set.  Set str to the default billing email body text (per clinic since 26.2, P262-BILLING).
 				str=BillingDefaultsByClinic.GetString(PrefName.BillingEmailBodyText,patient.ClinicNum);
 			}
-			emailMessage.BodyText=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,isEmail:true);
-			BillingEmailHtml.ApplyEmailType(emailMessage,BillingEmailHtml.GetEmailTypeForStatement(statement,patient));//26.1: HTML and raw HTML bodies
+			EmailType emailType=BillingEmailHtml.GetEmailTypeForStatement(statement,patient);//26.1: HTML and raw HTML bodies
+			emailMessage.BodyText=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,emailType);
+			BillingEmailHtml.ApplyEmailType(emailMessage,emailType);
+			if(emailMessage.HtmlType!=emailType) {//Markup that cannot be translated is sent as plain text.
+				emailMessage.BodyText=MessageTagReplacer.ReplaceTagsForStatement(str,patient,statement,EmailType.Regular);
+			}
 			emailMessage.MsgType=EmailMessageSource.Statement;
 			return emailMessage;
 		}

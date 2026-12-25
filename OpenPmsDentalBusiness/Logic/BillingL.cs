@@ -249,22 +249,11 @@ namespace OpenPmsDentalBusiness {
 						emailMessage.MsgDateTime=DateTime.Now;
 						if(BillingDefaultsByClinic.GetBool(PrefName.BillingEmailIncludeAutograph,patient.ClinicNum)) {//Per clinic since 26.2 (P262-BILLING).
 							EmailAutograph emailAutograph=EmailAutographs.GetForOutgoing(listEmailAutographs,emailAddress);
-							if(BillingEmailHtml.TryInsertAutograph(emailMessage,emailAutograph)) {//26.1: an HTML or raw HTML body takes the autograph as HTML.
+							if(BillingEmailHtml.TryInsertAutograph(emailMessage,emailAutograph)) {//26.1: an HTML or raw HTML body takes the autograph as HTML, and a plain one an HTML autograph.
 								emailAutograph=null;
 							}
 							if(emailAutograph!=null) {
-								//Always set the BodyText, we will additionally set HtmlText below if necessary (mimics FormEmailMessageEdit).
 								emailMessage.BodyText=EmailMessages.InsertAutograph(emailMessage.BodyText,emailAutograph);
-								if(EmailAutographs.IsAutographHTML(emailAutograph.AutographText)) {
-									//Attempt to convert entire message to html to accomodate for html autograph.
-									ODException.SwallowAnyException(() => {
-										//This will format the entire body at HTML, not just the autograph. This now becomes an undocumented loophole to deploy an html statement email.
-										string markup=MarkupEdit.TranslateToXhtml(EmailMessages.InsertAutograph(emailMessage.BodyText,emailAutograph),false,isEmail:true);
-										//We got this far so change the message body and html type.
-										emailMessage.HtmlText=markup;
-										emailMessage.HtmlType=EmailType.Html;
-									});
-								}
 							}
 						}
 						long clinicNumPat=0;

@@ -676,40 +676,41 @@ namespace OpenPmsDental {
 
 		#region Body
 
-		public void LoadTemplate(string subject,string bodyText,List<EmailAttach> attachments) {
+		///<summary>emailType is the kind of the template's body; the subject is plain.</summary>
+		public void LoadTemplate(string subject,string bodyText,EmailType emailType,List<EmailAttach> attachments) {
 			List<Appointment> listApts=Appointments.GetFutureSchedApts(_patNum);
 			Appointment aptNext=null;
 			if(listApts.Count > 0){
 				aptNext=listApts[0]; //next sched appt. If none, null.
 			}
 			Clinic clinic=Clinics.GetClinic(_clinicNum);
-			Subject=ReplaceTemplateFields(subject,_patient,aptNext,clinic);;
-			BodyText=ReplaceTemplateFields(bodyText,_patient,aptNext,clinic);
+			Subject=ReplaceTemplateFields(subject,_patient,aptNext,clinic);
+			BodyText=ReplaceTemplateFields(bodyText,_patient,aptNext,clinic,emailType);
 			_emailMessage.Attachments.AddRange(attachments);
 			_hasMessageTextChanged=true;
 			FillAttachments();
 		}
 
 		///<summary></summary>
-		public static string ReplaceTemplateFields(string templateText,Patient pat,Appointment aptNext,Clinic clinic) {
+		public static string ReplaceTemplateFields(string templateText,Patient pat,Appointment aptNext,Clinic clinic,EmailType emailType=EmailType.Regular) {
 			//patient information
-			templateText=Patients.ReplacePatient(templateText,pat);
+			templateText=Patients.ReplacePatient(templateText,pat,emailType);
 			//Guarantor Information
-			templateText=Patients.ReplaceGuarantor(templateText,pat);
+			templateText=Patients.ReplaceGuarantor(templateText,pat,emailType);
 			//Family Information
-			templateText=Family.ReplaceFamily(templateText,pat);
+			templateText=Family.ReplaceFamily(templateText,pat,emailType);
 			//Next Scheduled Appointment Information
-			templateText=Appointments.ReplaceAppointment(templateText,aptNext); //handles null nextApts.
+			templateText=Appointments.ReplaceAppointment(templateText,aptNext,emailType); //handles null nextApts.
 			//Currently Logged in User Information
-			templateText=ReplaceTags.ReplaceUser(templateText,Security.CurUser);
+			templateText=ReplaceTags.ReplaceUser(templateText,Security.CurUser,emailType);
 			//Clinic Information
-			templateText=Clinics.ReplaceOffice(templateText,clinic);
+			templateText=Clinics.ReplaceOffice(templateText,clinic,emailType);
 			//Misc Information
-			templateText=ReplaceTags.ReplaceMisc(templateText);
+			templateText=ReplaceTags.ReplaceMisc(templateText,emailType);
 			//Referral Information
-			templateText=Referrals.ReplaceRefProvider(templateText,pat);
+			templateText=Referrals.ReplaceRefProvider(templateText,pat,emailType);
 			//Recall Information
-			return Recalls.ReplaceRecall(templateText,pat);
+			return Recalls.ReplaceRecall(templateText,pat,emailType);
 		}
 
 		///<summary>Accepts a list of MIME parts and parses it for paths, htmls and other key factors. It will test that the resulting parts
@@ -777,7 +778,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void textBodyText_KeyDown(object sender,KeyEventArgs e) {
+		private void textBodyText_TextChanged(object sender,EventArgs e) {
 			_hasMessageTextChanged=true;
 		}
 

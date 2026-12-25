@@ -210,7 +210,7 @@ namespace OpenPmsDental.ReportingComplex
 					outputValue+=" "+Regex.Replace(snippet,@"\?",POut.Long((int)currentValues[i]));
 				}
 				else	if(valueType==FieldValueType.String){
-					outputValue+=" "+Regex.Replace(snippet,@"\?",POut.String((string)currentValues[i]));
+					outputValue+=" "+snippet.Replace("?",POut.String((string)currentValues[i]));
 				}
 				else if(valueType==FieldValueType.Number){
 					outputValue+=" "+Regex.Replace(snippet,@"\?",POut.Double((double)currentValues[i]));

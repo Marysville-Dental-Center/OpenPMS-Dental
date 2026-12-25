@@ -5346,30 +5346,30 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Replaces all appointment fields in the given message with the given appointment's information.  Returns the resulting string.
 		///If apt is null, replaces fields with blanks.
 		///Replaces: [ApptDate], [ApptTime], [ApptDayOfWeek], [ApptProcList], [date], [time]. </summary>
-		public static string ReplaceAppointment(string message,Appointment appointment,bool isHtmlEmail=false) {
+		public static string ReplaceAppointment(string message,Appointment appointment,EmailType emailType=EmailType.Regular) {
 			StringBuilder template=new StringBuilder(message);
 			if(appointment==null) {
-				ReplaceTags.ReplaceOneTag(template,"[ApptDate]","",isHtmlEmail);
-				ReplaceTags.ReplaceOneTag(template,"[date]","",isHtmlEmail);
-				ReplaceTags.ReplaceOneTag(template,"[ApptTime]","",isHtmlEmail);
-				ReplaceTags.ReplaceOneTag(template,"[time]","",isHtmlEmail);
-				ReplaceTags.ReplaceOneTag(template,"[ApptDayOfWeek]","",isHtmlEmail);
-				ReplaceTags.ReplaceOneTag(template,"[ApptProcsList]","",isHtmlEmail);
-				ReplaceTags.ReplaceOneTag(template,"[ProvName]","",isHtmlEmail);
-				ReplaceTags.ReplaceOneTag(template,"[ProvAbbr]","",isHtmlEmail);
-				ReplaceTags.ReplaceOneTag(template,"[ApptTimeAskedArrive]","",isHtmlEmail);
+				ReplaceTags.ReplaceOneTag(template,"[ApptDate]","",emailType);
+				ReplaceTags.ReplaceOneTag(template,"[date]","",emailType);
+				ReplaceTags.ReplaceOneTag(template,"[ApptTime]","",emailType);
+				ReplaceTags.ReplaceOneTag(template,"[time]","",emailType);
+				ReplaceTags.ReplaceOneTag(template,"[ApptDayOfWeek]","",emailType);
+				ReplaceTags.ReplaceOneTag(template,"[ApptProcsList]","",emailType);
+				ReplaceTags.ReplaceOneTag(template,"[ProvName]","",emailType);
+				ReplaceTags.ReplaceOneTag(template,"[ProvAbbr]","",emailType);
+				ReplaceTags.ReplaceOneTag(template,"[ApptTimeAskedArrive]","",emailType);
 				return template.ToString();
 			}
-			ReplaceTags.ReplaceOneTag(template,"[ApptDate]",appointment.AptDateTime.ToString(PrefC.PatientCommunicationDateFormat),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[date]",appointment.AptDateTime.ToString(PrefC.PatientCommunicationDateFormat),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[ApptTime]",appointment.AptDateTime.ToShortTimeString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[time]",appointment.AptDateTime.ToShortTimeString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[ApptDayOfWeek]",appointment.AptDateTime.DayOfWeek.ToString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[ProvName]",Providers.GetFormalName(appointment.ProvNum),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[ProvAbbr]",Providers.GetAbbr(appointment.ProvNum),isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(template,"[ApptDate]",appointment.AptDateTime.ToString(PrefC.PatientCommunicationDateFormat),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[date]",appointment.AptDateTime.ToString(PrefC.PatientCommunicationDateFormat),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[ApptTime]",appointment.AptDateTime.ToShortTimeString(),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[time]",appointment.AptDateTime.ToShortTimeString(),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[ApptDayOfWeek]",appointment.AptDateTime.DayOfWeek.ToString(),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[ProvName]",Providers.GetFormalName(appointment.ProvNum),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[ProvAbbr]",Providers.GetAbbr(appointment.ProvNum),emailType);
 			ReplaceTags.ReplaceOneTag(template,"[ApptTimeAskedArrive]",
 				appointment.DateTimeAskedToArrive.Year>1880?appointment.DateTimeAskedToArrive.ToShortTimeString():appointment.AptDateTime.ToShortTimeString(),
-				isHtmlEmail);
+				emailType);
 			if(message.Contains("[ApptProcsList]")) {
 				bool isPlanned=false;
 				if(appointment.AptStatus==ApptStatus.Planned) {
@@ -5393,7 +5393,7 @@ namespace OpenPmsDentalBusiness{
 					}
 					strProcs.Append(listProcedures[i].ProcDate.ToShortDateString()+" "+procedureCode.ProcCode+" "+procDescript);
 				}
-				ReplaceTags.ReplaceOneTag(template,"[ApptProcsList]",strProcs.ToString(),isHtmlEmail);
+				ReplaceTags.ReplaceOneTag(template,"[ApptProcsList]",strProcs.ToString(),emailType);
 			}
 			return template.ToString();
 		}

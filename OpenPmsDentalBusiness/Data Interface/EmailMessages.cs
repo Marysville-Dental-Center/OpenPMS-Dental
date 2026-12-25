@@ -1996,7 +1996,7 @@ namespace OpenPmsDentalBusiness {
 							username="Failed to match email address";
 						}
 						else {
-							username=emailAddressInbox.EmailUsername;
+							username=emailAddressInbox.EmailUsername.Replace("$","$$");//as it is, in the replacement of Regex.Replace
 						}
 						strRawEmailIn=Regex.Replace(strRawEmailIn,@"Subject: ",
 							"Bcc: "+username+"\r\nSubject: ",RegexOptions.IgnoreCase);
@@ -2691,8 +2691,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			StringBuilder StringBuilder=new StringBuilder(disclaimer);
-			//RegReplace is case insensitive by default.
-			StringTools.RegReplace(StringBuilder,"\\[PostalAddress]",postalAddress);
+			ReplaceTags.ReplaceOneTag(StringBuilder,"[PostalAddress]",postalAddress,EmailType.Regular);
 			return StringBuilder.ToString();
 		}
 
@@ -3473,13 +3472,6 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Without most of its tags.</summary>
 		private static string HtmlPartToText(EmailMimePart emailMimePartHtml) {
 			return HttpUtility.HtmlDecode(Regex.Replace(EmailMessages.ProcessMimeTextPart(emailMimePartHtml),@"<(.|\n)*?>",""));
-		}
-
-		///<summary>True for a reply or a forward whose body is still plain text: it quotes the received message, so nothing in it is a mark. It becomes markup through
-		///MarkupEdit.ToPlainMarkup.</summary>
-		public static bool IsPlainQuote(EmailMessage emailMessage) {
-			Meth.NoCheckMiddleTierRole();
-			return emailMessage.HtmlType==EmailType.Regular && emailMessage.MsgType.In(EmailMessageSource.Reply,EmailMessageSource.Forward);
 		}
 
 		///<summary>This method sets message.HtmlText by putting the BodyText into an HTML body.  Will only set HtmlText,AreImagesDownloaded,HtmlType if

@@ -87,7 +87,7 @@ namespace OpenPmsDental {
 			string stmtOld = querySetStmtObject.Stmt;
 			//Regular expression for the expression @Variable = Value.
 			Regex regex=new Regex(Regex.Escape(querySetStmtObject.Variable)+@"\s*=\S*?[;|,]*"+Regex.Escape(querySetStmtObject.Value));
-			string stmtNew=regex.Replace(stmtOld,querySetStmtObject.Variable+"="+inputBox.StringResult,1);
+			string stmtNew=regex.Replace(stmtOld,x => querySetStmtObject.Variable+"="+inputBox.StringResult,1);
 			_userQuery.QueryText=_userQuery.QueryText.Replace(stmtOld,stmtNew);
 			if(stmtOld == stmtNew) {
 				return; //don't bother refilling the grid if the value didn't change.
@@ -162,8 +162,8 @@ namespace OpenPmsDental {
 			}
 			//Regular expression for the expression @Variable = Value.
 			Regex regex=new Regex(Regex.Escape(varOld)+@"\s*=\S*?[;|,]*"+Regex.Escape(valOld));
-			string stmtNew=regex.Replace(stmtOld,varOld+"="+valNew);
-			_userQuery.QueryText=regex.Replace(_userQuery.QueryText,varOld+"="+valNew,1);
+			string stmtNew=regex.Replace(stmtOld,x => varOld+"="+valNew);
+			_userQuery.QueryText=regex.Replace(_userQuery.QueryText,x => varOld+"="+valNew,1);
 			textQuery.Text=_userQuery.QueryText;
 			querySetStmtObject.Stmt=stmtNew;
 			querySetStmtObject.Value=valNew;

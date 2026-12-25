@@ -659,7 +659,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				Regex regex=new Regex(Regex.Escape(matchCollection[i].Value));
 				//Replace the first instance of the match with the wiki page name (or unknown if not found).
-				pageContent=regex.Replace(pageContent,replace,1);
+				pageContent=regex.Replace(pageContent,x => replace,1);//a title as it is, also with a "$"
 			}
 			return pageContent;
 		}

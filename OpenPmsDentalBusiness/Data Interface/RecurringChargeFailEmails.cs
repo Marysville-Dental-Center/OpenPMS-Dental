@@ -93,15 +93,13 @@ namespace OpenPmsDentalBusiness {
 				clinic=Clinics.GetPracticeAsClinicZero();
 			}
 			string text=template;
-			//Replaced literally: ReplaceTags.ReplaceOneTag passes the value to Regex.Replace as a pattern, where an amount like $0.50 would turn "$0"
-			//into the tag itself.
 			text=ReplaceTagLiteral(text,TAG_NAME_PREF,patientRecipient.GetNameFirstOrPreferred());
 			text=ReplaceTagLiteral(text,TAG_AMOUNT,amount.ToStringNetFx("c"));
 			text=ReplaceTagLiteral(text,TAG_CARD_LAST4,cardLast4);
 			text=ReplaceTagLiteral(text,TAG_DATE_CHARGE,dateCharge.ToShortDateString());
 			//[NameF], [OfficeName], [OfficePhone], [ClinicName] and the other common tags.
 			return MessageTagReplacer.ReplaceCommonTags(text,patientRecipient.FName,patientRecipient.GetNameFirstOrPreferred(),
-				patientRecipient.PriProv,clinic,isEmailBody:false);
+				patientRecipient.PriProv,clinic,EmailType.Regular);
 		}
 
 		///<summary>Replaces every occurrence of the tag, ignoring case, with the value as plain text.</summary>

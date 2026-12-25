@@ -21,63 +21,62 @@ namespace OpenPmsDentalBusiness {
 		private static readonly string[] _arrayRemovedUrlTags=new string[] { "[StatementURL]","[StatementShortURL]","[MsgToPayURL]" };
 
 		///<summary>Replaces the patient, provider, office and practice tags. A null clinic uses the practice name and phone.</summary>
-		public static string ReplaceCommonTags(string template,string nameF,string namePreferredOrFirst,long provNum,Clinic clinic,bool isEmailBody) {
+		public static string ReplaceCommonTags(string template,string nameF,string namePreferredOrFirst,long provNum,Clinic clinic,EmailType emailType) {
 			if(string.IsNullOrEmpty(template)) {
 				return template;
 			}
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.Append(template);
-			ReplaceCommonTags(stringBuilder,nameF,namePreferredOrFirst,provNum,clinic,isEmailBody);
+			ReplaceCommonTags(stringBuilder,nameF,namePreferredOrFirst,provNum,clinic,emailType);
 			return stringBuilder.ToString();
 		}
 
-		///<summary>Replaces the tags of a statement email or text with the information from the patient and statement passed in.</summary>
-		public static string ReplaceTagsForStatement(string template,Patient patient,Statement statement,bool isEmail=false) {
+		///<summary>Replaces the tags of a statement email's subject or body with the information from the patient and statement passed in. emailType is the kind of that
+		///text; a subject is plain.</summary>
+		public static string ReplaceTagsForStatement(string template,Patient patient,Statement statement,EmailType emailType) {
 			if(string.IsNullOrEmpty(template)) {
 				return template;
 			}
 			Clinic clinic=Clinics.GetClinic(patient.ClinicNum)??Clinics.GetPracticeAsClinicZero();
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.Append(template);
-			ReplaceCommonTags(stringBuilder,patient.FName,patient.GetNameFirstOrPreferred(),patient.PriProv,clinic,isEmail);
+			ReplaceCommonTags(stringBuilder,patient.FName,patient.GetNameFirstOrPreferred(),patient.PriProv,clinic,emailType);
 			if(stringBuilder.ToString().Contains(MONTHLY_CARD_TAG)) {
-				ReplaceTags.ReplaceOneTag(stringBuilder,MONTHLY_CARD_TAG,CreditCards.GetMonthlyCardsOnFile(patient.PatNum),isEmail);
+				ReplaceTags.ReplaceOneTag(stringBuilder,MONTHLY_CARD_TAG,CreditCards.GetMonthlyCardsOnFile(patient.PatNum),emailType);
 			}
-			ReplaceTags.ReplaceOneTag(stringBuilder,NAME_PREF_TAG,patient.Preferred,isEmail);
-			ReplaceTags.ReplaceOneTag(stringBuilder,PATNUM_TAG,patient.PatNum.ToString(),isEmail);
-			ReplaceTags.ReplaceOneTag(stringBuilder,CURMONTH_TAG,DateTime_.Now.ToString("MMMM"),isEmail);
+			ReplaceTags.ReplaceOneTag(stringBuilder,NAME_PREF_TAG,patient.Preferred,emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,PATNUM_TAG,patient.PatNum.ToString(),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,CURMONTH_TAG,DateTime_.Now.ToString("MMMM"),emailType);
 			Statement statementDb=Statements.GetStatement(statement.StatementNum);//Retrieve the statement from the db to replace balance totals.
 			if(statementDb!=null) {
-				ReplaceTags.ReplaceOneTag(stringBuilder,STATEMENT_BALANCE_TAG,statementDb.BalTotal.ToStringNetFx("0.00"),isEmail);
-				ReplaceTags.ReplaceOneTag(stringBuilder,STATEMENT_INS_EST_TAG,statementDb.InsEst.ToStringNetFx("0.00"),isEmail);
+				ReplaceTags.ReplaceOneTag(stringBuilder,STATEMENT_BALANCE_TAG,statementDb.BalTotal.ToStringNetFx("0.00"),emailType);
+				ReplaceTags.ReplaceOneTag(stringBuilder,STATEMENT_INS_EST_TAG,statementDb.InsEst.ToStringNetFx("0.00"),emailType);
 			}
 			for(int i=0;i<_arrayRemovedUrlTags.Length;i++) {
-				ReplaceTags.ReplaceOneTag(stringBuilder,_arrayRemovedUrlTags[i],"",isEmail);
+				ReplaceTags.ReplaceOneTag(stringBuilder,_arrayRemovedUrlTags[i],"",emailType);
 			}
-			if(isEmail) {
-				ReplaceTags.ReplaceOneTag(stringBuilder,NAMEFL_NOPREF_TAG,patient.GetNameFLnoPref(),isEmail);
-				ReplaceTags.ReplaceOneTag(stringBuilder,NAMEF_NOPREF_TAG,patient.FName,isEmail);
-			}
+			ReplaceTags.ReplaceOneTag(stringBuilder,NAMEFL_NOPREF_TAG,patient.GetNameFLnoPref(),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,NAMEF_NOPREF_TAG,patient.FName,emailType);
 			return stringBuilder.ToString();
 		}
 
-		private static void ReplaceCommonTags(StringBuilder stringBuilder,string nameF,string namePreferredOrFirst,long provNum,Clinic clinic,bool isEmailBody) {
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[NameF]",nameF,isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[NameFL]",nameF,isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[NamePreferredOrFirst]",namePreferredOrFirst,isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[ClinicName]",Clinics.GetOfficeName(clinic),isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[ClinicPhone]",Clinics.GetOfficePhone(clinic),isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficePhone]",Clinics.GetOfficePhone(clinic),isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeName]",Clinics.GetOfficeName(clinic),isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[PracticeName]",PrefC.GetString(PrefName.PracticeTitle),isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[PracticePhone]",Clinics.GetOfficePhone(null),isEmailBody);//passing in null will grab us the practice phone and format the phone number
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[ProvName]",Providers.GetFormalName(provNum),isEmailBody);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[ProvAbbr]",Providers.GetAbbr(provNum),isEmailBody);
+		private static void ReplaceCommonTags(StringBuilder stringBuilder,string nameF,string namePreferredOrFirst,long provNum,Clinic clinic,EmailType emailType) {
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[NameF]",nameF,emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[NameFL]",nameF,emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[NamePreferredOrFirst]",namePreferredOrFirst,emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[ClinicName]",Clinics.GetOfficeName(clinic),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[ClinicPhone]",Clinics.GetOfficePhone(clinic),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficePhone]",Clinics.GetOfficePhone(clinic),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeName]",Clinics.GetOfficeName(clinic),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[PracticeName]",PrefC.GetString(PrefName.PracticeTitle),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[PracticePhone]",Clinics.GetOfficePhone(null),emailType);//passing in null will grab us the practice phone and format the phone number
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[ProvName]",Providers.GetFormalName(provNum),emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[ProvAbbr]",Providers.GetAbbr(provNum),emailType);
 			long clinicNum=0;
 			if(clinic!=null) {
 				clinicNum=clinic.ClinicNum;
 			}
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[EmailDisclaimer]",EmailMessages.GetEmailDisclaimer(clinicNum),isEmailBody);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[EmailDisclaimer]",EmailMessages.GetEmailDisclaimer(clinicNum),emailType);
 		}
 	}
 }

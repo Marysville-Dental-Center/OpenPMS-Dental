@@ -124,10 +124,7 @@ namespace OpenPmsDentalBusiness {
 					if(CloudStorage.IsCloudStorage && fullPath!="") {				
 						//Sending the email attaches its images from local files (this html, EmailPictures.ReplaceSources), so we download the images
 						//to temp files; the preview loads them from there too (GetImageFolders).
-						byte[] byteArray=CloudStorage.Download(Path.GetDirectoryName(fullPath),Path.GetFileName(fullPath));
-						string tempFile=PrefC.GetRandomTempFile(Path.GetExtension(fullPath));
-						File.WriteAllBytes(tempFile,byteArray);
-						fullPath=tempFile;
+						fullPath=EmailPictures.MakeTempCopy(fullPath,CloudStorage.Download(Path.GetDirectoryName(fullPath),Path.GetFileName(fullPath)));
 					}
 				}
 				s=s.Replace($"[[img:{imgName}]]","<img src=\""+fullPath+"\"></img>");//"\" />");
@@ -225,6 +222,20 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			return stringBuilder.ToString();
+		}
+
+		///<summary>ToPlainMarkup for a value that is filled into markup, such as a patient's name into a template, after textBefore. The value stands between marks of
+		///the template, so each of its own [ ] { | } gets a zero-width space on both sides, also a '!' before another one and a '!' or '&' at its end; a '*' or '#' at its start gets a {{nbsp}}
+		///only where a line or a table cell starts. Within a tag, such as the address of a link, quotation marks are written as %22 and %27, for they would end it.</summary>
+		public static string ToPlainMarkupValue(string value,string textBefore) {
+			Meth.NoCheckMiddleTierRole();
+			string text=Regex.Replace(value,@"[\[\]{|}]|!(?=!|\z)|&\z",ZERO_WIDTH_SPACE+"$0"+ZERO_WIDTH_SPACE);
+			text=Regex.Replace(text,ZERO_WIDTH_SPACE+"+",ZERO_WIDTH_SPACE.ToString());
+			//Tags beside this one may be filled in later, with nothing.
+			bool isLineStart=Regex.IsMatch(textBefore,@"(\A|[\r\n|])(\[\w+\])*\z",RegexOptions.RightToLeft);
+			text=isLineStart ? ToPlainMarkup(text) : ToPlainMarkup(" "+text).Substring(1);
+			bool isInTag=Regex.IsMatch(textBefore,@"(?<!&)<[^<>]*\z",RegexOptions.RightToLeft);
+			return isInTag ? text.Replace("\"","%22").Replace("'","%27") : text;
 		}
 
 		///<summary>The text of which markup is the ToPlainMarkup, or null when the markup has a mark of its own.</summary>
@@ -497,7 +508,7 @@ namespace OpenPmsDentalBusiness {
 						string replace="<a "+styleNotExists+"href=\""+"wiki:"+pageName/*.Replace(" ","_")*/+"\">"+pageName+"</a>";
 						Regex regex=new Regex(Regex.Escape(match.Value));
 						//Replace the first instance of the match with the wiki page name (or unknown if not found).
-						s=regex.Replace(s, replace, 1);
+						s=regex.Replace(s,x => replace,1);//a title as it is, also with a "$"
 					}
 				}
 			}

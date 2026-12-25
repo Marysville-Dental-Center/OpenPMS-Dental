@@ -820,28 +820,28 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Replaces all clinic fields in the given message with the supplied clinic's information.  Returns the resulting string.
 		///Will use clinic information when available, otherwise defaults to practice info.
 		///Replaces: [OfficePhone], [OfficeFax], [OfficeName], [OfficeAddress], and possibly [EmailDisclaimer]. </summary>
-		public static string ReplaceOffice(string message,Clinic clinic,bool isHtmlEmail=false,bool doReplaceDisclaimer=false) {
+		public static string ReplaceOffice(string message,Clinic clinic,EmailType emailType=EmailType.Regular,bool doReplaceDisclaimer=false) {
 			Meth.NoCheckMiddleTierRole();
 			StringBuilder stringBuilder=new StringBuilder(message);
-			ReplaceOffice(stringBuilder,clinic,isHtmlEmail,doReplaceDisclaimer);
+			ReplaceOffice(stringBuilder,clinic,emailType,doReplaceDisclaimer);
 			return stringBuilder.ToString();
 		}
 
 		///<summary>Replaces all clinic fields in the given message with the supplied clinic's information.  Returns the resulting string.
 		///Will use clinic information when available, otherwise defaults to practice info.
 		///Replaces: [OfficePhone], [OfficeFax], [OfficeName], [OfficeAddress], and possibly [EmailDisclaimer]. </summary>
-		public static void ReplaceOffice(StringBuilder stringBuilder,Clinic clinic,bool isHtmlEmail=false,bool replaceDisclaimer=false) {
+		public static void ReplaceOffice(StringBuilder stringBuilder,Clinic clinic,EmailType emailType=EmailType.Regular,bool replaceDisclaimer=false) {
 			Meth.NoCheckMiddleTierRole();
 			string officePhone=GetOfficePhone(clinic);
 			string officeName=GetOfficeName(clinic);
 			string officeAddr=GetOfficeAddress(clinic);
 			string officeFax=GetOfficeFax(clinic);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficePhone]",officePhone,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeFax]",officeFax,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeName]",officeName,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeAddress]",officeAddr,isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficePhone]",officePhone,emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeFax]",officeFax,emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeName]",officeName,emailType);
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeAddress]",officeAddr,emailType);
 			if(replaceDisclaimer) {
-				ReplaceTags.ReplaceOneTag(stringBuilder,"[EmailDisclaimer]",OpenPmsDentalBusiness.EmailMessages.GetEmailDisclaimer(clinic?.ClinicNum??0),isHtmlEmail);
+				ReplaceTags.ReplaceOneTag(stringBuilder,"[EmailDisclaimer]",OpenPmsDentalBusiness.EmailMessages.GetEmailDisclaimer(clinic?.ClinicNum??0),emailType);
 			}
 		}
 

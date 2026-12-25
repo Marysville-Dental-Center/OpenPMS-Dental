@@ -124,23 +124,16 @@ namespace M2DUNTests {
 			Assert.AreEqual("",emailMessage.HtmlText);
 		}
 
-		///<summary>Raw HTML is sent as written; the escapes that tag replacement puts around "&lt;" and "&gt;" in a value become entities.</summary>
+		///<summary>Raw HTML is sent as written, also an '&' before a tag.</summary>
 		[TestMethod]
 		public void ApplyEmailType_RawHtmlIsSentAsWritten() {
-			EmailMessage emailMessage=NewMessage("<html><body><p>Hello Ann&<x&></p></body></html>",EmailType.Regular);
+			EmailMessage emailMessage=NewMessage("<html><body><p>Hello Ann &<br>Bob</p></body></html>",EmailType.Regular);
 			BillingEmailHtml.ApplyEmailType(emailMessage,EmailType.RawHtml);
 			Assert.AreEqual(EmailType.RawHtml,emailMessage.HtmlType);
-			Assert.AreEqual("<html><body><p>Hello Ann&lt;x&gt;</p></body></html>",emailMessage.HtmlText);
+			Assert.AreEqual("<html><body><p>Hello Ann &<br>Bob</p></body></html>",emailMessage.HtmlText);
 			Assert.AreEqual(emailMessage.HtmlText,emailMessage.BodyText);
 			Assert.IsTrue(emailMessage.AreImagesDownloaded);
 			Assert.IsTrue(EmailMessages.IsHtmlEmail(emailMessage.HtmlType));
-		}
-
-		[TestMethod]
-		public void ConvertMarkupEscapesToHtml() {
-			Assert.AreEqual("a &lt;b&gt; c &amp; d",BillingEmailHtml.ConvertMarkupEscapesToHtml("a &<b&> c &amp; d"));
-			Assert.AreEqual("",BillingEmailHtml.ConvertMarkupEscapesToHtml(""));
-			Assert.IsNull(BillingEmailHtml.ConvertMarkupEscapesToHtml(null));
 		}
 		#endregion ApplyEmailType
 
@@ -183,6 +176,18 @@ namespace M2DUNTests {
 		public void GetAutographHtml_PlainTextIsEncodedWithLineBreaks() {
 			Assert.AreEqual("A &lt;b&gt;<br>\r\nC",BillingEmailHtml.GetAutographHtml("A <b>\nC",isAutographHtml:false));
 			Assert.AreEqual("",BillingEmailHtml.GetAutographHtml("",isAutographHtml:false));
+		}
+
+		///<summary>What is inserted into a body of each type: an HTML autograph as it is, a plain-text one so that it shows as it is written.</summary>
+		[TestMethod]
+		public void GetAutographFor_EachType() {
+			EmailAutograph emailAutograph=NewAutograph("Office <office@example.com>\n* [[Desk]]");
+			Assert.AreEqual(emailAutograph.AutographText,BillingEmailHtml.GetAutographFor(emailAutograph,EmailType.Regular));
+			Assert.AreEqual("Office &<office@example.com&>\n{{nbsp}}* [\u200B[Desk]\u200B]",BillingEmailHtml.GetAutographFor(emailAutograph,EmailType.Html));
+			Assert.AreEqual("Office &lt;office@example.com&gt;<br>\r\n* [[Desk]]",BillingEmailHtml.GetAutographFor(emailAutograph,EmailType.RawHtml));
+			foreach(EmailType emailType in new[] { EmailType.Regular,EmailType.Html,EmailType.RawHtml }) {
+				Assert.AreEqual("<i>Desk</i>",BillingEmailHtml.GetAutographFor(NewAutograph("<i>Desk</i>"),emailType));
+			}
 		}
 
 		[TestMethod]

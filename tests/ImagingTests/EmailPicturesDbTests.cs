@@ -164,6 +164,30 @@ namespace ImagingTests {
 			Assert.AreEqual("<img src=\"sub/logo.png\"><img src=\""+NAME.Replace("&","&amp;")+"\" width=\"5\"><img src=\"https://www.example.com/a.png\"><img src=\"old.png\">",html);
 		}
 
+		///<summary>With cloud storage the preview and a send of the program itself use a copy in the temp folder. The OpenPMS API gets the name of the picture.</summary>
+		[TestMethod]
+		public void TempCopyOfCloudStorage_IsSent_AndHasItsNameForTheApi() {
+			List<string> listFolders=new List<string>();
+			try {
+				foreach(string name in new[] { "logo.png","sub/b c/logo.png",NAME }) {
+					string path=EmailPictures.MakeTempCopy(_folder.Replace('\\','/')+"/"+name,Encoding.ASCII.GetBytes(name));
+					listFolders.Add(path.Substring(0,path.Length-name.Length));
+					string html="<p><img src=\""+path+"\"></img></p>";
+					Assert.AreEqual("<p><img src=\""+name.Replace("&","&amp;")+"\"></img></p>",EmailPictures.ToNames(html));
+					BasicEmailMessage basicEmailMessage=EmailMessages.ODEmailMessageToBasic(RawHtml(html));
+					CollectionAssert.AreEqual(new[] { path },basicEmailMessage.ListHtmlImages);
+					Assert.AreEqual(name,File.ReadAllText(path));
+				}
+				//Nothing else in the temp folder's folders is one.
+				string pathOther=Path.Combine(PrefC.GetTempFolderPath(),"Other","logo.png");
+				Assert.Throws<ODException>(() => EmailPictures.Check(RawHtml("<img src=\""+pathOther+"\">")));
+				Assert.Throws<ODException>(() => EmailPictures.Check(RawHtml("<img src=\""+listFolders[0]+"..\\Other\\logo.png\">")));
+			}
+			finally {
+				listFolders.ForEach(x => Directory.Delete(x,true));
+			}
+		}
+
 		///<summary>A plain name, or one with folders, that is not in the folder: the sender is told, and it goes as it is written.</summary>
 		[TestMethod]
 		public void GetNotFound_NamesThePicturesThatAreNotThere() {

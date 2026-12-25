@@ -172,7 +172,7 @@ namespace OpenPmsDentalBusiness
 
 		///<summary>Replaces all patient family fields in the given message with the given patient's family information.  Returns the resulting string.
 		///Replaces: [FamilyList]</summary>
-		public static string ReplaceFamily(string message,Patient pat) {
+		public static string ReplaceFamily(string message,Patient pat,EmailType emailType=EmailType.Regular) {
 			if(pat==null) {
 				return message;
 			}
@@ -181,8 +181,8 @@ namespace OpenPmsDentalBusiness
 				return message;
 			}
 			string retVal=message;
-			retVal=retVal.Replace("[FamilyList]",string.Join(",",fam.ListPats
-				.Select(x => Patients.GetNameFirstOrPrefML(x.LName,x.FName,x.Preferred,x.MiddleI))));
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[FamilyList]",string.Join(",",fam.ListPats
+				.Select(x => Patients.GetNameFirstOrPrefML(x.LName,x.FName,x.Preferred,x.MiddleI))),emailType);
 			return retVal;
 		}
 

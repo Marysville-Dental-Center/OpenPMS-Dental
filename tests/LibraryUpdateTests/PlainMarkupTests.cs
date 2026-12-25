@@ -119,6 +119,79 @@ namespace LibraryUpdateTests {
 			}
 		}
 
+		///<summary>The value, the template before it, and what is filled in. _ is the zero-width space.</summary>
+		private static readonly (string value,string before,string filled)[] _arrayValues=new[] {
+			("Ann","Dear ","Ann"),
+			("Ann & Bob","Dear ","Ann & Bob"),
+			("<b>x</b>","Dear ","&<b&>x&</b&>"),
+			("[[img:logo.png]]","Dear ","_[_[_img:logo.png_]_]_"),
+			("[SSN]","Dear ","_[_SSN_]_"),
+			("a||b!!c","|","a_|_|_b_!_!c"),
+			("{|x|}","","_{_|_x_|_}_"),
+			("Tom &","Dear ","Tom _&_"),
+			("#5","Suite ","#5"),
+			("#5","","{{nbsp}}#5"),
+			("#5","Line\r\n","{{nbsp}}#5"),
+			("#5","|","{{nbsp}}#5"),
+			("#5","Line\n[Title][NameF]","{{nbsp}}#5"),
+			("one\n*two","List: ","one\n{{nbsp}}*two"),
+			("a\"b'c","<a href=\"","a%22b%27c"),
+			("a\"b'c","<a href=\"x\">","a\"b'c"),
+			("a\"b'c","5 &< ","a\"b'c"),
+		};
+
+		[TestMethod]
+		public void ToPlainMarkupValue_IsTheTable() {
+			foreach((string value,string before,string filled) in _arrayValues) {
+				Assert.AreEqual(filled.Replace('_','\u200B'),MarkupEdit.ToPlainMarkupValue(value,before),before+value);
+			}
+		}
+
+		///<summary>Whatever stands around the tag, the template keeps its own marks and the value adds none.</summary>
+		[TestMethod]
+		public void Values_InAMarkupTemplate_AddNoMark() {
+			string[] arrayTemplates=new[] { "[X]","Dear [X],\nbye","<b>[X]</b> and [X]","[[color:red|[X]]]","*[X]\n*two","{|\n!Width=\"100\"|[X]!!Width=\"100\"|B\n|-\n|[X]||[X]\n|}",
+				"<a href=\"mailto:[X]\">[X]</a>","[Y][X] <i>z</i>","&[X]<i>z</i>","[[X]]" };
+			string[] arrayParts=new[] { "&","<",">","[","]","{","|","}","*","#","!","\"","'"," ","a","[[img:a.png]]","<b>","</b>","[[color:red|","]]","{{nbsp}}","[Y]","$0","$1","\u00FC" };
+			Random random=new Random(20261225);
+			foreach(string template in arrayTemplates) {
+				string Fill(string value) {
+					StringBuilder stringBuilder=new StringBuilder(template);
+					ReplaceTags.ReplaceOneTag(stringBuilder,"[X]",value,EmailType.Html);
+					ReplaceTags.ReplaceOneTag(stringBuilder,"[Y]","",EmailType.Html);
+					return MarkupEdit.TranslateToXhtml(stringBuilder.ToString(),isPreviewOnly:false,isEmail:true,canAggregate:false);
+				}
+				string GetTags(string xhtml) {
+					return string.Join("",Regex.Matches(xhtml,"<[^>]*>").Select(x => Regex.Replace(x.Value,"\"mailto:[^\"]*\"","")));
+				}
+				string tags=GetTags(Fill("v"));
+				for(int i=0;i<400;i++) {
+					string value=string.Concat(Enumerable.Range(0,random.Next(1,7)).Select(x => arrayParts[random.Next(arrayParts.Length)]));
+					string xhtml=Fill(value);
+					Assert.AreEqual(tags,GetTags(xhtml),template+": "+value+"\r\n"+xhtml);
+					if(!template.Contains("mailto") && value.Trim()==value) {
+						StringAssert.Contains(WebUtility.HtmlDecode(xhtml).Replace("\u200B","").Replace('\u00A0',' '),value,template+"\r\n"+xhtml);
+					}
+				}
+			}
+		}
+
+		///<summary>Finished HTML gets the value encoded, plain text the value itself.</summary>
+		[TestMethod]
+		public void Values_InFinishedHtmlAndInPlainText() {
+			foreach(string value in new[] { "<b>x</b> & \"y\" 'z'","[[img:logo.png]]","$0 $& $1","[Y]","&amp;" }) {
+				string html="<p title=\"[x]\">[X]</p>";
+				StringBuilder stringBuilder=new StringBuilder(html);
+				ReplaceTags.ReplaceOneTag(stringBuilder,"[X]",value,EmailType.RawHtml);
+				Match match=Regex.Match(stringBuilder.ToString(),"^<p title=\"([^\"<>\\[]*)\">([^\"<>\\[]*)</p>$");
+				Assert.IsTrue(match.Success,stringBuilder.ToString());
+				Assert.AreEqual(value,WebUtility.HtmlDecode(match.Groups[1].Value));
+				Assert.AreEqual(value,WebUtility.HtmlDecode(match.Groups[2].Value));
+				Assert.AreEqual("a "+value+" [x]",ReplaceTags.ReplaceExactTag("a [X] [x]","[X]",value,EmailType.Regular));
+			}
+			Assert.AreEqual("a ",ReplaceTags.ReplaceExactTag("a [X]","[X]",null,EmailType.Html));
+		}
+
 		[TestMethod]
 		public void TryGetPlainText_GivesTheTextBack_NullWhenThereIsAMark() {
 			foreach((string text,_) in _arrayExamples.Where(x => !x.text.Contains('\f') && !x.text.Contains("old\r"))) {

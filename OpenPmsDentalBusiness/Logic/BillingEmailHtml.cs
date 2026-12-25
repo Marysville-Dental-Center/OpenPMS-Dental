@@ -96,8 +96,8 @@ namespace OpenPmsDentalBusiness {
 			return ToEmailType((int)dunningBest.EmailType);
 		}
 
-		///<summary>Makes the e-mail an HTML e-mail of the given type. BodyText must already hold the body with its tags replaced for an e-mail (the
-		///replacement values escaped with the markup escapes "&amp;&lt;" and "&amp;&gt;"). Regular leaves the e-mail as it is. Html translates the
+		///<summary>Makes the e-mail an HTML e-mail of the given type. BodyText must already hold the body with its tags replaced for that type
+		///(ReplaceTags). Regular leaves the e-mail as it is. Html translates the
 		///markup and places it in the e-mail master template. RawHtml uses the body as written. A markup body that cannot be translated (it is
 		///checked when it is saved, so this should not happen) is sent as plain text, as before 26.1, rather than not at all.</summary>
 		public static void ApplyEmailType(EmailMessage emailMessage,EmailType emailType) {
@@ -121,41 +121,47 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			if(emailType==EmailType.RawHtml) {
-				emailMessage.BodyText=ConvertMarkupEscapesToHtml(bodyText);
-				emailMessage.HtmlText=emailMessage.BodyText;
+				emailMessage.HtmlText=bodyText;
 				emailMessage.HtmlType=EmailType.RawHtml;
 				emailMessage.AreImagesDownloaded=true;
 			}
 		}
 
-		///<summary>Tag replacement for e-mails escapes "&lt;" and "&gt;" in the replacement values as "&amp;&lt;" and "&amp;&gt;", which the markup
-		///translation turns into HTML entities. A raw HTML body is not translated, so the escapes are turned into the entities here.</summary>
-		public static string ConvertMarkupEscapesToHtml(string text) {
-			Meth.NoCheckMiddleTierRole();
-			if(string.IsNullOrEmpty(text)) {
-				return text;
-			}
-			return text.Replace("&<","&lt;").Replace("&>","&gt;");
-		}
-
-		///<summary>Adds the sender's autograph to an HTML statement e-mail. Returns false, changing nothing, for a plain-text e-mail, which billing
-		///handles as before. Html: the autograph is added to the markup (a plain-text autograph with its "&lt;" and "&gt;" escaped) and the e-mail is
+		///<summary>Adds the sender's autograph to a statement e-mail that is or becomes HTML. Returns false, changing nothing, for a plain-text e-mail with a plain-text
+		///autograph, which billing adds itself. A plain-text e-mail with an HTML autograph becomes Html: its text stays text (MarkupEdit.ToPlainMarkup), only the
+		///autograph is HTML; false when that autograph cannot be translated. Html: the autograph is added to the markup (a plain-text autograph as the text it is) and the e-mail is
 		///translated again; if the result cannot be translated, the e-mail goes without the autograph. RawHtml: the autograph is added as HTML before
 		///the closing body tag, or at the end when there is none.</summary>
 		public static bool TryInsertAutograph(EmailMessage emailMessage,EmailAutograph emailAutograph) {
 			Meth.NoCheckMiddleTierRole();
-			if(emailMessage==null || !EmailMessages.IsHtmlEmail(emailMessage.HtmlType)) {
+			if(emailMessage==null) {
 				return false;
 			}
+			bool isHtmlEmail=EmailMessages.IsHtmlEmail(emailMessage.HtmlType);
 			if(emailAutograph==null || string.IsNullOrWhiteSpace(emailAutograph.AutographText)) {
-				return true;
+				return isHtmlEmail;
 			}
 			bool isAutographHtml=EmailAutographs.IsAutographHTML(emailAutograph.AutographText);
+			if(!isHtmlEmail) {
+				if(!isAutographHtml) {
+					return false;
+				}
+				string markup=EmailMessages.InsertAutograph(MarkupEdit.ToPlainMarkup(emailMessage.BodyText),emailAutograph);
+				try {
+					emailMessage.HtmlText=MarkupEdit.TranslateToXhtml(markup,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true);
+				}
+				catch(Exception ex) {
+					ex.DoNothing();
+					return false;
+				}
+				emailMessage.BodyText=markup;
+				emailMessage.HtmlType=EmailType.Html;
+				emailMessage.AreImagesDownloaded=true;
+				return true;
+			}
 			if(emailMessage.HtmlType==EmailType.Html) {
 				EmailAutograph emailAutographMarkup=emailAutograph.Copy();
-				if(!isAutographHtml) {
-					emailAutographMarkup.AutographText=emailAutograph.AutographText.Replace("<","&<").Replace(">","&>");
-				}
+				emailAutographMarkup.AutographText=GetAutographFor(emailAutograph,EmailType.Html);
 				string bodyText=EmailMessages.InsertAutograph(emailMessage.BodyText??"",emailAutographMarkup);
 				try {
 					emailMessage.HtmlText=MarkupEdit.TranslateToXhtml(bodyText,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true);
@@ -170,6 +176,16 @@ namespace OpenPmsDentalBusiness {
 			emailMessage.BodyText=InsertBeforeClosingBody(emailMessage.BodyText??"","<br>\r\n"+autographHtml);
 			emailMessage.HtmlText=emailMessage.BodyText;
 			return true;
+		}
+
+		///<summary>The autograph's text to insert into a body of the type: an HTML autograph as it is; in HTML a plain-text one shows as it is written.</summary>
+		public static string GetAutographFor(EmailAutograph emailAutograph,EmailType emailType) {
+			Meth.NoCheckMiddleTierRole();
+			string text=emailAutograph.AutographText??"";
+			if(emailType==EmailType.Regular || EmailAutographs.IsAutographHTML(text)) {
+				return text;
+			}
+			return emailType==EmailType.Html ? MarkupEdit.ToPlainMarkup(text) : GetAutographHtml(text,isAutographHtml:false);
 		}
 
 		///<summary>The autograph as an HTML fragment for a raw HTML e-mail. An HTML autograph (HTML tags or image links) is translated like the markup

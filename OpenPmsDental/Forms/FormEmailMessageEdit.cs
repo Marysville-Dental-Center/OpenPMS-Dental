@@ -26,8 +26,12 @@ namespace OpenPmsDental {
 		private List<EmailMessage> _listEmailMessages=null;
 		private List<EmailTemplate> _listEmailTemplates;
 		private bool _isRawHtml;
-		///<summary>The body is the plain text of a reply or forward, which quotes the received message (EmailMessages.IsPlainQuote), not markup.</summary>
-		private bool _isPlainQuote;
+		///<summary>The body is plain text, not markup. When it becomes HTML it shows as it is (MarkupEdit.ToPlainMarkup): what was typed, the values of a template's fields
+		///and the received message that a reply or forward quotes.</summary>
+		private bool _isPlainText;
+		///<summary>A test answers in place of the message box about the pictures, and in place of the Edit HTML window.</summary>
+		public Func<string,MessageBoxButtons,DialogResult> FuncShowMessageOverride;
+		public Func<FormEmailEdit,DialogResult> FuncShowEditHtmlOverride;
 		private long _clinicNum;
 		private Patient _patient;
 		///<summary>List of any "short URLs" that were originally found in the email body. When saving, we will allow these through, but the user will not be able to add other short URLs.</summary>
@@ -179,7 +183,7 @@ namespace OpenPmsDental {
 				butSave.Enabled=false;
 			}
 			_isRawHtml=_emailMessage.HtmlType==EmailType.RawHtml;
-			_isPlainQuote=EmailMessages.IsPlainQuote(_emailMessage);
+			_isPlainText=_emailMessage.HtmlType==EmailType.Regular;
 			Cursor=Cursors.WaitCursor;
 			_listShortURLsAllowed=PrefC.GetListShortURLs(_emailMessage.BodyText);
 			RefreshAll();
@@ -304,17 +308,19 @@ namespace OpenPmsDental {
 					return;
 				}
 				//this is an html template. Translate and then set the view to html.
-				emailPreview.LoadTemplate(listEmailTemplates[listTemplates.SelectedIndex].Subject,emailTemplateSelected.BodyText,listEmailAttaches);
+				emailPreview.LoadTemplate(listEmailTemplates[listTemplates.SelectedIndex].Subject,emailTemplateSelected.BodyText,emailTemplateSelected.TemplateType,listEmailAttaches);
 				emailPreview.HtmlText=emailPreview.BodyText;
 				emailPreview.BodyText=emailPreview.BodyText;
 				_isRawHtml=isRawHtml;
-				_isPlainQuote=false;
+				_isPlainText=false;
 				ChangeViewToHtml(_isRawHtml);
 			}
 			else {
 				//regular template. 
-				emailPreview.LoadTemplate(emailTemplateSelected.Subject,emailTemplateSelected.BodyText,listEmailAttaches);
-				_isPlainQuote=EmailMessages.IsPlainQuote(_emailMessage);
+				emailPreview.LoadTemplate(emailTemplateSelected.Subject,emailTemplateSelected.BodyText,EmailType.Regular,listEmailAttaches);
+				_emailMessage.HtmlType=EmailType.Regular;//also when an HTML message was replaced
+				_isRawHtml=false;
+				_isPlainText=true;
 			}
 		}
 
@@ -377,9 +383,20 @@ namespace OpenPmsDental {
 			if(emailAutograph==null) {
 				return;
 			}
-			if(!EmailAutographs.IsAutographHTML(emailAutograph.AutographText)) {//HTML autographs will be appended automatically on send.
-				InsertAutograph(emailAutograph);
+			if(EmailAutographs.IsAutographHTML(emailAutograph.AutographText)) {//HTML autographs will be appended automatically on send.
+				return;
 			}
+			if(!emailPreview.IsHtml) {
+				InsertAutograph(emailAutograph);
+				return;
+			}
+			EmailMessage emailMessage=new EmailMessage();
+			emailMessage.HtmlType=_emailMessage.HtmlType;
+			emailMessage.BodyText=emailPreview.BodyText;
+			emailMessage.HtmlText=emailPreview.HtmlText;
+			BillingEmailHtml.TryInsertAutograph(emailMessage,emailAutograph);
+			emailPreview.BodyText=emailMessage.BodyText;
+			ChangeViewToHtml(_isRawHtml);
 		}
 		
 		private void InsertAutograph(EmailAutograph emailAutograph) {
@@ -585,12 +602,12 @@ namespace OpenPmsDental {
 			//todo, decide how images will be uploaded and written to the raw email for secure email
 			formEmailEdit.MarkupText=GetBodyMarkup();//Copy existing text in case user decided to compose HTML after starting their email.
 			formEmailEdit.IsRaw=_isRawHtml;
-			formEmailEdit.ShowDialog();
-			if(formEmailEdit.DialogResult!=DialogResult.OK) {
+			DialogResult dialogResult=FuncShowEditHtmlOverride!=null ? FuncShowEditHtmlOverride(formEmailEdit) : formEmailEdit.ShowDialog();
+			if(dialogResult!=DialogResult.OK) {
 				return;
 			}
 			emailPreview.BodyText=formEmailEdit.MarkupText;
-			_isPlainQuote=false;
+			_isPlainText=false;
 			emailPreview.HtmlText=formEmailEdit.HtmlText;
 			_emailMessage.AreImagesDownloaded=formEmailEdit.AreImagesDownloaded;
 			_isRawHtml=formEmailEdit.IsRaw;
@@ -598,19 +615,18 @@ namespace OpenPmsDental {
 		}
 
 		private void butEditText_Click(object sender,EventArgs e) {
-			bool isReplyOrForward=_emailMessage.MsgType.In(EmailMessageSource.Reply,EmailMessageSource.Forward);
-			string text=emailPreview.IsHtml && !_isRawHtml && isReplyOrForward ? MarkupEdit.TryGetPlainText(emailPreview.BodyText) : null;
+			string text=emailPreview.IsHtml && !_isRawHtml ? MarkupEdit.TryGetPlainText(emailPreview.BodyText) : null;
 			ChangeViewToPlainText();
 			if(text!=null) {//no marks were added in the Edit HTML window: the plain text again
 				emailPreview.BodyText=text;
 				_emailMessage.HtmlType=EmailType.Regular;
-				_isPlainQuote=true;
+				_isPlainText=true;
 			}
 		}
 
-		///<summary>The body as markup. A received message that is quoted in it stays text.</summary>
+		///<summary>The body as markup. Plain text shows as it is.</summary>
 		private string GetBodyMarkup() {
-			return _isPlainQuote ? MarkupEdit.ToPlainMarkup(emailPreview.BodyText) : emailPreview.BodyText;
+			return _isPlainText ? MarkupEdit.ToPlainMarkup(emailPreview.BodyText) : emailPreview.BodyText;
 		}
 
 		private void ChangeViewToHtml(bool isRaw) {
@@ -703,6 +719,9 @@ namespace OpenPmsDental {
 
 		///<summary>Tells the sender about pictures that are not in the e-mail pictures. False when the message is not sent.</summary>
 		private bool ArePicturesReady() {
+			if(!emailPreview.IsHtml && EmailMessages.IsHtmlEmail(_emailMessage.HtmlType)) {
+				ChangeViewToHtml(_isRawHtml);//An HTML message whose markup was changed with Edit Text: it is sent as it is written now.
+			}
 			EmailMessage emailMessage=new EmailMessage();
 			emailMessage.BodyText=emailPreview.BodyText;
 			emailMessage.HtmlText=emailPreview.HtmlText;
@@ -713,11 +732,15 @@ namespace OpenPmsDental {
 				listNotFound=EmailPictures.GetNotFound(emailMessage);
 			}
 			catch(Exception ex) {
-				MessageBox.Show(this,ex.Message);
+				ShowMessage(ex.Message,MessageBoxButtons.OK);
 				return false;
 			}
-			return listNotFound.Count==0 || MessageBox.Show(this,Lan.g(this,"Not in the e-mail pictures, so the reader will not see it")+": "
-				+string.Join(", ",listNotFound)+"\r\n\r\n"+Lan.g(this,"Send the message anyway?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+			return listNotFound.Count==0 || ShowMessage(Lan.g(this,"Not in the e-mail pictures, so the reader will not see it")+": "
+				+string.Join(", ",listNotFound)+"\r\n\r\n"+Lan.g(this,"Send the message anyway?"),MessageBoxButtons.YesNo)==DialogResult.Yes;
+		}
+
+		private DialogResult ShowMessage(string text,MessageBoxButtons messageBoxButtons) {
+			return FuncShowMessageOverride!=null ? FuncShowMessageOverride(text,messageBoxButtons) : MessageBox.Show(this,text,"",messageBoxButtons);
 		}
 
 		///<summary>Returns true if all of the inline images exist. Returns false otherwise. If the body text isRawHtml then will just return true and not check.</summary>
@@ -841,9 +864,10 @@ namespace OpenPmsDental {
 				}
 				if(hasValidHTML) {
 					emailPreview.BodyText=GetBodyMarkup();
-					_isPlainQuote=false;
+					_isPlainText=false;
 					InsertAutograph(emailAutograph);
 					ChangeViewToHtml(isRaw:false);//can't be raw HTML since EmailType is regular above
+					_emailMessage.HtmlType=EmailType.Html;//The autograph is in it, also when the message is not sent now.
 				}
 			}
 			if(!ArePicturesReady()) {

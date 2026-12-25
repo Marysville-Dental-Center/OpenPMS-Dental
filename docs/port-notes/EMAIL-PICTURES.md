@@ -36,9 +36,40 @@ shows as the characters that were written.
 - `TranslateToXhtml` compares marks by their characters now, as the API does. A `*` or `#` behind an invisible character (a soft hyphen, for example) at the start of a line no longer starts a list.
 - **A received message with pictures** is answered as HTML. Its pictures are attached, as before; the place of an inline picture shows the name of its attachment, `[image001.png]`. It was a picture that did not load.
 - A received message with pictures but without a text part is quoted without its tags, as one without pictures already was.
-- **Every other message** is answered as plain text. It becomes HTML in the Edit HTML window, or when the default autograph is HTML; the quote stays text there. Edit Text gives the plain text back when nothing was added.
+- **Every other message** is answered as plain text, and stays text when it becomes HTML (below).
+
+## Plain text that becomes HTML
+
+A plain message becomes HTML in the Edit HTML window, or at Send when the default autograph is HTML; a plain statement in Billing when the autograph is HTML. All of its text shows as it was typed then
+(`ToPlainMarkup`), and only the autograph, or what is added in the window, is HTML. Before, tags and marks in the plain text took effect there. Edit Text gives the plain text back when nothing was added. A body
+that is meant to be HTML is a template, or a Billing or dunning message, of the type HTML.
+
+A plain autograph in an HTML body shows as it is written too (`BillingEmailHtml.GetAutographFor`): in the Edit HTML window, at the end of a new HTML message, and in Billing. `Office <office@example.com>` was read as a tag.
+
+## A name filled into an HTML e-mail shows as it is written
+
+The fields of a template (`[NameF]` and the others) are filled in for the kind of the text (`ReplaceTags`, with the `EmailType` of the body):
+
+| The text | The value |
+|---|---|
+| plain: a plain body, every subject, texts, letters, program links | as it is stored |
+| the markup of an HTML body | markup that shows the value (`MarkupEdit.ToPlainMarkupValue`): as `ToPlainMarkup`, with a zero-width space on both sides of each `[ ] { | }`, and after a `!` or `&` at its end; `{{nbsp}}` before a `*` or `#` only where a line or a table cell starts; `%22` and `%27` for quotation marks inside a tag |
+| a raw HTML body | encoded for HTML, and `[` as `&#91;` |
+
+- That goes for the templates of the e-mail window and for statements (Billing Defaults and dunning messages). Reminders, confirmations, recalls and the message about a declined card are plain text.
+- No field holds a link or markup of its own. `[URL]` is the address of the patient portal, `[EmailDisclaimer]` the text of the disclaimer; both are filled in as text, also inside a tag.
+- The subject of a statement and a plain statement have the value itself; `<` and `>` had an `&` before them.
+- A `$` in a value stays: `$0` in a name was replaced by the field. The same in the postal address of the disclaimer, the title of a linked wiki page, a text parameter of a report and a value typed for a query.
+- A plain template inserted over an HTML message makes the message plain again; the HTML from before was sent.
+- A saved HTML message whose markup is changed with Edit Text is sent as it is written then, however it was changed (typed, pasted, inserted); the HTML from before was sent.
+
+## Cloud storage
+
+The copy of a picture in the temp folder keeps the picture's name, in a folder of its own (`EmailPictures.MakeTempCopy`), so the OpenPMS API gets that name. It got the random name of the copy, and the picture did not load.
 
 ## Tests
 
 `tests/ImagingTests/EmailPicturesDbTests` (reply, reply to all, forward, template, Direct; a picture beside the A to Z folder that the test makes), `tests/LibraryUpdateTests/PlainMarkupTests` (the table; 8,000 random
-texts), `tests/OpenPmsApiTests/EmailApiTests` (what the API gets), and `StoredFileNameDbTests` for the database check.
+texts), `tests/OpenPmsApiTests/EmailApiTests` (what the API gets), and `StoredFileNameDbTests` for the database check. The fields: `PlainMarkupTests` (the table of the values; 4,000 random
+values in ten templates), `tests/M2DUNTests/DunningEmailRenderTests` (statements, their autograph) and `tests/LibWebTests` (`EmailPreviewTemplateTests`; `EmailWindowStepsTests`: Edit HTML, Edit Text, a template, the
+autograph and the question before Send in the window itself).

@@ -682,7 +682,7 @@ namespace OpenPmsDentalBusiness{
 			return strb.ToString();
 		}
 
-		public static string GetTermsAndConditionsString(PayPlan plan,Patient pat,Patient guar,bool isHtmlEmail=false) {
+		public static string GetTermsAndConditionsString(PayPlan plan,Patient pat,Patient guar,EmailType emailType=EmailType.Regular) {
 			//replacement text fields
 			StringBuilder sb=new StringBuilder(PrefC.GetString(PrefName.PayPlanTermsAndConditions));
 			string frequency="";
@@ -698,14 +698,14 @@ namespace OpenPmsDentalBusiness{
 					frequency="on a specific day of each month";
 				}
 			}
-			ReplaceTags.ReplaceOneTag(sb,"[APR]",plan.APR.ToStringNetFx(),isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(sb,"[APR]",plan.APR.ToStringNetFx(),emailType);
 			//ToString("C") formats such that 5 becomes "$5.00". We append an extra $ to escape "$" during a regex replacement, or else nonsense could happen (it'll look for grouping).
 			string strPayAmt=plan.PayAmt.ToStringNetFx("C");
 			strPayAmt=strPayAmt.Replace("$","$$");
-			ReplaceTags.ReplaceOneTag(sb,"[PaymentAmt]",strPayAmt,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(sb,"[NumOfPayments]",plan.NumberOfPayments.ToString(),isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(sb,"[PaymentAmt]",strPayAmt,emailType);
+			ReplaceTags.ReplaceOneTag(sb,"[NumOfPayments]",plan.NumberOfPayments.ToString(),emailType);
 			frequency=Lans.g("PaymentPlanTermsAndCondtions",frequency);
-			ReplaceTags.ReplaceOneTag(sb,"[ChargeFrequency]",frequency,isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(sb,"[ChargeFrequency]",frequency,emailType);
 			return sb.ToString();
 		}
 

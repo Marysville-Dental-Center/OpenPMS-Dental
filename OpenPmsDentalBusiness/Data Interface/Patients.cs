@@ -1262,7 +1262,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Replaces all patient fields in the given message with the given patient's information.  Returns the resulting string.
 		///Replaces: [FName], [LName], [LNameLetter], [NameF], [NameFL], [PatNum], 
 		///[ChartNumber], [HmPhone], [WkPhone], [WirelessPhone], [ReferredFromProvNameFL], etc.</summary>
-		public static string ReplacePatient(string message,Patient pat,bool isHtmlEmail=false) {
+		public static string ReplacePatient(string message,Patient pat,EmailType emailType=EmailType.Regular) {
 			if(pat==null) {
 				return message;
 			}
@@ -1272,59 +1272,59 @@ namespace OpenPmsDentalBusiness {
 				strPatPreferredOrFName=pat.Preferred;
 			}
 			StringBuilder template=new StringBuilder(message);
-			ReplaceTags.ReplaceOneTag(template,"[FName]",pat.FName,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[LName]",pat.LName,isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(template,"[FName]",pat.FName,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[LName]",pat.LName,emailType);
 			string lNameLetter="";
 			if(pat.LName?.Length>0) {
 				lNameLetter=pat.LName.Substring(0,1).ToUpper();
 			}
-			ReplaceTags.ReplaceOneTag(template,"[LNameLetter]",lNameLetter,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[NameF]",pat.FName,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[NameFL]",Patients.GetNameFL(pat.LName,pat.FName,pat.Preferred,pat.MiddleI),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[NameLF]",GetNameLF(pat),isHtmlEmail);;
-			ReplaceTags.ReplaceOneTag(template,"[NamePreferredOrFirst]",strPatPreferredOrFName,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[PatNum]",pat.PatNum.ToString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[ChartNumber]",pat.ChartNumber,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[HmPhone]",pat.HmPhone,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[WkPhone]",pat.WkPhone,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[Gender]",pat.Gender.ToString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[Email]",pat.Email,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[ProvNum]",pat.PriProv.ToString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[ClinicNum]",pat.ClinicNum.ToString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[WirelessPhone]",pat.WirelessPhone,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[Birthdate]",pat.Birthdate.ToShortDateString(),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[Birthdate_yyyyMMdd]",pat.Birthdate.ToString("yyyyMMdd"),isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[SSN]",pat.SSN,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[Address]",pat.Address,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[Address2]",pat.Address2,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[City]",pat.City,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[State]",pat.State,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[Zip]",pat.Zip,isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(template,"[LNameLetter]",lNameLetter,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[NameF]",pat.FName,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[NameFL]",Patients.GetNameFL(pat.LName,pat.FName,pat.Preferred,pat.MiddleI),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[NameLF]",GetNameLF(pat),emailType);;
+			ReplaceTags.ReplaceOneTag(template,"[NamePreferredOrFirst]",strPatPreferredOrFName,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[PatNum]",pat.PatNum.ToString(),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[ChartNumber]",pat.ChartNumber,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[HmPhone]",pat.HmPhone,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[WkPhone]",pat.WkPhone,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[Gender]",pat.Gender.ToString(),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[Email]",pat.Email,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[ProvNum]",pat.PriProv.ToString(),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[ClinicNum]",pat.ClinicNum.ToString(),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[WirelessPhone]",pat.WirelessPhone,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[Birthdate]",pat.Birthdate.ToShortDateString(),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[Birthdate_yyyyMMdd]",pat.Birthdate.ToString("yyyyMMdd"),emailType);
+			ReplaceTags.ReplaceOneTag(template,"[SSN]",pat.SSN,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[Address]",pat.Address,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[Address2]",pat.Address2,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[City]",pat.City,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[State]",pat.State,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[Zip]",pat.Zip,emailType);
 			if(message.Contains("[MonthlyCardsOnFile]")) {//Only make the db call if the tag is used.
-				ReplaceTags.ReplaceOneTag(template,"[MonthlyCardsOnFile]",CreditCards.GetMonthlyCardsOnFile(pat.PatNum),isHtmlEmail);
+				ReplaceTags.ReplaceOneTag(template,"[MonthlyCardsOnFile]",CreditCards.GetMonthlyCardsOnFile(pat.PatNum),emailType);
 			}
-			ReplaceTags.ReplaceOneTag(template,"[PatientTitle]",pat.Title,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[PatientMiddleInitial]",pat.MiddleI,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[PatientPreferredName]",pat.Preferred,isHtmlEmail);
-			ReplaceTags.ReplaceOneTag(template,"[PrimaryProviderNameFLSuffix]",Providers.GetFormalName(pat.PriProv),isHtmlEmail);
+			ReplaceTags.ReplaceOneTag(template,"[PatientTitle]",pat.Title,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[PatientMiddleInitial]",pat.MiddleI,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[PatientPreferredName]",pat.Preferred,emailType);
+			ReplaceTags.ReplaceOneTag(template,"[PrimaryProviderNameFLSuffix]",Providers.GetFormalName(pat.PriProv),emailType);
 			if(message.Contains("[ReferredFromProvNameFL]")) {
 				Referral patRef = Referrals.GetReferralForPat(pat.PatNum);
 				if(patRef!=null) {
-					ReplaceTags.ReplaceOneTag(template,"[ReferredFromProvNameFL]",Patients.GetNameFL(patRef.LName,patRef.FName,"",""),isHtmlEmail);
+					ReplaceTags.ReplaceOneTag(template,"[ReferredFromProvNameFL]",Patients.GetNameFL(patRef.LName,patRef.FName,"",""),emailType);
 				}
 				else {
-					ReplaceTags.ReplaceOneTag(template,"[ReferredFromProvNameFL]","",isHtmlEmail);
+					ReplaceTags.ReplaceOneTag(template,"[ReferredFromProvNameFL]","",emailType);
 				}
 			}
 			if(message.Contains("[PatientGenderMF]")) {
 				if(pat.Gender==PatientGender.Male) {
-					ReplaceTags.ReplaceOneTag(template,"[PatientGenderMF]","M",isHtmlEmail);
+					ReplaceTags.ReplaceOneTag(template,"[PatientGenderMF]","M",emailType);
 				}
 				else if(pat.Gender==PatientGender.Female) {
-					ReplaceTags.ReplaceOneTag(template,"[PatientGenderMF]","F",isHtmlEmail);
+					ReplaceTags.ReplaceOneTag(template,"[PatientGenderMF]","F",emailType);
 				}
 				else {
-					ReplaceTags.ReplaceOneTag(template,"[PatientGenderMF]","",isHtmlEmail);
+					ReplaceTags.ReplaceOneTag(template,"[PatientGenderMF]","",emailType);
 				}
 			}
 			return template.ToString();
@@ -1332,7 +1332,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Replaces all patient guarantor fields in the given message with the given patient's guarantor information.  Returns the resulting string.
 		///Replaces: [GuarantorPatnum], [GuarantorTitle], [GuarantorNameF], [GuarantorNameL], [GuarantorMiddleInitial],etc.</summary>
-		public static string ReplaceGuarantor(string message,Patient pat) {
+		public static string ReplaceGuarantor(string message,Patient pat,EmailType emailType=EmailType.Regular) {
 			if(pat==null) {
 				return message;
 			}
@@ -1341,18 +1341,18 @@ namespace OpenPmsDentalBusiness {
 				return message;
 			}
 			string retVal=message;
-			retVal=retVal.Replace("[GuarantorPatNum]",guar.PatNum.ToString());
-			retVal=retVal.Replace("[GuarantorTitle]",guar.Title);
-			retVal=retVal.Replace("[GuarantorNameF]",guar.FName);
-			retVal=retVal.Replace("[GuarantorNameL]",guar.LName);
-			retVal=retVal.Replace("[GuarantorMiddleInitial]",guar.MiddleI);
-			retVal=retVal.Replace("[GuarantorHmPhone]",guar.HmPhone);
-			retVal=retVal.Replace("[GuarantorWkPhone]",guar.WkPhone);
-			retVal=retVal.Replace("[GuarantorAddress]",guar.Address);
-			retVal=retVal.Replace("[GuarantorAddress2]",guar.Address2);
-			retVal=retVal.Replace("[GuarantorCity]",guar.City);
-			retVal=retVal.Replace("[GuarantorState]",guar.State);
-			retVal=retVal.Replace("[GuarantorZip]",guar.Zip);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorPatNum]",guar.PatNum.ToString(),emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorTitle]",guar.Title,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorNameF]",guar.FName,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorNameL]",guar.LName,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorMiddleInitial]",guar.MiddleI,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorHmPhone]",guar.HmPhone,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorWkPhone]",guar.WkPhone,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorAddress]",guar.Address,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorAddress2]",guar.Address2,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorCity]",guar.City,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorState]",guar.State,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorZip]",guar.Zip,emailType);
 			return retVal;
 		}
 
@@ -5625,7 +5625,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Builds an appointment information message string based on the given patient, appointment, and template. Changes here should match the behavior of eConfirmations. </summary>
 		public static string BuildAppointmentMessage(Patient pat,Appointment appt
-			,string template="[NameF]:  [date] at [time]",bool isEmail=false) {
+			,string template="[NameF]:  [date] at [time]") {
 			DateTime dateTime=appt.AptDateTime;
 			if(appt.DateTimeAskedToArrive.Year>1880) {
 				dateTime=appt.DateTimeAskedToArrive;
@@ -5639,7 +5639,7 @@ namespace OpenPmsDentalBusiness {
 				else if(pat.ClinicNum>0){
 					clinic=Clinics.GetClinic(pat.ClinicNum);
 				}
-				template=MessageTagReplacer.ReplaceCommonTags(template,pat.FName,name,appt.ProvNum,clinic,isEmail);
+				template=MessageTagReplacer.ReplaceCommonTags(template,pat.FName,name,appt.ProvNum,clinic,EmailType.Regular);
 			}
 			template=template.Replace("[date]",dateTime.ToString(PrefC.PatientCommunicationDateFormat)); //[date] and [time] aren't considered in ReplaceTags
 			template=template.Replace("[time]",dateTime.ToShortTimeString());
