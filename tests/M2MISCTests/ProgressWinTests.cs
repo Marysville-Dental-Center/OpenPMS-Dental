@@ -297,6 +297,57 @@ namespace M2MISCTests {
 		///<summary>No Thread.Abort is left in the progress window, ProgressWin or ODThread (it throws PlatformNotSupportedException on .NET 5 and
 		///later); the window still refuses to close while the action runs without a Cancel button (ImagingTests' Window_WritesCannotBeCancelledPartWay
 		///relies on that).</summary>
+		///<summary>X on a window that must not be stopped: the action finishes while the message stands. The window closes; before, it stayed until somebody clicked X once more.</summary>
+		[TestMethod]
+		public void AnXThatIsNotAllowed_WhileTheActionFinishes_LeavesNoWindow() {
+			RunSta(() => {
+				bool isUnitTestWas=ODBuild.IsUnitTest;
+				ODBuild.IsUnitTest=false;//the message is shown, and closed below
+				try {
+					using ManualResetEventSlim manualResetEventStarted=new ManualResetEventSlim(false);
+					using ManualResetEventSlim manualResetEventRelease=new ManualResetEventSlim(false);
+					int countTicks=0;
+					bool isMessageClosed=false;
+					bool isStuck=false;
+					using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
+					timer.Interval=20;
+					timer.Tick+=(sender,e) => {
+						System.Windows.Forms.Form formMessage=System.Windows.Forms.Application.OpenForms.Cast<System.Windows.Forms.Form>().FirstOrDefault(x => x.GetType().Name=="FormUiMessageBox");
+						countTicks++;
+						if(formMessage!=null && !manualResetEventRelease.IsSet) {
+							manualResetEventRelease.Set();
+							countTicks=0;
+						}
+						else if(formMessage!=null && countTicks>25) {//the action has reported meanwhile
+							isMessageClosed=true;
+							countTicks=0;
+							formMessage.Close();
+						}
+						else if(isMessageClosed && countTicks>100) {
+							isStuck=true;
+							countTicks=0;
+							System.Windows.Forms.Application.OpenForms.OfType<FormFrame>().FirstOrDefault()?.Close();
+						}
+					};
+					timer.Start();
+					ProgressWin progressWin=new ProgressWin();
+					progressWin.ShowCancelButton=false;
+					progressWin.ActionMain=() => {
+						manualResetEventStarted.Set();
+						manualResetEventRelease.Wait(TimeSpan.FromSeconds(30));
+					};
+					Assert.IsNull(ShowAndCloseWhen(progressWin,x => manualResetEventStarted.IsSet));
+					timer.Stop();
+					Assert.IsTrue(isMessageClosed,"The message was shown.");
+					Assert.IsFalse(isStuck,"The window stayed open.");
+					Assert.IsTrue(progressWin.IsSuccess);
+				}
+				finally {
+					ODBuild.IsUnitTest=isUnitTestWas;
+				}
+			});
+		}
+
 		[TestMethod]
 		public void Source_NoThreadAbort_InTheProgressWindowOrODThread() {
 			string frmProgressAuto=TestDb.ReadRepoFile("WpfControlsOD","UI","Progress","FrmProgressAuto.xaml.cs");
@@ -306,7 +357,7 @@ namespace M2MISCTests {
 				Assert.IsFalse(Regex.IsMatch(code,@"\.Abort\(\)"));
 				Assert.IsFalse(code.Contains("ResetAbort"));
 			}
-			Assert.IsTrue(Regex.IsMatch(frmProgressAuto,@"if\(!ShowCancelButton\) \{//tried to close with X[^\n]*\n\s*MessageBox\.Show\(StopNotAllowedMessage\);[^\n]*\n\s*e\.Cancel=true;"));
+			Assert.IsTrue(Regex.IsMatch(frmProgressAuto,@"if\(!ShowCancelButton\) \{//tried to close with X[^\n]*\n\s*MessageBox\.Show\(StopNotAllowedMessage\);[^\n]*\n\s*//[^\n]*\n\s*e\.Cancel=!IsDialogOK && !_isForceClose;"));
 		}
 	}
 }

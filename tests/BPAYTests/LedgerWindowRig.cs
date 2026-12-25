@@ -32,6 +32,9 @@ namespace BPAYTests {
 				timer.Tick+=(sender,e) => {
 					foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible).ToList()) {
 						bool isMessage=form.GetType().Name=="FormUiMessageBox";
+						if(form.Text=="Progress" && !isMessage) {
+							continue;//it closes itself when its work is done
+						}
 						if(!hashSetForms.Add(form)) {
 							if(isMessage) {
 								form.Close();

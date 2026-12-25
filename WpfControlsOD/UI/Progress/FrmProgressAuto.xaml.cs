@@ -362,7 +362,8 @@ namespace WpfControls.UI {
 			//From here down, user intentionally tried to close window, either with X or with Cancel button, if visible.
 			if(!ShowCancelButton) {//tried to close with X, which is not allowed if Cancel button is not showing.
 				MessageBox.Show(StopNotAllowedMessage);//Message is only used in a few places.
-				e.Cancel=true;
+				//The action may have finished while the message stood, and the window has closed then: a cancel would open it again, and nothing would ever close it.
+				e.Cancel=!IsDialogOK && !_isForceClose;
 				return;
 			}
 			if(!_isWorkDone){//user manually cancelled action with either cancel or X, and they are allowed to.
