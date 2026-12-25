@@ -344,7 +344,7 @@ namespace OpenPmsApi.Tests {
 			AssertBefore(bodySave,"claimsAreaFailedException=ex;","throw claimsAreaFailedException;");
 			string bodyApply=MethodBody(ReadSource("OpenPmsDentalBusiness","Data Interface","InsHistDates.cs"),"public static List<string> ApplyActions(");
 			Assert.AreEqual(2,Regex.Matches(bodyApply,Regex.Escape("catch(ClaimsAreaFailedException ex) {")).Count);
-			AssertBefore(bodyApply,"the date was saved, but not on the insurance claim procedures","EnumPermType.ProcExistingEdit");
+			AssertBefore(bodyApply,"the date was saved, but not on the insurance claim procedures","LogDateChanged(");//its line under Edit EO or EC Procedures
 			string bodyEb271=MethodBody(ReadSource("OpenPmsDentalBusiness","X12","EB271.cs"),"public static int SetInsuranceHistoryDates(");
 			AssertBefore(bodyEb271,"catch(ClaimsAreaFailedException ex) {","countValidInsHist++;");
 		}
