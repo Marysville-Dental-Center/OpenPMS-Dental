@@ -69,14 +69,14 @@ Writes: each user added to the group, then taken out of the others; then `Securi
 ## Groups and grants
 
 ### 8. `setUserGroupPermissions` — POST /usergroups/{UserGroupNum}/Permissions
-Permission: `SecurityAdmin`. `If-Match`: an ETag over the group's grants, over both tables, which `listGroupPermissions` answers with `UserGroupNum` as its only filter and the whole group in one page, and which this operation answers too. Body, exactly one of: `Grant` `[{PermType, NewerDate, NewerDays}]`; `Revoke` `[PermType]`; `SetAll` true; `SetNone` true; `DeniedAdjustmentTypes` `[DefNum]` or `AreAllAdjustmentTypesDenied` true.
+Permission: `SecurityAdmin`. `If-Match`: an ETag over the group's grants, over both tables, which `listGroupPermissions` answers on every page when `UserGroupNum` is its only filter, whatever `Offset` and `Limit`, and which this operation answers too. Body, exactly one of: `Grant` `[{PermType, NewerDate, NewerDays}]`; `Revoke` `[PermType]`; `SetAll` true; `SetNone` true; `DeniedAdjustmentTypes` `[DefNum]` or `AreAllAdjustmentTypesDenied` true.
 Rules:
 1. A reserved permission: 422 `permission_reserved` "This permission is reserved and cannot be granted in Open PMS - Dental." Its rows are never touched.
 2. "Date or days can be set, but not both."; "This type of permission may not have a date or days set."; more than 3000 days: "Days must be less than 3000."
 3. `SecurityAdmin` to a group with hidden users: 409 `hidden_users` "The Security Admin permission cannot be given to a user group with hidden users."
 4. `SecurityAdmin` taken from the last group with a shown user: 409 `last_admin` "There must always be at least one user in a user group that has the Security Admin permission."
 5. `Grant` of `ProcExistingEdit` also grants `ProcCompleteNote`, `ProcCompleteAddAdj`, `ProcCompleteEditMisc`, those the group lacks, with the same date or days; of `FeeSchedEdit` also `AllowFeeEditWhileReceivingClaim`. `Revoke` of one of the three also takes `ProcExistingEdit`. `Revoke` of `AllowFeeEditWhileReceivingClaim` while the group has `FeeSchedEdit`: 409 `needed_by_other` "<its name> cannot be removed from a user who has <name of FeeSchedEdit>. Please remove this permission first."
-6. A grant the group has already is changed (its date or days), never a second row.
+6. A grant the group has already is changed (its date or days), never a second row; the linked grants it lacks are added then as well, and the dates of those it has stay. A request that changes nothing has no line and no event. For `Reports`, `DashboardWidget` and `AdjustmentTypeDeny`, `FKey` 0 means all: it replaces the group's other rows of the permission, and a row beside it is refused.
 7. `SetAll`: every permission the group lacks, without dates, but `SecurityAdmin`, `StartupMultiUserOld`, `StartupSingleUserOld`, `EhrKeyAdd` and the reserved ones; `DashboardWidget` and `Reports`: one row with `FKey` 0; `AdjustmentTypeDeny`: its rows deleted. Dates that are there stay.
 8. `SetNone`: the same permissions' rows deleted, and one `AdjustmentTypeDeny` row with `FKey` 0.
 9. Denied adjustment types: a row each; all of the category: one row with `FKey` 0.
@@ -198,4 +198,4 @@ The API's session answered on 2026-12-24. It builds this area last.
 1. **A fresh sign-in is 10 minutes.** The session's row gets a column with its `AuthMethod`; a session from before has none and gets 403 `sign_in_again`. The program opens a **new** session (`Password`, `Directory` or `OperatingSystem`) right after it has checked the present password, and sends the hash in that one. A refreshed token does not make a session fresh.
 2. **The lock `security`** is the mechanism of the families' lock: a wait of a few seconds, then 409 `record_busy`. It is never taken together with a family's lock.
 3. **`SecurityArea` is listed by the service's version**, as the other areas' features, not by looking at the database account's rights at run time. The rights come with the same install, before the service starts.
-4. **The ETag of a group's grants**, over both tables, comes with `listGroupPermissions` when `UserGroupNum` is the only filter and the whole group is in one page; with no other filter.
+4. **The ETag of a group's grants**, over both tables, comes with every page of `listGroupPermissions` when `UserGroupNum` is the only filter; with no other filter.
