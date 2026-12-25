@@ -85,7 +85,7 @@ namespace UiRefreshTests {
 			}
 			if(Environment.GetEnvironmentVariable(VARIABLE_CLASS)=="2") {//MAY-BE-WITH-PAYER: as the program makes its rows from what the API answers
 				listRows=OpenPmsApiClaimsToSend.GetRows(new List<ClearinghouseDelivery> { MayBeWithPayerGallery.MakeDelivery("refused"),MayBeWithPayerGallery.MakeDelivery("Waiting"),
-					MayBeWithPayerGallery.MakeDelivery("NotFound") },x => new Dictionary<long,string> { [2041]="Sample, Jordan" },x => new Dictionary<long,string> { [1041]="Example Mutual" });
+					MayBeWithPayerGallery.MakeDelivery("NotFound") },x => new Dictionary<long,string> { [2041]="Sample, Jordan",[2042]="Test, Riley",[2043]="Example, Casey" },x => new Dictionary<long,string> { [1041]="Example Mutual",[1042]="Example Dental Plan",[1043]="Example Mutual" });
 			}
 			Call(form,"FillGrid",listRows);
 			((GridOD)Get(form,"gridMain")).SetSelected(0,true);

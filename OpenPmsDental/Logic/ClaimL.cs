@@ -1088,6 +1088,11 @@ namespace OpenPmsDental {
 			}
 			string question=OpenPmsApiClaimDelivery.GetWarnedQuestion(listWarned,message,GetClaimText,x => Lan.g("ClaimL",x),
 				isOthersStay && listWarned.Count<listClaimNums.Count);
+			return AskWarning(question);
+		}
+
+		///<summary>A question that warns, with No as the default. True for Yes.</summary>
+		public static bool AskWarning(string question) {
 			return MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
@@ -1184,7 +1189,7 @@ namespace OpenPmsDental {
 			//Already validated that all claims are for the same clearinghouse, clinic, and medType.
 			//Validated that medtype matches clearinghouse e-format
 			using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
-			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed };
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed,FuncAskWarning=AskWarning };
 			if(listClaimNumsNotConfirmed!=null) {
 				claimLaunchReport.TextOthers=Lan.g("ClaimL",OpenPmsApiClaimDelivery.MessageOthersStay);
 			}

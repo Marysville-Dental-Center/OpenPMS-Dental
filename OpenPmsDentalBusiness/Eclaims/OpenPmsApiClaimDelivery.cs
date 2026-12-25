@@ -157,6 +157,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>CH-SENDNOW: Send Now's question.</summary>
 		public const string QuestionSendNow="If the claim is on the payer's site already, do not send it again: the payer would get it twice. Save your changes "
 			+"and send the claim now?";
+		///<summary>The same two for a claim that may be with the payer, whose warning stands before them: that it is not on the site proves nothing.</summary>
+		public const string QuestionSendAgainWarned="Put the claim back to Waiting to Send anyway? Nothing is sent now: the claim, as you save it, goes with the next claims sent from Insurance Claims.";
+		public const string QuestionSendNowWarned="Sent again, it could reach the payer twice. Save your changes and send the claim now anyway?";
 		public const string MessageNoReason="The OpenPMS API could not deliver this claim.";
 		///<summary>What a Delivered claim's number is called (owner, 2026-12-22). Only an electronic part has one: the payer's own claim number.</summary>
 		public const string TextPayerReference="payer's claim number";
@@ -377,12 +380,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Send Later's question (Send Again before CH-SENDNOW), quoting the failed part's reason (the API's words, not translated).</summary>
 		public static string GetSendAgainQuestion(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
-			return GetFailedReason(claimDeliveryState,funcTranslate)+"\r\n\r\n"+funcTranslate(QuestionSendAgain);
+			return GetFailedReason(claimDeliveryState,funcTranslate)+"\r\n\r\n"+funcTranslate(IsWarned(claimDeliveryState) ? QuestionSendAgainWarned : QuestionSendAgain);
 		}
 
 		///<summary>CH-SENDNOW: Send Now's question, quoting the failed part's reason as Send Later's does.</summary>
 		public static string GetSendNowQuestion(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
-			return GetFailedReason(claimDeliveryState,funcTranslate)+"\r\n\r\n"+funcTranslate(QuestionSendNow);
+			return GetFailedReason(claimDeliveryState,funcTranslate)+"\r\n\r\n"+funcTranslate(IsWarned(claimDeliveryState) ? QuestionSendNowWarned : QuestionSendNow);
 		}
 
 		private static string GetFailedReason(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
@@ -411,7 +414,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				case ClaimDeliveryKind.NotSentThroughApi:
 					return "";
 				case ClaimDeliveryKind.Failed when IsWarned(claimDeliveryState)://first what must not be missed: the row has one line, and its tip the rest
-					return (claimDeliveryState.IsLookedFor ? "" : funcTranslate(TextFailed)+": ")+GetWarning(claimDeliveryState,funcTranslate)
+					return (claimDeliveryState.IsLookedFor ? "" : funcTranslate(TextFailed)+": ")+OpenPmsApiClaimsToSend.GetMayBeWithPayerLine(claimDeliveryState.ListParts,funcTranslate)
 						+(claimDeliveryState.Reason=="" ? "" : " "+claimDeliveryState.Reason);
 				case ClaimDeliveryKind.Failed:
 					return claimDeliveryState.Reason=="" ? funcTranslate(TextFailed) : funcTranslate(TextFailed)+": "+claimDeliveryState.Reason;

@@ -185,7 +185,9 @@ mean that the payer does not have it.** Sent twice, it can be refused as a dupli
 - **"Not found on the payer's site in 3 days"** (or nobody could look): look on the payer's site or call the payer. Send the claim again only when the payer says that it does not have it.
 
 Open PMS warns before such a claim goes out again, whichever way: Edit Claim (Send, Resend, Send Now, Send Later, Print), Send E-Claims and Print in Insurance Claims, and Retry in Claims to Send. The
-warning names each claim, and its default answer is **No**. It never sends one by itself.
+warning names each claim, and its default answer is **No**. It never sends one by itself. In Insurance Claims, **No** sends nothing and leaves the other claims selected for the next click.
+
+![The warning before claims that may be with the payer are sent again (fictional patients and payers)](../screenshots/howto-claim-may-be-with-payer.png)
 
 ## A claim's delivery
 

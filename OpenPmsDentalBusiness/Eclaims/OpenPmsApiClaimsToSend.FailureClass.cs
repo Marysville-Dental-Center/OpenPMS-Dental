@@ -45,6 +45,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageNotFoundIn="in";
 		public const string MessageNotFoundDays="days";
 		public const string MessageAskThePayer="Look on the site or call the payer before you send it again.";
+		///<summary>The same in one line, for Edit Claim's Delivery row (GetMayBeWithPayerLine).</summary>
+		public const string LineDontSendAgain="May be with the payer: don't send it again.";
+		public const string LineNextLook="Next look on its site:";
+		public const string LineAskThePayer="ask the payer before you send it again.";
+		public const string LineNotFound="Not found on its site";
+		public const string LineMayHave="It may already have this claim.";
 		public const string RecentClaimsWaiting="Waiting";
 		public const string RecentClaimsFound="Found";
 		public const string RecentClaimsNotFound="NotFound";
@@ -113,10 +119,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(partNotFound==null) {
 				return funcTranslate(MessageMayBeWithPayer)+" "+funcTranslate(MessageAskThePayer);
 			}
-			int countDays=GetDaysLooked(partNotFound);
-			return funcTranslate(MessageMayBeWithPayer)+" "+funcTranslate(MessageNotFound)
-				+(countDays<2 ? "" : " "+funcTranslate(MessageNotFoundIn)+" "+countDays.ToString(CultureInfo.CurrentCulture)+" "+funcTranslate(MessageNotFoundDays))+". "
-				+funcTranslate(MessageAskThePayer);
+			return funcTranslate(MessageMayBeWithPayer)+" "+funcTranslate(MessageNotFound)+GetInDays(partNotFound,funcTranslate)+". "+funcTranslate(MessageAskThePayer);
+		}
+
+		///<summary>GetMayBeWithPayerMessage for a row with room for one line: what to do first, whole; "Failed: " stands before all but the first.</summary>
+		public static string GetMayBeWithPayerLine(IEnumerable<ClearinghouseDeliveryPart> enumerableParts,Func<string,string> funcTranslate) {
+			List<ClearinghouseDeliveryPart> listParts=enumerableParts.Where(x => IsPartMayBeWithPayer(x)).ToList();
+			ClearinghouseDeliveryPart? partLookedFor=listParts.FirstOrDefault(x => IsLookedFor(x));
+			if(partLookedFor!=null) {
+				DateTimeOffset? dateTimeNext=partLookedFor.RecentClaimsCheck?.DateTimeDue;
+				return funcTranslate(LineDontSendAgain)+(dateTimeNext==null ? "" : " "+funcTranslate(LineNextLook)+" "+dateTimeNext.Value.LocalDateTime.ToString("g",CultureInfo.CurrentCulture)+".");
+			}
+			ClearinghouseDeliveryPart? partNotFound=listParts.FirstOrDefault(x => x.RecentClaimsCheck?.State==RecentClaimsNotFound);
+			return funcTranslate(LineAskThePayer)+" "+(partNotFound==null ? funcTranslate(LineMayHave) : funcTranslate(LineNotFound)+GetInDays(partNotFound,funcTranslate)+".");
+		}
+
+		///<summary>" in 3 days", or "" when the answer does not say.</summary>
+		private static string GetInDays(ClearinghouseDeliveryPart clearinghouseDeliveryPart,Func<string,string> funcTranslate) {
+			int countDays=GetDaysLooked(clearinghouseDeliveryPart);
+			return countDays<2 ? "" : " "+funcTranslate(MessageNotFoundIn)+" "+countDays.ToString(CultureInfo.CurrentCulture)+" "+funcTranslate(MessageNotFoundDays);
 		}
 
 		///<summary>The days from the send to the last look, 0 when the answer does not give both.</summary>

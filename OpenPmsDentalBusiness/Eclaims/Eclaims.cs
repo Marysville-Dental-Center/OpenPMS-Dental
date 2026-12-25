@@ -210,9 +210,11 @@ namespace OpenPmsDentalBusiness.Eclaims
 			else if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
 				//CH-API (docs/specs/clearinghouse-openpms-api.md, 3): the 837 to the OpenPMS API; its 999 or TA1 comes back at once.
 				if(!OpenPmsApiClearinghouse.SendBatch(OpenPmsApiClearinghouse.CreateClient(),clearinghouseClin,batchNum,messageText,out ackOpenPmsApi,
-					out string errorOpenPmsApi))
+					out string errorOpenPmsApi,funcSendAnyway:x => OpenPmsApiClearinghouse.IsSentAnyway(x,queueItems,claimLaunchReport,y => Lans.g("Eclaims",y))))
 				{
-					actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+errorOpenPmsApi);
+					if(errorOpenPmsApi!="") {//"": staff did not send it
+						actionShow(Lans.g("Eclaims","Error sending.")+"\r\n"+errorOpenPmsApi);
+					}
 					return false;
 				}
 			}

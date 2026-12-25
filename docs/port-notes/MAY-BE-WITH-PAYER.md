@@ -18,13 +18,15 @@ list is therefore not known to be missing: `MayBeWithPayer` stays true, several 
 `OpenPmsApiClaimsToSend.IsLookedFor` and `IsPartMayBeWithPayer` decide for one part of a delivery; every place uses them. A part whose last look did not find the claim, or could not be made, counts as
 one that may be with the payer whatever its `MayBeWithPayer` says; so does one that says nothing.
 
-| The delivery | Edit Claim's Delivery row, Claims to Send's Reason, the questions | The Account, Sent | The Account, Waiting to Send |
+| The delivery | Claims to Send's Reason, the questions | The Account, Sent | The Account, Waiting to Send |
 |---|---|---|---|
 | looked for | This claim may already be with the payer. Don't send it again. It is being looked for on the payer's site. The next look is ... | May be with the payer: don't send it again | Waiting to Send (may be with the payer: don't send it) |
 | not found at the end | This claim may already be with the payer. Not found on the payer's site in 3 days. Look on the site or call the payer before you send it again. | Failed: check with the payer before resending | Waiting to Send (check with the payer first) |
 | nobody could look, or nothing is known | the same without the sentence about the looks | the same | the same |
 | the payer does not have it (`MayBeWithPayer` false, no look) | as before | as before | as before |
 
+- **Edit Claim's Delivery row** has one line, so it says the same shorter, with the API's reason behind it: "May be with the payer: don't send it again. Next look on its site: ..." and "Failed: ask the payer
+  before you send it again. Not found on its site in 3 days." (or "It may already have this claim.").
 - **The next look, not the end:** the API gives the time of the next look, not of the last one, so no end is promised.
 - **The days** are counted from the part's `DateTimeSent` to the last look; without them the sentence has no number.
 
@@ -57,6 +59,9 @@ The specification has one from `9fce35d` on; an API that serves it refuses such 
 
 - `sendClaims` and `resendClaim` ask one question `may_be_with_payer` for the whole request. After No nothing is sent to the API again: every claim keeps its status.
 - A `409` (`may_be_with_payer`, `already_sent`) of these two and of `submitClearinghouseBatch` is "not sent": the API's title is shown and no claim of the batch is marked, also when only one is refused.
+- For `submitClearinghouseBatch` the refusal names the deliveries (`Problem.MayBeWithPayer`), and staff are asked, with each claim's name and until when it is looked for. Yes submits the same batch with those
+  deliveries in `SendAnyway`, under an idempotency key of its own; not asked again when all of them were confirmed in the same send. No sends nothing. The other way on is **Retry** in Claims to Send. When
+  nobody can be asked (the program sends by itself), it is a refusal.
 - `beginLegacyClaimSend` is not called yet (a later slice of [legacy-claims-sending.md](../specs/legacy-claims-sending.md)); what it answers, and what the window does then, is in that design's section 6.2.
 
 ## The program's own connections (Legacy Open Dental claims)

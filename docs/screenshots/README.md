@@ -177,6 +177,8 @@ ClearType). The committed module and dialog pictures of DocScreenshots have unsm
 a picture again with the same smoothing before replacing it, so it changes only where the program did; a picture that shows the date
 changes with the day it is drawn.
 
+`howto-claim-may-be-with-payer.png` is `7-insurance-claims-send-or-print.png` of `MayBeWithPayerGallery` (`OPMS_MAYBEPAYER_GALLERY` names the folder), without the window's shadow.
+
 `howto-account-claim-delivery.png` is the Patient Account list cut from `after/account-100.png` of `AccountClaimDeliveryGallery` (`OPMS_ACCTDELIVERY_GALLERY` names the folder).
 
 `howto-card-transactions.png` and `howto-card-transaction-settle.png` are the pictures of `FitGallery` at 100% of Card Transactions (state `cards-settle`) and of its Settle (state

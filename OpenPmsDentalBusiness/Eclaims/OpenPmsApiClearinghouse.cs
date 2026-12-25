@@ -143,6 +143,59 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				+Convert.ToHexString(arrayHash,0,8).ToLowerInvariant();
 		}
 
+		///<summary>The batch with deliveries to send anyway is another request than the one that was refused, so it has a key of its own.</summary>
+		private static string GetKeySendAnyway(string key,List<long> listSendAnyway) {
+			if(listSendAnyway.Count==0) {
+				return key;
+			}
+			byte[] arrayHash=SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(",",listSendAnyway.OrderBy(x => x).Select(x => x.ToString(CultureInfo.InvariantCulture)))));
+			return key+"-a"+Convert.ToHexString(arrayHash,0,8).ToLowerInvariant();
+		}
+
+		///<summary>Whether a batch refused because claims of it may be with the payer goes all the same: true without asking when staff have just confirmed each of them
+		///(claimLaunchReport.ListClaimNumsConfirmed), else as claimLaunchReport.FuncAskWarning answers; null when there is nobody to ask. The claims not sent are kept in the report.
+		///</summary>
+		public static bool? IsSentAnyway(IReadOnlyList<ProblemMayBeWithPayerItem> listItems,List<ClaimSendQueueItem> listClaimSendQueueItems,ClaimLaunchReport claimLaunchReport,
+			Func<string,string> funcTranslate)
+		{
+			if(listItems.All(x => x.ClaimNum!=null && claimLaunchReport.ListClaimNumsConfirmed.Contains(x.ClaimNum.Value))) {
+				return true;
+			}
+			if(claimLaunchReport.FuncAskWarning==null) {
+				return null;
+			}
+			if(claimLaunchReport.FuncAskWarning(GetSendAnywayQuestion(listItems,listClaimSendQueueItems,claimLaunchReport.TextOthers,funcTranslate))) {
+				return true;
+			}
+			claimLaunchReport.ListClaimNumsNotConfirmed.AddRange(listItems.Where(x => x.ClaimNum!=null).Select(x => x.ClaimNum!.Value));
+			return false;
+		}
+
+		///<summary>The most claims a question names; the rest are counted.</summary>
+		private const int CLAIMS_NAMED_MAX=10;
+		public const string MessageLookedForUntil="being looked for on the payer's site until";
+		public const string MessageAndMore="and more:";
+
+		///<summary>The claims by patient, date and carrier (else by the number they were sent with), each with until when it is looked for.</summary>
+		private static string GetSendAnywayQuestion(IReadOnlyList<ProblemMayBeWithPayerItem> listItems,List<ClaimSendQueueItem> listClaimSendQueueItems,string textOthers,
+			Func<string,string> funcTranslate)
+		{
+			StringBuilder stringBuilder=new StringBuilder(funcTranslate(OpenPmsApiClaimDelivery.QuestionWarnedClaims)+"\r\n");
+			foreach(ProblemMayBeWithPayerItem item in listItems.Take(CLAIMS_NAMED_MAX)) {
+				ClaimSendQueueItem? claimSendQueueItem=listClaimSendQueueItems.FirstOrDefault(x => x.ClaimNum==item.ClaimNum);
+				stringBuilder.Append("\r\n").Append(claimSendQueueItem==null ? item.ClaimIdentifier : claimSendQueueItem.PatName+", "+claimSendQueueItem.DateService.ToShortDateString()
+					+(string.IsNullOrWhiteSpace(claimSendQueueItem.Carrier) ? "" : ", "+claimSendQueueItem.Carrier));
+				if(item.LookedForUntil!=null) {
+					stringBuilder.Append(" (").Append(funcTranslate(MessageLookedForUntil)).Append(' ').Append(item.LookedForUntil.Value.LocalDateTime.ToString("g",CultureInfo.CurrentCulture)).Append(')');
+				}
+			}
+			if(listItems.Count>CLAIMS_NAMED_MAX) {
+				stringBuilder.Append("\r\n").Append(funcTranslate(MessageAndMore)).Append(' ').Append((listItems.Count-CLAIMS_NAMED_MAX).ToString(CultureInfo.CurrentCulture));
+			}
+			bool isOthers=textOthers!="" && listItems.Count<listClaimSendQueueItems.Count;
+			return stringBuilder.Append("\r\n\r\n").Append(funcTranslate(OpenPmsApiClaimDelivery.QuestionWarnedAsk)).Append(isOthers ? " "+textOthers : "").ToString();
+		}
+
 		///<summary>Another batch under the same numbers is being taken in: the same one again, or another computer's. Asked again, the API can say which.</summary>
 		private const string CODE_BUSY="record_busy";
 		///<summary>Another batch with these numbers was taken in within the last 14 days. Nothing of this one was kept or sent.</summary>
@@ -154,18 +207,35 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Sends the batch's 837 to the API. True with its acknowledgement (a 999 or TA1) in ack; false with the reason in error, and then the
 		///claims stay unsent. An acknowledgement is always this batch's own: the API refuses another one with the same numbers. actionWait: the wait before a busy batch is
-		///asked for again (tests).</summary>
+		///asked for again (tests). funcSendAnyway: asked when the batch is refused because claims of it may be with the payer from an earlier send: true, they go all the same; false, staff
+		///do not send it (error is ""); null, nobody was asked (the API's reason). None: the API's reason.</summary>
 		public static bool SendBatch(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,int batchNum,string x837,out string ack,
-			out string error,Action<TimeSpan>? actionWait=null)
+			out string error,Action<TimeSpan>? actionWait=null,Func<IReadOnlyList<ProblemMayBeWithPayerItem>,bool?>? funcSendAnyway=null)
 		{
 			ack="";
 			error="";
+			List<long> listSendAnyway=new List<long>();
 			try {
 				string key=MakeBatchIdempotencyKey(clearinghouseClin.HqClearinghouseNum,batchNum,x837);
 				for(int i=0;;i++) {
 					try {
-						ack=clearinghouseApiClient.SubmitBatch(x837,key);
+						ack=clearinghouseApiClient.SubmitBatch(x837,GetKeySendAnyway(key,listSendAnyway),listSendAnyway);
 						break;
+					}
+					//Asked about once for each delivery: one the API refuses though it was named is a refusal like any other.
+					catch(ApiException ex) when(ex.Status==409 && ex.Code==ApiClaims.CodeMayBeWithPayer && funcSendAnyway!=null
+						&& ex.MayBeWithPayer.Any(x => !listSendAnyway.Contains(x.DeliveryNum)) && listSendAnyway.Count<ApiTransport.MAY_BE_WITH_PAYER_MAX)
+					{
+						bool? isSendAnyway=funcSendAnyway(ex.MayBeWithPayer);
+						if(isSendAnyway==null) {
+							throw;
+						}
+						if(isSendAnyway==false) {
+							ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" not sent: staff did not send claims that may be with the payer.");
+							return false;
+						}
+						listSendAnyway=listSendAnyway.Union(ex.MayBeWithPayer.Select(x => x.DeliveryNum)).ToList();
+						i=0;
 					}
 					catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_BUSY && i<BUSY_TRIES) {
 						(actionWait??System.Threading.Thread.Sleep)(_timeSpanBusy);

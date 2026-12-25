@@ -26,6 +26,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public List<long> ListClaimNumsConfirmed=new List<long>();
 		///<summary>Set by a caller that keeps the other claims selected when staff do not send some: what the API's question then says besides. "" for nothing.</summary>
 		public string TextOthers="";
+		///<summary>Set by a window: asks staff a question that warns, with No as the default; true for Yes. Null when nobody is there to ask: the claims stay then.</summary>
+		public Func<string,bool>? FuncAskWarning;
 		///<summary>The claims that staff did not send, asked by the API; nothing of the batch went.</summary>
 		public List<long> ListClaimNumsNotConfirmed=new List<long>();
 

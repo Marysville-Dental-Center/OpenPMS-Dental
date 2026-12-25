@@ -32,10 +32,11 @@ namespace UiRefreshTests {
 
 		///<summary>What the API answers for a claim that may be with the payer. check: Waiting (looked for), NotFound (the looks are over); "refused": the payer refused the claim.</summary>
 		internal static ClearinghouseDelivery MakeDelivery(string check) {
-			DateTimeOffset dateTimeSent=new DateTimeOffset(2026,12,21,10,30,0,TimeSpan.Zero);
+			DateTimeOffset dateTimeSent=new DateTimeOffset(new DateTime(2026,12,21,10,30,0));//this computer's time, as it is shown
+			long num=check=="refused" ? 41 : check=="Waiting" ? 42 : 43;
 			bool isPayer=check!="refused";
-			ClearinghouseDelivery clearinghouseDelivery=new ClearinghouseDelivery { DeliveryNum=41,BatchNum=7,ClaimIdentifier="EX1041",ClaimNum=1041,PatNum=2041,PayerNum=3,State="Failed",
-				MayBeWithPayer=isPayer };
+			ClearinghouseDelivery clearinghouseDelivery=new ClearinghouseDelivery { DeliveryNum=num,BatchNum=7,ClaimIdentifier="EX10"+num,ClaimNum=1000+num,PatNum=2000+num,PayerNum=3,State="Failed",
+				MayBeWithPayer=isPayer,DateTimeCreated=dateTimeSent };
 			ClearinghouseDeliveryPart clearinghouseDeliveryPart=new ClearinghouseDeliveryPart { PartNum=1,Channel="Electronic",State="Failed",Contents=new List<string> { "Claim" },Attempts=1,
 				MayBeWithPayer=isPayer,DateTimeSent=dateTimeSent,FailReason=isPayer ? REASON : "The payer's site refused the subscriber ID.",
 				FailureClass=isPayer ? "MayBeWithPayer" : "PayerRefused",WaitingFor=check=="Waiting" ? "RecentClaimsCheck" : null };
@@ -69,7 +70,7 @@ namespace UiRefreshTests {
 					Prefs.UpdateBool(PrefName.AccountShowPaymentNums,true);
 					List<(string name,string status,string check,long claimNum)> listClaims=new List<(string,string,string,long)>();
 					foreach((string name,string status,string check) in new[] { ("looked-for","S","Waiting"),("looked-for-set-back","W","Waiting"),("not-found","S","NotFound"),
-						("not-found-set-back","W","NotFound"),("refused-set-back","W","refused") })
+						("not-found-set-back","W","NotFound") })
 					{
 						listClaims.Add((name,status,check,AccountClaimDeliveryGallery.InsertClaim(patNum,status)));
 					}
@@ -130,7 +131,7 @@ namespace UiRefreshTests {
 			List<(long,ClaimDeliveryState)> listWarned=new List<(long,ClaimDeliveryState)> { (1,OpenPmsApiClaimDelivery.GetState(MakeDelivery("Waiting"))),
 				(2,OpenPmsApiClaimDelivery.GetState(MakeDelivery("NotFound"))) };
 			Func<long,string> funcGetClaimText=x => x==1 ? "Sample, Jordan, 12/21/2026, Example Mutual" : "Test, Riley, 12/18/2026, Example Dental Plan";
-			string question=(string)typeof(OpenPmsApiClaimDelivery).GetMethod("GetWarnedQuestion",FLAGS)!.Invoke(null,new object[] { listWarned,"",funcGetClaimText,funcSame })!;
+			string question=(string)typeof(OpenPmsApiClaimDelivery).GetMethod("GetWarnedQuestion",FLAGS)!.Invoke(null,new object[] { listWarned,"",funcGetClaimText,funcSame,true })!;
 			ClaimDeliveryGallery.Show(folder,"7-insurance-claims-send-or-print","Send",question,MessageBoxButtons.YesNo,IDNO,messageBoxIcon,messageBoxDefaultButton);
 		}
 

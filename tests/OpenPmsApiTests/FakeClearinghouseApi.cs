@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 
@@ -23,6 +24,8 @@ namespace OpenPmsApi.Tests {
 		public string Ack { get; set; }=MakeInterchange("FA","999");
 		///<summary>A batch is refused with this problem code (400), when set.</summary>
 		public string BatchProblemCode { get; set; }="";
+		///<summary>MAY-BE-WITH-PAYER: a batch is refused (409) unless SendAnyway names every one of these deliveries.</summary>
+		public List<ProblemMayBeWithPayerItem> ListMayBeWithPayer { get; }=new List<ProblemMayBeWithPayerItem>();
 		///<summary>So many batches are refused as busy (409) before one is taken.</summary>
 		public int CountBatchBusy { get; set; }
 		///<summary>Batches are refused because another one has their numbers (409).</summary>
@@ -149,6 +152,22 @@ namespace OpenPmsApi.Tests {
 			}
 			if(BatchProblemCode!="") {
 				return FakeApiServer.Problem(400,BatchProblemCode,"The batch is not valid X12.");
+			}
+			string query=Uri.UnescapeDataString(recordedRequest.PathAndQuery);
+			string[] arraySendAnyway=query.Contains("SendAnyway=") ? query.Substring(query.IndexOf("SendAnyway=",StringComparison.Ordinal)+11).Split('&')[0].Split(',') : Array.Empty<string>();
+			List<ProblemMayBeWithPayerItem> listItems=ListMayBeWithPayer.FindAll(x => !arraySendAnyway.Contains(x.DeliveryNum.ToString(CultureInfo.InvariantCulture)));
+			if(listItems.Count>0) {
+				Problem problem=new Problem { Type="https://api.example.com/problems/may_be_with_payer",Title="Claims of this batch may be with the payer.",Status=409,Code="may_be_with_payer",
+					MayBeWithPayer=listItems };
+				JsonNode jsonNode=JsonSerializer.SerializeToNode(problem,ApiJson.Options)!;
+				foreach(JsonNode? jsonNodeItem in jsonNode["MayBeWithPayer"]!.AsArray()) {//required and null, as the API writes them; the options leave a null out
+					foreach(string name in new[] { "ClaimNum","LookedForUntil" }) {
+						if(jsonNodeItem![name]==null) {
+							jsonNodeItem[name]=null;
+						}
+					}
+				}
+				return (409,jsonNode.ToJsonString(),"","application/problem+json",false,false);
 			}
 			if(CountBatchBusy>0) {
 				CountBatchBusy--;

@@ -121,14 +121,19 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 		}
 
 		///<summary>Sends an 837 batch (submitClearinghouseBatch) and returns its acknowledgement, a 999 or a TA1. idempotencyKey: one per batch, so a
-		///retry replays the first answer instead of sending the claims twice.</summary>
-		public string SubmitBatch(string x837,string idempotencyKey) {
+		///retry replays the first answer instead of sending the claims twice. enumerableSendAnyway: the deliveries of a 409 may_be_with_payer whose claims a person decided to send again,
+		///never set by software.</summary>
+		public string SubmitBatch(string x837,string idempotencyKey,IEnumerable<long>? enumerableSendAnyway=null) {
 			CheckServed();
 			ApiCall apiCall=new ApiCall(ApiOperations.SubmitClearinghouseBatch) {
 				X12Body=x837,
 				IdempotencyKey=idempotencyKey,
 				Timeout=TimeSpan.FromSeconds(120),
 			};
+			string sendAnyway=string.Join(",",(enumerableSendAnyway??Array.Empty<long>()).Select(x => x.ToString(CultureInfo.InvariantCulture)));
+			if(sendAnyway!="") {
+				apiCall.Query=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("SendAnyway",sendAnyway) };
+			}
 			ApiX12Answer apiX12Answer=_funcSession().SendX12(apiCall);
 			if(apiX12Answer.X12==null) {
 				throw new ApiException(apiCall.Operation.OperationId,apiX12Answer.Status,"invalid_answer","","The OpenPMS API's answer to the claim batch has no "

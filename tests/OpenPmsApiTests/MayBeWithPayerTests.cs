@@ -46,7 +46,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(claimDeliveryState.IsLookedFor && claimDeliveryState.IsMayBeWithPayer && !claimDeliveryState.IsRetriedByApi);
 			Assert.AreEqual("May be with the payer: don't send it again",Account("Sent",Make(1,"Waiting")));
 			Assert.AreEqual("Waiting to Send (may be with the payer: don't send it)",Account("Waiting to Send",Make(1,"Waiting")),"Not like a claim to send.");
-			string expected="This claim may already be with the payer. Don't send it again. It is being looked for on the payer's site. The next look is "+DueText+".";
+			string expected="May be with the payer: don't send it again. Next look on its site: "+DueText+".";
 			foreach(bool isClaimWaiting in new[] { false,true }) {
 				Assert.AreEqual(expected+" The site stopped answering",OpenPmsApiClaimDelivery.GetText(claimDeliveryState,isClaimWaiting,x => x),"Not \"It goes out once\".");
 			}
@@ -62,8 +62,7 @@ namespace OpenPmsApi.Tests {
 				ClearinghouseDelivery clearinghouseDelivery=Make(2,"NotFound",isMayBeWithPayer);
 				ClaimDeliveryState claimDeliveryState=OpenPmsApiClaimDelivery.GetState(clearinghouseDelivery);
 				Assert.IsTrue(claimDeliveryState.IsMayBeWithPayer && !claimDeliveryState.IsLookedFor && !claimDeliveryState.IsRetriedByApi);
-				Assert.AreEqual("Failed: This claim may already be with the payer. Not found on the payer's site in 3 days. Look on the site or call the payer before you send it again. "
-					+"The site stopped answering",OpenPmsApiClaimDelivery.GetText(claimDeliveryState,x => x));
+				Assert.AreEqual("Failed: ask the payer before you send it again. Not found on its site in 3 days. The site stopped answering",OpenPmsApiClaimDelivery.GetText(claimDeliveryState,x => x));
 				Assert.AreEqual("Failed: check with the payer before resending",Account("Sent",clearinghouseDelivery));
 				Assert.AreEqual("Waiting to Send (check with the payer first)",Account("Waiting to Send",clearinghouseDelivery));
 				ClaimRetry claimRetry=OpenPmsApiClaimsToSend.GetRetry(clearinghouseDelivery,null)!;
@@ -118,6 +117,7 @@ namespace OpenPmsApi.Tests {
 				StringAssert.EndsWith(text,"Sent again, it could reach the payer twice. Go on anyway?");
 				foreach(string question in new[] { OpenPmsApiClaimDelivery.GetSendAgainQuestion(claimDeliveryState,x => x),OpenPmsApiClaimDelivery.GetSendNowQuestion(claimDeliveryState,x => x) }) {
 					StringAssert.StartsWith(question,"This claim may already be with the payer.");
+					Assert.IsFalse(question.Contains("If the claim is on the payer's site"),"That it is not there would be no reason to send it.");
 				}
 			}
 			Assert.IsNull(OpenPmsApiClaimDelivery.GetResendQuestion(OpenPmsApiClaimDelivery.GetState(Make(6,"",false))),"The payer does not have it: as before.");
@@ -176,6 +176,79 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(OpenPmsApiClaimDelivery.GetWarnedQuestion(new List<(long,ClaimDeliveryState)>(),message,x => "",x => x),"It could not be checked whether the payer already has");
 		}
 		#endregion Before it goes again
+
+		#region The API's own lock on a batch
+		///<summary>A batch of three claims with the program's own 837: two of them may be with the payer. No: nothing goes, nothing more is said, and the two are known. Yes: the same batch
+		///with those deliveries, under a key of its own.</summary>
+		[TestMethod]
+		public void ABatch_RefusedByTheApi_GoesOnlyWhenAPersonSaysYes() {
+			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi();
+			fakeApiServer.Clearinghouse=fakeClearinghouseApi;
+			using ApiTransport apiTransport=ApiTestKit.CreateTransport(fakeApiServer.Address,new List<string>());
+			ApiSession apiSession=ApiSession.Open(apiTransport,TimeProvider.System,7,ApiAuthMethod.Password,"EXAMPLE-WS1",null);
+			ClearinghouseApiClient clearinghouseApiClient=new ClearinghouseApiClient(() => apiSession);
+			Clearinghouse clearinghouse=new Clearinghouse { ClearinghouseNum=3,HqClearinghouseNum=3,CommBridge=EclaimsCommBridge.OpenPmsApi };
+			string x837=FakeClearinghouseApi.MakeInterchange("HC","837",11);
+			fakeClearinghouseApi.ListMayBeWithPayer.Add(new ProblemMayBeWithPayerItem { DeliveryNum=41,ClaimNum=1,ClaimIdentifier="EX1",LookedForUntil=_dateTimeDue });
+			fakeClearinghouseApi.ListMayBeWithPayer.Add(new ProblemMayBeWithPayerItem { DeliveryNum=42,ClaimNum=null,ClaimIdentifier="EX2" });
+			List<ClaimSendQueueItem> listClaimSendQueueItems=new long[] { 1,2,3 }.Select(x => new ClaimSendQueueItem { ClaimNum=x,PatName="Sample, Claim "+x,Carrier="Example Mutual",
+				DateService=new DateTime(2026,12,20) }).ToList();
+			List<string> listAsked=new List<string>();
+			bool isYes=false;
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			bool Send(out string error) => OpenPmsApiClearinghouse.SendBatch(clearinghouseApiClient,clearinghouse,11,x837,out string _,out error,x => { },
+				x => OpenPmsApiClearinghouse.IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => y));
+			//Nobody to ask: the API's reason.
+			Assert.IsFalse(Send(out string error));
+			Assert.AreEqual("Claims of this batch may be with the payer.",error);
+			//No.
+			claimLaunchReport.FuncAskWarning=x => { listAsked.Add(x); return isYes; };
+			claimLaunchReport.TextOthers="The others stay.";
+			Assert.IsFalse(Send(out error));
+			Assert.AreEqual("",error);
+			CollectionAssert.AreEqual(new List<long> { 1 },claimLaunchReport.ListClaimNumsNotConfirmed);
+			Assert.AreEqual(0,fakeClearinghouseApi.ListBatches.Count);
+			Assert.AreEqual("The payer may already have these claims. Sent again, they could reach the payer twice:\r\n\r\nSample, Claim 1, "+new DateTime(2026,12,20).ToShortDateString()
+				+", Example Mutual (being looked for on the payer's site until "+DueText+")\r\nEX2\r\n\r\nLook on the payer's site or call the payer first. Send or print them anyway? "
+				+"The others stay.",listAsked.Single());
+			//Yes.
+			isYes=true;
+			fakeApiServer.ClearRequests();
+			Assert.IsTrue(Send(out error),error);
+			List<RecordedRequest> listRequests=fakeApiServer.GetRequests().Where(x => x.PathAndQuery.StartsWith("/api/v1/clearinghouse/batches",StringComparison.Ordinal)).ToList();
+			Assert.AreEqual(2,listRequests.Count);
+			Assert.IsFalse(listRequests[0].PathAndQuery.Contains("SendAnyway"));
+			StringAssert.EndsWith(Uri.UnescapeDataString(listRequests[1].PathAndQuery),"?SendAnyway=41,42");
+			Assert.AreEqual(listRequests[0].Body,listRequests[1].Body,"The same batch.");
+			Assert.AreNotEqual(listRequests[0].GetHeader("Idempotency-Key"),listRequests[1].GetHeader("Idempotency-Key"));
+			//Confirmed a moment ago: not asked twice, but for a claim the API knows only by its number.
+			listAsked.Clear();
+			isYes=false;
+			claimLaunchReport.ListClaimNumsConfirmed.Add(1);
+			Assert.IsFalse(Send(out error));
+			Assert.AreEqual(1,listAsked.Count);
+			fakeClearinghouseApi.ListMayBeWithPayer.RemoveAt(1);
+			Assert.IsTrue(Send(out error),error);
+			Assert.AreEqual(1,listAsked.Count);
+		}
+
+		///<summary>Named and refused all the same: not asked for ever.</summary>
+		[TestMethod]
+		public void ABatch_StillRefusedAfterYes_IsARefusal() {
+			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi();
+			fakeApiServer.Clearinghouse=fakeClearinghouseApi;
+			using ApiTransport apiTransport=ApiTestKit.CreateTransport(fakeApiServer.Address,new List<string>());
+			ApiSession apiSession=ApiSession.Open(apiTransport,TimeProvider.System,7,ApiAuthMethod.Password,"EXAMPLE-WS1",null);
+			fakeClearinghouseApi.BatchProblemCode="may_be_with_payer";//names no delivery
+			int countAsked=0;
+			Assert.IsFalse(OpenPmsApiClearinghouse.SendBatch(new ClearinghouseApiClient(() => apiSession),new Clearinghouse { HqClearinghouseNum=3,CommBridge=EclaimsCommBridge.OpenPmsApi },11,
+				FakeClearinghouseApi.MakeInterchange("HC","837",11),out string _,out string error,x => { },x => { countAsked++; return true; }));
+			Assert.AreEqual(0,countAsked);
+			Assert.AreNotEqual("",error);
+		}
+		#endregion The API's own lock on a batch
 
 		///<summary>A question of the API that this version of the program does not know is no place for Enter.</summary>
 		[TestMethod]

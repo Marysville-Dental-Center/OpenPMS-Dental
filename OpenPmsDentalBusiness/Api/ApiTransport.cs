@@ -707,6 +707,7 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
 			apiException.Question=GetQuestion(problem,arrayAnswer);
+			apiException.MayBeWithPayer=GetMayBeWithPayer(problem);
 			apiException.Entry=GetEntry(arrayAnswer);
 			if(status==409 && code==SetupLists.SetupListCalls.CodeConfirmRequired) {
 				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
@@ -775,6 +776,16 @@ namespace OpenPmsDentalBusiness.Api {
 				CodeNum=GetMember(arrayAnswer,"CodeNum",0),Entry=GetEntry(arrayAnswer),
 				ProcNoteNum=GetMember(arrayAnswer,"ProcNoteNum",0),
 			};
+		}
+
+		///<summary>The most deliveries of a refused batch that are kept.</summary>
+		internal const int MAY_BE_WITH_PAYER_MAX=1000;
+
+		///<summary>MAY-BE-WITH-PAYER: the deliveries a refused batch's claims have, each once.</summary>
+		private static IReadOnlyList<ProblemMayBeWithPayerItem> GetMayBeWithPayer(Problem? problem) {
+			return (problem?.MayBeWithPayer??new List<ProblemMayBeWithPayerItem>()).Where(x => x!=null && x.DeliveryNum>0).GroupBy(x => x.DeliveryNum).Select(x => x.First())
+				.Take(MAY_BE_WITH_PAYER_MAX).Select(x => new ProblemMayBeWithPayerItem { DeliveryNum=x.DeliveryNum,ClaimNum=x.ClaimNum,ClaimIdentifier=CleanText(x.ClaimIdentifier,40),
+					LookedForUntil=x.LookedForUntil }).ToList();
 		}
 
 		///<summary>The place of the entry that a problem names, from 0; -1 for none.</summary>

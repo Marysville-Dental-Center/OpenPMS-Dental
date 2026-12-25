@@ -3397,7 +3397,7 @@ namespace OpenPmsDental{
 					listClaimSendQueueItems.Add(claimSendQueueItemsArrayCA[0]);
 					EnumClaimMedType enumClaimMedType=claimSendQueueItemsArrayCA[0].MedType;
 					using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
-					ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed };
+					ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed,FuncAskWarning=ClaimL.AskWarning };
 					bool isSent;
 					if(!ResendClaimRouted(claimLaunchReport,out isSent)) {
 						isSent=Eclaims.SendBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,
