@@ -700,7 +700,7 @@ namespace OpenPmsDentalBusiness.Api {
 					isDateLimit|=code==CodeDateLimit;
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,
 						GetForbiddenMessage(apiOperation,code,title,CleanLines(problem?.Detail,1000),listPermissions,isDateLimit)) {
-						UserDetail=AddPermissions(GetUserDetail(apiOperation,code,problem),listPermissions,isDateLimit),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
+						IsPermissionNamed=listPermissions.Count>0,UserDetail=AddPermissions(GetUserDetail(apiOperation,code,problem),listPermissions,isDateLimit),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
 			}
 			string message=status==503 && code==CodeStoreUnavailable ? MessageStoreUnavailable : title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {

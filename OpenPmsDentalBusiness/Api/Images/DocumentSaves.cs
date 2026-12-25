@@ -87,8 +87,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				if(isStored) {
 					DiscardFile(fileKey);
 				}
-				if(documentOrigin==DocumentOrigin.None && ex.Code==ImagesCalls.CodeNotGranted) {
-					throw ImagesCalls.MakeNotGranted(ex,EnumPermType.ImageCreate);
+				if(documentOrigin==DocumentOrigin.None && ex is ApiForbiddenException apiForbiddenException && ImagesCalls.IsUnnamed(apiForbiddenException)) {
+					throw ImagesCalls.MakeNotGranted(apiForbiddenException,EnumPermType.ImageCreate);
 				}
 				throw;
 			}
@@ -181,9 +181,6 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private static ApiResponse<JsonObject> SaveAskingSize(long docNum,Func<Size>? funcGetSize,Func<ApiResponse<JsonObject>> funcSave) {
 			try {
 				return funcSave();
-			}
-			catch(ApiException ex) when(ex.Code==ImagesCalls.CodeNotGranted) {//the operation names three permissions; a gesture on a stored image is an edit
-				throw ImagesCalls.MakeNotGranted(ex,EnumPermType.ImageEdit);
 			}
 			catch(ApiException ex) when(ex.Code=="image_size_required" && funcGetSize!=null) {
 				Size size=funcGetSize();

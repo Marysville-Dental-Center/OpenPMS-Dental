@@ -108,7 +108,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				try {
 					fileName=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",recordFile,captureImage.File,fileKey).Value!.FileName;
 				}
-				catch(ApiException ex) when(ex.Code==ImagesCalls.CodeNotGranted) {
+				catch(ApiForbiddenException ex) when(ImagesCalls.IsUnnamed(ex)) {
 					throw ImagesCalls.MakeNotGranted(ex,captureToFile.Recovery?.Kind==KindReassigned ? EnumPermType.ImageEdit : EnumPermType.ImageCreate);
 				}
 				listStored.Add((fileKey,fileName));

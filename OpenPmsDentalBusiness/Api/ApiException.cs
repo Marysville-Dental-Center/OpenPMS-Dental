@@ -206,6 +206,9 @@ namespace OpenPmsDentalBusiness.Api {
 
 	///<summary>403: the signed-in user may not do this (the API checks the program's own permissions on every request).</summary>
 	public class ApiForbiddenException:ApiException {
+		///<summary>The API named the permissions that would have been enough (Problem.Permissions), and the message has them.</summary>
+		public bool IsPermissionNamed { get; internal set; }
+
 		public ApiForbiddenException(string operationId,string code,string requestId,string message)
 			:base(operationId,403,code,requestId,message)
 		{

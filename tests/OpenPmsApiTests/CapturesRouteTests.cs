@@ -179,6 +179,9 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not granted");
 			ApiException ex=Assert.Throws<ApiException>(() => CaptureSaves.File(captureToFile));
 			Assert.AreEqual("Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.ImageCreate)+".",ex.Message);
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not granted",x => x["Permissions"]=new JsonArray("ImageEdit"));
+			ex=Assert.Throws<ApiException>(() => CaptureSaves.File(captureToFile));
+			Assert.AreEqual("Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.ImageEdit)+".",ex.Message,"What the API says it needed.");
 		}
 
 		[TestMethod]

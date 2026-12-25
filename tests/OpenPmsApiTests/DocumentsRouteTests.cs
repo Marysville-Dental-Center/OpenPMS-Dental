@@ -187,7 +187,8 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		///<summary>The API decides by the origin, so its operation names no permission: the program says which one was missing.</summary>
+		///<summary>The API decides by the origin, so its operations for a new document name no permission: what the API says it needed is shown, and one that doesn't say it yet gets the permission that the
+		///program asked for.</summary>
 		[TestMethod]
 		public void ARefusalForAPermission_NamesTheOneThatWasAsked() {
 			_kit.Api.Serve(ApiOperations.CreateDocument,call => throw new FakeSetupListsApi.Refusal(403,"not_granted","Needs Sheet Edit"));
@@ -196,10 +197,15 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_kit.TakeRequests().Contains("POST /documents/Files/Discard"));
 			ex=Assert.Throws<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:B.DocumentOrigin.Sheet));
 			StringAssert.StartsWith(ex.Message,"Needs Sheet Edit");//with the API's detail
+			_kit.Api.Serve(ApiOperations.CreateDocument,call => throw new FakeSetupListsApi.Refusal(403,"not_granted","Not granted",x => x["Permissions"]=new JsonArray("SheetEdit")));
+			foreach(B.DocumentOrigin documentOrigin in new[] { B.DocumentOrigin.None,B.DocumentOrigin.Sheet }) {
+				ex=Assert.Throws<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:documentOrigin));
+				Assert.AreEqual("Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.SheetEdit)+".",ex.Message,documentOrigin.ToString());
+			}
 			B.Document documentOld=Stored();
 			B.Document document=documentOld.Copy();
 			document.Description="Mine";
-			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not granted");
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not granted",x => x["Permissions"]=new JsonArray("ImageEdit"));
 			ex=Assert.Throws<ApiException>(() => DocumentSaves.Change(document,documentOld,DocumentGesture.ItemInfo));
 			Assert.AreEqual("Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.ImageEdit)+".",ex.Message);
 		}
