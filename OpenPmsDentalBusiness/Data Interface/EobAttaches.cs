@@ -200,7 +200,7 @@ namespace OpenPmsDentalBusiness{
 			DeleteOfCancelledPayment(eobAttachNum);
 		}
 
-		///<summary>For ImageStore.DeleteEobAttachesOfCancelledPayment alone, which is not routed.</summary>
+		///<summary>For ImageStore.DeleteEobAttachesOfCancelledPayment alone.</summary>
 		public static void DeleteOfCancelledPayment(long eobAttachNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eobAttachNum);

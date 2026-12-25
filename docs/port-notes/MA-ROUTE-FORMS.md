@@ -51,8 +51,7 @@ Every method that writes one of them is routed or starts with `ImagesCalls.Check
 
 | Part | Tables | What is missing |
 |---|---|---|
-| The EOBs of a new insurance payment that is cancelled (`ImageStore.DeleteEobAttachesOfCancelledPayment`) | `eobattach` | the API is to do it with the payment's delete (below, 1). Direct until then, also with the area on: the one marked block |
-| The file of an amendment | `ehramendment` | the program's routing (below, 7); the table is the EHR's |
+| The EOBs of a new insurance payment that is cancelled, while the claims are not the API's (`ImageStore.DeleteEobAttachesOfCancelledPayment`) | `eobattach` | the API does it with the payment's delete (`ClaimPaymentsRouted.DeleteCancelled`), and without the claims area that delete is the program's. The one marked block |
 | eForm import rules | `eformimportrule` | nothing: no import reads them and their window is not opened. They stay direct |
 | The Central Manager's transfer to another office | `sheet`, `sheetfield` of the other office's database | nothing: it is [designed anew](../specs/api-images-forms.md#10-questions-for-the-owner); it has a writer of its own (`SaveNewSheetListOtherOffice`) |
 | Merging image categories (`Defs`), renaming a patient field, deleting an auto note | columns of these tables | nothing: the API does it with those saves. They stop, or write beside it, when their own area is still off (see the last section) |
@@ -91,8 +90,8 @@ number in the list below), or **CLOSE (program)**.
 | 15 | A signature cleared by a changed answer | no word in the Audit Trail | with the save's line | OWNER (section 10 of the design, "Decided, not asked") |
 | 16 | A chart letter saved in the word processor after the user who opened it signed off | a version by that user | the same: sent in their name (below) | none |
 | 17 | A referral letter deleted in the Chart | no permission | Sheet Delete | BUG (fixed in the program by another track: the Chart asks Sheet Delete) |
-| 18 | The EOB of an insurance payment that stays, deleted | Insurance Payment Edit for the payment's date, and a line | the same in the program; the API takes Insurance Payment Create too and writes no line | OWNER (2026-12-24); CLOSE (API), 3 |
-| 19 | The EOBs of a new payment that is cancelled | deleted with it, files too, without a permission of their own | the same, by the program | CLOSE (API), 1 |
+| 18 | The EOB of an insurance payment that stays, deleted | Insurance Payment Edit for the payment's date, and a line | the same | OWNER (2026-12-24) |
+| 19 | The EOBs of a new payment that is cancelled | deleted with it, files too, without a permission of their own | the same, in one request; the payment's line says how many went; a file in use stops it, and the message says so | closed, 1 |
 | 20 | A file over 16 MB: a scanned EOB of many pages, a letter with pictures | saved | saved, up to what the server's store takes (1,024 MB unless it is set otherwise) | closed, 4 |
 | 21 | A layout that is used, deleted | the program's words for each use | the API's words with the names | CLOSE (API), 5 |
 | 22 | Sheets sent to the kiosk: the order of their rows | fields, then parameters | parameters first, as in Fill Sheet | no effect: the signature is made later, over the order stored |
@@ -100,7 +99,7 @@ number in the list below), or **CLOSE (program)**.
 | 24 | Save of an eForm nobody changed, the first time after it was made | written again without the seconds of its date, with a line that it was edited | read, and nothing is saved or logged | BUG 68 |
 | 25 | A chart letter's version when who opened it may no longer edit it (hidden, locked out, the permission or its date limit gone since) | stored: the permission is asked at opening alone | refused, and the edit is kept | BUG 69 |
 
-25 rows: 12 bugs of the program, 6 of the owner, 3 to close by the API (one of them also the owner's), 2 without effect, 2 closed, none by the program.
+25 rows: 12 bugs of the program, 7 of the owner, 1 to close by the API, 2 without effect, 3 closed, none by the program.
 
 The same, although it is done another way:
 
@@ -134,8 +133,12 @@ serves everything about images. The program takes 5 up already: a layout in use 
 nothing: the window stores the group as it opens already, and the program sends it so. **To close by the program**, before the area is switched on:
 
 - ~~4~~: closed with [MA-ROUTE-IMAGES](MA-ROUTE-IMAGES.md): a file of any size is sent, and the server says when its store does not take it. An answer is still 16 MB at most.
-- 7: the file of an amendment, with the routing of the EHR's records ([MA-ROUTE-CHART](MA-ROUTE-CHART.md#not-routed)).
-- 1: the marked direct block goes when `DeleteEobs` is served.
+- ~~7~~: closed with the routing of the EHR's records ([MA-ROUTE-CHART](MA-ROUTE-CHART.md)).
+- ~~1~~: closed: with images and claims routed, a cancelled payment is one `deleteClaimPayment` with `DeleteEobs`.
+
+**Served at `b716e25c`** and read against the program on 2026-12-25 (not run; `crates/api/src/routes/core/stored_files.rs`, `claims_pay.rs`): 1, 3, 7, and `attachEob` with `getEobFile`. The same: whose EOB it is, the date it has, the words in the
+Audit Trail, no permission of its own for the pre-authorization's, a file that is gone already is no failure, an amendment's earlier file goes after the new one has its place. The payment's EOBs go with it for who made it, for 24 hours or
+as long as they stay signed in; after that it is deleted like any other, and refused while it has EOBs.
 
 ## Before the area is switched on
 

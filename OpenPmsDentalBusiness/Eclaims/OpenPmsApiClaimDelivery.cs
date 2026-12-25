@@ -566,7 +566,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private const int CLAIMS_READ_ONE_BY_ONE=5;
 		public const string QuestionWarned="Sent again, it could reach the payer twice. Go on anyway?";
 		public const string QuestionWarnedClaims="The payer may already have these claims. Sent again, they could reach the payer twice:";
-		public const string QuestionWarnedAsk="Look on the payer's site or call the payer first. Send or print them anyway?";
+		public const string QuestionWarnedAsk="Ask the payer first. Send or print them anyway?";
 		public const string MessageOthersStay="No sends nothing now and takes these claims out of the selection: the next click sends the others.";
 		public const string QuestionNotChecked="It could not be checked whether the payer already has these claims:";
 		public const string QuestionNotCheckedAsk="Send or print them anyway?";

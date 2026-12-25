@@ -2555,8 +2555,7 @@ namespace OpenPmsDental{
 				//The user attached EOBs to the new claim payment and then clicked cancel. Then the user was asked if they wanted to delete the payment and they chose yes.
 				//Since we are deleting the claim payment we must remove the attached EOBs or else ClaimPayments.Delete() will throw an exception.
 				try {
-					ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);//their files too; nothing when the payment cannot be deleted
-					ClaimPaymentsRouted.Delete(claimPayment);//CLAIMS-MOVE G17 and G22: deleteClaimPayment with the claims area served
+					ClaimPaymentsRouted.DeleteCancelled(claimPayment);//their files too; nothing when the payment cannot be deleted
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);

@@ -646,9 +646,8 @@ namespace OpenPmsDental{
 						//No point in showing them a list of any secondary claims since they already decided how to handle them individually.
 						ShowSecondaryClaims();//always continues after this dlg
 					}
-					_claimPayment.IsPartial=false;
 					try {
-						ClaimPaymentsRouted.Update(_claimPayment,isPartialSent:true);//CLAIMS-MOVE-7 follow-up (G21): updateClaimPayment finishes it
+						ClaimPaymentsRouted.Finish(_claimPayment);//CLAIMS-MOVE-7 follow-up (G21): updateClaimPayment finishes it
 					}
 					catch(ApplicationException ex) {
 						MessageBox.Show(ex.Message);

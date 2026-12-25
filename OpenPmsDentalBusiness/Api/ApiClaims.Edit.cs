@@ -123,10 +123,11 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>deleteClaimPayment with the payment's ETag read now: the program's delete (its claim procedures detached, an automatic deposit
-		///removed, the security log). Throws ApiException (409 while an EOB is attached or the payment is on a deposit).</summary>
-		public static void DeleteClaimPayment(long claimPaymentNum) {
+		///removed, the security log). Throws ApiException (409 while an EOB is attached or the payment is on a deposit). isWithEobs: the EOBs of a
+		///payment that this user has just made go with it.</summary>
+		public static void DeleteClaimPayment(long claimPaymentNum,bool isWithEobs=false) {
 			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum),
-				IfMatch=GetClaimPaymentETag(claimPaymentNum) });
+				IfMatch=GetClaimPaymentETag(claimPaymentNum),Query=isWithEobs ? new[] { new KeyValuePair<string,string>("DeleteEobs","true") } : null });
 		}
 
 		///<summary>attachClaimsToClaimPayment with the payment's ETag read now: the claims' received, unattached rows attached as the batch window

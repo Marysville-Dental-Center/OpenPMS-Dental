@@ -69,17 +69,17 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(claimRetry.IsWarning,"No is Retry's default.");
 				string question=OpenPmsApiClaimsToSend.GetRetryQuestion(claimRetry,x => x);
 				Assert.IsFalse(question.Contains(OpenPmsApiClaimsToSend.MessageRetryNotWithPayer) || question.Contains("does not have"),question);
-				StringAssert.Contains(question,"Not found on the payer's site in 3 days. Look on the site or call the payer before you send it again.");
+				StringAssert.Contains(question,"Not found on the payer's site in 3 days. Ask the payer before you send it again.");
 			}
 			ClearinghouseDelivery deliveryNoDays=Make(2,"NotFound");
 			deliveryNoDays.Parts[0].DateTimeSent=null;
-			StringAssert.Contains(OpenPmsApiClaimsToSend.GetMayBeWithPayerMessage(deliveryNoDays.Parts,x => x),"Not found on the payer's site. Look on the site");
+			StringAssert.Contains(OpenPmsApiClaimsToSend.GetMayBeWithPayerMessage(deliveryNoDays.Parts,x => x),"Not found on the payer's site. Ask the payer");
 		}
 
 		[TestMethod]
 		public void NobodyCouldLook_OrTheApiDoesNotSay() {
 			foreach(ClearinghouseDelivery clearinghouseDelivery in new[] { Make(3,"Unavailable"),Make(3,"Unavailable",false),Make(3,""),Make(3,"",null) }) {
-				Assert.AreEqual("This claim may already be with the payer. Look on the site or call the payer before you send it again.",
+				Assert.AreEqual("This claim may already be with the payer. Ask the payer before you send it again.",
 					OpenPmsApiClaimsToSend.GetMayBeWithPayerMessage(clearinghouseDelivery.Parts,x => x));
 				Assert.AreEqual("Waiting to Send (check with the payer first)",Account("Waiting to Send",clearinghouseDelivery));
 			}
@@ -163,7 +163,7 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(question,"The payer may already have these claims. Sent again, they could reach the payer twice:");
 			StringAssert.Contains(question,"Sample, Claim 1: This claim may already be with the payer. Don't send it again.");
 			StringAssert.Contains(question,"Sample, Claim 2: This claim may already be with the payer. Not found on the payer's site in 3 days.");
-			StringAssert.EndsWith(question,"Look on the payer's site or call the payer first. Send or print them anyway?");
+			StringAssert.EndsWith(question,"Ask the payer first. Send or print them anyway?");
 			//Claims that never went through the API ask nothing of it.
 			fakeApiServer.ClearRequests();
 			Assert.AreEqual(0,OpenPmsApiClaimDelivery.ReadWarned(clearinghouseApiClient,new List<Etrans> { Sent(9,6),Sent(10,0,EtransType.ClaimPrinted) },GetCommBridge,out message).Count);
@@ -211,7 +211,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new List<long> { 1 },claimLaunchReport.ListClaimNumsNotConfirmed);
 			Assert.AreEqual(0,fakeClearinghouseApi.ListBatches.Count);
 			Assert.AreEqual("The payer may already have these claims. Sent again, they could reach the payer twice:\r\n\r\nSample, Claim 1, "+new DateTime(2026,12,20).ToShortDateString()
-				+", Example Mutual (being looked for on the payer's site until "+DueText+")\r\nEX2\r\n\r\nLook on the payer's site or call the payer first. Send or print them anyway? "
+				+", Example Mutual (being looked for on the payer's site until "+DueText+")\r\nEX2\r\n\r\nAsk the payer first. Send or print them anyway? "
 				+"The others stay.",listAsked.Single());
 			//Yes.
 			isYes=true;

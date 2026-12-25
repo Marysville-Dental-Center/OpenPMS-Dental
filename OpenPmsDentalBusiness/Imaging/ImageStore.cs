@@ -1567,7 +1567,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The EOBs, files and rows, of a new insurance payment whose entry is cancelled: call before the payment is deleted. It needs no permission of its own (owner,
 		///2026-12-24). Throws ApplicationException, with nothing deleted, when the payment cannot be deleted.
-		///MA-ROUTE-FORMS, not routed: the API is to do it with the payment's delete, and this stays direct until then (docs/port-notes/MA-ROUTE-FORMS.md).</summary>
+		///For ClaimPaymentsRouted.DeleteCancelled alone: with images and claims routed the API does it with the payment's delete (docs/port-notes/MA-ROUTE-FORMS.md).</summary>
 		public static void DeleteEobAttachesOfCancelledPayment(ClaimPayment claimPayment) {
 			string reason=ClaimPayments.GetReasonNotDeletable(claimPayment.ClaimPaymentNum);
 			if(reason!="") {

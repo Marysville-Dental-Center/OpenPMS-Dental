@@ -739,9 +739,10 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>CLAIMS-MOVE-4: the problem codes whose detail is the program's words for staff (the specification: claim_not_made, "the program's
 		///words in the problem's detail"). Every other detail never reaches the log, and the user only with a 403 that no permission would have changed (GetForbiddenMessage). PAYER-FREQ: payer_history_off and nothing_to_read
-		///(readWorkflowFrequencyCheck; docs/specs/payer-history-frequencies.md 1.3: Edit Appointment shows the problem's detail).</summary>
+		///(readWorkflowFrequencyCheck; docs/specs/payer-history-frequencies.md 1.3: Edit Appointment shows the problem's detail). file_in_use: a file that is open
+		///somewhere; its title only says that it was not deleted.</summary>
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
-			"payer_history_off","nothing_to_read" };
+			"payer_history_off","nothing_to_read","file_in_use" };
 
 		///<summary>A send refused with already_sent says in its detail what the claim's earlier send is at: that its letter waits to be printed, for example, and since when (specification
 		///4e7c43a). Without it staff read only that the claim was sent.</summary>

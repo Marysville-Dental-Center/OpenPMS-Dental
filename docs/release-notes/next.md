@@ -14,7 +14,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   back after a failure shows **Waiting to Send (last try failed)**, or that the payer may have it. On the screen only: statements keep Sent
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#in-the-account); [ACCT-DELIVERY](../specs/account-claim-delivery.md)).
 - **A claim the payer may already have is not sent twice:** when a payer's site stops answering, the claim is looked for there for some days, and a site can take a day or more to list it. Open PMS said that
-  such a claim is tried again by itself, or that it did not arrive. It now says **May be with the payer: don't send it again**, and then to look on the site or call the payer; and every way to send or
+  such a claim is tried again by itself, or that it did not arrive. It now says **May be with the payer: don't send it again**, and then to ask the payer; and every way to send or
   print it again (Edit Claim, Insurance Claims, Claims to Send) warns first, with No as the default
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#a-claim-that-may-be-with-the-payer); [MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)).
 - **A claim that is sent already and is not sent again says why:** which send it is about, for example that its letter still waits to be printed and mailed. Before, only that the claim was sent.

@@ -182,7 +182,7 @@ Sometimes the payer's site stops answering after the claim was entered. Then nob
 mean that the payer does not have it.** Sent twice, it can be refused as a duplicate, or be paid twice and asked back.
 
 - **"Don't send it again. It is being looked for on the payer's site":** the OpenPMS API looks for it several times over some days. Wait. When it finds the claim, the claim shows **Delivered**.
-- **"Not found on the payer's site in 3 days"** (or nobody could look): look on the payer's site or call the payer. Send the claim again only when the payer says that it does not have it.
+- **"Not found on the payer's site in 3 days"** (or nobody could look): call or write to the payer. Send the claim again only when the payer says that it does not have it.
 
 Open PMS warns before such a claim goes out again, whichever way: Edit Claim (Send, Resend, Send Now, Send Later, Print), Send E-Claims and Print in Insurance Claims, and Retry in Claims to Send. The
 warning names each claim, and its default answer is **No**. It never sends one by itself. In Insurance Claims, **No** sends nothing and leaves the other claims selected for the next click.

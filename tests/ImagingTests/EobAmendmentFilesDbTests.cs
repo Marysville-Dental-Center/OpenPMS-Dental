@@ -414,7 +414,7 @@ namespace ImagingTests {
 			UseAtoZ();
 			ClaimPayment claimPayment=InsertPayment(depositNum:987654);
 			EobAttach eobAttach=EobAmendmentFiles.AddEob(MakePdfFile(),EnumMode.ClaimPayment,claimPayment.ClaimPaymentNum,0);
-			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment));
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => ClaimPaymentsRouted.DeleteCancelled(claimPayment));
 			StringAssert.Contains(ex.Message,"attached to a deposit");
 			Assert.IsTrue(File.Exists(EobPath(eobAttach.FileName)));
 			Assert.IsNotNull(EobAttaches.GetOne(eobAttach.EobAttachNum));
@@ -428,11 +428,11 @@ namespace ImagingTests {
 			ClaimPayment claimPayment=InsertPayment(depositNum:0);
 			EobAttach eobAttach=EobAmendmentFiles.AddEob(MakePdfFile(),EnumMode.ClaimPayment,claimPayment.ClaimPaymentNum,0);
 			int countLogs=CountLogs(EnumPermType.InsPayEdit,0);
-			ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);
+			ClaimPaymentsRouted.DeleteCancelled(claimPayment);
+			Assert.IsNull(ClaimPayments.GetOne(claimPayment.ClaimPaymentNum));
 			Assert.IsFalse(File.Exists(EobPath(eobAttach.FileName)),"The file goes too.");
 			Assert.IsNull(EobAttaches.GetOne(eobAttach.EobAttachNum));
-			Assert.AreEqual(countLogs,CountLogs(EnumPermType.InsPayEdit,0),"The payment's own line says it.");
-			ClaimPayments.Delete(claimPayment);
+			Assert.AreEqual(countLogs,CountLogs(EnumPermType.InsPayEdit,0),"The payment's own line, the window's, says it.");
 		}
 		#endregion Deleting EOBs
 
@@ -907,8 +907,8 @@ namespace ImagingTests {
 
 		///<summary>MA-ROUTE-FORMS, bug 24: Edit Claim's cancel of a new payment takes the EOBs along through ImageStore, with their files.</summary>
 		[TestMethod]
-		public void CancelledPayment_DeletesItsEobsThroughImageStore() {
-			AssertBefore(Read("OpenPmsDental","Forms","FormClaimEdit.cs"),"ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);",
+		public void CancelledPayment_DeletesItsEobsWithIt() {
+			AssertBefore(Read("OpenPmsDental","Forms","FormClaimEdit.cs"),"ClaimPaymentsRouted.DeleteCancelled(claimPayment);",
 				"ShowProviderTransferWindow(claim,patient,family);");
 		}
 

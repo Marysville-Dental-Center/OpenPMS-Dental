@@ -40,10 +40,10 @@ false the program's code runs unchanged.
 - The security logs of the claim's save, the payment windows and the claim procedure's save are the API's; the Claim Procedure window's
   entries for a payment entry's rows are the API's since [CLAIMS-MOVE-13](CLAIMS-MOVE-13.md) (S5), and Edit Claim's "Claim saved" entry
   since [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md). Opened from the ERA claim payment window, the Claim Procedure window still writes its own.
-- `IsPartial` after the batch window's close was the API's (from the amounts) until the follow-up, which sends it (G21).
-- **To close by the API** (read at its service `9cc367a98`, 2026-12-25): attach and detach still set `IsPartial` from the amounts (`crates/core/src/claims/pay.rs:525`), where the program leaves it alone until the batch window is closed
-  (`ClaimProcs.AttachToPayment`, `DetachFromPayment`). So when the last claim is attached the payment is finished already, and the window's OK, which since `33a2e70b` needs no more than Insurance Payment Create for a payment that is
-  still partial, is taken for a change of a finished one and asks Insurance Payment Edit with its date. The finishing save also writes a line of its own in the Audit Trail beside the window's.
+- `IsPartial`: attaching and detaching a claim leave it, and the batch window's close finishes a partial payment (`ClaimPaymentsRouted.Finish`, G21), as in the program (closed by the API at `b716e25c`, 2026-12-25). The close sends
+  `IsPartial` alone: Insurance Payment Create is enough then, also for a check with an old date, while any other change asks Insurance Payment Edit with its date. Sent whole, a payment whose note still had a card number of an earlier
+  version came with another note, and was refused to whoever may only enter payments. The window writes the one line of its close in the Audit Trail, the API none. A close that is refused leaves the payment partial, and the next one
+  tries again.
 
 ## Follow-up: the save's columns, Recalculate, the deposit and the tracking status (G20, G21, G24, OpenPMS-Dental-API 2bbb8e5)
 
@@ -55,7 +55,7 @@ false the program's code runs unchanged.
 - **The deposit and the payment** (G21): `updateClaimPayment` takes `DepositNum` on every save. Edit Deposit's save goes through
   `ClaimPaymentsRouted.Update`; the deposit's delete and its detach set `DepositNum` 0 through `ClaimPaymentsRouted.DetachFromDeposit`
   (`Deposits.Delete`, `Deposits.DetachFromDeposit`; the customers' payments stay the program's). The batch window's close sends `IsPartial`
-  false, which the API accepts only when the amount equals the attached total; other saves leave it to the API. A changed `CheckDate` moves
+  false alone, which the API accepts only when the amount equals the attached total; other saves leave it to the API. A changed `CheckDate` moves
   the attached rows' `DateCP` (transfers excepted) and the security log is the window's, both the API's; the API works out `isDepNew`.
 - **A tracking entry's status** (G24): `updateClaimTracking` with `TrackingDefNum` sets the claim's `CustomTracking`, so the refusal is
   removed and the claim in memory takes the status as the window sets it.

@@ -11,6 +11,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
 	public static class ClaimsEditRouted {
@@ -158,20 +159,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The insurance payment's columns that ClaimPaymentToCreate takes, DepositNum when set (CLAIMS-MOVE-13, S7: the automatic deposit);
-		///for an update (isUpdate) DepositNum always, as ClaimPayments.Update writes the whole row (G21), and IsPartial when the window set it (isPartialSent: the batch window's close finishing the payment; otherwise
-		///the API keeps it, partial when the amount no longer equals the attached rows').</summary>
-		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment,bool isUpdate=false,bool isPartialSent=false) {
+		///for an update (isUpdate) DepositNum always, as ClaimPayments.Update writes the whole row (G21); the API keeps IsPartial, partial when the amount no longer equals the attached rows'.</summary>
+		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment,bool isUpdate=false) {
 			ClaimPaymentToUpdate claimPaymentUpdate=new ClaimPaymentToUpdate { CheckDate=Date(claimPayment.CheckDate),CheckAmt=Money(claimPayment.CheckAmt),
 				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=ClaimPayments.GetNoteToStore(claimPayment),ClinicNum=claimPayment.ClinicNum,
 				CarrierName=claimPayment.CarrierName,DateIssued=Date(claimPayment.DateIssued),PayType=claimPayment.PayType,PayGroup=claimPayment.PayGroup };
 			//CLAIMS-MOVE-13 (S7): createClaimPayment takes the deposit too (the automatic deposit Edit Insurance Payment's OK inserted first).
 			if(isUpdate || claimPayment.DepositNum!=0) {
 				claimPaymentUpdate.DepositNum=claimPayment.DepositNum;
-			}
-			if(isUpdate) {
-				if(isPartialSent) {
-					claimPaymentUpdate.IsPartial=claimPayment.IsPartial;
-				}
 			}
 			return ToJson(claimPaymentUpdate,new[] { ("CheckDate",claimPayment.CheckDate),("DateIssued",claimPayment.DateIssued) });
 		}
@@ -447,18 +442,17 @@ namespace OpenPmsDentalBusiness {
 			return claimPayment.ClaimPaymentNum;
 		}
 
-		///<summary>ClaimPayments.Update: the payment's columns with its deposit (G21); IsPartial sent when isPartialSent (the batch window's close),
-		///else as the API answers it. isDepNew is the program's (a new deposit's own check); the API works it out itself and checks the deposit's
+		///<summary>ClaimPayments.Update: the payment's columns with its deposit (G21); IsPartial as the API answers it. isDepNew is the program's (a new deposit's own check); the API works it out itself and checks the deposit's
 		///amount in the program's words. A CheckDate changed with claims attached moves their DateCP (SynchDateCP), and the security log is the
 		///window's (InsPayCreate on a just-made payment's first save, InsPayEdit otherwise), both the API's.</summary>
-		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,bool isPartialSent=false,ClaimPaymentAutoDeposit? autoDeposit=null) {
+		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,ClaimPaymentAutoDeposit? autoDeposit=null) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				ClaimPayments.Update(claimPayment,isDepNew);
 				return;
 			}
 			if(autoDeposit!=null) {
 				try {
-					CopyApiColumns(SaveWithDeposit(claimPayment,ApiOperations.UpdateClaimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true,isPartialSent:isPartialSent),
+					CopyApiColumns(SaveWithDeposit(claimPayment,ApiOperations.UpdateClaimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true),
 						autoDeposit),claimPayment);
 				}
 				catch(ApiException ex) {
@@ -466,7 +460,26 @@ namespace OpenPmsDentalBusiness {
 				}
 				return;
 			}
-			UpdateServed(claimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true,isPartialSent:isPartialSent),null);
+			UpdateServed(claimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true),null);
+		}
+
+		///<summary>The batch window's close, which finishes a partial payment whose claims come to its amount. IsPartial is sent alone: whoever may only enter insurance payments, or gave the check an
+		///old date, finishes what they made, but the API asks Insurance Payment Edit as soon as anything else would change, such as a card number that an earlier version left in the note.
+		///Refused, the payment is partial still, and the next close tries again.</summary>
+		public static void Finish(ClaimPayment claimPayment) {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				claimPayment.IsPartial=false;
+				try {
+					ClaimPayments.Update(claimPayment);
+				}
+				catch {
+					claimPayment.IsPartial=true;
+					throw;
+				}
+				return;
+			}
+			UpdateServed(claimPayment,new JsonObject { ["IsPartial"]=false },null);
+			claimPayment.IsPartial=false;
 		}
 
 		///<summary>MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.25): whether an insurance payment and its automatic deposit are saved in one call.</summary>
@@ -542,8 +555,23 @@ namespace OpenPmsDentalBusiness {
 				ClaimPayments.Delete(claimPayment);
 				return;
 			}
+			DeleteServed(claimPayment,isWithEobs:false);
+		}
+
+		///<summary>MA-ROUTE-FORMS: a new payment whose entry is cancelled, with the EOBs that were scanned into it, files and rows (owner, 2026-12-24: without a permission of their own). With images routed
+		///the API does both in one; else the EOBs are the program's, and go first, because Delete refuses a payment that has some. Nothing is deleted when the payment cannot be.</summary>
+		public static void DeleteCancelled(ClaimPayment claimPayment) {
+			if(ImagesCalls.IsOn() && ApiClaims.IsClaimsAreaServed()) {
+				DeleteServed(claimPayment,isWithEobs:true);
+				return;
+			}
+			ImageStore.DeleteEobAttachesOfCancelledPayment(claimPayment);
+			Delete(claimPayment);
+		}
+
+		private static void DeleteServed(ClaimPayment claimPayment,bool isWithEobs) {
 			try {
-				ApiClaims.DeleteClaimPayment(claimPayment.ClaimPaymentNum);
+				ApiClaims.DeleteClaimPayment(claimPayment.ClaimPaymentNum,isWithEobs);
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				//Gone already: the program's Delete returns quietly when the row is missing.

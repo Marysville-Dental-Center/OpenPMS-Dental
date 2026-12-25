@@ -21,12 +21,14 @@ one that may be with the payer whatever its `MayBeWithPayer` says; so does one t
 | The delivery | Claims to Send's Reason, the questions | The Account, Sent | The Account, Waiting to Send |
 |---|---|---|---|
 | looked for | This claim may already be with the payer. Don't send it again. It is being looked for on the payer's site. The next look is ... | May be with the payer: don't send it again | Waiting to Send (may be with the payer: don't send it) |
-| not found at the end | This claim may already be with the payer. Not found on the payer's site in 3 days. Look on the site or call the payer before you send it again. | Failed: check with the payer before resending | Waiting to Send (check with the payer first) |
+| not found at the end | This claim may already be with the payer. Not found on the payer's site in 3 days. Ask the payer before you send it again. | Failed: check with the payer before resending | Waiting to Send (check with the payer first) |
 | nobody could look, or nothing is known | the same without the sentence about the looks | the same | the same |
 | the payer does not have it (`MayBeWithPayer` false, no look) | as before | as before | as before |
 
 - **Edit Claim's Delivery row** has one line, so it says the same shorter, with the API's reason behind it: "May be with the payer: don't send it again. Next look on its site: ..." and "Failed: ask the payer
   before you send it again. Not found on its site in 3 days." (or "It may already have this claim.").
+- **No text sends staff to the payer's site** (since 2026-12-25; the pictures of the gallery still have the earlier words, "Look on the site or call the payer ..."): it is looked at already, and a claim that is not listed may still have
+  arrived (owner, 2026-12-24). The API's alerts say to call or write to the payer.
 - **The next look, not the end:** the API gives the time of the next look, not of the last one, so no end is promised.
 - **The days** are counted from the part's `DateTimeSent` to the last look; without them the sentence has no number.
 
@@ -65,6 +67,14 @@ The specification has one from `9fce35d` on; an API that serves it refuses such 
   deliveries in `SendAnyway`, under an idempotency key of its own; not asked again when all of them were confirmed in the same send. No sends nothing. The other way on is **Retry** in Claims to Send. When
   nobody can be asked (the program sends by itself), it is a refusal.
 - `beginLegacyClaimSend` is not called yet (a later slice of [legacy-claims-sending.md](../specs/legacy-claims-sending.md)); what it answers, and what the window does then, is in that design's section 6.2.
+
+**Read in the service** at `b716e25c`, 2026-12-25 (not run; `crates/api/src/ask_payer_first.rs`, `sent_once.rs`, `hand_on.rs`, `routes/clearinghouse_entries.rs`): what it asks, refuses and names is what the program takes:
+
+- The question names ten claims, each with until when it is looked for, and its text fits the 1,000 characters that the program reads. Its choices are sentences, which the program shows with not sending as the default.
+- A part that a stop of the service kept back goes by itself; until then the claim is `already_sent`. One that could not go for an hour fails with "send it again", as nothing of it went (`MayBeWithPayer` false).
+- **New alerts:** `clearinghouse_entry_unsettled.<n>` (what became of a claim sent to a payer cannot be saved) and `claim_on_hold.<n>`; both open as the others do, on the **Claims** tab.
+- `MayHaveBeenSent` is taken as the program sends it. Such a predetermination is not listed as due any more, and a new decision (No, then Yes) ends the doubt.
+- A Retry or a print whose answer was lost, sent again, is answered from its record for two days, and nothing is written twice.
 
 ## The program's own connections (Legacy Open Dental claims)
 

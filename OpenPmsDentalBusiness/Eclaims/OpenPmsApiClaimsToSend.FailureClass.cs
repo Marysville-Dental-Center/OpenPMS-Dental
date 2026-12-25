@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageWaitingWorkflowFix="Goes again by itself once that is fixed.";
 		public const string MessageWaitingWorkerRestart="Goes again by itself after a restart.";
 		///<summary>The words about a claim that may be with the payer (GetMayBeWithPayerMessage). Not in the payer's list proves nothing (OpenPMS-Dental-API 51261e6): a site can
-		///take a day or more to list a claim it took, so no text says that the payer does not have it because it was not found.</summary>
+		///take a day or more to list a claim it took, so no text says that the payer does not have it because it was not found, and none sends staff to look there (owner, 2026-12-24).</summary>
 		public const string MessageMayBeWithPayer="This claim may already be with the payer.";
 		public const string MessageDontSendAgain="Don't send it again.";
 		public const string MessageLookedFor="It is being looked for on the payer's site.";
@@ -44,7 +44,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageNotFound="Not found on the payer's site";
 		public const string MessageNotFoundIn="in";
 		public const string MessageNotFoundDays="days";
-		public const string MessageAskThePayer="Look on the site or call the payer before you send it again.";
+		public const string MessageAskThePayer="Ask the payer before you send it again.";
 		///<summary>The same in one line, for Edit Claim's Delivery row (GetMayBeWithPayerLine).</summary>
 		public const string LineDontSendAgain="May be with the payer: don't send it again.";
 		public const string LineNextLook="Next look on its site:";

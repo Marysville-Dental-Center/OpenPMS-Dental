@@ -362,7 +362,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ClaimPaymentUpdate_TheDepositAlways_IsPartialOnlyWhenTheWindowSetsIt() {
+		public void ClaimPaymentUpdate_TheDepositAlways_IsPartialNever() {
 			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
 			Fake.AnswerJson("updateClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
 			B.ClaimPayment claimPayment=new B.ClaimPayment { ClaimPaymentNum=90,CheckDate=new DateTime(2026,12,16),CheckAmt=80,DepositNum=33,IsPartial=false };
@@ -370,8 +370,38 @@ namespace OpenPmsApi.Tests {
 			JsonObject body=Fake.Calls.Last().BodyJson!.AsObject();
 			Assert.AreEqual(33L,(long)body["DepositNum"]!,"Edit Deposit's save (G21).");
 			Assert.IsFalse(body.ContainsKey("IsPartial"),"Not set by this window: the API keeps it.");
-			B.ClaimPaymentsRouted.Update(claimPayment,isPartialSent:true);
-			Assert.IsFalse((bool)Fake.Calls.Last().BodyJson!["IsPartial"]!,"The batch window's close finishes the payment.");
+		}
+
+		///<summary>The API lets whoever may only enter insurance payments finish one, but asks Insurance Payment Edit as soon as anything else would change: a card number in the note of an earlier version
+		///is masked by the program with every other save, which the API would take for a change.</summary>
+		[TestMethod]
+		public void ClaimPaymentFinish_SendsNothingElse_AndARefusedOneIsPartialStill() {
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
+			Fake.Answer("updateClaimPayment",call => FakeClaimsApi.Problem(422,"amounts_differ","The payment is not finished",null));
+			Fake.Answer("updateClaimPayment",call => FakeClaimsApi.Json(200,new ClaimPayment { ClaimPaymentNum=90,IsPartial=false }));
+			B.ClaimPayment claimPayment=new B.ClaimPayment { ClaimPaymentNum=90,CheckDate=new DateTime(2026,12,16),CheckAmt=80,DepositNum=33,IsPartial=true,
+				Note="Card 4111 1111 1111 1111" };
+			Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Finish(claimPayment));
+			Assert.IsTrue(claimPayment.IsPartial);
+			B.ClaimPaymentsRouted.Finish(claimPayment);
+			Assert.IsFalse(claimPayment.IsPartial);
+			Assert.AreEqual("{\"IsPartial\":false}",Fake.Calls.Last().BodyJson!.ToJsonString());
+			Assert.AreEqual("\"6\"",Fake.Calls.Last().IfMatch);
+		}
+
+		///<summary>MA-ROUTE-FORMS: a new payment that is cancelled takes its EOBs along in one request, once images are routed too. (Until then the program deletes them first: EobAmendmentFilesDbTests.)</summary>
+		[TestMethod]
+		public void ClaimPaymentCancelled_TakesItsEobsAlong_AndAFileInUseSaysSo() {
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims || x==ApiArea.Images;
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"8\"");
+			Fake.Answer("deleteClaimPayment",call => FakeClaimsApi.Problem(409,"file_in_use","The file cannot be deleted",null,"It is open somewhere. Close it and try again."));
+			Fake.Answer("deleteClaimPayment",call => FakeClaimsApi.Json(200,new { }));
+			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.DeleteCancelled(new B.ClaimPayment { ClaimPaymentNum=90 }));
+			Assert.AreEqual("The file cannot be deleted\r\nIt is open somewhere. Close it and try again.",applicationException.Message);
+			B.ClaimPaymentsRouted.DeleteCancelled(new B.ClaimPayment { ClaimPaymentNum=90 });
+			Assert.AreEqual("?DeleteEobs=true \"8\"",Fake.Calls.Last().Query+" "+Fake.Calls.Last().IfMatch);
+			B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 });
+			Assert.AreEqual("",Fake.Calls.Last().Query,"one that stays, deleted later, does not take them along");
 		}
 
 		[TestMethod]
