@@ -40,6 +40,18 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
+		///<summary>No clock event has both Rate 2 and Rate 3 hours. So with one of them entered by hand the other is 0 by hand, also when its box was emptied: none (TimeSpanNone) would add
+		///what Calc Daily works out.</summary>
+		public static void KeepOneRate(ref TimeSpan timeSpanRate2,ref TimeSpan timeSpanRate3) {
+			Meth.NoCheckMiddleTierRole();
+			if(timeSpanRate2>TimeSpan.Zero && timeSpanRate3==TimeSpanNone) {
+				timeSpanRate3=TimeSpan.Zero;
+			}
+			else if(timeSpanRate3>TimeSpan.Zero && timeSpanRate2==TimeSpanNone) {
+				timeSpanRate2=TimeSpan.Zero;
+			}
+		}
+
 		///<summary>The hours to save for a box: those stored when the text is still what the window shows for them (only minutes, or two decimals), else
 		///those typed.</summary>
 		public static TimeSpan KeepIfUnchanged(string text,TimeSpan timeSpanTyped,TimeSpan timeSpanStored) {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
@@ -531,6 +532,14 @@ namespace OpenPmsDental {
 							listOrthoProcLinksForOrthoCase=listOrthoProcLinksAllForPat.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 						}
 						if(!isClaimsAreaServed) {
+							List<long> listProcNumsLab=CultureInfo.CurrentCulture.Name.EndsWith("CA") ? Procedures.GetCanadianLabFees(ListProcedures[i].ProcNum).ConvertAll(x => x.ProcNum) : new List<long>();
+							if(listProcNumsLab.Count>0) {//Its labs are computed with it: their rows are saved with the others below.
+								List<long> listProcNumsRead=listProcNumsLab.FindAll(x => !ListProcedures.Exists(y => y.ProcNum==x));
+								if(listProcNumsRead.Count>0) {
+									listClaimProcsAll.AddRange(ClaimProcs.RefreshForProcs(listProcNumsRead));
+								}
+								listClaimProcsForProc.AddRange(listClaimProcsAll.FindAll(x => listProcNumsLab.Contains(x.ProcNum)));
+							}
 							RecomputeEstimates(ListProcedures[i],listClaimProcsForProc,out listClaimProcs,orthoProcLink,orthoCase,orthoSchedule,listOrthoProcLinksForOrthoCase);
 							ClaimProcs.InsertMany(listClaimProcs);//Only insert claimProcs that were newly added.
 						}

@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormMedLabs:FormODBase {
@@ -32,8 +33,7 @@ namespace OpenPmsDental {
 			}
 			textDateStart.Text=DateTime.Today.AddMonths(-3).ToShortDateString();//default list to start with showing the last three months
 			//One time reconcile may need to be run to create embedded PDFs for MedLabs that are not attached to a patient.
-			//It writes every order again, which only the HL7 messages' own area can do through the OpenPMS API (MA-ROUTE-CHART): not while the labs are the API's.
-			if(!OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn() && !PrefC.GetBool(PrefName.MedLabReconcileDone) && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
+			if(!PrefC.GetBool(PrefName.MedLabReconcileDone) && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
 				int countMedLabs=MedLabs.GetCountForPatient(0);
 				if(MessageBox.Show(this,Lan.g(this,"There are MedLabs in the database that have not been associated with a patient.\r\nA one time "
 					+"reconciliation must be performed that will reprocess the HL7 messages for these MedLabs.  This can take some time.\r\nDo you want to "
@@ -46,13 +46,18 @@ namespace OpenPmsDental {
 				int reconcileFailedCount=0;
 				int countDiffering=0;
 				string reasonNotDone="";
+				bool isRouted=ClinicalCalls.IsOn();//MA-ROUTE-CHART
 				try {
-					List<int> listCounts=MedLabs.ReconcileOld();
+					List<int> listCounts=isRouted ? LabSaves.ReconcileMedLabs() : MedLabs.ReconcileOld();
 					reconcileFailedCount=listCounts[0];
 					countDiffering=listCounts[1];
 				}
 				catch(ODException ex) {
 					reasonNotDone=ex.Message;
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					OpenPmsDentalBusiness.Api.ApiLog.Write("MA-ROUTE-CHART: the old medical lab messages were not read: "+ex.ToLogLine());
+					reasonNotDone=SetupListsL.GetText(ex);
 				}
 				Cursor=Cursors.Default;
 				if(reasonNotDone!="") {
@@ -66,7 +71,10 @@ namespace OpenPmsDental {
 					MessageBox.Show(this,Lan.g(this,"Some of the labs are now in the chart with the patient number in their message, which gives another name or birth date than the chart. Each of them says so when it is opened "
 						+"here; check that it belongs in the chart.\r\nMessages with another name or birth date")+": "+countDiffering);
 				}
-				if(reasonNotDone=="") {//else it is still to be done
+				if(isRouted) {//the API sets the preference and tells the other computers
+					Prefs.RefreshCache();
+				}
+				else if(reasonNotDone=="") {//else it is still to be done
 					PrefsL.TrySave(() => Prefs.UpdateBool(PrefName.MedLabReconcileDone,true));//MA-ROUTE-PREFS
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}

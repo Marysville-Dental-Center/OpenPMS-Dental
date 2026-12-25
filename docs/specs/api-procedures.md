@@ -1008,6 +1008,12 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
     selected. **Fixed in the API**, not in the program: `createProcedures` writes one line.
 37. `X12/EB271.cs` (`SetInsuranceHistoryDates`): an eligibility answer that moves an existing-other procedure to another date (Request in the insurance plan's window, and the insurance checks) changed the patient's insurance history without a line in the
     Audit Trail; the Insurance History window writes one for the same change. **Fixed** (`InsHistDates.LogDateChanged`): the same line, under Edit EO or EC Procedures, with the patient's number; a new date has a line in neither, nor in the API.
+39. `DI/ClaimProcs.cs`, `ComputeBaseEst`, and `DI/Procedures.cs`, `SetCompleteInApptInList` (Canada): when a lab came up in the same run as its procedure, the procedure was computed once more, without the insurance history, and saved so: more than was
+    left of the annual maximum, for example. Then the lab's old amounts were written over the new ones, and the lab counted twice toward the maximum for the procedures after it. **Fixed**: a lab whose procedure was computed before it in the run leaves it
+    alone; any other computes it, with the caller's history; it keeps the amounts it got, and it counts once.
+40. `DI/ClaimProcs.cs`, `CanadianLabBaseEstHelper`, and the lab's part of `ComputeBaseEst` (Canada): a computation that saves nothing (a plan looked at as of another day or one that is not active, the check of frequency limits) saved the estimates of the
+    labs, and those of the procedure of a lab. **Fixed**: the labs' rows are changed in the caller's list, which saves them with the others or not (the Treatment Plan module as of today, the recalculation of a claim, Edit Multiple Procedures). The API does
+    both so already.
 
 ## 10. Questions for the owner
 

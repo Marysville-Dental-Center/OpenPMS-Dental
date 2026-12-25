@@ -3939,6 +3939,7 @@ namespace OpenPmsDentalBusiness {
 			InsPlan PlanCur;
 			PatPlan patplan;
 			ProcedureCode procCode=ProcedureCodes.GetProcCode(proc.CodeNum);
+			List<ClaimProc> listClaimProcsPreview=saveToDb ? null : claimProcs;//nothing is saved then, a lab's rows neither
 			for(int i=0;i<claimProcs.Count;i++) {
 				bool hasEstimateCalculation=true;
 				if(claimProcs[i].Status==ClaimProcStatus.Received && !PrefC.GetBool(PrefName.InsEstRecalcReceived)) {
@@ -3988,7 +3989,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					ClaimProcs.ComputeBaseEst(claimProcs[i],proc,PlanCur,0,
 						benefitList,histList,loopList,patPlans,0,0,patientAge,0,planList,listInsSubs,listSubstLinks,useProcDateOnProc,lookupFees,
-						blueBookEstimateData:blueBookEstimateData);
+						blueBookEstimateData:blueBookEstimateData,listClaimProcsPreview:listClaimProcsPreview);
 				}
 				else if(patplan.Ordinal==1){
 					if(ordinal!=1) {
@@ -3996,7 +3997,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					ClaimProcs.ComputeBaseEst(claimProcs[i],proc,PlanCur,patplan.PatPlanNum,
 						benefitList,histList,loopList,patPlans,paidOtherInsEstTotal,paidOtherInsBaseEst,patientAge,writeOffEstOtherIns,planList,listInsSubs,
-						listSubstLinks,useProcDateOnProc,lookupFees,blueBookEstimateData:blueBookEstimateData);
+						listSubstLinks,useProcDateOnProc,lookupFees,blueBookEstimateData:blueBookEstimateData,listClaimProcsPreview:listClaimProcsPreview);
 				}
 				else if(patplan.Ordinal==2){
 					if(ordinal!=2) {
@@ -4004,7 +4005,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					ClaimProcs.ComputeBaseEst(claimProcs[i],proc,PlanCur,patplan.PatPlanNum,
 						benefitList,histList,loopList,patPlans,paidOtherInsEstTotal,paidOtherInsBaseEst,patientAge,writeOffEstOtherIns,planList,listInsSubs,
-						listSubstLinks,useProcDateOnProc,lookupFees,blueBookEstimateData:blueBookEstimateData);
+						listSubstLinks,useProcDateOnProc,lookupFees,blueBookEstimateData:blueBookEstimateData,listClaimProcsPreview:listClaimProcsPreview);
 				}
 				else if(patplan.Ordinal==3) {
 					if(ordinal!=3) {
@@ -4012,7 +4013,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					ClaimProcs.ComputeBaseEst(claimProcs[i],proc,PlanCur,patplan.PatPlanNum,
 						benefitList,histList,loopList,patPlans,paidOtherInsEstTotal,paidOtherInsBaseEst,patientAge,writeOffEstOtherIns,planList,listInsSubs,
-						listSubstLinks,useProcDateOnProc,lookupFees,blueBookEstimateData:blueBookEstimateData);
+						listSubstLinks,useProcDateOnProc,lookupFees,blueBookEstimateData:blueBookEstimateData,listClaimProcsPreview:listClaimProcsPreview);
 				}
 				else{//patplan.Ordinal is 4 or greater.  Estimate won't be accurate if more than 4 insurances.
 					if(ordinal!=4) {
@@ -4020,7 +4021,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					ClaimProcs.ComputeBaseEst(claimProcs[i],proc,PlanCur,patplan.PatPlanNum,
 						benefitList,histList,loopList,patPlans,paidOtherInsEstTotal,paidOtherInsBaseEst,patientAge,writeOffEstOtherIns,planList,listInsSubs,
-						listSubstLinks,useProcDateOnProc,lookupFees,blueBookEstimateData:blueBookEstimateData);
+						listSubstLinks,useProcDateOnProc,lookupFees,blueBookEstimateData:blueBookEstimateData,listClaimProcsPreview:listClaimProcsPreview);
 				}
 				bool hasMetFrequencyLimit=HasMetFrequencyLimitation(claimProcs[i],histList,benefitList,proc,procCode,PlanCur,planList,patplan,loopList,listInsSubs:listInsSubs);
 				//Only sync the ProcDate if attached to a claim.
@@ -4605,7 +4606,9 @@ namespace OpenPmsDentalBusiness {
 						listFees,null,blueBookEstimateData:blueBookEstimateData);
 				}
 				List<ClaimProcHist> listClaimProcHistToAdd=ClaimProcs.GetHistForProc(claimProcList,procCur,procCur.CodeNum);
-				loopList.AddRange(listClaimProcHistToAdd);
+				if(procCur.ProcNumLab==0 || !loopList.Exists(x => x.ProcNum==procCur.ProcNum)) {//a lab is there already when it was computed with its procedure
+					loopList.AddRange(listClaimProcHistToAdd);
+				}
 				//Remove any from the histList that were just added to the loopList. This is needed so we don't count the estimated amounts twice (histList and loopList)
 				histList.RemoveAll(x => x.ProcNum==procCur.ProcNum
 					&& listClaimProcHistToAdd.Any(y => y.PatNum==x.PatNum && y.PlanNum==x.PlanNum && y.InsSubNum==x.InsSubNum));

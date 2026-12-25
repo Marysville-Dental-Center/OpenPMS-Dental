@@ -233,6 +233,7 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.EhrLabs.Delete(5));
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.MedLabs.UpdateAllPatNums(new List<long> { 5 },3));
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.MedLabs.DeleteLabsAndResults(new B.MedLab()));
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.MedLabs.ReconcileOld());
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.EhrLabs.SaveWindow(new B.EhrLab(),isNew:true,isAutoOrderNumber:true));
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.LabResults.DeleteForPanel(5));
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.LabPanels.ResetTimeStamps(5));
@@ -263,6 +264,20 @@ namespace OpenPmsApi.Tests {
 			ClinicalKit.AssertJson("{\"PatNum\":3}",_kit.GetBody());
 			Assert.AreEqual(2,LabSaves.DeleteMedLabReport(41));
 			CollectionAssert.AreEqual(new[] { "POST /medlabs/41/Provider","POST /medlabs/41/Patient","POST /medlabs/41/DeleteReport" },_kit.TakeRequests());
+		}
+
+		///<summary>Medical Labs' one-time reading: the window shows one sum of what failed, as before, and how many charts have another name. A refusal leaves it to be done.</summary>
+		[TestMethod]
+		public void TheOldMessages_AreReadAgainByOneCall() {
+			_kit.Api.Serve(ApiOperations.ReconcileMedLabs,call => new JsonObject { ["OrdersRead"]=9,["OrdersMade"]=8,["MessagesFailed"]=1,["FilesNotDeleted"]=2,["FilesNotStored"]=4,
+				["MessagesDiffering"]=3 });
+			CollectionAssert.AreEqual(new[] { 7,3 },LabSaves.ReconcileMedLabs());
+			CollectionAssert.AreEqual(new[] { "POST /medlabs/Reconcile" },_kit.TakeRequests());
+			_kit.Api.Serve(ApiOperations.ReconcileMedLabs,call => throw new FakeSetupListsApi.Refusal(409,"no_lab_interface","No medical lab interface is enabled"));
+			Assert.AreEqual("no_lab_interface",Assert.Throws<ApiException>(() => LabSaves.ReconcileMedLabs()).Code);
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormMedLabs.cs");
+			StringAssert.Contains(source,"isRouted ? LabSaves.ReconcileMedLabs() : MedLabs.ReconcileOld()");
+			StringAssert.Contains(source,"if(isRouted) {//the API sets the preference");
 		}
 		#endregion Medical labs
 

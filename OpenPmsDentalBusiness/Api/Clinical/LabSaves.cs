@@ -90,6 +90,13 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public static int DeleteMedLabReport(long medLabNum) {
 			return ClinicalCalls.Save<DeleteMedLabReportResponse>(new object(),ApiOperations.DeleteMedLabReport,null,ClinicalCalls.Path("MedLabNum",medLabNum)).Value!.DocumentsLeft;
 		}
+
+		///<summary>The one-time reading of old messages again (MedLabs.ReconcileOld), which the API remembers itself: { failed, messages with another name or birth date than their chart's }.</summary>
+		public static List<int> ReconcileMedLabs() {
+			ReconcileMedLabsResponse reconcileMedLabsResponse=ClinicalCalls.Save<ReconcileMedLabsResponse>(new object(),ApiOperations.ReconcileMedLabs,null,timeout:TimeSpan.FromMinutes(10)).Value!;
+			return new List<int> { reconcileMedLabsResponse.MessagesFailed+reconcileMedLabsResponse.FilesNotDeleted+reconcileMedLabsResponse.FilesNotStored,
+				reconcileMedLabsResponse.MessagesDiffering };
+		}
 		#endregion Medical labs
 
 		#region An order as the API has it

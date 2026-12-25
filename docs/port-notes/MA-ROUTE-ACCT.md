@@ -77,7 +77,6 @@ below) or by the program. There is none to close by the program.
 | All: the API does not answer | (the database is there) | the save is refused, and what was typed stays | OWNER ("Unavailable until back", the same day) |
 | All: lines in the Audit Trail | words, dates and money in the computer's language | English | OWNER ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
 | A punch while the API is away | (the database is there) | waits on the computer; recorded with its own time, and marked in the Audit Trail | OWNER ([2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
-| Edit Clock Event with hours at rate 2 and at rate 3 typed on one clock event | saved | refused: "not at both" (`timeclock_events.rs:244`) | CLOSE (API) 3 |
 | Two computers clock one employee in at the same moment; the earliest clock-in time by this computer's clock | two open spans; the wrong clock | one; the server's | BUG 15 |
 | A clock-out made while Edit Clock Event is open, or while hours are calculated | lost with the save | the save is refused; a calculation writes its own columns only | BUG 16 |
 | Pay periods made or deleted in one go; Delete All of the employees | other computers keep their lists | they are told | BUG 12 |
@@ -105,8 +104,6 @@ shows in the same order; a reconcile that is unlocked and deleted in one sitting
 1. The capabilities do not name the areas' features yet (nor `TimeClockArea` at `527b3abb`): the program expects `TimeClockArea` on `/clockevents`, `SuppliesArea` on `/supplies` and `AccountingArea` on `/transactions`, each when all its operations are served.
 2. (Closed at `303ada7`: the lock of a reconcile is logged in the program's words, `runSuppliesMaintenanceCheck` has `DatesNoZeros`, `postSupplyCount` answers `LinesAdjusted`, `showSupplierPassword` logs a look and
    answers the password. The program calls them; they wait for the service's commit like the others.)
-3. `updateClockEvent` refuses hours above 0 at rate 2 and at rate 3 on one clock event, and the specification says so. The window saves them, though neither Calc Daily nor the program's own words know such a clock event. Either the API takes them, or the window
-   refuses them too: a question for the owner.
 
 ### The time clock, read in the service
 
@@ -116,7 +113,8 @@ At `527b3abb`, 2026-12-24. Service files are under `crates/api/src/routes/core/`
   later time by then (`:393`), else it is recorded with its own time and says so in the log; given up, it raises one alert, however often it is sent (`:691`), and only then answers `IsGivenUp`. With time card security, whoever sends it, it counts as made by the
   employee who pressed the button (`:403`).
   **Found here:** the program sent `PunchKey` without its hyphens, which the service refuses (`:150`), so every punch would have failed. Fixed (`APunch_IsOneCall_...`).
-- **A time card's rows** (`timeclock_events.rs:109`, `:192`, `:244`; `timeclock_adjusts.rs:158`, `:337`; whose card, `timeclock_access.rs`): the windows' checks in their order and words, with the difference in the table; the lines of the log (`crates/core/src/timecard/log.rs`).
+- **A time card's rows** (`timeclock_events.rs:109`, `:192`, `:244`; `timeclock_adjusts.rs:158`, `:337`; whose card, `timeclock_access.rs`): the windows' checks in their order and words; two rates above 0 on one clock event, which the API refuses, are nothing the window can save
+  ([number 39](../specs/api-accounting-time-supplies.md#9-bugs-found)); the lines of the log (`crates/core/src/timecard/log.rs`).
 - **Calc Daily and Calc Weekly** (`crates/core/src/timecard/calc.rs:45`, `:157`, `:284`, `:333`; `timeclock_calc.rs:96`): compared line by line with `TimeCardRules.CalculateDailyOvertime` and `CalculateWeeklyOvertime`: the same sums, errors and order of rows. The
   service named three bugs of the program while it was built, [numbers 36 to 38](../specs/api-accounting-time-supplies.md#9-bugs-found), fixed here now too.
 - **Pay periods, rules, employees, maintenance** (`timeclock_setup.rs:84`, `:214`, `:337`, `:438`; `employees.rs:142`; `timeclock_maintenance.rs`): the windows' checks and words; what keeps an employee, and what goes with one.

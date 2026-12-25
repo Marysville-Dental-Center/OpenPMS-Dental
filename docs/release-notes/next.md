@@ -283,6 +283,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Screenings: a planned sealant that is completed gets its default note and estimate, and completed procedures are logged as completed.
 - Orthodontic cases: estimates use the case's own schedule, and a debond on the schedule no longer changes the banding date.
 - Canada: a procedure that may not be deleted keeps its lab fees.
+- **Canada: the estimates of a procedure with labs.** Setting an appointment complete with a procedure and its lab estimated the procedure without what insurance has paid this year, so the estimate could go over the annual maximum, and counted the lab twice
+  for the procedures after it. A plan that is only looked at (as of another day, for example) no longer changes the labs' stored estimates. Open the Treatment Plan module, or save the procedure again, to correct one.
 
 ### Claims
 
@@ -494,6 +496,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Pay periods: one that lies inside another is refused as overlapping, and one with a clock event on its last day cannot be deleted with Delete Selected.
 - Printed time cards show the week of January 1 as one week.
 - Clocking in at another place (home or office) after a break works also when the time card was corrected to a clock-out during the break; it ended the break with an error, and the employee was not clocked in.
+- Edit Clock Event: with hours at Rate 2 typed, an emptied Rate 3 box is stored as 0, and the other way round; the automatic hours of the other rate were added.
 - Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
 - Database Maintenance: the check of clinic numbers below zero looks at clock events and time adjustments too.
 - The progress window of a task that can't be stopped could stay open for good when somebody had clicked its X. It closes now when the task is done.

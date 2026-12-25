@@ -503,6 +503,7 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Please enter valid Rate 3 hours.");
 					return;
 				}
+				TypedHours.KeepOneRate(ref timeSpanRate2,ref timeSpanRate3);
 			}
 			if(clockEventFutureDate==EnumClockEventFutureDate.ClockOutConfirm
 				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"Clock-out is in the future. Save anyway?\r\n\r\n"

@@ -915,6 +915,9 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
     **Fixed:** everything is worked out before anything is deleted.
 38. `DI/DatabaseMaintenances.cs`, `TablesWithClinicNumNegative`: clock events and time adjustments were not looked at. *Program.*
     **Fixed.**
+39. `F/FormClockEventEdit.cs`: no clock event has both Rate 2 and Rate 3 hours, so typing one sets the other to 0. When the box with that 0 was emptied before Save, the other rate was stored as "none entered", and its automatic hours counted
+    beside those typed: 1:00 at Rate 2 and a whole Saturday at Rate 3. *Program.*
+    **Fixed** (`TypedHours.KeepOneRate`): the other rate is stored as 0. The window never stores two rates above 0, which `updateClockEvent` refuses.
 40. `B/Db Multi Table/InventoryTracking.cs`, `ReopenAfterFailedPost`: when posting a stock count stopped after its ledger rows and before the numbers on hand were set, the count was opened again without setting them. Its lines
     showed no difference any more, so posting again wrote nothing, and the old number stayed until the supply's next movement or a repair. *Program and API.*
     **Fixed.** Opening the count again sets `LevelOnHand` and `QtyOnHand` of the supplies and lots of its lines, and of the rows the post wrote for them, to the sums of the ledger. Doing it again changes nothing; if it fails, the

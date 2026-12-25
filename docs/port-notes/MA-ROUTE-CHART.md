@@ -63,9 +63,26 @@ These are written directly whatever the area, and belong to no operation above. 
 | Part | Tables | What is missing |
 |---|---|---|
 | EHR records and setup | `ehrmeasureevent` (update, delete; its plain inserts are left with them), `ehrnotperformed` (its window's Save), `ehrcareplan`, `encounter`, `intervention`, `ehramendment`, `ehraptobs`, `vaccinepat`, `vaccineobs`, `ehrsummaryccd`, `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic`, `icd9` | the program's routing; `icd9` is read only |
-| Medical labs, what a message brings in | `medlab` and its four tables | the one-time reading of old messages: the program's call of `reconcileMedLabs`, which is served (`527b3abb`); the messages themselves are [HL7's](../specs/api-hl7.md) (`importMedLabMessage`) |
 | Dental school | `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | the program's routing |
 | HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
+
+**Plan (2026-12-24), in three parts, each with its commit, parity rows, tests against the stand-in and guards; the area stays off.** Rows go through `ApiRows`, whole saves through typed calls in `Api/Clinical` (`EhrSaves`, `EhrSetupSaves`, `SchoolSaves`). F/ is
+`OpenPmsDental/Forms/`, W/ `WpfControlsOD/Frms/`. Every operation is served at `527b3abb` but those under "missing".
+
+| Part | Tables, by their windows | Operations |
+|---|---|---|
+| 1. A patient's EHR records | `ehrmeasureevent`: about 30 plain inserts, the lists' Delete, F/FormEhrMeasureEventEdit, F/FormEhrSummaryOfCare; `ehrnotperformed`: F/FormEhrNotPerformedEdit; `ehrcareplan`, `encounter`, `intervention`: F/FormEhrCarePlanEdit, FormEncounterEdit, FormInterventionEdit, FormMedical, FormEhrPatientSmoking; `ehraptobs`: F/FormEhrAptObses, FormEhrAptObsEdit; `ehramendment`: F/FormEhrAmendments, FormEhrAmendmentEdit | create, update, delete of each; the event of a routed save stays the save's |
+| | `vaccinepat` with `vaccineobs`: F/FormEhrVaccinePatEdit; `ehrsummaryccd`: F/FormEhrSummaryOfCare; the encounter tool, F/FormEncounterTool | `saveVaccinePat`, `deleteVaccinePat`; create; `createEncountersFromProcedures` |
+| 2. The EHR's setup | `ehrtrigger`, `reminderrule`, `eduresource`: F/FormCdsTriggerEdit, FormReminderRuleEdit, FormEduResourceEdit; `vaccinedef`: F/FormVaccineDefEdit; `drugmanufacturer`, `drugunit`: W/FrmDrugManufacturerEdit, FrmDrugUnitEdit; `ehrprovkey`: `EhrProvKeys.SaveChecked`, `DeleteChecked` | create, update, delete of each |
+| | `cdspermission`: F/FormCDSSetup; `oidinternal`: F/FormOIDRegistryInternal; `hieclinic`: F/FormHieSetup | `saveCdsPermissions`, `saveOidInternals`, `replaceHieClinics`; the rows that reading adds are the API's |
+| 3. The dental school | `schoolclass`, `schoolcourse`: F/FormSchoolClassEdit, FormSchoolCourseEdit; `reqneeded`: F/FormReqNeededs; `reqstudent`: F/FormReqStudentEdit, FormReqAppt | create, update, delete; `replaceReqNeededs`; `saveAppointmentRequirements` |
+| | `gradingscale` with `gradingscaleitem`: F/FormGradingScales, FormGradingScaleEdit, W/FrmGradingScaleItemEdit; `evaluationdef` with `evaluationcriteriondef`: F/FormEvaluationDefs, FormEvaluationDefEdit, FormEvaluationCriterionDefEdit; `evaluation` with `evaluationcriterion`: F/FormEvaluationDefs, FormEvaluationEdit | `saveGradingScale`, `saveEvaluationDef`, `copyEvaluationDef`, `saveEvaluation`, with their `Whole` reads and deletes; nothing is stored before Save |
+
+Missing:
+
+- **In the generated client:** the rows of these 29 tables (`hieclinic` is there) and ten operations that are not of one row, with four `Whole` reads.
+- **In the service:** the scan of an amendment (`saveEhrAmendmentFile` and its two sisters, specified). **Not specified:** the maintenance check `SummaryOfCaresWithoutReferralsAttached`, which gives a measure event its referral (`DI/DatabaseMaintenances.cs`).
+- **Left with their areas:** `ehrsummaryccd` of e-mail (`DI/EmailMessages.cs`, two writers): e-mail is the API's. `icd9`: its writes. `Encounters.InsertDefaultEncounter` and the events of labs, medications and perio go with saves that are routed.
 
 `eduresource`, `reminderrule`, `rxalert` and `ehrtrigger` are also changed by the API's merges, and `ehrnotperformed`, `ehrmeasureevent` and `encounter` by its saves; none of these changes a row the program is editing without a refusal
 or a reload there, as today between two computers.
@@ -82,7 +99,7 @@ or a reload there, as today between two computers.
 
 ## Every difference from the program
 
-Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-chart-clinical.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API or by the program (its number in the list below).
+Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-chart-clinical.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API (its number in the list below).
 
 | What | The program | Routed | Verdict |
 |---|---|---|---|
@@ -112,7 +129,6 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | A CPT import that is stopped | part of the codes, and their year counts as imported | nothing is imported; once the codes are on their way to the API it is finished | bug 65 |
 | CPT codes updated, the number shown | also texts that were left alone | what changed | bug 66 |
 | A CPT code without a year | gets `,2026` | `2026` | bug 67 |
-| Medical Labs, opened for the first time where labs without a patient are stored | offers to read their messages again, for the files in them | does not offer it | to close, by the program: its call of `reconcileMedLabs` (2) |
 | A medical lab with files moved to another patient or deleted, where the images are in Dropbox or on an SFTP server (F/FormMedLabEdit.cs:470) | the files are moved and deleted there | refused, before anything is written (409 `store_not_folder`) | to close, by the API (6) |
 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
 | Audit Trail, every line | the words in the computer's language | English; dates and money have the computer's format | decision ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
@@ -134,8 +150,8 @@ matched, which lab message is older, the counts and texts of the value-set impor
 
 1. The capabilities do not name the area's feature yet (nor at `527b3abb`): the program expects `ClinicalArea` on `/chartmodules`.
 2. Served since `527b3abb`: `reconcileMedLabs` (`med_lab_import.rs:821`, `:861`), by the rules of the design ([4.11](../specs/api-chart-clinical.md#4-saves)) and of [HL7 messages](../specs/api-hl7.md#8-bugs-found), 30, 32 and 38: every message is read before
-   the first row is written; one that can't be read is counted and its labs stay; without the image folder (503) or a lab interface (409 `no_lab_interface`) nothing is done and `MedLabReconcileDone` stays off. **To close by the program:** Medical Labs asks its
-   question, calls it and shows the numbers (`OrdersRead`, `OrdersMade`, `MessagesFailed`, `FilesNotDeleted`, `FilesNotStored`; `MessagesDiffering`: labs whose chart has another name or birth date).
+   the first row is written; one that can't be read is counted and its labs stay; without the image folder (503) or a lab interface (409 `no_lab_interface`) nothing is done and `MedLabReconcileDone` stays off. Medical Labs asks its question, calls it
+   (`LabSaves.ReconcileMedLabs`) and shows the sum of what failed and how many charts have another name, as before; the API sets the preference and tells the other computers. Refused, the reason is shown and it is asked again the next time.
 5. Of the parts under "Not routed": writes of `icd9`. The rest of them is served, `importMedLabMessage` too (`527b3abb`), and the program's to route. Screenings are routed with [the forms](MA-ROUTE-FORMS.md).
 6. `moveMedLabsToPatient` and `deleteMedLabReport`: the files of a practice whose images are in Dropbox or on an SFTP server (with the images area): still refused at `527b3abb` (`documents.rs:77`).
 

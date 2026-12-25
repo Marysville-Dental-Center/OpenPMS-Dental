@@ -305,7 +305,9 @@ namespace OpenPmsDentalBusiness {
 					tpEstimateDates.SetLoopDates(listClaimProcHistsToAdd,listProceduresForTPs[i]);
 					listClaimProcHistsLoops.AddRange(listClaimProcHistsToAdd);
 				}
-				SyncCanadianLabs(_listClaimProcs,listProceduresForTPs);
+				if(Api.ApiClaims.IsClaimsAreaServed()) {//without the API the labs' rows are changed in the list
+					SyncCanadianLabs(_listClaimProcs,listProceduresForTPs);
+				}
 				//We don't want to save the claimprocs if it's a date other than DateTime.Today, since they are calculated using modified date information.
 				//Only save to db if this is the active TP.  Inactive TPs should not change what is stored in the db, only what is displayed in the grid.
 				if(dateTimeTP==DateTime.Today && treatPlan.TPStatus==TreatPlanStatus.Active) {
@@ -353,7 +355,9 @@ namespace OpenPmsDentalBusiness {
 					tpEstimateDates.SetLoopDates(listClaimProcHistsToAdd,listProceduresForTPs[i]);
 					listClaimProcHistsLoops.AddRange(listClaimProcHistsToAdd);
 				}
-				SyncCanadianLabs(_listClaimProcs,listProceduresForTPs);
+				if(Api.ApiClaims.IsClaimsAreaServed()) {//without the API the labs' rows are changed in the list
+					SyncCanadianLabs(_listClaimProcs,listProceduresForTPs);
+				}
 				//We don't want to save the claimprocs if it's a date other than DateTime.Today, since they are calculated using modified date information.
 				//Only save to db if this is the active TP.  Inactive TPs should not change what is stored in the db, only what is displayed in the grid.
 				if(dateTimeTP==DateTime.Today && treatPlan.TPStatus==TreatPlanStatus.Active) {

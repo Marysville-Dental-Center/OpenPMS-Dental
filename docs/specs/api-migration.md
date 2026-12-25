@@ -135,21 +135,20 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 18 | 10 | 4 | 4 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 11 | 5 | 0 | 0 |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 30 | 21 | 7 | 1 | 1 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 29 | 21 | 7 | 1 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
-  | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), at `303ada7`; the time clock is served at `527b3abb`, the other two are not yet | 21 | 16 | 4 | 1 | 0 |
+  | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), at `303ada7`; the time clock is served at `527b3abb`, the other two are not yet | 20 | 16 | 4 | 0 | 0 |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; the service has the first saves only (`527b3abb`) | 16 | 10 | 5 | 1 | 0 |
   | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity), served at `527b3abb` | 5 | 4 | 1 | 0 | 0 |
 
   Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).
   What is to be tried on a test system before setup lists are switched on is in [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).
 
-  One difference is left to close by the program, the first row about medical labs below. What else it still has to build, which is no row of the table because the save is not routed yet or waits for the service (read through all port notes on 2026-12-24):
+  No difference is left to close by the program. What it still has to build, which is no row of the table because the save is not routed yet or waits for the service (read through all port notes on 2026-12-24):
 
   | Area | What | What it needs |
   |---|---|---|
   | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | the EHR's records and setup (21 tables), the dental school (10 tables) | the program's routing alone: served at `842ec40dd`, but for writes of `icd9` |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | the one-time reading of old medical lab messages | the program's call alone: `reconcileMedLabs` is served at `527b3abb` |
   | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | files over 16 MB; the file of an amendment | the program's part; `MaxFileBytes` and the three operations served |
   | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | the EOBs of a new payment that is cancelled | `DeleteEobs` served; then the direct block goes |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | the window of card transactions | [its design](card-transactions-window.md) is there; the window is to be built |

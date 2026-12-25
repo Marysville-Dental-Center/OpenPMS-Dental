@@ -1206,7 +1206,9 @@ namespace OpenPmsDentalBusiness{
 				//then, add this information to loopList so that the next procedure is aware of it.
 				//Exclude preauths becase thier estimates would incorrectly add both NotRecieved and Preauth estimates when calculating limitations.
 				List<ClaimProc> listClaimProcs=listClaimProcsAll.FindAll(x => x.ProcNum==procedure.ProcNum && x.Status!=ClaimProcStatus.Preauth);
-				listClaimProcHistsLoop.AddRange(ClaimProcs.GetHistForProc(listClaimProcs,procedure,procedure.CodeNum));
+				if(procedure.ProcNumLab==0 || !listClaimProcHistsLoop.Exists(x => x.ProcNum==procedure.ProcNum)) {//a lab is there already when it was computed with its procedure
+					listClaimProcHistsLoop.AddRange(ClaimProcs.GetHistForProc(listClaimProcs,procedure,procedure.CodeNum));
+				}
 			}
 			//save changes in the list to the database
 			ClaimProcs.Synch(ref listClaimProcsAll,listClaimProcsOld);

@@ -213,6 +213,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<int>>(MethodBase.GetCurrentMethod());
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("MedLabs.ReconcileOld");//routed, LabSaves.ReconcileMedLabs
 			string command="SELECT * FROM medlab WHERE PatNum=0";
 			List<MedLab> listMedLabs=Crud.MedLabCrud.SelectMany(command);
 			if(listMedLabs.Count<1) {

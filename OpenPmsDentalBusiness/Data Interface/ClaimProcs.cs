@@ -1894,11 +1894,13 @@ namespace OpenPmsDentalBusiness{
 		///For Canadians, this method doesn't simply calculate insurance related numbers for a single claimproc as it states above.
 		///There is a chance that this function will create new claimprocs for labs associated to the procedure passed in if they do not already exist.
 		///Set doCheckCanadianLabs to false when simply making in memory changes to given cp (like in FormClaimProc).
-		///Otherwise duplicate lab claimprocs can be created if cp.Status was only changed in memory.</summary>
+		///Otherwise duplicate lab claimprocs can be created if cp.Status was only changed in memory.
+		///listClaimProcsPreview: null when the caller saves the estimates; otherwise nothing is saved here (api-procedures.md, section 9, 40), and the rows of the procedure's labs are changed in this
+		///list, and new ones added to it, for the caller to save or not.</summary>
 		public static void ComputeBaseEst(ClaimProc claimProc,Procedure procedure,InsPlan insPlan,long patPlanNum,List<Benefit> listBenefits,List<ClaimProcHist> listClaimProcHists
 			,List<ClaimProcHist> listClaimProcHistsLoop,List<PatPlan> listPatPlans,double paidOtherInsTot,double paidOtherInsBase,int patientAge,double writeOffOtherIns
 			,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<SubstitutionLink> listSubstitutionLinks,bool useProcDateOnProc,//=false,List<Fee> listFees=null)
-			Lookup<FeeKey2,Fee> lookupFees,BlueBookEstimateData blueBookEstimateData,bool doCheckCanadianLabs=true)
+			Lookup<FeeKey2,Fee> lookupFees,BlueBookEstimateData blueBookEstimateData,bool doCheckCanadianLabs=true,List<ClaimProc> listClaimProcsPreview=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			//Every fee looked up for this estimate (allowed, PPO, fixed benefit, blue book) is the one in effect on the procedure's date when it is
@@ -1906,7 +1908,7 @@ namespace OpenPmsDentalBusiness{
 			using(Fees.ScopeDateAsOf(Fees.GetDateAsOfForProc(procedure))) {
 				ComputeBaseEstAsOf(claimProc,procedure,insPlan,patPlanNum,listBenefits,listClaimProcHists,listClaimProcHistsLoop,listPatPlans,paidOtherInsTot,
 					paidOtherInsBase,patientAge,writeOffOtherIns,listInsPlans,listInsSubs,listSubstitutionLinks,useProcDateOnProc,lookupFees,blueBookEstimateData,
-					doCheckCanadianLabs);
+					doCheckCanadianLabs,listClaimProcsPreview);
 			}
 		}
 
@@ -1914,7 +1916,7 @@ namespace OpenPmsDentalBusiness{
 		private static void ComputeBaseEstAsOf(ClaimProc claimProc,Procedure procedure,InsPlan insPlan,long patPlanNum,List<Benefit> listBenefits,List<ClaimProcHist> listClaimProcHists
 			,List<ClaimProcHist> listClaimProcHistsLoop,List<PatPlan> listPatPlans,double paidOtherInsTot,double paidOtherInsBase,int patientAge,double writeOffOtherIns
 			,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<SubstitutionLink> listSubstitutionLinks,bool useProcDateOnProc,
-			Lookup<FeeKey2,Fee> lookupFees,BlueBookEstimateData blueBookEstimateData,bool doCheckCanadianLabs)
+			Lookup<FeeKey2,Fee> lookupFees,BlueBookEstimateData blueBookEstimateData,bool doCheckCanadianLabs,List<ClaimProc> listClaimProcsPreview)
 		{
 			if(claimProc.Status==ClaimProcStatus.Received && !PrefC.GetBool(PrefName.InsEstRecalcReceived)) {
 				return;
@@ -1927,11 +1929,8 @@ namespace OpenPmsDentalBusiness{
 			if(Canadian.IsValidForLabEstimates(insPlan) && procedure.ProcNumLab!=0) {
 				//This is a lab. Do not allow it to calculate its own estimates.
 				//Instead use parents associated claimProc to calcualte estimates.
-				Procedure procParent=Procedures.GetOneProc(procedure.ProcNumLab,false);
-				List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForProc(procParent.ProcNum);
-				//Don't want to pass BlueBookEstimateData in here because it won't include data for the procParent.
-				//ComputeEstimates() will create its own BlueBookEstimateData
-				Procedures.ComputeEstimates(procParent,procParent.PatNum,listClaimProcs,false,listInsPlans,listPatPlans,listBenefits,patientAge,listInsSubs);
+				ComputeLabWithItsProcedure(claimProc,procedure,listBenefits,listClaimProcHists,listClaimProcHistsLoop,listPatPlans,patientAge,listInsPlans,listInsSubs,useProcDateOnProc,
+					listClaimProcsPreview);
 				return;
 			}
 			double procFee=procedure.ProcFeeTotal;
@@ -1945,7 +1944,7 @@ namespace OpenPmsDentalBusiness{
 				if(Canadian.IsValidForLabEstimates(insPlan) && claimProc.Status==ClaimProcStatus.Preauth && doCheckCanadianLabs) {
 					List<Procedure> listProceduresLabFees=Procedures.GetCanadianLabFees(procedure.ProcNum);
 					for(int i=0;i<listProceduresLabFees.Count;i++) {
-						CanadianLabBaseEstHelper(claimProc,listProceduresLabFees[i],insPlan,claimProc.InsSubNum,procedure,listBenefits,patPlanNum,listClaimProcHists,listClaimProcHistsLoop,patientAge,useProcDateOnProc);
+						CanadianLabBaseEstHelper(claimProc,listProceduresLabFees[i],insPlan,claimProc.InsSubNum,procedure,listBenefits,patPlanNum,listClaimProcHists,listClaimProcHistsLoop,patientAge,useProcDateOnProc,listClaimProcsPreview);
 					}
 				}
 				return;//never compute estimates for those types listed above.
@@ -1969,7 +1968,7 @@ namespace OpenPmsDentalBusiness{
 				if(Canadian.IsValidForLabEstimates(insPlan) && doCheckCanadianLabs){
 					List<Procedure> listProceduresLabFees=Procedures.GetCanadianLabFees(procedure.ProcNum);
 					for(int i=0;i<listProceduresLabFees.Count;i++) {
-						CanadianLabBaseEstHelper(claimProc,listProceduresLabFees[i],insPlan,claimProc.InsSubNum,procedure,listBenefits,patPlanNum,listClaimProcHists,listClaimProcHistsLoop,patientAge,useProcDateOnProc);
+						CanadianLabBaseEstHelper(claimProc,listProceduresLabFees[i],insPlan,claimProc.InsSubNum,procedure,listBenefits,patPlanNum,listClaimProcHists,listClaimProcHistsLoop,patientAge,useProcDateOnProc,listClaimProcsPreview);
 					}
 				}
 				return;
@@ -2251,7 +2250,7 @@ namespace OpenPmsDentalBusiness{
 			if(Canadian.IsValidForLabEstimates(insPlan) && doCheckCanadianLabs){
 				List<Procedure> listProceduresLabFees=Procedures.GetCanadianLabFees(procedure.ProcNum);
 				for(int i=0;i<listProceduresLabFees.Count;i++) {
-					CanadianLabBaseEstHelper(claimProc,listProceduresLabFees[i],insPlan,claimProc.InsSubNum,procedure,listBenefits,patPlanNum,listClaimProcHists,listClaimProcHistsLoop,patientAge,useProcDateOnProc);
+					CanadianLabBaseEstHelper(claimProc,listProceduresLabFees[i],insPlan,claimProc.InsSubNum,procedure,listBenefits,patPlanNum,listClaimProcHists,listClaimProcHistsLoop,patientAge,useProcDateOnProc,listClaimProcsPreview);
 				}
 			}
 			//Exclusions---------------------------------------------------------------------------------------
@@ -2420,12 +2419,66 @@ namespace OpenPmsDentalBusiness{
 			claimProc.EstimateNote+=note;
 		}
 
+		///<summary>Canada: the estimate of a lab is its procedure's. A lab that is computed after its procedure in the same run (the procedure is in the loop list) leaves the procedure alone; any other
+		///computes it, with the caller's history. claimProc then has the amounts it got, so that the caller, which saves claimProc, does not write the old ones back.</summary>
+		private static void ComputeLabWithItsProcedure(ClaimProc claimProc,Procedure procedureLab,List<Benefit> listBenefits,List<ClaimProcHist> listClaimProcHists,
+			List<ClaimProcHist> listClaimProcHistsLoop,List<PatPlan> listPatPlans,int patientAge,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,bool useProcDateOnProc,
+			List<ClaimProc> listClaimProcsPreview)
+		{
+			Meth.NoCheckMiddleTierRole();
+			bool isPreview=listClaimProcsPreview!=null;
+			if(listClaimProcHistsLoop==null || !listClaimProcHistsLoop.Exists(x => x.ProcNum==procedureLab.ProcNumLab)) {
+				Procedure procedureParent=Procedures.GetOneProc(procedureLab.ProcNumLab,false);
+				List<ClaimProc> listClaimProcs=isPreview ? listClaimProcsPreview.FindAll(x => x.ProcNum==procedureParent.ProcNum).ConvertAll(x => x.Copy()) : new List<ClaimProc>();
+				if(listClaimProcs.Count==0) {
+					listClaimProcs=ClaimProcs.RefreshForProc(procedureParent.ProcNum);
+				}
+				if(isPreview) {
+					listClaimProcs.AddRange(listClaimProcsPreview.FindAll(x => x.ProcNum==procedureLab.ProcNum));//the caller's own rows
+				}
+				//A copy of the loop list: the procedure's own turn, or the caller, adds to the caller's.
+				List<ClaimProcHist> listLoop=listClaimProcHistsLoop==null ? null : new List<ClaimProcHist>(listClaimProcHistsLoop);
+				//Without BlueBookEstimateData, because the caller's does not have the data of this procedure. ComputeEstimates() creates its own.
+				Procedures.ComputeEstimates(procedureParent,procedureParent.PatNum,ref listClaimProcs,false,listInsPlans,listPatPlans,listBenefits,listClaimProcHists,listLoop,!isPreview,patientAge,
+					listInsSubs,useProcDateOnProc:useProcDateOnProc);
+			}
+			if(isPreview) {
+				return;
+			}
+			ClaimProc claimProcStored=ClaimProcs.RefreshForProc(procedureLab.ProcNum).Find(x => x.ClaimProcNum==claimProc.ClaimProcNum);
+			if(claimProcStored==null) {
+				return;
+			}
+			claimProc.FeeBilled=claimProcStored.FeeBilled;
+			claimProc.CodeSent=claimProcStored.CodeSent;
+			claimProc.DateEntry=claimProcStored.DateEntry;
+			claimProc.Percentage=claimProcStored.Percentage;
+			claimProc.PercentOverride=claimProcStored.PercentOverride;
+			claimProc.BaseEst=claimProcStored.BaseEst;
+			claimProc.InsEstTotal=claimProcStored.InsEstTotal;
+			claimProc.InsPayEst=claimProcStored.InsPayEst;
+			claimProc.EstimateNote=claimProcStored.EstimateNote;
+		}
+
+		///<summary>A lab's rows as CanadianLabBaseEstHelper changes them: the stored ones, those of the caller's list in their place when nothing is saved.</summary>
+		private static List<ClaimProc> GetLabRows(long procNumLab,List<ClaimProc> listClaimProcsPreview) {
+			Meth.NoCheckMiddleTierRole();
+			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForProc(procNumLab);
+			if(listClaimProcsPreview==null) {
+				return listClaimProcs;
+			}
+			List<ClaimProc> listClaimProcsShown=listClaimProcsPreview.FindAll(x => x.ProcNum==procNumLab);
+			listClaimProcs.RemoveAll(x => listClaimProcsShown.Exists(y => y.ClaimProcNum==x.ClaimProcNum));
+			listClaimProcs.AddRange(listClaimProcsShown.FindAll(x => !x.DoDelete));
+			return listClaimProcs;
+		}
+
 		///<summary>Update or create a claimProc for the given Canadian lab procedure (procLab).
 		///Calculations are based on the percentage from the parent claim procs percentage (procParent).
 		///Optionally pass in a list of claimprocs that will be manipulated if a new claimproc is created by this method.</summary>
 		private static void CanadianLabBaseEstHelper(ClaimProc claimProcParent,Procedure procedureLab,InsPlan insPlan,long insSubNum,
 			Procedure procedureParent,List<Benefit> listBenefits,long patPlanNum,List<ClaimProcHist> listClaimProcHists,List<ClaimProcHist> listClaimProcHistsLoop,
-			int patientAge,bool useProcDateOnProc)
+			int patientAge,bool useProcDateOnProc,List<ClaimProc> listClaimProcsPreview)
 		{
 			Meth.NoCheckMiddleTierRole();
 			if(listClaimProcHists==null) {
@@ -2434,6 +2487,8 @@ namespace OpenPmsDentalBusiness{
 			if(listClaimProcHistsLoop==null) {
 				listClaimProcHistsLoop=new List<ClaimProcHist>();
 			}
+			//Of a lab computed before its procedure: it counts once, by what it gets now.
+			listClaimProcHistsLoop.RemoveAll(x => x.ProcNum==procedureLab.ProcNum && x.InsSubNum==claimProcParent.InsSubNum && x.PlanNum==claimProcParent.PlanNum);
 			double percentage=0;
 			if(claimProcParent.Percentage!=-1) {//Can happen if claimProcParent.NoBillIns==true.
 				percentage=(double)claimProcParent.Percentage;
@@ -2454,7 +2509,7 @@ namespace OpenPmsDentalBusiness{
 					??PatPlans.GetByPatPlanNum(patPlanNum))
 					?.Ordinal??0;//coalesce to 0 just in case patPlanNum is 0 to avoid a null, if check below that uses this is then skipped
 			}
-			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForProc(procedureLab.ProcNum);//Get all claimProcs for this lab (0, 1 or 2).
+			List<ClaimProc> listClaimProcs=GetLabRows(procedureLab.ProcNum,listClaimProcsPreview);//Get all claimProcs for this lab (0, 1 or 2).
 			if(ordinalCur > 1) {
 				for(int i=0;i<listClaimProcs.Count;i++){
 					int ord=PatPlans.GetByInsSubNum(listPatPlans,listClaimProcs[i].InsSubNum)?.Ordinal??0;
@@ -2499,7 +2554,9 @@ namespace OpenPmsDentalBusiness{
 					}
 					//next proc needs to know this one is already added, 
 					listClaimProcHistsLoop.AddRange(ClaimProcs.GetHistForProc(new List<ClaimProc> () {listClaimProcs[i]},procedureLab,procedureParent.CodeNum));
-					Update(listClaimProcs[i]);
+					if(listClaimProcsPreview==null) {
+						Update(listClaimProcs[i]);
+					}
 				}
 				return;
 			}
@@ -2507,7 +2564,7 @@ namespace OpenPmsDentalBusiness{
 			ClaimProc claimProcLab=new ClaimProc();
 			InsSub insSub=new InsSub();
 			insSub.InsSubNum=insSubNum;
-			CreateEst(claimProcLab,procedureLab,insPlan,insSub,baseEst,baseEst);
+			CreateEst(claimProcLab,procedureLab,insPlan,insSub,baseEst,baseEst,isInsertNeeded:listClaimProcsPreview==null);
 			claimProcLab.Status=claimProcParent.Status;
 			if(claimProcLab.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental)) {
 				claimProcLab.DateEntry=claimProcParent.DateEntry;
@@ -2532,6 +2589,10 @@ namespace OpenPmsDentalBusiness{
 				AppendToEstimateNote(claimProcLab,note);
 			}
 			listClaimProcHistsLoop.AddRange(ClaimProcs.GetHistForProc(new List<ClaimProc>() {claimProcLab},procedureLab,procedureParent.CodeNum));
+			if(listClaimProcsPreview!=null) {
+				listClaimProcsPreview.Add(claimProcLab);
+				return;
+			}
 			Update(claimProcLab);
 		}
 

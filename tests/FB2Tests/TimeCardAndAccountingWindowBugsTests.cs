@@ -265,6 +265,15 @@ namespace FB2Tests {
 			Assert.AreEqual(0,listMessages.Count,string.Join("|",listMessages));
 		}
 
+		///<summary>39: the box that was set to 0, emptied again: the automatic hours of the other rate would count beside those by hand.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug39_OneRateByHand_TheOthersBoxEmptied_IsStill0() {
+			Assert.AreEqual((""," ot -01:00:00 adj 00:00:00 r2 01:00:00 r3 00:00:00"),EditEvent(TimeSpan.Zero,"textRate2Hours=1","textRate3Hours="));
+			Assert.AreEqual((""," ot -01:00:00 adj 00:00:00 r2 00:00:00 r3 01:00:00"),EditEvent(TimeSpan.Zero,"textRate3Hours=1","textRate2Hours="));
+			Assert.AreEqual((""," ot -01:00:00 adj 00:00:00 r2 00:00:00 r3 -01:00:00"),EditEvent(TimeSpan.Zero,"textRate2Hours=0"));
+		}
+
 		///<summary>Rate 2 by hand sets Rate 3 to 0, also where none was entered: a weekend span would get both otherwise.</summary>
 		[TestMethod]
 		[Timeout(180000)]

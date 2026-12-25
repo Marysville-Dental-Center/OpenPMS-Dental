@@ -29,7 +29,7 @@ namespace M2ESTTests {
 
 		#region Helpers
 		///<summary>What the Treatment Plan module shows for the active plan.</summary>
-		private class TpResult {
+		internal class TpResult {
 			public List<TpRow> ListTpRows;
 			public List<ClaimProc> ListClaimProcs;
 			public LoadActiveTPData LoadActiveTPData;
@@ -37,7 +37,7 @@ namespace M2ESTTests {
 
 		///<summary>Loads the active treatment plan the way ControlTreat.LoadTP does, as of dateTimeTP (the date picker, used when frequency checking is
 		///on).</summary>
-		private static TpResult LoadActiveTp(Patient patient,DateTime dateTimeTP,bool isFrequency) {
+		internal static TpResult LoadActiveTp(Patient patient,DateTime dateTimeTP,bool isFrequency) {
 			Prefs.UpdateBool(PrefName.InsChecksFrequency,isFrequency);
 			TPModuleData tpModuleData=TreatmentPlanModules.GetModuleData(patient.PatNum,false);
 			TreatPlan treatPlan=tpModuleData.ListTreatPlans.First(x => x.TPStatus==TreatPlanStatus.Active);
