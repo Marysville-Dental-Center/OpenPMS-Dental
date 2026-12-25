@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEvaluationDefs:FormODBase {
@@ -79,6 +80,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select an evaluation to duplicate");
 				return;
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				ClinicalL.TrySave(() => SchoolSaves.CopyEvaluationDef(PIn.Long(gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag.ToString())));
+				FillGrid();
+				return;
+			}
 			//Creates a full copy of the EvaluationDef including all EvaluationCriterionDefs.
 			EvaluationDef evaluationDefOld=EvaluationDefs.GetOne(PIn.Long(gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag.ToString()));
 			EvaluationDef evaluationDefNew=evaluationDefOld.Copy();
@@ -96,7 +102,9 @@ namespace OpenPmsDental {
 		private void butAdd_Click(object sender,EventArgs e) {
 			EvaluationDef evaluationDef=new EvaluationDef();
 			evaluationDef.IsNew=true;
-			evaluationDef.EvaluationDefNum=EvaluationDefs.Insert(evaluationDef);
+			if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: else nothing is stored before Save
+				evaluationDef.EvaluationDefNum=EvaluationDefs.Insert(evaluationDef);
+			}
 			using FormEvaluationDefEdit formEvaluationDefEdit=new FormEvaluationDefEdit(evaluationDef);
 			formEvaluationDefEdit.ShowDialog();
 			if(formEvaluationDefEdit.DialogResult==DialogResult.OK) {

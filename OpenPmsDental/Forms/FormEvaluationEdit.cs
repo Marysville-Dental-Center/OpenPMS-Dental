@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEvaluationEdit:FormODBase {
@@ -20,6 +21,8 @@ namespace OpenPmsDental {
 		private List<GradingScale> _listGradingScales=new List<GradingScale>();
 		private Dictionary<long,List<GradingScaleItem>> _dictionaryListsGradingScaleItems=new Dictionary<long,List<GradingScaleItem>>();
 		private long _gradingNum=0;
+		///<summary>MA-ROUTE-CHART: the evaluation with its rows as they were opened, "" for a new one.</summary>
+		private string _eTag="";
 
 
 		///<summary>A new evaluation (IsNew) is not in the database yet, nor are its criteria, which are passed in: Save writes them.</summary>
@@ -32,6 +35,14 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEvaluationEdit_Load(object sender,EventArgs e) {
+			bool isRouted=ClinicalCalls.IsOn();
+			if(isRouted && !_evaluation.IsNew
+				&& !ClinicalL.TrySave(() => _evaluation=SchoolSaves.GetEvaluation(_evaluation.EvaluationNum,out _listEvaluationCriterions,out _eTag)))
+			{
+				isRouted=false;//MA-ROUTE-CHART: refused, or the API is away: to look at only
+				butSave.Enabled=false;
+				butDelete.Enabled=false;
+			}
 			//This window fills all necessary data on load. This eliminates the need for multiple calls to the database.
 			textDate.Text=_evaluation.DateEval.ToShortDateString();
 			textTitle.Text=_evaluation.EvalTitle;
@@ -47,7 +58,7 @@ namespace OpenPmsDental {
 			textCourse.Text=SchoolCourses.GetDescript(_evaluation.SchoolCourseNum);
 			textGradeNumberOverride.Text=_evaluation.OverallGradeNumber.ToStringNetFx();
 			textGradeShowingOverride.Text=_evaluation.OverallGradeShowing;
-			if(!_evaluation.IsNew) {
+			if(!_evaluation.IsNew && !isRouted) {
 				_listEvaluationCriterions=EvaluationCriterions.Refresh(_evaluation.EvaluationNum);
 			}
 			for(int i=0;i<_listEvaluationCriterions.Count;i++) {
@@ -347,8 +358,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"This will delete the evaluation.  Continue?")) {
-				Evaluations.Delete(_evaluation.EvaluationNum);
-				DialogResult=DialogResult.Cancel;
+				if(ClinicalL.TrySave(() => Evaluations.Delete(_evaluation.EvaluationNum))) {
+					DialogResult=DialogResult.Cancel;
+				}
 			}
 		}
 
@@ -384,6 +396,12 @@ namespace OpenPmsDental {
 			}
 			for(int i=0;i<_listEvaluationCriterions.Count;i++) {
 				_listEvaluationCriterions[i].Notes=gridCriterion.ListGridRows[i].Cells[4].Text;//Cell 4 is the notes column
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, with its rows
+				if(ClinicalL.TrySave(() => SchoolSaves.SaveEvaluation(_evaluation,_listEvaluationCriterions,_eTag))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(_evaluation.IsNew) {
 				Evaluations.InsertWithCriterions(_evaluation,_listEvaluationCriterions);

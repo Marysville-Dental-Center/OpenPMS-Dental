@@ -6,10 +6,13 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEvaluationCriterionDefEdit:FormODBase {
 		private EvaluationCriterionDef _evaluationCriterionDef;
+		///<summary>MA-ROUTE-CHART: Delete was clicked, for the form's window, which keeps the rows until it is saved.</summary>
+		public bool IsDeleted;
 		private GradingScale _gradingScale;
 
 		public FormEvaluationCriterionDefEdit(EvaluationCriterionDef evaluationCriterionDef) {
@@ -64,7 +67,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"This will delete the criterion def.  Continue?")) {
-				EvaluationCriterionDefs.Delete(_evaluationCriterionDef.EvaluationCriterionDefNum);
+				IsDeleted=true;
+				if(!ClinicalCalls.IsOn()) {
+					EvaluationCriterionDefs.Delete(_evaluationCriterionDef.EvaluationCriterionDefNum);
+				}
 			}
 			DialogResult=DialogResult.OK;
 		}
@@ -82,6 +88,10 @@ namespace OpenPmsDental {
 			_evaluationCriterionDef.CriterionDescript=textDescript.Text;
 			_evaluationCriterionDef.IsCategoryName=checkIsCategoryName.Checked;
 			_evaluationCriterionDef.MaxPointsPoss=points;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: saved with its form
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			if(_evaluationCriterionDef.IsNew) {
 				EvaluationCriterionDefs.Insert(_evaluationCriterionDef);
 			}

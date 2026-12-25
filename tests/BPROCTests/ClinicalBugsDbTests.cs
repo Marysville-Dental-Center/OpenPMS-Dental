@@ -82,6 +82,64 @@ namespace BPROCTests {
 		}
 		#endregion Decision support permissions and educational resources (bugs 76 and 77)
 
+		#region Requirements Needed (bug 78)
+		///<summary>Bug 78: new requirements have no number yet, so changing or deleting the second one took the first.</summary>
+		[TestMethod]
+		public void RequirementsNeeded_ANewOneChangedBeforeSave_IsThatOne() {
+			long schoolClassNum=SchoolClasses.Insert(new SchoolClass { GradYear=2030,Descript=Unique("Class") });
+			long schoolCourseNum=SchoolCourses.Insert(new SchoolCourse { CourseID=Unique("C"),Descript=Unique("Course") });
+			SchoolClasses.RefreshCache();
+			SchoolCourses.RefreshCache();
+			string textNext="";
+			WindowRig.Run(() => {
+				using FormReqNeededs formReqNeededs=new FormReqNeededs();
+				Load(formReqNeededs,"FormRequirementsNeeded_Load");
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formReqNeededs,"comboClassFrom").SelectedIndex=SchoolClasses.GetDeepCopy().FindIndex(x => x.SchoolClassNum==schoolClassNum);
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formReqNeededs,"comboCourseFrom").SelectedIndex=SchoolCourses.GetDeepCopy().FindIndex(x => x.SchoolCourseNum==schoolCourseNum);
+				foreach(string descript in new[] { "Alpha","Beta" }) {
+					textNext=descript;
+					WindowRig.Call(formReqNeededs,"butAdd_Click");
+				}
+				textNext="Gamma";
+				WindowRig.CallWith(formReqNeededs,"gridMain_CellDoubleClick",new ODGridClickEventArgs(0,1,MouseButtons.Left));
+				WindowRig.Call(formReqNeededs,"butSave_Click");
+			},form => {
+				if(!(form is FormReqNeededEdit)) {
+					return false;
+				}
+				form.BeginInvoke(() => {
+					WindowRig.Get<Control>(form,"textDescript").Text=textNext;
+					WindowRig.Call(form,"butSave_Click");
+				});
+				return true;
+			});
+			CollectionAssert.AreEquivalent(new[] { "Alpha","Gamma" },ReqNeededs.GetListFromDb().Where(x => x.SchoolClassNum==schoolClassNum).Select(x => x.Descript).ToList());
+		}
+		#endregion Requirements Needed (bug 78)
+
+		#region Students' requirements and grading scales (bugs 79 and 80)
+		///<summary>Bug 79: the appointment stayed on a requirement without its patient.</summary>
+		[TestMethod]
+		public void StudentRequirement_DetachThePatient_DetachesTheAppointment() {
+			WindowRig.Run(() => {
+				using FormReqStudentEdit formReqStudentEdit=new FormReqStudentEdit { ReqStudentCur=new ReqStudent { PatNum=5,AptNum=6 } };
+				WindowRig.Call(formReqStudentEdit,"butDetachPat_Click");
+				Assert.AreEqual((0L,0L),(formReqStudentEdit.ReqStudentCur.PatNum,formReqStudentEdit.ReqStudentCur.AptNum));
+			});
+		}
+
+		///<summary>Bug 80: the scale of an evaluation without rows could be changed, and with it the grade.</summary>
+		[TestMethod]
+		public void GradingScale_OfAnEvaluationWithoutRows_IsInUse() {
+			DataCore.NonQ("DELETE FROM evaluationcriterion");
+			GradingScale gradingScale=new GradingScale { Description=Unique("Scale"),ScaleType=EnumScaleType.Percentage };
+			GradingScales.Insert(gradingScale);
+			Assert.IsFalse(GradingScales.IsInUseByEvaluation(gradingScale));
+			Evaluations.Insert(new Evaluation { EvalTitle=Unique("Evaluation"),GradingScaleNum=gradingScale.GradingScaleNum,DateEval=DateTime.Today,OverallGradeShowing="",Notes="" });
+			Assert.IsTrue(GradingScales.IsInUseByEvaluation(gradingScale));
+		}
+		#endregion Students' requirements and grading scales (bugs 79 and 80)
+
 		#region Allergies (bug 1)
 		[TestMethod]
 		public void Allergy_WithAHiddenDefinition_KeepsItWhenSaved() {

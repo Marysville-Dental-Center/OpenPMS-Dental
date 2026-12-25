@@ -135,7 +135,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 18 | 10 | 4 | 4 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 11 | 5 | 0 | 0 |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 29 | 21 | 7 | 1 | 0 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 43 | 25 | 8 | 10 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
   | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), at `303ada7`; the time clock is served at `527b3abb`, the other two are not yet | 20 | 16 | 4 | 0 | 0 |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; the service has the first saves only (`527b3abb`) | 16 | 10 | 5 | 1 | 0 |
@@ -148,7 +148,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 
   | Area | What | What it needs |
   |---|---|---|
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | the EHR's records and setup (21 tables), the dental school (10 tables) | the program's routing alone: served at `842ec40dd`, but for writes of `icd9` |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | `ehrprovkey`; writes of `icd9` | the service: the text of a provider's key (specified), an operation for `icd9` |
   | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | files over 16 MB; the file of an amendment | the program's part; `MaxFileBytes` and the three operations served |
   | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | the EOBs of a new payment that is cancelled | `DeleteEobs` served; then the direct block goes |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | the window of card transactions | [its design](card-transactions-window.md) is there; the window is to be built |

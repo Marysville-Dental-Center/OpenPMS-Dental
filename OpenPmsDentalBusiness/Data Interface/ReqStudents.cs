@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 ///<summary></summary>
@@ -34,6 +36,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reqStudent);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(reqStudent);
+				return;
+			}
 			Crud.ReqStudentCrud.Update(reqStudent);
 		}
 
@@ -43,6 +49,9 @@ namespace OpenPmsDentalBusiness{
 				reqStudent.ReqStudentNum=Meth.GetLong(MethodBase.GetCurrentMethod(),reqStudent);
 				return reqStudent.ReqStudentNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(reqStudent);
+			}
 			return Crud.ReqStudentCrud.Insert(reqStudent);
 		}
 
@@ -50,6 +59,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long reqStudentNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reqStudentNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: also one the course no longer has (bug 17)
+				HealthSaves.DeleteRow<ReqStudent>(reqStudentNum);
 				return;
 			}
 			ReqStudent reqStudent=GetOne(reqStudentNum);
@@ -170,6 +183,10 @@ namespace OpenPmsDentalBusiness{
 		public static void SynchApt(List<ReqStudent> listReqStudentsAttached,List<ReqStudent> listReqStudentsRemoved,long aptNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listReqStudentsAttached,listReqStudentsRemoved,aptNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				SchoolSaves.SaveAppointmentRequirements(listReqStudentsAttached,listReqStudentsRemoved,aptNum);
 				return;
 			}
 			string command;

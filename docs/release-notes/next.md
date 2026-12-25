@@ -498,6 +498,11 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Clocking in at another place (home or office) after a break works also when the time card was corrected to a clock-out during the break; it ended the break with an error, and the employee was not clocked in.
 - Edit Clock Event: with hours at Rate 2 typed, an emptied Rate 3 box is stored as 0, and the other way round; the automatic hours of the other rate were added.
 - Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
+- **Look at who may set up decision support** (EHR, Decision Support, Setup): the headings `Show i` and `Edit CDS` were exchanged, so a user who was to see the info button may have the right to change the triggers. The
+  headings are right now; the marks are as they were stored.
+- EHR: a new educational resource must be about a problem, a medication, a smoking status or a lab result, as one that is changed.
+- Dental school: in Requirements Needed, changing or deleting a requirement added a moment ago no longer takes another new one. Detaching the patient of a student's requirement detaches the appointment too. A grading
+  scale that an evaluation uses can no longer be changed when that evaluation has no rows.
 - **Database Maintenance, `SummaryOfCaresWithoutReferralsAttached`:** one referral without a date no longer stops the check with an error. That referral is left out and the others are repaired.
 - Database Maintenance: the check of clinic numbers below zero looks at clock events and time adjustments too.
 - The progress window of a task that can't be stopped could stay open for good when somebody had clicked its X. It closes now when the task is done.

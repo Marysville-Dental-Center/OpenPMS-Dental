@@ -4,14 +4,14 @@ Design: [api-chart-clinical.md](../specs/api-chart-clinical.md) (7.1 says how it
 fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`; rounds 3 and 4 (specification `a71cb52`, `fe8ef7e`) with the service's code at `842ec40dd`; the medical labs' messages with `527b3abb`.
 **The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Fixed
 with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 42, 43, 44, 46,
-47, 48, 56, 58, 59, 60, 62 and 68 to 74 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
+47, 48, 56, 58, 59, 60, 62 and 68 to 80 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line but where the table of differences says so. A refusal is shown in the API's words, nothing is saved, and the window stays open.
 
 ## Tables and saves
 
 DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The code is in `OpenPmsDentalBusiness/Api/Clinical`. The tests are in `tests/OpenPmsApiTests`: **H** `ClinicalHealthTests`, **R** `ClinicalRxTests`,
-**P** `ClinicalPerioTests`, **O** `ClinicalOrthoTests`, **L** `ClinicalLabTests`.
+**P** `ClinicalPerioTests`, **O** `ClinicalOrthoTests`, **L** `ClinicalLabTests`, **E** `ClinicalEhrTests`, **S** `ClinicalSchoolTests`. W/ is `WpfControlsOD/Frms/`.
 
 | Table or save | Method or window routed | Operation | Test |
 |---|---|---|---|
@@ -44,45 +44,39 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | `medlab`: the provider, the patient with the files, Delete | F/FormMedLabEdit | `setMedLabProvider`, `moveMedLabsToPatient`, `deleteMedLabReport` | L |
 | `cpt` with `codesystem`: a year's codes | DI/`CodeSystems.ImportCpt` | `importCpts` | L |
 | `ehrcode` with the setting `EhrValueSetRelease` | DI/`EhrValueSetImport.Import` | `importEhrValueSets` | L |
-| Database Maintenance: 14 checks | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runClinicalMaintenanceCheck` | O |
+| `ehrmeasureevent`: every counted event of the EHR's windows, Medical and Referrals; the lists' Delete; its own window; the referral of a sent summary | DI/`EhrMeasureEvents.Insert`, `Update`, `Delete`; F/FormEhrMeasureEventEdit, FormEhrSummaryOfCare | create, get, update, delete | E |
+| `ehrnotperformed`, `ehrcareplan`, `encounter`, `intervention`, `ehraptobs`: a row | DI/ each class's `Insert`, `Update`, `Delete`; F/FormEhrNotPerformedEdit, FormEhrCarePlanEdit, FormEncounterEdit, FormInterventionEdit, FormEhrAptObsEdit, FormMedical, FormEhrPatientSmoking | the same | E |
+| `ehramendment`, with its scan | DI/`EhrAmendments`; F/FormEhrAmendments, FormEhrAmendmentEdit; `EobAmendmentFiles` | the same; `saveEhrAmendmentFile`, `deleteEhrAmendmentFile` | E |
+| `vaccinepat` with `vaccineobs` | F/FormEhrVaccinePatEdit: `EhrSaves.GetVaccine`, `SaveVaccine` | `getVaccinePatWhole`, `saveVaccinePat`, `deleteVaccinePat` | E |
+| `ehrsummaryccd` from a file; the encounter tool | F/FormEhrSummaryOfCare; F/FormEncounterTool | `createEhrSummaryCcd`; `createEncountersFromProcedures` | E |
+| `ehrtrigger`, `reminderrule`, `eduresource`, `vaccinedef`, `drugmanufacturer`, `drugunit`: a row | DI/ each class's `Insert`, `Update`, `Delete`; F/FormCdsTriggerEdit, FormReminderRuleEdit, FormEduResourceEdit, FormVaccineDefEdit; W/FrmDrugManufacturerEdit, FrmDrugUnitEdit | create, get, update, delete of each | E |
+| `cdspermission`, `oidinternal`, `hieclinic` | F/FormCDSSetup, FormOIDRegistryInternal (`EhrSetupSaves`), FormHieSetup | `saveCdsPermissions`; `saveOidInternals`; `getAllHieClinics`, `replaceHieClinics` | E |
+| `schoolclass`, `schoolcourse`, `reqstudent`: a row | DI/ each class; F/FormSchoolClassEdit, FormSchoolCourseEdit, FormReqStudentEdit | create, get, update, delete of each | S |
+| `reqneeded`: the list; the requirements of an appointment | DI/`ReqNeededs.Sync`, `ReqStudents.SynchApt` | `getAllReqNeededs`, `replaceReqNeededs`; `saveAppointmentRequirements` | S |
+| `gradingscale` with `gradingscaleitem`; `evaluationdef` with `evaluationcriteriondef`; `evaluation` with `evaluationcriterion` | F/FormGradingScaleEdit, W/FrmGradingScaleItemEdit; F/FormEvaluationDefs, FormEvaluationDefEdit, FormEvaluationCriterionDefEdit; F/FormEvaluationEdit (`SchoolSaves`) | the `Whole` read, `save...` and `delete...` of each; `copyEvaluationDef` | S |
+| Database Maintenance: 15 checks | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runClinicalMaintenanceCheck` | O |
 
-20 tables are the API's then: `allergy`, `allergydef`, `disease`, `diseasedef`, `medication`, `medicationpat`, `familyhealth`, `vitalsign`, `rxpat`, `erxlog`, `perioexam`, `periomeasure`, `toothinitial`, `orthochart`,
+50 tables are the API's then: the 20 of the EHR's records and setup and the 10 of the dental school in the rows above, and `allergy`, `allergydef`, `disease`, `diseasedef`, `medication`, `medicationpat`, `familyhealth`, `vitalsign`, `rxpat`, `erxlog`, `perioexam`, `periomeasure`, `toothinitial`, `orthochart`,
 `orthochartrow`, `orthocharttab`, `orthocharttablink`, `orthohardware`, `orthohardwarespec`, `orthorx`. Every other writer of them starts with `ClinicalCalls.CheckDirect` and stops when the area is on
-(H, `Writers_ThatWouldWriteBesideTheApi_Stop`). The orthodontic lock (`patientnote.UserNumOrthoLocked`) is the [patients area's](MA-ROUTE-PAT.md) and was routed there.
+(H, `Writers_ThatWouldWriteBesideTheApi_Stop`; E and S, `WhatNoRoutedSaveMayCall_StopsAndNamesItself`). The orthodontic lock (`patientnote.UserNumOrthoLocked`) is the [patients area's](MA-ROUTE-PAT.md) and was routed there.
 
 - **What someone else changed** is refused, not written over: each window keeps the row as it was loaded.
 - **Perio** keeps its readings on the screen until they are stored. A change of another user, found before the save or by the API as it saves, makes a new exam with everything shown, as before; a refusal or no answer does not.
   A save whose answer never came is sent again first, as it was, so that it is not taken for another user's. Closing asks whether to lose what could not be saved. The save every minute waits 10 seconds at most.
 - **The orthodontic chart** sends the cells that differ from the ones it loaded. A row added stays in the window until Save.
+- **A counted event** that is refused is shown, and the window goes on: what it counts was done. `NoWindow_WritesTheseTables_WithoutShowingARefusal` (E) looks through every window for one that would not show it.
+- **A vaccine, a grading scale, an evaluation form and an evaluation** are read again whole when their window opens. When the API does not answer then, the window opens to look at only; an evaluation form's closes.
+- **Users without a row of decision support permissions, and kinds of identifiers without one,** are shown as before, without a row being written while they are read; the API makes the row with its first save.
 - **A click on the tooth chart** is gathered from the program's own loops (`ToothSaves.Run`), so the direct code is the same.
 
 ## Not routed
 
-These are written directly whatever the area, and belong to no operation above. The service serves the first and third part at `842ec40dd` (but writes of `icd9`); the program's routing of them is not built, and is **to close by the program** before the area is switched on:
-
-| Part | Tables | What is missing |
+| Part | Tables | Why |
 |---|---|---|
-| EHR records and setup | `ehrmeasureevent` (update, delete; its plain inserts are left with them), `ehrnotperformed` (its window's Save), `ehrcareplan`, `encounter`, `intervention`, `ehramendment`, `ehraptobs`, `vaccinepat`, `vaccineobs`, `ehrsummaryccd`, `ehrtrigger`, `cdspermission`, `reminderrule`, `eduresource`, `ehrprovkey`, `oidinternal`, `vaccinedef`, `drugmanufacturer`, `drugunit`, `hieclinic`, `icd9` | the program's routing; `icd9` is read only |
-| Dental school | `schoolclass`, `schoolcourse`, `reqneeded`, `reqstudent`, `gradingscale`, `gradingscaleitem`, `evaluationdef`, `evaluationcriteriondef`, `evaluation`, `evaluationcriterion` | the program's routing |
+| EHR Provider Key | `ehrprovkey` (DI/`EhrProvKeys.SaveChecked`, `DeleteChecked`) | the window saves the text of the key, which a specification after `152b9bd` has (`ProvKey`) and the service does not yet. It stays direct until then |
+| Summaries of care of an e-mail | `ehrsummaryccd` (DI/`EmailMessages`, two writers) | e-mail is the API's: with it routed, neither is called |
+| ICD-9 codes | `icd9` | no operation; [5 below](#to-close-by-the-api) |
 | HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
-
-**Plan (2026-12-24), in three parts, each with its commit, parity rows, tests against the stand-in and guards; the area stays off.** Rows go through `ApiRows`, whole saves through typed calls in `Api/Clinical` (`EhrSaves`, `EhrSetupSaves`, `SchoolSaves`). F/ is
-`OpenPmsDental/Forms/`, W/ `WpfControlsOD/Frms/`. Every operation is served at `527b3abb` but those under "missing".
-
-| Part | Tables, by their windows | Operations |
-|---|---|---|
-| 1. A patient's EHR records | `ehrmeasureevent`: about 30 plain inserts, the lists' Delete, F/FormEhrMeasureEventEdit, F/FormEhrSummaryOfCare; `ehrnotperformed`: F/FormEhrNotPerformedEdit; `ehrcareplan`, `encounter`, `intervention`: F/FormEhrCarePlanEdit, FormEncounterEdit, FormInterventionEdit, FormMedical, FormEhrPatientSmoking; `ehraptobs`: F/FormEhrAptObses, FormEhrAptObsEdit; `ehramendment`: F/FormEhrAmendments, FormEhrAmendmentEdit | create, update, delete of each; the event of a routed save stays the save's |
-| | `vaccinepat` with `vaccineobs`: F/FormEhrVaccinePatEdit; `ehrsummaryccd`: F/FormEhrSummaryOfCare; the encounter tool, F/FormEncounterTool | `saveVaccinePat`, `deleteVaccinePat`; create; `createEncountersFromProcedures` |
-| 2. The EHR's setup | `ehrtrigger`, `reminderrule`, `eduresource`: F/FormCdsTriggerEdit, FormReminderRuleEdit, FormEduResourceEdit; `vaccinedef`: F/FormVaccineDefEdit; `drugmanufacturer`, `drugunit`: W/FrmDrugManufacturerEdit, FrmDrugUnitEdit; `ehrprovkey`: `EhrProvKeys.SaveChecked`, `DeleteChecked` | create, update, delete of each |
-| | `cdspermission`: F/FormCDSSetup; `oidinternal`: F/FormOIDRegistryInternal; `hieclinic`: F/FormHieSetup | `saveCdsPermissions`, `saveOidInternals`, `replaceHieClinics`; the rows that reading adds are the API's |
-| 3. The dental school | `schoolclass`, `schoolcourse`: F/FormSchoolClassEdit, FormSchoolCourseEdit; `reqneeded`: F/FormReqNeededs; `reqstudent`: F/FormReqStudentEdit, FormReqAppt | create, update, delete; `replaceReqNeededs`; `saveAppointmentRequirements` |
-| | `gradingscale` with `gradingscaleitem`: F/FormGradingScales, FormGradingScaleEdit, W/FrmGradingScaleItemEdit; `evaluationdef` with `evaluationcriteriondef`: F/FormEvaluationDefs, FormEvaluationDefEdit, FormEvaluationCriterionDefEdit; `evaluation` with `evaluationcriterion`: F/FormEvaluationDefs, FormEvaluationEdit | `saveGradingScale`, `saveEvaluationDef`, `copyEvaluationDef`, `saveEvaluation`, with their `Whole` reads and deletes; nothing is stored before Save |
-
-Missing:
-
-- **In the generated client:** the rows of these 29 tables (`hieclinic` is there) and ten operations that are not of one row, with four `Whole` reads.
-- **In the service:** the scan of an amendment (`saveEhrAmendmentFile` and its two sisters, specified). **Not specified:** the maintenance check `SummaryOfCaresWithoutReferralsAttached`, which gives a measure event its referral (`DI/DatabaseMaintenances.cs`).
-- **Left with their areas:** `ehrsummaryccd` of e-mail (`DI/EmailMessages.cs`, two writers): e-mail is the API's. `icd9`: its writes. `Encounters.InsertDefaultEncounter` and the events of labs, medications and perio go with saves that are routed.
 
 `eduresource`, `reminderrule`, `rxalert` and `ehrtrigger` are also changed by the API's merges, and `ehrnotperformed`, `ehrmeasureevent` and `encounter` by its saves; none of these changes a row the program is editing without a refusal
 or a reload there, as today between two computers.
@@ -91,6 +85,7 @@ or a reload there, as today between two computers.
 
 | Save | Written directly | If the other part fails |
 |---|---|---|
+| Edit Intervention with a medication's code | before it: the medication, by its own window | the intervention is not made then, as before: the medication stands for it |
 | Medical, Save | before it: the reason why medications were not documented, in its own window | Save again; the reason is not asked twice |
 | vital signs | before it, in their own windows: what was not performed, interventions | a new exam that is cancelled leaves them, as today |
 | New prescription | after it, only when an old one is saved unchanged: the pharmacy's link to the clinic (setup lists) | shown; the prescription is saved |
@@ -133,6 +128,21 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
 | Audit Trail, every line | the words in the computer's language | English; dates and money have the computer's format | decision ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
 
+| Deleting a vaccine or an amendment | no log line | one line, under `EhrMeasureEventEdit` | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
+| Deleting a counted event from a list of an EHR window | no log line; from its own window, one | one line | to close, by the API (7) |
+| The events counted when Decision Support is closed and when a patient list is opened | stored without a patient | refused: `PatNum` is required | to close, by the API (8) |
+| Giving a sent summary of care its referral | asks no permission | asks for Edit EHR Event | to close, by the API (9) |
+| The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | to close, by the API (10) |
+| Add in Amendments, then Scan | the empty amendment is stored first | the window asks for the source, its name and the description, then stores it | to close, by the API (11) |
+| The scan of an amendment | stored by the program | through its operation, which is specified and not served | to close, by the API (12) |
+| A vaccine's amount, such as 0.125 | as typed | rounded to two decimal places: served as money | to close, by the API (13) |
+| Database Maintenance, `SummaryOfCaresWithoutReferralsAttached` | run by the program | through `runClinicalMaintenanceCheck`, which is specified after `152b9bd` and not served | to close, by the API (14) |
+| Deleting a grading scale that forms and evaluations use | the message names each kind | names the first | to close, by the API (15) |
+| Deleting an evaluation | its rows stay, and its grading scale can never be deleted | with its rows | bug 15 |
+| A student's requirement the course no longer has | cannot be deleted; one it has can | both can | bug 17 |
+| The requirements of an appointment, when another user attached one meanwhile | detached | stays | bug 81 |
+| Cancel in a grading scale or an evaluation form after its grades or rows were changed | those changes stay | nothing is stored | bug 82 |
+
 Bugs 43, 44, 46, 47, 48, 56 and 68 to 73 put a wrong record into a patient's chart, left one out or lost one; they are fixed in the program's direct code too, so they are no difference any more.
 
 Everything else was compared and is the same: rows and their order, defaults, dates (yesterday for what is stopped), questions, permissions and date limits, the refusals' words, the log lines, what an import skips, how eRx results are
@@ -152,8 +162,18 @@ matched, which lab message is older, the counts and texts of the value-set impor
 2. Served since `527b3abb`: `reconcileMedLabs` (`med_lab_import.rs:821`, `:861`), by the rules of the design ([4.11](../specs/api-chart-clinical.md#4-saves)) and of [HL7 messages](../specs/api-hl7.md#8-bugs-found), 30, 32 and 38: every message is read before
    the first row is written; one that can't be read is counted and its labs stay; without the image folder (503) or a lab interface (409 `no_lab_interface`) nothing is done and `MedLabReconcileDone` stays off. Medical Labs asks its question, calls it
    (`LabSaves.ReconcileMedLabs`) and shows the sum of what failed and how many charts have another name, as before; the API sets the preference and tells the other computers. Refused, the reason is shown and it is asked again the next time.
-5. Of the parts under "Not routed": writes of `icd9`. The rest of them is served, `importMedLabMessage` too (`527b3abb`), and the program's to route. Screenings are routed with [the forms](MA-ROUTE-FORMS.md).
+5. Writes of `icd9`. `importMedLabMessage` is served (`527b3abb`) and belongs to HL7. Screenings are routed with [the forms](MA-ROUTE-FORMS.md).
 6. `moveMedLabsToPatient` and `deleteMedLabReport`: the files of a practice whose images are in Dropbox or on an SFTP server (with the images area): still refused at `527b3abb` (`documents.rs:77`).
+7. `deleteEhrMeasureEvent` writes its line for every delete (`ehr.rs`, `measure_event_changed`); the program's lists write none. The owner's answer of 2026-12-22 names vital signs, vaccines, lab orders, amendments and hardware: either no
+   line for these, or the owner's word that it holds for them too.
+8. `createEhrMeasureEvent`: `PatNum` null for `ClinicalInterventionRules` and `PatientList`, which count what a user does for no patient (`tobacco.rs`, `create`).
+9. `updateEhrMeasureEvent`: `FKey` alone needs no `EhrMeasureEventEdit`: the referral of a summary of care, chosen in the EHR's window.
+10. `ehraptobses`: no `ChartModule`; they are edited from the appointment.
+11. `createEhrAmendment`: blank words for an amendment that is stored for its scan (the save of its window has them).
+12. `saveEhrAmendmentFile`, `getEhrAmendmentFile` and `deleteEhrAmendmentFile`: serve them.
+13. `VaccinePat.AdministeredAmt` as a number, not money: the size of a dose, a `float` in the table.
+14. `EhrProvKey.ProvKey` and `SummaryOfCaresWithoutReferralsAttached`: serve them. The rule of the check for a referral without a date is bug 75's.
+15. `deleteGradingScale`: every kind that uses the scale in the message, as the program: `Grading scale is in use by: EvaluationDef, Evaluation`.
 
 Closed by the API at `842ec40dd`:
 

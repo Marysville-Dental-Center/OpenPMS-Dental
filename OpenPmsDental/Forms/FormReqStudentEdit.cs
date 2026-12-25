@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -12,6 +13,8 @@ namespace OpenPmsDental{
 	/// </summary>
 	public partial class FormReqStudentEdit : FormODBase {
 		public ReqStudent ReqStudentCur;
+		///<summary>As it was opened: the buttons change ReqStudentCur at once.</summary>
+		private ReqStudent _reqStudentOld;
 
 		///<summary></summary>
 		public FormReqStudentEdit(){
@@ -21,6 +24,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormReqStudentEdit_Load(object sender, System.EventArgs e) {
+			_reqStudentOld=ReqStudentCur.Copy();
 			//There should only be two types of users who are allowed to get this far:
 			//Students editing their own req, and providers who are instructors for the current requirement.  But we will double check.
 			Provider provider=Providers.GetProv(Security.CurUser.ProvNum);
@@ -85,6 +89,9 @@ namespace OpenPmsDental{
 		private void butDetachPat_Click(object sender,EventArgs e) {
 			ReqStudentCur.PatNum=0;
 			textPatient.Text="";
+			//an appointment brings its patient, so it goes with them.
+			ReqStudentCur.AptNum=0;
+			textAppointment.Text="";
 		}
 
 		private void butNow_Click(object sender,EventArgs e) {
@@ -142,6 +149,12 @@ namespace OpenPmsDental{
 			}
 			//DateCompleted
 			ReqStudentCur.DateCompleted=PIn.Date(textDateCompleted.Text);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(ReqStudentCur,_reqStudentOld,isNew:false))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			try{
 				//if(IsNew){//inserting is always done as part of reqneededs.synch
 				//	LabCases.Insert(CaseCur);

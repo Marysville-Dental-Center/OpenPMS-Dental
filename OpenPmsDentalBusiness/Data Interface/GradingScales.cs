@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -41,9 +42,8 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),gradingScale);
 			}
-			string command="SELECT COUNT(*) FROM evaluation,evaluationcriterion "
-				+"WHERE evaluation.GradingScaleNum = "+POut.Long(gradingScale.GradingScaleNum)+" "
-				+"OR evaluationcriterion.GradingScaleNum = "+POut.Long(gradingScale.GradingScaleNum);
+			string command="SELECT (SELECT COUNT(*) FROM evaluation WHERE GradingScaleNum = "+POut.Long(gradingScale.GradingScaleNum)+") "
+				+"+(SELECT COUNT(*) FROM evaluationcriterion WHERE GradingScaleNum = "+POut.Long(gradingScale.GradingScaleNum)+")";
 			int count=PIn.Int(Db.GetCount(command));
 			if(count>0) {
 				return true;
@@ -57,6 +57,7 @@ namespace OpenPmsDentalBusiness{
 				gradingScale.GradingScaleNum=Meth.GetLong(MethodBase.GetCurrentMethod(),gradingScale);
 				return gradingScale.GradingScaleNum;
 			}
+			ClinicalCalls.CheckDirect("GradingScales.Insert");//MA-ROUTE-CHART: SchoolSaves.SaveGradingScale
 			return Crud.GradingScaleCrud.Insert(gradingScale);
 		}
 
@@ -66,6 +67,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),gradingScale);
 				return;
 			}
+			ClinicalCalls.CheckDirect("GradingScales.Update");
 			Crud.GradingScaleCrud.Update(gradingScale);
 		}
 
@@ -73,6 +75,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long gradingScaleNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),gradingScaleNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: with its grades
+				HealthSaves.DeleteRow<GradingScale>(gradingScaleNum);
 				return;
 			}
 			string error="";

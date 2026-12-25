@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEvaluationDefEdit:FormODBase {
@@ -15,6 +16,8 @@ namespace OpenPmsDental {
 		private List<EvaluationCriterionDef> _listEvaluationCriterionDefs;
 		private List<GradingScale> _listGradingScales;
 		private List<long> _listItemOrders;
+		///<summary>MA-ROUTE-CHART: the form with its rows as they were opened, "" for a new one. Its rows are then kept here until Save.</summary>
+		private string _eTag="";
 
 		public FormEvaluationDefEdit(EvaluationDef evaluationDef) {
 			InitializeComponent();
@@ -24,12 +27,23 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEvaluationDefEdit_Load(object sender,EventArgs e) {
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				_listEvaluationCriterionDefs=new List<EvaluationCriterionDef>();
+				if(!_evaluationDef.IsNew
+					&& !ClinicalL.TrySave(() => _evaluationDef=SchoolSaves.GetEvaluationDef(_evaluationDef.EvaluationDefNum,out _listEvaluationCriterionDefs,out _eTag)))
+				{
+					DialogResult=DialogResult.Cancel;//refused, or the API is away
+					return;
+				}
+			}
 			if(!_evaluationDef.IsNew) {
 				textTitle.Text=_evaluationDef.EvalTitle;
 				textCourse.Text=SchoolCourses.GetDescript(_evaluationDef.SchoolCourseNum);
 				textGradeScaleName.Text=GradingScales.GetOne(_evaluationDef.GradingScaleNum).Description;
 			}
-			_listEvaluationCriterionDefs=EvaluationCriterionDefs.GetAllForEvaluationDef(_evaluationDef.EvaluationDefNum);
+			if(!ClinicalCalls.IsOn()) {
+				_listEvaluationCriterionDefs=EvaluationCriterionDefs.GetAllForEvaluationDef(_evaluationDef.EvaluationDefNum);
+			}
 			_listItemOrders=new List<long>();
 			for(int j=0;j<_listEvaluationCriterionDefs.Count;j++) {
 				_listItemOrders.Add(_listEvaluationCriterionDefs[j].EvaluationCriterionDefNum);
@@ -96,6 +110,23 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: a copy, which takes the row's place with its Save
+				int index=gridMain.GetSelectedIndex();
+				EvaluationCriterionDef evaluationCriterionDef=_listEvaluationCriterionDefs[index].Copy();
+				using FormEvaluationCriterionDefEdit formEdit=new FormEvaluationCriterionDefEdit(evaluationCriterionDef);
+				if(formEdit.ShowDialog()!=DialogResult.OK) {
+					return;
+				}
+				if(formEdit.IsDeleted) {
+					_listEvaluationCriterionDefs.RemoveAt(index);
+				}
+				else {
+					_listEvaluationCriterionDefs[index]=evaluationCriterionDef;
+				}
+				_listItemOrders=_listEvaluationCriterionDefs.Select(x => x.EvaluationCriterionDefNum).ToList();
+				FillGrid();
+				return;
+			}
 			using FormEvaluationCriterionDefEdit formEvaluationCriterionDefEdit=new FormEvaluationCriterionDefEdit(_listEvaluationCriterionDefs[gridMain.GetSelectedIndex()]);
 			formEvaluationCriterionDefEdit.ShowDialog();
 			if(formEvaluationCriterionDefEdit.DialogResult==DialogResult.OK) {
@@ -120,6 +151,12 @@ namespace OpenPmsDental {
 			using FormEvaluationCriterionDefEdit formEvaluationCriterionDefEdit=new FormEvaluationCriterionDefEdit(evaluationCriterionDef);
 			formEvaluationCriterionDefEdit.ShowDialog();
 			if(formEvaluationCriterionDefEdit.DialogResult==DialogResult.OK) {
+				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+					_listEvaluationCriterionDefs.Add(evaluationCriterionDef);
+					_listItemOrders.Add(0);
+					FillGrid();
+					return;
+				}
 				_listEvaluationCriterionDefs=EvaluationCriterionDefs.GetAllForEvaluationDef(_evaluationDef.EvaluationDefNum);
 				_listItemOrders.Add(evaluationCriterionDef.EvaluationCriterionDefNum);//Must be called after refreshing
 				SynchItemOrder();
@@ -221,7 +258,13 @@ namespace OpenPmsDental {
 
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(_evaluationDef.IsNew || MsgBox.Show(this,MsgBoxButtons.YesNo,"This will delete the evaluation def.  Continue?")) {
-				EvaluationDefs.Delete(_evaluationDef.EvaluationDefNum);
+				if(ClinicalCalls.IsOn() && _evaluationDef.IsNew) {//MA-ROUTE-CHART: not stored
+					DialogResult=DialogResult.OK;
+					return;
+				}
+				if(!ClinicalL.TrySave(() => EvaluationDefs.Delete(_evaluationDef.EvaluationDefNum))) {
+					return;
+				}
 				DialogResult=DialogResult.OK;
 			}
 		}
@@ -242,6 +285,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			_evaluationDef.EvalTitle=textTitle.Text;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its rows, in this order
+				if(ClinicalL.TrySave(() => SchoolSaves.SaveEvaluationDef(_evaluationDef,_listEvaluationCriterionDefs,_eTag))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			EvaluationDefs.Update(_evaluationDef);
 			for(int i=0;i<_listEvaluationCriterionDefs.Count;i++) {
 				_listEvaluationCriterionDefs[i].ItemOrder=i;
@@ -254,7 +303,7 @@ namespace OpenPmsDental {
 			if(DialogResult!=DialogResult.Cancel) {
 				return;
 			}
-			if(_evaluationDef.IsNew) {
+			if(_evaluationDef.IsNew && !ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: else nothing was stored
 				EvaluationDefs.Delete(_evaluationDef.EvaluationDefNum);
 			}
 		}

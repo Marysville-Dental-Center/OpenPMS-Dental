@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using OpenPmsDentalBusiness.Crud;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 ///<summary></summary>
@@ -32,6 +34,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reqNeeded);
 				return;
 			}
+			ClinicalCalls.CheckDirect("ReqNeededs.Update");
 			Crud.ReqNeededCrud.Update(reqNeeded);
 		}
 
@@ -41,6 +44,7 @@ namespace OpenPmsDentalBusiness{
 				reqNeeded.ReqNeededNum=Meth.GetLong(MethodBase.GetCurrentMethod(),reqNeeded);
 				return reqNeeded.ReqNeededNum;
 			}
+			ClinicalCalls.CheckDirect("ReqNeededs.Insert");
 			return Crud.ReqNeededCrud.Insert(reqNeeded);
 		}
 
@@ -50,6 +54,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reqNeededNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("ReqNeededs.Delete");
 			//still need to validate
 			string command= "DELETE FROM reqneeded "
 				+"WHERE ReqNeededNum = "+POut.Long(reqNeededNum);
@@ -69,6 +74,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Sync(List<ReqNeeded> listReqNeededsNew,List<ReqNeeded> listReqNeededsOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listReqNeededsNew,listReqNeededsOld);//never pass DB list through the web service
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Sync(listReqNeededsNew,listReqNeededsOld);
 				return;
 			}
 			Crud.ReqNeededCrud.Sync(listReqNeededsNew,listReqNeededsOld);

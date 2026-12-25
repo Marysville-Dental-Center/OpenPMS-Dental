@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -72,6 +74,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),schoolCourse);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(schoolCourse);
+				return;
+			}
 			Crud.SchoolCourseCrud.Update(schoolCourse);
 		}
 
@@ -80,6 +86,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				schoolCourse.SchoolCourseNum=Meth.GetLong(MethodBase.GetCurrentMethod(),schoolCourse);
 				return schoolCourse.SchoolCourseNum;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(schoolCourse);
 			}
 			return Crud.SchoolCourseCrud.Insert(schoolCourse);
 		}
@@ -102,6 +111,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long courseNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),courseNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: refused in the program's words while it is in use
+				HealthSaves.DeleteRow<SchoolCourse>(courseNum);
 				return;
 			}
 			//check for attached reqneededs---------------------------------------------------------------------

@@ -20,7 +20,9 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			//The EHR's records
 			typeof(EhrMeasureEvent),typeof(EhrNotPerformed),typeof(EhrCarePlan),typeof(Encounter),typeof(Intervention),typeof(EhrAptObs),typeof(EhrAmendment),
 			//The EHR's setup
-			typeof(EhrTrigger),typeof(ReminderRule),typeof(EduResource),typeof(VaccineDef),typeof(DrugManufacturer),typeof(DrugUnit) };
+			typeof(EhrTrigger),typeof(ReminderRule),typeof(EduResource),typeof(VaccineDef),typeof(DrugManufacturer),typeof(DrugUnit),
+			//The dental school
+			typeof(SchoolClass),typeof(SchoolCourse),typeof(ReqStudent) };
 
 		private static readonly ApiOperation[] _arrayOperations=new[] {
 			//Health history
@@ -34,6 +36,11 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			ApiOperations.SaveEhrAmendmentFile,ApiOperations.DeleteEhrAmendmentFile,ApiOperations.CreateEncountersFromProcedures,
 			//The EHR's setup
 			ApiOperations.SaveCdsPermissions,ApiOperations.SaveOidInternals,ApiRowTables.Get<HieClinic>().GetAll!,ApiRowTables.Get<HieClinic>().ReplaceAll!,
+			//The dental school
+			ApiRowTables.Get<ReqNeeded>().GetAll!,ApiRowTables.Get<ReqNeeded>().ReplaceAll!,ApiOperations.SaveAppointmentRequirements,
+			ApiOperations.GetGradingScaleWhole,ApiOperations.SaveGradingScale,ApiRowTables.Get<GradingScale>().Get!,ApiRowTables.Get<GradingScale>().Delete!,
+			ApiOperations.GetEvaluationDefWhole,ApiOperations.SaveEvaluationDef,ApiOperations.CopyEvaluationDef,ApiRowTables.Get<EvaluationDef>().Get!,ApiRowTables.Get<EvaluationDef>().Delete!,
+			ApiOperations.GetEvaluationWhole,ApiOperations.SaveEvaluation,ApiRowTables.Get<Evaluation>().Get!,ApiRowTables.Get<Evaluation>().Delete!,
 			//Prescriptions
 			ApiOperations.PrintRxPats,ApiOperations.SyncErxPrescriptions,ApiOperations.SetErxGuids,ApiOperations.RecordErxOpened,ApiOperations.RecordPdmpAccess,
 			ApiOperations.SetOidExternal,

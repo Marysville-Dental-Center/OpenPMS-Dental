@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -111,6 +112,7 @@ namespace OpenPmsDentalBusiness{
 				gradingScaleItem.GradingScaleItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),gradingScaleItem);
 				return gradingScaleItem.GradingScaleItemNum;
 			}
+			ClinicalCalls.CheckDirect("GradingScaleItems.Insert");//MA-ROUTE-CHART: SchoolSaves.SaveGradingScale
 			return Crud.GradingScaleItemCrud.Insert(gradingScaleItem);
 		}
 
@@ -120,6 +122,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),gradingScaleItem);
 				return;
 			}
+			ClinicalCalls.CheckDirect("GradingScaleItems.Update");
 			Crud.GradingScaleItemCrud.Update(gradingScaleItem);
 		}
 
@@ -129,6 +132,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),gradingScaleNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("GradingScaleItems.DeleteAllByGradingScale");
 			string command= "DELETE FROM gradingscaleitem WHERE GradingScaleNum = "+POut.Long(gradingScaleNum);
 			Db.NonQ(command);
 		}
@@ -139,6 +143,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),gradingScaleItemNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("GradingScaleItems.Delete");
 			string command= "DELETE FROM gradingscaleitem WHERE GradingScaleItemNum = "+POut.Long(gradingScaleItemNum);
 			Db.NonQ(command);
 		}

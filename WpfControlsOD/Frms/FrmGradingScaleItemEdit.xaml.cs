@@ -10,10 +10,13 @@ using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FrmGradingScaleItemEdit:FrmODBase {
 		private GradingScaleItem _gradingScaleItem;
+		///<summary>MA-ROUTE-CHART: Delete was clicked, for the scale's window, which keeps the grades until it is saved.</summary>
+		public bool IsDeleted;
 
 		public FrmGradingScaleItemEdit(GradingScaleItem gradingScaleItem) {
 			InitializeComponent();
@@ -43,7 +46,10 @@ namespace OpenPmsDental {
 				IsDialogOK=false;
 				return;
 			}
-			GradingScaleItems.Delete(_gradingScaleItem.GradingScaleItemNum);
+			IsDeleted=true;
+			if(!ClinicalCalls.IsOn()) {
+				GradingScaleItems.Delete(_gradingScaleItem.GradingScaleItemNum);
+			}
 			IsDialogOK=false;
 		}
 
@@ -63,6 +69,10 @@ namespace OpenPmsDental {
 				_gradingScaleItem.GradeShowing=gradeNumber.ToStringNetFx();
 			}
 			_gradingScaleItem.Description=textDescription.Text;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: saved with its scale
+				IsDialogOK=true;
+				return;
+			}
 			if(_gradingScaleItem.IsNew) {
 				GradingScaleItems.Insert(_gradingScaleItem);
 			}

@@ -226,8 +226,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			ReqStudents.SynchApt(_listsReqStudentsAttached,_listReqStudentsRemoved,AptNum);
-			DialogResult=DialogResult.OK;
+			if(ClinicalL.TrySave(() => ReqStudents.SynchApt(_listsReqStudentsAttached,_listReqStudentsRemoved,AptNum))) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
 	}

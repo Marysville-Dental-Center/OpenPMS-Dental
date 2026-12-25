@@ -7,6 +7,8 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using CodeBase;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormGradingScaleEdit:FormODBase {
@@ -14,6 +16,8 @@ namespace OpenPmsDental {
 		private GradingScale _gradingScale;
 		///<summary>False when grading scale is in use by an evaluation.</summary>
 		private bool _isEditable=true;
+		///<summary>MA-ROUTE-CHART: the scale with its grades as they were opened, "" for a new one. Its grades are then kept here until Save.</summary>
+		private string _eTag="";
 
 		public FormGradingScaleEdit(GradingScale gradingScale) {
 			InitializeComponent();
@@ -23,6 +27,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormGradingScaleEdit_Load(object sender,EventArgs e) {
+			bool isReadRefused=false;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				_listGradingScaleItems=new List<GradingScaleItem>();
+				isReadRefused=!_gradingScale.IsNew
+					&& !ClinicalL.TrySave(() => _gradingScale=SchoolSaves.GetGradingScale(_gradingScale.GradingScaleNum,out _listGradingScaleItems,out _eTag));
+			}
 			comboScaleType.SelectedIndex=-1;
 			for(int i=0;i<Enum.GetNames(typeof(EnumScaleType)).Length;i++) {
 				comboScaleType.Items.Add(Lan.g("FormGradingScaleEdit",Enum.GetNames(typeof(EnumScaleType))[i]));
@@ -50,11 +60,22 @@ namespace OpenPmsDental {
 				butDelete.Enabled=false;
 				textDescription.ReadOnly=true;
 			}
+			if(isReadRefused) {//refused, or the API is away: to look at only
+				_isEditable=false;
+				butAdd.Enabled=false;
+				butSave.Enabled=false;
+				butDelete.Enabled=false;
+			}
 			FillGrid();
 		}
 
 		private void FillGrid() {
-			_listGradingScaleItems=GradingScaleItems.Refresh(_gradingScale.GradingScaleNum);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: those of the window, as Refresh sorts them
+				_listGradingScaleItems=_listGradingScaleItems.OrderByDescending(x => x.GradeNumber).ToList();
+			}
+			else {
+				_listGradingScaleItems=GradingScaleItems.Refresh(_gradingScale.GradingScaleNum);
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("FormGradingScaleEdit","Shown"),60);
@@ -82,8 +103,12 @@ namespace OpenPmsDental {
 			if(gridMain.GetSelectedIndex()==-1){
 				return;
 			}
-			FrmGradingScaleItemEdit frmGradingScaleItemEdit=new FrmGradingScaleItemEdit(_listGradingScaleItems[gridMain.GetSelectedIndex()]);
+			GradingScaleItem gradingScaleItem=_listGradingScaleItems[gridMain.GetSelectedIndex()];
+			FrmGradingScaleItemEdit frmGradingScaleItemEdit=new FrmGradingScaleItemEdit(gradingScaleItem);
 			frmGradingScaleItemEdit.ShowDialog();
+			if(ClinicalCalls.IsOn() && frmGradingScaleItemEdit.IsDeleted) {//MA-ROUTE-CHART
+				_listGradingScaleItems.Remove(gradingScaleItem);
+			}
 			FillGrid();
 		}
 
@@ -93,6 +118,9 @@ namespace OpenPmsDental {
 			gradingScaleItem.IsNew=true;
 			FrmGradingScaleItemEdit frmGradingScaleItemEdit=new FrmGradingScaleItemEdit(gradingScaleItem);
 			frmGradingScaleItemEdit.ShowDialog();
+			if(ClinicalCalls.IsOn() && frmGradingScaleItemEdit.IsDialogOK) {//MA-ROUTE-CHART
+				_listGradingScaleItems.Add(gradingScaleItem);
+			}
 			FillGrid();
 		}
 
@@ -127,6 +155,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This will delete the grading scale.  Continue?")) {
 				return;
 			}
+			if(ClinicalCalls.IsOn() && _gradingScale.IsNew) {//MA-ROUTE-CHART: not stored
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			try {
 				GradingScales.Delete(_gradingScale.GradingScaleNum);
 			}
@@ -150,6 +182,12 @@ namespace OpenPmsDental {
 			}
 			_gradingScale.Description=textDescription.Text;
 			_gradingScale.ScaleType=(EnumScaleType)comboScaleType.SelectedIndex;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its grades, none unless it is a pick list
+				if(ClinicalL.TrySave(() => SchoolSaves.SaveGradingScale(_gradingScale,_listGradingScaleItems,_eTag))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(comboScaleType.SelectedIndex!=(int)EnumScaleType.PickList && comboScaleType.Visible) {//Deletes all items if not picklist scaletype.
 				GradingScaleItems.DeleteAllByGradingScale(_gradingScale.GradingScaleNum);
 			}
@@ -161,7 +199,7 @@ namespace OpenPmsDental {
 			if(DialogResult!=DialogResult.Cancel) {
 				return;
 			}
-			if(_gradingScale.IsNew) {
+			if(_gradingScale.IsNew && !ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: else nothing was stored
 				try {
 					GradingScales.Delete(_gradingScale.GradingScaleNum);
 				}

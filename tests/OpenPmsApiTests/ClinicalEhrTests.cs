@@ -262,7 +262,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void NoWindow_WritesTheseTables_WithoutShowingARefusal() {
 			string[] arrayClasses=new[] { "EhrMeasureEvents","EhrCarePlans","Encounters","Interventions","EhrAptObses","EhrAmendments","VaccinePats","VaccineObses","EhrSummaryCcds","EhrNotPerformeds",
-				"EhrTriggers","ReminderRules","EduResources","VaccineDefs","DrugManufacturers","DrugUnits","CDSPermissions","OIDInternals" };
+				"EhrTriggers","ReminderRules","EduResources","VaccineDefs","DrugManufacturers","DrugUnits","CDSPermissions","OIDInternals",
+				"SchoolClasses","SchoolCourses","ReqStudents","GradingScales","GradingScaleItems","EvaluationDefs","EvaluationCriterionDefs","Evaluations","EvaluationCriterions" };
 			List<string> listFound=new List<string>();
 			foreach(string file in Directory.GetFiles(Path.Combine(ApiAreaTests.FindRepoRoot(),"OpenPmsDental","Forms"),"*.cs")
 				.Concat(Directory.GetFiles(Path.Combine(ApiAreaTests.FindRepoRoot(),"WpfControlsOD","Frms"),"*.cs")))

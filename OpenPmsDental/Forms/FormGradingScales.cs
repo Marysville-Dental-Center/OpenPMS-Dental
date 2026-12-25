@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormGradingScales:FormODBase {
@@ -60,7 +61,9 @@ namespace OpenPmsDental {
 
 		private void butAdd_Click(object sender,EventArgs e) {
 			GradingScale gradingScale=new GradingScale();
-			gradingScale.GradingScaleNum=GradingScales.Insert(gradingScale);
+			if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: else nothing is stored before Save
+				gradingScale.GradingScaleNum=GradingScales.Insert(gradingScale);
+			}
 			gradingScale.IsNew=true;
 			using FormGradingScaleEdit formGradingScaleEdit=new FormGradingScaleEdit(gradingScale);
 			formGradingScaleEdit.ShowDialog();

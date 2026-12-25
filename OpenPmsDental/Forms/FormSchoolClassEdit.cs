@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -59,15 +60,23 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please enter a graduation year.");
 				return;
 			}
+			SchoolClass schoolClassOld=SchoolClassCur.Copy();
 			SchoolClassCur.GradYear=PIn.Int(textGradYear.Text);
 			SchoolClassCur.Descript=textDescript.Text;
-			SchoolClasses.InsertOrUpdate(SchoolClassCur,IsNew);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!ClinicalL.TrySave(() => HealthSaves.SaveRow(SchoolClassCur,schoolClassOld,IsNew),SchoolClassCur,schoolClassOld)) {
+					return;
+				}
+			}
+			else {
+				SchoolClasses.InsertOrUpdate(SchoolClassCur,IsNew);
+			}
 			DialogResult=DialogResult.OK;
 		}
 
 		private void FormSchoolClassEdit_FormClosing(object sender,FormClosingEventArgs e) {
 			if(DialogResult==DialogResult.OK) {
-				DataValid.SetInvalid(InvalidType.DentalSchools);
+				ClinicalL.SetInvalid(InvalidType.DentalSchools);
 			}
 		}
 

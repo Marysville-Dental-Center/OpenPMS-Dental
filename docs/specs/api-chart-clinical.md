@@ -633,8 +633,8 @@ there is.
 
 ### 7.1 As built, switched off (MA-ROUTE-CHART, 2026-12-23)
 
-G1 to G4 and the maintenance checks are routed; the code is in `OpenPmsDentalBusiness/Api/Clinical`, and every table, save, method, operation and test is in the [port note](../port-notes/MA-ROUTE-CHART.md). Of G6 the
-labs are routed, of G5 the two imports of the Code System Importer and Delete of what was not performed, as specified at `fe8ef7e` and served at `842ec40dd`. **The rest of G5, what a lab message brings in, and G7** are not routed; the service serves most of them at `842ec40dd`. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
+G1 to G4 and the maintenance checks are routed; the code is in `OpenPmsDentalBusiness/Api/Clinical`, and every table, save, method, operation and test is in the [port note](../port-notes/MA-ROUTE-CHART.md). So are G5
+but for `ehrprovkey` and writes of `icd9`, the labs of G6 and G7a, as specified at `152b9bd` and served at `527b3abb`; what a lab message brings in belongs to HL7, and screenings went with the forms. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
 
 - **The windows keep their direct code**, with the routed save as one call beside it, instead of one business method for both. A click on the tooth chart is the exception: `ToothSaves.Run` gathers what the program's own loops
   write into one `setToothMarks`.
@@ -645,7 +645,9 @@ labs are routed, of G5 the two imports of the Code System Importer and Delete of
 - **A row that did not change** is not sent; the window writes its `... edited` line itself, so the Audit Trail is as before (5.2 had taken that for a difference).
 - **Lab orders** (4.11): `saveEhrLab` takes `Source` and `IsNewOrder` instead of `Event`: the API tells a laboratory order from a radiology order itself. The window reads the order again when it opens.
 - **The two imports** (4.17): this computer reads the files, and the API gets the codes in one request, not as a job with progress.
-- **`ehrmeasureevent`**: only the events that belong to a routed save are the API's. The plain ones wait for G5, which also changes and deletes them.
+- **`ehrmeasureevent`**: the events that belong to a routed save are written with it; every other one is a request of its own, and one that is refused is shown without stopping what was counted.
+- **Vaccines, grading scales, evaluation forms and evaluations** are read whole when their window opens and saved whole; their windows keep added, changed and deleted rows until Save.
+- **An amendment** is stored with Save, or when its scan needs it, not when Add is clicked; its scan has an operation of its own.
 
 **Every difference from the program**, each with its verdict, what the API still has to close, and what is to be tried against the real service before the area is switched on are in the port note:
 [differences](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program), [to close](../port-notes/MA-ROUTE-CHART.md#to-close-by-the-api),
@@ -657,7 +659,7 @@ labs are routed, of G5 the two imports of the Code System Importer and Delete of
 |---|---|---|
 | Medical, Save | `patient`, `patientnote` (M-C) | the clinical call first, then the program's own two updates; what failed is said |
 | Prescription | `pharmclinic` (M-A) | the API writes it: one insert that nothing else depends on |
-| Completing an extraction, a visit | `toothinitial`, `encounter` from M-B's saves | G4a is switched on with M-B. `encounter`'s default row is written by M-B's operations; G5 comes later: until then the program still writes the other encounters, and the two never touch one row |
+| Completing an extraction, a visit | `toothinitial`, `encounter` from M-B's saves | G4a is switched on with M-B. `encounter`'s default row is written by M-B's operations; the encounters of the EHR's windows are the program's calls of the same operations |
 | Merges of definitions | `rxalert`, preferences (M-A), `eduresource`, `reminderrule`, `ehrtrigger` (G5) | the merge operation writes them all from the first day: rows named by number only |
 | Orthodontic columns | `displayfield` (M-A) | G4b's operation writes both |
 | Orthodontic lock | `patientnote.UserNumOrthoLocked` (M-C) | build the two lock operations with G4b if M-C is not on yet |
@@ -838,6 +840,20 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     that the file could not be read. **Fixed** (`MedLabs.GetMessagePath`, on the check of the archives and the updates, `ODZip.GetSafeExtractPath`); `reconcileMedLabs` keeps the same rule.
 75. **W** `DI/DatabaseMaintenances.cs`, `SummaryOfCaresWithoutReferralsAttached`: a referral without a date (`RefDate` 0001-01-01) whose patient has a summary of care without a referral stops the whole check with an
     error (`RefDate.AddDays(-3)`), so nobody's is repaired. Rule: such a referral gets no event; the others go on. **Fixed**; `runClinicalMaintenanceCheck` has the same rule.
+
+76. **W** `F/FormCDSSetup.cs`: the headings `Show i` and `Edit CDS` were exchanged: a click under `Show i` gave the right to set up decision support, and one under `Edit CDS` the info button. Rule: the heading
+    names what a click changes. **Fixed**: `Edit CDS` is the third column and `Show i` the fourth; what is stored did not change. A user without a group no longer moves the marks one column to the left.
+77. **W** `F/FormEduResourceEdit.cs`: a new educational resource was saved without a problem, medication or lab result, and a lab result without its name or comparison, because the window looked for "" where a new
+    one has nothing yet. Rule: it is asked, as when one is changed. **Fixed.**
+78. **W** `F/FormReqNeededs.cs`: requirements added since the window opened have no number yet, so changing or deleting the second of them took the first. Rule: the one that was clicked. **Fixed.**
+79. **W** `F/FormReqStudentEdit.cs`: Detach of the patient left the appointment on the requirement. Rule: it goes too ("if an apt is attached, then the same pat must be attached", the window's own rule). **Fixed**;
+    `updateReqStudent` does the same.
+80. **W** `DI/GradingScales.cs`, `IsInUseByEvaluation`: a scale was found in use only when there was an evaluation and also a row of any evaluation, so the scale of an evaluation without rows could be changed, and with
+    it the grade. Rule: either is enough. **Fixed**; `saveGradingScale` has the same rule.
+81. **S** `DI/ReqStudents.cs`, `SynchApt`: the save of an appointment's requirements detaches all of them and attaches again those the window knew, so one that another user attached meanwhile is lost. Rule: it stays.
+    **Fixed in the API** (`saveAppointmentRequirements`).
+82. **S** `F/FormGradingScaleEdit.cs`, `F/FormEvaluationDefEdit.cs`: grades and rows are stored by their own windows at once, so Cancel does not undo them, and a new scale or form is in the lists before it is saved. Rule:
+    nothing is stored before Save (4.13). **Fixed with the routing**: `saveGradingScale`, `saveEvaluationDef`.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

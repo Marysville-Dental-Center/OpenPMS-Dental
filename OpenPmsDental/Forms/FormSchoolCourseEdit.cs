@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -50,15 +51,23 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			SchoolCourse schoolCourseOld=_schoolCourse.Copy();
 			_schoolCourse.CourseID=textCourseID.Text;
 			_schoolCourse.Descript=textDescript.Text;
-			SchoolCourses.InsertOrUpdate(_schoolCourse,IsNew);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!ClinicalL.TrySave(() => HealthSaves.SaveRow(_schoolCourse,schoolCourseOld,IsNew),_schoolCourse,schoolCourseOld)) {
+					return;
+				}
+			}
+			else {
+				SchoolCourses.InsertOrUpdate(_schoolCourse,IsNew);
+			}
 			DialogResult=DialogResult.OK;
 		}
 
 		private void FormSchoolCourseEdit_FormClosing(object sender,FormClosingEventArgs e) {
 			if(DialogResult==DialogResult.OK) {
-				DataValid.SetInvalid(InvalidType.DentalSchools);
+				ClinicalL.SetInvalid(InvalidType.DentalSchools);
 			}
 		}
 

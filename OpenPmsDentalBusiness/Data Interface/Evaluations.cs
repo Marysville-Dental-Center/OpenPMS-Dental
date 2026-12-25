@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -99,6 +100,7 @@ namespace OpenPmsDentalBusiness{
 				evaluation.EvaluationNum=Meth.GetLong(MethodBase.GetCurrentMethod(),evaluation);
 				return evaluation.EvaluationNum;
 			}
+			ClinicalCalls.CheckDirect("Evaluations.Insert");//MA-ROUTE-CHART: SchoolSaves.SaveEvaluation
 			return Crud.EvaluationCrud.Insert(evaluation);
 		}
 
@@ -124,6 +126,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),evaluation);
 				return;
 			}
+			ClinicalCalls.CheckDirect("Evaluations.Update");
 			Crud.EvaluationCrud.Update(evaluation);
 		}
 
@@ -131,6 +134,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long evaluationNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),evaluationNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: with its rows (bug 15)
+				HealthSaves.DeleteRow<Evaluation>(evaluationNum);
 				return;
 			}
 			string command= "DELETE FROM evaluation WHERE EvaluationNum = "+POut.Long(evaluationNum);

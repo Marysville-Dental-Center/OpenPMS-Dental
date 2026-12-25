@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -30,6 +31,7 @@ namespace OpenPmsDentalBusiness{
 				evaluationCriterion.EvaluationCriterionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),evaluationCriterion);
 				return evaluationCriterion.EvaluationCriterionNum;
 			}
+			ClinicalCalls.CheckDirect("EvaluationCriterions.Insert");//MA-ROUTE-CHART: SchoolSaves.SaveEvaluation
 			return Crud.EvaluationCriterionCrud.Insert(evaluationCriterion);
 		}
 
@@ -39,6 +41,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),evaluationCriterion);
 				return;
 			}
+			ClinicalCalls.CheckDirect("EvaluationCriterions.Update");
 			Crud.EvaluationCriterionCrud.Update(evaluationCriterion);
 		}
 
@@ -48,6 +51,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),evaluationCriterionNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("EvaluationCriterions.Delete");
 			string command= "DELETE FROM evaluationcriterion WHERE EvaluationCriterionNum = "+POut.Long(evaluationCriterionNum);
 			Db.NonQ(command);
 		}

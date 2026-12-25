@@ -57,16 +57,6 @@ namespace OpenPmsDental{
 			_listReqNeededsOld=_listReqNeededs.Select(x => x.Copy()).ToList();
 		}
 
-		private bool RemoveReqFromAllList(ReqNeeded reqNeeded) {
-			for(int i=0;i<_listReqNeededs.Count;i++) {
-				if(_listReqNeededs[i].ReqNeededNum==reqNeeded.ReqNeededNum) {
-					_listReqNeededs.RemoveAt(i);
-					return true;
-				}
-			}
-			return false;
-		}
-
 		private void FillGrid() {
 			if(comboClassFrom.SelectedIndex==-1 || comboCourseFrom.SelectedIndex==-1){
 				return;
@@ -88,7 +78,7 @@ namespace OpenPmsDental{
 			_listReqNeededsInGrid=new List<ReqNeeded>();
 			for(int i=0;i<_listReqNeededs.Count;i++) {
 				if(_listReqNeededs[i].SchoolClassNum==schoolClassNum && _listReqNeededs[i].SchoolCourseNum==schoolCourseNum) {
-					_listReqNeededsInGrid.Add(_listReqNeededs[i].Copy());
+					_listReqNeededsInGrid.Add(_listReqNeededs[i]);//itself: new ones have no number yet to tell them apart
 				}
 			}
 			_listReqNeededsInGrid=_listReqNeededsInGrid.OrderBy(x => x.Descript).ToList();
@@ -139,17 +129,15 @@ namespace OpenPmsDental{
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			using FormReqNeededEdit formReqNeededEdit=new FormReqNeededEdit();
-			formReqNeededEdit.ReqNeededCur=_listReqNeededsInGrid[e.Row];//Previously got from the database but we want the copy from the list
+			ReqNeeded reqNeeded=_listReqNeededsInGrid[e.Row];
+			formReqNeededEdit.ReqNeededCur=reqNeeded.Copy();
 			formReqNeededEdit.ShowDialog();
 			if(formReqNeededEdit.DialogResult==DialogResult.OK) {
 				if(formReqNeededEdit.ReqNeededCur==null) {
-					RemoveReqFromAllList(_listReqNeededsInGrid[gridMain.GetSelectedIndex()]);
+					_listReqNeededs.Remove(reqNeeded);
 				}
 				else {
-					int index=_listReqNeededs.FindIndex(x => x.ReqNeededNum==formReqNeededEdit.ReqNeededCur.ReqNeededNum);
-					if(index!=-1) {
-						_listReqNeededs[index]=formReqNeededEdit.ReqNeededCur;
-					}
+					_listReqNeededs[_listReqNeededs.IndexOf(reqNeeded)]=formReqNeededEdit.ReqNeededCur;
 				}
 				FillGrid();
 			}
@@ -203,14 +191,15 @@ namespace OpenPmsDental{
 				return;
 			}
 			for(int i=0;i<_listReqNeededsInGrid.Count;i++) {
-				RemoveReqFromAllList(_listReqNeededsInGrid[i]);
+				_listReqNeededs.Remove(_listReqNeededsInGrid[i]);
 			}
 			FillGrid();
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			ReqNeededs.Sync(_listReqNeededs,_listReqNeededsOld);
-			DialogResult=DialogResult.OK;
+			if(ClinicalL.TrySave(() => ReqNeededs.Sync(_listReqNeededs,_listReqNeededsOld))) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
 	}
