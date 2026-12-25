@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -695,8 +696,11 @@ namespace OpenPmsDentalBusiness.Api {
 				case 412:
 					throw Fail(new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId) { ProcNums=GetProcNums(arrayAnswer) });
 				case 403:
-					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)) {
-						UserDetail=GetUserDetail(apiOperation,code,problem),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
+					(List<string> listPermissions,bool isDateLimit)=GetPermissionsRefused(arrayAnswer);
+					isDateLimit|=code==CodeDateLimit;
+					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,
+						GetForbiddenMessage(apiOperation,code,title,CleanLines(problem?.Detail,1000),listPermissions,isDateLimit)) {
+						UserDetail=AddPermissions(GetUserDetail(apiOperation,code,problem),listPermissions,isDateLimit),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
 			}
 			string message=status==503 && code==CodeStoreUnavailable ? MessageStoreUnavailable : title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
@@ -734,7 +738,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>CLAIMS-MOVE-4: the problem codes whose detail is the program's words for staff (the specification: claim_not_made, "the program's
-		///words in the problem's detail"). Every other detail never reaches the user or the log. PAYER-FREQ: payer_history_off and nothing_to_read
+		///words in the problem's detail"). Every other detail never reaches the log, and the user only with a 403 that no permission would have changed (GetForbiddenMessage). PAYER-FREQ: payer_history_off and nothing_to_read
 		///(readWorkflowFrequencyCheck; docs/specs/payer-history-frequencies.md 1.3: Edit Appointment shows the problem's detail).</summary>
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
 			"payer_history_off","nothing_to_read" };
@@ -746,7 +750,7 @@ namespace OpenPmsDentalBusiness.Api {
 				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId)
 				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId)
 				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)
-				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId) ? CleanText(problem?.Detail,1000) : "";
+				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId) ? CleanLines(problem?.Detail,1000) : "";
 		}
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks
@@ -924,10 +928,17 @@ namespace OpenPmsDentalBusiness.Api {
 			return listFieldErrors;
 		}
 
-		///<summary>The message of a 403 (3.3): the certificate not registered (client_not_trusted_for_users, client_unregistered), a service account
-		///(service_account, 3.12), "Not authorized for" the operation's x-permission, or the problem's title when the operation names no permission.
-		///</summary>
-		internal static string GetForbiddenMessage(ApiOperation apiOperation,string code,string title) {
+		///<summary>The user lacks a permission.</summary>
+		private const string CodeNotGranted="not_granted";
+		///<summary>The user has the permission, but not for records as old as this one.</summary>
+		private const string CodeDateLimit="date_limit";
+		private const int PERMISSIONS_MAX=20;
+
+		///<summary>The message of a 403 (3.3): the certificate not registered (client_not_trusted_for_users, client_unregistered), or a service account (service_account, 3.12). When the refusal names
+		///the permissions that would have been enough (listPermissions): "Not authorized for" those, after the title where its code says more than that (a fee, where a program link's secret goes).
+		///Else, for not_granted from an API that doesn't name them, the operation's x-permission. Any other: no permission would have been enough (clinic_restricted, not_yours), so the problem's
+		///title and detail.</summary>
+		internal static string GetForbiddenMessage(ApiOperation apiOperation,string code,string title,string detail="",IReadOnlyList<string>? listPermissions=null,bool isDateLimit=false) {
 			if(ApiTls.IsCertificateNotRegistered(code)) {
 				return "The OpenPMS API has not registered this computer's certificate as a workstation that signs its users in. Register its SHA-256 "
 					+"fingerprint (the connection settings tool, OpenPMS API) with the API.";
@@ -935,13 +946,67 @@ namespace OpenPmsDentalBusiness.Api {
 			if(code==CodeServiceAccount) {
 				return MessageServiceAccount;
 			}
-			if(apiOperation.Permission!="") {
-				return "Not authorized for "+GetPermissionNames(apiOperation.Permission)+".";
+			bool isGeneral=code==CodeNotGranted || code=="forbidden" || code=="";//the last two say no more than the status
+			if(listPermissions!=null && listPermissions.Count>0) {
+				string notAuthorized=GetNotAuthorized(listPermissions,isDateLimit);
+				return isGeneral || code==CodeDateLimit || title=="" || NamesPermission(title,listPermissions) ? notAuthorized : EndSentence(title)+"\r\n"+notAuthorized;
 			}
-			if(title!="") {
-				return title;
+			if(isGeneral && apiOperation.Permission!="") {
+				return GetNotAuthorized(apiOperation.Permission.Split(','),isDateLimit);
+			}
+			if(title!="" && detail!="") {
+				return EndSentence(title)+"\r\n"+detail;
+			}
+			if(title!="" || detail!="") {
+				return title+detail;
 			}
 			return "Not authorized: the OpenPMS API refused this for the signed-in user.";
+		}
+
+		private static string EndSentence(string text) {
+			return text.EndsWith('.') || text.EndsWith('!') || text.EndsWith('?') ? text : text+".";
+		}
+
+		///<summary>With Security.IsAuthorized's words for a permission that is limited by date.</summary>
+		private static string GetNotAuthorized(IEnumerable<string> enumerablePermissions,bool isDateLimit) {
+			return "Not authorized for "+GetPermissionNames(string.Join(",",enumerablePermissions))+"."+(isDateLimit ? " Date limitation." : "");
+		}
+
+		///<summary>The members that a 403 has beside the problem's own when a permission would have opened it, whatever its code. Permissions: the names of EnumPermType of which any one would have been
+		///enough, each once, and only those that this build knows. They say what this request needed, which can be another one than the operation's x-permission: what a stopped save was for, where a
+		///document comes from. DateLimit: the user has the permission, but only for records dated after that day. Untrusted: at most PERMISSIONS_MAX are looked at.</summary>
+		internal static (List<string> listPermissions,bool isDateLimit) GetPermissionsRefused(byte[]? arrayAnswer) {
+			List<string> listPermissions=new List<string>();
+			try {
+				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer??Array.Empty<byte>());
+				if(jsonDocument.RootElement.ValueKind!=JsonValueKind.Object || !jsonDocument.RootElement.TryGetProperty("Permissions",out JsonElement jsonElement) || jsonElement.ValueKind!=JsonValueKind.Array) {
+					return (listPermissions,false);
+				}
+				listPermissions.AddRange(jsonElement.EnumerateArray().Take(PERMISSIONS_MAX).Where(x => x.ValueKind==JsonValueKind.String).Select(x => x.GetString()??"")
+					.Where(x => x!=nameof(EnumPermType.None) && Enum.IsDefined(typeof(EnumPermType),x)).Distinct());//by its exact name: never a number or a list
+				return (listPermissions,jsonDocument.RootElement.TryGetProperty("DateLimit",out JsonElement jsonElementDate) && jsonElementDate.ValueKind==JsonValueKind.String
+					&& DateOnly.TryParseExact(jsonElementDate.GetString(),"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateOnly _));
+			}
+			catch(JsonException) {
+				return (listPermissions,false);
+			}
+		}
+
+		///<summary>The program's words in a refusal's detail, with the permissions that would have been enough when the words don't name one as staff know it. "" for the API's own words with a
+		///permission's internal name ("Needs one of: PaymentCreate, PaymentEdit."): the message says it better.</summary>
+		private static string AddPermissions(string detail,List<string> listPermissions,bool isDateLimit) {
+			if(detail=="" || listPermissions.Count==0) {
+				return detail;
+			}
+			if(NamesPermission(detail,listPermissions)) {
+				return "";
+			}
+			return listPermissions.Exists(x => detail.Contains(GetPermissionNames(x),StringComparison.OrdinalIgnoreCase)) ? detail : detail+"\r\n"+GetNotAuthorized(listPermissions,isDateLimit);
+		}
+
+		///<summary>Whether the text has one of the permissions by its internal name, which staff don't know. The program's own words never do.</summary>
+		private static bool NamesPermission(string text,IReadOnlyList<string> listPermissions) {
+			return listPermissions.Any(x => GetPermissionNames(x)!=x && text.Split(' ',',','.',':',';','(',')','`','\r','\n').Contains(x));
 		}
 
 		///<summary>CRM-1 (crm.md 11.6, review finding 10): an operation's x-permission ("CommContacts,CommlogEdit") as people read the permissions, by
@@ -1063,6 +1128,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>A title from the server for the user: control characters removed, at most maxLength characters.</summary>
 		internal static string CleanText(string? text,int maxLength) {
 			return ApiTls.CleanText(text,maxLength);
+		}
+
+		///<summary>CleanText of a text of several lines: its line breaks stay, for the program's words have them ("...at least one completed procedure.", then "Not authorized for: ...").</summary>
+		private static string CleanLines(string? text,int maxLength) {
+			return CleanText((text??"").Replace("\r\n","\n").Replace('\n','\u2028'),maxLength).Replace("\u2028","\r\n").Trim();
 		}
 
 		public void Dispose() {

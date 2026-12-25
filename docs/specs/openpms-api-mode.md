@@ -182,9 +182,14 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   forgotten at log off and user switch. On `412` the user sees "This appointment was changed on another computer. Close it and open it
   again to see the change." Today the last save wins silently; in a routed area it no longer does (owner, 2026-11-29: "Refuse with a
   message").
-- **Errors:** `application/problem+json`. The problem details carry no permission name (the specification's `Problem` has `type`,
-  `title`, `status`, `detail`, `instance`, `code` and `errors`), so a `403` becomes "Not authorized for <permission>" with the
-  permission of the operation's `x-permission`, carried in the generated table, or the problem's `title` when the operation names none;
+- **Errors:** `application/problem+json`. A `403` that a permission would have opened names it (`Permissions`, any one of which would have been
+  enough; specification `22412eaef`), whatever its code, and becomes "Not authorized for <permission>". A request may need another permission than
+  its operation lists, by what it is about: a stopped save of a deposit, a document by where it comes from. With `DateLimit`, or the code
+  `date_limit`, the user has the permission, but not for records this old: the program's "Date limitation." follows (the day is not shown, as in
+  the program). A code that says more keeps its words before that (a fee, where a program link's secret goes). `Permissions` is untrusted: 20 at most are
+  looked at, and only exact names that the program knows are shown. Without it, `not_granted` gets the permission of the operation's
+  `x-permission`, carried in the generated table, because an older API doesn't name one; for any other `403` no permission would have been enough
+  (`clinic_restricted`, `not_yours`), and staff read the problem's `title` and `detail`;
   `409`/`422` become the problem's own `title`; any other failure an `ApiException` with the request ID, logged with context, never with
   patient data. A `403` with `client_not_trusted_for_users` says the API has not registered this computer's certificate as a workstation
   client (Setup shows the certificate's SHA-256 fingerprint, which the API registers).

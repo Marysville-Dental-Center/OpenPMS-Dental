@@ -205,14 +205,70 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Not permitted.",ApiTransportTestAccess.GetForbiddenMessage(apiOperationNone,"not_granted","Not permitted."));
 			StringAssert.Contains(ApiTransportTestAccess.GetForbiddenMessage(apiOperation,"client_not_trusted_for_users",""),"SHA-256");
 		}
+
+		private static string GetForbidden(ApiOperation apiOperation,string code,string members,string detail="") {
+			byte[] arrayAnswer=System.Text.Encoding.UTF8.GetBytes("{\"code\":\""+code+"\""+members+"}");
+			(System.Collections.Generic.List<string> listPermissions,bool isDateLimit)=ApiTransportTestAccess.GetPermissionsRefused(arrayAnswer);
+			return ApiTransportTestAccess.GetForbiddenMessage(apiOperation,code,"Not permitted",detail,listPermissions,isDateLimit || code=="date_limit");
+		}
+
+		///<summary>The refusal names the permissions itself, any one of which would have been enough: those are shown, not the operation's. The member is untrusted: what isn't the exact name of a
+		///permission is left out, only the first few are looked at, and with none that is known the message is as without it.</summary>
+		[TestMethod]
+		public void ForbiddenMessage_NamesThePermissionsOfTheRefusal() {
+			ApiOperation apiOperation=new ApiOperation("x","POST","/x","1.0",true,true,false,"AdjustmentCreate,PaymentCreate",null,typeof(TestItem));
+			ApiOperation apiOperationNone=new ApiOperation("x","POST","/x","1.0",true,true,false,"",null,typeof(TestItem));
+			string named(string permission) => "Not authorized for "+ApiTransportTestAccess.GetPermissionNames(permission)+".";
+			Assert.AreEqual(named("DepositSlips"),GetForbidden(apiOperation,"not_granted",",\"Permissions\":[\"DepositSlips\"]"));
+			Assert.AreEqual(named("ImageCreate,ImageEdit"),GetForbidden(apiOperationNone,"not_granted",",\"Permissions\":[\"ImageCreate\",\"ImageEdit\",\"ImageCreate\"]"));
+			Assert.AreEqual(named("ImageEdit"),GetForbidden(apiOperation,"not_granted",
+				",\"Permissions\":[\"NewerThanThisBuild\",\"<b>ImageEdit</b>\",\"imageedit\",\"44\",\"None\",\"ImageCreate,Setup\",44,null,\"ImageEdit\"]"),"Only exact names.");
+			string named20=string.Join(",",System.Linq.Enumerable.Repeat("\"Unknown\"",20));
+			foreach(string members in new[] { "",",\"Permissions\":[]",",\"Permissions\":null",",\"Permissions\":\"DepositSlips\"",",\"Permissions\":[\"NewerThanThisBuild\"]",",\"Permissions\":["+named20+",\"DepositSlips\"]" }) {
+				Assert.AreEqual(named("AdjustmentCreate,PaymentCreate"),GetForbidden(apiOperation,"not_granted",members),members);
+				Assert.AreEqual("Not permitted.\r\nWhy.",GetForbidden(apiOperationNone,"not_granted",members,"Why."),members);
+			}
+			Assert.AreEqual(0,ApiTransportTestAccess.GetPermissionsRefused(System.Text.Encoding.UTF8.GetBytes("<html>")).listPermissions.Count,"No problem details.");
+		}
+
+		///<summary>A permission limited by date, by the code or by the member. A code that says more than "not granted" keeps the title before the permission, unless the title has its internal name. Where
+		///the refusal names none, no permission would have been enough: the operation's is not named, because it would be the wrong advice.</summary>
+		[TestMethod]
+		public void ForbiddenMessage_ByTheMember_WhateverTheCode() {
+			ApiOperation apiOperation=new ApiOperation("x","POST","/x","1.0",true,true,false,"PaymentCreate",null,typeof(TestItem));
+			string edit="Not authorized for "+ApiTransportTestAccess.GetPermissionNames("PaymentEdit")+".";
+			const string PERMISSIONS=",\"Permissions\":[\"PaymentEdit\"]";
+			Assert.AreEqual(edit+" Date limitation.",GetForbidden(apiOperation,"date_limit",PERMISSIONS+",\"DateLimit\":\"2026-12-01\"","PaymentEdit reaches back to 2026-12-01."));
+			Assert.AreEqual(edit+" Date limitation.",GetForbidden(apiOperation,"not_granted",PERMISSIONS+",\"DateLimit\":\"2026-12-01\""));
+			foreach(string dateLimit in new[] { "null","true","\"soon\"","20261201" }) {
+				Assert.AreEqual(edit,GetForbidden(apiOperation,"not_granted",PERMISSIONS+",\"DateLimit\":"+dateLimit),dateLimit);
+			}
+			foreach(string code in new[] { "fee_not_granted","permission_denied","destination_change_needs_permission","a_code_of_later" }) {
+				Assert.AreEqual("Not permitted.\r\n"+edit,GetForbidden(apiOperation,code,PERMISSIONS,"Why."),code);
+			}
+			Assert.AreEqual(edit,ApiTransportTestAccess.GetForbiddenMessage(apiOperation,"permission_denied","This needs PaymentEdit","",new System.Collections.Generic.List<string> { "PaymentEdit" }),"Not the internal name.");
+			foreach(string code in new[] { "clinic_restricted","not_yours","patient_scope","date_limit","fee_not_granted" }) {
+				Assert.AreEqual("Not permitted.\r\nWhy.",GetForbidden(apiOperation,code,"","Why."),code);
+				Assert.AreEqual("Not permitted",GetForbidden(apiOperation,code,""),code);
+			}
+			StringAssert.Contains(GetForbidden(apiOperation,"client_not_trusted_for_users",PERMISSIONS),"SHA-256");
+		}
 	}
 
 	///<summary>The transport's internal message rules, through reflection (OpenPmsDentalBusiness gives this assembly no internals).</summary>
 	internal static class ApiTransportTestAccess {
-		public static string GetForbiddenMessage(ApiOperation apiOperation,string code,string title) {
+		public static string GetForbiddenMessage(ApiOperation apiOperation,string code,string title,string detail="",System.Collections.Generic.List<string>? listPermissions=null,
+			bool isDateLimit=false)
+		{
 			System.Reflection.MethodInfo methodInfo=typeof(ApiTransport).GetMethod("GetForbiddenMessage",System.Reflection.BindingFlags.Static
 				|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)!;
-			return (string)methodInfo.Invoke(null,new object[] { apiOperation,code,title })!;
+			return (string)methodInfo.Invoke(null,new object?[] { apiOperation,code,title,detail,listPermissions,isDateLimit })!;
+		}
+
+		public static (System.Collections.Generic.List<string> listPermissions,bool isDateLimit) GetPermissionsRefused(byte[] arrayAnswer) {
+			System.Reflection.MethodInfo methodInfo=typeof(ApiTransport).GetMethod("GetPermissionsRefused",System.Reflection.BindingFlags.Static
+				|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)!;
+			return ((System.Collections.Generic.List<string>,bool))methodInfo.Invoke(null,new object[] { arrayAnswer })!;
 		}
 
 		///<summary>CRM-1: an x-permission list by the permissions' display names.</summary>

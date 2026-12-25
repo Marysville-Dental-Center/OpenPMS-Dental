@@ -32,6 +32,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ApiOperations.GetRepeatCharge,ApiOperations.SaveRepeatCharge,ApiOperations.DeleteRepeatCharge,ApiOperations.AddRepeatChargeNow,ApiOperations.UpdateRepeatChargeAmounts,
 			ApiOperations.DeletePendingRecurringCharge,ApiOperations.RunFinanceCharges,ApiOperations.UndoFinanceCharges,ApiOperations.RunLateCharges,ApiOperations.UndoLateCharges,
 			ApiOperations.GetBillingChargeRun,ApiOperations.CancelWorkflowRun,
+			//saves that stopped (unfinished-ledger-saves.md)
+			ApiOperations.ListLedgerSaves,ApiOperations.SettleLedgerSave,
 			//Database Maintenance
 			ApiOperations.RunLedgerMaintenanceCheck,ApiOperations.DetachInvalidPayPlanPayments,ApiOperations.MoveConversionIncomeTransfers,
 			//saved cards and card transactions, X-Charge's report; the terminals are plain rows

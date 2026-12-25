@@ -294,6 +294,27 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The save of a deposit needs the deposit's permission: staff read that one, by the name they know, not one of the many that the operation lists, nor the API's own words with an internal
+		///name. The program's words in the detail are still shown, and so is a reason that no permission would change.</summary>
+		[TestMethod]
+		public void ARefusal_NamesThePermissionThatTheSaveNeeds() {
+			string permission=B.GroupPermissions.GetDesc(B.EnumPermType.DepositSlips);
+			string refused(string code,string detail,bool hasPermissions) {
+				ServeSettle(new FakeSetupListsApi.Refusal(403,code,"You do not have permission for this",x => {
+					x["detail"]=detail;
+					if(hasPermissions) {
+						x["Permissions"]=new JsonArray("DepositSlips");
+					}
+				}));
+				return LedgerCalls.GetUserText(Assert.Throws<ApiException>(() => new UnfinishedSaveSettle(MakeRow(MakeJson("saveDeposit")),_names).SendAnswer1("",null,0,null)));
+			}
+			Assert.AreEqual("Not authorized for "+permission+".",refused("not_granted","Needs one of: DepositSlips.",true));
+			Assert.AreEqual("Not authorized for "+permission+". Date limitation.",refused("date_limit","DepositSlips reaches back to 2026-12-01.",true));
+			Assert.AreEqual("You may not change this deposit.\r\nNot authorized for "+permission+".",refused("fee_not_granted","You may not change this deposit.",true),"The words say more, and the permission is added.");
+			Assert.AreEqual("The deposit is closed.\r\nNot authorized for: "+permission,refused("permission_denied","The deposit is closed.\r\nNot authorized for: "+permission,true),"The words have it already.");
+			Assert.AreEqual("This is another clinic's.",refused("clinic_restricted","This is another clinic's.",false));
+		}
+
 		///<summary>Somebody else was faster, and said the opposite.</summary>
 		[TestMethod]
 		public void SettledMeanwhile_IsSaid() {

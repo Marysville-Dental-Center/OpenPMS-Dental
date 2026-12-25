@@ -121,7 +121,7 @@ namespace OpenPmsApi.Tests {
 			rig.Fake.Add(504,ProvNum,new[] { "RB" },new long[] { 101 });
 			ProcedureAttachmentsEntry entry=rig.Read(504);
 			string message=ProcedureAttachmentsLogic.Complete(rig.Client,entry);
-			Assert.AreEqual("Only the procedure's provider can complete its attachments.",message);
+			StringAssert.StartsWith(message,"Only the procedure's provider can complete its attachments.");//and the detail, for no permission would have changed it
 			Assert.AreEqual(ProcedureAttachmentsClient.StateDraft,entry.State,"The choice was saved before the refusal; it stays a draft.");
 		}
 
