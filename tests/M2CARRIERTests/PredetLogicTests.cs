@@ -24,6 +24,20 @@ namespace M2CARRIERTests {
 		private static readonly CultureInfo _cultureUs=CultureInfo.GetCultureInfo("en-US");
 
 		#region Candidates and cells
+		///<summary>A preauthorization of which nobody knows whether it went: its cell says so, whatever an alert of an older server says.</summary>
+		[TestMethod]
+		public void Cell_InDoubt_SaysToAskFirst() {
+			WorkflowPredetermination workflowPredetermination=new WorkflowPredetermination { PatNum=42,ProcNum=11,State=PredetLogic.STATE_WAITING,Decision=PredetLogic.DECISION_YES };
+			PredetCell predetCell=PredetLogic.GetCell(true,workflowPredetermination,_cultureUs,isInDoubt:true);
+			Assert.AreEqual((PredetCellKind.Yes,"Sent?",true,true),(predetCell.Kind,predetCell.Text,predetCell.IsHighlighted,predetCell.IsToggleable));
+			StringAssert.StartsWith(predetCell.ToolTip,"This predetermination may have been sent: nobody knows whether it arrived. Open PMS does not send it again by itself. "
+				+"Ask the payer or the clearinghouse before you send it again.");
+			PredetLogic.MakeReadOnly(predetCell,"");
+			StringAssert.EndsWith(predetCell.ToolTip,"before you send it again.");
+			workflowPredetermination.State=PredetLogic.STATE_SENT;//meanwhile: what the API says
+			Assert.AreEqual("Sent",PredetLogic.GetCell(true,workflowPredetermination,_cultureUs,isInDoubt:true).Text);
+		}
+
 		[TestMethod]
 		public void Candidate_CarrierOrPracticeList_CodeOrRange() {
 			Assert.IsTrue(PredetLogic.IsCandidateCode("D2740","D2740",""));
@@ -429,7 +443,7 @@ namespace M2CARRIERTests {
 			claimSendQueueItem.MissingData="Subscriber ID";
 			Assert.AreEqual(PredetReasons.MISSING_INFORMATION,
 				PredetPreAuths.GetSendCheck(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem).Reason);
-			Assert.AreEqual(14,PredetReasons.All.Count,"The specification's list.");
+			Assert.AreEqual(15,PredetReasons.All.Count,"The specification's list.");
 			Assert.IsTrue(PredetReasons.All.All(PredetReasons.IsReportable));
 		}
 

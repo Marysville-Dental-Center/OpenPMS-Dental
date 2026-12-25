@@ -313,6 +313,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					+ex.ToLogLine()+").");
 				return PredetReportOutcome.DeclinedOption;
 			}
+			catch(ApiException ex) when(ex.Status==400 && predetNotSent.Reason==PredetReasons.MAY_HAVE_BEEN_SENT) {
+				//A server from before the reason. It is told SendFailed, so that there is an alert at all; the Treatment Plan's column and Send Claims say that it is in doubt.
+				ApiLog.Write("PREDET: not sent ("+logText+"); the API does not know the reason, so it is reported as "+PredetReasons.SEND_FAILED+".");
+				return ReportNotSent(new PredetNotSent { PatNum=predetNotSent.PatNum,PlanNum=predetNotSent.PlanNum,ProcNums=predetNotSent.ProcNums,Reason=PredetReasons.SEND_FAILED,
+					ClaimNum=predetNotSent.ClaimNum,ClearinghouseNum=predetNotSent.ClearinghouseNum },idempotencyKey+"-sf");
+			}
 			catch(ApiException ex) when(ex.Status==403 || ex.Status==404 || ex.Status==409 || ex.Status==422) {
 				ApiLog.Write("PREDET: not sent ("+logText+"); the API refused the report: "+ex.ToLogLine());
 				return PredetReportOutcome.Refused;

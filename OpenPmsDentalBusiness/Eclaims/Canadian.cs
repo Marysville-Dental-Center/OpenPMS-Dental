@@ -888,7 +888,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			string errorMsg="";
 			//Bug 36 (docs/specs/legacy-claims-sending.md): until the answer is there nobody knows whether the claim went, also when the program stops while it waits.
 			string noteBefore=etrans.Note;
-			etrans.Note=UnconfirmedSends.GetNote("Look with the carrier or the network before sending again.");
+			etrans.Note=UnconfirmedSends.GetNote("Ask the carrier or the network before sending again.");
 			Etranss.Update(etrans);
 			string result=PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg,out bool isUnconfirmed);
 			//Attach an ack to the etrans
@@ -907,7 +907,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				etransAck.Note=errorMsg;
 				etrans.Note="failed";
 				if(isUnconfirmed) {//LEGACY-SEND: the claim is not marked sent, and a person is asked before it goes again (UnconfirmedSends).
-					etrans.Note=UnconfirmedSends.GetNote("Look with the carrier or the network before sending again.");
+					etrans.Note=UnconfirmedSends.GetNote("Ask the carrier or the network before sending again.");
 					errorMsg=GetUnconfirmedMessage(errorMsg);
 				}
 			}

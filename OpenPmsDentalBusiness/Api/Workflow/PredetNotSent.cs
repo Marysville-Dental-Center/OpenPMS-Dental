@@ -27,6 +27,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string MISSING_INFORMATION="MissingInformation";
 		public const string PREAUTHORIZATION_MISSING="PreauthorizationMissing";
 		public const string SEND_FAILED="SendFailed";
+		///<summary>It was handed over and nobody knows whether it arrived (specification 764aa6e): the alert says to ask before it is sent again. A server that does not know the
+		///reason answers 400 (PredetClient.ReportNotSent).</summary>
+		public const string MAY_HAVE_BEEN_SENT="MayHaveBeenSent";
 		public const string OTHER="Other";
 		///<summary>The procedures are no longer treatment planned: nothing to ask the payer, so nothing is reported (the API clears its alert by
 		///itself). Not a reason of the specification.</summary>
@@ -35,7 +38,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The specification's list, in its order.</summary>
 		public static IReadOnlyList<string> All { get; }=Array.AsReadOnly(new[] { NO_INSURANCE,NO_CLEARINGHOUSE,CLEARINGHOUSE_NOT_837,DO_NOT_BILL_TO_INSURANCE,
 			MIXED_CLINICS,MIXED_PLACES_OF_SERVICE,ZERO_FEE,CLAIM_TYPE_MISMATCH,NO_ELECTRONIC_CLAIMS,ICD9_CODES,MISSING_INFORMATION,PREAUTHORIZATION_MISSING,
-			SEND_FAILED,OTHER });
+			SEND_FAILED,MAY_HAVE_BEEN_SENT,OTHER });
 
 		///<summary>True for a reason the API takes (one of All).</summary>
 		public static bool IsReportable(string? reason) {

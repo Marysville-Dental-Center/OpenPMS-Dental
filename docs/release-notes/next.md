@@ -20,7 +20,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **With Legacy Open Dental claims on:** if the program or the computer stopped while a batch was being handed to the clearinghouse, its claims waited as if they had never gone, and could go twice. They now
   have the warning "May have been sent", and Open PMS asks before they are sent again ([MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)).
   And when nobody knows whether claims went out, the message no longer says to send them again if the clearinghouse does not list them: a claim can be listed late. It says to ask the clearinghouse first (in Canada the carrier or
-  the network), and the question before a send asks the same.
+  the network), and the question before a send asks the same. The claim's warning in Send Claims says so too.
+- **A predetermination of which nobody knows whether it went** is no longer reported as one that the clearinghouse did not take, which could make staff send it twice. The Treatment Plan's Predet column shows **Sent?** and
+  says to ask first, and the alert says it too once the API knows the reason ([how-to](../how-to/decide-predeterminations.md)).
 - **Database Maintenance and balances:** **Pay Plan Payments** and **Conversion Payment Dates** left the balances of the families they changed as they were until the next aging. They are brought up to date at the
   end now. Three checks are right too: insurance payment plans without a guarantor and saved cards without a payment plan are no longer logged as fixed, and splits without a payment are named, not an error, when every payment
   type is hidden ([bugs 81 to 84](../specs/api-ledger.md#9-bugs-found)).

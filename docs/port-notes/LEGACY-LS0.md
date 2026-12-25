@@ -13,7 +13,7 @@ A claim never goes out twice by itself, and is never marked sent when it did not
 | After: nobody knows | "It is not known whether these claims were sent.", the reason, and what to look at first | stays Waiting to Send, **marked** | removed |
 
 **Not listed is not "not arrived"** (owner, 2026-12-24): a clearinghouse, carrier or network can list a claim late. So when a claim is not there, the message says to ask them before it is sent again, and the question before a send
-asks whether they said that they do not have it. No text tells staff to send because a claim was not found.
+asks whether they said that they do not have it. The warning on the claim in Send Claims, and the transaction's note, say to ask, not to look. No text tells staff to send because a claim was not found.
 
 **How a claim is marked** (`UnconfirmedSends`): it gets its transaction as a sent claim does, with the batch number and the text, and a note that starts with "May have been sent". So a later acknowledgment, 277 or ERA
 finds it, and the history of Send Claims shows it. Send Claims shows the warning on the claim from the moment it is listed; before it is sent again, from Send Claims, Edit Claim or for the next insurance, a person is asked,

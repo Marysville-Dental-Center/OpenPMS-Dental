@@ -73,6 +73,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string CodeMayBeWithPayer="may_be_with_payer";
 		///<summary>Its choice that sends; the labels are sentences ("Send it anyway ...").</summary>
 		public const string ChoiceYes="Yes";
+		///<summary>409 of a send: the claim was sent before, or the API is still at it.</summary>
+		public const string CodeAlreadySent="already_sent";
 		///<summary>The questions that are prompts of the program's own windows and keep their default button, the first. The rest have a box of their own (ClaimsApiQuestionL.Ask).
 		///</summary>
 		private static readonly HashSet<string> _hashSetQuestionsOfTheProgram=new HashSet<string>(StringComparer.Ordinal) { "zero_fee_procedure","zero_fee_procedures",

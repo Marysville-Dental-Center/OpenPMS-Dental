@@ -15,6 +15,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
+using OpenPmsDentalBusiness.Api.Workflow;
 using OpenPmsDentalBusiness.Eclaims;
 using B=OpenPmsDentalBusiness;
 
@@ -128,6 +129,29 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("resendClaim",409,code,"The API's title.");
 			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(isResend:true,out string claimStatus));
 			Assert.AreEqual(("W","The API's title."),(claimStatus,_listShown.Single()));
+		}
+
+		///<summary>The program sends a preauthorization by itself: nobody is asked whether it goes although the payer may have it. It does not go.</summary>
+		[TestMethod]
+		public void TheProgramByItself_AsksNobody_AndDoesNotSend() {
+			Fake.AnswerProblem("sendClaims",409,ApiClaims.CodeQuestion,"A question.",MakeMayBeWithPayer(82));
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { IsNobodyAsked=true };
+			Assert.IsFalse(SendThree(claimLaunchReport,x => throw new AssertFailedException("Asked."),out string statuses));
+			Assert.AreEqual(("WWW",1),(statuses,Fake.Calls.Count));
+			Assert.AreEqual(PredetReasons.MAY_HAVE_BEEN_SENT,B.PredetPreAuths.GetNotSentReason(claimLaunchReport));
+		}
+
+		///<summary>What the program reports of a preauthorization that did not go now: "the clearinghouse did not take it" only when that is sure.</summary>
+		[TestMethod]
+		[DataRow(409,"already_sent","MayHaveBeenSent")]
+		[DataRow(409,"may_be_with_payer","MayHaveBeenSent")]
+		[DataRow(422,"claims_invalid","SendFailed")]
+		[DataRow(409,"attachments_incomplete","SendFailed")]
+		public void AReportedReason_AfterARefusal(int status,string code,string reason) {
+			Fake.AnswerProblem("sendClaims",status,code,"The API's title.");
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { IsNobodyAsked=true };
+			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string _));
+			Assert.AreEqual(reason,B.PredetPreAuths.GetNotSentReason(claimLaunchReport));
 		}
 		#endregion MAY-BE-WITH-PAYER
 

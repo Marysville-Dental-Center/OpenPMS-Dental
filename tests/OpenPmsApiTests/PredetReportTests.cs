@@ -125,6 +125,27 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,rig.Fake.ListAlerts.Single().Occurrences);
 		}
 
+		///<summary>Nobody knows whether it went: a reason of its own, whose alert says to ask first.</summary>
+		[TestMethod]
+		public void Report_MayHaveBeenSent_AsItIs() {
+			using Rig rig=new Rig();
+			rig.Waiting(11);
+			Assert.AreEqual(PredetReportOutcome.Reported,rig.Client.ReportNotSent(NotSent(PredetReasons.MAY_HAVE_BEEN_SENT,11),"k-doubt"));
+			Assert.AreEqual("MayHaveBeenSent",JsonNode.Parse(rig.Fake.ListBodies.Single())!["Reason"]!.GetValue<string>());
+		}
+
+		///<summary>A server from before the reason answers 400: it is told SendFailed, so that there is an alert at all.</summary>
+		[TestMethod]
+		public void Report_MayHaveBeenSent_AServerThatDoesNotKnowIt_IsToldSendFailed() {
+			using Rig rig=new Rig();
+			rig.Waiting(11);
+			rig.Fake.IsMayHaveBeenSentKnown=false;
+			Assert.AreEqual(PredetReportOutcome.Reported,rig.Client.ReportNotSent(NotSent(PredetReasons.MAY_HAVE_BEEN_SENT,11),"k-doubt"));
+			CollectionAssert.AreEqual(new[] { "MayHaveBeenSent","SendFailed" },rig.Fake.ListBodies.Select(x => JsonNode.Parse(x)!["Reason"]!.GetValue<string>()).ToArray());
+			Assert.AreEqual(1,rig.Fake.ListAlerts.Count);
+			Assert.AreEqual(2,rig.Fake.ListCalls.Where(x => x.StartsWith("POST",StringComparison.Ordinal)).Distinct().Count(),"Another request: a key of its own.");
+		}
+
 		[TestMethod]
 		public void Report_NotServedYet_AsksNothing_ThenReportsOnTheNextAttempt() {
 			using Rig rig=new Rig(isReportServed:false);

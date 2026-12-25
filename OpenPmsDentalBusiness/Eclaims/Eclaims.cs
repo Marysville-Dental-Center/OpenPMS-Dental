@@ -292,7 +292,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 		}
 
 		private static string GetWhereToLook(int batchNum) {
-			return "Look with the clearinghouse for batch "+batchNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" before sending again.";
+			return "Ask the clearinghouse about batch "+batchNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" before sending again.";
 		}
 
 		///<summary>If no comm bridge is selected for a clearinghouse, this launches any client program the user has entered.  We do not want to cause a rollback, so no return value.</summary>

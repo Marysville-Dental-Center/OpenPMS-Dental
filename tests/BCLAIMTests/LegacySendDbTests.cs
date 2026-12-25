@@ -377,8 +377,27 @@ namespace BCLAIMTests {
 			Claim claim=InsertClaim(claimType:"PreAuth");
 			RecordUnconfirmed(clearinghouse,claim);
 			PredetCheck predetCheck=PredetPreAuths.Send(claim.ClaimNum);
-			Assert.AreEqual(PredetReasons.SEND_FAILED,predetCheck.Reason);
+			Assert.AreEqual(PredetReasons.MAY_HAVE_BEEN_SENT,predetCheck.Reason,"Not \"the clearinghouse did not take it\".");
 			StringAssert.StartsWith(predetCheck.Text,"May have been sent");
+			StringAssert.EndsWith(predetCheck.Text,". Ask the clearinghouse before sending again even if it is not listed there.");
+			Assert.IsFalse(predetCheck.Text.Contains(','),"Some windows split the warnings at commas.");
+		}
+
+		///<summary>What is reported of a predetermination that the program sent by itself: in doubt when the answer was lost, and it does not go again; not sent when it was refused.</summary>
+		[TestMethod]
+		public void APredetermination_TheAnswerIsLost_IsInDoubt_AndRefused_IsNot() {
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.ClaimConnect);
+			Claim claim=InsertClaim(claimType:"PreAuth");
+			PredetCheck SendIt() => PredetPreAuths.SendChecked(Claims.GetClaim(claim.ClaimNum),Clearinghouses.OverrideFields(clearinghouse,0),GetQueueItem(claim.ClaimNum));
+			List<string> listUploads=new List<string>();
+			AnswerClaimConnect(() => "Status=1&ErrorMessage=Synthetic refusal",listUploads);
+			PredetCheck predetCheck=SendIt();
+			Assert.AreEqual((PredetReasons.SEND_FAILED,1),(predetCheck.Reason,listUploads.Count),predetCheck.Text);
+			AnswerClaimConnect(() => throw new WebException("The operation has timed out.",WebExceptionStatus.Timeout),listUploads);
+			predetCheck=SendIt();
+			Assert.AreEqual((PredetReasons.MAY_HAVE_BEEN_SENT,2),(predetCheck.Reason,listUploads.Count),predetCheck.Text);
+			predetCheck=PredetPreAuths.Send(claim.ClaimNum);
+			Assert.AreEqual((PredetReasons.MAY_HAVE_BEEN_SENT,2),(predetCheck.Reason,listUploads.Count),"Not sent again by the program.");
 		}
 		#endregion A claim that may have gone out
 

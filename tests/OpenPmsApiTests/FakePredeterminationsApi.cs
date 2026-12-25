@@ -49,6 +49,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>Every request's "METHOD pathAndQuery Idempotency-Key".</summary>
 		public List<string> ListCalls { get; }=new List<string>();
 		public List<string> ListBodies { get; }=new List<string>();
+		///<summary>False: a server from before specification 764aa6e, which answers 400 for MayHaveBeenSent.</summary>
+		public bool IsMayHaveBeenSentKnown { get; set; }=true;
 		///<summary>The API writes every required field, null ones too (the program's options leave nulls out).</summary>
 		private static readonly JsonSerializerOptions _jsonSerializerOptions=new JsonSerializerOptions(ApiJson.Options) { DefaultIgnoreCondition=JsonIgnoreCondition.Never };
 		public DateTimeOffset DateTimeNow { get; set; }=new DateTimeOffset(2026,12,6,10,0,0,TimeSpan.FromHours(-8));
@@ -79,6 +81,9 @@ namespace OpenPmsApi.Tests {
 			}
 			WorkflowPredeterminationNotSent workflowPredeterminationNotSent=JsonSerializer.Deserialize<WorkflowPredeterminationNotSent>(recordedRequest.Body,
 				ApiJson.Options)!;
+			if(!IsMayHaveBeenSentKnown && workflowPredeterminationNotSent.Reason==PredetReasons.MAY_HAVE_BEEN_SENT) {
+				return FakeApiServer.Problem(400,"validation_failed","Reason is not one of the list.");
+			}
 			if(!PredetReasons.IsReportable(workflowPredeterminationNotSent.Reason)) {
 				return FakeApiServer.Problem(422,"validation_failed","Reason is not one of the list.");
 			}

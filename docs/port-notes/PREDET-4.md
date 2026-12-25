@@ -27,13 +27,17 @@ SHA-256); the generated client gained the operation and `WorkflowPredeterminatio
 
 ## What changed
 
-- **The reasons** (`OpenPmsDentalBusiness/Api/Workflow/PredetNotSent.cs`): `PredetReasons` (the specification's fourteen, and
+- **The reasons** (`OpenPmsDentalBusiness/Api/Workflow/PredetNotSent.cs`): `PredetReasons` (the specification's fourteen, fifteen since 764aa6e, and
   `NotTreatmentPlanned`, which is never reported), `PredetCheck` (a check's reason and its own words), `PredetNotSent` (one report: the
   patient, the primary plan or none, the procedures, the preauthorization when one was made, the clearinghouse's number; `ToBody` and a log
   text of numbers only) and `PredetReportOutcome`.
 - **The checks give the reason:** `PreAuthClaims.GetClearinghouseCheck` and `GetProcedureCheck`, `PredetPreAuths.GetSendCheck` (the
   string versions the button and the tests used are kept, as their `Text`); `PreAuthClaimResult.ReasonCode`, `PredetPlan.ReasonCode`;
   `PredetPreAuths.Send` returns a `PredetCheck`, with `SendFailed` when the clearinghouse did not take it.
+- **In doubt** (2026-12-24): a preauthorization of which nobody knows whether it went was reported as `SendFailed` too, whose alert says that the clearinghouse did not take it, so staff could send it twice. It is
+  `MayHaveBeenSent` now (`PredetPreAuths.GetNotSentReason`): the answer was lost, the program found it in doubt from before ([LEGACY-LS0](LEGACY-LS0.md)), or it may be with the payer
+  ([MAY-BE-WITH-PAYER](MAY-BE-WITH-PAYER.md)). The API's question about that is asked of nobody when the program sends by itself. A server from before the reason (`400`) is told `SendFailed`, and its alert's text is its
+  own: so the Predet column of the Treatment Plan shows **Sent?** in red, and its hover text says to ask first.
 - **`PredetPreAuths.Run`** no longer raises an alert: each problem becomes a `PredetNotSent` in `ListNotSent` (it replaces `ListProblems`),
   naming the procedures the provider asked for that the preauthorization holds. A procedure no longer treatment planned is logged, not
   reported. **`Report`** sends each one (`PredetClient.ReportNotSent`, one idempotency key per report and attempt), never throwing: the

@@ -91,6 +91,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The two boxes (U+2611, U+2610).</summary>
 		public const string TEXT_YES="☑";
 		public const string TEXT_NO="☐";
+		///<summary>The program sent it and nobody knows whether it arrived.</summary>
+		public const string TEXT_IN_DOUBT="Sent?";
 		public const string TEXT_CANDIDATE="?";
 		public const string TEXT_UNAVAILABLE="—";
 		///<summary>The DeclinedOption cell's text, followed by the decline's month and day ("Declined 12/10"), as Sent is.</summary>
@@ -136,8 +138,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		#region Cells
 		///<summary>The cell for a procedure: from the API's state when it has one, else "?" for a candidate and blank otherwise. dateDeclinedOnly
 		///(design section 8): when only options the patient declined hold the procedure, the latest of those declines (null otherwise): the
-		///DeclinedOption cell shows it, and a lapsed estimate is then not asked for again.</summary>
-		public static PredetCell GetCell(bool isCandidate,WorkflowPredetermination? workflowPredetermination,CultureInfo culture,DateTime? dateDeclinedOnly=null) {
+		///DeclinedOption cell shows it, and a lapsed estimate is then not asked for again. isInDoubt: the program sent it, and nobody knows whether it arrived
+		///(PredetReasons.MAY_HAVE_BEEN_SENT); the API knows it as waiting.</summary>
+		public static PredetCell GetCell(bool isCandidate,WorkflowPredetermination? workflowPredetermination,CultureInfo culture,DateTime? dateDeclinedOnly=null,
+			bool isInDoubt=false)
+		{
 			PredetCell predetCell=new PredetCell();
 			string state=workflowPredetermination?.State??"";
 			if(workflowPredetermination!=null && state==STATE_DECLINED_OPTION) {
@@ -170,6 +175,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					predetCell.Text=TEXT_YES;
 					predetCell.IsToggleable=true;
 					predetCell.ToolTip="A predetermination will be sent for this procedure. Click to send none.";
+					if(isInDoubt) {
+						predetCell.Text=TEXT_IN_DOUBT;
+						predetCell.IsHighlighted=true;
+						predetCell.ToolTip="This predetermination may have been sent: nobody knows whether it arrived. Open PMS does not send it again by itself. "
+							+"Ask the payer or the clearinghouse before you send it again. Click to send none.";
+					}
 					break;
 				case STATE_DECLINED:
 					predetCell.Kind=PredetCellKind.No;

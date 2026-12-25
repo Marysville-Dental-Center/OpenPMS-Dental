@@ -132,6 +132,11 @@ namespace OpenPmsDentalBusiness {
 			{
 				return ApiClaims.ChoiceYes;
 			}
+			if(claimLaunchReport.IsNobodyAsked) {
+				claimLaunchReport.ListClaimNumsNotConfirmed.AddRange(apiQuestion.ClaimNums);
+				claimLaunchReport.IsSentBefore=true;
+				return null;
+			}
 			bool isOthers=claimLaunchReport.TextOthers!="" && apiQuestion.ClaimNums.Count>0 && apiQuestion.ClaimNums.Count<countClaims;
 			string? answer=funcAsk(isOthers ? new ApiQuestion(apiQuestion.Code,apiQuestion.Text+"\r\n\r\n"+claimLaunchReport.TextOthers,apiQuestion.Choices,apiQuestion.ClaimNums) : apiQuestion);
 			if(answer!=ApiClaims.ChoiceYes) {
@@ -164,6 +169,9 @@ namespace OpenPmsDentalBusiness {
 			ClaimLaunchReport? claimLaunchReport)
 		{
 			if(!MayHaveBeenTaken(apiException)) {
+				if(claimLaunchReport!=null && apiException.Status==409 && (apiException.Code==ApiClaims.CodeMayBeWithPayer || apiException.Code==ApiClaims.CodeAlreadySent)) {
+					claimLaunchReport.IsSentBefore=true;
+				}
 				actionShow(GetRefusalText(apiException));
 				return false;
 			}

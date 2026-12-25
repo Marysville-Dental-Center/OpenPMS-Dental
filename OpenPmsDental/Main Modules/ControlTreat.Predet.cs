@@ -35,6 +35,10 @@ namespace OpenPmsDental {
 		///<summary>The patient the program last made preauthorizations for in this visit: not again until the module is refreshed, so a check that
 		///stops it does not repeat on every read.</summary>
 		private long _predetPatNumRanLast;
+		///<summary>The procedures whose preauthorization the last run found in doubt (it may have been sent), and their patient: the column says so, since the API knows them as
+		///waiting and an older server's alert says that the clearinghouse did not take it.</summary>
+		private HashSet<long> _hashSetPredetInDoubt=new HashSet<long>();
+		private long _predetPatNumInDoubt;
 		private System.Windows.Forms.Timer? _timerPredetQuiet;
 		private ToolTip? _toolTipPredet;
 		private string _toolTipPredetText="";
@@ -144,7 +148,7 @@ namespace OpenPmsDental {
 						bool isCandidate=PredetLogic.IsCandidateCode(procTP.ProcCode,carrierCodes,practiceCodes);
 						//Section 8 (F7): Find reads a procedure only declined options hold as DeclinedOption; its cell is read-only and dated.
 						predetCell=PredetLogic.GetCell(isCandidate,workflowPredetermination,CultureInfo.CurrentCulture,
-							predetRead.GetDateDeclinedOnly(procTP.ProcNumOrig));
+							predetRead.GetDateDeclinedOnly(procTP.ProcNumOrig),isInDoubt:_predetPatNumInDoubt==PatientCur.PatNum && _hashSetPredetInDoubt.Contains(procTP.ProcNumOrig));
 						if(!isCurrentPlan) {
 							PredetLogic.MakeReadOnly(predetCell,Lan.g(this,"A saved treatment plan shows the decisions read-only."));
 						}
@@ -375,7 +379,17 @@ namespace OpenPmsDental {
 				if(predetRunResult.ListNotSent.Count==0) {
 					_hashSetPredetRenewed.ExceptWith(listProcNumsRenewed);
 				}
-				if(!predetRunResult.IsChanged || IsDisposed || PatientCur==null || PatientCur.PatNum!=patNum) {
+				if(IsDisposed || PatientCur==null || PatientCur.PatNum!=patNum) {
+					return;
+				}
+				HashSet<long> hashSetInDoubt=new HashSet<long>(predetRunResult.ListNotSent.Where(x => x.Reason==PredetReasons.MAY_HAVE_BEEN_SENT).SelectMany(x => x.ProcNums));
+				bool isDoubtChanged=!hashSetInDoubt.SetEquals(_predetPatNumInDoubt==patNum ? _hashSetPredetInDoubt : new HashSet<long>());
+				_predetPatNumInDoubt=patNum;
+				_hashSetPredetInDoubt=hashSetInDoubt;
+				if(!predetRunResult.IsChanged) {
+					if(isDoubtChanged) {
+						PredetRefillKeepSelection();
+					}
 					return;
 				}
 				_predetRead=null;//The API now has them as Sent.

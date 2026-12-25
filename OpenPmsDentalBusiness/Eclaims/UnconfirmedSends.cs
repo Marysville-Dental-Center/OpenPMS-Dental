@@ -89,10 +89,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return dictUnconfirmed;
 		}
 
-		///<summary>The warning Send Claims shows on the claim. No comma: some windows split the warnings at commas.</summary>
+		///<summary>The warning Send Claims shows on the claim, short. Not listed yet is not "not arrived" (owner, 2026-12-24). No comma: some windows split the warnings at commas.</summary>
 		public static string GetWarning(DateTime dateTimeTried) {
 			return Lans.g("Eclaims","May have been sent")+" "+dateTimeTried.ToString("g",CultureInfo.CurrentCulture)+". "
-				+Lans.g("Eclaims","Look with the clearinghouse before sending again.");
+				+Lans.g("Eclaims","Ask the clearinghouse before sending again even if it is not listed there.");
 		}
 
 		///<summary>Puts the warning first on the waiting claims it concerns.</summary>

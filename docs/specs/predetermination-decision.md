@@ -90,7 +90,8 @@ plans show the column read-only, as presented.
   | `Icd9Codes` | A procedure has ICD-9 codes (Send Claims asks about them) |
   | `MissingInformation` | Send Claims' missing information |
   | `PreauthorizationMissing` | The preauthorization was deleted, or is not in Send Claims |
-  | `SendFailed` | The send itself failed (the export folder, the connection, the sender's details) |
+  | `SendFailed` | The send itself failed, and it surely did not go (the export folder, the connection, the sender's details) |
+  | `MayHaveBeenSent` | It was handed over and nobody knows whether it arrived, or an earlier send of it may be with the payer (specification `764aa6e`, 2026-12-24). The program does not send it again by itself. A server that does not know the reason answers `400` and is told `SendFailed`; the column shows **Sent?** either way |
   | `Other` | Anything else (a check that gave no reason) |
 
   The report carries numbers and the reason only, never the program's message text, which can hold names (Send Claims' missing

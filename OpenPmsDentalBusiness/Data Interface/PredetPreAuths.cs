@@ -219,11 +219,11 @@ namespace OpenPmsDentalBusiness {
 				&& Eclaims.UnconfirmedSends.GetForClaims(new List<long> { claimNum }).TryGetValue(claimNum,out DateTime dateTimeTried))
 			{
 				//LEGACY-SEND: nobody knows whether it went. Only a person sends it again.
-				return new PredetCheck(PredetReasons.SEND_FAILED,Eclaims.UnconfirmedSends.GetWarning(dateTimeTried));
+				return new PredetCheck(PredetReasons.MAY_HAVE_BEEN_SENT,Eclaims.UnconfirmedSends.GetWarning(dateTimeTried));
 			}
 			string mayBeWithPayer=GetMayBeWithPayer(claimNum);
 			if(mayBeWithPayer!="") {//Only a person sends it again.
-				return new PredetCheck(PredetReasons.SEND_FAILED,mayBeWithPayer);
+				return new PredetCheck(PredetReasons.MAY_HAVE_BEEN_SENT,mayBeWithPayer);
 			}
 			long clinicNum=PrefC.HasClinicsEnabled ? claim.ClinicNum : 0;
 			ClaimSendQueueItem? claimSendQueueItem=Claims.GetQueueList(claimNum,0,0).FirstOrDefault();
@@ -246,18 +246,32 @@ namespace OpenPmsDentalBusiness {
 				return new PredetCheck(predetCheck.Reason,predetCheck.Text,clearinghouseHq.ClearinghouseNum);
 			}
 			claimSendQueueItem.IsValid=true;
+			return SendChecked(claim,clearinghouseClin,claimSendQueueItem);
+		}
+
+		///<summary>Send, once every check passed: the batch of this one preauthorization, and what became of it.</summary>
+		internal static PredetCheck SendChecked(Claim claim,Clearinghouse clearinghouseClin,ClaimSendQueueItem claimSendQueueItem) {
+			long claimNum=claim.ClaimNum;
 			List<string> listMessages=new List<string>();
+			Eclaims.ClaimLaunchReport claimLaunchReport=new Eclaims.ClaimLaunchReport { IsNobodyAsked=true };
 			bool isSent=Eclaims.Eclaims.SendBatch(clearinghouseClin,new List<ClaimSendQueueItem> { claimSendQueueItem },claim.MedType,null,null,
-				x => listMessages.Add(x),isAutomatic:true);
+				x => listMessages.Add(x),isAutomatic:true,claimLaunchReport:claimLaunchReport);
 			if(!isSent) {
 				Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" was not sent.","OpenPmsApi");
 				string reason=string.Join(" ",listMessages.Where(x => !string.IsNullOrWhiteSpace(x)));
-				return new PredetCheck(PredetReasons.SEND_FAILED,reason=="" ? "The clearinghouse could not take the predetermination (its export folder, or the "
-					+"practice's sender information)." : reason,clearinghouseHq.ClearinghouseNum);
+				return new PredetCheck(GetNotSentReason(claimLaunchReport),reason=="" ? "The clearinghouse could not take the predetermination (its export folder, or the "
+					+"practice's sender information)." : reason,clearinghouseClin.HqClearinghouseNum);
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,"Predetermination sent by Open PMS as the provider decided.",claimNum,DateTime.MinValue);
 			Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" sent.","OpenPmsApi");
 			return PredetCheck.None;
+		}
+
+		///<summary>What is reported of a preauthorization that did not go: that the clearinghouse did not take it only when that is sure. When the answer was lost, or it may be with the
+		///payer from an earlier send, staff who read "not taken" could send it twice.</summary>
+		public static string GetNotSentReason(Eclaims.ClaimLaunchReport claimLaunchReport) {
+			return claimLaunchReport.IsUnconfirmed || claimLaunchReport.IsSentBefore || claimLaunchReport.ListClaimNumsNotConfirmed.Count>0 ? PredetReasons.MAY_HAVE_BEEN_SENT
+				: PredetReasons.SEND_FAILED;
 		}
 
 		///<summary>Why the program does not send this preauthorization by itself: it went through the OpenPMS API before and may be with the payer, or that could not be checked. "" when it

@@ -28,6 +28,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string TextOthers="";
 		///<summary>Set by a window: asks staff a question that warns, with No as the default; true for Yes. Null when nobody is there to ask: the claims stay then.</summary>
 		public Func<string,bool>? FuncAskWarning;
+		///<summary>Set by the caller: the program sends by itself, so nobody is asked, and a claim that may be with the payer is not sent.</summary>
+		public bool IsNobodyAsked;
+		///<summary>The API refused because of an earlier send of a claim, which it is still at or which may have reached the payer. Nothing went now, but "not sent" would be wrong.</summary>
+		public bool IsSentBefore;
 		///<summary>The claims that staff did not send, asked by the API; nothing of the batch went.</summary>
 		public List<long> ListClaimNumsNotConfirmed=new List<long>();
 

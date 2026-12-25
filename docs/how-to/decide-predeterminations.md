@@ -37,6 +37,8 @@ alerts** count on the toolbar; [use the Workflow window](use-the-workflow-window
 (missing claim data, a clearinghouse that does not send 837s), it waits in Send Claims and the alert says why. Fix the reason and open the
 patient again: the program sends it then, and the alert clears by itself. The alert names the patient and the procedures by number only.
 
+**Sent?** in red: the predetermination was sent, but nobody knows whether it arrived. Open PMS does not send it again by itself. Ask the payer or the clearinghouse before you send it again, even if it is not listed there yet.
+
 A sent predetermination is not changed in the column: to withdraw it, right-click its cell, choose **Withdraw Predetermination...** and
 pick the task list; a task is filed for the person who calls the payer.
 

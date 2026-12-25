@@ -162,6 +162,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return true;
 			}
 			if(claimLaunchReport.FuncAskWarning==null) {
+				claimLaunchReport.IsSentBefore=true;
 				return null;
 			}
 			if(claimLaunchReport.FuncAskWarning(GetSendAnywayQuestion(listItems,listClaimSendQueueItems,claimLaunchReport.TextOthers,funcTranslate))) {

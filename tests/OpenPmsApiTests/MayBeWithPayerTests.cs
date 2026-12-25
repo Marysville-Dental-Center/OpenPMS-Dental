@@ -202,6 +202,7 @@ namespace OpenPmsApi.Tests {
 			//Nobody to ask: the API's reason.
 			Assert.IsFalse(Send(out string error));
 			Assert.AreEqual("Claims of this batch may be with the payer.",error);
+			Assert.IsTrue(claimLaunchReport.IsSentBefore,"Not \"the clearinghouse did not take it\".");
 			//No.
 			claimLaunchReport.FuncAskWarning=x => { listAsked.Add(x); return isYes; };
 			claimLaunchReport.TextOthers="The others stay.";
