@@ -486,6 +486,7 @@ Checks, all before a write:
 3. **The sum of debits is the sum of credits, in whole cents**: "Debits and Credits must be equal."
 4. An entry attached to a reconcile keeps its account and amounts and cannot be left out (409 `reconciled`); its memo, check number, payee and notes may change, and so may the
    transaction's date, as today.
+   A whole card number in a memo, check number, payee or notes is masked before it is stored, in the entries of deposits and payments (8.1) too: [the rule and its exemptions](../port-notes/TYPED-NOTES.md#accounting-entries).
 5. `DepositNum`: an existing deposit or none; `PayNum`: only detached. An invoice of at most 16,777,215 characters, with the size's message.
 
 Writes: the row; the invoice; **all entries kept or new in one statement** (insert, or update the row with that key), with date, Splits (3.1.2) and `NeedsReview`; then the entries

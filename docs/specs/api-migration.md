@@ -81,6 +81,7 @@ Each row is one track: one design, one area feature, one subagent in its own wor
 Inventories and designs, as each is ready: setup lists, [part 1](api-setup-lists-1.md) and [part 2](api-setup-lists-2.md) (M-A); [procedures](api-procedures.md) (M-B); [patients and family](api-patients.md) (M-C);
 [appointments and schedule](api-appointments.md) (M-D); [treatment plans](api-treatment-plans.md) (M-E); [insurance setup and fees](api-insurance-setup.md) (M-F); [chart and clinical](api-chart-clinical.md) (M-G); [images, sheets and forms](api-images-forms.md) (M-H); [tasks, commlog and alerts](api-tasks-commlog.md) (M-I); [the ledger](api-ledger.md) (M-J); [users, permissions, providers and clinics](api-security-practice.md) (M-K), with [the preferences](api-preferences.md);
 [accounting, time clock and supplies](api-accounting-time-supplies.md) (M-L).
+Accounting is switched on together with deposits and payments, supplies with the procedures or before them, the time clock by itself.
 Patients and family is switched on with the chart's area or after it: a sheet or an eForm that is imported changes both, and is one save with one line in the Audit Trail then.
 HL7 messages write the tables of most of these areas, so they have a design of their own: [HL7 messages](api-hl7.md). Its first step lets the areas be switched on at practices without HL7.
 

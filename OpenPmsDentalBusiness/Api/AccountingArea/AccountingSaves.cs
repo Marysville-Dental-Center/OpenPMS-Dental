@@ -61,6 +61,7 @@ namespace OpenPmsDentalBusiness.Api.AccountingArea {
 			long accountNumOrigin,DateTime dateDisplayed,bool needsReview,InvoiceChange invoiceChange,TransactionInvoice? transactionInvoice)
 		{
 			bool isNew=transactionOld==null;
+			TypedNotes.OfEntries(listJournalEntries,listJournalEntriesOld);//api-ledger.md, section 9, number 80: no card number is sent
 			JsonObject jsonObjectBody=new JsonObject { ["AccountNumOrigin"]=SetupListCalls.ToKey(accountNumOrigin),["DateDisplayed"]=ToText(dateDisplayed),["NeedsReview"]=needsReview };
 			if(!isNew) {
 				jsonObjectBody["TransactionNum"]=transaction.TransactionNum;
@@ -95,6 +96,27 @@ namespace OpenPmsDentalBusiness.Api.AccountingArea {
 			}
 			transaction.TransactionNum=transactionWhole.Transaction.TransactionNum??0;
 			transaction.TransactionInvoiceNum=transactionWhole.Transaction.TransactionInvoiceNum??0;
+			TakeStored(listJournalEntries,transactionWhole.Entries);
+		}
+
+		///<summary>The entries have what is stored then: their numbers, and the texts, which the API may have masked further. New ones are stored in the order they were sent.</summary>
+		private static void TakeStored(List<JournalEntry> listJournalEntries,List<ApiJournalEntry> listStored) {
+			List<JournalEntry> listNew=listJournalEntries.FindAll(x => x.JournalEntryNum==0);
+			List<ApiJournalEntry> listStoredNew=listStored.Where(x => !listJournalEntries.Exists(y => y.JournalEntryNum==x.JournalEntryNum)).OrderBy(x => x.JournalEntryNum).ToList();
+			if(listStoredNew.Count==listNew.Count) {
+				for(int i=0;i<listNew.Count;i++) {
+					listNew[i].JournalEntryNum=listStoredNew[i].JournalEntryNum??0;
+				}
+			}
+			foreach(JournalEntry journalEntry in listJournalEntries.Where(x => x.JournalEntryNum!=0)) {
+				ApiJournalEntry? apiJournalEntry=listStored.Find(x => x.JournalEntryNum==journalEntry.JournalEntryNum);
+				if(apiJournalEntry!=null) {
+					journalEntry.Memo=apiJournalEntry.Memo??"";
+					journalEntry.Payee=apiJournalEntry.Payee??"";
+					journalEntry.Notes=apiJournalEntry.Notes??"";
+					journalEntry.CheckNumber=apiJournalEntry.CheckNumber??"";
+				}
+			}
 		}
 
 		///<summary>What the window says when the save is refused, "" for the API's own words.</summary>

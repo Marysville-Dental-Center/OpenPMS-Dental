@@ -1,6 +1,6 @@
 // Card numbers typed into notes that have nothing to do with a card (docs/specs/api-ledger.md, section 9, number 80; owner, 2026-12-24: "Yes, in all four (Recommended)"): commlogs, tasks,
 // appointment notes and the family's financial note, and the notes on calls. Every place that saves a new or changed text asks here first, before the text is stored, sent to the OpenPMS API,
-// kept on this computer or signed. Clinical notes, texts and e-mails stay as they were written.
+// kept on this computer or signed. Clinical notes, texts and e-mails stay as they were written. The same for what is typed into an entry of Accounting (owner, 2026-12-25: "Yes to all").
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -18,6 +18,9 @@ namespace OpenPmsDentalBusiness {
 		public static Func<long,bool,List<string>>? FuncGetNumbersOverride { get; set; }
 		///<summary>Tests without a database only: the patient a stored task is about.</summary>
 		public static Func<long,long>? FuncGetPatNumOfTaskOverride { get; set; }
+
+		///<summary>Tests without a database only: the practice's own numbers, in place of a read.</summary>
+		public static Func<List<string>>? FuncGetNumbersOfPracticeOverride { get; set; }
 
 		public static string? OfCommlog(string? note,Func<string?>? funcGetOld,long patNum) {
 			return Mask(note,funcGetOld,() => GetNumbers(patNum,isFamily:false));
@@ -47,6 +50,31 @@ namespace OpenPmsDentalBusiness {
 			return Mask(note,funcGetOld,() => GetNumbers(patNum,isFamily:false));
 		}
 
+		///<summary>The memo, payee, notes and check number of a transaction's entries, each against the stored entry with its number. listJournalEntriesOld: null or empty for a new transaction.</summary>
+		public static void OfEntries(List<JournalEntry> listJournalEntries,List<JournalEntry>? listJournalEntriesOld) {
+			foreach(JournalEntry journalEntry in listJournalEntries) {
+				OfEntry(journalEntry,() => journalEntry.JournalEntryNum==0 ? null : listJournalEntriesOld?.Find(x => x.JournalEntryNum==journalEntry.JournalEntryNum));
+			}
+		}
+
+		///<summary>The same for one entry. The practice's own bank accounts and its customer numbers at suppliers stay. funcGetOld: null for a new one, also a copy.</summary>
+		public static void OfEntry(JournalEntry journalEntry,Func<JournalEntry?>? funcGetOld) {
+			Lazy<JournalEntry?> lazyJournalEntryOld=new Lazy<JournalEntry?>(() => funcGetOld?.Invoke());
+			Lazy<List<string>> lazyNumbers=new Lazy<List<string>>(GetNumbersOfPractice);
+			string? mask(string? text,Func<JournalEntry,string?> funcGetText) {
+				return Mask(text,() => lazyJournalEntryOld.Value==null ? null : funcGetText(lazyJournalEntryOld.Value),() => lazyNumbers.Value);
+			}
+			journalEntry.Memo=mask(journalEntry.Memo,x => x.Memo);
+			journalEntry.Payee=mask(journalEntry.Payee,x => x.Payee);
+			journalEntry.Notes=mask(journalEntry.Notes,x => x.Notes);
+			journalEntry.CheckNumber=mask(journalEntry.CheckNumber,x => x.CheckNumber);
+		}
+
+		///<summary>A payee as the Audit Trail quotes it, also one that an earlier version stored with a card number.</summary>
+		public static string OfPayeeInLog(string payee) {
+			return Mask(payee,null,GetNumbersOfPractice)??"";
+		}
+
 		private static string? Mask(string? text,Func<string?>? funcGetOld,Func<List<string>> funcGetNumbers) {
 			if(string.IsNullOrEmpty(text)) {
 				return text;
@@ -73,7 +101,20 @@ namespace OpenPmsDentalBusiness {
 			if(patNum==0) {
 				return new List<string>();
 			}
-			return (FuncGetNumbersOverride??InsSubs.GetNumbersOfPlans)(patNum,isFamily)
+			return GetDigits((FuncGetNumbersOverride??InsSubs.GetNumbersOfPlans)(patNum,isFamily));
+		}
+
+		///<summary>The bank accounts of Accounting, also of an inactive account, those that deposits are filled with (the practice's and the clinics'), and the customer numbers at suppliers.</summary>
+		private static List<string> GetNumbersOfPractice() {
+			if(FuncGetNumbersOfPracticeOverride!=null) {
+				return GetDigits(FuncGetNumbersOfPracticeOverride());
+			}
+			return GetDigits(Accounts.GetDeepCopy().Select(x => x.BankNumber).Concat(Clinics.GetDeepCopy().Select(x => x.BankNumber)).Append(PrefC.GetString(PrefName.PracticeBankNumber))
+				.Concat(Suppliers.GetAll().Select(x => x.CustomerId)));
+		}
+
+		private static List<string> GetDigits(IEnumerable<string?> enumerableNumbers) {
+			return enumerableNumbers.Select(x => x??"")
 				.SelectMany(x => Regex.Split(x,"[^0-9]+").Concat(Regex.Split(x,@"\p{L}+")).Append(x)).Select(x => new string(x.Where(char.IsAsciiDigit).ToArray())).Where(x => x!="").Distinct().ToList();
 		}
 

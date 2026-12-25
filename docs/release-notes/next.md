@@ -411,6 +411,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   that it is a card's.
 - **The same now in commlogs, tasks, appointment notes and the family's financial note**, also the urgent one, and in notes on calls ([port note](../port-notes/TYPED-NOTES.md)). The program asks nothing: after saving, only the last four digits
   show. Member IDs and group numbers of the patient's insurance stay. Clinical notes, text messages and e-mails are not changed, and neither are notes written before.
+- **And in accounting entries** (memo, payee, notes and check number; [port note](../port-notes/TYPED-NOTES.md#accounting-entries)), also in the entries made by themselves for deposits and payments. The practice's own bank account numbers and its
+  customer numbers at suppliers stay as typed. Entries saved before are not changed.
 - **A void never guesses.** When a payment's note names two different card transactions, none is voided by itself; you are told to void it at the card company or from the payment it belongs to. Before, the last one in
   the note was taken. In a program in another language the numbers in the note are found now.
 - **For the administrator:** the update changes those older notes, receipts and Audit Trail entries once, and this can't be undone: only a backup from before the update still has the old texts. The log of the

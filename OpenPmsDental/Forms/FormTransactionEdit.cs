@@ -880,6 +880,16 @@ namespace OpenPmsDental{
 			}
 			//The Needs Review checkbox writes the flag on every entry of the transaction.
 			JournalEntries.SetNeedsReview(_listJournalEntries,checkNeedsReview.Checked);
+			try {
+				TypedNotes.OfEntries(_listJournalEntries,_listJournalEntriesOld);//before the log quotes the payee
+			}
+			catch(OpenPmsDentalBusiness.VendorDirect.CardNumberCheckException ex) {
+				if(checkSimple.Checked) {
+					_listJournalEntries=new List<JournalEntry>();//the simple view makes its two entries again from the screen at the next Save
+				}
+				MessageBox.Show(ex.Message);
+				return false;
+			}
 			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: the transaction with its entries, its document and its line in the log
 				if(!SetupListsL.TrySave(() => AccountingSaves.SaveTransaction(_transaction,_transactionOld,_listJournalEntries,_listJournalEntriesOld,_accountOfOrigin?.AccountNum??0,date,
 					checkNeedsReview.Checked,_invoiceChange,_transactionInvoiceNew)))

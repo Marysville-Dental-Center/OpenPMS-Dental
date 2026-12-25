@@ -103,6 +103,82 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "GET /transactions/9/Whole","POST /transactions/Save" },_kit.TakeRequests());
 		}
 
+		///<summary>A card number is masked before anything is sent, but not in a text that is as it was, nor a bank account or a customer number of the practice (api-ledger.md, section 9, number 80). What the API
+		///stored is what the entries have then.</summary>
+		[TestMethod]
+		public void CardNumbersInTheEntries_AreMaskedBeforeTheyAreSent() {
+			B.TypedNotes.FuncGetNumbersOfPracticeOverride=() => new List<string> { "4012888888881881" };
+			try {
+				(B.Transaction transactionOld,List<B.JournalEntry> listJournalEntriesOld)=Store();
+				_kit.Api.Serve(ApiOperations.SaveTransaction,call => new JsonObject { ["Transaction"]=new JsonObject { ["TransactionNum"]=9 },["Entries"]=new JsonArray(
+					new JsonObject { ["JournalEntryNum"]=21,["Memo"]="As it is stored",["Payee"]="P",["Notes"]="N",["CheckNumber"]="1002" },
+					new JsonObject { ["JournalEntryNum"]=23,["Memo"]="New, as it is stored",["Payee"]="",["Notes"]="",["CheckNumber"]="" }),["InvoiceFileName"]=null },call => "/transactions/9/Whole");
+				const string TYPED="Paid by 4111 1111 1111 1111 from 4012888888881881";
+				const string MASKED="Paid by XXXX XXXX XXXX 1111 from 4012888888881881";
+				listJournalEntriesOld[0].Notes=TYPED;//as an earlier version stored it
+				_kit.Api.Documents["/transactions/9/Whole"]["Entries"]![0]!["Notes"]=TYPED;
+				B.JournalEntry journalEntry=listJournalEntriesOld[0].Copy();
+				journalEntry.Memo=TYPED;
+				B.JournalEntry journalEntryNew=MakeEntry(0,5,1200.5,0);
+				journalEntryNew.Payee=TYPED;
+				journalEntryNew.CheckNumber=TYPED;
+				AccountingSaves.SaveTransaction(transactionOld.Copy(),transactionOld,new List<B.JournalEntry> { journalEntry,journalEntryNew },listJournalEntriesOld,0,_date,false,InvoiceChange.None,null);
+				JsonArray jsonArray=_kit.GetBody()["Entries"]!.AsArray();
+				Assert.AreEqual(MASKED+"|"+TYPED,jsonArray[0]!["Memo"]+"|"+jsonArray[0]!["Notes"],"The one that was typed, and the one that nobody changed.");
+				Assert.AreEqual(MASKED+"|"+MASKED,jsonArray[1]!["Payee"]+"|"+jsonArray[1]!["CheckNumber"]);
+				Assert.AreEqual("As it is stored|23|New, as it is stored",journalEntry.Memo+"|"+journalEntryNew.JournalEntryNum+"|"+journalEntryNew.Memo);
+			}
+			finally {
+				B.TypedNotes.FuncGetNumbersOfPracticeOverride=null;
+			}
+		}
+
+		///<summary>The OpenPMS API reads the practice's own numbers in the same way (api-ledger.md, section 9, number 80). Fictional numbers around published test numbers.</summary>
+		[TestMethod]
+		//All digits together and each run: the account alone is known only when it is a run.
+		[DataRow("125000024 5555 5555 5555 4444","from 5555 5555 5555 4444","from XXXX XXXX XXXX 4444")]
+		[DataRow("125000024 5555 5555 5555 4444","from 125000024 5555 5555 5555 4444","from 125000024 5555 5555 5555 4444")]
+		[DataRow("125000024 5555555555554444","from 5555 5555 5555 4444","from 5555 5555 5555 4444")]
+		//Typed whole it stays, also where a card's number would begin in it or run into it.
+		[DataRow("12 4111 1111 1111 1111","to 12-4111-1111-1111-1111","to 12-4111-1111-1111-1111")]
+		[DataRow("12 4111 1111 1111 1111","to 4111 1111 1111 1111","to XXXX XXXX XXXX 1111")]
+		[DataRow("1111 1111 123456","to 4111 1111 1111 1111 123456","to 4111 1111 1111 1111 123456")]
+		//A copy is a new text, and the practice's numbers stay in it too.
+		[DataRow("5555555555554444","Void - from 5555555555554444, card 4111111111111111","Void - from 5555555555554444, card XXXXXXXXXXXX1111")]
+		public void ThePracticesOwnNumbers_AreReadAsTheApiReadsThem(string numberOfPractice,string typed,string stored) {
+			B.TypedNotes.FuncGetNumbersOfPracticeOverride=() => new List<string> { numberOfPractice };
+			try {
+				B.JournalEntry journalEntry=MakeEntry(0,3,0,5);
+				journalEntry.Memo=typed;
+				B.TypedNotes.OfEntry(journalEntry,null);
+				Assert.AreEqual(stored,journalEntry.Memo);
+			}
+			finally {
+				B.TypedNotes.FuncGetNumbersOfPracticeOverride=null;
+			}
+		}
+
+		///<summary>Each payee by itself, then joined; whether the payee changed is seen on the texts as they are stored.</summary>
+		[TestMethod]
+		public void TheLinesPayees_AreMaskedOneByOne() {
+			B.TypedNotes.FuncGetNumbersOfPracticeOverride=() => new List<string>();
+			try {
+				B.JournalEntry makeEntry(string payee) {
+					B.JournalEntry journalEntry=MakeEntry(21,3,0,5);
+					journalEntry.Payee=payee;
+					return journalEntry;
+				}
+				List<B.JournalEntry> listOld=new List<B.JournalEntry> { makeEntry("4111 1111"),makeEntry("1111 1111"),makeEntry("Card 5555555555554444") };
+				Assert.AreEqual("Payee: '4111 1111, 1111 1111, Card XXXXXXXXXXXX4444' -> 'Card XXXXXXXXXXXX4444'.",B.JournalEntries.GetAuditChangeText(listOld,listOld.GetRange(2,1)));
+				Assert.AreEqual("Payee: 'Card XXXXXXXXXXXX4444' -> 'Card XXXXXXXXXXXX4444'.",B.JournalEntries.GetAuditChangeText(listOld.GetRange(2,1),
+					new List<B.JournalEntry> { makeEntry("Card XXXXXXXXXXXX4444") }));
+				Assert.AreEqual("",B.JournalEntries.GetAuditChangeText(listOld,listOld));
+			}
+			finally {
+				B.TypedNotes.FuncGetNumbersOfPracticeOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void ARefusedTransaction_IsInTheProgramsWords() {
 			foreach((int status,string code,string text) in new[] { (409,"accounting_locked","Locked by Administrator."),(422,"not_balanced","Debits and Credits must be equal."),

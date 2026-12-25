@@ -1052,6 +1052,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 80. A whole card number that people type into a commlog, a task, an appointment's note or the family's financial note was stored as typed. **Fixed** (owner, 2026-12-24: "Yes, in all four"), by the rule of 77 and without its labels:
     `TypedNotes` masks every new or changed text before it is stored, sent, kept or signed. The member IDs and group numbers of the patient's own plans stay. Which texts, who asks and what is not touched:
     [port note TYPED-NOTES](../port-notes/TYPED-NOTES.md). In the API: the same, and a signed note that its filter would still change is refused (422 `card_number`). Notes already written are counted first.
+    Since 2026-12-25 (owner: "Yes to all") also the memo, payee, notes and check number of an accounting entry, with other exemptions: the practice's bank account numbers and its customer numbers at suppliers
+    ([accounting entries](../port-notes/TYPED-NOTES.md#accounting-entries)).
 81. `DI/DatabaseMaintenances.cs`, `InsPayPlanWithNonZeroGuarantor`: every insurance payment plan was found, "fixed" and logged at each run, not only those with a guarantor. **Fixed.** In the API: the same.
 82. The same file, `PayPlanChargeWithInvalidPayPlanNum`: when it fixed anything, every saved card without a payment plan was logged as changed. **Fixed.** In the API: the same.
 83. The same file, `PaySplitWithInvalidPayNum`: with every payment type hidden it stopped with an error. **Fixed:** it says so, and changes nothing. In the API: a refusal in these words.

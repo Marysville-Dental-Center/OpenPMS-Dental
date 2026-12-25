@@ -199,6 +199,7 @@ namespace OpenPmsDentalBusiness{
 			if(journalEntry.DebitAmt<0 || journalEntry.CreditAmt<0){
 				throw new ApplicationException(Lans.g("JournalEntries","Error. Credit and debit must both be positive."));
 			}
+			TypedNotes.OfEntry(journalEntry,null);//api-ledger.md, section 9, number 80
 			//MA-ROUTE-ACCT: Accounting itself saves with AccountingSaves. Still direct for the transactions of deposits and payments, until their area is routed.
 			return Crud.JournalEntryCrud.Insert(journalEntry);
 		}
@@ -213,6 +214,7 @@ namespace OpenPmsDentalBusiness{
 			if(journalEntry.DebitAmt<0 || journalEntry.CreditAmt<0) {
 				throw new ApplicationException(Lans.g("JournalEntries","Error. Credit and debit must both be positive."));
 			}
+			TypedNotes.OfEntry(journalEntry,() => Crud.JournalEntryCrud.SelectOne(journalEntry.JournalEntryNum));
 			//MA-ROUTE-ACCT: Accounting itself saves with AccountingSaves. Still direct for the transactions of deposits and payments, until their area is routed.
 			Crud.JournalEntryCrud.Update(journalEntry);
 		}
@@ -489,6 +491,11 @@ namespace OpenPmsDentalBusiness{
 			return string.Join(", ",listJournalEntries.Select(x => x.Payee??"").Where(x => x!="").Distinct());
 		}
 
+		///<summary>The same for the log: each payee without a card number, also one that an earlier version stored. The OpenPMS API writes its line the same way.</summary>
+		private static string GetPayeesForLog(List<JournalEntry> listJournalEntries) {
+			return listJournalEntries==null ? "" : string.Join(", ",listJournalEntries.Select(x => x.Payee??"").Where(x => x!="").Distinct().Select(TypedNotes.OfPayeeInLog));
+		}
+
 		///<summary>Audit text for the Payee and Needs Review changes between the saved entries of a transaction and the entries about to be saved,
 		///for the AccountingCreate and AccountingEdit log entries, like "Payee: 'A' -> 'B'. Needs Review: off -> on." Empty when neither changed. For
 		///a new transaction pass an empty old list.</summary>
@@ -498,7 +505,7 @@ namespace OpenPmsDentalBusiness{
 			string payeeOld=GetPayeeSummary(listJournalEntriesOld);
 			string payeeNew=GetPayeeSummary(listJournalEntriesNew);
 			if(payeeOld!=payeeNew) {
-				listChanges.Add(Lans.g("JournalEntries","Payee")+": '"+payeeOld+"' -> '"+payeeNew+"'");
+				listChanges.Add(Lans.g("JournalEntries","Payee")+": '"+GetPayeesForLog(listJournalEntriesOld)+"' -> '"+GetPayeesForLog(listJournalEntriesNew)+"'");
 			}
 			bool needsReviewOld=IsAnyNeedsReview(listJournalEntriesOld);
 			bool needsReviewNew=IsAnyNeedsReview(listJournalEntriesNew);

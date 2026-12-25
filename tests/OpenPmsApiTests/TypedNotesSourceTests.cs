@@ -1,6 +1,6 @@
 // Number 80 (docs/specs/api-ledger.md, section 9): every place of the program that stores one of these texts, or sends it to the OpenPMS API, asks TypedNotes first. Read from the source, so that a
 // new writer is found when it is written: commlog.Note, task.Descript and DescriptOverride, tasknote.Note, taskattachment.Description and TextValue, appointment.Note, patientnote.FamFinancial,
-// patient.FamFinUrgNote, and the notes on calls.
+// patient.FamFinUrgNote, the notes on calls, and the memo, payee, notes and check number of a journal entry.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -27,6 +27,8 @@ namespace OpenPmsApi.Tests {
 			("PatientOperations.cs","","names the area's operations"),
 			("CrmSession.cs","","asks which operations the API has"),
 			("PatientSaves.cs","private static void SaveFamFinancial(","PatientNotes.Update has masked it"),
+			("AccountingSaves.cs","public static IReadOnlyList<string> OperationIds","names the area's operations"),
+			("AccountingSaves.cs","private static string ReadTransactionETag(","reads"),
 			("Patients.cs","public static void ChangeGuarantorToCur(","the note moves with its guarantor"),
 			("Patients.cs","public static void CombineGuarantors(","the notes of two families become one"),
 		};
@@ -42,7 +44,7 @@ namespace OpenPmsApi.Tests {
 						continue;
 					}
 					string text=File.ReadAllText(path).Replace("\r\n","\n");
-					if(!Regex.IsMatch(text,"Commlog|Task|Appointment|FamFin|CommNote",RegexOptions.IgnoreCase)) {
+					if(!Regex.IsMatch(text,"Commlog|Task|Appointment|FamFin|CommNote|JournalEntry",RegexOptions.IgnoreCase)) {
 						continue;
 					}
 					text=Regex.Replace(text,@"/\*.*?\*/","",RegexOptions.Singleline);
@@ -70,12 +72,14 @@ namespace OpenPmsApi.Tests {
 			AssertEachAsks(@"Crud\.(Commlog|Task|TaskNote|TaskAttachment|Appointment)Crud\.(Insert\w*|Update|Sync)\(",13);
 			AssertEachAsks(@"(?i)(UPDATE|INSERT INTO|REPLACE INTO)\s+(commlog|task|tasknote|taskattachment|appointment)\b[^;]*\b(Note|Descript|DescriptOverride|Description|TextValue)\s*=",0);
 			AssertEachAsks(@"\bFamFinancial\s*=\s*'",2);
+			AssertEachAsks(@"Crud\.JournalEntryCrud\.(Insert\w*|Update|Sync)\(",2);
+			AssertEachAsks(@"(?i)(UPDATE|INSERT INTO|REPLACE INTO)\s+journalentry\b[^;]*\b(Memo|Payee|Notes|CheckNumber)\s*=",0);
 		}
 
 		[TestMethod]
 		public void EveryRequestWithSuchAText_AsksTypedNotes() {
 			AssertEachAsks(@"ApiOperations\.(CreateCommlogs?|UpdateCommlog|CreateTask|UpdateTask|CreateTaskNote|UpdateTaskNote|CreateTaskAttachment|UpdateTaskAttachment|SaveAppointmentEdit|CreateCommNote"
-				+@"|UpdateCommNote|SetPatientNoteFamilyFinancial)\b",12);
+				+@"|UpdateCommNote|SetPatientNoteFamilyFinancial|SaveTransaction)\b",13);
 		}
 
 		///<summary>The urgent note is a column of the patient's row, which many windows save: what counts is who puts a text into it.</summary>

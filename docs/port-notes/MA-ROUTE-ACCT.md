@@ -111,7 +111,8 @@ shows in the same order; a reconcile that is unlocked and deleted in one sitting
 
 ## To close by the API
 
-Read at `9cc367a98`; the files are under `crates/api/src/routes/core/`.
+Read at `9cc367a98`; the files are under `crates/api/src/routes/core/`. The API takes 2 to 7 by these rules; `deleteSupply` and `deleteSupplier` get `UsedBy` and the count with their 409 `in_use` as well, their sentences unchanged
+(the program goes by the kinds when they are there, else by the words).
 
 1. The capabilities name none of the areas' features (`crates/api/src/routes/mod.rs:134-183`, `FEATURES`): the program expects `TimeClockArea` on `/clockevents`, `SuppliesArea` on `/supplies` and `AccountingArea` on `/transactions`, each when all its operations are served.
 2. `saveAccountingSetup` (`accounting_setup.rs:101`, `:184`): an account that is twice in a list, and a second list for one payment type, are refused with 400 and 422. The program stores both and uses the first, so a practice may have some: every Save of the
@@ -187,7 +188,8 @@ nobody's secret yet: showing it leaves no line. The database keeps it as it was 
 ## Before an area is switched on
 
 - Its operations served, and the list above; `DirectWriters.tsv`: its tables become `routed`.
-- Accounting only together with deposits and payments: until then those write their transactions beside it.
+- **Accounting only together with deposits and payments**: until then those write their transactions beside it. **Supplies with the procedures, or before them. The time clock by itself.**
+- Each feature is listed by the API only when it is on its main branch, was read by a second person, and the release of the program that uses it is ready.
 - **To try against the real service**; the tests' stand-in is not the service:
   1. An hour without the API, with punches of two employees on two computers, sent in the wrong order; the program ended while some wait.
   2. A week of time cards calculated by the program and by the API, the columns compared: the golden cases of [section 11](../specs/api-accounting-time-supplies.md#11-tests-to-keep-or-add).

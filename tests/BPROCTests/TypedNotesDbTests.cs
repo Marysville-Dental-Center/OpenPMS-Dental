@@ -185,6 +185,81 @@ namespace BPROCTests {
 		}
 		#endregion The family
 
+		#region Accounting
+		///<summary>Fictional numbers around published test numbers: each would pass as a card's.</summary>
+		private const string BANK="4012888888881881";
+		private const string BANK_CLINIC="5105105105105100";
+		private const string BANK_PRACTICE="5555555555554444";
+		private const string CUSTOMER="CU-3782 822463 10005";
+
+		private static string TextsOf(JournalEntry journalEntry) {
+			return string.Join("|",journalEntry.Memo,journalEntry.Payee,journalEntry.Notes,journalEntry.CheckNumber);
+		}
+
+		private static JournalEntry EntryOf(long transactionNum,string text) {
+			return new JournalEntry { TransactionNum=transactionNum,DateDisplayed=DateTime.Today,DebitAmt=20,Splits="",Memo=text,Payee=text,Notes=text,CheckNumber=text };
+		}
+
+		[TestMethod]
+		public void AccountingEntry_EachWayOfSaving_MasksItsTexts_ThePracticesOwnNumbersStay() {
+			PrefT.UpdateString(PrefName.PracticeBankNumber,"Example Bank\r\n125000024 "+BANK_PRACTICE);
+			Clinic clinic=ClinicT.CreateClinic("Typed notes");
+			clinic.BankNumber=BANK_CLINIC;
+			Clinics.Update(clinic);
+			Clinics.RefreshCache();
+			Accounts.Insert(new Account { Description="Checking (synthetic)",AcctType=AccountType.Asset,BankNumber=BANK,Inactive=true });
+			Accounts.RefreshCache();
+			Suppliers.Insert(new Supplier { Name="Example Dental Supply",Phone="",CustomerId=CUSTOMER,Website="",UserName="",Password="",Note="" });
+			const string CARD="card 4111 1111 1111 1111";
+			const string MASKED="card XXXX XXXX XXXX 1111";
+			//Stay: the practice's own, as they are kept and in other groups, and what is no card's (one fails the check digit).
+			string own=" bank "+BANK+", 4012-8888-8888-1881, "+BANK_CLINIC+", "+BANK_PRACTICE+", customer "+CUSTOMER+", 378282246310005, invoice 4111111111111112, call 425-555-0123";
+			string typed=CARD+own;
+			string stored=MASKED+own;
+			string four(string text) => string.Join("|",text,text,text,text);
+			Transaction transaction=new Transaction();
+			Transactions.Insert(transaction);
+			//A new entry: the window's, a split's, and the ones that the program makes for a deposit or a payment.
+			JournalEntry journalEntry=EntryOf(transaction.TransactionNum,typed);
+			JournalEntries.Insert(journalEntry);
+			Assert.AreEqual(four(stored),TextsOf(JournalEntries.GetForTrans(transaction.TransactionNum)[0]));
+			//One that an earlier version stored, and of which something else is changed.
+			foreach(string column in new[] { "Memo","Payee","Notes","CheckNumber" }) {
+				DataCore.NonQ("UPDATE journalentry SET "+column+"='"+POut.String(typed)+"' WHERE JournalEntryNum="+POut.Long(journalEntry.JournalEntryNum));
+			}
+			journalEntry=JournalEntries.GetForTrans(transaction.TransactionNum)[0];
+			journalEntry.DebitAmt=30;
+			JournalEntries.Update(journalEntry);
+			Assert.AreEqual(four(typed),TextsOf(JournalEntries.GetForTrans(transaction.TransactionNum)[0]),"Nobody changed the texts.");
+			//Through the list of the window: one text is changed, and an entry is added.  The line in the log has no card number, of the old payee either.
+			List<JournalEntry> listJournalEntriesOld=JournalEntries.GetForTrans(transaction.TransactionNum);
+			List<JournalEntry> listJournalEntries=JournalEntries.GetForTrans(transaction.TransactionNum);
+			listJournalEntries[0].Payee="Example "+typed;
+			listJournalEntries.Add(EntryOf(transaction.TransactionNum,typed));
+			TypedNotes.OfEntries(listJournalEntries,listJournalEntriesOld);
+			string changes=JournalEntries.GetAuditChangeText(listJournalEntriesOld,listJournalEntries);
+			Assert.IsTrue(changes.Contains("'"+stored+"' -> 'Example "+stored+", "+stored+"'"),changes);
+			JournalEntries.UpdateList(listJournalEntriesOld,listJournalEntries);
+			List<JournalEntry> listStored=JournalEntries.GetForTrans(transaction.TransactionNum);
+			Assert.AreEqual(string.Join("|",typed,"Example "+stored,typed,typed),TextsOf(listStored[0]),"The one that was changed.");
+			Assert.AreEqual(four(stored),TextsOf(listStored[1]));
+		}
+
+		///<summary>The opposite entries of a void copy the memo of the payment's, which is a new text then.</summary>
+		[TestMethod]
+		public void AccountingEntry_ACopy_IsANewText() {
+			Transaction transaction=new Transaction();
+			Transactions.Insert(transaction);
+			JournalEntry journalEntry=EntryOf(transaction.TransactionNum,"Payment");
+			JournalEntries.Insert(journalEntry);
+			DataCore.NonQ("UPDATE journalentry SET Memo='Payment - card 4111 1111 1111 1111' WHERE JournalEntryNum="+POut.Long(journalEntry.JournalEntryNum));
+			JournalEntry journalEntryVoid=EntryOf(transaction.TransactionNum,"");
+			journalEntryVoid.Memo="Void - "+JournalEntries.GetForTrans(transaction.TransactionNum)[0].Memo;
+			JournalEntries.Insert(journalEntryVoid);
+			Assert.AreEqual("Void - Payment - card XXXX XXXX XXXX 1111",JournalEntries.GetForTrans(transaction.TransactionNum)[1].Memo);
+		}
+		#endregion Accounting
+
 		///<summary>An ID with letters between its digits, as on the plan: the digits before the letters alone would pass as a card's number, typed in one piece or in the groups of a card. The IDs are invented
 		///around a published test number.</summary>
 		[TestMethod]
