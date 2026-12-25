@@ -308,7 +308,7 @@ M-K	clinicpref	5	2
 M-K	connectiongroup	2	1
 M-K	conngroupattach	1	3
 M-K	databasemaintenance	2	2
-M-K	dbmlog	92	0
+M-K	dbmlog	91	0
 M-K	entrylog	2	0
 M-K	forkgrouppermission	3	0
 M-K	forkreleasepart	4	2
@@ -320,15 +320,15 @@ M-K	providerclinic	4	1
 M-K	providercliniclink	4	0
 M-K	providerident	2	1
 M-K	replicationserver	3	0
-M-K	securitylog	2	5
+M-K	securitylog	2	3
 M-K	securityloghash	4	3
 M-K	sshhostkey	4	0
 M-K	terminalactive	2	3
 M-K	updatehistory	3	0
 M-K	userclinic	4	2
 M-K	usergroup	3	3
-M-K	usergroupattach	5	0
-M-K	userod	9	7
+M-K	usergroupattach	5	1
+M-K	userod	8	7
 M-K	userodpref	8	5
 M-L	account	3	1
 M-L	accountingautopay	1	1
