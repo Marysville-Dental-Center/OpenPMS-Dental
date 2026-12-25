@@ -70,6 +70,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public string LogText { get; set; }="";
 		///<summary>Null for an image filed by who took it.</summary>
 		public CaptureRecovery? Recovery { get; set; }
+		///<summary>A person files it now, from what is kept on the computer; always so with Recovery. An image that somebody deleted from the chart is then filed again; by itself
+		///it never comes back.</summary>
+		public bool IsByPerson { get; set; }
 	}
 
 	public sealed class CaptureFiled {
@@ -88,18 +91,35 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private const int _lengthLogTextMax=2000;
 		internal const int LengthTextMax=1000;
 		private const int _lengthShortMax=255;
+		///<summary>How often a person can file the same image again after it was deleted from the chart.</summary>
+		private const int _countAgainMax=20;
+		public const string CodeDeleted="capture_deleted";
 
 		///<summary>Files a capture. Throws ApiException: with IsToWait the caller keeps the image and sends the same later, by itself; with any other it keeps the image for a
-		///person. Sent again with the same CaptureKey it is found, not doubled.</summary>
+		///person. Sent again with the same CaptureKey it is found, not doubled. One that was filed and then deleted from the chart is refused, unless a person files it
+		///(IsByPerson, Recovery): it then gets the next of the keys that are made from its own, so the same filing sent twice is one image all the same.</summary>
 		public static CaptureFiled File(CaptureToFile captureToFile) {
 			if(captureToFile.CaptureKey==Guid.Empty) {
 				throw new InvalidOperationException("A capture is filed by its key.");
 			}
+			Guid captureKey=captureToFile.CaptureKey;
+			for(int i=1;;i++) {
+				try {
+					return File(captureToFile,captureKey);
+				}
+				catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeDeleted && (captureToFile.IsByPerson || captureToFile.Recovery!=null) && i<=_countAgainMax) {
+					ApiLog.Write("MA-ROUTE-IMAGES: a person files an image again that was deleted from the chart: "+ex.ToLogLine());
+					captureKey=MakeKey(captureToFile.CaptureKey.ToString("D"),"again",i.ToString(CultureInfo.InvariantCulture));
+				}
+			}
+		}
+
+		private static CaptureFiled File(CaptureToFile captureToFile,Guid captureKey) {
 			JsonArray jsonArrayImages=new JsonArray();
 			List<(Guid fileKey,string fileName)> listStored=new List<(Guid,string)>();
 			foreach(CaptureImage captureImage in captureToFile.ListImages) {
 				//The same file of the same capture has the same key at every try, also after the program was started again.
-				Guid fileKey=MakeKey(captureToFile.CaptureKey.ToString("D"),captureToFile.PatNum.ToString(CultureInfo.InvariantCulture),captureImage.Role,captureImage.File.Sha256);
+				Guid fileKey=MakeKey(captureKey.ToString("D"),captureToFile.PatNum.ToString(CultureInfo.InvariantCulture),captureImage.Role,captureImage.File.Sha256);
 				JsonObject recordFile=new JsonObject { [nameof(Document.PatNum)]=captureToFile.PatNum,["Extension"]=captureImage.Extension };
 				if(captureToFile.Recovery?.Kind==KindReassigned) {//to another patient: Image Edit is enough, for the file too
 					recordFile["Reassign"]=new JsonObject { ["ReceivedAt"]=ToText(captureToFile.Recovery.ReceivedAt) };
@@ -118,7 +138,16 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				jsonArrayImages.Add((JsonNode)image);
 			}
 			//A file that is refused here is left in the store: filed by a person the capture has the same file, and the API gives one that nobody files to this capture.
-			JsonObject answer=ImagesCalls.Save<JsonObject>(new object(),ApiOperations.FileCapture,ToBody(captureToFile,jsonArrayImages),what:What).Value!;
+			JsonObject answer;
+			try {
+				answer=ImagesCalls.Save<JsonObject>(new object(),ApiOperations.FileCapture,ToBody(captureToFile,captureKey,jsonArrayImages),what:What).Value!;
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeDeleted) {
+				foreach(Guid fileKey in listStored.Select(x => x.fileKey)) {
+					DocumentSaves.DiscardFile(fileKey);//nothing is filed by this key any more: left there, the API would file it by itself
+				}
+				throw;
+			}
 			CaptureFiled captureFiled=new CaptureFiled {
 				Document=DocumentSaves.ToDocument(answer["Document"] as JsonObject,ApiOperations.FileCapture),
 				DocumentOriginal=answer["DocumentOriginal"]==null ? null : DocumentSaves.ToDocument(answer["DocumentOriginal"] as JsonObject,ApiOperations.FileCapture),
@@ -137,8 +166,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return captureFiled;
 		}
 
-		private static JsonObject ToBody(CaptureToFile captureToFile,JsonArray jsonArrayImages) {
-			JsonObject body=new JsonObject { ["CaptureKey"]=captureToFile.CaptureKey.ToString("D"),[nameof(Document.PatNum)]=captureToFile.PatNum,["Images"]=jsonArrayImages,
+		private static JsonObject ToBody(CaptureToFile captureToFile,Guid captureKey,JsonArray jsonArrayImages) {
+			JsonObject body=new JsonObject { ["CaptureKey"]=captureKey.ToString("D"),[nameof(Document.PatNum)]=captureToFile.PatNum,["Images"]=jsonArrayImages,
 				["ImgType"]=captureToFile.ImgType.ToString(),[nameof(Document.PrintHeading)]=captureToFile.PrintHeading,
 				[nameof(Document.ProvNum)]=SetupListCalls.ToKey(captureToFile.ProvNum),[nameof(DocumentPair.ImagingDeviceNum)]=SetupListCalls.ToKey(captureToFile.ImagingDeviceNum) };
 			if(captureToFile.MountNum!=0) {

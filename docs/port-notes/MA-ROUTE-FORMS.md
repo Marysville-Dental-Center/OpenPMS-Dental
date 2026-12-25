@@ -46,6 +46,7 @@ Every method that writes one of them is routed or starts with `ImagesCalls.Check
 - **A save whose answer was lost** is finished first when Save is pressed again, so that no second form is made and what was typed since is saved.
 - **The eForm designer edits a draft.** New fields have numbers of the designer's own and translations stay in the window until Save.
 - **An edited chart letter** needs nothing kept beside it: the key of its save is made of the version and the content, so the same edit sent again is the same version.
+- **A new chart letter** whose save got no answer keeps its key and its time until the day ends or the program is closed. The program merges a `.docx` into the same bytes every time (`DocxMailMerge`), so it is recognized.
 
 ## Not routed
 
@@ -98,8 +99,14 @@ number in the list below), or **CLOSE (program)**.
 | 23 | An empty signature box of an eForm | stored as `0` | stored empty | no effect: both read as not signed |
 | 24 | Save of an eForm nobody changed, the first time after it was made | written again without the seconds of its date, with a line that it was edited | read, and nothing is saved or logged | BUG 68 |
 | 25 | A chart letter's version when who opened it may no longer edit it (hidden, locked out, the permission or its date limit gone since) | stored: the permission is asked at opening alone | refused, and the edit is kept | BUG 69 |
+| 26 | A screening group saved on one computer after another one added a patient to it, or removed one | the added patient stays, the removed one stops nothing | the added one was taken off the list, a removed one kept the group from being saved | closed by the program: what this window added, changed and removed is put on top of the list as it is stored |
+| 27 | A sheet that gets a number in "Show Order In Kiosk" by hand | the kiosk shows it at once | not before the patient is loaded there again | CLOSE (API), 9 |
+| 28 | The second Save of a new exam sheet by a user without Sheet Edit | saved | refused | CLOSE (API), 10 |
+| 29 | A layout from which every field was removed | saved | refused | no effect |
+| 30 | A Social Security number on an eForm outside of the United States | not checked | checked as one of the United States | CLOSE (API), 11 |
+| 31 | A new chart letter made again after a lost answer | (the database is there) | there were two letters | closed by the program: the same letter made again on that day is found. One that the word processor merges (`.doc`, `.dot`) is another file each time, and there are two |
 
-25 rows: 12 bugs of the program, 7 of the owner, 1 to close by the API, 2 without effect, 3 closed, none by the program.
+31 rows: 12 bugs of the program, 7 of the owner, 4 to close by the API, 3 without effect, 5 closed, two of them by the program.
 
 The same, although it is done another way:
 
@@ -123,6 +130,9 @@ The same, although it is done another way:
 6. **`saveScreenGroup`: a new group without a description.** The program stores the group as its window opens, and its screenings need the number; only Save asks for the description.
 7. An operation for the **file of an amendment** (`ehramendments`): the specification only deletes it.
 8. The capabilities do not name the area's feature yet: the program expects `ImagesArea` on `/documents`.
+9. **`saveSheet` of a sheet with `ShowInTerminal` above 0**: the signal for the kiosk, as with `ToKiosk`.
+10. **`saveSheet` of a sheet that the same user made a moment ago**: without Sheet Edit, as `updateDocument` does it. An exam sheet, Print and E-mail save a new sheet and leave its window open.
+11. **`saveEForm`: the check of a Social Security number, and of a phone number,** only for a practice in the United States.
 
 To confirm when they are served, no difference expected: a field's `FontSize` with half points; a `PatImage` field without an image (`FieldValue` ""); a sheet of a layout that was deleted; `saveSheet` of a new sheet
 with `PatNum` null (an anonymous screening); the lines of `deleteScreenGroup` for the sheets it takes along (the program writes none); a chart letter whose `DateCreated` has seconds.
@@ -142,6 +152,7 @@ as long as they stay signed in; after that it is deleted like any other, and ref
 
 ## Before the area is switched on
 
+- A practice that keeps its images in the database: as in [MA-ROUTE-IMAGES](MA-ROUTE-IMAGES.md#before-the-area-is-switched-on); sheets, letters and EOBs are the same area.
 - With the documents' half, and with or after **setup lists** (auto notes, languages, image categories) and **patients** (a patient field renamed): with those off, deleting an auto note that a layout uses and renaming a
   patient field stop with an error, and a merged image category is written beside the API.
 - Every operation of `ImagesOperations` served, and the list to close. `DirectWriters.tsv`: the tables above become `routed`.
@@ -196,3 +207,14 @@ Each was run on the program as it was before its fix (68d2d0f15) and on the fixe
 "Old code" is the whole old `FormImages.cs` and `FormClaimEdit.cs`, and in the other files the old lines alone: the tests of 24 and of the EOB rule call methods that did not exist before, so these had the old
 behaviour put into them. The proof changed two tests: the window part of 61 only compared places in the source and would have passed on the old code, so it and 62 open the windows now; and the test of 24 stopped
 before it looked for the file, so it is two.
+
+### What reading the API's side found (parity rows 26 and 31)
+
+Built and tested with the images' part 4 ([MA-ROUTE-IMAGES](MA-ROUTE-IMAGES.md#tests)): the full build with analyzers and 35 suites, 10,390 tests, none failed. Each new test failed with the old behaviour put back:
+
+| Row | Test | With the old behaviour |
+|---|---|---|
+| 26 | `LettersAndEobsRouteTests.AGroupThatTwoComputersChange_KeepsWhatEachDid` | the list was sent as this window had it: the patient whom the other computer added was gone, with the permission it had entered for another, and the one it had removed was back |
+| 26 | `LettersAndEobsRouteTests.APatientThatBothComputersAdd_IsInTheGroupOnce` | the stored patient was replaced by a new one, without the permission |
+| 31 | `LettersAndEobsRouteTests.ANewLetterMadeAgainAfterALostAnswer_IsTheSameLetter` | another key and another time |
+| 31 | `ChartLetterTests/DocxMailMergeTests.Merge_TheSameLetterAgain_IsTheSameFile` | the two files differed |

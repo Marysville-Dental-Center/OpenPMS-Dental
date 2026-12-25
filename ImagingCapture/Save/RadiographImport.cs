@@ -239,13 +239,12 @@ namespace ImagingCapture.Save {
 			if(request.Target.Mount!=null && request.ProvNum!=0) {
 				request.Target.Mount.ProvNum=request.ProvNum;//as it is stored now
 			}
-			if(!captureFiled.IsRepeated) {
-				try {
-					_radiographStore.SendToPearlIfConfigured(request.Patient,result.Document,plan.IsPair ? plan.DisplayFileBytes : plan.FileBytes,result.MountItem);
-				}
-				catch(Exception ex) {
-					result.ListWarnings.Add("The image could not be sent for analysis: "+ex.Message);
-				}
+			try {
+				//Also when it was in the chart already: the answer to its save was lost, so it was not sent then. One that was sent is not sent again (PearlRequests.CanSendToPearl).
+				_radiographStore.SendToPearlIfConfigured(request.Patient,result.Document,plan.IsPair ? plan.DisplayFileBytes : plan.FileBytes,result.MountItem);
+			}
+			catch(Exception ex) {
+				result.ListWarnings.Add("The image could not be sent for analysis: "+ex.Message);
 			}
 			return result;
 		}

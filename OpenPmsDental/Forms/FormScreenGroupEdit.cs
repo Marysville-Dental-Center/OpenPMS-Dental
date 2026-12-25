@@ -744,7 +744,7 @@ namespace OpenPmsDental{
 				_screenGroup.SheetDefNum=_listSheetDefsScreening[comboSheetDefs.SelectedIndex-1].SheetDefNum;
 			}
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
-				if(SetupListsL.TrySave(() => ScreenSaves.SaveGroup(_screenGroup,_listScreenPats))) {
+				if(SetupListsL.TrySave(() => ScreenSaves.SaveGroup(_screenGroup,_listScreenPats,_listScreenPatsOld))) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

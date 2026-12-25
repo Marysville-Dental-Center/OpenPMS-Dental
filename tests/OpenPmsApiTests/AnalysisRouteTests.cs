@@ -126,6 +126,25 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The image is in a mount and the API cannot read its size from the file: it gets the size of the picture that was sent, and the findings are saved.</summary>
+		[TestMethod]
+		public void AnImageWhoseSizeTheApiCannotRead_GetsItsFindings() {
+			JsonObject? size=null;
+			_kit.Api.Serve(ApiOperations.PrepareDocumentImage,call => {
+				size=call.Body["Size"]!.DeepClone().AsObject();
+				return FormsKit.ToJson(new B.Document { DocNum=81,PatNum=11,FileName="File_81.jpg",DateCreated=new DateTime(2026,3,4),DocCategory=5,Description="",ToothNumbers="",Note="",
+					Signature="",ExternalGUID="",OcrResponseData="",RawBase64="",Thumbnail="",ChartLetterHash="" });
+			});
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"image_size_required","The size of the image is needed.");
+			SaveResults(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-1",Line(10,20,30,40));
+			_kit.AssertRequests("GET /documents/81/Analysis","PUT /documents/81/Analysis","POST /documents/81/Prepare","GET /documents/81/Analysis","PUT /documents/81/Analysis");
+			FormsKit.AssertJson("{'PixelWidth':200,'PixelHeight':100}",size);
+			Assert.AreEqual("Received 2",_kit.Api.Documents[_path]["Status"]+" "+_kit.Api.Documents[_path]["Findings"]!.AsArray().Count);
+			//Asked for again although it was given: once, not for ever.
+			_kit.Api.Serve(ApiOperations.SaveImageAnalysis,call => throw new FakeSetupListsApi.Refusal(422,"image_size_required","The size of the image is needed."),call => _path);
+			Assert.Throws<ApiException>(() => SaveResults(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-1",Line(10,20,30,40)));
+		}
+
 		[TestMethod]
 		public void AnAnswerThatComesTooLate_ChangesNothing() {
 			SaveResults(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-0",Line(10,20,30,40));

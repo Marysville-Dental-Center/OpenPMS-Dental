@@ -187,7 +187,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				if(size.IsEmpty) {
 					throw;
 				}
-				Prepare(docNum,"Size",new JsonObject { ["PixelWidth"]=size.Width,["PixelHeight"]=size.Height });
+				PrepareSize(docNum,size);
 				return funcSave();
 			}
 		}
@@ -292,6 +292,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>The first window of a DICOM image that has none.</summary>
 		public static Document PrepareWindow(long docNum,int windowingMin,int windowingMax) {
 			return Prepare(docNum,"Window",new JsonObject { [nameof(Document.WindowingMin)]=windowingMin,[nameof(Document.WindowingMax)]=windowingMax });
+		}
+
+		///<summary>The image's own size, before crop and rotation, which the API asks for (image_size_required) when it cannot read it from the file.</summary>
+		internal static void PrepareSize(long docNum,Size size) {
+			Prepare(docNum,"Size",new JsonObject { ["PixelWidth"]=size.Width,["PixelHeight"]=size.Height });
 		}
 
 		private static Document Prepare(long docNum,string part,JsonObject jsonObject) {

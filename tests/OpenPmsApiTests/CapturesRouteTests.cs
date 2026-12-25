@@ -19,6 +19,8 @@ namespace OpenPmsApi.Tests {
 		private static readonly DateTime _dateTime=new DateTime(2026,3,4,9,30,0);
 		private readonly Dictionary<string,JsonObject> _dictFiled=new Dictionary<string,JsonObject>(StringComparer.Ordinal);
 		private readonly List<string> _listDiscarded=new List<string>();
+		///<summary>Captures whose image somebody deleted from the chart: the API refuses their keys for good.</summary>
+		private readonly HashSet<string> _hashSetDeleted=new HashSet<string>(StringComparer.Ordinal);
 		private FormsKit _kit=null!;
 
 		[TestInitialize]
@@ -36,6 +38,9 @@ namespace OpenPmsApi.Tests {
 			});
 			_kit.Api.Serve(ApiOperations.FileCapture,call => {
 				string captureKey=(string)call.Body["CaptureKey"]!;
+				if(_hashSetDeleted.Contains(captureKey)) {
+					throw new FakeSetupListsApi.Refusal(409,"capture_deleted","The image of this capture was deleted.");
+				}
 				if(_dictFiled.TryGetValue(captureKey,out JsonObject? filed)) {
 					filed=filed.DeepClone().AsObject();
 					filed["IsRepeated"]=true;
@@ -163,6 +168,49 @@ namespace OpenPmsApi.Tests {
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual("true 61",body["Extra"]+" "+body["MountItemNum"]);
 			FormsKit.AssertJson("{'Kind':'Assigned','ReceivedAt':'"+FormsKit.ToText(_dateTime)+"','Text':'file x.bmp','TakenByUserNum':9}",body["Recovery"]);
+		}
+
+		///<summary>Deleted from the chart by mistake, and filed again by a person from the copies on the computer: it is there again, once however often the same filing is sent, and
+		///again after it was deleted a second time. The file that was sent with the old key is taken back.</summary>
+		[TestMethod]
+		public void AnImageThatWasDeleted_IsFiledAgainByAPerson_Once() {
+			foreach(string kind in new[] { "Recovered","Reassigned","Assigned","" }) {
+				_dictFiled.Clear();
+				_listDiscarded.Clear();
+				CaptureToFile captureToFile=Capture();
+				captureToFile.CaptureKey=Guid.NewGuid();
+				if(kind=="") {//a photo or a video of Unsaved photos
+					captureToFile.IsByPerson=true;
+				}
+				else {
+					captureToFile.Recovery=new CaptureRecovery { Kind=kind,ReceivedAt=_dateTime,TakenByUserNum=9,PatNumFrom=12,Reason="Wrong chart",Text="file x.bmp" };
+				}
+				_hashSetDeleted.Add(captureToFile.CaptureKey.ToString("D"));
+				Assert.IsFalse(CaptureSaves.File(captureToFile).IsRepeated,kind);
+				string keyAgain=_dictFiled.Keys.Single();
+				Assert.AreNotEqual(captureToFile.CaptureKey.ToString("D"),keyAgain);
+				List<string> listFileKeys=_kit.Api.ListFiles.TakeLast(2).Select(x => (string)x.body["FileKey"]!).ToList();
+				Assert.AreEqual(listFileKeys[0],_listDiscarded.Single(),kind);
+				Assert.AreNotEqual(listFileKeys[0],listFileKeys[1],kind);
+				Assert.IsTrue(CaptureSaves.File(captureToFile).IsRepeated,"The same filing again: the same image.");
+				Assert.AreEqual(1,_dictFiled.Count);
+				_hashSetDeleted.Add(keyAgain);
+				_dictFiled.Clear();
+				Assert.IsFalse(CaptureSaves.File(captureToFile).IsRepeated,"deleted a second time");
+				Assert.IsFalse(_hashSetDeleted.Contains(_dictFiled.Keys.Single()));
+			}
+		}
+
+		///<summary>What is sent by itself, after a lost answer or when the server is back, never brings back an image that somebody deleted: it is refused, and kept for a person.
+		///Its file is taken back, or the API would file it a day later.</summary>
+		[TestMethod]
+		public void AnImageThatWasDeleted_DoesNotComeBackByItself() {
+			_hashSetDeleted.Add(_captureKey.ToString("D"));
+			ApiException ex=Assert.Throws<ApiException>(() => CaptureSaves.File(Capture()));
+			Assert.AreEqual("capture_deleted",ex.Code);
+			Assert.IsFalse(CaptureSaves.IsToWait(ex));
+			Assert.AreEqual(0,_dictFiled.Count);
+			Assert.AreEqual((string?)_kit.Api.ListFiles.Single().body["FileKey"],_listDiscarded.Single());
 		}
 
 		///<summary>To another patient: Image Edit is enough in the window, so the file says what it is for; else the API would ask Image Create for it.</summary>

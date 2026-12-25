@@ -79,7 +79,7 @@ namespace ImagingCapture.Recovery {
 				if(_funcGetUserNum()!=userNum) {
 					return listSettled;
 				}
-				string error=PhotoQuarantine.FileOne(_photoStore,photoUnsaved,out bool isFiled,out bool isWaiting);
+				string error=PhotoQuarantine.FileOne(_photoStore,photoUnsaved,out bool isFiled,out bool isWaiting,isByPerson:false);
 				if(isWaiting) {
 					return listSettled;
 				}

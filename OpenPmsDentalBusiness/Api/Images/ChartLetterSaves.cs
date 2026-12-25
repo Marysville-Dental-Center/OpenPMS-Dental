@@ -38,13 +38,40 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public const string What="chart letter";
 		public const string CodeNotCurrent="not_current";
 		private const string _pathName="DocNum";
+		private static readonly object _lock=new object();
+		///<summary>New letters whose save got no answer, by what they are and their day, with the key and the time they were sent with.</summary>
+		private static readonly Dictionary<string,(Guid fileKey,DateTime dateCreated)> _dictNewKept=new Dictionary<string,(Guid,DateTime)>(StringComparer.Ordinal);
 
 		#region Content
-		///<summary>Files a new letter by the signed-in user. extension: with its dot.</summary>
+		///<summary>Files a new letter by the signed-in user. extension: with its dot. When no answer came, the same letter made again on the same day is sent as it was the first time,
+		///so it is found, not doubled; its time is that of the first try then.</summary>
 		public static Document Create(long patNum,byte[] arrayFile,string extension,string description,long provNum,DateTime dateCreated) {
-			JsonObject letter=new JsonObject { ["PatNum"]=patNum,["Description"]=description,["ProvNum"]=SetupListCalls.ToKey(provNum),["DateCreated"]=ToText(dateCreated),
-				["Extension"]=extension };
-			return ToDocument(ImagesCalls.SendFile<ChartLetter>(ApiOperations.CreateChartLetter,"Letter",letter,arrayFile,Guid.NewGuid()).Value!);
+			JsonObject letter=new JsonObject { ["PatNum"]=patNum,["Description"]=description,["ProvNum"]=SetupListCalls.ToKey(provNum),["Extension"]=extension };
+			string kept=(Security.CurUser?.UserNum??0).ToString(CultureInfo.InvariantCulture)+" "+dateCreated.ToString("yyyyMMdd",CultureInfo.InvariantCulture)+" "
+				+Convert.ToHexString(SHA256.HashData(arrayFile))+" "+letter.ToJsonString();
+			(Guid fileKey,DateTime dateCreated) sent;
+			lock(_lock) {
+				if(!_dictNewKept.TryGetValue(kept,out sent)) {
+					sent=(Guid.NewGuid(),dateCreated);
+					_dictNewKept[kept]=sent;
+				}
+			}
+			letter["DateCreated"]=ToText(sent.dateCreated);
+			bool isAnswered=true;
+			try {
+				return ToDocument(ImagesCalls.SendFile<ChartLetter>(ApiOperations.CreateChartLetter,"Letter",letter,arrayFile,sent.fileKey).Value!);
+			}
+			catch(ApiException ex) when(ImagesCalls.IsWithoutAnswer(ex)) {
+				isAnswered=false;
+				throw;
+			}
+			finally {
+				if(isAnswered) {
+					lock(_lock) {
+						_dictNewKept.Remove(kept);
+					}
+				}
+			}
 		}
 
 		///<summary>Files the letter's next version: null when the current one has the same content. Refused with CodeNotCurrent when somebody else saved a version or deleted the

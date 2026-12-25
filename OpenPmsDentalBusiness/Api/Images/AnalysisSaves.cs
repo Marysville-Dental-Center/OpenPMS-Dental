@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -15,12 +16,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///RequestId.</summary>
 		private const int _countTries=4;
 
-		///<summary>listFindings: with Received only, drawings whose points are in the image's own pixels, before crop, flip and rotation.</summary>
-		public static void Save(PearlRequest pearlRequest,EnumPearlStatus pearlStatus,List<ImageDraw>? listFindings=null) {
+		///<summary>listFindings: with Received only, drawings whose points are in the image's own pixels, before crop, flip and rotation. sizeImage: the image's own size, given to
+		///the API when it needs it to put the findings where the image is and cannot read it from the file; the save is then sent again.</summary>
+		public static void Save(PearlRequest pearlRequest,EnumPearlStatus pearlStatus,List<ImageDraw>? listFindings=null,Size sizeImage=default) {
 			JsonObject body=new JsonObject { ["RequestId"]=pearlRequest.RequestId,["Status"]=pearlStatus.ToString() };
 			if(pearlStatus==EnumPearlStatus.Received) {
 				body["Findings"]=new JsonArray((listFindings??new List<ImageDraw>()).Select(x => (JsonNode?)ToFinding(x)).ToArray());
 			}
+			bool isSizeGiven=false;
 			for(int i=1;;i++) {
 				string eTag=ImagesCalls.ReadWhole(ApiOperations.GetImageAnalysis,nameof(Document.DocNum),pearlRequest.DocNum).eTag;
 				try {
@@ -28,6 +31,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 					return;
 				}
 				catch(ApiPreconditionFailedException) when(i<_countTries) {
+				}
+				catch(ApiException ex) when(ex.Code=="image_size_required" && !sizeImage.IsEmpty && !isSizeGiven) {
+					DocumentSaves.PrepareSize(pearlRequest.DocNum,sizeImage);
+					isSizeGiven=true;
 				}
 			}
 		}

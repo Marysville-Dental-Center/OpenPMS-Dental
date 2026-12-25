@@ -194,6 +194,15 @@ namespace ChartLetterTests {
 			}
 		}
 
+		///<summary>A letter made again is the same file, whatever the time: the parts have no date of their own.</summary>
+		[TestMethod]
+		public void Merge_TheSameLetterAgain_IsTheSameFile() {
+			byte[] merged=DocxMailMerge.Merge(MakeDocx("<w:p>"+SimpleField(" MERGEFIELD FName ","x")+"</w:p>"),Values(),out List<string> _);
+			using MemoryStream memoryStream=new MemoryStream(merged);
+			using ZipArchive zipArchive=new ZipArchive(memoryStream,ZipArchiveMode.Read);
+			Assert.IsTrue(zipArchive.Entries.All(x => x.LastWriteTime.DateTime==new DateTime(1980,1,1)));
+		}
+
 		[TestMethod]
 		public void Merge_NotADocx_Throws() {
 			Expect.Throws<ApplicationException>(() => DocxMailMerge.Merge(Encoding.ASCII.GetBytes("not a zip"),Values(),out List<string> _));

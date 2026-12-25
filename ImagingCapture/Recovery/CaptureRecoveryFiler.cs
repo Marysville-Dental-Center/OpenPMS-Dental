@@ -796,7 +796,8 @@ namespace ImagingCapture.Recovery {
 			}
 			if(FilingStore!=null) {
 				request.Recovery=BuildRecovery(entry,"Reassigned",image.IsGray16);
-				request.Recovery.PatNumFrom=entry.IsPatientUnknown ? 0 : entry.PatNum;
+				//To the patient its old notes name: only for a redelivered image that nobody confirmed (above), whose patient was not known until now.
+				request.Recovery.PatNumFrom=entry.IsPatientUnknown || entry.PatNum==patientTarget.PatNum ? 0 : entry.PatNum;
 				request.Recovery.Reason=reasonTrimmed;
 			}
 			string pathKept;

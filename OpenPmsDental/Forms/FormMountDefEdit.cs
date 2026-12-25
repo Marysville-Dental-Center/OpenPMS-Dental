@@ -494,21 +494,9 @@ namespace OpenPmsDental{
 			}
 			//we are dragging
 			int x=(int)((e.X-_pointMouseDownOrig.X+_pointItemOrig.X-_rectangleMount.X)/_ratio);
-			if(x<0){
-				x=0;
-			}
-			if(x > MountDefCur.Width - _listMountItemDefs[_selectedIndex].Width){
-				x=MountDefCur.Width - _listMountItemDefs[_selectedIndex].Width;
-			}
-			_listMountItemDefs[_selectedIndex].Xpos=x;
+			_listMountItemDefs[_selectedIndex].Xpos=MountSlotPlaces.GetInside(x,_listMountItemDefs[_selectedIndex].Width,MountDefCur.Width);
 			int y=(int)((e.Y-_pointMouseDownOrig.Y+_pointItemOrig.Y-_rectangleMount.Y)/_ratio);
-			if(y<0){
-				y=0;
-			}
-			if(y > MountDefCur.Height - _listMountItemDefs[_selectedIndex].Height){
-				y=MountDefCur.Height - _listMountItemDefs[_selectedIndex].Height;
-			}
-			_listMountItemDefs[_selectedIndex].Ypos=y;
+			_listMountItemDefs[_selectedIndex].Ypos=MountSlotPlaces.GetInside(y,_listMountItemDefs[_selectedIndex].Height,MountDefCur.Height);
 			//but don't save to db yet.
 			controlDrawing.Invalidate();
 		}

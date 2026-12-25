@@ -235,9 +235,9 @@ namespace ImagingCapture.Photo {
 		}
 
 		///<summary>captureKey: MA-ROUTE-IMAGES: the key the video is filed by, once for good; Empty: a new one. isWaiting: not saved, because the OpenPMS API could not be
-		///reached.</summary>
+		///reached. isByPerson: a person files it now, from the unsaved photos (CaptureToFile.IsByPerson).</summary>
 		public static Document Import(IPhotoStore store,string pathVideo,long patNum,long categoryDefNum,string toothNumbers,DateTime dateTimeStarted,
-			TimeSpan duration,out string error,out bool isWaiting,Guid captureKey)
+			TimeSpan duration,out string error,out bool isWaiting,Guid captureKey,bool isByPerson=false)
 		{
 			error="";
 			isWaiting=false;
@@ -245,7 +245,7 @@ namespace ImagingCapture.Photo {
 				try {
 					CaptureToFile captureToFile=new CaptureToFile { CaptureKey=captureKey==Guid.Empty ? Guid.NewGuid() : captureKey,PatNum=patNum,ImgType=ImageType.Document,
 						DateCreated=dateTimeStarted.Year>1880 ? dateTimeStarted : DateTime.Now,ToothNumbers=toothNumbers??"",
-						Description=duration>TimeSpan.Zero ? "Video "+FormatDuration(duration) : "Video" };
+						Description=duration>TimeSpan.Zero ? "Video "+FormatDuration(duration) : "Video",IsByPerson=isByPerson };
 					captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(pathVideo),Extension=".mp4",DocCategory=categoryDefNum });
 					return captureFiler.FileCapture(captureToFile).Document;
 				}

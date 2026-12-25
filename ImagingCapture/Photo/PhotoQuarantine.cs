@@ -209,7 +209,7 @@ namespace ImagingCapture.Photo {
 		}
 
 		///<summary>A video: imported unmounted with its teeth and the time it started (IMG-P4c), then the files go.</summary>
-		private static string FileVideo(IPhotoStore store,PhotoUnsaved photoUnsaved,out bool isFiled,out bool isWaiting) {
+		private static string FileVideo(IPhotoStore store,PhotoUnsaved photoUnsaved,out bool isFiled,out bool isWaiting,bool isByPerson) {
 			isFiled=false;
 			isWaiting=false;
 			if(!System.IO.File.Exists(photoUnsaved.PathImage)) {
@@ -217,7 +217,7 @@ namespace ImagingCapture.Photo {
 			}
 			string error;
 			Document document=VideoFiles.Import(store,photoUnsaved.PathImage,photoUnsaved.PatNum,photoUnsaved.CategoryDefNum,photoUnsaved.ToothNumbers,
-				photoUnsaved.DateTimeTaken,TimeSpan.FromSeconds(photoUnsaved.DurationSeconds),out error,out isWaiting,photoUnsaved.CaptureKey);
+				photoUnsaved.DateTimeTaken,TimeSpan.FromSeconds(photoUnsaved.DurationSeconds),out error,out isWaiting,photoUnsaved.CaptureKey,isByPerson);
 			if(document==null) {
 				return error;
 			}
@@ -235,12 +235,12 @@ namespace ImagingCapture.Photo {
 			return FileOne(store,photoUnsaved,out isFiled,out _);
 		}
 
-		///<summary>isWaiting: MA-ROUTE-IMAGES: not filed, because the OpenPMS API could not be reached.</summary>
-		public static string FileOne(IPhotoStore store,PhotoUnsaved photoUnsaved,out bool isFiled,out bool isWaiting) {
+		///<summary>isWaiting: MA-ROUTE-IMAGES: not filed, because the OpenPMS API could not be reached. isByPerson: false when it is sent by itself (WaitingCaptures).</summary>
+		public static string FileOne(IPhotoStore store,PhotoUnsaved photoUnsaved,out bool isFiled,out bool isWaiting,bool isByPerson=true) {
 			isFiled=false;
 			isWaiting=false;
 			if(string.Equals(Path.GetExtension(photoUnsaved.PathImage),".mp4",StringComparison.OrdinalIgnoreCase)) {
-				return FileVideo(store,photoUnsaved,out isFiled,out isWaiting);
+				return FileVideo(store,photoUnsaved,out isFiled,out isWaiting,isByPerson);
 			}
 			string warning="";
 			Bitmap bitmap;
@@ -254,7 +254,8 @@ namespace ImagingCapture.Photo {
 			}
 			using(bitmap) {
 				PhotoShotPlan plan=new PhotoShotPlan { MountItemNum=0,IsFlipped=photoUnsaved.IsFlipped,DegreesRotated=photoUnsaved.DegreesRotated,
-					ToothNumbers=photoUnsaved.ToothNumbers??"",GuideLabel=photoUnsaved.Slot??"",DateTimeTaken=photoUnsaved.DateTimeTaken,CaptureKey=photoUnsaved.CaptureKey };
+					ToothNumbers=photoUnsaved.ToothNumbers??"",GuideLabel=photoUnsaved.Slot??"",DateTimeTaken=photoUnsaved.DateTimeTaken,CaptureKey=photoUnsaved.CaptureKey,
+					IsByPerson=isByPerson };
 				if(photoUnsaved.MountNum!=0 && photoUnsaved.MountItemNum!=0) {
 					PhotoMountState photoMountState=store.GetMountState(photoUnsaved.MountNum);
 					//Only the patient's own mount: a deleted mount's number could be given again to another patient's mount.

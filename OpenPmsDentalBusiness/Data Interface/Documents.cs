@@ -614,6 +614,8 @@ namespace OpenPmsDentalBusiness {
 			int countAdded=0;
 			List<long> listDefNumsImgCat=Defs.GetDefsForCategory(DefCat.ImageCats).Select(x => x.DefNum).ToList();
 			DataTable table=Documents.GetFileNamesForPatient(patient.PatNum);
+			//In a folder of Windows, names that differ only in capitals are one file. A cloud store may have both.
+			StringComparison stringComparison=PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 			for(int j=0;j<listFiles.Count;j++){
 				string fileName=Path.GetFileName(listFiles[j]);
 				if(!IsAcceptableFileName(fileName)){
@@ -621,7 +623,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				bool inList=false;
 				for(int i=0;i<table.Rows.Count && !inList;i++){
-					inList=(table.Rows[i]["FileName"].ToString()==fileName);
+					inList=string.Equals(table.Rows[i]["FileName"].ToString(),fileName,stringComparison);
 				}
 				if(inList){
 					continue;

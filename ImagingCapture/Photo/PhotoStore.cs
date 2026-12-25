@@ -110,7 +110,7 @@ namespace ImagingCapture.Photo {
 			}
 			CaptureToFile captureToFile=new CaptureToFile { CaptureKey=plan.CaptureKey,PatNum=patNum,MountNum=plan.MountItemNum==0 ? 0 : plan.MountNum,MountItemNum=plan.MountItemNum,
 				DateCreated=plan.DateTimeTaken.Year>1880 ? plan.DateTimeTaken : DateTime.Now,ImgType=ImageType.Photo,IsFlipped=plan.IsFlipped,ToothNumbers=plan.ToothNumbers??"",
-				DegreesRotated=plan.DegreesRotated,IsOwnTeethAndRotation=true };
+				DegreesRotated=plan.DegreesRotated,IsOwnTeethAndRotation=true,IsByPerson=plan.IsByPerson };
 			try {
 				captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(ToFile(bitmap,"image/jpeg")),Extension=".jpg",DocCategory=categoryDefNum });
 				CaptureFiled captureFiled;

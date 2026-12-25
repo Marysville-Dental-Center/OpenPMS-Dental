@@ -265,6 +265,36 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(mountDef.MountDefNum>0);
 		}
 
+		///<summary>As ASlotAboveTheMount_IsNamed_AndTheLayoutIsNotSent (MountsRouteTests), for a layout of Setup.</summary>
+		[TestMethod]
+		public void MountDef_ASlotAboveTheLayout_IsNamed_AndNothingIsSent() {
+			B.MountDef mountDef=MakeMountDef();
+			MountDefEdit mountDefEdit=new MountDefEdit(mountDef,new List<B.MountItemDef>(),new List<B.MountItemDefGuide>());
+			mountDefEdit.InsertItem(new B.MountItemDef { ItemOrder=1,Width=100,Height=100 });
+			B.MountItemDef mountItemDef=new B.MountItemDef { ItemOrder=2,Xpos=24,Ypos=-16,Width=100,Height=100 };
+			mountDefEdit.InsertItem(mountItemDef);
+			ApiException ex=Assert.Throws<ApiException>(() => mountDefEdit.Save(isPhotoMount:false));
+			Assert.AreEqual("Slot #2 is above or left of the mount. Please drag it into the mount, then save again.",ex.Message);
+			Assert.AreEqual(0,TakeRequests().Count);
+			mountItemDef.Ypos=16;
+			mountDefEdit.Save(isPhotoMount:false);
+			CollectionAssert.AreEqual(new[] { "POST /mountdefs/Save" },TakeRequests());
+			//One that is stored there since an earlier version stops nothing, unless it is moved further out.
+			JsonArray jsonArrayItems=Fake.Get("mountdefs",mountDef.MountDefNum)!["Items"]!.DeepClone().AsArray();
+			jsonArrayItems[0]!["Ypos"]=-16;
+			Fake.ChangeElsewhere("mountdefs",mountDef.MountDefNum,"Items",jsonArrayItems);
+			List<B.MountItemDef> listItems=new List<B.MountItemDef> {
+				new B.MountItemDef { MountItemDefNum=(long)jsonArrayItems[0]!["MountItemDefNum"]!,ItemOrder=1,Ypos=-16,Width=100,Height=100 },
+				new B.MountItemDef { MountItemDefNum=(long)jsonArrayItems[1]!["MountItemDefNum"]!,ItemOrder=2,Xpos=24,Ypos=16,Width=100,Height=100 } };
+			mountDefEdit=new MountDefEdit(mountDef,listItems,new List<B.MountItemDefGuide>());
+			listItems[0].Ypos=-17;
+			Assert.AreEqual(B.MountSlotPlaces.CodeOutside,Assert.Throws<ApiException>(() => mountDefEdit.Save(isPhotoMount:false)).Code);
+			listItems[0].Ypos=-16;
+			mountDef.Description="Bitewings";
+			mountDefEdit.Save(isPhotoMount:false);
+			Assert.AreEqual("-16;16",Texts(GetBodySent()["Items"],"Ypos"));
+		}
+
 		[TestMethod]
 		public void MountDef_BecomesAnXrayMount_SlotsTradePlaces_AndOneSlotIsRotatedOutsideItsWindow() {
 			B.MountDef mountDef=MakeMountDef();

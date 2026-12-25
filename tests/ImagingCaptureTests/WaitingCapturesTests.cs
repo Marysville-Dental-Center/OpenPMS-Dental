@@ -295,9 +295,11 @@ namespace ImagingCapture.Tests {
 				Assert.AreEqual(0,Send(harness).Count);
 				Assert.AreEqual(1,filingStore.DictStored.Count);
 				harness.Store.DictSlotDocuments[103]=new Document { DocNum=2000,MountItemNum=103,PatNum=42,DateCreated=entry.ReceivedAt };
+				Assert.AreEqual(0,filingStore.CountPearl);
 				Assert.IsTrue(Send(harness).Single().IsFiled);
 				Assert.AreEqual(1,filingStore.DictStored.Count);
 				Assert.AreEqual(0,harness.Files.CountQuarantineFiles());
+				Assert.AreEqual(1,filingStore.CountPearl,"In a category for automatic analysis it is sent, now that it is known to be stored.");
 			}
 		}
 
@@ -363,6 +365,28 @@ namespace ImagingCapture.Tests {
 				Assert.IsFalse(Send(harness).Single().IsFiled);
 				Assert.AreEqual(0,filingStore.ListKeysSent.Count);
 				Assert.AreEqual(1,harness.Files.CountQuarantineFiles());
+			}
+		}
+
+		///<summary>A redelivered image that nobody confirmed can go to the patient its old notes name, with Reassign: its patient was not known until then, so it comes from nobody,
+		///and the API does not take it for a move to the same patient.</summary>
+		[TestMethod]
+		public void AnUnconfirmedImage_GoesToThePatientItsNotesName() {
+			FilingStore filingStore=new FilingStore();
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				foreach((Patient patient,string expected) in new[] { (harness.PatientJane,"42 0"),(harness.PatientJohn,"77 42") }) {
+					filingStore.DictStored.Clear();
+					Dictionary<string,string> dictFields=RecoveryFiles.SessionFields(captureId:"cap-"+patient.PatNum);
+					dictFields["EnableId"]=patient.PatNum.ToString();
+					dictFields[CaptureSidecarKeys.TakenByUserNum]=_userNum.ToString();
+					dictFields["Redelivered"]="1";
+					CaptureFileEntry entry=harness.Files.Quarantine(dictFields,new DateTime(2026,10,31,10,0,(int)(patient.PatNum%60)));
+					Assert.IsTrue(CaptureRecoveryFiler.IsRedeliveredUnconfirmed(entry) && !entry.IsPatientUnknown);
+					CaptureFilingResult result=harness.Filer.Reassign(entry,patient,"Found on the sensor.",20);
+					Assert.IsTrue(result.IsDone,result.Error);
+					CaptureToFile captureToFile=filingStore.DictStored.Values.Single();
+					Assert.AreEqual(expected,captureToFile.PatNum+" "+captureToFile.Recovery.PatNumFrom);
+				}
 			}
 		}
 
@@ -508,7 +532,38 @@ namespace ImagingCapture.Tests {
 				Assert.AreEqual(1,PhotoQuarantine.List(folder).Count(x => x.IsWaiting));
 				Assert.AreEqual(photoUnsaved.CaptureKey,Send(harness).Single().CaptureKey);
 				Assert.AreEqual(photoUnsaved.CaptureKey,filingStore.DictStored.Keys.Single());
+				Assert.IsFalse(filingStore.DictStored.Values.Single().IsByPerson,"One that was deleted from the chart meanwhile does not come back by itself.");
 				Assert.AreEqual(0,PhotoQuarantine.List(folder).Count);
+			}
+		}
+
+		///<summary>A photo and a video of Unsaved photos that a person files, also one that still waits for who took it: the save says so, and one that was deleted from the chart is
+		///filed again (CapturesRouteTests, AnImageThatWasDeleted_IsFiledAgainByAPerson_Once).</summary>
+		[TestMethod]
+		public void AnUnsavedPhotoThatAPersonFiles_SaysSo() {
+			FilingStore filingStore=new FilingStore();
+			PhotoFilingStore photoFilingStore=new PhotoFilingStore(filingStore);
+			string folder=Path.Combine(Path.GetTempPath(),"opms-photo-"+Guid.NewGuid().ToString("N"));
+			try {
+				PhotoUnsaved photoUnsaved=new PhotoUnsaved { PatNum=42,PatientName="Doe, Jane",CategoryDefNum=30,DateTimeTaken=new DateTime(2026,10,31,11,0,0),CaptureKey=Guid.NewGuid(),
+					TakenByUserNum=_userNum,IsWaiting=true };
+				string pathPhoto;
+				using(Bitmap bitmap=new Bitmap(8,6)) {
+					pathPhoto=PhotoQuarantine.WriteToFolder(folder,bitmap,photoUnsaved,out string error);
+					Assert.IsNotNull(pathPhoto,error);
+				}
+				string pathVideo=Path.Combine(folder,"Video.mp4");
+				File.WriteAllBytes(pathVideo,new byte[] { 1,2,3 });
+				File.Copy(Path.ChangeExtension(pathPhoto,".txt"),Path.ChangeExtension(pathVideo,".txt"));
+				foreach(PhotoUnsaved photoKept in PhotoQuarantine.List(folder)) {
+					photoKept.CaptureKey=Guid.NewGuid();
+					Assert.AreEqual("",PhotoQuarantine.FileOne(photoFilingStore,photoKept,out bool isFiled));
+					Assert.IsTrue(isFiled);
+				}
+				Assert.AreEqual(".jpg True|.mp4 True",string.Join("|",filingStore.DictStored.Values.Select(x => x.ListImages.Single().Extension+" "+x.IsByPerson).OrderBy(x => x)));
+			}
+			finally {
+				Directory.Delete(folder,true);
 			}
 		}
 		#endregion Photos

@@ -3,7 +3,7 @@
 Design: [api-images-forms.md](../specs/api-images-forms.md) (7.2 says how it was built), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own. The other half of the same area, sheets,
 eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `24fecf4`. The API does not serve these operations yet: the specification alone says what they do.
 **The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. The two halves are one area and are switched on together. Changed with the
-area off too: bugs 70 to 74 ([section 9](../specs/api-images-forms.md#9-bugs-found)).
+area off too: bugs 70 to 74 and 76 ([section 9](../specs/api-images-forms.md#9-bugs-found)), and a slot that is larger than its mount stays at the mount's edge when it is dragged, in both layout windows.
 
 Routed, a gesture is one save: the file, the rows, the findings of an image analysis that move with the image, and the line in the security log, all or nothing. The program writes none of these tables and no file of an
 image; the small pictures (thumbnails) are still files of its own. A refusal is shown, and the image goes back to how it is stored.
@@ -48,6 +48,8 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
 
 - **One key for good.** `CaptureKeys.Of` makes the key of what every copy of the image says of it (session, enable, place in it), so the image as it arrives, its unassigned capture and its journal copy are one
   capture. Sent again, after a lost answer, a stop of the program or by another person, it is found and not filed twice. A photo, a video and an X-ray of the plain loop get a key of their own, kept beside the file.
+- **One that was deleted from the chart** does not come back by itself: the API refuses its key (409 `capture_deleted`). When a person files it, from Recover recent captures, Unassigned captures, Reassign or Unsaved
+  photos, it gets the next key made from its own (`CaptureSaves.File`), so the same filing sent twice is one image again.
 - **The server is away** (no answer, 502 to 504, a store that cannot be reached): the image is an unassigned capture of the computer, or an unsaved photo, with one mark more. The session goes on, the slot shows the image,
   and the user is told, and asked to stay signed in (owner, 2026-12-22). `WaitingCaptures` files what waits every 30 seconds, the oldest first, also after the program was started again, while who took it is signed in there.
 - **After a sign-off** it is an unassigned capture like every other: no image is filed in the name of a person who is not signed in. Who files it is in the log with who took it (`Recovery`).
@@ -62,7 +64,8 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
 Slices 2 to 5 of [xray-16bit-originals.md](../specs/xray-16bit-originals.md) are on a branch of their own and are not built here. They meet it in three places:
 
 1. **`RadiographImport.SaveOriginal`**: their step belongs into `RadiographImport.ToCapture`, which makes the one request: a pair (`Original`, `Display`) is two images of it, a DICOM alone is one.
-2. **`CaptureKey`**: theirs must be `CaptureKeys.Of`, or an image kept before and filed after would have two keys.
+2. **`CaptureKey`**: for `fileCapture` theirs must be `CaptureKeys.Of`, or an image kept before and filed after would have two keys. An original that is added with `addCaptureOriginal`, after its 8-bit copy was filed,
+   needs a key of its own: the API refuses the X-ray's. It is a random one, written into the sidecar before the first try, so that it is the same after a lost answer.
 3. **`addCaptureOriginal`** (an original that is found after its 8-bit copy was filed) is not called here. Its place is `CaptureRecoveryFiler`, beside `BuildRecovery`; it belongs into `ImagesOperations` then.
 
 With them, `FileWaiting` can file a 16-bit X-ray beside a taken slot by itself, because the original goes along.
@@ -150,12 +153,23 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 22 | The log line of a trimmed video that plays to its end | names both times | "plays 0:05 to the end" | words only |
 | 23 | An image that the TigerView bridge files | no line in the Audit Trail | the line of a new image | words only |
 | 24 | An answer of the analysis with a finding that has no points | one without its list stopped the whole answer, an empty one kept the X-ray from being drawn | left out, by the program and by the API | BUG 74 |
+| 25 | An X-ray that was deleted from the chart, filed again from the copies on the computer | filed | was refused, because its key was used | closed by the program: a person's filing gets the next key made from the old one |
+| 26 | Hidden files in a patient's folder: the `~$` file of an open Word document, `desktop.ini` | left out | recorded as documents | CLOSE (API), 1 |
+| 27 | Flip of an image at 90 or 270 degrees whose crop is off its centre | flipped | refused: the crop has to be removed first | CLOSE (API), 2 |
+| 28 | An X-ray whose save was repeated after a lost answer, in a category for automatic analysis | sent | was not sent | closed by the program: it is sent then, once. Not yet a 16-bit one that `FileWaiting` finds in its slot: Send to Pearl sends it |
+| 29 | A slot added to a layout, of a mount or of Setup, and left above it, where Add puts it | stored there | the save was refused, without saying which slot | closed by the program: the message names the slot and asks to drag it into the mount |
+| 30 | The answer of the analysis for an image whose size the API cannot read from the file | drawn | was not stored | closed by the program: the size is given then, as with a turn |
+| 31 | A redelivered image that nobody confirmed, reassigned to the patient that its old notes name | filed | was refused as a move to the same patient | closed by the program: it comes from no patient |
+| 32 | An X-ray taken without a provider into a mount that has one | the mount loses it | the mount keeps it | no effect |
 
-24 rows: 8 bugs of the program, 7 of the owner, 9 without effect or none; none to close by the API or by the program.
+32 rows: 8 bugs of the program, 7 of the owner, 10 without effect or none, 5 closed by the program, 2 to close by the API.
 
 ## To close by the API
 
-Nothing is open. What each side did last:
+1. **`adoptPatientFiles`: leave out names that begin with `~$`, and `desktop.ini`.** The program leaves out files with the attribute Hidden, which is not seen from another system.
+2. **`updateDocument` with `Flip`**: an image at 90 or 270 degrees is flipped as it is, also with a crop that is off its centre; only the three rotations ask for the crop to be removed.
+
+What each side did last:
 
 - **The API, at `24fecf4`:** `fileCapture` takes a photo's own teeth and rotation, with a slot or beside it, so its second save is gone (`PhotoSaver` still makes one when the stored photo is not as planned, which needs Image Edit; when that
   is refused the photo stays and the user is told). `RotateRight` of an unsigned image that was recorded today needs Image Create alone, as in a capture session. A drop asks for each image by its own date. An empty mount needs
@@ -184,6 +198,9 @@ They should stay signed in on that computer until the images are filed. Otherwis
 
 ## Before the area is switched on
 
+- **A practice that keeps its images in the database.** The API lists the area only for a practice whose files are in a store that it serves. Without that, a release that has the area switched on refuses every save of an
+  image, a sheet's PDF, a letter or an EOB there, as while the API is away. So the switch waits until the API serves images in the database, which is being built. A file that is too large for its column is then refused,
+  not cut: the bytes are stored as text, so an EOB can have 48 KB and another document 12 MB. A practice that scans EOBs of several pages keeps its images in a folder.
 - The receipt by e-mail of a card payment (`XWebs.GenerateOutput`, `Statements.EmailStatementPatientPortal`) still draws and files its own PDF. No caller in the program gives it an e-mail address, so it does not run. Whoever gives
   it one uses `createStatementDocument`.
 - `adoptPatientFiles` served: it reads the category before a file's name (`_<category number>_`) and treats hidden categories as `Documents.InsertMissing` does. Until then files that were put into a patient's folder do not show.
@@ -249,3 +266,22 @@ the change affects, on 2026-12-25:
 
 The second one: OpenPmsApiTests 2,757 (24 skipped), UnitTests 1,725 (3), ImagingCaptureTests 1,062 (9), ImagingTests 281, BPROCTests 262, ProjectFileTests 172 (1), NoHqTests 147, VPEARL2Tests 55, VPEARL1Tests 24, FormatParityTests 21. The
 tests of bugs 73 and 74, of the reassigned image, of the long reason and of the photo that says what it lacks fail on the code as it was. Nothing was run against the real service.
+
+**Part 4** (parity rows 25 and 28 to 31, bug 76: what reading the API's side found for the program to close), with the area off and the client at `07fadf5`, 2026-12-25 and 26: the full build with analyzers and 35 suites, 10,390 tests:
+10,187 passed, 203 skipped (galleries, and tests of a device or a recorded build), none failed. It took two builds: the second one, on a newer `main`, ran 15 of the suites, among them the four that have the new tests; the other 20 are
+from the first. The largest: OpenPmsApiTests 2,968 (24 skipped), UnitTests 1,725 (3), ImagingCaptureTests 1,064 (9), ImagingDeviceManagerTests 637 (1), UiRefreshTests 606 (100), ODOPTSTests 364 (6), EhrTests 330 (2), BCLAIMTests
+323 (1), BPROCTests 320, ImagingTests 291, ProjectFileTests 174 (1), NoHqTests 147. Nothing was run against the real service.
+
+Each new test was also run with the old behaviour put back, and failed there:
+
+| Row | Test | With the old behaviour |
+|---|---|---|
+| 25 | `CapturesRouteTests.AnImageThatWasDeleted_IsFiledAgainByAPerson_Once` | refused: the image of this capture was deleted |
+| 25 | `CapturesRouteTests.AnImageThatWasDeleted_DoesNotComeBackByItself` | the file of the refused filing stayed with the API |
+| 25 | `WaitingCapturesTests.AnUnsavedPhotoThatAPersonFiles_SaysSo` | a photo and a video did not say that a person files them |
+| 28 | `WaitingCapturesTests.AfterALostAnswer_ItIsFoundAndNotFiledAgain` | not sent for analysis |
+| 29 | `MountsRouteTests.ASlotAboveTheMount_IsNamed_AndTheLayoutIsNotSent`, `SetupLists2Tests.MountDef_ASlotAboveTheLayout_IsNamed_AndNothingIsSent` | the layout was sent |
+| 29 | `MountsRouteTests.ASlotThatIsDragged_StaysInTheMount` | a slot larger than the mount went outside |
+| 30 | `AnalysisRouteTests.AnImageWhoseSizeTheApiCannotRead_GetsItsFindings` | refused: the size of the image is needed |
+| 31 | `WaitingCapturesTests.AnUnconfirmedImage_GoesToThePatientItsNotesName` | it was sent as a move from that same patient |
+| bug 76 | `StoredFileNameDbTests.AFileWhoseNameDiffersOnlyInCapitals_IsNotANewImage` | the file was recorded a second time |

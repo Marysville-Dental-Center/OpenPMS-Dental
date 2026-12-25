@@ -64,6 +64,18 @@ namespace ImagingTests {
 			return Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true)!=null;
 		}
 
+		///<summary>On Windows a name that differs only in capitals is the same file: it is not found as a new one when the patient is opened, or the image would be there twice and
+		///the delete of one would take the other's file.</summary>
+		[TestMethod]
+		public void AFileWhoseNameDiffersOnlyInCapitals_IsNotANewImage() {
+			ImagingDb.LogInWith(EnumPermType.ImagingModule);
+			InsertDocument("Photo_1.PNG");
+			File.WriteAllBytes(Path.Combine(Folder(),"photo_1.png"),Png());
+			File.WriteAllBytes(Path.Combine(Folder(),"photo_2.png"),Png());
+			ImageStore.AddMissingFilesToDatabase(_patient);
+			Assert.AreEqual("Photo_1.PNG|photo_2.png",string.Join("|",Documents.GetAllWithPat(_patient.PatNum).Select(x => x.FileName).OrderBy(x => x,StringComparer.OrdinalIgnoreCase)));
+		}
+
 		///<summary>A file beside folder, and names of it that are not the name of a file in folder; and one of a file in a folder below it.</summary>
 		private static List<string> GetNamesNotUsed(string folder,out List<string> listFiles) {
 			string folderAbove=Path.GetDirectoryName(folder)!;

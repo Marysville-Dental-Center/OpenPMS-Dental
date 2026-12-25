@@ -455,7 +455,7 @@ Examples:
 			_listFindings=new List<ImageDraw>();
 			try {
 				ProcessResultsForOneImage(result);
-				AnalysisSaves.Save(_pearlRequest,EnumPearlStatus.Received,_listFindings);
+				AnalysisSaves.Save(_pearlRequest,EnumPearlStatus.Received,_listFindings,_sizeImageSent);
 			}
 			catch(Api.ApiException ex) when(ex.Status==404 || (ex.Status==409 && ex.Code=="analysis_changed")) {
 				PearlLog.LogWorkerFailure(Document_.DocNum,_pearlRequest.RequestId,ex);

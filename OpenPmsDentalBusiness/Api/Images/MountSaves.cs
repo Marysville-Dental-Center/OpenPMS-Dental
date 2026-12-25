@@ -315,6 +315,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public static MountLayoutDraft? Current { get; private set; }
 		private readonly MountLayoutDraft? _mountLayoutDraftBefore=Current;
 		private readonly List<MountItem> _listMountItems;
+		///<summary>Where each slot is stored.</summary>
+		private readonly Dictionary<long,(int xpos,int ypos)> _dictPlacesStored;
 		private readonly string _eTag;
 		private readonly Mount _mount;
 		private long _numTemporary;
@@ -327,6 +329,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			_eTag=eTag;
 			_mount=ImagesCalls.ToRow<Mount>(answer,ApiOperations.GetMountWhole,"the mount");
 			_listMountItems=ImagesCalls.ToRows<MountItem>(answer["Items"],ApiOperations.GetMountWhole,"Items");
+			_dictPlacesStored=_listMountItems.ToDictionary(x => x.MountItemNum,x => (x.Xpos,x.Ypos));
 			Current=this;
 		}
 
@@ -367,12 +370,18 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			mountLayoutDraft.Save(mountLayoutDraft._mount.Width,mountLayoutDraft._mount.Height);
 		}
 
-		///<summary>Saves the slots, and the mount's size. Those of unmounted images are neither sent nor changed. Throws ApiException, with nothing changed: the draft stays.</summary>
+		///<summary>Saves the slots, and the mount's size. Those of unmounted images are neither sent nor changed. Throws ApiException, with nothing changed: the draft stays. So
+		///for a slot that was left above the mount, where the window adds it: its text names the slot.</summary>
 		public void Save(int width,int height) {
 			JsonArray jsonArray=new JsonArray();
 			int itemOrder=0;
 			foreach(MountItem mountItem in GetItems().Where(x => x.ItemOrder!=-1)) {
 				mountItem.ItemOrder=string.IsNullOrEmpty(mountItem.TextShowing) ? ++itemOrder : 0;//without gaps, as the layout window numbers them when it opens
+				if(MountSlotPlaces.IsPutOutside(mountItem.Xpos,mountItem.Ypos,
+					_dictPlacesStored.TryGetValue(mountItem.MountItemNum,out (int,int) placeStored) ? placeStored : ((int,int)?)null))
+				{
+					throw ImagesCalls.MakeRefused(ApiOperations.SaveMount,422,MountSlotPlaces.CodeOutside,MountSlotPlaces.GetTextOutside(mountItem.ItemOrder,mountItem.TextShowing));
+				}
 				JsonObject item=ImagesCalls.ToCreate(mountItem);
 				if(mountItem.MountItemNum>0) {
 					item[nameof(MountItem.MountItemNum)]=mountItem.MountItemNum;

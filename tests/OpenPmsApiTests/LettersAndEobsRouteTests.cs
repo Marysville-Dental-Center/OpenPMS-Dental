@@ -65,6 +65,31 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(_dateTime,document.DateCreated);
 		}
 
+		///<summary>The answer to a new letter was lost, and the user makes the letter again: it is the same request, so there is one letter. After an answer, also a refusal, the same
+		///letter made again is a new one.</summary>
+		[TestMethod]
+		public void ANewLetterMadeAgainAfterALostAnswer_IsTheSameLetter() {
+			_kit.Api.Serve(ApiOperations.CreateChartLetter,call => Letter(71));
+			void Create(int minutesLater,string content="A synthetic letter.") {
+				B.ChartLetters.CreateLetter(new B.Patient { PatNum=11 },Encoding.UTF8.GetBytes(content),".docx","Referral",3,7,_dateTime.AddMinutes(minutesLater),"");
+			}
+			_kit.Api.CountAnswersToLose=9;
+			Assert.Throws<ApiException>(() => Create(0));
+			Assert.Throws<ApiException>(() => Create(1,"Another letter."));
+			_kit.Api.CountAnswersToLose=0;
+			string sentFirst=_kit.Api.ListFiles[0].body.ToJsonString();
+			Create(2);
+			Assert.AreEqual(sentFirst,_kit.Api.ListFiles.Last().body.ToJsonString(),"as it was sent the first time, also its key and its time");
+			Create(3);
+			Assert.AreNotEqual(sentFirst,_kit.Api.ListFiles.Last().body.ToJsonString(),"a second letter on purpose");
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"extension","Refused");
+			Assert.Throws<ApiException>(() => Create(4));
+			string keyRefused=(string)_kit.Api.ListFiles.Last().body["FileKey"]!;
+			Create(5);
+			Assert.AreNotEqual(keyRefused,(string)_kit.Api.ListFiles.Last().body["FileKey"]!);
+			Create(6,"Another letter.");//nothing of this test is kept for the others
+		}
+
 		[TestMethod]
 		public void ASavedEdit_IsTheNextVersion_TheSameEditHasTheSameKey_AnotherHasAnother() {
 			_kit.Api.Serve(ApiOperations.SaveChartLetterVersion,call => Letter(72));
@@ -254,8 +279,9 @@ namespace OpenPmsApi.Tests {
 		#endregion EOBs
 
 		#region Screenings
-		[TestMethod]
-		public void AGroup_IsSavedWithItsPatients_AndAPatientIsAddedToWhatIsStored() {
+		private const string _pathGroup="/screengroups/81/Whole";
+
+		private void ServeSaveGroup() {
 			_kit.Api.Serve(ApiOperations.SaveScreenGroup,call => {
 				long num=(long?)call.Body["ScreenGroupNum"]??81;
 				JsonObject group=FormsKit.ToJson(new B.ScreenGroup { ScreenGroupNum=num });
@@ -269,6 +295,57 @@ namespace OpenPmsApi.Tests {
 				_kit.Api.Documents["/screengroups/"+num+"/Whole"]=group;
 				return group.DeepClone();
 			},call => call.Body["ScreenGroupNum"]==null ? "" : "/screengroups/"+call.Body["ScreenGroupNum"]+"/Whole");
+		}
+
+		///<summary>Group 81 as other computers left it.</summary>
+		private void StoreGroup(params B.ScreenPat[] arrayScreenPats) {
+			JsonObject group=FormsKit.ToJson(new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" });
+			group["Patients"]=new JsonArray(arrayScreenPats.Select(x => (JsonNode?)FormsKit.ToJson(x)).ToArray());
+			_kit.Api.Documents[_pathGroup]=group;
+		}
+
+		private string StoredPatients() {
+			return string.Join("|",_kit.Api.Documents[_pathGroup]["Patients"]!.AsArray().Select(x => x!["ScreenPatNum"]+" "+x["PatNum"]+" "+x["PatScreenPerm"]));
+		}
+
+		private static B.ScreenPat PatientOfGroup(long screenPatNum,long patNum,B.PatScreenPerm patScreenPerm=B.PatScreenPerm.Unknown) {
+			return new B.ScreenPat { ScreenPatNum=screenPatNum,ScreenGroupNum=81,PatNum=patNum,PatScreenPerm=patScreenPerm };
+		}
+
+		///<summary>The window is open with four patients. Another computer adds one, removes one and changes one. Then this window, which removed one, changed one and added one, is
+		///saved: each computer's work stays, and the one that was removed elsewhere stops nothing and does not come back.</summary>
+		[TestMethod]
+		public void AGroupThatTwoComputersChange_KeepsWhatEachDid() {
+			ServeSaveGroup();
+			List<B.ScreenPat> listScreenPats=new List<B.ScreenPat> { PatientOfGroup(1,11),PatientOfGroup(2,12),PatientOfGroup(3,13),PatientOfGroup(4,14) };
+			List<B.ScreenPat> listScreenPatsOld=listScreenPats.Select(x => x.Clone()).ToList();
+			listScreenPats[0].PatScreenPerm=B.PatScreenPerm.Allowed;
+			listScreenPats.RemoveAt(1);
+			listScreenPats.Add(PatientOfGroup(0,16));
+			StoreGroup(PatientOfGroup(1,11),PatientOfGroup(2,12),PatientOfGroup(4,14,B.PatScreenPerm.NoPermission),PatientOfGroup(5,15,B.PatScreenPerm.Allowed));
+			B.ScreenGroup screenGroup=new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" };
+			ScreenSaves.SaveGroup(screenGroup,listScreenPats,listScreenPatsOld);
+			_kit.AssertRequests("GET /screengroups/81/Whole","POST /screengroups/Save");
+			B.ScreenPat screenPatNew=listScreenPats.Single(x => x.PatNum==16);
+			Assert.IsTrue(screenPatNew.ScreenPatNum>5);
+			Assert.AreEqual("1 11 Allowed|4 14 NoPermission|5 15 Allowed|"+screenPatNew.ScreenPatNum+" 16 Unknown",StoredPatients());
+		}
+
+		///<summary>The patient this window adds was added by another computer meanwhile: a patient is in a group once.</summary>
+		[TestMethod]
+		public void APatientThatBothComputersAdd_IsInTheGroupOnce() {
+			ServeSaveGroup();
+			StoreGroup(PatientOfGroup(5,15,B.PatScreenPerm.Allowed));
+			List<B.ScreenPat> listScreenPats=new List<B.ScreenPat> { PatientOfGroup(0,15) };
+			ScreenSaves.SaveGroup(new B.ScreenGroup { ScreenGroupNum=81,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" },listScreenPats,
+				new List<B.ScreenPat>());
+			Assert.AreEqual("5 15 Allowed",StoredPatients());
+			Assert.AreEqual(5,listScreenPats[0].ScreenPatNum);
+		}
+
+		[TestMethod]
+		public void AGroup_IsSavedWithItsPatients_AndAPatientIsAddedToWhatIsStored() {
+			ServeSaveGroup();
 			B.ScreenGroup screenGroup=new B.ScreenGroup { ScreenGroupNum=80,Description="School",ProvName="Example",SGDate=_dateTime.Date,County="",GradeSchool="" };
 			B.ScreenGroups.Insert(screenGroup);//a copy of the last one is a new group
 			Assert.AreEqual(81,screenGroup.ScreenGroupNum);

@@ -352,6 +352,41 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /mounts/40/Whole");
 		}
 
+		///<summary>Add puts a new slot above the mount, to be dragged into it. One that was left there is named and nothing is sent; dragged into the mount it is saved. A slot that
+		///is stored above the mount since an earlier version stops nothing, unless it is moved further out.</summary>
+		[TestMethod]
+		public void ASlotAboveTheMount_IsNamed_AndTheLayoutIsNotSent() {
+			StoreMount();
+			_kit.Api.Documents["/mounts/40/Whole"]["Items"]![1]!["Ypos"]=-8;//the text
+			ServeSave();
+			using(MountLayoutDraft mountLayoutDraft=new MountLayoutDraft(40)) {
+				B.MountItem mountItemNew=new B.MountItem { MountNum=40,Xpos=16,Ypos=-8,Width=200,Height=200,ItemOrder=3,TextShowing="",ToothNumbers="" };
+				B.MountItems.Insert(mountItemNew);
+				_kit.TakeRequests();
+				ApiException ex=Assert.Throws<ApiException>(() => mountLayoutDraft.Save(400,200));
+				Assert.AreEqual("Slot #3 is above or left of the mount. Please drag it into the mount, then save again.",ex.Message);
+				_kit.AssertRequests();
+				mountItemNew.Ypos=0;
+				B.MountRegroup.UpdateMountItem(mountItemNew);
+				B.MountItem mountItemText=B.MountItems.GetItemsForMount(40).Single(x => x.MountItemNum==63);
+				mountItemText.Xpos=-1;
+				B.MountRegroup.UpdateMountItem(mountItemText);
+				StringAssert.StartsWith(Assert.Throws<ApiException>(() => mountLayoutDraft.Save(400,200)).Message,"The text \"Left\" is above");
+				mountItemText.Xpos=0;
+				B.MountRegroup.UpdateMountItem(mountItemText);
+				mountLayoutDraft.Save(400,200);
+			}
+			Assert.AreEqual("-8|0|0|0",string.Join("|",_kit.GetBody()["Items"]!.AsArray().Select(x => x!["Ypos"]?.ToString()??"0")));
+			_kit.AssertRequests("POST /mounts/Save");
+		}
+
+		///<summary>In both layout windows a slot is dragged to the inside of the mount; one that is larger than the mount stays at its edge, not outside of it.</summary>
+		[TestMethod]
+		public void ASlotThatIsDragged_StaysInTheMount() {
+			Assert.AreEqual("0 50 300 0",B.MountSlotPlaces.GetInside(-20,100,400)+" "+B.MountSlotPlaces.GetInside(50,100,400)+" "+B.MountSlotPlaces.GetInside(390,100,400)+" "
+				+B.MountSlotPlaces.GetInside(10,500,400));
+		}
+
 		///<summary>Outside the layout window no slot is written by itself, least of all past the API.</summary>
 		[TestMethod]
 		public void WithoutADraft_NoSlotIsWritten() {

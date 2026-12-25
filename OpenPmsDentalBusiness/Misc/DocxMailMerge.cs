@@ -357,12 +357,14 @@ namespace OpenPmsDentalBusiness {
 			return listParts;
 		}
 
-		///<summary>Writes the parts in their original order.</summary>
+		///<summary>Writes the parts in their original order, all with the same date, so that the same letter is the same file whenever it is merged: made again after its save got no
+		///answer, it is recognized (ChartLetterSaves.Create).</summary>
 		private static byte[] WriteParts(List<ZipPart> listParts) {
 			using(MemoryStream memoryStream=new MemoryStream()) {
 				using(ZipArchive zipArchive=new ZipArchive(memoryStream,ZipArchiveMode.Create,true)) {
 					foreach(ZipPart zipPart in listParts) {
 						ZipArchiveEntry zipArchiveEntry=zipArchive.CreateEntry(zipPart.Name,CompressionLevel.Optimal);
+						zipArchiveEntry.LastWriteTime=new DateTimeOffset(1980,1,1,0,0,0,TimeSpan.Zero);//the first date that a zip file can have
 						using(Stream stream=zipArchiveEntry.Open()) {
 							stream.Write(zipPart.Bytes,0,zipPart.Bytes.Length);
 						}

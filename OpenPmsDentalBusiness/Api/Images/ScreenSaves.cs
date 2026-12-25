@@ -16,19 +16,43 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private const string _pathScreen="ScreenNum";
 
 		#region Group
-		///<summary>Adds the group, or saves it with the patients expected at it; one taken off the list keeps the screening. The last save wins, as always here. Then the new
-		///patients have their numbers.</summary>
-		public static void SaveGroup(ScreenGroup screenGroup,List<ScreenPat> listScreenPats) {
+		///<summary>Adds the group, or saves it with the patients expected at it; one taken off the list keeps the screening. The group's own fields: the last save wins, as always
+		///here. Its patients: what the window added, changed or removed since listScreenPatsOld, the copy from when it opened, is put on top of the list as it is stored now, as
+		///ScreenPats.Sync does; so one that another computer added stays, and one that it removed stays away. Then the new patients have their numbers.</summary>
+		public static void SaveGroup(ScreenGroup screenGroup,List<ScreenPat> listScreenPats,List<ScreenPat> listScreenPatsOld) {
 			string eTag="";
 			JsonObject body=ImagesCalls.ToCreate(screenGroup);
+			List<ScreenPat> listStored=new List<ScreenPat>();
 			if(screenGroup.ScreenGroupNum>0) {
-				eTag=ImagesCalls.ReadWhole(ApiOperations.GetScreenGroupWhole,_pathGroup,screenGroup.ScreenGroupNum).eTag;
+				JsonObject answerStored;
+				(answerStored,eTag)=ImagesCalls.ReadWhole(ApiOperations.GetScreenGroupWhole,_pathGroup,screenGroup.ScreenGroupNum);
+				listStored=ImagesCalls.ToRows<ScreenPat>(answerStored["Patients"],ApiOperations.GetScreenGroupWhole,"Patients");
 				body[_pathGroup]=screenGroup.ScreenGroupNum;
 			}
-			body["Patients"]=ImagesCalls.ToArray(listScreenPats.Select(ToSent));
+			List<ScreenPat> listNew=listScreenPats.FindAll(x => x.ScreenPatNum==0);
+			body["Patients"]=ImagesCalls.ToArray(MergePatients(listStored,listScreenPats,listScreenPatsOld)
+				.Concat(listNew.Where(x => !listStored.Exists(y => y.PatNum==x.PatNum)).Select(ToSent)));
 			JsonObject answer=ImagesCalls.Save<JsonObject>(screenGroup,ApiOperations.SaveScreenGroup,body,eTag:eTag,what:WhatGroup).Value!;
 			screenGroup.ScreenGroupNum=ImagesCalls.GetKey(answer[_pathGroup],ApiOperations.SaveScreenGroup,_pathGroup);
-			TakeNumbers(listScreenPats,ImagesCalls.ToRows<ScreenPat>(answer["Patients"],ApiOperations.SaveScreenGroup,"Patients"));
+			TakeNumbers(listNew,ImagesCalls.ToRows<ScreenPat>(answer["Patients"],ApiOperations.SaveScreenGroup,"Patients"));
+		}
+
+		///<summary>The stored patients without those that the window removed, each with what the window changed of it.</summary>
+		private static IEnumerable<JsonObject> MergePatients(List<ScreenPat> listStored,List<ScreenPat> listScreenPats,List<ScreenPat> listScreenPatsOld) {
+			foreach(ScreenPat screenPatStored in listStored) {
+				ScreenPat? screenPat=listScreenPats.Find(x => x.ScreenPatNum==screenPatStored.ScreenPatNum);
+				ScreenPat? screenPatOld=listScreenPatsOld.Find(x => x.ScreenPatNum==screenPatStored.ScreenPatNum);
+				if(screenPat==null && screenPatOld!=null) {
+					continue;
+				}
+				JsonObject sent=ToSent(screenPatStored);
+				if(screenPat!=null && screenPatOld!=null) {
+					foreach(KeyValuePair<string,JsonNode?> keyValuePair in ImagesCalls.ToChanges(screenPat,screenPatOld)) {
+						sent[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+					}
+				}
+				yield return sent;
+			}
 		}
 
 		///<summary>Adds a patient to a group that exists, leaving the rest of it as it is stored.</summary>

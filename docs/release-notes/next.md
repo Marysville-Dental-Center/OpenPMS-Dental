@@ -779,6 +779,8 @@ too long at Save (an auto note, for example), the window names the box and stays
   sheet, or belonging to a statement or a signed treatment plan.
 - An image that could not be deleted, because its file is in use or a form shows it, stays on the screen and in its slot; before, it looked deleted.
 - Deleting an unmounted image that a form shows, or whose file is in use, says why it cannot be deleted; before, an error window came.
+- Mount layouts: a slot that is larger than the mount stays at the mount's edge when it is dragged; before, it jumped outside.
+- A file in a patient's folder whose name differs from the stored one only in capitals no longer shows as a second image; deleting that one took the file of the first.
 - Item Info of an image in a hidden category leaves it there unless another category is picked; before, Save moved it to the first category of the list.
 - **With the images in the database, a file that is too large is refused** when it is scanned, imported or pasted: an EOB of more than 48 KB, another image or document of more than 12 MB. The message says the size, the
   limit and what to do; the other files of an import go on. Before, it was stored without its end and could not be opened. An EOB that was stored that way says so when it is opened: scan it again. Images kept in a

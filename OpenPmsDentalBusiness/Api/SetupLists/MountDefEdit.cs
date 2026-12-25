@@ -21,6 +21,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		private readonly List<DbMountItemDef> _listMountItemDefs=new List<DbMountItemDef>();
 		///<summary>The guide of each slot that has one, by the slot's key (below 0 for a new slot).</summary>
 		private readonly Dictionary<long,DbMountItemDefGuide> _dictGuides=new Dictionary<long,DbMountItemDefGuide>();
+		///<summary>Where each slot was when the layout was loaded.</summary>
+		private readonly Dictionary<long,(int xpos,int ypos)> _dictPlacesOld=new Dictionary<long,(int xpos,int ypos)>();
 		private long _keyNew;
 		public bool IsInMemory { get; }
 
@@ -30,6 +32,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			if(IsInMemory && mountDef.MountDefNum!=0) {
 				_listMountItemDefs=MountItemDefs.GetForMountDef(mountDef.MountDefNum);
 				_dictGuides=MountItemDefGuides.GetForMountItemDefs(_listMountItemDefs.Select(x => x.MountItemDefNum).ToList()).ToDictionary(x => x.MountItemDefNum);
+				_dictPlacesOld=GetPlaces();
 				_jsonObjectOld=MakeBody(null);
 			}
 		}
@@ -43,8 +46,13 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			_dictGuides=listMountItemDefGuides.ToDictionary(x => x.MountItemDefNum);
 			_keyNew=Math.Min(0,listMountItemDefs.Select(x => x.MountItemDefNum).DefaultIfEmpty(0).Min());
 			if(mountDef.MountDefNum!=0) {
+				_dictPlacesOld=GetPlaces();
 				_jsonObjectOld=MakeBody(null);
 			}
+		}
+
+		private Dictionary<long,(int xpos,int ypos)> GetPlaces() {
+			return _listMountItemDefs.ToDictionary(x => x.MountItemDefNum,x => (x.Xpos,x.Ypos));
 		}
 
 		#region Slots
@@ -149,12 +157,19 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#endregion Guides
 
 		#region Saving
-		///<summary>Saves the layout: the row and the type of its slots when they are stored already, else all of it.</summary>
+		///<summary>Saves the layout: the row and the type of its slots when they are stored already, else all of it. Through the API it throws ApiException, with nothing sent, for
+		///a slot that was left above the layout, where the window adds it: its text names the slot.</summary>
 		public void Save(bool isPhotoMount) {
 			if(!ApiRouting.IsRouted(ApiArea.SetupLists)) {
 				MountDefs.Update(_mountDef);
 				MountItemDefGuides.SetMountType(_mountDef.MountDefNum,isPhotoMount);//FB-1: no mixed mount is left behind
 				return;
+			}
+			DbMountItemDef? mountItemDefOutside=GetItems().Find(x => MountSlotPlaces.IsPutOutside(x.Xpos,x.Ypos,
+				_dictPlacesOld.TryGetValue(x.MountItemDefNum,out (int,int) placeOld) ? placeOld : ((int,int)?)null));
+			if(mountItemDefOutside!=null) {
+				throw new ApiException(Whole.Save.OperationId,422,MountSlotPlaces.CodeOutside,"",
+					MountSlotPlaces.GetTextOutside(mountItemDefOutside.ItemOrder,mountItemDefOutside.TextShowing));
 			}
 			SetMountType(isPhotoMount);
 			_mountDef.MountDefNum=SetupListsApi.SaveWhole(Whole,this,MakeBody(isPhotoMount),_jsonObjectOld);

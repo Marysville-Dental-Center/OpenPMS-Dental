@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
 				screenGroup.ScreenGroupNum=0;//it can be a copy of the last one
-				ScreenSaves.SaveGroup(screenGroup,new List<ScreenPat>());
+				ScreenSaves.SaveGroup(screenGroup,new List<ScreenPat>(),new List<ScreenPat>());
 				return screenGroup.ScreenGroupNum;
 			}
 			return Crud.ScreenGroupCrud.Insert(screenGroup);

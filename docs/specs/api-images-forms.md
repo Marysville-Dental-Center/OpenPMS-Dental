@@ -628,7 +628,8 @@ By hand: everything else. No list of this area is a plain "replace the list": ea
 - **An image that waits** (4.2) is where every unsaved image is: the quarantine, or the unsaved photos, with `Waiting=1` and `TakenByUserNum` in its sidecar. So nothing has to be moved when the user signs off: the sender
   (`IC/Recovery/WaitingCaptures.cs`) leaves it, and it is one of the computer's unassigned captures, which somebody files under their own name, with who took it (`Recovery` `Assigned`, `TakenByUserNum`). The API
   saves nothing in the name of a person who is not signed in, except the version of a chart letter.
-- **The key of a capture** is made of its session, enable and place in it (`IC/Save/CaptureKeys.cs`), which the journal and the quarantine keep anyway: an image from any of its copies has the same.
+- **The key of a capture** is made of its session, enable and place in it (`IC/Save/CaptureKeys.cs`), which the journal and the quarantine keep anyway: an image from any of its copies has the same. One that was
+  deleted from the chart gets the next key made from it when a person files it again.
 - **A mount is not made while the API is away** (`MountKey` waits for nothing): Mount/Acquire says so before the sensor is used, so no image is taken that would have no place.
 - **The layout of a mount** is edited as a draft that `MountItems` reads and writes, so its windows stay as they are; Save sends all of it.
 - **Staff see what waits** in the line about unassigned captures, at once and not after 15 minutes, and get a message when one is refused.
@@ -878,6 +879,8 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     cuts what doesn't fit without an error, so an EOB of more than 49,149 bytes and a document of more than 12,582,909 were stored damaged. `ehramendment.RawBase64` (`longtext`) holds any file, `document.Thumbnail`
     is never filled, button images are 22x22 or 20x20, and an invoice kept in the database was checked already. **Fixed in the program**: such a file is refused before anything is stored, with its size, the limit and what to do
     (`ImagesInDatabase`); the other files of an import go on, and one that was cut says so when it is opened, exported or sent (its length is the column's) (`ImagesInDatabaseDbTests`). **API**: refuse it the same way.
+76. `DI/Documents.cs` `InsertMissing`: a file in the patient's folder whose name differed from its document's only in capitals was taken for a new one, so the image was in the chart twice, and deleting one took the
+    other's file. **Fixed in the program**: in a folder such names are one file; in a cloud store they stay two (`StoredFileNameDbTests.AFileWhoseNameDiffersOnlyInCapitals_IsNotANewImage`, which fails without the fix).
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 
