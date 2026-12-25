@@ -91,6 +91,57 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(_kit.ListLog.Any(x => x.Contains(TOKEN)));
 		}
 
+		///<summary>What staff typed goes with the start, masked: it stands when the server writes the payment by itself. A stored payment has its note already, and an empty one is not sent.</summary>
+		[TestMethod]
+		public void ANewPaymentsNote_GoesWithTheStart() {
+			string? send(string payNote,bool isStored) {
+				CardStart cardStart=MakeStart();
+				B.Payment payment=cardStart.Payment!.PaymentCur;
+				payment.PayNote=payNote;
+				if(isStored) {
+					payment.PayNum=71;
+					_kit.StorePayment(payment);
+					cardStart.Payment=new PaymentToSave(payment,payment.Clone(),cardStart.Payment.ListPaySplits,new List<B.PaySplit>());
+				}
+				CardTransactionCalls.Start(cardStart,_kit.Yes);
+				JsonObject body=_kit.GetBodies().Last(x => x.ContainsKey("Kind"));
+				return (string?)body["Payment"]!["PayNote"];
+			}
+			Assert.AreEqual("Mother pays. Card XXXXXXXXXXXX1111",send("Mother pays. Card 4111111111111111",false));
+			Assert.IsNull(send("",false));
+			Assert.IsNull(send("Mother pays.",true));
+		}
+
+		///<summary>What a part of the payment was for is gone when the approval is put on the account: staff are told at once, also of an answer that is recorded later.</summary>
+		[TestMethod]
+		public void APartThatBecameAPrepayment_IsSaid() {
+			CardRunL.FuncGetNameOverride=x => "Patient "+x;
+			void serve(params JsonObject[] arraySplits) {
+				_kit.ServeCards(x => x["UnallocatedSplits"]=new JsonArray(arraySplits.Select(y => (JsonNode?)y.DeepClone()).ToArray()));
+			}
+			JsonObject jsonObjectProcedure=new JsonObject { ["PatNum"]=5,["SplitAmt"]=40,["ProcNum"]=41 };
+			JsonObject jsonObjectPlan=new JsonObject { ["PatNum"]=6,["SplitAmt"]=10,["PayPlanNum"]=12,["PayPlanChargeNum"]=13 };
+			serve(jsonObjectProcedure);
+			Assert.IsTrue(CardRunL.Record(null,CardTransactionCalls.Start(MakeStart(),_kit.Yes),MakeApproved()));
+			Assert.AreEqual("The payment is recorded, but "+40m.ToString("c")+" could not go to its procedure any more: it is a prepayment now.",_listMessages.Single());
+			_listMessages.Clear();
+			serve(jsonObjectProcedure,jsonObjectPlan);
+			CardRunL.Record(null,CardTransactionCalls.Start(MakeStart(),_kit.Yes),MakeApproved());
+			StringAssert.EndsWith(_listMessages.Single(),"They are prepayments now:\r\n"+40m.ToString("c")+", its procedure\r\n"+10m.ToString("c")+" of Patient 6, its payment plan");
+			_listMessages.Clear();
+			serve();
+			CardRunL.Record(null,CardTransactionCalls.Start(MakeStart(),_kit.Yes),MakeApproved());
+			Assert.AreEqual(0,_listMessages.Count);
+			//kept, and sent later
+			serve(jsonObjectProcedure);
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardResultsKept.Keep(cardRun,MakeApproved());
+			CardRunL.SendKept(null);
+			StringAssert.Contains(_listMessages.Single(),"It is recorded now.");
+			StringAssert.Contains(_listMessages.Single(),"could not go to its procedure any more");
+			Assert.IsFalse(_listMessages.Single().Contains("Credit Card Manage"),"No card was to be saved.");
+		}
+
 		///<summary>The API asks about the same amount twice in a day, in the program's words; a No runs no card.</summary>
 		[TestMethod]
 		public void TheSameAmountToday_IsAskedByTheApi_AndANoRunsNoCard() {
@@ -777,11 +828,14 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void CareCreditsPage_TakesThePaymentAsADraft() {
 			_kit.Api.Serve(ApiOperations.OpenCareCreditPage,call => new JsonObject { ["CareCreditWebResponseNum"]=5,["CardTransactionNum"]=6,["PageUrl"]="https://carecredit.example.com/page" });
-			SystemCareCreditPage systemCareCreditPage=CardTransactionCalls.OpenCareCreditPage(MakeStart().Payment!,new SystemCareCreditPageRequest { LandingPage="PR",ServiceType="C",PatNum=5,ClinicNum=3,
+			PaymentToSave paymentToSave=MakeStart().Payment!;
+			paymentToSave.PaymentCur.PayNote="Six months. Card 4111111111111111";
+			SystemCareCreditPage systemCareCreditPage=CardTransactionCalls.OpenCareCreditPage(paymentToSave,new SystemCareCreditPageRequest { LandingPage="PR",ServiceType="C",PatNum=5,ClinicNum=3,
 				PurchaseAmount=50 },_kit.Yes);
 			Assert.AreEqual(5,systemCareCreditPage.CareCreditWebResponseNum);
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual(50m,(decimal)body["Payment"]!["Splits"]![0]!["SplitAmt"]!);
+			Assert.AreEqual("Six months. Card XXXXXXXXXXXX1111",(string?)body["Payment"]!["PayNote"],"Nobody brings its result with a note: staff's would be lost.");
 			Assert.IsNull(body["PayNum"]);
 			Assert.AreEqual(0,_kit.GetPayments().Count,"Nothing is on the account before the purchase is made.");
 		}

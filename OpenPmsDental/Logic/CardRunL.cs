@@ -70,7 +70,7 @@ namespace OpenPmsDental {
 				Show(owner,GetRefusedText(keptResultRefused));
 			}
 			foreach(KeptResultSent keptResultSent in listToTell) {
-				Show(owner,GetCardNotSavedText(keptResultSent));
+				Show(owner,GetSentText(keptResultSent));
 			}
 		}
 
@@ -116,7 +116,8 @@ namespace OpenPmsDental {
 			return text+"\r\n\r\n"+Lan.g(LAN,"Do not run the card again.")+" "+action+" "+Lan.g(LAN,"It stays under To settle in Tools, Card Transactions, on this computer.");
 		}
 
-		private static string GetCardNotSavedText(KeptResultSent keptResultSent) {
+		///<summary>An answer that was recorded later, and what staff have to know of it.</summary>
+		private static string GetSentText(KeptResultSent keptResultSent) {
 			CardTransaction cardTransaction=keptResultSent.Recorded;
 			long patNum=cardTransaction.PatNum??0;
 			string name=GetName(patNum);
@@ -134,7 +135,11 @@ namespace OpenPmsDental {
 			if(!keptResultSent.HasTexts) {
 				text+=" "+Lan.g(LAN,"The card company's note and the receipt are not on it.");
 			}
-			return text+"\r\n\r\n"+Lan.g(LAN,"The card was not saved with the patient. Add it again in Credit Card Manage.");
+			string unallocated=CardListText.GetUnallocated(cardTransaction,GetName);
+			if(unallocated!="") {
+				text+="\r\n\r\n"+unallocated;
+			}
+			return keptResultSent.IsCardMissing ? text+"\r\n\r\n"+Lan.g(LAN,"The card was not saved with the patient. Add it again in Credit Card Manage.") : text;
 		}
 
 		///<summary>The API's question about the same amount in the program's own words; any other as the ledger's windows ask it.</summary>
@@ -213,6 +218,10 @@ namespace OpenPmsDental {
 				Show(owner,Lan.g(LAN,"The card company approved this transaction, but it is not on the account: someone has to check it first. An alert says so. Do not run the card again.")
 					+"\r\n\r\n"+Lan.g(LAN,"Card transaction")+" "+cardRun.Reference);
 				return true;
+			}
+			string unallocated=CardListText.GetUnallocated(cardTransaction,GetName);
+			if(unallocated!="") {
+				Show(owner,unallocated);
 			}
 			if(cardRun.Outcome!.CardToSave!=null && cardTransaction.IsCardSaved!=true) {
 				Show(owner,Lan.g(LAN,"The card could not be saved with the patient. Add it again in Credit Card Manage."));

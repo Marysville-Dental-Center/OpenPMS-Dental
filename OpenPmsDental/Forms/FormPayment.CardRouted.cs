@@ -123,7 +123,7 @@ namespace OpenPmsDental {
 			DateTime datePay=PIn.Date(textDate.Text);
 			long payType=GetPayTypeForRun(creditCardSource);
 			Payment payment=new Payment { PatNum=_payment.PatNum,ClinicNum=_payment.ClinicNum,PayAmt=(double)(kind==CardKinds.Refund || kind==CardKinds.Void ? -amount : amount),PayType=payType,
-				PayDate=isOwn || datePay.Year<1880 ? DateTime.Today : datePay };
+				PayDate=isOwn || datePay.Year<1880 ? DateTime.Today : datePay,PayNote=isOwn ? "" : textNote.Text,ProcessorNote=_payment.ProcessorNote,ExternalId=isOwn ? "" : _payment.ExternalId };
 			List<PaySplit> listPaySplits=_listPaySplits.FindAll(x => !CompareDouble.IsZero(x.SplitAmt));
 			if(listPaySplits.Count==0) {
 				listPaySplits.Add(MakeOneSplit());

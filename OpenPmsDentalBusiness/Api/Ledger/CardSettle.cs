@@ -313,7 +313,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		private void Settle(string action,string transactionID="",decimal? amount=null,long payNum=0,Func<ApiQuestion,string?>? funcAsk=null) {
-			CardTransactionCalls.Settle(Row,Row.Transaction!.CardTransactionNum,action,transactionID,amount,payNum,funcAsk);
+			CardTransaction cardTransaction=CardTransactionCalls.Settle(Row,Row.Transaction!.CardTransactionNum,action,transactionID,amount,payNum,funcAsk);
+			if(action==CardTransactionCalls.SettleCharged || action==CardTransactionCalls.SettleWrite) {
+				Said=CardListText.GetUnallocated(cardTransaction,x => _cardListNames.DictPatients.TryGetValue(x,out string? name) ? name : Patients.GetLim(x)?.GetNameLF()??"");
+			}
 		}
 
 		///<summary>When a recurring charge that was not made is due again.</summary>

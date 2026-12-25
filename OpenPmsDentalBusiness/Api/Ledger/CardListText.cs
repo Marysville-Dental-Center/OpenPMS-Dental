@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static CardListNames Read(IReadOnlyCollection<CardRow> listRows) {
 			CardListNames cardListNames=new CardListNames { FuncGetUser=x => Userods.GetName(x),FuncGetClinic=x => x==0 ? Lans.g(CardListText.LAN,"Unassigned") : Clinics.GetAbbr(x),
 				ComputerName=CodeBase.ODEnvironment.MachineName };
-			foreach(Patient patient in Patients.GetLimForPats(listRows.Select(x => x.PatNum).Where(x => x>0).Distinct().ToList())) {
+			foreach(Patient patient in Patients.GetLimForPats(listRows.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum).Append(x.PatNum)).Where(x => x>0).Distinct().ToList())) {
 				cardListNames.DictPatients[patient.PatNum]=patient.GetNameLF();
 			}
 			foreach(Payment payment in Payments.GetPayments(listRows.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0).Distinct().ToList())) {
@@ -272,6 +272,38 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		public static CardRowText GetBox(CardRow cardRow,CardListNames cardListNames) {
+			CardRowText cardRowText=GetBoxOfState(cardRow,cardListNames);
+			string unallocated=cardRow.Transaction==null ? "" : GetUnallocated(cardRow.Transaction,x => cardListNames.DictPatients.TryGetValue(x,out string? name) ? name : "");
+			if(unallocated!="") {
+				cardRowText.ListLines.AddRange(unallocated.Split(new[] { "\r\n" },StringSplitOptions.None));
+			}
+			return cardRowText;
+		}
+
+		///<summary>When the approval was put on the account later, and what a part of it was for was gone by then: the parts that are prepayments now. "" for none. funcGetName: the name of a patient,
+		///shown where a part is another one's than the transaction's.</summary>
+		public static string GetUnallocated(CardTransaction cardTransaction,Func<long,string> funcGetName) {
+			List<UnallocatedSplit> listSplits=cardTransaction.UnallocatedSplits??new List<UnallocatedSplit>();
+			if(listSplits.Count==0) {
+				return "";
+			}
+			string recorded=cardTransaction.Kind==CardKinds.Refund ? G("The refund is recorded, but") : cardTransaction.Kind==CardKinds.Void ? G("The void is recorded, but") : G("The payment is recorded, but");
+			string getAmount(UnallocatedSplit unallocatedSplit) {
+				string name=unallocatedSplit.PatNum==cardTransaction.PatNum ? "" : funcGetName(unallocatedSplit.PatNum);
+				return Math.Abs(unallocatedSplit.SplitAmt).ToString("c")+(name=="" ? "" : " "+G("of")+" "+name);
+			}
+			if(listSplits.Count==1) {
+				return recorded+" "+getAmount(listSplits[0])+" "+G("could not go to")+" "+GetWhatIsGone(listSplits[0])+" "+G("any more: it is a prepayment now.");
+			}
+			return recorded+" "+G("these amounts could not go to what they were for any more. They are prepayments now:")+"\r\n"
+				+string.Join("\r\n",listSplits.Select(x => getAmount(x)+", "+GetWhatIsGone(x)));
+		}
+
+		private static string GetWhatIsGone(UnallocatedSplit unallocatedSplit) {
+			return unallocatedSplit.PayPlanNum>0 || unallocatedSplit.PayPlanChargeNum>0 ? G("its payment plan") : unallocatedSplit.AdjNum>0 ? G("its adjustment") : G("its procedure");
+		}
+
+		private static CardRowText GetBoxOfState(CardRow cardRow,CardListNames cardListNames) {
 			CardRowText cardRowText=new CardRowText();
 			List<string> listLines=cardRowText.ListLines;
 			string company=GetCompanyName(cardRow);

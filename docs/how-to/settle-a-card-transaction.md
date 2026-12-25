@@ -34,6 +34,8 @@ If the card company's answer arrives after all, it counts, and an alert says so.
 | **Approved, recorded in part** | Somebody changed the account meanwhile. Put it right by hand, then Settle |
 | **Approved, refused by the server** | Only on the computer that has the answer. Send it again, or enter it by hand and take it off this computer |
 
+The box can also say that a part of a payment is a prepayment now, because what it was for was deleted before the payment was recorded. Open the payment and give that part its place, if it has one.
+
 A yellow line at the top says that this computer still has an answer to send. It does so by itself; **Send Now** does it at once. Do not run that card again.
 
 ## See the cards of a day

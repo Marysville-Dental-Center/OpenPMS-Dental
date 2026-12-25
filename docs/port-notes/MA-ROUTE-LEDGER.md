@@ -270,6 +270,9 @@ window and menu item stay as they are until then. Its rules are without a window
 - **`openCareCreditPage` with a payment as a draft, and with `Answers`, must be built in the API** ([4.2](../specs/api-ledger.md)): the program sends both.
 - **Staff must be able to find and settle a ledger save that was never finished** ([the design](../specs/unfinished-ledger-saves.md)): today an alert names it, and only the window that saved it, or Card Transactions for a card,
   can end it.
+- **`PaymentDraft.PayNote` and `CardTransaction.UnallocatedSplits` must be built in the API** (specification b2c4d53). The program sends a new payment's note, masked, with `openCareCreditPage`, whose result nobody brings with a note, and
+  with `startCardTransaction`, where the result's own note wins. When a part of an approval that is written later could not go to its procedure, adjustment or plan any more, it is a prepayment: staff are told with the result and in the box
+  of Card Transactions.
 - **To try against the real service** and each card company's test account; the tests' stand-ins are not theirs:
   1. For each: a sale, a refund, a void of the same day and of a later one, a declined card, the network pulled after the card was read.
   2. The API stopped between a card's approval and its result, the program closed, and started again.

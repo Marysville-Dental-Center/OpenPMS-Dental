@@ -119,6 +119,18 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(CardListText.GetBox(MakeRow(jsonObject),_names).ToString().Contains("If this computer is on"),"It is this one.");
 		}
 
+		///<summary>A part that could not go where it was meant to is a note in the box, whether or not there is something to settle.</summary>
+		[TestMethod]
+		public void APartThatBecameAPrepayment_IsInTheBox() {
+			foreach(string reason in new[] { "","AccountingEntry" }) {
+				JsonObject jsonObject=MakeJson(12,"Approved","Written","Sale",reason=="" ? Array.Empty<string>() : new[] { reason });
+				jsonObject["UnallocatedSplits"]=new JsonArray(new JsonObject { ["PatNum"]=5,["SplitAmt"]=40,["AdjNum"]=15 });
+				CardRow cardRow=MakeRow(jsonObject);
+				Assert.AreEqual(reason!="",cardRow.IsToSettle);
+				Assert.AreEqual("The payment is recorded, but "+40m.ToString("c")+" could not go to its adjustment any more: it is a prepayment now.",CardListText.GetBox(cardRow,_names).ListLines.Last());
+			}
+		}
+
 		///<summary>Several reasons at once are all named, the kept adjustments by their day, type and amount.</summary>
 		[TestMethod]
 		public void WhatHasToBeDone_NamesEveryReason() {

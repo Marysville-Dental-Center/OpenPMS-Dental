@@ -23,10 +23,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public CardTransaction Recorded { get; }
 		///<summary>False when the payment has no note and no receipt.</summary>
 		public bool HasTexts { get; }
+		///<summary>A card was to be saved with it, and is not.</summary>
+		public bool IsCardMissing { get; }
 
-		public KeptResultSent(CardTransaction recorded,bool hasTexts) {
+		public KeptResultSent(CardTransaction recorded,bool hasTexts,bool isCardMissing) {
 			Recorded=recorded;
 			HasTexts=hasTexts;
+			IsCardMissing=isCardMissing;
 		}
 	}
 
@@ -270,7 +273,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>Sends every kept result but the refused ones, before a card is run and when a payment window opens, with the values of the first try. listToTell gets those whose card could not be
-		///saved, listRefused those the API refused for good now. Returns how many the API still does not have. Never throws.</summary>
+		///saved and those of which a part became a prepayment, listRefused those the API refused for good now. Returns how many the API still does not have. Never throws.</summary>
 		public static int SendAll(List<KeptResultSent>? listToTell=null,List<KeptResultRefused>? listRefused=null) {
 			return Send(Read(),listToTell,listRefused);
 		}
@@ -292,8 +295,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					PayNote=keptResult.PayNote??"",Receipt=keptResult.Receipt??"",AdjustmentNotes=keptResult.AdjustmentNotes??new List<string>() };
 				if(CardTransactionCalls.TrySendKept(keptResult.CardTransactionNum,keptResult.Reference,cardOutcome,out CardTransaction? recorded,out ApiException? exception)) {
 					Delete(keptResult);
-					if(keptResult.IsCardToSave && recorded!=null && recorded.IsCardSaved!=true) {
-						listToTell?.Add(new KeptResultSent(recorded,keptResult.PayNote!=null));
+					bool isCardMissing=keptResult.IsCardToSave && recorded!=null && recorded.IsCardSaved!=true;
+					if(isCardMissing || recorded?.UnallocatedSplits?.Count>0) {
+						listToTell?.Add(new KeptResultSent(recorded!,keptResult.PayNote!=null,isCardMissing));
 					}
 					continue;
 				}

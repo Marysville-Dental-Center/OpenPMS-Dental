@@ -153,6 +153,8 @@ order; everywhere else the company gets the transaction's `Reference`.
 
 - **Two windows in the code, one for staff.** `FormCardTransactions` is new. While the ledger isn't the API's, `FormXWebTransactions` stays in the menu as it was; the void and return of a portal payment are one code for both
   (`PortalPaymentL`). The release that switches the area on may remove the old one.
+- **A part that became a prepayment.** When an approval is put on the account later and the procedure, adjustment or plan that a part of it was for is gone by then, the box names the amount and says that it is a prepayment
+  now (`UnallocatedSplits`). Staff are told the same right after the result, and after Settle.
 - **The filters stand above the tabs,** for both of them. To settle doesn't use the days and the status.
 - **One button, Settle, for every yellow row,** in place of Done, Send Again, Copy and Remove from This Computer: they are answers in its window.
 

@@ -152,6 +152,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				jsonObject["PayType"]=payment.PayType;
 			}
 			jsonObject["ClinicNum"]=payment.ClinicNum;
+			string payNote=paymentToSave.PaymentOld!=null ? "" : GetNoteToSend(payment,null);//a stored payment has its note
+			if(payNote!="") {//stands where the server writes the payment by itself; the note of a result comes in its place, CareCredit's own goes under it
+				jsonObject["PayNote"]=payNote;
+			}
 			jsonObject["Splits"]=ToSplits(paymentToSave.ListPaySplits,paymentToSave.FuncIsEditAnyway);
 			if(paymentToSave.AccountNumDeposit!=-1) {
 				jsonObject["DepositAccountNum"]=ToKey(paymentToSave.AccountNumDeposit);
