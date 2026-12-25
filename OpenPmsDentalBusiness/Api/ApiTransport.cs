@@ -743,10 +743,15 @@ namespace OpenPmsDentalBusiness.Api {
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
 			"payer_history_off","nothing_to_read" };
 
+		///<summary>A send refused with already_sent says in its detail what the claim's earlier send is at: that its letter waits to be printed, for example, and since when (specification
+		///4e7c43a). Without it staff read only that the claim was sent.</summary>
+		private static readonly HashSet<string> _hashSetClaimSends=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.SendClaims.OperationId,ApiOperations.ResendClaim.OperationId,
+			ApiOperations.RetryClaim.OperationId };
+
 		///<summary>The problem's detail when it is the program's words for staff: a code of CodesWithUserDetail, or any refusal of the procedures area (MA-ROUTE-PROC) or of
 		///insurance setup (MA-ROUTE-INS), whose titles only say that it was refused. "" otherwise.</summary>
 		private static string GetUserDetail(ApiOperation apiOperation,string code,Problem? problem) {
-			return CodesWithUserDetail.Contains(code) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
+			return CodesWithUserDetail.Contains(code) || (code==ApiClaims.CodeAlreadySent && _hashSetClaimSends.Contains(apiOperation.OperationId)) || Procs.ProceduresArea.IsDetailForUser(apiOperation.OperationId)
 				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId)
 				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId)
 				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)

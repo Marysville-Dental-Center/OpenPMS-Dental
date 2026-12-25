@@ -153,6 +153,30 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string _));
 			Assert.AreEqual(reason,B.PredetPreAuths.GetNotSentReason(claimLaunchReport));
 		}
+
+		///<summary>A sent claim whose letter waits to be printed or mailed (specification 4e7c43a, 2026-12-25): Send is refused, and staff read which letter it is about. Nothing of the
+		///batch goes and no status changes. On purpose it goes: Resend, and Claims to Send's Retry by Mail.</summary>
+		[TestMethod]
+		public void AClaimWhoseLetterWaits_IsNotSentTwice_AndStaffReadWhy() {
+			const string TITLE="A claim was sent already.";
+			const string DETAIL="Its letter waits in Claims to Send since 12/24/2026, to be printed and mailed. To send it again on purpose, use Resend.";
+			Fake.AnswerProblem("sendClaims",409,"already_sent",TITLE,detail:DETAIL);
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string statuses));
+			Assert.AreEqual(("WWW",TITLE+"\r\n"+DETAIL,false),(statuses,_listShown.Single(),claimLaunchReport.IsUnconfirmed));
+			Fake.AnswerProblem("retryClaim",409,"already_sent",TITLE,detail:DETAIL);
+			Assert.IsFalse(B.ClaimsSendRouted.Retry(81,"Mail",out string message));
+			Assert.AreEqual(TITLE+"\r\n"+DETAIL,message);
+			//Any other refusal's detail stays unshown, as before.
+			Fake.AnswerProblem("sendClaims",409,"claim_seat_held",TITLE);
+			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out statuses));
+			Assert.AreEqual(TITLE,_listShown.Single());
+			//On purpose.
+			Fake.AnswerJson("resendClaim",new ClaimSendResult { Claims=new List<Claim> { new Claim { ClaimNum=81 } } });
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend:true,out string _));
+			Fake.AnswerJson("retryClaim",new Claim { ClaimNum=81 });
+			Assert.IsTrue(B.ClaimsSendRouted.Retry(81,"Mail",out message),message);
+		}
 		#endregion MAY-BE-WITH-PAYER
 
 		private static string GetOperation(bool isResend) {

@@ -327,7 +327,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>The description cell and its tooltip under it, in a box as Windows draws a tooltip.</summary>
-		internal static void DrawToolTip(string path,string description,string toolTip,float scale) {
+		private static void DrawToolTip(string path,string description,string toolTip,float scale) {
 			using Font font=new Font(UiTheme.FontBody.FontFamily,UiTheme.FontBody.Size*scale,UiTheme.FontBody.Style);
 			TextFormatFlags textFormatFlags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
 			Size sizeCell=TextRenderer.MeasureText(description,font,new Size((int)(400*scale),0),textFormatFlags);

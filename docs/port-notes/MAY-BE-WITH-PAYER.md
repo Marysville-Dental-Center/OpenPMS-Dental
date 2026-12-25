@@ -59,6 +59,8 @@ The specification has one from `9fce35d` on; an API that serves it refuses such 
 
 - `sendClaims` and `resendClaim` ask one question `may_be_with_payer` for the whole request. After No nothing is sent to the API again: every claim keeps its status.
 - A `409` (`may_be_with_payer`, `already_sent`) of these two and of `submitClearinghouseBatch` is "not sent": the API's title is shown and no claim of the batch is marked, also when only one is refused.
+- **A claim whose letter waits** (specification `4e7c43a`, 2026-12-25) answers Send with `already_sent` too. Its detail says which letter and since when, so for `already_sent` of a send, a resend and a retry the
+  detail is shown under the title. Edit Claim asks before that: cancel the mailing and go on, or not. Resend and Retry by Mail go on purpose.
 - For `submitClearinghouseBatch` the refusal names the deliveries (`Problem.MayBeWithPayer`), and staff are asked, with each claim's name and until when it is looked for. Yes submits the same batch with those
   deliveries in `SendAnyway`, under an idempotency key of its own; not asked again when all of them were confirmed in the same send. No sends nothing. The other way on is **Retry** in Claims to Send. When
   nobody can be asked (the program sends by itself), it is a refusal.

@@ -276,7 +276,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: retryClaim for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
-				message=ex.Message;
+				message=ClaimsAreaRouted.GetUserText(ex);
 				return false;
 			}
 		}

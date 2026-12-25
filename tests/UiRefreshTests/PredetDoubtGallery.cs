@@ -7,11 +7,14 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Windows.Forms;
 using CodeBase;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -56,6 +59,27 @@ namespace UiRefreshTests {
 			finally {
 				SetAddress(null);
 			}
+		}
+
+		///<summary>The cell and its hover text below it (Windows shows the tip only over a window on the screen).</summary>
+		private static void DrawHover(string path,string cell,string toolTip,float scale) {
+			using Font font=new Font(UiTheme.FontBody.FontFamily,UiTheme.FontBody.Size*scale,UiTheme.FontBody.Style);
+			TextFormatFlags textFormatFlags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
+			Size sizeTip=TextRenderer.MeasureText(toolTip,font,new Size((int)(400*scale),0),textFormatFlags);
+			int space=(int)Math.Round(8*scale);
+			int heightCell=font.Height+space;
+			Color colorSurface=UiTheme.GetColor(EnumUiColor.Surface);
+			using Bitmap bitmap=new Bitmap(sizeTip.Width+space*5,heightCell+sizeTip.Height+space*4,PixelFormat.Format24bppRgb);
+			using(Graphics g=Graphics.FromImage(bitmap)) {
+				g.Clear(colorSurface);
+				using Pen pen=new Pen(UiTheme.GetColor(EnumUiColor.StrokeStrong));
+				g.DrawRectangle(pen,0,0,bitmap.Width-1,heightCell);
+				TextRenderer.DrawText(g,cell,font,new Point(space/2,space/2),cell=="Sent?" ? UiTheme.Danger : UiTheme.Text,colorSurface);//a background, so that the letters are smooth
+				Rectangle rectangleTip=new Rectangle(space*2,heightCell+space,sizeTip.Width+space,sizeTip.Height+space);
+				g.DrawRectangle(pen,rectangleTip);
+				TextRenderer.DrawText(g,toolTip,font,new Rectangle(rectangleTip.X+space/2,rectangleTip.Y+space/2,sizeTip.Width,sizeTip.Height),UiTheme.Text,colorSurface,textFormatFlags);
+			}
+			bitmap.Save(path,ImageFormat.Png);
 		}
 
 		[TestMethod]
@@ -115,7 +139,7 @@ namespace UiRefreshTests {
 								formClaimsSend.GetLayoutManager().ZoomTest=percent;
 								return DocScreenshots.DrawDialog(formClaimsSend);
 							});
-							PayerFreqGallery.DrawToolTip(Path.Combine(folder,"2-hover-text-"+percent+".png"),listTips.Single().cell,listTips.Single().tip,percent/100f);
+							DrawHover(Path.Combine(folder,"2-hover-text-"+percent+".png"),listTips.Single().cell,listTips.Single().tip,percent/100f);
 						}
 					}
 					finally {
