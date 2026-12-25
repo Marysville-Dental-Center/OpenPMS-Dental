@@ -84,7 +84,7 @@ namespace OpenPmsDental {
 			DocumentCur.CropY=0;
 			DocumentCur.IsFlipped=(checkIsFlipped.Checked==true);
 			DocumentCur.DegreesRotated=_degreesRotated;
-			if(!DocumentSizeSave.Save(DocumentCur,documentOld)) {
+			if(!DocumentSizeSave.Save(DocumentCur,documentOld,SizeRaw)) {
 				return;
 			}
 			IsDialogOK=true;
@@ -101,7 +101,7 @@ namespace OpenPmsDental {
 			DocumentCur.CropY=0;
 			DocumentCur.IsFlipped=(checkIsFlipped.Checked==true);
 			DocumentCur.DegreesRotated=_degreesRotated;
-			if(!DocumentSizeSave.Save(DocumentCur,documentOld)) {
+			if(!DocumentSizeSave.Save(DocumentCur,documentOld,SizeRaw)) {
 				return;
 			}
 			IsDialogOK=true;
@@ -119,7 +119,7 @@ namespace OpenPmsDental {
 			DocumentCur.CropY=rectangle.Y;
 			DocumentCur.IsFlipped=(checkIsFlipped.Checked==true);
 			DocumentCur.DegreesRotated=_degreesRotated;
-			if(!DocumentSizeSave.Save(DocumentCur,documentOld)) {
+			if(!DocumentSizeSave.Save(DocumentCur,documentOld,SizeRaw)) {
 				return;
 			}
 			IsDialogOK=true;
@@ -186,7 +186,7 @@ namespace OpenPmsDental {
 				DocumentCur.CropH=sizeNew.Height;
 			}
 			DocumentCur.DegreesRotated=_degreesRotated;//has to come after the check above
-			if(!DocumentSizeSave.Save(DocumentCur,documentOld)) {
+			if(!DocumentSizeSave.Save(DocumentCur,documentOld,SizeRaw)) {
 				return;
 			}
 			IsDialogOK=true;

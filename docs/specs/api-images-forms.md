@@ -869,6 +869,8 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
 72. `WpfControlsOD/Frms/FrmDocInfo.xaml.cs` (Item Info): the list of categories has the visible ones only, with the first selected when the image's own is hidden, and Save stored that one: an image in a mount, whose
     list does not even show, left the mount's category unseen, and a single image moved unless the user noticed. **Fixed in the program**: an image in a mount keeps its category always, a single one unless another is
     picked (`MountFindingsMoveDbTests.ItemInfoOfAnImageInAMountOfAHiddenCategory_LeavesItsCategory` and `ItemInfoOfASingleImageInAHiddenCategory_MovesItOnlyWhenAnotherIsPicked`, which fail without the fix).
+73. `WpfControlsOD/Bridges/TigerView.cs` (the folder it watches): every error was swallowed, and a file whose name or patient is not known was passed over, so nobody could find out why an image never came.
+    **Fixed in the program**: one line in the log for each, with its place in the folder and the reason, without its name; the file stays (`TigerViewFolderDbTests`, which fails without the fix).
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

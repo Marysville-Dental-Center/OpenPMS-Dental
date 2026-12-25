@@ -240,6 +240,59 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(DocumentSaves.Change(document,documentOld,DocumentGesture.Flip,funcGetSize:() => new Size(600,800)));
 			_kit.AssertRequests("GET /documents/81","PUT /documents/81","POST /documents/81/Prepare","PUT /documents/81");
 		}
+
+		private B.Document StoredTurnedAndCropped() {
+			B.Document document=Stored(x => {
+				x.MountItemNum=7;
+				x.CropX=10;
+				x.CropW=100;
+				x.CropH=100;
+				x.DegreesRotated=90;
+				x.IsFlipped=true;
+			});
+			_kit.Api.Serve(ApiOperations.PrepareDocumentImage,call => _kit.Api.Documents["/documents/81"].DeepClone());
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"image_size_required","The size is not known");
+			return document;
+		}
+
+		private void AssertSavedWithTheSize(bool isDialogOK) {
+			Assert.IsTrue(isDialogOK);
+			Assert.AreEqual("",string.Join("|",_kit.ListShown));
+			JsonNode size=JsonNode.Parse(_kit.Server.GetRequests().Single(x => x.PathAndQuery.EndsWith("/Prepare")).Body)!["Size"]!;
+			Assert.AreEqual("600 800",size["PixelWidth"]+" "+size["PixelHeight"]);
+			_kit.AssertRequests("GET /documents/81","PUT /documents/81","POST /documents/81/Prepare","PUT /documents/81");
+		}
+
+		[TestMethod]
+		[DataRow("butCropReset_Click")]
+		[DataRow("butResetAll_Click")]
+		[DataRow("butSave_Click")]
+		public void SizeWindow_GivesASizeTheApiDoesNotKnow(string button) {
+			B.Document document=StoredTurnedAndCropped();
+			BPROCTests.WindowRig.Run(() => {
+				OpenPmsDental.FrmDocumentSize frmDocumentSize=new OpenPmsDental.FrmDocumentSize { DocumentCur=document,SizeRaw=new Size(600,800) };
+				BPROCTests.WindowRig.Call(frmDocumentSize,"FrmDocumentSize_Load");
+				BPROCTests.WindowRig.Get<WpfControls.UI.CheckBox>(frmDocumentSize,"checkIsFlipped").Checked=false;
+				BPROCTests.WindowRig.Call(frmDocumentSize,button);
+				AssertSavedWithTheSize(frmDocumentSize.IsDialogOK);
+			});
+		}
+
+		[TestMethod]
+		[DataRow("but100_Click")]
+		[DataRow("butFit_Click")]
+		[DataRow("butExpandFill_Click")]
+		[DataRow("butSave_Click")]
+		public void SizeWindowOfAMount_GivesASizeTheApiDoesNotKnow(string button) {
+			B.Document document=StoredTurnedAndCropped();
+			BPROCTests.WindowRig.Run(() => {
+				OpenPmsDental.FrmDocumentSizeMount frmDocumentSizeMount=new OpenPmsDental.FrmDocumentSizeMount { DocumentCur=document,SizeRaw=new Size(600,800),SizeMount=new Size(300,200) };
+				BPROCTests.WindowRig.Call(frmDocumentSizeMount,"FrmDocumentSizeMount_Load");
+				BPROCTests.WindowRig.Get<WpfControls.UI.CheckBox>(frmDocumentSizeMount,"checkIsFlipped").Checked=false;
+				BPROCTests.WindowRig.Call(frmDocumentSizeMount,button);
+				AssertSavedWithTheSize(frmDocumentSizeMount.IsDialogOK);
+			});
+		}
 		#endregion Changes
 
 		#region Signature, note

@@ -3,7 +3,7 @@
 Design: [api-images-forms.md](../specs/api-images-forms.md) (7.2 says how it was built), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own. The other half of the same area, sheets,
 eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `c5d167a`. The API does not serve these operations yet: the specification alone says what they do.
 **The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. The two halves are one area and are switched on together. Changed with the
-area off too: bugs 70, 71 and 72 ([section 9](../specs/api-images-forms.md#9-bugs-found)).
+area off too: bugs 70 to 73 ([section 9](../specs/api-images-forms.md#9-bugs-found)).
 
 Routed, a gesture is one save: the file, the rows, the findings of an image analysis that move with the image, and the line in the security log, all or nothing. The program writes none of these tables and no file of an
 image; the small pictures (thumbnails) are still files of its own. A refusal is shown, and the image goes back to how it is stored.
@@ -143,8 +143,10 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 19 | An unmounted image whose delete is refused | the program's error window | the reason, and it stays | BUG 71 |
 | 20 | Item Info of an image in a hidden category | Save moved it to the first visible one | it stays | BUG 72 |
 | 21 | A file with the ending .dcm or .dicom that has no "DICM" at its byte 128 | stored as it is, as a radiograph; many of them open, because the reader takes files that start with the data | refused (422 `not_this_type`); it stays where it was, and the user is told | CLOSE (API), 2 |
+| 22 | The log line of a trimmed video that plays to its end | names both times | "plays 0:05 to the end" | words only |
+| 23 | An image that the TigerView bridge files | no line in the Audit Trail | the line of a new image | words only |
 
-21 rows: 7 bugs of the program, 7 of the owner, 2 to close by the API, 5 without effect or none; none to close by the program.
+23 rows: 7 bugs of the program, 7 of the owner, 2 to close by the API, 7 without effect or none; none to close by the program.
 
 ## To close by the API
 
@@ -173,6 +175,8 @@ They should stay signed in on that computer until the images are filed. Otherwis
 
 ## Before the area is switched on
 
+- The receipt by e-mail of a card payment (`XWebs.GenerateOutput`, `Statements.EmailStatementPatientPortal`) still draws and files its own PDF. No caller in the program gives it an e-mail address, so it does not run. Whoever gives
+  it one uses `createStatementDocument`.
 - `adoptPatientFiles` served: it reads the category before a file's name (`_<category number>_`) and treats hidden categories as `Documents.InsertMissing` does. Until then files that were put into a patient's folder do not show.
 - With the forms' half, and with or after **setup lists** and **clinical** (labs). Every operation of `ImagesOperations` served, the list above closed; `DirectWriters.tsv`: the 8 tables become `routed`.
 - **To try against the real service**; the tests' stand-in is not the service:

@@ -434,6 +434,19 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
 			});
 		}
+
+		///<summary>MA-ROUTE-IMAGES: the PDF of a referral letter whose save was refused goes as a cancelled one, so nobody needs Image Delete for it.</summary>
+		[TestMethod]
+		public void Window_ThePdfOfALetterThatWasRefused_IsCancelled() {
+			_kit.Api.Documents["/documents/81"]=FormsKit.ToJson(new B.Document { DocNum=81,PatNum=11,DateCreated=new DateTime(2026,3,4,9,30,0) });
+			_kit.Api.Serve(ApiOperations.DeleteDocument,call => null,call => "/documents/81");
+			WindowRig.Run(() => {
+				using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit { SheetCur=NewSheet(B.SheetTypeEnum.ReferralLetter) };
+				WindowRig.Set(formSheetFillEdit,"_documentLetter",new B.Document { DocNum=81,PatNum=11 });
+				WindowRig.Call(formSheetFillEdit,"DeleteLetterPdf");
+			});
+			_kit.AssertRequests("GET /documents/81","DELETE /documents/81?Reason=Cancelled");
+		}
 		#endregion The window
 	}
 }

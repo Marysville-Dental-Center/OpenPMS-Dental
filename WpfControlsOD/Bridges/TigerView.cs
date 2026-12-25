@@ -212,34 +212,57 @@ namespace OpenPmsDental.Bridges {
 			watcher.EnableRaisingEvents=true;
 			string[] arrayUnprocessedFiles=Directory.GetFiles(returnFolder,"*.tig");
 			for(int i=0;i<arrayUnprocessedFiles.Length;i++) {
-				try {
-					ProcessFile(arrayUnprocessedFiles[i]);
-				}
-				catch { }
+				FileOrLog(arrayUnprocessedFiles[i]);
 			}
 		}
 
 		private static void OnCreated(object source,FileSystemEventArgs e) {
-			try {
-				ProcessFile(e.FullPath);
-			}
-			catch { }
+			FileOrLog(e.FullPath);
 		}
 
-		private static void ProcessFile(string fullPath) {
+		///<summary>A file that cannot be filed has one line in the log, with its place in the folder: its name holds the patient's number or chart number.</summary>
+		private static void FileOrLog(string fullPath) {
+			string reason;
+			try {
+				reason=ProcessFile(fullPath);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				reason=ex.ToLogLine();
+			}
+			catch(Exception ex) {
+				reason=ex.GetType().Name;//the message can hold the path
+			}
+			if(reason=="") {
+				return;
+			}
+			int place=0;
+			int count=0;
+			try {
+				string[] arrayFiles=Directory.GetFiles(Path.GetDirectoryName(fullPath),"*.tig");
+				place=Array.IndexOf(arrayFiles,fullPath)+1;
+				count=arrayFiles.Length;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				reason+="; the folder cannot be read: "+ex.GetType().Name;
+			}
+			Logger.WriteLine("A file could not be filed (file "+place+" of "+count+" in the folder): "+reason,"TigerView");
+		}
+
+		///<summary>Returns "" when the file was filed, otherwise why not, for the log.</summary>
+		private static string ProcessFile(string fullPath) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				MsgBox.Show("TigerView","TigerView is not currently supported when storing images in the database.");
-				return;
+				return "images are stored in the database";
 			}
 			if(CloudStorage.IsCloudStorage) {
 				MsgBox.Show("TigerView","TigerView is not currently supported when storing images in the cloud.");
-				return;
+				return "images are stored in the cloud";
 			}
 			string filename=Path.GetFileName(fullPath);
 			//Get the patNum/chartNum from filename.  Example: tmb123.20091119.XXXXXX.tig where X is identifier
 			string[] splitFileName=filename.Split(new char[] { '.' });
 			if(splitFileName.Length!=4) { //Not correct format
-				return;
+				return "its name does not have four parts";
 			}
 			string identifier=splitFileName[2]; //Third quadrant
 			bool useChartNum=false;
@@ -264,7 +287,7 @@ namespace OpenPmsDental.Bridges {
 				patCur=Patients.GetPatByChartNumber(identifier);
 			}
 			if(patCur==null) { //Could not find a patient with given PatNum/ChartNum
-				return;
+				return "no patient has the number in its name";
 			}
 			long imageCatDefNum=0;
 			List<Def> listImageCatDefs=Defs.GetDefsForCategory(DefCat.ImageCats);
@@ -300,10 +323,11 @@ namespace OpenPmsDental.Bridges {
 				docCur.FileName=".tig";
 				OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Create(docCur,OpenPmsDentalBusiness.Api.ImagesArea.ImageFile.Of(fullPath));
 				System.IO.File.Delete(fullPath);
-				return;
+				return "";
 			}
 			System.IO.File.Move(fullPath,newpath);
 			Documents.Insert(docCur,patCur);
+			return "";
 		}
 
 	}

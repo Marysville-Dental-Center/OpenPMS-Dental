@@ -177,7 +177,7 @@ namespace OpenPmsDental {
 			Document document=_documentLetter!;
 			_documentLetter=null;
 			try {
-				ImageStore.DeleteDocuments(new List<Document> { document },ImageStore.GetPatientFolder(Patients.GetPat(SheetCur.PatNum),ImageStore.GetPreferredAtoZpath()));
+				DocumentSaves.Delete(new List<Document> { document },isCancelled:true);//made just now, for this letter: it needs no Image Delete
 			}
 			catch(Exception ex) {
 				MessageBox.Show(this,ex.Message);
