@@ -5,7 +5,7 @@ served as well. The area is switched on last and whole, with the feature `Securi
 
 ## For all of them
 
-- **One lock, `security`**, held from the first check to the last write by every operation that writes `userod`, `usergroup`, `usergroupattach`, `grouppermission` or `forkgrouppermission`, the served row operations of `/grouppermissions` too.
+- **One lock, `security`**, held from the first check to the last write by every operation that writes `userod`, `usergroup`, `usergroupattach`, `grouppermission` or `forkgrouppermission`, the served row operations of `/grouppermissions` too. The mechanism of the families' lock: a wait of a few seconds, then 409 `record_busy`; never taken together with a family's lock.
 - **"Another administrator":** a user with `IsHidden` 0, not the one being changed, in a group (`usergroupattach`) with a `grouppermission` row of `SecurityAdmin`.
 - **Order:** every check before the first write, under the lock; writes that add, then writes that change, then writes that remove; then the log line, signals, events. The tables are MyISAM: the same request sent again finishes one that stopped.
 - **Permissions** are read at each request. A refusal has the program's words, below in quotation marks, in `detail`, and a code. `not_granted` 403 as everywhere.
@@ -45,7 +45,7 @@ Log `SecurityAdmin`: "User '<new>' copied from '<old>'". Signals 19, 67. Answers
 
 ### 4. `setUserodPasswordHash` — POST /userods/{UserNum}/SetPasswordHash
 Permission: `Reason` `Own`: the caller's own user, no other permission; `Admin`: `SecurityAdmin`. Body: `PasswordHash`, `IsStrong`, `Reason`, `IsPasswordResetRequired` (with `Admin` only; `Own` clears it).
-Refusals: another's user with `Own` 403 `not_own_user`; `Own` in a session opened more than 10 minutes ago, or by `Badge` or `Pin`: 403 `sign_in_again`; a user of the Central Manager 409 `central_user` "Use the CEMT tool to change your password."; a user in no group 409 `no_group` "The current user must be in at least one user group."; hidden users may be set by an administrator.
+Refusals: another's user with `Own` 403 `not_own_user`; `Own` in a session opened more than 10 minutes ago, or by anything but `Password`, `Directory` or `OperatingSystem`, or without a stored `AuthMethod`: 403 `sign_in_again` (a refreshed token does not make a session fresh); a user of the Central Manager 409 `central_user` "Use the CEMT tool to change your password."; a user in no group 409 `no_group` "The current user must be in at least one user group."; hidden users may be set by an administrator.
 Writes: one `UPDATE` of `Password`, `PasswordIsStrong`, `IsPasswordResetRequired`. The user's other sessions end (with `Own` not this one). Log `SecurityAdmin`: "Password changed for user '<UserName>'". Signal 19. Answer 204.
 
 ### 5. `setUserodInboxes` — POST /userods/SetInboxes
@@ -68,7 +68,7 @@ Writes: each user added to the group, then taken out of the others; then `Securi
 ## Groups and grants
 
 ### 8. `setUserGroupPermissions` — POST /usergroups/{UserGroupNum}/Permissions
-Permission: `SecurityAdmin`. `If-Match`: an ETag over the group's grants, which `listGroupPermissions` with `UserGroupNum` gives and this operation answers. Body, exactly one of: `Grant` `[{PermType, NewerDate, NewerDays}]`; `Revoke` `[PermType]`; `SetAll` true; `SetNone` true; `DeniedAdjustmentTypes` `[DefNum]` or `AreAllAdjustmentTypesDenied` true.
+Permission: `SecurityAdmin`. `If-Match`: an ETag over the group's grants, over both tables, which `listGroupPermissions` answers with `UserGroupNum` as its only filter and the whole group in one page, and which this operation answers too. Body, exactly one of: `Grant` `[{PermType, NewerDate, NewerDays}]`; `Revoke` `[PermType]`; `SetAll` true; `SetNone` true; `DeniedAdjustmentTypes` `[DefNum]` or `AreAllAdjustmentTypesDenied` true.
 Rules:
 1. A reserved permission: 422 `permission_reserved` "This permission is reserved and cannot be granted in Open PMS - Dental." Its rows are never touched.
 2. "Date or days can be set, but not both."; "This type of permission may not have a date or days set."; more than 3000 days: "Days must be less than 3000."
@@ -186,9 +186,11 @@ As the other areas' (`runClinicalMaintenanceCheck`): permission `Setup`, `Check`
 - `replicationserver` and `sshhostkey` leave the excluded tables.
 - An `AuthClient` that a user is the `UserNum` of: `listAuthClients` can filter by `UserNum`.
 
-## Open between the two
+## Agreed between the two
 
-1. Is 10 minutes for "a fresh sign-in" right, and can `createAuthSession` tell `setUserodPasswordHash` how the session was opened (`AuthMethod`, the time)?
-2. Can the lock `security` be the same mechanism as the families' lock of the ledger, with 409 `record_busy` when it is not free in time?
-3. `SecurityArea` listed only when the database account may write every table of the area: as for the other areas?
-4. May `setUserGroupPermissions`' ETag come with `listGroupPermissions`?
+The API's session answered on 2026-12-24. It builds this area last.
+
+1. **A fresh sign-in is 10 minutes.** The session's row gets a column with its `AuthMethod`; a session from before has none and gets 403 `sign_in_again`. The program opens a **new** session (`Password`, `Directory` or `OperatingSystem`) right after it has checked the present password, and sends the hash in that one. A refreshed token does not make a session fresh.
+2. **The lock `security`** is the mechanism of the families' lock: a wait of a few seconds, then 409 `record_busy`. It is never taken together with a family's lock.
+3. **`SecurityArea` is listed by the service's version**, as the other areas' features, not by looking at the database account's rights at run time. The rights come with the same install, before the service starts.
+4. **The ETag of a group's grants**, over both tables, comes with `listGroupPermissions` when `UserGroupNum` is the only filter and the whole group is in one page; with no other filter.

@@ -353,8 +353,8 @@ from a password that it may get is the salted hash of an Open PMS user's new pas
    go with the user.
 3. The API checks before it writes:
    - **who:** `Own` only for the caller's own user; `Admin` needs `SecurityAdmin`. A user of the Central Manager: 409 `central_user`, `Use the CEMT tool to change your password.`;
-   - **a fresh sign-in** for `Own`: the session was opened at most 10 minutes ago by a sign-in of the user (`Password`, `Directory` or `OperatingSystem`); else 403 `sign_in_again`. The program has just checked the current
-     password, so it opens a new session first;
+   - **a fresh sign-in** for `Own`: the session was opened at most 10 minutes ago by a sign-in of the user (`Password`, `Directory` or `OperatingSystem`), which the session's row keeps; else 403 `sign_in_again`, also for a
+     session from before the row kept it. So the program **opens a new session right after it has checked the current password**, and sends the hash in that one. A refreshed token does not make a session fresh;
    - **the form:** exactly the form in which the program stores a new password; anything else is 422, a blank one 422 `Password may not be blank.`;
    - with `PasswordsMustBeStrong`, `IsStrong` is true; the user is in at least one group.
 4. One `UPDATE` of `Password`, `PasswordIsStrong` and `IsPasswordResetRequired` (`Own` clears it): all or nothing. Then the user's other sessions with the API end, the log line, signal Security. Answer: 204.
@@ -370,7 +370,8 @@ A mistake in this area can shut a whole practice out. So:
 
 **There is always an administrator.** "Another administrator" is one query, the program's (`Userods.IsSomeoneElseSecurityAdmin`): a shown user, not the one being changed, in a group with `SecurityAdmin`, by
 `usergroupattach` and `grouppermission`. **One named lock for the area** (`security`) is held by every operation that writes `userod`, `usergroup`, `usergroupattach`, `grouppermission` or `forkgrouppermission`, from the
-check to the last write: of two administrators who each take the other's right at the same moment, the second is refused.
+check to the last write: of two administrators who each take the other's right at the same moment, the second is refused. It is the
+mechanism of the ledger's lock for a family: a wait of a few seconds, then 409 `record_busy`, and Save can be pressed again. It is never taken together with a family's lock.
 
 | What could take the last administrator away | Check, and exact message | A stop part way leaves |
 |---|---|---|
@@ -410,7 +411,8 @@ Deleting a group cannot do it, because a group with a user is refused, and Set N
 1. *Before the release:* two administrators have each logged on with their own password or Windows account; at least one has a password of the program, for a day on which the directory does not answer. Database
    Maintenance names no user without a password and none restricted to clinics without a clinic. Whoever administers the database server knows
    [the statement that gives an administrator a password](../admin/installing.md#users-and-passwords).
-2. *The API first:* the service lists the feature `SecurityArea` only when its database account may write every table of the area; else the program says so at a save, and signing in goes on as before.
+2. *The API first:* the service lists the feature `SecurityArea` by its version, as it does the other areas'. The rights its database account needs for these tables come with the same install, before the service starts. With
+   an older service the program says so at a save, and signing in goes on as before.
 3. *The switch changes no row.* The tables, the grants and the stored form of a password stay as they are; only who writes them changes. Whoever could sign in and had a right has it after the update.
 4. *Computers of two releases:* users, groups and grants are changed once every computer has the new release, because an older one writes directly, outside the lock.
 5. *After it,* an administrator adds a user, gives and takes a right, sets a password, logs on as that user, and hides them. The release notes list these steps.
@@ -471,7 +473,7 @@ second Save, completes it.
 
 ### 4.6 `setUserGroupPermissions`
 
-`POST /usergroups/{UserGroupNum}/Permissions`, `If-Match` over the group's grants: one of `Grant` `[{PermType, NewerDate, NewerDays}]`, `Revoke` `[PermType]`, `SetAll`, `SetNone`, `DeniedAdjustmentTypes` `[DefNum]` or all.
+`POST /usergroups/{UserGroupNum}/Permissions`, `If-Match` with the ETag of the group's grants, over both tables, which `listGroupPermissions` answers when `UserGroupNum` is its only filter: one of `Grant` `[{PermType, NewerDate, NewerDays}]`, `Revoke` `[PermType]`, `SetAll`, `SetNone`, `DeniedAdjustmentTypes` `[DefNum]` or all.
 The server applies the eight rules of 3.3, so the tree sends one call for a click and draws the answer: the group's grants as they are now. A grant the group has already is changed, never added twice. The five served row
 operations stay for other clients, by the same rules and under the same lock.
 
@@ -656,7 +658,8 @@ To ask:
 2. **A command of the OpenPMS API's server that gives an administrator a way back in** (`restore-admin <UserName>`: a new start password, shown once, and Security Admin if nobody has it, with a line in the Audit Trail).
    *Recommended: yes, beside the statement in the installing guide.* It needs the same person: the administrator of that server.
 
-Decided here, for the record: groups and grants keep the program's rules; `entrylog` is not carried over; the Central Manager gets an operation, because nothing is cut.
+Decided here, for the record: groups and grants keep the program's rules; `entrylog` is not carried over; the Central Manager gets an operation, because nothing is cut; it changes a
+practice's users only after that practice's administrator has registered it (4.9); the grants of Dashboard Setup need `Setup`, as today (5.3).
 
 ## 11. Tests to keep or add
 
