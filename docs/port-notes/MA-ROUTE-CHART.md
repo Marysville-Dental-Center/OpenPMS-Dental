@@ -226,6 +226,8 @@ Closed by specification `7c43fd0` and service `db3b082`:
 
 - With procedures, or after them: completing an extraction writes the tooth marks from there. With patients, or after them: the orthodontic lock.
 - The list above; `DirectWriters.tsv`: these tables become `routed`.
+- **Every routed window tried once on a test system**, window by window, with the area on: open, save, a refusal, Delete and Cancel. The tests run the saves; no test has driven a routed window of the EHR's records and setup or of the
+  dental school, and few of the others.
 - **To try against the real service**; the tests' stand-in is not the service:
   1. An orthodontic row signed in the program and saved through the API, opened again by both: with cells of a hidden tab, with a time, with a pad.
   2. Two computers on one perio exam: a reading saved on each within the same minute.
@@ -274,7 +276,7 @@ failed. Its gate is in [MA-ROUTE-PROC](MA-ROUTE-PROC.md#tests-run).
 
 **The EHR's records and setup, the dental school, bugs 75 to 80, 83 and 84** (2026-12-24), the client at specification `c5d167a`: `ClinicalEhrTests` and `ClinicalSchoolTests` test the saves against the stand-in and look through the source of every
 window for a write whose refusal would not be shown; **no window was driven against the stand-in**, and nothing was tried against the real service. The bugs' tests (seven in `ClinicalBugsDbTests`, one in `SummaryOfCareDbTests`) were run with the
-code before and failed. Gate, a full build with analyzers and 21 suites: 7,465 tests, 7,338 passed, 127 skipped, none failed; `OpenPmsApiTests` 2,629, 24 skipped of 2,653, `UnitTests` 1,722, 3 skipped of 1,725, `UiRefreshTests` 506, 93 skipped
+code before and failed. Gallery G-CDS-HEADINGS (bug 76): Decision Support Setup before and after, with the same stored rights, at 100% and 150% (`CdsHeadingsGallery` in `ODOPTSTests`). Gate, a full build with analyzers and 21 suites: 7,465 tests, 7,338 passed, 127 skipped, none failed; `OpenPmsApiTests` 2,629, 24 skipped of 2,653, `UnitTests` 1,722, 3 skipped of 1,725, `UiRefreshTests` 506, 93 skipped
 of 599, `FB2Tests` 442, 2 skipped of 444, `EhrTests` 328, 2 skipped of 330, `ImagingTests` 280, `BPROCTests` 251, `ProjectFileTests` 171, 1 skipped of 172, `BCLAIMTests` 159, 1 skipped of 160, `MiddleTierMockTests` 152, `NoHqTests` 147,
 `M2APPTTests` 102, `BAUDITTests` 87, `M2ESTTests` 76, `SignatureTests` 55, `BTPTests` 51, 1 skipped of 52, `M2CANTests` 51, `BDBMTests` 42, `BINSHTests` 35, `BMEDTests` 31, `FormatParityTests` 21.
 
