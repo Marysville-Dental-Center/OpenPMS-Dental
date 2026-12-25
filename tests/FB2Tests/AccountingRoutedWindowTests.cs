@@ -26,9 +26,9 @@ namespace FB2Tests {
 			SetRouted(false);
 		}
 
-		private void SetRouted(bool isRouted) {
+		private void SetRouted(bool isRouted,int status=0,string code="no_answer",string message="The OpenPMS API does not answer.") {
 			ApiRouting.FuncIsRoutedOverride=isRouted ? x => x==ApiArea.Accounting : (Func<ApiArea,bool>?)null;
-			ApiRows.FuncGetSessionOverride=isRouted ? () => throw new ApiException("saveTransaction",0,"no_answer","","The OpenPMS API does not answer.") : (Func<ApiSession>?)null;
+			ApiRows.FuncGetSessionOverride=isRouted ? () => throw new ApiException("saveTransaction",status,code,"",message) : (Func<ApiSession>?)null;
 			SetupListsL.ActionShowOverride=isRouted ? _listRefusals.Add : (Action<string>?)null;
 		}
 
@@ -111,6 +111,31 @@ namespace FB2Tests {
 				Assert.AreEqual("1 None",_listRefusals.Count+" "+formReconcileEdit.DialogResult);
 				formReconcileEdit.Close();
 				Assert.AreEqual(before,Snapshot());
+			});
+		}
+
+		///<summary>An entry that was ticked was deleted on another computer: the entries are read again, so that Save can be pressed again.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AReconcile_WhoseEntryIsGone_ReadsItsEntriesAgain() {
+			TimeCardAndAccountingWindowBugsTests.Run(_arrayPermTypes,() => {
+				Account account=TimeCardAndAccountingWindowBugsTests.NewAccount("Checking (synthetic)",AccountType.Asset);
+				Transaction transaction=new Transaction { UserNum=Security.CurUser.UserNum };
+				Transactions.Insert(transaction);
+				foreach(double debit in new[] { 40d,60d }) {
+					JournalEntries.Insert(new JournalEntry { TransactionNum=transaction.TransactionNum,AccountNum=account.AccountNum,DebitAmt=debit,DateDisplayed=DateTime.Today,Memo="",
+						Splits="",CheckNumber="" });
+				}
+				SetRouted(true,422,"wrong_account","An entry is not one of this account's.");
+				FormReconcileEdit formReconcileEdit=new FormReconcileEdit(new Reconcile { ReconcileNum=AccountingSaves.ReconcileNumNew,AccountNum=account.AccountNum,DateReconcile=DateTime.Today }) { IsNew=true };
+				TimeCardAndAccountingWindowBugsTests.Show(formReconcileEdit);
+				List<JournalEntry> listJournalEntries=Get<List<JournalEntry>>(formReconcileEdit,"_listJournalEntries");
+				listJournalEntries.ForEach(x => x.ReconcileNum=AccountingSaves.ReconcileNumNew);
+				Fb2Db.Execute("DELETE FROM journalentry WHERE JournalEntryNum="+listJournalEntries.Single(x => x.DebitAmt==40).JournalEntryNum);
+				TimeCardAndAccountingWindowBugsTests.Press(formReconcileEdit,"butSave");
+				Assert.AreEqual("1 None",_listRefusals.Count+" "+formReconcileEdit.DialogResult);
+				Assert.AreEqual("60 "+AccountingSaves.ReconcileNumNew,string.Join(",",Get<List<JournalEntry>>(formReconcileEdit,"_listJournalEntries").Select(x => x.DebitAmt+" "+x.ReconcileNum)),
+					"the other tick stays");
 			});
 		}
 	}

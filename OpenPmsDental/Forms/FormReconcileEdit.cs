@@ -279,6 +279,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
+			if(textDate.Text=="") {
+				MsgBox.Show(this,"Please enter a date.");
+				return;
+			}
 			Reconcile reconcileWas=ReconcileCur.Copy();
 			ReconcileCur.DateReconcile=PIn.Date(textDate.Text);
 			ReconcileCur.StartingBal=PIn.Double(textStart.Text);
@@ -299,7 +303,7 @@ namespace OpenPmsDental {
 				if(isSaved) {
 					DialogResult=DialogResult.OK;
 				}
-				else if(codeRefused=="entry_taken" || codeRefused=="record_changed") {
+				else if(codeRefused=="entry_taken" || codeRefused=="record_changed" || codeRefused=="wrong_account") {
 					RefreshEntries();
 				}
 				return;

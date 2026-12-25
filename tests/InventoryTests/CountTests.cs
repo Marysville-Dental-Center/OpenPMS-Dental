@@ -478,7 +478,26 @@ namespace InventoryTests {
 			StringAssert.Contains(InventoryTracking.GetOpenCountDescription(),"It is being posted now.");
 			InvData.Throws<ApplicationException>(() => InvData.CountLine(supplyOther,1));
 			Assert.AreEqual(1,InvData.CountOpenCounts(),"No second count.");
-			InvData.Throws<ApplicationException>(() => InventoryTracking.ResumeCount(supplyCountNum));
+			string GetRefusal() {
+				try {
+					InventoryTracking.ResumeCount(supplyCountNum);
+				}
+				catch(ApplicationException ex) {
+					return ex.Message;
+				}
+				return "";
+			}
+			string refusal=GetRefusal();
+			StringAssert.Contains(refusal,"is being posted by "+Userods.GetName(SupplyCounts.GetOne(supplyCountNum).UserNumClosed)+". If that post did not finish");
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => x==OpenPmsDentalBusiness.Api.ApiArea.Supplies;
+			OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride=() => throw new OpenPmsDentalBusiness.Api.ApiException("resumeSupplyCount",409,"count_posting","","The stock count is being posted.");
+			try {
+				Assert.AreEqual(refusal,GetRefusal(),"Through the API it says too who posts it, and how long to wait.");
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=null;
+				OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride=null;
+			}
 			Assert.AreEqual(SupplyCountStatus.Posting,SupplyCounts.GetOne(supplyCountNum).CountStatus);
 			UseFromShelf(shelf);//While the count waits to be resumed.
 			DataCore.NonQ("UPDATE supplycount SET DateTimeClosed=DATE_SUB(NOW(),INTERVAL 10 MINUTE) WHERE SupplyCountNum="+supplyCountNum);

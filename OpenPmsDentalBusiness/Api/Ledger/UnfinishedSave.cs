@@ -65,6 +65,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(has("Payment")) {
 				return (G("Payment"),G("payment"),false,DefCat.PaymentTypes);
 			}
+			if(has("Transaction")) {//of Accounting itself
+				return (G("Accounting"),G("accounting transaction"),false,null);
+			}
 			return (G("Account"),G("entry in the account"),false,null);
 		}
 
@@ -177,6 +180,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				case "Document":
 				case "Accounting":
 				case "Entries":
+					if(ledgerSave.Operation.EndsWith("Transaction",StringComparison.Ordinal)) {
+						return step=="Document" ? G("its invoice") : step=="Entries" ? G("its entries") : G("the")+" "+GetWords(ledgerSave.Operation).noun;
+					}
 					return G("its accounting transaction");
 				case "PlanOverpayment":
 					return G("the payment plan's overpayment");

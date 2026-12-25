@@ -445,6 +445,61 @@ namespace FB2Tests {
 			CollectionAssert.AreEqual(new[] { "A transaction needs at least two entries. To remove it, use Delete." },listMessages);
 		}
 
+		///<summary>Number 41: without a date they were stored on 1/1/0001, where no list or journal shows them.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug41_ATransactionOrReconcileWithoutADate_IsNotSaved() {
+			List<string> listMessages=Run(new[] { EnumPermType.AccountingCreate,EnumPermType.AccountingEdit },() => {
+				Account account=NewAccount("Checking (synthetic)",AccountType.Asset);
+				Transaction transaction=new Transaction { UserNum=Security.CurUser.UserNum };
+				Transactions.Insert(transaction);
+				FormTransactionEdit formTransactionEdit=new FormTransactionEdit(transaction,account.AccountNum) { IsNew=true };
+				Show(formTransactionEdit);
+				Find(formTransactionEdit,"textDate").Text="";
+				Find(formTransactionEdit,"textAmount").Text="60.00";
+				typeof(FormTransactionEdit).GetField("_accountPicked",FLAGS)!.SetValue(formTransactionEdit,NewAccount("Supplies (synthetic)",AccountType.Expense));
+				Press(formTransactionEdit,"butSave");
+				Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM journalentry WHERE TransactionNum="+transaction.TransactionNum));
+				Assert.AreEqual(DialogResult.None,formTransactionEdit.DialogResult);
+				Reconcile reconcile=new Reconcile { AccountNum=account.AccountNum,DateReconcile=DateTime.Today };
+				Reconciles.Insert(reconcile);
+				FormReconcileEdit formReconcileEdit=new FormReconcileEdit(reconcile);
+				Show(formReconcileEdit);
+				Find(formReconcileEdit,"textDate").Text="";
+				Press(formReconcileEdit,"butSave");
+				Assert.AreEqual(DateTime.Today,Reconciles.GetOne(reconcile.ReconcileNum).DateReconcile);
+				Assert.AreEqual(DialogResult.None,formReconcileEdit.DialogResult);
+			});
+			CollectionAssert.AreEqual(new[] { "Please enter a date.","Please enter a date." },listMessages);
+		}
+
+		///<summary>Number 42: an entry has one amount, as its own window asks.  The two entries of a transaction of 0.00 have none, and get theirs when others are added to them.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Bug42_AnEntryWithoutAnAmount_OrWithTwo_IsNotSavedAmongOthers() {
+			List<string> listMessages=Run(new[] { EnumPermType.AccountingCreate,EnumPermType.AccountingEdit },() => {
+				Account accountChecking=NewAccount("Checking (synthetic)",AccountType.Asset);
+				Account accountSupplies=NewAccount("Supplies (synthetic)",AccountType.Expense);
+				Transaction transaction=new Transaction { UserNum=Security.CurUser.UserNum };
+				Transactions.Insert(transaction);
+				FormTransactionEdit formTransactionEdit=new FormTransactionEdit(transaction,accountChecking.AccountNum) { IsNew=true };
+				Show(formTransactionEdit);
+				((OpenPmsDental.UI.CheckBox)Find(formTransactionEdit,"checkSimple")).Checked=false;
+				void Save(params (double debit,double credit)[] arrayAmounts) {
+					typeof(FormTransactionEdit).GetField("_listJournalEntries",FLAGS)!.SetValue(formTransactionEdit,arrayAmounts.Select((x,i) => new JournalEntry { TransactionNum=transaction.TransactionNum,
+						AccountNum=(i%2==0 ? accountChecking : accountSupplies).AccountNum,DebitAmt=x.debit,CreditAmt=x.credit,Memo="",Splits="",CheckNumber="" }).ToList());
+					typeof(FormTransactionEdit).GetMethod("FillCompound",FLAGS)!.Invoke(formTransactionEdit,null);
+					Press(formTransactionEdit,"butSave");
+				}
+				Save((0,60),(60,0),(0,0));
+				Save((60,60),(0,0));
+				Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM journalentry WHERE TransactionNum="+transaction.TransactionNum));
+				Save((0,0),(0,0));
+				Assert.AreEqual("2",Scalar("SELECT COUNT(*) FROM journalentry WHERE TransactionNum="+transaction.TransactionNum),"One of 0.00 is saved as before.");
+			});
+			CollectionAssert.AreEqual(new[] { "One amount must be filled in.","Only one amount can be filled in." },listMessages);
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void ATransaction_ThatBalances_OrDoesNot_AsBefore() {

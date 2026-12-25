@@ -93,6 +93,35 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiRowTables.Get<B.Supply>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"in_use","In use",x => x["references"]=new JsonArray(
 				new JsonObject { ["kind"]="SupplyOrder",["num"]=3,["text"]="order 3" })),call => "/supplies/41");
 			StringAssert.Contains(Assert.ThrowsExactly<ApplicationException>(() => B.Supplies.DeleteObject(MakeSupply())).Message,"already in use on an order");
+			//As the service answers: one code for both, without the records, and the reason in its words.
+			_kit.Store(new B.Supplier { SupplierNum=6,Name="Example Dental Supply" });
+			foreach(string text in new[] { "Supply is already in use on an order. Not allowed to delete.","Supply has stock history (receipts, uses, counts or dispensing). Hide it instead." }) {
+				_kit.Api.Serve(ApiRowTables.Get<B.Supply>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"in_use",text),call => "/supplies/41");
+				Assert.AreEqual(text,Assert.ThrowsExactly<ApplicationException>(() => B.Supplies.DeleteObject(MakeSupply())).Message);
+			}
+			foreach(string text in new[] { "Supplier is already in use on an order. Not allowed to delete.","Supplier is already in use on a supply. Not allowed to delete." }) {
+				_kit.Api.Serve(ApiRowTables.Get<B.Supplier>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"in_use",text),call => "/suppliers/6");
+				Assert.AreEqual(text,Assert.ThrowsExactly<ApplicationException>(() => SupplySaves.DeleteSupplier(6)).Message);
+			}
+			//With the kinds of record that use it: they count, not the words.
+			foreach((string kind,string text) in new[] { ("SupplyOrderItem","Supply is already in use on an order. Not allowed to delete."),("SupplyLedger","Supply has stock history (receipts, uses, counts or dispensing). Hide it instead."),
+				("SupplyOrder","Supplier is already in use on an order. Not allowed to delete."),("Supply","Supplier is already in use on a supply. Not allowed to delete.") })
+			{
+				ApiOperation apiOperation=text.StartsWith("Supplier ",StringComparison.Ordinal) ? ApiRowTables.Get<B.Supplier>().Delete! : ApiRowTables.Get<B.Supply>().Delete!;
+				_kit.Api.Serve(apiOperation,call => throw new FakeSetupListsApi.Refusal(409,"in_use","In use",x => x["UsedBy"]=new JsonArray(new JsonObject { ["Kind"]=kind,["Count"]=2 })),
+					call => kind=="SupplyOrder" || kind=="Supply" ? "/suppliers/6" : "/supplies/41");
+				Assert.AreEqual(text,Assert.ThrowsExactly<ApplicationException>(() => {
+					if(apiOperation==ApiRowTables.Get<B.Supplier>().Delete) {
+						SupplySaves.DeleteSupplier(6);
+					}
+					else {
+						B.Supplies.DeleteObject(MakeSupply());
+					}
+				}).Message);
+			}
+			//Any other refusal is itself.
+			_kit.Api.Serve(ApiRowTables.Get<B.Supply>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"record_busy","The record is being written"),call => "/supplies/41");
+			Assert.AreEqual("record_busy",Assert.ThrowsExactly<ApiException>(() => B.Supplies.DeleteObject(MakeSupply())).Code);
 		}
 
 		///<summary>The sign-in to its website is sent only when it changed, and nothing that is read back has it.</summary>
@@ -156,6 +185,23 @@ namespace OpenPmsApi.Tests {
 			supplyOrder.DatePlaced=new DateTime(2300,1,1);
 			SupplySaves.UpdateOrder(supplyOrder,supplyOrderOld,isMarkingItems:false);
 			ClinicalKit.AssertJson("{\"DatePlaced\":null}",_kit.GetBody());
+		}
+
+		///<summary>An order from Create Orders has the user who made it. Who places it is always sent, also when it is that user, or nobody, for the API takes whoever saves it otherwise.</summary>
+		[TestMethod]
+		public void AnOrder_ThatIsPlaced_SaysByWhom() {
+			_kit.Api.Documents["/supplyorders/8"]=ClinicalKit.ToJson(new B.SupplyOrder { SupplyOrderNum=8,SupplierNum=5,Note="",UserNum=9 });
+			_kit.Api.Serve(ApiRowTables.Get<B.SupplyOrder>().Update!,call => _kit.Api.Documents["/supplyorders/8"].DeepClone(),call => "/supplyorders/8");
+			B.SupplyOrder supplyOrderOld=new B.SupplyOrder { SupplyOrderNum=8,SupplierNum=5,Note="",UserNum=9,DatePlaced=new DateTime(2500,1,1) };
+			foreach((long userNumOld,long userNum,string json) in new[] { (9L,9L,"9"),(9L,0L,"null"),(0L,0L,"null") }) {
+				supplyOrderOld.UserNum=userNumOld;
+				_kit.Api.Documents["/supplyorders/8"]=ClinicalKit.ToJson(new B.SupplyOrder { SupplyOrderNum=8,SupplierNum=5,Note="",UserNum=userNumOld });
+				B.SupplyOrder supplyOrder=supplyOrderOld.Copy();
+				supplyOrder.DatePlaced=new DateTime(2026,3,4);
+				supplyOrder.UserNum=userNum;
+				SupplySaves.UpdateOrder(supplyOrder,supplyOrderOld,isMarkingItems:false);
+				ClinicalKit.AssertJson("{\"DatePlaced\":\"2026-03-04\",\"UserNum\":"+json+"}",_kit.GetBody());
+			}
 		}
 
 		[TestMethod]

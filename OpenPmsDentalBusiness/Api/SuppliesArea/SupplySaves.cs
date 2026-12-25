@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			try {
 				SupplyCalls.Area.DeleteRow<Supply>(supplyNum);
 			}
-			catch(ApiException ex) when(ex.Status==409) {
+			catch(ApiException ex) when(IsInUse(ex)) {
 				throw new ApplicationException(IsUsedByOrder(ex) ? Lans.g("Supplies","Supply is already in use on an order. Not allowed to delete.")
 					: Lans.g("Supplies","Supply has stock history (receipts, uses, counts or dispensing). Hide it instead."),ex);
 			}
@@ -106,14 +106,22 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			try {
 				SupplyCalls.Area.DeleteRow<Supplier>(supplierNum);
 			}
-			catch(ApiException ex) when(ex.Status==409) {
+			catch(ApiException ex) when(IsInUse(ex)) {
 				throw new ApplicationException(IsUsedByOrder(ex) ? Lans.g("Supplies","Supplier is already in use on an order. Not allowed to delete.")
 					: Lans.g("Supplies","Supplier is already in use on a supply. Not allowed to delete."),ex);
 			}
 		}
 
+		private static bool IsInUse(ApiException ex) {
+			return ex.Status==409 && (ex.Code==ApiInUseException.CODE_IN_USE || ex.Code=="stock_history");
+		}
+
+		///<summary>By the kinds of record that the answer names; by its sentence when it names none.</summary>
 		private static bool IsUsedByOrder(ApiException ex) {
-			return ex is ApiInUseException apiInUseException && apiInUseException.UsedBy.Any(x => x.Kind.Contains("Order",StringComparison.OrdinalIgnoreCase));
+			if(ex is ApiInUseException apiInUseException && apiInUseException.UsedBy.Count+apiInUseException.UsedByKinds.Count>0) {
+				return apiInUseException.UsedBy.Select(x => x.Kind).Concat(apiInUseException.UsedByKinds.Select(x => x.kind)).Any(x => x.Contains("Order",StringComparison.OrdinalIgnoreCase));
+			}
+			return ex.Message.Contains(" on an order",StringComparison.Ordinal);
 		}
 
 		///<summary>A supplier with the sign-in to its website, which is sent only when it changed and is in no answer. supplierOld: null for a new one.</summary>
@@ -177,6 +185,9 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			JsonObject jsonObjectBody=ToBody(apiRowTable,supplyOrderNew,supplyOrderLoaded,ApiRowUse.Update);
 			if(isMarkingItems) {
 				jsonObjectBody["MarkItemsReceived"]=true;
+			}
+			if(jsonObjectBody[nameof(SupplyOrder.DatePlaced)]!=null) {
+				jsonObjectBody[nameof(SupplyOrder.UserNum)]=SetupListCalls.ToKey(supplyOrder.UserNum);//as the window has it, also when it is the one stored or nobody: left out, it would be whoever saves
 			}
 			if(jsonObjectBody.Count==0) {
 				return;

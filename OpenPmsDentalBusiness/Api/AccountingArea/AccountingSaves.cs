@@ -291,6 +291,19 @@ namespace OpenPmsDentalBusiness.Api.AccountingArea {
 		#endregion Setup
 	}
 
+	///<summary>The chart of accounts is a list that every computer keeps, and has no refresh signal: other computers hear of a change by the API's events.</summary>
+	public static class AccountingEvents {
+		private const string PATTERN_ACCOUNTS="account.*";
+
+		///<summary>actionRefresh reads the accounts again: at a change, and when events were missed. Null while accounting is not saved through the API.</summary>
+		public static ApiEventSubscription? SubscribeAccounts(ApiEventStream apiEventStream,Action actionRefresh) {
+			if(!AccountingCalls.IsOn()) {
+				return null;
+			}
+			return apiEventStream.Subscribe(PATTERN_ACCOUNTS,x => actionRefresh(),actionRefresh);
+		}
+	}
+
 	///<summary>Database Maintenance's checks of accounting: their fixes through runAccountingMaintenanceCheck, each with the program's own log text.</summary>
 	public static class AccountingMaintenance {
 		///<summary>Whether a check goes to the API: its Fix. Check and Breakdown only read, and stay the program's.</summary>

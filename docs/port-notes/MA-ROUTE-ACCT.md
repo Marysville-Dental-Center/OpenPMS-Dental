@@ -8,7 +8,7 @@ switched on by itself: the time clock whenever it is served, supplies with proce
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line. A refusal is shown in the API's or the program's words, nothing is saved, and the window stays open. What was changed elsewhere since
 the window loaded it is refused, not overwritten.
 
-**The time clock is served since `527b3abb`**, and its code was read against the program's, operation by operation ([below](#the-time-clock-read-in-the-service)). Supplies and accounting wait for the service's commit. All three are tested against the stand-in.
+**All three are served**, the time clock since `527b3abb`, supplies and accounting at `9cc367a98`, and the service's code was read against the program's, operation by operation, on 2026-12-25 ([below](#read-in-the-service)). It was read, not run; the tests use the stand-in.
 
 ## Tables and saves
 
@@ -73,7 +73,7 @@ below) or by the program. There is none to close by the program.
 
 | What | The program | Routed | Verdict |
 |---|---|---|---|
-| All: someone else changed the same record since the window opened | the last save wins | refused, with a message | OWNER ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| All: someone else changed the same record since the window opened, or deleted what it names (a supply, an account, a lot) | the last save wins | refused, with a message | OWNER ("Refuse with a message", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
 | All: the API does not answer | (the database is there) | the save is refused, and what was typed stays | OWNER ("Unavailable until back", the same day) |
 | All: lines in the Audit Trail | words, dates and money in the computer's language | English | OWNER ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
 | A punch while the API is away | (the database is there) | waits on the computer; recorded with its own time, and marked in the Audit Trail | OWNER ([2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
@@ -90,24 +90,48 @@ below) or by the program. There is none to close by the program.
 | Locked ticked in a reconcile, then Cancel | the entries are saved all the same | nothing is | BUG 19 |
 | An entry another reconcile cleared meanwhile, also a locked one | taken away from it | refused; the window reads the entries again and keeps the ticks | BUG 19 |
 | An account renamed: the Splits text | not as the save writes it; twice when the account is twice in a transaction | as the save writes it | BUG 20 |
-| An account changed on another computer; a stop while the setup's pick lists are written | the old name until Accounting opens; no lists | told; never without the lists | BUG 21 |
+| An account changed on another computer; a stop while the setup's pick lists are written | the old name until Accounting opens; no lists | told, by the API's event `account.updated`; never without the lists | BUG 21 |
 | A comma in a name of the QuickBooks setup | stored, and read as two names | refused | BUG 34 |
 | Accounting, Lock, saved without a change | "Accounting Lock Changed" in the log | no line | BUG 35 |
+| A transaction or reconcile without a date | was stored on 1/1/0001, where no journal shows it | refused in the window, in either way of saving | BUG 41 |
+| An entry without an amount, or with a debit and a credit, beside others | was stored | refused in the window, in either way of saving | BUG 42 |
+| Accounting Setup: an account twice in a list, or a second list for a payment type | stored; the second is never used | Save is refused, also for one that is stored already and that nobody touched | CLOSE, API 2 |
+| An order is placed by the user it is stored with (Create Orders keeps who made it), or by nobody | that user, or nobody | whoever saves it | CLOSE, API 3 |
+| **No Materials** in Awaiting Materials after inventory tracking was turned off | the procedures leave the list | refused | CLOSE, API 4 |
+| **No Materials** or **Materials** for more than 100 procedures at once | done | refused | CLOSE, API 5 |
+| A needed supply added without a date | stored without | today's | CLOSE, API 6 |
+| A new reconcile is locked, and one of its entries gets another amount in the same moment | the lock is stored with the old sum | the save is refused, but the reconcile stays stored, open; pressed again, Save finds its entries taken by it | CLOSE, API 7 |
 
 Done another way, and seen by nobody: the Audit Trail's line of a punch has the clock event's number in `securitylog.FKey`, where the program writes 0. The API finds the line of a punch that was cut short by it; nothing in the program reads it.
+
+After a post of a stock count that stopped and was resumed, "Count posted. Rows adjusted" has the rows of the whole count; the program has those of the last try alone.
 
 The same, done another way: the program waits a second after each punch so that no two have one time, and the API tells them apart by their key; the supplies list is numbered with the next save or move and not when it opens, and
 shows in the same order; a reconcile that is unlocked and deleted in one sitting is two calls, so a stop between them leaves it unlocked, and the Audit Trail has a line for the lock.
 
 ## To close by the API
 
-1. The capabilities do not name the areas' features yet (nor `TimeClockArea` at `527b3abb`): the program expects `TimeClockArea` on `/clockevents`, `SuppliesArea` on `/supplies` and `AccountingArea` on `/transactions`, each when all its operations are served.
-2. (Closed at `303ada7`: the lock of a reconcile is logged in the program's words, `runSuppliesMaintenanceCheck` has `DatesNoZeros`, `postSupplyCount` answers `LinesAdjusted`, `showSupplierPassword` logs a look and
-   answers the password. The program calls them; they wait for the service's commit like the others.)
+Read at `9cc367a98`; the files are under `crates/api/src/routes/core/`.
+
+1. The capabilities name none of the areas' features (`crates/api/src/routes/mod.rs:134-183`, `FEATURES`): the program expects `TimeClockArea` on `/clockevents`, `SuppliesArea` on `/supplies` and `AccountingArea` on `/transactions`, each when all its operations are served.
+2. `saveAccountingSetup` (`accounting_setup.rs:101`, `:184`): an account that is twice in a list, and a second list for one payment type, are refused with 400 and 422. The program stores both and uses the first, so a practice may have some: every Save of the
+   window is then refused, whatever was changed. Rule: take them, and store an account or a payment type once, the first.
+3. `updateSupplyOrder` (`supply_orders.rs:144`, `:242`, `:251`): when an order is placed, `UserNum` is replaced by the signed-in user when it was sent as null, and when it is the one stored (`drop_unchanged` takes it out before `placed_by` looks). Rule: a `UserNum`
+   that was sent is stored, null and an unchanged one too; only one that was left out is the signed-in user. The program sends it always.
+4. `confirmSupplyMaterials` (`supply_materials.rs:244`): 409 `tracking_off`. The list of procedures that await materials outlives the setting, and **No Materials** clears it in the program. Rule: with tracking off, a request without lines is taken (nothing is
+   deducted, the procedures leave the list); one with lines may stay refused, since no window sends it then.
+5. `confirmSupplyMaterials` (`supply_materials.rs:58`, `:62`): at most 100 procedures and 1,000 lines. The windows take whatever is selected. Rule: as `calculateClockEventOvertime`, 1,000 procedures, and 10,000 lines.
+6. `createSupplyNeeded` (`supplies.rs:167`): without `DateAdded`, or with null, today's date is stored. The window starts with today's; one that was emptied is stored without. Rule: null is no date; today's only when it is left out.
+7. `saveReconcile` (`accounting_reconciles.rs:491-507`): when the sum changed between the check and the lock, the answer is 422 `not_matching`, but the reconcile and its entries stay stored, open. For a **new** one the program knows no number, so Save again is refused
+   with `entry_taken`, by the reconcile it just made. Rule: a new one is taken back, as `take_back` does for an entry that was lost (`:470`).
+
+Closed: the lock of a reconcile is logged in the program's words, `runSuppliesMaintenanceCheck` has `DatesNoZeros`, `postSupplyCount` answers `LinesAdjusted`, `showSupplierPassword` logs a look and answers the password. All are served, and the program calls them.
+
+## Read in the service
 
 ### The time clock, read in the service
 
-At `527b3abb`, 2026-12-24. Service files are under `crates/api/src/routes/core/`.
+At `527b3abb`, 2026-12-24, and what changed since at `9cc367a98`: only how a request that is sent again is known, and the row in a punch's line. Service files are under `crates/api/src/routes/core/`.
 
 - **Punches** (`timeclock_punch.rs:260`; the rules `crates/core/src/timecard/punch.rs:124`): what each button may do and writes, the lines and the refusals' codes are the program's. A punch kept while the API was away is refused with `older_than_last` when the card has a
   later time by then (`:393`), else it is recorded with its own time and says so in the log; given up, it raises one alert, however often it is sent (`:691`), and only then answers `IsGivenUp`. With time card security, whoever sends it, it counts as made by the
@@ -119,14 +143,46 @@ At `527b3abb`, 2026-12-24. Service files are under `crates/api/src/routes/core/`
   service named three bugs of the program while it was built, [numbers 36 to 38](../specs/api-accounting-time-supplies.md#9-bugs-found), fixed here now too.
 - **Pay periods, rules, employees, maintenance** (`timeclock_setup.rs:84`, `:214`, `:337`, `:438`; `employees.rs:142`; `timeclock_maintenance.rs`): the windows' checks and words; what keeps an employee, and what goes with one.
 
+### Accounting, read in the service
+
+At `9cc367a98`, 2026-12-25; what is written to the entries is in `crates/core/src/accounting/`.
+
+- **A transaction** (`accounting_transactions.rs:733`, `:371`, `:449`; `saved.rs:199`): the lock date and the permission for the old and the new date, two entries, equal sums in cents, the entries on a reconcile kept, then the invoice. The columns, `Splits`, who edited it, the line in the log
+  with the payee and review changes, and the time of the last edit in it are the program's. Entries that did not change are not written. Delete (`:924`): refused for any locked reconcile, its line as the program words it.
+- **What a stop leaves:** a save of a transaction that stopped is finished when Save is pressed again; if nobody does, it is a row of Card Transactions, with Settle ([design](../specs/unfinished-ledger-saves.md)).
+- **A reconcile** (`accounting_reconciles.rs:208`, `:302`, `:426`): a locked one takes its date alone; the entries are attached as they were checked, and all or none; the lock is taken in one statement with the sum. The lines of the lock are those of `Reconciles.LogLock`. A stop leaves it open, and the
+  same Save goes on.
+- **Accounts** (`accounting_accounts.rs:122`, `:196`; `texts.rs:60`): what keeps one, in the program's words; a new name goes into the `Splits` of the transactions after the lock date.
+- **Accounting Setup, QuickBooks, Lock** (`accounting_setup.rs:198`, `:314`, `:371`): only what differs is written, with the signals for the settings and the pick lists. **The two checks** (`accounting.rs:158`, `:197`): the program's texts.
+
+### Supplies, read in the service
+
+At `9cc367a98`, 2026-12-25; the rules of the stock are in `crates/core/src/inventory/`.
+
+- **A supply** (`supplies.rs:374`, `:569`, `:625`): the stock typed as its own movement, the settings only when one is not the default, the place; what keeps one, in the program's words.
+- **Orders** (`supply_orders.rs:158`, `:211`, `:293`, `:353`, `:409`): the two dates of an order that is not placed, "New Order Added." for each, the total written with each item, the line of an order that is placed or deleted.
+- **Receiving, adjusting, the repair, a lot** (`supplies.rs:927`, `:728`, `:989`, `:1032`): the rows, their costs, the received dates of the items and the order, the lines.
+- **Materials** (`supply_materials.rs:242`, `materials.rs:112`, `:190`): compared line by line with `ConfirmMaterials` and `ResolveAutoLines`: which lot is taken and given back first, what is moved into a lot, what an implant needs, the second look at the procedures.
+- **Counts** (`supply_counts.rs:239`, `:322`, `:454`, `:611`, `:748`): the snapshot, a scan added in one statement, the post, the count opened again after a failed one ([number 40](../specs/api-accounting-time-supplies.md#9-bugs-found)), the five minutes.
+- **What a stop leaves:** a change of stock is written down before its first step. When the same request comes again, or the next change of stock of anybody, it is finished; stock is never decided from the old numbers.
+
+### Found in the program's own part, and fixed
+
+Each with a test that failed before:
+
+- A supply or supplier that is on an order could not be deleted, and the reason shown was the other one ("... stock history", "... in use on a supply"), because the service names no records; any other refusal of a delete had that reason too.
+- An order that is placed says by whom also when that is the user it is stored with (item 3 above has the service's half).
+- An entry of a reconcile that was deleted meanwhile is refused with `wrong_account`: the window did not read its entries again, so Save was refused for good.
+- An account that was changed on another computer was not read again: nothing listened to the API's event.
+- A stock count that is being posted: the refusal did not say by whom, and for how long to wait.
+- A transaction of Accounting whose save stopped was called "entry in the account" in Card Transactions.
+
 ## A supplier's website password
 
 Owner, 2026-12-24 ([decision](../decisions/owner-questions.md#supplier-passwords-settings-without-effect-payment-plan-charges-labs-and-reconciles-2026-12-24)), in the program now, with the area off too. Edit Supplier shows dots in the Password box, and
 **Show** beside it (Hide once it shows). Show asks **Supplier Edit** (`SupplierEdit`), the permission that opens the list of suppliers, and each look at a stored password is a line in the Audit Trail: `Supplier #<number>: website password shown.`
 Windows copies nothing out of such a box, so a copy is a look too. The list of suppliers had a Password column; it is gone, and nothing else of the program shows or prints the password. What is typed for a new supplier is
 nobody's secret yet: showing it leaves no line. The database keeps it as it was typed, as before.
-
-3 and 4 are answered in the specification `80e500f` (`LinesAdjusted`), which is newer than this program's client and not served. **To close by the program** with the client that has them: send `DatesNoZeros` for these tables there, and show the API's number.
 
 ## Before an area is switched on
 
@@ -149,6 +205,11 @@ Gate of 2026-12-24, a full build with analyzers and 18 suites: 6,808 tests, 6,67
 `UiRefreshTests` 506, 93 skipped of 599; `FB2Tests` 438, 2 skipped of 440; `EhrTests` 328, 2 skipped of 330; `BPAYTests` 217; `BPROCTests` 204; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged);
 `MiddleTierMockTests` 152; `NoHqTests` 147; `BINBTests` 100, 7 skipped of 107; `InventoryTests` 87; `BTIMETests` 60; `BDBMTests` 40; `AccountingTests` 35; `M2EMPTests` 35; `BMEDTests` 31; `FormatParityTests` 21. Not run:
 `WindowChecksTests`, and `-Mode Full`.
+
+**The parity reading of 2026-12-25:** in `OpenPmsApiTests`, what an order that is placed says of its user, the reasons a supply or a supplier can't be deleted, the words of an accounting save that did not finish, an account changed on another
+computer; in `FB2Tests`, a transaction and a reconcile without a date, an entry without an amount or with two, a reconcile whose entry is gone; in `InventoryTests`, a count that is being posted elsewhere, through the API. Each failed before the
+change, but for the event of the accounts and the kinds of record in `UsedBy`, which were not run without it. Gate of 2026-12-25, a full build with analyzers and 10 suites, all pass: `OpenPmsApiTests` 2,744, `UiRefreshTests` 507, `FB2Tests` 445,
+`BPROCTests` 264, `BPAYTests` 262, `ProjectFileTests` 171, `MiddleTierMockTests` 152, `NoHqTests` 147, `InventoryTests` 89, `AccountingTests` 35 (123 skipped: galleries, devices).
 
 **The lock of a reconcile, a supplier's password, late punches:** two tests in `FB2Tests` (`TimeCardAndAccountingRightsTests`, the windows themselves, the area off) and one in `TimeClockTests`; each failed before the change. Pictures:
 `SupplierPasswordGallery`, drawn by FitGallery (`FormSupplierEdit#supplier-before`, `#supplier-hidden`, `#supplier-shown`, `FormSuppliers#supplier-before`, `#supplier-list`) at 100% and 150%. Gate of 2026-12-24, a full build with

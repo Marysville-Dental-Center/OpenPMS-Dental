@@ -89,6 +89,8 @@ namespace OpenPmsApi.Tests {
 		[DataRow("createClaimPayment","Insurance payment","This insurance payment was saved only in part.")]
 		[DataRow("createCreditCard","Saved card","This saved card was saved only in part.")]
 		[DataRow("saveRepeatCharge","Repeating charge","This repeating charge was saved only in part.")]
+		[DataRow("saveTransaction","Accounting","This accounting transaction was saved only in part.")]
+		[DataRow("deleteTransaction","Accounting","This accounting transaction was deleted only in part.")]
 		[DataRow("somethingNew","Account","This entry in the account was saved only in part.")]
 		public void EveryOperation_InWords(string operation,string type,string first) {
 			CardRow cardRow=MakeRow(MakeJson(operation));
@@ -110,6 +112,9 @@ namespace OpenPmsApi.Tests {
 				Assert.AreNotEqual("something else",UnfinishedSaveText.GetSteps(ledgerSave,new[] { step }),step);
 			}
 			Assert.AreEqual("something else",UnfinishedSaveText.GetSteps(ledgerSave,new[] { "SomethingNew" }));
+			//Of a transaction of Accounting itself its parts have their own names.
+			LedgerSave ledgerSaveTransaction=MakeRow(MakeJson("saveTransaction")).Save!;
+			Assert.AreEqual("its invoice, the accounting transaction, its entries",UnfinishedSaveText.GetSteps(ledgerSaveTransaction,new[] { "Document","Accounting","Entries" }));
 		}
 
 		[TestMethod]

@@ -1,6 +1,6 @@
 # Accounting, time clock and supplies onto the OpenPMS API (M-L): inventory and design
 
-Status (2026-12-24): the program side is built and switched off ([MA-ROUTE-ACCT](../port-notes/MA-ROUTE-ACCT.md), 7.1); the service serves none of the three areas yet. The program's part of the bugs of section 9 is fixed
+Status (2026-12-25): the program side is built and switched off ([MA-ROUTE-ACCT](../port-notes/MA-ROUTE-ACCT.md), 7.1); the service serves the three areas (`9cc367a98`), and its code was read against the program's, with seven points left to close. The program's part of the bugs of section 9 is fixed
 ([BUGS-TIME](../port-notes/BUGS-TIME.md)), and so is what the owner answered to section 10
 ([ANS-TIME](../port-notes/ANS-TIME.md)); sections 3 to 5 say what the program does since then; line numbers are those of the commit below. Read against the program at `b2bde0ac1`, the specification at `682c7be` (`tools/catalog`,
 `dist/openapi.yaml`) and the service at `55c67c6`. Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `B/` is `OpenPmsDentalBusiness/`, `F/` is `OpenPmsDental/Forms/`, `MM/`
@@ -858,7 +858,7 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
     **In the API.**
 21. Accounts have no refresh signal: another computer's lists (deposits, payments) show old names until its Accounting window opens. `DI/AccountingAutoPays.cs:129`: the pick lists
     are all deleted, then inserted; a stop leaves none. *API.*
-    **In the API.**
+    **In the API**, and once accounting is saved through it the program reads the accounts again at its events `account.*` (`AccountingEvents`).
 22. `DI/Payments.cs:917-928`: a linked payment set to 0.00 (a declined card) and then to an amount again: both entries match 0, so one entry gets the debit **and** the credit, the
     other nothing. *Program* until M-J moves. Also `F/FormTransactionEdit.cs:440,470`: an invoice attached or detached is stored or deleted at once, and Cancel does not bring it
     back. *API.*
@@ -922,6 +922,14 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
     showed no difference any more, so posting again wrote nothing, and the old number stayed until the supply's next movement or a repair. *Program and API.*
     **Fixed.** Opening the count again sets `LevelOnHand` and `QtyOnHand` of the supplies and lots of its lines, and of the rows the post wrote for them, to the sums of the ledger. Doing it again changes nothing; if it fails, the
     count stays Posting and is resumed later. In the API: the same when it opens a count again.
+
+**Found when the API's accounting was compared** (service `9cc367a98`)
+
+41. `F/FormTransactionEdit.cs`, `F/FormReconcileEdit.cs`: an empty date box is no error to the box, so a transaction or reconcile was stored on 1/1/0001. No journal or report shows such a transaction. *Program and API.*
+    **Fixed:** "Please enter a date.".
+42. `F/FormTransactionEdit.cs`: the window of an entry asks for one amount, but a transaction of 0.00 has two entries without one. When others were added to them, or when a payment had merged two entries (22), the transaction was stored with an entry that has no amount or
+    both. *Program and API.*
+    **Fixed** (`JournalEntries.GetAmountError`): "One amount must be filled in." or "Only one amount can be filled in.", as in the window of the entry. A transaction of 0.00 is saved as before.
 
 ## 10. Questions the owner answered
 

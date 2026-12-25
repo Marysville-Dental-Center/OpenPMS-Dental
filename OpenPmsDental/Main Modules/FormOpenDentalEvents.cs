@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Net;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 using OpenPmsDentalBusiness.Api.Workflow;
 using OpenPmsDentalBusiness.Eclaims;
 using Task=System.Threading.Tasks.Task;
@@ -73,6 +74,10 @@ namespace OpenPmsDental {
 			_apiEventStream=apiEventStream;
 			_listApiEventSubscriptions.Add(apiEventStream.Subscribe("workflow.alert.*",x => PollWorkflowAlertsNow(),PollWorkflowAlertsNow));
 			SubscribeTaskEvents(apiEventStream,userNum);//MA-ROUTE-TASKS
+			ApiEventSubscription? apiEventSubscriptionAccounts=AccountingEvents.SubscribeAccounts(apiEventStream,() => Accounts.RefreshCache());//MA-ROUTE-ACCT
+			if(apiEventSubscriptionAccounts!=null) {
+				_listApiEventSubscriptions.Add(apiEventSubscriptionAccounts);
+			}
 			if(isReportComputer) {
 				ApiEventRefresh<long,string> apiEventRefreshReports=OpenPmsApiClearinghouseEvents.MakeRetrieval(
 					() => OpenPmsApiClearinghouseEvents.RetrieveReports(clinicNum,userNum));

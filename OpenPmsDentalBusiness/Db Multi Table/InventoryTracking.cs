@@ -1067,6 +1067,12 @@ namespace OpenPmsDentalBusiness {
 			SupplyCounts.SetStatus(supplyCountNum,SupplyCountStatus.Posting,SupplyCountStatus.Open,0,"");
 		}
 
+		private static string GetTextPosting(SupplyCount supplyCount) {
+			return Lans.g("InventoryTracking","The stock count is being posted by")+" "+Userods.GetName(supplyCount?.UserNumClosed??0)+". "
+				+Lans.g("InventoryTracking","If that post did not finish, the count can be resumed")+" "+MINUTES_POST_STALE+" "
+				+Lans.g("InventoryTracking","minutes after it began.");
+		}
+
 		///<summary>Resumes the open count: returns it when it is Open. A count that is Posting longer than MINUTES_POST_STALE (a post that did not
 		///finish) is opened again first (ReopenAfterFailedPost: the lines the post adjusted take their adjustment into their snapshot, the others keep
 		///theirs), with an Inventory Adjust audit entry. Throws when the count is no longer open, or while its post may still be running.</summary>
@@ -1075,7 +1081,12 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<SupplyCount>(MethodBase.GetCurrentMethod(),supplyCountNum);
 			}
 			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
-				SupplySaves.ResumeCount(supplyCountNum);
+				try {
+					SupplySaves.ResumeCount(supplyCountNum);
+				}
+				catch(Api.ApiException ex) when(ex.Code=="count_posting") {
+					throw new ApplicationException(GetTextPosting(SupplyCounts.GetOne(supplyCountNum)),ex);
+				}
 				return SupplyCounts.GetOne(supplyCountNum);
 			}
 			SupplyCount supplyCount=SupplyCounts.GetOne(supplyCountNum);
@@ -1086,9 +1097,7 @@ namespace OpenPmsDentalBusiness {
 				return supplyCount;
 			}
 			if(!SupplyCounts.IsPostingOlderThan(supplyCountNum,MINUTES_POST_STALE)) {
-				throw new ApplicationException(Lans.g("InventoryTracking","The stock count is being posted by")+" "+Userods.GetName(supplyCount.UserNumClosed)+". "
-					+Lans.g("InventoryTracking","If that post did not finish, the count can be resumed")+" "+MINUTES_POST_STALE+" "
-					+Lans.g("InventoryTracking","minutes after it began."));
+				throw new ApplicationException(GetTextPosting(supplyCount));
 			}
 			ReopenAfterFailedPost(supplyCountNum);
 			RunAfterStockWritten(() => SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,"Stock count resumed after a post that did not finish (begun by "

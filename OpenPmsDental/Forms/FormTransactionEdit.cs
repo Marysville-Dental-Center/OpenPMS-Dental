@@ -803,6 +803,10 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return false;
 			}
+			if(textDate.Text=="") {//it would be stored on 1/1/0001, where no journal shows it
+				MsgBox.Show(this,"Please enter a date.");
+				return false;
+			}
 			DateTime date=PIn.Date(textDate.Text);
 			//Prevent backdating----------------------------------------------------------------------------------------
 			if(IsNew) {
@@ -843,6 +847,11 @@ namespace OpenPmsDental{
 						MsgBox.Show(this,"Accounts must be selected for each entry first.");
 						return false;
 					}
+				}
+				string errorAmount=JournalEntries.GetAmountError(_listJournalEntries);
+				if(errorAmount!="") {
+					MsgBox.Show(errorAmount);
+					return false;
 				}
 			}
 			string splits="";

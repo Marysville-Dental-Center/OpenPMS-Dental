@@ -244,6 +244,29 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(harness.GetLog(),"Events: the connection dropped");
 		}
 
+		///<summary>Accounting: another computer's new name of an account is read at its event, only while the area is on.</summary>
+		[TestMethod]
+		public void AnAccountChangedElsewhere_IsReadAgain() {
+			using Harness harness=new Harness();
+			ApiEventStream apiEventStream=harness.CreateStream();
+			int count=0;
+			Assert.IsNull(OpenPmsDentalBusiness.Api.AccountingArea.AccountingEvents.SubscribeAccounts(apiEventStream,() => Interlocked.Increment(ref count)));
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Accounting;
+			try {
+				Assert.IsNotNull(OpenPmsDentalBusiness.Api.AccountingArea.AccountingEvents.SubscribeAccounts(apiEventStream,() => Interlocked.Increment(ref count)));
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=null;
+			}
+			apiEventStream.Start(() => true);
+			Assert.IsTrue(harness.Events.WaitForConnection(1,_timeSpanWait));
+			harness.Events.Send(40,"account.updated","/accounts/5",5);
+			WaitUntil(() => Volatile.Read(ref count)==1,"the account");
+			harness.Events.SendReset();
+			WaitUntil(() => Volatile.Read(ref count)==2,"the reset");
+			StringAssert.Contains(ClaimsReviewFailureTests.ReadSource("OpenPmsDental","Main Modules","FormOpenDentalEvents.cs"),"AccountingEvents.SubscribeAccounts(apiEventStream,() => Accounts.RefreshCache())");
+		}
+
 		[TestMethod]
 		public void Stream_ResetReadsAgain() {
 			using Harness harness=new Harness();

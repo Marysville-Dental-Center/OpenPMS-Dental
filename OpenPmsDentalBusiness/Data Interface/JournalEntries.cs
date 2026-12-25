@@ -467,6 +467,18 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>What is wrong with the amounts of a transaction's entries, "" for nothing.  Each entry has one amount, as its own window asks; only those of a transaction of 0.00 have none.</summary>
+		public static string GetAmountError(List<JournalEntry> listJournalEntries) {
+			Meth.NoCheckMiddleTierRole();
+			if(listJournalEntries.Exists(x => x.DebitAmt!=0 && x.CreditAmt!=0)) {
+				return Lans.g("FormJournalEntryEdit","Only one amount can be filled in.");
+			}
+			if(listJournalEntries.Exists(x => x.DebitAmt!=0 || x.CreditAmt!=0) && listJournalEntries.Exists(x => x.DebitAmt==0 && x.CreditAmt==0)) {
+				return Lans.g("FormJournalEntryEdit","One amount must be filled in.");
+			}
+			return "";
+		}
+
 		///<summary>The Payee of a transaction for display and audit: the distinct non-empty payees of its entries, in entry order, joined by ", ".
 		///Empty when no entry has one.</summary>
 		public static string GetPayeeSummary(List<JournalEntry> listJournalEntries) {
