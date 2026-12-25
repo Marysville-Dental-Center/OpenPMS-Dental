@@ -236,6 +236,7 @@ namespace OpenPmsDentalBusiness{
 			if(empName==""){
 				return 0;
 			}
+			empName=TextFit.Start(empName,ColumnWidths.Get<Employer>(nameof(Employer.EmpName)));//an import's, found again as it is stored
 			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: found or added in one call
 				return Api.PatientsArea.ReferralSaves.GetEmployerNum(empName);
 			}

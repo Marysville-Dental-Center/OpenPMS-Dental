@@ -294,13 +294,14 @@ namespace OpenPmsDentalBusiness {
 						rxPat.RxDate=rxPatOld.RxDate;
 					}
 				}
+				string directions=ErxTexts.MakeStored(rxPat,rxPatOld);//before the comparison: a text cut to its column is no change
 				long medicationPatNum=0;
 				hasChangedPrescriptions|=RxPats.UpdateComparison(rxPat,rxPatOld);
 				if(Erx.IsDoseSpotPatReported(rxPat.ErxGuid) || Erx.IsTwoWayIntegrated(rxPat.ErxGuid)) {//For DoseSpot self reported, do not insert a prescription.
-					medicationPatNum=Erx.InsertOrUpdateErxMedication(rxPatOld,rxPat,rxCui,doseSpotMedicationWrapper.DisplayName,doseSpotMedicationWrapper.GenericProductName,isProvider,false);
+					medicationPatNum=Erx.InsertOrUpdateErxMedication(rxPatOld,rxPat,directions,rxCui,doseSpotMedicationWrapper.DisplayName,doseSpotMedicationWrapper.GenericProductName,isProvider,false);
 				}
 				else {
-					medicationPatNum=Erx.InsertOrUpdateErxMedication(rxPatOld,rxPat,rxCui,doseSpotMedicationWrapper.DisplayName,doseSpotMedicationWrapper.GenericProductName,isProvider);
+					medicationPatNum=Erx.InsertOrUpdateErxMedication(rxPatOld,rxPat,directions,rxCui,doseSpotMedicationWrapper.DisplayName,doseSpotMedicationWrapper.GenericProductName,isProvider);
 				}
 				if(rxPatOld==null && !doseSpotMedicationWrapper.MedicationStatus.In(DoseSpotREST.MedicationStatus.Unknown, DoseSpotREST.MedicationStatus.Inactive)) {//Only add the rx if it is new and it's status isn't deprecated.  We don't want to trigger automation for existing prescriptions.
 					listRxPats.Add(rxPat);

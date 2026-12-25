@@ -643,6 +643,17 @@ namespace OpenPmsDentalBusiness {
 			return PIn.String(table.Rows[0][0].ToString());
 		}*/
 
+		///<summary>A group number from an import as a plan stores it, so that it is found again when it is longer than the column.</summary>
+		public static string FitGroupNum(string groupNum) {
+			Meth.NoCheckMiddleTierRole();
+			return TextFit.Start(groupNum,ColumnWidths.Get<InsPlan>(nameof(InsPlan.GroupNum)));
+		}
+
+		public static string FitGroupName(string groupName) {
+			Meth.NoCheckMiddleTierRole();
+			return TextFit.Start(groupName,ColumnWidths.Get<InsPlan>(nameof(InsPlan.GroupName)));
+		}
+
 		/*
 		///<summary>Gets a list of PlanNums from the database of plans that have identical info as this one. Used to perform updates to benefits, etc.  Note that you have the option to include the current plan in the list.</summary>
 		public static List<long> GetPlanNumsOfSamePlans(string employerName,string groupName,string groupNum,

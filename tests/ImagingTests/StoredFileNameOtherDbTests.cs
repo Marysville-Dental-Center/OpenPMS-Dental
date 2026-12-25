@@ -89,6 +89,36 @@ namespace ImagingTests {
 			Assert.AreEqual(1,EmailMessages.GetListAttachmentsAndDownload(emailAttach).Count);
 		}
 
+		///<summary>TEXT-LENGTHS: the record had the first 255 characters of the name, or another sign for an emoji, and led to no file; a longer name could not be written.</summary>
+		[TestMethod]
+		public void Attachments_LongNamesAndCharactersTheColumnCannotHold_AreFoundAgain() {
+			string folder=EmailAttaches.GetAttachPath();
+			foreach(string name in new[] { new string('a',226)+".png",new string('\u00FC',240)+".png","smile \U0001F600.png","half \uD83D.png" }) {
+				EmailAttach emailAttach=EmailAttaches.CreateAttach(name,Png());
+				DataCore.NonQ("DELETE FROM emailattach");
+				InsertAttach(emailAttach.ActualFileName);
+				string actualFileName=DataCore.GetScalar("SELECT ActualFileName FROM emailattach");
+				Assert.AreEqual(emailAttach.ActualFileName,actualFileName);
+				Assert.IsTrue(File.Exists(ODFileUtils.CombinePaths(folder,actualFileName)),actualFileName);
+				StringAssert.EndsWith(actualFileName,".png");
+				Assert.AreEqual(name,emailAttach.DisplayedFileName,"It is shown by the name it came with.");
+			}
+		}
+
+		///<summary>TEXT-LENGTHS: a file put into the patient's folder by hand whose name the column stores otherwise was added again each time.</summary>
+		[TestMethod]
+		public void AFileWhoseNameCannotBeStored_IsRenamed_AndAddedOnce() {
+			Patient patient=ImagingDb.CreatePatient("TextLen");
+			string folder=ImageStore.GetPatientFolder(patient,_atoZ);
+			WriteFile(folder,"smile \U0001F600.png");
+			WriteFile(folder,"plain.png");
+			for(int i=0;i<2;i++) {
+				Documents.InsertMissing(patient,Directory.GetFiles(folder).ToList());
+				CollectionAssert.AreEquivalent(new[] { "plain.png","smile _.png" },Documents.GetAllWithPat(patient.PatNum).Select(x => x.FileName).ToArray(),"time "+(i+1));
+			}
+			Assert.IsTrue(File.Exists(Path.Combine(folder,"smile _.png")));
+		}
+
 		[TestMethod]
 		public void Attachments_AnotherName_AreNotRead() {
 			string folder=EmailAttaches.GetAttachPath();

@@ -2924,10 +2924,10 @@ namespace OpenPmsDental {
 				insPlan.PlanType=Prefs.GetBoolNoCache(PrefName.InsDefaultPPOpercent) ? "p" : "";
 				insPlan.CarrierNum=((Carrier)sheetImportRowCarrierName.ImpValObj).CarrierNum;
 				if(sheetImportRowGroupName!=null) {
-					insPlan.GroupName=sheetImportRowGroupName.ImpValDisplay;
+					insPlan.GroupName=InsPlans.FitGroupName(sheetImportRowGroupName.ImpValDisplay);
 				}
 				if(sheetImportRowGroupNum!=null) {
-					insPlan.GroupNum=sheetImportRowGroupNum.ImpValDisplay;
+					insPlan.GroupNum=InsPlans.FitGroupNum(sheetImportRowGroupNum.ImpValDisplay);
 				}
 				InsPlans.Insert(insPlan);
 				insSubNum=sheetImportInsurance.SaveInsSub(insPlan.PlanNum);
@@ -3362,7 +3362,7 @@ namespace OpenPmsDental {
 						AllergyDef allergyDef=AllergyDefs.GetForName(_listImportRows[i].NewValDisplay);//also a hidden one
 						if(allergyDef==null && _listImportRows[i].IsDefToAdd){
 							allergyDef=new AllergyDef();
-							allergyDef.Description=_listImportRows[i].NewValDisplay;
+							allergyDef.Description=TextFit.Start(_listImportRows[i].NewValDisplay,ColumnWidths.Get<AllergyDef>(nameof(AllergyDef.Description)));
 							AllergyDefs.Insert(allergyDef);
 							listAllergyDefs=AllergyDefs.GetAll(includeHidden:false);
 						}
@@ -3384,7 +3384,7 @@ namespace OpenPmsDental {
 								allergyOther=new Allergy();
 								allergyOther.PatNum=_patient.PatNum;
 								allergyOther.AllergyDefNum=allergyDefOther.AllergyDefNum;
-								allergyOther.Reaction=_listImportRows[i].NewValDisplay;
+								allergyOther.Reaction=TextFit.AtWord(_listImportRows[i].NewValDisplay,ColumnWidths.Get<Allergy>(nameof(Allergy.Reaction)));
 								allergyOther.StatusIsActive=true;
 								Allergies.Insert(allergyOther);
 								listAllergiesPat.Add(allergyOther);

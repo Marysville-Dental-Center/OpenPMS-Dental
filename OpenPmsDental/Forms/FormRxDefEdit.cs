@@ -13,6 +13,7 @@ namespace OpenPmsDental{
 	public partial class FormRxDefEdit : FormODBase {
 		///<summary></summary>
 		public bool IsNew;
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private RxDef _rxDef;
 		private List<RxAlert> _listRxAlerts;
 
@@ -20,6 +21,12 @@ namespace OpenPmsDental{
 		public FormRxDefEdit(RxDef rxDefCur){
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
+			_textLimits.Set<RxDef>(textDrug,nameof(RxDef.Drug));
+			_textLimits.Set<RxDef>(textSig,nameof(RxDef.Sig));
+			_textLimits.Set<RxDef>(textDisp,nameof(RxDef.Disp));
+			_textLimits.Set<RxDef>(textRefills,nameof(RxDef.Refills));
+			_textLimits.Set<RxDef>(textNotes,nameof(RxDef.Notes));
+			_textLimits.Set<RxDef>(textPatInstruction,nameof(RxDef.PatientInstruction));
 			Lan.F(this);
 			_rxDef=rxDefCur.Copy();
 			_rxDefEdit=new RxDefEdit(_rxDef);
@@ -157,6 +164,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(_textLimits.IsTooLong()) {
+				return;
+			}
 			//RxCui is set when butRxNormSelect is clicked.
 			if(CultureInfo.CurrentCulture.Name.EndsWith("US") && _rxDef.RxCui==0) {//United States
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Warning: RxNorm was not picked.  "

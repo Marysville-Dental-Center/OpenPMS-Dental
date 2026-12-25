@@ -71,9 +71,7 @@ namespace OpenPmsDental {
 				emailAttach.DisplayedFileName=Path.GetFileName(listFileNames[i]);
 				string attachDir=EmailAttaches.GetAttachPath();
 				string subDir="Out";
-				emailAttach.ActualFileName=ODFileUtils.CombinePaths(subDir,
-						DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()
-							+"_"+MiscUtils.CreateRandomAlphaNumericString(4)+"_"+emailAttach.DisplayedFileName).Replace("\\","/");
+				emailAttach.ActualFileName=ODFileUtils.CombinePaths(subDir,EmailAttaches.GetNewFileName(emailAttach.DisplayedFileName)).Replace("\\","/");
 				try {
 					FileAtoZ.Copy(listFileNames[i],FileAtoZ.CombinePaths(attachDir,emailAttach.ActualFileName),fileAtoZSourceDestination);
 				}
@@ -176,9 +174,7 @@ namespace OpenPmsDental {
 			emailAttach.DisplayedFileName=displayedFileName;
 			string attachDir=EmailAttaches.GetAttachPath();
 			string subDir="Out";
-			emailAttach.ActualFileName=ODFileUtils.CombinePaths(subDir,
-				DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()
-					+"_"+MiscUtils.CreateRandomAlphaNumericString(4)+"_"+emailAttach.DisplayedFileName).Replace("\\","/");
+			emailAttach.ActualFileName=ODFileUtils.CombinePaths(subDir,EmailAttaches.GetNewFileName(emailAttach.DisplayedFileName)).Replace("\\","/");
 			string destinationFileName=FileAtoZ.CombinePaths(attachDir,emailAttach.ActualFileName);
 			if(document.FileName.EndsWith(".pdf")) {
 				try {//pdf only

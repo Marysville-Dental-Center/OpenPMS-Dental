@@ -152,6 +152,8 @@
          ForkMigrations.Sql.<file name> (SqlForkMigrationStep.RESOURCE_PREFIX), which ForkMigrationRunner runs with the C# steps. -->
     <EmbeddedResource Include="..\db\migrations\*.sql" LogicalName="OpenPmsDentalBusiness.ForkMigrations.Sql.%(Filename)%(Extension)" />
     <!-- MA-ROUTE-PREFS: which preferences the OpenPMS API saves and what the windows call them (Api/Preferences/PreferenceKeys.cs), the list the API's own is made from. -->
+    <!-- What each text column of the database holds (TEXT-LENGTHS, docs/specs/text-lengths.md, section 2). -->
+    <EmbeddedResource Include="Misc\TextLengths\column-widths.txt" LogicalName="OpenPmsDentalBusiness.column-widths.txt" />
     <EmbeddedResource Include="..\docs\specs\api-preferences.tsv" LogicalName="OpenPmsDentalBusiness.api-preferences.tsv" />
     <EmbeddedResource Update="Properties\Resources.resx">
       <Generator>PublicResXFileCodeGenerator</Generator>

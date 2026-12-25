@@ -165,7 +165,7 @@ namespace OpenPmsDentalBusiness{
 					procTP.Surf=procedure.Surf;//for UR, L, etc.
 				}
 				procTP.ProcCode=ProcedureCodes.GetStringProcCode(procedure.CodeNum);
-				procTP.Descript=listTpRows[i].Description;
+				procTP.Descript=TextFit.AtWord(listTpRows[i].Description,ColumnWidths.Get<ProcTP>(nameof(ProcTP.Descript)));
 				procTP.FeeAmt=PIn.Double(listTpRows[i].Fee.ToString());
 				procTP.PriInsAmt=PIn.Double(listTpRows[i].PriIns.ToString());
 				procTP.SecInsAmt=PIn.Double(listTpRows[i].SecIns.ToString());

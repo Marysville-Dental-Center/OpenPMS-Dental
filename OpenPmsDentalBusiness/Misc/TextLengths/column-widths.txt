@@ -1,0 +1,1086 @@
+account
+	255c Description BankNumber
+accountingautopay
+	255c PickList
+adjustment
+	65535b AdjNote
+alertcategory
+	255c InternalName Description
+alertitem
+	2000c Description
+	4000c ItemValue
+allergy
+	255c Reaction SnomedReaction
+allergydef
+	255c Description UniiCode
+anestheticdata
+	1c ASA_EModifier
+	3c ASA
+	5c NPOTime
+	13c EscortCellNum
+	16c EscortRel
+	20c VSMName VSMSerNum IVSite IVF
+	32c AnesthOpen AnesthClose SurgOpen SurgClose Anesthetist Surgeon Asst Circulator EscortName
+	65535b Notes Signature
+anesthmedsgiven
+	32c AnesthMedName DoseTimeStamp
+anesthmedsintake
+	11c SupplierIDNum
+	20c InvoiceNum
+	32c AnesthMedName
+anesthmedsinventory
+	3c DEASchedule
+	20c AnesthHowSupplied
+	30c AnesthMedName
+anesthmedsinventoryadj
+	255c Notes
+anesthmedsuppliers
+	6c PhoneExt
+	10c Zip
+	13c Phone Fax
+	20c State
+	32c Addr2 Contact
+	48c Addr1 City WebSite
+	255c SupplierName
+	65535b Notes
+anesthvsdata
+	20c VSMName
+	32c VSMSerNum VSTimeStamp
+	50c MessageID
+	4294967295b HL7Message
+apikey
+	255c CustApiKey DevName
+apisubscription
+	255c EndPointUrl Workstation CustomerKey WatchTable UiEventType Note
+	65535b FailureReason
+appointment
+	60c ProvBarText
+	255c Pattern PatternSecondary SecurityHash
+	65535b Note ProcDescript ProcsColored
+appointmentrule
+	15c CodeStart CodeEnd
+	255c RuleDesc
+appointmenttype
+	255c AppointmentTypeName Pattern BlockoutTypes
+	4000c CodeStr CodeStrRequired
+apptfield
+	255c FieldName
+	65535b FieldValue
+apptfielddef
+	255c FieldName
+	65535b PickList
+apptgeneralmessagesent
+	65535b ResponseDescript
+apptnewpatthankyousent
+	255c ShortGUID
+	65535b ResponseDescript
+apptreminderrule
+	255c SendOrder Language EmailTemplateType AggEmailTemplateType
+	65535b TemplateSMS TemplateEmailSubject TemplateEmail TemplateSMSAggShared TemplateSMSAggPerAppt TemplateEmailSubjAggShared TemplateEmailAggShared TemplateEmailAggPerAppt TemplateAutoReply TemplateAutoReplyAgg TemplateComeInMessage TemplateFailureAutoReply
+apptremindersent
+	65535b ResponseDescript
+apptthankyousent
+	255c ShortGUID
+	65535b ResponseDescript
+apptview
+	255c Description
+apptviewitem
+	255c ElementDesc
+asapcomm
+	100c TemplateEmailSubj
+	255c ShortGUID EmailTemplateType
+	65535b TemplateText TemplateEmail Note GuidMessageToMobile
+autocode
+	255c Description
+autocodeitem
+	15c OldCode
+automation
+	65535b Description ProcCodes MessageContent
+automationcondition
+	255c CompareString
+autonote
+	50c AutoNoteName
+	65535b MainText
+autonotecontrol
+	50c Descript ControlType
+	255c ControlLabel
+	65535b ControlOptions
+autonoteproccode
+	65535b ProcCodes
+benefit
+	255c ToothRange
+branding
+	16777215b ValueString
+canadiannetwork
+	20c Abbrev
+	255c Descript CanadianTransactionPrefix
+carecreditwebresponse
+	20c MerchantNumber
+	255c RefNumber WebToken ProcessingStatus ServiceType TransType
+	65535b LastResponseStr
+carrier
+	100c CDAnetVersion
+	255c CarrierName Address Address2 City State Zip Phone ElectID TIN
+	65535b PreAuthCodes
+cdcrec
+	255c CdcrecCode HeirarchicalCode Description
+centralconnection
+	255c ServerName DatabaseName MySqlUser MySqlPassword ServiceURI OdUser OdPassword ConnectionStatus
+	65535b Note
+cert
+	255c Description WikiPageLink
+certemployee
+	255c Note
+chartview
+	255c Description
+chat
+	255c Name
+chatattach
+	255c FileName
+chatmsg
+	65535b Message
+chatreaction
+	255c EmojiName
+chatuserod
+	255c PhotoCrop
+	65535b Photo
+claim
+	1c ClaimStatus IsProsthesis AccidentRelated
+	2c AccidentST
+	5c CanadianIsInitialLower CanadianIsInitialUpper
+	10c CanadianMaterialsForwarded
+	20c CanadianReferralProviderNum
+	40c PreAuthString RefNumString
+	255c ReasonUnderPaid ClaimType AttachedFlags AttachmentID CanadaTransRefNum PriorAuthorizationNumber UniformBillType AdmissionTypeCode AdmissionSourceCode PatientStatusCode ClaimIdentifier OrigRefNum SecurityHash
+	400c ClaimNote
+	65535b Narrative
+claimattach
+	255c DisplayedFileName ActualFileName
+claimattachkind
+	255c ActualFileName
+claimcondcodelog
+	2c Code0 Code1 Code2 Code3 Code4 Code5 Code6 Code7 Code8 Code9 Code10
+claimform
+	50c Description
+	255c FontName UniqueID
+claimformitem
+	255c ImageFileName FieldName FormatString
+claimpayment
+	25c CheckNum BankBranch
+	255c CarrierName
+	65535b Note
+claimproc
+	15c CodeSent
+	255c Remarks EstimateNote ClaimAdjReasonCodes SecurityHash
+claimsnapshot
+	255c ClaimType
+claimtracking
+	255c TrackingType
+	65535b Note
+claimvalcodelog
+	2c ValCode
+	5c ClaimField
+clearinghouse
+	2c ISA16 SeparatorData SeparatorSegment
+	10c ISA02 ISA04
+	255c Description ISA05 SenderTIN ISA07 ISA08 ISA15 Password ResponsePath ClientProgram LoginID SenderName SenderTelephone GS03 LocationID
+	65535b ExportPath Payors
+clinic
+	16c MedLabAccountNum
+	50c Fax
+	75c TimeZone
+	255c Description Address Address2 City State Zip Phone BankNumber BillingAddress BillingAddress2 BillingCity BillingState BillingZip PayToAddress PayToAddress2 PayToCity PayToState PayToZip Abbr SchedNote EmailAliasOverride
+clinicerx
+	25c AccountId
+	255c ClinicDesc ClinicId ClinicKey
+clinicpref
+	255c PrefName
+	65535b ValueString
+clockevent
+	65535b Note
+cloudaddress
+	50c IpAddress
+codegroup
+	50c GroupName
+	255c HistProcCode
+	65535b ProcCodes
+codesystem
+	255c CodeSystemName VersionCur VersionAvail HL7OID Note
+commlog
+	65535b Note Signature
+computer
+	100c CompName
+computerpref
+	64c ComputerName
+	255c SensorType AtoZpath DirectXFormat ComputerOS VideoRectangle CreditCardTerminalId
+confirmationrequest
+	255c ShortGUID ConfirmCode
+	65535b ResponseDescript GuidMessageFromMobile
+connectiongroup
+	255c Description
+contact
+	255c LName FName WkPhone Fax
+	65535b Notes
+county
+	255c CountyName CountyCode
+covcat
+	50c Description
+covspan
+	15c FromCode ToCode
+cpt
+	255c CptCode VersionIDs
+	4000c Description
+creditcard
+	150c ChargeFrequency
+	255c Address Zip XChargeToken CCNumberMasked Note PayConnectToken PaySimpleToken Nickname CardHolderName
+	65535b Procedures
+custrefentry
+	255c Note
+custreference
+	255c Note
+cvx
+	255c CvxCode Description IsActive
+dashboardcell
+	255c CellType
+	65535b CellSettings LastQueryData
+dashboardlayout
+	255c DashboardTabName DashboardGroupName
+databasemaintenance
+	255c MethodName
+dbmlog
+	255c MethodName
+	65535b LogText
+definition
+	255c ItemName ItemValue Supp
+deletedobj
+	16777215b ObjSerialized
+deposit
+	25c Batch
+	255c Memo
+	65535b BankAccountInfo
+dictcustom
+	255c WordText
+discountplan
+	255c Description
+	65535b PlanNote
+discountplansub
+	65535b SubNote
+disease
+	255c SnomedProblemType
+	65535b PatNote
+diseasedef
+	255c DiseaseName ICD9Code SnomedCode Icd10Code
+displayfield
+	255c InternalName Description DescriptionOverride
+	65535b PickList
+displayreport
+	255c InternalName Description
+dispsupply
+	65535b Note
+document
+	255c Description FileName ToothNumbers ExternalGUID ExternalSource ChartLetterHash
+	65535b Signature Thumbnail OcrResponseData
+	16777215b Note RawBase64
+documentmisc
+	255c FileName
+	4294967295b RawBase64
+documentpair
+	32c Rendering
+	255c CaptureId
+	1000c Adjustments
+drugmanufacturer
+	20c ManufacturerCode
+	255c ManufacturerName
+drugunit
+	20c UnitIdentifier
+	255c UnitText
+dunning
+	255c EmailSubject
+	65535b DunMessage MessageBold
+	16777215b EmailBody
+ebill
+	255c ClientAcctNumber ElectUserName ElectPassword
+eclipboardsheetdef
+	255c SheetDefNumsConsidered
+	65535b IgnoreSheetDefNums
+eduresource
+	255c LabResultID LabResultName LabResultCompare ResourceUrl SmokingSnoMed
+eform
+	255c Description
+eformdef
+	255c Description
+eformfield
+	255c DbLink ConditionalParent ReportableName
+	65535b ValueLabel ValueString PickListVis PickListDb ConditionalValue ValueLabelEnglish PickListVisEnglish
+eformfielddef
+	255c DbLink ConditionalParent ReportableName
+	65535b ValueLabel PickListVis PickListDb ConditionalValue
+eformimportrule
+	255c FieldName
+ehramendment
+	255c FileName
+	65535b Description SourceName
+	4294967295b RawBase64
+ehraptobs
+	255c ValReported UcumCode ValCodeSystem
+ehrcareplan
+	255c SnomedEducation Instructions
+ehrcode
+	255c MeasureIds ValueSetName ValueSetOID QDMCategory CodeValue CodeSystem CodeSystemOID
+	65535b Description
+ehrlab
+	255c OrderControlCode PlacerOrderNum PlacerOrderNamespace PlacerOrderUniversalID PlacerOrderUniversalIDType FillerOrderNum FillerOrderNamespace FillerOrderUniversalID FillerOrderUniversalIDType PlacerGroupNum PlacerGroupNamespace PlacerGroupUniversalID PlacerGroupUniversalIDType OrderingProviderID OrderingProviderLName OrderingProviderFName OrderingProviderMiddleNames OrderingProviderSuffix OrderingProviderPrefix OrderingProviderAssigningAuthorityNamespaceID OrderingProviderAssigningAuthorityUniversalID OrderingProviderAssigningAuthorityIDType OrderingProviderNameTypeCode OrderingProviderIdentifierTypeCode UsiID UsiText UsiCodeSystemName UsiIDAlt UsiTextAlt UsiCodeSystemNameAlt UsiTextOriginal ObservationDateTimeStart ObservationDateTimeEnd SpecimenActionCode ResultDateTime ResultStatus ParentObservationID ParentObservationText ParentObservationCodeSystemName ParentObservationIDAlt ParentObservationTextAlt ParentObservationCodeSystemNameAlt ParentObservationTextOriginal ParentObservationSubID ParentPlacerOrderNum ParentPlacerOrderNamespace ParentPlacerOrderUniversalID ParentPlacerOrderUniversalIDType ParentFillerOrderNum ParentFillerOrderNamespace ParentFillerOrderUniversalID ParentFillerOrderUniversalIDType TQ1DateTimeStart TQ1DateTimeEnd
+	65535b OriginalPIDSegment
+ehrlabclinicalinfo
+	255c ClinicalInfoID ClinicalInfoText ClinicalInfoCodeSystemName ClinicalInfoIDAlt ClinicalInfoTextAlt ClinicalInfoCodeSystemNameAlt ClinicalInfoTextOriginal
+ehrlabnote
+	65535b Comments
+ehrlabresult
+	255c ValueType ObservationIdentifierID ObservationIdentifierText ObservationIdentifierCodeSystemName ObservationIdentifierIDAlt ObservationIdentifierTextAlt ObservationIdentifierCodeSystemNameAlt ObservationIdentifierTextOriginal ObservationIdentifierSub ObservationValueCodedElementID ObservationValueCodedElementText ObservationValueCodedElementCodeSystemName ObservationValueCodedElementIDAlt ObservationValueCodedElementTextAlt ObservationValueCodedElementCodeSystemNameAlt ObservationValueCodedElementTextOriginal ObservationValueDateTime ObservationValueComparator ObservationValueSeparatorOrSuffix ObservationValueText UnitsID UnitsText UnitsCodeSystemName UnitsIDAlt UnitsTextAlt UnitsCodeSystemNameAlt UnitsTextOriginal referenceRange AbnormalFlags ObservationResultStatus ObservationDateTime AnalysisDateTime PerformingOrganizationName PerformingOrganizationNameAssigningAuthorityNamespaceId PerformingOrganizationNameAssigningAuthorityUniversalId PerformingOrganizationNameAssigningAuthorityUniversalIdType PerformingOrganizationIdentifierTypeCode PerformingOrganizationIdentifier PerformingOrganizationAddressStreet PerformingOrganizationAddressOtherDesignation PerformingOrganizationAddressCity PerformingOrganizationAddressStateOrProvince PerformingOrganizationAddressZipOrPostalCode PerformingOrganizationAddressCountryCode PerformingOrganizationAddressAddressType PerformingOrganizationAddressCountyOrParishCode MedicalDirectorID MedicalDirectorLName MedicalDirectorFName MedicalDirectorMiddleNames MedicalDirectorSuffix MedicalDirectorPrefix MedicalDirectorAssigningAuthorityNamespaceID MedicalDirectorAssigningAuthorityUniversalID MedicalDirectorAssigningAuthorityIDType MedicalDirectorNameTypeCode MedicalDirectorIdentifierTypeCode
+ehrlabresultscopyto
+	255c CopyToID CopyToLName CopyToFName CopyToMiddleNames CopyToSuffix CopyToPrefix CopyToAssigningAuthorityNamespaceID CopyToAssigningAuthorityUniversalID CopyToAssigningAuthorityIDType CopyToNameTypeCode CopyToIdentifierTypeCode
+ehrlabspecimen
+	255c SpecimenTypeID SpecimenTypeText SpecimenTypeCodeSystemName SpecimenTypeIDAlt SpecimenTypeTextAlt SpecimenTypeCodeSystemNameAlt SpecimenTypeTextOriginal CollectionDateTimeStart CollectionDateTimeEnd
+ehrlabspecimencondition
+	255c SpecimenConditionID SpecimenConditionText SpecimenConditionCodeSystemName SpecimenConditionIDAlt SpecimenConditionTextAlt SpecimenConditionCodeSystemNameAlt SpecimenConditionTextOriginal
+ehrlabspecimenrejectreason
+	255c SpecimenRejectReasonID SpecimenRejectReasonText SpecimenRejectReasonCodeSystemName SpecimenRejectReasonIDAlt SpecimenRejectReasonTextAlt SpecimenRejectReasonCodeSystemNameAlt SpecimenRejectReasonTextOriginal
+ehrmeasureevent
+	30c CodeValueEvent CodeSystemEvent CodeValueResult CodeSystemResult
+	255c MoreInfo
+ehrnotperformed
+	30c CodeValue CodeSystem CodeValueReason CodeSystemReason
+	65535b Note
+ehrpatient
+	50c MedicaidState
+	255c MotherMaidenFname MotherMaidenLname SexualOrientation GenderIdentity SexualOrientationNote GenderIdentityNote
+ehrprovkey
+	255c LName FName ProvKey
+	65535b Notes
+ehrquarterlykey
+	255c PracticeName KeyValue
+	65535b Notes
+ehrsummaryccd
+	4294967295b ContentSummary
+ehrtrigger
+	255c Description
+	65535b ProblemSnomedList ProblemIcd9List ProblemIcd10List ProblemDefNumList MedicationNumList RxCuiList CvxList AllergyDefNumList DemographicsList LabLoincList VitalLoincList Instructions Bibliography
+electid
+	255c PayorID CarrierName ProviderTypes Attributes
+	65535b Comments
+emailaddress
+	255c SMTPserver EmailUsername EmailPassword SenderAddress Pop3ServerIncoming
+	1000c QueryString
+	2000c AccessToken
+	65535b RefreshToken
+emailattach
+	255c DisplayedFileName ActualFileName
+emailautograph
+	255c EmailAddress
+	65535b Description AutographText
+emailhostingtemplate
+	255c TemplateName EmailTemplateType TemplateType
+	65535b Subject
+	16777215b BodyPlainText BodyHTML
+emailmessage
+	255c RecipientAddress MsgType
+	65535b ToAddress FromAddress Subject CcAddress BccAddress FailReason
+	4294967295b BodyText RawEmailIn
+emailmessageuid
+	255c RecipientAddress
+	65535b MsgId
+emailsecureattach
+	50c AttachmentGuid
+	255c DisplayedFileName Extension
+emailtemplate
+	65535b Subject BodyText Description
+employee
+	255c LName FName MiddleI ClockStatus PayrollID WirelessPhone EmailWork EmailPersonal
+employer
+	255c EmpName Address Address2 City State Zip Phone
+encounter
+	30c CodeValue CodeSystem
+	65535b Note
+eobattach
+	255c FileName
+	65535b RawBase64
+equipment
+	2c ModelYear
+	255c SerialNumber
+	65535b Description Location DispenseNote Status
+erouting
+	255c Description
+eroutingaction
+	255c LabelOverride
+eroutingactiondef
+	255c LabelOverride
+eroutingdef
+	255c Description
+erxlog
+	16777215b MsgText
+eservicelog
+	36c LogGuid
+	255c Note
+eserviceshortguid
+	255c EServiceCode ShortGuid ShortURL FKeyType
+eservicesignal
+	65535b Description Tag
+etrans
+	60c CarrierNameRaw
+	133c PatientNameRaw
+	255c AckCode TranSetId835
+	65535b Note
+etrans835
+	3c PaymentMethodCode
+	9c ControlId
+	50c TransRefNum
+	60c PayerName
+	100c PatientName
+etransmessagetext
+	16777215b MessageText
+evaluation
+	255c EvalTitle OverallGradeShowing
+	65535b Notes
+evaluationcriterion
+	255c CriterionDescript GradeShowing
+	65535b Notes
+evaluationcriteriondef
+	255c CriterionDescript
+evaluationdef
+	255c EvalTitle
+familyhealth
+	255c PersonName
+fee
+	15c OldCode
+feesched
+	255c Description
+feeschedgroup
+	255c Description ClinicNums
+feeschednote
+	65535b ClinicNums Note
+fhircontactpoint
+	255c ContactValue
+fhirsubscription
+	255c Criteria Reason ChannelEndpoint ChannelPayLoad ChannelHeader APIKeyHash
+	65535b ErrorNote
+forkrecordlock
+	32c RecordType
+	255c ComputerName
+forkreleasepart
+	255c FileName
+	4294967295b RawBase64
+forksetting
+	255c SettingKey
+	65535b SettingValue
+glidewellacct
+	255c AccountNumber ApiKey
+glidewellmsg
+	255c VendorRxId
+	65535b RawJsonResponse RawJsonRequest
+gradingscale
+	255c Description
+gradingscaleitem
+	255c GradeShowing Description
+hcpcs
+	255c HcpcsCode DescriptionShort
+hieclinic
+	255c PathExportCCD
+histappointment
+	60c ProvBarText
+	255c Pattern PatternSecondary SecurityHash
+	65535b Note ProcDescript ProcsColored
+hl7def
+	5c FieldSeparator ComponentSeparator SubcomponentSeparator RepetitionSeparator EscapeCharacter
+	50c InternalTypeVersion
+	255c Description IncomingFolder OutgoingFolder IncomingPort OutgoingIpPort InternalType HL7Server HL7ServiceName SftpUsername SftpPassword SftpInSocket
+	65535b Note
+hl7deffield
+	255c TableId DataType FieldName
+	65535b FixedText
+hl7defmessage
+	255c MessageType EventType MessageStructure
+	65535b Note
+hl7defsegment
+	255c SegmentName
+	65535b Note
+hl7msg
+	65535b Note
+	16777215b MsgText
+icd10
+	255c Icd10Code Description IsCode
+icd9
+	255c ICD9Code Description
+imageadjustpreset
+	255c Description
+imagedraw
+	255c DrawText
+	65535b DrawingSegment Details
+imagingdevice
+	255c Description ComputerName TwainName
+imagingdevicesetting
+	255c SettingKey
+	16777215b SettingValue
+insbluebook
+	10c ClaimType
+	25c GroupNum
+insbluebooklog
+	65535b Description
+inseditlog
+	255c FieldName OldValue NewValue Description
+	65535b OldValueBig NewValueBig
+inseditpatlog
+	255c FieldName OldValue NewValue Description
+	65535b OldValueBig NewValueBig
+insfilingcode
+	100c EclaimCode
+	255c Descript
+insfilingcodesubtype
+	255c Descript
+inspending
+	255c GroupNum GroupName Employer SubscriberID Phone CarrierName
+insplan
+	1c PlanType
+	5c CanadianPlanFlag
+	50c GroupName GroupNum
+	100c TrojanID
+	255c DivisionNo CanadianDiagnosticCode CanadianInstitutionCode RxBIN SopCode
+	65535b PlanNote
+insplanpreference
+	65535b ValueString
+inssub
+	255c SubscriberID SecurityHash
+	65535b BenefitNotes SubscNote
+installmentplan
+	255c Note
+instructor
+	100c Suffix
+	255c LName FName
+insverify
+	255c SecurityHash
+	65535b Note
+insverifyhist
+	255c SecurityHash
+	65535b Note
+intervention
+	30c CodeValue CodeSystem
+	65535b Note
+journalentry
+	255c CheckNumber Payee
+	65535b Memo Splits Notes
+labcase
+	255c InvoiceNum
+	65535b Instructions
+labcaseproduct
+	255c Material Shade ToothRange
+	65535b Notes
+laboratory
+	255c Description Phone Address City State Zip Email WirelessPhone
+	65535b Notes
+labpanel
+	255c LabNameAddress SpecimenCondition SpecimenSource ServiceId ServiceName
+	65535b RawMessage
+labresult
+	255c TestName TestID ObsValue ObsUnits ObsRange
+labturnaround
+	255c Description
+language
+	65535b EnglishComments ClassType English
+languageforeign
+	255c Culture
+	65535b ClassType English Translation Comments
+languagepat
+	255c PrefName Language
+	65535b Translation
+letter
+	255c Description
+	65535b BodyText
+lettermerge
+	255c Description TemplateName DataFileName
+lettermergefield
+	255c FieldName
+loginattempt
+	255c UserName
+loinc
+	255c LoincCode Component PropertyObserved TimeAspct SystemMeasured ScaleType MethodType StatusOfCode NameShort ClassType OrderObs HL7FieldSubfieldID NameLongCommon UnitsUCUM
+	65535b ExternalCopyrightNotice
+maintfield
+	255c FieldName Unit
+maintitem
+	255c ItemName
+	65535b Description
+maintrecord
+	65535b Note CorrectiveActions
+maintrecordvalue
+	255c Label Unit
+	65535b ValueText
+maintstep
+	255c Description ImageFileName
+maparea
+	255c Description
+medicalorder
+	255c Description
+medication
+	255c MedName
+	65535b Notes
+medicationpat
+	255c MedDescript ErxGuid
+	65535b PatNote
+medlab
+	255c SendingApp SendingFacility PatIDLab PatIDAlt PatAge PatAccountNum SpecimenID SpecimenIDFiller ObsTestID ObsTestDescript ObsTestLoinc ObsTestLoincText TotalVolume ActionCode ClinicalInfo OrderingProvNPI OrderingProvLocalID OrderingProvLName OrderingProvFName SpecimenIDAlt ResultStatus ParentObsID ParentObsTestID FileName
+	65535b NotePat NoteLab OriginalPIDSegment
+medlabfacility
+	255c FacilityName Address City State Zip Phone DirectorTitle DirectorLName DirectorFName
+medlabresult
+	255c ObsID ObsText ObsLoinc ObsLoincText ObsIDSub ObsSubType ObsUnits ReferenceRange AbnormalFlag ResultStatus FacilityID
+	65535b ObsValue Note
+medlabspecimen
+	255c SpecimenID SpecimenDescript
+mobileappdevice
+	255c DeviceName UniqueID
+mobilebrandingprofile
+	255c OfficeDescription LogoFilePath
+mobiledatabyte
+	16777215b RawBase64Data RawBase64Code RawBase64Tag
+mobilenotification
+	255c DeviceId
+	65535b PrimaryKeys Tags
+mount
+	255c Description
+	65535b Note
+mountdef
+	255c Description ScaleValue
+mountitem
+	255c ToothNumbers
+	65535b TextShowing
+mountitemdef
+	255c ToothNumbers
+	65535b TextShowing
+mountitemdefguide
+	255c GuideLabel
+mountitemguide
+	255c GuideLabel
+msgtopaysent
+	255c ShortGUID
+	65535b Subject Message ResponseDescript
+oidexternal
+	255c IDType IDExternal rootExternal
+oidinternal
+	255c IDType IDRoot
+operatory
+	255c OpName Abbrev
+orthochart
+	255c FieldName
+	65535b FieldValue
+orthochartlog
+	255c ComputerName
+	16777215b LogData
+orthochartrow
+	65535b Signature
+orthocharttab
+	255c TabName
+orthohardware
+	255c ToothRange Note
+orthohardwarespec
+	255c Description
+orthorx
+	255c Description ToothRange
+patfield
+	255c FieldName
+	65535b FieldValue
+patfielddef
+	255c FieldName
+	65535b PickList
+patfieldpickitem
+	255c Name Abbreviation
+patient
+	1c CreditType StudentStatus
+	15c Title
+	20c MedicaidID
+	30c HmPhone WkPhone WirelessPhone
+	32c SmokingSnoMed
+	100c LName FName MiddleI Preferred SSN Address Address2 City State Zip Email Salutation ImageFolder ChartNumber Language _portal_active_email
+	255c MedUrgNote ApptModNote SchoolName EmploymentNote County HasIns TrophyFolder Ward Country SecurityHash
+	65535b AddrNote FamFinUrgNote
+patientnote
+	30c ICEPhone
+	255c ICEName
+	65535b FamFinancial ApptPhone Medical Service MedicalComp Treatment
+patientportalinvite
+	65535b ResponseDescript
+patientrace
+	255c CdcrecCode
+patplan
+	100c PatID
+payconnectresponseweb
+	36c LogGuid
+	255c AccountToken PaymentToken ProcessingStatus PayNote PayToken ExpDateToken RefNumber TransType EmailResponse
+	65535b LastResponseStr
+payment
+	25c CheckNum BankBranch
+	255c ExternalId
+	65535b PayNote Receipt
+payortype
+	255c SopCode
+	65535b Note
+payplan
+	255c SecurityHash
+	65535b Note Signature
+payplancharge
+	65535b Note
+payplantemplate
+	255c PayPlanTemplateName Note
+paysplit
+	255c SecurityHash
+paysuitepayment
+	255c PaymentId ProviderId PaymentMethod PaymentReference PaymentStatus ReversalReasonCode AssociatedPaymentId
+paysuitepaymentdetail
+	16777215b DetailsJson
+payterminal
+	50c CCIntegration
+	255c Name TerminalID
+pearlrequest
+	255c RequestId
+perioexam
+	65535b Note
+pharmacy
+	255c PharmID StoreName Phone Fax Address Address2 City State Zip
+	65535b Note
+phonenumber
+	30c PhoneNumberDigits
+	255c PhoneNumberVal
+popup
+	65535b Description
+preference
+	255c PrefName
+	65535b ValueString Comments
+printer
+	255c PrinterName FileExtension
+procapptcolor
+	255c CodeRange
+procbutton
+	255c Description
+	65535b ButtonImage
+procbuttonitem
+	15c OldCode
+procbuttonquick
+	255c Description CodeValue Surf
+proccodenote
+	255c ProcTime
+	65535b Note
+procedurecode
+	15c ProcCode AlternateCode1 MedicalCode
+	16c TaxCode
+	24c ProcTime
+	25c SubstitutionCode
+	50c AbbrDesc
+	255c Descript LaymanTerm DrugNDC RevenueCodeDefault PaintText DiagnosticCodes
+	65535b DefaultNote DefaultClaimNote DefaultTPNote
+procedurelog
+	1c Prosthesis
+	2c ToothNum CodeMod1 CodeMod2 CodeMod3 CodeMod4
+	10c Surf
+	15c OldCode MedicalCode
+	20c CanadianTypeCodes
+	45c RevCode
+	80c ClaimNote
+	100c ToothRange
+	255c DiagnosticCode BillingNote SnomedBodySite DiagnosticCode2 DiagnosticCode3 DiagnosticCode4
+procnote
+	65535b Note Signature Signature2
+proctp
+	15c ProcCode
+	50c ProcAbbr
+	255c ToothNumTP Surf Descript Prognosis Dx
+program
+	100c ProgName ProgDesc
+	255c PluginDllName FilePath CustErr
+	65535b Path CommandLine Note ButtonImage FileTemplate
+programproperty
+	255c PropertyDesc ComputerName
+	65535b PropertyValue
+promotion
+	255c PromotionName
+promotionlog
+	65535b ResponseDescript
+provider
+	12c SSN
+	15c StateLicense DEANum
+	20c MedicaidID
+	25c BlueCrossID
+	50c StateWhereLicensed
+	100c LName FName MI Suffix CanadianOfficeNum PreferredName
+	255c Abbr NationalProvID TaxonomyCodeOverride EcwID StateRxID CustomID SchedNote WebSchedImageLocation
+	500c WebSchedDescript
+providerclinic
+	15c DEANum StateWhereLicensed
+	20c CareCreditMerchantId
+	50c StateLicense
+	255c StateRxID
+providererx
+	25c AccountId
+	255c NationalProviderID UserId
+providerident
+	255c PayorID IDNumber
+queryfilter
+	255c GroupName FilterText
+question
+	65535b Description Answer
+questiondef
+	65535b Description
+quickpastecat
+	255c Description
+	65535b DefaultForTypes
+quickpastenote
+	255c Abbreviation
+	65535b Note
+reactivation
+	65535b ReactivationNote
+recall
+	255c TimePatternOverride
+	65535b Note
+recalltype
+	255c Description TimePattern Procedures
+recurringcharge
+	65535b ErrorMsg
+refattach
+	65535b Note
+referral
+	2c ST
+	9c SSN
+	10c Zip
+	30c Telephone Phone2
+	100c LName FName MName Address Address2 City
+	255c Title EMail NationalProvID BusinessName
+	4000c DisplayNote
+	65535b Note
+registrationkey
+	32c BackupPassCode
+	4000c RegKey Note
+reminderrule
+	255c CriterionValue Message
+repeatcharge
+	15c ProcCode
+	4000c UnearnedTypes
+	65535b Note Npi ErxAccountId ProviderName
+replicationserver
+	255c AtoZpath SlaveMonitor
+	65535b Descript
+reqneeded
+	255c Descript
+reqstudent
+	255c Descript
+requiredfield
+	50c FieldName
+requiredfieldcondition
+	50c ConditionType
+	255c ConditionValue
+reseller
+	255c UserName ResellerPassword
+	4000c Note
+resellerservice
+	255c HostedUrl
+rxalert
+	255c NotificationMsg
+rxdef
+	30c Refills
+	255c Drug Sig Disp Notes
+	65535b PatientInstruction
+rxnorm
+	255c RxCui MmslCode
+	65535b Description
+rxpat
+	30c Refills
+	40c ErxGuid
+	255c Drug Sig Disp Notes DosageCode ErxPharmacyInfo
+	65535b PatientInstruction
+schedule
+	65535b Note
+scheduledprocess
+	50c ScheduledAction FrequencyToRun
+schoolclass
+	255c Descript
+schoolcourse
+	255c CourseID Descript
+schoolcoursedef
+	255c CourseID Descript
+screen
+	255c Comments
+screengroup
+	255c Description ProvName County GradeSchool
+securitylog
+	255c CompName
+	65535b LogText
+securityloghash
+	255c LogHash
+sequencecounter
+	255c CounterName
+sessiontoken
+	255c SessionTokenHash
+sheet
+	255c FontName Description
+	65535b InternalNote
+sheetdef
+	255c Description FontName
+sheetfield
+	255c FieldName FontName RadioButtonValue RadioButtonGroup ReportableName
+	65535b FieldValue UiLabelMobile UiLabelMobileRadioButton
+sheetfielddef
+	255c FieldName FontName RadioButtonValue RadioButtonGroup ReportableName Language
+	65535b FieldValue UiLabelMobile UiLabelMobileRadioButton
+sigbutdef
+	255c ButtonText ComputerName
+sigelementdef
+	255c SigText
+	16777215b Sound
+sigmessage
+	255c ButtonText FromUser ToUser SigText
+signalod
+	255c FKeyType
+	65535b MsgValue
+site
+	100c Address Address2 City State Zip
+	255c Description
+	65535b Note
+smsblockphone
+	255c BlockWirelessNumber
+smsfrommobile
+	255c SmsPhoneNumber MobilePhoneNumber MsgRefID Flags GuidMessage
+	65535b MsgText
+smsphone
+	255c PhoneNumber InactiveCode CountryCode
+smstomobile
+	255c GuidMessage GuidBatch SmsPhoneNumber MobilePhoneNumber CustErrorText
+	65535b MsgText
+snomed
+	255c SnomedCode Description
+sop
+	255c SopCode Description
+sshhostkey
+	255c Host KeyType FingerprintSha256 RefusedKeyType RefusedFingerprintSha256
+stateabbr
+	50c Description Abbr
+statement
+	30c ShortGUID
+	50c StatementType StatementShortURL
+	255c EmailSubject StatementURL
+	65535b Note NoteBold
+	16777215b EmailBody
+substitutionlink
+	25c SubstitutionCode
+supplier
+	255c Name Phone CustomerId UserName Password
+	65535b Website Note
+supply
+	255c CatalogNumber Descript BarCodeOrID DispUnitDesc
+supplycount
+	255c Reason
+supplycountline
+	255c LotNumber
+supplyledger
+	255c Reason
+supplylot
+	255c LotNumber
+supplyneeded
+	65535b Description
+supplyorder
+	65535b Note
+task
+	20c ReminderGroupId
+	255c DescriptOverride
+	65535b Descript
+taskattachment
+	255c Description
+	65535b TextValue
+taskhist
+	20c ReminderGroupId
+	255c DescriptOverride
+	65535b Descript
+tasklist
+	255c Descript
+tasknote
+	65535b Note
+terminalactive
+	255c ComputerName SessionName
+timeadjust
+	65535b Note
+toolbutitem
+	255c ButtonText
+toothgridcell
+	10c ToothNum
+	255c ValueEntered
+toothgridcol
+	255c NameItem
+toothgriddef
+	255c NameInternal NameShowing
+toothinitial
+	2c ToothNum
+	255c DrawText
+	65535b DrawingSegment
+transactioninvoice
+	255c FileName FilePath
+	16777215b InvoiceData
+treatplan
+	255c Heading SignatureText SignaturePracticeText
+	65535b Note Signature SignaturePractice
+tsitranslog
+	25c ClientId
+	1000c RawMsgText
+	16777215b TransJson
+ucum
+	255c UcumCode Description
+updatehistory
+	255c ProgramVersion
+	65535b Signature
+usergroup
+	255c Description
+userod
+	128c EClipboardClinicalPin
+	255c UserName Password DomainUser MobileWebPin BadgeId
+userodpref
+	65535b ValueString
+userquery
+	255c Description FileName
+	16777215b QueryText
+userweb
+	255c UserName Password PasswordResetCode
+utm
+	500c CampaignName MediumInfo SourceInfo
+vaccinedef
+	255c CVXCode VaccineName
+vaccineobs
+	255c ValReported UcumCode MethodCode
+vaccinepat
+	255c LotNumber FilledCity FilledST
+	65535b Note
+vitalsign
+	30c HeightExamCode WeightExamCode BMIExamCode
+	255c WeightCode
+	65535b Documentation
+webschedcarrierrule
+	255c CarrierName DisplayName
+	65535b Message
+webschedrecall
+	255c ShortGUID
+	65535b ResponseDescript
+wikilistheaderwidth
+	255c ListName ColName
+	65535b PickList
+wikilisthist
+	255c ListName
+	65535b ListHeaders
+	16777215b ListContent
+wikipage
+	255c PageTitle KeyWords
+	16777215b PageContent PageContentPlainText
+wikipagehist
+	255c PageTitle
+	16777215b PageContent
+xchargetransaction
+	255c TransType CCEntry Result ClerkID ResultCode Expiration CCType CreditCardNum BatchNum ItemNum ApprCode
+xwebresponse
+	36c LogGuid
+	255c XWebResponseCode ResponseDescription OTK TransactionID TransactionType Alias CardType CardBrand CardBrandShort MaskedAcctNum ApprovalCode CardCodeResponse ExpDate EntryMethod ProcessorResponse OrderId EmailResponse
+	65535b HpfUrl DebugError PayNote
+zipcode
+	20c ZipCodeDigits State
+	100c City

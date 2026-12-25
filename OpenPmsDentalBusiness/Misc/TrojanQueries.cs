@@ -87,8 +87,8 @@ namespace OpenPmsDentalBusiness {
 			//for(int i=0;i<planNums.Count;i++) {
 			command="UPDATE insplan SET "
 				+"EmployerNum="  +POut.Long  (employerNum)+", "
-				+"GroupName='"   +POut.String(troj.PLANDESC)+"', "
-				+"GroupNum='"    +POut.String(troj.POLICYNO)+"', "
+				+"GroupName='"   +POut.String(InsPlans.FitGroupName(troj.PLANDESC))+"', "
+				+"GroupNum='"    +POut.String(InsPlans.FitGroupNum(troj.POLICYNO))+"', "
 				+"CarrierNum= "  +POut.Long  (troj.CarrierNum)+" "
 				+"WHERE PlanNum="+POut.Long  (planNum);
 			Db.NonQ(command);

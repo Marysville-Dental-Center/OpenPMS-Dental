@@ -87,6 +87,7 @@ namespace OpenPmsDental {
 					.AddHoursNetFx(PIn.Double(stringArrayfields[15].Substring(0,2)))
 					.AddMinutesNetFx(PIn.Double(stringArrayfields[15].Substring(3,2)))
 					.AddSecondsNetFx(PIn.Double(stringArrayfields[15].Substring(6,2)));
+				TextFit.FitRow(xChargeTransaction);
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the whole file in one request; the API finds the rows that are there already
 					listXChargeTransactions.Add(xChargeTransaction);
 					xChargeTransaction=new XChargeTransaction();

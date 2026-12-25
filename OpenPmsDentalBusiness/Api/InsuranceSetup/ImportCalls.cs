@@ -53,8 +53,9 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			if(!TrojanDeletedPlans.IsTrojanID(trojanObject.TROJANID)) {
 				return false;
 			}
+			TextFit.FitRow(carrier);
 			JsonObject jsonObjectBody=InsuranceCalls.ToBody(new ApplyTrojanPlanRequest { TrojanID=trojanObject.TROJANID,Carrier=CarrierCalls.ToDetails(carrier),
-				EmployerName=trojanObject.ENAME??"",GroupName=trojanObject.PLANDESC??"",GroupNum=trojanObject.POLICYNO??"",BenefitNotes=trojanObject.BenefitNotes??"",
+				EmployerName=TextFit.Start(trojanObject.ENAME,ColumnWidths.Get<Employer>(nameof(Employer.EmpName))),GroupName=InsPlans.FitGroupName(trojanObject.PLANDESC),GroupNum=InsPlans.FitGroupNum(trojanObject.POLICYNO),BenefitNotes=trojanObject.BenefitNotes??"",
 				PlanNote=planNote });
 			if(isUpdatingBenefits) {
 				jsonObjectBody[nameof(ApplyTrojanPlanRequest.Benefits)]=InsPlanEditCalls.ToJson(trojanObject.BenefitList);

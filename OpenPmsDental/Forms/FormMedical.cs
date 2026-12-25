@@ -15,6 +15,7 @@ namespace OpenPmsDental {
 		///<summary>The picture of the grid's info button column (UI-9b-4): 0 Info. The grid takes a list at its own scale (GridColumn.ImageListFactory).</summary>
 		public static readonly EnumIcons[] ArrayIconsImageListInfoButton=new EnumIcons[] { EnumIcons.Info };
 		private ImageList _imageListInfoButton;
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		///<summary>The info button list at the grid's pixel size (UI-9b-4): the grid calls it at its scale and again when the scale changes.</summary>
 		private ImageList GetImageListInfoButton(int sizePixels) {
@@ -79,6 +80,10 @@ namespace OpenPmsDental {
 			_patient=patient;
 			_patientNote=patientNote;
 			_selectedTab=selectedTab;
+			_textLimits.Set<Patient>(textMedUrgNote,nameof(Patient.MedUrgNote));
+			_textLimits.Set<PatientNote>(textMedical,nameof(PatientNote.Medical));
+			_textLimits.Set<PatientNote>(textMedicalComp,nameof(PatientNote.MedicalComp));
+			_textLimits.Set<PatientNote>(textService,nameof(PatientNote.Service));
 			Lan.F(this);
 		}
 
@@ -1426,7 +1431,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			if(!CanLeaveDictation() || !CanSaveDictated()) {
+			if(!CanLeaveDictation() || !CanSaveDictated() || _textLimits.IsTooLong()) {
 				return;
 			}
 			if(comboSmokeStatus.SelectedIndex==0) {//None

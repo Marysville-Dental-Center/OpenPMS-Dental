@@ -130,7 +130,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Returns a unique filename for a previously inserted doc based on the pat's first and last name and docNum with the given extension.</summary>
 		public static string GetUniqueFileNameForPatient(Patient patient,long docNum,string fileExtension) {
 			Meth.NoCheckMiddleTierRole();
-			string fileName=new string((patient.LName+patient.FName).Where(x => Char.IsLetter(x)).ToArray())+docNum.ToString()+fileExtension;//ensures unique name
+			string fileName=TextFit.FileNameWithEnd(TextFit.FileNameLetters(patient.LName,patient.FName),docNum.ToString()+fileExtension);//ensures unique name
 			//there is still a slight chance that someone manually added a file with this name, so quick fix:
 			List<string> listUsedNames=GetAllWithPat(patient.PatNum).Select(x => x.FileName).ToList();
 			while(listUsedNames.Contains(fileName)) {
@@ -189,10 +189,7 @@ namespace OpenPmsDentalBusiness {
 			if(uniqueIdentifier.IsNullOrEmpty()) {//The current date/time stamp, to the 100,000th of a second
 				uniqueIdentifier=DateTime.Now.ToString("yyMMddhhmmssfffff");
 			}
-			string patientNameLastFirst=patient.LName+patient.FName;
-			string fileName=new string(patientNameLastFirst.Where(x => Char.IsLetter(x)).Select(x => x).ToArray());
-			fileName+=uniqueIdentifier+extension;
-			return fileName;
+			return TextFit.FileNameWithEnd(TextFit.FileNameLetters(patient.LName,patient.FName),uniqueIdentifier+extension);
 		}
 
 		///<summary>This is a generic insert statement used to insert documents with custom file names.</summary>
@@ -630,6 +627,24 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				//If fileName is not in listFiles
+				string fileNameToStore=TextFit.CleanFileName(fileName);
+				if(fileNameToStore!=fileName || !ColumnWidths.Get<Document>(nameof(Document.FileName)).Fits(fileName)) {
+					//TEXT-LENGTHS: the record would name no file, and the file would be taken for a new one each time Images opens.
+					fileNameToStore=TextFit.FileName(fileName);
+					while(File.Exists(Path.Combine(Path.GetDirectoryName(listFiles[j]),fileNameToStore))) {
+						fileNameToStore="x"+fileNameToStore;
+					}
+					string pathToStore=Path.Combine(Path.GetDirectoryName(listFiles[j]),fileNameToStore);
+					try {
+						File.Move(listFiles[j],pathToStore);
+					}
+					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+						Logger.WriteLine("A new file of PatNum "+patient.PatNum+" cannot be renamed and is not taken: "+ex.GetType().Name,"ImageStore");
+						continue;
+					}
+					listFiles[j]=pathToStore;
+					fileName=fileNameToStore;
+				}
 				Document document=new Document();
 				string strPrefixResult="";
 				Match match=Regex.Match(fileName,@"^_\d*_");//Check for specific category prefix information. Match should only be if we start with _###_ and not anywhere else.

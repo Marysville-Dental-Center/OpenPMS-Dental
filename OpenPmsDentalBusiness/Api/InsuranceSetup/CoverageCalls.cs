@@ -94,7 +94,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				InsSubNum=SetupListCalls.ToKey(request.InsSubNum),SubscriberID=request.SubscriberID,Patients=request.ListPatients };
 			if(request.PlanNum==0) {
 				coverPatientsRequest.NewPlan=new CoverNewPlan { CarrierNum=SetupListCalls.ToKey(request.CarrierNum),CarrierName=request.CarrierName,
-					CarrierPhone=request.CarrierPhone,EmployerName=request.EmployerName,GroupName=request.GroupName,GroupNum=request.GroupNum };
+					CarrierPhone=request.CarrierPhone,EmployerName=TextFit.Start(request.EmployerName,ColumnWidths.Get<Employer>(nameof(Employer.EmpName))),GroupName=InsPlans.FitGroupName(request.GroupName),
+					GroupNum=InsPlans.FitGroupNum(request.GroupNum) };
 			}
 			return InsuranceCalls.Save<CoverResult>(saved,ApiOperations.CoverPatients,coverPatientsRequest,"",isCreating:true);
 		}

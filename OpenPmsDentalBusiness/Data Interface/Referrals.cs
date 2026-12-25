@@ -526,6 +526,22 @@ namespace OpenPmsDentalBusiness{
 			return true;
 		}
 
+		///<summary>What a referral that is a patient takes from the patient's chart, shortened as the database always stored it: the referral's columns are narrower.</summary>
+		public static void FitFromPatient(Referral referral) {
+			Meth.NoCheckMiddleTierRole();
+			referral.ST=TextFit.Start(referral.ST,ColumnWidths.Get<Referral>(nameof(Referral.ST)));
+			referral.Zip=TextFit.Start(referral.Zip,ColumnWidths.Get<Referral>(nameof(Referral.Zip)));
+			referral.SSN=TextFit.Start(GetSsnToStore(referral.SSN),ColumnWidths.Get<Referral>(nameof(Referral.SSN)));
+			referral.Phone2=TextFit.Start(referral.Phone2,ColumnWidths.Get<Referral>(nameof(Referral.Phone2)));
+		}
+
+		///<summary>An SSN or tax number typed with its dashes (123-45-6789, 12-3456789) without them: the column holds nine characters. Anything else as it was typed.</summary>
+		public static string GetSsnToStore(string ssn) {
+			Meth.NoCheckMiddleTierRole();
+			string digits=(ssn??"").Trim().Replace("-","").Replace(" ","");
+			return digits.Length==9 && digits.All(char.IsAsciiDigit) ? digits : (ssn??"").Trim();
+		}
+
 		///<summary>When importing referrals from forms, we attach them to a referral with LName=Other and FName empty. This single referral gets reused by any import. This method gets that referral, inserting it if it does not yet exist.</summary>
 		public static Referral GetOther(){
 			Referral referral=Referrals.GetFirstOrDefault(x=>x.LName=="Other" && x.FName=="");

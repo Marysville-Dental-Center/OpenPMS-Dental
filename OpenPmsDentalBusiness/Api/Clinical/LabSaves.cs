@@ -47,6 +47,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///with CodeNewerResult, and nothing is stored. ehrLab then is what is stored. patNumFrom: the patient whose chart had the order, 0 when it was not moved;
 		///countImagesLeft: its images that stayed there.</summary>
 		public static void SaveMessage(P.EhrLab ehrLab,bool isEvenIfOlder,out long patNumFrom,out int countImagesLeft) {
+			P.EhrLabs.FitImported(ehrLab);
 			JsonObject jsonObjectBody=MakeBody(ehrLab,"Message");
 			jsonObjectBody["EvenIfOlder"]=isEvenIfOlder;
 			jsonObjectBody["EhrLabNum"]=null;//found by its numbers, as SaveToDB does; one that was saved before the next one was refused has a key by now

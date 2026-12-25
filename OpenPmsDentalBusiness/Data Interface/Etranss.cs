@@ -1280,8 +1280,9 @@ namespace OpenPmsDentalBusiness{
 					sb.Append(procPaidPartial.GetRemarks());
 					listClaimAdjReasonCodes.AddRange(procPaidPartial.ListProcAdjustments.Select(x => x.ReasonCode));
 				}
-				claimProc.ClaimAdjReasonCodes=string.Join(",",listClaimAdjReasonCodes.Distinct());//Save all distinct reason codes as comma delimited list.
-				claimProc.Remarks=sb.ToString();
+				//Save all distinct reason codes as comma delimited list.
+				claimProc.ClaimAdjReasonCodes=TextFit.WholeItems(listClaimAdjReasonCodes.Distinct(),",",ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.ClaimAdjReasonCodes)));
+				claimProc.Remarks=TextFit.AtWord(sb.ToString(),ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
 				if(claim.ClaimType=="PreAuth") {
 					claimProc.Status=ClaimProcStatus.Preauth;
 				}
@@ -1366,7 +1367,7 @@ namespace OpenPmsDentalBusiness{
 				cpByTotal.ProcDate=claim.DateService;
 				cpByTotal.DateEntry=DateTime.Now;
 				cpByTotal.ClinicNum=claim.ClinicNum;
-				cpByTotal.Remarks=string.Join("\r\n",listNotDetachedPaidClaims.Select(x => x.GetRemarks()));
+				cpByTotal.Remarks=TextFit.AtWord(string.Join("\r\n",listNotDetachedPaidClaims.Select(x => x.GetRemarks())),ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
 				cpByTotal.PayPlanNum=insPayPlanNum;
 				cpByTotal.IsNew=true;//Used in FormEtrans835ClaimPay.FillGridProcedures().
 				//Add the total payment to the beginning of the list, so that the ins paid amount for the total payment will be highlighted when FormEtrans835ClaimPay loads.
@@ -1528,7 +1529,7 @@ namespace OpenPmsDentalBusiness{
 			claimPay.ClinicNum=clinicNum;
 			claimPay.CarrierName=x835.PayerName;
 			claimPay.CheckAmt=listClaimProcsAll.Where(x => x.ClaimPaymentNum==0).Sum(x => x.InsPayAmt);//Ignore claimprocs associated to previously finalized payments.
-			claimPay.CheckNum=x835.TransRefNum;
+			ClaimPayments.SetCheckNum(claimPay,x835.TransRefNum);
 			claimPay.PayType=X835.GetInsurancePaymentTypeDefNum(x835.PaymentMethodCode);
 			claimPay.IsPartial=true;//This flag is changed to "false" when the payment is finalized from inside FormClaimPayBatch.
 			if(isAutomatic) {

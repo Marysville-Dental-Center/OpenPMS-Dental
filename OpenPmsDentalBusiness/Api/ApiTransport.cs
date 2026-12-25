@@ -955,7 +955,10 @@ namespace OpenPmsDentalBusiness.Api {
 				if(field=="" || field.Length>200 || !field.All(x => (x>='A' && x<='Z') || (x>='a' && x<='z') || (x>='0' && x<='9') || x=='_' || x=='.' || x=='[' || x==']')) {
 					continue;
 				}
-				listFieldErrors.Add(new ApiFieldError(field,CleanText(fieldError!.Message,300),Clean(fieldError.Code,40,isCode:true)));
+				string code=Clean(fieldError!.Code,40,isCode:true);
+				string message=CleanText(fieldError.Message,300);
+				//TEXT-LENGTHS: the one place that says it for every window; the API's message has the limit, not the field's name.
+				listFieldErrors.Add(new ApiFieldError(field,code==TextFit.CODE_TOO_LONG ? TextFit.GetTooLongText(field,message) : message,code));
 			}
 			return listFieldErrors;
 		}

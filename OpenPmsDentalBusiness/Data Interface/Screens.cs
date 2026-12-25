@@ -171,7 +171,7 @@ namespace OpenPmsDentalBusiness{
 						}
 						break;
 					case "Comments":
-						screen.Comments=sheet.SheetFields[i].FieldValue;
+						screen.Comments=TextFit.AtWord(sheet.SheetFields[i].FieldValue,ColumnWidths.Get<Screen>(nameof(Screen.Comments)));
 						break;
 				}
 			}

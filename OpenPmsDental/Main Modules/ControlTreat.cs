@@ -1774,7 +1774,7 @@ namespace OpenPmsDental{
 					procTP.Surf=procedure.Surf;//for UR, L, etc.
 				}
 				procTP.ProcCode=ProcedureCodes.GetStringProcCode(procedure.CodeNum);
-				procTP.Descript=_listTpRowsMain[gridMain.SelectedIndices[i]].Description;
+				procTP.Descript=TextFit.AtWord(_listTpRowsMain[gridMain.SelectedIndices[i]].Description,ColumnWidths.Get<ProcTP>(nameof(ProcTP.Descript)));
 				if(checkShowFees.Checked) {
 					procTP.FeeAmt=PIn.Double(_listTpRowsMain[gridMain.SelectedIndices[i]].Fee.ToString());
 				}
@@ -2747,7 +2747,7 @@ namespace OpenPmsDental{
 					if(claim.ClaimNote.Length > 0 && !string.IsNullOrEmpty(procedureCode.DefaultClaimNote)) {
 						claim.ClaimNote+="\n";
 					}
-					claim.ClaimNote+=procedureCode.DefaultClaimNote;
+					claim.ClaimNote=TextFit.AtWord(claim.ClaimNote+procedureCode.DefaultClaimNote,ColumnWidths.Get<Claim>(nameof(Claim.ClaimNote)));
 					listCodeNums.Add(procedureCode.CodeNum);
 				}
 				//ProcCur.Update(ProcOld);

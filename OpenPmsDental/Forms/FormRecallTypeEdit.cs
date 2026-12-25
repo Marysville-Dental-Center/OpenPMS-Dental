@@ -318,6 +318,9 @@ namespace OpenPmsDental{
 					return;
 				}
 			}*/
+			if(TextLimits.IsTooLong<RecallType>(RecallTypeCur.Procedures,nameof(RecallType.Procedures),Lan.g(this,"Procedures"))) {
+				return;//a code cut short would be another code
+			}
 			bool hasChanged=false;
 			if(comboSpecial.SelectedIndex==2) {//childProphy
 				if(!textRecallAgeAdult.IsValid()) {

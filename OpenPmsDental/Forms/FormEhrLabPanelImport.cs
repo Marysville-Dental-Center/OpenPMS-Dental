@@ -173,6 +173,7 @@ OBX|4|NM|14927-8^Triglycerides^LN|333123|127|mg/dl|<150| N|||F|||20100920083000"
 					panel.SpecimenCondition=msg.Segments[i].GetFieldFullText(13);
 					panel.ServiceId=msg.Segments[i].GetFieldComponent(4,0);
 					panel.ServiceName=msg.Segments[i].GetFieldComponent(4,1);
+					TextFit.FitRow(panel);
 					LabPanels.Insert(panel);
 				}
 				if(msg.Segments[i].Name==SegmentNameHL7.OBX){//if this is a result within a panel
@@ -184,6 +185,7 @@ OBX|4|NM|14927-8^Triglycerides^LN|333123|127|mg/dl|<150| N|||F|||20100920083000"
 					result.ObsValue=msg.Segments[i].GetFieldFullText(5);
 					result.ObsUnits=msg.Segments[i].GetFieldFullText(6);
 					result.ObsRange=msg.Segments[i].GetFieldFullText(7);
+					TextFit.FitRow(result);
 					LabResults.Insert(result);
 				}
 				//any other kind of segment, continue.

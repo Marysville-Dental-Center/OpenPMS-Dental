@@ -89,7 +89,7 @@ namespace OpenPmsDentalBusiness {
 				PaidOtherIns=Money(claimProc.PaidOtherIns),BaseEst=Money(claimProc.BaseEst),CopayOverride=Money(claimProc.CopayOverride),
 				ProcDate=Date(claimProc.ProcDate),LineNumber=claimProc.LineNumber,DedEst=Money(claimProc.DedEst),DedEstOverride=Money(claimProc.DedEstOverride),
 				InsEstTotal=Money(claimProc.InsEstTotal),InsEstTotalOverride=Money(claimProc.InsEstTotalOverride),
-				PaidOtherInsOverride=Money(claimProc.PaidOtherInsOverride),EstimateNote=claimProc.EstimateNote,WriteOffEst=Money(claimProc.WriteOffEst),
+				PaidOtherInsOverride=Money(claimProc.PaidOtherInsOverride),EstimateNote=TextFit.AtWord(claimProc.EstimateNote,ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.EstimateNote))),WriteOffEst=Money(claimProc.WriteOffEst),
 				WriteOffEstOverride=Money(claimProc.WriteOffEstOverride),ClinicNum=claimProc.ClinicNum,PaymentRow=claimProc.PaymentRow,
 				PayPlanNum=claimProc.PayPlanNum,ClaimPaymentTracking=claimProc.ClaimPaymentTracking,DateSuppReceived=Date(claimProc.DateSuppReceived),
 				DateInsFinalized=Date(claimProc.DateInsFinalized),ClaimAdjReasonCodes=claimProc.ClaimAdjReasonCodes,IsOverpay=claimProc.IsOverpay,

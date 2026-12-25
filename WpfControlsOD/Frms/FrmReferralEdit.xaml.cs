@@ -18,6 +18,8 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental {
 ///<summary></summary>
 	public partial class FrmReferralEdit:FrmODBase {
+		///<summary>An SSN with its two dashes. The nine digits alone are stored (Referrals.GetSsnToStore).</summary>
+		private const int SSN_TYPED_MAX=11;
 		///<summary></summary>
 		public bool IsNew;
 		///<summary></summary>
@@ -31,6 +33,7 @@ namespace OpenPmsDental {
 		private List<ReferralClinicLink> _listReferralClinicLinks;
 		///<summary>Used to keep an in memory list of referral type commlogs. Only used when the referral IsNew.</summary>
 		private List<Commlog> _listCommlogIsNews=new List<Commlog>();
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 
 		///<summary></summary>
 		public FrmReferralEdit(Referral referral){
@@ -38,6 +41,22 @@ namespace OpenPmsDental {
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the referral's phone fields.
 			ClickToCallWpf.AddToField(textPhone,CallKind.Referral,() => ReferralCur?.PatNum??0);
 			ClickToCallWpf.AddToField(textOtherPhone,CallKind.Referral,() => ReferralCur?.PatNum??0);
+			_textLimits.Set<Referral>(textLName,nameof(Referral.LName));
+			_textLimits.Set<Referral>(textFName,nameof(Referral.FName));
+			_textLimits.Set<Referral>(textMName,nameof(Referral.MName));
+			_textLimits.Set<Referral>(textTitle,nameof(Referral.Title));
+			_textLimits.Set<Referral>(textAddress,nameof(Referral.Address));
+			_textLimits.Set<Referral>(textAddress2,nameof(Referral.Address2));
+			_textLimits.Set<Referral>(textCity,nameof(Referral.City));
+			_textLimits.Set<Referral>(textST,nameof(Referral.ST));
+			_textLimits.Set<Referral>(textZip,nameof(Referral.Zip));
+			_textLimits.Set<Referral>(textOtherPhone,nameof(Referral.Phone2));
+			_textLimits.Set<Referral>(textNationalProvID,nameof(Referral.NationalProvID));
+			_textLimits.Set<Referral>(textEmail,nameof(Referral.EMail));
+			_textLimits.Set<Referral>(textBusinessName,nameof(Referral.BusinessName));
+			_textLimits.Set<Referral>(textDisplayNote,nameof(Referral.DisplayNote));
+			_textLimits.Set<Referral>(textNotes,nameof(Referral.Note));
+			textSSN.MaxLength=SSN_TYPED_MAX;
 			ReferralCur=referral;
 			_referralOld=referral.Copy();
 			if(referral.PatNum>0) {
@@ -91,6 +110,7 @@ namespace OpenPmsDental {
 					}
 					ReferralCur.ST=patient.State;	
 					ReferralCur.Zip=patient.Zip;
+					Referrals.FitFromPatient(ReferralCur);
 				}
 				labelPatient.Visible=true;
 				textLName.ReadOnly=true;
@@ -357,6 +377,10 @@ namespace OpenPmsDental {
 			if(!IsNew && !Security.IsAuthorized(EnumPermType.ReferralEdit)) {//User may have add permissions but may not have access to edit.
 				return;
 			}
+			string ssn=Referrals.GetSsnToStore(textSSN.Text);
+			if(_textLimits.IsTooLong() || TextLimits.IsTooLong<Referral>(ssn,nameof(Referral.SSN),groupSSN.Text)) {
+				return;
+			}
 			//25.4: no longer limited to 10 digits. A plain 10-digit number is still stored as 10 digits.
 			string phone=ReferralPhones.GetStorage(textPhone.Text);
 			string phoneError=ReferralPhones.GetError(textPhone.Text);
@@ -397,7 +421,7 @@ namespace OpenPmsDental {
 			ReferralCur.Zip=textZip.Text;
 			ReferralCur.Telephone=phone;
 			ReferralCur.Phone2=textOtherPhone.Text;    
-			ReferralCur.SSN=textSSN.Text;
+			ReferralCur.SSN=ssn;
 			ReferralCur.NationalProvID=textNationalProvID.Text;
 			ReferralCur.EMail=textEmail.Text;
 			ReferralCur.BusinessName=textBusinessName.Text;

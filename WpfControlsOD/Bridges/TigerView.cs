@@ -310,7 +310,7 @@ namespace OpenPmsDental.Bridges {
 			}
 			string newFileName="TV_"+filename.Substring(0,filename.IndexOf('.')+1)+CodeBase.MiscUtils.CreateRandomAlphaNumericString(4);
 			newFileName=newFileName.Replace('.','_'); //Get rid of any periods in the file name.
-			newFileName+=".tig"; //Add extention on to file name after other '.' were replaced.
+			newFileName=TextFit.FileNameWithEnd(newFileName,".tig"); //Add extention on to file name after other '.' were replaced.
 			string newpath=CodeBase.ODFileUtils.CombinePaths(ImageStore.GetPatientFolder(patCur,ImageStore.GetPreferredAtoZpath()),newFileName);
 			Document docCur = new Document();
 			docCur.DocCategory=imageCatDefNum;

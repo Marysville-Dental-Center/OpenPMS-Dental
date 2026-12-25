@@ -14,6 +14,7 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		///<summary>The template a new prescription is made from, 0 for a blank one.</summary>
 		public long RxDefNum;
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>The template's RxNorm code, 0 for none.</summary>
 		public long RxCui;
 		///<summary>The medication saved with a new prescription of a template, 0 for none.</summary>
@@ -34,6 +35,13 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			_rxPat=rxPat;
 			_patient=patient;
+			_textLimits.Set<RxPat>(textDrug,nameof(RxPat.Drug));
+			_textLimits.Set<RxPat>(textSig,nameof(RxPat.Sig));
+			_textLimits.Set<RxPat>(textDisp,nameof(RxPat.Disp));
+			_textLimits.Set<RxPat>(textRefills,nameof(RxPat.Refills));
+			_textLimits.Set<RxPat>(textDosageCode,nameof(RxPat.DosageCode));
+			_textLimits.Set<RxPat>(textNotes,nameof(RxPat.Notes));
+			_textLimits.Set<RxPat>(textPatInstructions,nameof(RxPat.PatientInstruction));
 			Lan.F(this);
 		}
 
@@ -238,6 +246,9 @@ namespace OpenPmsDental{
 
 		///<summary>Attempts to save, returning true if successful.</summary>
 		private bool SaveRx(){
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(!textDate.IsValid() 
 				|| (textDaysOfSupply.Text!="" && !textDaysOfSupply.IsValid())) 
 			{

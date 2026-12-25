@@ -134,7 +134,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private void SendUpdate(ApiSession apiSession,ApiOperation apiOperation,T rowNew,long key,List<ApiRowField> listChanged,string eTag) {
 			JsonObject jsonObjectBody=new JsonObject();
 			foreach(ApiRowField apiRowField in listChanged) {
-				jsonObjectBody[apiRowField.Column.Name]=ApiRowValues.ToSend(_apiRowTable,apiRowField,rowNew);
+				jsonObjectBody[apiRowField.Column.Name]=ToSend(apiRowField,rowNew,apiOperation);
 			}
 			//The key is kept only for the very same update of the very same state: an update that arrived is seen when the row is read again.
 			string signature=jsonObjectBody.ToJsonString();
@@ -252,7 +252,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			foreach(ApiRowField apiRowField in _apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Replace)
 				&& (listChanged.Contains(x) || !ApiLeftOut.IsLeftOut(x,jsonObjectRow))))
 			{
-				jsonObjectItem[apiRowField.Column.Name]=listChanged.Contains(apiRowField) ? ApiRowValues.ToSend(_apiRowTable,apiRowField,rowNew)
+				jsonObjectItem[apiRowField.Column.Name]=listChanged.Contains(apiRowField) ? ToSend(apiRowField,rowNew,_apiRowTable.ReplaceAll!)
 					: jsonObjectRow[apiRowField.Column.Name]?.DeepClone();
 			}
 			return jsonObjectItem;
@@ -349,10 +349,25 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			JsonObject jsonObject=new JsonObject();
 			foreach(ApiRowField apiRowField in _apiRowTable.Fields) {
 				if(apiRowField.Column.Uses.HasFlag(apiRowUse) && !apiRowField.IsStamp && !apiRowField.IsStampOnInsert && !ApiLeftOut.IsNotKnown(apiRowField,row)) {
-					jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(_apiRowTable,apiRowField,row);
+					jsonObject[apiRowField.Column.Name]=ToSend(apiRowField,row,apiRowUse==ApiRowUse.Replace ? _apiRowTable.ReplaceAll! : _apiRowTable.Create!);
 				}
 			}
 			return jsonObject;
+		}
+
+		///<summary>The field's value as it is sent. TEXT-LENGTHS: a text longer than its column is refused here as the API refuses it, with the field and the limit, before anything is
+		///sent: the database cut it without a word.</summary>
+		private JsonNode? ToSend(ApiRowField apiRowField,T row,ApiOperation apiOperation) {
+			if(apiRowField.Column.Kind==ApiRowKind.Text) {
+				string? text=(string?)ApiRowValues.FromField(apiRowField,row);
+				ColumnWidth? columnWidth=ColumnWidths.Find(_apiRowTable.TableName,apiRowField.Column.Name);
+				if(columnWidth!=null && !columnWidth.Fits(text)) {
+					ApiException apiException=TextFit.MakeTooLong(apiOperation,columnWidth,text!);
+					ApiLog.Write(apiException.ToLogLine());
+					throw apiException;
+				}
+			}
+			return ApiRowValues.ToSend(_apiRowTable,apiRowField,row);
 		}
 
 		internal static ApiResponse<JsonObject> SendKept(ApiSession apiSession,object saved,ApiKeptSave apiKeptSave,ApiCall apiCall) {

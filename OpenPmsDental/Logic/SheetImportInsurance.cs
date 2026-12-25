@@ -45,10 +45,10 @@ namespace OpenPmsDental {
 			if(_insSubPicked.SubscriberID!=SubscriberID) {
 				listDifferent.Add("subscriber id");
 			}
-			if(GroupName!=null && InsPlanPicked.GroupName!=GroupName) {
+			if(GroupName!=null && InsPlanPicked.GroupName!=InsPlans.FitGroupName(GroupName)) {
 				listDifferent.Add("group name");
 			}
-			if(GroupNum!=null && InsPlanPicked.GroupNum!=GroupNum) {
+			if(GroupNum!=null && InsPlanPicked.GroupNum!=InsPlans.FitGroupNum(GroupNum)) {
 				listDifferent.Add("group num");
 			}
 			for(int i=0;i<listDifferent.Count;i++) {

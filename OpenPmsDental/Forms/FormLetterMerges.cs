@@ -486,7 +486,7 @@ namespace OpenPmsDental{
 			if(letterMerge.ImageFolder==0) {//This shouldn't happen
 				return new Document();
 			}
-			return ImageStore.ImportArchive(fileSourcePath,letterMerge.ImageFolder,_patient,docNum => letterMerge.Description+docNum,
+			return ImageStore.ImportArchive(fileSourcePath,letterMerge.ImageFolder,_patient,docNum => TextFit.WithEnd(letterMerge.Description,docNum,ColumnWidths.Get<Document>(nameof(Document.Description))),
 				GetFileExtensionForWordDoc(fileSourcePath),documentOrigin:DocumentOrigin.LetterMerge);
 		}
 

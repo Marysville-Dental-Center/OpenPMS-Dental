@@ -441,7 +441,7 @@ namespace OpenPmsDentalBusiness {
 				case InsBlueBookRuleType.GroupNumber:
 					LogText="Rule Type: Allowed fees from received claims with matching Insurance Group Number.";
 					return ListInsBlueBooks.FindAll(x =>	x.ProcDate>=dateLimit && x.ProcCodeNum==codeNum && x.CarrierNum==CarrierPri.CarrierNum
-						&& x.GroupNum==InsPlanPrimaryDental.GroupNum);
+						&& x.GroupNum==TextFit.Start(InsPlanPrimaryDental.GroupNum,ColumnWidths.Get<InsBlueBook>(nameof(InsBlueBook.GroupNum))));//the blue book's column is narrower than the plan's
 				default://InsBlueBookRuleType.InsurancePlan:
 					LogText="Rule Type: Allowed fees from received claims with matching Insurance Plan.";
 					return ListInsBlueBooks.FindAll(x =>	x.ProcDate>=dateLimit	&& x.ProcCodeNum==codeNum && x.PlanNum==InsPlanPrimaryDental.PlanNum);

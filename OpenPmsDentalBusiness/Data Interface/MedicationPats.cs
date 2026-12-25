@@ -98,7 +98,7 @@ namespace OpenPmsDentalBusiness{
 		///If isProvOrder is true, then the medical order provNum will be set to the prescription provNum.  If isProvOrder is false, then the medical order provNum will be set to 0.
 		///The MedDescript and ErxGuid will always be copied from the prescription to the medical order and the medical order MedicationNum will be set to 0.
 		///This method return the medOrderNum for the new/updated medicationPat. Unlike most medical orders this does not create an entry in the medical order table.</summary>
-		public static long InsertOrUpdateMedOrderForRx(RxPat rxPat,long rxCui,bool isProvOrder,bool hasRx=true) {
+		public static long InsertOrUpdateMedOrderForRx(RxPat rxPat,long rxCui,bool isProvOrder,bool hasRx=true,string directions=null) {
 			ClinicalCalls.CheckDirect("MedicationPats.InsertOrUpdateMedOrderForRx");//routed, it is saved with the prescription (PrescriptionSaves)
 			MedicationPat medicationPatOld=null;
 			if(!string.IsNullOrWhiteSpace(rxPat.ErxGuid)) {//This check prevents an extra db call when making a new prescription manually inside OD.
@@ -131,7 +131,7 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			medicationPat.ErxGuid=rxPat.ErxGuid;
-			medicationPat.PatNote=rxPat.Sig;
+			medicationPat.PatNote=directions??rxPat.Sig;//whole, when the Sig is cut to its column
 			medicationPat.PatNum=rxPat.PatNum;
 			if(isProvOrder) {
 				medicationPat.ProvNum=rxPat.ProvNum;

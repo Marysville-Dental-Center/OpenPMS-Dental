@@ -1356,7 +1356,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 								if(claimProcCur.Remarks!="") {
 									claimProcCur.Remarks+=",";
 								}
-								claimProcCur.Remarks+=listNoteFields[noteNumber];//Guarenteed 1 item in list
+								claimProcCur.Remarks=TextFit.AtWord(claimProcCur.Remarks+listNoteFields[noteNumber],ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));//Guarenteed 1 item in list
 							}
 							break;
 					}
@@ -2968,7 +2968,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 							break;
 					}
 				}
-				ClaimProcByTotal.Remarks+=string.Join("\r\n",listClaimProcNotes);
+				ClaimProcByTotal.Remarks=TextFit.AtWord(ClaimProcByTotal.Remarks+string.Join("\r\n",listClaimProcNotes),ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
 				#endregion
 			}
 		}

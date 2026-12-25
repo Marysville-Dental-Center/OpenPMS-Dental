@@ -739,6 +739,24 @@ namespace OpenPmsDentalBusiness{
 			return string.IsNullOrEmpty(ehrLab.PlacerOrderNum) ? ehrLab.FillerOrderNum : ehrLab.PlacerOrderNum;
 		}
 
+		///<summary>TEXT-LENGTHS: the texts of an order from another system, each made to fit its column.</summary>
+		public static void FitImported(EhrLab ehrLab) {
+			Meth.NoCheckMiddleTierRole();
+			TextFit.FitRow(ehrLab);
+			ehrLab.ListEhrLabNotes.ForEach(TextFit.FitRow);
+			foreach(EhrLabResult ehrLabResult in ehrLab.ListEhrLabResults) {
+				TextFit.FitRow(ehrLabResult);
+				ehrLabResult.ListEhrLabResultNotes.ForEach(TextFit.FitRow);
+			}
+			ehrLab.ListEhrLabResultsCopyTo.ForEach(TextFit.FitRow);
+			ehrLab.ListRelevantClinicalInformations.ForEach(TextFit.FitRow);
+			foreach(EhrLabSpecimen ehrLabSpecimen in ehrLab.ListEhrLabSpecimens) {
+				TextFit.FitRow(ehrLabSpecimen);
+				ehrLabSpecimen.ListEhrLabSpecimenCondition.ForEach(TextFit.FitRow);
+				ehrLabSpecimen.ListEhrLabSpecimenRejectReason.ForEach(TextFit.FitRow);
+			}
+		}
+
 		///<summary>Saves EhrLab to DB and all child elements.  Note: this can be used to overwrite new data with old data when viewing old messages.  
 		///Make sure you want to save all new data.  An order that was in another patient's chart moves to this one, with a line in the security log of both.</summary>
 		public static EhrLab SaveToDB(EhrLab ehrLab) {

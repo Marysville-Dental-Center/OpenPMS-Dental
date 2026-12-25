@@ -375,7 +375,7 @@ namespace OpenPmsDental {
 			}
 			eFormDef.ListEFormFieldDefs=EFormFieldDefs.GetDeepCopy().FindAll(x=>x.EFormDefNum==eFormDef.EFormDefNum);
 			//List<EFormFieldDef> listEFormFieldDef=EFormFieldDefs.GetWhere(x => x.EFormDefNum==_listEFormDefsCustom[idx].EFormDefNum);
-			eFormDef.Description+=" Copy";
+			eFormDef.Description=TextFit.WithEnd(eFormDef.Description," Copy",ColumnWidths.Get<EFormDef>(nameof(EFormDef.Description)));
 			eFormDef.DateTCreated=DateTime.Now;
 			//_listEFormDefsCustom.Add(eFormDef);
 			long eFormDefNum=EFormDefs.Insert(eFormDef);

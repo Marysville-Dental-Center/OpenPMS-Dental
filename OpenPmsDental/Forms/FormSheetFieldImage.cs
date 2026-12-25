@@ -82,9 +82,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Only allowed to import an image.");
 				return;
 			}
+			string fileNameStored=TextFit.FileName(Path.GetFileName(importFilePath));//as the field can name it (TEXT-LENGTHS)
 			string newName=importFilePath;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				newName=ODFileUtils.CombinePaths(SheetUtil.GetImagePath(),Path.GetFileName(importFilePath));
+				newName=ODFileUtils.CombinePaths(SheetUtil.GetImagePath(),fileNameStored);
 				if(File.Exists(newName)) {
 					MsgBox.Show(this,"A file of that name already exists in SheetImages.  Please rename the file before importing.");
 					return;
@@ -92,18 +93,18 @@ namespace OpenPmsDental {
 				File.Copy(importFilePath,newName);
 			}
 			else if(CloudStorage.IsCloudStorage) {
-				if(CloudStorage.FileExists(ODFileUtils.CombinePaths(SheetUtil.GetImagePath(),Path.GetFileName(importFilePath)))) {
+				if(CloudStorage.FileExists(ODFileUtils.CombinePaths(SheetUtil.GetImagePath(),fileNameStored))) {
 					MsgBox.Show(this,"A file of that name already exists in SheetImages.  Please rename the file before importing.");
 					return;
 				}
 				UI.ProgressWin progressWin=new UI.ProgressWin();
 				progressWin.StartingMessage="Uploading...";
-				progressWin.ActionMain=() => CloudStorage.Upload(SheetUtil.GetImagePath(),Path.GetFileName(importFilePath),File.ReadAllBytes(importFilePath));
+				progressWin.ActionMain=() => CloudStorage.Upload(SheetUtil.GetImagePath(),fileNameStored,File.ReadAllBytes(importFilePath));
 				progressWin.ShowDialog();
 				if(progressWin.IsCancelled){
 					return;
 				}
-				newName=Path.GetFileName(importFilePath);
+				newName=fileNameStored;
 				//It would be nice to save the image somewhere so that we don't have to download it again.
 			}			
 			FillCombo();

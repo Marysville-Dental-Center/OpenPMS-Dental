@@ -252,6 +252,14 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			List<long> listBlockoutTypeDefNums=listBoxBlockoutTypes.GetListSelected<Def>().Select(x=>x.DefNum).ToList();
+			string blockoutTypes=String.Join(",",listBlockoutTypeDefNums);
+			if(TextLimits.IsTooLong<AppointmentType>(blockoutTypes,nameof(AppointmentType.BlockoutTypes),Lan.g(this,"Blockout Types"))
+				|| TextLimits.IsTooLong<AppointmentType>(String.Join(",",_listProcedureCodes.Select(x => x.ProcCode)),nameof(AppointmentType.CodeStr),Lan.g(this,"Procedures"))
+				|| TextLimits.IsTooLong<AppointmentType>(String.Join(",",_listProcedureCodesRequired.Select(x => x.ProcCode)),nameof(AppointmentType.CodeStrRequired),Lan.g(this,"Required Procedures")))
+			{
+				return;//a code or number cut short would be another one
+			}
 			AppointmentTypeCur.AppointmentTypeName=textName.Text;
 			if(AppointmentTypeCur.AppointmentTypeColor!=butColor.BackColor) {
 				AppointmentTypeCur.AppointmentTypeColor=butColor.BackColor;
@@ -277,8 +285,6 @@ namespace OpenPmsDental {
 			if(radioButtonAll.Checked) {
 				AppointmentTypeCur.RequiredProcCodesNeeded=EnumRequiredProcCodesNeeded.All;
 			}
-			List<long> listBlockoutTypeDefNums=listBoxBlockoutTypes.GetListSelected<Def>().Select(x=>x.DefNum).ToList();
-			string blockoutTypes=String.Join(",",listBlockoutTypeDefNums);
 			AppointmentTypeCur.BlockoutTypes=blockoutTypes;
 			if(_stringBuilderTime.Length>0) {
 				AppointmentTypeCur.Pattern=Appointments.ConvertPatternTo5(_stringBuilderTime.ToString());

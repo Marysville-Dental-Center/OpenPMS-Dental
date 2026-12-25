@@ -279,7 +279,7 @@ namespace OpenPmsDentalBusiness {
 			if(!onlyMatching) {
 				return listInsPlans;
 			}
-			string groupNumNorm=EFormInsPick.NormalizeSubscriberID(groupNum).ToLower();
+			string groupNumNorm=EFormInsPick.NormalizeSubscriberID(InsPlans.FitGroupNum((groupNum??"").Trim())).ToLower();
 			string employerNorm=(employer??"").Trim().ToLower();
 			return listInsPlans.FindAll(x =>
 				(groupNumNorm=="" || EFormInsPick.NormalizeSubscriberID(x.GroupNum).ToLower()==groupNumNorm)
@@ -363,8 +363,8 @@ namespace OpenPmsDentalBusiness {
 				insPlan=new InsPlan();
 				SetNullStringsEmpty(insPlan);
 				insPlan.CarrierNum=carrier.CarrierNum;
-				insPlan.GroupName=insPending.GroupName.Trim();
-				insPlan.GroupNum=insPending.GroupNum.Trim();
+				insPlan.GroupName=InsPlans.FitGroupName(insPending.GroupName.Trim());
+				insPlan.GroupNum=InsPlans.FitGroupNum(insPending.GroupNum.Trim());
 				insPlan.EmployerNum=Employers.GetEmployerNum(insPending.Employer.Trim());
 				insPlan.PlanType=PrefC.GetBool(PrefName.InsDefaultPPOpercent) ? "p" : "";
 				insPlan.CobRule=(EnumCobRule)PrefC.GetInt(PrefName.InsDefaultCobRule);

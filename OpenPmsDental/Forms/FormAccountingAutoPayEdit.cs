@@ -93,6 +93,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please add at least one account to the pick list first.");
 				return;
 			}
+			if(TextLimits.IsTooLong<AccountingAutoPay>(string.Join(",",_listAccountNums),nameof(AccountingAutoPay.PickList),Lan.g(this,"Pick List"))) {
+				return;//an account number cut short would be another account
+			}
 			AccountingAutoPayCur.PayType=_listDefsPaymentTypes[comboPayType.SelectedIndex].DefNum;
 			AccountingAutoPayCur.PickList="";
 			for(int i=0;i<_listAccountNums.Count;i++){

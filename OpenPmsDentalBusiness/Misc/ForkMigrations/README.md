@@ -34,7 +34,8 @@ A new step that plain SQL can express is a SQL file instead of a class ([cross-p
    plain client and records them exactly as `ForkMigrationRunner` does (`ForkMigrationsApplied`, `ForkSchemaLevel`), so whichever runs
    first, the other finds the step applied. That is why rules 3 and 6 matter outside the program. The program's runner stays the fallback
    until every area goes through the API; a build and its steps ship together, since an older build refuses a newer database.
-8. Regenerate `db/init/new-database.sql` (`tools/New-InitSql.ps1` on Windows, or `python3 -I tools/initsql.py build` anywhere) and commit it with the step.
+8. Regenerate `db/init/new-database.sql` (`tools/New-InitSql.ps1` on Windows, or `python3 -I tools/initsql.py build` anywhere) and commit it with the step. Then run
+   `python3 tools/column_widths.py`, which writes the widths of the text columns from it ([text-lengths.md](../../../docs/specs/text-lengths.md)).
 
 ## Steps and order
 

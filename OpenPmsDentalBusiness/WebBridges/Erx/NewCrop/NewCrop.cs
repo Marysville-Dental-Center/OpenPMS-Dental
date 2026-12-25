@@ -114,9 +114,16 @@ namespace OpenPmsDentalBusiness {
 			string xmlResponse=Encoding.UTF8.GetString(xmlResponseBytes);
 			if(xmlResponse=="") {//An empty result means that the patient does not currently have any active medications in eRx.
 				xmlResponse="<emptyResult/>";//At least one node is needed below to prevent crashing.
-				//We need to continue to the bottom of this function even when there are no active medications,
+				//We need to continue to the bottom of StorePrescriptions even when there are no active medications,
 				//so that we can discontinue any medications in the database which were active that are now discontinued in eRx.
 			}
+			return StorePrescriptions(patNum,xmlResponse,ref listNewRx);
+		}
+
+		///<summary>Stores the prescriptions of NewCrop's answer. False when it is not XML: nothing is stored then. Its message to the pharmacist, if it has one, is not read: it
+		///is not for the patient, and every field filled here but Notes prints.</summary>
+		public static bool StorePrescriptions(long patNum,string xmlResponse,ref List<RxPat> listNewRx) {
+			Meth.NoCheckMiddleTierRole();
 			//The response holds PHI, so it is never written to a temp file or a log.
 			XmlDocument xml=new XmlDocument();
 			try {
@@ -236,7 +243,7 @@ namespace OpenPmsDentalBusiness {
 							rxOld=RxPats.GetErxByIdForPat(nodeRxField.Value);
 							medOrderOld=MedicationPats.GetMedicationOrderByErxIdAndPat(nodeRxField.Value,patNum);
 							break;
-						case "prescriptionnotes"://from the Additional Sig box at the bottom
+						case "prescriptionnotes"://from the Additional Sig box at the bottom: directions for the patient, not notes
 							additionalSig=nodeRxField.Value;
 							break;
 						case "refills"://ex 1
@@ -273,7 +280,8 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				SetProvNum(rx,rxOld,strProvNumOrNpi);
-				long medicationPatNum=Erx.InsertOrUpdateErxMedication(rxOld,rx,rxCui,strDrugName,strGenericName,isProv);
+				string directions=ErxTexts.MakeStored(rx,rxOld);
+				long medicationPatNum=Erx.InsertOrUpdateErxMedication(rxOld,rx,directions,rxCui,strDrugName,strGenericName,isProv);
 				listActiveMedicationPatNums.Add(medicationPatNum);
 				if(rxOld==null) {//Only add the rx if it is new.  We don't want to trigger automation for existing prescriptions.
 					listNewRx.Add(rx);

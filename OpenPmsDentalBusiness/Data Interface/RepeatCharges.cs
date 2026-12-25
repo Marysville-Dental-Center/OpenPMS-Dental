@@ -637,6 +637,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
+			procedure.BillingNote=TextFit.AtWord(procedure.BillingNote,ColumnWidths.Get<Procedure>(nameof(Procedure.BillingNote)));
 			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
 				procedure.SiteNum=pat.SiteNum;
 			}

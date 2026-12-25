@@ -360,7 +360,7 @@ namespace OpenPmsDentalBusiness {
 			_segNum++;
 			//REF01: Useless
 			//REF02:
-			member.GroupNum=member.MemberPolicyNumber.ReferenceId;
+			member.GroupNum=InsPlans.FitGroupNum(member.MemberPolicyNumber.ReferenceId);//as the plans have it, which it is compared with
 			//REF03: Not used
 			//REF04: Not used
 		}

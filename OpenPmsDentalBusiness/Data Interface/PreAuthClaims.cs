@@ -221,7 +221,7 @@ namespace OpenPmsDentalBusiness {
 					if(claim.ClaimNote.Length>0 && !string.IsNullOrEmpty(procedureCode.DefaultClaimNote)) {
 						claim.ClaimNote+="\n";
 					}
-					claim.ClaimNote+=procedureCode.DefaultClaimNote;
+					claim.ClaimNote=TextFit.AtWord(claim.ClaimNote+procedureCode.DefaultClaimNote,ColumnWidths.Get<Claim>(nameof(Claim.ClaimNote)));
 					listCodeNumsNoted.Add(procedureCode.CodeNum);
 				}
 			}

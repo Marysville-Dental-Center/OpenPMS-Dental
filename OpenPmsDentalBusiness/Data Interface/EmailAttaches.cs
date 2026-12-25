@@ -62,6 +62,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EmailAttachCrud.SelectOne(emailAttachNum);
 		}
 
+		///<summary>A name for a stored attachment: the date, the time and four letters, which make it unique, and the name it is shown by, shortened and with its ending
+		///(TextFit.FileName), so that the record has the whole name of its file.</summary>
+		public static string GetNewFileName(string displayedFileName) {
+			Meth.NoCheckMiddleTierRole();
+			return DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+"_"+MiscUtils.CreateRandomAlphaNumericString(4)+"_"
+				+TextFit.FileName(displayedFileName);
+		}
+
 		///<summary>Throws exceptions.  Creates a new file within the Out subfolder of the email attachment path (inside OpenDentImages) and returns an EmailAttach object referencing the new file.  The displayFileName will always contain valid file name characters, because it is either a hard coded value or is based on an existing valid file name.  The actual file name will end with the displayFileName, so that the actual files are easier to locate and have the same file extension as the displayedFileName.</summary>
 		public static EmailAttach CreateAttach(string displayedFileName,byte[] byteArrayData) {
 			Meth.NoCheckMiddleTierRole();
@@ -84,7 +92,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			EmailAttach emailAttach=new EmailAttach();
 			emailAttach.DisplayedFileName=displayedFileName;
-			actualFileName=ODFileUtils.CleanFileName(actualFileName);//Clean the actual file name for the OS.
+			actualFileName=TextFit.CleanFileName(actualFileName);//Clean the actual file name for the OS and the column.
 			if(String.IsNullOrEmpty(emailAttach.DisplayedFileName)) {
 				//This could only happen for malformed incoming emails, but should not happen.  Name uniqueness is virtually guaranteed below.
 				//The actual file name will not have an extension, so the user will be asked to pick the program to open the attachment with when
@@ -107,9 +115,7 @@ namespace OpenPmsDentalBusiness{
 						}
 					}
 					//Display name is tacked onto actual file name last as to ensure file extensions are the same.
-					emailAttach.ActualFileName=FileAtoZ.CombinePaths(subDir,
-						DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()
-							+"_"+MiscUtils.CreateRandomAlphaNumericString(4)+"_"+ODFileUtils.CleanFileName(emailAttach.DisplayedFileName));
+					emailAttach.ActualFileName=FileAtoZ.CombinePaths(subDir,GetNewFileName(emailAttach.DisplayedFileName));
 				}
 			}
 			else {

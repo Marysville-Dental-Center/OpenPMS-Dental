@@ -83,17 +83,11 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Returns the name of the ImageFolder. Removes any non letter to the patient's name.</summary>
+		///<summary>Returns the name of the ImageFolder: the letters of the patient's name, as many as fit the column, and the patient's number, which makes it unique and is never cut.
+		///For a patient that has no folder yet: a folder keeps its name.</summary>
 		public static string GetImageFolderName(Patient pat) {
-			string name=pat.LName+pat.FName;
-			string folder="";
-			for(int i=0;i<name.Length;i++) {
-				if(Char.IsLetter(name,i)) {
-					folder+=name.Substring(i,1);
-				}
-			}
-			folder+=pat.PatNum.ToString();//ensures unique name
-			return folder;
+			string patNum=pat.PatNum.ToString();
+			return TextFit.FileNameLetters(pat.LName,pat.FName,(int)ColumnWidths.Get<Patient>(nameof(Patient.ImageFolder)).Max-patNum.Length)+patNum;
 		}
 
 		///<summary>Will create folder if needed.  Will validate that folder exists.</summary>
@@ -737,7 +731,9 @@ namespace OpenPmsDentalBusiness {
 					Documents.Insert(doc);
 					doc=Documents.GetByNum(doc.DocNum);
 					doc.Description=funcDescription(doc.DocNum.ToString());
-					string fileName=ODFileUtils.CleanFileName(doc.Description);
+					string docNum=doc.DocNum.ToString();
+					bool isNumberLast=doc.Description.EndsWith(docNum);
+					string fileName=TextFit.FileNameWithEnd(isNumberLast ? doc.Description.Substring(0,doc.Description.Length-docNum.Length) : doc.Description,isNumberLast ? docNum : "");
 					while(patFolder!="" && FileAtoZ.Exists(FileAtoZ.CombinePaths(patFolder,fileName+extension))) {
 						fileName+="x";
 					}
@@ -1181,6 +1177,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Saves image obtained from eClipboard as well as inserting it into the database. Call ImageCaptureXs.SaveImageCaptureXs() to properly set up parameters. Returns Document</summary>
 		public static Document ImportImage(byte[] imageBytes,string header,Patient pat,long defNum,EncoderParameters encoderParams,ImageCodecInfo imgCodecInfo) {
 			//Format the description and part of the file name to be used when saving the image. Appends a number at the end if the file name already exists
+			header=TextFit.FileNameWithEnd(header,"");
 			string getDocDescription(string header,string fileFolderPath,long patNum,string date) {
 				string cleanFileName=ODFileUtils.CleanFileName($@"{patNum}_{header}_{date}.bmp");
 				if(!File.Exists($@"{fileFolderPath}\{cleanFileName}")) {

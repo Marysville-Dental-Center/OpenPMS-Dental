@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			if(!foundVersionID) {//If the current version isn't already in the list
-				cpt.VersionIDs+=','+versionID;  //VersionID should never be blank for an existing code... should we check?
+				cpt.VersionIDs=TextFit.WholeItems(listVersionIDs.Append(versionID),",",ColumnWidths.Get<Cpt>(nameof(Cpt.VersionIDs)));  //VersionID should never be blank for an existing code... should we check?
 			}
 			if(string.Compare(versionID,versionIDMax)>=0) { //If newest version
 				cpt.Description=description;

@@ -77,7 +77,9 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				Service=ToService(erxOption),Prescriptions=listErxPrescriptions }).Value!;
 		}
 
-		///<summary>A prescription as the service has it, for Sync: the columns of the row the program would store, cut to their length.</summary>
+		///<summary>A prescription as the service has it, for Sync: the columns of the row the program would store, cut to their length. TEXT-LENGTHS: Sig and Notes are cut only until
+		///syncErxPrescriptions of the pinned specification takes them whole (up to 20,000 characters); the API then keeps long directions whole in Patient Instructions and the medication list,
+		///as ErxTexts does on the program's own path.</summary>
 		public static ErxPrescription MakeErxPrescription(string externalId,RxPat rxPat,long rxCui,string drugName,string genericName,bool isProvOrder) {
 			return new ErxPrescription { ExternalId=externalId,Do=DoSave,RxDate=ClinicalCalls.ToDate(rxPat.RxDate),Drug=Cut(rxPat.Drug,255),DrugName=Cut(drugName,255),
 				GenericName=Cut(genericName,255),RxCui=Math.Max(rxCui,0),Sig=Cut(rxPat.Sig,255),Disp=Cut(rxPat.Disp,255),Refills=rxPat.Refills==null ? null : Cut(rxPat.Refills,30),

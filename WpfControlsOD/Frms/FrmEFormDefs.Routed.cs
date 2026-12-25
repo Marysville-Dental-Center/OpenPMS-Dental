@@ -42,7 +42,7 @@ namespace OpenPmsDental {
 			if(!SetupListsL.TrySave(() => {
 				EFormDefRead eFormDefRead=LayoutSaves.ReadEFormDef(eFormDefNum);
 				eFormDef=eFormDefRead.EFormDef;
-				eFormDef.Description+=" Copy";
+				eFormDef.Description=TextFit.WithEnd(eFormDef.Description," Copy",ColumnWidths.Get<EFormDef>(nameof(EFormDef.Description)));
 				new EFormDefWindowSave(0,"").Save(eFormDef,eFormDefRead.ListLanguagePats);
 			}))
 			{

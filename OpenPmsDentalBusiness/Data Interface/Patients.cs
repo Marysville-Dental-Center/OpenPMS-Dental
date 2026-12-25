@@ -5132,6 +5132,7 @@ namespace OpenPmsDentalBusiness {
 				referral.Zip=patient.Zip;
 				referral.Telephone=ReferralPhones.FromPatientPhone(patient.HmPhone);//25.4: the same copy as Edit Referral (up to 30 characters)
 				referral.EMail=patient.Email;
+				Referrals.FitFromPatient(referral);
 				Referrals.Update(referral,referralOld);
 				Referrals.RefreshCache();
 			}

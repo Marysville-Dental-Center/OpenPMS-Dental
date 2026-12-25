@@ -392,6 +392,20 @@ namespace M2INSPLANTests {
 			insPlanOwn.GroupNum="G2";
 			Assert.IsNull(EtransL.GetInsPlanMatching834(new List<InsPlan> { insPlanOwn },insPlanNew,insPlanOwn));
 		}
+
+		///<summary>TEXT-LENGTHS: the plan has the first 50 characters of the number, the file all of them: each import found another plan and edited or made one.</summary>
+		[TestMethod]
+		public void Import834_AGroupNumberLongerThanTheColumn_FindsItsPlan() {
+			string groupNum=new string('7',30)+new string('8',30);
+			InsPlan insPlan=NewPlan();
+			insPlan.GroupNum=groupNum;
+			InsPlans.Update(insPlan);
+			InsPlan insPlanStored=InsPlans.GetPlan(insPlan.PlanNum,null);
+			Assert.AreEqual(50,insPlanStored.GroupNum.Length);
+			InsPlan insPlanNew=new InsPlan { GroupNum=InsPlans.FitGroupNum(groupNum),FilingCode=insPlanStored.FilingCode,EmployerNum=insPlanStored.EmployerNum };
+			Assert.AreEqual(0,EtransL.GetContradictions834(insPlanStored,insPlanNew).Count);
+			Assert.AreEqual(insPlan.PlanNum,InsPendings.GetPlanMatches(insPlanStored.CarrierNum,groupNum,"",onlyMatching:true).Single(x => x.PlanNum==insPlan.PlanNum).PlanNum);
+		}
 		#endregion 834 import (8 to 10)
 
 		#region Sheet import (18)

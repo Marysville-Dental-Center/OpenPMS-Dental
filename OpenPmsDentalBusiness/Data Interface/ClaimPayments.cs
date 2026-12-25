@@ -230,6 +230,19 @@ namespace OpenPmsDentalBusiness{
 				GetNumbersOfRows(claimPayment.ClaimPaymentNum).Append(claimPayment.CheckNum).ToArray());
 		}
 
+		///<summary>The check or trace number of an electronic remittance advice, which can be longer than the payment's column: the payment then has its beginning, as always, and
+		///its note the whole number, to look for at the bank. ERAs are compared by their own number (etrans835.TransRefNum), never by the payment's.</summary>
+		public static void SetCheckNum(ClaimPayment claimPayment,string checkNum) {
+			Meth.NoCheckMiddleTierRole();
+			claimPayment.CheckNum=TextFit.Start(checkNum,ColumnWidths.Get<ClaimPayment>(nameof(ClaimPayment.CheckNum)));
+			if(claimPayment.CheckNum==(checkNum??"")) {
+				return;
+			}
+			string noteNum=Lans.g("X835","Check or EFT trace number:")+" "+checkNum;
+			claimPayment.Note=string.IsNullOrEmpty(claimPayment.Note) ? noteNum : claimPayment.Note+"\r\n"+noteNum;
+			claimPayment.ProcessorNote=checkNum;//not a card's number, however many digits it has (GetNoteToStore)
+		}
+
 		///<summary>The numbers that the payment's own rows have: those of its electronic remittance advice (835) and of PaySuite.</summary>
 		public static List<string> GetNumbersOfRows(long claimPaymentNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

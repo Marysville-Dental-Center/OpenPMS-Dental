@@ -151,7 +151,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			SheetDef sheetDef=grid2.SelectedTag<SheetDef>();
-			sheetDef.Description=sheetDef.Description+"2";
+			sheetDef.Description=TextFit.WithEnd(sheetDef.Description,"2",ColumnWidths.Get<SheetDef>(nameof(SheetDef.Description)));
 			SheetDefs.GetFieldsAndParameters(sheetDef);
 			sheetDef.IsNew=true;
 			SetupListsL.TrySave(() => SheetDefs.InsertOrUpdate(sheetDef,isOldSheetDuplicate:sheetDef.DateTCreated.Year < 1880));

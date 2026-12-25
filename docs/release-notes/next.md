@@ -702,6 +702,25 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **Central Manager:** syncing users no longer deletes alert subscriptions in the practices' databases. Subscriptions lost in an earlier sync have to be set again in Edit User, Alert Subs.
 - A new database no longer asks to run a one-time routine when Tasks is opened (step 2026122210).
 
+### Long texts
+
+A text that was longer than its place in the database lost its end without a word. Now a box takes no more than can be stored. When a pasted text does not fit, one line under the box says that its end was left out. When something is still
+too long at Save (an auto note, for example), the window names the box and stays open with the text ([port note](../port-notes/TEXT-LENGTHS.md)). In this version for the places where the end matters most:
+
+- **Prescriptions:** directions (Sig), notes, drug, amount and refills, also in the templates. The chart could have less than the printed prescription. **Look at older ones:** a prescription whose directions or notes are exactly 255
+  characters long may have lost their end. A query that finds them, and changes nothing, is in [the design](../specs/text-lengths.md#7-stored-texts-that-were-cut-before).
+- **Prescriptions from NewCrop and DoseSpot:** directions that are too long end with "... (see Patient Instructions)", and are whole in Patient Instructions and in the medication list. Long notes end with "..." and are nowhere else:
+  they never print. What was entered here on such a prescription (pharmacy, procedure, notes, Patient Instructions) stays when the service sends it again.
+- **The urgent medical note,** and the check number and bank of a payment.
+- **An ERA with a check or trace number of more than 25 characters:** the insurance payment's note has the whole number, to find it at the bank.
+- **Insurance from an 834 file, Trojan or an imported form with a very long group number or name** finds its plan again. Before, each import took it for another plan.
+- **Lists that got too long** (procedures of a recall type, clinics of a fee schedule group, accounts of automatic payment entries, an appointment type's lists, a tooth range): the window says so. The last code or number was cut, and
+  meant another one.
+- **An SSN with dashes in Edit Referral** keeps all its digits.
+- **Files with long names, or with a character such as an emoji:** an attachment or image could not be opened again, or could not be saved. Its name is shortened now, and keeps its ending. Such a file put into a patient's folder by
+  hand is no longer added again each time Imaging opens.
+- **A patient with a very long name** always has an image folder of their own.
+
 ### Images, sheets and eForms
 
 ([port note](../port-notes/BUGS-IMAGES.md))

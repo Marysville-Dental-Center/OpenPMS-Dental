@@ -199,7 +199,9 @@ namespace OpenPmsApi.Tests {
 			int i=seed*100;
 			foreach(ApiRowField apiRowField in apiRowTable.Fields) {
 				i++;
-				apiRowField.FieldInfo.SetValue(row,MakeValue(apiRowField,i));
+				object value=MakeValue(apiRowField,i);
+				B.ColumnWidth? columnWidth=value is string ? B.ColumnWidths.Find(apiRowTable.TableName,apiRowField.Column.Name) : null;
+				apiRowField.FieldInfo.SetValue(row,columnWidth==null ? value : B.TextFit.Start((string)value,columnWidth));//a longer one is refused
 			}
 			return row;
 		}
@@ -218,7 +220,7 @@ namespace OpenPmsApi.Tests {
 				case ApiRowKind.YesNo:
 					return true;
 				case ApiRowKind.Text:
-					return "Synthetic \"text\" \\ <é> "+i.ToString(CultureInfo.InvariantCulture)+"\r\nsecond line";
+					return (char)('A'+i%26)+" synthetic \"text\" \\ <é> "+i.ToString(CultureInfo.InvariantCulture)+"\r\nsecond line";
 				case ApiRowKind.Date:
 					return dateTime.Date;
 				case ApiRowKind.DateTime:

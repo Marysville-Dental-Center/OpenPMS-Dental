@@ -127,7 +127,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			alertCategory.IsHQCategory=false;
-			alertCategory.Description+=Lan.g(this,"(Copy)");
+			alertCategory.Description=TextFit.WithEnd(alertCategory.Description,Lan.g(this,"(Copy)"),ColumnWidths.Get<AlertCategory>(nameof(AlertCategory.Description)));
 			//alertCategory.AlertCategoryNum reflects the original pre-copied PK. After Insert this will be a new PK for the new row.
 			List<AlertCategoryLink> listAlertCategoryLinks=AlertCategoryLinks.GetForCategory(alertCategory.AlertCategoryNum);
 			alertCategory.AlertCategoryNum=AlertCategories.Insert(alertCategory);

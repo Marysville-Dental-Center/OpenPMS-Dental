@@ -43,7 +43,8 @@ namespace OpenPmsDentalBusiness {
 		///the correct external ID after syncing with DoseSpot.</summary>
 		public static string UnsentPrefix="Unsent";
 
-		public static long InsertOrUpdateErxMedication(RxPat rxPatOld,RxPat rxPat,long rxCui,string strDrugName,string strGenericName,bool isProv,bool canInsertRx=true) {
+		///<summary>directions: whole, for the medication list (ErxTexts.MakeStored); rxPat has them as they are stored.</summary>
+		public static long InsertOrUpdateErxMedication(RxPat rxPatOld,RxPat rxPat,string directions,long rxCui,string strDrugName,string strGenericName,bool isProv,bool canInsertRx=true) {
 			if(rxPatOld==null) {
 				if(canInsertRx) {
 					rxPat.IsNew=true;//Might not be necessary, but does not hurt.
@@ -91,7 +92,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			//MedicationNum of 0, because we do not want to bloat the medication list in OD.
 			//In this special situation, we instead set the MedDescript, RxCui and ErxGuid columns.
-			return MedicationPats.InsertOrUpdateMedOrderForRx(rxPat,rxCui,isProv,canInsertRx);
+			return MedicationPats.InsertOrUpdateMedOrderForRx(rxPat,rxCui,isProv,canInsertRx,directions);
 		}
 
 		///<summary>Throws exception if anything about the practice information is not valid.

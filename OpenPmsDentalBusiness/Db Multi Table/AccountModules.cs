@@ -3665,7 +3665,7 @@ namespace OpenPmsDentalBusiness {
 					if(claim.ClaimNote.Length > 0 && !string.IsNullOrEmpty(procCodeCur.DefaultClaimNote)) {
 						claim.ClaimNote+="\n";
 					}
-					claim.ClaimNote+=procCodeCur.DefaultClaimNote;
+					claim.ClaimNote=TextFit.AtWord(claim.ClaimNote+procCodeCur.DefaultClaimNote,ColumnWidths.Get<Claim>(nameof(Claim.ClaimNote)));
 					listCodeNums.Add(procCodeCur.CodeNum);
 				}
 				if(!claim.IsOrtho && PrefC.GetBool(PrefName.OrthoClaimMarkAsOrtho)) {//if it's already marked as Ortho (from a previous procedure), just skip this logic.

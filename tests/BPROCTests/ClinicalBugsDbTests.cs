@@ -1153,6 +1153,79 @@ namespace BPROCTests {
 		}
 		#endregion Wrong and missing records (bugs 43, 44, 46, 47, 48, 56, 58)
 
+		#region Long texts of an e-prescribing service (TEXT-LENGTHS)
+		private static readonly string _directionsLong=string.Join(" ",Enumerable.Range(1,60).Select(x => "word"+x));
+
+		private static void AssertLongDirections(long patNum,string instructionsAfter) {
+			RxPat rxPat=RxPats.GetAllForPat(patNum).Single();
+			Assert.IsTrue(rxPat.Sig.Length<=255 && rxPat.Sig.EndsWith(ErxTexts.SIG_MARK),rxPat.Sig);
+			Assert.AreEqual("Directions:\r\n"+_directionsLong+instructionsAfter,rxPat.PatientInstruction);
+			Assert.AreEqual(_directionsLong,MedicationPats.Refresh(patNum,true).Single().PatNote,"The medication list has them whole.");
+		}
+
+		///<summary>What was typed here stayed only by luck: a sync wrote the whole row, with an empty pharmacy, procedure and instructions.</summary>
+		private static void TypeIntoTheRx(long patNum) {
+			RxPat rxPat=RxPats.GetAllForPat(patNum).Single();
+			rxPat.Notes="Staff note";
+			rxPat.PharmacyNum=17;
+			rxPat.DaysOfSupply=5;
+			rxPat.PatientInstruction+="\r\n\r\nDrink water.";
+			RxPats.Update(rxPat);
+		}
+
+		private static void AssertTyped(long patNum) {
+			RxPat rxPat=RxPats.GetAllForPat(patNum).Single();
+			Assert.AreEqual("Staff note 17 5",rxPat.Notes+" "+rxPat.PharmacyNum+" "+rxPat.DaysOfSupply);
+		}
+
+		[TestMethod]
+		public void DoseSpot_LongDirections_AreKeptWhole_AndTheSameAgainIsNoChange() {
+			Patient patient=Patients.GetPat(NewPatient());
+			patient.PriProv=NewProvider("ClinLong");
+			UserOdPrefs.Insert(new UserOdPref { UserNum=1,Fkey=Programs.GetCur(ProgramName.eRx).ProgramNum,FkeyType=UserOdFkeyType.Program,ValueString="7002" });
+			UserOdPrefs.RefreshCache();
+			bool Sync(string directions,string notes) {
+				return DoseSpot.SyncDirect(patient,new List<DoseSpotMedicationWrapper> { new DoseSpotMedicationWrapper(new DoseSpotPrescription { PrescriptionId=9002,PrescriberId=7002,
+					Status=DoseSpotREST.PrescriptionStatus.eRxSent,MedicationStatus=DoseSpotREST.MedicationStatus.Active,DisplayName="Example",Directions=directions,
+					PharmacyNotes=notes,Quantity="0",Refills="0",RxCUI="723",WrittenDate=_dateYesterday },null) },x => "");
+			}
+			Assert.IsTrue(Sync(_directionsLong,string.Concat(Enumerable.Repeat("internal remark ",30))));
+			AssertLongDirections(patient.PatNum,"");
+			RxPat rxPat=RxPats.GetAllForPat(patient.PatNum).Single();
+			Assert.IsTrue(rxPat.Notes.Length<=255 && rxPat.Notes.EndsWith("..."),rxPat.Notes);
+			Assert.IsFalse((rxPat.Sig+rxPat.PatientInstruction).Contains("internal"),"Notes do not print.");
+			Assert.IsFalse(Sync(_directionsLong,string.Concat(Enumerable.Repeat("internal remark ",30))),"The same prescription again was a change each time.");
+			TypeIntoTheRx(patient.PatNum);
+			Sync(_directionsLong,"");
+			AssertTyped(patient.PatNum);
+			AssertLongDirections(patient.PatNum,"\r\n\r\nDrink water.");
+			Assert.IsTrue(Sync("Take 1 daily",""));
+			rxPat=RxPats.GetAllForPat(patient.PatNum).Single();
+			Assert.AreEqual("Take 1 daily|Drink water.",rxPat.Sig+"|"+rxPat.PatientInstruction,"The old directions do not stay in what prints for the patient.");
+		}
+
+		[TestMethod]
+		public void NewCrop_LongDirections_AreKeptWhole_AndAMessageToThePharmacistIsNowhere() {
+			long patNum=NewPatient();
+			string xml="<NewDataSet><Table><ExternalPatientID>"+patNum+"</ExternalPatientID><PrescriptionGuid>ba4d4a84-af0a-4cbf-9437-36feda97d1b6</PrescriptionGuid>"
+				+"<PrescriptionDate>"+_dateYesterday.ToString("yyyy-MM-ddTHH:mm:ss")+"</PrescriptionDate><DrugInfo>Example 5 mg Tab</DrugInfo><DrugName>Example</DrugName>"
+				+"<PatientFriendlySIG>"+_directionsLong.Substring(0,200)+"</PatientFriendlySIG><PrescriptionNotes>"+_directionsLong.Substring(201)+"</PrescriptionNotes>"
+				+"<PharmacistMessage>internal remark</PharmacistMessage><Dispense>10</Dispense><Refills>1</Refills><RxCUI>723</RxCUI></Table></NewDataSet>";
+			List<RxPat> listRxPatsNew=new List<RxPat>();
+			Assert.IsTrue(OpenPmsDentalBusiness.NewCrop.StorePrescriptions(patNum,xml,ref listRxPatsNew));
+			Assert.AreEqual(1,listRxPatsNew.Count);
+			AssertLongDirections(patNum,"");
+			TypeIntoTheRx(patNum);
+			Assert.IsTrue(OpenPmsDentalBusiness.NewCrop.StorePrescriptions(patNum,xml,ref listRxPatsNew));
+			AssertTyped(patNum);
+			AssertLongDirections(patNum,"\r\n\r\nDrink water.");
+			RxPat rxPat=RxPats.GetAllForPat(patNum).Single();
+			foreach(System.Reflection.FieldInfo fieldInfo in typeof(RxPat).GetFields().Where(x => x.FieldType==typeof(string))) {
+				Assert.IsFalse(((string)fieldInfo.GetValue(rxPat)??"").Contains("internal"),fieldInfo.Name);
+			}
+		}
+		#endregion Long texts of an e-prescribing service (TEXT-LENGTHS)
+
 		#region Prescription alerts and the definitions made on the way (bugs 42, 59, 60)
 		///<summary>A prescription template with an alert on the allergy or the problem.</summary>
 		private static long NewRxDefWithAlert(long allergyDefNum=0,long diseaseDefNum=0) {

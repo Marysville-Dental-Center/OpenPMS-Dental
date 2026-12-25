@@ -63,6 +63,25 @@ namespace OpenPmsApi.Tests {
 			return new B.ZipCode { ZipCodeNum=key,ZipCodeDigits="98270",City="Exampleville",State="WA",IsFrequent=true };
 		}
 
+		///<summary>TEXT-LENGTHS: refused before anything is sent, with the field and the limit, as the API refuses it; the database cut it.</summary>
+		[TestMethod]
+		public void ATextLongerThanItsColumn_IsRefused_NotCut() {
+			B.ZipCode zipCodeOld=AddZip();
+			B.ZipCode zipCode=AddZip();
+			zipCode.ZipCodeNum=zipCodeOld.ZipCodeNum;
+			zipCode.ZipCodeDigits=new string('9',21);
+			foreach(Action action in new Action[] { () => ApiRows.Update(zipCode,zipCodeOld),() => ApiRows.Insert(new B.ZipCode { ZipCodeDigits=new string('9',21),City="",State="" }) }) {
+				TakeRequests();
+				ApiException apiException=Assert.ThrowsExactly<ApiException>(action);
+				Assert.AreEqual("400 ZipCodeDigits:too_long",apiException.Status+" "+apiException.FieldErrors.Single().Field+":"+apiException.FieldErrors.Single().Code);
+				StringAssert.Contains(apiException.Message,"it can have 20 characters and has 21");
+				Assert.IsFalse(apiException.Message.Contains("999")||apiException.ToLogLine().Contains("999"),"The text itself is in no message and no log.");
+				Assert.IsFalse(TakeRequests().Any(x => !x.StartsWith("GET ")));
+			}
+			zipCode.ZipCodeDigits=new string('9',20);
+			Assert.IsTrue(ApiRows.Update(zipCode,zipCodeOld));
+		}
+
 		#region Every table
 		[TestMethod]
 		public void EveryTable_InsertUpdateDelete_KeepsEveryColumnItWrites() {

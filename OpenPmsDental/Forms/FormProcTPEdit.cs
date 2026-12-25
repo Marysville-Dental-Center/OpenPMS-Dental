@@ -17,6 +17,7 @@ namespace OpenPmsDental{
 		public ProcTP ProcTPCur;
 		///<summary>The row as this window got it, to save only what the user changed.</summary>
 		private readonly ProcTP _procTPOld;
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>The fee when the window opened, for the ProcTPEditFee log.</summary>
 		private double _feeAmtOld;
 		///<summary>Explains a read-only fee box. Null when the fee is editable.</summary>
@@ -35,6 +36,13 @@ namespace OpenPmsDental{
 			_procTPOld=procTP.Copy();
 			_dateTP=dateTP;
 			_isSigned=isSigned;
+			_textLimits.Set<ProcTP>(textToothNumTP,nameof(ProcTP.ToothNumTP));
+			_textLimits.Set<ProcTP>(textSurf,nameof(ProcTP.Surf));
+			_textLimits.Set<ProcTP>(textCode,nameof(ProcTP.ProcCode));
+			_textLimits.Set<ProcTP>(textDescript,nameof(ProcTP.Descript));
+			_textLimits.Set<ProcTP>(textPrognosis,nameof(ProcTP.Prognosis));
+			_textLimits.Set<ProcTP>(textDx,nameof(ProcTP.Dx));
+			_textLimits.Set<ProcTP>(textProcAbbr,nameof(ProcTP.ProcAbbr));
 		}
 
 		private void FormProcTPEdit_Load(object sender, System.EventArgs e){
@@ -117,6 +125,9 @@ namespace OpenPmsDental{
 				|| !textFeeAllowed.IsValid()) 
 			{
 				MsgBox.Show(this,"Please fix data entry errors first.");
+				return;
+			}
+			if(_textLimits.IsTooLong()) {
 				return;
 			}
 			if(comboPriority.SelectedIndex==0){

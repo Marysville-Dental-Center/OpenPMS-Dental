@@ -224,6 +224,9 @@ namespace OpenPmsDental {
 			}
 			FeeSched feeSched=comboFeeSched.GetSelected<FeeSched>();
 			List<long> listClinicNumsNew=_listClinicsInGroup.Select(x => x.ClinicNum).ToList();
+			if(TextLimits.IsTooLong<FeeSchedGroup>(string.Join(",",listClinicNumsNew),nameof(FeeSchedGroup.ClinicNums),Lan.g(this,"Clinics"))) {
+				return;//a clinic number cut short would be another clinic
+			}
 			long clinicNumFrom=0;//MA-ROUTE-INS: whose fees a new group gets, copied by the API with the save of the group
 			//Initial fee sync for new groups or groups that were created without any clinics in the group, or if we just changed the Fee Schedule for the group.
 			//If editing an existing fee schedule group that contains no clinic associations, treat it like a new group and set the initial fees.

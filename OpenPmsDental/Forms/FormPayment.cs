@@ -31,6 +31,7 @@ namespace OpenPmsDental {
 		#region Fields - Public
 		///<summary>Set this value to a PaySplitNum if you want one of the splits highlighted when opening this form.</summary>
 		public long PaySplitNumInitial;
+		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Set to true if this payment is supposed to be an income transfer.</summary>
 		public bool IsIncomeTransfer;
 		///<summary></summary>
@@ -115,6 +116,9 @@ namespace OpenPmsDental {
 			_family=family;
 			_payment=payment;
 			_doPreferCurrentPat=doPreferCurrentPat;
+			_textLimits.Set<Payment>(textCheckNum,nameof(Payment.CheckNum));
+			_textLimits.Set<Payment>(textBankBranch,nameof(Payment.BankBranch));
+			_textLimits.Set<Payment>(textNote,nameof(Payment.PayNote));
 			Lan.F(this);
 			panelXcharge.ContextMenuStrip=contextMenuXcharge;
 			butPayConnect.ContextMenuStrip=contextMenuPayConnect;
@@ -2986,6 +2990,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool SavePaymentToDb() {
+			if(_textLimits.IsTooLong()) {
+				return false;
+			}
 			if(LedgerCalls.IsOn() && !RecordUnrecorded()) {
 				return false;
 			}

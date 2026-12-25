@@ -6638,7 +6638,7 @@ namespace OpenPmsDental {
 						procTP.Surf=procedure.Surf;//for UR, L, etc.
 					}
 					procTP.ProcCode=ProcedureCodes.GetStringProcCode(procedure.CodeNum);
-					procTP.Descript=tpRow.Description;
+					procTP.Descript=TextFit.AtWord(tpRow.Description,ColumnWidths.Get<ProcTP>(nameof(ProcTP.Descript)));
 					procTP.Prognosis=tpRow.Prognosis;
 					procTP.Dx=tpRow.Dx;
 					listProcTPs.Add(procTP);
@@ -8459,6 +8459,9 @@ namespace OpenPmsDental {
 		#region Methods - Private - Tab EnterTx
 		///<summary>Sets many fields for a new procedure, then displays it for editing before inserting it into the db.  No need to worry about ProcOld because it's an insert, not an update.  AddProcedure and AddQuick both call AddProcHelper, where most of the logic for setting the fields for a new procedure is located.</summary>
 		private void AddProcedure(Procedure procedure,List<Fee> listFees) {
+			if(TextLimits.IsTooLong<Procedure>(procedure.ToothRange,nameof(Procedure.ToothRange),Lan.g(this,"Tooth range"))) {
+				return;//a tooth cut short would be another tooth
+			}
 			if(ProceduresArea.IsOn()) {
 				ChartEntry_AddWithWindow(procedure,listFees);//MA-ROUTE-PROC, ControlChart.Routed.cs
 				return;
@@ -8690,6 +8693,9 @@ namespace OpenPmsDental {
 
 		///<summary>No user dialog is shown.  This only works for some kinds of procedures.  Set the codeNum first. AddProcedure and AddQuick both call AddProcHelper, where most of the logic for setting the fields for a new procedure is located. No validation is done before adding the procedure so check all permissions and such prior to calling this method.</summary>
 		private void AddQuick(Procedure procedure,List<Fee> listFees) {
+			if(TextLimits.IsTooLong<Procedure>(procedure.ToothRange,nameof(Procedure.ToothRange),Lan.g(this,"Tooth range"))) {
+				return;//a tooth cut short would be another tooth
+			}
 			Plugins.HookAddCode(this,"ContrChart.AddQuick_begin",procedure,listFees);
 			if(ProceduresArea.IsOn()) {
 				ChartEntry_AddQuick(procedure,listFees);//MA-ROUTE-PROC, ControlChart.Routed.cs

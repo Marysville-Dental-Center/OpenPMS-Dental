@@ -202,7 +202,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 
 		private static TreatPlanRowShown ToRowShown(ProcTP procTP) {
 			return new TreatPlanRowShown {
-				ProcNum=procTP.ProcNumOrig,Descript=procTP.Descript??"",FeeAmt=(decimal)procTP.FeeAmt,PriInsAmt=(decimal)procTP.PriInsAmt,SecInsAmt=(decimal)procTP.SecInsAmt,
+				ProcNum=procTP.ProcNumOrig,Descript=TextFit.AtWord(procTP.Descript,ColumnWidths.Get<ProcTP>(nameof(ProcTP.Descript))),FeeAmt=(decimal)procTP.FeeAmt,PriInsAmt=(decimal)procTP.PriInsAmt,SecInsAmt=(decimal)procTP.SecInsAmt,
 				Discount=(decimal)procTP.Discount,PatAmt=(decimal)procTP.PatAmt,Prognosis=procTP.Prognosis??"",Dx=procTP.Dx??"",ProcAbbr=Cut(procTP.ProcAbbr,50),
 				FeeAllowed=(decimal)procTP.FeeAllowed,TaxAmt=(decimal)procTP.TaxAmt,ProvNum=procTP.ProvNum,DateTP=DateOnly.FromDateTime(procTP.DateTP),
 				ClinicNum=procTP.ClinicNum,CatPercUCR=(decimal)procTP.CatPercUCR,

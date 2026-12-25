@@ -477,7 +477,7 @@ namespace OpenPmsDental{
 			}
 			TransactionInvoice transactionInvoice=new TransactionInvoice();
 			if(PrefC.GetBool(PrefName.AccountingInvoiceAttachmentsSaveInDatabase)) {
-				transactionInvoice.FileName=Path.GetFileName(importFilePath);
+				transactionInvoice.FileName=TextFit.FileName(Path.GetFileName(importFilePath));
 				byte[] byteArray;
 				try {
 					byteArray=File.ReadAllBytes(importFilePath);
@@ -496,6 +496,13 @@ namespace OpenPmsDental{
 				}
 			}
 			else {
+				if(importFilePath.Any(char.IsSurrogate)) {//stored as another sign, the path would lead to no file (TEXT-LENGTHS)
+					MsgBox.Show(this,"The name of this file or of its folder has a character that cannot be stored. Please rename it first.");
+					return;
+				}
+				if(TextLimits.IsTooLong<TransactionInvoice>(importFilePath,nameof(TransactionInvoice.FilePath),Lan.g(this,"The path of the file"))) {
+					return;
+				}
 				transactionInvoice.FileName=Path.GetFileName(importFilePath);
 				transactionInvoice.FilePath=importFilePath;
 				if(!isSavedByApi) {

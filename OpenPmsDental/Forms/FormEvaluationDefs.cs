@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 			//Creates a full copy of the EvaluationDef including all EvaluationCriterionDefs.
 			EvaluationDef evaluationDefOld=EvaluationDefs.GetOne(PIn.Long(gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag.ToString()));
 			EvaluationDef evaluationDefNew=evaluationDefOld.Copy();
-			evaluationDefNew.EvalTitle+="-copy";
+			evaluationDefNew.EvalTitle=TextFit.WithEnd(evaluationDefNew.EvalTitle,"-copy",ColumnWidths.Get<EvaluationDef>(nameof(EvaluationDef.EvalTitle)));
 			evaluationDefNew.EvaluationDefNum=EvaluationDefs.Insert(evaluationDefNew);
 			List<EvaluationCriterionDef> listEvaluationCriterionDefs=EvaluationCriterionDefs.GetAllForEvaluationDef(evaluationDefOld.EvaluationDefNum);
 			for(int i=0;i<listEvaluationCriterionDefs.Count;i++) {
