@@ -101,15 +101,16 @@ namespace ImagingCapture.Photo {
 			return result;
 		}
 
-		///<summary>MA-ROUTE-IMAGES: the photo and its place in one save. A slot that was filled meanwhile keeps its image, and the photo is beside it, unmounted. Teeth that the
-		///user chose for a photo in a slot, which has teeth of its own, are a change of the stored photo.</summary>
+		///<summary>MA-ROUTE-IMAGES: the photo, its place, its teeth and its rotation in one save. A slot that was filled meanwhile keeps its image, and the photo is beside it,
+		///unmounted.</summary>
 		private static PhotoSaveResult SaveRouted(IPhotoStore store,ICaptureFiler captureFiler,Bitmap bitmap,PhotoShotPlan plan,long patNum,long categoryDefNum) {
 			PhotoSaveResult result=new PhotoSaveResult();
 			if(plan.CaptureKey==Guid.Empty) {
 				plan.CaptureKey=Guid.NewGuid();
 			}
 			CaptureToFile captureToFile=new CaptureToFile { CaptureKey=plan.CaptureKey,PatNum=patNum,MountNum=plan.MountItemNum==0 ? 0 : plan.MountNum,MountItemNum=plan.MountItemNum,
-				DateCreated=plan.DateTimeTaken.Year>1880 ? plan.DateTimeTaken : DateTime.Now,ImgType=ImageType.Photo,IsFlipped=plan.IsFlipped,ToothNumbers=plan.ToothNumbers??"" };
+				DateCreated=plan.DateTimeTaken.Year>1880 ? plan.DateTimeTaken : DateTime.Now,ImgType=ImageType.Photo,IsFlipped=plan.IsFlipped,ToothNumbers=plan.ToothNumbers??"",
+				DegreesRotated=plan.DegreesRotated,IsOwnTeethAndRotation=true };
 			try {
 				captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(ToFile(bitmap,"image/jpeg")),Extension=".jpg",DocCategory=categoryDefNum });
 				CaptureFiled captureFiled;
@@ -133,7 +134,7 @@ namespace ImagingCapture.Photo {
 				result.IsWaiting=CaptureSaves.IsToWait(ex);
 				return result;
 			}
-			try {
+			try {//Only when the stored photo is not as it was planned: a rotation that is no quarter turn, or a server that gives a slot's photo what the slot has. It needs Image Edit.
 				string toothNumbers=plan.ToothNumbers??"";
 				if(result.Document.ToothNumbers!=toothNumbers) {
 					Document documentOld=result.Document.Copy();

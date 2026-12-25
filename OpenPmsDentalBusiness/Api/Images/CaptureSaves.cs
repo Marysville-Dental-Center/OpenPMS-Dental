@@ -53,8 +53,12 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public long ProvNum { get; set; }
 		public ImageType ImgType { get; set; }=ImageType.Radiograph;
 		public bool PrintHeading { get; set; }
-		///<summary>Of a single image, or of an extra one whose slot is not named; an image in a slot has the slot's.</summary>
+		///<summary>Of a single image, or of an extra one whose slot is not named; an image in a slot has the slot's, unless IsOwnTeethAndRotation.</summary>
 		public string ToothNumbers { get; set; }="";
+		///<summary>With IsOwnTeethAndRotation.</summary>
+		public int DegreesRotated { get; set; }
+		///<summary>A photo: ToothNumbers, also none, and DegreesRotated are the ones that were chosen when it was taken, wherever it goes.</summary>
+		public bool IsOwnTeethAndRotation { get; set; }
 		///<summary>A photo taken in a mirror. The mount's own flip comes besides.</summary>
 		public bool IsFlipped { get; set; }
 		public string Description { get; set; }="";
@@ -149,7 +153,13 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(captureToFile.DateCreated.Year>1880) {
 				body[nameof(Document.DateCreated)]=ToText(captureToFile.DateCreated);
 			}
-			if(captureToFile.MountItemNum==0) {
+			if(captureToFile.IsOwnTeethAndRotation) {
+				body[nameof(Document.ToothNumbers)]=Cut(captureToFile.ToothNumbers,_lengthShortMax);
+				if(captureToFile.DegreesRotated==0 || captureToFile.DegreesRotated==90 || captureToFile.DegreesRotated==180 || captureToFile.DegreesRotated==270) {
+					body[nameof(Document.DegreesRotated)]=captureToFile.DegreesRotated;
+				}
+			}
+			else if(captureToFile.MountItemNum==0) {
 				AddText(body,nameof(Document.ToothNumbers),captureToFile.ToothNumbers,_lengthShortMax);
 			}
 			if(captureToFile.IsFlipped) {

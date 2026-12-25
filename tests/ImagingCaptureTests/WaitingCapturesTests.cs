@@ -31,6 +31,8 @@ namespace ImagingCapture.Tests {
 		public int CountAnswersToLose;
 		///<summary>Not null: the next request is refused with this code.</summary>
 		public string CodeRefused;
+		///<summary>A server that gives an image in a slot the slot's teeth and rotation, whatever is sent.</summary>
+		public bool IsSlotDeciding;
 		private long _docNumNext=2000;
 
 		public FilingStore() {
@@ -59,6 +61,12 @@ namespace ImagingCapture.Tests {
 			Document document=new Document { DocNum=_docNumNext++,PatNum=captureToFile.PatNum,DocCategory=captureToFile.ListImages.Last().DocCategory,DateCreated=captureToFile.DateCreated,
 				Description=captureToFile.IsExtra && captureToFile.MountItemNum!=0 ? "Recovered: slot" : captureToFile.Description,ToothNumbers=captureToFile.ToothNumbers,
 				FileName="Stored"+captureToFile.ListImages.Last().Extension,ImgType=captureToFile.ImgType,IsFlipped=captureToFile.IsFlipped };
+			if(IsSlotDeciding && captureToFile.MountItemNum!=0) {
+				document.ToothNumbers="3";
+			}
+			else if(captureToFile.IsOwnTeethAndRotation) {
+				document.DegreesRotated=captureToFile.DegreesRotated;
+			}
 			MountItem mountItem=null;
 			if(captureToFile.MountNum!=0) {
 				mountItem=captureToFile.IsExtra ? new MountItem { MountItemNum=8000+document.DocNum,MountNum=captureToFile.MountNum,ItemOrder=-1 }
@@ -426,18 +434,18 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
-		public void APhoto_IsFiledInItsSlot_AndTheTeethTheUserChoseAreAChangeOfIt() {
+		public void APhoto_IsFiledInItsSlot_WithItsTeethAndRotation_InOneSave() {
 			FilingStore filingStore=new FilingStore();
 			PhotoFilingStore photoFilingStore=new PhotoFilingStore(filingStore);
 			using(Bitmap bitmap=new Bitmap(8,6)) {
-				PhotoShotPlan plan=new PhotoShotPlan { MountNum=7,MountItemNum=101,IsFlipped=true,ToothNumbers="8,9" };
+				PhotoShotPlan plan=new PhotoShotPlan { MountNum=7,MountItemNum=101,IsFlipped=true,ToothNumbers="8,9",DegreesRotated=90 };
 				PhotoSaveResult result=PhotoSaver.Save(photoFilingStore,bitmap,plan,42,30);
 				Assert.IsTrue(result.IsPlaced,result.Error);
 				CaptureToFile captureToFile=filingStore.DictStored.Values.Single();
 				Assert.AreEqual("7 101 True Photo .jpg",captureToFile.MountNum+" "+captureToFile.MountItemNum+" "+captureToFile.IsFlipped+" "+captureToFile.ImgType+" "
 					+captureToFile.ListImages.Single().Extension);
-				//The slot of the stand-in has other teeth than "8,9" only when the API said so.
-				Assert.AreEqual(0,photoFilingStore.ListUpdated.Count);
+				Assert.AreEqual("8,9 90 True",captureToFile.ToothNumbers+" "+captureToFile.DegreesRotated+" "+captureToFile.IsOwnTeethAndRotation);
+				Assert.AreEqual(0,photoFilingStore.ListUpdated.Count,"One save.");
 				plan=new PhotoShotPlan { MountNum=7,MountItemNum=101 };
 				result=PhotoSaver.Save(photoFilingStore,bitmap,plan,42,30);
 				Assert.IsNotNull(result.Document,"The slot was filled meanwhile: saved, unmounted.");
@@ -447,10 +455,21 @@ namespace ImagingCapture.Tests {
 			}
 		}
 
-		///<summary>The slot's rotation is a second save, which needs Image Edit: refused, the photo is in its slot without it, and whoever filed it is told.</summary>
+		///<summary>A server that gives a photo what its slot has: the photo's own teeth and rotation are a second save each.</summary>
+		[TestMethod]
+		public void APhotoThatIsStoredWithTheSlotsTeeth_GetsItsOwnAfterwards() {
+			PhotoFilingStore photoFilingStore=new PhotoFilingStore(new FilingStore { IsSlotDeciding=true });
+			using(Bitmap bitmap=new Bitmap(8,6)) {
+				PhotoSaveResult result=PhotoSaver.Save(photoFilingStore,bitmap,new PhotoShotPlan { MountNum=7,MountItemNum=101,ToothNumbers="8,9",DegreesRotated=90 },42,30);
+				Assert.AreEqual("True ",result.IsPlaced+" "+result.Error);
+				Assert.AreEqual("8,9 0|8,9 90",string.Join("|",photoFilingStore.ListUpdated.Select(x => x.ToothNumbers+" "+x.DegreesRotated)));
+			}
+		}
+
+		///<summary>That second save needs Image Edit: refused, the photo is in its slot without it, and whoever filed it is told.</summary>
 		[TestMethod]
 		public void APhotoWhoseRotationIsRefused_IsSaved_AndSaysSo() {
-			PhotoFilingStore photoFilingStore=new PhotoFilingStore(new FilingStore()) {
+			PhotoFilingStore photoFilingStore=new PhotoFilingStore(new FilingStore { IsSlotDeciding=true }) {
 				ExceptionUpdate=new ApiForbiddenException("updateDocument","not_granted","","Not authorized for Image Edit.") };
 			string folder=Path.Combine(Path.GetTempPath(),"opms-photo-"+Guid.NewGuid().ToString("N"));
 			try {
@@ -460,8 +479,10 @@ namespace ImagingCapture.Tests {
 					StringAssert.Contains(result.Error,"Not authorized for Image Edit.");
 					string error;
 					Assert.IsNotNull(PhotoQuarantine.WriteToFolder(folder,bitmap,new PhotoUnsaved { PatNum=42,PatientName="Doe, Jane",CategoryDefNum=30,DegreesRotated=90,
-						DateTimeTaken=new DateTime(2026,10,31,11,0,0) },out error),error);
+						DateTimeTaken=new DateTime(2026,10,31,11,0,0),MountNum=7,MountItemNum=102,ToothNumbers="8" },out error),error);
 				}
+				photoFilingStore.PhotoMountState_=new PhotoMountState { Mount=new Mount { MountNum=7,PatNum=42 },
+					ListSlots=new List<PhotoSlot> { new PhotoSlot { MountItemNum=102 } } };
 				bool isFiled;
 				StringAssert.Contains(PhotoQuarantine.FileOne(photoFilingStore,PhotoQuarantine.List(folder).Single(),out isFiled),"Not authorized for Image Edit.");
 				Assert.IsTrue(isFiled);

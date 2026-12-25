@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-IMAGES, documents, mounts and captures through the OpenPMS API, switched off
 
 Design: [api-images-forms.md](../specs/api-images-forms.md) (7.2 says how it was built), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own. The other half of the same area, sheets,
-eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `a773682`. The API does not serve these operations yet: the specification alone says what they do.
+eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `24fecf4`. The API does not serve these operations yet: the specification alone says what they do.
 **The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. The two halves are one area and are switched on together. Changed with the
 area off too: bugs 70 to 74 ([section 9](../specs/api-images-forms.md#9-bugs-found)).
 
@@ -117,7 +117,6 @@ texts (`runImagesMaintenanceCheck`). Everything else asks Image Create in the pr
 | Save | Written directly | If the other part fails |
 |---|---|---|
 | Import, then Item Info; Cancel | nothing: two requests | cancelled: `deleteDocument` with `Reason: Cancelled` |
-| A photo in a slot with teeth the user chose for it, or a slot that turns its photos | nothing: the photo, then its teeth or rotation | the photo is saved in its slot, and the user is told |
 | A file of the folder that is watched, when the mount is full | nothing: `createDocument`, then `dropImageIntoMount` | it is a single image, which shows |
 | Delete of an image that a statement shows | before it: the statement lets go of it (statements' own area) | as today |
 
@@ -141,7 +140,7 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 12 | The description of a task's attachment, changed | no line | the line of an edit | no effect |
 | 13 | File names | patient's name and number | `<Label>_<time>_<random>` by the API | OWNER (2026-11-29: the API gives the name) |
 | 14 | A file with an ending of more than 20 characters | stored | refused before it is sent, with a text; the file stays where it is | no effect in practice |
-| 15 | A photo in a slot with teeth the user chose for it, or a slot that turns its photos | no permission besides that of the session | two saves, and Image Edit for the second; without it the photo is in its slot with what the API gives it, and the user is told | CLOSE (API), 1 |
+| 15 | A photo in a slot with teeth the user chose for it, or a slot that turns its photos | no permission besides that of the session | the same: they go with the photo, in one save | none |
 | 16 | A new mount while the API is away | (the database is there) | refused before anything is captured: Mount/Acquire says so before the sensor is used | OWNER ("Unavailable until back", as 1); [for the owner](#for-the-owner-at-the-switch-on) |
 | 17 | Retake of an image that waits | (not possible) | refused until it is stored | none |
 | 18 | The same exposure filed twice (journal copy after a lost answer) | found by its time or the device's number | found by its key as well | none |
@@ -150,13 +149,19 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 21 | A file with the ending .dcm or .dicom that has no "DICM" at its byte 128 | stored as it is, as a radiograph; many of them open, because the reader takes files that start with the data | the same for an import; `fileCapture` refuses it (422 `not_dicom`), but gives only files that the program or a device made | no effect |
 | 22 | The log line of a trimmed video that plays to its end | names both times | "plays 0:05 to the end" | words only |
 | 23 | An image that the TigerView bridge files | no line in the Audit Trail | the line of a new image | words only |
+| 24 | An answer of the analysis with a finding that has no points | one without its list stopped the whole answer, an empty one kept the X-ray from being drawn | left out, by the program and by the API | BUG 74 |
 
-23 rows: 7 bugs of the program, 7 of the owner, 1 to close by the API, 9 without effect or none; none to close by the program.
+24 rows: 8 bugs of the program, 7 of the owner, 9 without effect or none; none to close by the API or by the program.
 
 ## To close by the API
 
-1. **`fileCapture`: teeth and rotation of a photo in a slot**, when they differ from what the API gives it: teeth that the user chose before it was taken, and the slot's rotation. `PhotoSaver` changes them after it, which needs
-   Image Edit; when that is refused the photo is saved all the same, and the user is told. `fileCapture` will take both; then the second save goes.
+Nothing is open. What each side did last:
+
+- **The API, at `24fecf4`:** `fileCapture` takes a photo's own teeth and rotation, with a slot or beside it, so its second save is gone (`PhotoSaver` still makes one when the stored photo is not as planned, which needs Image Edit; when that
+  is refused the photo stays and the user is told). `RotateRight` of an unsigned image that was recorded today needs Image Create alone, as in a capture session. A drop asks for each image by its own date. An empty mount needs
+  Images Module alone. `updateMount` takes the `ETag` of `getMountWhole` or of the mount. A finding without points is not kept, the others are.
+- **The program:** the file of a reassigned image says so (`Reassign`), so Image Edit is enough; the reason of a session that did not start is cut to 1,000 characters; a finding without points is not sent, and one that is stored draws
+  nothing (bug 74).
 
 Closed at `a773682`: a DICOM file without the mark "DICM" is kept as it is; the windows that keep a document without Image Create have an `Origin`; Item Info right after an import needs what the import needed, for a document that the
 same user made within the hour.
@@ -165,7 +170,7 @@ Closed at `c5d167a`: a document's own number in its description (`FillDocNum`); 
 the slot's. Nothing of the program finds a file by a number in its name.
 
 To confirm when they are served, no difference expected: how `logCaptureEvent` begins the text of each kind (the program sends the text without "Capture event: ", "Capture session summary: " and "Capture session summary
-updated: "); `fileCapture` of a video (`ImgType` Document) and of an X-ray as `.tif`; `saveMount` with the texts of a mount numbered 0; that `updateMount` takes the `ETag` of `getMountWhole`.
+updated: "); `fileCapture` of a video (`ImgType` Document) and of an X-ray as `.tif`; `saveMount` with the texts of a mount numbered 0.
 
 ## For the owner at the switch-on
 

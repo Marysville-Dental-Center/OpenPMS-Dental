@@ -86,6 +86,23 @@ namespace OpenPmsApi.Tests {
 				"An image in a slot has the slot's.");
 		}
 
+		///<summary>A photo has its own teeth, also none, and its own rotation, in its slot and beside it.</summary>
+		[TestMethod]
+		public void APhotosOwnTeethAndRotation_GoWithIt() {
+			foreach((string teeth,int degrees,bool isExtra,string expected) in new[] { ("8,9",90,false,"8,9|90"),("",0,false,"|0"),("8",270,true,"8|270"),("8",45,false,"8|") }) {
+				CaptureToFile captureToFile=Capture();
+				captureToFile.CaptureKey=Guid.NewGuid();
+				captureToFile.ToothNumbers=teeth;
+				captureToFile.DegreesRotated=degrees;
+				captureToFile.IsExtra=isExtra;
+				captureToFile.IsOwnTeethAndRotation=true;
+				CaptureSaves.File(captureToFile);
+				JsonObject body=_kit.GetBody();
+				Assert.IsTrue(body.ContainsKey("ToothNumbers"));
+				Assert.AreEqual(expected,body["ToothNumbers"]+"|"+body["DegreesRotated"]);
+			}
+		}
+
 		///<summary>Without an answer the caller keeps the image, and sends the same again, also from a program that was started again.</summary>
 		[TestMethod]
 		public void AfterALostAnswer_TheSameCaptureIsFound() {
