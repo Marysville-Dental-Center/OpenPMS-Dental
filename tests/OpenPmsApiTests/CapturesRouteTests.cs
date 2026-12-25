@@ -1,0 +1,162 @@
+// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 4.2 and section 11): captures through the OpenPMS API, as they are sent: the file, then one request with the key of the capture,
+// the same after a lost answer and after a restart; a pair; a repeated capture; the session's lines in the log. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class CapturesRouteTests {
+		private static readonly Guid _captureKey=new Guid("0f8fad5b-d9cb-469f-a165-70867728950e");
+		private static readonly DateTime _dateTime=new DateTime(2026,3,4,9,30,0);
+		private readonly Dictionary<string,JsonObject> _dictFiled=new Dictionary<string,JsonObject>(StringComparer.Ordinal);
+		private readonly List<string> _listDiscarded=new List<string>();
+		private FormsKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new FormsKit();
+			_kit.Api.Documents["/documents/Store"]=new JsonObject { ["Kind"]="Folder",["AcceptsFiles"]=true,["MaxFileBytes"]=100000 };
+			_kit.Api.Serve(ApiOperations.UploadDocumentFile,call => {
+				string fileKey=(string)call.Body["FileKey"]!;
+				return new JsonObject { ["PatNum"]=call.Body["PatNum"]!.DeepClone(),["Folder"]="S/SampleJane11",["FileName"]="File_"+fileKey.Substring(0,8)+call.Body["Extension"],
+					["Path"]="S/SampleJane11/File_"+fileKey.Substring(0,8)+call.Body["Extension"],["FileKey"]=fileKey,["Size"]=20,["Sha256"]=call.Body["Sha256"]!.DeepClone() };
+			});
+			_kit.Api.Serve(ApiOperations.DiscardDocumentFile,call => {
+				_listDiscarded.Add((string)call.Body["FileKey"]!);
+				return null;
+			});
+			_kit.Api.Serve(ApiOperations.FileCapture,call => {
+				string captureKey=(string)call.Body["CaptureKey"]!;
+				if(_dictFiled.TryGetValue(captureKey,out JsonObject? filed)) {
+					filed=filed.DeepClone().AsObject();
+					filed["IsRepeated"]=true;
+					return filed;
+				}
+				JsonArray jsonArrayImages=call.Body["Images"]!.AsArray();
+				filed=new JsonObject { ["CaptureKey"]=captureKey,["IsRepeated"]=false,["Document"]=MakeDocument(call.Body,jsonArrayImages.Last()!,81),["DocumentOriginal"]=null,
+					["MountItem"]=null };
+				if(jsonArrayImages.Count==2) {
+					filed["DocumentOriginal"]=MakeDocument(call.Body,jsonArrayImages[0]!,80);
+				}
+				if(call.Body["MountItemNum"]!=null) {
+					filed["MountItem"]=FormsKit.ToJson(new B.MountItem { MountItemNum=(long)call.Body["MountItemNum"]!,MountNum=40,ItemOrder=1,TextShowing="",ToothNumbers="3" });
+				}
+				_dictFiled[captureKey]=filed;
+				return filed.DeepClone();
+			});
+		}
+
+		private static JsonObject MakeDocument(JsonObject body,JsonNode image,long docNum) {
+			return FormsKit.ToJson(new B.Document { DocNum=docNum,PatNum=(long)body["PatNum"]!,FileName="File_"+((string)image["FileKey"]!).Substring(0,8)+".png",DateCreated=_dateTime,
+				DocCategory=(long)image["DocCategory"]!,ImgType=B.ImageType.Radiograph,Description="",ToothNumbers="",Note="",Signature="",ExternalGUID="",OcrResponseData="",RawBase64="",
+				Thumbnail="",ChartLetterHash="" });
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		private static CaptureToFile Capture(string content="A synthetic X-ray.",long patNum=11) {
+			CaptureToFile captureToFile=new CaptureToFile { CaptureKey=_captureKey,PatNum=patNum,MountNum=40,MountItemNum=61,DateCreated=_dateTime,ProvNum=4,PrintHeading=true,
+				ImagingDeviceNum=12,LogText="Taken with a synthetic sensor." };
+			captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(Encoding.UTF8.GetBytes(content)),Extension=".png",DocCategory=5 });
+			return captureToFile;
+		}
+
+		[TestMethod]
+		public void ACapture_IsItsFile_ThenOneRequest() {
+			CaptureFiled captureFiled=CaptureSaves.File(Capture());
+			JsonObject body=_kit.GetBody();
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents/Captures");
+			Assert.AreEqual("81 61 False",captureFiled.Document.DocNum+" "+captureFiled.MountItem!.MountItemNum+" "+captureFiled.IsRepeated);
+			Assert.AreEqual(_captureKey.ToString("D")+" 11 40 61 4 12 Radiograph true",body["CaptureKey"]+" "+body["PatNum"]+" "+body["MountNum"]+" "+body["MountItemNum"]+" "
+				+body["ProvNum"]+" "+body["ImagingDeviceNum"]+" "+body["ImgType"]+" "+body["PrintHeading"]);
+			Assert.AreEqual((string?)_kit.Api.ListFiles.Single().body["FileKey"],(string?)body["Images"]![0]!["FileKey"]);
+			Assert.IsFalse(body.ContainsKey("ToothNumbers") || body.ContainsKey("Description") || body.ContainsKey("Extra") || body.ContainsKey("Recovery"),
+				"An image in a slot has the slot's.");
+		}
+
+		///<summary>Without an answer the caller keeps the image, and sends the same again, also from a program that was started again.</summary>
+		[TestMethod]
+		public void AfterALostAnswer_TheSameCaptureIsFound() {
+			_kit.Api.CountAnswersToLose=9;
+			ApiException ex=Assert.Throws<ApiException>(() => CaptureSaves.File(Capture()));
+			Assert.IsTrue(CaptureSaves.IsToWait(ex));
+			_kit.Api.CountAnswersToLose=0;
+			CaptureSaves.File(Capture());
+			Assert.AreEqual(1,_dictFiled.Count);
+			Assert.AreEqual(1,_kit.Api.ListFiles.Select(x => (string?)x.body["FileKey"]).Distinct().Count(),"The same file has the same key.");
+			Assert.AreEqual(0,_listDiscarded.Count);
+		}
+
+		///<summary>Kept as a picture and written anew, the file has other bytes: the capture is the same, and the second file is taken back.</summary>
+		[TestMethod]
+		public void ARepeatedCapture_TakesItsNewFileBack() {
+			CaptureSaves.File(Capture());
+			Assert.IsTrue(CaptureSaves.File(Capture("The same X-ray, written anew.")).IsRepeated);
+			Assert.AreEqual((string?)_kit.Api.ListFiles.Last().body["FileKey"],_listDiscarded.Single());
+			//Reassigned to another patient although it was filed: said, and not taken for filed.
+			ApiException ex=Assert.Throws<ApiException>(() => CaptureSaves.File(Capture(patNum:12)));
+			Assert.AreEqual("filed_for_other_patient",ex.Code);
+			Assert.IsFalse(CaptureSaves.IsToWait(ex));
+		}
+
+		[TestMethod]
+		public void OnlyWhatTheServerMayYetDo_IsSentAgainByItself() {
+			foreach((int status,bool isToWait) in new[] { (503,true),(502,true),(504,true),(500,false),(409,false),(422,false),(403,false) }) {
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(status,status==503 ? "store_unavailable" : "synthetic","Synthetic");
+				ApiException ex=Assert.Throws<ApiException>(() => CaptureSaves.File(Capture()));
+				Assert.AreEqual(isToWait,CaptureSaves.IsToWait(ex),status.ToString());
+			}
+		}
+
+		[TestMethod]
+		public void APair_IsTwoFilesAndOneRequest() {
+			CaptureToFile captureToFile=Capture();
+			captureToFile.ListImages[0].Role="Display";
+			captureToFile.ListImages.Insert(0,new CaptureImage { Role="Original",File=ImageFile.Of(Encoding.UTF8.GetBytes("DICM")),Extension=".dcm",DocCategory=6,Description="16-bit original: Slot 1",
+				WindowingMin=10,WindowingMax=200 });
+			captureToFile.CaptureId="cap-1";
+			captureToFile.Rendering="vendor8";
+			CaptureFiled captureFiled=CaptureSaves.File(captureToFile);
+			Assert.AreEqual("81 80",captureFiled.Document.DocNum+" "+captureFiled.DocumentOriginal!.DocNum);
+			JsonObject body=_kit.GetBody();
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents/Files","POST /documents/Captures");
+			Assert.AreEqual("Original 6 10 200 16-bit original: Slot 1 Display 5",string.Join(" ",new[] { "Role","DocCategory","WindowingMin","WindowingMax","Description" }
+				.Select(x => body["Images"]![0]![x]))+" "+body["Images"]![1]!["Role"]+" "+body["Images"]![1]!["DocCategory"]);
+			Assert.AreEqual("cap-1 vendor8",body["CaptureId"]+" "+body["Rendering"]);
+		}
+
+		[TestMethod]
+		public void AKeptImage_IsFiledWithWhoTookIt_AsAnExtra() {
+			CaptureToFile captureToFile=Capture();
+			captureToFile.IsExtra=true;
+			captureToFile.Recovery=new CaptureRecovery { Kind="Assigned",ReceivedAt=_dateTime,TakenByUserNum=9,Text="file x.bmp" };
+			CaptureSaves.File(captureToFile);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("true 61",body["Extra"]+" "+body["MountItemNum"]);
+			FormsKit.AssertJson("{'Kind':'Assigned','ReceivedAt':'"+FormsKit.ToText(_dateTime)+"','Text':'file x.bmp','TakenByUserNum':9}",body["Recovery"]);
+		}
+
+		[TestMethod]
+		public void WhatHappensWithoutAnImage_IsLoggedByItsKind() {
+			_kit.Api.Serve(ApiOperations.LogCaptureEvent,call => null);
+			_kit.Api.Serve(ApiOperations.LogCaptureDiscarded,call => null);
+			CaptureSaves.LogEvent("Summary",11,"3 images");
+			FormsKit.AssertJson("{'Kind':'Summary','PatNum':11,'Text':'3 images'}",_kit.GetBody());
+			CaptureSaves.LogDiscarded(0,_dateTime,"file x.bmp");
+			Assert.IsNull(_kit.GetBody()["PatNum"]);
+			_kit.AssertRequests("POST /documents/Captures/Log","POST /documents/Captures/Discarded");
+		}
+	}
+}

@@ -3,9 +3,14 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Linq;
 using CodeBase;
+using ImagingCapture.Save;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace ImagingCapture.Photo {
 	///<summary>A photo mount of a patient as the camera session reads it: the mount and its photo slots.</summary>
@@ -49,6 +54,9 @@ namespace ImagingCapture.Photo {
 		public string Error { get; set; }="";
 		///<summary>True when the photo is in its slot (or is a quick photo, which has none).</summary>
 		public bool IsPlaced { get; set; }
+		///<summary>MA-ROUTE-IMAGES: not saved, because the OpenPMS API could not be reached: the caller keeps the photo, and it is saved by itself later (WaitingCaptures).
+		///</summary>
+		public bool IsWaiting { get; set; }
 	}
 
 	///<summary>Saves one photo of a camera session: the JPEG into the patient's images, then the slot, flip, rotation and teeth of the plan in one
@@ -63,6 +71,9 @@ namespace ImagingCapture.Photo {
 			if(bitmap==null || plan==null || patNum==0) {
 				result.Error="No photo to save.";
 				return result;
+			}
+			if(store is ICaptureFiler captureFiler && captureFiler.IsRouted) {
+				return SaveRouted(store,captureFiler,bitmap,plan,patNum,categoryDefNum);
 			}
 			Document document;
 			try {
@@ -87,6 +98,69 @@ namespace ImagingCapture.Photo {
 				result.Error="The photo was saved but not placed in its slot: "+ex.Message;
 			}
 			return result;
+		}
+
+		///<summary>MA-ROUTE-IMAGES: the photo and its place in one save. A slot that was filled meanwhile keeps its image, and the photo is beside it, unmounted. Teeth that the
+		///user chose for a photo in a slot, which has teeth of its own, are a change of the stored photo.</summary>
+		private static PhotoSaveResult SaveRouted(IPhotoStore store,ICaptureFiler captureFiler,Bitmap bitmap,PhotoShotPlan plan,long patNum,long categoryDefNum) {
+			PhotoSaveResult result=new PhotoSaveResult();
+			if(plan.CaptureKey==Guid.Empty) {
+				plan.CaptureKey=Guid.NewGuid();
+			}
+			CaptureToFile captureToFile=new CaptureToFile { CaptureKey=plan.CaptureKey,PatNum=patNum,MountNum=plan.MountItemNum==0 ? 0 : plan.MountNum,MountItemNum=plan.MountItemNum,
+				DateCreated=plan.DateTimeTaken.Year>1880 ? plan.DateTimeTaken : DateTime.Now,ImgType=ImageType.Photo,IsFlipped=plan.IsFlipped,ToothNumbers=plan.ToothNumbers??"" };
+			try {
+				captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(ToFile(bitmap,"image/jpeg")),Extension=".jpg",DocCategory=categoryDefNum });
+				CaptureFiled captureFiled;
+				try {
+					captureFiled=captureFiler.FileCapture(captureToFile);
+					result.IsPlaced=true;
+				}
+				catch(ApiException ex) when(ex.Status==409 && ex.Code=="slot_taken") {
+					captureToFile.IsExtra=true;
+					captureFiled=captureFiler.FileCapture(captureToFile);
+					result.Error="The photo was saved but not placed in its slot, which has an image already: it is unmounted.";
+				}
+				result.Document=captureFiled.Document;
+				if(captureFiled.IsRepeated) {
+					result.IsPlaced=true;
+					return result;//as it is now, whatever was done to it since
+				}
+			}
+			catch(ApiException ex) {
+				result.Error="The photo could not be saved: "+ex.Message;
+				result.IsWaiting=CaptureSaves.IsToWait(ex);
+				return result;
+			}
+			try {
+				string toothNumbers=plan.ToothNumbers??"";
+				if(result.Document.ToothNumbers!=toothNumbers) {
+					Document documentOld=result.Document.Copy();
+					result.Document.ToothNumbers=toothNumbers;
+					store.UpdateDocument(result.Document,documentOld);
+				}
+				if(result.Document.DegreesRotated!=plan.DegreesRotated) {
+					Document documentOld=result.Document.Copy();
+					result.Document.DegreesRotated=plan.DegreesRotated;
+					store.UpdateDocument(result.Document,documentOld);
+				}
+			}
+			catch(ApiException ex) {
+				result.Error=("The photo was saved, but not its teeth or its rotation: "+ex.Message+" "+result.Error).Trim();
+			}
+			return result;
+		}
+
+		///<summary>The picture as ImageStore.Import stores it.</summary>
+		public static byte[] ToFile(Bitmap bitmap,string mimeType) {
+			ImageCodecInfo imageCodecInfo=ImageCodecInfo.GetImageEncoders().First(x => x.MimeType==mimeType);
+			using(EncoderParameters encoderParameters=new EncoderParameters(1))
+			using(MemoryStream memoryStream=new MemoryStream())
+			using(Bitmap bitmapCopy=new Bitmap(bitmap)) {
+				encoderParameters.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,100L);
+				bitmapCopy.Save(memoryStream,imageCodecInfo,encoderParameters);
+				return memoryStream.ToArray();
+			}
 		}
 
 		///<summary>The plan's fields on the document: slot, flip (set, never cleared), rotation and teeth.</summary>
@@ -116,7 +190,13 @@ namespace ImagingCapture.Photo {
 	}
 
 	///<summary>IPhotoStore through OpenPmsDentalBusiness.</summary>
-	public sealed class OdPhotoStore:IPhotoStore {
+	public sealed class OdPhotoStore:IPhotoStore,ICaptureFiler {
+		public bool IsRouted => ImagesCalls.IsOn();
+
+		public CaptureFiled FileCapture(CaptureToFile captureToFile) {
+			return CaptureSaves.File(captureToFile);
+		}
+
 		public List<MountDef> GetPhotoMountDefs() {
 			List<MountDef> listMountDefs=MountDefs.GetDeepCopy();
 			if(listMountDefs.Count==0) {
@@ -131,6 +211,9 @@ namespace ImagingCapture.Photo {
 
 		public Mount CreateMount(MountDef mountDef,long patNum,long categoryDefNum) {
 			Mount mount=Mounts.CreateMountFromDef(mountDef,patNum,categoryDefNum);
+			if(IsRouted) {//MA-ROUTE-IMAGES: logged by the API
+				return mount;
+			}
 			string categoryName=Defs.GetDef(DefCat.ImageCats,mount.DocCategory)?.ItemName??"";
 			SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,patNum,"Mount Created: "+mount.Description+" with category "+categoryName);
 			return mount;
@@ -156,6 +239,11 @@ namespace ImagingCapture.Photo {
 		}
 
 		public void UpdateDocument(Document document,Document documentOld) {
+			if(IsRouted) {//MA-ROUTE-IMAGES: the session changes either the teeth or the rotation
+				DocumentSaves.Change(document,documentOld,document.ToothNumbers!=documentOld.ToothNumbers ? DocumentGesture.Teeth : DocumentGesture.RotateRight,
+					funcGetSize:() => ImageStore.GetImageSize(document));
+				return;
+			}
 			Documents.Update(document,documentOld);
 			MountRegroup.MoveAiDrawingsAfterTurn(documentOld,document);
 		}
@@ -165,6 +253,10 @@ namespace ImagingCapture.Photo {
 		}
 
 		public void MoveToRetake(Document document,long mountNum,string slotLabel,long patNum) {
+			if(IsRouted) {//MA-ROUTE-IMAGES: one save, with its log
+				CaptureSaves.Retake(document,mountNum,"Camera",Guid.Empty);
+				return;
+			}
 			MountItem mountItemUnmounted=ImagingCapture.Save.MountPlacement.CreateUnmountedItem(mountNum,MountItems.GetOne(document.MountItemNum));
 			MountItems.Insert(mountItemUnmounted);
 			Document documentOld=document.Copy();
@@ -206,6 +298,9 @@ namespace ImagingCapture.Photo {
 		}
 
 		public void LogEdit(long patNum,string logText,long docNum) {
+			if(IsRouted) {
+				return;//MA-ROUTE-IMAGES: logged by the API with the change
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,patNum,logText,docNum,DateTime.MinValue);
 		}
 

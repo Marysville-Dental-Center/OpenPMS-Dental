@@ -130,8 +130,8 @@ namespace ImagingTests {
 			StringAssert.Contains(MethodBody(session,"private void timerIdle_Tick("),"Sleep();");
 			StringAssert.Contains(MethodBody(session,"public void Sleep("),"_videoCaptureSession.CloseCamera();");
 			StringAssert.Contains(MethodBody(session,"public void RequestCapture("),"if(_isAsleep) {");
-			StringAssert.Contains(MethodBody(session,"public void RequestCapture("),"KeepUnsaved(captureStart.Bitmap,photoShotPlan,photoSaveResult.Error);");
-			StringAssert.Contains(MethodBody(session,"private void KeepUnsaved("),"PhotoQuarantine.Write(");
+			StringAssert.Contains(MethodBody(session,"public void RequestCapture("),"KeepUnsaved(captureStart.Bitmap,photoShotPlan,photoSaveResult.Error,photoSaveResult.IsWaiting)");
+			StringAssert.Contains(MethodBody(session,"private bool KeepUnsaved("),"PhotoQuarantine.Write(");
 			string images=Images();
 			string full=MethodBody(images,"private void controlCameraSession_EventFullScreenToggle(");
 			StringAssert.Contains(full,"form.FormBorderStyle=FormBorderStyle.Sizable;","An ordinary window with the Windows title bar (owner, 2026-11-26).");
@@ -212,8 +212,11 @@ namespace ImagingTests {
 			Assert.IsTrue(idxPlan>0 && idxBegin>idxPlan && idxSave>idxBegin && idxEnd>idxSave,"Plan, take, save, release.");
 			Assert.IsFalse(capture.Contains("MessageBox") || capture.Contains("MsgBox"),"No message box in the middle of a session (design section 6).");
 			int idxPlaced=capture.IndexOf("if(!photoSaveResult.IsPlaced) {");
-			int idxMark=capture.IndexOf("_model.MarkSaved(photoShotPlan,");
+			int idxMark=capture.IndexOf("_model.MarkSaved(photoShotPlan,photoSaveResult.Document.DocNum);");
 			Assert.IsTrue(idxPlaced>0 && idxMark>idxPlaced,"A photo that is not in its slot leaves the slot next.");
+			int idxWaiting=capture.IndexOf("&& photoSaveResult.IsWaiting) {");//MA-ROUTE-IMAGES: only a photo that is saved by itself later fills its slot now
+			int idxMarkWaiting=capture.IndexOf("_model.MarkSaved(photoShotPlan,DocNumWaiting);");
+			Assert.IsTrue(idxWaiting>0 && idxMarkWaiting>idxWaiting && idxMarkWaiting<idxPlaced);
 		}
 	}
 }

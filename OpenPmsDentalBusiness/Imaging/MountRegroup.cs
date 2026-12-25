@@ -12,6 +12,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>FB-2b-2: the plans and writes of Save as Single Image, Split into Single Images and Group into Mount.</summary>
@@ -214,6 +215,9 @@ namespace OpenPmsDentalBusiness {
 		///it was and as it is. funcSizeBitmap: the image's own size in pixels, never turned; Size.Empty when it cannot be read (PlanAiDrawings).
 		///</summary>
 		public static void MoveAiDrawings(Document documentFrom,MountItem? mountItemFrom,Document documentTo,MountItem? mountItemTo,Func<Document,Size> funcSizeBitmap) {
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API moved them in the image's own save
+				return;
+			}
 			foreach(ImageDraw imageDraw in PlanAiDrawings(ImageDraws.RefreshForDoc(documentFrom.DocNum),documentFrom,mountItemFrom,documentTo,mountItemTo,funcSizeBitmap)) {
 				ImageDraws.Update(imageDraw);
 			}
@@ -222,7 +226,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>For a capture session's store, after it saved an image: when it was turned, flipped or cropped anew in its mount item, its AI findings
 		///follow. The size is read from the file. A failure is logged and not thrown: the image itself is saved.</summary>
 		public static void MoveAiDrawingsAfterTurn(Document documentOld,Document document) {
-			if(document.MountItemNum==0 || document.MountItemNum!=documentOld.MountItemNum || IsShownAlike(documentOld,document)) {
+			if(document.MountItemNum==0 || document.MountItemNum!=documentOld.MountItemNum || IsShownAlike(documentOld,document) || ImagesCalls.IsOn()) {
 				return;
 			}
 			try {
@@ -238,6 +242,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>MountItems.Update for a slot that may have been moved or resized (the Layout window): the AI findings of its image follow.</summary>
 		public static void UpdateMountItem(MountItem mountItem) {
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: into the layout's draft; the API moves the findings with its save
+				MountItems.Update(mountItem);
+				return;
+			}
 			MountItem? mountItemOld=MountItems.GetOne(mountItem.MountItemNum);
 			MountItems.Update(mountItem);
 			if(mountItemOld==null || (mountItemOld.Xpos==mountItem.Xpos && mountItemOld.Ypos==mountItem.Ypos && mountItemOld.Width==mountItem.Width
@@ -481,6 +489,23 @@ namespace OpenPmsDentalBusiness {
 		#endregion Plans
 
 		#region Apply
+		private const string TextKeptForDrawings="The empty mount was kept because it has drawings of its own.";
+		private const string TextKeptForNote="The empty mount was kept because it has a note.";
+
+		///<summary>MA-ROUTE-IMAGES: a save through the OpenPMS API: "" when it was made, else why nothing was changed.</summary>
+		private static string TryRouted(Action actionSave) {
+			try {
+				actionSave();
+				return "";
+			}
+			catch(Api.ApiPreconditionFailedException) {
+				return TextChangedElsewhere;
+			}
+			catch(Api.ApiException ex) {
+				return ex.Message;
+			}
+		}
+
 		///<summary>True when the document as read now is the one the window saw: same row stamp and same mount item.</summary>
 		public static bool IsUnchanged(Document? documentNow,Document documentSeen) {
 			return documentNow!=null && documentNow.MountItemNum==documentSeen.MountItemNum && documentNow.DateTStamp==documentSeen.DateTStamp;
@@ -489,6 +514,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Save as Single Image: re-reads the document and its mount item and refuses ("" on success, else the reason) when either
 		///changed. funcSizeBitmap gives the image's own pixel size, not turned, asked only when it has AI drawings in the mount.</summary>
 		public static string ApplySingle(Document documentSeen,string slotLabel,Func<Document,Size> funcSizeBitmap) {
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API names the slot itself
+				MountItem? mountItemSeen=MountItems.GetOne(documentSeen.MountItemNum);
+				return mountItemSeen==null ? TextChangedElsewhere : TryRouted(() => MountSaves.TakeOut(mountItemSeen.MountNum,documentSeen,funcSizeBitmap));
+			}
 			Document? documentNow=Documents.GetByNum(documentSeen.DocNum,doReturnNullIfNotFound:true);
 			if(!IsUnchanged(documentNow,documentSeen) || documentNow!.MountItemNum==0) {
 				return TextChangedElsewhere;
@@ -538,6 +567,14 @@ namespace OpenPmsDentalBusiness {
 			Func<Document,Size> funcSizeBitmap)
 		{
 			SplitResult splitResult=new SplitResult();
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				splitResult.Error=TryRouted(() => {
+					splitResult.ListDocNums=MountSaves.Split(mountSeen.MountNum,listDocumentsSeen,funcSizeBitmap,out bool isMountDeleted,out string keptFor);
+					splitResult.IsMountDeleted=isMountDeleted;
+					splitResult.KeptReason=keptFor=="" ? "" : keptFor=="Note" ? TextKeptForNote : TextKeptForDrawings;
+				});
+				return splitResult;
+			}
 			Mount mount=Mounts.GetByNum(mountSeen.MountNum);
 			if(mount.MountNum==0) {
 				splitResult.Error=TextChangedElsewhere;
@@ -577,8 +614,7 @@ namespace OpenPmsDentalBusiness {
 				splitResult.IsMountDeleted=true;
 			}
 			else {
-				splitResult.KeptReason=string.IsNullOrWhiteSpace(mount.Note) ? "The empty mount was kept because it has drawings of its own."
-					: "The empty mount was kept because it has a note.";
+				splitResult.KeptReason=string.IsNullOrWhiteSpace(mount.Note) ? TextKeptForDrawings : TextKeptForNote;
 			}
 			return splitResult;
 		}
@@ -613,6 +649,10 @@ namespace OpenPmsDentalBusiness {
 			List<Document> listDocumentsSeen=groupRequest.ListDocumentsBySlot.Where(x => x!=null).Select(x => x!).Concat(groupRequest.ListDocumentsOverflow).ToList();
 			if(listDocumentsSeen.Count==0) {
 				groupResult.Error="Select one or more single images first.";
+				return groupResult;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				groupResult.Error=TryRouted(() => groupResult.MountNum=MountSaves.Group(groupRequest));
 				return groupResult;
 			}
 			Dictionary<long,Document> dictDocumentsNow=new Dictionary<long,Document>();
@@ -714,6 +754,10 @@ namespace OpenPmsDentalBusiness {
 			if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mount,new[] { document },suppressMessage)) {
 				return false;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: throws ApiException
+				MountSaves.Unmount(mount.MountNum,document,x => ImageStore.GetImageSize(x));
+				return true;
+			}
 			MoveToUnmounted(mountItemSlot,document);
 			return true;
 		}
@@ -730,6 +774,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mount,listDocuments,suppressMessage)) {
 				return false;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: throws ApiException
+				MountSaves.Remount(mount.MountNum,document,mountItemSlot,documentInSlot,x => x.DocNum==document.DocNum ? sizeBitmap : ImageStore.GetImageSize(x));
+				return true;
 			}
 			//The image's own drawings and its scale are in its own pixels and stay as they are.
 			MoveAiDrawings(document,mountItemUnmounted,document,mountItemSlot,x => sizeBitmap);
@@ -832,6 +880,11 @@ namespace OpenPmsDentalBusiness {
 		///puts the image in its place, each with its AI drawings, each with its audit entry. Nothing is copied or deleted.</summary>
 		public static DropResult ApplyDrop(DropRequest dropRequest) {
 			DropResult dropResult=new DropResult();
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				dropResult.Error=TryRouted(() => dropResult.MountItemNum=MountSaves.Drop(dropRequest.MountNum,dropRequest.DocumentSeen,dropRequest.MountItemNumSlot,
+					dropRequest.DocumentInSlotSeen,dropRequest.FuncSizeBitmap));
+				return dropResult;
+			}
 			Document? documentNow=Documents.GetByNum(dropRequest.DocumentSeen.DocNum,doReturnNullIfNotFound:true);
 			Mount mount=Mounts.GetByNum(dropRequest.MountNum);
 			if(!IsUnchanged(documentNow,dropRequest.DocumentSeen) || mount==null || mount.MountNum==0) {

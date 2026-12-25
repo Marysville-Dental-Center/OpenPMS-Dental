@@ -47,6 +47,15 @@ namespace ImagingDeviceManager.Capture {
 				if(isSlot) {
 					record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.SlotOfImage,"1"));
 				}
+				if(captureUnsaved.CaptureKey!=Guid.Empty) {
+					record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.CaptureKey,captureUnsaved.CaptureKey.ToString("D")));
+				}
+				if(captureUnsaved.TakenByUserNum!=0) {
+					record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.TakenByUserNum,ToText(captureUnsaved.TakenByUserNum)));
+				}
+				if(captureUnsaved.IsWaiting) {
+					record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.Waiting,"1"));
+				}
 				return new QuarantineWriter(folders).WriteSessionCapture(file,record,Guid.NewGuid(),captureUnsaved.PatNum,captureUnsaved.PatientName,
 					captureUnsaved.Slot,"The save to the patient's images failed: "+captureUnsaved.Reason,null,out error);
 			}
@@ -115,6 +124,10 @@ namespace ImagingDeviceManager.Capture {
 		///<summary>The TWAIN source.</summary>
 		public string Source { get; set; }="";
 		public string Reason { get; set; }="";
+		///<summary>MA-ROUTE-IMAGES: CaptureSidecarKeys.CaptureKey, TakenByUserNum and Waiting.</summary>
+		public Guid CaptureKey { get; set; }
+		public long TakenByUserNum { get; set; }
+		public bool IsWaiting { get; set; }
 	}
 
 	///<summary>The unassigned captures on this computer (design 7.12 "Visibility").</summary>

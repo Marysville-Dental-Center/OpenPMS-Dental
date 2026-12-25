@@ -88,6 +88,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Links the pair. Its texts are bounded to the columns (the caller already bounds them); DateTCreated is the server's time when not
 		///set. Throws when either document is already in a pair (the unique keys) or the insert fails. Returns the new DocumentPairNum.</summary>
 		public static long Insert(DocumentPair documentPair) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("DocumentPairs.Insert");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				documentPair.DocumentPairNum=Meth.GetLong(MethodBase.GetCurrentMethod(),documentPair);
 				return documentPair.DocumentPairNum;
@@ -117,6 +118,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes the rows that name docNum on either side (Documents.Delete calls it).</summary>
 		public static void DeleteForDoc(long docNum) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("DocumentPairs.DeleteForDoc");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum);
 				return;
@@ -133,6 +135,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes one row (an undo of a failed save, a broken link found).</summary>
 		public static void Delete(long documentPairNum) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("DocumentPairs.Delete");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),documentPairNum);
 				return;

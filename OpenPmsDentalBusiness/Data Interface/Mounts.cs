@@ -21,6 +21,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static long Insert(Mount mount){
+			Api.ImagesArea.ImagesCalls.CheckDirect("Mounts.Insert");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				mount.MountNum=Meth.GetLong(MethodBase.GetCurrentMethod(),mount);
 				return mount.MountNum;
@@ -29,6 +30,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static void Update(Mount mount){
+			Api.ImagesArea.ImagesCalls.CheckDirect("Mounts.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mount);
 				return;
@@ -38,6 +40,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Writes only the changed columns. True when there were any.</summary>
 		public static bool Update(Mount mount,Mount mountOld){
+			Api.ImagesArea.ImagesCalls.CheckDirect("Mounts.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),mount,mountOld);
 			}
@@ -53,6 +56,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>BUGS-IMAGES 12: saves what Mount Info changed (mount) against mountOld: the changed columns, the images' category with the mount's, and the log lines. The caller has checked ImageSignaturePermissions.IsAuthorizedToEditMount. False, with nothing written, when nothing changed.</summary>
 		public static bool SaveInfo(Mount mount,Mount mountOld){
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: all of it by the API; throws ApiException
+				return Api.ImagesArea.MountSaves.SaveInfo(mount,mountOld);
+			}
 			if(!Update(mount,mountOld)) {
 				return false;
 			}
@@ -71,6 +77,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Should already have checked that no images are attached.</summary>
 		public static void Delete(Mount mount){
+			Api.ImagesArea.ImagesCalls.CheckDirect("Mounts.Delete");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mount);
 				return;
@@ -97,6 +104,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>MountItems are included.  Everything has been inserted into the database.</summary>
 		public static Mount CreateMountFromDef(MountDef mountDef, long patNum, long docCategory){
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: throws ApiException
+				return Api.ImagesArea.MountSaves.CreateFromDef(mountDef.MountDefNum,patNum,docCategory,Guid.NewGuid());
+			}
 			Mount mount=new Mount();
 			mount.PatNum=patNum;
 			mount.DocCategory=docCategory;//this was already decided one level up

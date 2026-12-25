@@ -1,0 +1,147 @@
+// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 3.7, 4.4 and section 11): what an image analysis service found, through the OpenPMS API: the status and the findings in one
+// save, in the image's own pixels, also when a cropped and turned picture of the image was sent, and an answer that comes too late dropped. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Pearl;
+using B=OpenPmsDentalBusiness;
+using PearlBridge=OpenPmsDentalBusiness.Bridges.Pearl;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class AnalysisRouteTests {
+		private const string _path="/documents/81/Analysis";
+		private FormsKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new FormsKit();
+			_kit.Api.Documents[_path]=new JsonObject { ["DocNum"]=81,["Status"]="Polling",["RequestId"]="request-1",["Findings"]=new JsonArray() };
+			_kit.Api.Serve(ApiOperations.SaveImageAnalysis,call => {
+				JsonObject analysis=_kit.Api.Documents[_path];
+				if((string?)analysis["RequestId"]!=(string?)call.Body["RequestId"]) {
+					throw new FakeSetupListsApi.Refusal(409,"analysis_changed","The image was sent again since.");
+				}
+				FormsKit.Take(analysis,call.Body);
+				return analysis.DeepClone();
+			},call => _path);
+			_kit.Api.Serve(ApiOperations.DeleteImageAnalysis,call => {
+				_kit.Api.Documents.Remove(_path);
+				return null;
+			},call => _path);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		private static B.PearlRequest Request(string requestId="request-1") {
+			return new B.PearlRequest { DocNum=81,RequestId=requestId,RequestStatus=B.EnumPearlStatus.Polling };
+		}
+
+		[TestMethod]
+		public void TheStatus_IsSavedForTheImage() {
+			B.PearlRequests.UpdateStatusForRequests(new List<B.PearlRequest> { Request() },B.EnumPearlStatus.TimedOut);
+			FormsKit.AssertJson("{'RequestId':'request-1','Status':'TimedOut'}",_kit.GetBody());
+			_kit.AssertRequests("GET /documents/81/Analysis","PUT /documents/81/Analysis");
+			Assert.AreEqual(B.EnumPearlStatus.TimedOut,AnalysisSaves.GetStatus(Request()));
+		}
+
+		///<summary>The image was moved between the read and the save: the save is made again, since what it says is of the request and not of the place.</summary>
+		[TestMethod]
+		public void AnImageThatIsChangedMeanwhile_DoesNotLoseItsAnswer() {
+			_kit.Api.ActionBeforeWrite=() => _kit.Api.Documents[_path]["MountNum"]=40;
+			B.PearlRequest pearlRequest=Request();
+			pearlRequest.RequestStatus=B.EnumPearlStatus.NoResults;
+			B.PearlRequests.Update(pearlRequest);
+			Assert.AreEqual("NoResults",(string?)_kit.Api.Documents[_path]["Status"]);
+			_kit.AssertRequests("GET /documents/81/Analysis","PUT /documents/81/Analysis","GET /documents/81/Analysis","PUT /documents/81/Analysis");
+		}
+
+		#region The answer
+		///<summary>The worker's step after the service answered. mountItem: the picture that was sent is the one of that slot.</summary>
+		private static void SaveResults(B.Document document,B.MountItem? mountItem,Size sizeImage,Size sizeSent,string requestId,params Annotation[] arrayAnnotations) {
+			using Bitmap bitmap=new Bitmap(sizeSent.Width,sizeSent.Height);
+			PearlBridge pearl=new PearlBridge { Document_=document,Bitmap_=bitmap,MountItem_=mountItem };
+			Set(pearl,"_documentSent",document.Copy());
+			Set(pearl,"_sizeImageSent",sizeImage);
+			Set(pearl,"_pearlRequest",Request(requestId));
+			try {
+				typeof(PearlBridge).GetMethod("SaveResultsRouted",BindingFlags.NonPublic|BindingFlags.Instance)!
+					.Invoke(pearl,new object[] { new Result { is_completed=true,annotations=arrayAnnotations,toothParts=Array.Empty<ToothPart>() } });
+			}
+			catch(TargetInvocationException ex) {
+				throw ex.InnerException!;
+			}
+		}
+
+		private static void Set(PearlBridge pearl,string field,object value) {
+			typeof(PearlBridge).GetField(field,BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(pearl,value);
+		}
+
+		///<summary>A line from one point of the picture that was sent to another, with its text.</summary>
+		private static Annotation Line(int x1,int y1,int x2,int y2) {
+			return new Annotation { category_id=EnumCategory.Measurements,stroke_color="#FFFFFFFF",line_segment=new LineSegment { x1=x1,y1=y1,x2=x2,y2=y2 },
+				text=new Text { text="3.2mm",x=x1,y=y1 } };
+		}
+
+		private static float[] GetPoints(JsonNode finding) {
+			return ((string)finding["DrawingSegment"]!).Split(';',',').Select(x => float.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+		}
+
+		[TestMethod]
+		public void TheFindings_AreSavedWithTheStatus() {
+			SaveResults(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-1",Line(10,20,30,40));
+			JsonObject body=_kit.GetBody();
+			_kit.AssertRequests("GET /documents/81/Analysis","PUT /documents/81/Analysis");
+			Assert.AreEqual("Received request-1 Text Line",body["Status"]+" "+body["RequestId"]+" "+string.Join(" ",body["Findings"]!.AsArray().Select(x => x!["DrawType"])));
+			CollectionAssert.AreEqual(new float[] { 10,20,30,40 },GetPoints(body["Findings"]![1]!));
+			StringAssert.Contains((string?)body["Findings"]![0]!["DrawText"],"3.2mm");
+		}
+
+		///<summary>An image in a mount is sent as it shows there, here turned by a quarter: 100 by 200 of an image of 200 by 100. The API gets the points in the image itself.
+		///</summary>
+		[TestMethod]
+		public void OfATurnedPicture_TheFindingsComeBackInTheImagesOwnPixels() {
+			SaveResults(new B.Document { DocNum=81,MountItemNum=61,DegreesRotated=90 },new B.MountItem { MountItemNum=61,Xpos=500,Width=100,Height=200 },new Size(200,100),
+				new Size(100,200),"request-1",Line(90,20,90,60));
+			//Turned clockwise, (x,y) of the image is at (100-y,x): so (90,20) was (20,10), and (90,60) was (60,10).
+			float[] arrayPoints=GetPoints(_kit.GetBody()["Findings"]![1]!);
+			float[] arrayExpected={ 20,10,60,10 };
+			for(int i=0;i<4;i++) {
+				Assert.AreEqual(arrayExpected[i],arrayPoints[i],1.01f,string.Join(",",arrayPoints));
+			}
+		}
+
+		[TestMethod]
+		public void AnAnswerThatComesTooLate_ChangesNothing() {
+			SaveResults(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-0",Line(10,20,30,40));
+			Assert.AreEqual("Polling request-1 0",_kit.Api.Documents[_path]["Status"]+" "+_kit.Api.Documents[_path]["RequestId"]+" "+_kit.Api.Documents[_path]["Findings"]!.AsArray().Count);
+			_kit.Api.Documents.Remove(_path);
+			SaveResults(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-1",Line(10,20,30,40));//the image was deleted
+		}
+		#endregion The answer
+
+		[TestMethod]
+		public void DeletingTheFindings_IsOneCall_AndNothingIsWrittenDirectly() {
+			AnalysisSaves.Delete(81);
+			_kit.AssertRequests("GET /documents/81/Analysis","DELETE /documents/81/Analysis");
+			AnalysisSaves.Delete(81);//gone already
+			Assert.Throws<InvalidOperationException>(() => B.PearlRequests.DeleteByDocNum(81));
+			Assert.Throws<InvalidOperationException>(() => B.ImageDraws.DeleteByDocNumAndVendor(81,B.EnumImageAnnotVendor.Pearl));
+			//The findings move with their image, in the API: the program writes none of them.
+			_kit.TakeRequests();
+			B.MountRegroup.MoveAiDrawings(new B.Document { DocNum=81 },null,new B.Document { DocNum=81 },new B.MountItem { Width=10,Height=10 },x => new Size(1,1));
+			_kit.AssertRequests();
+		}
+	}
+}

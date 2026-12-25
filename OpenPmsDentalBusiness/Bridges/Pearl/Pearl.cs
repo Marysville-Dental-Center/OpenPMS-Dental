@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Collections.Generic;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using System.Web;
 using OpenPmsDentalBusiness.Pearl;
 
@@ -78,6 +79,8 @@ Examples:
 		///<summary>From a point of Bitmap_ to where the image is now, and the mount it is in now (0 for a single image).</summary>
 		private Func<PointF,PointF> _funcToPlaceNow;
 		private long _mountNumNow;
+		///<summary>While the findings are gathered to be saved together through the OpenPMS API; else null.</summary>
+		private List<ImageDraw> _listFindings;
 		///<summary>PearlRequest used in polling.</summary>
 		private PearlRequest _pearlRequest;
 		///<summary>Used to track which user's machine sent the request so alerts can be displayed to a specific user.</summary>
@@ -414,6 +417,10 @@ Examples:
 			if(result.is_completed) {
 				//We got a result, and it is complete/ok.
 				_pearlRequest.RequestStatus=PearlRequests.GetCompletedStatus(result);//V-PEARL1: NoResults when Pearl found nothing to draw.
+				if(_pearlRequest.RequestStatus==EnumPearlStatus.Received && ImagesCalls.IsOn()) {
+					SaveResultsRouted(result);
+					return true;
+				}
 				PearlRequests.Update(_pearlRequest);
 				ProcessResultsForOneImage(result);
 				return true;
@@ -435,9 +442,36 @@ Examples:
 			return MountRegroup.TryGetPlaceChange(_documentSent,mountItemSent,documentNow,mountItemNow,() => _sizeImageSent,out _funcToPlaceNow);
 		}
 
+		///<summary>MA-ROUTE-IMAGES: the answer and its findings are one save. They go in the image's own pixels, and the API puts them where the image is now. An answer that is
+		///not the image's any more (it was deleted, or sent again since) is dropped.</summary>
+		private void SaveResultsRouted(OpenPmsDentalBusiness.Pearl.Result result) {
+			MountItem mountItemSent=MountItem_==null ? null : new MountItem { Width=Bitmap_.Width,Height=Bitmap_.Height };//as SetPlaceNow
+			if(!MountRegroup.TryGetPlaceChange(_documentSent,mountItemSent,_documentSent,null,() => _sizeImageSent,out _funcToPlaceNow)) {
+				_pearlRequest.RequestStatus=EnumPearlStatus.ErrorProcessing;//its place cannot be told; it may be asked for again
+				PearlRequests.Update(_pearlRequest);
+				return;
+			}
+			_mountNumNow=0;
+			_listFindings=new List<ImageDraw>();
+			try {
+				ProcessResultsForOneImage(result);
+				AnalysisSaves.Save(_pearlRequest,EnumPearlStatus.Received,_listFindings);
+			}
+			catch(Api.ApiException ex) when(ex.Status==404 || (ex.Status==409 && ex.Code=="analysis_changed")) {
+				PearlLog.LogWorkerFailure(Document_.DocNum,_pearlRequest.RequestId,ex);
+			}
+			finally {
+				_listFindings=null;
+			}
+		}
+
 		///<summary>Inserts a drawing whose points are in Bitmap_, where the image is now.</summary>
 		private void InsertDrawing(ImageDraw imageDraw) {
 			MountRegroup.TranslateDrawing(imageDraw,_funcToPlaceNow);
+			if(_listFindings!=null) {
+				_listFindings.Add(imageDraw);
+				return;
+			}
 			imageDraw.MountNum=_mountNumNow;
 			ImageDraws.Insert(imageDraw);
 		}
@@ -450,7 +484,7 @@ Examples:
 			if(result.annotations.IsNullOrEmpty() && result.toothParts.IsNullOrEmpty()) {
 				return;
 			}
-			if(!SetPlaceNow()) {
+			if(_listFindings==null && !SetPlaceNow()) {
 				return;
 			}
 			List<Annotation> listAnnotations=result.annotations.ToList();

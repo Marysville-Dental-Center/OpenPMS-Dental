@@ -1323,6 +1323,15 @@ namespace OpenPmsDental{
 					FillImageSelector(true);//The drag snaps back.
 					return;
 				}
+				if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: with its images and the log
+					Mount mountBefore=mountShowing.Copy();
+					mountShowing.DocCategory=e.DefNumNew;
+					if(!SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.ImagesArea.MountSaves.SaveInfo(mountShowing,mountBefore,isDragged:true))) {
+						mountShowing.DocCategory=mountBefore.DocCategory;
+					}
+					FillImageSelector(true);//refused, the drag snaps back
+					return;
+				}
 				string mountOriginalCat=Defs.GetDef(DefCat.ImageCats,mountShowing.DocCategory).ItemName;
 				string mountNewCat=Defs.GetDef(DefCat.ImageCats,e.DefNumNew).ItemName;
 				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,mountShowing.PatNum,Lan.g(this,"Mount moved from")+" "+mountOriginalCat+" "
@@ -1662,7 +1671,8 @@ namespace OpenPmsDental{
 			Document document=null;
 			Thread.Sleep(1000);
 			try{
-				document=ImageStore.Import(e.FullPath,GetCurrentCategory(),_patient);
+				document=OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn() ? ImportIntoMountRouted(e.FullPath)
+					: ImageStore.Import(e.FullPath,GetCurrentCategory(),_patient);
 			}
 			catch(Exception ex) {
 				panelImportAuto.Visible=false;
@@ -1670,7 +1680,7 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Unable to import ")+e.FullPath+": "+ex.Message);
 				return;
 			}
-			if(!IsMountShowing()){//single
+			if(!IsMountShowing() || (document.MountItemNum==0 && OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn())){//single
 				try {
 					if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(document.DocCategory)) {
 						OpenPmsDentalBusiness.Bridges.Pearl pearl=OpenPmsDentalBusiness.Bridges.Pearl.SetupPearlForSendingSingle(_patient,document,filePath:e.FullPath);
@@ -1688,7 +1698,7 @@ namespace OpenPmsDental{
 			//From here down is mount-----------------------------------------------------------------------------
 			Bitmap bitmap=(Bitmap)Bitmap.FromFile(e.FullPath);
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();//will always succeed because we verified floater idxSelected in IsMountShowing()
-			if(IsMountItemSelected()){
+			if(document.MountItemNum==0 && IsMountItemSelected()){
 				//They shouldn't have selected an item, but we will try to find an unoccupied spot.
 				List<MountItem> listAvail2=GetAvailSlots(1);
 				if(listAvail2 is null){//no more available slots, so start saving in unmounted area
@@ -1704,7 +1714,10 @@ namespace OpenPmsDental{
 			}
 			int idxSelectedInMount=GetIdxSelectedInMount();
 			MountItem mountItem=null;
-			if(idxSelectedInMount==-1){
+			if(document.MountItemNum!=0){//MA-ROUTE-IMAGES
+				mountItem=ShowPlace(controlImageDisplay,MountItems.GetOne(document.MountItemNum),document,bitmap);
+			}
+			else if(idxSelectedInMount==-1){
 				mountItem=new MountItem();
 				mountItem.MountNum=GetMountShowing().MountNum;
 				mountItem.ItemOrder=-1;//unmounted
@@ -1760,6 +1773,23 @@ namespace OpenPmsDental{
 				if(defNumCategory==0) {
 					return;
 				}
+			}
+			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: in its place, in one save
+				OpenPmsDentalBusiness.Api.ImagesArea.CaptureFiled captureFiled=ImagingCapture.Save.UnsavedImageKeeper.FilePhoto(bitmap,
+					GetPhotoUnsaved(controlImageDisplay,defNumCategory),out string messageKept);
+				if(captureFiled==null) {
+					MessageBox.Show(messageKept);
+					return;
+				}
+				if(captureFiled.MountItem!=null && captureFiled.MountItem.ItemOrder>0) {
+					ShowPlace(controlImageDisplay,captureFiled.MountItem,captureFiled.Document,bitmap);
+					controlImageDisplay.formVideo_BitmapCapturedMount(sender,bitmap,captureFiled.Document);
+					return;
+				}
+				FillImageSelector(false);
+				SelectTreeNode1(captureFiled.MountItem==null ? new NodeTypeAndKey(EnumImageNodeType.Document,captureFiled.Document.DocNum)
+					: new NodeTypeAndKey(EnumImageNodeType.Mount,captureFiled.MountItem.MountNum));
+				return;
 			}
 			//Create corresponding image file. A photo that cannot be saved is kept on this computer.
 			document=ImagingCapture.Save.UnsavedImageKeeper.SavePhoto(bitmap,() => ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,_patient),
@@ -2070,7 +2100,12 @@ namespace OpenPmsDental{
 			if(dialogResult!=DialogResult.Yes) {
 				return;//User clicked 'No' or closed the popup
 			}
-			if(docNum!=-1) {
+			if(docNum!=-1 && OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				if(!SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.ImagesArea.AnalysisSaves.Delete(docNum))) {
+					return;
+				}
+			}
+			else if(docNum!=-1) {
 				ImageDraws.DeleteByDocNumAndVendor(docNum,EnumImageAnnotVendor.Pearl);
 				PearlRequests.DeleteByDocNum(docNum);
 			}
@@ -2132,8 +2167,11 @@ namespace OpenPmsDental{
 				idx=controlImageDisplay.GetListMountItems().IndexOf(listAvail[0]);
 			}
 			Size sizeBitmap=e.BitmapImage_==null ? Size.Empty : new Size(e.BitmapImage_.PixelWidth,e.BitmapImage_.PixelHeight);
-			if(!MountRegroup.Remount(GetMountShowing(),e.MountItem_,e.Document_,sizeBitmap,controlImageDisplay.GetListMountItems()[idx],controlImageDisplay.GetDocumentShowing(idx))){
-				return;//no permission: the message was shown and nothing changed
+			bool isRemounted=false;
+			SetupListsL.TrySave(() => isRemounted=MountRegroup.Remount(GetMountShowing(),e.MountItem_,e.Document_,sizeBitmap,controlImageDisplay.GetListMountItems()[idx],
+				controlImageDisplay.GetDocumentShowing(idx)));
+			if(!isRemounted){
+				return;//no permission, or refused: the message was shown and nothing changed
 			}
 			SetIdxSelectedInMount(idx);
 			NodeTypeAndKey nodeTypeAndKey=controlImageDisplay.GetNodeTypeAndKey();
@@ -2963,8 +3001,10 @@ namespace OpenPmsDental{
 				return;//shouldn't happen
 			}
 			int idx=controlImageDisplay.GetIdxSelectedInMount();
-			if(!MountRegroup.Unmount(GetMountShowing(),controlImageDisplay.GetListMountItems()[idx],controlImageDisplay.GetDocumentShowing(idx))){
-				return;//no permission: the message was shown and nothing changed
+			bool isUnmounted=false;
+			SetupListsL.TrySave(() => isUnmounted=MountRegroup.Unmount(GetMountShowing(),controlImageDisplay.GetListMountItems()[idx],controlImageDisplay.GetDocumentShowing(idx)));
+			if(!isUnmounted){
+				return;//no permission, or refused: the message was shown and nothing changed
 			}
 			NodeTypeAndKey nodeTypeAndKey=controlImageDisplay.GetNodeTypeAndKey();
 			SelectTreeNode1(nodeTypeAndKey);
@@ -3035,7 +3075,11 @@ namespace OpenPmsDental{
 			List<string> listErrors=new List<string>();
 			int countFiled=0;
 			for(int i=0;i<listPhotos.Count;i++){
-				string error=ImagingCapture.Photo.PhotoQuarantine.FileOne(odPhotoStore,listPhotos[i],out bool isFiled);
+				string error=ImagingCapture.Photo.PhotoQuarantine.FileOne(odPhotoStore,listPhotos[i],out bool isFiled,out bool isWaiting);
+				if(isWaiting){
+					listErrors.Add(error);//the server is away: the others would wait for it too
+					break;
+				}
 				if(isFiled){
 					countFiled++;
 				}
@@ -3267,6 +3311,9 @@ namespace OpenPmsDental{
 				Mount mount=Mounts.GetByNum(mountNum);
 				if(mount.MountNum==0){
 					return false;
+				}
+				if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()){//MA-ROUTE-IMAGES: logged by the API
+					return OpenPmsDentalBusiness.Api.ImagesArea.MountSaves.Discard(mountNum,"CameraSessionEmpty");
 				}
 				Mounts.Delete(mount);
 				SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,patNum,"Mount removed again: "+mount.Description+", the camera session ended without a photo");
@@ -4089,11 +4136,17 @@ namespace OpenPmsDental{
 					//always use this category no matter what they have selected
 					defNumCategory=mountDef.DefaultCat;
 				}
-				Mount mount=Mounts.CreateMountFromDef(mountDef,_patient.PatNum,defNumCategory);
-				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,mount.DocCategory);
-				string logText="Mount Created: "+mount.Description+" with category "
-					+defDocCategory.ItemName;
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,_patient.PatNum,logText);
+				Mount mount=null;
+				if(!SetupListsL.TrySave(() => mount=Mounts.CreateMountFromDef(mountDef,_patient.PatNum,defNumCategory))) {
+					FillImageSelector(false);//when only the answer was lost, the mount is there
+					return;
+				}
+				if(!OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: else logged by the API
+					Def defDocCategory=Defs.GetDef(DefCat.ImageCats,mount.DocCategory);
+					string logText="Mount Created: "+mount.Description+" with category "
+						+defDocCategory.ItemName;
+					SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,_patient.PatNum,logText);
+				}
 				FillImageSelector(false);//Thumbnail hasn't been created yet so thumbnail will read "Thumbnail not available"
 				SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum));//Thumbnail is created downstream of this
 				ThumbnailRefresh();//Load new thumbnail into image selector
@@ -4260,9 +4313,18 @@ namespace OpenPmsDental{
 				return false;
 			}
 			//An X-ray that cannot be saved is kept on this computer.
-			Document document=ImagingCapture.Save.UnsavedImageKeeper.SaveXray(bitmap,
-				() => ImageStore.Import(bitmap,GetCurrentCategory(),ImageType.Radiograph,_patient,mimeType:"image/tiff",doPrintHeading:true),
-				() => GetCaptureUnsaved(imagingDevice),out string messageUnsaved);
+			OpenPmsDentalBusiness.Api.ImagesArea.CaptureFiled captureFiled=null;
+			Document document;
+			string messageUnsaved;
+			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()){//MA-ROUTE-IMAGES: in its place, in one save
+				captureFiled=ImagingCapture.Save.UnsavedImageKeeper.FileXray(bitmap,GetCaptureUnsaved(imagingDevice),out messageUnsaved);
+				document=captureFiled?.Document;
+			}
+			else{
+				document=ImagingCapture.Save.UnsavedImageKeeper.SaveXray(bitmap,
+					() => ImageStore.Import(bitmap,GetCurrentCategory(),ImageType.Radiograph,_patient,mimeType:"image/tiff",doPrintHeading:true),
+					() => GetCaptureUnsaved(imagingDevice),out messageUnsaved);
+			}
 			if(document==null) {
 				bitmap?.Dispose();
 				MessageBox.Show(messageUnsaved);
@@ -4280,8 +4342,8 @@ namespace OpenPmsDental{
 			}
 			//From here down is mount======================================================================================
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();//will always succeed because we verified in IsMountShowing
-			if(IsMountItemSelected() //They shouldn't have selected an occupied spot.
-				|| GetIdxSelectedInMount()==-1)
+			if(captureFiled==null && (IsMountItemSelected() //They shouldn't have selected an occupied spot.
+				|| GetIdxSelectedInMount()==-1))
 			{
 				//We will try to find an unoccupied spot.
 				List<MountItem> listMountItemsAvail2=GetAvailSlots(1);
@@ -4297,7 +4359,10 @@ namespace OpenPmsDental{
 				}
 			}
 			MountItem mountItem=null;
-			if(GetIdxSelectedInMount()==-1){
+			if(captureFiled!=null){
+				mountItem=ShowPlace(controlImageDisplay,captureFiled.MountItem,document,bitmap);
+			}
+			else if(GetIdxSelectedInMount()==-1){
 				mountItem=new MountItem();
 				mountItem.MountNum=GetMountShowing().MountNum;
 				mountItem.ItemOrder=-1;//unmounted

@@ -141,6 +141,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Usually, set just the extension before passing in the doc.  Inserts a new document into db, creates a filename based on Cur.DocNum, and then updates the db with this filename.  Should always refresh the document after calling this method in order to get the correct filename for RemotingRole.ClientWeb.</summary>
 		public static long Insert(Document document,Patient patient) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.Insert");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				document.DocNum=Meth.GetLong(MethodBase.GetCurrentMethod(),document,patient);
 				return document.DocNum;
@@ -196,6 +197,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>This is a generic insert statement used to insert documents with custom file names.</summary>
 		public static long Insert(Document document) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.Insert");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				document.DocNum=Meth.GetLong(MethodBase.GetCurrentMethod(),document);
 				return document.DocNum;
@@ -205,6 +207,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary></summary>
 		public static void Update(Document document){
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),document);
 				return;
@@ -214,6 +217,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary></summary>
 		public static bool Update(Document document,Document documentOld){
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.Update");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),document,documentOld);
 			}
@@ -222,6 +226,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Move to Patient (ImageTransfer.Move, which copies and checks the files first): the rows of the images, and of their mount when mountNum is not 0, get the other patient and what each DocumentMove says, all of them or none. False, and nothing changed, when a row is no longer as it was read.</summary>
 		public static bool MoveToPatient(List<DocumentMove> listDocumentMoves,long mountNum,long patNumOld,long patNumNew) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.MoveToPatient");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listDocumentMoves,mountNum,patNumOld,patNumNew);
 			}
@@ -272,6 +277,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Updates all of the mount's Document.DocCategory information when moving a mount.</summary>
 		public static void UpdateDocCategoryForMountItems(long mountNum,long docCategory) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.UpdateDocCategoryForMountItems");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountNum,docCategory);
 				return;
@@ -290,6 +296,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary></summary>
 		public static void Delete(Document document){
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.Delete");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),document);
 				return;
@@ -605,6 +612,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Any filenames mentioned in the listFiles which are not attached to the given patient are properly attached to that patient. Returns the total number of documents that were newly attached to the patient.</summary>
 		public static int InsertMissing(Patient patient,List<string> listFiles) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.InsertMissing");
 			Meth.NoCheckMiddleTierRole();
 			int countAdded=0;
 			List<long> listDefNumsImgCat=Defs.GetDefsForCategory(DefCat.ImageCats).Select(x => x.DefNum).ToList();
@@ -719,7 +727,11 @@ namespace OpenPmsDentalBusiness {
 			//Chart letters (24.4) have DocCategory 0 on purpose, which keeps them out of the Imaging tree. Never move them into a category.
 			command+=" AND ChartLetterStatus=0";
 			tableRaw=dataConnection.GetTable(command);
-			if(tableRaw.Rows.Count>0){//Are there any invisible documents?
+			List<string> listDocNumsShownFirst=new List<string>();//MA-ROUTE-IMAGES: shown in the first category, and nothing written: the API's check of the images repairs them
+			if(Api.ImagesArea.ImagesCalls.IsOn()){
+				listDocNumsShownFirst=tableRaw.Rows.OfType<DataRow>().Select(x => x["DocNum"].ToString()).ToList();
+			}
+			else if(tableRaw.Rows.Count>0){//Are there any invisible documents?
 				command="UPDATE document SET DocCategory='"+Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum
 					+"' WHERE PatNum='"+POut.Long(patNum)+"' AND (";
 				for(int i=0;i<tableRaw.Rows.Count;i++){
@@ -736,6 +748,9 @@ namespace OpenPmsDentalBusiness {
 				+"AND ChartLetterStatus=0";//Chart letters are listed in the Chart module, never in the Imaging tree.
 			tableRaw=dataConnection.GetTable(command);
 			for(int i=0;i<tableRaw.Rows.Count;i++){
+				if(listDocNumsShownFirst.Contains(tableRaw.Rows[i]["DocNum"].ToString())){
+					tableRaw.Rows[i]["DocCategory"]=Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum;
+				}
 				//Make sure hidden documents are never added (there is a small possibility that one is added after all are made visible).
 				if(Defs.GetOrder(DefCat.ImageCats,PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString()))<0){ 
 					continue;
@@ -760,7 +775,7 @@ namespace OpenPmsDentalBusiness {
 			command="SELECT MountNum FROM mount WHERE PatNum='"+POut.Long(patNum)+"' AND "
 				+"DocCategory<0";
 			tableRaw=dataConnection.GetTable(command);
-			if(tableRaw.Rows.Count>0) {//Are there any invisible mounts?
+			if(tableRaw.Rows.Count>0 && !Api.ImagesArea.ImagesCalls.IsOn()) {//Are there any invisible mounts?
 				command="UPDATE mount SET DocCategory='"+Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum
 					+"' WHERE PatNum='"+POut.Long(patNum)+"' AND (";
 				for(int i=0;i<tableRaw.Rows.Count;i++) {
@@ -776,6 +791,9 @@ namespace OpenPmsDentalBusiness {
 			command="SELECT MountNum,DocCategory,DateCreated,Description FROM mount WHERE PatNum='"+POut.Long(patNum)+"'";
 			tableRaw=dataConnection.GetTable(command);
 			for(int i=0;i<tableRaw.Rows.Count;i++){
+				if(Api.ImagesArea.ImagesCalls.IsOn() && PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString())<0) {//MA-ROUTE-IMAGES: as the documents above
+					tableRaw.Rows[i]["DocCategory"]=Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum;
+				}
 				//Make sure hidden mounts are never added (there is a small possibility that one is added after all are made visible).
 				if(Defs.GetOrder(DefCat.ImageCats,PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString()))<0) {
 					continue;
@@ -994,6 +1012,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Changes the value of the DateTStamp column to the current time stamp for all documents of a patient</summary>
 		public static void ResetTimeStamps(long patNum) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("Documents.ResetTimeStamps");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;

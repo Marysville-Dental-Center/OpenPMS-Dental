@@ -9,6 +9,7 @@ using ImagingCapture.Dicom;
 using ImagingCapture.Metadata;
 using ImagingDeviceManager.Capture;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace ImagingCapture.Save {
 	///<summary>How a captured radiograph is stored.</summary>
@@ -113,6 +114,10 @@ namespace ImagingCapture.Save {
 		///With it, a 16-bit image that would be stored as DICOM and carries a checked display image (AcquiredImage.HasDisplayImage) is stored as a
 		///pair: the original in this category, the display image as the working image in the target.</summary>
 		public long RawCategory { get; set; }
+		///<summary>MA-ROUTE-IMAGES: CaptureKeys.Of. Empty only where the OpenPMS API does not file images.</summary>
+		public Guid CaptureKey { get; set; }
+		///<summary>MA-ROUTE-IMAGES: set when a person files an image that was kept on this computer; null for one filed by who took it.</summary>
+		public CaptureRecovery Recovery { get; set; }
 	}
 
 	///<summary>What RadiographSavePlanner decided for one image: the file and the document fields, with no database call made. RadiographImport

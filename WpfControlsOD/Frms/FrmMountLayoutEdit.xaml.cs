@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
 using OpenPmsDental.Drawing;
 using CodeBase;
@@ -362,6 +363,12 @@ namespace OpenPmsDental {
 			//Good sensor is 1700x1300. FMX mount would then be 10,700 x 3,900 = 125 MB
 			MountCur.Width=PIn.Int(textVIntWidth.Text);
 			MountCur.Height=PIn.Int(textVIntHeight.Text);
+			if(MountLayoutDraft.Current!=null){//MA-ROUTE-IMAGES: all of it now
+				if(SetupListsL.TrySave(() => MountLayoutDraft.Current.Save(MountCur.Width,MountCur.Height))){
+					IsDialogOK=true;
+				}
+				return;
+			}
 			try{
 				Mounts.Update(MountCur);//whether new or not
 			}

@@ -12,6 +12,7 @@ using ImagingCapture.Settings;
 using ImagingDeviceManager.Capture;
 using ImagingDeviceManager.Config;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace ImagingCapture.Recovery {
 	///<summary>Where an Assign files a capture (design 7.12 "Assign"): the originating patient, and the original slot if it is still empty,
@@ -96,6 +97,8 @@ namespace ImagingCapture.Recovery {
 		///filled, or the mount changed, or 16 bits became allowed or not allowed for it, meanwhile): nothing was filed, and the window plans again
 		///and shows the new target before another confirmation.</summary>
 		public bool IsPlanChanged { get; set; }
+		///<summary>MA-ROUTE-IMAGES: not filed, because the OpenPMS API could not be reached.</summary>
+		public bool IsStillWaiting { get; set; }
 
 		public static CaptureFilingResult Refused(CaptureRecoveryAction action,CaptureFileEntry entry,string error) {
 			return new CaptureFilingResult { Action=action,Entry=entry,Error=error??"" };
@@ -131,6 +134,8 @@ namespace ImagingCapture.Recovery {
 			+"redelivered image), so it is filed unmounted with no tooth numbers; set them after checking the image.";
 
 		private ICaptureRecoveryStore Store => _services.Store;
+		///<summary>MA-ROUTE-IMAGES: the store that files through the OpenPMS API, or null when that area is not routed.</summary>
+		private ICaptureFilingStore FilingStore => _services.RadiographStore is ICaptureFilingStore captureFilingStore && captureFilingStore.IsRouted ? captureFilingStore : null;
 		private DateTime Now => _services.FuncNow?.Invoke()??DateTime.Now;
 
 		#region Assign
@@ -198,7 +203,8 @@ namespace ImagingCapture.Recovery {
 					+". Use Reassign to file the image for that patient.";
 				return null;
 			}
-			if(!CheckNoDocumentYet(entry,patient,out error)) {
+			//MA-ROUTE-IMAGES: one that was filed through the OpenPMS API and whose answer was lost is found by its key, and its file then goes too.
+			if((FilingStore==null || entry.TakenByUserNum==0) && !CheckNoDocumentYet(entry,patient,out error)) {
 				return null;
 			}
 			CaptureAssignPlan plan=new CaptureAssignPlan { Patient=patient };
@@ -275,6 +281,33 @@ namespace ImagingCapture.Recovery {
 		///its 8-bit copy, nor as 16-bit DICOM, nor any capture elsewhere, without the operator having seen it. Null only where no confirmation was
 		///shown.</summary>
 		public CaptureFilingResult Assign(CaptureFileEntry entry,long docCategory,long patNumSession,CaptureAssignPlan planConfirmed=null) {
+			return Assign(entry,docCategory,patNumSession,planConfirmed,isWaiting:false);
+		}
+
+		///<summary>MA-ROUTE-IMAGES: files an image that waited for the OpenPMS API, for who took it and is still signed in, as the session would have: into its slot, or beside
+		///the image that was put there meanwhile. IsStillWaiting when the API cannot be reached yet. Any other refusal needs a person, and so does a 16-bit image that could
+		///only be filed as its 8-bit copy, which somebody has to see first. May run on any thread.</summary>
+		public CaptureFilingResult FileWaiting(CaptureFileEntry entry) {
+			string error;
+			CaptureAssignPlan plan=PlanAssign(entry,0,out error);
+			if(plan!=null && plan.Is8BitCopy) {
+				//Its slot is taken: perhaps by itself, when the answer to its save was lost.
+				Document document;
+				if(!FindDocumentOfExposure(entry,plan.Patient,out document,out _,out error)) {
+					return CaptureFilingResult.Refused(CaptureRecoveryAction.Assign,entry,error);
+				}
+				if(document==null) {
+					return CaptureFilingResult.Refused(CaptureRecoveryAction.Assign,entry,plan.Note);
+				}
+				CaptureFilingResult result=new CaptureFilingResult { Action=CaptureRecoveryAction.Assign,Entry=entry,IsDone=true,PatNum=plan.Patient.PatNum,Document=document,
+					TargetText=plan.TargetText };
+				Resolve(entry,CaptureFileDisposition.Assigned,new List<KeyValuePair<string,string>> { Pair("DispositionDocNum",ToText(document.DocNum)) },result);
+				return result;
+			}
+			return Assign(entry,0,0,null,isWaiting:true);
+		}
+
+		private CaptureFilingResult Assign(CaptureFileEntry entry,long docCategory,long patNumSession,CaptureAssignPlan planConfirmed,bool isWaiting) {
 			const CaptureRecoveryAction action=CaptureRecoveryAction.Assign;
 			string message;
 			if(!IsAuthorized(EnumPermType.ImageCreate,DateTime.MinValue,out message)) {
@@ -302,6 +335,9 @@ namespace ImagingCapture.Recovery {
 			}
 			RadiographTarget target=plan.ToRadiographTarget();
 			RadiographSaveRequest request=BuildRequest(entry,image,plan.Patient,category,plan.ProvNum,target,plan.Description);
+			if(FilingStore!=null && !isWaiting) {
+				request.Recovery=BuildRecovery(entry,entry.Kind==CaptureFileKind.Journal ? "Recovered" : "Assigned",plan.Is8BitCopy);
+			}
 			if(image.IsGray16) {
 				//Into its own empty slot: 16-bit DICOM under the session's conditions, as the plan decided; anywhere else, or when they do not hold
 				//now: the explicit 8-bit copy.
@@ -327,12 +363,16 @@ namespace ImagingCapture.Recovery {
 			RadiographSaveResult resultSave=_radiographImport.Save(request);
 			if(!resultSave.IsSaved) {
 				LogKeptUnfiled(pathKept);
-				return CaptureFilingResult.Refused(action,entry,"The image was not filed: "+(resultSave.Error??"").Trim());
+				CaptureFilingResult resultRefused=CaptureFilingResult.Refused(action,entry,"The image was not filed: "+(resultSave.Error??"").Trim());
+				resultRefused.IsStillWaiting=resultSave.IsWaiting;
+				return resultRefused;
 			}
 			CaptureFilingResult result=NewResult(action,entry,plan.Patient.PatNum,resultSave,plan.Mount,plan.TargetText);
 			string copyText=GetCopyText(entry,resultSave);
-			WriteLog(EnumPermType.ImageCreate,plan.Patient.PatNum,CaptureRecoveryText.GetAssignLogText(entry,plan.Patient,plan.TargetText,
-				resultSave.Document.DocNum,copyText),resultSave.Document.DocNum,result);
+			if(!resultSave.IsLoggedByApi) {
+				WriteLog(EnumPermType.ImageCreate,plan.Patient.PatNum,CaptureRecoveryText.GetAssignLogText(entry,plan.Patient,plan.TargetText,
+					resultSave.Document.DocNum,copyText),resultSave.Document.DocNum,result);
+			}
 			List<KeyValuePair<string,string>> listFields=new List<KeyValuePair<string,string>> {
 				Pair("DispositionUser",Store.GetUserName()),
 				Pair("DispositionPatNum",ToText(plan.Patient.PatNum)),
@@ -382,6 +422,13 @@ namespace ImagingCapture.Recovery {
 			return plan.Is8BitCopy==planConfirmed.Is8BitCopy
 				&& (plan.Patient?.PatNum??0)==(planConfirmed.Patient?.PatNum??0)
 				&& string.Equals(plan.TargetText??"",planConfirmed.TargetText??"",StringComparison.Ordinal);
+		}
+
+		///<summary>MA-ROUTE-IMAGES: what the OpenPMS API enters in the security log of an image that a person files. The window an 8-bit copy is made with is in the kept
+		///original's sidecar.</summary>
+		private static CaptureRecovery BuildRecovery(CaptureFileEntry entry,string kind,bool is8BitCopy) {
+			return new CaptureRecovery { Kind=kind,ReceivedAt=entry.ReceivedAt,TakenByUserNum=entry.TakenByUserNum,Text=CaptureRecoveryText.GetFileText(entry),
+				CopyText=is8BitCopy ? CaptureRecoveryText.GetCopy8BitNote(entry) : "" };
 		}
 
 		///<summary>The audit words for the 8-bit copy resultSave made, or null when it made none.</summary>
@@ -747,6 +794,11 @@ namespace ImagingCapture.Recovery {
 			if(image.IsGray16) {
 				ApplyCopyRules(entry,request);//an unmounted document with no teeth: the explicit 8-bit copy, the 16-bit original kept
 			}
+			if(FilingStore!=null) {
+				request.Recovery=BuildRecovery(entry,"Reassigned",image.IsGray16);
+				request.Recovery.PatNumFrom=entry.IsPatientUnknown ? 0 : entry.PatNum;
+				request.Recovery.Reason=reasonTrimmed;
+			}
 			string pathKept;
 			if(!KeepOriginalBeforeCopy(entry,request,out pathKept,out error)) {
 				return CaptureFilingResult.Refused(action,entry,error);
@@ -759,10 +811,12 @@ namespace ImagingCapture.Recovery {
 			string targetText=CaptureRecoveryText.GetTargetText(null,null,CaptureRecoveryText.ReassignedDescription,"");
 			CaptureFilingResult result=NewResult(action,entry,patientTarget.PatNum,resultSave,null,targetText);
 			long docNum=resultSave.Document.DocNum;
-			string logText=CaptureRecoveryText.GetReassignLogText(entry,patientFrom,patientTarget,reasonTrimmed,docNum,GetCopyText(entry,resultSave));
-			WriteLog(EnumPermType.ImageEdit,patientTarget.PatNum,logText,docNum,result);
-			if(patientFrom!=null && patientFrom.PatNum!=patientTarget.PatNum) {
-				WriteLog(EnumPermType.ImageEdit,patientFrom.PatNum,logText,0,result);//the originating patient's audit shows where the image went
+			if(!resultSave.IsLoggedByApi) {
+				string logText=CaptureRecoveryText.GetReassignLogText(entry,patientFrom,patientTarget,reasonTrimmed,docNum,GetCopyText(entry,resultSave));
+				WriteLog(EnumPermType.ImageEdit,patientTarget.PatNum,logText,docNum,result);
+				if(patientFrom!=null && patientFrom.PatNum!=patientTarget.PatNum) {
+					WriteLog(EnumPermType.ImageEdit,patientFrom.PatNum,logText,0,result);//the originating patient's audit shows where the image went
+				}
 			}
 			List<KeyValuePair<string,string>> listFields=new List<KeyValuePair<string,string>> {
 				Pair("DispositionUser",Store.GetUserName()),
@@ -800,7 +854,13 @@ namespace ImagingCapture.Recovery {
 			}
 			string folderKept=GetResolvedFolderText(entry);
 			try {
-				Store.MakeLogEntry(EnumPermType.ImageDelete,entry.IsPatientUnknown ? 0 : entry.PatNum,CaptureRecoveryText.GetDiscardLogText(entry,folderKept),0);
+				if(FilingStore!=null) {//MA-ROUTE-IMAGES
+					FilingStore.LogDiscarded(entry.IsPatientUnknown ? 0 : entry.PatNum,entry.ReceivedAt,CaptureRecoveryText.GetFileText(entry)+". The image and its sidecar are kept in "
+						+folderKept+".");
+				}
+				else {
+					Store.MakeLogEntry(EnumPermType.ImageDelete,entry.IsPatientUnknown ? 0 : entry.PatNum,CaptureRecoveryText.GetDiscardLogText(entry,folderKept),0);
+				}
 			}
 			catch(Exception ex) {
 				return CaptureFilingResult.Refused(action,entry,"The discard could not be written to the security log, so the capture was not discarded: "
@@ -850,6 +910,7 @@ namespace ImagingCapture.Recovery {
 				SessionGuid=entry.SessionGuid??Guid.Empty,
 				DeviceDescription=imagingDevice?.Description??"",
 				ImagingDeviceNum=entry.ImagingDeviceNum,
+				CaptureKey=CaptureKeys.Of(entry),
 			};
 		}
 

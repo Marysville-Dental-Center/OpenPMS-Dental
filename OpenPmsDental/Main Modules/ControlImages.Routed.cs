@@ -1,9 +1,17 @@
-// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 4.7): the images module, when a drawing could not be saved behind the screen: it says so, asks whether to try again, and
-// shows the drawings that are stored when the user gives it up.
+// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 4.2 and 4.7): the images module through the OpenPMS API: a drawing that could not be saved behind the screen (it says so, asks
+// whether to try again, and shows the drawings that are stored when the user gives it up), and the images that were taken: their place in the mount, and those that wait on this
+// computer for the server.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
+using ImagingCapture.Recovery;
+using ImagingCapture.Session;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 
@@ -16,7 +24,109 @@ namespace OpenPmsDental {
 				DrawingSaves.Failed-=DrawingSaves_Failed;
 				DrawingSaves.SetAsker(null);
 			};
+			WatchWaitingCaptures();
 		}
+
+		#region Captures
+		private System.Windows.Forms.Timer? _timerWaiting;
+		private bool _isSendingWaiting;
+
+		///<summary>Images that wait on this computer because the server could not be reached are looked for every 30 seconds, also after the program was started again, and sent behind
+		///the screen.</summary>
+		private void WatchWaitingCaptures() {
+			_timerWaiting=new System.Windows.Forms.Timer { Interval=30_000 };
+			_timerWaiting.Tick+=timerWaiting_Tick;
+			_timerWaiting.Start();
+			Disposed+=(sender,e) => _timerWaiting.Dispose();
+		}
+
+		private async void timerWaiting_Tick(object? sender,EventArgs e) {
+			if(_isSendingWaiting || Security.CurUser==null || !ApiRouting.IsRouted(ApiArea.Images)) {
+				return;
+			}
+			_isSendingWaiting=true;
+			try {
+				List<WaitingSettled> listSettled=await System.Threading.Tasks.Task.Run(() => WaitingCaptures.CreateDefault().Send());
+				if(IsDisposed || listSettled.Count==0) {
+					return;
+				}
+				listSettled.ForEach(WaitingCaptures.RaiseSettled);
+				Patient? patient=_patient;
+				if(patient!=null && listSettled.Any(x => x.IsFiled && x.PatNum==patient.PatNum)) {
+					FillImageSelector(true);
+					Mount? mount=IsMountShowing() ? GetMountShowing() : null;
+					if(mount!=null && _controlCameraSession==null && listSettled.Any(x => x.IsFiled && x.MountNum==mount.MountNum)) {
+						SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum));
+					}
+				}
+				List<string> listErrors=listSettled.Where(x => !x.IsFiled).Select(x => x.Error).Distinct().ToList();
+				if(listErrors.Count>0) {
+					MsgBox.Show(Lan.g(this,"Images that waited on this computer for the server could not be saved. They are still on this computer: file them from Unassigned captures "
+						+"(Setup, Imaging Devices), or Camera, Unsaved photos.")+"\r\n"+string.Join("\r\n",listErrors));
+				}
+			}
+			catch(Exception ex) {
+				ApiLog.Write("MA-ROUTE-IMAGES: the images that wait could not be sent: "+ex.GetType().Name);//they wait on; the next tick tries again
+			}
+			finally {
+				_isSendingWaiting=false;
+			}
+		}
+
+		///<summary>DeleteEmptyMountAfterSession through the OpenPMS API. False when it has an image after all, or could not be taken back: it stays.</summary>
+		private bool DiscardMountRouted(Mount mount,CaptureSessionLaunchResult result,bool isSamePatient) {
+			bool isDiscarded=false;
+			bool isRefusal=result.Kind==CaptureSessionLaunchKind.Refused;
+			SetupListsL.TrySave(() => isDiscarded=MountSaves.Discard(mount.MountNum,isRefusal ? "SessionRefused" : "SessionEmpty",isRefusal ? result.Reason : ""));
+			if(isDiscarded && isSamePatient) {
+				FillImageSelector(false);
+				SelectTreeNode1(null);
+			}
+			return isDiscarded;
+		}
+
+		///<summary>The place an image was filed into, in the mount as it is shown: its slot is selected, or it is in the unmounted bar.</summary>
+		private MountItem ShowPlace(ControlImageDisplay controlImageDisplay,MountItem mountItem,Document document,Bitmap bitmap) {
+			int idx=controlImageDisplay.GetListMountItems().FindIndex(x => x.MountItemNum==mountItem.MountItemNum);
+			if(idx!=-1) {
+				SetIdxSelectedInMount(idx);
+				return controlImageDisplay.GetListMountItems()[idx];
+			}
+			SetIdxSelectedInMount(-1);
+			WpfControls.UI.UnmountedObj unmountedObj=new WpfControls.UI.UnmountedObj { MountItem_=mountItem,Document_=document };
+			unmountedObj.SetBitmap(new Bitmap(bitmap));
+			unmountedBar.AddObject(unmountedObj);
+			return mountItem;
+		}
+
+		///<summary>A file of the folder that is watched: into the slot that is next, unmounted when the mount has none left, or as a single image. The file stays in its folder until it
+		///is saved.</summary>
+		private Document ImportIntoMountRouted(string path) {
+			Mount? mount=IsMountShowing() ? GetMountShowing() : null;
+			if(mount==null) {
+				return ImageStore.Import(path,GetCurrentCategory(),_patient);
+			}
+			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
+			int idx=controlImageDisplay.GetIdxSelectedInMount();
+			MountItem? mountItem=idx==-1 ? null : IsMountItemSelected() ? GetAvailSlots(1)?.FirstOrDefault() : controlImageDisplay.GetListMountItems()[idx];
+			if(mountItem!=null) {
+				return ImageStore.Import(path,GetCurrentCategory(),_patient,actionFields:x => {
+					x.MountItemNum=mountItem.MountItemNum;
+					x.IsFlipped=mount.FlipOnAcquire;
+					x.DegreesRotated=mountItem.RotateOnAcquire;
+					x.ToothNumbers=mountItem.ToothNumbers;
+				});
+			}
+			Document document=ImageStore.Import(path,GetCurrentCategory(),_patient);
+			try {
+				document.MountItemNum=MountSaves.Drop(mount.MountNum,document,0,null,x => ImageStore.GetImageSize(x));
+			}
+			catch(ApiException ex) {
+				SetupListsL.ShowRefusal(ex);//it is a single image, which shows
+			}
+			return document;
+		}
+		#endregion Captures
 
 		///<summary>Comes from the thread that saves.</summary>
 		private void DrawingSaves_Failed(object? sender,EventArgs e) {

@@ -1,0 +1,363 @@
+// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 3.4, 3.5, 4.3 and section 11): mounts through the OpenPMS API: each gesture one request with the images as the user saw
+// them, an image or a mount that somebody changed left alone and said, and a layout saved whole or not at all. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class MountsRouteTests {
+		private static readonly DateTime _dateTime=new DateTime(2026,3,4,9,30,0);
+		private static readonly Size _size=new Size(640,480);
+		private FormsKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new FormsKit();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			Assert.IsNull(MountLayoutDraft.Current,"A layout that is not edited any more reads the stored slots.");
+			_kit.Dispose();
+		}
+
+		#region What is stored
+		///<summary>An image as the API has it, and as the window saw it.</summary>
+		private B.Document Image(long docNum,long mountItemNum=0,string teeth="") {
+			B.Document document=new B.Document { DocNum=docNum,PatNum=11,FileName="File_"+docNum+".png",DateCreated=_dateTime,DocCategory=5,ImgType=B.ImageType.Radiograph,
+				Description="Image "+docNum,ToothNumbers=teeth,MountItemNum=mountItemNum,Note="",Signature="",ExternalGUID="",OcrResponseData="",RawBase64="",Thumbnail="",
+				ChartLetterHash="",DateTStamp=_dateTime };
+			_kit.Api.Documents["/documents/"+docNum]=ToAnswer(document);
+			return document;
+		}
+
+		///<summary>With the time stamp, which a save never sends.</summary>
+		private static JsonObject ToAnswer(B.Document document) {
+			JsonObject jsonObject=FormsKit.ToJson(document);
+			jsonObject["DateTStamp"]=FormsKit.ToText(document.DateTStamp);
+			return jsonObject;
+		}
+
+		private static B.Mount NewMount() {
+			return new B.Mount { MountNum=40,PatNum=11,DocCategory=5,DateCreated=_dateTime,Description="Bitewings",Note="",Width=400,Height=200 };
+		}
+
+		///<summary>Mount 40: slot 61, slot 62, a text 63, and the unmounted item 64.</summary>
+		private void StoreMount() {
+			JsonObject whole=FormsKit.ToJson(NewMount());
+			whole["Items"]=new JsonArray(
+				FormsKit.ToJson(new B.MountItem { MountItemNum=64,MountNum=40,ItemOrder=-1,Width=100,Height=100,TextShowing="",ToothNumbers="" }),
+				FormsKit.ToJson(new B.MountItem { MountItemNum=63,MountNum=40,ItemOrder=0,Width=100,Height=20,TextShowing="Left",FontSize=12,ToothNumbers="" }),
+				FormsKit.ToJson(new B.MountItem { MountItemNum=61,MountNum=40,ItemOrder=1,Width=200,Height=200,TextShowing="",ToothNumbers="2,3" }),
+				FormsKit.ToJson(new B.MountItem { MountItemNum=62,MountNum=40,ItemOrder=2,Xpos=200,Width=200,Height=200,TextShowing="",ToothNumbers="14,15" }));
+			_kit.Api.Documents["/mounts/40/Whole"]=whole;
+		}
+
+		///<summary>Placed as the test says; the answer has the images that were changed.</summary>
+		private void ServePlace(ApiOperation apiOperation,params (long docNum,long mountItemNum)[] arrayPlaces) {
+			_kit.Api.Serve(apiOperation,call => {
+				JsonArray jsonArray=new JsonArray();
+				foreach((long docNum,long mountItemNum) in arrayPlaces) {
+					JsonObject document=_kit.Api.Documents["/documents/"+docNum];
+					document["MountItemNum"]=mountItemNum;
+					document["DateTStamp"]=FormsKit.ToText(_dateTime.AddMinutes(5));
+					jsonArray.Add(document.DeepClone());
+				}
+				return new JsonObject { ["MountNum"]=40,["Documents"]=jsonArray,["Items"]=new JsonArray() };
+			});
+		}
+
+		private string ETag(long docNum) {
+			return FakeSetupListsApi.ETagOf(_kit.Api.Documents["/documents/"+docNum]);
+		}
+		#endregion What is stored
+
+		#region Within a mount
+		[TestMethod]
+		public void TwoImages_ChangePlaces_InOneRequest_WithBothAsTheUserSawThem() {
+			B.Document document1=Image(81,61);
+			B.Document document2=Image(82,62);
+			ServePlace(ApiOperations.PlaceMountImage,(81,62),(82,61));
+			string eTag1=ETag(81);
+			string eTag2=ETag(82);
+			MountSaves.MoveToSlot(40,document1,new B.MountItem { MountItemNum=62 },document2,null,x => _size);
+			FormsKit.AssertJson("{'Gesture':'MoveToSlot','Document':{'DocNum':81,'ETag':"+JsonValue.Create(eTag1).ToJsonString()+"},'MountItemNum':62,'InSlot':{'DocNum':82,'ETag':"
+				+JsonValue.Create(eTag2).ToJsonString()+"}}",_kit.GetBody());
+			_kit.AssertRequests("GET /documents/81","GET /documents/82","POST /mounts/40/Place");
+			Assert.AreEqual("62 61",document1.MountItemNum+" "+document2.MountItemNum);
+			Assert.AreEqual(_dateTime.AddMinutes(5),document1.DateTStamp,"The next gesture starts from what is stored.");
+		}
+
+		[TestMethod]
+		public void IntoAnEmptySlot_WithTheCropItHasThere() {
+			B.Document document=Image(81,61);
+			ServePlace(ApiOperations.PlaceMountImage,(81,62));
+			MountSaves.MoveToSlot(40,document,new B.MountItem { MountItemNum=62 },null,new Rectangle(-10,20,300,200),x => _size);
+			JsonObject body=_kit.GetBody();
+			Assert.IsTrue(body.ContainsKey("InSlot"));
+			Assert.IsNull(body["InSlot"],"It was empty, and that is said.");
+			FormsKit.AssertJson("{'CropX':-10,'CropY':20,'CropW':300,'CropH':200}",body["Crop"]);
+		}
+
+		///<summary>Somebody changed the image since: nothing is sent, and the image stays as it is shown.</summary>
+		[TestMethod]
+		public void AnImageThatWasChanged_IsNotMoved() {
+			B.Document document=Image(81,61);
+			_kit.Api.Documents["/documents/81"]["DateTStamp"]=FormsKit.ToText(_dateTime.AddMinutes(1));
+			ServePlace(ApiOperations.PlaceMountImage,(81,62));
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => MountSaves.MoveToSlot(40,document,new B.MountItem { MountItemNum=62 },null,null,x => _size));
+			_kit.AssertRequests("GET /documents/81");
+			Assert.AreEqual(61,document.MountItemNum);
+		}
+
+		///<summary>The API asks for the size of an image only when it cannot read it and findings must move.</summary>
+		[TestMethod]
+		public void WhenTheSizeIsAskedFor_TheGestureIsSentAgainWithIt() {
+			B.Document document=Image(81,61);
+			ServePlace(ApiOperations.PlaceMountImage,(81,64));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"image_size_required","The size of the image is needed.");
+			MountSaves.Unmount(40,document,x => _size);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("Unmount 640 480",body["Gesture"]+" "+body["Document"]!["PixelWidth"]+" "+body["Document"]!["PixelHeight"]);
+			_kit.AssertRequests("GET /documents/81","POST /mounts/40/Place","POST /mounts/40/Place");
+			Assert.AreEqual(64,document.MountItemNum);
+		}
+
+		[TestMethod]
+		public void AnUnmountedImage_GoesBackIntoItsSlot() {
+			B.Document document=Image(81,64);
+			B.Document documentInSlot=Image(82,61);
+			ServePlace(ApiOperations.PlaceMountImage,(81,61),(82,65));
+			MountSaves.Remount(40,document,new B.MountItem { MountItemNum=61 },documentInSlot,x => _size);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("Remount 81 61 82",body["Gesture"]+" "+body["Document"]!["DocNum"]+" "+body["MountItemNum"]+" "+body["InSlot"]!["DocNum"]);
+			Assert.AreEqual("61 65",document.MountItemNum+" "+documentInSlot.MountItemNum);
+		}
+		#endregion Within a mount
+
+		#region Out of a mount and into one
+		[TestMethod]
+		public void AMount_IsSplit_InOneRequest_AndWhyItWasKeptIsSaid() {
+			B.Document document1=Image(81,61);
+			B.Document document2=Image(82,62);
+			_kit.Api.Serve(ApiOperations.SplitMount,call => new JsonObject { ["DocNums"]=new JsonArray(81,82),["MountDeleted"]=false,["KeptFor"]="Note" });
+			B.MountRegroup.SplitResult splitResult=B.MountRegroup.ApplySplit(NewMount(),new List<B.Document> { document1,document2 },x => "",x => _size);
+			Assert.AreEqual("",splitResult.Error);
+			CollectionAssert.AreEqual(new long[] { 81,82 },splitResult.ListDocNums);
+			Assert.IsFalse(splitResult.IsMountDeleted);
+			Assert.AreEqual("The empty mount was kept because it has a note.",splitResult.KeptReason);
+			_kit.AssertRequests("GET /documents/81","GET /documents/82","POST /mounts/40/Split");
+		}
+
+		[TestMethod]
+		public void ASplit_ThatIsRefused_SaysTheProgramsOwnWords() {
+			B.Document document=Image(81,61);
+			_kit.Api.Serve(ApiOperations.SplitMount,call => throw new InvalidOperationException("It is refused before."));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(412,"precondition_failed","It changed.");
+			B.MountRegroup.SplitResult splitResult=B.MountRegroup.ApplySplit(NewMount(),new List<B.Document> { document },x => "",x => _size);
+			Assert.AreEqual(B.MountRegroup.TextChangedElsewhere,splitResult.Error);
+			Assert.AreEqual(0,splitResult.ListDocNums.Count);
+			Assert.IsFalse(splitResult.IsMountDeleted);
+		}
+
+		[TestMethod]
+		public void SingleImages_AreGrouped_InTheOrderOfTheSlots_AGridWithTheirSizes() {
+			List<B.Document?> listSlots=new List<B.Document?> { Image(81),null,Image(82) };
+			_kit.Api.Serve(ApiOperations.GroupImagesIntoMount,call => {
+				JsonObject mount=FormsKit.ToJson(NewMount());
+				FormsKit.Take(mount,call.Body);
+				mount["MountNum"]=41;
+				return mount;
+			});
+			B.MountRegroup.GroupRequest groupRequest=new B.MountRegroup.GroupRequest { PatNum=11,GridColumns=2,DocCategory=5,Description="Two views",DateCreated=_dateTime,
+				ListDocumentsBySlot=listSlots,ListDocumentsOverflow=new List<B.Document> { Image(83) },FuncSizeBitmap=x => _size };
+			B.MountRegroup.GroupResult groupResult=B.MountRegroup.ApplyGroup(groupRequest);
+			Assert.AreEqual(" 41",groupResult.Error+" "+groupResult.MountNum);
+			JsonObject body=_kit.GetBody();
+			Assert.IsNull(body["Slots"]![1],"The empty slot stays empty.");
+			Assert.AreEqual("81 640 480",body["Slots"]![0]!["DocNum"]+" "+body["Slots"]![0]!["PixelWidth"]+" "+body["Slots"]![0]!["PixelHeight"]);
+			Assert.AreEqual("82 83 2 Two views",body["Slots"]![2]!["DocNum"]+" "+body["Unmounted"]![0]!["DocNum"]+" "+body["GridColumns"]+" "+body["Description"]);
+			_kit.AssertRequests("GET /documents/81","GET /documents/82","GET /documents/83","POST /mounts/Group");
+		}
+
+		[TestMethod]
+		public void ASingleImage_DroppedOnTheMount_IsInTheItemTheApiSays() {
+			B.Document document=Image(81);
+			ServePlace(ApiOperations.DropImageIntoMount,(81,66));
+			B.MountRegroup.DropResult dropResult=B.MountRegroup.ApplyDrop(new B.MountRegroup.DropRequest { DocumentSeen=document,MountNum=40,FuncSizeBitmap=x => _size });
+			Assert.AreEqual(" 66",dropResult.Error+" "+dropResult.MountItemNum);
+			JsonObject body=_kit.GetBody();
+			Assert.IsTrue(body["MountItemNum"]==null && body["InSlot"]==null,"the unmounted area");
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"slot_taken","The slot has an image now.");
+			document=Image(81);
+			dropResult=B.MountRegroup.ApplyDrop(new B.MountRegroup.DropRequest { DocumentSeen=document,MountNum=40,MountItemNumSlot=61,FuncSizeBitmap=x => _size });
+			Assert.AreNotEqual("",dropResult.Error);
+			Assert.AreEqual(0,document.MountItemNum);
+		}
+		#endregion Out of a mount and into one
+
+		#region The mount itself
+		[TestMethod]
+		public void AMount_IsMadeOnce_ByItsKey() {
+			Guid guid=Guid.NewGuid();
+			_kit.Api.Serve(ApiOperations.CreateMountFromDef,call => FormsKit.ToJson(NewMount()));
+			Assert.AreEqual(40,MountSaves.CreateFromDef(7,11,5,guid).MountNum);
+			FormsKit.AssertJson("{'PatNum':11,'MountDefNum':7,'DocCategory':5,'MountKey':'"+guid.ToString("D")+"'}",_kit.GetBody());
+			_kit.AssertRequests("POST /mounts/FromDef");
+		}
+
+		[TestMethod]
+		public void MountInfo_SendsWhatChanged_ADragOnlyTheCategory_NothingWhenNothingDid() {
+			StoreMount();
+			_kit.Api.Serve(ApiOperations.UpdateMount,call => {
+				FormsKit.Take(_kit.Api.Documents["/mounts/40/Whole"],call.Body);
+				return _kit.Api.Documents["/mounts/40/Whole"].DeepClone();
+			},call => "/mounts/40/Whole");
+			B.Mount mount=NewMount();
+			Assert.IsFalse(B.Mounts.SaveInfo(mount,NewMount()));
+			_kit.AssertRequests();
+			mount.Note="Retake in March";
+			Assert.IsTrue(B.Mounts.SaveInfo(mount,NewMount()));
+			FormsKit.AssertJson("{'Note':'Retake in March','Reason':'MountInfo'}",_kit.GetBody());
+			_kit.AssertRequests("GET /mounts/40/Whole","PUT /mounts/40");
+			B.Mount mountOld=mount.Copy();
+			mount.DocCategory=6;
+			MountSaves.SaveInfo(mount,mountOld,isDragged:true);
+			FormsKit.AssertJson("{'DocCategory':6,'Reason':'Category'}",_kit.GetBody());
+			//The same field, changed elsewhere since the window opened.
+			mount.Note="Mine";
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.Mounts.SaveInfo(mount,NewMount()));
+			Assert.AreEqual("Retake in March",(string?)_kit.Api.Documents["/mounts/40/Whole"]["Note"]);
+		}
+
+		[TestMethod]
+		public void AMount_IsDeleted_WithTheImagesTheUserSaw() {
+			StoreMount();
+			_kit.Api.Serve(ApiOperations.DeleteMount,call => null,call => "/mounts/40/Whole");
+			MountSaves.Delete(40,new[] { Image(81,61),Image(82,62) });
+			List<string> listRequests=_kit.TakeRequests();
+			Assert.AreEqual("GET /mounts/40/Whole | DELETE /mounts/40?WithImages=81,82",Uri.UnescapeDataString(string.Join(" | ",listRequests)));
+			MountSaves.Delete(40,Array.Empty<B.Document>());
+			_kit.AssertRequests("GET /mounts/40/Whole","DELETE /mounts/40");
+		}
+
+		///<summary>A mount made for a capture that got an image after all stays, and that is no error.</summary>
+		[TestMethod]
+		public void AnEmptyMount_IsTakenBack_OneWithAnImageStays() {
+			_kit.Api.Serve(ApiOperations.DiscardMount,call => null);
+			Assert.IsTrue(MountSaves.Discard(40,"SessionRefused","The sensor is not connected."));
+			FormsKit.AssertJson("{'Reason':'SessionRefused','Text':'The sensor is not connected.'}",_kit.GetBody());
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"mount_has_images","An image is in it.");
+			Assert.IsFalse(MountSaves.Discard(40,"SessionEmpty"));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"too_old","It is older than a day.");
+			Assert.Throws<ApiException>(() => MountSaves.Discard(40,"SessionEmpty"));
+		}
+		#endregion The mount itself
+
+		#region Layout
+		private void ServeSave() {
+			_kit.Api.Serve(ApiOperations.SaveMount,call => _kit.Api.Documents["/mounts/40/Whole"].DeepClone(),call => "/mounts/40/Whole");
+		}
+
+		///<summary>The layout window reads and writes the slots as always; nothing is sent until Save, and then all of it, without those of unmounted images.</summary>
+		[TestMethod]
+		public void ALayout_IsSavedWhole() {
+			StoreMount();
+			ServeSave();
+			using(MountLayoutDraft mountLayoutDraft=new MountLayoutDraft(40)) {
+				List<B.MountItem> listMountItems=B.MountItems.GetItemsForMount(40);
+				CollectionAssert.AreEqual(new long[] { 64,63,61,62 },listMountItems.Select(x => x.MountItemNum).ToArray());
+				listMountItems[2].Xpos=15;
+				B.MountRegroup.UpdateMountItem(listMountItems[2]);
+				B.MountItem mountItemNew=new B.MountItem { MountNum=40,Width=50,Height=50,ItemOrder=5,TextShowing="",ToothNumbers="" };
+				B.MountItems.Insert(mountItemNew);
+				Assert.IsTrue(mountItemNew.MountItemNum<0);
+				Assert.AreEqual(5,B.MountItems.GetItemsForMount(40).Count);
+				Assert.AreEqual(15,B.MountItems.GetItemsForMount(40).Single(x => x.MountItemNum==61).Xpos);
+				_kit.AssertRequests("GET /mounts/40/Whole");
+				mountLayoutDraft.Save(500,250);
+			}
+			JsonObject body=_kit.GetBody();
+			_kit.AssertRequests("POST /mounts/Save");
+			Assert.AreEqual("40 500 250",body["MountNum"]+" "+body["Width"]+" "+body["Height"]);
+			string items=string.Join(" ",body["Items"]!.AsArray().Select(x => (x!["MountItemNum"]?.ToString()??"new")+":"+x["ItemOrder"]+":"+(x["Xpos"]?.ToString()??"0")));
+			Assert.AreEqual("63:0:0 61:1:15 62:2:200 new:3:0",items);
+		}
+
+		[TestMethod]
+		public void ALayout_ThatIsNotSaved_LeavesTheMountAsItWas() {
+			StoreMount();
+			using(new MountLayoutDraft(40)) {
+				B.MountItem mountItem=B.MountItems.GetItemsForMount(40).Last();
+				mountItem.Width=1;
+				B.MountItems.Update(mountItem);
+			}
+			_kit.AssertRequests("GET /mounts/40/Whole");
+		}
+
+		///<summary>Outside the layout window no slot is written by itself, least of all past the API.</summary>
+		[TestMethod]
+		public void WithoutADraft_NoSlotIsWritten() {
+			B.MountItem mountItem=new B.MountItem { MountItemNum=61,MountNum=40 };
+			Assert.Throws<InvalidOperationException>(() => B.MountItems.Update(mountItem));
+			Assert.Throws<InvalidOperationException>(() => B.MountItems.Insert(mountItem));
+			Assert.Throws<InvalidOperationException>(() => B.Mounts.Update(NewMount()));
+			Assert.Throws<InvalidOperationException>(() => B.Mounts.Delete(NewMount()));
+			_kit.AssertRequests();
+		}
+
+		[TestMethod]
+		public void ATextOfTheMount_IsSavedByItself_UnlessSomebodyChangedIt() {
+			StoreMount();
+			ServeSave();
+			B.MountItem mountItemOld=new B.MountItem { MountItemNum=63,MountNum=40,ItemOrder=0,Width=100,Height=20,TextShowing="Left",FontSize=12,ToothNumbers="" };
+			B.MountItem mountItem=mountItemOld.Copy();
+			mountItem.TextShowing="Left side";
+			MountLayoutDraft.SaveItem(mountItem,mountItemOld);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("400 200 Left side",body["Width"]+" "+body["Height"]+" "+body["Items"]![0]!["TextShowing"]);
+			mountItemOld.TextShowing="Before";
+			_kit.TakeRequests();
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => MountLayoutDraft.SaveItem(mountItem,mountItemOld));
+			_kit.AssertRequests("GET /mounts/40/Whole");
+		}
+		#endregion Layout
+
+		#region To another patient, copies
+		[TestMethod]
+		public void AMount_GoesToAnotherPatient_WithTheImagesInIt() {
+			StoreMount();
+			B.Document document=Image(81,61);
+			_kit.Api.Serve(ApiOperations.MoveImagesToPatient,call => new JsonObject { ["DocNums"]=new JsonArray(81,90),["MountNum"]=40,["FilesLeft"]=0 });
+			List<long> listDocNums=MountSaves.Move(new List<B.Document> { document },NewMount(),12,x => _size,out int filesLeft);
+			CollectionAssert.AreEqual(new long[] { 81,90 },listDocNums,"the other image of a pair too");
+			Assert.AreEqual(0,filesLeft);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("12 40 81",body["PatNum"]+" "+body["Mount"]!["MountNum"]+" "+body["Mount"]!["Documents"]![0]!["DocNum"]);
+			Assert.AreEqual(FakeSetupListsApi.ETagOf(_kit.Api.Documents["/mounts/40/Whole"]),(string?)body["Mount"]!["ETag"]);
+			Assert.IsFalse(body.ContainsKey("Documents"));
+			_kit.AssertRequests("GET /mounts/40/Whole","GET /documents/81","POST /documents/MoveToPatient");
+		}
+
+		[TestMethod]
+		public void ACopy_SaysWhichImageLostItsFindings() {
+			_kit.Api.Serve(ApiOperations.CopyImages,call => new JsonObject { ["DocNums"]=new JsonArray(91,92),["MountNum"]=41,["DocNumsWithoutFindings"]=new JsonArray(92) });
+			List<long> listDocNums=MountSaves.Copy(0,40,11,5,0,isWithDrawings:true,Size.Empty,out long mountNumCopy,out int countWithoutFindings);
+			CollectionAssert.AreEqual(new long[] { 91,92 },listDocNums);
+			Assert.AreEqual("41 1",mountNumCopy+" "+countWithoutFindings);
+			FormsKit.AssertJson("{'PatNum':11,'DocCategory':5,'WithDrawings':true,'MountNum':40}",_kit.GetBody());
+			MountSaves.Copy(81,0,11,5,62,isWithDrawings:false,_size,out _,out _);
+			FormsKit.AssertJson("{'PatNum':11,'DocCategory':5,'WithDrawings':false,'DocNum':81,'MountItemNum':62,'PixelWidth':640,'PixelHeight':480}",_kit.GetBody());
+		}
+		#endregion To another patient, copies
+	}
+}

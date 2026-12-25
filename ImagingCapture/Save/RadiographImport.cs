@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace ImagingCapture.Save {
 	///<summary>The database and file calls RadiographImport makes, as a thin seam so that its decisions can be tested without a database.
@@ -35,10 +37,35 @@ namespace ImagingCapture.Save {
 		void InsertDocumentPair(DocumentPair documentPair);
 	}
 
+	///<summary>MA-ROUTE-IMAGES: a store that files images through the OpenPMS API, when that area is routed: each member is one save, which writes the security log too.
+	///</summary>
+	public interface ICaptureFiler {
+		bool IsRouted { get; }
+		///<summary>CaptureSaves.File.</summary>
+		CaptureFiled FileCapture(CaptureToFile captureToFile);
+	}
+
+	///<summary>MA-ROUTE-IMAGES: what the X-ray session and the unassigned captures save besides.</summary>
+	public interface ICaptureFilingStore:ICaptureFiler {
+		///<summary>CaptureSaves.Retake: returns the new unmounted item.</summary>
+		MountItem RetakeImage(Document document,long mountNum,Guid sessionGuid);
+		///<summary>CaptureSaves.SetSlotRotation.</summary>
+		void SetSlotRotation(long mountItemNum,long mountDefNum,int degreesRotated);
+		///<summary>CaptureSaves.LogDiscarded.</summary>
+		void LogDiscarded(long patNum,DateTime receivedAt,string text);
+	}
+
 	///<summary>What RadiographImport.Save did.</summary>
 	public sealed class RadiographSaveResult {
 		///<summary>The document row, the file and its placement were all written.</summary>
 		public bool IsSaved { get; set; }
+		///<summary>MA-ROUTE-IMAGES: not saved, because the OpenPMS API could not be reached: the caller keeps the image, and it is saved by itself later (WaitingCaptures).
+		///</summary>
+		public bool IsWaiting { get; set; }
+		///<summary>MA-ROUTE-IMAGES: the slot had an image by then: this one is a new unmounted item of the mount.</summary>
+		public bool IsSlotTaken { get; set; }
+		///<summary>MA-ROUTE-IMAGES: the OpenPMS API wrote every line in the security log, also a Recovery's.</summary>
+		public bool IsLoggedByApi { get; set; }
 		///<summary>Why not, for the red strip "Could not save: ..." (design 7.12). The caller then quarantines the image.</summary>
 		public string Error { get; set; }="";
 		public RadiographSavePlan Plan { get; set; }
@@ -123,6 +150,9 @@ namespace ImagingCapture.Save {
 				result.Error=plan.Error;
 				return result;
 			}
+			if(_radiographStore is ICaptureFilingStore captureFilingStore && captureFilingStore.IsRouted) {
+				return SaveRouted(captureFilingStore,request,plan,result);
+			}
 			if(plan.IsPair) {
 				return SavePair(request,plan,result);
 			}
@@ -173,6 +203,83 @@ namespace ImagingCapture.Save {
 			result.MountItem=mountItem;
 			AfterSave(request,plan,document,mountItem,result);
 			return result;
+		}
+
+		///<summary>MA-ROUTE-IMAGES: the same image, place, pair, provider and lines in the security log, in one save, all of it or nothing. An image whose slot was filled
+		///meanwhile goes beside it, unmounted.</summary>
+		private RadiographSaveResult SaveRouted(ICaptureFilingStore captureFilingStore,RadiographSaveRequest request,RadiographSavePlan plan,RadiographSaveResult result) {
+			CaptureToFile captureToFile=ToCapture(request,plan);
+			CaptureFiled captureFiled;
+			try {
+				try {
+					captureFiled=captureFilingStore.FileCapture(captureToFile);
+				}
+				catch(ApiException ex) when(ex.Status==409 && ex.Code=="slot_taken" && !captureToFile.IsExtra) {
+					captureToFile.IsExtra=true;//with its slot, whose teeth and rotation it keeps
+					captureFiled=captureFilingStore.FileCapture(captureToFile);
+					result.IsSlotTaken=true;
+				}
+			}
+			catch(ApiException ex) {
+				result.Error=ex.Message;
+				result.IsWaiting=CaptureSaves.IsToWait(ex);
+				return result;
+			}
+			result.IsSaved=true;
+			result.IsLoggedByApi=true;
+			result.Document=captureFiled.Document;
+			result.MountItem=captureFiled.MountItem;
+			result.IsMountItemCreated=captureFiled.MountItem!=null && captureFiled.MountItem.ItemOrder==MountPlacement.ItemOrderUnmounted;
+			if(captureFiled.DocumentOriginal!=null) {
+				result.IsPair=true;
+				result.DocumentOriginal=captureFiled.DocumentOriginal;
+				result.DocumentPair=new DocumentPair { DocNumOriginal=captureFiled.DocumentOriginal.DocNum,DocNumDisplay=captureFiled.Document.DocNum,CaptureId=captureToFile.CaptureId,
+					Rendering=captureToFile.Rendering,Adjustments=captureToFile.Adjustments,ImagingDeviceNum=captureToFile.ImagingDeviceNum };
+			}
+			if(request.Target.Mount!=null && request.ProvNum!=0) {
+				request.Target.Mount.ProvNum=request.ProvNum;//as it is stored now
+			}
+			if(!captureFiled.IsRepeated) {
+				try {
+					_radiographStore.SendToPearlIfConfigured(request.Patient,result.Document,plan.IsPair ? plan.DisplayFileBytes : plan.FileBytes,result.MountItem);
+				}
+				catch(Exception ex) {
+					result.ListWarnings.Add("The image could not be sent for analysis: "+ex.Message);
+				}
+			}
+			return result;
+		}
+
+		///<summary>What the plan says, as the OpenPMS API takes it.</summary>
+		public static CaptureToFile ToCapture(RadiographSaveRequest request,RadiographSavePlan plan) {
+			RadiographTarget target=request.Target;
+			CaptureToFile captureToFile=new CaptureToFile { CaptureKey=request.CaptureKey,PatNum=request.Patient.PatNum,DateCreated=plan.DateCreated,ProvNum=request.ProvNum,
+				ImgType=plan.ImgType,PrintHeading=plan.PrintHeading,Description=request.Description??"",ImagingDeviceNum=request.ImagingDeviceNum,Recovery=request.Recovery,
+				LogText=(plan.IsPair ? plan.DisplayCaptureLogText : plan.CaptureLogText)??"" };
+			if(target.Mount==null) {
+				captureToFile.ToothNumbers=(target.ToothNumbers??"").Trim();
+			}
+			else {
+				captureToFile.MountNum=target.Mount.MountNum;
+				captureToFile.IsExtra=target.MountItem==null;
+				captureToFile.MountItemNum=target.MountItem?.MountItemNum??target.SlotRecovered?.MountItemNum??0;//0: its slot is no longer in the mount
+				if(captureToFile.MountItemNum==0) {
+					captureToFile.ToothNumbers=target.SlotRecovered?.ToothNumbers??"";
+				}
+			}
+			if(!plan.IsPair) {
+				captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(plan.FileBytes),Extension=plan.FileExtension,DocCategory=request.DocCategory,
+					WindowingMin=plan.WindowingMin,WindowingMax=plan.WindowingMax });
+				return captureToFile;
+			}
+			captureToFile.ListImages.Add(new CaptureImage { Role="Original",File=ImageFile.Of(plan.FileBytes),Extension=plan.FileExtension,DocCategory=plan.RawCategory,
+				Description=plan.OriginalDescription??"",WindowingMin=plan.WindowingMin,WindowingMax=plan.WindowingMax });
+			captureToFile.ListImages.Add(new CaptureImage { Role="Display",File=ImageFile.Of(plan.DisplayFileBytes),Extension=RadiographSavePlanner.ExtensionPng,
+				DocCategory=request.DocCategory });
+			captureToFile.CaptureId=plan.Metadata?.CaptureId??"";
+			captureToFile.Rendering=plan.DisplayRendering??"";
+			captureToFile.Adjustments=plan.DisplayAdjustments??"";
+			return captureToFile;
 		}
 
 		///<summary>The fields Import does not set (design 9.1, 10.8). Description stays empty for a slot; the session sets "Retake: ..." when it
@@ -450,7 +557,25 @@ namespace ImagingCapture.Save {
 	}
 
 	///<summary>IRadiographStore through OpenPmsDentalBusiness. Not exercised by the unit tests, which have no database.</summary>
-	public sealed class OdRadiographStore:IRadiographStore {
+	public sealed class OdRadiographStore:IRadiographStore,ICaptureFilingStore {
+		public bool IsRouted => ImagesCalls.IsOn();
+
+		public CaptureFiled FileCapture(CaptureToFile captureToFile) {
+			return CaptureSaves.File(captureToFile);
+		}
+
+		public MountItem RetakeImage(Document document,long mountNum,Guid sessionGuid) {
+			return CaptureSaves.Retake(document,mountNum,"Xray",sessionGuid);
+		}
+
+		public void SetSlotRotation(long mountItemNum,long mountDefNum,int degreesRotated) {
+			CaptureSaves.SetSlotRotation(mountItemNum,mountDefNum,degreesRotated);
+		}
+
+		public void LogDiscarded(long patNum,DateTime receivedAt,string text) {
+			CaptureSaves.LogDiscarded(patNum,receivedAt,text);
+		}
+
 		public bool IsCategoryValid(long defNum) {
 			return Defs.GetDef(DefCat.ImageCats,defNum)!=null;
 		}
@@ -464,6 +589,10 @@ namespace ImagingCapture.Save {
 		}
 
 		public void UpdateDocument(Document document,Document documentOld) {
+			if(IsRouted) {//MA-ROUTE-IMAGES: the session's Rotate
+				DocumentSaves.Change(document,documentOld,DocumentGesture.RotateRight,funcGetSize:() => ImageStore.GetImageSize(document));
+				return;
+			}
 			Documents.Update(document,documentOld);
 			MountRegroup.MoveAiDrawingsAfterTurn(documentOld,document);
 		}

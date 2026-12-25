@@ -173,7 +173,19 @@ namespace ImagingCapture.Session {
 				}
 				ICaptureDispatcher dispatcher=_services.FuncCreateDispatcher();
 				controller=new CaptureSessionController(setup,_services,dispatcher);
-				_services.WindowRunner.ShowModal(controller,request.Owner);
+				CaptureSessionController controllerWaiting=controller;
+				Action<Recovery.WaitingSettled> actionSettled=x => {//MA-ROUTE-IMAGES
+					if(x.Result!=null) {
+						controllerWaiting.OnWaitingSettled(x.CaptureKey,x.Result);
+					}
+				};
+				Recovery.WaitingCaptures.Settled+=actionSettled;
+				try {
+					_services.WindowRunner.ShowModal(controller,request.Owner);
+				}
+				finally {
+					Recovery.WaitingCaptures.Settled-=actionSettled;
+				}
 				if(controller.Phase!=CaptureSessionPhase.Finished) {
 					controller.OnClosing();//the window closed without telling the controller
 				}

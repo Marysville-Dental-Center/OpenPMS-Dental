@@ -16,6 +16,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			ApiOperations.GetDocumentStore,ApiOperations.UploadDocumentFile,ApiOperations.DiscardDocumentFile,ApiOperations.GetDocument,ApiOperations.CreateDocument,
 			ApiOperations.UpdateDocument,ApiOperations.DeleteDocument,ApiOperations.PrepareDocumentImage,ApiOperations.AdoptPatientFiles,
 			ApiOperations.SignDocument,ApiOperations.ConvertDocumentNote,ApiOperations.SaveImageAdjustments,
+			//Mounts, moves, copies
+			ApiOperations.GetMountWhole,ApiOperations.CreateMountFromDef,ApiOperations.UpdateMount,ApiOperations.SaveMount,ApiOperations.DeleteMount,ApiOperations.DiscardMount,
+			ApiOperations.PlaceMountImage,ApiOperations.TakeImageOutOfMount,ApiOperations.SplitMount,ApiOperations.DropImageIntoMount,ApiOperations.GroupImagesIntoMount,
+			ApiOperations.MoveImagesToPatient,ApiOperations.CopyImages,
+			//Captures
+			ApiOperations.FileCapture,ApiOperations.RetakeMountImage,ApiOperations.SetSlotRotation,ApiOperations.LogCaptureEvent,ApiOperations.LogCaptureDiscarded,
+			//Findings of an image analysis
+			ApiOperations.GetImageAnalysis,ApiOperations.SaveImageAnalysis,ApiOperations.DeleteImageAnalysis,
 			//Drawings
 			ApiOperations.GetImageDraw,ApiOperations.CreateImageDraw,ApiOperations.UpdateImageDraw,ApiOperations.DeleteImageDraw,
 			//Sheets

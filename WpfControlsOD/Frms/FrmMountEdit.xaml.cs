@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -62,7 +63,24 @@ namespace OpenPmsDental {
 			}
 			FrmMountLayoutEdit frmMountLayoutEdit=new FrmMountLayoutEdit();
 			frmMountLayoutEdit.MountCur=MountCur;
-			frmMountLayoutEdit.ShowDialog();
+			if(!ImagesCalls.IsOn()){
+				frmMountLayoutEdit.ShowDialog();
+				return;
+			}
+			//MA-ROUTE-IMAGES: what is done in that window is saved together, with its Save button
+			MountLayoutDraft mountLayoutDraft=null;
+			if(!SetupListsL.TrySave(() => mountLayoutDraft=new MountLayoutDraft(MountCur.MountNum))){
+				return;
+			}
+			int width=MountCur.Width;
+			int height=MountCur.Height;
+			using(mountLayoutDraft){
+				frmMountLayoutEdit.ShowDialog();
+			}
+			if(!frmMountLayoutEdit.IsDialogOK){
+				MountCur.Width=width;
+				MountCur.Height=height;
+			}
 		}
 
 		private void butColorBack_Click(object sender, System.EventArgs e) {
@@ -162,7 +180,9 @@ namespace OpenPmsDental {
 						+":\r\n"+GroupPermissions.GetDesc(EnumPermType.ImageDelete));
 					return;
 				}
-				Mounts.SaveInfo(mount,MountCur);
+				if(!SetupListsL.TrySave(() => Mounts.SaveInfo(mount,MountCur))) {
+					return;
+				}
 			}
 			IsDialogOK=true;
 		}

@@ -62,6 +62,7 @@ namespace OpenPmsDental {
 		private readonly List<Bitmap> _listThumbsQuick=new List<Bitmap>();
 		///<summary>The DocNum of each of _listThumbsQuick.</summary>
 		private readonly List<long> _listDocNumsQuick=new List<long>();
+		private Guid _captureKeyRecording;
 		///<summary>Freeze (F, IMG-P4b-2): the frozen picture as the camera gave it (not flipped), saved by the next Capture; null while live.</summary>
 		private Bitmap _bitmapFrozen;
 		///<summary>True when the live picture on screen is flipped (a mirror slot), so a frozen copy is flipped back before it is saved.</summary>
@@ -512,9 +513,19 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
+				photoShotPlan.MountNum=_mount?.MountNum??0;
 				PhotoSaveResult photoSaveResult=PhotoSaver.Save(_store,captureStart.Bitmap,photoShotPlan,_patient.PatNum,_categoryDefNum);
 				if(photoSaveResult.Document==null) {
-					KeepUnsaved(captureStart.Bitmap,photoShotPlan,photoSaveResult.Error);
+					if(KeepUnsaved(captureStart.Bitmap,photoShotPlan,photoSaveResult.Error,photoSaveResult.IsWaiting) && photoSaveResult.IsWaiting) {
+						//MA-ROUTE-IMAGES: it is saved by itself, so its slot is done and the session goes on
+						_model.MarkSaved(photoShotPlan,DocNumWaiting);
+						_docNumUndoable=0;
+						AddThumb(photoShotPlan,captureStart.Bitmap,DocNumWaiting);
+						if(isFrozen) {
+							Unfreeze();
+						}
+						RefreshGuide();
+					}
 					return;
 				}
 				_docNumLast=photoSaveResult.Document.DocNum;
@@ -888,7 +899,10 @@ namespace OpenPmsDental {
 				CategoryDefNum=_categoryDefNum,
 				DateTimeTaken=DateTime.Now,
 				Reason="Recording",
+				CaptureKey=Guid.NewGuid(),
+				TakenByUserNum=Security.CurUser?.UserNum??0,
 			};
+			_captureKeyRecording=photoUnsaved.CaptureKey;
 			string error;
 			string path=VideoFiles.BeginRecordingFile(photoUnsaved,out error);
 			if(path==null) {
@@ -966,12 +980,16 @@ namespace OpenPmsDental {
 			}
 			string error;
 			Document document=VideoFiles.Import(_store,_pathRecording,_patient.PatNum,_categoryDefNum,_teethRecording,_dateTimeRecordingStarted,
-				result.Duration,out error);
+				result.Duration,out error,out bool isWaiting,_captureKeyRecording);
 			if(document==null) {
 				string errorMove;
-				string pathKept=VideoFiles.MoveToUnsaved(_pathRecording,error,out errorMove,duration:result.Duration);
+				string pathKept=VideoFiles.MoveToUnsaved(_pathRecording,error,out errorMove,duration:result.Duration,isWaiting:isWaiting);
 				if(pathKept==null) {
 					ShowAlert(error+" "+Lan.g(this,"The file stays in")+" "+_pathRecording+": "+errorMove);
+					return;
+				}
+				if(isWaiting) {
+					ShowAlert(TextWaiting);
 					return;
 				}
 				_countKept++;
@@ -1072,7 +1090,7 @@ namespace OpenPmsDental {
 		#region Methods - Unsaved photos and idle release
 		///<summary>A photo whose save failed is kept on this computer (PhotoQuarantine) for Camera, Unsaved photos; the slot stays empty and next.
 		///</summary>
-		private void KeepUnsaved(Bitmap bitmap,PhotoShotPlan photoShotPlan,string errorSave) {
+		private bool KeepUnsaved(Bitmap bitmap,PhotoShotPlan photoShotPlan,string errorSave,bool isWaiting=false) {
 			PhotoUnsaved photoUnsaved=new PhotoUnsaved {
 				PatNum=_patient.PatNum,
 				PatientName=_patient.GetNameLF(),
@@ -1085,17 +1103,41 @@ namespace OpenPmsDental {
 				CategoryDefNum=_categoryDefNum,
 				DateTimeTaken=DateTime.Now,
 				Reason=errorSave,
+				CaptureKey=photoShotPlan.CaptureKey,
+				TakenByUserNum=Security.CurUser?.UserNum??0,
+				IsWaiting=isWaiting,
 			};
 			string error;
 			string path=PhotoQuarantine.Write(bitmap,photoUnsaved,out error);
 			if(path==null) {
 				ShowAlert(errorSave+" "+Lan.g(this,"It could not be kept on this computer either")+": "+error);
 				ShowInfo("");
-				return;
+				return false;
+			}
+			if(isWaiting) {
+				ShowAlert(TextWaiting);
+				ShowInfo("");
+				return true;
 			}
 			_countKept++;
 			ShowAlert(Lan.g(this,"Photo could not be saved. It is kept on this computer; Camera, Unsaved photos files it later.")+"\r\n"+errorSave);
 			ShowInfo("");
+			return true;
+		}
+
+		///<summary>MA-ROUTE-IMAGES: stands for a photo of this session that is only on this computer yet.</summary>
+		private const long DocNumWaiting=-1;
+
+		private string TextWaiting => Lan.g(this,"The server cannot be reached. The photo is kept on this computer and is saved by itself when it is back. Please stay signed in on "
+			+"this computer until then.");
+
+		///<summary>True, with the reason shown, for a photo that nothing can be done with in the chart yet.</summary>
+		private bool IsStillWaiting(PhotoShot shot) {
+			if(shot.DocNum!=DocNumWaiting) {
+				return false;
+			}
+			ShowInfo(Lan.g(this,"This photo is still waiting to be saved. When it is, change it in the Imaging module."));
+			return true;
 		}
 
 		private void timerIdle_Tick(object sender,EventArgs e) {
@@ -1217,6 +1259,9 @@ namespace OpenPmsDental {
 		///"Retake: slot", nothing is deleted, and the slot is the next one. Needs Image Delete, as the design says for Retake and Delete, and what
 		///Unmount needs (owner, 2026-12-22): Image Edit for the mount's date, and Signed Image Edit for a signed photo.</summary>
 		private void Retake(PhotoShot shot) {
+			if(IsStillWaiting(shot)) {
+				return;
+			}
 			if(!Security.IsAuthorized(EnumPermType.ImageDelete,suppressMessage:true)) {
 				ShowInfo(Lan.g(this,"Retake needs the Image Delete permission."));
 				return;
@@ -1272,6 +1317,9 @@ namespace OpenPmsDental {
 
 		///<summary>Teeth of a photo taken in this session, as the module's Teeth (ImageEdit, logged).</summary>
 		private void EditTeethShot(PhotoShot shot) {
+			if(IsStillWaiting(shot)) {
+				return;
+			}
 			Document document=_store.GetDocument(shot.DocNum);
 			if(document==null || !ImageSignaturePermissions.IsAuthorizedToEdit(document)) {
 				return;
@@ -1298,6 +1346,9 @@ namespace OpenPmsDental {
 
 		///<summary>Rotates a photo of this session 90 degrees clockwise (a display setting, as the module's Rotate Right; ImageEdit, logged).</summary>
 		private void RotateShot(PhotoShot shot) {
+			if(IsStillWaiting(shot)) {
+				return;
+			}
 			Document document=_store.GetDocument(shot.DocNum);
 			if(document==null || !ImageSignaturePermissions.IsAuthorizedToEdit(document)) {
 				return;
@@ -1320,6 +1371,9 @@ namespace OpenPmsDental {
 
 		///<summary>Deletes a photo of this session after asking (Image Delete; ImageStore.DeleteDocuments). Its slot is empty and next again.</summary>
 		private void DeleteShot(PhotoShot shot) {
+			if(IsStillWaiting(shot)) {
+				return;
+			}
 			Document document=_store.GetDocument(shot.DocNum);
 			if(document==null) {
 				RemoveThumb(shot);

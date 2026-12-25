@@ -164,13 +164,31 @@ Jordan is the only one allowed to edit this file.
 			if(!OpenPmsDental.MsgBox.Show(this,OpenPmsDental.MsgBoxButtons.OKCancel,"Permanently delete the image selected below?")){
 				return;
 			}
-			if(_listUnmountedObjects[_selectedIndex].Document_!=null){
-				long patnum=_listUnmountedObjects[_selectedIndex].Document_.PatNum;
-				string patFolder=ImageStore.GetPatientFolder(Patients.GetPat(patnum),ImageStore.GetPreferredAtoZpath());
-				ImageStore.DeleteDocuments(new List<Document>{ _listUnmountedObjects[_selectedIndex].Document_ },patFolder);
+			if(DeleteUnmounted(_listUnmountedObjects[_selectedIndex])){
+				EventRefreshParent?.Invoke(this,new EventArgs());
 			}
-			MountItems.Delete(_listUnmountedObjects[_selectedIndex].MountItem_);
-			EventRefreshParent?.Invoke(this,new EventArgs());
+		}
+
+		///<summary>Bug 71: false when the image could not be deleted (its file is in use, a sheet shows it): why was shown, and it stays.</summary>
+		private bool DeleteUnmounted(UnmountedObj unmountedObj){
+			try{
+				if(unmountedObj.Document_!=null){
+					string patFolder=ImageStore.GetPatientFolder(Patients.GetPat(unmountedObj.Document_.PatNum),ImageStore.GetPreferredAtoZpath());
+					ImageStore.DeleteDocuments(new List<Document>{ unmountedObj.Document_ },patFolder);
+					if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()){
+						return true;//MA-ROUTE-IMAGES: its place in the mount went with it
+					}
+				}
+				MountItems.Delete(unmountedObj.MountItem_);
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex){
+				OpenPmsDental.SetupListsL.ShowRefusal(ex);
+			}
+			catch(Exception ex){
+				OpenPmsDental.MsgBox.Show(ex.Message);
+			}
+			return false;
 		}
 
 		private void butRemount_Click(object sender, EventArgs e){

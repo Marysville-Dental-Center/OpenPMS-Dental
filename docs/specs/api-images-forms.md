@@ -1,7 +1,8 @@
 # Images, sheets and forms onto the OpenPMS API (API-MIGRATE, track M-H)
 
 Status (2026-12-24): sheets, eForms, their layouts, chart letters, EOBs, screenings and the maintenance checks are routed, switched off ([7.1](#71-as-built-the-forms-half-switched-off-ma-route-forms-2026-12-24);
-[port note](../port-notes/MA-ROUTE-FORMS.md)); documents, mounts and captures are designed. Section 9 lists the bugs found, section 10 the owner's questions and answers.
+[port note](../port-notes/MA-ROUTE-FORMS.md)); documents, mounts and captures too, switched off ([7.2](#72-as-built-documents-mounts-and-captures-switched-off-ma-route-images-2026-12-24);
+[port note](../port-notes/MA-ROUTE-IMAGES.md)). Section 9 lists the bugs found, section 10 the owner's questions and answers.
 
 Read against the program at `617fed054`, the specification at `8e375d1` and the service at `653ad02`. Paths: `B/` is `OpenPmsDentalBusiness/`, `DI/` is `B/Data Interface/`, `IS`
 is `B/Imaging/ImageStore.cs`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `CID` is `OpenPmsDental/User Controls/ControlImageDisplay.cs`, `CI` is
@@ -392,6 +393,9 @@ Checks before the first write: `ImageCreate`; the patient; the mount is this pat
 categories; each file there and matching; **the slot still empty**, else 409 `slot_taken` and the program files it as an extra. Order: original, display, pair, mount item, log,
 mount's provider. A stop part-way: the same call finishes what is missing (it finds its rows by `CaptureKey`), so nothing is ever undone and nothing doubled.
 
+(Built otherwise in three points, [7.2](#72-as-built-documents-mounts-and-captures-switched-off-ma-route-images-2026-12-24): an image that waits is an unassigned capture with a mark, not in a folder of its own; it is filed
+by itself only while who took it is signed in, never with that user as `Actor`; and a mount is not made while the API is away.)
+
 **When the API is away it waits on the computer that took it.** The quarantine's folder and sidecar are already the right home; what is added is one more state, **Waiting**, in
 `Capture\waiting\<session>\`:
 
@@ -613,6 +617,21 @@ By hand: everything else. No list of this area is a plain "replace the list": ea
 - **eForm layouts** are read through the API when the designer opens, and its field windows work on a draft (`EFormDefDraft`), reached through `EFormFieldDefs` and `LanguagePats`, so that they did not have to change.
 - **Files** (letters, EOBs) go to the API with their record; the program writes none of them. The key of an edited letter is made of its version and content.
 - Unlock sends nothing; the API logs that signatures were cleared with the save that clears them.
+
+### 7.2 As built: documents, mounts and captures, switched off (MA-ROUTE-IMAGES, 2026-12-24)
+
+`B/Api/Images`: `DocumentSaves`, `DrawingSaves`, `MountSaves` with `MountLayoutDraft`, `AnalysisSaves`, `CaptureSaves`. What differs from section 4:
+
+- **The API writes the files** (question 1): the program sends each with its fingerprint, reading it while it is sent, and never names or places one.
+- **Each gesture has an operation of its own** (`placeMountImage`, `takeImageOutOfMount`, `splitMount`, ...) instead of one list of places, and names the images as the user saw them.
+- **Drawings** are saved behind the screen, in order, each once; what cannot be saved is said, and the user tries again or gives it up.
+- **An image that waits** (4.2) is where every unsaved image is: the quarantine, or the unsaved photos, with `Waiting=1` and `TakenByUserNum` in its sidecar. So nothing has to be moved when the user signs off: the sender
+  (`IC/Recovery/WaitingCaptures.cs`) leaves it, and it is one of the computer's unassigned captures, which somebody files under their own name, with who took it (`Recovery` `Assigned`, `TakenByUserNum`). The API
+  saves nothing in the name of a person who is not signed in, except the version of a chart letter.
+- **The key of a capture** is made of its session, enable and place in it (`IC/Save/CaptureKeys.cs`), which the journal and the quarantine keep anyway: an image from any of its copies has the same.
+- **A mount is not made while the API is away** (`MountKey` waits for nothing): Mount/Acquire says so before the sensor is used, so no image is taken that would have no place.
+- **The layout of a mount** is edited as a draft that `MountItems` reads and writes, so its windows stay as they are; Save sends all of it.
+- **Staff see what waits** in the line about unassigned captures, at once and not after 15 minutes, and get a message when one is refused.
 
 ## 8. Ties to other areas
 
@@ -845,6 +864,11 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     **Fixed in the API**: `saveChartLetterVersion` checks it at each save; the edited file is kept, and staff are told where.
 70. `OpenPmsDental/User Controls/ControlImageDisplay.cs` `DeleteDocument`: after a delete that failed (the file is in use, a sheet shows the image) the message came, and the picture left the screen, or its
     slot in the mount, as if it were gone. **Fixed in the program**: it stays (`MountFindingsMoveDbTests.ADeleteThatIsRefused_LeavesTheImageInItsSlot`, which fails without the fix).
+71. `WpfControlsOD/UI/Controls/ImagingModule/UnmountedBar.xaml.cs` `butDelete_Click`: a refused delete of an unmounted image (a sheet shows it, its file is in use) was not caught: the program's error window came
+    instead of the reason. **Fixed in the program**: the reason is shown and the image stays (`MountFindingsMoveDbTests.ADeleteInTheUnmountedBarThatIsRefused_SaysWhy`, which fails without the fix).
+72. `WpfControlsOD/Frms/FrmDocInfo.xaml.cs` (Item Info): the list of categories has the visible ones only, with the first selected when the image's own is hidden, and Save stored that one: an image in a mount, whose
+    list does not even show, left the mount's category unseen, and a single image moved unless the user noticed. **Fixed in the program**: an image in a mount keeps its category always, a single one unless another is
+    picked (`MountFindingsMoveDbTests.ItemInfoOfAnImageInAMountOfAHiddenCategory_LeavesItsCategory` and `ItemInfoOfASingleImageInAHiddenCategory_MovesItOnlyWhenAnotherIsPicked`, which fail without the fix).
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

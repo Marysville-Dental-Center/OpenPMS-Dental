@@ -73,6 +73,9 @@ namespace OpenPmsDental{
 		///The mount is patientBound's, and so are the entries. isSamePatient: the module still shows that patient, so it is cleared of the mount;
 		///otherwise it shows another patient (or none) and is left alone.</summary>
 		private bool DeleteEmptyMountAfterSession(Patient patientBound,Mount mount,CaptureSessionLaunchResult result,bool isSamePatient){
+			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()){//MA-ROUTE-IMAGES: the API looks once more and logs it
+				return DiscardMountRouted(mount,result,isSamePatient);
+			}
 			try{
 				List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
 				Document[] arrayDocuments=Documents.GetDocumentsForMountItems(listMountItems);

@@ -32,6 +32,7 @@ namespace OpenPmsDentalBusiness {
 		#region Modification Methods
 		///<summary>Saves the slot's guide: inserts the row, or updates the slot's existing row (the MountItemGuideNum of the argument is ignored).</summary>
 		public static void Upsert(MountItemGuide mountItemGuide) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("MountItemGuides.Upsert");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItemGuide);
 				return;
@@ -58,6 +59,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Gives mountItemNumTo the guide of mountItemNumFrom, when that slot has one (a pasted copy of a mount, IMG-P4a review). Nothing
 		///when it has none.</summary>
 		public static void CopyForMountItem(long mountItemNumFrom,long mountItemNumTo) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("MountItemGuides.CopyForMountItem");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItemNumFrom,mountItemNumTo);
 				return;
@@ -72,6 +74,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes the slot's row, if it has one.</summary>
 		public static void DeleteForMountItem(long mountItemNum) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("MountItemGuides.DeleteForMountItem");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItemNum);
 				return;
@@ -81,6 +84,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes the rows of every slot of this mount, if it has any.</summary>
 		public static void DeleteForMount(long mountNum) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("MountItemGuides.DeleteForMount");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountNum);
 				return;

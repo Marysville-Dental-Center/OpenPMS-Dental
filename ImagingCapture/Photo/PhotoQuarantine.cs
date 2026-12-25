@@ -30,6 +30,12 @@ namespace ImagingCapture.Photo {
 		public string Reason { get; set; }="";
 		///<summary>A video's length in seconds when known, else 0.</summary>
 		public int DurationSeconds { get; set; }
+		///<summary>MA-ROUTE-IMAGES: the key the photo is filed by, once for good; Empty for one from before there were keys.</summary>
+		public Guid CaptureKey { get; set; }
+		///<summary>The user (UserNum) who took it; 0 when not recorded.</summary>
+		public long TakenByUserNum { get; set; }
+		///<summary>MA-ROUTE-IMAGES: the OpenPMS API could not be reached: filed by itself while who took it is signed in (WaitingCaptures).</summary>
+		public bool IsWaiting { get; set; }
 
 		public string PathSidecar => Path.ChangeExtension(PathImage,".txt");
 	}
@@ -112,7 +118,33 @@ namespace ImagingCapture.Photo {
 			if(photoUnsaved.DurationSeconds>0) {
 				Add("DurationSeconds",photoUnsaved.DurationSeconds.ToString(CultureInfo.InvariantCulture));
 			}
+			if(photoUnsaved.CaptureKey!=Guid.Empty) {
+				Add("CaptureKey",photoUnsaved.CaptureKey.ToString("D"));
+			}
+			if(photoUnsaved.TakenByUserNum!=0) {
+				Add("TakenByUserNum",photoUnsaved.TakenByUserNum.ToString(CultureInfo.InvariantCulture));
+			}
+			if(photoUnsaved.IsWaiting) {
+				Add("Waiting","1");
+			}
 			return stringBuilder.ToString();
+		}
+
+		///<summary>MA-ROUTE-IMAGES: writes what is known of a kept photo again: whether it waits, and why it was not saved. False when that could not be written.</summary>
+		public static bool Rewrite(PhotoUnsaved photoUnsaved) {
+			try {
+				File.WriteAllText(photoUnsaved.PathSidecar,BuildSidecar(photoUnsaved),Encoding.UTF8);
+				return true;
+			}
+			catch(Exception ex) {
+				ex.DoNothing();
+				return false;
+			}
+		}
+
+		///<summary>Removes a photo that is in the patient's images now. False when a file stays.</summary>
+		public static bool Remove(PhotoUnsaved photoUnsaved) {
+			return VideoFiles.Delete(photoUnsaved.PathImage);
 		}
 
 		///<summary>The sidecar's fields, or null when it is not one of these sidecars.</summary>
@@ -140,10 +172,13 @@ namespace ImagingCapture.Photo {
 			if(patNum<=0) {
 				return null;
 			}
+			Guid.TryParse(Get("CaptureKey"),out Guid captureKey);
+			long.TryParse(Get("TakenByUserNum"),NumberStyles.Integer,CultureInfo.InvariantCulture,out long takenByUserNum);
 			return new PhotoUnsaved {
 				PathImage=pathImage,PatNum=patNum,PatientName=Get("Patient"),MountNum=mountNum,MountItemNum=mountItemNum,Slot=Get("Slot"),
 				IsFlipped=Get("IsFlipped")=="1",DegreesRotated=degreesRotated,ToothNumbers=Get("ToothNumbers"),CategoryDefNum=categoryDefNum,
 				DateTimeTaken=dateTimeTaken,Reason=Get("Reason"),DurationSeconds=durationSeconds,
+				CaptureKey=captureKey,TakenByUserNum=takenByUserNum,IsWaiting=Get("Waiting")=="1",
 			};
 		}
 
@@ -174,14 +209,15 @@ namespace ImagingCapture.Photo {
 		}
 
 		///<summary>A video: imported unmounted with its teeth and the time it started (IMG-P4c), then the files go.</summary>
-		private static string FileVideo(IPhotoStore store,PhotoUnsaved photoUnsaved,out bool isFiled) {
+		private static string FileVideo(IPhotoStore store,PhotoUnsaved photoUnsaved,out bool isFiled,out bool isWaiting) {
 			isFiled=false;
+			isWaiting=false;
 			if(!System.IO.File.Exists(photoUnsaved.PathImage)) {
 				return "The video file is missing.";
 			}
 			string error;
 			Document document=VideoFiles.Import(store,photoUnsaved.PathImage,photoUnsaved.PatNum,photoUnsaved.CategoryDefNum,photoUnsaved.ToothNumbers,
-				photoUnsaved.DateTimeTaken,TimeSpan.FromSeconds(photoUnsaved.DurationSeconds),out error);
+				photoUnsaved.DateTimeTaken,TimeSpan.FromSeconds(photoUnsaved.DurationSeconds),out error,out isWaiting,photoUnsaved.CaptureKey);
 			if(document==null) {
 				return error;
 			}
@@ -196,9 +232,15 @@ namespace ImagingCapture.Photo {
 		///belongs to the same patient, else unmounted in the same category; then removes the files. isFiled: a document was made (the files are
 		///then removed). Returns "" when filed as planned; otherwise why not, or a warning when it was filed but not placed.</summary>
 		public static string FileOne(IPhotoStore store,PhotoUnsaved photoUnsaved,out bool isFiled) {
+			return FileOne(store,photoUnsaved,out isFiled,out _);
+		}
+
+		///<summary>isWaiting: MA-ROUTE-IMAGES: not filed, because the OpenPMS API could not be reached.</summary>
+		public static string FileOne(IPhotoStore store,PhotoUnsaved photoUnsaved,out bool isFiled,out bool isWaiting) {
 			isFiled=false;
+			isWaiting=false;
 			if(string.Equals(Path.GetExtension(photoUnsaved.PathImage),".mp4",StringComparison.OrdinalIgnoreCase)) {
-				return FileVideo(store,photoUnsaved,out isFiled);
+				return FileVideo(store,photoUnsaved,out isFiled,out isWaiting);
 			}
 			string warning="";
 			Bitmap bitmap;
@@ -212,7 +254,7 @@ namespace ImagingCapture.Photo {
 			}
 			using(bitmap) {
 				PhotoShotPlan plan=new PhotoShotPlan { MountItemNum=0,IsFlipped=photoUnsaved.IsFlipped,DegreesRotated=photoUnsaved.DegreesRotated,
-					ToothNumbers=photoUnsaved.ToothNumbers??"",GuideLabel=photoUnsaved.Slot??"",DateTimeTaken=photoUnsaved.DateTimeTaken };
+					ToothNumbers=photoUnsaved.ToothNumbers??"",GuideLabel=photoUnsaved.Slot??"",DateTimeTaken=photoUnsaved.DateTimeTaken,CaptureKey=photoUnsaved.CaptureKey };
 				if(photoUnsaved.MountNum!=0 && photoUnsaved.MountItemNum!=0) {
 					PhotoMountState photoMountState=store.GetMountState(photoUnsaved.MountNum);
 					//Only the patient's own mount: a deleted mount's number could be given again to another patient's mount.
@@ -220,10 +262,12 @@ namespace ImagingCapture.Photo {
 						: photoMountState.ListSlots.FirstOrDefault(x => x.MountItemNum==photoUnsaved.MountItemNum);
 					if(slot!=null && !slot.IsFilled) {
 						plan.MountItemNum=slot.MountItemNum;
+						plan.MountNum=photoUnsaved.MountNum;
 					}
 				}
 				PhotoSaveResult result=PhotoSaver.Save(store,bitmap,plan,photoUnsaved.PatNum,photoUnsaved.CategoryDefNum);
 				if(result.Document==null) {
+					isWaiting=result.IsWaiting;
 					return result.Error;
 				}
 				isFiled=true;

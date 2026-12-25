@@ -1,0 +1,227 @@
+# Port note: MA-ROUTE-IMAGES, documents, mounts and captures through the OpenPMS API, switched off
+
+Design: [api-images-forms.md](../specs/api-images-forms.md) (7.2 says how it was built), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own. The other half of the same area, sheets,
+eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `c5d167a`. The API does not serve these operations yet: the specification alone says what they do.
+**The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. The two halves are one area and are switched on together. Changed with the
+area off too: bugs 70, 71 and 72 ([section 9](../specs/api-images-forms.md#9-bugs-found)).
+
+Routed, a gesture is one save: the file, the rows, the findings of an image analysis that move with the image, and the line in the security log, all or nothing. The program writes none of these tables and no file of an
+image; the small pictures (thumbnails) are still files of its own. A refusal is shown, and the image goes back to how it is stored.
+
+## Tables and saves
+
+DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/ `OpenPmsDental/Main Modules/`, CID `OpenPmsDental/User Controls/ControlImageDisplay.cs`, IC/ `ImagingCapture/`, Frm/
+`WpfControlsOD/Frms/`. The code is in `B/Api/Images`. Tests in `tests/OpenPmsApiTests`: **D** `DocumentsRouteTests`, **W** `DrawingsRouteTests`, **M** `MountsRouteTests`, **A** `AnalysisRouteTests`, **C**
+`CapturesRouteTests`; in `tests/ImagingCaptureTests`: **P** `WaitingCapturesTests`.
+
+| Table or save | Method or window routed | Operation | Test |
+|---|---|---|---|
+| `document`: scanned, imported, pasted, dropped, printed to the chart, letters and statements kept | B/`ImageStore.Import*` (`DocumentSaves.Create`) | `uploadDocumentFile`, `createDocument` | D |
+| Item Info, category, teeth (with the slot's), crop, turn, flip, size, window | CID, Frm/FrmDocInfo, `DocumentSaves.Change` | `getDocument`, `updateDocument` with the gesture as `Reason` | D |
+| signed; note; a file kept in a note | Frm/FrmDocSign; CID | `signDocument`, `convertDocumentNote` | D |
+| deleted, or cancelled after an import | B/`ImageStore.DeleteDocuments` | `deleteDocument` | D |
+| files found in the patient's folder | B/`ImageStore.AddMissingFiles` | `adoptPatientFiles` | D |
+| `imagedraw`: each stroke, text, scale, erased | DI/`ImageDraws` (`DrawingSaves`, behind the screen, in order) | `createImageDraw`, `updateImageDraw`, `deleteImageDraw` | W |
+| `documentadjust`: filters, trim of a video | B/`ImageEnhance`, `ControlVideoPlayer` | `saveImageAdjustments` | W |
+| `mount`, `mountitem`, `mountitemguide`: made from a layout | DI/`Mounts.CreateMountFromDef` | `createMountFromDef` | M |
+| Mount Info; dragged to a category | DI/`Mounts.SaveInfo`; MM/ControlImages | `updateMount` | M |
+| Layout; a text of the mount | Frm/FrmMountLayoutEdit, FrmMountItemEdit (`MountLayoutDraft`) | `saveMount` | M |
+| an image to another slot, two that change places, Adjust, Unmount, Remount | CID, B/`MountRegroup` | `placeMountImage` | M |
+| Save as Single Image, Split, Group into Mount, dropped into a mount | B/`MountRegroup` | `takeImageOutOfMount`, `splitMount`, `groupImagesIntoMount`, `dropImageIntoMount` | M |
+| deleted with its images; an empty one after a session | CID; MM/ControlImages | `deleteMount`, `discardMount` | M |
+| Move to Patient; pasted images and mounts | B/`ImageTransfer` | `moveImagesToPatient`, `copyImages` | M |
+| `pearlrequest` and the findings in `imagedraw` | DI/`PearlRequests`, B/`Bridges/Pearl` (`AnalysisSaves`) | `saveImageAnalysis`, `deleteImageAnalysis` | A |
+| `documentpair` and an X-ray: the capture session, Unassigned captures, Recover recent captures, the plain Mount/Acquire loop | IC/`RadiographImport`, `CaptureRecoveryFiler`, `UnsavedImageKeeper` (`CaptureSaves`) | `fileCapture` | C, P |
+| camera photos and videos, the Video window, Unsaved photos | IC/`PhotoSaver`, `VideoFiles` | `fileCapture` | C, P |
+| Retake in the X-ray and the camera session; "Always rotate this slot" | IC/`CaptureSessionController`, `OdPhotoStore` | `retakeMountImage`, `setSlotRotation` | P |
+| what happened in a session without an image; a capture discarded | IC/`OdCaptureSessionStore`, `CaptureRecoveryFiler` | `logCaptureEvent`, `logCaptureDiscarded` | C, P |
+
+8 tables are the API's then: `document`, `documentadjust`, `documentpair`, `mount`, `mountitem`, `mountitemguide`, `imagedraw`, `pearlrequest`. Every method that writes one of them is routed or starts with
+`ImagesCalls.CheckDirect` and stops when the area is on (D, `EveryWriterOfTheImagesTables_AsksWhetherTheAreaIsRouted`).
+
+- **What the user saw is what is changed.** A gesture on an image in a mount names each image with the version the user saw; one that somebody changed since is left alone, with the program's own sentence.
+- **The findings of an image analysis** are sent in the image's own pixels, and the API puts them where the image is then. The program does not move them any more.
+- **The largest file** is what the server's store takes (`MaxFileBytes`), and files are read while they are sent: a video is never whole in memory.
+- **A store that cannot be reached** (503 `store_unavailable`) is "try again later" in plain words, never "not there".
+
+## An image that was taken is never lost
+
+- **One key for good.** `CaptureKeys.Of` makes the key of what every copy of the image says of it (session, enable, place in it), so the image as it arrives, its unassigned capture and its journal copy are one
+  capture. Sent again, after a lost answer, a stop of the program or by another person, it is found and not filed twice. A photo, a video and an X-ray of the plain loop get a key of their own, kept beside the file.
+- **The server is away** (no answer, 502 to 504, a store that cannot be reached): the image is an unassigned capture of the computer, or an unsaved photo, with one mark more. The session goes on, the slot shows the image,
+  and the user is told, and asked to stay signed in (owner, 2026-12-22). `WaitingCaptures` files what waits every 30 seconds, the oldest first, also after the program was started again, while who took it is signed in there.
+- **After a sign-off** it is an unassigned capture like every other: no image is filed in the name of a person who is not signed in. Who files it is in the log with who took it (`Recovery`).
+- **A refusal with a reason** ends the waiting: the image stays where it is, the reason beside it, and staff are told.
+- **A 16-bit X-ray** that could only be filed as its 8-bit copy by then waits for a person, who sees that first, as always.
+- **A slot that was filled meanwhile** keeps its image; the new one is beside it, unmounted.
+- There is no direct write while the area is on. The library's journal (the newest 200 X-rays of the computer) is as it was, and is written before anything else sees the image.
+
+## Where the 16-bit slices meet this
+
+Slices 2 to 5 of [xray-16bit-originals.md](../specs/xray-16bit-originals.md) are on a branch of their own and are not built here. They meet it in three places:
+
+1. **`RadiographImport.SaveOriginal`**: their step belongs into `RadiographImport.ToCapture`, which makes the one request: a pair (`Original`, `Display`) is two images of it, a DICOM alone is one.
+2. **`CaptureKey`**: theirs must be `CaptureKeys.Of`, or an image kept before and filed after would have two keys.
+3. **`addCaptureOriginal`** (an original that is found after its 8-bit copy was filed) is not called here. Its place is `CaptureRecoveryFiler`, beside `BuildRecovery`; it belongs into `ImagesOperations` then.
+
+With them, `FileWaiting` can file a 16-bit X-ray beside a taken slot by itself, because the original goes along.
+
+## Not routed
+
+| Part | Tables | What is missing |
+|---|---|---|
+| Documents that come with a laboratory's message (`MessageParserMedLab`, the HL7 service), and with a lab that is deleted or given to another patient | `document` | the clinical area's operations for labs. A service has nobody signed in; with this area on alone, those writers stop with an error |
+| `ehramendment` with its scan | that table | nothing here: it is routed with the EHR's records ([MA-ROUTE-CHART](MA-ROUTE-CHART.md)) |
+| Checks of Database Maintenance that repair documents (dates, categories, files kept as text) | `document` | nothing: `runImagesMaintenanceCheck`, also for the tool that makes files of texts ([MA-ROUTE-FORMS](MA-ROUTE-FORMS.md)) |
+| Merging image categories | columns of `document`, `mount` | the setup lists' area does it with that save |
+| Thumbnails | files | nothing: each computer makes them |
+| Reads | none written | they move with [the reads](../specs/api-migration.md#7-reads). The list shows a document without a valid category in the first one, and writes nothing |
+
+**What is left, not this round: the files of e-mail attachments** (`uploadEmailAttach`, `getEmailAttachFile`; not in this client). The program writes them into the folder of e-mail attachments:
+
+- outgoing with e-mail routed: `B/Api/Email/ApiEmail.cs` (the API names the file, the program writes it); `EmailAttaches.CreateAttach`, also for files of incoming mail (`EmailMessages`);
+- windows that put a PDF there first: FormBilling, FormClaimEdit (narrative), FormDepositEdit, FormEhrClinicalSummary, FormPayment, FormSheetFillEdit, FormStatementOptions, ControlTreat, `EmailAttachL`, `Statements`;
+- the same folder holds the attachments of claims (FormImageSelectClaimAttach, `ClaimAttaches`, `ClaimsMedicalEob`, `ProcedureAttachmentsClaim`), which are not e-mail's: moving e-mail alone does not empty it.
+
+## Windows that keep a document without Image Create
+
+In the program each is allowed to whoever can open the window; "none" is said of the window itself, not of each way to it.
+
+| Window | What is kept | Permission asked today |
+|---|---|---|
+| Chart, Save tooth chart to Images | picture | none (Chart module) |
+| Treatment Plan module | archive, when it is printed, sent or signed | none (Treatment Plan module; Email Send for its e-mail button) |
+| Sheet window | the sheet, a lab slip, a referral letter | Sheet Edit for a sheet that exists, none for a new one |
+| Sheet window, a signed payment plan | archive | the payment plan's windows ask Pay Plan Edit |
+| eForm, Save to Images | the form | EForm Edit for a form that exists, none for a new one |
+| Service date report | PDF | none (Account module) |
+| Statement Options; a statement printed in Account; statements made for billing and the patient portal | PDF | none (Email Send for the e-mail button) |
+| Claim attachments: snip, paste, image picker | picture | none |
+| Claim Attachment window, Attach Images of a claim | picture, file | none of their own; a sent claim without Claim Sent Edit or PreAuth Sent Edit cannot be saved |
+| Canadian claim response | PDF | none |
+| Letter merge | the letter | none |
+| Perio chart, graphical perio chart | picture | none (Perio Edit is for the exams) |
+| Laboratory result | PDF | none |
+| Task attachment | file | Task Edit for an attachment that exists, none for a new one |
+
+Without a window: a laboratory's message (HL7 service), the folder that the TigerView bridge watches, and the maintenance tool that makes files of texts. In the Images module itself three ways do not ask Image Create, and stay as
+they are: the **Forms** menu, a file that is **dropped into a mount**, and the file that a document's note names, which is fetched when the document is shown (routed it is a change of that document).
+
+## Mixed saves
+
+| Save | Written directly | If the other part fails |
+|---|---|---|
+| Import, then Item Info; Cancel | nothing: two requests | cancelled: `deleteDocument` with `Reason: Cancelled` |
+| A photo in a slot with teeth the user chose for it | nothing: the photo, then its teeth | the photo is saved, and the user is told |
+| A file of the folder that is watched, when the mount is full | nothing: `createDocument`, then `dropImageIntoMount` | it is a single image, which shows |
+| Delete of an image that a statement shows | before it: the statement lets go of it (statements' own area) | as today |
+
+## Parity
+
+Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/api-images-forms.md#9-bugs-found)), **OWNER**, a decision of the owner, **CLOSE (API)** (its number below), or **CLOSE (program)**.
+
+| # | What | The program | Routed | Verdict |
+|---|---|---|---|---|
+| 1 | The API does not answer: images | (the database is there) | refused, with the image as it is stored | OWNER ("Unavailable until back", [2026-11-29](../decisions/owner-questions.md#the-programs-api-mode-2026-11-29)) |
+| 2 | The same: X-rays, photos, videos | each failed save pauses the X-ray session | the session goes on, the images are filed by themselves | OWNER (2026-12-22, question 2) |
+| 3 | An image or a mount that somebody changed meanwhile | the last save wins, except in Split, Group, Drop, Save as Single, Move | refused, with a message | OWNER ("Refuse with a message", 2026-11-29) |
+| 4 | Lines of the Audit Trail | words in the computer's language | English | OWNER (2026-12-23) |
+| 5 | The layout of a mount | each key and each drag is stored at once; Cancel keeps it; no line in the Audit Trail | stored with Save, Cancel leaves the mount as it was, one line | BUG 46 |
+| 6 | A drag of a slot whose two images change places, stopped half-way | two images in one slot | all or nothing | BUG (closed by one save) |
+| 7 | An analysis whose program was closed while it waited | "still being processed" for good | may be sent again after 10 minutes | BUG 28 |
+| 8 | Findings and their status | the status first, then each finding; a stop leaves some | one save | BUG (closed by one save) |
+| 9 | An answer of the analysis for a request that was replaced | drawn all the same | dropped | BUG (closed by `RequestId`) |
+| 10 | A brightness window saved unchanged | a line in the Audit Trail | none | no effect |
+| 11 | A document whose description holds its own number (payment plan and treatment plan archives, patient forms, letters, a report kept in Images) | the file is named after it too | the file has a name of the API's | OWNER, as 13 |
+| 12 | The description of a task's attachment, changed | no line | the line of an edit | no effect |
+| 13 | File names | patient's name and number | `<Label>_<time>_<random>` by the API | OWNER (2026-11-29: the API gives the name) |
+| 14 | A file with an ending of more than 20 characters | stored | refused before it is sent, with a text; the file stays where it is | no effect in practice |
+| 15 | A photo in a slot with teeth the user chose for it | Image Create | two saves, and Image Edit for the second; without it the photo is in its slot with the slot's teeth, and the user is told | CLOSE (API), 1 |
+| 16 | A new mount while the API is away | (the database is there) | refused before anything is captured: Mount/Acquire says so before the sensor is used | OWNER ("Unavailable until back", as 1); [for the owner](#for-the-owner-at-the-switch-on) |
+| 17 | Retake of an image that waits | (not possible) | refused until it is stored | none |
+| 18 | The same exposure filed twice (journal copy after a lost answer) | found by its time or the device's number | found by its key as well | none |
+| 19 | An unmounted image whose delete is refused | the program's error window | the reason, and it stays | BUG 71 |
+| 20 | Item Info of an image in a hidden category | Save moved it to the first visible one | it stays | BUG 72 |
+| 21 | A file with the ending .dcm or .dicom that has no "DICM" at its byte 128 | stored as it is, as a radiograph; many of them open, because the reader takes files that start with the data | refused (422 `not_this_type`); it stays where it was, and the user is told | CLOSE (API), 2 |
+
+21 rows: 7 bugs of the program, 7 of the owner, 2 to close by the API, 5 without effect or none; none to close by the program.
+
+## To close by the API
+
+1. **`fileCapture`: teeth of an image in a slot** that differ from the slot's, for a photo whose teeth the user chose before it was taken. The API gives the slot's and takes no others. `PhotoSaver` changes them after it,
+   which needs Image Edit; when that is refused the photo is saved all the same.
+2. **`uploadDocumentFile`: a DICOM file without the mark** "DICM" is refused at `c5d167a`. The API's next specification keeps it as it is, as the program does.
+3. **The windows that keep a document without Image Create** ([above](#windows-that-keep-a-document-without-image-create)): the next specification has `Origin`, which names the window, and asks that window's own permission. The
+   program does not send it yet.
+4. **Item Info right after an import** asks Image Edit at `c5d167a`; with the next specification it needs Image Create alone, for a document that the same user made within the hour.
+
+Closed at `c5d167a`: a document's own number in its description (`FillDocNum`); any ending that a file's name can have on Windows; an image that is imported into a slot keeps its own rotation, and only one that a device takes gets
+the slot's. Nothing of the program finds a file by a number in its name.
+
+To confirm when they are served, no difference expected: how `logCaptureEvent` begins the text of each kind (the program sends the text without "Capture event: ", "Capture session summary: " and "Capture session summary
+updated: "); `fileCapture` of a video (`ImgType` Document) and of an X-ray as `.tif`; `saveMount` with the texts of a mount numbered 0; that `updateMount` takes the `ETag` of `getMountWhole`.
+
+## For the owner at the switch-on
+
+**While the API is away no new mount can be made.** "Unavailable until back" covers it, but it is the one that staff at the chair notice: Mount/Acquire with a layout says that the server cannot be reached, before the sensor is
+used, so nobody is exposed for nothing. What they can do meanwhile:
+
+- take the X-rays as **single images** (no layout, no mount selected): each waits on the computer and is filed by itself when the server is back; Group into Mount makes a mount of them then;
+- go on in a **mount that is there already**: its empty slots take images, which wait in the same way.
+
+They should stay signed in on that computer until the images are filed. Otherwise the images are unassigned captures, which somebody files by hand.
+
+## Before the area is switched on
+
+- `adoptPatientFiles` served: it reads the category before a file's name (`_<category number>_`) and treats hidden categories as `Documents.InsertMissing` does. Until then files that were put into a patient's folder do not show.
+- With the forms' half, and with or after **setup lists** and **clinical** (labs). Every operation of `ImagesOperations` served, the list above closed; `DirectWriters.tsv`: the 8 tables become `routed`.
+- **To try against the real service**; the tests' stand-in is not the service:
+  1. A sensor, 18 X-rays, the API stopped after the third and started after the tenth; the program killed in between; a sign-off with some of them waiting.
+  2. The same with the images' folder unplugged instead of the API.
+  3. A camera session with photos and a video over 100 MB.
+  4. Two computers on one mount: a slot filled by both, a swap against a delete, a layout against a capture.
+  5. An image moved, turned and unmounted while its analysis runs.
+  6. Each gesture by the program and by the API, the rows, the files and the security log compared.
+
+## Tests
+
+It came in two parts. **Part 1** (files and documents, drawings and adjustments: the first seven rows of the table above; parity rows 1, 3, 4 and 10 to 14; bug 70), with the area off and the client at `152b9bd`: the full
+build with analyzers and 22 suites on 2026-12-24, 7,655 tests: 7,515 passed, 137 skipped (galleries, and tests of a device or a recorded build), 3 failed, none of them from this change: amounts of another window without the
+format helpers, a test that compared the text of a window that had been changed, and a trial test that is not part of it. The first two were corrected afterwards.
+
+| Suite | Total | Passed | Skipped | Suite | Total | Passed | Skipped |
+|---|---|---|---|---|---|---|---|
+| OpenPmsApiTests | 2,617 | 2,593 | 24 | VEDSTests | 83 | 83 | 0 |
+| UnitTests | 1,725 | 1,722 | 3 | BPRINTTests | 71 | 71 | 0 |
+| ImagingCaptureTests | 1,041 | 1,032 | 9 | S3aM1Tests | 68 | 68 | 0 |
+| UiRefreshTests | 599 | 506 | 93 | LibWebTests | 65 | 65 | 0 |
+| ImagingTests | 271 | 270, 1 failed | 0 | VDXC2Tests | 63 | 63 | 0 |
+| BPROCTests | 245 | 244, 1 failed | 0 | M2SHEETSTests | 53 | 53 | 0 |
+| ProjectFileTests | 172 | 171 | 1 | CLAIMDCMTests | 42 | 42 | 0 |
+| MiddleTierMockTests | 152 | 152 | 0 | S0FTests | 36 | 36 | 0 |
+| NoHqTests | 147 | 147 | 0 | BIMGTests | 28 | 28 | 0 |
+| BINBTests | 107 | 100 | 7 | M2IMGTests | 25 | 25 | 0 |
+| VPEARL1Tests | 24 | 24 | 0 | FormatParityTests | 21 | 20, 1 failed | 0 |
+
+**Part 2** (mounts, moves, copies, findings, captures; bugs 71 and 72), with the area off and the client at `c5d167a`: the full build with analyzers and 29 suites on 2026-12-24, 8,889 tests: 8,744 passed, 141 skipped (as above),
+4 failed, all four in tests and not in the program: one sent an empty file, three looked for source text that this part changes. They were corrected; the suites that failed are repeated with the follow-ups.
+
+| Suite | Total | Passed | Skipped | Suite | Total | Passed | Skipped |
+|---|---|---|---|---|---|---|---|
+| OpenPmsApiTests | 2,666 | 2,641, 1 failed | 24 | S3aM1Tests | 68 | 68 | 0 |
+| UnitTests | 1,725 | 1,722 | 3 | LibWebTests | 65 | 65 | 0 |
+| ImagingCaptureTests | 1,060 | 1,051 | 9 | VDXC2Tests | 63 | 63 | 0 |
+| ImagingDeviceManagerTests | 637 | 636 | 1 | VPEARL2Tests | 55 | 55 | 0 |
+| UiRefreshTests | 599 | 506 | 93 | M2SHEETSTests | 53 | 53 | 0 |
+| EhrTests | 330 | 328 | 2 | ChartLetterTests | 45 | 45 | 0 |
+| ImagingTests | 280 | 277, 3 failed | 0 | CLAIMDCMTests | 42 | 42 | 0 |
+| BPROCTests | 247 | 247 | 0 | BDBMTests | 41 | 41 | 0 |
+| ProjectFileTests | 172 | 171 | 1 | S0FTests | 36 | 36 | 0 |
+| MiddleTierMockTests | 152 | 152 | 0 | SheetTests | 31 | 31 | 0 |
+| NoHqTests | 147 | 147 | 0 | BIMGTests | 28 | 28 | 0 |
+| BINBTests | 107 | 100 | 7 | M2IMGTests | 25 | 25 | 0 |
+| VEDSTests | 83 | 83 | 0 | VPEARL1Tests | 24 | 24 | 0 |
+| BPRINTTests | 71 | 71 | 0 | FormatParityTests | 21 | 21 | 0 |
+| StatementTests | 16 | 15 | 1 | | | | |
+
+The tests of bugs 71 and 72 fail on the windows as they were, each for its own reason: the refusal that nothing caught, and the image in the first visible category.

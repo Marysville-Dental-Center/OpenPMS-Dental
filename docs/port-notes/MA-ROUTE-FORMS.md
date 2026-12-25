@@ -93,14 +93,14 @@ number in the list below), or **CLOSE (program)**.
 | 17 | A referral letter deleted in the Chart | no permission | Sheet Delete | BUG (fixed in the program by another track: the Chart asks Sheet Delete) |
 | 18 | The EOB of an insurance payment that stays, deleted | Insurance Payment Edit for the payment's date, and a line | the same in the program; the API takes Insurance Payment Create too and writes no line | OWNER (2026-12-24); CLOSE (API), 3 |
 | 19 | The EOBs of a new payment that is cancelled | deleted with it, files too, without a permission of their own | the same, by the program | CLOSE (API), 1 |
-| 20 | A file over 16 MB: a scanned EOB of many pages, a letter with pictures | saved | refused, with a text | CLOSE (API), 4 |
+| 20 | A file over 16 MB: a scanned EOB of many pages, a letter with pictures | saved | saved, up to what the server's store takes (1,024 MB unless it is set otherwise) | closed, 4 |
 | 21 | A layout that is used, deleted | the program's words for each use | the API's words with the names | CLOSE (API), 5 |
 | 22 | Sheets sent to the kiosk: the order of their rows | fields, then parameters | parameters first, as in Fill Sheet | no effect: the signature is made later, over the order stored |
 | 23 | An empty signature box of an eForm | stored as `0` | stored empty | no effect: both read as not signed |
 | 24 | Save of an eForm nobody changed, the first time after it was made | written again without the seconds of its date, with a line that it was edited | read, and nothing is saved or logged | BUG 68 |
 | 25 | A chart letter's version when who opened it may no longer edit it (hidden, locked out, the permission or its date limit gone since) | stored: the permission is asked at opening alone | refused, and the edit is kept | BUG 69 |
 
-25 rows: 12 bugs of the program, 6 of the owner, 4 to close by the API (one of them also the owner's), 2 without effect, 1 closed, none by the program.
+25 rows: 12 bugs of the program, 6 of the owner, 3 to close by the API (one of them also the owner's), 2 without effect, 2 closed, none by the program.
 
 The same, although it is done another way:
 
@@ -119,7 +119,7 @@ The same, although it is done another way:
    of an earlier run is of whoever is signed in when it is found, as before. Refused, the edited file stays, and staff are told in which folder and how to store it.
 3. **`deleteEobAttach` of an insurance payment** (owner, 2026-12-24): Insurance Payment Edit with its date limit against the payment's `CheckDate`, not Insurance Payment Create; and a line under it that names the payment
    and the file, by number and file name: `Insurance payment #<n> EOB deleted: <file>`.
-4. **The largest file** `attachEob`, `createChartLetter`, `saveChartLetterVersion` and `recoverChartLetterEdit` take: name it in the specification. The program's client stops at 16 MB; scanned EOBs of many pages can be larger.
+4. **The largest file** `attachEob`, `createChartLetter`, `saveChartLetterVersion` and `recoverChartLetterEdit` take: name it in the specification. Scanned EOBs of many pages can be larger than 16 MB.
 5. **`deleteSheetDef`, `in_use`:** a `Kind` for each use (referral, automation, laboratory, default, clinic, shared device), so that the program can say its own sentence.
 6. **`saveScreenGroup`: a new group without a description.** The program stores the group as its window opens, and its screenings need the number; only Save asks for the description.
 7. An operation for the **file of an amendment** (`ehramendments`): the specification only deletes it.
@@ -133,8 +133,8 @@ window's Batch, which are all the ways the program takes EOBs along; 3; 4, as `M
 serves everything about images. The program takes 5 up already: a layout in use is refused with the program's sentence for each kind of use and how many there are, and with "in use elsewhere" for a kind it does not know (`LayoutSaves.DeleteSheetDef`), and 6 needs
 nothing: the window stores the group as it opens already, and the program sends it so. **To close by the program**, before the area is switched on:
 
-- 4: read `MaxFileBytes` of `getDocumentStore` and take files up to it, in `ImagesCalls.SendFile` and in the transport, which refuses a file part and an answer over 16 MB (`ApiTransport.MaxAnswerBytes`).
-- 7: the file of an amendment through `saveEhrAmendmentFile`, `getEhrAmendmentFile` and `deleteEhrAmendmentFile`, with the routing of the EHR's records ([MA-ROUTE-CHART](MA-ROUTE-CHART.md#not-routed)).
+- ~~4~~: closed with [MA-ROUTE-IMAGES](MA-ROUTE-IMAGES.md): a file of any size is sent, and the server says when its store does not take it. An answer is still 16 MB at most.
+- 7: the file of an amendment, with the routing of the EHR's records ([MA-ROUTE-CHART](MA-ROUTE-CHART.md#not-routed)).
 - 1: the marked direct block goes when `DeleteEobs` is served.
 
 ## Before the area is switched on

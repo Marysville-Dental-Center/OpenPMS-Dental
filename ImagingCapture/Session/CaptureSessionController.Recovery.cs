@@ -29,6 +29,10 @@ namespace ImagingCapture.Session {
 			listFields.Add(Pair(CaptureSidecarKeys.DocCategory,ToText(_setup.CategoryDefNum)));
 			listFields.Add(Pair(CaptureSidecarKeys.ProvNum,ToText(ProvNum)));
 			listFields.Add(Pair(CaptureSidecarKeys.ImagingDeviceNum,ToText(_setup.ImagingDevice?.ImagingDeviceNum??0)));
+			long userNum=Security.CurUser?.UserNum??0;
+			if(userNum!=0) {
+				listFields.Add(Pair(CaptureSidecarKeys.TakenByUserNum,ToText(userNum)));
+			}
 			return listFields;
 		}
 

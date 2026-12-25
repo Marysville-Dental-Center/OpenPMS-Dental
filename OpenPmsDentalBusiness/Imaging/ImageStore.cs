@@ -708,7 +708,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>BUGS-IMAGES 6: imports a document the program made (a sheet's or treatment plan's PDF, a merged letter) under a name of its own: funcDescription gives the description for the new document's number, and the file is named after it, with "x" added while the patient's folder has a file of that name. As Import: the row with its name, then the file, then the log line; when the file cannot be saved, or the save is cancelled, the row is deleted again and the reason thrown.</summary>
-		public static Document ImportArchive(string pathImportFrom,long docCategory,Patient pat,Func<long,string> funcDescription,string extension=".pdf") {
+		public static Document ImportArchive(string pathImportFrom,long docCategory,Patient pat,Func<string,string> funcDescription,string extension=".pdf") {
 			string patFolder="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
@@ -718,20 +718,16 @@ namespace OpenPmsDentalBusiness {
 			doc.DateCreated=DateTime.Now;
 			doc.PatNum=pat.PatNum;
 			doc.DocCategory=docCategory;
-			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: its number is in its description, and is known after the save only (docs/port-notes/MA-ROUTE-IMAGES.md)
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API puts its number into its description
 				doc.FileName=extension;
-				doc.Description=funcDescription(0);
-				doc=DocumentSaves.Create(doc,ImageFile.Of(pathImportFrom));
-				Document docOld=doc.Copy();
-				doc.Description=funcDescription(doc.DocNum);
-				DocumentSaves.Change(doc,docOld,DocumentGesture.ItemInfo);
-				return doc;
+				doc.Description=funcDescription(DocumentSaves.DocNumPlace);
+				return DocumentSaves.Create(doc,ImageFile.Of(pathImportFrom),isDocNumFilled:true);
 			}
 			try {
 				ODCancellation.RunUncancellable(() => {
 					Documents.Insert(doc);
 					doc=Documents.GetByNum(doc.DocNum);
-					doc.Description=funcDescription(doc.DocNum);
+					doc.Description=funcDescription(doc.DocNum.ToString());
 					string fileName=ODFileUtils.CleanFileName(doc.Description);
 					while(patFolder!="" && FileAtoZ.Exists(FileAtoZ.CombinePaths(patFolder,fileName+extension))) {
 						fileName+="x";
@@ -934,6 +930,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		/// <summary>Always saves as bmp.  So the 'paste to mount' logic needs to be changed to prevent conversion to bmp.</summary>
+		//MA-ROUTE-IMAGES: nothing calls this; Documents.Insert refuses it when that area is routed.
 		public static Document ImportImageToMount(Bitmap image,short rotationAngle,long mountItemNum,long docCategory,Patient pat) {
 			string patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
 			string fileExtention = ".bmp";//The file extention to save the greyscale image as.

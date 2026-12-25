@@ -483,7 +483,12 @@ Here is the desired behavior:
 			}
 			document.DegreesRotated=mountItem.RotateOnAcquire;
 			document.ToothNumbers=mountItem.ToothNumbers;
-			Documents.Update(document,documentOld);
+			if(ImagesCalls.IsOn()){//MA-ROUTE-IMAGES: filed in its place already
+				DocumentSaves.PutBack(document,documentOld);
+			}
+			else{
+				Documents.Update(document,documentOld);
+			}
 			if(mountItem.ItemOrder==-1){//unmounted
 				//this is a little clumsy. Will convert all these arrays to list when time.
 				List<Document> listDocuments=_documentArrayShowing.ToList();
@@ -553,7 +558,12 @@ Here is the desired behavior:
 			}
 			document.DegreesRotated=_listMountItems[_idxSelectedInMount].RotateOnAcquire;
 			document.ToothNumbers=_listMountItems[_idxSelectedInMount].ToothNumbers;
-			Documents.Update(document,documentOld);
+			if(ImagesCalls.IsOn()){//MA-ROUTE-IMAGES: filed in its place already
+				DocumentSaves.PutBack(document,documentOld);
+			}
+			else{
+				Documents.Update(document,documentOld);
+			}
 			//The following lines are from LoadBitmap(OnlyIdx), but optimized for the situation when we already have the bitmap
 			_documentArrayShowing[_idxSelectedInMount]=document;
 			SetBitmapShowing(_idxSelectedInMount,new Bitmap(bitmap));
@@ -2465,12 +2475,21 @@ Here is the desired behavior:
 					return;
 				}
 				try {
-					ImageStore.DeleteDocuments(_documentArrayShowing.Concat(listPartners).ToArray(),PatFolder);
+					if(!ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: else they go with the mount, below
+						ImageStore.DeleteDocuments(_documentArrayShowing.Concat(listPartners).ToArray(),PatFolder);
+					}
 				}
 				catch(Exception ex) {  //Image could not be deleted, in use.
 					MessageBox.Show(this,ex.Message);
 					return;
 				}
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: all of it in one save, logged by the API
+				if(TryDeleteMountRouted()) {
+					EventFillTree?.Invoke(this,false);
+					EventSelectTreeNode?.Invoke(this,nodeTypeAndKeyAbove);
+				}
+				return;
 			}
 			_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
 			Mounts.Delete(_mountShowing);
@@ -2991,7 +3010,7 @@ Here is the desired behavior:
 				Document document;
 				try {
 					document=ImageTransfer.CopyDocument(documentOriginal,patientOriginal,PatientCur,GetCurrentCategory(),
-						IsMountShowing() ? _listMountItems[_idxSelectedInMount] : null,doCopyDrawings);
+						IsMountShowing() ? _listMountItems[_idxSelectedInMount] : null,doCopyDrawings,x => MsgBox.Show(x));
 				}
 				catch(Exception ex) {
 					FriendlyException.Show(Lan.g(this,"Cannot paste content.")+" "+ex.Message,ex);
@@ -3035,7 +3054,7 @@ Here is the desired behavior:
 				}
 				Mount mount;
 				try {
-					mount=ImageTransfer.CopyMount(mountOriginal,PatientCur,GetCurrentCategory(),doCopyDrawings);
+					mount=ImageTransfer.CopyMount(mountOriginal,PatientCur,GetCurrentCategory(),doCopyDrawings,x => MsgBox.Show(x));
 				}
 				catch(Exception ex) {
 					FriendlyException.Show(Lan.g(this,"Cannot paste content.")+" "+ex.Message,ex);
@@ -4459,6 +4478,15 @@ Here is the desired behavior:
 				int idxOldPos=_idxSelectedInMount;
 				if(idxNewPos!=_idxSelectedInMount && _documentArrayShowing[idxNewPos]!=null){
 					//user dragged to an occupied spot, so swap
+					if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: both in one save
+						_isDraggingMount=false;
+						if(TryPlaceRouted(_documentArrayShowing[idxOldPos],documentOld,_listMountItems[idxNewPos],_documentArrayShowing[idxNewPos],null,idxOldPos)) {
+							SwapShown(idxOldPos,idxNewPos);
+							ThumbnailRefresh();
+						}
+						panelMain.Invalidate();
+						return;
+					}
 					//to keep it simple, we're going to reset to no crop when we swap them
 					long mountItemNumOldPos=_documentArrayShowing[_idxSelectedInMount].MountItemNum;
 					_documentArrayShowing[_idxSelectedInMount].MountItemNum=_listMountItems[idxNewPos].MountItemNum;
@@ -4502,7 +4530,15 @@ Here is the desired behavior:
 					if(_documentArrayShowing[_idxSelectedInMount].CropW==0 || _documentArrayShowing[_idxSelectedInMount].CropH==0){
 						movedPosNoCrop=true;
 					}
-					Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
+					if(!ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: else with its crop, below
+						Documents.Update(_documentArrayShowing[_idxSelectedInMount],documentOld);
+					}
+					else if(movedPosNoCrop && !TryPlaceRouted(_documentArrayShowing[idxOldPos],documentOld,_listMountItems[idxNewPos],null,null,idxOldPos)) {
+						DocumentSaves.PutBack(_documentArrayShowing[idxOldPos],documentOld);
+						_isDraggingMount=false;
+						panelMain.Invalidate();
+						return;
+					}
 					_bitmapArrayShowing[idxNewPos]=_bitmapArrayShowing[_idxSelectedInMount];
 					_bitmapArrayShowing[_idxSelectedInMount]=null;
 					_documentArrayShowing[idxNewPos]=_documentArrayShowing[_idxSelectedInMount];
@@ -5532,6 +5568,14 @@ Here is the desired behavior:
 				return;
 			}
 			Document documentFromOld=documentFrom.Copy();
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: both in one save
+				if(!TryPlaceRouted(documentFrom,documentFromOld,_listMountItems[idxTo],documentTo,null,idxFrom)) {
+					return;
+				}
+				SwapShown(idxFrom,idxTo);
+				SelectAfterMove(idxTo);
+				return;
+			}
 			documentFrom.MountItemNum=_listMountItems[idxTo].MountItemNum;
 			documentFrom.CropX=0;
 			documentFrom.CropY=0;
@@ -5560,6 +5604,10 @@ Here is the desired behavior:
 			if(documentTo!=null){
 				MoveFindings(documentToOld,idxTo,idxFrom);
 			}
+			SelectAfterMove(idxTo);
+		}
+
+		private void SelectAfterMove(int idxTo){
 			_idxSelectedInMount=idxTo;
 			LoadBitmap(_idxSelectedInMount,EnumLoadBitmapType.OnlyRaw);
 			EnableToolBarButtons();

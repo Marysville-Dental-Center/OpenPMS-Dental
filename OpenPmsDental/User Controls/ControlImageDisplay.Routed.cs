@@ -12,6 +12,16 @@ namespace OpenPmsDental {
 		///in before the gesture, when that is another. action: in words, for the security log. False when it was refused, and the image is as it was.</summary>
 		private bool SaveGesture(Document document,Document documentOld,DocumentGesture documentGesture,int idx,string action,int idxFrom=-1) {
 			bool isInMount=idx>=0;
+			if(ImagesCalls.IsOn() && idxFrom>=0 && idxFrom!=idx) {//Adjust's drag into an empty slot, with its crop there
+				if(TryPlaceRouted(document,documentOld,_listMountItems[idx],null,new Rectangle(document.CropX,document.CropY,document.CropW,document.CropH),idx)) {
+					return true;
+				}
+				DocumentSaves.PutBack(document,documentOld);
+				SwapShown(idxFrom,idx);
+				_idxSelectedInMount=idxFrom;
+				panelMain.Invalidate();
+				return false;
+			}
 			if(ImagesCalls.IsOn()) {
 				if(!SetupListsL.TrySave(() => DocumentSaves.Change(document,documentOld,documentGesture,funcGetSize:() => GetOriginalSize(document,idx)))) {
 					DocumentSaves.PutBack(document,documentOld);
@@ -38,6 +48,42 @@ namespace OpenPmsDental {
 				+Defs.GetDef(DefCat.ImageCats,document.DocCategory).ItemName+" "+action;
 			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
 			ImageSignaturePermissions.LogSignedImageEdited(document,action);//24.4
+			return true;
+		}
+
+		///<summary>MA-ROUTE-IMAGES: an image into another slot, whose image, if any, takes its place, in one save with the findings of both. documentOld: the image as it was
+		///before; documentShown then has what is stored. idxShown: where its picture is now. False when it was refused, and nothing has changed.</summary>
+		private bool TryPlaceRouted(Document documentShown,Document documentOld,MountItem mountItemTo,Document? documentInSlot,Rectangle? crop,int idxShown) {
+			Document documentStored=documentOld.Copy();
+			if(!SetupListsL.TrySave(() => MountSaves.MoveToSlot(_mountShowing.MountNum,documentStored,mountItemTo,documentInSlot,crop,
+				x => x.DocNum==documentShown.DocNum ? GetOriginalSize(x,idxShown) : ImageStore.GetImageSize(x,PatFolder))))
+			{
+				return false;
+			}
+			DocumentSaves.PutBack(documentShown,documentStored);
+			_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+			return true;
+		}
+
+		///<summary>What two slots show, after their images changed places.</summary>
+		private void SwapShown(int idx1,int idx2) {
+			(_bitmapArrayShowing[idx1],_bitmapArrayShowing[idx2])=(_bitmapArrayShowing[idx2],_bitmapArrayShowing[idx1]);
+			(_documentArrayShowing[idx1],_documentArrayShowing[idx2])=(_documentArrayShowing[idx2],_documentArrayShowing[idx1]);
+		}
+
+		///<summary>The mount shown, with the images in it as they are shown. False when it was refused, and all of it is still there.</summary>
+		private bool TryDeleteMountRouted() {
+			System.Collections.Generic.List<Document> listDocuments=new System.Collections.Generic.List<Document>();
+			foreach(Document? document in _documentArrayShowing) {
+				if(document!=null) {
+					listDocuments.Add(document);
+				}
+			}
+			if(!SetupListsL.TrySave(() => MountSaves.Delete(_mountShowing.MountNum,listDocuments))) {
+				return false;
+			}
+			listDocuments.ForEach(x => ImageStore.DeleteThumbnailOfDeletedDocument(x,PatFolder));
+			ImageStore.DeleteThumbnailOfDeletedMount(_mountShowing,PatFolder);
 			return true;
 		}
 

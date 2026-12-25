@@ -27,6 +27,13 @@ namespace ImagingCapture.Session {
 		///<summary>Design 7.12 "Extra images in single mode".</summary>
 		public const string ExtraImages="The sensor software sent more images than expected; they are in unassigned captures.";
 		///<summary>Design 7.12 "Save fails": the red strip starts with this.</summary>
+		///<summary>MA-ROUTE-IMAGES: the OpenPMS API could not be reached; the image is on this computer and is saved by itself.</summary>
+		public const string WaitingToBeSaved="Waiting to be saved";
+		public const string WaitingNotice="The server cannot be reached. The images are kept on this computer and are saved by themselves when it is back; the series can go on. "
+			+"Please stay signed in on this computer until then.";
+		public const string WaitingReason="The server could not be reached. The image is saved by itself while who took it is signed in on this computer.";
+		public const string WaitingRefused="An X-ray that waited could not be saved, and is in unassigned captures on this computer.";
+		public const string StillWaiting="it is still waiting to be saved on this computer. Try again when it is saved.";
 		public const string CouldNotSavePrefix="Could not save: ";
 		///<summary>The quarantine reason of an image that arrives while the session is paused after a failed save.</summary>
 		public const string PausedAfterSaveFailure="The session was paused after a failed save; the image was not placed.";

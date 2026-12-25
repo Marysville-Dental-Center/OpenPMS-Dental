@@ -1393,6 +1393,7 @@ namespace ImagingCapture.Session {
 				ImagingDeviceNum=_setup.ImagingDevice.ImagingDeviceNum,
 				RawCategory=_setup.RawCategoryDefNum,//IMG-DISP-2: 0 unless the launcher found the display image on and its category there
 				Description=labelExtra,//null for a slot or a single image
+				CaptureKey=CaptureKeys.Of(SessionGuid,image),
 			};
 			if(image.DisplayRenderingStatus==DisplayRenderingStatus.Refused && !_isDisplayRefusedNoticeShown) {
 				//Design 4.3: one notice per session, not per image; the reason of each is in the capture log and the image's sidecar.
@@ -1401,6 +1402,15 @@ namespace ImagingCapture.Session {
 				Log("Display image refused: "+image.DisplayRenderingReason);
 			}
 			RadiographSaveResult result=_radiographImport.Save(request);
+			if(result.IsWaiting && KeepWaiting(image,request,idxTarget,mountItemTarget,labelExtra)) {
+				return true;//MA-ROUTE-IMAGES: the session goes on (owner, 2026-12-22)
+			}
+			if(result.IsSaved && result.IsSlotTaken) {//MA-ROUTE-IMAGES: another computer filled the slot meanwhile
+				FillSlotFromStore(idxTarget,mountItemTarget);
+				idxTarget=-1;
+				isExtra=true;
+				labelExtra=result.Document.Description;
+			}
 			if(!result.IsSaved) {
 				string error=string.IsNullOrWhiteSpace(result.Error) ? "the image was not saved." : result.Error.Trim();
 				Log("Save failed for "+target.GetLabel()+": "+error);
@@ -1438,7 +1448,9 @@ namespace ImagingCapture.Session {
 			LastSavedMountItem=isExtra ? result.MountItem : mountItemTarget;//an extra's unmounted item is not a slot: Retake does not apply to it
 			string savedSuffix=result.IsPair ? CaptureSessionText.SavedOriginalKept : "";
 			if(isExtra) {
-				CountExtras++;
+				if(!result.IsSlotTaken) {
+					CountExtras++;//those named "Extra N"
+				}
 				_mountSlots.AddUnmounted(result.MountItem,result.Document);
 				_listExtraDocuments.Add(result.Document);
 				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedText(labelExtra)+savedSuffix);

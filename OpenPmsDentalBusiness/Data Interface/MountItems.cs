@@ -8,7 +8,21 @@ using CodeBase;
 
 namespace OpenPmsDentalBusiness {
 	public class MountItems {
+		///<summary>MA-ROUTE-IMAGES: a mount's slots are saved together through the OpenPMS API: the draft that is being edited, when that area is routed. Without one no slot is
+		///written by itself, and it throws.</summary>
+		private static bool GetDraft(string method,out Api.ImagesArea.MountLayoutDraft mountLayoutDraft) {
+			mountLayoutDraft=Api.ImagesArea.ImagesCalls.IsOn() ? Api.ImagesArea.MountLayoutDraft.Current : null;
+			if(mountLayoutDraft==null) {
+				Api.ImagesArea.ImagesCalls.CheckDirect(method);
+				return false;
+			}
+			return true;
+		}
+
 		public static long Insert(MountItem mountItem) {
+			if(GetDraft("MountItems.Insert",out Api.ImagesArea.MountLayoutDraft mountLayoutDraft)) {
+				return mountLayoutDraft.Insert(mountItem);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				mountItem.MountItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),mountItem);
 				return mountItem.MountItemNum;
@@ -17,6 +31,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static void Update(MountItem mountItem) {
+			if(GetDraft("MountItems.Update",out Api.ImagesArea.MountLayoutDraft mountLayoutDraft)) {
+				mountLayoutDraft.Update(mountItem);
+				return;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItem);
 				return;
@@ -35,6 +53,10 @@ namespace OpenPmsDentalBusiness {
 			if(count!="0"){
 				throw new ApplicationException(Lans.g("MountItems","Not allowed to delete a MountItem that has an attached image."));
 			}
+			if(GetDraft("MountItems.Delete",out Api.ImagesArea.MountLayoutDraft mountLayoutDraft)) {
+				mountLayoutDraft.Delete(mountItem);
+				return;
+			}
 			command="DELETE FROM mountitem WHERE MountItemNum='"+POut.Long(mountItem.MountItemNum)+"'";
 			Db.NonQ(command);
 			MountItemGuides.DeleteForMountItem(mountItem.MountItemNum);//the slot's camera guide
@@ -50,6 +72,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Returns the list of mount items associated with the given mount key. In order by ItemOrder, which is 1-indexed.</summary>
 		public static List<MountItem> GetItemsForMount(long mountNum) {
+			if(Api.ImagesArea.MountLayoutDraft.Current?.MountNum==mountNum) {//MA-ROUTE-IMAGES: while its layout is edited
+				return Api.ImagesArea.MountLayoutDraft.Current.GetItems();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List <MountItem>>(MethodBase.GetCurrentMethod(),mountNum);
 			}

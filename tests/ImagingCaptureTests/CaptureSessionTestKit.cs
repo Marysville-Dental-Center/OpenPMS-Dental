@@ -222,7 +222,7 @@ namespace ImagingCapture.Tests {
 	}
 
 	///<summary>IRadiographStore for the session tests: every import becomes a document with a new DocNum; ThrowOn names calls that fail.</summary>
-	internal sealed class FakeSessionRadiographStore:IRadiographStore {
+	internal class FakeSessionRadiographStore:IRadiographStore {
 		public string ThrowOn="";
 		public readonly List<Document> ListDocumentsUpdated=new List<Document>();
 		public readonly List<Patient> ListPatientsImported=new List<Patient>();
@@ -335,7 +335,7 @@ namespace ImagingCapture.Tests {
 		public readonly FakeCaptureClock Clock=new FakeCaptureClock();
 		public readonly QueueCaptureDispatcher Dispatcher=new QueueCaptureDispatcher();
 		public readonly FakeCaptureSessionStore Store=new FakeCaptureSessionStore();
-		public readonly FakeSessionRadiographStore RadiographStore=new FakeSessionRadiographStore();
+		public FakeSessionRadiographStore RadiographStore=new FakeSessionRadiographStore();
 		public readonly List<FakeTwainCaptureSession> ListSessions=new List<FakeTwainCaptureSession>();
 		public readonly List<CaptureSound> ListSounds=new List<CaptureSound>();
 		public readonly List<string> ListLogFile=new List<string>();

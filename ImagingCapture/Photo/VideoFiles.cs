@@ -7,8 +7,11 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using CodeBase;
+using ImagingCapture.Save;
 using ImagingDeviceManager.Config;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace ImagingCapture.Photo {
 	///<summary>Where a camera session's videos are written while they record, and what happens to the file after (IMG-P4c; design section 4).
@@ -103,7 +106,7 @@ namespace ImagingCapture.Photo {
 
 		///<summary>Moves a recording and its sidecar to the unsaved photos folder (folderUnsaved: null for the default), with the reason in the
 		///sidecar. Returns the new path, or null with error (the files then stay where they are).</summary>
-		public static string MoveToUnsaved(string pathVideo,string reason,out string error,string folderUnsaved=null,TimeSpan? duration=null) {
+		public static string MoveToUnsaved(string pathVideo,string reason,out string error,string folderUnsaved=null,TimeSpan? duration=null,bool isWaiting=false) {
 			error="";
 			try {
 				if(folderUnsaved==null) {
@@ -130,6 +133,7 @@ namespace ImagingCapture.Photo {
 				}
 				photoUnsaved.PathImage=pathNew;
 				photoUnsaved.Reason=reason??"";
+				photoUnsaved.IsWaiting=isWaiting;
 				if(duration!=null) {
 					photoUnsaved.DurationSeconds=(int)Math.Round(duration.Value.TotalSeconds);
 				}
@@ -227,7 +231,30 @@ namespace ImagingCapture.Photo {
 		public static Document Import(IPhotoStore store,string pathVideo,long patNum,long categoryDefNum,string toothNumbers,DateTime dateTimeStarted,
 			TimeSpan duration,out string error)
 		{
+			return Import(store,pathVideo,patNum,categoryDefNum,toothNumbers,dateTimeStarted,duration,out error,out _,Guid.Empty);
+		}
+
+		///<summary>captureKey: MA-ROUTE-IMAGES: the key the video is filed by, once for good; Empty: a new one. isWaiting: not saved, because the OpenPMS API could not be
+		///reached.</summary>
+		public static Document Import(IPhotoStore store,string pathVideo,long patNum,long categoryDefNum,string toothNumbers,DateTime dateTimeStarted,
+			TimeSpan duration,out string error,out bool isWaiting,Guid captureKey)
+		{
 			error="";
+			isWaiting=false;
+			if(store is ICaptureFiler captureFiler && captureFiler.IsRouted) {
+				try {
+					CaptureToFile captureToFile=new CaptureToFile { CaptureKey=captureKey==Guid.Empty ? Guid.NewGuid() : captureKey,PatNum=patNum,ImgType=ImageType.Document,
+						DateCreated=dateTimeStarted.Year>1880 ? dateTimeStarted : DateTime.Now,ToothNumbers=toothNumbers??"",
+						Description=duration>TimeSpan.Zero ? "Video "+FormatDuration(duration) : "Video" };
+					captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(pathVideo),Extension=".mp4",DocCategory=categoryDefNum });
+					return captureFiler.FileCapture(captureToFile).Document;
+				}
+				catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException) {
+					error="The video could not be saved: "+ex.Message;
+					isWaiting=ex is ApiException apiException && CaptureSaves.IsToWait(apiException);
+					return null;
+				}
+			}
 			Document document;
 			try {
 				document=store.ImportVideo(pathVideo,categoryDefNum,patNum);

@@ -12,6 +12,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using CodeBase;
 using OpenPmsDentalBusiness.FileIO;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>One image of a move, for Documents.MoveToPatient: what the row must still hold, and what it holds afterwards.</summary>
@@ -83,6 +84,25 @@ namespace OpenPmsDentalBusiness {
 			MoveResult moveResult=new MoveResult();
 			if(patientFrom.PatNum==patientTo.PatNum) {
 				moveResult.Error=Lans.g("ContrImages","This is the same patient; nothing was moved.");
+				return moveResult;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				try {
+					moveResult.ListDocNums=MountSaves.Move(listDocumentsSeen,mountSeen,patientTo.PatNum,x => ImageStore.GetImageSize(x),out int _);//the API removes files that are left
+				}
+				catch(Api.ApiPreconditionFailedException) {
+					moveResult.Error=MountRegroup.TextChangedElsewhere;
+				}
+				catch(Api.ApiException ex) {
+					moveResult.Error=Lans.g("ContrImages","The images could not be moved:")+" "+ex.Message;
+				}
+				if(moveResult.Error=="") {//this program made these pictures
+					string folderOld=ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());
+					listDocumentsSeen.ForEach(x => ImageStore.DeleteThumbnailOfDeletedDocument(x,folderOld));
+					if(mountSeen!=null) {
+						ImageStore.DeleteThumbnailOfDeletedMount(mountSeen,folderOld);
+					}
+				}
 				return moveResult;
 			}
 			List<Document> listDocuments=Documents.GetByNums(listDocumentsSeen.Select(x => x.DocNum).ToList());
@@ -331,11 +351,18 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Pastes a copy of an image into a patient's images: a single image, or into the empty slot mountItemTo. With doCopyDrawings its
-		///drawings too; the measuring scale always. Throws when it cannot be copied, and then leaves nothing behind.</summary>
+		///drawings too; the measuring scale always. Throws when it cannot be copied, and then leaves nothing behind. actionWarn: gets a sentence for the user when the copy is made
+		///without something.</summary>
 		public static Document CopyDocument(Document documentFrom,Patient patientFrom,Patient patientTo,long docCategory,MountItem? mountItemTo,
-			bool doCopyDrawings)
+			bool doCopyDrawings,Action<string>? actionWarn=null)
 		{
 			string folderFrom=ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				List<long> listDocNums=MountSaves.Copy(documentFrom.DocNum,0,patientTo.PatNum,docCategory,mountItemTo?.MountItemNum??0,doCopyDrawings,
+					doCopyDrawings ? ImageStore.GetImageSize(documentFrom,folderFrom) : Size.Empty,out long _,out int countWithoutFindings);
+				WarnWithoutFindings(countWithoutFindings,actionWarn);
+				return Documents.GetByNum(listDocNums[0]);
+			}
 			Document document=ImportCopy(documentFrom,folderFrom,patientTo,docCategory);
 			try {
 				Document documentOld=document.Copy();
@@ -357,9 +384,21 @@ namespace OpenPmsDentalBusiness {
 			return document;
 		}
 
+		private static void WarnWithoutFindings(int count,Action<string>? actionWarn) {
+			if(count>0) {
+				actionWarn?.Invoke(Lans.g("ContrImages","The findings of the image analysis were not copied for this many images, because their size could not be read:")+" "+count+"\r\n"
+					+Lans.g("ContrImages","The originals still have them. The copies can be analysed again."));
+			}
+		}
+
 		///<summary>Pastes a copy of a mount with its slots, their camera guides, its images and its scale, and with doCopyDrawings its drawings.
 		///Throws when an image cannot be copied, and then leaves nothing behind.</summary>
-		public static Mount CopyMount(Mount mountFrom,Patient patientTo,long docCategory,bool doCopyDrawings) {
+		public static Mount CopyMount(Mount mountFrom,Patient patientTo,long docCategory,bool doCopyDrawings,Action<string>? actionWarn=null) {
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				MountSaves.Copy(0,mountFrom.MountNum,patientTo.PatNum,docCategory,0,doCopyDrawings,Size.Empty,out long mountNumCopy,out int countWithoutFindings);
+				WarnWithoutFindings(countWithoutFindings,actionWarn);
+				return Mounts.GetByNum(mountNumCopy);
+			}
 			Patient patientFrom=Patients.GetPat(mountFrom.PatNum);
 			string folderFrom=ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());
 			Mount mount=mountFrom.Copy();

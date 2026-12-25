@@ -43,6 +43,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Saves the image's settings: inserts the row, or updates the image's existing row (the DocumentAdjustNum of the argument is ignored).
 		///When the settings are neutral and both trims are 0, there is nothing to keep, so the row is deleted instead.</summary>
 		public static void Upsert(DocumentAdjust documentAdjust) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("DocumentAdjusts.Upsert");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),documentAdjust);
 				return;
@@ -72,6 +73,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes the image's row, if it has one.</summary>
 		public static void DeleteForDoc(long docNum) {
+			Api.ImagesArea.ImagesCalls.CheckDirect("DocumentAdjusts.DeleteForDoc");
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum);
 				return;

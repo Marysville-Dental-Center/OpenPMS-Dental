@@ -1,0 +1,464 @@
+// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 4.2 and section 11): X-rays and photos filed through the OpenPMS API: a series that goes on while the server is away, an answer
+// that is lost, a slot that was filled meanwhile, a refusal, a sign-off: every image is in the chart once or kept on this computer, none is lost and none is there twice. No
+// database, no device and no server: FilingStore stands in for the API. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using ImagingCapture.Photo;
+using ImagingCapture.Recovery;
+using ImagingCapture.Save;
+using ImagingCapture.Session;
+using ImagingDeviceManager.Capture;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+
+namespace ImagingCapture.Tests {
+	///<summary>The API as its specification says it files captures: once for each key, whatever is sent again. Every direct write fails the test.</summary>
+	internal sealed class FilingStore:FakeSessionRadiographStore,ICaptureFilingStore {
+		public readonly Dictionary<Guid,CaptureToFile> DictStored=new Dictionary<Guid,CaptureToFile>();
+		public readonly List<Guid> ListKeysSent=new List<Guid>();
+		public readonly HashSet<long> HashSetSlotsTaken=new HashSet<long>();
+		public readonly List<string> ListDiscarded=new List<string>();
+		private readonly Dictionary<Guid,CaptureFiled> _dictFiled=new Dictionary<Guid,CaptureFiled>();
+		///<summary>No request reaches it.</summary>
+		public bool IsAway;
+		///<summary>This many of the next requests are done and their answers lost.</summary>
+		public int CountAnswersToLose;
+		///<summary>Not null: the next request is refused with this code.</summary>
+		public string CodeRefused;
+		private long _docNumNext=2000;
+
+		public FilingStore() {
+			ThrowOn="Import|InsertMountItem|UpdateDocument|DeleteDocument|DeleteMountItem|UpdateMount|MakeLogEntry|InsertPair";
+		}
+
+		public bool IsRouted => true;
+
+		public CaptureFiled FileCapture(CaptureToFile captureToFile) {
+			if(IsAway) {
+				throw new ApiUnavailableException("fileCapture","The OpenPMS API cannot be reached.");
+			}
+			ListKeysSent.Add(captureToFile.CaptureKey);
+			if(CodeRefused!=null) {
+				string code=CodeRefused;
+				CodeRefused=null;
+				throw ImagesCalls.MakeRefused(ApiOperations.FileCapture,409,code,"Refused: "+code);
+			}
+			CaptureFiled captureFiled;
+			if(_dictFiled.TryGetValue(captureToFile.CaptureKey,out captureFiled)) {
+				return new CaptureFiled { Document=captureFiled.Document.Copy(),MountItem=captureFiled.MountItem,IsRepeated=true };
+			}
+			if(!captureToFile.IsExtra && captureToFile.MountItemNum!=0 && !HashSetSlotsTaken.Add(captureToFile.MountItemNum)) {
+				throw ImagesCalls.MakeRefused(ApiOperations.FileCapture,409,"slot_taken","The slot has an image.");
+			}
+			Document document=new Document { DocNum=_docNumNext++,PatNum=captureToFile.PatNum,DocCategory=captureToFile.ListImages.Last().DocCategory,DateCreated=captureToFile.DateCreated,
+				Description=captureToFile.IsExtra && captureToFile.MountItemNum!=0 ? "Recovered: slot" : captureToFile.Description,ToothNumbers=captureToFile.ToothNumbers,
+				FileName="Stored"+captureToFile.ListImages.Last().Extension,ImgType=captureToFile.ImgType,IsFlipped=captureToFile.IsFlipped };
+			MountItem mountItem=null;
+			if(captureToFile.MountNum!=0) {
+				mountItem=captureToFile.IsExtra ? new MountItem { MountItemNum=8000+document.DocNum,MountNum=captureToFile.MountNum,ItemOrder=-1 }
+					: new MountItem { MountItemNum=captureToFile.MountItemNum,MountNum=captureToFile.MountNum,ItemOrder=(int)(captureToFile.MountItemNum-100) };
+				document.MountItemNum=mountItem.MountItemNum;
+			}
+			_dictFiled[captureToFile.CaptureKey]=new CaptureFiled { Document=document,MountItem=mountItem };
+			DictStored[captureToFile.CaptureKey]=captureToFile;
+			if(CountAnswersToLose>0) {
+				CountAnswersToLose--;
+				throw new ApiUnavailableException("fileCapture","The answer did not come.");
+			}
+			return new CaptureFiled { Document=document.Copy(),MountItem=mountItem };
+		}
+
+		public MountItem RetakeImage(Document document,long mountNum,Guid sessionGuid) {
+			if(IsAway) {
+				throw new ApiUnavailableException("retakeMountImage","The OpenPMS API cannot be reached.");
+			}
+			HashSetSlotsTaken.Remove(document.MountItemNum);
+			document.MountItemNum=9000+document.DocNum;
+			document.Description="Retake: slot";
+			return new MountItem { MountItemNum=document.MountItemNum,MountNum=mountNum,ItemOrder=-1 };
+		}
+
+		public void SetSlotRotation(long mountItemNum,long mountDefNum,int degreesRotated) {
+		}
+
+		public void LogDiscarded(long patNum,DateTime receivedAt,string text) {
+			ListDiscarded.Add(patNum+"|"+text);
+		}
+	}
+
+	[TestClass]
+	public class WaitingCapturesTests {
+		private const long _userNum=9;
+
+		#region The session
+		private static CaptureControllerHarness Session(FilingStore filingStore,int countSlots=3) {
+			CaptureControllerHarness harness=new CaptureControllerHarness(countSlots) { RadiographStore=filingStore };
+			harness.Started();
+			return harness;
+		}
+
+		[TestMethod]
+		public void AnXray_IsFiledInItsSlot_InOneSave_WithItsProviderAndItsLogLine() {
+			FilingStore filingStore=new FilingStore();
+			CaptureControllerHarness harness=Session(filingStore);
+			harness.Expose();
+			CaptureToFile captureToFile=filingStore.DictStored.Values.Single();
+			Assert.AreEqual("55 7 101 False 4 12",captureToFile.PatNum+" "+captureToFile.MountNum+" "+captureToFile.MountItemNum+" "+captureToFile.IsExtra+" "+captureToFile.ProvNum
+				+" "+captureToFile.ImagingDeviceNum);
+			Assert.AreEqual("Single .png 20",captureToFile.ListImages.Single().Role+" "+captureToFile.ListImages.Single().Extension+" "+captureToFile.ListImages.Single().DocCategory);
+			Assert.AreNotEqual("",captureToFile.LogText);
+			Assert.IsNull(captureToFile.Recovery);
+			Assert.AreEqual(2000,harness.Controller.LastSavedDocument.DocNum);
+			Assert.AreEqual(0,harness.Twain.ListQuarantined.Count);
+		}
+
+		///<summary>Owner, 2026-12-22: while the server is away the series goes on; each image waits on this computer, and its slot shows it. When they are filed, by themselves,
+		///the slots have the stored images.</summary>
+		[TestMethod]
+		public void WhileTheServerIsAway_TheSeriesGoesOn_AndEveryImageIsFiledOnceWhenItIsBack() {
+			FilingStore filingStore=new FilingStore { IsAway=true };
+			CaptureControllerHarness harness=Session(filingStore);
+			harness.Expose();
+			harness.Expose();
+			Assert.AreEqual(2,harness.Controller.CountWaiting);
+			Assert.AreEqual("",harness.Controller.RedStripText,"No red strip, no pause.");
+			Assert.AreEqual(CaptureSessionPhase.Enabled,harness.Controller.Phase);
+			Assert.AreEqual(103,harness.LastRecord.MountItemTarget.MountItemNum,"The next slot is the third.");
+			Assert.AreEqual(2,harness.Twain.ListQuarantined.Count);
+			Assert.IsTrue(harness.Twain.ListQuarantined.All(x => x.Image.SidecarFields.Any(y => y.Key==CaptureSidecarKeys.Waiting && y.Value=="1")));
+			Assert.IsTrue(CaptureSessionController.IsStillWaiting(harness.Controller.LastSavedDocument));
+			//The server is back: what the sender does for each.
+			filingStore.IsAway=false;
+			Document documentWaiting=harness.Controller.LastSavedDocument;
+			foreach(FakeQuarantineCall call in harness.Twain.ListQuarantined) {
+				Guid captureKey=CaptureKeys.Of(harness.Setup.SessionGuid,call.Image);
+				CaptureFiled captureFiled=filingStore.FileCapture(new CaptureToFile { CaptureKey=captureKey,PatNum=55,MountNum=7,
+					MountItemNum=101+harness.Twain.ListQuarantined.IndexOf(call),ListImages={ new CaptureImage { Extension=".png",DocCategory=20 } } });
+				Assert.IsTrue(harness.Controller.OnWaitingSettled(captureKey,new CaptureFilingResult { IsDone=true,Document=captureFiled.Document,PatNum=55 }));
+			}
+			Assert.AreEqual(0,harness.Controller.CountWaiting);
+			Assert.AreSame(documentWaiting,harness.Controller.LastSavedDocument,"The preview and the slot show the same image, stored now.");
+			Assert.AreEqual(2001,documentWaiting.DocNum);
+			Assert.AreEqual(2,filingStore.DictStored.Count);
+			Assert.IsFalse(harness.Controller.OnWaitingSettled(Guid.NewGuid(),new CaptureFilingResult { IsDone=true }),"another session's");
+		}
+
+		///<summary>What staff at the chair can do while the server is away and there is no mount to take the X-rays into: single images, which wait and are filed.</summary>
+		[TestMethod]
+		public void WhileTheServerIsAway_SingleImagesCanBeTaken_AndWait() {
+			FilingStore filingStore=new FilingStore { IsAway=true };
+			CaptureControllerHarness harness=Session(filingStore,countSlots:0);
+			harness.Expose();
+			Assert.AreEqual(1,harness.Controller.CountWaiting);
+			Assert.AreEqual("",harness.Controller.RedStripText);
+			Assert.IsTrue(harness.Twain.ListQuarantined.Single().Image.SidecarFields.Any(x => x.Key==CaptureSidecarKeys.Waiting && x.Value=="1"));
+		}
+
+		[TestMethod]
+		public void AnImageThatWaits_CannotBeRetakenOrTurned_AndOneThatIsRefusedLeavesItsSlot() {
+			FilingStore filingStore=new FilingStore { IsAway=true };
+			CaptureControllerHarness harness=Session(filingStore);
+			harness.Expose();
+			Assert.IsFalse(harness.Execute(CaptureSessionAction.Retake));
+			StringAssert.Contains(harness.Controller.RedStripText,CaptureSessionText.StillWaiting);
+			Assert.IsFalse(harness.Execute(CaptureSessionAction.Rotate));
+			Guid captureKey=CaptureKeys.Of(harness.Setup.SessionGuid,harness.Twain.ListQuarantined.Single().Image);
+			Assert.IsTrue(harness.Controller.OnWaitingSettled(captureKey,new CaptureFilingResult { Error="The patient was deleted." }));
+			StringAssert.Contains(harness.Controller.NoticeText,"The patient was deleted.");
+			Assert.IsTrue(harness.Controller.IsMountEmpty);
+		}
+
+		///<summary>The image could not be kept for later: then it is a failed save as always, and the session pauses.</summary>
+		[TestMethod]
+		public void WhatCannotBeKeptToWait_PausesTheSession() {
+			FilingStore filingStore=new FilingStore { IsAway=true };
+			CaptureControllerHarness harness=Session(filingStore);
+			harness.Twain.QuarantineError="The disk is full.";
+			harness.Expose();
+			Assert.AreEqual(0,harness.Controller.CountWaiting);
+			StringAssert.Contains(harness.Controller.RedStripText,"The disk is full.");
+		}
+
+		[TestMethod]
+		public void ARefusal_IsForStaff_AsEveryFailedSave() {
+			FilingStore filingStore=new FilingStore { CodeRefused="patient_deleted" };
+			CaptureControllerHarness harness=Session(filingStore);
+			harness.Expose();
+			StringAssert.Contains(harness.Controller.RedStripText,"patient_deleted");
+			Assert.AreEqual(1,harness.Twain.ListQuarantined.Count);
+			Assert.IsFalse(harness.Twain.ListQuarantined[0].Image.SidecarFields.Any(x => x.Key==CaptureSidecarKeys.Waiting && x.Value=="1"));
+		}
+
+		///<summary>Another computer filled the slot: the image is beside it, unmounted, and the next one goes on to the next slot.</summary>
+		[TestMethod]
+		public void ASlotThatWasFilledMeanwhile_KeepsItsImage() {
+			FilingStore filingStore=new FilingStore();
+			filingStore.HashSetSlotsTaken.Add(101);
+			CaptureControllerHarness harness=Session(filingStore);
+			harness.Store.DictDocumentsByMountItem[101]=new Document { DocNum=77,MountItemNum=101 };
+			harness.Expose();
+			CaptureToFile captureToFile=filingStore.DictStored.Values.Single();
+			Assert.AreEqual("True 101",captureToFile.IsExtra+" "+captureToFile.MountItemNum,"with the slot it was meant for");
+			Assert.AreEqual(2,filingStore.ListKeysSent.Count);
+			Assert.AreEqual(1,filingStore.ListKeysSent.Distinct().Count());
+			Assert.AreEqual("",harness.Controller.RedStripText);
+			harness.Expose();
+			Assert.AreEqual(102,filingStore.DictStored.Values.Last().MountItemNum);
+		}
+
+		[TestMethod]
+		public void Retake_IsOneSave_AndTheSlotIsNext() {
+			FilingStore filingStore=new FilingStore();
+			CaptureControllerHarness harness=Session(filingStore);
+			harness.Expose();
+			Assert.IsTrue(harness.Execute(CaptureSessionAction.Retake));
+			Assert.AreEqual(0,harness.Store.GetLogs(EnumPermType.ImageEdit).Count,"The API logs it.");
+			Assert.AreEqual(1,harness.Controller.CountRetakes);
+			filingStore.IsAway=true;
+			Assert.IsFalse(harness.Execute(CaptureSessionAction.Retake));
+		}
+		#endregion The session
+
+		#region The sender
+		private static RecoveryHarness Kept(FilingStore filingStore) {
+			return new RecoveryHarness { RadiographStore=filingStore };
+		}
+
+		private static CaptureFileEntry Keep(RecoveryHarness harness,int enableId,long takenByUserNum=_userNum,bool isWaiting=true,int slot=3) {
+			Dictionary<string,string> dictFields=RecoveryFiles.SessionFields(captureId:"cap-"+enableId);
+			dictFields["EnableId"]=enableId.ToString();
+			dictFields[CaptureSidecarKeys.IndexInEnable]="1";
+			dictFields[CaptureSidecarKeys.MountItemNum]=(100+slot).ToString();
+			dictFields[CaptureSidecarKeys.SlotItemOrder]=slot.ToString();
+			dictFields[CaptureSidecarKeys.TakenByUserNum]=takenByUserNum.ToString();
+			if(isWaiting) {
+				dictFields[CaptureSidecarKeys.Waiting]="1";
+			}
+			return harness.Files.Quarantine(dictFields,new DateTime(2026,10,31,10,0,enableId));
+		}
+
+		private static List<WaitingSettled> Send(RecoveryHarness harness,Func<long> funcGetUserNum=null) {
+			return new WaitingCaptures(harness.Services,new PhotoFilingStore((FilingStore)harness.RadiographStore),Path.Combine(harness.Files.Folder,"Photos"),
+				funcGetUserNum??(() => _userNum)).Send();
+		}
+
+		///<summary>As after the program was killed in the middle of a series and started again: all of them are in their slots, in their order, none twice.</summary>
+		[TestMethod]
+		public void WhatWaits_IsFiledInItsSlots_ByThePersonWhoTookIt_WithoutARecovery() {
+			FilingStore filingStore=new FilingStore();
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				for(int k=1;k<=3;k++) {
+					Keep(harness,k,slot:k);
+				}
+				List<WaitingSettled> listSettled=Send(harness);
+				Assert.AreEqual(3,listSettled.Count(x => x.IsFiled && x.PatNum==42 && x.MountNum==7));
+				CollectionAssert.AreEqual(new long[] { 101,102,103 },filingStore.DictStored.Values.Select(x => x.MountItemNum).ToArray());
+				Assert.IsTrue(filingStore.DictStored.Values.All(x => x.Recovery==null));
+				Assert.AreEqual(0,harness.Files.CountQuarantineFiles(),"None is an unassigned capture any more.");
+				Assert.AreEqual(0,harness.Store.ListLogEntries.Count,"The API logs them.");
+				Assert.AreEqual(0,Send(harness).Count);
+			}
+		}
+
+		[TestMethod]
+		public void WhileTheServerIsAway_NothingIsLost_AndTheOthersAreNotTried() {
+			FilingStore filingStore=new FilingStore { IsAway=true };
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				Keep(harness,1,slot:1);
+				Keep(harness,2,slot:2);
+				Assert.AreEqual(0,Send(harness).Count);
+				Assert.AreEqual(2,harness.Files.Store.ListQuarantine().Count(x => x.IsWaiting));
+				Assert.AreEqual(0,filingStore.ListKeysSent.Count);
+			}
+		}
+
+		///<summary>Filed, and the answer lost: sent again it is the same image. Its slot is taken by itself, which is no reason to file it beside.</summary>
+		[TestMethod]
+		public void AfterALostAnswer_ItIsFoundAndNotFiledAgain() {
+			FilingStore filingStore=new FilingStore { CountAnswersToLose=1 };
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				CaptureFileEntry entry=Keep(harness,1);
+				Assert.AreEqual(0,Send(harness).Count);
+				Assert.AreEqual(1,filingStore.DictStored.Count);
+				harness.Store.DictSlotDocuments[103]=new Document { DocNum=2000,MountItemNum=103,PatNum=42,DateCreated=entry.ReceivedAt };
+				Assert.IsTrue(Send(harness).Single().IsFiled);
+				Assert.AreEqual(1,filingStore.DictStored.Count);
+				Assert.AreEqual(0,harness.Files.CountQuarantineFiles());
+			}
+		}
+
+		[TestMethod]
+		public void ARefusedOne_WaitsNoMore_AndTheNextIsFiled() {
+			FilingStore filingStore=new FilingStore { CodeRefused="category_invalid" };
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				Keep(harness,1,slot:1);
+				Keep(harness,2,slot:2);
+				List<WaitingSettled> listSettled=Send(harness);
+				Assert.AreEqual("False True",string.Join(" ",listSettled.Select(x => x.IsFiled)));
+				StringAssert.Contains(listSettled[0].Error,"category_invalid");
+				CaptureFileEntry entry=harness.Files.Store.ListQuarantine().Single();
+				Assert.IsFalse(entry.IsWaiting);
+				StringAssert.Contains(entry.Reason,"category_invalid");
+			}
+		}
+
+		///<summary>Nobody's image is filed in the name of a person who is not signed in: it is an unassigned capture, and who files it is named with who took it.</summary>
+		[TestMethod]
+		public void AfterASignOff_ItIsForStaff_WhoFileItUnderTheSameKey_AsARecovery() {
+			FilingStore filingStore=new FilingStore { CountAnswersToLose=1 };
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				CaptureFileEntry entry=Keep(harness,1);
+				Assert.AreEqual(0,Send(harness,() => 10).Count,"another user");
+				Assert.AreEqual(0,Send(harness,() => 0).Count,"nobody");
+				Assert.AreEqual(0,filingStore.ListKeysSent.Count);
+				CaptureFilingResult result=harness.Filer.Assign(entry,0,0);
+				Assert.IsFalse(result.IsDone);
+				Assert.IsTrue(result.IsStillWaiting,"The answer was lost.");
+				result=harness.Filer.Assign(entry,0,0);
+				Assert.IsTrue(result.IsDone,result.Error);
+				CaptureToFile captureToFile=filingStore.DictStored.Values.Single();
+				Assert.AreEqual("Assigned 9",captureToFile.Recovery.Kind+" "+captureToFile.Recovery.TakenByUserNum);
+				Assert.IsFalse(captureToFile.Recovery.Text.Contains("Doe"),"No patient's name in the log.");
+				Assert.AreEqual(0,harness.Store.ListLogEntries.Count);
+			}
+		}
+
+		///<summary>Signed off while it sends: it stops at once.</summary>
+		[TestMethod]
+		public void ASignOffInTheMiddle_LeavesTheRestForStaff() {
+			FilingStore filingStore=new FilingStore();
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				Keep(harness,1,slot:1);
+				Keep(harness,2,slot:2);
+				int countAsked=0;
+				Assert.AreEqual(1,Send(harness,() => ++countAsked<=2 ? _userNum : 0).Count);
+				Assert.AreEqual(1,harness.Files.Store.ListQuarantine().Count);
+			}
+		}
+
+		///<summary>A 16-bit image that could only be filed as its 8-bit copy now is never filed so by itself: somebody has to see that first.</summary>
+		[TestMethod]
+		public void A16BitImage_IsNotFiledAsItsCopyByItself() {
+			FilingStore filingStore=new FilingStore();
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				Dictionary<string,string> dictFields=RecoveryFiles.SessionFields();
+				dictFields["EnableId"]="1";
+				dictFields[CaptureSidecarKeys.TakenByUserNum]=_userNum.ToString();
+				dictFields[CaptureSidecarKeys.Waiting]="1";
+				harness.Files.Quarantine16(dictFields,new DateTime(2026,10,31,10,0,1));
+				Assert.IsFalse(Send(harness).Single().IsFiled);
+				Assert.AreEqual(0,filingStore.ListKeysSent.Count);
+				Assert.AreEqual(1,harness.Files.CountQuarantineFiles());
+			}
+		}
+
+		[TestMethod]
+		public void Reassign_And_Discard_AreLoggedByTheApi() {
+			FilingStore filingStore=new FilingStore();
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				CaptureFilingResult result=harness.Filer.Reassign(Keep(harness,1),harness.PatientJohn,"Wrong patient was open.",20);
+				Assert.IsTrue(result.IsDone,result.Error);
+				CaptureToFile captureToFile=filingStore.DictStored.Values.Single();
+				Assert.AreEqual("77 0 Reassigned 42 Wrong patient was open.",captureToFile.PatNum+" "+captureToFile.MountNum+" "+captureToFile.Recovery.Kind+" "
+					+captureToFile.Recovery.PatNumFrom+" "+captureToFile.Recovery.Reason);
+				Assert.IsTrue(harness.Filer.Discard(Keep(harness,2)).IsDone);
+				StringAssert.StartsWith(filingStore.ListDiscarded.Single(),"42|");
+				Assert.AreEqual(0,harness.Store.ListLogEntries.Count);
+			}
+		}
+		#endregion The sender
+
+		#region Keys
+		///<summary>The image as it arrives, its unassigned capture and its journal copy are one capture.</summary>
+		[TestMethod]
+		public void EveryCopyOfAnImage_HasTheSameKey() {
+			using(RecoveryFiles files=new RecoveryFiles()) {
+				Dictionary<string,string> dictFields=RecoveryFiles.SessionFields();
+				dictFields["EnableId"]="4";
+				dictFields[CaptureSidecarKeys.IndexInEnable]="2";
+				Guid captureKey=CaptureKeys.Of(RecoveryFiles.SessionGuid,new AcquiredImage { EnableId=4,IndexInEnable=2 });
+				Assert.AreEqual(captureKey,CaptureKeys.Of(files.Quarantine(new Dictionary<string,string>(dictFields),new DateTime(2026,10,31,10,0,1))));
+				Assert.AreEqual(captureKey,CaptureKeys.Of(files.Journal(new Dictionary<string,string>(dictFields),new DateTime(2026,10,31,10,0,1))));
+				Assert.AreNotEqual(captureKey,CaptureKeys.Of(RecoveryFiles.SessionGuid,new AcquiredImage { EnableId=4,IndexInEnable=1 }));
+				//Without a session, and with the key it was given.
+				Guid captureKeyGiven=Guid.NewGuid();
+				dictFields[CaptureSidecarKeys.CaptureKey]=captureKeyGiven.ToString("D");
+				Assert.AreEqual(captureKeyGiven,CaptureKeys.Of(files.Quarantine(dictFields,new DateTime(2026,10,31,10,0,2))));
+			}
+		}
+		#endregion Keys
+
+		#region Photos
+		private sealed class PhotoFilingStore:IPhotoStore,ICaptureFiler {
+			private readonly FilingStore _filingStore;
+			public readonly List<Document> ListUpdated=new List<Document>();
+			public PhotoMountState PhotoMountState_;
+
+			public PhotoFilingStore(FilingStore filingStore) {
+				_filingStore=filingStore;
+			}
+
+			public bool IsRouted => true;
+			public CaptureFiled FileCapture(CaptureToFile captureToFile) => _filingStore.FileCapture(captureToFile);
+			public List<MountDef> GetPhotoMountDefs() => throw new NotSupportedException();
+			public Mount CreateMount(MountDef mountDef,long patNum,long categoryDefNum) => throw new NotSupportedException();
+			public PhotoMountState GetMountState(long mountNum) => PhotoMountState_;
+			public Document ImportPhoto(Bitmap bitmap,long categoryDefNum,long patNum) => throw new NotSupportedException();
+			public void UpdateDocument(Document document,Document documentOld) => ListUpdated.Add(document.Copy());
+			public Document GetDocument(long docNum) => throw new NotSupportedException();
+			public void MoveToRetake(Document document,long mountNum,string slotLabel,long patNum) => throw new NotSupportedException();
+			public void DeleteDocument(Document document,long patNum) => throw new NotSupportedException();
+			public void LogEdit(long patNum,string logText,long docNum) => throw new NotSupportedException();
+			public Document ImportVideo(string pathVideo,long categoryDefNum,long patNum) => throw new NotSupportedException();
+		}
+
+		[TestMethod]
+		public void APhoto_IsFiledInItsSlot_AndTheTeethTheUserChoseAreAChangeOfIt() {
+			FilingStore filingStore=new FilingStore();
+			PhotoFilingStore photoFilingStore=new PhotoFilingStore(filingStore);
+			using(Bitmap bitmap=new Bitmap(8,6)) {
+				PhotoShotPlan plan=new PhotoShotPlan { MountNum=7,MountItemNum=101,IsFlipped=true,ToothNumbers="8,9" };
+				PhotoSaveResult result=PhotoSaver.Save(photoFilingStore,bitmap,plan,42,30);
+				Assert.IsTrue(result.IsPlaced,result.Error);
+				CaptureToFile captureToFile=filingStore.DictStored.Values.Single();
+				Assert.AreEqual("7 101 True Photo .jpg",captureToFile.MountNum+" "+captureToFile.MountItemNum+" "+captureToFile.IsFlipped+" "+captureToFile.ImgType+" "
+					+captureToFile.ListImages.Single().Extension);
+				//The slot of the stand-in has other teeth than "8,9" only when the API said so.
+				Assert.AreEqual(0,photoFilingStore.ListUpdated.Count);
+				plan=new PhotoShotPlan { MountNum=7,MountItemNum=101 };
+				result=PhotoSaver.Save(photoFilingStore,bitmap,plan,42,30);
+				Assert.IsNotNull(result.Document,"The slot was filled meanwhile: saved, unmounted.");
+				Assert.IsFalse(result.IsPlaced);
+				filingStore.IsAway=true;
+				Assert.IsTrue(PhotoSaver.Save(photoFilingStore,bitmap,new PhotoShotPlan(),42,30).IsWaiting);
+			}
+		}
+
+		///<summary>A photo that waits is filed by itself with the key it was given when it was taken, also after its answer was lost.</summary>
+		[TestMethod]
+		public void APhotoThatWaits_IsFiledOnce() {
+			FilingStore filingStore=new FilingStore { CountAnswersToLose=1 };
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				string folder=Path.Combine(harness.Files.Folder,"Photos");
+				PhotoUnsaved photoUnsaved=new PhotoUnsaved { PatNum=42,PatientName="Doe, Jane",CategoryDefNum=30,DateTimeTaken=new DateTime(2026,10,31,11,0,0),
+					CaptureKey=Guid.NewGuid(),TakenByUserNum=_userNum,IsWaiting=true };
+				string error;
+				using(Bitmap bitmap=new Bitmap(8,6)) {
+					Assert.IsNotNull(PhotoQuarantine.WriteToFolder(folder,bitmap,photoUnsaved,out error),error);
+				}
+				Assert.AreEqual(0,Send(harness).Count);
+				Assert.AreEqual(1,PhotoQuarantine.List(folder).Count(x => x.IsWaiting));
+				Assert.AreEqual(photoUnsaved.CaptureKey,Send(harness).Single().CaptureKey);
+				Assert.AreEqual(photoUnsaved.CaptureKey,filingStore.DictStored.Keys.Single());
+				Assert.AreEqual(0,PhotoQuarantine.List(folder).Count);
+			}
+		}
+		#endregion Photos
+	}
+}

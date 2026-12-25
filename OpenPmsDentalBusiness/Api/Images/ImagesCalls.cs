@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
@@ -169,19 +170,19 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(arrayFile.Length==0) {
 				throw MakeRefused(apiOperation,422,"empty_file",Lans.g("ImagesCalls","The file is empty."));
 			}
-			if(arrayFile.Length>ApiTransport.MaxAnswerBytes) {
-				throw MakeRefused(apiOperation,413,"file_too_large",Lans.g("ImagesCalls","The file is too large to be saved through the OpenPMS API. The most, in megabytes, is")+" "
-					+(ApiTransport.MaxAnswerBytes/1024/1024)+".");
-			}
 			JsonObject body=record.DeepClone().AsObject();
 			body["FileKey"]=fileKey.ToString("D");
 			body["Sha256"]=Convert.ToHexString(SHA256.HashData(arrayFile)).ToLowerInvariant();
-			return new ApiCall(apiOperation) { PathValues=pathValues,Body=body,MultipartJsonName=nameJsonPart,FilePart=new ApiFilePart("File",MediaFile,arrayFile),
-				Timeout=_timeoutFile };
+			return new ApiCall(apiOperation) { PathValues=pathValues,Body=body,MultipartJsonName=nameJsonPart,
+				//How large a file may be is the server's to say: it refuses one that its store does not take.
+				FilePart=new ApiFilePart("File",MediaFile,() => new MemoryStream(arrayFile,writable:false),arrayFile.Length,long.MaxValue),
+				Timeout=_timeoutFile+TimeSpan.FromSeconds(arrayFile.Length/_bytesPerSecondSlowest) };
 		}
 
 		///<summary>As the other one, for a file that is read while it is sent and may be as large as the server's store takes. The caller's record says which file it is.</summary>
-		public static ApiResponse<T> SendFile<T>(ApiOperation apiOperation,string nameJsonPart,JsonObject record,ImageFile imageFile,Guid fileKey) where T:class {
+		public static ApiResponse<T> SendFile<T>(ApiOperation apiOperation,string nameJsonPart,JsonObject record,ImageFile imageFile,Guid fileKey,
+			IReadOnlyDictionary<string,long>? pathValues=null,string? ifMatch=null) where T:class
+		{
 			ApiSession apiSession=GetSession();
 			if(imageFile.Length==0) {
 				throw MakeRefused(apiOperation,422,"empty_file",Lans.g("ImagesCalls","The file is empty."));
@@ -194,7 +195,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			JsonObject body=record.DeepClone().AsObject();
 			body["FileKey"]=fileKey.ToString("D");
 			body["Sha256"]=imageFile.Sha256;
-			return SendFile<T>(apiSession,new ApiCall(apiOperation) { Body=body,MultipartJsonName=nameJsonPart,
+			return SendFile<T>(apiSession,new ApiCall(apiOperation) { PathValues=pathValues,IfMatch=ifMatch,Body=body,MultipartJsonName=nameJsonPart,
 				FilePart=new ApiFilePart("File",MediaFile,imageFile.Open,imageFile.Length,lengthMax),
 				Timeout=_timeoutFile+TimeSpan.FromSeconds(imageFile.Length/_bytesPerSecondSlowest) });
 		}

@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -35,7 +36,16 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<PearlRequest>(MethodBase.GetCurrentMethod(),docNum);
 			}
 			string command="SELECT * FROM pearlrequest WHERE DocNum="+POut.Long(docNum)+" ORDER BY DateTSent DESC";
-			return Crud.PearlRequestCrud.SelectOne(command);
+			PearlRequest pearlRequest=Crud.PearlRequestCrud.SelectOne(command);
+			if(pearlRequest!=null && pearlRequest.RequestStatus.In(EnumPearlStatus.Polling,EnumPearlStatus.Uploading) && ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				try {
+					pearlRequest.RequestStatus=AnalysisSaves.GetStatus(pearlRequest);//timed out, when nobody waits for it any more
+				}
+				catch(Api.ApiException) {
+					return pearlRequest;//as it is stored
+				}
+			}
+			return pearlRequest;
 		}
 
 		///<summary>Gets the most recently sent PearlRequest from the db that matches the given RequestId.</summary>
@@ -54,6 +64,10 @@ namespace OpenPmsDentalBusiness{
 				pearlRequest.PearlRequestNum=Meth.GetLong(MethodBase.GetCurrentMethod(),pearlRequest);
 				return pearlRequest.PearlRequestNum;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: one request for an image; its own number is not used
+				AnalysisSaves.Save(pearlRequest,pearlRequest.RequestStatus);
+				return 0;
+			}
 			return Crud.PearlRequestCrud.Insert(pearlRequest);
 		}
 
@@ -63,6 +77,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pearlRequest);
 				return;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				AnalysisSaves.Save(pearlRequest,pearlRequest.RequestStatus);
+				return;
+			}
 			Crud.PearlRequestCrud.Update(pearlRequest);
 		}
 
@@ -70,6 +88,10 @@ namespace OpenPmsDentalBusiness{
 		public static void UpdateStatusForRequests(List<PearlRequest> listPearlRequests,EnumPearlStatus pearlStatus){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPearlRequests,pearlStatus);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				listPearlRequests.ForEach(x => AnalysisSaves.Save(x,pearlStatus));
 				return;
 			}
 			List<long> listPearlRequestNums=listPearlRequests.Select(x => x.PearlRequestNum).ToList();
@@ -95,6 +117,9 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pearlRequestNum);
 				return;
 			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: a failed upload stays as ErrorUploading until the next one takes its place, under a RequestId of its own
+				return;
+			}
 			Crud.PearlRequestCrud.Delete(pearlRequestNum);
 		}
 		///<summary></summary>
@@ -103,6 +128,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum);
 				return;
 			}
+			ImagesCalls.CheckDirect("PearlRequests.DeleteByDocNum");//MA-ROUTE-IMAGES: AnalysisSaves.Delete
 			string command="DELETE FROM pearlrequest WHERE DocNum="+POut.Long(docNum);
 			Db.NonQ(command);
 		}
@@ -244,6 +270,13 @@ namespace OpenPmsDentalBusiness{
 		public static void SetUploadFailed(long docNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum);
+				return;
+			}
+			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
+				PearlRequest pearlRequest=GetOneByDocNum(docNum);
+				if(pearlRequest?.RequestStatus==EnumPearlStatus.Uploading) {
+					AnalysisSaves.Save(pearlRequest,EnumPearlStatus.ErrorUploading);
+				}
 				return;
 			}
 			string command="UPDATE pearlrequest SET RequestStatus="+POut.Enum<EnumPearlStatus>(EnumPearlStatus.ErrorUploading)

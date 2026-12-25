@@ -310,7 +310,7 @@ namespace ImagingCapture.Tests {
 	///SetGatesPassedAt).</summary>
 	internal sealed class RecoveryHarness:IDisposable {
 		public readonly FakeCaptureRecoveryStore Store=new FakeCaptureRecoveryStore();
-		public readonly FakeSessionRadiographStore RadiographStore=new FakeSessionRadiographStore();
+		public FakeSessionRadiographStore RadiographStore=new FakeSessionRadiographStore();
 		public readonly RecoveryFiles Files=new RecoveryFiles();
 		public readonly List<string> ListLog=new List<string>();
 		public readonly Patient PatientJane=new Patient { PatNum=42,FName="Jane",LName="Doe",Preferred="",MiddleI="",Birthdate=new DateTime(1980,1,2),PriProv=3 };

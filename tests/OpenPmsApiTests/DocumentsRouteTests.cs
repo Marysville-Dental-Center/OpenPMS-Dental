@@ -11,6 +11,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
@@ -95,6 +96,54 @@ namespace OpenPmsApi.Tests {
 			}
 			finally {
 				File.Delete(path);
+			}
+		}
+
+		///<summary>Imported into a slot: the slot's teeth are the API's to give, and the image is turned as the phone noted it: the slot's rotation is for images that a device takes.
+		///</summary>
+		[TestMethod]
+		public void AnImageImportedIntoASlot_KeepsItsOwnRotation() {
+			B.Document document=NewDocument();
+			document.MountItemNum=61;
+			document.DegreesRotated=90;
+			DocumentSaves.Create(document,ImageFile.Of(_arrayFile));
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("61 90",body["MountItemNum"]+" "+body["DegreesRotated"]);
+			Assert.IsFalse(body.ContainsKey("ToothNumbers") || body.ContainsKey("FillDocNum"),body.ToJsonString());
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents");
+		}
+
+		///<summary>An archived plan names itself by its number, in one save.</summary>
+		[TestMethod]
+		public void AnArchive_HasItsNumberInItsDescription_InOneSave() {
+			_kit.Api.Serve(ApiOperations.CreateDocument,call => {
+				Assert.IsTrue((bool)call.Body["FillDocNum"]!);
+				JsonObject stored=FormsKit.ToJson(new B.Document { DocNum=81 });
+				FormsKit.Take(stored,call.Body);
+				stored["Description"]=((string)stored["Description"]!).Replace("{DocNum}","81");
+				return stored;
+			});
+			B.Document document=NewDocument();
+			document.Description="TPArchive"+DocumentSaves.DocNumPlace;
+			Assert.AreEqual("TPArchive81",DocumentSaves.Create(document,ImageFile.Of(_arrayFile),isDocNumFilled:true).Description);
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents");
+		}
+
+		[TestMethod]
+		public void AnyEndingAFileCanHave_IsSent_OthersAreRefusedBefore() {
+			foreach((string extension,bool isSent) in new[] { (".pdf",true),(".tar-gz",true),(".x y",true),("",true),("."+new string('a',20),true),("."+new string('a',21),false),(".a/b",false),
+				(".a.b",false),(".a ",false),(".a?",false),("pdf",false),(".",false) })
+			{
+				_kit.TakeRequests();
+				B.Document document=NewDocument();
+				document.FileName=extension;
+				if(isSent) {
+					DocumentSaves.Create(document,ImageFile.Of(Encoding.UTF8.GetBytes("A file "+extension)));
+				}
+				else {
+					Assert.AreEqual("extension",Assert.Throws<ApiException>(() => DocumentSaves.Create(document,ImageFile.Of(_arrayFile))).Code,extension);
+				}
+				Assert.AreEqual(isSent,_kit.TakeRequests().Contains("POST /documents/Files"),extension);
 			}
 		}
 
@@ -237,6 +286,30 @@ namespace OpenPmsApi.Tests {
 			Stored();
 			B.ImageStore.DeleteDocuments(new List<B.Document> { document },"",isCancelled:true);
 			_kit.AssertRequests("GET /documents/81","DELETE /documents/81?Reason=Cancelled");
+		}
+
+		///<summary>Every public writer of the images' tables is routed or stops: a method of these classes that runs a write without asking first is a new way past the API.</summary>
+		[TestMethod]
+		public void EveryWriterOfTheImagesTables_AsksWhetherTheAreaIsRouted() {
+			string folder=Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDentalBusiness","Data Interface");
+			int countWriters=0;
+			List<string> listNotAsking=new List<string>();
+			foreach(string name in new[] { "Documents","DocumentAdjusts","DocumentPairs","Mounts","MountItems","MountItemGuides","ImageDraws","PearlRequests" }) {
+				string text=Regex.Replace(File.ReadAllText(Path.Combine(folder,name+".cs")).Replace("\r\n","\n"),@"/\*.*?\*/","",RegexOptions.Singleline);
+				foreach(string method in Regex.Split(text,@"\n(?=\t\t(?:public|private|internal) static )").Skip(1)) {
+					if(method.TrimStart().StartsWith("private",StringComparison.Ordinal)
+						|| !Regex.IsMatch(method,@"Crud\.\w+Crud\.(Insert|InsertMany|Update|Delete|DeleteMany|Sync)\(|\bNonQ\(|ExecuteNonQuery"))
+					{
+						continue;
+					}
+					countWriters++;
+					if(!Regex.IsMatch(method,@"ImagesCalls\.(IsRouted|IsOn|CheckDirect)\(|GetDraft\(")) {
+						listNotAsking.Add(name+": "+Regex.Match(method,@"(\w+)\(").Groups[1].Value);
+					}
+				}
+			}
+			Assert.AreEqual("",string.Join(", ",listNotAsking));
+			Assert.IsTrue(countWriters>25,countWriters.ToString());
 		}
 	}
 }

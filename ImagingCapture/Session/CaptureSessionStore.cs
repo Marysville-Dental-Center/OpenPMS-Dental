@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ImagingCapture.Save;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace ImagingCapture.Session {
 	///<summary>The database reads and writes of the capture session apart from saving an image (RadiographImport has its own seam,
@@ -75,6 +76,11 @@ namespace ImagingCapture.Session {
 		}
 
 		public void MakeLogEntry(EnumPermType permType,long patNum,string logText,long fKey) {
+			if(permType==EnumPermType.ImageCreate && ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: what happened without an image; an image's own lines are written with it
+				(string kind,string text)=CaptureAuditText.ToKind(logText);
+				CaptureSaves.LogEvent(kind,patNum,text);
+				return;
+			}
 			SecurityLogs.MakeLogEntry(permType,patNum,logText,fKey,DateTime.MinValue);
 		}
 

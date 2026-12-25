@@ -91,11 +91,12 @@ namespace ImagingTests {
 		[TestMethod]
 		public void UnmountAndRemount_GoThroughThePermission() {
 			string source=Read("OpenPmsDental","Main Modules","ControlImages.cs");
-			foreach((string signature,string call) in new[] { ("public void ToolBarUnmount_Click()","if(!MountRegroup.Unmount("),
-				("private void unmountedBar_Remount(object sender, WpfControls.UI.UnmountedObj e)","if(!MountRegroup.Remount(") })
+			foreach((string signature,string call) in new[] { ("public void ToolBarUnmount_Click()","isUnmounted=MountRegroup.Unmount("),
+				("private void unmountedBar_Remount(object sender, WpfControls.UI.UnmountedObj e)","MountRegroup.Remount(") })
 			{
 				string body=MethodBody(source,signature);
 				StringAssert.Contains(body,call);
+				StringAssert.Contains(body,call.StartsWith("isUn") ? "if(!isUnmounted){" : "if(!isRemounted){",signature);
 				Assert.IsFalse(body.Contains("MountItems.Insert(") || body.Contains("Documents.Update(") || body.Contains("ImageDraws.Update("),signature);
 			}
 		}

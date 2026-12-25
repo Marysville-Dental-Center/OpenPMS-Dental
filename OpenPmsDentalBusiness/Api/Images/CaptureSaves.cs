@@ -1,0 +1,218 @@
+// MA-ROUTE-IMAGES (docs/specs/api-images-forms.md, 4.2): an image that was just taken, an X-ray, a photo, a video or a scan, filed through the OpenPMS API in one save: its file or
+// files, its place, its pair and its lines in the security log. The key of a capture is made once, so that however often it is sent it is in the chart once.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Email;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.ImagesArea {
+	///<summary>One file of a capture: the image, or one of a pair.</summary>
+	public sealed class CaptureImage {
+		///<summary>Single, or Original and Display.</summary>
+		public string Role { get; set; }="Single";
+		public ImageFile File { get; set; }=null!;
+		///<summary>".png"</summary>
+		public string Extension { get; set; }="";
+		public long DocCategory { get; set; }
+		///<summary>Of an Original.</summary>
+		public string Description { get; set; }="";
+		public int WindowingMin { get; set; }
+		public int WindowingMax { get; set; }
+	}
+
+	///<summary>How a person files an image that was kept on a computer.</summary>
+	public sealed class CaptureRecovery {
+		///<summary>Assigned (from the unassigned captures), Recovered (from the copies each computer keeps) or Reassigned (to another patient).</summary>
+		public string Kind { get; set; }="Assigned";
+		public long PatNumFrom { get; set; }
+		public string Reason { get; set; }="";
+		public DateTime ReceivedAt { get; set; }
+		public long TakenByUserNum { get; set; }
+		///<summary>The file in words, never a patient's name.</summary>
+		public string Text { get; set; }="";
+		public string CopyText { get; set; }="";
+	}
+
+	///<summary>What is filed. A slot (MountItemNum), or a new unmounted item (IsExtra, with MountItemNum the slot it was meant for), or without a mount a single image.</summary>
+	public sealed class CaptureToFile {
+		public Guid CaptureKey { get; set; }
+		public long PatNum { get; set; }
+		public long MountNum { get; set; }
+		public long MountItemNum { get; set; }
+		public bool IsExtra { get; set; }
+		public List<CaptureImage> ListImages { get; set; }=new List<CaptureImage>();
+		public DateTime DateCreated { get; set; }
+		///<summary>0: the patient's image has none, and the mount keeps its own.</summary>
+		public long ProvNum { get; set; }
+		public ImageType ImgType { get; set; }=ImageType.Radiograph;
+		public bool PrintHeading { get; set; }
+		///<summary>Of a single image, or of an extra one whose slot is not named; an image in a slot has the slot's.</summary>
+		public string ToothNumbers { get; set; }="";
+		///<summary>A photo taken in a mirror. The mount's own flip comes besides.</summary>
+		public bool IsFlipped { get; set; }
+		public string Description { get; set; }="";
+		public long ImagingDeviceNum { get; set; }
+		public string CaptureId { get; set; }="";
+		public string Rendering { get; set; }="";
+		public string Adjustments { get; set; }="";
+		///<summary>The device and how the image came, for the security log; "" for none.</summary>
+		public string LogText { get; set; }="";
+		///<summary>Null for an image filed by who took it.</summary>
+		public CaptureRecovery? Recovery { get; set; }
+	}
+
+	public sealed class CaptureFiled {
+		public Document Document { get; set; }=null!;
+		///<summary>The 16-bit original of a pair.</summary>
+		public Document? DocumentOriginal { get; set; }
+		///<summary>The slot, or the new unmounted item.</summary>
+		public MountItem? MountItem { get; set; }
+		///<summary>It was in the chart already: an earlier save, whose answer was lost.</summary>
+		public bool IsRepeated { get; set; }
+	}
+
+	public static class CaptureSaves {
+		public const string What="image";
+		private const int _lengthLogTextMax=2000;
+		private const int _lengthTextMax=1000;
+		private const int _lengthShortMax=255;
+
+		///<summary>Files a capture. Throws ApiException: with IsToWait the caller keeps the image and sends the same later, by itself; with any other it keeps the image for a
+		///person. Sent again with the same CaptureKey it is found, not doubled.</summary>
+		public static CaptureFiled File(CaptureToFile captureToFile) {
+			if(captureToFile.CaptureKey==Guid.Empty) {
+				throw new InvalidOperationException("A capture is filed by its key.");
+			}
+			JsonArray jsonArrayImages=new JsonArray();
+			List<(Guid fileKey,string fileName)> listStored=new List<(Guid,string)>();
+			foreach(CaptureImage captureImage in captureToFile.ListImages) {
+				//The same file of the same capture has the same key at every try, also after the program was started again.
+				Guid fileKey=MakeKey(captureToFile.CaptureKey.ToString("D"),captureToFile.PatNum.ToString(CultureInfo.InvariantCulture),captureImage.Role,captureImage.File.Sha256);
+				string fileName=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",
+					new JsonObject { [nameof(Document.PatNum)]=captureToFile.PatNum,["Extension"]=captureImage.Extension },captureImage.File,fileKey).Value!.FileName;
+				listStored.Add((fileKey,fileName));
+				JsonObject image=new JsonObject { ["Role"]=captureImage.Role,["FileKey"]=fileKey.ToString("D"),[nameof(Document.DocCategory)]=captureImage.DocCategory,
+					[nameof(Document.WindowingMin)]=captureImage.WindowingMin,[nameof(Document.WindowingMax)]=captureImage.WindowingMax };
+				AddText(image,nameof(Document.Description),captureImage.Description,_lengthShortMax);
+				jsonArrayImages.Add((JsonNode)image);
+			}
+			//A file that is refused here is left in the store: filed by a person the capture has the same file, and the API gives one that nobody files to this capture.
+			JsonObject answer=ImagesCalls.Save<JsonObject>(new object(),ApiOperations.FileCapture,ToBody(captureToFile,jsonArrayImages),what:What).Value!;
+			CaptureFiled captureFiled=new CaptureFiled {
+				Document=DocumentSaves.ToDocument(answer["Document"] as JsonObject,ApiOperations.FileCapture),
+				DocumentOriginal=answer["DocumentOriginal"]==null ? null : DocumentSaves.ToDocument(answer["DocumentOriginal"] as JsonObject,ApiOperations.FileCapture),
+				MountItem=answer["MountItem"]==null ? null : ImagesCalls.ToRow<MountItem>(answer["MountItem"],ApiOperations.FileCapture,"MountItem"),
+				IsRepeated=(bool?)answer["IsRepeated"]??false,
+			};
+			if(captureFiled.IsRepeated) {
+				foreach((Guid fileKey,string fileName) in listStored.Where(x => x.fileName!=captureFiled.Document.FileName && x.fileName!=captureFiled.DocumentOriginal?.FileName)) {
+					DocumentSaves.DiscardFile(fileKey);//written anew, the picture has other bytes
+				}
+				if(captureFiled.Document.PatNum!=captureToFile.PatNum) {
+					throw ImagesCalls.MakeRefused(ApiOperations.FileCapture,409,"filed_for_other_patient",Lans.g("CaptureSaves","This image is already in another patient's chart, as image #")
+						+captureFiled.Document.DocNum+Lans.g("CaptureSaves",". Move that image in the Imaging module instead."));
+				}
+			}
+			return captureFiled;
+		}
+
+		private static JsonObject ToBody(CaptureToFile captureToFile,JsonArray jsonArrayImages) {
+			JsonObject body=new JsonObject { ["CaptureKey"]=captureToFile.CaptureKey.ToString("D"),[nameof(Document.PatNum)]=captureToFile.PatNum,["Images"]=jsonArrayImages,
+				["ImgType"]=captureToFile.ImgType.ToString(),[nameof(Document.PrintHeading)]=captureToFile.PrintHeading,
+				[nameof(Document.ProvNum)]=SetupListCalls.ToKey(captureToFile.ProvNum),[nameof(DocumentPair.ImagingDeviceNum)]=SetupListCalls.ToKey(captureToFile.ImagingDeviceNum) };
+			if(captureToFile.MountNum!=0) {
+				body[nameof(MountItem.MountNum)]=captureToFile.MountNum;
+				if(captureToFile.IsExtra) {
+					body["Extra"]=true;
+				}
+				if(captureToFile.MountItemNum!=0) {
+					body[nameof(MountItem.MountItemNum)]=captureToFile.MountItemNum;
+				}
+			}
+			if(captureToFile.DateCreated.Year>1880) {
+				body[nameof(Document.DateCreated)]=ToText(captureToFile.DateCreated);
+			}
+			if(captureToFile.MountItemNum==0) {
+				AddText(body,nameof(Document.ToothNumbers),captureToFile.ToothNumbers,_lengthShortMax);
+			}
+			if(captureToFile.IsFlipped) {
+				body[nameof(Document.IsFlipped)]=true;
+			}
+			if(captureToFile.MountNum==0 || captureToFile.IsExtra) {
+				AddText(body,nameof(Document.Description),captureToFile.Description,_lengthShortMax);
+			}
+			AddText(body,nameof(DocumentPair.CaptureId),captureToFile.CaptureId,_lengthShortMax);
+			AddText(body,nameof(DocumentPair.Rendering),captureToFile.Rendering,_lengthShortMax);
+			AddText(body,nameof(DocumentPair.Adjustments),captureToFile.Adjustments,int.MaxValue);
+			AddText(body,"LogText",captureToFile.LogText,_lengthLogTextMax);
+			if(captureToFile.Recovery!=null) {
+				CaptureRecovery captureRecovery=captureToFile.Recovery;
+				JsonObject recovery=new JsonObject { ["Kind"]=captureRecovery.Kind,["ReceivedAt"]=ToText(captureRecovery.ReceivedAt),["Text"]=Cut(captureRecovery.Text,_lengthTextMax),
+					["TakenByUserNum"]=SetupListCalls.ToKey(captureRecovery.TakenByUserNum) };
+				if(captureRecovery.Kind=="Reassigned") {
+					recovery["PatNumFrom"]=SetupListCalls.ToKey(captureRecovery.PatNumFrom);
+					recovery["Reason"]=Cut(captureRecovery.Reason,_lengthTextMax);
+				}
+				AddText(recovery,"CopyText",captureRecovery.CopyText,_lengthTextMax);
+				body["Recovery"]=recovery;
+			}
+			return body;
+		}
+
+		///<summary>The API, or the folder of the images, could not be reached: nobody has to decide anything, and the image is sent again by itself.</summary>
+		public static bool IsToWait(ApiException apiException) {
+			return apiException.Status==0 || apiException.Status==502 || apiException.Status==503 || apiException.Status==504;
+		}
+
+		#region Retake, the slot's rotation, the log
+		///<summary>The image leaves its slot for a new unmounted item, described "Retake:" and the slot, which is returned; the slot is empty then. session: Xray, Camera or
+		///Module. The document has its new place afterwards.</summary>
+		public static MountItem Retake(Document document,long mountNum,string session,Guid sessionKey) {
+			return MountSaves.Retake(document,mountNum,session,sessionKey,isCheckOnly:false)!;
+		}
+
+		public static void SetSlotRotation(long mountItemNum,long mountDefNum,int degreesRotated) {
+			ImagesCalls.Save<JsonObject>(new object(),ApiOperations.SetSlotRotation,new JsonObject { ["MountDefNum"]=mountDefNum,["DegreesRotated"]=degreesRotated },
+				ImagesCalls.Path(nameof(MountItem.MountItemNum),mountItemNum),what:MountSaves.What);
+		}
+
+		///<summary>kind: Event, Summary, SummaryUpdated, SessionRefused or MountKept. Never a patient's name in the text.</summary>
+		public static void LogEvent(string kind,long patNum,string text) {
+			ImagesCalls.Save<ApiEmpty>(new object(),ApiOperations.LogCaptureEvent,new JsonObject { ["Kind"]=kind,[nameof(Document.PatNum)]=patNum,
+				["Text"]=Cut(text,_lengthLogTextMax) });
+		}
+
+		///<summary>Before staff discard an image that is kept on a computer. Refused, or without an answer, it stays there.</summary>
+		public static void LogDiscarded(long patNum,DateTime receivedAt,string text) {
+			ImagesCalls.Save<ApiEmpty>(new object(),ApiOperations.LogCaptureDiscarded,new JsonObject { [nameof(Document.PatNum)]=SetupListCalls.ToKey(patNum),
+				["ReceivedAt"]=ToText(receivedAt),["Text"]=Cut(text,_lengthTextMax) });
+		}
+		#endregion Retake, the slot's rotation, the log
+
+		///<summary>The same parts always give the same key, on every computer: 128 bits of their SHA-256.</summary>
+		public static Guid MakeKey(params string[] arrayParts) {
+			return new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",arrayParts))).AsSpan(0,16));
+		}
+
+		private static void AddText(JsonObject jsonObject,string field,string text,int lengthMax) {
+			if(!string.IsNullOrEmpty(text)) {
+				jsonObject[field]=Cut(text,lengthMax);
+			}
+		}
+
+		private static string Cut(string text,int lengthMax) {
+			return text.Length<=lengthMax ? text : text.Substring(0,lengthMax);
+		}
+
+		private static string? ToText(DateTime dateTime) {
+			return ApiEmail.ToDateTimeOffset(dateTime)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz",CultureInfo.InvariantCulture);
+		}
+	}
+}

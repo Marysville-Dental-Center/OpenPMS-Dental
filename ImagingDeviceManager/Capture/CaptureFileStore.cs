@@ -71,6 +71,13 @@ namespace ImagingDeviceManager.Capture {
 		public const string DisplayRotate="DisplayRotate";
 		public const string DisplayFlip="DisplayFlip";
 		public const string DisplayAdjustments="DisplayAdjustments";
+		///<summary>MA-ROUTE-IMAGES: the user (UserNum) who took the image; absent when the session did not know.</summary>
+		public const string TakenByUserNum="TakenByUserNum";
+		///<summary>MA-ROUTE-IMAGES: "1": the OpenPMS API could not be reached, and nobody has to decide anything: the image is filed by itself while who took it is signed in
+		///(WaitingCaptures). Else, or once it was refused, it is an unassigned capture like every other.</summary>
+		public const string Waiting="Waiting";
+		///<summary>MA-ROUTE-IMAGES: the key an image without a capture session is filed by, once for good.</summary>
+		public const string CaptureKey="CaptureKey";
 		///<summary>Written when a quarantine file or journal copy is filed or discarded (CaptureFileStore.Resolve): what happened to it.</summary>
 		public const string Disposition="Disposition";
 		public const string DispositionAt="DispositionAt";
@@ -195,6 +202,9 @@ namespace ImagingDeviceManager.Capture {
 		public long DocCategory => GetLong(CaptureSidecarKeys.DocCategory);
 		public long ProvNum => GetLong(CaptureSidecarKeys.ProvNum);
 		public long ImagingDeviceNum => GetLong(CaptureSidecarKeys.ImagingDeviceNum);
+		///<summary>0 when it is not recorded.</summary>
+		public long TakenByUserNum => GetLong(CaptureSidecarKeys.TakenByUserNum);
+		public bool IsWaiting => Kind==CaptureFileKind.Quarantine && !IsResolved && Get(CaptureSidecarKeys.Waiting)=="1";
 		///<summary>The source's ProductName.</summary>
 		public string Source => Get("Source");
 		public string Computer => Get("Computer");
@@ -284,6 +294,8 @@ namespace ImagingDeviceManager.Capture {
 	///<summary>The capture folders as the quarantine window and the journal recovery use them (design 7.1, 7.12). CaptureFileStore is the real
 	///one.</summary>
 	public interface ICaptureFileStore {
+		///<summary>See CaptureFileStore.StopWaiting.</summary>
+		bool StopWaiting(CaptureFileEntry entry,string reason);
 		///<summary>The image files under Capture\quarantine, with their sidecars, newest first.</summary>
 		List<CaptureFileEntry> ListQuarantine();
 		///<summary>The journal copies in Capture\journal, with their sidecars, newest first.</summary>
@@ -596,6 +608,18 @@ namespace ImagingDeviceManager.Capture {
 			}
 		}
 		#endregion Read
+
+		///<summary>MA-ROUTE-IMAGES: a waiting image needs a person now: it stays where it is, as an unassigned capture, with why in its sidecar. Never throws; false when that
+		///could not be written.</summary>
+		public bool StopWaiting(CaptureFileEntry entry,string reason) {
+			try {
+				File.AppendAllText(entry.SidecarPath,CaptureSidecarKeys.Waiting+"=0\r\nReason="+(reason??"").Replace("\r"," ").Replace("\n"," ")+"\r\n",new UTF8Encoding(false));
+				return true;
+			}
+			catch {
+				return false;
+			}
+		}
 
 		#region Resolve
 		///<summary>Records that entry was filed (Assigned, Reassigned) or Discarded. listFields are more Key=Value lines for the sidecar (the

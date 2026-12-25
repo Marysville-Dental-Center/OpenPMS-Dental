@@ -105,14 +105,18 @@ namespace BPROCTests {
 				WindowRig.Get<List<ImageDraw>>(controlImageDisplay,"_listImageDraws").OrderBy(x => x.ImageDrawNum).Select(x => x.DrawingSegment).ToList());
 		}
 
-		///<summary>MA-ROUTE-IMAGES, bug 70: a delete that was refused, here because a sheet shows the image, said so and emptied the slot on the screen all the same.</summary>
-		[TestMethod]
-		public void ADeleteThatIsRefused_LeavesTheImageInItsSlot() {
-			long docNum=MakeImage(_listSlots[0]);
+		private void ShowInASheet(long docNum) {
 			Sheet sheet=new Sheet { IsNew=true,PatNum=_patient.PatNum,DateTimeSheet=DateTime.Now,SheetType=SheetTypeEnum.PatientLetter,Description="Letter",FontName="Arial",FontSize=9,
 				Width=850,Height=1100,InternalNote="" };
 			SheetFields.Insert(new SheetField { SheetNum=Sheets.Insert(sheet),FieldType=SheetFieldType.PatImage,FieldName="0",FieldValue=docNum.ToString(),FontName="",RadioButtonGroup="",
 				RadioButtonValue="",ReportableName="",UiLabelMobile="",UiLabelMobileRadioButton="" });
+		}
+
+		///<summary>MA-ROUTE-IMAGES, bug 70: a delete that was refused, here because a sheet shows the image, said so and emptied the slot on the screen all the same.</summary>
+		[TestMethod]
+		public void ADeleteThatIsRefused_LeavesTheImageInItsSlot() {
+			long docNum=MakeImage(_listSlots[0]);
+			ShowInASheet(docNum);
 			OnDisplay(x => {
 				WindowRig.Set(x,"_idxSelectedInMount",0);
 				Assert.IsTrue(x.IsMountItemSelected());
@@ -120,6 +124,81 @@ namespace BPROCTests {
 				Assert.IsNotNull(Documents.GetByNum(docNum,doReturnNullIfNotFound:true),"It was not deleted.");
 				Assert.AreEqual(docNum,x.GetDocumentShowing(0)?.DocNum??0,"So it is still shown.");
 			},"it is referenced by sheets");
+		}
+
+		///<summary>MA-ROUTE-IMAGES, bug 71: the bar of the unmounted images let the refusal go, and the program's error window came instead of the reason.</summary>
+		[TestMethod]
+		public void ADeleteInTheUnmountedBarThatIsRefused_SaysWhy() {
+			long docNum=MakeImage(new MountItem());//without a slot: the unmounted area
+			MountItem mountItem=MountItems.GetOne(Documents.GetByNum(docNum).MountItemNum);
+			Assert.AreEqual(-1,mountItem.ItemOrder);
+			ShowInASheet(docNum);
+			List<string> listMessages=WindowRig.Run(() => {
+				WpfControls.UI.UnmountedBar unmountedBar=new WpfControls.UI.UnmountedBar();
+				WpfControls.UI.UnmountedObj unmountedObj=new WpfControls.UI.UnmountedObj { MountItem_=mountItem,Document_=Documents.GetByNum(docNum) };
+				unmountedObj.SetBitmap(new Bitmap(20,20));
+				unmountedBar.SetObjects(new List<WpfControls.UI.UnmountedObj> { unmountedObj });//as the module does when the mount is shown
+				WindowRig.Call(unmountedBar,"butDelete_Click");
+			},form => {
+				if(!form.Controls.Cast<Control>().Any(x => x.Text.Contains("Permanently delete"))) {
+					return false;
+				}
+				form.BeginInvoke(new Action(() => ((System.Windows.Forms.Button)form.Controls.Find("butOK",true).Single()).PerformClick()));//the question; it takes no other answer
+				return true;
+			});
+			Assert.AreEqual(2,listMessages.Count,"The question, then why not: "+string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[1],"it is referenced by sheets");
+			Assert.IsNotNull(Documents.GetByNum(docNum,doReturnNullIfNotFound:true));
+			Assert.IsNotNull(MountItems.GetOne(mountItem.MountItemNum),"It is in the mount yet.");
+		}
+
+		///<summary>Item Info of the image: the action, then Save. Returns the image as it is stored then.</summary>
+		private Document SaveItemInfo(long docNum,bool isMountItem,Action<FrmDocInfo>? action=null) {
+			List<string> listMessages=WindowRig.Run(() => {
+				FrmDocInfo frmDocInfo=new FrmDocInfo(_patient,Documents.GetByNum(docNum)) { IsMountItem=isMountItem };
+				WindowRig.Call(frmDocInfo,"FrmDocInfo_Load");
+				WindowRig.Get<WpfControls.UI.TextBox>(frmDocInfo,"textDescript").Text="Changed";
+				action?.Invoke(frmDocInfo);
+				WindowRig.Call(frmDocInfo,"butSave_Click");
+				Assert.IsTrue(frmDocInfo.IsDialogOK);
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+			Document document=Documents.GetByNum(docNum);
+			Assert.AreEqual("Changed",document.Description,"It was saved.");
+			return document;
+		}
+
+		///<summary>MA-ROUTE-IMAGES, bug 72: the list of categories has the visible ones only, its first was selected, and Save moved the image there unseen.</summary>
+		[TestMethod]
+		public void ItemInfoOfAnImageInAMountOfAHiddenCategory_LeavesItsCategory() {
+			Def defHidden=DefT.CreateDefinition(DefCat.ImageCats,"Hidden mounts",isHidden:true);
+			try {
+				long docNum=MakeImage(_listSlots[0]);
+				Document document=Documents.GetByNum(docNum);
+				Document documentOld=document.Copy();
+				document.DocCategory=defHidden.DefNum;
+				Documents.Update(document,documentOld);
+				Assert.AreEqual(defHidden.DefNum,SaveItemInfo(docNum,isMountItem:true).DocCategory);
+			}
+			finally {
+				DefT.DeleteOne(defHidden.DefNum);
+			}
+		}
+
+		///<summary>Bug 72, a single image: it stays in its hidden category unless the user picks another.</summary>
+		[TestMethod]
+		public void ItemInfoOfASingleImageInAHiddenCategory_MovesItOnlyWhenAnotherIsPicked() {
+			Def defHidden=DefT.CreateDefinition(DefCat.ImageCats,"Hidden images",isHidden:true);
+			try {
+				Document document=ImageStore.Import(FindingPicture.CreatePng(),defHidden.DefNum,ImageType.Radiograph,_patient,"image/png",".png");
+				Assert.AreEqual(defHidden.DefNum,SaveItemInfo(document.DocNum,isMountItem:false).DocCategory,"Nothing was picked.");
+				long defNumPicked=Defs.GetDefsForCategory(DefCat.ImageCats,true)[1].DefNum;
+				Assert.AreEqual(defNumPicked,SaveItemInfo(document.DocNum,isMountItem:false,
+					x => WindowRig.Get<WpfControls.UI.ListBox>(x,"listCategory").SelectedIndex=1).DocCategory,"The second of the list was picked.");
+			}
+			finally {
+				DefT.DeleteOne(defHidden.DefNum);
+			}
 		}
 
 		[TestMethod]

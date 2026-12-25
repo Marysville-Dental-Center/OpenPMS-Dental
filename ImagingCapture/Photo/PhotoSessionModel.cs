@@ -57,6 +57,9 @@ namespace ImagingCapture.Photo {
 		///<summary>When the photo was taken, set on the document; MinValue keeps the time of saving (a photo saved at once). A photo filed later
 		///from the unsaved photos keeps the time it was taken.</summary>
 		public DateTime DateTimeTaken { get; set; }=DateTime.MinValue;
+		///<summary>MA-ROUTE-IMAGES: the mount of MountItemNum, and the key the photo is filed by, once for good; Empty: a new one.</summary>
+		public long MountNum { get; set; }
+		public Guid CaptureKey { get; set; }
 	}
 
 	///<summary>The pure logic of a camera session (owner imaging design, camera and video, section 2): which slot the next photo fills, skipping

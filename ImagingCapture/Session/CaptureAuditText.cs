@@ -14,6 +14,18 @@ namespace ImagingCapture.Session {
 	public static class CaptureAuditText {
 		///<summary>Design 7.13: every entry for an event that may stand for an exposure with no stored image starts with this.</summary>
 		public const string CaptureEventPrefix="Capture event: ";
+		private const string _summaryPrefix="Capture session summary: ";
+		private const string _summaryUpdatedPrefix="Capture session summary updated: ";
+
+		///<summary>MA-ROUTE-IMAGES: logCaptureEvent's kind of an entry of the session, and its text without the words the API begins that kind with.</summary>
+		public static (string kind,string text) ToKind(string logText) {
+			foreach((string prefix,string kind) in new[] { (_summaryPrefix,"Summary"),(_summaryUpdatedPrefix,"SummaryUpdated"),(CaptureEventPrefix,"Event") }) {
+				if(logText.StartsWith(prefix,StringComparison.Ordinal)) {
+					return (kind,logText.Substring(prefix.Length));
+				}
+			}
+			return ("Event",logText);
+		}
 
 		#region Session summary
 		///<summary>Design 10.7: the session's ImageCreate summary: device, N images, R retakes, the quarantined count and the provider.</summary>

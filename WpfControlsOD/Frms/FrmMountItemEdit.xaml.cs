@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -96,6 +97,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a font size.");
 				return;
 			}
+			MountItem mountItemOld=MountItemCur.Copy();
 			try{
 				MountItemCur.ToothNumbers=Tooth.ParseRange(textToothNumbers.Text);
 			}
@@ -112,6 +114,11 @@ namespace OpenPmsDental {
 			MountItemCur.FontSize=(float)textFontSize.Value;
 			if(MountItemCur.IsNew){
 				MountItems.Insert(MountItemCur);
+			}
+			else if(ImagesCalls.IsOn() && MountLayoutDraft.Current==null){//MA-ROUTE-IMAGES: a text of the mount, outside the layout window
+				if(!SetupListsL.TrySave(() => MountLayoutDraft.SaveItem(MountItemCur,mountItemOld),MountItemCur,mountItemOld)){
+					return;
+				}
 			}
 			else{
 				MountRegroup.UpdateMountItem(MountItemCur);//its image's AI findings go along

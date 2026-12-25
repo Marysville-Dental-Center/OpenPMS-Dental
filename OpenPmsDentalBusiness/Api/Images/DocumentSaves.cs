@@ -31,7 +31,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 	public static class DocumentSaves {
 		public const string What="image";
 		private const string _pathName="DocNum";
-		private static readonly Regex _regexExtension=new Regex(@"^\.[A-Za-z0-9]{1,10}$",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
+		///<summary>As the API takes it: none, or a dot and up to 20 characters that the name of a file can hold on Windows, without another dot or a blank at the end.</summary>
+		private static readonly Regex _regexExtension=new Regex(@"^\z|^\.[^\x00-\x1F./\\:*?""<>|]{0,19}[^\x00-\x20./\\:*?""<>|]\z",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
+		///<summary>What the number of the new document takes the place of in a description, with isDocNumFilled.</summary>
+		public const string DocNumPlace="{DocNum}";
 		private static readonly string[] _arrayColumnsCrop={ nameof(Document.CropX),nameof(Document.CropY),nameof(Document.CropW),nameof(Document.CropH) };
 		private static readonly string[] _arrayColumnsTurn={ nameof(Document.IsFlipped),nameof(Document.DegreesRotated),nameof(Document.CropW),nameof(Document.CropH) };
 		private static readonly object _lock=new object();
@@ -41,7 +44,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		#region New
 		///<summary>Files a document that is not stored yet, whose FileName is its extension: first the file, which shows nowhere, then the record with every field. Returns it as
 		///it is stored. Throws ApiException, with nothing in the chart, unless the answer was lost; the same file imported again is then found, not doubled.</summary>
-		public static Document Create(Document document,ImageFile imageFile) {
+		public static Document Create(Document document,ImageFile imageFile,bool isDocNumFilled=false) {
 			if(document.DocNum!=0) {
 				throw new InvalidOperationException("The document is stored already.");
 			}
@@ -51,6 +54,12 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 			JsonObject record=ImagesCalls.ToCreate(document);
 			record.Remove(nameof(Document.FileName));
+			if(document.MountItemNum!=0) {
+				record.Remove(nameof(Document.ToothNumbers));//the API gives it those of its slot; its rotation is its own, as sent
+			}
+			if(isDocNumFilled) {//DocNumPlace in the description becomes the document's number
+				record["FillDocNum"]=true;
+			}
 			string kept=imageFile.Sha256+" "+record.ToJsonString();
 			Guid fileKey;
 			lock(_lock) {

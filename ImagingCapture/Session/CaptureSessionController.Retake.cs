@@ -89,6 +89,19 @@ namespace ImagingCapture.Session {
 				return FailSlotRotation("The mount definition \""+(_setup.MountDef.Description??"")+"\" has no slot "+mountItem.ItemOrder+".");
 			}
 			int degreesOld=NormalizeDegrees(mountItemDef.RotateOnAcquire);
+			if(_radiographStore is ICaptureFilingStore captureFilingStore && captureFilingStore.IsRouted) {//MA-ROUTE-IMAGES: both, with their log line, or neither
+				try {
+					captureFilingStore.SetSlotRotation(mountItem.MountItemNum,_setup.MountDef.MountDefNum,degreesNew);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					return FailSlotRotation(ex.Message);
+				}
+				mountItemDef.RotateOnAcquire=degreesNew;
+				mountItem.RotateOnAcquire=degreesNew;
+				NoticeText=CaptureSessionText.GetAlwaysRotateText(mountItem.ItemOrder,_setup.MountDef.Description,degreesNew);
+				Log("Always rotate this slot: MountDefNum "+_setup.MountDef.MountDefNum+", slot "+mountItem.ItemOrder+", "+degreesOld+" -> "+degreesNew+".");
+				return true;
+			}
 			mountItemDef.RotateOnAcquire=degreesNew;
 			try {
 				store.UpdateMountItemDef(mountItemDef);
@@ -261,11 +274,25 @@ namespace ImagingCapture.Session {
 			Document document=_mountSlots.ListDocuments[idx];
 			MountItem mountItemSlot=_mountSlots.ListMountItems[idx];
 			string slotLabel=MountPlacement.GetSlotLabel(mountItemSlot);
+			if(IsStillWaiting(document)) {
+				return FailRetake(slotLabel,CaptureSessionText.StillWaiting);
+			}
 			string refusal=_services.Store==null ? "the permission could not be checked." : _services.Store.GetRetakeRefusal(_setup.Mount,document);
 			if(refusal!="") {
 				return FailRetake(slotLabel,refusal);//the slot, the target and an enable that runs stay as they are
 			}
 			ClearStopWarning();
+			if(_radiographStore is ICaptureFilingStore captureFilingStore && captureFilingStore.IsRouted) {//MA-ROUTE-IMAGES: one save, with its log
+				MountItem mountItemRetake;
+				try {
+					mountItemRetake=captureFilingStore.RetakeImage(document,_setup.Mount.MountNum,SessionGuid);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					return FailRetake(slotLabel,ex.Message);
+				}
+				AfterRetake(idx,document,mountItemRetake,slotLabel);
+				return true;
+			}
 			MountItem mountItemUnmounted=MountPlacement.CreateUnmountedItem(_setup.Mount.MountNum,mountItemSlot);
 			try {
 				_radiographStore.InsertMountItem(mountItemUnmounted);
@@ -290,6 +317,13 @@ namespace ImagingCapture.Session {
 				}
 				return FailRetake(slotLabel,ex.Message);
 			}
+			WriteAudit(EnumPermType.ImageEdit,PatNum,CaptureAuditText.GetRetakeText(document.DocNum,slotLabel,_setup.Mount.MountNum,SessionGuid),
+				document.DocNum);
+			AfterRetake(idx,document,mountItemUnmounted,slotLabel);
+			return true;
+		}
+
+		private void AfterRetake(int idx,Document document,MountItem mountItemUnmounted,string slotLabel) {
 			_mountSlots.RemoveFromSlot(idx);
 			_mountSlots.AddUnmounted(mountItemUnmounted,document);
 			CountRetakes++;
@@ -300,12 +334,9 @@ namespace ImagingCapture.Session {
 				LastSavedDocument=null;
 				LastSavedMountItem=null;
 			}
-			WriteAudit(EnumPermType.ImageEdit,PatNum,CaptureAuditText.GetRetakeText(document.DocNum,slotLabel,_setup.Mount.MountNum,SessionGuid),
-				document.DocNum);
 			Log("Retake: DocNum "+document.DocNum+" moved from "+slotLabel+" to unmounted item "+mountItemUnmounted.MountItemNum+".");
 			ChangeTarget(idx,isSkip:false,isRetake:true);
 			NoticeText=CaptureSessionText.GetRetakeNotice(slotLabel);
-			return true;
 		}
 
 		private bool FailRetake(string slotLabel,string error) {
@@ -323,6 +354,10 @@ namespace ImagingCapture.Session {
 			if(document==null || Phase==CaptureSessionPhase.Finished) {
 				return false;
 			}
+			if(IsStillWaiting(document)) {
+				NoticeText="Could not rotate: "+CaptureSessionText.StillWaiting;
+				return false;
+			}
 			Document documentOld=document.Copy();
 			int degreesNew=(NormalizeDegrees(document.DegreesRotated)+90)%360;
 			document.DegreesRotated=degreesNew;
@@ -338,6 +373,9 @@ namespace ImagingCapture.Session {
 			}
 			NoticeText=CaptureSessionText.GetRotatedText(degreesNew);
 			Log("Rotated DocNum "+document.DocNum+" to "+degreesNew+" degrees.");
+			if(_radiographStore is ICaptureFilingStore captureFilingStore && captureFilingStore.IsRouted) {
+				return true;//MA-ROUTE-IMAGES: logged by the API, as every turn
+			}
 			//As the Imaging module's Rotate Right: a stored change of the patient's document is logged under ImageEdit.
 			string targetLabel=IsSingleTarget ? GetRadiographTarget(null,document.ToothNumbers).GetLabel() : MountPlacement.GetSlotLabel(LastSavedMountItem);
 			WriteAudit(EnumPermType.ImageEdit,PatNum,CaptureAuditText.GetRotateText(document.DocNum,document.FileName,targetLabel,
