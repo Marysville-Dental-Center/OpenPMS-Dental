@@ -1,0 +1,2 @@
+# The API trial's SQL is run by plain clients on any system: LF line ends in every checkout.
+*.sql text eol=lf

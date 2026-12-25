@@ -66,6 +66,8 @@ namespace SyntheticData {
 						return VerifySchema(db,options);
 					case "generate":
 						return RunGenerate(db,options);
+					case "fill":
+						return RunFill(db,options);
 					case "validate":
 						return RunValidate(db,options,options.AsOfGiven ? options.Generation.AsOf : (DateTime?)null);
 					case "coverage":
@@ -99,6 +101,23 @@ namespace SyntheticData {
 				return ExitCheckFailed;
 			}
 			return coverage.IsComplete ? ExitOk : ExitCheckFailed;
+		}
+
+		///<summary>Fills a new database of this program (db/init/new-database.sql, just loaded) with the same practice. Only a database that nobody has used: one with a patient, or without the mark
+		///that the file gives it, is refused.</summary>
+		private static int RunFill(Db db,Options options) {
+			LocalOnly.EnsureWritableDatabaseName(options.Database);
+			if(!db.DatabaseExists(options.Database)) {
+				throw new RefusedException("Database "+options.Database+" does not exist. Load db/init/new-database.sql into it first.");
+			}
+			db.Use(options.Database);
+			if(db.ScalarLong("SELECT COUNT(*) FROM preference WHERE PrefName='ForkAdoptedFrom' AND ValueString LIKE 'new=1;%'")!=1 || db.ScalarLong("SELECT COUNT(*) FROM patient")!=0) {
+				throw new RefusedException("Database "+options.Database+" is not a new one. fill writes only into db/init/new-database.sql as it was loaded, without a patient.");
+			}
+			Info("Filling "+options.Database+": "+options.Generation.Describe());
+			World world=Generator.Run(db,options.Database,options.Generation,Info);
+			Info("Wrote "+Generator.Summary(world));
+			return ExitOk;
 		}
 
 		private static int VerifySchema(Db db,Options options) {

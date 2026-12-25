@@ -87,6 +87,10 @@ namespace SyntheticData.Generation {
 					+";years="+world.Settings.YearCount+";asOf="+asOf
 					+(world.Settings.Labels==VersionLabels.Reference ? "" : ";labels="+world.Settings.Labels.ToString().ToLowerInvariant())+";tool=SyntheticData 1",
 			};
+			if(world.Settings.IsNewDatabase) {
+				dictPrefs.Remove("DataBaseVersion");
+				dictPrefs.Remove("ProgramVersion");
+			}
 			foreach(KeyValuePair<string,string> pair in dictPrefs) {
 				long count=db.ScalarLong("SELECT COUNT(*) FROM preference WHERE PrefName="+SqlLiteral.Quote(pair.Key));
 				if(count>0) {

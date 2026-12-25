@@ -27,6 +27,8 @@ namespace SyntheticData.Generation {
 		public string ConfigFrom;
 		///<summary>When above 0, every table still empty at the end gets this many schema-valid filler rows.</summary>
 		public int FillRemaining;
+		///<summary>The target is a new database of this program (db/init/new-database.sql), not a 25.3.48 one: its version preferences and schema stay as they are (the fill command).</summary>
+		public bool IsNewDatabase;
 		///<summary>The version labels written to DataBaseVersion and ProgramVersion. Same schema either way (25.3.48).</summary>
 		public VersionLabels Labels=VersionLabels.Reference;
 

@@ -210,7 +210,10 @@ namespace SyntheticData.Generation {
 				}
 			}
 			if(_guarantor.Email!="" && _guarantor.Status==OdValues.PatPatient) {
-				foreach(Person person in _listMembers.Where(x => !x.IsGuarantor && x.Status!=OdValues.PatPatient && x.Email=="")) {
+				//A new database of this program exempts fewer: Non-patient, Archived and Deleted charts (docs/specs/unique-patient-email.md).
+				foreach(Person person in _listMembers.Where(x => !x.IsGuarantor && x.Status!=OdValues.PatPatient && x.Email==""
+					&& (!_world.Settings.IsNewDatabase || x.Status==OdValues.PatNonPatient || x.Status==OdValues.PatArchived || x.Status==OdValues.PatDeleted)))
+				{
 					if(_rng.Chance(0.6)) {
 						person.Email=_guarantor.Email;
 					}

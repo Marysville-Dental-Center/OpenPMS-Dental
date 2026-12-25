@@ -53,6 +53,7 @@ The users have no password. When the program opens a generated database, the fir
 |---|---|
 | `generate` | Creates the database from the 25.3.48 schema (`--force` drops it first), verifies it against `od_253_schema` when that exists, fills it, then runs `coverage` and `validate`. Exit code 4 if a consistency check or the coverage fails. |
 | `schema` | Only creates the empty schema copy. |
+| `fill` | Writes the same practice into a new database of this program: `db/init/new-database.sql`, loaded into a `synth...` database that nobody has used. Its version and schema stay as they are; no coverage or validation. For the [start of the API trial](../ApiTrial/README.md). |
 | `validate` | Writes the report (`--out`). Read-only. `--strict` fails (exit 4) when a `check.*` total is not 0. |
 | `coverage` | Checks that every 24.4-25.3 table and column holds data (exit 4 if not). |
 | `compare A.json B.json [--allowed FILE]` | Lists the differences between two reports. Exit 0 when every difference is allowed, 5 otherwise. |

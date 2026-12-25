@@ -29,6 +29,7 @@ Usage:
                          [--version-labels reference|office]
                          [--schema-sql PATH | --schema-from DB] [--out report.json]
   SyntheticData schema   [--database synth_253] [--force] [--schema-sql PATH | --schema-from DB]
+  SyntheticData fill     [--database synth_new] [--size small|medium|large] [--seed N] [--as-of yyyy-MM-dd] [--families N] [--years N]
   SyntheticData validate [--database synth_253] [--as-of yyyy-MM-dd] [--out report.json] [--strict]
   SyntheticData coverage [--database synth_253]
   SyntheticData compare  BEFORE.json AFTER.json [--allowed allowed-differences.adoption.json]
@@ -38,6 +39,7 @@ Commands:
              also writes the validation report. --version-labels office writes DataBaseVersion 25.3.47.0 and
              ProgramVersion 25.3.54.0, as the office database reads, instead of 25.3.48.0 twice (reference, the default).
   schema     Only create the empty schema copy.
+  fill       Write the same practice into db/init/new-database.sql, already loaded into a database that nobody has used.
   validate   Record row counts, per-table and per-column checksums and business totals (read-only). --strict fails when a
              check.* total is not 0.
   coverage   Check that every table and column new or changed between 24.3 and 25.3.48 holds data.
@@ -112,6 +114,12 @@ variable (a schema-only dump of an Open Dental 25.3.48 database), falling back t
 			if(!options.ShowHelp) {
 				switch(options.Command) {
 					case "generate": case "schema": case "validate": case "coverage":
+						break;
+					case "fill":
+						options.Generation.IsNewDatabase=true;
+						if(options.Force || options.Generation.ConfigFrom!=null) {
+							throw new ArgumentException("fill drops and copies nothing: it takes neither --force nor --config-from.");
+						}
 						break;
 					case "compare":
 						if(options.ReportBefore==null || options.ReportAfter==null) {
