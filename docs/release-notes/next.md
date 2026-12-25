@@ -485,6 +485,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Clocking in at another place (home or office) after a break works also when the time card was corrected to a clock-out during the break; it ended the break with an error, and the employee was not clocked in.
 - Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
 - Database Maintenance: the check of clinic numbers below zero looks at clock events and time adjustments too.
+- The progress window of a task that can't be stopped could stay open for good when somebody had clicked its X. It closes now when the task is done.
 - Accounting: a transaction needs at least two entries. A transaction with any entry on a locked reconcile cannot be deleted, and a payment linked to one cannot be moved to another account. A payment changed to 0.00 and back keeps its debit and
   its credit in their own entries.
 - The receivables graph computes the running month each time. Months that were stored too early by an earlier version are corrected once you use "refresh your AR reports" on that graph.
