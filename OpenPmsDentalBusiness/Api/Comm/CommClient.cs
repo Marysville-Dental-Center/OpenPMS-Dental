@@ -241,12 +241,12 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 
 		#region Notes
 		///<summary>Adds a note to the contact, or to one of its calls (callNum) or texts (textNum, CRM-1b); isPutInInbox also opens a PutInInbox item (a
-		///general note only).</summary>
-		public CommNote CreateNote(long contactNum,string body,bool isPutInInbox,long? callNum=null,long? textNum=null) {
+		///general note only). patNum: the patient the contact is linked to, 0 for none (TypedNotes.OfCall).</summary>
+		public CommNote CreateNote(long contactNum,string body,bool isPutInInbox,long? callNum=null,long? textNum=null,long patNum=0) {
 			if(callNum!=null && textNum!=null) {
 				throw new ArgumentException("A note is on a call or on a text, not both.",nameof(textNum));
 			}
-			CommNoteCreate commNoteCreate=new CommNoteCreate { ContactNum=contactNum,Body=body,CallNum=callNum,TextNum=textNum,
+			CommNoteCreate commNoteCreate=new CommNoteCreate { ContactNum=contactNum,Body=TypedNotes.OfCall(body,null,patNum)!,CallNum=callNum,TextNum=textNum,
 				PutInInbox=isPutInInbox && callNum==null && textNum==null ? (bool?)true : null };
 			ApiResponse<CommNote> apiResponse=Send<CommNote>(new ApiCall(ApiOperations.CreateCommNote) { Body=commNoteCreate });
 			Remember(NoteResource(apiResponse.Value!.NoteNum),apiResponse.ETag);
@@ -261,10 +261,10 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 
 		///<summary>Replaces the note's text with eTag, the note's as the window read it; the old text becomes a revision. A 403 says who may change it
-		///(MessageNoteEditForbidden), not the operation's two permissions.</summary>
-		public CommVersioned<CommNote> UpdateNote(long noteNum,string body,string eTag) {
+		///(MessageNoteEditForbidden), not the operation's two permissions. bodyOld: the text as the window read it; patNum as for CreateNote.</summary>
+		public CommVersioned<CommNote> UpdateNote(long noteNum,string body,string eTag,string bodyOld="",long patNum=0) {
 			string resource=NoteResource(noteNum);
-			ApiCall apiCall=new ApiCall(ApiOperations.UpdateCommNote) { PathValues=NotePath(noteNum),Body=new UpdateCommNoteRequest { Body=body },
+			ApiCall apiCall=new ApiCall(ApiOperations.UpdateCommNote) { PathValues=NotePath(noteNum),Body=new UpdateCommNoteRequest { Body=TypedNotes.OfCall(body,() => bodyOld,patNum)! },
 				IfMatch=RequireETag(eTag,"note",ApiOperations.UpdateCommNote) };
 			try {
 				return SendKeepingETag<CommNote>(apiCall,resource,"note");

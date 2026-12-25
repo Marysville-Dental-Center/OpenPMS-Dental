@@ -161,6 +161,8 @@ namespace OpenPmsDentalBusiness{
 				return taskAttachment.TaskAttachmentNum;
 			}
 			Api.TasksArea.TaskCalls.CheckDirect("TaskAttachments.Insert");//MA-ROUTE-TASKS: TaskSaves.AddAttachment
+			taskAttachment.Description=TypedNotes.OfTask(taskAttachment.Description,null,taskAttachment.TaskNum);
+			taskAttachment.TextValue=TypedNotes.OfTask(taskAttachment.TextValue,null,taskAttachment.TaskNum);
 			return Crud.TaskAttachmentCrud.Insert(taskAttachment);
 		}
 		///<summary></summary>
@@ -170,6 +172,8 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Api.TasksArea.TaskCalls.CheckDirect("TaskAttachments.Update");
+			taskAttachment.Description=TypedNotes.OfTask(taskAttachment.Description,() => GetOne(taskAttachment.TaskAttachmentNum)?.Description,taskAttachment.TaskNum);
+			taskAttachment.TextValue=TypedNotes.OfTask(taskAttachment.TextValue,() => GetOne(taskAttachment.TaskAttachmentNum)?.TextValue,taskAttachment.TaskNum);
 			Crud.TaskAttachmentCrud.Update(taskAttachment);
 		}
 
@@ -178,6 +182,8 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),taskAttachment,taskAttachmentOld);
 			}
 			Api.TasksArea.TaskCalls.CheckDirect("TaskAttachments.Update");
+			taskAttachment.Description=TypedNotes.OfTask(taskAttachment.Description,() => taskAttachmentOld.Description,taskAttachment.TaskNum);
+			taskAttachment.TextValue=TypedNotes.OfTask(taskAttachment.TextValue,() => taskAttachmentOld.TextValue,taskAttachment.TaskNum);
 			return Crud.TaskAttachmentCrud.Update(taskAttachment,taskAttachmentOld);
 		}
 

@@ -394,6 +394,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **A card number typed into a note is masked** when a payment, an insurance payment, a saved card, an adjustment, a payment plan or an installment plan is saved: only its last four digits stay, and the security code beside it goes. The processors' transaction
   numbers, telephone numbers, dates and amounts stay as typed. The update does the same to older notes and receipts. In an insurance payment's older note a number alone stays, unless something beside it says
   that it is a card's.
+- **The same now in commlogs, tasks, appointment notes and the family's financial note**, also the urgent one, and in notes on calls ([port note](../port-notes/TYPED-NOTES.md)). The program asks nothing: after saving, only the last four digits
+  show. Member IDs and group numbers of the patient's insurance stay. Clinical notes, text messages and e-mails are not changed, and neither are notes written before.
 - **A void never guesses.** When a payment's note names two different card transactions, none is voided by itself; you are told to void it at the card company or from the payment it belongs to. Before, the last one in
   the note was taken. In a program in another language the numbers in the note are found now.
 - **For the administrator:** the update changes those older notes, receipts and Audit Trail entries once, and this can't be undone: only a backup from before the update still has the old texts. The log of the

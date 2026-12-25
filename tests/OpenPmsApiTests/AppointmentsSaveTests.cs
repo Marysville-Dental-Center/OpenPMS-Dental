@@ -113,6 +113,26 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(AppointmentPlacedResult.PlacementKept,appointmentPlacedResult.Placement);
 		}
 
+		///<summary>api-ledger.md, section 9, number 80.</summary>
+		[TestMethod]
+		public void Edit_ACardNumberInTheNote_IsMaskedBeforeItIsSent() {
+			B.TypedNotes.FuncGetNumbersOverride=(patNum,isFamily) => patNum==5 ? new List<string> { OpenPmsDentalTests.TypedNoteCases.MemberId } : new List<string>();
+			try {
+				(B.Appointment appointment,B.Appointment appointmentOld)=_kit.Open();
+				_kit.ServePlaced(ApiOperations.SaveAppointmentEdit);
+				appointment.Note=OpenPmsDentalTests.TypedNoteCases.Typed;
+				AppointmentEdits.Save(MakeEdit(appointment,appointmentOld,41),null);
+				Assert.AreEqual(OpenPmsDentalTests.TypedNoteCases.Stored,(string?)_kit.GetBody()["Appointment"]!["Note"]);
+				B.Appointment appointmentNew=MakeAppointment(0);
+				appointmentNew.Note=OpenPmsDentalTests.TypedNoteCases.Typed;
+				AppointmentEdits.Save(MakeEdit(appointmentNew,null,41),null);
+				Assert.AreEqual(OpenPmsDentalTests.TypedNoteCases.Stored,(string?)_kit.GetBody()["Appointment"]!["Note"]);
+			}
+			finally {
+				B.TypedNotes.FuncGetNumbersOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void Edit_ANewOne_IsStoredOnce_AlsoWhenItsAnswerIsLost() {
 			B.Appointment appointment=MakeAppointment(0);

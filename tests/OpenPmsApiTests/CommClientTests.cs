@@ -258,6 +258,27 @@ namespace OpenPmsApi.Tests {
 		#endregion Contacts
 
 		#region Notes
+		///<summary>api-ledger.md, section 9, number 80.</summary>
+		[TestMethod]
+		public void Notes_ACardNumber_IsMaskedBeforeItIsSent_AndAnUnchangedNoteStays() {
+			OpenPmsDentalBusiness.TypedNotes.FuncGetNumbersOverride=(patNum,isFamily) => new List<string> { OpenPmsDentalTests.TypedNoteCases.MemberId };
+			try {
+				using Rig rig=new Rig(x => x.AddContact("+15555550112","Sam","Sample"));
+				CommNote commNote=rig.Client.CreateNote(1,OpenPmsDentalTests.TypedNoteCases.Typed,isPutInInbox:false,patNum:5);
+				Assert.AreEqual(OpenPmsDentalTests.TypedNoteCases.Stored,commNote.Body);
+				Assert.AreEqual(OpenPmsDentalTests.TypedNoteCases.StoredWithoutPlan,rig.Client.CreateNote(1,OpenPmsDentalTests.TypedNoteCases.Typed,isPutInInbox:false).Body,
+					"A contact that is no patient has no plan.");
+				string eTag=rig.Client.GetNote(commNote.NoteNum).ETag;
+				CommVersioned<CommNote> commVersioned=rig.Client.UpdateNote(commNote.NoteNum,"Again: "+OpenPmsDentalTests.TypedNoteCases.Typed,eTag,commNote.Body,patNum:5);
+				Assert.AreEqual("Again: "+OpenPmsDentalTests.TypedNoteCases.Stored,commVersioned.Value.Body);
+				string old=OpenPmsDentalTests.TypedNoteCases.Typed;
+				Assert.AreEqual(old,rig.Client.UpdateNote(commNote.NoteNum,old,commVersioned.ETag,bodyOld:old,patNum:5).Value.Body);
+			}
+			finally {
+				OpenPmsDentalBusiness.TypedNotes.FuncGetNumbersOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void Notes_CreateEditWithETag_412_Revisions_AndAnotherUsersNoteForbidden() {
 			using Rig rig=new Rig(x => x.AddContact("+15555550112","Sam","Sample"));

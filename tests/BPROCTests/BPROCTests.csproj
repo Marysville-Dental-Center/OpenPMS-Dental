@@ -16,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Scratch database helpers shared with the fork migration tests (database names start with forkmig_). -->
+    <Compile Include="..\Shared\TypedNoteCases.cs" Link="Shared\TypedNoteCases.cs" />
     <Compile Include="..\ForkMigrationTests\TestDb.cs">
       <Link>TestDb.cs</Link>
     </Compile>

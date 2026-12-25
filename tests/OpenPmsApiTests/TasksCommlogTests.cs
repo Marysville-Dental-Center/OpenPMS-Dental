@@ -286,6 +286,91 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The window
 
+		#region Card numbers (api-ledger.md, section 9, number 80)
+		private const string TYPED=OpenPmsDentalTests.TypedNoteCases.Typed;
+		private const string STORED=OpenPmsDentalTests.TypedNoteCases.Stored;
+		///<summary>Of an entry without a patient: the window would read the patient from a database.</summary>
+		private const string STORED_NOPLAN=OpenPmsDentalTests.TypedNoteCases.StoredWithoutPlan;
+
+		private static B.Commlog NewCommlogOfPatient(string note) {
+			B.Commlog commlog=NewCommlog(note);
+			commlog.PatNum=5;
+			return commlog;
+		}
+
+		private void AssertNoCardNumberWasSent() {
+			Assert.IsFalse(_kit.Server.GetRequests().Any(x => x.Body.Contains("4111")),"No whole card number reaches the API.");
+		}
+
+		[TestMethod]
+		public void ACardNumber_IsMaskedBeforeAnEntryIsSent_NewAutosavedChangedAndRecorded() {
+			B.Commlog commlog=NewCommlogOfPatient(TYPED);
+			CommlogWindowSave commlogWindowSave=new CommlogWindowSave(commlog);
+			commlogWindowSave.Save(commlog,isAutosave:true);
+			Assert.AreEqual(STORED,_kit.Stored<B.Commlog>(901).Note);
+			commlog.Note=TYPED+", again";
+			commlogWindowSave.Save(commlog,isAutosave:false);
+			Assert.AreEqual(STORED+", again",_kit.Stored<B.Commlog>(901).Note);
+			B.Commlogs.InsertMany(new List<B.Commlog> { NewCommlogOfPatient(TYPED) },B.CommlogOrigin.Appointment);
+			Assert.AreEqual(STORED,(string?)_kit.GetBody()["Items"]![0]!["Note"]);
+			AssertNoCardNumberWasSent();
+			B.Commlogs.InsertMany(new List<B.Commlog> { NewCommlogOfPatient(TYPED) },B.CommlogOrigin.TextMessage);
+			Assert.AreEqual(TYPED,(string?)_kit.GetBody()["Items"]![0]!["Note"],"What was sent, as it was sent.");
+		}
+
+		[TestMethod]
+		public void AnOldEntry_WithACardNumber_IsSentWithoutItsText_WhenNobodyChangedThat() {
+			B.Commlog commlog=NewCommlogOfPatient(TYPED);
+			commlog.IsNew=false;
+			commlog.CommlogNum=31;
+			_kit.Store(commlog);
+			CommlogWindowSave commlogWindowSave=new CommlogWindowSave(commlog.Copy());
+			commlog.DateTimeEnd=_dateTime.AddMinutes(5);
+			commlogWindowSave.Save(commlog,isAutosave:false);
+			_kit.AssertBody("{'DateTimeEnd':'"+ToText(_dateTime.AddMinutes(5))+"'}");
+			AssertNoCardNumberWasSent();
+			commlogWindowSave=new CommlogWindowSave(commlog.Copy());
+			commlog.Note=TYPED+", again";
+			commlogWindowSave.Save(commlog,isAutosave:false);
+			Assert.AreEqual(STORED+", again",_kit.Stored<B.Commlog>(31).Note);
+			AssertNoCardNumberWasSent();
+		}
+
+		///<summary>The signature is made over what is stored, else it is invalid from the start.</summary>
+		[TestMethod]
+		public void Window_ACardNumber_IsMaskedBeforeTheEntryIsSigned_AndKept() {
+			WpfGalleryKit.RunSta(() => {
+				FrmCommItem frmCommItem=Open(NewCommlog(""));
+				SetText(frmCommItem,"textNote",TYPED);
+				Call(frmCommItem,"SyncCommlogWithUI",false);
+				string key=(string)typeof(FrmCommItem).GetMethod("GetSignatureKey",FLAGS)!.Invoke(frmCommItem,null)!;
+				StringAssert.EndsWith(key,STORED_NOPLAN);
+				_kit.Api.CountAnswersToLose=2;
+				ODEvent.Fire(ODEventType.CommItemSave,"ShutdownAllWorkstations");
+				Close(frmCommItem);
+			});
+			B.CommlogKept commlogKept=B.CommlogsKept.ForCurrentUser().GetAll().Single();
+			Assert.AreEqual(STORED_NOPLAN+"|"+STORED_NOPLAN,commlogKept.Note+"|"+commlogKept.Body!["Note"]);
+			AssertNoCardNumberWasSent();
+		}
+
+		///<summary>A signed note that its own filter would still change: the API refuses it instead of making its signature invalid.</summary>
+		[TestMethod]
+		public void Window_TheApiFindsACardNumberInASignedEntry_ItsWordsAreShown_AndTheWindowStaysOpen() {
+			WpfGalleryKit.RunSta(() => {
+				FrmCommItem frmCommItem=Open(NewCommlog(""));
+				SetText(frmCommItem,"textNote","Typed");
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"card_number","The note has a card number. Take it out and sign again.");
+				Assert.IsFalse(frmCommItem.SaveAndClose());
+				Assert.AreEqual("The note has a card number. Take it out and sign again.",_kit.ListShown.Single());
+				Assert.IsFalse(frmCommItem.IsDialogOK);
+				Assert.IsTrue(frmCommItem.HasUnsavedChanges());
+				Close(frmCommItem);
+			});
+			Assert.AreEqual(0,_kit.Api.Documents.Count);
+		}
+		#endregion Card numbers
+
 		#region What the program records by itself
 		[TestMethod]
 		public void SeveralEntries_AreOneCall_WithTheirOrigin_AndTheAuthorIsTheApis() {

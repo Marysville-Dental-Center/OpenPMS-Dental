@@ -76,6 +76,13 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		public static TaskAnswer Create(object saved,Task task,List<TaskNote> listTaskNotes,List<TaskAttachment> listTaskAttachments,List<long> listTaskListNumsCopyTo,
 			bool isMarkUnread)
 		{
+			task.Descript=TypedNotes.OfTask(task.Descript,null,task);
+			task.DescriptOverride=TypedNotes.OfTask(task.DescriptOverride,null,task);
+			listTaskNotes.ForEach(x => x.Note=TypedNotes.OfTask(x.Note,null,task));
+			foreach(TaskAttachment taskAttachment in listTaskAttachments) {
+				taskAttachment.Description=TypedNotes.OfTask(taskAttachment.Description,null,task);
+				taskAttachment.TextValue=TypedNotes.OfTask(taskAttachment.TextValue,null,task);
+			}
 			JsonObject body=TaskCalls.ToCreate(task);
 			body.Remove(nameof(Task.ReminderGroupId));//the API makes it
 			if(body[nameof(Task.DateTimeFinished)]==null) {
@@ -120,6 +127,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		///</summary>
 		public static TaskAnswer? Update(object saved,Task task,Task taskOld,TaskChangeOptions? options=null,string textAltered="") {
 			options??=new TaskChangeOptions();
+			task.Descript=TypedNotes.OfTask(task.Descript,() => taskOld.Descript,task);
+			task.DescriptOverride=TypedNotes.OfTask(task.DescriptOverride,() => taskOld.DescriptOverride,task);
 			List<ApiRowField> listChanged=TaskCalls.GetChanged(task,taskOld);
 			listChanged.RemoveAll(x => x.Column.Name==nameof(Task.ReminderGroupId));//the API makes it, and takes it away with the type
 			bool isFinishing=task.TaskStatus==TaskStatusEnum.Done && taskOld.TaskStatus!=TaskStatusEnum.Done;
@@ -276,6 +285,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 
 		///<summary>Adds a note, which gets its number and time. isReturnedCall: started by Send to Me and Go To. isKeptDone: PutKeepDone.</summary>
 		public static TaskAnswer AddNote(TaskNote taskNote,bool isReturnedCall=false,bool isKeptDone=false) {
+			taskNote.Note=TypedNotes.OfTask(taskNote.Note,null,taskNote.TaskNum);
 			JsonObject body=new JsonObject { ["TaskNum"]=taskNote.TaskNum,["Note"]=taskNote.Note };
 			if(isReturnedCall) {
 				body["Reason"]="ReturnedCall";
@@ -286,6 +296,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 
 		///<summary>Changes a note's text or date, unless someone else did since it was loaded (taskNoteOld).</summary>
 		public static TaskAnswer? UpdateNote(TaskNote taskNote,TaskNote taskNoteOld,bool isKeptDone=false) {
+			taskNote.Note=TypedNotes.OfTask(taskNote.Note,() => taskNoteOld.Note,taskNote.TaskNum);
 			JsonObject body=TaskCalls.ToBody(taskNote,TaskCalls.GetChanged(taskNote,taskNoteOld));
 			if(body.Count==0) {
 				return null;
@@ -331,6 +342,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		#region Attachments
 		///<summary>Adds an attachment, whose document, when it has one, gets its description. saved: the window's own attachment.</summary>
 		public static void AddAttachment(object saved,TaskAttachment taskAttachment) {
+			taskAttachment.Description=TypedNotes.OfTask(taskAttachment.Description,null,taskAttachment.TaskNum);
+			taskAttachment.TextValue=TypedNotes.OfTask(taskAttachment.TextValue,null,taskAttachment.TaskNum);
 			ApiOperation apiOperation=ApiOperations.CreateTaskAttachment;
 			taskAttachment.TaskAttachmentNum=TaskCalls.ToRow<TaskAttachment>(TaskCalls.Save<JsonObject>(saved,apiOperation,TaskCalls.ToCreate(taskAttachment),
 				isCreating:true).Value!,apiOperation).TaskAttachmentNum;
@@ -338,6 +351,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 
 		///<summary>The same for a changed one. Its description is always sent, so that the document gets it, as with every save of the window.</summary>
 		public static void UpdateAttachment(TaskAttachment taskAttachment,TaskAttachment taskAttachmentOld) {
+			taskAttachment.Description=TypedNotes.OfTask(taskAttachment.Description,() => taskAttachmentOld.Description,taskAttachment.TaskNum);
+			taskAttachment.TextValue=TypedNotes.OfTask(taskAttachment.TextValue,() => taskAttachmentOld.TextValue,taskAttachment.TaskNum);
 			JsonObject body=TaskCalls.ToBody(taskAttachment,TaskCalls.GetChanged(taskAttachment,taskAttachmentOld));
 			body[nameof(TaskAttachment.Description)]=taskAttachment.Description;
 			TaskCalls.Save<JsonObject>(taskAttachment,ApiOperations.UpdateTaskAttachment,body,TaskCalls.Path("TaskAttachmentNum",taskAttachment.TaskAttachmentNum),

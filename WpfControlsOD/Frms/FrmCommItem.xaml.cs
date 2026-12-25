@@ -164,7 +164,7 @@ namespace OpenPmsDental {
 			}
 			_commlog.Mode_=listMode.GetSelected<CommItemMode>();
 			_commlog.SentOrReceived=listSentOrReceived.GetSelected<CommSentOrReceived>();
-			_commlog.Note=textNote.Text;
+			_commlog.Note=TypedNotes.OfCommlog(textNote.Text,_commlogOld.IsNew ? (Func<string>)null : () => _commlogOld.Note,_commlog.PatNum);//before it is signed
 			if(_sigChanged) {
 				string keyData=GetSignatureKey();
 				try {
@@ -315,6 +315,9 @@ namespace OpenPmsDental {
 		private void AfterPersistentSave() {
 			if(_userOdPrefClearNote==null || PIn.Bool(_userOdPrefClearNote.ValueString)) {
 				ClearNote();
+			}
+			else if(textNote.Text!=_commlog.Note) {
+				textNote.Text=_commlog.Note;//the box shows what is stored
 			}
 			if(_userOdPrefEndDate==null || PIn.Bool(_userOdPrefEndDate.ValueString)) {
 				ClearDateTimeEnd();

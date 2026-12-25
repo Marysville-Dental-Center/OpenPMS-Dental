@@ -65,6 +65,7 @@ namespace OpenPmsDentalBusiness{
 				return taskNote.TaskNoteNum;
 			}
 			Api.TasksArea.TaskCalls.CheckDirect("TaskNotes.Insert");//MA-ROUTE-TASKS: TaskSaves.AddNote
+			taskNote.Note=TypedNotes.OfTask(taskNote.Note,null,taskNote.TaskNum);
 			return Crud.TaskNoteCrud.Insert(taskNote);
 		}
 
@@ -75,6 +76,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Api.TasksArea.TaskCalls.CheckDirect("TaskNotes.Update");
+			taskNote.Note=TypedNotes.OfTask(taskNote.Note,() => Crud.TaskNoteCrud.SelectOne(taskNote.TaskNoteNum)?.Note,taskNote.TaskNum);
 			Crud.TaskNoteCrud.Update(taskNote);
 		}
 

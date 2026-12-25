@@ -244,7 +244,7 @@ codes of four digits first, then those of three), and "4111 1111 1111 1111 123CI
 `CardTransactionToVoidTests` fail: `TwoDifferentNumbers_NoneIsTaken`, `AnAuthorization_GivesWayToTheChargeBehindIt_AndToNothingElse` and `LabelsInTheUsersLanguage_AreRead`.
 
 Not changed by the step, though people may type a card number there too: the notes of payment plans, installment plans, adjustments, repeating charges and statements, account notes, commlogs and clinical notes.
-New notes of adjustments, payment plans and installment plans are masked when they are saved.
+New notes of adjustments, payment plans and installment plans are masked when they are saved; so are commlogs, tasks, appointment notes and the family's financial note ([TYPED-NOTES](TYPED-NOTES.md)).
 
 **A deposit** through the API: its memo, batch and bank account are masked like a note, but the practice's own bank number and every clinic's (`PracticeBankNumber`, `clinic.BankNumber`) stay whole in the bank account, also when they
 look like a card's: the window fills the field with them, and the slip has them. A payment's check number and bank branch are fields of their own and stay as they are.

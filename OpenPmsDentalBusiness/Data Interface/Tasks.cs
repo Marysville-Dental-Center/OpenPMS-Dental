@@ -1552,6 +1552,8 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			TaskCalls.CheckDirect("Tasks.Update");
+			task.Descript=TypedNotes.OfTask(task.Descript,() => GetOne(task.TaskNum)?.Descript,task);
+			task.DescriptOverride=TypedNotes.OfTask(task.DescriptOverride,() => GetOne(task.TaskNum)?.DescriptOverride,task);
 			Crud.TaskCrud.Update(task);
 		}
 
@@ -1581,6 +1583,8 @@ namespace OpenPmsDentalBusiness{
 			if(task.IsRepeating && task.TaskListNum!=0 && task.DateType!=TaskDateType.None) {//In repeating, children not allowed to repeat.
 				throw new Exception(Lans.g("Tasks","In repeating tasks, only the main parents can have a task status."));
 			}
+			task.Descript=TypedNotes.OfTask(task.Descript,null,task);
+			task.DescriptOverride=TypedNotes.OfTask(task.DescriptOverride,null,task);
 			Crud.TaskCrud.Insert(task);
 			TaskAncestors.Synch(task);
 			return task.TaskNum;

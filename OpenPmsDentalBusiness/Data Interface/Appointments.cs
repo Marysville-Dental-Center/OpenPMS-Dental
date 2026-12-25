@@ -3278,6 +3278,7 @@ namespace OpenPmsDentalBusiness{
 			DateTime dateTAutomationBeginPref=PrefC.GetDateT(PrefName.AutomaticCommunicationTimeStart);
 			DateTime dateTAutomationEndPref=PrefC.GetDateT(PrefName.AutomaticCommunicationTimeEnd);
 			//ApptComms.InsertForAppt(appt,dayInterval,hourInterval,automationBeginPref,automationEndPref);
+			appointment.Note=TypedNotes.OfAppointment(appointment.Note,null,appointment.PatNum);
 			long aptNum=Crud.AppointmentCrud.Insert(appointment,useExistingPK);
 			HistAppointments.CreateHistoryEntry(appointment.AptNum,HistAppointmentAction.Created);
 			Signalods.SetInvalidAppt(appointment);
@@ -3459,6 +3460,7 @@ namespace OpenPmsDentalBusiness{
 			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.Update");
 			bool isSuccess=false;
 			//ApptComms.UpdateForAppt(appointment);
+			appointment.Note=TypedNotes.OfAppointment(appointment.Note,() => appointmentOld.Note,appointment.PatNum);
 			isSuccess=Crud.AppointmentCrud.Update(appointment,appointmentOld);
 			if(isSuccess) {
 				Signalods.SetInvalidAppt(appointment,appointmentOld);
@@ -4010,6 +4012,10 @@ namespace OpenPmsDentalBusiness{
 			Api.AppointmentsArea.AppointmentCalls.CheckDirect("Appointments.Sync");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			userNum=Security.CurUser.UserNum;
+			foreach(Appointment appointment in listAppointmentsNew) {
+				Appointment appointmentOld=listAppointmentsOld.Find(x => x.AptNum==appointment.AptNum);
+				appointment.Note=TypedNotes.OfAppointment(appointment.Note,() => appointmentOld?.Note,appointment.PatNum);
+			}
 			bool isChanged=Crud.AppointmentCrud.Sync(listAppointmentsNew,listAppointmentsOld,userNum);
 			if(isChanged) {
 				if(isOpMerge) { //If this is operatory merge the list could be very long.  Just send a generalized, invalid appt signal, this shouldn't happen often anyway.

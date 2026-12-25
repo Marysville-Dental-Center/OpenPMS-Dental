@@ -38,6 +38,9 @@ namespace OpenPmsApi.Tests {
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.TasksCommlog;
 			SetupListsL.ActionShowOverride=ListShown.Add;
 			B.CommlogsKept.FolderOverride=FolderKept;
+			//api-ledger.md, section 9, number 80: patient 5 has a plan, and a stored task is about patient 5.
+			B.TypedNotes.FuncGetNumbersOverride=(patNum,isFamily) => patNum==5 ? new List<string> { OpenPmsDentalTests.TypedNoteCases.MemberId } : new List<string>();
+			B.TypedNotes.FuncGetPatNumOfTaskOverride=taskNum => 5;
 			B.Clinics.FillCacheFromTable(B.Crud.ClinicCrud.ListToTable(new List<B.Clinic>()));
 			B.UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<B.UserGroupAttach> {
 				new B.UserGroupAttach { UserGroupAttachNum=1,UserNum=UserNumMe,UserGroupNum=3 } },"UserGroupAttach"));
@@ -53,6 +56,8 @@ namespace OpenPmsApi.Tests {
 			CodeBase.ODBuild.IsUnitTest=_isUnitTestWas;
 			B.Security.CurUser=_userodWas;
 			B.CommlogsKept.FolderOverride=null;
+			B.TypedNotes.FuncGetNumbersOverride=null;
+			B.TypedNotes.FuncGetPatNumOfTaskOverride=null;
 			SetupListsL.ActionShowOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRows.FuncGetSessionOverride=null;

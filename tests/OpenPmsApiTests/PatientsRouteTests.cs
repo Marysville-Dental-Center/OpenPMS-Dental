@@ -303,6 +303,18 @@ namespace OpenPmsApi.Tests {
 				return stored.DeepClone();
 			},call => "/patientnotes/10");//with the note's ETag
 			patientNoteOld=patientNote.Copy();
+			TypedNotes.FuncGetNumbersOverride=(patNum,isFamily) => isFamily ? new List<string> { OpenPmsDentalTests.TypedNoteCases.MemberId } : new List<string>();
+			try {//api-ledger.md, section 9, number 80
+				PatientNote patientNoteCard=patientNote.Copy();
+				patientNoteCard.FamFinancial=OpenPmsDentalTests.TypedNoteCases.Typed;
+				PatientNotes.Update(patientNoteCard,patientNoteOld,9);
+				Assert.AreEqual(OpenPmsDentalTests.TypedNoteCases.Stored,(string?)listBodies.Single()["FamFinancial"]);
+			}
+			finally {
+				TypedNotes.FuncGetNumbersOverride=null;
+			}
+			listBodies.Clear();
+			_kit.AssertRequests("GET /patientnotes/10","POST /patientnotes/10/FamilyFinancial");
 			patientNote.FamFinancial="Pays weekly.";
 			PatientNotes.Update(patientNote,patientNoteOld,9);
 			Assert.AreEqual("{\"FamFinancial\":\"Pays weekly.\"}",listBodies.Single().ToJsonString());

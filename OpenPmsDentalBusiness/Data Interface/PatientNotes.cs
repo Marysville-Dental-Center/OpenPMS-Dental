@@ -64,6 +64,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patientNote,patientNoteOld,guarantor);
 				return;
 			}
+			patientNote.FamFinancial=TypedNotes.OfFamily(patientNote.FamFinancial,() => patientNoteOld.FamFinancial,patientNote.PatNum);
 			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: the family's financial note goes to the row of the patient's guarantor
 				Api.PatientsArea.PatientSaves.UpdateNote(patientNote,patientNoteOld);
 				return;

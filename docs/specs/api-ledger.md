@@ -1043,12 +1043,15 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
       stays; and in the note of an insurance payment a number in one group is masked only when something says that it is a card (an expiration or a code behind it, an account label, or a word such as card or Visa in its line).
     - **Limits:** the step stores only whole texts, and names each note that it could not read to its end in the audit trail; the program refuses to save a note that it can't read within five seconds
       ([port note](../port-notes/MA-ROUTE-LEDGER.md#card-data-in-notes)).
-    - Commlogs are not masked, nor is a commlog that is kept on the computer after an interrupted save (encrypted for the Windows user, deleted once it is stored).
+    - Commlogs, tasks, appointment notes and the family's financial note: number 80.
 78. `CardTransactionToVoid`, `F/FormPayment.cs`, `F/FormPayment.GlobalPaymentsV2.cs`: a void that reads its transaction's number out of a payment's note took the last one, so with two different transactions in the note it
     was a guess which charge was voided, and the amount could be another's; X-Charge's adjustment did the same. And in a program in another language the labels in the note are translated, but only English ones were read: no
     number was found, and an authorization was taken for a charge. **Fixed** (`CardTransactionToVoid.ParseNote`): an authorization gives way to a charge behind it whose type is given; the same number twice is one; if two
     different numbers are left, or the number is masked, nothing is voided, and staff are told to void it at the card company or from the right payment. The amount goes with the number.
 79. `F/FormAdjust.cs`: an adjustment on a dynamic payment plan can't be made negative, but the check didn't see one of a discount plan's type, which is stored as negative. **Fixed.**
+80. A whole card number that people type into a commlog, a task, an appointment's note or the family's financial note was stored as typed. **Fixed** (owner, 2026-12-24: "Yes, in all four"), by the rule of 77 and without its labels:
+    `TypedNotes` masks every new or changed text before it is stored, sent, kept or signed. The member IDs and group numbers of the patient's own plans stay. Which texts, who asks and what is not touched:
+    [port note TYPED-NOTES](../port-notes/TYPED-NOTES.md). In the API: the same, and a signed note that its filter would still change is refused (422 `card_number`). Notes already written are counted first.
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date

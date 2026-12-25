@@ -54,6 +54,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public static AppointmentPlacedResult Save(AppointmentEditSave appointmentEditSave,Func<ApiQuestion,string?>? funcAsk) {
 			Appointment appointment=appointmentEditSave.Appointment;
 			Appointment? appointmentStored=appointmentEditSave.AppointmentStored;
+			appointment.Note=TypedNotes.OfAppointment(appointment.Note,() => appointmentStored?.Note,appointment.PatNum);
 			JsonObject jsonObjectAppointment=appointmentStored==null ? MakeNew(appointment) : GetChanges(appointment,appointmentStored);
 			JsonObject body=new JsonObject { ["Appointment"]=jsonObjectAppointment,["ProcNums"]=AppointmentCalls.ToArray(appointmentEditSave.ProcNums) };
 			if(appointmentStored!=null) {

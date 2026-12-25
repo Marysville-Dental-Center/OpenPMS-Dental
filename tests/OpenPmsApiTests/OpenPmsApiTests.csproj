@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- What each card company writes into a payment's note. -->
+    <Compile Include="..\Shared\TypedNoteCases.cs" Link="Shared\TypedNoteCases.cs" />
     <Compile Include="..\Shared\CardNumberCases.cs" Link="Shared\CardNumberCases.cs" />
   </ItemGroup>
   <ItemGroup>

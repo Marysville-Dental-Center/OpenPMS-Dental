@@ -55,6 +55,20 @@ namespace OpenPmsDentalBusiness{
 			return insSub;
 		}
 
+		///<summary>The member IDs and group numbers of a patient's plans, or of those of the patient's whole family: numbers that stay in a note although they look like a card's (TypedNotes).
+		///</summary>
+		public static List<string> GetNumbersOfPlans(long patNum,bool isFamily) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),patNum,isFamily);
+			}
+			string patNums=isFamily ? "SELECT member.PatNum FROM patient INNER JOIN patient member ON member.Guarantor=patient.Guarantor WHERE patient.PatNum="+POut.Long(patNum) : POut.Long(patNum);
+			string command="SELECT inssub.SubscriberID,insplan.GroupNum FROM patplan "
+				+"INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum "
+				+"INNER JOIN insplan ON insplan.PlanNum=inssub.PlanNum "
+				+"WHERE patplan.PatNum IN ("+patNums+")";
+			return Db.GetTable(command).Select().SelectMany(x => new[] { PIn.String(x["SubscriberID"].ToString()),PIn.String(x["GroupNum"].ToString()) }).Where(x => x!="").Distinct().ToList();
+		}
+
 		///<summary>Gets one InsSub from the db.</summary>
 		public static InsSub GetOne(long insSubNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

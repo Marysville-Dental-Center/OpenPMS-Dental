@@ -27,6 +27,9 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		}
 
 		private static void InsertUpTo500(object saved,List<Commlog> listCommlogs,CommlogOrigin commlogOrigin,TimeSpan? timeout) {
+			if(commlogOrigin!=CommlogOrigin.TextMessage) {//that is what was sent, as it was sent
+				listCommlogs.ForEach(x => x.Note=TypedNotes.OfCommlog(x.Note,null,x.PatNum));
+			}
 			ApiOperation apiOperation=ApiOperations.CreateCommlogs;
 			JsonObject body=new JsonObject { ["Origin"]=commlogOrigin.ToString(),["Items"]=new JsonArray(listCommlogs.Select(x => (JsonNode?)ToItem(x,commlogOrigin)).ToArray()) };
 			JsonObject jsonObjectAnswer=TaskCalls.Save<JsonObject>(saved,apiOperation,body,isCreating:true,timeout:timeout).Value!;
@@ -59,6 +62,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		///<summary>A new entry of the Commlog window; it gets its number and when it was entered. saved: the window, which sends an entry whose save got no answer again as it was
 		///and then changes it to what is shown now, so that nothing is entered twice and nothing typed since is lost.</summary>
 		internal static void InsertOfWindow(object saved,Commlog commlog,bool isAutosave,TimeSpan? timeout=null) {
+			commlog.Note=TypedNotes.OfCommlog(commlog.Note,null,commlog.PatNum);
 			ApiOperation apiOperation=ApiOperations.CreateCommlog;
 			bool wasAutosave=TaskCalls.GetKept(saved)?.Body["Autosave"]!=null;
 			ApiResponse<JsonObject>? apiResponseBefore=TaskCalls.SendKeptAgain<JsonObject>(saved,apiOperation,timeout);
@@ -80,6 +84,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 
 		///<summary>The request that adds an entry of the window.</summary>
 		internal static JsonObject MakeNew(Commlog commlog) {
+			commlog.Note=TypedNotes.OfCommlog(commlog.Note,null,commlog.PatNum);
 			JsonObject body=TaskCalls.ToCreate(commlog);
 			if(string.IsNullOrEmpty(commlog.Signature)) {
 				body.Remove(nameof(Commlog.Signature));
@@ -103,6 +108,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			ApiOperation apiOperation=ApiOperations.UpdateCommlog;
 			ApiResponse<JsonObject> apiResponse=Read(commlog.CommlogNum,timeout);
 			Commlog commlogStored=TaskCalls.ToRow<Commlog>(apiResponse.Value!,ApiOperations.GetCommlog);
+			commlog.Note=TypedNotes.OfCommlog(commlog.Note,() => (commlogOld??commlogStored).Note,commlog.PatNum);
 			List<ApiRowField> listChanged=TaskCalls.GetChanged(commlog,commlogOld??commlogStored);
 			if(commlogOld!=null && !TaskCalls.IsSame(commlogStored,commlogOld)) {
 				if(listChanged.Count>0 && TaskCalls.IsSame(commlogStored,commlog)) {

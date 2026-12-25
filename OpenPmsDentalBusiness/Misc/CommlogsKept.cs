@@ -78,9 +78,17 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Keeps an entry. False when it could not be written, which is noted in the log without what it says.</summary>
 		public bool Keep(Commlog commlog,JsonObject? body=null,string idempotencyKey="") {
+			string note;
+			try {
+				note=GetNoteToKeep(commlog);
+			}
+			catch(VendorDirect.CardNumberCheckException) {//a card number could be in it
+				Logger.WriteError("A commlog that was not saved when the program closed could not be checked for card numbers, so it was not kept on this computer.","Commlog");
+				return false;
+			}
 			CommlogKept commlogKept=new CommlogKept { Id=Guid.NewGuid().ToString("N"),Practice=_practice,UserNum=_userNum,DateTimeKept=_timeProvider.GetUtcNow(),
 				CommlogNum=commlog.CommlogNum,PatNum=commlog.PatNum,CommDateTime=commlog.CommDateTime,DateTimeEnd=commlog.DateTimeEnd,CommType=commlog.CommType,Mode=commlog.Mode_,
-				SentOrReceived=commlog.SentOrReceived,Note=commlog.Note??"",Body=body,IdempotencyKey=idempotencyKey };
+				SentOrReceived=commlog.SentOrReceived,Note=note,Body=body,IdempotencyKey=idempotencyKey };
 			try {
 				Directory.CreateDirectory(_folder);
 				byte[] arrayProtected=ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(commlogKept),_arrayEntropy,DataProtectionScope.CurrentUser);
@@ -90,6 +98,18 @@ namespace OpenPmsDentalBusiness {
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is CryptographicException) {
 				Logger.WriteError("A commlog that was not saved when the program closed could not be kept on this computer: "+ex.GetType().Name,"Commlog");
 				return false;
+			}
+		}
+
+		///<summary>Without a card number. The program may be closing because nothing answers: the numbers of the patient's plans are then not known, and one that looks like a card's is masked too.
+		///</summary>
+		private static string GetNoteToKeep(Commlog commlog) {
+			try {
+				return TypedNotes.OfCommlog(commlog.Note,commlog.CommlogNum==0 ? (Func<string?>?)null : () => Commlogs.GetOne(commlog.CommlogNum)?.Note,commlog.PatNum)??"";
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				Logger.WriteError("The plans of a commlog's patient could not be read as it was kept on this computer: "+ex.GetType().Name,"Commlog");
+				return VendorDirect.CardNote.WithoutCardNumbers(commlog.Note,null);
 			}
 		}
 

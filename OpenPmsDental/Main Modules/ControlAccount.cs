@@ -2784,7 +2784,11 @@ namespace OpenPmsDental {
 				PatientNote patientNoteOld=_patientNote.Copy();
 				PatientNote patientNoteShown=_patientNote;
 				long guarantor=_patient.Guarantor;
-				_patientNote.FamFinancial=textFinNote.Text;
+				string famFinancial=TypedNotes.OfFamily(textFinNote.Text,() => patientNoteOld.FamFinancial,_patient.PatNum);
+				if(famFinancial!=textFinNote.Text) {
+					textFinNote.Text=famFinancial;//the box shows what is stored
+				}
+				_patientNote.FamFinancial=famFinancial;
 				PatientNote patientNote=_patientNote.Copy();
 				IsFinNoteChanged=false;
 				PatientNoteL.Save(this,noteSave,textFinNote.Text,() => PatientNotes.Update(patientNote,patientNoteOld,guarantor),() => {
@@ -2813,7 +2817,11 @@ namespace OpenPmsDental {
 			if(IsUrgFinNoteChanged) {
 				Family familyShown=_family;
 				Patient patientOld=_family.ListPats[0].Copy();
-				_family.ListPats[0].FamFinUrgNote=textUrgFinNote.Text;
+				string famFinUrgNote=TypedNotes.OfFamily(textUrgFinNote.Text,() => patientOld.FamFinUrgNote,patientOld.PatNum);
+				if(famFinUrgNote!=textUrgFinNote.Text) {
+					textUrgFinNote.Text=famFinUrgNote;//the box shows what is stored
+				}
+				_family.ListPats[0].FamFinUrgNote=famFinUrgNote;
 				Patient patientNew=_family.ListPats[0].Copy();
 				IsUrgFinNoteChanged=false;
 				PatientNoteL.Save(this,noteSave,textUrgFinNote.Text,() => Patients.Update(patientNew,patientOld),() => {

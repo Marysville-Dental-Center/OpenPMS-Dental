@@ -126,6 +126,11 @@ namespace OpenPmsDentalBusiness{
 				return commlog.CommlogNum;
 			}
 			TaskCalls.CheckDirect("Commlogs.Insert");
+			commlog.Note=TypedNotes.OfCommlog(commlog.Note,null,commlog.PatNum);
+			return InsertRow(commlog);
+		}
+
+		private static long InsertRow(Commlog commlog) {
 			return Crud.CommlogCrud.Insert(commlog);
 		}
 
@@ -139,6 +144,9 @@ namespace OpenPmsDentalBusiness{
 			if(TaskCalls.IsRouted()) {//MA-ROUTE-TASKS
 				CommlogSaves.InsertMany(commlog,new List<Commlog> { commlog },commlogOrigin);
 				return commlog.CommlogNum;
+			}
+			if(commlogOrigin==CommlogOrigin.TextMessage) {//what was sent, as it was sent
+				return InsertRow(commlog);
 			}
 			return Insert(commlog);
 		}
@@ -165,6 +173,7 @@ namespace OpenPmsDentalBusiness{
 				CommlogSaves.Update(commlog,null);
 				return;
 			}
+			commlog.Note=TypedNotes.OfCommlog(commlog.Note,() => GetOne(commlog.CommlogNum)?.Note,commlog.PatNum);
 			Crud.CommlogCrud.Update(commlog);
 		}
 
@@ -180,6 +189,7 @@ namespace OpenPmsDentalBusiness{
 				CommlogSaves.Update(commlog,commlogOld);
 				return true;
 			}
+			commlog.Note=TypedNotes.OfCommlog(commlog.Note,() => commlogOld.Note,commlog.PatNum);
 			return Crud.CommlogCrud.Update(commlog,commlogOld);
 		}
 

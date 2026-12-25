@@ -260,6 +260,62 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Marks
 
+		#region Card numbers (api-ledger.md, section 9, number 80)
+		private const string TYPED=OpenPmsDentalTests.TypedNoteCases.Typed;
+		private const string STORED=OpenPmsDentalTests.TypedNoteCases.Stored;
+
+		[TestMethod]
+		public void ACardNumber_IsMaskedBeforeATaskItsNotesAndItsAttachmentsAreSent() {
+			B.Task task=NewTask();
+			task.ObjectType=B.TaskObjectType.Patient;
+			task.KeyNum=5;
+			task.Descript=TYPED;
+			task.DescriptOverride=TYPED;
+			TaskSaves.Create(new object(),task,new List<B.TaskNote> { new B.TaskNote { Note=TYPED,DateTimeNote=_dateTime } },
+				new List<B.TaskAttachment> { new B.TaskAttachment { Description=TYPED,TextValue=TYPED } },new List<long>(),isMarkUnread:false);
+			JsonObject body=_kit.GetBody();
+			CollectionAssert.AreEqual(Enumerable.Repeat(STORED,5).ToList(),new[] { body["Descript"],body["DescriptOverride"],body["Notes"]![0]!["Note"],body["Attachments"]![0]!["Description"],
+				body["Attachments"]![0]!["TextValue"] }.Select(x => (string?)x).ToList());
+			B.Task taskOld=StoredTask(x => { x.ObjectType=B.TaskObjectType.Patient; x.KeyNum=5; x.Descript=TYPED; });
+			task=taskOld.Copy();
+			task.TaskListNum=12;
+			TaskSaves.Update(new object(),task,taskOld);
+			_kit.AssertBody("{'TaskListNum':12}");//an old text that nobody changed
+			taskOld=StoredTask(x => { x.ObjectType=B.TaskObjectType.Patient; x.KeyNum=5; });
+			task=taskOld.Copy();
+			task.Descript=TYPED;
+			TaskSaves.Update(new object(),task,taskOld);
+			_kit.AssertBody("{'Descript':'"+STORED+"'}");
+			B.TaskNote taskNote=new B.TaskNote { TaskNum=31,UserNum=TasksKit.UserNumMe,Note=TYPED };
+			TaskSaves.AddNote(taskNote);
+			Assert.AreEqual(STORED,(string?)_kit.GetBody()["Note"]);
+			_kit.Store(taskNote);
+			B.TaskNote taskNoteOld=taskNote.Copy();
+			taskNote.Note=TYPED+", again";
+			TaskSaves.UpdateNote(taskNote,taskNoteOld);
+			_kit.AssertBody("{'Note':'"+STORED+", again'}");
+			B.TaskAttachment taskAttachment=new B.TaskAttachment { TaskNum=31,Description=TYPED,TextValue=TYPED };
+			TaskSaves.AddAttachment(taskAttachment,taskAttachment);
+			Assert.AreEqual(STORED+"|"+STORED,_kit.GetBody()["Description"]+"|"+_kit.GetBody()["TextValue"]);
+			B.TaskAttachment taskAttachmentOld=taskAttachment.Copy();
+			taskAttachment.Description=TYPED+", again";
+			TaskSaves.UpdateAttachment(taskAttachment,taskAttachmentOld);
+			_kit.AssertBody("{'Description':'"+STORED+", again'}");
+			Assert.IsFalse(_kit.Server.GetRequests().Any(x => x.Body.Contains("4111")),"No whole card number reaches the API.");
+		}
+
+		[TestMethod]
+		public void ATaskTheApiFindsACardNumberIn_IsRefusedInItsWords() {
+			B.Task taskOld=StoredTask();
+			B.Task task=taskOld.Copy();
+			task.Descript="Mine";
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"card_number","The task has a card number.");
+			Assert.IsFalse(OpenPmsDental.SetupListsL.TrySave(() => TaskSaves.Update(new object(),task,taskOld)));
+			Assert.AreEqual("The task has a card number.",_kit.ListShown.Single());
+			Assert.AreEqual("Call the lab",_kit.Stored<B.Task>(31).Descript);
+		}
+		#endregion Card numbers
+
 		#region Notes and attachments
 		[TestMethod]
 		public void ANoteOnADoneTask_KeepsItDone_UntilItsWindowCloses() {

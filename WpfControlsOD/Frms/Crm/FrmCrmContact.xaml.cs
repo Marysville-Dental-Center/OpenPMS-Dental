@@ -65,6 +65,8 @@ namespace OpenPmsDental {
 		private CommTimelineEntry? _commTimelineEntryBox;
 		private long _noteNumBox;
 		private string _eTagNoteBox="";
+		///<summary>The note as it was opened to be edited.</summary>
+		private string _textNoteBox="";
 		///<summary>CRM-2: the contact's texts read (newest first), the server's time of the last read (the next read asks for those changed since), how
 		///far the server's clock was ahead of the workstation's then, and when this window last sent a text (the fast read, 14.9).</summary>
 		private List<CommText> _listTexts=new List<CommText>();
@@ -1329,8 +1331,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			CommNote commNote;
+			long patNum=_commContact.PatNum??0;
 			try {
-				commNote=await CrmUi.RunAsync(this,() => _crmUi.Client.CreateNote(_contactNum,body,isPutInInbox,callNum,textNum));
+				commNote=await CrmUi.RunAsync(this,() => _crmUi.Client.CreateNote(_contactNum,body,isPutInInbox,callNum,textNum,patNum));
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ArgumentException) {
 				ShowNoteProblem(CrmUi.GetMessage(ex),isFromNoteBox);
@@ -1441,6 +1444,7 @@ namespace OpenPmsDental {
 			_commTimelineEntryBox=commTimelineEntry;
 			_noteNumBox=noteNum;
 			_eTagNoteBox=eTagNote;
+			_textNoteBox=text;
 			labelBoxProblem.Text="";
 			textBox.Text=text;
 			switch(crmHistoryBox) {
@@ -1508,8 +1512,10 @@ namespace OpenPmsDental {
 					}
 					long noteNum=_noteNumBox;
 					string eTag=_eTagNoteBox;
+					string bodyOld=_textNoteBox;
+					long patNum=_commContact.PatNum??0;
 					try {
-						await CrmUi.RunAsync(this,() => _crmUi.Client.UpdateNote(noteNum,body,eTag));
+						await CrmUi.RunAsync(this,() => _crmUi.Client.UpdateNote(noteNum,body,eTag,bodyOld,patNum));
 					}
 					catch(Exception ex) when(ex is ApiException || ex is ArgumentException) {
 						ShowNoteProblem(CrmUi.GetMessage(ex),false);

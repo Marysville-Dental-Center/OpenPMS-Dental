@@ -233,10 +233,11 @@ namespace OpenPmsDental {
 				Routed_Save();
 				return;
 			}
+			string description=TypedNotes.OfTask(textDescription.Text,() => TaskAttachmentCur.Description,_task);//the document gets the same one
 			if(TaskAttachmentCur.DocNum>0) { 
-				TaskAttachments.UpdateDocumentDescription(_document,textDescription.Text);
+				TaskAttachments.UpdateDocumentDescription(_document,description);
 			}
-			TaskAttachmentCur.Description=textDescription.Text;
+			TaskAttachmentCur.Description=description;
 			TaskAttachmentCur.TextValue=textValue.Text;
 			if(!TaskAttachmentCur.IsNew) {
 				TaskAttachments.Update(TaskAttachmentCur);
