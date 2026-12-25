@@ -460,8 +460,15 @@ preferences. This holds at every practice, and for every part of the claims area
 **The OpenPMS API as the connection.** Its transport tries a request once more by itself when the connection breaks, and the second answer may be about the first try. So `409`
 `idempotency_in_progress` and `record_busy`, a server error and a break all mean that the batch may be taken. The program asks for the very same batch, under the same key, until 130 seconds after the
 first try began: the API keeps the key for 120 seconds, and the same request then runs anew, after it has looked for the batch. An acknowledgement is sure, and so is a refusal: nothing was taken. Neither
-in time, or staff stop waiting: `Unknown`. The same rule holds while the program owns the area, where such a batch was "not sent" until now (bug 40): the doubt is recorded when the first answer is lost, before the
-wait, and taken back once the answer is sure. A refusal counts as the API's only with a problem code; one without may be a proxy's. A server error the program does not know means that nobody knows.
+in time, or staff stop waiting: `Unknown`. The same rule holds while the program owns the area, where such a batch was "not sent" until now (bug 40): the doubt is recorded before the
+hand-over, as for every connection, and taken back once the answer is sure. A refusal counts as the API's only with a problem code; one without may be a proxy's. A server error the program does not know means that nobody knows.
+
+**What the API answers** (specification of 2026-12-25): `503` `acknowledgement_unavailable`: it has the batch, and only its acknowledgement cannot be read now. It is asked for again; the claims went in any case, and
+the acknowledgement stays among the API's reports. `503` `batch_unreadable`: nobody knows.
+
+**A claim in doubt that went to the OpenPMS API** (LS-5). Before it is sent again, the API is asked for the batch by its number, not staff: it is the clearinghouse they would have to ask. It has the batch: the claims
+are not sent again, and staff read to set them to Sent. It does not have it 5 minutes after the try, or rejected it as a whole: nothing went, and there is no question. It cannot say: staff are asked, once, and
+"Ask the payer" does not ask about the same claims again.
 
 **No file, no "sent"** (owner, 2026-12-25; at every practice). With **Use Claim Export Path** off no file is made. Only EDS, EDS Medical and the OpenPMS API take the claims without one. For the others a send is refused before
 it has a number: the claims stay waiting, and staff read what to turn on. A plug-in may do the sending (the hook after the client program's launch): with one that has hooks the send goes on, and

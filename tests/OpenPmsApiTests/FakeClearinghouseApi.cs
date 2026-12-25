@@ -30,6 +30,9 @@ namespace OpenPmsApi.Tests {
 		public int CountBatchBusy { get; set; }
 		///<summary>So many batches are taken, but their answer is lost.</summary>
 		public int CountBatchAnswersLost { get; set; }
+		///<summary>So many times a batch that was taken is answered with this 503 in place of its acknowledgement.</summary>
+		public int CountBatchUnavailable { get; set; }
+		public string BatchUnavailableCode { get; set; }="acknowledgement_unavailable";
 		///<summary>What listClearinghouseBatches has, newest first.</summary>
 		public List<ClearinghouseBatch> ListBatchesTaken { get; }=new List<ClearinghouseBatch>();
 		///<summary>The connection breaks under so many batches after they arrived; whether the API then has the batch.</summary>
@@ -190,6 +193,11 @@ namespace OpenPmsApi.Tests {
 					_dictBatchesByKey[recordedRequest.GetHeader("Idempotency-Key")]=Ack;
 				}
 				return (0,"","","",false,true);
+			}
+			if(CountBatchUnavailable>0) {
+				CountBatchUnavailable--;
+				_dictBatchesByKey[recordedRequest.GetHeader("Idempotency-Key")]=Ack;
+				return FakeApiServer.Problem(503,BatchUnavailableCode,"The acknowledgement cannot be read now.");
 			}
 			if(CountBatchInProgress>0) {
 				CountBatchInProgress--;

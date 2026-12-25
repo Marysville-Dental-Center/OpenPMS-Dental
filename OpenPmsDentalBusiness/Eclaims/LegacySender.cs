@@ -501,7 +501,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private const int CLAIMS_NAMED_MAX=10;
 
 		///<summary>The claims as staff know them, a line for each.</summary>
-		internal static string GetClaimNames(IReadOnlyList<long> listClaimNums) {
+		public static string GetClaimNames(IReadOnlyList<long> listClaimNums) {
 			RecordNameBook recordNameBook=FuncReadNamesForTests!=null ? FuncReadNamesForTests(listClaimNums)
 				: RecordNameReader.ReadAsSeen(listClaimNums.Take(CLAIMS_NAMED_MAX).Select(x => (RecordKind.Claim,x)));
 			List<string> listLines=listClaimNums.Take(CLAIMS_NAMED_MAX).Select(x => {

@@ -93,8 +93,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public ClaimRunWaiting? FuncRunWaiting;
 		///<summary>Set for the file of a batch the OpenPMS API was asked about: told each file's path and content before it is written; false: too late, nothing is written.</summary>
 		internal Func<string,byte[],bool>? FuncBeforeFile;
-		///<summary>Set by Eclaims for a batch it has not recorded yet: called once it is not sure any more that the batch did not go, before anything waits.</summary>
-		internal Action? ActionInDoubt;
 		///<summary>Why the batch's file was not written, for the send's own message. "" for nothing, or when it was shown.</summary>
 		internal string ReasonNoFile="";
 		///<summary>WebMD's export folder is used by another send or retrieval: another time will do.</summary>

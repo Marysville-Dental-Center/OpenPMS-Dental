@@ -3372,12 +3372,12 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			if(!ClaimL.ConfirmUnconfirmed(new List<ClaimSendQueueItem> { claimSendQueueItemsArrayCA[0] })) {//LEGACY-SEND
+			if(!ClaimL.ConfirmUnconfirmed(new List<ClaimSendQueueItem> { claimSendQueueItemsArrayCA[0] },out List<long> listClaimNumsAsked)) {//LEGACY-SEND
 				return;
 			}
 			long deliveryNumWarned=_deliveryNumWarned;
 			_deliveryNumWarned=0;//one answer for one send
-			if(!ClaimL.ConfirmMayBeWithPayer(new List<long> { _claim.ClaimNum },out List<long> listClaimNumsConfirmed,deliveryNumWarned)) {
+			if(!ClaimL.ConfirmMayBeWithPayer(new List<long> { _claim.ClaimNum },out List<long> listClaimNumsConfirmed,deliveryNumWarned,listClaimNumsAsked:listClaimNumsAsked)) {
 				return;
 			}
 			//LEGACY-SEND: Canadian claims always go through the program's own connection. The OpenPMS API logs and dates what it sends itself.

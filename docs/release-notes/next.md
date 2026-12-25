@@ -317,7 +317,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   One that cannot be removed, because another program has it open, is no longer called not sent.
 - **Clearinghouses with a file for each claim (Dutch claims):** when one file of a batch could not be saved, those before it stayed to be picked up, while all the batch's claims waited to be sent again. They are taken back now.
 - **Claims sent through the OpenPMS API's connection, with Legacy Open Dental claims on:** when the connection broke, Open PMS said "Error sending" although the API may have had the claims, and they could go twice. It now asks
-  again for a few minutes whether the API has them. If there is no answer, it says that nobody knows, and asks before they are sent again ([port note](../port-notes/LEGACY-LS4.md)).
+  again for a few minutes whether the API has them. If there is no answer, it says that nobody knows. Before they are sent again Open PMS asks the API whether it has them, and asks you only when the API can't say. The same holds when the program or the computer
+  stopped while they were being sent ([port note](../port-notes/LEGACY-LS4.md)).
 - **ChangeHealthcare (WebMD) with one export folder for several computers:** one computer sends at a time; another is asked to try again. Two at once could send each other's claims.
   Getting reports waits the same way: by hand, Open PMS asks to try again; the automatic retrieval tries again at its next turn. And when a batch's file is gone from the folder before it was sent, Open PMS says that it is not known
   whether the claims went.

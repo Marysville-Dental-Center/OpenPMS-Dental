@@ -308,9 +308,9 @@ namespace BCLAIMTests {
 			}
 		}
 
-		///<summary>The program stops while it asks again: the doubt is recorded by then, so the next send asks a person first. Once the answer is sure, it goes.</summary>
+		///<summary>The program stops during the first try, or while it asks again: the doubt is recorded by then, so the claims are not simply sent again. Once the answer is sure, it goes.</summary>
 		[TestMethod]
-		public void AsReleased_TheDoubtIsRecorded_BeforeTheWait() {
+		public void AsReleased_TheDoubtIsRecorded_BeforeTheHandOver() {
 			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.OpenPmsApi);
 			Claim claim=InsertClaim();
 			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
@@ -323,6 +323,15 @@ namespace BCLAIMTests {
 			OpenPmsDentalBusiness.Api.ApiException Answer(int status,string code) => FakeLegacySendApi.Refuse("submitClearinghouseBatch",status,code);
 			bool IsAsked() => UnconfirmedSends.GetQuestion(new List<ClaimSendQueueItem> { GetQueueItem(claim.ClaimNum) })!="";
 			try {
+				Func<OpenPmsDentalBusiness.Api.ApiSession>? funcGetSession=OpenPmsApiClearinghouse.FuncGetSessionForTests;
+				OpenPmsApiClearinghouse.FuncGetSessionForTests=() => throw new ProgramStopsException();
+				Assert.ThrowsExactly<ProgramStopsException>(() => Send(clearinghouse,null,claim));
+				Assert.IsTrue(IsAsked());
+				//It is the API's to say, not staff's: its batch is found by its number.
+				Etrans etrans=UnconfirmedSendsAtApi.GetDoubts(OpenPmsApiClaimDelivery.GetHistoryForClaims(new List<long> { claim.ClaimNum }),OpenPmsApiClaimDelivery.GetCommBridgeFromCache).Single();
+				Assert.AreEqual((claim.ClaimNum,41),(etrans.ClaimNum,etrans.BatchNumber));
+				DataCore.NonQ("DELETE FROM etrans WHERE ClaimNum="+claim.ClaimNum);
+				OpenPmsApiClearinghouse.FuncGetSessionForTests=funcGetSession;
 				listAnswers.Add(Answer(504,"gateway_timeout"));
 				claimLaunchReport.FuncRunWaiting=(text,isCancelAllowed,messageCancel,action) => throw new ProgramStopsException();
 				Assert.ThrowsExactly<ProgramStopsException>(() => Send(clearinghouse,claimLaunchReport,claim));

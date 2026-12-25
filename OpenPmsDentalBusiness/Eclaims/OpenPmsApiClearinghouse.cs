@@ -220,6 +220,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>How the codes begin that say of a first try that the API could not keep the batch, so nothing went. After a try whose answer was lost they say nothing: a batch that was taken, and
 		///whose acknowledgement cannot be given back, has the same code.</summary>
 		private const string CODE_EVIDENCE="evidence_";
+		///<summary>The API took the batch, now or before, and only cannot give its acknowledgement back at this moment. (batch_unreadable, whether it took it cannot be read, is as any other
+		///failure of the server: nobody knows.)</summary>
+		private const string CODE_TAKEN="acknowledgement_unavailable";
 		///<summary>How long a batch without a sure answer is asked for again, from the start of its first try. The API keeps the key of that try for two minutes and says "in progress" until then; the
 		///same batch then runs anew, after the API has looked whether it has it: its answer is sure.</summary>
 		public static readonly TimeSpan TimeSpanAskedAgain=TimeSpan.FromSeconds(130);
@@ -231,15 +234,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageNoAnswer="The OpenPMS API did not say whether it has the claims.";
 		public const string MessageNumberInUse="Another batch with the same number was sent in the last 14 days, so these claims were not sent. Send them again: they get the next batch number.";
 
-		///<summary>Sends the batch's 837 to the API. True with its acknowledgement (a 999 or TA1) in ack; false with the reason in error, and then the
+		///<summary>Sends the batch's 837 to the API. True with its acknowledgement (a 999 or TA1) in ack ("" when the API has the batch but cannot give it back); false with the reason in error, and then the
 		///claims stay unsent. An acknowledgement is always this batch's own: the API refuses another one with the same numbers. funcSendAnyway: asked when the batch is refused because claims of it
 		///may be with the payer from an earlier send: true, they go all the same; false, staff do not send it (error is ""); null, nobody was asked (the API's reason). None: the API's reason.
 		///LEGACY-SEND: without a sure answer (the connection broke, the API is busy or failed), the very same batch is asked for again under the same key for TimeSpanAskedAgain: it is never taken
-		///twice. actionInDoubt: called before that wait. actionLost: called when nobody knows in the end whether it was taken; false is returned then too. claimRunWaiting: runs the waits away from the window's thread, with their
+		///twice. actionLost: called when nobody knows in the end whether it was taken; false is returned then too. claimRunWaiting: runs the waits away from the window's thread, with their
 		///progress window; staff may stop only the asking again. isWaitShown: also for the first try. actionWait and timeProvider: the tests'.</summary>
 		public static bool SendBatch(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,int batchNum,string x837,out string ack,
 			out string error,Action<TimeSpan>? actionWait=null,Func<IReadOnlyList<ProblemMayBeWithPayerItem>,bool?>? funcSendAnyway=null,Action? actionLost=null,
-			ClaimRunWaiting? claimRunWaiting=null,bool isWaitShown=false,TimeProvider? timeProvider=null,Action? actionInDoubt=null)
+			ClaimRunWaiting? claimRunWaiting=null,bool isWaitShown=false,TimeProvider? timeProvider=null)
 		{
 			ack="";
 			error="";
@@ -262,10 +265,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 					catch(ApiException ex) when(MayHaveBeenTaken(ex)) {
 						ApiLog.Write(textBatch+": no sure answer ("+ex.GetType().Name+", status "+ex.Status.ToString(CultureInfo.InvariantCulture)+" "+ex.Code+"); asked for again.");
-						actionInDoubt?.Invoke();
 						string? answerAgain=null;
 						bool isWaitedFor=true;
-						void Ask() => answerAgain=AskAgain(Submit,() => timeProviderUsed.GetElapsedTime(timestampFirst),actionWait);
+						bool isTaken=ex.Code==CODE_TAKEN;
+						void Ask() => answerAgain=AskAgain(Submit,() => timeProviderUsed.GetElapsedTime(timestampFirst),actionWait,() => isTaken=true);
 						if(claimRunWaiting!=null) {
 							isWaitedFor=claimRunWaiting(Lans.g("Eclaims",TextWaitAskingAgain),true,Lans.g("Eclaims",QuestionStopAsking),Ask);
 						}
@@ -273,6 +276,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 							Ask();
 						}
 						answer=isWaitedFor ? answerAgain : null;
+						if(answer==null && isTaken) {
+							ApiLog.Write(textBatch+" sent; its acknowledgement could not be read.");
+							return true;//the API keeps the acknowledgement among its reports
+						}
 						if(answer==null) {
 							ApiLog.Write(textBatch+": nobody knows whether it was taken"+(isWaitedFor ? "." : "; staff stopped waiting."));
 							error=Lans.g("Eclaims",MessageNoAnswer);
@@ -306,7 +313,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>The acknowledgement, once the API gives a sure answer; null when it does not in time, or staff stopped waiting (ODCancellation). Throws ApiException for a refusal: no try was
 		///taken.</summary>
-		private static string? AskAgain(Func<string> funcSubmit,Func<TimeSpan> funcElapsed,Action<TimeSpan>? actionWait) {
+		private static string? AskAgain(Func<string> funcSubmit,Func<TimeSpan> funcElapsed,Action<TimeSpan>? actionWait,Action actionTaken) {
 			CancellationToken cancellationToken=ODCancellation.Current;
 			for(int i=0;;i++) {
 				TimeSpan timeSpanLeft=TimeSpanAskedAgain-funcElapsed();
@@ -328,6 +335,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					return funcSubmit();
 				}
 				catch(ApiException ex) when(!IsRefusal(ex)) {
+					if(ex.Code==CODE_TAKEN) {
+						actionTaken();
+					}
 					if(isLast) {
 						return null;
 					}
@@ -345,7 +355,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		{
 			bool isLost=false;
 			if(SendBatch(clearinghouseApiClient??CreateClient(),clearinghouseClin,batchNum,x837,out string ack,out string error,actionWait,
-				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),() => isLost=true,claimLaunchReport.FuncRunWaiting,isWaitShown,timeProvider,claimLaunchReport.ActionInDoubt))
+				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),() => isLost=true,claimLaunchReport.FuncRunWaiting,isWaitShown,timeProvider))
 			{
 				return ClaimLaunchResult.Sent(ClaimHandedOver.Answered,acknowledgment:ack);
 			}

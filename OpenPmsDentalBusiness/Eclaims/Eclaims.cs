@@ -124,24 +124,13 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return false;
 			}
 			//Bug 36 (docs/specs/legacy-claims-sending.md): the claims were marked sent only after the hand-over. When the program, the computer or the database stopped in between, the
-			//clearinghouse had them and they waited to be sent as if they had never gone. Now nobody knows about them until it is known. The OpenPMS API as the connection answers at once: a doubt
-			//about its batch is recorded as soon as the first answer is lost, before it is asked again.
-			List<Etrans> listEtransInDoubt=null;
-			void RecordInDoubt() {
-				listEtransInDoubt=listEtransInDoubt??UnconfirmedSends.Record(clearinghouseClin.HqClearinghouseNum,queueItems,etype,batchNum,messageText,GetWhereToLook(batchNum),
-					Security.CurUser.UserNum);
-			}
-			if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
-				claimLaunchReport.ActionInDoubt=RecordInDoubt;
-			}
-			else {
-				RecordInDoubt();
-			}
+			//clearinghouse had them and they waited to be sent as if they had never gone. Now nobody knows about them until it is known.
+			List<Etrans> listEtransInDoubt=UnconfirmedSends.Record(clearinghouseClin.HqClearinghouseNum,queueItems,etype,batchNum,messageText,GetWhereToLook(batchNum),Security.CurUser.UserNum);
 			ClaimLaunchResult claimLaunchResult=HandOver(clearinghouseClin,queueItems,batchNum,messageText,medType,claimLaunchReport,actionShow);
 			claimLaunchReport.IsUnconfirmed=claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown;
 			if(!claimLaunchResult.IsSent) {
 				if(claimLaunchResult.IsCancelled) {
-					UnconfirmedSends.Remove(listEtransInDoubt??new List<Etrans>());
+					UnconfirmedSends.Remove(listEtransInDoubt);
 					return false;
 				}
 				return EndNotSent(clearinghouseClin,queueItems,etype,batchNum,messageText,claimLaunchResult.Reason,claimLaunchReport,actionShow,listEtransInDoubt);
@@ -176,7 +165,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 					queueItems[j].ClaimStatus="S";
 				}
 			}
-			UnconfirmedSends.Remove(listEtransInDoubt??new List<Etrans>());//each claim has its transaction of the send now
+			UnconfirmedSends.Remove(listEtransInDoubt);//each claim has its transaction of the send now
 			if(claimLaunchResult.Acknowledgment!="") {
 				//CH-API: the acknowledgement matches the batch's claims by batch number, so it is imported after they are marked sent.
 				OpenPmsApiClearinghouse.ImportAck(clearinghouseClin,claimLaunchResult.Acknowledgment,Security.CurUser.UserNum);

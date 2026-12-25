@@ -101,9 +101,9 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void SendClaims_AsksAndWarns() {
 			string send=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(","\n\t\t}\n");
-			AssertOrder(send,"if(!ConfirmUnconfirmed(listClaimSendQueueItems)) {","return listClaimSendQueueItemsRetVal;","Eclaims.SendBatch(");
+			AssertOrder(send,"if(!ConfirmUnconfirmed(listClaimSendQueueItems,out List<long> listClaimNumsAsked)) {","return listClaimSendQueueItemsRetVal;","listClaimNumsAsked:listClaimNumsAsked","Eclaims.SendBatch(");
 			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static bool ConfirmUnconfirmed(","\n\t\t}\n");
-			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","RunWaiting(","LegacySender.GetClaimNumsOpen(listClaimNums)","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsOpen)","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
+			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","RunWaiting(","LegacySender.GetClaimNumsOpen(listClaimNums)","UnconfirmedSendsAtApi.Read(","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled)","UnconfirmedSendsAtApi.MessageTaken","return false;","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
 			string validate=GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.cs","private void ValidateClaims(List<ClaimSendQueueItem>","\n\t\t}\n");
 			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true);");
 		}
@@ -127,7 +127,7 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void WhoSends_IsAskedWhereItMatters() {
 			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
-			AssertOrder(sendClaim,"new ClaimLaunchReport {","Context=LegacySendContext.EditClaim,IsResendReplacement=_isResendReplacement }","ResendClaimRouted(claimLaunchReport","Eclaims.SendBatch(");
+			AssertOrder(sendClaim,"out List<long> listClaimNumsAsked)","listClaimNumsAsked:listClaimNumsAsked)","new ClaimLaunchReport {","Context=LegacySendContext.EditClaim,IsResendReplacement=_isResendReplacement }","ResendClaimRouted(claimLaunchReport","Eclaims.SendBatch(");
 			const string EDIT_CLAIM_MOVE=@"OpenPmsDental\Forms\FormClaimEdit.ClaimsMove.cs";
 			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private bool ResendClaimRouted(","\n\t\t}\n"),"if(!ApiClaims.IsSendingTheApis()) {");
 			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private static bool IsReverseRefusedServed(","\n\t\t}\n"),"ApiClaims.IsClaimsAreaServed()","Canada comes later.");

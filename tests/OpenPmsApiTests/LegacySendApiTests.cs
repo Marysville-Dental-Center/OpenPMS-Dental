@@ -316,6 +316,50 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The API has the batch and cannot give its acknowledgement back: the claims went. That it cannot read whether it has the batch says nothing.</summary>
+		[TestMethod]
+		[DataRow("acknowledgement_unavailable",3,ClaimSendOutcome.Sent,true)]
+		[DataRow("acknowledgement_unavailable",1000,ClaimSendOutcome.Sent,false)]
+		[DataRow("batch_unreadable",3,ClaimSendOutcome.Sent,true)]
+		[DataRow("batch_unreadable",1000,ClaimSendOutcome.NotKnown,false)]
+		public void ABatchTaken_WhoseAcknowledgementCannotBeRead_Went(string code,int count,ClaimSendOutcome claimSendOutcome,bool hasAcknowledgment) {
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi { CountBatchUnavailable=count,BatchUnavailableCode=code };
+			_server.Clearinghouse=fakeClearinghouseApi;
+			TimeForWaits timeForWaits=new TimeForWaits();
+			ClaimLaunchResult claimLaunchResult=OpenPmsApiClearinghouse.Launch(new B.Clearinghouse { HqClearinghouseNum=3,CommBridge=B.EclaimsCommBridge.OpenPmsApi },new List<B.ClaimSendQueueItem>(),51,
+				FakeClearinghouseApi.MakeInterchange("HC","837",51),new ClaimLaunchReport(),isWaitShown:false,
+				new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session),timeForWaits.Wait,timeForWaits);
+			Assert.AreEqual((claimSendOutcome,hasAcknowledgment ? fakeClearinghouseApi.Ack : ""),(claimLaunchResult.Outcome,claimLaunchResult.Acknowledgment));
+		}
+
+		///<summary>Claims in doubt that went to the OpenPMS API: it says what it has, so staff are asked only about what it cannot say.</summary>
+		[TestMethod]
+		public void ClaimsInDoubtAtTheApi_AreAskedOfTheApi() {
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi();
+			_server.Clearinghouse=fakeClearinghouseApi;
+			DateTime dateTimeNow=DateTime.Now;
+			B.Etrans Doubt(long claimNum,int batchNum,int minutesAgo,long clearinghouseNum=3) => new B.Etrans { EtransNum=claimNum,ClaimNum=claimNum,BatchNumber=batchNum,ClearingHouseNum=clearinghouseNum,
+				DateTimeTrans=dateTimeNow.AddMinutes(-minutesAgo),Etype=B.EtransType.ClaimSent,Note=UnconfirmedSends.GetNote("Synthetic.") };
+			List<B.Etrans> listHistory=new List<B.Etrans> { Doubt(81,41,30),Doubt(82,41,30),Doubt(83,42,30),Doubt(84,43,1),Doubt(85,44,30),Doubt(86,45,30,clearinghouseNum:4),Doubt(87,0,30),Doubt(88,46,60) };
+			listHistory.Add(new B.Etrans { EtransNum=900,ClaimNum=88,BatchNumber=47,ClearingHouseNum=3,DateTimeTrans=dateTimeNow,Etype=B.EtransType.ClaimSent,Note="" });//went since
+			List<B.Etrans> listDoubts=UnconfirmedSendsAtApi.GetDoubts(listHistory,x => x==3 ? B.EclaimsCommBridge.OpenPmsApi : B.EclaimsCommBridge.EDS);
+			CollectionAssert.AreEquivalent(new long[] { 81,82,83,84,85,87 },listDoubts.Select(x => x.ClaimNum).ToList());
+			ClearinghouseBatch Batch(int number,string ackCode,params long[] arrayClaimNums) => new ClearinghouseBatch { BatchNum=number,GroupControlNumber=number.ToString(),InterchangeControlNumber="1",AckCode=ackCode,
+				DateTimeReceived=DateTimeOffset.Now.AddMinutes(-29),ImplementationGuide="005010X224A2",State="Received",
+				Claims=arrayClaimNums.Select(x => new ClearinghouseBatchClaimsItem { ClaimIdentifier="SYN"+x,ClaimNum=x }).ToList() };
+			fakeClearinghouseApi.ListBatchesTaken.AddRange(new[] { Batch(41,"Accepted",81,82),Batch(44,"Rejected",85) });
+			UnconfirmedSendsAtApi Read() => UnconfirmedSendsAtApi.Read(new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session),listDoubts,dateTimeNow);
+			UnconfirmedSendsAtApi unconfirmedSendsAtApi=Read();
+			CollectionAssert.AreEqual(new long[] { 81,82 },unconfirmedSendsAtApi.ListClaimNumsTaken);
+			CollectionAssert.AreEquivalent(new long[] { 83,85 },unconfirmedSendsAtApi.ListClaimNumsNotTaken,"It never came, or was rejected.");
+			CollectionAssert.AreEquivalent(new long[] { 84,87 },unconfirmedSendsAtApi.ListClaimNumsNotKnown,"Its try may still run; and one without a number.");
+			Assert.AreEqual(4,_server.GetRequests().Count(x => x.PathAndQuery.Contains("/clearinghouse/batches?")),"Once for each batch.");
+			_session=null!;
+			unconfirmedSendsAtApi=UnconfirmedSendsAtApi.Read(new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => throw new ApiUnavailableException("x","Synthetic.")),listDoubts,dateTimeNow);
+			CollectionAssert.AreEquivalent(new long[] { 81,82,83,84,85,87 },unconfirmedSendsAtApi.ListClaimNumsNotKnown);
+			Assert.AreEqual(0,unconfirmedSendsAtApi.ListClaimNumsTaken.Count+unconfirmedSendsAtApi.ListClaimNumsNotTaken.Count);
+		}
+
 		///<summary>Not even the session's renewal between two tries loses it.</summary>
 		[TestMethod]
 		public void ATryWhoseAnswerWasLost_IsKnownFromTheLaterTrysAnswer() {

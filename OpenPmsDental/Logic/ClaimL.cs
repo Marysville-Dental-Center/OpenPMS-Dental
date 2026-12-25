@@ -1055,35 +1055,60 @@ namespace OpenPmsDental {
 
 		///<summary>LEGACY-SEND: asks before claims are sent again of which nobody knows whether they went (UnconfirmedSends). True when there are none, or the
 		///user looked and wants to send them. Nothing is asked while the OpenPMS API sends: it has its own rules. While the program sends and the API keeps the claims, only those are
-		///asked about whose doubt is older than that (LS-4): the API refuses its own.</summary>
-		public static bool ConfirmUnconfirmed(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+		///asked about whose doubt is older than that (LS-4): the API refuses its own. Of claims that went to the OpenPMS API as the connection, it is asked instead of staff: those it has are not
+		///sent again. listClaimNumsAsked: the claims staff were asked about, so that ConfirmMayBeWithPayer does not ask again.</summary>
+		public static bool ConfirmUnconfirmed(List<ClaimSendQueueItem> listClaimSendQueueItems,out List<long> listClaimNumsAsked) {
+			listClaimNumsAsked=new List<long>();
 			if(OpenPmsApiClearinghouse.IsSendingTheApis()) {
 				return true;
 			}
-			HashSet<long> GetClaimNumsOpen(List<long> listClaimNums) {
-				if(!OpenPmsDentalBusiness.Api.ApiClaims.IsProgramSendingForApi()) {
+			List<long> listClaimNumsTaken=new List<long>();
+			List<long> listClaimNumsLeft=new List<long>();
+			HashSet<long> GetClaimNumsSettled(List<long> listClaimNums) {
+				bool isProgramSendingForApi=OpenPmsDentalBusiness.Api.ApiClaims.IsProgramSendingForApi();
+				List<Etrans> listEtransDoubts=UnconfirmedSendsAtApi.GetDoubts(OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNums),OpenPmsApiClaimDelivery.GetCommBridgeFromCache);
+				listClaimNumsLeft=listClaimNums;
+				if(!isProgramSendingForApi && listEtransDoubts.Count==0) {
 					return new HashSet<long>();
 				}
-				HashSet<long> hashSetClaimNums=new HashSet<long>();//stopped: asked about, as when the API does not answer
-				HashSet<long> hashSetClaimNumsRead=null;
-				if(RunWaiting(Lan.g("ClaimL","Asking the OpenPMS API about the claims..."),true,null,() => hashSetClaimNumsRead=LegacySender.GetClaimNumsOpen(listClaimNums))) {
-					hashSetClaimNums=hashSetClaimNumsRead;
+				HashSet<long> hashSetClaimNumsOpen=null;
+				UnconfirmedSendsAtApi unconfirmedSendsAtApi=null;
+				DateTime dateTimeNow=MiscData.GetNowDateTime();
+				if(!RunWaiting(Lan.g("ClaimL","Asking the OpenPMS API about the claims..."),true,null,() => {
+					hashSetClaimNumsOpen=LegacySender.GetClaimNumsOpen(listClaimNums);
+					listEtransDoubts.RemoveAll(x => hashSetClaimNumsOpen.Contains(x.ClaimNum));
+					unconfirmedSendsAtApi=UnconfirmedSendsAtApi.Read(OpenPmsApiClearinghouse.CreateClient(),listEtransDoubts,dateTimeNow);
+				})) {
+					return new HashSet<long>();//stopped: asked about, as when the API does not answer
 				}
-				return hashSetClaimNums;
+				listClaimNumsTaken=unconfirmedSendsAtApi.ListClaimNumsTaken;
+				HashSet<long> hashSetClaimNumsSettled=new HashSet<long>(hashSetClaimNumsOpen.Concat(listClaimNumsTaken).Concat(unconfirmedSendsAtApi.ListClaimNumsNotTaken));
+				listClaimNumsLeft=listClaimNums.FindAll(x => !hashSetClaimNumsSettled.Contains(x));
+				return hashSetClaimNumsSettled;
 			}
-			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsOpen);
+			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled);
+			listClaimNumsAsked=listClaimNumsLeft;
+			if(listClaimNumsTaken.Count>0) {
+				MessageBox.Show(Lan.g("ClaimL",UnconfirmedSendsAtApi.MessageTaken)+"\r\n"+LegacySender.GetClaimNames(listClaimNumsTaken)+"\r\n\r\n"
+					+Lan.g("ClaimL",UnconfirmedSendsAtApi.MessageTakenThen));
+				return false;
+			}
 			return question=="" || MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
 		///<summary>Before claims go out on any way (electronically by any clearinghouse, printed): warns when one of them went through the OpenPMS API before and may be with the payer,
 		///or when that could not be checked, with No as the default. True to go on. listClaimNumsConfirmed: those the user was warned of, whether they said Yes or No. deliveryNumConfirmed: a delivery the window
 		///has just asked about. isOthersStay: the window keeps the other claims selected after a No, and the question says so. A received claim is not asked about: the payer answered. Nothing is read for claims that never went through the API.</summary>
-		public static bool ConfirmMayBeWithPayer(List<long> listClaimNums,out List<long> listClaimNumsConfirmed,long deliveryNumConfirmed=0,bool isOthersStay=false) {
+		///listClaimNumsAsked: those ConfirmUnconfirmed has just asked about, which are not asked about again; the API still refuses one that it knows may be with the payer.
+		public static bool ConfirmMayBeWithPayer(List<long> listClaimNums,out List<long> listClaimNumsConfirmed,long deliveryNumConfirmed=0,bool isOthersStay=false,
+			List<long> listClaimNumsAsked=null)
+		{
 			listClaimNumsConfirmed=new List<long>();
 			if(listClaimNums.Count==0 || !OpenPmsApiClaimsToSend.IsShown()) {
 				return true;
 			}
 			List<long> listClaimNumsOpen=Claims.GetClaimsFromClaimNums(listClaimNums).FindAll(x => x.ClaimStatus!=ClaimStatus.Received.GetDescription(true)).Select(x => x.ClaimNum).ToList();
+			listClaimNumsOpen.RemoveAll(x => listClaimNumsAsked!=null && listClaimNumsAsked.Contains(x));
 			List<Etrans> listEtrans=OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNumsOpen);
 			if(OpenPmsApiClaimDelivery.GetClaimNumsSentThroughApi(listEtrans,OpenPmsApiClaimDelivery.GetCommBridgeFromCache).Count==0) {
 				return true;
@@ -1225,11 +1250,11 @@ namespace OpenPmsDental {
 					return listClaimSendQueueItemsRetVal;
 				}
 			}
-			if(!ConfirmUnconfirmed(listClaimSendQueueItems)) {//LEGACY-SEND
+			if(!ConfirmUnconfirmed(listClaimSendQueueItems,out List<long> listClaimNumsAsked)) {//LEGACY-SEND
 				return listClaimSendQueueItemsRetVal;
 			}
 			if(!ConfirmMayBeWithPayer(listClaimSendQueueItems.Select(x => x.ClaimNum).ToList(),out List<long> listClaimNumsConfirmed,
-				isOthersStay:listClaimNumsNotConfirmed!=null))
+				isOthersStay:listClaimNumsNotConfirmed!=null,listClaimNumsAsked:listClaimNumsAsked))
 			{
 				listClaimNumsNotConfirmed?.AddRange(listClaimNumsConfirmed);
 				return listClaimSendQueueItemsRetVal;
