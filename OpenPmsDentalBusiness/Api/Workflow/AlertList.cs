@@ -128,6 +128,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		CardTransaction,
 		///<summary>MA-ROUTE-LEDGER: a recurring charge that nobody knows (/recurringcharges/{n}): Card Transactions on its row.</summary>
 		RecurringChargeInDoubt,
+		///<summary>OpenMedLab (ActionKeys.MedLabNum), or the resource /medlabs/{n}: Medical Lab Edit on that lab, with its patient selected.</summary>
+		MedLab,
 	}
 
 	///<summary>ALERT-OPEN (docs/specs/alert-open-targets.md, "Tabs by what to do"; owner, 2026-12-19, "By what to do"): the Alerts window's tabs,
@@ -242,6 +244,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "Treatment Plan";
 					case AlertOpenKind.SetupPreferencesTreatPlan:
 						return "Preferences, Treat Plan - General";
+					case AlertOpenKind.MedLab:
+						return "Medical Lab Edit";
 				}
 				return "";
 			}
@@ -388,6 +392,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string ActionOpenPatient="OpenPatient";
 		///<summary>PAYER-FREQ: the action added 2026-12-19 within v1 (OpenPMS-Dental-API c292bee): the patient's treatment plan.</summary>
 		public const string ActionOpenTreatPlan="OpenTreatPlan";
+		///<summary>alert-open-targets.md, "OpenMedLab": a medical lab whose message has another name or birth date than its chart.</summary>
+		public const string ActionOpenMedLab="OpenMedLab";
 		///<summary>ALERT-OPEN: ActionKeys.SetupWindow's values (the specification's enum) and the kind each opens; compared exactly.</summary>
 		public static readonly IReadOnlyDictionary<string,AlertOpenKind> DictSetupWindows=new Dictionary<string,AlertOpenKind>(StringComparer.Ordinal) {
 			{ "Clearinghouses",AlertOpenKind.SetupClearinghouses },
@@ -414,7 +420,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>CH-AUTO-2: Mine's line when the provider's own read failed (the list read for everyone is filtered instead).</summary>
 		public const string LineMineCouldNotRead="Your provider's workflow alerts could not be read on their own; Mine shows those read with the others: ";
 		private static readonly Regex _regexResource=new Regex(@"^(?:/api/v1)?/(clearinghouse/deliveries|clearinghouse/batches|clearinghouse/payers|workflow/runs"
-			+@"|workflow/jobs|maintitems|supplies|providers)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
+			+@"|workflow/jobs|maintitems|supplies|providers|medlabs)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 		///<summary>OS-VENDOR: the program links' resources (a payment, a program link, CareCredit's rows with or without a row's number).</summary>
 		///<summary>NAMES: a Resource naming one record of the practice (/claims/{n}, /patients/{n}, ...).</summary>
 		private static readonly Regex _regexResourceRecord=new Regex(@"^(?:/api/v1)?/(claims|patients|appointments|procedures|tasks|payments|clearinghouse/deliveries|clearinghouse/mailings)/([1-9][0-9]{0,18})$",
@@ -835,6 +841,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return new AlertOpenTarget(AlertOpenKind.Supply,num,0);
 					case "providers":
 						return new AlertOpenTarget(AlertOpenKind.Provider,num,0);
+					case "medlabs":
+						return new AlertOpenTarget(AlertOpenKind.MedLab,num,0);
 				}
 			}
 			AlertOpenTarget? alertOpenTargetVendor=GetOpenTargetVendor(resource);
@@ -881,6 +889,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return GetTarget(AlertOpenKind.Patient,workflowAlertActionKeys.PatNum,patNum);
 				case ActionOpenTreatPlan://PAYER-FREQ: without a PatNum, today's Open by Resource
 					return GetTarget(AlertOpenKind.TreatPlan,workflowAlertActionKeys.PatNum,patNum);
+				case ActionOpenMedLab:
+					return GetTarget(AlertOpenKind.MedLab,workflowAlertActionKeys.MedLabNum,patNum);
 			}
 			return null;
 		}
@@ -928,6 +938,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case AlertOpenKind.CardTransaction:
 				case AlertOpenKind.RecurringChargeInDoubt:
 				case AlertOpenKind.Provider://the radiology order list
+				case AlertOpenKind.MedLab:
 					return AlertListTab.PatientsAppointments;
 				case AlertOpenKind.ProgramLink:
 				case AlertOpenKind.SetupClearinghouses:

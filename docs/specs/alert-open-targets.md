@@ -38,7 +38,7 @@ button opens:
 | Tab | The API's alerts that open | The program's own alerts |
 |---|---|---|
 | Claims | a delivery or batch, a mailing, a claim, an ERA, Attachments for the Claim, Payer Site Needs a Person, Edit Payer | those whose window is a claim window |
-| Patients and appointments | an appointment, a patient's account, a payment, CareCredit Transactions, the radiology order list | those whose window is a patient's or an appointment's |
+| Patients and appointments | an appointment, a patient's account, a payment, CareCredit Transactions, the radiology order list, a medical lab | those whose window is a patient's or an appointment's |
 | Setup | OpenSetup's windows, a program link's setup | those whose window is a setup window |
 | Jobs and system | a run or a job, maintenance, supplies, a task, nothing (no Open button) | the rest, and this computer's update notice |
 
@@ -88,6 +88,12 @@ Edit Appointment for the appointment, with its patient selected, as a program al
 
 The Account module on the patient, when the user may open the Account module (the module's own check). A patient not found opens nothing
 and says so.
+
+### OpenMedLab (ActionKeys.MedLabNum)
+
+Medical Lab Edit on the lab, with the other orders of its specimen and its patient selected, as the program's own alert for a lab with another name or birth date than its chart opens it
+([api-hl7.md](api-hl7.md), number 45); the Chart module's permission. Without the action or its number, the lab of the alert's `Resource`, `/medlabs/{n}`. A deleted lab: "This medical lab was deleted." It is on
+Patients and appointments (2026-12-24).
 
 ## Back to the specification
 

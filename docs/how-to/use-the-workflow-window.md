@@ -54,6 +54,7 @@ alert there, and it leaves the list by itself once its cause clears (the claim s
      ([Attachments chosen when the procedure is completed](send-claims-through-the-openpms-api.md#attachments-chosen-when-the-procedure-is-completed));
    - an appointment: **Edit Appointment**, with its patient selected;
    - a patient: the patient's **Account**;
+   - a medical lab with another name or birth date than its chart: **Medical Lab Edit**, which shows whom the laboratory's message is for;
    - a setting to fix: its setup window, on the page or record the alert names (for example **Preferences**, **Account - General** for
      the aging time, **Edit Clearinghouse**, **Edit Carrier**, **Front Desk Devices** on **PINs**, **Definitions** on **Payment Types**).
      Each opens only if you may open it from its menu; an alert whose record was deleted says so.

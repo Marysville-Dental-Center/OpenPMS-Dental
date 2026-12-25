@@ -409,6 +409,10 @@ namespace OpenPmsDental {
 						}
 						GlobalFormOpenDental.GoToModule(EnumModuleType.TreatPlan,patNum:alertOpenTarget.Num);
 						return;
+					case AlertOpenKind.MedLab://a medical lab with another name or birth date than its chart, as the program's own alert opens it (it asks for the Chart module)
+						OpenMedLab(alertOpenTarget.Num);
+						PollWorkflowAlertsSoon();
+						return;
 				}
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
