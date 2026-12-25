@@ -182,7 +182,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `AlertCheckFrequencySeconds` | int | 1 to 1,000,000 seconds; blank = 0 = off | `180` | W18 | Setup | I |  |
 | `AlertInactiveMinutes` | int | 1 to 1,000,000 minutes; blank = 0 = never | `0` | W18 | Setup | I |  |
 | `ImeCompositionCompatibility` ° | bool | "Text boxes use foreign language Input Method Editor (IME) composition" | `0` | W18 | Setup | K |  |
-| `CentralManagerSyncCode` ° | text | shown, and Clear blanks it; made by Central Manager |  | W18 | Setup | K | CM/CentralSyncHelper.cs:238, 311, 376; CM/FormCentralManager.cs:271 |
+| `CentralManagerSyncCode` ° | text | shown, and Clear blanks it; made by Central Manager |  | W18 | Setup | K | CM/CentralSyncHelper.cs:265, 338, 403; CM/FormCentralManager.cs:271 |
 | `WebServiceServerName` ° | text | a computer's name; blank = none |  | W18 | Setup | K |  |
 | `ClinicTrackLast` | text | `None`, `Workstation`, `User`, in English; shown with clinics | `Workstation` | W18 | Setup | K |  |
 | `AuditTrailEntriesDisplayed` ° | int as text | 1 to 10,000 | `500` | W18 | Setup | K |  |
@@ -600,7 +600,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `PasswordsMustBeStrong` ° | bool | "Passwords must be strong" | `0` | W9, W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:228 |
 | `PasswordsStrongIncludeSpecial` ° | bool | "Strong passwords require special character" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:205 |
 | `PasswordsWeakChangeToStrong` ° | bool | "Force password change if not strong" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:206 |
-| `SecurityLockIncludesAdmin` | bool | "Lock includes administrators"; logged (SecurityGlobal) | `0` | W10 | SecurityAdmin | K | CM/CentralSyncHelper.cs:253, 391; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:100 |
+| `SecurityLockIncludesAdmin` | bool | "Lock includes administrators"; logged (SecurityGlobal) | `0` | W10 | SecurityAdmin | K | CM/CentralSyncHelper.cs:280, 418; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:105 |
 | `SecurityLogOffAfterMinutes` ° | int | 0 or more minutes; blank = 0 = never | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:207 |
 | `UserNameManualEntry` ° | bool | "Manually enter log on credentials" | `0` | W10 | SecurityAdmin | K | F/FormGlobalSecurity.cs:203 |
 | `PatientSelectSearchMinChars` ° | int | 1 to 10 | `1` |  | Setup | C |  |
@@ -983,9 +983,9 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 
 | PrefName | Type | Values | New database | Permission | Written by | Operation |
 |---|---|---|---|---|---|---|
-| `SecurityLockDate` | date as text | a date; 0001-01-01 = none; logged (SecurityGlobal) | `0001-01-01` | Central Manager: SecurityAdmin; SecurityAdmin | CM/CentralSyncHelper.cs:251, 389; CM/FormCentralSecurity.cs:100; F/FormSecurityLock.cs:98 | – |
-| `SecurityLockDays` | int | 0 = none, 1 = today; above 3650 asks; logged (SecurityGlobal) | `0` | Central Manager: SecurityAdmin; SecurityAdmin | CM/CentralSyncHelper.cs:252, 390; CM/FormCentralSecurity.cs:101; F/FormSecurityLock.cs:99 | – |
-| `CentralManagerSecurityLock` ° | bool | 0, 1 | `0` | Central Manager: SecurityAdmin | CM/CentralSyncHelper.cs:254, 392; CM/FormCentralSecurity.cs:103 | – |
+| `SecurityLockDate` | date as text | a date; 0001-01-01 = none; logged (SecurityGlobal) | `0001-01-01` | Central Manager: SecurityAdmin; SecurityAdmin | CM/CentralSyncHelper.cs:278, 416; CM/FormCentralSecurity.cs:100; F/FormSecurityLock.cs:103 | – |
+| `SecurityLockDays` | int | 0 = none, 1 = today; above 3650 asks; logged (SecurityGlobal) | `0` | Central Manager: SecurityAdmin; SecurityAdmin | CM/CentralSyncHelper.cs:279, 417; CM/FormCentralSecurity.cs:101; F/FormSecurityLock.cs:104 | – |
+| `CentralManagerSecurityLock` ° | bool | 0, 1 | `0` | Central Manager: SecurityAdmin | CM/CentralSyncHelper.cs:281, 419; CM/FormCentralSecurity.cs:103 | – |
 | `BackupExcludeImageFolder` ° | bool | 0, 1 | `0` | Backup | F/FormBackup.cs:98 | – |
 | `ArchiveDoBackupFirst` ° | bool | 0, 1 | `1` | Backup | F/FormBackup.cs:99 | – |
 | `BackupFromPath` ° | text | a folder that ends with \ | `C:\mysql\data\` | Backup | F/FormBackup.cs:100 | – |
@@ -1049,7 +1049,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `InsBillingProv` ° | key | 0 the practice's, -1 the treating provider, else `provider` | `0` | Setup | F/FormPractice.cs:163, 166, 169; DI/DatabaseMaintenances.cs:8296 | – |
 | `ReplicationUserQueryServer` ° | key | `replicationserver`; 0 = none | `0` | ReplicationSetup | F/FormReplicationEdit.cs:59, 128, 133 | – |
 | `ReplicationFailureAtServer_id` ° | int | only ever set to 0 |  | ReplicationSetup | F/FormReplicationSetup.cs:253 | – |
-| `PayPlansIncludeInGlobalLock` | bool | stored the other way round: "Payment plans are not affected by the global lock" ticked = 0; no row = 1; logged (SecurityGlobal) | no row | SecurityAdmin | F/FormSecurityLock.cs:101 | – |
+| `PayPlansIncludeInGlobalLock` | bool | stored the other way round: "Payment plans are not affected by the global lock" ticked = 0; no row = 1; logged (SecurityGlobal) | no row | SecurityAdmin | F/FormSecurityLock.cs:106 | – |
 | `EasyNoClinics` ° | bool | the box unticked = 1; a click asks for Security Admin with a warning; saved and signalled before the others; log line under SecurityAdmin; asks to restart | `1` | SecurityAdmin, and ShowFeatures or SetupWizard for the window | O/Logic/RiskyStepL.cs:37 (`UpdateClinics`), for Show Features and the Setup Wizard | – |
 | `EasyHideCapitation` ° | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:160; UC/UserControlSetupWizFeatures.cs:66 | – |
 | `EasyHideMedicaid` ° | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:161; UC/UserControlSetupWizFeatures.cs:67 | – |

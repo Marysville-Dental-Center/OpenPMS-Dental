@@ -452,20 +452,11 @@ namespace OpenPmsDentalBusiness.Crud{
 		///<summary>Updates columns that do not have the 'IsNotCemtColumn' attribute. Uses the 'UserNumCEMT' column instead of the PK column.</summary>
 		public static void UpdateCemt(Userod userod) {
 			string command="UPDATE userod SET "
-				+"UserName             = '"+POut.String(userod.UserName)+"', "
-				+"Password             = '"+POut.String(userod.Password)+"', "
-				+"ClinicNum            =  "+POut.Long  (userod.ClinicNum)+", "
-				+"IsHidden             =  "+POut.Bool  (userod.IsHidden)+", "
-				+"TaskListInBox        =  "+POut.Long  (userod.TaskListInBox)+", "
-				+"AnesthProvType       =  "+POut.Int   (userod.AnesthProvType)+", "
-				+"DefaultHidePopups    =  "+POut.Bool  (userod.DefaultHidePopups)+", "
-				+"PasswordIsStrong     =  "+POut.Bool  (userod.PasswordIsStrong)+", "
-				+"ClinicIsRestricted   =  "+POut.Bool  (userod.ClinicIsRestricted)+", "
-				+"InboxHidePopups      =  "+POut.Bool  (userod.InboxHidePopups)+", "
-				+"DomainUser           = '"+POut.String(userod.DomainUser)+"', "
-				+"DateTLastLogin       =  "+POut.DateT (userod.DateTLastLogin)+", "
-				+"EClipboardClinicalPin= '"+POut.String(userod.EClipboardClinicalPin)+"', "
-				+"BadgeId              = '"+POut.String(userod.BadgeId)+"' "
+				+"UserName               = '"+POut.String(userod.UserName)+"', "
+				+"Password               = '"+POut.String(userod.Password)+"', "
+				+"IsHidden               =  "+POut.Bool  (userod.IsHidden)+", "
+				+"PasswordIsStrong       =  "+POut.Bool  (userod.PasswordIsStrong)+", "
+				+"IsPasswordResetRequired=  "+POut.Bool  (userod.IsPasswordResetRequired)+" "
 				+"WHERE UserNumCEMT = "+POut.Long(userod.UserNumCEMT);
 			Db.NonQ(command);
 		}

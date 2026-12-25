@@ -387,6 +387,10 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **Several clinics, one computer:** after a log-off the next user no longer goes on in the clinic that the user before had chosen in the menu. They start in their own, as Setup says; it could be a clinic they may not see.
 - Security: a restricted user sees only the clinics chosen for them, also without a default clinic; Database Maintenance keeps the restriction.
 - **A new clinic's own settings** (default billing type, benefits always to the patient, receive claims automatically) are the new clinic's. They were stored for Headquarters: the new clinic did not get them, and claims and patients without a clinic did.
+- **The global lock set by the Central Manager** cannot be changed in Preferences, Enterprise - General either, as in Global Security: Change and "Lock includes administrators" are off there, and the page says why.
+- **The Central Manager's push of users** writes only what its own Edit User sets: the user name, the password and its rules, and whether the user is hidden (the domain user too, while its domain login is on). A user's badge,
+  pin, clinics, inbox, popups and last log-on stay as the practice has them, and so does a membership in one of the practice's own user groups. A group's permissions are written only where they differ. With a deleted group
+  its memberships go too, and the result names the practice's users who are in no group any more. The lock date is stored as the program stores it.
 - Dashboard Setup: Set All needs Security Admin, as a click on Allowed does, and opening the window no longer changes which dashboards a group may use.
 - Edit Provider: a provider's hidden clinics stay with a save, and a user restricted to clinics no longer takes a provider out of clinics they don't see.
 - Dental school: the user name and password of a student or an instructor with Security Admin are changed only by a user with Security Admin.

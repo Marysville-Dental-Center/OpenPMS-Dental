@@ -265,10 +265,13 @@ namespace OpenPmsDental {
 			checkPasswordsMustBeStrong.Enabled=canEditSecurity;
 			checkPasswordsStrongIncludeSpecial.Enabled=canEditSecurity;
 			checkPasswordsWeakChangeToStrong.Enabled=canEditSecurity;
-			checkSecurityLockIncludesAdmin.Enabled=canEditSecurity;
+			//The Central Manager may keep the global lock for itself, as Global Security shows it too.
+			bool isCentralLock=PrefC.GetBool(PrefName.CentralManagerSecurityLock);
+			checkSecurityLockIncludesAdmin.Enabled=canEditSecurity && !isCentralLock;
 			textSecurityLogOffAfterMinutes.Enabled=canEditSecurity;
 			checkUserNameManualEntry.Enabled=canEditSecurity;
-			butChange.Enabled=butChange.Enabled && canEditSecurity;
+			butChange.Enabled=canEditSecurity && !isCentralLock;
+			labelGlobalDateLockDisabled.Visible=isCentralLock;
 			checkPasswordsMustBeStrong.Checked=PrefC.GetBool(PrefName.PasswordsMustBeStrong);
 			checkPasswordsStrongIncludeSpecial.Checked=PrefC.GetBool(PrefName.PasswordsStrongIncludeSpecial);
 			checkPasswordsWeakChangeToStrong.Checked=PrefC.GetBool(PrefName.PasswordsWeakChangeToStrong);
@@ -320,7 +323,9 @@ namespace OpenPmsDental {
 				Changed|=SaveSecurity(PrefName.PasswordsMustBeStrong,POut.Bool(checkPasswordsMustBeStrong.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsMustBeStrong,checkPasswordsMustBeStrong.Checked,SecuritySettings.LABEL_MUST_BE_STRONG),checkPasswordsMustBeStrong.Text);
 				Changed|=SaveSecurity(PrefName.PasswordsStrongIncludeSpecial,POut.Bool(checkPasswordsStrongIncludeSpecial.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsStrongIncludeSpecial,checkPasswordsStrongIncludeSpecial.Checked,SecuritySettings.LABEL_STRONG_SPECIAL),checkPasswordsStrongIncludeSpecial.Text);
 				Changed|=SaveSecurity(PrefName.PasswordsWeakChangeToStrong,POut.Bool(checkPasswordsWeakChangeToStrong.Checked),() => SecuritySettings.UpdateBool(PrefName.PasswordsWeakChangeToStrong,checkPasswordsWeakChangeToStrong.Checked,SecuritySettings.LABEL_WEAK_TO_STRONG),checkPasswordsWeakChangeToStrong.Text);
-				Changed|=SaveSecurity(PrefName.SecurityLockIncludesAdmin,POut.Bool(checkSecurityLockIncludesAdmin.Checked),() => SecuritySettings.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkSecurityLockIncludesAdmin.Checked,"Lock includes administrators"),checkSecurityLockIncludesAdmin.Text);
+				if(EditedPrefs.IsRecording || !PrefC.GetBool(PrefName.CentralManagerSecurityLock)) {//what was shown is always remembered; the Central Manager's lock is not written here
+					Changed|=SaveSecurity(PrefName.SecurityLockIncludesAdmin,POut.Bool(checkSecurityLockIncludesAdmin.Checked),() => SecuritySettings.UpdateBool(PrefName.SecurityLockIncludesAdmin,checkSecurityLockIncludesAdmin.Checked,"Lock includes administrators"),checkSecurityLockIncludesAdmin.Text);
+				}
 				Changed|=SaveSecurity(PrefName.SecurityLogOffAfterMinutes,POut.Int(PIn.Int(textSecurityLogOffAfterMinutes.Text,false)),() => SecuritySettings.UpdateInt(PrefName.SecurityLogOffAfterMinutes,PIn.Int(textSecurityLogOffAfterMinutes.Text,false),SecuritySettings.LABEL_LOG_OFF_MINUTES),label10.Text);
 				Changed|=SaveSecurity(PrefName.UserNameManualEntry,POut.Bool(checkUserNameManualEntry.Checked),() => SecuritySettings.UpdateBool(PrefName.UserNameManualEntry,checkUserNameManualEntry.Checked,SecuritySettings.LABEL_MANUAL_ENTRY),checkUserNameManualEntry.Text);
 			}

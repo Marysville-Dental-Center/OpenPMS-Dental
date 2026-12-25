@@ -19,6 +19,8 @@ namespace CentralManager {
 		private static bool _securityCentralLock;
 		private static string _syncCode;
 		private static List<DisplayReport> _listDisplayReports;
+		///<summary>Whether this tool's Edit User has the domain user, which is then pushed; else it is the practice's own.</summary>
+		private static bool _isDomainUserSet;
 
 		///<summary>Why a remote database is not synced (FORK-ROWS, docs/specs/fork-rows.md, section 2.3), or "" when it is at this database's fork
 		///schema level. ProgramVersion is the same sentinel on every adopted database, so it cannot tell two releases apart; the level can. A
@@ -63,11 +65,12 @@ namespace CentralManager {
 			//Get CEMT users, groups, and associated permissions
 			List<string> listSyncErrors=new List<string>();
 			_listCEMTUsers=Userods.GetUsersForCEMT();
-			_securityLockDate=PrefC.GetDate(PrefName.SecurityLockDate).ToShortDateString();
+			_securityLockDate=POut.Date(PrefC.GetDate(PrefName.SecurityLockDate),false);//as the program stores it, whatever this computer's date format
 			_securityLockDays=PrefC.GetInt(PrefName.SecurityLockDays);
 			_securityLockAdmin=PrefC.GetBool(PrefName.SecurityLockIncludesAdmin);
 			_securityCentralLock=PrefC.GetBool(PrefName.CentralManagerSecurityLock);
 			_syncCode=PrefC.GetString(PrefName.CentralManagerSyncCode);
+			_isDomainUserSet=PrefC.GetBool(PrefName.DomainLoginEnabled);
 			_listDisplayReports=DisplayReports.GetAll(true);
 			List<CentralUserData> listCentralUserData=new List<CentralUserData>();
 			List<UserGroup> listUserGroups = UserGroups.GetCEMTGroups();
@@ -83,6 +86,7 @@ namespace CentralManager {
 			string nameConflicts="";
 			string failedSyncCodes="";
 			string otherLevels="";
+			string usersInNoGroup="";
 			//FORK-ROWS: a database at another fork schema level is not synced (its permission tables may differ from this one's).
 			string schemaLevel=ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL)??"";
 			for(int i=0;i<listConns.Count;i++) {
@@ -95,21 +99,27 @@ namespace CentralManager {
 					odThread=new ODThread(ConnectAndSyncUsers,new object[] { listConns[i],listCentralDataForThreads,schemaLevel });
 					odThread.AddExceptionHandler((e) => {
 						string error=$"Connection '{GetServerNameDisplay((CentralConnection)odThread.Parameters[0])}' failed to sync users:\r\n{e}";
-						listSyncErrors.Add(error);
+						lock(listSyncErrors) {
+							listSyncErrors.Add(error);
+						}
 					});
 				}
 				else if(isLocks) {
 					odThread=new ODThread(ConnectAndSyncLocks,new object[] { listConns[i],schemaLevel });
 					odThread.AddExceptionHandler((e) => {
 						string error=$"Connection '{GetServerNameDisplay((CentralConnection)odThread.Parameters[0])}' failed to sync locks:\r\n{e}";
-						listSyncErrors.Add(error);
+						lock(listSyncErrors) {
+							listSyncErrors.Add(error);
+						}
 					});
 				}
 				else {
 					odThread=new ODThread(ConnectAndSyncAll,new object[] { listConns[i],listCentralDataForThreads,schemaLevel });
 					odThread.AddExceptionHandler((e) => {
 						string error=$"Connection '{GetServerNameDisplay((CentralConnection)odThread.Parameters[0])}' failed to sync all:\r\n{e}";
-						listSyncErrors.Add(error);
+						lock(listSyncErrors) {
+							listSyncErrors.Add(error);
+						}
 					});
 				}
 				odThread.GroupName="Sync";
@@ -126,6 +136,9 @@ namespace CentralManager {
 				failedSyncCodes+=((List<string>)listComplThreads[i].Tag)[2];
 				if(((List<string>)listComplThreads[i].Tag).Count>3) {
 					otherLevels+=((List<string>)listComplThreads[i].Tag)[3];
+				}
+				if(((List<string>)listComplThreads[i].Tag).Count>4) {
+					usersInNoGroup+=((List<string>)listComplThreads[i].Tag)[4];
 				}
 				listComplThreads[i].QuitAsync();
 			}
@@ -144,6 +157,10 @@ namespace CentralManager {
 			}
 			if(otherLevels!="") {
 				errorText+="Databases at another schema level, not synced:\r\n"+otherLevels+"Update these databases first.\r\n";
+			}
+			if(usersInNoGroup!="") {
+				errorText+="Synced, but these users of the practice were only in a user group that no longer exists, and are now in none:\r\n"+usersInNoGroup
+					+"Give them a user group there, in Setup, Security.\r\n";
 			}
 			if(string.IsNullOrWhiteSpace(errorText)) {
 				errorText="Done";
@@ -204,23 +221,33 @@ namespace CentralManager {
 				//Therefore, we will only allow the CEMT to grant all or deny all adjustment types (aka ignore group permissions FKey column for values other than 0).
 				centralUserData.ListGroupPermissions=RemoveFKeysForPermissions(centralUserData.ListGroupPermissions,EnumPermType.AdjustmentTypeDeny);
 				#endregion
-				List<GroupPermission> listGroupPerms=new List<GroupPermission>();
+				CentralUserods.Sync(centralUserData.ListUsers,ref listRemoteUsers,_isDomainUserSet);
 				for(int j=0;j<listRemoteCEMTUserGroups.Count;j++) {
 					if(centralUserData.UserGroup.UserGroupNumCEMT==listRemoteCEMTUserGroups[j].UserGroupNumCEMT) {
 						for(int k=0;k<centralUserData.ListGroupPermissions.Count;k++) {
 							centralUserData.ListGroupPermissions[k].UserGroupNum=listRemoteCEMTUserGroups[j].UserGroupNum;
 						}
-						listGroupPerms=GroupPermissions.GetPermsNoCache(listRemoteCEMTUserGroups[j].UserGroupNum);
+						//Only for a group found there: until then the grants have the number of this database's group.
+						CentralGroupPermissions.Sync(centralUserData.ListGroupPermissions,GroupPermissions.GetPermsNoCache(listRemoteCEMTUserGroups[j].UserGroupNum));
+						break;
 					}
 				}
-				CentralUserods.Sync(centralUserData.ListUsers,ref listRemoteUsers);
-				CentralGroupPermissions.Sync(centralUserData.ListGroupPermissions,listGroupPerms);
 			}
 			//Sync usergroup attaches
 			SyncUserGroupAttaches(listCentralUserData);
 			return listCentralUserData;
 		}
 
+		///<summary>Deletes the groups that this database no longer has, with their memberships. Returns a line naming the practice's own users who are in no group now, or "". No group is made up for
+		///them: who gives them rights is the practice.</summary>
+		private static string DeleteUserGroups(List<UserGroup> listUserGroups,string serverName) {
+			List<long> listUserNums=UserGroupAttaches.GetPracticeUserNumsNoCache(listUserGroups.Select(x => x.UserGroupNum).ToList());
+			for(int i=0;i<listUserGroups.Count;i++) {
+				UserGroups.DeleteNoCache(listUserGroups[i]);
+			}
+			List<string> listNames=Userods.GetNamesInNoGroupNoCache(listUserNums);
+			return listNames.Count==0 ? "" : serverName+": "+string.Join(", ",listNames)+"\r\n";
+		}
 
 		///<summary>Function used by threads to connect to remote databases and sync all settings.</summary>
 		private static void ConnectAndSyncAll(ODThread odThread) {
@@ -262,7 +289,9 @@ namespace CentralManager {
 			string nameConflicts="";
 			for(int i=0;i<_listCEMTUsers.Count;i++) {
 				for(int j=0;j<listRemoteUsers.Count;j++) {
-					if(listRemoteUsers[j].UserName==_listCEMTUsers[i].UserName && listRemoteUsers[j].UserNumCEMT==0) {//User doesn't belong to CEMT
+					if(string.Equals(listRemoteUsers[j].UserName,_listCEMTUsers[i].UserName,StringComparison.OrdinalIgnoreCase)//as Userods.Validate compares names
+						&& listRemoteUsers[j].UserNumCEMT==0)//User doesn't belong to CEMT
+					{
 						nameConflicts+=listRemoteUsers[j].UserName+" already exists in "+serverName+"\r\n";
 						nameConflict=true;
 						break;
@@ -270,7 +299,7 @@ namespace CentralManager {
 				}
 			}
 			if(nameConflict) {
-				odThread.Tag=new List<string>() { serverName,nameConflicts,"" };
+				odThread.Tag=new List<string>() { serverName+"\r\n",nameConflicts,"" };
 				return;//Skip on to the next connection.
 			}
 			#endregion Detect Conflicts
@@ -285,14 +314,12 @@ namespace CentralManager {
 			//Using a NoCache call to get all display reports (with an internal name set) from the remote database.
 			List<DisplayReport> listDisplayReportsRemote=DisplayReports.GetDisplayReportsNoCache();
 			SyncCentralUserData(listCentralUserData,listRemoteUsers,listRemoteCEMTUserGroups,listDisplayReportsRemote);
-			for(int j=0;j<listRemoteCEMTUserGroupsForDeletion.Count;j++) {
-				UserGroups.DeleteNoCache(listRemoteCEMTUserGroupsForDeletion[j]);
-			}
+			string usersInNoGroup=DeleteUserGroups(listRemoteCEMTUserGroupsForDeletion,serverName);
 			//Alert subscriptions are each practice's own (Edit User, Alert Subs): the sync neither reads nor writes them.
 			//Refresh server's cache of userods
 			Signalods.SetInvalidNoCache(InvalidType.Security);
 			SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"Enterprise Management Tool synced users.");
-			odThread.Tag=new List<string>() { "","","" };//No errors.
+			odThread.Tag=new List<string>() { "","","","",usersInNoGroup };//No errors.
 		}
 
 		///<summary>Function used by threads to connect to remote databases and sync user settings.</summary>
@@ -328,7 +355,9 @@ namespace CentralManager {
 			string nameConflicts="";
 			for(int i=0;i<_listCEMTUsers.Count;i++) {
 				for(int j=0;j<listRemoteUsers.Count;j++) {
-					if(listRemoteUsers[j].UserName==_listCEMTUsers[i].UserName && listRemoteUsers[j].UserNumCEMT==0) {//User doesn't belong to CEMT
+					if(string.Equals(listRemoteUsers[j].UserName,_listCEMTUsers[i].UserName,StringComparison.OrdinalIgnoreCase)//as Userods.Validate compares names
+						&& listRemoteUsers[j].UserNumCEMT==0)//User doesn't belong to CEMT
+					{
 						nameConflicts+=listRemoteUsers[j].UserName+" already exists in "+serverName+"\r\n";
 						nameConflict=true;
 						break;
@@ -351,14 +380,12 @@ namespace CentralManager {
 			//Using a NoCache call to get all display reports (with an internal name set) from the remote database.
 			List<DisplayReport> listDisplayReportsRemote=DisplayReports.GetDisplayReportsNoCache();
 			SyncCentralUserData(listCentralUserData,listRemoteUsers,listRemoteCEMTUserGroups,listDisplayReportsRemote);
-			for(int j=0;j<listRemoteCEMTUserGroupsForDeletion.Count;j++) {
-				UserGroups.DeleteNoCache(listRemoteCEMTUserGroupsForDeletion[j]);
-			}
+			string usersInNoGroup=DeleteUserGroups(listRemoteCEMTUserGroupsForDeletion,serverName);
 			//Alert subscriptions are each practice's own (Edit User, Alert Subs): the sync neither reads nor writes them.
 			//Refresh server's cache of userods
 			Signalods.SetInvalidNoCache(InvalidType.Security);
 			SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"Enterprise Management Tool synced users.");
-			odThread.Tag=new List<string>() { "","","" };//No errors.
+			odThread.Tag=new List<string>() { "","","","",usersInNoGroup };//No errors.
 		}
 
 		///<summary>Function used by threads to connect to remote databases and sync security lock settings.</summary>
@@ -370,7 +397,7 @@ namespace CentralManager {
 				connection.ConnectionStatus="OFFLINE";
 				return;
 			}
-			string remoteSyncCode=PrefC.GetString(PrefName.CentralManagerSyncCode);
+			string remoteSyncCode=PrefC.GetStringNoCache(PrefName.CentralManagerSyncCode);
 			if(remoteSyncCode!=_syncCode) {
 				if(remoteSyncCode=="") {
 					Prefs.UpdateStringNoCache(PrefName.CentralManagerSyncCode,_syncCode);//Lock in the sync code for the remote server.

@@ -17,6 +17,14 @@
     <Compile Include="..\Shared\TestUser.cs" Link="Shared\TestUser.cs" />
     <!-- Drives a window without showing it, and without message boxes. -->
     <Compile Include="..\Shared\BoxlessWindow.cs" Link="Shared\BoxlessWindow.cs" />
+    <!-- The Central Manager's push (CentralPushTests): the tool's own code, without its windows. -->
+    <Compile Include="..\..\CentralManager\Db\CentralConnectionHelper.cs" Link="CentralManager\CentralConnectionHelper.cs" />
+    <Compile Include="..\..\CentralManager\Db\CentralGroupPermissions.cs" Link="CentralManager\CentralGroupPermissions.cs" />
+    <Compile Include="..\..\CentralManager\Db\CentralSyncHelper.cs" Link="CentralManager\CentralSyncHelper.cs" />
+    <Compile Include="..\..\CentralManager\Db\CentralUserGroups.cs" Link="CentralManager\CentralUserGroups.cs" />
+    <Compile Include="..\..\CentralManager\Db\CentralUserods.cs" Link="CentralManager\CentralUserods.cs" />
+    <Compile Include="..\..\CentralManager\MessageBox.cs" Link="CentralManager\MessageBox.cs" />
+    <Compile Include="..\..\CentralManager\WindowInfo.cs" Link="CentralManager\WindowInfo.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

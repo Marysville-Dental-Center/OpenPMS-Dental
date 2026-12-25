@@ -955,19 +955,45 @@ namespace OpenPmsDentalBusiness {
 			return isPasswordChanged;
 		}
 
-		///<summary>Update for CEMT only.  Used when updating Remote databases with information from the CEMT.  Because of potentially different primary keys we have to update based on UserNumCEMT.</summary>
-		public static void UpdateCEMT(Userod userod) {
+		///<summary>Update for CEMT only.  Used when updating Remote databases with information from the CEMT.  Because of potentially different primary keys we have to update based on UserNumCEMT.
+		///Only what the tool's Edit User sets; badge, pin, clinics, inbox, popups and last log-on are the practice's own.  isDomainUserSet: the tool's domain login is on, so that window sets the
+		///domain user too.</summary>
+		public static void UpdateCEMT(Userod userod,bool isDomainUserSet=false) {
 			//This should never happen, but is a failsafe to prevent the overwriting of all non-CEMT users in the remote database.
 			if(userod.UserNumCEMT == 0) {
 				return;
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,isDomainUserSet);
 				return;
 			}
-			UserodCrud.UpdateCemt(userod);
-			//Goes with the password: who must change it in the Central Manager cannot log on here with the old one meanwhile (UserLogOn.ResetPasswordIfRequired).
-			Db.NonQ("UPDATE userod SET IsPasswordResetRequired="+POut.Bool(userod.IsPasswordResetRequired)+" WHERE UserNumCEMT="+POut.Long(userod.UserNumCEMT));
+			//IsPasswordResetRequired goes with the password: who must change it in the Central Manager cannot log on here with the old one meanwhile (UserLogOn.ResetPasswordIfRequired).
+			string command="UPDATE userod SET UserName="+DbHelper.ParamChar+"paramUserName,Password="+DbHelper.ParamChar+"paramPassword,IsHidden="+POut.Bool(userod.IsHidden)
+				+",PasswordIsStrong="+POut.Bool(userod.PasswordIsStrong)+",IsPasswordResetRequired="+POut.Bool(userod.IsPasswordResetRequired);
+			List<OdSqlParameter> listOdSqlParameters=new List<OdSqlParameter> {
+				new OdSqlParameter("paramUserName",OdDbType.Text,POut.StringParam(userod.UserName??"")),
+				new OdSqlParameter("paramPassword",OdDbType.Text,POut.StringParam(userod.Password??"")),
+			};
+			if(isDomainUserSet) {
+				command+=",DomainUser="+DbHelper.ParamChar+"paramDomainUser";
+				listOdSqlParameters.Add(new OdSqlParameter("paramDomainUser",OdDbType.Text,POut.StringParam(userod.DomainUser??"")));
+			}
+			Db.NonQ(command+" WHERE UserNumCEMT="+POut.Long(userod.UserNumCEMT),listOdSqlParameters.ToArray());
+		}
+
+		///<summary>For the Central Manager, once it has deleted user groups: the names of those of these users who are in no user group that is still there.  Read from the database.</summary>
+		public static List<string> GetNamesInNoGroupNoCache(List<long> listUserNums) {
+			if(listUserNums.IsNullOrEmpty()) {
+				return new List<string>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),listUserNums);
+			}
+			string command="SELECT userod.UserName FROM userod "
+				+"WHERE userod.UserNum IN ("+string.Join(",",listUserNums.Select(x => POut.Long(x)))+") "
+				+"AND NOT EXISTS (SELECT 1 FROM usergroupattach INNER JOIN usergroup ON usergroup.UserGroupNum=usergroupattach.UserGroupNum WHERE usergroupattach.UserNum=userod.UserNum) "
+				+"ORDER BY userod.UserName";
+			return Db.GetListString(command);
 		}
 
 		///<summary>DEPRICATED DO NOT USE. Use OpenPmsDentalBusiness.Authentication class instead.  For middle tier backward-compatability only.</summary>

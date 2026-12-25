@@ -100,7 +100,8 @@ namespace OpenPmsDentalBusiness{
 			return Crud.UserGroupAttachCrud.SelectMany(command);
 		}
 
-		///<summary>Gets all UserGroupAttaches from the database where the associated users or usergroups' CEMTNums are not 0.</summary>
+		///<summary>Gets the UserGroupAttaches from the database of the Central Manager's users in the Central Manager's groups.  Such a user can be in a practice's own group too: that is the
+		///practice's.</summary>
 		public static List<UserGroupAttach> GetForCEMTUsersAndUserGroups() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<UserGroupAttach>>(MethodBase.GetCurrentMethod());
@@ -109,8 +110,23 @@ namespace OpenPmsDentalBusiness{
 				SELECT usergroupattach.* 
 				FROM usergroupattach
 				INNER JOIN userod ON userod.UserNum = usergroupattach.UserNum
-					AND userod.UserNumCEMT != 0";
+					AND userod.UserNumCEMT != 0
+				INNER JOIN usergroup ON usergroup.UserGroupNum = usergroupattach.UserGroupNum
+					AND usergroup.UserGroupNumCEMT != 0";
 			return Crud.UserGroupAttachCrud.SelectMany(command);
+		}
+
+		///<summary>The practice's own users (not the Central Manager's) who are in one of these groups, from the database.</summary>
+		public static List<long> GetPracticeUserNumsNoCache(List<long> listUserGroupNums) {
+			if(listUserGroupNums==null || listUserGroupNums.Count==0) {
+				return new List<long>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listUserGroupNums);
+			}
+			string command="SELECT DISTINCT userod.UserNum FROM usergroupattach INNER JOIN userod ON userod.UserNum=usergroupattach.UserNum AND userod.UserNumCEMT=0 "
+				+"WHERE usergroupattach.UserGroupNum IN ("+string.Join(",",listUserGroupNums.Select(x => POut.Long(x)))+")";
+			return Db.GetListLong(command);
 		}
 
 		///<summary>Pass in a list of CEMT usergroupattaches, and this will return a list of corresponding local usergroupattaches.</summary>
@@ -196,16 +212,16 @@ namespace OpenPmsDentalBusiness{
 				UserGroupAttaches.Insert(listUserGroupAttachesAdd[i]);
 				Userod userod=listUserodsRemote.FirstOrDefault(x => x.UserNum==listUserGroupAttachesAdd[i].UserNum);
 				UserGroup userGroup=listUserGroupsRemote.FirstOrDefault(x => x.UserGroupNum==listUserGroupAttachesAdd[i].UserGroupNum);
-				SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"User: "+userod.UserName+" added to user group: "
-					+userGroup.Description+" by CEMT user: "+Security.CurUser.UserName);
+				SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"User: "+userod?.UserName+" added to user group: "
+					+userGroup?.Description+" by CEMT user: "+Security.CurUser.UserName);
 			}
 			for(int i=0;i<listUserGroupAttachesDel.Count;i++) {
 				rowsChanged++;
 				UserGroupAttaches.Delete(listUserGroupAttachesDel[i]);
 				Userod userod=listUserodsRemote.FirstOrDefault(x => x.UserNum==listUserGroupAttachesDel[i].UserNum);
 				UserGroup userGroup=listUserGroupsRemote.FirstOrDefault(x => x.UserGroupNum==listUserGroupAttachesDel[i].UserGroupNum);
-				SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"User: "+userod.UserName+" removed from user group: "
-					+userGroup.Description+" by CEMT user: "+Security.CurUser.UserName);
+				SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"User: "+userod?.UserName+" removed from user group: "
+					+userGroup?.Description+" by CEMT user: "+Security.CurUser.UserName);
 			}
 			return rowsChanged;
 		}

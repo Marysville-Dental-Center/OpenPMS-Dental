@@ -184,7 +184,7 @@ Database Maintenance's NewerDays check, test helpers and the adoption tools).
 - `DatabaseMaintenances.GroupPermissionInvalidNewerDays` (`:4763`, an Open Dental check): checks and fixes both tables under its existing
   name (no new method, so no new `databasemaintenance` row).
 - The Central Manager (`CentralManager/Db/CentralGroupPermissions.cs`, `CentralSyncHelper.cs:67, 193`) copies a central group's permissions to
-  each remote database through `GetPerms`, `GetPermsNoCache`, `DeleteNoCache` and `InsertNoCache`, so it follows the routing. Its connection
+  each remote database through `GetPerms`, `GetPermsNoCache`, `DeleteNoCache` and `InsertNoCache`, so it follows the routing and writes only the difference. Its connection
   check compares `ProgramVersion` (`FormCentralManager.cs:596-608`), which is the same sentinel on every adopted database, so it cannot tell
   two releases apart: it gains a comparison of `ForkSchemaLevel` and refuses to sync a database at another level ("update this database
   first"). Without it, a new Central Manager would fail on a remote database without the table. An older Central Manager can still

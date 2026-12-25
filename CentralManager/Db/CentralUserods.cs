@@ -7,8 +7,9 @@ using System.Text;
 namespace CentralManager {
 	public class CentralUserods {
 
-		///<summary>Syncs the database to reflect what is contained within listNew.  Compares entries based on UserNumCEMT rather than primary keys.</summary>
-		public static void Sync(List<Userod> listNew,ref List<Userod> listDB) {
+		///<summary>Syncs the database to reflect what is contained within listNew.  Compares entries based on UserNumCEMT rather than primary keys.
+		///isDomainUserSet: the tool's domain login is on, so its Edit User sets the domain user.</summary>
+		public static void Sync(List<Userod> listNew,ref List<Userod> listDB,bool isDomainUserSet) {
 			//Adding items to lists changes the order of operation. All inserts are completed first, then updates, then deletes.
 			List<Userod> listIns    =new List<Userod>();
 			List<Userod> listUpdNew =new List<Userod>();
@@ -60,15 +61,31 @@ namespace CentralManager {
 			}
 			//Commit changes to DB
 			for(int i=0;i<listIns.Count;i++) {
-				Userods.InsertNoCache(listIns[i]);
-				listDB.Add(listIns[i]);
+				Userod userod=GetForPractice(listIns[i],isDomainUserSet);
+				Userods.InsertNoCache(userod);
+				listDB.Add(userod);
 			}
 			for(int i=0;i<listUpdNew.Count;i++) {
-				Userods.UpdateCEMT(listUpdNew[i]);//listUpdNew gets populated by the list coming from the CEMT. Userods.Update uses primary key to update. Won't work.  Need to make new update.
+				Userods.UpdateCEMT(listUpdNew[i],isDomainUserSet);//listUpdNew gets populated by the list coming from the CEMT. Userods.Update uses primary key to update. Won't work.  Need to make new update.
 			}
 			//for(int i=0;i<listDel.Count;i++) {//Userods can never be deleted.
 			//	Userods.DeleteCEMT(listDel[i].SuperUserNum);
 			//}
+		}
+
+		///<summary>A user new in a practice, with what the tool sets. Badge, pins, clinic, inbox and log-ons are of the database they are set in.</summary>
+		private static Userod GetForPractice(Userod userod,bool isDomainUserSet) {
+			Userod userodNew=new Userod();
+			userodNew.UserNumCEMT=userod.UserNumCEMT;
+			userodNew.UserName=userod.UserName;
+			userodNew.Password=userod.Password;
+			userodNew.PasswordIsStrong=userod.PasswordIsStrong;
+			userodNew.IsPasswordResetRequired=userod.IsPasswordResetRequired;
+			userodNew.IsHidden=userod.IsHidden;
+			if(isDomainUserSet) {
+				userodNew.DomainUser=userod.DomainUser;
+			}
+			return userodNew;
 		}
 		
 	}

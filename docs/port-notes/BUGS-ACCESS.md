@@ -29,8 +29,21 @@ Fixes of the owner's rule of 2026-12-22, "fix all bugs as you find them", in the
 | What | The program now | Where | Tests (`AccessSettingsTests`) |
 |---|---|---|---|
 | Preferences, Enterprise - General | the settings Global Security has too, and the lock's Change button, need Security Admin here as there; they are logged, and strong passwords turned off asks and takes the users' marks off | `UserControlEnterpriseGeneral`, `SecuritySettings` | `EnterpriseGeneral_...` (3) |
+| The global lock under the Central Manager's lock | cannot be changed in either window that shows it, nor in Global Lock itself, which reads the setting again at Save | `UserControlEnterpriseGeneral`, `FormSecurityLock`; `FormGlobalSecurity` as before | `EnterpriseGeneral_UnderTheCentralLock_...` (2), `SecurityLock_UnderTheCentralLock_...`, `GlobalSecurity_UnderTheCentralLock_...` |
 | Global Security | any change reaches the other computers; the monthly backup reminder is touched only by its own box | `FormGlobalSecurity` | `GlobalSecurity_...` (5) |
 | Kiosk Manager | the closing password is shown to and changed by users with Setup; everything else is for all | `FormTerminalManager` | `KioskManager_...` (2) |
+
+## The Central Manager's push
+
+Tests: `CentralPushTests` (10), the tool's own code from one scratch database into a second.
+
+- **Users:** the push writes the user name, the password, whether it is strong and must be changed, and whether the user is hidden (`Userods.UpdateCEMT`; the columns of `Userod` that are not marked `IsNotCemtColumn`). The
+  domain user is written only while the tool's domain login is on, because its Edit User shows it only then. The rest is the practice's own, and a user new in the practice starts without it. Two user names that differ in
+  capitals only are a conflict, as in Edit User.
+- **Permissions:** only the difference is written, in both grant tables, new grants first (`CentralGroupPermissions.Sync`): the tables have no transactions.
+- **Memberships:** the push is about the tool's groups. A central user in a practice's own group stays in it (`UserGroupAttaches.GetForCEMTUsersAndUserGroups`).
+- **A deleted group** goes with its memberships and grants (`UserGroups.DeleteNoCache`). The practice's own users who are then in no group are named in the result; nobody is put in another group.
+- **The lock:** the date is stored as Global Lock stores it. Pushing the lock alone now compares the practice's sync code, as the other two pushes do.
 
 ## Restriction to clinics
 

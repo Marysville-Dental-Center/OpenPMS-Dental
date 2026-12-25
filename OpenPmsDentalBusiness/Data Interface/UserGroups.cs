@@ -180,18 +180,21 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 		
-		///<summary>Deletes without using the cache.  Doesn't check dependencies.  Useful for multithreaded connections.</summary>
+		///<summary>Deletes without using the cache, with every membership and grant of the group.  Doesn't check dependencies.  Useful for multithreaded connections.  The group itself goes last, so
+		///that the next push finishes one that stopped in between.</summary>
 		public static void DeleteNoCache(UserGroup userGroup) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroup);
 				return;
 			}
-			string command="DELETE FROM usergroup WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
+			string command="DELETE FROM usergroupattach WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
 			Db.NonQ(command);
 			command="DELETE FROM grouppermission WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
 			Db.NonQ(command);
 			//The group's grants of the program's own permissions (FORK-ROWS).
 			command="DELETE FROM "+GroupPermissions.TABLE_FORK_GROUP_PERMISSION+" WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
+			Db.NonQ(command);
+			command="DELETE FROM usergroup WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
 			Db.NonQ(command);
 		}
 

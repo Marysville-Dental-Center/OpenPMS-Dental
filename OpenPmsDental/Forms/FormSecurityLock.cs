@@ -68,6 +68,11 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			Prefs.RefreshCache();
+			if(PrefC.GetBool(PrefName.CentralManagerSecurityLock)) {//the windows that open this one have their button off; the lock may have come since
+				MsgBox.Show(this,"The global lock is set from the Central Management Tool and cannot be changed here.");
+				return;
+			}
 			if(!textDate.IsValid()) {
 				MsgBox.Show(this,"Please fix error first.");
 				return;

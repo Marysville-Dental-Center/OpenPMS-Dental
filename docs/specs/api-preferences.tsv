@@ -12,7 +12,7 @@ PopupsDisableTimeSpan	M-C	window	Setup	string	blank = none, else d.hh:mm:ss					
 AlertCheckFrequencySeconds	M-I	window	Setup	int	1 to 1,000,000 seconds; blank = 0 = off	180				page Main Window: Miscellaneous	Check alert interval in seconds	
 AlertInactiveMinutes	M-I	window	Setup	int	1 to 1,000,000 minutes; blank = 0 = never	0				page Main Window: Miscellaneous	Disable alert interval after this many minutes of user inactivity	
 ImeCompositionCompatibility	M-K	window	Setup	bool	0, 1	0				page Main Window: Miscellaneous	Text boxes use foreign language Input Method Editor (IME) composition	
-CentralManagerSyncCode	M-K	window	Setup	secret	shown, and Clear blanks it; made by Central Manager				CM/CentralSyncHelper.cs:238, 311, 376; CM/FormCentralManager.cs:271	page Main Window: Miscellaneous	Sync code for CEMT	
+CentralManagerSyncCode	M-K	window	Setup	secret	shown, and Clear blanks it; made by Central Manager				CM/CentralSyncHelper.cs:265, 338, 403; CM/FormCentralManager.cs:271	page Main Window: Miscellaneous	Sync code for CEMT	
 WebServiceServerName	M-K	window	Setup	string	a computer's name; blank = none					page Main Window: Miscellaneous	Update Server	
 ClinicTrackLast	M-K	window	Setup	string	None, Workstation, User, in English; shown with clinics	Workstation				page Main Window: Miscellaneous	Track Last Clinic By	
 AuditTrailEntriesDisplayed	M-K	window	Setup	int	1 to 10,000	500				page Main Window: Miscellaneous; as typed	Number of Audit Trail entries displayed	
@@ -297,7 +297,7 @@ OrthoChartLoggingOn	M-G	window	Setup	bool	0, 1	0				page Ortho	Ortho Chart: Turn
 PasswordsMustBeStrong	M-K	window	SecurityAdmin	bool	0, 1	0		turned off: the users' strong password marks are taken off (userod); log line under SecurityAdmin	F/FormGlobalSecurity.cs:228	page Enterprise - General	Passwords must be strong	
 PasswordsStrongIncludeSpecial	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:205	page Enterprise - General	Strong passwords require special character	
 PasswordsWeakChangeToStrong	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:206	page Enterprise - General	Force password change if not strong	
-SecurityLockIncludesAdmin	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityGlobal	CM/CentralSyncHelper.cs:253, 391; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:100	page Enterprise - General	Global Lock: Lock includes administrators	
+SecurityLockIncludesAdmin	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityGlobal	CM/CentralSyncHelper.cs:280, 418; CM/FormCentralSecurity.cs:102; F/FormSecurityLock.cs:105	page Enterprise - General	Global Lock: Lock includes administrators	
 SecurityLogOffAfterMinutes	M-K	window	SecurityAdmin	int	0 or more minutes; blank = 0 = never	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:207	page Enterprise - General	Automatic logoff time in minutes (0 to disable)	
 UserNameManualEntry	M-K	window	SecurityAdmin	bool	0, 1	0		log line under SecurityAdmin	F/FormGlobalSecurity.cs:203	page Enterprise - General	Manually enter log on credentials	
 PatientSelectSearchMinChars	M-C	window	Setup	int	1 to 10	1				page Enterprise - General	Select Patient: The number of characters entered into the search fields before filling the grid	
@@ -542,9 +542,9 @@ FamilyBalancerChangedSinceUseLastDayRun	M-J	other	Setup and SecurityAdmin	bool	0
 FamilyBalancerTimeRun	M-J	other	Setup and SecurityAdmin	time	a valid time	0001-01-01 00:00:00			Frm/FrmFamilyBalancerSetup.xaml.cs:85	stored yyyy-MM-dd HH:mm:ss, only the time counts	Family Balancer: Time to Run	
 FamilyBalancerChangedSinceNumDays	M-J	other	Setup and SecurityAdmin	int	0 to 255 days	0			Frm/FrmFamilyBalancerSetup.xaml.cs:87		Family Balancer: Changed Since, Days Before Today	
 FamilyBalancerDeleteAllTransfers	M-J	other	Setup and SecurityAdmin	bool	0, 1	0			Frm/FrmFamilyBalancerSetup.xaml.cs:89		Family Balancer: Delete All Transfers	
-SecurityLockDate	M-K	other	SecurityAdmin	date	a date; 0001-01-01 = none; logged (SecurityGlobal)	0001-01-01		log line	CM/CentralSyncHelper.cs:251, 389; CM/FormCentralSecurity.cs:100; F/FormSecurityLock.cs:98	date as text; Central Manager writes it too, with its own SecurityAdmin	Global Lock: Lock Date	
-SecurityLockDays	M-K	other	SecurityAdmin	int	0 = none, 1 = today; above 3650 asks; logged (SecurityGlobal)	0		log line	CM/CentralSyncHelper.cs:252, 390; CM/FormCentralSecurity.cs:101; F/FormSecurityLock.cs:99	Central Manager writes it too, with its own SecurityAdmin	Global Lock: Lock Days	
-CentralManagerSecurityLock	M-K	other	SecurityAdmin	bool	0, 1	0			CM/CentralSyncHelper.cs:254, 392; CM/FormCentralSecurity.cs:103	written in Central Manager only	Central Manager Security Lock	
+SecurityLockDate	M-K	other	SecurityAdmin	date	a date; 0001-01-01 = none; logged (SecurityGlobal)	0001-01-01		log line	CM/CentralSyncHelper.cs:278, 416; CM/FormCentralSecurity.cs:100; F/FormSecurityLock.cs:103	date as text; Central Manager writes it too, with its own SecurityAdmin	Global Lock: Lock Date	
+SecurityLockDays	M-K	other	SecurityAdmin	int	0 = none, 1 = today; above 3650 asks; logged (SecurityGlobal)	0		log line	CM/CentralSyncHelper.cs:279, 417; CM/FormCentralSecurity.cs:101; F/FormSecurityLock.cs:104	Central Manager writes it too, with its own SecurityAdmin	Global Lock: Lock Days	
+CentralManagerSecurityLock	M-K	other	SecurityAdmin	bool	0, 1	0			CM/CentralSyncHelper.cs:281, 419; CM/FormCentralSecurity.cs:103	written in Central Manager only	Central Manager Security Lock	
 BackupExcludeImageFolder	M-K	other	Backup	bool	0, 1	0			F/FormBackup.cs:98		Backup: Exclude image folder in backup or restore	
 ArchiveDoBackupFirst	M-K	other	Backup	bool	0, 1	1			F/FormBackup.cs:99		Remove Old Data: Backup before removing data	
 BackupFromPath	M-K	other	Backup	string	a folder that ends with \	C:\\mysql\\data\\			F/FormBackup.cs:100		Backup: Backup database FROM this folder	
@@ -608,7 +608,7 @@ PracticeDefaultBillType	M-K	other	Setup	long	definition BillingTypes, needed	40	
 InsBillingProv	M-K	other	Setup	long	0 the practice's, -1 the treating provider, else provider	0			F/FormPractice.cs:163, 166, 169; DI/DatabaseMaintenances.cs:8296		Default Insurance Billing Provider	
 ReplicationUserQueryServer	M-K	other	ReplicationSetup	long	replicationserver; 0 = none	0			F/FormReplicationEdit.cs:59, 128, 133		Replication: Temp Tables Allowed Server	
 ReplicationFailureAtServer_id	M-K	other	ReplicationSetup	int	only ever set to 0				F/FormReplicationSetup.cs:253		Replication Failure at Server_id	
-PayPlansIncludeInGlobalLock	M-K	other	SecurityAdmin	bool	0, 1			log line	F/FormSecurityLock.cs:101	no row = 1; logged (SecurityGlobal); no row in a new database; the box is stored the other way round	Payment plans are not affected by the global lock	1
+PayPlansIncludeInGlobalLock	M-K	other	SecurityAdmin	bool	0, 1			log line	F/FormSecurityLock.cs:106	no row = 1; logged (SecurityGlobal); no row in a new database; the box is stored the other way round	Payment plans are not affected by the global lock	1
 EasyNoClinics	M-K	other	SecurityAdmin	bool	0, 1	1		restart message; log line under SecurityAdmin	F/FormShowFeatures.cs:143; UC/UserControlSetupWizFeatures.cs:70	the window needs ShowFeatures or SetupWizard too; the box is stored the other way round; a click asks for SecurityAdmin with a warning; saved and signalled before the others; asks to restart	Show Features: Clinics (multiple office locations)	1
 EasyHideCapitation	M-K	other	ShowFeatures|SetupWizard	bool	0, 1	1		restart message	F/FormShowFeatures.cs:160; UC/UserControlSetupWizFeatures.cs:66	the box is stored the other way round; asks to restart	Show Features: Capitation	1
 EasyHideMedicaid	M-K	other	ShowFeatures|SetupWizard	bool	0, 1	1		restart message	F/FormShowFeatures.cs:161; UC/UserControlSetupWizFeatures.cs:67	the box is stored the other way round; asks to restart	Show Features: Medicaid	1

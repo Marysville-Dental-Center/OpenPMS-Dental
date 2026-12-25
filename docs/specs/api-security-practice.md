@@ -58,7 +58,7 @@ row; `SecurityLogs.DeleteWithMaxPriKey` (removed 2026-12-25); every writer of `D
 
 | Writer | Called by | Permission | Signal |
 |---|---|---|---|
-| `Userods.Insert` (`DI/Userods.cs:1013`) | Edit User, Save (`F/FormUserEdit.cs:462`), from Setup > Security > Users, Add | Admin | Security 19; UserClinics 67 and UserOdPrefs 100 when changed |
+| `Userods.Insert` (`DI/Userods.cs:1039`) | Edit User, Save (`F/FormUserEdit.cs:462`), from Setup > Security > Users, Add | Admin | Security 19; UserClinics 67 and UserOdPrefs 100 when changed |
 | the same | Edit User from Setup > Security > Add User | `AddNewUser` or Admin; else `Not authorized to add a new user.` | the same |
 | the same | Edit Provider, a new instructor (`F/FormProvEdit.cs:584`); Student Edit (`F/FormProvStudentEdit.cs:153`, 169) | the provider windows' (3.4) | on close: Providers 22 |
 | the same | Provider Setup, Create Users (`F/FormProviderSetup.cs:736`) | Admin | on close: Providers, Security |
@@ -67,16 +67,16 @@ row; `SecurityLogs.DeleteWithMaxPriKey` (removed 2026-12-25); every writer of `D
 | `Userods.Unlock` (`DI/Userods.cs:917`) | Edit User, Unlock (`F/FormUserEdit.cs:314`) | Admin | |
 | `Userods.UpdateBadgeId` | Setup > Security Badges (`W/FrmBadgeEdit.xaml.cs:55`) | `BadgeIdEdit` | Security |
 | `Userods.UpdateTaskListInBox` | Setup > Tasks > Inboxes (`F/FormTaskInboxSetup.cs:94`) | `Setup` | Security |
-| `Userods.UpdatePassword` (`DI/Userods.cs:976`) | File > User Password (`O/Logic/SecurityL.cs:32`); the change asked for at sign-in (`B/Misc/UserLogOn.cs:109`) | one's own password: signed in. A user of the Central Manager: `Use the CEMT tool to change your password.` | Security |
+| `Userods.UpdatePassword` (`DI/Userods.cs:1002`) | File > User Password (`O/Logic/SecurityL.cs:32`); the change asked for at sign-in (`B/Misc/UserLogOn.cs:109`) | one's own password: signed in. A user of the Central Manager: `Use the CEMT tool to change your password.` | Security |
 | `Userods.SetPasswordOfAdminWithoutPassword` (`DI/Userods.cs:616`) | signing in, when no administrator has a way to log on ([ANS-ACCESS](../port-notes/ANS-ACCESS.md#blank-passwords)) | the rule itself | Security |
-| `Userods.CopyUser` (`DI/Userods.cs:1173`) | Security > Users, Copy (`F/FormSecurity.cs:83`) | Admin | Security, UserClinics |
+| `Userods.CopyUser` (`DI/Userods.cs:1199`) | Security > Users, Copy (`F/FormSecurity.cs:83`) | Admin | Security, UserClinics |
 | `Userods.CheckUserAndPassword`, `RecordLogOnAttempt`, `UpdateDateTLastLogin` | every sign-in, and a change of the signing user (4.1) | | |
 | `Userods.UpdateUserGroupsForDentalSchools` | Dental School Setup, "Update all existing students to this user group?" (`F/FormDentalSchoolSetup.cs:45`; instructors 77) | Admin | |
 | `Userods.ResetStrongPasswordFlags` | "Passwords must be strong" turned off | Admin | already in `savePreferences` |
 | `Userods.DisassociateTaskListInBox` | a task list archived (`DI/TaskLists.cs:648`) | the tasks' area | Security |
 | `DatabaseMaintenances.UserodInvalidClinicNum`, `UserodInvalidRestrictedClinic` | Database Maintenance | the window's | |
 
-**Checks of a user** (`Userods.Validate`, `DI/Userods.cs:1041`), in this order, exact text:
+**Checks of a user** (`Userods.Validate`, `DI/Userods.cs:1067`), in this order, exact text:
 
 1. The user is not hidden, and a user of the Central Manager has the name: `UserName already in use by CEMT member.`; any other user has it: `UserName already in use.` Hidden users count too. Names compare as the
    column's collation does, without case.
@@ -110,7 +110,7 @@ a user already refuses the whole: `Not allowed to create users on providers whic
 What the program does is in [ANS-ACCESS](../port-notes/ANS-ACCESS.md) (start passwords, blank passwords, badges) and [BUGS-ACCESS](../port-notes/BUGS-ACCESS.md). What the API needs of it:
 
 - **Only the salted hash of a password is stored.** A new user gets a random start password unless one is typed; it is shown once, and must be changed at the first log on (`IsPasswordResetRequired`).
-- **Strong passwords** (`Userods.IsPasswordStrong`, `DI/Userods.cs:1260`) are checked by the program, where the password is typed. Whether one is strong is stored with it
+- **Strong passwords** (`Userods.IsPasswordStrong`, `DI/Userods.cs:1286`) are checked by the program, where the password is typed. Whether one is strong is stored with it
   (`PasswordIsStrong`). A weak one is refused with `PasswordsMustBeStrong`; with `PasswordsWeakChangeToStrong` too it must be changed at sign-in:
   `You must change your password to a strong password due to the current Security settings.`
 - **One's own password** (`F/FormUserPassword.cs`): the current one first, `Current password incorrect.`; `Password may not be blank.`
@@ -309,13 +309,15 @@ A clinic's own values are rows of `clinicpref` (signal ClinicPrefs 75); the prac
 ### 3.10 The Central Manager
 
 A program of its own, built and not shipped ([net10-plan.md](net10-plan.md)), for a group of practices. It opens its own database and each practice's. Security > Sync writes into the practices' databases
-(`CM/Db/CentralSyncHelper.cs:217`), one thread each:
+(`CM/Db/CentralSyncHelper.cs:253`), one thread each:
 
 1. `CentralManagerSyncCode` must match, and the schema level must be the same.
 2. The global lock, and that the practice's window may not change it (`CentralManagerSecurityLock`); signal Prefs; log `SecurityAdmin`: `Enterprise Management Tool updated security settings`.
 3. A name taken by a practice's own user stops it: `<UserName> already exists in <server>`.
-4. Groups by `UserGroupNumCEMT`: added, renamed; then for each its users by `UserNumCEMT` and its grants, reports matched by `InternalName`, single adjustment types left out; then memberships, log
-   `User: <a> added to user group: <b> by CEMT user: <c>` or `removed from`; then groups the Central Manager no longer has are deleted.
+4. Groups by `UserGroupNumCEMT`: added, renamed; then for each its users by `UserNumCEMT` (`UserName`, `Password`, `PasswordIsStrong`, `IsPasswordResetRequired`, `IsHidden`, and `DomainUser` while the
+   Central Manager's domain login is on; the other columns are the practice's) and the difference of its grants, reports matched by `InternalName`, single adjustment types left out; then memberships in the Central
+   Manager's groups, log `User: <a> added to user group: <b> by CEMT user: <c>` or `removed from`; then groups the Central Manager no longer has are deleted with their memberships, and the result names the
+   practice's own users who are in no group now.
 5. Signal Security; log `Enterprise Management Tool synced users.` Alert subscriptions are left alone.
 
 It also reads the practices for its patient search and reports; those are reads and wait for them.
