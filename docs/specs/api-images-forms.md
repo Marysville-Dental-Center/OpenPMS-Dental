@@ -874,6 +874,10 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
 74. `OpenPmsDentalBusiness/Bridges/Pearl/Pearl.cs` `ProcessResultsForOneImage`: a tooth part whose list of points was missing stopped the whole answer of the image analysis; one with an empty list was stored as a
     drawing without points, which GDI+ refuses, so the image could not be drawn any more (also `ImageHelper.DrawDrawings`, `ControlImageDisplay.cs`). **Fixed in the program**: such a finding is left out, the others are
     saved, and one that is stored already draws nothing (`AnalysisRouteTests.AFindingWithoutPoints_IsLeftOut_AndTheOthersAreSaved`, `AStoredDrawingWithoutPoints_DrawsNothing`, which fail without the fix).
+75. Images in the database (`InDatabase`): `eobattach.RawBase64` is a `text` (65,535 characters) and `document.RawBase64` a `mediumtext` (16,777,215), and with the blank `sql_mode` of the program's sessions MariaDB
+    cuts what doesn't fit without an error, so an EOB of more than 49,149 bytes and a document of more than 12,582,909 were stored damaged. `ehramendment.RawBase64` (`longtext`) holds any file, `document.Thumbnail`
+    is never filled, button images are 22x22 or 20x20, and an invoice kept in the database was checked already. **Fixed in the program**: such a file is refused before anything is stored, with its size, the limit and what to do
+    (`ImagesInDatabase`); the other files of an import go on, and one that was cut says so when it is opened, exported or sent (its length is the column's) (`ImagesInDatabaseDbTests`). **API**: refuse it the same way.
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

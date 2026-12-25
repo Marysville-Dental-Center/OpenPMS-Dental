@@ -460,7 +460,7 @@ namespace OpenPmsDental {
 			};
 			sendStatementsIO.FuncGetPdfDocument=(rawBase64,savedPdfPath) => {
 				if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
-					byte[] rawData=Convert.FromBase64String(rawBase64);
+					byte[] rawData=ImagesInDatabase.FromRawBase64Document(rawBase64);
 					using(Stream stream=new MemoryStream(rawData)) {
 						return PdfReader.Open(stream,PdfDocumentOpenMode.Import);
 					}

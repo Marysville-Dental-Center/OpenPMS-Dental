@@ -1248,7 +1248,7 @@ namespace OpenPmsDental{
 					document=ImageStore.Import(e.ListFileNames[i],e.DefNumNew,_patient);//Makes log
 				}
 				catch(Exception ex) {
-					MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+e.ListFileNames[i]);
+					MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,e.ListFileNames[i],Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+e.ListFileNames[i]));
 					continue;
 				}
 				if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(document.DocCategory)) {
@@ -2917,7 +2917,7 @@ namespace OpenPmsDental{
 				doc=ImageStore.Import(tempFile,GetCurrentCategory(),_patient);
 			}
 			catch(Exception ex) {
-				MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ") + ex.Message + ": " + tempFile);
+				MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,"",Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+tempFile));
 				copied = false;
 			}
 			if(copied) {

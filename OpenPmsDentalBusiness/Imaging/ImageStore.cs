@@ -327,7 +327,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			byte[] bytesRaw;
 			try {
-				bytesRaw=Convert.FromBase64String(doc.RawBase64);
+				bytesRaw=ImagesInDatabase.FromRawBase64Document(doc.RawBase64);
+			}
+			catch(ImageInDatabaseException ex) {
+				return new DicomImageReadResult(DicomImageReadStatus.FileError,ex.Message,null,null);
 			}
 			catch(Exception) {//null or not base64
 				return new DicomImageReadResult(DicomImageReadStatus.FileError,"The document holds no image data.",null,null);
@@ -404,6 +407,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {
 				if(HasImageExtension(doc.FileName)) {
+					ImagesInDatabase.ThrowIfCutDocument(doc.RawBase64);
 					return PIn.Bitmap(doc.RawBase64);
 				}
 				else {
@@ -460,6 +464,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {
 				if(HasImageExtension(eob.FileName)) {
+					ImagesInDatabase.ThrowIfCutEob(eob.RawBase64);
 					values[0]= PIn.Bitmap(eob.RawBase64);
 				}
 				else {
@@ -574,7 +579,7 @@ namespace OpenPmsDentalBusiness {
 				if(string.IsNullOrEmpty(doc.RawBase64)) {
 					return new byte[0];
 				}
-				return Convert.FromBase64String(doc.RawBase64);
+				return ImagesInDatabase.FromRawBase64Document(doc.RawBase64);
 			}
 			byte[] arrayBytes=GetBytes(doc,patFolder);
 			return arrayBytes??new byte[0];
@@ -598,7 +603,7 @@ namespace OpenPmsDentalBusiness {
 				CloudStorage.Upload(patFolder,doc.FileName,arrayBytes);
 			}
 			else {//InDatabase
-				doc.RawBase64=Convert.ToBase64String(arrayBytes);
+				doc.RawBase64=ImagesInDatabase.ToRawBase64Document(arrayBytes);
 			}
 		}
 
@@ -1212,7 +1217,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary> Save a Document to another location on the disk (outside of Open Dental). </summary>
 		public static void Export(string saveToPath,Document doc,Patient pat) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
-				byte[] rawData=Convert.FromBase64String(doc.RawBase64);
+				byte[] rawData=ImagesInDatabase.FromRawBase64Document(doc.RawBase64);
 				using(FileStream file=new FileStream(saveToPath,FileMode.Create,FileAccess.Write)) {
 					file.Write(rawData,0,rawData.Length);
 					file.Close();
@@ -1229,6 +1234,7 @@ namespace OpenPmsDentalBusiness {
 		///replaced in every storage mode, as Export does for a document (S0-6: with an A to Z folder this failed); the Save dialog asks first.</summary>
 		public static void ExportEobAttach(string saveToPath,EobAttach eob) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+				ImagesInDatabase.ThrowIfCutEob(eob.RawBase64);
 				File.WriteAllBytes(saveToPath,GetRawBytes(eob.RawBase64,eob.FileName));
 			}
 			else {//Using an AtoZ folder
@@ -1326,7 +1332,7 @@ namespace OpenPmsDentalBusiness {
 					using(MemoryStream stream=new MemoryStream()) {
 						bitmap.Save(stream,format);
 						byte[] rawData=stream.ToArray();
-						doc.RawBase64=Convert.ToBase64String(rawData);
+						doc.RawBase64=ImagesInDatabase.ToRawBase64Document(rawData);
 					}
 				}
 			}
@@ -1352,7 +1358,7 @@ namespace OpenPmsDentalBusiness {
 					using(MemoryStream stream=new MemoryStream()) {
 						bitmap.Save(stream,codec,encoderParameters);
 						byte[] rawData=stream.ToArray();
-						doc.RawBase64=Convert.ToBase64String(rawData);
+						doc.RawBase64=ImagesInDatabase.ToRawBase64Document(rawData);
 					}
 				}
 			}
@@ -1371,7 +1377,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {//saving to db
 				byte[] rawData=File.ReadAllBytes(pathSourceFile);
-				doc.RawBase64=Convert.ToBase64String(rawData);
+				doc.RawBase64=ImagesInDatabase.ToRawBase64Document(rawData);
 			}
 			LogDocument(Lans.g("ContrImages",doc.ImgType+" Created")+": ",EnumPermType.ImageCreate,doc,DateTime.MinValue); //a brand new document is always passed-in
 		}
@@ -1387,7 +1393,7 @@ namespace OpenPmsDentalBusiness {
 				CloudStorage.Upload(patFolder,doc.FileName,arrayBytes);
 			}
 			else {//Assume DataStorageType.InDatabase
-				doc.RawBase64=Convert.ToBase64String(arrayBytes);
+				doc.RawBase64=ImagesInDatabase.ToRawBase64Document(arrayBytes);
 			}
 			LogDocument(Lans.g("ContrImages",doc.ImgType+" Created")+": ",EnumPermType.ImageCreate,doc,DateTime.MinValue); //a brand new document is always passed-in
 		}
@@ -1410,7 +1416,7 @@ namespace OpenPmsDentalBusiness {
 					using(MemoryStream stream=new MemoryStream()) {
 						bitmap.Save(stream,codec,encoderParameters);
 						byte[] rawData=stream.ToArray();
-						eob.RawBase64=Convert.ToBase64String(rawData);
+						eob.RawBase64=ImagesInDatabase.ToRawBase64Eob(rawData);
 					}
 				}
 			}
@@ -1454,7 +1460,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {//saving to db
 				byte[] rawData=File.ReadAllBytes(pathSourceFile);
-				eob.RawBase64=Convert.ToBase64String(rawData);
+				eob.RawBase64=ImagesInDatabase.ToRawBase64Eob(rawData);
 			}
 			//No security log for creation of EOB because they don't show up in the images module
 		}
@@ -2207,6 +2213,9 @@ namespace OpenPmsDentalBusiness {
 				folder=ImageStore.GetEobFolder();
 				if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
 					pathStored=StoredFiles.GetPath(folder,eobAttach);
+				}
+				else {
+					ImagesInDatabase.ThrowIfCutEob(rawBase64);
 				}
 			}
 			else {

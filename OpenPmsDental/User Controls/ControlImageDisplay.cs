@@ -2850,7 +2850,7 @@ Here is the desired behavior:
 					}
 					catch(Exception ex) {
 						Cursor=Cursors.Default;
-						MessageBox.Show(Lan.g(this,"Unable to paste bitmap: ")+ex.Message);
+						MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,"",Lan.g(this,"Unable to paste bitmap: ")+ex.Message));
 						return;
 					}
 					if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(doc.DocCategory)) {
@@ -2887,7 +2887,7 @@ Here is the desired behavior:
 						}
 						catch(Exception ex) {
 							Cursor=Cursors.Default;
-							MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayfileNames[i]);
+							MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,stringArrayfileNames[i],Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayfileNames[i]));
 							continue;
 						}
 						if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(doc.DocCategory)) {
@@ -2909,9 +2909,9 @@ Here is the desired behavior:
 				try {
 					document=ImageStore.Import(bitmapPaste,GetCurrentCategory(),ImageType.Photo,PatientCur);//Makes log entry
 				}
-				catch {
+				catch(Exception ex) {
 					Cursor=Cursors.Default;
-					MessageBox.Show(Lan.g(this,"Error saving document."));
+					MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,"",Lan.g(this,"Error saving document.")));
 					return;
 				}
 				bool keepSelection=false;
@@ -2952,7 +2952,7 @@ Here is the desired behavior:
 						}
 					}
 					catch(Exception ex) {
-						MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayfileNames[i]);
+						MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,stringArrayfileNames[i],Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayfileNames[i]));
 						continue;
 					}
 					if(stringArrayfileNames.Length>1){
@@ -3469,7 +3469,7 @@ Here is the desired behavior:
 					}
 				}
 				catch(Exception ex) {
-					MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayFiles[i]);
+					MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,stringArrayFiles[i],Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayFiles[i]));
 					continue;
 				}
 				if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(document.DocCategory)) {
@@ -5969,7 +5969,7 @@ Here is the desired behavior:
 				return pathTemp;
 			}
 			if(!ODFileUtils.IsFileInUse(pathTemp)) {
-				File.WriteAllBytes(pathTemp,Convert.FromBase64String(document.RawBase64));
+				File.WriteAllBytes(pathTemp,ImagesInDatabase.FromRawBase64Document(document.RawBase64));
 			}
 			return pathTemp;
 		}
@@ -6026,7 +6026,7 @@ Here is the desired behavior:
 				pdfFilePath=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),GetDocumentShowing(0).DocNum+(PatientCur!=null ? PatientCur.PatNum.ToString() : "")+".pdf");
 				//Check to see if the PDF already exists in the temp directory and if it's already in use (likely loaded into the webview already).
 				if(!ODFileUtils.IsFileInUse(pdfFilePath)) {
-					File.WriteAllBytes(pdfFilePath,Convert.FromBase64String(GetDocumentShowing(0).RawBase64));
+					File.WriteAllBytes(pdfFilePath,ImagesInDatabase.FromRawBase64Document(GetDocumentShowing(0).RawBase64));
 				}
 			}
 			_odWebView2FilePath=pdfFilePath;
@@ -6206,7 +6206,7 @@ Here is the desired behavior:
 					}
 				}
 				catch(Exception ex) {
-					MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayFileNames[i]);
+					MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,stringArrayFileNames[i],Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayFileNames[i]));
 					continue;
 				}
 				if(OpenPmsDentalBusiness.Bridges.Pearl.DoAutoUploadForImageCategory(document.DocCategory)) {
@@ -6268,7 +6268,7 @@ Here is the desired behavior:
 					}
 				}
 				catch(Exception ex) {
-					MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayFileNames[i]);
+					MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,stringArrayFileNames[i],Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+stringArrayFileNames[i]));
 					continue;
 				}
 				if(i>0){

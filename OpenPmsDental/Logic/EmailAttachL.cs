@@ -113,7 +113,7 @@ namespace OpenPmsDental {
 				if(document.FileName.EndsWith(".pdf")) {
 					if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 						try {
-							byteArray=Convert.FromBase64String(document.RawBase64);
+							byteArray=ImagesInDatabase.FromRawBase64Document(document.RawBase64);
 						}
 						catch(Exception ex) {
 							MessageBox.Show(ex.Message);

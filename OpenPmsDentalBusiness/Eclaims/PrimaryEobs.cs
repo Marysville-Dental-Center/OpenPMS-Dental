@@ -226,7 +226,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					refusal="larger than "+MAX_SCAN_BYTES.ToString(CultureInfo.InvariantCulture)+" bytes";
 					return null;
 				}
-				arrayBytes=Convert.FromBase64String(rawBase64);
+				try {
+					arrayBytes=ImagesInDatabase.FromRawBase64Eob(rawBase64);
+				}
+				catch(ImageInDatabaseException) {
+					refusal="it was cut when it was stored";
+					return null;
+				}
 			}
 			else if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string? path=StoredFiles.TryGetPath(ImageStore.GetEobFolder(),eobAttach);

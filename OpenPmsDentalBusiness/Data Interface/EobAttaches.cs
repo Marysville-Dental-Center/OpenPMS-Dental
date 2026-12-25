@@ -79,7 +79,7 @@ namespace OpenPmsDentalBusiness{
 			else if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {//Use RawBase64
 				//Some programs require a file on disk and cannot open in memory files. Save to temp file from DB.
 				filePath=PrefC.GetRandomTempFile(fileExt);
-				File.WriteAllBytes(filePath,Convert.FromBase64String(eobAttach.RawBase64));
+				File.WriteAllBytes(filePath,ImagesInDatabase.FromRawBase64Eob(eobAttach.RawBase64));
 			}
 			else {//Cloud storage
 				//Download file to temp directory

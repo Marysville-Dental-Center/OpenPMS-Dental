@@ -391,7 +391,7 @@ namespace OpenPmsDental {
 							Lan.g(this,"Uploading..."));
 					}
 					catch(Exception ex) {
-						MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+fileNameImport);
+						MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,fileNameImport,Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+fileNameImport));
 						continue;
 					}
 					eobAttachNumLastAdded=eobAttach.EobAttachNum;
@@ -479,10 +479,10 @@ namespace OpenPmsDental {
 				try {
 					RunWriteWithCloudProgress(() => eobAttach=EobAmendmentFiles.AddEob(bitmapPaste,_mode,ClaimPaymentNum,ClaimNumPreAuth),Lan.g(this,"Uploading..."));
 				}
-				catch {
+				catch(Exception ex) {
 					Cursor=Cursors.Default;
 					bitmapPaste.Dispose();
-					MessageBox.Show(Lan.g(this,"Error saving eob."));
+					MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,"",Lan.g(this,"Error saving eob.")));
 					return;
 				}
 				bitmapPaste.Dispose();
@@ -627,7 +627,7 @@ namespace OpenPmsDental {
 				}
 				catch(Exception ex) {
 					isSaved=false;
-					MessageBox.Show(Lan.g(this,"Error saving eob")+": "+ex.Message);
+					MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,"",Lan.g(this,"Error saving eob")+": "+ex.Message));
 				}
 			}
 			else {
@@ -738,7 +738,7 @@ namespace OpenPmsDental {
 				}
 				catch(Exception ex) {
 					isSaved=false;
-					MessageBox.Show(Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+tempFile);
+					MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,"",Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+tempFile));
 				}
 			}
 			else {
@@ -884,8 +884,7 @@ namespace OpenPmsDental {
 				}
 			}
 			catch(Exception ex) {
-				ex.DoNothing();
-				MessageBox.Show(Lan.g(this,"File not found")+": "+fileEntry.FileName);
+				MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,fileEntry.FileName,Lan.g(this,"File not found")+": "+fileEntry.FileName));
 				return;
 			}
 			if(isTempCopy) {

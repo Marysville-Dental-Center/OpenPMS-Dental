@@ -329,6 +329,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Inserts the row, writes the file next to the patient's other documents (or into the row when images are stored in the database)
 		///and saves the final file name.</summary>
 		private static void InsertWithFile(Document document,Patient patient,byte[] fileBytes,string patFolder) {
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+				ImagesInDatabase.ToRawBase64Document(fileBytes);//throws for a letter that is too large, before its row is made
+			}
 			Documents.Insert(document,patient);//Assigns a unique file name from the extension.
 			CopyFileNameFromDb(document);
 			ImageStore.SaveChartLetterFile(document,fileBytes,patFolder);

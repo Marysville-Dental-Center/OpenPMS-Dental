@@ -1042,7 +1042,7 @@ namespace OpenPmsDentalBusiness {
 			else if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				//Some programs require a file on disk and cannot open in memory files. Save to temp file from DB.
 				documentPath=PrefC.GetRandomTempFile(ImageStore.GetExtension(document));
-				File.WriteAllBytes(documentPath,Convert.FromBase64String(document.RawBase64));
+				File.WriteAllBytes(documentPath,ImagesInDatabase.FromRawBase64Document(document.RawBase64));
 			}
 			else {//Cloud storage
 				//Download file to temp directory
@@ -1122,7 +1122,7 @@ namespace OpenPmsDentalBusiness {
 			else if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				//Some programs require a file on disk and cannot open in memory files. Save to temp file from DB.
 				documentPath=PrefC.GetRandomTempFile(ImageStore.GetExtension(document));
-				File.WriteAllBytes(documentPath,Convert.FromBase64String(document.RawBase64));
+				File.WriteAllBytes(documentPath,ImagesInDatabase.FromRawBase64Document(document.RawBase64));
 			}
 			else {//Cloud storage
 				//Download file to temp directory
@@ -1202,9 +1202,9 @@ namespace OpenPmsDentalBusiness {
 					return false;
 				}
 				string rawBase64="";
-				if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
-					//Convert the pdf into its raw bytes
-					rawBase64=Convert.ToBase64String(System.IO.File.ReadAllBytes(tempFile));
+				if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+					//Convert the pdf into its raw bytes. One that is too large is refused here, before its row is made. With cloud storage it is uploaded below.
+					rawBase64=ImagesInDatabase.ToRawBase64Document(System.IO.File.ReadAllBytes(tempFile));
 				}
 				for(int i=0;i<listDocCategories.Count;i++) {//usually only one, but do allow them to be saved once per image category.
 					Document documentToSave=new Document();
@@ -1283,9 +1283,9 @@ namespace OpenPmsDentalBusiness {
 					return errorMessage;
 				}
 				string rawBase64="";
-				if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
-					//Convert the pdf into its raw bytes
-					rawBase64=Convert.ToBase64String(System.IO.File.ReadAllBytes(tempFile));
+				if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+					//Convert the pdf into its raw bytes. One that is too large is refused here, before its row is made. With cloud storage it is uploaded below.
+					rawBase64=ImagesInDatabase.ToRawBase64Document(System.IO.File.ReadAllBytes(tempFile));
 				}
 				for(int i=0;i<listDocCategories.Count;i++) {//usually only one, but do allow them to be saved once per image category.
 					Document documentToSave=new Document();
@@ -1434,9 +1434,9 @@ namespace OpenPmsDentalBusiness {
 				throw new Exception(errorMessage);
 			}
 			string rawBase64="";
-			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
-				//Convert the pdf into its raw bytes
-				rawBase64=Convert.ToBase64String(System.IO.File.ReadAllBytes(tempFile));
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+				//Convert the pdf into its raw bytes, as in CreateAndSaveTreatmentPlanPDF
+				rawBase64=ImagesInDatabase.ToRawBase64Document(System.IO.File.ReadAllBytes(tempFile));
 			}
 			for(int i=0;i<listDocCategories.Count;i++) {//usually only one, but do allow them to be saved once per image category.
 				Document documentToSave=new Document();

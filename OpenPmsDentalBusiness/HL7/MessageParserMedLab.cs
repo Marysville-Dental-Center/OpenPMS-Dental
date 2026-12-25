@@ -1112,7 +1112,13 @@ namespace OpenPmsDentalBusiness.HL7 {
 				doc.DocCategory=_defCur.LabResultImageCat;
 			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {//saving to db
-				doc.RawBase64=Convert.ToBase64String(byteArray);
+				try {
+					doc.RawBase64=ImagesInDatabase.ToRawBase64Document(byteArray);
+				}
+				catch(ImageInDatabaseException ex) {
+					SetFileNotStored(ex.Message);
+					return 0;
+				}
 				if(_patCur==null) {
 					//doc.PatNum will be 0 until the user manually attaches to a patient
 					doc.DocNum=Documents.Insert(doc);//filename will remain the extension until the user manually attaches to a patient
