@@ -1315,3 +1315,26 @@ updateUserGroup
 deleteUserGroup
 setDentalSchoolUserGroup
 setUserOdPrefs
+# MA-ROUTE-SECURITY, second half: providers, clinics, SSH host keys, replication servers, old Audit Trail entries, the maintenance checks (docs/specs/api-security-practice.md, section 5)
+getProviderWhole
+saveProvider
+reorderProviders
+setProviderColors
+ensureErxUnknownProvider
+getClinicWhole
+saveClinic
+reorderClinics
+setClinicPrefs
+deleteOldSecurityLogs
+recordSshHostKey
+acceptSshHostKey
+getSshHostKey
+deleteSshHostKey
+getReplicationServer
+createReplicationServer
+updateReplicationServer
+deleteReplicationServer
+setReplicationRanges
+runSecurityMaintenanceCheck
+# LEGACY-SEND: the batches the API took in (docs/specs/legacy-claims-sending.md)
+listClearinghouseBatches

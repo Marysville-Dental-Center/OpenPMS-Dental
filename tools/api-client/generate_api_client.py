@@ -72,6 +72,7 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "UserodApptView": "ApiUserodApptView",
                 # MA-ROUTE-SECURITY: users, user groups and their permissions.
                 "Userod": "ApiUserod", "UserGroup": "ApiUserGroup", "GroupPermission": "ApiGroupPermission",
+                "Clinic": "ApiClinic", "ReplicationServer": "ApiReplicationServer", "SshHostKey": "ApiSshHostKey",
                 # MA-ROUTE-5: the treatment plans' tables.
                 "ProcTP": "ApiProcTP", "TreatPlan": "ApiTreatPlan", "TreatPlanAttach": "ApiTreatPlanAttach", "TreatPlanSignBox": "ApiTreatPlanSignBox",
                 # MA-ROUTE-CHART: the chart and clinical tables.

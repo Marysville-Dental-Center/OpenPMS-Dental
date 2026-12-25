@@ -146,8 +146,10 @@
 # (docs/specs/api-security-practice.md, sections 4 and 5), and which fields of a user are answered to whom.
 # MA-ROUTE-SECURITY's review to fa5e3f7 with the names of the programs that work as a user (Problem's Clients). No operation added; providers, clinics, SSH host keys, replication servers and
 # old Audit Trail entries are specified too, for the second half.
+# MA-ROUTE-SECURITY's second half to 07fadf5 with the maintenance check of users, clinics and providers (runSecurityMaintenanceCheck), a procedure's IsLingualClassV, Known of the three
+# reconciliations, and the answers about the program's own sends (Problem's LegacySendNum); moveAppointment also takes AppointmentCreate. listClearinghouseBatches is generated now.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=fa5e3f748cfcdcd7cce2236194884acc2e5fedd4
+commit=07fadf56b6df15cc41efdc40bdb65de23926e3cd
 version=1.0.0-draft
-bundle-sha256=6b48d27f3ce3093f571da7799f906ce6383d1f4bc552d324e98af6df51564ac1
+bundle-sha256=7af1e975d4755af8d21570a3eb5ab89ff5945394c1a35fbcf1c24aef0e05c110

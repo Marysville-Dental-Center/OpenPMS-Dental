@@ -243,3 +243,20 @@ EvaluationCriterionDef
 Evaluation
 Evaluation.GradeOverride a grade of a later schema (25.4) in place of the computed one, which the program does not have
 EvaluationCriterion
+# MA-ROUTE-SECURITY: providers and clinics (docs/specs/api-security-practice.md, sections 4.7 and 4.8) are saved whole, never as plain rows; replication servers are plain rows.
+Provider
+Provider.StateLicense a default number, saved with the provider's numbers (ProviderEdit)
+Provider.DEANum a default number, saved with the provider's numbers (ProviderEdit)
+Provider.StateRxID a default number, saved with the provider's numbers (ProviderEdit)
+Provider.StateWhereLicensed a default number, saved with the provider's numbers (ProviderEdit)
+Provider.BlueCrossID no window shows or changes it
+Provider.EcwID eClinicalWorks' own number, written with its messages
+Provider.GlidewellAcctNum the lab bridge's account, saved by its own window
+Clinic
+Clinic.MedLabAccountNum saved beside the clinic (ClinicEdit)
+Clinic.SmsContractDate no window changes it
+Clinic.SmsMonthlyLimit no window changes it
+Clinic.IsConfirmDefault no window changes it
+Clinic.IsNewPatApptExcluded no window changes it
+ReplicationServer
+ReplicationServer.SlaveMonitor the server's own mark of its failures, never saved by a window
