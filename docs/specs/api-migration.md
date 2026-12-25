@@ -139,8 +139,8 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 18 | 10 | 4 | 4 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 11 | 5 | 0 | 0 |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 44 | 26 | 8 | 10 | 0 |
-  | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021`, the typed notes at `9cc367a98` | 25 | 17 | 5 | 3 | 0 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program), the scans of amendments at `b716e25c` | 43 | 26 | 8 | 9 | 0 |
+  | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021`, the typed notes at `b716e25c` | 24 | 17 | 5 | 2 | 0 |
   | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), served at `9cc367a98` (read on 2026-12-25) | 28 | 18 | 4 | 6 | 0 |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; the service has the first saves only (`527b3abb`) | 16 | 10 | 5 | 1 | 0 |
   | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity), served at `527b3abb` | 5 | 4 | 1 | 0 | 0 |
@@ -152,8 +152,6 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 
   | Area | What | What it needs |
   |---|---|---|
-  | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | files over 16 MB; the file of an amendment | the program's part; `MaxFileBytes` and the three operations served |
-  | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | the EOBs of a new payment that is cancelled | `DeleteEobs` served; then the direct block goes |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | the window of card transactions | [its design](card-transactions-window.md) is there; the window is to be built |
   | [Insurance setup](../port-notes/MA-ROUTE-INS.md#not-routed-and-why), [patients](../port-notes/MA-ROUTE-PAT.md#not-routed-and-why) | the marked direct blocks (`KeepDirect`: the 834 import while one of the two is on, a plan taken off appointments) | nothing: they end when the two are switched on together |
 

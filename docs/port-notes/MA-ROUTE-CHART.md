@@ -133,7 +133,6 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | Giving a sent summary of care its referral; editing an assessment of tobacco use from Medical or the smoking window | asks no permission, on purpose | asks for Edit EHR Event | to close, by the API (8) |
 | The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | to close, by the API (9) |
 | Scan in a new amendment without words | the amendment is stored | the service refuses one without words | to close, by the API (10) |
-| The scan of an amendment | stored by the program | through its operation, which is specified and not served | to close, by the API (11) |
 | A vaccine's amount, such as 0.125 | as typed | rounded to two decimal places: served as money | to close, by the API (12) |
 | Database Maintenance, `SummaryOfCaresWithoutReferralsAttached` | run by the program | through `runClinicalMaintenanceCheck`, which does not know it yet | to close, by the API (13) |
 | The text of a provider's EHR key | stored as typed | the service does not know it yet | to close, by the API (13) |
@@ -171,7 +170,7 @@ matched, which lab message is older, the counts and texts of the value-set impor
 8. `updateEhrMeasureEvent` without `EhrMeasureEventEdit`: `FKey` alone of a `SummaryOfCareProvidedToDr`, and a `TobaccoUseAssessed` with `ChartModule`.
 9. `ehraptobses`: for whoever may read the appointment; they are edited from there.
 10. `createEhrAmendment`: blank `SourceName` and `Description`, for an amendment that is stored for its scan; an update does not make them blank.
-11. `saveEhrAmendmentFile`, `getEhrAmendmentFile` and `deleteEhrAmendmentFile`: serve them.
+11. ~~`saveEhrAmendmentFile`, `getEhrAmendmentFile` and `deleteEhrAmendmentFile`: serve them.~~ Served since `b716e25c` (`stored_files.rs`), as the program does it: a new name, the time it was added, no line in the Audit Trail.
 12. `VaccinePat.AdministeredAmt` as a number, not money: the size of a dose, a `float` in the table.
 13. `EhrProvKey.ProvKey` and `SummaryOfCaresWithoutReferralsAttached`: serve them. The rule of the check for a referral without a date is bug 75's.
 14. `deleteGradingScale`: every kind that uses the scale, as the program: `Grading scale is in use by: EvaluationDef, Evaluation`.
