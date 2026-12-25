@@ -3849,3 +3849,15 @@ Asked in one list, each with its recommendation; the owner: "Yes to all".
   suppliers stay as typed, as far as the program has them. The rule is the same in the program and in the OpenPMS API.
 - **Unfinished saves in Card Transactions** (gallery G-UNFINISHED-SAVES: the list, Finish it, the same one or two) are approved.
 - **New commits carry GitHub's stand-in e-mail address** of their author.
+
+## Late charges of a super family, charges that did not get to their end, and four pictures (2026-12-25)
+
+Asked as cards; each answer is the recommended one.
+
+- **Late charges on a super family's statement** count the items of every family on it, not only the first family's: "Yes, every family (Recommended)". A bug of the program, corrected in the program and in the OpenPMS API alike;
+  some late charges get higher ([api-ledger.md](../specs/api-ledger.md), section 9, number 85).
+- **The window Charges Not Finished** (gallery G-CHARGES-NOT-FINISHED, [design](../specs/charges-not-finished.md)): "Approve (Recommended)".
+- **A predetermination or claim of which nobody knows whether it went** (gallery G-PREDET-DOUBT: the red Sent? with its hover text, the warning in Claims to Send): "Approve (Recommended)".
+- **The headings Show i and Edit CDS of Decision Support Setup** (gallery G-CDS-HEADINGS), which were exchanged: "Approve (Recommended)". The stored marks stay as they are.
+- **Card Transactions, opened for a save that is not listed yet**, says so in its box: "Approve (Recommended)".
+- **Card Transactions, a recurring charge whose details the server can't read any more**: "Approve (Recommended)".
