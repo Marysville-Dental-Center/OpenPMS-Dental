@@ -105,7 +105,7 @@ namespace UiRefreshTests {
 
 		///<summary>The box as it shows: laid out at the frame's scale, the default button active, the title band on top (CaptureWindow lays it out as
 		///its Load does).</summary>
-		private static Bitmap Draw(FormUiMessageBox form) {
+		internal static Bitmap Draw(FormUiMessageBox form) {
 			form.LayOut();
 			form.ActiveControl=form.ButtonDefault;
 			DesignSheetWindows.CreateHandles(form);

@@ -1,6 +1,6 @@
 # MAY-BE-WITH-PAYER: a claim that may be with the payer is never sent again without a warning
 
-Status (2026-12-24): built; gallery G-MAY-BE-WITH-PAYER waits for the owner. The designs: [a claim's delivery in the Account](../specs/account-claim-delivery.md),
+Status (2026-12-24): built; gallery G-MAY-BE-WITH-PAYER approved by the owner ("Yes to all", 2026-12-24). The designs: [a claim's delivery in the Account](../specs/account-claim-delivery.md),
 [clearinghouse automation, section G](../specs/clearinghouse-automation-program.md) and, for the program's own connections, bug 36 of
 [legacy-claims-sending.md](../specs/legacy-claims-sending.md#13-bugs-found-on-the-way).
 
@@ -82,3 +82,5 @@ sent. For CDAnet the request's own transaction has the note while the answer is 
 
 G-MAY-BE-WITH-PAYER (`MayBeWithPayerGallery`, `OPMS_MAYBEPAYER_GALLERY`; Claims to Send by FitGallery's `FormClaimsHeld#retry` with `OPMS_CHRETRY_CLASS=2`): the Account, Edit Claim and Claims to Send at
 100% and 150%, and the questions.
+
+The boxes for a claim of which nobody knows whether it went ([LEGACY-LS0](LEGACY-LS0.md)): `MayBeWithPayerGallery.Gallery_NobodyKnows`, `OPMS_NOBODYKNOWS_GALLERY`, at 100% and 150%.

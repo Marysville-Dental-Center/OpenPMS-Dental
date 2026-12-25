@@ -1050,7 +1050,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `ReplicationUserQueryServer` ° | key | `replicationserver`; 0 = none | `0` | ReplicationSetup | F/FormReplicationEdit.cs:59, 128, 133 | – |
 | `ReplicationFailureAtServer_id` ° | int | only ever set to 0 |  | ReplicationSetup | F/FormReplicationSetup.cs:253 | – |
 | `PayPlansIncludeInGlobalLock` | bool | stored the other way round: "Payment plans are not affected by the global lock" ticked = 0; no row = 1; logged (SecurityGlobal) | no row | SecurityAdmin | F/FormSecurityLock.cs:101 | – |
-| `EasyNoClinics` ° | bool | the box unticked = 1; a click asks for Security Admin with a warning; saved and signalled before the others; log line under SecurityAdmin; asks to restart | `1` | SecurityAdmin, and ShowFeatures or SetupWizard for the window | F/FormShowFeatures.cs:143; UC/UserControlSetupWizFeatures.cs:70 | – |
+| `EasyNoClinics` ° | bool | the box unticked = 1; a click asks for Security Admin with a warning; saved and signalled before the others; log line under SecurityAdmin; asks to restart | `1` | SecurityAdmin, and ShowFeatures or SetupWizard for the window | O/Logic/RiskyStepL.cs:37 (`UpdateClinics`), for Show Features and the Setup Wizard | – |
 | `EasyHideCapitation` ° | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:160; UC/UserControlSetupWizFeatures.cs:66 | – |
 | `EasyHideMedicaid` ° | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures; SetupWizard | F/FormShowFeatures.cs:161; UC/UserControlSetupWizFeatures.cs:67 | – |
 | `EasyHidePublicHealth` | bool | the box unticked = 1; asks to restart | `1` | ShowFeatures | F/FormShowFeatures.cs:162 | – |

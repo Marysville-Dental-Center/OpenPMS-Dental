@@ -1586,7 +1586,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return Lans.g("Canadian","It is not known whether this claim was sent.")+"\r\n"+error+"\r\n\r\n"
 				+Lans.g("Canadian","Do not send it again yet. First ask the carrier or the network, or look with Outstanding in Send Claims.")+"\r\n"
 				+Lans.g("Canadian","If they have it: open the claim and set Claim Status to Sent.")+"\r\n"
-				+Lans.g("Canadian","If they do not: send it again.");
+				+Lans.g("Canadian","If it is not there: ask the carrier or the network before you send it again. Send Claims marks this claim with a warning.");
 		}
 
 		///<summary>PassToIca. LEGACY-SEND: isUnconfirmed when there is an error and the message may have been sent all the same: no answer came in time, or

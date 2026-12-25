@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return NoteStart+", not confirmed. "+whereToLook;
 		}
 
-		///<summary>What staff read when a batch ends this way. batchText names the batch as the clearinghouse shows it.</summary>
+		///<summary>What staff read when a batch ends this way. That a claim is not listed proves nothing: it may be listed later (owner, 2026-12-24). batchText names the batch as the clearinghouse shows it.</summary>
 		public static string GetMessage(int countClaims,string reason,string batchText) {
 			string message=countClaims==1 ? Lans.g("Eclaims","It is not known whether this claim was sent.") : Lans.g("Eclaims","It is not known whether these claims were sent.");
 			if(!string.IsNullOrWhiteSpace(reason)) {
@@ -33,7 +33,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			return message+"\r\n\r\n"+Lans.g("Eclaims","Do not send again yet. First look with the clearinghouse, on its website or in its reports, for")+" "+batchText+".\r\n"
 				+Lans.g("Eclaims","If it is there: open each claim and set Claim Status to Sent.")+"\r\n"
-				+Lans.g("Eclaims","If it is not there: send again. Until then Send Claims marks these claims with a warning.");
+				+Lans.g("Eclaims","If it is not there: ask the clearinghouse before you send again. Send Claims marks these claims with a warning.");
 		}
 
 		///<summary>Records a batch that ended this way: the message text, and for each claim its transaction with the batch number and the note. The
@@ -124,7 +124,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return Lans.g("Eclaims","It is not known whether these claims went out already:")+"\r\n"
 				+string.Join("\r\n",listUnconfirmed.Select(x => x.PatName+", "+x.DateService.ToShortDateString()+(string.IsNullOrWhiteSpace(x.Carrier) ? "" : ", "+x.Carrier)
 					+" ("+Lans.g("Eclaims","tried")+" "+dictUnconfirmed[x.ClaimNum].ToString("g",CultureInfo.CurrentCulture)+")"))+"\r\n\r\n"
-				+Lans.g("Eclaims","If one did, the insurance gets it twice. Did you look with the clearinghouse, and are they not there? Yes sends them now.");
+				+Lans.g("Eclaims","If one did, the insurance gets it twice. A claim that is not listed yet may still have arrived.")+" "
+				+Lans.g("Eclaims","Did the clearinghouse say that it does not have them? Yes sends them now.");
 		}
 	}
 }

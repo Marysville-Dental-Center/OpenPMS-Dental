@@ -146,12 +146,15 @@ namespace BCLAIMTests {
 			StringAssert.Contains(shown,reason);
 			StringAssert.Contains(shown,"batch "+etrans.BatchNumber+", Synthetic clearinghouse");
 			Assert.IsFalse(shown.Contains("Error sending"));
+			//Not listed yet is not "not arrived" (owner, 2026-12-24).
+			StringAssert.EndsWith(shown,"If it is not there: ask the clearinghouse before you send again. Send Claims marks these claims with a warning.");
 			//The claim is no ordinary waiting claim.
 			ClaimSendQueueItem claimSendQueueItem=GetQueueItem(claim.ClaimNum);
 			StringAssert.StartsWith(claimSendQueueItem.Warnings,"May have been sent ");
 			StringAssert.Contains(Claims.GetQueueList(0,0,0).Single(x => x.ClaimNum==claim.ClaimNum).Warnings,"May have been sent","In Send Claims, from the start.");
 			string question=UnconfirmedSends.GetQuestion(new List<ClaimSendQueueItem> { claimSendQueueItem });
 			StringAssert.Contains(question,claimSendQueueItem.PatName);
+			StringAssert.EndsWith(question,"A claim that is not listed yet may still have arrived. Did the clearinghouse say that it does not have them? Yes sends them now.");
 			//Sent again by a person who looked: the new transaction ends the doubt.
 			AnswerClaimConnect(() => "Status=0&ErrorMessage=",new List<string>());
 			Assert.IsTrue(Send(clearinghouse,claim));

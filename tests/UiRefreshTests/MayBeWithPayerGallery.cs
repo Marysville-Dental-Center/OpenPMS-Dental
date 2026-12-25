@@ -20,12 +20,14 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Eclaims;
 using UiRefreshTests.Scan;
+using UiRefreshTests.TextFit;
 using Claim=OpenPmsDentalBusiness.Claim;
 
 namespace UiRefreshTests {
 	[TestClass]
 	public class MayBeWithPayerGallery {
 		public const string VARIABLE_FOLDER="OPMS_MAYBEPAYER_GALLERY";
+		public const string VARIABLE_NOBODY_KNOWS="OPMS_NOBODYKNOWS_GALLERY";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
 		private const string REASON="The payer's site stopped answering after the claim was submitted.";
 		private const int IDNO=7;
@@ -147,10 +149,61 @@ namespace UiRefreshTests {
 				arrayLabels:new[] { "Send them anyway: the payer does not have them","Don't send them now" });
 		}
 
-		private static string Begin() {
-			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";
+		///<summary>LEGACY-SEND's boxes for claims of which nobody knows whether they went: after the send (a clearinghouse, Canada) and before the next one. The texts are the program's own,
+		///the question from two waiting claims of the scratch database; drawn with the code before a change, they are the before pictures.</summary>
+		[TestMethod]
+		public void Gallery_NobodyKnows() {
+			string folder=Begin(VARIABLE_NOBODY_KNOWS);
+			string dbName=DocScreenshotDb.NewName();
+			string error="The operation has timed out.";
+			List<(string name,string text,MessageBoxButtons buttons,MessageBoxIcon icon,MessageBoxDefaultButton defaultButton)> listBoxes
+				=new List<(string,string,MessageBoxButtons,MessageBoxIcon,MessageBoxDefaultButton)> {
+				("1-after-the-send",UnconfirmedSends.GetMessage(2,error,"batch 214, Example Clearinghouse"),MessageBoxButtons.OK,MessageBoxIcon.None,MessageBoxDefaultButton.Button1),
+				("2-after-the-send-canada",(string)typeof(Canadian).GetMethod("GetUnconfirmedMessage",FLAGS)!.Invoke(null,new object[] { "No answer came within 120 seconds." })!,
+					MessageBoxButtons.OK,MessageBoxIcon.None,MessageBoxDefaultButton.Button1) };
+			bool isUnitTestBefore=ODBuild.IsUnitTest;
+			try {
+				StaRunner.Run(() => {
+					ODBuild.IsUnitTest=true;
+					Thread.CurrentThread.CurrentCulture=Thread.CurrentThread.CurrentUICulture=new CultureInfo("en-US",false);
+					DocScreenshotDb.Create(dbName);
+					long patNum=DocSampleData.Insert().PatNumSelected;
+					List<long> listClaimNums=new List<long> { AccountClaimDeliveryGallery.InsertClaim(patNum,"W"),AccountClaimDeliveryGallery.InsertClaim(patNum,"W") };
+					UnconfirmedSends.Record(1,Claims.GetQueueList(listClaimNums,0,0).ToList(),EtransType.ClaimSent,214,"Synthetic","Look with the clearinghouse for batch 214 before sending again.",1);
+					string question=UnconfirmedSends.GetQuestion(Claims.GetQueueList(listClaimNums,0,0).ToList());
+					Assert.AreNotEqual("",question);
+					listBoxes.Add(("3-before-the-next-send",question,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2));
+				},TimeSpan.FromMinutes(5));
+			}
+			finally {
+				ODBuild.IsUnitTest=isUnitTestBefore;
+				DocScreenshotDb.Drop(dbName);
+				DocScreenshotDb.RestoreNoDatabaseGuard();
+			}
+			StaRunner.Run(() => {
+				foreach(float scale in new[] { 1f,1.5f }) {
+					FitGallery.SetGalleryFont("program");
+					PlainLookCopy.SetFrameScaleForTest(typeof(UiMessageBox).Assembly,scale);
+					try {
+						foreach((string name,string text,MessageBoxButtons buttons,MessageBoxIcon icon,MessageBoxDefaultButton defaultButton) in listBoxes) {
+							using FormUiMessageBox formUiMessageBox=new FormUiMessageBox(new UiMessageBoxRequest(text,"",buttons,icon,defaultButton));
+							using System.Drawing.Bitmap bitmap=ThemedMessageBoxGallery.Draw(formUiMessageBox);
+							bitmap.Save(Path.Combine(folder,name+"-"+(int)Math.Round(scale*100)+".png"),System.Drawing.Imaging.ImageFormat.Png);
+						}
+					}
+					finally {
+						PlainLookCopy.SetFrameScaleForTest(typeof(UiMessageBox).Assembly,0);
+						UiTheme.SetFontForTest(null);
+						DefaultFontOverride.Set(TextFitFontOption.Today,1f);
+					}
+				}
+			},TimeSpan.FromMinutes(5));
+		}
+
+		private static string Begin(string variable=VARIABLE_FOLDER) {
+			string folder=Environment.GetEnvironmentVariable(variable)??"";
 			if(folder=="") {
-				Assert.Inconclusive("Opt-in: "+VARIABLE_FOLDER+" names the folder.");
+				Assert.Inconclusive("Opt-in: "+variable+" names the folder.");
 			}
 			Directory.CreateDirectory(folder);
 			return folder;

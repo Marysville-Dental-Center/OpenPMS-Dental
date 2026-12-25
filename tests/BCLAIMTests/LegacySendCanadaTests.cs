@@ -142,6 +142,7 @@ namespace BCLAIMTests {
 			string error=Send(claim);
 			StringAssert.Contains(error,"It is not known whether this claim was sent.");
 			StringAssert.Contains(error,"The message was removed, so it is not sent later.");
+			StringAssert.EndsWith(error,"If it is not there: ask the carrier or the network before you send it again. Send Claims marks this claim with a warning.");
 			Assert.AreEqual(0,Directory.GetFiles(_kit.ExportPath).Length,"A service that starts later finds nothing to send.");
 			Assert.AreEqual("W",Claims.GetClaim(claim.ClaimNum).ClaimStatus);
 			StringAssert.StartsWith(GetRequest(claim.ClaimNum).Note,UnconfirmedSends.NoteStart);

@@ -201,6 +201,9 @@ claims_sent_by_api` while the setting is off.
 | `Sent` | by result, by evidence or by a person | `S`, unless `R` or `I` | note empty, text if known |
 | `NotSent` | by result or by a person | unchanged | removed; Canada: kept, "failed" |
 
+**A person settles a send as `NotSent` only when the clearinghouse, the carrier or the network said that it does not have the claim** (owner, 2026-12-24). That it is not listed yet proves nothing, and the window's words for
+**It Did Not Go Out** say so ([LEGACY-LS0](../port-notes/LEGACY-LS0.md)).
+
 **The status letter does not change while a claim is being sent.** The mark is the API's record, served on each claim as `LegacySend` (state, since when, by whom, on which
 computer), as `SeatHold` is. The letter `P`, "Probably Sent" (`TableTypes/Claim.cs:359-362`), is not used: Send Claims lists it as sendable (Claims.cs:434), and a resend
 starts from `S` or `R`, where a refused send has nothing to put back.
