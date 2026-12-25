@@ -98,18 +98,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
-			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its line in the security log
-				if(ClinicalL.TrySave(() => EhrMeasureEvents.Delete(_measureEventCur.EhrMeasureEventNum))) {
-					DialogResult=DialogResult.Cancel;
-				}
-				return;
+			if(ClinicalL.TrySave(() => EhrMeasureEvents.Delete(_measureEventCur))) {//with its line in the security log
+				DialogResult=DialogResult.Cancel;
 			}
-			string logEntry=Lan.g(this,"Ehr Measure Event was deleted.")+"  "
-				+Lan.g(this,"Date")+": "+PIn.DateT(textDateTime.Text)+"  "
-				+Lan.g(this,"Type")+": "+_measureEventCur.EventType.ToString();//the line has the patient's number
-			SecurityLogs.MakeLogEntry(EnumPermType.EhrMeasureEventEdit,_measureEventCur.PatNum,logEntry);
-			EhrMeasureEvents.Delete(_measureEventCur.EhrMeasureEventNum);
-			DialogResult=DialogResult.Cancel;
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {

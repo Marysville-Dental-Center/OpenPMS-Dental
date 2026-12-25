@@ -140,6 +140,25 @@ namespace BPROCTests {
 		}
 		#endregion Students' requirements and grading scales (bugs 79 and 80)
 
+		#region Counted EHR events (bug 83)
+		///<summary>Bug 83: only the event's own window left a line; Delete in the lists of the EHR's windows left none.</summary>
+		[TestMethod]
+		public void CountedEvent_DeletedFromAList_LeavesALine() {
+			long patNum=NewPatient();
+			EhrMeasureEvents.Insert(new EhrMeasureEvent { PatNum=patNum,DateTEvent=new DateTime(2026,3,4,9,30,0),EventType=EhrMeasureEventType.ReminderSent,MoreInfo="Synthetic" });
+			WindowRig.Run(() => {
+				using FormEhrReminders formEhrReminders=new FormEhrReminders { PatCur=Patients.GetPat(patNum) };
+				Assert.AreNotEqual(IntPtr.Zero,formEhrReminders.Handle);
+				WindowRig.Call(formEhrReminders,"FillGridProvided");
+				WindowRig.Get<GridOD>(formEhrReminders,"gridProvided").SetSelected(0,true);
+				WindowRig.Call(formEhrReminders,"butDelete_Click");
+			});
+			Assert.AreEqual(0,EhrMeasureEvents.RefreshByType(patNum,EhrMeasureEventType.ReminderSent).Count);
+			string logText=Scalar("SELECT LogText FROM securitylog WHERE PermType="+(int)EnumPermType.EhrMeasureEventEdit+" AND PatNum="+patNum);
+			StringAssert.StartsWith(logText,"Ehr Measure Event was deleted.  Date: 3/4/2026 9:30:00 AM  Type: ReminderSent");
+		}
+		#endregion Counted EHR events (bug 83)
+
 		#region Allergies (bug 1)
 		[TestMethod]
 		public void Allergy_WithAHiddenDefinition_KeepsItWhenSaved() {

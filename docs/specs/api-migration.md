@@ -135,7 +135,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Appointments and schedule](../port-notes/MA-ROUTE-APPT.md#parity) | 15 | 11 | 3 | 1 | 0 |
   | [Treatment plans](../port-notes/MA-ROUTE-TP.md#every-difference-from-the-program) | 18 | 10 | 4 | 4 | 0 |
   | [Insurance setup and fees](../port-notes/MA-ROUTE-INS.md#parity) | 16 | 11 | 5 | 0 | 0 |
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 43 | 25 | 8 | 10 | 0 |
+  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#every-difference-from-the-program) | 43 | 26 | 8 | 9 | 0 |
   | [Tasks, commlogs and alerts](../port-notes/MA-ROUTE-TASKS.md#parity), at `3cc52021` | 22 | 17 | 5 | 0 | 0 |
   | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), at `303ada7`; the time clock is served at `527b3abb`, the other two are not yet | 20 | 16 | 4 | 0 | 0 |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; the service has the first saves only (`527b3abb`) | 16 | 10 | 5 | 1 | 0 |

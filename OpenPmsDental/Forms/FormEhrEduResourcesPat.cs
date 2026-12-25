@@ -112,7 +112,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<gridProvided.SelectedIndices.Length;i++) {
-				if(!ClinicalL.TrySave(() => EhrMeasureEvents.Delete(eduMeasureProvidedList[gridProvided.SelectedIndices[i]].EhrMeasureEventNum))) {
+				if(!ClinicalL.TrySave(() => EhrMeasureEvents.Delete(eduMeasureProvidedList[gridProvided.SelectedIndices[i]]))) {
 					break;
 				}
 			}

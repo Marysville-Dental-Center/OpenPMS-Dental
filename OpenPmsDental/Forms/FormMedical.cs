@@ -35,6 +35,8 @@ namespace OpenPmsDental {
 		private List<FamilyHealth> _listFamilyHealths;
 		private int _isHeadingPrintH;
 		private long _EhrMeasureEventNum;
+		///<summary>The event of _EhrMeasureEventNum, null when that is 0.</summary>
+		private EhrMeasureEvent _ehrMeasureEventMedsDocumented;
 		private long _EhrNotPerfNum;
 		private List<Vitalsign> _listVitalSigns;
 		///<summary>A copy of the original patient object, as it was when this form was first opened.</summary>
@@ -108,6 +110,7 @@ namespace OpenPmsDental {
 				if(listEhrMeasureEventsDocumentedMeds[i].DateTEvent.Date==DateTime.Today) {
 					radioMedsDocumentedYes.Checked=true;
 					_EhrMeasureEventNum=listEhrMeasureEventsDocumentedMeds[i].EhrMeasureEventNum;
+					_ehrMeasureEventMedsDocumented=listEhrMeasureEventsDocumentedMeds[i];
 					break;
 				}
 			}
@@ -1475,7 +1478,7 @@ namespace OpenPmsDental {
 					}
 				}
 				if(_EhrNotPerfNum>0 && _EhrMeasureEventNum>0) {//if not performed item is entered with today's date, delete existing performed item
-					ClinicalL.TrySave(() => EhrMeasureEvents.Delete(_EhrMeasureEventNum));
+					ClinicalL.TrySave(() => EhrMeasureEvents.Delete(_ehrMeasureEventMedsDocumented));
 				}
 			}
 			_dictationDraftBox?.Saved();

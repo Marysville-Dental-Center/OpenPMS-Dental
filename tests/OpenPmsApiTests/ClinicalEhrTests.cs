@@ -55,7 +55,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void ThePatientsRecords_Routed_EveryWriterThroughTheApi_WithNoDatabase() {
 			Walk(new B.EhrMeasureEvent { PatNum=5,DateTEvent=_date,EventType=B.EhrMeasureEventType.TobaccoUseAssessed,MoreInfo="" },B.EhrMeasureEvents.Insert,x => x.MoreInfo+="n",
-				B.EhrMeasureEvents.Delete,"MoreInfo");
+				x => B.EhrMeasureEvents.Delete(new B.EhrMeasureEvent { EhrMeasureEventNum=x }),"MoreInfo");
 			Walk(new B.EhrCarePlan { PatNum=5,DatePlanned=_date,SnomedEducation="311401005" },B.EhrCarePlans.Insert,x => x.Instructions+="Brush. ",B.EhrCarePlans.Delete,"Instructions");
 			Walk(new B.Encounter { PatNum=5,ProvNum=2,DateEncounter=_date,CodeValue="D0120",CodeSystem="CDT" },B.Encounters.Insert,x => x.Note+="n",B.Encounters.Delete,"Note");
 			Walk(new B.Intervention { PatNum=5,ProvNum=2,DateEntry=_date,CodeValue="99406",CodeSystem="CPT" },B.Interventions.Insert,x => x.Note+="n",B.Interventions.Delete,"Note");

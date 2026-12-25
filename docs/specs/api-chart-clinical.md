@@ -854,6 +854,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     **Fixed in the API** (`saveAppointmentRequirements`).
 82. **S** `F/FormGradingScaleEdit.cs`, `F/FormEvaluationDefEdit.cs`: grades and rows are stored by their own windows at once, so Cancel does not undo them, and a new scale or form is in the lists before it is saved. Rule:
     nothing is stored before Save (4.13). **Fixed with the routing**: `saveGradingScale`, `saveEvaluationDef`.
+83. **W** the lists of counted events in the EHR's windows (F/FormEhrClinicalSummary, -EduResourcesPat, -ElectronicCopy, -Reminders, -SummaryOfCare, FormMedicationReconcile) and Medical: a delete there leaves no line,
+    although the same event's own window writes one. Rule: every delete writes it, `Ehr Measure Event was deleted.  Date: <d>  Type: <type>`. **Fixed** (`EhrMeasureEvents.Delete`); `deleteEhrMeasureEvent` does the same.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

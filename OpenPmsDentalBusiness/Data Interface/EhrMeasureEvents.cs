@@ -122,14 +122,23 @@ namespace OpenPmsDentalBusiness{
 			Crud.EhrMeasureEventCrud.Update(ehrMeasureEvent);
 		}
 
-		///<summary></summary>
-		public static void Delete(long ehrMeasureEventNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrMeasureEventNum);
+		///<summary>Deletes the event, with a line in the security log: a counted event is a record of what was done, so its delete leaves a trace, from whichever window.</summary>
+		public static void Delete(EhrMeasureEvent ehrMeasureEvent) {
+			Meth.NoCheckMiddleTierRole();
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: with its line
+				HealthSaves.DeleteRow<EhrMeasureEvent>(ehrMeasureEvent.EhrMeasureEventNum);
 				return;
 			}
-			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
-				HealthSaves.DeleteRow<EhrMeasureEvent>(ehrMeasureEventNum);
+			DeleteWithoutLine(ehrMeasureEvent.EhrMeasureEventNum);
+			SecurityLogs.MakeLogEntry(EnumPermType.EhrMeasureEventEdit,ehrMeasureEvent.PatNum,Lans.g("FormEhrMeasureEventEdit","Ehr Measure Event was deleted.")+"  "
+				+Lans.g("FormEhrMeasureEventEdit","Date")+": "+ehrMeasureEvent.DateTEvent+"  "
+				+Lans.g("FormEhrMeasureEventEdit","Type")+": "+ehrMeasureEvent.EventType);//the line has the patient's number
+		}
+
+		///<summary>The row alone, for Delete.</summary>
+		public static void DeleteWithoutLine(long ehrMeasureEventNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrMeasureEventNum);
 				return;
 			}
 			string command= "DELETE FROM ehrmeasureevent WHERE EhrMeasureEventNum = "+POut.Long(ehrMeasureEventNum);

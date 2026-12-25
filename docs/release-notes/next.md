@@ -500,6 +500,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
 - **Look at who may set up decision support** (EHR, Decision Support, Setup): the headings `Show i` and `Edit CDS` were exchanged, so a user who was to see the info button may have the right to change the triggers. The
   headings are right now; the marks are as they were stored.
+- EHR: deleting a counted event (a summary, reminder, electronic copy, education or reconciliation) from a list leaves a line in the Audit Trail, as from its own window.
 - EHR: a new educational resource must be about a problem, a medication, a smoking status or a lab result, as one that is changed.
 - Dental school: in Requirements Needed, changing or deleting a requirement added a moment ago no longer takes another new one. Detaching the patient of a student's requirement detaches the appointment too. A grading
   scale that an evaluation uses can no longer be changed when that evaluation has no rows.
