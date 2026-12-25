@@ -265,6 +265,8 @@ window and menu item stay as they are until then. Its rules are without a window
   (the windows against the fake API), `AlertOpenTests`. Pictures: `FitGallery`, states `cards-*` and `cardsettle-*` (`CardTransactionsGallery`).
 - An answer that the API refused for good is thrown away only here, by a person with Payment Create, with an audit trail entry of the program's own: the API never had it.
 - The program's own rows of the patient portal (`XWebResponses.GetApprovedTransactions`) are read from the database, as before.
+- A recurring charge in doubt whose details the server can't read (specification f776281) says so, with "Not known" for its clinic; one that isn't in the user's clinics any more is said to be gone, and the list is read again, in CC
+  Recurring Charges too, which is in use today (`BillingChargesClient.IsNotInYourClinics`).
 
 **Saves that stopped** ([the design](../specs/unfinished-ledger-saves.md); specification a773682) are rows of To settle too, whatever they are of: `UnfinishedSaveText` names the operation, what is on the account and what is missing, and
 `UnfinishedSaveSettle` asks whether to finish it (`Finish`) or to leave the account as it is (`Close`); or, when one was entered since, whether it is the same one. A Finish that is answered `entered_since` brings that question up in the

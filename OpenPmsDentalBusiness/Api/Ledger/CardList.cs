@@ -136,6 +136,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 		}
 
+		///<summary>What the API kept of a recurring charge can't be read: its amount and time are known, and a ClinicNum of 0 is a clinic that nobody knows, not none.</summary>
+		public bool IsUnreadable => Recurring?.DetailsUnreadable==true;
+
 		public bool HasReason(string reason) {
 			return Transaction?.ActionReasons?.Contains(reason)==true;
 		}

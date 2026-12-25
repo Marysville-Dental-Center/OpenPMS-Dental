@@ -186,7 +186,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(cardRow.Kind==CardRowKind.LedgerSave) {
 				return "";
 			}
+			if(cardRow.IsUnreadable && cardRow.Source=="") {
+				return G("the card company");//in a sentence; the column has GetCompanyCell
+			}
 			return GetCompanyName(cardRow.Source);
+		}
+
+		///<summary>GetCompanyName for the column: "Not known" where the API can't read it any more.</summary>
+		public static string GetCompanyCell(CardRow cardRow) {
+			return cardRow.IsUnreadable && cardRow.Source=="" ? G("Not known") : GetCompanyName(cardRow);
 		}
 
 		///<summary>A company's name by its source: "card company" for one that this build doesn't know.</summary>
@@ -240,6 +248,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static string GetClinic(CardRow cardRow,CardListNames cardListNames) {
 			if(cardRow.Kind==CardRowKind.Portal) {
 				return cardRow.Portal!["Clinic"].ToString()??"";
+			}
+			if(cardRow.IsUnreadable && cardRow.Recurring!.ClinicNum==0) {
+				return G("Not known");//0 is "none" for every other row, whose name would be wrong here
 			}
 			long? clinicNum=cardRow.Transaction?.ClinicNum??cardRow.Recurring?.ClinicNum??cardRow.Save?.ClinicNum;
 			return clinicNum==null ? "" : cardListNames.FuncGetClinic(clinicNum.Value);
@@ -338,6 +349,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(cardRow.Kind==CardRowKind.Recurring) {
 				cardRowText.First=G("Nobody knows whether this card was charged.");
 				listLines.Add(G("It is a recurring charge. The card company was asked, and its answer did not arrive."));
+				if(cardRow.IsUnreadable) {
+					listLines.Add(G("The server can't read the details that it kept of this charge any more. The amount and the time are right."));
+				}
 				listLines.Add(lookFor);
 				listLines.Add(G("Until it is settled, the card is left out of the recurring charges."));
 				return cardRowText;

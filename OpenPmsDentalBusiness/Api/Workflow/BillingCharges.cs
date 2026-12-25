@@ -145,6 +145,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				+GetToolText(billingChargeTool)+" in the OpenPMS API: use a computer that has its address (the connection settings tool's OpenPMS API section).";
 		}
 
+		///<summary>A charge in doubt that can't be settled by this user (resolveRecurringChargeInDoubt, 404): since the list was read its card was moved to another clinic or deleted. The list is read again
+		///then.</summary>
+		public const string TextNotInYourClinics="This charge isn't in your clinics any more, so it was not settled: its card was moved to another clinic or deleted. The list is read again now. If the charge isn't in "
+			+"it, ask somebody who sees all clinics to settle it.";
+
+		public static bool IsNotInYourClinics(ApiException apiException) {
+			return apiException.Status==404 && apiException.OperationId==ApiOperations.ResolveRecurringChargeInDoubt.OperationId;
+		}
+
 		///<summary>A refused or failed call, in staff words.</summary>
 		public static string GetFailureMessage(Exception ex,BillingChargeTool billingChargeTool,string address) {
 			if(ex is BillingChargesNotServedException) {
@@ -161,6 +170,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return "The OpenPMS API refused: "+ex.Message;
 			}
 			if(ex is ApiException apiException) {
+				if(IsNotInYourClinics(apiException)) {
+					return TextNotInYourClinics;
+				}
 				if(apiException.Status==409 && apiException.Code==CodeRunInProgress) {
 					return "A run of "+GetToolText(billingChargeTool)+" is already waiting or running in the OpenPMS API. Wait for it to finish, then try "
 						+"again.";

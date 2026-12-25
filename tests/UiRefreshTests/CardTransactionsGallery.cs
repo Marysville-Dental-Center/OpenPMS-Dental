@@ -1,4 +1,4 @@
-// MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): Card Transactions and its Settle as FitGallery draws them, filled with fictional transactions (states cards-settle, cards-saves, cards-notlisted, cards-all,
+// MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): Card Transactions and its Settle as FitGallery draws them, filled with fictional transactions (states cards-settle, cards-unreadable, cards-saves, cards-notlisted, cards-all,
 // cards-kept of the window, and cardsettle-notknown, cardsettle-payment, cardsettle-todo, cardsettle-refused, cardsettle-since, cardsettle-save, cardsettle-savesince of Settle). Nothing is read from a database or the API.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -53,6 +53,13 @@ namespace UiRefreshTests {
 			}
 			CardListRead cardListRead=new CardListRead { CountToSettle=state=="cards-kept" ? 5 : state=="cards-saves" ? 8 : 4 };
 			List<CardRow> listRows=MakeRows();
+			if(state=="cards-unreadable") {
+				RecurringChargeInDoubt recurringChargeInDoubt=listRows.Last().Recurring!;
+				recurringChargeInDoubt.DetailsUnreadable=true;
+				recurringChargeInDoubt.ClinicNum=0;
+				recurringChargeInDoubt.Source=null;
+				recurringChargeInDoubt.Reference="";
+			}
 			if(state=="cards-saves") {
 				listRows=listRows.Concat(MakeSaves()).OrderByDescending(x => x.DateTimeStarted).ToList();
 			}
@@ -73,6 +80,9 @@ namespace UiRefreshTests {
 			comboClinic.GetType().GetMethod("FillClinics",FLAGS)!.Invoke(comboClinic,null);
 			comboClinic.IsAllSelected=true;
 			(CardRowKind kind,long num) key=cardListRead.ListRows[0].Key;
+			if(state=="cards-unreadable") {
+				key=cardListRead.ListRows.Last().Key;
+			}
 			if(state=="cards-notlisted") {//opened for a save that the API doesn't list yet
 				key=(CardRowKind.LedgerSave,33);
 				form.GetType().GetField("_ledgerSaveNumAwaited",FLAGS)!.SetValue(form,33L);

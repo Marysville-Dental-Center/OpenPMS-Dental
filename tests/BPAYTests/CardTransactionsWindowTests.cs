@@ -215,6 +215,39 @@ namespace BPAYTests {
 			});
 		}
 
+		///<summary>A recurring charge that was moved to another clinic since the list was read: the settle window says so and closes, and the list is read again.</summary>
+		[TestMethod]
+		public void CardTransactions_ARecurringChargeThatIsGone_ReadsTheListAgain() {
+			Patient patient=BPayDb.CreatePatient("Gone");
+			WithApi(kit => {
+				ServeList(kit);
+				kit.Api.Documents["/cardtransactions"]["ActionCount"]=1;
+				kit.Api.Documents["/cardtransactions"]["RecurringChargesInDoubt"]=new JsonArray(new JsonObject { ["RecurringChargeNum"]=901,["CreditCardNum"]=8,["PatNum"]=patient.PatNum,["ClinicNum"]=0,
+					["Reference"]="RC901",["ChargeAmt"]=85,["DateTimeCharge"]="2026-12-24T21:00:00-08:00",["DetailsUnreadable"]=true });
+				kit.Api.Serve(ApiOperations.ResolveRecurringChargeInDoubt,call => {
+					ServeList(kit);
+					throw new FakeSetupListsApi.Refusal(404,"not_found","Not found");
+				});
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions();
+					LedgerWindowRig.WithOpen(formCardTransactions,() => {
+						StringAssert.Contains(GetBox(formCardTransactions),"can't read the details");
+						LedgerWindowRig.Call(formCardTransactions,"butSettle_Click");
+						Assert.AreEqual("Nothing has to be settled.",GetBox(formCardTransactions));
+					});
+				},text => text.Contains("shows no such charge?") ? DialogResult.Yes : (DialogResult?)null,form => {
+					if(!(form is FormCardTransactionSettle)) {
+						return false;
+					}
+					LedgerWindowRig.Get<RadioButton>(form,"radioAnswer2").Checked=true;
+					LedgerWindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,form.DialogResult);
+					return true;
+				});
+				StringAssert.Contains(listMessages.Last(),"This charge isn't in your clinics any more");
+			});
+		}
+
 		///<summary>An alert names a card payment's save: it opens on that transaction's row, which is the only one.</summary>
 		[TestMethod]
 		public void CardTransactions_OpenedForACardPaymentsSave_ShowsTheTransaction() {

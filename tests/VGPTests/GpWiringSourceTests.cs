@@ -146,6 +146,10 @@ namespace VGPTests {
 			StringAssert.Contains(method,"MessageBoxDefaultButton.Button3","The question defaults to Cancel: the charge stays in doubt.");
 			StringAssert.Contains(method,"ResolveRecurringChargeInDoubt(");
 			Assert.IsFalse(method.Contains("checkForceDuplicates"),"Not tied to the Force Duplicates box.");
+			//One that isn't in the user's clinics any more: the list is read again, also when no card is left to charge and when the run doesn't start.
+			StringAssert.Contains(method,"IsNotInYourClinics(");
+			string send=form.Substring(indexSend,form.IndexOf("\n\t\t}",indexSend)-indexSend);
+			Assert.AreEqual(2,Regex.Matches(send,@"if\(isSettled \|\| _isInDoubtGone\) \{[^}]*RefreshRecurringCharges\(").Count);
 		}
 
 		[TestMethod]

@@ -36,8 +36,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Runs func off the UI thread behind a progress window and returns true with its result; or tells the user why it could not be done
-		///and returns false.</summary>
-		public static bool TryRun<T>(BillingChargeTool billingChargeTool,string waitMessage,Func<BillingChargesClient,T> func,out T result) {
+		///and returns false. actionRefused: gets the refusal, for a window that has to do something about it; null for none.</summary>
+		public static bool TryRun<T>(BillingChargeTool billingChargeTool,string waitMessage,Func<BillingChargesClient,T> func,out T result,Action<ApiException>? actionRefused=null) {
 			result=default!;
 			BillingChargesClient? billingChargesClient=CreateClient();
 			if(billingChargesClient==null) {
@@ -59,6 +59,7 @@ namespace OpenPmsDental {
 			catch(ApiException ex) {
 				ApiLog.Write("OS-BILLING: "+ex.ToLogLine());
 				MsgBox.Show(BillingChargesClient.GetFailureMessage(ex,billingChargeTool,billingChargesClient.Address));
+				actionRefused?.Invoke(ex);
 				return false;
 			}
 		}

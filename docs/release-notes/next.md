@@ -452,6 +452,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-LEDGER-2.md))
 
+- **CC Recurring Charges:** when a charge that nobody is sure about was moved to another clinic, or its card was deleted, after the list was read, the window says that it isn't in your clinics any more and reads the list again. Before, it said only
+  that the run could not be done: Not found.
 - **A second card charge or a refund no longer replaces the first payment.** When a payment already has an approved card transaction, the new one is saved as a payment of its own, dated today, and the program says so. Before, with
   the card buttons left on for completed payments, $50.00 charged and then refunded became one payment of -$50.00, and the charge was gone from the account.
 - **A void is recorded** also when the payment it belongs to can't be saved yet, for example because its splits don't add up.

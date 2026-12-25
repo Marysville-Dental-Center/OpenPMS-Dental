@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
 	public enum CardSettleKind {
@@ -122,6 +123,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			string computer=CardListText.GetComputer(Row,_cardListNames);
 			add(G("When"),CardListText.GetWhen(Row)+(who=="" ? "" : ", "+who)+(computer=="" ? "" : ", "+computer));
 			add(CardListText.GetCompanyName(Row),Row.Kept!=null ? G("number")+" "+Row.Kept.Number : GetNumbers());
+			if(Row.IsUnreadable) {
+				add(G("Details"),G("can't be read any more; the amount and the time are right"));
+			}
 			if(Kind==CardSettleKind.Refused) {
 				add(G("The server says"),Row.Kept!.Reason);
 			}
@@ -268,7 +272,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			switch(Kind) {
 				case CardSettleKind.NotKnown:
 					if(Row.Kind==CardRowKind.Recurring) {
-						CardTransactionCalls.SettleRecurring(Row,Row.Recurring!.RecurringChargeNum,isCharged:true,transactionID);
+						SettleRecurring(isCharged:true,transactionID);
 						return;
 					}
 					Settle(CardTransactionCalls.SettleCharged,transactionID,amount,payNum,funcAsk);
@@ -298,7 +302,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			switch(Kind) {
 				case CardSettleKind.NotKnown:
 					if(Row.Kind==CardRowKind.Recurring) {
-						Said=GetNextDue(CardTransactionCalls.SettleRecurring(Row,Row.Recurring!.RecurringChargeNum,isCharged:false,"").DateNextDue);
+						SettleRecurring(isCharged:false,"");
 						return;
 					}
 					Settle(CardTransactionCalls.SettleNotCharged);
@@ -309,6 +313,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				case CardSettleKind.Refused:
 					CardResultsKept.Remove(Row.Kept!.CardTransactionNum);
 					return;
+			}
+		}
+
+		///<summary>One that isn't in the user's clinics any more can't be settled here: that is said, and the window closes and reads the list again, as after any answer.</summary>
+		private void SettleRecurring(bool isCharged,string transactionID) {
+			try {
+				WorkflowRecurringChargeAttempt workflowRecurringChargeAttempt=CardTransactionCalls.SettleRecurring(Row,Row.Recurring!.RecurringChargeNum,isCharged,transactionID);
+				Said=isCharged ? "" : GetNextDue(workflowRecurringChargeAttempt.DateNextDue);
+			}
+			catch(ApiException ex) when(BillingChargesClient.IsNotInYourClinics(ex)) {
+				Said=G(BillingChargesClient.TextNotInYourClinics);
 			}
 		}
 

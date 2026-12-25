@@ -251,6 +251,13 @@ namespace OpenPmsApi.Tests {
 			apiException=Assert.ThrowsExactly<ApiException>(() => rig.Client.ResolveRecurringChargeInDoubt(901,false,null,"k2"));
 			StringAssert.StartsWith(BillingChargesClient.GetFailureMessage(apiException,BillingChargeTool.RecurringCharges,Address),
 				"The charge in doubt was not settled: A run in progress holds the card; try again after the run. The charge stays in doubt");
+			//Neither list shows it to this user any more: only this operation's 404 says so.
+			ApiException apiExceptionGone=new ApiException(ApiOperations.ResolveRecurringChargeInDoubt.OperationId,404,"not_found","","Not found");
+			Assert.IsTrue(BillingChargesClient.IsNotInYourClinics(apiExceptionGone));
+			StringAssert.StartsWith(BillingChargesClient.GetFailureMessage(apiExceptionGone,BillingChargeTool.RecurringCharges,Address),"This charge isn't in your clinics any more");
+			ApiException apiExceptionOther=new ApiException(ApiOperations.GetBillingChargeRun.OperationId,404,"not_found","","Not found");
+			Assert.IsFalse(BillingChargesClient.IsNotInYourClinics(apiExceptionOther));
+			StringAssert.EndsWith(BillingChargesClient.GetFailureMessage(apiExceptionOther,BillingChargeTool.RecurringCharges,Address),": Not found");
 			//No title: the program's own words.
 			ApiException apiExceptionNoTitle=new ApiException(ApiOperations.ResolveRecurringChargeInDoubt.OperationId,409,BillingChargesClient.CodeCardBusy,"",
 				"The OpenPMS API answered resolveRecurringChargeInDoubt with status 409.");

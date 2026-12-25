@@ -418,6 +418,7 @@ namespace OpenPmsDental {
 			}
 			List<long> listCreditCardNums=recurringChargeSend.ListToCharge.Select(x => x.Due.CreditCardNum).ToList();
 			bool isSettled=false;
+			_isInDoubtGone=false;
 			for(int i=0;i<recurringChargeSend.ListInDoubt.Count;i++) {
 				bool? isCharged=AskInDoubt(recurringChargeSend.ListInDoubt[i]);
 				if(isCharged==null) {
@@ -433,7 +434,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,notUsable,Text);
 			}
 			if(listCreditCardNums.Count==0) {
-				if(isSettled) {
+				if(isSettled || _isInDoubtGone) {
 					RefreshRecurringCharges(isSelectAll:false,isFromApi:true);
 				}
 				MsgBox.Show(this,"No card is left to charge.");
@@ -448,6 +449,9 @@ namespace OpenPmsDental {
 					return x.RunRecurringCharges(listCreditCardNums,forceDuplicates,idempotencyKey);
 				},out WorkflowBillingChargeRun workflowBillingChargeRun))
 			{
+				if(isSettled || _isInDoubtGone) {//otherwise the end of the run reads the list
+					RefreshRecurringCharges(isSelectAll:false,isFromApi:true);
+				}
 				return;
 			}
 			SetRunning(true);
@@ -459,6 +463,9 @@ namespace OpenPmsDental {
 			_billingRunWatcher=new BillingRunWatcher(billingChargesClient,workflowBillingChargeRun.RunNum,ShowRun,Ended,x => labelStatus.Text=x);
 			_billingRunWatcher.Start();
 		}
+
+		///<summary>A charge in doubt of the list that was sent isn't in the user's clinics any more, so the list is old.</summary>
+		private bool _isInDoubtGone;
 
 		///<summary>Asks about one card in doubt and settles it in the API: true it was charged (with the processor's transaction number), false it was
 		///not (charged now with the others), null left as it is (cancelled, or the API refused).</summary>
@@ -487,7 +494,8 @@ namespace OpenPmsDental {
 			string idempotencyKey=BillingChargesClient.MakeIdempotencyKey("resolve",
 				recurringChargeNum.ToString(System.Globalization.CultureInfo.InvariantCulture),DateTimeOffset.UtcNow);
 			if(!BillingChargesL.TryRun(BillingChargeTool.RecurringCharges,Lan.g(this,"Settling the charge in the OpenPMS API..."),
-				x => x.ResolveRecurringChargeInDoubt(recurringChargeNum,isCharged,transactionId,idempotencyKey),out WorkflowRecurringChargeAttempt _))
+				x => x.ResolveRecurringChargeInDoubt(recurringChargeNum,isCharged,transactionId,idempotencyKey),out WorkflowRecurringChargeAttempt _,
+				x => _isInDoubtGone|=BillingChargesClient.IsNotInYourClinics(x)))
 			{
 				return null;
 			}

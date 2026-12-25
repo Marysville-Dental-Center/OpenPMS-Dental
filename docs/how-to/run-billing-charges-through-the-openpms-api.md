@@ -63,7 +63,8 @@ Print and Sign & Print wait until the plan is reopened with the API back. While 
 new terms until you save them. If the plan is being charged at that moment, the window says so: reopen it shortly.
 
 In Recurring Charges, settling a charge in doubt can be refused while no payment type is defined or while a run holds the card; the
-window shows the API's reason and the charge stays in doubt until the next Send.
+window shows the API's reason and the charge stays in doubt until the next Send. When its card was moved to another clinic or deleted meanwhile, the
+window says that the charge isn't in your clinics any more and reads the list again; if it isn't there, somebody who sees all clinics settles it.
 
 See the [design](../specs/od-service-jobs-api.md#7-billing-jobs-repeating-payment-plan-and-recurring-charges-the-family-balancer-automatic-era-posting)
 for what the API does in each run.

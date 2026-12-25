@@ -54,7 +54,7 @@ An ordinary window that can stay open beside the program. Two tabs:
 | Card Company | `Source` | X-Charge, PayConnect, PaySimple, Global Payments V1 or V2, X-Web |
 | Card | brand and last four | empty while the answer is not there, but for a saved card |
 | Who, Computer | `UserNum`, `ComputerName` | "(this)" behind this computer |
-| Clinic | `ClinicNum` | only with clinics on |
+| Clinic | `ClinicNum` | only with clinics on; "Not known" for a recurring charge whose details the server can't read any more (`DetailsUnreadable`), never the name for no clinic |
 | Payment | the payment's day and amount | empty when there is none; "Deleted" when staff deleted it |
 
 **The box under the list** says what happened to the selected row, where to look and for what, and what it stops until it is settled. **Buttons:** Settle (yellow rows), Open Payment, Go to Account (a double-click does it too, as
@@ -170,6 +170,9 @@ order; everywhere else the company gets the transaction's `Reference`.
 - **When the account has a payment that may be this one** (`payment_exists`), the program names the patient's payment of that amount. Yes links it, No makes another.
 - **`Write` can be refused** when the server no longer has what the payment was for: the window says to enter the payment by hand and settle the row again with Yes.
 - **An answer that this computer keeps** is sent at sign-in and every five minutes, but not one younger than two minutes: the window that got it is sending it.
+- **A recurring charge whose details can't be read** (`DetailsUnreadable`, specification f776281): the box and Settle say so, and that the amount and the time are right. Its clinic, and its card company where it isn't known, are "Not known".
+  The API lists it only for somebody who sees all clinics; for others its alert says that it isn't in their list.
+- **A recurring charge that isn't in the user's clinics any more** (404 of `resolveRecurringChargeInDoubt`: its card was moved or deleted since the list was read): said in words, here and in CC Recurring Charges, and both read their list again.
 - **When the API can't be reached** the window says so and lists what this computer keeps.
 - **A card refused because the same amount is still open** offers this window on that row, and so does the name of a card transaction in a text.
 

@@ -185,6 +185,41 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(CardSettle.GetNextDue(null),"not due again");
 		}
 
+		///<summary>What the API kept of the charge can't be read: a clinic of 0 is one that nobody knows, so it isn't called none, and the amount and time are said to be right. Without the mark 0 is none.</summary>
+		[TestMethod]
+		public void ARecurringChargeWhoseDetailsCannotBeRead_SaysSo() {
+			CardListNames cardListNames=new CardListNames { FuncGetClinic=x => x==0 ? "Unassigned" : "Clinic "+x };
+			CardRow make(bool? isUnreadable,long clinicNum,string? source) => new CardRow(new RecurringChargeInDoubt { RecurringChargeNum=901,CreditCardNum=8,PatNum=5,ClinicNum=clinicNum,Source=source,ChargeAmt=85,
+				DateTimeCharge=new DateTimeOffset(new DateTime(2026,12,24,21,0,0)),DetailsUnreadable=isUnreadable });
+			CardRow cardRow=make(true,0,null);
+			Assert.AreEqual("Not known|Not known|85.00",CardListText.GetClinic(cardRow,cardListNames)+"|"+CardListText.GetCompanyCell(cardRow)+"|"+CardListText.GetAmount(cardRow));
+			string text=CardListText.GetBox(cardRow,cardListNames).ToString();
+			StringAssert.Contains(text,"can't read the details that it kept of this charge any more. The amount and the time are right.");
+			StringAssert.Contains(text,"Look for it at the card company: "+85m.ToString("c"));
+			Assert.IsTrue(new CardSettle(cardRow,cardListNames).GetFacts().Exists(x => x.label=="Details"));
+			Assert.AreEqual("Clinic 3|PaySimple",CardListText.GetClinic(make(true,3,"PaySimple"),cardListNames)+"|"+CardListText.GetCompanyCell(make(true,3,"PaySimple")),"What can be read is shown.");
+			foreach(bool? isUnreadable in new bool?[] { null,false }) {
+				cardRow=make(isUnreadable,0,"PaySimple");
+				Assert.AreEqual("Unassigned",CardListText.GetClinic(cardRow,cardListNames));
+				Assert.IsFalse(CardListText.GetBox(cardRow,cardListNames).ToString().Contains("details"));
+				Assert.IsFalse(new CardSettle(cardRow,cardListNames).GetFacts().Exists(x => x.label=="Details"));
+			}
+		}
+
+		///<summary>Moved to another clinic or deleted since the list was read: said in words, and the window closes, so that the list is read again. Only for this operation's 404.</summary>
+		[TestMethod]
+		public void ARecurringChargeThatIsGone_IsSaid() {
+			CardRow cardRow=new CardRow(new RecurringChargeInDoubt { RecurringChargeNum=901,CreditCardNum=8,PatNum=5,ClinicNum=3,Source="PaySimple",ChargeAmt=85,DateTimeCharge=DateTimeOffset.Now });
+			_kit.Api.Serve(ApiOperations.ResolveRecurringChargeInDoubt,call => throw new FakeSetupListsApi.Refusal(404,"not_found","Not found"));
+			CardSettle cardSettle=new CardSettle(cardRow,_names);
+			foreach(Action action in new Action[] { () => cardSettle.SendAnswer1("TX-1",null,0,null),() => cardSettle.SendAnswer2() }) {
+				action();
+				StringAssert.StartsWith(cardSettle.Said,"This charge isn't in your clinics any more");
+			}
+			_kit.Api.Serve(ApiOperations.ResolveRecurringChargeInDoubt,call => throw new FakeSetupListsApi.Refusal(409,"card_busy","A run holds the card."));
+			Assert.Throws<ApiException>(() => cardSettle.SendAnswer2());
+		}
+
 		///<summary>The portal's payments are the program's own rows; one that the API has too, a web page at the desk, is listed once.</summary>
 		[TestMethod]
 		public void ThePortalsPayments_AreListedWithAll_Once() {

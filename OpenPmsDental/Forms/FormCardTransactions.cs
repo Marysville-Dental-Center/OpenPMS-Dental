@@ -132,6 +132,10 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(key.kind==CardRowKind.Recurring) {//one whose clinic nobody knows, or of another clinic, is not listed for everybody
+				MsgBox.Show(this,"This isn't in your list. It was settled already, or only somebody who sees all clinics can settle it.");
+				return;
+			}
 			MsgBox.Show(this,"This was settled already.");
 		}
 
@@ -258,7 +262,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(CardListText.GetAmount(cardRow));
 				row.Cells.Add(CardListText.GetWhen(cardRow));
 				row.Cells.Add(CardListText.GetTypeName(cardRow));
-				row.Cells.Add(CardListText.GetCompanyName(cardRow));
+				row.Cells.Add(CardListText.GetCompanyCell(cardRow));
 				row.Cells.Add(CardListText.GetCard(cardRow));
 				row.Cells.Add(CardListText.GetWho(cardRow,_cardListNames));
 				row.Cells.Add(CardListText.GetComputer(cardRow,_cardListNames));
