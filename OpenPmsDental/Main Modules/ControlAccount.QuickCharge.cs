@@ -51,9 +51,7 @@ namespace OpenPmsDental {
 					AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,new List<string> { ProcedureCodes.GetStringProcCode(procedure.CodeNum) },_patient.PatNum);
 				}
 			}
-			string textRefused=ProcedureSaves.GetTextRefused(proceduresEntered.Refused);
-			string textNotSigned=ProcedureSaves.GetTextNotSigned(proceduresEntered.NotSigned);
-			string text=string.Join("\r\n\r\n",new[] { textRefused,textNotSigned }.Where(x => x!=""));
+			string text=ProcedureSaves.GetTextRefused(proceduresEntered.Refused);
 			if(text!="") {
 				MessageBox.Show(this,text);
 			}

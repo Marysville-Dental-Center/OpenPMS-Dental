@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Text;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -36,6 +37,11 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			KeyText=keyText;
 			Signature=signature;
 			IsTopaz=isTopaz;
+		}
+
+		///<summary>The 16 characters the signature box encrypts with, by which the API knows that the note it stores is the one signed (409 signature_stale otherwise).</summary>
+		public string GetExpectedKeyText() {
+			return Convert.ToBase64String(Encoding.ASCII.GetBytes(TreatPlans.GetHashStringForSignature(KeyText)));
 		}
 	}
 
@@ -152,26 +158,6 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>The key text a note will have once it is stored, for a signature that this computer encrypts while its window is still open: the text as the save stores it.</summary>
 		public static string GetKeyTextToStore(string note,long userNum) {
 			return Procedures.GetSignatureKeyData(new Procedure { Note=DataConnectionBase.SOut.StringNote(note),UserNum=userNum });
-		}
-
-		///<summary>Puts a signature made before the procedure was stored (GetKeyTextToStore) on the note row that the save wrote. Not signed when the note was stored with another
-		///key than the one signed: a signature never goes on a text it was not made for. apiSigner: who signs, null for the signed-in user. Does not throw for a refusal.</summary>
-		public static ProcNoteSignResult SignAsMade(long procNum,ProcNoteSignatureMade procNoteSignatureMade,ApiSigner? apiSigner,bool isLocked) {
-			bool isOtherText=false;
-			ProcNoteSignResult procNoteSignResult;
-			try {
-				procNoteSignResult=SignAsStored(new List<long> { procNum },keyText => {
-					isOtherText=keyText!=procNoteSignatureMade.KeyText;
-					return isOtherText ? ("",false) : (procNoteSignatureMade.Signature,procNoteSignatureMade.IsTopaz);
-				},apiSigner:apiSigner,isSameSave:true,isLocked:isLocked)[0];
-			}
-			catch(ApiException ex) {
-				return new ProcNoteSignResult { ProcNum=procNum,Reason=ProcedureCalls.GetUserText(ex) };
-			}
-			if(isOtherText) {
-				procNoteSignResult.Reason=Lans.g(LAN,"The note was stored with another text than the one signed.");
-			}
-			return procNoteSignResult;
 		}
 
 		///<summary>Signs the newest note of each procedure as it is stored, by a signature this computer encrypts with the note's key text (a Topaz pad's, a digital

@@ -80,7 +80,7 @@ read, not run; what it takes the program sends already, tested on the stand-in (
 | 28 | HL7 `PR1` | Not taken: the HL7 service and its reader stop. `createProcedures` has the source `Hl7` | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 | 35 | A procedure entered as complete in the Chart through its Edit Procedure window | One line; the program writes two, the window's with the procedure's tooth and the Chart's with the teeth selected (M/ControlChart.cs:8506) | BUG 36 |
 | 36 | Canada: the estimates of a procedure with labs | The labs get theirs with the procedure's, by the program's rule (`crates/core/src/estimates/labs.rs:78`). A **new** row of a lab, made for a pre-authorization or a received claim, has `FeeBilled` 0 (`:138`, `:189`); the program stores the lab's fee (BI/ClaimProcs.cs, `CanadianLabBaseEstHelper`) | CLOSE (API): the fee on a new row, whatever its status |
-| 39 | A new procedure, one or several in a quick charge, signed on a signature pad or with a digital signature in its window | One save and one line, as the program writes for the click; the signature, which the window made with the key its note will have, is put on the note row right after it by a second call (`IsSameSave`). If that one is refused or gets no answer, the procedure is there with an unsigned note, and not locked, and staff are told. The program stores all of it together or nothing | CLOSE (API): **not specified**, [below](#a-device-signature-with-the-save) |
+| 39 | A new procedure, one or several in a quick charge, signed on a signature pad or with a digital signature in its window | One save and one line, as the program writes for the click: the window makes the signature with the key its note will have, and it goes with the entry (`DeviceSignature`, `ExpectedKeyText`; specification `152b9bd`), stored and locked with the note or not at all. A service without it (`527b3abb`) refuses that | CLOSE (API): serve it |
 
 Closed by the API (service `527b3abb`), read in its code; the program sends it already:
 
@@ -113,7 +113,7 @@ Complete; 32, a refused procedure of a click no longer keeps the others out, and
 is left out and named with the reason, and the others go again in one request, so the click keeps its one line (`QuickCharge_OneIsRefused_TheOthersAreEnteredTogether_...`, `QuickCharge_RefusedAsAWhole_OrAllButOne`); 34, Edit Claim's place of service goes
 before the claim, which that save may mark as sent (`ProcedureSaves.SaveClaimWithPlace`, `EditClaim_ThePlaceOfService_...`): a place that is refused leaves the claim unsaved, and a claim that is not saved gives the procedures their places back. With specification `55490c0`: 16, quick charges of different persons in one request (`QuickCharge_OfDifferentPersons_...`, `QuickCharge_OfMorePersonsThanOneRequestTakes_...`, `HandedOver_...`): the people of a window stay signed in
 until the procedure is stored; and 27, `EtransNum` (`AnEligibilityAnswersDate_...`). 39, one save
-and one line for a click with a charge signed on a pad (`QuickCharge_SignedOnAPad_...`, `QuickCharge_ASignatureTheApiRefuses_...`); no window stores a charge of several by itself any more, and what was dictated into its note is accepted once it is stored. The buttons of 31 stay off in the
+and one line for a click with a charge signed on a pad (`QuickCharge_SignedOnAPad_...`, `QuickCharge_ANoteThatIsNotTheOneSigned_...`); no window stores a charge of several by itself any more, and what was dictated into its note is accepted once it is stored. The buttons of 31 stay off in the
 account's own entries, whose window shows only when their save was refused.
 
 The bugs of the design's [section 9](../specs/api-procedures.md#9-bugs-found) that are fixed in the program too are no difference. Not differences either: the four code imports stay (OWNER, [2026-12-22](../decisions/owner-questions.md#the-accounts-claim-deliveries-the-arrival-time-and-the-code-imports-2026-12-22)); a code button whose auto code is declined opens Edit Procedure in the Chart as before; Change User takes whoever may sign in
@@ -129,12 +129,9 @@ against their classes.
 
 ### A device signature with the save
 
-What row 39 needs, for the API's session. In `ProcedureEntryEdited` (so in `Edited` and in each of `EditedEntries` of `createProcedures`) and in `saveProcedure`, beside `Signature` and never together with it (400 `not_allowed`):
-
-- `DeviceSignature`: `ProcNoteDeviceSignature` (`Signature`, `SigIsTopaz`), as `saveProcedureNote` has it for an added text. It is stored on the note row that the save writes, for the person whose entry it is (`SignerUserNum`, `Openpms-Signer`).
-- The client makes it before the save, with the key text the note will have: the note as it is stored (`POut.StringNote`: line ends, 100 or more blanks, symbols), its line ends as `\n`, followed by the signer's `UserNum`. So `ExpectedKeyText` beside it, as `signTreatPlan` has it:
-  when the note would be stored with another key, 409 `signature_stale` with the `Entry`, and nothing is stored. A digital signature is checked as `signProcedureNotes` does it; a Topaz one cannot be.
-- `IsLocked` with it locks the procedure in the same save.
+Row 39. The note is always sent with it, changed or not. The key is the note as it is stored (`ProcedureNotesApi.GetKeyTextToStore`: line ends, 100 or more blanks, symbols), its line ends as `\n`, with the signer's `UserNum`; `ExpectedKeyText` is the 16 characters
+the signature box makes of it. When the API would store the note with others, it answers 409 `signature_stale` with the entry: the charge is named and nothing of it is stored, and the others go again. A note that is stored already is signed after its save, by
+`signProcedureNotes`, as before.
 
 ## Before the area is switched on
 

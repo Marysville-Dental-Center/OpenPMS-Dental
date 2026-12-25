@@ -162,14 +162,22 @@ namespace OpenPmsDental {
 			foreach(KeyValuePair<string,string> keyValuePair in _procedurePrompts.Answers) {
 				procedureSave.Answers[keyValuePair.Key]=keyValuePair.Value;
 			}
-			//A Topaz pad's or a digital signature is encrypted on this computer, with the key of the note once it is stored.
-			bool isSignedAfter=isSigned && procedureSave.Signature==null;
+			//A Topaz pad's or a digital signature is encrypted on this computer: a new procedure's with the key its note will have, and it goes with the save.
+			bool isDeviceSigned=isSigned && procedureSave.Signature==null;
+			if(isDeviceSigned && IsUnsaved) {
+				procedureSave.SignatureMade=TryMakeSignature();
+				if(procedureSave.SignatureMade==null) {
+					return;//the window stays open
+				}
+			}
+			//Any other note is signed once it is stored.
+			bool isSignedAfter=isDeviceSigned && !IsUnsaved;
 			//A locked note is not signed any more: then the lock goes with the signature.
 			bool isLockedAfter=isSignedAfter && _procedure.IsLocked && !_procedureOld.IsLocked;
 			if(isLockedAfter) {
 				_procedure.IsLocked=false;
 			}
-			if(isTextChanged || procedureSave.Signature!=null) {//an emptied box is sent with the text as it is
+			if(isTextChanged || procedureSave.Signature!=null || procedureSave.SignatureMade!=null) {//an emptied box is sent with the text as it is
 				procedureSave.Note=textNotes.Text;
 				procedureSave.ProcNoteNumSeen=_procNoteMergeSent?.ProcNoteNumSeen??_procNoteNumAtLoad;
 			}
@@ -208,14 +216,6 @@ namespace OpenPmsDental {
 				}
 			}
 			if(ActionCollect!=null && IsUnsaved) {
-				if(isSignedAfter) {
-					procedureSave.SignatureMade=TryMakeSignature();
-					if(procedureSave.SignatureMade==null) {
-						_procedure.IsLocked|=isLockedAfter;
-						return;//the window stays open
-					}
-					procedureSave.IsLockedWithSignature=isLockedAfter;
-				}
 				ApiSigners apiSigners=_apiSigners.HandOver();//this window closes before the procedure is stored
 				procedureSave.Signers=apiSigners;
 				Action actionDictationSaved=_dictationNoteBox?.SavedLater(_procedure.Note);

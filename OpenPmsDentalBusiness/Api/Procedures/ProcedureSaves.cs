@@ -45,9 +45,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public ApiSigner? Signer { get; set; }
 		///<summary>With a procedure that is stored after its window closed (a quick charge of several): the window's people, whom whoever stores it signs out.</summary>
 		public ApiSigners? Signers { get; set; }
-		///<summary>With such a procedure: a pad's or digital signature, put on its note right after it is stored, and the lock that goes with it.</summary>
+		///<summary>With a new procedure: a pad's or digital signature, made with the key its note will have (Note is sent with it, changed or not). It is stored with the note, or nothing is.</summary>
 		public ProcNoteSignatureMade? SignatureMade { get; set; }
-		public bool IsLockedWithSignature { get; set; }
 		///<summary>Who enters a new procedure (ProcedureSources), null for the chart.</summary>
 		public string? Source { get; set; }
 		///<summary>With ProcedureSources.SalesTax: the completed procedures taxed.</summary>
@@ -81,8 +80,6 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>Of a code the practice requires, which the user did not take: Edit Procedure opens on them.</summary>
 		public List<Procedure> Declined { get; }=new List<Procedure>();
 		public List<(Procedure procedure,ApiException apiException)> Refused { get; }=new List<(Procedure,ApiException)>();
-		///<summary>Those entered whose note could not be signed, and why.</summary>
-		public List<(Procedure procedure,string reason)> NotSigned { get; }=new List<(Procedure,string)>();
 		///<summary>The multi-visit groups were made with them.</summary>
 		public bool IsGrouped { get; internal set; }
 	}
@@ -188,6 +185,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return ProcedureCalls.ToBody(new ProcedureEntryEdited {
 				ProvNumOpened=procedureSave.ProcedureOld.ProvNum!=procedure.ProvNum && procedureSave.ProcedureOld.ProvNum>0 ? procedureSave.ProcedureOld.ProvNum : (long?)null,
 				Signature=procedureSave.Signature,
+				DeviceSignature=procedureSave.SignatureMade==null ? null
+					: new ProcNoteDeviceSignature { Signature=procedureSave.SignatureMade.Signature,SigIsTopaz=procedureSave.SignatureMade.IsTopaz },
+				ExpectedKeyText=procedureSave.SignatureMade?.GetExpectedKeyText(),
 				IsQuickAdd=ToTrue(procedureSave.IsQuickAdd),
 				IsLocked=ToTrue(procedure.IsLocked),
 				NoBillIns=procedureSave.NoBillIns,
@@ -209,7 +209,6 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				proceduresEntered.Entered.AddRange(proceduresEnteredAlone.Entered);
 				proceduresEntered.Declined.AddRange(proceduresEnteredAlone.Declined);
 				proceduresEntered.Refused.AddRange(proceduresEnteredAlone.Refused);
-				proceduresEntered.NotSigned.AddRange(proceduresEnteredAlone.NotSigned);
 			}
 			while(listLeft.Count>0) {
 				List<Procedure> listProcedures=listLeft.ConvertAll(x => x.Procedure);
@@ -231,7 +230,6 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 						CreateTogether(listProcedureSaves,listLeft,Ask);
 					}
 					proceduresEntered.Entered.AddRange(listProcedures);
-					SignEntered(listLeft,proceduresEntered);
 					break;
 				}
 				catch(SetupLists.ApiConfirmDeclinedException) when(entryDeclined>=0 || listLeft.Count==1) {
@@ -250,18 +248,6 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				}
 			}
 			return proceduresEntered;
-		}
-
-		///<summary>The signatures that a pad or the digital signature made in the windows, each on the note row just written.</summary>
-		private static void SignEntered(List<ProcedureSave> listProcedureSaves,ProceduresEntered proceduresEntered) {
-			foreach(ProcedureSave procedureSave in listProcedureSaves.Where(x => x.SignatureMade!=null)) {
-				Procedure procedure=procedureSave.Procedure;
-				ProcNoteSignResult procNoteSignResult=ProcedureNotesApi.SignAsMade(procedure.ProcNum,procedureSave.SignatureMade!,procedureSave.Signer,procedureSave.IsLockedWithSignature);
-				if(!procNoteSignResult.IsSigned) {
-					proceduresEntered.NotSigned.Add((procedure,procNoteSignResult.Reason));
-				}
-				procedure.IsLocked|=procNoteSignResult.IsSigned && procedureSave.IsLockedWithSignature;
-			}
 		}
 
 		///<summary>Several quick charges in one request. saved: what its Idempotency-Key is kept with while no answer came.</summary>
@@ -449,11 +435,6 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public static string GetTextRefused(List<(Procedure procedure,ApiException apiException)> listRefused) {
 			return string.Join("\r\n\r\n",listRefused.GroupBy(x => ProcedureCalls.GetUserText(x.apiException),StringComparer.Ordinal).Where(x => x.Key!="")
 				.Select(x => Lans.g("Procedures","Not entered:")+" "+string.Join(", ",x.Select(y => GetNameEntered(y.procedure)))+"\r\n"+x.Key));
-		}
-
-		///<summary>The procedures of a click that were entered with a note that is not signed: each with its reason.</summary>
-		public static string GetTextNotSigned(List<(Procedure procedure,string reason)> listNotSigned) {
-			return string.Join("\r\n",listNotSigned.Select(x => Lans.g("Procedures","The procedure was saved, but its note was not signed:")+" "+GetNameEntered(x.procedure)+"\r\n"+x.reason));
 		}
 
 		private static string GetNameEntered(Procedure procedure) {
