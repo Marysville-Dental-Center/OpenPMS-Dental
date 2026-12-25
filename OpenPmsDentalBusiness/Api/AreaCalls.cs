@@ -87,7 +87,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Sends a save of this operation that got no answer again, word for word, so that the API's answer to it is known; null when there is none. isSame: it saved
 		///what body has now.</summary>
-		public ApiResponse<T>? FinishKept<T>(object saved,ApiOperation apiOperation,IReadOnlyDictionary<string,long> pathValues,object body,out bool isSame,
+		public ApiResponse<T>? FinishKept<T>(object saved,ApiOperation apiOperation,IReadOnlyDictionary<string,long>? pathValues,object body,out bool isSame,
 			TimeSpan? timeout=null) where T:class
 		{
 			isSame=false;
@@ -97,6 +97,10 @@ namespace OpenPmsDentalBusiness.Api {
 				return null;
 			}
 			ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=apiKeptSave.Body,IfMatch=apiKeptSave.ETag };
+			if(apiKeptSave.ETag=="") {
+				apiCall.IfMatch=null;
+				apiCall.IsCreatingWithoutIfMatch=apiOperation.RequiresIfMatch;//a new record
+			}
 			if(timeout!=null) {
 				apiCall.Timeout=timeout;
 			}

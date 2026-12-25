@@ -113,11 +113,11 @@ namespace ODOPTSTests {
 			return table.Select().Select(x => x["LogText"].ToString()!).ToList();
 		}
 
-		///<summary>How many times the action told the other computers that preferences changed (DataValid, which the main window sends on).</summary>
-		internal static int CountPrefSignals(Action action) {
+		///<summary>How many times the action told the other computers that preferences, or another type, changed (DataValid, which the main window sends on).</summary>
+		internal static int CountPrefSignals(Action action,InvalidType invalidType=InvalidType.Prefs) {
 			int count=0;
 			void Invalid(object? sender,ValidEventArgs e) {
-				if(e.ITypes.Contains(InvalidType.Prefs)) {
+				if(e.ITypes.Contains(invalidType)) {
 					count++;
 				}
 			}

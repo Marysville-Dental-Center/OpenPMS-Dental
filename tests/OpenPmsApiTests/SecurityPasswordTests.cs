@@ -92,7 +92,8 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void AskedForAtSignIn_TheApiAway_OrRefusing_SignsInWithTheOldOne() {
-			foreach(FakeSetupListsApi.Refusal? refusal in new[] { null,new FakeSetupListsApi.Refusal(403,"sign_in_again","Sign in again."),new FakeSetupListsApi.Refusal(500,"internal_error","Broken.") }) {
+			foreach(FakeSetupListsApi.Refusal? refusal in new[] { null,new FakeSetupListsApi.Refusal(403,"sign_in_again","Sign in again."),
+				new FakeSetupListsApi.Refusal(422,"invalid_hash","Not a hash."),new FakeSetupListsApi.Refusal(500,"internal_error","Broken.") }) {
 				Security.CurUser.IsPasswordResetRequired=true;
 				if(refusal==null) {
 					PasswordSaves.FuncOpenAgainOverride=x => throw new ApiUnavailableException("createAuthSession","Not answering.");
@@ -108,6 +109,39 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual("Your password must be changed, but the OpenPMS API is not answering. You will be asked again at your next log on.",message);
 				}
 				AssertNothingLeaks(message);
+			}
+		}
+
+		///<summary>Only these are about what was typed; nothing else holds anybody at the log-on window.</summary>
+		[TestMethod]
+		public void OnlyARefusalOfWhatWasTyped_AsksForAnotherPassword() {
+			CollectionAssert.AreEqual(new[] { "password_blank","password_not_strong","password_is_user_name" },
+				new[] { "password_blank","password_not_strong","password_is_user_name","invalid_hash","user_not_available","validation_failed","idempotency_mismatch","" }
+				.Where(x => PasswordSaves.IsAboutPassword(new ApiException("setUserodPasswordHash",422,x,"","Refused."))).ToArray());
+			Assert.IsFalse(PasswordSaves.IsAboutPassword(new ApiException("setUserodPasswordHash",409,"password_not_strong","","Refused.")));
+		}
+
+		///<summary>A badge shows no password: the API hears that it was a badge, and the user is let in and asked again when it takes no new one.</summary>
+		[TestMethod]
+		public void AskedForAfterABadge_SaysBadge_AndSignsIn() {
+			ApiAuthMethod? apiAuthMethod=null;
+			Security.CurUser.IsPasswordResetRequired=true;
+			ApiConnection.NoteSignIn(Security.CurUser,ApiAuthMethod.Badge);
+			try {
+				PasswordSaves.FuncOpenAgainOverride=x => {
+					apiAuthMethod=x;
+					return _kit.Session;
+				};
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"sign_in_again","Sign in again.");
+				Assert.AreEqual(PasswordResetStatus.NotSaved,UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => MakeNewPassword(_passwordContainer),out _));
+				Assert.AreEqual(ApiAuthMethod.Badge,apiAuthMethod);
+				NewPassword newPassword=MakeNewPassword(_passwordContainer);
+				newPassword.IsPresentPasswordChecked=true;//were the window to ask for the present one after a badge
+				Assert.AreEqual(PasswordResetStatus.Changed,UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => newPassword,out _));
+				Assert.AreEqual(ApiAuthMethod.Password,apiAuthMethod);
+			}
+			finally {
+				ApiConnection.EndSession();
 			}
 		}
 		#endregion The change asked for at sign-in

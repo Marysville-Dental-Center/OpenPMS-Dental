@@ -25,6 +25,10 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly TimeProvider _timeProvider;
 		private readonly Func<DateTimeOffset> _funcLastActivity;
 		private readonly Action<string> _actionLog;
+		private readonly Func<long>? _funcGetUserNum;
+		private readonly Action<ApiSession,ApiEventStream?>? _actionUserChanged;
+		///<summary>Whose sign-in this is, as far as funcGetUserNum said so when something was asked of it; 0 for not known yet.</summary>
+		private long _userNumSignIn;
 		private ApiSession? _apiSession;
 		///<summary>What the server serves, read when the session opened (GET /capabilities); null when it could not be read.</summary>
 		private SystemCapabilities? _systemCapabilities;
@@ -39,17 +43,49 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>When the last reopen got no answer, or null.</summary>
 		private DateTimeOffset? _dateTimeReopenFailed;
 
-		///<summary>funcLastActivity: the user's last input in the program (Security.DateTimeLastActivity), on timeProvider's clock.</summary>
-		public ApiSignInSession(Func<ApiSession> funcOpen,TimeProvider timeProvider,Func<DateTimeOffset> funcLastActivity,Action<string> actionLog) {
+		///<summary>funcLastActivity: the user's last input in the program (Security.DateTimeLastActivity), on timeProvider's clock. funcGetUserNum: who is signed in now, 0 for nobody: a session is
+		///never handed out to anybody but its own user, however the user changed. actionUserChanged: gets the session and the stream of the former user, to end them without waiting; called under
+		///the lock.</summary>
+		public ApiSignInSession(Func<ApiSession> funcOpen,TimeProvider timeProvider,Func<DateTimeOffset> funcLastActivity,Action<string> actionLog,Func<long>? funcGetUserNum=null,
+			Action<ApiSession,ApiEventStream?>? actionUserChanged=null)
+		{
 			_funcOpen=funcOpen;
 			_timeProvider=timeProvider;
 			_funcLastActivity=funcLastActivity;
 			_actionLog=actionLog;
+			_funcGetUserNum=funcGetUserNum;
+			_actionUserChanged=actionUserChanged;
+		}
+
+		///<summary>Under the lock: when somebody else is signed in than the user of this sign-in, it is over, whether or not the program said so (EndSignIn).</summary>
+		private void EndIfOfAnotherUser() {
+			if(_funcGetUserNum==null) {
+				return;
+			}
+			long userNum=_funcGetUserNum();
+			if(_userNumSignIn==0 && _apiSession==null) {
+				_userNumSignIn=userNum;
+				return;
+			}
+			if(_userNumSignIn==userNum && (_apiSession==null || _apiSession.UserNum==userNum)) {
+				return;
+			}
+			ApiSession? apiSession=EndSignInLocked(out ApiEventStream? apiEventStream);
+			_userNumSignIn=userNum;
+			if(apiSession!=null) {
+				_actionLog("The OpenPMS API session "+apiSession.SessionNum+" is of user "+apiSession.UserNum+", who is not signed in any more; it is ended.");
+				_actionUserChanged?.Invoke(apiSession,apiEventStream);
+			}
+		}
+
+		private bool IsOfUserSignedIn(ApiSession apiSession) {
+			return _funcGetUserNum==null || apiSession.UserNum==_funcGetUserNum();
 		}
 
 		///<summary>Which sign-in this is: changes at each EndSignIn.</summary>
 		public long GetGenerationSignIn() {
 			lock(_lock) {
+				EndIfOfAnotherUser();
 				return _generationSignIn;
 			}
 		}
@@ -81,6 +117,7 @@ namespace OpenPmsDentalBusiness.Api {
 			lock(_lock) {
 				Stopwatch stopwatch=Stopwatch.StartNew();
 				while(true) {
+					EndIfOfAnotherUser();
 					if(generationSignIn!=null && generationSignIn.Value!=_generationSignIn) {
 						throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut);
 					}
@@ -127,6 +164,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiSession OpenAgain(Func<ApiSession> funcOpen,out ApiSession? apiSessionFormer) {
 			long generation;
 			lock(_lock) {
+				EndIfOfAnotherUser();
 				Stopwatch stopwatch=Stopwatch.StartNew();
 				while(_isOpening) {
 					TimeSpan timeSpanWait=OpenWaitLimit-stopwatch.Elapsed;
@@ -154,7 +192,7 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 			}
 			lock(_lock) {
-				if(generation==_generationSignIn) {
+				if(generation==_generationSignIn && IsOfUserSignedIn(apiSessionOpened)) {
 					apiSessionFormer=_apiSession;
 					if(apiSessionFormer!=null) {
 						apiSessionOpened.TakeKeptSaves(apiSessionFormer);
@@ -219,7 +257,7 @@ namespace OpenPmsDentalBusiness.Api {
 			lock(_lock) {
 				_isOpening=false;
 				Monitor.PulseAll(_lock);
-				if(generation==_generationSignIn) {
+				if(generation==_generationSignIn && IsOfUserSignedIn(apiSessionOpened)) {
 					if(_apiSession==null || !_apiSession.IsOpen) {
 						_apiSession=apiSessionOpened;
 						_systemCapabilities=systemCapabilities;
@@ -259,7 +297,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The capabilities read when the sign-in's session opened, while it is open; null otherwise. Never sends anything.</summary>
 		public SystemCapabilities? GetCapabilities() {
 			lock(_lock) {
-				if(_apiSession==null || !_apiSession.IsOpen) {
+				if(_apiSession==null || !_apiSession.IsOpen || !IsOfUserSignedIn(_apiSession)) {
 					return null;
 				}
 				return _systemCapabilities;
@@ -271,7 +309,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///anything.</summary>
 		public ApiEventStream? GetEvents(Func<long,ApiEventStream> funcCreate) {
 			lock(_lock) {
-				if(_apiSession==null || !_apiSession.IsOpen || !ApiEventStream.IsServed(_systemCapabilities)) {
+				if(_apiSession==null || !_apiSession.IsOpen || !IsOfUserSignedIn(_apiSession) || !ApiEventStream.IsServed(_systemCapabilities)) {
 					return null;
 				}
 				if(_apiEventStream==null) {
@@ -285,17 +323,22 @@ namespace OpenPmsDentalBusiness.Api {
 		///opened for it is kept. Returns the session and the stream for the caller to sign out and stop. Never sends anything.</summary>
 		public ApiSession? EndSignIn(out ApiEventStream? apiEventStream) {
 			lock(_lock) {
-				ApiSession? apiSession=_apiSession;
-				apiEventStream=_apiEventStream;
-				_apiSession=null;
-				_systemCapabilities=null;
-				_apiEventStream=null;
-				_isEndFinal=false;
-				_dateTimeReopenFailed=null;
-				_generationSignIn++;
-				Monitor.PulseAll(_lock);
-				return apiSession;
+				return EndSignInLocked(out apiEventStream);
 			}
+		}
+
+		private ApiSession? EndSignInLocked(out ApiEventStream? apiEventStream) {
+			ApiSession? apiSession=_apiSession;
+			apiEventStream=_apiEventStream;
+			_apiSession=null;
+			_systemCapabilities=null;
+			_apiEventStream=null;
+			_isEndFinal=false;
+			_dateTimeReopenFailed=null;
+			_userNumSignIn=0;
+			_generationSignIn++;
+			Monitor.PulseAll(_lock);
+			return apiSession;
 		}
 	}
 }

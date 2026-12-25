@@ -47,6 +47,8 @@ namespace OpenPmsDental{
 		private List<long> _listUserGroupNumsOld=new List<long>();
 		///<summary>MA-ROUTE-SECURITY: the API's questions that were answered with Yes in this window.</summary>
 		private readonly List<string> _listConfirmed=new List<string>();
+		///<summary>MA-ROUTE-SECURITY: what those questions were about. Changed since, they are asked anew.</summary>
+		private string _textConfirmed="";
 		///<summary>The start password of a Save that was not done: Save pressed again gives the same one, for the user may have it already.</summary>
 		private string _startPassword;
 		private PasswordContainer _passwordContainerStart;
@@ -398,6 +400,11 @@ namespace OpenPmsDental{
 				rows.ClinicNums=rowsOld.ClinicNums;
 				rows.IsRestricted=rowsOld.IsRestricted;
 			}
+			string textConfirmed=UserodCur.IsHidden+"|"+string.Join("|",rows.DictErxIds.OrderBy(x => x.Key).Select(x => x.Key+"="+x.Value));
+			if(textConfirmed!=_textConfirmed) {
+				_listConfirmed.Clear();
+				_textConfirmed=textConfirmed;
+			}
 			if(isErxAsked && !_listConfirmed.Contains(UserEdit.REASON_ERX_IDS)) {
 				_listConfirmed.Add(UserEdit.REASON_ERX_IDS);
 			}
@@ -704,7 +711,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			isUserOdPrefCacheInvalid|=SaveLogOffPreferences();
 			if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS: after the user's own rows, and only when they change
 				if(isAlertsChanged) {
-					SetupListsL.TrySave(() => AlertSaves.ReplaceSubs(UserodCur.UserNum,listAlertCatagoryNumsUser,listClinicNums,
+					SetupListsL.TrySave(() => AlertSaves.ReplaceSubs(UserodCur.UserNum,listAlertCatagoryNumsUser,AlertSaves.AddHiddenClinics(listClinicNums,_listAlertSubsUserTypesNew,IsClinicShown),
 						_listAlertSubsUserTypesOld.Select(x => x.AlertSubNum).ToList()));//refused: said, and the rest of the user is saved
 				}
 			}

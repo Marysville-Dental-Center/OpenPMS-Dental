@@ -8,6 +8,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsApi.Tests {
@@ -131,6 +132,130 @@ namespace OpenPmsApi.Tests {
 			_kit.TakeRequests();
 			UserSettings.SendWaiting();
 			_kit.AssertRequests();
+		}
+
+		///<summary>The API refuses the whole request; what is not at fault is sent again without the one that is.</summary>
+		[TestMethod]
+		public void OneRefusedSetting_TakesNoOtherWithIt() {
+			List<string> listStored=new List<string>();
+			_kit.Api.Serve(ApiOperations.SetUserOdPrefs,call => {
+				List<string> listTypes=call.Body["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()+(x["ValueString"]==null ? "-" : "")).ToList();
+				if(listTypes.Contains("LogOffTimerOverride")) {
+					throw new FakeSetupListsApi.Refusal(403,"not_granted","No.");
+				}
+				if(listTypes.Contains("ClinicLast")!=listTypes.Contains("ClinicLast-")) {
+					throw new FakeSetupListsApi.Refusal(400,"validation_failed","The two halves were parted.");
+				}
+				listStored.AddRange(listTypes);
+				return null;
+			});
+			SecurityKit.SetSettings(Make(UserOdFkeyType.ClinicLast,fkey:1,num:11));
+			UserOdPrefs.Insert(Make(UserOdFkeyType.TaskCollapse,"1"));
+			UserOdPref userOdPref=UserOdPrefs.GetByUserAndFkeyType(ME,UserOdFkeyType.ClinicLast)[0];
+			foreach(long clinicNum in new long[] { 2,3 }) {
+				UserOdPref userOdPrefOld=userOdPref.Clone();
+				userOdPref.Fkey=clinicNum;
+				UserOdPrefs.Update(userOdPref,userOdPrefOld);
+			}
+			UserOdPrefs.Insert(Make(UserOdFkeyType.LogOffTimerOverride,"5"));
+			UserOdPrefs.Insert(Make(UserOdFkeyType.SuppressLogOffMessage));
+			UserOdPrefs.Insert(Make(UserOdFkeyType.AutoNoteExpandedCats,"3"));
+			UserSettings.SendWaiting();
+			CollectionAssert.AreEquivalent(new[] { "TaskCollapse","ClinicLast-","ClinicLast-","ClinicLast","SuppressLogOffMessage","AutoNoteExpandedCats" },listStored);
+			_kit.TakeRequests();
+			UserSettings.SendWaiting();
+			_kit.AssertRequests();
+			StringAssert.Contains(_kit.GetLog(),"not_granted");
+		}
+
+		[TestMethod]
+		public void OneChangedAgainWhileItWasRefused_IsSentAgain() {
+			UserOdPrefs.Insert(Make(UserOdFkeyType.TaskCollapse,"1"));
+			_kit.Api.ActionBeforeWrite=() => {
+				UserOdPref userOdPref=UserOdPrefs.GetFirstOrNewByUserAndFkeyType(ME,UserOdFkeyType.TaskCollapse).Clone();
+				userOdPref.ValueString="0";
+				UserOdPrefs.Upsert(userOdPref);
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(400,"validation_failed","No.");
+			};
+			UserSettings.SendWaiting();
+			_kit.AssertBody("{'Items':[{'FkeyType':'TaskCollapse','Fkey':0,'ClinicNum':null,'ValueString':'0'}]}");
+			_kit.AssertRequests(PATH,PATH);
+		}
+
+		///<summary>Over in a moment, or no answer: the settings wait on, the pauses grow, and the log has one line.</summary>
+		[TestMethod]
+		public void NotYet_WaitsOn_WithGrowingPauses_AndOneLogLine() {
+			List<string> listLog=new List<string>();
+			UserSettings.ActionLogOverride=listLog.Add;
+			try {
+				UserOdPrefs.Insert(Make(UserOdFkeyType.TaskCollapse,"1"));
+				foreach((int status,string code) in new[] { (429,"too_many_requests"),(409,"idempotency_in_progress"),(409,"record_busy"),(503,"store_unavailable"),(500,"internal_error") }) {
+					_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(status,code,"Later.");
+					UserSettings.SendWaiting();
+				}
+				ApiRows.FuncGetSessionOverride=() => throw new ApiConfigurationException("No address.");
+				UserSettings.SendWaiting();
+				UserOdPrefs.Insert(Make(UserOdFkeyType.SuppressLogOffMessage));
+				CollectionAssert.AreEqual(new double[] { 2,60,120,240,480,600,600 },_kit.ListPauses.Select(x => x.TotalSeconds).ToList(),"The second change goes with the next try.");
+				Assert.AreEqual(1,listLog.Count(x => x.Contains("are not saved yet")));
+				ApiRows.FuncGetSessionOverride=() => _kit.Session;
+				_kit.TakeRequests();
+				UserSettings.SendWaiting();
+				Assert.AreEqual(2,_kit.GetBody()["Items"]!.AsArray().Count);
+				UserOdPrefs.Insert(Make(UserOdFkeyType.AutoNoteExpandedCats,"3"));
+				Assert.AreEqual(2,_kit.ListPauses.Last().TotalSeconds);
+			}
+			finally {
+				UserSettings.ActionLogOverride=null;
+			}
+		}
+
+		[TestMethod]
+		public void TheTimer_SendsWhatWaits() {
+			UserSettings.ActionScheduleOverride=null;
+			UserOdPrefs.Insert(Make(UserOdFkeyType.TaskCollapse,"1"));
+			Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => _kit.Server.GetRequests().Count>0,TimeSpan.FromSeconds(20)));
+		}
+
+		///<summary>Signing off waits a limited time. What comes of the request later is the former user's alone: the next one's list, rows and timer stay as they are.</summary>
+		[TestMethod]
+		public void ALateAnswer_OfTheUserBefore_TouchesNothingOfTheNextOnes() {
+			using System.Threading.ManualResetEventSlim manualResetEventSlim=new System.Threading.ManualResetEventSlim();
+			foreach(FakeSetupListsApi.Refusal refusal in new[] { new FakeSetupListsApi.Refusal(400,"validation_failed","No."),new FakeSetupListsApi.Refusal(429,"too_many_requests","Later.") }) {
+				manualResetEventSlim.Reset();
+				Userod userod=Security.CurUser;
+				UserOdPrefs.Insert(Make(UserOdFkeyType.TaskCollapse,"1"));
+				_kit.Api.ActionBeforeWrite=() => {
+					manualResetEventSlim.Wait(TimeSpan.FromSeconds(30));
+					_kit.Api.RefusalNext=refusal;
+				};
+				UserSettings.EndSignIn();
+				Security.CurUser=new Userod { UserNum=8,UserName="Next" };
+				UserOdPrefs.Insert(Make(UserOdFkeyType.TaskCollapse,"0",userNum:8));
+				int countPauses=_kit.ListPauses.Count;
+				_kit.TakeRequests();
+				manualResetEventSlim.Set();
+				System.Threading.Thread.Sleep(500);//for the late answer
+				_kit.AssertRequests();
+				Assert.AreEqual(countPauses,_kit.ListPauses.Count);
+				List<UserOdPref> listUserOdPrefs=new List<UserOdPref>();
+				UserSettings.ApplyWaiting(listUserOdPrefs);
+				Assert.AreEqual((8L,"0"),(listUserOdPrefs.Single().UserNum,listUserOdPrefs.Single().ValueString));
+				UserSettings.SendWaiting();
+				_kit.AssertBody("{'Items':[{'FkeyType':'TaskCollapse','Fkey':0,'ClinicNum':null,'ValueString':'0'}]}");
+				_kit.AssertRequests(PATH);
+				Security.CurUser=userod;
+			}
+		}
+
+		///<summary>Who tells the other computers of users and permissions is another matter than a column's width that went in the background.</summary>
+		[TestMethod]
+		public void SettingsInTheBackground_SayNothingAboutWhoSignals() {
+			SecurityCalls.NoteDirectWrite();
+			UserOdPrefs.Insert(Make(UserOdFkeyType.TaskCollapse,"1"));
+			UserSettings.SendWaiting();
+			_kit.AssertRequests(PATH);
+			Assert.IsFalse(SecurityCalls.IsSignalSentByApi(),"The program wrote users itself, and has not told them yet.");
 		}
 
 		[TestMethod]

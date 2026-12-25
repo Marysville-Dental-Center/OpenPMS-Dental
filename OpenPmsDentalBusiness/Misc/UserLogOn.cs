@@ -33,6 +33,8 @@ namespace OpenPmsDentalBusiness {
 		public PasswordContainer Container;
 		public bool IsStrong;
 		public string Typed="";
+		///<summary>The window asked for the present password too, and it was right.</summary>
+		public bool IsPresentPasswordChecked;
 	}
 
 	public enum PasswordResetStatus {
@@ -49,6 +51,14 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public static class UserLogOn {
+		///<summary>Whether the window for a password that must be changed at sign-in asks for the present one first (FormUserPassword, NewPassword.IsPresentPasswordChecked). Never today, as always.
+		///After a badge nobody has shown that they know it, and the OpenPMS API then takes no new one (sign_in_again), so they are asked again at the next log on. If it is to be asked for after a
+		///badge, this is the one place to say so.</summary>
+		public static bool IsPresentPasswordAsked(Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			return false;
+		}
+
 		///<summary>A badge number as it is compared: the whole number without the leading zeros the reader fills it up with. "" for no badge: a blank number, or one of
 		///zeros only.</summary>
 		public static string GetBadgeCompared(string? badgeNumber) {
@@ -100,6 +110,9 @@ namespace OpenPmsDentalBusiness {
 			NewPassword? newPassword=funcAskNewPassword();
 			if(newPassword==null) {
 				return PasswordResetStatus.Cancelled;
+			}
+			if(newPassword.IsPresentPasswordChecked) {
+				Api.ApiConnection.NoteSignIn(userod,Api.ApiAuthMethod.Password);
 			}
 			try {
 				if(isAdminWithoutPassword) {

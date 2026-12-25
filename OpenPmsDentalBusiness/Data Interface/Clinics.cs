@@ -167,8 +167,19 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>The user whose clinic ClinicNum is, once their sign-in has chosen it (LoadClinicNumForUser) or they have; 0 for nobody.</summary>
+		private static long _userNumOfClinic;
+
+		///<summary>ClinicNum for a session of this user with the OpenPMS API: 0 while it is not yet, or no longer, theirs, and for a clinic they may not work in.</summary>
+		public static long GetClinicNumOf(Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			long clinicNum=_clinicNum;//not the thread's, which can be from the user before
+			return userod!=null && _userNumOfClinic==userod.UserNum && GetForUserod(userod).Exists(x => x.ClinicNum==clinicNum) ? clinicNum : 0;
+		}
+
 		public static void SetClinicNum(long clinicNum){
 			Meth.NoCheckMiddleTierRole();
+			_userNumOfClinic=Security.CurUser?.UserNum??0;
 			if(_clinicNum==clinicNum && _clinicNumT==clinicNum) {
 				return;//no change
 			}
@@ -222,6 +233,7 @@ namespace OpenPmsDentalBusiness{
 			if(!long.TryParse(clinicNumCLA, out long clinicNum)){
 				clinicNum=-1;
 			}
+			_userNumOfClinic=Security.CurUser.UserNum;
 			if(clinicNum>=0 && listClinics.Any(x => x.ClinicNum==clinicNum)){
 				_clinicNum=clinicNum;
 				return;
@@ -324,6 +336,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Called when logging user off or closing opendental.</summary>
 		public static void LogOff() {
 			Meth.NoCheckMiddleTierRole();
+			_userNumOfClinic=0;
 			if(!PrefC.HasClinicsEnabled) {
 				_clinicNum=0;
 				_clinicNumT=0;

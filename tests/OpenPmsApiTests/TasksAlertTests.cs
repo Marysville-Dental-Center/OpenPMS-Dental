@@ -98,6 +98,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AUsersSubscriptions_AreReplaced_AndARefusalNeverUndoesANewUser() {
 			_kit.Api.Serve(ApiOperations.ReplaceAlertSubs,call => new JsonObject { ["Items"]=new JsonArray(),["Next"]=null,["ServerDateTime"]="2026-03-04T09:30:00-05:00" });
+			CollectionAssert.AreEqual(new List<long> { 1,3 },AlertSaves.AddHiddenClinics(new List<long> { 1 },new List<OpenPmsDentalBusiness.AlertSub> { new OpenPmsDentalBusiness.AlertSub(9,1,5),new OpenPmsDentalBusiness.AlertSub(9,3,5),new OpenPmsDentalBusiness.AlertSub(9,0,5),
+				new OpenPmsDentalBusiness.AlertSub(9,-1,5) },x => x!=3),"A hidden clinic stays with the user.");
 			AlertSaves.ReplaceSubs(9,new List<long> { 5,6,5 },new List<long> { -1 },new List<long> { 71 });
 			JsonObject body=_kit.GetBody();
 			CollectionAssert.AreEqual(new long[] { 5,6 },body["AlertCategoryNums"]!.AsArray().Select(x => (long)x!).ToArray());

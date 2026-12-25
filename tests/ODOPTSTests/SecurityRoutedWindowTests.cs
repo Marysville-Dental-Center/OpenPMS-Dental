@@ -33,7 +33,7 @@ namespace ODOPTSTests {
 			ScratchDb.Begin();
 			_userodAdmin=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin,EnumPermType.Setup));
 			Security.CurUser=_userodAdmin.Copy();
-			UserSettings.ActionScheduleOverride=() => { };
+			UserSettings.ActionScheduleOverride=x => { };
 		}
 
 		[TestCleanup]
@@ -313,6 +313,7 @@ namespace ODOPTSTests {
 					Assert.AreEqual("",AccessRig.Get<Control>(formOryxUserSettings,"textPassword").Text);
 					AccessRig.Get<Control>(formOryxUserSettings,"textUsername").Text="jane.example";
 					if(password!=null) {
+						AccessRig.Get<Control>(formOryxUserSettings,"textPassword").Text="typed";
 						AccessRig.Get<Control>(formOryxUserSettings,"textPassword").Text=password;
 					}
 					AccessRig.Call(formOryxUserSettings,"butSave_Click");
@@ -320,9 +321,98 @@ namespace ODOPTSTests {
 			}
 			Save(null);
 			CollectionAssert.AreEqual(new[] { "ProgramUserName" },_listCalls.Single().body!["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()).ToList());
+			Save("");//typed and cleared again: the window says that an empty box keeps the password
+			CollectionAssert.AreEqual(new[] { "ProgramUserName" },_listCalls.Single().body!["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()).ToList());
 			Save("Synthetic-7");
 			CollectionAssert.AreEqual(new[] { "ProgramUserName","ProgramPassword" },_listCalls.Single().body!["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()).ToList());
 			Assert.IsFalse(_listCalls.Single().body!.ToJsonString().Contains("Synthetic-7"));
+		}
+
+		///<summary>Nobody but this window knows the start passwords: they stay until the API has answered or refused.</summary>
+		[TestMethod]
+		public void CreateUsers_WithoutAnAnswer_KeepsTheStartPasswords() {
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("P"),"Pat","Example");
+			Providers.RefreshCache();
+			AccessRig.NewGroup();
+			SwitchOn();
+			int countMade=0;
+			_funcAnswer=apiCall => apiCall.Operation.OperationId!="createProviderUsers" ? null : new ProviderUsersCreated { Items=(apiCall.Body as JsonObject)!["Items"]!.AsArray()
+				.Select(x => new ProviderUsersCreatedItemsItem { ProvNum=x!["ProvNum"]!.GetValue<long>(),UserNum=900+countMade,UserName="User"+(++countMade) }).ToList() };
+			List<string> listShown=new List<string>();
+			AccessRig.Run(() => {
+				using FormProviderSetup formProviderSetup=new FormProviderSetup();
+				AccessRig.Call(formProviderSetup,"FormProviderSetup_Load");
+				AccessRig.Call(formProviderSetup,"FillGrid",true);
+				OpenPmsDental.UI.GridOD gridOD=AccessRig.Get<OpenPmsDental.UI.GridOD>(formProviderSetup,"gridMain");
+				void Create() {
+					gridOD.SetAll(false);
+					gridOD.SetSelected(gridOD.ListGridRows.Select(x => x.Tag).Cast<Provider>().ToList().FindIndex(x => x.ProvNum==provNum),true);
+					AccessRig.Call(formProviderSetup,"butCreateUsers_Click");
+				}
+				foreach(ApiException refusal in new[] { ApiAreaUnavailableException.MakeNoAddress(ApiArea.Security),MakeRefusal("internal_error","Broken.",500),MakeRefusal("record_busy","Busy."),
+					MakeRefusal("no_group","No group.") })
+				{
+					_refusal=refusal;
+					Create();
+				}
+				_refusal=null;
+				Create();
+			},actionWindow:form => listShown.Add(AccessRig.Get<Control>(form,"textMain").Text));
+			List<string> listHashes=_listCalls.Where(x => x.operationId=="createProviderUsers").Select(x => x.body!["Items"]![0]!["PasswordHash"]!.GetValue<string>()).ToList();
+			Assert.AreEqual(5,listHashes.Count);
+			Assert.AreEqual(1,listHashes.Take(4).Distinct().Count(),"The same request until it is refused for good.");
+			Assert.AreNotEqual(listHashes[3],listHashes[4],"Refused for good: nobody has that one.");
+			string password=listShown.Single().Split("User1: ")[1].Trim();
+			Assert.IsTrue(Authentication.CheckPassword(new Userod { Password=listHashes[4] },password));
+		}
+
+		///<summary>Copy User again after a lost answer is the same request, without the question for a password.</summary>
+		[TestMethod]
+		public void CopyUser_AfterALostAnswer_AsksAfterTheSameCopy() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			SwitchOn();
+			_funcAnswer=apiCall => apiCall.Operation.OperationId=="copyUserod" ? new UserodSaved { UserNum=987655 } : null;
+			int countPrompts=0;
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormSecurity formSecurity=new FormSecurity();
+				formSecurity.CreateControl();
+				ApiUnavailableException apiUnavailableException=new ApiUnavailableException("copyUserod","The OpenPMS API is not answering.");
+				typeof(ApiUnavailableException).GetProperty(nameof(ApiUnavailableException.MayHaveReachedApi))!.SetValue(apiUnavailableException,true);
+				_refusal=apiUnavailableException;
+				AccessRig.Call(formSecurity,"UserControlSecurityTabs_CopyUserClick",null,new SecurityEventArgs(userod));
+				_refusal=null;
+				AccessRig.Call(formSecurity,"UserControlSecurityTabs_CopyUserClick",null,new SecurityEventArgs(userod));
+			},actionWindow:form => {
+				countPrompts++;
+				AccessRig.Get<Control>(form,"textPassword").Text="Synthetic-Pass-2";
+				AccessRig.Call(form,"butSave_Click");
+			});
+			Assert.AreEqual(1,countPrompts);
+			StringAssert.Contains(listMessages.Single(),"Click Copy User again for the same user to be sure");
+			List<string> listBodies=_listCalls.Where(x => x.operationId=="copyUserod").Select(x => x.body!.ToJsonString()).ToList();
+			Assert.AreEqual(2,listBodies.Count);
+			Assert.AreEqual(listBodies[0],listBodies[1]);
+		}
+
+		///<summary>A Yes was for what the question named: changed since, it is asked again.</summary>
+		[TestMethod]
+		public void EditUser_AConfirmedQuestion_IsForgotten_WhenWhatItWasAboutChanges() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			SwitchOn();
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Get<List<string>>(formUserEdit,"_listConfirmed").Add(UserEdit.REASON_ACTS_FOR_CLIENT);//answered for a save that was then refused
+				AccessRig.Get<OpenPmsDental.UI.CheckBox>(formUserEdit,"checkIsHidden").Checked=true;
+				_refusal=MakeRefusal("record_busy","Busy.");
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				AccessRig.Get<List<string>>(formUserEdit,"_listConfirmed").Add(UserEdit.REASON_ACTS_FOR_CLIENT);
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(1,AccessRig.Get<List<string>>(formUserEdit,"_listConfirmed").Count,"The same save again needs no second answer.");
+				AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text="D-78";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+			List<JsonObject> listBodies=_listCalls.Where(x => x.operationId=="saveUserod").Select(x => x.body!).ToList();
+			CollectionAssert.AreEqual(new[] { false,true,false },listBodies.Select(x => x["Confirm"]!=null).ToList());
 		}
 		#endregion Other windows
 
@@ -385,11 +475,54 @@ namespace ODOPTSTests {
 			(isLetIn,listMessages)=Change();
 			Assert.IsFalse(isLetIn);
 			CollectionAssert.AreEqual(new[] { "Choose another one." },listMessages);
+			_refusal=MakeRefusal("invalid_hash","Not a hash.",422);
+			(isLetIn,listMessages)=Change();
+			Assert.IsTrue(isLetIn,"No other password helps, so nobody is held here.");
 			_refusal=null;
 			(isLetIn,listMessages)=Change();
 			Assert.IsTrue(isLetIn);
 			Assert.AreEqual(0,listMessages.Count);
 			AssertNoLines();
+		}
+
+		///<summary>The new password is refused and the log-on window stays open: what was begun with the API for this user ends, since somebody else can sign in now.</summary>
+		[TestMethod]
+		public void AWeakPasswordRefused_EndsTheSignInWithTheApi() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.PasswordsMustBeStrong,"1"),(PrefName.PasswordsWeakChangeToStrong,"1"));
+			Userod userod=AccessRig.NewUser("weak");
+			SwitchOn();
+			_refusal=MakeRefusal("password_not_strong","Choose another one.",422);
+			long generationSignIn=0;
+			AccessRig.Run(() => {
+				using FormLogOn formLogOn=new FormLogOn(userod.UserNum);
+				AccessRig.Call(formLogOn,"FormLogOn_Load");
+				AccessRig.Get<Control>(formLogOn,"textPassword").Text="weak";
+				AccessRig.Call(formLogOn,"butOK_Click");
+				Assert.AreEqual(DialogResult.None,formLogOn.DialogResult);
+			},actionWindow:form => {
+				generationSignIn=ApiConnection.GetGenerationSignIn();
+				AccessRig.Get<Control>(form,"textCurrent").Text="weak";
+				AccessRig.Get<Control>(form,"textPassword").Text="Synthetic-Pass-2";
+				AccessRig.Call(form,"butSave_Click");
+			});
+			Assert.AreEqual(1,_listCalls.Count);
+			Assert.AreNotEqual(generationSignIn,ApiConnection.GetGenerationSignIn());
+		}
+
+		[TestMethod]
+		public void ABadge_IsABadge_ForTheApi() {
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.BadgeId="77004721");
+			using PrefsFor prefsFor=new PrefsFor((PrefName.SecurityBadgesRequirePassword,"0"));
+			AccessRig.Run(() => {
+				using FormLogOn formLogOn=new FormLogOn();
+				typeof(FormLogOn).GetField("_keyboardInput",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(formLogOn,"77004721");
+				AccessRig.Call(formLogOn,"_dispatcherTimer_Tick");
+				Assert.AreEqual(DialogResult.OK,formLogOn.DialogResult);
+				Assert.AreEqual(userod.UserNum,Security.CurUser.UserNum);
+				Assert.AreEqual(ApiAuthMethod.Badge,ApiConnection.GetAuthMethod(Security.CurUser));
+				ApiConnection.EndSession();
+				Assert.AreEqual(ApiAuthMethod.Password,ApiConnection.GetAuthMethod(Security.CurUser));
+			});
 		}
 
 		///<summary>The clinic a user leaves is one of their own settings: signing off neither writes it nor waits for it.</summary>

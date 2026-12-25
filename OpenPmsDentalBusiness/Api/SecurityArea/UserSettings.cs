@@ -57,23 +57,50 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		private static readonly TimeSpan _timeSpanRetry=TimeSpan.FromMinutes(1);
 		///<summary>How long signing off waits for what is not sent yet: no longer than for the end of the session.</summary>
 		public static readonly TimeSpan EndSignInLimit=TimeSpan.FromSeconds(3);
+		///<summary>The pause after a try without an answer doubles up to this.</summary>
+		private static readonly TimeSpan _timeSpanRetryMax=TimeSpan.FromMinutes(10);
 		private const int _countPerRequest=200;
+		///<summary>So many settings refused one by one, with none saved: the refusal is about all of them.</summary>
+		private const int _countRefusedMax=10;
 		private static readonly object _lock=new object();
-		///<summary>Held while a request is under way.</summary>
-		private static readonly object _lockSend=new object();
-		///<summary>The user whose changes wait. One user signs in to a process at a time.</summary>
-		private static long _userNum;
-		private static long _generationSignIn;
-		///<summary>The changes that the API does not have yet, a null value for a setting that is deleted; with a number that says whether it changed again while it was sent.</summary>
-		private static readonly Dictionary<UserSettingKey,(string? value,long version)> _dictWaiting=new Dictionary<UserSettingKey,(string?,long)>();
+		///<summary>What waits of the user who is signed in; null for nothing. One user signs in to a process at a time.</summary>
+		private static Waiting? _waiting;
 		private static long _version;
 		///<summary>Rows that this program added and has not read again have a number of its own below 0; with it a window can change or delete its row all the same.</summary>
 		private static readonly Dictionary<long,UserSettingKey> _dictKeysByNum=new Dictionary<long,UserSettingKey>();
 		private static long _userOdPrefNumLast;
 		private static Timer? _timer;
 
-		///<summary>Tests only: is told that something waits, in place of the timer.</summary>
-		public static Action? ActionScheduleOverride { get; set; }
+		///<summary>Tests only: is told that something waits, and how long until it is sent, in place of the timer.</summary>
+		public static Action<TimeSpan>? ActionScheduleOverride { get; set; }
+		///<summary>Tests only: takes the lines for the log.</summary>
+		public static Action<string>? ActionLogOverride { get; set; }
+
+		///<summary>A change that the API does not have yet.</summary>
+		private sealed class WaitingItem {
+			public UserSettingKey UserSettingKey;
+			///<summary>Null for a setting that is deleted.</summary>
+			public string? Value;
+			///<summary>Says whether it changed again while it was sent.</summary>
+			public long Version;
+			///<summary>The two halves of a changed clinic or dashboard have the same one: they go in one request.</summary>
+			public long Group;
+		}
+
+		///<summary>What waits of one sign-in. A request that ends after its user signed off has this object only, and never the next user's. Its fields under _lock.</summary>
+		private sealed class Waiting {
+			public readonly long UserNum;
+			public long GenerationSignIn;
+			public readonly Dictionary<UserSettingKey,WaitingItem> Dict=new Dictionary<UserSettingKey,WaitingItem>();
+			///<summary>Held while a request is under way.</summary>
+			public readonly object LockSend=new object();
+			///<summary>The pause after the last try, which got no answer; zero when it got one. While it lasts the log has one line.</summary>
+			public TimeSpan TimeSpanPause;
+
+			public Waiting(long userNum) {
+				UserNum=userNum;
+			}
+		}
 
 		#region What the program's writers do
 		///<summary>As Crud's Insert, for UserOdPrefs. The row gets a number.</summary>
@@ -98,7 +125,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				dictChanges[userSettingKeyOld.Value]=null;//what it is about is the value of some kinds (the clinic last used, a dashboard): the former one goes in the same request
 			}
 			dictChanges[userSettingKey]=userOdPref.ValueString??"";
-			Change(dictChanges);
+			Change(dictChanges,isTogether:true);
 			return true;
 		}
 
@@ -166,23 +193,37 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 
 		#region What waits
 		///<summary>This computer has the changes now; they are sent a moment later.</summary>
-		private static void Change(Dictionary<UserSettingKey,string?> dictChanges) {
+		private static void Change(Dictionary<UserSettingKey,string?> dictChanges,bool isTogether=false) {
 			if(dictChanges.Count==0) {
 				return;
 			}
 			long userNum=Security.CurUser.UserNum;
+			long generationSignIn=ApiConnection.GetGenerationSignIn();
+			Waiting waiting;
+			bool isPausing;
 			lock(_lock) {
-				if(_userNum!=userNum) {
-					_dictWaiting.Clear();//a sign-in that ended without its last request
-					_userNum=userNum;
+				if(_waiting==null || _waiting.UserNum!=userNum) {//else a sign-in that ended without its last request
+					_waiting=new Waiting(userNum);
 				}
-				_generationSignIn=ApiConnection.GetGenerationSignIn();
+				waiting=_waiting;
+				if(waiting.GenerationSignIn!=generationSignIn) {
+					waiting.GenerationSignIn=generationSignIn;
+					waiting.TimeSpanPause=TimeSpan.Zero;
+				}
+				long group=++_version;
+				if(isTogether && dictChanges.Keys.Where(waiting.Dict.ContainsKey).Select(x => waiting.Dict[x]).FirstOrDefault() is WaitingItem waitingItemFormer) {
+					group=waitingItemFormer.Group;//the setting changed again: with its first half, which still waits
+				}
 				foreach(KeyValuePair<UserSettingKey,string?> pair in dictChanges) {
-					_dictWaiting[pair.Key]=(pair.Value,++_version);
+					long version=++_version;
+					waiting.Dict[pair.Key]=new WaitingItem { UserSettingKey=pair.Key,Value=pair.Value,Version=version,Group=isTogether ? group : version };
 				}
+				isPausing=waiting.TimeSpanPause>TimeSpan.Zero;
 			}
 			UserOdPrefs.ChangeKept(listUserOdPrefs => Apply(listUserOdPrefs,userNum,dictChanges));
-			Schedule(_timeSpanTogether);
+			if(!isPausing) {//else it goes with the next try
+				Schedule(waiting,_timeSpanTogether);
+			}
 		}
 
 		///<summary>For rows that were read from the database: what waits is put over them, so that a refresh takes nothing back that is on its way.</summary>
@@ -190,11 +231,11 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			Dictionary<UserSettingKey,string?> dictChanges;
 			long userNum;
 			lock(_lock) {
-				if(_dictWaiting.Count==0) {
+				if(_waiting==null || _waiting.Dict.Count==0) {
 					return;
 				}
-				userNum=_userNum;
-				dictChanges=_dictWaiting.ToDictionary(x => x.Key,x => x.Value.value);
+				userNum=_waiting.UserNum;
+				dictChanges=_waiting.Dict.ToDictionary(x => x.Key,x => x.Value.Value);
 			}
 			Apply(listUserOdPrefs,userNum,dictChanges);
 		}
@@ -232,12 +273,16 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			}
 		}
 
-		private static void Schedule(TimeSpan timeSpan) {
-			if(ActionScheduleOverride!=null) {
-				ActionScheduleOverride();
-				return;
-			}
+		///<summary>Nothing when its sign-in has ended.</summary>
+		private static void Schedule(Waiting waiting,TimeSpan timeSpan) {
 			lock(_lock) {
+				if(_waiting!=waiting) {
+					return;
+				}
+				if(ActionScheduleOverride!=null) {
+					ActionScheduleOverride(timeSpan);
+					return;
+				}
 				_timer??=new Timer(x => SendWaiting());
 				_timer.Change(timeSpan,Timeout.InfiniteTimeSpan);
 			}
@@ -247,52 +292,117 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		#region Sending
 		///<summary>Sends what waits. Never throws. What gets no answer waits on and is sent again; what is refused is given up, and this computer shows what is stored.</summary>
 		public static void SendWaiting() {
+			Waiting? waiting;
+			lock(_lock) {
+				waiting=_waiting;
+			}
+			if(waiting!=null) {
+				SendWaiting(waiting);
+			}
+		}
+
+		private static void SendWaiting(Waiting waiting) {
+			bool isRefused=false;
 			try {
-				lock(_lockSend) {
-					while(SendSome()) {
+				lock(waiting.LockSend) {
+					while(true) {
+						List<WaitingItem> listSending=TakeNext(waiting,out long generationSignIn);
+						if(listSending.Count==0) {
+							break;
+						}
+						int countRefused=0;
+						bool isAnySaved=false;
+						Send(waiting,generationSignIn,listSending,ref countRefused,ref isAnySaved);
+						isRefused|=countRefused>0;
 					}
 				}
 			}
-			catch(ApiException ex) when(ex.Status==0 || ex.Status>=500 || ex.Status==401 || ex.Code=="record_busy") {
-				ApiLog.Write("MA-ROUTE-SECURITY: a user's settings are not saved yet: "+ex.ToLogLine());
-				if(ApiConnection.GetGenerationSignIn()==_generationSignIn) {
-					Schedule(_timeSpanRetry);
-				}
-			}
-			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
-				ApiLog.Write("MA-ROUTE-SECURITY: a user's settings were not saved: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//not for good: Send gives up what is. On the timer's thread nothing may be thrown.
+				TimeSpan timeSpanPause;
+				bool isFirst;
 				lock(_lock) {
-					_dictWaiting.Clear();
+					isFirst=waiting.TimeSpanPause==TimeSpan.Zero;
+					timeSpanPause=isFirst ? _timeSpanRetry : TimeSpan.FromTicks(Math.Min(waiting.TimeSpanPause.Ticks*2,_timeSpanRetryMax.Ticks));
+					waiting.TimeSpanPause=timeSpanPause;
 				}
+				if(isFirst) {
+					(ActionLogOverride??ApiLog.Write)("MA-ROUTE-SECURITY: the settings of user "+waiting.UserNum+" are not saved yet; they are sent again: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
+				}
+				Schedule(waiting,timeSpanPause);
+			}
+			if(isRefused && IsCurrent(waiting)) {
 				RefreshKept();
 			}
 		}
 
-		///<summary>One request. False when nothing waits any more. Throws ApiException.</summary>
-		private static bool SendSome() {
-			List<KeyValuePair<UserSettingKey,(string? value,long version)>> listSending;
-			long generationSignIn;
+		private static bool IsCurrent(Waiting waiting) {
 			lock(_lock) {
-				if(_dictWaiting.Count==0) {
-					return false;
-				}
-				generationSignIn=_generationSignIn;
-				//The two halves of a changed clinic or dashboard have numbers next to each other, so they go in one request.
-				listSending=_dictWaiting.OrderBy(x => x.Value.version).Take(_countPerRequest).ToList();
-				if(_dictWaiting.Count>_countPerRequest && listSending[^1].Value.value==null) {
-					listSending.RemoveAt(listSending.Count-1);//its new value would be left behind
-				}
+				return _waiting==waiting;
 			}
-			SecurityCalls.CheckUsable();
-			SecurityCalls.Send(() => ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride() : ApiConnection.GetSession(generationSignIn),MakeCall(listSending.Select(x => (x.Key,x.Value.value)),isBackground:true));
+		}
+
+		///<summary>What goes in the next request; empty when nothing waits any more, or the sign-in ended.</summary>
+		private static List<WaitingItem> TakeNext(Waiting waiting,out long generationSignIn) {
 			lock(_lock) {
-				foreach(KeyValuePair<UserSettingKey,(string? value,long version)> pair in listSending) {
-					if(_dictWaiting.TryGetValue(pair.Key,out (string? value,long version) waiting) && waiting.version==pair.Value.version) {
-						_dictWaiting.Remove(pair.Key);
+				generationSignIn=waiting.GenerationSignIn;
+				if(_waiting!=waiting) {
+					return new List<WaitingItem>();
+				}
+				List<WaitingItem> listAll=waiting.Dict.Values.OrderBy(x => x.Group).ThenBy(x => x.Version).ToList();
+				List<WaitingItem> listSending=listAll.Take(_countPerRequest).ToList();
+				if(listAll.Count>_countPerRequest && listAll[_countPerRequest].Group==listSending[^1].Group && listSending[0].Group!=listSending[^1].Group) {
+					long group=listSending[^1].Group;
+					listSending.RemoveAll(x => x.Group==group);//its other half would be left behind
+				}
+				return listSending;
+			}
+		}
+
+		///<summary>One request, and when it is refused for good, its halves, until only what is at fault is left, which is given up: the others are saved. Throws ApiException for what is to be
+		///sent again.</summary>
+		private static void Send(Waiting waiting,long generationSignIn,List<WaitingItem> listItems,ref int countRefused,ref bool isAnySaved) {
+			ApiException? apiException=SendOne(generationSignIn,listItems);
+			if(apiException==null) {
+				isAnySaved=true;
+				Remove(waiting,listItems);
+				return;
+			}
+			List<long> listGroups=listItems.Select(x => x.Group).Distinct().ToList();
+			if(listGroups.Count==1 || (countRefused>=_countRefusedMax && !isAnySaved)) {
+				countRefused++;
+				(ActionLogOverride??ApiLog.Write)("MA-ROUTE-SECURITY: "+listItems.Count+" settings of user "+waiting.UserNum+" were not saved ("+string.Join(",",listItems.Select(x => x.UserSettingKey.FkeyType).Distinct())+"): "
+					+apiException.ToLogLine());
+				Remove(waiting,listItems);
+				return;
+			}
+			HashSet<long> hashSetFirst=new HashSet<long>(listGroups.Take(listGroups.Count/2));
+			Send(waiting,generationSignIn,listItems.FindAll(x => hashSetFirst.Contains(x.Group)),ref countRefused,ref isAnySaved);
+			Send(waiting,generationSignIn,listItems.FindAll(x => !hashSetFirst.Contains(x.Group)),ref countRefused,ref isAnySaved);
+		}
+
+		///<summary>Null when it is saved, else why it is refused for good. Throws ApiException when no answer came, or one that is over in a moment.</summary>
+		private static ApiException? SendOne(long generationSignIn,List<WaitingItem> listItems) {
+			SecurityCalls.CheckUsable();
+			try {
+				SecurityCalls.SendApart(() => ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride() : ApiConnection.GetSession(generationSignIn),
+					MakeCall(listItems.Select(x => (x.UserSettingKey,x.Value)),isBackground:true));
+				return null;
+			}
+			catch(ApiException ex) when(SecurityCalls.IsRefusedForGood(ex)) {
+				return ex;
+			}
+		}
+
+		///<summary>What was sent, unless it changed again meanwhile.</summary>
+		private static void Remove(Waiting waiting,List<WaitingItem> listItems) {
+			lock(_lock) {
+				waiting.TimeSpanPause=TimeSpan.Zero;
+				foreach(WaitingItem waitingItem in listItems) {
+					if(waiting.Dict.TryGetValue(waitingItem.UserSettingKey,out WaitingItem? waitingItemNow) && waitingItemNow.Version==waitingItem.Version) {
+						waiting.Dict.Remove(waitingItem.UserSettingKey);
 					}
 				}
 			}
-			return true;
 		}
 
 		private static ApiCall MakeCall(IEnumerable<(UserSettingKey userSettingKey,string? value)> enumerableItems,bool isBackground) {
@@ -313,7 +423,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				}
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//a database message can quote values
-				ApiLog.Write("MA-ROUTE-SECURITY: the users' settings could not be read again: "+ex.GetType().Name);
+				(ActionLogOverride??ApiLog.Write)("MA-ROUTE-SECURITY: the users' settings could not be read again: "+ex.GetType().Name);
 			}
 		}
 
@@ -329,19 +439,22 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 
 		///<summary>Before the user's session ends: sends what still waits, no longer than EndSignInLimit; what does not get there is lost. Never throws.</summary>
 		public static void EndSignIn() {
+			Waiting? waiting;
 			bool isWaiting;
 			lock(_lock) {
-				isWaiting=_dictWaiting.Count>0;
+				waiting=_waiting;
+				isWaiting=waiting!=null && waiting.Dict.Count>0;
 				_timer?.Change(Timeout.InfiniteTimeSpan,Timeout.InfiniteTimeSpan);
 			}
 			if(isWaiting && !(ApiRows.FuncGetSessionOverride==null && ApiConnection.FailFast.IsFailing())) {
-				System.Threading.Tasks.Task.Run(SendWaiting).Wait(EndSignInLimit);
+				System.Threading.Tasks.Task.Run(() => SendWaiting(waiting!)).Wait(EndSignInLimit);
 			}
 			lock(_lock) {
-				if(_dictWaiting.Count>0) {
-					ApiLog.Write("MA-ROUTE-SECURITY: "+_dictWaiting.Count+" settings of user "+_userNum+" were not saved before the sign-in ended.");
+				if(waiting!=null && waiting.Dict.Count>0) {
+					(ActionLogOverride??ApiLog.Write)("MA-ROUTE-SECURITY: "+waiting.Dict.Count+" settings of user "+waiting.UserNum+" were not saved before the sign-in ended.");
 				}
-				_dictWaiting.Clear();
+				_waiting=null;//a request still under way keeps what it has, and touches nothing of the next user's
+				_timer?.Change(Timeout.InfiniteTimeSpan,Timeout.InfiniteTimeSpan);
 				_dictKeysByNum.Clear();
 			}
 		}

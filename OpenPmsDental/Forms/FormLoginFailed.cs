@@ -58,6 +58,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//successful login.
+			OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(userodEntered,OpenPmsDentalBusiness.Api.ApiAuthMethod.Password);
 			Security.CurUser=userodEntered;
 			Security.IsUserLoggedIn=true;
 			RemotingClient.HasLoginFailed=false;

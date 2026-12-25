@@ -720,6 +720,19 @@ namespace OpenPmsDental{
 			List<long> listProvNums=gridMain.SelectedIndices.Select(x => ((Provider)gridMain.ListGridRows[x].Tag).ProvNum).ToList();
 			List<long> listUserGroupNums=comboUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList();
 			bool isSentAgain=_providerUsersCreate!=null && _providerUsersCreate.IsSame(listProvNums,listUserGroupNums);//no answer came: some or all can have been made
+			if(_providerUsersCreate!=null && !isSentAgain) {//other ones are picked now: first those whose passwords are kept here
+				List<(string userName,string password)> listPasswordsKept=new List<(string,string)>();
+				try {
+					RunProviderUsersCreate(listPasswordsKept);
+				}
+				finally {
+					_hasChanged=true;
+					StartPasswordL.Show(listPasswordsKept);
+				}
+				if(_providerUsersCreate!=null) {
+					return;
+				}
+			}
 			if(!isSentAgain && Providers.IsAnyAttachedToUser(listProvNums)) {
 				MsgBox.Show(this,"Not allowed to create users on providers which already have users.");
 				return;
@@ -750,12 +763,16 @@ namespace OpenPmsDental{
 			if(!isSentAgain) {
 				_providerUsersCreate=new ProviderUsersCreate(listProvNums,listUserGroupNums);
 			}
+			RunProviderUsersCreate(listPasswords);
+		}
+
+		private void RunProviderUsersCreate(List<(string userName,string password)> listPasswords) {
 			try {
 				_providerUsersCreate.Run(listPasswords);
 				_providerUsersCreate=null;
 			}
 			catch(ApiException ex) {
-				if(!(ex is ApiUnavailableException)) {
+				if(SecurityCalls.IsRefusedForGood(ex)) {//else some or all can have been made, with the passwords kept here
 					_providerUsersCreate=null;
 				}
 				SecurityAreaL.ShowRefusal(ex);

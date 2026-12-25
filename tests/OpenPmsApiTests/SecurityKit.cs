@@ -26,6 +26,8 @@ namespace OpenPmsApi.Tests {
 		public FakeApiServer Server { get; }
 		public FakeSetupListsApi Api { get; }=new FakeSetupListsApi();
 		public List<string> ListLog { get; }=new List<string>();
+		///<summary>How long until waiting settings are sent, each time the timer was set.</summary>
+		public List<TimeSpan> ListPauses { get; }=new List<TimeSpan>();
 
 		public SecurityKit(bool isRouted=true) {
 			Server=ApiTestKit.StartServer();
@@ -35,7 +37,7 @@ namespace OpenPmsApi.Tests {
 			ApiRows.FuncGetSessionOverride=() => Session;
 			PasswordSaves.FuncOpenAgainOverride=apiAuthMethod => Session=ApiSession.Open(Transport,TimeProvider.System,UserNumMe,apiAuthMethod,"WORKSTATION-1",null);
 			PasswordSaves.ActionRunInBackgroundOverride=action => action();
-			UserSettings.ActionScheduleOverride=() => { };
+			UserSettings.ActionScheduleOverride=ListPauses.Add;
 			ApiRouting.FuncIsRoutedOverride=x => isRouted && x==ApiArea.Security;
 			SetEClinicalWorks(isOn:false);
 			B.Clinics.FillCacheFromTable(B.Crud.ClinicCrud.ListToTable(new List<B.Clinic> { new B.Clinic { ClinicNum=1,Abbr="A" },new B.Clinic { ClinicNum=2,Abbr="B" },

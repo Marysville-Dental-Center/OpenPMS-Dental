@@ -53,9 +53,12 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			}
 		}
 
+		///<summary>The refusals of the password that was typed.</summary>
+		private static readonly string[] _arrayCodesAboutPassword={ "password_blank","password_not_strong","password_is_user_name" };
+
 		///<summary>Whether a refusal is about the password that was typed, so that another one can be tried at once. Every other failure must not keep the user from signing in.</summary>
 		public static bool IsAboutPassword(ApiException apiException) {
-			return apiException.Status==422 && apiException.Code!="idempotency_mismatch";
+			return apiException.Status==422 && Array.IndexOf(_arrayCodesAboutPassword,apiException.Code)>=0;
 		}
 
 		///<summary>What a user reads when the password they had to change at sign-in was not stored: they are signed in with the old one.</summary>

@@ -6911,6 +6911,7 @@ namespace OpenPmsDental{
 				try {
 					bool isEcwTightOrFullMode=Programs.UsingEcwTightOrFullMode();
 					Security.CurUser=Userods.CheckUserAndPassword(odUser,odPassword,isEcwTightOrFullMode);
+					OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(Security.CurUser,OpenPmsDentalBusiness.Api.ApiAuthMethod.Password);
 					if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 						string pw=odPassword;
 						if(isEcwTightOrFullMode) {//ecw requires hash, but non-ecw requires actual password
@@ -6977,6 +6978,7 @@ namespace OpenPmsDental{
 							inputBox.ShowDialog();
 							if(inputBox.IsDialogOK) {
 								Security.CurUser=Userods.GetUserNoCache(dictDomainUserNumsAndNames.Keys.ElementAt(inputBox.SelectedIndex));
+								OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(Security.CurUser,OpenPmsDentalBusiness.Api.ApiAuthMethod.OperatingSystem);
 								if(!CheckForPasswordReset()) {
 									return;
 								}
@@ -6989,6 +6991,7 @@ namespace OpenPmsDental{
 						}
 						else { //log on automatically if only one user is linked to current domain user
 							Security.CurUser=Userods.GetUserNoCache(dictDomainUserNumsAndNames.Keys.First());
+							OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(Security.CurUser,OpenPmsDentalBusiness.Api.ApiAuthMethod.OperatingSystem);
 							if(!CheckForPasswordReset()) {
 								return;
 							}
@@ -7037,12 +7040,14 @@ namespace OpenPmsDental{
 
 		///<summary>Shows the window for a new password. Null when it is cancelled.</summary>
 		private NewPassword AskNewPassword() {
-			using FormUserPassword formUserPassword=new FormUserPassword(false,Security.CurUser.UserName,isPasswordReset:true);
+			bool isPresentPasswordAsked=UserLogOn.IsPresentPasswordAsked(Security.CurUser);
+			using FormUserPassword formUserPassword=new FormUserPassword(false,Security.CurUser.UserName,isPasswordReset:!isPresentPasswordAsked);
 			formUserPassword.ShowDialog();
 			if(formUserPassword.DialogResult!=DialogResult.OK) {
 				return null;
 			}
-			return new NewPassword { Container=formUserPassword.PasswordContainer_,IsStrong=formUserPassword.IsPasswordStrong,Typed=formUserPassword.PasswordTyped };
+			return new NewPassword { Container=formUserPassword.PasswordContainer_,IsStrong=formUserPassword.IsPasswordStrong,Typed=formUserPassword.PasswordTyped,
+				IsPresentPasswordChecked=isPresentPasswordAsked };
 		}
 
 		///<summary>Checks to see if the currently logged-in user needs to reset their password.  If they do, then this method will force the user to reset the password otherwise the program will exit.
@@ -7065,6 +7070,7 @@ namespace OpenPmsDental{
 			}
 			if(isNotLoggedOn) {
 				CloseOpenForms(isForceClose:true);//as when the log on window is cancelled, so that no other window can keep the program open
+				OpenPmsDentalBusiness.Api.ApiConnection.EndSession();//of somebody who is not logged on after all
 				Security.CurUser=null;
 				Security.IsUserLoggedIn=false;
 				Cursor=Cursors.Default;

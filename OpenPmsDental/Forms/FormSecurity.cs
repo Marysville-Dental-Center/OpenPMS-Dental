@@ -11,6 +11,9 @@ using System.Linq;
 
 namespace OpenPmsDental {
 	public partial class FormSecurity:FormODBase {
+		///<summary>MA-ROUTE-SECURITY: a copy whose answer never came, with its start password (null for one that was typed): Copy User pressed again for the same user asks after that one.</summary>
+		private OpenPmsDentalBusiness.Api.SecurityArea.UserCopy _userCopyKept;
+		private string _startPasswordKept;
 
 		public FormSecurity() {
 			InitializeComponent();
@@ -66,6 +69,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"Please select a user."));
 				return;
 			}		
+			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOnForPasswords()) {
+				CopyUserRouted(userod);
+				return;
+			}
 			if(!Userods.TryGetUniqueUsername(userod.UserName+"(Copy)",0,false,false,out string newUserName)){//This should really never fail.
 				MsgBox.Show(this,"Could not generate a unique username.");
 				return;
@@ -82,11 +89,54 @@ namespace OpenPmsDental {
 			}
 			Userod userodNew=null;
 			if(!SecurityAreaL.TrySave(() => userodNew=Userods.CopyUser(userod,startPassword==null ? formUserPassword.PasswordContainer_ : StartPasswords.GetContainer(startPassword),
-				formUserPassword.IsPasswordStrong || startPassword!=null,newUserName,isPasswordResetRequired:startPassword!=null)))//MA-ROUTE-SECURITY
+				formUserPassword.IsPasswordStrong || startPassword!=null,newUserName,isPasswordResetRequired:startPassword!=null)))//the alert subscriptions can be the API's (MA-ROUTE-TASKS)
 			{
+				userControlSecurityUserGroup.FillGridUsers();
+				return;
+			}
+			ShowCopiedUser(userod,userodNew,startPassword);
+		}
+
+		///<summary>MA-ROUTE-SECURITY: the same through the OpenPMS API, in one save.</summary>
+		private void CopyUserRouted(Userod userod) {
+			if(_userCopyKept==null || !_userCopyKept.IsOf(userod)) {
+				if(!Userods.TryGetUniqueUsername(userod.UserName+"(Copy)",0,false,false,out string newUserName)) {
+					MsgBox.Show(this,"Could not generate a unique username.");
+					return;
+				}
+				using FormUserPassword formUserPassword=new FormUserPassword(false,newUserName,isCopiedUser:true);
+				formUserPassword.IsInSecurityWindow=true;
+				if(formUserPassword.ShowDialog()!=DialogResult.OK) {
+					return;
+				}
+				_startPasswordKept=formUserPassword.IsStartPassword ? StartPasswords.Create() : null;
+				_userCopyKept=new OpenPmsDentalBusiness.Api.SecurityArea.UserCopy(userod,_startPasswordKept==null ? formUserPassword.PasswordContainer_ : StartPasswords.GetContainer(_startPasswordKept),
+					formUserPassword.IsPasswordStrong || _startPasswordKept!=null,newUserName,isPasswordResetRequired:_startPasswordKept!=null);
+			}
+			Userod userodNew=null;
+			bool isKept=false;
+			bool isSaved=SecurityAreaL.TrySave(() => {
+				try {
+					userodNew=_userCopyKept.Run();
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					isKept=!OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsRefusedForGood(ex);
+					throw;
+				}
+			},textAgain:Lan.g(this,"It is not known whether the user was copied. Click Copy User again for the same user to be sure: it makes no second one, and the password stays the same."));
+			string startPassword=_startPasswordKept;
+			if(!isKept) {
+				_userCopyKept=null;
+				_startPasswordKept=null;
+			}
+			if(!isSaved) {
 				userControlSecurityUserGroup.FillGridUsers();//also after an answer that was lost: the user may be there
 				return;
 			}
+			ShowCopiedUser(userod,userodNew,startPassword);
+		}
+
+		private void ShowCopiedUser(Userod userod,Userod userodNew,string startPassword) {
 			if(userodNew!=null) {
 				AccessLog.UserCopied(userodNew.UserName,userod.UserName);
 				if(startPassword!=null) {

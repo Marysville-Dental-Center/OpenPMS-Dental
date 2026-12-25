@@ -851,20 +851,29 @@ namespace OpenPmsDentalBusiness {
 					: Lans.g("FormDentalSchoolSetup","Cannot move students to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as a student."));
 			}
 			UserGroupAttaches.RefreshCache();
-			for(int i=0;i<listUserods.Count;i++) {
-				List<string> listRemoved=UserGroups.GetForUser(listUserods[i].UserNum,includeCEMT:true).Where(x => x.UserGroupNum!=userGroup.UserGroupNum).Select(x => x.Description).ToList();
-				bool isAdded=!listUserods[i].IsInUserGroup(userGroup.UserGroupNum);
-				UserGroupAttaches.SyncForUser(listUserods[i],new List<long> { userGroup.UserGroupNum });//adds first
-				if(listRemoved.Count>0) {
-					SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"User "+listUserods[i].UserName+" removed from User group(s): "+string.Join(", ",listRemoved)
-						+" by: "+Security.CurUser.UserName);
-				}
-				if(isAdded) {
-					SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"User "+listUserods[i].UserName+" added to User group(s): "+userGroup.Description
-						+" by: "+Security.CurUser.UserName);
+			try {
+				for(int i=0;i<listUserods.Count;i++) {
+					MoveToUserGroup(listUserods[i],userGroup);
 				}
 			}
-			UserGroupAttaches.RefreshCache();
+			finally {//also with those moved before one failed
+				UserGroupAttaches.RefreshCache();
+			}
+		}
+
+		///<summary>The group in place of every group the user has, with the lines of Edit User.</summary>
+		private static void MoveToUserGroup(Userod userod,UserGroup userGroup) {
+			List<string> listRemoved=UserGroups.GetForUser(userod.UserNum,includeCEMT:true).Where(x => x.UserGroupNum!=userGroup.UserGroupNum).Select(x => x.Description).ToList();
+			bool isAdded=!userod.IsInUserGroup(userGroup.UserGroupNum);
+			UserGroupAttaches.SyncForUser(userod,new List<long> { userGroup.UserGroupNum });//adds first
+			if(listRemoved.Count>0) {
+				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"User "+userod.UserName+" removed from User group(s): "+string.Join(", ",listRemoved)
+					+" by: "+Security.CurUser.UserName);
+			}
+			if(isAdded) {
+				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"User "+userod.UserName+" added to User group(s): "+userGroup.Description
+					+" by: "+Security.CurUser.UserName);
+			}
 		}
 
 		///<summary>Surround with try/catch because it can throw exceptions.</summary>

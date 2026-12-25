@@ -119,6 +119,11 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			return apiResponse;
 		}
 
+		///<summary>AreaCalls.FinishKept: sends a save under saved that got no answer again, word for word; null when there is none.</summary>
+		public static ApiResponse<T>? FinishKept<T>(object saved,ApiOperation apiOperation,JsonObject body) where T:class {
+			return FuncAnswerOverride!=null ? null : _areaCalls.FinishKept<T>(saved,apiOperation,null,body,out _);
+		}
+
 		public static ApiResponse<T> Read<T>(ApiOperation apiOperation,IReadOnlyDictionary<string,long>? pathValues=null,params (string name,string value)[] arrayQuery) where T:class {
 			if(FuncAnswerOverride!=null) {
 				return Answer<T>(new ApiCall(apiOperation) { PathValues=pathValues });
@@ -128,17 +133,29 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 
 		///<summary>Sends a call in this session. For what is not kept to be sent again: a password's hash, and settings that wait in a list of their own.</summary>
 		public static void Send(Func<ApiSession> funcGetSession,ApiCall apiCall) {
+			SendApart(funcGetSession,apiCall);
+			Interlocked.Exchange(ref _isWrittenDirectly,0);
+		}
+
+		///<summary>As Send, for own settings in the background: they say nothing about who tells the other computers of users and permissions.</summary>
+		public static void SendApart(Func<ApiSession> funcGetSession,ApiCall apiCall) {
 			if(FuncAnswerOverride!=null) {
 				Answer<ApiEmpty>(apiCall);
 			}
 			else {
 				funcGetSession().Send<ApiEmpty>(apiCall);
 			}
-			Interlocked.Exchange(ref _isWrittenDirectly,0);
 		}
 
 		private static ApiResponse<T> Answer<T>(ApiCall apiCall) where T:class {
 			return new ApiResponse<T>(200,(T?)FuncAnswerOverride!(apiCall),"\"test\"",false,"",null,DateTimeOffset.UtcNow);
+		}
+
+		///<summary>Whether the API has refused a save and would refuse the same one again: it did nothing, and what was kept to send it again can go. False when no answer came or the server failed, so
+		///that the save may have been done, and for a refusal that is over in a moment.</summary>
+		public static bool IsRefusedForGood(ApiException apiException) {
+			return apiException.Status>=400 && apiException.Status<500 && apiException.Status!=401 && apiException.Status!=408 && apiException.Status!=429
+				&& apiException.Code!="record_busy" && apiException.Code!="idempotency_in_progress";
 		}
 
 		///<summary>Throws when the API cannot be used, or someone else ended the session: nothing is then written directly.</summary>

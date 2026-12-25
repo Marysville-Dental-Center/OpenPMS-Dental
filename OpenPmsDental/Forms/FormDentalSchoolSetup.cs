@@ -72,6 +72,7 @@ namespace OpenPmsDental {
 					Userods.UpdateUserGroupsForDentalSchools(userGroup,isInstructor);
 				}
 				catch(Exception ex) {
+					DataValid.SetInvalid(InvalidType.Security);//some users can have been moved before one failed
 					MessageBox.Show(ex.Message);
 					return false;
 				}

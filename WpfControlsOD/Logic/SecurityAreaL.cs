@@ -18,8 +18,8 @@ namespace OpenPmsDental {
 		public static Func<string,bool>? FuncAskOverride { get; set; }
 
 		///<summary>Runs a save. False when the OpenPMS API refused it or is away, which was shown, or the user answered No to its question: nothing is saved, and the window stays open.
-		///</summary>
-		public static bool TrySave(Action actionSave) {
+		///textAgain: what to do when it is not known whether it was saved; null for "Save again".</summary>
+		public static bool TrySave(Action actionSave,string? textAgain=null) {
 			try {
 				actionSave();
 				return true;
@@ -28,7 +28,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			catch(ApiException ex) {
-				ShowRefusal(ex);
+				ShowRefusal(ex,textAgain);
 				return false;
 			}
 		}
@@ -38,10 +38,10 @@ namespace OpenPmsDental {
 			return TrySave(actionSave) || Ask(Lans.g("PrefsL","The settings of this window were not saved. Close it without saving them?"));
 		}
 
-		public static void ShowRefusal(ApiException apiException) {
+		public static void ShowRefusal(ApiException apiException,string? textAgain=null) {
 			string text=GetText(apiException);
 			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
-				text+="\r\n"+Lans.g("SecurityAreaL","It is not known whether this was saved. Save again to be sure.");//the same request, which does nothing twice
+				text+="\r\n"+(textAgain??Lans.g("SecurityAreaL","It is not known whether this was saved. Save again to be sure."));//the same request, which does nothing twice
 			}
 			else if(apiException.Status==0) {
 				text+="\r\n"+Lans.g("SecurityAreaL","Nothing was saved.");

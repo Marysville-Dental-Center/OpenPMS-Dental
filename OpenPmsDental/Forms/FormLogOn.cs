@@ -203,6 +203,7 @@ namespace OpenPmsDental {
 				UserodSimpleSwitch=userod;
 			}
 			else {//Not a temporary login.
+				OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(userod,OpenPmsDentalBusiness.Api.ApiAuthMethod.Badge);
 				Security.CurUser=userod;
 				Security.IsUserLoggedIn=true;
 				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
@@ -294,11 +295,15 @@ namespace OpenPmsDental {
 				UserodSimpleSwitch=userod;
 			}
 			else {//Not a temporary login.
+				OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(userod,OpenPmsDentalBusiness.Api.ApiAuthMethod.Password);
 				Security.CurUser=userod;//Need to set for SecurityL.ChangePassword and calls.
 				if(PrefC.GetBool(PrefName.PasswordsMustBeStrong) && PrefC.GetBool(PrefName.PasswordsWeakChangeToStrong)){
 					if(Userods.IsPasswordStrong(passwordTyped)!="") {//Password is not strong
 						MsgBox.Show(this,"You must change your password to a strong password due to the current Security settings.");
 						if(!SecurityL.ChangePassword(true,_doRefreshSecurityCache)) {
+							if(!Security.IsUserLoggedIn) {//else they closed the window, were logged off, and somebody is signed in since
+								OpenPmsDentalBusiness.Api.ApiConnection.EndSession();//MA-ROUTE-SECURITY: somebody else can sign in now
+							}
 							return;//Failed password update.
 						}
 						RefreshSecurityCache=true;//Indicate to calling method that they should manually refresh the Security cache.

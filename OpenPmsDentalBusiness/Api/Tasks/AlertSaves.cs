@@ -122,6 +122,12 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			TaskCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteAlertCategory,null,dictPath,() => ReadETag(dictPath,null),what:WHAT);
 		}
 
+		///<summary>The clinics for ReplaceSubs, which puts them in the place of all the user has: those that were picked, and the hidden ones of the subscriptions as they are to be, which the window
+		///does not show and which stay.</summary>
+		public static List<long> AddHiddenClinics(List<long> listClinicNumsPicked,List<AlertSub> listAlertSubsNew,Predicate<long> funcIsShown) {
+			return listClinicNumsPicked.Union(listAlertSubsNew.Select(x => x.ClinicNum).Where(x => x>0 && !funcIsShown(x))).ToList();
+		}
+
 		///<summary>Every category at every clinic (-1 for all of them; none without clinics) for the user, who was shown these rows.</summary>
 		public static void ReplaceSubs(long userNum,List<long> listAlertCategoryNums,List<long> listClinicNums,List<long> listAlertSubNumsShown) {
 			TaskCalls.Save<AlertSubList>(new object(),ApiOperations.ReplaceAlertSubs,new ReplaceAlertSubsRequest { UserNum=userNum,

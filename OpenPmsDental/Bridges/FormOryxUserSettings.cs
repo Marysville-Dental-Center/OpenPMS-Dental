@@ -15,8 +15,6 @@ namespace OpenPmsDental {
 		private UserOdPref _passwordPref;
 		///<summary>Oryx program bridge.</summary>
 		private Program _progOryx;
-		///<summary>MA-ROUTE-SECURITY: whether something was typed in the password box.</summary>
-		private bool _isPasswordTouched;
 
 		public FormOryxUserSettings() {
 			InitializeComponent();
@@ -35,7 +33,6 @@ namespace OpenPmsDental {
 			}
 			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: the OpenPMS API stores the password and never answers it
 				labelPasswordStored.Visible=_passwordPref!=null;
-				textPassword.TextChanged+=(senderText,eText) => _isPasswordTouched=true;
 				return;
 			}
 			if(_passwordPref!=null) {
@@ -45,11 +42,11 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>MA-ROUTE-SECURITY: both in one request. A password box nobody touched says nothing when one is stored.</summary>
+		///<summary>MA-ROUTE-SECURITY: both in one request. An empty password box keeps the one that is stored, as the window says.</summary>
 		private void SaveRouted() {
 			Dictionary<UserSettingKey,string> dictSettings=new Dictionary<UserSettingKey,string> {
 				[new UserSettingKey(UserOdFkeyType.ProgramUserName,_progOryx.ProgramNum,0)]=textUsername.Text };
-			if(_isPasswordTouched || _passwordPref==null) {
+			if(textPassword.Text!="" || _passwordPref==null) {
 				Secrets.Encrypt(textPassword.Text,out string passwordEncrypted);
 				dictSettings[new UserSettingKey(UserOdFkeyType.ProgramPassword,_progOryx.ProgramNum,0)]=passwordEncrypted;
 			}

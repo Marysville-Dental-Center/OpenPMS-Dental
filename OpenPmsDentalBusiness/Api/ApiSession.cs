@@ -20,6 +20,8 @@ namespace OpenPmsDentalBusiness.Api {
 		OperatingSystem,
 		///<summary>A domain account's user name and password, typed in Change User of a signature box.</summary>
 		Directory,
+		///<summary>A badge alone, read in the log-on window.</summary>
+		Badge,
 	}
 
 	///<summary>API-RECONNECT (3.13): how a session ended, as the program decided when it found the end.</summary>

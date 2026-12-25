@@ -25,7 +25,13 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string MessageSignedOut=ApiSignInSession.MessageSignedOut;
 		///<summary>API-RECONNECT (3.13): the signed-in user's session, sign-in after sign-in: its capabilities, its event stream, and the reopen after
 		///a time-out on the user's activity (Security.DateTimeLastActivity).</summary>
-		private static readonly ApiSignInSession _apiSignInSession=new ApiSignInSession(OpenForUserSignedIn,TimeProvider.System,GetLastActivity,ApiLog.Write);
+		private static readonly ApiSignInSession _apiSignInSession=new ApiSignInSession(OpenForUserSignedIn,TimeProvider.System,GetLastActivity,ApiLog.Write,
+			GetUserNumSignedIn,EndOfFormerUser);
+		///<summary>How the user signed in, as the log-on window or the start of the program said (NoteSignIn); null when nobody said it.</summary>
+		private static Tuple<long,ApiAuthMethod>? _tupleSignedInWith;
+
+		///<summary>Tests only: the transport, in place of this computer's address and certificate.</summary>
+		public static ApiTransport? TransportOverride { get; set; }
 
 		///<summary>The ETags read in this sign-in's session; cleared when it ends.</summary>
 		public static ApiETags ETags { get; }=new ApiETags();
@@ -39,6 +45,19 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Which sign-in this is: changes at each EndSession. A job that carries it (RecallSyncs) uses this sign-in's session only.</summary>
 		public static long GetGenerationSignIn() {
 			return _apiSignInSession.GetGenerationSignIn();
+		}
+
+		private static long GetUserNumSignedIn() {
+			return Security.CurUser?.UserNum??0;
+		}
+
+		///<summary>The session of a user who is no longer the one signed in: ended in the background, with what was kept of it.</summary>
+		private static void EndOfFormerUser(ApiSession apiSession,ApiEventStream? apiEventStream) {
+			ETags.Clear();
+			System.Threading.Tasks.Task.Run(() => {
+				apiEventStream?.Dispose();
+				apiSession.SignOut();//never throws
+			});
 		}
 
 		///<summary>3.13: the user's last input in the program (key press or mouse move in any of its windows), MinValue before any.</summary>
@@ -163,12 +182,12 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiTransport apiTransport;
 			Userod? userod;
 			lock(_lock) {
-				ApiAddress apiAddress=GetAddress()??throw new ApiConfigurationException(MESSAGE_NO_ADDRESS);
+				ApiAddress? apiAddress=TransportOverride!=null ? null : GetAddress()??throw new ApiConfigurationException(MESSAGE_NO_ADDRESS);
 				userod=Security.CurUser;
 				if(userod==null || userod.UserNum<=0) {
 					throw new ApiConfigurationException("No user is signed in.");
 				}
-				apiTransport=GetTransport(apiAddress);
+				apiTransport=TransportOverride??GetTransport(apiAddress!);
 			}
 			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,apiAuthMethod??GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum(),
 				Security.GetComplexComputerName());
@@ -190,19 +209,28 @@ namespace OpenPmsDentalBusiness.Api {
 				TimeProvider.System));
 		}
 
-		///<summary>How the program signed the user in: the Windows sign-in when domain log-in is on and the user has a domain account, else its own.
+		///<summary>At a sign-in, before anything is asked of the API: how the user showed who they are.</summary>
+		public static void NoteSignIn(Userod userod,ApiAuthMethod apiAuthMethod) {
+			_tupleSignedInWith=Tuple.Create(userod.UserNum,apiAuthMethod);
+		}
+
+		///<summary>How the program signed the user in, as NoteSignIn has it. Where nobody noted it: the Windows sign-in when domain log-in is on and the user has a domain account, else its own.
 		///</summary>
 		public static ApiAuthMethod GetAuthMethod(Userod userod) {
+			Tuple<long,ApiAuthMethod>? tupleSignedInWith=_tupleSignedInWith;
+			if(tupleSignedInWith!=null && tupleSignedInWith.Item1==userod.UserNum) {
+				return tupleSignedInWith.Item2;
+			}
 			bool isDomain=false;
 			ODException.SwallowAnyException(() => isDomain=PrefC.GetBool(PrefName.DomainLoginEnabled) && !string.IsNullOrEmpty(userod.DomainUser));
 			return isDomain ? ApiAuthMethod.OperatingSystem : ApiAuthMethod.Password;
 		}
 
-		///<summary>The clinic the program works in, when clinics are on; null otherwise, and for a user who is restricted to clinics and has none: such a user works in no clinic, and a session that
+		///<summary>The clinic the program works in, when clinics are on; null otherwise, before the sign-in is done (the clinic is still the former user's, or none), and for a user who is restricted to clinics and has none: such a user works in no clinic, and a session that
 		///named their default one would be refused.</summary>
 		public static long? GetClinicNum() {
 			long clinicNum=0;
-			ODException.SwallowAnyException(() => clinicNum=PrefC.HasClinicsEnabled && !IsRestrictedWithoutClinic(Security.CurUser) ? Clinics.ClinicNum : 0);
+			ODException.SwallowAnyException(() => clinicNum=PrefC.HasClinicsEnabled && !IsRestrictedWithoutClinic(Security.CurUser) ? Clinics.GetClinicNumOf(Security.CurUser) : 0);
 			return clinicNum>0 ? (long?)clinicNum : null;
 		}
 
@@ -214,6 +242,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///capped), then signs out within ApiSession.SignOutTimeout, forgets the tokens and the ETags whatever the answer. Never throws; does nothing
 		///more when no session was opened.</summary>
 		public static void EndSession() {
+			_tupleSignedInWith=null;
 			SecurityArea.UserSettings.EndSignIn();//MA-ROUTE-SECURITY: the user's own settings that are not sent yet; never throws
 			//PERF-FIX (2.4): the sign-in's queued recall syncs run in its session first, at most a call's time limit (at once with the API failing).
 			try {

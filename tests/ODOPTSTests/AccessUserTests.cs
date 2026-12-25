@@ -395,6 +395,38 @@ namespace ODOPTSTests {
 			Assert.AreEqual(2,LogTexts().Count,"Nothing changes for somebody who has it.");
 		}
 
+		///<summary>One of them cannot be moved: those moved before are moved, and this computer and the others hear of it.</summary>
+		[TestMethod]
+		public void DentalSchool_StoppedHalfWay_TheOnesMovedAreRefreshed() {
+			long schoolClassNum=SchoolClasses.Insert(new SchoolClass { GradYear=2032,Descript="Synthetic" });
+			DataCore.NonQ("UPDATE provider SET SchoolClassNum=0,IsInstructor=0 WHERE ProvNum IN(SELECT ProvNum FROM userod)");//other tests' students
+			List<Userod> listUserods=new List<Userod>();
+			foreach(string name in new[] { "A","B" }) {
+				long provNum=ProviderT.CreateProvider(AccessRig.NewName(name),"Sue"+name,"Student");
+				DataCore.NonQ("UPDATE provider SET SchoolClassNum="+POut.Long(schoolClassNum)+" WHERE ProvNum="+POut.Long(provNum));
+				listUserods.Add(AccessRig.NewUser("Synthetic-1",x => { x.ProvNum=provNum; x.UserName=AccessRig.NewName(name+" "); }));
+			}
+			UserGroup userGroup=UserGroups.GetGroup(AccessRig.NewGroup(EnumPermType.ChartModule));
+			UserGroupAttaches.RefreshCache();
+			int countSignals;
+			DataCore.NonQ("CREATE TRIGGER synthetic_stop BEFORE INSERT ON usergroupattach FOR EACH ROW BEGIN IF NEW.UserNum="+POut.Long(listUserods[1].UserNum)
+				+" THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Stopped here.'; END IF; END");
+			List<string> listMessages=new List<string>();
+			try {
+				countSignals=AccessRig.CountPrefSignals(() => listMessages=AccessRig.Run(() => {
+					using FormDentalSchoolSetup formDentalSchoolSetup=new FormDentalSchoolSetup();
+					AccessRig.Call(formDentalSchoolSetup,"SaveUserGroup",userGroup,false);
+				}),InvalidType.Security);
+			}
+			finally {
+				DataCore.NonQ("DROP TRIGGER synthetic_stop");
+			}
+			StringAssert.Contains(listMessages.Last(),"Stopped here.");
+			Assert.IsTrue(listUserods[0].IsInUserGroup(userGroup.UserGroupNum),"This computer has it.");
+			Assert.IsFalse(listUserods[1].IsInUserGroup(userGroup.UserGroupNum));
+			Assert.AreEqual(1,countSignals,"The other computers hear of it.");
+		}
+
 		[TestMethod]
 		public void DentalSchool_TheOnlyAdministrator_IsNotMoved() {
 			long provNum=ProviderT.CreateProvider(AccessRig.NewName("I"),"Ida","Instructor");

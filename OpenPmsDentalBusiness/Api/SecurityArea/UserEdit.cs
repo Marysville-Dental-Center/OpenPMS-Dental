@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
@@ -26,18 +27,108 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		public List<long> AlertClinicNums { get; set; }=new List<long>();
 		///<summary>Whether the subscriptions are to change, by the window's own rule.</summary>
 		public bool IsAlertsChanged { get; set; }
+
+		public UserEditRows Copy() {
+			return new UserEditRows { UserGroupNums=UserGroupNums.ToList(),ClinicNums=ClinicNums.ToList(),IsRestricted=IsRestricted,LogOffAfterMinutes=LogOffAfterMinutes,
+				DictErxIds=new Dictionary<long,string>(DictErxIds),AlertCategoryNums=AlertCategoryNums.ToList(),AlertClinicNums=AlertClinicNums.ToList(),IsAlertsChanged=IsAlertsChanged };
+		}
 	}
 
 	public static class UserEdit {
 		public const string REASON_ERX_IDS="erx_ids_in_use";
 		public const string REASON_ACTS_FOR_CLIENT="acts_for_client";
 		private const string WHAT="user";
+		///<summary>What was sent of a new user while its answer never came, by the window. UserNum: once it is known that they were made, else 0.</summary>
+		private static readonly ConditionalWeakTable<object,SentNew> _conditionalWeakTableSent=new ConditionalWeakTable<object,SentNew>();
+
+		private sealed class SentNew {
+			public string Body="";
+			public Userod Userod=new Userod();
+			public UserEditRows Rows=new UserEditRows();
+			public PasswordContainer? PasswordContainer;
+			///<summary>The API's answer, once there is one.</summary>
+			public UserodSaved? UserodSaved;
+		}
 
 		///<summary>Saves the user. saved: the window, by which a save that got no answer is sent again. userodOld, rowsOld: as the window opened; for a new user empty ones.
 		///passwordContainer: a password that was typed or made, null for none. funcClinicIsShown: whether the window shows this clinic. listConfirmed: the questions the window asked
 		///before, answered yes; the window's own list, which gets those asked here too, so that Save pressed again after a lost answer is the same request. funcConfirm: asks one that the
-		///API asks; a No throws ApiConfirmDeclinedException, with nothing saved. userod gets its number. Returns null when nothing was changed and nothing was sent.</summary>
+		///API asks; a No throws ApiConfirmDeclinedException, with nothing saved. userod gets its number. Returns null when nothing was changed and nothing was sent.
+		///A new user whose first save got no answer, and who was changed since, their password too: first it is found out whether they were made, and then the rest is saved as a change of them, so
+		///that no password is taken for theirs that is not (the API gives a repeated save its first answer, whatever password hash comes with it).</summary>
 		public static UserodSaved? Save(object saved,Userod userod,Userod userodOld,UserEditRows rows,UserEditRows rowsOld,PasswordContainer? passwordContainer,
+			Func<long,bool> funcClinicIsShown,List<string> listConfirmed,Func<ApiException,bool> funcConfirm)
+		{
+			bool isNew=userod.UserNum==0;
+			if(!isNew) {
+				return Send(saved,userod,userodOld,rows,rowsOld,passwordContainer,funcClinicIsShown,listConfirmed,funcConfirm);
+			}
+			if(FinishSentNew(saved,MakeBody(userod,userodOld,rows,rowsOld,passwordContainer,isNew),listConfirmed) is SentNew sentNew) {
+				return SaveChangeOfSentNew(saved,sentNew,userod,rows,passwordContainer,funcClinicIsShown,listConfirmed,funcConfirm);
+			}
+			try {
+				UserodSaved? userodSaved=Send(saved,userod,userodOld,rows,rowsOld,passwordContainer,funcClinicIsShown,listConfirmed,funcConfirm);
+				_conditionalWeakTableSent.Remove(saved);
+				return userodSaved;
+			}
+			catch(ApiException ex) when(SecurityCalls.IsRefusedForGood(ex)) {
+				_conditionalWeakTableSent.Remove(saved);
+				throw;
+			}
+		}
+
+		///<summary>Null when the new user is to be sent as they are now: nothing was sent before, it did nothing, or it is the same. Throws ApiException when it is still not known.</summary>
+		private static SentNew? FinishSentNew(object saved,JsonObject jsonObjectBody,List<string> listConfirmed) {
+			if(!_conditionalWeakTableSent.TryGetValue(saved,out SentNew? sentNew)) {
+				return null;
+			}
+			if(sentNew.UserodSaved!=null) {
+				return sentNew;
+			}
+			if(sentNew.Body==ToText(jsonObjectBody,listConfirmed)) {
+				return null;
+			}
+			try {
+				sentNew.UserodSaved=SecurityCalls.FinishKept<UserodSaved>(saved,ApiOperations.SaveUserod,jsonObjectBody)?.Value;
+			}
+			catch(ApiException ex) when(SecurityCalls.IsRefusedForGood(ex)) {
+				ApiLog.Write("MA-ROUTE-SECURITY: a new user sent before was not made: "+ex.ToLogLine());
+			}
+			if(sentNew.UserodSaved==null) {
+				_conditionalWeakTableSent.Remove(saved);
+				return null;
+			}
+			sentNew.Userod.UserNum=sentNew.UserodSaved.UserNum;
+			return sentNew;
+		}
+
+		private static string ToText(JsonObject jsonObjectBody,List<string> listConfirmed) {
+			return jsonObjectBody.ToJsonString()+" "+string.Join(",",listConfirmed.Distinct());
+		}
+
+		///<summary>What differs from what they were made with.</summary>
+		private static UserodSaved SaveChangeOfSentNew(object saved,SentNew sentNew,Userod userod,UserEditRows rows,PasswordContainer? passwordContainer,Func<long,bool> funcClinicIsShown,
+			List<string> listConfirmed,Func<ApiException,bool> funcConfirm)
+		{
+			Userod userodChanged=userod.Copy();
+			userodChanged.UserNum=sentNew.Userod.UserNum;
+			bool isPasswordSame=passwordContainer?.ToString()==sentNew.PasswordContainer?.ToString();
+			rows=rows.Copy();
+			rows.IsAlertsChanged=!IsSame(rows.AlertCategoryNums,sentNew.Rows.AlertCategoryNums) || !IsSame(rows.AlertClinicNums,sentNew.Rows.AlertClinicNums);
+			UserodSaved? userodSaved;
+			try {
+				userodSaved=Send(saved,userodChanged,sentNew.Userod,rows,sentNew.Rows,isPasswordSame ? null : passwordContainer,funcClinicIsShown,listConfirmed,funcConfirm);
+			}
+			catch(ApiException ex) when(SecurityCalls.IsRefusedForGood(ex)) {
+				throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,Lans.g("SecurityAreaL","The user was added with what you entered first, the password too. What you changed since is not saved:")
+					+" "+(ex.UserDetail!="" ? ex.UserDetail : ex.Message),ex.RetryAfterSeconds,ex);
+			}
+			userod.UserNum=sentNew.Userod.UserNum;
+			_conditionalWeakTableSent.Remove(saved);
+			return userodSaved??sentNew.UserodSaved!;
+		}
+
+		private static UserodSaved? Send(object saved,Userod userod,Userod userodOld,UserEditRows rows,UserEditRows rowsOld,PasswordContainer? passwordContainer,
 			Func<long,bool> funcClinicIsShown,List<string> listConfirmed,Func<ApiException,bool> funcConfirm)
 		{
 			bool isNew=userod.UserNum==0;
@@ -46,6 +137,10 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				return null;//UserNum alone
 			}
 			while(true) {
+				if(isNew) {
+					_conditionalWeakTableSent.AddOrUpdate(saved,new SentNew { Body=ToText(MakeBody(userod,userodOld,rows,rowsOld,passwordContainer,isNew),listConfirmed),Userod=userod.Copy(),
+						Rows=rows.Copy(),PasswordContainer=passwordContainer });
+				}
 				if(listConfirmed.Count>0) {
 					jsonObjectBody[nameof(UserodSaveRequest.Confirm)]=new JsonArray(listConfirmed.Distinct().Select(x => (JsonNode?)x).ToArray());
 				}

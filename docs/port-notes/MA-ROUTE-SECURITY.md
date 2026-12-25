@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-SECURITY, users, user groups and permissions through the OpenPMS API, switched off
 
 Design: [api-security-practice.md](../specs/api-security-practice.md), with its [operations](../specs/api-security-operations.md), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own.
-Specification: OpenPMS-Dental-API `ed55d3b`. This is the area's **first half**: users, passwords, user groups, permissions, a dental school's groups, a user's own settings. Providers, clinics, old Audit Trail entries,
+Specification: OpenPMS-Dental-API `fa5e3f7`. This is the area's **first half**: users, passwords, user groups, permissions, a dental school's groups, a user's own settings. Providers, clinics, old Audit Trail entries,
 SSH host keys, replication servers and the maintenance checks are the second half.
 
 **The program is unchanged:** `ApiArea.Security` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on last of all areas, whole
@@ -12,16 +12,16 @@ Routed, a save makes no direct write, tells no other computer and writes no line
 ## Saves
 
 The code is in `OpenPmsDentalBusiness/Api/SecurityArea`; the windows share `WpfControlsOD/Logic/SecurityAreaL.cs`. The tests: **U** `SecurityUsersTests`, **G** `SecurityGroupsTests`, **P** `SecurityPasswordTests`,
-**S** `SecuritySettingsTests` (`tests/OpenPmsApiTests`), **W** `SecurityRoutedWindowTests` (`tests/ODOPTSTests`).
+**S** `SecuritySettingsTests`, **I** `SecuritySignInTests` (`tests/OpenPmsApiTests`), **W** `SecurityRoutedWindowTests` (`tests/ODOPTSTests`).
 
 | Save | Routed in | Operation | Tests |
 |---|---|---|---|
 | Edit User and Add User, Save: `userod`, `usergroupattach`, `userclinic`, the log-off time and eRx IDs (`userodpref`), `alertsub`, a password an administrator gives, the former provider's instructor mark | `UserEdit.Save` | `getUserodWhole`, `saveUserod` | U, W |
-| Copy User | `Userods.CopyUser` | `copyUserod`, the next name at `user_name_in_use` | U |
+| Copy User | `UserCopy`, kept by the window until an answer came | `copyUserod`, the next name at `user_name_in_use` | U, W |
 | Edit User, Unlock | `Userods.Unlock` | `unlockUserod` | U |
 | Setup, Security Badges | `Userods.UpdateBadgeId` | `setUserodBadgeId` | U |
 | Setup, Tasks, Inboxes | `UserSaves.SetInboxes` | `setUserodInboxes`, the changed ones in one request | U |
-| Provider Setup, Create Users | `ProviderUsersCreate` | `createProviderUsers`; after a lost answer the same request again, so the start passwords shown are those stored | U |
+| Provider Setup, Create Users | `ProviderUsersCreate` | `createProviderUsers`; after a lost answer the same request again, so the start passwords shown are those stored; they are kept until the API refused for good, also when other providers are picked meanwhile | U, W |
 | File, User Password; a weak password that must be changed at sign-in | `Userods.UpdatePassword` | a new session, then `setUserodPasswordHash` (`Own`) | P |
 | The change an administrator asked for, at sign-in | the same, from `UserLogOn.ResetPasswordIfRequired` | the same | P, W |
 | An older stored form of a password renewed | `Userods.CheckUserAndPassword` keeps it, `Security.IsUserLoggedIn` sends it | `setUserodPasswordHash` (`Upgrade`), in the background | P, W |
@@ -33,11 +33,18 @@ The code is in `OpenPmsDentalBusiness/Api/SecurityArea`; the windows share `WpfC
 | A user's own settings (`userodpref`), every kind | `UserOdPrefs`, each writer | `setUserOdPrefs` | S, W |
 
 - **Edit User** sends only what the administrator changed. A part of the user that somebody else changed since the window opened stops the save when it is one of these; any other stays as it is now. The question of the DoseSpot
-  IDs is asked before, as always; whether to hide a user that other programs work as is the API's question.
-- **Own settings** change on this computer at once and are sent two seconds later, together, in the background (`UserSettings`): no window, no sign-in and no log-off waits for them. What gets no answer is sent again every
-  minute, over a refresh that still has the old value, and once more before the session ends, for at most three seconds. A vendor's account (Oryx) is saved with an answer, since its window says when it failed.
+  IDs is asked before, as always; whether to hide a user that other programs work as is the API's question. A Yes counts for what it was about: with other IDs, or hidden or not, it is asked again.
+- **After an answer that was lost,** Save again sends the same request with its key, which does nothing twice. The API leaves a password's hash out of what it compares, so for a new user who was changed since, the password too,
+  `UserEdit` first sends the first request again and then saves the rest as a change of the user who was made. Copy User pressed again for the same user asks after the same copy, with the password it had. A key is kept too when
+  a call was stopped before the API looked at it (`401`, `408`, `429`).
+- **Own settings** change on this computer at once and are sent two seconds later, together, in the background (`UserSettings`): no window, no sign-in and no log-off waits for them. What gets no answer, or one that is over in
+  a moment (`429`, `record_busy`, `idempotency_in_progress`), is sent again after one minute, then after pauses that double up to ten, with one line in the log; it stays over a refresh that still has the old value, and is sent once
+  more before the session ends, for at most three seconds. A request that is refused is divided until only the setting at fault is left, which is given up. What waits belongs to one sign-in: a request that ends after it touches
+  nothing of the next user's. A vendor's account (Oryx) is saved with an answer, since its window says when it failed.
 - **A password** is checked, judged and hashed by the program, as before; only the salted hash is sent, in one request that is not kept. The new session takes the place of the open one (`ApiConnection.OpenAgain`), with the saves
   that wait for an answer there; one that the API ended before its time is not replaced.
+- **A session is its own user's** (`ApiSignInSession`), for every area: when somebody else is signed in, it is ended and not handed out, and work asked in the former sign-in is refused. The log-on window ends it too when a new
+  password was refused and nobody is signed in. It names the clinic once the sign-in has chosen it (`Clinics.GetClinicNumOf`), and how the user signed in as it was: password, badge or Windows (`ApiConnection.NoteSignIn`).
 - **Who may see the menus** is still decided from the caches, which are read from the database.
 
 ## Signing in
@@ -51,8 +58,9 @@ It never waits for the API and never fails with it ([4.1](../specs/api-security-
 | the password of an administrator while none has a way to log on | `Userods.SetPasswordOfAdminWithoutPassword` |
 | a user whom eClinicalWorks names at the program's start | `FormOpenDental.ProcessCommandLine` |
 
-A password that must be changed, while the API is away or refuses it: the user is signed in with the old one and asked again at the next log on. Only a refusal of the password itself (422) keeps a user with a weak one in the
-log-on window, where another can be typed.
+A password that must be changed, while the API is away or refuses it: the user is signed in with the old one and asked again at the next log on. Only a refusal of what was typed (`password_blank`, `password_not_strong`,
+`password_is_user_name`) keeps a user with a weak one in the log-on window, where another can be typed. After a badge the API takes no new password, since nobody has shown the present one; whether the window should ask for it then
+is the owner's to say, and one place decides it (`UserLogOn.IsPresentPasswordAsked`).
 
 ## Not routed, and why
 
@@ -73,7 +81,7 @@ writes its own database and the practices' as before (`PreferenceSave.IsOtherPro
 
 ## Parity
 
-Read save by save against the program and the specification `ed55d3b`; the service has none of it yet, so it is read again when it has. Each difference has the verdict the [plan](../specs/api-migration.md) asks for. With the area
+Read save by save against the program and the specification `fa5e3f7`; the service has none of it yet, so it is read again when it has. Each difference has the verdict the [plan](../specs/api-migration.md) asks for. With the area
 off nothing differs.
 
 | # | Save | Difference, routed | Verdict |
@@ -92,7 +100,7 @@ off nothing differs.
 | 13 | Dental School Setup | Says first how many users would get the group, and whether they can | OWNER: a step that changes the whole practice says so first ([RISKY-STEPS](RISKY-STEPS.md)) |
 | 14 | Create Users | The API makes the names by the program's rule. One that would end with a blank: the program refuses it; the specification does not say | CLOSE (API) |
 | 15 | Own settings | Rows that say the same twice go with the next change of that setting | BUG |
-| 16 | Oryx User Settings | The password box is empty and says that a password is stored; a box nobody touched changes nothing | to the owner: accept, since the API answers no credential? |
+| 16 | Oryx User Settings | The password box is empty and says that a password is stored; an empty box changes nothing | to the owner: accept, since the API answers no credential? |
 
 BUG 7, OWNER 5 (rows 1, 2, 6, 12, 13), CLOSE by the API 2 (rows 11 and 14), by the program 0, to the owner 1 (row 16); what was row 8 is [fixed in the program](#fixed-in-the-program-with-it). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
 
@@ -103,6 +111,7 @@ Found while routing, in the program's own path too, each with a test that failed
 | What | Test (`tests/ODOPTSTests`) |
 |---|---|
 | Dental School Setup, "Update all existing students to this user group?": nobody was moved, because only a column was written that no longer counts. The students or instructors there are get the group in place of theirs, with a line for each; nobody is moved when no administrator would be left | `AccessUserTests.DentalSchool_...` (2) |
+| Dental School Setup, the same, when one of them cannot be moved: those moved before are shown on this computer and signalled to the others | `AccessUserTests.DentalSchool_StoppedHalfWay_TheOnesMovedAreRefreshed` |
 | Edit User: any save took the alert subscriptions at clinics that are hidden, which the window does not show. They stay, unless every clinic is chosen or the category is taken away | `AccessUserTests.EditUser_AlertsOfAHiddenClinic_StayWithTheUser` |
 | Permission tree: the default user group could get Security Admin, though Global Security offers no group with it as the default one. It is refused, with a message that says what to do first (`GroupPermissions.Insert`, so in the Middle Tier too). A group that has both already keeps them; only a user with Security Admin can add a user then, and Add User says why | `AccessUserTests.DefaultUserGroup_DoesNotGetSecurityAdmin`, `AddUser_WhileTheDefaultUserGroupHasSecurityAdmin_IsForSecurityAdminOnly` |
 | Permission tree: Fee Schedule Edit added a second row of the permission that comes with it to a group that had it | `SecurityRoutedWindowTests.PermissionTree_FeeSchedules_AddNoSecondRow` |

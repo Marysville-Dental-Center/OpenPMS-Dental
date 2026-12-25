@@ -12,27 +12,9 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 namespace OpenPmsDentalBusiness.Api.SecurityArea {
 	public static class UserSaves {
 		public const string CODE_NAME_IN_USE="user_name_in_use";
-		private const int _countNamesMax=100;
-
-		///<summary>A new user with the groups, clinics, default clinic and alert subscriptions of userod. The name userName, or the next one that is free: "name", "name(2)" and so on.
-		///Null when none of them is.</summary>
+		///<summary>As UserCopy.Run, for a caller that does not try again.</summary>
 		public static Userod? Copy(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,string userName,bool isPasswordResetRequired) {
-			Userod userodCopy=new Userod { PasswordIsStrong=isPasswordStrong,IsPasswordResetRequired=isPasswordResetRequired,ClinicIsRestricted=userod.ClinicIsRestricted,
-				ClinicNum=userod.ClinicNum };
-			userodCopy.SetPassword(passwordContainer);
-			for(int i=1;i<=_countNamesMax;i++) {
-				userodCopy.UserName=i==1 ? userName : userName+"("+i+")";
-				try {
-					userodCopy.UserNum=SecurityCalls.Save<UserodSaved>(new object(),ApiOperations.CopyUserod,ProcedureCalls.ToBody(new CopyUserodRequest { UserName=userodCopy.UserName,
-						PasswordHash=passwordContainer.ToString(),IsStrong=isPasswordStrong,IsPasswordResetRequired=isPasswordResetRequired }),
-						SetupListCalls.Path("UserNum",userod.UserNum)).Value!.UserNum;
-					return userodCopy;
-				}
-				catch(ApiException ex) when(ex.Code==CODE_NAME_IN_USE) {
-					//another computer took it since it was looked up: the next one
-				}
-			}
-			return null;
+			return new UserCopy(userod,passwordContainer,isPasswordStrong,userName,isPasswordResetRequired).Run();
 		}
 
 		///<summary>Forgets the user's failed log on attempts, and nothing else.</summary>
@@ -60,6 +42,51 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			}
 			SecurityCalls.Save<ApiEmpty>(saved,ApiOperations.SetUserodInboxes,new JsonObject { [nameof(SetUserodInboxesRequest.Items)]=jsonArray });
 			return true;
+		}
+	}
+
+	///<summary>A new user with the groups, clinics, default clinic and alert subscriptions of another. Kept by the window until an answer came: Run again is then the same request, which makes
+	///no second user, and the password is the one the user was made with.</summary>
+	public sealed class UserCopy {
+		private const int _countNamesMax=100;
+		private readonly Userod _userod;
+		private readonly PasswordContainer _passwordContainer;
+		private readonly bool _isPasswordStrong;
+		private readonly string _userName;
+		private readonly bool _isPasswordResetRequired;
+		///<summary>Which name is tried: "name", "name(2)" and so on.</summary>
+		private int _numName=1;
+
+		public UserCopy(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,string userName,bool isPasswordResetRequired) {
+			_userod=userod.Copy();
+			_passwordContainer=passwordContainer;
+			_isPasswordStrong=isPasswordStrong;
+			_userName=userName;
+			_isPasswordResetRequired=isPasswordResetRequired;
+		}
+
+		public bool IsOf(Userod userod) {
+			return _userod.UserNum==userod.UserNum;
+		}
+
+		///<summary>Makes them, with the name or the next one that is free. Null when none is. Throws ApiException.</summary>
+		public Userod? Run() {
+			Userod userodCopy=new Userod { PasswordIsStrong=_isPasswordStrong,IsPasswordResetRequired=_isPasswordResetRequired,ClinicIsRestricted=_userod.ClinicIsRestricted,
+				ClinicNum=_userod.ClinicNum };
+			userodCopy.SetPassword(_passwordContainer);
+			for(;_numName<=_countNamesMax;_numName++) {
+				userodCopy.UserName=_numName==1 ? _userName : _userName+"("+_numName+")";
+				try {
+					userodCopy.UserNum=SecurityCalls.Save<UserodSaved>(this,ApiOperations.CopyUserod,ProcedureCalls.ToBody(new CopyUserodRequest { UserName=userodCopy.UserName,
+						PasswordHash=_passwordContainer.ToString(),IsStrong=_isPasswordStrong,IsPasswordResetRequired=_isPasswordResetRequired }),
+						SetupListCalls.Path("UserNum",_userod.UserNum)).Value!.UserNum;
+					return userodCopy;
+				}
+				catch(ApiException ex) when(ex.Code==UserSaves.CODE_NAME_IN_USE) {
+					//another computer took it since it was looked up: the next one
+				}
+			}
+			return null;
 		}
 	}
 

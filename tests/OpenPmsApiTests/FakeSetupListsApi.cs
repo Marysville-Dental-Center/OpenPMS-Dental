@@ -59,6 +59,8 @@ namespace OpenPmsApi.Tests {
 		public Refusal? RefusalNext { get; set; }
 		///<summary>As RefusalNext, for the next read.</summary>
 		public Refusal? RefusalNextRead { get; set; }
+		///<summary>As the service does for a save with a password's hash: the hash is no part of what a repeated request is compared by, so another one gets the first answer.</summary>
+		public bool IsPasswordHashIgnored { get; set; }
 		///<summary>Runs once before the next write: a change made elsewhere between the program's read and its write.</summary>
 		public Action? ActionBeforeWrite { get; set; }
 
@@ -99,7 +101,7 @@ namespace OpenPmsApi.Tests {
 					bodyOfFile=JsonNode.Parse(bodyText)!.AsObject();
 					ListFiles.Add((bodyOfFile,dictParts["File"].bytes));
 				}
-				string request=method+" "+recordedRequest.PathAndQuery+"\n"+bodyText;
+				string request=method+" "+recordedRequest.PathAndQuery+"\n"+(IsPasswordHashIgnored ? Regex.Replace(bodyText,"\"PasswordHash\":\"[^\"]*\"","") : bodyText);
 				string key=recordedRequest.GetHeader("Idempotency-Key");
 				try {
 					if(key!="" && _dictAnswers.TryGetValue(key,out (string request,int status,string body,string eTag) answerKept)) {

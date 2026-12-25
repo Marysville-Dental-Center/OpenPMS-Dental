@@ -11,6 +11,7 @@ using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -271,6 +272,98 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 		#endregion Edit User
+
+		#region A new user, or a copy, whose answer was lost
+		private void StartNew() {
+			_userodOld=new Userod();
+			_rowsOld=new UserEditRows();
+			_userod=new Userod { UserName="Ann",ClinicNum=1 };
+			_rows=new UserEditRows { UserGroupNums=new List<long> { 4 } };
+			_kit.Api.IsPasswordHashIgnored=true;
+			_kit.Api.Documents["/userods/21/Whole"]=JsonNode.Parse(WHOLE.Replace("20,'UserName':'Sam'","21,'UserName':'Ann'").Replace("true,'ClinicNums':[1,2,3]","false,'ClinicNums':[]")
+				.Replace("{'ClinicNum':null,'ValueString':'E1'}","").Replace('\'','"'))!.AsObject();
+			_kit.Api.Serve(ApiOperations.SaveUserod,call => new JsonObject { ["UserNum"]=21,["KeptClinicNums"]=new JsonArray() },call => call.Body["UserNum"]==null ? "" : "/userods/21/Whole");
+		}
+
+		///<summary>The API answers the same request with the first answer, whatever hash comes with it: another password is a change of the user who was made.</summary>
+		[TestMethod]
+		public void AddUser_AnotherPassword_AfterALostAnswer_IsTheStoredOne() {
+			StartNew();
+			PasswordContainer passwordContainer1=StartPasswords.GetContainer("Synthetic-1");
+			PasswordContainer passwordContainer2=StartPasswords.GetContainer("Synthetic-2");
+			_kit.Api.CountAnswersToLose=2;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Save(passwordContainer1));
+			_kit.TakeRequests();
+			_userod.SetPassword(passwordContainer2);
+			Assert.AreEqual(21,Save(passwordContainer2)!.UserNum);
+			Assert.AreEqual(21,_userod.UserNum);
+			List<JsonObject> listBodies=_kit.Server.GetRequests().Where(x => x.Body!="").Select(x => JsonNode.Parse(x.Body)!.AsObject()).ToList();
+			Assert.AreEqual(passwordContainer1.ToString(),listBodies[0]["PasswordHash"]!.GetValue<string>(),"The same request once more, to learn whether the user was made.");
+			CollectionAssert.AreEquivalent(new[] { "UserNum","PasswordHash","IsStrong" },listBodies[1].Select(x => x.Key).ToList());
+			Assert.AreEqual(passwordContainer2.ToString(),listBodies[1]["PasswordHash"]!.GetValue<string>());
+			_kit.AssertRequests("POST /userods/Save","GET /userods/21/Whole","POST /userods/Save");
+		}
+
+		[TestMethod]
+		public void AddUser_AnotherPassword_WhileTheApiIsStillAway_IsNotSaidToBeSaved_AndThenIs() {
+			StartNew();
+			_kit.Api.CountAnswersToLose=4;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Save(StartPasswords.GetContainer("Synthetic-1")));
+			PasswordContainer passwordContainer2=StartPasswords.GetContainer("Synthetic-2");
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Save(passwordContainer2));
+			Assert.AreEqual(0,_userod.UserNum);
+			_kit.TakeRequests();
+			_kit.Api.ActionBeforeWrite=() => _kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"password_not_strong","Choose another one.");
+			ApiException exception=Assert.ThrowsExactly<ApiException>(() => Save(passwordContainer2));
+			StringAssert.StartsWith(exception.Message,"The user was added with what you entered first, the password too.");
+			Assert.AreEqual(21,Save(passwordContainer2)!.UserNum);
+			Assert.AreEqual(passwordContainer2.ToString(),_kit.GetBody()["PasswordHash"]!.GetValue<string>());
+			Assert.AreEqual(21,_kit.GetBody()["UserNum"]!.GetValue<long>());
+		}
+
+		///<summary>The first request never got there, so there is only the new one.</summary>
+		[TestMethod]
+		public void AddUser_WhoseFirstRequestDidNothing_IsMadeAsTheyAreNow() {
+			StartNew();
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(503,"store_unavailable","Later.");
+			Assert.ThrowsExactly<ApiException>(() => Save(StartPasswords.GetContainer("Synthetic-1")));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"user_name_in_use","Taken.");
+			_userod.UserName="Ann2";
+			PasswordContainer passwordContainer2=StartPasswords.GetContainer("Synthetic-2");
+			Assert.AreEqual(21,Save(passwordContainer2)!.UserNum);
+			Assert.IsNull(_kit.GetBody()["UserNum"]);
+			Assert.AreEqual("Ann2",_kit.GetBody()["UserName"]!.GetValue<string>());
+			Assert.AreEqual(passwordContainer2.ToString(),_kit.GetBody()["PasswordHash"]!.GetValue<string>());
+		}
+
+		[TestMethod]
+		public void CopyUser_ALostAnswer_TriedAgain_MakesNoSecondUser() {
+			int countMade=0;
+			_kit.Api.Serve(ApiOperations.CopyUserod,call => new JsonObject { ["UserNum"]=22+countMade++,["KeptClinicNums"]=new JsonArray() });
+			UserCopy userCopy=new UserCopy(_userodOld,StartPasswords.GetContainer("Synthetic-1"),true,"Sam(Copy)",isPasswordResetRequired:true);
+			_kit.Api.CountAnswersToLose=2;
+			ApiUnavailableException exception=Assert.ThrowsExactly<ApiUnavailableException>(() => userCopy.Run());
+			Assert.IsTrue(exception.MayHaveReachedApi);
+			Assert.IsTrue(userCopy.IsOf(_userod));
+			Userod userodCopy=userCopy.Run()!;
+			Assert.AreEqual((22L,"Sam(Copy)"),(userodCopy.UserNum,userodCopy.UserName));
+			Assert.AreEqual(1,countMade);
+		}
+
+		[TestMethod]
+		public void ASaveStoppedBeforeItWasLookedAt_KeepsItsKey() {
+			StartNew();
+			PasswordContainer passwordContainer=StartPasswords.GetContainer("Synthetic-1");
+			_kit.Api.CountAnswersToLose=2;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Save(passwordContainer));
+			string key=_kit.Server.GetRequests().Last().GetHeader("Idempotency-Key");
+			_kit.Server.ClearRequests();
+			_kit.Server.EndAllSessions();//401
+			Assert.ThrowsExactly<ApiException>(() => Save(passwordContainer));
+			ApiKeptSaves apiKeptSaves=_kit.Session.KeptSaves;
+			Assert.AreEqual(key,apiKeptSaves.Get(this)!.IdempotencyKey);
+		}
+		#endregion A new user, or a copy, whose answer was lost
 
 		#region The other saves of users
 		[TestMethod]

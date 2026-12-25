@@ -43,7 +43,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 
 		///<summary>Sends a save with its key (when the operation takes one), kept under saved until the caller has read the answer (Forget). A refusal did
-		///nothing, so its key is forgotten; no answer, a server error, or the first request still running keeps it.</summary>
+		///nothing, so its key is forgotten; no answer, a server error, the first request still running, or a refusal before the API looked at the save keeps it.</summary>
 		public static ApiResponse<T> Send<T>(ApiSession apiSession,object saved,ApiKeptSave apiKeptSave,ApiCall apiCall) where T:class {
 			if(!apiCall.Operation.TakesIdempotencyKey) {
 				return apiSession.Send<T>(apiCall);
@@ -53,7 +53,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			try {
 				return apiSession.Send<T>(apiCall);
 			}
-			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && ex.Code!="idempotency_in_progress") {
+			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && ex.Status!=401 && ex.Status!=408 && ex.Status!=429 && ex.Code!="idempotency_in_progress") {
 				apiSession.KeptSaves.Forget(saved);
 				if(ex.Code=="idempotency_mismatch") {
 					throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,"This was saved before, but the OpenPMS API's answer did not arrive, and it was "
