@@ -373,6 +373,36 @@ namespace ODOPTSTests {
 			Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNumSecond));
 		}
 
+		///<summary>Dental schools: an instructor and a student, changed by somebody who has only the schools' two permissions.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ProviderSetup_AStudentOrInstructor_ChangedLeavesALine(bool isInstructor) {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"));
+			long provNum=NewProvider();
+			DataCore.NonQ("UPDATE provider SET IsInstructor="+POut.Bool(isInstructor)+",SchoolClassNum="+(isInstructor ? "0" : "1")+" WHERE ProvNum="+POut.Long(provNum));
+			Providers.RefreshCache();
+			AccessRig.NewUser(actionFill:x => x.ProvNum=provNum);
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(EnumPermType.AdminDentalStudents,EnumPermType.AdminDentalInstructors));
+			AccessRig.Run(() => {
+				using FormProviderSetup formProviderSetup=new FormProviderSetup();
+				AccessRig.Call(formProviderSetup,"FormProviderSetup_Load");
+				AccessRig.Get<RadioButton>(formProviderSetup,isInstructor ? "radioInstructors" : "radioStudents").Checked=true;
+				AccessRig.Call(formProviderSetup,"RefreshTable",0);
+				AccessRig.Call(formProviderSetup,"FillGrid",false);
+				OpenPmsDental.UI.GridOD gridMain=AccessRig.Get<OpenPmsDental.UI.GridOD>(formProviderSetup,"gridMain");
+				int idx=gridMain.ListGridRows.ToList().FindIndex(x => ((Provider)x.Tag).ProvNum==provNum);
+				Assert.IsTrue(idx>=0);
+				AccessRig.Call(formProviderSetup,"gridMain_CellDoubleClick",null,new OpenPmsDental.UI.ODGridClickEventArgs(0,idx,MouseButtons.Left));
+			},actionWindow:form => {
+				if(form is FormProvEdit || form is FormProvStudentEdit) {
+					form.DialogResult=DialogResult.OK;//as after its Save
+				}
+			});
+			Assert.AreEqual("Provider: "+Providers.GetAbbr(provNum)+" edited.",DataCore.GetScalar("SELECT LogText FROM securitylog WHERE PermType="+POut.Int((int)EnumPermType.ProviderEdit)
+				+" AND FKey="+POut.Long(provNum)));
+		}
+
 		[TestMethod]
 		public void CreateUsers_LooksAtEachProvider() {
 			long provNumWithout=NewProvider();

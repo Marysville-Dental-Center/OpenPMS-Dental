@@ -367,6 +367,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Security: a badge signs in only a user who is shown, not locked, and the only one with that number.
 - Security: domain log-on at start signs in only the Windows user who runs the program, also from the Central Manager.
 - Security: a restricted user sees only the clinics chosen for them, also without a default clinic; Database Maintenance keeps the restriction.
+- Dental school: adding a student, and changing a student or an instructor, leaves a line in the Audit Trail, as for other providers.
 - Security, Edit User: a user's clinics stay when some of them are hidden, or when clinics are turned off. Taking away a restricted user's last clinic asks first, because the user then sees every clinic.
 - Security: a user whose stored password cannot be read needs a new one from an administrator.
 - Security: the password settings in Preferences, Enterprise need Security Admin, as in Global Security; the kiosk's closing password needs Setup.

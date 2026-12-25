@@ -94,7 +94,7 @@ namespace OpenPmsDental{
 
 		///<summary>Refreshes the table that is showing in the grid.  Opening and refreshing write nothing: SwapItemOrders numbers the providers when one is moved.</summary>
 		private void RefreshTable(int indexComboClassSelected) {
-			if(groupDentalSchools.Visible) {
+			if(!PrefC.GetBool(PrefName.EasyHideDentalSchools)) {//as the columns of FillGrid
 				long schoolClass=0;
 				if(indexComboClassSelected>0) {
 					schoolClass=_listSchoolClasses[indexComboClassSelected-1].SchoolClassNum;
@@ -286,7 +286,7 @@ namespace OpenPmsDental{
 				formProvEdit.ProviderCur.LName=textLastName.Text;
 			}
 			else {//Not using Dental Schools feature.
-				if(gridMain.SelectedIndices.Length>0) {//place new provider after the first selected index. No changes are made to DB until after provider is actually inserted.
+				if(gridMain.SelectedIndices.Length>0) {//the new provider takes the place of the first selected one, which moves down with all after it (MoveDownBelow). No changes are made to DB until after provider is actually inserted.
 					formProvEdit.ProviderCur.ItemOrder=((Provider)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag).ItemOrder;//now two with this itemorder
 				}
 				else if(gridMain.ListGridRows.Count>0) {
@@ -319,6 +319,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				provider=formProvStudentEdit.ProviderStudent;
+				SecurityLogs.MakeLogEntry(EnumPermType.ProviderAdd,0,"Provider: "+provider.Abbr+" added.");
 			}
 			//new provider has already been inserted into DB from above
 			Providers.MoveDownBelow(provider);//safe to run even if none selected.
@@ -415,9 +416,7 @@ namespace OpenPmsDental{
 					if(formProvEdit.DialogResult!=DialogResult.OK) {
 						return;
 					}
-					if(Security.IsAuthorized(EnumPermType.ProviderEdit,suppressMessage:true)) {//Other provider. Dental schools specific permissions do not log.
-						SecurityLogs.MakeLogEntry(EnumPermType.ProviderEdit,0,"Provider: "+formProvEdit.ProviderCur.Abbr+" edited.",formProvEdit.ProviderCur.ProvNum,SecurityLogs.LogSource,DateTime.MinValue);
-					}
+					MakeLogEntryEdited(formProvEdit.ProviderCur);
 				}
 				else {
 					using FormProvStudentEdit formProvStudentEdit=new FormProvStudentEdit();
@@ -426,6 +425,7 @@ namespace OpenPmsDental{
 					if(formProvStudentEdit.DialogResult!=DialogResult.OK) {
 						return;
 					}
+					MakeLogEntryEdited(formProvStudentEdit.ProviderStudent);
 				}
 			}
 			else {//No Dental Schools or provider is not attached to a user
@@ -438,12 +438,17 @@ namespace OpenPmsDental{
 				if(formProvEdit.DialogResult!=DialogResult.OK) {
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.ProviderEdit,0,"Provider: "+formProvEdit.ProviderCur.Abbr+" edited.",formProvEdit.ProviderCur.ProvNum,SecurityLogs.LogSource,DateTime.MinValue);
+				MakeLogEntryEdited(formProvEdit.ProviderCur);
 			}
 			_hasChanged=true;
 			Cache.Refresh(InvalidType.Providers);
 			_listProviders=Providers.GetDeepCopy();
 			FillGrid();
+		}
+
+		///<summary>For students and instructors of a dental school too, whichever permission let the user change them.</summary>
+		private static void MakeLogEntryEdited(Provider provider) {
+			SecurityLogs.MakeLogEntry(EnumPermType.ProviderEdit,0,"Provider: "+provider.Abbr+" edited.",provider.ProvNum,SecurityLogs.LogSource,DateTime.MinValue);
 		}
 
 		private void butProvPick_Click(object sender,EventArgs e) {

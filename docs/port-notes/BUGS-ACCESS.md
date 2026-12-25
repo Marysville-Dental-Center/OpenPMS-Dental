@@ -56,6 +56,8 @@ Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseM
 
 ## Providers and clinics
 
+- With dental schools on, Provider Setup writes its line for students and instructors too ("Provider: ... added.", "... edited."), whichever permission let the user in. Before, only somebody with Provider Edit left one, and a student's never.
+
 | What | The program now | Where | Tests (`AccessProviderClinicTests`) |
 |---|---|---|---|
 | Provider Setup | writes nothing when it opens; the order is numbered when a provider is moved, and then only the order is written | `FormProviderSetup`, `Providers.UpdateItemOrders` | `ProviderSetup_Opened_...` |
