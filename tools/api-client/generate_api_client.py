@@ -101,7 +101,17 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "Adjustment": "ApiAdjustment", "Deposit": "ApiDeposit", "PayPlanLink": "ApiPayPlanLink", "PaySplit": "ApiPaySplit",
                 "Payment": "ApiPayment", "RepeatCharge": "ApiRepeatCharge",
                 # MA-ROUTE-15: an amendment's scan.
-                "EhrAmendment": "ApiEhrAmendment"}
+                "EhrAmendment": "ApiEhrAmendment",
+                # MA-ROUTE-CHART: the EHR's records and setup, and the dental school.
+                "EhrMeasureEvent": "ApiEhrMeasureEvent", "EhrCarePlan": "ApiEhrCarePlan", "Encounter": "ApiEncounter",
+                "Intervention": "ApiIntervention", "EhrAptObs": "ApiEhrAptObs", "VaccinePat": "ApiVaccinePat", "VaccineObs": "ApiVaccineObs",
+                "EhrSummaryCcd": "ApiEhrSummaryCcd", "EhrTrigger": "ApiEhrTrigger", "CDSPermission": "ApiCDSPermission",
+                "ReminderRule": "ApiReminderRule", "EduResource": "ApiEduResource", "EhrProvKey": "ApiEhrProvKey", "OIDInternal": "ApiOIDInternal",
+                "VaccineDef": "ApiVaccineDef", "DrugManufacturer": "ApiDrugManufacturer", "DrugUnit": "ApiDrugUnit", "SchoolClass": "ApiSchoolClass",
+                "SchoolCourse": "ApiSchoolCourse", "ReqNeeded": "ApiReqNeeded", "ReqStudent": "ApiReqStudent", "GradingScale": "ApiGradingScale",
+                "GradingScaleItem": "ApiGradingScaleItem", "EvaluationDef": "ApiEvaluationDef",
+                "EvaluationCriterionDef": "ApiEvaluationCriterionDef", "Evaluation": "ApiEvaluation",
+                "EvaluationCriterion": "ApiEvaluationCriterion"}
 
 
 def read_pin():

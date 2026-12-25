@@ -120,8 +120,10 @@
 # MAY-BE-WITH-PAYER to 4acc78b with the claims that may be with the payer (docs/port-notes/MAY-BE-WITH-PAYER.md: Problem.MayBeWithPayer, question.deliveryNums, SendAnyway of
 # beginLegacyClaimSend and submitClearinghouseBatch), a ledger save entered again since (LedgerSave's EnteredSince) and an alert that opens a lab (OpenMedLab, ActionKeys.MedLabNum).
 # No operation added.
+# MA-ROUTE-18 to 152b9bd with the EHR's records and setup and the dental school (docs/port-notes/MA-ROUTE-CHART.md; their operations are older), a quick charge signed on a pad (DeviceSignature
+# and ExpectedKeyText in an entry of createProcedures, docs/port-notes/MA-ROUTE-PROC.md, 39), the note of a payment's draft and the splits a card's approval left out.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=4acc78b7bd1e80cb0b795e1de9e244f6863a2efb
+commit=152b9bd87557c52b406d44ea7b2f963cc8f457d5
 version=1.0.0-draft
-bundle-sha256=ea6e5a7f0a7b0b53d1ddc7bc1eb21d86d346757fd6ac06bd6951ffe6ab794371
+bundle-sha256=b9ae1354015463a8d105c246b1f77bd1fe3fd96a92c1ee0901c628e123c6a84a

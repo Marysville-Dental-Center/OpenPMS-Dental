@@ -1282,3 +1282,17 @@ reconcileMedLabs
 # MA-ROUTE-16: supplies (docs/specs/api-accounting-time-supplies.md, 5.1)
 showSupplierPassword
 runSuppliesMaintenanceCheck
+# MA-ROUTE-CHART: the EHR's records and setup, and the dental school (docs/specs/api-chart-clinical.md, 4.8, 4.12, 4.13, 4.15 and 4.17)
+saveVaccinePat
+getVaccinePatWhole
+createEncountersFromProcedures
+saveCdsPermissions
+saveOidInternals
+saveAppointmentRequirements
+saveGradingScale
+getGradingScaleWhole
+saveEvaluationDef
+getEvaluationDefWhole
+copyEvaluationDef
+saveEvaluation
+getEvaluationWhole

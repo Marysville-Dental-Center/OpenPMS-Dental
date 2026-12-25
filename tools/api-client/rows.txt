@@ -209,3 +209,38 @@ ImageDraw.ImageAnnotVendor an analysis service's findings are saved whole (saveI
 ImageDraw.Details an analysis service's findings are saved whole (saveImageAnalysis)
 ImageDraw.PearlLayer an analysis service's findings are saved whole (saveImageAnalysis)
 ImageDraw.BetterDiagLayer an analysis service's findings are saved whole (saveImageAnalysis)
+# MA-ROUTE-CHART: the EHR's records and setup, and the dental school (docs/specs/api-chart-clinical.md, 3.9 and 3.11).
+EhrMeasureEvent
+EhrNotPerformed
+EhrCarePlan
+Encounter
+Intervention
+EhrAmendment
+EhrAmendment.RawBase64 the scan of a practice that keeps images in the database; a scan has its own operations (saveEhrAmendmentFile)
+EhrAptObs
+VaccinePat
+VaccineObs
+EhrSummaryCcd
+EhrTrigger
+CDSPermission
+ReminderRule
+EduResource
+EhrProvKey
+EhrProvKey.ProvKey the key's text, which the window takes as it is typed and nothing checks; not in the specification (docs/port-notes/MA-ROUTE-CHART.md)
+OIDInternal
+VaccineDef
+DrugManufacturer
+DrugUnit
+SchoolClass
+SchoolCourse
+ReqNeeded
+ReqNeeded.SchoolCourseDefNum a course definition of Open Dental 25.3, which the program does not have
+ReqStudent
+GradingScale
+GradingScaleItem
+EvaluationDef
+EvaluationDef.SchoolCourseDefNum a course definition of Open Dental 25.4, which the program does not have
+EvaluationCriterionDef
+Evaluation
+Evaluation.GradeOverride a grade of Open Dental 25.4 in place of the computed one, which the program does not have
+EvaluationCriterion
