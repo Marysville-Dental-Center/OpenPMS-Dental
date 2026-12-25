@@ -118,8 +118,13 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>What a run did that is not simply done: stopped, failed, or done with problems, in the API's words. "" for a run that got to its end.</summary>
+		///<summary>What there is to say of a run that got to its end, beside its count: balances that the server is still working out, or what the API says. "" for nothing. One that did not get to its end is
+		///shown in Charges Not Finished (ShowIfUnfinished).</summary>
 		public static string GetProblemText(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			string balances=ChargeRunText.GetBalancesText(workflowBillingChargeRun);
+			if(balances!="") {
+				return balances;
+			}
 			switch(workflowBillingChargeRun.State) {
 				case BillingChargeRuns.StateSucceeded:
 					return "";

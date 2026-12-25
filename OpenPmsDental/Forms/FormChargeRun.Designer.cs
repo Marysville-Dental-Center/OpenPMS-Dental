@@ -52,7 +52,7 @@ namespace OpenPmsDental {
 			this.textHow.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
 			this.textHow.Location = new System.Drawing.Point(8, 35);
 			this.textHow.Name = "textHow";
-			this.textHow.Size = new System.Drawing.Size(784, 72);
+			this.textHow.Size = new System.Drawing.Size(784, 88);
 			this.textHow.TabIndex = 1;
 			//
 			// gridMain
@@ -60,9 +60,9 @@ namespace OpenPmsDental {
 			this.gridMain.Anchor = (System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right);
 			this.gridMain.TitleVisible = false;
 			this.gridMain.TranslationName = "TableChargeRun";
-			this.gridMain.Location = new System.Drawing.Point(8, 115);
+			this.gridMain.Location = new System.Drawing.Point(8, 131);
 			this.gridMain.Name = "gridMain";
-			this.gridMain.Size = new System.Drawing.Size(784, 301);
+			this.gridMain.Size = new System.Drawing.Size(784, 285);
 			this.gridMain.TabIndex = 2;
 			this.gridMain.SelectionCommitted += new System.EventHandler(this.gridMain_SelectionCommitted);
 			this.gridMain.CellDoubleClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridMain_CellDoubleClick);

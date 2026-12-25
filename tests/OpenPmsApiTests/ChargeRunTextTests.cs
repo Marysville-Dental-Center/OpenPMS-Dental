@@ -44,6 +44,7 @@ namespace OpenPmsApi.Tests {
 			WorkflowBillingChargeRun workflowBillingChargeRun=MakeRun();
 			workflowBillingChargeRun.Failed=2;
 			CollectionAssert.AreEqual(new[] { "Charges made: 118. Could not be made: 2.","Go On makes those that are missing, with the settings that the run was started with. No family is charged twice.",
+				"The amounts are those of its start, also where a part was paid since. A family that owes nothing any more is left out.",
 				"Undo deletes all finance charges of this date, also those that were entered by hand." },ChargeRunText.GetLines(workflowBillingChargeRun));
 			StringAssert.EndsWith(ChargeRunText.GetLines(MakeRun(kind:null)).Last(),"late charges of this date.");
 			CollectionAssert.AreEqual(new[] { "Charges deleted: 40. It was stopped before its end.",
@@ -53,6 +54,62 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.Contains(ChargeRunText.GetLines(workflowBillingChargeRun),"The database was not there.");
 			StringAssert.StartsWith(ChargeRunText.GetLines(workflowBillingChargeRun).Last(),"This run can't go on any more");
 			Assert.AreEqual("Undo all finance charges for "+_date+"?",ChargeRunText.GetUndoQuestion(MakeRun()));
+		}
+
+		///<summary>Who owed nothing any more when the run went on: listed and counted, but no failure, so alone nothing is left to do.</summary>
+		[TestMethod]
+		public void PaidSince_IsListedAndCounted_AndIsNoFailure() {
+			WorkflowBillingChargeRun workflowBillingChargeRun=MakeRun("Succeeded",canContinue:false);
+			workflowBillingChargeRun.PaidSince=3;//with those of the runs before
+			workflowBillingChargeRun.PaidSincePatNums=new List<long> { 5,6,0 };
+			Assert.IsFalse(ChargeRunText.IsUnfinished(workflowBillingChargeRun));
+			Assert.IsFalse(ChargeRunText.StaysOpen(workflowBillingChargeRun),"Nobody has to do anything.");
+			StringAssert.EndsWith(ChargeRunText.GetFirst(workflowBillingChargeRun),"were made.");
+			CollectionAssert.AreEqual(new[] { "Charges made: 118. Not made, because nothing is owed any more: 3." },ChargeRunText.GetLines(workflowBillingChargeRun));
+			CollectionAssert.AreEqual(new[] { (5L,"Nothing is owed any more, so no charge was made."),(6L,"Nothing is owed any more, so no charge was made.") },
+				ChargeRunText.GetRows(workflowBillingChargeRun).Select(x => (x.PatNum,x.Reason)).ToArray());
+			//Beside one that is missing: that one first.
+			workflowBillingChargeRun=MakeRun();
+			workflowBillingChargeRun.Failed=1;
+			workflowBillingChargeRun.Failures=new List<WorkflowBillingChargeRunFailuresItem> { new WorkflowBillingChargeRunFailuresItem { PatNum=7,Code="record_busy",Reason="Busy." } };
+			workflowBillingChargeRun.PaidSincePatNums=new List<long> { 5 };
+			CollectionAssert.AreEqual(new[] { 7L,5L },ChargeRunText.GetRows(workflowBillingChargeRun).Select(x => x.PatNum).ToArray());
+			Assert.AreEqual("Charges made: 118. Could not be made: 1. Not made, because nothing is owed any more: 1.",ChargeRunText.GetLines(workflowBillingChargeRun)[0]);
+			Assert.IsTrue(ChargeRunText.StaysOpen(workflowBillingChargeRun));
+		}
+
+		///<summary>The charge is made or deleted, and the server still ages the balances: not unfinished, not counted as missing, not listed, and nothing to go on with or undo.</summary>
+		[TestMethod]
+		public void AgingUnfinished_Alone_IsNotUnfinished() {
+			foreach(bool isUndo in new[] { false,true }) {
+				WorkflowBillingChargeRun workflowBillingChargeRun=MakeRun(isUndo:isUndo,canContinue:false);
+				workflowBillingChargeRun.Failed=2;
+				workflowBillingChargeRun.Failures=new List<WorkflowBillingChargeRunFailuresItem> { new WorkflowBillingChargeRunFailuresItem { PatNum=5,Code="aging_unfinished",Reason="Its balances are not aged yet." },
+					new WorkflowBillingChargeRunFailuresItem { PatNum=6,Code="aging_unfinished",Reason="Its balances are not aged yet." } };
+				Assert.IsFalse(ChargeRunText.IsUnfinished(workflowBillingChargeRun));
+				Assert.IsFalse(ChargeRunText.StaysOpen(workflowBillingChargeRun));
+				Assert.IsFalse(ChargeRunText.CanGoOn(workflowBillingChargeRun) || ChargeRunText.CanUndo(workflowBillingChargeRun));
+				Assert.AreEqual(0,ChargeRunText.GetRows(workflowBillingChargeRun).Count);
+				CollectionAssert.AreEqual(new[] { isUndo ? "Charges deleted: 40." : "Charges made: 118.","The server is still working out the balances of these accounts, by itself: 2." },ChargeRunText.GetLines(workflowBillingChargeRun));
+				//Beside one that is missing, only that one counts.
+				workflowBillingChargeRun.Failed=3;
+				workflowBillingChargeRun.Failures.Add(new WorkflowBillingChargeRunFailuresItem { PatNum=7,Code="record_busy",Reason="Busy." });
+				Assert.IsTrue(ChargeRunText.IsUnfinished(workflowBillingChargeRun));
+				StringAssert.EndsWith(ChargeRunText.GetLines(workflowBillingChargeRun)[0],isUndo ? "Could not be deleted: 1." : "Could not be made: 1.");
+				Assert.AreEqual(7,ChargeRunText.GetRows(workflowBillingChargeRun).Single().PatNum);
+			}
+		}
+
+		///<summary>An ended run that has something else to say keeps the API's words; an undo stays open for the charges that stay.</summary>
+		[TestMethod]
+		public void WhatIsDone_SaysWhatThereIsToSay() {
+			WorkflowBillingChargeRun workflowBillingChargeRun=MakeRun(canContinue:false);
+			workflowBillingChargeRun.Message="Something to know.";
+			Assert.AreEqual("Something to know.",ChargeRunText.GetLines(workflowBillingChargeRun).Last());
+			workflowBillingChargeRun=MakeRun("Succeeded",isUndo:true,canContinue:false);
+			Assert.IsFalse(ChargeRunText.StaysOpen(workflowBillingChargeRun));
+			workflowBillingChargeRun.SkippedPatNums=new List<long> { 7 };
+			Assert.IsTrue(ChargeRunText.StaysOpen(workflowBillingChargeRun));
 		}
 
 		///<summary>The API's list is untrusted: no patient, no row; a reason of one line and bounded. After an undo, those whose charge stays are listed too.</summary>

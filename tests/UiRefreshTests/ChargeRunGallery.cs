@@ -1,4 +1,4 @@
-// MA-ROUTE-LEDGER (docs/specs/charges-not-finished.md): Charges Not Finished as FitGallery draws it, with fictional patients (states chargerun-stopped and chargerun-undo). Nothing is read from a database
+// MA-ROUTE-LEDGER (docs/specs/charges-not-finished.md): Charges Not Finished as FitGallery draws it, with fictional patients (states chargerun-stopped, chargerun-paidsince and chargerun-undo). Nothing is read from a database
 // or the API.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -28,6 +28,12 @@ namespace UiRefreshTests {
 					Failures=new List<WorkflowBillingChargeRunFailuresItem> { new WorkflowBillingChargeRunFailuresItem { PatNum=1,Code="save_unfinished",LedgerSaveNum=33,
 						Reason="The charge was saved only in part, and somebody has changed the account since." },
 						new WorkflowBillingChargeRunFailuresItem { PatNum=2,Code="record_busy",Reason="The family's account was being saved by someone else." } } };
+			if(state=="chargerun-paidsince") {//it went on, and one is still missing
+				workflowBillingChargeRun.Failed=1;
+				workflowBillingChargeRun.Failures!.RemoveAt(1);
+				workflowBillingChargeRun.PaidSince=2;
+				workflowBillingChargeRun.PaidSincePatNums=new List<long> { 2,3 };
+			}
 			form.GetType().GetMethod("Fill",FLAGS)!.Invoke(form,new object[] { workflowBillingChargeRun,new Dictionary<long,string> { [1]="Rivera, Alex",[2]="Example, Pat",[3]="Sample, Jordan" } });
 		}
 	}

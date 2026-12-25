@@ -8,7 +8,7 @@ using System.Linq;
 using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
-	///<summary>A patient whose charge could not be made or deleted. Immutable.</summary>
+	///<summary>A patient whose charge could not be made or deleted, or was left out, and why. Immutable.</summary>
 	public sealed class ChargeRunRow {
 		public long PatNum { get; }
 		public string Reason { get; }
@@ -26,6 +26,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private const string LAN="FormChargeRun";
 		private const int REASON_MAX=500;
 		private const int ROWS_MAX=1000;
+		///<summary>Of Failures: the charge was made or deleted; only the balances are still to be aged, which the server does by itself.</summary>
+		private const string CodeAgingUnfinished="aging_unfinished";
 
 		private static string G(string text) {
 			return Lans.g(LAN,text);
@@ -44,10 +46,41 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return workflowBillingChargeRun.IsUndo==true;
 		}
 
-		///<summary>It ended, and somebody has to do something about it: go on, undo, or look at a patient's account.</summary>
+		private static bool IsAgingOnly(WorkflowBillingChargeRunFailuresItem workflowBillingChargeRunFailuresItem) {
+			return workflowBillingChargeRunFailuresItem.Code==CodeAgingUnfinished;
+		}
+
+		///<summary>The patients whose charge could not be made or deleted.</summary>
+		private static List<WorkflowBillingChargeRunFailuresItem> GetNotDone(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			return (workflowBillingChargeRun.Failures??new List<WorkflowBillingChargeRunFailuresItem>()).Where(x => x!=null && !IsAgingOnly(x)).ToList();
+		}
+
+		private static int GetCountAging(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			return workflowBillingChargeRun.Failures?.Count(x => x!=null && IsAgingOnly(x))??0;
+		}
+
+		///<summary>Failed counts every entry of Failures, also beyond those that are listed, so also the charges that are made and whose balances only are missing.</summary>
+		private static int GetCountNotDone(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			return Math.Max((workflowBillingChargeRun.Failed??0)-GetCountAging(workflowBillingChargeRun),GetNotDone(workflowBillingChargeRun).Count);
+		}
+
+		///<summary>The charges are made, and the server is still working out some balances; "" when it isn't. Nobody has to do anything.</summary>
+		public static string GetBalancesText(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			int count=GetCountAging(workflowBillingChargeRun);
+			return count==0 ? "" : G("The server is still working out the balances of these accounts, by itself:")+" "+BillingChargeRuns.GetCountText(count)+".";
+		}
+
+		///<summary>It ended, and somebody has to do something about it: go on, undo, or look at a patient's account. Not one whose charges are all made and whose balances only are missing, and not because
+		///patients owed nothing any more.</summary>
 		public static bool IsUnfinished(WorkflowBillingChargeRun workflowBillingChargeRun) {
 			return BillingChargeRuns.IsEnded(workflowBillingChargeRun) && (workflowBillingChargeRun.CanContinue==true || workflowBillingChargeRun.State==BillingChargeRuns.StateFailed
-				|| workflowBillingChargeRun.State==BillingChargeRuns.StateCancelled || workflowBillingChargeRun.Failures?.Count>0 || workflowBillingChargeRun.Failed>0);
+				|| workflowBillingChargeRun.State==BillingChargeRuns.StateCancelled || GetCountNotDone(workflowBillingChargeRun)>0);
+		}
+
+		///<summary>After Go On or Undo: whether the window stays open. For what is unfinished, and after an undo for the charges that stay, which somebody may want to look at. Not for those who owed nothing any
+		///more: nobody has to do anything about them, and the closing message counts them.</summary>
+		public static bool StaysOpen(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			return !BillingChargeRuns.IsEnded(workflowBillingChargeRun) || IsUnfinished(workflowBillingChargeRun) || (IsUndo(workflowBillingChargeRun) && workflowBillingChargeRun.SkippedPatNums?.Count>0);
 		}
 
 		///<summary>"finance charges".</summary>
@@ -80,10 +113,14 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			bool isUndo=IsUndo(workflowBillingChargeRun);
 			int count=(isUndo ? workflowBillingChargeRun.AdjustmentsDeleted : workflowBillingChargeRun.AdjustmentsMade)??0;
-			int countFailed=Math.Max(workflowBillingChargeRun.Failed??0,workflowBillingChargeRun.Failures?.Count??0);
+			int countFailed=GetCountNotDone(workflowBillingChargeRun);
+			int countPaidSince=isUndo ? 0 : Math.Max(workflowBillingChargeRun.PaidSince??0,workflowBillingChargeRun.PaidSincePatNums?.Count??0);
 			string how=(isUndo ? G("Charges deleted:") : G("Charges made:"))+" "+BillingChargeRuns.GetCountText(count)+".";
 			if(countFailed>0) {
 				how+=" "+(isUndo ? G("Could not be deleted:") : G("Could not be made:"))+" "+BillingChargeRuns.GetCountText(countFailed)+".";
+			}
+			if(countPaidSince>0) {
+				how+=" "+G("Not made, because nothing is owed any more:")+" "+BillingChargeRuns.GetCountText(countPaidSince)+".";
 			}
 			if(workflowBillingChargeRun.State==BillingChargeRuns.StateCancelled) {
 				how+=" "+G("It was stopped before its end.");
@@ -93,7 +130,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				string message=BillingChargeRuns.GetMessage(workflowBillingChargeRun);
 				listLines.Add(message=="" ? G("The run failed in the OpenPMS API.") : message);
 			}
+			string balances=GetBalancesText(workflowBillingChargeRun);
+			if(balances!="") {
+				listLines.Add(balances);
+			}
 			if(!IsUnfinished(workflowBillingChargeRun)) {
+				string message=BillingChargeRuns.GetMessage(workflowBillingChargeRun);
+				if(workflowBillingChargeRun.State==BillingChargeRuns.StatePartlySucceeded && balances=="" && message!="") {//something else that the API has to say
+					listLines.Add(message);
+				}
 				return listLines;
 			}
 			string name=GetName(workflowBillingChargeRun);
@@ -102,6 +147,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			else if(workflowBillingChargeRun.CanContinue==true) {
 				listLines.Add(G("Go On makes those that are missing, with the settings that the run was started with. No family is charged twice."));
+				listLines.Add(G("The amounts are those of its start, also where a part was paid since. A family that owes nothing any more is left out."));
 				listLines.Add(G("Undo deletes all")+" "+name+" "+(IsLate(workflowBillingChargeRun) ? G("of this date.") : G("of this date, also those that were entered by hand.")));
 			}
 			else {
@@ -125,13 +171,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return G("Undo all")+" "+GetName(workflowBillingChargeRun)+" "+G("for")+" "+workflowBillingChargeRun.ChargeDate!.Value.ToDateTime(TimeOnly.MinValue).ToShortDateString()+"?";
 		}
 
-		///<summary>The patients whose charge could not be made or deleted, and, after an undo, those whose charge stays.</summary>
+		///<summary>The patients whose charge could not be made or deleted; then, after an undo, those whose charge stays, and of a run that went on those who owed nothing any more.</summary>
 		public static List<ChargeRunRow> GetRows(WorkflowBillingChargeRun workflowBillingChargeRun) {
-			List<ChargeRunRow> listRows=(workflowBillingChargeRun.Failures??new List<WorkflowBillingChargeRunFailuresItem>()).Where(x => x!=null && x.PatNum>0).Take(ROWS_MAX)
+			List<ChargeRunRow> listRows=GetNotDone(workflowBillingChargeRun).Where(x => x.PatNum>0).Take(ROWS_MAX)
 				.Select(x => new ChargeRunRow(x.PatNum,ApiTransport.CleanText(x.Reason,REASON_MAX),Math.Max(0,x.LedgerSaveNum??0))).ToList();
 			if(IsUndo(workflowBillingChargeRun)) {
 				listRows.AddRange((workflowBillingChargeRun.SkippedPatNums??new List<long>()).Where(x => x>0).Take(ROWS_MAX)
 					.Select(x => new ChargeRunRow(x,G("The charge stays: something is paid on it, or it is on a payment plan."),0)));
+			}
+			else {
+				listRows.AddRange((workflowBillingChargeRun.PaidSincePatNums??new List<long>()).Where(x => x>0).Take(ROWS_MAX)
+					.Select(x => new ChargeRunRow(x,G("Nothing is owed any more, so no charge was made."),0)));
 			}
 			return listRows;
 		}

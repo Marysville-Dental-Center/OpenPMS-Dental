@@ -36,7 +36,11 @@ namespace BPAYTests {
 				ServeList(kit);
 				kit.Api.Documents["/cardtransactions"]["UnfinishedSaveCount"]=1;
 				kit.Api.Documents["/ledgersaves"]=new JsonObject { ["Items"]=new JsonArray(MakeSave(33,patientInPart,"createAdjustment")) };
-				kit.Api.Serve(ApiOperations.RunFinanceCharges,call => MakeChargeRun(502,"Succeeded"));
+				JsonObject runGoneOn=MakeChargeRun(502,"PartlySucceeded",arrayFailures:new[] { (patientInPart.PatNum,(long?)null) });
+				runGoneOn["Failures"]![0]!["Code"]="aging_unfinished";//the charge is made
+				runGoneOn["PaidSince"]=1;
+				runGoneOn["PaidSincePatNums"]=new JsonArray(patient.PatNum);
+				kit.Api.Serve(ApiOperations.RunFinanceCharges,call => runGoneOn.DeepClone().AsObject());
 				List<string> listMessages=LedgerWindowRig.Run(() => {
 					FormChargeRun formChargeRun=new FormChargeRun(ToRun(MakeChargeRun(501,"PartlySucceeded",canContinue:true,arrayFailures:new[] { (patient.PatNum,(long?)null),(patientInPart.PatNum,(long?)33) })));
 					LedgerWindowRig.WithOpen(formChargeRun,() => {
@@ -55,7 +59,10 @@ namespace BPAYTests {
 					});
 				});
 				Assert.AreEqual(501,(long)GetBodies(kit,"/FinanceCharges").Single()["ContinueRunNum"]!);
-				Assert.IsTrue(listMessages.Single().Contains("were made."),string.Join("\n",listMessages));
+				foreach(string part in new[] { "were made.","Not made, because nothing is owed any more: 1.","still working out the balances of these accounts, by itself: 1." }) {
+					StringAssert.Contains(listMessages.Single(),part);
+				}
+				Assert.IsFalse(listMessages.Single().Contains("Could not be made"),listMessages.Single());
 			});
 		}
 
@@ -79,6 +86,49 @@ namespace BPAYTests {
 				Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
 				JsonObject body=GetBodies(kit,"/Undo").Single();
 				Assert.AreEqual("Finance 2026-12-01",body["Kind"]+" "+body["ChargeDate"]);
+			});
+		}
+
+		///<summary>A run whose charges are all made, and whose balances only the server is still working out, is done: Billing/Finance Charges says so and closes, for a run and for an undo, and no other window
+		///opens. The amounts go as the window has them, also below 0.</summary>
+		[TestMethod]
+		public void FinanceCharges_WhoseBalancesAreStillAged_AreDone() {
+			Patient patient=BPayDb.CreatePatient("Aged");
+			WithApi(kit => {
+				JsonObject makeAged(bool isUndo) {
+					JsonObject jsonObject=MakeChargeRun(505,"PartlySucceeded",isUndo:isUndo,arrayFailures:new[] { (patient.PatNum,(long?)null) });
+					jsonObject["Failures"]![0]!["Code"]="aging_unfinished";
+					jsonObject["Message"]="1 account could not be aged.";
+					return jsonObject;
+				}
+				kit.Api.Serve(ApiOperations.RunFinanceCharges,call => makeAged(false));
+				kit.Api.Serve(ApiOperations.UndoFinanceCharges,call => makeAged(true));
+				foreach(bool isUndo in new[] { false,true }) {
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						using FormFinanceCharges formFinanceCharges=new FormFinanceCharges();
+						LedgerWindowRig.Get<RadioButton>(formFinanceCharges,"radioFinanceCharge").Checked=true;
+						LedgerWindowRig.Get<Control>(formFinanceCharges,"textAtLeast").Text="-5";
+						LedgerWindowRig.Get<Control>(formFinanceCharges,"textOver").Text="-2.5";
+						if(isUndo) {
+							LedgerWindowRig.Call(formFinanceCharges,"UndoRouted",new DateTime(2026,12,1),"Finance");
+						}
+						else {
+							LedgerWindowRig.Call(formFinanceCharges,"RunRouted",new DateTime(2026,12,1),"Finance",new List<string>());
+						}
+						Assert.AreEqual(DialogResult.OK,formFinanceCharges.DialogResult,"It closes.");
+						DateTime dateTimeEnd=DateTime.Now.AddMilliseconds(300);
+						while(DateTime.Now<dateTimeEnd) {
+							Application.DoEvents();
+							System.Threading.Thread.Sleep(10);
+						}
+						Assert.AreEqual(0,Application.OpenForms.OfType<FormChargeRun>().Count(),"There is nothing left to do.");
+					});
+					StringAssert.Contains(listMessages.Single(),"by itself: 1.");
+					Assert.IsFalse(listMessages.Single().Contains("could not"),listMessages.Single());
+				}
+				JsonObject body=GetBodies(kit,"/FinanceCharges").Single();
+				Assert.AreEqual(-5m,(decimal)body["AtLeast"]!);
+				Assert.AreEqual(-2.5m,(decimal)body["OnlyIfOver"]!);
 			});
 		}
 

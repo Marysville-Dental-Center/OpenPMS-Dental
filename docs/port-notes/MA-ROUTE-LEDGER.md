@@ -282,6 +282,8 @@ same window. 409 `needs_request` and `record_changed` are said in words, with wh
 missing with the reason, Go On and Undo. It takes the place of the question "Go on with the run?" that the two charge windows asked. A run that got to its end is told as before. The alert `charges_stopped.<run>` opens it.
 
 - Difference from the program: without the API a run that was stopped left its charges in the accounts, with a message that some may have been made, and a second run charged those families again.
+- With specification 8f77b3a: who owed nothing any more when the run went on is listed and counted, but is no failure; a charge that is made and whose balances the server still ages (`aging_unfinished`) is done, here and in the two charge
+  windows. Nothing in the program limited the amounts more than the windows do.
 - Tests: `ChargeRunTextTests`, `ChargeRunWindowTests`, `AlertOpenTests`.
 
 ## Before the area is switched on

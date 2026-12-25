@@ -130,7 +130,7 @@ namespace OpenPmsDental {
 			}
 			Prefs.RefreshCache();//the API keeps the settings and the date of a run that got to its end
 			ShowRun(workflowBillingChargeRun);
-			if(ChargeRunText.IsUnfinished(workflowBillingChargeRun) || gridMain.ListGridRows.Count>0) {
+			if(ChargeRunText.StaysOpen(workflowBillingChargeRun)) {
 				return;//it is shown
 			}
 			MessageBox.Show(this,ChargeRunText.GetFirst(workflowBillingChargeRun)+"\r\n\r\n"+string.Join("\r\n",ChargeRunText.GetLines(workflowBillingChargeRun)));
