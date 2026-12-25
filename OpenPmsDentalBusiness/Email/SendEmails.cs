@@ -291,9 +291,9 @@ namespace OpenPmsDentalBusiness.Email {
 				message.IsBodyHtml=true;
 				message.Body=basicMessage.HtmlBody;
 				if(!basicMessage.ListHtmlImages.IsNullOrEmpty()) {
-					foreach(string imagePath in basicMessage.ListHtmlImages) {
-						Attachment imgAttach=new Attachment(imagePath);
-						imgAttach.ContentId=HttpUtility.UrlEncode(Path.GetFileName(imagePath));
+					for(int i=0;i<basicMessage.ListHtmlImages.Count;i++) {
+						Attachment imgAttach=new Attachment(basicMessage.ListHtmlImages[i]);
+						imgAttach.ContentId=BasicEmailMessage.GetContentId(basicMessage.ListHtmlImages,i);
 						imgAttach.ContentDisposition.Inline=true;
 						message.Attachments.Add(imgAttach);
 					}
@@ -475,9 +475,9 @@ namespace OpenPmsDentalBusiness.Email {
 			}
 			BodyBuilder body=new BodyBuilder();
 			if(!emailMessage.ListHtmlImages.IsNullOrEmpty()) {
-				foreach(string imagePath in emailMessage.ListHtmlImages) {
-					MimeEntity imgAttach=body.LinkedResources.Add(imagePath);
-					imgAttach.ContentId=HttpUtility.UrlEncode(Path.GetFileName(imagePath));
+				for(int i=0;i<emailMessage.ListHtmlImages.Count;i++) {
+					MimeEntity imgAttach=body.LinkedResources.Add(emailMessage.ListHtmlImages[i]);
+					imgAttach.ContentId=BasicEmailMessage.GetContentId(emailMessage.ListHtmlImages,i);
 					imgAttach.ContentDisposition=new ContentDisposition(ContentDisposition.Inline);
 				}
 			}

@@ -148,7 +148,7 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		}
 
 		///<summary>The send of a message through an address: a saved draft (EmailMessageNum) changed by the fields sent, or a new one. The program's
-		///HTML is rendered already (HtmlText) for Html; RawHtml sends BodyText as it is.</summary>
+		///HTML is rendered already (HtmlText) for Html; RawHtml sends BodyText as it is. The API finds the pictures by their name (EmailPictures.ToNames).</summary>
 		public static EmailMessageSend ToSend(DbEmailMessage emailMessage,long emailAddressNum,EmailPurpose emailPurpose,bool isSigned,bool isDirect) {
 			return new EmailMessageSend {
 				EmailMessageNum=KeyOrNull(emailMessage.EmailMessageNum),
@@ -158,9 +158,9 @@ namespace OpenPmsDentalBusiness.Api.Email {
 				CcAddress=emailMessage.CcAddress??"",
 				BccAddress=emailMessage.BccAddress??"",
 				Subject=emailMessage.Subject??"",
-				BodyText=emailMessage.BodyText??"",
+				BodyText=emailMessage.HtmlType==EmailType.RawHtml ? EmailPictures.ToNames(emailMessage.BodyText??"") : emailMessage.BodyText??"",
 				HtmlType=emailMessage.HtmlType.ToString(),
-				HtmlText=emailMessage.HtmlType==EmailType.Html ? (emailMessage.HtmlText??"") : null,
+				HtmlText=emailMessage.HtmlType==EmailType.Html ? EmailPictures.ToNames(emailMessage.HtmlText??"") : null,
 				AreImagesDownloaded=emailMessage.AreImagesDownloaded,
 				PatNum=KeyOrNull(emailMessage.PatNum),
 				PatNumSubj=KeyOrNull(emailMessage.PatNumSubj),
@@ -289,11 +289,13 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		///<summary>EmailMessages.SendEmail (sendEmailMessage): sends from emailAddress for the purpose, signed or Direct, and copies what the API
 		///recorded onto emailMessage. Throws ApplicationException with the API's reason when the mail service refused it (the message is recorded
 		///SendFailed, as the program recorded it); EmailSendRefusedException for a refusal the windows answer (address not ready, opted out, do not
-		///contact); ApiException otherwise.</summary>
+		///contact); ODException when a picture of the message is not in the e-mail pictures (EmailPictures.Check; nothing sent or recorded); ApiException
+		///otherwise.</summary>
 		public static void Send(DbEmailMessage emailMessage,DbEmailAddress emailAddress,EmailPurpose emailPurpose,bool isSigned,bool isDirect) {
 			if(emailAddress==null || emailAddress.EmailAddressNum==0) {
 				throw new ApplicationException(Lans.g("EmailMessages","No e-mail address in e-mail setup was chosen to send from."));
 			}
+			EmailPictures.Check(emailMessage);
 			EmailApiClient emailApiClient=GetClient();
 			MoveUnallocatedAttaches(emailApiClient,emailMessage.Attachments);
 			EmailMessage emailMessageApi;

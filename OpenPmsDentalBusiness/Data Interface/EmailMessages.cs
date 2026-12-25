@@ -519,6 +519,7 @@ namespace OpenPmsDentalBusiness {
 			//Always insert except when error sending direct message.
 			bool doInsertEmailMessage=true;
 			try {
+				EmailPictures.Check(emailMessage);
 				if(useDirect) {
 					string errorMsg=SendEmailDirect(emailMessage,emailAddressSender);
 					if(!string.IsNullOrEmpty(errorMsg)) {
@@ -2518,8 +2519,7 @@ namespace OpenPmsDentalBusiness {
 			basicEmailMessage.IsHtml=EmailMessages.IsHtmlEmail(emailMessageOd.HtmlType);
 			if(basicEmailMessage.IsHtml) {
 				//If it is HTML, tidy the body, find images within the email, download them, and provide a list
-				basicEmailMessage.HtmlBody=FindAndReplaceImageTagsWithAttachedImage(BodyTidy(emailMessageOd.HtmlText),emailMessageOd.AreImagesDownloaded,
-					out basicEmailMessage.ListHtmlImages);
+				basicEmailMessage.HtmlBody=FindAndReplaceImageTagsWithAttachedImage(BodyTidy(emailMessageOd.HtmlText),out basicEmailMessage.ListHtmlImages);
 			}
 			else {
 				//Normal email. Tidy it.
@@ -2631,79 +2631,28 @@ namespace OpenPmsDentalBusiness {
 			OpenCertStore(CertStoreNamePrivate,true).Dispose();//Create the NHINDPrivate certificate store if it does not already exist on the local machine.
 		}
 
-		///<summary>Performs wiki tag replacements for images and attaches images to email. Will return the whole correct html text that needs to be sent. Downloads the files locally if needed. The out variable is a list of local paths.</summary>
-		public static string FindAndReplaceImageTagsWithAttachedImage(string localHtml,bool areImagesDownloaded,out List<string> listLocalImagePaths) {
+		///<summary>Points the pictures of the html at the files that are attached to the message with it: listLocalImagePaths, each once. Only pictures of the e-mail
+		///pictures' folder (EmailPictures, which throws an ODException for one from elsewhere); in cloud storage they are downloaded first.</summary>
+		public static string FindAndReplaceImageTagsWithAttachedImage(string localHtml,out List<string> listLocalImagePaths) {
 			Meth.NoCheckMiddleTierRole();
-			return FindAndReplaceImageTags(localHtml,areImagesDownloaded,ReplaceSrcWithCid,out listLocalImagePaths);
+			List<string> listPaths=new List<string>();
+			string html=EmailPictures.ReplaceSources(localHtml,path => {
+				int index=listPaths.IndexOf(path);
+				if(index==-1) {
+					listPaths.Add(path);
+					index=listPaths.Count-1;
+				}
+				return "cid:"+BasicEmailMessage.GetContentId(listPaths,index);//what SendEmails gives the file
+			});
+			listLocalImagePaths=listPaths;
+			return html;
 		}
 
-		private static string ReplaceSrcWithCid(string value,string imgName,string localFilePath) {
-			return Regex.Replace(value,@"src\s*=\s*""(.*?)""","src=\"cid:"+imgName+"\"");
-		}
-
-		private static string ReplaceSrcWithEmbedded(string value,string imgName,string localFilePath) {
-			//We can go directly to the local file space, because the calling method already performed appropriate CloudStorage.IsCloudStorage() check.
-			if(!File.Exists(localFilePath)) {
-				return value;//Most likely an image hosted on the internet.
-			}
-			string extension=Path.GetExtension(localFilePath);
-			byte[] byteArray=File.ReadAllBytes(localFilePath);
-			string bytesBase64=Convert.ToBase64String(byteArray);
-			string replacement="src=\"data:image/"+extension+";base64,"+bytesBase64+"\"";
-			return Regex.Replace(value,@"src\s*=\s*""(.*?)""",replacement);
-		}
-
-		///<summary>Replaces html img tags with embeded base64 representations of the images.</summary>
-		public static string EmbedImages(string localHtml,bool areImagesDownloaded) {
+		///<summary>Replaces html img tags with embeded base64 representations of the images. The same pictures as FindAndReplaceImageTagsWithAttachedImage.</summary>
+		public static string EmbedImages(string localHtml) {
 			Meth.NoCheckMiddleTierRole();
-			return FindAndReplaceImageTags(localHtml,areImagesDownloaded,ReplaceSrcWithEmbedded,out _);
-		}
-
-		private static string FindAndReplaceImageTags(string localHtml,bool areImagesDownloaded,ReplaceImgSrc replaceImgSrc
-			,out List<string> listLocalImagePaths) 
-		{
-			Meth.NoCheckMiddleTierRole();
-			listLocalImagePaths=new List<string>();
-			MatchCollection matchCollection=Regex.Matches(localHtml,@"<img\s+.*?src\s*=\s*""(.*?)""");
-			for(int i=0;i<matchCollection.Count;i++) {
-				//MarkupEdit.TranslateToXhtml(...) changes "&"  to "&amp;", we need to change it back before we set the image path. 
-				string imagePath=matchCollection[i].Result("$1").Replace("&amp;","&");
-				string imgName=Path.GetFileName(imagePath);
-				if(!PathInside.IsFileName(imgName)) {
-					continue;//no file of ours: the tag stays as it is, as for a file that is not found
-				}
-				string imageDir=ImageStore.GetEmailImagePath();
-				string imagePathLocal=FileAtoZ.CombinePaths(imageDir,imgName);
-				imgName=HttpUtility.UrlEncode(imgName);//File names with spaces won't show as embedded image without doing this.
-				if(CloudStorage.IsCloudStorage) {
-					if(areImagesDownloaded) {
-						imagePathLocal=imagePath; //temp file has already been created when selecting image, use the path to the temp file. 
-					}
-					else {
-						//The attachment needs to be a local file, so we download the images to temp files.	
-						string pathImage=StoredFiles.TryGetMarkupImagePath(imagePath,isEmail:true);
-						if(pathImage==null) {
-							continue;
-						}
-						string tempFile=PrefC.GetRandomTempFile(Path.GetExtension(imagePathLocal));
-						FileAtoZ.Copy(pathImage,tempFile,FileAtoZSourceDestination.AtoZToLocal);
-						imagePathLocal=tempFile;
-					}
-				}
-				else if(!FileAtoZ.Exists(imagePathLocal) && FileAtoZ.Exists(imagePath)) {
-					//File is not in OpenDentImages folder, but is elsewhere locally, so copy it there.
-					FileAtoZ.Copy(imagePath,imagePathLocal,FileAtoZSourceDestination.AtoZToLocal);
-				}
-				else if(!FileAtoZ.Exists(imagePathLocal) && !FileAtoZ.Exists(imagePath)) {
-					//File not found.  Leave the <img src="filename"></img> alone.  This will either be an internet hosted image or a broken image link.
-					continue;
-				}
-				listLocalImagePaths.Add(imagePathLocal);
-				//Replace the src attribute in the img tag to point to the attachment content id but preserve all other attributes (width, height, etc).
-				string imgSrcCidAttachment=replaceImgSrc(matchCollection[i].Value,imgName,imagePathLocal);
-				localHtml=localHtml.Replace(matchCollection[i].Value,imgSrcCidAttachment);
-			}
-			return localHtml;
+			return EmailPictures.ReplaceSources(localHtml,path =>
+				"data:image/"+Path.GetExtension(path).TrimStart('.')+";base64,"+Convert.ToBase64String(File.ReadAllBytes(path)));
 		}
 
 		///<summary>If EmailDisclaimerIsOn is false then returns emailBody unedited. Otherwise appends EmailDisclaimerTemplate to bottom of emailBody and returns. Considers clinic postal address when necessary. Defaults to practice postal address if clinics are turned off or current clinic addres is not available.</summary>
@@ -3477,11 +3426,12 @@ namespace OpenPmsDentalBusiness {
 			List<EmailMimePart> listMimeEntriesPartImages=new List<EmailMimePart>();
 			listMimeEntriesPartImages.AddRange(listMimeEntitiesPart[2]);//If RawEmailIn is blank, then this list will also be blank (ex Secure Web Mail messages).
 			listMimeEntriesPartImages.AddRange(listMimeEntitiesPart[3]);//If RawEmailIn is blank, then this list will also be blank (ex Secure Web Mail messages).
-			if(listMimeEntriesPartImages.Count>0) {//Email has images that need to be displayed
-				bodyTextHeader=bodyTextHeader.Replace("<","&<");//& is our internal escape character for html used in MarkupEdit.TranslateToXhtml()
-				bodyTextHeader=bodyTextHeader.Replace(">","&>");//& is our internal escape character for html used in MarkupEdit.TranslateToXhtml()
+			if(listMimeEntriesPartImages.Count>0) {//Sent as HTML, with the images as attachments
 				if(listMimeEntitiesPartText.Count>0) {
 					bodyText=EmailMessages.ProcessMimeTextPart(listMimeEntitiesPartText[0]);
+				}
+				else if(listMimeEntitiesPartHtml.Count>0) {
+					bodyText=HtmlPartToText(listMimeEntitiesPartHtml[0]).Trim();
 				}
 				else {
 					bodyText=emailMessageReceived.BodyText;
@@ -3492,16 +3442,9 @@ namespace OpenPmsDentalBusiness {
 					if(fileName==null || !ImageStore.HasImageExtension(fileName)) {//No name, or not a known image format extension.
 						continue;//Don't show any that are not a known image format
 					}
-					bodyText=bodyText.Replace($"[cid:{fileName}]",$"[[img:{fileName}]]");//Change inline image to image link.
+					bodyText=bodyText.Replace($"[cid:{fileName}]",$"[{fileName}]");//The place of an inline image: the name of its attachment.
 				}
-				string rawEmailText="";
-				try {
-					rawEmailText=MarkupEdit.TranslateToXhtml(bodyText,isPreviewOnly:false,isEmail:true);
-				}
-				catch(Exception e) {
-					e.DoNothing();
-				}
-				bodyText=rawEmailText;
+				bodyText=MarkupEdit.TranslateToXhtml(MarkupEdit.ToPlainMarkup(bodyText),isPreviewOnly:false,isEmail:true);
 				emailMessage.AreImagesDownloaded=true;
 				emailMessage.Attachments=emailMessageReceived.Attachments;
 				emailMessage.RawEmailIn=bodyText;
@@ -3509,7 +3452,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else { 
 				if(listMimeEntitiesPartHtml.Count>0) {//Html body found.
-					bodyText=HttpUtility.HtmlDecode(Regex.Replace(EmailMessages.ProcessMimeTextPart(listMimeEntitiesPartHtml[0]),@"<(.|\n)*?>","")); //remove most html tags.
+					bodyText=HtmlPartToText(listMimeEntitiesPartHtml[0]);
 				}
 				else if(listMimeEntitiesPartText.Count>0) {//No html body found, however one specific mime part is for viewing in text only.
 					bodyText=HttpUtility.HtmlDecode(EmailMessages.ProcessMimeTextPart(listMimeEntitiesPartText[0]));
@@ -3525,6 +3468,18 @@ namespace OpenPmsDentalBusiness {
 			}
 			emailMessage.BodyText=bodyText;
 			return emailMessage;
+		}
+
+		///<summary>Without most of its tags.</summary>
+		private static string HtmlPartToText(EmailMimePart emailMimePartHtml) {
+			return HttpUtility.HtmlDecode(Regex.Replace(EmailMessages.ProcessMimeTextPart(emailMimePartHtml),@"<(.|\n)*?>",""));
+		}
+
+		///<summary>True for a reply or a forward whose body is still plain text: it quotes the received message, so nothing in it is a mark. It becomes markup through
+		///MarkupEdit.ToPlainMarkup.</summary>
+		public static bool IsPlainQuote(EmailMessage emailMessage) {
+			Meth.NoCheckMiddleTierRole();
+			return emailMessage.HtmlType==EmailType.Regular && emailMessage.MsgType.In(EmailMessageSource.Reply,EmailMessageSource.Forward);
 		}
 
 		///<summary>This method sets message.HtmlText by putting the BodyText into an HTML body.  Will only set HtmlText,AreImagesDownloaded,HtmlType if
@@ -4142,8 +4097,6 @@ b21wb25lbnQ+DQogICA8L2NvbXBvbmVudD4NCjwvQ2xpbmljYWxEb2N1bWVudD4=
 		}
 
 		#endregion Testing
-
-		private delegate string ReplaceImgSrc(string valueOriginal,string imgName,string localFilePath);
 	}
 
 	///<summary>One MIME part of a received email, as the e-mail preview and reply/forward get it from EmailMessages.GetMimePartsForMimeTypes and hand

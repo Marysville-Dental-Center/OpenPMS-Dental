@@ -347,6 +347,43 @@ namespace ImagingTests {
 			}
 		}
 
+		///<summary>The pictures of e-mails whose src names a place (EmailPictures).</summary>
+		[TestMethod]
+		public void TheCheckOfADatabase_CountsEmailTextsWithAPictureFromElsewhere() {
+			string command=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("tools","check_stored_file_names.sql")));
+			foreach((string table,string column,string insert,string where) in new[] {
+				("emailtemplate","BodyText","INSERT INTO emailtemplate (Subject,BodyText,Description,TemplateType) VALUES ('a','a','for the check',2)","Description='for the check'"),
+				("emailautograph","AutographText","INSERT INTO emailautograph (Description,EmailAddress,AutographText) VALUES ('for the check','','a')","Description='for the check'"),
+				("preference","ValueString","INSERT INTO preference (PrefName,ValueString) VALUES ('EmailForTheCheck','a')","PrefName='EmailForTheCheck'") })
+			{
+				long GetNotUsed() {
+					return DataCore.GetTable(command).Select("Place='"+table+"."+column+" (src)'").Select(x => PIn.Long(x["NotUsed"].ToString())).SingleOrDefault();
+				}
+				long countBefore=GetNotUsed();
+				DataCore.NonQ(insert);
+				try {
+					foreach((string text,bool isSent) in new[] { ("a:\\b <img src=\"logo (2).png\"> <a href=\"C:\\a\">",true),("<IMG alt='a/b' src='https://www.example.com/a.png'>",true),("<img src=\" data:image/png;base64,iV//B\">",true),
+						("<img src=cid:a//b.png />",true),("no picture C:\\a",true),("<img src=\"\">",true),("<img src=\"sub/a..b.png\">",true),("<img src=sub\\a.png>",true),("<img src=\"C:\\a.png\">",false),
+						("<img src=\"logo.png\"><p><img width=\"5\" src = '//files.example.com/a.png'>",false),("<IMG SRC=..\\a.png>",false),("<img\nsrc=\"file:///C:/a.png\">",false),("<img src=\"sub/../a.png\">",false),
+						("<img src=\"\\\\files.example.com\\a.png\">",false),("<img src=\"/a.png\">",false),("<img src=\"C:a.png\">",false),("<img src='..'>",false),("<img src=sub//a.png>",false) })
+					{
+						DataCore.NonQ("UPDATE "+table+" SET "+column+"='"+POut.String(text)+"' WHERE "+where);
+						Assert.AreEqual(isSent ? countBefore : countBefore+1,GetNotUsed(),table+": "+text);
+						EmailMessage emailMessage=new EmailMessage { HtmlType=EmailType.RawHtml,BodyText=text };
+						if(isSent) {
+							EmailPictures.Check(emailMessage);
+						}
+						else {
+							Assert.Throws<ODException>(() => EmailPictures.Check(emailMessage),text);
+						}
+					}
+				}
+				finally {
+					DataCore.NonQ("DELETE FROM "+table+" WHERE "+where);
+				}
+			}
+		}
+
 		#region The patient's folder
 		[TestMethod]
 		public void PatientFolder_AnotherName_IsNotMadeOrUsed() {

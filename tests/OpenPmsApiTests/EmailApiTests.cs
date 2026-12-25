@@ -178,6 +178,44 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(true,emailMessageSendDirect.Direct);
 		}
 
+		///<summary>EMAIL-PICTURES: a message with a picture that is not in the e-mail pictures is not sent, whichever way its HTML is written, and nothing is recorded.</summary>
+		[TestMethod]
+		public void Send_APictureFromElsewhere_IsRefusedWithoutACall() {
+			//The preferences of an earlier test stay, with the images in the database: there is no folder of e-mail pictures.
+			List<B.Pref> listPrefsBefore=B.Prefs.DictIsNull() ? new List<B.Pref>() : Enum.GetNames<B.PrefName>().Where(x => B.Prefs.GetContainsKey(x)).Select(x => B.Prefs.GetOne(x)).ToList();
+			bool isNullBefore=B.Prefs.DictIsNull();
+			const string FOLDER_USED=nameof(B.PrefName.AtoZfolderUsed);
+			B.Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(listPrefsBefore.Where(x => x.PrefName!=FOLDER_USED).Append(new B.Pref { PrefName=FOLDER_USED,ValueString="0" }).ToList()));
+			try {
+				foreach(B.EmailType emailType in new[] { B.EmailType.RawHtml,B.EmailType.Html }) {
+					B.EmailMessage emailMessage=NewMessage();
+					emailMessage.HtmlType=emailType;
+					emailMessage.BodyText="Hello <img src=\"C:\\Pictures\\logo.png\"></img>";
+					emailMessage.HtmlText=emailMessage.BodyText;
+					foreach(bool isDirect in new[] { false,true }) {
+						ApplicationException ex=Assert.Throws<ApplicationException>(() => B.EmailMessages.SendEmail(emailMessage,NewAddress(),B.EmailPurpose.Individual,useDirect:isDirect));
+						Assert.AreEqual("A picture in this message is not in the e-mail pictures: logo.png. Insert it with the picture button.",ex.Message);
+					}
+				}
+				Assert.AreEqual(0,Fake.ListRequests.Count);
+				//A web address and a name go as they are written; the API looks for the name.
+				B.EmailMessage emailMessageSent=NewMessage();
+				emailMessageSent.HtmlType=B.EmailType.RawHtml;
+				emailMessageSent.BodyText="<img src=\"https://www.example.com/a.png\"><img src='logo.png'><img src=\"sub\\a &amp; b.png\">";
+				B.EmailMessages.SendEmail(emailMessageSent,NewAddress(),B.EmailPurpose.Individual);
+				EmailMessageSend emailMessageSend=JsonSerializer.Deserialize<EmailMessageSend>(Fake.ListBodies.Single(x => x.request=="POST /emailmessages/Send").body,ApiJson.Options)!;
+				Assert.AreEqual("<img src=\"https://www.example.com/a.png\"><img src=\"logo.png\"><img src=\"sub/a &amp; b.png\">",emailMessageSend.BodyText);
+			}
+			finally {
+				if(isNullBefore) {
+					B.Prefs.ClearCache();
+				}
+				else {
+					B.Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(listPrefsBefore));
+				}
+			}
+		}
+
 		[TestMethod]
 		public void Send_RefusedByTheMailService_RecordedFailed_ReasonThrown() {
 			Fake.SendFailReason="550 mailbox unavailable";

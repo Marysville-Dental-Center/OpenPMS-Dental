@@ -27,6 +27,8 @@ namespace OpenPmsDentalBusiness {
 		private const string _odWikiFont=@"\[\[(font:).*?\]\]";
 		private const string _odWikiTable=@"\{\|\n.+?\n\|\}";
 		private const string _htmlTag="(?<!&)<.+?(?<!&)>";
+		private const string MARK_NBSP="{{nbsp}}";
+		private const char ZERO_WIDTH_SPACE='\u200B';
 
 		///<summary>Recursive.</summary>
 		public static void ValidateNodes(XmlNodeList nodes) {
@@ -116,8 +118,11 @@ namespace OpenPmsDentalBusiness {
 				else {
 					//Not a url. An A-Z image.
 					fullPath=StoredFiles.TryGetMarkupImagePath(imgName,isEmail:true)??"";//no picture for a name that is not used
+					if(fullPath!="") {
+						fullPath=EmailPictures.TryGetExistingPath(imgName)??fullPath;//the one that is sent
+					}
 					if(CloudStorage.IsCloudStorage && fullPath!="") {				
-						//Sending the email attaches its images from local files (this html, EmailMessages.FindAndReplaceImageTags), so we download the images
+						//Sending the email attaches its images from local files (this html, EmailPictures.ReplaceSources), so we download the images
 						//to temp files; the preview loads them from there too (GetImageFolders).
 						byte[] byteArray=CloudStorage.Download(Path.GetDirectoryName(fullPath),Path.GetFileName(fullPath));
 						string tempFile=PrefC.GetRandomTempFile(Path.GetExtension(fullPath));
@@ -134,7 +139,7 @@ namespace OpenPmsDentalBusiness {
 		///files from no other folder): the A to Z folder's Wiki folder, or its EmailImages folder when isEmail, when the A to Z folder is a local or
 		///network folder; for the wiki, the in-memory pages' shared folder (WebView2PageStore), which holds the wiki images downloaded from cloud
 		///storage; for email, the program's temp folder, which holds the email images downloaded from cloud storage (as files, because sending the
-		///email attaches them from there, see EmailMessages.FindAndReplaceImageTags). Never throws: a folder that cannot be found is left out.</summary>
+		///email attaches them from there, see EmailPictures.ReplaceSources). Never throws: a folder that cannot be found is left out.</summary>
 		public static List<string> GetImageFolders(bool isEmail) {
 			Meth.NoCheckMiddleTierRole();
 			List<string> listFolders=new List<string>();
@@ -180,6 +185,53 @@ namespace OpenPmsDentalBusiness {
 			//[[odmarkup]] or OD ordered/unorderd lists
 			return listOdWikiRegex.Select(x => Regex.Matches(text,x,RegexOptions.Singleline)).Any(x => x.Count>0)
 				|| ProcessList(text,"#")!=text || ProcessList(text,"*")!=text;
+		}
+
+		///<summary>Text as markup that shows exactly the text: nothing in it is a mark. For text the program quotes, such as a received message. '<' and '>' get their
+		///escape character '&'; a '*' or '#' that would start a list gets a {{nbsp}} before it; the double characters of the other marks ([[, ]], {|, |} and the ones of
+		///{{nbsp}}) have no escape and get a zero-width space between them. A character XML can't hold becomes a space, and a line that ends with '\r' alone ends with both characters. TranslateToXhtml never throws for the result.</summary>
+		public static string ToPlainMarkup(string text) {
+			Meth.NoCheckMiddleTierRole();
+			text=text??"";
+			StringBuilder stringBuilder=new StringBuilder(text.Length+16);
+			for(int i=0;i<text.Length;i++) {
+				char c=text[i];
+				char charNext=i+1<text.Length ? text[i+1] : ' ';
+				if(XmlConvert.IsXmlSurrogatePair(charNext,c)) {
+					stringBuilder.Append(c).Append(charNext);
+					i++;
+					continue;
+				}
+				if(!XmlConvert.IsXmlChar(c)) {
+					stringBuilder.Append(' ');
+					continue;
+				}
+				if(c=='\r' && charNext!='\n') {
+					stringBuilder.Append("\r\n");
+					continue;
+				}
+				bool isLineStart=i==0 || text[i-1]=='\n' || text[i-1]=='\r';
+				if(isLineStart && (c=='*' || c=='#')) {
+					stringBuilder.Append(MARK_NBSP);
+				}
+				if(c=='<' || c=='>') {
+					stringBuilder.Append('&');
+				}
+				stringBuilder.Append(c);
+				if((c=='[' && charNext=='[') || (c==']' && charNext==']') || (c=='{' && charNext=='|') || (c=='|' && charNext=='}')
+					|| string.CompareOrdinal(text,i,MARK_NBSP,0,MARK_NBSP.Length)==0)
+				{
+					stringBuilder.Append(ZERO_WIDTH_SPACE);
+				}
+			}
+			return stringBuilder.ToString();
+		}
+
+		///<summary>The text of which markup is the ToPlainMarkup, or null when the markup has a mark of its own.</summary>
+		public static string TryGetPlainText(string markup) {
+			Meth.NoCheckMiddleTierRole();
+			string text=Regex.Replace(markup??"",@"&([<>])|\{\{nbsp\}\}(?=[*#])|(?<=[[\]{|])"+ZERO_WIDTH_SPACE+@"(?=[[\]{|}])","$1");
+			return ToPlainMarkup(text)==markup ? text : null;
 		}
 
 		///<summary>Surround with try/catch. Used for handling HTML emails and wiki markup since they both use the same editor. HTML emails have tables, images, text color, and fonts inserted as wiki markup so we need a central way to translate them to HTML. This means that HTML emails support all wiki markup except internal links. Also aggregates the content into the email master page (unless specified to not). If isPreviewOnly for wiki, then the internal links will not be checked to see if the page exists, as it would make the refresh sluggish. And isPreviewOnly also changes the pointer so that the page looks non-clickable. 
@@ -527,18 +579,18 @@ namespace OpenPmsDentalBusiness {
 			strbSnew.Append("<body>");
 			s=s.Substring(6);
 			bool startsWithCR=false;//todo: handle one leading CR if there is no text preceding it.
-			if(s.StartsWith("\n")) {
+			if(s.StartsWith("\n",StringComparison.Ordinal)) {
 				startsWithCR=true;
 			}
 			string tagName; 
 			Match tagCurMatch;
 			while(true) {//loop to either construct a paragraph, or to immediately add the next tag to strbSnew.
-				iScanInParagraph=s.IndexOf("<",iScanInParagraph);//Advance the scanner to the start of the next tag
+				iScanInParagraph=s.IndexOf("<",iScanInParagraph,StringComparison.Ordinal);//Advance the scanner to the start of the next tag
 				if(iScanInParagraph==-1) {//there aren't any more tags, so current paragraph goes to end of string.  This won't happen
 					throw new ApplicationException(Lans.g("WikiPages","No tags found."));
 					//strbSnew.Append(ProcessParagraph(s));
 				}
-				if(s.Substring(iScanInParagraph).StartsWith("</body>")) {
+				if(s.Substring(iScanInParagraph).StartsWith("</body>",StringComparison.Ordinal)) {
 					strbSnew.Append(ProcessParagraph(s.Substring(0,iScanInParagraph),startsWithCR));
 					//startsWithCR=false;
 					//strbSnew.Append("</body>");
@@ -552,7 +604,7 @@ namespace OpenPmsDentalBusiness {
 					//shouldn't happen unless closing bracket is missing
 					throw new ApplicationException(Lans.g("WikiPages","Unexpected tag:")+" "+s.Substring(iScanInParagraph));
 				}
-				if(tagCurMatch.Value.Trim('<','>').EndsWith("/")) {
+				if(tagCurMatch.Value.Trim('<','>').EndsWith("/",StringComparison.Ordinal)) {
 					//self terminating tags NOT are allowed
 					//this should catch all non-allowed self-terminating tags i.e. <br />, <inherits />, etc...
 					throw new ApplicationException(Lans.g("WikiPages","All elements must have a beginning and ending tag. Unexpected tag:")+" "+s.Substring(iScanInParagraph));
@@ -568,7 +620,7 @@ namespace OpenPmsDentalBusiness {
 				//}
 				//Another possible strategy might be to use regular expressions.
 				tagName=tagCurMatch.Value.Split(new string[] { "<"," ",">" },StringSplitOptions.RemoveEmptyEntries)[0];//works with tags like <i>, <span ...>, and <img .../>
-				if(s.IndexOf("</"+tagName+">")==-1) {//this will happen if no ending tag.
+				if(s.IndexOf("</"+tagName+">",StringComparison.Ordinal)==-1) {//this will happen if no ending tag.
 					throw new ApplicationException(Lans.g("WikiPages","No ending tag:")+" "+s.Substring(iScanInParagraph));
 				}
 				switch(tagName){
@@ -577,7 +629,7 @@ namespace OpenPmsDentalBusiness {
 					case "div":
 					case "i": 
 					case "span":
-						iScanInParagraph=s.IndexOf("</"+tagName+">",iScanInParagraph)+3+tagName.Length;
+						iScanInParagraph=s.IndexOf("</"+tagName+">",iScanInParagraph,StringComparison.Ordinal)+3+tagName.Length;
 						continue;//continues scanning this paragraph.
 					case "h1": 
 					case "h2": 
@@ -596,7 +648,7 @@ namespace OpenPmsDentalBusiness {
 							iScanInParagraph=0;
 						}
 						//scan to the end of this element
-						int iScanSibling=s.IndexOf("</"+tagName+">")+3+tagName.Length;
+						int iScanSibling=s.IndexOf("</"+tagName+">",StringComparison.Ordinal)+3+tagName.Length;
 						//tags without a closing tag were caught above.
 						//move the non-paragraph content over to s new.
 						if(tagName=="img") {//wrap in <p> tags so IE prints properly and rotated images do not overlap other content
@@ -610,7 +662,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 					default:
 						if(isEmail) {
-							iScanInParagraph=s.IndexOf("</"+tagName+">",iScanInParagraph)+3+tagName.Length;
+							iScanInParagraph=s.IndexOf("</"+tagName+">",iScanInParagraph,StringComparison.Ordinal)+3+tagName.Length;
 							continue;//continues scanning this paragraph
 						}
 						throw new ApplicationException(Lans.g("WikiPages","Unexpected tag:")+" "+s.Substring(iScanInParagraph));
@@ -775,15 +827,15 @@ namespace OpenPmsDentalBusiness {
 					//The only tags that will cause errors are <body> tags. Trim them off and add them back after we have wrapped the content in li tags.
 					bool addEndBodyTag=false;
 					bool addStartBodyTag=false;
-					if(line.StartsWith("<body>")) {
+					if(line.StartsWith("<body>",StringComparison.Ordinal)) {
 						line=line.Substring("<body>".Length);
 						addStartBodyTag=true;
 					}
-					if(line.EndsWith("</body>")) {
+					if(line.EndsWith("</body>",StringComparison.Ordinal)) {
 						line=line.Substring(0,line.Length-"</body>".Length);
 						addEndBodyTag=true;
 					}
-					if(!line.StartsWith(prefixChars)) {
+					if(!line.StartsWith(prefixChars,StringComparison.Ordinal)) {
 						continue;//This is not a list and simply contains a # or * E.g. Math is #fun.
 					}
 					line=line.Substring(prefixChars.Length);//Trim off the prefix chars
@@ -795,7 +847,7 @@ namespace OpenPmsDentalBusiness {
 						isWithinListTag=true;
 					}
 					//Add the approriate closing ol/ul tag if this is the end of a list (the next line is not a list item).
-					if(i==lines.Length-1 || !lines[i+1].StartsWith(prefixChars)) {
+					if(i==lines.Length-1 || !lines[i+1].StartsWith(prefixChars,StringComparison.Ordinal)) {
 						line=$"{line}</{listTag}>";
 						isWithinListTag=false;
 					}
@@ -855,13 +907,13 @@ namespace OpenPmsDentalBusiness {
 		///<summary>This will wrap the text in p tags as well as handle internal carriage returns.  startsWithCR is only used on the first paragraph 
 		///for the unusual case where the entire content starts with a CR.  This prevents stripping it off.</summary>
 		private static string ProcessParagraph(string paragraph,bool startsWithCR,bool removeTrailingCR=true) {
-			if(paragraph.StartsWith("\n") && !startsWithCR) {
+			if(paragraph.StartsWith("\n",StringComparison.Ordinal) && !startsWithCR) {
 				paragraph=paragraph.Substring(1);
 			}
 			if(paragraph=="") {//this must come after the first CR is stripped off, but before the ending CR is stripped off.
 				return "";
 			}
-			if(paragraph.EndsWith("\n") && removeTrailingCR) {//trailing CR remove
+			if(paragraph.EndsWith("\n",StringComparison.Ordinal) && removeTrailingCR) {//trailing CR remove
 				paragraph=paragraph.Substring(0,paragraph.Length-1);
 			}
 			string strP="";
@@ -887,7 +939,7 @@ namespace OpenPmsDentalBusiness {
 				strP+="<p>";
 			}
 			//if the paragraph starts with any number of spaces followed by a tag such as <b> or <span>, then we need to force those spaces to show.
-			if(paragraph.StartsWith(" ") && paragraph.TrimStart(' ').StartsWith("<")) {
+			if(paragraph.StartsWith(' ') && paragraph.TrimStart(' ').StartsWith('<')) {
 				paragraph="{{nbsp}}"+paragraph.Substring(1);//this will later be converted to &nbsp;
 			}
 			paragraph=paragraph.Replace("\n","<br/>");//We tried </p><p>, but that didn't allow bold, italic, or color to span lines.

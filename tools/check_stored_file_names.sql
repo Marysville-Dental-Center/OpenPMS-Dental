@@ -3,6 +3,9 @@
 -- The rules are those of CodeBase/Utilities/PathInside.cs and OpenPmsDentalBusiness/Imaging/StoredFiles.cs; StoredFileNameDbTests compares them:
 --   file: a plain name (IsFileName); attachment: a plain name, or one in the In or Out folder (IsAttachName); below: a name that may have folders of its own, each a
 --   plain name (GetPathBelow). A text (wiki page, e-mail template) counts once when one of the images it names does not follow the last rule.
+-- The rows with (src) are texts of e-mails (templates, autographs, dunning messages, the disclaimer and the master template) with a picture whose src names a place
+-- (a drive, a share, "..", file:): such a message is not sent (docs/port-notes/EMAIL-PICTURES.md). Web addresses, data: and cid: do not count. A full path into the
+-- e-mail pictures' folder itself counts here, but is sent.
 SELECT Place,COUNT(*) AS Stored,
 	COALESCE(SUM(StoredName<>'' AND (
 		(NameRule<>'below' AND CheckedName REGEXP '[\\\\/]')
@@ -44,5 +47,15 @@ FROM (
 	SELECT 'wikipage.PageContent (images)' AS Place,PageContent AS Text FROM wikipage WHERE PageContent LIKE '%[[img:%'
 	UNION ALL SELECT 'emailtemplate.BodyText (images)',BodyText FROM emailtemplate WHERE BodyText LIKE '%[[img:%'
 ) AS texts
+GROUP BY Place
+UNION ALL
+SELECT Place,COUNT(*),
+	COALESCE(SUM(Text REGEXP '(?i)<img\\b[^<]*?(?<![\\w-])src\\s*+=\\s*+("\\s*+(?!(?!file:)[a-z][a-z0-9+.-]+:)([\\\\/]|[^"]*(:|[\\\\/]{2}|[\\\\/]")|([^"]*[\\\\/])?[. ]+([\\\\/]|"))|''\\s*+(?!(?!file:)[a-z][a-z0-9+.-]+:)([\\\\/]|[^'']*(:|[\\\\/]{2}|[\\\\/]'')|([^'']*[\\\\/])?[. ]+([\\\\/]|''))|(?!["''])\\s*+(?!(?!file:)[a-z][a-z0-9+.-]+:)([\\\\/]|[^\\s"''>]*(:|[\\\\/]{2}|[\\\\/][\\s>])|([^\\s"''>]*[\\\\/])?[. ]+([\\\\/]|[\\s>])))'),0),0
+FROM (
+	SELECT 'emailtemplate.BodyText (src)' AS Place,BodyText AS Text FROM emailtemplate WHERE BodyText LIKE '%<img%'
+	UNION ALL SELECT 'emailautograph.AutographText (src)',AutographText FROM emailautograph WHERE AutographText LIKE '%<img%'
+	UNION ALL SELECT 'dunning.EmailBody (src)',EmailBody FROM dunning WHERE EmailBody LIKE '%<img%'
+	UNION ALL SELECT 'preference.ValueString (src)',ValueString FROM preference WHERE PrefName LIKE '%Email%' AND ValueString LIKE '%<img%'
+) AS sources
 GROUP BY Place
 ORDER BY Place;

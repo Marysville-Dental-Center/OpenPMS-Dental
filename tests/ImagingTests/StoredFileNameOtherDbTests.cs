@@ -167,12 +167,12 @@ namespace ImagingTests {
 				string path=WriteFile(folder,name);
 				string html=MarkupEdit.TranslateToXhtml("[[img:"+name+"]]",isPreviewOnly:false,isEmail:true,canAggregate:false);
 				StringAssert.Contains(html,path,name);
-				StringAssert.Contains(EmailMessages.EmbedImages(html,areImagesDownloaded:false),Convert.ToBase64String(Png()),name);
+				StringAssert.Contains(EmailMessages.EmbedImages(html),Convert.ToBase64String(Png()),name);
 			}
 			foreach(string name in new[] { "..\\"+OTHER,"../"+OTHER }) {
 				string html=MarkupEdit.TranslateToXhtml("[[img:"+name+"]]",isPreviewOnly:false,isEmail:true,canAggregate:false);
 				Assert.IsFalse(html.Contains(OTHER),html);
-				Assert.IsFalse(EmailMessages.EmbedImages(html,areImagesDownloaded:false).Contains("base64"),name);
+				Assert.IsFalse(EmailMessages.EmbedImages(html).Contains("base64"),name);
 			}
 			Assert.AreEqual(0,Directory.GetFiles(folder).Count(x => Path.GetFileName(x)==OTHER));
 		}

@@ -335,8 +335,7 @@ Content-Transfer-Encoding: quoted-printable
 		[TestMethod]
 		public void EmailMessages_FindAndReplaceImageTagsWithAttachedImage_HtmlBodyNoImage() {
 			string localHtml=@"<html><head><title>Email Stuff</head><body><p><hr><a href=""http://www.google.com"">Google Link</a>Check out my <i>great</i> link!</p></body></html>";
-			bool areImagesDownloaded=false;
-			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,areImagesDownloaded,out List<string> listLocalImagePaths);
+			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,out List<string> listLocalImagePaths);
 			Assert.AreEqual(actualLocalPath,localHtml);
 		}
 
@@ -347,8 +346,7 @@ Content-Transfer-Encoding: quoted-printable
 			//This unit test might not be needed anymore because it doesn't actually test anything specific.
 			//The following HTML is technically invalid (the 'image' doesn't exist anywhere and might be a URL to an image so we just leave it alone).
 			string localHtml=@"<html><head><title>Email Stuff</head><body><img src=""image""></img></body></html>";
-			bool areImagesDownloaded=false;
-			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,areImagesDownloaded,out List<string> listLocalImagePaths);
+			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,out List<string> listLocalImagePaths);
 			Assert.AreEqual(localHtml,actualLocalPath);//Verify that no replacement took place.
 		}
 
@@ -359,8 +357,7 @@ Content-Transfer-Encoding: quoted-printable
 			string tempFile1=PrefC.GetRandomTempFile(".jpg");
 			string tempFile2=PrefC.GetRandomTempFile(".jpg");
 			string localHtml=$@"<html><head><title>Email Stuff</head><body><p>Text Text Text Text<img src=""{tempFile1}""></img><span></span><img src=""{tempFile2}""></img>Text Text Text Text</p></body></html>";
-			bool areImagesDownloaded=false;
-			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,areImagesDownloaded,out List<string> listLocalImagePaths);
+			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,out List<string> listLocalImagePaths);
 			string expectedLocalPath=$@"<html><head><title>Email Stuff</head><body><p>Text Text Text Text<img src=""cid:{System.IO.Path.GetFileName(tempFile1)}""></img><span></span><img src=""cid:{System.IO.Path.GetFileName(tempFile2)}""></img>Text Text Text Text</p></body></html>";
 			Assert.AreEqual(expectedLocalPath,actualLocalPath);
 		}
@@ -371,8 +368,7 @@ Content-Transfer-Encoding: quoted-printable
 		public void EmailMessages_FindAndReplaceImageTagsWithAttachedImage_ClosingSlashInsideImg() {
 			string tempFile=PrefC.GetRandomTempFile(".jpg");
 			string localHtml=$@"<html><head><title>Email Stuff</head><body><img src=""{tempFile}""/></body></html>";
-			bool areImagesDownloaded=false;
-			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,areImagesDownloaded,out List<string> listLocalImagePaths);
+			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,out List<string> listLocalImagePaths);
 			string expectedLocalPath=$@"<html><head><title>Email Stuff</head><body><img src=""cid:{System.IO.Path.GetFileName(tempFile)}""/></body></html>";
 			Assert.AreEqual(expectedLocalPath,actualLocalPath);
 		}
@@ -693,13 +689,12 @@ So, ""Hello"".";
 			}
 		}
 
-		///<summary>Ensures that when an image file is in not in OpenDentalImages, but is on another part of the computer (or another computer on the network)
-		///it will creates the localPath as expected and thus send normally.</summary>
+		///<summary>Ensures that an image file in the program's temp folder (where cloud storage puts the e-mail pictures) is sent from there.</summary>
 		[TestMethod]
 		public void EmailMessages_FindAndReplaceImageTagsWithAttachedImage_ClientImageSends() {
 			string tempFile=PrefC.GetRandomTempFile(".jpg");
 			string localPath=@"<html><head><title>Email Stuff</head><body><img src="""+tempFile+@"""/></body></html>";
-			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localPath.ToString(),false,out List<string> listLocalImagePaths);
+			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localPath,out List<string> listLocalImagePaths);
 			string expectedPath=@"<html><head><title>Email Stuff</head><body><img src=""cid:"
 				+System.IO.Path.GetFileName(tempFile)
 				+@"""/></body></html>";
@@ -716,7 +711,7 @@ So, ""Hello"".";
 			FileAtoZ.Copy(tempFile,newFileAndPathName,FileAtoZSourceDestination.AtoZToLocal);
 			Assert.IsTrue(FileAtoZ.Exists(newFileAndPathName));
 			string localPath=@"<html><head><title>Email Stuff</head><body><img src="""+tempFile+@"""/></body></html>";
-			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localPath.ToString(),false,out List<string> listLocalImagePaths);
+			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localPath,out List<string> listLocalImagePaths);
 			string expectedPath=@"<html><head><title>Email Stuff</head><body><img src=""cid:"
 				+System.IO.Path.GetFileName(tempFile)
 				+@"""/></body></html>";
@@ -729,8 +724,7 @@ So, ""Hello"".";
 		[TestMethod]
 		public void EmailMessages_FindAndReplaceImageTagsWithAttachedImage_WebImageSends() {
 			string localHtml=@"<html><head><title>Email Stuff</head><body><img src=""https://www.bob.com/image.jpg""></img></body></html>";
-			bool areImagesDownloaded=false;
-			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,areImagesDownloaded,out List<string> listLocalImagePaths);
+			string actualLocalPath=EmailMessages.FindAndReplaceImageTagsWithAttachedImage(localHtml,out List<string> listLocalImagePaths);
 			string expectedLocalPath=@"<html><head><title>Email Stuff</head><body><img src=""https://www.bob.com/image.jpg""></img></body></html>";
 			Assert.AreEqual(expectedLocalPath,actualLocalPath);
 		}

@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web;
 using CodeBase;
 
 namespace OpenPmsDentalBusiness.Email {
@@ -29,6 +31,14 @@ namespace OpenPmsDentalBusiness.Email {
 		public List<BasicEmailAttachment> ListAttachments;
 		///<summary>A list of paths to images that are included in the HTML body. The file should already be downloaded and accessible.</summary>
 		public List<string> ListHtmlImages;
+
+		///<summary>The content id of ListHtmlImages[index], which the HTML names after "cid:": the file name, encoded (one with spaces won't show without that). A picture
+		///whose name an earlier one has too, from another folder, gets a number.</summary>
+		public static string GetContentId(List<string> listHtmlImages,int index) {
+			string fileName=Path.GetFileName(listHtmlImages[index]);
+			int number=1+listHtmlImages.Take(index).Count(x => fileName.Equals(Path.GetFileName(x),StringComparison.OrdinalIgnoreCase));
+			return HttpUtility.UrlEncode(fileName)+(number==1 ? "" : "@"+number.ToString());
+		}
 		///<summary>The body in the case that email is HTML. Should be scrubbed/tidyed before hand. This includes replacing image tags.</summary>
 		public string HtmlBody;
 

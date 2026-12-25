@@ -654,5 +654,10 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   ending in capitals (`.PNG`) now gives that kind of file.
 - The name stored for a file (an image, an attachment, a letter template) is checked before the file is used. When it is not the name of a file, the program says that the file cannot be opened.
 - An image whose name has an apostrophe shows in the wiki and in e-mails.
+- **An e-mail contains only pictures from its own folder**, the one of the picture button; a web address stays an address. When a message, a template or an autograph names a picture somewhere else, the program says
+  so before it sends, with the picture's name; in Billing that message is listed as not sent and the others go on. Bring the picture in once with the picture button, Import.
+- E-mail: a picture in a folder of its own is the one that is sent. Before, a picture of the same file name directly in the e-mail pictures was sent in its place.
+- E-mail: Send names the pictures that are missing, and asks before it sends the message without them.
+- **The text of a received message is quoted as text** in a reply or a forward, also after Edit HTML or with an autograph in HTML. A quote with characters such as `<`, `[[` or `*` no longer comes out empty or changed.
 - **Pearl gets every X-ray** of an image category set for automatic sending, 16-bit ones too, as an ordinary picture; the 16-bit file never leaves the practice. Send to Pearl from a mount no longer applies
   the brightness and contrast twice.
