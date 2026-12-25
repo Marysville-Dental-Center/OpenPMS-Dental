@@ -138,8 +138,10 @@
 # docs/specs/charges-not-finished.md) and the alert of such a run. No operation added.
 # CHARGES-NOT-FINISHED, second round, to 8f77b3a with the patients who owed nothing any more when a run of finance, billing or late charges went on (WorkflowBillingChargeRun's PaidSince
 # and PaidSincePatNums), a charge that was made whose balances the server still ages (aging_unfinished), and the limits of the two windows' amounts. No operation added.
+# WIDE-MAINTENANCE to 7481d26 with the maintenance checks that go over every table for the setup lists (runSetupMaintenanceCheck), treatment plans and e-mail (DatesNoZeros, feature
+# EmailDateCheck on /emailmessages; docs/port-notes/MA-ROUTE-TASKS.md, "Checks and tools over every table").
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=8f77b3a7c0619caa382f42613da53fc218f9a4de
+commit=7481d26727974092226cf76d45cd8ed9c7f6bf4c
 version=1.0.0-draft
-bundle-sha256=aa460617a22e4e986c0859141ee84830c59446ff5b580db10bb4603501aa5fe3
+bundle-sha256=2678ef11ee2b28157bfd8299ed2b32730429ab5df6832422447e4f4ee2355ade

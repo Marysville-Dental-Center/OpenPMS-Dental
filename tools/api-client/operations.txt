@@ -592,6 +592,7 @@ setProgramLinkHiddenClinics
 ensureProgramLinks
 rotateProgramLinkSecret
 runProgramLinksMaintenanceCheck
+runSetupMaintenanceCheck
 setProviderErxEnabled
 listScheduledProcesses
 getScheduledProcess
