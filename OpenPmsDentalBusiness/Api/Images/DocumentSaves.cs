@@ -43,8 +43,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		#region New
 		///<summary>Files a document that is not stored yet, whose FileName is its extension: first the file, which shows nowhere, then the record with every field. Returns it as
-		///it is stored. Throws ApiException, with nothing in the chart, unless the answer was lost; the same file imported again is then found, not doubled.</summary>
-		public static Document Create(Document document,ImageFile imageFile,bool isDocNumFilled=false) {
+		///it is stored. Throws ApiException, with nothing in the chart, unless the answer was lost; the same file imported again is then found, not doubled. taskNum: with
+		///TaskAttachment, the stored task, which has this patient; 0 for none.</summary>
+		public static Document Create(Document document,ImageFile imageFile,bool isDocNumFilled=false,DocumentOrigin documentOrigin=DocumentOrigin.None,long taskNum=0) {
 			if(document.DocNum!=0) {
 				throw new InvalidOperationException("The document is stored already.");
 			}
@@ -60,6 +61,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(isDocNumFilled) {//DocNumPlace in the description becomes the document's number
 				record["FillDocNum"]=true;
 			}
+			PutOrigin(record,documentOrigin,taskNum);
 			string kept=imageFile.Sha256+" "+record.ToJsonString();
 			Guid fileKey;
 			lock(_lock) {
@@ -70,8 +72,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 			bool isStored=false;
 			try {
-				DocumentFileStored documentFileStored=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",
-					new JsonObject { [nameof(Document.PatNum)]=document.PatNum,["Extension"]=extension },imageFile,fileKey).Value!;
+				JsonObject recordFile=new JsonObject { [nameof(Document.PatNum)]=document.PatNum,["Extension"]=extension };
+				PutOrigin(recordFile,documentOrigin,taskNum);
+				DocumentFileStored documentFileStored=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",recordFile,imageFile,fileKey).Value!;
 				isStored=true;
 				record[nameof(Document.FileName)]=documentFileStored.FileName;
 				record["Sha256"]=imageFile.Sha256;
@@ -84,7 +87,19 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				if(isStored) {
 					DiscardFile(fileKey);
 				}
+				if(documentOrigin==DocumentOrigin.None && ex.Code==ImagesCalls.CodeNotGranted) {
+					throw ImagesCalls.MakeNotGranted(ex,EnumPermType.ImageCreate);
+				}
 				throw;
+			}
+		}
+
+		private static void PutOrigin(JsonObject record,DocumentOrigin documentOrigin,long taskNum) {
+			if(documentOrigin!=DocumentOrigin.None) {
+				record["Origin"]=documentOrigin.ToString();
+			}
+			if(documentOrigin==DocumentOrigin.TaskAttachment && taskNum!=0) {
+				record["TaskNum"]=taskNum;
 			}
 		}
 
@@ -167,6 +182,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			try {
 				return funcSave();
 			}
+			catch(ApiException ex) when(ex.Code==ImagesCalls.CodeNotGranted) {//the operation names three permissions; a gesture on a stored image is an edit
+				throw ImagesCalls.MakeNotGranted(ex,EnumPermType.ImageEdit);
+			}
 			catch(ApiException ex) when(ex.Code=="image_size_required" && funcGetSize!=null) {
 				Size size=funcGetSize();
 				if(size.IsEmpty) {
@@ -221,7 +239,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			Guid fileKey=Guid.NewGuid();
 			if(imageFile!=null) {
 				body=new JsonObject { [nameof(Document.FileName)]=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",
-					new JsonObject { [nameof(Document.PatNum)]=document.PatNum,["Extension"]=extension },imageFile,fileKey).Value!.FileName };
+					new JsonObject { [nameof(Document.PatNum)]=document.PatNum,["Extension"]=extension,["Origin"]=nameof(DocumentOrigin.NoteFile) },imageFile,fileKey).Value!.FileName };
 			}
 			try {
 				return ToDocument(ImagesCalls.Save<JsonObject>(new object(),ApiOperations.ConvertDocumentNote,body,ImagesCalls.Path(_pathName,document.DocNum),what:What).Value!,

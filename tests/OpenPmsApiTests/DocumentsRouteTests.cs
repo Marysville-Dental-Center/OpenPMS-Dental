@@ -167,6 +167,72 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual((string?)_kit.Api.ListFiles.Single().body["FileKey"],(string?)_kit.GetBody()["FileKey"]);
 			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents","POST /documents/Files/Discard");
 		}
+
+		private JsonObject GetRecord() {
+			return JsonNode.Parse(_kit.Server.GetRequests().Single(x => x.PathAndQuery.EndsWith("/documents")).Body)!.AsObject();
+		}
+
+		///<summary>Which work the document is part of goes with the file and with the record; everything else says nothing.</summary>
+		[TestMethod]
+		public void WhereADocumentComesFrom_GoesWithTheFileAndTheRecord() {
+			foreach((B.DocumentOrigin documentOrigin,long taskNum,string expected) in new[] { (B.DocumentOrigin.None,0L,"|"),(B.DocumentOrigin.Sheet,0L,"Sheet|"),
+				(B.DocumentOrigin.TaskAttachment,0L,"TaskAttachment|"),(B.DocumentOrigin.TaskAttachment,55L,"TaskAttachment|55"),(B.DocumentOrigin.EForm,55L,"EForm|") })
+			{
+				_kit.TakeRequests();
+				DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:documentOrigin,taskNum:taskNum);
+				JsonObject record=GetRecord();
+				Assert.AreEqual(expected,record["Origin"]+"|"+record["TaskNum"]);
+				JsonObject file=_kit.Api.ListFiles.Last().body;
+				Assert.AreEqual(expected,file["Origin"]+"|"+file["TaskNum"]);
+			}
+		}
+
+		///<summary>The API decides by the origin, so its operation names no permission: the program says which one was missing.</summary>
+		[TestMethod]
+		public void ARefusalForAPermission_NamesTheOneThatWasAsked() {
+			_kit.Api.Serve(ApiOperations.CreateDocument,call => throw new FakeSetupListsApi.Refusal(403,"not_granted","Needs Sheet Edit"));
+			ApiException ex=Assert.Throws<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile)));
+			Assert.AreEqual("403 not_granted Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.ImageCreate)+".",ex.Status+" "+ex.Code+" "+ex.Message);
+			Assert.IsTrue(_kit.TakeRequests().Contains("POST /documents/Files/Discard"));
+			ex=Assert.Throws<ApiException>(() => DocumentSaves.Create(NewDocument(),ImageFile.Of(_arrayFile),documentOrigin:B.DocumentOrigin.Sheet));
+			Assert.AreEqual("Needs Sheet Edit",ex.Message);
+			B.Document documentOld=Stored();
+			B.Document document=documentOld.Copy();
+			document.Description="Mine";
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not granted");
+			ex=Assert.Throws<ApiException>(() => DocumentSaves.Change(document,documentOld,DocumentGesture.ItemInfo));
+			Assert.AreEqual("Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.ImageEdit)+".",ex.Message);
+		}
+
+		///<summary>A new window that keeps a document says where it comes from, or asks Image Create as the ones named here do.</summary>
+		[TestMethod]
+		public void EveryWindowThatKeepsADocument_SaysWhereItComesFrom_OrAsksImageCreate() {
+			string root=FrontDeskTests.FindRoot();
+			string[] arrayAsking={ "DocumentWindows.cs","ChartLetterL.cs","ControlImages.cs","ControlImages.Routed.cs","CrmTextPictureSave.cs","ControlImageDisplay.cs","ControlVideoPlayer.cs" };
+			string[] arrayStatements={ "FormStatementOptions.cs","ControlAccount.cs" };//createStatementDocument's; this code is behind it
+			List<string> listSilent=new List<string>();
+			int countNamed=0;
+			foreach(string path in new[] { "OpenPmsDental","WpfControlsOD" }.SelectMany(x => Directory.GetFiles(Path.Combine(root,x),"*.cs",SearchOption.AllDirectories))
+				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar)))
+			{
+				string text=File.ReadAllText(path);
+				foreach(Match match in Regex.Matches(text,@"(ImageStore\.Import(Archive)?|DocumentSaves\.Create)\(")) {
+					int idxEnd=match.Index+match.Length;
+					for(int depth=1;depth>0;idxEnd++) {
+						depth+=text[idxEnd]=='(' ? 1 : text[idxEnd]==')' ? -1 : 0;
+					}
+					string call=text.Substring(match.Index,idxEnd-match.Index);
+					if(call.Contains("documentOrigin:DocumentOrigin.")) {
+						countNamed++;
+					}
+					else if(!arrayAsking.Concat(arrayStatements).Contains(Path.GetFileName(path))) {
+						listSilent.Add(Path.GetFileName(path)+": "+call.Split('\n')[0].Trim());
+					}
+				}
+			}
+			Assert.AreEqual("",string.Join(" | ",listSilent));
+			Assert.IsTrue(countNamed>=20,countNamed.ToString());
+		}
 		#endregion New
 
 		#region The store cannot be reached

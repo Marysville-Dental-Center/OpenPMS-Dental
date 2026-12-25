@@ -2474,14 +2474,14 @@ namespace OpenPmsDental{
 					//Upload file to patient's AtoZ folder
 					UI.ProgressWin progressWin=new UI.ProgressWin();
 					progressWin.StartingMessage="Uploading Treatment Plan....";
-					progressWin.ActionMain=() => documentSave=ImageStore.ImportArchive(tempFile,defNumCategory,PatientCur,docNum => "TPArchive"+docNum);
+					progressWin.ActionMain=() => documentSave=ImageStore.ImportArchive(tempFile,defNumCategory,PatientCur,docNum => "TPArchive"+docNum,documentOrigin:DocumentOrigin.TreatPlan);
 					progressWin.ShowDialog();
 					if(progressWin.IsCancelled || documentSave==null){
 						break;
 					}
 				}
 				else {
-					documentSave=ImageStore.ImportArchive(tempFile,defNumCategory,PatientCur,docNum => "TPArchive"+docNum);
+					documentSave=ImageStore.ImportArchive(tempFile,defNumCategory,PatientCur,docNum => "TPArchive"+docNum,documentOrigin:DocumentOrigin.TreatPlan);
 				}
 				listDocumentsRetVals.Add(documentSave);
 			}

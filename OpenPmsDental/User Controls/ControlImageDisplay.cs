@@ -3458,14 +3458,14 @@ Here is the desired behavior:
 					if(CloudStorage.IsCloudStorage) {
 						//this will flicker because multiple progress bars.  Improve later.
 						ProgressWin progressOD=new ProgressWin();
-						progressOD.ActionMain=() => document=ImageStore.Import(stringArrayFiles[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listMountItemsAvail[i]));
+						progressOD.ActionMain=() => document=ImageStore.Import(stringArrayFiles[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listMountItemsAvail[i]),documentOrigin:DocumentOrigin.MountDrop);
 						progressOD.ShowDialog();
 						if(progressOD.IsCancelled){
 							return;
 						}
 					}
 					else{
-						document=ImageStore.Import(stringArrayFiles[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listMountItemsAvail[i]));//Makes log
+						document=ImageStore.Import(stringArrayFiles[i],GetCurrentCategory(),PatientCur,actionFields:x => SetSlot(x,listMountItemsAvail[i]),documentOrigin:DocumentOrigin.MountDrop);//Makes log
 					}
 				}
 				catch(Exception ex) {

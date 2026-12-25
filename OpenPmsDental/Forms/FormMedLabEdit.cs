@@ -391,7 +391,7 @@ namespace OpenPmsDental {
 				document=ImageStore.Import(tempPath,category,Patients.GetPat(_medLab.PatNum),actionFields:x => {
 					x.Description=Lan.g(this,"MedLab Result");
 					x.DateCreated=DateTime.Now;
-				});
+				},documentOrigin:DocumentOrigin.MedLab);
 			}
 			catch(Exception ex) {
 				ex.DoNothing();

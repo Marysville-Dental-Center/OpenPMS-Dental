@@ -941,7 +941,7 @@ namespace OpenPmsDental {
 				bitmapChart=_toothChartRelay.GetBitmap();
 			}
 			try {
-				ImageStore.Import(bitmapChart,defNum,ImageType.Photo,Pd.Patient,doPrintHeading:true);
+				ImageStore.Import(bitmapChart,defNum,ImageType.Photo,Pd.Patient,doPrintHeading:true,documentOrigin:DocumentOrigin.ToothChart);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"Unable to save file: ")+ex.Message);

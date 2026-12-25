@@ -324,7 +324,7 @@ namespace ToothChartImageTests {
 			//TC-9a: the DirectX chart's device exception (IsGraphicsDeviceException, SharpDX's) went with it, and Save to Images keeps its one catch.
 			Assert.IsFalse(chart.Contains("IsGraphicsDeviceException"),"Save to Images catches no graphics device exception any more.");
 			SourceText.AssertInOrder(SourceText.GetMethod(SourceText.ReadCode(CONTROL_CHART),"private void menuItemChartSave_Click(object sender,EventArgs e) {"),
-				"menuItemChartSave_Click","ImageStore.Import(bitmapChart,defNum,ImageType.Photo,Pd.Patient,doPrintHeading:true);","catch(Exception ex) {",
+				"menuItemChartSave_Click","ImageStore.Import(bitmapChart,defNum,ImageType.Photo,Pd.Patient,doPrintHeading:true,documentOrigin:DocumentOrigin.ToothChart);","catch(Exception ex) {",
 				"MessageBox.Show(Lan.g(this,\"Unable to save file: \")+ex.Message);");
 			StringAssert.DoesNotMatch(chart,new Regex(@"#\s*if\s+EHRTEST|using\s+EHR\s*;"),"The dead EHRTEST block is gone.");
 		}

@@ -105,7 +105,7 @@ namespace OpenPmsDentalBusiness {
 		public static Mount CreateMountFromDef(MountDef mountDef, long patNum, long docCategory){
 			Meth.NoCheckMiddleTierRole();
 			if(Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: throws ApiException
-				return Api.ImagesArea.MountSaves.CreateFromDef(mountDef.MountDefNum,patNum,docCategory,Guid.NewGuid());
+				return Api.ImagesArea.MountSaves.CreateFromDef(mountDef.MountDefNum,patNum,docCategory);
 			}
 			Mount mount=new Mount();
 			mount.PatNum=patNum;

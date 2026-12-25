@@ -123,7 +123,9 @@ namespace OpenPmsDental {
 				return false;
 			}
 			try {
-				_document=ImageStore.Import(filePath,imageCategory,Patients.GetPat(_task.KeyNum));
+				_document=ImageStore.Import(filePath,imageCategory,Patients.GetPat(_task.KeyNum),
+					documentOrigin:DocumentOrigin.TaskAttachment,
+					taskNum:OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn() && Tasks.IsStoredForPatient(_task.TaskNum,_task.KeyNum) ? _task.TaskNum : 0);
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lans.g("FormTaskAttachmentEdit","An error occurred while importing the document."),ex);

@@ -17,6 +17,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 	public static class MountSaves {
 		public const string What="mount";
 		private const string _pathName="MountNum";
+		///<summary>How long the key of a new mount whose save got no answer is used again: for who presses again at once, not for a second mount of the same layout later.</summary>
+		private static readonly TimeSpan _spanMountKeyKept=TimeSpan.FromMinutes(2);
+		private static readonly object _lock=new object();
+		///<summary>New mounts whose save got no answer, by patient, layout and category.</summary>
+		private static readonly Dictionary<string,(Guid mountKey,DateTimeOffset dateTimeKept)> _dictMountKeysKept=new Dictionary<string,(Guid,DateTimeOffset)>(StringComparer.Ordinal);
 
 		#region An image as the user saw it
 		///<summary>What a gesture sends of an image: its number and the state the user saw. Refused before anything is sent when somebody changed it since.</summary>
@@ -182,8 +187,37 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		#endregion Into and out of a mount
 
 		#region A mount itself
-		///<summary>A patient's mount of a layout, with its slots, their camera guides and its scale. mountKey: made once for this mount, so that it is there once.</summary>
-		public static Mount CreateFromDef(long mountDefNum,long patNum,long docCategory,Guid mountKey) {
+		///<summary>A patient's mount of a layout, with its slots, their camera guides and its scale. When no answer came, the same mount asked for again soon after is the one that was
+		///made then, if any was.</summary>
+		public static Mount CreateFromDef(long mountDefNum,long patNum,long docCategory,TimeProvider? timeProvider=null) {
+			string kept=patNum+" "+mountDefNum+" "+docCategory;
+			DateTimeOffset dateTimeNow=(timeProvider??TimeProvider.System).GetUtcNow();
+			bool isKept;
+			(Guid mountKey,DateTimeOffset dateTimeKept) keyKept;
+			lock(_lock) {
+				isKept=_dictMountKeysKept.Remove(kept,out keyKept) && dateTimeNow-keyKept.dateTimeKept<_spanMountKeyKept;
+			}
+			Guid mountKey=isKept ? keyKept.mountKey : Guid.NewGuid();
+			try {
+				try {
+					return SendFromDef(mountDefNum,patNum,docCategory,mountKey);
+				}
+				//The mount of that time was deleted since, or the key is another mount's: this is a new one.
+				catch(ApiException ex) when(isKept && (ex.Status==404 || ex.Code=="mount_key_used")) {
+					ApiLog.Write("MA-ROUTE-IMAGES: a new mount gets a key of its own: "+ex.ToLogLine());
+					mountKey=Guid.NewGuid();
+					return SendFromDef(mountDefNum,patNum,docCategory,mountKey);
+				}
+			}
+			catch(ApiException ex) when(ImagesCalls.IsWithoutAnswer(ex)) {
+				lock(_lock) {
+					_dictMountKeysKept[kept]=(mountKey,dateTimeNow);
+				}
+				throw;
+			}
+		}
+
+		private static Mount SendFromDef(long mountDefNum,long patNum,long docCategory,Guid mountKey) {
 			JsonObject body=new JsonObject { [nameof(Mount.PatNum)]=patNum,["MountDefNum"]=mountDefNum,[nameof(Mount.DocCategory)]=docCategory,["MountKey"]=mountKey.ToString("D") };
 			return ImagesCalls.ToRow<Mount>(ImagesCalls.Save<JsonObject>(new object(),ApiOperations.CreateMountFromDef,body,what:What).Value,ApiOperations.CreateMountFromDef,"the mount");
 		}

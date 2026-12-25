@@ -119,7 +119,7 @@ namespace OpenPmsDental {
 			try {
 				DateTime dateNow=DateTime.Now;
 				ImageStore.ImportArchive(tempFile,listImageCatDefs.FirstOrDefault().DefNum,patCur,
-					docNum => "ServiceDateView"+docNum+$"{dateNow.Year}_{dateNow.Month}_{dateNow.Day}");
+					docNum => "ServiceDateView"+docNum+$"{dateNow.Year}_{dateNow.Month}_{dateNow.Day}",documentOrigin:DocumentOrigin.ServiceDateView);
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lan.g(this,"The PDF could not be saved to Images:")+" "+ex.Message,ex);

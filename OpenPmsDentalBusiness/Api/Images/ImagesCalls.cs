@@ -277,6 +277,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 		#endregion Rows
 
+		///<summary>The code of a 403 for a permission that the user does not have.</summary>
+		public const string CodeNotGranted="not_granted";
+
+		///<summary>The same refusal with the permission that was asked, for an operation that takes one of several, or whose permission depends on what is sent.</summary>
+		public static ApiForbiddenException MakeNotGranted(ApiException ex,EnumPermType enumPermType) {
+			return new ApiForbiddenException(ex.OperationId,ex.Code,ex.RequestId,"Not authorized for "+ApiTransport.GetPermissionNames(enumPermType.ToString())+".");
+		}
+
 		///<summary>A refusal with the program's own message, made here.</summary>
 		public static ApiException MakeRefused(ApiOperation apiOperation,int status,string code,string message,Exception? inner=null) {
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,(inner as ApiException)?.RequestId??"",message,null,inner);

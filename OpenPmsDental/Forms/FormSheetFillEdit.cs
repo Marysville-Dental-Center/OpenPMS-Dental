@@ -2372,7 +2372,7 @@ namespace OpenPmsDental {
 					defNum=def.DefNum;
 					MessageBox.Show(this,Lan.g(this,"The Image Category Definition \"Letters\" could not be found.  Referral letter saved to:\r\n")+def.ItemName);
 				}
-				Document doc=ImageStore.Import(_tempPdfFile,defNum,patient);
+				Document doc=ImageStore.Import(_tempPdfFile,defNum,patient,documentOrigin:DocumentOrigin.Sheet);
 				//Update sheetCur with the docnum
 				SheetCur.DocNum=doc.DocNum;
 				Sheets.Update(SheetCur);
@@ -2697,10 +2697,10 @@ namespace OpenPmsDental {
 				OpenPmsDentalBusiness.Document document=null;
 				try {
 					if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: a document of this type and date, with its number in its description
-						ImageStore.ImportArchive(filePathAndName,category,Patients.GetPat(payPlan.PatNum),docNum => "PPArchive"+docNum+"_"+DateTime.Now.ToShortDateString());
+						ImageStore.ImportArchive(filePathAndName,category,Patients.GetPat(payPlan.PatNum),docNum => "PPArchive"+docNum+"_"+DateTime.Now.ToShortDateString(),documentOrigin:DocumentOrigin.PayPlan);
 					}
 					else {
-						document=ImageStore.Import(filePathAndName,category,Patients.GetPat(payPlan.PatNum));
+						document=ImageStore.Import(filePathAndName,category,Patients.GetPat(payPlan.PatNum),documentOrigin:DocumentOrigin.PayPlan);
 					}
 				}
 				catch {
@@ -2747,14 +2747,14 @@ namespace OpenPmsDental {
 					//Upload file to patient's AtoZ folder
 					UI.ProgressWin progressWin=new UI.ProgressWin();
 					progressWin.StartingMessage="Uploading...";
-					progressWin.ActionMain=() => ImageStore.ImportArchive(tempFile,defNumCategory,patient,docNum => genericFileName+docNum);
+					progressWin.ActionMain=() => ImageStore.ImportArchive(tempFile,defNumCategory,patient,docNum => genericFileName+docNum,documentOrigin:DocumentOrigin.Sheet);
 					progressWin.ShowDialog();
 					if(progressWin.IsCancelled){
 						break;
 					}
 					continue;
 				}
-				ImageStore.ImportArchive(tempFile,defNumCategory,patient,docNum => genericFileName+docNum);
+				ImageStore.ImportArchive(tempFile,defNumCategory,patient,docNum => genericFileName+docNum,documentOrigin:DocumentOrigin.Sheet);
 			}
 			try {
 				File.Delete(tempFile); //cleanup the temp file.

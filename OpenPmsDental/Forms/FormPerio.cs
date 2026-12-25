@@ -1417,7 +1417,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			try {
-				ImageStore.Import(bitmapPerioPrintImage,defNumCategory,ImageType.Photo,_patient);
+				ImageStore.Import(bitmapPerioPrintImage,defNumCategory,ImageType.Photo,_patient,documentOrigin:DocumentOrigin.PerioChart);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"Unable to save file. ") + ex.Message);

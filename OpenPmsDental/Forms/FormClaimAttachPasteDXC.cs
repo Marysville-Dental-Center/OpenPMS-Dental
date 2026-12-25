@@ -335,7 +335,7 @@ namespace OpenPmsDental {
 					//Save pasted images to AtoZ folder
 					string description=listImageAttachments[i].ImageFileNameDisplay;
 					Document documentCur=ImageStore.Import(listImageAttachments[i].ImageFileAsBase64,defNumImageType,ImageType.Attachment,PatientCur,
-						actionFields:x => x.Description=description);
+						actionFields:x => x.Description=description,documentOrigin:DocumentOrigin.ClaimAttachment);
 					listImageAttachments[i].ImageFileNameActual=documentCur.FileName;
 				}
 				//Create attachment objects

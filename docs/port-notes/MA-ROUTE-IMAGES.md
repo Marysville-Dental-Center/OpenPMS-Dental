@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-IMAGES, documents, mounts and captures through the OpenPMS API, switched off
 
 Design: [api-images-forms.md](../specs/api-images-forms.md) (7.2 says how it was built), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own. The other half of the same area, sheets,
-eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `c5d167a`. The API does not serve these operations yet: the specification alone says what they do.
+eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `a773682`. The API does not serve these operations yet: the specification alone says what they do.
 **The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. The two halves are one area and are switched on together. Changed with the
 area off too: bugs 70 to 73 ([section 9](../specs/api-images-forms.md#9-bugs-found)).
 
@@ -53,6 +53,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
 - **After a sign-off** it is an unassigned capture like every other: no image is filed in the name of a person who is not signed in. Who files it is in the log with who took it (`Recovery`).
 - **A refusal with a reason** ends the waiting: the image stays where it is, the reason beside it, and staff are told.
 - **A 16-bit X-ray** that could only be filed as its 8-bit copy by then waits for a person, who sees that first, as always.
+- **A new mount** whose save got no answer has the same key when it is asked for again within two minutes, so there is one. When that mount was deleted since, or the key is another mount's, it gets a new key.
 - **A slot that was filled meanwhile** keeps its image; the new one is beside it, unmounted.
 - There is no direct write while the area is on. The library's journal (the newest 200 X-rays of the computer) is as it was, and is written before anything else sees the image.
 
@@ -85,27 +86,31 @@ With them, `FileWaiting` can file a 16-bit X-ray beside a taken slot by itself, 
 
 ## Windows that keep a document without Image Create
 
-In the program each is allowed to whoever can open the window; "none" is said of the window itself, not of each way to it.
+In the program each is allowed to whoever can open the window; "none" is said of the window itself, not of each way to it. Routed, the file and the record say where the document comes from (`Origin`, in the program
+`DocumentOrigin`), and the API asks the permission of that work.
 
-| Window | What is kept | Permission asked today |
-|---|---|---|
-| Chart, Save tooth chart to Images | picture | none (Chart module) |
-| Treatment Plan module | archive, when it is printed, sent or signed | none (Treatment Plan module; Email Send for its e-mail button) |
-| Sheet window | the sheet, a lab slip, a referral letter | Sheet Edit for a sheet that exists, none for a new one |
-| Sheet window, a signed payment plan | archive | the payment plan's windows ask Pay Plan Edit |
-| eForm, Save to Images | the form | EForm Edit for a form that exists, none for a new one |
-| Service date report | PDF | none (Account module) |
-| Statement Options; a statement printed in Account; statements made for billing and the patient portal | PDF | none (Email Send for the e-mail button) |
-| Claim attachments: snip, paste, image picker | picture | none |
-| Claim Attachment window, Attach Images of a claim | picture, file | none of their own; a sent claim without Claim Sent Edit or PreAuth Sent Edit cannot be saved |
-| Canadian claim response | PDF | none |
-| Letter merge | the letter | none |
-| Perio chart, graphical perio chart | picture | none (Perio Edit is for the exams) |
-| Laboratory result | PDF | none |
-| Task attachment | file | Task Edit for an attachment that exists, none for a new one |
+| Window | What is kept | Permission asked in the program | `Origin` | Asked by the API, one of |
+|---|---|---|---|---|
+| Chart, Save tooth chart to Images | picture | none (Chart module) | `ToothChart` | ChartModule |
+| Treatment Plan module | archive, when it is printed, sent or signed | none (Treatment Plan module; Email Send for its e-mail button) | `TreatPlan` | TPModule |
+| Sheet window | the sheet, a lab slip, a referral letter | Sheet Edit for a sheet that exists, none for a new one | `Sheet` | SheetEdit, a permission for the patient |
+| Sheet window, a signed payment plan | archive | the payment plan's windows ask Pay Plan Edit | `PayPlan` | PayPlanEdit |
+| eForm, Save to Images | the form | EForm Edit for a form that exists, none for a new one | `EForm` | EFormEdit, a permission for the patient |
+| Service date report | PDF | none (Account module) | `ServiceDateView` | AccountModule |
+| Claim attachments: snip, paste, image picker; Claim Attachment window; Attach Images of a claim | picture, file | none of their own | `ClaimAttachment` | ClaimView, ClaimSend, AccountModule, TPModule |
+| Canadian claim response, when it is printed by itself | PDF | none; Claims Send asks Claim Send, the insurance verification list Insurance Verification | `ClaimResponse` | ClaimSend, ClaimView, FamilyModule, InsuranceVerification |
+| Letter merge | the letter | none | `LetterMerge` | a permission for the patient |
+| Perio chart, graphical perio chart | picture | none (Perio Edit is for the exams) | `PerioChart` | ChartModule |
+| Laboratory result | PDF | none | `MedLab` | ChartModule |
+| Task attachment | file | Task Edit for an attachment that exists, none for a new one | `TaskAttachment`, with `TaskNum` when the stored task has this patient | none |
+| Images module, the **Forms** menu | a blank form | none (Images module) | `ImagesForm` | ImagingModule |
+| Images module, a file **dropped into a mount** | picture | none (Images module) | `MountDrop` | ImagingModule |
+| Images module, the file that a document's note names, fetched when the document is shown | file | none (Images module) | `NoteFile`, with the upload; it is a change of that document | ImagingModule |
+| The folder that the TigerView bridge watches | picture | none (no window) | `TigerView` | none, while the program link is on |
 
-Without a window: a laboratory's message (HL7 service), the folder that the TigerView bridge watches, and the maintenance tool that makes files of texts. In the Images module itself three ways do not ask Image Create, and stay as
-they are: the **Forms** menu, a file that is **dropped into a mount**, and the file that a document's note names, which is fetched when the document is shown (routed it is a change of that document).
+Statements and receipts (Statement Options, Account, billing) are `createStatementDocument`'s already. Also without a window: a laboratory's message (HL7 service; [not routed](#not-routed)) and the maintenance tool that makes files of
+texts (`runImagesMaintenanceCheck`). Everything else asks Image Create in the program and sends no `Origin`. A window that is added must do one or the other (D,
+`EveryWindowThatKeepsADocument_SaysWhereItComesFrom_OrAsksImageCreate`).
 
 ## Mixed saves
 
@@ -142,20 +147,19 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 18 | The same exposure filed twice (journal copy after a lost answer) | found by its time or the device's number | found by its key as well | none |
 | 19 | An unmounted image whose delete is refused | the program's error window | the reason, and it stays | BUG 71 |
 | 20 | Item Info of an image in a hidden category | Save moved it to the first visible one | it stays | BUG 72 |
-| 21 | A file with the ending .dcm or .dicom that has no "DICM" at its byte 128 | stored as it is, as a radiograph; many of them open, because the reader takes files that start with the data | refused (422 `not_this_type`); it stays where it was, and the user is told | CLOSE (API), 2 |
+| 21 | A file with the ending .dcm or .dicom that has no "DICM" at its byte 128 | stored as it is, as a radiograph; many of them open, because the reader takes files that start with the data | the same for an import; `fileCapture` refuses it (422 `not_dicom`), but gives only files that the program or a device made | no effect |
 | 22 | The log line of a trimmed video that plays to its end | names both times | "plays 0:05 to the end" | words only |
 | 23 | An image that the TigerView bridge files | no line in the Audit Trail | the line of a new image | words only |
 
-23 rows: 7 bugs of the program, 7 of the owner, 2 to close by the API, 7 without effect or none; none to close by the program.
+23 rows: 7 bugs of the program, 7 of the owner, 1 to close by the API, 9 without effect or none; none to close by the program.
 
 ## To close by the API
 
 1. **`fileCapture`: teeth of an image in a slot** that differ from the slot's, for a photo whose teeth the user chose before it was taken. The API gives the slot's and takes no others. `PhotoSaver` changes them after it,
    which needs Image Edit; when that is refused the photo is saved all the same.
-2. **`uploadDocumentFile`: a DICOM file without the mark** "DICM" is refused at `c5d167a`. The API's next specification keeps it as it is, as the program does.
-3. **The windows that keep a document without Image Create** ([above](#windows-that-keep-a-document-without-image-create)): the next specification has `Origin`, which names the window, and asks that window's own permission. The
-   program does not send it yet.
-4. **Item Info right after an import** asks Image Edit at `c5d167a`; with the next specification it needs Image Create alone, for a document that the same user made within the hour.
+
+Closed at `a773682`: a DICOM file without the mark "DICM" is kept as it is; the windows that keep a document without Image Create have an `Origin`; Item Info right after an import needs what the import needed, for a document that the
+same user made within the hour.
 
 Closed at `c5d167a`: a document's own number in its description (`FillDocNum`); any ending that a file's name can have on Windows; an image that is imported into a slot keeps its own rotation, and only one that a device takes gets
 the slot's. Nothing of the program finds a file by a number in its name.

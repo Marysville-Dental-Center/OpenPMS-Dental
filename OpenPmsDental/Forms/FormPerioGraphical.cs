@@ -328,7 +328,7 @@ namespace OpenPmsDental {
 			g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;
 			RenderPerioPrintout(g,_patient,new Rectangle(0,0,bitmap.Width,bitmap.Height));
 			try {
-				ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,_patient);
+				ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,_patient,documentOrigin:DocumentOrigin.PerioChart);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"Unable to save file: ") + ex.Message);

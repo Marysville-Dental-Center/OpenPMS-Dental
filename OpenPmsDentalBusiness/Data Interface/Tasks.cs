@@ -200,6 +200,13 @@ namespace OpenPmsDentalBusiness{
 			return RefreshAndFill(command);
 		}*/
 
+		///<summary>Whether the task is stored with this patient as its object. False for a new one, and for one whose patient was changed in the window and is not saved.</summary>
+		public static bool IsStoredForPatient(long taskNum,long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			Task task=taskNum>0 && patNum!=0 ? GetOne(taskNum) : null;
+			return task!=null && task.ObjectType==TaskObjectType.Patient && task.KeyNum==patNum;
+		}
+
 		///<summary>Gets one Task from database.</summary>
 		public static Task GetOne(long TaskNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

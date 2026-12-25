@@ -369,11 +369,11 @@ namespace OpenPmsDental {
 				Document documentCur;
 				if(_claimConnectImageAttachment.IsPdf) {//Open Dental 26.1.64: a PDF from disk is saved as the PDF it is.
 					documentCur=ImageStore.Import(_claimConnectImageAttachment.ImageFileAsBase64,defNumImageType,ImageType.Document,PatientCur,
-						fileExtension:DxcPdfAttachment.PdfExtension,actionFields:x => x.Description=textFileName.Text);
+						fileExtension:DxcPdfAttachment.PdfExtension,actionFields:x => x.Description=textFileName.Text,documentOrigin:DocumentOrigin.ClaimAttachment);
 				}
 				else {
 					documentCur=ImageStore.Import(_claimConnectImageAttachment.ImageFileAsBase64,defNumImageType,ImageType.Attachment,PatientCur,
-						actionFields:x => x.Description=textFileName.Text);
+						actionFields:x => x.Description=textFileName.Text,documentOrigin:DocumentOrigin.ClaimAttachment);
 				}
 				_claimConnectImageAttachment.ImageFileNameActual=documentCur.FileName;
 			}

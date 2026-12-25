@@ -825,11 +825,11 @@ namespace OpenPmsDental {
 					ClaimConnect.ImageAttachment imageAttachmentRow=((ClaimConnect.ImageAttachment)gridAttachedImages.ListGridRows[i].Tag);
 					if(PrefC.GetBool(PrefName.SaveDXCAttachments) && imageAttachmentRow.IsPdf) {//Open Dental 26.1.64: saved as the PDF it is.
 						Document documentCur=ImageStore.Import(imageAttachmentRow.ImageFileAsBase64,imageTypeDefNum,ImageType.Document,_patient,
-							fileExtension:DxcPdfAttachment.PdfExtension);
+							fileExtension:DxcPdfAttachment.PdfExtension,documentOrigin:DocumentOrigin.ClaimAttachment);
 						imageAttachmentRow.ImageFileNameActual=documentCur.FileName;
 					}
 					else if(PrefC.GetBool(PrefName.SaveDXCAttachments)) {
-						Document documentCur=ImageStore.Import(imageAttachmentRow.ImageFileAsBase64,imageTypeDefNum,ImageType.Attachment,_patient);
+						Document documentCur=ImageStore.Import(imageAttachmentRow.ImageFileAsBase64,imageTypeDefNum,ImageType.Attachment,_patient,documentOrigin:DocumentOrigin.ClaimAttachment);
 						imageAttachmentRow.ImageFileNameActual=documentCur.FileName;
 					}
 					//Create attachment objects
@@ -840,7 +840,7 @@ namespace OpenPmsDental {
 				else if(_eclaimsCommBridge==EclaimsCommBridge.EDS) {
 					EDS.ImageAttachment imageAttachmentRow=((EDS.ImageAttachment)gridAttachedImages.ListGridRows[i].Tag);
 					if(PrefC.GetBool(PrefName.SaveEDSAttachments)) {
-						Document documentCur=ImageStore.Import(imageAttachmentRow.FileData,imageTypeDefNum,ImageType.Attachment,_patient);
+						Document documentCur=ImageStore.Import(imageAttachmentRow.FileData,imageTypeDefNum,ImageType.Attachment,_patient,documentOrigin:DocumentOrigin.ClaimAttachment);
 						imageAttachmentRow.FileNameActual=documentCur.FileName;
 					}
 					//Create attachment objects

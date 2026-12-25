@@ -621,7 +621,9 @@ namespace OpenPmsDentalBusiness {
 		/// <summary>Imports any document, not just images.  Also handles dicom by calculating initial windowing.  Also processes Exif rotation info on jpg files.
 		/// Set doAvoidOverwrite to give the new file a numbered suffix when a file of its name is already in the patient's folder; otherwise the import fails then.
 		/// actionFields: what the caller sets on the new document besides (its slot, teeth, description); see SaveFields.</summary>
-		public static Document Import(string pathImportFrom,long docCategory,Patient pat,bool doAvoidOverwrite=false,Action<Document> actionFields=null) {
+		public static Document Import(string pathImportFrom,long docCategory,Patient pat,bool doAvoidOverwrite=false,Action<Document> actionFields=null,
+			DocumentOrigin documentOrigin=DocumentOrigin.None,long taskNum=0)
+		{
 			string patFolder="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage)  {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
@@ -673,7 +675,7 @@ namespace OpenPmsDentalBusiness {
 			doc.DocCategory = docCategory;
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the file and the whole record in one save
 				actionFields?.Invoke(doc);
-				return DocumentSaves.Create(doc,ImageFile.Of(pathImportFrom));
+				return DocumentSaves.Create(doc,ImageFile.Of(pathImportFrom),documentOrigin:documentOrigin,taskNum:taskNum);
 			}
 			//The row with its file name is one unit (S3a-1c): the insert is several commands, and a cancel between them would leave a row
 			//outside the try below, whose catch deletes the row when what follows fails or is cancelled.
@@ -708,7 +710,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>BUGS-IMAGES 6: imports a document the program made (a sheet's or treatment plan's PDF, a merged letter) under a name of its own: funcDescription gives the description for the new document's number, and the file is named after it, with "x" added while the patient's folder has a file of that name. As Import: the row with its name, then the file, then the log line; when the file cannot be saved, or the save is cancelled, the row is deleted again and the reason thrown.</summary>
-		public static Document ImportArchive(string pathImportFrom,long docCategory,Patient pat,Func<string,string> funcDescription,string extension=".pdf") {
+		public static Document ImportArchive(string pathImportFrom,long docCategory,Patient pat,Func<string,string> funcDescription,string extension=".pdf",
+			DocumentOrigin documentOrigin=DocumentOrigin.None)
+		{
 			string patFolder="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
@@ -721,7 +725,7 @@ namespace OpenPmsDentalBusiness {
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API puts its number into its description
 				doc.FileName=extension;
 				doc.Description=funcDescription(DocumentSaves.DocNumPlace);
-				return DocumentSaves.Create(doc,ImageFile.Of(pathImportFrom),isDocNumFilled:true);
+				return DocumentSaves.Create(doc,ImageFile.Of(pathImportFrom),isDocNumFilled:true,documentOrigin:documentOrigin);
 			}
 			try {
 				ODCancellation.RunUncancellable(() => {
@@ -768,7 +772,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		/// <summary>Saves to AtoZ folder, Cloud, or to db.  Saves image as a jpg.  Compression will differ depending on imageType. Throws exception if it can't save. doPrintHeading is set to true for ToothChart and radiographs.</summary>
-		public static Document Import(Bitmap image,long docCategory,ImageType imageType,Patient pat,string mimeType="image/jpeg",bool doPrintHeading=false,Action<Document> actionFields=null) {
+		public static Document Import(Bitmap image,long docCategory,ImageType imageType,Patient pat,string mimeType="image/jpeg",bool doPrintHeading=false,Action<Document> actionFields=null,
+			DocumentOrigin documentOrigin=DocumentOrigin.None)
+		{
 			string patFolder="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
@@ -809,7 +815,7 @@ namespace OpenPmsDentalBusiness {
 				using Bitmap bitmap=new Bitmap(image);
 				using MemoryStream memoryStream=new MemoryStream();
 				bitmap.Save(memoryStream,imageCodecInfo,encoderParameters);
-				return DocumentSaves.Create(doc,ImageFile.Of(memoryStream.ToArray()));
+				return DocumentSaves.Create(doc,ImageFile.Of(memoryStream.ToArray()),documentOrigin:documentOrigin);
 			}
 			//AutoCrop()?
 			//The row with its file name is one unit (S3a-1c): the insert is several commands, and a cancel between them would leave a row
@@ -834,7 +840,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		/// <summary>Saves to AtoZ folder, Cloud, or to db.  Saves document based off of the mimeType passed in.</summary>
-		public static Document Import(byte[] arrayBytes,long docCategory,ImageType imageType,Patient pat,string mimeType="image/jpeg",string fileExtension=null,Action<Document> actionFields=null) {
+		public static Document Import(byte[] arrayBytes,long docCategory,ImageType imageType,Patient pat,string mimeType="image/jpeg",string fileExtension=null,Action<Document> actionFields=null,
+			DocumentOrigin documentOrigin=DocumentOrigin.None)
+		{
 			string patFolder="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
@@ -852,7 +860,7 @@ namespace OpenPmsDentalBusiness {
 			doc.DocCategory=docCategory;
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
 				actionFields?.Invoke(doc);
-				return DocumentSaves.Create(doc,ImageFile.Of(arrayBytes));
+				return DocumentSaves.Create(doc,ImageFile.Of(arrayBytes),documentOrigin:documentOrigin);
 			}
 			//The row with its file name is one unit (S3a-1c): the insert is several commands, and a cancel between them would leave a row
 			//outside the try below, whose catch deletes the row when what follows fails or is cancelled.
@@ -903,7 +911,8 @@ namespace OpenPmsDentalBusiness {
 			doc.PatNum = pat.PatNum;
 			doc.ImgType = ImageType.Document;
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
-				return DocumentSaves.Create(doc,CloudStorage.IsCloudStorage ? ImageFile.Of(FileAtoZ.ReadAllBytes(pathSourceFile)) : ImageFile.Of(pathSourceFile));
+				return DocumentSaves.Create(doc,CloudStorage.IsCloudStorage ? ImageFile.Of(FileAtoZ.ReadAllBytes(pathSourceFile)) : ImageFile.Of(pathSourceFile),
+					documentOrigin:DocumentOrigin.ImagesForm);
 			}
 			//The row with its file name is one unit (S3a-1c): the insert is several commands, and a cancel between them would leave a row
 			//outside the try below, whose catch deletes the row when what follows fails or is cancelled.

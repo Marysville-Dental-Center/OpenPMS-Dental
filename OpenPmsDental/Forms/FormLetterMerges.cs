@@ -487,7 +487,7 @@ namespace OpenPmsDental{
 				return new Document();
 			}
 			return ImageStore.ImportArchive(fileSourcePath,letterMerge.ImageFolder,_patient,docNum => letterMerge.Description+docNum,
-				GetFileExtensionForWordDoc(fileSourcePath));
+				GetFileExtensionForWordDoc(fileSourcePath),documentOrigin:DocumentOrigin.LetterMerge);
 		}
 
 		private void butEditTemplate_Click(object sender, System.EventArgs e) {

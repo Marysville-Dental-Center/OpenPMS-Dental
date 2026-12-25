@@ -440,7 +440,7 @@ namespace OpenPmsDental{
 				}
 				Document document;
 				try {
-					document=ImageStore.Import(path,defNumCategory,_patient);
+					document=ImageStore.Import(path,defNumCategory,_patient,documentOrigin:DocumentOrigin.ClaimAttachment);
 				}
 				catch(Exception ex) {
 					MessageBox.Show(ex.Message);
@@ -461,7 +461,7 @@ namespace OpenPmsDental{
 			}
 			Document document;
 			try {
-				document=ImageStore.Import(bitmap,defNumCategory,ImageType.Attachment,_patient);
+				document=ImageStore.Import(bitmap,defNumCategory,ImageType.Attachment,_patient,documentOrigin:DocumentOrigin.ClaimAttachment);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);

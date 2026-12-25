@@ -170,7 +170,7 @@ namespace OpenPmsDental {
 				defNum=def!.DefNum;//as the program assumes everywhere: one category is not hidden
 				MessageBox.Show(this,Lan.g(this,"The Image Category Definition \"Letters\" could not be found.  Referral letter saved to:\r\n")+def.ItemName);
 			}
-			return SetupListsL.TrySave(() => _documentLetter=ImageStore.Import(_tempPdfFile,defNum,Patients.GetPat(SheetCur.PatNum)));
+			return SetupListsL.TrySave(() => _documentLetter=ImageStore.Import(_tempPdfFile,defNum,Patients.GetPat(SheetCur.PatNum),documentOrigin:DocumentOrigin.Sheet));
 		}
 
 		private void DeleteLetterPdf() {

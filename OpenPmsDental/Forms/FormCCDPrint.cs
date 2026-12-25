@@ -631,7 +631,7 @@ namespace OpenPmsDental {
 						ms.Position=0;
 						byte[] arrayImageBytes=new byte[ms.Length];//Cannot use ms.GetBuffer() because the buffer can be longer than ms.Length.
 						ms.Read(arrayImageBytes,0,(int)ms.Length);
-						ImageStore.Import(arrayImageBytes,_claimResponseDefNum,ImageType.File,_patient,fileExtension:".pdf",actionFields:x => x.Description=_docDescript);
+						ImageStore.Import(arrayImageBytes,_claimResponseDefNum,ImageType.File,_patient,fileExtension:".pdf",actionFields:x => x.Description=_docDescript,documentOrigin:DocumentOrigin.ClaimResponse);
 					}
 				}
 			}

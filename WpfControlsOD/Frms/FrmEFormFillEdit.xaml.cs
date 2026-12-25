@@ -230,7 +230,7 @@ namespace OpenPmsDental {
 				xGraphics.DrawImage(xImage,0,0,pdfPage.Width.Point,pdfPage.Height.Point);
 			}
 			pdfDocument.Save(tempFilePath);
-			Document document=ImageStore.Import(tempFilePath,EFormCur.SaveImageCategory,patient);
+			Document document=ImageStore.Import(tempFilePath,EFormCur.SaveImageCategory,patient,documentOrigin:DocumentOrigin.EForm);
 			Cursor=Cursors.Arrow;
 			MsgBox.Show(this,"Done");
 		}

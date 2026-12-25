@@ -76,6 +76,19 @@ namespace BTASKTests {
 		}
 		#endregion Helpers
 
+		///<summary>MA-ROUTE-IMAGES: an attachment's file goes with the task's number only when the task is stored with that patient.</summary>
+		[TestMethod]
+		public void IsStoredForPatient_TheStoredTaskDecides() {
+			long patNum=PatientT.CreatePatient(suffix:"TaskFile",lName:"Sample",fName:"Jane").PatNum;
+			Task task=NewTask(_taskListNum,x => { x.ObjectType=TaskObjectType.Patient; x.KeyNum=patNum; });
+			Assert.IsTrue(Tasks.IsStoredForPatient(task.TaskNum,patNum));
+			Assert.IsFalse(Tasks.IsStoredForPatient(task.TaskNum,patNum+1),"changed in the window");
+			Assert.IsFalse(Tasks.IsStoredForPatient(0,patNum),"new");
+			Assert.IsFalse(Tasks.IsStoredForPatient(task.TaskNum+1000000,patNum),"deleted");
+			Task taskAppointment=NewTask(_taskListNum,x => { x.ObjectType=TaskObjectType.Appointment; x.KeyNum=patNum; });
+			Assert.IsFalse(Tasks.IsStoredForPatient(taskAppointment.TaskNum,patNum),"an appointment with the same number");
+		}
+
 		#region The save and its marks (bugs 1, 2, 4, 18, 20)
 		[TestMethod]
 		public void Bug1_AChangedDescription_PopsUp_TheShortOneDoesNot() {

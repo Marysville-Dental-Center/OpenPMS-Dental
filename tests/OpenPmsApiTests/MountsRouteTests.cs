@@ -208,11 +208,57 @@ namespace OpenPmsApi.Tests {
 		#region The mount itself
 		[TestMethod]
 		public void AMount_IsMadeOnce_ByItsKey() {
-			Guid guid=Guid.NewGuid();
-			_kit.Api.Serve(ApiOperations.CreateMountFromDef,call => FormsKit.ToJson(NewMount()));
-			Assert.AreEqual(40,MountSaves.CreateFromDef(7,11,5,guid).MountNum);
-			FormsKit.AssertJson("{'PatNum':11,'MountDefNum':7,'DocCategory':5,'MountKey':'"+guid.ToString("D")+"'}",_kit.GetBody());
+			List<string> listKeys=ServeNewMounts();
+			Assert.AreEqual(40,MountSaves.CreateFromDef(7,11,5).MountNum);
+			FormsKit.AssertJson("{'PatNum':11,'MountDefNum':7,'DocCategory':5,'MountKey':'"+listKeys.Single()+"'}",_kit.GetBody());
 			_kit.AssertRequests("POST /mounts/FromDef");
+			MountSaves.CreateFromDef(7,11,5);
+			Assert.AreEqual(2,listKeys.Distinct().Count(),"made since: a second one on purpose");
+		}
+
+		///<summary>Returns the keys that arrive. funcRefuse: by the number of the request, from 1.</summary>
+		private List<string> ServeNewMounts(Func<int,FakeSetupListsApi.Refusal?>? funcRefuse=null) {
+			List<string> listKeys=new List<string>();
+			_kit.Api.Serve(ApiOperations.CreateMountFromDef,call => {
+				listKeys.Add((string)call.Body["MountKey"]!);
+				FakeSetupListsApi.Refusal? refusal=funcRefuse?.Invoke(listKeys.Count);
+				return refusal==null ? FormsKit.ToJson(NewMount()) : throw refusal;
+			});
+			return listKeys;
+		}
+
+		private static FakeSetupListsApi.Refusal Refuse(int status,string code) {
+			return new FakeSetupListsApi.Refusal(status,code,"Refused");
+		}
+
+		///<summary>Pressed again after no answer came: the mount that may have been made is found, not doubled; two minutes later it is another mount.</summary>
+		[TestMethod]
+		public void AMountWithoutAnAnswer_AskedForAgain_IsTheSame_ForTwoMinutes() {
+			ManualTimeProvider manualTimeProvider=new ManualTimeProvider();
+			List<string> listKeys=ServeNewMounts(x => x%2==1 ? Refuse(503,"store_unavailable") : null);
+			Assert.Throws<ApiException>(() => MountSaves.CreateFromDef(7,11,5,manualTimeProvider));
+			manualTimeProvider.Advance(TimeSpan.FromSeconds(100));
+			Assert.AreEqual(40,MountSaves.CreateFromDef(7,11,5,manualTimeProvider).MountNum);
+			Assert.AreEqual(1,listKeys.Distinct().Count());
+			Assert.Throws<ApiException>(() => MountSaves.CreateFromDef(7,11,5,manualTimeProvider));
+			manualTimeProvider.Advance(TimeSpan.FromSeconds(121));
+			MountSaves.CreateFromDef(7,11,5,manualTimeProvider);
+			Assert.AreEqual(3,listKeys.Distinct().Count());
+		}
+
+		///<summary>The mount of the first try was deleted since, or its key is another mount's: a new mount with a key of its own. The same answers to a new key are refusals.</summary>
+		[TestMethod]
+		[DataRow(404,"not_found")]
+		[DataRow(409,"mount_key_used")]
+		public void AMountKeyThatIsUsedUp_IsReplacedOnce(int status,string code) {
+			List<string> listKeys=ServeNewMounts(x => x==1 ? Refuse(503,"store_unavailable") : x==2 || x==4 ? Refuse(status,code) : null);
+			Assert.Throws<ApiException>(() => MountSaves.CreateFromDef(7,11,5));
+			Assert.AreEqual(40,MountSaves.CreateFromDef(7,11,5).MountNum);
+			Assert.AreEqual(3,listKeys.Count);
+			Assert.AreEqual(listKeys[0],listKeys[1]);
+			Assert.AreNotEqual(listKeys[1],listKeys[2]);
+			Assert.AreEqual(code,Assert.Throws<ApiException>(() => MountSaves.CreateFromDef(7,11,5)).Code);
+			Assert.AreEqual(4,listKeys.Count,"not tried again");
 		}
 
 		[TestMethod]
