@@ -648,6 +648,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - An image that could not be deleted, because its file is in use or a form shows it, stays on the screen and in its slot; before, it looked deleted.
 - Deleting an unmounted image that a form shows, or whose file is in use, says why it cannot be deleted; before, an error window came.
 - Item Info of an image in a hidden category leaves it there unless another category is picked; before, Save moved it to the first category of the list.
+- AI findings: a finding without a place in the image no longer stops the others, and no longer keeps the X-ray from being drawn.
 - TigerView: an image of its folder that cannot be filed has a line in the log that says why; before, it was passed over without a word.
 - Pasting an image or mount copies everything on it but the signature, drawings too (not after Copy without drawings), and also works with images stored in the database.
 - Drawing on an image needs Image Edit, and Signed Image Edit on a signed image.

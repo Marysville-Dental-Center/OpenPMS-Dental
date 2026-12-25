@@ -4777,7 +4777,7 @@ Here is the desired behavior:
 						return;
 					}
 				}
-				if(_listImageDraws[i].DrawType==ImageDrawType.Polygon){
+				if(_listImageDraws[i].DrawType==ImageDrawType.Polygon && _listImageDraws[i].GetPoints().Count>0){
 					//This supports changing color of a polygon by clicking in the middle
 					List<PointF> listPointFs=_listImageDraws[i].GetPoints();
 					using GraphicsPath graphicsPath=new GraphicsPath();
@@ -5251,7 +5251,7 @@ Here is the desired behavior:
 					xg.DrawEllipse(xbrush,rectangleF);
 				}
 			}
-			if(imageDraw.DrawType==ImageDrawType.Polygon){
+			if(imageDraw.DrawType==ImageDrawType.Polygon && imageDraw.GetPoints().Count>0){//bug 74
 				xg.SmoothingMode=XSmoothingMode.HighQuality;
 				List<XPoint> listXPoints=imageDraw.GetPointsForPDF();
 				XBrush xbrush=new SolidBrush(imageDraw.ColorDraw);
@@ -5306,7 +5306,7 @@ Here is the desired behavior:
 					g.FillEllipse(solidBrush,rectangleF);
 				}
 			}
-			if(imageDraw.DrawType==ImageDrawType.Polygon){
+			if(imageDraw.DrawType==ImageDrawType.Polygon && imageDraw.GetPoints().Count>0){//bug 74: GDI+ refuses one without points, and the whole image was not drawn
 				g.SmoothingMode=SmoothingMode.HighQuality;
 				List<PointF> listPointFs=imageDraw.GetPoints();
 				using SolidBrush solidBrush=new SolidBrush(imageDraw.ColorDraw);
@@ -5451,7 +5451,7 @@ Here is the desired behavior:
 						return;
 					}
 				}
-				if(_listImageDraws[i].DrawType==ImageDrawType.Polygon){
+				if(_listImageDraws[i].DrawType==ImageDrawType.Polygon && _listImageDraws[i].GetPoints().Count>0){
 					//This supports deleting a polygon by clicking in the middle
 					List<PointF> listPointFs=_listImageDraws[i].GetPoints();
 					using GraphicsPath graphicsPath=new GraphicsPath();

@@ -425,7 +425,7 @@ namespace OpenPmsDentalBusiness {
 						g.FillEllipse(solidBrush,rectangleF);
 					}
 				}
-				if(listImageDraws[i].DrawType==ImageDrawType.Polygon){
+				if(listImageDraws[i].DrawType==ImageDrawType.Polygon && listImageDraws[i].GetPoints().Count>0){//bug 74: GDI+ refuses one without points
 					g.SmoothingMode=SmoothingMode.HighQuality;
 					List<PointF> listPointFs=listImageDraws[i].GetPoints();
 					using SolidBrush solidBrush=new SolidBrush(listImageDraws[i].ColorDraw);

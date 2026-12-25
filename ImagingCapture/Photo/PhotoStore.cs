@@ -50,7 +50,8 @@ namespace ImagingCapture.Photo {
 	public sealed class PhotoSaveResult {
 		///<summary>The saved photo, or null when nothing was saved.</summary>
 		public Document Document { get; set; }
-		///<summary>"" when saved as planned. Set when nothing was saved, or when the photo was saved but could not be placed in its slot.</summary>
+		///<summary>"" when saved as planned. Set when nothing was saved, when the photo was saved but could not be placed in its slot, and when it is in
+		///its slot without the teeth or the rotation of the plan (MA-ROUTE-IMAGES).</summary>
 		public string Error { get; set; }="";
 		///<summary>True when the photo is in its slot (or is a quick photo, which has none).</summary>
 		public bool IsPlaced { get; set; }

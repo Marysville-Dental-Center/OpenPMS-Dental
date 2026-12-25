@@ -410,7 +410,14 @@ namespace ImagingCapture.Tests {
 			public Mount CreateMount(MountDef mountDef,long patNum,long categoryDefNum) => throw new NotSupportedException();
 			public PhotoMountState GetMountState(long mountNum) => PhotoMountState_;
 			public Document ImportPhoto(Bitmap bitmap,long categoryDefNum,long patNum) => throw new NotSupportedException();
-			public void UpdateDocument(Document document,Document documentOld) => ListUpdated.Add(document.Copy());
+			///<summary>Not null: the next change of a stored photo is refused.</summary>
+			public ApiException ExceptionUpdate;
+			public void UpdateDocument(Document document,Document documentOld) {
+				if(ExceptionUpdate!=null) {
+					throw ExceptionUpdate;
+				}
+				ListUpdated.Add(document.Copy());
+			}
 			public Document GetDocument(long docNum) => throw new NotSupportedException();
 			public void MoveToRetake(Document document,long mountNum,string slotLabel,long patNum) => throw new NotSupportedException();
 			public void DeleteDocument(Document document,long patNum) => throw new NotSupportedException();
@@ -437,6 +444,30 @@ namespace ImagingCapture.Tests {
 				Assert.IsFalse(result.IsPlaced);
 				filingStore.IsAway=true;
 				Assert.IsTrue(PhotoSaver.Save(photoFilingStore,bitmap,new PhotoShotPlan(),42,30).IsWaiting);
+			}
+		}
+
+		///<summary>The slot's rotation is a second save, which needs Image Edit: refused, the photo is in its slot without it, and whoever filed it is told.</summary>
+		[TestMethod]
+		public void APhotoWhoseRotationIsRefused_IsSaved_AndSaysSo() {
+			PhotoFilingStore photoFilingStore=new PhotoFilingStore(new FilingStore()) {
+				ExceptionUpdate=new ApiForbiddenException("updateDocument","not_granted","","Not authorized for Image Edit.") };
+			string folder=Path.Combine(Path.GetTempPath(),"opms-photo-"+Guid.NewGuid().ToString("N"));
+			try {
+				using(Bitmap bitmap=new Bitmap(8,6)) {
+					PhotoSaveResult result=PhotoSaver.Save(photoFilingStore,bitmap,new PhotoShotPlan { MountNum=7,MountItemNum=101,DegreesRotated=90 },42,30);
+					Assert.IsTrue(result.IsPlaced);
+					StringAssert.Contains(result.Error,"Not authorized for Image Edit.");
+					string error;
+					Assert.IsNotNull(PhotoQuarantine.WriteToFolder(folder,bitmap,new PhotoUnsaved { PatNum=42,PatientName="Doe, Jane",CategoryDefNum=30,DegreesRotated=90,
+						DateTimeTaken=new DateTime(2026,10,31,11,0,0) },out error),error);
+				}
+				bool isFiled;
+				StringAssert.Contains(PhotoQuarantine.FileOne(photoFilingStore,PhotoQuarantine.List(folder).Single(),out isFiled),"Not authorized for Image Edit.");
+				Assert.IsTrue(isFiled);
+			}
+			finally {
+				Directory.Delete(folder,true);
 			}
 		}
 

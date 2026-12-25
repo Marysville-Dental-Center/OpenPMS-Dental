@@ -543,7 +543,7 @@ namespace OpenPmsDental {
 				Flash();
 				string textSaved=photoShotPlan.GuideLabel!="" ? Lan.g(this,"Saved")+": "+photoShotPlan.GuideLabel : Lan.g(this,"Photo saved");
 				ShowInfo(textSaved);
-				ShowAlert("");
+				ShowAlert(photoSaveResult.Error);//in its slot, but without the teeth or the rotation of the plan; "" otherwise
 				RefreshGuide();
 			}
 			finally {

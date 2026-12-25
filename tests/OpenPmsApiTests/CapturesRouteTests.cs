@@ -148,6 +148,22 @@ namespace OpenPmsApi.Tests {
 			FormsKit.AssertJson("{'Kind':'Assigned','ReceivedAt':'"+FormsKit.ToText(_dateTime)+"','Text':'file x.bmp','TakenByUserNum':9}",body["Recovery"]);
 		}
 
+		///<summary>To another patient: Image Edit is enough in the window, so the file says what it is for; else the API would ask Image Create for it.</summary>
+		[TestMethod]
+		public void AReassignedImage_SaysSoWithItsFile() {
+			CaptureToFile captureToFile=Capture();
+			captureToFile.Recovery=new CaptureRecovery { Kind="Reassigned",ReceivedAt=_dateTime,TakenByUserNum=9,PatNumFrom=12,Reason="Wrong chart",Text="file x.bmp" };
+			CaptureSaves.File(captureToFile);
+			FormsKit.AssertJson("{'ReceivedAt':'"+FormsKit.ToText(_dateTime)+"'}",_kit.Api.ListFiles.Last().body["Reassign"]);
+			captureToFile.CaptureKey=Guid.NewGuid();
+			captureToFile.Recovery.Kind="Assigned";
+			CaptureSaves.File(captureToFile);
+			Assert.IsFalse(_kit.Api.ListFiles.Last().body.ContainsKey("Reassign"));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not granted");
+			ApiException ex=Assert.Throws<ApiException>(() => CaptureSaves.File(captureToFile));
+			Assert.AreEqual("Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.ImageCreate)+".",ex.Message);
+		}
+
 		[TestMethod]
 		public void WhatHappensWithoutAnImage_IsLoggedByItsKind() {
 			_kit.Api.Serve(ApiOperations.LogCaptureEvent,call => null);

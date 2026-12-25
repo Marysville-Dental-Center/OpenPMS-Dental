@@ -302,6 +302,8 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiOperations.DiscardMount,call => null);
 			Assert.IsTrue(MountSaves.Discard(40,"SessionRefused","The sensor is not connected."));
 			FormsKit.AssertJson("{'Reason':'SessionRefused','Text':'The sensor is not connected.'}",_kit.GetBody());
+			Assert.IsTrue(MountSaves.Discard(40,"SessionRefused",new string('x',1001)));
+			Assert.AreEqual(1000,((string)_kit.GetBody()["Text"]!).Length,"The API takes no longer one, and the empty mount would stay.");
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"mount_has_images","An image is in it.");
 			Assert.IsFalse(MountSaves.Discard(40,"SessionEmpty"));
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"too_old","It is older than a day.");

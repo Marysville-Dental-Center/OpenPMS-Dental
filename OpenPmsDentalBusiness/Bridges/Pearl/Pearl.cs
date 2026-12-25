@@ -487,8 +487,9 @@ Examples:
 			if(_listFindings==null && !SetPlaceNow()) {
 				return;
 			}
-			List<Annotation> listAnnotations=result.annotations.ToList();
-			List<ToothPart> listToothParts=result.toothParts.ToList();
+			List<Annotation> listAnnotations=(result.annotations??Array.Empty<Annotation>()).ToList();
+			//Bug 74: a finding without points draws nothing, and one that is missing its list must not take the others with it.
+			List<ToothPart> listToothParts=(result.toothParts??Array.Empty<ToothPart>()).Where(x => !x.polygon.IsNullOrEmpty()).ToList();
 			//Loop through annotations, create ImageDraw for each.
 			for(int i=0;i<listAnnotations.Count;i++) {
 				ImageDraw imageDraw=new ImageDraw();
@@ -497,7 +498,7 @@ Examples:
 				imageDraw.ImageAnnotVendor=EnumImageAnnotVendor.Pearl;
 				imageDraw.PearlLayer=CategoryToODCategory(listAnnotations[i].category_id);
 				if(imageDraw.PearlLayer==EnumCategoryOD.CariesIncipient 
-					&& listAnnotations[i].relationships.Any(x => x.prop_value.Contains("dentin") && x.metric_value>0.0f))
+					&& (listAnnotations[i].relationships??Array.Empty<Relationship>()).Any(x => x.prop_value.Contains("dentin") && x.metric_value>0.0f))
 				{
 					imageDraw.PearlLayer=EnumCategoryOD.CariesProgressed;
 				}
@@ -511,7 +512,7 @@ Examples:
 						listPointFsAnnotation.Add(pointF);
 					}
 					imageDraw.DrawType=ImageDrawType.Polygon;
-					imageDraw.Details=RelationshipsToReadableString(listAnnotations[i].relationships.ToList(),imageDraw.PearlLayer);
+					imageDraw.Details=RelationshipsToReadableString((listAnnotations[i].relationships??Array.Empty<Relationship>()).ToList(),imageDraw.PearlLayer);
 				}
 				else if(listAnnotations[i].line_segment!=null && listAnnotations[i].text!=null) {
 					//Process line segment
@@ -538,6 +539,9 @@ Examples:
 				else {
 					if(imageDraw.PearlLayer==EnumCategoryOD.Measurements) {
 						continue;//Skip measurement contour boxes. They only outline each tooth.
+					}
+					if(listAnnotations[i].contour_box==null) {
+						continue;//no place at all (bug 74)
 					}
 					//Process contour box 
 					int contourX=listAnnotations[i].contour_box.x;//Contour box point is given in pixels

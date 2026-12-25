@@ -80,8 +80,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 	public static class CaptureSaves {
 		public const string What="image";
+		private const string KindReassigned="Reassigned";
 		private const int _lengthLogTextMax=2000;
-		private const int _lengthTextMax=1000;
+		internal const int LengthTextMax=1000;
 		private const int _lengthShortMax=255;
 
 		///<summary>Files a capture. Throws ApiException: with IsToWait the caller keeps the image and sends the same later, by itself; with any other it keeps the image for a
@@ -95,8 +96,17 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			foreach(CaptureImage captureImage in captureToFile.ListImages) {
 				//The same file of the same capture has the same key at every try, also after the program was started again.
 				Guid fileKey=MakeKey(captureToFile.CaptureKey.ToString("D"),captureToFile.PatNum.ToString(CultureInfo.InvariantCulture),captureImage.Role,captureImage.File.Sha256);
-				string fileName=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",
-					new JsonObject { [nameof(Document.PatNum)]=captureToFile.PatNum,["Extension"]=captureImage.Extension },captureImage.File,fileKey).Value!.FileName;
+				JsonObject recordFile=new JsonObject { [nameof(Document.PatNum)]=captureToFile.PatNum,["Extension"]=captureImage.Extension };
+				if(captureToFile.Recovery?.Kind==KindReassigned) {//to another patient: Image Edit is enough, for the file too
+					recordFile["Reassign"]=new JsonObject { ["ReceivedAt"]=ToText(captureToFile.Recovery.ReceivedAt) };
+				}
+				string fileName;
+				try {
+					fileName=ImagesCalls.SendFile<DocumentFileStored>(ApiOperations.UploadDocumentFile,"Document",recordFile,captureImage.File,fileKey).Value!.FileName;
+				}
+				catch(ApiException ex) when(ex.Code==ImagesCalls.CodeNotGranted) {
+					throw ImagesCalls.MakeNotGranted(ex,captureToFile.Recovery?.Kind==KindReassigned ? EnumPermType.ImageEdit : EnumPermType.ImageCreate);
+				}
 				listStored.Add((fileKey,fileName));
 				JsonObject image=new JsonObject { ["Role"]=captureImage.Role,["FileKey"]=fileKey.ToString("D"),[nameof(Document.DocCategory)]=captureImage.DocCategory,
 					[nameof(Document.WindowingMin)]=captureImage.WindowingMin,[nameof(Document.WindowingMax)]=captureImage.WindowingMax };
@@ -154,13 +164,13 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			AddText(body,"LogText",captureToFile.LogText,_lengthLogTextMax);
 			if(captureToFile.Recovery!=null) {
 				CaptureRecovery captureRecovery=captureToFile.Recovery;
-				JsonObject recovery=new JsonObject { ["Kind"]=captureRecovery.Kind,["ReceivedAt"]=ToText(captureRecovery.ReceivedAt),["Text"]=Cut(captureRecovery.Text,_lengthTextMax),
+				JsonObject recovery=new JsonObject { ["Kind"]=captureRecovery.Kind,["ReceivedAt"]=ToText(captureRecovery.ReceivedAt),["Text"]=Cut(captureRecovery.Text,LengthTextMax),
 					["TakenByUserNum"]=SetupListCalls.ToKey(captureRecovery.TakenByUserNum) };
-				if(captureRecovery.Kind=="Reassigned") {
+				if(captureRecovery.Kind==KindReassigned) {
 					recovery["PatNumFrom"]=SetupListCalls.ToKey(captureRecovery.PatNumFrom);
-					recovery["Reason"]=Cut(captureRecovery.Reason,_lengthTextMax);
+					recovery["Reason"]=Cut(captureRecovery.Reason,LengthTextMax);
 				}
-				AddText(recovery,"CopyText",captureRecovery.CopyText,_lengthTextMax);
+				AddText(recovery,"CopyText",captureRecovery.CopyText,LengthTextMax);
 				body["Recovery"]=recovery;
 			}
 			return body;
@@ -192,7 +202,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>Before staff discard an image that is kept on a computer. Refused, or without an answer, it stays there.</summary>
 		public static void LogDiscarded(long patNum,DateTime receivedAt,string text) {
 			ImagesCalls.Save<ApiEmpty>(new object(),ApiOperations.LogCaptureDiscarded,new JsonObject { [nameof(Document.PatNum)]=SetupListCalls.ToKey(patNum),
-				["ReceivedAt"]=ToText(receivedAt),["Text"]=Cut(text,_lengthTextMax) });
+				["ReceivedAt"]=ToText(receivedAt),["Text"]=Cut(text,LengthTextMax) });
 		}
 		#endregion Retake, the slot's rotation, the log
 
@@ -207,7 +217,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 		}
 
-		private static string Cut(string text,int lengthMax) {
+		internal static string Cut(string text,int lengthMax) {
 			return text.Length<=lengthMax ? text : text.Substring(0,lengthMax);
 		}
 

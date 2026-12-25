@@ -70,6 +70,10 @@ namespace OpenPmsApi.Tests {
 		#region The answer
 		///<summary>The worker's step after the service answered. mountItem: the picture that was sent is the one of that slot.</summary>
 		private static void SaveResults(B.Document document,B.MountItem? mountItem,Size sizeImage,Size sizeSent,string requestId,params Annotation[] arrayAnnotations) {
+			SaveResult(document,mountItem,sizeImage,sizeSent,requestId,new Result { is_completed=true,annotations=arrayAnnotations,toothParts=Array.Empty<ToothPart>() });
+		}
+
+		private static void SaveResult(B.Document document,B.MountItem? mountItem,Size sizeImage,Size sizeSent,string requestId,Result result) {
 			using Bitmap bitmap=new Bitmap(sizeSent.Width,sizeSent.Height);
 			PearlBridge pearl=new PearlBridge { Document_=document,Bitmap_=bitmap,MountItem_=mountItem };
 			Set(pearl,"_documentSent",document.Copy());
@@ -77,7 +81,7 @@ namespace OpenPmsApi.Tests {
 			Set(pearl,"_pearlRequest",Request(requestId));
 			try {
 				typeof(PearlBridge).GetMethod("SaveResultsRouted",BindingFlags.NonPublic|BindingFlags.Instance)!
-					.Invoke(pearl,new object[] { new Result { is_completed=true,annotations=arrayAnnotations,toothParts=Array.Empty<ToothPart>() } });
+					.Invoke(pearl,new object[] { result });
 			}
 			catch(TargetInvocationException ex) {
 				throw ex.InnerException!;
@@ -128,6 +132,36 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Polling request-1 0",_kit.Api.Documents[_path]["Status"]+" "+_kit.Api.Documents[_path]["RequestId"]+" "+_kit.Api.Documents[_path]["Findings"]!.AsArray().Count);
 			_kit.Api.Documents.Remove(_path);
 			SaveResults(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-1",Line(10,20,30,40));//the image was deleted
+		}
+
+		private static Polygon[] Triangle() {
+			return new[] { new Polygon { x=0.1,y=0.1 },new Polygon { x=0.5,y=0.1 },new Polygon { x=0.5,y=0.5 } };
+		}
+
+		///<summary>Bug 74: a finding whose points are missing stopped the whole answer, and one with an empty list was stored as a drawing that cannot be drawn.</summary>
+		[TestMethod]
+		public void AFindingWithoutPoints_IsLeftOut_AndTheOthersAreSaved() {
+			Result result=new Result { is_completed=true,annotations=new[] { new Annotation { category_id=EnumCategory.Calculus,stroke_color="#FFFFFFFF",polygon=Array.Empty<Polygon>() },
+				new Annotation { category_id=EnumCategory.Calculus,stroke_color="#FFFFFFFF",polygon=Triangle() } },
+				toothParts=new[] { new ToothPart(),new ToothPart { polygon=Array.Empty<Polygon>() },new ToothPart { polygon=Triangle() } } };
+			SaveResult(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-1",result);
+			JsonObject body=_kit.GetBody();
+			Assert.AreEqual("Received 2",body["Status"]+" "+body["Findings"]!.AsArray().Count);
+			Assert.IsTrue(body["Findings"]!.AsArray().All(x => GetPoints(x!).Length==6));
+			result.annotations=null;
+			SaveResult(new B.Document { DocNum=81 },null,new Size(200,100),new Size(200,100),"request-1",result);
+			Assert.AreEqual(1,_kit.GetBody()["Findings"]!.AsArray().Count,"tooth parts alone");
+		}
+
+		///<summary>Bug 74: one that is stored already leaves the image and the other drawings on the screen.</summary>
+		[TestMethod]
+		public void AStoredDrawingWithoutPoints_DrawsNothing() {
+			using Bitmap bitmap=new Bitmap(20,20);
+			using Graphics g=Graphics.FromImage(bitmap);
+			B.ImageDraw imageDraw=new B.ImageDraw { DrawType=B.ImageDrawType.Polygon,ColorDraw=System.Drawing.Color.Red };
+			imageDraw.SetDrawingSegment(new List<PointF> { new PointF(0,0),new PointF(20,0),new PointF(20,20),new PointF(0,20) });
+			B.ImageHelper.DrawDrawings(g,0,new List<B.ImageDraw> { new B.ImageDraw { DrawType=B.ImageDrawType.Polygon,ColorDraw=System.Drawing.Color.Blue,DrawingSegment="" },imageDraw });
+			Assert.AreEqual(System.Drawing.Color.Red.ToArgb(),bitmap.GetPixel(10,10).ToArgb());
 		}
 		#endregion The answer
 

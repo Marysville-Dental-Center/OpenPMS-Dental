@@ -252,7 +252,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public static bool Discard(long mountNum,string reason,string text="") {
 			JsonObject body=new JsonObject { ["Reason"]=reason };
 			if(text!="") {
-				body["Text"]=text;
+				body["Text"]=CaptureSaves.Cut(text,CaptureSaves.LengthTextMax);//a longer one would be refused, and the empty mount would stay
 			}
 			try {
 				ImagesCalls.Save<ApiEmpty>(new object(),ApiOperations.DiscardMount,body,ImagesCalls.Path(_pathName,mountNum),what:What);

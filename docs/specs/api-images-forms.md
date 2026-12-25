@@ -871,6 +871,9 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     picked (`MountFindingsMoveDbTests.ItemInfoOfAnImageInAMountOfAHiddenCategory_LeavesItsCategory` and `ItemInfoOfASingleImageInAHiddenCategory_MovesItOnlyWhenAnotherIsPicked`, which fail without the fix).
 73. `WpfControlsOD/Bridges/TigerView.cs` (the folder it watches): every error was swallowed, and a file whose name or patient is not known was passed over, so nobody could find out why an image never came.
     **Fixed in the program**: one line in the log for each, with its place in the folder and the reason, without its name; the file stays (`TigerViewFolderDbTests`, which fails without the fix).
+74. `OpenPmsDentalBusiness/Bridges/Pearl/Pearl.cs` `ProcessResultsForOneImage`: a tooth part whose list of points was missing stopped the whole answer of the image analysis; one with an empty list was stored as a
+    drawing without points, which GDI+ refuses, so the image could not be drawn any more (also `ImageHelper.DrawDrawings`, `ControlImageDisplay.cs`). **Fixed in the program**: such a finding is left out, the others are
+    saved, and one that is stored already draws nothing (`AnalysisRouteTests.AFindingWithoutPoints_IsLeftOut_AndTheOthersAreSaved`, `AStoredDrawingWithoutPoints_DrawsNothing`, which fail without the fix).
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

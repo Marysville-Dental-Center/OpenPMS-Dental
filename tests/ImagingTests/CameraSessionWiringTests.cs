@@ -214,6 +214,7 @@ namespace ImagingTests {
 			int idxPlaced=capture.IndexOf("if(!photoSaveResult.IsPlaced) {");
 			int idxMark=capture.IndexOf("_model.MarkSaved(photoShotPlan,photoSaveResult.Document.DocNum);");
 			Assert.IsTrue(idxPlaced>0 && idxMark>idxPlaced,"A photo that is not in its slot leaves the slot next.");
+			StringAssert.Contains(capture,"ShowAlert(photoSaveResult.Error);","In its slot, but without the teeth or the rotation of the plan: said.");
 			int idxWaiting=capture.IndexOf("&& photoSaveResult.IsWaiting) {");//MA-ROUTE-IMAGES: only a photo that is saved by itself later fills its slot now
 			int idxMarkWaiting=capture.IndexOf("_model.MarkSaved(photoShotPlan,DocNumWaiting);");
 			Assert.IsTrue(idxWaiting>0 && idxMarkWaiting>idxWaiting && idxMarkWaiting<idxPlaced);

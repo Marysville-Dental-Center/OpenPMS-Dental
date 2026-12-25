@@ -3,7 +3,7 @@
 Design: [api-images-forms.md](../specs/api-images-forms.md) (7.2 says how it was built), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own. The other half of the same area, sheets,
 eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `a773682`. The API does not serve these operations yet: the specification alone says what they do.
 **The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. The two halves are one area and are switched on together. Changed with the
-area off too: bugs 70 to 73 ([section 9](../specs/api-images-forms.md#9-bugs-found)).
+area off too: bugs 70 to 74 ([section 9](../specs/api-images-forms.md#9-bugs-found)).
 
 Routed, a gesture is one save: the file, the rows, the findings of an image analysis that move with the image, and the line in the security log, all or nothing. The program writes none of these tables and no file of an
 image; the small pictures (thumbnails) are still files of its own. A refusal is shown, and the image goes back to how it is stored.
@@ -117,7 +117,7 @@ texts (`runImagesMaintenanceCheck`). Everything else asks Image Create in the pr
 | Save | Written directly | If the other part fails |
 |---|---|---|
 | Import, then Item Info; Cancel | nothing: two requests | cancelled: `deleteDocument` with `Reason: Cancelled` |
-| A photo in a slot with teeth the user chose for it | nothing: the photo, then its teeth | the photo is saved, and the user is told |
+| A photo in a slot with teeth the user chose for it, or a slot that turns its photos | nothing: the photo, then its teeth or rotation | the photo is saved in its slot, and the user is told |
 | A file of the folder that is watched, when the mount is full | nothing: `createDocument`, then `dropImageIntoMount` | it is a single image, which shows |
 | Delete of an image that a statement shows | before it: the statement lets go of it (statements' own area) | as today |
 
@@ -141,7 +141,7 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 12 | The description of a task's attachment, changed | no line | the line of an edit | no effect |
 | 13 | File names | patient's name and number | `<Label>_<time>_<random>` by the API | OWNER (2026-11-29: the API gives the name) |
 | 14 | A file with an ending of more than 20 characters | stored | refused before it is sent, with a text; the file stays where it is | no effect in practice |
-| 15 | A photo in a slot with teeth the user chose for it | Image Create | two saves, and Image Edit for the second; without it the photo is in its slot with the slot's teeth, and the user is told | CLOSE (API), 1 |
+| 15 | A photo in a slot with teeth the user chose for it, or a slot that turns its photos | no permission besides that of the session | two saves, and Image Edit for the second; without it the photo is in its slot with what the API gives it, and the user is told | CLOSE (API), 1 |
 | 16 | A new mount while the API is away | (the database is there) | refused before anything is captured: Mount/Acquire says so before the sensor is used | OWNER ("Unavailable until back", as 1); [for the owner](#for-the-owner-at-the-switch-on) |
 | 17 | Retake of an image that waits | (not possible) | refused until it is stored | none |
 | 18 | The same exposure filed twice (journal copy after a lost answer) | found by its time or the device's number | found by its key as well | none |
@@ -155,8 +155,8 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 
 ## To close by the API
 
-1. **`fileCapture`: teeth of an image in a slot** that differ from the slot's, for a photo whose teeth the user chose before it was taken. The API gives the slot's and takes no others. `PhotoSaver` changes them after it,
-   which needs Image Edit; when that is refused the photo is saved all the same.
+1. **`fileCapture`: teeth and rotation of a photo in a slot**, when they differ from what the API gives it: teeth that the user chose before it was taken, and the slot's rotation. `PhotoSaver` changes them after it, which needs
+   Image Edit; when that is refused the photo is saved all the same, and the user is told. `fileCapture` will take both; then the second save goes.
 
 Closed at `a773682`: a DICOM file without the mark "DICM" is kept as it is; the windows that keep a document without Image Create have an `Origin`; Item Info right after an import needs what the import needed, for a document that the
 same user made within the hour.

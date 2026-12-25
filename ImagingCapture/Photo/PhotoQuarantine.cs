@@ -271,7 +271,7 @@ namespace ImagingCapture.Photo {
 					return result.Error;
 				}
 				isFiled=true;
-				warning=result.IsPlaced ? "" : result.Error;//filed, but its slot, flip, rotation, teeth or time could not be set
+				warning=result.Error;//filed, but its slot, flip, rotation, teeth or time could not be set
 			}
 			try {
 				System.IO.File.Delete(photoUnsaved.PathImage);
