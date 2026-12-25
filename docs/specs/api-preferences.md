@@ -888,7 +888,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 |---|---|---|---|---|---|---|
 | `ImageWindowingMin` ° | int | 0 to 255 | `64` | Setup | F/FormImagingSetup.cs:118 | – |
 | `ImageWindowingMax` ° | int | 0 to 255 | `192` | Setup | F/FormImagingSetup.cs:119 | – |
-| `AtoZfolderUsed` | enum | `DataStorageType`: 0 InDatabase, 1 LocalAtoZ, 2 DropboxAtoZ, 3 SftpAtoZ; log line under SecurityAdmin | `1` | Setup; SecurityAdmin too for 0 | F/FormPath.cs:428; Frm/FrmAtoZFoldersCreate.xaml.cs:81 | – |
+| `AtoZfolderUsed` | enum | `DataStorageType`: 0 InDatabase, 1 LocalAtoZ, 2 DropboxAtoZ, 3 SftpAtoZ; log line under SecurityAdmin. Create AtoZ Folder sets it to 1 with only its own line, "Created AtoZ Folder" (Setup): a line of the API for the change is new there | `1` | Setup; SecurityAdmin too for 0 | F/FormPath.cs:428; Frm/FrmAtoZFoldersCreate.xaml.cs:81 | – |
 | `DocPath` | text | the image folder: must exist with folders A to Z | `C:\OpenPmsImages\` | Setup | F/FormPath.cs:429; Frm/FrmAtoZFoldersCreate.xaml.cs:80 | – |
 | `ExportPath` ° | text | a folder | `C:\OpenDentalExports\` | Setup | F/FormPath.cs:430 | – |
 | `LetterMergePath` ° | text | a folder | `C:\OpenDentalLetters\` | Setup | F/FormPath.cs:431 | – |
