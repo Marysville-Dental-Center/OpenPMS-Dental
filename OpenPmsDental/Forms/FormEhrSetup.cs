@@ -46,6 +46,7 @@ namespace OpenPmsDental {
 				//(docs/specs/ehr-rebuild-plan.md, section 5.1): the provider rows and the code system imports need Setup.
 				butProviderKeys.Visible=false;
 				butCodeImport.Visible=false;
+				butOIDs.Visible=false;//it changes the practice's identifiers; the code systems that stay are only looked at
 			}
 		}
 

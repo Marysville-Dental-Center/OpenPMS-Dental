@@ -504,6 +504,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Calc Weekly that stops with an error no longer takes the period's automatic overtime away.
 - **Look at who may set up decision support** (EHR, Decision Support, Setup): the headings `Show i` and `Edit CDS` were exchanged, so a user who was to see the info button may have the right to change the triggers. The
   headings are right now; the marks are as they were stored.
+- Setup, Chart, EHR: Internal OID Registry needs the Setup permission, as the other buttons that change something there.
 - EHR: the explanation of a measure (drug interaction checks, security risk analysis and three more) that was saved unchanged is no longer in the Audit Trail as a changed date.
 - EHR: deleting a counted event (a summary, reminder, electronic copy, education or reconciliation) from a list leaves a line in the Audit Trail, as from its own window.
 - EHR: a new educational resource must be about a problem, a medication, a smoking status or a lab result, as one that is changed.

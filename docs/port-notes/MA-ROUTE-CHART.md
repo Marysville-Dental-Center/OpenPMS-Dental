@@ -4,7 +4,7 @@ Design: [api-chart-clinical.md](../specs/api-chart-clinical.md) (7.1 says how it
 fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`; rounds 3 and 4 (specification `a71cb52`, `fe8ef7e`) with the service's code at `842ec40dd`; the medical labs' messages with `527b3abb`.
 **The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Fixed
 with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 42, 43, 44, 46,
-47, 48, 56, 58, 59, 60, 62 and 68 to 80, 83 and 84 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
+47, 48, 56, 58, 59, 60, 62 and 68 to 80 and 83 to 85 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line but where the table of differences says so. A refusal is shown in the API's words, nothing is saved, and the window stays open.
 
@@ -224,7 +224,11 @@ Closed by specification `7c43fd0` and service `db3b082`:
 
 ## Before the area is switched on
 
-- With procedures, or after them: completing an extraction writes the tooth marks from there. With patients, or after them: the orthodontic lock.
+- With procedures, or after them: completing an extraction writes the tooth marks from there, and completing any procedure the default encounter (`Encounters.InsertDefaultEncounter`). With the chart alone that encounter would go
+  through `createEncounter`, after the procedure is stored and with the Chart Module permission, which somebody who completes a visit from the schedule need not have; with procedures it is part of their save.
+- With patients, or after them: the orthodontic lock.
+- After e-mail, which is so in every build: `ApiArea.Email` is in `ApiRouting.AreasInThisBuild` already. The program's own reading of a Direct message stores its summary of care also without a patient (`PatNum` 0, on purpose: a match is
+  not certain, and the patient is chosen in the inbox later), which `createEhrSummaryCcd` refuses, and its change of the patient calls `EhrSummaryCcds.Update`, which stops; with e-mail routed the API does both and neither runs.
 - The list above; `DirectWriters.tsv`: these tables become `routed`.
 - **Every routed window tried once on a test system**, window by window, with the area on: open, save, a refusal, Delete and Cancel. The tests run the saves; no test has driven a routed window of the EHR's records and setup or of the
   dental school, and few of the others.

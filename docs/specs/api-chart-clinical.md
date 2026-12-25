@@ -858,6 +858,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
     although the same event's own window writes one. Rule: every delete writes it, `Ehr Measure Event was deleted.  Date: <d>  Type: <type>`. **Fixed** (`EhrMeasureEvents.Delete`); `deleteEhrMeasureEvent` does the same.
 84. **W** `F/FormEhrMeasureEventEdit.cs`: an explanation saved without a change (F/FormEHR.cs, five kinds) is logged as `Date was changed from: <d> to: <d>.`, because the new event's time has fractions of a second that the
     box does not show. Rule: the date is compared to the second. **Fixed.**
+85. **W** `F/FormEhrSetup.cs`: without the Setup permission every button of Setup, Chart, EHR that changes something is hidden, but Internal OID Registry, which changes the practice's identifiers, stayed. Rule: it is
+    hidden too; the lists of codes, which are only looked at, and Emergency Now stay for everybody. **Fixed**; `saveOidInternals` needs Setup.
 
 The value sets (3.9) are replaced through the API without a new table: its database account changes data only. The new codes go in with one statement, those no longer in the release go out with the next, and
 the release in `forksetting` and the signal come last. The program can live with the moment between them: it reads the codes into a list of its own, and reads it again at the signal.

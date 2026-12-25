@@ -83,6 +83,9 @@ Inventories and designs, as each is ready: setup lists, [part 1](api-setup-lists
 [accounting, time clock and supplies](api-accounting-time-supplies.md) (M-L).
 Accounting is switched on together with deposits and payments, supplies with the procedures or before them, the time clock by itself.
 Patients and family is switched on with the chart's area or after it: a sheet or an eForm that is imported changes both, and is one save with one line in the Audit Trail then.
+The chart is switched on with procedures or after them, never before: completing a procedure writes tooth marks and the default encounter. Alone, the chart would send that encounter as a save of its own, after the procedure is stored,
+and with the Chart Module permission, which not everybody who completes a visit has; with procedures it is part of their save. It also needs e-mail, which is routed in every build already
+([MA-ROUTE-CHART](../port-notes/MA-ROUTE-CHART.md#before-the-area-is-switched-on)).
 HL7 messages write the tables of most of these areas, so they have a design of their own: [HL7 messages](api-hl7.md). Its first step lets the areas be switched on at practices without HL7.
 
 **What the inventories changed:** M-B, M-D and M-E write each other's rows in ordinary use (reading the Treatment Plan module brings the plans in step with the procedures; moving an appointment re-dates its procedures), and cloning
