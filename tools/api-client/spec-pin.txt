@@ -136,8 +136,10 @@
 # sends, and a change of supplies that was not finished (docs/specs/alert-open-targets.md). No operation added.
 # CHARGES-NOT-FINISHED to 6f83ac7 with the patients whose charge could not be made or deleted in a run of finance, billing or late charges (WorkflowBillingChargeRun's Failures;
 # docs/specs/charges-not-finished.md) and the alert of such a run. No operation added.
+# CHARGES-NOT-FINISHED, second round, to 8f77b3a with the patients who owed nothing any more when a run of finance, billing or late charges went on (WorkflowBillingChargeRun's PaidSince
+# and PaidSincePatNums), a charge that was made whose balances the server still ages (aging_unfinished), and the limits of the two windows' amounts. No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=6f83ac7fd083b9b18146805f3aa3d8fae9185e59
+commit=8f77b3a7c0619caa382f42613da53fc218f9a4de
 version=1.0.0-draft
-bundle-sha256=804adcb0ecd1622d25e07e888a54c623377ccf1e9fc88493891a8c0b4f6bbb0d
+bundle-sha256=aa460617a22e4e986c0859141ee84830c59446ff5b580db10bb4603501aa5fe3
