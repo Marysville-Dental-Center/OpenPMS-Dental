@@ -140,7 +140,10 @@ namespace OpenPmsDental {
 			else {
 				codeValue=comboEncCodes.SelectedItem.ToString();
 			}
-			long insertedEncs=Encounters.InsertEncsFromProcDates(PIn.Date(textDateStart.Text),PIn.Date(textDateEnd.Text),codeValue,EncCodeSystem);
+			long insertedEncs=0;
+			if(!ClinicalL.TrySave(() => insertedEncs=Encounters.InsertEncsFromProcDates(PIn.Date(textDateStart.Text),PIn.Date(textDateEnd.Text),codeValue,EncCodeSystem))) {
+				return;
+			}
 			MessageBox.Show(Lan.g("FormEncounterTool","Number of encounters inserted:")+" "+insertedEncs.ToString());
 			if(PrefC.GetString(PrefName.CQMDefaultEncounterCodeValue)=="none") {
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Do you want to set this code as the default encounter code?")) {

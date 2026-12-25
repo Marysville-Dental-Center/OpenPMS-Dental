@@ -12,11 +12,26 @@ using System.Net;
 using System.IO;
 using CodeBase;
 using OpenPmsDental.UI;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormCDSSetup:FormODBase {
 		private List<CDSPermission> _listCDSPermissions;
 		private List<CDSPermission> _listCDSPermissionsOld;
+		///<summary>The columns after the user's name and group, in the grid's order: the heading, its width, the permission it names, and what a click on it changes.</summary>
+		private static readonly (string heading,int width,Func<CDSPermission,bool> funcGet,Action<CDSPermission> actionToggle)[] _arrayColumns=
+			new (string,int,Func<CDSPermission,bool>,Action<CDSPermission>)[] {
+				("Show CDS",80,x => x.ShowCDS,x => x.ShowCDS=!x.ShowCDS),
+				("Edit CDS",80,x => x.SetupCDS,x => x.SetupCDS=!x.SetupCDS),
+				("Show i",80,x => x.ShowInfobutton,x => x.ShowInfobutton=!x.ShowInfobutton),
+				("Source",80,x => x.EditBibliography,x => x.EditBibliography=!x.EditBibliography),
+				("Problem",80,x => x.ProblemCDS,x => x.ProblemCDS=!x.ProblemCDS),
+				("Medication",80,x => x.MedicationCDS,x => x.MedicationCDS=!x.MedicationCDS),
+				("Allergy",80,x => x.AllergyCDS,x => x.AllergyCDS=!x.AllergyCDS),
+				("Demographic",83,x => x.DemographicCDS,x => x.DemographicCDS=!x.DemographicCDS),
+				("Labs",80,x => x.LabTestCDS,x => x.LabTestCDS=!x.LabTestCDS),
+				("Vitals",80,x => x.VitalCDS,x => x.VitalCDS=!x.VitalCDS) };
 
 		public FormCDSSetup() {
 			InitializeComponent();
@@ -38,45 +53,7 @@ namespace OpenPmsDental {
 				if(_listCDSPermissions[i].CDSPermissionNum!=(long)gridMain.ListGridRows[e.Row].Tag) {
 					continue;
 				}
-				switch(e.Col){
-					case 0:
-					case 1:
-						//should never happen.
-						break;
-					case 2:
-						_listCDSPermissions[i].ShowCDS=!_listCDSPermissions[i].ShowCDS;
-						break;
-					case 3:
-						_listCDSPermissions[i].SetupCDS=!_listCDSPermissions[i].SetupCDS;
-						break;
-					case 4:
-						_listCDSPermissions[i].ShowInfobutton=!_listCDSPermissions[i].ShowInfobutton;
-						break;
-					case 5:
-						_listCDSPermissions[i].EditBibliography=!_listCDSPermissions[i].EditBibliography;
-						break;
-					case 6:
-						_listCDSPermissions[i].ProblemCDS=!_listCDSPermissions[i].ProblemCDS;
-						break;
-					case 7:
-						_listCDSPermissions[i].MedicationCDS=!_listCDSPermissions[i].MedicationCDS;
-						break;
-					case 8:
-						_listCDSPermissions[i].AllergyCDS=!_listCDSPermissions[i].AllergyCDS;
-						break;
-					case 9:
-						_listCDSPermissions[i].DemographicCDS=!_listCDSPermissions[i].DemographicCDS;
-						break;
-					case 10:
-						_listCDSPermissions[i].LabTestCDS=!_listCDSPermissions[i].LabTestCDS;
-						break;
-					case 11:
-						_listCDSPermissions[i].VitalCDS=!_listCDSPermissions[i].VitalCDS;
-						break;
-					default:
-						//should never happen.
-						break;
-				}
+				_arrayColumns[e.Col-2].actionToggle(_listCDSPermissions[i]);
 				break;
 			}
 			FillGrid();
@@ -90,26 +67,9 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(column);
 			column=new GridColumn("Group Name",120);
 			gridMain.Columns.Add(column);
-			column=new GridColumn("Show CDS",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Show i",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Edit CDS",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Source",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Problem",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Medication",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Allergy",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Demographic",83,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Labs",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
-			column=new GridColumn("Vitals",80,HorizontalAlignment.Center);
-			gridMain.Columns.Add(column);
+			foreach((string heading,int width,_,_) in _arrayColumns) {
+				gridMain.Columns.Add(new GridColumn(heading,width,HorizontalAlignment.Center));
+			}
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			List<Userod> listUserods=Userods.GetDeepCopy(true);
@@ -118,27 +78,14 @@ namespace OpenPmsDental {
 			for(int i=0;i<listUserods.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(listUserods[i].UserName);
-				for(int g=0;g<userGroupArray.Length;g++) {//group name.
-					if(!listUserods[i].IsInUserGroup(userGroupArray[g].UserGroupNum)) {
-						continue;
-					}
-					row.Cells.Add(userGroupArray[g].Description);
-					break;
-				}
+				row.Cells.Add(userGroupArray.FirstOrDefault(x => listUserods[i].IsInUserGroup(x.UserGroupNum))?.Description??"");//group name.
 				for(int p=0;p<_listCDSPermissions.Count;p++) {
 					if(listUserods[i].UserNum!=_listCDSPermissions[p].UserNum) {
 						continue;
 					}
-					row.Cells.Add((_listCDSPermissions[p].ShowCDS						?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].SetupCDS					?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].ShowInfobutton		?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].EditBibliography	?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].ProblemCDS				?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].MedicationCDS			?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].AllergyCDS				?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].DemographicCDS		?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].LabTestCDS				?"X":""));//"X" if user has permission
-					row.Cells.Add((_listCDSPermissions[p].VitalCDS					?"X":""));//"X" if user has permission
+					foreach((_,_,Func<CDSPermission,bool> funcGet,_) in _arrayColumns) {
+						row.Cells.Add(funcGet(_listCDSPermissions[p]) ? "X" : "");//"X" if user has permission
+					}
 					row.Tag=_listCDSPermissions[p].CDSPermissionNum;//used to edit correct permission.
 					break;
 				}
@@ -158,6 +105,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, of the users who changed, with their lines in the security log
+				if(ClinicalL.TrySave(() => EhrSetupSaves.SaveCdsPermissions(_listCDSPermissions,_listCDSPermissionsOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			for(int i=0;i<_listCDSPermissions.Count;i++) {
 				//TODO:instead of updating all permissions. Update only the permissions neccesary.
 				if(_listCDSPermissions[i].UserNum!=_listCDSPermissionsOld[i].UserNum) {

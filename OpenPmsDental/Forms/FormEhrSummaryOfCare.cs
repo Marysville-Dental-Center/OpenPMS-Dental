@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Xml;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrSummaryOfCare:FormODBase {
@@ -65,8 +66,15 @@ namespace OpenPmsDental {
 			if(FrmReferralsPatient.IsDialogCancel) {
 				return;
 			}
-			_listHistorySent[gridSent.GetSelectedIndex()].FKey=FrmReferralsPatient.RefAttachNum;
-			EhrMeasureEvents.Update(_listHistorySent[gridSent.GetSelectedIndex()]);
+			EhrMeasureEvent ehrMeasureEvent=_listHistorySent[gridSent.GetSelectedIndex()];
+			EhrMeasureEvent ehrMeasureEventOld=ehrMeasureEvent.Copy();
+			ehrMeasureEvent.FKey=FrmReferralsPatient.RefAttachNum;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				ClinicalL.TrySave(() => HealthSaves.SaveRow(ehrMeasureEvent,ehrMeasureEventOld,isNew:false),ehrMeasureEvent,ehrMeasureEventOld);
+			}
+			else {
+				EhrMeasureEvents.Update(ehrMeasureEvent);
+			}
 			FillGridSent();
 		}
 
@@ -309,14 +317,13 @@ namespace OpenPmsDental {
 			newMeasureEvent.EventType = EhrMeasureEventType.SummaryOfCareProvidedToDr;
 			newMeasureEvent.PatNum = PatCur.PatNum;
 			newMeasureEvent.FKey=FrmReferralsPatient.RefAttachNum;//Can be 0 if user didn't pick a referral for some reason.
-			long fkey=EhrMeasureEvents.Insert(newMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(newMeasureEvent));
 			newMeasureEvent=new EhrMeasureEvent();
 			newMeasureEvent.DateTEvent=DateTime.Now;
-			newMeasureEvent.FKey=fkey;
 			newMeasureEvent.EventType=EhrMeasureEventType.SummaryOfCareProvidedToDrElectronic;
 			newMeasureEvent.PatNum=PatCur.PatNum;
 			newMeasureEvent.FKey=FrmReferralsPatient.RefAttachNum;//Can be 0 if user didn't pick a referral for some reason.
-			EhrMeasureEvents.Insert(newMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(newMeasureEvent));
 			FillGridSent();
 			MessageBox.Show("Exported"+GetPageNotWrittenMessage(reasonPage));
 		}
@@ -378,13 +385,13 @@ namespace OpenPmsDental {
 				newMeasureEvent.EventType=EhrMeasureEventType.SummaryOfCareProvidedToDr;
 				newMeasureEvent.PatNum=PatCur.PatNum;
 				newMeasureEvent.FKey=FrmReferralsPatient.RefAttachNum;//Can be 0 if user didn't pick a referral for some reason.
-				EhrMeasureEvents.Insert(newMeasureEvent);
+				ClinicalL.TrySave(() => EhrMeasureEvents.Insert(newMeasureEvent));
 				newMeasureEvent=new EhrMeasureEvent();
 				newMeasureEvent.DateTEvent=DateTime.Now;
 				newMeasureEvent.EventType=EhrMeasureEventType.SummaryOfCareProvidedToDrElectronic;
 				newMeasureEvent.PatNum=PatCur.PatNum;
 				newMeasureEvent.FKey=FrmReferralsPatient.RefAttachNum;//Can be 0 if user didn't pick a referral for some reason.
-				EhrMeasureEvents.Insert(newMeasureEvent);
+				ClinicalL.TrySave(() => EhrMeasureEvents.Insert(newMeasureEvent));
 				FillGridSent();
 			}
 			Cursor=Cursors.Default;
@@ -420,7 +427,7 @@ namespace OpenPmsDental {
 				measureEvent.EventType = EhrMeasureEventType.SummaryOfCareProvidedToDr;
 				measureEvent.FKey=FrmReferralsPatient.RefAttachNum;
 				measureEvent.PatNum = PatCur.PatNum;
-				EhrMeasureEvents.Insert(measureEvent);
+				ClinicalL.TrySave(() => EhrMeasureEvents.Insert(measureEvent));
 				FillGridSent();
 			}		
 		}
@@ -459,7 +466,9 @@ namespace OpenPmsDental {
 			ehrSummaryCcd.ContentSummary=text;
 			ehrSummaryCcd.DateSummary=DateTime.Today;
 			ehrSummaryCcd.PatNum=PatCur.PatNum;
-			EhrSummaryCcds.Insert(ehrSummaryCcd);
+			if(!ClinicalL.TrySave(() => EhrSummaryCcds.Insert(ehrSummaryCcd))) {
+				return;
+			}
 			FillGridRec();
 			DisplayCCD(text,PatCur);
 		}
@@ -470,7 +479,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<gridSent.SelectedIndices.Length;i++) {
-				EhrMeasureEvents.Delete(_listHistorySent[gridSent.SelectedIndices[i]].EhrMeasureEventNum);
+				if(!ClinicalL.TrySave(() => EhrMeasureEvents.Delete(_listHistorySent[gridSent.SelectedIndices[i]].EhrMeasureEventNum))) {
+					break;
+				}
 			}
 			FillGridSent();
 		}

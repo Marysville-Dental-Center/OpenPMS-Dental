@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrCarePlanEdit:FormODBase {
@@ -43,8 +44,9 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			EhrCarePlans.Delete(_ehrCarePlan.EhrCarePlanNum);
-			DialogResult=DialogResult.OK;
+			if(ClinicalL.TrySave(() => EhrCarePlans.Delete(_ehrCarePlan.EhrCarePlanNum))) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -60,9 +62,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Missing SNOMED CT goal");
 				return;
 			}
+			EhrCarePlan ehrCarePlanOld=_ehrCarePlan.Clone();
 			_ehrCarePlan.DatePlanned=date;
 			_ehrCarePlan.SnomedEducation=_snomedGoal.SnomedCode;
 			_ehrCarePlan.Instructions=textInstructions.Text;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(_ehrCarePlan,ehrCarePlanOld,_ehrCarePlan.IsNew),_ehrCarePlan,ehrCarePlanOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(_ehrCarePlan.IsNew) {
 				EhrCarePlans.Insert(_ehrCarePlan);
 			}

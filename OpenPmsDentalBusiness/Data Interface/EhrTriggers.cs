@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -1219,6 +1221,9 @@ namespace OpenPmsDentalBusiness{
 				ehrTrigger.EhrTriggerNum=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrTrigger);
 				return ehrTrigger.EhrTriggerNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(ehrTrigger);
+			}
 			return Crud.EhrTriggerCrud.Insert(ehrTrigger);
 		}
 
@@ -1228,6 +1233,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrTrigger);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(ehrTrigger);
+				return;
+			}
 			Crud.EhrTriggerCrud.Update(ehrTrigger);
 		}
 
@@ -1235,6 +1244,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long ehrTriggerNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrTriggerNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<EhrTrigger>(ehrTriggerNum);
 				return;
 			}
 			string command= "DELETE FROM ehrtrigger WHERE EhrTriggerNum = "+POut.Long(ehrTriggerNum);

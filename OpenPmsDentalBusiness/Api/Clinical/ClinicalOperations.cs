@@ -16,7 +16,11 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>The tables whose rows are saved one by one, or as a list, by the one adapter.</summary>
 		private static readonly Type[] _arrayTypesRows=new[] { typeof(Allergy),typeof(AllergyDef),typeof(Disease),typeof(DiseaseDef),typeof(MedicationPat),typeof(Medication),
 			typeof(FamilyHealth),typeof(RxPat),typeof(ToothInitial),typeof(OrthoHardware),typeof(OrthoHardwareSpec),typeof(OrthoRx),typeof(MedicalOrder),
-			typeof(LabPanel),typeof(LabResult) };
+			typeof(LabPanel),typeof(LabResult),
+			//The EHR's records
+			typeof(EhrMeasureEvent),typeof(EhrNotPerformed),typeof(EhrCarePlan),typeof(Encounter),typeof(Intervention),typeof(EhrAptObs),typeof(EhrAmendment),
+			//The EHR's setup
+			typeof(EhrTrigger),typeof(ReminderRule),typeof(EduResource),typeof(VaccineDef),typeof(DrugManufacturer),typeof(DrugUnit) };
 
 		private static readonly ApiOperation[] _arrayOperations=new[] {
 			//Health history
@@ -24,7 +28,12 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			ApiOperations.ReconcilePatientMedications,ApiOperations.ConvertPatientAllergy,ApiOperations.ConvertPatientProblem,ApiOperations.MergeAllergyDefs,
 			ApiOperations.MergeDiseaseDefs,ApiOperations.FillDiseaseDefSnomedCodes,ApiOperations.MergeMedications,ApiOperations.ImportMedications,
 			ApiOperations.FindOrCreateMedication,ApiOperations.SaveVitalsign,ApiRowTables.Get<Vitalsign>().Get!,ApiRowTables.Get<Vitalsign>().Delete!,
-			ApiOperations.GetEhrNotPerformed,ApiOperations.DeleteEhrNotPerformed,
+			//The EHR's records
+			ApiOperations.GetVaccinePatWhole,ApiOperations.SaveVaccinePat,ApiRowTables.Get<VaccinePat>().Get!,ApiRowTables.Get<VaccinePat>().Delete!,
+			ApiRowTables.Get<EhrSummaryCcd>().Create!,
+			ApiOperations.SaveEhrAmendmentFile,ApiOperations.DeleteEhrAmendmentFile,ApiOperations.CreateEncountersFromProcedures,
+			//The EHR's setup
+			ApiOperations.SaveCdsPermissions,ApiOperations.SaveOidInternals,ApiRowTables.Get<HieClinic>().GetAll!,ApiRowTables.Get<HieClinic>().ReplaceAll!,
 			//Prescriptions
 			ApiOperations.PrintRxPats,ApiOperations.SyncErxPrescriptions,ApiOperations.SetErxGuids,ApiOperations.RecordErxOpened,ApiOperations.RecordPdmpAccess,
 			ApiOperations.SetOidExternal,

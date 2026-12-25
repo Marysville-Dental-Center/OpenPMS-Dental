@@ -8,6 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrVaccinePatEdit:FormODBase {
@@ -20,6 +21,8 @@ namespace OpenPmsDental {
 		private List<Provider> _listProviders;
 		private List<VaccineDef> _listVaccineDefs;
 		private List<DrugUnit> _listDrugUnits;
+		///<summary>MA-ROUTE-CHART: the vaccine with its observations as they were opened, "" for a new one.</summary>
+		private string _eTag="";
 
 		public FormEhrVaccinePatEdit() {
 			InitializeComponent();
@@ -27,6 +30,11 @@ namespace OpenPmsDental {
 		}
 
 		private void FormVaccinePatEdit_Load(object sender,EventArgs e) {
+			List<VaccineObs> listVaccineObses=null;
+			if(ClinicalCalls.IsOn() && !IsNew && !ClinicalL.TrySave(() => VaccinePatCur=EhrSaves.GetVaccine(VaccinePatCur.VaccinePatNum,out listVaccineObses,out _eTag))) {
+				butSave.Enabled=false;//MA-ROUTE-CHART: refused, or the API is away: to look at only
+				butDelete.Enabled=false;
+			}
 			Patient pat=Patients.GetLim(VaccinePatCur.PatNum);
 			if(pat.Age!=0 && pat.Age<3) {
 				labelDocument.Text="Document reason not given below.  Reason can include a contraindication due to a specific allergy, adverse effect, intollerance, or specific disease.";//less leeway with reasons for kids.
@@ -141,7 +149,7 @@ namespace OpenPmsDental {
 			listAction.Items.Clear();
 			listAction.Items.AddEnums<VaccineAction>();
 			listAction.SetSelectedEnum(VaccinePatCur.ActionCode);
-			_listVaccineObservations=VaccineObses.GetForVaccine(VaccinePatCur.VaccinePatNum);
+			_listVaccineObservations=listVaccineObses??VaccineObses.GetForVaccine(VaccinePatCur.VaccinePatNum);
 			FillObservations();
 		}
 
@@ -312,8 +320,9 @@ namespace OpenPmsDental {
 			if(MessageBox.Show("Delete?","Delete?",MessageBoxButtons.OKCancel)==DialogResult.Cancel) {
 				return;
 			}
-			VaccinePats.Delete(VaccinePatCur.VaccinePatNum);
-			DialogResult=DialogResult.OK;
+			if(ClinicalL.TrySave(() => VaccinePats.Delete(VaccinePatCur.VaccinePatNum))) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -375,6 +384,12 @@ namespace OpenPmsDental {
 			VaccinePatCur.AdministrationSite=(VaccineAdministrationSite)comboAdministrationSite.SelectedIndex;
 			VaccinePatCur.AdministrationNoteCode=listAdministrationNote.GetSelected<VaccineAdministrationNote>();
 			VaccinePatCur.ActionCode=listAction.GetSelected<VaccineAction>();
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, with its observations
+				if(ClinicalL.TrySave(() => EhrSaves.SaveVaccine(VaccinePatCur,_listVaccineObservations,_listVaccineObservationGroups,_eTag))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(IsNew) {
 				VaccinePats.Insert(VaccinePatCur);
 			}

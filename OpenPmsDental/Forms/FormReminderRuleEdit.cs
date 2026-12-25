@@ -7,12 +7,15 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormReminderRuleEdit:FormODBase {
 		public ReminderRule ReminderRuleCur = new ReminderRule();
 		//both the RuleCur.ReminderCriterion and RuleCur.CriterionFK will be altered below in response to user actions.
 		public bool IsNew;
+		///<summary>As it was opened.</summary>
+		private ReminderRule _reminderRuleOld;
 
 		public FormReminderRuleEdit() {
 			InitializeComponent();
@@ -21,6 +24,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormReminderRuleEdit_Load(object sender,EventArgs e) {
+			_reminderRuleOld=ReminderRuleCur.Clone();
 			for(int i=0;i<Enum.GetNames(typeof(EhrCriterion)).Length;i++) {
 				comboReminderCriterion.Items.Add(Enum.GetNames(typeof(EhrCriterion))[i]);
 			}
@@ -159,8 +163,9 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 			}
 			else {
-				ReminderRules.Delete(ReminderRuleCur.ReminderRuleNum);
-				DialogResult=DialogResult.OK;
+				if(ClinicalL.TrySave(() => ReminderRules.Delete(ReminderRuleCur.ReminderRuleNum))) {
+					DialogResult=DialogResult.OK;
+				}
 			}
 		}
 
@@ -224,6 +229,12 @@ namespace OpenPmsDental {
 			ReminderRuleCur.Message=textReminderMessage.Text;
 			if(ReminderRuleCur.Message=="") {
 				MessageBox.Show("Reminder will be saved with no reminder message.");
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(ReminderRuleCur,_reminderRuleOld,IsNew))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(IsNew) {
 				ReminderRules.Insert(ReminderRuleCur);

@@ -206,7 +206,7 @@ namespace OpenPmsDental {
 			ehrMeasureEventNew.EventType=EhrMeasureEventType.MedicationReconcile;
 			ehrMeasureEventNew.PatNum=PatientCur.PatNum;
 			ehrMeasureEventNew.MoreInfo="";
-			EhrMeasureEvents.Insert(ehrMeasureEventNew);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEventNew));
 			FillReconcilesGrid();
 		}
 
@@ -216,7 +216,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<gridReconcileEvents.SelectedIndices.Length;i++) {
-				EhrMeasureEvents.Delete(_listEhrMeasureEvents[gridReconcileEvents.SelectedIndices[i]].EhrMeasureEventNum);
+				if(!ClinicalL.TrySave(() => EhrMeasureEvents.Delete(_listEhrMeasureEvents[gridReconcileEvents.SelectedIndices[i]].EhrMeasureEventNum))) {
+					break;
+				}
 			}
 			FillReconcilesGrid();
 		}

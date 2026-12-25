@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
@@ -2050,6 +2051,10 @@ namespace OpenPmsDentalBusiness {
 		///(ImageStore.CleanAmdAttach). Returns the amendment as stored. The window releases the old file before calling this. The object passed in is
 		///not changed, and when the replacement fails it throws with the amendment still on its old file (RestoreAfterFailedReplace).</summary>
 		public static EhrAmendment ReplaceAmendmentFile(EhrAmendment ehrAmendment,string pathImportFrom) {
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API stores the file under a name of its own, and then removes the old one
+				string extension=Path.GetExtension(pathImportFrom);
+				return EhrSaves.SaveAmendmentFile(ehrAmendment,File.ReadAllBytes(pathImportFrom),extension=="" ? ".jpg" : extension);
+			}
 			//ImportAmdAttach sets the new name on the object it is given before it stores the file, so it gets a copy.
 			EhrAmendment ehrAmendmentWork=ehrAmendment.Clone();
 			EhrAmendment ehrAmendmentNew;
@@ -2068,6 +2073,9 @@ namespace OpenPmsDentalBusiness {
 		///(ImageStore.ImportAmdAttach), then removes the old file (ImageStore.CleanAmdAttach). Returns the amendment as stored. The object passed in is
 		///not changed, and when the replacement fails it throws with the amendment still on its old file (RestoreAfterFailedReplace).</summary>
 		public static EhrAmendment ReplaceAmendmentFile(EhrAmendment ehrAmendment,Bitmap bitmap) {
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				return EhrSaves.SaveAmendmentFile(ehrAmendment,ToJpg(bitmap),".jpg");
+			}
 			//ImportAmdAttach sets the new name on the object it is given, and stores it on the row, before it stores the file.
 			EhrAmendment ehrAmendmentWork=ehrAmendment.Clone();
 			EhrAmendment ehrAmendmentNew;
@@ -2080,6 +2088,15 @@ namespace OpenPmsDentalBusiness {
 			}
 			RemoveOldAmendmentFile(ehrAmendment.FileName,ehrAmendmentNew.FileName);
 			return ehrAmendmentNew;
+		}
+
+		///<summary>The picture as ImageStore.ImportAmdAttach stores it: a JPG at this computer's scan quality.</summary>
+		private static byte[] ToJpg(Bitmap bitmap) {
+			using EncoderParameters encoderParameters=new EncoderParameters(1);
+			encoderParameters.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,(long)ComputerPrefs.LocalComputer.ScanDocQuality);
+			using MemoryStream memoryStream=new MemoryStream();
+			bitmap.Save(memoryStream,ImageCodecInfo.GetImageEncoders().First(x => x.MimeType=="image/jpeg"),encoderParameters);
+			return memoryStream.ToArray();
 		}
 
 		///<summary>After a replacement of the amendment's file that failed (S0-6): the amendment stays on its old file, which is still there because it
@@ -2139,6 +2156,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes the amendment's file; the row stays, with an empty file name (ImageStore.DeleteAmdAttach).</summary>
 		public static void DeleteAmendmentFile(EhrAmendment ehrAmendment) {
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				EhrSaves.DeleteAmendmentFile(ehrAmendment);
+				return;
+			}
 			ImageStore.DeleteAmdAttach(ehrAmendment);
 		}
 		#endregion Methods - Adding, replacing and deleting

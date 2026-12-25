@@ -6,6 +6,8 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDental {
 	//OS-DATA (docs/specs/od-service-jobs-api.md, section 4): the OpenPMS API's HieExport jobs write the CCDs (one job per setting here), so the
@@ -14,6 +16,8 @@ namespace OpenPmsDental {
 	public partial class FormHieSetup:FormODBase {
 		private long _clinicNumPreviouslySelected;
 		private List<HieClinic> _listHieClinics;
+		///<summary>As they were opened.</summary>
+		private List<HieClinic> _listHieClinicsOld;
 		///<summary>OS-DATA: this computer has an OpenPMS API address.</summary>
 		private bool _hasApiAddress;
 		///<summary>OS-DATA: the API's HIE export jobs, read off the UI thread at load; null while reading.</summary>
@@ -29,6 +33,7 @@ namespace OpenPmsDental {
 
 		private void FormHieSetup_Load(object sender,EventArgs e) {
 			_listHieClinics=HieClinics.Refresh();
+			_listHieClinicsOld=_listHieClinics.Select(x => SetupListsL.Copy(x)).ToList();
 			AddNeededHieClinic(0);
 			if(PrefC.HasClinicsEnabled) {
 				comboClinic.ClinicNumSelected=0;
@@ -183,7 +188,14 @@ namespace OpenPmsDental {
 				if(question!="" && !MsgBox.Show(this,MsgBoxButtons.YesNo,question)) {
 					return;
 				}
-				HieClinics.Sync(_listHieClinics);
+				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+					if(!ClinicalL.TrySave(() => ApiRows.Sync(_listHieClinics,_listHieClinicsOld))) {
+						return;
+					}
+				}
+				else {
+					HieClinics.Sync(_listHieClinics);
+				}
 				DialogResult=DialogResult.OK;
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {

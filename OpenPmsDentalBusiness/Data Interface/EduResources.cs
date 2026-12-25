@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -95,6 +97,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eduResourceNum);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<EduResource>(eduResourceNum);
+				return;
+			}
 			string command= "DELETE FROM eduresource WHERE EduResourceNum = "+POut.Long(eduResourceNum);
 			Db.NonQ(command);
 		}
@@ -105,6 +111,9 @@ namespace OpenPmsDentalBusiness{
 				eduResource.EduResourceNum=Meth.GetLong(MethodBase.GetCurrentMethod(),eduResource);
 				return eduResource.EduResourceNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(eduResource);
+			}
 			return Crud.EduResourceCrud.Insert(eduResource);
 		}
 
@@ -112,6 +121,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Update(EduResource eduResource) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eduResource);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(eduResource);
 				return;
 			}
 			Crud.EduResourceCrud.Update(eduResource);

@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -124,7 +125,12 @@ namespace OpenPmsDentalBusiness{
 		public static void ApplyRoot(string root,bool overwriteChildren) {
 			//No remoting role check; GetAll and Update do their own.
 			List<OIDInternal> listOIDInternals=GetAll();
+			List<OIDInternal> listOIDInternalsOld=listOIDInternals.Select(x => x.Copy()).ToList();
 			ApplyRootToList(listOIDInternals,root,overwriteChildren);
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				EhrSetupSaves.SaveOids(listOIDInternals,listOIDInternalsOld);
+				return;
+			}
 			for(int i=0;i<listOIDInternals.Count;i++) {
 				Update(listOIDInternals[i]);
 			}
@@ -150,9 +156,26 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<OIDInternal>(MethodBase.GetCurrentMethod(),IDType);
 			}
-			InsertMissingValues();//
+			bool isRouted=ClinicalCalls.IsOn();
+			if(!isRouted) {
+				InsertMissingValues();//
+			}
 			string command="SELECT * FROM oidinternal WHERE IDType='"+IDType.ToString()+"'";//should only return one row.
-			return Crud.OIDInternalCrud.SelectOne(command);
+			OIDInternal oIDInternal=Crud.OIDInternalCrud.SelectOne(command);
+			if(isRouted && oIDInternal==null) {//MA-ROUTE-CHART: the API makes the row with its first save
+				return new OIDInternal { IDType=IDType,IDRoot="" };
+			}
+			return oIDInternal;
+		}
+
+		///<summary>A row for each kind that has none, not stored: the API makes it with its first save.</summary>
+		public static void AddMissing(List<OIDInternal> listOIDInternals) {
+			Meth.NoCheckMiddleTierRole();
+			foreach(IdentifierType identifierType in Enum.GetValues(typeof(IdentifierType))) {
+				if(!listOIDInternals.Any(x => x.IDType==identifierType)) {
+					listOIDInternals.Add(new OIDInternal { IDType=identifierType,IDRoot="" });
+				}
+			}
 		}
 
 		///<summary>There should always be one entry in the DB per IdentifierType enumeration.</summary>
@@ -161,6 +184,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
+			ClinicalCalls.CheckDirect("OIDInternals.InsertMissingValues");//MA-ROUTE-CHART: AddMissing
 			//string command= "SELECT COUNT(*) FROM oidinternal";
 			//if(PIn.Long(Db.GetCount(command))==Enum.GetValues(typeof(IdentifierType)).Length) {
 			//	return;//The DB table has the right count. Which means there is probably nothing wrong with the values in it. This may need to be enhanced if customers have any issues.
@@ -194,9 +218,16 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OIDInternal>>(MethodBase.GetCurrentMethod());
 			}
-			InsertMissingValues();//there should always be one entry in the DB for each IdentifierType enumeration, insert any missing
+			bool isRouted=ClinicalCalls.IsOn();
+			if(!isRouted) {
+				InsertMissingValues();//there should always be one entry in the DB for each IdentifierType enumeration, insert any missing
+			}
 			string command="SELECT * FROM oidinternal";
-			return Crud.OIDInternalCrud.SelectMany(command);
+			List<OIDInternal> listOIDInternals=Crud.OIDInternalCrud.SelectMany(command);
+			if(isRouted) {//MA-ROUTE-CHART
+				AddMissing(listOIDInternals);
+			}
+			return listOIDInternals;
 		}
 
 		///<summary></summary>
@@ -205,6 +236,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),oIDInternal);
 				return;
 			}
+			ClinicalCalls.CheckDirect("OIDInternals.Update");//MA-ROUTE-CHART: EhrSetupSaves.SaveOids
 			Crud.OIDInternalCrud.Update(oIDInternal);
 		}
 

@@ -82,7 +82,7 @@ namespace OpenPmsDental {
 				newMeasureEvent.EventType=EhrMeasureEventType.EducationProvided;
 				newMeasureEvent.PatNum=patCur.PatNum;
 				newMeasureEvent.MoreInfo=eduResourceList[e.Row].ResourceUrl;
-				EhrMeasureEvents.Insert(newMeasureEvent);
+				ClinicalL.TrySave(() => EhrMeasureEvents.Insert(newMeasureEvent));
 				FillGridProvided();
 			}
 		}
@@ -112,7 +112,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<gridProvided.SelectedIndices.Length;i++) {
-				EhrMeasureEvents.Delete(eduMeasureProvidedList[gridProvided.SelectedIndices[i]].EhrMeasureEventNum);
+				if(!ClinicalL.TrySave(() => EhrMeasureEvents.Delete(eduMeasureProvidedList[gridProvided.SelectedIndices[i]].EhrMeasureEventNum))) {
+					break;
+				}
 			}
 			FillGridProvided();
 		}

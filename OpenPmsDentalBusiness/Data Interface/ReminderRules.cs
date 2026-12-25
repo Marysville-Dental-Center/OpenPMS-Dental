@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -13,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 				reminderRule.ReminderRuleNum=Meth.GetLong(MethodBase.GetCurrentMethod(),reminderRule);
 				return reminderRule.ReminderRuleNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(reminderRule);
+			}
 			return Crud.ReminderRuleCrud.Insert(reminderRule);
 		}
 
@@ -22,6 +27,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reminderRule);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(reminderRule);
+				return;
+			}
 			Crud.ReminderRuleCrud.Update(reminderRule);
 		}
 
@@ -29,6 +38,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long reminderRuleNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reminderRuleNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<ReminderRule>(reminderRuleNum);
 				return;
 			}
 			string command= "DELETE FROM reminderrule WHERE ReminderRuleNum = "+POut.Long(reminderRuleNum);

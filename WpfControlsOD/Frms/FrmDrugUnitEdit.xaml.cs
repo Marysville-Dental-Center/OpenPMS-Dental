@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FrmDrugUnitEdit:FrmODBase {
@@ -36,7 +37,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				DrugUnits.Delete(DrugUnitCur.DrugUnitNum);
+				if(!ClinicalL.TrySave(() => DrugUnits.Delete(DrugUnitCur.DrugUnitNum))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
@@ -56,6 +59,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Bank fields are not allowed.");
 				return;
 			}
+			DrugUnit drugUnitOld=DrugUnitCur.Copy();
 			DrugUnitCur.UnitIdentifier=textUnitIdentifier.Text;
 			DrugUnitCur.UnitText=textUnitText.Text;
 			if(IsNew) {
@@ -63,7 +67,14 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Unit with this identifier already exists.");
 					return;
 				}
-				DrugUnits.Insert(DrugUnitCur);
+				if(!ClinicalL.TrySave(() => DrugUnits.Insert(DrugUnitCur),DrugUnitCur,drugUnitOld)) {
+					return;
+				}
+			}
+			else if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!ClinicalL.TrySave(() => HealthSaves.SaveRow(DrugUnitCur,drugUnitOld,isNew:false),DrugUnitCur,drugUnitOld)) {
+					return;
+				}
 			}
 			else {
 				DrugUnits.Update(DrugUnitCur);

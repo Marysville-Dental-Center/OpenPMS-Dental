@@ -104,7 +104,7 @@ namespace OpenPmsDental {
 				moreInfo=gridMain.ListGridRows[gridMain.GetSelectedIndex()].Cells[1].Text;
 			}
 			newMeasureEvent.MoreInfo=moreInfo;
-			EhrMeasureEvents.Insert(newMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(newMeasureEvent));
 			FillGridProvided();
 		}
 
@@ -114,7 +114,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<gridProvided.SelectedIndices.Length;i++) {
-				EhrMeasureEvents.Delete(reminderSentList[gridProvided.SelectedIndices[i]].EhrMeasureEventNum);
+				if(!ClinicalL.TrySave(() => EhrMeasureEvents.Delete(reminderSentList[gridProvided.SelectedIndices[i]].EhrMeasureEventNum))) {
+					break;
+				}
 			}
 			FillGridProvided();
 		}

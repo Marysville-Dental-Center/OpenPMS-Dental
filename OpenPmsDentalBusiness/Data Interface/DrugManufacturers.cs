@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -82,6 +84,9 @@ namespace OpenPmsDentalBusiness{
 				drugManufacturer.DrugManufacturerNum=Meth.GetLong(MethodBase.GetCurrentMethod(),drugManufacturer);
 				return drugManufacturer.DrugManufacturerNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(drugManufacturer);
+			}
 			return Crud.DrugManufacturerCrud.Insert(drugManufacturer);
 		}
 
@@ -91,6 +96,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),drugManufacturer);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(drugManufacturer);
+				return;
+			}
 			Crud.DrugManufacturerCrud.Update(drugManufacturer);
 		}
 
@@ -98,6 +107,15 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long drugManufacturerNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),drugManufacturerNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				try {
+					HealthSaves.DeleteRow<DrugManufacturer>(drugManufacturerNum);
+				}
+				catch(Api.ApiException ex) when(ex.Code=="in_use") {
+					throw new ApplicationException(Lans.g("FormDrugUnitEdit","Cannot delete: DrugManufacturer is in use by VaccineDef."),ex);
+				}
 				return;
 			}
 			//validation

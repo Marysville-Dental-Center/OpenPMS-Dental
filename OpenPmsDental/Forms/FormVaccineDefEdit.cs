@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormVaccineDefEdit:FormODBase {
@@ -51,7 +52,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				VaccineDefs.Delete(VaccineDefCur.VaccineDefNum);
+				if(!ClinicalL.TrySave(() => VaccineDefs.Delete(VaccineDefCur.VaccineDefNum))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
@@ -69,6 +72,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a manufacturer.");
 				return;
 			}
+			VaccineDef vaccineDefOld=VaccineDefCur.Copy();
 			VaccineDefCur.CVXCode=textCVXCode.Text;
 			VaccineDefCur.VaccineName=textVaccineName.Text;
 			VaccineDefCur.DrugManufacturerNum=_listDrugManufacturers[comboManufacturer.SelectedIndex].DrugManufacturerNum;
@@ -79,7 +83,14 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"CVX Code already exists for the chosen manufacturer.");
 					return;
 				}
-				VaccineDefs.Insert(VaccineDefCur);
+				if(!ClinicalL.TrySave(() => VaccineDefs.Insert(VaccineDefCur),VaccineDefCur,vaccineDefOld)) {
+					return;
+				}
+			}
+			else if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!ClinicalL.TrySave(() => HealthSaves.SaveRow(VaccineDefCur,vaccineDefOld,isNew:false),VaccineDefCur,vaccineDefOld)) {
+					return;
+				}
 			}
 			else {
 				VaccineDefs.Update(VaccineDefCur);

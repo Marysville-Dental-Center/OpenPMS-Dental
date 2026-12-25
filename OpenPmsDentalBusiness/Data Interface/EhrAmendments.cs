@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -30,6 +32,9 @@ namespace OpenPmsDentalBusiness{
 				ehrAmendment.EhrAmendmentNum=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrAmendment);
 				return ehrAmendment.EhrAmendmentNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(ehrAmendment);
+			}
 			return Crud.EhrAmendmentCrud.Insert(ehrAmendment);
 		}
 
@@ -55,6 +60,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrAmendment);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(ehrAmendment);
+				return;
+			}
 			Crud.EhrAmendmentCrud.Update(ehrAmendment);
 		}
 
@@ -62,6 +71,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long ehrAmendmentNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrAmendmentNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<EhrAmendment>(ehrAmendmentNum);
 				return;
 			}
 			string command= "DELETE FROM ehramendment WHERE EhrAmendmentNum = "+POut.Long(ehrAmendmentNum);

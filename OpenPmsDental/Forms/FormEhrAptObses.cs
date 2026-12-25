@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.HL7;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrAptObses:FormODBase {
@@ -87,7 +88,7 @@ namespace OpenPmsDental {
 			EhrAptObs obs=(EhrAptObs)gridObservations.ListGridRows[e.Row].Tag;
 			using FormEhrAptObsEdit formE=new FormEhrAptObsEdit(obs);
 			if(formE.ShowDialog()==DialogResult.OK) {
-				if(obs.EhrAptObsNum!=0) {//Was not deleted.
+				if(obs.EhrAptObsNum!=0 && !ClinicalCalls.IsOn()) {//Was not deleted. MA-ROUTE-CHART: else saved by the window
 					EhrAptObses.Update(obs);
 				}
 				FillGridObservations();
@@ -100,7 +101,9 @@ namespace OpenPmsDental {
 			obs.AptNum=_appt.AptNum;
 			using FormEhrAptObsEdit formE=new FormEhrAptObsEdit(obs);
 			if(formE.ShowDialog()==DialogResult.OK) {
-				EhrAptObses.Insert(obs);
+				if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: else saved by the window
+					EhrAptObses.Insert(obs);
+				}
 				FillGridObservations();
 			}
 		}

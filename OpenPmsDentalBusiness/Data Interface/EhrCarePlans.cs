@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -22,6 +24,9 @@ namespace OpenPmsDentalBusiness{
 				ehrCarePlan.EhrCarePlanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrCarePlan);
 				return ehrCarePlan.EhrCarePlanNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(ehrCarePlan);
+			}
 			return Crud.EhrCarePlanCrud.Insert(ehrCarePlan);
 		}
 
@@ -31,6 +36,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrCarePlan);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(ehrCarePlan);
+				return;
+			}
 			Crud.EhrCarePlanCrud.Update(ehrCarePlan);
 		}
 
@@ -38,6 +47,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long ehrCarePlanNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrCarePlanNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<EhrCarePlan>(ehrCarePlanNum);
 				return;
 			}
 			string command= "DELETE FROM ehrcareplan WHERE EhrCarePlanNum = "+POut.Long(ehrCarePlanNum);

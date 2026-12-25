@@ -274,7 +274,7 @@ namespace OpenPmsDental {
 			ehrMeasureEvent.EventType=EhrMeasureEventType.SummaryOfCareProvidedToDr;
 			ehrMeasureEvent.PatNum=patient.PatNum;
 			ehrMeasureEvent.FKey=refAttachNum;//Can be 0 if user didn't pick a referral for some reason.
-			EhrMeasureEvents.Insert(ehrMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 		}
 
 		private void butAddTo_Click(object sender,EventArgs e) {

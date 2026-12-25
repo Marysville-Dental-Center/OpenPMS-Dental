@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 			EhrMeasureEvent ehrMeasureEvent=new EhrMeasureEvent();
 			ehrMeasureEvent.DateTEvent=DateTime.Now;
 			ehrMeasureEvent.EventType=EhrMeasureEventType.PatientList;
-			EhrMeasureEvents.Insert(ehrMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 			FillGrid();
 		}
 

@@ -8,11 +8,14 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEduResourceEdit:FormODBase {
 		public bool IsNew;
 		public EduResource EduResourceCur;
+		///<summary>As it was opened: the buttons that pick what it is about change EduResourceCur at once.</summary>
+		private EduResource _eduResourceOld;
 
 		public FormEduResourceEdit() {
 			InitializeComponent();
@@ -20,6 +23,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEduResourceEdit_Load(object sender,EventArgs e) {
+			if(EduResourceCur.SmokingSnoMed==null) {
+				EduResourceCur.SmokingSnoMed="";//a new one: Save asks by "" whether it is about anything
+			}
+			_eduResourceOld=EduResourceCur.Copy();
 			if(EduResourceCur.DiseaseDefNum!=0) {
 				DiseaseDef diseaseDef=DiseaseDefs.GetItem(EduResourceCur.DiseaseDefNum);
 				textProblem.Text=diseaseDef.DiseaseName;
@@ -132,8 +139,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this educational resource?")) {
 				return;
 			}
-			EduResources.Delete(EduResourceCur.EduResourceNum);
-			DialogResult=DialogResult.OK;
+			if(ClinicalL.TrySave(() => EduResources.Delete(EduResourceCur.EduResourceNum))) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -174,6 +182,12 @@ namespace OpenPmsDental {
 			EduResourceCur.LabResultName=textLabTestName.Text;
 			EduResourceCur.LabResultCompare=textCompareValue.Text;
 			EduResourceCur.ResourceUrl=textUrl.Text;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(EduResourceCur,_eduResourceOld,IsNew))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(IsNew) {
 				EduResources.Insert(EduResourceCur);
 			}

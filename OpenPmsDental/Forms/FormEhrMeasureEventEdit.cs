@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	///<summary>Only used for editing smoking documentation.</summary>
@@ -97,6 +98,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its line in the security log
+				if(ClinicalL.TrySave(() => EhrMeasureEvents.Delete(_measureEventCur.EhrMeasureEventNum))) {
+					DialogResult=DialogResult.Cancel;
+				}
+				return;
+			}
 			string logEntry=Lan.g(this,"Ehr Measure Event was deleted.")+"  "
 				+Lan.g(this,"Date")+": "+PIn.DateT(textDateTime.Text)+"  "
 				+Lan.g(this,"Type")+": "+_measureEventCur.EventType.ToString();//the line has the patient's number
@@ -124,6 +131,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
+			EhrMeasureEvent ehrMeasureEventOld=_measureEventCur.Copy();
 			List<string> listLogEdits=new List<string>();
 			if(_measureEventCur.MoreInfo!=textMoreInfo.Text) {
 				listLogEdits.Add(Lan.g(this,"More Info was changed."));
@@ -136,6 +144,12 @@ namespace OpenPmsDental {
 			if(textTobaccoStartDate.Visible && textTobaccoDesireToQuit.Visible) {
 				_measureEventCur.DateStartTobacco=PIn.Date(textTobaccoStartDate.Text);
 				_measureEventCur.TobaccoCessationDesire=PIn.Byte(textTobaccoDesireToQuit.Text);
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its line in the security log
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(_measureEventCur,ehrMeasureEventOld,isNew:false),_measureEventCur,ehrMeasureEventOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(listLogEdits.Count>0) {
 				listLogEdits.Insert(0,Lan.g(this,"EHR Measure Event was edited."));

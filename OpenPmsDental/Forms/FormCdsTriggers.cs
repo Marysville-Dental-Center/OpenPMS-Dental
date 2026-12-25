@@ -97,7 +97,7 @@ namespace OpenPmsDental {
 			ehrMeasureEvent.DateTEvent=DateTime.Now;
 			ehrMeasureEvent.EventType=EhrMeasureEventType.ClinicalInterventionRules;
 			ehrMeasureEvent.MoreInfo=Lan.g(this,"Triggers currently enabled")+": "+ListEhrTriggers.Count;
-			EhrMeasureEvents.Insert(ehrMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 		}
 
 	}

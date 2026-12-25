@@ -10,6 +10,8 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Xml;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -75,6 +77,9 @@ namespace OpenPmsDentalBusiness{
 				ehrSummaryCcd.EhrSummaryCcdNum=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrSummaryCcd);
 				return ehrSummaryCcd.EhrSummaryCcdNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(ehrSummaryCcd);
+			}
 			return Crud.EhrSummaryCcdCrud.Insert(ehrSummaryCcd);
 		}
 
@@ -93,6 +98,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrSummaryCcd);
 				return;
 			}
+			ClinicalCalls.CheckDirect("EhrSummaryCcds.Update");//MA-ROUTE-CHART: with its e-mail, which the API moves
 			Crud.EhrSummaryCcdCrud.Update(ehrSummaryCcd);
 		}
 

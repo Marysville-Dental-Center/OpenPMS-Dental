@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrAptObsEdit:FormODBase {
@@ -179,7 +180,9 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 			}
 			else {
-				EhrAptObses.Delete(_ehrAptObsCur.EhrAptObsNum);
+				if(!ClinicalL.TrySave(() => EhrAptObses.Delete(_ehrAptObsCur.EhrAptObsNum))) {
+					return;
+				}
 				_ehrAptObsCur.EhrAptObsNum=0;//Signal to the calling code that the object has been deleted.
 				DialogResult=DialogResult.OK;
 			}
@@ -200,6 +203,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Missing value.");
 				return;
 			}
+			EhrAptObs ehrAptObsOld=_ehrAptObsCur.Clone();
 			_ehrAptObsCur.IdentifyingCode=ehrAptObsId;
 			_ehrAptObsCur.ValType=(EhrAptObsType)listValueType.SelectedIndex;
 			if(_ehrAptObsCur.ValType==EhrAptObsType.Coded) {
@@ -228,6 +232,10 @@ namespace OpenPmsDental {
 			_ehrAptObsCur.UcumCode="";
 			if(comboUnits.Enabled) {
 				_ehrAptObsCur.UcumCode=comboUnits.Items[comboUnits.SelectedIndex].ToString();
+			}
+			//MA-ROUTE-CHART: saved here, so that the window stays open when it is refused; else by the list that opened it.
+			if(ClinicalCalls.IsOn() && !ClinicalL.TrySave(() => HealthSaves.SaveRow(_ehrAptObsCur,ehrAptObsOld,_ehrAptObsCur.IsNew),_ehrAptObsCur,ehrAptObsOld)) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

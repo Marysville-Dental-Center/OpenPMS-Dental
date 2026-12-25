@@ -76,7 +76,7 @@ namespace OpenPmsDental {
 			newMeasureEvent.DateTEvent = DateTime.Now;
 			newMeasureEvent.EventType = EhrMeasureEventType.ClinicalSummaryProvidedToPt;
 			newMeasureEvent.PatNum = PatCur.PatNum;
-			EhrMeasureEvents.Insert(newMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(newMeasureEvent));
 			FillGridEHRMeasureEvents();
 			MessageBox.Show("Exported"+FormEhrSummaryOfCare.GetPageNotWrittenMessage(reasonPage));
 		}
@@ -150,7 +150,7 @@ namespace OpenPmsDental {
 			newMeasureEvent.DateTEvent=DateTime.Now;
 			newMeasureEvent.EventType=EhrMeasureEventType.ClinicalSummaryProvidedToPt;
 			newMeasureEvent.PatNum=PatCur.PatNum;
-			EhrMeasureEvents.Insert(newMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(newMeasureEvent));
 			FillGridEHRMeasureEvents();//This will cause the measure event to show in the grid below the popup message on the next line.  Reassures the user that the event was immediately recorded.
 			MsgBox.Show(this,"Clinical Summary Sent");
 		}
@@ -178,7 +178,7 @@ namespace OpenPmsDental {
 				measureEvent.DateTEvent = DateTime.Now;
 				measureEvent.EventType = EhrMeasureEventType.ClinicalSummaryProvidedToPt;
 				measureEvent.PatNum = PatCur.PatNum;
-				EhrMeasureEvents.Insert(measureEvent);
+				ClinicalL.TrySave(() => EhrMeasureEvents.Insert(measureEvent));
 				FillGridEHRMeasureEvents();
 			}		
 		}
@@ -209,7 +209,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<gridEHRMeasureEvents.SelectedIndices.Length;i++) {
-				EhrMeasureEvents.Delete(summariesSentList[gridEHRMeasureEvents.SelectedIndices[i]].EhrMeasureEventNum);
+				if(!ClinicalL.TrySave(() => EhrMeasureEvents.Delete(summariesSentList[gridEHRMeasureEvents.SelectedIndices[i]].EhrMeasureEventNum))) {
+					break;
+				}
 			}
 			FillGridEHRMeasureEvents();
 		}

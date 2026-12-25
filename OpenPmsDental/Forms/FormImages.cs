@@ -322,7 +322,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				ClearShowing();//release the file
-				EobAmendmentFiles.DeleteAmendmentFile(_ehrAmendment);//the file; the row stays with an empty file name
+				SetupListsL.TrySave(() => EobAmendmentFiles.DeleteAmendmentFile(_ehrAmendment));//the file; the row stays with an empty file name
 			}
 			FillList();
 			ShowSelected();

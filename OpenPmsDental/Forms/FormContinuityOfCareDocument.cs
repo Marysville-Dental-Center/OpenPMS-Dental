@@ -35,7 +35,7 @@ namespace OpenPmsDental {
 				ehrMeasureEvent.DateTEvent=DateTime.Now;
 				ehrMeasureEvent.EventType=EhrMeasureEventType.ClinicalSummaryProvidedToPt;
 				ehrMeasureEvent.PatNum=PatCur.PatNum;
-				EhrMeasureEvents.Insert(ehrMeasureEvent);
+				ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 			}
 		}
 
@@ -70,7 +70,7 @@ namespace OpenPmsDental {
 			ehrMeasureEvent.DateTEvent=DateTime.Now;
 			ehrMeasureEvent.EventType=EhrMeasureEventType.ClinicalSummaryProvidedToPt;
 			ehrMeasureEvent.PatNum=PatCur.PatNum;
-			EhrMeasureEvents.Insert(ehrMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 			MessageBox.Show(Lan.g(this,"File has been exported.")+FormEhrSummaryOfCare.GetPageNotWrittenMessage(reasonPage));
 		}
 

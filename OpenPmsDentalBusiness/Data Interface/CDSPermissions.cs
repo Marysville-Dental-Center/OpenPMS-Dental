@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -26,9 +28,24 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<CDSPermission>>(MethodBase.GetCurrentMethod());
 			}
-			InsertMissingValues();
+			bool isRouted=ClinicalCalls.IsOn();
+			if(!isRouted) {
+				InsertMissingValues();
+			}
 			string command="SELECT * FROM cdspermission";
-			return Crud.CDSPermissionCrud.SelectMany(command);
+			List<CDSPermission> listCDSPermissions=Crud.CDSPermissionCrud.SelectMany(command);
+			if(isRouted) {//MA-ROUTE-CHART: the API makes a user's row with its first save; until then the user is shown without permissions
+				AddMissing(listCDSPermissions,Userods.GetDeepCopy(isShort:true).Select(x => x.UserNum));
+			}
+			return listCDSPermissions;
+		}
+
+		///<summary>A row for each of these users who has none, not stored: its key is the user's, below zero.</summary>
+		public static void AddMissing(List<CDSPermission> listCDSPermissions,IEnumerable<long> enumerableUserNums) {
+			Meth.NoCheckMiddleTierRole();
+			foreach(long userNum in enumerableUserNums.Where(x => !listCDSPermissions.Exists(y => y.UserNum==x)).ToList()) {
+				listCDSPermissions.Add(new CDSPermission { CDSPermissionNum=-userNum,UserNum=userNum });
+			}
 		}
 
 		///<summary>Inserts one row per UserOD if they do not have one already.</summary>
@@ -51,6 +68,7 @@ namespace OpenPmsDentalBusiness{
 				cDSPermission.CDSPermissionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),cDSPermission);
 				return cDSPermission.CDSPermissionNum;
 			}
+			ClinicalCalls.CheckDirect("CDSPermissions.Insert");//MA-ROUTE-CHART: EhrSetupSaves.SaveCdsPermissions
 			return Crud.CDSPermissionCrud.Insert(cDSPermission);
 		}
 
@@ -60,6 +78,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),cDSPermission);
 				return;
 			}
+			ClinicalCalls.CheckDirect("CDSPermissions.Update");
 			Crud.CDSPermissionCrud.Update(cDSPermission);
 		}
 		

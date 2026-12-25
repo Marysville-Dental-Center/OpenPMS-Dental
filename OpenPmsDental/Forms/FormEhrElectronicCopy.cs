@@ -57,7 +57,7 @@ namespace OpenPmsDental {
 			measureEvent.EventType = EhrMeasureEventType.ElectronicCopyRequested;
 			measureEvent.PatNum = PatCur.PatNum;
 			measureEvent.MoreInfo = "";
-			EhrMeasureEvents.Insert(measureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(measureEvent));
 			FillGrid();
 		}
 
@@ -81,7 +81,7 @@ namespace OpenPmsDental {
 				measureEvent.EventType = EhrMeasureEventType.ElectronicCopyRequested;
 				measureEvent.PatNum = PatCur.PatNum;
 				measureEvent.MoreInfo = "";
-				EhrMeasureEvents.Insert(measureEvent);
+				ClinicalL.TrySave(() => EhrMeasureEvents.Insert(measureEvent));
 			}
 			//Always add an event for providing the electronic copy
 			measureEvent = new EhrMeasureEvent();
@@ -89,7 +89,7 @@ namespace OpenPmsDental {
 			measureEvent.EventType = EhrMeasureEventType.ElectronicCopyProvidedToPt;
 			measureEvent.PatNum = PatCur.PatNum;
 			measureEvent.MoreInfo = "";
-			EhrMeasureEvents.Insert(measureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(measureEvent));
 			FillGrid();
 		}
 
@@ -171,7 +171,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				EhrMeasureEvents.Delete(listHistory[gridMain.SelectedIndices[i]].EhrMeasureEventNum);
+				if(!ClinicalL.TrySave(() => EhrMeasureEvents.Delete(listHistory[gridMain.SelectedIndices[i]].EhrMeasureEventNum))) {
+					break;
+				}
 			}
 			FillGrid();
 		}

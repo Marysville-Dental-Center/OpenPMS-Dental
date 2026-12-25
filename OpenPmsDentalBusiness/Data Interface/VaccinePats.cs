@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -22,6 +23,7 @@ namespace OpenPmsDentalBusiness{
 				vaccinePat.VaccinePatNum=Meth.GetLong(MethodBase.GetCurrentMethod(),vaccinePat);
 				return vaccinePat.VaccinePatNum;
 			}
+			ClinicalCalls.CheckDirect("VaccinePats.Insert");//MA-ROUTE-CHART: EhrSaves.SaveVaccine
 			return Crud.VaccinePatCrud.Insert(vaccinePat);
 		}
 
@@ -31,6 +33,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),vaccinePat);
 				return;
 			}
+			ClinicalCalls.CheckDirect("VaccinePats.Update");
 			Crud.VaccinePatCrud.Update(vaccinePat);
 		}
 
@@ -38,6 +41,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long vaccinePatNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),vaccinePatNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: with its observations
+				HealthSaves.DeleteRow<VaccinePat>(vaccinePatNum);
 				return;
 			}
 			string command= "DELETE FROM vaccinepat WHERE VaccinePatNum = "+POut.Long(vaccinePatNum);

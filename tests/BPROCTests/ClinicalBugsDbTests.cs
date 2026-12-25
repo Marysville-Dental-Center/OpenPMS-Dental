@@ -43,6 +43,45 @@ namespace BPROCTests {
 			return DataCore.GetScalar(command);
 		}
 
+		#region Decision support permissions and educational resources (bugs 76 and 77)
+		///<summary>Bug 76: "Show i" gave the right to edit decision support, and "Edit CDS" the info button.</summary>
+		[TestMethod]
+		public void DecisionSupportPermissions_EachHeadingNamesWhatAClickChanges() {
+			Userod userod=UserodT.CreateUser();
+			WindowRig.Run(() => {
+				using FormCDSSetup formCDSSetup=new FormCDSSetup();
+				Load(formCDSSetup,"FormCDSSetup_Load");
+				GridOD gridOD=WindowRig.Get<GridOD>(formCDSSetup,"gridMain");
+				void Click(string heading) {
+					int row=gridOD.ListGridRows.ToList().FindIndex(x => x.Cells[0].Text==userod.UserName);
+					int col=gridOD.Columns.ToList().FindIndex(x => x.Heading==heading);
+					WindowRig.CallWith(formCDSSetup,"gridMain_CellClick",new ODGridClickEventArgs(col,row,MouseButtons.Left));
+					Assert.AreEqual("X",gridOD.ListGridRows[row].Cells[col].Text,heading);
+				}
+				Click("Show i");
+				Click("Source");
+				WindowRig.Call(formCDSSetup,"butSave_Click");
+			});
+			CDSPermission cDSPermission=CDSPermissions.GetForUser(userod.UserNum);
+			Assert.AreEqual((false,true,true),(cDSPermission.SetupCDS,cDSPermission.ShowInfobutton,cDSPermission.EditBibliography));
+		}
+
+		///<summary>Bug 77: a new one was saved without anything it is about, with a lab result that had no name or comparison.</summary>
+		[TestMethod]
+		public void EducationalResource_ANewOneAboutNothing_IsNotSaved() {
+			string url="https://example.com/"+Guid.NewGuid().ToString("N");
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormEduResourceEdit formEduResourceEdit=new FormEduResourceEdit { IsNew=true,EduResourceCur=new EduResource() };
+				Load(formEduResourceEdit,"FormEduResourceEdit_Load");
+				WindowRig.Get<Control>(formEduResourceEdit,"textUrl").Text=url;
+				WindowRig.Call(formEduResourceEdit,"butSave_Click");
+				Assert.AreNotEqual(DialogResult.OK,formEduResourceEdit.DialogResult);
+			});
+			StringAssert.Contains(listMessages.Single(),"Please Select a valid problem, medication, or lab result.");
+			Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM eduresource WHERE ResourceUrl='"+url+"'"));
+		}
+		#endregion Decision support permissions and educational resources (bugs 76 and 77)
+
 		#region Allergies (bug 1)
 		[TestMethod]
 		public void Allergy_WithAHiddenDefinition_KeepsItWhenSaved() {

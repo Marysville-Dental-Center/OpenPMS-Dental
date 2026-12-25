@@ -1154,7 +1154,7 @@ namespace OpenPmsDental {
 			ehrMeasureEvent.CodeValueResult=((SmokingSnoMed)comboSmokeStatus.SelectedIndex-1).ToString().Substring(1);
 			ehrMeasureEvent.CodeSystemResult="SNOMEDCT";//only allow SNOMEDCT codes for now.
 			ehrMeasureEvent.MoreInfo="";
-			EhrMeasureEvents.Insert(ehrMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 			FillGridAssessments();
 		}
 
@@ -1298,7 +1298,7 @@ namespace OpenPmsDental {
 			ehrMeasureEvent.CodeValueResult=_listEhrCodesTobaccoStatuses[comboTobaccoStatus.SelectedIndex].CodeValue;
 			ehrMeasureEvent.CodeSystemResult="SNOMEDCT";//only allow SNOMEDCT codes for now.
 			ehrMeasureEvent.MoreInfo="";
-			EhrMeasureEvents.Insert(ehrMeasureEvent);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 			comboTobaccoStatus.SelectedIndex=-1;
 			FillGridAssessments();
 		}
@@ -1355,7 +1355,9 @@ namespace OpenPmsDental {
 				intervention.CodeSystem=ehrCode.CodeSystem;
 				intervention.CodeSet=InterventionCodeSet.TobaccoCessation;
 				intervention.IsPatDeclined=checkPatientDeclined.Checked;
-				Interventions.Insert(intervention);
+				if(!ClinicalL.TrySave(() => Interventions.Insert(intervention))) {
+					return;
+				}
 			}
 			comboInterventionCode.SelectedIndex=-1;
 			FillGridInterventions();
@@ -1453,7 +1455,7 @@ namespace OpenPmsDental {
 					ehrMeasureEvent.EventType=EhrMeasureEventType.CurrentMedsDocumented;
 					ehrMeasureEvent.CodeValueEvent=ehrCodeMedsDocumented.CodeValue;
 					ehrMeasureEvent.CodeSystemEvent=ehrCodeMedsDocumented.CodeSystem;
-					EhrMeasureEvents.Insert(ehrMeasureEvent);
+					ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 				}
 			}
 			//No is selected, if no EhrNotPerformed item for current meds documented, launch not performed edit window to allow user to select valid reason.
@@ -1473,7 +1475,7 @@ namespace OpenPmsDental {
 					}
 				}
 				if(_EhrNotPerfNum>0 && _EhrMeasureEventNum>0) {//if not performed item is entered with today's date, delete existing performed item
-					EhrMeasureEvents.Delete(_EhrMeasureEventNum);
+					ClinicalL.TrySave(() => EhrMeasureEvents.Delete(_EhrMeasureEventNum));
 				}
 			}
 			_dictationDraftBox?.Saved();

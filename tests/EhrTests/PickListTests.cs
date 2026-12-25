@@ -354,7 +354,7 @@ namespace EhrTests {
 			string partYes=save.Substring(indexIf,save.IndexOf("if(radioMedsDocumentedNo.Checked) {",StringComparison.Ordinal)-indexIf);
 			StringAssert.Contains(partYes,"EhrCode ehrCodeMedsDocumented=CqmDataEntry.GetDirectCode(CqmCatalog.ROLE_CMS68_MEDS_DOCUMENTED);");
 			int indexNull=partYes.IndexOf("if(ehrCodeMedsDocumented==null) {",StringComparison.Ordinal);
-			int indexInsert=partYes.IndexOf("EhrMeasureEvents.Insert(ehrMeasureEvent);",StringComparison.Ordinal);
+			int indexInsert=partYes.IndexOf("ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));",StringComparison.Ordinal);
 			int indexElse=partYes.IndexOf("else {",indexNull,StringComparison.Ordinal);
 			Assert.IsTrue(indexNull>=0 && indexElse>indexNull && indexInsert>indexElse,"The event is inserted only in the else of the null check.");
 			StringAssert.Contains(partYes.Substring(indexNull,indexElse-indexNull),"MsgBox.Show(this,");

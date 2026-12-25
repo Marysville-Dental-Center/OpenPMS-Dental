@@ -4,10 +4,14 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormOIDRegistryInternal:FormODBase {
 		private List<OIDInternal> _listOIDInternals;
+		///<summary>As they were opened.</summary>
+		private List<OIDInternal> _listOIDInternalsOld;
 		///<summary>Used for refence to construct recommended values.</summary>
 		private string _rootOIDString;
 
@@ -19,6 +23,7 @@ namespace OpenPmsDental {
 		private void FormReminders_Load(object sender,EventArgs e) {
 			_listOIDInternals=OIDInternals.GetAll();
 			_listOIDInternals.Sort(sortOIDsByIDType);
+			_listOIDInternalsOld=_listOIDInternals.Select(x => x.Copy()).ToList();
 			_rootOIDString=OIDInternals.GetForType(IdentifierType.Root).IDRoot;
 			FillGrid();
 		}
@@ -143,6 +148,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, of the rows that changed
+				if(ClinicalL.TrySave(() => EhrSetupSaves.SaveOids(_listOIDInternals,_listOIDInternalsOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			for(int i=0;i<_listOIDInternals.Count;i++) {
 				OIDInternals.Update(_listOIDInternals[i]);
 			}

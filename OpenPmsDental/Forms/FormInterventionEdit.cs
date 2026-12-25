@@ -174,8 +174,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
-			Interventions.Delete(InterventionCur.InterventionNum);
-			DialogResult=DialogResult.Cancel;
+			if(ClinicalL.TrySave(() => Interventions.Delete(InterventionCur.InterventionNum))) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -239,6 +240,7 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.OK;
 				return;
 			}
+			Intervention interventionOld=InterventionCur.Copy();
 			InterventionCur.DateEntry=date;
 			InterventionCur.CodeValue=codeVal;
 			InterventionCur.CodeSystem=codeSys;
@@ -295,6 +297,12 @@ namespace OpenPmsDental {
 				}
 			}
 			//if not all types, and not Nutrition with All or PhysicalActivity selected in combo box, the code set sent in by calling form will remain the code set for this intervention
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(InterventionCur,interventionOld,InterventionCur.IsNew),InterventionCur,interventionOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(InterventionCur.IsNew) {
 				Interventions.Insert(InterventionCur);
 				DialogResult=DialogResult.OK;

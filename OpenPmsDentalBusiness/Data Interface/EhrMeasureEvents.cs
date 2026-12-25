@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -15,6 +17,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listEhrMeasureEvents);
 				return;
 			}
+			ClinicalCalls.CheckDirect("EhrMeasureEvents.InsertMany");
 			Crud.EhrMeasureEventCrud.InsertMany(listEhrMeasureEvents);
 		}
 
@@ -100,6 +103,9 @@ namespace OpenPmsDentalBusiness{
 				ehrMeasureEvent.EhrMeasureEventNum=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrMeasureEvent);
 				return ehrMeasureEvent.EhrMeasureEventNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(ehrMeasureEvent);
+			}
 			return Crud.EhrMeasureEventCrud.Insert(ehrMeasureEvent);
 		}
 
@@ -109,6 +115,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrMeasureEvent);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(ehrMeasureEvent);
+				return;
+			}
 			Crud.EhrMeasureEventCrud.Update(ehrMeasureEvent);
 		}
 
@@ -116,6 +126,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long ehrMeasureEventNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrMeasureEventNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<EhrMeasureEvent>(ehrMeasureEventNum);
 				return;
 			}
 			string command= "DELETE FROM ehrmeasureevent WHERE EhrMeasureEventNum = "+POut.Long(ehrMeasureEventNum);

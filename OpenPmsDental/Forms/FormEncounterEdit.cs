@@ -7,10 +7,13 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEncounterEdit:FormODBase {
 		private Encounter _encounter;
+		///<summary>As it was opened: the code buttons change _encounter at once.</summary>
+		private Encounter _encounterOld;
 		private Patient _patient;
 		private long _provNum;
 		private List<Provider> _listProviders;
@@ -19,6 +22,7 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			_encounter=encounter;
+			_encounterOld=encounter.Clone();
 		}
 
 		public void FormEncounters_Load(object sender,EventArgs e) {
@@ -150,8 +154,9 @@ namespace OpenPmsDental {
 			if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")!=true) {
 				return;
 			}
-			Encounters.Delete(_encounter.EncounterNum);
-			DialogResult=DialogResult.OK;
+			if(ClinicalL.TrySave(() => Encounters.Delete(_encounter.EncounterNum))) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -169,6 +174,12 @@ namespace OpenPmsDental {
 			}
 			if(_encounter.ProvNum==0) { //Should never be hit, defaults to index 1
 				MsgBox.Show(this,"You must select a provider");
+				return;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(_encounter,_encounterOld,_encounter.IsNew))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			if(_encounter.IsNew){

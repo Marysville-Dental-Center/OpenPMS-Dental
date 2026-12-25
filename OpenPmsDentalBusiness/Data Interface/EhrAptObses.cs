@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -22,6 +24,9 @@ namespace OpenPmsDentalBusiness{
 				ehrAptObs.EhrAptObsNum=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrAptObs);
 				return ehrAptObs.EhrAptObsNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(ehrAptObs);
+			}
 			return Crud.EhrAptObsCrud.Insert(ehrAptObs);
 		}
 
@@ -31,6 +36,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrAptObs);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(ehrAptObs);
+				return;
+			}
 			Crud.EhrAptObsCrud.Update(ehrAptObs);
 		}
 
@@ -38,6 +47,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long ehrAptObsNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrAptObsNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<EhrAptObs>(ehrAptObsNum);
 				return;
 			}
 			string command= "DELETE FROM ehraptobs WHERE EhrAptObsNum = "+POut.Long(ehrAptObsNum);

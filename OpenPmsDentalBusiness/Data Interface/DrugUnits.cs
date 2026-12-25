@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -82,6 +84,9 @@ namespace OpenPmsDentalBusiness{
 				drugUnit.DrugUnitNum=Meth.GetLong(MethodBase.GetCurrentMethod(),drugUnit);
 				return drugUnit.DrugUnitNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(drugUnit);
+			}
 			return Crud.DrugUnitCrud.Insert(drugUnit);
 		}
 
@@ -91,6 +96,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),drugUnit);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(drugUnit);
+				return;
+			}
 			Crud.DrugUnitCrud.Update(drugUnit);
 		}
 
@@ -98,6 +107,15 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long drugUnitNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),drugUnitNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				try {
+					HealthSaves.DeleteRow<DrugUnit>(drugUnitNum);
+				}
+				catch(Api.ApiException ex) when(ex.Code=="in_use") {
+					throw new ApplicationException(Lans.g("FormDrugUnitEdit","Cannot delete: DrugUnit is in use by VaccinePat."),ex);
+				}
 				return;
 			}
 			//validation

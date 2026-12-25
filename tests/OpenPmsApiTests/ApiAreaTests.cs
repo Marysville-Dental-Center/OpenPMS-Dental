@@ -129,7 +129,7 @@ namespace OpenPmsApi.Tests {
 			return System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot(),System.IO.Path.Combine(arrayParts)));
 		}
 
-		private static string FindRepoRoot() {
+		internal static string FindRepoRoot() {
 			System.IO.DirectoryInfo? directoryInfo=new System.IO.DirectoryInfo(AppContext.BaseDirectory);
 			while(directoryInfo!=null && !System.IO.Directory.Exists(System.IO.Path.Combine(directoryInfo.FullName,"db","migrations"))) {
 				directoryInfo=directoryInfo.Parent;

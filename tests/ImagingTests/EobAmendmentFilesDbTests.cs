@@ -1086,7 +1086,7 @@ namespace ImagingTests {
 			string delete=MethodBody(source,"private void ToolBarDelete_Click(object sender,EventArgs e)");
 			AssertBefore(delete,"EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntry)","\"Delete EOB?\"");
 			AssertBefore(delete,"\"Delete EOB?\"","EobAmendmentFiles.DeleteEob(fileEntry)");
-			AssertBefore(delete,"\"Delete amendment?\"","EobAmendmentFiles.DeleteAmendmentFile(_ehrAmendment);");
+			AssertBefore(delete,"\"Delete amendment?\"","SetupListsL.TrySave(() => EobAmendmentFiles.DeleteAmendmentFile(_ehrAmendment));");
 			StringAssert.Contains(MethodBody(source,"private void ToolBarClose_Click(object sender,EventArgs e)"),"DialogResult=DialogResult.OK;");
 			//Copy logs through EobAmendmentFiles.
 			StringAssert.Contains(MethodBody(source,"private void ToolBarCopy_Click(object sender,EventArgs e)"),"EobAmendmentFiles.LogCopied(fileEntry);");

@@ -68,8 +68,8 @@ namespace BPROCTests {
 			methodInfo.Invoke(window,arrayArgs);
 		}
 
-		///<summary>A handler with its own event arguments.</summary>
-		public static void CallWith(object window,string method,EventArgs eventArgs) {
+		///<summary>A handler with its own event arguments (a grid's are no EventArgs).</summary>
+		public static void CallWith(object window,string method,object eventArgs) {
 			MethodInfo? methodInfo=window.GetType().GetMethod(method,FLAGS);
 			Assert.IsNotNull(methodInfo,"No method "+method);
 			methodInfo!.Invoke(window,new object?[] { null,eventArgs });

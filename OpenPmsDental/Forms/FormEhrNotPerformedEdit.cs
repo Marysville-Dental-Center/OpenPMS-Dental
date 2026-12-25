@@ -296,10 +296,17 @@ namespace OpenPmsDental {
 				codeSysReas=listEhrCodesReason[comboCodeReason.SelectedIndex-1].CodeSystem;
 			}
 			//save--------------------------------------
+			EhrNotPerformed ehrNotPerformedOld=EhrNotPerfCur.Copy();
 			EhrNotPerfCur.DateEntry=date;
 			EhrNotPerfCur.CodeValueReason=codeValReas;
 			EhrNotPerfCur.CodeSystemReason=codeSysReas;
 			EhrNotPerfCur.Note=textNote.Text;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(EhrNotPerfCur,ehrNotPerformedOld,EhrNotPerfCur.IsNew),EhrNotPerfCur,ehrNotPerformedOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(EhrNotPerfCur.IsNew) {
 				EhrNotPerfCur.EhrNotPerformedNum=EhrNotPerformeds.Insert(EhrNotPerfCur);
 			}

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -41,6 +42,7 @@ namespace OpenPmsDentalBusiness{
 				hieClinic.HieClinicNum=Meth.GetLong(MethodBase.GetCurrentMethod(),hieClinic);
 				return hieClinic.HieClinicNum;
 			}
+			ClinicalCalls.CheckDirect("HieClinics.Insert");//MA-ROUTE-CHART: the window saves the list by ApiRows.Sync
 			return Crud.HieClinicCrud.Insert(hieClinic);
 		}
 
@@ -50,6 +52,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),hieClinic);
 				return;
 			}
+			ClinicalCalls.CheckDirect("HieClinics.Update");
 			Crud.HieClinicCrud.Update(hieClinic);
 		}
 
@@ -59,6 +62,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),hieClinicNum);
 				return;
 			}
+			ClinicalCalls.CheckDirect("HieClinics.Delete");
 			Crud.HieClinicCrud.Delete(hieClinicNum);
 		}
 
@@ -67,6 +71,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listHieClinics);
 			}
+			ClinicalCalls.CheckDirect("HieClinics.Sync");
 			List<HieClinic> listHieClinicsDb=Refresh();
 			return Crud.HieClinicCrud.Sync(listHieClinics,listHieClinicsDb);
 		}

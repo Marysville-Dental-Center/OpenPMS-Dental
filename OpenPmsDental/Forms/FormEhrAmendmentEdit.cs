@@ -1,6 +1,7 @@
 ﻿using OpenPmsDentalBusiness;
 using System;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrAmendmentEdit:FormODBase {
@@ -62,6 +63,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butScan_Click(object sender,EventArgs e) {
+			if(ClinicalCalls.IsOn() && _ehrAmendment.EhrAmendmentNum==0 && !TryFillFromWindow(out _)) {//MA-ROUTE-CHART: a scan needs the stored amendment
+				return;
+			}
+			if(ClinicalCalls.IsOn() && _ehrAmendment.EhrAmendmentNum==0 && !ClinicalL.TrySave(() => EhrAmendments.Insert(_ehrAmendment))) {
+				return;//Cancel deletes it: it stays new to this window
+			}
 			using FormImages formImages=new FormImages();
 			bool isNew=_ehrAmendment.IsNew;
 			formImages.EhrAmendmentCur=_ehrAmendment;
@@ -89,6 +96,12 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its scan
+				if(_ehrAmendment.EhrAmendmentNum==0 || ClinicalL.TrySave(() => EhrAmendments.Delete(_ehrAmendment.EhrAmendmentNum))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			//in both cases, delete:
 			ImageStore.CleanAmdAttach(_ehrAmendment.FileName);
 			EhrAmendments.Delete(_ehrAmendment.EhrAmendmentNum);
@@ -96,6 +109,22 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(!TryFillFromWindow(out EhrAmendment ehrAmendmentOld)) {
+				return;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(_ehrAmendment,ehrAmendmentOld,_ehrAmendment.EhrAmendmentNum==0),_ehrAmendment,ehrAmendmentOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
+			EhrAmendments.Update(_ehrAmendment);//always saved to db before entering this form
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Puts what the window shows into the amendment; ehrAmendmentOld: as it was. Says what is missing and returns false otherwise.</summary>
+		private bool TryFillFromWindow(out EhrAmendment ehrAmendmentOld) {
+			ehrAmendmentOld=_ehrAmendment.Clone();
 			DateTime dateTRequest=DateTime.MinValue;
 			DateTime dateTAcceptDeny=DateTime.MinValue;
 			try {
@@ -111,19 +140,19 @@ namespace OpenPmsDental {
 			}
 			catch {
 				MsgBox.Show(this,"The date entered does not match the required format.");
-				return;
+				return false;
 			}
 			if(comboSource.SelectedIndex==-1) {
 				MessageBox.Show("Please select an amendment source.");
-				return;
+				return false;
 			}
 			if(textSourceName.Text=="") {
 				MessageBox.Show("Please input a source name.");
-				return;
+				return false;
 			}
 			if(textDescription.Text=="") {
 				MessageBox.Show("Please input an amendment description.");
-				return;
+				return false;
 			}
 			YN YNstatus;
 			if(listAmdStatus.SelectedIndex==1) {
@@ -145,12 +174,17 @@ namespace OpenPmsDental {
 			_ehrAmendment.Source=(AmendmentSource)comboSource.SelectedIndex;
 			_ehrAmendment.SourceName=textSourceName.Text;
 			_ehrAmendment.Description=textDescription.Text;
-			EhrAmendments.Update(_ehrAmendment);//always saved to db before entering this form
-			DialogResult=DialogResult.OK;
+			return true;
 		}
 
 		private void FormEhrAmendmentEdit_Closing(object sender,FormClosingEventArgs e) {
 			if(DialogResult==DialogResult.OK) {
+				return;
+			}
+			if(_ehrAmendment.IsNew && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its scan
+				if(_ehrAmendment.EhrAmendmentNum!=0) {//stored for a scan
+					ClinicalL.TrySave(() => EhrAmendments.Delete(_ehrAmendment.EhrAmendmentNum));
+				}
 				return;
 			}
 			if(_ehrAmendment.IsNew) {

@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FrmDrugManufacturerEdit:FrmODBase {
@@ -36,7 +37,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-					DrugManufacturers.Delete(DrugManufacturerCur.DrugManufacturerNum);
+				if(!ClinicalL.TrySave(() => DrugManufacturers.Delete(DrugManufacturerCur.DrugManufacturerNum))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
@@ -56,6 +59,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Bank fields are not allowed.");
 				return;
 			}
+			DrugManufacturer drugManufacturerOld=DrugManufacturerCur.Copy();
 			DrugManufacturerCur.ManufacturerName=textManufacturerName.Text;
 			DrugManufacturerCur.ManufacturerCode=textManufacturerCode.Text;
 			if(IsNew) {
@@ -63,7 +67,14 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Manufacturer with this code already exists.");
 					return;
 				}
-				DrugManufacturers.Insert(DrugManufacturerCur);
+				if(!ClinicalL.TrySave(() => DrugManufacturers.Insert(DrugManufacturerCur),DrugManufacturerCur,drugManufacturerOld)) {
+					return;
+				}
+			}
+			else if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(!ClinicalL.TrySave(() => HealthSaves.SaveRow(DrugManufacturerCur,drugManufacturerOld,isNew:false),DrugManufacturerCur,drugManufacturerOld)) {
+					return;
+				}
 			}
 			else {
 				DrugManufacturers.Update(DrugManufacturerCur);

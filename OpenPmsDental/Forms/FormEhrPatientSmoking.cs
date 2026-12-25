@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrPatientSmoking:FormODBase {
@@ -318,7 +319,7 @@ namespace OpenPmsDental {
 			eventCur.CodeValueResult=((SmokingSnoMed)comboSmokeStatus.SelectedIndex-1).ToString().Substring(1);
 			eventCur.CodeSystemResult="SNOMEDCT";//only allow SNOMEDCT codes for now.
 			eventCur.MoreInfo="";
-			EhrMeasureEvents.Insert(eventCur);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(eventCur));
 			FillGridAssessments();
 		}
 
@@ -453,7 +454,7 @@ namespace OpenPmsDental {
 			meas.CodeValueResult=_listTobaccoStatuses[comboTobaccoStatus.SelectedIndex].CodeValue;
 			meas.CodeSystemResult="SNOMEDCT";//only allow SNOMEDCT codes for now.
 			meas.MoreInfo="";
-			EhrMeasureEvents.Insert(meas);
+			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(meas));
 			comboTobaccoStatus.SelectedIndex=-1;
 			FillGridAssessments();
 		}
@@ -468,6 +469,12 @@ namespace OpenPmsDental {
 			if(iCodeCur.CodeSystem=="RXNORM" && !checkPatientDeclined.Checked) {//if patient declines the medication, enter as a declined intervention
 				//codeVal will be RxCui of medication, see if it already exists in Medication table
 				Medication medCur=Medications.GetMedicationFromDbByRxCui(PIn.Long(iCodeCur.CodeValue));
+				if(medCur==null && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: found or made by the API, which signals the other computers
+					if(!ClinicalL.TrySave(() => medCur=HealthSaves.FindOrCreateMedication(PIn.Long(iCodeCur.CodeValue)))) {
+						return;
+					}
+					Medications.RefreshCache();//refresh cache to include new medication
+				}
 				if(medCur==null) {//no med with this RxCui, create one
 					medCur=new Medication();
 					Medications.Insert(medCur);//so that we will have the primary key
@@ -504,7 +511,9 @@ namespace OpenPmsDental {
 				iCur.CodeSystem=iCodeCur.CodeSystem;
 				iCur.CodeSet=InterventionCodeSet.TobaccoCessation;
 				iCur.IsPatDeclined=checkPatientDeclined.Checked;
-				Interventions.Insert(iCur);
+				if(!ClinicalL.TrySave(() => Interventions.Insert(iCur))) {
+					return;
+				}
 			}
 			comboInterventionCode.SelectedIndex=-1;
 			FillGridInterventions();

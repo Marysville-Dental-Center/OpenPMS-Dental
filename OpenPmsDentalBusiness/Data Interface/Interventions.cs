@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -92,6 +94,9 @@ namespace OpenPmsDentalBusiness{
 				intervention.InterventionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),intervention);
 				return intervention.InterventionNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(intervention);
+			}
 			return Crud.InterventionCrud.Insert(intervention);
 		}
 
@@ -101,6 +106,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),intervention);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(intervention);
+				return;
+			}
 			Crud.InterventionCrud.Update(intervention);
 		}
 
@@ -108,6 +117,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long interventionNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),interventionNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<Intervention>(interventionNum);
 				return;
 			}
 			string command= "DELETE FROM intervention WHERE InterventionNum = "+POut.Long(interventionNum);

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -102,6 +104,9 @@ namespace OpenPmsDentalBusiness{
 				ehrNotPerformed.EhrNotPerformedNum=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrNotPerformed);
 				return ehrNotPerformed.EhrNotPerformedNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(ehrNotPerformed);
+			}
 			return Crud.EhrNotPerformedCrud.Insert(ehrNotPerformed);
 		}
 
@@ -109,6 +114,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Update(EhrNotPerformed ehrNotPerformed){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrNotPerformed);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(ehrNotPerformed);
 				return;
 			}
 			Crud.EhrNotPerformedCrud.Update(ehrNotPerformed);

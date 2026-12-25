@@ -13,12 +13,14 @@ using System.Xml.XPath;
 using System.IO;
 using OpenPmsDental.UI;
 using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormCdsTriggerEdit:FormODBase {
 		public bool IsNew;
 		public EhrTrigger EhrTriggerCur;
-
+		///<summary>As it was opened: the buttons that add a condition change EhrTriggerCur at once.</summary>
+		private EhrTrigger _ehrTriggerOld;
 
 		public FormCdsTriggerEdit() {
 			InitializeComponent();
@@ -27,6 +29,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEhrTriggerEdit_Load(object sender,EventArgs e) {
+			_ehrTriggerOld=EhrTriggerCur.Copy();
 			if(PrefC.GetString(PrefName.SoftwareName)!="") {
 				this.Text+=" - "+PrefC.GetString(PrefName.SoftwareName);
 			}
@@ -506,8 +509,9 @@ namespace OpenPmsDental {
 		#endregion
 
 		private void butDelete_Click(object sender,EventArgs e) {
-			EhrTriggers.Delete(EhrTriggerCur.EhrTriggerNum);
-			DialogResult=DialogResult.OK;
+			if(IsNew || ClinicalL.TrySave(() => EhrTriggers.Delete(EhrTriggerCur.EhrTriggerNum))) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
 		private bool IsValid() {
@@ -523,6 +527,12 @@ namespace OpenPmsDental {
 			EhrTriggerCur.Instructions=textInstruction.Text;
 			EhrTriggerCur.Bibliography=textBibliography.Text;
 			if(!IsValid()) {
+				return;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(EhrTriggerCur,_ehrTriggerOld,IsNew))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			if(IsNew) {

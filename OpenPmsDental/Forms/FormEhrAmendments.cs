@@ -3,6 +3,7 @@ using OpenPmsDentalBusiness;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public partial class FormEhrAmendments:FormODBase {
@@ -72,7 +73,9 @@ namespace OpenPmsDental {
 			EhrAmendment ehrAmendment=new EhrAmendment();
 			ehrAmendment.PatNum=PatientCur.PatNum;
 			ehrAmendment.IsNew=true;
-			EhrAmendments.Insert(ehrAmendment);
+			if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: else the window stores it, once it says whose it is and what it is about
+				EhrAmendments.Insert(ehrAmendment);
+			}
 			using FormEhrAmendmentEdit formEhrAmendmentEdit=new FormEhrAmendmentEdit(ehrAmendment);
 			formEhrAmendmentEdit.ShowDialog();
 			FillGrid();//Always have to refresh grid due to using the images module to update the db.
