@@ -144,8 +144,10 @@
 # (docs/specs/card-transactions-window.md). No operation added.
 # MA-ROUTE-SECURITY to ed55d3b with users, their passwords as salted hashes, user groups with their permissions, a dental school's groups and a user's own settings saved whole
 # (docs/specs/api-security-practice.md, sections 4 and 5), and which fields of a user are answered to whom.
+# MA-ROUTE-SECURITY's review to fa5e3f7 with the names of the programs that work as a user (Problem's Clients). No operation added; providers, clinics, SSH host keys, replication servers and
+# old Audit Trail entries are specified too, for the second half.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=ed55d3b619dc2a5e5d78301ecf68096835a9e520
+commit=fa5e3f748cfcdcd7cce2236194884acc2e5fedd4
 version=1.0.0-draft
-bundle-sha256=e2bd2111f8eaae34e69082d62ab666696d747da483f7759a4384f06d11457d54
+bundle-sha256=6b48d27f3ce3093f571da7799f906ce6383d1f4bc552d324e98af6df51564ac1
