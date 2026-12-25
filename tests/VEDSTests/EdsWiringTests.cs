@@ -57,7 +57,7 @@ namespace VEDSTests {
 			string source=Read(@"OpenPmsDental\Forms\FormClaimsSend.cs");
 			int indexXConnect=source.IndexOf("if(!ApplyXConnectResultsToSelection()) {");
 			int indexEds=source.IndexOf("if(!ApplyEdsResultsToSelection(hqClearinghouseNum)) {");
-			int indexSend=source.IndexOf("ClaimL.SendClaimSendQueueItems(listClaimSendQueueItemsSelected,hqClearinghouseNum)");
+			int indexSend=source.IndexOf("ClaimL.SendClaimSendQueueItems(listClaimSendQueueItemsSelected,hqClearinghouseNum,");
 			Assert.IsTrue(indexXConnect>0 && indexEds>indexXConnect && indexSend>indexEds);
 			StringAssert.Contains(Read(@"OpenPmsDental\Forms\FormClaimsSend.Eds.cs"),"EdsValidationL.ValidateBatchForSend(");
 		}
