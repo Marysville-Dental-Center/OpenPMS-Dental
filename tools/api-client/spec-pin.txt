@@ -128,8 +128,11 @@
 # UNFINISHED-SAVES to a773682 with what an unfinished ledger save is about (LedgerSave's Amount, TypeDefNum, RecordDate, PatNum, ClinicNum and References) and their number
 # beside the card transactions (UnfinishedSaveCount; docs/specs/unfinished-ledger-saves.md), a stored payment's automatic deposit (AutoDeposit), where a document comes from
 # (the documents' Origin; docs/port-notes/MA-ROUTE-IMAGES.md), and what createMountFromDef answers for a key it has seen. No operation added.
+# MA-ROUTE-20 to 24fecf4 with the permission that a refusal is about and a limited one's date (Problem's Permissions and DateLimit), a photo's own teeth and rotation (fileCapture's
+# ToothNumbers and DegreesRotated), whose date and which permission a drop, a turn and an empty mount ask (docs/port-notes/MA-ROUTE-IMAGES.md), card numbers masked in typed notes, a
+# payment that stays partial when claims are attached (IsPartial), and the check of ICD-9-CM rows without a code. No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=a773682ad305005aff76345641cc0de449d14d52
+commit=24fecf403b10c4e3c1344d053fa3e361efb260f7
 version=1.0.0-draft
-bundle-sha256=38cb04a3cd637c05fbb72e2575f75cd8fb1067a5f163853282529a79456f5516
+bundle-sha256=9fddc1291f5758a5f62620f9772ede5ea289fc54e8efe09d75f00b4a8de7224f
