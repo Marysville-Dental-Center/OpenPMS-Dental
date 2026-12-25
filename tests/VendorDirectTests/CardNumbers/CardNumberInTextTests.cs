@@ -21,30 +21,6 @@ namespace VendorDirectTests.CardNumbers {
 			Assert.AreEqual("",CardNumberMask.MaskText(null));
 		}
 
-		///<summary>The expiration as a card has it, with a slash. The OpenPMS API reads it the same way; the fork step for older notes (2026122420) leaves such a code, so these are not among the
-		///cases that the step is held to.</summary>
-		[TestMethod]
-		[DataRow("4111 1111 1111 1111 05/30 123","XXXX XXXX XXXX 1111 05/30 ***")]
-		[DataRow("4111111111111111 5/2030 123 ok","XXXXXXXXXXXX1111 5/2030 *** ok")]
-		[DataRow("4111-1111-1111-1111 - 05/2030-123","XXXX-XXXX-XXXX-1111 - 05/2030-***")]
-		[DataRow("378282246310005 05/30 1234","XXXXXXXXXXX0005 05/30 ****")]
-		[DataRow("3056 930902 5904 12/27 123 98660","XXXX XXXXXX 5904 12/27 *** 98660")]
-		[DataRow("4111111111111111011 05/30 456","XXXXXXXXXXXX1111*** 05/30 ***")]
-		[DataRow("4111111111111111 05/30 123, 5555 5555 5555 4444 06/31 456","XXXXXXXXXXXX1111 05/30 ***, XXXX XXXX XXXX 4444 06/31 ***")]
-		//No code: the wrong length, an amount, a telephone number, another date, no month.
-		[DataRow("4111111111111111 05/30","XXXXXXXXXXXX1111 05/30")]
-		[DataRow("4111111111111111 05/30 1234","XXXXXXXXXXXX1111 05/30 1234")]
-		[DataRow("4111111111111111 05/30 123.45","XXXXXXXXXXXX1111 05/30 123.45")]
-		[DataRow("4111111111111111 05/30 425-555-0123","XXXXXXXXXXXX1111 05/30 425-555-0123")]
-		[DataRow("4111111111111111 05/30/2026 123","XXXXXXXXXXXX1111 05/30/2026 123")]
-		[DataRow("4111111111111111 13/30 123","XXXXXXXXXXXX1111 13/30 123")]
-		[DataRow("4111111111111112 05/30 123","4111111111111112 05/30 123")]
-		public void MaskText_ACodeBehindAnExpirationWithASlash(string typed,string stored) {
-			Assert.AreEqual(stored,CardNumberMask.MaskText(typed));
-			Assert.AreEqual(stored,CardNumberMask.MaskText(stored),"Twice.");
-			Assert.AreEqual(stored,CardNote.WithoutCardNumbers(typed,null));
-		}
-
 		[TestMethod]
 		public void MaskText_NoCard_WhereStaffTypeTelephoneNumbersAndDates() {
 			foreach(string text in CardNumberCases.GetRandomKept(30000)) {

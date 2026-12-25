@@ -225,7 +225,9 @@ number in one group stays when nothing says that it is a card's (an expiration o
 
 It is plain SQL, without a stored function: one expression has the companies' first digits, lengths and groups, and named groups in it read the digits one by one and carry the check digit's sum. So a plain
 client runs it, and the log and the adoption check count what it changes. `CardNotesStepTests` and the program's tests are held to the same cases (`tests/Shared/CardNumberCases.cs`), and to thousands of random notes. With 200,000
-notes, every third with a transaction number of sixteen digits, each of the two statements for payments took a little over a minute, the last check two and a half.
+notes, every third with a transaction number of sixteen digits, each of the two statements for payments took a little over a minute, the last check two and a half. A code behind an
+expiration with a slash (05/30, 5/2030) was added to the step on 2026-12-25, before its release: with 200,000 notes the statements for payments take as long as before, the last check about a quarter longer. In an insurance payment's note a number in one group still needs a month of two digits
+(05/30) to be taken for a card's. A test database on which the step ran before does not run it again; such a code stays there behind a number that is masked.
 
 **Long texts and limits.** At a limit of its patterns (matches, recursion, stack) MariaDB gives a warning only: `REGEXP` says "no match", and `REGEXP_REPLACE` leaves the rest of the text as it is. So:
 

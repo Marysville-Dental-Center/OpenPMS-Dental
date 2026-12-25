@@ -62,8 +62,8 @@ were also written out in a script and given the same texts: our whole table of c
 - **A signed commlog:** the program never sends one that the service would refuse, as it masks before it signs, but for an ID of row 26. Then the service's words are shown and the window stays open with everything in it; saved in the
   background, the title says that it was not saved. Direct there is no refusal: the text is masked, then signed.
 - **Where text is added to a note** (`appendAppointmentNote`, the note of a broken appointment) the service masks what is added and leaves the old text. The program has no such save: it stores a note whole.
-- **Fixed here:** a code behind an expiration with a slash (05/30), which the service took and the program did not. It holds for payment notes too. The fork step for older notes ([MA-ROUTE-LEDGER](MA-ROUTE-LEDGER.md#card-data-in-notes)) still
-  leaves one.
+- **Fixed here:** a code behind an expiration with a slash (05/30), which the service took and the program did not. It holds for payment notes too, and for the fork step for
+  older ones ([MA-ROUTE-LEDGER](MA-ROUTE-LEDGER.md#card-data-in-notes)).
 
 ## Tests
 
