@@ -58,6 +58,25 @@ namespace OpenPmsDental {
 			_isLoaded=true;
 		}
 
+		///<summary>Opens the window beside the program, or brings the open one to the front; on the row of a transaction, of a recurring charge or of an unfinished save of the ledger, 0 for none.</summary>
+		public static void ShowFor(long cardTransactionNum,long recurringChargeNum,long ledgerSaveNum) {
+			if(!Security.IsAuthorized(EnumPermType.AccountModule)) {
+				return;
+			}
+			FormCardTransactions? formCardTransactions=System.Windows.Forms.Application.OpenForms.OfType<FormCardTransactions>().FirstOrDefault(x => !x.Modal);
+			if(formCardTransactions==null) {
+				formCardTransactions=new FormCardTransactions { CardTransactionNumShown=cardTransactionNum,RecurringChargeNumShown=recurringChargeNum,LedgerSaveNumShown=ledgerSaveNum };
+				formCardTransactions.Show();
+			}
+			else if(cardTransactionNum>0 || recurringChargeNum>0 || ledgerSaveNum>0) {
+				formCardTransactions.ShowRow(cardTransactionNum,recurringChargeNum,ledgerSaveNum);
+			}
+			if(formCardTransactions.WindowState==FormWindowState.Minimized) {
+				formCardTransactions.WindowState=FormWindowState.Normal;
+			}
+			formCardTransactions.BringToFront();
+		}
+
 		///<summary>For a window that is open already.</summary>
 		public void ShowRow(long cardTransactionNum,long recurringChargeNum,long ledgerSaveNum) {
 			CardTransactionNumShown=cardTransactionNum;

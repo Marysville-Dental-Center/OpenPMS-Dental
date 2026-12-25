@@ -130,6 +130,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		RecurringChargeInDoubt,
 		///<summary>MA-ROUTE-LEDGER (docs/specs/unfinished-ledger-saves.md): a save of the ledger that stopped (/ledgersaves/{n}): Card Transactions on its row.</summary>
 		LedgerSave,
+		///<summary>MA-ROUTE-LEDGER (docs/specs/charges-not-finished.md): a run of finance, billing or late charges that did not get to its end (Code charges_stopped.{n}): Charges Not Finished on the run.
+		///</summary>
+		ChargeRun,
 		///<summary>OpenMedLab (ActionKeys.MedLabNum), or the resource /medlabs/{n}: Medical Lab Edit on that lab, with its patient selected.</summary>
 		MedLab,
 	}
@@ -188,6 +191,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					case AlertOpenKind.RecurringChargeInDoubt:
 					case AlertOpenKind.LedgerSave:
 						return "Card Transactions";
+					case AlertOpenKind.ChargeRun:
+						return "Charges Not Finished";
 					case AlertOpenKind.Payment:
 						return "the payment";
 					case AlertOpenKind.ProgramLink:
@@ -430,6 +435,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
 		private static readonly Regex _regexResourceVendor=new Regex(@"^(?:/api/v1)?/(?:(payments|programlinks)/([1-9][0-9]{0,18})"
 			+@"|(carecredit/responses)(?:/[1-9][0-9]{0,18})?)$",RegexOptions.CultureInvariant);
+		private static readonly Regex _regexChargesStopped=new Regex(@"\Acharges_stopped\.([1-9][0-9]{0,17})\z",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexResourceCard=new Regex(@"^(?:/api/v1)?/(cardtransactions|recurringcharges|ledgersaves)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 
 		///<summary>The program's unread alerts for the menu: the items less the ones this user read, as Open Dental counts them (never below 0).</summary>
@@ -822,6 +828,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(alertOpenTargetAction!=null) {
 				return alertOpenTargetAction;
 			}
+			string code=workflowAlert.Code??"";
+			Match matchCharges=Ledger.LedgerCalls.IsOn() && code.Length<=80 ? _regexChargesStopped.Match(code) : Match.Empty;//its Resource is the run, as of any job's
+			if(matchCharges.Success) {
+				return new AlertOpenTarget(AlertOpenKind.ChargeRun,long.Parse(matchCharges.Groups[1].Value,NumberStyles.None,CultureInfo.InvariantCulture),0);
+			}
 			long interventionNum=OpenPmsApiInterventions.GetInterventionNum(workflowAlert.Resource);
 			if(interventionNum>0) {
 				return new AlertOpenTarget(AlertOpenKind.Intervention,interventionNum,0);
@@ -942,6 +953,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case AlertOpenKind.CardTransaction:
 				case AlertOpenKind.RecurringChargeInDoubt:
 				case AlertOpenKind.LedgerSave:
+				case AlertOpenKind.ChargeRun:
 				case AlertOpenKind.Provider://the radiology order list
 				case AlertOpenKind.MedLab:
 					return AlertListTab.PatientsAppointments;

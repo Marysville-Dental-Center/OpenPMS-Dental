@@ -38,7 +38,7 @@ button opens:
 | Tab | The API's alerts that open | The program's own alerts |
 |---|---|---|
 | Claims | a delivery or batch, a mailing, a claim, an ERA, Attachments for the Claim, Payer Site Needs a Person, Edit Payer | those whose window is a claim window |
-| Patients and appointments | an appointment, a patient's account, a payment, CareCredit Transactions, the radiology order list, a medical lab | those whose window is a patient's or an appointment's |
+| Patients and appointments | an appointment, a patient's account, a payment, CareCredit Transactions, the radiology order list, a medical lab; once the ledger is on the API also Card Transactions and Charges Not Finished | those whose window is a patient's or an appointment's |
 | Setup | OpenSetup's windows, a program link's setup | those whose window is a setup window |
 | Jobs and system | a run or a job, maintenance, supplies, a task, nothing (no Open button) | the rest, and this computer's update notice |
 

@@ -27,7 +27,8 @@ ended), the window says "Workflow isn't available", why, and what to do; once th
    A workflow alert stays listed until it is resolved; **Read** says **Ack** once someone acknowledged it.
 2. Select a workflow alert: its detail (what failed, when, how often, who acknowledged it) shows under the list.
 3. **Open** goes where it points: a failed claim delivery opens **Claims to Send** on **Failed**, a payer opens **Edit Payer**, a job's
-   run opens **Workflow** on **Runs** with the run selected, a job opens it in **Workflow Setup**.
+   run opens **Workflow** on **Runs** with the run selected, a job opens it in **Workflow Setup**. Finance, billing or late charges that
+   did not get to their end open in [Charges Not Finished](run-billing-charges-through-the-openpms-api.md#finance-billing-and-late-charges-that-are-not-finished).
 4. With Workflow Setup, **Acknowledge** (or **Mark Read**) or **Resolve** it, with a note if you like: it changes for everyone. **Delete**
    is for the program's alerts only.
 

@@ -218,6 +218,11 @@ namespace OpenPmsDental {
 							formClearinghousePayerEdit.ShowDialog();
 						}
 						return;
+					case AlertOpenKind.ChargeRun://MA-ROUTE-LEDGER: finance, billing or late charges that are not finished; as any run when it can't be read
+						if(!AccountChargeRunL.TryOpen(alertOpenTarget.Num)) {
+							OpenWorkflow(WorkflowPart.Daily,WorkflowTab.Runs,0,x => x.SelectRun(alertOpenTarget.Num,0));
+						}
+						return;
 					case AlertOpenKind.WorkflowRuns:
 						OpenWorkflow(WorkflowPart.Daily,WorkflowTab.Runs,0,x => x.SelectRun(alertOpenTarget.Num,alertOpenTarget.JobNum));
 						return;

@@ -276,6 +276,14 @@ same window. 409 `needs_request` and `record_changed` are said in words, with wh
 - Tests: `UnfinishedSaveTests`, `CardTransactionsWindowTests` (`CardTransactions_SettlesAnUnfinishedSave`, `CardTransactions_OpenedForACardPaymentsSave_ShowsTheTransaction`).
   Gate of 2026-12-25: a full build; `OpenPmsApiTests` 2,655 passed, 24 skipped of 2,679; `UiRefreshTests` 509, 93 skipped of 602; `BPAYTests` 262; `ProjectFileTests` 171, 1 skipped of 172; `NoHqTests` 147.
 
+## Charges Not Finished
+
+[The window](../specs/charges-not-finished.md) (`FormChargeRun`, words in `ChargeRunText`; specification 6f83ac7) shows a run of finance, billing or late charges, or an undo of them, that did not get to its end: how far it came, the patients who are
+missing with the reason, Go On and Undo. It takes the place of the question "Go on with the run?" that the two charge windows asked. A run that got to its end is told as before. The alert `charges_stopped.<run>` opens it.
+
+- Difference from the program: without the API a run that was stopped left its charges in the accounts, with a message that some may have been made, and a second run charged those families again.
+- Tests: `ChargeRunTextTests`, `ChargeRunWindowTests`, `AlertOpenTests`.
+
 ## Before the area is switched on
 
 - With or after claims, procedures and appointments. The lists above; `DirectWriters.tsv`: these tables become `routed`.

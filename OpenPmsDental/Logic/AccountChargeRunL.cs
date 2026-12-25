@@ -1,8 +1,10 @@
-// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.14): what Billing/Finance Charges and Late Charges show of a run in the OpenPMS API: its progress with Stop, and what it did.
+// MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.14; docs/specs/charges-not-finished.md): what Billing/Finance Charges, Late Charges and Charges Not Finished show of a run in the OpenPMS API: its progress
+// with Stop, and what it did. One that did not get to its end, or that left patients out, is shown in Charges Not Finished (FormChargeRun).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
@@ -13,8 +15,8 @@ using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	public static class AccountChargeRunL {
-		///<summary>Starts a run and shows its progress until it ended. Cancel stops the run in the API, after the family it is at. Null when it was refused, or can no longer be watched; both are
-		///shown.</summary>
+		///<summary>Starts a run and shows its progress until it ended. Cancel stops the run in the API, after the family it is at. When an earlier run of these charges and this date, or an undo of it, did not
+		///get to its end, nothing new is started: the user is told so and that run is returned, to be finished or undone. Null when it was refused, or can no longer be watched; both are shown.</summary>
 		public static WorkflowBillingChargeRun? Run(IWin32Window owner,string textStart,Func<WorkflowBillingChargeRun> funcStart) {
 			WorkflowBillingChargeRun? workflowBillingChargeRun=null;
 			long runNumStopped=0;
@@ -28,15 +30,12 @@ namespace OpenPmsDental {
 			})) {
 				return null;
 			}
-			if(runNumStopped!=0) {//a run of this kind and day that anyone started and that did not get to its end
-				if(!MsgBox.Show(owner,MsgBoxButtons.YesNo,"A run of these charges with this date did not get to its end. Go on with it, with the settings it was started with? No family is charged twice. "
-					+"Click No to undo it instead."))
-				{
+			if(runNumStopped!=0) {//of this kind and day, whoever started it
+				if(!LedgerL.TrySave(owner,() => workflowBillingChargeRun=AccountChargeRuns.Read(runNumStopped))) {
 					return null;
 				}
-				if(!LedgerL.TrySave(owner,() => workflowBillingChargeRun=AccountChargeRuns.Continue(owner,AccountChargeRuns.Read(runNumStopped)))) {
-					return null;
-				}
+				MessageBox.Show(owner,Lans.g("AccountChargeRunL","Nothing new was started.")+"\r\n\r\n"+ChargeRunText.GetFirst(workflowBillingChargeRun!));
+				return workflowBillingChargeRun;
 			}
 			if(workflowBillingChargeRun==null) {
 				return null;
@@ -70,6 +69,53 @@ namespace OpenPmsDental {
 				return (null,false);
 			}
 			return (runEnded,progressWin.IsCancelled);
+		}
+
+		///<summary>For a window that is about to close: a run that is not finished is shown in Charges Not Finished once that window is closed, and true is returned.</summary>
+		public static bool ShowIfUnfinished(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			if(BillingChargeRuns.IsEnded(workflowBillingChargeRun) && !ChargeRunText.IsUnfinished(workflowBillingChargeRun)) {
+				return false;
+			}
+			System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=1 };//the next message after the modal window is gone: shown before, it would end up behind the main window
+			timer.Tick+=(sender,e) => {
+				timer.Dispose();
+				Show(workflowBillingChargeRun);
+			};
+			timer.Start();
+			return true;
+		}
+
+		///<summary>The window on this run, or the one that is open for it.</summary>
+		private static void Show(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			FormChargeRun? formChargeRun=Application.OpenForms.OfType<FormChargeRun>().FirstOrDefault(x => x.RunNum==workflowBillingChargeRun.RunNum);
+			if(formChargeRun==null) {
+				formChargeRun=new FormChargeRun(workflowBillingChargeRun);
+				formChargeRun.Show();
+			}
+			if(formChargeRun.WindowState==FormWindowState.Minimized) {
+				formChargeRun.WindowState=FormWindowState.Normal;
+			}
+			formChargeRun.BringToFront();
+		}
+
+		///<summary>For the alert of a run that did not get to its end. False when the run can't be read or is of another job: it is then shown as any run. It needs the permission of the two windows.</summary>
+		public static bool TryOpen(long runNum) {
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				return true;//it was said
+			}
+			WorkflowBillingChargeRun workflowBillingChargeRun;
+			try {
+				workflowBillingChargeRun=AccountChargeRuns.Read(runNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-LEDGER: run "+runNum+" could not be read for its alert: "+ex.ToLogLine());
+				return false;
+			}
+			if(!ChargeRunText.IsOfCharges(workflowBillingChargeRun)) {
+				return false;
+			}
+			Show(workflowBillingChargeRun);
+			return true;
 		}
 
 		///<summary>What a run did that is not simply done: stopped, failed, or done with problems, in the API's words. "" for a run that got to its end.</summary>

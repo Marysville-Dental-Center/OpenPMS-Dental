@@ -1544,6 +1544,9 @@
     <Compile Update="Forms\FormCardTransactionSettle.Designer.cs">
       <DependentUpon>FormCardTransactionSettle.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormChargeRun.Designer.cs">
+      <DependentUpon>FormChargeRun.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormMaintHistory.Designer.cs">
       <DependentUpon>FormMaintHistory.cs</DependentUpon>
     </Compile>

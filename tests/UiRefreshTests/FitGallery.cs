@@ -204,6 +204,7 @@ namespace UiRefreshTests {
 							OsVendorGallery.Prepare(root,window);//OS-VENDOR: the program link setups and HL7 Defs filled with fictional values, only when its gallery asks
 							ProcedureAttachmentsGallery.Prepare(root,window,state);//CH-AUTO-3: Attachments for the Claim with fictional procedures and pictures (states pa-*)
 							CardTransactionsGallery.Prepare(root,window,state);//MA-ROUTE-LEDGER: Card Transactions and its Settle with fictional transactions (states cards-*, cardsettle-*)
+							ChargeRunGallery.Prepare(root,window,state);//MA-ROUTE-LEDGER: Charges Not Finished with fictional patients (states chargerun-*)
 							SeatDateGallery.Prepare(root,window,state);//SEAT-DATE-2: Edit Claim's seat strip and Claims to Send's Waiting for Seat (states seat*)
 							PayerFreqGallery.Prepare(root,window,state);//PAYER-FREQ: Edit Appointment's Read Payer History, the Alerts window's two opens, the Treatment Plan rows' reasons (states payerfreq-*)
 							SupplierPasswordGallery.Prepare(root,window,state);//a supplier's hidden password (states supplier-*)
@@ -790,6 +791,9 @@ namespace UiRefreshTests {
 			}
 			//MA-ROUTE-LEDGER: Card Transactions and its Settle (CardTransactionsGallery fills them after the font pass).
 			if(CardTransactionsGallery.IsState(window,state)) {
+				return root;
+			}
+			if(ChargeRunGallery.IsState(window,state)) {
 				return root;
 			}
 			//OS-BILLING: the billing windows' runs in the OpenPMS API (OsBillingGallery fills them after the font pass).

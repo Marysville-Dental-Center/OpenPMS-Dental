@@ -39,6 +39,18 @@ Open **Tools** > **Database Maintenance**, the **Tools** tab, and run **Balance 
 patient's family). Set the tool's options and click its **Start** button. The progress bar, the payments made and
 the output come from the API; the same button, now **Stop**, stops the run. Closing the window during a run asks whether to stop it.
 
+## Finance, billing and late charges that are not finished
+
+When a run of **Billing/Finance Charges** or **Late Charges** was stopped, or a family could not be charged, **Charges Not Finished** opens; later, **Open** on its alert in the **Alerts** window opens it. It lists the
+patients who were not charged and why.
+
+![Charges Not Finished: 118 charges made, two patients who could not be charged and why, with Go On and Undo; fictional patients](../screenshots/howto-charges-not-finished.png)
+
+1. Look at the patients: **Go to Account** opens the selected one's account, and the window stays open. An **X** means that the charge was saved only in part: **Open Unfinished Save** finishes or settles it.
+2. Click **Go On**. It makes the charges that are missing, with the settings the run was started with. No family is charged twice.
+
+To start over instead, click **Undo**: it deletes all these charges of that date. If an undo was stopped, click **Undo Again**; until then no new ones can be made with that date.
+
 ## Dynamic payment plans
 
 Opening a dynamic payment plan asks the API to add the charges due up to today, so the plan shows them. The API also adds them every

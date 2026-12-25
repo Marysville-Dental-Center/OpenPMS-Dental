@@ -1005,3 +1005,12 @@ OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butCopy	8,428	80,24
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butOpen	96,428	80,24	
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butSave	496,428	80,24	
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	.			584,460
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	labelWhat	8,8	784,23	
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	textHow	8,35	784,72	
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	gridMain	8,115	784,301	
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	butGoOn	8,428	80,24	
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	butUndo	96,428	80,24	
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	butGoToAccount	200,428	100,24	
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	butOpenSave	308,428	140,24	
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	butClose	712,428	80,24	
+OpenPmsDental/Forms/FormChargeRun.Designer.cs	.			800,460

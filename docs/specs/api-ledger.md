@@ -547,7 +547,7 @@ too; the practice's own sales tax procedure is left out. It asks for no permissi
 
 Bulk runs that staff start: jobs of the billing lane, never beside a statement run or a recurring run (the lane's rule), with progress and Stop as the Billing window has.
 Requests: the window's settings; `PreviewOnly` for the count. Each family: adjustment, `tsitranslog`, statement products, log; a run stopped keeps what it made, **in the run's own record**: its
-kind, charge date and families done, which Undo and "go on" use. The last run date (a preference) is stored only for a complete run, as today; in the program it asks "should not be run more than once per
+kind, charge date and families done, which Undo and "go on" use; [Charges Not Finished](charges-not-finished.md) shows it to staff. The last run date (a preference) is stored only for a complete run, as today; in the program it asks "should not be run more than once per
 month", and refuses nothing. While a stopped run stands, another of the same kind and charge date is refused (409) until it is undone or gone on with, for the families left out: today such a run charges the
 first families twice, and Undo can't reach the stopped one. The rules of 3.16, 3.19, 11. *Stop:* the run goes on at the next family; the run's record names
 the families done.
@@ -1059,6 +1059,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 83. The same file, `PaySplitWithInvalidPayNum`: with every payment type hidden it stopped with an error. **Fixed:** it says so, and changes nothing. In the API: a refusal in these words.
 84. The same file, `DetachInvalidPaymentPlanPayments`, and `DatabaseMaintenances.ConversionPayments.cs`, `FixConversionPaymentDates`: the balances of the families whose payments they changed stayed as they were until the next
     aging. **Fixed** (`DatabaseMaintenances.Aging.cs`): these families are aged once, at the end. When aging cannot run then, it is told and nothing is undone. In the API: the same.
+85. `F/FormLateCharges.cs`, `FindAndRemoveStatementProdBalance`: on a super family's statement only the items of its first family count for a late charge, because the search ends at the first family, also when that one doesn't have the item.
+    Correction: go on to the next family until the item is found. **Asked** (2026-12-25): the late charges of such statements become higher.
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date

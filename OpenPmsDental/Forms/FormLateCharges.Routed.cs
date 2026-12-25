@@ -1,5 +1,6 @@
 // MA-ROUTE-LEDGER (docs/specs/api-ledger.md, 4.14): Late Charges through the OpenPMS API: Run and Undo are runs of its job, which finds the statements, makes or deletes the charges, keeps the date,
-// writes the security log and runs aging. The window checks and asks as before, shows the progress, and can go on with a run that it stopped.
+// writes the security log and runs aging. The window checks and asks as before, shows the progress; a run that did not get to its end is shown in Charges Not Finished
+// (docs/specs/charges-not-finished.md), where it goes on or is undone.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -12,48 +13,42 @@ using OpenPmsDentalBusiness.Api.Ledger;
 
 namespace OpenPmsDental {
 	public partial class FormLateCharges {
-		///<summary>A run of this window that did not get to its end, and that can go on.</summary>
-		private WorkflowBillingChargeRun? _workflowBillingChargeRunStopped;
-
 		private void RunRouted() {
-			WorkflowBillingChargeRun? runStopped=_workflowBillingChargeRunStopped;
-			Func<WorkflowBillingChargeRun> funcStart;
-			if(runStopped!=null && MsgBox.Show(this,MsgBoxButtons.YesNo,"Go on with the run that did not get to its end, with the settings it was started with? No family is charged twice.")) {
-				funcStart=() => AccountChargeRuns.Continue(this,runStopped);
-			}
-			else {
-				WorkflowLateChargeRequest workflowLateChargeRequest=new WorkflowLateChargeRequest {
-					ChargeDate=DateOnly.FromDateTime(PIn.Date(textDateNewCharges.Text)),
-					DaysFrom=PIn.Int(textDateRangeStart.Text),
-					DaysTo=PIn.Int(textDateRangeEnd.Text),
-					BillingTypes=listBillType.GetListSelected<Def>().Select(x => x.DefNum).ToList(),
-					Percent=PIn.Int(textChargePercent.Text),
-					MinCharge=PIn.Decimal(textMinCharge.Text),
-					MaxCharge=PIn.Decimal(textMaxCharge.Text),
-					ExcludeLessThan=PIn.Decimal(textExcludeLessThan.Text),
-					ExcludeWithoutTruthInLending=checkExcludeAccountNoTil.Checked,
-					ExcludeExistingLateCharges=checkExcludeExistingLateCharges.Checked,
-					ProvNum=radioSpecificProv.Checked ? comboSpecificProv.GetSelectedProvNum() : (long?)null
-				};
-				funcStart=() => AccountChargeRuns.RunLate(this,workflowLateChargeRequest);
-			}
-			WorkflowBillingChargeRun? workflowBillingChargeRun=AccountChargeRunL.Run(this,Lan.g(this,"Creating Late Charges..."),funcStart);
+			WorkflowLateChargeRequest workflowLateChargeRequest=new WorkflowLateChargeRequest {
+				ChargeDate=DateOnly.FromDateTime(PIn.Date(textDateNewCharges.Text)),
+				DaysFrom=PIn.Int(textDateRangeStart.Text),
+				DaysTo=PIn.Int(textDateRangeEnd.Text),
+				BillingTypes=listBillType.GetListSelected<Def>().Select(x => x.DefNum).ToList(),
+				Percent=PIn.Int(textChargePercent.Text),
+				MinCharge=PIn.Decimal(textMinCharge.Text),
+				MaxCharge=PIn.Decimal(textMaxCharge.Text),
+				ExcludeLessThan=PIn.Decimal(textExcludeLessThan.Text),
+				ExcludeWithoutTruthInLending=checkExcludeAccountNoTil.Checked,
+				ExcludeExistingLateCharges=checkExcludeExistingLateCharges.Checked,
+				ProvNum=radioSpecificProv.Checked ? comboSpecificProv.GetSelectedProvNum() : (long?)null
+			};
+			WorkflowBillingChargeRun? workflowBillingChargeRun=AccountChargeRunL.Run(this,Lan.g(this,"Creating Late Charges..."),() => AccountChargeRuns.RunLate(this,workflowLateChargeRequest));
 			if(workflowBillingChargeRun==null) {
 				return;//refused: the window stays open
 			}
-			_workflowBillingChargeRunStopped=workflowBillingChargeRun.CanContinue==true ? workflowBillingChargeRun : null;
 			Prefs.RefreshCache();//the API keeps the date of a run that got to its end
+			if(AccountChargeRunL.ShowIfUnfinished(workflowBillingChargeRun)) {
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			string problem=AccountChargeRunL.GetProblemText(workflowBillingChargeRun);
 			MessageBox.Show(this,problem=="" ? Lan.g(this,"Late Charges ran successfully. Adjustments created:")+" "+(workflowBillingChargeRun.AdjustmentsMade??0)
 				: Lan.g(this,"Adjustments created:")+" "+(workflowBillingChargeRun.AdjustmentsMade??0)+"\r\n\r\n"+problem);
-			if(_workflowBillingChargeRunStopped==null) {
-				DialogResult=DialogResult.OK;
-			}
+			DialogResult=DialogResult.OK;
 		}
 
 		private void UndoRouted(DateTime dateUndo) {
 			WorkflowBillingChargeRun? workflowBillingChargeRun=AccountChargeRunL.Run(this,Lan.g(this,"Deleting Late Charge Adjustments..."),() => AccountChargeRuns.UndoLate(this,dateUndo));
 			if(workflowBillingChargeRun==null) {
+				return;
+			}
+			if(AccountChargeRunL.ShowIfUnfinished(workflowBillingChargeRun)) {
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			string problem=AccountChargeRunL.GetProblemText(workflowBillingChargeRun);
