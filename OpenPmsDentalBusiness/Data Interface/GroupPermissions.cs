@@ -19,6 +19,8 @@ namespace OpenPmsDentalBusiness{
 		public const string RESERVED_CHECK_MESSAGE="This permission is reserved: Open PMS - Dental does not use it.";
 		///<summary>Shown when the program is asked to grant a reserved permission.</summary>
 		public const string RESERVED_GRANT_MESSAGE="This permission is reserved and cannot be granted in Open PMS - Dental.";
+		///<summary>Shown when the default user group would get Security Admin.</summary>
+		public const string DEFAULT_GROUP_ADMIN_MESSAGE="This group is the default user group for new users, so it can't have Security Admin. Choose another default group in Global Security Settings first.";
 		///<summary>The reserved values, read from their [IsODHQ] attributes once: IsReserved runs on every permission check. Never changed.</summary>
 		private static readonly FrozenSet<EnumPermType> _frozenSetReserved=Enum.GetValues<EnumPermType>().Where(x => GenericTools.IsODHQ(x)).ToFrozenSet();
 
@@ -296,6 +298,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(groupPermission.PermType!=EnumPermType.SecurityAdmin){
 				return InsertIntoTable(groupPermission);
+			}
+			//New users get the default user group, also from somebody without Security Admin (Add User). Global Security offers no group with Security Admin as the default one.
+			if(groupPermission.UserGroupNum!=0 && groupPermission.UserGroupNum==PrefC.GetLong(PrefName.DefaultUserGroup)) {
+				throw new Exception(Lans.g("FormSecurity",DEFAULT_GROUP_ADMIN_MESSAGE));
 			}
 			//Make sure there are no hidden users in the group that is about to get the Security Admin permission.
 			string command="SELECT COUNT(*) FROM userod "

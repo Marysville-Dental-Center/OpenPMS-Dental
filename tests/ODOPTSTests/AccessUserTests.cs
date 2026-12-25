@@ -340,6 +340,43 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new[] { "Password changed for user '"+userod.UserName+"'" },LogTexts());
 		}
 
+		///<summary>Global Security offers no group with Security Admin as the default user group, and the default one does not get it afterwards.</summary>
+		[TestMethod]
+		public void DefaultUserGroup_DoesNotGetSecurityAdmin() {
+			long userGroupNum=AccessRig.NewGroup();
+			using PrefsFor prefsFor=new PrefsFor((PrefName.DefaultUserGroup,POut.Long(userGroupNum)));
+			List<string> listMessages=SecurityRoutedWindowTests.RunTree(userGroupNum,x => {
+				SecurityRoutedWindowTests.Click(x,EnumPermType.SecurityAdmin);
+				SecurityRoutedWindowTests.Click(x,EnumPermType.ChooseDatabase);//any other one
+			});
+			CollectionAssert.AreEqual(new[] { GroupPermissions.DEFAULT_GROUP_ADMIN_MESSAGE },listMessages);
+			CollectionAssert.AreEqual(new[] { EnumPermType.ChooseDatabase },GroupPermissions.GetPermsNoCache(userGroupNum).Select(x => x.PermType).ToList());
+		}
+
+		///<summary>A practice that has it from before: nothing is taken away, but only a user with Security Admin adds a user.</summary>
+		[TestMethod]
+		public void AddUser_WhileTheDefaultUserGroupHasSecurityAdmin_IsForSecurityAdminOnly() {
+			long userGroupNum=AccessRig.NewGroup(EnumPermType.SecurityAdmin);
+			using PrefsFor prefsFor=new PrefsFor((PrefName.DefaultUserGroup,POut.Long(userGroupNum)));
+			string name=AccessRig.NewName("new ");
+			List<string> Add() {
+				return AccessRig.Run(() => {
+					using FormUserEdit formUserEdit=new FormUserEdit(new Userod(),isFromAddUser:true) { IsNew=true };
+					AccessRig.Call(formUserEdit,"FormUserEdit_Load");
+					AccessRig.Get<Control>(formUserEdit,"textUserName").Text=name;
+					AccessRig.Call(formUserEdit,"butSave_Click");
+				});
+			}
+			Userod userodAdmin=Security.CurUser;
+			Security.CurUser=AccessRig.NewUser("Synthetic-1",null,AccessRig.NewGroup(EnumPermType.AddNewUser));
+			StringAssert.StartsWith(Add().Single(),"The default user group for new users has Security Admin,");
+			Assert.IsNull(Userods.GetUserByNameNoCache(name));
+			Security.CurUser=userodAdmin;
+			Assert.AreEqual(0,Add().Count);
+			Assert.IsNotNull(Userods.GetUserByNameNoCache(name));
+			Assert.IsTrue(GroupPermissions.HasPermission(userGroupNum,EnumPermType.SecurityAdmin,0));
+		}
+
 		///<summary>Dental School Setup, "Update all existing students to this user group?": they get the group in place of theirs. Before, nobody was moved.</summary>
 		[TestMethod]
 		public void DentalSchool_TheStudentsThereAre_GetTheUserGroup() {

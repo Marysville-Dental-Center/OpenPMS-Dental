@@ -85,7 +85,6 @@ off nothing differs.
 | 5 | Edit User, Security Badges | A badge number that another shown user has is refused. The program stores it, and then the badge signs in neither | BUG |
 | 6 | Edit User, hidden | A user that other programs or shared devices work as: asked first, with their names | OWNER: [2026-12-24](../decisions/owner-questions.md#card-transactions-claims-that-may-be-with-the-payer-and-the-way-back-in-for-an-administrator-2026-12-24) |
 | 7 | Edit User, clinics | Hidden clinics that the user keeps are named after the save. The program keeps them and says nothing | BUG |
-| 8 | Permission tree | Security Admin for the default user group is refused, since Global Security offers no group with it as the default one | BUG |
 | 9 | Permission tree | A new date for Existing Procedure Edit adds the three permissions that come with it, if the group lacks one. The program adds them only with the first tick | BUG |
 | 10 | Denied adjustment types | One line in the Audit Trail when something changed. The program writes one also when nothing did, and none after a double-click | BUG |
 | 11 | A password | One that is the user's own name is refused (`password_is_user_name`). The program takes it when strong passwords are not asked for | CLOSE (API) |
@@ -95,7 +94,7 @@ off nothing differs.
 | 15 | Own settings | Rows that say the same twice go with the next change of that setting | BUG |
 | 16 | Oryx User Settings | The password box is empty and says that a password is stored; a box nobody touched changes nothing | to the owner: accept, since the API answers no credential? |
 
-BUG 8, OWNER 5 (rows 1, 2, 6, 12, 13), CLOSE by the API 2 (rows 11 and 14), by the program 0, to the owner 1 (row 16). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
+BUG 7, OWNER 5 (rows 1, 2, 6, 12, 13), CLOSE by the API 2 (rows 11 and 14), by the program 0, to the owner 1 (row 16); what was row 8 is [fixed in the program](#fixed-in-the-program-with-it). Not differences: the lines and their words, the questions and refusals not named here, the start passwords, the order in which windows close.
 
 ## Fixed in the program with it
 
@@ -105,6 +104,7 @@ Found while routing, in the program's own path too, each with a test that failed
 |---|---|
 | Dental School Setup, "Update all existing students to this user group?": nobody was moved, because only a column was written that no longer counts. The students or instructors there are get the group in place of theirs, with a line for each; nobody is moved when no administrator would be left | `AccessUserTests.DentalSchool_...` (2) |
 | Edit User: any save took the alert subscriptions at clinics that are hidden, which the window does not show. They stay, unless every clinic is chosen or the category is taken away | `AccessUserTests.EditUser_AlertsOfAHiddenClinic_StayWithTheUser` |
+| Permission tree: the default user group could get Security Admin, though Global Security offers no group with it as the default one. It is refused, with a message that says what to do first (`GroupPermissions.Insert`, so in the Middle Tier too). A group that has both already keeps them; only a user with Security Admin can add a user then, and Add User says why | `AccessUserTests.DefaultUserGroup_DoesNotGetSecurityAdmin`, `AddUser_WhileTheDefaultUserGroupHasSecurityAdmin_IsForSecurityAdminOnly` |
 | Permission tree: Fee Schedule Edit added a second row of the permission that comes with it to a group that had it | `SecurityRoutedWindowTests.PermissionTree_FeeSchedules_AddNoSecondRow` |
 
 A user group whose new name was refused had the new name in the list until the window was opened again; it keeps the old one.
@@ -112,9 +112,9 @@ A user group whose new name was refused had the new name in the list until the w
 ## Tests
 
 New: 48 in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types (`SecurityUsersTests` 18, `SecurityGroupsTests` 10, `SecurityPasswordTests` 8, `SecuritySettingsTests` 12), without a database, so a routed
-writer that touches one fails; 13 in `SecurityRoutedWindowTests` (`ODOPTSTests`), the windows and signing in on a scratch database, where the checksums of the area's eight tables are the same after a save; 3 in `AccessUserTests` for
+writer that touches one fails; 13 in `SecurityRoutedWindowTests` (`ODOPTSTests`), the windows and signing in on a scratch database, where the checksums of the area's eight tables are the same after a save; 5 in `AccessUserTests` for
 the fixes. `EveryWriter_IsRouted_Stopped_OrNamedHere` reads the six classes and fails for a write that is neither routed, nor stopped, nor in its list with a reason. No test sends, logs or shows a password but the start password
-in its window. The four tests of the three fixes failed with the code before them.
+in its window. The six tests of the four fixes failed with the code before them.
 
 Gate of 2026-12-25, on `main` with BUGS-ACCESS' corrections of Dashboard Setup and the provider windows: a full build with analyzers and 29 suites, 7,563 tests, 7,382 passed, 181 skipped (galleries, devices), none failed. Among them:
 `OpenPmsApiTests` 2,831, 24 skipped of 2,855; `UnitTests` 1,722, 3 skipped of 1,725; `UiRefreshTests` 507, 98 skipped of 605; `ODOPTSTests` 315, 4 skipped of 319; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is

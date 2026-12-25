@@ -260,6 +260,17 @@ namespace OpenPmsDentalBusiness{
 			return GetList(UserGroupAttaches.GetForUser(userNum).Select(x => x.UserGroupNum).ToList(),includeCEMT);
 		}
 
+		///<summary>Why a user with the permission Add New User, but without Security Admin, cannot add one now: the default user group, the only one they can give, has Security Admin (GroupPermissions.
+		///Insert refuses that now; a practice can have it from before). "" when they can.</summary>
+		public static string GetRefusalAddUser() {
+			Meth.NoCheckMiddleTierRole();
+			if(!IsAdminGroup(new List<long> { PrefC.GetLong(PrefName.DefaultUserGroup) })) {
+				return "";
+			}
+			return Lans.g("FormSecurity","The default user group for new users has Security Admin, so only a user with Security Admin can add a user now. Ask one to choose another default group in Global "
+				+"Security Settings.");
+		}
+
 		///<summary>Returns true if at least one of the usergroups passed in has the SecurityAdmin permission.</summary>
 		public static bool IsAdminGroup(List<long> listUserGroupNums) {
 			Meth.NoCheckMiddleTierRole();

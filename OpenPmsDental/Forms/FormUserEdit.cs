@@ -522,6 +522,10 @@ namespace OpenPmsDental{
 					}
 					return;
 				}
+				if(UserGroups.GetRefusalAddUser()!="") {//also when the group got it while this window was open
+					MessageBox.Show(UserGroups.GetRefusalAddUser());
+					return;
+				}
 			}
 			if(!IsValidLogOffMinutes()) {
 				return;

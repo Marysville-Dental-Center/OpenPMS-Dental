@@ -5373,6 +5373,10 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
+			if(!isAuthorizedSecurityAdmin && UserGroups.GetRefusalAddUser()!="") {
+				MessageBox.Show(this,UserGroups.GetRefusalAddUser());
+				return;
+			}
 			using FormUserEdit formUserEdit=new FormUserEdit(new Userod(),true);
 			formUserEdit.IsNew=true;
 			formUserEdit.ShowDialog();

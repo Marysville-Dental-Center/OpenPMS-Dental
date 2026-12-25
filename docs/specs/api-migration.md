@@ -144,7 +144,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Accounting, time clock and supplies](../port-notes/MA-ROUTE-ACCT.md#parity), served at `9cc367a98` (read on 2026-12-25) | 28 | 18 | 4 | 6 | 0 |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), by the specification `8bd0e09`, which closed eleven; the service has the first saves only (`527b3abb`) | 16 | 10 | 5 | 1 | 0 |
   | [The practice's settings](../port-notes/MA-ROUTE-PREFS.md#parity), served at `527b3abb` | 5 | 4 | 1 | 0 | 0 |
-  | [Users, user groups and permissions](../port-notes/MA-ROUTE-SECURITY.md#parity), the first half of M-K, by the specification `ed55d3b` (not served yet); one more waits for the owner's answer | 16 | 8 | 5 | 2 | 0 |
+  | [Users, user groups and permissions](../port-notes/MA-ROUTE-SECURITY.md#parity), the first half of M-K, by the specification `ed55d3b` (not served yet); one more waits for the owner's answer | 15 | 7 | 5 | 2 | 0 |
 
   Three of those to close by the API wait for the program's next release, whose tables they need: auto notes (setup lists), the group note on arrival (appointments) and a lingual Class V (procedures; treatment plans count it too).
   What is to be tried on a test system before setup lists are switched on is in [its port note](../port-notes/MA-ROUTE-1.md#before-the-area-is-switched-on).

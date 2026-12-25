@@ -222,7 +222,7 @@ namespace ODOPTSTests {
 		#endregion Edit User
 
 		#region User groups and permissions
-		private static void Click(UserControlSecurityTree userControlSecurityTree,EnumPermType enumPermType) {
+		internal static void Click(UserControlSecurityTree userControlSecurityTree,EnumPermType enumPermType) {
 			TreeView treeView=AccessRig.Get<TreeView>(userControlSecurityTree,"treePermissions");
 			IEnumerable<TreeNode> All(TreeNodeCollection treeNodeCollection) {
 				return treeNodeCollection.Cast<TreeNode>().SelectMany(x => new[] { x }.Concat(All(x.Nodes)));
@@ -233,8 +233,9 @@ namespace ODOPTSTests {
 			AccessRig.Call(userControlSecurityTree,"treePermissions_MouseDown",null,new MouseEventArgs(MouseButtons.Left,1,x,treeNode.Bounds.Top+treeNode.Bounds.Height/2,0));
 		}
 
-		private static void RunTree(long userGroupNum,Action<UserControlSecurityTree> action) {
-			AccessRig.Run(() => {
+		///<summary>The texts of the messages shown.</summary>
+		internal static List<string> RunTree(long userGroupNum,Action<UserControlSecurityTree> action) {
+			return AccessRig.Run(() => {
 				using Form form=new Form { Size=new Size(600,900) };
 				UserControlSecurityTree userControlSecurityTree=new UserControlSecurityTree { Dock=DockStyle.Fill };
 				form.Controls.Add(userControlSecurityTree);

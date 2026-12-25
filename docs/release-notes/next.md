@@ -408,6 +408,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Dental School Setup: **Update all existing students to this user group?** (and the instructors') now does so, with a line in the Audit Trail for each user. Before, only the group for new ones was stored
   ([port note](../port-notes/MA-ROUTE-SECURITY.md#fixed-in-the-program-with-it)).
 - Security, Edit User: a user's alert subscriptions at clinics that are hidden stay when the user is saved.
+- Security, the permission tree: the default user group for new users can't get Security Admin; choose another default group in Global Security Settings first. In a practice where it has it already, a user is added by somebody
+  with Security Admin.
 - Security, the permission tree: giving Fee Schedule Edit to a group that already had the permission that comes with it stored that one twice.
 
 ### Signing in: start passwords, badges and old Audit Trail entries
