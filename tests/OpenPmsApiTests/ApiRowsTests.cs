@@ -121,7 +121,7 @@ namespace OpenPmsApi.Tests {
 			if(apiRowTable.Delete==null) {
 				CollectionAssert.Contains(new[] { typeof(B.ComputerPref),typeof(B.ProcedureCode),typeof(B.EhrPatient),typeof(B.Question),typeof(B.Popup),typeof(B.PatientNote),
 					typeof(B.Operatory),typeof(B.FeeSched),typeof(B.DiscountPlan),typeof(B.CovCat),typeof(B.ElectID),typeof(B.InsVerify),
-					typeof(B.SupplyLot),typeof(B.PaySplit) },typeof(T),
+					typeof(B.SupplyLot),typeof(B.PaySplit),typeof(B.CDSPermission),typeof(B.OIDInternal) },typeof(T),
 					"A table no one deletes from.");
 				return;
 			}

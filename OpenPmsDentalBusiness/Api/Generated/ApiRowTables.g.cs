@@ -2575,7 +2575,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					getAll:new ApiOperation("getAllReqNeededs","GET","/reqneededs/All","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					replaceAll:new ApiOperation("replaceReqNeededs","PUT","/reqneededs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					notServed:new Dictionary<string,string> {
-						["SchoolCourseDefNum"]="a course definition of Open Dental 25.3, which the program does not have",
+						["SchoolCourseDefNum"]="a course definition of a later schema (25.3), which the program does not have",
 					}),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ReqStudent),"reqstudent","/reqstudents","ReqStudentNum",new[] {
 					new ApiRowColumn("ReqStudentNum",ApiRowKind.Key,ApiRowUse.None),
@@ -2624,7 +2624,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					update:new ApiOperation("updateEvaluationDef","PUT","/evaluationdefs/{EvaluationDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteEvaluationDef","DELETE","/evaluationdefs/{EvaluationDefNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"Setup",typeRequest:null,typeResponse:null),
 					notServed:new Dictionary<string,string> {
-						["SchoolCourseDefNum"]="a course definition of Open Dental 25.4, which the program does not have",
+						["SchoolCourseDefNum"]="a course definition of a later schema (25.4), which the program does not have",
 					}),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EvaluationCriterionDef),"evaluationcriteriondef","/evaluationcriteriondefs","EvaluationCriterionDefNum",new[] {
 					new ApiRowColumn("EvaluationCriterionDefNum",ApiRowKind.Key,ApiRowUse.None),
@@ -2656,7 +2656,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					update:new ApiOperation("updateEvaluation","PUT","/evaluations/{EvaluationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(JsonObject),typeResponse:typeof(JsonObject)),
 					delete:new ApiOperation("deleteEvaluation","DELETE","/evaluations/{EvaluationNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:null,typeResponse:null),
 					notServed:new Dictionary<string,string> {
-						["GradeOverride"]="a grade of Open Dental 25.4 in place of the computed one, which the program does not have",
+						["GradeOverride"]="a grade of a later schema (25.4) in place of the computed one, which the program does not have",
 					}),
 				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.EvaluationCriterion),"evaluationcriterion","/evaluationcriterions","EvaluationCriterionNum",new[] {
 					new ApiRowColumn("EvaluationCriterionNum",ApiRowKind.Key,ApiRowUse.None),

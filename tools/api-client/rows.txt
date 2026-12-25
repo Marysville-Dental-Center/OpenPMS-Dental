@@ -234,13 +234,13 @@ DrugUnit
 SchoolClass
 SchoolCourse
 ReqNeeded
-ReqNeeded.SchoolCourseDefNum a course definition of Open Dental 25.3, which the program does not have
+ReqNeeded.SchoolCourseDefNum a course definition of a later schema (25.3), which the program does not have
 ReqStudent
 GradingScale
 GradingScaleItem
 EvaluationDef
-EvaluationDef.SchoolCourseDefNum a course definition of Open Dental 25.4, which the program does not have
+EvaluationDef.SchoolCourseDefNum a course definition of a later schema (25.4), which the program does not have
 EvaluationCriterionDef
 Evaluation
-Evaluation.GradeOverride a grade of Open Dental 25.4 in place of the computed one, which the program does not have
+Evaluation.GradeOverride a grade of a later schema (25.4) in place of the computed one, which the program does not have
 EvaluationCriterion
