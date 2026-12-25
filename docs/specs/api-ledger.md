@@ -1059,8 +1059,12 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 83. The same file, `PaySplitWithInvalidPayNum`: with every payment type hidden it stopped with an error. **Fixed:** it says so, and changes nothing. In the API: a refusal in these words.
 84. The same file, `DetachInvalidPaymentPlanPayments`, and `DatabaseMaintenances.ConversionPayments.cs`, `FixConversionPaymentDates`: the balances of the families whose payments they changed stayed as they were until the next
     aging. **Fixed** (`DatabaseMaintenances.Aging.cs`): these families are aged once, at the end. When aging cannot run then, it is told and nothing is undone. In the API: the same.
-85. `F/FormLateCharges.cs`, `FindAndRemoveStatementProdBalance`: on a super family's statement only the items of its first family count for a late charge, because the search ends at the first family, also when that one doesn't have the item.
-    Correction: go on to the next family until the item is found. **Asked** (2026-12-25): the late charges of such statements become higher.
+85. `F/FormLateCharges.cs`, `FindAndRemoveStatementProdBalance`: on a super family's statement only the items of its first family counted for a late charge, because the search ended at the first family, also when that one doesn't have the
+    item. **Fixed** (owner, 2026-12-25: "Yes, every family"): it goes on to the next family until the item is found. The late charges of such statements become higher, up to the maximum. The head of the super family is charged, as before. An
+    item counts once, on the oldest of its statements. What is on a payment plan whose patient and guarantor are in different families is in both families' lists (`PayPlans.GetForPats`: by the plan's patient or its guarantor; with it the
+    plan's procedures and adjustments, `PE` 174), so a counted item is now taken off every family's list; two families' own statements charged it twice before. In the API: the same; its run works the items out itself.
+86. `DI/StatementProds.cs`, `UpdateLateChargeAdjNumForMany`: when a late charge was for a procedure and also for an adjustment or a payment plan's charge, the two latter lost the late charge that an earlier statement of theirs had,
+    because an `OR` stood without parentheses. Undo of the earlier day then didn't find that charge any more. **Fixed.** In the API: only items without a late charge are marked.
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date

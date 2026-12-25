@@ -437,6 +437,10 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   meanwhile stops the deposit before it is stored, and saving a deposit no longer undoes changes others made to its payments.
 - **Late charges count adjustments and whole payment plan charges:** with a 10% late charge, a statement with an adjustment of $40.00 and a plan charge of $35.00 ($30.00 principal, $5.00 interest) now
   gets $7.50; before, the adjustment and part of the plan charge were left out. Earlier late charges are adjustments too: check **Exclude existing late charges** to leave them out.
+- **Late charges of super families become higher:** a late charge for a super family's statement now counts what every family on it still owes. Before, only the first family's part counted. *Example:* with a 10% late charge and $40.00 and
+  $25.00 owed by two families, the charge is $6.50; before, it was $4.00. Your maximum still holds, and the head of the super family is still the one charged. Statements of a single family don't change.
+- **A payment plan between two families** gets one late charge: when a charge of it was on both families' statements, each of the two got one before.
+- **Undo of late charges** finds the charges of an earlier date also after a later run charged the same adjustment or payment plan charge again.
 - **Recalculating a payment plan with a down payment** spreads what is left over the right number of payments: $1,000.00 in 10 payments with one paid leaves 9 of $100.00, not 8 of $112.50. Interest
   that a recalculation adds is in whole cents.
 - **Payment plan printing:** printing before OK no longer adjusts the account twice, and printing an unsaved dynamic plan stores nothing. A new plan that is printed and then cancelled takes its

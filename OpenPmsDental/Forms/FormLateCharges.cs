@@ -278,19 +278,29 @@ namespace OpenPmsDental {
 			return statementBalanceRemaining;
 		}
 
-		///<summary>Helper method finds the balance of a specific production item and removes it from the FamilyProdBalances so that we don't make a late charge for it twice.</summary>
+		///<summary>Helper method finds the balance of a specific production item and removes it from the FamilyProdBalances so that we don't make a late charge for it twice. Bug 85: on a super family's
+		///statement it can be any of its families' item. What is on a payment plan whose patient and guarantor are in different families is in both families' lists (PayPlans.GetForPats), so it is taken off
+		///every list, also of the families that this statement is not for: it counts on the oldest statement only.</summary>
 		private decimal FindAndRemoveStatementProdBalance(StatementProd statementProd,List<long> listGuarantorPatNums
 			, List<FamilyProdBalances> listFamilyProdBalances)
 		{
+			decimal amountFound=0;
 			for(int i=0;i<listGuarantorPatNums.Count;i++) {
 				FamilyProdBalances familyProdBalances=listFamilyProdBalances.Find(x=>x.GuarantorPatNum==listGuarantorPatNums[i]);
 				if(familyProdBalances is null){
 					continue;
 				}
 				decimal amount=familyProdBalances.GetAmountForStatementProdIfExists(statementProd);
-				return amount;
+				if(amountFound==0) {
+					amountFound=amount;
+				}
 			}
-			return 0;
+			for(int i=0;i<listFamilyProdBalances.Count;i++) {
+				if(!listGuarantorPatNums.Contains(listFamilyProdBalances[i].GuarantorPatNum)) {
+					listFamilyProdBalances[i].GetAmountForStatementProdIfExists(statementProd);//only taken off
+				}
+			}
+			return amountFound;
 		}
 
 		///<summary></summary>

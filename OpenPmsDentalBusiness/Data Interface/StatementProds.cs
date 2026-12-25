@@ -157,7 +157,7 @@ namespace OpenPmsDentalBusiness {
 				AND statement.DateSent<={POut.Date(dateMaxUpdateStmtProd)}
 				SET statementprod.LateChargeAdjNum={POut.Long(adjNum)}
 				WHERE statementprod.LateChargeAdjNum=0 
-				AND ";//One of the lists below must be non-null and have an FKey in it.
+				AND (";//One of the lists below must be non-null and have an FKey in it. Bug 86: in parentheses, so that an item with an earlier late charge keeps it, whatever its type
 			if(!listProcNums.IsNullOrEmpty()) {
 				command+=@$"(statementprod.ProdType={POut.Int((int)ProductionType.Procedure)}
 					AND FKey IN({string.Join(",",listProcNums.Select(x => POut.Long(x)).ToList())})) ";
@@ -178,6 +178,7 @@ namespace OpenPmsDentalBusiness {
 				command+=@$"(statementprod.ProdType={POut.Int((int)ProductionType.PayPlanCharge)}
 					AND FKey IN({string.Join(",",listPayPlanChargeNums.Select(x => POut.Long(x)).ToList())}))";
 			}
+			command+=")";
 			Db.NonQ(command);
 		}
 

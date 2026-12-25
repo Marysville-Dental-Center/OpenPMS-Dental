@@ -357,6 +357,120 @@ namespace BPAYTests {
 			Assert.AreEqual(0m,familyProdBalances.GetAmountForStatementProdIfExists(new StatementProd { ProdType=ProductionType.Adjustment,FKey=adjustment.AdjNum }),"Counted once.");
 		}
 
+		private static long MakeStatement(Patient patient,DateTime dateSent,long superFamily,params long[] arrayAdjNums) {
+			return MakeStatement(patient,dateSent,superFamily,ProductionType.Adjustment,arrayAdjNums);
+		}
+
+		///<summary>A sent statement with these items on it. superFamily: the head of the super family that it is for, 0 for one family's.</summary>
+		private static long MakeStatement(Patient patient,DateTime dateSent,long superFamily,ProductionType productionType,params long[] arrayFKeys) {
+			long statementNum=OpenPmsDentalBusiness.Crud.StatementCrud.Insert(new Statement { PatNum=patient.PatNum,SuperFamily=superFamily,DateSent=dateSent,IsSent=true,Mode_=StatementMode.Mail,
+				Note="",NoteBold="",EmailSubject="",EmailBody="",ShortGUID="",StatementURL="",StatementShortURL="",DateRangeFrom=dateSent.AddDays(-30),DateRangeTo=dateSent });
+			foreach(long fKey in arrayFKeys) {
+				OpenPmsDentalBusiness.Crud.StatementProdCrud.Insert(new StatementProd { StatementNum=statementNum,ProdType=productionType,FKey=fKey });
+			}
+			return statementNum;
+		}
+
+		///<summary>Late Charges with 10% and no minimum, for the statements of these guarantors: who was charged, and how much, as "PatNum=amount".</summary>
+		private static string RunLateCharges(params Patient[] arrayPatients) {
+			List<StatementData> listStatementDatas=GetStatementsDue(arrayPatients);
+			List<long> listAdjNums=null;
+			LedgerWindowRig.Run(() => {
+				using FormLateCharges formLateCharges=new FormLateCharges();
+				foreach((string field,string text) in new[] { ("textChargePercent","10"),("textMinCharge","0"),("textMaxCharge","100") }) {
+					LedgerWindowRig.Get<Control>(formLateCharges,field).Text=text;
+				}
+				listAdjNums=(List<long>)LedgerWindowRig.Call(formLateCharges,"CreateLateCharges",listStatementDatas,DateTime.Today,DateTime.Today);
+			});
+			return string.Join(" ",listAdjNums.Select(x => Adjustments.GetOne(x)).Select(x => x.PatNum+"="+x.AdjAmt.ToStringNetFx("n2")));
+		}
+
+		private static List<StatementData> GetStatementsDue(params Patient[] arrayPatients) {
+			return StatementData.GetListStatementDataForLateCharges(false,false,0.01m,DateTime.Today.AddDays(-60),DateTime.Today,arrayPatients.Select(x => x.BillingType).Distinct().ToList())
+				.FindAll(x => arrayPatients.Any(y => y.PatNum==x.PatNumGuarantor));
+		}
+
+		private static Adjustment MakeOwed(Patient patient,double amount) {
+			DataCore.NonQ("UPDATE patient SET BalTotal=BalTotal+"+POut.Double(amount)+" WHERE PatNum="+POut.Long(patient.PatNum));//the window looks at the aged balance
+			return AdjustmentT.MakeAdjustment(patient.PatNum,amount,adjType:Defs.GetPositiveAdjTypes()[0].DefNum,provNum:patient.PriProv);
+		}
+
+		private static void UseLateChargeType() {
+			Prefs.UpdateLong(PrefName.LateChargeAdjustmentType,Defs.GetPositiveAdjTypes()[0].DefNum);
+			Cache.Refresh(InvalidType.Prefs);
+		}
+
+		///<summary>Bug 85 (owner, 2026-12-25: "Yes, every family"): a super family's statement has the items of several families, and all of them count; the head of the super family is charged, as before. An item that
+		///is on its own family's statement too counts once, and a second run finds nothing more of the two statements.</summary>
+		[TestMethod]
+		public void LateCharge_OfASuperFamilysStatement_CountsTheItemsOfEveryFamily_Once() {
+			UseLateChargeType();
+			Patient patientHead=BPayDb.CreatePatient("SuperHead");
+			Patient patientOther=BPayDb.CreatePatient("SuperOther");
+			DataCore.NonQ("UPDATE patient SET SuperFamily="+POut.Long(patientHead.PatNum)+" WHERE PatNum IN("+POut.Long(patientHead.PatNum)+","+POut.Long(patientOther.PatNum)+")");
+			long adjNumHead=MakeOwed(patientHead,40).AdjNum;
+			long adjNumOther=MakeOwed(patientOther,25).AdjNum;
+			long adjNumOtherOnly=MakeOwed(patientOther,30).AdjNum;
+			MakeStatement(patientHead,DateTime.Today.AddDays(-35),patientHead.PatNum,adjNumHead,adjNumOther);
+			MakeStatement(patientOther,DateTime.Today.AddDays(-34),0,adjNumOther,adjNumOtherOnly);
+			Assert.AreEqual(patientHead.PatNum+"=6.50 "+patientOther.PatNum+"=3.00",RunLateCharges(patientHead,patientOther),"10% of 40 and 25 on the older one; on the other one only what is not counted yet.");
+			Assert.AreEqual(0,GetStatementsDue(patientHead,patientOther).Count,"Every item has its late charge.");
+			Assert.AreEqual("",RunLateCharges(patientHead,patientOther));
+		}
+
+		///<summary>A payment plan's charge whose patient and guarantor are in two families is in both families' lists. It counts once, whichever family has it: on a super family's statement, and on the older one of
+		///two families' own statements.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void LateCharge_OfAPlanBetweenTwoFamilies_CountsOnce(bool isSuperFamily) {
+			UseLateChargeType();
+			Patient patientHead=BPayDb.CreatePatient("PlanGuar"+isSuperFamily);
+			Patient patientOther=BPayDb.CreatePatient("PlanPat"+isSuperFamily);
+			PayPlan payPlan=PayPlanT.CreatePayPlanNoCharges(patientOther.PatNum,30,DateTime.Today.AddDays(-40),patientHead.PatNum);
+			PayPlanCharge make(double principal,double interest,PayPlanChargeType payPlanChargeType) => new PayPlanCharge { PayPlanNum=payPlan.PayPlanNum,PatNum=patientOther.PatNum,Guarantor=patientHead.PatNum,
+				ChargeDate=DateTime.Today.AddDays(-40),Principal=principal,Interest=interest,ChargeType=payPlanChargeType,Note="",ProvNum=patientOther.PriProv };
+			long payPlanChargeNum=PayPlanCharges.Insert(make(30,5,PayPlanChargeType.Debit));
+			PayPlanCharges.Insert(make(30,0,PayPlanChargeType.Credit));
+			foreach(Patient patient in new[] { patientHead,patientOther }) {
+				Assert.AreEqual(35m,new FamilyProdBalances(patient.PatNum).GetAmountForStatementProdIfExists(new StatementProd { ProdType=ProductionType.PayPlanCharge,FKey=payPlanChargeNum }),"It is in both lists.");
+				DataCore.NonQ("UPDATE patient SET BalTotal=35 WHERE PatNum="+POut.Long(patient.PatNum));
+			}
+			if(isSuperFamily) {
+				DataCore.NonQ("UPDATE patient SET SuperFamily="+POut.Long(patientHead.PatNum)+" WHERE PatNum IN("+POut.Long(patientHead.PatNum)+","+POut.Long(patientOther.PatNum)+")");
+				MakeStatement(patientHead,DateTime.Today.AddDays(-35),patientHead.PatNum,ProductionType.PayPlanCharge,payPlanChargeNum);
+				MakeStatement(patientOther,DateTime.Today.AddDays(-34),0,ProductionType.PayPlanCharge,payPlanChargeNum);
+			}
+			else {
+				MakeStatement(patientHead,DateTime.Today.AddDays(-35),0,ProductionType.PayPlanCharge,payPlanChargeNum);
+				MakeStatement(patientOther,DateTime.Today.AddDays(-34),0,ProductionType.PayPlanCharge,payPlanChargeNum);
+			}
+			Assert.AreEqual(patientHead.PatNum+"=3.50",RunLateCharges(patientHead,patientOther));
+			Assert.AreEqual("",RunLateCharges(patientHead,patientOther));
+		}
+
+		///<summary>One family's statement is charged as before.</summary>
+		[TestMethod]
+		public void LateCharge_OfOneFamilysStatement_IsAsBefore() {
+			UseLateChargeType();
+			Patient patient=BPayDb.CreatePatient("OneFamily");
+			MakeStatement(patient,DateTime.Today.AddDays(-35),0,MakeOwed(patient,40).AdjNum,MakeOwed(patient,15).AdjNum);
+			Assert.AreEqual(patient.PatNum+"=5.50",RunLateCharges(patient));
+			Assert.AreEqual("",RunLateCharges(patient));
+		}
+
+		///<summary>Bug 86: an adjustment that got a late charge on an earlier statement keeps it when a later statement, with a procedure on it too, gets one: else the undo of the earlier day would not find its
+		///charge any more.</summary>
+		[TestMethod]
+		public void LateCharge_OfALaterStatement_LeavesTheEarlierOnesItemsAlone() {
+			Patient patient=BPayDb.CreatePatient("TwoMonths");
+			long statementNum1=MakeStatement(patient,DateTime.Today.AddDays(-65),0,501001);
+			long statementNum2=MakeStatement(patient,DateTime.Today.AddDays(-35),0,501001);
+			StatementProds.UpdateLateChargeAdjNumForMany(900001,new List<long>(),new List<long> { 501001 },new List<long>(),DateTime.Today.AddDays(-60));
+			StatementProds.UpdateLateChargeAdjNumForMany(900002,new List<long> { 501002 },new List<long> { 501001 },new List<long> { 501003 },DateTime.Today);
+			Assert.AreEqual("900001 900002",string.Join(" ",new[] { statementNum1,statementNum2 }.Select(x => DataCore.GetScalar("SELECT LateChargeAdjNum FROM statementprod WHERE StatementNum="+POut.Long(x)))));
+		}
+
 		[TestMethod]
 		public void LateCharge_OfAGuarantorInCollections_TheTransworldLineNamesTheAdjustment() {
 			Def defCollections=DefT.CreateDefinition(DefCat.BillingTypes,"Collections"+Guid.NewGuid().ToString("N").Substring(0,6),"C");
