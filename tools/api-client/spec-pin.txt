@@ -117,8 +117,11 @@
 # and createCommOptOut, specified before the service sends it.
 # MA-ROUTE-LEDGER, second round, to 8bd0e09 with what its first round had asked for (docs/port-notes/MA-ROUTE-LEDGER.md, Closed by the API): a void without its original, an amount corrected
 # in X-Charge, a refund's adjustments with its card transaction, what somebody has to act on in the list of card transactions, more fields of a repeating charge. No operation added.
+# MAY-BE-WITH-PAYER to 4acc78b with the claims that may be with the payer (docs/port-notes/MAY-BE-WITH-PAYER.md: Problem.MayBeWithPayer, question.deliveryNums, SendAnyway of
+# beginLegacyClaimSend and submitClearinghouseBatch), a ledger save entered again since (LedgerSave's EnteredSince) and an alert that opens a lab (OpenMedLab, ActionKeys.MedLabNum).
+# No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=8bd0e09dc4c17738b3b6e231cf48d2db3be75651
+commit=4acc78b7bd1e80cb0b795e1de9e244f6863a2efb
 version=1.0.0-draft
-bundle-sha256=eb60be9d04052b1c394da82ba73724011991615c5e8b0cc5d27f4e36fb265954
+bundle-sha256=ea6e5a7f0a7b0b53d1ddc7bc1eb21d86d346757fd6ac06bd6951ffe6ab794371
