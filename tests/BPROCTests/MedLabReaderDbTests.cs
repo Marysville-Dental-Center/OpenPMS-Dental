@@ -639,6 +639,48 @@ namespace BPROCTests {
 			Assert.AreEqual(0,GetAlerts().Count,string.Join(" | ",GetAlerts().Select(x => x.Description)));
 		}
 
+		///<summary>Bug 45: only the charts that stand for this patient today speak for them: not one in use again since another chart was merged into it, nor what was merged into that one, nor charts in a circle.</summary>
+		[TestMethod]
+		public void AChartInUseAgain_OrInACircle_DoesNotSilenceTheAlert() {
+			Patient patient=NewPatient();
+			string number=patient.PatNum.ToString();
+			Patient patientMaiden=NewPatient("Maiden");
+			Merge(patientMaiden,patient,DateTime.Now.AddDays(-5));
+			Assert.AreEqual(patient.PatNum,GetPatNumOf(Pid(number,name:"MAIDEN^JANE")));
+			Assert.AreEqual(0,GetAlerts().Count);
+			//Another chart is merged into it later: it is a patient of its own again.
+			Patient patientThird=NewPatient("Third");
+			Merge(patientThird,patientMaiden,DateTime.Now.AddDays(-1));
+			DataCore.NonQ("UPDATE patient SET PatStatus="+(int)PatientStatus.Patient+" WHERE PatNum="+patientMaiden.PatNum);
+			int count=0;
+			foreach(string name in new[] { "MAIDEN^JANE","THIRD^JANE" }) {
+				Assert.AreEqual(patient.PatNum,Read(GetMessageFor(Pid(number,name:name),"202603021400")).First().PatNum);
+				count++;
+				Assert.AreEqual(count,GetAlerts().Count,name);
+				StringAssert.Contains(GetAlerts().Last().Description," has another name. ");
+			}
+			//Damaged links, merged into one another at one time: nobody's.
+			Patient patientA=NewPatient("Circlea");
+			Patient patientB=NewPatient("Circleb");
+			DateTime dateTime=DateTime.Now.AddDays(-2);
+			Merge(patientA,patientB,dateTime);
+			Merge(patientB,patientA,dateTime);
+			Assert.AreEqual("name",MedLabPatientCheck.GetDifference(new MedLabMessagePatient { LName="CIRCLEB",FName="JANE",Birthdate=_birthdate },patientA));
+		}
+
+		///<summary>Bug 45: a message is known only by the orders in the patient's chart now.</summary>
+		[TestMethod]
+		public void ALabThatStaffMovedAway_AndThatComesAgain_HasItsAlert() {
+			Patient patient=NewPatient();
+			string message=GetMessageFor(Pid(patient.PatNum.ToString(),name:"SMITHERS^JOHN"));
+			Read(message);
+			Read(message);
+			Assert.AreEqual(1,GetAlerts().Count);
+			DataCore.NonQ("UPDATE medlab SET PatNum="+NewPatient("Smithers").PatNum+" WHERE PatNum="+patient.PatNum);
+			Read(message);
+			Assert.AreEqual(2,GetAlerts().Count);
+		}
+
 		///<summary>Bug 45: the alert is for who may open the Chart, where Medical Labs is.</summary>
 		[TestMethod]
 		public void TheAlert_IsSeenByWhoMayOpenTheChart() {

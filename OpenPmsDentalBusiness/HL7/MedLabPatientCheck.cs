@@ -53,13 +53,16 @@ namespace OpenPmsDentalBusiness.HL7 {
 		}
 
 		///<summary>What of the message is not the patient's, nor that of a chart merged into theirs: "name", "birth date", "name and birth date", or "" when it is the same patient.  One that only the message or only
-		///the chart has is another one.  The OpenPMS API raises its alert in the same cases.</summary>
+		///the chart has is another one.  A chart that was merged into theirs but is in use again (another chart was merged into it later) is another patient's.  The OpenPMS API raises its alert in the same cases.</summary>
 		public static string GetDifference(MedLabMessagePatient medLabMessagePatient,Patient patient) {
 			List<Patient> listPatients=new List<Patient> { patient };
 			if(MessageParserMedLab.IsMatchNameBirthdate(patient,medLabMessagePatient.LName,medLabMessagePatient.FName,medLabMessagePatient.Birthdate)) {
 				return "";
 			}
 			foreach(long patNum in PatientLinks.GetPatNumsLinkedToRecursive(patient.PatNum,PatientLinkType.Merge).Where(x => x!=patient.PatNum)) {
+				if(PatientLinks.GetPatNumMergedInto(patNum,out bool isCircle)!=patient.PatNum || isCircle) {
+					continue;
+				}
 				Patient? patientMerged=Patients.GetPat(patNum);
 				if(patientMerged!=null) {
 					listPatients.Add(patientMerged);
