@@ -184,5 +184,17 @@ namespace BPROCTests {
 			Assert.AreEqual(0,InsSubs.GetNumbersOfPlans(patientChild.PatNum,isFamily:false).Count);
 		}
 		#endregion The family
+
+		///<summary>An ID with letters between its digits, as on the plan: the digits before the letters alone would pass as a card's number. The ID is invented around a published test number.</summary>
+		[TestMethod]
+		public void AnIdWithLettersInside_Stays_AsOnThePlan_AndWithoutItsLetters() {
+			const string ID="30569309025904AB56";
+			Patient patient=PatientT.CreatePatient(lName:"Sample",fName:"Alex");
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier("Typed notes").CarrierNum,groupNum:"70");
+			PatPlanT.CreatePatPlan(1,patient.PatNum,InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum,ID).InsSubNum);
+			string text="Member "+ID+" (3056930902590456), card 4111 1111 1111 1111";
+			Assert.AreEqual("Member "+ID+" (3056930902590456), card XXXX XXXX XXXX 1111",TypedNotes.OfCommlog(text,null,patient.PatNum));
+			Assert.AreEqual("Member XXXXXXXXXX5904AB56",TypedNotes.OfCommlog("Member "+ID,null,_patient.PatNum),"Another patient's.");
+		}
 	}
 }

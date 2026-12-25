@@ -20,7 +20,7 @@ that way afterwards. The OpenPMS API does the same by the same rule, as a second
 - **A copy is a new text**: a task copied or sent to several lists, the next one of a repeating reminder, the visit made from a planned one's note, the commlog made from a deleted appointment's note, an appointment's note that
   an HL7 message brings. The source stays as it is.
 - **What stays, whatever it looks like:** the member ID and group number of the patient's own plans (`InsSubs.GetNumbersOfPlans`); in the two notes of the family every member's. An ID counts by its digits, with its letters or
-  without. A task about an appointment is about its patient. No label exempts anything here: these notes hold no processor's numbers.
+  without: all of them together, and each run of them. A task about an appointment is about its patient. No label exempts anything here: these notes hold no processor's numbers.
 - **Signed commlogs:** the signature is made over the masked text, so it is valid. A signed entry that nobody changes is not touched.
 - **The API may refuse a signed note** that its own filter would still change (422 `card_number`): the window shows its words and stays open.
 - An entry kept on this computer as the program closes, when even the plans cannot be read any more: a member ID that looks like a card number is masked too.
