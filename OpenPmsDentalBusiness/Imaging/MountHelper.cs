@@ -63,16 +63,16 @@ namespace OpenPmsDentalBusiness {
 				using Font font=new Font(FontFamily.GenericSansSerif,mountItem.FontSize);
 				using SolidBrush solidBrushFore=new SolidBrush(mount.ColorFore);
 				string str=mountItem.TextShowing;
-				str=Patients.ReplacePatient(str,patient);
-				str=Mounts.ReplaceMount(str,mount);
+				str=Patients.ReplacePatient(str,patient,isLast:false);
+				str=Mounts.ReplaceMount(str,mount,isLast:false);
 				PatPlan patPlan=PatPlans.GetPatPlan(patient.PatNum,1);
 				InsSub insSub=null;
 				if(patPlan!=null){
 					insSub=InsSubs.GetOne(patPlan.InsSubNum);
 				}
-				str=InsSubs.ReplaceInsSub(str, insSub);
+				str=InsSubs.ReplaceInsSub(str,insSub,isLast:false);
 				Clinic clinic=Clinics.GetClinic(patient.ClinicNum);
-				str=Clinics.ReplaceOffice(str,clinic);
+				str=Clinics.ReplaceOffice(str,clinic);//finishes the text
 				g.DrawString(str,font,solidBrushFore,rectangleF);
 				g.Restore(graphicsStateMount);
 				return;

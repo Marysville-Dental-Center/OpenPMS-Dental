@@ -1262,7 +1262,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Replaces all patient fields in the given message with the given patient's information.  Returns the resulting string.
 		///Replaces: [FName], [LName], [LNameLetter], [NameF], [NameFL], [PatNum], 
 		///[ChartNumber], [HmPhone], [WkPhone], [WirelessPhone], [ReferredFromProvNameFL], etc.</summary>
-		public static string ReplacePatient(string message,Patient pat,EmailType emailType=EmailType.Regular) {
+		public static string ReplacePatient(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true) {
 			if(pat==null) {
 				return message;
 			}
@@ -1327,12 +1327,12 @@ namespace OpenPmsDentalBusiness {
 					ReplaceTags.ReplaceOneTag(template,"[PatientGenderMF]","",emailType);
 				}
 			}
-			return template.ToString();
+			return ReplaceTags.Finish(template.ToString(),isLast);
 		}
 
 		///<summary>Replaces all patient guarantor fields in the given message with the given patient's guarantor information.  Returns the resulting string.
 		///Replaces: [GuarantorPatnum], [GuarantorTitle], [GuarantorNameF], [GuarantorNameL], [GuarantorMiddleInitial],etc.</summary>
-		public static string ReplaceGuarantor(string message,Patient pat,EmailType emailType=EmailType.Regular) {
+		public static string ReplaceGuarantor(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true) {
 			if(pat==null) {
 				return message;
 			}
@@ -1353,7 +1353,7 @@ namespace OpenPmsDentalBusiness {
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorCity]",guar.City,emailType);
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorState]",guar.State,emailType);
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorZip]",guar.Zip,emailType);
-			return retVal;
+			return ReplaceTags.Finish(retVal,isLast);
 		}
 
 		///<summary>Returns true if the replacement field is PHI. Case insensitive.</summary>
@@ -5639,11 +5639,11 @@ namespace OpenPmsDentalBusiness {
 				else if(pat.ClinicNum>0){
 					clinic=Clinics.GetClinic(pat.ClinicNum);
 				}
-				template=MessageTagReplacer.ReplaceCommonTags(template,pat.FName,name,appt.ProvNum,clinic,EmailType.Regular);
+				template=MessageTagReplacer.ReplaceCommonTags(template,pat.FName,name,appt.ProvNum,clinic,EmailType.Regular,isLast:false);
 			}
-			template=template.Replace("[date]",dateTime.ToString(PrefC.PatientCommunicationDateFormat)); //[date] and [time] aren't considered in ReplaceTags
-			template=template.Replace("[time]",dateTime.ToShortTimeString());
-			return template;
+			template=ReplaceTags.ReplaceExactTag(template,"[date]",dateTime.ToString(PrefC.PatientCommunicationDateFormat)); //[date] and [time] are no common tags
+			template=ReplaceTags.ReplaceExactTag(template,"[time]",dateTime.ToShortTimeString());
+			return ReplaceTags.Finish(template);
 		}
 
 		public string GetFirstOrPreferred() {

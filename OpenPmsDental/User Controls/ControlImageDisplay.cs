@@ -5348,18 +5348,18 @@ Here is the desired behavior:
 				using Font font=new Font(FontFamily.GenericSansSerif,LayoutManager.ScaleFontODZoom(_listMountItems[i].FontSize));
 				using SolidBrush solidBrushFore=new SolidBrush(_mountShowing.ColorFore);
 				string str=_listMountItems[i].TextShowing;
-				str=Patients.ReplacePatient(str,PatientCur);//This method makes a db call, but only when the tag that requires it is present.
-				str=Mounts.ReplaceMount(str,_mountShowing);
+				str=Patients.ReplacePatient(str,PatientCur,isLast:false);//This method makes a db call, but only when the tag that requires it is present.
+				str=Mounts.ReplaceMount(str,_mountShowing,isLast:false);
 				if(str.Contains("[SubscriberID]")) {//Only make db calls if the tag is used.
 					PatPlan patPlan=PatPlans.GetPatPlan(PatientCur.PatNum,1);
 					InsSub insSub=null;
 					if(patPlan!=null){
 						insSub=InsSubs.GetOne(patPlan.InsSubNum);
 					}
-					str=InsSubs.ReplaceInsSub(str, insSub);
+					str=InsSubs.ReplaceInsSub(str,insSub,isLast:false);
 				}
 				Clinic clinic=Clinics.GetClinic(PatientCur.ClinicNum);
-				str=Clinics.ReplaceOffice(str,clinic);
+				str=Clinics.ReplaceOffice(str,clinic);//finishes the text
 				g.DrawString(str,font,solidBrushFore,rectangleF);
 				g.Restore(graphicsStateMount);
 				return;

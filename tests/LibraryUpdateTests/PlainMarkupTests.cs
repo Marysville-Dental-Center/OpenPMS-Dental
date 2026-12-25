@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -132,12 +133,26 @@ namespace LibraryUpdateTests {
 			("#5","Suite ","#5"),
 			("#5","","{{nbsp}}#5"),
 			("#5","Line\r\n","{{nbsp}}#5"),
-			("#5","|","{{nbsp}}#5"),
+			("#5","a|","#5"),
+			("#5","[[color:red|","#5"),
+			("#5","{|\n!Width=\"100\"|Head\n|-\n|","{{nbsp}}#5"),
+			("*5","{|\n!Width=\"100\"|Head!!Width=\"100\"|Head\n|-\n|a||[Title]","{{nbsp}}*5"),
+			("#5","{|\n!Width=\"100\"|","#5"),
+			("#5","{|\n!Width=\"100\"|Head\n|-\n|[[color:red|","#5"),
+			("#5","{|\n!Width=\"100\"|Head\n|-\n|a\n|}\na||","#5"),
 			("#5","Line\n[Title][NameF]","{{nbsp}}#5"),
 			("one\n*two","List: ","one\n{{nbsp}}*two"),
 			("a\"b'c","<a href=\"","a%22b%27c"),
 			("a\"b'c","<a href=\"x\">","a\"b'c"),
 			("a\"b'c","5 &< ","a\"b'c"),
+			("a\"b'c","<img src='","a%22b%27c"),
+			("a\"b'c","<a title=\"","a\u201Db'c"),
+			("a\"b'c","<a href=\"x\" title='","a\"b\u2019c"),
+			("a\"b'c","<a title=\"&<x&>\" name=","a\u201Db\u2019c"),
+			("1 Main St\r\nSuite 2\n#3","<a href=\"","1 Main St Suite 2 #3"),
+			("a\"b'c\nd","[[img:","a\u201Db'c d"),
+			("a\"b'c\nd","[[color:","a\u201Db'c d"),
+			("a\"b'c\nd","[[font:courier|","a\"b'c\nd"),
 		};
 
 		[TestMethod]
@@ -159,7 +174,7 @@ namespace LibraryUpdateTests {
 					StringBuilder stringBuilder=new StringBuilder(template);
 					ReplaceTags.ReplaceOneTag(stringBuilder,"[X]",value,EmailType.Html);
 					ReplaceTags.ReplaceOneTag(stringBuilder,"[Y]","",EmailType.Html);
-					return MarkupEdit.TranslateToXhtml(stringBuilder.ToString(),isPreviewOnly:false,isEmail:true,canAggregate:false);
+					return MarkupEdit.TranslateToXhtml(ReplaceTags.Finish(stringBuilder.ToString()),isPreviewOnly:false,isEmail:true,canAggregate:false);
 				}
 				string GetTags(string xhtml) {
 					return string.Join("",Regex.Matches(xhtml,"<[^>]*>").Select(x => Regex.Replace(x.Value,"\"mailto:[^\"]*\"","")));
@@ -176,6 +191,31 @@ namespace LibraryUpdateTests {
 			}
 		}
 
+		///<summary>In an attribute and in the name of a colour or a font: the markup is still translated, whatever the value holds, and nothing is added to it.</summary>
+		[TestMethod]
+		public void Values_InsideATag_NeverEndIt() {
+			string[] arrayParts=new[] { "\"","'","\n","\r\n","\r","&","<",">","a","1 Main St","[","]","|",">x","=","{{nbsp}}","\" b=\"" };
+			Random random=new Random(20261226);
+			foreach((string template,string shown) in new[] { ("<a href=\"[X]\">link</a>","link"),("<a href='[X]' title='[X]'>link</a>","link"),("<b title=\"[X]\">bold</b> [Y]","bold "),("[[color:[X]|text]]",null!),
+				("[[font:[X]|text]]",null!) })
+			{
+				for(int i=0;i<600;i++) {
+					string value=string.Concat(Enumerable.Range(0,random.Next(1,7)).Select(x => arrayParts[random.Next(arrayParts.Length)]));
+					StringBuilder stringBuilder=new StringBuilder(template);
+					ReplaceTags.ReplaceOneTag(stringBuilder,"[X]",value,EmailType.Html);
+					ReplaceTags.ReplaceOneTag(stringBuilder,"[Y]","",EmailType.Html);
+					string xhtml=MarkupEdit.TranslateToXhtml(ReplaceTags.Finish(stringBuilder.ToString()),isPreviewOnly:false,isEmail:true,canAggregate:false);
+					System.Xml.Linq.XElement[] arrayElements=System.Xml.Linq.XElement.Parse(xhtml.Replace("&nbsp;","&#160;")).Descendants().Where(x => x.Name!="p").ToArray();
+					Assert.AreEqual(1,arrayElements.Length,template+": "+value+"\r\n"+xhtml);
+					int countAttributes=Regex.Matches(template,"=[\"']").Count;
+					Assert.AreEqual(countAttributes==0 ? 1 : countAttributes,arrayElements[0].Attributes().Count(),template+": "+value+"\r\n"+xhtml);
+					if(shown!=null) {
+						Assert.AreEqual(shown.Trim(),arrayElements[0].Value,xhtml);
+					}
+				}
+			}
+		}
+
 		///<summary>Finished HTML gets the value encoded, plain text the value itself.</summary>
 		[TestMethod]
 		public void Values_InFinishedHtmlAndInPlainText() {
@@ -183,13 +223,44 @@ namespace LibraryUpdateTests {
 				string html="<p title=\"[x]\">[X]</p>";
 				StringBuilder stringBuilder=new StringBuilder(html);
 				ReplaceTags.ReplaceOneTag(stringBuilder,"[X]",value,EmailType.RawHtml);
-				Match match=Regex.Match(stringBuilder.ToString(),"^<p title=\"([^\"<>\\[]*)\">([^\"<>\\[]*)</p>$");
+				Match match=Regex.Match(ReplaceTags.Finish(stringBuilder.ToString()),"^<p title=\"([^\"<>\\[]*)\">([^\"<>\\[]*)</p>$");
 				Assert.IsTrue(match.Success,stringBuilder.ToString());
 				Assert.AreEqual(value,WebUtility.HtmlDecode(match.Groups[1].Value));
 				Assert.AreEqual(value,WebUtility.HtmlDecode(match.Groups[2].Value));
-				Assert.AreEqual("a "+value+" [x]",ReplaceTags.ReplaceExactTag("a [X] [x]","[X]",value,EmailType.Regular));
+				Assert.AreEqual("a "+value+" [x]",ReplaceTags.Finish(ReplaceTags.ReplaceExactTag("a [X] [x]","[X]",value)));
 			}
 			Assert.AreEqual("a ",ReplaceTags.ReplaceExactTag("a [X]","[X]",null,EmailType.Html));
+		}
+
+		///<summary>A value is never filled in itself, whatever it says and whatever stands beside its tag; a tag of the template that comes later is.</summary>
+		[TestMethod]
+		public void Values_ThatAreTheNameOfATag_StayAsTheyAre() {
+			foreach(EmailType emailType in new[] { EmailType.Regular,EmailType.Html,EmailType.RawHtml }) {
+				StringBuilder stringBuilder=new StringBuilder("[A] [[B]] [C][B] [A[C]");
+				ReplaceTags.ReplaceOneTag(stringBuilder,"[A]","[C]",emailType);
+				ReplaceTags.ReplaceOneTag(stringBuilder,"[B]","C",emailType);
+				ReplaceTags.ReplaceOneTag(stringBuilder,"[C]","last",emailType);
+				string text=ReplaceTags.Finish(stringBuilder.ToString());
+				if(emailType==EmailType.Html) {
+					text=text.Replace("\u200B","");
+				}
+				Assert.AreEqual("[C] [C] lastC [Alast",WebUtility.HtmlDecode(text),emailType.ToString());
+			}
+			Assert.AreEqual("[b]",ReplaceTags.Finish(ReplaceTags.ReplaceExactTag(ReplaceTags.ReplaceExactTag("[a]","[a]","[b]"),"[b]","x")));
+			Assert.IsNull(ReplaceTags.Finish(null!));
+		}
+
+		///<summary>The labels of an eForm.</summary>
+		[TestMethod]
+		public void EFormLabels_AValueThatIsTheNameOfAField_StaysAsItIs() {
+			EForm eForm=new EForm { ListEFormFields=new List<EFormField> { new EFormField { FieldType=EnumEFormFieldType.Label,ValueLabel="[nameF] [nameL] [Birthdate]" } } };
+			List<StaticTextReplacement> listStaticTextReplacements=new List<StaticTextReplacement> {
+				new StaticTextReplacement { StaticTextField=EnumStaticTextField.nameF,NewValue="[Birthdate]" },
+				new StaticTextReplacement { StaticTextField=EnumStaticTextField.Birthdate,NewValue="4/12/1980" },
+				new StaticTextReplacement { StaticTextField=EnumStaticTextField.nameL,NewValue="[nameF]" },
+			};
+			EFormFiller.ReplaceStaticTextFields(listStaticTextReplacements,eForm,null,null);
+			Assert.AreEqual("[Birthdate] [nameF] 4/12/1980",eForm.ListEFormFields[0].ValueLabel);
 		}
 
 		[TestMethod]

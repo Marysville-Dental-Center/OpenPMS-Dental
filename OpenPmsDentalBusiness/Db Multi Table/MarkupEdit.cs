@@ -225,17 +225,46 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>ToPlainMarkup for a value that is filled into markup, such as a patient's name into a template, after textBefore. The value stands between marks of
-		///the template, so each of its own [ ] { | } gets a zero-width space on both sides, also a '!' before another one and a '!' or '&' at its end; a '*' or '#' at its start gets a {{nbsp}}
-		///only where a line or a table cell starts. Within a tag, such as the address of a link, quotation marks are written as %22 and %27, for they would end it.</summary>
+		///the template, so each of its own [ ] { | } gets a zero-width space on both sides, also a '!' before another one and a '!' or '&' at its end; a '*' or '#' at its
+		///start gets a {{nbsp}} only where a line or a cell of a table's row starts. Inside a tag, and in the name part of [[img:...]], [[color:...| and [[font:...|, a line
+		///break is a space, and a quotation mark must not end the attribute: in an address (href, src) both kinds are written as %22 and %27, elsewhere the one that would
+		///end it is the typographic one, for markup has no escape for it.</summary>
 		public static string ToPlainMarkupValue(string value,string textBefore) {
 			Meth.NoCheckMiddleTierRole();
 			string text=Regex.Replace(value,@"[\[\]{|}]|!(?=!|\z)|&\z",ZERO_WIDTH_SPACE+"$0"+ZERO_WIDTH_SPACE);
 			text=Regex.Replace(text,ZERO_WIDTH_SPACE+"+",ZERO_WIDTH_SPACE.ToString());
-			//Tags beside this one may be filled in later, with nothing.
-			bool isLineStart=Regex.IsMatch(textBefore,@"(\A|[\r\n|])(\[\w+\])*\z",RegexOptions.RightToLeft);
-			text=isLineStart ? ToPlainMarkup(text) : ToPlainMarkup(" "+text).Substring(1);
-			bool isInTag=Regex.IsMatch(textBefore,@"(?<!&)<[^<>]*\z",RegexOptions.RightToLeft);
-			return isInTag ? text.Replace("\"","%22").Replace("'","%27") : text;
+			Match matchTag=Regex.Match(textBefore,@"(?<!&)<(?:[^<>]|&[<>])*\z",RegexOptions.RightToLeft);
+			bool isInMarkName=Regex.IsMatch(textBefore,@"\[\[(?:img:(?:(?!\]\]).)*|(?:color|font):(?:(?!\]\]|\|).)*)\z",RegexOptions.Singleline);
+			if(!matchTag.Success && !isInMarkName) {
+				return IsAtLineStart(textBefore) ? ToPlainMarkup(text) : ToPlainMarkup(" "+text).Substring(1);
+			}
+			text=Regex.Replace(text,@"\r\n|\r|\n"," ");
+			text=ToPlainMarkup(" "+text).Substring(1);
+			Match matchAttribute=Regex.Match(matchTag.Value,@"([\w:-]+)\s*=\s*([""'])(?:(?!\2).)*\z",RegexOptions.Singleline);
+			if(!isInMarkName && matchAttribute.Success && matchAttribute.Groups[1].Value.ToLowerInvariant().In("href","src")) {
+				return text.Replace("\"","%22").Replace("'","%27");
+			}
+			string quote=isInMarkName ? "\"" : matchAttribute.Groups[2].Value;//"" outside an attribute's value
+			if(quote!="'") {
+				text=text.Replace('"','\u201D');
+			}
+			return quote=="\"" ? text : text.Replace('\'','\u2019');
+		}
+
+		///<summary>True where a '*' or '#' would start a list. Tags beside the value may be filled in later, with nothing.</summary>
+		private static bool IsAtLineStart(string textBefore) {
+			if(Regex.IsMatch(textBefore,@"(\A|[\r\n])(\[\w+\])*\z",RegexOptions.RightToLeft)) {
+				return true;
+			}
+			//A cell of a table's row starts with "|" at the start of a line or with "||". The cells of its header hold no lists.
+			int indexTable=textBefore.LastIndexOf("{|\n",StringComparison.Ordinal);
+			if(indexTable==-1) {
+				indexTable=textBefore.LastIndexOf("{|\r\n",StringComparison.Ordinal);
+			}
+			if(indexTable==-1 || textBefore.IndexOf("|}",indexTable,StringComparison.Ordinal)!=-1) {
+				return false;
+			}
+			return Regex.IsMatch(textBefore,@"(\n\||\|\|)(\[\w+\])*\z",RegexOptions.RightToLeft);
 		}
 
 		///<summary>The text of which markup is the ToPlainMarkup, or null when the markup has a mark of its own.</summary>

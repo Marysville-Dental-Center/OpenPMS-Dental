@@ -775,7 +775,7 @@ namespace OpenPmsDental {
 					else {
 						message=PrefC.GetString(PrefName.RecallPostcardFamMsg3);
 					}
-					message=message.Replace("[FamilyList]",_tableAddress.Rows[i]["famList"].ToString());
+					message=ReplaceTags.ReplaceExactTag(message,"[FamilyList]",_tableAddress.Rows[i]["famList"].ToString());
 				}
 				//Body text, single card-------------------------------------------------------------------
 				else{
@@ -788,21 +788,21 @@ namespace OpenPmsDental {
 					else {
 						message=PrefC.GetString(PrefName.RecallPostcardMessage3);
 					}
-					message=message.Replace("[DueDate]",_tableAddress.Rows[i]["dateDue"].ToString());
-					message=message.Replace("[NameF]",_tableAddress.Rows[i]["patientNameF"].ToString());
-					message=message.Replace("[NameFL]", _tableAddress.Rows[i]["patientNameFL"].ToString());
+					message=ReplaceTags.ReplaceExactTag(message,"[DueDate]",_tableAddress.Rows[i]["dateDue"].ToString());
+					message=ReplaceTags.ReplaceExactTag(message,"[NameF]",_tableAddress.Rows[i]["patientNameF"].ToString());
+					message=ReplaceTags.ReplaceExactTag(message,"[NameFL]",_tableAddress.Rows[i]["patientNameFL"].ToString());
 				}
 				Clinic clinicCur=Clinics.GetClinicForRecall(PIn.Long(_tableAddress.Rows[i]["recallNums"].ToString().Split(',').FirstOrDefault()));
-				message=message.Replace("[ClinicName]",clinicCur.Abbr);
-				message=message.Replace("[ClinicPhone]",clinicCur.Phone);
-				message=message.Replace("[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
-				message=message.Replace("[PracticePhone]",PrefC.GetString(PrefName.PracticePhone));
+				message=ReplaceTags.ReplaceExactTag(message,"[ClinicName]",clinicCur.Abbr);
+				message=ReplaceTags.ReplaceExactTag(message,"[ClinicPhone]",clinicCur.Phone);
+				message=ReplaceTags.ReplaceExactTag(message,"[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
+				message=ReplaceTags.ReplaceExactTag(message,"[PracticePhone]",PrefC.GetString(PrefName.PracticePhone));
 				string officePhone=clinicCur.Phone;
 				if(string.IsNullOrEmpty(officePhone)) {
 					officePhone=PrefC.GetString(PrefName.PracticePhone);
 				}
-				message=message.Replace("[OfficePhone]",clinicCur.Phone);
-				postcard.Message=message;
+				message=ReplaceTags.ReplaceExactTag(message,"[OfficePhone]",clinicCur.Phone);
+				postcard.Message=ReplaceTags.Finish(message);
 				postcard.Recipient=recipient;
 				postcard.DesignID=PIn.Int(ProgramProperties.GetPropVal(ProgramName.Divvy,"DesignID for Recall Cards"));
 				listPostcards[i]=postcard;
@@ -979,7 +979,7 @@ namespace OpenPmsDental {
 							str=LanguagePats.GetPrefTranslation(PrefName.RecallEmailFamMsg3,language);
 						}
 					}
-					str=str.Replace("[FamilyList]",_tableAddress.Rows[i]["famList"].ToString());
+					str=ReplaceTags.ReplaceExactTag(str,"[FamilyList]",_tableAddress.Rows[i]["famList"].ToString());
 				}
 				//single
 				else {
@@ -1001,26 +1001,26 @@ namespace OpenPmsDental {
 							str=LanguagePats.GetPrefTranslation(PrefName.RecallEmailMessage3,language);
 						}
 					}
-					str=str.Replace("[DueDate]",PIn.Date(_tableAddress.Rows[i]["dateDue"].ToString()).ToShortDateString());
-					str=str.Replace("[NameF]",_tableAddress.Rows[i]["patientNameF"].ToString());
-					str=str.Replace("[NameFL]",_tableAddress.Rows[i]["patientNameFL"].ToString());
+					str=ReplaceTags.ReplaceExactTag(str,"[DueDate]",PIn.Date(_tableAddress.Rows[i]["dateDue"].ToString()).ToShortDateString());
+					str=ReplaceTags.ReplaceExactTag(str,"[NameF]",_tableAddress.Rows[i]["patientNameF"].ToString());
+					str=ReplaceTags.ReplaceExactTag(str,"[NameFL]",_tableAddress.Rows[i]["patientNameFL"].ToString());
 				}
 				string officePhone="";
 				string mainPhone=TelephoneNumbers.ReFormat(PrefC.GetString(PrefName.PracticePhone));
 				if(clinic==null) {
-					str=str.Replace("[ClinicName]",PrefC.GetString(PrefName.PracticeTitle));
-					str=str.Replace("[ClinicPhone]",mainPhone);
+					str=ReplaceTags.ReplaceExactTag(str,"[ClinicName]",PrefC.GetString(PrefName.PracticeTitle));
+					str=ReplaceTags.ReplaceExactTag(str,"[ClinicPhone]",mainPhone);
 					officePhone=mainPhone;
 				}
 				else {
-					str=str.Replace("[ClinicName]",clinic.Abbr);
-					str=str.Replace("[ClinicPhone]",TelephoneNumbers.ReFormat(clinic.Phone));
+					str=ReplaceTags.ReplaceExactTag(str,"[ClinicName]",clinic.Abbr);
+					str=ReplaceTags.ReplaceExactTag(str,"[ClinicPhone]",TelephoneNumbers.ReFormat(clinic.Phone));
 					officePhone=clinic.Phone;
 				}
-				str=str.Replace("[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
-				str=str.Replace("[PracticePhone]",mainPhone);
-				str=str.Replace("[OfficePhone]",officePhone);
-				emailMessage.BodyText=EmailMessages.FindAndReplacePostalAddressTag(str,clinicNumEmail);
+				str=ReplaceTags.ReplaceExactTag(str,"[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
+				str=ReplaceTags.ReplaceExactTag(str,"[PracticePhone]",mainPhone);
+				str=ReplaceTags.ReplaceExactTag(str,"[OfficePhone]",officePhone);
+				emailMessage.BodyText=EmailMessages.FindAndReplacePostalAddressTag(ReplaceTags.Finish(str),clinicNumEmail);
 				emailMessage.MsgDateTime=DateTime.Now;
 				emailMessage.SentOrReceived=EmailSentOrReceived.Sent;
 				emailMessage.MsgType=EmailMessageSource.Recall;
@@ -1280,33 +1280,33 @@ namespace OpenPmsDental {
 				//Body text, family card ------------------------------------------------------------------
 				if(DoGroupFamilies()	&& _tableAddress.Rows[patientsPrinted]["famList"].ToString()!=""){
 					str=GetPostcardMessage(_tableAddress.Rows[patientsPrinted]["numberOfReminders"].ToString(),isFam:true,language);
-					str=str.Replace("[FamilyList]",_tableAddress.Rows[patientsPrinted]["famList"].ToString());
+					str=ReplaceTags.ReplaceExactTag(str,"[FamilyList]",_tableAddress.Rows[patientsPrinted]["famList"].ToString());
 				}
 				//Body text, single card-------------------------------------------------------------------
 				else{
 					str=GetPostcardMessage(_tableAddress.Rows[patientsPrinted]["numberOfReminders"].ToString(),isFam:false,language);
-					str=str.Replace("[DueDate]",_tableAddress.Rows[patientsPrinted]["dateDue"].ToString());
-					str=str.Replace("[NameF]",_tableAddress.Rows[patientsPrinted]["patientNameF"].ToString());
-					str=str.Replace("[NameFL]",_tableAddress.Rows[patientsPrinted]["patientNameFL"].ToString());
+					str=ReplaceTags.ReplaceExactTag(str,"[DueDate]",_tableAddress.Rows[patientsPrinted]["dateDue"].ToString());
+					str=ReplaceTags.ReplaceExactTag(str,"[NameF]",_tableAddress.Rows[patientsPrinted]["patientNameF"].ToString());
+					str=ReplaceTags.ReplaceExactTag(str,"[NameFL]",_tableAddress.Rows[patientsPrinted]["patientNameFL"].ToString());
 				}
 				if(PrefC.HasClinicsEnabled && Clinics.GetClinic(clinicNum)!=null) {//has clinics and patient is assigned to a clinic.  
 					Clinic clinicCur=Clinics.GetClinic(clinicNum);
-					str=str.Replace("[ClinicName]",clinicCur.Abbr);
-					str=str.Replace("[ClinicPhone]",TelephoneNumbers.ReFormat(clinicCur.Phone));
+					str=ReplaceTags.ReplaceExactTag(str,"[ClinicName]",clinicCur.Abbr);
+					str=ReplaceTags.ReplaceExactTag(str,"[ClinicPhone]",TelephoneNumbers.ReFormat(clinicCur.Phone));
 					string officePhone=clinicCur.Phone;
 					if(string.IsNullOrEmpty(officePhone)) {
 						officePhone=practicePhone;
 					}
-					str=str.Replace("[OfficePhone]",TelephoneNumbers.ReFormat(officePhone));
+					str=ReplaceTags.ReplaceExactTag(str,"[OfficePhone]",TelephoneNumbers.ReFormat(officePhone));
 				}
 				else {//use practice information for default. 
-					str=str.Replace("[ClinicName]",PrefC.GetString(PrefName.PracticeTitle));
-					str=str.Replace("[ClinicPhone]",practicePhone);
-					str=str.Replace("[OfficePhone]",practicePhone);
+					str=ReplaceTags.ReplaceExactTag(str,"[ClinicName]",PrefC.GetString(PrefName.PracticeTitle));
+					str=ReplaceTags.ReplaceExactTag(str,"[ClinicPhone]",practicePhone);
+					str=ReplaceTags.ReplaceExactTag(str,"[OfficePhone]",practicePhone);
 				}
-				str=str.Replace("[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
-				str=str.Replace("[PracticePhone]",practicePhone);
-				g.DrawString(str,new Font(FontFamily.GenericSansSerif,10),Brushes.Black,new RectangleF(xPos+45,yPos+180,250,190));
+				str=ReplaceTags.ReplaceExactTag(str,"[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
+				str=ReplaceTags.ReplaceExactTag(str,"[PracticePhone]",practicePhone);
+				g.DrawString(ReplaceTags.Finish(str),new Font(FontFamily.GenericSansSerif,10),Brushes.Black,new RectangleF(xPos+45,yPos+180,250,190));
 				//Patient's Address-----------------------------------------------------------------------
 				if(DoGroupFamilies() && _tableAddress.Rows[patientsPrinted]["famList"].ToString()!="")//print family card
 				{

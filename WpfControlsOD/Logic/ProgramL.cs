@@ -522,12 +522,12 @@ namespace WpfControls {
 		///<summary>Helper method that replaces the message with all of the Message Replacements available for ProgramLinks.</summary>
 		private static string ReplaceHelper(string message,Patient patient) {
 			string retVal=message;
-			retVal=Patients.ReplacePatient(retVal,patient);
-			retVal=Patients.ReplaceGuarantor(retVal,patient);
-			retVal=Referrals.ReplaceRefProvider(retVal,patient);
-			retVal=ReplaceTags.ReplaceMisc(retVal);
-			retVal=retVal.Replace("[UserName]",Security.CurUser.UserName);
-			return retVal;
+			retVal=Patients.ReplacePatient(retVal,patient,isLast:false);
+			retVal=Patients.ReplaceGuarantor(retVal,patient,isLast:false);
+			retVal=Referrals.ReplaceRefProvider(retVal,patient,isLast:false);
+			retVal=ReplaceTags.ReplaceMisc(retVal,isLast:false);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[UserName]",Security.CurUser.UserName);
+			return ReplaceTags.Finish(retVal);
 		}
 
 

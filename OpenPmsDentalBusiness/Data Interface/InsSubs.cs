@@ -655,14 +655,14 @@ namespace OpenPmsDentalBusiness{
 		}
 		
 		///<summary>Replace the tag "[SubscriberID]" with the insurance subcriber id (found on InsSub) for the patient. If there isn't one, replaces the [SubscriberID] tag with empty string and returns the message.</summary>
-		public static string ReplaceInsSub(string message,InsSub insSub,EmailType emailType=EmailType.Regular) {
+		public static string ReplaceInsSub(string message,InsSub insSub,EmailType emailType=EmailType.Regular,bool isLast=true) {
 			StringBuilder stringBuilder=new StringBuilder(message);
 			if(insSub==null) {
 				ReplaceTags.ReplaceOneTag(stringBuilder,"[SubscriberID]","",emailType);
-				return stringBuilder.ToString();
+				return ReplaceTags.Finish(stringBuilder.ToString(),isLast);
 			}
 			ReplaceTags.ReplaceOneTag(stringBuilder,"[SubscriberID]",insSub.SubscriberID,emailType);
-			return stringBuilder.ToString();
+			return ReplaceTags.Finish(stringBuilder.ToString(),isLast);
 		}
 
 	}

@@ -160,6 +160,41 @@ namespace LibWebTests {
 			Assert.AreEqual("( LName='$0 $& A')",parameterField.OutputValue);
 		}
 
+		///<summary>A first name that is the name of a field stays as it is in an e-mail's subject and body, a text, a postcard and the message about a declined card.</summary>
+		[TestMethod]
+		public void Values_ThatAreTheNameOfAField_StayAsTheyAre() {
+			Patient pat=PatientT.CreatePatient(MethodBase.GetCurrentMethod().Name);
+			Patient patOld=pat.Copy();
+			pat.FName="[SSN]";
+			pat.LName="[GuarantorNameF]";
+			pat.Preferred="[date]";
+			pat.SSN="900000001";
+			Patients.Update(pat,patOld);
+			foreach(EmailType emailType in new[] { EmailType.Regular,EmailType.Html,EmailType.RawHtml }) {
+				string text=EmailPreviewControl.ReplaceTemplateFields("[NameF] [LName] [GuarantorNameF] [SSN]",pat,null,null,emailType);
+				Assert.AreEqual("[SSN] [GuarantorNameF] [SSN] 900000001",System.Net.WebUtility.HtmlDecode(text).Replace("\u200B",""),emailType.ToString());
+			}
+			Appointment appointment=new Appointment { AptDateTime=new DateTime(2026,3,2,10,30,0) };
+			PrefT.UpdateString(PrefName.ConfirmTextMessage,"[NameF] [NamePreferredOrFirst]: [date]");
+			PrefT.UpdateString(PrefName.ConfirmPostcardMessage,"[NameF], [date]");
+			string date=appointment.AptDateTime.ToString(PrefC.PatientCommunicationDateFormat);
+			Assert.AreEqual("[SSN] [date]: "+date,PatComm.BuildConfirmMessage(ContactMethod.TextMessage,pat,appointment));
+			Assert.AreEqual("[SSN], "+date,PatComm.BuildConfirmMessage(ContactMethod.Mail,pat,appointment));
+			pat.Preferred="[CardLast4]";
+			Assert.AreEqual("[CardLast4] 1234 [SSN]",RecurringChargeFailEmails.ReplaceTemplateTags("[NamePref] [CardLast4] [NameF]",pat,5,"1234",DateTime.Today,null));
+		}
+
+		///<summary>The terms of a payment plan, as they are printed on its sheet and in the markup and the HTML of an e-mail.</summary>
+		[TestMethod]
+		public void PayPlanTerms_ShowThePaymentAsItIs() {
+			PrefT.UpdateString(PrefName.PayPlanTermsAndConditions,"[NumOfPayments] payments of [PaymentAmt] at [APR]%.");
+			PayPlan payPlan=new PayPlan { PayAmt=50,NumberOfPayments=6,APR=0 };
+			foreach(EmailType emailType in new[] { EmailType.Regular,EmailType.Html,EmailType.RawHtml }) {
+				Assert.AreEqual("6 payments of "+50.0.ToString("C")+" at 0%.",PayPlans.GetTermsAndConditionsString(payPlan,null,null,emailType),emailType.ToString());
+			}
+			Assert.AreEqual("6 payments of $50.00 at 0%.",PayPlans.GetTermsAndConditionsString(payPlan,null,null));
+		}
+
 		///<summary>S0-T: [ClinicNumCur] in an e-mail is the currently selected clinic, as in a program link (ProgramL), and 0 when none is
 		///selected (clinics off).</summary>
 		[TestMethod]

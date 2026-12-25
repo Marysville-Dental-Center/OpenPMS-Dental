@@ -359,7 +359,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Replaces all patient's referral "From" and "IsDoctor" fields in the given message.  Returns the resulting string.
 		///Replaces: [ReferredFromProvInitialReferralNum], [ReferredFromProvInitialNameF],etc.</summary>
-		public static string ReplaceRefProvider(string message,Patient pat,EmailType emailType=EmailType.Regular) {
+		public static string ReplaceRefProvider(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true) {
 			if(pat==null) {
 				return message;
 			}
@@ -390,7 +390,7 @@ namespace OpenPmsDentalBusiness{
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentCity]",refNewest.City,emailType);
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentState]",refNewest.ST,emailType);
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentZip]",refNewest.Zip,emailType);
-			return retVal;
+			return ReplaceTags.Finish(retVal,isLast);
 		}
 
 		///<summary>Gets all referrals by RefNum.  Returns an empty list if no matches.</summary>

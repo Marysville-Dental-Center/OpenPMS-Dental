@@ -684,7 +684,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Replaces all recall fields in the given message with the given patient's recall information.  Returns the resulting string.
 		///Replaces: [DueDate],[URL]</summary>
-		public static string ReplaceRecall(string message,Patient pat,EmailType emailType=EmailType.Regular) {
+		public static string ReplaceRecall(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true) {
 			if(pat==null) {
 				return message;
 			}
@@ -696,7 +696,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			//The link where a patient can go to schedule a recall from the web.
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[URL]",PrefC.GetString(PrefName.PatientPortalURL),emailType);
-			return retVal;
+			return ReplaceTags.Finish(retVal,isLast);
 		}
 
 		///<summary>SP-RECALL: through the OpenPMS API (createRecall), which writes the security log entry. Directly only for a test on a database

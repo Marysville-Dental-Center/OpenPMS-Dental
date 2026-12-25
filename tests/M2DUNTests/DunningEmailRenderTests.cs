@@ -239,6 +239,52 @@ namespace M2DUNTests {
 			}
 		}
 
+		///<summary>The disclaimer is a part of the template: in HTML its marks work, in raw HTML its entities, its "<" and ">" show as characters, and the fields that a statement
+		///fills in after it are filled in within it too. The address in it is a value.</summary>
+		[TestMethod]
+		public void Disclaimer_IsAPartOfTheTemplate_TheAddressInItIsAValue() {
+			const string TITLE="[[Smile]] <b>Dental</b> & [PatNum] &copy;";
+			const string DISCLAIMER="[[color:red|Do not reply]] <i>us</i> &copy; [nameFnoPref][StatementURL], [NameF]\r\n*[PatNum]\r\n*two\r\n[PostalAddress]";
+			Patient patient=CreatePatient("[PatNum]");
+			string titleOld=PrefC.GetString(PrefName.PracticeTitle);
+			string disclaimerOld=PrefC.GetString(PrefName.EmailDisclaimerTemplate);
+			bool isOnOld=PrefC.GetBool(PrefName.EmailDisclaimerIsOn);
+			Prefs.UpdateString(PrefName.PracticeTitle,TITLE);
+			Prefs.UpdateString(PrefName.EmailDisclaimerTemplate,DISCLAIMER);
+			Prefs.UpdateBool(PrefName.EmailDisclaimerIsOn,true);
+			Cache.Refresh(InvalidType.Prefs);
+			try {
+				foreach(EmailType emailType in new[] { EmailType.Regular,EmailType.Html,EmailType.RawHtml }) {
+					EmailMessage emailMessage=BuildEmail(InsertStatement(patient,InsertDunning("","Hello [NameF]\r\n[EmailDisclaimer]",emailType)),patient);
+					Assert.AreEqual(emailType,emailMessage.HtmlType);
+					string html=emailMessage.HtmlText;
+					if(emailType==EmailType.Regular) {
+						Assert.AreEqual("Hello [PatNum]\r\n[[color:red|Do not reply]] <i>us</i> &copy; [PatNum], [NameF]\r\n*"+patient.PatNum+"\r\n*two\r\n"+TITLE,
+							emailMessage.BodyText.Substring(0,emailMessage.BodyText.IndexOf(TITLE,StringComparison.Ordinal)+TITLE.Length));
+						continue;
+					}
+					Assert.IsFalse(html.Contains("<i>") || html.Contains("<b>"),html);
+					string shown=System.Net.WebUtility.HtmlDecode(html).Replace("\u200B","");
+					StringAssert.Contains(shown,"Hello [PatNum]");
+					StringAssert.Contains(shown,TITLE);
+					if(emailType==EmailType.RawHtml) {
+						StringAssert.Contains(html,"[[color:red|Do not reply]] &lt;i&gt;us&lt;/i&gt; &copy; &#91;PatNum], [NameF]\r\n*"+patient.PatNum+"\r\n*two");
+						continue;
+					}
+					StringAssert.Contains(html,"<span style=\"color:red;\">Do not reply</span> &lt;i&gt;us&lt;/i&gt; &amp;copy; ");
+					StringAssert.Contains(shown,"[PatNum], [NameF]");
+					StringAssert.Contains(html,">"+patient.PatNum+"</span>");
+					Assert.AreEqual(2,html.Split("<li>").Length-1,html);
+				}
+			}
+			finally {
+				Prefs.UpdateString(PrefName.PracticeTitle,titleOld);
+				Prefs.UpdateString(PrefName.EmailDisclaimerTemplate,disclaimerOld);
+				Prefs.UpdateBool(PrefName.EmailDisclaimerIsOn,isOnOld);
+				Cache.Refresh(InvalidType.Prefs);
+			}
+		}
+
 		///<summary>EMAIL-VALUES: a plain e-mail that becomes HTML because the autograph is HTML keeps its text as it is; only the autograph is HTML.</summary>
 		[TestMethod]
 		public void Autograph_HtmlOnAPlainEmail_TheTextStaysText() {

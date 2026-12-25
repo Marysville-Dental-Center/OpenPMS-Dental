@@ -689,6 +689,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **A plain e-mail stays as it was typed** when it becomes HTML, in Edit HTML or because the autograph is HTML; only the autograph is HTML. A text that is meant to be HTML is a template, a Billing message or a
   dunning message of the type HTML.
 - E-mail: a plain autograph in an HTML e-mail shows as it is written, also with an address in `<` and `>`.
+- A name that is itself the name of a field, such as `[SSN]`, stays as it is in e-mails, texts, postcards, letters, eForms, mounts and program links. The field's value was put in its place.
 - A name, an address, a page title or a report's text with a `$` is filled in as it is, in e-mails, letters, texts, program links, the wiki and reports.
 - E-mail: a plain template inserted over an HTML message, and an HTML message changed with Edit Text, are sent as they show. The HTML from before was sent.
 - E-mail with the images in cloud storage: the pictures of an HTML message arrive.

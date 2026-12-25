@@ -820,17 +820,17 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Replaces all clinic fields in the given message with the supplied clinic's information.  Returns the resulting string.
 		///Will use clinic information when available, otherwise defaults to practice info.
 		///Replaces: [OfficePhone], [OfficeFax], [OfficeName], [OfficeAddress], and possibly [EmailDisclaimer]. </summary>
-		public static string ReplaceOffice(string message,Clinic clinic,EmailType emailType=EmailType.Regular,bool doReplaceDisclaimer=false) {
+		public static string ReplaceOffice(string message,Clinic clinic,EmailType emailType=EmailType.Regular,bool doReplaceDisclaimer=false,bool isLast=true) {
 			Meth.NoCheckMiddleTierRole();
 			StringBuilder stringBuilder=new StringBuilder(message);
 			ReplaceOffice(stringBuilder,clinic,emailType,doReplaceDisclaimer);
-			return stringBuilder.ToString();
+			return ReplaceTags.Finish(stringBuilder.ToString(),isLast);
 		}
 
 		///<summary>Replaces all clinic fields in the given message with the supplied clinic's information.  Returns the resulting string.
 		///Will use clinic information when available, otherwise defaults to practice info.
 		///Replaces: [OfficePhone], [OfficeFax], [OfficeName], [OfficeAddress], and possibly [EmailDisclaimer]. </summary>
-		public static void ReplaceOffice(StringBuilder stringBuilder,Clinic clinic,EmailType emailType=EmailType.Regular,bool replaceDisclaimer=false) {
+		private static void ReplaceOffice(StringBuilder stringBuilder,Clinic clinic,EmailType emailType,bool replaceDisclaimer) {
 			Meth.NoCheckMiddleTierRole();
 			string officePhone=GetOfficePhone(clinic);
 			string officeName=GetOfficeName(clinic);
@@ -841,7 +841,7 @@ namespace OpenPmsDentalBusiness{
 			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeName]",officeName,emailType);
 			ReplaceTags.ReplaceOneTag(stringBuilder,"[OfficeAddress]",officeAddr,emailType);
 			if(replaceDisclaimer) {
-				ReplaceTags.ReplaceOneTag(stringBuilder,"[EmailDisclaimer]",OpenPmsDentalBusiness.EmailMessages.GetEmailDisclaimer(clinic?.ClinicNum??0),emailType);
+				OpenPmsDentalBusiness.EmailMessages.ReplaceEmailDisclaimer(stringBuilder,clinic?.ClinicNum??0,emailType);
 			}
 		}
 

@@ -694,23 +694,23 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public static string ReplaceTemplateFields(string templateText,Patient pat,Appointment aptNext,Clinic clinic,EmailType emailType=EmailType.Regular) {
 			//patient information
-			templateText=Patients.ReplacePatient(templateText,pat,emailType);
+			templateText=Patients.ReplacePatient(templateText,pat,emailType,isLast:false);
 			//Guarantor Information
-			templateText=Patients.ReplaceGuarantor(templateText,pat,emailType);
+			templateText=Patients.ReplaceGuarantor(templateText,pat,emailType,isLast:false);
 			//Family Information
-			templateText=Family.ReplaceFamily(templateText,pat,emailType);
+			templateText=Family.ReplaceFamily(templateText,pat,emailType,isLast:false);
 			//Next Scheduled Appointment Information
-			templateText=Appointments.ReplaceAppointment(templateText,aptNext,emailType); //handles null nextApts.
+			templateText=Appointments.ReplaceAppointment(templateText,aptNext,emailType,isLast:false); //handles null nextApts.
 			//Currently Logged in User Information
-			templateText=ReplaceTags.ReplaceUser(templateText,Security.CurUser,emailType);
+			templateText=ReplaceTags.ReplaceUser(templateText,Security.CurUser,emailType,isLast:false);
 			//Clinic Information
-			templateText=Clinics.ReplaceOffice(templateText,clinic,emailType);
+			templateText=Clinics.ReplaceOffice(templateText,clinic,emailType,isLast:false);
 			//Misc Information
-			templateText=ReplaceTags.ReplaceMisc(templateText,emailType);
+			templateText=ReplaceTags.ReplaceMisc(templateText,emailType,isLast:false);
 			//Referral Information
-			templateText=Referrals.ReplaceRefProvider(templateText,pat,emailType);
+			templateText=Referrals.ReplaceRefProvider(templateText,pat,emailType,isLast:false);
 			//Recall Information
-			return Recalls.ReplaceRecall(templateText,pat,emailType);
+			return ReplaceTags.Finish(Recalls.ReplaceRecall(templateText,pat,emailType,isLast:false));
 		}
 
 		///<summary>Accepts a list of MIME parts and parses it for paths, htmls and other key factors. It will test that the resulting parts

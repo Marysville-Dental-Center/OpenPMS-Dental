@@ -1245,7 +1245,7 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				for(int i=0;i<listStaticTextReplacements.Count;i++){
-					sheet.SheetFields[f].FieldValue=sheet.SheetFields[f].FieldValue.Replace(
+					sheet.SheetFields[f].FieldValue=ReplaceTags.ReplaceExactTag(sheet.SheetFields[f].FieldValue,
 						"["+listStaticTextReplacements[i].StaticTextField.ToString()+"]",
 						listStaticTextReplacements[i].NewValue);
 				}
@@ -1272,27 +1272,27 @@ namespace OpenPmsDentalBusiness {
 						if(examFields[0].RadioButtonGroup!="") {//a user defined 'misc' radio button check box, find the selected item and replace with reportable name
 							for(int i=0;i<examFields.Count;i++) {
 								if(examFields[i].FieldValue=="X") {
-									fieldValue=fieldValue.Replace(match.Value,examFields[i].ReportableName);//each radio button in the group has a different reportable name.
+									fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[i].ReportableName);//each radio button in the group has a different reportable name.
 									break;
 								}
 							}
 						}
 						else if(examFields[0].ReportableName!="") {//not a radio button, so either user defined single misc check boxes, combobox, or misc input field with reportable name
 							if(examFields[0].FieldType==SheetFieldType.ComboBox && match.Value.Contains(examFields[0].ReportableName)) {
-								fieldValue=fieldValue.Replace(match.Value,examFields[0].FieldValue.Substring(0,examFields[0].FieldValue.IndexOf(';')));
+								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[0].FieldValue.Substring(0,examFields[0].FieldValue.IndexOf(';')));
 							}
 							else {
-								fieldValue=fieldValue.Replace(match.Value,examFields[0].FieldValue);//checkboxes from exam sheets will show as X or blank on letter.
+								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[0].FieldValue);//checkboxes from exam sheets will show as X or blank on letter.
 							}
 						}
 						else if(examFields[0].FieldName!="" && examFields[0].FieldName!="misc") {//internally defined
 							if(examFields[0].RadioButtonValue=="") {//internally defined field, not part of a radio button group
-								fieldValue=fieldValue.Replace(match.Value,examFields[0].FieldValue);//checkbox or input
+								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[0].FieldValue);//checkbox or input
 							}
 							else {//internally defined radio button, look for one selected
 								for(int i=0;i<examFields.Count;i++) {
 									if(examFields[i].FieldValue=="X") {
-										fieldValue=fieldValue.Replace(match.Value,examFields[i].RadioButtonValue);
+										fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[i].RadioButtonValue);
 										break;
 									}
 								}
@@ -1304,6 +1304,11 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			#endregion
+			for(int f=0;f<sheet.SheetFields.Count;f++) {
+				if(sheet.SheetFields[f].FieldType==SheetFieldType.StaticText) {
+					sheet.SheetFields[f].FieldValue=ReplaceTags.Finish(sheet.SheetFields[f].FieldValue);
+				}
+			}
 			object[] parameters={patient,sheet,listStaticTextReplacements};
 			Plugins.HookAddCode(null,"SheetFiller.ReplaceStaticTextFieldsInSheet_End",parameters);
 		}

@@ -704,7 +704,7 @@ namespace OpenPmsDentalBusiness{
 			ReplaceTags.ReplaceOneTag(sb,"[NumOfPayments]",plan.NumberOfPayments.ToString(),emailType);
 			frequency=Lans.g("PaymentPlanTermsAndCondtions",frequency);
 			ReplaceTags.ReplaceOneTag(sb,"[ChargeFrequency]",frequency,emailType);
-			return sb.ToString();
+			return ReplaceTags.Finish(sb.ToString());
 		}
 
 		///<summary>Returns true if the patient passed in has any outstanding non-ins payment plans with them as the guarantor.</summary>

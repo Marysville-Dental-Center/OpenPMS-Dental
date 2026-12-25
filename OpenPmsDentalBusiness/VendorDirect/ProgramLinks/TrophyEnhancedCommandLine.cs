@@ -1,6 +1,7 @@
 // V-BRIDGE2 (Open Dental 25.4, v25_4-bridges-trophy-enhanced-tags): the arguments the Trophy (Enhanced) program link passes to the imaging program.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using System.Linq;
 using System.Text.RegularExpressions;
 using CodeBase;
 
@@ -55,9 +56,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 			if(funcReplacePatient==null) {
 				throw new ArgumentNullException(nameof(funcReplacePatient));
 			}
-			string arguments=funcReplacePatient(commandLine,patient)??"";
-			arguments=Regex.Replace(arguments,Regex.Escape(TagTrophyFolder),(patFolder??"").Replace("$","$$"),RegexOptions.IgnoreCase);
-			return arguments.Trim();
+			//The patient tags on both sides of the folder's: neither value is filled in again.
+			string[] arrayParts=Regex.Split(commandLine,Regex.Escape(TagTrophyFolder),RegexOptions.IgnoreCase);
+			return string.Join(patFolder??"",arrayParts.Select(x => funcReplacePatient(x,patient)??"")).Trim();
 		}
 
 		///<summary>Removes double and single quotes, as the 24.3 bridge did for the names it sends.</summary>

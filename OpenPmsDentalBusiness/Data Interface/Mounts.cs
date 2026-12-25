@@ -199,7 +199,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Replaces </summary>
-		public static string ReplaceMount(string stringOriginal,Mount mount,EmailType emailType=EmailType.Regular) {
+		public static string ReplaceMount(string stringOriginal,Mount mount,EmailType emailType=EmailType.Regular,bool isLast=true) {
 			if(mount==null) {
 				return stringOriginal;
 			}
@@ -207,7 +207,7 @@ namespace OpenPmsDentalBusiness {
 			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountDate]",mount.DateCreated.ToShortDateString(),emailType);
 			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountDescript]",mount.Description,emailType);
 			ReplaceTags.ReplaceOneTag(stringBuilder,"[MountProv]",Providers.GetFormalName(mount.ProvNum),emailType);
-			return stringBuilder.ToString();
+			return ReplaceTags.Finish(stringBuilder.ToString(),isLast);
 		}
 
 

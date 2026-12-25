@@ -21,14 +21,14 @@ namespace OpenPmsDentalBusiness {
 		private static readonly string[] _arrayRemovedUrlTags=new string[] { "[StatementURL]","[StatementShortURL]","[MsgToPayURL]" };
 
 		///<summary>Replaces the patient, provider, office and practice tags. A null clinic uses the practice name and phone.</summary>
-		public static string ReplaceCommonTags(string template,string nameF,string namePreferredOrFirst,long provNum,Clinic clinic,EmailType emailType) {
+		public static string ReplaceCommonTags(string template,string nameF,string namePreferredOrFirst,long provNum,Clinic clinic,EmailType emailType,bool isLast=true) {
 			if(string.IsNullOrEmpty(template)) {
 				return template;
 			}
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.Append(template);
 			ReplaceCommonTags(stringBuilder,nameF,namePreferredOrFirst,provNum,clinic,emailType);
-			return stringBuilder.ToString();
+			return ReplaceTags.Finish(stringBuilder.ToString(),isLast);
 		}
 
 		///<summary>Replaces the tags of a statement email's subject or body with the information from the patient and statement passed in. emailType is the kind of that
@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			ReplaceTags.ReplaceOneTag(stringBuilder,NAMEFL_NOPREF_TAG,patient.GetNameFLnoPref(),emailType);
 			ReplaceTags.ReplaceOneTag(stringBuilder,NAMEF_NOPREF_TAG,patient.FName,emailType);
-			return stringBuilder.ToString();
+			return ReplaceTags.Finish(stringBuilder.ToString());
 		}
 
 		private static void ReplaceCommonTags(StringBuilder stringBuilder,string nameF,string namePreferredOrFirst,long provNum,Clinic clinic,EmailType emailType) {
@@ -76,7 +76,7 @@ namespace OpenPmsDentalBusiness {
 			if(clinic!=null) {
 				clinicNum=clinic.ClinicNum;
 			}
-			ReplaceTags.ReplaceOneTag(stringBuilder,"[EmailDisclaimer]",EmailMessages.GetEmailDisclaimer(clinicNum),emailType);
+			EmailMessages.ReplaceEmailDisclaimer(stringBuilder,clinicNum,emailType);
 		}
 	}
 }

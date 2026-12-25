@@ -528,10 +528,11 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				for(int i=0;i<listStaticTextReplacements.Count;i++){
-					eForm.ListEFormFields[f].ValueLabel=eForm.ListEFormFields[f].ValueLabel.Replace(
+					eForm.ListEFormFields[f].ValueLabel=ReplaceTags.ReplaceExactTag(eForm.ListEFormFields[f].ValueLabel,
 						"["+listStaticTextReplacements[i].StaticTextField.ToString()+"]",
 						listStaticTextReplacements[i].NewValue);
 				}
+				eForm.ListEFormFields[f].ValueLabel=ReplaceTags.Finish(eForm.ListEFormFields[f].ValueLabel);
 			}
 		}
 	}

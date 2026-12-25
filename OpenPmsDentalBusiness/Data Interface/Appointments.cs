@@ -5346,7 +5346,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Replaces all appointment fields in the given message with the given appointment's information.  Returns the resulting string.
 		///If apt is null, replaces fields with blanks.
 		///Replaces: [ApptDate], [ApptTime], [ApptDayOfWeek], [ApptProcList], [date], [time]. </summary>
-		public static string ReplaceAppointment(string message,Appointment appointment,EmailType emailType=EmailType.Regular) {
+		public static string ReplaceAppointment(string message,Appointment appointment,EmailType emailType=EmailType.Regular,bool isLast=true) {
 			StringBuilder template=new StringBuilder(message);
 			if(appointment==null) {
 				ReplaceTags.ReplaceOneTag(template,"[ApptDate]","",emailType);
@@ -5358,7 +5358,7 @@ namespace OpenPmsDentalBusiness{
 				ReplaceTags.ReplaceOneTag(template,"[ProvName]","",emailType);
 				ReplaceTags.ReplaceOneTag(template,"[ProvAbbr]","",emailType);
 				ReplaceTags.ReplaceOneTag(template,"[ApptTimeAskedArrive]","",emailType);
-				return template.ToString();
+				return ReplaceTags.Finish(template.ToString(),isLast);
 			}
 			ReplaceTags.ReplaceOneTag(template,"[ApptDate]",appointment.AptDateTime.ToString(PrefC.PatientCommunicationDateFormat),emailType);
 			ReplaceTags.ReplaceOneTag(template,"[date]",appointment.AptDateTime.ToString(PrefC.PatientCommunicationDateFormat),emailType);
@@ -5395,7 +5395,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				ReplaceTags.ReplaceOneTag(template,"[ApptProcsList]",strProcs.ToString(),emailType);
 			}
-			return template.ToString();
+			return ReplaceTags.Finish(template.ToString(),isLast);
 		}
 
 		///<summary>Assigns the ProvNum, ProvHyg, IsHygiene, and ClinicNum to the appointment based on the appointment's operatory.

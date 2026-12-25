@@ -53,11 +53,15 @@ The fields of a template (`[NameF]` and the others) are filled in for the kind o
 | The text | The value |
 |---|---|
 | plain: a plain body, every subject, texts, letters, program links | as it is stored |
-| the markup of an HTML body | markup that shows the value (`MarkupEdit.ToPlainMarkupValue`): as `ToPlainMarkup`, with a zero-width space on both sides of each `[ ] { | }`, and after a `!` or `&` at its end; `{{nbsp}}` before a `*` or `#` only where a line or a table cell starts; `%22` and `%27` for quotation marks inside a tag |
+| the markup of an HTML body | markup that shows the value (`MarkupEdit.ToPlainMarkupValue`): as `ToPlainMarkup`, with a zero-width space on both sides of each `[ ] { | }`, and after a `!` or `&` at its end; `{{nbsp}}` before a `*` or `#` only where a line or a cell of a table's row starts. Inside a tag, and in the name part of `[[img:...]]`, `[[color:...|` and `[[font:...|`, a line break is a space; quotation marks are `%22` and `%27` in an address (`href`, `src`), and elsewhere the one that would end the attribute is the typographic one |
 | a raw HTML body | encoded for HTML, and `[` as `&#91;` |
 
 - That goes for the templates of the e-mail window and for statements (Billing Defaults and dunning messages). Reminders, confirmations, recalls and the message about a declined card are plain text.
-- No field holds a link or markup of its own. `[URL]` is the address of the patient portal, `[EmailDisclaimer]` the text of the disclaimer; both are filled in as text, also inside a tag.
+- **A value is never filled in itself.** A first name `[SSN]` stays `[SSN]`; a field that was filled in later put its own value there. The same in texts, postcards, letters and other sheets, eForms, the text slots of
+  mounts and program links. `ReplaceTags` marks a value until `ReplaceTags.Finish`, which comes after the last field.
+- `[EmailDisclaimer]` is a part of the template, kept in a preference. In an HTML body its marks (`[[color:...]]`, lists, `[[img:...]]`) work, in raw HTML its entities (`&copy;`), and its `<` and `>` show as characters in
+  both. The fields that a statement fills in after it (`[PatNum]`, the amounts and others) are filled in within it too. `[PostalAddress]` in it is a value.
+- No other field holds a link or markup of its own. `[URL]` is the address of the patient portal, filled in as text, also inside a tag.
 - The subject of a statement and a plain statement have the value itself; `<` and `>` had an `&` before them.
 - A `$` in a value stays: `$0` in a name was replaced by the field. The same in the postal address of the disclaimer, the title of a linked wiki page, a text parameter of a report and a value typed for a query.
 - A plain template inserted over an HTML message makes the message plain again; the HTML from before was sent.

@@ -6,7 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
+using System.Text;
 using CodeBase;
 using OpenPmsDentalBusiness.ForkMigrations.Seeds26_1;
 
@@ -92,19 +92,14 @@ namespace OpenPmsDentalBusiness {
 			if(clinic==null) {
 				clinic=Clinics.GetPracticeAsClinicZero();
 			}
-			string text=template;
-			text=ReplaceTagLiteral(text,TAG_NAME_PREF,patientRecipient.GetNameFirstOrPreferred());
-			text=ReplaceTagLiteral(text,TAG_AMOUNT,amount.ToStringNetFx("c"));
-			text=ReplaceTagLiteral(text,TAG_CARD_LAST4,cardLast4);
-			text=ReplaceTagLiteral(text,TAG_DATE_CHARGE,dateCharge.ToShortDateString());
+			StringBuilder stringBuilder=new StringBuilder(template);
+			ReplaceTags.ReplaceOneTag(stringBuilder,TAG_NAME_PREF,patientRecipient.GetNameFirstOrPreferred(),EmailType.Regular);
+			ReplaceTags.ReplaceOneTag(stringBuilder,TAG_AMOUNT,amount.ToStringNetFx("c"),EmailType.Regular);
+			ReplaceTags.ReplaceOneTag(stringBuilder,TAG_CARD_LAST4,cardLast4,EmailType.Regular);
+			ReplaceTags.ReplaceOneTag(stringBuilder,TAG_DATE_CHARGE,dateCharge.ToShortDateString(),EmailType.Regular);
 			//[NameF], [OfficeName], [OfficePhone], [ClinicName] and the other common tags.
-			return MessageTagReplacer.ReplaceCommonTags(text,patientRecipient.FName,patientRecipient.GetNameFirstOrPreferred(),
+			return MessageTagReplacer.ReplaceCommonTags(stringBuilder.ToString(),patientRecipient.FName,patientRecipient.GetNameFirstOrPreferred(),
 				patientRecipient.PriProv,clinic,EmailType.Regular);
-		}
-
-		///<summary>Replaces every occurrence of the tag, ignoring case, with the value as plain text.</summary>
-		private static string ReplaceTagLiteral(string text,string tag,string value) {
-			return Regex.Replace(text,Regex.Escape(tag),match => value??"",RegexOptions.IgnoreCase);
 		}
 
 		///<summary>True if the patient has at least one valid e-mail address.</summary>

@@ -2665,16 +2665,35 @@ namespace OpenPmsDentalBusiness {
 			return emailBody+"\r\n\r\n\r\n"+disclaimerWithAddress.ToString();
 		}
 
+		///<summary>Fills in [EmailDisclaimer], which is a part of the template: in HTML the marks of the disclaimer work ([[color:...]], lists), in raw HTML its entities, and
+		///its "&lt;" and "&gt;" show as characters in both. The tags that are filled in after it are filled in within it too. The address in it is a value.</summary>
+		public static void ReplaceEmailDisclaimer(StringBuilder stringBuilder,long clinicNum,EmailType emailType) {
+			Meth.NoCheckMiddleTierRole();
+			string template=GetEmailDisclaimerTemplate();
+			if(emailType==EmailType.Html) {
+				template=template.Replace(">","&>").Replace("<","&<");
+			}
+			else if(emailType==EmailType.RawHtml) {
+				template=template.Replace("<","&lt;").Replace(">","&gt;");
+			}
+			ReplaceTags.ReplaceOneTagWithTemplate(stringBuilder,"[EmailDisclaimer]",template,"[PostalAddress]",GetPostalAddress(clinicNum),emailType);
+		}
+
 		///<summary>Gets the value in the EmailDisclaimerTemplate preference with the [PostalAddress] replaced. Returns an empty string if the pref is off.</summary>
 		public static string GetEmailDisclaimer(long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
-			if(!PrefC.GetBool(PrefName.EmailDisclaimerIsOn)) {
-				return "";
-			}
-			string disclaimer=PrefC.GetString(PrefName.EmailDisclaimerTemplate);
-			if(string.IsNullOrEmpty(disclaimer)) {
-				return "";
-			}
+			StringBuilder stringBuilder=new StringBuilder(GetEmailDisclaimerTemplate());
+			ReplaceTags.ReplaceOneTag(stringBuilder,"[PostalAddress]",GetPostalAddress(clinicNum),EmailType.Regular);
+			return ReplaceTags.Finish(stringBuilder.ToString());
+		}
+
+		///<summary>Empty when the preference is off.</summary>
+		private static string GetEmailDisclaimerTemplate() {
+			return PrefC.GetBool(PrefName.EmailDisclaimerIsOn) ? PrefC.GetString(PrefName.EmailDisclaimerTemplate) : "";
+		}
+
+		///<summary>The clinic's name and address, or the practice's when there is no clinic or it has no address.</summary>
+		private static string GetPostalAddress(long clinicNum) {
 			string postalAddress=PrefC.GetString(PrefName.PracticeTitle)+"\r\n"+Patients.GetAddressFull(
 				PrefC.GetString(PrefName.PracticeAddress),
 				PrefC.GetString(PrefName.PracticeAddress2),
@@ -2690,9 +2709,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
-			StringBuilder StringBuilder=new StringBuilder(disclaimer);
-			ReplaceTags.ReplaceOneTag(StringBuilder,"[PostalAddress]",postalAddress,EmailType.Regular);
-			return StringBuilder.ToString();
+			return postalAddress;
 		}
 
 		/// <summary>Replaces new lines with a space. Emails with new line characters in the subject won't send.</summary>

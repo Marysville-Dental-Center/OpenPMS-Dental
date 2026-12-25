@@ -58,8 +58,19 @@ namespace SheetTests {
 			StringAssert.StartsWith(text,"Primary: FeeSchedAsheetOnly"+suffix+"|Only plan note|1/2/1990||Category Percentage|ONLY-"+suffix);
 		}
 
-		///<summary>Fills a patient letter holding LETTER_TEXT the way the Patient Letter window does, and returns the filled text.</summary>
-		private static string FillLetter(Patient patient) {
+		///<summary>A value that is the name of a field stays as it is: only the fields of the letter itself are filled in.</summary>
+		[TestMethod]
+		public void PatientLetter_ANameThatIsTheNameOfAField_StaysAsItIs() {
+			Patient patient=PatientT.CreatePatient(Guid.NewGuid().ToString("N").Substring(0,6),birthDate:new DateTime(1980,4,12));
+			Patient patientOld=patient.Copy();
+			patient.FName="[Birthdate]";
+			patient.LName="[nameF]";
+			Patients.Update(patient,patientOld);
+			Assert.AreEqual("[Birthdate] [nameF] 4/12/1980",FillLetter(patient,"[nameF] [nameL] [Birthdate]"));
+		}
+
+		///<summary>Fills a patient letter holding the text the way the Patient Letter window does, and returns the filled text.</summary>
+		private static string FillLetter(Patient patient,string letterText=LETTER_TEXT) {
 			SheetDef sheetDef=new SheetDef(SheetTypeEnum.PatientLetter) {
 				Description="Secondary insurance letter (synthetic)",
 				FontName="Arial",
@@ -67,7 +78,7 @@ namespace SheetTests {
 				Width=850,
 				Height=1100,
 			};
-			sheetDef.SheetFieldDefs.Add(SheetFieldDef.NewStaticText(LETTER_TEXT,10,"Arial",false,50,50,750,60));
+			sheetDef.SheetFieldDefs.Add(SheetFieldDef.NewStaticText(letterText,10,"Arial",false,50,50,750,60));
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,patient.PatNum);
 			SheetParameter.SetParameter(sheet,"PatNum",patient.PatNum);
 			Assert.AreEqual("",SheetFiller.FillFields(sheet));
