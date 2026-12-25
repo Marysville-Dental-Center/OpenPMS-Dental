@@ -396,7 +396,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **A void never guesses.** When a payment's note names two different card transactions, none is voided by itself; you are told to void it at the card company or from the payment it belongs to. Before, the last one in
   the note was taken. In a program in another language the numbers in the note are found now.
 - **For the administrator:** the update changes those older notes, receipts and Audit Trail entries once, and this can't be undone: only a backup from before the update still has the old texts. The log of the
-  update says how many it changed. **This part of the update takes minutes:** about five with 200,000 payments. Don't stop it. If the log says that texts could not be read and may still hold a card number, the
+  update says how many it changed. **This part of the update takes minutes:** about five with 200,000 payments. Don't stop it. Meanwhile nobody can save a payment or anything the
+  Audit Trail records, so close Open PMS at every computer first, and make a backup right before. If the log says that texts could not be read and may still hold a card number, the
   Audit Trail names each of them, from the time of the update: look at those notes and take out any card number.
 
 ### Payments, deposits and payment plans

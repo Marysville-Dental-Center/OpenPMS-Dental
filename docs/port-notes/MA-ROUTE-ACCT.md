@@ -94,6 +94,8 @@ below) or by the program. There is none to close by the program.
 | A comma in a name of the QuickBooks setup | stored, and read as two names | refused | BUG 34 |
 | Accounting, Lock, saved without a change | "Accounting Lock Changed" in the log | no line | BUG 35 |
 
+Done another way, and seen by nobody: the Audit Trail's line of a punch has the clock event's number in `securitylog.FKey`, where the program writes 0. The API finds the line of a punch that was cut short by it; nothing in the program reads it.
+
 The same, done another way: the program waits a second after each punch so that no two have one time, and the API tells them apart by their key; the supplies list is numbered with the next save or move and not when it opens, and
 shows in the same order; a reconcile that is unlocked and deleted in one sitting is two calls, so a stop between them leaves it unlocked, and the Audit Trail has a line for the lock.
 
