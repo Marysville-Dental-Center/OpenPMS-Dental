@@ -131,8 +131,11 @@
 # MA-ROUTE-20 to 24fecf4 with the permission that a refusal is about and a limited one's date (Problem's Permissions and DateLimit), a photo's own teeth and rotation (fileCapture's
 # ToothNumbers and DegreesRotated), whose date and which permission a drop, a turn and an empty mount ask (docs/port-notes/MA-ROUTE-IMAGES.md), card numbers masked in typed notes, a
 # payment that stays partial when claims are attached (IsPartial), and the check of ICD-9-CM rows without a code. No operation added.
+# MA-ROUTE-21 to b1486fa with what the program stores in supplies and accounting (docs/port-notes/MA-ROUTE-ACCT.md, To close by the API; confirmSupplyMaterials' larger lists), card numbers
+# masked in accounting entries (docs/port-notes/TYPED-NOTES.md), a supply as a kind of named record (RecordReference's Supply), and two alerts of the work list: a claim on hold that nothing
+# sends, and a change of supplies that was not finished (docs/specs/alert-open-targets.md). No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=24fecf403b10c4e3c1344d053fa3e361efb260f7
+commit=b1486faa8dd9b5220ba2635aec723ceb9c510ac4
 version=1.0.0-draft
-bundle-sha256=9fddc1291f5758a5f62620f9772ede5ea289fc54e8efe09d75f00b4a8de7224f
+bundle-sha256=b3a0782eed0ec38ec747fca61f355d6ef3e53a5cfa37ddd5af0833491354fa2f
