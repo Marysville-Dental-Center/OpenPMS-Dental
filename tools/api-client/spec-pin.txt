@@ -142,8 +142,10 @@
 # EmailDateCheck on /emailmessages; docs/port-notes/MA-ROUTE-TASKS.md, "Checks and tools over every table").
 # RECURRING-UNREADABLE to f776281 with a recurring charge in doubt of which the server can't read what it kept (RecurringChargeInDoubt's DetailsUnreadable), and who may settle one
 # (docs/specs/card-transactions-window.md). No operation added.
+# MA-ROUTE-SECURITY to ed55d3b with users, their passwords as salted hashes, user groups with their permissions, a dental school's groups and a user's own settings saved whole
+# (docs/specs/api-security-practice.md, sections 4 and 5), and which fields of a user are answered to whom.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=f77628133a074bf40373adb7e7e17a27da339014
+commit=ed55d3b619dc2a5e5d78301ecf68096835a9e520
 version=1.0.0-draft
-bundle-sha256=8fbf29b907f21db15e26642501e250ee985eab21451d0c3a6cc9b59d456a6747
+bundle-sha256=e2bd2111f8eaae34e69082d62ab666696d747da483f7759a4384f06d11457d54

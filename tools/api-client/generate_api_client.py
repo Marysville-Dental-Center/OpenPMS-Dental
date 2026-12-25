@@ -70,6 +70,8 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "InsVerify": "ApiInsVerify", "LabCase": "ApiLabCase", "LabCaseProduct": "ApiLabCaseProduct",
                 "LabTurnaround": "ApiLabTurnaround", "Laboratory": "ApiLaboratory", "Operatory": "ApiOperatory", "Schedule": "ApiSchedule",
                 "UserodApptView": "ApiUserodApptView",
+                # MA-ROUTE-SECURITY: users, user groups and their permissions.
+                "Userod": "ApiUserod", "UserGroup": "ApiUserGroup", "GroupPermission": "ApiGroupPermission",
                 # MA-ROUTE-5: the treatment plans' tables.
                 "ProcTP": "ApiProcTP", "TreatPlan": "ApiTreatPlan", "TreatPlanAttach": "ApiTreatPlanAttach", "TreatPlanSignBox": "ApiTreatPlanSignBox",
                 # MA-ROUTE-CHART: the chart and clinical tables.

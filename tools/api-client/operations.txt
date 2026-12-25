@@ -1297,3 +1297,21 @@ getEvaluationDefWhole
 copyEvaluationDef
 saveEvaluation
 getEvaluationWhole
+# MA-ROUTE-SECURITY: users, passwords, user groups, their permissions and a user's own settings (docs/specs/api-security-practice.md, section 5)
+getUserodWhole
+saveUserod
+copyUserod
+unlockUserod
+setUserodBadgeId
+setUserodInboxes
+createProviderUsers
+setUserodPasswordHash
+listGroupPermissions
+setUserGroupPermissions
+setItemPermissions
+getUserGroup
+createUserGroup
+updateUserGroup
+deleteUserGroup
+setDentalSchoolUserGroup
+setUserOdPrefs
