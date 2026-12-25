@@ -65,6 +65,16 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return Equals(value1,value2);
 		}
 
+		///<summary>Whether the row's value is another than rowOld's. A column that the row came without (ApiLeftOut) is no change until somebody types one.</summary>
+		public static bool IsChanged(ApiRowField apiRowField,TableBase row,TableBase rowOld) {
+			return !ApiLeftOut.IsNotKnown(apiRowField,row) && !AreEqual(apiRowField,FromField(apiRowField,row),FromField(apiRowField,rowOld));
+		}
+
+		///<summary>Whether the API has the row's value, as far as its answer says: a column that is left out of it is not compared. Throws as FromAnswer.</summary>
+		public static bool IsAsStored(ApiRowField apiRowField,TableBase row,JsonObject jsonObjectStored,string operationId) {
+			return ApiLeftOut.IsLeftOut(apiRowField,jsonObjectStored) || AreEqual(apiRowField,FromField(apiRowField,row),FromAnswer(apiRowField,jsonObjectStored,operationId));
+		}
+
 		///<summary>The field's value as it is sent. Throws ArgumentException, with the column's name and never its value, for a value the contract cannot
 		///say: a negative number in a key, an enum number or flag the specification does not have, a number that is not finite, a time longer than
 		///999 hours.</summary>
@@ -252,10 +262,18 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 
 		///<summary>A row of the table's class from an answer, every described column set; the columns the API does not serve stay as the class makes
-		///them. An enum name this build does not know becomes the member of number 0. Throws ApiException (invalid_answer).</summary>
+		///them. An enum name this build does not know becomes the member of number 0. A column that is left out of the answer (ApiLeftOut) stays empty, and the row says that it is not known.
+		///Throws ApiException (invalid_answer).</summary>
 		public static TableBase FromJson(ApiRowTable apiRowTable,JsonObject jsonObject,string operationId) {
 			TableBase row=(TableBase)Activator.CreateInstance(apiRowTable.TypeRow)!;
+			row.SetColumnsNotKnown(apiRowTable.Fields.Where(x => ApiLeftOut.IsLeftOut(x,jsonObject)).Select(x => x.Column.Name).ToArray());
 			foreach(ApiRowField apiRowField in apiRowTable.Fields) {
+				if(row.IsColumnNotKnown(apiRowField.Column.Name)) {
+					if(apiRowField.Column.Kind==ApiRowKind.Text) {
+						apiRowField.FieldInfo.SetValue(row,"");//the program's rows have no null text
+					}
+					continue;
+				}
 				object? value=FromAnswer(apiRowField,jsonObject,operationId);
 				try {
 					apiRowField.FieldInfo.SetValue(row,ToFieldValue(apiRowField,value));

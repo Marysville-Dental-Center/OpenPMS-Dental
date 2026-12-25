@@ -233,7 +233,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>The columns that differ between the two rows and that the operation takes.</summary>
 		public static List<ApiRowField> GetChanged<T>(T rowNew,T rowOld,ApiRowUse apiRowUse=ApiRowUse.Update) where T:TableBase {
 			return ApiRowTables.Get<T>().Fields.Where(x => x.Column.Uses.HasFlag(apiRowUse) && x.Column.Name!=ApiRowTables.Get<T>().Key
-				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,rowNew),ApiRowValues.FromField(x,rowOld))).ToList();
+				&& ApiRowValues.IsChanged(x,rowNew,rowOld)).ToList();
 		}
 
 		///<summary>The columns with what people type.</summary>

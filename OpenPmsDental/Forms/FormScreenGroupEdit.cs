@@ -617,6 +617,7 @@ namespace OpenPmsDental{
 				if(_listScreens[i].ScreenPatNum!=screenPat.ScreenPatNum) {//Found a screen belonging to the edited patient.
 					continue;
 				}
+				OpenPmsDentalBusiness.Screen screenOpened=_listScreens[i].Copy();
 				//Don't unintelligently overwrite the screen's values.  They may have entered in patient information not pertaining to the screen such as address.
 				if (patient.Birthdate!=DateTime.MinValue) {
 					_listScreens[i].Birthdate=patient.Birthdate;
@@ -626,7 +627,7 @@ namespace OpenPmsDental{
 				if (patient.GradeLevel!=0) {
 					_listScreens[i].GradeLevel=patient.GradeLevel;
 				}
-				SetupListsL.TrySave(() => Screens.Update(_listScreens[i]));
+				SetupListsL.TrySave(() => Screens.Update(_listScreens[i],screenOpened));
 				FillGrid();
 			}
 		}

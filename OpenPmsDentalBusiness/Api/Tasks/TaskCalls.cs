@@ -166,7 +166,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 
 		///<summary>The columns that differ between the two rows and that a program's update writes: not the key and not a stamp.</summary>
 		public static List<ApiRowField> GetChanged<T>(T rowNew,T rowOld) where T:TableBase {
-			return TaskTables.Get<T>().Fields.Where(x => IsWritten<T>(x) && !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,rowNew),ApiRowValues.FromField(x,rowOld))).ToList();
+			return TaskTables.Get<T>().Fields.Where(x => IsWritten<T>(x) && ApiRowValues.IsChanged(x,rowNew,rowOld)).ToList();
 		}
 
 		public static bool IsSame<T>(T row1,T row2) where T:TableBase {

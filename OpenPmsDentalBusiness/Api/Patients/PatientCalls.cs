@@ -106,7 +106,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///program's own update would have written it, so it must not be dropped in silence.</summary>
 		public static List<ApiRowField> GetChanged(ApiRowTable apiRowTable,TableBase rowNew,TableBase rowOld) {
 			List<ApiRowField> listChanged=apiRowTable.Fields.Where(x => x.Column.Name!=apiRowTable.Key && !x.IsStamp && !x.IsExcludedFromUpdate && !IsNamedMeanwhile(x,rowOld)
-				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,rowNew),ApiRowValues.FromField(x,rowOld))).ToList();
+				&& ApiRowValues.IsChanged(x,rowNew,rowOld)).ToList();
 			List<string> listNotTaken=listChanged.Where(x => !x.Column.Uses.HasFlag(ApiRowUse.Update)).Select(x => x.Column.Name)
 				.Concat(apiRowTable.FieldsNotServed.Where(x => !Equals(ToComparable(x.GetValue(rowNew)),ToComparable(x.GetValue(rowOld)))).Select(x => x.Column.Name)).ToList();
 			if(listNotTaken.Count>0) {
@@ -170,7 +170,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			List<ApiRowField> listToSend=new List<ApiRowField>();
 			List<string> listElsewhere=new List<string>();
 			foreach(ApiRowField apiRowField in enumerableChanged) {
-				if(IsWithheld(apiRowField.Column.Name,jsonObjectStored)) {//The user may not see it, so the API alone can tell.
+				if(IsWithheld(apiRowField,jsonObjectStored)) {//Not known here, so the API alone can tell.
 					listToSend.Add(apiRowField);
 					continue;
 				}
@@ -189,13 +189,10 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return listToSend;
 		}
 
-		///<summary>A birth date is left out of an answer, and a Social Security number is masked, for a user who may not see it.</summary>
-		private static bool IsWithheld(string column,JsonObject jsonObjectStored) {
-			return column switch {
-				nameof(Patient.Birthdate) => !jsonObjectStored.ContainsKey(column),
-				nameof(Patient.SSN) => jsonObjectStored[column] is JsonValue jsonValue && jsonValue.TryGetValue(out string? ssn) && _regexMaskedSsn.IsMatch(ssn),
-				_ => false,
-			};
+		///<summary>A column that is left out of the answer, or a Social Security number that is masked in it.</summary>
+		private static bool IsWithheld(ApiRowField apiRowField,JsonObject jsonObjectStored) {
+			return ApiLeftOut.IsLeftOut(apiRowField,jsonObjectStored) || (apiRowField.Column.Name==nameof(Patient.SSN) && jsonObjectStored[nameof(Patient.SSN)] is JsonValue jsonValue
+				&& jsonValue.TryGetValue(out string? ssn) && _regexMaskedSsn.IsMatch(ssn));
 		}
 
 		public static JsonObject ToBody(ApiRowTable apiRowTable,TableBase row,IEnumerable<ApiRowField> enumerableFields) {

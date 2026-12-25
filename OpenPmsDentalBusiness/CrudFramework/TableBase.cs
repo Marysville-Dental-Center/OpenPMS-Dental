@@ -11,6 +11,9 @@ namespace OpenPmsDentalBusiness {
 	abstract public class TableBase {
 		private bool isNew;
 		private object _tagOD;
+		///<summary>API-ROWS: the columns that the OpenPMS API's answer was without (Api.Rows.ApiLeftOut); null for a row with all of them, as every row of the database is. Never changed once set:
+		///a copy of the row (MemberwiseClone) has the same.</summary>
+		private string[] _arrayColumnsNotKnown;
 
 		///<summary>Not a db column.  Always false by default.  Will only be true if explicitly set to true by programmer.  When CRUD grabs a table from db, it is naturally set to False.  Once set, this value is not used by the CRUD in any manner.  Just used by the programmer for making decisions about whether to Insert or Update.</summary>
 		public bool IsNew {
@@ -40,6 +43,15 @@ namespace OpenPmsDentalBusiness {
 				}
 				TagOD=value.Obj;
 			}
+		}
+
+		///<summary>Whether the row came without this column, so that its field is empty for no other reason.</summary>
+		internal bool IsColumnNotKnown(string column) {
+			return _arrayColumnsNotKnown!=null && Array.IndexOf(_arrayColumnsNotKnown,column)>=0;
+		}
+
+		internal void SetColumnsNotKnown(string[] arrayColumns) {
+			_arrayColumnsNotKnown=arrayColumns.Length==0 ? null : arrayColumns;
 		}
 
 		private static int _maxAllowedPacket=0;

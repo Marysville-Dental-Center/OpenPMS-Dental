@@ -24,8 +24,11 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Whether the place of a row in its list is its order (a mount's slots, a pick list's items), so that a changed order is a change.
 		///</summary>
 		public bool IsInOrder { get; }
+		///<summary>The class whose columns can be left out of the record as the API answers it (ApiLeftOut), null for none.</summary>
+		public Type? TypeLeftOut { get; }
 
-		public ApiWhole(ApiOperation get,ApiOperation save,ApiOperation delete,string key,string what,bool isInOrder=false) {
+		public ApiWhole(ApiOperation get,ApiOperation save,ApiOperation delete,string key,string what,bool isInOrder=false,Type? typeLeftOut=null) {
+			TypeLeftOut=typeLeftOut;
 			Get=get;
 			Save=save;
 			Delete=delete;
@@ -89,6 +92,11 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			else if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				ApiResponse<JsonObject> apiResponse=Read(apiSession,apiWhole,key);
+				if(apiWhole.TypeLeftOut!=null) {
+					body=body.DeepClone().AsObject();
+					bodyOld=bodyOld?.DeepClone().AsObject();
+					ApiLeftOut.TakeOut(apiWhole.TypeLeftOut,body,bodyOld,apiResponse.Value!);
+				}
 				if(Holds(body,apiResponse.Value!,isInOrder)) {
 					return key;//Saved already: this save was sent before and its answer was lost.
 				}
@@ -98,7 +106,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				apiKeptSave=new ApiKeptSave(signature,apiResponse.ETag,body);
 			}
 			//Else the same save again after a lost answer, word for word and with its key: the API replays its answer, or does it now.
-			ApiCall apiCall=new ApiCall(apiWhole.Save) { Body=body,IsCreatingWithoutIfMatch=key==0 };
+			ApiCall apiCall=new ApiCall(apiWhole.Save) { Body=key==0 ? body : apiKeptSave.Body,IsCreatingWithoutIfMatch=key==0 };
 			if(key!=0) {
 				apiCall.IfMatch=apiKeptSave.ETag;
 			}

@@ -231,8 +231,9 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				(nameof(UserodSaveRequest.ClinicNum),(apiUserod.ClinicNum??0)==userodOld.ClinicNum),
 				(nameof(UserodSaveRequest.ProvNum),(apiUserod.ProvNum??0)==userodOld.ProvNum),
 				(nameof(UserodSaveRequest.IsHidden),(apiUserod.IsHidden??false)==userodOld.IsHidden),
-				(nameof(UserodSaveRequest.DomainUser),(apiUserod.DomainUser??"")==(userodOld.DomainUser??"")),
-				(nameof(UserodSaveRequest.IsPasswordResetRequired),(apiUserod.IsPasswordResetRequired??false)==userodOld.IsPasswordResetRequired),
+				//Null: left out of the answer (ApiLeftOut), so it is not compared.
+				(nameof(UserodSaveRequest.DomainUser),apiUserod.DomainUser==null || apiUserod.DomainUser==(userodOld.DomainUser??"")),
+				(nameof(UserodSaveRequest.IsPasswordResetRequired),apiUserod.IsPasswordResetRequired==null || apiUserod.IsPasswordResetRequired==userodOld.IsPasswordResetRequired),
 				(nameof(UserodSaveRequest.UserGroupNums),IsSame(userodWhole.UserGroupNums,rowsOld.UserGroupNums)),
 				(nameof(UserodSaveRequest.ClinicIsRestricted),userodWhole.ClinicIsRestricted==rowsOld.IsRestricted && IsSame(listClinicNums,rowsOld.ClinicNums)),
 				(nameof(UserodSaveRequest.ClinicNums),userodWhole.ClinicIsRestricted==rowsOld.IsRestricted && IsSame(listClinicNums,rowsOld.ClinicNums)),

@@ -142,7 +142,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 	public static class ClearinghouseCalls {
 		public static ApiWhole Whole { get; }=new ApiWhole(ApiOperations.GetClearinghouseEdit,ApiOperations.SaveClearinghouse,ApiOperations.DeleteClearinghouse,
-			nameof(DbClearinghouse.ClearinghouseNum),"clearinghouse");
+			nameof(DbClearinghouse.ClearinghouseNum),"clearinghouse",typeLeftOut:typeof(DbClearinghouse));
 
 		///<summary>Saves the practice's row with those of its clinics. The passwords are the readable ones the window shows, and one goes with the save only when it is
 		///another than it was. The key is put into the rows. A clinic with several rows, from long ago, is sent once: the API keeps them alike.</summary>

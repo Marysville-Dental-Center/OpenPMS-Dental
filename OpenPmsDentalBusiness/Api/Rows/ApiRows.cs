@@ -87,7 +87,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				throw new ArgumentException(typeof(T).Name+": the old row is another row.",nameof(rowOld));
 			}
 			CheckNotServed(rowNew,rowOld);
-			List<ApiRowField> listChanged=GetChanged(x => ApiRowValues.FromField(x,rowNew),x => ApiRowValues.FromField(x,rowOld));
+			List<ApiRowField> listChanged=GetWritten().Where(x => ApiRowValues.IsChanged(x,rowNew,rowOld)).ToList();
 			if(listChanged.Count==0) {
 				return false;
 			}
@@ -95,7 +95,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			ApiSession apiSession=_funcGetSession();
 			ApiResponse<JsonObject> apiResponse=Read(apiSession,key);
 			string operationIdRead=_apiRowTable.Get!.OperationId;
-			if(GetCompared().All(x => IsSame(x,ApiRowValues.FromField(x,rowNew),apiResponse.Value!,operationIdRead))) {
+			//A change of a column that is left out of the answer is sent (again): only the API can tell whether it has it.
+			if(!listChanged.Exists(x => ApiLeftOut.IsLeftOut(x,apiResponse.Value!)) && IsSameRow(rowNew,apiResponse.Value!,operationIdRead)) {
 				return true;//Saved already: this save was sent before and its answer was lost.
 			}
 			if(!IsSameRow(rowOld,apiResponse.Value!,operationIdRead)) {
@@ -110,8 +111,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			long key=GetKey(rowNew);
 			ApiSession apiSession=_funcGetSession();
 			ApiResponse<JsonObject> apiResponse=Read(apiSession,key);
-			List<ApiRowField> listChanged=GetChanged(x => ApiRowValues.FromField(x,rowNew),
-				x => ApiRowValues.FromAnswer(x,apiResponse.Value!,_apiRowTable.Get!.OperationId));
+			List<ApiRowField> listChanged=GetWritten().Where(x => ApiLeftOut.IsLeftOut(x,apiResponse.Value!) ? ApiLeftOut.IsChangedByUser(x,rowNew,rowOpened:null)
+				: !ApiLeftOut.IsNotKnown(x,rowNew) && !ApiRowValues.IsAsStored(x,rowNew,apiResponse.Value!,_apiRowTable.Get!.OperationId)).ToList();
 			//A column the API alone writes can differ because the API changed it since the window opened: it is the API's, not a change to save.
 			listChanged.RemoveAll(x => x.Column.Uses==ApiRowUse.None);
 			if(listChanged.Count==0) {
@@ -241,14 +242,16 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 
 		///<summary>An item for a row the list has: its key and every column an item takes, the unchanged ones exactly as the API answered them (it neither
-		///checks nor writes those).</summary>
+		///checks nor writes those), and none that is left out of its answer.</summary>
 		private JsonObject ToItem(T rowNew,T rowOld,JsonObject jsonObjectRow,out bool isRowChanged) {
 			CheckNotServed(rowNew,rowOld);
-			List<ApiRowField> listChanged=GetChanged(x => ApiRowValues.FromField(x,rowNew),x => ApiRowValues.FromField(x,rowOld));
+			List<ApiRowField> listChanged=GetWritten().Where(x => ApiRowValues.IsChanged(x,rowNew,rowOld)).ToList();
 			CheckTaken(listChanged.Where(x => x.Column.Name!=_apiRowTable.PlaceColumn),ApiRowUse.Replace);
 			isRowChanged=listChanged.Count>0;
 			JsonObject jsonObjectItem=new JsonObject { [_apiRowTable.Key]=GetKey(rowNew) };
-			foreach(ApiRowField apiRowField in _apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Replace))) {
+			foreach(ApiRowField apiRowField in _apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Replace)
+				&& (listChanged.Contains(x) || !ApiLeftOut.IsLeftOut(x,jsonObjectRow))))
+			{
 				jsonObjectItem[apiRowField.Column.Name]=listChanged.Contains(apiRowField) ? ApiRowValues.ToSend(_apiRowTable,apiRowField,rowNew)
 					: jsonObjectRow[apiRowField.Column.Name]?.DeepClone();
 			}
@@ -310,16 +313,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return GetWritten().Where(x => x.Column.Uses!=ApiRowUse.None);
 		}
 
-		private List<ApiRowField> GetChanged(Func<ApiRowField,object?> funcNew,Func<ApiRowField,object?> funcOld) {
-			return GetWritten().Where(x => !ApiRowValues.AreEqual(x,funcNew(x),funcOld(x))).ToList();
-		}
-
-		private static bool IsSame(ApiRowField apiRowField,object? value,JsonObject jsonObjectRow,string operationId) {
-			return ApiRowValues.AreEqual(apiRowField,value,ApiRowValues.FromAnswer(apiRowField,jsonObjectRow,operationId));
-		}
-
 		private bool IsSameRow(T row,JsonObject jsonObjectRow,string operationId) {
-			return GetCompared().All(x => IsSame(x,ApiRowValues.FromField(x,row),jsonObjectRow,operationId));
+			return GetCompared().All(x => ApiLeftOut.IsNotKnown(x,row) || ApiRowValues.IsAsStored(x,row,jsonObjectRow,operationId));
 		}
 
 		///<summary>Someone else changed what the window loaded: refused as the API's own 412 is, with nothing sent.</summary>
@@ -353,7 +348,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private JsonObject ToCreate(T row,ApiRowUse apiRowUse) {
 			JsonObject jsonObject=new JsonObject();
 			foreach(ApiRowField apiRowField in _apiRowTable.Fields) {
-				if(apiRowField.Column.Uses.HasFlag(apiRowUse) && !apiRowField.IsStamp && !apiRowField.IsStampOnInsert) {
+				if(apiRowField.Column.Uses.HasFlag(apiRowUse) && !apiRowField.IsStamp && !apiRowField.IsStampOnInsert && !ApiLeftOut.IsNotKnown(apiRowField,row)) {
 					jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(_apiRowTable,apiRowField,row);
 				}
 			}

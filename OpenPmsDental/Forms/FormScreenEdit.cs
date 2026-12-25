@@ -17,6 +17,8 @@ namespace OpenPmsDental{
 		private bool _isValid;
 
 		///<summary></summary>
+		private OpenPmsDentalBusiness.Screen _screenOpened;
+
 		public FormScreenEdit()
 		{
 			//
@@ -28,6 +30,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormScreenEdit_Load(object sender, System.EventArgs e) {
+			_screenOpened=ScreenCur.Copy();
 			textScreenGroupOrder.Text=ScreenCur.ScreenGroupOrder.ToString();
 			switch(ScreenCur.Gender){
 				case PatientGender.Unknown:
@@ -265,7 +268,7 @@ namespace OpenPmsDental{
 					Screens.Insert(ScreenCur);
 				}
 				else {
-					Screens.Update(ScreenCur);
+					Screens.Update(ScreenCur,_screenOpened);
 				}
 			}))
 			{

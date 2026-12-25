@@ -11,6 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -242,6 +243,48 @@ namespace OpenPmsApi.Tests {
 			ClearinghouseCalls.Save(MakeClearinghouse(0,PASSWORD),MakeClearinghouse(0,PASSWORD),new List<Clearinghouse> { MakeClearinghouse(1,"synthetic-secret-3") },listClinicsOld,isNew:false);
 			Assert.AreEqual("synthetic-secret-3",(string?)listBodies[2]["Clinics"]![0]!["Password"]);
 			Assert.IsFalse(listBodies[2].ContainsKey("Password"));
+		}
+
+		///<summary>What is left out of the answer is not taken for somebody else's change, and goes only when the person changed it.</summary>
+		[TestMethod]
+		public void Clearinghouse_WhatIsLeftOutOfTheAnswer_IsNeitherComparedNorSentBack() {
+			List<JsonObject> listBodies=ServeClearinghouse();
+			static Clearinghouse Make(long clinicNum) {
+				Clearinghouse clearinghouseMade=MakeClearinghouse(clinicNum,"");
+				(clearinghouseMade.SenderTIN,clearinghouseMade.ISA02,clearinghouseMade.ISA04)=("123456789","A","B");
+				return clearinghouseMade;
+			}
+			static List<Clearinghouse> MakeClinics() => new List<Clearinghouse> { Make(1) };
+			ClearinghouseCalls.Save(Make(0),new Clearinghouse(),MakeClinics(),new List<Clearinghouse>(),isNew:true);
+			JsonObject stored=(JsonObject)listBodies[0].DeepClone();
+			stored["ClearinghouseNum"]=14;
+			foreach(JsonObject jsonObject in new[] { stored,stored["Clinics"]![0]!.AsObject() }) {
+				foreach(string column in ApiLeftOut.GetColumns(typeof(Clearinghouse))) {
+					jsonObject.Remove(column);
+				}
+			}
+			_kit.Lists.Documents["/clearinghouses/14/Edit"]=stored;
+			//Nothing changed; then the description alone
+			ClearinghouseCalls.Save(Make(0),Make(0),MakeClinics(),MakeClinics(),isNew:false);
+			Assert.AreEqual(1,listBodies.Count);
+			Clearinghouse clearinghouse=Make(0);
+			clearinghouse.Description="Changed";
+			ClearinghouseCalls.Save(clearinghouse,Make(0),MakeClinics(),MakeClinics(),isNew:false);
+			foreach(string column in ApiLeftOut.GetColumns(typeof(Clearinghouse))) {
+				Assert.IsFalse(listBodies[1].ToJsonString().Contains("\""+column+"\""),column);
+			}
+			//The number that the person typed, the practice's and a clinic's, and nothing else of what is left out
+			clearinghouse=Make(0);
+			clearinghouse.SenderTIN="987654321";
+			List<Clearinghouse> listClinics=MakeClinics();
+			listClinics[0].SenderTIN="111222333";
+			ClearinghouseCalls.Save(clearinghouse,Make(0),listClinics,MakeClinics(),isNew:false);
+			Assert.AreEqual(("987654321","111222333"),((string?)listBodies[2]["SenderTIN"],(string?)listBodies[2]["Clinics"]![0]!["SenderTIN"]));
+			Assert.IsFalse(listBodies[2].ToJsonString().Contains("ISA02"));
+			//Somebody else's change of what the answer has is still seen
+			stored["Description"]="Changed elsewhere";
+			Assert.Throws<ApiPreconditionFailedException>(() => ClearinghouseCalls.Save(clearinghouse,Make(0),MakeClinics(),MakeClinics(),isNew:false));
+			Assert.AreEqual(3,listBodies.Count);
 		}
 
 		[TestMethod]

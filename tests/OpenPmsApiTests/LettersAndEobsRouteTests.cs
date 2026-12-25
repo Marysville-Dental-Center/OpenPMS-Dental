@@ -14,6 +14,7 @@ using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -304,6 +305,48 @@ namespace OpenPmsApi.Tests {
 				Parameters=new List<B.SheetParameter> { new B.SheetParameter(true,"ScreenGroupNum") { ParamValue=81L } } };
 			Assert.AreEqual(92,B.Screens.CreateScreenFromSheet(sheet,new B.Screen { ScreenPatNum=5 }).ScreenNum);
 			FormsKit.AssertJson("{'SheetNum':31,'ScreenPatNum':5}",_kit.GetBody());
+		}
+
+		///<summary>A birth date that is left out of the answers is neither cleared nor sent back; the one that the person typed is sent.</summary>
+		[TestMethod]
+		public void AScreeningWithoutItsBirthDate_IsSaved_AndTakenFromItsSheet() {
+			static JsonObject MakeAnswer(B.Screen screenStored) {
+				JsonObject jsonObject=FormsKit.ToJson(screenStored);
+				jsonObject.Remove("Birthdate");
+				return jsonObject;
+			}
+			B.Screen screen=new B.Screen { ScreenNum=93,ScreenGroupNum=81,Age=7,Comments="",Birthdate=new DateTime(2018,5,6) };
+			_kit.Api.Documents["/screens/93"]=MakeAnswer(screen);
+			_kit.Api.Serve(ApiOperations.UpdateScreen,call => _kit.Api.Documents["/screens/93"].DeepClone(),call => "/screens/93");
+			_kit.Api.Serve(ApiOperations.SaveScreenFromSheet,call => MakeAnswer(new B.Screen { ScreenNum=93,SheetNum=31,ScreenGroupNum=81,Age=8 }));
+			//Nothing changed, with and without the row that the window opened with
+			B.Screens.Update(screen.Copy(),screen);
+			B.Screens.Update(screen.Copy());
+			_kit.AssertRequests("GET /screens/93","GET /screens/93");
+			//Another change
+			B.Screen screenNew=screen.Copy();
+			screenNew.Comments="Changed";
+			B.Screens.Update(screenNew,screen);
+			FormsKit.AssertJson("{'Comments':'Changed'}",_kit.GetBody());
+			//The birth date that the person typed
+			screenNew=screen.Copy();
+			screenNew.Birthdate=new DateTime(2018,6,7);
+			B.Screens.Update(screenNew,screen);
+			FormsKit.AssertJson("{'Birthdate':'2018-06-07'}",_kit.GetBody());
+			//From the sheet: the row says that it does not know its birth date, and its next save has none until one is typed
+			B.Sheet sheet=new B.Sheet { SheetNum=31,SheetType=B.SheetTypeEnum.Screening,SheetFields=new List<B.SheetField>(),
+				Parameters=new List<B.SheetParameter> { new B.SheetParameter(true,"ScreenGroupNum") { ParamValue=81L } } };
+			B.Screen screenFromSheet=B.Screens.CreateScreenFromSheet(sheet,new B.Screen { ScreenPatNum=5 });
+			Assert.AreEqual((93L,8),(screenFromSheet.ScreenNum,(int)screenFromSheet.Age));
+			Assert.IsTrue(ApiLeftOut.IsNotKnown(FormTables.Get<B.Screen>().Fields.Single(x => x.Column.Name=="Birthdate"),screenFromSheet));
+			_kit.Api.Documents["/screens/93"]=MakeAnswer(screenFromSheet);
+			screenFromSheet.Age=9;
+			B.Screens.Update(screenFromSheet);
+			FormsKit.AssertJson("{'Age':9}",_kit.GetBody());
+			screenFromSheet.Age=8;
+			screenFromSheet.Birthdate=new DateTime(2018,6,7);
+			B.Screens.Update(screenFromSheet);
+			FormsKit.AssertJson("{'Birthdate':'2018-06-07'}",_kit.GetBody());
 		}
 		#endregion Screenings
 

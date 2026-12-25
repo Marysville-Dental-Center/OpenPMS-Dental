@@ -238,12 +238,12 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>The members of a request in which the two rows differ, of the columns a save takes.</summary>
 		public static JsonObject ToChanges<T>(T rowNew,T rowOld) where T:TableBase {
 			return ToBody(rowNew,FormTables.Get<T>().Fields.Where(x => x.Column.Uses!=ApiRowUse.None
-				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,rowNew),ApiRowValues.FromField(x,rowOld))));
+				&& ApiRowValues.IsChanged(x,rowNew,rowOld)));
 		}
 
 		///<summary>Every column a save takes.</summary>
 		public static JsonObject ToCreate<T>(T row) where T:TableBase {
-			return ToBody(row,FormTables.Get<T>().Fields.Where(x => x.Column.Uses!=ApiRowUse.None));
+			return ToBody(row,FormTables.Get<T>().Fields.Where(x => x.Column.Uses!=ApiRowUse.None && !ApiLeftOut.IsNotKnown(x,row)));
 		}
 
 		private static JsonObject ToBody<T>(T row,IEnumerable<ApiRowField> enumerableFields) where T:TableBase {

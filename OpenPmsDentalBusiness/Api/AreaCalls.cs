@@ -135,7 +135,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		private static bool IsAsLoaded(ApiRowTable apiRowTable,TableBase rowOld,JsonObject jsonObjectStored) {
 			return apiRowTable.Fields.Where(x => x.Column.Name!=apiRowTable.Key && !x.IsStamp && !x.IsExcludedFromUpdate && x.Column.Uses!=ApiRowUse.None)
-				.All(x => ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,rowOld),ApiRowValues.FromAnswer(x,jsonObjectStored,apiRowTable.Get!.OperationId)));
+				.All(x => ApiLeftOut.IsNotKnown(x,rowOld) || ApiRowValues.IsAsStored(x,rowOld,jsonObjectStored,apiRowTable.Get!.OperationId));
 		}
 		#endregion Calls
 

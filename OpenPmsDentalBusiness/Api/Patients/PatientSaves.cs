@@ -214,14 +214,9 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return patientStored;
 		}
 
-		///<summary>The patient of an answer. A birth date the user may not see is left out of it: the row has none then, and shows as the program masks it.</summary>
+		///<summary>The patient of an answer. A birth date can be left out of it: the row has none then, says that it is not known, and shows as the program masks it.</summary>
 		public static Patient ToPatient(JsonObject jsonObject,string operationId) {
-			JsonObject jsonObjectWhole=jsonObject;
-			if(!jsonObject.ContainsKey(nameof(Patient.Birthdate))) {
-				jsonObjectWhole=jsonObject.DeepClone().AsObject();
-				jsonObjectWhole[nameof(Patient.Birthdate)]=null;
-			}
-			return (Patient)ApiRowValues.FromJson(ApiRowTables.Get<Patient>(),jsonObjectWhole,operationId);
+			return (Patient)ApiRowValues.FromJson(ApiRowTables.Get<Patient>(),jsonObject,operationId);
 		}
 		#endregion A new patient
 

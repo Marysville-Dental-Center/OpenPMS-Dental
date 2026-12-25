@@ -504,14 +504,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ScreenCrud.Insert(screen);
 		}
 
-		///<summary></summary>
-		public static void Update(OpenPmsDentalBusiness.Screen screen){
+		///<summary>screenOpened: the screening as the window opened with it, which tells the OpenPMS API's save what the person changed (ScreenSaves.Update).</summary>
+		public static void Update(OpenPmsDentalBusiness.Screen screen,OpenPmsDentalBusiness.Screen screenOpened=null){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),screen);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),screen,screenOpened);
 				return;
 			}
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
-				ScreenSaves.Update(screen);
+				ScreenSaves.Update(screen,screenOpened);
 				return;
 			}
 			Crud.ScreenCrud.Update(screen);

@@ -68,10 +68,19 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			screen.ScreenNum=ImagesCalls.GetKey(ImagesCalls.Save<JsonObject>(screen,apiOperation,ImagesCalls.ToCreate(screen)).Value![_pathScreen],apiOperation,_pathScreen);
 		}
 
-		///<summary>Saves what differs from the stored screening. The last save wins, as always here.</summary>
-		public static void Update(Screen screen) {
+		///<summary>Saves what differs from the stored screening. The last save wins, as always here. screenOpened: the screening as the window opened with it: a birth date that the stored one is
+		///without goes with the save only when the person changed it.</summary>
+		public static void Update(Screen screen,Screen? screenOpened=null) {
 			(JsonObject answer,string eTag)=ImagesCalls.ReadWhole(ApiOperations.GetScreen,_pathScreen,screen.ScreenNum);
 			JsonObject body=ImagesCalls.ToChanges(screen,ImagesCalls.ToRow<Screen>(answer,ApiOperations.GetScreen,"Screen"));
+			foreach(ApiRowField apiRowField in FormTables.Get<Screen>().Fields.Where(x => ApiLeftOut.IsLeftOut(x,answer))) {
+				if(ApiLeftOut.IsChangedByUser(apiRowField,screen,screenOpened)) {
+					body[apiRowField.Column.Name]=ApiRowValues.ToSend(FormTables.Get<Screen>(),apiRowField,screen);
+				}
+				else {
+					body.Remove(apiRowField.Column.Name);
+				}
+			}
 			body.Remove(nameof(Screen.ScreenGroupNum));//a screening stays in its group
 			if(body.Count>0) {
 				ImagesCalls.Save<JsonObject>(screen,ApiOperations.UpdateScreen,body,ImagesCalls.Path(_pathScreen,screen.ScreenNum),eTag,What);

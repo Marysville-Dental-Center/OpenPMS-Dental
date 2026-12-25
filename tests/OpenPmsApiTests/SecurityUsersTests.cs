@@ -181,6 +181,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("saveUserod",exception.OperationId);
 		}
 
+		///<summary>A part that is left out of the answer is not taken for somebody else's change.</summary>
+		[TestMethod]
+		public void EditUser_APartLeftOutOfTheAnswer_IsNotCompared() {
+			foreach(string column in ApiLeftOut.GetColumns(typeof(Userod))) {
+				_kit.Api.Documents[SecurityKit.PathWhole]["Userod"]!.AsObject().Remove(column);
+			}
+			_userodOld.DomainUser="sam";
+			_userod.DomainUser="samuel";
+			_userodOld.IsPasswordResetRequired=true;
+			_userod.IsPasswordResetRequired=false;
+			Save();
+			_kit.AssertBody("{'UserNum':20,'DomainUser':'samuel','IsPasswordResetRequired':false}");
+		}
+
 		[TestMethod]
 		public void EditUser_Clinics_AHiddenOne_IsLeftToTheApi_WhichNamesIt() {
 			_kit.ServeSave(3);

@@ -44,6 +44,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>A row in use: its delete, and a list without it, answer 409 in_use with these.</summary>
 		public Dictionary<long,JsonArray> DictInUse { get; }=new Dictionary<long,JsonArray>();
 		public int CountInUse { get; set; }=1;
+		///<summary>The columns that no answer has. The ETag is the whole row's.</summary>
+		public HashSet<string> ColumnsLeftOut { get; set; }=new HashSet<string>();
 		///<summary>This many of the next writes are carried out and then their connection aborted, as answers lost on the wire.</summary>
 		public int CountAnswersToLose { get; set; }
 		///<summary>The next replace adds its first new row and then fails, as a service stopped part-way.</summary>
@@ -120,8 +122,8 @@ namespace OpenPmsApi.Tests {
 						action?.Invoke();
 					}
 					(int status,JsonObject? jsonObject)=Carry(method,path,recordedRequest);
-					string body=jsonObject==null ? "" : jsonObject.ToJsonString();
-					string eTag=jsonObject==null ? "" : ETagOf(body);
+					string body=jsonObject==null ? "" : LeaveOut(jsonObject).ToJsonString();
+					string eTag=jsonObject==null ? "" : ETagOf(jsonObject.ToJsonString());
 					if(key!="") {
 						_dictAnswers[key]=(request,status,body,eTag);
 					}
@@ -134,6 +136,15 @@ namespace OpenPmsApi.Tests {
 					return (ex.Status,ex.Problem.ToJsonString(),"","application/problem+json",false,false);
 				}
 			}
+		}
+
+		private JsonObject LeaveOut(JsonObject jsonObject) {
+			JsonObject jsonObjectServed=jsonObject.DeepClone().AsObject();
+			List<JsonObject> listRows=(jsonObjectServed["Items"] as JsonArray)?.OfType<JsonObject>().ToList()??new List<JsonObject> { jsonObjectServed };
+			foreach(string column in ColumnsLeftOut) {
+				listRows.ForEach(x => x.Remove(column));
+			}
+			return jsonObjectServed;
 		}
 
 		private (int,string,string,string,bool,bool) LoseOrAnswer(string method,int status,string body,string eTag,bool isReplayed) {
@@ -206,7 +217,7 @@ namespace OpenPmsApi.Tests {
 					throw new Refusal(422,"validation_failed","The key is not in the list.",place+apiRowTable.Key,"invalid_key");
 				}
 				CheckFields(apiRowTable,jsonObjectFields,ApiRowUse.Replace,place,apiRowTable.ReplaceItemExtraFields);
-				string? fieldMissing=apiRowTable.Columns.FirstOrDefault(x => x.Uses.HasFlag(ApiRowUse.Replace) && !jsonObjectFields.ContainsKey(x.Name))?.Name;
+				string? fieldMissing=apiRowTable.Columns.FirstOrDefault(x => x.Uses.HasFlag(ApiRowUse.Replace) && !jsonObjectFields.ContainsKey(x.Name) && !ColumnsLeftOut.Contains(x.Name))?.Name;
 				if(fieldMissing!=null) {
 					throw new Refusal(422,"validation_failed","Every field is named.",place+fieldMissing,"required");
 				}
@@ -221,7 +232,7 @@ namespace OpenPmsApi.Tests {
 					dictRows[key]=MakeEmpty(apiRowTable);
 					dictRows[key][apiRowTable.Key]=key;
 				}
-				foreach(ApiRowColumn apiRowColumn in apiRowTable.Columns.Where(x => x.Uses.HasFlag(ApiRowUse.Replace))) {
+				foreach(ApiRowColumn apiRowColumn in apiRowTable.Columns.Where(x => x.Uses.HasFlag(ApiRowUse.Replace) && (listItems[i].ContainsKey(x.Name) || !ColumnsLeftOut.Contains(x.Name)))) {
 					dictRows[key][apiRowColumn.Name]=listItems[i][apiRowColumn.Name]?.DeepClone();
 				}
 				if(apiRowTable.PlaceColumn!="") {
