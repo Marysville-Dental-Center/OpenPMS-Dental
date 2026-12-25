@@ -8,6 +8,16 @@ using System.Collections.Generic;
 using System.Linq;
 
 namespace OpenPmsDentalBusiness.Api {
+	///<summary>LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 8.1): who sends this practice's claims, and who writes what a send writes.</summary>
+	public enum ClaimsSender {
+		///<summary>The program, which owns the area too: it sends through its own connections and writes the rows itself.</summary>
+		Program,
+		///<summary>The OpenPMS API (sendClaims).</summary>
+		Api,
+		///<summary>The program through its own connections, asking the API first and telling it the result: the API owns the area.</summary>
+		ProgramAskingApi,
+	}
+
 	///<summary>The claims area through the signed-in user's session (ApiConnection). The business methods call these once IsClaimsAreaServed is
 	///true; with it false the program's own code runs unchanged (the legacy path, kept as the reference of the move's review). Throws ApiException.
 	///</summary>
@@ -15,6 +25,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string ResourcePath="/claims";
 		///<summary>The feature that says the API is the claims area's one writer (specification 6631242, decision 2026-12-16).</summary>
 		public const string FeatureClaimsArea="ClaimsArea";
+		///<summary>LEGACY-SEND: the feature that says the API keeps the claims area also while the program sends (specification, decision 2026-12-23).</summary>
+		public const string FeatureLegacySending="ClaimsLegacySending";
 		///<summary>The problem codes of the area (the specification's words).</summary>
 		public const string CodeClaimsInFlight="claims_in_flight";
 		public const string CodeClaimsOwnedByProgram="claims_owned_by_program";
@@ -76,16 +88,96 @@ namespace OpenPmsDentalBusiness.Api {
 		///Open Dental claims is off and the API serves the area (the feature ClaimsArea and every operation of OperationIds). False runs the program's
 		///own code, unchanged. Until the API lists ClaimsArea it is false, so nothing changes. Throws ApiAreaUnavailableException only when the API
 		///served the area in this sign-in's session and does not answer now: the area is then never written directly.
+		///LEGACY-SEND: with the setting on it is false too, unless the database has the second row (ClaimsLegacySetting.KEY_SENDING_ONLY): then the area is the API's all the same, and
+		///never written directly: true, or ApiAreaUnavailableException. Who sends is another question: GetSender.
 		///Tests decide it through ApiRouting.FuncIsRoutedOverride (ApiArea.Claims).</summary>
 		public static bool IsClaimsAreaServed() {
 			if(ApiRouting.FuncIsRoutedOverride!=null) {
 				return ApiRouting.FuncIsRoutedOverride(ApiArea.Claims);
 			}
-			if(ClaimsLegacySetting.IsLegacyOn()) {
-				return false;//The program owns the area: the API is not asked.
+			return IsClaimsAreaServed(ClaimsLegacySetting.GetOwner());
+		}
+
+		private static bool IsClaimsAreaServed(ClaimsAreaOwner claimsAreaOwner) {
+			switch(claimsAreaOwner) {
+				case ClaimsAreaOwner.Program:
+					return false;//The program owns the area: the API is not asked.
+				case ClaimsAreaOwner.ApiProgramSends:
+					CheckServedForProgramSends(ApiConnection.GetAddress()!=null,ApiConnection.GetCapabilitiesOpening,ApiConnection.FailFast,ApiConnection.GetAddressText());
+					return true;
+				default:
+					return IsClaimsAreaServed(ApiConnection.GetAddress()!=null,ApiConnection.GetCapabilitiesOpening,ApiConnection.GetCapabilities,
+						ApiConnection.FailFast,ApiConnection.GetAddressText());
 			}
-			return IsClaimsAreaServed(ApiConnection.GetAddress()!=null,ApiConnection.GetCapabilitiesOpening,ApiConnection.GetCapabilities,
-				ApiConnection.FailFast,ApiConnection.GetAddressText());
+		}
+
+		///<summary>LEGACY-SEND: with the setting on and the second row there, every program of the database leaves the area to the API, so there is no way back to the program's own code:
+		///returns when the API serves the area and the program's sends (FeatureLegacySending), else throws ApiAreaUnavailableException. An ApiException of the session (it ended) goes on, as
+		///with the setting off. The parameters are IsClaimsAreaServed's.</summary>
+		public static void CheckServedForProgramSends(bool hasAddress,Func<SystemCapabilities?> funcGetCapabilities,ApiFailFast apiFailFast,string addressText) {
+			if(!hasAddress) {
+				throw ApiAreaUnavailableException.MakeNoAddress(ApiArea.Claims);
+			}
+			if(apiFailFast.IsFailing()) {
+				throw ApiAreaUnavailableException.MakeNotAnswering(ApiArea.Claims,addressText);
+			}
+			SystemCapabilities? systemCapabilities;
+			try {
+				systemCapabilities=funcGetCapabilities();
+			}
+			catch(ApiConfigurationException ex) {
+				throw ApiAreaUnavailableException.MakeCannotAsk(ApiArea.Claims,ex);
+			}
+			catch(ApiException ex) when(ex.Status==0 && ex.Code!="signed_out") {//No answer came.
+				apiFailFast.NoteFailure();
+				throw ApiAreaUnavailableException.MakeNotAnswering(ApiArea.Claims,addressText,ex);
+			}
+			if(systemCapabilities==null || !IsProgramSendsServed(systemCapabilities)) {
+				throw ApiAreaUnavailableException.MakeClaimsNeedNewerApi();
+			}
+		}
+
+		///<summary>The area with every operation of it, and the program's sends with theirs.</summary>
+		private static bool IsProgramSendsServed(SystemCapabilities systemCapabilities) {
+			return ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) && ApiRouting.IsAreaServed(systemCapabilities,ApiArea.Claims)
+				&& ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureLegacySending) && ApiRouting.IsServed(systemCapabilities,OperationIdsLegacySending);
+		}
+
+		///<summary>Tests only, with ApiRouting.FuncIsRoutedOverride: false: the area is the API's and the program sends. Null: the API sends what it owns.</summary>
+		public static Func<bool>? FuncIsSendingTheApisOverride { get; set; }
+
+		///<summary>LEGACY-SEND, slice LS-4 (section 8.1): who sends. Throws as IsClaimsAreaServed does: the area is the API's and it cannot be used now, so nothing is sent.</summary>
+		public static ClaimsSender GetSender() {
+			if(ApiRouting.FuncIsRoutedOverride!=null) {
+				return !ApiRouting.FuncIsRoutedOverride(ApiArea.Claims) ? ClaimsSender.Program
+					: FuncIsSendingTheApisOverride?.Invoke()??true ? ClaimsSender.Api : ClaimsSender.ProgramAskingApi;
+			}
+			ClaimsAreaOwner claimsAreaOwner=ClaimsLegacySetting.GetOwner();//read once, so both answers are of the same moment
+			if(!IsClaimsAreaServed(claimsAreaOwner)) {
+				return ClaimsSender.Program;
+			}
+			return claimsAreaOwner==ClaimsAreaOwner.Api ? ClaimsSender.Api : ClaimsSender.ProgramAskingApi;
+		}
+
+		///<summary>Whether the API sends the claims: it owns the area here, and the setting is off. Throws as IsClaimsAreaServed does.</summary>
+		public static bool IsSendingTheApis() {
+			return GetSender()==ClaimsSender.Api;
+		}
+
+		///<summary>IsSendingTheApis for a window's layout, from local facts and the capabilities read when the session opened (IsClaimsAreaServedKept). Never throws.</summary>
+		public static bool IsSendingTheApisKept() {
+			if(ApiRouting.FuncIsRoutedOverride!=null) {
+				return ApiRouting.FuncIsRoutedOverride(ApiArea.Claims) && (FuncIsSendingTheApisOverride?.Invoke()??true);
+			}
+			return ClaimsLegacySetting.GetOwner()==ClaimsAreaOwner.Api && IsClaimsAreaServedKept();
+		}
+
+		///<summary>Whether the program sends claims that the API keeps, by the practice's settings alone: true also while the API cannot be asked. Never throws, never sends anything.</summary>
+		public static bool IsProgramSendingForApi() {
+			if(ApiRouting.FuncIsRoutedOverride!=null) {
+				return ApiRouting.FuncIsRoutedOverride(ApiArea.Claims) && !(FuncIsSendingTheApisOverride?.Invoke()??true);
+			}
+			return ClaimsLegacySetting.GetOwner()==ClaimsAreaOwner.ApiProgramSends;
 		}
 
 		///<summary>IsClaimsAreaServed with its inputs, for the tests, once the setting is known to be off: hasAddress, whether this computer has an API
@@ -120,16 +212,20 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>IsClaimsAreaServed for a window's layout (Clearinghouses), from local facts and the capabilities this sign-in's session read when it
-		///opened, never sending anything (ui-organization.md U8): the setting off, an API address, and those capabilities serving the area. Never
+		///opened, never sending anything (ui-organization.md U8): the area the API's by the setting, an API address, and those capabilities serving the area. Never
 		///throws.</summary>
 		public static bool IsClaimsAreaServedKept() {
 			if(ApiRouting.FuncIsRoutedOverride!=null) {
 				return ApiRouting.FuncIsRoutedOverride(ApiArea.Claims);
 			}
-			if(ClaimsLegacySetting.IsLegacyOn() || ApiConnection.GetAddress()==null) {
+			ClaimsAreaOwner claimsAreaOwner=ClaimsLegacySetting.GetOwner();
+			if(claimsAreaOwner==ClaimsAreaOwner.Program || ApiConnection.GetAddress()==null) {
 				return false;
 			}
 			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilities();
+			if(claimsAreaOwner==ClaimsAreaOwner.ApiProgramSends) {
+				return systemCapabilities!=null && IsProgramSendsServed(systemCapabilities);
+			}
 			return systemCapabilities!=null && ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion)
 				&& ApiRouting.IsAreaServed(systemCapabilities,ApiArea.Claims);
 		}
@@ -172,6 +268,10 @@ namespace OpenPmsDentalBusiness.Api {
 			List<string> listParts=new List<string>();
 			if(claimsOwnerInFlight.ClaimsQueued>0) {
 				listParts.Add(claimsOwnerInFlight.ClaimsQueued+(claimsOwnerInFlight.ClaimsQueued==1 ? " claim" : " claims")+" queued or held for sending");
+			}
+			int countSends=claimsOwnerInFlight.LegacySendsOpen??0;
+			if(countSends>0) {//LEGACY-SEND (section 9): a claim may be on its way, or nobody knows whether it went
+				listParts.Add(countSends+(countSends==1 ? " batch" : " batches")+" being sent by Open PMS, or not known to have gone out");
 			}
 			if(claimsOwnerInFlight.DeliveriesOpen>0) {
 				listParts.Add(claimsOwnerInFlight.DeliveriesOpen+(claimsOwnerInFlight.DeliveriesOpen==1 ? " delivery" : " deliveries")+" not finished");

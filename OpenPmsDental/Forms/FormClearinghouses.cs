@@ -52,7 +52,7 @@ namespace OpenPmsDental{
 				MakeButPayers();
 				MakeGroupClaims();
 			}
-			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServedKept()) {
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsSendingTheApisKept()) {//LEGACY-SEND: while the program sends, its connections stay here
 				ShowClaimsAreaServed();
 			}
 			StartReportsByApiCheck();
@@ -253,7 +253,7 @@ namespace OpenPmsDental{
 			LayoutManager.Add(_groupClaims,this);
 		}
 
-		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 5): the OpenPMS API owns the claims area here: only its connection is
+		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 5): the OpenPMS API sends the claims here: only its connection is
 		///listed, and Add and the report computer's settings (for the other clearinghouses) are hidden (Load; the gallery calls it too).</summary>
 		private void ShowClaimsAreaServed() {
 			_isClaimsAreaServed=true;

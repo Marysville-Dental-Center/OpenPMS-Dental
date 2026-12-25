@@ -10,6 +10,16 @@ using System.Globalization;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
+	///<summary>LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, sections 8.1 and 9): what the setting's two rows say of the claims area, as the API reads them.</summary>
+	public enum ClaimsAreaOwner {
+		///<summary>The program owns the area and sends: the setting is on (or was never written), without the second row.</summary>
+		Program,
+		///<summary>The API owns the area once it serves it, and sends: the setting is off.</summary>
+		Api,
+		///<summary>The API owns the area and the program sends: the setting is on, and the second row says that every program on this database leaves the area to the API.</summary>
+		ApiProgramSends,
+	}
+
 	///<summary>What a change of Legacy Open Dental claims did.</summary>
 	public enum ClaimsLegacySaveResult {
 		///<summary>The setting already had the value: nothing was written.</summary>
@@ -28,6 +38,9 @@ namespace OpenPmsDentalBusiness {
 	public static class ClaimsLegacySetting {
 		///<summary>The forksetting key of Legacy Open Dental claims.</summary>
 		public const string KEY_LEGACY="ClaimsLegacyProgram";
+		///<summary>The forksetting key of the second row, 1: Legacy Open Dental claims says only who sends. The release that leaves the area to the API adds it, whatever the setting's value,
+		///with its schema step (slice LS-8); it is never edited. Until then no database has it, and nothing of this changes anything.</summary>
+		public const string KEY_SENDING_ONLY="ClaimsLegacySendingOnly";
 		///<summary>The forksetting key of the time the API makes each day's claims.</summary>
 		public const string KEY_CREATION_TIME="ClaimCreationTime";
 		///<summary>The fork step that writes the legacy setting's row, off.</summary>
@@ -42,6 +55,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The line beside it in Clearinghouses.</summary>
 		public const string TextLegacyHelp="On: Open PMS makes and sends claims itself, through the clearinghouses above. Off: the OpenPMS API "
 			+"does, once it serves claims.";
+		///<summary>What a send, a reversal or a request over Canada's network says while the program sends and the API keeps the claims.</summary>
+		public const string TextCanadaNotSent="This version of Open PMS does not send to Canada's claim network while the OpenPMS API keeps the claims. Nothing was sent.";
+		public const string TextCanadaNotStarted="This version of Open PMS does not start on a computer set to Canada while Legacy Open Dental claims is on: the OpenPMS API keeps the "
+			+"claims now, and it does not know Canada's rules for them yet. Stay on the version you had, or ask your administrator.";
 		public const string TextLegacyNotChanged="The claims setting was not changed.";
 		public const string TextLegacyChanged="The claims setting was changed. Restart Open PMS on every computer.";
 		///<summary>ClaimCreationTime when it has no row (the specification's default).</summary>
@@ -57,6 +74,35 @@ namespace OpenPmsDentalBusiness {
 		///stray value neither component wrote never hands the area to the API.</summary>
 		public static bool IsLegacyOnFromValue(string? value) {
 			return value?.Trim()!="0";
+		}
+
+		///<summary>Whether the second row is there with 1 (from the cache).</summary>
+		public static bool IsSendingOnlyRow() {
+			return IsSendingOnlyFromValue(ForkSettings.GetCachedOrDefault(KEY_SENDING_ONLY,null));
+		}
+
+		///<summary>Only 1 counts, trimmed, as the API reads it: any other value leaves the area to the program, as no row does.</summary>
+		public static bool IsSendingOnlyFromValue(string? value) {
+			return value?.Trim()=="1";
+		}
+
+		///<summary>Whose the claims area is by the two rows (from the cache).</summary>
+		public static ClaimsAreaOwner GetOwner() {
+			return GetOwnerFromValues(ForkSettings.GetCachedOrDefault(KEY_LEGACY,null),ForkSettings.GetCachedOrDefault(KEY_SENDING_ONLY,null));
+		}
+
+		///<summary>GetOwner of the stored values. Without the setting's own row nothing is the API's, whatever the second one says: as the API reads them.</summary>
+		public static ClaimsAreaOwner GetOwnerFromValues(string? valueLegacy,string? valueSendingOnly) {
+			if(!IsLegacyOnFromValue(valueLegacy)) {
+				return ClaimsAreaOwner.Api;
+			}
+			return valueLegacy!=null && IsSendingOnlyFromValue(valueSendingOnly) ? ClaimsAreaOwner.ApiProgramSends : ClaimsAreaOwner.Program;
+		}
+
+		///<summary>Canada comes later, as its own step (slice LS-7; owner, 2026-12-22): why the program does not start, on a computer set to Canada, for a practice whose claims the API
+		///keeps and the program sends; "" when it may.</summary>
+		public static string GetCanadaRefusal(ClaimsAreaOwner claimsAreaOwner,string cultureName) {
+			return claimsAreaOwner==ClaimsAreaOwner.ApiProgramSends && cultureName.EndsWith("CA",StringComparison.Ordinal) ? TextCanadaNotStarted : "";
 		}
 
 		///<summary>Changes Legacy Open Dental claims. Through the API's setClaimsOwner when its capabilities list it (getClaimsOwner first, for the

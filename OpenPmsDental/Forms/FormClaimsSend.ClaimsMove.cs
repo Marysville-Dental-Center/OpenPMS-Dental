@@ -13,11 +13,12 @@ using Claim=OpenPmsDentalBusiness.Claim;
 
 namespace OpenPmsDental {
 	public partial class FormClaimsSend {
-		///<summary>With the claims area served, validateClaims' findings on the queue items (ClaimsSendRouted.ApplyValidations); true then, and the
-		///program's own checks are skipped. False when not served. A refusal is shown and leaves the items unvalidated.</summary>
+		///<summary>With the claims sent by the API, validateClaims' findings on the queue items (ClaimsSendRouted.ApplyValidations); true then, and the
+		///program's own checks are skipped. False when the program sends (LEGACY-SEND: also while the API keeps the claims, for it checks only the format it makes). A refusal is shown and
+		///leaves the items unvalidated.</summary>
 		private bool ValidateClaimsRouted(List<ClaimSendQueueItem> listClaimSendQueueItems) {
 			try {
-				if(!ApiClaims.IsClaimsAreaServed()) {
+				if(!ApiClaims.IsSendingTheApis()) {
 					return false;
 				}
 				ClaimsSendRouted.ApplyValidations(listClaimSendQueueItems,ApiClaims.ValidateClaims(listClaimSendQueueItems.Select(x => x.ClaimNum).ToList()));

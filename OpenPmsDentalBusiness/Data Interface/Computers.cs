@@ -190,6 +190,9 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),computerName,isStartup);
 				return;
 			}
+			if(IsVersionSaid(computerName,isStartup)) {
+				return;
+			}
 			if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1
 				if(isStartup) {//Starting never waits for the OpenPMS API.
 					System.Threading.Tasks.Task.Run(() => ODException.SwallowAnyException(() => RecordHeartBeat(computerName)));
@@ -198,6 +201,38 @@ namespace OpenPmsDentalBusiness{
 				RecordHeartBeat(computerName);
 				return;
 			}
+			UpdateHeartBeatDirect(computerName,isStartup);
+		}
+
+		///<summary>LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 12, 6): with the setting's second row there, the OpenPMS API closes the claims area while a computer has a
+		///fresh heartbeat and said no version: that is an older program, left running, which writes claims itself. So this one's heartbeat goes through the API with its version, whoever else
+		///writes the workstations' rows. When the API is away it is written here, and the next one says the version. True when that is all there is to do.</summary>
+		private static bool IsVersionSaid(string computerName,bool isStartup) {
+			Meth.NoCheckMiddleTierRole();
+			if(!ClaimsLegacySetting.IsSendingOnlyRow() || !Api.SetupLists.SetupListCalls.IsDirect()
+				|| (Api.ApiConnection.GetAddress()==null && Api.Rows.ApiRows.FuncGetSessionOverride==null))
+			{
+				return false;
+			}
+			void SayOrWrite() {
+				try {
+					Api.SetupLists.ApiWorkstations.RecordHeartbeat(computerName,Environment.MachineName);
+				}
+				catch(Api.ApiException ex) {
+					Api.ApiLog.Write("LEGACY-SEND: this program's version was not said: "+ex.ToLogLine());
+					UpdateHeartBeatDirect(computerName,isStartup);
+				}
+			}
+			if(isStartup) {//Starting never waits for the OpenPMS API.
+				System.Threading.Tasks.Task.Run(() => ODException.SwallowAnyException(SayOrWrite));
+				return true;
+			}
+			SayOrWrite();
+			return true;
+		}
+
+		private static void UpdateHeartBeatDirect(string computerName,bool isStartup) {
+			Meth.NoCheckMiddleTierRole();
 			string command;
 			if(isStartup) {
 				command="UPDATE computer SET LastHeartBeat="+DbHelper.Now()+" WHERE CompName = '"+POut.String(computerName)+"'";

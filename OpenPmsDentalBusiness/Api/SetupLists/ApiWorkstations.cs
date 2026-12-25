@@ -31,6 +31,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			else if(!string.Equals(computerName,hostName,StringComparison.OrdinalIgnoreCase)) {
 				recordComputerHeartbeatRequest.CopyPrintersFrom=hostName;
 			}
+			if(!isStopping && ClaimsLegacySetting.IsSendingOnlyRow()) {
+				//LEGACY-SEND (docs/specs/legacy-claims-sending.md, section 12, 6): without it the API takes this for an older program, which writes claims itself, and closes the claims area.
+				recordComputerHeartbeatRequest.ProgramVersion=ApiTransport.CleanText(ForkVersions.GetReleaseVersion(),50);//the most the specification takes
+			}
 			ApiTransport apiTransport=ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride().Transport : ApiConnection.GetTransport();
 			apiTransport.Send<ApiComputer>(new ApiCall(_apiOperationHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
 				Timeout=isStopping ? TimeoutClosing : (TimeSpan?)null });

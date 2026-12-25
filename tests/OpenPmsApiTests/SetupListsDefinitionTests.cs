@@ -202,6 +202,30 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_kit.Server.GetRequests().All(x => x.GetHeader("Authorization")==""),"The computer's certificate alone: also at the log-on window.");
 		}
 
+		///<summary>LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 12, 6): a computer that says no version is taken for one that still writes claims itself, and closes the
+		///claims area. Until the setting's second row is there nothing is said, as before.</summary>
+		[TestMethod]
+		public void Heartbeat_SaysTheVersion_OnceTheProgramsOnlySend() {
+			Lists.Serve(ApiOperations.RecordComputerHeartbeat,x => new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER });
+			JsonObject Beat(bool isStopping,params (string key,string value)[] arrayRows) {
+				B.ForkSettings.FillCacheFromTable(B.Crud.ForkSettingCrud.ListToTable(arrayRows.Select((x,i) => new B.ForkSetting { ForkSettingNum=i+1,SettingKey=x.key,SettingValue=x.value }).ToList(),
+					"ForkSetting"));
+				ApiWorkstations.RecordHeartbeat(COMPUTER,COMPUTER,isStopping);
+				return _kit.GetBody();
+			}
+			try {
+				Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\"}",Beat(false,(B.ClaimsLegacySetting.KEY_LEGACY,"1")).ToJsonString());
+				foreach(string legacy in new[] { "0","1" }) {//whatever the setting is: it may be changed while this program runs
+					string version=(string)Beat(false,(B.ClaimsLegacySetting.KEY_LEGACY,legacy),(B.ClaimsLegacySetting.KEY_SENDING_ONLY,"1"))["ProgramVersion"]!;
+					Assert.IsTrue(version.Length>0 && version.Length<=50,version);
+				}
+				Assert.IsNull(Beat(true,(B.ClaimsLegacySetting.KEY_LEGACY,"1"),(B.ClaimsLegacySetting.KEY_SENDING_ONLY,"1"))["ProgramVersion"]);
+			}
+			finally {
+				B.ForkSettings.ClearCache();
+			}
+		}
+
 		[TestMethod]
 		public void ComputerAndPrinters_OneRequestEach() {
 			Documents["/computers/3"]=new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER };

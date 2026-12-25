@@ -14,6 +14,11 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string CODE_NO_ADDRESS="api_no_address";
 		public ApiArea ApiArea { get; }
 
+		///<summary>LEGACY-SEND: the same, when this computer or user cannot ask the API at all: its reason.</summary>
+		public static ApiAreaUnavailableException MakeCannotAsk(ApiArea apiArea,ApiConfigurationException apiConfigurationException) {
+			return new ApiAreaUnavailableException(apiArea,CODE_NOT_ANSWERING,apiConfigurationException.Message,apiConfigurationException);
+		}
+
 		private ApiAreaUnavailableException(ApiArea apiArea,string code,string message,Exception? inner)
 			:base("",0,code,"",message,null,inner)
 		{
@@ -31,6 +36,12 @@ namespace OpenPmsDentalBusiness.Api {
 			string areaText=ApiRouting.GetAreaText(apiArea);
 			return new ApiAreaUnavailableException(apiArea,CODE_NOT_SERVED,"The OpenPMS API does not serve "+areaText+" in a version this program can use, so "
 				+areaText+" cannot be used until it does. Ask the administrator to update the OpenPMS API.",null);
+		}
+
+		///<summary>LEGACY-SEND: the API keeps the claims area of this practice while the program sends, and this API is too old for that, or cannot be asked: nothing is written directly.
+		///</summary>
+		public static ApiAreaUnavailableException MakeClaimsNeedNewerApi(Exception? inner=null) {
+			return new ApiAreaUnavailableException(ApiArea.Claims,CODE_NOT_SERVED,"This version of Open PMS needs a newer OpenPMS API for claims. Ask the administrator to update it.",inner);
 		}
 
 		public static ApiAreaUnavailableException MakeNotAnswering(ApiArea apiArea,string addressText,Exception? inner=null) {

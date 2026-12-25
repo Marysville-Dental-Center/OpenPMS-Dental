@@ -756,6 +756,7 @@ namespace OpenPmsDentalBusiness.Api {
 				|| AppointmentsArea.AppointmentOperations.IsDetailForUser(apiOperation.OperationId)
 				|| InsuranceSetup.InsuranceOperations.IsDetailForUser(apiOperation.OperationId)
 				|| TreatPlansArea.TreatPlanOperations.IsDetailForUser(apiOperation.OperationId)
+				|| ApiClaims.IsLegacyDetailForUser(apiOperation.OperationId,code)
 				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId) ? CleanLines(problem?.Detail,1000) : "";
 		}
 
