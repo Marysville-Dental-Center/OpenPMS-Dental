@@ -116,19 +116,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual((1,"WWW"),(countAsked,statuses));
 		}
 
-		///<summary>The API's refusals of a claim it is sending itself, or that may be with the payer: its title is shown, no claim of the batch is marked sent, and it is not "nobody
-		///knows".</summary>
+		///<summary>The API's refusals of a claim it is sending itself, or that may be with the payer: its title is shown, with already_sent its detail too (which send it is about), and no
+		///other refusal's detail; no claim of the batch is marked sent, and it is not "nobody knows".</summary>
 		[TestMethod]
-		[DataRow("may_be_with_payer")]
-		[DataRow("already_sent")]
-		public void RefusedForOneClaim_NoneOfTheBatchIsSent(string code) {
-			Fake.AnswerProblem("sendClaims",409,code,"The API's title.");
+		[DataRow("may_be_with_payer","The API's title.")]
+		[DataRow("claim_seat_held","The API's title.")]
+		[DataRow("already_sent","The API's title.\r\nThe API's detail.")]
+		public void RefusedForOneClaim_NoneOfTheBatchIsSent(string code,string shown) {
+			Fake.AnswerProblem("sendClaims",409,code,"The API's title.",detail:"The API's detail.");
 			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
 			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string statuses));
-			Assert.AreEqual(("WWW","The API's title.",false),(statuses,_listShown.Single(),claimLaunchReport.IsUnconfirmed));
-			Fake.AnswerProblem("resendClaim",409,code,"The API's title.");
+			Assert.AreEqual(("WWW",shown,false),(statuses,_listShown.Single(),claimLaunchReport.IsUnconfirmed));
+			Fake.AnswerProblem("resendClaim",409,code,"The API's title.",detail:"The API's detail.");
 			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(isResend:true,out string claimStatus));
-			Assert.AreEqual(("W","The API's title."),(claimStatus,_listShown.Single()));
+			Assert.AreEqual(("W",shown),(claimStatus,_listShown.Single()));
 		}
 
 		///<summary>The program sends a preauthorization by itself: nobody is asked whether it goes although the payer may have it. It does not go.</summary>
@@ -155,7 +156,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>A sent claim whose letter waits to be printed or mailed (specification 4e7c43a, 2026-12-25): Send is refused, and staff read which letter it is about. Nothing of the
-		///batch goes and no status changes. On purpose it goes: Resend, and Claims to Send's Retry by Mail.</summary>
+		///batch goes and no status changes. A retry refused while an earlier send is finished says so the same way.</summary>
 		[TestMethod]
 		public void AClaimWhoseLetterWaits_IsNotSentTwice_AndStaffReadWhy() {
 			const string TITLE="A claim was sent already.";
@@ -167,15 +168,18 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("retryClaim",409,"already_sent",TITLE,detail:DETAIL);
 			Assert.IsFalse(B.ClaimsSendRouted.Retry(81,"Mail",out string message));
 			Assert.AreEqual(TITLE+"\r\n"+DETAIL,message);
-			//Any other refusal's detail stays unshown, as before.
-			Fake.AnswerProblem("sendClaims",409,"claim_seat_held",TITLE);
-			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out statuses));
-			Assert.AreEqual(TITLE,_listShown.Single());
-			//On purpose.
-			Fake.AnswerJson("resendClaim",new ClaimSendResult { Claims=new List<Claim> { new Claim { ClaimNum=81 } } });
+		}
+
+		///<summary>The same claim on purpose: Resend, and Claims to Send's Retry by Mail, are other operations than Send, and go.</summary>
+		[TestMethod]
+		public void AClaimWhoseLetterWaits_GoesOnPurpose() {
+			Fake.AnswerProblem("sendClaims",409,"already_sent","A claim was sent already.");
+			Fake.AnswerJson("resendClaim",new Claim { ClaimNum=81 });
 			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend:true,out string _));
 			Fake.AnswerJson("retryClaim",new Claim { ClaimNum=81 });
-			Assert.IsTrue(B.ClaimsSendRouted.Retry(81,"Mail",out message),message);
+			Assert.IsTrue(B.ClaimsSendRouted.Retry(81,"Mail",out string message),message);
+			CollectionAssert.AreEqual(new[] { "resendClaim","retryClaim" },Fake.Calls.Select(x => x.OperationId).Where(x => x!="getClaim").ToArray());
+			Assert.AreEqual("Mail",(string)Fake.Calls.Last().BodyJson!["Channel"]!);
 		}
 		#endregion MAY-BE-WITH-PAYER
 
