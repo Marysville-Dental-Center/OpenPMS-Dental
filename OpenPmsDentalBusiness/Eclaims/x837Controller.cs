@@ -157,15 +157,26 @@ namespace OpenPmsDentalBusiness.Eclaims
 					messageText=messageText.Replace("\r","");
 					messageText=messageText.Replace("\n","");
 				}
-				if(claimLaunchReport?.FuncBeforeFile!=null && !claimLaunchReport.FuncBeforeFile(saveFile)) {
+				//LEGACY-SEND: its program uploads every file of the folder, so nobody else may send from it from before the file is there.
+				if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD && claimLaunchReport!=null && !WebMD.TakeFolder(clearinghouseClin,claimLaunchReport,out string errorFolder)) {
+					claimLaunchReport.ReleaseFolder();
+					ShowMessage(errorFolder,"");
+					return "";
+				}
+				byte[] arrayBytes=Encoding.ASCII.GetBytes(messageText);
+				if(claimLaunchReport?.FuncBeforeFile!=null && !claimLaunchReport.FuncBeforeFile(saveFile,arrayBytes)) {
 					return "";
 				}
 				try {
-					File.WriteAllText(saveFile,messageText,Encoding.ASCII);
+					File.WriteAllBytes(saveFile,arrayBytes);
 				}
 				catch(Exception ex) {
-					if(File.Exists(saveFile)) {//LEGACY-SEND, bug 38: cut short, for want of space. It stayed for the vendor's program, and the claims waited to be sent again.
-						ClaimExportFolder.TryDelete(saveFile);
+					LegacyFileFound legacyFileFound=LegacySendFile.Of(saveFile,arrayBytes).Find();
+					if(legacyFileFound==LegacyFileFound.Own || legacyFileFound==LegacyFileFound.NotKnown) {//LEGACY-SEND, bug 38: cut short, for want of space. It stayed for the vendor's program, and the claims waited to be sent again.
+						if(!ClaimExportFolder.TryDelete(saveFile) && LegacyBatchFiles.MayStillGo(clearinghouseClin.CommBridge) && claimLaunchReport!=null) {
+							claimLaunchReport.IsUnconfirmed=true;
+							claimLaunchReport.AddNotice(Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+saveFile);
+						}
 					}
 					if(ex is UnauthorizedAccessException) {
 						ShowMessage(ex.Message+"  Permissions for that folder need to be changed.","File Permissions");

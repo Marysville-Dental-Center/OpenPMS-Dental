@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Eclaims;
+using Shared.Tests;
 using Task=System.Threading.Tasks.Task;
 
 namespace BCLAIMTests {
@@ -254,9 +255,54 @@ namespace BCLAIMTests {
 			//Another computer is sending: its batch would go twice, so nothing is started.
 			_kit.WriteBatch(10,"another computer's");
 			_kit.WriteBatch(11,"claim G");
-			Assert.IsFalse(LaunchWebMD(11,() => throw new AssertFailedException("started"),new ClaimLaunchReport()));
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			Assert.IsFalse(LaunchWebMD(11,() => throw new AssertFailedException("started"),claimLaunchReport));
 			StringAssert.Contains(_reason,"claims10.txt");
 			CollectionAssert.AreEqual(new[] { "claims10.txt" },LegacySendKit.GetNames(_kit.ExportPath));
+			Assert.IsTrue(claimLaunchReport.IsUnconfirmed,"Its program does not hold the folder (an older version), so it may have taken this batch's file too.");
+			//The file is gone before it was uploaded: somebody took it.
+			File.Delete(Path.Combine(_kit.ExportPath,"claims10.txt"));
+			claimLaunchReport=new ClaimLaunchReport();
+			Assert.IsFalse(LaunchWebMD(12,() => throw new AssertFailedException("started"),claimLaunchReport));
+			Assert.IsTrue(claimLaunchReport.IsUnconfirmed);
+		}
+
+		private Clearinghouse NewWebMD() {
+			Clearinghouse clearinghouse=_kit.NewClearinghouse(EclaimsCommBridge.WebMD);
+			clearinghouse.ClientProgram=Path.Combine(_kit.Folder,"synthetic client.exe");
+			File.WriteAllText(clearinghouse.ClientProgram,"never started");
+			return clearinghouse;
+		}
+
+		///<summary>Two computers with one export folder: from before the first one's file is written until its upload ended, the second writes nothing there and uploads nothing.</summary>
+		[TestMethod]
+		public void WebMD_TwoComputers_OneFolder_NeverSendEachOthersFiles() {
+			Clearinghouse clearinghouse=NewWebMD();
+			ClaimLaunchReport claimLaunchReport1=new ClaimLaunchReport();
+			ClaimLaunchReport claimLaunchReport2=new ClaimLaunchReport();
+			Assert.IsTrue(WebMD.TakeFolder(clearinghouse,claimLaunchReport1,out string errorMessage));
+			Assert.IsFalse(WebMD.TakeFolder(clearinghouse,claimLaunchReport2,out errorMessage),"Before its file is there, too.");
+			StringAssert.StartsWith(errorMessage,"Another computer is sending claims");
+			_kit.WriteBatch(7,"claim H");
+			List<string> listSeen=new List<string>();
+			WebMD.FuncRunForTests=x => {
+				Assert.IsFalse(WebMD.TakeFolder(clearinghouse,claimLaunchReport2,out string errorMessageMeanwhile));
+				WebMD.FuncRunForTests=y => throw new AssertFailedException("A retrieval would have sent the batch again.");
+				Assert.IsFalse(IsSent(WebMD.Launch(clearinghouse,0,claimLaunchReport:claimLaunchReport2),claimLaunchReport2));
+				listSeen=LegacySendKit.GetNames(_kit.ExportPath);
+				return 0;
+			};
+			Assert.IsTrue(IsSent(WebMD.Launch(clearinghouse,7,claimLaunchReport:claimLaunchReport1),claimLaunchReport1));
+			CollectionAssert.AreEqual(new[] { "claims7.txt" },listSeen);
+			//The first is done: the second may.
+			Assert.IsTrue(WebMD.TakeFolder(clearinghouse,claimLaunchReport2,out errorMessage));
+			claimLaunchReport2.ReleaseFolder();
+			//Another batch's file that is there already: refused before anything is written, so certainly not sent.
+			_kit.WriteBatch(8,"an older version's");
+			Assert.IsFalse(WebMD.TakeFolder(clearinghouse,claimLaunchReport2,out errorMessage));
+			StringAssert.Contains(errorMessage,"claims8.txt");
+			Assert.IsFalse(claimLaunchReport2.IsUnconfirmed);
+			claimLaunchReport2.ReleaseFolder();
 		}
 		#endregion WebMD
 
@@ -387,6 +433,44 @@ namespace BCLAIMTests {
 			Assert.AreEqual("",Renaissance.SendBatch(clearinghouse,listClaimSendQueueItems,9,new FieldNamesStub(),FillTaken,claimLaunchReport,out errorMessage));
 			Assert.IsTrue(claimLaunchReport.IsUnconfirmed);
 			Assert.AreEqual((ClaimSendOutcome.NotKnown,ClaimSendOutcome.NotSent),(claimLaunchReport.DictOutcomes[1],claimLaunchReport.DictOutcomes[2]),"LS-4: by claim.");
+		}
+
+		///<summary>The files of a batch that failed half way are taken back: one was taken by Renaissance's program already, one is open there at this moment. Both may go; the others did not.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void Renaissance_OneFileTaken_AnotherLocked_AreBothNotKnown(bool isApiKeeping) {
+			Clearinghouse clearinghouse=_kit.NewClearinghouse(EclaimsCommBridge.Renaissance);
+			clearinghouse.Eformat=ElectronicClaimFormat.Renaissance;
+			clearinghouse.ExportPath=_kit.ExportPath+"\\";
+			clearinghouse.HqClearinghouseNum=3;
+			FileStream? fileStream=null;
+			string[][] Fill(long claimNum,long patNum,List<ClaimFormItem> listItems) {
+				if(claimNum==4) {
+					File.Delete(Path.Combine(_kit.ExportPath,"C041C001.rss"));
+					fileStream=new FileStream(Path.Combine(_kit.ExportPath,"C041C002.rss"),FileMode.Open,FileAccess.Read,FileShare.Read);
+					clearinghouse.ExportPath=Path.Combine(_kit.Folder,"gone")+"\\";
+				}
+				return new[] { new[] { "","claim "+claimNum } };
+			}
+			List<ClaimSendQueueItem> listClaimSendQueueItems=new long[] { 1,2,3,4 }.Select(x => new ClaimSendQueueItem { ClaimNum=x,ClaimStatus="W" }).ToList();
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			if(isApiKeeping) {
+				FakeLegacySendApi fakeLegacySendApi=new FakeLegacySendApi(TimeProvider.System);
+				LegacySendJournal legacySendJournal=new LegacySendJournal(Path.Combine(_kit.Folder,"ClaimSends"),"api.example.com:8443",TimeProvider.System,x => { });
+				Assert.IsFalse(new LegacySender(fakeLegacySendApi,legacySendJournal,new LegacyConnectionBatch(clearinghouse,listClaimSendQueueItems,EnumClaimMedType.Dental,new FieldNamesStub(),Fill,true),
+					TimeProvider.System,clearinghouse,listClaimSendQueueItems,claimLaunchReport,x => { },"WORKSTATION-1",7).Run());
+				CollectionAssert.AreEqual(new[] { "Unknown","Unknown","NotSent","NotSent" },fakeLegacySendApi.ListSends.Single().Answer.Claims.Select(x => x.State).ToList());
+			}
+			else {
+				Assert.AreEqual("",Renaissance.SendBatch(clearinghouse,listClaimSendQueueItems,41,new FieldNamesStub(),Fill,claimLaunchReport,out string errorMessage));
+			}
+			fileStream!.Dispose();
+			Assert.IsTrue(claimLaunchReport.IsUnconfirmed);
+			CollectionAssert.AreEqual(new[] { ClaimSendOutcome.NotKnown,ClaimSendOutcome.NotKnown,ClaimSendOutcome.NotSent,ClaimSendOutcome.NotSent },
+				new long[] { 1,2,3,4 }.Select(x => claimLaunchReport.DictOutcomes[x]).ToList());
+			StringAssert.Contains(claimLaunchReport.Notice,"C041C002.rss");
+			CollectionAssert.AreEqual(new[] { "C041C002.rss" },LegacySendKit.GetNames(_kit.ExportPath));
 		}
 		#endregion Files for a client program
 	}

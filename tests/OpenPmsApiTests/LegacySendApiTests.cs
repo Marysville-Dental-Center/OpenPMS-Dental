@@ -242,27 +242,103 @@ namespace OpenPmsApi.Tests {
 			ApiSession apiSession=ApiSession.Open(apiTransport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
 			OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient clearinghouseApiClient=new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => apiSession);
 			B.Clearinghouse clearinghouse=new B.Clearinghouse { ClearinghouseNum=3,HqClearinghouseNum=3,CommBridge=B.EclaimsCommBridge.OpenPmsApi };
-			List<TimeSpan> listWaits=new List<TimeSpan>();
-			ClaimLaunchResult Launch(int batchNum,bool isAskedAgain) => OpenPmsApiClearinghouse.Launch(clearinghouse,new List<B.ClaimSendQueueItem>(),batchNum,
-				FakeClearinghouseApi.MakeInterchange("HC","837",batchNum),new ClaimLaunchReport(),isAskedAgain,clearinghouseApiClient,listWaits.Add);
+			TimeForWaits timeForWaits=new TimeForWaits();
+			List<TimeSpan> listWaits=timeForWaits.ListWaits;
+			List<string> listWindows=new List<string>();
+			bool isStopped=false;
+			bool RunWaiting(string text,bool isCancelAllowed,string? messageCancel,Action action) {
+				listWindows.Add(text+(isCancelAllowed ? " (Cancel: "+messageCancel+")" : ""));
+				if(isStopped && isCancelAllowed) {
+					return false;
+				}
+				action();
+				return true;
+			}
+			ClaimLaunchResult Launch(int batchNum,bool isWaitShown=true) => OpenPmsApiClearinghouse.Launch(clearinghouse,new List<B.ClaimSendQueueItem>(),batchNum,
+				FakeClearinghouseApi.MakeInterchange("HC","837",batchNum),new ClaimLaunchReport { FuncRunWaiting=RunWaiting },isWaitShown,clearinghouseApiClient,timeForWaits.Wait,timeForWaits);
 			fakeClearinghouseApi.CountBatchAnswersLost=1;
-			ClaimLaunchResult claimLaunchResult=Launch(21,isAskedAgain:true);
+			ClaimLaunchResult claimLaunchResult=Launch(21);
 			Assert.AreEqual((ClaimSendOutcome.Sent,ClaimHandedOver.Answered,fakeClearinghouseApi.Ack),(claimLaunchResult.Outcome,claimLaunchResult.HandedOver,claimLaunchResult.Acknowledgment));
 			Assert.AreEqual((1,1),(fakeClearinghouseApi.ListBatches.Count,listWaits.Count));
+			CollectionAssert.AreEqual(new[] { OpenPmsApiClearinghouse.TextWaitSending,OpenPmsApiClearinghouse.TextWaitAskingAgain+" (Cancel: "+OpenPmsApiClearinghouse.QuestionStopAsking+")" },
+				listWindows,"Only the asking again can be stopped.");
 			//It never comes: nobody knows.
+			listWaits.Clear();
 			fakeClearinghouseApi.CountBatchAnswersLost=100;
-			claimLaunchResult=Launch(22,isAskedAgain:true);
-			Assert.AreEqual(ClaimSendOutcome.NotKnown,claimLaunchResult.Outcome);
-			Assert.AreNotEqual("",claimLaunchResult.Reason);
-			Assert.AreEqual((2,3),(fakeClearinghouseApi.ListBatches.Count,listWaits.Count),"Three tries, one batch.");
-			//As it was, when the program owns the claims: asked for once, and an error.
-			claimLaunchResult=Launch(23,isAskedAgain:false);
-			Assert.AreEqual((ClaimSendOutcome.NotSent,3),(claimLaunchResult.Outcome,listWaits.Count));
+			claimLaunchResult=Launch(22);
+			Assert.AreEqual((ClaimSendOutcome.NotKnown,OpenPmsApiClearinghouse.MessageNoAnswer),(claimLaunchResult.Outcome,claimLaunchResult.Reason));
+			Assert.AreEqual(2,fakeClearinghouseApi.ListBatches.Count,"Many tries, one batch.");
+			Assert.AreEqual(130,listWaits.Sum(x => x.TotalSeconds));
+			//Staff stop waiting: the same.
+			isStopped=true;
+			Assert.AreEqual(ClaimSendOutcome.NotKnown,Launch(23).Outcome);
+			isStopped=false;
+			//When the program owns the claims, the same rule; the window comes only with the asking again.
+			listWindows.Clear();
+			Assert.AreEqual(ClaimSendOutcome.NotKnown,Launch(24,isWaitShown:false).Outcome);
+			Assert.AreEqual(1,listWindows.Count);
 			//A refusal is a refusal, also after a lost answer: the key began nothing.
 			fakeClearinghouseApi.CountBatchAnswersLost=0;
 			fakeClearinghouseApi.IsBatchNumberInUse=true;
-			claimLaunchResult=Launch(24,isAskedAgain:true);
+			claimLaunchResult=Launch(25);
 			Assert.AreEqual((ClaimSendOutcome.NotSent,OpenPmsApiClearinghouse.MessageNumberInUse),(claimLaunchResult.Outcome,claimLaunchResult.Reason));
+		}
+
+		///<summary>The connection breaks once the batch arrived. The transport tries once more by itself, and that answer is about the first try: "in progress", or busy. It was told as "not sent", and
+		///the claims were sent again under the next number. At every practice whose program sends through the OpenPMS API's connection, with or without the second row.</summary>
+		[TestMethod]
+		[DataRow(true,"in progress",ClaimSendOutcome.Sent)]
+		[DataRow(true,"busy",ClaimSendOutcome.Sent)]
+		[DataRow(false,"in progress",ClaimSendOutcome.Sent)]//never taken: the same request takes it now, once
+		[DataRow(true,"in progress for ever",ClaimSendOutcome.NotKnown)]
+		[DataRow(true,"number in use",ClaimSendOutcome.NotSent)]
+		[DataRow(true,"broken for ever",ClaimSendOutcome.NotKnown)]
+		public void TheApiAsTheConnection_AConnectionThatBreaks_IsNeverNotSent(bool isTaken,string then,ClaimSendOutcome claimSendOutcome) {
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi { CountBatchBroken=then=="broken for ever" ? 1000 : 1,IsBrokenBatchTaken=isTaken,
+				CountBatchInProgress=then=="in progress" ? 4 : then=="in progress for ever" ? 1000 : 0,CountBatchBusy=then=="busy" ? 3 : 0,IsBatchNumberInUse=then=="number in use" };
+			_server.Clearinghouse=fakeClearinghouseApi;
+			OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient clearinghouseApiClient=new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session);
+			foreach(bool isWaitShown in new[] { false,true }) {//the released way, and the program asking the API
+				fakeClearinghouseApi.ListBatches.Clear();
+				if(isWaitShown) {
+					fakeClearinghouseApi.CountBatchBroken=then=="broken for ever" ? 1000 : 1;
+					fakeClearinghouseApi.CountBatchInProgress=then=="in progress" ? 4 : fakeClearinghouseApi.CountBatchInProgress;
+					fakeClearinghouseApi.CountBatchBusy=then=="busy" ? 3 : 0;
+				}
+				TimeForWaits timeForWaits=new TimeForWaits();
+				ClaimLaunchResult claimLaunchResult=OpenPmsApiClearinghouse.Launch(new B.Clearinghouse { HqClearinghouseNum=3,CommBridge=B.EclaimsCommBridge.OpenPmsApi },
+					new List<B.ClaimSendQueueItem>(),isWaitShown ? 32 : 31,FakeClearinghouseApi.MakeInterchange("HC","837",isWaitShown ? 32 : 31),new ClaimLaunchReport(),isWaitShown,clearinghouseApiClient,
+					timeForWaits.Wait,timeForWaits);
+				Assert.AreEqual(claimSendOutcome,claimLaunchResult.Outcome,then);
+				if(claimSendOutcome==ClaimSendOutcome.Sent) {
+					Assert.AreEqual((1,fakeClearinghouseApi.Ack),(fakeClearinghouseApi.ListBatches.Count,claimLaunchResult.Acknowledgment),"Once, whatever happened.");
+				}
+			}
+		}
+
+		///<summary>Not even the session's renewal between two tries loses it.</summary>
+		[TestMethod]
+		public void ATryWhoseAnswerWasLost_IsKnownFromTheLaterTrysAnswer() {
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi { CountBatchBroken=1,CountBatchInProgress=1 };
+			_server.Clearinghouse=fakeClearinghouseApi;
+			OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient clearinghouseApiClient=new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session);
+			string x837=FakeClearinghouseApi.MakeInterchange("HC","837",41);
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => clearinghouseApiClient.SubmitBatch(x837,"k-41"));
+			Assert.AreEqual((409,"idempotency_in_progress",true),(apiException.Status,apiException.Code,apiException.IsEarlierTryLost));
+			fakeClearinghouseApi.CountBatchInProgress=1;
+			Assert.IsFalse(Assert.ThrowsExactly<ApiException>(() => clearinghouseApiClient.SubmitBatch(x837,"k-41")).IsEarlierTryLost,"No try before this one was lost.");
+			//A begin: refused by the session after a first try that may have arrived.
+			ApiException apiExceptionBegin=new ApiException("beginLegacyClaimSend",401,"signed_out","r","Synthetic.") { };
+			Assert.IsFalse(LegacyFinish.MayHaveBegun(apiExceptionBegin));
+			SetEarlierTryLost(apiExceptionBegin);
+			Assert.IsTrue(LegacyFinish.MayHaveBegun(apiExceptionBegin));
+			ApiException apiExceptionRefused=new ApiException("beginLegacyClaimSend",409,"already_sent","r","Synthetic.");
+			SetEarlierTryLost(apiExceptionRefused);
+			Assert.IsFalse(LegacyFinish.MayHaveBegun(apiExceptionRefused),"The API looks for the key first: it began nothing.");
+		}
+
+		private static void SetEarlierTryLost(ApiException apiException) {
+			typeof(ApiException).GetProperty("IsEarlierTryLost")!.SetValue(apiException,true);
 		}
 		#endregion The connection to the OpenPMS API
 	}

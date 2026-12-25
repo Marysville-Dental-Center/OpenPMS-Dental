@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Linq;
@@ -343,14 +344,14 @@ namespace OpenPmsDentalBusiness.Eclaims{
 						fileEnd++;
 					}
 					while(File.Exists(uploadPath+fileName));//Since this is a windows program, no need to use ODFileUtils.CombinePaths()
-					if(!claimFiles.IsInTime(uploadPath+fileName)) {
+					StringBuilder stringBuilder=new StringBuilder();
+					for(int ii=1;ii<DisplayStrings[i].Length;ii++){
+						stringBuilder.AppendLine(ii.ToString().PadLeft(3,'0')+":"+DisplayStrings[i][ii]);
+					}
+					if(!claimFiles.IsInTime(uploadPath+fileName,stringBuilder.ToString())) {
 						return false;
 					}
-					using (StreamWriter sw = new StreamWriter(uploadPath+fileName)){
-						for(int ii=1;ii<DisplayStrings[i].Length;ii++){
-							sw.WriteLine(ii.ToString().PadLeft(3,'0')+":"+DisplayStrings[i][ii]);
-						}
-					}
+					File.WriteAllText(uploadPath+fileName,stringBuilder.ToString());
 					claimFiles.ListPaths.Add(uploadPath+fileName);
 				}
 				catch (Exception ex) {

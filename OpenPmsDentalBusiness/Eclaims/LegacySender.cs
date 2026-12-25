@@ -48,7 +48,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		public ClaimLaunchResult HandOver(int batchNum,string messageText,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage) {
-			return Eclaims.HandOver(_clearinghouseClin,_listClaimSendQueueItems,batchNum,messageText,_enumClaimMedType,claimLaunchReport,actionMessage,isApiAskedAgain:true);
+			return Eclaims.HandOver(_clearinghouseClin,_listClaimSendQueueItems,batchNum,messageText,_enumClaimMedType,claimLaunchReport,actionMessage,isWaitShown:true);
 		}
 	}
 
@@ -62,7 +62,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Whether a file left behind may still go: a program takes whatever it finds in the folder.</summary>
-		private static bool MayStillGo(EclaimsCommBridge eclaimsCommBridge) {
+		public static bool MayStillGo(EclaimsCommBridge eclaimsCommBridge) {
 			return IsHandedOverByFile(eclaimsCommBridge) || eclaimsCommBridge==EclaimsCommBridge.WebMD;
 		}
 
@@ -73,21 +73,38 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				|| Regex.IsMatch(name,@"^C[0-9]{3,6}C[0-9]{3,6}\.rss\z",RegexOptions.CultureInvariant);
 		}
 
-		///<summary>Nothing left behind may go later: removes those of the files that are still there. False when one stays that could still go: then nobody can say that the claims did not.
-		///</summary>
-		public static bool Remove(EclaimsCommBridge eclaimsCommBridge,IEnumerable<string> enumerablePaths,ClaimLaunchReport? claimLaunchReport=null) {
+		///<summary>Nothing left behind may go later: removes those of the batch's files that are still there. Another batch's file of the same name is let be: its claims count as sent. False when
+		///one stays that could still go: then nobody can say that the claims did not.</summary>
+		public static bool Remove(EclaimsCommBridge eclaimsCommBridge,IEnumerable<LegacySendFile> enumerableFiles,ClaimLaunchReport? claimLaunchReport=null) {
 			bool isRemoved=true;
-			foreach(string path in enumerablePaths.Where(x => IsOwnFile(x) && File.Exists(x))) {
-				if(ClaimExportFolder.TryDelete(path)) {
+			foreach(LegacySendFile legacySendFile in enumerableFiles.Where(x => IsOwnFile(x.Path))) {
+				LegacyFileFound legacyFileFound=legacySendFile.Find();
+				if(legacyFileFound==LegacyFileFound.None || legacyFileFound==LegacyFileFound.Other || (legacyFileFound==LegacyFileFound.Own && ClaimExportFolder.TryDelete(legacySendFile.Path))) {
 					continue;
 				}
 				isRemoved&=!MayStillGo(eclaimsCommBridge);
-				string notice=Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+path;
+				string notice=Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+legacySendFile.Path;
 				if(claimLaunchReport!=null && !claimLaunchReport.Notice.Contains(notice)) {//the connection may have said so already
 					claimLaunchReport.AddNotice(notice);
 				}
 			}
 			return isRemoved;
+		}
+
+		///<summary>After a stop, before Remove: whether a file noted for a connection that uploads may have gone although this program uploaded nothing. Only WebMD's: an older version of Open PMS on
+		///another computer uploads every file of a shared folder. One that is there, or was moved aside, did not go; of one that is gone, nobody knows.</summary>
+		public static bool MayBeTaken(EclaimsCommBridge eclaimsCommBridge,IEnumerable<LegacySendFile> enumerableFiles) {
+			return eclaimsCommBridge==EclaimsCommBridge.WebMD && enumerableFiles.Any(x => x.Find().In(LegacyFileFound.None,LegacyFileFound.Other) && !IsAside(x));
+		}
+
+		private static bool IsAside(LegacySendFile legacySendFile) {
+			try {
+				string folder=Path.Combine(Path.GetDirectoryName(legacySendFile.Path)??"",ClaimExportFolder.FolderNotSent);
+				return Directory.Exists(folder) && Directory.EnumerateFiles(folder,Path.GetFileNameWithoutExtension(legacySendFile.Path)+"*").Any(x => legacySendFile.FindAt(x)==LegacyFileFound.Own);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return false;
+			}
 		}
 	}
 
@@ -109,6 +126,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private DateTimeOffset _dateTimeAsked;
 		private long _timestampAsked;
 		private string? _answerNextInsurance;
+		private IReadOnlyList<long> _listClaimNumsNextInsurance=Array.Empty<long>();
 
 		public LegacySender(ILegacySendApi legacySendApi,LegacySendJournal legacySendJournal,ILegacyBatch legacyBatch,TimeProvider timeProvider,Clearinghouse clearinghouseClin,
 			List<ClaimSendQueueItem> listClaimSendQueueItems,ClaimLaunchReport claimLaunchReport,Action<string> actionShow,string computerName,long userNum)
@@ -152,6 +170,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return false;
 			}
 			bool isX12=!clearinghouseClin.Eformat.In(ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch);
+			if(isX12 && !clearinghouseClin.IsClaimExportAllowed && !clearinghouseClin.CommBridge.In(EclaimsCommBridge.EDS,EclaimsCommBridge.EdsMedical,EclaimsCommBridge.OpenPmsApi)) {
+				//The others take the claims from the file. Without one nothing goes, and "sent" would be wrong.
+				actionShow(clearinghouseClin.Description+": "+Lans.g("Eclaims",TextNoFile));
+				return false;
+			}
 			if(isX12 && !x837Controller.CanSaveFile(clearinghouseClin,isAutomatic)) {
 				return false;
 			}
@@ -161,7 +184,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			ILegacySendApi legacySendApi=MakeApi(isBackground:false);
 			LegacySendJournal legacySendJournal=MakeJournal();
-			LegacySendRecovery.RunLeft(legacySendApi,legacySendJournal);//a send cut short on this computer may hold these very claims
+			//A send cut short on this computer may hold these very claims.
+			if(!claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitAsking),true,null,() => LegacySendRecovery.RunLeft(legacySendApi,legacySendJournal))) {
+				return false;//nothing is begun
+			}
+			if(!isAutomatic) {
+				LegacySendRecovery.ShowLeft(legacySendJournal,actionShow);
+			}
 			LegacySender legacySender=new LegacySender(legacySendApi,legacySendJournal,
 				new LegacyConnectionBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,fillRenaissance,isAutomatic),TimeProvider.System,clearinghouseClin,
 				listClaimSendQueueItems,claimLaunchReport,actionShow,ODEnvironment.MachineName,Security.CurUser.UserNum);
@@ -186,6 +215,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		#endregion The program's sends
 
 		#region The texts
+		public const string TextNoFile="Use Claim Export Path is off, and this connection takes the claims from a file in that folder. No claim was sent. Go to Setup, Family/Insurance, Clearinghouses, double-click "
+			+"it and turn it on.";
+		public const string TextWaitAsking="Asking the OpenPMS API...";
+		public const string TextWaitTelling="Telling the OpenPMS API what became of the claims...";
+		public const string TextStopped="You stopped, so no claim was sent. If the claims are shown as being sent, that ends within a few minutes. Then send them again.";
+		public const string TextLookedUpLater="Open PMS asks the OpenPMS API again within a few minutes.";
+		public const string TextNextNotSent="These claims of the next insurance were not sent. Send them yourself once they are shown as waiting to be sent:";
+		public const string TextNextNotPrinted="These claims of the next insurance were not printed. Print them yourself once they are shown as waiting to be sent:";
 		public const string TextNotAnswering="The OpenPMS API does not answer, so no claim was sent.";
 		public const string TextBeginLost="The OpenPMS API's answer did not come, so no claim was sent. If the claims are shown as being sent, that ends within a few minutes. Then send them again.";
 		public const string TextTooLate="Too much time passed before the claims could be handed over, so they were not sent. Send them again.";
@@ -216,18 +253,28 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			List<string> listMessages=new List<string>();
 			ClaimLaunchResult claimLaunchResult=MakeAndHandOver(legacySendNote,legacyClaimSend,listMessages,out string messageText,out ExceptionDispatchInfo? exceptionDispatchInfo);
 			string? handedOver=claimLaunchResult.IsSent ? claimLaunchResult.HandedOver.ToString() : null;
+			FinishLegacyClaimSendRequest finishLegacyClaimSendRequest=MakeFinish(claimLaunchResult,handedOver,messageText);
 			legacySendNote.Add(LegacySendStep.Known,x => {
-				x.Result=LegacyFinish.GetName(claimLaunchResult.Outcome);
+				x.Result=finishLegacyClaimSendRequest.Result;
 				x.HandedOver=handedOver;
+				x.ClaimNumsNotKnown=finishLegacyClaimSendRequest.ClaimResults?.Select(y => y.ClaimNum).ToList();
+				x.Acknowledgment=LegacySendJournal.Protect(finishLegacyClaimSendRequest.Acknowledgment);
 			});
-			LegacyFinishResult legacyFinishResult=LegacyFinish.Tell(_legacySendApi,legacyClaimSend.LegacySendNum,MakeFinish(claimLaunchResult,handedOver,messageText));
-			if(legacyFinishResult.Outcome!=LegacyFinishOutcome.Later) {
+			LegacyFinishResult legacyFinishResult=null!;
+			_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitTelling),false,null,
+				() => legacyFinishResult=LegacyFinish.Tell(_legacySendApi,legacyClaimSend.LegacySendNum,finishLegacyClaimSendRequest));
+			if(legacyFinishResult.Outcome!=LegacyFinishOutcome.Later && !(IsLookedUpLater(claimLaunchResult) && legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded)) {
 				legacySendNote.Delete();
 			}
 			legacySendNote.Dispose();//before any message box, so that the heartbeat can tell the API while one stands open
 			bool isSent=ShowResult(claimLaunchResult,legacyFinishResult,legacyClaimSend.BatchNumber,listMessages);
 			exceptionDispatchInfo?.Throw();
 			return isSent;
+		}
+
+		///<summary>The OpenPMS API's own clearinghouse knows whether it has a batch, once a try that broke is over: LegacySendRecovery asks it.</summary>
+		private bool IsLookedUpLater(ClaimLaunchResult claimLaunchResult) {
+			return _clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi && claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown;
 		}
 
 		#region Begin
@@ -250,9 +297,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				_dateTimeAsked=_timeProvider.GetUtcNow();
 				_timestampAsked=_timeProvider.GetTimestamp();
-				LegacyClaimSend legacyClaimSend;
+				LegacyClaimSend legacyClaimSend=null!;
 				try {
-					legacyClaimSend=_legacySendApi.Begin(beginLegacyClaimSendRequest,idempotencyKey);
+					if(!_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitAsking),true,null,() => legacyClaimSend=_legacySendApi.Begin(beginLegacyClaimSendRequest,idempotencyKey))) {
+						ApiLog.Write("LEGACY-SEND: beginLegacyClaimSend: staff stopped waiting; nothing was sent.");
+						_actionShow(Lans.g("Eclaims",TextStopped));//the note stays: LegacySendRecovery ends the send, if there is one
+						return null;
+					}
 				}
 				catch(ApiException ex) when(ex.Status==409 && ex.Code==ApiClaims.CodeQuestion && ex.Question!=null && i<QUESTIONS_MAX && !dictAnswers.ContainsKey(ex.Question.Code)) {
 					string? answer=Ask(ex.Question);
@@ -301,6 +352,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			string? answer=_claimLaunchReport.IsNobodyAsked ? null : ClaimsNextInsurance.FuncAskProgram?.Invoke(apiQuestion);
 			if(ClaimsNextInsurance.IsNextInsuranceQuestion(apiQuestion)) {
 				_answerNextInsurance=answer;
+				_listClaimNumsNextInsurance=apiQuestion.ClaimNums;
 			}
 			return answer;
 		}
@@ -332,19 +384,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			LegacySendStep legacySendStepFile=LegacyBatchFiles.IsHandedOverByFile(_clearinghouseClin.CommBridge) ? LegacySendStep.HandingOver : LegacySendStep.FileNamed;
 			bool isHandingOver=false;
 			string errorStop="";
-			bool MayGoOn(LegacySendStep legacySendStep,string? path) {
+			bool MayGoOn(LegacySendStep legacySendStep,LegacySendFile? legacySendFile) {
 				if(!isHandingOver && !IsInTime(legacyClaimSend)) {
 					errorStop=Lans.g("Eclaims",TextTooLate);
 					return false;
 				}
-				if(!legacySendNote.Add(legacySendStep,x => x.Path=path) && legacySendStep==LegacySendStep.HandingOver) {
+				bool isNoted=legacySendNote.Add(legacySendStep,x => {
+					x.Path=legacySendFile?.Path;
+					x.Size=legacySendFile?.Size;
+					x.Sha256=legacySendFile?.Sha256;
+					x.Sha256Head=legacySendFile?.Sha256Head;
+				});
+				if(!isNoted && legacySendStep==LegacySendStep.HandingOver) {
 					errorStop=Lans.g("Eclaims",TextNotNoted);
 					return false;
 				}
 				isHandingOver|=legacySendStep==LegacySendStep.HandingOver;
 				return true;
 			}
-			_claimLaunchReport.FuncBeforeFile=path => MayGoOn(legacySendStepFile,path);
+			_claimLaunchReport.FuncBeforeFile=(path,arrayBytes) => MayGoOn(legacySendStepFile,LegacySendFile.Of(path,arrayBytes));
 			ClaimLaunchResult claimLaunchResult;
 			string error="";
 			try {
@@ -374,11 +432,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					claimLaunchResult=ClaimLaunchResult.NotKnown(ex.Message);
 				}
 			}
-			if(!claimLaunchResult.IsSent && !LegacyBatchFiles.Remove(_clearinghouseClin.CommBridge,legacySendNote.Entry.ListPaths,_claimLaunchReport)
+			if(!claimLaunchResult.IsSent && !LegacyBatchFiles.Remove(_clearinghouseClin.CommBridge,legacySendNote.Entry.ListFiles,_claimLaunchReport)
 				&& claimLaunchResult.Outcome==ClaimSendOutcome.NotSent)
 			{
 				claimLaunchResult=ClaimLaunchResult.NotKnown(claimLaunchResult.Reason);//the file may still go
 			}
+			_claimLaunchReport.ReleaseFolder();//its files are gone; not while a message stands open
 			_claimLaunchReport.IsUnconfirmed=claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown;
 			return claimLaunchResult;
 		}
@@ -413,6 +472,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				listMessages.Add(claimLaunchResult.IsSent ? Eclaims.GetTextDone(claimLaunchResult,_claimLaunchReport) : "");
 				listMessages.Add(isLater ? Lans.g("Eclaims",TextWentLater) : legacyFinishResult.Outcome==LegacyFinishOutcome.Refused ? Lans.g("Eclaims",TextWentRefused)+"\r\n"+textOtherwise
 					: textOtherwise);
+				if(legacyFinishResult.Outcome!=LegacyFinishOutcome.Recorded) {
+					listMessages.Add(GetTextNextInsurance());
+				}
 				ShowAll(listMessages);
 				if(legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded) {
 					ClaimsNextInsurance.CarryOut(_answerNextInsurance,legacyFinishResult.Send?.NextInsuranceClaimNums??new List<long>());
@@ -421,7 +483,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			if(claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown) {
 				listMessages.Add(GetTextNotKnown(_listClaimSendQueueItems.Count,claimLaunchResult.Reason,Eclaims.GetBatchText(_clearinghouseClin,batchNum))+Eclaims.GetTextNotice(_claimLaunchReport));
-				listMessages.Add(isLater ? Lans.g("Eclaims",TextNotKnownLater) : textOtherwise);
+				listMessages.Add(isLater ? Lans.g("Eclaims",TextNotKnownLater) : textOtherwise!="" ? textOtherwise : IsLookedUpLater(claimLaunchResult) ? Lans.g("Eclaims",TextLookedUpLater) : "");
 			}
 			else {
 				if(!claimLaunchResult.IsCancelled && (claimLaunchResult.Reason!="" || _claimLaunchReport.Notice!="")) {
@@ -432,6 +494,33 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			ShowAll(listMessages);
 			return false;
 		}
+
+		///<summary>The claims of the next insurance that staff wanted sent or printed with this answer: the API sets them waiting when it hears of the send, and nothing does it by itself then.</summary>
+		private string GetTextNextInsurance() {
+			if(_listClaimNumsNextInsurance.Count==0 || (_answerNextInsurance!=ClaimsNextInsurance.ChoiceSend && _answerNextInsurance!=ClaimsNextInsurance.ChoicePrint)) {
+				return "";
+			}
+			return Lans.g("Eclaims",_answerNextInsurance==ClaimsNextInsurance.ChoiceSend ? TextNextNotSent : TextNextNotPrinted)+"\r\n"+GetClaimNames(_listClaimNumsNextInsurance);
+		}
+
+		private const int CLAIMS_NAMED_MAX=10;
+
+		///<summary>The claims as staff know them, a line for each.</summary>
+		internal static string GetClaimNames(IReadOnlyList<long> listClaimNums) {
+			RecordNameBook recordNameBook=FuncReadNamesForTests!=null ? FuncReadNamesForTests(listClaimNums)
+				: RecordNameReader.ReadAsSeen(listClaimNums.Take(CLAIMS_NAMED_MAX).Select(x => (RecordKind.Claim,x)));
+			List<string> listLines=listClaimNums.Take(CLAIMS_NAMED_MAX).Select(x => {
+				string name=recordNameBook.Get(RecordKind.Claim,x)?.Short??RecordReferenceText.Of(RecordKind.Claim,x);
+				return "- "+RecordReferenceText.Capitalize(name);
+			}).ToList();
+			if(listClaimNums.Count>CLAIMS_NAMED_MAX) {
+				listLines.Add(Lans.g("Eclaims",OpenPmsApiClearinghouse.MessageAndMore)+" "+(listClaimNums.Count-CLAIMS_NAMED_MAX).ToString(CultureInfo.CurrentCulture));
+			}
+			return string.Join("\r\n",listLines);
+		}
+
+		///<summary>Tests only: the names of claims without a database.</summary>
+		public static Func<IReadOnlyList<long>,RecordNameBook>? FuncReadNamesForTests { get; set; }
 
 		private void ShowAll(List<string> listMessages) {
 			string text=string.Join("\r\n\r\n",listMessages.Where(x => !string.IsNullOrWhiteSpace(x)));

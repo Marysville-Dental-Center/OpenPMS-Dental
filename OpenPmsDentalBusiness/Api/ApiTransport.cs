@@ -390,6 +390,10 @@ namespace OpenPmsDentalBusiness.Api {
 					mayHaveReachedApi|=!Eclaims.ClaimHandOver.IsNotReached(ex);
 					_actionLog(apiOperation.OperationId+": the connection failed before an answer; trying once more.");
 				}
+				catch(ApiException ex) when(mayHaveReachedApi) {
+					ex.IsEarlierTryLost=true;
+					throw;
+				}
 				catch(ApiConnectionFailedException ex) {
 					ApiUnavailableException apiUnavailableException=new ApiUnavailableException(apiOperation.OperationId,ex.Message,ex.InnerException) {
 						MayHaveReachedApi=mayHaveReachedApi || !Eclaims.ClaimHandOver.IsNotReached(ex) };

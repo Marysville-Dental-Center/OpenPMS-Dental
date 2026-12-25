@@ -117,7 +117,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return false;
 			}
 			string saveFile=ODFileUtils.CombinePaths(saveFolder,"claims"+claim.ClaimNum.ToString()+".txt");
-			if(!claimFiles.IsInTime(saveFile)) {
+			if(!claimFiles.IsInTime(saveFile,strb.ToString())) {
 				return false;
 			}
 			bool isEarlier=File.Exists(saveFile);

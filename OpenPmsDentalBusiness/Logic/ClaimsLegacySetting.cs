@@ -86,9 +86,18 @@ namespace OpenPmsDentalBusiness {
 			return value?.Trim()=="1";
 		}
 
-		///<summary>Whose the claims area is by the two rows (from the cache).</summary>
+		///<summary>Whose the claims area is by the two rows (from the cache). Throws ApiAreaUnavailableException when they could not be read: a row that is missing says that the area is the
+		///program's, a row that could not be read says nothing, and then nothing is sent or written.</summary>
 		public static ClaimsAreaOwner GetOwner() {
-			return GetOwnerFromValues(ForkSettings.GetCachedOrDefault(KEY_LEGACY,null),ForkSettings.GetCachedOrDefault(KEY_SENDING_ONLY,null));
+			return TryGetOwner()??throw ApiAreaUnavailableException.MakeClaimsSettingNotRead();
+		}
+
+		///<summary>GetOwner, null when the rows could not be read. Never throws.</summary>
+		public static ClaimsAreaOwner? TryGetOwner() {
+			if(!ForkSettings.TryGetCached(KEY_LEGACY,out string? valueLegacy) || !ForkSettings.TryGetCached(KEY_SENDING_ONLY,out string? valueSendingOnly)) {
+				return null;
+			}
+			return GetOwnerFromValues(valueLegacy,valueSendingOnly);
 		}
 
 		///<summary>GetOwner of the stored values. Without the setting's own row nothing is the API's, whatever the second one says: as the API reads them.</summary>
@@ -100,8 +109,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Canada comes later, as its own step (slice LS-7; owner, 2026-12-22): why the program does not start, on a computer set to Canada, for a practice whose claims the API
-		///keeps and the program sends; "" when it may.</summary>
-		public static string GetCanadaRefusal(ClaimsAreaOwner claimsAreaOwner,string cultureName) {
+		///keeps and the program sends; "" when it may, also when that could not be read (null): each send is refused then.</summary>
+		public static string GetCanadaRefusal(ClaimsAreaOwner? claimsAreaOwner,string cultureName) {
 			return claimsAreaOwner==ClaimsAreaOwner.ApiProgramSends && cultureName.EndsWith("CA",StringComparison.Ordinal) ? TextCanadaNotStarted : "";
 		}
 

@@ -134,8 +134,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>The client on this computer's API connection, for the signed-in user.</summary>
 		public static ClearinghouseApiClient CreateClient() {
-			return new ClearinghouseApiClient(ApiConnection.GetSession);
+			return new ClearinghouseApiClient(FuncGetSessionForTests??ApiConnection.GetSession);
 		}
+
+		///<summary>Tests only: the session in place of this computer's. Null in the program.</summary>
+		internal static Func<ApiSession>? FuncGetSessionForTests;
 
 		///<summary>The message for a failure of the connection, for staff: the API's own wording, or the configuration's.</summary>
 		public static string GetFailureMessage(Exception ex) {
@@ -214,95 +217,159 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private const string CODE_NUMBER_IN_USE="batch_number_in_use";
 		///<summary>The same batch, asked for before, is still being taken in.</summary>
 		private const string CODE_IN_PROGRESS="idempotency_in_progress";
-		///<summary>How often a batch whose answer was lost is asked for again.</summary>
-		private const int LOST_TRIES=2;
-		///<summary>How often a busy batch is asked for again, and how long it is waited before each.</summary>
-		private const int BUSY_TRIES=5;
-		private static readonly TimeSpan _timeSpanBusy=TimeSpan.FromSeconds(2);
+		///<summary>How the codes begin that say of a first try that the API could not keep the batch, so nothing went. After a try whose answer was lost they say nothing: a batch that was taken, and
+		///whose acknowledgement cannot be given back, has the same code.</summary>
+		private const string CODE_EVIDENCE="evidence_";
+		///<summary>How long a batch without a sure answer is asked for again, from the start of its first try. The API keeps the key of that try for two minutes and says "in progress" until then; the
+		///same batch then runs anew, after the API has looked whether it has it: its answer is sure.</summary>
+		public static readonly TimeSpan TimeSpanAskedAgain=TimeSpan.FromSeconds(130);
+		///<summary>The waits before each time it is asked for again; the last one is repeated.</summary>
+		private static readonly int[] _arraySecondsWait={ 2,3,5,10,15 };
+		public const string TextWaitSending="Handing the claims over to the OpenPMS API...";
+		public const string TextWaitAskingAgain="The connection broke. Asking again whether the OpenPMS API has the claims. This takes up to two minutes.";
+		public const string QuestionStopAsking="The claims may have gone out. If you stop waiting, nobody knows whether they did, and they must not be sent again until it is known. Stop waiting?";
+		public const string MessageNoAnswer="The OpenPMS API did not say whether it has the claims.";
 		public const string MessageNumberInUse="Another batch with the same number was sent in the last 14 days, so these claims were not sent. Send them again: they get the next batch number.";
 
 		///<summary>Sends the batch's 837 to the API. True with its acknowledgement (a 999 or TA1) in ack; false with the reason in error, and then the
-		///claims stay unsent. An acknowledgement is always this batch's own: the API refuses another one with the same numbers. actionWait: the wait before a busy batch is
-		///asked for again (tests). funcSendAnyway: asked when the batch is refused because claims of it may be with the payer from an earlier send: true, they go all the same; false, staff
-		///do not send it (error is ""); null, nobody was asked (the API's reason). None: the API's reason. actionLost: when an answer is lost, the batch is asked for again, and this is
-		///called when nobody knows in the end whether it was taken; null: it is asked for once.</summary>
+		///claims stay unsent. An acknowledgement is always this batch's own: the API refuses another one with the same numbers. funcSendAnyway: asked when the batch is refused because claims of it
+		///may be with the payer from an earlier send: true, they go all the same; false, staff do not send it (error is ""); null, nobody was asked (the API's reason). None: the API's reason.
+		///LEGACY-SEND: without a sure answer (the connection broke, the API is busy or failed), the very same batch is asked for again under the same key for TimeSpanAskedAgain: it is never taken
+		///twice. actionLost: called when nobody knows in the end whether it was taken; false is returned then too. claimRunWaiting: runs the waits away from the window's thread, with their
+		///progress window; staff may stop only the asking again. isWaitShown: also for the first try. actionWait and timeProvider: the tests'.</summary>
 		public static bool SendBatch(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,int batchNum,string x837,out string ack,
-			out string error,Action<TimeSpan>? actionWait=null,Func<IReadOnlyList<ProblemMayBeWithPayerItem>,bool?>? funcSendAnyway=null,Action? actionLost=null)
+			out string error,Action<TimeSpan>? actionWait=null,Func<IReadOnlyList<ProblemMayBeWithPayerItem>,bool?>? funcSendAnyway=null,Action? actionLost=null,
+			ClaimRunWaiting? claimRunWaiting=null,bool isWaitShown=false,TimeProvider? timeProvider=null)
 		{
-			bool mayBeTaken=false;//by a try whose answer was lost
 			ack="";
 			error="";
+			string textBatch="CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture);
+			string key=MakeBatchIdempotencyKey(clearinghouseClin.HqClearinghouseNum,batchNum,x837);
 			List<long> listSendAnyway=new List<long>();
-			try {
-				string key=MakeBatchIdempotencyKey(clearinghouseClin.HqClearinghouseNum,batchNum,x837);
-				for(int i=0;;i++) {
+			string Submit() => clearinghouseApiClient.SubmitBatch(x837,GetKeySendAnyway(key,listSendAnyway),listSendAnyway);
+			while(true) {
+				string? answer=null;
+				try {
+					TimeProvider timeProviderUsed=timeProvider??TimeProvider.System;
+					long timestampFirst=timeProviderUsed.GetTimestamp();
 					try {
-						ack=clearinghouseApiClient.SubmitBatch(x837,GetKeySendAnyway(key,listSendAnyway),listSendAnyway);
-						break;
-					}
-					//Asked about once for each delivery: one the API refuses though it was named is a refusal like any other.
-					catch(ApiException ex) when(ex.Status==409 && ex.Code==ApiClaims.CodeMayBeWithPayer && funcSendAnyway!=null
-						&& ex.MayBeWithPayer.Any(x => !listSendAnyway.Contains(x.DeliveryNum)) && listSendAnyway.Count<ApiTransport.MAY_BE_WITH_PAYER_MAX)
-					{
-						bool? isSendAnyway=funcSendAnyway(ex.MayBeWithPayer);
-						if(isSendAnyway==null) {
-							throw;
+						if(claimRunWaiting!=null && isWaitShown) {
+							claimRunWaiting(Lans.g("Eclaims",TextWaitSending),false,null,() => answer=Submit());
 						}
-						if(isSendAnyway==false) {
-							ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" not sent: staff did not send claims that may be with the payer.");
+						else {
+							answer=Submit();
+						}
+					}
+					catch(ApiException ex) when(MayHaveBeenTaken(ex)) {
+						ApiLog.Write(textBatch+": no sure answer ("+ex.GetType().Name+", status "+ex.Status.ToString(CultureInfo.InvariantCulture)+" "+ex.Code+"); asked for again.");
+						string? answerAgain=null;
+						bool isWaitedFor=true;
+						void Ask() => answerAgain=AskAgain(Submit,() => timeProviderUsed.GetElapsedTime(timestampFirst),actionWait);
+						if(claimRunWaiting!=null) {
+							isWaitedFor=claimRunWaiting(Lans.g("Eclaims",TextWaitAskingAgain),true,Lans.g("Eclaims",QuestionStopAsking),Ask);
+						}
+						else {
+							Ask();
+						}
+						answer=isWaitedFor ? answerAgain : null;
+						if(answer==null) {
+							ApiLog.Write(textBatch+": nobody knows whether it was taken"+(isWaitedFor ? "." : "; staff stopped waiting."));
+							error=Lans.g("Eclaims",MessageNoAnswer);
+							actionLost?.Invoke();
 							return false;
 						}
-						listSendAnyway=listSendAnyway.Union(ex.MayBeWithPayer.Select(x => x.DeliveryNum)).ToList();
-						i=0;
 					}
-					catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_BUSY && i<BUSY_TRIES) {
-						(actionWait??System.Threading.Thread.Sleep)(_timeSpanBusy);
-					}
-					catch(ApiException ex) when(actionLost!=null && i<LOST_TRIES && (MayHaveBeenTaken(ex) || (mayBeTaken && ex.Status==409 && ex.Code==CODE_IN_PROGRESS))) {
-						mayBeTaken=true;
-						ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+": the answer was lost; asked for again.");
-						(actionWait??System.Threading.Thread.Sleep)(_timeSpanBusy);
-					}
+					ack=answer!;
+					ApiLog.Write(textBatch+" sent; acknowledgement received.");
+					return true;
 				}
-				ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" sent; acknowledgement received.");
-				return true;
-			}
-			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
-				error=ex is ApiException apiException && apiException.Code==CODE_NUMBER_IN_USE ? MessageNumberInUse : GetFailureMessage(ex);
-				ApiLog.Write("CH-API: batch "+batchNum.ToString(CultureInfo.InvariantCulture)+" not sent: "+ex.GetType().Name);
-				if((mayBeTaken && !IsRefusal(ex as ApiException)) || (ex is ApiException apiExceptionLost && MayHaveBeenTaken(apiExceptionLost))) {
-					actionLost?.Invoke();
+				//Asked about once for each delivery: one the API refuses though it was named is a refusal like any other. A refusal says that nothing of the batch was taken, by no try.
+				catch(ApiException ex) when(ex.Status==409 && ex.Code==ApiClaims.CodeMayBeWithPayer && funcSendAnyway!=null
+					&& ex.MayBeWithPayer.Any(x => !listSendAnyway.Contains(x.DeliveryNum)) && listSendAnyway.Count<ApiTransport.MAY_BE_WITH_PAYER_MAX)
+				{
+					bool? isSendAnyway=funcSendAnyway(ex.MayBeWithPayer);
+					if(isSendAnyway!=true) {
+						ApiLog.Write(textBatch+" not sent: claims may be with the payer"+(isSendAnyway==false ? ", and staff did not send them." : "."));
+						error=isSendAnyway==false ? "" : GetFailureMessage(ex);
+						return false;
+					}
+					listSendAnyway=listSendAnyway.Union(ex.MayBeWithPayer.Select(x => x.DeliveryNum)).ToList();
 				}
-				return false;
+				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
+					error=ex is ApiException apiException && apiException.Code==CODE_NUMBER_IN_USE ? MessageNumberInUse : GetFailureMessage(ex);
+					ApiLog.Write(textBatch+" not sent: "+ex.GetType().Name);
+					return false;
+				}
 			}
 		}
 
-		///<summary>Hands a batch to the OpenPMS API as the other connections hand theirs over. isAskedAgain (LEGACY-SEND, slice LS-4): when the answer is lost, the same batch is asked
-		///for again under the same key, which gives the first answer; and when none comes, nobody knows. Without it a lost answer is an error, as before.</summary>
+		///<summary>The acknowledgement, once the API gives a sure answer; null when it does not in time, or staff stopped waiting (ODCancellation). Throws ApiException for a refusal: no try was
+		///taken.</summary>
+		private static string? AskAgain(Func<string> funcSubmit,Func<TimeSpan> funcElapsed,Action<TimeSpan>? actionWait) {
+			CancellationToken cancellationToken=ODCancellation.Current;
+			for(int i=0;;i++) {
+				TimeSpan timeSpanLeft=TimeSpanAskedAgain-funcElapsed();
+				TimeSpan timeSpanWait=TimeSpan.FromSeconds(_arraySecondsWait[Math.Min(i,_arraySecondsWait.Length-1)]);
+				if(timeSpanLeft>TimeSpan.Zero) {
+					timeSpanWait=timeSpanWait<timeSpanLeft ? timeSpanWait : timeSpanLeft;
+					if(actionWait!=null) {
+						actionWait(timeSpanWait);
+					}
+					else {
+						cancellationToken.WaitHandle.WaitOne(timeSpanWait);
+					}
+				}
+				if(cancellationToken.IsCancellationRequested) {
+					return null;
+				}
+				bool isLast=funcElapsed()>=TimeSpanAskedAgain;//the first try's key is free by now
+				try {
+					return funcSubmit();
+				}
+				catch(ApiException ex) when(!IsRefusal(ex)) {
+					if(isLast) {
+						return null;
+					}
+				}
+				catch(ClearinghouseApiNotServedException) {
+					return null;//it was served when the batch went
+				}
+			}
+		}
+
+		///<summary>Hands a batch to the OpenPMS API as the other connections hand theirs over. isWaitShown (LEGACY-SEND, slice LS-4): with a progress window from the start; else only while a batch
+		///without a sure answer is asked for again.</summary>
 		public static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> listClaimSendQueueItems,int batchNum,string x837,ClaimLaunchReport claimLaunchReport,
-			bool isAskedAgain,ClearinghouseApiClient? clearinghouseApiClient=null,Action<TimeSpan>? actionWait=null)
+			bool isWaitShown,ClearinghouseApiClient? clearinghouseApiClient=null,Action<TimeSpan>? actionWait=null,TimeProvider? timeProvider=null)
 		{
 			bool isLost=false;
 			if(SendBatch(clearinghouseApiClient??CreateClient(),clearinghouseClin,batchNum,x837,out string ack,out string error,actionWait,
-				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),isAskedAgain ? () => isLost=true : (Action?)null))
+				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),() => isLost=true,claimLaunchReport.FuncRunWaiting,isWaitShown,timeProvider))
 			{
 				return ClaimLaunchResult.Sent(ClaimHandedOver.Answered,acknowledgment:ack);
 			}
 			return isLost ? ClaimLaunchResult.NotKnown(error) : ClaimLaunchResult.NotSent(error,isCancelled:error=="");
 		}
 
-		///<summary>LEGACY-SEND: whether the API may have taken the batch although the call failed. What came before it (the session, the capabilities) sent nothing.</summary>
+		///<summary>LEGACY-SEND: whether the API may have taken the batch although the first call gave no acknowledgement: this try, or one before it whose answer was lost on the way
+		///(ApiTransport tries once more by itself, and the answer may be about that try: "in progress"). What came before the batch (the session, the capabilities) sent nothing.</summary>
 		private static bool MayHaveBeenTaken(ApiException apiException) {
-			if(apiException.OperationId!=ApiOperations.SubmitClearinghouseBatch.OperationId) {
+			if(IsRefusal(apiException)) {
+				return false;
+			}
+			if(apiException.IsEarlierTryLost) {
+				return true;
+			}
+			if(apiException.OperationId!=ApiOperations.SubmitClearinghouseBatch.OperationId || apiException.Code.StartsWith(CODE_EVIDENCE,StringComparison.Ordinal)) {
 				return false;
 			}
 			return apiException is ApiUnavailableException apiUnavailableException ? apiUnavailableException.MayHaveReachedApi
-				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300);
+				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300) || apiException.Code==CODE_BUSY || apiException.Code==CODE_IN_PROGRESS;
 		}
 
 		///<summary>The API answered about the batch itself: it did not take it, now nor under the same key before.</summary>
-		private static bool IsRefusal(ApiException? apiException) {
-			return apiException!=null && apiException.OperationId==ApiOperations.SubmitClearinghouseBatch.OperationId && apiException.Status>=400 && apiException.Status<500
+		private static bool IsRefusal(ApiException apiException) {
+			return apiException.OperationId==ApiOperations.SubmitClearinghouseBatch.OperationId && apiException.Status>=400 && apiException.Status<500
 				&& apiException.Status!=401 && apiException.Status!=403 && apiException.Status!=408 && apiException.Status!=429
 				&& apiException.Code!=CODE_BUSY && apiException.Code!=CODE_IN_PROGRESS;
 		}

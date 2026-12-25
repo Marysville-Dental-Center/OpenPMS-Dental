@@ -15,9 +15,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string ResultAnswered="Answered";
 		public const string ResultFailed="Failed";
 
-		///<summary>Whether the requests are recorded through the API: the program sends and the API keeps the claims. Then the program writes no row of them.</summary>
+		///<summary>Whether the requests are recorded through the API: the program sends and the API keeps the claims. Then the program writes no row of them. Throws ODException when that could
+		///not be read.</summary>
 		public static bool IsUsed() {
-			return ApiClaims.IsProgramSendingForApi();
+			try {
+				return ApiClaims.IsProgramSendingForApi();
+			}
+			catch(ApiAreaUnavailableException ex) {
+				throw new ODException(ex.Message,ex);
+			}
 		}
 
 		///<summary>Before a claim's validation goes to its clearinghouse. Throws ODException with the API's words: without it there is no number, and the claim could not be sent either.</summary>

@@ -30,6 +30,11 @@ namespace OpenPmsApi.Tests {
 		public int CountBatchBusy { get; set; }
 		///<summary>So many batches are taken, but their answer is lost.</summary>
 		public int CountBatchAnswersLost { get; set; }
+		///<summary>The connection breaks under so many batches after they arrived; whether the API then has the batch.</summary>
+		public int CountBatchBroken { get; set; }
+		public bool IsBrokenBatchTaken { get; set; }=true;
+		///<summary>So many times the same batch asked for again is "in progress", as for two minutes after a try that broke.</summary>
+		public int CountBatchInProgress { get; set; }
 		///<summary>Batches are refused because another one has their numbers (409).</summary>
 		public bool IsBatchNumberInUse { get; set; }
 		///<summary>The next X12 answer is not X12 (a text the transport must refuse).</summary>
@@ -170,6 +175,18 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 				return (409,jsonNode.ToJsonString(),"","application/problem+json",false,false);
+			}
+			if(CountBatchBroken>0) {
+				CountBatchBroken--;
+				if(IsBrokenBatchTaken) {
+					ListBatches.Add(recordedRequest.Body);
+					_dictBatchesByKey[recordedRequest.GetHeader("Idempotency-Key")]=Ack;
+				}
+				return (0,"","","",false,true);
+			}
+			if(CountBatchInProgress>0) {
+				CountBatchInProgress--;
+				return FakeApiServer.Problem(409,"idempotency_in_progress","The same request is still running.");
 			}
 			if(CountBatchBusy>0) {
 				CountBatchBusy--;

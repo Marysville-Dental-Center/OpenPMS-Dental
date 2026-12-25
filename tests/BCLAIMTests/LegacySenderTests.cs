@@ -36,6 +36,13 @@ namespace BCLAIMTests {
 			_clock=new ClockForTests();
 			_api=new FakeLegacySendApi(_clock) { UserNum=USER };
 			_listShown.Clear();
+			LegacySender.FuncReadNamesForTests=x => {
+				RecordNameBook recordNameBook=new RecordNameBook();
+				foreach(long claimNum in x) {
+					recordNameBook.Add(new RecordName(RecordKind.Claim,claimNum,"the claim of Sample, Pat "+claimNum,"",true));
+				}
+				return recordNameBook;
+			};
 			ClaimsNextInsurance.FuncAskProgram=x => throw new AssertFailedException("asked: "+x.Code);
 		}
 
@@ -44,6 +51,7 @@ namespace BCLAIMTests {
 			ClaimsNextInsurance.FuncAskProgram=null;
 			ClaimsNextInsurance.ActionPrintProgram=null;
 			ClaimsNextInsurance.ActionSendProgram=null;
+			LegacySender.FuncReadNamesForTests=null;
 			_kit?.Dispose();
 		}
 
@@ -66,14 +74,15 @@ namespace BCLAIMTests {
 				error="";
 				ActionAt?.Invoke("make");
 				Path_=Path.Combine(_kit.ExportPath,"claims"+batchNum+".txt");
-				if(!claimLaunchReport.FuncBeforeFile!(Path_)) {
+				string text="ISA*SYNTHETIC "+batchNum+"~";
+				if(!claimLaunchReport.FuncBeforeFile!(Path_,Encoding.ASCII.GetBytes(text))) {
 					return "";
 				}
 				ActionAt?.Invoke("noted");
-				File.WriteAllText(Path_,"ISA*SYNTHETIC "+batchNum+"~",Encoding.ASCII);
+				File.WriteAllText(Path_,text,Encoding.ASCII);
 				x837Controller.CopyToArchive(Path_,true);
 				ActionAt?.Invoke("written");
-				return "ISA*SYNTHETIC "+batchNum+"~";
+				return text;
 			}
 
 			public ClaimLaunchResult HandOver(int batchNum,string messageText,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage) {
@@ -529,7 +538,8 @@ namespace BCLAIMTests {
 				case "begin not answered":
 				case "make":
 					return "NotSent";
-				case "noted":
+				case "noted"://WebMD's file is not there: it was never written, or another computer's older program took it with its own
+					return isByFile || eclaimsCommBridge==EclaimsCommBridge.WebMD ? "Unknown" : "NotSent";
 				case "written":
 					return isByFile ? "Unknown" : "NotSent";
 				case "hand-over":
@@ -609,8 +619,30 @@ namespace BCLAIMTests {
 			foreach((bool? isDelivered,string state) in new (bool?,string)[] { (true,"Sent"),(false,"Unknown"),(null,"Unknown") }) {
 				_api=new FakeLegacySendApi(_clock) { UserNum=USER };
 				SendAndStop("received",EclaimsCommBridge.OpenPmsApi);
+				if(isDelivered!=true) {
+					Recover(isDelivered:isDelivered);
+					Assert.AreEqual(("Sending",1),(_api.ListSends.Single().Answer.State,GetNotes().Count),"Its own try may still run: looked for again later.");
+					_clock.Advance(TimeSpan.FromMinutes(isDelivered==false ? 6 : 61));
+				}
 				Recover(isDelivered:isDelivered);
-				Assert.AreEqual(state,_api.ListSends.Single().Answer.State);
+				Assert.AreEqual((state,0),(_api.ListSends.Single().Answer.State,GetNotes().Count));
+			}
+		}
+
+		///<summary>The program runs on, but the API's clearinghouse never answered: nobody knows, and it is looked up later all the same.</summary>
+		[TestMethod]
+		public void ALostAnswerOfTheApisConnection_IsLookedUpLater() {
+			foreach((bool? isDelivered,string state) in new (bool?,string)[] { (true,"Sent"),(false,"Unknown") }) {
+				_api=new FakeLegacySendApi(_clock) { UserNum=USER };
+				_listShown.Clear();
+				StandInBatch standInBatch=MakeBatch(EclaimsCommBridge.OpenPmsApi);
+				standInBatch.FuncResult=() => ClaimLaunchResult.NotKnown(OpenPmsApiClearinghouse.MessageNoAnswer);
+				Assert.IsFalse(Send(standInBatch,eclaimsCommBridge:EclaimsCommBridge.OpenPmsApi));
+				StringAssert.EndsWith(_listShown.Single(),LegacySender.TextLookedUpLater);
+				Assert.AreEqual(("Unknown",1),(_api.ListSends.Single().Answer.State,GetNotes().Count));
+				_clock.Advance(TimeSpan.FromMinutes(6));
+				Recover(isDelivered:isDelivered);
+				Assert.AreEqual((state,0),(_api.ListSends.Single().Answer.State,GetNotes().Count));
 			}
 		}
 
@@ -668,7 +700,7 @@ namespace BCLAIMTests {
 			listLegacySendNotes.ForEach(x => x.Dispose());
 			Assert.AreEqual((LegacySendStep.HandingOver,1001L,EclaimsCommBridge.WebMD,USER,COMPUTER,API),(legacySendEntry.Step,legacySendEntry.LegacySendNum,legacySendEntry.CommBridge,
 				legacySendEntry.UserNum,legacySendEntry.ComputerName,legacySendEntry.Api));
-			CollectionAssert.AreEqual(new[] { standInBatch.Path_ },legacySendEntry.ListPaths);
+			CollectionAssert.AreEqual(new[] { standInBatch.Path_ },legacySendEntry.ListFiles.Select(x => x.Path).ToList());
 			Assert.AreEqual(0,MakeJournal("other.example.com:8443").TakeLeft().Count,"Another practice's API is not told.");
 			Assert.AreEqual(1,GetNotes().Count);
 		}
@@ -711,10 +743,247 @@ namespace BCLAIMTests {
 				string path=Path.Combine(_kit.ExportPath,name);
 				File.WriteAllText(path,"x");
 				Assert.AreEqual(isOwn,LegacyBatchFiles.IsOwnFile(path),name);
-				Assert.IsTrue(LegacyBatchFiles.Remove(EclaimsCommBridge.None,new[] { path }));
+				Assert.IsTrue(LegacyBatchFiles.Remove(EclaimsCommBridge.None,new[] { LegacySendFile.Of(path,new[] { (byte)'x' }) }));
 				Assert.AreEqual(!isOwn,File.Exists(path),name);
 			}
 		}
+
+		private int CountToShow() {
+			List<LegacySendNote> listLegacySendNotes=MakeJournal().TakeToShow();
+			listLegacySendNotes.ForEach(x => x.Dispose());
+			return listLegacySendNotes.Count;
+		}
+
+		private void AwayAtTheResult() {
+			_api.ActionBefore=x => {
+				if(x=="finishLegacyClaimSend") {
+					throw FakeLegacySendApi.Away(x);
+				}
+			};
+		}
+
+		///<summary>ecs.txt, a Dutch claim's file and, after 999, an X12 batch's have the names of others: another batch's file is let be, for its claims count as sent.</summary>
+		[TestMethod]
+		public void AnotherBatchsFileOfTheSameName_IsLetBe() {
+			foreach((EclaimsCommBridge eclaimsCommBridge,string state) in new[] { (EclaimsCommBridge.ClaimConnect,"NotSent"),(EclaimsCommBridge.RECS,"Unknown"),(EclaimsCommBridge.WebMD,"Unknown") }) {
+				foreach(string text in new[] { "ISA*SYNTHETIC 99~","another batch's, longer than this one's" }) {
+					_api=new FakeLegacySendApi(_clock) { UserNum=USER };
+					StandInBatch standInBatch=SendAndStop("written",eclaimsCommBridge);
+					File.WriteAllText(standInBatch.Path_,text);
+					Recover();
+					Assert.AreEqual((state,0),(_api.ListSends.Single().Answer.State,GetNotes().Count),eclaimsCommBridge.ToString());
+					Assert.AreEqual(text,File.ReadAllText(standInBatch.Path_));
+					File.Delete(standInBatch.Path_);
+				}
+			}
+		}
+
+		///<summary>While the API does not answer, the files are not looked at again each time: the same claim's file may be there again by then.</summary>
+		[TestMethod]
+		public void TheFilesAreRemovedOnce_NotAtEachTry() {
+			StandInBatch standInBatch=SendAndStop("written",EclaimsCommBridge.RECS);
+			string text=File.ReadAllText(standInBatch.Path_);
+			_api.ActionBefore=x => throw FakeLegacySendApi.Away(x);
+			LegacySendRecovery MakeRecovery() => new LegacySendRecovery(_api,MakeJournal(),_clock,USER,(claimNum,dateTimeSince) => null);
+			Assert.AreEqual(0,MakeRecovery().Run());
+			Assert.IsFalse(File.Exists(standInBatch.Path_));
+			File.WriteAllText(standInBatch.Path_,text);
+			Assert.AreEqual(0,MakeRecovery().Run());
+			Assert.AreEqual(1,Recover());
+			Assert.AreEqual("Unknown",_api.ListSends.Single().Answer.State);
+			Assert.AreEqual(LegacySendRecovery.ReasonHandingOver,_api.ListSends.Single().ListFinishes.Single().Reason);
+			Assert.IsTrue(File.Exists(standInBatch.Path_));
+		}
+
+		///<summary>The program stopped while the file was written: what is there of it is the batch's, and goes.</summary>
+		[TestMethod]
+		public void AFileCutShort_IsKnownByItsBeginning() {
+			string text="ISA*SYNTHETIC~"+new string('x',2000);
+			LegacySendFile legacySendFile=LegacySendFile.Of(Path.Combine(_kit.ExportPath,"claims41.txt"),Encoding.ASCII.GetBytes(text));
+			foreach((string found,LegacyFileFound legacyFileFound) in new[] { (text,LegacyFileFound.Own),(text.Substring(0,1024),LegacyFileFound.Own),("",LegacyFileFound.Own),
+				(new string('\0',text.Length),LegacyFileFound.Own),("ISA*ANOTHER~"+new string('x',1000),LegacyFileFound.Other),(text.Substring(1)+"y",LegacyFileFound.Other),
+				(text+"y",LegacyFileFound.Other),(text.Substring(0,100),LegacyFileFound.NotKnown) })
+			{
+				File.WriteAllText(legacySendFile.Path,found);
+				Assert.AreEqual(legacyFileFound,legacySendFile.Find(),found.Length.ToString());
+				Assert.AreEqual(legacyFileFound!=LegacyFileFound.NotKnown,LegacyBatchFiles.Remove(EclaimsCommBridge.None,new[] { legacySendFile }));
+				Assert.AreEqual(legacyFileFound!=LegacyFileFound.Own,File.Exists(legacySendFile.Path));
+			}
+			File.Delete(legacySendFile.Path);
+			Assert.AreEqual(LegacyFileFound.None,legacySendFile.Find());
+		}
+
+		///<summary>The copy in the archive is another batch's of the same name: it is not told as this one's text.</summary>
+		[TestMethod]
+		public void AnotherBatchsCopy_IsNeverGivenAsTheText() {
+			StandInBatch standInBatch=SendAndStop("received",EclaimsCommBridge.ClaimConnect);
+			File.WriteAllText(x837Controller.GetArchivePath(standInBatch.Path_),"ISA*SYNTHETIC 99~");
+			Recover();
+			Assert.AreEqual("Unknown",_api.ListSends.Single().Answer.State);
+			Assert.IsNull(_api.ListSends.Single().ListFinishes.Single().MessageText);
+		}
+
+		///<summary>WebMD: another computer moved the file aside, which sends nothing.</summary>
+		[TestMethod]
+		public void AFileOfWebMDsMovedAside_WasNotSent() {
+			StandInBatch standInBatch=SendAndStop("written",EclaimsCommBridge.WebMD);
+			File.SetLastWriteTime(standInBatch.Path_,DateTime.Now.AddMinutes(-20));
+			ClaimExportFolder.SetAsideEarlier(_kit.ExportPath,"claims42.txt",true,new ClaimLaunchReport(),DateTime.Now);
+			Assert.IsFalse(File.Exists(standInBatch.Path_));
+			Recover();
+			Assert.AreEqual("NotSent",_api.ListSends.Single().Answer.State);
+		}
+
+		///<summary>The API was away at the result: the acknowledgment that came with the batch (a rejection, say) is told later too. It is in the note, but nobody else can read it there.</summary>
+		[TestMethod]
+		public void TheAcknowledgment_IsKept_UntilTheApiHasIt() {
+			StandInBatch standInBatch=MakeBatch();
+			standInBatch.FuncResult=() => ClaimLaunchResult.Sent(ClaimHandedOver.Answered,acknowledgment:"ISA*ACK*REJECTED~");
+			AwayAtTheResult();
+			Assert.IsTrue(Send(standInBatch));
+			Assert.IsFalse(File.ReadAllText(Directory.GetFiles(JournalPath).Single()).Contains("ACK*",StringComparison.Ordinal));
+			Assert.AreEqual(1,Recover());
+			FinishLegacyClaimSendRequest finish=_api.ListSends.Single().ListFinishes.Single();
+			Assert.AreEqual(("Sent","ISA*ACK*REJECTED~"),(finish.Result,finish.Acknowledgment));
+		}
+
+		///<summary>Which claims nobody knows of, and which certainly did not go, is told as it was, later too.</summary>
+		[TestMethod]
+		public void TheResultByClaim_IsToldLaterAsItWas() {
+			StandInBatch standInBatch=MakeBatch(EclaimsCommBridge.Renaissance);
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			claimLaunchReport.DictOutcomes[CLAIM]=ClaimSendOutcome.NotKnown;
+			claimLaunchReport.DictOutcomes[502]=ClaimSendOutcome.NotSent;
+			standInBatch.FuncResult=() => ClaimLaunchResult.NotKnown("no space");
+			AwayAtTheResult();
+			Assert.IsFalse(Send(standInBatch,claimLaunchReport,EclaimsCommBridge.Renaissance,CLAIM,502));
+			Recover();
+			CollectionAssert.AreEqual(new[] { "Unknown","NotSent" },_api.ListSends.Single().Answer.Claims.Select(x => x.State).ToList());
+		}
+
+		///<summary>Nobody is there when the recovery is refused: the note waits until a person has read it.</summary>
+		[TestMethod]
+		public void ARefusalOfALateResult_ReachesAPerson() {
+			foreach((string result,string code,string text) in new[] { ("Sent","not_found",LegacySendRecovery.TextShowSent),("NotSent","send_settled",LegacySendRecovery.TextShowNotSentOtherwise),
+				("Unknown","not_found",LegacySendRecovery.TextShowNotKnown),("Sent","send_settled",LegacySendRecovery.TextShowSentOtherwise) })
+			{
+				_api=new FakeLegacySendApi(_clock) { UserNum=USER };
+				StandInBatch standInBatch=MakeBatch();
+				standInBatch.FuncResult=() => result=="Sent" ? ClaimLaunchResult.Sent(ClaimHandedOver.Answered) : result=="NotSent" ? ClaimLaunchResult.NotSent("refused") : ClaimLaunchResult.NotKnown("lost");
+				AwayAtTheResult();
+				Send(standInBatch);
+				_listShown.Clear();
+				_api.ActionBefore=x => {
+					if(x=="finishLegacyClaimSend") {
+						throw FakeLegacySendApi.Refuse(x,code=="not_found" ? 404 : 409,code);
+					}
+				};
+				new LegacySendRecovery(_api,MakeJournal(),_clock,USER,(claimNum,dateTimeSince) => null).Run();
+				Assert.AreEqual((1,0),(CountToShow(),_listShown.Count),"It is not gone.");
+				int countCalls=_api.CountCalls;
+				Recover();
+				Assert.AreEqual(countCalls,_api.CountCalls,"The API is not asked again.");
+				//The program stops while the message stands open: it is shown again.
+				Assert.ThrowsExactly<ProgramStopsException>(() => LegacySendRecovery.ShowLeft(MakeJournal(),x => throw new ProgramStopsException()));
+				Assert.AreEqual(1,CountToShow());
+				LegacySendRecovery.ShowLeft(MakeJournal("other.example.com:8443"),_listShown.Add);
+				Assert.AreEqual(0,_listShown.Count,"Its claims are another practice's.");
+				LegacySendRecovery.ShowLeft(MakeJournal(),_listShown.Add);
+				StringAssert.StartsWith(_listShown.Single(),text.Substring(0,text.IndexOf("{0}",StringComparison.Ordinal)));
+				StringAssert.EndsWith(_listShown.Single(),"\r\n- The claim of Sample, Pat 501");
+				Assert.AreEqual(0,GetNotes().Count);
+			}
+		}
+
+		///<summary>Nobody knew, and somebody settled it meanwhile: their word stands, and there is nothing to add to it.</summary>
+		[TestMethod]
+		public void ALateNotKnown_OfASendAPersonSettled_IsNotShown() {
+			SendAndStop("received",EclaimsCommBridge.ClaimConnect);
+			_clock.Advance(TimeSpan.FromMinutes(20));
+			_api.Settle(CLAIM,isSent:false);
+			Assert.AreEqual(1,Recover());
+			Assert.AreEqual(("NotSent",0),(_api.ListSends.Single().Answer.State,GetNotes().Count));
+		}
+
+		///<summary>After 30 days: a result that the API never took is shown; the notes nobody comes for go, unless a result is in them.</summary>
+		[TestMethod]
+		public void OldNotes_OfAnotherApi_AndUnreadableOnes_GoToo() {
+			StandInBatch standInBatch=SendAndStop("written",EclaimsCommBridge.ClaimConnect);
+			string text=File.ReadAllText(Directory.GetFiles(JournalPath).Single());
+			Directory.Delete(JournalPath,true);
+			Directory.CreateDirectory(JournalPath);
+			string textKnown=text+"{\"Step\":\"Known\",\"At\":\"2026-12-01T08:00:00+00:00\",\"Result\":\"Sent\"}\n";
+			foreach((string name,string content) in new[] { ("a-other",text.Replace(API,"other.example.com:8443")),("b-other-known",textKnown.Replace(API,"other.example.com:8443")),
+				("c-own-known",textKnown),("d-unreadable","not a note\n"),("e-unreadable-known",textKnown+"not a line\n") })
+			{
+				File.WriteAllText(Path.Combine(JournalPath,name+".send"),content);
+				File.SetLastWriteTimeUtc(Path.Combine(JournalPath,name+".send"),_clock.GetUtcNow().UtcDateTime);
+			}
+			_api.ActionBefore=x => throw FakeLegacySendApi.Away(x);
+			LegacySendRecovery MakeRecovery() => new LegacySendRecovery(_api,MakeJournal(),_clock,USER,(claimNum,dateTimeSince) => null);
+			MakeRecovery().Run();
+			Assert.AreEqual(5,GetNotes().Count,"Not before.");
+			Assert.IsTrue(File.Exists(standInBatch.Path_),"Another API's note is not acted on.");
+			_clock.Advance(LegacySendRecovery.TimeSpanKept+TimeSpan.FromHours(1));
+			MakeRecovery().Run();
+			CollectionAssert.AreEqual(new[] { "b-other-known.send","c-own-known.send","e-unreadable-known.send" },GetNotes());
+			Assert.IsFalse(File.Exists(standInBatch.Path_));
+			LegacySendRecovery.ShowLeft(MakeJournal(),_listShown.Add);
+			StringAssert.Contains(_listShown.Single(),"the OpenPMS API did not record it");
+			CollectionAssert.AreEqual(new[] { "b-other-known.send","e-unreadable-known.send" },GetNotes());
+		}
 		#endregion The note
+
+		#region What the window shows meanwhile
+		///<summary>Each wait has its progress window; Cancel is offered only before the hand-over. Cancelled there, nothing goes, and a send that was begun is ended from its note.</summary>
+		[TestMethod]
+		public void TheWaits_CanBeStoppedOnlyBeforeTheHandOver() {
+			List<(string,bool)> listWaits=new List<(string,bool)>();
+			ClaimRunWaiting Run(bool isStopped) => (text,isCancelAllowed,messageCancel,action) => {
+				listWaits.Add((text,isCancelAllowed));
+				action();//staff press Cancel while the API is at it
+				return !isStopped;
+			};
+			StandInBatch standInBatch=MakeBatch();
+			Assert.IsFalse(Send(standInBatch,new ClaimLaunchReport { FuncRunWaiting=Run(isStopped:true) }));
+			CollectionAssert.AreEqual(new[] { (LegacySender.TextWaitAsking,true) },listWaits);
+			CollectionAssert.AreEqual(new[] { LegacySender.TextStopped },_listShown);
+			Assert.AreEqual(("Sending","",0),(_api.ListSends.Single().Answer.State,standInBatch.Path_,standInBatch.CountReceived));
+			Recover();
+			Assert.AreEqual("NotSent",_api.ListSends.Single().Answer.State);
+			listWaits.Clear();
+			Assert.IsTrue(Send(MakeBatch(),new ClaimLaunchReport { FuncRunWaiting=Run(isStopped:false) }));
+			CollectionAssert.AreEqual(new[] { (LegacySender.TextWaitAsking,true),(LegacySender.TextWaitTelling,false) },listWaits);
+		}
+
+		///<summary>The API away at the result: it has not set the claims of the next insurance waiting yet, so nothing sends or prints them. Staff read which.</summary>
+		[TestMethod]
+		[DataRow("Send",LegacySender.TextNextNotSent)]
+		[DataRow("Print",LegacySender.TextNextNotPrinted)]
+		[DataRow("WaitingToSend",null)]
+		public void TheNextInsurancesClaims_ThatAreNotSent_AreNamed(string answer,string? text) {
+			ClaimsNextInsurance.FuncAskProgram=x => answer;
+			ClaimsNextInsurance.ActionSendProgram=x => Assert.Fail("sent");
+			ClaimsNextInsurance.ActionPrintProgram=x => Assert.Fail("printed");
+			ApiException apiException=Question("next_insurance_claims","WaitingToSend","Send","Print","DoNothing");
+			bool isAsked=false;
+			_api.ActionBefore=x => {
+				if(x=="beginLegacyClaimSend" && !isAsked) {
+					isAsked=true;
+					throw apiException;
+				}
+				if(x=="finishLegacyClaimSend") {
+					throw FakeLegacySendApi.Away(x);
+				}
+			};
+			Assert.IsTrue(Send(MakeBatch()));
+			StringAssert.Contains(_listShown.Single(),LegacySender.TextWentLater);
+			if(text==null) {
+				Assert.IsFalse(_listShown.Single().Contains("next insurance"));
+				return;
+			}
+			StringAssert.EndsWith(_listShown.Single(),text+"\r\n- The claim of Sample, Pat 777");
+		}
+		#endregion What the window shows meanwhile
 	}
 }

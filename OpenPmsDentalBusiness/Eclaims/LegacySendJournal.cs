@@ -1,11 +1,15 @@
 // LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 6.4): the program's own note of a send it asked the OpenPMS API about, kept on this computer from before the question until
 // the API has the result, so that a program or a computer that stops in between never makes a claim go twice, nor wait unsent unseen. One small file for each send, a line for each step, written to
-// the disk before the step is taken: IDs, times, and the paths of the batch's own files; no name, no text of a claim, no words of a connection.
+// the disk before the step is taken: IDs, times, and the batch's own files (path, size and hash); no name, no text of a claim, no words of a connection. The acknowledgment that came back with a
+// batch is kept until the API has it, protected by Windows for the Windows user, for some senders' acknowledgments quote what they refuse.
 //   Asking       the request and its key. No number yet, so nothing can have gone.
 //   Begun        the API gave the send its numbers. Nothing has gone.
-//   FileNamed    a file of the batch is about to be written, for a connection that uploads it itself. It alone sends nothing.
+//   FileNamed    a file of the batch is about to be written, for a connection that uploads it itself. It alone sends nothing, for nobody else uploads it: ClaimConnect's folder is the
+//                computer's own, the others upload the one file by its name, and WebMD's folder, of which every file goes, is held until its program ended (ClaimExportFolder.Hold). An older
+//                version of Open PMS on another computer does not know that it is held: a file of WebMD's that is gone after a stop may have gone with that one's (LegacyBatchFiles.MayBeTaken).
 //   HandingOver  from here on nobody knows: the batch is uploaded, or its file is written where the vendor's program takes it.
 //   Known        what became of it. Only the API has to hear it yet.
+//   ToShow       the API did not take it, or has it otherwise, and nobody was there: a person has to read it first (LegacySendRecovery.ShowLeft).
 //   Done         the API has it; the file is about to go.
 // The file is held open while the send runs: another program on this computer cannot take it, and one that ended lets go of it. It is in the Windows user's own profile (as DictationOutbox's), for
 // LegacySendRecovery acts on it: files are removed and sends are finished by what it says.
@@ -15,13 +19,83 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness.Eclaims {
-	public enum LegacySendStep { Asking,Begun,FileNamed,HandingOver,Known,Done }
+	public enum LegacySendStep { Asking,Begun,FileNamed,HandingOver,Known,ToShow,Done }
+
+	///<summary>What is at the path of a batch's file.</summary>
+	public enum LegacyFileFound {
+		///<summary>Nothing.</summary>
+		None,
+		///<summary>The batch's file, whole or cut short by a stop while it was written.</summary>
+		Own,
+		///<summary>Another batch's: the names begin again after 999, and some formats have one name for every batch, or for every send of a claim.</summary>
+		Other,
+		///<summary>Somebody has it open, or it is too short to tell whose it was.</summary>
+		NotKnown,
+	}
+
+	///<summary>A file of a batch as it is about to be written: where, and what tells it from another batch's of the same name. Immutable.</summary>
+	public sealed class LegacySendFile {
+		private const int HEAD_BYTES=512;
+		public string Path { get; }
+		public long Size { get; }
+		public string Sha256 { get; }
+		///<summary>Of its first 512 bytes, which name the sender, the time and the batch: a file that was cut short is known by them. "" for a shorter file.</summary>
+		public string Sha256Head { get; }
+
+		public LegacySendFile(string path,long size,string sha256,string sha256Head) {
+			Path=path;
+			Size=size;
+			Sha256=sha256;
+			Sha256Head=sha256Head;
+		}
+
+		public static LegacySendFile Of(string path,byte[] arrayBytes) {
+			return new LegacySendFile(path,arrayBytes.Length,GetHash(arrayBytes,arrayBytes.Length),arrayBytes.Length<HEAD_BYTES ? "" : GetHash(arrayBytes,HEAD_BYTES));
+		}
+
+		private static string GetHash(byte[] arrayBytes,int length) {
+			return Convert.ToHexString(SHA256.HashData(arrayBytes.AsSpan(0,length)));
+		}
+
+		public bool IsContent(byte[] arrayBytes) {
+			return arrayBytes.Length==Size && GetHash(arrayBytes,arrayBytes.Length)==Sha256;
+		}
+
+		public LegacyFileFound Find() {
+			return FindAt(Path);
+		}
+
+		public LegacyFileFound FindAt(string path) {
+			try {
+				using FileStream fileStream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+				if(fileStream.Length>Size) {
+					return LegacyFileFound.Other;
+				}
+				byte[] arrayBytes=new byte[fileStream.Length];
+				fileStream.ReadExactly(arrayBytes);
+				if(IsContent(arrayBytes) || Array.TrueForAll(arrayBytes,x => x==0)) {//empty, or as large as it was to be but never filled: the power failed
+					return LegacyFileFound.Own;
+				}
+				if(arrayBytes.Length==Size) {
+					return LegacyFileFound.Other;
+				}
+				return arrayBytes.Length<HEAD_BYTES ? LegacyFileFound.NotKnown : GetHash(arrayBytes,HEAD_BYTES)==Sha256Head ? LegacyFileFound.Own : LegacyFileFound.Other;
+			}
+			catch(Exception ex) when(ex is FileNotFoundException || ex is DirectoryNotFoundException) {
+				return LegacyFileFound.None;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return Directory.Exists(path) ? LegacyFileFound.None : LegacyFileFound.NotKnown;
+			}
+		}
+	}
 
 	///<summary>One line of a note: the step about to be taken, and what is new with it.</summary>
 	public sealed class LegacySendLine {
@@ -35,8 +109,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public long? LegacySendNum { get; set; }
 		public string? CommBridge { get; set; }
 		public string? Path { get; set; }
+		public long? Size { get; set; }
+		public string? Sha256 { get; set; }
+		public string? Sha256Head { get; set; }
 		public string? Result { get; set; }
 		public string? HandedOver { get; set; }
+		///<summary>Of a result the program found out after a stop: its own words. A connection's are not kept.</summary>
+		public string? Reason { get; set; }
+		///<summary>The claims of which nobody knows, when Result is only the others'.</summary>
+		public List<long>? ClaimNumsNotKnown { get; set; }
+		///<summary>Protected by Windows for the Windows user (LegacySendJournal.Protect).</summary>
+		public string? Acknowledgment { get; set; }
+		///<summary>Of the step ToShow: LegacyFinishOutcome.</summary>
+		public string? Outcome { get; set; }
 	}
 
 	///<summary>What the lines of a note come to.</summary>
@@ -53,10 +138,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public BeginLegacyClaimSendRequest Request { get; private set; }=new BeginLegacyClaimSendRequest();
 		public long LegacySendNum { get; private set; }
 		public EclaimsCommBridge CommBridge { get; private set; }
-		public List<string> ListPaths { get; }=new List<string>();
+		public List<LegacySendFile> ListFiles { get; }=new List<LegacySendFile>();
 		///<summary>Of the step Known: the specification's names.</summary>
 		public string Result { get; private set; }="";
 		public string HandedOver { get; private set; }="";
+		public string? Reason { get; private set; }
+		public List<long> ListClaimNumsNotKnown { get; private set; }=new List<long>();
+		public string? Acknowledgment { get; private set; }
+		public string Outcome { get; private set; }="";
 
 		internal void Add(LegacySendLine legacySendLine,LegacySendStep legacySendStep) {
 			if(DateTimeCreated==default) {
@@ -76,10 +165,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				CommBridge=eclaimsCommBridge;
 			}
 			if(!string.IsNullOrEmpty(legacySendLine.Path)) {
-				ListPaths.Add(legacySendLine.Path!);
+				ListFiles.Add(new LegacySendFile(legacySendLine.Path!,legacySendLine.Size??-1,legacySendLine.Sha256??"",legacySendLine.Sha256Head??""));
 			}
 			Result=legacySendLine.Result??Result;
 			HandedOver=legacySendLine.HandedOver??HandedOver;
+			Reason=legacySendLine.Reason??Reason;
+			ListClaimNumsNotKnown=legacySendLine.ClaimNumsNotKnown??ListClaimNumsNotKnown;
+			Acknowledgment=legacySendLine.Acknowledgment==null ? Acknowledgment : LegacySendJournal.Unprotect(legacySendLine.Acknowledgment);
+			Outcome=legacySendLine.Outcome??Outcome;
 		}
 	}
 
@@ -186,6 +279,33 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			_actionLog("LEGACY-SEND: "+line);
 		}
 
+		private static readonly byte[] _arrayEntropy=Encoding.ASCII.GetBytes("Open PMS - Dental claim sends, v1");
+		private const int ACKNOWLEDGMENT_CHARS_MAX=256*1024;
+
+		///<summary>For the note only: readable by this Windows user alone. Null when there is none, it is too large, or Windows cannot: then the acknowledgment is lost if the API is away.</summary>
+		internal static string? Protect(string? text) {
+			if(string.IsNullOrEmpty(text) || text.Length>ACKNOWLEDGMENT_CHARS_MAX) {
+				return null;
+			}
+			try {
+				return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(text),_arrayEntropy,DataProtectionScope.CurrentUser));
+			}
+			catch(CryptographicException ex) {
+				ApiLog.Write("LEGACY-SEND: an acknowledgment could not be kept: "+ex.GetType().Name);
+				return null;
+			}
+		}
+
+		internal static string? Unprotect(string text) {
+			try {
+				return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(text),_arrayEntropy,DataProtectionScope.CurrentUser));
+			}
+			catch(Exception ex) when(ex is CryptographicException || ex is FormatException) {
+				ApiLog.Write("LEGACY-SEND: a kept acknowledgment could not be read: "+ex.GetType().Name);
+				return null;
+			}
+		}
+
 		internal LegacySendLine MakeLine(LegacySendStep legacySendStep) {
 			return new LegacySendLine { Step=legacySendStep.ToString(),At=_timeProvider.GetUtcNow() };
 		}
@@ -227,8 +347,59 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>The notes that a program that ended left for this API, the oldest first, each held until it is disposed. One of a send that runs now cannot be opened and is left alone, as is
-		///one that cannot be read: the API ends its send by itself.</summary>
+		///one that cannot be read: the API ends its send by itself. Those that wait for a person are TakeToShow's.</summary>
 		public List<LegacySendNote> TakeLeft() {
+			return Take(x => x.Step!=LegacySendStep.ToShow);
+		}
+
+		public List<LegacySendNote> TakeToShow() {
+			return Take(x => x.Step==LegacySendStep.ToShow);
+		}
+
+		///<summary>The notes nobody comes for: another API's (its practice's database is not this one, so nothing of them can be told or shown here) and those that cannot be read, once they are
+		///older than dateTimeOldest. Their API said long ago that nobody knows. A result the API has not heard, or that nobody has read, stays.</summary>
+		public void RemoveOld(DateTimeOffset dateTimeOldest) {
+			if(!IsAny()) {
+				return;
+			}
+			foreach(string path in Directory.EnumerateFiles(_folder,"*"+EXTENSION).ToList()) {
+				try {
+					using(FileStream fileStream=new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None)) {
+						LegacySendEntry? legacySendEntry=null;
+						try {
+							legacySendEntry=Read(fileStream);
+						}
+						catch(JsonException) {
+							if(File.GetLastWriteTimeUtc(path)>=dateTimeOldest.UtcDateTime || IsResultIn(fileStream)) {
+								continue;
+							}
+						}
+						if(legacySendEntry!=null) {
+							if(legacySendEntry.Api==_api || legacySendEntry.DateTimeCreated>=dateTimeOldest || legacySendEntry.Step==LegacySendStep.Known || legacySendEntry.Step==LegacySendStep.ToShow) {
+								continue;
+							}
+							LegacyBatchFiles.Remove(legacySendEntry.CommBridge,legacySendEntry.ListFiles);//nothing left behind may go later
+						}
+					}
+					Log("an old note of a send goes, of another API or not readable: "+Path.GetFileName(path));
+					TryDelete(path);
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					continue;//in use
+				}
+			}
+		}
+
+		///<summary>Whether a note that cannot be read says all the same that a result is in it.</summary>
+		private static bool IsResultIn(FileStream fileStream) {
+			fileStream.Seek(0,SeekOrigin.Begin);
+			byte[] arrayBytes=new byte[Math.Min(fileStream.Length,FILE_BYTES_MAX)];
+			int count=fileStream.ReadAtLeast(arrayBytes,arrayBytes.Length,throwOnEndOfStream:false);
+			string text=Encoding.UTF8.GetString(arrayBytes,0,count);
+			return new[] { LegacySendStep.Known,LegacySendStep.ToShow }.Any(x => text.Contains("\"Step\":\""+x+"\"",StringComparison.Ordinal));
+		}
+
+		private List<LegacySendNote> Take(Func<LegacySendEntry,bool> funcIsWanted) {
 			List<LegacySendNote> listLegacySendNotes=new List<LegacySendNote>();
 			if(!IsAny()) {
 				return listLegacySendNotes;
@@ -243,7 +414,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						TryDelete(path);
 						continue;
 					}
-					if(legacySendEntry.Api!=_api) {
+					if(legacySendEntry.Api!=_api || !funcIsWanted(legacySendEntry)) {
 						fileStream.Dispose();
 						continue;
 					}

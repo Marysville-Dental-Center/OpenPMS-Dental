@@ -1350,7 +1350,7 @@ namespace OpenPmsDental{
 				}
 				return false;
 			}
-			string canadaRefusal=ClaimsLegacySetting.GetCanadaRefusal(ClaimsLegacySetting.GetOwner(),CultureInfo.CurrentCulture.Name);//LEGACY-SEND
+			string canadaRefusal=ClaimsLegacySetting.GetCanadaRefusal(ClaimsLegacySetting.TryGetOwner(),CultureInfo.CurrentCulture.Name);//LEGACY-SEND
 			if(canadaRefusal!="" && !isSilentUpdate) {
 				MsgBox.Show(canadaRefusal);
 				return false;

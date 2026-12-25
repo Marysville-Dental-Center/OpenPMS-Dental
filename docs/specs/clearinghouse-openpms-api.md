@@ -52,6 +52,8 @@ everywhere else the program uses the API.
 
 1. The 837 batch the program writes today (5010) is sent as it is to `submitClearinghouseBatch` (`POST /clearinghouse/batches`), with an
    `Idempotency-Key` made once per batch, so a retry after a dropped connection replays the first answer instead of sending the claims twice.
+   Without a sure answer the same batch is asked for again, for up to 130 seconds from the first try, with a progress window; then nobody knows
+   whether it was taken ([legacy-claims-sending.md](legacy-claims-sending.md#84-when-the-answer-cannot-be-trusted-ls-4)).
 2. The answer is the 999 (or a TA1), at once. The claims are marked sent and the batch's etrans saved as today (`SetClaimSentOrPrinted`),
    only once the API answered. A refusal (`400`, `422`, the API down) leaves the claims unsent, with the API's message.
 3. Then the acknowledgement is imported through the one import routine every report goes through, `Etranss.ProcessIncomingReport`, so it

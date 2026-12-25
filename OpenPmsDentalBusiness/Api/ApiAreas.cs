@@ -12,6 +12,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string CODE_NOT_SERVED="area_not_served";
 		public const string CODE_NOT_ANSWERING="api_not_answering";
 		public const string CODE_NO_ADDRESS="api_no_address";
+		public const string CODE_SETTING_NOT_READ="claims_setting_not_read";
 		public ApiArea ApiArea { get; }
 
 		///<summary>LEGACY-SEND: the same, when this computer or user cannot ask the API at all: its reason.</summary>
@@ -42,6 +43,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///</summary>
 		public static ApiAreaUnavailableException MakeClaimsNeedNewerApi(Exception? inner=null) {
 			return new ApiAreaUnavailableException(ApiArea.Claims,CODE_NOT_SERVED,"This version of Open PMS needs a newer OpenPMS API for claims. Ask the administrator to update it.",inner);
+		}
+
+		///<summary>LEGACY-SEND: whether the program or the API keeps the claims could not be read from the practice's database, so neither may be assumed.</summary>
+		public static ApiAreaUnavailableException MakeClaimsSettingNotRead() {
+			return new ApiAreaUnavailableException(ApiArea.Claims,CODE_SETTING_NOT_READ,"Open PMS could not read the claims setting in the practice's database, so nothing was sent or changed. Try "
+				+"again. If it stays so, restart Open PMS.",null);
 		}
 
 		public static ApiAreaUnavailableException MakeNotAnswering(ApiArea apiArea,string addressText,Exception? inner=null) {

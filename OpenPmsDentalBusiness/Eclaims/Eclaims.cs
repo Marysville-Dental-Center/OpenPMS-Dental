@@ -47,6 +47,19 @@ namespace OpenPmsDentalBusiness.Eclaims
 			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic,
 			ClaimLaunchReport claimLaunchReport=null)
 		{
+			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();//LEGACY-SEND: on which side of the hand-over a failed send failed
+			try {
+				return SendBatchHeld(clearinghouseClin,queueItems,medType,formClaimFormItemEdit,fillRenaissance,actionShow,isAutomatic,claimLaunchReport);
+			}
+			finally {
+				claimLaunchReport.ReleaseFolder();//WebMD's export folder, held since before the batch's file was written
+			}
+		}
+
+		private static bool SendBatchHeld(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,EnumClaimMedType medType,
+			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic,
+			ClaimLaunchReport claimLaunchReport)
+		{
 			Api.ClaimsSender claimsSender;
 			try {
 				claimsSender=Api.ApiClaims.GetSender();
@@ -60,7 +73,6 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return ClaimsSendRouted.SendBatch(queueItems,actionShow,claimLaunchReport:claimLaunchReport);
 			}
 			string messageText="";
-			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();//LEGACY-SEND: on which side of the hand-over a failed send failed
 			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Canadian){
 				actionShow(Lans.g("Eclaims","Cannot send Canadian claims as part of Eclaims.SendBatch."));
 				return false;
@@ -106,8 +118,9 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return false;
 			}
 			//Bug 36 (docs/specs/legacy-claims-sending.md): the claims were marked sent only after the hand-over. When the program, the computer or the database stopped in between, the
-			//clearinghouse had them and they waited to be sent as if they had never gone. Now nobody knows about them until it is known. The OpenPMS API knows its batches itself.
-			List<Etrans> listEtransInDoubt=clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi ? new List<Etrans>()
+			//clearinghouse had them and they waited to be sent as if they had never gone. Now nobody knows about them until it is known. The OpenPMS API knows its batches itself: a doubt about
+			//one of them is recorded only when it did not answer in the end (EndNotSent).
+			List<Etrans> listEtransInDoubt=clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi ? null
 				: UnconfirmedSends.Record(clearinghouseClin.HqClearinghouseNum,queueItems,etype,batchNum,messageText,GetWhereToLook(batchNum),Security.CurUser.UserNum);
 			ClaimLaunchResult claimLaunchResult=HandOver(clearinghouseClin,queueItems,batchNum,messageText,medType,claimLaunchReport,actionShow);
 			claimLaunchReport.IsUnconfirmed=claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown;
@@ -147,7 +160,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 					queueItems[j].ClaimStatus="S";
 				}
 			}
-			UnconfirmedSends.Remove(listEtransInDoubt);//each claim has its transaction of the send now
+			UnconfirmedSends.Remove(listEtransInDoubt??new List<Etrans>());//each claim has its transaction of the send now
 			if(claimLaunchResult.Acknowledgment!="") {
 				//CH-API: the acknowledgement matches the batch's claims by batch number, so it is imported after they are marked sent.
 				OpenPmsApiClearinghouse.ImportAck(clearinghouseClin,claimLaunchResult.Acknowledgment,Security.CurUser.UserNum);
@@ -194,9 +207,37 @@ namespace OpenPmsDentalBusiness.Eclaims
 		}
 
 		///<summary>Hands the batch over: launches the client program of this clearinghouse, or uploads the batch, if applicable. actionShow gets what staff should know at once although the
-		///claims went.</summary>
+		///claims went. isWaitShown: away from the window's thread, with its progress window; without it as before, but for the OpenPMS API's connection when an answer is lost.</summary>
 		internal static ClaimLaunchResult HandOver(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,string messageText,EnumClaimMedType medType,
-			ClaimLaunchReport claimLaunchReport,Action<string> actionShow,bool isApiAskedAgain=false)
+			ClaimLaunchReport claimLaunchReport,Action<string> actionShow,bool isWaitShown=false)
+		{
+			ClaimLaunchResult claimLaunchResult=null;
+			if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				//CH-API (docs/specs/clearinghouse-openpms-api.md, 3): the 837 to the OpenPMS API; its 999 or TA1 comes back at once. It asks staff in between, so it waits by itself.
+				claimLaunchResult=OpenPmsApiClearinghouse.Launch(clearinghouseClin,queueItems,batchNum,messageText,claimLaunchReport,isWaitShown);
+			}
+			else if(isWaitShown) {
+				claimLaunchReport.RunWaiting(Lans.g("Eclaims","Handing the claims over. Please wait until it is done..."),false,null,
+					() => claimLaunchResult=Launch(clearinghouseClin,batchNum,messageText,medType,claimLaunchReport,actionShow));
+			}
+			else {
+				claimLaunchResult=Launch(clearinghouseClin,batchNum,messageText,medType,claimLaunchReport,actionShow);
+			}
+			if(!claimLaunchResult.IsSent) {
+				return claimLaunchResult;
+			}
+			StringBuilder errorMessage=new StringBuilder();
+			if(Plugins.HookMethod(null,"Eclaims.SendBatch_afterClientProgramLaunch",clearinghouseClin,messageText,errorMessage)
+				&& errorMessage.Length > 0)
+			{
+				//LEGACY-SEND: this came after the hand-over above, and nothing was said.
+				return ClaimLaunchResult.NotKnown(errorMessage.ToString());
+			}
+			return claimLaunchResult;
+		}
+
+		private static ClaimLaunchResult Launch(Clearinghouse clearinghouseClin,int batchNum,string messageText,EnumClaimMedType medType,ClaimLaunchReport claimLaunchReport,
+			Action<string> actionShow)
 		{
 			ClaimLaunchResult claimLaunchResult=ClaimLaunchResult.Sent(ClaimHandedOver.FileWritten);
 			switch(clearinghouseClin.CommBridge) {
@@ -254,25 +295,11 @@ namespace OpenPmsDentalBusiness.Eclaims
 				case EclaimsCommBridge.VyneDental:
 					claimLaunchResult=VyneDental.Launch(clearinghouseClin,batchNum,claimLaunchReport:claimLaunchReport);
 					break;
-				case EclaimsCommBridge.OpenPmsApi:
-					//CH-API (docs/specs/clearinghouse-openpms-api.md, 3): the 837 to the OpenPMS API; its 999 or TA1 comes back at once.
-					claimLaunchResult=OpenPmsApiClearinghouse.Launch(clearinghouseClin,queueItems,batchNum,messageText,claimLaunchReport,isApiAskedAgain);
-					break;
 			}
 			void ShowNotStarted(string text,string separator) {
 				if(claimLaunchResult.HandedOver==ClaimHandedOver.FileWritten) {
 					actionShow(Lans.g("Eclaims",text)+separator+claimLaunchResult.Reason);
 				}
-			}
-			if(!claimLaunchResult.IsSent) {
-				return claimLaunchResult;
-			}
-			StringBuilder errorMessage=new StringBuilder();
-			if(Plugins.HookMethod(null,"Eclaims.SendBatch_afterClientProgramLaunch",clearinghouseClin,messageText,errorMessage)
-				&& errorMessage.Length > 0)
-			{
-				//LEGACY-SEND: this came after the hand-over above, and nothing was said.
-				return ClaimLaunchResult.NotKnown(errorMessage.ToString());
 			}
 			return claimLaunchResult;
 		}

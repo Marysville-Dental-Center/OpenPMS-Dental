@@ -147,11 +147,21 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Whether a begin that failed may have begun the send all the same: it went out and no answer came, the API or what is before it failed, or the answer cannot be read.</summary>
 		public static bool MayHaveBegun(ApiException apiException) {
+			if(apiException.IsEarlierTryLost && IsNotAsked(apiException)) {
+				return true;//the first try's answer was lost, and this one is no answer about the begin
+			}
 			if(apiException.OperationId!=ApiOperations.BeginLegacyClaimSend.OperationId) {
 				return false;//the session: the begin itself was not asked
 			}
 			return apiException is ApiUnavailableException apiUnavailableException ? apiUnavailableException.MayHaveReachedApi
 				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300);
+		}
+
+		///<summary>Whether the API did not look at the begin: no answer, or one of the session or the server. Any other refusal says that its key began nothing, for the API looks for the key
+		///first.</summary>
+		public static bool IsNotAsked(ApiException apiException) {
+			return apiException.Status==0 || apiException.Status==401 || apiException.Status==403 || apiException.Status==408 || apiException.Status==429 || apiException.Status>=500
+				|| (apiException.Status>=200 && apiException.Status<300);
 		}
 	}
 }

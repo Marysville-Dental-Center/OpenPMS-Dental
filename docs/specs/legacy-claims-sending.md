@@ -268,12 +268,22 @@ not being sent again, and raises an alert in either case.
 ### 6.4 What happens after a stop at each point
 
 The program keeps a small journal on the computer, one file per send: the request and the key it asks with, the send's number, and the step it is about to take, written to the
-disk **before** the step (`LegacySendJournal`). IDs, times, and the paths of the batch's own files (LS-4: they are removed after a stop, and a clinic's own export folder
-cannot be told from the IDs); no name, no text of a claim, no words of a connection. The file is held open while the send runs, so another program on the computer cannot
+disk **before** the step (`LegacySendJournal`). IDs, times, and the batch's own files with their path, size and hash (LS-4: they are removed after a stop, and a clinic's own export
+folder cannot be told from the IDs); no name, no text of a claim, no words of a connection. The acknowledgment that came back with the batch is kept until the API has it, protected by
+Windows for the Windows user: the OpenPMS API's own holds control numbers, positions and codes only, but a 999 may quote what it refuses. The file is held open while the send runs, so another program on the computer cannot
 take a running send for one that stopped.
 
 **Where the hand-over begins** (LS-4). For a connection that uploads the batch, with the upload. For one whose program, or staff, take a file from the folder, with the writing
 of the file: a program that is running may take it at once.
+
+**Only the batch's own file is removed** (LS-4), known by its hash, or, cut short by the stop, by its first 512 bytes: RECS and Dutch claims have one name for every batch or every send, and
+X12 numbers repeat after 999, so another batch's file may stand there, whose claims count as sent. It is done once; what it came to is noted before the API is told, and not done again while the API
+is away.
+
+**WebMD's folder is held** (LS-4) from before the batch's file is written until the vendor's program ended, by a file that is held open in `NotSent`: that program uploads every file of the folder, so
+two computers with one folder would send each other's. A second sender, or a report retrieval, is told to try again; nothing of it is written, so its claims certainly did not go. A folder of its own
+for each send was not chosen: nobody can say that the vendor's program takes any path. An older version of Open PMS does not know that the folder is held. So another batch's file that comes after this one's, or a
+file of this batch that is gone, makes the result `Unknown`, after a stop too.
 
 **In the Windows user's own profile** (LS-4), because the program removes files and ends sends by what the journal says, so nobody else's account may write it. A send that
 another Windows user of the computer left is ended by the API's clock: not known, and a person.
@@ -286,10 +296,14 @@ over and the result is `NotSent`: a person may have settled the send meanwhile, 
 | Before Begin's answer is stored by the API | the program has no number, so nothing can have gone | the API ends the record itself as `NotSent` and removes its rows |
 | The answer lost on the way | nothing sent yet | the call is made twice with the same key; if no answer comes, nothing goes, and `NotSent` from the journal within minutes: the same key gives the send, or, for another user of the program, the API's list does |
 | After Begin, before the hand-over | the journal says so | with the next heartbeat after a sign-in on that computer, or before its next send: the file removed, then `NotSent`, by itself |
-| During the hand-over | nobody knows | `Unknown`: by the program at its next sign-in, or by the API when `DateTimeExpected` passes. The OpenPMS API connection asks again with its batch key while the program runs, and knows; after a stop the batch's text is gone, and asking again could send it now, so the program looks for the claim's delivery instead: there is one, `Sent`; none proves nothing, `Unknown` |
-| After the hand-over, before Result | the journal says it was taken | the same way: `Sent`, by itself; the text from the archive copy when there is one, else none |
+| During the hand-over | nobody knows | `Unknown`: by the program at its next sign-in, or by the API when `DateTimeExpected` passes. The OpenPMS API connection asks again with its batch key while the program runs, until 130 seconds after the first try began (section 8.4), and knows; after a stop, or when that gave no answer, the batch's text is gone, and asking again could send it now, so the program looks for the claim's delivery instead: there is one, `Sent`; none after 5 minutes proves nothing, `Unknown` |
+| After the hand-over, before Result | the journal says it was taken | the same way: `Sent`, by itself; the text from the archive copy when its hash is this batch's, else none; the acknowledgment from the journal |
 | The API away at Result | the program knows | Result is told from the journal, with every heartbeat (3 minutes) and before the next send, whatever window is open; staff read "The claims went out. Open PMS will record it when the OpenPMS API is back." |
+| The API refuses a late Result (it does not know the send, or has it settled another way) | nobody is at the window that sent it | a person reads it, with the claims' names, at once on that computer or before its next send; the journal's note stays until then (LS-4). Not when the program itself did not know: a person's word, or the insurance's, stands |
 | The computer never comes back | - | `Unknown` after `DateTimeExpected`; a person |
+
+**The journal is cleaned** (LS-4). After 30 days a note goes, also one of another API's address or one that cannot be read, but never one that holds a result nobody has heard: of this practice, it is
+shown; of another address it stays, for its claims cannot be named here.
 
 **Evidence settles it too.** An acknowledgment for the batch, a 277 or an ERA for the claim, or a Canadian answer to its sequence number proves that it went: the import
 makes the send `Sent`, closes the alert and says so in the claim's history. Silence proves nothing: the API never decides "not sent" from time alone.
@@ -414,6 +428,12 @@ keeps them listed as routed, and a test fails on a direct write with the setting
 
 ### 8.3 What the windows show with the setting on
 
+**No window freezes** (LS-4): each call that may take minutes (the API, the hand-over, a validation) runs beside the program's progress window. Cancel is offered before the hand-over: nothing goes
+then, and a send that was begun is ended from the journal. During the hand-over and the result it is not. The file itself is made on the window's thread, for Renaissance's needs the claim form's window.
+
+**The next insurance's claims** that staff wanted sent or printed are named when Result was not recorded at once (LS-4): the API sets them waiting when it hears of the send, and nothing sends them then.
+
+
 Places by [ui-organization.md](ui-organization.md): no new window, menu item or toolbar button (U1, U12); the state shows where the claim is.
 
 | Window | Shows |
@@ -428,6 +448,18 @@ Places by [ui-organization.md](ui-organization.md): no new window, menu item or 
 With the API away nothing is sent: "The OpenPMS API does not answer, so no claim was sent." Gallery at 100% and 150%: Send Claims with a claim being sent and one unknown,
 Edit Claim the same, Clearinghouses. A new how-to guide, "Send claims through your own clearinghouse connection", with what to do about an unknown send; the texts in [the
 API connection's guide](../how-to/send-claims-through-the-openpms-api.md) that say who makes claims.
+
+### 8.4 When the answer cannot be trusted (LS-4)
+
+**The setting could not be read.** A missing row is the program's area, as released. A row that could not be read says nothing: nothing is sent or written, and staff read so
+(`ApiAreaUnavailableException.MakeClaimsSettingNotRead`). What was read last holds while the program has it in its cache, which a failed refresh leaves as it is. This holds at every practice.
+
+**The OpenPMS API as the connection.** Its transport tries a request once more by itself when the connection breaks, and the second answer may be about the first try. So `409`
+`idempotency_in_progress` and `record_busy`, a server error and a break all mean that the batch may be taken. The program asks for the very same batch, under the same key, until 130 seconds after the
+first try began: the API keeps the key for 120 seconds, and the same request then runs anew, after it has looked for the batch. An acknowledgement is sure, and so is a refusal: nothing was taken. Neither
+in time, or staff stop waiting: `Unknown`. The same rule holds while the program owns the area, where such a batch was "not sent" until now (bug 40).
+
+**No file, no "sent".** With **Use Claim Export Path** off no file is made. Only EDS, EDS Medical and the OpenPMS API take the claims without one; for the others a send is refused before Begin.
 
 ## 9. The order of releases, and changing the setting
 
@@ -537,7 +569,7 @@ and how a claim is marked of which nobody knows whether it went: [port note](../
 | 21 **!** | CanadianOutput.cs:1228-1229; Clearinghouses.cs:614 | an answer from a carrier not in the list stops the fetch after the item left the mailbox: its payment is not posted, in the automatic fetch without a word | Program, API |
 | 22 | Canadian.cs:88-198 | the row is written before the checks: a refused send stays in the history as if sent | API |
 | 23 | Clearinghouses.cs:114-138; Etranss.cs:361-369, 373-424 | numbers are read, then written: two computers can get the same one | API |
-| 24 | X837_5010.cs:672; X837_4010.cs:663 | building the file, for a validation too, writes the whole claim over another computer's change | API |
+| 24 | X837_5010.cs:672; X837_4010.cs:663 | building the file, for a validation too, writes the whole claim over another computer's change | **Fixed (LS-4)** where the API keeps the claims: the fee is in the file only |
 | 25 | FormClaimEdit.cs:3274-3279, 3458-3460 | the dates sent and resent are saved before the send, and stay when it fails | **Fixed (LS-0):** saved once the claim went |
 | 26 | Clearinghouses.cs:503-517; FormOpenDentalThreads.cs:268 | "last retrieved" is set before the fetch, and its errors are swallowed: a failed fetch waits for the next day, unseen | Program: retry, and an alert |
 | 27 | FormClaimEdit.cs:4389-4391 | the secondary's result replaces the primary's: a primary received as no payment is not followed up | API |
@@ -553,6 +585,11 @@ and how a claim is marked of which nobody knows whether it went: [port note](../
 | 37 **!** | Lantek.cs, VyneDental.cs | their program does not start because it is running already, and has taken the file: "Error sending", and the claims are sent again, **twice** | **Fixed (LS-4):** the file is gone, so it is not known |
 | 38 **!** | x837Controller.cs (`SendBatch`) | an X12 file cut short (no space left) stays in the folder for the vendor's program, and its claims are sent again | **Fixed (LS-4):** it is removed |
 | 39 **!** | Dutch.cs (`SendBatch`) | a file for each claim: when one cannot be saved, those before it stay in the folder, and all the batch's claims are sent again, **twice** | **Fixed (LS-4):** they are taken back; one already taken makes it not known |
+| 40 **!** | OpenPmsApiClearinghouse.cs (`SendBatch`); ApiTransport.cs (`SendWithRetry`) | the OpenPMS API as the connection: the connection breaks, or the API is busy or fails, after the batch arrived: "Error sending", and the claims are sent again under the next number, **twice** | **Fixed (LS-4):** the same batch is asked for again; without a sure answer it is not known |
+| 41 **!** | ClaimHandOver.cs (`TakeBack`); x837Controller.cs | a file of a failed batch that cannot be deleted (somebody has it open) counted as not sent, and stayed to be sent | **Fixed (LS-4):** not known |
+| 42 **!** | WebMD.cs | two computers with one export folder: between the look into the folder and the upload another's file could come, and go **twice** | **Fixed (LS-4):** the folder is held (section 6.4) |
+| 43 **!** | Eclaims.cs (`SendBatch`) | **Use Claim Export Path** off: no file is made, and a connection that takes files says "sent" | **Fixed (LS-4)** where the API keeps the claims (section 8.4); the released way waits for the owner's answer |
+| 44 **!** | ForkSettings.cs; ClaimsLegacySetting.cs | the setting cannot be read, and the claims go the program's own way, although the API may keep them | **Fixed (LS-4):** nothing goes |
 | A1 | `era_posting.rs` | no second importer, as this design first said: the specification's words were wrong and are corrected. What was wrong: `EraPosting` did not look at Edit Claim's record lock, so with the setting on the window's save could take a posted payment back | API: written, it waits until the window closes |
 | A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API, LS-2: only a claim waiting for its seat counts |
 | A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API, LS-2 |

@@ -3342,7 +3342,7 @@ namespace OpenPmsDental{
 				//No general missing data, but can send attachments electronically.  Check the clearinghouse for missing data.
 				ClaimConnect.ValidateClaimResponse validateClaimResponse=null;
 				try {
-					validateClaimResponse=ClaimConnect.ValidateClaim(_claim,true);
+					validateClaimResponse=ClaimL.ValidateClaimConnect(_claim);
 				}
 				catch(ODException ex) {
 					//ODExceptions should have already been translated to reduce the number of times a message needs translating
@@ -3397,7 +3397,7 @@ namespace OpenPmsDental{
 					EnumClaimMedType enumClaimMedType=claimSendQueueItemsArrayCA[0].MedType;
 					using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
 					ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed,FuncAskWarning=ClaimL.AskWarning,
-						Context=LegacySendContext.EditClaim,IsResendReplacement=_isResendReplacement };
+						FuncRunWaiting=ClaimL.RunWaiting,Context=LegacySendContext.EditClaim,IsResendReplacement=_isResendReplacement };
 					bool isSent;
 					if(!ResendClaimRouted(claimLaunchReport,out isSent)) {
 						isSent=Eclaims.SendBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,
@@ -4583,7 +4583,7 @@ namespace OpenPmsDental{
 					//Validating for attachments is currently only supported for ClaimConnect customers
 					ClaimConnect.ValidateClaimResponse validateClaimResponse=null;
 					try {
-						validateClaimResponse=ClaimConnect.ValidateClaim(_claim,true);
+						validateClaimResponse=ClaimL.ValidateClaimConnect(_claim);
 					}
 					catch(ODException ex) {
 						MessageBox.Show(ex.Message);

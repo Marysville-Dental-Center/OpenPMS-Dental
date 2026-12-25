@@ -48,6 +48,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public long CardTransactionNum { get; internal set; }
 		///<summary>MA-ROUTE-LEDGER: with entered_since, what the same user entered after this save had stopped; null for every other answer.</summary>
 		public Ledger.EnteredSince? EnteredSince { get; internal set; }
+		///<summary>LEGACY-SEND: an earlier try of the same request went out and got no answer, so the API may have done what it asked, whatever this answer to a later try says.</summary>
+		public bool IsEarlierTryLost { get; internal set; }
 
 		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
 			:base(message,inner)

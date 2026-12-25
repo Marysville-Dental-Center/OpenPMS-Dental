@@ -314,6 +314,13 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **Renaissance:** a claim whose file could not be saved is no longer marked sent.
 - **Lantek and Vyne Dental:** when their program was running already and took the claims, Open PMS says that it does not know whether they went, instead of "Error sending" ([port note](../port-notes/LEGACY-LS4.md)).
 - **Clearinghouses whose own program picks up the claim file:** a file that could not be written whole, on a full disk for example, is removed. It stayed there to be sent, and its claims waited to be sent again.
+  One that cannot be removed, because another program has it open, is no longer called not sent.
+- **Clearinghouses with a file for each claim (Dutch claims):** when one file of a batch could not be saved, those before it stayed to be picked up, while all the batch's claims waited to be sent again. They are taken back now.
+- **Claims sent through the OpenPMS API's connection, with Legacy Open Dental claims on:** when the connection broke, Open PMS said "Error sending" although the API may have had the claims, and they could go twice. It now asks
+  again for up to two minutes whether the API has them. If there is no answer, it says that nobody knows, and asks before they are sent again ([port note](../port-notes/LEGACY-LS4.md)).
+- **ChangeHealthcare (WebMD) with one export folder for several computers:** one computer sends at a time; another is asked to try again. Two at once could send each other's claims.
+- **Checking a claim with DentalXChange no longer writes to it:** with Legacy Open Dental claims off, making the claim's file for the check wrote the claim's fee again, and with it the rest of the claim as this computer had read it.
+- **When the claims setting cannot be read** from the practice's database, no claim is sent, and Open PMS says so. It took the setting for on.
 - **RAMQ:** Open PMS cannot upload to RAMQ, and says so now. It makes the file for you to upload, and the claims wait until you set them to Sent. **Claims it marked sent before were not sent by it: check them with RAMQ.**
 - **CDAnet:** when no answer comes, the claim's message is taken back and Open PMS says that it does not know whether it went; a rejected reversal is told.
 - **MercuryDE and Denti-Cal reports:** one that fails to download is fetched the next time, and none is imported twice because of it.

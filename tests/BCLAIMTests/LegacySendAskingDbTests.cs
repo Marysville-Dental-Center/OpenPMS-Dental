@@ -246,6 +246,23 @@ namespace BCLAIMTests {
 			Assert.IsTrue(Send(clearinghouse,null,claim));
 			Assert.AreEqual(claim.ClaimFee-12.5,Claims.GetClaim(claim.ClaimNum).ClaimFee,"As before, when the program owns the claims.");
 		}
+
+		///<summary>Bug 24: with the setting off the OpenPMS API writes the claims, but the program still makes 837s, for a claim's validation: each wrote the fee to the claim.</summary>
+		[TestMethod]
+		public void AFeeThatDiffers_IsNotWritten_WithTheSettingOff() {
+			ApiClaims.FuncIsSendingTheApisOverride=() => true;
+			foreach(ElectronicClaimFormat electronicClaimFormat in new[] { ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837D_4010 }) {
+				Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.ClaimConnect,electronicClaimFormat);
+				Claim claim=InsertClaim(feeOff:12.5);
+				string fee=(claim.ClaimFee-12.5).ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
+				string text="";
+				WhileTheApiKeeps(() => text=x837Controller.GenerateBatch(clearinghouse,new List<ClaimSendQueueItem> { GetQueueItem(claim.ClaimNum) },41,EnumClaimMedType.Dental));
+				StringAssert.Contains(text,"*"+fee+"*");
+				Assert.AreEqual(claim.ClaimFee,Claims.GetClaim(claim.ClaimNum).ClaimFee,electronicClaimFormat.ToString());
+				x837Controller.GenerateBatch(clearinghouse,new List<ClaimSendQueueItem> { GetQueueItem(claim.ClaimNum) },42,EnumClaimMedType.Dental);
+				Assert.AreEqual(claim.ClaimFee-12.5,Claims.GetClaim(claim.ClaimNum).ClaimFee,"As before, when the program owns the claims.");
+			}
+		}
 		#endregion Every connection, the same bytes
 
 		#region What does not go
@@ -266,6 +283,29 @@ namespace BCLAIMTests {
 			}
 		}
 
+		///<summary>Bug 40, as released: the program owns the claims and hands them to the OpenPMS API's clearinghouse, whose answer is lost. "Error sending" was said, and they waited to be sent again.
+		///</summary>
+		[TestMethod]
+		public void AsReleased_ALostAnswerOfTheApisConnection_IsInDoubt() {
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.OpenPmsApi);
+			foreach((int status,string code,bool isInDoubt) in new[] { (409,"idempotency_in_progress",true),(409,"record_busy",true),(504,"gateway_timeout",true),(400,"not_x12",false),(503,"evidence_unavailable",false) }) {
+				Claim claim=InsertClaim();
+				OpenPmsApiClearinghouse.FuncGetSessionForTests=() => throw FakeLegacySendApi.Refuse("submitClearinghouseBatch",status,code);
+				try {
+					_listShown.Clear();
+					ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { FuncRunWaiting=(text,isCancelAllowed,messageCancel,action) => false };//staff stop waiting
+					Assert.IsFalse(Send(clearinghouse,claimLaunchReport,claim));
+					Assert.AreEqual(isInDoubt,claimLaunchReport.IsUnconfirmed,code);
+					Assert.AreEqual(isInDoubt,UnconfirmedSends.GetForClaims(new List<long> { claim.ClaimNum }).ContainsKey(claim.ClaimNum),"Recorded, so that it is asked about before the next send.");
+					StringAssert.StartsWith(_listShown.Single(),isInDoubt ? "It is not known" : "Error sending.");
+					Assert.AreEqual("W",Claims.GetClaim(claim.ClaimNum).ClaimStatus);
+				}
+				finally {
+					OpenPmsApiClearinghouse.FuncGetSessionForTests=null;
+				}
+			}
+		}
+
 		///<summary>The checks that need no number come before the API is asked.</summary>
 		[TestMethod]
 		public void WhatIsWrongWithTheSetup_IsSaid_BeforeTheApiIsAsked() {
@@ -273,6 +313,16 @@ namespace BCLAIMTests {
 			Clearinghouse clearinghouseNoFolder=InsertClearinghouse(EclaimsCommBridge.Renaissance,ElectronicClaimFormat.Renaissance);
 			clearinghouseNoFolder.ExportPath=Path.Combine(_kit.Folder,"gone")+"\\";
 			Clearinghouse clearinghouseRecs=InsertClearinghouse(EclaimsCommBridge.RECS);
+			//No file is made for a connection that takes the claims from one: "sent" was said, and nothing had gone.
+			foreach(EclaimsCommBridge eclaimsCommBridge in new[] { EclaimsCommBridge.None,EclaimsCommBridge.PostnTrack,EclaimsCommBridge.Inmediata,EclaimsCommBridge.WebMD,EclaimsCommBridge.ClaimConnect,
+				EclaimsCommBridge.MercuryDE })
+			{
+				_listShown.Clear();
+				Clearinghouse clearinghouseNoFile=InsertClearinghouse(eclaimsCommBridge);
+				clearinghouseNoFile.IsClaimExportAllowed=false;
+				WhileTheApiKeeps(() => Assert.IsFalse(Send(clearinghouseNoFile,null,claim)));
+				StringAssert.EndsWith(_listShown.Single(),LegacySender.TextNoFile);
+			}
 			foreach((Clearinghouse clearinghouse,string text) in new[] { (clearinghouseNoFolder,"Go to Setup"),(InsertClearinghouse(EclaimsCommBridge.None,ElectronicClaimFormat.None),"has no claim format"),
 				(InsertClearinghouse(EclaimsCommBridge.BCBSGA),"was removed from Open PMS - Dental"),(InsertClearinghouse(EclaimsCommBridge.ITRANS,ElectronicClaimFormat.Canadian),"Cannot send Canadian claims"),
 				(InsertClearinghouse(EclaimsCommBridge.Ramq,ElectronicClaimFormat.Ramq),"does not send to Canada's claim network") })
@@ -316,7 +366,7 @@ namespace BCLAIMTests {
 			Assert.AreEqual("NotSent",_api.ListSends.Single().Answer.State);
 			Assert.AreEqual(1,_listShown.Count);
 			string source=File.ReadAllText(Path.Combine(FindRoot(),"OpenPmsDentalBusiness","Eclaims","x837Controller.cs")).Replace("\r\n","\n");
-			StringAssert.Contains(source,"if(File.Exists(saveFile)) {//LEGACY-SEND, bug 38","No disk is filled here: what follows a file cut short is looked for in the source.");
+			StringAssert.Contains(source,"legacyFileFound==LegacyFileFound.NotKnown) {//LEGACY-SEND, bug 38","No disk is filled here: what follows a file cut short is looked for in the source.");
 		}
 
 		private static string FindRoot() {
@@ -489,6 +539,50 @@ namespace BCLAIMTests {
 			}
 			finally {
 				SetRow(ClaimsLegacySetting.KEY_SENDING_ONLY,null);
+				SetRow(ClaimsLegacySetting.KEY_LEGACY,legacyOld);
+			}
+		}
+
+		///<summary>A setting that could not be read is not a setting that is missing: nothing is sent the old way, at any practice, and staff read why. What was read last holds while it is there.
+		///</summary>
+		[TestMethod]
+		public void ASettingThatCannotBeRead_SendsNothing() {
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiClaims.FuncIsSendingTheApisOverride=null;
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.EDS);
+			Claim claim=InsertClaim();
+			string? legacyOld=ForkSettings.GetCachedOrDefault(ClaimsLegacySetting.KEY_LEGACY,null);
+			int countPosts=0;
+			ClaimHandOver.FuncPostForTests=(url,contentType,arrayBytes) => {
+				countPosts++;
+				return "<content><body>ok</body></content>";
+			};
+			string written=GetWritten();
+			DataCore.NonQ("ALTER TABLE forksetting RENAME COLUMN SettingValue TO SettingValueAway");//the table is there, and reading it fails
+			try {
+				Assert.AreEqual(ClaimsSender.Program,ApiClaims.GetSender(),"Read before.");
+				ForkSettings.ClearCache();
+				Assert.IsFalse(Send(clearinghouse,null,claim));
+				Assert.AreEqual(ApiAreaUnavailableException.MakeClaimsSettingNotRead().Message,_listShown.Single());
+				Assert.AreEqual((0,written),(countPosts,GetWritten()));
+				Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiClaims.IsClaimsAreaServed());
+				Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiClaims.IsProgramSendingForApi());
+				Assert.ThrowsExactly<ODException>(() => LegacyRequests.IsUsed());
+				Assert.IsTrue(OpenPmsApiClearinghouse.IsClaimsAreaTheApis());
+				Assert.IsFalse(ApiClaims.IsClaimsAreaServedKept() || ApiClaims.IsSendingTheApisKept());
+				Assert.ThrowsExactly<ApiAreaUnavailableException>(() => Etranss.SetCanadianEtransFields(new Etrans { Etype=EtransType.Claim_CA,ClaimNum=claim.ClaimNum,PatNum=claim.PatNum }));
+				Assert.AreEqual("",ClaimsLegacySetting.GetCanadaRefusal(ClaimsLegacySetting.TryGetOwner(),"en-CA"));
+			}
+			finally {
+				DataCore.NonQ("ALTER TABLE forksetting RENAME COLUMN SettingValueAway TO SettingValue");
+				ForkSettings.GetTableFromCache(true);
+			}
+			//No row at all is the released default.
+			try {
+				SetRow(ClaimsLegacySetting.KEY_LEGACY,null);
+				Assert.AreEqual(ClaimsAreaOwner.Program,ClaimsLegacySetting.GetOwner());
+			}
+			finally {
 				SetRow(ClaimsLegacySetting.KEY_LEGACY,legacyOld);
 			}
 		}

@@ -64,6 +64,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 	}
 
+	///<summary>Runs work that may take minutes away from the window's thread, with a progress window: its text, whether Cancel is offered, and the question before it (null: none). True when
+	///the work ended; false when staff stopped waiting: it may still run then, and what it finds is not looked at any more. What the work throws goes on.</summary>
+	public delegate bool ClaimRunWaiting(string text,bool isCancelAllowed,string? messageCancel,Action action);
+
 	///<summary>What a send tells besides its result, and what its caller tells the send. Made by the caller, one per send.</summary>
 	public class ClaimLaunchReport {
 		///<summary>True when the claims were not marked sent but the receiver may have them: they are neither sent nor simply waiting.</summary>
@@ -85,8 +89,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public bool? IsResendReplacement;
 		///<summary>The OpenPMS API wrote the security log's line of the send, so its caller writes none.</summary>
 		public bool IsLoggedByApi;
-		///<summary>Set for the file of a batch the OpenPMS API was asked about: told each file's path before it is written; false: too late, nothing is written.</summary>
-		internal Func<string,bool>? FuncBeforeFile;
+		///<summary>Set by a window. Null: the work runs where it is.</summary>
+		public ClaimRunWaiting? FuncRunWaiting;
+		///<summary>Set for the file of a batch the OpenPMS API was asked about: told each file's path and content before it is written; false: too late, nothing is written.</summary>
+		internal Func<string,byte[],bool>? FuncBeforeFile;
+		///<summary>The export folder that no other send may use until this one is over (ClaimExportFolder.Hold); null for none.</summary>
+		private IDisposable? _folderHeld;
 		///<summary>Claims of a format with a file each, whose result is not the batch's.</summary>
 		internal readonly Dictionary<long,ClaimSendOutcome> DictOutcomes=new Dictionary<long,ClaimSendOutcome>();
 		///<summary>The API refused because of an earlier send of a claim, which it is still at or which may have reached the payer. Nothing went now, but "not sent" would be wrong.</summary>
@@ -98,6 +106,28 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(text!="") {
 				Notice+=(Notice=="" ? "" : "\r\n")+text;
 			}
+		}
+
+		internal bool RunWaiting(string text,bool isCancelAllowed,string? messageCancel,Action action) {
+			if(FuncRunWaiting!=null) {
+				return FuncRunWaiting(text,isCancelAllowed,messageCancel,action);
+			}
+			action();
+			return true;
+		}
+
+		///<summary>Holds the folder until ReleaseFolder. False: another send has it. A folder that cannot be held at all (its rights) is used without, as before.</summary>
+		internal bool HoldFolder(string folder) {
+			if(_folderHeld!=null) {
+				return true;
+			}
+			_folderHeld=ClaimExportFolder.Hold(folder,out bool isInUse);
+			return !isInUse;
+		}
+
+		internal void ReleaseFolder() {
+			_folderHeld?.Dispose();
+			_folderHeld=null;
 		}
 	}
 
@@ -175,17 +205,23 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>False: too late, the file is not written (ClaimLaunchReport.FuncBeforeFile).</summary>
-		internal bool IsInTime(string path) {
-			return _claimLaunchReport?.FuncBeforeFile==null || _claimLaunchReport.FuncBeforeFile(path);
+		internal bool IsInTime(string path,string text) {
+			return _claimLaunchReport?.FuncBeforeFile==null || _claimLaunchReport.FuncBeforeFile(path,GetBytes(text));
+		}
+
+		///<summary>The text as File.WriteAllText and StreamWriter write it.</summary>
+		private static byte[] GetBytes(string text) {
+			return new UTF8Encoding(false).GetBytes(text);
 		}
 
 		///<summary>After a batch that failed half way: removes the files that are still there. A claim of which one is gone, or cannot be removed, may go or have gone: the report says so,
-		///of the batch and of the claim.</summary>
+		///of the batch and of the claim. (Both formats' files are taken by the vendor's program, or by staff.)</summary>
 		internal static void TakeBack(List<ClaimFiles> listClaimFiles,ClaimLaunchReport? claimLaunchReport) {
 			foreach(ClaimFiles claimFiles in listClaimFiles) {
 				bool isTaken=claimFiles.ListPaths.Exists(x => !File.Exists(x));
 				foreach(string path in claimFiles.ListPaths.FindAll(x => File.Exists(x))) {
 					if(!ClaimExportFolder.TryDelete(path)) {
+						isTaken=true;//it stays, or somebody has it open at this moment
 						claimLaunchReport?.AddNotice(Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+path);
 					}
 				}
@@ -208,6 +244,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		public static string GetFileName(int batchNum) {
 			return "claims"+batchNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+".txt";
+		}
+
+		private const string FILE_HOLD="Sending.lock";
+
+		///<summary>Keeps every other send away from a folder of which the vendor's program uploads all files (WebMD), from before the batch's file is written until that program ended: another
+		///computer's file would go too, or its program would take this one. A file that is held open, in FolderNotSent, where nothing is sent from; Windows lets go of it when the program or the
+		///computer stops. isInUse: another send has it. Null without isInUse: it cannot be held (the rights on the folder).</summary>
+		public static IDisposable? Hold(string folder,out bool isInUse) {
+			const int SHARING_VIOLATION=unchecked((int)0x80070020);
+			isInUse=false;
+			try {
+				string folderNotSent=Path.Combine(folder,FolderNotSent);
+				Directory.CreateDirectory(folderNotSent);
+				return new FileStream(Path.Combine(folderNotSent,FILE_HOLD),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				isInUse=ex.HResult==SHARING_VIOLATION;
+				Log(isInUse ? "another send uses the folder." : "the folder could not be held: "+ex.GetType().Name);
+				return null;
+			}
 		}
 
 		///<summary>Whether the file has the name the program gives a batch's file.</summary>

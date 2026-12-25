@@ -23,8 +23,36 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		{
 			//called from Eclaims and FormClaimReports.cs. Clinic-level clearinghouse passed in.
 			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();
-			bool isOk=Launch(clearinghouseClin,batchNum,isSilent,progress,claimLaunchReport,out string errorMessage);
+			bool isOk;
+			string errorMessage;
+			try {
+				isOk=Launch(clearinghouseClin,batchNum,isSilent,progress,claimLaunchReport,out errorMessage);
+			}
+			finally {
+				claimLaunchReport.ReleaseFolder();
+			}
 			return ClaimLaunchResult.Of(isOk,claimLaunchReport.IsUnconfirmed,errorMessage);
+		}
+
+		///<summary>LEGACY-SEND: before a batch's file is written: nobody else sends from the folder, and nothing of an earlier batch is left in it. False, with the reason: nothing is written, so
+		///nothing can have gone. The folder is held until the vendor's program ended (ClaimLaunchReport.ReleaseFolder).</summary>
+		internal static bool TakeFolder(Clearinghouse clearinghouseClin,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
+			errorMessage="";
+			if(!claimLaunchReport.HoldFolder(clearinghouseClin.ExportPath)) {
+				errorMessage=Lans.g("Eclaims","Another computer is sending claims or getting reports from this export folder. Try again when it is done:")+" "+clearinghouseClin.ExportPath;
+				return false;
+			}
+			List<string> listNamesLeft=ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,"",true,claimLaunchReport,DateTime.Now);
+			if(listNamesLeft.Count>0) {
+				errorMessage=GetTextLeft(listNamesLeft);
+				return false;
+			}
+			return true;
+		}
+
+		private static string GetTextLeft(List<string> listNamesLeft) {
+			return Lans.g("Eclaims","The export folder holds another batch, which would be sent too. If another computer is sending "
+				+"claims, try again when it is done; otherwise move the file away:")+" "+string.Join(", ",listNamesLeft);
 		}
 
 		private static bool Launch(Clearinghouse clearinghouseClin,int batchNum,bool isSilent,IODProgressExtended progress,ClaimLaunchReport claimLaunchReport,
@@ -52,12 +80,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					+clearinghouseClin.LoginID+" "
 					+clearinghouseClin.Password;
 				string nameBatch=(batchNum==0 ? "" : ClaimExportFolder.GetFileName(batchNum));
+				if(!claimLaunchReport.HoldFolder(clearinghouseClin.ExportPath)) {//a batch's folder is held since before its file was written
+					claimLaunchReport.IsUnconfirmed=(batchNum!=0);//the other one's program may take this batch's file
+					throw new Exception(Lans.g("Eclaims","Another computer is sending claims or getting reports from this export folder. Try again when it is done:")+" "
+						+clearinghouseClin.ExportPath);
+				}
 				List<string> listNamesLeft=ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,nameBatch,true,claimLaunchReport,DateTime.Now);
 				if(listNamesLeft.Count>0) {
-					throw new Exception(Lans.g(progress.LanThis,"The export folder holds another batch, which would be sent too. If another computer is sending "
-						+"claims, try again when it is done; otherwise move the file away:")+" "+string.Join(", ",listNamesLeft));
+					//It came after this batch's file, so from a program that does not hold the folder (an older version's): that one uploads all files too, this batch's among them.
+					claimLaunchReport.IsUnconfirmed=(batchNum!=0);
+					throw new Exception(GetTextLeft(listNamesLeft));
 				}
 				if(batchNum!=0 && !File.Exists(Path.Combine(clearinghouseClin.ExportPath,nameBatch))) {
+					claimLaunchReport.IsUnconfirmed=clearinghouseClin.IsClaimExportAllowed;//it was written, and somebody took it
 					throw new Exception(Lans.g(progress.LanThis,"The file of this batch is not in the export folder:")+" "+Path.Combine(clearinghouseClin.ExportPath,nameBatch));
 				}
 				//call the WebMD client program

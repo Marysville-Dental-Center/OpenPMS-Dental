@@ -103,9 +103,24 @@ namespace BCLAIMTests {
 			string send=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(","\n\t\t}\n");
 			AssertOrder(send,"if(!ConfirmUnconfirmed(listClaimSendQueueItems)) {","return listClaimSendQueueItemsRetVal;","Eclaims.SendBatch(");
 			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static bool ConfirmUnconfirmed(","\n\t\t}\n");
-			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,LegacySender.GetClaimNumsOpen)","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
+			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","RunWaiting(","LegacySender.GetClaimNumsOpen(listClaimNums)","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsOpen)","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
 			string validate=GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.cs","private void ValidateClaims(List<ClaimSendQueueItem>","\n\t\t}\n");
 			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true);");
+		}
+
+		///<summary>LS-4: what may wait long for the OpenPMS API or a receiver runs beside a progress window, in both windows that send; and what the API did not take reaches the screen.</summary>
+		[TestMethod]
+		public void TheWindows_NeverFreeze_AndShowWhatWasLeft() {
+			const string CLAIM_L=@"OpenPmsDental\Logic\ClaimL.cs";
+			StringAssert.Contains(GetMethod(CLAIM_L,"internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(","\n\t\t}\n"),"FuncRunWaiting=RunWaiting }");
+			StringAssert.Contains(GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n"),"FuncRunWaiting=ClaimL.RunWaiting,");
+			string wait=GetMethod(CLAIM_L,"public static bool RunWaiting(","\n\t\t}\n");
+			AssertOrder(wait,"progressWin.ShowCancelButton=isCancelAllowed;","progressWin.MessageCancel=messageCancel;","progressWin.ShowDialog();","IsWorkerStillRunning","exceptionDispatchInfo?.Throw();");
+			string validate=GetMethod(CLAIM_L,"public static ClaimConnect.ValidateClaimResponse ValidateClaimConnect(","\n\t\t}\n");
+			AssertOrder(validate,"if(!LegacyRequests.IsUsed()) {","return ClaimConnect.ValidateClaim(claim,true);","RunWaiting(");
+			Assert.IsFalse(File.ReadAllText(TestDb.FindRepoFile(EDIT_CLAIM)).Contains("ClaimConnect.ValidateClaim(",StringComparison.Ordinal));
+			StringAssert.Contains(File.ReadAllText(TestDb.FindRepoFile(@"OpenPmsDental\Main Modules\ProgramEntry.cs")),
+				"formOpenDental.BeginInvoke(() => OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.ShowLeft(x => MessageBox.Show(x)));");
 		}
 
 		///<summary>LS-4 (docs/specs/legacy-claims-sending.md, section 8.1): the places that ask who sends, and not whose the area is, and what they tell the send.</summary>

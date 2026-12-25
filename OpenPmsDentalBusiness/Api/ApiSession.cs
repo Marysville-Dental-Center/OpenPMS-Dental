@@ -433,9 +433,20 @@ namespace OpenPmsDentalBusiness.Api {
 				return Use(() => _apiTransport.Send<T>(apiCall),!apiCall.IsBackground);
 			}
 			catch(ApiException ex) when(ex.Status==401) {
+				return SendAgain(apiCall,ex,() => _apiTransport.Send<T>(apiCall));
+			}
+		}
+
+		///<summary>Once more after a 401, with a refreshed session. A failure of it keeps that a try before the 401 got no answer (LEGACY-SEND).</summary>
+		private T SendAgain<T>(ApiCall apiCall,ApiException apiExceptionEnded,Func<T> funcSend) {
+			try {
 				Refresh(apiCall.IsBackground);
 				apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-				return Use(() => _apiTransport.Send<T>(apiCall),!apiCall.IsBackground);
+				return Use(funcSend,!apiCall.IsBackground);
+			}
+			catch(ApiException ex) when(apiExceptionEnded.IsEarlierTryLost) {
+				ex.IsEarlierTryLost=true;
+				throw;
 			}
 		}
 
@@ -449,9 +460,7 @@ namespace OpenPmsDentalBusiness.Api {
 				return Use(() => _apiTransport.SendMultipart<T>(apiCall,mediaTypesAllowed),!apiCall.IsBackground);
 			}
 			catch(ApiException ex) when(ex.Status==401) {
-				Refresh(apiCall.IsBackground);
-				apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-				return Use(() => _apiTransport.SendMultipart<T>(apiCall,mediaTypesAllowed),!apiCall.IsBackground);
+				return SendAgain(apiCall,ex,() => _apiTransport.SendMultipart<T>(apiCall,mediaTypesAllowed));
 			}
 		}
 
@@ -466,9 +475,7 @@ namespace OpenPmsDentalBusiness.Api {
 				return Use(() => _apiTransport.SendX12(apiCall),!apiCall.IsBackground);
 			}
 			catch(ApiException ex) when(ex.Status==401) {
-				Refresh(apiCall.IsBackground);
-				apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-				return Use(() => _apiTransport.SendX12(apiCall),!apiCall.IsBackground);
+				return SendAgain(apiCall,ex,() => _apiTransport.SendX12(apiCall));
 			}
 		}
 

@@ -114,22 +114,29 @@ namespace OpenPmsDentalBusiness {
 		///chart reads it on every paint): a cache that cannot be filled reads as defaultValue, and the exception's type goes to the log (a
 		///database message can quote values).</summary>
 		public static string? GetCachedOrDefault(string key,string? defaultValue) {
+			return TryGetCached(key,out string? value) ? value??defaultValue : defaultValue;
+		}
+
+		///<summary>GetCachedOrDefault for a setting whose default is not safe when the table could not be read: false then (logged by the exception's type). True with null: the key has no row, or
+		///there is no database yet. The value is the last one read: a refresh that fails leaves the cache as it was. Never throws.</summary>
+		public static bool TryGetCached(string key,out string? value) {
+			value=null;
 			try {
 				if(_forkSettingCache.DictIsNull()) {
 					if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && !DataConnection.HasDatabaseConnection) {
-						return defaultValue;
+						return true;
 					}
 					GetTableFromCache(false);
 				}
-				if(!_forkSettingCache.GetContainsKey(key)) {
-					return defaultValue;
+				if(_forkSettingCache.GetContainsKey(key)) {
+					value=_forkSettingCache.GetOne(key).SettingValue;
 				}
-				return _forkSettingCache.GetOne(key).SettingValue??defaultValue;
+				return true;
 			}
 			catch(Exception ex) {
 				ODException.SwallowAnyException(() => Logger.WriteLine("Reading the program's setting "+key+" from the cache failed: "+ex.GetType().Name,
 					"ForkSettings"));
-				return defaultValue;
+				return false;
 			}
 		}
 

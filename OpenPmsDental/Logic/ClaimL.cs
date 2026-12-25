@@ -1060,7 +1060,18 @@ namespace OpenPmsDental {
 			if(OpenPmsApiClearinghouse.IsSendingTheApis()) {
 				return true;
 			}
-			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems,LegacySender.GetClaimNumsOpen);
+			HashSet<long> GetClaimNumsOpen(List<long> listClaimNums) {
+				if(!OpenPmsDentalBusiness.Api.ApiClaims.IsProgramSendingForApi()) {
+					return new HashSet<long>();
+				}
+				HashSet<long> hashSetClaimNums=new HashSet<long>();//stopped: asked about, as when the API does not answer
+				HashSet<long> hashSetClaimNumsRead=null;
+				if(RunWaiting(Lan.g("ClaimL","Asking the OpenPMS API about the claims..."),true,null,() => hashSetClaimNumsRead=LegacySender.GetClaimNumsOpen(listClaimNums))) {
+					hashSetClaimNums=hashSetClaimNumsRead;
+				}
+				return hashSetClaimNums;
+			}
+			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsOpen);
 			return question=="" || MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
@@ -1101,6 +1112,46 @@ namespace OpenPmsDental {
 			string question=OpenPmsApiClaimDelivery.GetWarnedQuestion(listWarned,message,GetClaimText,x => Lan.g("ClaimL",x),
 				isOthersStay && listWarned.Count<listClaimNums.Count);
 			return AskWarning(question);
+		}
+
+		///<summary>LEGACY-SEND, slice LS-4: runs what may wait long for a receiver or for the OpenPMS API on another thread, with the program's progress window (ClaimRunWaiting). True when it ended,
+		///and what it threw goes on; false when the user stopped it: what it finds then is dropped.</summary>
+		public static bool RunWaiting(string text,bool isCancelAllowed,string messageCancel,Action action) {
+			System.Runtime.ExceptionServices.ExceptionDispatchInfo exceptionDispatchInfo=null;
+			bool isDone=false;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=text;
+			progressWin.ShowCancelButton=isCancelAllowed;
+			progressWin.MessageCancel=messageCancel;
+			progressWin.StopNotAllowedMessage=Lan.g("ClaimL","This cannot be stopped: the claims may be on their way. It ends by itself.");
+			progressWin.ActionMain=() => {
+				try {
+					action();
+				}
+				catch(Exception ex) {//kept as it is: the progress window would throw the one inside it
+					exceptionDispatchInfo=System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+				}
+				isDone=true;
+			};
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled && (progressWin.IsWorkerStillRunning || !isDone || exceptionDispatchInfo!=null)) {
+				return false;
+			}
+			exceptionDispatchInfo?.Throw();
+			return true;
+		}
+
+		///<summary>ClaimConnect's validation of a claim that is being sent. While the program sends and the OpenPMS API keeps the claims it asks both, away from the window's thread; else as it always
+		///did. Throws ODException.</summary>
+		public static ClaimConnect.ValidateClaimResponse ValidateClaimConnect(Claim claim) {
+			if(!LegacyRequests.IsUsed()) {
+				return ClaimConnect.ValidateClaim(claim,true);
+			}
+			ClaimConnect.ValidateClaimResponse validateClaimResponse=null;
+			if(!RunWaiting(Lan.g("ClaimL","Validating the claim..."),true,null,() => validateClaimResponse=ClaimConnect.ValidateClaim(claim,true))) {
+				throw new ODException(Lan.g("ClaimL","You stopped the validation of the claim."));
+			}
+			return validateClaimResponse;
 		}
 
 		///<summary>A question that warns, with No as the default. True for Yes.</summary>
@@ -1201,7 +1252,7 @@ namespace OpenPmsDental {
 			//Already validated that all claims are for the same clearinghouse, clinic, and medType.
 			//Validated that medtype matches clearinghouse e-format
 			using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
-			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed,FuncAskWarning=AskWarning };
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed,FuncAskWarning=AskWarning,FuncRunWaiting=RunWaiting };
 			if(listClaimNumsNotConfirmed!=null) {
 				claimLaunchReport.TextOthers=Lan.g("ClaimL",OpenPmsApiClaimDelivery.MessageOthersStay);
 			}

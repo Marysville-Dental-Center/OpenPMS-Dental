@@ -108,8 +108,11 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			Clearinghouse clearinghouse=new Clearinghouse { ClearinghouseNum=3,HqClearinghouseNum=3,CommBridge=EclaimsCommBridge.OpenPmsApi };
 			string x837=FakeClearinghouseApi.MakeInterchange("HC","837",13);
-			List<TimeSpan> listWaits=new List<TimeSpan>();
-			bool Send(out string ack,out string error) => OpenPmsApiClearinghouse.SendBatch(rig.Client,clearinghouse,13,x837,out ack,out error,listWaits.Add);
+			TimeForWaits timeForWaits=new TimeForWaits();
+			List<TimeSpan> listWaits=timeForWaits.ListWaits;
+			int countLost=0;
+			bool Send(out string ack,out string error) => OpenPmsApiClearinghouse.SendBatch(rig.Client,clearinghouse,13,x837,out ack,out error,timeForWaits.Wait,
+				actionLost:() => countLost++,timeProvider:timeForWaits);
 			rig.Fake.CountBatchBusy=2;
 			Assert.IsTrue(Send(out string ack,out string error));
 			Assert.AreEqual((rig.Fake.Ack,"",2,1),(ack,error,listWaits.Count,rig.Fake.ListBatches.Count));
@@ -117,12 +120,12 @@ namespace OpenPmsApi.Tests {
 			listWaits.Clear();
 			rig.Fake.CountBatchBusy=100;
 			Assert.IsFalse(Send(out ack,out error),"Not for ever.");
-			Assert.AreEqual(5,listWaits.Count);
-			Assert.AreNotEqual("",error);
+			Assert.AreEqual(TimeSpan.FromSeconds(130),TimeSpan.FromSeconds(listWaits.Sum(x => x.TotalSeconds)),"Until the first try's key is free.");
+			Assert.AreEqual((OpenPmsApiClearinghouse.MessageNoAnswer,1),(error,countLost),"A try of the same batch may still run: nobody knows.");
 			rig.Fake.CountBatchBusy=0;
 			rig.Fake.IsBatchNumberInUse=true;
 			Assert.IsFalse(Send(out ack,out error));
-			Assert.AreEqual(("",OpenPmsApiClearinghouse.MessageNumberInUse),(ack,error));
+			Assert.AreEqual(("",OpenPmsApiClearinghouse.MessageNumberInUse,1),(ack,error,countLost));
 			Assert.AreEqual(1,rig.Fake.ListBatches.Count);
 		}
 

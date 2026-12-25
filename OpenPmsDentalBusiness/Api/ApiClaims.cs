@@ -169,10 +169,11 @@ namespace OpenPmsDentalBusiness.Api {
 			if(ApiRouting.FuncIsRoutedOverride!=null) {
 				return ApiRouting.FuncIsRoutedOverride(ApiArea.Claims) && (FuncIsSendingTheApisOverride?.Invoke()??true);
 			}
-			return ClaimsLegacySetting.GetOwner()==ClaimsAreaOwner.Api && IsClaimsAreaServedKept();
+			return ClaimsLegacySetting.TryGetOwner()==ClaimsAreaOwner.Api && IsClaimsAreaServedKept();
 		}
 
-		///<summary>Whether the program sends claims that the API keeps, by the practice's settings alone: true also while the API cannot be asked. Never throws, never sends anything.</summary>
+		///<summary>Whether the program sends claims that the API keeps, by the practice's settings alone: true also while the API cannot be asked. Never sends anything. Throws
+		///ApiAreaUnavailableException when the settings could not be read.</summary>
 		public static bool IsProgramSendingForApi() {
 			if(ApiRouting.FuncIsRoutedOverride!=null) {
 				return ApiRouting.FuncIsRoutedOverride(ApiArea.Claims) && !(FuncIsSendingTheApisOverride?.Invoke()??true);
@@ -218,8 +219,8 @@ namespace OpenPmsDentalBusiness.Api {
 			if(ApiRouting.FuncIsRoutedOverride!=null) {
 				return ApiRouting.FuncIsRoutedOverride(ApiArea.Claims);
 			}
-			ClaimsAreaOwner claimsAreaOwner=ClaimsLegacySetting.GetOwner();
-			if(claimsAreaOwner==ClaimsAreaOwner.Program || ApiConnection.GetAddress()==null) {
+			ClaimsAreaOwner? claimsAreaOwner=ClaimsLegacySetting.TryGetOwner();
+			if(claimsAreaOwner==null || claimsAreaOwner==ClaimsAreaOwner.Program || ApiConnection.GetAddress()==null) {
 				return false;
 			}
 			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilities();

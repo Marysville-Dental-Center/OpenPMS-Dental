@@ -15,6 +15,8 @@ claims** on. The API must then list `ClaimsLegacySending`. Without the row the p
 | on, or no row of its own | none, or not `1` | the program's | as before |
 | on | `1` | the API's, or refused: never written directly | the program, asking the API |
 
+When the rows cannot be read, nothing is sent or written, at any practice: a missing row is the program's area, an unread one is nobody's (`ClaimsLegacySetting.GetOwner` throws).
+
 With the row there, an API that does not list the feature, no API address, or no answer refuses claims work ("This version of Open PMS needs a newer OpenPMS API for claims."). What only asks whose the area is
 (`IsClaimsAreaServed`, `IsClaimsAreaTheApis`) needed no change. These ask who sends now: `Eclaims.SendBatch`, Edit Claim's Resend, Send Claims' checks, the list in Clearinghouses, the question before a claim
 in doubt goes again, and the check of a predetermination the program sends by itself.
@@ -23,7 +25,7 @@ in doubt goes again, and the check of a predetermination the program sends by it
 
 `LegacySender`, from `Eclaims.SendBatch` (Send Claims, Edit Claim's Send and Resend, the next insurance's claims, predeterminations):
 
-1. The checks that need no number (sender, format, folder). A refusal here asks the API nothing.
+1. The checks that need no number (sender, format, folder; **Use Claim Export Path**, for a connection that takes files). A refusal here asks the API nothing.
 2. **Begin.** Its questions are asked before anything goes: the next insurance's, and a claim that may be with the payer from the API's own earlier delivery (No is the default). A refusal is shown in the
    API's words. No answer: nothing goes.
 3. The file, with the API's batch number. The bytes are those of before, for each connection. The claim's fee is no longer written to the claim here.
@@ -34,25 +36,36 @@ in doubt goes again, and the check of a predetermination the program sends by it
 **Every connection answers with one of three results** (`ClaimLaunchResult`): sent, not sent with the reason, or nobody knows. The static `ErrorMessage` of the connections is gone, but for the three whose report
 retrieval still uses one (LS-5). `Eclaims.MakeFile` and `Eclaims.HandOver` serve both ways of recording a send.
 
-**The OpenPMS API as the connection:** while the program runs, a lost answer is asked for again under the batch's own key, twice; then nobody knows.
+**The OpenPMS API as the connection:** without a sure answer (a connection that breaks, "in progress", busy, a server error) the same batch is asked for again under its own key until 130 seconds after the first try
+began: an acknowledgement or a refusal is sure then. Else nobody knows, and the recovery looks for the claim's delivery later. `ApiException.IsEarlierTryLost` says that the transport's first try got no answer
+whatever the second one was told. **This holds at practices with the setting on today too**, where such a batch was "not sent" and went again under the next number.
+
+**Progress windows** (`ClaimLaunchReport.FuncRunWaiting`, `ClaimL.RunWaiting`): Begin and the recovery before it with Cancel, the hand-over and Result without. Asking the OpenPMS API again can be stopped after a
+question: nobody knows then.
 
 ## A stop
 
-`LegacySendJournal` keeps one small file for each send in `%LOCALAPPDATA%\OpenPMS-Dental\ClaimSends`: the request's numbers and key, the send's number, the batch's file paths, and each step before it is taken,
+`LegacySendJournal` keeps one small file for each send in `%LOCALAPPDATA%\OpenPMS-Dental\ClaimSends`: the request's numbers and key, the send's number, the batch's files (path, size, hash), the acknowledgment (protected
+by Windows for the user), and each step before it is taken,
 written through to the disk. It goes when the API has the result. `LegacySendRecovery` reads what a program that ended left: with each heartbeat (3 minutes, so also after a sign-in) and before the next send.
 It never sends a claim.
 
 | The last step noted | What the API is told |
 |---|---|
 | asking | not sent, if a send was begun: found by its key, or for another user in the API's list |
-| begun, or a file named for a connection that uploads | the file is removed; not sent |
-| handing over | not known; a file still there is removed. The OpenPMS API as the connection: sent, when it has a delivery of the claim |
-| known | that result, with the text from the archive copy |
+| begun, or a file named for a connection that uploads | the file is removed; not sent. WebMD's file that is gone, and was not moved aside: not known |
+| handing over | not known; a file still there is removed. The OpenPMS API as the connection: sent, when it has a delivery of the claim; looked for again until 5 minutes have passed |
+| known | that result, with the text from the archive copy and the acknowledgment |
+| to show | nothing: the API refused the result, and a person reads it on this computer first |
 
 - A line cut short by a power failure was about a step that was not taken.
 - Without a note (the disk is full, another Windows user, the computer never comes back) the API's own clock makes the send not known after its time, and a person settles it.
 - A note that can neither be written nor removed stops the send before the hand-over.
-- A note removes only files with the names the program gives a batch's file.
+- A note removes only files with the names the program gives a batch's file, and only with this batch's content; once, not at each try.
+- After 30 days a note goes, also another API's or an unreadable one, unless it holds a result nobody has heard.
+
+**WebMD** uploads every file of its folder, so the folder is held from before the file is written until the upload ended (`ClaimExportFolder.Hold`, a file held open in `NotSent`). A second computer, or a retrieval,
+is told to try again. This holds for the released way too.
 
 ## Requests
 
@@ -72,7 +85,9 @@ that writes claims itself, and closes the area. When the API is away the heartbe
 ## Bugs fixed on the way
 
 Numbers 37 to 39 of the [design's list](../specs/legacy-claims-sending.md#13-bugs-found-on-the-way), at practices with the setting on today: Lantek's or Vyne Dental's program already running took the file and the claims
-were sent again; an X12 file cut short by a full disk stayed for the vendor's program; Dutch claims' files stayed when a later one of the batch failed.
+were sent again; an X12 file cut short by a full disk stayed for the vendor's program; Dutch claims' files stayed when a later one of the batch failed. From the review, 40 to 42 and 44: the OpenPMS API's connection above; a
+file that could not be deleted; WebMD's folder; a setting that could not be read. Number 24 too, for practices with the setting off: a file made for a validation wrote the claim. Number 43 (no file, and "sent") is fixed where the API
+keeps the claims; the released way waits for the owner's answer.
 
 ## Tests
 
@@ -82,6 +97,9 @@ were sent again; an X12 file cut short by a full disk stayed for the vendor's pr
   the validations; the heartbeat.
 - `OpenPmsApiTests/LegacySendApiTests`: the switch against the capabilities, the requests as specified, the refusals.
 - The tests of LS-0 run unchanged in what they expect of a practice without the second row.
+
+The review's cases are tests of these three classes: another batch's file or copy of the same name, a file cut short, one taken and another locked, a connection that breaks, two WebMD senders, the lost acknowledgment, a
+refusal nobody saw, a setting that cannot be read, the fee with the setting off, and which waits can be stopped.
 
 ## What the next slices find
 
