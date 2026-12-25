@@ -3840,3 +3840,12 @@ Asked in one list, each with its recommendation; the owner: "Yes to all".
 - **An old stored password that the program renews at sign-in** goes through the OpenPMS API as well once users are on it: the salted hash only, as for a new password.
 - **A way back in when no administrator can sign in**: a command on the API's server, for that server's administrator only, with a line in the Audit Trail ([design](../specs/api-security-practice.md)).
 - **Hiding a user that a website or service works as**: the program asks first and names what would stop.
+
+## Card numbers in accounting entries, and the pictures of the unfinished saves (2026-12-25)
+
+Asked in one list, each with its recommendation; the owner: "Yes to all".
+
+- **Card numbers typed into accounting entries** (memo, payee, notes, check number) are hidden at saving as in the four kinds of text of 2026-12-24: the last four digits stay. The practice's own bank account numbers and the customer numbers of its
+  suppliers stay as typed, as far as the program has them. The rule is the same in the program and in the OpenPMS API.
+- **Unfinished saves in Card Transactions** (gallery G-UNFINISHED-SAVES: the list, Finish it, the same one or two) are approved.
+- **New commits carry GitHub's stand-in e-mail address** of their author.
