@@ -214,6 +214,7 @@ namespace OpenPmsDentalBusiness{
 		public static void LoadClinicNumForUser(string clinicNumCLA="") {
 			Meth.NoCheckMiddleTierRole();
 			_clinicNum=0;//aka headquarters clinic when clinics are enabled.
+			_clinicNumT=0;//what the user before chose in the menu, which came first in ClinicNum
 			if(!PrefC.HasClinicsEnabled || Security.CurUser==null) {
 				return;
 			}
@@ -301,6 +302,7 @@ namespace OpenPmsDentalBusiness{
 			Meth.NoCheckMiddleTierRole();
 			if(!PrefC.HasClinicsEnabled) {
 				_clinicNum=0;
+				_clinicNumT=0;
 				return;
 			}
 			if(PrefC.GetString(PrefName.ClinicTrackLast)=="Workstation"){ 
@@ -330,12 +332,14 @@ namespace OpenPmsDentalBusiness{
 			};
 			if(!isSetInvalidNeeded) {
 				_clinicNum=0;
+				_clinicNumT=0;
 				return;
 			}
 			//Only need to signal cache refresh on change.
 			Signalods.SetInvalid(InvalidType.UserOdPrefs);
 			UserOdPrefs.RefreshCache();
 			_clinicNum=0;
+			_clinicNumT=0;
 		}
 
 		///<summary></summary>

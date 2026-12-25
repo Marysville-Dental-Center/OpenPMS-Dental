@@ -366,6 +366,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
   ([the list](../port-notes/BUGS-ACCESS.md#after-the-update-an-administrator-checks)).
 - Security: a badge signs in only a user who is shown, not locked, and the only one with that number.
 - Security: domain log-on at start signs in only the Windows user who runs the program, also from the Central Manager.
+- **Several clinics, one computer:** after a log-off the next user no longer goes on in the clinic that the user before had chosen in the menu. They start in their own, as Setup says; it could be a clinic they may not see.
 - Security: a restricted user sees only the clinics chosen for them, also without a default clinic; Database Maintenance keeps the restriction.
 - **A new clinic's own settings** (default billing type, benefits always to the patient, receive claims automatically) are the new clinic's. They were stored for Headquarters: the new clinic did not get them, and claims and patients without a clinic did.
 - Dashboard Setup: Set All needs Security Admin, as a click on Allowed does, and opening the window no longer changes which dashboards a group may use.

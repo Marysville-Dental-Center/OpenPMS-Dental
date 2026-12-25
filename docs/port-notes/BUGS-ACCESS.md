@@ -46,6 +46,7 @@ Restricted means the clinics chosen for the user, with or without a default clin
 | yes | none | none | none |
 
 - With clinics turned off nobody is restricted.
+- Logging off, and logging on, forgets the clinic that the user before chose in the menu (`Clinics.LogOff`, `LoadClinicNumForUser`): it was kept beside the user's own and came first.
 - Database Maintenance gives a restricted user without a valid default clinic one of their clinics and keeps the restriction; a user without any is named in its log.
 - Edit User shows the clinics of a restricted user without a default clinic, and asks for a default before it saves.
 - Edit User keeps a user's clinics that are hidden now, and a restriction without any clinic; with clinics turned off it leaves both alone. A restriction ends when **All** is chosen as the default clinic, or

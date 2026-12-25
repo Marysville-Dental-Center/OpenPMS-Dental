@@ -99,6 +99,31 @@ namespace ODOPTSTests {
 		}
 
 		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void Clinics_AfterAnotherUsersChoiceInTheMenu_TheNextOneStartsInTheirOwn(bool isLoggedOff) {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.ClinicTrackLast,"None"));
+			long a=NewClinic();
+			long b=NewClinic();
+			try {
+				Security.CurUser=NewClinicUser(false,0);
+				Clinics.LoadClinicNumForUser();
+				Clinics.SetClinicNum(a);
+				Assert.AreEqual(a,Clinics.ClinicNum);
+				if(isLoggedOff) {
+					Clinics.LogOff();
+					Assert.AreEqual(0,Clinics.ClinicNum);
+				}
+				Security.CurUser=NewClinicUser(true,b,b);
+				Clinics.LoadClinicNumForUser();
+				Assert.AreEqual(b,Clinics.ClinicNum);
+			}
+			finally {
+				Clinics.LoadClinicNumForUser("0");
+			}
+		}
+
+		[TestMethod]
 		public void RecordNames_OfARestrictedUserWithoutADefaultClinic_AreThoseOfTheirClinics() {
 			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
 			long a=NewClinic();
