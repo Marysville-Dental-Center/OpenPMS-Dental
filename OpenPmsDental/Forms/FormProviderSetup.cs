@@ -296,6 +296,13 @@ namespace OpenPmsDental{
 					formProvEdit.ProviderCur.ItemOrder=0;
 				}
 			}
+			if(radioStudents.Checked || radioInstructors.Checked) {
+				long userGroupNum=PrefC.GetLong(radioStudents.Checked ? PrefName.SecurityGroupForStudents : PrefName.SecurityGroupForInstructors);
+				if(groupDentalSchools.Visible && userGroupNum!=0 && GroupPermissions.HasPermission(userGroupNum,EnumPermType.SecurityAdmin,0)) {
+					MsgBox.Show(this,"The security group in the Dental School Setup window has the Security Admin permission. Choose another group there before adding students or instructors.");
+					return;
+				}
+			}
 			if(!radioStudents.Checked) {
 				if(radioInstructors.Checked && PrefC.GetLong(PrefName.SecurityGroupForInstructors)==0) {
 					MsgBox.Show(this,"Security Group for Instructors must be set from the Dental School Setup window before adding instructors.");

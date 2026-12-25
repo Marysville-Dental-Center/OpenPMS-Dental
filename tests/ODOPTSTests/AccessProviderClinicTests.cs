@@ -465,6 +465,103 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new[] { provNumSelected },listProvNumsChanged);
 			Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNumSelected));
 		}
+
+		private static string GetLinks(long provNum) {
+			return string.Join(",",DataCore.GetTable("SELECT ClinicNum FROM providercliniclink WHERE ProvNum="+POut.Long(provNum)+" ORDER BY ClinicNum").Select().Select(x => x["ClinicNum"]));
+		}
+
+		///<summary>Edit Provider, opened and saved: with the clinics' box as it is, or with none chosen.</summary>
+		private static void SaveInEditProvider(long provNum,bool isNoneChosen) {
+			AccessRig.Run(() => {
+				using FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=Providers.GetProv(provNum) };
+				AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+				if(isNoneChosen) {
+					AccessRig.Get<OpenPmsDental.UI.CheckBox>(formProvEdit,"checkAllClinics").Checked=false;
+					AccessRig.Get<OpenPmsDental.UI.ListBox>(formProvEdit,"listBoxClinics").SetAll(false);
+				}
+				AccessRig.Call(formProvEdit,"butSave_Click");
+			});
+		}
+
+		[TestMethod]
+		public void EditProvider_KeepsAHiddenClinic() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			NewClinic();
+			long c=NewClinic(isHidden:true);
+			long provNum=NewProvider();
+			ProviderClinicLinks.Sync(new List<ProviderClinicLink> { new ProviderClinicLink(a,provNum),new ProviderClinicLink(c,provNum) },new List<ProviderClinicLink>());
+			ProviderClinicLinks.RefreshCache();
+			SaveInEditProvider(provNum,isNoneChosen:false);
+			Assert.AreEqual(a+","+c,GetLinks(provNum));
+		}
+
+		[TestMethod]
+		public void EditProvider_ByARestrictedUser_WithNoClinic_LeavesTheOthersClinics() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			long b=NewClinic();
+			long provNum=NewProvider();
+			Userod userod=AccessRig.NewUser("Synthetic-9",x => { x.ClinicIsRestricted=true; x.ClinicNum=a; },AccessRig.NewGroup(EnumPermType.ProviderEdit));
+			UserClinics.Insert(new UserClinic(a,userod.UserNum));
+			UserClinics.RefreshCache();
+			Security.CurUser=userod;
+			SaveInEditProvider(provNum,isNoneChosen:true);//works in every clinic: no link
+			List<string> listLinks=GetLinks(provNum).Split(',').ToList();
+			CollectionAssert.Contains(listLinks,b.ToString());
+			CollectionAssert.DoesNotContain(listLinks,a.ToString());
+			CollectionAssert.DoesNotContain(listLinks,"-1");
+		}
+
+		///<summary>The dashboards that a group may use, as Dashboard Setup leaves them for somebody with Setup, or with Security Admin too.</summary>
+		private static string RunDashboardSetup(long userGroupNum,bool isAdmin,string method,params object?[] arrayArgs) {
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,isAdmin ? AccessRig.NewGroup(EnumPermType.Setup,EnumPermType.SecurityAdmin) : AccessRig.NewGroup(EnumPermType.Setup));
+			AccessRig.Run(() => {
+				using FormDashboardWidgetSetup formDashboardWidgetSetup=new FormDashboardWidgetSetup();
+				AccessRig.Call(formDashboardWidgetSetup,"InitializeOnStartup");
+				AccessRig.Get<OpenPmsDental.UI.ComboBox>(formDashboardWidgetSetup,"comboUserGroup").SetSelectedKey<UserGroup>(userGroupNum,x => x.UserGroupNum);
+				AccessRig.Call(formDashboardWidgetSetup,"FillGridCustom",true,true);
+				if(method!="") {
+					AccessRig.Call(formDashboardWidgetSetup,method,arrayArgs);
+				}
+				AccessRig.Call(formDashboardWidgetSetup,"FormDashboardWidgetSetup_FormClosing",null,new FormClosingEventArgs(CloseReason.UserClosing,false));
+			});
+			return string.Join(",",DataCore.GetTable("SELECT FKey FROM grouppermission WHERE PermType="+POut.Int((int)EnumPermType.DashboardWidget)+" AND UserGroupNum="+POut.Long(userGroupNum)
+				+" ORDER BY FKey").Select().Select(x => x["FKey"]));
+		}
+
+		[TestMethod]
+		public void DashboardSetup_WithSetupAlone_AllowsANewDashboardAndNothingElse() {
+			SheetDef NewDashboard() {
+				SheetDef sheetDef=new SheetDef { SheetType=SheetTypeEnum.PatientDashboardWidget,Description=AccessRig.NewName("Dashboard "),FontName="Microsoft Sans Serif",FontSize=9,Height=800,Width=400,IsNew=true,
+					SheetFieldDefs=new List<SheetFieldDef>(),Parameters=new List<SheetParameter>() };
+				SheetDefs.InsertOrUpdate(sheetDef);
+				SheetDefs.RefreshCache();
+				return sheetDef;
+			}
+			DataCore.NonQ("DELETE FROM sheetdef WHERE SheetType="+POut.Int((int)SheetTypeEnum.PatientDashboardWidget));
+			SheetDefs.RefreshCache();
+			long userGroupNum=AccessRig.NewGroup();
+			Assert.AreEqual("",RunDashboardSetup(userGroupNum,isAdmin:true,""),"No dashboard: nothing is given by opening the window.");
+			SheetDef sheetDef1=NewDashboard();
+			Assert.AreEqual("",RunDashboardSetup(userGroupNum,isAdmin:false,"butSetAll_Click",null,null),"Set All.");
+			Assert.AreEqual(sheetDef1.SheetDefNum.ToString(),RunDashboardSetup(userGroupNum,isAdmin:false,"AllowNewDashboard",sheetDef1));
+			Assert.AreEqual("0",RunDashboardSetup(userGroupNum,isAdmin:true,"butSetAll_Click",null,null));
+			Assert.AreEqual("0",RunDashboardSetup(userGroupNum,isAdmin:false,"AllowNewDashboard",NewDashboard()),"The group may use all already.");
+		}
+
+		[TestMethod]
+		public void UserOfAProvider_WithSecurityAdmin_IsChangedByAnotherOneOnly() {
+			Userod userod=AccessRig.NewUser("Synthetic-1",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			Userod userodAdmin=Security.CurUser;
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(EnumPermType.AdminDentalInstructors));
+			Assert.IsFalse(Userods.UpdateNameAndPassword(userod,userod.UserName,""),"Nothing changed: the rest of the window is saved.");
+			Assert.ThrowsExactly<ApplicationException>(() => Userods.UpdateNameAndPassword(userod,userod.UserName,"Synthetic-2"));
+			Assert.ThrowsExactly<ApplicationException>(() => Userods.UpdateNameAndPassword(userod,AccessRig.NewName("other"),""));
+			Assert.IsTrue(Authentication.CheckPassword(Userods.GetUserNoCache(userod.UserNum),"Synthetic-1"));
+			Security.CurUser=userodAdmin;
+			Assert.IsTrue(Userods.UpdateNameAndPassword(userod,userod.UserName,"Synthetic-2"));
+		}
 		#endregion Providers (5, 6, 9, 21)
 	}
 }

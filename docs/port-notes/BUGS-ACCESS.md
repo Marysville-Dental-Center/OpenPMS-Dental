@@ -57,6 +57,9 @@ Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseM
 ## Providers and clinics
 
 - With dental schools on, Provider Setup writes its line for students and instructors too ("Provider: ... added.", "... edited."), whichever permission let the user in. Before, only somebody with Provider Edit left one, and a student's never.
+- Dashboard Setup: Set All asks for Security Admin, as Allowed does. Where a practice has no dashboard of its own, opening the window no longer gives the selected group all of them; whoever has Setup alone allows a new dashboard for the group that is selected, and nothing else.
+- Edit Provider keeps a provider's clinics that are hidden. When a user who is restricted to clinics chooses none for a provider who works in every clinic, the provider goes on working in the clinics this user does not see.
+- In the windows of students and instructors, the user name and password of a user with Security Admin are changed only by a user who has it, and a new one is not put in a group that has it.
 
 | What | The program now | Where | Tests (`AccessProviderClinicTests`) |
 |---|---|---|---|

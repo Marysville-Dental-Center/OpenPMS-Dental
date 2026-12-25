@@ -935,12 +935,18 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>For the windows of students and instructors: stores the user name, and the password when one was typed; an empty box keeps the stored one.
-		///Returns true when the password was changed.  Surround with try/catch because it can throw exceptions.</summary>
+		///Returns true when the password was changed.  Surround with try/catch because it can throw exceptions.  The name and the password of a user with Security Admin are changed
+		///only by a user who has it too.</summary>
 		public static bool UpdateNameAndPassword(Userod userod,string userName,string passwordTyped) {
 			Meth.NoCheckMiddleTierRole();
 			Userod userodNew=userod.Copy();
 			userodNew.UserName=userName;
 			bool isPasswordChanged=!string.IsNullOrEmpty(passwordTyped);
+			if((isPasswordChanged || userName!=userod.UserName) && userod.UserNum!=0 && GroupPermissions.HasPermission(userod,EnumPermType.SecurityAdmin,0)
+				&& !GroupPermissions.HasPermission(Security.CurUser,EnumPermType.SecurityAdmin,0))
+			{
+				throw new ApplicationException(Lans.g("Userods","This user has the Security Admin permission. Only a user with Security Admin can change the user name or the password."));
+			}
 			if(isPasswordChanged) {
 				userodNew.SetPassword(Authentication.GenerateLoginDetailsSHA512(passwordTyped));
 				userodNew.PasswordIsStrong=IsPasswordStrong(passwordTyped)=="";

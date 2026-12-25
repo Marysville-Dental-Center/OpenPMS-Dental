@@ -123,7 +123,10 @@ namespace OpenPmsDental {
 			//There are no explicit 'zero FKey' permissions. Check to see if the user group does in fact have permission to every single widget available.
 			List<SheetDef> listSheetDefsWidgets=SheetDefs.GetCustomForType(SheetTypeEnum.PatientDashboardWidget);
 			int countExplicitGroupPermissions=_listGroupPermissions.Count(x => x.PermType==EnumPermType.DashboardWidget && x.UserGroupNum==userGroupNum && x.FKey!=0);
-			if(listSheetDefsWidgets.Count==countExplicitGroupPermissions) {
+			if(listSheetDefsWidgets.Count>0 && listSheetDefsWidgets.Count==countExplicitGroupPermissions) {
+				if(!Security.IsAuthorized(EnumPermType.SecurityAdmin,suppressMessage:true)) {
+					return true;//all there are, one by one. That new ones are the group's too is for Security Admin to say.
+				}
 				//Correct the group permission cache by removing all permissions related to this user group and making sure that only one 'zero FKey' row is present.
 				GiveUserGroupPermissionAll(userGroupNum);
 				return true;
@@ -143,6 +146,15 @@ namespace OpenPmsDental {
 				groupPermission.FKey=0;
 				_listGroupPermissions.Add(groupPermission);
 			}
+		}
+
+		///<summary>The selected group may use a dashboard that was just made or imported, whoever makes it (Setup). A group that may use all may use this one already.</summary>
+		private void AllowNewDashboard(SheetDef sheetDef) {
+			UserGroup userGroup=comboUserGroup.GetSelected<UserGroup>();
+			if(sheetDef==null || _listGroupPermissions.Any(x => x.UserGroupNum==userGroup.UserGroupNum && x.FKey.In(0,sheetDef.SheetDefNum))) {
+				return;
+			}
+			ToggleDashboardPermission(userGroup,sheetDef);
 		}
 
 		///<summary>Toggles the widget specific permission for the user group passed in. Returns a boolean indicator that represents the new state for the permission.</summary>
@@ -263,13 +275,16 @@ namespace OpenPmsDental {
 			SheetDef sheetDef=SheetDefs.GetWhere(x => x.SheetDefNum==sheetDefWidgetNum).FirstOrDefault();
 			_hasChanged=true;
 			if(sheetDef!=null) {
-				ToggleDashboardPermission(comboUserGroup.GetSelected<UserGroup>(),sheetDef);
+				AllowNewDashboard(sheetDef);
 			}
 			FillGridCustom(false);
 			SelectDashboardDef(sheetDef);
 		}
 
 		private void butSetAll_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {//as a click on Allowed
+				return;
+			}
 			UserGroup userGroupSelected=comboUserGroup.GetSelected<UserGroup>();
 			if(userGroupSelected==null) {//Shouldn't happen.
 				return;
@@ -290,7 +305,7 @@ namespace OpenPmsDental {
 			}
 			SheetDefs.RefreshCache();
 			_hasChanged=true;
-			ToggleDashboardPermission(comboUserGroup.GetSelected<UserGroup>(),sheetDef);
+			AllowNewDashboard(sheetDef);
 			FillGridCustom(false);
 			gridInternal.SetAll(false);//Clear selection.
 			SelectDashboardDef(sheetDef);
@@ -310,7 +325,7 @@ namespace OpenPmsDental {
 			}
 			SheetDefs.RefreshCache();
 			_hasChanged=true;
-			ToggleDashboardPermission(comboUserGroup.GetSelected<UserGroup>(),sheetDef);
+			AllowNewDashboard(sheetDef);
 			FillGridCustom(false);
 			SelectDashboardDef(sheetDef);
 		}
@@ -333,7 +348,7 @@ namespace OpenPmsDental {
 			SheetDefs.RefreshCache();
 			SheetFieldDefs.RefreshCache();
 			SheetDef sheetDefImported=SheetDefs.GetFirstOrDefault(x => x.SheetDefNum==formSheetTools.SheetDefNumImported);
-			ToggleDashboardPermission(comboUserGroup.GetSelected<UserGroup>(),sheetDefImported);
+			AllowNewDashboard(sheetDefImported);
 			FillGridCustom(false,doRefreshCache:false);
 			SelectDashboardDef(sheetDefImported);
 		}

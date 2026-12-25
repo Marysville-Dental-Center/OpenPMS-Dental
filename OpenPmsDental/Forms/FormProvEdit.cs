@@ -656,13 +656,16 @@ namespace OpenPmsDental{
 					}
 				}
 				else {//'All' is not checked
-					if(listClinicNumsSelectedLinks.Count==0 
+					//The box leaves hidden clinics out: the provider keeps those they had.
+					listClinicNumsSelectedLinks.AddRange(_listClinicsForUser.FindAll(x => x.IsHidden && _listProviderClinicLinks.Any(y => y.ClinicNum==x.ClinicNum)).Select(x => x.ClinicNum));
+					bool isFromAllClinics=!canUserAccessAllClinics && _listProviderClinicLinks.Count==0;//in clinics this user does not see, too: those are added below
+					if(listClinicNumsSelectedLinks.Count==0 && !isFromAllClinics
 						&& !_listProviderClinicLinks.Any(x => x.ClinicNum > -1 && !listClinicNumsForUser.Contains(x.ClinicNum))) 
 					{
 						//The user wants to assign this provider to no clinics.
 						listClinicNumsSelectedLinks.Add(-1);//Since no clinic links means the provider is associated to all clinics, we're gonna use -1.
 					}
-					else if(!canUserAccessAllClinics && _listProviderClinicLinks.Count==0) {
+					else if(isFromAllClinics) {
 						//The provider previously was associated to all clinics. We need to add in the clinics this user does not have access to.
 						listClinicNumsSelectedLinks.AddRange(listClinicsAll.Where(x => !listClinicNumsForUser.Contains(x.ClinicNum)).Select(x => x.ClinicNum));
 					}
