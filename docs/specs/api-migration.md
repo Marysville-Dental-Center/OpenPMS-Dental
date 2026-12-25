@@ -157,7 +157,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
   | [Users, user groups and permissions](../port-notes/MA-ROUTE-SECURITY.md#not-routed-and-why) | the second half: providers, clinics, old Audit Trail entries, SSH host keys, the maintenance checks | its operations' specification |
   | [Insurance setup](../port-notes/MA-ROUTE-INS.md#not-routed-and-why), [patients](../port-notes/MA-ROUTE-PAT.md#not-routed-and-why) | the marked direct blocks (`KeepDirect`: the 834 import while one of the two is on, a plan taken off appointments) | nothing: they end when the two are switched on together |
 
-- Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
+- Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database ([api-trial.md](api-trial.md), design).
 
 ## 9. For the owner
 
