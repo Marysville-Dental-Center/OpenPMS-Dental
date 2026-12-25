@@ -23,10 +23,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public const string CodeNeedsRequest="needs_request";
 		public const string SettleFinish="Finish";
 		public const string SettleClose="Close";
-		private const string STATE_CLOSED="Closed";
+		public const string StateClosed="Closed";
+		public const string StateFinished="Finished";
 		internal const string CodeIdempotencyMismatch="idempotency_mismatch";
 		///<summary>A save that had stopped part-way cannot be finished: what it wrote was changed since, or a person closed it.</summary>
-		private const string CodeRecordChanged="record_changed";
+		public const string CodeRecordChanged="record_changed";
 		private const string CodeSaveClosed="save_closed";
 		private const int QUESTIONS_MAX=20;
 
@@ -119,7 +120,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					if(value==null) {
 						throw new ApiConfirmDeclinedException(ex);
 					}
-					if(SettleEnteredSince(ex.EnteredSince,value)==STATE_CLOSED && value==SettleClose) {//closed though both are meant: another person did, which the API says next
+					if(SettleEnteredSince(ex.EnteredSince,value)==StateClosed && value==SettleClose) {//closed though both are meant: another person did, which the API says next
 						apiSession.KeptSaves.Forget(saved);
 						throw new ApiSameEnteredException(ex,ex.EnteredSince);
 					}
@@ -293,8 +294,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static string GetUserText(ApiException apiException) {
 			switch(apiException.Code) {
 				case CodeSaveStopped:
-					return Lans.g(LAN,"This was saved only in part. Press the same button again to finish it: nothing is saved twice. If you close the window instead, an alert asks someone to "
-						+"finish it.");
+					return Lans.g(LAN,"This was saved only in part. Press the same button again to finish it: nothing is saved twice. If you close the window instead, it can be finished "
+						+"in Card Transactions, under To settle.");
 				case CodeEnteredSince:
 					return Lans.g(LAN,"This was not saved: another one was entered for this patient since the first try, and it may be the same one. Look at the account. If it is there, close this window "
 						+"without saving.");

@@ -102,6 +102,85 @@ namespace BPAYTests {
 			});
 		}
 
+		private static JsonObject MakeSave(long num,Patient patient,string operation="savePayment") {
+			return new JsonObject { ["LedgerSaveNum"]=num,["Operation"]=operation,["State"]="Stopped",["UserNum"]=1,["DateTimeStarted"]=DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"),
+				["PatNums"]=new JsonArray(patient.PatNum),["PatNum"]=patient.PatNum,["ClinicNum"]=0,["Amount"]=50,["StepsDone"]=new JsonArray(),["StepsMissing"]=new JsonArray("Payment","Splits"),["Resources"]=new JsonArray() };
+		}
+
+		///<summary>A save of the ledger that stopped: Finish it is asked back, because somebody has entered that payment since. The second question comes in the same window, with nothing chosen, and Open is there
+		///now. The same one: the save is closed.</summary>
+		[TestMethod]
+		public void CardTransactions_SettlesAnUnfinishedSave() {
+			Patient patient=BPayDb.CreatePatient("Unfinished");
+			long payNum=OpenPmsDentalBusiness.Crud.PaymentCrud.Insert(new Payment { PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today,PayType=_payType });
+			WithApi(kit => {
+				ServeList(kit);
+				kit.Api.Documents["/cardtransactions"]["UnfinishedSaveCount"]=1;
+				kit.Api.Documents["/ledgersaves"]=new JsonObject { ["Items"]=new JsonArray(MakeSave(33,patient)) };
+				bool isAsked=false;
+				kit.Api.Serve(ApiOperations.SettleLedgerSave,call => {
+					if(!isAsked) {
+						isAsked=true;
+						throw new FakeSetupListsApi.Refusal(409,"entered_since","Another one was entered since.",x => { x["Resource"]="/payments/"+payNum; x["LedgerSaveNum"]=33; });
+					}
+					kit.Api.Documents["/cardtransactions"]["UnfinishedSaveCount"]=0;
+					JsonObject jsonObject=MakeSave(33,patient);
+					jsonObject["State"]="Closed";
+					return jsonObject;
+				});
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions { LedgerSaveNumShown=33 };
+					LedgerWindowRig.WithOpen(formCardTransactions,() => {
+						StringAssert.StartsWith(GetBox(formCardTransactions),"This payment was not saved.");
+						Assert.AreEqual("To settle (1)",LedgerWindowRig.Get<OpenPmsDental.UI.TabPage>(formCardTransactions,"tabPageSettle").Text);
+						LedgerWindowRig.Call(formCardTransactions,"butSettle_Click");
+						Assert.AreEqual("Nothing has to be settled.",GetBox(formCardTransactions));
+					});
+				},null,form => {
+					if(!(form is FormCardTransactionSettle)) {
+						return false;
+					}
+					Control butOpen=LedgerWindowRig.Get<Control>(form,"butOpen");
+					Assert.IsFalse(LedgerWindowRig.Get<Control>(form,"butSave").Enabled,"Nothing is chosen beforehand.");
+					Assert.IsFalse(butOpen.Visible);
+					LedgerWindowRig.Get<RadioButton>(form,"radioAnswer1").Checked=true;
+					LedgerWindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.None,form.DialogResult,"The next question.");
+					Assert.AreEqual("Is it the same payment, or are there two?",LedgerWindowRig.Get<Control>(form,"labelQuestion").Text);
+					StringAssert.Contains(LedgerWindowRig.Get<RichTextBox>(form,"textFacts").Text,50.ToString("c"));
+					Assert.IsTrue(butOpen.Visible);
+					Assert.IsFalse(LedgerWindowRig.Get<Control>(form,"butSave").Enabled);
+					LedgerWindowRig.Get<RadioButton>(form,"radioAnswer1").Checked=true;
+					LedgerWindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,form.DialogResult);
+					return true;
+				});
+				CollectionAssert.AreEqual(new[] { "Finish","Close" },GetBodies(kit,"/Settle").Select(x => (string?)x["Action"]).ToArray());
+				Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+			});
+		}
+
+		///<summary>An alert names a card payment's save: it opens on that transaction's row, which is the only one.</summary>
+		[TestMethod]
+		public void CardTransactions_OpenedForACardPaymentsSave_ShowsTheTransaction() {
+			Patient patient=BPayDb.CreatePatient("CardSave");
+			WithApi(kit => {
+				JsonObject jsonObject=MakeListed(12,patient,"Approved","Unfinished","Unfinished");
+				jsonObject["LedgerSaveNum"]=33;
+				ServeList(kit,jsonObject);
+				kit.Api.Documents["/cardtransactions"]["UnfinishedSaveCount"]=1;
+				kit.Api.Documents["/ledgersaves"]=new JsonObject { ["Items"]=new JsonArray(MakeSave(33,patient,"recordCardTransactionResult")) };
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions { LedgerSaveNumShown=33 };
+					LedgerWindowRig.WithOpen(formCardTransactions,() => {
+						StringAssert.StartsWith(GetBox(formCardTransactions),"It is on the account in part only");
+						Assert.AreEqual("To settle (1)",LedgerWindowRig.Get<OpenPmsDental.UI.TabPage>(formCardTransactions,"tabPageSettle").Text);
+					});
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+			});
+		}
+
 		///<summary>Nothing to settle: it opens on today's. Opened for a row that was settled since, it shows that one on its day.</summary>
 		[TestMethod]
 		public void CardTransactions_OpensOnWhatIsAskedFor() {

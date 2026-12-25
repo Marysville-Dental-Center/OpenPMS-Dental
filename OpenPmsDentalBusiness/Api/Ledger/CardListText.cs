@@ -19,13 +19,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public Dictionary<long,string> DictAdjustments { get; }=new Dictionary<long,string>();
 		public Func<long,string> FuncGetUser { get; set; }=x => "";
 		public Func<long,string> FuncGetClinic { get; set; }=x => "";
+		///<summary>The name of a definition.</summary>
+		public Func<DefCat,long,string> FuncGetDef { get; set; }=(x,y) => "";
+		///<summary>What was entered after a save had stopped, by its amount, type and date.</summary>
+		public Func<EnteredSince,string> FuncGetEntered { get; set; }=x => "";
 		///<summary>This computer, as the API has it.</summary>
 		public string ComputerName { get; set; }="";
 
 		public static CardListNames Read(IReadOnlyCollection<CardRow> listRows) {
 			CardListNames cardListNames=new CardListNames { FuncGetUser=x => Userods.GetName(x),FuncGetClinic=x => x==0 ? Lans.g(CardListText.LAN,"Unassigned") : Clinics.GetAbbr(x),
-				ComputerName=CodeBase.ODEnvironment.MachineName };
-			foreach(Patient patient in Patients.GetLimForPats(listRows.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum).Append(x.PatNum)).Where(x => x>0).Distinct().ToList())) {
+				ComputerName=CodeBase.ODEnvironment.MachineName,FuncGetDef=(x,y) => Defs.GetName(x,y),FuncGetEntered=x => EnteredSinceQuestion.DescribeStored(x) };
+			foreach(Patient patient in Patients.GetLimForPats(listRows.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum)
+				.Concat(x.Save?.PatNums??new List<long>()).Append(x.PatNum)).Where(x => x>0).Distinct().ToList())) {
 				cardListNames.DictPatients[patient.PatNum]=patient.GetNameLF();
 			}
 			foreach(Payment payment in Payments.GetPayments(listRows.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0).Distinct().ToList())) {
@@ -72,6 +77,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					return G("Not known");
 				case CardRowKind.Portal:
 					return CardListReader.IsPortalDeclined(cardRow) ? G("Declined") : G("Approved");
+				case CardRowKind.LedgerSave:
+					return UnfinishedSaveText.GetStatus(cardRow.Save!);
 			}
 			CardTransaction cardTransaction=cardRow.Transaction!;
 			switch(cardTransaction.State) {
@@ -135,6 +142,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					return G("Recurring");
 				case CardRowKind.Portal:
 					return G("Portal")+GetPortalType(cardRow);
+				case CardRowKind.LedgerSave:
+					return UnfinishedSaveText.GetTypeName(cardRow.Save!);
 			}
 			switch(cardRow.TransactionKind) {
 				case CardKinds.Sale:
@@ -174,6 +183,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(cardRow.Kind==CardRowKind.Portal) {
 				return CardListReader.IsXWeb(cardRow) ? "X-Web" : "PayConnect";
 			}
+			if(cardRow.Kind==CardRowKind.LedgerSave) {
+				return "";
+			}
 			return GetCompanyName(cardRow.Source);
 		}
 
@@ -212,7 +224,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		public static string GetWho(CardRow cardRow,CardListNames cardListNames) {
-			long userNum=cardRow.Transaction?.UserNum??cardRow.Recurring?.UserNum??0;
+			long userNum=cardRow.Transaction?.UserNum??cardRow.Recurring?.UserNum??cardRow.Save?.UserNum??0;
 			return userNum==0 ? "" : cardListNames.FuncGetUser(userNum);
 		}
 
@@ -229,7 +241,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(cardRow.Kind==CardRowKind.Portal) {
 				return cardRow.Portal!["Clinic"].ToString()??"";
 			}
-			long? clinicNum=cardRow.Transaction?.ClinicNum??cardRow.Recurring?.ClinicNum;
+			long? clinicNum=cardRow.Transaction?.ClinicNum??cardRow.Recurring?.ClinicNum??cardRow.Save?.ClinicNum;
 			return clinicNum==null ? "" : cardListNames.FuncGetClinic(clinicNum.Value);
 		}
 
@@ -272,6 +284,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		public static CardRowText GetBox(CardRow cardRow,CardListNames cardListNames) {
+			if(cardRow.Kind==CardRowKind.LedgerSave) {
+				return UnfinishedSaveText.GetBox(cardRow,cardListNames);
+			}
 			CardRowText cardRowText=GetBoxOfState(cardRow,cardListNames);
 			string unallocated=cardRow.Transaction==null ? "" : GetUnallocated(cardRow.Transaction,x => cardListNames.DictPatients.TryGetValue(x,out string? name) ? name : "");
 			if(unallocated!="") {

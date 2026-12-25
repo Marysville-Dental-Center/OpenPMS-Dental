@@ -1589,8 +1589,8 @@ namespace OpenPmsDental{
 					_menuItemOnlinePayments.Available=false;
 					_menuItemPatPortalTransactions.Available=false;
 				}
-				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: Card Transactions has the cards of the desk too
-					_menuItemPatPortalTransactions.Available=CardListReader.IsUsed();
+				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: Card Transactions has the cards of the desk too, and the unfinished saves of a practice that takes no cards
+					_menuItemPatPortalTransactions.Available=true;
 				}
 				_menuItemFeeSchedGroups.Available=PrefC.GetBool(PrefName.ShowFeeSchedGroups);
 				bool isLateChargeFeatureActive=PrefC.GetBool(PrefName.ShowFeatureLateCharges);
@@ -1681,9 +1681,6 @@ namespace OpenPmsDental{
 					Bridges.PaperlessTechnology.InitializeFileWatcher();
 				}
 				_menuItemCareCreditTransactions.Available=Programs.GetCur(ProgramName.CareCredit).Enabled;
-				if(LedgerCalls.IsOn()) {
-					_menuItemPatPortalTransactions.Available=CardListReader.IsUsed();
-				}
 				//Rule 7: the Advertising menu (Postcards) shows only while the PostcardMania program link is enabled.
 				_menuItemAdvertising.Available=VendorDirect.PostcardsMenu.IsAvailable();
 			}

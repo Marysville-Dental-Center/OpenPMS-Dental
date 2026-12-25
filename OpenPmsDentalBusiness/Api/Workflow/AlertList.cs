@@ -128,6 +128,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		CardTransaction,
 		///<summary>MA-ROUTE-LEDGER: a recurring charge that nobody knows (/recurringcharges/{n}): Card Transactions on its row.</summary>
 		RecurringChargeInDoubt,
+		///<summary>MA-ROUTE-LEDGER (docs/specs/unfinished-ledger-saves.md): a save of the ledger that stopped (/ledgersaves/{n}): Card Transactions on its row.</summary>
+		LedgerSave,
 		///<summary>OpenMedLab (ActionKeys.MedLabNum), or the resource /medlabs/{n}: Medical Lab Edit on that lab, with its patient selected.</summary>
 		MedLab,
 	}
@@ -184,6 +186,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "CareCredit Transactions";
 					case AlertOpenKind.CardTransaction:
 					case AlertOpenKind.RecurringChargeInDoubt:
+					case AlertOpenKind.LedgerSave:
 						return "Card Transactions";
 					case AlertOpenKind.Payment:
 						return "the payment";
@@ -427,7 +430,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
 		private static readonly Regex _regexResourceVendor=new Regex(@"^(?:/api/v1)?/(?:(payments|programlinks)/([1-9][0-9]{0,18})"
 			+@"|(carecredit/responses)(?:/[1-9][0-9]{0,18})?)$",RegexOptions.CultureInvariant);
-		private static readonly Regex _regexResourceCard=new Regex(@"^(?:/api/v1)?/(cardtransactions|recurringcharges)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
+		private static readonly Regex _regexResourceCard=new Regex(@"^(?:/api/v1)?/(cardtransactions|recurringcharges|ledgersaves)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 
 		///<summary>The program's unread alerts for the menu: the items less the ones this user read, as Open Dental counts them (never below 0).</summary>
 		public static int GetProgramUnread(int countAlertItems,int countAlertReads) {
@@ -937,6 +940,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case AlertOpenKind.CareCreditTransactions:
 				case AlertOpenKind.CardTransaction:
 				case AlertOpenKind.RecurringChargeInDoubt:
+				case AlertOpenKind.LedgerSave:
 				case AlertOpenKind.Provider://the radiology order list
 				case AlertOpenKind.MedLab:
 					return AlertListTab.PatientsAppointments;
@@ -1057,7 +1061,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		private static AlertOpenTarget? GetOpenTargetVendor(string resource) {
 			Match matchCard=Ledger.LedgerCalls.IsOn() && resource.Length<=80 ? _regexResourceCard.Match(resource) : Match.Empty;//before, there is no list to open
 			if(matchCard.Success && long.TryParse(matchCard.Groups[2].Value,NumberStyles.None,CultureInfo.InvariantCulture,out long numCard)) {
-				return new AlertOpenTarget(matchCard.Groups[1].Value=="cardtransactions" ? AlertOpenKind.CardTransaction : AlertOpenKind.RecurringChargeInDoubt,numCard,0);
+				return new AlertOpenTarget(matchCard.Groups[1].Value=="cardtransactions" ? AlertOpenKind.CardTransaction
+					: matchCard.Groups[1].Value=="ledgersaves" ? AlertOpenKind.LedgerSave : AlertOpenKind.RecurringChargeInDoubt,numCard,0);
 			}
 			Match match=resource.Length<=80 ? _regexResourceVendor.Match(resource) : Match.Empty;
 			if(!match.Success) {

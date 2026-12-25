@@ -14,18 +14,18 @@ namespace OpenPmsDental {
 		private static readonly TimeSpan _intervalCardResults=TimeSpan.FromMinutes(5);
 		private FormCardTransactions? _formCardTransactions;
 
-		///<summary>Opens the window, or brings it to the front; on the row of a transaction or of a recurring charge, 0 for none.</summary>
-		private void OpenCardTransactions(long cardTransactionNum,long recurringChargeNum) {
+		///<summary>Opens the window, or brings it to the front; on the row of a transaction, of a recurring charge or of an unfinished save of the ledger, 0 for none.</summary>
+		private void OpenCardTransactions(long cardTransactionNum,long recurringChargeNum,long ledgerSaveNum=0) {
 			if(!Security.IsAuthorized(EnumPermType.AccountModule)) {
 				return;
 			}
 			if(_formCardTransactions==null || _formCardTransactions.IsDisposed) {
-				_formCardTransactions=new FormCardTransactions { CardTransactionNumShown=cardTransactionNum,RecurringChargeNumShown=recurringChargeNum };
+				_formCardTransactions=new FormCardTransactions { CardTransactionNumShown=cardTransactionNum,RecurringChargeNumShown=recurringChargeNum,LedgerSaveNumShown=ledgerSaveNum };
 				_formCardTransactions.FormClosed+=(sender,e) => _formCardTransactions=null;
 				_formCardTransactions.Show();
 			}
-			else if(cardTransactionNum>0 || recurringChargeNum>0) {
-				_formCardTransactions.ShowRow(cardTransactionNum,recurringChargeNum);
+			else if(cardTransactionNum>0 || recurringChargeNum>0 || ledgerSaveNum>0) {
+				_formCardTransactions.ShowRow(cardTransactionNum,recurringChargeNum,ledgerSaveNum);
 			}
 			if(_formCardTransactions.WindowState==FormWindowState.Minimized) {
 				_formCardTransactions.WindowState=FormWindowState.Normal;

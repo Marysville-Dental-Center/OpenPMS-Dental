@@ -141,7 +141,7 @@ To be built with this window, and before the area is switched on:
 ## While the ledger isn't the API's
 
 Nothing changes: the menu has Patient Portal Transactions, only with online payments on, as today. There is no list to show then; a decline is in the Audit Trail only. The release that switches the area on renames the item, and from
-then on it is there on every computer with a card company or online payments set up, not only with online payments. When the API can't be reached, the item is there, and the window says so, with what this computer keeps.
+then on it is there on every computer, because To settle has [the ledger's saves that stopped](unfinished-ledger-saves.md) too, also at a practice that takes no cards. When the API can't be reached, the item is there, and the window says so, with what this computer keeps.
 
 ## What the API gives
 
@@ -163,6 +163,7 @@ order; everywhere else the company gets the transaction's `Reference`.
 | On the account, and something has to be looked at (late, charged twice, another result, an accounting transaction, a deposit's amount, notes, a voided refund's adjustments) | "Is this done?", with every reason | Yes, it is done | `Close`, which ends all of them |
 | On the account in part, and the server can't go on | "Is the account right now?" | Yes: it was put right by hand | `settleLedgerSave`, `Close` |
 | Refused by the server, on the computer that has the answer | the server's reason | Send it again; or take it off this computer, asked once more and logged | the result again; nothing |
+| A save of the ledger that stopped, of a card or not | "This payment was saved only in part. Finish it?", or, when one was entered since, "Is it the same payment, or are there two?" | [its own design](unfinished-ledger-saves.md#what-is-asked) | `settleLedgerSave` |
 | A card that nobody knows to be stored | "The card company was asked to store a card, and its answer did not arrive." | Done: its token is gone either way, so the card is added again if it is wanted | `NotCharged` |
 
 - **The status "Approved, to check"** is for those that are on the account and yellow; "Approved, recorded in part" for the second row above.

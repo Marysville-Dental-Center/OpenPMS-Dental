@@ -1,5 +1,5 @@
 // MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): Tools, Card Transactions, with the ledger saved through the OpenPMS API: every card that was run, at the desk, in the patient portal or by a
-// recurring charge, what became of it, and what somebody has to settle. The words are CardListText's and what Settle asks is CardSettle's. While the ledger isn't the API's, Patient Portal Transactions
+// recurring charge, what became of it, and what somebody has to settle, also a save of the ledger that stopped (docs/specs/unfinished-ledger-saves.md). The words are CardListText's and what Settle asks is CardSettle's. While the ledger isn't the API's, Patient Portal Transactions
 // (FormXWebTransactions) stands in its place.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -17,9 +17,10 @@ using OpenPmsDentalBusiness.Api.Ledger;
 
 namespace OpenPmsDental {
 	public partial class FormCardTransactions:FormODBase {
-		///<summary>The transaction, or the recurring charge, that the window was opened for (an alert, a name in a text); 0 for none.</summary>
+		///<summary>The transaction, the recurring charge or the unfinished save that the window was opened for (an alert, a name in a text); 0 for none.</summary>
 		public long CardTransactionNumShown;
 		public long RecurringChargeNumShown;
+		public long LedgerSaveNumShown;
 		private long _patNum;
 		private CardListRead _cardListRead=new CardListRead();
 		private CardListNames _cardListNames=new CardListNames();
@@ -49,9 +50,10 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>For a window that is open already.</summary>
-		public void ShowRow(long cardTransactionNum,long recurringChargeNum) {
+		public void ShowRow(long cardTransactionNum,long recurringChargeNum,long ledgerSaveNum) {
 			CardTransactionNumShown=cardTransactionNum;
 			RecurringChargeNumShown=recurringChargeNum;
+			LedgerSaveNumShown=ledgerSaveNum;
 			_isLoaded=false;
 			ShowStart();
 			_isLoaded=true;
@@ -59,9 +61,11 @@ namespace OpenPmsDental {
 
 		///<summary>To settle when there is something, else today's; or the row that the window was opened for, on the tab that has it.</summary>
 		private void ShowStart() {
-			(CardRowKind kind,long num) key=RecurringChargeNumShown>0 ? (CardRowKind.Recurring,RecurringChargeNumShown) : (CardRowKind.Transaction,CardTransactionNumShown);
+			(CardRowKind kind,long num) key=LedgerSaveNumShown>0 ? (CardRowKind.LedgerSave,LedgerSaveNumShown) : RecurringChargeNumShown>0 ? (CardRowKind.Recurring,RecurringChargeNumShown)
+				: (CardRowKind.Transaction,CardTransactionNumShown);
 			CardTransactionNumShown=0;
 			RecurringChargeNumShown=0;
+			LedgerSaveNumShown=0;
 			if(key.num>0) {//whatever was chosen before must not hide it
 				SetPatient(0);
 				comboCompany.SelectedIndex=0;
@@ -84,6 +88,11 @@ namespace OpenPmsDental {
 			if(GetSelected()!=null) {
 				return;
 			}
+			CardRow? cardRowOfSave=key.kind==CardRowKind.LedgerSave ? _cardListRead.ListRows.Find(x => x.Transaction?.LedgerSaveNum==key.num) : null;
+			if(cardRowOfSave!=null) {//the save of a card payment is that transaction's row
+				SelectRow(cardRowOfSave.Key);
+				return;
+			}
 			if(key.kind==CardRowKind.Transaction) {//somebody has settled it since, or there was nothing to settle: it is on its day
 				DateTime date=DateTime.MinValue;
 				if(!LedgerL.TrySave(this,() => date=CardListReader.GetDate(key.num))) {
@@ -98,7 +107,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			MsgBox.Show(this,"This was settled already.");
+			MsgBox.Show(this,key.kind==CardRowKind.LedgerSave ? "This was finished or settled already, or the server is finishing it." : "This was settled already.");
 		}
 
 		#region The list
@@ -372,10 +381,14 @@ namespace OpenPmsDental {
 
 		private void butSettle_Click(object sender,EventArgs e) {
 			CardRow? cardRow=GetSelected();
-			if(cardRow==null || !cardRow.IsToSettle || !Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
+			if(cardRow==null || !cardRow.IsToSettle) {
 				return;
 			}
-			using FormCardTransactionSettle formCardTransactionSettle=new FormCardTransactionSettle(new CardSettle(cardRow,_cardListNames));
+			if(cardRow.Kind!=CardRowKind.LedgerSave && !Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {//an unfinished save needs the permission that it had needed itself, which the API checks
+				return;
+			}
+			using FormCardTransactionSettle formCardTransactionSettle=new FormCardTransactionSettle(cardRow.Kind==CardRowKind.LedgerSave ? (LedgerQuestion)new UnfinishedSaveSettle(cardRow,_cardListNames)
+				: new CardSettle(cardRow,_cardListNames));
 			formCardTransactionSettle.ShowDialog();
 			FillGrid();//also after Cancel: the answer may have come meanwhile
 		}

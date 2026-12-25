@@ -19,6 +19,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		Kept,
 		///<summary>A payment of the patient portal, by X-Web or PayConnect: the program's own rows.</summary>
 		Portal,
+		///<summary>A save of the ledger that stopped and belongs to no card transaction.</summary>
+		LedgerSave,
 	}
 
 	///<summary>One row of the window.</summary>
@@ -30,6 +32,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public KeptCardResult? Kept { get; internal set; }
 		///<summary>A row of XWebResponses.GetApprovedTransactions.</summary>
 		public DataRow? Portal { get; }
+		public LedgerSave? Save { get; }
 
 		public CardRow(CardTransaction cardTransaction) {
 			Kind=CardRowKind.Transaction;
@@ -51,6 +54,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			Portal=dataRowPortal;
 		}
 
+		public CardRow(LedgerSave ledgerSave) {
+			Kind=CardRowKind.LedgerSave;
+			Save=ledgerSave;
+		}
+
 		///<summary>What the row is, for selecting it again after a refresh.</summary>
 		public (CardRowKind kind,long num) Key {
 			get {
@@ -59,6 +67,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 						return (Kind,Recurring!.RecurringChargeNum);
 					case CardRowKind.Portal:
 						return (Kind,PIn.Long(Portal!["ResponseNum"].ToString())*2+PIn.Long(Portal["isXWeb"].ToString()));//numbers of two tables
+					case CardRowKind.LedgerSave:
+						return (Kind,Save!.LedgerSaveNum);
 					default://an answer that is kept, and its transaction, are one thing
 						return (CardRowKind.Transaction,Transaction?.CardTransactionNum??Kept!.CardTransactionNum);
 				}
@@ -74,6 +84,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 						return Recurring!.PatNum;
 					case CardRowKind.Portal:
 						return PIn.Long(Portal!["PatNum"].ToString());
+					case CardRowKind.LedgerSave:
+						return UnfinishedSaveText.GetPatNum(Save!);
 					default:
 						return Kept!.PatNum;
 				}
@@ -81,7 +93,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>0 for none.</summary>
-		public long PayNum => Kind==CardRowKind.Portal ? (PIn.Bool(Portal!["doesPaymentExist"].ToString()) ? PIn.Long(Portal["PaymentNum"].ToString()) : 0) : Transaction?.PayNum??0;
+		public long PayNum => Kind==CardRowKind.LedgerSave ? UnfinishedSaveText.GetPayNum(Save!) : Kind==CardRowKind.Portal ? (PIn.Bool(Portal!["doesPaymentExist"].ToString()) ? PIn.Long(Portal["PaymentNum"].ToString()) : 0) : Transaction?.PayNum??0;
 
 		///<summary>In this computer's time.</summary>
 		public DateTime DateTimeStarted {
@@ -93,6 +105,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 						return Recurring!.DateTimeCharge.LocalDateTime;
 					case CardRowKind.Portal:
 						return PIn.DateT(Portal!["DateTUpdate"].ToString());
+					case CardRowKind.LedgerSave:
+						return Save!.DateTimeStarted.LocalDateTime;
 					default:
 						return Kept!.DateTimeAnswered;
 				}
@@ -104,7 +118,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		public string Source => Kind==CardRowKind.Recurring ? Recurring!.Source??"" : Transaction?.Source??Kept?.Source??"";
 
-		///<summary>Positive as the card company has it; null while it isn't known. A refund and a void are shown with a minus.</summary>
+		///<summary>Positive as the card company has it; null while it isn't known. A refund and a void are shown with a minus. Of an unfinished save with its own sign.</summary>
 		public decimal? Amount {
 			get {
 				switch(Kind) {
@@ -114,6 +128,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 						return Recurring!.ChargeAmt;
 					case CardRowKind.Portal:
 						return (decimal)PIn.Double(Portal!["Amount"].ToString());
+					case CardRowKind.LedgerSave:
+						return Save!.Amount;
 					default:
 						return Kept!.Amount;
 				}
@@ -125,7 +141,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>Somebody has to act on it: the API says so, or this computer keeps an answer that the API refused for good.</summary>
-		public bool IsToSettle => Kind==CardRowKind.Recurring || Kept?.IsRefused==true || (Kept==null && Transaction?.ActionReasons?.Count>0);
+		public bool IsToSettle => Kind==CardRowKind.Recurring || Kind==CardRowKind.LedgerSave || Kept?.IsRefused==true || (Kept==null && Transaction?.ActionReasons?.Count>0);
 
 		///<summary>Shown in yellow: also one whose answer this computer keeps and sends by itself.</summary>
 		public bool IsMarked => IsToSettle || Kept!=null;
@@ -186,10 +202,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				&& (cardListFilter.Company==null || GetCompany(x.Source)==cardListFilter.Company));
 			List<CardTransaction> listCardTransactions=new List<CardTransaction>();
 			List<RecurringChargeInDoubt> listRecurring=new List<RecurringChargeInDoubt>();
+			int countUnfinished=0;
 			for(int i=0;i<PAGES_MAX;i++) {
 				CardTransactionList page=ReadPage(cardListFilter,listCardTransactions.Count==0 ? 0 : listCardTransactions.Last().CardTransactionNum,LIMIT);
 				if(i==0) {
 					cardListRead.CountToSettle=page.ActionCount??0;
+					countUnfinished=page.UnfinishedSaveCount??0;
 					listRecurring=page.RecurringChargesInDoubt??new List<RecurringChargeInDoubt>();
 				}
 				listCardTransactions.AddRange(page.Items);
@@ -207,6 +225,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			if(cardListFilter.Status==CardStatusFilter.All || cardListFilter.Status==CardStatusFilter.NotKnown || cardListFilter.IsToSettle) {
 				cardListRead.ListRows.AddRange(listRecurring.Select(x => new CardRow(x)));
+			}
+			List<LedgerSave> listLedgerSaves=ReadUnfinished(cardListFilter,countUnfinished,listCardTransactions);
+			cardListRead.CountToSettle+=listLedgerSaves.Count;
+			if(cardListFilter.IsToSettle) {
+				cardListRead.ListRows.AddRange(listLedgerSaves.Select(x => new CardRow(x)));
 			}
 			HashSet<long> hashSetListed=new HashSet<long>(listCardTransactions.Select(x => x.CardTransactionNum));
 			//Of this computer's answers all are to be seen where something has to be done: nobody else has them.
@@ -230,10 +253,16 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return cardListRead;
 		}
 
-		///<summary>Whether the practice has cards to list: a card company, or online payments, is set up.</summary>
-		public static bool IsUsed() {
-			return new[] { ProgramName.Xcharge,ProgramName.PayConnect,ProgramName.PaySimple,ProgramName.EdgeExpress }.Any(x => Programs.IsEnabled(x)) || VendorDirect.GlobalPayments.GlobalPaymentsV2.IsEnabled()
-				|| PrefC.HasOnlinePaymentEnabled(out ProgramName _);
+		///<summary>The saves of the ledger that stopped, of the filter's patient and clinics. Not one that a card transaction has: it is that transaction's row, or the server still finishes it by itself.
+		///countUnfinished: how many the API has; with none, nothing is asked. A save has no card company.</summary>
+		private static List<LedgerSave> ReadUnfinished(CardListFilter cardListFilter,int countUnfinished,List<CardTransaction> listCardTransactions) {
+			if(countUnfinished<=0 || cardListFilter.Company!=null) {
+				return new List<LedgerSave>();
+			}
+			return LedgerCalls.Read<LedgerSaveList>(ApiOperations.ListLedgerSaves).Value!.Items.FindAll(x => x.State==UnfinishedSaveText.StateStopped
+				&& !x.Operation.Contains("CardTransaction",StringComparison.Ordinal) && !listCardTransactions.Exists(y => y.LedgerSaveNum==x.LedgerSaveNum)
+				&& (cardListFilter.PatNum==0 || x.PatNum==cardListFilter.PatNum || x.PatNums.Contains(cardListFilter.PatNum))
+				&& (cardListFilter.ListClinicNums==null || x.ClinicNum==null || cardListFilter.ListClinicNums.Contains(x.ClinicNum.Value)));//one whose clinic nobody knows is not overlooked
 		}
 
 		///<summary>What this computer keeps, when the API can't be reached: the window has that at least.</summary>
@@ -248,9 +277,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",cardTransactionNum)).Value!.DateTimeStarted.LocalDateTime.Date;
 		}
 
-		///<summary>How many somebody has to act on, of everybody's; nothing else is read.</summary>
+		///<summary>How many somebody has to act on, of everybody's; nothing else is read but the unfinished saves, when there are any.</summary>
 		public static int ReadCountToSettle() {
-			return (ReadPage(new CardListFilter { IsToSettle=true },0,0).ActionCount??0)+CardResultsKept.GetCount();
+			CardListFilter cardListFilter=new CardListFilter { IsToSettle=true };
+			CardTransactionList cardTransactionList=ReadPage(cardListFilter,0,0);
+			return (cardTransactionList.ActionCount??0)+ReadUnfinished(cardListFilter,cardTransactionList.UnfinishedSaveCount??0,new List<CardTransaction>()).Count+CardResultsKept.GetCount();
 		}
 
 		///<summary>The API has no answer yet.</summary>

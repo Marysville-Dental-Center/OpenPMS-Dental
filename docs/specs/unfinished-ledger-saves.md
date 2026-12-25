@@ -1,7 +1,8 @@
 # Ledger saves that were never finished: where staff find them, and what they answer
 
-Status (2026-12-24): the question in the window that saves is built ([below](#in-the-window-that-saves)); the one place for the others is a design, not built. Part of [the ledger's move to the OpenPMS API](api-ledger.md) ([port note](../port-notes/MA-ROUTE-LEDGER.md)). **A condition for switching the ledger on:** until staff can find and settle such a
-save, the area stays off.
+Status (2026-12-24): built, and shown once the ledger is saved through the OpenPMS API: the question in the window that saves ([below](#in-the-window-that-saves)), and the one place for the others, under To settle in Card Transactions.
+The owner approved it as drawn, and the window keeps its name ("Yes to all", 2026-12-24). Part of [the ledger's move to the OpenPMS API](api-ledger.md) ([port note](../port-notes/MA-ROUTE-LEDGER.md)). For staff:
+[Settle a card transaction that nobody knows](../how-to/settle-a-card-transaction.md). The two pictures here are the design's drawings.
 
 **The job.** A payment, an adjustment, a payment plan or a saved card was being saved, and the connection or the server stopped. Staff ask: "Is it on the account, and what do I do now?"
 
@@ -11,15 +12,15 @@ save, the area stays off.
 
 ## What there is
 
-| Place | What it does today | Enough? |
+| Place | What it did before | With this design |
 |---|---|---|
-| The window that saves | says "This was saved only in part. Press the same button again to finish it: nothing is saved twice." The same Save then finishes it | yes, while the window is open |
-| The Alerts window | the API's alert `ledger_save_unfinished` names it, a while after it stopped; for a dynamic payment plan at once, because it is not charged meanwhile | it tells; it can't be settled there, and it has no window to open |
-| Card Transactions, To settle | a card payment that is saved in part and that the server can't finish (`Unfinished`) | only for cards |
+| The window that saves | says "This was saved only in part. Press the same button again to finish it: nothing is saved twice." The same Save then finishes it | the same; closed instead, it is found under To settle |
+| The Alerts window | the API's alert `ledger_save_unfinished` names it, a while after it stopped; for a dynamic payment plan at once, because it is not charged meanwhile. It had no window to open | **Open** goes to its row |
+| Card Transactions, To settle | a card payment that is saved in part and that the server can't finish (`Unfinished`) | every save that stopped |
 
 ## One place: To settle in Card Transactions
 
-**Recommended.** To settle is the list of what about money waits for a person, whatever its day, with the same people, the same permission and the same alerts. It has unfinished saves of card payments already. The others join it as rows of
+To settle is the list of what about money waits for a person, whatever its day, with the same people and the same alerts. It had unfinished saves of card payments already. The others join it as rows of
 their own, by [U12](ui-organization.md#3-the-rules): one window for one job.
 
 **Rejected:**
@@ -27,21 +28,23 @@ their own, by [U12](ui-organization.md#3-the-rules): one window for one job.
 - *The Account module:* it shows one patient. Nobody finds a save there without knowing whose it is. Go to Account does the rest.
 - *Settling in the Alerts window:* an alert opens the window of its record; it never is the window. The alert `ledger_save_unfinished` opens this one on its row.
 
-**What to ask the owner:** the window's name. "Card Transactions" was chosen for cards. *Recommended: keep it.* Staff come to such a row from the message after the save or from the alert, not from the menu. The other way is
-"Card Transactions and Unfinished Saves".
+**The name** stays "Card Transactions" (owner, 2026-12-24). Staff come to such a row from the message after the save or from the alert. The menu has the window at every practice once the ledger is on the API, also at one that takes no
+cards: a payment can stop there too.
 
 ## The rows
 
 | Column | An unfinished save |
 |---|---|
 | Status | **Saved in part**; or **Not finished, entered since**; or **Not finished**: nothing was written yet |
-| Patient | the first of its patients; the box names all |
-| Amount, Payment | of what it wrote, or of the one entered since; empty when nothing was written (the API keeps no amount of a save) |
+| Patient | whose it is; the box names the others whose accounts it writes |
+| Amount | what is saved: of a payment, refund, adjustment or deposit; of several adjustments their sum; empty where the API has none |
+| Payment | the one it wrote, or the one entered since |
 | When, Who | when it began, and who began it |
 | Type | by its operation: Payment, Refund, Adjustment, Installment plan, Payment plan, Income transfer, Deposit, Saved card, and "Account" for one that this build doesn't know |
 
-The box says in words what is on the account, what is missing, and who saved it when. A save that belongs to a card transaction is that transaction's row, never a second one. A save that is still running is not listed. The tab's count
-has them all.
+The box says in words what is on the account, what is missing, and who saved it when. A save that belongs to a card transaction is that transaction's row, never a second one: one that the server still finishes by itself is no row at
+all, and an alert that names the save of a card payment opens the transaction. A save that is still running is not listed. They stand under To settle only, not under All, which is about cards; the tab's count has them on both. The
+filters by patient and clinic hold; with a card company chosen there are none. What the API withholds from the user (of a clinic that isn't theirs) is neither named nor opened.
 
 ## What is asked
 
@@ -50,7 +53,7 @@ has them all.
 | Something was entered since (payments, adjustments, saved cards) | "Is this the same payment, or are there two?" (adjustment, saved card) | **It is the same payment: keep one.** or **These are two payments: record this one too.** **Open** shows the one entered since | `Close` or `Finish` |
 | Written in part, or not at all | "This payment was saved only in part. Finish it?" | **Finish it.** or **Leave the account as it is.** | `Finish` or `Close` |
 
-Nothing is chosen beforehand, and closing the window leaves the row. What the API may answer:
+Nothing is chosen beforehand, and closing the window leaves the row. Settle asks for no permission of its own here: the API asks for the one that the save itself had needed. What the API may answer:
 
 - 409 `entered_since` to a first Finish: somebody has entered one meanwhile. The first question comes now, in the same window.
 - 409 `needs_request`: only the window that saved it has what is missing, a note or a payment plan's schedule. If that window is still open: press Save there. If not: put the account right by hand, then answer Leave the account as it is. The
@@ -76,13 +79,13 @@ This part needed no choice of the owner's.
 - **A window's save is not kept over a restart.** Its key and its request are in memory only (`ApiKeptSaves`), because the request may hold a note. After a restart nothing is sent again by itself: the save is found under To settle, or by its
   alert. When somebody has entered it again meanwhile, the row says so, and the first question is asked there.
 
-## For the API's session
+## What the API gives
 
-1. The amount of a save that has written nothing yet, and for a payment its type: today `LedgerSave` has none, so staff see only who saved something and when. "Is it the same payment?" is hard to answer without it.
-2. `EnteredSince` as a record in `references` too, so that the row names it without a request for each.
-3. The count of unfinished saves with `listCardTransactions` (`ActionCount`), so that the tab's number stays one request.
+`listLedgerSaves` says of each save what it is about (`Amount`, `TypeDefNum`, `RecordDate`, `PatNum`, `ClinicNum`), also while nothing is written, and names the patient and the payment or adjustment entered since (`References`).
+`listCardTransactions` counts them (`UnfinishedSaveCount`), so the list is asked for only when there are any. A save begun before the server kept these has none of them: its row then has its patients, who and when.
 
-## Building it
+## Built
 
-`CardListReader` reads `listLedgerSaves` with To settle; `CardRow` gets the kind LedgerSave; the words and the questions go into `CardListText` and `CardSettle`; the alert's target `/ledgersaves/{n}`. Tests: each operation in words, each
-answer, the three refusals, a card's save listed once. A gallery, and the how-to guide's table gets the new rows.
+`UnfinishedSave.cs` has the words (`UnfinishedSaveText`: every operation and step of the specification, a general word for one that this build doesn't know) and the questions (`UnfinishedSaveSettle`); `CardListReader` reads them;
+`CardRow` has the kind `LedgerSave`; the alert's target is `/ledgersaves/{n}`. When the answer brings up another question, `FormCardTransactionSettle` asks it in the same window (`LedgerQuestion.Next`). Tests: `UnfinishedSaveTests`
+(each operation in words, which are listed and counted, each answer, each refusal), `CardTransactionsWindowTests` (the windows). Pictures: `FitGallery`, states `cards-saves`, `cardsettle-save` and `cardsettle-savesince`.

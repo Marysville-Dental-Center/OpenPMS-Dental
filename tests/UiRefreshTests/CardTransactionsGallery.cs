@@ -1,5 +1,5 @@
-// MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): Card Transactions and its Settle as FitGallery draws them, filled with fictional transactions (states cards-settle, cards-all, cards-kept of the
-// window, and cardsettle-notknown, cardsettle-payment, cardsettle-todo, cardsettle-refused, cardsettle-since of Settle). Nothing is read from a database or the API.
+// MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): Card Transactions and its Settle as FitGallery draws them, filled with fictional transactions (states cards-settle, cards-saves, cards-all,
+// cards-kept of the window, and cardsettle-notknown, cardsettle-payment, cardsettle-todo, cardsettle-refused, cardsettle-since, cardsettle-save, cardsettle-savesince of Settle). Nothing is read from a database or the API.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -35,6 +35,12 @@ namespace UiRefreshTests {
 				form.GetType().GetMethod("Fill",FLAGS)!.Invoke(form,new object[] { new List<Payment>(),(Func<Payment,string>)(x => ""),(Func<Payment,string>)(x => "") });
 				return;
 			}
+			if(state=="cardsettle-save" || state=="cardsettle-savesince") {
+				form.GetType().GetField("_cardSettle",FLAGS)!.SetValue(form,null);
+				form.GetType().GetField("_ledgerQuestion",FLAGS)!.SetValue(form,new UnfinishedSaveSettle(MakeSaves()[state=="cardsettle-save" ? 0 : 2],cardListNames));
+				form.GetType().GetMethod("Fill",FLAGS)!.Invoke(form,new object[] { new List<Payment>(),(Func<Payment,string>)(x => ""),(Func<Payment,string>)(x => "") });
+				return;
+			}
 			if(window==WINDOW_SETTLE) {
 				CardRow cardRow=state=="cardsettle-refused" ? new CardRow(MakeKept(true)) : MakeRows().First(x => x.Transaction!=null && (state=="cardsettle-notknown" ? x.Transaction.State=="InDoubt"
 					: state=="cardsettle-payment" ? x.Transaction.AccountState=="NeedsPerson" : x.HasReason(CardListText.ReasonRefundAdjustments)));
@@ -45,8 +51,11 @@ namespace UiRefreshTests {
 				form.GetType().GetMethod("Fill",FLAGS)!.Invoke(form,new object[] { listPayments,(Func<Payment,string>)(x => "Credit Card"),(Func<Payment,string>)(x => "Front1") });
 				return;//nothing is chosen, as the window opens
 			}
-			CardListRead cardListRead=new CardListRead { CountToSettle=state=="cards-kept" ? 5 : 4 };
+			CardListRead cardListRead=new CardListRead { CountToSettle=state=="cards-kept" ? 5 : state=="cards-saves" ? 8 : 4 };
 			List<CardRow> listRows=MakeRows();
+			if(state=="cards-saves") {
+				listRows=listRows.Concat(MakeSaves()).OrderByDescending(x => x.DateTimeStarted).ToList();
+			}
 			if(state=="cards-kept") {
 				CardRow cardRowKept=new CardRow(MakeKept(false));
 				listRows.Insert(0,cardRowKept);
@@ -71,6 +80,10 @@ namespace UiRefreshTests {
 			foreach((long patNum,string name) in new[] { (1L,"Rivera, Alex"),(2L,"Example, Pat"),(3L,"Sample, Jordan"),(4L,"Doe, Casey") }) {
 				cardListNames.DictPatients[patNum]=name;
 			}
+			cardListNames.FuncGetDef=(x,y) => y==61 ? "Check" : "Courtesy Discount";
+			cardListNames.FuncGetEntered=x => EnteredSinceQuestion.Describe(75,"Check",new DateTime(2026,12,24));
+			cardListNames.DictPayments[73]=(new DateTime(2026,12,24),120.5);
+			cardListNames.DictPayments[74]=(new DateTime(2026,12,24),75);
 			cardListNames.DictPayments[71]=(new DateTime(2026,12,24),120);
 			cardListNames.DictPayments[72]=(new DateTime(2026,12,24),45);
 			cardListNames.DictAdjustments[15]="12/23/2026, Work not performed, "+(-60m).ToString("c");
@@ -85,6 +98,20 @@ namespace UiRefreshTests {
 				typeof(KeptCardResult).GetProperty(name)!.SetValue(keptCardResult,value);
 			}
 			return keptCardResult;
+		}
+
+		///<summary>Saves of the ledger that stopped: a payment, an adjustment, a payment with another one entered since, a payment plan.</summary>
+		public static List<CardRow> MakeSaves() {
+			CardRow make(long num,string operation,long patNum,string about,DateTime dateTime,string done,string missing) {
+				return new CardRow(JsonSerializer.Deserialize<LedgerSave>(("{'LedgerSaveNum':"+num+",'Operation':'"+operation+"','State':'Stopped','UserNum':2,'ClinicNum':1,'PatNum':"+patNum+",'PatNums':["+patNum
+					+"],'DateTimeStarted':'"+new DateTimeOffset(dateTime).ToString("yyyy-MM-ddTHH:mm:sszzz")+"','StepsDone':["+done+"],'StepsMissing':["+missing+"],"+about+"}").Replace('\'','"'))!);
+			}
+			return new List<CardRow> {
+				make(33,"savePayment",2,"'Amount':120.5,'TypeDefNum':61,'RecordDate':'2026-12-24','Resources':['/payments/73']",new DateTime(2026,12,24,15,12,0),"'Payment'","'Splits','Accounting','Entries'"),
+				make(32,"createAdjustment",3,"'Amount':-40,'TypeDefNum':62,'RecordDate':'2026-12-24','Resources':['/adjustments/16']",new DateTime(2026,12,24,13,5,0),"'Adjustments'","'Logs','Aging'"),
+				make(31,"savePayment",1,"'Amount':75,'TypeDefNum':61,'RecordDate':'2026-12-24','Resources':[],'EnteredSince':'/payments/74'",new DateTime(2026,12,24,11,48,0),"","'Payment','Splits'"),
+				make(30,"saveDynamicPayPlan",4,"'RecordDate':'2026-12-23','Resources':['/payplans/8']",new DateTime(2026,12,23,16,30,0),"'PayPlan'","'PayPlanLinks','PayPlanCharges'"),
+			};
 		}
 
 		public static List<CardRow> MakeRows() {

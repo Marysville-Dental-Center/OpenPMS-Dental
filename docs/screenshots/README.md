@@ -181,8 +181,8 @@ changes with the day it is drawn.
 
 `howto-account-claim-delivery.png` is the Patient Account list cut from `after/account-100.png` of `AccountClaimDeliveryGallery` (`OPMS_ACCTDELIVERY_GALLERY` names the folder).
 
-`howto-card-transactions.png` and `howto-card-transaction-settle.png` are the pictures of `FitGallery` at 100% of Card Transactions (state `cards-settle`) and of its Settle (state
-`cardsettle-notknown`), filled by `CardTransactionsGallery`.
+`howto-card-transactions.png`, `howto-card-transaction-settle.png` and `howto-unfinished-save-settle.png` are the pictures of `FitGallery` at 100% of Card Transactions (state `cards-settle`) and of its Settle (states
+`cardsettle-notknown` and `cardsettle-save`), filled by `CardTransactionsGallery`.
 
 The pictures are lossless PNGs, each under 400 KB. Before a picture is committed, someone looks at it: fictional names only, no real
 person, practice, path or host, nothing blank or cut off.

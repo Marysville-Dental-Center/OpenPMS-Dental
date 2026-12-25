@@ -1,7 +1,7 @@
 # Settle a card transaction that nobody knows
 
 Sometimes a card company's answer gets lost: the terminal or the network stops, and nobody knows whether the card was charged. **Card Transactions** lists every card that was run, also the declined ones, and
-under **To settle** what somebody has to look at. The same amount can't be run again for that patient until it is settled.
+under **To settle** what somebody has to look at, also [a payment, an adjustment or a payment plan that was saved only in part](#finish-what-was-saved-only-in-part). The same amount can't be run again for that patient until it is settled.
 
 ![Card Transactions on To settle, with fictional patients: one that nobody knows, one that was approved and is not on the account, a void that left an adjustment, and a recurring charge that nobody
 knows](../screenshots/howto-card-transactions.png)
@@ -38,9 +38,26 @@ The box can also say that a part of a payment is a prepayment now, because what 
 
 A yellow line at the top says that this computer still has an answer to send. It does so by itself; **Send Now** does it at once. Do not run that card again.
 
+## Finish what was saved only in part
+
+When the connection or the server stops while a payment, an adjustment, a payment plan, a deposit or a saved card is being saved, press **Save** again in the same window: it is finished, and nothing is saved twice. When that window is
+gone, the save is a row under **To settle**, and an alert opens it.
+
+1. Select the row. The box says what is on the account and what is missing.
+2. Click **Settle** and choose:
+
+| Status | The question | The answers |
+|---|---|---|
+| **Saved in part**, **Not finished** | Finish it? | **Finish it**: the server does what is missing. **Leave the account as it is**: somebody has put it right by hand |
+| **Not finished, entered since** | Is it the same payment, or are there two? **Open** shows the one that was entered since | **It is the same payment: keep one**, or **These are two payments: record this one too** |
+
+![Settle Unfinished Save: a payment that was saved only in part, what is on the account and what is missing, with the two answers](../screenshots/howto-unfinished-save-settle.png)
+
+If the program says that only the window that saved it has what is missing, and that window is closed, put the account right by hand. Then choose **Leave the account as it is**.
+
 ## See the cards of a day
 
 Choose **All** for every card that was run between two days, with the payments of the patient portal. **Open Payment** and **Go to Account** open what the row is about; **Void** and **Return** are for a payment of the
 patient portal. One that was run at the desk is voided from its payment.
 
-More: [the design](../specs/card-transactions-window.md).
+More: [the design](../specs/card-transactions-window.md), [the saves that stopped](../specs/unfinished-ledger-saves.md).

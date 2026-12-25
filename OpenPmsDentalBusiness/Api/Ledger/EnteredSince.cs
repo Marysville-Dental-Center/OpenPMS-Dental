@@ -65,6 +65,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 		///<summary>What happened, for the message after it; "" for nothing to say.</summary>
 		public string Said { get; protected set; }="";
+		///<summary>What is asked next in the same window, because the answer brought it up; null when it is settled.</summary>
+		public LedgerQuestion? Next { get; protected set; }
+		///<summary>What the button Open shows; null for none.</summary>
+		public virtual EnteredSince? EnteredShown => null;
 		public virtual bool HasNumber => false;
 		public virtual bool HasAmount => false;
 		public virtual bool HasPayments => false;
@@ -81,6 +85,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 	public sealed class EnteredSinceQuestion:LedgerQuestion {
 		private const string LAN="EnteredSince";
 		public EnteredSince Entered { get; }
+		public override EnteredSince? EnteredShown => Entered;
 		private readonly string _patient;
 		private readonly string _saved;
 		private readonly string _stored;
@@ -101,10 +106,19 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>objectSaved: the window's row, or the window itself when it saves several.</summary>
 		public static EnteredSinceQuestion Make(EnteredSince enteredSince,object? objectSaved) {
-			object? objectStored=enteredSince.Kind==EnteredKind.Payment ? Payments.GetPayment(enteredSince.Num)
-				: enteredSince.Kind==EnteredKind.Adjustment ? (object?)Adjustments.GetOne(enteredSince.Num) : CreditCards.GetOne(enteredSince.Num);
+			object? objectStored=GetStored(enteredSince);
 			long patNum=(objectStored as Payment)?.PatNum??(objectStored as Adjustment)?.PatNum??(objectStored as CreditCard)?.PatNum??0;
 			return new EnteredSinceQuestion(enteredSince,patNum==0 ? "" : Patients.GetLim(patNum)?.GetNameLF()??"",Describe(objectSaved),Describe(objectStored));
+		}
+
+		private static object? GetStored(EnteredSince enteredSince) {
+			return enteredSince.Kind==EnteredKind.Payment ? Payments.GetPayment(enteredSince.Num)
+				: enteredSince.Kind==EnteredKind.Adjustment ? (object?)Adjustments.GetOne(enteredSince.Num) : CreditCards.GetOne(enteredSince.Num);
+		}
+
+		///<summary>The one entered since, read from the database: "" when it is gone.</summary>
+		public static string DescribeStored(EnteredSince enteredSince) {
+			return Describe(GetStored(enteredSince));
 		}
 
 		private static string Describe(object? record) {

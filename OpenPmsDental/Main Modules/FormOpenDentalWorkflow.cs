@@ -255,6 +255,9 @@ namespace OpenPmsDental {
 					case AlertOpenKind.RecurringChargeInDoubt:
 						OpenCardTransactions(0,alertOpenTarget.Num);
 						return;
+					case AlertOpenKind.LedgerSave:
+						OpenCardTransactions(0,0,alertOpenTarget.Num);
+						return;
 					case AlertOpenKind.Payment://OS-VENDOR: a PaySimple ACH payment that failed
 						OpenWorkflowAlertPayment(alertOpenTarget.Num);
 						return;

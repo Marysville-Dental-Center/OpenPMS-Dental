@@ -263,13 +263,20 @@ window and menu item stay as they are until then. Its rules are without a window
 - An answer that the API refused for good is thrown away only here, by a person with Payment Create, with an audit trail entry of the program's own: the API never had it.
 - The program's own rows of the patient portal (`XWebResponses.GetApprovedTransactions`) are read from the database, as before.
 
+**Saves that stopped** ([the design](../specs/unfinished-ledger-saves.md); specification a773682) are rows of To settle too, whatever they are of: `UnfinishedSaveText` names the operation, what is on the account and what is missing, and
+`UnfinishedSaveSettle` asks whether to finish it (`Finish`) or to leave the account as it is (`Close`); or, when one was entered since, whether it is the same one. A Finish that is answered `entered_since` brings that question up in the
+same window. 409 `needs_request` and `record_changed` are said in words, with what to do by hand. The list is asked for only when `UnfinishedSaveCount` is above 0, and a card payment's save is its transaction's row. The alert
+`ledger_save_unfinished` opens the row. The menu item is there at every practice with the area on, not only with a card company.
+
+- Differences from the program before: none; it had no such list. A save that stopped half way left half of it in the account, and nobody was told.
+- Tests: `UnfinishedSaveTests`, `CardTransactionsWindowTests` (`CardTransactions_SettlesAnUnfinishedSave`, `CardTransactions_OpenedForACardPaymentsSave_ShowsTheTransaction`).
+  Gate of 2026-12-25: a full build; `OpenPmsApiTests` 2,655 passed, 24 skipped of 2,679; `UiRefreshTests` 509, 93 skipped of 602; `BPAYTests` 262; `ProjectFileTests` 171, 1 skipped of 172; `NoHqTests` 147.
+
 ## Before the area is switched on
 
 - With or after claims, procedures and appointments. The lists above; `DirectWriters.tsv`: these tables become `routed`.
 - **The API's masking of card numbers in notes must be in place first** (number 77): a second lock, for the program masks every note before it sends it.
 - **`openCareCreditPage` with a payment as a draft, and with `Answers`, must be built in the API** ([4.2](../specs/api-ledger.md)): the program sends both.
-- **Staff must be able to find and settle a ledger save that was never finished** ([the design](../specs/unfinished-ledger-saves.md)): today an alert names it, and only the window that saved it, or Card Transactions for a card,
-  can end it.
 - **`PaymentDraft.PayNote` and `CardTransaction.UnallocatedSplits` must be built in the API** (specification b2c4d53). The program sends a new payment's note, masked, with `openCareCreditPage`, whose result nobody brings with a note, and
   with `startCardTransaction`, where the result's own note wins. When a part of an approval that is written later could not go to its procedure, adjustment or plan any more, it is a prepayment: staff are told with the result and in the box
   of Card Transactions.

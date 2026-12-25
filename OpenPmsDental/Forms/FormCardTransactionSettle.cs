@@ -1,5 +1,6 @@
 // MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md, "Settle"): one row of Card Transactions that somebody has to settle: a question and two answers, none chosen beforehand. CardSettle has the
-// words and sends the answer; a refusal is shown and the window stays open. Also the question whether a payment, adjustment or saved card entered since is the same one (EnteredSinceQuestion).
+// words and sends the answer; a refusal is shown and the window stays open. Also the question whether a payment, adjustment or saved card entered since is the same one (EnteredSinceQuestion), and what
+// becomes of a save of the ledger that stopped (UnfinishedSaveSettle).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -16,7 +17,7 @@ using OpenPmsDentalBusiness.Api.Ledger;
 
 namespace OpenPmsDental {
 	public partial class FormCardTransactionSettle:FormODBase {
-		private readonly LedgerQuestion _ledgerQuestion;
+		private LedgerQuestion _ledgerQuestion;
 		///<summary>Null when no card transaction is asked about.</summary>
 		private readonly CardSettle? _cardSettle;
 		private const string CODE_STATE="card_transaction_state";
@@ -40,7 +41,7 @@ namespace OpenPmsDental {
 		///<summary>listPayments: what the account has that may be this transaction.</summary>
 		private void Fill(List<Payment> listPayments,Func<Payment,string> funcGetType,Func<Payment,string> funcGetEnteredBy) {
 			if(_cardSettle==null) {
-				Text=Lan.g(this,"Entered Since");
+				Text=_ledgerQuestion is UnfinishedSaveSettle ? Lan.g(this,"Settle Unfinished Save") : Lan.g(this,"Entered Since");
 			}
 			labelQuestion.Text=_ledgerQuestion.GetQuestion();
 			textFacts.Text=string.Join("\n",_ledgerQuestion.GetFacts().Select(x => x.label+"\t"+x.text.Replace("\r\n","\n\t")));
@@ -54,7 +55,7 @@ namespace OpenPmsDental {
 			textAmount.Text=_cardSettle?.Row.Amount==null ? "" : Math.Abs(_cardSettle.Row.Amount.Value).ToString("n2");
 			labelNotSure.Text=_ledgerQuestion.GetNotSure();
 			butCopy.Visible=_cardSettle?.Kind==CardSettleKind.Refused;
-			butOpen.Visible=_cardSettle==null;
+			butOpen.Visible=_ledgerQuestion.EnteredShown!=null;
 			LayoutManager.MoveLocation(butOpen,butCopy.Location);//one of the two at most
 			if(_ledgerQuestion.HasPayments) {
 				FillPayments(listPayments,funcGetType,funcGetEnteredBy);
@@ -141,8 +142,8 @@ namespace OpenPmsDental {
 
 		///<summary>The one that was entered since.</summary>
 		private void butOpen_Click(object sender,EventArgs e) {
-			if(_ledgerQuestion is EnteredSinceQuestion enteredSinceQuestion) {
-				LedgerL.OpenEntered(this,enteredSinceQuestion.Entered);
+			if(_ledgerQuestion.EnteredShown!=null) {
+				LedgerL.OpenEntered(this,_ledgerQuestion.EnteredShown);
 			}
 		}
 
@@ -162,7 +163,19 @@ namespace OpenPmsDental {
 			if(_ledgerQuestion.Said!="") {
 				MessageBox.Show(this,_ledgerQuestion.Said);
 			}
+			if(_ledgerQuestion.Next!=null) {
+				ShowNext(_ledgerQuestion.Next);
+				return;
+			}
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>The answer brought up another question: again nothing is chosen beforehand.</summary>
+		private void ShowNext(LedgerQuestion ledgerQuestion) {
+			_ledgerQuestion=ledgerQuestion;
+			radioAnswer1.Checked=false;
+			radioAnswer2.Checked=false;
+			Fill(new List<Payment>(),x => "",x => "");
 		}
 
 		private bool SendAnswer1() {
