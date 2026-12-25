@@ -152,14 +152,21 @@ namespace OpenPmsApi.Tests {
 		///<summary>The checks and tools that write nearly every table: each routed area's part through its own operation, for a Fix alone.</summary>
 		[TestMethod]
 		public void TheChecksOverEveryTable_GoToEachRoutedArea() {
-			ApiRouting.FuncIsRoutedOverride=x => x!=ApiArea.Claims;
+			ApiRouting.FuncIsRoutedOverride=x => x!=ApiArea.Claims && x!=ApiArea.Email;//e-mail: EmailApiTests
 			Assert.AreEqual(0,WideMaintenance.GetAreas(B.DbmMode.Check).Count+WideMaintenance.GetAreas(B.DbmMode.Breakdown).Count,"they only read");
 			List<WideArea> listWideAreas=WideMaintenance.GetAreas(B.DbmMode.Fix);
 			CollectionAssert.AreEqual(new[] { ApiArea.Patients,ApiArea.Procedures,ApiArea.Appointments,ApiArea.Clinical,ApiArea.Images,ApiArea.Ledger,ApiArea.TasksCommlog,
-				ApiArea.TimeClock,ApiArea.Accounting,ApiArea.Supplies },listWideAreas.Select(x => x.Area).ToArray());
+				ApiArea.TimeClock,ApiArea.Accounting,ApiArea.Supplies,ApiArea.TreatmentPlans,ApiArea.SetupLists },listWideAreas.Select(x => x.Area).ToArray());
 			foreach(WideArea wideArea in listWideAreas) {
 				_kit.Api.Serve(wideArea.Operation,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["Log"]="Fixed",["NumberFound"]=3 });
-				foreach(string checkName in new[] { "DatesNoZeros","TablesWithClinicNumNegative","SpecialCharactersInNotes" }.Take(wideArea.Area==ApiArea.Clinical || wideArea.Area==ApiArea.Images || wideArea.Area==ApiArea.Accounting || wideArea.Area==ApiArea.Supplies ? 1 : wideArea.HasNotesCheck ? 3 : 2)) {
+				List<string> listChecks=new List<string> { "DatesNoZeros" };
+				if(new[] { "appointment","patient","procedurelog","payment","smstomobile","clockevent" }.Any(wideArea.HasTable)) {
+					listChecks.Add("TablesWithClinicNumNegative");
+				}
+				if(wideArea.HasNotesCheck) {
+					listChecks.Add("SpecialCharactersInNotes");
+				}
+				foreach(string checkName in listChecks) {
 					WideFix wideFix=WideMaintenance.RunFix(wideArea,checkName);
 					Assert.AreEqual("Fixed 3 False",wideFix.Log+" "+wideFix.NumberFixed+" "+wideFix.IsRefused);
 					_kit.AssertBody("{'Check':'"+checkName+"','Mode':'Fix'}");

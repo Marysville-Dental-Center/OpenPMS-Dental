@@ -152,11 +152,9 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 
   | Area | What | What it needs |
   |---|---|---|
-  | [Chart and clinical](../port-notes/MA-ROUTE-CHART.md#not-routed) | writes of `icd9` | an operation for them |
   | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | files over 16 MB; the file of an amendment | the program's part; `MaxFileBytes` and the three operations served |
   | [Images and forms](../port-notes/MA-ROUTE-FORMS.md#to-close-by-the-api) | the EOBs of a new payment that is cancelled | `DeleteEobs` served; then the direct block goes |
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | the window of card transactions | [its design](card-transactions-window.md) is there; the window is to be built |
-  | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | Database Maintenance's three checks over every table (dates of zeros, negative clinics, special characters) and Clean Up Whitespace, for its tables | **not specified**, also not at `80e500f`: their names in `runLedgerMaintenanceCheck`; then the program's call |
   | [Insurance setup](../port-notes/MA-ROUTE-INS.md#not-routed-and-why), [patients](../port-notes/MA-ROUTE-PAT.md#not-routed-and-why) | the marked direct blocks (`KeepDirect`: the 834 import while one of the two is on, a plan taken off appointments) | nothing: they end when the two are switched on together |
 
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.

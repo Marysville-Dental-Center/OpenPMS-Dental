@@ -33,6 +33,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>checkEmailRecipients is refused with this problem code (409), when set.</summary>
 		public string CheckRefuseCode { get; set; }="";
 		public int CountChecks { get; set; }
+		///<summary>What runEmailMaintenance answers as Count.</summary>
+		public long CountMaintenance { get; set; }
 		///<summary>The redirect address the browser sign-in was started with, and the state it expects back.</summary>
 		public string SignInRedirectUri { get; set; }="";
 		public string SignInState { get; } ="st-"+Guid.NewGuid().ToString("N");
@@ -48,11 +50,14 @@ namespace OpenPmsApi.Tests {
 		public Dictionary<long,(List<string> text,List<string> email,int version)> DictOptOuts { get; }=
 			new Dictionary<long,(List<string>,List<string>,int)>();
 
-		public static SystemPart MakePart(bool isEmailArea=true,bool isCommOptOutArea=true) {
+		public static SystemPart MakePart(bool isEmailArea=true,bool isCommOptOutArea=true,bool isEmailDateCheck=false) {
 			SystemPart systemPart=new SystemPart { Name="email",Enabled=true };
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path=EmailApiClient.ResourcePath,Since="1.0",
 				Operations=ApiRouting.GetOperationIds(ApiArea.Email).ToList(),
 				Features=isEmailArea ? new List<string> { EmailApiClient.FeatureEmailArea } : null });
+			if(isEmailDateCheck) {
+				systemPart.Resources[0].Features!.Add(EmailApiClient.FeatureEmailDateCheck);
+			}
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path=PatientCommOptOutsApi.ResourcePath,Since="1.0",
 				Operations=ApiRouting.GetOperationIds(ApiArea.CommOptOut).ToList(),
 				Features=isCommOptOutArea ? new List<string> { PatientCommOptOutsApi.FeatureCommOptOutArea } : null });
@@ -127,6 +132,9 @@ namespace OpenPmsApi.Tests {
 						Reason=isSkipped ? reason! : "" });
 				}
 				return FakeApiServer.Json(200,emailRecipientCheck);
+			}
+			if(arrayParts.Length==2 && method=="POST" && arrayParts[1]=="Maintenance") {
+				return FakeApiServer.Json(200,new RunEmailMaintenanceResponse { Count=CountMaintenance,Log="Fixed: "+CountMaintenance.ToString(CultureInfo.InvariantCulture) });
 			}
 			if(arrayParts.Length==2 && method=="POST" && arrayParts[1]=="DeleteBefore") {
 				DeleteEmailMessagesBeforeRequest deleteEmailMessagesBeforeRequest=Read<DeleteEmailMessagesBeforeRequest>(body);

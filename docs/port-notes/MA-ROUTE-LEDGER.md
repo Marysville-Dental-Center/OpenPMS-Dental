@@ -53,7 +53,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | the default procedures on every card | DI/`CreditCards.SyncDefaultProcs` | `setDefaultCardProcedures` | K |
 | `payterminal`: a row | DI/`PayTerminals` | create, get, update, delete of it | K |
 | `xchargetransaction`: a report | F/FormXChargeReconcile | `importXChargeTransactions` | K |
-| Database Maintenance: 13 checks, Detach Invalid Payment Plan Payments, Conversion Payment Dates | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runLedgerMaintenanceCheck`, `detachInvalidPayPlanPayments`, `moveConversionIncomeTransfers` | M |
+| Database Maintenance: 13 checks, these tables' part of [the checks over every table](MA-ROUTE-TASKS.md#checks-and-tools-over-every-table), Detach Invalid Payment Plan Payments, Conversion Payment Dates | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runLedgerMaintenanceCheck`, `detachInvalidPayPlanPayments`, `moveConversionIncomeTransfers` | M |
 
 Every other writer of these tables starts with `LedgerCalls.CheckDirect` and stops when the area is on (`Writers_ThatWouldWriteBesideTheApi_Stop` in A, P, L, C; `DirectWriters_Stop` in K).
 
@@ -65,7 +65,6 @@ The list of card transactions and its settling (`listCardTransactions`, `settleC
 |---|---|---|
 | `xwebresponse` | the row of X-Web and of Global Payments V1's page while its answer is awaited, and the answer | stays the program's; its number goes with the result, and the API links the payment to it |
 | Payments and splits that other saves make: completing, reopening or deleting a procedure, breaking an appointment, receiving a claim | their guards stop them | the areas of procedures, appointments and claims, on before or with this one |
-| Database Maintenance's three checks over every table (dates of zeros, negative clinics, special characters) and Clean Up Whitespace, for these tables | written directly | the checks' names in `runLedgerMaintenanceCheck`, as in the other areas' |
 | Family Balancer | its guard stops it (`Payments.Insert`) | nothing calls it from a window; `createIncomeTransfer` when it is needed |
 | X-Charge's own reference | the receipt number stays `Pat<number>`, by which the reconcile window finds the patient | nothing: the transaction's reference is in the message and the alert |
 

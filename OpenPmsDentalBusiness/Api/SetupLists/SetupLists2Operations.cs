@@ -19,7 +19,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			ApiOperations.ReorderQuestionDefs,ApiOperations.ReorderSigButDefs,ApiOperations.ReorderSigElementDefs,ApiOperations.ReorderApptFieldDefs,
 			ApiOperations.GetProgramWhole,ApiOperations.SaveProgramLink,ApiOperations.DeleteProgram,ApiOperations.EnsureProgramLinks,
 			ApiOperations.SetProgramLinkHiddenClinics,ApiOperations.CopyProgramPropertiesToClinics,ApiOperations.RotateProgramLinkSecret,
-			ApiOperations.SetProviderErxEnabled,ApiOperations.RunProgramLinksMaintenanceCheck,
+			ApiOperations.SetProviderErxEnabled,ApiOperations.RunProgramLinksMaintenanceCheck,ApiOperations.RunSetupMaintenanceCheck,
 			ApiOperations.UpdateProgramSettings,ApiOperations.UpdateUserProgramSetting,
 			ApiOperations.GetScheduledProcess,ApiOperations.CreateScheduledProcess,ApiOperations.UpdateScheduledProcess,ApiOperations.DeleteScheduledProcess,
 		}.Select(x => x.OperationId).ToArray();

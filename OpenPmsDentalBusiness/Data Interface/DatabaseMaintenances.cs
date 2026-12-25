@@ -409,7 +409,7 @@ namespace OpenPmsDentalBusiness {
 			bool hasInsuranceRows=false;
 			List<Api.WideArea> listWideAreas=Api.WideMaintenance.GetAreas(dbmMode);//the same for the other routed areas
 			List<Api.WideArea> listWideAreasWithRows=new List<Api.WideArea>();
-			List<(Api.WideArea wideArea,string column,string commandCount)> listWideColumns=new List<(Api.WideArea,string,string)>();
+			List<(string operationId,string column,string commandCount)> listColumnsRouted=new List<(string,string,string)>();
 			for (int i=0;i<table.Rows.Count;i++){
 				string tableName = PIn.String(table.Rows[i]["TABLE_NAME"].ToString());
 				string columnName = PIn.String(table.Rows[i]["COLUMN_NAME"].ToString());
@@ -437,19 +437,22 @@ namespace OpenPmsDentalBusiness {
 					//default value is usually 0001-01-01 for most dates, but can be the current timestamp for DateTStamp columns.
 					if(tableInvalid.Rows.Count > 0) {
 						string priKeys = String.Join(",",tableInvalid.Rows.Cast<DataRow>().Select(x => x[0]).ToList());
+						string commandCount="SELECT COUNT(*) FROM "+tableName+" WHERE "+whereZero;
 						listInvalidColNames.Add(tableName+"."+columnName+": Keys ("+priKeys+")");
 						if(isAreaFixServed && ClaimsMaintenanceRouted.IsAreaTable(tableName)) {
 							hasAreaRows=true;
+							listColumnsRouted.Add((Api.ApiOperations.RunClaimsMaintenanceCheck.OperationId,tableName+"."+columnName,commandCount));
 						}
 						else if(isInsuranceFixRouted && InsuranceMaintenance.IsAreaTable(tableName)) {
 							hasInsuranceRows=true;
+							listColumnsRouted.Add((Api.ApiOperations.RunInsuranceMaintenanceCheck.OperationId,tableName+"."+columnName,commandCount));
 						}
 						else if(listWideAreas.Exists(x => x.HasTable(tableName))) {
 							Api.WideArea wideArea=listWideAreas.Find(x => x.HasTable(tableName));
 							if(!listWideAreasWithRows.Contains(wideArea)) {
 								listWideAreasWithRows.Add(wideArea);
 							}
-							listWideColumns.Add((wideArea,tableName+"."+columnName,"SELECT COUNT(*) FROM "+tableName+" WHERE "+whereZero));
+							listColumnsRouted.Add((wideArea.Operation.OperationId,tableName+"."+columnName,commandCount));
 						}
 						else {
 							string valueNew=GetValueForZeroDate(table.Rows[i]["COLUMN_DEFAULT"].ToString(),table.Rows[i]["IS_NULLABLE"].ToString()=="YES",table.Rows[i]["DATA_TYPE"].ToString());
@@ -487,27 +490,30 @@ namespace OpenPmsDentalBusiness {
 							Db.NonQ(listDbCommands[i]);
 						}
 						string logArea="";
-						if(hasAreaRows) {
-							logArea=ClaimsMaintenanceRouted.RunFix(nameof(DatesNoZeros),false,0,out int numberFixedArea);
-							if(numberFixedArea>0) {
-								logArea="";//The program's one line below counts them.
+						//The API decides which columns are the area's: one it leaves is not counted as fixed, and is named; after a refusal its words say why.
+						void subtractLeft(Api.ApiOperation apiOperation,bool isRefused) {
+							foreach((string operationId,string column,string commandCount) in listColumnsRouted.FindAll(x => x.operationId==apiOperation.OperationId)) {
+								int countLeft=PIn.Int(Db.GetCount(commandCount));
+								countTotal-=countLeft;
+								if(countLeft>0 && !isRefused) {
+									logArea+=column+": "+countLeft+" "+Lans.g("FormDatabaseMaintenance","not fixed, left by the OpenPMS API.")+"\r\n";
+								}
 							}
+						}
+						if(hasAreaRows) {
+							string logClaims=ClaimsMaintenanceRouted.RunFix(nameof(DatesNoZeros),false,0,out int numberFixedArea);
+							logArea+=numberFixedArea>0 ? "" : logClaims;//The program's one line below counts them.
+							subtractLeft(Api.ApiOperations.RunClaimsMaintenanceCheck,isRefused:numberFixedArea==0 && logClaims!="");
 						}
 						if(hasInsuranceRows) {
 							string logInsurance=InsuranceMaintenance.RunFix(nameof(DatesNoZeros),false,out int numberFixedInsurance);
 							logArea+=numberFixedInsurance>0 ? "" : logInsurance;
+							subtractLeft(Api.ApiOperations.RunInsuranceMaintenanceCheck,isRefused:numberFixedInsurance==0 && logInsurance!="");
 						}
 						for(int i=0;i<listWideAreasWithRows.Count;i++) {
 							Api.WideFix wideFix=Api.WideMaintenance.RunFix(listWideAreasWithRows[i],nameof(DatesNoZeros));
 							logArea+=wideFix.NumberFixed>0 ? "" : wideFix.Log;
-							//The API decides which columns are the area's: one it leaves is not counted as fixed, and is named.
-							foreach((Api.WideArea wideArea,string column,string commandCount) in listWideColumns.FindAll(x => x.wideArea==listWideAreasWithRows[i])) {
-								int countLeft=PIn.Int(Db.GetCount(commandCount));
-								countTotal-=countLeft;
-								if(countLeft>0 && !wideFix.IsRefused) {
-									logArea+=column+": "+countLeft+" "+Lans.g("FormDatabaseMaintenance","not fixed, left by the OpenPMS API.")+"\r\n";
-								}
-							}
+							subtractLeft(listWideAreasWithRows[i].Operation,wideFix.IsRefused);
 						}
 						log+=Lans.g("FormDatabaseMaintenance","Number of rows with invalid dates fixed:")+" "+countTotal+"\r\n"+logArea;
 					}
@@ -942,6 +948,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			List<string> listTablesToCheck=new List<string>();
 			//"alertitem",//Not including this because we intentionally set ClinicNum to -1 to indicate the alert's for all clinics.
+			listTablesToCheck.Add("adjustment");
 			listTablesToCheck.Add("appointment");
 			listTablesToCheck.Add("claim");
 			listTablesToCheck.Add("claimpayment");
@@ -949,12 +956,16 @@ namespace OpenPmsDentalBusiness {
 			listTablesToCheck.Add("clockevent");
 			listTablesToCheck.Add("histappointment");
 			listTablesToCheck.Add("patient");
+			listTablesToCheck.Add("payment");
+			listTablesToCheck.Add("payplancharge");
+			listTablesToCheck.Add("paysplit");
 			listTablesToCheck.Add("procedurelog");
 			listTablesToCheck.Add("smstomobile");
 			listTablesToCheck.Add("timeadjust");
 			string command="SELECT CountInvalid,TableName FROM (\r\n"+string.Join("\r\nUNION ALL\r\n",listTablesToCheck.Select(x => 
 					$"SELECT COUNT(*) CountInvalid,'{x}' TableName FROM {x} WHERE ClinicNum < 0"))+"\r\n"+
 				") invalid WHERE CountInvalid > 0";
+			string commandFind=command;
 			DataTable table=Db.GetTable(command);
 			string log="";
 			//CLAIMS-MOVE-9 (G12): with the claims area served, the area's tables (claim, claimpayment, claimproc) are fixed by runClaimsMaintenanceCheck.
@@ -989,8 +1000,21 @@ namespace OpenPmsDentalBusiness {
 					}
 					int numberFixed=table.Rows.Count;
 					if(numberFixed!=0 || verbose) {
-						log+=Lans.g("FormDatabaseMaintenance","Total rows fixed with invalid ClinicNums: ")+table.Select().Sum(x => PIn.Long(x["CountInvalid"].ToString()))
-							+"\r\n  "+string.Join("\r\n  ",table.Select().Select(x => PIn.String(x["TableName"].ToString())+": "+PIn.String(x["CountInvalid"].ToString())));
+						//What the API refused or left is not counted as fixed.
+						Dictionary<string,long> dictLeft=numberFixed==0 ? new Dictionary<string,long>()
+							: Db.GetTable(commandFind).Select().ToDictionary(x => PIn.String(x["TableName"].ToString()),x => PIn.Long(x["CountInvalid"].ToString()));
+						List<string> listLinesFixed=new List<string>();
+						long countFixedAll=0;
+						for(int i=0;i<table.Rows.Count;i++) {
+							string tableName=PIn.String(table.Rows[i]["TableName"].ToString());
+							dictLeft.TryGetValue(tableName,out long countLeft);//0 when there is none
+							long countFixed=PIn.Long(table.Rows[i]["CountInvalid"].ToString())-countLeft;
+							if(countFixed>0) {
+								countFixedAll+=countFixed;
+								listLinesFixed.Add(tableName+": "+countFixed);
+							}
+						}
+						log+=Lans.g("FormDatabaseMaintenance","Total rows fixed with invalid ClinicNums: ")+countFixedAll+"\r\n  "+string.Join("\r\n  ",listLinesFixed);
 					}
 					break;
 			}
@@ -5108,6 +5132,9 @@ namespace OpenPmsDentalBusiness {
 		public static string Icd9InvalidCodes(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClinicalMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-CHART: through runClinicalMaintenanceCheck
+				return ClinicalMaintenance.Run(nameof(Icd9InvalidCodes),verbose);
 			}
 			List<long> listIcd9Nums=Db.GetListLong("SELECT ICD9Num FROM icd9 WHERE ICD9Code=''");
 			string log="";
@@ -12073,14 +12100,6 @@ HAVING cnt>1";
 			string log="";
 			foreach(Api.WideArea wideArea in Api.WideMaintenance.GetAreas(DbmMode.Fix).FindAll(x => x.HasNotesCheck)) {//MA-ROUTE-TASKS: the routed areas' columns, with these characters and the character 0
 				log+=Api.WideMaintenance.RunFix(wideArea,nameof(SpecialCharactersInNotes)).Log;
-			}
-			if(Api.WideMaintenance.IsColumnRouted("definition")) {
-				try {
-					Api.WideMaintenance.CleanInvalidCharacters(new List<string> { "definition.ItemName" });
-				}
-				catch(Api.ApiException ex) {
-					log+="definition.ItemName: "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "+ex.Message+"\r\n";
-				}
 			}
 			if(!Api.WideMaintenance.IsColumnRouted("appointment")) {
 				findAndReplace<Appointment>("[^[:alnum:]^[:space:]^[:punct:]]+",nameof(Appointment.ProcDescript),nameof(Appointment.Note));

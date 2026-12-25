@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Email;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
@@ -42,26 +43,28 @@ namespace OpenPmsDentalBusiness.Api {
 
 	public static class WideMaintenance {
 		private static readonly TimeSpan _timeout=TimeSpan.FromMinutes(10);
-		///<summary>Claims and insurance setup have their own (ClaimsMaintenanceRouted, InsuranceMaintenance). Every table an area writes through the API belongs here, or into the test
-		///that compares this list with the program's writers (WideMaintenanceTablesTests), with the reason why not.</summary>
+		///<summary>Claims and insurance setup have their own (ClaimsMaintenanceRouted, InsuranceMaintenance). Every table with a date that an area writes through the API belongs here,
+		///or into the test that compares this list with the program's writers (WideMaintenanceTablesTests), with the reason why not. A table stands with the area whose operation looks
+		///at it, not always with the one that saves it: recalls with appointments, statements with the ledger, routine maintenance with the setup lists.</summary>
 		private static readonly WideArea[] _arrayAreas={
 			new WideArea(ApiArea.Patients,ApiOperations.RunPatientsMaintenanceCheck,"address custrefentry custreference ehrpatient employer formpat guardian patfield patient patientlink "
 				+"patientnote patientrace patrestriction payortype phonenumber popup question reactivation refattach referral referralcliniclink"),
 			new WideArea(ApiArea.Procedures,ApiOperations.RunProceduresMaintenanceCheck,"codegroup orthocase orthoplanlink orthoproclink orthoschedule proccodenote procedurecode procedurelog "
 				+"procgroupitem procmultivisit procnote"),
 			new WideArea(ApiArea.Appointments,ApiOperations.RunAppointmentsMaintenanceCheck,"appointment appointmentrule appointmenttype apptfield apptview apptviewitem histappointment labcase "
-				+"labcaseproduct laboratory labturnaround operatory plannedappt schedule scheduleop userodapptview"),
+				+"labcaseproduct laboratory labturnaround operatory plannedappt recall schedule scheduleop userodapptview"),
 			new WideArea(ApiArea.Clinical,ApiOperations.RunClinicalMaintenanceCheck,"allergy allergydef disease diseasedef medication medicationpat familyhealth vitalsign rxpat erxlog perioexam "
 				+"periomeasure toothinitial orthochart orthochartrow orthocharttab orthocharttablink orthohardware orthohardwarespec orthorx "
 				+"cpt ehrcode ehrlab ehrlabclinicalinfo ehrlabimage ehrlabnote ehrlabresult ehrlabresultscopyto ehrlabspecimen ehrlabspecimencondition ehrlabspecimenrejectreason "
 				+"labpanel labresult medicalorder medlab medlabfacattach medlabfacility medlabresult medlabspecimen "
 				+"cdspermission drugmanufacturer drugunit eduresource ehramendment ehraptobs ehrcareplan ehrmeasureevent ehrnotperformed ehrprovkey ehrsummaryccd ehrtrigger encounter "
-				+"hieclinic intervention oidinternal reminderrule vaccinedef vaccineobs vaccinepat "
+				+"hieclinic icd9 intervention oidinternal reminderrule vaccinedef vaccineobs vaccinepat "
 				+"evaluation evaluationcriterion evaluationcriteriondef evaluationdef gradingscale gradingscaleitem reqneeded reqstudent schoolclass schoolcourse"),
 			new WideArea(ApiArea.Images,ApiOperations.RunImagesMaintenanceCheck,"document documentpair eform eformdef eformfield eformfielddef eobattach imagedraw mount mountitem mountitemguide "
 				+"pearlrequest screen screengroup screenpat sheet sheetdef sheetfield sheetfielddef",hasNotesCheck:false),
 			new WideArea(ApiArea.Ledger,ApiOperations.RunLedgerMaintenanceCheck,"adjustment creditcard deposit installmentplan payment payplan payplancharge payplanlink payplantemplate paysplit "
-				+"payterminal recurringcharge repeatcharge tsitranslog xchargetransaction"),
+				+"payterminal recurringcharge repeatcharge statement tsitranslog xchargetransaction"),
+			//commloghist: the API leaves the dates of this trace as they are, and so must the program: the row says what was, and only the API writes it. A date of zeros there is named.
 			new WideArea(ApiArea.TasksCommlog,ApiOperations.RunTasksMaintenanceCheck,"alertcategory alertcategorylink alertitem alertread alertsub commlog commloghist sigmessage signalod "
 				+"smsfrommobile smstomobile task taskancestor taskattachment taskhist tasklist tasknote tasksubscription taskunread"),
 			new WideArea(ApiArea.TimeClock,ApiOperations.RunTimeCardMaintenanceCheck,"clockevent employee payperiod timeadjust timecardrule",hasNotesCheck:false),
@@ -70,12 +73,19 @@ namespace OpenPmsDentalBusiness.Api {
 			new WideArea(ApiArea.Supplies,ApiOperations.RunSuppliesMaintenanceCheck,"supplier supply supplycount supplycountline supplyledger supplylot supplyneeded supplyorder supplyorderitem "
 				+"supplyproccode supplyprocpending supplysetting",
 				hasNotesCheck:false),
+			new WideArea(ApiArea.TreatmentPlans,ApiOperations.RunTreatPlansMaintenanceCheck,"proctp treatplan treatplandecline",hasNotesCheck:false),
+			new WideArea(ApiArea.SetupLists,ApiOperations.RunSetupMaintenanceCheck,"certemployee computer dashboardcell definition dispsupply equipment forksetting imagingdevicesetting "
+				+"maintitem maintrecord pharmacy scheduledprocess"),
+			new WideArea(ApiArea.Email,ApiOperations.RunEmailMaintenance,"emailmessage",hasNotesCheck:false),
 		};
 
 		///<summary>Tests only: answers in place of the API.</summary>
 		public static Func<WideArea,string,WideFix>? FuncRunOverride { get; set; }
 		///<summary>Tests only: answers cleanNotesWhiteSpace and cleanInvalidCharacters in place of the API.</summary>
 		public static Func<ApiOperation,List<string>,object>? FuncCleanOverride { get; set; }
+
+		///<summary>Tests only: what the server serves, in place of the session's capabilities.</summary>
+		public static Func<SystemCapabilities?>? FuncGetCapabilitiesOverride { get; set; }
 
 		private static bool IsOn(ApiArea apiArea) {
 			return ApiRouting.FuncIsRoutedOverride!=null ? ApiRouting.FuncIsRoutedOverride(apiArea) : ApiRouting.AreasInThisBuild.Contains(apiArea);
@@ -93,6 +103,9 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			try {
 				ApiRouting.IsRouted(wideArea.Area);//throws when the API cannot be used
+				if(wideArea.Area==ApiArea.Email) {
+					return RunFixEmail(checkName);
+				}
 				JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(wideArea.Operation) { Timeout=_timeout,
 					Body=new JsonObject { ["Check"]=checkName,["Mode"]=nameof(DbmMode.Fix) } }).Value!;
 				if(!(jsonObject["Log"] is JsonValue jsonValueLog) || !jsonValueLog.TryGetValue(out string? log)
@@ -104,8 +117,23 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-TASKS: "+wideArea.Operation.OperationId+" "+checkName+" refused: "+ex.ToLogLine());
-				return new WideFix { Log=checkName+" ("+ApiRouting.GetAreaText(wideArea.Area)+"): "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "+ex.Message+"\r\n",IsRefused=true };
+				return MakeRefused(wideArea.Area,checkName,ex.Message);
 			}
+		}
+
+		private static WideFix MakeRefused(ApiArea apiArea,string checkName,string reason) {
+			return new WideFix { Log=checkName+" ("+ApiRouting.GetAreaText(apiArea)+"): "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "+reason+"\r\n",IsRefused=true };
+		}
+
+		///<summary>The e-mail area is routed in every build, also with a server older than this check, which would answer 400: only one that lists the feature is asked.</summary>
+		private static WideFix RunFixEmail(string checkName) {
+			SystemCapabilities? systemCapabilities=FuncGetCapabilitiesOverride!=null ? FuncGetCapabilitiesOverride() : ApiConnection.GetCapabilities();
+			if(!EmailApiClient.IsDateCheckServed(systemCapabilities)) {
+				ApiLog.Write("WIDE-MAINTENANCE: "+checkName+" not sent: the API does not list the feature "+EmailApiClient.FeatureEmailDateCheck+".");
+				return MakeRefused(ApiArea.Email,checkName,Lans.g("FormDatabaseMaintenance","not available in this version of the OpenPMS API."));
+			}
+			RunEmailMaintenanceResponse response=ApiEmail.GetClient().RunMaintenance(checkName,isFix:true);
+			return new WideFix { Log=response.Log??"",NumberFixed=response.Count };
 		}
 
 		#region Notes and texts, by column
@@ -117,9 +145,6 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Of the tables with a column these tools change; null for the rest, which the program always writes.</summary>
 		private static ApiArea? GetArea(string tableName) {
-			if(tableName=="definition") {
-				return ApiArea.SetupLists;
-			}
 			return InsuranceMaintenance.IsAreaTable(tableName) ? ApiArea.InsuranceSetup : _arrayAreas.FirstOrDefault(x => x.HasTable(tableName))?.Area;
 		}
 

@@ -16,6 +16,8 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		///</summary>
 		public const string ResourcePath="/emailmessages";
 		public const string FeatureEmailArea="EmailArea";
+		///<summary>Whether runEmailMaintenance takes DatesNoZeros.</summary>
+		public const string FeatureEmailDateCheck="EmailDateCheck";
 		///<summary>The codes of the refusals the windows answer themselves.</summary>
 		public const string CodeAddressNotReady="address_not_ready";
 		public const string CodeOptedOut="opted_out";
@@ -57,6 +59,11 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		///<summary>Whether these capabilities serve the e-mail area: the API version, every operation and the feature EmailArea.</summary>
 		public static bool IsServed(SystemCapabilities systemCapabilities) {
 			return ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) && ApiRouting.IsAreaServed(systemCapabilities,ApiArea.Email);
+		}
+
+		///<summary>Whether these capabilities list the maintenance check of the messages' dates.</summary>
+		public static bool IsDateCheckServed(SystemCapabilities? systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureEmailDateCheck);
 		}
 
 		private ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {

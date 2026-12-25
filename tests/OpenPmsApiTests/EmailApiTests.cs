@@ -49,6 +49,7 @@ namespace OpenPmsApi.Tests {
 		public void TestCleanup() {
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiEmail.FuncGetSessionOverride=null;
+			WideMaintenance.FuncGetCapabilitiesOverride=null;
 			PatientCommOptOutsApi.FuncGetSessionOverride=null;
 			ApiConnection.ETags.Clear();
 			_transport.Dispose();
@@ -267,6 +268,31 @@ namespace OpenPmsApi.Tests {
 			Fake.DictMessageVersions[2]=1;
 			Assert.AreEqual(1L,B.EmailMessages.DeleteBeforeDate(new DateTime(2025,1,1)));
 			CollectionAssert.AreEqual(new[] { 2L },Fake.DictMessages.Keys.ToList());
+		}
+
+		///<summary>The area is routed in every build, also with a server that would answer 400 to this check: only one that lists EmailDateCheck is asked.</summary>
+		[TestMethod]
+		public void TheMessagesDates_AreCheckedOnlyByAServerThatHasTheCheck() {
+			WideArea wideArea=WideMaintenance.GetAreas(B.DbmMode.Fix).Single();
+			Assert.AreEqual("Email emailmessage",wideArea.Area+" "+string.Join(" ",wideArea.Tables));
+			SystemCapabilities systemCapabilities=new SystemCapabilities();
+			systemCapabilities.Parts.Add(FakeEmailApi.MakePart());
+			foreach(SystemCapabilities? systemCapabilitiesOld in new[] { null,systemCapabilities }) {
+				WideMaintenance.FuncGetCapabilitiesOverride=() => systemCapabilitiesOld;
+				WideFix wideFixOld=WideMaintenance.RunFix(wideArea,"DatesNoZeros");
+				Assert.IsTrue(wideFixOld.IsRefused);
+				Assert.AreEqual("DatesNoZeros (e-mail): not fixed: not available in this version of the OpenPMS API.\r\n",wideFixOld.Log);
+			}
+			Assert.AreEqual(0,Fake.ListRequests.Count,"nothing is sent");
+			systemCapabilities=new SystemCapabilities();
+			systemCapabilities.Parts.Add(FakeEmailApi.MakePart(isEmailDateCheck:true));
+			WideMaintenance.FuncGetCapabilitiesOverride=() => systemCapabilities;
+			Fake.CountMaintenance=3;
+			WideFix wideFix=WideMaintenance.RunFix(wideArea,"DatesNoZeros");
+			Assert.AreEqual("Fixed: 3 3 False",wideFix.Log+" "+wideFix.NumberFixed+" "+wideFix.IsRefused);
+			Assert.AreEqual("POST /emailmessages/Maintenance",Fake.ListBodies.Single().request);
+			using JsonDocument jsonDocument=JsonDocument.Parse(Fake.ListBodies.Single().body);
+			Assert.AreEqual("Mode=Fix Name=DatesNoZeros",string.Join(" ",jsonDocument.RootElement.EnumerateObject().Select(x => x.Name+"="+x.Value.GetString()).OrderBy(x => x,StringComparer.Ordinal)));
 		}
 		#endregion Messages
 

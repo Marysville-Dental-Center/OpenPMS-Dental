@@ -55,7 +55,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | `schoolclass`, `schoolcourse`, `reqstudent`: a row | DI/ each class; F/FormSchoolClassEdit, FormSchoolCourseEdit, FormReqStudentEdit | create, get, update, delete of each | S |
 | `reqneeded`: the list; the requirements of an appointment | DI/`ReqNeededs.Sync`, `ReqStudents.SynchApt` | `getAllReqNeededs`, `replaceReqNeededs`; `saveAppointmentRequirements` | S |
 | `gradingscale` with `gradingscaleitem`; `evaluationdef` with `evaluationcriteriondef`; `evaluation` with `evaluationcriterion` | F/FormGradingScaleEdit, W/FrmGradingScaleItemEdit; F/FormEvaluationDefs, FormEvaluationDefEdit, FormEvaluationCriterionDefEdit; F/FormEvaluationEdit (`SchoolSaves`) | the `Whole` read, `save...` and `delete...` of each; `copyEvaluationDef` | S |
-| Database Maintenance: 15 checks | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runClinicalMaintenanceCheck` | O |
+| Database Maintenance: 16 checks, with `Icd9InvalidCodes`, which alone writes `icd9` beside [the dates](MA-ROUTE-TASKS.md#checks-and-tools-over-every-table) | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runClinicalMaintenanceCheck` | O |
 
 51 tables are the API's then: the 21 of the EHR's records and setup and the 10 of the dental school in the rows above, and `allergy`, `allergydef`, `disease`, `diseasedef`, `medication`, `medicationpat`, `familyhealth`, `vitalsign`, `rxpat`, `erxlog`, `perioexam`, `periomeasure`, `toothinitial`, `orthochart`,
 `orthochartrow`, `orthocharttab`, `orthocharttablink`, `orthohardware`, `orthohardwarespec`, `orthorx`. Every other writer of them starts with `ClinicalCalls.CheckDirect` and stops when the area is on
@@ -75,7 +75,6 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | Part | Tables | Why |
 |---|---|---|
 | Summaries of care of an e-mail | `ehrsummaryccd` (DI/`EmailMessages`, two writers) | e-mail is the API's: with it routed, neither is called |
-| ICD-9 codes | `icd9` | no operation; [5 below](#to-close-by-the-api) |
 | HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
 
 `eduresource`, `reminderrule`, `rxalert` and `ehrtrigger` are also changed by the API's merges, and `ehrnotperformed`, `ehrmeasureevent` and `encounter` by its saves; none of these changes a row the program is editing without a refusal
@@ -165,7 +164,7 @@ matched, which lab message is older, the counts and texts of the value-set impor
    (`LabSaves.ReconcileMedLabs`) and shows the sum of what failed and how many charts have another name, as before; the API sets the preference and tells the other computers. Refused, the reason is shown and it is asked again the next time.
    The alert for a lab with another name or birth date than its chart ([numbers 45 and 46](../specs/api-hl7.md#8-bugs-found)) is served since `9cc367a98` (`med_lab_alert.rs`, `med_lab_import.rs:349`, `:834`; read on 2026-12-25): the same labs, compared
    the same way, once for each message, none in the one-time reading, and one that stopped is told when it is finished. Its words are the API's own, and it opens the lab.
-5. Writes of `icd9`. `importMedLabMessage` is served (`527b3abb`) and belongs to HL7. Screenings are routed with [the forms](MA-ROUTE-FORMS.md).
+5. `importMedLabMessage` is served (`527b3abb`) and belongs to HL7. Screenings are routed with [the forms](MA-ROUTE-FORMS.md).
 6. `moveMedLabsToPatient` and `deleteMedLabReport`: the files of a practice whose images are in Dropbox or on an SFTP server (with the images area): still refused at `527b3abb` (`documents.rs:77`).
 7. `createEhrMeasureEvent`: no patient for `ClinicalInterventionRules`, `PatientList`, `DrugDrugInteractChecking`, `DrugFormularyChecking`, `ProtectElectHealthInfo`, `ImmunizationRegistries` and `SyndromicSurveillance`; for the last five
    the API writes the line of a changed explanation, and the window none (`FormEhrMeasureEventEdit`).

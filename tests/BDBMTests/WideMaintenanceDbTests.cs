@@ -69,6 +69,75 @@ namespace BDBMTests {
 			Assert.AreEqual("Number of rows with invalid dates fixed: 1\r\n",DatabaseMaintenances.DatesNoZeros(false,DbmMode.Fix));
 		}
 
+		///<summary>The tables another area's operation looks at: each is asked of that one alone, and what it refuses is not counted as fixed.</summary>
+		[TestMethod]
+		public void DatesNoZeros_EveryTableHasOneFixer() {
+			DatabaseMaintenances.DatesNoZeros(false,DbmMode.Fix);
+			(string table,string column,ApiArea apiArea)[] arrayTables={ ("recall","DateDue",ApiArea.Appointments),("statement","DateSent",ApiArea.Ledger),("icd9","DateTStamp",ApiArea.Clinical),
+				("treatplan","DateTP",ApiArea.TreatmentPlans),("proctp","DateTP",ApiArea.TreatmentPlans),("treatplandecline","DateTDeclined",ApiArea.TreatmentPlans),
+				("pharmacy","DateTStamp",ApiArea.SetupLists),("maintrecord","DateDone",ApiArea.SetupLists),("dispsupply","DateDispensed",ApiArea.SetupLists),
+				("emailmessage","MsgDateTime",ApiArea.Email),("insbluebooklog","DateTEntry",ApiArea.Claims) };
+			string Zeros() {
+				return string.Join(" ",arrayTables.Where(x => Scalar("SELECT COUNT(*) FROM "+x.table+" WHERE "+x.column+"='0000-00-00'")!="0").Select(x => x.table));
+			}
+			Dictionary<string,long> dictMax=arrayTables.ToDictionary(x => x.table,x => long.Parse(Scalar("SELECT COALESCE(MAX("+GetKey(x.table)+"),0) FROM "+x.table)));
+			try {
+				foreach((string table,string column,ApiArea apiArea) in arrayTables) {
+					DataCore.NonQ("INSERT IGNORE INTO "+table+" ("+column+") VALUES ('0000-00-00')");
+				}
+				Assert.AreEqual(string.Join(" ",arrayTables.Select(x => x.table)),Zeros());
+				ApiRouting.FuncIsRoutedOverride=x => true;
+				_wideFix=new WideFix { IsRefused=true };
+				string log=DatabaseMaintenances.DatesNoZeros(false,DbmMode.Fix);
+				CollectionAssert.AreEquivalent(new[] { "Appointments DatesNoZeros","Ledger DatesNoZeros","Clinical DatesNoZeros","TreatmentPlans DatesNoZeros","SetupLists DatesNoZeros",
+					"Email DatesNoZeros" },_listCalls);
+				Assert.AreEqual(string.Join(" ",arrayTables.Select(x => x.table)),Zeros(),"the program writes none of them");
+				StringAssert.Contains(log,"Number of rows with invalid dates fixed: 0\r\n");
+				StringAssert.Contains(log,"DatesNoZeros: not fixed:","the claims', for which nobody answers here");
+				_wideFix=new WideFix();
+				StringAssert.Contains(DatabaseMaintenances.DatesNoZeros(false,DbmMode.Fix),"recall.DateDue: 1 not fixed, left by the OpenPMS API.\r\n");
+				Route();
+				StringAssert.Contains(DatabaseMaintenances.DatesNoZeros(false,DbmMode.Fix),"Number of rows with invalid dates fixed: 11\r\n");
+				Assert.AreEqual("",Zeros());
+			}
+			finally {
+				foreach((string table,string column,ApiArea apiArea) in arrayTables) {
+					DataCore.NonQ("DELETE FROM "+table+" WHERE "+GetKey(table)+">"+dictMax[table]);
+				}
+			}
+		}
+
+		private static string GetKey(string tableName) {
+			return Scalar("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='"+tableName+"' AND COLUMN_KEY='PRI'");
+		}
+
+		///<summary>Adjustments, payments, their splits and payment plan charges have a clinic too; the check left them out, so with the ledger routed nobody looked at them.</summary>
+		[TestMethod]
+		public void ClinicNumNegative_LooksAtTheLedgerToo_AndOnlyOneFixesIt() {
+			DatabaseMaintenances.TablesWithClinicNumNegative(false,DbmMode.Fix);
+			long patNum=BDbmDb.CreatePatient("WideLedger").PatNum;
+			(string table,long num)[] arrayRows={ ("adjustment",AdjustmentCrud.Insert(new Adjustment { PatNum=patNum,AdjNote="",ClinicNum=-1 })),
+				("payment",PaymentCrud.Insert(new Payment { PatNum=patNum,PayNote="",ClinicNum=-1 })),
+				("payplancharge",PayPlanChargeCrud.Insert(new PayPlanCharge { PatNum=patNum,Note="",ClinicNum=-1 })),
+				("paysplit",PaySplitCrud.Insert(new PaySplit { PatNum=patNum,ClinicNum=-1 })) };
+			string Clinics() {
+				return string.Join(" ",arrayRows.Select(x => Scalar("SELECT ClinicNum FROM "+x.table+" WHERE "+GetKey(x.table)+"="+x.num)));
+			}
+			Assert.AreEqual("-1 -1 -1 -1",Clinics());
+			Route(ApiArea.Ledger);
+			_wideFix=new WideFix { IsRefused=true,Log="not fixed: away\r\n" };
+			string log=DatabaseMaintenances.TablesWithClinicNumNegative(false,DbmMode.Fix);
+			CollectionAssert.AreEqual(new[] { "Ledger TablesWithClinicNumNegative" },_listCalls);
+			Assert.AreEqual("-1 -1 -1 -1",Clinics(),"the program does not write them");
+			StringAssert.StartsWith(log,"not fixed: away\r\nTotal rows fixed with invalid ClinicNums: 0\r\n");
+			Route();
+			log=DatabaseMaintenances.TablesWithClinicNumNegative(false,DbmMode.Check);
+			StringAssert.Contains(log,"Total rows found with invalid ClinicNums: 4\r\n");
+			log=DatabaseMaintenances.TablesWithClinicNumNegative(false,DbmMode.Fix);
+			Assert.AreEqual("Total rows fixed with invalid ClinicNums: 4\r\n  adjustment: 1\r\n  payment: 1\r\n  payplancharge: 1\r\n  paysplit: 1",log);
+			Assert.AreEqual("0 0 0 0",Clinics());
+		}
+
 		[TestMethod]
 		public void ClinicNumNegative_LeavesTheRoutedTables_AndSaysARefusal() {
 			long aptNum=AppointmentCrud.Insert(new Appointment { AptDateTime=DateTime.Now,Pattern="/XX/",ClinicNum=-1 });
@@ -129,7 +198,7 @@ namespace BDBMTests {
 			Set("a\0b");
 			DatabaseMaintenances.FixSpecialCharacters();
 			AssertTexts("a\0b","ab");
-			CollectionAssert.AreEqual(new[] { "TasksCommlog SpecialCharactersInNotes" },_listCalls);
+			CollectionAssert.AreEqual(new[] { "TasksCommlog SpecialCharactersInNotes","SetupLists SpecialCharactersInNotes" },_listCalls);
 			Set("a\u0001b");
 			long countLogs=long.Parse(Scalar("SELECT COUNT(*) FROM securitylog WHERE PermType="+(int)EnumPermType.Setup));
 			List<DbmInvalidCharResult> listResults=DatabaseMaintenances.InvalidCharsGdiFix(new List<string> { "patient.AddrNote","commlog.Note" });
@@ -138,7 +207,7 @@ namespace BDBMTests {
 			Assert.AreEqual(countLogs+1,long.Parse(Scalar("SELECT COUNT(*) FROM securitylog WHERE PermType="+(int)EnumPermType.Setup)),"the API enters its own");
 			DatabaseMaintenances.InvalidCharsGdiFix(new List<string> { "commlog.Note" });
 			Assert.AreEqual(countLogs+1,long.Parse(Scalar("SELECT COUNT(*) FROM securitylog WHERE PermType="+(int)EnumPermType.Setup)));
-			CollectionAssert.AreEqual(new[] { "cleanNotesWhiteSpace commlog.Note","cleanInvalidCharacters definition.ItemName","cleanInvalidCharacters commlog.Note",
+			CollectionAssert.AreEqual(new[] { "cleanNotesWhiteSpace commlog.Note","cleanInvalidCharacters commlog.Note",
 				"cleanInvalidCharacters commlog.Note" },listCleaned);
 			BDbmDb.SetText("commlog","Note","CommlogNum",commlogNum,"x");
 		}

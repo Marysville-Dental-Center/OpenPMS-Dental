@@ -298,7 +298,7 @@ namespace OpenPmsApi.Tests {
 				["Log"]="Fixed "+call.Body["Check"]+"\r\n" });
 			Func<bool,B.DbmMode,string>[] arrayChecks=new Func<bool,B.DbmMode,string>[] { B.DatabaseMaintenances.AllergyWithInvalidAllergyDef,
 				B.DatabaseMaintenances.PerioMeasureDuplicateMissingTeeth,B.DatabaseMaintenances.PerioMeasureWithInvalidIntTooth,B.DatabaseMaintenances.ToothChartInvalidInitialTypes,
-				B.DatabaseMaintenances.OrthoChartFieldsWithoutValues,B.DatabaseMaintenances.EduResourceInvalidDiseaseDefNum };
+				B.DatabaseMaintenances.OrthoChartFieldsWithoutValues,B.DatabaseMaintenances.EduResourceInvalidDiseaseDefNum,B.DatabaseMaintenances.Icd9InvalidCodes };
 			foreach(Func<bool,B.DbmMode,string> funcCheck in arrayChecks) {
 				Assert.AreEqual("Fixed "+funcCheck.Method.Name+"\r\n",funcCheck(false,B.DbmMode.Fix));
 			}

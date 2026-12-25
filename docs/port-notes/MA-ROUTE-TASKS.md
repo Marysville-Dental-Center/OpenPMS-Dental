@@ -57,14 +57,21 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, MM/ `
 Some checks and tools of Database Maintenance write nearly every table. With an area routed, `Api/WideMaintenance.cs` gives the API that area's part and the program does the rest, for every routed area, not for this one alone:
 
 - **`DatesNoZeros`, `TablesWithClinicNumNegative`, Fix**: `runPatientsMaintenanceCheck`, `runProceduresMaintenanceCheck`, `runAppointmentsMaintenanceCheck`, `runClinicalMaintenanceCheck` and `runImagesMaintenanceCheck` (the first check only),
-  `runLedgerMaintenanceCheck` and `runTasksMaintenanceCheck`, each only when the program found rows in its tables; claims and insurance setup as before. The program's one line counts them all. A zero date the API leaves is not counted and is named:
-  `commlog.CommDateTime: 1 not fixed, left by the OpenPMS API.`
-- **Spec Char**: `SpecialCharactersInNotes`, Fix, of the same operations; `definition.ItemName` with the setup lists through `cleanInvalidCharacters`, which also takes out the other characters that do not print.
+  `runLedgerMaintenanceCheck` and `runTasksMaintenanceCheck`, each only when the program found rows in its tables; the first check also of `runTreatPlansMaintenanceCheck`, `runSetupMaintenanceCheck` and, for the messages' dates,
+  `runEmailMaintenance`; claims and insurance setup as before. The program's one line counts them all. A zero date the API leaves, in any of the areas, is not counted and is named:
+  `commlog.CommDateTime: 1 not fixed, left by the OpenPMS API.` What it refuses is not counted either.
+- **Whose table:** the area whose operation looks at it, which is not always the one that saves it: recalls with appointments, statements with the ledger, routine maintenance with the setup lists, the blue book's log with claims
+  (the API writes it with an estimate). Until that area is routed the program repairs them.
+- **`commloghist`** stays in the list though the API does not look at it: the trace of a changed commlog keeps the dates it has, whoever would repair them. A date of zeros there is named as left.
+- **E-mail** is routed in every build, also with an API older than the check, which would answer 400. Only a server that lists `EmailDateCheck` on `/emailmessages` is asked; with another, the log says `DatesNoZeros (e-mail): not fixed: not
+  available in this version of the OpenPMS API.` and the program does not write the table.
+- **Clinics below zero** are looked for in the same tables with an area routed or not: adjustments, payments, splits and payment plan charges were in neither, so that with the ledger routed nobody would have looked.
+- **Spec Char**: `SpecialCharactersInNotes`, Fix, of the same operations; for `definition.ItemName` it is `runSetupMaintenanceCheck`'s and takes out the character 0, as the program does.
 - **Notes White Space, Invalid Characters (GDI+)**: `cleanNotesWhiteSpace` and `cleanInvalidCharacters` with the columns of the routed areas in one call, the rest by the program. A refusal of the first is a line of its log,
   one of the second leaves everything as it was. The API enters its columns of the second in the security log, the program its own.
 
-Checking and scanning only read, and stay the program's. Tests: A, `WideMaintenanceDbTests` in `BDBMTests`, and `WideMaintenanceTablesTests`, which compares the tables of each area with those the program writes there. The areas without
-such an operation keep the program's fix: setup lists, treatment plans, and those that every build has routed already (e-mail, recalls, statements, maintenance).
+Checking and scanning only read, and stay the program's. Tests: A, `WideMaintenanceDbTests` in `BDBMTests`, and `WideMaintenanceTablesTests`, which compares the tables of each area with those the program writes there. Users,
+permissions and preferences have no such operation and keep the program's fix.
 
 ## Not routed
 

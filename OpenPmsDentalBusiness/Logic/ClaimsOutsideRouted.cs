@@ -401,9 +401,9 @@ namespace OpenPmsDentalBusiness {
 	///runClaimsMaintenanceCheck; Check and Breakdown read, and stay the program's. DatesNoZeros and TablesWithClinicNumNegative fix the area's tables
 	///through the API and the rest themselves.</summary>
 	public static class ClaimsMaintenanceRouted {
-		///<summary>The claims area's tables (section 1), whose rows only the API writes with the area served.</summary>
+		///<summary>The claims area's tables (section 1), whose rows only the API writes with the area served; insbluebooklog is written with an estimate.</summary>
 		private static readonly string[] _arrayAreaTables=new[] { "claim","claimproc","claimattach","claimattachkind","claimtracking","claimvalcodelog",
-			"claimcondcodelog","claimsnapshot","claimpayment","etrans","etransmessagetext","etrans835","etrans835attach" };
+			"claimcondcodelog","claimsnapshot","claimpayment","etrans","etransmessagetext","etrans835","etrans835attach","insbluebooklog" };
 
 		public static bool IsAreaTable(string tableName) {
 			return _arrayAreaTables.Contains(tableName.ToLowerInvariant());

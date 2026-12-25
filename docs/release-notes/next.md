@@ -516,7 +516,9 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Dental school: in Requirements Needed, changing or deleting a requirement added a moment ago no longer takes another new one. Detaching the patient of a student's requirement detaches the appointment too. A grading
   scale that an evaluation uses can no longer be changed when that evaluation has no rows.
 - **Database Maintenance, `SummaryOfCaresWithoutReferralsAttached`:** one referral without a date no longer stops the check with an error. That referral is left out and the others are repaired.
-- Database Maintenance: the check of clinic numbers below zero looks at clock events and time adjustments too.
+- Database Maintenance: the check of clinic numbers below zero looks at clock events, time adjustments, adjustments, payments, payment splits and payment plan charges too.
+- Database Maintenance: a date of zeros in an e-mail message is now repaired by the OpenPMS API, which keeps the messages. When its version cannot do that yet, the log says so. What the API refuses or leaves as it is is no longer
+  counted as fixed.
 - The progress window of a task that can't be stopped could stay open for good when somebody had clicked its X. It closes now when the task is done.
 - Accounting: a transaction needs at least two entries. A transaction with any entry on a locked reconcile cannot be deleted, and a payment linked to one cannot be moved to another account. A payment changed to 0.00 and back keeps its debit and
   its credit in their own entries.
