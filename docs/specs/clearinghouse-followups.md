@@ -299,7 +299,8 @@ owner scheduled it on 2026-12-12; the specification answered section 12's questi
   test. A claim **Sent again** since is not retried (the click says so). Each reads `getClearinghouseDelivery` first, so the question shows
   every part and the current reason, quoting the failed part's reason as the API wrote it.
 - **`MayBeWithPayer`** (a failed part's, null in other states; the delivery's is the OR of its failed parts'). **False** (it never went, or
-  the payer refused it): the question quotes the reason, says the API reports the payer does not have the claim, and offers the retry.
+  the payer refused it): the question quotes the reason, says the API reports the payer does not have the claim, and offers the retry; not
+  after a look on the payer's site that did not find the claim, which proves nothing ([MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)).
   **True, or null on a failed part (treated as true):** the question starts "The payer may already have this claim. Sending it again could
   reach the payer twice. Check the payer's site first." and its default answer is **No**; same-channel Retry is still allowed after it, and
   Retry by Mail or by Fax gets the same warning. (The specification says a client offers a same-channel retry only when it is false and warns

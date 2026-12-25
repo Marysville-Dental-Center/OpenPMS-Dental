@@ -222,6 +222,8 @@ claim's number.
 | Not being sent, not unknown | `409 claim_being_sent` | "{claim} is being sent to the insurance since {time} by {user} on {computer}." or "It is not known whether {claim} went out. Settle it first." |
 | Waiting for its seat | `409 claim_seat_held` | the API's |
 | Not sent yet, unless `IsResend` (the exceptions: section 4) | `409 already_sent` | the API's, "To send it again on purpose, use Resend." |
+| The API's own send of it, from before the setting changed, is over (specification `9fce35d`): not still being entered at the payer or waiting, `IsResend` or not | `409 already_sent` | the API's; nothing of the batch goes, and no claim changes |
+| None may be with the payer from such a send | `409 may_be_with_payer`, unless `SendAnyway` names the delivery | the warning of [MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md), with No as the default; Yes begins again with those deliveries. No: nothing of the batch goes, and no claim changes |
 | Not held in process | `422 claims_invalid` | "Cannot send a claim with a status of Hold for In Process." |
 | One clinic, one clearinghouse, one MedType, the MedType the format takes | `422 claims_invalid` | ClaimL.cs:1050, 1060, 1065, 1071, 1077 |
 | The carrier takes e-claims; secondary ones | `422 claims_invalid` | "Not allowed to send e-claims.", "Only allowed to send primary insurance e-claims."; for `EditClaim` FormClaimEdit.cs:3290, 3295 |
@@ -531,6 +533,7 @@ and how a claim is marked of which nobody knows whether it went: [port note](../
 | 33 | Ramq.cs:78 | a claim whose plan was dropped from the patient since stopped the whole batch halfway | **Fixed (LS-0)** |
 | 34 **!** | FormClaimEdit.cs (SendClaim); FormClaimEdit.ClaimsMove.cs (ResendClaimRouted) | setting off: the API refuses the claim or its answer is lost, and Edit Claim dates it, logs "Claim sent ..." and closes | **Fixed (LS-0):** one table decides; a lost answer is looked into first |
 | 35 | FormClaimsSend.cs:880; FormClaimEdit.cs | setting off: the API logs each claim it sends, and the window logged it again | **Fixed (LS-0):** only what the program sent |
+| 36 **!** | Eclaims.cs (`SendBatch`); Canadian.cs (`SendClaim`) | the claims are marked sent, or in doubt, only after the hand-over: the program, the computer or the database stops in between, and the claims wait as if they had never gone: **twice** | **Fixed ([MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)):** in doubt from before the hand-over until the outcome is known |
 | A1 | `era_posting.rs` | no second importer, as this design first said: the specification's words were wrong and are corrected. What was wrong: `EraPosting` did not look at Edit Claim's record lock, so with the setting on the window's save could take a posted payment back | API: written, it waits until the window closes |
 | A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API, LS-2: only a claim waiting for its seat counts |
 | A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API, LS-2 |

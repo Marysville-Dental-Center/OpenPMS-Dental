@@ -131,8 +131,9 @@ Until the practice trusts how the API enters claims on a payer's website, each s
    OpenPMS API sends faxes for the practice (its own setting, `API_FAX=send`), and until then a click says so and sends nothing.
 3. **Show** > **Failed** lists the claims that could not be sent, with the reason: first, in Open PMS's words, what kind of failure it was
    (the payer's site was down, the payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the
-   site or its sender failed) and whether it goes again by itself (when the site is back, once that is fixed, after a restart, or while it
-   is looked for in the site's recent claims), then the OpenPMS API's own reason. A held claim waiting for its procedures' attachments says
+   site or its sender failed) and whether it goes again by itself (when the site is back, once that is fixed, or after a restart), then the
+   OpenPMS API's own reason. A claim that may be with the payer never goes again by itself: see
+   [below](#a-claim-that-may-be-with-the-payer). A held claim waiting for its procedures' attachments says
    so too. One that goes again by itself needs nothing from you. Retry the others as below: Retry sends the claim again **as it was
    sent**. If you changed the claim since, open it (double-click) and press **Send Now**, or **Send Later** to send it from Insurance
    Claims (see [A claim's delivery](#a-claims-delivery)). A failed claim
@@ -150,7 +151,7 @@ Until the practice trusts how the API enters claims on a payer's website, each s
    - When the API knows the payer does not have the claim (it never went, or the payer refused it), the question says so; **Yes** retries.
    - When the payer may already have it (for example, the payer's site stopped answering after the claim was entered), the question
      starts with a warning: "The payer may already have this claim. Sending it again could reach the payer twice. Check the payer's site
-     first." Its default answer is **No**. Look for the claim on the payer's site, and retry only if it is not there.
+     first." Its default answer is **No**. See [A claim that may be with the payer](#a-claim-that-may-be-with-the-payer) first.
 4. The claim leaves Failed and is marked Sent, dated today, as Send Claims marks it (a claim retried by mail is marked when its mailing is
    printed). If someone retried it meanwhile, or the payer cannot take it that way, the window says so in the API's words.
 
@@ -174,6 +175,17 @@ A claim sent by mail (by the payer's choice, or with Send by Mail) waits in **To
 another way), with the reason.
 
 ![Claims to Send showing To mail: three fictional packets, two waiting and one printed](../screenshots/howto-claims-to-mail.png)
+
+## A claim that may be with the payer
+
+Sometimes the payer's site stops answering after the claim was entered. Then nobody knows yet whether the payer has it, and a payer's site can take a day or more to list a claim. **Not listed does not
+mean that the payer does not have it.** Sent twice, it can be refused as a duplicate, or be paid twice and asked back.
+
+- **"Don't send it again. It is being looked for on the payer's site":** the OpenPMS API looks for it several times over some days. Wait. When it finds the claim, the claim shows **Delivered**.
+- **"Not found on the payer's site in 3 days"** (or nobody could look): look on the payer's site or call the payer. Send the claim again only when the payer says that it does not have it.
+
+Open PMS warns before such a claim goes out again, whichever way: Edit Claim (Send, Resend, Send Now, Send Later, Print), Send E-Claims and Print in Insurance Claims, and Retry in Claims to Send. The
+warning names each claim, and its default answer is **No**. It never sends one by itself.
 
 ## A claim's delivery
 
@@ -203,8 +215,10 @@ The Account's list shows the same without opening the claim. It opens as before 
 - **Delivered**, with the payer's claim number: the payer has the claim.
 - **Failed:** open the claim for the reason and for **Send Now** and **Send Later**.
 - **Failed: check with the payer before resending:** the payer may have the claim already. Sent again unchecked, it could be there twice.
+- **May be with the payer: don't send it again:** it is being looked for on the payer's site ([what to do](#a-claim-that-may-be-with-the-payer)).
 - **Failed: tried again automatically:** nothing to do.
-- **Waiting to Send (last try failed):** it was sent before and did not arrive, and waits for you to correct or send it.
+- **Waiting to Send (may be with the payer: don't send it)** and **Waiting to Send (check with the payer first):** somebody set it back to Waiting to Send, but the payer may have it.
+- **Waiting to Send (last try failed):** the last try did not reach the payer, or the payer refused it; it waits for you to correct or send it.
 - **Sent:** everything else. Statements and other papers for patients always say **Sent**.
 
 ### In Outstanding Insurance Claims

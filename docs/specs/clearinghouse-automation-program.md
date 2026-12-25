@@ -230,7 +230,7 @@ with **Mark Mailed...**, a second step for the same act.
 
 The API decides what kind of failure an electronic part had from what it saw (`ClearinghouseFailureClass`: `SiteDown`, `WorkflowFault`,
 `WorkerFault`, `Undecided`, `NeedsPerson`, `PayerRefused`, `MayBeWithPayer`) and says what the part waits for before it goes again by itself
-(`WaitingFor`: `Site`, `WorkflowFix`, `WorkerRestart`, `RecentClaimsCheck`; for a held part `Attachments` or `Person`). Software retries only
+(`WaitingFor`: `Site`, `WorkflowFix`, `WorkerRestart`; for a held part `Attachments` or `Person`). `RecentClaimsCheck` is no retry (below). Software retries only
 while the API owns the claims area; then `WaitingFor` says so, and staff need do nothing for that claim. While the program owns the area
 (Legacy Open Dental claims on, or no `ClaimsLegacyProgram` row, or the owner unreadable), the API never sets `Site`, `WorkflowFix` or
 `WorkerRestart` and clears them on every failed part (confirmed by the clearinghouse session, 2026-12-16; OpenPMS-Dental-API-Service
@@ -242,8 +242,12 @@ while the API owns the claims area; then `WaitingFor` says so, and staff need do
   existed add nothing, so such a row reads as before.
 - **Retry's "Why it failed"** says the same.
 - The words are the program's, translated; the API's reason is not. Values are matched exactly against the known ones.
-- `FailureEvidence`, `WorkerVersion`, `AutoRetries` and `RecentClaimsCheck` are for the developer's alert and the API's own decisions; the
-  program does not show them.
+- **A claim that may be with the payer** (2026-12-24; specification `51261e6`; port note
+  [MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)): `RecentClaimsCheck` is several looks over some days, and a claim that is not found
+  is not known to be missing, so such a claim is never sent again by software. The reason says that it may be with the payer, that it is
+  being looked for and when the next look is, or that it was not found, and to ask the payer first; every way to send it again warns.
+- `FailureEvidence`, `WorkerVersion` and `AutoRetries` are for the developer's alert and the API's own decisions; the program does not show
+  them.
 
 ## 6. The claims move's setting: the program's notes
 

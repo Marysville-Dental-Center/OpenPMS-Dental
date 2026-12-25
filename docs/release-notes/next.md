@@ -11,8 +11,14 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 ## So far
 
 - **The Account says whether a claim arrived:** in place of Sent, a claim sent through the OpenPMS API shows **Delivered** with the payer's claim number (Edit Claim says it with the same words), or **Failed** and whether to check with the payer first; one set
-  back after a failure shows **Waiting to Send (last try failed)**. On the screen only: statements keep Sent
+  back after a failure shows **Waiting to Send (last try failed)**, or that the payer may have it. On the screen only: statements keep Sent
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#in-the-account); [ACCT-DELIVERY](../specs/account-claim-delivery.md)).
+- **A claim the payer may already have is not sent twice:** when a payer's site stops answering, the claim is looked for there for some days, and a site can take a day or more to list it. Open PMS said that
+  such a claim is tried again by itself, or that it did not arrive. It now says **May be with the payer: don't send it again**, and then to look on the site or call the payer; and every way to send or
+  print it again (Edit Claim, Insurance Claims, Claims to Send) warns first, with No as the default
+  ([how-to](../how-to/send-claims-through-the-openpms-api.md#a-claim-that-may-be-with-the-payer); [MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)).
+- **With Legacy Open Dental claims on:** if the program or the computer stopped while a batch was being handed to the clearinghouse, its claims waited as if they had never gone, and could go twice. They now
+  have the warning "May have been sent", and Open PMS asks before they are sent again ([MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)).
 - **The Audit Trail names the computer again** for what goes through the OpenPMS API (claims, recalls, statements, e-mail, for example): it named the API, the same for every computer. This needs the API of this
   release.
 - **Notes across the whole row in Progress Notes:** a procedure's or group note's text wrapped under the Amount column, leaving the rest

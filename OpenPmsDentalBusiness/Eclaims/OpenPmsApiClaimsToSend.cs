@@ -31,6 +31,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///WaitingFor); null when it gave none. The window shows them in its words before Reason (GetReasonText).</summary>
 		public string? FailureClass;
 		public string? WaitingFor;
+		///<summary>The delivery's parts, for what the Reason says of a claim that may be with the payer (GetMayBeWithPayerMessage).</summary>
+		public List<ClearinghouseDeliveryPart> ListParts=new List<ClearinghouseDeliveryPart>();
 		///<summary>True when the delivery has a held part: Send and Send by Mail apply.</summary>
 		public bool IsHeld;
 		public long PayerNum;
@@ -156,6 +158,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				ClearinghouseDeliveryPart? partReason=GetReasonPart(clearinghouseDelivery);
 				heldClaimRow.FailureClass=partReason?.FailureClass;
 				heldClaimRow.WaitingFor=partReason?.WaitingFor;
+				heldClaimRow.ListParts=clearinghouseDelivery.Parts;
 				heldClaimRow.IsHeld=clearinghouseDelivery.Parts.Any(x => x.State==ClearinghouseApiClient.StateHeld);
 				listRows.Add(heldClaimRow);
 			}

@@ -48,6 +48,9 @@ namespace OpenPmsApi.Tests {
 		private static ClearinghouseDelivery MakeDelivery(long deliveryNum,long claimNum,string state,string failReason="") {
 			ClearinghouseDelivery clearinghouseDelivery=FakeClearinghouseApi.MakeDelivery(deliveryNum,state,failReason);
 			clearinghouseDelivery.ClaimNum=claimNum;
+			if(state=="Failed") {
+				clearinghouseDelivery.Parts[0].MayBeWithPayer=false;//the payer does not have it; MayBeWithPayerTests has the others
+			}
 			return clearinghouseDelivery;
 		}
 
@@ -79,7 +82,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(OpenPmsApiClaimDelivery.TextSending,Text(MakeDelivery(1,101,"Pending"),false));
 			Assert.AreEqual(OpenPmsApiClaimDelivery.TextCancelledForNew,Text(MakeDelivery(1,101,"Cancelled"),true));
 			Assert.AreEqual(OpenPmsApiClaimDelivery.TextCancelled,Text(MakeDelivery(1,101,"Cancelled"),false));
-			foreach(string waitingFor in new[] { "Site","WorkflowFix","WorkerRestart","RecentClaimsCheck" }) {
+			foreach(string waitingFor in new[] { "Site","WorkflowFix","WorkerRestart" }) {
 				ClearinghouseDelivery clearinghouseDelivery=MakeDelivery(2,102,"Failed","The payer's site is down");
 				clearinghouseDelivery.Parts[0].WaitingFor=waitingFor;
 				Assert.AreEqual(OpenPmsApiClaimDelivery.TextWaitingEarlier,Text(clearinghouseDelivery,true),waitingFor);

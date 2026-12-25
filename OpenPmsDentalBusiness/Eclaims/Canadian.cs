@@ -886,6 +886,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			#endif
 			#endregion Construct Outgoing Message
 			string errorMsg="";
+			//Bug 36 (docs/specs/legacy-claims-sending.md): until the answer is there nobody knows whether the claim went, also when the program stops while it waits.
+			string noteBefore=etrans.Note;
+			etrans.Note=UnconfirmedSends.GetNote("Look with the carrier or the network before sending again.");
+			Etranss.Update(etrans);
 			string result=PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg,out bool isUnconfirmed);
 			//Attach an ack to the etrans
 			Etrans etransAck=new Etrans();
@@ -917,6 +921,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 				}
 				etransAck.Etype=fieldInputter.GetEtransType();
+				etrans.Note=noteBefore;
 				//Called after new CCDFieldInputter(...) so that we know the response is valid response format, would throw exception otherwise (try/catch?).
 				Claims.SetClaimSent(queueItem.ClaimNum);//No error, safe to set sent.
 				claim.DateSent=MiscData.GetNowDateTime();

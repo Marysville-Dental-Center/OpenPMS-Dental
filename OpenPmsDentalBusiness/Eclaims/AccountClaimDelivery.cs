@@ -20,6 +20,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string TextFailedRetried="Failed: tried again automatically";
 		///<summary>The payer may already hold the claim: sent again unchecked, it could be there twice.</summary>
 		public const string TextFailedCheckPayer="Failed: check with the payer before resending";
+		///<summary>The claim may be with the payer, and is being looked for on its site.</summary>
+		public const string TextLookedFor="May be with the payer: don't send it again";
+		public const string TextWaitingLookedFor="Waiting to Send (may be with the payer: don't send it)";
+		public const string TextWaitingCheckPayer="Waiting to Send (check with the payer first)";
 		///<summary>A claim set back to Waiting to Send after its delivery failed: true whether it still waits for a person or was corrected since.</summary>
 		public const string TextWaitingAfterFailure="Waiting to Send (last try failed)";
 		private const string LINE_END="\r\n";
@@ -70,11 +74,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				arrayLines[1]=OpenPmsApiClaimDelivery.GetText(claimDeliveryState,funcTranslateDelivery);
 			}
 			else if(isSent && claimDeliveryState.Kind==ClaimDeliveryKind.Failed) {
-				arrayLines[1]=funcTranslateDelivery(claimDeliveryState.IsRetriedByApi ? TextFailedRetried
+				arrayLines[1]=funcTranslateDelivery(claimDeliveryState.IsLookedFor ? TextLookedFor : claimDeliveryState.IsRetriedByApi ? TextFailedRetried
 					: claimDeliveryState.IsMayBeWithPayer ? TextFailedCheckPayer : OpenPmsApiClaimDelivery.TextFailed);
 			}
 			else if(isWaiting && claimDeliveryState.Kind==ClaimDeliveryKind.Failed && !claimDeliveryState.IsRetriedByApi) {
-				arrayLines[1]=funcTranslateDelivery(TextWaitingAfterFailure);
+				arrayLines[1]=funcTranslateDelivery(claimDeliveryState.IsLookedFor ? TextWaitingLookedFor : claimDeliveryState.IsMayBeWithPayer ? TextWaitingCheckPayer
+					: TextWaitingAfterFailure);
 			}
 			else {
 				return description;

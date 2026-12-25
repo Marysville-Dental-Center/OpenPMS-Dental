@@ -239,7 +239,7 @@ namespace UiRefreshTests {
 		///marker; isWindows shows Windows' own box for a before picture, found by Windows' dialog class.</summary>
 		internal static void Show(string folder,string name,string caption,string text,MessageBoxButtons messageBoxButtons,int idClose,
 			MessageBoxIcon messageBoxIcon=MessageBoxIcon.None,MessageBoxDefaultButton messageBoxDefaultButton=MessageBoxDefaultButton.Button1,
-			bool isWindows=false)
+			bool isWindows=false,string[]? arrayLabels=null)
 		{
 			string captionUnique=caption+" ";//a caption no other window has
 			Exception? exceptionCapture=null;
@@ -277,6 +277,10 @@ namespace UiRefreshTests {
 			thread.Start();
 			if(isWindows) {
 				StaRunner.Run(() => MessageBox.Show(text,captionUnique,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton),TimeSpan.FromSeconds(30));
+			}
+			else if(arrayLabels!=null) {//by its name: this file is also built with the code before it
+				StaRunner.Run(() => typeof(UiMessageBox).GetMethod("ShowLabels")!.Invoke(null,new object?[] { null,text,captionUnique,messageBoxButtons,arrayLabels,messageBoxIcon,messageBoxDefaultButton }),
+					TimeSpan.FromSeconds(30));
 			}
 			else {
 				StaRunner.Run(() => UiMessageBox.Show(text,captionUnique,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton),TimeSpan.FromSeconds(30));

@@ -4979,6 +4979,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butPrint_Click(object sender, System.EventArgs e){
+			if(!ClaimL.ConfirmMayBeWithPayer(new List<long> { ClaimNum },out List<long> _)) {
+				return;
+			}
 			if(PrintClaim()) {
 				//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is out); the claim
 				//was then not marked sent.

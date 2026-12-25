@@ -55,7 +55,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Failed: tried again automatically",GetLine("Sent",MakeState("Failed","Site")));
 			Assert.AreEqual("Failed: check with the payer before resending",GetLine("Sent",MakeState("Failed","",true)));
 			Assert.AreEqual("Failed: check with the payer before resending",GetLine("Sent",MakeState("Failed","",null)),"Not known: as if it may.");
-			Assert.AreEqual("Failed: tried again automatically",GetLine("Sent",MakeState("Failed","RecentClaimsCheck",true)),"Nobody resends it by hand.");
+			Assert.AreEqual("May be with the payer: don't send it again",GetLine("Sent",MakeState("Failed","RecentClaimsCheck",true)),"It is looked for, not sent again.");
 			Assert.AreEqual("Waiting to Send (last try failed)",GetLine("Waiting to Send",MakeState("Failed")),"Not like a new claim.");
 			Assert.AreEqual("Waiting to Send",GetLine("Waiting to Send",MakeState("Failed","Site")));
 		}

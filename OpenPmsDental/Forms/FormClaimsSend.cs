@@ -618,6 +618,12 @@ namespace OpenPmsDental{
 			formClaimPrint.PrintImmediate(Lan.g(this,"Blank claim printed"),PrintSituation.Claim,0);
 		}
 
+		private void SelectClaims(List<long> listClaimNums) {
+			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+				gridMain.SetSelected(i,listClaimNums.Contains(((ClaimSendQueueItem)gridMain.ListGridRows[i].Tag).ClaimNum));
+			}
+		}
+
 		private void toolBarButPrint_Click(){
 			FormClaimPrint formClaimPrint=new FormClaimPrint();
 			if(gridMain.SelectedTags<ClaimSendQueueItem>().Count==0){
@@ -630,6 +636,13 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"No claims were selected.  Print all selected paper claims?")){
 					return;
 				}
+			}
+			List<long> listClaimNumsSelected=gridMain.SelectedTags<ClaimSendQueueItem>().Select(x => x.ClaimNum).ToList();
+			if(!ClaimL.ConfirmMayBeWithPayer(listClaimNumsSelected,out List<long> listClaimNumsWarned,isOthersStay:true)) {
+				if(listClaimNumsWarned.Count>0) {
+					SelectClaims(listClaimNumsSelected.Except(listClaimNumsWarned).ToList());
+				}
+				return;
 			}
 			bool doUsePrinterSettingsForAll=false;
 			bool isFirstIteration=true;
@@ -857,7 +870,8 @@ namespace OpenPmsDental{
 			List<ClaimSendQueueItem> listClaimSendQueueItemsSelected=gridMain.SelectedTags<ClaimSendQueueItem>();
 			Cursor=Cursors.WaitCursor;
 			bool isSentByProgram=!OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
-			List<ClaimSendQueueItem> listClaimSendQueueItems=ClaimL.SendClaimSendQueueItems(listClaimSendQueueItemsSelected,hqClearinghouseNum);
+			List<long> listClaimNumsNotConfirmed=new List<long>();//they may be with the payer, and staff do not send them now
+			List<ClaimSendQueueItem> listClaimSendQueueItems=ClaimL.SendClaimSendQueueItems(listClaimSendQueueItemsSelected,hqClearinghouseNum,listClaimNumsNotConfirmed);
 			List<long> listClaimNums=new List<long>();
 			for(int i=0;i<listClaimSendQueueItems.Count;i++) {
 				if(listClaimSendQueueItems[i].ClaimStatus!="S") {
@@ -888,6 +902,9 @@ namespace OpenPmsDental{
 			_claimSendQueueItemArrayQueueAll=listClaimSendQueueItemsTemps.ToArray();
 			//statuses changed to S in SendBatches
 			FillGrid();
+			if(listClaimNumsNotConfirmed.Count>0) {//nothing was sent: the others stay selected for the next click
+				SelectClaims(listClaimSendQueueItemsSelected.Select(x => x.ClaimNum).Except(listClaimNumsNotConfirmed).ToList());
+			}
 			FillHistory();
 			//Now, the cool part.  Highlight all the claims that were just sent in the history grid
 			for(int i=0;i<listClaimSendQueueItems.Count;i++){

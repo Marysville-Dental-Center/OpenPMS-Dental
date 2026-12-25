@@ -80,7 +80,7 @@ namespace OpenPmsDentalBusiness {
 			Stopwatch stopwatch=Stopwatch.StartNew();
 			try {
 				ClaimSendResult? claimSendResult=ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.SendClaims(listClaimNums,x => {
-					string? answer=funcAskUsed(x);
+					string? answer=Ask(x,funcAskUsed,claimLaunchReport,listClaimNums.Count);
 					stopwatch.Restart();//nothing was written before the answer
 					return answer;
 				}),funcAsk);
@@ -110,7 +110,7 @@ namespace OpenPmsDentalBusiness {
 			Stopwatch stopwatch=Stopwatch.StartNew();
 			try {
 				return ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ResendClaim(claimNum,isReplacement,x => {
-					string? answer=funcAskUsed(x);
+					string? answer=Ask(x,funcAskUsed,claimLaunchReport,1);
 					stopwatch.Restart();
 					return answer;
 				}),funcAsk)!=null;
@@ -119,6 +119,25 @@ namespace OpenPmsDentalBusiness {
 				ApiLog.Write("CLAIMS-MOVE: resendClaim for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
 				return IsTakenAnyway(ex,new List<long> { claimNum },stopwatch.Elapsed,actionShow,claimLaunchReport);
 			}
+		}
+
+		///<summary>A send's question. MAY-BE-WITH-PAYER: the one about claims that may be with the payer is answered with Yes when staff have just confirmed every claim it names; asked,
+		///it says besides what happens to the others, and the claims staff do not send are kept in the report.</summary>
+		private static string? Ask(ApiQuestion apiQuestion,Func<ApiQuestion,string?> funcAsk,ClaimLaunchReport? claimLaunchReport,int countClaims) {
+			if(apiQuestion.Code!=ApiClaims.CodeMayBeWithPayer || claimLaunchReport==null) {
+				return funcAsk(apiQuestion);
+			}
+			if(apiQuestion.ClaimNums.Count>0 && apiQuestion.ClaimNums.Count<ApiQuestion.ClaimNumsMax
+				&& apiQuestion.ClaimNums.All(x => claimLaunchReport.ListClaimNumsConfirmed.Contains(x)) && apiQuestion.Choices.Any(x => x.value==ApiClaims.ChoiceYes))
+			{
+				return ApiClaims.ChoiceYes;
+			}
+			bool isOthers=claimLaunchReport.TextOthers!="" && apiQuestion.ClaimNums.Count>0 && apiQuestion.ClaimNums.Count<countClaims;
+			string? answer=funcAsk(isOthers ? new ApiQuestion(apiQuestion.Code,apiQuestion.Text+"\r\n\r\n"+claimLaunchReport.TextOthers,apiQuestion.Choices,apiQuestion.ClaimNums) : apiQuestion);
+			if(answer!=ApiClaims.ChoiceYes) {
+				claimLaunchReport.ListClaimNumsNotConfirmed.AddRange(apiQuestion.ClaimNums);
+			}
+			return answer;
 		}
 
 		#region A send whose answer is missing

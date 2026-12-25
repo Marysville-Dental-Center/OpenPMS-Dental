@@ -149,6 +149,7 @@ namespace BCLAIMTests {
 			//Sent again by a person who asked the carrier, and answered.
 			Canadian.TimeSpanWaitForAnswer=TimeSpan.FromSeconds(30);
 			WithService(MakeClaimAck,() => Assert.AreEqual("",Send(claim)));
+			Assert.IsFalse((GetRequest(claim.ClaimNum).Note??"").StartsWith(UnconfirmedSends.NoteStart,StringComparison.Ordinal),"Answered: no doubt.");
 			Claim claimDb=Claims.GetClaim(claim.ClaimNum);
 			Assert.AreEqual("S",claimDb.ClaimStatus);
 			Assert.AreEqual("SYNREF00000001",claimDb.CanadaTransRefNum);

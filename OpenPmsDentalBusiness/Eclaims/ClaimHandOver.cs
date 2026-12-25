@@ -21,6 +21,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public bool IsUnconfirmed;
 		///<summary>What staff should know although the launch went on: files of earlier batches moved aside, a file left behind. "" for nothing.</summary>
 		public string Notice="";
+		///<summary>Set by the caller: the claims of which staff have just said, warned, that they go although the payer may have them. The API's question about them is the same one and
+		///is not asked twice.</summary>
+		public List<long> ListClaimNumsConfirmed=new List<long>();
+		///<summary>Set by a caller that keeps the other claims selected when staff do not send some: what the API's question then says besides. "" for nothing.</summary>
+		public string TextOthers="";
+		///<summary>The claims that staff did not send, asked by the API; nothing of the batch went.</summary>
+		public List<long> ListClaimNumsNotConfirmed=new List<long>();
 
 		public void AddNotice(string text) {
 			if(text!="") {

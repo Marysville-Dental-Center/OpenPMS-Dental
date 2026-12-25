@@ -70,6 +70,67 @@ namespace OpenPmsApi.Tests {
 			return ClaimSendDecision.GetOutcome(isSent,claimLaunchReport.IsUnconfirmed);
 		}
 
+		#region MAY-BE-WITH-PAYER (docs/port-notes/MAY-BE-WITH-PAYER.md; OpenPMS-Dental-API 9fce35d)
+		private static ProblemQuestion MakeMayBeWithPayer(params long[] arrayClaimNums) {
+			return new ProblemQuestion { Code="may_be_with_payer",Text="These claims may be with the payer.",ClaimNums=arrayClaimNums.ToList(),Choices=new List<ProblemQuestionChoicesItem> {
+				new ProblemQuestionChoicesItem { Label="Don't send it now",Value="No" },new ProblemQuestionChoicesItem { Label="Send it anyway",Value="Yes" } } };
+		}
+
+		private bool SendThree(ClaimLaunchReport claimLaunchReport,Func<ApiQuestion,string?> funcAsk,out string statuses) {
+			List<B.ClaimSendQueueItem> listClaimSendQueueItems=new long[] { 81,82,83 }.Select(x => new B.ClaimSendQueueItem { ClaimNum=x,ClaimStatus="W" }).ToList();
+			_listShown.Clear();
+			bool isSent=B.ClaimsSendRouted.SendBatch(listClaimSendQueueItems,_listShown.Add,funcAsk,claimLaunchReport);
+			statuses=string.Concat(listClaimSendQueueItems.Select(x => x.ClaimStatus));
+			return isSent;
+		}
+
+		[TestMethod]
+		public void OneClaimMayBeWithThePayer_No_NothingOfTheBatchGoes_AndTheOthersAreKnown() {
+			Fake.AnswerProblem("sendClaims",409,ApiClaims.CodeQuestion,"A question.",MakeMayBeWithPayer(82));
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=new List<long> { 81 },TextOthers="The others stay." };
+			string text="";
+			Assert.IsFalse(SendThree(claimLaunchReport,x => { text=x.Text; return null; },out string statuses));
+			Assert.AreEqual("WWW",statuses);
+			Assert.AreEqual("These claims may be with the payer.\r\n\r\nThe others stay.",text);
+			CollectionAssert.AreEqual(new List<long> { 82 },claimLaunchReport.ListClaimNumsNotConfirmed);
+			Assert.AreEqual((1,0,false),(Fake.Calls.Count,_listShown.Count,claimLaunchReport.IsUnconfirmed),"Not asked again, nothing more said.");
+		}
+
+		[TestMethod]
+		public void StaffWarnedForAllOfThem_AreNotAskedTwice_ButForOneMoreTheyAre() {
+			Fake.AnswerProblem("sendClaims",409,ApiClaims.CodeQuestion,"A question.",MakeMayBeWithPayer(81,82));
+			Fake.AnswerJson("sendClaims",new ClaimSendResult { Claims=new List<Claim> { new Claim { ClaimNum=81 },new Claim { ClaimNum=82 },new Claim { ClaimNum=83 } } });
+			Assert.IsTrue(SendThree(new ClaimLaunchReport { ListClaimNumsConfirmed=new List<long> { 81,82 } },x => throw new AssertFailedException("Asked twice."),out string statuses));
+			Assert.AreEqual("SSS",statuses);
+			Assert.AreEqual("Yes",(string)Fake.Calls[1].BodyJson!["Answers"]!["may_be_with_payer"]!);
+		}
+
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void TheQuestionNamesAnotherClaim_OrNone_IsAsked(bool isNamed) {
+			Fake.AnswerProblem("sendClaims",409,ApiClaims.CodeQuestion,"A question.",isNamed ? MakeMayBeWithPayer(81,82,83) : MakeMayBeWithPayer());
+			int countAsked=0;
+			Assert.IsFalse(SendThree(new ClaimLaunchReport { ListClaimNumsConfirmed=new List<long> { 81,82 } },x => { countAsked++; return null; },out string statuses));
+			Assert.AreEqual((1,"WWW"),(countAsked,statuses));
+		}
+
+		///<summary>The API's refusals of a claim it is sending itself, or that may be with the payer: its title is shown, no claim of the batch is marked sent, and it is not "nobody
+		///knows".</summary>
+		[TestMethod]
+		[DataRow("may_be_with_payer")]
+		[DataRow("already_sent")]
+		public void RefusedForOneClaim_NoneOfTheBatchIsSent(string code) {
+			Fake.AnswerProblem("sendClaims",409,code,"The API's title.");
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string statuses));
+			Assert.AreEqual(("WWW","The API's title.",false),(statuses,_listShown.Single(),claimLaunchReport.IsUnconfirmed));
+			Fake.AnswerProblem("resendClaim",409,code,"The API's title.");
+			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(isResend:true,out string claimStatus));
+			Assert.AreEqual(("W","The API's title."),(claimStatus,_listShown.Single()));
+		}
+		#endregion MAY-BE-WITH-PAYER
+
 		private static string GetOperation(bool isResend) {
 			return isResend ? "resendClaim" : "sendClaims";
 		}

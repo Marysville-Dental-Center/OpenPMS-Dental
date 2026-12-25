@@ -106,7 +106,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>The module's own ClaimDelivery_Apply with what a read for patNum answered.</summary>
-		private static void Apply(ControlAccount controlAccount,long patNum,Dictionary<long,ClaimDeliveryState> dictStates) {
+		internal static void Apply(ControlAccount controlAccount,long patNum,Dictionary<long,ClaimDeliveryState> dictStates) {
 			Type typeAsk=typeof(ControlAccount).GetNestedType("ClaimDeliveryAsk",BindingFlags.NonPublic)!;
 			object claimDeliveryAsk=Activator.CreateInstance(typeAsk,true)!;
 			typeAsk.GetField("PatNum")!.SetValue(claimDeliveryAsk,patNum);
@@ -114,7 +114,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>A primary claim for the patient's last completed procedure.</summary>
-		private static long InsertClaim(long patNum,string status) {
+		internal static long InsertClaim(long patNum,string status) {
 			Procedure procedure=Procedures.Refresh(patNum).FindAll(x => x.ProcStatus==ProcStat.C).OrderByDescending(x => x.ProcDate).First();
 			InsSub insSub=InsSubs.GetOne(PatPlans.Refresh(patNum)[0].InsSubNum);
 			Claim claim=new Claim {

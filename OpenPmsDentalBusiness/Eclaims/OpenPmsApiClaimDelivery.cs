@@ -58,12 +58,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>The API's words: Failed, the first failed part's reason, bounded; Unknown, the message; Delivered, the payer's reference; Other, the
 		///state as the API wrote it.</summary>
 		public string Reason="";
-		///<summary>Failed: the API tries this delivery again by itself (a failed part waits for the payer's site, a fix, its worker or the payer's recent
-		///claims).</summary>
+		///<summary>Failed: the API tries this delivery again by itself (a failed part waits for the payer's site, a fix or its worker). Never a claim that may be with the payer: no
+		///software sends that one again.</summary>
 		public bool IsRetriedByApi;
+		///<summary>Failed: the claim may be with the payer and is being looked for on its site, over some days. It is not sent again meanwhile.</summary>
+		public bool IsLookedFor;
 		///<summary>Failed: the payer may already hold the claim, or it is not known (OpenPmsApiClaimsToSend.IsMayBeWithPayer), so a person checks with the
 		///payer before it is sent again.</summary>
 		public bool IsMayBeWithPayer;
+		///<summary>Of a failed delivery, for what is said of a claim that may be with the payer (OpenPmsApiClaimsToSend.GetMayBeWithPayerMessage).</summary>
+		public List<ClearinghouseDeliveryPart> ListParts=new List<ClearinghouseDeliveryPart>();
 
 		///<summary>Send Later and Send Now (Send Again before CH-SENDNOW) are shown on a failed claim only.</summary>
 		public bool IsSendAgainShown => Kind==ClaimDeliveryKind.Failed;
@@ -88,15 +92,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 	public sealed class ClaimResendQuestion {
 		///<summary>The question (one of the Question constants, translated by the window).</summary>
 		public string Text="";
-		///<summary>Unknown: why the delivery could not be checked (the API's words, not translated); "" otherwise.</summary>
+		///<summary>Unknown: why the delivery could not be checked (the API's words, not translated). A warning: what is known of the claim (translated). "" otherwise.</summary>
 		public string Detail="";
 		public List<ClaimResendChoice> ListChoices=new List<ClaimResendChoice>();
+		///<summary>The claim may be with the payer: the question warns, and its default answer is No.</summary>
+		public bool IsWarning;
 	}
 
 	///<summary>A cell of the Outstanding Insurance Claims' Delivery field.</summary>
 	public sealed class OutstandingDeliveryCell {
 		public string Text="";
-		///<summary>Unknown: why (the API's message); "" otherwise.</summary>
+		///<summary>Unknown: why (the API's message). Failed: that the claim may be with the payer. "" otherwise.</summary>
 		public string ToolTip="";
 	}
 
@@ -126,7 +132,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string TextWaitingEarlier="Waiting: its earlier delivery is still being worked on. It goes out once.";
 		public const string TextCancelledForNew="Cancelled: the claim goes out new with the next claims sent.";
 		///<summary>What a failed part waits for when the API tries it again by itself (the specification's WaitingFor).</summary>
-		private static readonly HashSet<string> _hashSetWaitingRetried=new HashSet<string>(StringComparer.Ordinal) { "Site","WorkflowFix","WorkerRestart","RecentClaimsCheck" };
+		private static readonly HashSet<string> _hashSetWaitingRetried=new HashSet<string>(StringComparer.Ordinal) { "Site","WorkflowFix","WorkerRestart" };
 		public const string TextNotKnown="Not known to the OpenPMS API";
 		public const string TextUnknown="Unknown";
 		public const string TextNoPermission="Not shown: needs the Claim Send or Claim View permission";
@@ -220,9 +226,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					claimDeliveryState.Kind=ClaimDeliveryKind.Failed;
 					claimDeliveryState.Reason=CleanText(clearinghouseDelivery.Parts.FirstOrDefault(x => x.State==ClearinghouseApiClient.StateFailed)?.FailReason,
 						MaxReasonLength);
-					claimDeliveryState.IsRetriedByApi=clearinghouseDelivery.Parts.Any(x => x.State==ClearinghouseApiClient.StateFailed
-						&& _hashSetWaitingRetried.Contains(x.WaitingFor??""));
+					claimDeliveryState.ListParts=clearinghouseDelivery.Parts;
 					claimDeliveryState.IsMayBeWithPayer=OpenPmsApiClaimsToSend.IsMayBeWithPayer(clearinghouseDelivery);
+					claimDeliveryState.IsLookedFor=clearinghouseDelivery.Parts.Any(x => OpenPmsApiClaimsToSend.IsLookedFor(x));
+					claimDeliveryState.IsRetriedByApi=!claimDeliveryState.IsLookedFor && clearinghouseDelivery.MayBeWithPayer!=true
+						&& clearinghouseDelivery.Parts.Any(x => x.State==ClearinghouseApiClient.StateFailed && x.MayBeWithPayer!=true && _hashSetWaitingRetried.Contains(x.WaitingFor??""));
 					break;
 				case StateAwaitingMail:
 					claimDeliveryState.Kind=ClaimDeliveryKind.ToMail;
@@ -301,8 +309,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>The question asked before a claim is sent or set to send again (Claim Status to Waiting to Send, Resend, Send); null when the state
-		///needs none (failed, delivered, mailed, cancelled, not known, or not sent through the API).</summary>
-		public static ClaimResendQuestion? GetResendQuestion(ClaimDeliveryState claimDeliveryState) {
+		///needs none (failed and not with the payer, delivered, mailed, cancelled, not known, or not sent through the API).</summary>
+		public static ClaimResendQuestion? GetResendQuestion(ClaimDeliveryState claimDeliveryState,Func<string,string>? funcTranslate=null) {
 			ClaimResendQuestion claimResendQuestion=new ClaimResendQuestion();
 			switch(claimDeliveryState.Kind) {
 				case ClaimDeliveryKind.Held:
@@ -324,15 +332,39 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					claimResendQuestion.Detail=(reason=="" ? TextUnknown : reason).TrimEnd('.')+".";
 					claimResendQuestion.ListChoices.AddRange(new[] { ClaimResendChoice.ChangeAnyway,ClaimResendChoice.Cancel });
 					return claimResendQuestion;
+				case ClaimDeliveryKind.Failed when IsWarned(claimDeliveryState):
+					claimResendQuestion.Text=QuestionWarned;
+					claimResendQuestion.Detail=GetWarning(claimDeliveryState,funcTranslate??(x => x));
+					claimResendQuestion.IsWarning=true;
+					claimResendQuestion.ListChoices.AddRange(new[] { ClaimResendChoice.ChangeAnyway,ClaimResendChoice.Cancel });
+					return claimResendQuestion;
 				default:
 					return null;
 			}
+		}
+
+		///<summary>Whether a person is warned before this claim goes out again, on any way: it may be with the payer. Not while the API tries it again by itself: it goes out once.
+		///</summary>
+		public static bool IsWarned(ClaimDeliveryState claimDeliveryState) {
+			return claimDeliveryState.Kind==ClaimDeliveryKind.Failed && claimDeliveryState.IsMayBeWithPayer && !claimDeliveryState.IsRetriedByApi;
+		}
+
+		///<summary>What the Delivery row and the questions say of such a claim; "" for any other.</summary>
+		public static string GetWarning(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
+			if(!IsWarned(claimDeliveryState)) {
+				return "";
+			}
+			string message=OpenPmsApiClaimsToSend.GetMayBeWithPayerMessage(claimDeliveryState.ListParts,funcTranslate);
+			return message!="" ? message : funcTranslate(OpenPmsApiClaimsToSend.MessageMayBeWithPayer)+" "+funcTranslate(OpenPmsApiClaimsToSend.MessageAskThePayer);
 		}
 
 		///<summary>The question's text as the message box asks it: the question, then what the buttons do (Yes, No and Cancel for three choices; Yes
 		///and No for two, Yes taking the first). funcTranslate: the window's translation of the constant parts (Lan.g); the API's words are not.
 		///</summary>
 		public static string GetQuestionText(ClaimResendQuestion claimResendQuestion,Func<string,string> funcTranslate) {
+			if(claimResendQuestion.IsWarning) {
+				return claimResendQuestion.Detail+"\r\n\r\n"+funcTranslate(claimResendQuestion.Text);
+			}
 			string text=funcTranslate(claimResendQuestion.Text)+(claimResendQuestion.Detail=="" ? "" : " "+claimResendQuestion.Detail);
 			if(claimResendQuestion.ListChoices.Contains(ClaimResendChoice.OpenClaimsToSend)) {
 				return text+"\r\n\r\n"+funcTranslate(ChoicesHeld);
@@ -354,7 +386,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		private static string GetFailedReason(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
-			return claimDeliveryState.Reason=="" ? funcTranslate(MessageNoReason) : claimDeliveryState.Reason.TrimEnd('.')+".";
+			string warning=GetWarning(claimDeliveryState,funcTranslate);
+			return (warning=="" ? "" : warning+"\r\n\r\n")+(claimDeliveryState.Reason=="" ? funcTranslate(MessageNoReason) : claimDeliveryState.Reason.TrimEnd('.')+".");
 		}
 
 		///<summary>The Delivery row's text: the state's constant (translated by funcTranslate) and the API's words after it (a failed part's reason,
@@ -377,6 +410,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			switch(claimDeliveryState.Kind) {
 				case ClaimDeliveryKind.NotSentThroughApi:
 					return "";
+				case ClaimDeliveryKind.Failed when IsWarned(claimDeliveryState)://first what must not be missed: the row has one line, and its tip the rest
+					return (claimDeliveryState.IsLookedFor ? "" : funcTranslate(TextFailed)+": ")+GetWarning(claimDeliveryState,funcTranslate)
+						+(claimDeliveryState.Reason=="" ? "" : " "+claimDeliveryState.Reason);
 				case ClaimDeliveryKind.Failed:
 					return claimDeliveryState.Reason=="" ? funcTranslate(TextFailed) : funcTranslate(TextFailed)+": "+claimDeliveryState.Reason;
 				case ClaimDeliveryKind.Unknown:
@@ -428,7 +464,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				{
 					continue;//sent again since
 				}
-				dictCells[claimNum]=new OutstandingDeliveryCell { Text=CellFailed };
+				dictCells[claimNum]=new OutstandingDeliveryCell { Text=CellFailed,ToolTip=GetWarning(GetState(clearinghouseDelivery),x => Lans.g("FormRpOutstandingIns",x)) };
 			}
 			foreach(ClearinghouseMailing clearinghouseMailing in listMailings) {
 				long claimNum=clearinghouseMailing.ClaimNum??0;
@@ -491,6 +527,60 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			return ReadOutstandingCells(funcClient(),hashSetClaimNumsApi);
 		}
+
+		#region Before a claim goes out again
+		///<summary>Those of the claims that may be with the payer, by their newest delivery at the API, whatever way they are to go now (electronically by any clearinghouse, printed,
+		///by mail or fax); message: why it could not be checked ("" when it was). Off the UI thread. listHistory: the claims' sends and prints (GetHistoryForClaims); a claim whose
+		///newest one is not a send through the API is not asked about.</summary>
+		public static List<(long claimNum,ClaimDeliveryState claimDeliveryState)> ReadWarned(ClearinghouseApiClient clearinghouseApiClient,List<Etrans> listHistory,
+			Func<long,EclaimsCommBridge?> funcCommBridge,out string message)
+		{
+			message="";
+			List<(long,ClaimDeliveryState)> listWarned=new List<(long,ClaimDeliveryState)>();
+			List<long> listClaimNums=GetClaimNumsSentThroughApi(listHistory,funcCommBridge).ToList();
+			if(listClaimNums.Count==0) {
+				return listWarned;
+			}
+			try {
+				if(listClaimNums.Count>CLAIMS_READ_ONE_BY_ONE) {//a batch: only the claims with a failed delivery are read one by one
+					HashSet<long> hashSetFailed=new HashSet<long>(clearinghouseApiClient.ListDeliveries(ClearinghouseApiClient.StateFailed).Select(x => x.ClaimNum??0));
+					listClaimNums.RemoveAll(x => !hashSetFailed.Contains(x));
+				}
+				foreach(long claimNum in listClaimNums) {
+					ClaimDeliveryState claimDeliveryState=GetState(clearinghouseApiClient.GetNewestDelivery(claimNum));
+					if(IsWarned(claimDeliveryState)) {
+						listWarned.Add((claimNum,claimDeliveryState));
+					}
+				}
+			}
+			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
+				ApiLog.Write("MAY-BE-WITH-PAYER: the deliveries of "+listClaimNums.Count.ToString(CultureInfo.InvariantCulture)+" claims not read: "+ex.GetType().Name);
+				message=CleanText(ex.Message,MaxReasonLength);
+			}
+			return listWarned;
+		}
+
+		private const int CLAIMS_READ_ONE_BY_ONE=5;
+		public const string QuestionWarned="Sent again, it could reach the payer twice. Go on anyway?";
+		public const string QuestionWarnedClaims="The payer may already have these claims. Sent again, they could reach the payer twice:";
+		public const string QuestionWarnedAsk="Look on the payer's site or call the payer first. Send or print them anyway?";
+		public const string MessageOthersStay="No sends nothing now and takes these claims out of the selection: the next click sends the others.";
+		public const string QuestionNotChecked="It could not be checked whether the payer already has these claims:";
+		public const string QuestionNotCheckedAsk="Send or print them anyway?";
+
+		///<summary>What a person is asked before such claims go out, with No as the default; "" when there is nothing to ask. funcClaimText names a claim as staff know it. isOthersStay:
+		///there are other claims, which stay selected after a No.</summary>
+		public static string GetWarnedQuestion(List<(long claimNum,ClaimDeliveryState claimDeliveryState)> listWarned,string message,Func<long,string> funcClaimText,
+			Func<string,string> funcTranslate,bool isOthersStay=false)
+		{
+			if(listWarned.Count>0) {
+				return funcTranslate(QuestionWarnedClaims)+"\r\n\r\n"+string.Join("\r\n",listWarned.Select(x => funcClaimText(x.claimNum)+": "
+					+GetWarning(x.claimDeliveryState,funcTranslate)))+"\r\n\r\n"+funcTranslate(QuestionWarnedAsk)
+					+(isOthersStay ? " "+funcTranslate(MessageOthersStay) : "");
+			}
+			return message=="" ? "" : funcTranslate(QuestionNotChecked)+"\r\n"+message+"\r\n\r\n"+funcTranslate(QuestionNotCheckedAsk);
+		}
+		#endregion Before a claim goes out again
 
 		///<summary>Each claim's newest delivery (null: none), at most MaxClaimReads claims; a claim whose read fails is left out (it keeps what its list
 		///said).</summary>

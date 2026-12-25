@@ -969,6 +969,9 @@ namespace OpenPmsDental {
 			if(inputBox.RadioButtonResult!=strPrintClaims){
 				return;
 			}
+			if(!ConfirmMayBeWithPayer(listClaimsPromptingFor.Select(x => x.ClaimNum).ToList(),out List<long> _)) {
+				return;
+			}
 			bool doUsePrinterSettingsForAll=false;
 			if(listClaimsPromptingFor.Count>1) {
 				string stringSameSettings=Lan.g("FormClaimPrint","Use the same printer settings for all ");
@@ -1003,6 +1006,9 @@ namespace OpenPmsDental {
 		///(ClaimsNextInsurance.ActionPrintProgram).</summary>
 		public static void PrintClaimsChosenByQuestion(IReadOnlyList<long> listClaimNums) {
 			List<Claim> listClaimsPromptingFor=listClaimNums.Select(x => Claims.GetClaim(x)).Where(x => x!=null).ToList();
+			if(!ConfirmMayBeWithPayer(listClaimsPromptingFor.Select(x => x.ClaimNum).ToList(),out List<long> _)) {
+				return;//They wait to be sent.
+			}
 			bool doUsePrinterSettingsForAll=false;
 			if(listClaimsPromptingFor.Count>1) {
 				string stringSameSettings=Lan.g("FormClaimPrint","Use the same printer settings for all ");
@@ -1046,8 +1052,49 @@ namespace OpenPmsDental {
 			return question=="" || MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
+		///<summary>Before claims go out on any way (electronically by any clearinghouse, printed): warns when one of them went through the OpenPMS API before and may be with the payer,
+		///or when that could not be checked, with No as the default. True to go on. listClaimNumsConfirmed: those the user was warned of, whether they said Yes or No. deliveryNumConfirmed: a delivery the window
+		///has just asked about. isOthersStay: the window keeps the other claims selected after a No, and the question says so. A received claim is not asked about: the payer answered. Nothing is read for claims that never went through the API.</summary>
+		public static bool ConfirmMayBeWithPayer(List<long> listClaimNums,out List<long> listClaimNumsConfirmed,long deliveryNumConfirmed=0,bool isOthersStay=false) {
+			listClaimNumsConfirmed=new List<long>();
+			if(listClaimNums.Count==0 || !OpenPmsApiClaimsToSend.IsShown()) {
+				return true;
+			}
+			List<long> listClaimNumsOpen=Claims.GetClaimsFromClaimNums(listClaimNums).FindAll(x => x.ClaimStatus!=ClaimStatus.Received.GetDescription(true)).Select(x => x.ClaimNum).ToList();
+			List<Etrans> listEtrans=OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNumsOpen);
+			if(OpenPmsApiClaimDelivery.GetClaimNumsSentThroughApi(listEtrans,OpenPmsApiClaimDelivery.GetCommBridgeFromCache).Count==0) {
+				return true;
+			}
+			OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient clearinghouseApiClient=OpenPmsApiClaimsToSend.CreateClient();
+			List<(long claimNum,ClaimDeliveryState claimDeliveryState)> listWarned=null;
+			string message="";
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g("ClaimL","Checking at the OpenPMS API whether the payer may already have the claims...");
+			progressWin.ActionMain=() => listWarned=OpenPmsApiClaimDelivery.ReadWarned(clearinghouseApiClient,listEtrans,OpenPmsApiClaimDelivery.GetCommBridgeFromCache,out message);
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled || listWarned==null) {
+				return false;
+			}
+			listClaimNumsConfirmed=listWarned.Select(x => x.claimNum).ToList();
+			listWarned.RemoveAll(x => deliveryNumConfirmed!=0 && x.claimDeliveryState.DeliveryNum==deliveryNumConfirmed);
+			if(listWarned.Count==0 && message=="") {
+				return true;
+			}
+			ClaimSendQueueItem[] claimSendQueueItemArray=listWarned.Count==0 ? new ClaimSendQueueItem[0] : Claims.GetQueueList(listWarned.Select(x => x.claimNum).ToList(),0,0);
+			string GetClaimText(long claimNum) {
+				ClaimSendQueueItem claimSendQueueItem=claimSendQueueItemArray.FirstOrDefault(x => x.ClaimNum==claimNum);
+				return claimSendQueueItem==null ? "" : claimSendQueueItem.PatName+", "+claimSendQueueItem.DateService.ToShortDateString()
+					+(string.IsNullOrWhiteSpace(claimSendQueueItem.Carrier) ? "" : ", "+claimSendQueueItem.Carrier);
+			}
+			string question=OpenPmsApiClaimDelivery.GetWarnedQuestion(listWarned,message,GetClaimText,x => Lan.g("ClaimL",x),
+				isOthersStay && listWarned.Count<listClaimNums.Count);
+			return MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+		}
+
 		///<summary>Validates and sends each of the ClaimSendQueueItems passed in. Returns a list of the ClaimSendQueueItem that were sent.</summary>
-		internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(List<ClaimSendQueueItem> listClaimSendQueueItems,long hqClearinghouseNum) {
+		internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(List<ClaimSendQueueItem> listClaimSendQueueItems,long hqClearinghouseNum,
+			List<long> listClaimNumsNotConfirmed=null)
+		{
 			List<ClaimSendQueueItem> listClaimSendQueueItemsRetVal=new List<ClaimSendQueueItem>();//a list of queue items to send
 			if(listClaimSendQueueItems.Count==0) {
 				return listClaimSendQueueItemsRetVal;
@@ -1113,6 +1160,12 @@ namespace OpenPmsDental {
 			if(!ConfirmUnconfirmed(listClaimSendQueueItems)) {//LEGACY-SEND
 				return listClaimSendQueueItemsRetVal;
 			}
+			if(!ConfirmMayBeWithPayer(listClaimSendQueueItems.Select(x => x.ClaimNum).ToList(),out List<long> listClaimNumsConfirmed,
+				isOthersStay:listClaimNumsNotConfirmed!=null))
+			{
+				listClaimNumsNotConfirmed?.AddRange(listClaimNumsConfirmed);
+				return listClaimSendQueueItemsRetVal;
+			}
 			for(int i=0;i<listClaimSendQueueItems.Count;i++){
 				ClaimSendQueueItem claimSendQueueitem=listClaimSendQueueItems[i].Copy();
 				if(hqClearinghouseNum!=0) {
@@ -1131,8 +1184,13 @@ namespace OpenPmsDental {
 			//Already validated that all claims are for the same clearinghouse, clinic, and medType.
 			//Validated that medtype matches clearinghouse e-format
 			using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed };
+			if(listClaimNumsNotConfirmed!=null) {
+				claimLaunchReport.TextOthers=Lan.g("ClaimL",OpenPmsApiClaimDelivery.MessageOthersStay);
+			}
 			Eclaims.SendBatch(clearinghouseClinic,listClaimSendQueueItemsRetVal,medType,formClaimFormItemEdit,
-				FormClaimPrint.FillRenaissance);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
+				FormClaimPrint.FillRenaissance,claimLaunchReport);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
+			listClaimNumsNotConfirmed?.AddRange(claimLaunchReport.ListClaimNumsNotConfirmed);
 			return listClaimSendQueueItemsRetVal;
 		}
 

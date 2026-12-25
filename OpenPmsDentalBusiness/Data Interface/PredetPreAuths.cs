@@ -221,6 +221,10 @@ namespace OpenPmsDentalBusiness {
 				//LEGACY-SEND: nobody knows whether it went. Only a person sends it again.
 				return new PredetCheck(PredetReasons.SEND_FAILED,Eclaims.UnconfirmedSends.GetWarning(dateTimeTried));
 			}
+			string mayBeWithPayer=GetMayBeWithPayer(claimNum);
+			if(mayBeWithPayer!="") {//Only a person sends it again.
+				return new PredetCheck(PredetReasons.SEND_FAILED,mayBeWithPayer);
+			}
 			long clinicNum=PrefC.HasClinicsEnabled ? claim.ClinicNum : 0;
 			ClaimSendQueueItem? claimSendQueueItem=Claims.GetQueueList(claimNum,0,0).FirstOrDefault();
 			if(claimSendQueueItem==null) {
@@ -254,6 +258,20 @@ namespace OpenPmsDentalBusiness {
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,"Predetermination sent by Open PMS as the provider decided.",claimNum,DateTime.MinValue);
 			Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" sent.","OpenPmsApi");
 			return PredetCheck.None;
+		}
+
+		///<summary>Why the program does not send this preauthorization by itself: it went through the OpenPMS API before and may be with the payer, or that could not be checked. "" when it
+		///may go.</summary>
+		private static string GetMayBeWithPayer(long claimNum) {
+			if(!Eclaims.OpenPmsApiClaimsToSend.IsShown()) {
+				return "";
+			}
+			List<(long claimNum,Eclaims.ClaimDeliveryState claimDeliveryState)> listWarned=Eclaims.OpenPmsApiClaimDelivery.ReadWarned(Eclaims.OpenPmsApiClaimsToSend.CreateClient(),
+				Eclaims.OpenPmsApiClaimDelivery.GetHistoryForClaims(new List<long> { claimNum }),Eclaims.OpenPmsApiClaimDelivery.GetCommBridgeFromCache,out string message);
+			if(listWarned.Count>0) {
+				return Eclaims.OpenPmsApiClaimDelivery.GetWarning(listWarned[0].claimDeliveryState,x => Lans.g("Eclaims",x));
+			}
+			return message=="" ? "" : Lans.g("Eclaims",Eclaims.OpenPmsApiClaimDelivery.QuestionNotChecked)+" "+message;
 		}
 		#endregion Send
 

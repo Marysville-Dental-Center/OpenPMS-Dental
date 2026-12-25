@@ -14,11 +14,16 @@ The Account's list writes a claim's status on its second line. For a claim sent 
 | Sent | Failed | Failed (the reason stays in Edit Claim, which has the room and the buttons) |
 | Sent | Failed, and the API tries it again by itself | Failed: tried again automatically |
 | Sent | Failed, and the payer may already hold the claim (or it is not known) | Failed: check with the payer before resending |
-| Waiting to Send | Failed | Waiting to Send (last try failed) |
+| Sent | Failed, may be with the payer, and it is being looked for on the payer's site | May be with the payer: don't send it again |
+| Waiting to Send | the same | Waiting to Send (may be with the payer: don't send it) |
+| Waiting to Send | Failed, and the payer may already hold the claim (or it is not known) | Waiting to Send (check with the payer first) |
+| Waiting to Send | Failed otherwise | Waiting to Send (last try failed) |
 | any | anything else, or not sent through the API | as today |
 
 - **Waiting to Send after a failure:** the API puts a claim that needs a person back to Waiting to Send, on hold, where it would look like a new claim. The newest delivery stays Failed until the claim goes
   again, also when somebody corrected it since, so the line says that the last try failed, not that the claim is stuck. When the API tries the delivery again itself, the line stays as today.
+- **A claim that may be with the payer** (2026-12-24, [MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)) is not tried again by software, and that a look on the payer's site did not find it proves
+  nothing: a site can take a day or more to list a claim. No line says that it did not arrive.
 - **Sending is not shown:** it lasts about a minute.
 - **Received** stays as it is: the answer has come, the delivery no longer matters.
 

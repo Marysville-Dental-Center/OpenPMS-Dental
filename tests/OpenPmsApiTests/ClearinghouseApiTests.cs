@@ -86,9 +86,12 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void SendBatch_Refused_ReturnsFalse_WithTheApisReason() {
+		[DataRow("validation_failed")]
+		[DataRow("may_be_with_payer")]//MAY-BE-WITH-PAYER: nothing of the batch was kept or sent
+		[DataRow("already_sent")]
+		public void SendBatch_Refused_ReturnsFalse_WithTheApisReason(string code) {
 			using Rig rig=new Rig();
-			rig.Fake.BatchProblemCode="validation_failed";
+			rig.Fake.BatchProblemCode=code;
 			Clearinghouse clearinghouse=new Clearinghouse { ClearinghouseNum=3,HqClearinghouseNum=3,CommBridge=EclaimsCommBridge.OpenPmsApi };
 			bool isSent=OpenPmsApiClearinghouse.SendBatch(rig.Client,clearinghouse,11,FakeClearinghouseApi.MakeInterchange("HC","837",11),out string ack,
 				out string error);

@@ -19,10 +19,16 @@ namespace CodeBase {
 		public MessageBoxButtons Buttons { get; }
 		public MessageBoxIcon Icon { get; }
 		public MessageBoxDefaultButton DefaultButton { get; }
+		///<summary>The buttons' own words, left to right, for a question whose Yes and No say more than that; null: Windows' words.</summary>
+		public string[]? Labels { get; }
 
 		public UiMessageBoxRequest(string? text,string? caption,MessageBoxButtons messageBoxButtons,MessageBoxIcon messageBoxIcon,
-			MessageBoxDefaultButton messageBoxDefaultButton)
+			MessageBoxDefaultButton messageBoxDefaultButton,string[]? arrayLabels=null)
 		{
+			if(arrayLabels!=null && arrayLabels.Length!=UiMessageBoxLayout.GetButtonResults(messageBoxButtons).Length) {
+				throw new ArgumentException("One label for each button.",nameof(arrayLabels));
+			}
+			Labels=arrayLabels;
 			Text=text??"";
 			Caption=caption??"";
 			Buttons=messageBoxButtons;
@@ -87,7 +93,7 @@ namespace CodeBase {
 			for(int i=0;i<_arrayResults.Length;i++) {
 				DialogResult dialogResult=_arrayResults[i];
 				Button button=new Button();
-				button.Text=UiMessageBoxLayout.GetButtonText(dialogResult);
+				button.Text=request.Labels==null ? UiMessageBoxLayout.GetButtonText(dialogResult) : request.Labels[i].Replace("&","&&");
 				button.Name="but"+dialogResult;
 				button.UseVisualStyleBackColor=true;
 				button.TabIndex=i;
@@ -213,7 +219,7 @@ namespace CodeBase {
 		///<summary>Puts the box on the clipboard in Windows' format.</summary>
 		private void CopyToClipboard() {
 			try {
-				Clipboard.SetText(UiMessageBoxLayout.GetCopyText(_request.Caption,_request.Text,_request.Buttons));
+				Clipboard.SetText(UiMessageBoxLayout.GetCopyText(_request.Caption,_request.Text,_request.Buttons,_request.Labels));
 			}
 			catch(ExternalException ex) {
 				Logger.WriteException(ex,"MessageBox");//the clipboard is busy: nothing is copied, as Windows' box

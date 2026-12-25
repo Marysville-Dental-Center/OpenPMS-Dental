@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		private ClaimDeliveryState? _claimDeliveryState;
 		///<summary>Send Later's or Send Now's delivery, logged when the claim is saved as Waiting to Send; 0 when neither was pressed.</summary>
 		private long _deliveryNumSendAgain;
+		///<summary>The failed delivery the user was warned about, whose claim may be with the payer, and wants to send all the same: the send that follows does not ask again.</summary>
+		private long _deliveryNumWarned;
 		private ClearinghouseApiClient? _clearinghouseApiClientDelivery;
 		private ApiEventRefresh<long,ClaimDeliveryState>? _apiEventRefreshDelivery;
 		private readonly List<ApiEventSubscription> _listApiEventSubscriptionsDelivery=new List<ApiEventSubscription>();
@@ -119,7 +121,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			string question=OpenPmsApiClaimDelivery.GetSendAgainQuestion(_claimDeliveryState,x => Lan.g(this,x));
-			if(MessageBox.Show(this,question,Lan.g(this,"Send Later"),MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+			if(Delivery_Ask(question,"Send Later",OpenPmsApiClaimDelivery.IsWarned(_claimDeliveryState))!=DialogResult.Yes) {
 				return;
 			}
 			Delivery_SetWaitingToSend();
@@ -135,14 +137,22 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
 				return;
 			}
+			long deliveryNumWarned=OpenPmsApiClaimDelivery.IsWarned(_claimDeliveryState) ? _claimDeliveryState.DeliveryNum : 0;
 			string question=OpenPmsApiClaimDelivery.GetSendNowQuestion(_claimDeliveryState,x => Lan.g(this,x));
-			if(MessageBox.Show(this,question,Lan.g(this,"Send Now"),MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+			if(Delivery_Ask(question,"Send Now",deliveryNumWarned>0)!=DialogResult.Yes) {
 				return;
 			}
 			if(!Delivery_SetWaitingToSend()) {
 				return;
 			}
+			_deliveryNumWarned=deliveryNumWarned;
 			SendClaim();
+		}
+
+		///<summary>Yes or No; a warning (the claim may be with the payer) with its icon and No as the default.</summary>
+		private DialogResult Delivery_Ask(string question,string title,bool isWarning) {
+			return MessageBox.Show(this,question,Lan.g(this,title),MessageBoxButtons.YesNo,isWarning ? MessageBoxIcon.Warning : MessageBoxIcon.None,
+				isWarning ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1);
 		}
 
 		///<summary>Claim Status to Waiting to Send and the failed delivery kept for the log line; false, after saying so, when the claim cannot have that
@@ -158,8 +168,8 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>Before the claim is sent or set to send again: reads its newest delivery now and, when it is held, waiting to be mailed, being sent
-		///or could not be checked, asks first. True to go on; false when staff cancel, open Claims to Send instead, or the mailing could not be
+		///<summary>Before the claim is sent or set to send again: reads its newest delivery now and, when it is held, waiting to be mailed, being sent,
+		///may be with the payer or could not be checked, asks first. True to go on; false when staff cancel, open Claims to Send instead, or the mailing could not be
 		///cancelled. True at once for a new claim or a computer without an OpenPMS API address.</summary>
 		private bool Delivery_CanResend() {
 			if(IsNew || !OpenPmsApiClaimsToSend.IsShown()) {
@@ -180,7 +190,7 @@ namespace OpenPmsDental {
 				return true;
 			}
 			Delivery_Show(claimDeliveryState);
-			ClaimResendQuestion? claimResendQuestion=OpenPmsApiClaimDelivery.GetResendQuestion(claimDeliveryState);
+			ClaimResendQuestion? claimResendQuestion=OpenPmsApiClaimDelivery.GetResendQuestion(claimDeliveryState,x => Lan.g(this,x));
 			if(claimResendQuestion==null) {
 				return true;
 			}
@@ -193,8 +203,11 @@ namespace OpenPmsDental {
 				}
 				return dialogResult==DialogResult.No;//No: change it anyway
 			}
-			if(MessageBox.Show(this,text,Lan.g(this,"Delivery"),MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+			if(Delivery_Ask(text,"Delivery",claimResendQuestion.IsWarning)!=DialogResult.Yes) {
 				return false;
+			}
+			if(claimResendQuestion.IsWarning) {
+				_deliveryNumWarned=claimDeliveryState.DeliveryNum;
 			}
 			if(!claimResendQuestion.ListChoices.Contains(ClaimResendChoice.CancelMailingAndContinue)) {
 				return true;

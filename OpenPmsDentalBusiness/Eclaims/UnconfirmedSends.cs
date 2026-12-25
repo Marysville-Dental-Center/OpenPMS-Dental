@@ -37,19 +37,34 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Records a batch that ended this way: the message text, and for each claim its transaction with the batch number and the note. The
-		///claims themselves are not changed.</summary>
-		public static void Record(long hqClearinghouseNum,List<ClaimSendQueueItem> listClaimSendQueueItems,EtransType etransType,int batchNum,string messageText,
+		///claims themselves are not changed. Written before the hand-over as well, so that a program or computer that stops in the middle leaves the claims in doubt, not as if they had
+		///never gone; Remove once it is known. Returns the transactions.</summary>
+		public static List<Etrans> Record(long hqClearinghouseNum,List<ClaimSendQueueItem> listClaimSendQueueItems,EtransType etransType,int batchNum,string messageText,
 			string whereToLook,long userNum)
 		{
 			Meth.NoCheckMiddleTierRole();
 			EtransMessageText etransMessageText=new EtransMessageText();
 			etransMessageText.MessageText=messageText;
 			EtransMessageTexts.Insert(etransMessageText);
+			List<Etrans> listEtrans=new List<Etrans>();
 			foreach(ClaimSendQueueItem claimSendQueueItem in listClaimSendQueueItems) {
 				Etrans etrans=Etranss.CreateEtransForClaim(claimSendQueueItem.ClaimNum,claimSendQueueItem.PatNum,hqClearinghouseNum,etransType,batchNum,userNum);
 				etrans.EtransMessageTextNum=etransMessageText.EtransMessageTextNum;
 				etrans.Note=GetNote(whereToLook);
 				Etranss.Insert(etrans);
+				listEtrans.Add(etrans);
+			}
+			return listEtrans;
+		}
+
+		///<summary>It is known what became of the batch: what was recorded before its hand-over goes. The claims have the transactions of the send, or it never went.</summary>
+		public static void Remove(List<Etrans> listEtrans) {
+			Meth.NoCheckMiddleTierRole();
+			foreach(Etrans etrans in listEtrans) {
+				Etranss.Delete(etrans.EtransNum);
+			}
+			if(listEtrans.Count>0) {
+				EtransMessageTexts.Delete(listEtrans[0].EtransMessageTextNum);
 			}
 		}
 

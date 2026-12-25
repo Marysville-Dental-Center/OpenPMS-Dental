@@ -3,9 +3,11 @@
 // or Yes, No and Cancel as a message box, any other choices as a list. Cancel stops the write; nothing is sent.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using PayPlan=OpenPmsDentalBusiness.PayPlan;
@@ -17,8 +19,37 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-13 (e404dcf): the overpaid procedures' Warn (ClaimL.AreAllCreditsGreaterThanProcFees; Yes or No).</summary>
 		public const string CodeOverpaidProcedures="overpaid_procedures";
 
+		///<summary>Tests only: answers in place of the message box: its text, its buttons, their labels when they are the question's own (Yes, No), and its default button.</summary>
+		public static Func<string,MessageBoxButtons,string[]?,MessageBoxDefaultButton,DialogResult>? FuncShowOverride { get; set; }
+
+		private static DialogResult Show(ApiQuestion apiQuestion,MessageBoxButtons messageBoxButtons) {
+			bool isDefaultNo=ApiClaims.IsQuestionDefaultNo(apiQuestion);
+			MessageBoxDefaultButton messageBoxDefaultButton=isDefaultNo ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1;
+			if(FuncShowOverride!=null) {
+				return FuncShowOverride(apiQuestion.Text,messageBoxButtons,null,messageBoxDefaultButton);
+			}
+			return MessageBox.Show(apiQuestion.Text,"",messageBoxButtons,MessageBoxIcon.None,messageBoxDefaultButton);
+		}
+
+		///<summary>MAY-BE-WITH-PAYER: a warning with the API's own words on the two buttons and No as the default. Its Yes, or null: then nothing is sent, and no answer goes to the API.
+		///</summary>
+		private static string? AskMayBeWithPayer(ApiQuestion apiQuestion) {
+			string? labelYes=apiQuestion.Choices.FirstOrDefault(x => x.value==ApiClaims.ChoiceYes).label;
+			string? labelNo=apiQuestion.Choices.FirstOrDefault(x => x.value!=ApiClaims.ChoiceYes).label;
+			if(labelYes==null || labelNo==null) {
+				return null;//no way to say yes, or none to say no: nothing is sent
+			}
+			string[] arrayLabels={ labelYes,labelNo };
+			DialogResult dialogResult=FuncShowOverride!=null ? FuncShowOverride(apiQuestion.Text,MessageBoxButtons.YesNo,arrayLabels,MessageBoxDefaultButton.Button2)
+				: UiMessageBox.ShowLabels(null,apiQuestion.Text,"",MessageBoxButtons.YesNo,arrayLabels,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+			return dialogResult==DialogResult.Yes ? ApiClaims.ChoiceYes : null;
+		}
+
 		///<summary>Asks the question; returns the chosen choice's value, or null when staff cancel.</summary>
 		public static string? Ask(ApiQuestion apiQuestion) {
+			if(apiQuestion.Code==ApiClaims.CodeMayBeWithPayer) {
+				return AskMayBeWithPayer(apiQuestion);
+			}
 			if(ClaimsNextInsurance.IsNextInsuranceQuestion(apiQuestion)) {
 				return AskNextInsurance(apiQuestion);
 			}
@@ -38,11 +69,11 @@ namespace OpenPmsDental {
 			}
 			switch(ApiClaims.GetQuestionButtons(apiQuestion)) {
 				case ApiQuestionButtons.OkCancel:
-					return MessageBox.Show(apiQuestion.Text,"",MessageBoxButtons.OKCancel)==DialogResult.OK ? ApiClaims.GetChoiceValue(apiQuestion,"OK") : null;
+					return Show(apiQuestion,MessageBoxButtons.OKCancel)==DialogResult.OK ? ApiClaims.GetChoiceValue(apiQuestion,"OK") : null;
 				case ApiQuestionButtons.YesNo:
-					return ApiClaims.GetChoiceValue(apiQuestion,MessageBox.Show(apiQuestion.Text,"",MessageBoxButtons.YesNo)==DialogResult.Yes ? "Yes" : "No");
+					return ApiClaims.GetChoiceValue(apiQuestion,Show(apiQuestion,MessageBoxButtons.YesNo)==DialogResult.Yes ? "Yes" : "No");
 				case ApiQuestionButtons.YesNoCancel:
-					DialogResult dialogResult=MessageBox.Show(apiQuestion.Text,"",MessageBoxButtons.YesNoCancel);
+					DialogResult dialogResult=Show(apiQuestion,MessageBoxButtons.YesNoCancel);
 					if(dialogResult==DialogResult.Cancel) {
 						return null;
 					}

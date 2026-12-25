@@ -3144,6 +3144,9 @@ namespace OpenPmsDental{
 			if(!ClaimIsValid()){
 				return;
 			}
+			if(!ClaimL.ConfirmMayBeWithPayer(new List<long> { _claim.ClaimNum },out List<long> _)) {
+				return;
+			}
 			if(textDateSent.Text=="") {
 				textDateSent.Text=DateTime.Today.ToShortDateString();
 			}
@@ -3373,6 +3376,11 @@ namespace OpenPmsDental{
 			if(!ClaimL.ConfirmUnconfirmed(new List<ClaimSendQueueItem> { claimSendQueueItemsArrayCA[0] })) {//LEGACY-SEND
 				return;
 			}
+			long deliveryNumWarned=_deliveryNumWarned;
+			_deliveryNumWarned=0;//one answer for one send
+			if(!ClaimL.ConfirmMayBeWithPayer(new List<long> { _claim.ClaimNum },out List<long> listClaimNumsConfirmed,deliveryNumWarned)) {
+				return;
+			}
 			//LEGACY-SEND: Canadian claims always go through the program's own connection. The OpenPMS API logs and dates what it sends itself.
 			bool isCanadian=clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian;
 			bool isSentByProgram=isCanadian || !OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
@@ -3389,7 +3397,7 @@ namespace OpenPmsDental{
 					listClaimSendQueueItems.Add(claimSendQueueItemsArrayCA[0]);
 					EnumClaimMedType enumClaimMedType=claimSendQueueItemsArrayCA[0].MedType;
 					using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
-					ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+					ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { ListClaimNumsConfirmed=listClaimNumsConfirmed };
 					bool isSent;
 					if(!ResendClaimRouted(claimLaunchReport,out isSent)) {
 						isSent=Eclaims.SendBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,

@@ -83,6 +83,10 @@ namespace UiRefreshTests {
 					Reason="The site answered 503.",FailureClass=OpenPmsApiClaimsToSend.FailureClassSiteDown,
 					WaitingFor=OpenPmsApiClaimsToSend.WaitingForSite });
 			}
+			if(Environment.GetEnvironmentVariable(VARIABLE_CLASS)=="2") {//MAY-BE-WITH-PAYER: as the program makes its rows from what the API answers
+				listRows=OpenPmsApiClaimsToSend.GetRows(new List<ClearinghouseDelivery> { MayBeWithPayerGallery.MakeDelivery("refused"),MayBeWithPayerGallery.MakeDelivery("Waiting"),
+					MayBeWithPayerGallery.MakeDelivery("NotFound") },x => new Dictionary<long,string> { [2041]="Sample, Jordan" },x => new Dictionary<long,string> { [1041]="Example Mutual" });
+			}
 			Call(form,"FillGrid",listRows);
 			((GridOD)Get(form,"gridMain")).SetSelected(0,true);
 			Call(form,"SetFaxButton");
@@ -134,7 +138,7 @@ namespace UiRefreshTests {
 		}
 
 		private static bool IsClass() {
-			return Environment.GetEnvironmentVariable(VARIABLE_CLASS)=="1";
+			return Environment.GetEnvironmentVariable(VARIABLE_CLASS)!=null;
 		}
 
 		private static object Get(Form form,string name) {

@@ -233,7 +233,7 @@ namespace CodeBase {
 		#region Clipboard
 		///<summary>The box as Ctrl+C puts it on the clipboard, in Windows' format: dashed lines around the caption, the text and the buttons (their
 		///texts without access keys, each followed by three spaces).</summary>
-		public static string GetCopyText(string? caption,string? text,MessageBoxButtons messageBoxButtons) {
+		public static string GetCopyText(string? caption,string? text,MessageBoxButtons messageBoxButtons,string[]? arrayLabels=null) {
 			const string line="---------------------------";
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.Append(line).Append("\r\n");
@@ -241,8 +241,9 @@ namespace CodeBase {
 			stringBuilder.Append(line).Append("\r\n");
 			stringBuilder.Append(NormalizeLineBreaks(text??"")).Append("\r\n");
 			stringBuilder.Append(line).Append("\r\n");
-			foreach(DialogResult dialogResult in GetButtonResults(messageBoxButtons)) {
-				stringBuilder.Append(GetButtonText(dialogResult).Replace("&","")).Append("   ");
+			DialogResult[] arrayResults=GetButtonResults(messageBoxButtons);
+			for(int i=0;i<arrayResults.Length;i++) {
+				stringBuilder.Append(arrayLabels==null ? GetButtonText(arrayResults[i]).Replace("&","") : arrayLabels[i]).Append("   ");
 			}
 			stringBuilder.Append("\r\n");
 			stringBuilder.Append(line).Append("\r\n");

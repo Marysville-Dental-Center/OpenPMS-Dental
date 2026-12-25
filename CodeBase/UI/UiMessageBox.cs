@@ -66,6 +66,20 @@ namespace CodeBase {
 				: System.Windows.Forms.MessageBox.Show(owner,text,caption,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton);
 			return ShowCore(new UiMessageBoxRequest(text,caption,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton),owner,funcWindows);
 		}
+
+		///<summary>The box with the buttons' own words (arrayLabels, left to right), for a question whose Yes and No say more than that. Where Windows' own box answers, which has only its
+		///own words, they are said under the text.</summary>
+		public static DialogResult ShowLabels(IWin32Window? owner,string? text,string? caption,MessageBoxButtons messageBoxButtons,string[] arrayLabels,MessageBoxIcon messageBoxIcon,
+			MessageBoxDefaultButton messageBoxDefaultButton)
+		{
+			UiMessageBoxRequest request=new UiMessageBoxRequest(text,caption,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton,arrayLabels);
+			DialogResult[] arrayResults=UiMessageBoxLayout.GetButtonResults(messageBoxButtons);
+			string textWindows=text+"\r\n";
+			for(int i=0;i<arrayResults.Length;i++) {
+				textWindows+="\r\n"+UiMessageBoxLayout.GetButtonText(arrayResults[i]).Replace("&","")+": "+arrayLabels[i];
+			}
+			return ShowCore(request,owner,() => System.Windows.Forms.MessageBox.Show(owner,textWindows,caption,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton));
+		}
 		#endregion Windows Forms types
 
 		#region WPF types

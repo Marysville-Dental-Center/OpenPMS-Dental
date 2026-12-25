@@ -28,9 +28,10 @@ namespace OpenPmsApiTests {
 			foreach(string failureClass in new[] { "SiteDown","WorkflowFault","WorkerFault","Undecided","NeedsPerson","PayerRefused","MayBeWithPayer" }) {
 				Assert.AreNotEqual("",OpenPmsApiClaimsToSend.GetFailureClassMessage(failureClass),failureClass);
 			}
-			foreach(string waitingFor in new[] { "Site","WorkflowFix","WorkerRestart","RecentClaimsCheck","Attachments" }) {
+			foreach(string waitingFor in new[] { "Site","WorkflowFix","WorkerRestart","Attachments" }) {
 				Assert.AreNotEqual("",OpenPmsApiClaimsToSend.GetWaitingForMessage(waitingFor),waitingFor);
 			}
+			Assert.AreEqual("",OpenPmsApiClaimsToSend.GetWaitingForMessage("RecentClaimsCheck"),"It does not go again: GetMayBeWithPayerMessage says so.");
 		}
 
 		[TestMethod]

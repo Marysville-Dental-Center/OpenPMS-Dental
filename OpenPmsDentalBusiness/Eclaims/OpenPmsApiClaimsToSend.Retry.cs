@@ -78,13 +78,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return heldClaimRow!=null && GetRetryRefusal(heldClaimRow)=="" && heldClaimRow.IsFaxOk;
 		}
 
-		///<summary>True when the payer may already hold the claim: the delivery says so, or a failed part says so or does not say (treated as true).
-		///</summary>
+		///<summary>True when the payer may already hold the claim: the delivery says so, or a failed part says so or does not say (treated as true),
+		///or the claim was looked for on the payer's site and not found.</summary>
 		public static bool IsMayBeWithPayer(ClearinghouseDelivery clearinghouseDelivery) {
 			if(clearinghouseDelivery.MayBeWithPayer==true) {
 				return true;
 			}
-			return clearinghouseDelivery.Parts.Any(x => x.State==ClearinghouseApiClient.StateFailed && x.MayBeWithPayer!=false);
+			return clearinghouseDelivery.Parts.Any(x => IsPartMayBeWithPayer(x));
 		}
 
 		///<summary>The retry of the delivery as read, on channel (null: the failed part's own); null when no part failed any more.</summary>
@@ -129,7 +129,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(claimRetry.IsWarning) {
 				listParagraphs.Add(funcTranslate(MessageRetryWarning));
 			}
-			string why=GetReasonText(claimRetry.FailureClass,claimRetry.WaitingFor,claimRetry.Reason,funcTranslate);
+			//The warning above says already that the payer may have it; here what the looks on its site found, when it was looked at.
+			bool isLooked=claimRetry.ListParts.Any(x => IsLookedFor(x) || (IsPartMayBeWithPayer(x) && x.RecentClaimsCheck?.State==RecentClaimsNotFound));
+			string why=GetReasonText(claimRetry.FailureClass,claimRetry.WaitingFor,claimRetry.Reason,funcTranslate,isLooked ? GetMayBeWithPayerMessage(claimRetry.ListParts,funcTranslate) : "");
 			listParagraphs.Add(funcTranslate(MessageRetryWhy)+" "+(why=="" ? funcTranslate(MessageRetryNoReason) : why));
 			listParagraphs.Add(funcTranslate(MessageRetryParts)+"\r\n"+string.Join("\r\n",claimRetry.ListParts.Select(x => MakePartLine(x,funcTranslate))));
 			if(!claimRetry.IsWarning) {

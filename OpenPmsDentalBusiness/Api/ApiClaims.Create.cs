@@ -69,6 +69,21 @@ namespace OpenPmsDentalBusiness.Api {
 			return ApiQuestionButtons.Other;
 		}
 
+		///<summary>sendClaims and resendClaim ask it before a claim goes again whose newest delivery failed and may be with the payer. No is its default.</summary>
+		public const string CodeMayBeWithPayer="may_be_with_payer";
+		///<summary>Its choice that sends; the labels are sentences ("Send it anyway ...").</summary>
+		public const string ChoiceYes="Yes";
+		///<summary>The questions that are prompts of the program's own windows and keep their default button, the first. The rest have a box of their own (ClaimsApiQuestionL.Ask).
+		///</summary>
+		private static readonly HashSet<string> _hashSetQuestionsOfTheProgram=new HashSet<string>(StringComparer.Ordinal) { "zero_fee_procedure","zero_fee_procedures",
+			"era_claim_already_entered","era_eob_totals","detach_era_preauths","save_allowed_fees" };
+
+		///<summary>Whether the button that does nothing is the question's default (No, or Cancel): for one this version of the program does not know, and for a claim that may be with the
+		///payer. Enter pressed in passing then does no harm.</summary>
+		public static bool IsQuestionDefaultNo(ApiQuestion apiQuestion) {
+			return !_hashSetQuestionsOfTheProgram.Contains(apiQuestion.Code) && !apiQuestion.Code.StartsWith("medical_eob",StringComparison.Ordinal);
+		}
+
 		///<summary>The value of the question's choice with this label (case ignored); null for Cancel, which staff answer by stopping: nothing is sent.
 		///</summary>
 		public static string? GetChoiceValue(ApiQuestion apiQuestion,string label) {

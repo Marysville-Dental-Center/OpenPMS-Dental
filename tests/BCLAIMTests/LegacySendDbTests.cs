@@ -159,6 +159,29 @@ namespace BCLAIMTests {
 			Assert.AreEqual(0,UnconfirmedSends.GetForClaims(new List<long> { claim.ClaimNum }).Count);
 		}
 
+		///<summary>Bug 36: the claims were marked sent only after the hand-over. A program, computer or database that stopped in between left them waiting as if they had never gone, and the
+		///next Send Claims sent them again.</summary>
+		[TestMethod]
+		public void AStopDuringTheHandOver_LeavesTheClaimInDoubt() {
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.ClaimConnect);
+			Claim claim=InsertClaim();
+			List<string> listWarnings=new List<string>();
+			string WhileItIsHandedOver(string answer) {//what another computer, or this one started again, finds
+				listWarnings.Add(GetQueueItem(claim.ClaimNum).Warnings);
+				return answer;
+			}
+			AnswerClaimConnect(() => WhileItIsHandedOver("Status=1&ErrorMessage=Synthetic refusal"),new List<string>());
+			Assert.IsFalse(Send(clearinghouse,claim));
+			Assert.AreEqual(0,GetTransactions(claim.ClaimNum).Count,"Refused: it did not go, and there is no doubt.");
+			AnswerClaimConnect(() => WhileItIsHandedOver("Status=0&ErrorMessage="),new List<string>());
+			Assert.IsTrue(Send(clearinghouse,claim),string.Join("|",_listShown));
+			Assert.AreEqual("",GetTransactions(claim.ClaimNum).Single().Note,"Sent: one transaction, as before.");
+			Assert.AreEqual(2,listWarnings.Count);
+			foreach(string warning in listWarnings) {
+				StringAssert.StartsWith(warning,"May have been sent ");
+			}
+		}
+
 		[TestMethod]
 		public void ClaimConnect_Refused_IsSimplyNotSent() {
 			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.ClaimConnect);
