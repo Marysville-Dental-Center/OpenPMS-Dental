@@ -1052,6 +1052,11 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
 80. A whole card number that people type into a commlog, a task, an appointment's note or the family's financial note was stored as typed. **Fixed** (owner, 2026-12-24: "Yes, in all four"), by the rule of 77 and without its labels:
     `TypedNotes` masks every new or changed text before it is stored, sent, kept or signed. The member IDs and group numbers of the patient's own plans stay. Which texts, who asks and what is not touched:
     [port note TYPED-NOTES](../port-notes/TYPED-NOTES.md). In the API: the same, and a signed note that its filter would still change is refused (422 `card_number`). Notes already written are counted first.
+81. `DI/DatabaseMaintenances.cs`, `InsPayPlanWithNonZeroGuarantor`: every insurance payment plan was found, "fixed" and logged at each run, not only those with a guarantor. **Fixed.** In the API: the same.
+82. The same file, `PayPlanChargeWithInvalidPayPlanNum`: when it fixed anything, every saved card without a payment plan was logged as changed. **Fixed.** In the API: the same.
+83. The same file, `PaySplitWithInvalidPayNum`: with every payment type hidden it stopped with an error. **Fixed:** it says so, and changes nothing. In the API: a refusal in these words.
+84. The same file, `DetachInvalidPaymentPlanPayments`, and `DatabaseMaintenances.ConversionPayments.cs`, `FixConversionPaymentDates`: the balances of the families whose payments they changed stayed as they were until the next
+    aging. **Fixed** (`DatabaseMaintenances.Aging.cs`): these families are aged once, at the end. When aging cannot run then, it is told and nothing is undone. In the API: the same.
 
 The owner decided on 2026-12-24:
 75. `PPE` 1113 and 1217: a dynamic plan makes the charge of a period when it has none on that date. So a charge that staff deleted on the day it was dated was made again within the day, with the terms of that moment, and so was one whose date

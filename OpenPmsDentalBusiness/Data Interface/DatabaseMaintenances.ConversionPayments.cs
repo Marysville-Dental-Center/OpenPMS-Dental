@@ -131,6 +131,7 @@ namespace OpenPmsDentalBusiness {
 			List<DbmLog> listDbmLogs=new List<DbmLog>();
 			int countChanged=0;
 			int countSkipped=0;
+			List<long> listPatNumsChanged=new List<long>();
 			foreach(long payNum in listPayNums.Distinct()) {
 				if(!dictRows.TryGetValue(payNum,out DbmConvPaymentDateRow row)) {
 					countSkipped++;//changed since it was listed
@@ -144,6 +145,8 @@ namespace OpenPmsDentalBusiness {
 					PaySplits.Update(listPaySplits[i],paySplitOld);
 				}
 				int countSplits=listPaySplits.Count;
+				listPatNumsChanged.Add(row.PatNum);
+				listPatNumsChanged.AddRange(listPaySplits.Select(x => x.PatNum));
 				countChanged++;
 				string oldDate=(row.PayDate.Year<1880 ? "no date" : row.PayDate.ToString("yyyy-MM-dd"));
 				listDbmLogs.Add(new DbmLog(Security.CurUser.UserNum,payNum,DbmLogFKeyType.Payment,DbmLogActionType.Update,"ConversionPaymentDates",
@@ -161,6 +164,10 @@ namespace OpenPmsDentalBusiness {
 			if(countSkipped>0) {
 				stringBuilder.AppendLine(Lans.g("FormDatabaseMaintenance","Income transfers skipped because they changed since they were listed")+": "
 					+countSkipped);
+			}
+			string messageAging=AgeFamiliesOf(listPatNumsChanged);
+			if(messageAging!="") {
+				stringBuilder.AppendLine(messageAging);
 			}
 			return stringBuilder.ToString();
 		}

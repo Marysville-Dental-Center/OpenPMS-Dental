@@ -19,6 +19,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#a-claim-that-may-be-with-the-payer); [MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)).
 - **With Legacy Open Dental claims on:** if the program or the computer stopped while a batch was being handed to the clearinghouse, its claims waited as if they had never gone, and could go twice. They now
   have the warning "May have been sent", and Open PMS asks before they are sent again ([MAY-BE-WITH-PAYER](../port-notes/MAY-BE-WITH-PAYER.md)).
+- **Database Maintenance and balances:** **Pay Plan Payments** and **Conversion Payment Dates** left the balances of the families they changed as they were until the next aging. They are brought up to date at the
+  end now. Three checks are right too: insurance payment plans without a guarantor and saved cards without a payment plan are no longer logged as fixed, and splits without a payment are named, not an error, when every payment
+  type is hidden ([bugs 81 to 84](../specs/api-ledger.md#9-bugs-found)).
 - **The Audit Trail names the computer again** for what goes through the OpenPMS API (claims, recalls, statements, e-mail, for example): it named the API, the same for every computer. This needs the API of this
   release.
 - **Notes across the whole row in Progress Notes:** a procedure's or group note's text wrapped under the Amount column, leaving the rest

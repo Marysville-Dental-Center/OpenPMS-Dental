@@ -5143,7 +5143,7 @@ namespace OpenPmsDentalBusiness {
 			//Gets a list of payplans of type insurance that have a guarantor that is greater than 0 
 			//Insurance Payment Plans gathered based on PlanNum and InsSubNum, which should only be populated for non-Insurance Payment Plans
 			//as per our Database Documentation.
-			string command= @"SELECT PayPlanNum FROM payplan WHERE PlanNum!=0";
+			string command= @"SELECT PayPlanNum FROM payplan WHERE PlanNum!=0 AND Guarantor!=0";
 			List<long> listPayPlanNums=Db.GetListLong(command);
 			string log="";
 			switch(dbmMode) {
@@ -7665,9 +7665,9 @@ namespace OpenPmsDentalBusiness {
 								methodName,"Deleted paysplancharge from PayPlanChargeWithInvalidPayPlanNum.");
 							listDbmLogs.Add(dbmLog);
 						}
-						command="SELECT CreditCardNum FROM creditcard "+where;
+						command="SELECT CreditCardNum FROM creditcard "+where+" AND PayPlanNum>0";
 						listPrikeys=Db.GetListLong(command);
-						command="UPDATE creditcard SET PayPlanNum=0 "+where;
+						command="UPDATE creditcard SET PayPlanNum=0 "+where+" AND PayPlanNum>0";
 						Db.NonQ(command);
 						for(int i=0;i<listPrikeys.Count;i++){
 							DbmLog dbmLog=new DbmLog(Security.CurUser.UserNum,listPrikeys[i],DbmLogFKeyType.CreditCard,DbmLogActionType.Update,
@@ -7957,6 +7957,11 @@ namespace OpenPmsDentalBusiness {
 					int countFixed=0;
 					bool hasPayNumZero=false;
 					List<Def> listDefsPaymentTypes=Defs.GetDefsForCategory(DefCat.PaymentTypes,true);
+					if(listDefsPaymentTypes.Count==0 && countFound>0) {
+						log+=Lans.g("FormDatabaseMaintenance","Paysplits with invalid PayNum not fixed:")+" "+countFound+". "+Lans.g("FormDatabaseMaintenance","There is no payment type for the missing "
+							+"payments. Add one, or show a hidden one, in Setup, Definitions, Payment Types.")+"\r\n";
+						break;
+					}
 					#region PayNum Not Zero
 					if(listDataRows.Count > 0) {
 						for(int i=0;i<listDataRows.Count;i++) {
@@ -12552,11 +12557,13 @@ HAVING cnt>1";
 				return Api.Ledger.LedgerMaintenance.DetachInvalidPayments();
 			}
 			string resultsMsg="";
+			List<long> listPatNumsChanged=new List<long>();
 			DataTable table=GetPaySplitsAttachedToInsurancePaymentPlan();
 			if(table.Rows.Count > 0) {
 				string command="UPDATE paysplit SET PayPlanNum=0 WHERE SplitNum IN("
 					+string.Join(",",table.Select().Select(x => x["SplitNum"].ToString()))+")";
 				Db.NonQ(command);
+				listPatNumsChanged.AddRange(table.Select().Select(x => PIn.Long(x["PatNum"].ToString())));
 				resultsMsg+=Lans.g(_lanThis,"The following patient payments were detached from insurance payment plans.  It is recommended you verify "
 					+"these accounts are correct.");
 				for(int i=0;i<table.Rows.Count;i++) {
@@ -12571,6 +12578,7 @@ HAVING cnt>1";
 				string command="UPDATE claimproc SET PayPlanNum=0 WHERE ClaimProcNum IN("
 					+string.Join(",",table.Select().Select(x => x["ClaimProcNum"].ToString()))+")";
 				Db.NonQ(command);
+				listPatNumsChanged.AddRange(table.Select().Select(x => PIn.Long(x["PatNum"].ToString())));
 				if(resultsMsg!="") {
 					resultsMsg+="\r\n\r\n";
 				}
@@ -12582,6 +12590,10 @@ HAVING cnt>1";
 						+Lans.g(_lanThis,"on date")+" "+PIn.Date(table.Rows[i]["DateCP"].ToString()).ToShortDateString()+" "
 						+Lans.g(_lanThis,"attached to patient payment plan #")+table.Rows[i]["PayPlanNum"];
 				}
+			}
+			string messageAging=AgeFamiliesOf(listPatNumsChanged);
+			if(messageAging!="") {
+				resultsMsg+="\r\n\r\n"+messageAging;
 			}
 			if(resultsMsg=="") {
 				resultsMsg+=Lans.g(_lanThis,"No payments found that needed to be detached from payment plans.");
