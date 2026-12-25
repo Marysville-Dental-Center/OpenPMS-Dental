@@ -42,7 +42,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 	}
 
 	public static partial class OpenPmsApiClaimsToSend {
-		public const string MessageRetryWarning="The payer may already have this claim. Sending it again could reach the payer twice. Check the payer's site first.";
+		public const string MessageRetryWarning="The payer may already have this claim. Sending it again could reach the payer twice. Ask the payer first.";
 		public const string MessageRetryNotWithPayer="The OpenPMS API says the payer does not have this claim: it never went, or the payer refused it.";
 		public const string MessageRetryWhy="Why it failed:";
 		public const string MessageRetryNoReason="The OpenPMS API gave no reason.";

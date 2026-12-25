@@ -93,7 +93,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(claimRetry!.IsWarning,"The window's default answer is then No.");
 			string question=OpenPmsApiClaimsToSend.GetRetryQuestion(claimRetry,x => x);
 			Assert.IsTrue(question.StartsWith(OpenPmsApiClaimsToSend.MessageRetryWarning,StringComparison.Ordinal),"The warning first: "+question);
-			Assert.AreEqual("The payer may already have this claim. Sending it again could reach the payer twice. Check the payer's site first.",
+			Assert.AreEqual("The payer may already have this claim. Sending it again could reach the payer twice. Ask the payer first.",
 				OpenPmsApiClaimsToSend.MessageRetryWarning);
 			StringAssert.Contains(question,ReasonPartWay);
 			Assert.IsFalse(question.Contains(OpenPmsApiClaimsToSend.MessageRetryNotWithPayer));

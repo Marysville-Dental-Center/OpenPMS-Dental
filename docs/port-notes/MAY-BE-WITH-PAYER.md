@@ -27,7 +27,7 @@ one that may be with the payer whatever its `MayBeWithPayer` says; so does one t
 
 - **Edit Claim's Delivery row** has one line, so it says the same shorter, with the API's reason behind it: "May be with the payer: don't send it again. Next look on its site: ..." and "Failed: ask the payer
   before you send it again. Not found on its site in 3 days." (or "It may already have this claim.").
-- **No text sends staff to the payer's site** (since 2026-12-25; the pictures of the gallery still have the earlier words, "Look on the site or call the payer ..."): it is looked at already, and a claim that is not listed may still have
+- **No text sends staff to the payer's site** (since 2026-12-25): it is looked at already, and a claim that is not listed may still have
   arrived (owner, 2026-12-24). The API's alerts say to call or write to the payer.
 - **The next look, not the end:** the API gives the time of the next look, not of the last one, so no end is promised.
 - **The days** are counted from the part's `DateTimeSent` to the last look; without them the sentence has no number.

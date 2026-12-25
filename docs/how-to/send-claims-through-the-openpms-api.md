@@ -150,7 +150,7 @@ Until the practice trusts how the API enters claims on a payer's website, each s
    API's words) and each part of the delivery.
    - When the API knows the payer does not have the claim (it never went, or the payer refused it), the question says so; **Yes** retries.
    - When the payer may already have it (for example, the payer's site stopped answering after the claim was entered), the question
-     starts with a warning: "The payer may already have this claim. Sending it again could reach the payer twice. Check the payer's site
+     starts with a warning: "The payer may already have this claim. Sending it again could reach the payer twice. Ask the payer
      first." Its default answer is **No**. See [A claim that may be with the payer](#a-claim-that-may-be-with-the-payer) first.
 4. The claim leaves Failed and is marked Sent, dated today, as Send Claims marks it (a claim retried by mail is marked when its mailing is
    printed). If someone retried it meanwhile, or the payer cannot take it that way, the window says so in the API's words.
