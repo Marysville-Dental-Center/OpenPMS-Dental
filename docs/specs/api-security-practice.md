@@ -529,6 +529,8 @@ clinic with the practice's values. Signals: Providers 22, ClinicPrefs 75, Progra
 
 ### 5.3 Missing
 
+Each with its fields, permission, checks, log lines and refusals: [api-security-operations.md](api-security-operations.md).
+
 | Operation | Permission |
 |---|---|
 | `getUserodWhole` | `SecurityAdmin` or `AddNewUser` |
