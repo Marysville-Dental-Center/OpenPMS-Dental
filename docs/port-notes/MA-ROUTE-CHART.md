@@ -270,4 +270,10 @@ build with analyzers and 11 suites: 5,686 tests, 5,562 passed, 123 skipped, 1 fa
 **Lab orders without questions before the save** (2026-12-24): `TheWindows_AskNothingBeforeTheSave` runs the import window's save and Lab Orders' import against the stand-in, without a database, and reads Edit Lab Order's from the source; with the look into the database put back it
 failed. Its gate is in [MA-ROUTE-PROC](MA-ROUTE-PROC.md#tests-run).
 
+**The EHR's records and setup, the dental school, bugs 75 to 80, 83 and 84** (2026-12-24), the client at specification `c5d167a`: `ClinicalEhrTests` and `ClinicalSchoolTests` test the saves against the stand-in and look through the source of every
+window for a write whose refusal would not be shown; **no window was driven against the stand-in**, and nothing was tried against the real service. The bugs' tests (seven in `ClinicalBugsDbTests`, one in `SummaryOfCareDbTests`) were run with the
+code before and failed. Gate, a full build with analyzers and 21 suites: 7,465 tests, 7,338 passed, 127 skipped, none failed; `OpenPmsApiTests` 2,629, 24 skipped of 2,653, `UnitTests` 1,722, 3 skipped of 1,725, `UiRefreshTests` 506, 93 skipped
+of 599, `FB2Tests` 442, 2 skipped of 444, `EhrTests` 328, 2 skipped of 330, `ImagingTests` 280, `BPROCTests` 251, `ProjectFileTests` 171, 1 skipped of 172, `BCLAIMTests` 159, 1 skipped of 160, `MiddleTierMockTests` 152, `NoHqTests` 147,
+`M2APPTTests` 102, `BAUDITTests` 87, `M2ESTTests` 76, `SignatureTests` 55, `BTPTests` 51, 1 skipped of 52, `M2CANTests` 51, `BDBMTests` 42, `BINSHTests` 35, `BMEDTests` 31, `FormatParityTests` 21.
+
 The release-note lines are in [next.md](../release-notes/next.md).
