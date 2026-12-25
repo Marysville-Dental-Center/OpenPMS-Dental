@@ -39,6 +39,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///names where the refusal is shown to staff (ClaimsAreaRouted.GetUserText), never logged with names.</summary>
 		public IReadOnlyList<RecordReference> References { get; internal set; }=Array.Empty<RecordReference>();
 
+		///<summary>MA-ROUTE-LEDGER: the run of the API's workflow that a refusal is about (run_stopped), 0 for none. Not in References: the program has no such record.</summary>
+		public long RunNum { get; internal set; }
+
 		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
 			:base(message,inner)
 		{

@@ -201,7 +201,16 @@ namespace OpenPmsDental {
 			if(!string.IsNullOrWhiteSpace(transactionId)) {
 				return true;
 			}
-			CardTransactionToVoid cardTransactionToVoid=CardTransactionToVoid.ParseNote(_payment.PayNote);
+			CardTransactionToVoid cardTransactionToVoid;
+			if(LedgerCalls.IsOn()) {
+				if(!TryGetNumberToVoid(out transactionId,out cardTransactionToVoid)) {
+					return false;
+				}
+				if(transactionId!="") {
+					return true;
+				}
+			}
+			cardTransactionToVoid=CardTransactionToVoid.ParseNote(_payment.PayNote);
 			transactionId=cardTransactionToVoid.GlobalPaymentsV2Id;
 			if(cardTransactionToVoid.IsUnclear) {
 				ShowVoidUnclear();

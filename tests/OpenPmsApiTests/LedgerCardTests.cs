@@ -101,7 +101,7 @@ namespace OpenPmsApi.Tests {
 			_dialogResult=DialogResult.Yes;
 			_kit.Api.RefusalNext=ProceduresApiKit.Question(CardTransactionCalls.CodeSameAmountToday,"The API's words.");
 			CardRun cardRun=CardRunL.Start(null,MakeStart())!;
-			AssertJson("{'same_amount_today':'Yes'}",_kit.GetBody()["Answers"]);
+			AssertJson("{'same_amount_today':'Yes'}",_kit.GetBodies().Last(x => x.ContainsKey("Kind"))["Answers"]);
 			_kit.AssertRequests("POST /cardtransactions/Start","POST /cardtransactions/Start","POST /cardtransactions/"+cardRun.CardTransactionNum+"/Send");
 		}
 
@@ -124,6 +124,103 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(CardOutcome.NotSent,(string?)_kit.GetBody()["Result"]);
 			Assert.AreEqual(0,CardResultsKept.GetCount());
 			Assert.AreEqual(0,_kit.GetPayments().Count);
+		}
+
+		///<summary>Another transaction of the same amount was sent between this one's start and its send: the card is not run, staff read why, and the prepared one ends as not sent.</summary>
+		[TestMethod]
+		public void AnotherOneSentMeanwhile_TheCardIsNotRun() {
+			_kit.Api.ActionBeforeWrite=() => _kit.Api.ActionBeforeWrite=() => _kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"card_transaction_open","A transaction of this amount is still open.");
+			Assert.IsNull(CardRunL.Start(null,MakeStart()));
+			StringAssert.Contains(_listMessages.Single(),"A transaction of this amount is still open.");
+			StringAssert.Contains(_listMessages.Single(),"The card was not run.");
+			Assert.AreEqual(CardOutcome.NotSent,(string?)_kit.GetBody()["Result"]);
+			Assert.AreEqual(0,CardResultsKept.GetCount());
+		}
+
+		///<summary>A void of a charge that is not here: the payment goes with it as its draft, and the number as staff typed it; an insurer's has the number alone.</summary>
+		[TestMethod]
+		public void AVoidWithoutItsCharge_HasADraft_AndTheNumberThatWasTyped() {
+			CardStart cardStart=MakeStart(CardKinds.Void);
+			cardStart.OriginalTransactionID="77001";
+			cardStart.Payment!.ListPaySplits[0].SplitAmt=-50;
+			CardRun cardRun=CardTransactionCalls.Start(cardStart,_kit.Yes);
+			JsonObject body=_kit.GetBodies()[0];
+			Assert.AreEqual("77001",(string?)body["OriginalTransactionID"]);
+			Assert.AreEqual(-50m,(decimal)body["Payment"]!["Splits"]![0]!["SplitAmt"]!);
+			Assert.IsFalse(body.ContainsKey("OriginalPayNum") || body.ContainsKey("OriginalTransactionNum"));
+			Assert.IsTrue(CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _));
+			Assert.AreEqual(-50m,(decimal)_kit.GetWhole("payments",cardRun.Recorded!.PayNum!.Value)["Payment"]!["PayAmt"]!);
+			_kit.Api.Documents["/cardtransactions/12"]=new JsonObject { ["CardTransactionNum"]=12,["TransactionID"]="R-900" };
+			cardStart.OriginalTransactionNum=12;
+			_kit.TakeRequests();
+			CardTransactionCalls.Start(cardStart,_kit.Yes);
+			Assert.IsFalse(_kit.GetBodies()[0].ContainsKey("OriginalTransactionID"),"With an original the typed number says nothing.");
+		}
+
+		///<summary>The number that the company gives the order (PayConnect's payment form) goes with the send. One that could be a card's number is not sent: the company is asked for another.</summary>
+		[TestMethod]
+		public void TheCompanysOrderNumber_GoesWithTheSend_UnlessItCouldBeACards() {
+			Queue<string> queueNumbers=new Queue<string>(new[] { "ORD4111111111111111X","00 4111-1111 1111-1111","ORDER-12" });
+			CardStart cardStart=MakeStart();
+			cardStart.FuncGetProcessorReference=() => queueNumbers.Dequeue();
+			CardTransactionCalls.Start(cardStart,_kit.Yes);
+			AssertJson("{'ProcessorReference':'ORDER-12'}",_kit.GetBodies()[1]);
+			Assert.AreEqual(0,queueNumbers.Count);
+			int count=0;
+			cardStart=MakeStart();
+			cardStart.FuncGetProcessorReference=() => { count++; return "4111111111111111"; };
+			_kit.TakeRequests();
+			CardTransactionCalls.Start(cardStart,_kit.Yes);
+			Assert.AreEqual(5,count);
+			Assert.IsFalse(_kit.GetBodies().Any(x => x.ContainsKey("ProcessorReference")),"The list doesn't have it, and the card is run.");
+			//The company can't be asked for a form: nothing was sent.
+			cardStart.FuncGetProcessorReference=() => throw new ODException("No form.");
+			Assert.ThrowsExactly<ODException>(() => CardTransactionCalls.Start(cardStart,_kit.Yes));
+			Assert.AreEqual(CardOutcome.NotSent,(string?)_kit.GetBody()["Result"]);
+		}
+
+		[TestMethod]
+		public void AnAmountEnteredAtTheTerminal_IsLeftOut_AndComesWithTheResult() {
+			B.PaySplit paySplit=new B.PaySplit { PatNum=5,SplitAmt=0,ProvNum=2 };
+			CardStart cardStart=new CardStart(CardKinds.Sale,B.CreditCardSource.XServer,3,null) { PatNum=5,Payment=new PaymentToSave(new B.Payment { PatNum=5,PayDate=new DateTime(2026,12,1) },null,
+				new List<B.PaySplit> { paySplit },new List<B.PaySplit>()) };
+			CardRun cardRun=CardTransactionCalls.Start(cardStart,_kit.Yes);
+			Assert.IsFalse(_kit.GetBodies()[0].ContainsKey("Amount"));
+			Assert.IsTrue(CardTransactionCalls.TryRecord(cardRun,MakeApproved(),out _));
+			Assert.AreEqual(50m,(decimal)_kit.GetBody()["Amount"]!);
+		}
+
+		///<summary>A refund of work not performed: its adjustments go with the start, their notes come again with the result, without a card number both times.</summary>
+		[TestMethod]
+		public void ARefundsAdjustments_GoWithTheStart_AndTheirNotesWithTheResult() {
+			CardStart cardStart=MakeStart(CardKinds.Refund);
+			cardStart.OriginalPayNum=71;
+			cardStart.ListAdjustments.Add(new B.Adjustment { PatNum=5,AdjDate=new DateTime(2026,12,1),AdjAmt=-50,AdjType=31,AdjNote="Not done, card 4111111111111111" });
+			cardStart.ListAnsweredAdjustments.Add(AdjustmentSaves.CodeOverpaidProcedures);
+			CardRun cardRun=CardTransactionCalls.Start(cardStart,_kit.Yes);
+			JsonObject body=_kit.GetBodies()[0];
+			Assert.AreEqual(-50m,(decimal)body["Adjustments"]![0]!["AdjAmt"]!);
+			Assert.AreEqual("Not done, card XXXXXXXXXXXX1111",(string?)body["Adjustments"]![0]!["AdjNote"]);
+			AssertJson("{'overpaid_procedures':'Yes'}",body["Answers"]);
+			CardOutcome cardOutcome=MakeApproved();
+			cardOutcome.AdjustmentNotes.Add("Not done, card 4111111111111111");
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+			CardTransactionCalls.TryRecord(cardRun,cardOutcome,out _);
+			CardRunL.SendKept(null);
+			AssertJson("['Not done, card XXXXXXXXXXXX1111']",_kit.GetBody()["AdjustmentNotes"]);
+		}
+
+		///<summary>Global Payments V1's terminal gives a card's token with a decline too: the card is saved. When the program ended before the API had it, staff are told to add the card again.</summary>
+		[TestMethod]
+		public void ADeclineWithAToken_SavesTheCard() {
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardOutcome cardOutcome=new CardOutcome(CardOutcome.Declined) { CardToSave=new B.CreditCard { XChargeToken=TOKEN,CCNumberMasked="XXXXXXXXXXXX1111",CCExpiration=new DateTime(2029,5,1) } };
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"record_busy","Someone else is saving this account.");
+			Assert.IsFalse(CardTransactionCalls.TryRecord(cardRun,cardOutcome,out _));
+			Assert.AreEqual(TOKEN,(string?)_kit.GetBody()["SavedCard"]!["Token"]);
+			CardRunL.SendKept(null);
+			Assert.IsFalse(_kit.GetBody().ContainsKey("SavedCard"),"A token is never kept.");
+			StringAssert.Contains(_listMessages.Single(),"dd it again");
 		}
 		#endregion The three calls
 

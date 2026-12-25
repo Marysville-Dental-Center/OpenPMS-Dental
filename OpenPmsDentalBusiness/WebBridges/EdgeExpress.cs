@@ -183,13 +183,13 @@ namespace OpenPmsDentalBusiness {
 
 			///<summary>Sends the request to EdgeExpress RCM and returns the response.</summary>
 			public static RcmResponse SendEdgeExpressRequest(Patient patient,long clinicNum,EdgeExpressTransType edgeExpressTransactionType,bool isWebPayment,double amount = 0,
-				bool doPromptForSignature = false,bool doCreateToken = false,string aliasToken = "",string transactionId = "",decimal cashBackAmt = 0,string expDate = "") {
+				bool doPromptForSignature = false,bool doCreateToken = false,string aliasToken = "",string transactionId = "",decimal cashBackAmt = 0,string expDate = "",string invoiceNo = "") {
 				RcmResponse rcmResponse=null;
 				StringBuilder strBldXml=new StringBuilder();
 				XmlWriter xmlWriter=XmlWriter.Create(strBldXml);
 				WriteEdgeExpressBaseRequest(clinicNum,edgeExpressTransactionType,xmlWriter,isWebPayment,amount);
 				AddOtherParamsEdgeExpress(xmlWriter,edgeExpressTransactionType,patient,amount,doPromptForSignature,doCreateToken,aliasToken,transactionId,
-					cashBackAmt,expDate);
+					cashBackAmt,expDate,string.IsNullOrEmpty(invoiceNo) ? "PAT"+patient.PatNum : invoiceNo);
 				string url=$"{_edgeExpressRCMURL}?xl2Parameters={strBldXml}";
 				string response;
 				if(FuncDownloadForTests!=null) {
@@ -222,7 +222,7 @@ namespace OpenPmsDentalBusiness {
 
 			///<summary>Adds additional parameters to the specified transaction type. For EdgeExpress RCM only.</summary>
 			private static void AddOtherParamsEdgeExpress(XmlWriter xmlWriter,EdgeExpressTransType edgeExpressTransactionType,Patient patient,
-				double amount,bool doPromptForSignature,bool doCreateToken,string aliasToken,string transactionId,decimal cashBackAmt,string expDate) {
+				double amount,bool doPromptForSignature,bool doCreateToken,string aliasToken,string transactionId,decimal cashBackAmt,string expDate,string invoiceNo) {
 				if(edgeExpressTransactionType.In(EdgeExpressTransType.CreditSale,EdgeExpressTransType.CreditReturn,EdgeExpressTransType.CreditAuth,
 					EdgeExpressTransType.CreditOnlineCapture,EdgeExpressTransType.DebitSale,EdgeExpressTransType.DebitReturn)) {
 					xmlWriter.WriteElementString("AMOUNT",amount.ToStringNetFx());
@@ -235,7 +235,7 @@ namespace OpenPmsDentalBusiness {
 					if(!string.IsNullOrEmpty(aliasToken)) {
 						xmlWriter.WriteElementString("ALIAS",aliasToken);
 					}
-					xmlWriter.WriteElementString("INVOICENO",$"PAT{patient.PatNum}");
+					xmlWriter.WriteElementString("INVOICENO",invoiceNo);
 					xmlWriter.WriteElementString("CLERK",StringTools.Truncate(Security.CurUser.UserName,20));
 				}
 				if(edgeExpressTransactionType.In(EdgeExpressTransType.AliasUpdate,EdgeExpressTransType.AliasDelete)) {
@@ -248,16 +248,16 @@ namespace OpenPmsDentalBusiness {
 					xmlWriter.WriteElementString("TRANSACTIONID",transactionId);
 				}
 				if(edgeExpressTransactionType.In(EdgeExpressTransType.CreditOnlineCapture)) {
-					xmlWriter.WriteElementString("INVOICENO",$"PAT{patient.PatNum}");
+					xmlWriter.WriteElementString("INVOICENO",invoiceNo);
 					xmlWriter.WriteElementString("CLERK",StringTools.Truncate(Security.CurUser.UserName,20));
 				}
 				if(edgeExpressTransactionType.In(EdgeExpressTransType.DebitSale)) {
 					xmlWriter.WriteElementString("CASHBACKAMOUNT",cashBackAmt.ToString());
-					xmlWriter.WriteElementString("INVOICENO",$"PAT{patient.PatNum}");
+					xmlWriter.WriteElementString("INVOICENO",invoiceNo);
 					xmlWriter.WriteElementString("CLERK",StringTools.Truncate(Security.CurUser.UserName,20));
 				}
 				if(edgeExpressTransactionType.In(EdgeExpressTransType.DebitReturn)) {
-					xmlWriter.WriteElementString("INVOICENO",$"PAT{patient.PatNum}");
+					xmlWriter.WriteElementString("INVOICENO",invoiceNo);
 					xmlWriter.WriteElementString("CLERK",StringTools.Truncate(Security.CurUser.UserName,20));
 				}
 				//Include the patient first and last name with every transaction type if they are available.
@@ -287,8 +287,8 @@ namespace OpenPmsDentalBusiness {
 			}
 
 			///<summary>For credit only, not debit. Voids the transaction.</summary>
-			public static RcmResponse VoidTransaction(Patient patient,long clinicNum,string transactionId,bool isWebPayment) {
-				return SendEdgeExpressRequest(patient,clinicNum,EdgeExpressTransType.CreditVoid,isWebPayment,transactionId: transactionId);
+			public static RcmResponse VoidTransaction(Patient patient,long clinicNum,string transactionId,bool isWebPayment,string invoiceNo = "") {
+				return SendEdgeExpressRequest(patient,clinicNum,EdgeExpressTransType.CreditVoid,isWebPayment,transactionId: transactionId,invoiceNo: invoiceNo);
 			}
 		}
 		#endregion RCM Methods
@@ -552,7 +552,7 @@ namespace OpenPmsDentalBusiness {
 			///clinic's GetReturnUrl when blank); otherwise the request goes to DirectPay.</summary>
 			private static XWebResponse SendEdgeExpressRequest(long patNum,EdgeExpressTransType edgeExpressTransactionType,bool isHostPay,bool isWebPayment,
 				double amount=0,string orderId="",bool doCreateAlias=false,string alias="",string transactionID="",bool allowDuplicates=false,
-				string expDate="",bool doUseCurrentClinicNum=false,long clinicNum=-1,string returnUrl="",bool isClinicNumExact=false)
+				string expDate="",bool doUseCurrentClinicNum=false,long clinicNum=-1,string returnUrl="",bool isClinicNumExact=false,string invoiceNo="")
 			{
 				Patient pat=Patients.GetLim(patNum);
 				if(patNum!=pat.PatNum) {
@@ -579,7 +579,7 @@ namespace OpenPmsDentalBusiness {
 					returnUrlForPage=string.IsNullOrWhiteSpace(returnUrl) ? GetReturnUrl(clinicNum) : returnUrl.Trim();
 				}
 				string requestXml=BuildRequestXml(xwebProperties,edgeExpressTransactionType,pat,amount,orderId,doCreateAlias,alias,transactionID,
-					allowDuplicates,expDate,returnUrlForPage,Security.CurUser);
+					allowDuplicates,expDate,returnUrlForPage,Security.CurUser,invoiceNo);
 				string url=isHostPay ? GetHostPayUrl() : GetDirectPayUrl();
 				string result=XWebs.XWebInputAbs.UploadData(requestXml,url);
 				XWebResponse xResponse=CreateEdgeExpressXWebResponse(result,edgeExpressTransactionType,isDirectPay:!isHostPay);
@@ -597,32 +597,33 @@ namespace OpenPmsDentalBusiness {
 			///is shortened, so a long patient name can't push it over the gateway's limit. userod is the clerk (Security.CurUser), or null.</summary>
 			public static string BuildRequestXml(WebPaymentProperties xwebProperties,EdgeExpressTransType edgeExpressTransactionType,Patient pat,
 				double amount,string orderId,bool doCreateAlias,string alias,string transactionID,bool allowDuplicates,string expDate,string returnUrl,
-				Userod userod)
+				Userod userod,string invoiceNo="")
 			{
 				string customerName=pat.GetNameFLnoPref();
+				invoiceNo=string.IsNullOrEmpty(invoiceNo) ? "PAT"+pat.PatNum : invoiceNo;
 				string requestXml=WriteRequestXml(xwebProperties,edgeExpressTransactionType,pat.PatNum,customerName,amount,orderId,doCreateAlias,alias,
-					transactionID,allowDuplicates,expDate,returnUrl,userod,doIncludeCustomization:true);
+					transactionID,allowDuplicates,expDate,returnUrl,userod,invoiceNo,doIncludeCustomization:true);
 				if(Encoding.ASCII.GetByteCount(requestXml)<MaxRequestBytes) {
 					return requestXml;
 				}
 				requestXml=WriteRequestXml(xwebProperties,edgeExpressTransactionType,pat.PatNum,customerName,amount,orderId,doCreateAlias,alias,
-					transactionID,allowDuplicates,expDate,returnUrl,userod,doIncludeCustomization:false);
+					transactionID,allowDuplicates,expDate,returnUrl,userod,invoiceNo,doIncludeCustomization:false);
 				if(Encoding.ASCII.GetByteCount(requestXml)<MaxRequestBytes) {
 					return requestXml;
 				}
 				return WriteRequestXml(xwebProperties,edgeExpressTransactionType,pat.PatNum,StringTools.Truncate(customerName,30),amount,orderId,
-					doCreateAlias,alias,transactionID,allowDuplicates,expDate,returnUrl,userod,doIncludeCustomization:false);
+					doCreateAlias,alias,transactionID,allowDuplicates,expDate,returnUrl,userod,invoiceNo,doIncludeCustomization:false);
 			}
 
 			private static string WriteRequestXml(WebPaymentProperties xwebProperties,EdgeExpressTransType edgeExpressTransactionType,long patNum,
 				string customerName,double amount,string orderId,bool doCreateAlias,string alias,string transactionID,bool allowDuplicates,string expDate,
-				string returnUrl,Userod userod,bool doIncludeCustomization)
+				string returnUrl,Userod userod,string invoiceNo,bool doIncludeCustomization)
 			{
 				StringBuilder strBldXml=new StringBuilder();
 				using(XmlWriter xmlWriter=XmlWriter.Create(strBldXml)) {
 					WriteEdgeExpressBaseRequest(xwebProperties,edgeExpressTransactionType,xmlWriter);
 					AddAdditionalTransactionParams(xmlWriter,edgeExpressTransactionType,doCreateAlias,amount,patNum,customerName,alias,transactionID,orderId,
-						allowDuplicates,expDate,userod);
+						allowDuplicates,expDate,userod,invoiceNo);
 					if(returnUrl!=null) {
 						AddUIParams(xmlWriter,returnUrl,doIncludeCustomization);
 					}
@@ -634,7 +635,7 @@ namespace OpenPmsDentalBusiness {
 			///<summary>Adds additional parameters to the specified transaction type. For EdgeExpress Card Not Present only.</summary>
 			private static void AddAdditionalTransactionParams(XmlWriter xmlWriter,EdgeExpressTransType edgeExpressTransactionType,bool doCreateAlias,
 				double amount,long patNum,string customerName,string alias,string transactionID,string orderId,bool allowDuplicates,string expDate,
-				Userod userod)
+				Userod userod,string invoiceNo)
 			{
 				//EdgeExpress CNP only Accepts CLERK Id's up to 20 characters long. Payment will fail if UserName is over 20 characters long. The CNP API guide(2019) states that it accepts up to 50, but this is not true according to testing.
 				bool hasClerk=(userod!=null && userod.EServiceType==EServiceTypes.None);//Not an eService, a valid user is logged in.
@@ -651,7 +652,7 @@ namespace OpenPmsDentalBusiness {
 							xmlWriter.WriteElementString("ALIAS",alias);
 						}
 						xmlWriter.WriteElementString("ALLOWDUPLICATES",allowDuplicates.ToString());
-						xmlWriter.WriteElementString("INVOICENO",$"PAT{patNum}");
+						xmlWriter.WriteElementString("INVOICENO",invoiceNo);
 						if(hasClerk) {
 							xmlWriter.WriteElementString("CLERK",StringTools.Truncate(userod.UserName,20));
 						}
@@ -665,7 +666,7 @@ namespace OpenPmsDentalBusiness {
 						if(!alias.IsNullOrEmpty()) {
 							xmlWriter.WriteElementString("ALIAS",alias);
 						}
-						xmlWriter.WriteElementString("INVOICENO",$"PAT{patNum}");
+						xmlWriter.WriteElementString("INVOICENO",invoiceNo);
 						if(hasClerk) {
 							xmlWriter.WriteElementString("CLERK",StringTools.Truncate(userod.UserName,20));
 						}
@@ -676,12 +677,12 @@ namespace OpenPmsDentalBusiness {
 						if(!alias.IsNullOrEmpty()) {
 							xmlWriter.WriteElementString("ALIAS",alias);
 						}
-						xmlWriter.WriteElementString("INVOICENO",$"PAT{patNum}");
+						xmlWriter.WriteElementString("INVOICENO",invoiceNo);
 						break;
 					case EdgeExpressTransType.CreditOnlineCapture://Force
 						xmlWriter.WriteElementString("AMOUNT",amount.ToStringNetFx());
 						xmlWriter.WriteElementString("TRANSACTIONID",transactionID);
-						xmlWriter.WriteElementString("INVOICENO",$"PAT{patNum}");
+						xmlWriter.WriteElementString("INVOICENO",invoiceNo);
 						if(hasClerk) {
 							xmlWriter.WriteElementString("CLERK",StringTools.Truncate(userod.UserName,20));
 						}
@@ -874,7 +875,7 @@ namespace OpenPmsDentalBusiness {
 			///</summary>
 			public static XWebResponse GetUrlForPaymentPage(long patNum,string payNote,double amount,bool createAlias,
 				CreditCardSource creditCardSource,bool isWebPayment,string alias="",bool allowDuplicates=false,string email="",string logGuid="",
-				long paymentNum=0,long clinicNum=-1,string returnUrl="")
+				long paymentNum=0,long clinicNum=-1,string returnUrl="",string invoiceNo="")
 			{
 				Meth.NoCheckMiddleTierRole();
 				if(!creditCardSource.In(CreditCardSource.XWeb, CreditCardSource.XWebPortalLogin, CreditCardSource.XWebPaymentPortal, CreditCardSource.XWebPaymentPortalGuest, CreditCardSource.EdgeExpressCNP, CreditCardSource.EdgeExpressPaymentPortal, CreditCardSource.EdgeExpressPaymentPortalGuest, CreditCardSource.XWebPaymentPortal, CreditCardSource.XWebPaymentPortalGuest))
@@ -896,7 +897,8 @@ namespace OpenPmsDentalBusiness {
 						alias:alias,
 						allowDuplicates:allowDuplicates,
 						clinicNum:clinicNum,
-						returnUrl:returnUrl
+						returnUrl:returnUrl,
+						invoiceNo:invoiceNo
 					);
 					response.Amount=amount;
 					response.PayNote=payNote;
@@ -945,12 +947,12 @@ namespace OpenPmsDentalBusiness {
 			///clinicNum picks the clinic whose credentials are used (see ResolveClinicNum). returnUrl is the session's return URL (the loopback
 			///listener's address in Loopback mode); blank uses the clinic's GetReturnUrl.</summary>
 			public static XWebResponse GetUrlForCreditCardAlias(long patNum,CreditCardSource ccSource,bool isWebPayment,double amount=0,
-				bool doCreateAlias=true,bool doUseCurrentClinicNum=false,long clinicNum=-1,string returnUrl="")
+				bool doCreateAlias=true,bool doUseCurrentClinicNum=false,long clinicNum=-1,string returnUrl="",string invoiceNo="")
 			{
 				Meth.NoCheckMiddleTierRole();
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditAuth,isHostPay:true,isWebPayment,amount,doCreateAlias:doCreateAlias,
-						doUseCurrentClinicNum:doUseCurrentClinicNum,clinicNum:clinicNum,returnUrl:returnUrl);
+						doUseCurrentClinicNum:doUseCurrentClinicNum,clinicNum:clinicNum,returnUrl:returnUrl,invoiceNo:invoiceNo);
 					response.CCSource=ccSource;
 					FinishEdgeExpressUrlRequest(response);
 					return response;
@@ -986,11 +988,11 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 
-			public static XWebResponse VoidTransaction(long patNum,string transactionID,double amount,bool isWebPayment) {
+			public static XWebResponse VoidTransaction(long patNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
 				Meth.NoCheckMiddleTierRole();
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditVoid,isHostPay:false,isWebPayment,amount:amount,
-						doCreateAlias:false,transactionID:transactionID);
+						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
 					FinishEdgeExpressUrlRequest(response);
 					return response;
 				}
@@ -999,11 +1001,11 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 
-			public static XWebResponse ReturnTransaction(long patNum,string transactionID,double amount,bool isWebPayment) {
+			public static XWebResponse ReturnTransaction(long patNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
 				Meth.NoCheckMiddleTierRole();
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditReturn,isHostPay:false,isWebPayment,amount:amount,
-						doCreateAlias:false,transactionID:transactionID);
+						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
 					FinishEdgeExpressUrlRequest(response);
 					return response;
 				}
@@ -1012,11 +1014,11 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 
-			public static XWebResponse ForceTransaction(long patNum,string transactionID,double amount,bool isWebPayment) {
+			public static XWebResponse ForceTransaction(long patNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
 				Meth.NoCheckMiddleTierRole();
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditOnlineCapture,isHostPay:false,isWebPayment,amount:amount,
-						doCreateAlias:false,transactionID:transactionID);
+						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
 					FinishEdgeExpressUrlRequest(response);
 					return response;
 				}

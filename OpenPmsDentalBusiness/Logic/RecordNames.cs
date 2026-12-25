@@ -27,6 +27,8 @@ namespace OpenPmsDentalBusiness {
 		Provider,
 		User,
 		Clearinghouse,
+		///<summary>A card transaction of the OpenPMS API (MA-ROUTE-LEDGER): only the API can name it.</summary>
+		CardTransaction,
 		//NAMES-2 (record-names-2.md, section 3): the program's own kinds, named in stored texts; not kinds of the OpenPMS API's RecordReference.
 		///<summary>An image (document).</summary>
 		Image,
@@ -167,6 +169,7 @@ namespace OpenPmsDentalBusiness {
 				case RecordKind.InsPlan: return "insurance plan";
 				case RecordKind.PayPlan: return "payment plan";
 				case RecordKind.InsPayment: return "insurance payment";
+				case RecordKind.CardTransaction: return "card transaction";
 				case RecordKind.EForm: return "eForm";
 				default: return recordKind.ToString().ToLowerInvariant();
 			}
@@ -235,6 +238,7 @@ namespace OpenPmsDentalBusiness {
 					return new[] { EnumPermType.ClaimView };
 				case RecordKind.Patient:
 				case RecordKind.Payment:
+				case RecordKind.CardTransaction:
 					return new[] { EnumPermType.AccountModule };
 				case RecordKind.Procedure:
 					return new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AccountModule };

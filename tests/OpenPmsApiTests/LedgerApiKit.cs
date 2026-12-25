@@ -320,6 +320,7 @@ namespace OpenPmsApi.Tests {
 			Api.Serve(ApiOperations.SendCardTransaction,call => {
 				actionSend?.Invoke();
 				Api.Documents["/cardtransactions/"+call.Values[0]]["State"]="Sent";
+				Api.Documents["/cardtransactions/"+call.Values[0]]["ProcessorReference"]=(string?)call.Body["ProcessorReference"];
 				return Api.Documents["/cardtransactions/"+call.Values[0]].DeepClone();
 			});
 			JsonNode Approve(FakeSetupListsApi.Call call,string result) {
@@ -339,7 +340,8 @@ namespace OpenPmsApi.Tests {
 					JsonObject jsonObjectPayment=dictDrafts.TryGetValue((long)jsonObject["CardTransactionNum"]!,out JsonObject? draft) ? draft.DeepClone().AsObject()
 						: new JsonObject { ["PatNum"]=jsonObject["PatNum"]!.DeepClone(),["PayDate"]=DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
 							["Splits"]=new JsonArray(new JsonObject { ["PatNum"]=jsonObject["PatNum"]!.DeepClone(),["SplitAmt"]=-amount }) };
-					jsonObjectPayment["PayAmt"]=kind=="Refund" || kind=="Void" ? -amount : amount;
+					bool isVoidOfRefund=kind=="Void" && draft!=null && (decimal)draft["Splits"]![0]!["SplitAmt"]!>0;
+					jsonObjectPayment["PayAmt"]=(kind=="Refund" || kind=="Void") && !isVoidOfRefund ? -amount : amount;
 					jsonObjectPayment["PayNote"]=(string?)call.Body["PayNote"]??"";
 					jsonObjectPayment["Receipt"]=(string?)call.Body["Receipt"]??"";
 					jsonObjectPayment["IsCcCompleted"]=true;

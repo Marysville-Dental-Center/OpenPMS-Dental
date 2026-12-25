@@ -42,6 +42,7 @@ namespace OpenPmsDentalBusiness {
 				case RecordKind.PayPlan: return "payment plan";
 				case RecordKind.InsPayment: return "insurance payment";
 				case RecordKind.EForm: return "eForm";
+				case RecordKind.CardTransaction: return "card transaction";
 				default: return recordKind.ToString().ToLowerInvariant();
 			}
 		}
@@ -97,6 +98,7 @@ namespace OpenPmsDentalBusiness {
 			("mailing",RecordKind.Mailing),
 			("patient",RecordKind.Patient),
 			("payment",RecordKind.Payment),
+			("card transaction",RecordKind.CardTransaction),
 			("clinic",RecordKind.Clinic),
 			("claim",RecordKind.Claim),
 			("image",RecordKind.Image),

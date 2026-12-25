@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-LEDGER, the ledger through the OpenPMS API, switched off
 
 Design: [api-ledger.md](../specs/api-ledger.md) (7.5 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own.
-Specification: OpenPMS-Dental-API `7e03c22`.
+Specification: OpenPMS-Dental-API `7e03c22`, for its second round `8bd0e09`.
 **The program is unchanged:** `ApiArea.Ledger` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 72 to 74, 76 and 77
 ([section 9](../specs/api-ledger.md#9-bugs-found)).
 
@@ -95,47 +95,65 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | A declined card | a line in the Audit Trail | in the list of card transactions, and a line | OWNER ("Only in the card list", [2026-12-23](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)) |
 | The splits of a card approved for less than was asked | the window keeps the typed ones, and Save asks to correct them | the window shows them as they were stored, cut to the amount | BUG 1's rule: what is stored is shown |
 | Global Payments V1's web page approves less | the payment has the amount typed | the amount approved | BUG 73 |
-| A void typed as a new payment (the card was charged on another one) | recorded as a payment of its own | refused before the card company is asked: "Open the payment that the card was charged on, and void it there." | CLOSE (API) 1 |
-| X-Charge's Adjustment | changes the payment's amount | refused before X-Charge is started | CLOSE (API) 2 |
-| The surcharge of a void | the opposite of the payment's | not sent; the API turns the payment round | CLOSE (API) 3 |
-| A card whose charge was declined, but whose token came with it | saved | not saved | CLOSE (API) 4 |
-| Procedures of a card saved with a sale | the default ones; none for one from Global Payments V1's page | what the API gives it | CLOSE (API) 5 |
-| PayConnect's payment form without an amount | the payer types it | the amount comes first | CLOSE (API) 6 |
+| A void typed as a new payment (the card was charged on another one) | recorded as a payment of its own | the same; X-Charge's asks first whether a refund is voided, because the payment's sign goes with the start | none, CLOSED 1 |
+| X-Charge's Adjustment | changes the payment's amount | the same (`Adjust`), from the payment that has the charge; on a deposit it is refused before X-Charge is started | none, CLOSED 2 |
+| The surcharge of a void | the opposite of the payment's | not sent; the API turns the payment round | none, CLOSED 3 |
+| A card whose charge was declined at Global Payments V1's terminal, but whose token came with it | saved | the same | none, CLOSED 4 |
+| Procedures of a card saved with a sale | the default ones; none for one from Global Payments V1's page | the same: the API knows where a card is from | none, CLOSED 5 |
+| No amount typed, for the terminals of X-Charge and Global Payments V1 and for PayConnect's payment form | the payer or the terminal gives it | the same: it comes with the result | none, CLOSED 6 |
 | PayConnect's payment form closed without its success message | nothing is said | PayConnect is asked by the order number: charged, the window stays open; not known, an alert | BUG 74 |
 | CareCredit: the payment before the purchase is made | stored, and deleted or kept by the window | none, until CareCredit has the purchase, days later too | BUG 5, OWNER (section 10, 2) |
-| A new repeating charge entered by a distributor | its three columns are saved | not taken | CLOSE (API) 7 |
-| Add Refund with another day, a check number, a bank or a surcharge | one save | the day is refused with a message; the rest is a second save | CLOSE (API) 8 |
-| Finance or late charges stopped part-way by the network | everything again | the run goes on; only a run this window stopped can be continued from it | CLOSE (API) 9 |
-| Receiving a claim that overpays, with automatic income transfers on | the transfer is made | not made by the program; not described in the claim's operation | CLOSE (API) 10 |
+| A new repeating charge entered by a distributor | its columns are saved, and it may go to another customer | the same, where `DistributorKey` is on | none, CLOSED 7 |
+| Add Refund with another day, a check number, a bank or a surcharge | one save | one save | none, CLOSED 8 |
+| Add Refund to a card for work not performed, voided by Cancel after its approval | the adjustments are saved with Save, so there are none | they are written with the approval, and the void of the same day takes them off again | none, CLOSED 17 |
+| Finance or late charges stopped part-way by the network | everything again | the run goes on; whoever starts one that stands half done is asked to go on with it | BUG 21's rule: nobody is charged twice |
+| Receiving a claim that overpays, with automatic income transfers on | the transfer is made | the API makes it (`ClaimReceived`), after the claim's save | none, CLOSED 10 |
 | Audit Trail, every line | words, dates and money in the computer's language | English ([owner, 2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) | OWNER; dates and money as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
 | A deposit made or deleted | logged only with an accounting transaction; never | always | BUG 57, 58 |
 | Adjustment, Delete, when a split was added meanwhile | the split loses its adjustment | refused | BUG 18 |
 | A stored payment changed to an income transfer without splits | deleted without a line | deleted, with its line | BUG 20 |
-| A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | made again, until the API knows the table | CLOSE (API) 15 |
+| A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | the same, once the service writes and reads the table | none, CLOSED 15 |
 | A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
 closing charges are worked out by the API, by the same rule. Everything else in the windows was kept: the order of the checks, the questions and their words, the permissions and their dates, the amounts to the cent, what is printed and when.
 
-## To close by the API
+## Closed by the API
 
-1. A `Void` with a draft (`Payment`), for a charge that no payment here has.
-2. A kind for X-Charge's Adjustment: the approved amount of a charge changed on its own payment.
-3. The void of a payment with a surcharge: its `MerchantFee` is the opposite of the original's. The document does not say so.
-4. `SavedCard` with a `Declined` result.
-5. The procedures of a card saved by a transaction: the setting `DefaultCCProcs`, but none for one from Global Payments V1's page.
-6. A `Sale` without an `Amount`, given with the result.
-7. `saveRepeatCharge`: the columns of a distributor's charge.
+What the first round left open is in the specification since `8bd0e09`, and the program sends it. Each waits for the service's commit; the numbers are those of the table above and of the design.
+
+1. `Void` with a draft (`Payment`) and `OriginalTransactionID`, the number as staff typed it, for a charge that no payment here has.
+2. The kind `Adjust`, for X-Charge only: the approved amount of a charge changed on its own payment (`Payment.PayNum`). A later void goes by the charge, not by its correction.
+3. The void of a payment with a surcharge: left out, the `MerchantFee` is the opposite of the original's. A fee is always sent as a positive number.
+4. `SavedCard` with a `Declined` result, for Global Payments V1's terminal.
+5. The procedures of a card saved by a transaction: the setting `DefaultCCProcs`, but none for one from X-Web's or Global Payments V1's page.
+6. A `Sale` without an `Amount`, given with the result: at the terminals of X-Charge and Global Payments V1, and in PayConnect's payment form. An insurer's card always has its amount.
+7. `saveRepeatCharge`: `Npi`, `ErxAccountId`, `ProviderName` and `ChargeAmtAlt`, for a distributor.
 8. `refundPayment`: `PayDate`, `CheckNum`, `BankBranch` and `MerchantFee`.
-9. `run_stopped`: the run's number in the problem, so that any window can go on with it.
-10. `receiveClaim` and the insurance payment: the automatic income transfer of an overpaid claim (`PaymentEdit.MakeIncomeTransferForClaimProcs`).
-11. Whether the splits of a `Refund` in a card's draft are negative, as in `refundPayment`: the program sends them so.
-12. A `Void` of an insurer's card: without an original, because no payment here has it.
+9. `run_stopped` names the run in `references`.
+10. `createIncomeTransfer` with `ClaimReceived` and the claim's `ClaimNum`. A 403 is nothing to do; what could not be moved is in the log only, as the program showed nothing.
+11. The splits of a `Refund` and of a `Void` in a card's draft are negative, those of the void of a refund positive.
+12. A `Void` of an insurer's card, with its carrier and without an original.
 13. The same result once more, after a restart and so with another `Idempotency-Key`: "the same" is `CardTransactionNum` with `Reference`, never `TransactionID`. It has the values of the first try (amount, fee, note, receipt),
-    but never the card to save, and no note and receipt when they could not be kept: what is missing blanks nothing, and what is sent and differs is refused. Answered with what is there, no second payment. Which number each company gives is in [the table below](#the-card-companies-numbers).
-14. The adjustments of a refund that a card transaction makes, in its draft, as `refundPayment` takes them: until then they are a save of their own after it.
-15. The skipped periods of dynamic plans, `payplanperiodskipped` ([number 75](../specs/api-ledger.md#9-bugs-found)), written with a charge's delete or a change of its date, read by the job and by the projection, and deleted with the plan.
-16. The capability of the area's feature: the program expects `LedgerArea` on `/payments`, and the two jobs `FinanceCharges` and `LateCharges` on `/workflow/jobs`.
+    but never the card to save, and no note and receipt when they could not be kept. A request that the API no longer recognizes (422 `idempotency_mismatch`) is sent again at once with a new key. Which number each company gives is in
+    [the table below](#the-card-companies-numbers).
+14. `Adjustments` in the start of a refund, their notes again with the result.
+15. The skipped periods of dynamic plans, `payplanperiodskipped` ([number 75](../specs/api-ledger.md#9-bugs-found)).
+16. The capabilities: `LedgerArea` on `/payments`, `FinanceCharges` and `LateCharges` on `/workflow/jobs`.
+
+17. The void of a refund takes off the adjustments that the refund's approval wrote and that were entered on the same day. Those of an earlier day, and those that somebody has changed, paid, put on a payment plan or
+    locked since, stay: the void's answer names them (`KeptAdjNums`) and staff see which.
+
+### The number that a company gets
+
+With the area on each company gets our `Reference` as its order or invoice number, so that the list of card transactions, the alerts and the company's own list name a transaction alike: PayConnect (`invoiceNumber`), PaySimple
+(`OrderId`), Global Payments V1 (`INVOICENO`, terminal and web page) and V2. PayConnect's payment form makes its order's number itself: the program opens the form after the start and sends that number as
+`ProcessorReference` before the form is shown; one that could be a card's number is left out after five tries. X-Charge keeps "Pat" and the patient's number, and X-Web takes none. With the area off nothing changes.
+
+### Which charge a void undoes
+
+With the area on, Cancel after a charge asks these places in this order, and the first that has a number decides: the payment's card transaction, `payment.ExternalId`, its rows in `xwebresponse`, then in `payconnectresponseweb`
+(`CardNumbersOfPayment`), and the note last ([number 78](../specs/api-ledger.md#9-bugs-found)). Two different numbers in one place: nothing is voided and staff are told.
 
 ### The card companies' numbers
 
@@ -209,6 +227,9 @@ codes of four digits first, then those of three), and "4111 1111 1111 1111 123CI
 
 Not changed by the step, though people may type a card number there too: the notes of payment plans, installment plans, adjustments, repeating charges and statements, account notes, commlogs and clinical notes.
 New notes of adjustments, payment plans and installment plans are masked when they are saved.
+
+**A deposit** through the API: its memo, batch and bank account are masked like a note, but the practice's own bank number and every clinic's (`PracticeBankNumber`, `clinic.BankNumber`) stay whole in the bank account, also when they
+look like a card's: the window fills the field with them, and the slip has them. A payment's check number and bank branch are fields of their own and stay as they are.
 
 ## Before the area is switched on
 

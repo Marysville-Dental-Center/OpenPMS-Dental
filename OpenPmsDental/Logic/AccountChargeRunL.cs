@@ -17,7 +17,28 @@ namespace OpenPmsDental {
 		///shown.</summary>
 		public static WorkflowBillingChargeRun? Run(IWin32Window owner,string textStart,Func<WorkflowBillingChargeRun> funcStart) {
 			WorkflowBillingChargeRun? workflowBillingChargeRun=null;
-			if(!LedgerL.TrySave(owner,() => workflowBillingChargeRun=funcStart()) || workflowBillingChargeRun==null) {
+			long runNumStopped=0;
+			if(!LedgerL.TrySave(owner,() => {
+				try {
+					workflowBillingChargeRun=funcStart();
+				}
+				catch(ApiException ex) when(AccountChargeRuns.GetRunNumStopped(ex)!=0) {
+					runNumStopped=AccountChargeRuns.GetRunNumStopped(ex);
+				}
+			})) {
+				return null;
+			}
+			if(runNumStopped!=0) {//a run of this kind and day that anyone started and that did not get to its end
+				if(!MsgBox.Show(owner,MsgBoxButtons.YesNo,"A run of these charges with this date did not get to its end. Go on with it, with the settings it was started with? No family is charged twice. "
+					+"Click No to undo it instead."))
+				{
+					return null;
+				}
+				if(!LedgerL.TrySave(owner,() => workflowBillingChargeRun=AccountChargeRuns.Continue(owner,AccountChargeRuns.Read(runNumStopped)))) {
+					return null;
+				}
+			}
+			if(workflowBillingChargeRun==null) {
 				return null;
 			}
 			(WorkflowBillingChargeRun? runEnded,bool isStopping)=Watch(owner,textStart,workflowBillingChargeRun,canStop:true);

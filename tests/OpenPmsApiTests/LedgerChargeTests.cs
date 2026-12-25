@@ -69,6 +69,32 @@ namespace OpenPmsApi.Tests {
 			AssertJson("[]",_kit.GetBody()["UnearnedTypes"]);
 		}
 
+		///<summary>The software distributor's fields: only in its database, the eRx ones only of an eRx code, and no other amount when it is -1.</summary>
+		[TestMethod]
+		public void Save_SendsTheDistributorsFields_OnlyInItsDatabase() {
+			JsonObject send(string procCode,double chargeAmtAlt) {
+				B.RepeatCharge repeatCharge=MakeRepeatCharge(x => { x.ProcCode=procCode; x.Npi="1999999984"; x.ErxAccountId="100-EXAMPLE"; x.ProviderName="Example, Pat"; x.ChargeAmtAlt=chargeAmtAlt; });
+				RepeatChargeSaves.Save(repeatCharge,null,null,Array.Empty<string>(),_kit.Yes);
+				return _kit.GetBody();
+			}
+			string[] arrayErx={ "Npi","ErxAccountId","ProviderName" };
+			JsonObject body=send("Z100",12);
+			Assert.IsFalse(arrayErx.Append("ChargeAmtAlt").Any(x => body.ContainsKey(x)),"A practice.");
+			B.Prefs.UpdateValueForKey(new B.Pref { PrefName="DistributorKey",ValueString="1" });
+			try {
+				body=send("Z100",12);
+				Assert.AreEqual("1999999984",(string?)body["Npi"]);
+				Assert.AreEqual("100-EXAMPLE",(string?)body["ErxAccountId"]);
+				Assert.AreEqual("Example, Pat",(string?)body["ProviderName"]);
+				Assert.AreEqual(12m,(decimal)body["ChargeAmtAlt"]!);
+				body=send("D9999",-1);
+				Assert.IsFalse(arrayErx.Append("ChargeAmtAlt").Any(x => body.ContainsKey(x)));
+			}
+			finally {
+				B.Prefs.UpdateValueForKey(new B.Pref { PrefName="DistributorKey",ValueString="0" });
+			}
+		}
+
 		[TestMethod]
 		public void Save_AndDelete_AStoredOne_TakeTheETag() {
 			B.RepeatCharge repeatChargeOld=MakeRepeatCharge(x => x.RepeatChargeNum=REPEAT);
@@ -178,10 +204,20 @@ namespace OpenPmsApi.Tests {
 			AssertJson("[40]",_kit.GetBody()["BillingTypes"]);
 			AccountChargeRuns.Continue(new object(),runLate);
 			AssertJson("{'ContinueRunNum':501}",_kit.GetBody());
+			Assert.AreEqual(0,AccountChargeRuns.GetRunNumStopped(new ApiException("runLateCharges",409,"run_in_progress","","Running.")));
+			//The refusal of a new run names the one that stopped, whoever started it.
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"run_stopped","A run did not get to its end",x => {
+				x["detail"]="Run 499 did not get to its end.";
+				x["references"]=new JsonArray(new JsonObject { ["kind"]="WorkflowRun",["num"]=499,["text"]="Run 499" });
+			});
+			ApiException apiException=Assert.Throws<ApiException>(() => AccountChargeRuns.RunLate(new object(),new WorkflowLateChargeRequest { ChargeDate=new DateOnly(2026,12,1),DaysFrom=30,DaysTo=60,
+				BillingTypes=new List<long> { 40 },Percent=5,MinCharge=1,MaxCharge=20 }));
+			Assert.AreEqual(499,AccountChargeRuns.GetRunNumStopped(apiException));
+			_kit.TakeRequests();
 			AccountChargeRuns.UndoFinance(new object(),AccountChargeRuns.KindBilling,new DateTime(2026,12,1));
 			AssertJson("{'Kind':'Billing','ChargeDate':'2026-12-01'}",_kit.GetBody());
 			AccountChargeRuns.UndoLate(new object(),new DateTime(2026,12,1));
-			_kit.AssertRequests("POST /workflow/billingcharges/LateCharges","POST /workflow/billingcharges/LateCharges","POST /workflow/billingcharges/FinanceCharges/Undo",
+			_kit.AssertRequests("POST /workflow/billingcharges/FinanceCharges/Undo",
 				"POST /workflow/billingcharges/LateCharges/Undo");
 			_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,"run_stopped","A run of December 1 did not get to its end. Undo it first.");
 			Assert.AreEqual("A run of December 1 did not get to its end. Undo it first.",

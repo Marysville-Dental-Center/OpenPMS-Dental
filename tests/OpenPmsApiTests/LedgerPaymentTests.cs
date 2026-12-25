@@ -167,6 +167,15 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(body["DepositAccountNum"]);
 			body=Send(x => x.CreditCardNum=15,x => { x.IsRecurringCC=true; x.RecurringChargeDate=new DateTime(2026,11,15); });
 			AssertJson("{'IsRecurringCharge':true,'RecurringChargeDate':'2026-11-15','CreditCardNum':15}",Pick(body,"IsRecurringCharge","RecurringChargeDate","CreditCardNum"));
+			//Unchecked and checked again for another month in the same window: the month alone.
+			PaymentToSave paymentToSaveMonth=Open(x => { x.IsRecurringCC=true; x.RecurringChargeDate=new DateTime(2026,11,15); });
+			paymentToSaveMonth.PaymentCur.RecurringChargeDate=new DateTime(2026,12,15);
+			PaymentSaves.Save(paymentToSaveMonth,_kit.Yes);
+			AssertJson("{'IsRecurringCharge':null,'RecurringChargeDate':'2026-12-15'}",Pick(_kit.GetBody(),"IsRecurringCharge","RecurringChargeDate"));
+			paymentToSaveMonth=Open(x => { x.IsRecurringCC=true; x.RecurringChargeDate=new DateTime(2026,11,15); });
+			paymentToSaveMonth.PaymentCur.CheckNum="1042";
+			PaymentSaves.Save(paymentToSaveMonth,_kit.Yes);
+			Assert.IsFalse(_kit.GetBody().ContainsKey("RecurringChargeDate"),"The same month.");
 			body=Send(x => { x.IsFromCollections=true; x.IsOverpaymentOnPrincipal=false; x.IsProcessed=true; x.CardTransactionNum=33; });
 			AssertJson("{'IsFromCollections':true,'PlanOverpayment':'Prepayment','IsProcessed':true,'CardTransactionNum':33}",
 				Pick(body,"IsFromCollections","PlanOverpayment","IsProcessed","CardTransactionNum"));
@@ -275,9 +284,28 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /payments/71/Whole","POST /payments/71/Refund","GET /payments/"+paymentRefund.PayNum+"/Whole");
 			Assert.AreEqual(-100,paymentStored.PaymentCur.PayAmt);
 			Assert.AreEqual(1,paymentStored.ListPaySplits.Count);
-			Assert.AreEqual("",PaymentSaves.GetRefundProblem(paymentRefund));
-			paymentRefund.PayDate=DateTime.Today.AddDays(-1);
-			Assert.AreNotEqual("",PaymentSaves.GetRefundProblem(paymentRefund));
+		}
+
+		///<summary>Another day, a check's number and bank and a surcharge go with the refund, in the one save.</summary>
+		[TestMethod]
+		public void Refund_HasEverythingThatStaffTyped() {
+			Open();
+			B.Payment paymentRefund=MakePayment(x => { x.PayAmt=-100; x.PayDate=new DateTime(2026,12,3); x.CheckNum="1042"; x.BankBranch="19-7076"; x.MerchantFee=1.5; });
+			PaymentSaves.Refund(PAY,new PaymentToSave(paymentRefund,null,new List<B.PaySplit> { MakeSplit(-100) },new List<B.PaySplit>()),new List<B.Adjustment>(),_kit.Yes);
+			AssertJson("{'PayDate':'2026-12-03','CheckNum':'1042','BankBranch':'19-7076','MerchantFee':1.5}",Pick(_kit.GetBodies().Single(),"PayDate","CheckNum","BankBranch","MerchantFee"));
+		}
+
+		///<summary>After a claim was received: the API moves what the claim leaves over. Without the right to make a payment nothing happens and nothing is said; anything else is a refusal.</summary>
+		[TestMethod]
+		public void TransferForClaim_IsTheApis_AndA403IsNothingToDo() {
+			_kit.Api.Serve(ApiOperations.CreateIncomeTransfer,call => new JsonObject { ["Payment"]=null,["Splits"]=new JsonArray(),["Warnings"]=new JsonArray(),["Errors"]=new JsonArray("Plan 12"),["Basis"]="" });
+			PaymentSaves.TransferForClaim(new object(),5,8);
+			AssertJson("{'PatNum':5,'Logic':'ClaimReceived','ClaimNum':8}",_kit.GetBody());
+			_kit.AssertRequests("POST /payments/IncomeTransfer");
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(403,"forbidden","Not allowed.");
+			PaymentSaves.TransferForClaim(new object(),5,8);
+			_kit.Api.RefusalNext=ProceduresApiKit.Refused(422,"claim_not_received","The claim is not received.");
+			Assert.Throws<ApiException>(() => PaymentSaves.TransferForClaim(new object(),5,8));
 		}
 
 		[TestMethod]
@@ -305,6 +333,35 @@ namespace OpenPmsApi.Tests {
 		private static DepositToSave MakeDepositToSave(B.Deposit deposit,B.Deposit? depositOld) {
 			return new DepositToSave(deposit,depositOld) { ListPayments=new List<B.Payment> { MakePayment(x => x.PayNum=PAY) },
 				ListClaimPayments=new List<B.ClaimPayment> { new B.ClaimPayment { ClaimPaymentNum=51,CheckAmt=200 } },AccountNum=9 };
+		}
+
+		///<summary>A card number that somebody typed doesn't reach the API; the practice's and a clinic's own bank numbers do, though they look like a card's, and so do a check's number and a bank's branch,
+		///which are fields of their own.</summary>
+		[TestMethod]
+		public void Deposit_KeepsThePracticesBankNumber_AndMasksACard() {
+			const string PRACTICE="4111111111111111";
+			const string CLINIC="5555555555554444";
+			B.Clinics.FillCacheFromTable(B.Crud.ClinicCrud.ListToTable(new List<B.Clinic> { new B.Clinic { ClinicNum=3,Abbr="North",BankNumber="Acct "+CLINIC } }));
+			B.Prefs.UpdateValueForKey(new B.Pref { PrefName="PracticeBankNumber",ValueString=PRACTICE });
+			try {
+				JsonObject send(string bankAccountInfo) {
+					DepositSaves.Save(MakeDepositToSave(MakeDeposit(x => { x.BankAccountInfo=bankAccountInfo; x.Batch="Card "+PRACTICE; x.Memo="Card "+PRACTICE; }),null),_kit.Yes);
+					return _kit.GetBody();
+				}
+				JsonObject body=send(PRACTICE);
+				Assert.AreEqual(PRACTICE,(string?)body["BankAccountInfo"]);
+				Assert.AreEqual("Card XXXXXXXXXXXX1111",(string?)body["Batch"]);
+				Assert.AreEqual("Card XXXXXXXXXXXX1111",(string?)body["Memo"]);
+				Assert.AreEqual("Acct "+CLINIC,(string?)send("Acct "+CLINIC)["BankAccountInfo"]);
+				Assert.AreEqual(PRACTICE+", XXXXXXXXXXX0005",(string?)send(PRACTICE+", 378282246310005")["BankAccountInfo"]);
+				PaymentSaves.Save(MakeNew(x => { x.CheckNum=PRACTICE; x.BankBranch=CLINIC; }),_kit.Yes);
+				Assert.AreEqual(PRACTICE,(string?)_kit.GetBody()["CheckNum"]);
+				Assert.AreEqual(CLINIC,(string?)_kit.GetBody()["BankBranch"]);
+			}
+			finally {
+				B.Prefs.UpdateValueForKey(new B.Pref { PrefName="PracticeBankNumber",ValueString="0" });
+				B.Clinics.FillCacheFromTable(B.Crud.ClinicCrud.ListToTable(new List<B.Clinic>()));
+			}
 		}
 
 		///<summary>Print makes a draft; Save finishes it under the same number; QuickBooks comes after.</summary>

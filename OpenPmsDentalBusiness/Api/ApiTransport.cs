@@ -696,6 +696,7 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.PatNumClone=GetMember(arrayAnswer,"PatNumClone",0);
 			}
 			apiException.References=GetShownReferences(problem,message,apiException.UserDetail);
+			apiException.RunNum=problem?.References?.FirstOrDefault(x => (string?)x.Kind=="WorkflowRun" && x.Num>0)?.Num??0;
 			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
 			}

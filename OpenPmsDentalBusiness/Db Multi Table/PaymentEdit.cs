@@ -3404,8 +3404,13 @@ namespace OpenPmsDentalBusiness {
 			if(!PrefC.MakeIncomeTransferOnClaimReceived()) {
 				return null;
 			}
-			if(Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the transfer belongs to the claim's receive, which is the claims area's
-				Api.ApiLog.Write("MA-ROUTE-LEDGER: no income transfer made here after a claim was received: it is part of the claim's save in the OpenPMS API.");
+			if(Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API makes it, by the same rules
+				try {
+					Api.Ledger.PaymentSaves.TransferForClaim(new object(),patNum,listClaimProcs[0].ClaimNum);
+				}
+				catch(Api.ApiException ex) {//the claim is saved; nobody may be there to tell (an ERA)
+					Api.ApiLog.Write("MA-ROUTE-LEDGER: no income transfer for claim "+listClaimProcs[0].ClaimNum+": "+ex.ToLogLine());
+				}
 				return null;
 			}
 			return MakeIncomeTransferForProcs(patNum,listClaimProcs.Select(x => x.ProcNum).ToList());

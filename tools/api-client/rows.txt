@@ -199,10 +199,6 @@ Deposit
 Deposit+PayNums the payments on it
 Deposit+ClaimPaymentNums the insurance payments on it
 RepeatCharge
-RepeatCharge.Npi the distributor's eRx billing, not a practice's
-RepeatCharge.ErxAccountId the distributor's eRx billing, not a practice's
-RepeatCharge.ProviderName the distributor's eRx billing, not a practice's
-RepeatCharge.ChargeAmtAlt the distributor's eRx billing, not a practice's
 # Its plain tables.
 InstallmentPlan
 PayPlanTemplate

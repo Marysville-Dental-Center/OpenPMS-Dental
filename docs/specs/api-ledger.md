@@ -806,14 +806,16 @@ Sections 4.1 to 4.28 and the maintenance checks of 3.17 are routed, as specified
 - **An approval waits on this computer** when the API can't be reached (`CardResultsKept`): 4.2 has the client keep it, without saying where. It is sent with the next card, the next payment window or the next result. The file is protected by
   Windows for the Windows user and has the note and the receipt too, without card data, never the card that was to be saved: staff are told to add that one again.
 - **After an approval the window shows the payment as the API stored it**, its splits too, and its first save names the card transaction, so that nothing about that day or its accounting refuses it.
-- **A void is recorded on the payment it undoes.** What was typed since the charge is saved before the void is sent, not after it. A void typed as a new payment, and X-Charge's Adjustment, are refused before
-  anything is sent: the API has no request for them yet.
-- **The references.** Global Payments V2's saved cards get the transaction's reference; the other processors keep the program's own invoice and order numbers, which are in the message when nobody knows.
+- **A void is recorded on the payment it undoes.** What was typed since the charge is saved before the void is sent, not after it. A void typed as a new payment, of a charge that is not here, is that payment;
+  X-Charge's Adjustment changes the payment it is opened from.
+- **The references.** Every company but X-Charge and X-Web gets the transaction's `Reference` as its order or invoice number; PayConnect's payment form makes its own, which goes to the API with the send
+  ([port note](../port-notes/MA-ROUTE-LEDGER.md#the-number-that-a-company-gets)).
+- **The number to void** comes from the payment's card transaction, the payment, its web rows and its note, in this order ([port note](../port-notes/MA-ROUTE-LEDGER.md#which-charge-a-void-undoes)).
 - **The list of card transactions** (7.2) is not built: its two requests are there, and the window has [its design](card-transactions-window.md).
 - **`patientlink` of PaySimple's customers** (8) stays with the patients area.
 
 **Every difference from the program**, each with its verdict, what the API still has to close, and what is to be tried against the real service before the area is switched on are in the port note:
-[differences](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), [to close](../port-notes/MA-ROUTE-LEDGER.md#to-close-by-the-api),
+[differences](../port-notes/MA-ROUTE-LEDGER.md#every-difference-from-the-program), [what the API closed](../port-notes/MA-ROUTE-LEDGER.md#closed-by-the-api),
 [to try](../port-notes/MA-ROUTE-LEDGER.md#before-the-area-is-switched-on).
 
 ## 8. Ties to other areas

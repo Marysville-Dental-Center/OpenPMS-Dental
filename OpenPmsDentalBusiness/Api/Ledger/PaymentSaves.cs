@@ -110,14 +110,16 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(paymentToSave.AccountNumDeposit!=-1) {//left out: no change
 				body["DepositAccountNum"]=ToKey(paymentToSave.AccountNumDeposit);
 			}
-			if(payment.IsRecurringCC!=(paymentToSave.PaymentOld?.IsRecurringCC??false)) {
+			bool isRecurringChanged=payment.IsRecurringCC!=(paymentToSave.PaymentOld?.IsRecurringCC??false);
+			if(isRecurringChanged) {
 				body["IsRecurringCharge"]=payment.IsRecurringCC;
-				if(payment.IsRecurringCC && payment.RecurringChargeDate.Year>1880) {
-					body["RecurringChargeDate"]=ToDate(payment.RecurringChargeDate);
-				}
 				if(payment.IsRecurringCC && paymentToSave.CreditCardNum!=0) {
 					body["CreditCardNum"]=paymentToSave.CreditCardNum;
 				}
+			}
+			//Also when the box was unchecked and checked again for another month in the same window.
+			if(payment.IsRecurringCC && payment.RecurringChargeDate.Year>1880 && (isRecurringChanged || payment.RecurringChargeDate.Date!=paymentToSave.PaymentOld?.RecurringChargeDate.Date)) {
+				body["RecurringChargeDate"]=ToDate(payment.RecurringChargeDate);
 			}
 			if(paymentToSave.IsFromCollections) {
 				body["IsFromCollections"]=true;
@@ -256,7 +258,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///is given back. Returns what is stored.</summary>
 		public static PaymentStored Refund(long payNumRefunded,PaymentToSave paymentToSave,List<Adjustment> listAdjustments,Func<ApiQuestion,string?>? funcAsk) {
 			Payment payment=paymentToSave.PaymentCur;
-			JsonObject body=new JsonObject { ["PayAmt"]=ToMoney(Math.Abs(payment.PayAmt)),["PayNote"]=GetNoteToSend(payment,null),
+			JsonObject body=new JsonObject { ["PayAmt"]=ToMoney(Math.Abs(payment.PayAmt)),["PayDate"]=ToDate(payment.PayDate),["CheckNum"]=payment.CheckNum??"",["BankBranch"]=payment.BankBranch??"",
+				["MerchantFee"]=ToMoney(payment.MerchantFee),["PayNote"]=GetNoteToSend(payment,null),
 				["Splits"]=ToSplits(paymentToSave.ListPaySplits,paymentToSave.FuncIsEditAnyway) };
 			if(payment.PayType!=0) {
 				body["PayType"]=payment.PayType;
@@ -277,11 +280,6 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			LedgerCalls.TakeStored(payment,paymentRefund);
 			return Read(paymentRefund.PayNum).paymentStored;
 		}
-
-		///<summary>What refundPayment does not take (docs/port-notes/MA-ROUTE-LEDGER.md): another day than today. "" when it takes all.</summary>
-		public static string GetRefundProblem(Payment payment) {
-			return payment.PayDate.Date==DateTime.Today ? "" : Lans.g("FormPayment","A refund is saved with today's date. Set the date to today, save it, and open it again to change the date.");
-		}
 		#endregion Refund
 
 		#region Income Transfer Manager
@@ -290,6 +288,22 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static List<string> Transfer(object saved,long patNum,DateTime dateAsOf,bool isRigorous,long clinicNum) {
 			JsonObject body=new JsonObject { ["PatNum"]=patNum,["DateAsOf"]=ToDate(dateAsOf),["ClinicNum"]=clinicNum,["Logic"]=isRigorous ? "Rigorous" : "Fifo" };
 			return LedgerCalls.Save<IncomeTransferMade>(saved,ApiOperations.CreateIncomeTransfer,body,isCreating:true,what:"account").Value!.Warnings;
+		}
+
+		///<summary>Edit Claim closed on a received claim whose payment was entered: the money that the claim leaves over is moved between its procedures and the family's unearned money, as
+		///PaymentEdit.MakeIncomeTransferForClaimProcs did, where the practice wants it. After saveClaimEdit. Without the right to make a payment today nothing is done and nothing said. What could not be
+		///moved is only in the log: the program showed nothing either. saved: the window.</summary>
+		public static void TransferForClaim(object saved,long patNum,long claimNum) {
+			try {
+				IncomeTransferMade incomeTransferMade=LedgerCalls.Save<IncomeTransferMade>(saved,ApiOperations.CreateIncomeTransfer,
+					new JsonObject { ["PatNum"]=patNum,["Logic"]="ClaimReceived",["ClaimNum"]=claimNum },isCreating:true,what:"account").Value!;
+				if(incomeTransferMade.Errors?.Count>0) {
+					ApiLog.Write("MA-ROUTE-LEDGER: the income transfer of claim "+claimNum+" left "+incomeTransferMade.Errors.Count+" thing(s) as they were.");
+				}
+			}
+			catch(ApiException ex) when(ex.Status==403) {
+				ApiLog.Write("MA-ROUTE-LEDGER: no income transfer for claim "+claimNum+": "+ex.ToLogLine());
+			}
 		}
 		#endregion Income Transfer Manager
 	}

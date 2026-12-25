@@ -403,12 +403,12 @@ namespace OpenPmsDentalBusiness {
 		///If PatNum is 0, we will make a one time payment for an UNKNOWN patient.  This is currently only intended for prepaid insurance cards.
 		///Returns the PaymentId given by PaySimple. Paramater lname can be set to carrier name sometimes.</summary>
 		public static ApiResponse MakePayment(long patNum,CreditCard cc,decimal payAmt,string ccNum,DateTime ccExpDate,bool isOneTimePayment
-			,string billingZipCode="",string cvv="",long clinicNum=-1,string lname="") 
+			,string billingZipCode="",string cvv="",long clinicNum=-1,string lname="",string orderId="") 
 		{
 			ValidateProgram(clinicNum);
 			if(patNum==0) {
 				//MakePaymentNoPat will validate its credentials.
-				return MakePaymentNoPat(payAmt,ccNum,ccExpDate,billingZipCode,cvv,clinicNum,lname);
+				return MakePaymentNoPat(payAmt,ccNum,ccExpDate,billingZipCode,cvv,clinicNum,lname,orderId);
 			}
 			if((cc==null || string.IsNullOrWhiteSpace(cc.PaySimpleToken)) && (string.IsNullOrWhiteSpace(ccNum) || ccExpDate.Year<DateTime.Today.Year)) {
 				throw new ODException(Lans.g("PaySimple","Error making payment"));
@@ -444,7 +444,7 @@ namespace OpenPmsDentalBusiness {
 					CreditCards.Update(cc);
 				}
 			}
-			string orderId=NewOrderId();
+			orderId=string.IsNullOrEmpty(orderId) ? NewOrderId() : orderId;
 			return PostPaymentReconciled(GetCredentialsForCall(clinicNum),
 				PaySimpleApi.MakeNewPaymentData(PIn.Long(cc.PaySimpleToken),payAmt,cvv,orderId),orderId,PIn.Long(cc.PaySimpleToken),
 				0,patNum,false,GetPaymentSource(cc.CCSource,isAch:false));
@@ -546,7 +546,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Throws exceptions.  Will purposefully throw ODExceptions that are already translated and and formatted.
 		///Returns the PaymentId given by PaySimple.</summary>
 		private static ApiResponse MakePaymentNoPat(decimal payAmt,string ccNum,DateTime ccExpDate,string billingZipCode="",string cvv=""
-			,long clinicNum=-1,string lname="") 
+			,long clinicNum=-1,string lname="",string orderId="") 
 		{
 			ValidateProgram(clinicNum);
 			if(string.IsNullOrWhiteSpace(ccNum) || ccExpDate.Year<DateTime.Today.Year) {
@@ -555,7 +555,7 @@ namespace OpenPmsDentalBusiness {
 			long psCustomerId=AddCustomer("UNKNOWN",lname,"",clinicNum);
 			ApiResponse apiResponse=AddCreditCard(psCustomerId,ccNum,ccExpDate,billingZipCode,clinicNum);
 			string accountId=apiResponse.PaySimpleToken;
-			string orderId=NewOrderId();
+			orderId=string.IsNullOrEmpty(orderId) ? NewOrderId() : orderId;
 			return PostPaymentReconciled(GetCredentialsForCall(clinicNum),PaySimpleApi.MakeNewPaymentData(PIn.Long(accountId),payAmt,cvv,orderId),
 				orderId,PIn.Long(accountId),psCustomerId,0,false,CreditCardSource.PaySimple);
 		}
@@ -564,7 +564,7 @@ namespace OpenPmsDentalBusiness {
 		///If pat is null, we will make a one time payment for an UNKNOWN patient.  This is currently only intended for prepaid insurance cards.
 		///Returns the ApiResponse based on what is given us by PaySimple.</summary>
 		public static ApiResponse MakePaymentACH(Patient pat,CreditCard cc,decimal payAmt,string routingNumber,string acctNumber,string bankName,
-			bool isCheckings,bool isOneTimePayment,long clinicNum=-1)
+			bool isCheckings,bool isOneTimePayment,long clinicNum=-1,string orderId="")
 		{
 			ValidateProgram(clinicNum);
 			if(pat==null || pat.PatNum==0) {
@@ -592,7 +592,7 @@ namespace OpenPmsDentalBusiness {
 					HandlePaySimpleException(ex,psCustomerId);
 				}
 			}
-			string orderId=NewOrderId();
+			orderId=string.IsNullOrEmpty(orderId) ? NewOrderId() : orderId;
 			return PostPaymentReconciled(GetCredentialsForCall(clinicNum),PaySimpleApi.MakeNewPaymentACHData(PIn.Long(cc.PaySimpleToken),payAmt,orderId),
 				orderId,PIn.Long(cc.PaySimpleToken),0,pat.PatNum,true,GetPaymentSource(cc.CCSource,isAch:true));
 		}

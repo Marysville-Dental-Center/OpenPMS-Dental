@@ -60,9 +60,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				body["DepositNum"]=depositToSave.DepositOld.DepositNum;
 			}
 			body["DateDeposit"]=PaymentSaves.ToDate(deposit.DateDeposit);
-			body["BankAccountInfo"]=deposit.BankAccountInfo??"";
+			body["BankAccountInfo"]=GetBankAccountInfo(deposit.BankAccountInfo);
 			body["Memo"]=VendorDirect.CardNote.WithoutCardNumbers(deposit.Memo,null);
-			body["Batch"]=deposit.Batch??"";
+			body["Batch"]=VendorDirect.CardNote.WithoutCardNumbers(deposit.Batch,null);
 			body["DepositAccountNum"]=deposit.DepositAccountNum;
 			if(depositToSave.ListPayments!=null) {
 				body["Payments"]=new JsonArray(depositToSave.ListPayments.Select(x => (JsonNode?)new JsonObject { ["PayNum"]=x.PayNum,["PayAmt"]=PaymentSaves.ToMoney(x.PayAmt) }).ToArray());
@@ -84,6 +84,16 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
 			}
 			return body;
+		}
+
+		///<summary>The practice's own bank number, or a clinic's, stays whole, also when it looks like a card's: the window fills the field with it, and the slip has it. Anything else in the field is masked
+		///like a note.</summary>
+		private static string GetBankAccountInfo(string? bankAccountInfo) {
+			string masked=VendorDirect.CardNote.WithoutCardNumbers(bankAccountInfo,null);
+			if(masked==(bankAccountInfo??"")) {
+				return masked;
+			}
+			return VendorDirect.CardNote.WithoutCardNumbers(bankAccountInfo,null,Clinics.GetDeepCopy().Select(x => x.BankNumber).Append(PrefC.GetString(PrefName.PracticeBankNumber)).ToArray());
 		}
 
 		///<summary>The ETag of the deposit with what is on it. Throws when someone else changed one of its own columns since the window read them.</summary>
@@ -110,7 +120,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>The automatic deposit of an insurance payment, made and changed with that payment in one call.</summary>
 		public static ClaimPaymentAutoDeposit ToAutomatic(Deposit deposit) {
-			return new ClaimPaymentAutoDeposit { DateDeposit=DateOnly.FromDateTime(deposit.DateDeposit),Batch=deposit.Batch??"",DepositAccountNum=deposit.DepositAccountNum };
+			return new ClaimPaymentAutoDeposit { DateDeposit=DateOnly.FromDateTime(deposit.DateDeposit),Batch=VendorDirect.CardNote.WithoutCardNumbers(deposit.Batch,null),DepositAccountNum=deposit.DepositAccountNum };
 		}
 	}
 }

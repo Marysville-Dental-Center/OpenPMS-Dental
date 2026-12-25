@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
 	using RepeatCharge=OpenPmsDentalBusiness.RepeatCharge;
@@ -39,6 +40,16 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			body["UnearnedTypes"]=ToTypes(repeatCharge.UnearnedTypes);
 			if(billingCycleDay!=null) {
 				body["BillingCycleDay"]=billingCycleDay.Value;
+			}
+			if(PrefC.GetBoolSilent(PrefName.DistributorKey,false)) {//only a distributor's database has these; anywhere else the API refuses them
+				if(Regex.IsMatch(repeatCharge.ProcCode??"","^Z[0-9]{3,}$",RegexOptions.CultureInvariant)) {
+					body["Npi"]=repeatCharge.Npi??"";
+					body["ErxAccountId"]=repeatCharge.ErxAccountId??"";
+					body["ProviderName"]=repeatCharge.ProviderName??"";
+				}
+				if(repeatCharge.ChargeAmtAlt>=0) {//-1 is none
+					body["ChargeAmtAlt"]=PaymentSaves.ToMoney(repeatCharge.ChargeAmtAlt);
+				}
 			}
 			foreach(string code in listAnswered) {
 				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);

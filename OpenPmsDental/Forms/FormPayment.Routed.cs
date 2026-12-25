@@ -77,21 +77,11 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g("Payments","Invalid Payment Date"));
 				return false;
 			}
-			if(PayNumRefunded!=0 && _paymentStored==null && !SaveRefundRouted(accountNum)) {
-				return false;
-			}
-			if(!SaveRefundAdjustments()) {
-				return false;
+			if(PayNumRefunded!=0 && _paymentStored==null) {
+				return SaveRefundRouted(accountNum);
 			}
 			PaymentStored? paymentStored=null;
-			bool isRefundStored=PayNumRefunded!=0;
-			if(isRefundStored && !IsRefundToFinish()) {
-				return true;
-			}
 			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Save(MakePaymentToSave(accountNum),LedgerL.Ask)) || paymentStored==null) {
-				if(isRefundStored) {
-					MsgBox.Show(this,"The refund itself is saved. What you typed besides, for example the check number, is not yet: press Save again.");
-				}
 				return false;
 			}
 			TakeStored(paymentStored);
@@ -119,30 +109,9 @@ namespace OpenPmsDental {
 		}
 
 		#region Refund
-		///<summary>The refund as staff typed it, for what refundPayment does not take: a check's number and bank, and a surcharge. They follow in a second save.</summary>
-		private Payment? _paymentRefundTyped;
-
-		///<summary>A refund to the card was recorded with the card company's answer: the adjustments that go with it are saved with the first Save after it, once. Not before the void of a closing
-		///window: work that is not refunded after all keeps its price.</summary>
-		private bool SaveRefundAdjustments() {
-			if(PayNumRefunded==0 || _paymentStored==null || _paymentRefundTyped!=null || ListAdjustmentsRefund.Count==0 || _isVoidingOnClose) {
-				return true;
-			}
-			if(!LedgerL.TrySave(this,() => AdjustmentSaves.CreateMany(ListAdjustmentsRefund,_payment.PatNum,ListAdjustmentsRefund,false,ListAnsweredRefund,LedgerL.Ask))) {
-				MsgBox.Show(this,"The refund to the card is saved. The adjustments that go with it are not yet: press Save again.");
-				return false;
-			}
-			ListAdjustmentsRefund=new List<Adjustment>();
-			return true;
-		}
-
+		///<summary>Add Refund, given back without a card: the refund, and the adjustments that go with it, in one save. A refund to the card is recorded with the card company's answer, its adjustments
+		///too.</summary>
 		private bool SaveRefundRouted(long accountNum) {
-			string problem=PaymentSaves.GetRefundProblem(_payment);
-			if(problem!="") {
-				MessageBox.Show(this,problem);
-				return false;
-			}
-			Payment paymentTyped=_payment.Clone();
 			PaymentToSave paymentToSave=MakePaymentToSave(accountNum);
 			paymentToSave.ListAnswered.AddRange(ListAnsweredRefund);
 			PaymentStored? paymentStored=null;
@@ -150,21 +119,8 @@ namespace OpenPmsDental {
 				return false;
 			}
 			TakeStored(paymentStored);
-			_paymentRefundTyped=paymentTyped;
 			ListAdjustmentsRefund=new List<Adjustment>();//saved with it
 			return true;
-		}
-
-		///<summary>Whether something of the stored refund is still to be saved; puts it into the payment.</summary>
-		private bool IsRefundToFinish() {
-			if(_paymentRefundTyped==null || _paymentStored==null) {//Save pressed again: what the window has now
-				return true;
-			}
-			_payment.CheckNum=_paymentRefundTyped.CheckNum;
-			_payment.BankBranch=_paymentRefundTyped.BankBranch;
-			_payment.MerchantFee=_paymentRefundTyped.MerchantFee;
-			_paymentRefundTyped=null;
-			return _payment.CheckNum!=_paymentStored.CheckNum || _payment.BankBranch!=_paymentStored.BankBranch || !CompareDouble.IsEqual(_payment.MerchantFee,_paymentStored.MerchantFee);
 		}
 		#endregion Refund
 	}

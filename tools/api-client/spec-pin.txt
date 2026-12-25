@@ -115,8 +115,10 @@
 # (docs/specs/api-accounting-time-supplies.md, 3.1 and 5.1), specified before the service serves them.
 # MA-ROUTE-17 to ecfd239 with what became of the text that confirms an opt-out (docs/specs/settings-made-to-work.md, section 2), in the answers of savePatientEdit, updatePatient
 # and createCommOptOut, specified before the service sends it.
+# MA-ROUTE-LEDGER, second round, to 8bd0e09 with what its first round had asked for (docs/port-notes/MA-ROUTE-LEDGER.md, Closed by the API): a void without its original, an amount corrected
+# in X-Charge, a refund's adjustments with its card transaction, what somebody has to act on in the list of card transactions, more fields of a repeating charge. No operation added.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=ecfd239a380fe17599668e9547dae2d2f97fed91
+commit=8bd0e09dc4c17738b3b6e231cf48d2db3be75651
 version=1.0.0-draft
-bundle-sha256=608459dbaecc5b19d213388e9109c8ffb98f9e64db4ea5df290eba3b9416c7e8
+bundle-sha256=eb60be9d04052b1c394da82ba73724011991615c5e8b0cc5d27f4e36fb265954

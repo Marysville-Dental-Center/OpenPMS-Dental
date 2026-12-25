@@ -4678,7 +4678,14 @@ namespace OpenPmsDental{
 				}
 				//Try to transfer any patient payment around on the procedures associated to this claim if necessary (e.g. if Open Dental guessed deductible incorrectly).
 				if(Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today,true)) {
-					PaymentEdit.MakeIncomeTransferForClaimProcs(_patient.PatNum,_listClaimProcsForClaim);
+					if(OpenPmsDentalBusiness.Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: after the claim's save; what the API refuses is shown, the claim stays saved
+						if(PrefC.MakeIncomeTransferOnClaimReceived() && _listClaimProcsForClaim.Count>0) {
+							LedgerL.TrySave(this,() => OpenPmsDentalBusiness.Api.Ledger.PaymentSaves.TransferForClaim(_claim,_patient.PatNum,_claim.ClaimNum));
+						}
+					}
+					else {
+						PaymentEdit.MakeIncomeTransferForClaimProcs(_patient.PatNum,_listClaimProcsForClaim);
+					}
 				}
 				//Open Dental 26.1: recalculate the next insurance's claims after a claim of any ordinal is received, not only after a primary claim.
 				//CLAIMS-MOVE-5 follow-up (G15): a receive as no payment by the API's send or print recalculated the next insurance's claims itself.

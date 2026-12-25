@@ -18,6 +18,7 @@ using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
 using VendorDirectTests;
 
@@ -334,7 +335,7 @@ namespace BPAYTests {
 			});
 		}
 
-		///<summary>Add Refund for work that was not performed, given back to the card: the refund is recorded with the card company's answer, its adjustments with Save.</summary>
+		///<summary>Add Refund for work that was not performed, given back to the card: the refund and its adjustments are recorded with the card company's answer.</summary>
 		[TestMethod]
 		public void Routed_ARefundToTheCard_SavesItsAdjustmentsOnce() {
 			Patient patient=BPayDb.CreatePatient("Refund");
@@ -356,7 +357,6 @@ namespace BPAYTests {
 					LedgerWindowRig.WithOpen(formPayment,() => {
 						LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="-50.00";
 						formPayment.MakePayConnectTransaction();
-						Assert.AreEqual(0,GetRequests(kit).Count(x => x.StartsWith("POST /adjustments",StringComparison.Ordinal)),"Cancel may still void it.");
 						LedgerWindowRig.Call(formPayment,"butSave_Click");
 						dialogResult=formPayment.DialogResult;
 					});
@@ -373,10 +373,143 @@ namespace BPAYTests {
 				JsonObject body=GetBodies(kit,"/Start").Single();
 				Assert.AreEqual("Refund",(string?)body["Kind"],messages);
 				Assert.AreEqual(71,(long)body["OriginalPayNum"]!,messages);
-				Assert.AreEqual(1,GetRequests(kit).Count(x => x.StartsWith("POST /adjustments",StringComparison.Ordinal)),messages);
+				Assert.AreEqual(-50m,(decimal)body["Adjustments"]![0]!["AdjAmt"]!,messages);
+				Assert.AreEqual(1,GetBodies(kit,"/Result").Single()["AdjustmentNotes"]!.AsArray().Count,messages);
+				Assert.AreEqual(0,GetRequests(kit).Count(x => x.StartsWith("POST /adjustments",StringComparison.Ordinal)),"Not once more. "+messages);
 				Assert.IsFalse(GetRequests(kit).Any(x => x.EndsWith("/Refund",StringComparison.Ordinal)),messages);
 				CollectionAssert.AreEquivalent(new List<decimal> { 50m,-50m },GetAmounts(kit),messages);
 				AssertNothingInTheDatabase(patient,messages);
+			});
+		}
+
+		///<summary>Each company gets our Reference as its order or invoice number, so that its list, ours and an alert name a transaction alike.</summary>
+		[TestMethod]
+		public void Routed_EveryCompanyGetsOurReference() {
+			foreach(string processor in new[] { "PayConnect","PaySimple" }) {
+				Patient patient=BPayDb.CreatePatient("Reference");
+				Action<FormPayment> action=SetUpEveryProcessor(patient)[processor];
+				WithApi(kit => {
+					int countBefore=_fakeHttpHandler.Requests.Count;
+					List<string> listMessages=Sell(patient,action,x => LedgerWindowRig.Call(x,"butSave_Click"));
+					string reference=(string)GetBodies(kit,"/Result").Single()["Reference"]!;
+					Assert.IsTrue(_fakeHttpHandler.Requests.Skip(countBefore).Any(x => (x.Body??"").Contains("\""+reference+"\"")),processor+" "+reference+"\n"+string.Join("\n",listMessages));
+				});
+			}
+			string xml=EdgeExpress.CNP.BuildRequestXml(new OpenPmsDentalBusiness.WebTypes.Shared.XWeb.WebPaymentProperties(),EdgeExpressTransType.CreditVoid,new Patient { PatNum=5,FName="Pat",LName="Example" },50,"",false,"","T94",false,"",null,null,"OP904");
+			StringAssert.Contains(xml,"<INVOICENO>OP904</INVOICENO>");
+			xml=EdgeExpress.CNP.BuildRequestXml(new OpenPmsDentalBusiness.WebTypes.Shared.XWeb.WebPaymentProperties(),EdgeExpressTransType.CreditVoid,new Patient { PatNum=5,FName="Pat",LName="Example" },50,"",false,"","T94",false,"",null,null);
+			StringAssert.Contains(xml,"<INVOICENO>PAT5</INVOICENO>","With the area off nothing changes.");
+		}
+
+		///<summary>X-Charge's adjustment changes the payment that the charge is on; on a payment without one it is not even started.</summary>
+		[TestMethod]
+		public void Routed_AnAdjustmentAtXCharge_ChangesItsPayment() {
+			Patient patient=BPayDb.CreatePatient("Adjust");
+			WithApi(kit => {
+				LedgerWindowRig.Run(() => {
+					using FormPayment formPayment=new FormPayment(patient,new Family(new List<Patient> { patient }),new Payment { PayNum=71,PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today,PayType=_payType },false);
+					kit.StorePayment(new Payment { PayNum=71,PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today });
+					LedgerWindowRig.Set(formPayment,"_paymentStored",new Payment { PayNum=71,PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today });
+					LedgerWindowRig.Set(formPayment,"_listDefsPaymentType",Defs.GetDefsForCategory(DefCat.PaymentTypes,true));//as Load does
+					LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="40.00";
+					LedgerWindowRig.Get<Control>(formPayment,"textDate").Text=DateTime.Today.ToShortDateString();
+					Assert.AreEqual(CardKinds.Adjust,typeof(FormPayment).GetMethod("GetXChargeKind",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!.Invoke(null,new object[] { 6 }));
+					Assert.AreEqual(true,LedgerWindowRig.Call(formPayment,"StartCard",CardKinds.Adjust,CreditCardSource.XServer,40m,"",null,null,null));
+				});
+				JsonObject body=GetBodies(kit,"/Start").Single();
+				Assert.AreEqual("Adjust",(string?)body["Kind"]);
+				Assert.AreEqual(71,(long)body["Payment"]!["PayNum"]!);
+				Assert.AreEqual(40m,(decimal)body["Amount"]!);
+			});
+		}
+
+		///<summary>A void typed as a new payment, of a charge that no payment here has: the payment is the void, today, with the number that staff typed.</summary>
+		[TestMethod]
+		public void Routed_AVoidTypedAsANewPayment_IsThatPayment() {
+			foreach(bool isRefundVoided in new[] { false,true }) {
+				Patient patient=BPayDb.CreatePatient("VoidNew");
+				SetUpPayConnect();
+				CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:"tok-1");
+				WithApi(kit => {
+					Payment payment=MakeUnstored(patient);
+					AnswerSales();
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						FormPayment formPayment=Open(patient,payment);
+						LedgerWindowRig.WithOpen(formPayment,() => {
+							LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text=isRefundVoided ? "50.00" : "-50.00";
+							formPayment.MakePayConnectTransaction();
+						});
+					},funcDialog:form => {
+						if(!(form is FormPayConnect2)) {
+							return false;
+						}
+						LedgerWindowRig.Get<RadioButton>(form,"radioVoid").Checked=true;
+						LedgerWindowRig.Get<Control>(form,"textRefNumber").Text="77001";
+						return PressSaveOn<FormPayConnect2>(form);
+					});
+					string messages=string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+					JsonObject body=GetBodies(kit,"/Start").Single();
+					Assert.AreEqual("Void",(string?)body["Kind"],messages);
+					Assert.AreEqual("77001",(string?)body["OriginalTransactionID"],messages);
+					Assert.AreEqual(50m,(decimal)body["Amount"]!,messages);
+					Assert.AreEqual(isRefundVoided ? 50m : -50m,(decimal)body["Payment"]!["Splits"]![0]!["SplitAmt"]!,messages);
+					Assert.AreEqual(DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),(string?)body["Payment"]!["PayDate"],messages);
+					CollectionAssert.AreEqual(new List<decimal> { isRefundVoided ? 50m : -50m },GetAmounts(kit),messages);
+					AssertNothingInTheDatabase(patient,messages);
+				});
+			}
+		}
+
+		///<summary>The number that Cancel voids: the card transaction's, then the payment's own, then its web pages' rows, and the note last. Two of them in one place: nothing is voided.</summary>
+		[TestMethod]
+		public void Routed_TheNumberToVoid_ComesFromTheFirstPlaceThatHasOne() {
+			Patient patient=BPayDb.CreatePatient("VoidOrder");
+			SetUpPayConnect();
+			AnswerSales();
+			WithApi(kit => {
+				string numberOfNote="";
+				string getNumber(string externalId,string note,params string[] arrayRows) {
+					string number="";
+					CardNumbersOfPayment.FuncGetOverride=x => arrayRows.ToList();
+					try {
+						LedgerWindowRig.Run(() => {
+							using FormPayment formPayment=new FormPayment(patient,new Family(new List<Patient> { patient }),new Payment { PayNum=71,PatNum=patient.PatNum,PayAmt=50,ExternalId=externalId,PayNote=note,
+								PaymentSource=CreditCardSource.PayConnect },false);
+							LedgerWindowRig.Get<Control>(formPayment,"textNote").Text=note;
+							object?[] arrayArgs={ null,null };
+							bool isFound=(bool)typeof(FormPayment).GetMethod("TryGetNumberToVoid",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formPayment,arrayArgs)!;
+							number=isFound ? (string)arrayArgs[0]! : "unclear";
+							CardTransactionToVoid cardTransactionToVoid=(CardTransactionToVoid)arrayArgs[1]!;
+							numberOfNote=cardTransactionToVoid.RefNum+cardTransactionToVoid.TransactionId;
+						});
+					}
+					finally {
+						CardNumbersOfPayment.FuncGetOverride=null;
+					}
+					return number;
+				}
+				kit.StorePayment(new Payment { PayNum=71,PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today });
+				Assert.AreEqual("EXT-1",getNumber("EXT-1","Ref Number: 1\r\nRef Number: 2","ROW-1","ROW-2"));
+				Assert.AreEqual("ROW-1",getNumber("","Ref Number: 1\r\nRef Number: 2","ROW-1"));
+				Assert.AreEqual("unclear",getNumber("","Ref Number: 1","ROW-1","ROW-2"));
+				Assert.AreEqual("",getNumber("","Ref Number: 1"),"The note's is taken as the note has it.");
+				Assert.AreEqual("unclear",getNumber("","Ref Number: 1\r\nRef Number: 2"));
+				//Older payments, saved again after somebody typed in their note: X-Charge, PayConnect and Global Payments V1's terminal.
+				foreach(string note in new[] { "RESULT=SUCCESS\r\nTYPE=Purchase\r\nXCTRANSACTIONID=77001\r\nACCOUNT=XXXXXXXXXXXX1111\r\nAPPROVEDAMOUNT=50.00",
+					"Transaction Type: SALE\r\nStatus: Approved\r\nAmount: $50.00\r\nAccount: XXXXXXXXXXXX1111\r\nRef Number: 77001",
+					"TRANSACTIONTYPE: CreditSale\r\nRESULTMSG: Success\r\nAPPROVEDAMOUNT: 50.00\r\nTRANSACTIONID: 77001" })
+				{
+					string noteSaved=CardNote.WithoutCardNumbers("Card 4111 1111 1111 1111 on file\r\n"+note+"\r\nCalled 425-555-0123",note);
+					Assert.IsFalse(noteSaved.Contains("4111 1111"),noteSaved);
+					Assert.AreEqual("",getNumber("",noteSaved),note);
+					Assert.AreEqual("77001",numberOfNote,note);
+				}
+				kit.Api.Documents["/cardtransactions/12"]=new JsonObject { ["CardTransactionNum"]=12,["Reference"]="OP12",["Kind"]="Sale",["Source"]="PayConnect",["ClinicNum"]=0,["PatNum"]=patient.PatNum,["Amount"]=50,
+					["State"]="Approved",["AccountState"]="Written",["UserNum"]=1,["DateTimeStarted"]="2026-12-01T09:00:00-08:00",["PayNum"]=71,["TransactionID"]="CARD-1",["ComputerName"]="WS-EXAMPLE" };
+				kit.GetWhole("payments",71)["CardTransactionNums"]=new JsonArray(12);
+				Assert.AreEqual("CARD-1",getNumber("EXT-1","Ref Number: 1","ROW-1"));
+				kit.Api.Documents["/cardtransactions/12"]["TransactionID"]="OP12";
+				Assert.AreEqual("EXT-1",getNumber("EXT-1","Ref Number: 1","ROW-1"),"The company gave none: our Reference is not its number.");
 			});
 		}
 

@@ -46,6 +46,8 @@ namespace OpenPmsDental {
 		///<summary>MA-ROUTE-LEDGER, set by the opener while the ledger is saved through the OpenPMS API: called just before PaySimple is asked, with the kind, the amount and whether it is a bank account.
 		///False: it must not be asked. The opener ends the transaction when this window is closed.</summary>
 		public Func<string,decimal,bool,bool> FuncStartCard;
+		///<summary>With FuncStartCard: our Reference of the transaction that was started, which PaySimple gets as the order's number.</summary>
+		public Func<string> FuncGetReference;
 		///<summary>With FuncStartCard: the card or bank account to save with the transaction's result, null for none.</summary>
 		public CreditCard CreditCardToSave;
 		///<summary>MA-ROUTE-LEDGER: the number of the charge that a void or refund was asked for, as staff typed it.</summary>
@@ -399,7 +401,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					apiResponseRetVal=PaySimple.MakePaymentACH(_patient,_creditCard,PIn.Decimal(textAmountACH.Text),textRoutingNumber.Text,textCheckSaveNumber.Text,
-						textBankName.Text,radioCheckings.Checked,checkOneTimePaymentACH.Checked,_clinicNum);
+						textBankName.Text,radioCheckings.Checked,checkOneTimePaymentACH.Checked,_clinicNum,FuncGetReference?.Invoke()??"");
 				}
 			}
 			catch(PaySimpleException ex) {
@@ -629,7 +631,7 @@ namespace OpenPmsDental {
 						//If _patCur is null or the PatNum is 0, we will make a one time payment for an UNKNOWN patient.  
 						//This is currently only intended for prepaid insurance cards.
 						apiResponseRetVal=PaySimple.MakePayment((_patient==null ? 0 : _patient.PatNum),_creditCard,PIn.Decimal(textAmount.Text),textCardNumber.Text
-							,new DateTime(expYear,expMonth,1),checkOneTimePayment.Checked,textZipCode.Text,textSecurityCode.Text,_clinicNum,_carrierName);
+							,new DateTime(expYear,expMonth,1),checkOneTimePayment.Checked,textZipCode.Text,textSecurityCode.Text,_clinicNum,_carrierName,FuncGetReference?.Invoke()??"");
 						break;
 					case PaySimple.TransType.AUTH:
 						if(!StartCard(_isAddingCard ? CardKinds.SaveCard : CardKinds.Authorize,isAch:false)) {

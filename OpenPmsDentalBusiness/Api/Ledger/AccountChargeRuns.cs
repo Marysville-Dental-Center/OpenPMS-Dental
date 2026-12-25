@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using OpenPmsDentalBusiness.Api.Procs;
@@ -41,6 +42,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		public static WorkflowBillingChargeRun UndoLate(object saved,DateTime dateCharge) {
 			return Start(saved,ApiOperations.UndoLateCharges,new JsonObject { ["ChargeDate"]=PaymentSaves.ToDate(dateCharge) },null);
+		}
+
+		private const string CodeRunStopped="run_stopped";
+
+		///<summary>The run that keeps a new one from starting because it did not get to its end, from the API's refusal; 0 for any other. Undo it, or go on with it.</summary>
+		public static long GetRunNumStopped(ApiException apiException) {
+			return apiException.Code==CodeRunStopped ? apiException.RunNum : 0;
 		}
 
 		///<summary>Goes on with a run that was stopped or failed on its way, with its own settings: a family it has dealt with is left out.</summary>

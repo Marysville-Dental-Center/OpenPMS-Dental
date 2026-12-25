@@ -50,6 +50,21 @@ namespace VendorDirectTests.CardNumbers {
 			Assert.IsFalse(CardNumberMask.IsSameNumber("","XXXXXXXXXXXX2222"));
 		}
 
+		///<summary>The API's rule for a number the program gives a card company: 12 to 19 digits whose check digit is right, anywhere, spaces and dashes aside.</summary>
+		[TestMethod]
+		[DataRow("4111111111111111",true)]
+		[DataRow("ORD4111 1111-1111 1111X",true)]
+		[DataRow("999941111111111111119999",true)]
+		[DataRow("4111111111111112",true)]//twelve digits within it have a right check digit
+		[DataRow("4111111111608377",false)]
+		[DataRow("OP904",false)]
+		[DataRow("OPMS-12ab34cd56ef",false)]
+		[DataRow("",false)]
+		[DataRow(null,false)]
+		public void HasCardLikeNumber_AsTheApiLooksForOne(string? text,bool expected) {
+			Assert.AreEqual(expected,CardNumberMask.HasCardLikeNumber(text));
+		}
+
 		[TestMethod]
 		public void WholeOrTooLong_ByTheNumberOfDigits() {
 			Assert.IsTrue(CardNumberMask.IsWholeNumber("4111 1111 1111 1111"));

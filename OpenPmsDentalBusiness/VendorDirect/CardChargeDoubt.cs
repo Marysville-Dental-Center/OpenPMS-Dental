@@ -148,6 +148,50 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			return listAnswers[listAnswers.Count-1];
 		}
 
+		///<summary>The transaction with a number that is known from elsewhere than the note; the rest as the note has it.</summary>
+		public static CardTransactionToVoid Make(CreditCardSource creditCardSource,string number,CardTransactionToVoid cardTransactionOfNote) {
+			CardTransactionToVoid cardTransactionToVoid=new CardTransactionToVoid { Amount=cardTransactionOfNote.Amount,IsDebit=cardTransactionOfNote.IsDebit };
+			switch(creditCardSource) {
+				case CreditCardSource.PayConnect:
+				case CreditCardSource.PayConnectPortal:
+				case CreditCardSource.PayConnectPaymentPortal:
+				case CreditCardSource.PayConnectPaymentPortalGuest:
+					cardTransactionToVoid.RefNum=number;
+					break;
+				case CreditCardSource.PaySimple:
+				case CreditCardSource.PaySimpleACH:
+				case CreditCardSource.PaySimplePaymentPortal:
+				case CreditCardSource.PaySimplePaymentPortalGuest:
+				case CreditCardSource.PaySimplePaymentPortalACH:
+					cardTransactionToVoid.PaySimplePaymentId=number;
+					break;
+				case CreditCardSource.XServer:
+				case CreditCardSource.XServerPayConnect:
+					cardTransactionToVoid.TransactionId=number;
+					break;
+				case CreditCardSource.EdgeExpressRCM:
+				case CreditCardSource.EdgeExpressCNP:
+				case CreditCardSource.EdgeExpressPaymentPortal:
+				case CreditCardSource.EdgeExpressPaymentPortalGuest:
+					cardTransactionToVoid.TransactionId=number;
+					cardTransactionToVoid.IsEdgeExpress=true;
+					break;
+				case CreditCardSource.MeetInTheCloudTerminal:
+					cardTransactionToVoid.GlobalPaymentsV2Id=number;
+					break;
+				default:
+					return cardTransactionOfNote;
+			}
+			return cardTransactionToVoid;
+		}
+
+		///<summary>Of several transactions of one payment, each with its type, the numbers that could be voided: as ParseNote, an authorization gives way to a charge behind it.</summary>
+		public static List<string> GetNumbersToVoid(IEnumerable<(string Type,string Number)> listTransactions) {
+			List<(string Type,string Number)> listWithNumber=listTransactions.Where(x => !string.IsNullOrWhiteSpace(x.Number)).ToList();
+			return listWithNumber.Where((x,i) => !CardNote.IsAuthorization(x.Type) || !listWithNumber.Skip(i+1).Any(y => CardNote.IsCharge(y.Type,(classType,label) => label))).Select(x => x.Number.Trim())
+				.Distinct(StringComparer.Ordinal).ToList();
+		}
+
 		///<summary>The answers in a text, in their order: a new one begins with a line that the one before has already.</summary>
 		private static List<CardTransactionToVoid> GetAnswers(string? text,Func<string,string,string> translate) {
 			List<CardTransactionToVoid> listAnswers=new List<CardTransactionToVoid>();

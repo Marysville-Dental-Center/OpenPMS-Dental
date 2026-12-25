@@ -46,8 +46,9 @@ namespace OpenPmsDental {
 		}
 
 		#region Start
-		///<summary>Just before the card company is asked. False: don't ask it; the user was told why. Always true with the area off. amount: positive. creditCard: the saved card that is charged.</summary>
-		private bool StartCard(string kind,CreditCardSource creditCardSource,decimal amount,string terminalID="",CreditCard? creditCard=null) {
+		///<summary>Just before the card company is asked. False: don't ask it; the user was told why. Always true with the area off. amount: positive, 0 where it is entered at the terminal or in the
+		///company's form. creditCard: the saved card that is charged. numberOriginal: the number that staff typed of what a void undoes. funcGetProcessorReference: as in CardStart.</summary>
+		private bool StartCard(string kind,CreditCardSource creditCardSource,decimal amount,string terminalID="",CreditCard? creditCard=null,string? numberOriginal=null,Func<string>? funcGetProcessorReference=null) {
 			if(!LedgerCalls.IsOn()) {
 				return true;
 			}
@@ -56,15 +57,21 @@ namespace OpenPmsDental {
 				return false;
 			}
 			amount=Math.Abs(amount);
-			CardStart cardStart=new CardStart(kind,creditCardSource,_payment.ClinicNum,amount) { TerminalID=terminalID,CreditCardNum=creditCard?.CreditCardNum??0 };
+			//An insurer's card always has its amount. PayConnect's own form asks for it; its terminal and a saved card need it.
+			bool isAmountLater=amount==0 && !IsInsurersCard() && (creditCardSource==CreditCardSource.XServer || creditCardSource==CreditCardSource.EdgeExpressRCM || funcGetProcessorReference!=null);
+			CardStart cardStart=new CardStart(kind,creditCardSource,_payment.ClinicNum,isAmountLater ? (decimal?)null : amount) { TerminalID=terminalID,
+				CreditCardNum=funcGetProcessorReference!=null ? 0 : creditCard?.CreditCardNum??0,FuncGetProcessorReference=funcGetProcessorReference };
 			if(IsInsurersCard()) {
 				cardStart.ClaimPaymentCarrier=CarrierNameOfCard;
 				cardStart.PayDate=DatePayOfCard;
+				if(kind==CardKinds.Void) {
+					cardStart.OriginalTransactionID=(numberOriginal??"").Trim();
+				}
 			}
 			else {
 				cardStart.PatNum=_payment.PatNum;
 				if(kind==CardKinds.Void) {
-					if(!SetOriginal(cardStart)) {
+					if(!SetOriginal(cardStart,amount,(numberOriginal??"").Trim())) {
 						return false;
 					}
 				}
@@ -72,6 +79,8 @@ namespace OpenPmsDental {
 					cardStart.Payment=MakeCardDraft(kind,creditCardSource,amount);
 					if(kind==CardKinds.Refund && PayNumRefunded!=0 && _approvedPaymentState==null) {//Add Refund, given back to the card
 						cardStart.OriginalPayNum=PayNumRefunded;
+						cardStart.ListAdjustments=ListAdjustmentsRefund;//written with the approval
+						cardStart.ListAnsweredAdjustments=ListAnsweredRefund;
 					}
 				}
 			}
@@ -84,11 +93,17 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>What a void undoes: the transaction of this window, or the one the stored payment has. What was typed since the charge is saved first, because the void gives back what is stored.
-		///</summary>
-		private bool SetOriginal(CardStart cardStart) {
+		///A void typed as a new payment is of a charge that is not here: the payment itself is the void then.</summary>
+		private bool SetOriginal(CardStart cardStart,decimal amount,string numberOriginal) {
 			if(_payment.PayNum==0 && _cardRunApproved==null) {
-				MsgBox.Show(this,"Open the payment that the card was charged on, and void it there. A void typed as a new payment is not recorded.");
-				return false;
+				cardStart.OriginalTransactionID=numberOriginal;
+				//The other companies' voids go by the sign of the amount that was typed, as the program always did; X-Charge says only afterwards what it voided.
+				bool isVoidingRefund=cardStart.Source==CreditCardSource.XServer
+					? MsgBox.Show(this,MsgBoxButtons.YesNo,"Does this void take back a refund, so that the money is charged again? Click No for the void of a charge.")
+					: PIn.Double(textAmount.Text)>0;
+				cardStart.Payment=MakeCardDraft(CardKinds.Void,cardStart.Source,isVoidingRefund ? -amount : amount);
+				cardStart.Payment.PaymentCur.PayDate=DateTime.Today;
+				return true;
 			}
 			if(_payment.PayNum!=0 && IsNew && !_isVoidingOnClose && !SavePaymentToDb()) {
 				return false;
@@ -101,18 +116,26 @@ namespace OpenPmsDental {
 			return LedgerL.TrySave(this,() => cardStart.OriginalTransactionNum=CardTransactionCalls.GetNumToVoid(_payment.PayNum));
 		}
 
-		///<summary>The payment as an approval is to write it: this window's, or, when that one has an approved charge already, another one of today.</summary>
+		///<summary>The payment as an approval is to write it: this window's, or, when that one has an approved charge already, another one of today. A void and a refund are negative, unless amount is: the
+		///void of a refund.</summary>
 		private PaymentToSave MakeCardDraft(string kind,CreditCardSource creditCardSource,decimal amount) {
 			bool isOwn=_approvedPaymentState!=null;
 			DateTime datePay=PIn.Date(textDate.Text);
 			long payType=GetPayTypeForRun(creditCardSource);
-			Payment payment=new Payment { PatNum=_payment.PatNum,ClinicNum=_payment.ClinicNum,PayAmt=(double)(kind==CardKinds.Refund ? -amount : amount),PayType=payType,
+			Payment payment=new Payment { PatNum=_payment.PatNum,ClinicNum=_payment.ClinicNum,PayAmt=(double)(kind==CardKinds.Refund || kind==CardKinds.Void ? -amount : amount),PayType=payType,
 				PayDate=isOwn || datePay.Year<1880 ? DateTime.Today : datePay };
 			List<PaySplit> listPaySplits=_listPaySplits.FindAll(x => !CompareDouble.IsZero(x.SplitAmt));
 			if(listPaySplits.Count==0) {
 				listPaySplits.Add(MakeOneSplit());
 			}
-			listPaySplits=Payments.GetSplitsForAmount(listPaySplits,payment.PayAmt);
+			if(amount==0) {//entered at the terminal: one split of nothing, which takes what is approved
+				listPaySplits=new List<PaySplit> { listPaySplits[0].Copy() };
+				listPaySplits[0].SplitNum=0;
+				listPaySplits[0].SplitAmt=0;
+			}
+			else {
+				listPaySplits=Payments.GetSplitsForAmount(listPaySplits,payment.PayAmt);
+			}
 			if(isOwn) {
 				listPaySplits.ForEach(x => x.SplitNum=0);
 			}
@@ -135,6 +158,8 @@ namespace OpenPmsDental {
 					return CardKinds.Force;
 				case 5:
 					return CardKinds.Authorize;
+				case 6:
+					return CardKinds.Adjust;
 				case 7:
 					return CardKinds.Void;
 				default:
@@ -180,7 +205,11 @@ namespace OpenPmsDental {
 		}
 
 		private void EndCard(string result) {
-			EndCard(new CardOutcome(result));
+			CardOutcome cardOutcome=new CardOutcome(result);
+			if(result==CardOutcome.Declined && _cardRun?.Start.Source==CreditCardSource.EdgeExpressRCM) {
+				cardOutcome.CardToSave=_creditCardToSave;//Global Payments V1's terminal gives a card's token with a decline too
+			}
+			EndCard(cardOutcome);
 		}
 
 		///<summary>A transaction that was sent and that nothing has ended.</summary>
@@ -192,11 +221,49 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Our number of the transaction that was started, for the card company: the list of card transactions, the alerts and the company name it alike. "" with the area off.</summary>
+		private string GetReferenceOfRun() {
+			return _cardRun?.Reference??"";
+		}
+
 		///<summary>The charge that a void or refund was asked for, by the number the processor was asked with. Nothing with the area off, or when nothing was started.</summary>
 		private void AddNumberOriginal(string? number) {
 			if(_cardRun!=null && !string.IsNullOrWhiteSpace(number)) {
 				_cardRun.Start.ListNumbersOriginal.Add(number);
 			}
+		}
+
+		///<summary>With the area on: the number of the charge that a void of this payment undoes, from the first source that has one: the payment's card transaction, the payment itself, its rows of the web
+		///pages, and its note last. False, and staff are told, when a source names more than one, or the API can't be asked.</summary>
+		private bool TryGetNumberToVoid(out string number,out CardTransactionToVoid cardTransactionOfNote) {
+			cardTransactionOfNote=_cardAnswer=="" ? CardTransactionToVoid.ParseNote(textNote.Text) : CardTransactionToVoid.Parse(_cardAnswer);
+			string numberFound="";
+			CardOutcome? cardOutcome=_cardRunApproved?.Outcome;
+			if(cardOutcome!=null) {//of this window
+				numberFound=cardOutcome.TransactionID;
+			}
+			else if(_payment.PayNum!=0 && !LedgerL.TrySave(this,() => numberFound=CardTransactionCalls.GetNumberToVoid(_payment.PayNum))) {
+				number="";
+				return false;
+			}
+			if(numberFound=="") {
+				numberFound=_payment.ExternalId??"";
+			}
+			if(numberFound=="" && _payment.PayNum!=0) {
+				List<string> listNumbers=CardNumbersOfPayment.Get(_payment.PayNum);
+				if(listNumbers.Count>1) {
+					number="";
+					ShowVoidUnclear();
+					return false;
+				}
+				numberFound=listNumbers.FirstOrDefault()??"";
+			}
+			number=numberFound;
+			if(number=="" && cardTransactionOfNote.IsUnclear) {
+				ShowVoidUnclear();
+				return false;
+			}
+			return true;
 		}
 
 		///<summary>The processor's number, from its answer. CardTransactionCalls takes it out again when it is the number of the charge that a void or refund undoes.</summary>
@@ -212,6 +279,7 @@ namespace OpenPmsDental {
 			bool hasSurcharge=_payment.PaymentSource==CreditCardSource.PayConnect && PayConnect2.GetIntegrationType(_payment.ClinicNum)==1;
 			return new CardOutcome(CardOutcome.Approved) {
 				TransactionID=GetTransactionID(answer),Amount=(decimal)Math.Abs(amount),PayNote=note,Receipt=receipt,ProcessorNote=_payment.ProcessorNote??"",MerchantFee=hasSurcharge ? (decimal)Math.Abs(_payment.MerchantFee) : 0,
+				AdjustmentNotes=_cardRun?.Start.ListAdjustments.ConvertAll(x => x.AdjNote??"")??new List<string>(),
 				PaymentStatus=_payment.PaymentSource==CreditCardSource.PaySimpleACH ? PaymentStatus.PaySimpleAchPosted : PaymentStatus.None,
 				XWebResponseNum=_payment.PaymentSource==CreditCardSource.EdgeExpressCNP && _xWebResponse!=null ? _xWebResponse.XWebResponseNum : 0,CardToSave=_creditCardToSave
 			};
@@ -268,7 +336,18 @@ namespace OpenPmsDental {
 			cardOutcome.PaymentStatus=PaymentStatus.None;
 			CardRun? cardRun=_cardRun;
 			EndCard(cardOutcome,isOther:true);
+			TellAdjustmentsKept(cardRun?.Recorded?.KeptAdjNums);
 			return new Payment { PayNum=cardRun?.Recorded?.PayNum??0,PatNum=payment.PatNum,ClinicNum=payment.ClinicNum,PayDate=DateTime.Today,PayAmt=payment.PayAmt<0 ? amount : -amount };
+		}
+
+		///<summary>The void of a refund takes the refund's adjustments off again; those that were entered on an earlier day, or that somebody has changed, paid or locked since, stay, and staff see to them.
+		///</summary>
+		private void TellAdjustmentsKept(List<long>? listAdjNums) {
+			if(listAdjNums==null || listAdjNums.Count==0) {
+				return;
+			}
+			List<string> listLines=Adjustments.GetMany(listAdjNums).ConvertAll(x => x.AdjDate.ToShortDateString()+", "+Defs.GetName(DefCat.AdjTypes,x.AdjType)+", "+x.AdjAmt.ToStringNetFx("c"));
+			MessageBox.Show(this,Lan.g(this,"The refund was voided. These adjustments that were made with it are still on the account. Delete them if the work is not refunded.")+"\r\n\r\n"+string.Join("\r\n",listLines));
 		}
 
 		///<summary>The payment that the API made of an approval becomes this window's, as it is stored. state: not null when it is another payment than the one in this window.</summary>
@@ -282,8 +361,13 @@ namespace OpenPmsDental {
 				LedgerL.TrySave(this,() => state.PaymentOwn=PaymentSaves.Read(payNum).paymentStored.PaymentCur);
 				return;
 			}
-			_cardRunApproved=cardRun;
-			_cardTransactionNumToSave=cardRun.CardTransactionNum;
+			if(cardRun.Start.Kind!=CardKinds.Adjust) {//a void undoes the charge, not its correction
+				_cardRunApproved=cardRun;
+				_cardTransactionNumToSave=cardRun.CardTransactionNum;
+			}
+			if(cardRun.Start.ListAdjustments.Count>0) {
+				ListAdjustmentsRefund=new List<Adjustment>();//saved with it
+			}
 			_payment.PayNum=payNum;
 			_payNumToRead=payNum;
 			ReadRecorded();

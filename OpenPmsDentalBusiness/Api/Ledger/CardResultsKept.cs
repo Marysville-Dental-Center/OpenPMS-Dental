@@ -235,7 +235,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					PayNote=keptResult.PayNote??"",Receipt=keptResult.Receipt??"",AdjustmentNotes=keptResult.AdjustmentNotes??new List<string>() };
 				if(CardTransactionCalls.TrySendKept(keptResult.CardTransactionNum,keptResult.Reference,cardOutcome,out CardTransaction? recorded,out ApiException? exception)) {
 					Delete(keptResult);
-					if(keptResult.IsCardToSave && keptResult.Result==CardOutcome.Approved && recorded!=null && recorded.IsCardSaved!=true) {
+					if(keptResult.IsCardToSave && recorded!=null && recorded.IsCardSaved!=true) {
 						listToTell?.Add(new KeptResultSent(recorded,keptResult.PayNote!=null));
 					}
 					continue;

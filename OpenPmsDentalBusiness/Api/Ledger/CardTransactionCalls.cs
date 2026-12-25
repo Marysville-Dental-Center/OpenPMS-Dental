@@ -22,6 +22,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public const string Refund="Refund";
 		public const string Void="Void";
 		public const string SaveCard="SaveCard";
+		///<summary>X-Charge's adjustment: the amount of a charge that a stored payment has, corrected on that payment.</summary>
+		public const string Adjust="Adjust";
 	}
 
 	///<summary>What a card transaction is started with.</summary>
@@ -29,7 +31,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public string Kind { get; }
 		public CreditCardSource Source { get; }
 		public long ClinicNum { get; }
-		///<summary>Positive, for a refund and a void too; null for SaveCard.</summary>
+		///<summary>Positive, for a refund and a void too; null for SaveCard, and where it is entered at the terminal or in PayConnect's form: it comes with the result.</summary>
 		public decimal? Amount { get; }
 		///<summary>0 for an insurer's card.</summary>
 		public long PatNum { get; set; }
@@ -41,6 +43,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>What a void or a refund undoes: its card transaction, else the payment, 0 for none.</summary>
 		public long OriginalTransactionNum { get; set; }
 		public long OriginalPayNum { get; set; }
+		///<summary>A void of a charge that is not here: the card company's number of it, as staff typed it; "" when they typed none.</summary>
+		public string OriginalTransactionID { get; set; }="";
+		///<summary>A refund of work not performed: the adjustments that take it off, written with the approval. Their notes come again with the result (CardOutcome.AdjustmentNotes).</summary>
+		public List<Adjustment> ListAdjustments { get; set; }=new List<Adjustment>();
+		///<summary>The questions about those adjustments that were answered with Yes.</summary>
+		public List<string> ListAnsweredAdjustments { get; set; }=new List<string>();
+		///<summary>For a company that makes the order's number itself (PayConnect's payment form): asks it for one, once the transaction may be started; null for every other, which gets our Reference.
+		///It throws when the company can't be asked: nothing was sent then.</summary>
+		public Func<string>? FuncGetProcessorReference { get; set; }
 		///<summary>The card company's numbers of what a void or a refund undoes, as the window knows them: what it asked the company with. Some companies answer with that number again; it is not the
 		///void's own.</summary>
 		public List<string> ListNumbersOriginal { get; }=new List<string>();
@@ -141,30 +152,58 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			else if(cardStart.OriginalPayNum!=0) {
 				body["OriginalPayNum"]=cardStart.OriginalPayNum;
 			}
+			else if(cardStart.OriginalTransactionID!="") {
+				body["OriginalTransactionID"]=cardStart.OriginalTransactionID;
+			}
+			if(cardStart.ListAdjustments.Count>0) {
+				body["Adjustments"]=new JsonArray(cardStart.ListAdjustments.Select(x => (JsonNode?)AdjustmentSaves.ToCreate(x)).ToArray());
+			}
 			if(cardStart.ClaimPaymentCarrier!="") {
 				body["ClaimPaymentCarrier"]=cardStart.ClaimPaymentCarrier;
 			}
 			if(cardStart.PayDate.Year>1880) {
 				body["PayDate"]=PaymentSaves.ToDate(cardStart.PayDate);
 			}
-			if(cardStart.Payment!=null) {
-				foreach(string code in cardStart.Payment.ListAnswered) {
-					LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
-				}
+			foreach(string code in (cardStart.Payment?.ListAnswered??new List<string>()).Concat(cardStart.ListAnsweredAdjustments)) {
+				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
 			}
 			CardTransactionStarted cardTransactionStarted=LedgerCalls.Save<CardTransactionStarted>(cardStart,ApiOperations.StartCardTransaction,body,funcAsk,isCreating:true,what:What).Value!;
 			CardRun cardRun=new CardRun(cardStart,cardTransactionStarted.CardTransaction.CardTransactionNum,cardTransactionStarted.CardTransaction.Reference,
 				cardTransactionStarted.OriginalTransactionID??"");
+			bool isSent=false;
 			try {
-				LedgerCalls.Save<CardTransaction>(cardRun,ApiOperations.SendCardTransaction,null,null,LedgerCalls.Path("CardTransactionNum",cardRun.CardTransactionNum),what:What);
+				//Another of the same amount may have been sent since the start (409 card_transaction_open): then the card is not run either.
+				LedgerCalls.Save<CardTransaction>(cardRun,ApiOperations.SendCardTransaction,GetSendBody(cardStart.FuncGetProcessorReference),null,
+					LedgerCalls.Path("CardTransactionNum",cardRun.CardTransactionNum),what:What);
+				isSent=true;
 			}
-			catch(ApiException) {
-				//The card company is not asked. The API may think it was: it is told, now or later.
-				CardResultsKept.Keep(cardRun,new CardOutcome(CardOutcome.NotSent));
-				CardResultsKept.SendOne(cardRun.CardTransactionNum);
-				throw;
+			finally {
+				if(!isSent) {//The card company is not asked. The API may think it was: it is told, now or later.
+					CardResultsKept.Keep(cardRun,new CardOutcome(CardOutcome.NotSent));
+					CardResultsKept.SendOne(cardRun.CardTransactionNum);
+				}
 			}
 			return cardRun;
+		}
+
+		///<summary>How often the company is asked for another order number when the one it made could be a card's.</summary>
+		private const int ORDERS_MAX=5;
+
+		///<summary>The number that the company knows the order by, where it is not our Reference: staff find it there by it. Empty for none.</summary>
+		private static JsonObject GetSendBody(Func<string>? funcGetProcessorReference) {
+			if(funcGetProcessorReference==null) {
+				return new JsonObject();
+			}
+			for(int i=0;i<ORDERS_MAX;i++) {
+				string number=funcGetProcessorReference();
+				if(number!="" && !CardNumberMask.HasCardLikeNumber(number)) {//the API refuses one that could be a card's number (422 card_number)
+					return new JsonObject { ["ProcessorReference"]=number };
+				}
+				if(number=="") {
+					break;
+				}
+			}
+			return new JsonObject();//the last one is used all the same: only the list doesn't have it
 		}
 
 		///<summary>Records what the card company answered. The result is kept on this computer first, without card data, and is sent until the API has it: also by the next payment window, and after a
@@ -293,7 +332,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			CreditCard? creditCard=cardOutcome.CardToSave;
 			string token=creditCard==null ? "" : GetToken(creditCard);
-			if(creditCard!=null && token!="") {
+			//With a decline only Global Payments V1's terminal gives a token that is good; the API takes no other's.
+			if(creditCard!=null && token!="" && (cardOutcome.Result==CardOutcome.Approved || cardOutcome.Result==CardOutcome.Declined)) {
 				body["SavedCard"]=new JsonObject { ["Token"]=token,["TokenExpiration"]=ToDateOrNull(creditCard.PayConnectTokenExp),
 					["MaskedNumber"]=CardNumberMask.Mask(creditCard.CCNumberMasked??""),["Expiration"]=ToDateOrNull(creditCard.CCExpiration),["Zip"]=creditCard.Zip??"",
 					["CardHolderName"]=creditCard.CardHolderName??"" };
@@ -315,12 +355,23 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			foreach(long cardTransactionNum in paymentWhole.CardTransactionNums??new List<long>()) {
 				CardTransaction cardTransaction=LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",cardTransactionNum)).Value!;
 				if(cardTransaction.State==CardOutcome.Approved && cardTransaction.PayNum==payNum && cardTransaction.VoidedByTransactionNum==null
-					&& cardTransaction.Kind!=CardKinds.Void && cardTransaction.Kind!=CardKinds.Authorize && cardTransaction.Kind!=CardKinds.SaveCard)
+					&& cardTransaction.Kind!=CardKinds.Void && cardTransaction.Kind!=CardKinds.Authorize && cardTransaction.Kind!=CardKinds.SaveCard && cardTransaction.Kind!=CardKinds.Adjust)
 				{
 					return cardTransactionNum;
 				}
 			}
 			return 0;
+		}
+
+		///<summary>The card company's number of the charge that a void of this stored payment undoes: its card transaction's; "" when it has none, or the company gave none (it is our Reference then).
+		///</summary>
+		public static string GetNumberToVoid(long payNum) {
+			long cardTransactionNum=GetNumToVoid(payNum);
+			if(cardTransactionNum==0) {
+				return "";
+			}
+			CardTransaction cardTransaction=LedgerCalls.Read<CardTransaction>(ApiOperations.GetCardTransaction,LedgerCalls.Path("CardTransactionNum",cardTransactionNum)).Value!;
+			return cardTransaction.TransactionID==cardTransaction.Reference ? "" : cardTransaction.TransactionID??"";
 		}
 
 		#region The list

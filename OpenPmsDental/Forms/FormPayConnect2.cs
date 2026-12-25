@@ -62,6 +62,10 @@ namespace OpenPmsDental {
 		///<summary>MA-ROUTE-LEDGER, set by the payment window while the ledger is saved through the OpenPMS API: called just before PayConnect is asked, with the kind, the amount and the terminal.
 		///False: the card must not be run.</summary>
 		public Func<string,decimal,string,bool> FuncStartCard;
+		///<summary>With FuncStartCard: our Reference of the transaction that was started.</summary>
+		public Func<string> FuncGetReference;
+		///<summary>Set while FuncStartCard is called for PayConnect's payment form: opens a form and returns the number of its order; else null. It throws ODException when PayConnect gives none.</summary>
+		public Func<string> FuncGetOrderId { get; private set; }
 		///<summary>With FuncStartCard: what came of a transaction that this window ends itself. Any other goes to the payment window.</summary>
 		public Action<string> ActionEndCard;
 		///<summary>With FuncStartCard: the card to save with the transaction's result, null for none.</summary>
@@ -233,7 +237,7 @@ namespace OpenPmsDental {
 						return false;
 					}
 					//The library sends a correlation ID as invoiceNumber and, if the answer is lost, looks the transaction up by it.
-					request.InvoiceNumber=PayConnect2.NewCorrelationId();
+					request.InvoiceNumber=GetInvoiceNumber();
 					RememberTerminal(terminalId);
 					long patNumForLog=GetPatNumForLog();
 					UI.ProgressWin progressOD=new UI.ProgressWin();
@@ -329,7 +333,7 @@ namespace OpenPmsDental {
 						}
 						_didChargeSavedToken=true;
 						try {
-							_payConnect2Response=PayConnect2.PostCreateTransactionByToken(_patient,_creditCard,amountInCents,_clinicNum);
+							_payConnect2Response=PayConnect2.PostCreateTransactionByToken(_patient,_creditCard,amountInCents,_clinicNum,invoiceNumber:GetInvoiceNumber());
 						}
 						catch(Exception ex) {
 							ActionEndCard?.Invoke(CardOutcome.NotSent);
@@ -357,7 +361,7 @@ namespace OpenPmsDental {
 					}
 					_didChargeSavedToken=true;
 					try {
-						_payConnect2Response=PayConnect2.PostCreateTransactionByToken(_patient,_creditCard,amountInCents,_clinicNum,PayConnect2.TransactionType.AuthorizeOnly);
+						_payConnect2Response=PayConnect2.PostCreateTransactionByToken(_patient,_creditCard,amountInCents,_clinicNum,PayConnect2.TransactionType.AuthorizeOnly,invoiceNumber:GetInvoiceNumber());
 					}
 					catch(Exception ex) {
 							ActionEndCard?.Invoke(CardOutcome.NotSent);
@@ -494,6 +498,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			base.OnFormClosing(e);
+		}
+
+		///<summary>MA-ROUTE-LEDGER: our Reference of the transaction that was started, so that PayConnect, the list of card transactions and staff name it alike; else a new number.</summary>
+		private string GetInvoiceNumber() {
+			string reference=FuncGetReference?.Invoke()??"";
+			return reference=="" ? PayConnect2.NewCorrelationId() : reference;
 		}
 
 		private bool StartCard(string kind,int amountInCents,string terminalId) {
@@ -667,13 +677,22 @@ namespace OpenPmsDental {
 				}
 			}
 			string url = "";
-			if(FuncStartCard!=null && !_isAddingCard) {//MA-ROUTE-LEDGER
-				if(amountInCents<=0) {
-					MsgBox.Show(this,"Please enter an amount first.");
+			if(FuncStartCard!=null && !_isAddingCard) {//MA-ROUTE-LEDGER: PayConnect makes the order's number with the form, and the API is told it before the form is shown
+				FuncGetOrderId=() => {
+					url=GetiFrameUrl(amountInCents);
+					return _embedOrderId;
+				};
+				try {
+					if(!StartCard(CardKinds.Sale,amountInCents,"")) {
+						return;
+					}
+				}
+				catch(ODException ex) {
+					FriendlyException.Show("Error loading window.",ex);
 					return;
 				}
-				if(!StartCard(CardKinds.Sale,amountInCents,"")) {
-					return;
+				finally {
+					FuncGetOrderId=null;
 				}
 			}
 			else if(!_isAddingCard && !LeaveHostedForm()) {
@@ -682,7 +701,9 @@ namespace OpenPmsDental {
 			_isHostedFormStarted=!_isAddingCard;
 			Size=new Size(LayoutManager.Scale(959),LayoutManager.Scale(516));
 			try {
-				url=GetiFrameUrl(amountInCents);
+				if(url=="") {
+					url=GetiFrameUrl(amountInCents);
+				}
 			}
 			catch(ODException ex) {
 				if(_isHostedFormStarted) {

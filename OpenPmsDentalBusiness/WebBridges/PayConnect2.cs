@@ -283,19 +283,19 @@ namespace OpenPmsDentalBusiness {
 
 		#region API calls
 		///<summary>Throws exceptions.  Will purposefully throw ODExceptions that are already translated and formatted.</summary>
-		public static PayConnect2Response PostCreateTransactionByToken(Patient pat,CreditCard cc,int payAmtInCents,long clinicNum,TransactionType transactionType=TransactionType.Sale,TransactionFrequency transactionFreq=TransactionFrequency.OneTime) {
+		public static PayConnect2Response PostCreateTransactionByToken(Patient pat,CreditCard cc,int payAmtInCents,long clinicNum,TransactionType transactionType=TransactionType.Sale,TransactionFrequency transactionFreq=TransactionFrequency.OneTime,string invoiceNumber="") {
 			if(cc==null || string.IsNullOrWhiteSpace(cc.PayConnectToken) || pat==null) {
 				throw new ODException("Error making payment by token");
 			}
 			return PostCreateTransactionByToken(pat,cc.CCExpiration.ToString("MMyy"),cc.PayConnectToken,cc.Zip,payAmtInCents,clinicNum,transactionType,transactionFreq,
-				cc.CardHolderName);
+				cc.CardHolderName,invoiceNumber);
 		}
 
 		///<summary>Charges or authorizes a saved card token. Sends a new correlation ID as invoiceNumber; if the response is lost, the transaction list is
 		///searched for it (see PostCreateTransaction). The required cardHolder field carries the name saved on the card (creditcard.CardHolderName,
 		///added in Open Dental 25.1) when there is one, else the patient's name (GetCardHolderForRequest). A failure is written to the local
 		///PayConnect error log.</summary>
-		public static PayConnect2Response PostCreateTransactionByToken(Patient pat,string ccExpiration,string token,string zipCode,int payAmtInCents,long clinicNum,TransactionType transactionType=TransactionType.Sale, TransactionFrequency transactionFreq=TransactionFrequency.OneTime,string cardHolderName="") {
+		public static PayConnect2Response PostCreateTransactionByToken(Patient pat,string ccExpiration,string token,string zipCode,int payAmtInCents,long clinicNum,TransactionType transactionType=TransactionType.Sale, TransactionFrequency transactionFreq=TransactionFrequency.OneTime,string cardHolderName="",string invoiceNumber="") {
 			long integrationType=GetIntegrationType(clinicNum);
 			PayConnect2Response response;
 			if(integrationType==1) {//Surcharge account
@@ -307,6 +307,7 @@ namespace OpenPmsDentalBusiness {
 				req.Expiry=ccExpiration;
 				req.CardHolder=GetCardHolderForRequest(pat,cardHolderName);
 				req.ZipCode=zipCode;
+				req.InvoiceNumber=invoiceNumber;
 				response=PostCreateSurchargeTransaction(req,clinicNum,pat.PatNum);
 			}
 			else {
@@ -320,6 +321,7 @@ namespace OpenPmsDentalBusiness {
 				if(!zipCode.IsNullOrEmpty()) {
 					req.ZipCode=zipCode;
 				}
+				req.InvoiceNumber=invoiceNumber;
 				response=PostCreateTransaction(req,clinicNum,pat.PatNum);
 			}
 			return response;

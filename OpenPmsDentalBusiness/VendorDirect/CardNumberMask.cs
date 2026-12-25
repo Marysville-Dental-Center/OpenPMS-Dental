@@ -70,6 +70,22 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			return IsWholeNumber(text) || IsTooLong(text);
 		}
 
+		///<summary>True when 12 to 19 digits in a row, anywhere in the text and spaces and dashes aside, have a check digit that is right: what the OpenPMS API takes for a card number where none may
+		///be. Wider than MaskText, for a number that the program can choose anew.</summary>
+		public static bool HasCardLikeNumber(string? text) {
+			foreach(Match match in Regex.Matches(text??"","[0-9](?:[ -]*[0-9])*",RegexOptions.CultureInvariant)) {
+				string digits=GetDigits(match.Value);
+				for(int first=0;first+MinDigits<=digits.Length;first++) {
+					for(int length=MinDigits;length<=MaxDigits && first+length<=digits.Length;length++) {
+						if(IsCheckDigitRight(digits.Substring(first,length))) {
+							return true;
+						}
+					}
+				}
+			}
+			return false;
+		}
+
 		///<summary>True for a number that MaskText masked: ten X's or more and what is left.</summary>
 		public static bool GetIsMasked(string? number) {
 			return (number??"").StartsWith("XXXXXXXXXX",StringComparison.Ordinal);
