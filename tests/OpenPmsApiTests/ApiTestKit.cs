@@ -115,5 +115,13 @@ namespace OpenPmsApi.Tests {
 				_dateTimeNow+=timeSpan;
 			}
 		}
+
+		///<summary>To the same time of another day: 24 hours are not always a day where the clock is changed for summer time.</summary>
+		public void AdvanceDays(int days) {
+			DateTime dateTimeLocal=DateTime.SpecifyKind(GetLocalNow().DateTime.AddDays(days),DateTimeKind.Unspecified);
+			lock(_lock) {
+				_dateTimeNow=new DateTimeOffset(dateTimeLocal).ToUniversalTime();
+			}
+		}
 	}
 }

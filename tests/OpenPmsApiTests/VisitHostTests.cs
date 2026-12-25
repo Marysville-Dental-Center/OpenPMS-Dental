@@ -273,13 +273,13 @@ namespace OpenPmsApi.Tests {
 		///</summary>
 		public SpeechJob RecordYesterday_SendToday() {
 			Rig.Fake.FuncDraft=(x,y) => VisitNoteKit.Example();
-			Rig.Clock.Advance(TimeSpan.FromDays(-1));
+			Rig.Clock.AdvanceDays(-1);
 			DictAppointments[AptNum]=new VisitAppointment(AptNum,PatNum,VisitRig.TypeNum,Rig.Clock.GetLocalNow().Date.AddHours(9),ApptStatus.Scheduled);
 			VisitRecordingFlow flow=Record();
 			Pass(3);
 			HostRig.EndSignIn(DictationRig.UserNum);
 			Assert.AreEqual(VisitFlowEnd.KeptHere,flow.End);
-			Rig.Clock.Advance(TimeSpan.FromDays(1));
+			Rig.Clock.AdvanceDays(1);
 			Host.Start();
 			Assert.AreEqual(VisitFlowState.NotSent,Flow.State);
 			Flow.Retry();

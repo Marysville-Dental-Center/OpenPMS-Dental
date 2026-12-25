@@ -22,6 +22,7 @@ namespace OpenPmsApi.Tests {
 			using VisitRig visitRig=new VisitRig();
 			VisitFlowOptions visitFlowOptions=visitRig.MakeOptions();
 			visitFlowOptions.ProvNum=4;
+			DateTimeOffset dateTimeBegun=visitRig.Rig.Clock.GetLocalNow();
 			VisitRecordingFlow flow=visitRig.MakeAnnouncing(visitFlowOptions);
 			Assert.IsTrue(visitRig.Rig.Recorder.IsRecording,"The announcement is the start of the recording.");
 			Assert.AreEqual(VisitRig.Announcement,flow.Announcement);
@@ -43,7 +44,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(4L,speechJob.ProvNum);
 			Assert.AreEqual("VisitRecording",speechJob.Place.Window);
 			Assert.IsTrue(speechJob.Place.Keys!.Value.EnumerateObject().All(x => x.Value.TryGetInt64(out long _)),"The API takes whole numbers alone.");
-			Assert.AreEqual(long.Parse(visitRig.Rig.Clock.GetLocalNow().AddMinutes(-3).ToString("yyyyMMddHHmm",System.Globalization.CultureInfo.InvariantCulture)),
+			Assert.AreEqual(long.Parse(dateTimeBegun.ToString("yyyyMMddHHmm",System.Globalization.CultureInfo.InvariantCulture)),
 				speechJob.Place.Keys.Value.GetProperty("DateTimeRecorded").GetInt64(),"When it was recorded, not when it was sent.");
 			Assert.AreEqual(Path.GetFileName(visitRig.Rig.GetShareFiles().Single()),speechJob.AudioFileName);
 			Assert.IsTrue(VisitNoteReview.IsVisit(speechJob));

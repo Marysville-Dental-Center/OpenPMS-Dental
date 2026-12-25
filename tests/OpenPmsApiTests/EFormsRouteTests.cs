@@ -181,8 +181,11 @@ namespace OpenPmsApi.Tests {
 			return WindowRig.Get<CtrlEFormFill>(frmEFormFillEdit,"ctrlEFormFill");
 		}
 
+		///<summary>The window makes a new form's date from the clock and shows it without seconds.</summary>
 		[TestMethod]
-		public void Window_ANewForm_Signed_IsSavedOverTheFinishedAnswers_AndValidWhenOpenedAgain() {
+		[DataRow(0)]
+		[DataRow(37)]
+		public void Window_ANewForm_Signed_IsSavedOverTheFinishedAnswers_AndValidWhenOpenedAgain(int seconds) {
 			WpfGalleryKit.RunSta(() => {
 				FrmEFormFillEdit frmEFormFillEdit=Open(NewEForm());
 				FormsKit.Draw(Fill(frmEFormFillEdit).GetSignatureBoxes().Single().signatureBoxWrapper);
@@ -193,11 +196,14 @@ namespace OpenPmsApi.Tests {
 				B.EForm eForm=_kit.StoredEForm(frmEFormFillEdit.EFormCur.EFormNum);
 				Assert.AreEqual("(555)555-0100",eForm.ListEFormFields[0].ValueString);
 				Assert.IsTrue(_kit.IsEFormSignatureValid(eForm.EFormNum));
+				eForm.DateTimeShown=new DateTime(2026,3,4,10,15,seconds);//not the second at which the test runs
+				eForm=_kit.StoreEForm(eForm);
 				FrmEFormFillEdit frmEFormFillEditAgain=Open(eForm);
 				Assert.IsTrue(Fill(frmEFormFillEditAgain).IsReadOnly);
 				Assert.IsTrue(Fill(frmEFormFillEditAgain).GetSignatureBoxes().Single().signatureBoxWrapper.IsValid);
 				WindowRig.Call(frmEFormFillEditAgain,"butSave_Click");
-				_kit.AssertRequests("GET /eforms/"+eForm.EFormNum+"/Whole");//the window's date has no seconds, so it reads the form; nothing differs, so nothing is saved
+				//With seconds the window's date differs from the form's, so it reads the form; nothing else differs, so nothing is saved.
+				_kit.AssertRequests(seconds==0 ? new string[0] : new[] { "GET /eforms/"+eForm.EFormNum+"/Whole" });
 				Assert.IsTrue(_kit.IsEFormSignatureValid(eForm.EFormNum));
 			});
 		}
