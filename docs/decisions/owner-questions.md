@@ -3836,6 +3836,7 @@ Asked in one list, each with its recommendation; the owner: "Yes to all".
 - **The lab's window** (gallery G-LAB-NAME) is approved: the whole words in Gender and Fasting, and the red text when the laboratory's message is for another name or birth date.
 - **Claims that may be with the payer** (gallery G-MAY-BE-WITH-PAYER, [port note](../port-notes/MAY-BE-WITH-PAYER.md)) are approved: they say so, and each way of sending or printing one again asks first, with No as the default.
 - **A batch of claims nobody is sure about**: its message no longer says to send again when the claims are not found with the clearinghouse. It says to ask there first, because a claim that is not listed yet may still have arrived.
+- **The same in the message for Canada and in the question before the next send** (gallery G-NOBODY-KNOWS; owner, 2026-12-25): "yes".
 - **An old stored password that the program renews at sign-in** goes through the OpenPMS API as well once users are on it: the salted hash only, as for a new password.
 - **A way back in when no administrator can sign in**: a command on the API's server, for that server's administrator only, with a line in the Audit Trail ([design](../specs/api-security-practice.md)).
 - **Hiding a user that a website or service works as**: the program asks first and names what would stop.
