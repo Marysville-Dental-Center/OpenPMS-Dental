@@ -38,6 +38,7 @@ SHA-256); the generated client gained the operation and `WorkflowPredeterminatio
   `MayHaveBeenSent` now (`PredetPreAuths.GetNotSentReason`): the answer was lost, the program found it in doubt from before ([LEGACY-LS0](LEGACY-LS0.md)), or it may be with the payer
   ([MAY-BE-WITH-PAYER](MAY-BE-WITH-PAYER.md)). The API's question about that is asked of nobody when the program sends by itself. A server from before the reason (`400`) is told `SendFailed`, and its alert's text is its
   own: so the Predet column of the Treatment Plan shows **Sent?** in red, and its hover text says to ask first.
+  Gallery G-PREDET-DOUBT: `PredetDoubtGallery`, `OPMS_PREDETDOUBT_GALLERY`.
 - **`PredetPreAuths.Run`** no longer raises an alert: each problem becomes a `PredetNotSent` in `ListNotSent` (it replaces `ListProblems`),
   naming the procedures the provider asked for that the preauthorization holds. A procedure no longer treatment planned is logged, not
   reported. **`Report`** sends each one (`PredetClient.ReportNotSent`, one idempotency key per report and attempt), never throwing: the
