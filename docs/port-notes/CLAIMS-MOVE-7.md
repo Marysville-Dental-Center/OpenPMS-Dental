@@ -41,6 +41,9 @@ false the program's code runs unchanged.
   entries for a payment entry's rows are the API's since [CLAIMS-MOVE-13](CLAIMS-MOVE-13.md) (S5), and Edit Claim's "Claim saved" entry
   since [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md). Opened from the ERA claim payment window, the Claim Procedure window still writes its own.
 - `IsPartial` after the batch window's close was the API's (from the amounts) until the follow-up, which sends it (G21).
+- **To close by the API** (read at its service `9cc367a98`, 2026-12-25): attach and detach still set `IsPartial` from the amounts (`crates/core/src/claims/pay.rs:525`), where the program leaves it alone until the batch window is closed
+  (`ClaimProcs.AttachToPayment`, `DetachFromPayment`). So when the last claim is attached the payment is finished already, and the window's OK, which since `33a2e70b` needs no more than Insurance Payment Create for a payment that is
+  still partial, is taken for a change of a finished one and asks Insurance Payment Edit with its date. The finishing save also writes a line of its own in the Audit Trail beside the window's.
 
 ## Follow-up: the save's columns, Recalculate, the deposit and the tracking status (G20, G21, G24, OpenPMS-Dental-API 2bbb8e5)
 

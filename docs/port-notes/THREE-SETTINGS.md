@@ -26,7 +26,9 @@ Design: [settings-made-to-work.md](../specs/settings-made-to-work.md), whose fou
 - No window of the program turns Text OK from Yes to No through `updatePatient`: the third save has no message here.
 - **The box** is greyed unless the API saves Edit Patient (the patients area) and lists the feature `OptOutText` on `/comm/optouts`. Greyed, it has the tip "Needs the OpenPMS API.", which the group around it shows, since a greyed box gets no mouse. Its
   stored value stays.
-- **Waiting for the service:** it does not list the feature yet, and the patients area is not switched on, so the box is greyed everywhere.
+- **The service sends the text** at `9cc367a98` (`crates/api/src/routes/comm/opt_out_text.rs`; read on 2026-12-25, not run): each row of the design's table and its eight conditions hold, the words are those of the answer to a STOP, and every
+  reason it gives has its words in `OptOutTexts`. The other two settings are saved by it and do nothing there, as designed.
+- **Waiting:** the service lists the feature with the release of the program that is ready for it, and the patients area is not switched on, so the box is greyed everywhere.
 
 ## Signed payment plans as PDF
 

@@ -113,13 +113,22 @@ number in the list below), or **CLOSE (program)**.
 | 21 | Setup > Alert Categories opened and closed | a line in the Audit Trail | a line for each save, none for looking | BUG 45 |
 | 22 | Some alert windows closed (e-mail addresses, CareCredit) | a signal for a service that is gone | none | BUG 46 |
 | 23 | Alert subscriptions someone else changed since Edit User was opened | mixed with these | refused, the rest of the user is saved | OWNER, as 1 |
+| 24 | A member ID or group number that looks like a card number, in a task about an appointment ([TYPED-NOTES](TYPED-NOTES.md)) | stays: the appointment's patient has the plan | masked | CLOSE (API) 1 |
+| 25 | What may stand between a word for a card's code (CVV, CID) and the code | up to five signs of any kind | up to three spaces, colons and # | CLOSE (API) 2 |
+| 26 | An ID whose digits stand in several runs, typed only with the first | stays | masked; a signed entry is refused, with a message | CLOSE (API) 3 |
 
-22 differences (19 is closed): 17 bugs of the program, 5 of the owner, none to close. Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
+25 differences (19 is closed): 17 bugs of the program, 5 of the owner, 3 to close by the API (24 to 26, found at the service `9cc367a98`, 2026-12-25). Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
 the reminders' next ones, who gets a mark and a pop-up for each button, permissions and the date limit, the questions and refusals' words, what a paste does in each tab, the inbox rules.
 
 ## To close by the API
 
-Nothing. The service serves the area since its commit `3cc52021`, which no practice runs before the release that names it.
+Of the typed notes, read at `9cc367a98`:
+
+1. A task about an appointment is about that appointment's patient, for the numbers that stay (`crates/core/src/typed.rs:71`; `tasks::patient_of` finds the patient).
+2. Between the word and the code: up to five signs that are no letters, digits or line ends, as in the program (`crates/core/src/card_numbers.rs:302`, `GAP`).
+3. Each run of an ID's digits stays, besides those of a stretch between letters and all together (`typed.rs:42`). Agreed, and on its way.
+
+Nothing else. The service serves the area since its commit `3cc52021`, which no practice runs before the release that names it.
 
 Closed by the service (specification `8790ed0`): a note with `KeepDone` on a task that is not done tells its readers at once, marks and pop-up, as the program does; the program sends `Notify` only when the window opens a done task again.
 

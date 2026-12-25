@@ -34,6 +34,19 @@ the patient's notes say that a text changed, not what it says.
 
 Notes already written are not changed. They are counted first, and the owner is asked again. The count is a read-only query, made of the expression of fork step 2026122420, with numbers only.
 
+## Read in the service
+
+At `9cc367a98`, 2026-12-25 (read, not run): `crates/core/src/card_numbers.rs`, `crates/core/src/typed.rs` and every place that writes one of these columns, among them the jobs, the scheduling and the patient's own pages. Both rules
+were also written out in a script and given the same texts: our whole table of cases, and 200,000 random ones.
+
+- **The same:** all cases of `tests/Shared/CardNumberCases.cs`; the kinds of notes and which of them are left alone; an unchanged text stays, line ends aside; a copy is a new text; the plans whose numbers stay, but for the three rows in
+  [MA-ROUTE-TASKS](MA-ROUTE-TASKS.md#parity) (24 to 26). The service also masks what the program never writes: requests for a visit, a cancellation's reason, feedback, the insurance that a patient enters.
+- **A signed commlog:** the program never sends one that the service would refuse, as it masks before it signs, but for an ID of row 26. Then the service's words are shown and the window stays open with everything in it; saved in the
+  background, the title says that it was not saved. Direct there is no refusal: the text is masked, then signed.
+- **Where text is added to a note** (`appendAppointmentNote`, the note of a broken appointment) the service masks what is added and leaves the old text. The program has no such save: it stores a note whole.
+- **Fixed here:** a code behind an expiration with a slash (05/30), which the service took and the program did not. It holds for payment notes too. The fork step for older notes ([MA-ROUTE-LEDGER](MA-ROUTE-LEDGER.md#card-data-in-notes)) still
+  leaves one.
+
 ## Tests
 
 `TypedNotesDbTests` (`BPROCTests`): each of the program's own saves on a scratch database. In `OpenPmsApiTests`, against the stand-in: commlogs with the autosave, the kept entry and the key of the signature

@@ -186,6 +186,8 @@ Every operation above waits for the service's commit: they are specified at `7e0
 
 18. `createAdjustment` and `createAdjustments`: `0` for `ProvNum` or `ClinicNum` means none, as in `issueNextPayPlanCharge`; only a field that is left out gets the procedure's or the patient's.
 
+An insurance payment that is finished in the batch window belongs to the claims: [CLAIMS-MOVE-7](CLAIMS-MOVE-7.md#deviations-recorded-in-the-design).
+
 ### Adjustments and installment plans, read in the service
 
 At `527b3abb`, 2026-12-24: `crates/api/src/routes/core/adjustments.rs`, `installments.rs`, `ledger_saves.rs` and `crates/api/src/ledger_saves.rs`, field by field against `AdjustmentSaves`, `LedgerCalls`, F/FormAdjust, F/FormAdjMulti and
