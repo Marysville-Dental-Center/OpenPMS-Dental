@@ -30,6 +30,8 @@ namespace OpenPmsApi.Tests {
 		public int CountBatchBusy { get; set; }
 		///<summary>So many batches are taken, but their answer is lost.</summary>
 		public int CountBatchAnswersLost { get; set; }
+		///<summary>What listClearinghouseBatches has, newest first.</summary>
+		public List<ClearinghouseBatch> ListBatchesTaken { get; }=new List<ClearinghouseBatch>();
 		///<summary>The connection breaks under so many batches after they arrived; whether the API then has the batch.</summary>
 		public int CountBatchBroken { get; set; }
 		public bool IsBrokenBatchTaken { get; set; }=true;
@@ -58,7 +60,7 @@ namespace OpenPmsApi.Tests {
 
 		public static SystemPart MakePart() {
 			SystemPart systemPart=new SystemPart { Name="clearinghouse",Enabled=true };
-			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/clearinghouse",Since="1.0",Operations=ClearinghouseApiClient.OperationIds.ToList() });
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/clearinghouse",Since="1.0",Operations=ClearinghouseApiClient.OperationIds.Append("listClearinghouseBatches").ToList() });
 			return systemPart;
 		}
 
@@ -89,6 +91,11 @@ namespace OpenPmsApi.Tests {
 				(int,string,string,string,bool,bool)? answerIntervention=AnswerIntervention(recordedRequest,method,path,dictQuery);//CH-INTERVENE
 				if(answerIntervention!=null) {
 					return answerIntervention.Value;
+				}
+				if(method=="GET" && path=="/clearinghouse/batches") {//LEGACY-SEND
+					List<ClearinghouseBatch> listFound=ListBatchesTaken.FindAll(x => x.GroupControlNumber==dictQuery["GroupControlNumber"]
+						&& x.DateTimeReceived>=DateTimeOffset.Parse(Uri.UnescapeDataString(dictQuery["From"]),CultureInfo.InvariantCulture));
+					return (200,"{\"Items\":"+JsonSerializer.Serialize(listFound,ApiJson.Options)+",\"Next\":null,\"ServerDateTime\":\"2026-12-25T08:00:00Z\"}","","application/json; charset=utf-8",false,false);
 				}
 				if(method=="POST" && path=="/clearinghouse/batches") {
 					return SubmitBatch(recordedRequest);

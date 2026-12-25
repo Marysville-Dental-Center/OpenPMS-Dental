@@ -26,15 +26,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private readonly LegacySendJournal _legacySendJournal;
 		private readonly TimeProvider _timeProvider;
 		private readonly long _userNum;
-		///<summary>Whether the OpenPMS API's own clearinghouse has a delivery of the claim made since then; null when it cannot tell.</summary>
-		private readonly Func<long,DateTimeOffset,bool?> _funcIsDelivered;
+		///<summary>Whether the OpenPMS API's own clearinghouse took in the note's batch, with its acknowledgement; null when it cannot tell.</summary>
+		private readonly Func<LegacySendEntry,(bool? isTaken,string? acknowledgment)> _funcReadTaken;
 
-		public LegacySendRecovery(ILegacySendApi legacySendApi,LegacySendJournal legacySendJournal,TimeProvider timeProvider,long userNum,Func<long,DateTimeOffset,bool?> funcIsDelivered) {
+		public LegacySendRecovery(ILegacySendApi legacySendApi,LegacySendJournal legacySendJournal,TimeProvider timeProvider,long userNum,
+			Func<LegacySendEntry,(bool? isTaken,string? acknowledgment)> funcReadTaken)
+		{
 			_legacySendApi=legacySendApi;
 			_legacySendJournal=legacySendJournal;
 			_timeProvider=timeProvider;
 			_userNum=userNum;
-			_funcIsDelivered=funcIsDelivered;
+			_funcReadTaken=funcReadTaken;
 		}
 
 		///<summary>With the workstation's heartbeat, so also soon after each sign-in: what is left on this computer. Costs nothing when nothing is. Not on the screen's thread.</summary>
@@ -93,18 +95,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		internal static void RunLeft(ILegacySendApi legacySendApi,LegacySendJournal legacySendJournal) {
 			if(legacySendJournal.IsAny()) {
-				new LegacySendRecovery(legacySendApi,legacySendJournal,TimeProvider.System,Security.CurUser.UserNum,IsDelivered).Run();
+				new LegacySendRecovery(legacySendApi,legacySendJournal,TimeProvider.System,Security.CurUser.UserNum,x => ReadTaken(OpenPmsApiClearinghouse.CreateClient(),x)).Run();
 			}
 		}
 
-		private static bool? IsDelivered(long claimNum,DateTimeOffset dateTimeSince) {
+		///<summary>By the batch's own number, so that neither an earlier nor a later send of a claim answers for this one.</summary>
+		public static (bool? isTaken,string? acknowledgment) ReadTaken(ClearinghouseApiClient clearinghouseApiClient,LegacySendEntry legacySendEntry) {
+			if(legacySendEntry.BatchNumber==0 || legacySendEntry.Request.ClaimNums.Count==0) {
+				return (false,null);
+			}
 			try {
-				ClearinghouseDelivery? clearinghouseDelivery=OpenPmsApiClaimsToSend.CreateClient().GetNewestDelivery(claimNum);
-				return clearinghouseDelivery!=null && clearinghouseDelivery.State!=OpenPmsApiClaimDelivery.StateCancelled && clearinghouseDelivery.DateTimeCreated>=dateTimeSince-_timeSpanClocks;
+				ClearinghouseBatch? clearinghouseBatch=clearinghouseApiClient.GetBatchTaken(legacySendEntry.BatchNumber,legacySendEntry.Request.ClaimNums[0],legacySendEntry.DateTimeAsked-_timeSpanClocks);
+				if(clearinghouseBatch==null) {
+					return (false,null);
+				}
+				return (true,clearinghouseBatch.AckReportNum==null ? null : clearinghouseApiClient.GetReportX12(clearinghouseBatch.AckReportNum.Value));
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
-				ApiLog.Write("LEGACY-SEND: the claim's delivery was not read: "+ex.GetType().Name);
-				return null;
+				ApiLog.Write("LEGACY-SEND: whether the batch was taken was not read: "+ex.GetType().Name);
+				return (null,null);
 			}
 		}
 
@@ -112,29 +121,29 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///Never throws ApiException.</summary>
 		public int Run() {
 			int count=0;
+			bool isAnswering=true;
 			_legacySendJournal.RemoveOld(_timeProvider.GetUtcNow()-TimeSpanKept);
 			List<LegacySendNote> listLegacySendNotes=_legacySendJournal.TakeLeft();
 			try {
 				foreach(LegacySendNote legacySendNote in listLegacySendNotes) {
-					if(_timeProvider.GetUtcNow()-legacySendNote.Entry.DateTimeCreated>TimeSpanKept) {
-						_legacySendJournal.Log("an old note of a send ("+legacySendNote.Entry.Step+"): the API never took it.");
-						if(legacySendNote.Entry.Step==LegacySendStep.Known) {
-							SetToShow(legacySendNote,LegacyFinishOutcome.Refused);
-							continue;
-						}
-						LegacyBatchFiles.Remove(legacySendNote.Entry.CommBridge,legacySendNote.Entry.ListFiles);//nothing left behind may go later
-						legacySendNote.Delete();
-						continue;
-					}
-					bool? isDone=TellResult(legacySendNote,listLegacySendNotes.Select(x => x.Entry).ToList());
-					if(isDone==null) {
-						break;//no answer: the others would wait for one as long
-					}
-					if(isDone.Value) {
+					//Without an answer to one, the others are not asked about: they would wait for one as long.
+					bool? isDone=isAnswering ? TellResult(legacySendNote,listLegacySendNotes.Select(x => x.Entry).ToList()) : null;
+					if(isDone==true) {
 						if(legacySendNote.Entry.Step!=LegacySendStep.ToShow) {
 							legacySendNote.Delete();
 						}
 						count++;
+						continue;
+					}
+					isAnswering&=isDone!=null;
+					if(_timeProvider.GetUtcNow()-legacySendNote.Entry.DateTimeCreated>TimeSpanKept) {
+						_legacySendJournal.Log("an old note of a send ("+legacySendNote.Entry.Step+"): the API never took it.");
+						if(legacySendNote.Entry.Step==LegacySendStep.Known) {
+							SetToShow(legacySendNote,LegacyFinishOutcome.Refused);
+						}
+						else {
+							legacySendNote.Delete();
+						}
 					}
 				}
 			}
@@ -156,22 +165,31 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				x.Result=finishLegacyClaimSendRequest.Result;
 				x.HandedOver=finishLegacyClaimSendRequest.HandedOver;
 				x.Reason=finishLegacyClaimSendRequest.Reason;
+				x.Acknowledgment=LegacySendJournal.Protect(finishLegacyClaimSendRequest.Acknowledgment);
 			});
 			return finishLegacyClaimSendRequest;
 		}
 
-		///<summary>For a batch handed to the OpenPMS API's own clearinghouse without an answer: true, it has it; false, it has not said so in time; null, look again later. Its own try may still
-		///run at first, and that it cannot be asked now says nothing.</summary>
-		private bool? IsDeliveredByNow(LegacySendEntry legacySendEntry) {
-			if(legacySendEntry.Request.ClaimNums.Count==0) {
-				return false;
+		///<summary>Whether the note's files may still be removed: only while none of its claims is settled. A claim that is settled may have been sent again, from any computer, and its new file can
+		///have the same name and the same content. Null: the API cannot say now, so nothing is removed yet.</summary>
+		private bool? IsUnsettled(long legacySendNum) {
+			try {
+				return _legacySendApi.Get(legacySendNum).Claims.All(x => x.State==LegacyFinish.StateSending || x.State==LegacyFinish.StateUnknown);
 			}
-			bool? isDelivered=_funcIsDelivered(legacySendEntry.Request.ClaimNums[0],legacySendEntry.DateTimeAsked);
-			if(isDelivered==true) {
-				return true;
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: the send was not read, so its files stay: "+ex.ToLogLine());
+				return LegacyFinish.IsLater(ex) ? (bool?)null : false;//a send the API does not know: nobody can say what came after it
 			}
+		}
+
+		///<summary>For a batch handed to the OpenPMS API's own clearinghouse without an answer: the result Sent when it has it; else null, with isLater when it is looked for again later. Its own try
+		///may still run at first, and that it cannot be asked now says nothing. That it has none proves nothing.</summary>
+		private FinishLegacyClaimSendRequest? FindTaken(LegacySendEntry legacySendEntry,out bool isLater) {
+			(bool? isTaken,string? acknowledgment)=_funcReadTaken(legacySendEntry);
 			TimeSpan timeSpanSince=_timeProvider.GetUtcNow()-legacySendEntry.DateTimeAsked;
-			return timeSpanSince<_timeSpanApiBusy || (isDelivered==null && timeSpanSince<_timeSpanApiAsked) ? (bool?)null : false;//that it has none proves nothing
+			isLater=isTaken!=true && (timeSpanSince<_timeSpanApiBusy || (isTaken==null && timeSpanSince<_timeSpanApiAsked));
+			return isTaken!=true ? null : new FinishLegacyClaimSendRequest { Result=LegacyFinish.StateSent,HandedOver=nameof(ClaimHandedOver.Answered),
+				Acknowledgment=LegacyFinish.GetText(acknowledgment) };
 		}
 
 		private static readonly TimeSpan _timeSpanApiAsked=TimeSpan.FromHours(1);
@@ -197,32 +215,45 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					break;
 				case LegacySendStep.Begun:
 				case LegacySendStep.FileNamed:
+					bool? isUnsettled=legacySendEntry.ListFiles.Count==0 ? true : IsUnsettled(legacySendNum);
+					if(isUnsettled==null) {
+						return null;
+					}
 					bool mayBeTaken=LegacyBatchFiles.MayBeTaken(legacySendEntry.CommBridge,legacySendEntry.ListFiles);
-					bool isRemoved=LegacyBatchFiles.Remove(legacySendEntry.CommBridge,legacySendEntry.ListFiles);
+					bool isRemoved=isUnsettled.Value ? LegacyBatchFiles.Remove(legacySendEntry.CommBridge,legacySendEntry.ListFiles,isAfterStop:true)
+						: !LegacyBatchFiles.MayStillGo(legacySendEntry.CommBridge);
 					finishLegacyClaimSendRequest=Note(legacySendNote,isRemoved && !mayBeTaken ? MakeNotSent() : MakeNotKnown(legacySendEntry,mayBeTaken ? ReasonTaken : ReasonHandingOver));
 					break;
 				case LegacySendStep.HandingOver:
 					if(legacySendEntry.CommBridge==EclaimsCommBridge.OpenPmsApi) {
-						bool? isDelivered=IsDeliveredByNow(legacySendEntry);
-						if(isDelivered==null) {
+						FinishLegacyClaimSendRequest? finishTaken=FindTaken(legacySendEntry,out bool isLater);
+						if(isLater) {
 							return false;
 						}
-						if(isDelivered==true) {
-							finishLegacyClaimSendRequest=Note(legacySendNote,MakeDelivered());
+						if(finishTaken!=null) {
+							finishLegacyClaimSendRequest=Note(legacySendNote,finishTaken);
 							break;
 						}
 					}
-					LegacyBatchFiles.Remove(legacySendEntry.CommBridge,legacySendEntry.ListFiles);//nothing left behind may go later
+					if(legacySendEntry.ListFiles.Count>0) {
+						bool? isUnsettledYet=IsUnsettled(legacySendNum);
+						if(isUnsettledYet==null) {
+							return null;
+						}
+						if(isUnsettledYet.Value) {
+							LegacyBatchFiles.Remove(legacySendEntry.CommBridge,legacySendEntry.ListFiles,isAfterStop:true);//nothing left behind may go later
+						}
+					}
 					finishLegacyClaimSendRequest=Note(legacySendNote,MakeNotKnown(legacySendEntry,ReasonHandingOver));
 					break;
 				default://Known
 					if(legacySendEntry.CommBridge==EclaimsCommBridge.OpenPmsApi && legacySendEntry.Result==LegacyFinish.StateUnknown) {
-						bool? isDeliveredSince=IsDeliveredByNow(legacySendEntry);
-						if(isDeliveredSince==null) {
+						FinishLegacyClaimSendRequest? finishTakenSince=FindTaken(legacySendEntry,out bool isLaterStill);
+						if(isLaterStill) {
 							return false;
 						}
-						if(isDeliveredSince==true) {
-							finishLegacyClaimSendRequest=Note(legacySendNote,MakeDelivered());
+						if(finishTakenSince!=null) {
+							finishLegacyClaimSendRequest=Note(legacySendNote,finishTakenSince);
 							break;
 						}
 					}
@@ -249,10 +280,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				SetToShow(legacySendNote,legacyFinishResult.Outcome);
 			}
 			return true;
-		}
-
-		private static FinishLegacyClaimSendRequest MakeDelivered() {
-			return new FinishLegacyClaimSendRequest { Result=LegacyFinish.StateSent,HandedOver=nameof(ClaimHandedOver.Answered) };
 		}
 
 		private static bool IsNoAnswer(ApiException apiException) {

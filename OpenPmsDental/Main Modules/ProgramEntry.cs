@@ -141,7 +141,14 @@ namespace OpenPmsDental {
 			//LEGACY-SEND: what became of a claim's send that the OpenPMS API did not take, when nobody was at the window that sent it; found by the heartbeat's thread.
 			OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.ActionShowProgram=() => {
 				if(formOpenDental.IsHandleCreated) {
-					formOpenDental.BeginInvoke(() => OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.ShowLeft(x => MessageBox.Show(x)));
+					formOpenDental.BeginInvoke(() => {
+						try {
+							OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.ShowLeft(x => MessageBox.Show(x));
+						}
+						catch(Exception ex) {//shown the next time: its note goes only once it was read
+							OpenPmsDentalBusiness.Api.ApiLog.Write("LEGACY-SEND: what became of a send could not be shown: "+ex.GetType().Name);
+						}
+					});
 				}
 			};
 			//FB-4e: a failed estimate preview (the program goes on with the estimates last saved) shown once, after the module or window finished

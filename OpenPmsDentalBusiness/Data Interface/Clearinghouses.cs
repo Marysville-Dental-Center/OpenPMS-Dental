@@ -509,9 +509,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			Result result=IsTimeToRetrieveReports(true);
 			bool isTimeToRetrieve=result.IsSuccess;
+			string dateTimeLastOld=PrefC.GetStringNoCache(PrefName.ClaimReportReceiveLastDateTime);
 			if(isTimeToRetrieve) {
 				Prefs.UpdateDateT(PrefName.ClaimReportReceiveLastDateTime,DateTime.Now);
 			}
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
 			List<Clearinghouse> listClearinghouses=GetDeepCopy();
 			long clearinghouseNumDefault=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
 			for(int i=0;i<listClearinghouses.Count;i++) {
@@ -522,10 +524,13 @@ namespace OpenPmsDentalBusiness {
 				Clearinghouse clearinghouseClin;
 				for(int j=0;j<listClinicNums.Count;j++) {
 					clearinghouseClin=OverrideFields(clearinghouseHq,listClinicNums[j]);
-					RetrieveReportsAutomaticHelper(clearinghouseClin,clearinghouseHq,clearinghouseNumDefault,isTimeToRetrieve);
+					RetrieveReportsAutomaticHelper(clearinghouseClin,clearinghouseHq,clearinghouseNumDefault,isTimeToRetrieve,claimLaunchReport);
 				}
 			}
-
+			if(isTimeToRetrieve && claimLaunchReport.IsFolderInUse) {
+				//LEGACY-SEND: another computer is sending from WebMD's folder. These reports were not retrieved, so it is still time: the next turn, not the next day.
+				Prefs.UpdateString(PrefName.ClaimReportReceiveLastDateTime,dateTimeLastOld);
+			}
 		}
 
 		///<summary>Returns true if it is time to retrieve reports.</summary>
@@ -584,7 +589,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private static void RetrieveReportsAutomaticHelper(Clearinghouse clearinghouseClin,Clearinghouse clearinghouseHq,long clearinghouseNumDefault
-			,bool isTimeToRetrieve)
+			,bool isTimeToRetrieve,ClaimLaunchReport claimLaunchReport)
 		{
 			//API-EVENTS: the OpenPMS API's clearinghouse needs no folder (its reports are imported as they come, CH-API); before, one without a folder
 			//was never retrieved automatically.
@@ -592,10 +597,10 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			if(clearinghouseHq.ClearinghouseNum==clearinghouseNumDefault) {//If it's the default dental clearinghouse
-				RetrieveAndImport(clearinghouseClin,true,isTimeToRetrieve: isTimeToRetrieve);
+				RetrieveAndImport(clearinghouseClin,true,isTimeToRetrieve: isTimeToRetrieve,claimLaunchReport: claimLaunchReport);
 			}
 			else if(clearinghouseHq.Eformat==ElectronicClaimFormat.None) {//And the format is "None" (accessed from all regions)
-				RetrieveAndImport(clearinghouseClin,true,isTimeToRetrieve: isTimeToRetrieve);
+				RetrieveAndImport(clearinghouseClin,true,isTimeToRetrieve: isTimeToRetrieve,claimLaunchReport: claimLaunchReport);
 			}
 			else if(clearinghouseHq.CommBridge==EclaimsCommBridge.BCBSGA) {
 				//The BCBS Georgia dial-up terminal was removed (BCBSGA-CUT), so nothing is retrieved: this branch only dialed.
@@ -628,17 +633,17 @@ namespace OpenPmsDentalBusiness {
 			}
 			else if(clearinghouseHq.Eformat==ElectronicClaimFormat.Dutch && CultureInfo.CurrentCulture.Name.EndsWith("DE")) {
 				//Or the Eformat is German and the region is German
-				RetrieveAndImport(clearinghouseClin,true,isTimeToRetrieve: isTimeToRetrieve);
+				RetrieveAndImport(clearinghouseClin,true,isTimeToRetrieve: isTimeToRetrieve,claimLaunchReport: claimLaunchReport);
 			}
 			else if(clearinghouseHq.Eformat!=ElectronicClaimFormat.Canadian
 				&& clearinghouseHq.Eformat!=ElectronicClaimFormat.Dutch
 				&& CultureInfo.CurrentCulture.Name.EndsWith("US")) //Or the Eformat is in any other format and the region is US
 			{
-				RetrieveAndImport(clearinghouseClin,true,isTimeToRetrieve: isTimeToRetrieve);
+				RetrieveAndImport(clearinghouseClin,true,isTimeToRetrieve: isTimeToRetrieve,claimLaunchReport: claimLaunchReport);
 			}
 		}
 
-		private static string RetrieveReports(Clearinghouse clearinghouseClin,bool isAutomaticMode,IODProgressExtended odProgressExtended=null) {
+		private static string RetrieveReports(Clearinghouse clearinghouseClin,bool isAutomaticMode,IODProgressExtended odProgressExtended=null,ClaimLaunchReport claimLaunchReportAll=null) {
 			odProgressExtended=odProgressExtended??new ODProgressExtendedNull();
 			odProgressExtended.UpdateProgress(Lans.g(odProgressExtended.LanThis,"Beginning report retrieval..."),"reports","0%");
 			if(odProgressExtended.IsPauseOrCancel()) {
@@ -661,6 +666,9 @@ namespace OpenPmsDentalBusiness {
 			if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD) {
 				Eclaims.ClaimLaunchReport claimLaunchReport=new Eclaims.ClaimLaunchReport();
 				ClaimLaunchResult claimLaunchResult=WebMD.Launch(clearinghouseClin,0,isAutomaticMode,odProgressExtended,claimLaunchReport);
+				if(claimLaunchReportAll!=null) {
+					claimLaunchReportAll.IsFolderInUse|=claimLaunchReport.IsFolderInUse;
+				}
 				if(claimLaunchReport.Notice!="") {
 					odProgressExtended.UpdateProgress(claimLaunchReport.Notice);
 				}
@@ -841,7 +849,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary></summary>
 		public static string RetrieveAndImport(Clearinghouse clearinghouse,bool isAutomaticMode,IODProgressExtended odProgressExtended=null
-			,bool isTimeToRetrieve=false) 
+			,bool isTimeToRetrieve=false,ClaimLaunchReport claimLaunchReport=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			odProgressExtended=odProgressExtended??new ODProgressExtendedNull();
@@ -856,7 +864,7 @@ namespace OpenPmsDentalBusiness {
 				if(!isAutomaticMode) {
 					Prefs.UpdateDateT(PrefName.ClaimReportReceiveLastDateTime,DateTime.Now);
 				}
-				errorMessage=RetrieveReports(clearinghouse,isAutomaticMode,odProgressExtended);
+				errorMessage=RetrieveReports(clearinghouse,isAutomaticMode,odProgressExtended,claimLaunchReport);
 				if(errorMessage!="") {
 					odProgressExtended.UpdateProgress(Lans.g(odProgressExtended.LanThis,"Error getting reports, attempting to import manually downloaded reports."));
 				}

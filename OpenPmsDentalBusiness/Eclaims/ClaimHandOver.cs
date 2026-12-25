@@ -93,6 +93,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public ClaimRunWaiting? FuncRunWaiting;
 		///<summary>Set for the file of a batch the OpenPMS API was asked about: told each file's path and content before it is written; false: too late, nothing is written.</summary>
 		internal Func<string,byte[],bool>? FuncBeforeFile;
+		///<summary>Set by Eclaims for a batch it has not recorded yet: called once it is not sure any more that the batch did not go, before anything waits.</summary>
+		internal Action? ActionInDoubt;
+		///<summary>Why the batch's file was not written, for the send's own message. "" for nothing, or when it was shown.</summary>
+		internal string ReasonNoFile="";
+		///<summary>WebMD's export folder is used by another send or retrieval: another time will do.</summary>
+		public bool IsFolderInUse;
 		///<summary>The export folder that no other send may use until this one is over (ClaimExportFolder.Hold); null for none.</summary>
 		private IDisposable? _folderHeld;
 		///<summary>Claims of a format with a file each, whose result is not the batch's.</summary>
@@ -122,6 +128,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return true;
 			}
 			_folderHeld=ClaimExportFolder.Hold(folder,out bool isInUse);
+			IsFolderInUse|=isInUse;
 			return !isInUse;
 		}
 
@@ -254,6 +261,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static IDisposable? Hold(string folder,out bool isInUse) {
 			const int SHARING_VIOLATION=unchecked((int)0x80070020);
 			isInUse=false;
+			if(!Directory.Exists(folder)) {
+				return null;//it is not made here
+			}
 			try {
 				string folderNotSent=Path.Combine(folder,FolderNotSent);
 				Directory.CreateDirectory(folderNotSent);

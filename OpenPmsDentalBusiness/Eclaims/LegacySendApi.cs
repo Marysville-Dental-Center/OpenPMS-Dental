@@ -139,9 +139,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
+		///<summary>A refusal without a problem code is not the API's: something before it answered, a proxy for example, and what the API has or did is not known from it.</summary>
+		public static bool IsNotTheApis(ApiException apiException) {
+			return apiException.Status>=400 && apiException.Status<500 && apiException.Code=="";
+		}
+
 		///<summary>Whether another time may help: no answer, an answer that is not about the request, or one that depends on who is signed in or on other computers.</summary>
 		public static bool IsLater(ApiException apiException) {
-			return apiException.Status==0 || apiException.Status==401 || apiException.Status==403 || apiException.Status==408 || apiException.Status==429 || apiException.Status>=500
+			return IsNotTheApis(apiException) || apiException.Status==0 || apiException.Status==401 || apiException.Status==403 || apiException.Status==408 || apiException.Status==429 || apiException.Status>=500
 				|| (apiException.Status>=200 && apiException.Status<300) || (apiException.Status==409 && apiException.Code!=ApiClaims.CodeSendSettled);
 		}
 
@@ -160,7 +165,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Whether the API did not look at the begin: no answer, or one of the session or the server. Any other refusal says that its key began nothing, for the API looks for the key
 		///first.</summary>
 		public static bool IsNotAsked(ApiException apiException) {
-			return apiException.Status==0 || apiException.Status==401 || apiException.Status==403 || apiException.Status==408 || apiException.Status==429 || apiException.Status>=500
+			return IsNotTheApis(apiException) || apiException.Status==0 || apiException.Status==401 || apiException.Status==403 || apiException.Status==408 || apiException.Status==429 || apiException.Status>=500
 				|| (apiException.Status>=200 && apiException.Status<300);
 		}
 	}

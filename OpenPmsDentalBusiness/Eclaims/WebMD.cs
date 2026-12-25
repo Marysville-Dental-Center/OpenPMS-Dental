@@ -42,7 +42,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				errorMessage=Lans.g("Eclaims","Another computer is sending claims or getting reports from this export folder. Try again when it is done:")+" "+clearinghouseClin.ExportPath;
 				return false;
 			}
-			List<string> listNamesLeft=ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,"",true,claimLaunchReport,DateTime.Now);
+			List<string> listNamesLeft;
+			try {
+				listNamesLeft=ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,"",true,claimLaunchReport,DateTime.Now);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {//the folder is away, or closed to this user
+				errorMessage=ex.Message;
+				return false;
+			}
 			if(listNamesLeft.Count>0) {
 				errorMessage=GetTextLeft(listNamesLeft);
 				return false;
@@ -87,6 +94,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				List<string> listNamesLeft=ClaimExportFolder.SetAsideEarlier(clearinghouseClin.ExportPath,nameBatch,true,claimLaunchReport,DateTime.Now);
 				if(listNamesLeft.Count>0) {
+					claimLaunchReport.IsFolderInUse=true;
 					//It came after this batch's file, so from a program that does not hold the folder (an older version's): that one uploads all files too, this batch's among them.
 					claimLaunchReport.IsUnconfirmed=(batchNum!=0);
 					throw new Exception(GetTextLeft(listNamesLeft));

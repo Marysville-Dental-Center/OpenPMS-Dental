@@ -120,7 +120,7 @@ namespace BCLAIMTests {
 			AssertOrder(validate,"if(!LegacyRequests.IsUsed()) {","return ClaimConnect.ValidateClaim(claim,true);","RunWaiting(");
 			Assert.IsFalse(File.ReadAllText(TestDb.FindRepoFile(EDIT_CLAIM)).Contains("ClaimConnect.ValidateClaim(",StringComparison.Ordinal));
 			StringAssert.Contains(File.ReadAllText(TestDb.FindRepoFile(@"OpenPmsDental\Main Modules\ProgramEntry.cs")),
-				"formOpenDental.BeginInvoke(() => OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.ShowLeft(x => MessageBox.Show(x)));");
+				"OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.ShowLeft(x => MessageBox.Show(x));");
 		}
 
 		///<summary>LS-4 (docs/specs/legacy-claims-sending.md, section 8.1): the places that ask who sends, and not whose the area is, and what they tell the send.</summary>

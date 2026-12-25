@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -52,6 +53,16 @@ namespace M2CARRIERTests {
 			_codeNumBridge=AddProcCode("Z7262","Synthetic bridge");
 			Cache.Refresh(InvalidType.Operatories,InvalidType.ProcCodes);
 			_clearinghouseDefaultBefore=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
+		}
+
+		///<summary>The claims' files: a connection that takes files sends nothing without one.</summary>
+		private static readonly string _folderExport=Path.Combine(Path.GetTempPath(),"predet_"+Guid.NewGuid().ToString("N"));
+
+		[TestCleanup]
+		public void TestCleanupFolder() {
+			if(Directory.Exists(_folderExport)) {
+				Directory.Delete(_folderExport,true);
+			}
 		}
 
 		[ClassCleanup]
@@ -112,9 +123,9 @@ namespace M2CARRIERTests {
 
 		private static long AddClearinghouse() {
 			Clearinghouse clearinghouse=new Clearinghouse { Description="Synthetic Predet clearinghouse",Eformat=ElectronicClaimFormat.x837D_5010_dental,
-				CommBridge=EclaimsCommBridge.None,ExportPath="",Payors="",ISA02="",ISA04="",ISA05="ZZ",SenderTIN="991234567",ISA07="ZZ",ISA08="SYNRECEIVER",
+				CommBridge=EclaimsCommBridge.None,ExportPath=Directory.CreateDirectory(_folderExport).FullName,Payors="",ISA02="",ISA04="",ISA05="ZZ",SenderTIN="991234567",ISA07="ZZ",ISA08="SYNRECEIVER",
 				ISA15="T",GS03="SYNRECEIVER",SenderName="Synthetic Billing",SenderTelephone="5035550199",ISA16="",SeparatorData="",SeparatorSegment="",
-				Password="",ResponsePath="",ClientProgram="",LoginID="",LocationID="",IsClaimExportAllowed=false,IsEraDownloadAllowed=EraBehaviors.None };
+				Password="",ResponsePath="",ClientProgram="",LoginID="",LocationID="",IsClaimExportAllowed=true,IsEraDownloadAllowed=EraBehaviors.None };
 			Clearinghouses.Insert(clearinghouse);
 			clearinghouse.HqClearinghouseNum=clearinghouse.ClearinghouseNum;
 			Clearinghouses.Update(clearinghouse);

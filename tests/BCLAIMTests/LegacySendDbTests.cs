@@ -19,6 +19,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
+using Shared.Tests;
 using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;//not the whole namespace: it has a Claim and an Etrans of its own
 using PatPlanT=UnitTestsCore.PatPlanT;
 using PredetCheck=OpenPmsDentalBusiness.Api.Workflow.PredetCheck;
@@ -283,6 +284,74 @@ namespace BCLAIMTests {
 			Assert.IsFalse(Send(clearinghouse,claim));
 			StringAssert.Contains(_listShown.Single(),"has no claim format");
 			Assert.AreEqual("W",Claims.GetClaim(claim.ClaimNum).ClaimStatus);
+		}
+
+		///<summary>A plug-in that does the sending itself (isHandled), or one that is there for something else.</summary>
+		private class SendingPlugin:PluginBase {
+			public bool IsHandled;
+			public readonly List<string> ListTexts=new List<string>();
+
+			public override bool HookMethod(object sender,string methodName,params object[] parameters) {
+				if(methodName!="Eclaims.SendBatch_afterClientProgramLaunch" || !IsHandled) {
+					return false;
+				}
+				ListTexts.Add((string)parameters[1]);
+				return true;
+			}
+		}
+
+		private class PluginWithoutHooks:PluginBase {
+		}
+
+		///<summary>Bug 43 (owner, 2026-12-25): with Use Claim Export Path off no file is made, and a connection that takes files said "sent". It is refused, unless a plug-in does the sending.
+		///</summary>
+		[TestMethod]
+		public void WithoutAFile_NothingIsSent_UnlessAPluginSendsIt() {
+			SendingPlugin sendingPlugin=new SendingPlugin();
+			try {
+				foreach(EclaimsCommBridge eclaimsCommBridge in new[] { EclaimsCommBridge.None,EclaimsCommBridge.Inmediata,EclaimsCommBridge.NHS }) {
+					foreach((PluginBase plugin,bool isHandled) in new (PluginBase,bool)[] { (null,false),(new PluginWithoutHooks(),false),(sendingPlugin,false),(sendingPlugin,true) }) {
+						Clearinghouse clearinghouse=InsertClearinghouse(eclaimsCommBridge);
+						clearinghouse.IsClaimExportAllowed=false;
+						Claim claim=InsertClaim();
+						_listShown.Clear();
+						sendingPlugin.ListTexts.Clear();
+						sendingPlugin.IsHandled=isHandled;
+						Plugins.ListPlugins=plugin==null ? null : new List<PluginContainer> { new PluginContainer { Plugin=plugin,ProgramNum=5,Name="SyntheticPlugin" } };
+						ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+						Assert.AreEqual(isHandled,Eclaims.SendBatch(clearinghouse,new List<ClaimSendQueueItem> { GetQueueItem(claim.ClaimNum) },EnumClaimMedType.Dental,null,null,_listShown.Add,
+							isAutomatic:true,claimLaunchReport:claimLaunchReport));
+						Assert.AreEqual(isHandled ? "S" : "W",Claims.GetClaim(claim.ClaimNum).ClaimStatus);
+						Assert.AreEqual((isHandled ? 1 : 0,isHandled ? 1 : 0),(sendingPlugin.ListTexts.Count,GetTransactions(claim.ClaimNum).Count));
+						Assert.IsFalse(claimLaunchReport.IsUnconfirmed);
+						if(isHandled) {
+							continue;
+						}
+						StringAssert.EndsWith(_listShown.Last(),"Synthetic clearinghouse: "+Eclaims.TextNoFile);
+					}
+				}
+				//These get the claims without a file.
+				Plugins.ListPlugins=null;
+				_listShown.Clear();
+				ClaimHandOver.FuncPostForTests=(url,contentType,arrayBytes) => "<content><body>ok</body></content>";
+				Clearinghouse clearinghouseEds=InsertClearinghouse(EclaimsCommBridge.EDS);
+				clearinghouseEds.IsClaimExportAllowed=false;
+				Claim claimEds=InsertClaim();
+				Assert.IsTrue(Send(clearinghouseEds,claimEds));
+				Clearinghouse clearinghouseApi=InsertClearinghouse(EclaimsCommBridge.OpenPmsApi);
+				clearinghouseApi.IsClaimExportAllowed=false;
+				int countAsked=0;
+				OpenPmsApiClearinghouse.FuncGetSessionForTests=() => {
+					countAsked++;
+					throw FakeLegacySendApi.Refuse("submitClearinghouseBatch",400,"not_x12");
+				};
+				Assert.IsFalse(Send(clearinghouseApi,InsertClaim()));
+				Assert.AreEqual(1,countAsked,"It was handed to the API.");
+			}
+			finally {
+				OpenPmsApiClearinghouse.FuncGetSessionForTests=null;
+				Plugins.ListPlugins=null;
+			}
 		}
 
 		private class RefusingPlugin:PluginBase {

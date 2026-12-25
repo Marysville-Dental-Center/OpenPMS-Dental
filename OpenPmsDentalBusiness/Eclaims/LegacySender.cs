@@ -75,10 +75,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Nothing left behind may go later: removes those of the batch's files that are still there. Another batch's file of the same name is let be: its claims count as sent. False when
 		///one stays that could still go: then nobody can say that the claims did not.</summary>
-		public static bool Remove(EclaimsCommBridge eclaimsCommBridge,IEnumerable<LegacySendFile> enumerableFiles,ClaimLaunchReport? claimLaunchReport=null) {
+		///isAfterStop: from a note, which may be old (LegacySendFile.FindAfterStop).
+		public static bool Remove(EclaimsCommBridge eclaimsCommBridge,IEnumerable<LegacySendFile> enumerableFiles,ClaimLaunchReport? claimLaunchReport=null,bool isAfterStop=false) {
 			bool isRemoved=true;
 			foreach(LegacySendFile legacySendFile in enumerableFiles.Where(x => IsOwnFile(x.Path))) {
-				LegacyFileFound legacyFileFound=legacySendFile.Find();
+				LegacyFileFound legacyFileFound=isAfterStop ? legacySendFile.FindAfterStop() : legacySendFile.Find();
 				if(legacyFileFound==LegacyFileFound.None || legacyFileFound==LegacyFileFound.Other || (legacyFileFound==LegacyFileFound.Own && ClaimExportFolder.TryDelete(legacySendFile.Path))) {
 					continue;
 				}
@@ -94,7 +95,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>After a stop, before Remove: whether a file noted for a connection that uploads may have gone although this program uploaded nothing. Only WebMD's: an older version of Open PMS on
 		///another computer uploads every file of a shared folder. One that is there, or was moved aside, did not go; of one that is gone, nobody knows.</summary>
 		public static bool MayBeTaken(EclaimsCommBridge eclaimsCommBridge,IEnumerable<LegacySendFile> enumerableFiles) {
-			return eclaimsCommBridge==EclaimsCommBridge.WebMD && enumerableFiles.Any(x => x.Find().In(LegacyFileFound.None,LegacyFileFound.Other) && !IsAside(x));
+			return eclaimsCommBridge==EclaimsCommBridge.WebMD && enumerableFiles.Any(x => x.FindAfterStop().In(LegacyFileFound.None,LegacyFileFound.Other) && !IsAside(x));
 		}
 
 		private static bool IsAside(LegacySendFile legacySendFile) {
@@ -170,11 +171,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return false;
 			}
 			bool isX12=!clearinghouseClin.Eformat.In(ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch);
-			if(isX12 && !clearinghouseClin.IsClaimExportAllowed && !clearinghouseClin.CommBridge.In(EclaimsCommBridge.EDS,EclaimsCommBridge.EdsMedical,EclaimsCommBridge.OpenPmsApi)) {
-				//The others take the claims from the file. Without one nothing goes, and "sent" would be wrong.
-				actionShow(clearinghouseClin.Description+": "+Lans.g("Eclaims",TextNoFile));
-				return false;
-			}
 			if(isX12 && !x837Controller.CanSaveFile(clearinghouseClin,isAutomatic)) {
 				return false;
 			}
@@ -215,8 +211,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		#endregion The program's sends
 
 		#region The texts
-		public const string TextNoFile="Use Claim Export Path is off, and this connection takes the claims from a file in that folder. No claim was sent. Go to Setup, Family/Insurance, Clearinghouses, double-click "
-			+"it and turn it on.";
 		public const string TextWaitAsking="Asking the OpenPMS API...";
 		public const string TextWaitTelling="Telling the OpenPMS API what became of the claims...";
 		public const string TextStopped="You stopped, so no claim was sent. If the claims are shown as being sent, that ends within a few minutes. Then send them again.";
@@ -342,6 +336,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				legacySendNote.Add(LegacySendStep.Begun,x => {
 					x.LegacySendNum=legacyClaimSend.LegacySendNum;
+					x.BatchNumber=legacyClaimSend.BatchNumber;
 					x.CommBridge=_clearinghouseClin.CommBridge.ToString();
 				});
 				return legacyClaimSend;

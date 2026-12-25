@@ -59,6 +59,12 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>LEGACY-SEND: whether a loaded plug-in takes part in HookMethod's hooks at all. Which ones it handles only the call says.</summary>
+		public static bool IsAnyWithHooks() {
+			return (ListPlugins??new List<PluginContainer>()).Any(x => x.Plugin!=null
+				&& x.Plugin.GetType().GetMethod(nameof(PluginBase.HookMethod),new[] { typeof(object),typeof(string),typeof(object[]) })?.DeclaringType!=typeof(PluginBase));
+		}
+
 		public static bool PluginsAreLoaded {
 			get {
 				return (ListPlugins!=null);

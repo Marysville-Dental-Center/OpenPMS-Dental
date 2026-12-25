@@ -160,7 +160,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				//LEGACY-SEND: its program uploads every file of the folder, so nobody else may send from it from before the file is there.
 				if(clearinghouseClin.CommBridge==EclaimsCommBridge.WebMD && claimLaunchReport!=null && !WebMD.TakeFolder(clearinghouseClin,claimLaunchReport,out string errorFolder)) {
 					claimLaunchReport.ReleaseFolder();
-					ShowMessage(errorFolder,"");
+					claimLaunchReport.ReasonNoFile=errorFolder;
 					return "";
 				}
 				byte[] arrayBytes=Encoding.ASCII.GetBytes(messageText);
@@ -178,6 +178,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 							claimLaunchReport.AddNotice(Lans.g("Eclaims","This file could not be removed. Delete it, so it is never sent:")+" "+saveFile);
 						}
 					}
+					claimLaunchReport?.ReleaseFolder();//not while a message stands open
 					if(ex is UnauthorizedAccessException) {
 						ShowMessage(ex.Message+"  Permissions for that folder need to be changed.","File Permissions");
 						return "";

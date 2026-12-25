@@ -48,12 +48,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string Sha256 { get; }
 		///<summary>Of its first 512 bytes, which name the sender, the time and the batch: a file that was cut short is known by them. "" for a shorter file.</summary>
 		public string Sha256Head { get; }
+		///<summary>When it was about to be written. Null: it is being written now.</summary>
+		public DateTimeOffset? DateTimeNoted { get; }
 
-		public LegacySendFile(string path,long size,string sha256,string sha256Head) {
+		public LegacySendFile(string path,long size,string sha256,string sha256Head,DateTimeOffset? dateTimeNoted=null) {
 			Path=path;
 			Size=size;
 			Sha256=sha256;
 			Sha256Head=sha256Head;
+			DateTimeNoted=dateTimeNoted;
 		}
 
 		public static LegacySendFile Of(string path,byte[] arrayBytes) {
@@ -70,6 +73,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		public LegacyFileFound Find() {
 			return FindAt(Path);
+		}
+
+		///<summary>How far the clock of the computer that has the folder may be from this one's.</summary>
+		private static readonly TimeSpan _timeSpanClocks=TimeSpan.FromMinutes(10);
+
+		///<summary>Find after a stop: a file written at another time than this one's note is another send's, whatever is in it. A Dutch claim that is sent again has the same name and the same
+		///content.</summary>
+		public LegacyFileFound FindAfterStop() {
+			LegacyFileFound legacyFileFound=Find();
+			if(legacyFileFound!=LegacyFileFound.Own || DateTimeNoted==null) {
+				return legacyFileFound;
+			}
+			try {
+				return (new DateTimeOffset(File.GetLastWriteTimeUtc(Path))-DateTimeNoted.Value).Duration()<=_timeSpanClocks ? LegacyFileFound.Own : LegacyFileFound.Other;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return LegacyFileFound.NotKnown;
+			}
 		}
 
 		public LegacyFileFound FindAt(string path) {
@@ -107,6 +128,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string? IdempotencyKey { get; set; }
 		public BeginLegacyClaimSendRequest? Request { get; set; }
 		public long? LegacySendNum { get; set; }
+		public int? BatchNumber { get; set; }
 		public string? CommBridge { get; set; }
 		public string? Path { get; set; }
 		public long? Size { get; set; }
@@ -137,6 +159,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string IdempotencyKey { get; private set; }="";
 		public BeginLegacyClaimSendRequest Request { get; private set; }=new BeginLegacyClaimSendRequest();
 		public long LegacySendNum { get; private set; }
+		public int BatchNumber { get; private set; }
 		public EclaimsCommBridge CommBridge { get; private set; }
 		public List<LegacySendFile> ListFiles { get; }=new List<LegacySendFile>();
 		///<summary>Of the step Known: the specification's names.</summary>
@@ -161,11 +184,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				Request=legacySendLine.Request??new BeginLegacyClaimSendRequest();
 			}
 			LegacySendNum=legacySendLine.LegacySendNum??LegacySendNum;
+			BatchNumber=legacySendLine.BatchNumber??BatchNumber;
 			if(Enum.TryParse(legacySendLine.CommBridge,out EclaimsCommBridge eclaimsCommBridge)) {
 				CommBridge=eclaimsCommBridge;
 			}
 			if(!string.IsNullOrEmpty(legacySendLine.Path)) {
-				ListFiles.Add(new LegacySendFile(legacySendLine.Path!,legacySendLine.Size??-1,legacySendLine.Sha256??"",legacySendLine.Sha256Head??""));
+				ListFiles.Add(new LegacySendFile(legacySendLine.Path!,legacySendLine.Size??-1,legacySendLine.Sha256??"",legacySendLine.Sha256Head??"",legacySendLine.At));
 			}
 			Result=legacySendLine.Result??Result;
 			HandedOver=legacySendLine.HandedOver??HandedOver;
@@ -378,7 +402,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 							if(legacySendEntry.Api==_api || legacySendEntry.DateTimeCreated>=dateTimeOldest || legacySendEntry.Step==LegacySendStep.Known || legacySendEntry.Step==LegacySendStep.ToShow) {
 								continue;
 							}
-							LegacyBatchFiles.Remove(legacySendEntry.CommBridge,legacySendEntry.ListFiles);//nothing left behind may go later
 						}
 					}
 					Log("an old note of a send goes, of another API or not readable: "+Path.GetFileName(path));

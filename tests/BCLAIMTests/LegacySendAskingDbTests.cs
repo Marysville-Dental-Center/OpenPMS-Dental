@@ -288,7 +288,9 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void AsReleased_ALostAnswerOfTheApisConnection_IsInDoubt() {
 			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.OpenPmsApi);
-			foreach((int status,string code,bool isInDoubt) in new[] { (409,"idempotency_in_progress",true),(409,"record_busy",true),(504,"gateway_timeout",true),(400,"not_x12",false),(503,"evidence_unavailable",false) }) {
+			foreach((int status,string code,bool isInDoubt) in new[] { (409,"idempotency_in_progress",true),(409,"record_busy",true),(504,"gateway_timeout",true),(400,"not_x12",false),(503,"evidence_unavailable",false),
+				(503,"a_code_of_later",true) })
+			{
 				Claim claim=InsertClaim();
 				OpenPmsApiClearinghouse.FuncGetSessionForTests=() => throw FakeLegacySendApi.Refuse("submitClearinghouseBatch",status,code);
 				try {
@@ -306,6 +308,124 @@ namespace BCLAIMTests {
 			}
 		}
 
+		///<summary>The program stops while it asks again: the doubt is recorded by then, so the next send asks a person first. Once the answer is sure, it goes.</summary>
+		[TestMethod]
+		public void AsReleased_TheDoubtIsRecorded_BeforeTheWait() {
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.OpenPmsApi);
+			Claim claim=InsertClaim();
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			List<OpenPmsDentalBusiness.Api.ApiException> listAnswers=new List<OpenPmsDentalBusiness.Api.ApiException>();
+			OpenPmsApiClearinghouse.FuncGetSessionForTests=() => {
+				OpenPmsDentalBusiness.Api.ApiException apiException=listAnswers[0];
+				listAnswers.RemoveAt(0);
+				throw apiException;
+			};
+			OpenPmsDentalBusiness.Api.ApiException Answer(int status,string code) => FakeLegacySendApi.Refuse("submitClearinghouseBatch",status,code);
+			bool IsAsked() => UnconfirmedSends.GetQuestion(new List<ClaimSendQueueItem> { GetQueueItem(claim.ClaimNum) })!="";
+			try {
+				listAnswers.Add(Answer(504,"gateway_timeout"));
+				claimLaunchReport.FuncRunWaiting=(text,isCancelAllowed,messageCancel,action) => throw new ProgramStopsException();
+				Assert.ThrowsExactly<ProgramStopsException>(() => Send(clearinghouse,claimLaunchReport,claim));
+				Assert.IsTrue(IsAsked());
+				DataCore.NonQ("DELETE FROM etrans WHERE ClaimNum="+claim.ClaimNum);
+				//The API refuses the batch in the end, or staff do not send it: it certainly did not go.
+				OpenPmsDentalBusiness.Api.ApiException apiExceptionMayBe=Answer(409,"may_be_with_payer");
+				apiExceptionMayBe.MayBeWithPayer=new[] { new OpenPmsDentalBusiness.Api.ProblemMayBeWithPayerItem { DeliveryNum=88,ClaimNum=claim.ClaimNum,ClaimIdentifier="SYN" } };
+				//A refusal without a code is not the API's: asked again.
+				foreach(OpenPmsDentalBusiness.Api.ApiException apiExceptionLast in new[] { Answer(409,"batch_number_in_use"),apiExceptionMayBe }) {
+					listAnswers.AddRange(new[] { Answer(504,"gateway_timeout"),Answer(404,""),apiExceptionLast });
+					bool isAskedMeanwhile=false;
+					claimLaunchReport=new ClaimLaunchReport { FuncAskWarning=x => false,FuncRunWaiting=(text,isCancelAllowed,messageCancel,action) => {
+						isAskedMeanwhile=IsAsked();
+						action();
+						return true;
+					} };
+					Assert.IsFalse(Send(clearinghouse,claimLaunchReport,claim));
+					Assert.AreEqual((true,false,false,0),(isAskedMeanwhile,IsAsked(),claimLaunchReport.IsUnconfirmed,listAnswers.Count));
+				}
+			}
+			finally {
+				OpenPmsApiClearinghouse.FuncGetSessionForTests=null;
+			}
+		}
+
+		#region WebMD as released
+		private Clearinghouse InsertWebMD() {
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.WebMD);
+			clearinghouse.ClientProgram=Path.Combine(_kit.Folder,"synthetic client.exe");
+			File.WriteAllText(clearinghouse.ClientProgram,"never started");
+			return clearinghouse;
+		}
+
+		///<summary>What keeps a batch out of the folder is told as any other failure, never in a message box of its own: a predetermination is sent on a thread without a window.</summary>
+		[TestMethod]
+		public void WebMD_AFolderThatCannotBeUsed_IsToldAsAnyFailure() {
+			Clearinghouse clearinghouse=InsertWebMD();
+			Claim claim=InsertClaim();
+			using(ClaimExportFolder.Hold(_kit.ExportPath,out bool isInUse)) {
+				Assert.IsFalse(isInUse);
+				Assert.IsFalse(Send(clearinghouse,null,claim));
+			}
+			StringAssert.StartsWith(_listShown.Single(),"Error sending.\r\nAnother computer is sending claims");
+			Assert.AreEqual(0,LegacySendKit.GetNames(_kit.ExportPath).Count);
+			//The folder is away.
+			_listShown.Clear();
+			clearinghouse.ExportPath=Path.Combine(_kit.Folder,"gone");
+			Assert.IsFalse(Send(clearinghouse,null,claim));
+			StringAssert.StartsWith(_listShown.Single(),"Error sending.\r\n");
+			Assert.IsFalse(Directory.Exists(clearinghouse.ExportPath),"It is not made.");
+			//Its file cannot be written: the folder is free again before anybody reads so.
+			clearinghouse.ExportPath=_kit.ExportPath;
+			Clearinghouse clearinghouseDb=Clearinghouses.GetClearinghouse(clearinghouse.ClearinghouseNum);
+			int batchNumNext=PIn.Int(DataCore.GetTable("SELECT LastBatchNumber FROM clearinghouse WHERE ClearinghouseNum="+clearinghouseDb.ClearinghouseNum).Rows[0][0].ToString())+1;
+			Directory.CreateDirectory(Path.Combine(_kit.ExportPath,"claims"+batchNumNext+".txt"));
+			List<bool> listInUse=new List<bool>();
+			Assert.IsFalse(Eclaims.SendBatch(clearinghouse,new List<ClaimSendQueueItem> { GetQueueItem(claim.ClaimNum) },EnumClaimMedType.Dental,null,null,x => {
+				ClaimExportFolder.Hold(_kit.ExportPath,out bool isInUse)?.Dispose();
+				listInUse.Add(isInUse);
+			},isAutomatic:true));
+			CollectionAssert.AreEqual(new[] { false },listInUse);
+			Assert.AreEqual("W",Claims.GetClaim(claim.ClaimNum).ClaimStatus);
+		}
+
+		///<summary>The automatic retrieval while another computer sends: nothing was retrieved, so it is still time at the next turn, not the next day.</summary>
+		[TestMethod]
+		public void WebMD_AnAutomaticRetrievalThatFindsTheFolderInUse_IsDueAgain() {
+			Clearinghouse clearinghouse=InsertWebMD();
+			DataCore.NonQ("UPDATE clearinghouse SET ClientProgram='"+POut.String(clearinghouse.ClientProgram)+"' WHERE ClearinghouseNum="+clearinghouse.ClearinghouseNum);
+			Clearinghouses.RefreshCache();
+			string[] arrayPrefs={ "ClearinghouseDefaultDent","ClaimReportReceiveInterval","ClaimReportReceiveLastDateTime" };
+			Dictionary<string,string> dictOld=arrayPrefs.ToDictionary(x => x,x => DataCore.GetTable("SELECT ValueString FROM preference WHERE PrefName='"+x+"'").Rows[0][0].ToString()!);
+			void SetPref(string name,string value) => DataCore.NonQ("UPDATE preference SET ValueString='"+POut.String(value)+"' WHERE PrefName='"+name+"'");
+			string GetLast() => DataCore.GetTable("SELECT ValueString FROM preference WHERE PrefName='ClaimReportReceiveLastDateTime'").Rows[0][0].ToString()!;
+			int countRuns=0;
+			WebMD.FuncRunForTests=x => {
+				countRuns++;
+				return 0;
+			};
+			try {
+				SetPref("ClearinghouseDefaultDent",clearinghouse.ClearinghouseNum.ToString());
+				SetPref("ClaimReportReceiveInterval","0");
+				SetPref("ClaimReportReceiveLastDateTime","2026-12-01 08:00:00");
+				Prefs.RefreshCache();
+				using(ClaimExportFolder.Hold(_kit.ExportPath,out bool isInUse)) {
+					Clearinghouses.RetrieveReportsAutomatic(false,x => x.ClearinghouseNum!=clearinghouse.ClearinghouseNum);
+				}
+				Assert.AreEqual((0,"2026-12-01 08:00:00"),(countRuns,GetLast()));
+				Assert.IsTrue(Clearinghouses.IsTimeToRetrieveReportsAutomatic());
+				Clearinghouses.RetrieveReportsAutomatic(false,x => x.ClearinghouseNum!=clearinghouse.ClearinghouseNum);
+				Assert.AreEqual(1,countRuns);
+				Assert.IsFalse(Clearinghouses.IsTimeToRetrieveReportsAutomatic(),"Once.");
+			}
+			finally {
+				foreach(KeyValuePair<string,string> pair in dictOld) {
+					SetPref(pair.Key,pair.Value);
+				}
+				Prefs.RefreshCache();
+			}
+		}
+		#endregion WebMD as released
+
 		///<summary>The checks that need no number come before the API is asked.</summary>
 		[TestMethod]
 		public void WhatIsWrongWithTheSetup_IsSaid_BeforeTheApiIsAsked() {
@@ -321,7 +441,7 @@ namespace BCLAIMTests {
 				Clearinghouse clearinghouseNoFile=InsertClearinghouse(eclaimsCommBridge);
 				clearinghouseNoFile.IsClaimExportAllowed=false;
 				WhileTheApiKeeps(() => Assert.IsFalse(Send(clearinghouseNoFile,null,claim)));
-				StringAssert.EndsWith(_listShown.Single(),LegacySender.TextNoFile);
+				StringAssert.EndsWith(_listShown.Single(),Eclaims.TextNoFile);
 			}
 			foreach((Clearinghouse clearinghouse,string text) in new[] { (clearinghouseNoFolder,"Go to Setup"),(InsertClearinghouse(EclaimsCommBridge.None,ElectronicClaimFormat.None),"has no claim format"),
 				(InsertClearinghouse(EclaimsCommBridge.BCBSGA),"was removed from Open PMS - Dental"),(InsertClearinghouse(EclaimsCommBridge.ITRANS,ElectronicClaimFormat.Canadian),"Cannot send Canadian claims"),

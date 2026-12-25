@@ -337,6 +337,39 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(LegacyFinish.MayHaveBegun(apiExceptionRefused),"The API looks for the key first: it began nothing.");
 		}
 
+		///<summary>After a stop, the batch is looked for by its own number: neither an earlier nor a later send of the claim answers for it.</summary>
+		[TestMethod]
+		public void WhetherABatchWasTaken_IsReadByItsOwnNumber() {
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi();
+			_server.Clearinghouse=fakeClearinghouseApi;
+			OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient clearinghouseApiClient=new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session);
+			string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"legacysend_"+Guid.NewGuid().ToString("N"));
+			try {
+				LegacySendJournal legacySendJournal=new LegacySendJournal(folder,"api.example.com:8443",TimeProvider.System,x => { });
+				using LegacySendNote legacySendNote=legacySendJournal.Open();
+				legacySendJournal.AddAsking(legacySendNote,7,"WORKSTATION-1",new BeginLegacyClaimSendRequest { ClaimNums=new List<long> { 81,82 },ClearinghouseNum=3 },"k-1");
+				legacySendNote.Add(LegacySendStep.Begun,x => {
+					x.LegacySendNum=1001;
+					x.BatchNumber=41;
+				});
+				(bool? isTaken,string? acknowledgment) Read() => LegacySendRecovery.ReadTaken(clearinghouseApiClient,legacySendNote.Entry);
+				ClearinghouseBatch Batch(int number,int minutes,long claimNum) => new ClearinghouseBatch { BatchNum=900+number,GroupControlNumber=number.ToString(),InterchangeControlNumber="1",AckCode="Rejected",
+					AckReportNum=5,DateTimeReceived=DateTimeOffset.UtcNow.AddMinutes(minutes),ImplementationGuide="005010X224A2",State="Received",
+					Claims=new List<ClearinghouseBatchClaimsItem> { new ClearinghouseBatchClaimsItem { ClaimIdentifier="SYN81",ClaimNum=claimNum } } };
+				fakeClearinghouseApi.ListBatchesTaken.AddRange(new[] { Batch(42,5,81),Batch(40,0,81),Batch(41,0,99),Batch(41,-60*24*20,81) });
+				Assert.AreEqual((false,null),Read(),"The claim's next send, the one before, another practice's row with that number, and the number's last turn.");
+				fakeClearinghouseApi.ListBatchesTaken.Add(Batch(41,0,81));
+				fakeClearinghouseApi.DictReportX12[5]=FakeClearinghouseApi.MakeInterchange("FA","999",5);
+				fakeClearinghouseApi.ListReports.Add(new ClearinghouseReport { ReportNum=5,Type="Ack999",State="Waiting",DateTimeAvailable=DateTimeOffset.UtcNow,Bytes=1 });
+				Assert.AreEqual((true,fakeClearinghouseApi.DictReportX12[5]),Read());
+				fakeClearinghouseApi.ListReports.Clear();
+				Assert.AreEqual((null,null),Read(),"Its acknowledgment cannot be read now: later, for it may say that the claims were rejected.");
+			}
+			finally {
+				System.IO.Directory.Delete(folder,true);
+			}
+		}
+
 		private static void SetEarlierTryLost(ApiException apiException) {
 			typeof(ApiException).GetProperty("IsEarlierTryLost")!.SetValue(apiException,true);
 		}

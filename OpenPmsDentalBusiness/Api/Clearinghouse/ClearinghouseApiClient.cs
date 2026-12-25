@@ -142,6 +142,32 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			return apiX12Answer.X12;
 		}
 
+		///<summary>LEGACY-SEND: listClearinghouseBatches. By hand until the client's generator is asked for it: its answer's items are ClearinghouseBatch, which submitClearinghouseBatch brought
+		///along.</summary>
+		private static readonly ApiOperation _apiOperationListBatches=new ApiOperation("listClearinghouseBatches","GET","/clearinghouse/batches","1.0",needsToken:true,
+			takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimSend,ClaimView",typeRequest:null,typeResponse:typeof(ClearinghouseBatchPage));
+
+		///<summary>What is read of a page of listClearinghouseBatches.</summary>
+		private sealed class ClearinghouseBatchPage {
+			[System.Text.Json.Serialization.JsonRequired]
+			public List<ClearinghouseBatch> Items { get; set; }=new List<ClearinghouseBatch>();
+		}
+
+		///<summary>LEGACY-SEND: the batch the API took in under the program's number (GS06) since dateTimeSince with this claim in it; null when it has none. The numbers begin again after 999, but not
+		///within 14 days (409 batch_number_in_use).</summary>
+		public ClearinghouseBatch? GetBatchTaken(int batchNum,long claimNum,DateTimeOffset dateTimeSince) {
+			CheckServed(new[] { _apiOperationListBatches.OperationId },MessageNotServed);
+			string groupControlNumber=batchNum.ToString(CultureInfo.InvariantCulture);
+			ApiCall apiCall=new ApiCall(_apiOperationListBatches) {
+				Query=new List<KeyValuePair<string,string>> {
+					new KeyValuePair<string,string>("GroupControlNumber",groupControlNumber),
+					new KeyValuePair<string,string>("From",dateTimeSince.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",CultureInfo.InvariantCulture)),
+				},
+			};
+			return _funcSession().Send<ClearinghouseBatchPage>(apiCall).Value!.Items.FirstOrDefault(x => x.GroupControlNumber==groupControlNumber && x.DateTimeReceived>=dateTimeSince
+				&& x.Claims.Any(y => y.ClaimNum==claimNum));
+		}
+
 		///<summary>The reports not yet acknowledged, oldest first (listClearinghouseReports), at most MaxReportsPerRun.</summary>
 		public List<ClearinghouseReport> ListReports() {
 			CheckServed();

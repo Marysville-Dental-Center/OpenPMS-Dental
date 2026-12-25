@@ -90,6 +90,11 @@ namespace OpenPmsDentalBusiness.Eclaims
 			{
 				return false;
 			}
+			if(IsFileMissing(clearinghouseClin) && !Plugins.IsAnyWithHooks()) {
+				//LEGACY-SEND, bug 43 (owner, 2026-12-25): no file is made, so nothing goes, and "sent" was wrong. A plug-in may do the sending: HandOver looks whether one did.
+				actionShow(GetNoFileMessage(clearinghouseClin));
+				return false;
+			}
 			if(claimsSender==Api.ClaimsSender.ProgramAskingApi) {
 				//LEGACY-SEND, slice LS-4: the API is asked first, gives the batch its number and writes what the lines below write.
 				return LegacySender.SendBatch(clearinghouseClin,queueItems,medType,formClaimFormItemEdit,fillRenaissance,actionShow,isAutomatic,claimLaunchReport);
@@ -106,9 +111,10 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return false;
 			}
 			EtransType etype=GetEtransType(clearinghouseClin);
-			messageText=MakeFile(clearinghouseClin,queueItems,batchNum,medType,formClaimFormItemEdit,fillRenaissance,isAutomatic,claimLaunchReport,null,out string errorFile);
+			messageText=MakeFile(clearinghouseClin,queueItems,batchNum,medType,formClaimFormItemEdit,fillRenaissance,isAutomatic,claimLaunchReport,
+				isAutomatic ? actionShow : null,out string errorFile);//a predetermination the program sends by itself runs on another thread, where no message box may stand
 			if(messageText==""){//if failed to create claim file properly, don't launch program or change claim status
-				if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance || claimLaunchReport.IsUnconfirmed) {
+				if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance || claimLaunchReport.IsUnconfirmed || claimLaunchReport.ReasonNoFile!="") {
 					//LEGACY-SEND: a file that could not be saved used to count as sent
 					return EndNotSent(clearinghouseClin,queueItems,etype,batchNum,messageText,errorFile,claimLaunchReport,actionShow);
 				}
@@ -118,14 +124,24 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return false;
 			}
 			//Bug 36 (docs/specs/legacy-claims-sending.md): the claims were marked sent only after the hand-over. When the program, the computer or the database stopped in between, the
-			//clearinghouse had them and they waited to be sent as if they had never gone. Now nobody knows about them until it is known. The OpenPMS API knows its batches itself: a doubt about
-			//one of them is recorded only when it did not answer in the end (EndNotSent).
-			List<Etrans> listEtransInDoubt=clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi ? null
-				: UnconfirmedSends.Record(clearinghouseClin.HqClearinghouseNum,queueItems,etype,batchNum,messageText,GetWhereToLook(batchNum),Security.CurUser.UserNum);
+			//clearinghouse had them and they waited to be sent as if they had never gone. Now nobody knows about them until it is known. The OpenPMS API as the connection answers at once: a doubt
+			//about its batch is recorded as soon as the first answer is lost, before it is asked again.
+			List<Etrans> listEtransInDoubt=null;
+			void RecordInDoubt() {
+				listEtransInDoubt=listEtransInDoubt??UnconfirmedSends.Record(clearinghouseClin.HqClearinghouseNum,queueItems,etype,batchNum,messageText,GetWhereToLook(batchNum),
+					Security.CurUser.UserNum);
+			}
+			if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				claimLaunchReport.ActionInDoubt=RecordInDoubt;
+			}
+			else {
+				RecordInDoubt();
+			}
 			ClaimLaunchResult claimLaunchResult=HandOver(clearinghouseClin,queueItems,batchNum,messageText,medType,claimLaunchReport,actionShow);
 			claimLaunchReport.IsUnconfirmed=claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown;
 			if(!claimLaunchResult.IsSent) {
 				if(claimLaunchResult.IsCancelled) {
+					UnconfirmedSends.Remove(listEtransInDoubt??new List<Etrans>());
 					return false;
 				}
 				return EndNotSent(clearinghouseClin,queueItems,etype,batchNum,messageText,claimLaunchResult.Reason,claimLaunchReport,actionShow,listEtransInDoubt);
@@ -180,6 +196,20 @@ namespace OpenPmsDentalBusiness.Eclaims
 				ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch);
 		}
 
+		public const string TextNoFile="Use Claim Export Path is off, and this connection takes the claims from a file in that folder. No claim was sent. Go to Setup, Family/Insurance, Clearinghouses, double-click "
+			+"it and turn it on.";
+
+		///<summary>Whether the connection takes an X12 batch from the file and none is made: Use Claim Export Path is off. EDS and the OpenPMS API get the claims themselves.</summary>
+		private static bool IsFileMissing(Clearinghouse clearinghouseClin) {
+			return !clearinghouseClin.IsClaimExportAllowed
+				&& clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)
+				&& !clearinghouseClin.CommBridge.In(EclaimsCommBridge.EDS,EclaimsCommBridge.EdsMedical,EclaimsCommBridge.OpenPmsApi);
+		}
+
+		private static string GetNoFileMessage(Clearinghouse clearinghouseClin) {
+			return clearinghouseClin.Description+": "+Lans.g("Eclaims",TextNoFile);
+		}
+
 		internal static string GetNoFormatMessage(Clearinghouse clearinghouseClin) {
 			return Lans.g("Eclaims","The claims were not sent.")+"\r\n"+clearinghouseClin.Description+" "+Lans.g("Eclaims","has no claim format. Go to Setup, "
 				+"Family/Insurance, Clearinghouses, and double-click it to choose one.");
@@ -203,7 +233,9 @@ namespace OpenPmsDentalBusiness.Eclaims
 			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Dutch) {
 				return Dutch.SendBatch(clearinghouseClin,queueItems,batchNum,claimLaunchReport,out error);
 			}
-			return x837Controller.SendBatch(clearinghouseClin,queueItems,batchNum,medType,isAutomatic,claimLaunchReport,actionShowX12);
+			string messageText=x837Controller.SendBatch(clearinghouseClin,queueItems,batchNum,medType,isAutomatic,claimLaunchReport,actionShowX12);
+			error=claimLaunchReport.ReasonNoFile;
+			return messageText;
 		}
 
 		///<summary>Hands the batch over: launches the client program of this clearinghouse, or uploads the batch, if applicable. actionShow gets what staff should know at once although the
@@ -227,11 +259,13 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return claimLaunchResult;
 			}
 			StringBuilder errorMessage=new StringBuilder();
-			if(Plugins.HookMethod(null,"Eclaims.SendBatch_afterClientProgramLaunch",clearinghouseClin,messageText,errorMessage)
-				&& errorMessage.Length > 0)
-			{
+			bool isHandledByPlugin=Plugins.HookMethod(null,"Eclaims.SendBatch_afterClientProgramLaunch",clearinghouseClin,messageText,errorMessage);
+			if(isHandledByPlugin && errorMessage.Length > 0) {
 				//LEGACY-SEND: this came after the hand-over above, and nothing was said.
 				return ClaimLaunchResult.NotKnown(errorMessage.ToString());
+			}
+			if(!isHandledByPlugin && IsFileMissing(clearinghouseClin)) {
+				return ClaimLaunchResult.NotSent(GetNoFileMessage(clearinghouseClin));//no file, and no plug-in took the claims
 			}
 			return claimLaunchResult;
 		}

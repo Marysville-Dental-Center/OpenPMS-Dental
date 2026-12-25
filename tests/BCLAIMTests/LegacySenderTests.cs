@@ -126,7 +126,7 @@ namespace BCLAIMTests {
 			_api.UserNum=userNum;
 			_api.ActionBefore=null;
 			_api.ActionAfter=null;
-			return new LegacySendRecovery(_api,MakeJournal(),_clock,userNum,(claimNum,dateTimeSince) => isDelivered).Run();
+			return new LegacySendRecovery(_api,MakeJournal(),_clock,userNum,x => (isDelivered,isDelivered==true ? "ISA*ACK*FOUND~" : null)).Run();
 		}
 
 		private List<string> GetNotes() {
@@ -437,7 +437,7 @@ namespace BCLAIMTests {
 			StringAssert.EndsWith(_listShown.Single(),result=="Sent" ? LegacySender.TextWentLater : result=="NotSent" ? LegacySender.TextNotSentLater : LegacySender.TextNotKnownLater);
 			Assert.AreEqual(1,GetNotes().Count);
 			//Still away: the note stays.
-			Assert.AreEqual(0,new LegacySendRecovery(_api,MakeJournal(),_clock,USER,(claimNum,dateTimeSince) => null).Run());
+			Assert.AreEqual(0,new LegacySendRecovery(_api,MakeJournal(),_clock,USER,x => (null,null)).Run());
 			Assert.AreEqual(1,GetNotes().Count);
 			Assert.AreEqual(1,Recover());
 			Assert.AreEqual(result,_api.ListSends.Single().Answer.State);
@@ -643,6 +643,7 @@ namespace BCLAIMTests {
 				_clock.Advance(TimeSpan.FromMinutes(6));
 				Recover(isDelivered:isDelivered);
 				Assert.AreEqual((state,0),(_api.ListSends.Single().Answer.State,GetNotes().Count));
+				Assert.AreEqual(isDelivered==true ? "ISA*ACK*FOUND~" : null,_api.ListSends.Single().ListFinishes.Last().Acknowledgment,"With the acknowledgment the batch had.");
 			}
 		}
 
@@ -662,7 +663,7 @@ namespace BCLAIMTests {
 						_api.ActionBefore=isBefore ? Stop : (Action<string>?)null;
 						_api.ActionAfter=isBefore ? null : (Action<string>)Stop;
 						try {
-							new LegacySendRecovery(_api,MakeJournal(),_clock,USER,(claimNum,dateTimeSince) => null).Run();
+							new LegacySendRecovery(_api,MakeJournal(),_clock,USER,x => (null,null)).Run();
 						}
 						catch(ProgramStopsException) {
 						}
@@ -720,11 +721,12 @@ namespace BCLAIMTests {
 
 		[TestMethod]
 		public void AnOldNote_Goes() {
-			SendAndStop("received",EclaimsCommBridge.ClaimConnect);
+			StandInBatch standInBatch=SendAndStop("received",EclaimsCommBridge.ClaimConnect);
 			_clock.Advance(LegacySendRecovery.TimeSpanKept+TimeSpan.FromHours(1));
-			int countCalls=_api.CountCalls;
-			Assert.AreEqual(0,Recover());
-			Assert.AreEqual((0,countCalls),(GetNotes().Count,_api.CountCalls));
+			_api.ActionBefore=x => throw FakeLegacySendApi.Away(x);
+			Assert.AreEqual(0,new LegacySendRecovery(_api,MakeJournal(),_clock,USER,x => (null,null)).Run());
+			Assert.AreEqual(0,GetNotes().Count);
+			Assert.IsTrue(File.Exists(standInBatch.Path_),"Nobody could say whether it is still this send's.");
 		}
 
 		///<summary>No note can be made (its folder is a file): the send goes on, for after a stop the API's own clock says that nobody knows.</summary>
@@ -783,8 +785,8 @@ namespace BCLAIMTests {
 		public void TheFilesAreRemovedOnce_NotAtEachTry() {
 			StandInBatch standInBatch=SendAndStop("written",EclaimsCommBridge.RECS);
 			string text=File.ReadAllText(standInBatch.Path_);
-			_api.ActionBefore=x => throw FakeLegacySendApi.Away(x);
-			LegacySendRecovery MakeRecovery() => new LegacySendRecovery(_api,MakeJournal(),_clock,USER,(claimNum,dateTimeSince) => null);
+			AwayAtTheResult();
+			LegacySendRecovery MakeRecovery() => new LegacySendRecovery(_api,MakeJournal(),_clock,USER,x => (null,null));
 			Assert.AreEqual(0,MakeRecovery().Run());
 			Assert.IsFalse(File.Exists(standInBatch.Path_));
 			File.WriteAllText(standInBatch.Path_,text);
@@ -793,6 +795,54 @@ namespace BCLAIMTests {
 			Assert.AreEqual("Unknown",_api.ListSends.Single().Answer.State);
 			Assert.AreEqual(LegacySendRecovery.ReasonHandingOver,_api.ListSends.Single().ListFinishes.Single().Reason);
 			Assert.IsTrue(File.Exists(standInBatch.Path_));
+		}
+
+		///<summary>A Dutch claim that is sent again has the same file, by name and content. Once a claim of the note is settled, it may have been sent again from another computer, so its file is let
+		///be; while the API cannot say, nothing is removed yet.</summary>
+		[TestMethod]
+		public void AnotherSendsFileWithTheSameContent_IsLetBe() {
+			StandInBatch standInBatch=SendAndStop("written",EclaimsCommBridge.None);
+			_api.ActionBefore=x => throw FakeLegacySendApi.Away(x);
+			LegacySendRecovery MakeRecovery() => new LegacySendRecovery(_api,MakeJournal(),_clock,USER,x => (null,null));
+			Assert.AreEqual(0,MakeRecovery().Run());
+			Assert.IsTrue(File.Exists(standInBatch.Path_),"The API cannot say: not yet.");
+			Assert.AreEqual(1,GetNotes().Count);
+			_api.ActionBefore=null;
+			_clock.Advance(TimeSpan.FromMinutes(16));
+			_api.IsOpen(CLAIM);
+			_api.Settle(CLAIM,isSent:false);//and sent again, from another computer: the same file
+			File.SetLastWriteTimeUtc(standInBatch.Path_,_clock.GetUtcNow().UtcDateTime.AddMinutes(-16));
+			Assert.AreEqual(1,Recover());
+			Assert.IsTrue(File.Exists(standInBatch.Path_));
+			Assert.AreEqual(("NotSent",0),(_api.ListSends.Single().Answer.State,GetNotes().Count));
+		}
+
+		///<summary>The second guard: a file written at another time than the note says is another send's.</summary>
+		[TestMethod]
+		public void AFileWrittenAtAnotherTime_IsLetBe() {
+			foreach((int minutes,bool isLetBe) in new[] { (0,false),(5,false),(60,true),(-60,true) }) {
+				_api=new FakeLegacySendApi(_clock) { UserNum=USER };
+				StandInBatch standInBatch=SendAndStop("written",EclaimsCommBridge.None);
+				File.SetLastWriteTimeUtc(standInBatch.Path_,_clock.GetUtcNow().UtcDateTime.AddMinutes(minutes));
+				Recover();
+				Assert.AreEqual(isLetBe,File.Exists(standInBatch.Path_),minutes.ToString());
+				File.Delete(standInBatch.Path_);
+			}
+		}
+
+		///<summary>Something before the API refused the result, without a code of the API's: it is told again later, not taken for the API's word.</summary>
+		[TestMethod]
+		public void ARefusalThatIsNotTheApis_IsToldAgain() {
+			_api.ActionBefore=x => {
+				if(x=="finishLegacyClaimSend") {
+					throw FakeLegacySendApi.Refuse(x,404,"");
+				}
+			};
+			Assert.IsTrue(Send(MakeBatch()));
+			StringAssert.Contains(_listShown.Single(),LegacySender.TextWentLater);
+			Assert.AreEqual((1,0),(GetNotes().Count,CountToShow()));
+			Recover();
+			Assert.AreEqual("Sent",_api.ListSends.Single().Answer.State);
 		}
 
 		///<summary>The program stopped while the file was written: what is there of it is the batch's, and goes.</summary>
@@ -878,7 +928,7 @@ namespace BCLAIMTests {
 						throw FakeLegacySendApi.Refuse(x,code=="not_found" ? 404 : 409,code);
 					}
 				};
-				new LegacySendRecovery(_api,MakeJournal(),_clock,USER,(claimNum,dateTimeSince) => null).Run();
+				new LegacySendRecovery(_api,MakeJournal(),_clock,USER,x => (null,null)).Run();
 				Assert.AreEqual((1,0),(CountToShow(),_listShown.Count),"It is not gone.");
 				int countCalls=_api.CountCalls;
 				Recover();
@@ -920,14 +970,14 @@ namespace BCLAIMTests {
 				File.SetLastWriteTimeUtc(Path.Combine(JournalPath,name+".send"),_clock.GetUtcNow().UtcDateTime);
 			}
 			_api.ActionBefore=x => throw FakeLegacySendApi.Away(x);
-			LegacySendRecovery MakeRecovery() => new LegacySendRecovery(_api,MakeJournal(),_clock,USER,(claimNum,dateTimeSince) => null);
+			LegacySendRecovery MakeRecovery() => new LegacySendRecovery(_api,MakeJournal(),_clock,USER,x => (null,null));
 			MakeRecovery().Run();
 			Assert.AreEqual(5,GetNotes().Count,"Not before.");
 			Assert.IsTrue(File.Exists(standInBatch.Path_),"Another API's note is not acted on.");
 			_clock.Advance(LegacySendRecovery.TimeSpanKept+TimeSpan.FromHours(1));
 			MakeRecovery().Run();
 			CollectionAssert.AreEqual(new[] { "b-other-known.send","c-own-known.send","e-unreadable-known.send" },GetNotes());
-			Assert.IsFalse(File.Exists(standInBatch.Path_));
+			Assert.IsTrue(File.Exists(standInBatch.Path_));
 			LegacySendRecovery.ShowLeft(MakeJournal(),_listShown.Add);
 			StringAssert.Contains(_listShown.Single(),"the OpenPMS API did not record it");
 			CollectionAssert.AreEqual(new[] { "b-other-known.send","e-unreadable-known.send" },GetNotes());

@@ -37,8 +37,9 @@ in doubt goes again, and the check of a predetermination the program sends by it
 retrieval still uses one (LS-5). `Eclaims.MakeFile` and `Eclaims.HandOver` serve both ways of recording a send.
 
 **The OpenPMS API as the connection:** without a sure answer (a connection that breaks, "in progress", busy, a server error) the same batch is asked for again under its own key until 130 seconds after the first try
-began: an acknowledgement or a refusal is sure then. Else nobody knows, and the recovery looks for the claim's delivery later. `ApiException.IsEarlierTryLost` says that the transport's first try got no answer
-whatever the second one was told. **This holds at practices with the setting on today too**, where such a batch was "not sent" and went again under the next number.
+began: an acknowledgement or a refusal is sure then. Else nobody knows, and the recovery looks for the batch later, by its number (`ClearinghouseApiClient.GetBatchTaken`; its operation, `listClearinghouseBatches`, is written by
+hand there until the client is generated with it). `ApiException.IsEarlierTryLost` says that the transport's first try got no answer
+whatever the second one was told. **This holds at practices with the setting on today too**, where such a batch was "not sent" and went again under the next number; the doubt is recorded there before the wait.
 
 **Progress windows** (`ClaimLaunchReport.FuncRunWaiting`, `ClaimL.RunWaiting`): Begin and the recovery before it with Cancel, the hand-over and Result without. Asking the OpenPMS API again can be stopped after a
 question: nobody knows then.
@@ -54,18 +55,18 @@ It never sends a claim.
 |---|---|
 | asking | not sent, if a send was begun: found by its key, or for another user in the API's list |
 | begun, or a file named for a connection that uploads | the file is removed; not sent. WebMD's file that is gone, and was not moved aside: not known |
-| handing over | not known; a file still there is removed. The OpenPMS API as the connection: sent, when it has a delivery of the claim; looked for again until 5 minutes have passed |
+| handing over | not known; a file still there is removed. The OpenPMS API as the connection: sent, when it has the batch; looked for again until 5 minutes have passed |
 | known | that result, with the text from the archive copy and the acknowledgment |
 | to show | nothing: the API refused the result, and a person reads it on this computer first |
 
 - A line cut short by a power failure was about a step that was not taken.
 - Without a note (the disk is full, another Windows user, the computer never comes back) the API's own clock makes the send not known after its time, and a person settles it.
 - A note that can neither be written nor removed stops the send before the hand-over.
-- A note removes only files with the names the program gives a batch's file, and only with this batch's content; once, not at each try.
+- A note removes only files with the names the program gives a batch's file, and only with this batch's content and time; once, not at each try. It asks the API first: once one of the send's claims is settled, or while the API cannot say, the files stay.
 - After 30 days a note goes, also another API's or an unreadable one, unless it holds a result nobody has heard.
 
 **WebMD** uploads every file of its folder, so the folder is held from before the file is written until the upload ended (`ClaimExportFolder.Hold`, a file held open in `NotSent`). A second computer, or a retrieval,
-is told to try again. This holds for the released way too.
+is told to try again; the automatic retrieval is due again at its next turn (`Clearinghouses.RetrieveReportsAutomatic`). This holds for the released way too.
 
 ## Requests
 
@@ -86,8 +87,8 @@ that writes claims itself, and closes the area. When the API is away the heartbe
 
 Numbers 37 to 39 of the [design's list](../specs/legacy-claims-sending.md#13-bugs-found-on-the-way), at practices with the setting on today: Lantek's or Vyne Dental's program already running took the file and the claims
 were sent again; an X12 file cut short by a full disk stayed for the vendor's program; Dutch claims' files stayed when a later one of the batch failed. From the review, 40 to 42 and 44: the OpenPMS API's connection above; a
-file that could not be deleted; WebMD's folder; a setting that could not be read. Number 24 too, for practices with the setting off: a file made for a validation wrote the claim. Number 43 (no file, and "sent") is fixed where the API
-keeps the claims; the released way waits for the owner's answer.
+file that could not be deleted; WebMD's folder; a setting that could not be read. Number 24 too, for practices with the setting off: a file made for a validation wrote the claim. Number 43 too: without a file a connection that
+takes files is refused, at every practice, unless a plug-in does the sending (owner, 2026-12-25).
 
 ## Tests
 

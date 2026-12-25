@@ -226,7 +226,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>The waits before each time it is asked for again; the last one is repeated.</summary>
 		private static readonly int[] _arraySecondsWait={ 2,3,5,10,15 };
 		public const string TextWaitSending="Handing the claims over to the OpenPMS API...";
-		public const string TextWaitAskingAgain="The connection broke. Asking again whether the OpenPMS API has the claims. This takes up to two minutes.";
+		public const string TextWaitAskingAgain="The connection broke. Asking again whether the OpenPMS API has the claims. This takes a few minutes.";
 		public const string QuestionStopAsking="The claims may have gone out. If you stop waiting, nobody knows whether they did, and they must not be sent again until it is known. Stop waiting?";
 		public const string MessageNoAnswer="The OpenPMS API did not say whether it has the claims.";
 		public const string MessageNumberInUse="Another batch with the same number was sent in the last 14 days, so these claims were not sent. Send them again: they get the next batch number.";
@@ -235,11 +235,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///claims stay unsent. An acknowledgement is always this batch's own: the API refuses another one with the same numbers. funcSendAnyway: asked when the batch is refused because claims of it
 		///may be with the payer from an earlier send: true, they go all the same; false, staff do not send it (error is ""); null, nobody was asked (the API's reason). None: the API's reason.
 		///LEGACY-SEND: without a sure answer (the connection broke, the API is busy or failed), the very same batch is asked for again under the same key for TimeSpanAskedAgain: it is never taken
-		///twice. actionLost: called when nobody knows in the end whether it was taken; false is returned then too. claimRunWaiting: runs the waits away from the window's thread, with their
+		///twice. actionInDoubt: called before that wait. actionLost: called when nobody knows in the end whether it was taken; false is returned then too. claimRunWaiting: runs the waits away from the window's thread, with their
 		///progress window; staff may stop only the asking again. isWaitShown: also for the first try. actionWait and timeProvider: the tests'.</summary>
 		public static bool SendBatch(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,int batchNum,string x837,out string ack,
 			out string error,Action<TimeSpan>? actionWait=null,Func<IReadOnlyList<ProblemMayBeWithPayerItem>,bool?>? funcSendAnyway=null,Action? actionLost=null,
-			ClaimRunWaiting? claimRunWaiting=null,bool isWaitShown=false,TimeProvider? timeProvider=null)
+			ClaimRunWaiting? claimRunWaiting=null,bool isWaitShown=false,TimeProvider? timeProvider=null,Action? actionInDoubt=null)
 		{
 			ack="";
 			error="";
@@ -262,6 +262,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 					catch(ApiException ex) when(MayHaveBeenTaken(ex)) {
 						ApiLog.Write(textBatch+": no sure answer ("+ex.GetType().Name+", status "+ex.Status.ToString(CultureInfo.InvariantCulture)+" "+ex.Code+"); asked for again.");
+						actionInDoubt?.Invoke();
 						string? answerAgain=null;
 						bool isWaitedFor=true;
 						void Ask() => answerAgain=AskAgain(Submit,() => timeProviderUsed.GetElapsedTime(timestampFirst),actionWait);
@@ -344,7 +345,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		{
 			bool isLost=false;
 			if(SendBatch(clearinghouseApiClient??CreateClient(),clearinghouseClin,batchNum,x837,out string ack,out string error,actionWait,
-				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),() => isLost=true,claimLaunchReport.FuncRunWaiting,isWaitShown,timeProvider))
+				x => IsSentAnyway(x,listClaimSendQueueItems,claimLaunchReport,y => Lans.g("Eclaims",y)),() => isLost=true,claimLaunchReport.FuncRunWaiting,isWaitShown,timeProvider,claimLaunchReport.ActionInDoubt))
 			{
 				return ClaimLaunchResult.Sent(ClaimHandedOver.Answered,acknowledgment:ack);
 			}
@@ -371,7 +372,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private static bool IsRefusal(ApiException apiException) {
 			return apiException.OperationId==ApiOperations.SubmitClearinghouseBatch.OperationId && apiException.Status>=400 && apiException.Status<500
 				&& apiException.Status!=401 && apiException.Status!=403 && apiException.Status!=408 && apiException.Status!=429
-				&& apiException.Code!=CODE_BUSY && apiException.Code!=CODE_IN_PROGRESS;
+				&& apiException.Code!=CODE_BUSY && apiException.Code!=CODE_IN_PROGRESS && !LegacyFinish.IsNotTheApis(apiException);
 		}
 
 		///<summary>Imports a batch's acknowledgement as any clearinghouse's report (after the claims are marked sent, so it matches their batch).</summary>
