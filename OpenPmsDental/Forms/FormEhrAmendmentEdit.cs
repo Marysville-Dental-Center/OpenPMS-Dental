@@ -63,11 +63,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butScan_Click(object sender,EventArgs e) {
-			if(ClinicalCalls.IsOn() && _ehrAmendment.EhrAmendmentNum==0 && !TryFillFromWindow(out _)) {//MA-ROUTE-CHART: a scan needs the stored amendment
-				return;
-			}
+			//MA-ROUTE-CHART: a scan needs the stored amendment, which may have no words yet. It stays new to this window: Cancel deletes it.
 			if(ClinicalCalls.IsOn() && _ehrAmendment.EhrAmendmentNum==0 && !ClinicalL.TrySave(() => EhrAmendments.Insert(_ehrAmendment))) {
-				return;//Cancel deletes it: it stays new to this window
+				return;
 			}
 			using FormImages formImages=new FormImages();
 			bool isNew=_ehrAmendment.IsNew;

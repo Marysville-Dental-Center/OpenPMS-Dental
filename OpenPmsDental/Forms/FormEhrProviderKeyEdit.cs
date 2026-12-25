@@ -5,6 +5,8 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 	public partial class FormEhrProviderKeyEdit:FormODBase {
 		private EhrProvKey _keyCur;
+		///<summary>What is saved, the same object each time Save is clicked: a save whose answer was lost is then not made twice.</summary>
+		private EhrProvKey _keySaving;
 
 		///<summary>Only used from FormEhrProviderKeys.  keyCur can be a blank new key.  keyCur cannot be null.</summary>
 		public FormEhrProviderKeyEdit(EhrProvKey keyCur) {
@@ -36,13 +38,17 @@ namespace OpenPmsDental {
 			}
 			string error="";
 			bool isPrefChanged=false;
-			PrefsL.TrySave(() => error=EhrProvKeys.DeleteChecked(_keyCur,out isPrefChanged));//MA-ROUTE-PREFS: the preference it turns off
+			bool isDone=false;
+			ClinicalL.TrySave(() => isDone=PrefsL.TrySave(() => error=EhrProvKeys.DeleteChecked(_keyCur,out isPrefChanged)));//MA-ROUTE-PREFS: the preference it turns off
+			if(!isDone) {//refused, and said
+				return;
+			}
 			if(error!="") {
 				MessageBox.Show(error);
 				return;
 			}
 			if(isPrefChanged) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+				ClinicalL.SetInvalid(InvalidType.Prefs);
 			}
 			DialogResult=DialogResult.OK;
 		}
@@ -63,21 +69,26 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
-			EhrProvKey ehrProvKey=_keyCur.Copy();
+			_keySaving??=_keyCur.Copy();
+			EhrProvKey ehrProvKey=_keySaving;
 			ehrProvKey.LName=textLName.Text;
 			ehrProvKey.FName=textFName.Text;
 			ehrProvKey.YearValue=PIn.Int(textYear.Text);
 			ehrProvKey.ProvKey=textKey.Text;
 			string error="";
 			bool isPrefChanged=false;
-			PrefsL.TrySave(() => error=EhrProvKeys.SaveChecked(ehrProvKey,_keyCur,out isPrefChanged));//MA-ROUTE-PREFS: the preference it turns on
+			bool isDone=false;
+			ClinicalL.TrySave(() => isDone=PrefsL.TrySave(() => error=EhrProvKeys.SaveChecked(ehrProvKey,_keyCur,out isPrefChanged)));//MA-ROUTE-PREFS: the preference it turns on
+			if(!isDone) {//refused, and said
+				return;
+			}
 			if(error!="") {
 				MessageBox.Show(error);
 				return;
 			}
 			_keyCur=ehrProvKey;
 			if(isPrefChanged) {
-				DataValid.SetInvalid(InvalidType.Prefs);
+				ClinicalL.SetInvalid(InvalidType.Prefs);
 			}
 			DialogResult=DialogResult.OK;
 		}

@@ -4,6 +4,8 @@ using System.Data;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -71,6 +73,9 @@ namespace OpenPmsDentalBusiness{
 				ehrProvKey.EhrProvKeyNum=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrProvKey);
 				return ehrProvKey.EhrProvKeyNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(ehrProvKey);
+			}
 			return Crud.EhrProvKeyCrud.Insert(ehrProvKey);
 		}
 
@@ -80,6 +85,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrProvKey);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(ehrProvKey);
+				return;
+			}
 			Crud.EhrProvKeyCrud.Update(ehrProvKey);
 		}
 
@@ -87,6 +96,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long ehrProvKeyNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrProvKeyNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<EhrProvKey>(ehrProvKeyNum);
 				return;
 			}
 			string command= "DELETE FROM ehrprovkey WHERE EhrProvKeyNum = "+POut.Long(ehrProvKeyNum);
@@ -149,6 +162,14 @@ namespace OpenPmsDentalBusiness{
 			if(ehrProvKey.ProvKey==null) {
 				ehrProvKey.ProvKey="";
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: with the preference and the line; the caller reads the preferences again
+				isPrefChanged=ehrProvKey.IsNew;
+				if(!HealthSaves.SaveRow(ehrProvKey,ehrProvKeyOld??ehrProvKey,ehrProvKey.IsNew)) {//nothing changed, so nothing was sent
+					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetLogText(ehrProvKeyOld??ehrProvKey,ehrProvKey,null));
+				}
+				ehrProvKey.IsNew=false;
+				return "";
+			}
 			if(ehrProvKey.IsNew) {
 				bool isFirstKey=false;
 				if(!PrefC.GetBool(PrefName.IsAlertRadiologyProcsEnabled)) {
@@ -180,6 +201,10 @@ namespace OpenPmsDentalBusiness{
 				return errorAuthorization;
 			}
 			Delete(ehrProvKey.EhrProvKeyNum);
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				isPrefChanged=true;
+				return "";
+			}
 			if(PrefC.GetBool(PrefName.IsAlertRadiologyProcsEnabled) && !HasEhrKeys()) {
 				isPrefChanged=Prefs.UpdateBool(PrefName.IsAlertRadiologyProcsEnabled,false);
 			}

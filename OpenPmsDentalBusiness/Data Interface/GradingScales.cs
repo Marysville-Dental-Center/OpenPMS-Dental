@@ -4,6 +4,7 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -78,7 +79,12 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: with its grades
-				HealthSaves.DeleteRow<GradingScale>(gradingScaleNum);
+				try {
+					HealthSaves.DeleteRow<GradingScale>(gradingScaleNum);
+				}
+				catch(Api.ApiInUseException ex) when(ex.UsedByKinds.Count>0) {
+					throw new ApplicationException(Lans.g("GradingScaleEdit","Grading scale is in use by")+": "+string.Join(", ",ex.UsedByKinds.Select(x => x.kind)),ex);
+				}
 				return;
 			}
 			string error="";

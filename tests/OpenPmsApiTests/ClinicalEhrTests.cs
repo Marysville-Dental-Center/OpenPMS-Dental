@@ -74,6 +74,7 @@ namespace OpenPmsApi.Tests {
 			Walk(new B.VaccineDef { CVXCode="08",VaccineName="Example",DrugManufacturerNum=3 },B.VaccineDefs.Insert,x => x.VaccineName+="n",B.VaccineDefs.Delete,"VaccineName");
 			Walk(new B.DrugManufacturer { ManufacturerCode="EX",ManufacturerName="Example" },B.DrugManufacturers.Insert,x => x.ManufacturerName+="n",B.DrugManufacturers.Delete,
 				"ManufacturerName");
+			Walk(new B.EhrProvKey { LName="Example",FName="Pat",YearValue=26 },B.EhrProvKeys.Insert,x => x.ProvKey+="n",B.EhrProvKeys.Delete,"ProvKey");
 			Walk(new B.DrugUnit { UnitIdentifier="mL",UnitText="milliliter" },B.DrugUnits.Insert,x => x.UnitText+="s",B.DrugUnits.Delete,"UnitText");
 		}
 
@@ -181,7 +182,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AVaccine_IsOneSave_WithItsObservations_AndTheirGroups() {
 			ServeVaccine();
-			B.VaccinePat vaccinePat=new B.VaccinePat { PatNum=5,VaccineDefNum=2,LotNumber="A1",AdministeredAmt=0.5f,DateTimeStart=_date.AddHours(9) };
+			B.VaccinePat vaccinePat=new B.VaccinePat { PatNum=5,VaccineDefNum=2,LotNumber="A1",AdministeredAmt=0.125f,DateTimeStart=_date.AddHours(9) };
 			List<B.VaccineObs> listVaccineObses=new[] { "1","2","3" }.Select(x => new B.VaccineObs { VaccinePatNum=-1,ValReported=x,ValType=B.VaccineObsType.Numeric }).ToList();
 			//The first and the third are one group, named by the third.
 			EhrSaves.SaveVaccine(vaccinePat,listVaccineObses,new List<B.VaccineObs> { listVaccineObses[2],listVaccineObses[1],listVaccineObses[2] },"");
@@ -189,7 +190,7 @@ namespace OpenPmsApi.Tests {
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual(5,(long)body["PatNum"]!);
 			Assert.IsFalse(body.ContainsKey("UserNum"),"The signed-in user enters it.");
-			Assert.AreEqual(0.5,(double)body["AdministeredAmt"]!);
+			Assert.AreEqual(0.125,(double)body["AdministeredAmt"]!,"A dose is no money.");
 			CollectionAssert.AreEqual(new[] { 2,1,2 },body["Observations"]!.AsArray().Select(x => (int)x!["Group"]!).ToArray());
 			Assert.IsNull(body["Observations"]![0]!["VaccineObsNum"]);
 			CollectionAssert.AreEqual(new[] { "POST /vaccinepats/Save" },_kit.TakeRequests());
@@ -262,7 +263,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void NoWindow_WritesTheseTables_WithoutShowingARefusal() {
 			string[] arrayClasses=new[] { "EhrMeasureEvents","EhrCarePlans","Encounters","Interventions","EhrAptObses","EhrAmendments","VaccinePats","VaccineObses","EhrSummaryCcds","EhrNotPerformeds",
-				"EhrTriggers","ReminderRules","EduResources","VaccineDefs","DrugManufacturers","DrugUnits","CDSPermissions","OIDInternals",
+				"EhrTriggers","ReminderRules","EduResources","VaccineDefs","DrugManufacturers","DrugUnits","EhrProvKeys","CDSPermissions","OIDInternals",
 				"SchoolClasses","SchoolCourses","ReqStudents","GradingScales","GradingScaleItems","EvaluationDefs","EvaluationCriterionDefs","Evaluations","EvaluationCriterions" };
 			List<string> listFound=new List<string>();
 			foreach(string file in Directory.GetFiles(Path.Combine(ApiAreaTests.FindRepoRoot(),"OpenPmsDental","Forms"),"*.cs")

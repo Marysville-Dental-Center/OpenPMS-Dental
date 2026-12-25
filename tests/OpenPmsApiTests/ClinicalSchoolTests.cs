@@ -153,6 +153,17 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => SchoolSaves.SaveGradingScale(gradingScale,listItems,eTag),"Somebody else saved it since it was opened.");
 		}
 
+		///<summary>The program's words: every kind that uses it.</summary>
+		[TestMethod]
+		public void AGradingScaleInUse_NamesEveryKind() {
+			_kit.Api.Documents["/gradingscales/3"]=ClinicalKit.ToJson(new B.GradingScale { GradingScaleNum=3 });
+			_kit.Api.Serve(ApiRowTables.Get<B.GradingScale>().Delete!,call => throw new FakeSetupListsApi.Refusal(409,"in_use","In use.",x => {
+				x["UsedBy"]=new JsonArray(new[] { "EvaluationDef","Evaluation" }.Select(y => (JsonNode?)new JsonObject { ["Kind"]=y,["Count"]=2 }).ToArray());
+				x["count"]=4;
+			}),call => "/gradingscales/3");
+			Assert.AreEqual("Grading scale is in use by: EvaluationDef, Evaluation",Assert.ThrowsExactly<ApplicationException>(() => B.GradingScales.Delete(3)).Message);
+		}
+
 		[TestMethod]
 		public void AnEvaluationForm_IsOneSave_InTheOrderOfItsRows_AndCopied() {
 			ServeWhole<B.EvaluationDef,B.EvaluationCriterionDef>(ApiOperations.SaveEvaluationDef,"Criterions");

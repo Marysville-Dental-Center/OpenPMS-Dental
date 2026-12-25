@@ -50,13 +50,14 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | `vaccinepat` with `vaccineobs` | F/FormEhrVaccinePatEdit: `EhrSaves.GetVaccine`, `SaveVaccine` | `getVaccinePatWhole`, `saveVaccinePat`, `deleteVaccinePat` | E |
 | `ehrsummaryccd` from a file; the encounter tool | F/FormEhrSummaryOfCare; F/FormEncounterTool | `createEhrSummaryCcd`; `createEncountersFromProcedures` | E |
 | `ehrtrigger`, `reminderrule`, `eduresource`, `vaccinedef`, `drugmanufacturer`, `drugunit`: a row | DI/ each class's `Insert`, `Update`, `Delete`; F/FormCdsTriggerEdit, FormReminderRuleEdit, FormEduResourceEdit, FormVaccineDefEdit; W/FrmDrugManufacturerEdit, FrmDrugUnitEdit | create, get, update, delete of each | E |
+| `ehrprovkey`: a row, with the preference of its first and last one | DI/`EhrProvKeys.SaveChecked`, `DeleteChecked`; F/FormEhrProviderKeyEdit | the same | E |
 | `cdspermission`, `oidinternal`, `hieclinic` | F/FormCDSSetup, FormOIDRegistryInternal (`EhrSetupSaves`), FormHieSetup | `saveCdsPermissions`; `saveOidInternals`; `getAllHieClinics`, `replaceHieClinics` | E |
 | `schoolclass`, `schoolcourse`, `reqstudent`: a row | DI/ each class; F/FormSchoolClassEdit, FormSchoolCourseEdit, FormReqStudentEdit | create, get, update, delete of each | S |
 | `reqneeded`: the list; the requirements of an appointment | DI/`ReqNeededs.Sync`, `ReqStudents.SynchApt` | `getAllReqNeededs`, `replaceReqNeededs`; `saveAppointmentRequirements` | S |
 | `gradingscale` with `gradingscaleitem`; `evaluationdef` with `evaluationcriteriondef`; `evaluation` with `evaluationcriterion` | F/FormGradingScaleEdit, W/FrmGradingScaleItemEdit; F/FormEvaluationDefs, FormEvaluationDefEdit, FormEvaluationCriterionDefEdit; F/FormEvaluationEdit (`SchoolSaves`) | the `Whole` read, `save...` and `delete...` of each; `copyEvaluationDef` | S |
 | Database Maintenance: 15 checks | DI/`DatabaseMaintenances` (Fix; Check only reads) | `runClinicalMaintenanceCheck` | O |
 
-50 tables are the API's then: the 20 of the EHR's records and setup and the 10 of the dental school in the rows above, and `allergy`, `allergydef`, `disease`, `diseasedef`, `medication`, `medicationpat`, `familyhealth`, `vitalsign`, `rxpat`, `erxlog`, `perioexam`, `periomeasure`, `toothinitial`, `orthochart`,
+51 tables are the API's then: the 21 of the EHR's records and setup and the 10 of the dental school in the rows above, and `allergy`, `allergydef`, `disease`, `diseasedef`, `medication`, `medicationpat`, `familyhealth`, `vitalsign`, `rxpat`, `erxlog`, `perioexam`, `periomeasure`, `toothinitial`, `orthochart`,
 `orthochartrow`, `orthocharttab`, `orthocharttablink`, `orthohardware`, `orthohardwarespec`, `orthorx`. Every other writer of them starts with `ClinicalCalls.CheckDirect` and stops when the area is on
 (H, `Writers_ThatWouldWriteBesideTheApi_Stop`; E and S, `WhatNoRoutedSaveMayCall_StopsAndNamesItself`). The orthodontic lock (`patientnote.UserNumOrthoLocked`) is the [patients area's](MA-ROUTE-PAT.md) and was routed there.
 
@@ -73,7 +74,6 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 
 | Part | Tables | Why |
 |---|---|---|
-| EHR Provider Key | `ehrprovkey` (DI/`EhrProvKeys.SaveChecked`, `DeleteChecked`) | the window saves the text of the key, which a specification after `152b9bd` has (`ProvKey`) and the service does not yet. It stays direct until then |
 | Summaries of care of an e-mail | `ehrsummaryccd` (DI/`EmailMessages`, two writers) | e-mail is the API's: with it routed, neither is called |
 | ICD-9 codes | `icd9` | no operation; [5 below](#to-close-by-the-api) |
 | HL7 | `oidexternal` for patients, appointments, procedures and medical labs | an operation of those areas. The HL7 service stops when one of them is switched on ([HL7-GUARD](HL7-GUARD.md)) |
@@ -133,10 +133,11 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | The seven kinds of event that belong to no patient: counted when Decision Support is closed or a patient list is opened, and the explanations of five measures | stored without a patient | refused: `PatNum` is required | to close, by the API (7) |
 | Giving a sent summary of care its referral; editing an assessment of tobacco use from Medical or the smoking window | asks no permission, on purpose | asks for Edit EHR Event | to close, by the API (8) |
 | The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | to close, by the API (9) |
-| Add in Amendments, then Scan | the empty amendment is stored first | the window asks for the source, its name and the description, then stores it | to close, by the API (10) |
+| Scan in a new amendment without words | the amendment is stored | the service refuses one without words | to close, by the API (10) |
 | The scan of an amendment | stored by the program | through its operation, which is specified and not served | to close, by the API (11) |
 | A vaccine's amount, such as 0.125 | as typed | rounded to two decimal places: served as money | to close, by the API (12) |
-| Database Maintenance, `SummaryOfCaresWithoutReferralsAttached` | run by the program | through `runClinicalMaintenanceCheck`, which is specified after `152b9bd` and not served | to close, by the API (13) |
+| Database Maintenance, `SummaryOfCaresWithoutReferralsAttached` | run by the program | through `runClinicalMaintenanceCheck`, which does not know it yet | to close, by the API (13) |
+| The text of a provider's EHR key | stored as typed | the service does not know it yet | to close, by the API (13) |
 | Deleting a grading scale that forms and evaluations use | the message names each kind | names the first | to close, by the API (14) |
 | Deleting an evaluation | its rows stay, and its grading scale can never be deleted | with its rows | bug 15 |
 | A student's requirement the course no longer has | cannot be deleted; one it has can | both can | bug 17 |
@@ -174,8 +175,7 @@ matched, which lab message is older, the counts and texts of the value-set impor
 13. `EhrProvKey.ProvKey` and `SummaryOfCaresWithoutReferralsAttached`: serve them. The rule of the check for a referral without a date is bug 75's.
 14. `deleteGradingScale`: every kind that uses the scale, as the program: `Grading scale is in use by: EvaluationDef, Evaluation`.
 
-7 to 10 and 12 to 14 are specified since (after `152b9bd`, not served); the program takes them with its next client: 10, the empty amendment stored at the scan; 12, the amount as a number; 13, the window EHR Provider Key; 14, the kinds
-from `UsedBy`.
+7 to 14 are specified at `c5d167a`, and the program is built for them: what is left is that the service serves them.
 
 Closed by the API at `842ec40dd`:
 

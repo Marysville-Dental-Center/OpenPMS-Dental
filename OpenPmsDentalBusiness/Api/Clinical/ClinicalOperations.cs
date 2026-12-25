@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			//The EHR's records
 			typeof(EhrMeasureEvent),typeof(EhrNotPerformed),typeof(EhrCarePlan),typeof(Encounter),typeof(Intervention),typeof(EhrAptObs),typeof(EhrAmendment),
 			//The EHR's setup
-			typeof(EhrTrigger),typeof(ReminderRule),typeof(EduResource),typeof(VaccineDef),typeof(DrugManufacturer),typeof(DrugUnit),
+			typeof(EhrTrigger),typeof(ReminderRule),typeof(EduResource),typeof(VaccineDef),typeof(DrugManufacturer),typeof(DrugUnit),typeof(EhrProvKey),
 			//The dental school
 			typeof(SchoolClass),typeof(SchoolCourse),typeof(ReqStudent) };
 

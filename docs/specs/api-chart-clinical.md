@@ -634,7 +634,7 @@ there is.
 ### 7.1 As built, switched off (MA-ROUTE-CHART, 2026-12-23)
 
 G1 to G4 and the maintenance checks are routed; the code is in `OpenPmsDentalBusiness/Api/Clinical`, and every table, save, method, operation and test is in the [port note](../port-notes/MA-ROUTE-CHART.md). So are G5
-but for `ehrprovkey` and writes of `icd9`, the labs of G6 and G7a, as specified at `152b9bd` and served at `527b3abb`; what a lab message brings in belongs to HL7, and screenings went with the forms. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
+but for writes of `icd9`, the labs of G6 and G7a, as specified at `c5d167a`; the service serves them at `527b3abb`, but for what the port note lists; what a lab message brings in belongs to HL7, and screenings went with the forms. The area is one switch (`ApiArea.Clinical`), not one for each part as section 10 planned: it is switched on with procedures. Different from the design above:
 
 - **The windows keep their direct code**, with the routed save as one call beside it, instead of one business method for both. A click on the tooth chart is the exception: `ToothSaves.Run` gathers what the program's own loops
   write into one `setToothMarks`.
