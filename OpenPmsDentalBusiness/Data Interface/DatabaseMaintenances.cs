@@ -1463,8 +1463,9 @@ namespace OpenPmsDentalBusiness {
 		#endregion Appointment--------------------------------------------------------------------------------------------------------------------------
 		#region AuditTrail, AutoCode, Automation--------------------------------------------------------------------------------------------------------
 
-		///<summary>For appointments that have more than one AppointmentCreate audit entry, deletes all but the newest.</summary>
-		[DbmMethodAttr(IsReplicationUnsafe=true)]
+		///<summary>Counts the appointments that have more than one AppointmentCreate audit entry. Fix says the same and deletes nothing: Audit Trail entries go only with Remove Old Data, which
+		///keeps the last 12 months (owner, 2026-12-25). It used to delete all but the newest; the name stays, for it is the check's key.</summary>
+		[DbmMethodAttr]
 		public static string AuditTrailDeleteDuplicateApptCreate(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
@@ -1472,52 +1473,21 @@ namespace OpenPmsDentalBusiness {
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
-			string command="SELECT securitylog.* "
-				+"FROM securitylog "
-				+"INNER JOIN ("
-					+"SELECT PatNum,FKey,MAX(LogDateTime) LogDateTime "
-					+"FROM securitylog "
-					+"WHERE PermType="+POut.Int((int)EnumPermType.AppointmentCreate)+" "
-					+"AND FKey>0 "
-					+"GROUP BY PatNum,FKey "
-					+"HAVING COUNT(*)>1"
-				+") sl ON sl.PatNum=securitylog.PatNum "
-				+"AND sl.FKey=securitylog.FKey "
-				+"AND sl.LogDateTime!=securitylog.LogDateTime "
-				+"AND securitylog.PermType="+POut.Int((int)EnumPermType.AppointmentCreate)+" "
-				+"GROUP BY securitylog.PatNum,securitylog.FKey";
-			List<SecurityLog> listSecurityLogs=Crud.SecurityLogCrud.SelectMany(command);
+			string command="SELECT COUNT(*) FROM ("
+				+"SELECT 1 FROM securitylog "
+				+"WHERE PermType="+POut.Int((int)EnumPermType.AppointmentCreate)+" "
+				+"AND FKey>0 "
+				+"GROUP BY PatNum,FKey "
+				+"HAVING COUNT(DISTINCT LogDateTime)>1"
+				+") sl";
+			int numFound=PIn.Int(Db.GetCount(command));
 			string log="";
-			switch(dbmMode) {
-				case DbmMode.Check:
-					int numFound=listSecurityLogs.Count;
-					if(numFound>0 || verbose) {
-						log+=Lans.g("FormDatabaseMaintenance","Appointments found with duplicate Appt Create audit trail entries:")+" "+numFound+"\r\n";
-					}
-					break;
-				case DbmMode.Fix:
-					if(listSecurityLogs.Count>0) {
-						string methodName=MethodBase.GetCurrentMethod().Name;
-						List<DbmLog> listDbmLogs=new List<DbmLog>();
-						command="DELETE FROM securitylog WHERE SecurityLogNum IN("+string.Join(",",listSecurityLogs.Select(x => x.SecurityLogNum))+")";
-						int numberFixed=(int)Db.NonQ(command);
-						for(int i=0;i<listSecurityLogs.Count;i++){
-							DbmLog dbmLog=new DbmLog();
-							dbmLog.UserNum=Security.CurUser.UserNum;
-							dbmLog.FKey=listSecurityLogs[i].SecurityLogNum;
-							dbmLog.FKeyType=DbmLogFKeyType.Securitylog;
-							dbmLog.ActionType=DbmLogActionType.Delete;
-							dbmLog.MethodName=methodName;
-							dbmLog.LogText="Audit trail entry deleted from AuditTrailDeleteDuplicateApptCreate.";
-							listDbmLogs.Add(dbmLog);
-						}
-						if(numberFixed>0 || verbose) {
-							Crud.DbmLogCrud.InsertMany(listDbmLogs);
-							log+=Lans.g("FormDatabaseMaintenance","Audit trail entries deleted due to duplicate Appt Create entries:")+" "
-								+numberFixed.ToString()+"\r\n";
-						}
-					}
-					break;
+			if(numFound>0 || verbose) {
+				log+=Lans.g("FormDatabaseMaintenance","Appointments found with duplicate Appt Create audit trail entries:")+" "+numFound;
+				if(numFound>0) {
+					log+=". "+Lans.g("FormDatabaseMaintenance","They do no harm and stay.");
+				}
+				log+="\r\n";
 			}
 			return log;
 		}

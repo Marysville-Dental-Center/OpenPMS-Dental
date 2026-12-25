@@ -49,7 +49,7 @@ Alert subscriptions (`alertsub`) are served and routed with the tasks' area and 
 ### 2.1 Dead writers of kept tables (no caller: remove, do not move)
 
 `Clinics.Delete` (3.5); `UserClinics.Insert`, `Update`, `Delete`, `DeleteForUser`, `DeleteForClinic`; `UserGroupAttaches.AddForUser`; `GroupPermissions.Delete`, `UpdateNoCache`; `Userods.Update`, which writes the whole
-row; `SecurityLogs.DeleteWithMaxPriKey`; every writer of `DI/SecurityLogHashes.cs` but `DeleteForSecurityLogEntries`; `ProviderClinics.Update`; `Prefs.RemoveFlagNoCache`; all of
+row; `SecurityLogs.DeleteWithMaxPriKey` (removed 2026-12-25); every writer of `DI/SecurityLogHashes.cs` but `DeleteForSecurityLogEntries`; `ProviderClinics.Update`; `Prefs.RemoveFlagNoCache`; all of
 `O/UI/ClinicSelector/ClinicPrefHelper.cs`; `TerminalActives.DeleteAllForComputer`, `Update`. Searched by name in the program's projects without the tests.
 
 ## 3. Writers

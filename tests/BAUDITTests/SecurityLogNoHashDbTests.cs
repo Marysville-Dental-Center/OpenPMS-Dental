@@ -164,6 +164,23 @@ namespace BAUDITTests {
 			CollectionAssert.AreEquivalent(new List<long> { listNums[1],listNums[2] },arrayLimited.Select(x => x.SecurityLogNum).ToList());
 		}
 
+		///<summary>Owner, 2026-12-25: the check counts, and Fix deletes nothing, however old the entries are.</summary>
+		[TestMethod]
+		public void AuditTrailDeleteDuplicateApptCreate_CountsThem_AndFixDeletesNone() {
+			string textStart=NewText("appointment");
+			const long APT_NUM_TWICE=987001;
+			SecurityLogs.MakeLogEntry(EnumPermType.AppointmentCreate,0,textStart+" first",APT_NUM_TWICE,DateTime.MinValue);
+			SecurityLogs.MakeLogEntry(EnumPermType.AppointmentCreate,0,textStart+" second",APT_NUM_TWICE,DateTime.MinValue);
+			SecurityLogs.MakeLogEntry(EnumPermType.AppointmentCreate,0,textStart+" once",APT_NUM_TWICE+1,DateTime.MinValue);
+			List<long> listNums=GetLogNums(textStart);
+			Assert.AreEqual(3,listNums.Count);
+			DataCore.NonQ("UPDATE securitylog SET LogDateTime='2020-01-15 10:00:00' WHERE SecurityLogNum="+POut.Long(listNums[0]));
+			string logCheck=DatabaseMaintenances.AuditTrailDeleteDuplicateApptCreate(false,DbmMode.Check);
+			StringAssert.Contains(logCheck,"duplicate Appt Create audit trail entries: 1.");
+			Assert.AreEqual(logCheck,DatabaseMaintenances.AuditTrailDeleteDuplicateApptCreate(false,DbmMode.Fix));
+			CollectionAssert.AreEqual(listNums,GetLogNums(textStart));
+		}
+
 		[TestMethod]
 		public void DeleteBeforeDateInclusive_DeletesOldEntriesWithTheirHashRows_KeepsNewerOnes() {
 			string textStart=NewText("old data");

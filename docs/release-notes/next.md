@@ -345,6 +345,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Import Ins Plans 834: a file without a group number no longer empties the plan's.
 - **Global Update Fees** uses the plans' own exclusions. It looked up the wrong ones, so where a plan's rule for excluded procedures is the UCR fee, some planned procedures kept the plan's fee, or got the UCR fee by
   chance. **The first run after this release can change fees on treatment plans**, those of inactive plans too, in clinics that were left out.
+- **Database Maintenance, `AuditTrailDeleteDuplicateApptCreate`:** it only counts the appointments with more than one "appointment created" entry. Fix no longer deletes entries of the Audit Trail (owner, 2026-12-25).
 - **Database Maintenance, `BenefitsWithExactDuplicatesForInsPlan`:** Fix no longer deletes a benefit that differs from another only in its teeth. Where it was run before, check the plans' limits for single teeth.
 - **Database Maintenance, `FeeDeleteDuplicates`:** with fee schedule groups on, Fix no longer deletes the fee that is to stay and the other clinics' fees.
 - Edit Insurance Plan: "Create new plan if needed" now also gives the patient their own plan when only benefits or substitution codes were changed; the other subscribers' plan stays as it was.

@@ -58,18 +58,6 @@ namespace OpenPmsDentalBusiness{
 		#endregion
 
 		#region Delete
-		public static void DeleteWithMaxPriKey(long securityLogMaxPriKey) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),securityLogMaxPriKey);
-				return;
-			}
-			if(securityLogMaxPriKey==0) {
-				return;
-			}
-			string command="DELETE FROM securitylog WHERE SecurityLogNum <= "+POut.Long(securityLogMaxPriKey);
-			Db.NonQ(command);
-		}
-
 		///<summary>The last date whose entries can be deleted: those of the last 12 months stay. timeProvider: DatabaseTime, but for a test.</summary>
 		public static DateTime GetLastDateDeletable(TimeProvider timeProvider) {
 			Meth.NoCheckMiddleTierRole();

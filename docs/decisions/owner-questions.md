@@ -3871,3 +3871,12 @@ Asked as cards.
   "Yes, refuse it (Recommended)" ([legacy-claims-sending.md](../specs/legacy-claims-sending.md)).
 - **The own settings of new clinics** that were stored without a clinic by mistake (default billing type, benefits always to the patient, receive claims automatically) are removed by the update: "Yes remove." Nothing else that has no clinic is touched
   ([port note](../port-notes/BUGS-ACCESS.md)).
+
+## Passwords, a badge, Oryx, and duplicates in the Audit Trail (2026-12-25)
+
+Asked as cards.
+
+- **A new password that is the same as the user name** is refused, as the OpenPMS API does. Passwords people already have keep working until they change them: "Yes, refuse it (Recommended)".
+- **A forced password change after a sign-in with only a badge** asks for the old password first; whoever forgot it asks an administrator for a new one: "Yes, ask for it (Recommended)".
+- **Oryx User Settings** (gallery G-ROUTE-SECURITY): the stored password is not shown as dots; the box is empty, and leaving it empty keeps the password: "Approve (Recommended)".
+- **Database Maintenance's check for duplicate "appointment created" entries of the Audit Trail** counts them and never deletes one: "Only count them (Recommended)".
