@@ -33,7 +33,7 @@ Checks, in this order:
 8. a change after which none of the user's groups has `SecurityAdmin`, and there is no other administrator: 409 `last_admin` "At least one user must have Security Admin permission."
 9. hidden, not the Central Manager's, in a group with `SecurityAdmin`: 409 `admin_hidden`.
 10. `BadgeId`, trimmed of blanks and leading zeros, the same as another shown user's: 409 `badge_in_use`. A number of zeros only is none.
-11. Questions: `erx_ids_in_use` (another user has one of `ErxUserIds`; `references` name them); `acts_for_client` (hiding a user that is the `UserNum` of an active `AuthClient`; the clients' names; the owner is asked, build it last).
+11. Questions: `erx_ids_in_use` (another user has one of `ErxUserIds`; `references` name them); `acts_for_client` (hiding a user that is the `UserNum` of an active `AuthClient`; `references` have the clients' names; goes on with it in `Confirm`).
 Writes, new: `userod` whole, `usergroupattach`, `userclinic`. Change: groups and clinics added; `userod`, only what was sent, `ClinicIsRestricted` from `ClinicNums`; groups and clinics removed. Then the former provider's `IsInstructor` 0 when the user's `ProvNum` changed; other users' eRx ids taken; `userodpref` (LogOffTimerOverride 20, Program 11); `alertsub` as `replaceAlertSubs`. Hidden: the user's sessions end.
 Log: `AddNewUser` "New user '<UserName>' added". `SecurityAdmin`: "User <UserName> added to User group(s): <a, b> by: <user>"; "User <UserName> removed from User group(s): <a, b> by: <user>"; "User '<UserName>' hidden" or "shown"; "Password changed for user '<UserName>'" for a change with `PasswordHash`; "DoseSpot ID <id> removed from user <UserName>" for each with a line break, then "The DoseSpot ID(s) have been added to <UserName>."
 Signals: Security 19; UserClinics 67, UserOdPrefs 100, Providers 22 as changed. Events: `userod.created`, `userod.updated`, `usergroupattach.*`, `userclinic.*`, `userodpref.*`, `alertsub.*`.
@@ -44,7 +44,8 @@ Permission: `SecurityAdmin`. Body: `UserName`, `PasswordHash`, `IsStrong`, `IsPa
 Log `SecurityAdmin`: "User '<new>' copied from '<old>'". Signals 19, 67. Answers `UserNum`.
 
 ### 4. `setUserodPasswordHash` — POST /userods/{UserNum}/SetPasswordHash
-Permission: `Reason` `Own`: the caller's own user, no other permission; `Admin`: `SecurityAdmin`. Body: `PasswordHash`, `IsStrong`, `Reason`, `IsPasswordResetRequired` (with `Admin` only; `Own` clears it).
+Permission: `Reason` `Own` or `Upgrade`: the caller's own user, no other permission; `Admin`: `SecurityAdmin`. Body: `PasswordHash`, `IsStrong`, `Reason`, `IsPasswordResetRequired` (with `Admin` only; `Own` clears it).
+`Upgrade` (owner, 2026-12-24) renews the stored form of an unchanged password after a good sign-in: a session as with `Own`, and only a client with `AuthenticatesUsers`. The `UPDATE` itself checks that the stored value still has an older form, so a password that an administrator sets at that moment is never replaced: then 204 without a write. A hash of an older form is 422 `invalid_hash`. `IsPasswordResetRequired` and the user's other sessions stay; nothing is refused for a weak password, which is as strong as it was. Log `SecurityAdmin`: "Stored password of <UserName> renewed in the current form at sign-in." The program sends it in the background: signing in never waits for it, nor fails with it.
 Refusals: another's user with `Own` 403 `not_own_user`; `Own` in a session opened more than 10 minutes ago, or by anything but `Password`, `Directory` or `OperatingSystem`, or without a stored `AuthMethod`: 403 `sign_in_again` (a refreshed token does not make a session fresh); a user of the Central Manager 409 `central_user` "Use the CEMT tool to change your password."; a user in no group 409 `no_group` "The current user must be in at least one user group."; hidden users may be set by an administrator.
 Writes: one `UPDATE` of `Password`, `PasswordIsStrong`, `IsPasswordResetRequired`. The user's other sessions end (with `Own` not this one). Log `SecurityAdmin`: "Password changed for user '<UserName>'". Signal 19. Answer 204.
 
@@ -176,6 +177,10 @@ Log, no user: `SecurityAdmin` "Enterprise Management Tool updated security setti
 
 ### 29. `runSecurityMaintenanceCheck` — POST /security/MaintenanceCheck
 As the other areas' (`runClinicalMaintenanceCheck`): permission `Setup`, `Check`, `IsFix`, `IsVerbose`, the program's words, `dbmlog` where the check writes it. Checks: `UserodInvalidClinicNum`, `UserodInvalidRestrictedClinic` (the first shown clinic of the user becomes the default; the restriction is never taken off; a user without a clinic is named), `UserodWithoutPassword` (names only), `GroupPermissionInvalidNewerDays` (below 0: 0; above 3000: 3000), `ProviderMissingFromDB`, `ProviderWithInvalidFeeSched` (the first shown fee schedule), `ClinicNumMissingInvalid`, `PreferencePracticeProv`, `PreferenceInsBillingProv`.
+
+## A command of the server, not an operation
+
+**`restore-admin <UserName>`** (owner, 2026-12-24), for whoever administers the API's server, when no administrator can sign in. It gives the user a new start password, which is shown in the terminal only and in no log, and which must be changed at the first sign-in; and a group with `SecurityAdmin` if no shown user has it. All writes under the lock `security`; a line in the Audit Trail; signal 19. It is never reachable through the API.
 
 ## In the specification, to change
 

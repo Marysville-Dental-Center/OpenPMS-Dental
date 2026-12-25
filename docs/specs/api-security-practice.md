@@ -333,6 +333,7 @@ People sign in to the program; the API's session opens afterwards, on another th
 |---|---|---|
 | `FailedAttempts`, `DateTFail`, `DateTLastLogin` | **direct**: statements that touch these three columns only | works |
 | A password that must be changed (`IsPasswordResetRequired`, or a weak one) | `setUserodPasswordHash`, `Reason` `Own`, once the session is open | as any save of it that fails today: the user is signed in, keeps the old one and is asked again at the next log on: `Your password must be changed, but the OpenPMS API is not answering. You will be asked again at your next log on.` |
+| An old stored password renewed after a good sign-in | `setUserodPasswordHash`, `Reason` `Upgrade`, in the background once the session is open; signing in never waits for it and never fails with it | not renewed; the next sign-in tries again |
 | The password of an administrator while no administrator has a way to log on ([ANS-ACCESS](../port-notes/ANS-ACCESS.md#blank-passwords)) | **direct**, by its one statement: it is the way back in, so it may not depend on anything else | works |
 | The domain's identifier (`DomainObjectGuid`), when a user with Admin signs in and none is stored | `savePreferences` | used in memory, stored another time |
 | Log-on and log-off lines | direct (3.8) | works |
@@ -346,7 +347,8 @@ then is part of the plan for reads. It is not "send the password to the API".
 ### 4.2 Passwords
 
 **What the API is never sent:** a password, typed, old or new. `createAuthSession` refuses a field `Password`; so does every operation here. The same holds for every log, error, event and audit entry. The one thing made
-from a password that it may get is the salted hash of an Open PMS user's new password, to store it (owner, 2026-12-23; CLAUDE.md, "Identity and permissions"). It accepts one from nobody as a sign-in.
+from a password that it may get is its salted hash, to store it: of an Open PMS user's new password (owner, 2026-12-23; CLAUDE.md, "Identity and permissions"), and of a present one whose stored form is renewed at sign-in
+(owner, 2026-12-24). It accepts one from nobody as a sign-in.
 
 1. The program checks the current password (own change) or that a password was typed or a start password made (an administrator), and the strong-password rules, as today.
 2. It makes the hash as today and sends **`setUserodPasswordHash`** `{PasswordHash, IsStrong, Reason, IsPasswordResetRequired}`; in `saveUserod`, `copyUserod`, `createProviderUsers` and `saveProvider` the same two members
@@ -358,7 +360,10 @@ from a password that it may get is the salted hash of an Open PMS user's new pas
    - **the form:** exactly the form in which the program stores a new password; anything else is 422, a blank one 422 `Password may not be blank.`;
    - with `PasswordsMustBeStrong`, `IsStrong` is true; the user is in at least one group.
 4. One `UPDATE` of `Password`, `PasswordIsStrong` and `IsPasswordResetRequired` (`Own` clears it): all or nothing. Then the user's other sessions with the API end, the log line, signal Security. Answer: 204.
-5. The request is marked so that nothing of it is kept for a replay, its body is in no log, and an error names the member, never its value. The event `userod.updated` carries the number only.
+5. **`Upgrade`** renews the stored form of an unchanged password at a good sign-in: the caller's own user, a fresh sign-in as with `Own`, and only from a client that signs its users in itself (`AuthenticatesUsers`). The
+   `UPDATE` itself checks that the stored value still has the older form, so a password that an administrator sets at that moment is never replaced: then nothing is written, and the answer is 204 all the same. A hash of an
+   older form is never accepted. `IsPasswordResetRequired` and the user's other sessions stay as they are. Log: `Stored password of <UserName> renewed in the current form at sign-in.`
+6. The request is marked so that nothing of it is kept for a replay, its body is in no log, and an error names the member, never its value. The event `userod.updated` carries the number only.
 
 **What it rests on:** the workstation's certificate, the session's user and the grants of that moment, read by the API at the request. Who may set whose password is decided there, whatever a program says.
 
@@ -404,7 +409,7 @@ Deleting a group cannot do it, because a group with a user is refused, and Set N
 - *A setting:* domain login turned off, strong passwords turned on, the log-on window's choices go through `savePreferences`: Security Admin, and logged. If no administrator has a way to log on after one of them, the
   rule for an administrator without a password lets one in, who must choose a password at once.
 - *A user another program works as:* a service or website works as an Open PMS user (`AuthClient.UserNum`); hiding that user stops it. `saveUserod` answers 409 `confirm_required`, `Reason` `acts_for_client`, with the
-  clients' names, and hides the user when it is sent again with `Confirm` ([question 1](#10-the-owners-answers-and-questions)).
+  clients' names, and hides the user when it is sent again with `Confirm` (owner, 2026-12-24).
 
 **The first switch-on.** The area comes last, when every other area needs the API anyway.
 
@@ -421,7 +426,8 @@ Deleting a group cannot do it, because a group with a user is refused, and Set N
 not used. If only the API fails, going back is not needed: everyone still signs in and works in what does not need it.
 
 **The way back in**, when no administrator can log on, is the statement in the installing guide, run on the database server by whoever administers it; the user must then change the password. It works without the API and
-without the program. A command of the service for the same is offered to the owner ([question 2](#10-the-owners-answers-and-questions)). At start the program says
+without the program. Beside it there will be **`restore-admin <UserName>`**, a command of the API's program on its server and never an operation of the API (owner, 2026-12-24): a new start password, shown in that terminal only and in no
+log, which must be changed at the first sign-in, and Security Admin if nobody has it. It writes under the lock `security`, with a line in the Audit Trail. At start the program says
 `There are no users with the SecurityAdmin permission.  Call support.` and closes; the guide's section gets that case too.
 
 ### 4.4 Each save as one operation
@@ -538,7 +544,7 @@ Each with its fields, permission, checks, log lines and refusals: [api-security-
 | `getUserodWhole` | `SecurityAdmin` or `AddNewUser` |
 | `saveUserod` | `SecurityAdmin`, or `AddNewUser` as in 4.5 |
 | `copyUserod` | `SecurityAdmin` |
-| `setUserodPasswordHash` | the caller's own user; another's: `SecurityAdmin` |
+| `setUserodPasswordHash` | the caller's own user (`Own`, `Upgrade`); another's: `SecurityAdmin` |
 | `setUserodInboxes` | `Setup` |
 | `createProviderUsers` | `SecurityAdmin` |
 | `setDentalSchoolUserGroup` | `SecurityAdmin` |
@@ -646,17 +652,17 @@ Those of the program's windows and rules are fixed in it, each with a test: [BUG
 [BUGS-PREFERENCES](../port-notes/BUGS-PREFERENCES.md). The rules of the operations above are the ones that hold. The port note that routes the area lists every difference from the program with its verdict, as for each area
 ([api-migration.md](api-migration.md), section 8); an area with a row "to close" is not switched on.
 
-## 10. The owner's answers, and questions
+## 10. The owner's answers
 
 Answered: who stores a new password, and that domain sign-in stays ([2026-12-23](../decisions/owner-questions.md#passwords-when-users-move-to-the-api-and-domain-sign-in-2026-12-23)); start passwords, blank passwords,
 badges and old Audit Trail entries (owner, 2026-12-23, [ANS-ACCESS](../port-notes/ANS-ACCESS.md)); steps that change the whole practice need Security Admin and a warning (owner, 2026-12-24,
 [RISKY-STEPS](../port-notes/RISKY-STEPS.md)).
 
-To ask:
+Answered on 2026-12-24, "Yes to all" ([the decisions](../decisions/owner-questions.md#card-transactions-claims-that-may-be-with-the-payer-and-the-way-back-in-for-an-administrator-2026-12-24)):
 
-1. **Hiding a user that a website or service works as.** *Recommended: ask first, with the names of what would stop.* The program does not ask today, and could not know.
-2. **A command of the OpenPMS API's server that gives an administrator a way back in** (`restore-admin <UserName>`: a new start password, shown once, and Security Admin if nobody has it, with a line in the Audit Trail).
-   *Recommended: yes, beside the statement in the installing guide.* It needs the same person: the administrator of that server.
+1. **Hiding a user that a website or service works as:** the program asks first, with the names of what would stop.
+2. **A way back in for an administrator:** a command of the API's server (4.3, "The way back in").
+3. **Renewing an old stored password at sign-in** goes through the API too, as the salted hash only (4.2).
 
 Decided here, for the record: groups and grants keep the program's rules; `entrylog` is not carried over; the Central Manager gets an operation, because nothing is cut; it changes a
 practice's users only after that practice's administrator has registered it (4.9); the grants of Dashboard Setup need `Setup`, as today (5.3).
@@ -672,7 +678,9 @@ practice's users only after that practice's administrator has registered it (4.9
   then opened by the release before: the same.
 - **No password leaves:** every request of the program captured while a user is made, copied, changed, reset and signed in; none holds a typed or a start password. The service's logs, events, audit and stored replays searched
   for the hash.
-- **The hash:** other forms and lengths; one's own with an old session; another's without `SecurityAdmin`; sessions ended.
+- **The hash:** other forms and lengths; one's own with an old session; another's without `SecurityAdmin`; sessions ended. `Upgrade`: a password set by an administrator meanwhile stays; signing in with the API away or refusing
+  it is as fast as before and says nothing.
+- **`restore-admin`:** the password is in no log; two at once with an administrator's change; the user must change it at the first sign-in.
 - **Grants:** the eight rules, the linked grants, Set All and Set None, a grant twice; the served row operations by the same rules.
 - **Providers and clinics:** a refused save changes nothing, the schedule included; a new provider with supplemental IDs keeps them; a new clinic's own values are the clinic's; specialties from all three windows; a user
   restricted to clinics changes only those.
