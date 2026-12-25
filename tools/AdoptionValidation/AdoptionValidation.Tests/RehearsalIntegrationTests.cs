@@ -881,7 +881,8 @@ namespace AdoptionValidation.Tests {
 				"patient._portal_active_email: the e-mail address of every chart but Non-patient, Archived and Deleted ones (",
 				"DataBaseVersion and ProgramVersion set to 99.0.0.0.","Adoption finished.","0 changes.","The schema matches Open Dental "+SchemaVerifier.ReferenceVersion+" exactly","SecurityHash values (kept as they are",
 				"Row check against "+Source(1),"preference: 5 added (","documentmisc: 4 Open Dental update-file row(s) deleted, none left; 0 other row(s) deleted",
-				"securitylog: 1 entry added (1 adoption)","updatehistory: identical row by row.",
+				"securitylog: 3 entries added (2 for a setting stored without a clinic, which step 2026122510 removed, 1 adoption)","updatehistory: identical row by row.",
+				"clinicpref: the 2 setting(s) stored without a clinic deleted, as migration-preview counts; no other row changed, added or removed.",
 				"Fork migration step 2026101971 Report rows for Procedures, Production by Procedure and Insurance Pending Supplementals changed the database:",
 				"  Renamed displayreport ODSyntheticProdByProc to ODProductionByProcedure (same description)",
 				"  Renamed displayreport ODSyntheticProcsItemized to ODProceduresIndividual (same description)",
@@ -1058,7 +1059,7 @@ namespace AdoptionValidation.Tests {
 					relay.Port.ToString(CultureInfo.InvariantCulture) },listLog.Add),string.Join("\r\n",listLog));
 				Assert.IsTrue(relay.CountAccepted>countBefore,"adopt connected through the relay");
 				Assert.IsTrue(listLog.Any(x => x.Contains("already has an adoption record")) && listLog.Any(x => x.Contains("Adoption is skipped")));
-				Assert.IsTrue(listLog.Any(x => x.Contains("securitylog: 1 entry added (1 adoption)")),string.Join("\r\n",listLog));
+				Assert.IsTrue(listLog.Any(x => x.Contains("securitylog: 3 entries added (2 for a setting stored without a clinic, which step 2026122510 removed, 1 adoption)")),string.Join("\r\n",listLog));
 				Assert.IsTrue(listLog.Any(x => x.StartsWith("Adopt: PASS.") && x.Contains(LinePassTrojan)),string.Join("\r\n",listLog));
 				using(Db db=Db.Open(_server)) {
 					List<Difference> listDiffs=ReportComparer.Compare(before,Validator.Run(db,copy,null,null),null);
@@ -1414,6 +1415,42 @@ namespace AdoptionValidation.Tests {
 					Assert.AreEqual(1,db.Execute("UPDATE payment SET MerchantFee=MerchantFee"+change+",SecDateTEdit=SecDateTEdit WHERE PayNum="+payNumOther));
 					Assert.AreEqual(change=="-1",AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Another payment.");
 				}
+				Assert.IsTrue(AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Each undone, the copy passes again.");
+			}
+		}
+
+		///<summary>Fork step 2026122510 (owner, 2026-12-25: "Yes remove"): the settings of clinics that were stored without a clinic are gone, each named in the audit trail. One that is left or stays unnamed,
+		///another row that goes, and another value fail the row check.</summary>
+		[TestMethod]
+		public void RowCheck_HoldsTheCopyToTheClinicSettingsTheStepRemoves() {
+			SkipIfNeeded();
+			string tampered=Rehearsal.DbPrefix+Tag+"_clinset";
+			List<string> listLog=new List<string>();
+			Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "copy","--original",Adopted(2),"--database",tampered },listLog.Add),string.Join("\r\n",listLog));
+			using(Db db=Db.Open(_server)) {
+				ClinicSettingPlan.Plan plan=ClinicSettingPlan.Make(db,Source(2));
+				Assert.AreEqual(2,plan.CountRows);
+				StringAssert.Contains(string.Join("\r\n",plan.Lines()),"deletes 2 clinicpref row(s) with ClinicNum 0");
+				StringAssert.Contains(string.Join("\r\n",ClinicSettingPlan.Make(db,Adopted(2)).Lines()),"changes nothing");
+				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(2),tampered);
+				Assert.IsTrue(result.Passed,string.Join("\r\n",result.ListFailures));
+				void AssertCaught(string what,string change,string undo,string expected) {
+					db.Use(tampered);
+					Assert.AreEqual(1,db.Execute(change),what);
+					AdoptionRowCheck.Result resultTampered=AdoptionRowCheck.Run(db,Source(2),tampered);
+					Assert.IsFalse(resultTampered.Passed,what);
+					StringAssert.Contains(string.Join("\r\n",resultTampered.ListFailures),expected,what);
+					db.Use(tampered);
+					Assert.AreEqual(1,db.Execute(undo),what+": undone");
+				}
+				string source="`"+Source(2)+"`.clinicpref";
+				AssertCaught("one left","INSERT INTO clinicpref SELECT * FROM "+source+" WHERE ClinicNum=0 AND PrefName='InsDefaultAssignBen'","DELETE FROM clinicpref WHERE ClinicNum=0 AND PrefName='InsDefaultAssignBen'",
+					"clinicpref changed");
+				AssertCaught("another setting gone","DELETE FROM clinicpref WHERE PrefName='PracticeTitle'","INSERT INTO clinicpref SELECT * FROM "+source+" WHERE PrefName='PracticeTitle'","clinicpref changed");
+				AssertCaught("a clinic's own value","UPDATE clinicpref SET ValueString='0' WHERE ClinicNum=1 AND PrefName='InsAutoReceiveNoAssign'",
+					"UPDATE clinicpref SET ValueString='1' WHERE ClinicNum=1 AND PrefName='InsAutoReceiveNoAssign'","clinicpref changed");
+				AssertCaught("one that no entry names","UPDATE securitylog SET LogText=CONCAT('x',LogText) WHERE LogText LIKE 'Update: removed the setting InsDefaultAssignBen=%'",
+					"UPDATE securitylog SET LogText=SUBSTRING(LogText,2) WHERE LogText LIKE 'xUpdate: removed the setting %'","securitylog");
 				Assert.IsTrue(AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Each undone, the copy passes again.");
 			}
 		}

@@ -208,6 +208,10 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-SETUP.md))
 
+- **Settings of a clinic that were stored without a clinic are removed by the update** (owner, 2026-12-25). When a clinic was added, three of its settings could be stored for everything that has no clinic: **Default Billing Type**, **Always Assign
+  Benefits to the Patient** and **Auto receive claims with no assignment of benefits**. From now on the practice's own settings hold there again: new patients without a clinic get the Default Billing Type of Setup, Practice; for claims without a clinic
+  the box "Auto receive claims with no assignment of benefits" counts (Setup, Preferences, Account - General, Claim - Receive), and the assignment of benefits is that of the insurance plan (new plans follow "Insurance plans default to assignment of
+  benefits": Preferences, Family - General, Insurance). The Audit Trail names each setting that was removed, with its value. Look at these three if you use clinics.
 - Opening a setup list (also appointment views, filing codes, supplies, problems and the ortho lists) or the Chart, or closing Definitions, no longer saves the order of the rows, or a NewCrop provider record; only
   a change to the list does.
 - XDR setup: a clinic without a location ID of its own is no longer saved with a blank one, and Save no longer puts back IDs changed on another computer.

@@ -43,7 +43,8 @@ namespace AdoptionValidation {
 	///- the card token step (the SQL step 2026122310, ANS-LEDGER) removes saved cards' tokens from audit trail entries, with those entries' old hashes, and
 	///  the whole card from the notes of X-Web answers, and a deleted card's token from their Alias (CardTokenPlan; counts only).
 	///- the step for card data in stored notes (the SQL step 2026122420, MA-ROUTE-LEDGER) removes saved cards' tokens and masks whole card numbers in the notes of payments, insurance payments and
-	///  saved cards, and in the audit trail entries of saved cards, with those entries' old hashes (CardNotePlan; counts only).
+	///  saved cards, and in the audit trail entries of saved cards, with those entries' old hashes (CardNotePlan; counts only);
+	///- the step for settings of clinics that were stored without a clinic (the SQL step 2026122510) deletes those clinicpref rows and names each in the audit trail (ClinicSettingPlan).
 	///adopt's row check (AdoptionRowCheck) holds the adopted copy to the same plans, made from the original. Two lines are about settings
 	///(docs/port-notes/SWMAP.md): the settings this program reads under Open Dental's own names, with what it will show (adoption keeps those rows
 	///as they are; runbook step 7.1 checks them), and the rows of release v0.0 the settings step (OdSettingNamesStep) would move, which an Open
@@ -84,6 +85,8 @@ namespace AdoptionValidation {
 			public CardTokenPlan.Plan PlanCardToken=new CardTokenPlan.Plan();
 			///<summary>What the step for card data in stored notes changes.</summary>
 			public CardNotePlan.Plan PlanCardNote=new CardNotePlan.Plan();
+			///<summary>What the step for settings of clinics stored without a clinic changes.</summary>
+			public ClinicSettingPlan.Plan PlanClinicSetting=new ClinicSettingPlan.Plan();
 			///<summary>What the UDS+ report row step changes.</summary>
 			public UdsPlusRowPlan.Plan PlanUdsPlus=new UdsPlusRowPlan.Plan();
 			///<summary>What the Insurance History step changes.</summary>
@@ -159,6 +162,7 @@ namespace AdoptionValidation {
 				listLines.AddRange(PlanAuditSsn.Lines());
 				listLines.AddRange(PlanCardToken.Lines());
 				listLines.AddRange(PlanCardNote.Lines());
+				listLines.AddRange(PlanClinicSetting.Lines());
 				listLines.Add(GetReservedGrantsLine(ListReservedGrants));
 				listLines.Add(GetPluginLine(ListPluginRows));
 				return listLines;
@@ -348,6 +352,7 @@ namespace AdoptionValidation {
 			result.PlanAuditSsn=AuditSsnPlan.Make(db,database);
 			result.PlanCardToken=CardTokenPlan.Make(db,database);
 			result.PlanCardNote=CardNotePlan.Make(db,database);
+			result.PlanClinicSetting=ClinicSettingPlan.Make(db,database);
 			result.ListReservedGrants=ReadReservedGrants(db,database,result.Plan26_1.IsFromBefore25_4);
 			result.ListPluginRows=ReadPluginRows(db,database);
 			return result;

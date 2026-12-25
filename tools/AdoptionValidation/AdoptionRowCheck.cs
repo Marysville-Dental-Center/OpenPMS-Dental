@@ -65,6 +65,7 @@ namespace AdoptionValidation {
 	///  the Insurance History step writes aside; insbluebook.DateTStamp, a timestamp, holds the one time of the ALTER TABLE that added it); this
 	///  program's own tables (ForkTables, for example routine maintenance) are created empty too;
 	///- updatehistory: nothing;
+	///- clinicpref: exactly the rows that step 2026122510 deletes are gone (ClinicSettingPlan), and securitylog has one more entry for each; no other row may change, be added or go;
 	///- patient._portal_active_email, the patient portal column (a generated column; UNIQUE-EMAIL): fork step 2026120501 redefines it as the own
 	///  non-empty address of every chart but Non-patient, Archived and Deleted ones, so its values change; every row must hold exactly that (NULL
 	///  otherwise), with that definition, and as many addresses as the original's such charts have (Email itself is held unchanged by the column
@@ -78,7 +79,7 @@ namespace AdoptionValidation {
 		///<summary>The tables allowed-differences.adoption.json may allow whole ("Kind": "*"): this check compares each row by row.
 		///securityloghash is one of them since AUDIT-SSN: its step deletes the hashes of the entries it changes.</summary>
 		public static readonly string[] ArrayWholeTables={ "preference","documentmisc","securitylog","displayreport","grouppermission",
-			"securityloghash","codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE };
+			"securityloghash","codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE,ClinicSettingPlan.TABLE_CLINICPREF };
 		///<summary>Step 2026122210 sets it to 1 where Open Dental's one-time task routine never ran.</summary>
 		private const string PREF_TASK_ROUTINE="TaskAncestorsAllSetInVersion55";
 		///<summary>Step 2026122410 sets it to 1 where Public Health is on and patients have sites (THREE-SETTINGS).</summary>
@@ -142,6 +143,8 @@ namespace AdoptionValidation {
 			public CardTokenPlan.Plan PlanCardToken;
 			///<summary>What the step for card data in stored notes changes.</summary>
 			public CardNotePlan.Plan PlanCardNote;
+			///<summary>The settings of clinics that were stored without a clinic, which a step deletes.</summary>
+			public ClinicSettingPlan.Plan PlanClinicSetting;
 			///<summary>The programproperty rows the step renamed as planned (PropertyDesc only).</summary>
 			public List<long> ListProgramPropertyNumsRenamed=new List<long>();
 			///<summary>The inventory tracking steps' plan made from the original (what migration-preview lists for it).</summary>
@@ -230,6 +233,7 @@ namespace AdoptionValidation {
 			result.PlanAuditSsn=AuditSsnPlan.Make(db,original);
 			result.PlanCardToken=CardTokenPlan.Make(db,original);
 			result.PlanCardNote=CardNotePlan.Make(db,original);
+			result.PlanClinicSetting=ClinicSettingPlan.Make(db,original);
 			result.PlanMaintGrants=MaintenanceGrantPlan.Make(db,original);
 			result.PlanImageAdjustGrants=ImageAdjustGrantPlan.Make(db,original);
 			result.PlanApiPermGrants=ApiPermissionGrantPlan.Make(db,original);
@@ -240,6 +244,7 @@ namespace AdoptionValidation {
 			CheckSecurityLogHash(db,original,adopted,result);
 			CheckXWebResponse(db,original,adopted,result);
 			CheckCardNotes(db,original,adopted,result);
+			CheckClinicSettings(db,original,adopted,result);
 			CheckDisplayReport(db,original,adopted,result);
 			CheckGroupPermission(db,original,adopted,result);
 			CheckProgramPermissions(db,original,adopted,result);
@@ -407,13 +412,19 @@ namespace AdoptionValidation {
 				string logText=Convert.ToString(db.Scalar("SELECT LogText FROM `"+adopted+"`.securitylog WHERE SecurityLogNum="
 					+securityLogNum.ToString(CultureInfo.InvariantCulture)))??"";
 				string kind=logText.StartsWith(ArrayLogTexts[0],StringComparison.Ordinal) ? "adoption"
-					: CardNotePlan.IsEntryOfANoteLeft(logText) ? "for a note that step "+CardNotePlan.STEP_LEVEL+" could not read: look at it" : null;
+					: CardNotePlan.IsEntryOfANoteLeft(logText) ? "for a note that step "+CardNotePlan.STEP_LEVEL+" could not read: look at it"
+					: ClinicSettingPlan.IsEntry(logText) ? KIND_CLINIC_SETTING : null;
 				if(kind==null) {
 					//The text is not printed: it could name a patient.
 					result.ListFailures.Add("securitylog row "+securityLogNum+" was added and is not adoption's entry.");
 					continue;
 				}
 				listKinds.Add(kind);
+			}
+			int countClinicSettings=listKinds.Count(x => x==KIND_CLINIC_SETTING);
+			if(countClinicSettings!=result.PlanClinicSetting.CountRows) {
+				result.ListFailures.Add("securitylog has "+countClinicSettings+" entries for settings of clinics that step "+ClinicSettingPlan.STEP_LEVEL+" removed; migration-preview counts "
+					+result.PlanClinicSetting.CountRows+" such setting(s).");
 			}
 			result.ListLines.Add("securitylog: "+diff.CountOnlySecond+" entr"+(diff.CountOnlySecond==1 ? "y" : "ies")+" added ("
 				+string.Join(", ",listKinds.GroupBy(x => x).Select(x => x.Count()+" "+x.Key))+"); "
@@ -494,6 +505,22 @@ namespace AdoptionValidation {
 				}
 				result.ListLines.Add(group.Key+": card tokens and card numbers removed from "+planned+", as migration-preview counts; no other row or column changed, none added or removed.");
 			}
+		}
+
+		///<summary>How the check names the audit trail entries of step 2026122510.</summary>
+		private const string KIND_CLINIC_SETTING="for a setting stored without a clinic, which step 2026122510 removed";
+
+		///<summary>Step 2026122510 deletes the settings of clinics that were stored without a clinic (ClinicSettingPlan). No other clinicpref row changes, is added or goes.</summary>
+		private static void CheckClinicSettings(Db db,string original,string adopted,Result result) {
+			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,ClinicSettingPlan.TABLE_CLINICPREF);
+			long countPlanned=result.PlanClinicSetting.CountRows;
+			long countLeft=ClinicSettingPlan.Make(db,adopted).CountRows;
+			if(diff.CountOnlyFirst!=countPlanned || countLeft>0 || diff.CountOnlySecond>0 || diff.CountChanged>0 || diff.ListColumnsInOneOnly.Count>0) {
+				result.ListFailures.Add("clinicpref changed; fork step "+ClinicSettingPlan.STEP_LEVEL+" deletes only the "+countPlanned+" row(s) of three settings with ClinicNum 0 ("+countLeft+" left): "+diff.Describe());
+				return;
+			}
+			result.ListLines.Add("clinicpref: "+(countPlanned==0 ? "identical row by row." : "the "+countPlanned
+				+" setting(s) stored without a clinic deleted, as migration-preview counts; no other row changed, added or removed."));
 		}
 
 		///<summary>What the fork migration may change in one existing displayreport row: its InternalName (a planned rename), its ItemOrder (a Public Health

@@ -180,6 +180,10 @@ namespace AdoptionValidation {
 		public const string CardNoteSavedCard="Visa 4111-1111-1111-1111";
 		public const string CardNoteSavedCardAfter="Visa XXXX-XXXX-XXXX-1111";
 
+		///<summary>Settings of clinics (clinicpref). Step 2026122510 removes the first two, which Open Dental's Edit Clinic stored without the new clinic's number.</summary>
+		public static readonly (long ClinicNum,string PrefName,string Value)[] ArrayClinicSettings={ (0,"InsDefaultAssignBen","0"),(0,"InsAutoReceiveNoAssign","1"),(0,"PracticeTitle","Synthetic"),
+			(1,"InsAutoReceiveNoAssign","1") };
+
 		public class Summary {
 			public int AuditImportRows;
 			public int UpdateFileRows;
@@ -311,6 +315,11 @@ namespace AdoptionValidation {
 				["TransactionID"]="SYNTHETIC-NOTE",["TransactionStatus"]=6,["PayNote"]=CardNoteSavedCard });
 			sink.Insert("payconnectresponseweb",new Row { ["PayConnectResponseWebNum"]=sink.NextId("payconnectresponseweb"),["PatNum"]=1,["RefNumber"]="SYNTHETIC-NOTE",["PayNote"]=CardNoteSavedCard });
 			sink.Insert("creditcard",new Row { ["CreditCardNum"]=sink.NextId("creditcard"),["PatNum"]=1,["CCNumberMasked"]="XXXXXXXXXXXX1111",["Note"]=CardNoteSavedCard,["Nickname"]="SYNTHETIC-NOTE" });
+			//Settings of clinics: three stored without a clinic, two of them those that step 2026122510 removes, and one of a clinic.
+			foreach((long clinicNum,string prefName,string value) setting in ArrayClinicSettings) {
+				sink.Insert(ClinicSettingPlan.TABLE_CLINICPREF,new Row { ["ClinicPrefNum"]=sink.NextId(ClinicSettingPlan.TABLE_CLINICPREF),["ClinicNum"]=setting.clinicNum,["PrefName"]=setting.prefName,
+					["ValueString"]=setting.value });
+			}
 			foreach(string note in ArrayXWebNotes) {
 				sink.Insert(CardTokenPlan.TABLE_XWEBRESPONSE,new Row { ["XWebResponseNum"]=sink.NextId(CardTokenPlan.TABLE_XWEBRESPONSE),["PatNum"]=1,
 					["DateTUpdate"]=new DateTime(2026,5,4,9,41,0),["PayNote"]=note,["Amount"]=0,["TransactionID"]="SYNTHETIC-CARD",
