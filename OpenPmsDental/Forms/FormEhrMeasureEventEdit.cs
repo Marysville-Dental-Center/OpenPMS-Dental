@@ -104,7 +104,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			//inserts never happen here.  Only updates.
+			//Updates, and inserts of an explanation that is given for no patient (FormEHR).
 			DateTime dateTEvent=PIn.DateT(textDateTime.Text);
 			if(dateTEvent==DateTime.MinValue) {
 				MsgBox.Show(this,"Please enter a valid date time.");//because this must always be valid
@@ -128,7 +128,7 @@ namespace OpenPmsDental {
 				listLogEdits.Add(Lan.g(this,"More Info was changed."));
 				_measureEventCur.MoreInfo=textMoreInfo.Text;
 			}
-			if(_measureEventCur.DateTEvent!=dateTEvent) {
+			if(_measureEventCur.DateTEvent.ToString()!=dateTEvent.ToString()) {//what the box shows: a new event's time has fractions of a second
 				listLogEdits.Add(Lan.g(this,"Date was changed from")+": "+_measureEventCur.DateTEvent.ToString()+" "+Lan.g(this,"to")+": "+dateTEvent.ToString()+".");
 				_measureEventCur.DateTEvent=dateTEvent;
 			}
@@ -137,7 +137,7 @@ namespace OpenPmsDental {
 				_measureEventCur.TobaccoCessationDesire=PIn.Byte(textTobaccoDesireToQuit.Text);
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its line in the security log
-				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(_measureEventCur,ehrMeasureEventOld,isNew:false),_measureEventCur,ehrMeasureEventOld)) {
+				if(ClinicalL.TrySave(() => HealthSaves.SaveRow(_measureEventCur,ehrMeasureEventOld,_measureEventCur.IsNew),_measureEventCur,ehrMeasureEventOld)) {
 					DialogResult=DialogResult.OK;
 				}
 				return;
@@ -146,7 +146,7 @@ namespace OpenPmsDental {
 				listLogEdits.Insert(0,Lan.g(this,"EHR Measure Event was edited."));
 				SecurityLogs.MakeLogEntry(EnumPermType.EhrMeasureEventEdit,_measureEventCur.PatNum,string.Join("  ",listLogEdits));
 			}
-			if(_measureEventCur.IsNew) {//should never happen, only updates happen here
+			if(_measureEventCur.IsNew) {
 				EhrMeasureEvents.Insert(_measureEventCur);
 			}
 			else {

@@ -290,6 +290,8 @@ namespace OpenPmsApi.Tests {
 				}
 			}
 			Assert.AreEqual("",string.Join("\r\n",listFound));
+			//Its window also adds: an explanation given for no patient.
+			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormEhrMeasureEventEdit.cs"),"HealthSaves.SaveRow(_measureEventCur,ehrMeasureEventOld,_measureEventCur.IsNew)");
 		}
 		#endregion The windows
 	}

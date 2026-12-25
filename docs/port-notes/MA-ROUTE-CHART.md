@@ -4,7 +4,7 @@ Design: [api-chart-clinical.md](../specs/api-chart-clinical.md) (7.1 says how it
 fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`; rounds 3 and 4 (specification `a71cb52`, `fe8ef7e`) with the service's code at `842ec40dd`; the medical labs' messages with `527b3abb`.
 **The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Fixed
 with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 42, 43, 44, 46,
-47, 48, 56, 58, 59, 60, 62 and 68 to 80 and 83 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
+47, 48, 56, 58, 59, 60, 62 and 68 to 80, 83 and 84 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line but where the table of differences says so. A refusal is shown in the API's words, nothing is saved, and the window stays open.
 
@@ -130,8 +130,8 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 
 | Deleting a vaccine or an amendment | no log line | one line, under `EhrMeasureEventEdit` | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
 | Deleting a counted event from a list of an EHR window | no log line; from its own window, one | one line | bug 83 |
-| The events counted when Decision Support is closed and when a patient list is opened | stored without a patient | refused: `PatNum` is required | to close, by the API (7) |
-| Giving a sent summary of care its referral | asks no permission | asks for Edit EHR Event | to close, by the API (8) |
+| The seven kinds of event that belong to no patient: counted when Decision Support is closed or a patient list is opened, and the explanations of five measures | stored without a patient | refused: `PatNum` is required | to close, by the API (7) |
+| Giving a sent summary of care its referral; editing an assessment of tobacco use from Medical or the smoking window | asks no permission, on purpose | asks for Edit EHR Event | to close, by the API (8) |
 | The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | to close, by the API (9) |
 | Add in Amendments, then Scan | the empty amendment is stored first | the window asks for the source, its name and the description, then stores it | to close, by the API (10) |
 | The scan of an amendment | stored by the program | through its operation, which is specified and not served | to close, by the API (11) |
@@ -164,14 +164,18 @@ matched, which lab message is older, the counts and texts of the value-set impor
    (`LabSaves.ReconcileMedLabs`) and shows the sum of what failed and how many charts have another name, as before; the API sets the preference and tells the other computers. Refused, the reason is shown and it is asked again the next time.
 5. Writes of `icd9`. `importMedLabMessage` is served (`527b3abb`) and belongs to HL7. Screenings are routed with [the forms](MA-ROUTE-FORMS.md).
 6. `moveMedLabsToPatient` and `deleteMedLabReport`: the files of a practice whose images are in Dropbox or on an SFTP server (with the images area): still refused at `527b3abb` (`documents.rs:77`).
-7. `createEhrMeasureEvent`: `PatNum` null for `ClinicalInterventionRules` and `PatientList`, which count what a user does for no patient (`tobacco.rs`, `create`).
-8. `updateEhrMeasureEvent`: `FKey` alone needs no `EhrMeasureEventEdit`: the referral of a summary of care, chosen in the EHR's window.
-9. `ehraptobses`: no `ChartModule`; they are edited from the appointment.
-10. `createEhrAmendment`: blank words for an amendment that is stored for its scan (the save of its window has them).
+7. `createEhrMeasureEvent`: no patient for `ClinicalInterventionRules`, `PatientList`, `DrugDrugInteractChecking`, `DrugFormularyChecking`, `ProtectElectHealthInfo`, `ImmunizationRegistries` and `SyndromicSurveillance`; for the last five
+   the API writes the line of a changed explanation, and the window none (`FormEhrMeasureEventEdit`).
+8. `updateEhrMeasureEvent` without `EhrMeasureEventEdit`: `FKey` alone of a `SummaryOfCareProvidedToDr`, and a `TobaccoUseAssessed` with `ChartModule`.
+9. `ehraptobses`: for whoever may read the appointment; they are edited from there.
+10. `createEhrAmendment`: blank `SourceName` and `Description`, for an amendment that is stored for its scan; an update does not make them blank.
 11. `saveEhrAmendmentFile`, `getEhrAmendmentFile` and `deleteEhrAmendmentFile`: serve them.
 12. `VaccinePat.AdministeredAmt` as a number, not money: the size of a dose, a `float` in the table.
 13. `EhrProvKey.ProvKey` and `SummaryOfCaresWithoutReferralsAttached`: serve them. The rule of the check for a referral without a date is bug 75's.
-14. `deleteGradingScale`: every kind that uses the scale in the message, as the program: `Grading scale is in use by: EvaluationDef, Evaluation`.
+14. `deleteGradingScale`: every kind that uses the scale, as the program: `Grading scale is in use by: EvaluationDef, Evaluation`.
+
+7 to 10 and 12 to 14 are specified since (after `152b9bd`, not served); the program takes them with its next client: 10, the empty amendment stored at the scan; 12, the amount as a number; 13, the window EHR Provider Key; 14, the kinds
+from `UsedBy`.
 
 Closed by the API at `842ec40dd`:
 

@@ -140,7 +140,7 @@ namespace BPROCTests {
 		}
 		#endregion Students' requirements and grading scales (bugs 79 and 80)
 
-		#region Counted EHR events (bug 83)
+		#region Counted EHR events (bugs 83 and 84)
 		///<summary>Bug 83: only the event's own window left a line; Delete in the lists of the EHR's windows left none.</summary>
 		[TestMethod]
 		public void CountedEvent_DeletedFromAList_LeavesALine() {
@@ -157,7 +157,21 @@ namespace BPROCTests {
 			string logText=Scalar("SELECT LogText FROM securitylog WHERE PermType="+(int)EnumPermType.EhrMeasureEventEdit+" AND PatNum="+patNum);
 			StringAssert.StartsWith(logText,"Ehr Measure Event was deleted.  Date: 3/4/2026 9:30:00 AM  Type: ReminderSent");
 		}
-		#endregion Counted EHR events (bug 83)
+
+		///<summary>Bug 84: the time of a new event has fractions of a second, which its box does not show, so a save that changed nothing said that the date was changed to itself.</summary>
+		[TestMethod]
+		public void CountedEvent_SavedAsItIs_LeavesNoLine() {
+			long patNum=NewPatient();
+			WindowRig.Run(() => {
+				using FormEhrMeasureEventEdit formEhrMeasureEventEdit=new FormEhrMeasureEventEdit(new EhrMeasureEvent { IsNew=true,PatNum=patNum,
+					DateTEvent=new DateTime(2026,3,4,9,30,0).AddMilliseconds(250),EventType=EhrMeasureEventType.DrugFormularyChecking,MoreInfo="Synthetic" });
+				Load(formEhrMeasureEventEdit,"FormEhrMeasureEventEdit_Load");
+				WindowRig.Call(formEhrMeasureEventEdit,"butSave_Click");
+			});
+			Assert.AreEqual(1,EhrMeasureEvents.RefreshByType(patNum,EhrMeasureEventType.DrugFormularyChecking).Count);
+			Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM securitylog WHERE PermType="+(int)EnumPermType.EhrMeasureEventEdit+" AND PatNum="+patNum));
+		}
+		#endregion Counted EHR events (bugs 83 and 84)
 
 		#region Allergies (bug 1)
 		[TestMethod]
