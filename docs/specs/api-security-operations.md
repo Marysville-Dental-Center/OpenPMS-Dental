@@ -132,10 +132,10 @@ Writes: the row (a new one last in the order), specialties (`deflink`), the clin
 Log `ClinicEdit`: "Clinics". Signals 22; ClinicPrefs 75, Programs as changed. Events `clinic.*`, `clinicpref.*`, `deflink.*`.
 
 ### 18. `reorderClinics` — POST /clinics/Reorder
-Permission: `ClinicEdit`. Body: `ClinicNums` as the caller sees them; clinics they may not see keep their place after the one before them. Writes `ItemOrder` 1, 2, 3 ... where it differs. 409 `alphabetical` while `ClinicListIsAlphabetical`. Signal 22.
+Permission: `ClinicEdit`. Body: `ClinicNums` as the caller sees them; clinics they may not see keep their own place. Writes `ItemOrder` 1, 2, 3 ... where it differs. 409 `alphabetical` while `ClinicListIsAlphabetical`. Signal 22.
 
 ### 19. `setClinicPrefs` — POST /clinicprefs/Set
-Permission: the key's, from the registry of `savePreferences`; for `saveClinic`'s three also `ClinicEdit`. Body: `ClinicNum` (above 0, one the caller may see), `Items` `[{PrefName, ValueString, ValueOld}]`; `ValueString` null: the practice's value. Only keys that may have a clinic's value, marked in the registry: 422 `not_by_clinic`: the three of `saveClinic`; `BillingEmailSubject`, `BillingEmailBodyText`, `BillingEmailType`, `BillingEmailIncludeAutograph`, `BillingDefaultsInvoiceNote`; the billing options' defaults; `SheetsDefaultRx`, `SheetsDefaultChartModule`, `SheetsDefaultTreatmentPlan`. 409 `changed_elsewhere`. Log: as `savePreferences`, with the clinic's abbreviation. Signal 75.
+Permission: the key's, from the registry of `savePreferences`; the three of `saveClinic` are refused here (409 `use_other_operation`). Body: `ClinicNum` (above 0, one the caller may see), `Items` `[{PrefName, ValueString, ValueOld}]`; `ValueString` null: the practice's value. Only keys that may have a clinic's value, marked in the registry: 422 `not_by_clinic`: `BillingEmailSubject`, `BillingEmailBodyText`, `BillingEmailType`, `BillingEmailIncludeAutograph`, `BillingDefaultsInvoiceNote`; the billing options' defaults; `SheetsDefaultRx`, `SheetsDefaultChartModule`, `SheetsDefaultTreatmentPlan`. 409 `changed_elsewhere`. Log: as `savePreferences`, with the clinic's abbreviation. Signal 75.
 
 ## The log's old entries
 

@@ -166,7 +166,7 @@ namespace OpenPmsDental {
 				clinicCount.Count=0;
 				_listClinicCounts.Add(clinicCount);
 				ListClinics.Sort(ClinicSort);
-				formClinicEdit.SaveSpecialties(clinic.ClinicNum);
+				formClinicEdit.SaveSpecialtiesAndPrefs(clinic.ClinicNum);
 				_clinicChanged=true;
 			}
 			FillGrid();
@@ -200,7 +200,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					//Delete DefLinks that have been removed, and insert those that aren't already in database
-					if(formClinicEdit.SaveSpecialties(clinicNew.ClinicNum)) {
+					if(formClinicEdit.SaveSpecialtiesAndPrefs(clinicNew.ClinicNum)) {
 						_clinicChanged=true;
 					}
 					ListClinics[ListClinics.IndexOf(clinicOld)]=clinicNew;

@@ -276,6 +276,39 @@ namespace ODOPTSTests {
 			Assert.AreEqual(POut.Long(defNum),GetSpecialties(clinicNumNew));
 		}
 
+		private static string GetOwnPrefs(long clinicNum) {
+			return string.Join(" ",DataCore.GetTable("SELECT PrefName,ValueString FROM clinicpref WHERE ClinicNum="+POut.Long(clinicNum)
+				+" AND PrefName IN('PracticeDefaultBillType','InsDefaultAssignBen','InsAutoReceiveNoAssign') ORDER BY PrefName").Select().Select(x => x["PrefName"]+"="+x["ValueString"]));
+		}
+
+		[TestMethod]
+		public void EditClinic_OfANewClinic_StoresItsOwnSettingsForIt_NotForHeadquarters() {
+			DataCore.NonQ("DELETE FROM clinicpref WHERE ClinicNum=0");
+			ClinicPrefs.InsertPref(PrefName.InsDefaultAssignBen,0,"0");//what an earlier version left
+			ClinicPrefs.RefreshCache();
+			string abbrNew=AccessRig.NewName("New ");
+			AccessRig.Run(() => {
+				using OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic userControl=new OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic();
+				AccessRig.Call(userControl,"FillGrid");
+				AccessRig.Call(userControl,"butAdd_Click");
+			},actionWindow:form => {
+				if(!(form is FormClinicEdit)) {
+					return;
+				}
+				Assert.IsFalse(AccessRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAlwaysAssignBenToPatient").Checked,"A row without a clinic is not the new one's.");
+				AccessRig.Get<Control>(form,"textDescription").Text=abbrNew;
+				AccessRig.Get<Control>(form,"textClinicAbbr").Text=abbrNew;
+				AccessRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboInsAutoReceiveNoAssign").SetSelected(1);
+				AccessRig.Call(form,"butSave_Click");
+			});
+			long clinicNumNew=PIn.Long(DataCore.GetScalar("SELECT ClinicNum FROM clinic WHERE Abbr='"+POut.String(abbrNew)+"'"));
+			Assert.IsTrue(clinicNumNew>0);
+			Assert.AreEqual("InsAutoReceiveNoAssign=1",GetOwnPrefs(clinicNumNew));
+			Assert.AreEqual("InsDefaultAssignBen=0",GetOwnPrefs(0),"Neither written nor deleted.");
+			DataCore.NonQ("DELETE FROM clinicpref WHERE ClinicNum=0");
+			ClinicPrefs.RefreshCache();
+		}
+
 		[TestMethod]
 		public void EditClinic_FromTheDoseSpotWindow_SavesTheSpecialties() {
 			long defNum=DefT.CreateDefinition(DefCat.ClinicSpecialty,AccessRig.NewName("Specialty ")).DefNum;

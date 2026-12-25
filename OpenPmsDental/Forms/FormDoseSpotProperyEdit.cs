@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 			formClinicEdit.ShowDialog();
 			if(formClinicEdit.DialogResult==DialogResult.OK) {
 				Clinics.Update(formClinicEdit.ClinicCur,_clinic);
-				formClinicEdit.SaveSpecialties(_clinic.ClinicNum);
+				formClinicEdit.SaveSpecialtiesAndPrefs(_clinic.ClinicNum);
 				DataValid.SetInvalid(InvalidType.Providers);
 				_clinic=formClinicEdit.ClinicCur.Copy();
 			}

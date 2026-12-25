@@ -20,6 +20,8 @@ namespace OpenPmsDental {
 		private List<Def> _listDefsRegions;
 		///<summary>DefLink.FKey is ClinicNum to link to defs representing specialties for that clinic.</summary>
 		public List<DefLink> ListDefLinksSpecialties;
+		///<summary>What Save leaves for SaveSpecialtiesAndPrefs: the clinic's own value, null for the practice's. Empty until then.</summary>
+		private readonly Dictionary<PrefName,string> _dictionaryPrefs=new Dictionary<PrefName,string>();
 		///<summary>List of clinics that will be used for validation. Hidden clinics and ClinicCur will not be present in this list. Some clinics in this list may not reflect what is in the cache or the database.</summary>
 		private List<Clinic> _listClinicsForValidation;
 
@@ -118,18 +120,19 @@ namespace OpenPmsDental {
 			//Pre-select billing type if there is a clinicpref associated to the chosen clinic, otherwise "Use Global Preference".
 			comboDefaultBillingType.Items.AddDefNone(Lan.g(this,"Use Global Preference"));
 			comboDefaultBillingType.Items.AddDefs(Defs.GetDefsForCategory(DefCat.BillingTypes,true));
-			comboDefaultBillingType.SetSelectedDefNum(ClinicPrefs.GetLong(PrefName.PracticeDefaultBillType,ClinicCur.ClinicNum));
+			//A new clinic has no number yet, and no value of its own. Rows with 0 are not a clinic's.
+			comboDefaultBillingType.SetSelectedDefNum(ClinicCur.ClinicNum==0 ? 0 : ClinicPrefs.GetLong(PrefName.PracticeDefaultBillType,ClinicCur.ClinicNum));
 			comboInsAutoReceiveNoAssign.Items.Add("Off");
 			comboInsAutoReceiveNoAssign.Items.Add("On");
 			comboInsAutoReceiveNoAssign.Items.Add("Use Global Preference");
 			comboInsAutoReceiveNoAssign.SetSelected(2);//Default to use global preference.
 			ClinicPref clinicPrefInsAutoReceiveNoAssign=ClinicPrefs.GetPref(PrefName.InsAutoReceiveNoAssign,ClinicCur.ClinicNum);
-			if(clinicPrefInsAutoReceiveNoAssign!=null) {
+			if(clinicPrefInsAutoReceiveNoAssign!=null && ClinicCur.ClinicNum!=0) {
 				comboInsAutoReceiveNoAssign.SetSelected(PIn.Int(clinicPrefInsAutoReceiveNoAssign.ValueString));
 			}
 			//"Always Assign Benefits to the Patient" checkbox is an override. If the clinic has this pref value, this means it is checked.
 			ClinicPref clinicPrefAlwaysAssignBenToPatient=ClinicPrefs.GetPref(PrefName.InsDefaultAssignBen,ClinicCur.ClinicNum);
-			if(clinicPrefAlwaysAssignBenToPatient!=null) {
+			if(clinicPrefAlwaysAssignBenToPatient!=null && ClinicCur.ClinicNum!=0) {
 				checkAlwaysAssignBenToPatient.Checked=true;
 			}
 			EmailAddress emailAddress=EmailAddresses.GetOne(ClinicCur.EmailAddressNum);
@@ -257,9 +260,16 @@ namespace OpenPmsDental {
 			butEmailNone.Enabled=false;
 		}
 
-		///<summary>Stores the clinic's specialties as the window has them. The window does not store the clinic itself: whoever opened it does, and calls this
-		///then. clinicNum is the clinic's number, which a new clinic gets with its insert. Returns true if a specialty changed.</summary>
-		public bool SaveSpecialties(long clinicNum) {
+		///<summary>Stores the clinic's specialties and its own values of three preferences as the window has them. The window does not store the clinic itself: whoever opened it does, and calls
+		///this then. clinicNum is the clinic's number, which a new clinic gets with its insert. Returns true if a specialty changed; the other computers are told of the preferences here.</summary>
+		public bool SaveSpecialtiesAndPrefs(long clinicNum) {
+			bool hasPrefsChanged=false;
+			foreach(KeyValuePair<PrefName,string> keyValuePair in _dictionaryPrefs) {
+				hasPrefsChanged|=keyValuePair.Value==null ? ClinicPrefs.DeletePrefs(clinicNum,new List<PrefName> { keyValuePair.Key })>0 : ClinicPrefs.Upsert(keyValuePair.Key,clinicNum,keyValuePair.Value);
+			}
+			if(hasPrefsChanged) {
+				DataValid.SetInvalid(InvalidType.ClinicPrefs);
+			}
 			ListDefLinksSpecialties.ForEach(x => x.FKey=clinicNum);
 			bool hasChanged=false;
 			SetupSaveL.TrySave(() => hasChanged=DefLinks.SetLinks(DefLinkType.ClinicSpecialty,clinicNum,ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
@@ -391,29 +401,11 @@ namespace OpenPmsDental {
 			if(comboBoxTimeZone.SelectedIndex>-1){
 				ClinicCur.TimeZone=comboBoxTimeZone.GetSelected<TimeZoneInfo>().Id;
 			}
-			List<PrefName> listClinicPrefsToDelete=new List<PrefName>();
-			if(comboDefaultBillingType.SelectedIndex>0) {//If default billing type is not set to default, update/insert clinicpref row.
-				string strBillingType=POut.Long(comboDefaultBillingType.GetSelectedDefNum());
-				ClinicPrefs.Upsert(PrefName.PracticeDefaultBillType,ClinicCur.ClinicNum,strBillingType);
-			}
-			else {//"Use Global Preference" selected, delete the pref if it exists.
-				listClinicPrefsToDelete.Add(PrefName.PracticeDefaultBillType);
-			}
-			if(checkAlwaysAssignBenToPatient.Checked) {//If checked, we will upsert into clinicpref table. False accurately represents the pref.
-				ClinicPrefs.Upsert(PrefName.InsDefaultAssignBen,ClinicCur.ClinicNum,"0");
-			}
-			else {//Since we aren't overriding, we want to remove the clinicpref to not confuse as boolean state.
-				listClinicPrefsToDelete.Add(PrefName.InsDefaultAssignBen);
-			}
-			if(comboInsAutoReceiveNoAssign.SelectedIndex==2) {//2=Use Global Preference
-				listClinicPrefsToDelete.Add(PrefName.InsAutoReceiveNoAssign);
-			}
-			else {
-				string strInsAutoReceiveNoAssignClinicPref=POut.Int(comboInsAutoReceiveNoAssign.SelectedIndex);
-				ClinicPrefs.Upsert(PrefName.InsAutoReceiveNoAssign,ClinicCur.ClinicNum,strInsAutoReceiveNoAssignClinicPref);
-			}
-			ClinicPrefs.DeletePrefs(ClinicCur.ClinicNum,listClinicPrefsToDelete);
-			ClinicPrefs.RefreshCache();
+			//Stored by SaveSpecialtiesAndPrefs, once the clinic has a number. Null: the practice's value, so no row.
+			_dictionaryPrefs[PrefName.PracticeDefaultBillType]=comboDefaultBillingType.SelectedIndex>0 ? POut.Long(comboDefaultBillingType.GetSelectedDefNum()) : null;
+			//If checked, a row that says no. Unchecked is not a value of its own.
+			_dictionaryPrefs[PrefName.InsDefaultAssignBen]=checkAlwaysAssignBenToPatient.Checked ? "0" : null;
+			_dictionaryPrefs[PrefName.InsAutoReceiveNoAssign]=comboInsAutoReceiveNoAssign.SelectedIndex==2 ? null : POut.Int(comboInsAutoReceiveNoAssign.SelectedIndex);//2=Use Global Preference
 			#endregion Set Values
 			DialogResult=DialogResult.OK;
 		}
