@@ -53,16 +53,22 @@ It never sends a claim.
 | The last step noted | What the API is told |
 |---|---|
 | asking | not sent, if a send was begun: found by its key, or for another user in the API's list |
-| begun, or a file named for a connection that uploads | the file is removed; not sent. WebMD's file that is gone, and was not moved aside: not known |
-| handing over | not known; a file still there is removed. The OpenPMS API as the connection: sent, when it has the batch; looked for again until 5 minutes have passed |
+| begun, or a file named for a connection that uploads | the file is removed ([when](../specs/legacy-claims-sending.md#64-what-happens-after-a-stop-at-each-point)); not sent. WebMD's file that is gone, and was not moved aside: not known |
+| handing over | not known; a file still there is removed. The OpenPMS API as the connection: sent, when it has the batch; looked for again until 5 minutes after the hand-over began |
 | known | that result, with the text from the archive copy and the acknowledgment |
-| to show | nothing: the API refused the result, and a person reads it on this computer first |
+| acknowledgment awaited | the result is told; the acknowledgment follows when the API's clearinghouse can give it, for a day |
+| to show | nothing more: the API refused the result, the clearinghouse rejected the batch, or a file is still there that may go. A person reads it on this computer first |
 
 - A line cut short by a power failure was about a step that was not taken.
 - Without a note (the disk is full, another Windows user, the computer never comes back) the API's own clock makes the send not known after its time, and a person settles it.
 - A note that can neither be written nor removed stops the send before the hand-over.
-- A note removes only files with the names the program gives a batch's file, and only with this batch's content and time; once, not at each try. It asks the API first: once one of the send's claims is settled, or while the API cannot say, the files stay.
-- After 30 days a note goes, also another API's or an unreadable one, unless it holds a result nobody has heard.
+- A note removes only files with the names the program gives a batch's file, and only with this batch's content and time; once, not at each try. It asks the API first. A file that stays and may go is told to a person.
+- After 30 days a note goes, also another API's or an unreadable one, unless it holds a result nobody has heard, or its file is still there.
+
+**An upload that runs longer than the API waits.** No hand-over begins in the last minutes (`LegacySender.GetTimeToBegin`), but one that has begun is not cut short: nobody could say then what the receiver has. Uploads of a
+slow connection, or the vendor's program waiting for a click, can run past the time. The API then makes the send not known, with its alert, and refuses the claims to everybody. The result still counts when it
+comes: sent makes the claims sent. Twice is possible only when a person says in between that the claims did not go, and sends them again, while the upload is still running; the question asks them to ask the clearinghouse first, and a
+late "sent" after that raises the API's alert. The time is the API's setting: a practice with slow uploads sets it longer.
 
 **WebMD** uploads every file of its folder, so the folder is held from before the file is written until the upload ended (`ClaimExportFolder.Hold`, a file held open in `NotSent`). A second computer, or a retrieval,
 is told to try again; the automatic retrieval is due again at its next turn (`Clearinghouses.RetrieveReportsAutomatic`). This holds for the released way too.

@@ -728,6 +728,9 @@ namespace OpenPmsDentalBusiness.Api {
 			apiException.References=GetShownReferences(problem,message,apiException.UserDetail);
 			apiException.CardTransactionNum=problem?.References?.FirstOrDefault(x => (string?)x.Kind=="CardTransaction" && x.Num>0)?.Num??0;
 			apiException.RunNum=problem?.References?.FirstOrDefault(x => (string?)x.Kind=="WorkflowRun" && x.Num>0)?.Num??0;
+			if(status==422 && code==Eclaims.LegacyFinish.CodeIdempotencyMismatch) {
+				apiException.LegacySendNum=GetMember(arrayAnswer,"LegacySendNum",0);
+			}
 			if(status==409 && code==Ledger.LedgerCalls.CodeEnteredSince) {
 				apiException.EnteredSince=Ledger.EnteredSince.Parse(GetTextMember(arrayAnswer,"Resource"),GetMember(arrayAnswer,"LedgerSaveNum",0));
 			}

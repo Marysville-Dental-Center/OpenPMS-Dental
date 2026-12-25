@@ -61,6 +61,12 @@ namespace Shared.Tests {
 			return new ApiUnavailableException(operationId,"The OpenPMS API did not answer.");
 		}
 
+		public bool IsLegacySendingServed=true;
+
+		public bool IsServed() {
+			return IsLegacySendingServed;
+		}
+
 		private const string BEGIN="beginLegacyClaimSend";
 		private const string FINISH="finishLegacyClaimSend";
 
@@ -176,7 +182,7 @@ namespace Shared.Tests {
 		}
 
 		public LegacyClaimSend Get(long legacySendNum) {
-			return Do("getLegacyClaimSend",() => ListSends.First(x => x.Answer.LegacySendNum==legacySendNum).Answer);
+			return Do("getLegacyClaimSend",() => (ListSends.FirstOrDefault(x => x.Answer.LegacySendNum==legacySendNum)??throw Refuse("getLegacyClaimSend",404,"not_found")).Answer);
 		}
 
 		public List<LegacyClaimSend> ListOpen(long claimNum) {

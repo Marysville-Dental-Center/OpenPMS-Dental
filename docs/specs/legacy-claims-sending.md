@@ -278,9 +278,15 @@ of the file: a program that is running may take it at once.
 
 **Only the batch's own file is removed** (LS-4), known by its hash, or, cut short by the stop, by its first 512 bytes: RECS and Dutch claims have one name for every batch or every send, and
 X12 numbers repeat after 999, so another batch's file may stand there, whose claims count as sent. A Dutch claim that is sent again unchanged has even the same content. So the program asks the API for the
-send first: once one of its claims is settled, that claim may have been sent again, from any computer, and the files are let be; while the API cannot say, they stay for now. And a file whose time is more than 10
-minutes from the note's is another send's. It is done once; what it came to is noted before the API is told, and not done again while the API
-is away.
+send first; while the API cannot say, the files stay for now. Then:
+
+- None of the send's claims went: the file goes, when it has this send's content and was written within 10 minutes of the note, which is as far as the clock of the folder's computer may be off. When a claim is
+  settled as not sent, it may have been sent again, from any computer. Nobody can settle it before the API stopped awaiting the result, so the time tells the two files apart only when that was more than 10 minutes
+  after the note. The note has the API's own time for it (a setting there, 15 minutes by default), not a number of the program's.
+- A claim went, the API does not know the send any more, the file is open somewhere, or its time leaves it unsure: it stays. When a program would still find it there, the note is **shown to a person**: which file, in
+  which folder, whose claims, and what to do. No note goes without a word while such a file is there, after 30 days neither, and of another address neither.
+
+It is done once; what it came to is noted before the API is told, and not done again while the API is away.
 
 **WebMD's folder is held** (LS-4) from before the batch's file is written until the vendor's program ended, by a file that is held open in `NotSent`: that program uploads every file of the folder, so
 two computers with one folder would send each other's. A second sender, or a report retrieval, is told to try again; nothing of it is written, so its claims certainly did not go. An automatic retrieval that finds the folder held does not count as done: it is due again at its next turn. A folder of its own
@@ -290,22 +296,26 @@ file of this batch that is gone, makes the result `Unknown`, after a stop too.
 **In the Windows user's own profile** (LS-4), because the program removes files and ends sends by what the journal says, so nobody else's account may write it. A send that
 another Windows user of the computer left is ended by the API's clock: not known, and a person.
 
-**Not begun too late** (LS-4). When `DateTimeExpected` has passed before the hand-over begins (a question about the folder stood open, the computer slept), nothing is handed
-over and the result is `NotSent`: a person may have settled the send meanwhile, and sent the claims again from another computer.
+**Not begun too late** (LS-4). No hand-over begins in the last 5 minutes before the API stops awaiting the result, or in the last third of a short time (a question about the folder stood open, the computer slept):
+the result is `NotSent`. From then on a person may settle the send, and send the claims again from another computer. The time is the difference of `DateTimeExpected` and `DateTimeBegun`, counted by this computer from
+its own asking: its clock is never compared with the API's.
 
 | The stop | What is known | What happens |
 |---|---|---|
 | Before Begin's answer is stored by the API | the program has no number, so nothing can have gone | the API ends the record itself as `NotSent` and removes its rows |
-| The answer lost on the way | nothing sent yet | the call is made twice with the same key; if no answer comes, nothing goes, and `NotSent` from the journal within minutes: the same key gives the send, or, for another user of the program, the API's list does |
+| The answer lost on the way | nothing sent yet | the call is made twice with the same key; if no answer comes, nothing goes, and `NotSent` from the journal within minutes: the same key gives the send, or, for another user of the program and for a key that is known with another request, the API's list does, also when the send is `Unknown` by then (a `422` `idempotency_mismatch` names the send, `LegacySendNum`; an older API does not, and the list is searched). One that is not found is not taken for one that never was: the note stays its 30 days |
 | After Begin, before the hand-over | the journal says so | with the next heartbeat after a sign-in on that computer, or before its next send: the file removed, then `NotSent`, by itself |
-| During the hand-over | nobody knows | `Unknown`: by the program at its next sign-in, or by the API when `DateTimeExpected` passes. The OpenPMS API connection asks again with its batch key while the program runs, until 130 seconds after the first try began (section 8.4), and knows; after a stop, or when that gave no answer, the batch's text is gone, and asking again could send it now, so the program looks for the batch instead, by its own number (`listClearinghouseBatches`, `GS06`), so that no other send of the claim answers for it: there is one, `Sent`, with its acknowledgment; none after 5 minutes proves nothing, `Unknown` |
-| After the hand-over, before Result | the journal says it was taken | the same way: `Sent`, by itself; the text from the archive copy when its hash is this batch's, else none; the acknowledgment from the journal |
+| During the hand-over | nobody knows | `Unknown`: by the program at its next sign-in, or by the API when `DateTimeExpected` passes. The OpenPMS API connection asks again with its batch key while the program runs, until 130 seconds after the first try began (section 8.4), and knows; after a stop, or when that gave no answer, the batch's text is gone, and asking again could send it now, so the program looks for the batch instead, by its own number (`listClearinghouseBatches`, `GS06`), so that no other send of the claim answers for it: there is one, `Sent`, with its acknowledgment, which is fetched later when it cannot be read now; one it rejected as a whole did not go, `NotSent` when the acknowledgment cannot be read for an hour; none 5 minutes after the hand-over proves nothing, `Unknown` |
+| After the hand-over, before Result | the journal says it was taken | the same way: `Sent`, by itself; the text from the archive copy when its hash is this batch's, else none; the acknowledgment from the journal. One that could not be kept (too large, or Windows could not protect it) is read again from the batch; that it was a rejection is kept beside it in any case |
 | The API away at Result | the program knows | Result is told from the journal, with every heartbeat (3 minutes) and before the next send, whatever window is open; staff read "The claims went out. Open PMS will record it when the OpenPMS API is back." |
-| The API refuses a late Result (it does not know the send, or has it settled another way) | nobody is at the window that sent it | a person reads it, with the claims' names, at once on that computer or before its next send; the journal's note stays until then (LS-4). Not when the program itself did not know: a person's word, or the insurance's, stands |
+| The API refuses a late Result (it does not know the send, or has it settled another way) | nobody is at the window that sent it | a person reads it, with the claims' names, at once on that computer or before its next send; the journal's note stays until then (LS-4). Not when the program itself did not know: a person's word, or the insurance's, stands. `409` `send_settled` with the state `Sent` (the insurance answered, or the API's own clearinghouse has the batch) is the result, not a disagreement; a person reads it only when the program had told that the claims did not go: they did |
 | The computer never comes back | - | `Unknown` after `DateTimeExpected`; a person |
 
 **The journal is cleaned** (LS-4). After 30 days a note goes, also one of another API's address or one that cannot be read, but never one that holds a result nobody has heard: of this practice, it is
 shown; of another address it stays, for its claims cannot be named here.
+
+**An older API** (LS-4) answers all of this with `404` `not_found`, as it answers for a send that is not there. So the program reads what the API serves before a send, and before it tells what is left: an API put back
+to an older version is told nothing, and the notes wait.
 
 **Evidence settles it too.** An acknowledgment for the batch, a 277 or an ERA for the claim, or a Canadian answer to its sequence number proves that it went: the import
 makes the send `Sent`, closes the alert and says so in the claim's history. Silence proves nothing: the API never decides "not sent" from time alone.
@@ -435,6 +445,13 @@ then, and a send that was begun is ended from the journal. During the hand-over 
 
 **The next insurance's claims** that staff wanted sent or printed are named when Result was not recorded at once (LS-4): the API sets them waiting when it hears of the send, and nothing sends them then.
 
+
+**What a person reads after a stop** (LS-4; `LegacySendRecovery`): a late result the API refused; a batch that the clearinghouse rejected as a whole; and a file that is still there: "Open PMS stopped on 12/25/2026
+3:05 PM while it was sending claims, and this file of them is still in the export folder: ... Look in the clearinghouse's own program first. If the claims are there already, or were sent again since with another file, delete
+this file. Otherwise they could go twice.", with the claims' names.
+
+**Settling by hand** (LS-6): `409` `send_settled` with the state `Sent` means that the API found the batch at its own clearinghouse. The window says so, "The OpenPMS API has the batch, so the claims count as sent.", and shows
+them as sent.
 
 Places by [ui-organization.md](ui-organization.md): no new window, menu item or toolbar button (U1, U12); the state shows where the claim is.
 

@@ -460,6 +460,13 @@ namespace BCLAIMTests {
 				WhileTheApiKeeps(() => Assert.IsFalse(Send(clearinghouse,null,claim)));
 				StringAssert.Contains(_listShown.Single(),text);
 			}
+			//An API put back to an older version since the sign-in.
+			_listShown.Clear();
+			_api.IsLegacySendingServed=false;
+			Clearinghouse clearinghouseEds=InsertClearinghouse(EclaimsCommBridge.EDS);
+			WhileTheApiKeeps(() => Assert.IsFalse(Send(clearinghouseEds,null,claim)));
+			StringAssert.Contains(_listShown.Single(),"needs a newer OpenPMS API for claims");
+			_api.IsLegacySendingServed=true;
 			File.WriteAllText(Path.Combine(_kit.ExportPath,"ecs.txt"),"the claims before it, not sent yet");
 			WhileTheApiKeeps(() => Assert.IsFalse(Send(clearinghouseRecs,null,claim)));
 			Assert.AreEqual(0,_api.CountCalls);

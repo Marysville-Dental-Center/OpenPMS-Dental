@@ -36,6 +36,12 @@ namespace OpenPmsDentalBusiness.Api {
 			return OperationIdsLegacySending.Contains(operationId) || code==CodeClaimBeingSent || code==CodeOlderProgramRunning || code==CodeClaimsSentByApi || code==CodeClaimsSentByProgram;
 		}
 
+		///<summary>Whether the API serves the program's sends now, read from it: it may have been put back to an older version since this sign-in. Throws ApiException.</summary>
+		public static bool IsLegacySendingServed(bool isBackground=false) {
+			SystemCapabilities? systemCapabilities=Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities) { IsBackground=isBackground }).Value;
+			return systemCapabilities!=null && IsProgramSendsServed(systemCapabilities);
+		}
+
 		#region The program's sends
 		///<summary>beginLegacyClaimSend: the checks, the batch number, the transactions, the claims marked as being sent. The same key gives the send it began, as it is now.
 		///isBackground: the program asks by itself. Throws ApiException.</summary>

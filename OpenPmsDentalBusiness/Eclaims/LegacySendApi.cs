@@ -10,6 +10,8 @@ using OpenPmsDentalBusiness.Api;
 namespace OpenPmsDentalBusiness.Eclaims {
 	///<summary>Each throws ApiException.</summary>
 	public interface ILegacySendApi {
+		///<summary>Whether the API has these operations at all: asked before them, for an unknown path answers as a send that is not there.</summary>
+		bool IsServed();
 		LegacyClaimSend Begin(BeginLegacyClaimSendRequest beginLegacyClaimSendRequest,string idempotencyKey);
 		LegacyClaimSend Finish(long legacySendNum,FinishLegacyClaimSendRequest finishLegacyClaimSendRequest);
 		LegacyClaimSend Get(long legacySendNum);
@@ -25,6 +27,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		public LegacySendApi(bool isBackground) {
 			_isBackground=isBackground;
+		}
+
+		public bool IsServed() {
+			return ApiClaims.IsLegacySendingServed(_isBackground);
 		}
 
 		public LegacyClaimSend Begin(BeginLegacyClaimSendRequest beginLegacyClaimSendRequest,string idempotencyKey) {
@@ -69,6 +75,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public LegacyFinishOutcome Outcome { get; }
 		public LegacyClaimSend? Send { get; }
 		public ApiException? ApiException { get; }
+		///<summary>Settled another way than told, and the claims went: the insurance answered, or the API's own clearinghouse has the batch.</summary>
+		public bool IsSettledAsSent => Outcome==LegacyFinishOutcome.SettledOtherwise && Send?.State==LegacyFinish.StateSent;
 
 		internal LegacyFinishResult(LegacyFinishOutcome legacyFinishOutcome,LegacyClaimSend? legacyClaimSend,ApiException? apiException=null) {
 			Outcome=legacyFinishOutcome;
@@ -83,6 +91,42 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string StateSent="Sent";
 		public const string StateNotSent="NotSent";
 		private const int REASON_MAX=255;
+		public const string CodeIdempotencyMismatch="idempotency_mismatch";
+		///<summary>What an acknowledgment says of the batch as a whole.</summary>
+		public const string AckRejected="Rejected";
+		public const string AckAccepted="Accepted";
+		public const string AckPartly="Partly";
+
+		///<summary>AckRejected, AckPartly or AckAccepted of a 999, 997 or TA1; null when there is none or it cannot be read. No patient data.</summary>
+		public static string? GetAckCode(string? acknowledgment) {
+			if(string.IsNullOrEmpty(acknowledgment)) {
+				return null;
+			}
+			try {
+				X12object? x12object=X12object.ToX12object(acknowledgment);
+				if(x12object==null) {
+					return null;
+				}
+				string code=x12object.IsAckInterchange() ? x12object.GetNextSegmentById(0,"TA1")?.Get(4)??""
+					: x12object.Is999() ? new X999(acknowledgment).GetBatchAckCode() : x12object.Is997() ? new X997(acknowledgment).GetBatchAckCode() : "";
+				return code=="R" ? AckRejected : code=="P" ? AckPartly : code=="A" || code=="E" ? AckAccepted : null;
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//the readers index into what they expect
+				ApiLog.Write("LEGACY-SEND: an acknowledgment could not be read: "+ex.GetType().Name);
+				return null;
+			}
+		}
+
+		///<summary>False only when the API answered that it has no such operations. No answer: the operation itself says so.</summary>
+		public static bool IsServedOrNotKnown(ILegacySendApi legacySendApi) {
+			try {
+				return legacySendApi.IsServed();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: what the API serves was not read: "+ex.ToLogLine());
+				return true;
+			}
+		}
 
 		///<summary>The specification's name of the outcome.</summary>
 		public static string GetName(ClaimSendOutcome claimSendOutcome) {

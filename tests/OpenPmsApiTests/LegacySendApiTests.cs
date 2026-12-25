@@ -396,22 +396,45 @@ namespace OpenPmsApi.Tests {
 					x.LegacySendNum=1001;
 					x.BatchNumber=41;
 				});
-				(bool? isTaken,string? acknowledgment) Read() => LegacySendRecovery.ReadTaken(clearinghouseApiClient,legacySendNote.Entry);
+				(bool? isTaken,string? acknowledgment,string ackCode) Read() {
+					LegacyTakenBatch legacyTakenBatch=LegacySendRecovery.ReadTaken(clearinghouseApiClient,legacySendNote.Entry);
+					return (legacyTakenBatch.IsTaken,legacyTakenBatch.Acknowledgment,legacyTakenBatch.AckCode);
+				}
 				ClearinghouseBatch Batch(int number,int minutes,long claimNum) => new ClearinghouseBatch { BatchNum=900+number,GroupControlNumber=number.ToString(),InterchangeControlNumber="1",AckCode="Rejected",
 					AckReportNum=5,DateTimeReceived=DateTimeOffset.UtcNow.AddMinutes(minutes),ImplementationGuide="005010X224A2",State="Received",
 					Claims=new List<ClearinghouseBatchClaimsItem> { new ClearinghouseBatchClaimsItem { ClaimIdentifier="SYN81",ClaimNum=claimNum } } };
 				fakeClearinghouseApi.ListBatchesTaken.AddRange(new[] { Batch(42,5,81),Batch(40,0,81),Batch(41,0,99),Batch(41,-60*24*20,81) });
-				Assert.AreEqual((false,null),Read(),"The claim's next send, the one before, another practice's row with that number, and the number's last turn.");
+				Assert.AreEqual((false,null,""),Read(),"The claim's next send, the one before, another practice's row with that number, and the number's last turn.");
 				fakeClearinghouseApi.ListBatchesTaken.Add(Batch(41,0,81));
 				fakeClearinghouseApi.DictReportX12[5]=FakeClearinghouseApi.MakeInterchange("FA","999",5);
 				fakeClearinghouseApi.ListReports.Add(new ClearinghouseReport { ReportNum=5,Type="Ack999",State="Waiting",DateTimeAvailable=DateTimeOffset.UtcNow,Bytes=1 });
-				Assert.AreEqual((true,fakeClearinghouseApi.DictReportX12[5]),Read());
+				Assert.AreEqual((true,fakeClearinghouseApi.DictReportX12[5],"Rejected"),Read());
 				fakeClearinghouseApi.ListReports.Clear();
-				Assert.AreEqual((null,null),Read(),"Its acknowledgment cannot be read now: later, for it may say that the claims were rejected.");
+				Assert.AreEqual((true,null,"Rejected"),Read(),"Its acknowledgment cannot be read now, but the batch says what it says.");
 			}
 			finally {
 				System.IO.Directory.Delete(folder,true);
 			}
+		}
+
+		///<summary>A key that began another request: the refusal says which send it began.</summary>
+		[TestMethod]
+		public void AMismatchOfTheKey_NamesTheSendItBegan() {
+			Fake.Answer("beginLegacyClaimSend",x => new FakeAnswer { Status=422,ContentType="application/problem+json",
+				Body="{\"type\":\"about:blank\",\"title\":\"The key is another request's\",\"status\":422,\"code\":\"idempotency_mismatch\",\"LegacySendNum\":1001}" });
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => ApiClaims.BeginLegacyClaimSend(new BeginLegacyClaimSendRequest(),"k"));
+			Assert.AreEqual((LegacyFinish.CodeIdempotencyMismatch,1001L),(apiException.Code,apiException.LegacySendNum));
+		}
+
+		///<summary>Whether the API has the operations is read from it now, not from the sign-in: it may have been put back to an older version.</summary>
+		[TestMethod]
+		public void WhetherTheSendsAreServed_IsReadNow() {
+			LegacySendApi legacySendApi=new LegacySendApi(isBackground:false);
+			SystemPart systemPart=FakeClaimsApi.MakePart();
+			_server.ListPartsExtra.Add(systemPart);
+			Assert.IsFalse(legacySendApi.IsServed(),"The area, without the program's sends.");
+			systemPart.Resources[0].Features!.Add(ApiClaims.FeatureLegacySending);
+			Assert.IsTrue(legacySendApi.IsServed(),"In the same session.");
 		}
 
 		private static void SetEarlierTryLost(ApiException apiException) {

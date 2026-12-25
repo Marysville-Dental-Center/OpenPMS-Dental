@@ -9,7 +9,8 @@
 //                version of Open PMS on another computer does not know that it is held: a file of WebMD's that is gone after a stop may have gone with that one's (LegacyBatchFiles.MayBeTaken).
 //   HandingOver  from here on nobody knows: the batch is uploaded, or its file is written where the vendor's program takes it.
 //   Known        what became of it. Only the API has to hear it yet.
-//   ToShow       the API did not take it, or has it otherwise, and nobody was there: a person has to read it first (LegacySendRecovery.ShowLeft).
+//   AckAwaited   the API has the result; only the acknowledgment of the OpenPMS API's own clearinghouse could not be read yet.
+//   ToShow       the API did not take it, or has it otherwise, or a file of it is still there that may go, and nobody was there: a person has to read it first (LegacySendRecovery.ShowLeft).
 //   Done         the API has it; the file is about to go.
 // The file is held open while the send runs: another program on this computer cannot take it, and one that ended lets go of it. It is in the Windows user's own profile (as DictationOutbox's), for
 // LegacySendRecovery acts on it: files are removed and sends are finished by what it says.
@@ -26,7 +27,7 @@ using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness.Eclaims {
-	public enum LegacySendStep { Asking,Begun,FileNamed,HandingOver,Known,ToShow,Done }
+	public enum LegacySendStep { Asking,Begun,FileNamed,HandingOver,Known,AckAwaited,ToShow,Done }
 
 	///<summary>What is at the path of a batch's file.</summary>
 	public enum LegacyFileFound {
@@ -50,13 +51,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string Sha256Head { get; }
 		///<summary>When it was about to be written. Null: it is being written now.</summary>
 		public DateTimeOffset? DateTimeNoted { get; }
+		///<summary>How long after that the API awaited the result: before, no person could settle a claim of the send, and nobody could send it again.</summary>
+		public TimeSpan TimeSpanAlone { get; }
 
-		public LegacySendFile(string path,long size,string sha256,string sha256Head,DateTimeOffset? dateTimeNoted=null) {
+		public LegacySendFile(string path,long size,string sha256,string sha256Head,DateTimeOffset? dateTimeNoted=null,TimeSpan timeSpanAlone=default) {
 			Path=path;
 			Size=size;
 			Sha256=sha256;
 			Sha256Head=sha256Head;
 			DateTimeNoted=dateTimeNoted;
+			TimeSpanAlone=timeSpanAlone;
 		}
 
 		public static LegacySendFile Of(string path,byte[] arrayBytes) {
@@ -76,17 +80,21 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>How far the clock of the computer that has the folder may be from this one's.</summary>
-		private static readonly TimeSpan _timeSpanClocks=TimeSpan.FromMinutes(10);
+		public static readonly TimeSpan TimeSpanClocks=TimeSpan.FromMinutes(10);
 
-		///<summary>Find after a stop: a file written at another time than this one's note is another send's, whatever is in it. A Dutch claim that is sent again has the same name and the same
-		///content.</summary>
-		public LegacyFileFound FindAfterStop() {
+		///<summary>Find after a stop: a file written at another time than this one's note may be another send's, whatever is in it: NotKnown. A Dutch claim that is sent again has the same name and the
+		///same content. isSettled: a claim of the send is settled, so it may have been sent again; then the time tells the two apart only when the API awaited the result for longer after the note than the
+		///clocks may differ.</summary>
+		public LegacyFileFound FindAfterStop(bool isSettled) {
 			LegacyFileFound legacyFileFound=Find();
 			if(legacyFileFound!=LegacyFileFound.Own || DateTimeNoted==null) {
 				return legacyFileFound;
 			}
+			if(isSettled && TimeSpanAlone<=TimeSpanClocks) {
+				return LegacyFileFound.NotKnown;
+			}
 			try {
-				return (new DateTimeOffset(File.GetLastWriteTimeUtc(Path))-DateTimeNoted.Value).Duration()<=_timeSpanClocks ? LegacyFileFound.Own : LegacyFileFound.Other;
+				return (new DateTimeOffset(File.GetLastWriteTimeUtc(Path))-DateTimeNoted.Value).Duration()<=TimeSpanClocks ? LegacyFileFound.Own : LegacyFileFound.NotKnown;
 			}
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
 				return LegacyFileFound.NotKnown;
@@ -129,6 +137,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public BeginLegacyClaimSendRequest? Request { get; set; }
 		public long? LegacySendNum { get; set; }
 		public int? BatchNumber { get; set; }
+		///<summary>Of the step Begun: how long the API awaits the result, by its own two times.</summary>
+		public long? SecondsAwaited { get; set; }
 		public string? CommBridge { get; set; }
 		public string? Path { get; set; }
 		public long? Size { get; set; }
@@ -142,8 +152,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public List<long>? ClaimNumsNotKnown { get; set; }
 		///<summary>Protected by Windows for the Windows user (LegacySendJournal.Protect).</summary>
 		public string? Acknowledgment { get; set; }
-		///<summary>Of the step ToShow: LegacyFinishOutcome.</summary>
+		///<summary>What the acknowledgment says of the batch (LegacyFinish.GetAckCode), kept beside it: it may be lost.</summary>
+		public string? AckCode { get; set; }
+		///<summary>The files of the send that are still there and may go.</summary>
+		public List<string>? PathsLeft { get; set; }
+		///<summary>Of the step ToShow: LegacyFinishOutcome, and whether the send is settled as sent all the same.</summary>
 		public string? Outcome { get; set; }
+		public bool? IsSettledAsSent { get; set; }
 	}
 
 	///<summary>What the lines of a note come to.</summary>
@@ -160,6 +175,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public BeginLegacyClaimSendRequest Request { get; private set; }=new BeginLegacyClaimSendRequest();
 		public long LegacySendNum { get; private set; }
 		public int BatchNumber { get; private set; }
+		public TimeSpan TimeSpanAwaited { get; private set; }
+		///<summary>When the hand-over was about to begin; when the send was asked, for one that did not come so far.</summary>
+		public DateTimeOffset DateTimeHandingOver { get; private set; }
 		public EclaimsCommBridge CommBridge { get; private set; }
 		public List<LegacySendFile> ListFiles { get; }=new List<LegacySendFile>();
 		///<summary>Of the step Known: the specification's names.</summary>
@@ -168,7 +186,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string? Reason { get; private set; }
 		public List<long> ListClaimNumsNotKnown { get; private set; }=new List<long>();
 		public string? Acknowledgment { get; private set; }
+		public string AckCode { get; private set; }="";
+		public List<string> ListPathsLeft { get; private set; }=new List<string>();
 		public string Outcome { get; private set; }="";
+		public bool IsSettledAsSent { get; private set; }
 
 		internal void Add(LegacySendLine legacySendLine,LegacySendStep legacySendStep) {
 			if(DateTimeCreated==default) {
@@ -180,16 +201,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			ComputerName=legacySendLine.ComputerName??ComputerName;
 			if(legacySendStep==LegacySendStep.Asking) {
 				DateTimeAsked=legacySendLine.At;
+				DateTimeHandingOver=legacySendLine.At;
 				IdempotencyKey=legacySendLine.IdempotencyKey??"";
 				Request=legacySendLine.Request??new BeginLegacyClaimSendRequest();
 			}
 			LegacySendNum=legacySendLine.LegacySendNum??LegacySendNum;
+			if(legacySendStep==LegacySendStep.HandingOver) {
+				DateTimeHandingOver=legacySendLine.At;
+			}
 			BatchNumber=legacySendLine.BatchNumber??BatchNumber;
+			TimeSpanAwaited=legacySendLine.SecondsAwaited==null ? TimeSpanAwaited : TimeSpan.FromSeconds(legacySendLine.SecondsAwaited.Value);
+			AckCode=legacySendLine.AckCode??AckCode;
+			ListPathsLeft=legacySendLine.PathsLeft??ListPathsLeft;
 			if(Enum.TryParse(legacySendLine.CommBridge,out EclaimsCommBridge eclaimsCommBridge)) {
 				CommBridge=eclaimsCommBridge;
 			}
 			if(!string.IsNullOrEmpty(legacySendLine.Path)) {
-				ListFiles.Add(new LegacySendFile(legacySendLine.Path!,legacySendLine.Size??-1,legacySendLine.Sha256??"",legacySendLine.Sha256Head??"",legacySendLine.At));
+				ListFiles.Add(new LegacySendFile(legacySendLine.Path!,legacySendLine.Size??-1,legacySendLine.Sha256??"",legacySendLine.Sha256Head??"",legacySendLine.At,
+					DateTimeAsked+TimeSpanAwaited-legacySendLine.At));
 			}
 			Result=legacySendLine.Result??Result;
 			HandedOver=legacySendLine.HandedOver??HandedOver;
@@ -197,6 +226,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			ListClaimNumsNotKnown=legacySendLine.ClaimNumsNotKnown??ListClaimNumsNotKnown;
 			Acknowledgment=legacySendLine.Acknowledgment==null ? Acknowledgment : LegacySendJournal.Unprotect(legacySendLine.Acknowledgment);
 			Outcome=legacySendLine.Outcome??Outcome;
+			IsSettledAsSent=legacySendLine.IsSettledAsSent??IsSettledAsSent;
 		}
 	}
 
@@ -399,7 +429,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 							}
 						}
 						if(legacySendEntry!=null) {
-							if(legacySendEntry.Api==_api || legacySendEntry.DateTimeCreated>=dateTimeOldest || legacySendEntry.Step==LegacySendStep.Known || legacySendEntry.Step==LegacySendStep.ToShow) {
+							if(legacySendEntry.Api==_api || legacySendEntry.DateTimeCreated>=dateTimeOldest || legacySendEntry.Step==LegacySendStep.Known || legacySendEntry.Step==LegacySendStep.ToShow
+								|| LegacyBatchFiles.FindLeft(legacySendEntry.CommBridge,legacySendEntry.ListFiles).Count>0)//nobody may forget a file that may still go
+							{
 								continue;
 							}
 						}

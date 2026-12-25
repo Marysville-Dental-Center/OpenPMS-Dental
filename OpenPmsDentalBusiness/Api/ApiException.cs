@@ -51,6 +51,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public long CardTransactionNum { get; internal set; }
 		///<summary>MA-ROUTE-LEDGER: with entered_since, what the same user entered after this save had stopped; null for every other answer.</summary>
 		public Ledger.EnteredSince? EnteredSince { get; internal set; }
+		///<summary>LEGACY-SEND: with a 422 idempotency_mismatch of beginLegacyClaimSend, the send that the key began; 0 for none (an older API does not say).</summary>
+		public long LegacySendNum { get; internal set; }
 		///<summary>LEGACY-SEND: an earlier try of the same request went out and got no answer, so the API may have done what it asked, whatever this answer to a later try says.</summary>
 		public bool IsEarlierTryLost { get; internal set; }
 
